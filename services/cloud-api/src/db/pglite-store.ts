@@ -16,6 +16,7 @@ const DEFAULT_DATA_DIR = path.join(REPO_ROOT, 'infra/pglite/data/rideguard_cloud
 const SCHEMA_SQL = path.join(REPO_ROOT, 'database/schema.sql');
 const MIGRATION_FILES = [
   path.join(REPO_ROOT, 'database/migrations/0002_w1_006_observation_metadata.sql'),
+  path.join(REPO_ROOT, 'database/migrations/0003_p2_002_guardian_invitations.sql'),
 ];
 const COMPAT_SQL = path.join(__dirname, 'pg-compat.sql');
 

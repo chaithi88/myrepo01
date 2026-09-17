@@ -42,7 +42,7 @@ Owners use roster names from `docs/source-package/agents/ROSTER.json`.
 | TASK-W1-019 | DevOps Postgres | **RG DevOps** | `infra/` | L01 | PGlite disposable PG path + CI job | `evidence/handoffs/TASK-W1-019.md` — **integrated (PGlite)** |
 | TASK-W1-021 | RCC SSE | **RG RCC** | `apps/rcc` | W1-017 | Adopt SSE + freshness | `evidence/handoffs/TASK-W1-021.md` — **integrated** |
 | TASK-W1-022 | Backend PG wire | **RG Backend** | `services/cloud-api` | W1-019 | PGlite/pg store swap | `evidence/handoffs/TASK-W1-022.md` — **integrated (sql.js default; PGlite/pg optional)** |
-| TASK-W1-023 | Backend SEC-001 | **RG Backend** | `services/cloud-api` | SEC-001 | Per-route role gates + denial tests | `evidence/handoffs/TASK-W1-023.md` — **integrated @ 895dd0f** (SEC-001 open until Security re-check) |
+| TASK-W1-023 | Backend SEC-001 | **RG Backend** | `services/cloud-api` | SEC-001 | Per-route role gates + denial tests | `evidence/handoffs/TASK-W1-023.md` — **integrated; SEC-001 closed** |
 | TASK-W1-024 | RCC vitest | **RG RCC** | `apps/rcc` | W1-020 | Safe vitest upgrade | `evidence/handoffs/TASK-W1-024.md` — **integrated @ 990c0d9** |
 | TASK-W1-025 | Teacher SEC-006 | **RG Teacher** | `apps/teacher-web` | W1-020/SEC-006 | Clear next/postcss high advisories | `evidence/handoffs/TASK-W1-025.md` — **integrated; SEC-006 closed** |
 | TASK-W1-020 | Security TM | **RG Security** | `docs/security/` | RG-003 | Threat model + vuln review | `evidence/handoffs/TASK-W1-020.md` — **integrated (findings open)** |
@@ -74,13 +74,13 @@ Independent of open M1/SEC-001 work. D02 local; synthetic only; Standard/Enhance
 | Task ID | Backlog | Owner | Paths | Dependencies | Acceptance (summary) | Evidence path |
 |---------|---------|-------|-------|--------------|----------------------|---------------|
 | TASK-P2-001 | RG-012 | **RG Parent** | `apps/parent-web` | Design W1-005; Backend P2-002 soft | Parent web shell + synthetic sign-in + Today for linked children only; brand tokens; freshness/denied/empty states | `evidence/handoffs/TASK-P2-001.md` — **assigned** |
-| TASK-P2-002 | RG-011 soft / guardian APIs | **RG Backend** | `services/cloud-api`, contracts | Architect P2-000 | Guardian relationships, invitations/pending, linked-children Today read APIs (family-scoped); synthetic seed family | `evidence/handoffs/TASK-P2-002.md` — **assigned** |
+| TASK-P2-002 | RG-011 soft / guardian APIs | **RG Backend** | `services/cloud-api`, contracts | Architect P2-000 | Guardian relationships, invitations/pending, linked-children Today read APIs (family-scoped); synthetic seed family | `evidence/handoffs/TASK-P2-002.md` — **integrated @ f48db10** |
 | TASK-P2-000 | contracts | **RG Architect** | `packages/contracts`, OpenAPI, ADRs | none | Parent/guardian/delegation OpenAPI + event payloads aligned with RCC/Teacher; ADR note on parent-web stack (Next vs Vite) | `evidence/handoffs/TASK-P2-000.md` — **assigned** |
 | TASK-P2-003 | Design | **RG Design** | `docs/design/screens/` | W1-005/013 | Mobile-first Parent onboarding, pickup-plan change, vehicles/drivers, create-delegation, settings state matrices | `evidence/handoffs/TASK-P2-003.md` — **queued** |
 | TASK-P2-004 | RG-011 | **RG Backend** | `services/cloud-api` | P2-000; SEC-002 | Enhanced reservation→commit→consume protocol; concurrency tests; no live claim | `evidence/handoffs/TASK-P2-004.md` — **queued** |
 | TASK-P2-005 | RG-012 | **RG Parent** | `apps/delegate-web` | P2-004 | Expiring opaque-token delegate page + rotating QR presentation; invalid/consumed/revoked states; no SW cache of active QR | `evidence/handoffs/TASK-P2-005.md` — **queued** |
 | TASK-P2-006 | RG-013 | **RG Teacher** | `apps/teacher-web` | P2-004 | Enhanced verifier/scanner UI; scan ≠ consume; physical handoff separate | `evidence/handoffs/TASK-P2-006.md` — **queued** |
-| TASK-P2-007 | Security | **RG Security** | `docs/security/` | P2-000 | Parent/delegate threat slice: relationship authz, QR abuse, privacy, token handling | `evidence/handoffs/TASK-P2-007.md` — **queued** |
+| TASK-P2-007 | Security | **RG Security** | `docs/security/` | P2-000 | Parent/delegate threat slice: relationship authz, QR abuse, privacy, token handling | `evidence/handoffs/TASK-P2-007.md` — **integrated @ e9c39a5** (SEC-002 still open; SEC-012..016 open) |
 | TASK-P2-008 | RG-014 | **RG QA** | `tests/`, `docs/acceptance/` | P2-001+ | Parent E2E/permission/concurrency plan + harness; T17–T30 mapping; not-run marked | `evidence/handoffs/TASK-P2-008.md` — **queued** |
 | TASK-P2-009 | RG-012 native | **RG Parent** | `apps/parent-mobile` | P2-001 | Expo app shell, secure token storage stubs, deep-link routing; document signing blockers; not a store build | `evidence/handoffs/TASK-P2-009.md` — **queued** |
 

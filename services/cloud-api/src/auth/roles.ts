@@ -10,6 +10,7 @@ export const Roles = {
   enhancedVerifier: 'enhanced_verifier',
   exceptionOperator: 'exception_operator',
   deviceAdapter: 'device_adapter',
+  guardian: 'guardian',
 } as const;
 
 export type StaffRole = (typeof Roles)[keyof typeof Roles];
@@ -43,3 +44,15 @@ export const DISMISSAL_HOLD_RETAIN_ROLES: readonly string[] = [
 
 /** Enhanced driver verification write — enhanced_verifier only (not RCC/pickup by default). */
 export const VERIFICATION_WRITE_ROLES: readonly string[] = [Roles.enhancedVerifier];
+
+/** Guardian reads: relationships + ParentView Today (linked children only). */
+export const GUARDIAN_READ_ROLES: readonly string[] = [Roles.guardian];
+
+/** School-issued invitation create / approve / deny — school_admin only (matrix). */
+export const INVITATION_MUTATION_ROLES: readonly string[] = [Roles.schoolAdmin];
+
+/** Pending invitation/relationship list for school — school_admin or RCC (read). */
+export const INVITATION_PENDING_LIST_ROLES: readonly string[] = [
+  Roles.schoolAdmin,
+  Roles.rccOperator,
+];

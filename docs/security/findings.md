@@ -1,24 +1,26 @@
-# Security findings — W1-020 / RG-003
+# Security findings — W1-020 / RG-003 + P2-007 parent/delegate slice
 
-**Input revision:** `263e6d918be19a725ee9236d34a82901f4cab8b7`  
+**Input revision (P2-007):** `03d18ba279d577f39ac4fc36b451535119bad7aa`  
+**Prior baseline:** `263e6d918be19a725ee9236d34a82901f4cab8b7` (W1-020)  
 **Reviewer:** RG Security  
 **Rule:** Do **not** downgrade high severity without remediation evidence. Unresolved high-impact authorization / isolation / physical-control defects **block** release evidence language.
 
-Severity counts (open): **critical 0 · high 5 · medium 1 · low 2 · info 1**  
-Closed since W1-020: **SEC-007** (vitest — W1-024), **SEC-006** (next/postcss — W1-025)
+Severity counts (open): **critical 0 · high 7 · medium 3 · low 2 · info 1**  
+Closed since W1-020: **SEC-001** (role gates — W1-023), **SEC-007** (vitest — W1-024), **SEC-006** (next/postcss — W1-025)  
+P2-007: added **SEC-012..SEC-016** (parent/delegate). **SEC-002 remains open** pending P2-004 / RG-011 evidence — do not close from this task.
 
 ---
 
-## SEC-001 — Missing systematic API role enforcement
+## SEC-001 — Missing systematic API role enforcement — CLOSED
 
 | Field | Value |
 |-------|-------|
-| Severity | **high** |
-| Reproduction | Authenticate as any member of school (e.g. seed user with roles). `resolveActor` returns `roles` but route handlers in `services/cloud-api/src/routes/register.ts` do not call a `requireRole` (or equivalent) before session/visit/dismissal/verification mutations. Membership proves school presence, not operation permission. |
-| Impact | Role escalation: classroom-equivalent membership could invoke pickup/RCC/Enhanced verifier operations if such a user is seeded or mis-assigned — **authorization confused with authentication+tenancy**. |
-| Owner | RG Backend |
-| Remediation evidence required | Per-route role checks aligned to `access-matrix.csv` / specs/18; negative API tests for each denial; Security re-review |
-| Status | **open — blocks live-school release evidence** |
+| Severity | Was **high**. **Not downgraded** while open; closed on remediation evidence |
+| Reproduction | Was: Authenticate as any school member; `resolveActor` returned `roles` but session/visit/dismissal/verification mutations lacked `requireRole`. Membership proved school presence, not operation permission. |
+| Impact | Was: Role escalation — classroom-equivalent membership could invoke pickup/RCC/Enhanced verifier operations (**authorization confused with authentication+tenancy**). |
+| Owner | RG Backend (remediation TASK-W1-023); independent re-check RG Security |
+| Remediation evidence | Independent Security re-check 2026-09-17 on `task/W1-023-security-sec001-recheck` against integrated tip `719bef4` / merge `895dd0f` / impl `f294a9c`: `requireRole` after `resolveActor` on all session/visit/batch/dismissal/verification mutations; role sets aligned to access-matrix; independent `npm test` → domain 20 + device-adapters 19 + cloud-api 43 (9 ROLE_DENIED cases) pass; cloud-api typecheck PASS. Artifacts: `docs/security/evidence/w1-023-recheck/`, `evidence/test-runs/2026-09-17-w1-023-security-recheck/`, handoff `evidence/handoffs/TASK-W1-023-security-recheck.md` |
+| Status | **closed** — per-route role gates on cited mutation classes evidenced on synthetic fixture. Residual: observation ingest still membership-only (device_adapter unused); SSE/export/jobs → SEC-008; Bearer=user-id → SEC-003. **Not** G1/live-school |
 
 ## SEC-002 — QR reservation → cloud commit → releaseCommitId protocol unimplemented
 
@@ -30,6 +32,7 @@ Closed since W1-020: **SEC-007** (vitest — W1-024), **SEC-006** (next/postcss 
 | Owner | RG Backend (RG-011); fixtures owned by RG Security |
 | Remediation evidence | ADR-008 implementation + concurrency tests; Security fixtures AB-01..04 green against real API |
 | Status | **open — blocks Enhanced delegated pickup release evidence** |
+| P2-007 note | Parent/delegate abuse cases (forwarded QR, screenshot replay, revoke-vs-release) deepen analysis in `parent-delegate-threat-slice.md`. **Status unchanged: open.** Closing requires Backend TASK-P2-004 / RG-011 reservation→commit→consume evidence + Security fixture AB-01..04 against real API. |
 
 ## SEC-003 — Synthetic Bearer token = app_user id
 
@@ -61,6 +64,7 @@ Closed since W1-020: **SEC-007** (vitest — W1-024), **SEC-006** (next/postcss 
 | Impact | Unauthorized guardianship or roster privilege if features ship without controls. |
 | Owner | RG Backend / RG Integrations |
 | Status | **open — blocks those features' release evidence** |
+| P2-007 note | Parent invitation/self-link surfaces tracked additionally as **SEC-013**; import path remains under SEC-005. |
 
 ## SEC-006 — postcss high advisories via next (teacher-web) — CLOSED
 
@@ -120,6 +124,65 @@ Closed since W1-020: **SEC-007** (vitest — W1-024), **SEC-006** (next/postcss 
 | Impact | Build-time: Bots are not isolated principals |
 | Owner | RG Coordinator |
 | Status | **accepted** for agent workflow — not a runtime product control |
+
+
+## SEC-012 — Guardian relationship isolation not in running code (P2-007)
+
+| Field | Value |
+|-------|-------|
+| Severity | **high** (design/implementation gap before Parent APIs ship) |
+| Reproduction | On tip `03d18ba`: no cloud-api guardian↔student relationship gate. Parent apps are scaffolds. Spec requires linked-students-only; sibling access must not imply peer sibling (specs/09). Simulated: `tests/security/parent-delegate-authz.mjs` AB-PD-01..04. |
+| Impact | Cross-family or sibling over-scope read/delegation → unauthorized guardianship / wrongful pickup path. |
+| Owner | RG Backend (P2-002), RG Parent (P2-001/005); Security owns fixtures |
+| Remediation evidence | API denials for unlinked student, sibling over-scope, cross-school relationship; Parent E2E negative suite |
+| Status | **open — blocks Parent M2 relationship-dependent release evidence** |
+
+## SEC-013 — Invitation / linking abuse (unauthorized guardianship) — Parent surface (P2-007)
+
+| Field | Value |
+|-------|-------|
+| Severity | **high** (before onboarding/linking ships) |
+| Reproduction | Specs require school-issued invitation or school-reviewed linking; verified phone ≠ guardianship. No enforced invitation state machine in cloud-api on this tip. Fixture AB-PD-08 encodes `LINK_REVIEW_REQUIRED`. |
+| Impact | Attacker self-links to student → plans + delegation SMS capability. |
+| Owner | RG Backend / RG Integrations / RG Parent |
+| Remediation evidence | Invitation single-use + school review; recovery cannot bypass relationship approval; negative API tests |
+| Status | **open** — related to SEC-005; Parent-specific tracking ID |
+| Note | Do not downgrade SEC-005; SEC-013 scopes the Parent invitation UX/API gap |
+
+## SEC-014 — Delegate opaque claim / presentation QR abuse controls missing (P2-007)
+
+| Field | Value |
+|-------|-------|
+| Severity | **high** (before delegate-web ships) |
+| Reproduction | Specs/09 + delegate-qr.md: opaque claim, rotating presentation, no SW cache, no analytics, referer protections, screenshot-after-expiry. Not implemented (apps scaffolds). Fixtures AB-PD-05..07 model opacity + rotate + revoked. |
+| Impact | Forwarded/screenshot QR or leaked claim URL enables wrong adult to present valid-looking pass; wrongful release if combined with open SEC-002. |
+| Owner | RG Backend (mint/claim), RG Parent (delegate-web P2-005) |
+| Remediation evidence | Claim/presentation APIs + UI states; Security re-check of leakage checklist; **still requires SEC-002 close for consume** |
+| Status | **open — blocks delegate-web release evidence** |
+| Separation | **SEC-002** = consume protocol (still open). SEC-014 = claim/presentation leakage & opacity. Closing SEC-014 does **not** close SEC-002. |
+
+## SEC-015 — Parent/delegate privacy (identifiers, logs, photos) not evidenced (P2-007)
+
+| Field | Value |
+|-------|-------|
+| Severity | **medium** |
+| Reproduction | Design forbids student names in titles/referers and requires minimization on claim pages; no implemented redaction evidence for parent/delegate paths. |
+| Impact | PII in browser history, logs, support exports, or shared screenshots. |
+| Owner | RG Parent / RG Backend (related SEC-010 media URLs) |
+| Remediation evidence | Logging redaction tests; URL/title audit; media TTL/capability URLs |
+| Status | **open** |
+| Note | No FERPA/COPPA certification claimed; retention remains school/contract TBD |
+
+## SEC-016 — Parent session / token storage and CSRF not evidenced (P2-007)
+
+| Field | Value |
+|-------|-------|
+| Severity | **medium** (networked parent-web) |
+| Reproduction | parent-web / parent-mobile are scaffolds; no evidenced HttpOnly/SameSite/CSRF or native secure storage design in running code. Risk of copying staff Bearer=user-id (SEC-003). |
+| Impact | Session theft / fixation / CSRF → unauthorized delegation create/revoke. |
+| Owner | RG Parent (P2-001), RG Backend |
+| Remediation evidence | Auth session design review + CSRF tests on cookie flows; mobile secure storage; **must not** ship Bearer=user-id for guardians |
+| Status | **open** |
 
 ---
 

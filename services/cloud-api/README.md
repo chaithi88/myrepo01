@@ -56,6 +56,25 @@ See `src/db/ids.ts` — Oakridge + Pinecrest synthetic IDs only.
 npm run seed -w @rideguard/cloud-api
 ```
 
+
+## Parent / guardian APIs (TASK-P2-002 — provisional)
+
+Architect **P2-000** OpenAPI for parent/guardian/delegation was not merged on this branch tip (`52de941`). Until contracts land, cloud-api exposes these **provisional** `/v1` routes (family-scoped; synthetic Quinn family seed). Do not treat as final contract names.
+
+| Method | Path | Roles | Notes |
+|--------|------|-------|-------|
+| GET | `/v1/relationships` | `guardian` | Linked children for current guardian (school-scoped) |
+| GET | `/v1/relationships/pending` | `school_admin`, `rcc_operator` | Pending school-approval invitations |
+| GET | `/v1/invitations` | `guardian` (own) or `school_admin`/`rcc_operator` (school pending) | Role-filtered list |
+| POST | `/v1/invitations` | `school_admin` | School-issued invitation (`Idempotency-Key`) |
+| POST | `/v1/invitations/:id/approve` | `school_admin` | Approve → creates relationship |
+| POST | `/v1/invitations/:id/deny` | `school_admin` | Deny open invitation |
+| GET | `/v1/parent/today` | `guardian` | Today for linked + pending-own children only; `?schoolDate=YYYY-MM-DD`; includes `generatedAt` |
+
+Auth: `Authorization: Bearer <app_user_id>` + `X-School-Id` (unchanged). No cross-family data. No RG-011 Enhanced QR. Not G1 / live-school.
+
+Seed guardians: `userOakGuardianAvery`, `userOakGuardianCasey` (Oakridge Quinn); pending invite Casey→Riley.
+
 ## Run
 
 ```bash

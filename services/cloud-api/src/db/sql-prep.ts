@@ -37,23 +37,25 @@ export function qmarkToPgParams(sql: string): string {
  */
 export function rewriteSqliteSqlForPg(sql: string): string {
   let out = sql;
-  // SELECT list: keep app-facing alias roles_json
+  // SELECT list: keep app-facing alias roles_json / permissions_json
   if (/^\s*SELECT\b/i.test(out)) {
     out = out.replace(/\broles_json\b/g, 'roles AS roles_json');
+    out = out.replace(/\bpermissions_json\b/g, 'permissions AS permissions_json');
   } else {
     out = out.replace(/\broles_json\b/g, 'roles');
+    out = out.replace(/\bpermissions_json\b/g, 'permissions');
   }
   out = out.replace(/\bactive\s*=\s*1\b/gi, 'active = TRUE');
   out = out.replace(/\bactive\s*=\s*0\b/gi, 'active = FALSE');
   return out;
 }
 
-/** Coerce params for PG: JSON role arrays, etc. */
+/** Coerce params for PG: JSON role/permission arrays, etc. */
 export function coerceParamsForPg(sql: string, params: unknown[]): unknown[] {
-  const usesRoles =
-    /\broles\b/i.test(sql) &&
+  const usesArrayCol =
+    (/\broles\b/i.test(sql) || /\bpermissions\b/i.test(sql)) &&
     (/^\s*INSERT\b/i.test(sql) || /^\s*UPDATE\b/i.test(sql));
-  if (!usesRoles) return params;
+  if (!usesArrayCol) return params;
   return params.map((p) => {
     if (typeof p === 'string' && p.startsWith('[') && p.endsWith(']')) {
       try {
