@@ -7,7 +7,7 @@ Author and reviewer:
 Author: RG Edge (Grok Bot executor). Reviewer: Coordinator / human review pending.
 
 Repository branch and commit:
-Branch: `task/W1-007-edge-durable-ingest` (local worktree `/workspace/rideguard-wt-edge`). No remotes/push. Commits: see git log on branch tip after handoff stamp.
+Branch: `task/W1-007-edge-durable-ingest` (local worktree `/workspace/rideguard-wt-edge`). No remotes/push. Commits: tip `5e7e0c851e517ebd04c5c0c26f4fc4f063345e64` (docs evidence); implementation parent on same branch.
 
 Specification and contract revisions read:
 - services/edge/DURABLE_EVENT_STORE.md (design note already on branch / main lineage)
