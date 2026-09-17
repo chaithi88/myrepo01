@@ -28,20 +28,25 @@ const BASE: Record<StudentDismissalState, Partial<Record<Cmd, StudentDismissalSt
     acknowledge_staging: 'staging_acknowledged',
     hold: 'held',
     mark_absent: 'absent',
+    // retain / split from planned pickup (safe disposition; not collected)
+    dismiss_other: 'dismissed_other_method',
   },
   staging_acknowledged: {
     mark_ready: 'ready_for_pickup',
     hold: 'held',
     return_to_classroom: 'expected',
+    dismiss_other: 'dismissed_other_method',
   },
   ready_for_pickup: {
     authorize_release: 'release_authorized',
     hold: 'held',
     return_to_classroom: 'expected',
+    dismiss_other: 'dismissed_other_method',
   },
   release_authorized: {
     confirm_handoff: 'handed_over',
     hold: 'held',
+    dismiss_other: 'dismissed_other_method',
   },
   handed_over: {},
   absent: {},

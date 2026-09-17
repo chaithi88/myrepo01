@@ -446,3 +446,69 @@ export function authorizeBatchExit(
     },
   };
 }
+
+export function listBatches(db: SqliteDb, actor: ActorContext, sessionId: string) {
+  getSessionScoped(db, actor, sessionId);
+  const rows = db.all<BatchRow>(
+    `SELECT * FROM batch WHERE session_id = ? AND school_id = ? AND tenant_id = ?
+     ORDER BY rowid`,
+    [sessionId, actor.schoolId, actor.tenantId],
+  );
+  return rows.map((r) => toDto(db, r));
+}
+
+export function holdBatch(
+  db: SqliteDb,
+  actor: ActorContext,
+  batchId: string,
+  body: { expectedVersion: number; reason?: string },
+  idempotencyKey: string,
+) {
+  const row = getBatchScoped(db, actor, batchId);
+  const session = getSessionScoped(db, actor, String(row.session_id));
+  const mode = session.mode as OperatingMode;
+
+  const result = transitionBatch(
+    row.state as BatchState,
+    'hold',
+    buildCtx(
+      actor,
+      String(row.session_id),
+      mode,
+      Number(row.version),
+      body.expectedVersion,
+      idempotencyKey,
+    ),
+  );
+  if (!result.ok) {
+    throw new ApiError(409, result.code, result.message);
+  }
+
+  db.transaction(() => {
+    db.run(`UPDATE batch SET state = ?, version = ? WHERE id = ? AND version = ?`, [
+      result.to,
+      result.version,
+      batchId,
+      body.expectedVersion,
+    ]);
+    db.run(
+      `INSERT INTO audit_event
+        (id, tenant_id, school_id, actor_id, action, entity_type, entity_id, reason, state_version, outcome)
+       VALUES (?, ?, ?, ?, 'hold_batch', 'batch', ?, ?, ?, 'success')`,
+      [
+        uuidv4(),
+        actor.tenantId,
+        actor.schoolId,
+        actor.actorId,
+        batchId,
+        body.reason ?? null,
+        result.version,
+      ],
+    );
+  });
+
+  return {
+    ...toDto(db, getBatchScoped(db, actor, batchId)),
+    reason: body.reason ?? null,
+  };
+}

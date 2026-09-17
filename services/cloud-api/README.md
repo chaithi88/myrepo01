@@ -53,6 +53,17 @@ npm test -w @rideguard/cloud-api
 
 Covers success, denial, duplicate idempotency, stale version, cross-school scope, Enhanced driver-verification denial, bay forbidden (PRD-004).
 
+
+**W1-012 (RCC API gaps):** hold/retain + batch list + poll snapshot (no SSE).
+
+| Method | Path | Notes |
+|--------|------|-------|
+| GET | `/v1/batches?sessionId=` | School-scoped batch list for session refresh |
+| POST | `/v1/batches/:batchId/hold` | Domain `hold` → `held`; `expectedVersion` + optional `reason`; Idempotency-Key |
+| POST | `/v1/dismissals/:dismissalId/hold` | Domain `hold` → `held`; optional `reason` |
+| POST | `/v1/dismissals/:dismissalId/retain` | Domain `dismiss_other` → `dismissed_other_method`; requires `reason`, `responsibleStaffId`, `safeDisposition` (never marks collected) |
+| GET | `/v1/sessions/:sessionId/snapshot` | Poll aggregate `{session,visits,batches,dismissals,etag,generatedAt}`; supports `If-None-Match` → 304 |
+
 **W1-006:** Edge-shaped `POST /v1/observations` (+ `/batch`), fixture replay helper, `POST /v1/visits/:visitId/driver-verifications` (Enhanced write). Edge host must supply `sessionId` in body or `X-Session-Id`. Plate/RFID match creates visits but is **not** driver authorization. RG-011 (delegation/QR consume) not in this slice.
 
 ## Gaps
@@ -60,5 +71,7 @@ Covers success, denial, duplicate idempotency, stale version, cross-school scope
 - No OIDC; bearer is synthetic user id
 - Enhanced driver-verification **write** exposed for M1 (`POST /v1/visits/:id/driver-verifications`); RG-011 still deferred
 - Delegation/QR consume protocol deferred (RG-011)
+- SSE/WebSocket live push deferred — use GET snapshot / list endpoints to poll
+- Batch `resume_forming` from `held` not yet exposed as HTTP (domain supports it)
 - Signal actuation off; offline edge authority out of scope for this cloud slice
 - True multi-connection Postgres race evidence deferred (L01)

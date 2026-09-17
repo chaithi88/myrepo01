@@ -82,7 +82,9 @@ function applyTransition(
     | 'acknowledge_staging'
     | 'mark_ready'
     | 'authorize_release'
-    | 'confirm_handoff',
+    | 'confirm_handoff'
+    | 'hold'
+    | 'dismiss_other',
   expectedVersion: number,
   idempotencyKey: string,
   extra: Partial<TransitionContext> = {},
@@ -275,4 +277,122 @@ export function listDismissals(db: SqliteDb, actor: ActorContext, sessionId: str
     [sessionId, actor.schoolId],
   );
   return rows.map(toDto);
+}
+
+export function holdDismissal(
+  db: SqliteDb,
+  actor: ActorContext,
+  dismissalId: string,
+  body: { expectedVersion: number; reason?: string },
+  idempotencyKey: string,
+) {
+  const dto = applyTransition(
+    db,
+    actor,
+    dismissalId,
+    'hold',
+    body.expectedVersion,
+    idempotencyKey,
+  );
+  db.run(
+    `INSERT INTO audit_event
+      (id, tenant_id, school_id, actor_id, action, entity_type, entity_id, reason, state_version, outcome)
+     VALUES (?, ?, ?, ?, 'hold_dismissal', 'student_dismissal', ?, ?, ?, 'success')`,
+    [
+      uuidv4(),
+      actor.tenantId,
+      actor.schoolId,
+      actor.actorId,
+      dismissalId,
+      body.reason ?? null,
+      dto.version,
+    ],
+  );
+  return {
+    ...dto,
+    disposition: 'held' as const,
+    reason: body.reason ?? null,
+  };
+}
+
+/**
+ * Retain: remove student from planned car pickup with an explicit safe disposition.
+ * Uses domain dismiss_other → dismissed_other_method (not handed_over / collected).
+ */
+export function retainDismissal(
+  db: SqliteDb,
+  actor: ActorContext,
+  dismissalId: string,
+  body: {
+    expectedVersion: number;
+    reason: string;
+    responsibleStaffId: string;
+    safeDisposition: string;
+  },
+  idempotencyKey: string,
+) {
+  if (!body.reason?.trim()) {
+    throw new ApiError(400, 'REASON_REQUIRED', 'reason is required to retain a student');
+  }
+  if (!body.responsibleStaffId?.trim()) {
+    throw new ApiError(
+      400,
+      'RESPONSIBLE_STAFF_REQUIRED',
+      'responsibleStaffId is required to retain a student',
+    );
+  }
+  if (!body.safeDisposition?.trim()) {
+    throw new ApiError(
+      400,
+      'SAFE_DISPOSITION_REQUIRED',
+      'safeDisposition is required to retain a student',
+    );
+  }
+
+  const staff = db.get<{ id: string }>(
+    `SELECT u.id AS id FROM app_user u
+     JOIN membership m ON m.user_id = u.id
+     WHERE u.id = ? AND m.school_id = ? AND m.deactivated_at IS NULL`,
+    [body.responsibleStaffId, actor.schoolId],
+  );
+  if (!staff) {
+    throw new ApiError(
+      403,
+      'CROSS_SCHOOL_DENIED',
+      'responsibleStaffId has no active membership for this school',
+    );
+  }
+
+  const dto = applyTransition(
+    db,
+    actor,
+    dismissalId,
+    'dismiss_other',
+    body.expectedVersion,
+    idempotencyKey,
+  );
+
+  const auditReason = `${body.reason} | disposition=${body.safeDisposition} | staff=${body.responsibleStaffId}`;
+  db.run(
+    `INSERT INTO audit_event
+      (id, tenant_id, school_id, actor_id, action, entity_type, entity_id, reason, state_version, outcome)
+     VALUES (?, ?, ?, ?, 'retain_dismissal', 'student_dismissal', ?, ?, ?, 'success')`,
+    [
+      uuidv4(),
+      actor.tenantId,
+      actor.schoolId,
+      actor.actorId,
+      dismissalId,
+      auditReason,
+      dto.version,
+    ],
+  );
+
+  return {
+    ...dto,
+    disposition: 'retained' as const,
+    reason: body.reason,
+    responsibleStaffId: body.responsibleStaffId,
+    safeDisposition: body.safeDisposition,
+  };
 }
