@@ -1,0 +1,448 @@
+import { v4 as uuidv4 } from 'uuid';
+import {
+  transitionBatch,
+  transitionStudentDismissal,
+  transitionVehicleVisit,
+  type BatchState,
+  type OperatingMode,
+  type StudentDismissalState,
+  type TransitionContext,
+  type VehicleVisitState,
+} from '@rideguard/domain';
+import type { SqliteDb } from '../db/client.js';
+import type { ActorContext } from '../auth/actor.js';
+import { ApiError } from '../util/errors.js';
+import { getSessionScoped } from './sessionService.js';
+import { getVisitScoped } from './visitService.js';
+
+export interface BatchRow {
+  id: string;
+  tenant_id: string;
+  school_id: string;
+  session_id: string;
+  lane_id: string;
+  state: string;
+  version: number;
+}
+
+function toDto(db: SqliteDb, row: BatchRow) {
+  const visits = db.all<{ visit_id: string; ordinal: number }>(
+    `SELECT visit_id, ordinal FROM batch_visit WHERE batch_id = ? ORDER BY ordinal`,
+    [row.id],
+  );
+  return {
+    batchId: row.id,
+    sessionId: row.session_id,
+    schoolId: row.school_id,
+    laneId: row.lane_id,
+    state: row.state,
+    version: Number(row.version),
+    visitIds: visits.map((v) => String(v.visit_id)),
+  };
+}
+
+function buildCtx(
+  actor: ActorContext,
+  sessionId: string,
+  mode: OperatingMode,
+  version: number,
+  expectedVersion: number,
+  idempotencyKey: string,
+  extra: Partial<TransitionContext> = {},
+): TransitionContext {
+  return {
+    tenantId: actor.tenantId,
+    schoolId: actor.schoolId,
+    sessionId,
+    actorId: actor.actorId,
+    expectedVersion,
+    currentVersion: version,
+    idempotencyKey,
+    mode,
+    ...extra,
+  };
+}
+
+export function getBatchScoped(db: SqliteDb, actor: ActorContext, batchId: string): BatchRow {
+  const row = db.get<BatchRow>(
+    `SELECT * FROM batch WHERE id = ? AND school_id = ? AND tenant_id = ?`,
+    [batchId, actor.schoolId, actor.tenantId],
+  );
+  if (!row) {
+    throw new ApiError(404, 'BATCH_NOT_FOUND', 'Batch not found in school scope');
+  }
+  return row;
+}
+
+export function createBatch(
+  db: SqliteDb,
+  actor: ActorContext,
+  body: { sessionId: string; laneId: string; visitIds: string[] },
+) {
+  const session = getSessionScoped(db, actor, body.sessionId);
+  if (!body.visitIds.length) {
+    throw new ApiError(400, 'VISITS_REQUIRED', 'visitIds must be non-empty');
+  }
+
+  const batchId = uuidv4();
+  db.transaction(() => {
+    db.run(
+      `INSERT INTO batch (id, tenant_id, school_id, session_id, lane_id, state, version)
+       VALUES (?, ?, ?, ?, ?, 'forming', 1)`,
+      [batchId, actor.tenantId, actor.schoolId, body.sessionId, body.laneId],
+    );
+
+    body.visitIds.forEach((visitId, idx) => {
+      const visit = getVisitScoped(db, actor, visitId);
+      if (String(visit.session_id) !== body.sessionId) {
+        throw new ApiError(409, 'SESSION_MISMATCH', 'Visit belongs to a different session');
+      }
+      if (visit.state !== 'queued' && visit.state !== 'assigned_to_batch') {
+        throw new ApiError(
+          409,
+          'VISIT_NOT_QUEUED',
+          `Visit ${visitId} must be queued before batch assignment`,
+        );
+      }
+      db.run(`INSERT INTO batch_visit (batch_id, visit_id, ordinal) VALUES (?, ?, ?)`, [
+        batchId,
+        visitId,
+        idx + 1,
+      ]);
+
+      const mode = session.mode as OperatingMode;
+      const result = transitionVehicleVisit(
+        visit.state as VehicleVisitState,
+        'assign_batch',
+        buildCtx(
+          actor,
+          body.sessionId,
+          mode,
+          Number(visit.version),
+          Number(visit.version),
+          `batch-assign-${batchId}-${visitId}`,
+        ),
+      );
+      if (!result.ok) {
+        throw new ApiError(409, result.code, result.message);
+      }
+      db.run(`UPDATE vehicle_visit SET state = ?, version = ? WHERE id = ?`, [
+        result.to,
+        result.version,
+        visitId,
+      ]);
+    });
+  });
+
+  return toDto(db, getBatchScoped(db, actor, batchId));
+}
+
+export function lockBatch(
+  db: SqliteDb,
+  actor: ActorContext,
+  batchId: string,
+  body: { expectedVersion: number; physicalOrderConfirmed: boolean },
+  idempotencyKey: string,
+) {
+  if (!body.physicalOrderConfirmed) {
+    throw new ApiError(400, 'ORDER_NOT_CONFIRMED', 'physicalOrderConfirmed must be true');
+  }
+  const row = getBatchScoped(db, actor, batchId);
+  const session = getSessionScoped(db, actor, String(row.session_id));
+  const mode = session.mode as OperatingMode;
+
+  const result = transitionBatch(
+    row.state as BatchState,
+    'lock',
+    buildCtx(
+      actor,
+      String(row.session_id),
+      mode,
+      Number(row.version),
+      body.expectedVersion,
+      idempotencyKey,
+    ),
+  );
+  if (!result.ok) {
+    throw new ApiError(409, result.code, result.message);
+  }
+
+  db.run(`UPDATE batch SET state = ?, version = ? WHERE id = ? AND version = ?`, [
+    result.to,
+    result.version,
+    batchId,
+    body.expectedVersion,
+  ]);
+  return toDto(db, getBatchScoped(db, actor, batchId));
+}
+
+/** Stage batch + request_staging for listed students (per-student). */
+export function stageBatch(
+  db: SqliteDb,
+  actor: ActorContext,
+  batchId: string,
+  body: { expectedVersion: number; studentIds: string[] },
+  idempotencyKey: string,
+) {
+  const row = getBatchScoped(db, actor, batchId);
+  const session = getSessionScoped(db, actor, String(row.session_id));
+  const mode = session.mode as OperatingMode;
+
+  const batchResult = transitionBatch(
+    row.state as BatchState,
+    'stage',
+    buildCtx(
+      actor,
+      String(row.session_id),
+      mode,
+      Number(row.version),
+      body.expectedVersion,
+      idempotencyKey,
+    ),
+  );
+  if (!batchResult.ok) {
+    throw new ApiError(409, batchResult.code, batchResult.message);
+  }
+
+  const dismissals: Array<{
+    dismissalId: string;
+    studentId: string;
+    state: string;
+    version: number;
+  }> = [];
+
+  db.transaction(() => {
+    db.run(`UPDATE batch SET state = ?, version = ? WHERE id = ? AND version = ?`, [
+      batchResult.to,
+      batchResult.version,
+      batchId,
+      body.expectedVersion,
+    ]);
+
+    for (const studentId of body.studentIds) {
+      const dismissal = db.get<{
+        id: string;
+        state: string;
+        version: number;
+      }>(
+        `SELECT id, state, version FROM student_dismissal
+         WHERE session_id = ? AND student_id = ? AND school_id = ?`,
+        [row.session_id, studentId, actor.schoolId],
+      );
+      if (!dismissal) {
+        throw new ApiError(
+          403,
+          'CROSS_SCHOOL_DENIED',
+          `Student ${studentId} has no dismissal in this school/session`,
+        );
+      }
+      const dResult = transitionStudentDismissal(
+        dismissal.state as StudentDismissalState,
+        'request_staging',
+        buildCtx(
+          actor,
+          String(row.session_id),
+          mode,
+          Number(dismissal.version),
+          Number(dismissal.version),
+          `${idempotencyKey}:stage:${studentId}`,
+        ),
+      );
+      if (!dResult.ok) {
+        throw new ApiError(409, dResult.code, dResult.message);
+      }
+      db.run(`UPDATE student_dismissal SET state = ?, version = ? WHERE id = ?`, [
+        dResult.to,
+        dResult.version,
+        dismissal.id,
+      ]);
+      dismissals.push({
+        dismissalId: String(dismissal.id),
+        studentId,
+        state: dResult.to,
+        version: dResult.version,
+      });
+    }
+  });
+
+  return { batch: toDto(db, getBatchScoped(db, actor, batchId)), dismissals };
+}
+
+function resolveVisitsWhenStudentsDone(
+  db: SqliteDb,
+  actor: ActorContext,
+  batchId: string,
+  sessionId: string,
+  mode: OperatingMode,
+  idempotencyKey: string,
+): boolean {
+  const visits = db.all<{ visit_id: string; state: string; version: number }>(
+    `SELECT bv.visit_id AS visit_id, vv.state AS state, vv.version AS version
+     FROM batch_visit bv
+     JOIN vehicle_visit vv ON vv.id = bv.visit_id
+     WHERE bv.batch_id = ?`,
+    [batchId],
+  );
+
+  for (const v of visits) {
+    if (['pickup_resolved', 'exited', 'cancelled'].includes(String(v.state))) continue;
+
+    const pending = db.get<{ c: number }>(
+      `SELECT COUNT(*) AS c FROM student_dismissal
+       WHERE visit_id = ? AND state NOT IN ('handed_over', 'absent', 'dismissed_other_method')`,
+      [v.visit_id],
+    );
+    if (!pending || Number(pending.c) > 0) continue;
+
+    let state = String(v.state) as VehicleVisitState;
+    let version = Number(v.version);
+
+    const tryCmd = (cmd: string) => {
+      const r = transitionVehicleVisit(
+        state,
+        cmd,
+        buildCtx(actor, sessionId, mode, version, version, `${idempotencyKey}:visit:${v.visit_id}:${cmd}`),
+      );
+      if (!r.ok) return false;
+      state = r.to;
+      version = r.version;
+      db.run(`UPDATE vehicle_visit SET state = ?, version = ? WHERE id = ?`, [
+        state,
+        version,
+        v.visit_id,
+      ]);
+      return true;
+    };
+
+    if (state === 'assigned_to_batch') tryCmd('begin_loading');
+    if (state === 'loading') tryCmd('resolve_pickup');
+  }
+
+  const after = db.all<{ state: string }>(
+    `SELECT vv.state AS state FROM batch_visit bv
+     JOIN vehicle_visit vv ON vv.id = bv.visit_id
+     WHERE bv.batch_id = ?`,
+    [batchId],
+  );
+  return after.every((row) =>
+    ['pickup_resolved', 'exited', 'cancelled'].includes(String(row.state)),
+  );
+}
+
+export function authorizeBatchExit(
+  db: SqliteDb,
+  actor: ActorContext,
+  batchId: string,
+  body: { expectedVersion: number; staffMovementConfirmation: boolean },
+  idempotencyKey: string,
+) {
+  if (!body.staffMovementConfirmation) {
+    throw new ApiError(400, 'MOVEMENT_NOT_CONFIRMED', 'staffMovementConfirmation must be true');
+  }
+
+  const row = getBatchScoped(db, actor, batchId);
+  if (Number(row.version) !== body.expectedVersion) {
+    throw new ApiError(
+      409,
+      'VERSION_CONFLICT',
+      `expected version ${body.expectedVersion} but aggregate is at ${row.version}`,
+    );
+  }
+
+  const session = getSessionScoped(db, actor, String(row.session_id));
+  const mode = session.mode as OperatingMode;
+  const sessionId = String(row.session_id);
+
+  let commandId = '';
+  let finalVersion = Number(row.version);
+  let finalState: BatchState = row.state as BatchState;
+
+  db.transaction(() => {
+    const dispositionsResolved = resolveVisitsWhenStudentsDone(
+      db,
+      actor,
+      batchId,
+      sessionId,
+      mode,
+      idempotencyKey,
+    );
+
+    let state = row.state as BatchState;
+    let version = Number(row.version);
+
+    const advance = (cmd: 'begin_loading' | 'mark_release_ready' | 'authorize_exit') => {
+      const r = transitionBatch(
+        state,
+        cmd,
+        buildCtx(actor, sessionId, mode, version, version, `${idempotencyKey}:${cmd}`, {
+          allVisitDispositionsResolved: dispositionsResolved,
+        }),
+      );
+      if (!r.ok) {
+        throw new ApiError(409, r.code, r.message);
+      }
+      state = r.to;
+      version = r.version;
+    };
+
+    if (state === 'staging') {
+      advance('begin_loading');
+      advance('mark_release_ready');
+    } else if (state === 'loading') {
+      advance('mark_release_ready');
+    } else if (state === 'locked' || state === 'forming') {
+      throw new ApiError(409, 'NOT_STAGED', 'Batch must reach staging before exit authorization');
+    }
+
+    advance('authorize_exit');
+
+    db.run(`UPDATE batch SET state = ?, version = ? WHERE id = ? AND version = ?`, [
+      state,
+      version,
+      batchId,
+      body.expectedVersion,
+    ]);
+
+    const epoch =
+      db.get<{ epoch: number }>(`SELECT epoch FROM edge_controller_epoch WHERE school_id = ?`, [
+        actor.schoolId,
+      ])?.epoch ?? 1;
+
+    commandId = uuidv4();
+    const expiresAt = new Date(Date.now() + 30_000).toISOString();
+    db.run(
+      `INSERT INTO signal_command
+        (id, tenant_id, school_id, session_id, batch_id, controller_epoch, desired_movement,
+         expected_state, interlock_evidence_ref, expires_at, issuer, idempotency_key, state)
+       VALUES (?, ?, ?, ?, ?, ?, 'authorize_exit', 'exit_authorized', ?, ?, ?, ?, 'proposed')`,
+      [
+        commandId,
+        actor.tenantId,
+        actor.schoolId,
+        sessionId,
+        batchId,
+        epoch,
+        'staff-confirm',
+        expiresAt,
+        actor.actorId,
+        idempotencyKey,
+      ],
+    );
+
+    finalState = state;
+    finalVersion = version;
+  });
+
+  return {
+    batch: {
+      ...toDto(db, getBatchScoped(db, actor, batchId)),
+      state: finalState,
+      version: finalVersion,
+    },
+    signalCommand: {
+      commandId,
+      state: 'proposed',
+      note: 'Signal command proposed only; SIGNAL_ACTUATION_ENABLED must stay false until commissioning',
+    },
+  };
+}
