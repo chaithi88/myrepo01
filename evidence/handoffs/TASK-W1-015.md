@@ -2,7 +2,7 @@
 
 Task ID and requirement IDs: **TASK-W1-015** — RCC Live polish after Backend W1-012 (wire hold/retain, GET batches, snapshot/ETag; drop sessionStorage; brand/logo); unblocks remaining RCC Live gaps from TASK-W1-008 (PRD-002/004/006; specs 03/04/07/18)
 Author and reviewer: RG RCC (implementer); reviewer: RG Coordinator / RG QA
-Repository branch and commit: `task/W1-015-rcc-polish` — see git tip after this handoff commit
+Repository branch and commit: `task/W1-015-rcc-polish` — implementation `f71142f0cf8d78364315b8c52bc3e42566dfcb79`; tip after stamp
 Specification and contract revisions read: `AGENTS.md`, TASK-W1-012 handoff, `services/cloud-api/src/routes/register.ts` (hold/retain/GET batches/snapshot), `docs/design/screens/rcc-live.md`, `packages/ui` tokens + assets, Oakridge `ids.ts`
 
 ## What is implemented
