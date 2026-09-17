@@ -29,6 +29,8 @@ Owners use roster names from `docs/source-package/agents/ROSTER.json`.
 | TASK-W1-008 | RG-008 | **RG RCC** | `apps/rcc` | W1-005/W1-007 | RCC Live vs real cloud-api | `evidence/handoffs/TASK-W1-008.md` — **integrated** |
 | TASK-W1-009 | RG-009 | **RG Teacher** | `apps/teacher-web` | W1-008 soft | TeacherView M1 Standard staging + handoff | `evidence/handoffs/TASK-W1-009.md` — **integrated** |
 | TASK-W1-011 | Design D03 doc-align | **RG Design** | `docs/design`, `packages/ui/README` | brand pack | Scrub TEMPORARY/D03-unresolved wording after Kit theme accept | `evidence/handoffs/TASK-W1-design-d03-doc-align.md` — **integrated** |
+| TASK-W1-010 | RG-010 | **RG QA** | `tests/`, `evidence/test-runs/`, `docs/acceptance/` | RG-008/009 | Standard slice failure + reconnect evidence | `evidence/handoffs/TASK-W1-010.md` — **in progress** |
+| TASK-W1-012 | Backend polish | **RG Backend** | `services/cloud-api` | W1-008/009 gaps | Hold/retain + GET /v1/batches (SSE deferred) | `evidence/handoffs/TASK-W1-012.md` — **in progress** |
 
 Integrator: **RG Coordinator**. Wave-1 implementation trio was W1-001..003; W1-004 is Design follow-on (docs-only). D02: stay local (user skipped remote-owner prompt).
 
@@ -46,7 +48,7 @@ Integrator: **RG Coordinator**. Wave-1 implementation trio was W1-001..003; W1-0
 | RG-007 | M1 | RG Edge | Device simulators and local authority | **done (simulated)** — adapters+fixtures integrated; Nest host/RCC streams next |
 | RG-008 | M1 | RG RCC | Live queue and batch operations | **done (simulated local)** — Live app; gaps: hold API, GET batches, SSE, observed signal |
 | RG-009 | M1 | RG Teacher | Classroom staging and pickup confirmation | **done (simulated local Standard)** — gaps: hold API, classroom filter, Enhanced UI M2 |
-| RG-010 | M1 | RG QA | Standard slice and failure evidence | **ready to start** (RG-008/009 integrated; QA agent not yet created) |
+| RG-010 | M1 | RG QA | Standard slice and failure evidence | **in progress** (TASK-W1-010) |
 | RG-011–RG-027 | M2–M6 | (see tasks.csv) | per initial backlog | not_started |
 
 ## Definition of done (reminder)
