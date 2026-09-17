@@ -46,7 +46,7 @@ Integrator: **RG Coordinator**. Wave-1 implementation trio was W1-001..003; W1-0
 | RG-007 | M1 | RG Edge | Device simulators and local authority | **done (simulated)** — adapters+fixtures integrated; Nest host/RCC streams next |
 | RG-008 | M1 | RG RCC | Live queue and batch operations | **done (simulated local)** — Live app; gaps: hold API, GET batches, SSE, observed signal |
 | RG-009 | M1 | RG Teacher | Classroom staging and pickup confirmation | **done (simulated local Standard)** — gaps: hold API, classroom filter, Enhanced UI M2 |
-| RG-010 | M1 | RG QA | Standard slice and failure evidence | blocked on RG-008/009 |
+| RG-010 | M1 | RG QA | Standard slice and failure evidence | **ready to start** (RG-008/009 integrated; QA agent not yet created) |
 | RG-011–RG-027 | M2–M6 | (see tasks.csv) | per initial backlog | not_started |
 
 ## Definition of done (reminder)

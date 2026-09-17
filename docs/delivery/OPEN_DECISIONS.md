@@ -6,7 +6,7 @@ From specs/16 plus local bootstrap findings. Bots may use documented simulation 
 |----|-------|--------|-------|-----------|--------------------------|
 | D01 | Grok Bot account capabilities and budget | unresolved | Chandra | no for M0 code | Coordinator creates specialists when platform allows; else manual profiles |
 | **D02** | **Repository / cloud owner and region** | **unresolved** | Chandra | **remote publish blocked** | Local git only — **no origin/remote**. Do not create GitHub repo under assumed account |
-| D03 | Authoritative logo / parent-company legal identity | **accepted for UI theme** | Chandra | vector SVG polish optional | RideGuard Kit / Safelane Master Reference v4.0 pack in `docs/design/brand/`; tokens navy `#001C49` + teal `#008B8B` |
+| D03 | Authoritative logo / parent-company legal identity | **accepted** | Chandra | SVG optional | Theme + official raster logo on main (`packages/ui/assets/rideguard-kit-logo.png`, commit `c51c332`); Safelane / RideGuard Kit Master Reference v4.0 |
 | D04 | Target school and staff roles for pilot | unresolved | Chandra / school | pilot | Synthetic 2-school fixture for now |
 | D05 | Device models/protocols and controls engineer | unresolved | Hardware owner | M4 hardware | Simulated adapters only |
 | D06 | School-approved release/driver-verification policy | unresolved | School admin | live Enhanced | Specs/05 proposed defaults for simulation |
