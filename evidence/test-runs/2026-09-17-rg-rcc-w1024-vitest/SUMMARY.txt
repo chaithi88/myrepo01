@@ -1,0 +1,29 @@
+TASK-W1-024 / RG RCC — vitest security upgrade (GHSA-82fw-gwwq-j7x9)
+Date: 2026-09-17 (America/Chicago)
+Branch: task/W1-024-vitest-upgrade
+Base: main @ 35f6097
+
+Versions
+- vitest: ^3.0.8 (resolved 3.2.7) → ^4.1.11 (resolved 4.1.11)
+- @vitest/mocker: 3.2.7 → 4.1.11 (transitive)
+- vite: unchanged ^6.2.0 (resolved 6.4.3); compatible with vitest 4.1.11 peer (^6||^7||^8)
+- Did NOT force vitest 5
+
+Config fix (3→4 typing)
+- apps/rcc/vite.config.ts: defineConfig from 'vitest/config' (test block types)
+
+Verification
+- npm run build -w @rideguard/rcc: PASS
+- npm test -w @rideguard/rcc: PASS — 5 files, 28 passed / 0 fail (vitest 4.1.11)
+- npm audit --package-lock-only:
+  BEFORE: vitest + @vitest/mocker moderate (GHSA-82fw-gwwq-j7x9); next/postcss; total 4 (3 moderate, 1 high)
+  AFTER: vitest/@vitest/mocker GONE; remaining next (moderate) + postcss (high) under teacher-web — out of scope
+
+Artifacts
+- build-output.txt
+- npm-test-output.txt
+- npm-install-output.txt
+- audit-before-vitest-nodes.txt
+- audit-after-vitest-nodes.txt
+- npm-audit-after.txt
+- SUMMARY.txt
