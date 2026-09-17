@@ -32,7 +32,7 @@ export async function createDelegateApi(
       api: new MockClaimClient(config),
       resolvedMode: 'synthetic',
       banner:
-        'SYNTHETIC mock fallback — claim/mint/renew are local mocks (NEXT_PUBLIC_API_MODE=synthetic)',
+        'SYNTHETIC mock fallback — resolve then approve-before-mint (NEXT_PUBLIC_API_MODE=synthetic)',
     };
   }
 
@@ -42,7 +42,7 @@ export async function createDelegateApi(
       api: cloud,
       resolvedMode: 'cloud',
       banner:
-        'Live cloud claim/mint/renew (P2-010) — GET/POST /v1/claims/…; mockMint=false',
+        'Live cloud (P2-012): resolve=GET only; approve-access then mint; renew needs prior approve',
     };
   }
 
@@ -53,7 +53,7 @@ export async function createDelegateApi(
       api: cloud,
       resolvedMode: 'cloud',
       banner:
-        'Auto→cloud: live health OK; claim resolve + presentation mint/renew via P2-010 APIs',
+        'Auto→cloud (P2-012): eligible resolve does not mint; confirm possession then mint/renew',
     };
   }
   return {
