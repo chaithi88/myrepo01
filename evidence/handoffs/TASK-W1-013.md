@@ -2,7 +2,7 @@
 
 Task ID and requirement IDs: **TASK-W1-013** (RG Design — docs-first shared component specs using accepted brand pack + official logo); follows W1-002 tokens, D03 brand pack, W1-011/D03 doc-align, logo accept `@c51c332`  
 Author and reviewer: RG Design (author); RG Coordinator (integrator review)  
-Repository branch and commit: `task/W1-013-design-component-specs` (local worktree `/workspace/rideguard-wt-design`; no remote / D02). Base: main `@7d8455f031e5ae91232a15d674b63a1c1389b1ee` (includes logo commit `c51c332` and later). Implementation commit: `80aff64f9279f8e751729e60257a2b7627dfcc1a` (tip stamped in follow-up)  
+Repository branch and commit: `task/W1-013-design-component-specs` (local worktree `/workspace/rideguard-wt-design`; no remote / D02). Base: main `@7d8455f031e5ae91232a15d674b63a1c1389b1ee` (includes logo commit `c51c332` and later). Implementation commit: `80aff64f9279f8e751729e60257a2b7627dfcc1a`; tip: `0633a8e7605e4981b374fcf8717ba306b04f0458`  
 Specification and contract revisions read: `docs/design/brand/` (incl. official logo path); `docs/design/tokens.md`; `packages/ui` tokens (`tokens.ts` / `tokens.css` / `tokens.json`); screen matrices under `docs/design/screens/`; `docs/design/a11y-checklist.md`; `docs/source-package` specs 07/08/09/10 + agent `05_Design.md`; brand slide references `03-components-overview.png` / `04-components-ui-detail.png`. No delivery/backlog edits.
 
 What is implemented:
