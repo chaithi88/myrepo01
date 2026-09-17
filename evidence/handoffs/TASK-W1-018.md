@@ -2,7 +2,7 @@
 
 Task ID and requirement IDs: **TASK-W1-018** — TeacherView hold/retain polish after Backend W1-012 (wire Mark held + retain against real cloud-api; brand logo/tokens); closes Teacher OPEN hold gap from TASK-W1-009 (PRD-002/006; specs/08; design teacher-classroom-staging + handoff-confirmation)
 Author and reviewer: RG Teacher (implementer); reviewer: RG Coordinator / RG QA
-Repository branch and commit: `task/W1-018-teacher-hold-polish` — implementation `fa809dc23086654f03d95d9f967167e8049bc61f`; tip `1d16729a092ea21d8e41b1caaf9e1843bb6c20d7`
+Repository branch and commit: `task/W1-018-teacher-hold-polish` — implementation `fa809dc23086654f03d95d9f967167e8049bc61f`; tip `1183490ea16451e1a26b5dbe3359c45388a4efb9`
 Specification and contract revisions read: `AGENTS.md`, TASK-W1-009 / TASK-W1-012 / TASK-W1-015 handoffs, `docs/design/screens/teacher-classroom-staging.md`, `handoff-confirmation.md`, RCC `eligibility.ts` + `client.ts` hold/retain (read-only), `services/cloud-api` hold/retain routes (consume only), `packages/ui` tokens + logo asset
 
 ## What is implemented
