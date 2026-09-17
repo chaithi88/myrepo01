@@ -28,6 +28,7 @@ Owners use roster names from `docs/source-package/agents/ROSTER.json`.
 | TASK-W1-007 | Edge follow-on | **RG Edge** | `services/edge` | W1-006 | Durable NDJSON log + observation forwarder + Fastify host (simulated) | `evidence/handoffs/TASK-W1-007.md` — **integrated** |
 | TASK-W1-008 | RG-008 | **RG RCC** | `apps/rcc` | W1-005/W1-007 | RCC Live vs real cloud-api | `evidence/handoffs/TASK-W1-008.md` — **integrated** |
 | TASK-W1-009 | RG-009 | **RG Teacher** | `apps/teacher-web` | W1-008 soft | TeacherView M1 Standard staging + handoff | `evidence/handoffs/TASK-W1-009.md` — **integrated** |
+| TASK-W1-011 | Design D03 doc-align | **RG Design** | `docs/design`, `packages/ui/README` | brand pack | Scrub TEMPORARY/D03-unresolved wording after Kit theme accept | `evidence/handoffs/TASK-W1-design-d03-doc-align.md` — **integrated** |
 
 Integrator: **RG Coordinator**. Wave-1 implementation trio was W1-001..003; W1-004 is Design follow-on (docs-only). D02: stay local (user skipped remote-owner prompt).
 
