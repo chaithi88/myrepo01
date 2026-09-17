@@ -2,7 +2,7 @@
 
 Task ID and requirement IDs: **TASK-W1-022** / **L01** follow-on — Cloud-api PGlite/`pg` store swap and concurrency re-run (after W1-019)
 Author and reviewer: RG Backend (implementer); reviewer: RG Coordinator
-Repository branch and commit: `task/W1-022-backend-pglite-store` — see git log after commit
+Repository branch and commit: `task/W1-022-backend-pglite-store` — implementation `c01d2e7a70abc6838ba5ff2214b377138b3b5e7b`
 Specification and contract revisions read: `infra/README.md`, `infra/RUNBOOK-local-db.md`, `infra/pglite/*`, `database/schema.sql`, `database/sqlite/README.md`, `services/cloud-api` SqliteDb + tests, `evidence/handoffs/TASK-W1-019.md`
 
 ## What is implemented
