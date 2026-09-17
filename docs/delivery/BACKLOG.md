@@ -80,7 +80,7 @@ Independent of open M1/SEC-001 work. D02 local; synthetic only; Standard/Enhance
 | TASK-P2-004 | RG-011 | **RG Backend** | `services/cloud-api` | P2-000; SEC-002 | Enhanced reservation→commit→consume protocol; concurrency tests; no live claim | `evidence/handoffs/TASK-P2-004.md` — **queued** |
 | TASK-P2-005 | RG-012 | **RG Parent** | `apps/delegate-web` | P2-004 | Expiring opaque-token delegate page + rotating QR presentation; invalid/consumed/revoked states; no SW cache of active QR | `evidence/handoffs/TASK-P2-005.md` — **queued** |
 | TASK-P2-006 | RG-013 | **RG Teacher** | `apps/teacher-web` | P2-004 | Enhanced verifier/scanner UI; scan ≠ consume; physical handoff separate | `evidence/handoffs/TASK-P2-006.md` — **queued** |
-| TASK-P2-007 | Security | **RG Security** | `docs/security/` | P2-000 | Parent/delegate threat slice: relationship authz, QR abuse, privacy, token handling | `evidence/handoffs/TASK-P2-007.md` — **queued** |
+| TASK-P2-007 | Security | **RG Security** | `docs/security/` | P2-000 | Parent/delegate threat slice: relationship authz, QR abuse, privacy, token handling | `evidence/handoffs/TASK-P2-007.md` — **integrated @ e9c39a5** (SEC-002 still open; SEC-012..016 open) |
 | TASK-P2-008 | RG-014 | **RG QA** | `tests/`, `docs/acceptance/` | P2-001+ | Parent E2E/permission/concurrency plan + harness; T17–T30 mapping; not-run marked | `evidence/handoffs/TASK-P2-008.md` — **queued** |
 | TASK-P2-009 | RG-012 native | **RG Parent** | `apps/parent-mobile` | P2-001 | Expo app shell, secure token storage stubs, deep-link routing; document signing blockers; not a store build | `evidence/handoffs/TASK-P2-009.md` — **queued** |
 
