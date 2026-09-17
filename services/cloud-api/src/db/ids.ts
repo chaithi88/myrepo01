@@ -36,4 +36,11 @@ export const IDS = {
   inviteCaseyRileyPending: '99999999-9999-4999-8999-999999999911',
   planJordan: 'aaaa1111-1111-4111-8111-111111111101',
   planRiley: 'aaaa1111-1111-4111-8111-111111111102',
+  /** P2-004 Enhanced session + active delegation + QR presentation (synthetic) */
+  sessionOakEnhanced: 'bbbb2222-2222-4222-8222-222222222201',
+  visitOakEnhanced: 'bbbb2222-2222-4222-8222-222222222211',
+  delegationJordanActive: 'cccc3333-3333-4333-8333-333333333301',
+  qrPresentationJordan: 'cccc3333-3333-4333-8333-333333333311',
+  /** Known opaque presentation plaintext — synthetic tests only; DB stores hash */
+  qrOpaqueTokenJordan: 'synth-qr-opaque-jordan-2026-09-17',
 } as const;

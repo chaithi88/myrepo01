@@ -8,12 +8,16 @@ import {
 } from '../auth/actor.js';
 import {
   CLASSROOM_STAGING_ROLES,
+  DELEGATION_MUTATION_ROLES,
+  DELEGATION_READ_ROLES,
   DISMISSAL_HOLD_RETAIN_ROLES,
   GUARDIAN_READ_ROLES,
   HANDOFF_ROLES,
   INVITATION_MUTATION_ROLES,
   INVITATION_PENDING_LIST_ROLES,
+  QR_VALIDATE_ROLES,
   RCC_OPS_ROLES,
+  RELEASE_COMMIT_ROLES,
   SESSION_MUTATION_ROLES,
   VERIFICATION_WRITE_ROLES,
   VISIT_RESOLVE_ROLES,
@@ -28,6 +32,8 @@ import * as verifications from '../services/verificationService.js';
 import * as snapshots from '../services/snapshotService.js';
 import { openSessionEventStream } from '../services/sessionEventsService.js';
 import * as guardians from '../services/guardianService.js';
+import * as delegations from '../services/delegationService.js';
+import * as authzProtocol from '../services/authorizationProtocolService.js';
 import type { OperatingMode } from '@rideguard/domain';
 
 function requestId(req: { id: string }): string {
@@ -886,5 +892,215 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     requireRole(actor, GUARDIAN_READ_ROLES);
     return guardians.getParentToday(db, actor, req.query.schoolDate);
   });
+
+  // ----- P2-004 / RG-011 Enhanced authorization protocol + /delegations* -----
+
+  app.get<{
+    Querystring: { schoolDate?: string; studentId?: string };
+  }>('/v1/delegations', async (req) => {
+    const actor = await resolveActor(db, req);
+    requireRole(actor, DELEGATION_READ_ROLES);
+    return delegations.listDelegations(db, actor, req.query);
+  });
+
+  app.post<{
+    Body: {
+      studentId: string;
+      schoolDate: string;
+      windowStart: string;
+      windowEnd: string;
+      delegateName: string;
+      delegateContact: string;
+      consentAcknowledged: boolean;
+    };
+  }>('/v1/delegations', async (req, reply) => {
+    const actor = await resolveActor(db, req);
+    requireRole(actor, DELEGATION_MUTATION_ROLES);
+    assertNoBayFields(req.body);
+    const key = requireIdempotencyKey(req);
+    const route = 'POST /v1/delegations';
+    const target = actor.schoolId;
+    const replay = await beginIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+    });
+    if (replay) return reply.status(replay.status).send(replay.body);
+
+    const body = await delegations.createDelegation(db, actor, req.body);
+    await completeIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+      status: 201,
+      body,
+    });
+    return reply.status(201).send(body);
+  });
+
+  app.get<{ Params: { delegationId: string } }>(
+    '/v1/delegations/:delegationId',
+    async (req) => {
+      const actor = await resolveActor(db, req);
+      requireRole(actor, DELEGATION_READ_ROLES);
+      return delegations.getDelegation(db, actor, req.params.delegationId);
+    },
+  );
+
+  app.post<{
+    Params: { delegationId: string };
+    Body: { expectedVersion: number; reason: string };
+  }>('/v1/delegations/:delegationId/revoke', async (req, reply) => {
+    const actor = await resolveActor(db, req);
+    requireRole(actor, DELEGATION_MUTATION_ROLES);
+    assertNoBayFields(req.body);
+    const key = requireIdempotencyKey(req);
+    const route = 'POST /v1/delegations/:delegationId/revoke';
+    const target = req.params.delegationId;
+    const replay = await beginIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+    });
+    if (replay) return reply.status(replay.status).send(replay.body);
+
+    const body = await delegations.revokeDelegation(
+      db,
+      actor,
+      req.params.delegationId,
+      req.body,
+    );
+    await completeIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+      status: 200,
+      body,
+    });
+    return body;
+  });
+
+  app.post<{
+    Body: { opaqueToken: string; visitId: string };
+  }>('/v1/qr-presentations/validate', async (req, reply) => {
+    const actor = await resolveActor(db, req);
+    requireRole(actor, QR_VALIDATE_ROLES);
+    assertNoBayFields(req.body);
+    const key = requireIdempotencyKey(req);
+    const route = 'POST /v1/qr-presentations/validate';
+    const target = actor.schoolId;
+    const replay = await beginIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+    });
+    if (replay) return reply.status(replay.status).send(replay.body);
+
+    const body = await authzProtocol.validateQrPresentation(db, actor, req.body);
+    await completeIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+      status: 200,
+      body,
+    });
+    return body;
+  });
+
+  app.post<{
+    Params: { delegationId: string };
+    Body: {
+      studentId: string;
+      sessionId: string;
+      authorizationRevision: number;
+      edgeEpoch: number;
+      visitId?: string | null;
+      ttlMs?: number;
+    };
+  }>('/v1/delegations/:delegationId/reserve-release', async (req, reply) => {
+    const actor = await resolveActor(db, req);
+    requireRole(actor, RELEASE_COMMIT_ROLES);
+    assertNoBayFields(req.body);
+    const key = requireIdempotencyKey(req);
+    const route = 'POST /v1/delegations/:delegationId/reserve-release';
+    const target = req.params.delegationId;
+    const replay = await beginIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+    });
+    if (replay) return reply.status(replay.status).send(replay.body);
+
+    const body = await authzProtocol.reserveRelease(
+      db,
+      actor,
+      req.params.delegationId,
+      req.body,
+      key,
+    );
+    await completeIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+      status: 200,
+      body,
+    });
+    return body;
+  });
+
+  app.post<{
+    Params: { delegationId: string };
+    Body: { reservationId: string };
+  }>('/v1/delegations/:delegationId/commit-consumption', async (req, reply) => {
+    const actor = await resolveActor(db, req);
+    requireRole(actor, RELEASE_COMMIT_ROLES);
+    assertNoBayFields(req.body);
+    const key = requireIdempotencyKey(req);
+    const route = 'POST /v1/delegations/:delegationId/commit-consumption';
+    const target = req.params.delegationId;
+    const replay = await beginIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+    });
+    if (replay) return reply.status(replay.status).send(replay.body);
+
+    const body = await authzProtocol.commitConsumption(
+      db,
+      actor,
+      req.params.delegationId,
+      req.body,
+      key,
+    );
+    await completeIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+      status: 200,
+      body,
+    });
+    return body;
+  });
+
 
 }

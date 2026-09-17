@@ -18,7 +18,7 @@ Expanded from `docs/source-package/contracts/` during M0; Parent/guardian surfac
 | `events/visit-created.payload.schema.json` | Concrete payload (M0) |
 | `commands/observation.schema.json` | Envelope/command schema |
 | `commands/signal-command.schema.json` | Envelope/command schema |
-| `openapi/openapi.yaml` | `/v1` + Parent Today / relationships / invitations / delegations (P2 draft) |
+| `openapi/openapi.yaml` | `/v1` + Parent Today / relationships / invitations / delegations + Enhanced reserve/commit (P2-004 additive) |
 | `fixtures/events/*` | Synthetic fixtures for schema validation |
 | `scripts/validate-schemas.mjs` | Offline ajv (draft 2020-12) validation — no network |
 

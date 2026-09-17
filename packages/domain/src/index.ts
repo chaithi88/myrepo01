@@ -5,3 +5,4 @@ export * from './states/studentDismissal.js';
 export * from './states/batch.js';
 export * from './states/authorization.js';
 export * from './states/signalCommand.js';
+export * from './states/releaseCommit.js';
