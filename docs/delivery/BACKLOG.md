@@ -22,7 +22,9 @@ Owners use roster names from `docs/source-package/agents/ROSTER.json`.
 | TASK-W1-002 | RG-005 | **RG Design** | `packages/ui`, `docs/design/` | RG-001 | Tokens + critical states: normal, stale, error, denied for RCC/Teacher key screens; no bay UI | `evidence/handoffs/TASK-W1-002.md`, `docs/design/` — **integrated on main @ 78fa722** |
 | TASK-W1-003 | RG-007 (simulators only) | **RG Edge** | `services/edge`, `packages/device-adapters`, `tests/device-fixtures` | Soft: domain types from M0; full workflow host waits on W1-001 | Simulated RFID/LPR/loop adapters emit normalized observations; duplicate-safe fixture tests; labeled **simulated** | `evidence/handoffs/TASK-W1-003.md` — **integrated on main** (device-adapters 15/15) |
 
-Integrator: **RG Coordinator**. Separate branches/worktrees per task. Do not expand beyond these three until W1 handoffs + M0 review complete.
+| TASK-W1-004 | Design follow-on | **RG Design** | `docs/design/screens/` | W1-002 | Enhanced verification + delegate QR state matrices (docs-first) | `evidence/handoffs/TASK-W1-004.md` — **integrated on main @ aa183cd** |
+
+Integrator: **RG Coordinator**. Wave-1 implementation trio was W1-001..003; W1-004 is Design follow-on (docs-only).
 
 ## Full backlog (status after M0 scaffolding)
 
@@ -33,6 +35,7 @@ Integrator: **RG Coordinator**. Separate branches/worktrees per task. Do not exp
 | RG-003 | M0 | RG Security | Threat model and access matrix | **partial** (ROLE_PERMISSIONS; full threat model TBD) |
 | RG-004 | M0 | RG DevOps | Repository CI and simulation environment | **partial** (CI yaml + lockfile; Docker/sim env blocked) |
 | RG-005 | M0 | RG Design | Design tokens and critical screen states | **done** (integrated `78fa722`; tokens + state matrices; UI selfcheck 8/8) |
+| W1-004 | Design | RG Design | Enhanced verification + delegate QR matrices | **done** (docs; `aa183cd`) |
 | RG-006 | M1 | RG Backend | Tenant roster session and domain core | **not_started** (wave 1) |
 | RG-007 | M1 | RG Edge | Device simulators and local authority | **done (simulated)** — adapters+fixtures integrated; Nest host/RCC streams deferred on W1-001 |
 | RG-008 | M1 | RG RCC | Live queue and batch operations | blocked on W1 |

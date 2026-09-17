@@ -7,6 +7,7 @@ Current milestone and release gate: **M0 → M1 wave 1** / gate **G0** partial. 
 Completed requirement IDs and evidence:
 - PRD-001..010 captured in `docs/product/REQUIREMENTS_TRACEABILITY.md`
 - INV-02, INV-04, INV-05, INV-06, INV-07, INV-09, INV-10 exercised in `tests/state-machine/` (`npm test` → 17/17)
+- **TASK-W1-004**: Enhanced verification + delegate QR state matrices (docs-first) integrated @ `aa183cd`
 - **RG-007 / TASK-W1-003**: simulated RFID/LPR/loop adapters + fixtures; `npm run test -w @rideguard/device-adapters` → **15/15**; handoff `evidence/handoffs/TASK-W1-003.md`
 - **RG-005 / TASK-W1-002**: temporary `@rideguard/ui` tokens + RCC Live / Teacher staging / handoff state matrices; `npm run test -w @rideguard/ui` → **8/8**; handoff `evidence/handoffs/TASK-W1-002.md`; integrated to main
 - ADR set, schema, OpenAPI, role matrix, access inventory (Docker/psql still absent)
