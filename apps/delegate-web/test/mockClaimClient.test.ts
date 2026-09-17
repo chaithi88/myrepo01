@@ -4,8 +4,8 @@ import {
   MockClaimClient,
   resetMockSessions,
 } from '../src/api/mockClaimClient';
+import { DelegateApiError, sanitizeErrorMessage } from '../src/api/errors';
 import { DEMO_CLAIM_TOKENS, SEED_IDS } from '../src/api/seedIds';
-import { sanitizeErrorMessage } from '../src/api/errors';
 
 const config = {
   baseUrl: 'http://127.0.0.1:4000',
@@ -14,7 +14,7 @@ const config = {
   presentationTtlMs: 60_000,
 };
 
-describe('MockClaimClient states', () => {
+describe('MockClaimClient states (P2-012 order)', () => {
   beforeEach(() => resetMockSessions());
 
   it('renders terminal outcomes without presentation', async () => {
@@ -41,13 +41,17 @@ describe('MockClaimClient states', () => {
     assert.equal(snap.presentation, null);
   });
 
-  it('mints presentation for eligible and invalidates on renew (SEC-014)', async () => {
+  it('resolve eligible does not mint; approve mints; renew rotates (SEC-014)', async () => {
     const api = new MockClaimClient(config);
     const first = await api.resolveClaim(DEMO_CLAIM_TOKENS.active);
     assert.equal(first.outcome, 'eligible');
-    assert.ok(first.presentation);
-    const oldOpaque = first.presentation!.opaqueToken;
-    assert.equal(first.childLabel, null);
+    assert.equal(first.presentation, null);
+
+    const approved = await api.approveAccessStep(DEMO_CLAIM_TOKENS.active);
+    assert.ok(approved.presentation);
+    assert.equal(approved.accessApproved, true);
+    const oldOpaque = approved.presentation!.opaqueToken;
+    assert.ok(approved.childLabel);
 
     const second = await api.renewPresentation(DEMO_CLAIM_TOKENS.active, oldOpaque);
     assert.ok(second.presentation);
@@ -56,20 +60,27 @@ describe('MockClaimClient states', () => {
     assert.equal(second.presentation!.mockMint, true);
   });
 
-  it('jordan live claim uses seed opaque on first mint', async () => {
+  it('jordan live claim uses seed opaque on first mint after approve', async () => {
     const api = new MockClaimClient(config);
-    const snap = await api.resolveClaim(DEMO_CLAIM_TOKENS.jordanLive);
+    const before = await api.resolveClaim(DEMO_CLAIM_TOKENS.jordanLive);
+    assert.equal(before.presentation, null);
+    const snap = await api.approveAccessStep(DEMO_CLAIM_TOKENS.jordanLive);
     assert.equal(snap.outcome, 'eligible');
     assert.equal(snap.presentation?.opaqueToken, SEED_IDS.qrOpaqueTokenJordan);
     assert.equal(snap.presentation?.mockMint, false);
   });
 
-  it('reveals child label only after access step', async () => {
+  it('renew without approve throws ACCESS_NOT_APPROVED', async () => {
     const api = new MockClaimClient(config);
     await api.resolveClaim(DEMO_CLAIM_TOKENS.active);
-    const after = await api.approveAccessStep(DEMO_CLAIM_TOKENS.active);
-    assert.equal(after.accessApproved, true);
-    assert.ok(after.childLabel);
+    await assert.rejects(
+      () => api.renewPresentation(DEMO_CLAIM_TOKENS.active, null),
+      (err: unknown) => {
+        assert.ok(err instanceof DelegateApiError);
+        assert.equal(err.code, 'ACCESS_NOT_APPROVED');
+        return true;
+      },
+    );
   });
 });
 

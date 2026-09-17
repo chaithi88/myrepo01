@@ -21,6 +21,6 @@ export const DEMO_CLAIM_TOKENS = {
   unavailable: 'demo-claim-unavailable',
   alreadyInProgress: 'demo-claim-already-in-progress',
   invalid: 'demo-claim-invalid',
-  /** Live P2-010 seed claim — CloudClaimClient mints via POST …/presentations. */
+  /** Live P2-010/P2-012 seed claim — mint only after approve-access. */
   jordanLive: 'synth-claim-jordan',
 } as const;

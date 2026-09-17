@@ -51,6 +51,8 @@ export function useDelegatePass(claimToken: string) {
       if (err instanceof DelegateApiError && (err.code === 'OFFLINE' || err.status === 0)) {
         setOffline(true);
         setError(err.message);
+      } else if (err instanceof DelegateApiError && err.code === 'RATE_LIMITED') {
+        setError(err.message);
       } else {
         setError(err instanceof Error ? err.message : 'Failed to load pass');
       }
@@ -74,6 +76,21 @@ export function useDelegatePass(claimToken: string) {
     } catch (err) {
       if (err instanceof DelegateApiError && (err.code === 'OFFLINE' || err.status === 0)) {
         setOffline(true);
+      } else if (err instanceof DelegateApiError && err.code === 'ACCESS_NOT_APPROVED') {
+        // Drive UI back to approve-before-mint — do not silently keep a dead QR.
+        setError(err.message);
+        setSnapshot((prev) =>
+          prev
+            ? {
+                ...prev,
+                presentation: null,
+                accessApproved: false,
+                childLabel: null,
+              }
+            : prev,
+        );
+      } else if (err instanceof DelegateApiError && err.code === 'RATE_LIMITED') {
+        setError(err.message);
       } else {
         setError(err instanceof Error ? err.message : 'Renew failed');
         // Do not keep a dead QR looking live
@@ -92,11 +109,16 @@ export function useDelegatePass(claimToken: string) {
 
   const approveAccess = useCallback(async () => {
     try {
+      setError(null);
       const api = await ensureApi();
       const snap = await api.approveAccessStep(tokenRef.current);
       setSnapshot(snap);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Access step failed');
+      if (err instanceof DelegateApiError && err.code === 'RATE_LIMITED') {
+        setError(err.message);
+      } else {
+        setError(err instanceof Error ? err.message : 'Access step failed');
+      }
     }
   }, [ensureApi]);
 
@@ -115,7 +137,7 @@ export function useDelegatePass(claimToken: string) {
     return () => document.removeEventListener('visibilitychange', onVis);
   }, [markStale]);
 
-  // Auto-renew while eligible
+  // Auto-renew while eligible with a live presentation
   useEffect(() => {
     if (offline || stale) return;
     if (!snapshot?.presentation || snapshot.outcome !== 'eligible') return;

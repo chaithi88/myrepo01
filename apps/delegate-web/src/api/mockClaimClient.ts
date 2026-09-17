@@ -1,9 +1,10 @@
 /**
  * Labeled SYNTHETIC mock — explicit fallback only (NEXT_PUBLIC_API_MODE=synthetic or offline).
- * Live path is CloudClaimClient → P2-010 claim/mint/renew. Old presentation invalidated on renew.
+ * Mirrors P2-012 cloud order: resolve does not mint; approveAccessStep mints; renew after approve.
  * Browser-safe (no node:crypto). Validation ≠ consumption (staff validate is separate).
  */
 
+import { DelegateApiError } from './errors';
 import { DEMO_CLAIM_TOKENS, SEED_IDS } from './seedIds';
 import type {
   DelegateApiConfig,
@@ -133,35 +134,43 @@ function snapshotFor(
   claimToken: string,
   grant: MockGrant,
   ttlMs: number,
-  opts?: { renew?: boolean; previousOpaque?: string | null },
+  opts?: { renew?: boolean; mint?: boolean; previousOpaque?: string | null },
 ): DelegatePassSnapshot {
   const s = getSession(claimToken);
   const gaps = [
-    'SYNTHETIC mock fallback: claim resolve + presentation mint/renew (not live cloud)',
+    'SYNTHETIC mock fallback: resolve=GET-only; approve then mint (P2-012 order)',
     'Staff consume UI is P2-006 — this client does not call reserve/commit',
   ];
 
   let presentation: PresentationPayload | null = null;
   if (grant.outcome === 'eligible') {
     if (opts?.renew) {
+      if (!s.accessApproved) {
+        throw new DelegateApiError(
+          403,
+          'ACCESS_NOT_APPROVED',
+          'Confirm possession before a live QR can be minted or renewed.',
+        );
+      }
       presentation = mintPresentation(claimToken, ttlMs);
       gaps.push('Renew invalidated prior presentation opaque (mock SEC-014 rotate)');
-    } else if (!s.presentation) {
+    } else if (opts?.mint) {
       presentation = mintPresentation(claimToken, ttlMs, grant.seedOpaque);
       if (grant.seedOpaque) {
         gaps.push(
           'First presentation uses live seed opaque (P2-004); subsequent renews are mock-only',
         );
       }
-    } else {
+    } else if (s.presentation && s.accessApproved) {
       const exp = new Date(s.presentation.expiresAt).getTime();
       if (exp <= Date.now()) {
-        presentation = mintPresentation(claimToken, ttlMs);
-        gaps.push('Presentation TTL elapsed — mock auto-renewed');
+        presentation = null;
+        gaps.push('Presentation TTL elapsed — re-approve or renew required');
       } else {
         presentation = s.presentation;
       }
     }
+    // else: resolve eligible → presentation null until approve mints
   }
 
   return {
@@ -228,7 +237,9 @@ export class MockClaimClient implements DelegatePassApi {
     }
     const s = getSession(claimToken.trim());
     s.accessApproved = true;
-    return snapshotFor(claimToken.trim(), grant, this.config.presentationTtlMs);
+    return snapshotFor(claimToken.trim(), grant, this.config.presentationTtlMs, {
+      mint: true,
+    });
   }
 
   isInvalidated(claimToken: string, opaque: string): boolean {

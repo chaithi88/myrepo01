@@ -1,9 +1,10 @@
-import { describe, it, beforeEach, afterEach, mock } from 'node:test';
+import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CloudClaimClient,
   mapCloudSnapshot,
 } from '../src/api/cloudClaimClient';
+import { DelegateApiError } from '../src/api/errors';
 import { DEMO_CLAIM_TOKENS, SEED_IDS } from '../src/api/seedIds';
 
 const config = {
@@ -62,7 +63,7 @@ describe('mapCloudSnapshot', () => {
   });
 });
 
-describe('CloudClaimClient HTTP mapping', () => {
+describe('CloudClaimClient HTTP mapping (P2-012 approve-before-mint)', () => {
   const originalFetch = globalThis.fetch;
   let calls: { url: string; method: string; body?: string }[] = [];
 
@@ -93,37 +94,23 @@ describe('CloudClaimClient HTTP mapping', () => {
     });
   }
 
-  it('resolveClaim GETs then POSTs mint when eligible', async () => {
+  it('resolveClaim GETs only — does not mint when eligible', async () => {
     stubFetch((url, init) => {
       const method = (init?.method ?? 'GET').toUpperCase();
       if (method === 'GET' && url.includes('/v1/claims/')) {
         return jsonResponse(snapshotDto({ outcome: 'eligible', presentation: null }));
       }
-      if (method === 'POST' && url.endsWith('/presentations')) {
-        return jsonResponse(
-          snapshotDto({
-            outcome: 'eligible',
-            presentation: {
-              opaqueToken: 'pres_live_test_opaque',
-              expiresAt: new Date(Date.now() + 60_000).toISOString(),
-              mockMint: false,
-              keyVersion: 1,
-            },
-          }),
-        );
-      }
-      return jsonResponse({ message: 'unexpected' }, 500);
+      return jsonResponse({ message: 'unexpected mint' }, 500);
     });
 
     const api = new CloudClaimClient(config);
     const snap = await api.resolveClaim(DEMO_CLAIM_TOKENS.jordanLive);
     assert.equal(snap.outcome, 'eligible');
-    assert.equal(snap.presentation?.opaqueToken, 'pres_live_test_opaque');
-    assert.equal(snap.presentation?.mockMint, false);
+    assert.equal(snap.presentation, null);
     assert.equal(snap.source, 'cloud');
-    assert.equal(calls.length, 2);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0]!.method, 'GET');
     assert.match(calls[0]!.url, /\/v1\/claims\/synth-claim-jordan$/);
-    assert.match(calls[1]!.url, /\/presentations$/);
   });
 
   it('resolveClaim does not mint for expired/revoked/consumed', async () => {
@@ -139,7 +126,85 @@ describe('CloudClaimClient HTTP mapping', () => {
     }
   });
 
-  it('renewPresentation posts renew with previousOpaque', async () => {
+  it('approveAccessStep POSTs approve-access then presentations (mint)', async () => {
+    stubFetch((url, init) => {
+      const method = (init?.method ?? 'GET').toUpperCase();
+      if (method === 'POST' && url.endsWith('/approve-access')) {
+        return jsonResponse(
+          snapshotDto({
+            accessApproved: true,
+            childLabel: 'Jordan Q.',
+            presentation: null,
+          }),
+        );
+      }
+      if (method === 'POST' && url.endsWith('/presentations')) {
+        return jsonResponse(
+          snapshotDto({
+            accessApproved: true,
+            childLabel: 'Jordan Q.',
+            presentation: {
+              opaqueToken: 'pres_live_test_opaque',
+              expiresAt: new Date(Date.now() + 60_000).toISOString(),
+              mockMint: false,
+              keyVersion: 1,
+            },
+          }),
+        );
+      }
+      return jsonResponse({ message: 'unexpected' }, 500);
+    });
+
+    const api = new CloudClaimClient(config);
+    const approved = await api.approveAccessStep(DEMO_CLAIM_TOKENS.jordanLive);
+    assert.equal(approved.accessApproved, true);
+    assert.equal(approved.childLabel, 'Jordan Q.');
+    assert.equal(approved.presentation?.opaqueToken, 'pres_live_test_opaque');
+    assert.equal(approved.presentation?.mockMint, false);
+    assert.equal(calls.length, 2);
+    assert.match(calls[0]!.url, /\/approve-access$/);
+    assert.match(calls[1]!.url, /\/presentations$/);
+  });
+
+  it('resolve after approve restores cached presentation without reminting', async () => {
+    stubFetch((url, init) => {
+      const method = (init?.method ?? 'GET').toUpperCase();
+      if (method === 'POST' && url.endsWith('/approve-access')) {
+        return jsonResponse(
+          snapshotDto({ accessApproved: true, childLabel: 'Jordan Q.', presentation: null }),
+        );
+      }
+      if (method === 'POST' && url.endsWith('/presentations')) {
+        return jsonResponse(
+          snapshotDto({
+            accessApproved: true,
+            presentation: {
+              opaqueToken: 'pres_cached',
+              expiresAt: new Date(Date.now() + 60_000).toISOString(),
+              mockMint: false,
+              keyVersion: 1,
+            },
+          }),
+        );
+      }
+      if (method === 'GET') {
+        return jsonResponse(
+          snapshotDto({ accessApproved: true, childLabel: 'Jordan Q.', presentation: null }),
+        );
+      }
+      return jsonResponse({ message: 'unexpected' }, 500);
+    });
+
+    const api = new CloudClaimClient(config);
+    await api.approveAccessStep(DEMO_CLAIM_TOKENS.jordanLive);
+    calls = [];
+    const resolved = await api.resolveClaim(DEMO_CLAIM_TOKENS.jordanLive);
+    assert.equal(resolved.presentation?.opaqueToken, 'pres_cached');
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0]!.method, 'GET');
+  });
+
+  it('renewPresentation posts renew; maps ACCESS_NOT_APPROVED', async () => {
     stubFetch(() =>
       jsonResponse(
         snapshotDto({
@@ -158,48 +223,51 @@ describe('CloudClaimClient HTTP mapping', () => {
     assert.equal(calls[0]!.method, 'POST');
     assert.match(calls[0]!.url, /\/presentations\/renew$/);
     assert.match(calls[0]!.body ?? '', /pres_old/);
+
+    calls = [];
+    stubFetch(() =>
+      jsonResponse({ code: 'ACCESS_NOT_APPROVED', message: 'need approve' }, 403),
+    );
+    await assert.rejects(
+      () => api.renewPresentation(DEMO_CLAIM_TOKENS.jordanLive, 'pres_old'),
+      (err: unknown) => {
+        assert.ok(err instanceof DelegateApiError);
+        assert.equal(err.code, 'ACCESS_NOT_APPROVED');
+        assert.equal(err.status, 403);
+        assert.doesNotMatch(err.message, /synth-claim|pres_old|Bearer/i);
+        return true;
+      },
+    );
   });
 
-  it('approveAccessStep restores cached presentation', async () => {
-    let phase = 0;
-    stubFetch((url, init) => {
-      const method = (init?.method ?? 'GET').toUpperCase();
-      if (method === 'GET') {
-        return jsonResponse(snapshotDto({ presentation: null }));
-      }
-      if (method === 'POST' && url.endsWith('/presentations')) {
-        phase = 1;
-        return jsonResponse(
-          snapshotDto({
-            presentation: {
-              opaqueToken: 'pres_cached',
-              expiresAt: new Date(Date.now() + 60_000).toISOString(),
-              mockMint: false,
-              keyVersion: 1,
-            },
-          }),
-        );
-      }
-      if (method === 'POST' && url.endsWith('/approve-access')) {
-        return jsonResponse(
-          snapshotDto({
-            accessApproved: true,
-            childLabel: 'Jordan Q.',
-            presentation: null,
-          }),
-        );
-      }
-      return jsonResponse({ message: 'unexpected' }, 500);
-    });
-
+  it('mintPresentationRaw without approve maps ACCESS_NOT_APPROVED', async () => {
+    stubFetch(() =>
+      jsonResponse({ code: 'ACCESS_NOT_APPROVED', message: 'need approve' }, 403),
+    );
     const api = new CloudClaimClient(config);
-    const first = await api.resolveClaim(DEMO_CLAIM_TOKENS.jordanLive);
-    assert.equal(first.presentation?.opaqueToken, 'pres_cached');
-    assert.equal(phase, 1);
-    const approved = await api.approveAccessStep(DEMO_CLAIM_TOKENS.jordanLive);
-    assert.equal(approved.accessApproved, true);
-    assert.equal(approved.childLabel, 'Jordan Q.');
-    assert.equal(approved.presentation?.opaqueToken, 'pres_cached');
+    await assert.rejects(
+      () => api.mintPresentationRaw(DEMO_CLAIM_TOKENS.jordanLive),
+      (err: unknown) => {
+        assert.ok(err instanceof DelegateApiError);
+        assert.equal(err.code, 'ACCESS_NOT_APPROVED');
+        return true;
+      },
+    );
+  });
+
+  it('maps RATE_LIMITED 429 with clear message (SEC-015)', async () => {
+    stubFetch(() => jsonResponse({ code: 'RATE_LIMITED', message: 'slow down' }, 429));
+    const api = new CloudClaimClient(config);
+    await assert.rejects(
+      () => api.resolveClaim(DEMO_CLAIM_TOKENS.jordanLive),
+      (err: unknown) => {
+        assert.ok(err instanceof DelegateApiError);
+        assert.equal(err.code, 'RATE_LIMITED');
+        assert.equal(err.status, 429);
+        assert.match(err.message, /Too many attempts/i);
+        return true;
+      },
+    );
   });
 
   it('health returns false on network failure', async () => {
