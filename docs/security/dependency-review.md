@@ -29,3 +29,29 @@ Evidence files:
 
 - `docs/security/evidence/npm-audit-package-lock-only.txt`
 - `docs/security/evidence/npm-audit-package-lock-only.json`
+
+
+---
+
+## W1-024 independent re-check (RG Security) — 2026-09-17 CT
+
+**Reviewed:** `task/W1-024-vitest-upgrade` @ `ff1b56f678a0ad55076973d684603f8dd22bc278` (impl `9de503605641c335eb4dbfb92bad037b54402bc6`) in `/workspace/rideguard-wt-rcc`.
+
+```bash
+cd /workspace/rideguard-wt-rcc
+npm audit --package-lock-only
+npm audit --package-lock-only --json
+```
+
+| Check | Result |
+|-------|--------|
+| Lockfile `vitest` | **4.1.11** |
+| Lockfile `@vitest/mocker` | **4.1.11** |
+| `apps/rcc` package.json | `vitest: ^4.1.11` |
+| GHSA-82fw-gwwq-j7x9 on vitest nodes | **cleared** (packages absent from audit vulnerabilities) |
+| Remaining audit | **1 high** (postcss), **1 moderate** (next via postcss) — teacher-web; **out of W1-024 scope** (SEC-006 / RG Teacher) |
+| Metadata | critical=0, high=1, moderate=1, total=2 |
+
+**SEC-007:** closed with remediation evidence. No Security-owned package upgrades in this re-check. Did not downgrade any remaining high (postcss advisory remains high; applicability still teacher-web build path).
+
+Evidence: `docs/security/evidence/w1-024-recheck/npm-audit-package-lock-only.{txt,json}`, `evidence/test-runs/2026-09-17-w1-024-security-recheck/`.

@@ -4,7 +4,8 @@
 **Reviewer:** RG Security  
 **Rule:** Do **not** downgrade high severity without remediation evidence. Unresolved high-impact authorization / isolation / physical-control defects **block** release evidence language.
 
-Severity counts (open): **critical 0 · high 5 · medium 3 · low 2 · info 1**
+Severity counts (open): **critical 0 · high 5 · medium 2 · low 2 · info 1**  
+Closed since W1-020: **SEC-007** (vitest/@vitest/mocker — see W1-024 re-check)
 
 ---
 
@@ -72,15 +73,16 @@ Severity counts (open): **critical 0 · high 5 · medium 3 · low 2 · info 1**
 | Remediation | Owner-planned Next/postcss upgrade; re-audit |
 | Status | **open** — findings-only (Security cannot edit teacher-web) |
 
-## SEC-007 — vitest / @vitest/mocker path traversal (moderate)
+## SEC-007 — vitest / @vitest/mocker path traversal (moderate) — CLOSED
 
 | Field | Value |
 |-------|-------|
-| Severity | **medium** (dev/test path) |
-| Reproduction | Audit GHSA-82fw-gwwq-j7x9; vitest 3.2.7 in apps/rcc |
-| Impact | Arbitrary file read in test mocker redirect scenarios |
-| Owner | RG RCC |
-| Status | **open** — findings-only |
+| Severity | **medium** (dev/test path) — advisory severity unchanged; finding closed on remediation evidence |
+| Reproduction | Was: GHSA-82fw-gwwq-j7x9 on vitest/@vitest/mocker 3.2.7 in apps/rcc |
+| Impact | Arbitrary file read in test mocker redirect scenarios (test-time only) |
+| Owner | RG RCC (remediation TASK-W1-024) |
+| Remediation evidence | Independent Security re-check 2026-09-17 on `task/W1-024-vitest-upgrade` @ `ff1b56f` (impl `9de5036`): lockfile `vitest`/`@vitest/mocker` **4.1.11**; `npm audit --package-lock-only` — neither package in vulnerability set. Artifacts: `docs/security/evidence/w1-024-recheck/`, `evidence/test-runs/2026-09-17-w1-024-security-recheck/`, RCC handoff `evidence/handoffs/TASK-W1-024.md` |
+| Status | **closed** — RCC vitest path clear. Teacher-web next/postcss (SEC-006) intentionally untouched |
 
 ## SEC-008 — Websocket / export / job scope not evidenced
 
