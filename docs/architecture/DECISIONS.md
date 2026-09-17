@@ -86,3 +86,20 @@ Versions were selected at bootstrap against currently installed Node v20; NestJS
 |-------|-------|
 | Status | **accepted** (established product rule PRD-004) |
 | Decision | Forbid bay fields in schema, OpenAPI, events, and UI. Lane + batch membership only. |
+
+## ADR-010 — Parent-web stack (Next.js) for P2
+
+| Field | Value |
+|-------|-------|
+| Status | **proposed / recommended for P2** (Chandra may still confirm) |
+| Date | 2026-09-17 |
+| Owner | RG Architect |
+| Reviewers | Chandra (product), RG Parent, RG Security |
+| Problem | Parent-web scaffold is empty. Specs/02 propose Next.js for staff/web; RCC M1 used Vite+React; Teacher-web is Next 16. OPEN_DECISIONS D08 (parent-web stack section) asked Architect to recommend. |
+| Options | (a) Next.js matching Teacher-web + specs/02 (b) Vite+React matching RCC (c) defer |
+| Decision | **Recommend Next.js** for `apps/parent-web` (and eventually `apps/delegate-web` as a Next route or sibling Next app) to match Teacher-web and specs/02. Reuse `@rideguard/ui` Kit tokens. Do **not** invent a competing design system. |
+| Auth for local demo | Reuse **synthetic Bearer `app_user.id`** labeled synthetic (SEC-003). Specs propose OIDC (ADR-006); production IdP is **not** configured — do not install a production IdP for the P2 demo. |
+| Backend policy (conflict recorded, not changed) | Specs propose **NestJS** for cloud/edge APIs; this workspace's `services/cloud-api` is **Fastify** (accepted local M1 pattern). **Do not change stack policy and do not fork a new parent backend.** Parent/guardian clients must consume the existing cloud-api `/v1` contracts. NestJS remains a proposed package default until an explicit future ADR supersedes Fastify for cloud-api. |
+| Constraints | D02 local only; Standard/Enhanced only; no pickup-bay fields (PRD-004); no QR-consume claims until RG-011/SEC-002. |
+| Evidence | `docs/source-package/specs/02_Architecture_and_Stack.md`; `apps/teacher-web` (Next 16); `evidence/status/PARENT_ACTIVATION.md`; TASK-P2-000 contracts. |
+| Follow-up | Update OPEN_DECISIONS D08 parent-web stack row to point here when Coordinator integrates; Chandra confirmation still open. |
