@@ -62,6 +62,57 @@ CREATE TABLE IF NOT EXISTS family (
   label         TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS guardian_student_relationship (
+  id            TEXT PRIMARY KEY,
+  tenant_id     TEXT NOT NULL REFERENCES tenant(id),
+  school_id     TEXT NOT NULL REFERENCES school(id),
+  guardian_user_id TEXT NOT NULL REFERENCES app_user(id),
+  student_id    TEXT NOT NULL REFERENCES student(id),
+  source        TEXT NOT NULL,
+  permissions_json TEXT NOT NULL,
+  effective_from TEXT NOT NULL,
+  effective_to  TEXT,
+  restriction_ref TEXT,
+  UNIQUE (school_id, guardian_user_id, student_id, effective_from)
+);
+
+CREATE TABLE IF NOT EXISTS guardian_invitation (
+  id            TEXT PRIMARY KEY,
+  tenant_id     TEXT NOT NULL REFERENCES tenant(id),
+  school_id     TEXT NOT NULL REFERENCES school(id),
+  family_id     TEXT REFERENCES family(id),
+  guardian_user_id TEXT NOT NULL REFERENCES app_user(id),
+  student_id    TEXT NOT NULL REFERENCES student(id),
+  issued_by_user_id TEXT NOT NULL REFERENCES app_user(id),
+  state         TEXT NOT NULL CHECK (state IN (
+    'proposed','pending_guardian_approval','pending_school_approval',
+    'active','denied','revoked','expired'
+  )),
+  permissions_json TEXT NOT NULL,
+  note          TEXT,
+  created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  decided_at    TEXT,
+  decided_by_user_id TEXT REFERENCES app_user(id),
+  version       INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS guardian_invitation_one_open
+  ON guardian_invitation (school_id, guardian_user_id, student_id)
+  WHERE state IN ('proposed','pending_guardian_approval','pending_school_approval');
+
+CREATE TABLE IF NOT EXISTS pickup_plan (
+  id            TEXT PRIMARY KEY,
+  tenant_id     TEXT NOT NULL REFERENCES tenant(id),
+  school_id     TEXT NOT NULL REFERENCES school(id),
+  student_id    TEXT NOT NULL REFERENCES student(id),
+  plan_date     TEXT NOT NULL,
+  method        TEXT NOT NULL CHECK (method IN ('car', 'bus', 'walker')),
+  window_start  TEXT,
+  window_end    TEXT,
+  version       INTEGER NOT NULL DEFAULT 1,
+  UNIQUE (school_id, student_id, plan_date)
+);
+
 CREATE TABLE IF NOT EXISTS vehicle (
   id            TEXT PRIMARY KEY,
   tenant_id     TEXT NOT NULL REFERENCES tenant(id),

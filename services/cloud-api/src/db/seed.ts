@@ -1,14 +1,20 @@
 import { IDS } from './ids.js';
 import type { DbClient } from './types.js';
 
+/** Synthetic school-local demo date for ParentView Today seed plans. */
+export const SEED_SCHOOL_DATE = '2026-09-17';
+
 /** Two-school synthetic fixture (Oakridge + Pinecrest). No real PII. */
 export async function seedSyntheticFixture(db: DbClient): Promise<void> {
   const existing = await db.get<{ c: number }>('SELECT COUNT(*) AS c FROM tenant');
   if (existing && Number(existing.c) > 0) return;
 
   const rolesCol = db.driver === 'sqljs' ? 'roles_json' : 'roles';
+  const permsCol = db.driver === 'sqljs' ? 'permissions_json' : 'permissions';
   const roleVal = (roles: string[]) =>
     db.driver === 'sqljs' ? JSON.stringify(roles) : roles;
+  const permVal = (perms: string[]) =>
+    db.driver === 'sqljs' ? JSON.stringify(perms) : perms;
 
   await db.transaction(async () => {
     await db.run(`INSERT INTO tenant (id, name) VALUES (?, ?)`, [IDS.tenant, 'Synthetic District Alpha']);
@@ -28,6 +34,9 @@ export async function seedSyntheticFixture(db: DbClient): Promise<void> {
       [IDS.userPineRcc, 'Pine RCC Operator', 'pine-rcc@synthetic.invalid'],
       [IDS.userOakAdmin, 'Oak School Admin', 'oak-admin@synthetic.invalid'],
       [IDS.userOakVerifier, 'Oak Enhanced Verifier', 'oak-verifier@synthetic.invalid'],
+      [IDS.userOakGuardianAvery, 'Avery Quinn (demo)', 'avery.quinn@synthetic.invalid'],
+      [IDS.userOakGuardianCasey, 'Casey Quinn (demo)', 'casey.quinn@synthetic.invalid'],
+      [IDS.userPineGuardian, 'Pine Guardian (demo)', 'pine.guardian@synthetic.invalid'],
     ];
     for (const [id, name, email] of users) {
       await db.run(`INSERT INTO app_user (id, display_name, email) VALUES (?, ?, ?)`, [id, name, email]);
@@ -59,6 +68,18 @@ export async function seedSyntheticFixture(db: DbClient): Promise<void> {
       `INSERT INTO membership (id, tenant_id, school_id, user_id, ${rolesCol}) VALUES (?, ?, ?, ?, ?)`,
       ['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa5', IDS.tenant, IDS.schoolOak, IDS.userOakVerifier, roleVal(['enhanced_verifier'])],
     );
+    await db.run(
+      `INSERT INTO membership (id, tenant_id, school_id, user_id, ${rolesCol}) VALUES (?, ?, ?, ?, ?)`,
+      ['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa6', IDS.tenant, IDS.schoolOak, IDS.userOakGuardianAvery, roleVal(['guardian'])],
+    );
+    await db.run(
+      `INSERT INTO membership (id, tenant_id, school_id, user_id, ${rolesCol}) VALUES (?, ?, ?, ?, ?)`,
+      ['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa7', IDS.tenant, IDS.schoolOak, IDS.userOakGuardianCasey, roleVal(['guardian'])],
+    );
+    await db.run(
+      `INSERT INTO membership (id, tenant_id, school_id, user_id, ${rolesCol}) VALUES (?, ?, ?, ?, ?)`,
+      ['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa8', IDS.tenant, IDS.schoolPine, IDS.userPineGuardian, roleVal(['guardian'])],
+    );
 
     await db.run(
       `INSERT INTO student (id, tenant_id, school_id, external_id, display_name, classroom_id) VALUES (?, ?, ?, ?, ?, ?)`,
@@ -72,12 +93,20 @@ export async function seedSyntheticFixture(db: DbClient): Promise<void> {
       `INSERT INTO student (id, tenant_id, school_id, external_id, display_name, classroom_id) VALUES (?, ?, ?, ?, ?, ?)`,
       [IDS.studentCarol, IDS.tenant, IDS.schoolPine, 'SYN-PINE-C1', 'Carol Synthetic', 'room-202'],
     );
+    await db.run(
+      `INSERT INTO student (id, tenant_id, school_id, external_id, display_name, classroom_id) VALUES (?, ?, ?, ?, ?, ?)`,
+      [IDS.studentJordan, IDS.tenant, IDS.schoolOak, 'SYN-OAK-J1', 'Jordan Quinn', 'room-101'],
+    );
+    await db.run(
+      `INSERT INTO student (id, tenant_id, school_id, external_id, display_name, classroom_id) VALUES (?, ?, ?, ?, ?, ?)`,
+      [IDS.studentRiley, IDS.tenant, IDS.schoolOak, 'SYN-OAK-R1', 'Riley Quinn', 'room-101'],
+    );
 
     await db.run(`INSERT INTO family (id, tenant_id, school_id, label) VALUES (?, ?, ?, ?)`, [
       IDS.familyOak,
       IDS.tenant,
       IDS.schoolOak,
-      'Oak Family A',
+      'Quinn Family (synthetic)',
     ]);
     await db.run(`INSERT INTO family (id, tenant_id, school_id, label) VALUES (?, ?, ?, ?)`, [
       IDS.familyPine,
@@ -85,6 +114,102 @@ export async function seedSyntheticFixture(db: DbClient): Promise<void> {
       IDS.schoolPine,
       'Pine Family A',
     ]);
+
+    const effectiveFrom = '2026-09-01T00:00:00.000Z';
+    const fullPerms = ['view_today', 'request_plan_change', 'create_delegation'];
+    const restrictedPerms = ['view_today'];
+
+    await db.run(
+      `INSERT INTO guardian_student_relationship
+        (id, tenant_id, school_id, guardian_user_id, student_id, source, ${permsCol}, effective_from)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        IDS.relAveryJordan,
+        IDS.tenant,
+        IDS.schoolOak,
+        IDS.userOakGuardianAvery,
+        IDS.studentJordan,
+        'school_roster',
+        permVal(fullPerms),
+        effectiveFrom,
+      ],
+    );
+    await db.run(
+      `INSERT INTO guardian_student_relationship
+        (id, tenant_id, school_id, guardian_user_id, student_id, source, ${permsCol}, effective_from)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        IDS.relAveryRiley,
+        IDS.tenant,
+        IDS.schoolOak,
+        IDS.userOakGuardianAvery,
+        IDS.studentRiley,
+        'school_roster',
+        permVal(fullPerms),
+        effectiveFrom,
+      ],
+    );
+    await db.run(
+      `INSERT INTO guardian_student_relationship
+        (id, tenant_id, school_id, guardian_user_id, student_id, source, ${permsCol}, effective_from, restriction_ref)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        IDS.relCaseyJordan,
+        IDS.tenant,
+        IDS.schoolOak,
+        IDS.userOakGuardianCasey,
+        IDS.studentJordan,
+        'school_roster',
+        permVal(restrictedPerms),
+        effectiveFrom,
+        'synthetic-restricted-visibility',
+      ],
+    );
+    await db.run(
+      `INSERT INTO guardian_student_relationship
+        (id, tenant_id, school_id, guardian_user_id, student_id, source, ${permsCol}, effective_from)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        IDS.relPineCarol,
+        IDS.tenant,
+        IDS.schoolPine,
+        IDS.userPineGuardian,
+        IDS.studentCarol,
+        'school_roster',
+        permVal(fullPerms),
+        effectiveFrom,
+      ],
+    );
+
+    // Casey → Riley awaiting school approval (school-issued invitation)
+    await db.run(
+      `INSERT INTO guardian_invitation
+        (id, tenant_id, school_id, family_id, guardian_user_id, student_id, issued_by_user_id, state, ${permsCol}, note)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        IDS.inviteCaseyRileyPending,
+        IDS.tenant,
+        IDS.schoolOak,
+        IDS.familyOak,
+        IDS.userOakGuardianCasey,
+        IDS.studentRiley,
+        IDS.userOakAdmin,
+        'pending_school_approval',
+        permVal(restrictedPerms),
+        'Synthetic pending school approval link',
+      ],
+    );
+
+    await db.run(
+      `INSERT INTO pickup_plan (id, tenant_id, school_id, student_id, plan_date, method, version)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [IDS.planJordan, IDS.tenant, IDS.schoolOak, IDS.studentJordan, SEED_SCHOOL_DATE, 'car', 1],
+    );
+    await db.run(
+      `INSERT INTO pickup_plan (id, tenant_id, school_id, student_id, plan_date, method, version)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [IDS.planRiley, IDS.tenant, IDS.schoolOak, IDS.studentRiley, SEED_SCHOOL_DATE, 'car', 1],
+    );
 
     await db.run(
       `INSERT INTO vehicle (id, tenant_id, school_id, plate_jurisdiction, plate_normalized, family_id) VALUES (?, ?, ?, ?, ?, ?)`,
