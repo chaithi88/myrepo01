@@ -2,7 +2,7 @@
 
 Task ID and requirement IDs: **TASK-W1-020 / RG-003** (INV-03, INV-04, INV-09; specs/05,12,18; first Security task: QR reservation/consumption + cross-school negative fixtures)
 Author and reviewer: RG Security (author); independent human/engineering review still required for any live environment — this handoff is **not** human approval
-Repository branch and commit: `task/W1-020-security-threat-model` — input HEAD `263e6d918be19a725ee9236d34a82901f4cab8b7`; see tip after commit if created
+Repository branch and commit: `task/W1-020-security-threat-model` — input HEAD `263e6d918be19a725ee9236d34a82901f4cab8b7`; implementation/tip `198bd8d820aa889c5c2e2c726462a412bf360338`
 Specification and contract revisions read: AGENTS.md; `docs/source-package/agents/11_Security.md`; specs 01–06, 12–14, 18; `docs/architecture/DECISIONS.md` ADR-001–009; `docs/security/ROLE_PERMISSIONS.md`; `packages/domain` authorization/dismissal/signal; `services/cloud-api/src/auth/actor.ts`, verificationService, dismissalService; HANDOFF template
 
 ## What is implemented
