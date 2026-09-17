@@ -2,7 +2,7 @@
 
 Task ID and requirement IDs: **TASK-W1-005** (RG Design follow-on — ParentView Today state-by-state matrix); specs 09 + 01 (ParentView / PRD-006 family tasks); PRD-008/010; builds on W1-002 / RG-005 shared screen-state vocabulary and W1-004 Enhanced/delegate matrices  
 Author and reviewer: RG Design (author); RG Coordinator (integrator review)  
-Repository branch and commit: `task/W1-design-parentview-today` (local worktree `/workspace/rideguard-wt-design`; no remote / D02). Base: main @ `9590fb8` (after W1-001 integrate). Implementation commit: *(filled after commit — see git log)*  
+Repository branch and commit: `task/W1-design-parentview-today` (local worktree `/workspace/rideguard-wt-design`; no remote / D02). Base: main @ `9590fb8` (after W1-001 integrate). Commit: `94135badcb10e74dfc6f8189af829c4e3d8c10e0`  
 Specification and contract revisions read: docs/source-package specs 01, 03, 05, 09; docs/design W1-002 + W1-004 matrices; modes-and-roles, copy-and-privacy, a11y, tokens, README; OPEN_DECISIONS **D03/D07** referenced as unresolved — not claimed solved
 
 What is implemented:
