@@ -1,6 +1,6 @@
 # Daily engineering status
 
-Date and repository revision: **2026-09-17 CT** — local `/workspace/rideguard` tip `8379711` (W1-024 + SEC-007 re-check). **No remotes** (D02 stay local).
+Date and repository revision: **2026-09-17 CT** — local `/workspace/rideguard` tip `89cbac3` (W1-024 + SEC-007 re-check). **No remotes** (D02 stay local).
 
 Current milestone and release gate: **M1 Standard vertical slice** / **G0→G1** (not G1 complete). Not production-ready.
 
@@ -13,7 +13,7 @@ Current milestone and release gate: **M1 Standard vertical slice** / **G0→G1**
 ## Active
 - **TASK-P2-009** Expo parent-mobile shell — **integrated @ 381771e** (16/16; not store-ready).
 - **TASK-P2-001** ParentView Today — **integrated @ 012fab8** (Next :3003; live Today; tests 11/11).
-- **TASK-P2-004** Backend RG-011 — **integrated @ 8379711**; SEC-002 pending Security re-check. cloud-api 66/66.
+- **TASK-P2-004 / SEC-002** — **closed** on Security re-check (`89cbac3`). Residuals: CAS+tx (not multi-conn FOR UPDATE); client staff-alert UX; SEC-014 mint → P2-005.
 - **TASK-P2-005** Parent delegate-web — **assigned**.
 - **TASK-P2-006** Teacher Enhanced verifier — **assigned**.
 - **TASK-P2-003** Design Parent matrices — **integrated @ 6de698b**.
