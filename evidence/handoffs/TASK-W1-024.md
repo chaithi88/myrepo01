@@ -2,7 +2,7 @@
 
 Task ID and requirement IDs: **TASK-W1-024** — Safe vitest upgrade to clear GHSA-82fw-gwwq-j7x9 (moderate) for vitest/@vitest/mocker under apps/rcc; W1-020 / RG-003 dependency review finding (dev/test only)
 Author and reviewer: RG RCC (implementer); reviewer: RG Coordinator / RG Security (re-check)
-Repository branch and commit: `task/W1-024-vitest-upgrade` — implementation commit stamped below after commit
+Repository branch and commit: `task/W1-024-vitest-upgrade` — implementation `9de503605641c335eb4dbfb92bad037b54402bc6`
 Specification and contract revisions read: `docs/security/dependency-review.md` (vitest 3.2.7 / GHSA-82fw-gwwq-j7x9; prefer ≥4.1.11 on 4.x); main @ `35f6097` (includes W1-021)
 
 ## What is implemented
@@ -70,4 +70,4 @@ npm ls vitest @vitest/mocker -w @rideguard/rcc
 - vitest 5 not pursued (breaking; 4.1.11 sufficient with vite 6).
 
 ## Implementation commit
-- TBD (stamped after commit)
+- `9de503605641c335eb4dbfb92bad037b54402bc6`
