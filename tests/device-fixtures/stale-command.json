@@ -1,0 +1,47 @@
+{
+  "name": "stale-command",
+  "description": "SIMULATED: wrong controllerEpoch and expired command must reject (INV-09/INV-10)",
+  "simulationMode": true,
+  "label": "SIMULATED",
+  "controllerEpoch": 5,
+  "events": [
+    {
+      "at": "2026-09-17T15:50:00.000Z",
+      "kind": "signal_command",
+      "note": "stale epoch 4 vs active 5",
+      "command": {
+        "tenantId": "tenant-sim-1",
+        "schoolId": "school-sim-1",
+        "sessionId": "session-sim-2026-09-17",
+        "commandId": "33333333-3333-4333-8333-333333333333",
+        "batchId": "batch-sim-stale",
+        "controllerEpoch": 4,
+        "desiredMovement": "authorize_exit",
+        "expectedState": "exit_green",
+        "interlockEvidenceRef": "sim://interlock/stale",
+        "expiresAt": "2026-09-17T16:00:00.000Z",
+        "issuer": "edge-sim",
+        "idempotencyKey": "idem-stale-epoch"
+      }
+    },
+    {
+      "at": "2026-09-17T15:50:01.000Z",
+      "kind": "signal_command",
+      "note": "expired command even with matching epoch",
+      "command": {
+        "tenantId": "tenant-sim-1",
+        "schoolId": "school-sim-1",
+        "sessionId": "session-sim-2026-09-17",
+        "commandId": "44444444-4444-4444-8444-444444444444",
+        "batchId": "batch-sim-expired",
+        "controllerEpoch": 5,
+        "desiredMovement": "authorize_exit",
+        "expectedState": "exit_green",
+        "interlockEvidenceRef": "sim://interlock/expired",
+        "expiresAt": "2020-01-01T00:00:00.000Z",
+        "issuer": "edge-sim",
+        "idempotencyKey": "idem-expired-cmd"
+      }
+    }
+  ]
+}
