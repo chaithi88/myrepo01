@@ -10,13 +10,17 @@ Completed requirement IDs and evidence:
 - **RG-006 / TASK-W1-001**: Fastify + sql.js SQLite cloud-api; `npm test -w @rideguard/cloud-api` → **11/11**; handoff `evidence/handoffs/TASK-W1-001.md`
 - **RG-005 / TASK-W1-002**: UI tokens 8/8; integrated
 - **RG-007 / TASK-W1-003**: device-adapters 15/15 simulated; integrated
+- **TASK-W1-005**: ParentView Today state matrix (docs-first) integrated @ `9065ca0`/`07f3a13`
 - **TASK-W1-004**: Enhanced verification + delegate QR matrices; integrated
 
 Active tasks and owners:
 - TASK-W1-001 / RG-006 — **implemented locally / integrating to main**
 - TASK-W1-002 / RG-005 — **done**
 - TASK-W1-003 / RG-007 simulators — **done (simulated)**; Nest host / durable store / RCC streams next
-- TASK-W1-004 — **done**; Design starting ParentView Today (TASK-W1-005)
+- TASK-W1-004 — **done**
+- TASK-W1-005 — **done** (ParentView Today); Design standing by for RCC/Teacher component specs
+- TASK-W1-006 Backend observation ingest — in progress
+- TASK-W1-007 Edge durable/Nest — in progress
 
 Failed tests and unresolved risks:
 - Domain, UI, device-adapters, cloud-api suites green on this box
