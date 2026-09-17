@@ -7,7 +7,7 @@ import { getVisitScoped } from './visitService.js';
 
 /**
  * Enhanced Security driver-verification WRITE (M1 path).
- * Does NOT implement RG-011 (delegation/QR consume protocol).
+ * Driver verification only. Delegation reserve/commit lives in authorizationProtocolService (P2-004 / RG-011).
  * Plate/RFID observation is never treated as driver authorization.
  */
 export async function recordDriverVerification(

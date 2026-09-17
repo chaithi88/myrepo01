@@ -213,6 +213,7 @@ CREATE TABLE qr_presentation (
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+
 -- ========== Session & operations (no bay columns) ==========
 CREATE TABLE dismissal_session (
   id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -254,6 +255,28 @@ CREATE TABLE visit_student (
   student_id    UUID NOT NULL REFERENCES student(id),
   PRIMARY KEY (visit_id, student_id)
 );
+
+-- Enhanced release reservation (ADR-008 / RG-011). Reservation ≠ consumption.
+CREATE TABLE release_reservation (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id     UUID NOT NULL REFERENCES tenant(id),
+  school_id     UUID NOT NULL REFERENCES school(id),
+  session_id    UUID NOT NULL REFERENCES dismissal_session(id),
+  delegation_id UUID NOT NULL REFERENCES delegation(id),
+  student_id    UUID NOT NULL REFERENCES student(id),
+  visit_id      UUID REFERENCES vehicle_visit(id),
+  authorization_revision INTEGER NOT NULL,
+  edge_epoch    INTEGER NOT NULL,
+  idempotency_key TEXT NOT NULL,
+  expires_at    TIMESTAMPTZ NOT NULL,
+  release_commit_id UUID,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (school_id, idempotency_key)
+);
+
+CREATE UNIQUE INDEX release_reservation_one_commit
+  ON release_reservation (release_commit_id)
+  WHERE release_commit_id IS NOT NULL;
 
 CREATE TABLE student_dismissal (
   id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),

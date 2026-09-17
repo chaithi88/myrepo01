@@ -314,6 +314,64 @@ CREATE TABLE IF NOT EXISTS idempotency_record (
   PRIMARY KEY (actor_id, route, target, key)
 );
 
+
+-- ========== Delegation / QR / Enhanced reservation (P2-004 / RG-011) ==========
+CREATE TABLE IF NOT EXISTS delegation (
+  id            TEXT PRIMARY KEY,
+  tenant_id     TEXT NOT NULL REFERENCES tenant(id),
+  school_id     TEXT NOT NULL REFERENCES school(id),
+  student_id    TEXT NOT NULL REFERENCES student(id),
+  delegate_name TEXT NOT NULL,
+  delegate_contact TEXT NOT NULL,
+  school_date   TEXT NOT NULL,
+  window_start  TEXT NOT NULL,
+  window_end    TEXT NOT NULL,
+  creator_user_id TEXT NOT NULL REFERENCES app_user(id),
+  authorization_revision INTEGER NOT NULL DEFAULT 1,
+  state         TEXT NOT NULL CHECK (state IN (
+    'proposed','pending_guardian_approval','pending_school_approval',
+    'active','revoked','expired','consumed'
+  )),
+  consumption_release_commit_id TEXT,
+  version       INTEGER NOT NULL DEFAULT 1,
+  created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  CHECK ((state <> 'consumed') OR (consumption_release_commit_id IS NOT NULL))
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS delegation_one_active_consumption
+  ON delegation (id)
+  WHERE state = 'consumed';
+
+CREATE TABLE IF NOT EXISTS qr_presentation (
+  id            TEXT PRIMARY KEY,
+  delegation_id TEXT NOT NULL REFERENCES delegation(id),
+  nonce_hash    TEXT NOT NULL,
+  expires_at    TEXT NOT NULL,
+  key_version   INTEGER NOT NULL DEFAULT 1,
+  created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+
+CREATE TABLE IF NOT EXISTS release_reservation (
+  id            TEXT PRIMARY KEY,
+  tenant_id     TEXT NOT NULL REFERENCES tenant(id),
+  school_id     TEXT NOT NULL REFERENCES school(id),
+  session_id    TEXT NOT NULL REFERENCES dismissal_session(id),
+  delegation_id TEXT NOT NULL REFERENCES delegation(id),
+  student_id    TEXT NOT NULL REFERENCES student(id),
+  visit_id      TEXT REFERENCES vehicle_visit(id),
+  authorization_revision INTEGER NOT NULL,
+  edge_epoch    INTEGER NOT NULL,
+  idempotency_key TEXT NOT NULL,
+  expires_at    TEXT NOT NULL,
+  release_commit_id TEXT,
+  created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  UNIQUE (school_id, idempotency_key)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS release_reservation_one_commit
+  ON release_reservation (release_commit_id)
+  WHERE release_commit_id IS NOT NULL;
+
 CREATE TABLE IF NOT EXISTS edge_controller_epoch (
   school_id     TEXT PRIMARY KEY REFERENCES school(id),
   epoch         INTEGER NOT NULL DEFAULT 1,

@@ -71,9 +71,32 @@ Architect **P2-000** OpenAPI for parent/guardian/delegation was not merged on th
 | POST | `/v1/invitations/:id/deny` | `school_admin` | Deny open invitation |
 | GET | `/v1/parent/today` | `guardian` | Today for linked + pending-own children only; `?schoolDate=YYYY-MM-DD`; includes `generatedAt` |
 
-Auth: `Authorization: Bearer <app_user_id>` + `X-School-Id` (unchanged). No cross-family data. No RG-011 Enhanced QR. Not G1 / live-school.
+Auth: `Authorization: Bearer <app_user_id>` + `X-School-Id` (unchanged). No cross-family data. P2-004 Enhanced reserve/commit implemented (see below). Not G1 / live-school.
 
 Seed guardians: `userOakGuardianAvery`, `userOakGuardianCasey` (Oakridge Quinn); pending invite Casey→Riley.
+
+
+## Enhanced authorization protocol (TASK-P2-004 / RG-011 / SEC-002)
+
+Implements ADR-008 reservation → cloud commit → consume for **Enhanced** sessions only.
+Standard authorize-release / handoff paths are unchanged and do **not** require this protocol.
+Validate does **not** consume. Physical handoff remains a separate dismissal flow.
+No live SMS / actuation / G1 claim.
+
+| Method | Path | Roles | Notes |
+|--------|------|-------|-------|
+| GET | `/v1/delegations` | `guardian` | Own delegations (school-scoped) |
+| POST | `/v1/delegations` | `guardian` (+ `create_delegation` perm) | Create active grant (synthetic default) |
+| GET | `/v1/delegations/:id` | `guardian` | Own only |
+| POST | `/v1/delegations/:id/revoke` | `guardian` | `confirmed` \| `already_committed` (+ `staffAlertRecommended`) |
+| POST | `/v1/qr-presentations/validate` | `enhanced_verifier` \| `pickup_staff` | Does **not** consume |
+| POST | `/v1/delegations/:id/reserve-release` | `pickup_staff` | Short-lived reservation; Enhanced-only |
+| POST | `/v1/delegations/:id/commit-consumption` | `pickup_staff` | Linearization; immutable `releaseCommitId` |
+
+Seed: Oak Enhanced session `sessionOakEnhanced`, active Jordan delegation, opaque token `IDS.qrOpaqueTokenJordan` (hash stored).
+
+OpenAPI: additive `/delegations/{id}/reserve-release` and `/commit-consumption` (Architect contract-ahead; specs/04).
+
 
 ## Run
 

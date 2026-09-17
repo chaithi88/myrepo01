@@ -1,0 +1,37 @@
+TASK-P2-004 / RG-011 / SEC-002 — Enhanced reservation → commit → consume
+Date: 2026-09-17 (America/Chicago)
+Worktree: /workspace/rideguard-wt-backend-rg011
+Branch: task/P2-004-backend-rg011-commit
+
+Commands:
+  npm install
+  npm run build -w @rideguard/domain
+  npm run build -w @rideguard/device-adapters   # workspace prerequisite for npm test
+  npm test
+  npm run typecheck -w @rideguard/cloud-api
+
+Results:
+  domain build: PASS
+  device-adapters build: PASS
+  npm test: PASS
+    - @rideguard/domain: 24 pass (incl. releaseCommit protocol decisions)
+    - @rideguard/device-adapters: 19 pass
+    - @rideguard/cloud-api: 66 pass (10 new P2-004 cases)
+  cloud-api typecheck: PASS
+
+Coverage exercised:
+  - success reserve→commit (consume once)
+  - validate does not consume
+  - expire reservation → RESERVATION_EXPIRED
+  - revoke-before-commit → GRANT_REVOKED
+  - commit-before-revoke → already_committed + staffAlertRecommended
+  - idempotent replay (same releaseCommitId)
+  - stale revision / stale epoch
+  - ROLE_DENIED (classroom reserve, guardian commit)
+  - CROSS_SCHOOL_DENIED + scoped NOT_FOUND
+  - MODE_NOT_ENHANCED for Standard session
+
+Explicit non-claims:
+  - No G1 / live-school
+  - No live SMS / actuation
+  - SEC-002 remains open until Security independent re-check against AB-01..04

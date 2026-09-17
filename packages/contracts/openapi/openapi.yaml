@@ -8,7 +8,7 @@ info:
     Parent/guardian surfaces (P2): Today, relationships, invitations, delegations.
     Local auth is synthetic Bearer app_user.id (labeled synthetic; no production OIDC).
     School scope via X-School-Id. PRD-004 forbids bayId/pickupBay/bayAssignment.
-    QR consume / Enhanced reservation-commit (RG-011/SEC-002) are NOT claimed implemented.
+    Enhanced reservation→commit→consume paths added (RG-011/P2-004); Security re-check still required to close SEC-002.
     Synthetic data only. Not production-ready.
 servers:
   - url: http://localhost:4100/v1
@@ -550,7 +550,7 @@ paths:
       description: |
         **Contract ahead of implementation** — not in Backend P2-002 provisional routes.
         Returns confirmed revocation, already_committed, or pending_unknown.
-        Does not claim QR consume protocol is implemented.
+        Serializes against release commit (already_committed + staffAlertRecommended when commit won).
       tags: [Parent, Planning]
       parameters:
         - $ref: '#/components/parameters/SchoolIdHeader'
@@ -575,7 +575,73 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '409':
-          $ref: '#/components/responses/Conflict
+          $ref: '#/components/responses/Conflict'
+  /delegations/{delegationId}/reserve-release:
+    post:
+      operationId: reserveDelegationRelease
+      summary: Obtain short-lived Enhanced release reservation (not consumption)
+      description: |
+        ADR-008 / RG-011. Reservation ≠ consumption; may expire safely.
+        Enhanced-only. Idempotent on Idempotency-Key.
+        Additive Backend path (Architect contract-ahead; specs/04).
+      tags: [Enhanced]
+      parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
+        - name: delegationId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReserveReleaseRequest'
+      responses:
+        '200':
+          description: Reservation created or replayed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReserveReleaseResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /delegations/{delegationId}/commit-consumption:
+    post:
+      operationId: commitDelegationConsumption
+      summary: Cloud commit linearization — consume grant; mint releaseCommitId
+      description: |
+        ADR-008 / RG-011. Serializes consumption against revocation.
+        Lost-ack: same Idempotency-Key returns one releaseCommitId.
+        Does not confirm physical handoff. Enhanced-only.
+      tags: [Enhanced]
+      parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
+        - name: delegationId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommitConsumptionRequest'
+      responses:
+        '200':
+          description: Commit created or idempotent replay
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommitConsumptionResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /batches/{batchId}/authorize-exit:
     post:
       operationId: authorizeBatchExit
@@ -869,7 +935,55 @@ components:
           enum: [confirmed, already_committed, pending_unknown]
         alreadyCommittedRelease: { type: boolean }
         releaseCommitId: { type: string, format: uuid, nullable: true }
+        staffAlertRecommended: { type: boolean, description: True when revoke lost to commit; alert staff if handoff pending }
         version: { type: integer, minimum: 1 }
+
+    ReserveReleaseRequest:
+      type: object
+      additionalProperties: false
+      required: [studentId, sessionId, authorizationRevision, edgeEpoch]
+      properties:
+        studentId: { type: string, format: uuid }
+        sessionId: { type: string, format: uuid }
+        visitId: { type: string, format: uuid, nullable: true }
+        authorizationRevision: { type: integer, minimum: 1 }
+        edgeEpoch: { type: integer, minimum: 0 }
+        ttlMs: { type: integer, minimum: 0, description: Optional reservation TTL override (ms) }
+    ReserveReleaseResponse:
+      type: object
+      additionalProperties: false
+      required: [reservationId, delegationId, studentId, sessionId, authorizationRevision, edgeEpoch, expiresAt]
+      properties:
+        reservationId: { type: string, format: uuid }
+        delegationId: { type: string, format: uuid }
+        studentId: { type: string, format: uuid }
+        visitId: { type: string, format: uuid, nullable: true }
+        sessionId: { type: string, format: uuid }
+        authorizationRevision: { type: integer }
+        edgeEpoch: { type: integer }
+        expiresAt: { type: string, format: date-time }
+        releaseCommitId: { type: string, format: uuid, nullable: true }
+        replay: { type: boolean }
+    CommitConsumptionRequest:
+      type: object
+      additionalProperties: false
+      required: [reservationId]
+      properties:
+        reservationId: { type: string, format: uuid }
+    CommitConsumptionResponse:
+      type: object
+      additionalProperties: false
+      required: [releaseCommitId, reservationId, delegationId, studentId, delegationState]
+      properties:
+        releaseCommitId: { type: string, format: uuid }
+        reservationId: { type: string, format: uuid }
+        delegationId: { type: string, format: uuid }
+        studentId: { type: string, format: uuid }
+        authorizationRevision: { type: integer }
+        delegationState: { type: string, enum: [consumed] }
+        replay: { type: boolean }
+        staffAlertRecommended: { type: boolean }
+
     ParentTodayResponse:
       type: object
       additionalProperties: false

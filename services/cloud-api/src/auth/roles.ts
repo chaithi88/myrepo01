@@ -56,3 +56,19 @@ export const INVITATION_PENDING_LIST_ROLES: readonly string[] = [
   Roles.schoolAdmin,
   Roles.rccOperator,
 ];
+
+/** QR validate — enhanced_verifier or pickup_staff (validation ≠ consumption). */
+export const QR_VALIDATE_ROLES: readonly string[] = [
+  Roles.enhancedVerifier,
+  Roles.pickupStaff,
+];
+
+/** Enhanced reserve/commit consumption — pickup_staff (cloud linearization). */
+export const RELEASE_COMMIT_ROLES: readonly string[] = [Roles.pickupStaff];
+
+/** Guardian create/revoke delegation for linked students. */
+export const DELEGATION_MUTATION_ROLES: readonly string[] = [Roles.guardian];
+
+/** Guardian list/get own delegations. */
+export const DELEGATION_READ_ROLES: readonly string[] = [Roles.guardian];
+

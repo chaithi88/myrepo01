@@ -1,5 +1,6 @@
 import { IDS } from './ids.js';
 import type { DbClient } from './types.js';
+import { sha256 } from '../util/hash.js';
 
 /** Synthetic school-local demo date for ParentView Today seed plans. */
 export const SEED_SCHOOL_DATE = '2026-09-17';
@@ -237,5 +238,83 @@ export async function seedSyntheticFixture(db: DbClient): Promise<void> {
 
     await db.run(`INSERT INTO edge_controller_epoch (school_id, epoch) VALUES (?, ?)`, [IDS.schoolOak, 1]);
     await db.run(`INSERT INTO edge_controller_epoch (school_id, epoch) VALUES (?, ?)`, [IDS.schoolPine, 1]);
+
+    // P2-004 / RG-011: Enhanced session + active Jordan delegation + QR presentation (synthetic)
+    await db.run(
+      `INSERT INTO dismissal_session
+        (id, tenant_id, school_id, school_date, mode, policy_revision, status, version)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        IDS.sessionOakEnhanced,
+        IDS.tenant,
+        IDS.schoolOak,
+        SEED_SCHOOL_DATE,
+        'ENHANCED_SECURITY',
+        1,
+        'active',
+        1,
+      ],
+    );
+    await db.run(
+      `INSERT INTO lane (id, school_id, session_id, capacity) VALUES (?, ?, ?, ?)`,
+      ['L1', IDS.schoolOak, IDS.sessionOakEnhanced, 6],
+    );
+    await db.run(
+      `INSERT INTO vehicle_visit
+        (id, tenant_id, school_id, session_id, lane_id, vehicle_id, family_id, state, version)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        IDS.visitOakEnhanced,
+        IDS.tenant,
+        IDS.schoolOak,
+        IDS.sessionOakEnhanced,
+        'L1',
+        IDS.vehicleOak,
+        IDS.familyOak,
+        'queued',
+        1,
+      ],
+    );
+    await db.run(
+      `INSERT INTO visit_student (visit_id, student_id) VALUES (?, ?)`,
+      [IDS.visitOakEnhanced, IDS.studentJordan],
+    );
+    const windowStart = `${SEED_SCHOOL_DATE}T14:00:00.000Z`;
+    const windowEnd = `${SEED_SCHOOL_DATE}T23:00:00.000Z`;
+    await db.run(
+      `INSERT INTO delegation
+        (id, tenant_id, school_id, student_id, delegate_name, delegate_contact,
+         school_date, window_start, window_end, creator_user_id,
+         authorization_revision, state, version)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        IDS.delegationJordanActive,
+        IDS.tenant,
+        IDS.schoolOak,
+        IDS.studentJordan,
+        'Pat Delegate (synthetic)',
+        '+15555550100',
+        SEED_SCHOOL_DATE,
+        windowStart,
+        windowEnd,
+        IDS.userOakGuardianAvery,
+        1,
+        'active',
+        1,
+      ],
+    );
+    // Presentation expires far in the future for local tests (not a live claim).
+    const presentationExpires = '2099-01-01T00:00:00.000Z';
+    await db.run(
+      `INSERT INTO qr_presentation (id, delegation_id, nonce_hash, expires_at, key_version)
+       VALUES (?, ?, ?, ?, ?)`,
+      [
+        IDS.qrPresentationJordan,
+        IDS.delegationJordanActive,
+        sha256(IDS.qrOpaqueTokenJordan),
+        presentationExpires,
+        1,
+      ],
+    );
   });
 }
