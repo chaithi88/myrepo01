@@ -1,6 +1,6 @@
 # Daily engineering status
 
-Date and repository revision: **2026-09-17 CT** — local `/workspace/rideguard` tip `f48db10` (W1-024 + SEC-007 re-check). **No remotes** (D02 stay local).
+Date and repository revision: **2026-09-17 CT** — local `/workspace/rideguard` tip `74f2203` (W1-024 + SEC-007 re-check). **No remotes** (D02 stay local).
 
 Current milestone and release gate: **M1 Standard vertical slice** / **G0→G1** (not G1 complete). Not production-ready.
 
@@ -11,6 +11,7 @@ Current milestone and release gate: **M1 Standard vertical slice** / **G0→G1**
 - Repo `npm audit`: **0 critical**, **1 high** (postcss via next in teacher-web), **1 moderate** (next via postcss). Vitest moderates gone.
 
 ## Active
+- **TASK-P2-000** Architect contracts + ADR-010 Next.js — **integrated @ 74f2203** (contracts 19/19).
 - **TASK-P2-002** guardian/Today APIs — **integrated @ f48db10** (cloud-api 56/56). Parent P2-001 can drop mocks.
 - **TASK-P2-007** Parent/delegate threat — **integrated @ e9c39a5**. New open findings SEC-012..016; SEC-002 still open.
 - **ParentView activation (M2):** RG Parent + RG Architect created. First wave **P2-000** (Architect contracts), **P2-001** (Parent Today web), **P2-002** (Backend guardian APIs). Scaffold-only apps today. SEC-002/RG-011 blocks Enhanced E2E until P2-004.
