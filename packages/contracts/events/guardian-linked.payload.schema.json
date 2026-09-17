@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GuardianLinked payload",
+  "description": "Emitted when a school-approved guardian-student relationship becomes effective. Family grouping is never an authorization grant.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "relationshipId": { "type": "string", "format": "uuid" },
+    "guardianUserId": { "type": "string", "format": "uuid" },
+    "studentId": { "type": "string", "format": "uuid" },
+    "schoolId": { "type": "string", "minLength": 1 },
+    "tenantId": { "type": "string", "minLength": 1 },
+    "source": {
+      "type": "string",
+      "enum": ["school_invitation", "roster_import", "school_review"]
+    },
+    "permissions": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "minItems": 1
+    },
+    "effectiveFrom": { "type": "string", "format": "date-time" },
+    "effectiveTo": { "type": ["string", "null"], "format": "date-time" },
+    "restrictionRef": { "type": ["string", "null"] },
+    "familyId": {
+      "type": ["string", "null"],
+      "format": "uuid",
+      "description": "Optional grouping only; never an authorization grant"
+    }
+  },
+  "required": [
+    "relationshipId",
+    "guardianUserId",
+    "studentId",
+    "schoolId",
+    "tenantId",
+    "source",
+    "permissions",
+    "effectiveFrom"
+  ]
+}
