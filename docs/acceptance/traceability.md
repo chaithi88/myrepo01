@@ -1,7 +1,12 @@
-# Traceability — W1-010 / W1-016 / RG-010 G1 evidence expansion
+# Traceability — W1-010 / W1-016 / P2-008 Parent Enhanced
 
-Synthetic only. Simulated stage. **Does not claim G1 complete** or production readiness.  
-Statuses match `evidence/test-runs/2026-09-17-w1-016-qa-expanded/SUMMARY.txt` (and prior W1-010 evidence).
+Synthetic only. Simulated stage. **Does not claim G1 complete**, production readiness, or **M2 Enhanced complete**.  
+Statuses match:
+
+- W1-016: `evidence/test-runs/2026-09-17-w1-016-qa-expanded/SUMMARY.txt`
+- P2-008: `evidence/test-runs/2026-09-17-p2-008-qa-parent-acceptance/SUMMARY.txt`
+
+## Standard slice (prior)
 
 | Invariant / PRD | Test IDs | Suite paths | Evidence status |
 |-----------------|----------|-------------|-----------------|
@@ -9,26 +14,47 @@ Statuses match `evidence/test-runs/2026-09-17-w1-016-qa-expanded/SUMMARY.txt` (a
 | INV-03 No tenant/school leakage | priority + hold denials | `priority-failures.test.ts`, `hold-retain-snapshot.test.ts` | passed |
 | INV-05 Standard omits mandatory driver verification | T01 | `t01-standard-single-child.test.ts` | passed |
 | INV-06 Staging readiness ≠ physical handoff | T01 | same | passed |
-| INV-07 Exit cannot bypass unresolved dispositions (visibility) | T08 | `t08-partial-pickup.test.ts` (snapshot shows retained/held) | passed (visibility oracle; full exit-gate HTTP still partial) |
+| INV-07 Exit cannot bypass unresolved dispositions (visibility) | T08 | `t08-partial-pickup.test.ts` | passed (visibility oracle) |
 | INV-08 Duplicate/reordered events do not duplicate visits or regress | T12 | priority-failures | passed |
 | INV-09 Old edge epochs cannot actuate | reconnect suite | `tests/simulation/reconnect-no-replay.test.ts` | passed |
-| INV-10 Reconnect does not execute queued stale handoffs/signal commands | reconnect + mid-queue / disconnect | same | passed |
-| INV-12 UI/API cannot report success before durable outcome | T01; ack≠observed in reconnect | acceptance + simulation | passed (API/sim); UI browser **not-run** |
+| INV-10 Reconnect does not execute queued stale handoffs/signal commands | reconnect | same | passed |
+| INV-12 UI/API cannot report success before durable outcome | T01; ack≠observed | acceptance + simulation | passed (API/sim); UI browser **not-run** |
 | PRD-002 Standard mode behavior | T01 | STANDARD session path | passed |
 | PRD-004 No pickup-bay assignment | priority-failures | BAY_FORBIDDEN | passed |
 | PRD-006 / W1-012 hold-retain-list-snapshot | hold suite | `hold-retain-snapshot.test.ts` | passed |
 
+## Parent Enhanced slice (P2-008 / RG-014)
+
+| Invariant / PRD / AB | Test IDs | Suite paths | Evidence status |
+|----------------------|----------|-------------|-----------------|
+| INV-02 Delegation consume once | T21, AB-PD-09 | `parent-enhanced/t17-t23-protocol.test.ts`, `priority-negatives.test.ts` | passed |
+| INV-03 Cross-school / wrong-school QR | T17, AB-PD-03 | same | passed |
+| INV-04 Enhanced verification; validate ≠ consume | T19/T20 happy validate; AB-PD-10 | same | passed (API); Teacher browser **not-run** |
+| INV-11 Revoke races | T22, T23 | `t17-t23-protocol.test.ts` | passed |
+| INV-12 No success before durable outcome | T23 staffAlert; commit returns releaseCommitId | same | passed (API); UI **not-run** |
+| PRD-007 Parent/delegate Enhanced QR | T18–T20, mint gate | parent-enhanced + claim path | passed (API simulated) |
+| AB-PD-01..08 model | security fixture | `tests/security/parent-delegate-authz.mjs` | passed (8/8 re-run) |
+| AB-PD-01/02/06/07/10 API | priority negatives | `parent-enhanced/priority-negatives.test.ts` | passed |
+| AB-PD-11 Referer/SW/analytics | — | — | **not-run** |
+| AB-PD-12 CSRF | — | — | **not-run** (SEC-016) |
+| T24–T29 resilience / WAN / staff JWT | catalog | — | **not-run** |
+| T30 clock / presentation expiry | T19/T30 | expired presentation validate | passed (partial) |
+
 ## Seed / auth oracles used
 
 - Auth: `Authorization: Bearer <app_user_id>` + `X-School-Id`; mutations `Idempotency-Key`
-- Seeds: `services/cloud-api/src/db/ids.ts` (Oakridge/Pinecrest)
-- Observations: `POST /v1/observations`; `sessionId` body or `X-Session-Id`
-- Hold/retain/list/snapshot: W1-012 routes on main (HTTP oracles in QA harness)
+- Seeds: `services/cloud-api/src/db/ids.ts` (Oakridge/Pinecrest; Enhanced session, Jordan delegation, claim `synth-claim-jordan`)
+- Protocol: `POST /v1/qr-presentations/validate` (≠ consume); `reserve-release` → `commit-consumption`
+- Claim: `GET/POST /v1/claims/:token` + `approve-access` before mint (P2-012/013)
+- Parent: `GET /v1/parent/today`, `GET /v1/relationships`
 
 ## App verification
 
-See `docs/acceptance/app-verification-rcc-teacher-w1-016.md`. Browser automation **not-run**; API harness preferred. Supporting RCC/Teacher unit tests are optional and non-authoritative for G1.
+- Standard RCC/Teacher: `docs/acceptance/app-verification-rcc-teacher-w1-016.md`
+- Parent/delegate Enhanced: `docs/acceptance/app-verification-parent-delegate-p2-008.md`  
+  Browser automation **not-run**; API harness preferred.
 
-## G1 status
+## G1 / M2 status
 
-**G1 not complete.** Remaining: Enhanced T02/T03, T04–T07/T09–T11/T13–T16, browser Live journeys, Postgres concurrency, physical hardware.
+**G1 not complete.** **M2 Enhanced not claimed complete.**  
+Remaining: T24–T29 resilience, browser Live journeys (parent-web / delegate-web / Teacher Enhanced), Postgres concurrency, physical hardware, SEC-014 residual rate-limit / AB-PD-11/12.
