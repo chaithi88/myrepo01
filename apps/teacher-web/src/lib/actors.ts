@@ -1,0 +1,60 @@
+/**
+ * Synthetic fixture actors from services/cloud-api/src/db/ids.ts
+ * Label: SYNTHETIC — never real staff or students.
+ */
+export const SYNTHETIC_IDS = {
+  tenant: '11111111-1111-4111-8111-111111111111',
+  schoolOak: '22222222-2222-4222-8222-222222222201',
+  schoolPine: '22222222-2222-4222-8222-222222222202',
+  userOakRcc: '33333333-3333-4333-8333-333333333301',
+  userOakTeacher: '33333333-3333-4333-8333-333333333302',
+  userPineRcc: '33333333-3333-4333-8333-333333333303',
+  studentAlice: '44444444-4444-4444-8444-444444444401',
+  studentBob: '44444444-4444-4444-8444-444444444402',
+  studentCarol: '44444444-4444-4444-8444-444444444403',
+  vehicleOak: '66666666-6666-4666-8666-666666666601',
+} as const;
+
+export interface SyntheticActorOption {
+  id: string;
+  label: string;
+  schoolId: string;
+  schoolLabel: string;
+  expectedRoles: string[];
+  note: string;
+}
+
+/** Sign-in choices for local M1 demos. */
+export const SYNTHETIC_ACTORS: SyntheticActorOption[] = [
+  {
+    id: SYNTHETIC_IDS.userOakTeacher,
+    label: 'Oak Classroom Staff',
+    schoolId: SYNTHETIC_IDS.schoolOak,
+    schoolLabel: 'Oakridge Elementary (synthetic)',
+    expectedRoles: ['classroom_staff'],
+    note: 'Classroom workspace — staging acknowledge / ready',
+  },
+  {
+    id: SYNTHETIC_IDS.userOakRcc,
+    label: 'Oak RCC Operator / Pickup Staff',
+    schoolId: SYNTHETIC_IDS.schoolOak,
+    schoolLabel: 'Oakridge Elementary (synthetic)',
+    expectedRoles: ['rcc_operator', 'pickup_staff'],
+    note: 'Pickup workspace — handoff confirm (also has RCC roles)',
+  },
+  {
+    id: SYNTHETIC_IDS.userPineRcc,
+    label: 'Pine RCC Operator / Pickup Staff',
+    schoolId: SYNTHETIC_IDS.schoolPine,
+    schoolLabel: 'Pinecrest Elementary (synthetic)',
+    expectedRoles: ['rcc_operator', 'pickup_staff'],
+    note: 'Cross-school check / Pinecrest pickup',
+  },
+];
+
+export function rolesToWorkspaces(roles: string[]): Array<'classroom' | 'pickup'> {
+  const out: Array<'classroom' | 'pickup'> = [];
+  if (roles.includes('classroom_staff')) out.push('classroom');
+  if (roles.includes('pickup_staff')) out.push('pickup');
+  return out;
+}

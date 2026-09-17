@@ -1,0 +1,99 @@
+/**
+ * Seeds a Standard Mode session → visit → batch stage so TeacherView can demo
+ * acknowledge → ready → handoff against live cloud-api.
+ * Label: SYNTHETIC. Requires cloud-api on NEXT_PUBLIC_API_BASE_URL / 127.0.0.1:4000.
+ */
+import { SYNTHETIC_IDS } from '../src/lib/actors';
+
+const BASE = (process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://127.0.0.1:4000').replace(/\/$/, '');
+const schoolId = SYNTHETIC_IDS.schoolOak;
+const rcc = SYNTHETIC_IDS.userOakRcc;
+
+function headers(idem: string): Record<string, string> {
+  return {
+    authorization: `Bearer ${rcc}`,
+    'x-school-id': schoolId,
+    'content-type': 'application/json',
+    'idempotency-key': idem,
+  };
+}
+
+async function req(method: string, path: string, idem: string, body?: unknown) {
+  const res = await fetch(`${BASE}${path}`, {
+    method,
+    headers: headers(idem),
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const text = await res.text();
+  const json = text ? JSON.parse(text) : null;
+  if (!res.ok) {
+    throw new Error(`${method} ${path} → ${res.status} ${text}`);
+  }
+  return json;
+}
+
+async function main() {
+  console.log(`Seeding Standard demo against ${BASE}`);
+  const health = await fetch(`${BASE}/health`).then((r) => r.json());
+  console.log('health', health);
+
+  const date = new Date().toISOString().slice(0, 10);
+  const session = await req('POST', '/v1/sessions', `tv-seed-sess-${date}-${Date.now()}`, {
+    schoolId,
+    schoolDate: date,
+    mode: 'STANDARD',
+    policyRevision: 1,
+  });
+  console.log('session', session.sessionId, session.mode, session.status);
+
+  const started = await req(
+    'POST',
+    `/v1/sessions/${session.sessionId}/start`,
+    `tv-seed-start-${session.sessionId}`,
+    { expectedVersion: session.version },
+  );
+  console.log('started', started.status, 'v', started.version);
+
+  const visit = await req('POST', '/v1/visits', `tv-seed-visit-${session.sessionId}`, {
+    sessionId: session.sessionId,
+    laneId: 'lane-1',
+    vehicleId: SYNTHETIC_IDS.vehicleOak,
+    studentIds: [SYNTHETIC_IDS.studentAlice],
+    queueImmediately: true,
+  });
+  console.log('visit', visit.visitId, visit.state);
+
+  const batch = await req('POST', '/v1/batches', `tv-seed-batch-${session.sessionId}`, {
+    sessionId: session.sessionId,
+    laneId: 'lane-1',
+    visitIds: [visit.visitId],
+  });
+  console.log('batch', batch.batchId, batch.state);
+
+  const locked = await req(
+    'POST',
+    `/v1/batches/${batch.batchId}/lock`,
+    `tv-seed-lock-${batch.batchId}`,
+    { expectedVersion: batch.version, physicalOrderConfirmed: true },
+  );
+  console.log('locked', locked.state, 'v', locked.version);
+
+  const staged = await req(
+    'POST',
+    `/v1/batches/${batch.batchId}/stage`,
+    `tv-seed-stage-${batch.batchId}`,
+    { expectedVersion: locked.version, studentIds: [SYNTHETIC_IDS.studentAlice] },
+  );
+  const dismissal = staged.dismissals?.[0];
+  console.log('staged dismissal', dismissal?.dismissalId, dismissal?.state);
+  console.log('\nDemo ready.');
+  console.log('  Session:', session.sessionId);
+  console.log('  Classroom actor:', SYNTHETIC_IDS.userOakTeacher);
+  console.log('  Pickup actor:', SYNTHETIC_IDS.userOakRcc);
+  console.log('  School:', schoolId);
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
