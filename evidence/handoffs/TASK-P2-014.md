@@ -2,7 +2,7 @@
 
 Task ID and requirement IDs: **TASK-P2-014** / **SEC-012** + **SEC-013** — Relationship isolation + invitation/linking hardening (PD-T1..T3)
 Author and reviewer: RG Backend (implementer); reviewer: **RG Security** (re-check / close ownership) / RG Coordinator
-Repository branch and commit: `task/P2-014-backend-sec012-013` — implementation commit = `git rev-parse HEAD` on this branch (parent main tip `2f54127ac44c1cb9d74cf7ece0ff80d987316fd2`)
+Repository branch and commit: `task/P2-014-backend-sec012-013` — implementation `f84517da8366f5da4df1cdc0f5fc90190a317a0c` (parent main tip `2f54127ac44c1cb9d74cf7ece0ff80d987316fd2`)
 Specification and contract revisions read: `docs/security/findings/SEC-012.md`, `SEC-013.md`; `docs/security/parent-delegate-threat-slice.md` PD-T1..T3; `tests/security/parent-delegate-authz.mjs`; P2-002 guardian APIs
 
 ## What is implemented
