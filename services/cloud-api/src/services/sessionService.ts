@@ -136,3 +136,47 @@ export async function getSessionScoped(
   }
   return row;
 }
+
+/** Close an active/ready session (school_admin or RCC). Minimal M1 close — no RG-011. */
+export async function closeSession(
+  db: DbClient,
+  actor: ActorContext,
+  sessionId: string,
+  expectedVersion: number,
+) {
+  const row = await db.get<SessionRow>(
+    `SELECT * FROM dismissal_session WHERE id = ? AND school_id = ? AND tenant_id = ?`,
+    [sessionId, actor.schoolId, actor.tenantId],
+  );
+  if (!row) {
+    throw new ApiError(404, 'SESSION_NOT_FOUND', 'Session not found in school scope');
+  }
+  if (Number(row.version) !== expectedVersion) {
+    throw new ApiError(
+      409,
+      'VERSION_CONFLICT',
+      `expected version ${expectedVersion} but aggregate is at ${row.version}`,
+    );
+  }
+  if (row.status === 'closed') {
+    throw new ApiError(409, 'INVALID_STATE', 'Session already closed');
+  }
+  if (row.status !== 'active' && row.status !== 'ready' && row.status !== 'draft') {
+    throw new ApiError(409, 'INVALID_STATE', `Cannot close session from status ${row.status}`);
+  }
+
+  const nextVersion = Number(row.version) + 1;
+  await db.run(
+    `UPDATE dismissal_session SET status = 'closed', version = ? WHERE id = ? AND school_id = ? AND version = ?`,
+    [nextVersion, sessionId, actor.schoolId, expectedVersion],
+  );
+  await db.run(
+    `INSERT INTO audit_event
+      (id, tenant_id, school_id, actor_id, action, entity_type, entity_id, outcome, state_version)
+     VALUES (?, ?, ?, ?, 'close_session', 'dismissal_session', ?, 'success', ?)`,
+    [uuidv4(), actor.tenantId, actor.schoolId, actor.actorId, sessionId, nextVersion],
+  );
+
+  const updated = (await db.get<SessionRow>(`SELECT * FROM dismissal_session WHERE id = ?`, [sessionId]))!;
+  return toSessionDto(updated);
+}

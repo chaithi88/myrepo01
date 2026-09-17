@@ -99,3 +99,17 @@ export function assertNoBayFields(body: unknown): void  {
     throw new ApiError(400, 'BAY_FORBIDDEN', 'PRD-004: pickup-bay assignment fields are forbidden');
   }
 }
+
+/**
+ * Deny unless the actor holds at least one of the allowed roles (SEC-001).
+ * Call after resolveActor; does not replace school-scope checks.
+ */
+export function requireRole(actor: ActorContext, allowed: readonly string[]): void {
+  const have = new Set(actor.roles.map(String));
+  if (allowed.some((r) => have.has(r))) return;
+  throw new ApiError(
+    403,
+    'ROLE_DENIED',
+    `Actor roles [${actor.roles.join(', ') || 'none'}] lack required role(s): ${allowed.join(' | ')}`,
+  );
+}

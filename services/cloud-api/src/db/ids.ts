@@ -6,6 +6,10 @@ export const IDS = {
   userOakRcc: '33333333-3333-4333-8333-333333333301',
   userOakTeacher: '33333333-3333-4333-8333-333333333302',
   userPineRcc: '33333333-3333-4333-8333-333333333303',
+  /** Oak school_admin — session create/start/close positive path */
+  userOakAdmin: '33333333-3333-4333-8333-333333333304',
+  /** Oak enhanced_verifier — verification write only (not pickup by default) */
+  userOakVerifier: '33333333-3333-4333-8333-333333333305',
   studentAlice: '44444444-4444-4444-8444-444444444401',
   studentBob: '44444444-4444-4444-8444-444444444402',
   studentCarol: '44444444-4444-4444-8444-444444444403',

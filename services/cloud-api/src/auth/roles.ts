@@ -1,0 +1,45 @@
+/**
+ * Staff roles aligned to docs/security/access-matrix.csv + ROLE_PERMISSIONS.md.
+ * Membership proves school presence; requireRole proves operation permission (SEC-001).
+ */
+export const Roles = {
+  schoolAdmin: 'school_admin',
+  rccOperator: 'rcc_operator',
+  classroomStaff: 'classroom_staff',
+  pickupStaff: 'pickup_staff',
+  enhancedVerifier: 'enhanced_verifier',
+  exceptionOperator: 'exception_operator',
+  deviceAdapter: 'device_adapter',
+} as const;
+
+export type StaffRole = (typeof Roles)[keyof typeof Roles];
+
+/** Session create / start / close — school_admin or RCC (delegated ops). */
+export const SESSION_MUTATION_ROLES: readonly string[] = [
+  Roles.schoolAdmin,
+  Roles.rccOperator,
+];
+
+/** Visit create + batch lock/stage/exit/hold — RCC. */
+export const RCC_OPS_ROLES: readonly string[] = [Roles.rccOperator];
+
+/** Visit resolve — RCC or exception operator. */
+export const VISIT_RESOLVE_ROLES: readonly string[] = [
+  Roles.rccOperator,
+  Roles.exceptionOperator,
+];
+
+/** Classroom staging ack / mark ready. */
+export const CLASSROOM_STAGING_ROLES: readonly string[] = [Roles.classroomStaff];
+
+/** Physical handoff / authorize-release electronic. */
+export const HANDOFF_ROLES: readonly string[] = [Roles.pickupStaff];
+
+/** Dismissal hold/retain — pickup or RCC. */
+export const DISMISSAL_HOLD_RETAIN_ROLES: readonly string[] = [
+  Roles.pickupStaff,
+  Roles.rccOperator,
+];
+
+/** Enhanced driver verification write — enhanced_verifier only (not RCC/pickup by default). */
+export const VERIFICATION_WRITE_ROLES: readonly string[] = [Roles.enhancedVerifier];
