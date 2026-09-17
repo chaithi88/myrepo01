@@ -2,7 +2,7 @@
 
 Task ID and requirement IDs: **TASK-W1-023** / **SEC-001** — Systematic per-route role gates on cloud-api
 Author and reviewer: RG Backend (implementer); reviewer: RG Security / RG Coordinator
-Repository branch and commit: `task/W1-023-backend-sec001-role-gates` — implementation `8f30d468af0a2f764623cab4527bdc7d3724c794`
+Repository branch and commit: `task/W1-023-backend-sec001-role-gates` — implementation `f294a9c0d6780e42cb853c8aefae103798abd0fa`
 Specification and contract revisions read: `docs/security/access-matrix.csv`, `docs/security/ROLE_PERMISSIONS.md`, `docs/security/findings/SEC-001.md`, `docs/security/findings.md`
 
 ## What is implemented
