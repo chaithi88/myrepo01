@@ -1,6 +1,6 @@
 # @rideguard/teacher-web
 
-RideGuard **TeacherView** — Next.js (App Router) staff PWA/web for M1 **Standard Mode** classroom staging and pickup-staff handoff confirmation.
+RideGuard **TeacherView** — Next.js (App Router) staff PWA/web for M1 **Standard Mode** classroom staging, hold/retain, and pickup-staff handoff confirmation.
 
 **Not production-ready.** Synthetic data only. Talks to the **real** local `cloud-api` (not disconnected mocks).
 
@@ -10,7 +10,7 @@ RideGuard **TeacherView** — Next.js (App Router) staff PWA/web for M1 **Standa
 # from monorepo root
 npm install
 npm run build -w @rideguard/domain
-npm start -w @rideguard/cloud-api   # http://127.0.0.1:4000
+npm start -w @rideguard/cloud-api   # http://127.0.0.1:4000 (needs W1-012 hold/retain)
 ```
 
 ## Run TeacherView
@@ -28,20 +28,26 @@ Env: `NEXT_PUBLIC_API_BASE_URL` (default `http://127.0.0.1:4000`).
 - `X-School-Id: <school_uuid>`
 - Mutations: `Idempotency-Key`
 
-Sign in with **Oak Classroom Staff** for staging, **Oak RCC / Pickup** for handoff.
+Sign in with **Oak Classroom Staff** for staging / hold / retain, **Oak RCC / Pickup** for handoff (and retain leftovers).
 
 ## Scripts
 
 | Script | Purpose |
 |--------|---------|
 | `dev` / `build` / `start` | Next.js |
-| `test` | Unit tests (api client helpers) |
-| `test:integration` | Live Standard path against cloud-api (skips if down) |
+| `test` | Unit tests (api client helpers + hold/retain) |
+| `test:integration` | Live Standard path + hold/retain against cloud-api (skips if down) |
 | `typecheck` / `lint` | `tsc --noEmit` |
 | `seed:demo` | Create Standard session + staged dismissal |
 
-## Gaps
+## Wired mutations (W1-018)
 
-- No hold mutation API → Mark held disabled
+- `POST /v1/dismissals/:id/hold` — Mark held + reason; await server; held stays on board (not collected)
+- `POST /v1/dismissals/:id/retain` — reason + responsibleStaffId + safeDisposition → `dismissed_other_method` / disposition retained (never collected)
+
+Brand: official logo at `public/rideguard-kit-logo.png` (copied from `packages/ui/assets/`); tokens from `@rideguard/ui`.
+
+## Remaining gaps
+
 - Enhanced verification / QR UI stubbed for M2
 - Classroom “assigned students only” filter deferred until API class scope exists

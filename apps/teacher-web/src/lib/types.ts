@@ -35,6 +35,11 @@ export interface DismissalDto {
   state: string;
   releaseCommitId: string | null;
   version: number;
+  /** After hold — never means collected. */
+  disposition?: string | null;
+  /** After retain (dismiss_other) — never means collected. */
+  safeDisposition?: string | null;
+  reason?: string | null;
 }
 
 export interface VisitDto {

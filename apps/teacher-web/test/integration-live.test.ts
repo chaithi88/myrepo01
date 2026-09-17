@@ -1,7 +1,7 @@
 /**
  * Live integration against running cloud-api (skips if /health unreachable).
  * Exercises Standard path: ack → ready → handoff → confirm-physical-handoff
- * using the same client helpers as TeacherView.
+ * plus hold and retain against real W1-012 routes.
  */
 import { describe, it, before } from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,8 +13,10 @@ import {
   getApiBaseUrl,
   getHealth,
   getMe,
+  holdDismissal,
   listDismissals,
   markReady,
+  retainDismissal,
 } from '../src/lib/api';
 import { newIdempotencyKey } from '../src/lib/idempotency';
 
@@ -158,5 +160,107 @@ describe('teacher-web live Standard path (requires cloud-api)', () => {
       newIdempotencyKey('it-phys'),
     );
     assert.equal(dismissal.state, 'handed_over');
+  });
+
+  it('hold then retain against real cloud-api (never collected)', async () => {
+    if (!apiUp) return;
+    const stamp = Date.now() + 1;
+    const session = await apiReq(
+      'POST',
+      '/v1/sessions',
+      SYNTHETIC_IDS.userOakRcc,
+      `it-hold-sess-${stamp}`,
+      {
+        schoolId,
+        schoolDate: '2026-09-17',
+        mode: 'STANDARD',
+        policyRevision: 1,
+      },
+    );
+    await apiReq(
+      'POST',
+      `/v1/sessions/${session.sessionId}/start`,
+      SYNTHETIC_IDS.userOakRcc,
+      `it-hold-start-${stamp}`,
+      { expectedVersion: session.version },
+    );
+    const visit = await apiReq(
+      'POST',
+      '/v1/visits',
+      SYNTHETIC_IDS.userOakRcc,
+      `it-hold-visit-${stamp}`,
+      {
+        sessionId: session.sessionId,
+        laneId: 'lane-hold',
+        vehicleId: SYNTHETIC_IDS.vehicleOak,
+        studentIds: [SYNTHETIC_IDS.studentAlice],
+        queueImmediately: true,
+      },
+    );
+    const batch = await apiReq(
+      'POST',
+      '/v1/batches',
+      SYNTHETIC_IDS.userOakRcc,
+      `it-hold-batch-${stamp}`,
+      {
+        sessionId: session.sessionId,
+        laneId: 'lane-hold',
+        visitIds: [visit.visitId],
+      },
+    );
+    const locked = await apiReq(
+      'POST',
+      `/v1/batches/${batch.batchId}/lock`,
+      SYNTHETIC_IDS.userOakRcc,
+      `it-hold-lock-${stamp}`,
+      { expectedVersion: batch.version, physicalOrderConfirmed: true },
+    );
+    const staged = await apiReq(
+      'POST',
+      `/v1/batches/${batch.batchId}/stage`,
+      SYNTHETIC_IDS.userOakRcc,
+      `it-hold-stage-${stamp}`,
+      { expectedVersion: locked.version, studentIds: [SYNTHETIC_IDS.studentAlice] },
+    );
+    let dismissal = staged.dismissals[0];
+    assert.equal(dismissal.state, 'staging_requested');
+
+    dismissal = await acknowledgeStaging(
+      teacher,
+      dismissal.dismissalId,
+      dismissal.version,
+      newIdempotencyKey('it-hold-ack'),
+    );
+
+    dismissal = await holdDismissal(
+      teacher,
+      dismissal.dismissalId,
+      { expectedVersion: dismissal.version, reason: 'W1-018 live hold' },
+      newIdempotencyKey('it-hold'),
+    );
+    assert.equal(dismissal.state, 'held');
+    assert.notEqual(dismissal.state, 'handed_over');
+
+    dismissal = await retainDismissal(
+      teacher,
+      dismissal.dismissalId,
+      {
+        expectedVersion: dismissal.version,
+        reason: 'W1-018 live retain — supervised leftover',
+        responsibleStaffId: SYNTHETIC_IDS.userOakTeacher,
+        safeDisposition: 'classroom_supervised',
+      },
+      newIdempotencyKey('it-retain'),
+    );
+    assert.equal(dismissal.state, 'dismissed_other_method');
+    assert.equal(dismissal.disposition, 'retained');
+    assert.equal(dismissal.safeDisposition, 'classroom_supervised');
+    assert.notEqual(dismissal.state, 'handed_over');
+
+    const listed = await listDismissals(teacher, session.sessionId);
+    const found = listed.dismissals.find((d) => d.dismissalId === dismissal.dismissalId);
+    assert.ok(found);
+    assert.equal(found!.state, 'dismissed_other_method');
+    assert.notEqual(found!.state, 'handed_over');
   });
 });

@@ -5,18 +5,24 @@ import { useCallback, useEffect, useState } from 'react';
 import { AppHeader } from '@/components/AppHeader';
 import { ConnectionBanner } from '@/components/ConnectionBanner';
 import { DismissalCard } from '@/components/DismissalCard';
+import { HoldReasonDialog } from '@/components/HoldReasonDialog';
+import { RetainDialog } from '@/components/RetainDialog';
 import { useStaff } from '@/components/StaffProvider';
 import {
   ApiClientError,
   acknowledgeStaging,
+  holdDismissal,
   listDismissals,
   markReady,
+  retainDismissal,
 } from '@/lib/api';
+import { isHeldDismissal, isRetainedDismissal } from '@/lib/eligibility';
 import {
   markPendingResolved,
   newIdempotencyKey,
   savePendingMutation,
 } from '@/lib/idempotency';
+import { studentDisplay } from '@/lib/synthetic-roster';
 import type { DismissalDto } from '@/lib/types';
 
 export default function ClassroomPage() {
@@ -41,6 +47,8 @@ export default function ClassroomPage() {
   const [cardErrors, setCardErrors] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
+  const [holdFor, setHoldFor] = useState<DismissalDto | null>(null);
+  const [retainFor, setRetainFor] = useState<DismissalDto | null>(null);
 
   const online = connection === 'online';
 
@@ -87,6 +95,12 @@ export default function ClassroomPage() {
     return () => clearInterval(t);
   }, [actor, workspace, workspaces, router, refresh]);
 
+  function applyServerDismissal(updated: DismissalDto) {
+    setDismissals((list) =>
+      list.map((d) => (d.dismissalId === updated.dismissalId ? updated : d)),
+    );
+  }
+
   async function runMutation(
     dismissal: DismissalDto,
     kind: 'ack' | 'ready',
@@ -109,26 +123,100 @@ export default function ClassroomPage() {
           ? await acknowledgeStaging(auth, dismissal.dismissalId, dismissal.version, key)
           : await markReady(auth, dismissal.dismissalId, dismissal.version, key);
       markPendingResolved(key, 'resolved');
-      setDismissals((list) =>
-        list.map((d) => (d.dismissalId === updated.dismissalId ? updated : d)),
-      );
+      applyServerDismissal(updated);
     } catch (e) {
       markPendingResolved(key, 'failed');
-      if (e instanceof ApiClientError && e.status === 0) {
-        setCardErrors((m) => ({
-          ...m,
-          [dismissal.dismissalId]: `Unknown outcome — recover with Idempotency-Key ${key}`,
-        }));
-      } else if (e instanceof ApiClientError && e.code === 'VERSION_CONFLICT') {
-        setStale(true);
-        setCardErrors((m) => ({
-          ...m,
-          [dismissal.dismissalId]: `Stale version — refresh roster (${e.message})`,
-        }));
-      } else {
-        const msg = e instanceof ApiClientError ? `${e.code}: ${e.message}` : 'Mutation failed';
-        setCardErrors((m) => ({ ...m, [dismissal.dismissalId]: msg }));
-      }
+      handleMutationError(e, dismissal.dismissalId, key);
+      await refresh();
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  function handleMutationError(e: unknown, dismissalId: string, key: string) {
+    if (e instanceof ApiClientError && e.status === 0) {
+      setCardErrors((m) => ({
+        ...m,
+        [dismissalId]: `Unknown outcome — recover with Idempotency-Key ${key}`,
+      }));
+    } else if (e instanceof ApiClientError && e.isConflict) {
+      setStale(true);
+      setCardErrors((m) => ({
+        ...m,
+        [dismissalId]: `Stale version — refresh roster (${e.message})`,
+      }));
+    } else {
+      const msg = e instanceof ApiClientError ? `${e.code}: ${e.message}` : 'Mutation failed';
+      setCardErrors((m) => ({ ...m, [dismissalId]: msg }));
+    }
+  }
+
+  async function commitHold(dismissal: DismissalDto, reason: string): Promise<void> {
+    if (!actor || !online) return;
+    const key = newIdempotencyKey('hold');
+    setBusyId(dismissal.dismissalId);
+    setCardErrors((m) => ({ ...m, [dismissal.dismissalId]: '' }));
+    savePendingMutation({
+      requestId: key,
+      route: 'hold',
+      dismissalId: dismissal.dismissalId,
+      startedAt: new Date().toISOString(),
+      status: 'pending',
+    });
+    try {
+      const auth = { actorId: actor.actorId, schoolId: actor.schoolId };
+      const updated = await holdDismissal(
+        auth,
+        dismissal.dismissalId,
+        { expectedVersion: dismissal.version, reason },
+        key,
+      );
+      markPendingResolved(key, 'resolved');
+      applyServerDismissal(updated);
+      setHoldFor(null);
+    } catch (e) {
+      markPendingResolved(key, 'failed');
+      handleMutationError(e, dismissal.dismissalId, key);
+      await refresh();
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function commitRetain(
+    dismissal: DismissalDto,
+    payload: { reason: string; responsibleStaffId: string; safeDisposition: string },
+  ): Promise<void> {
+    if (!actor || !online) return;
+    const key = newIdempotencyKey('retain');
+    setBusyId(dismissal.dismissalId);
+    setCardErrors((m) => ({ ...m, [dismissal.dismissalId]: '' }));
+    savePendingMutation({
+      requestId: key,
+      route: 'retain',
+      dismissalId: dismissal.dismissalId,
+      startedAt: new Date().toISOString(),
+      status: 'pending',
+    });
+    try {
+      const auth = { actorId: actor.actorId, schoolId: actor.schoolId };
+      const updated = await retainDismissal(
+        auth,
+        dismissal.dismissalId,
+        {
+          expectedVersion: dismissal.version,
+          reason: payload.reason,
+          responsibleStaffId: payload.responsibleStaffId,
+          safeDisposition: payload.safeDisposition,
+        },
+        key,
+      );
+      markPendingResolved(key, 'resolved');
+      applyServerDismissal(updated);
+      setRetainFor(null);
+    } catch (e) {
+      markPendingResolved(key, 'failed');
+      handleMutationError(e, dismissal.dismissalId, key);
       await refresh();
     } finally {
       setBusyId(null);
@@ -137,11 +225,16 @@ export default function ClassroomPage() {
 
   if (!actor) return null;
 
-  const staging = dismissals.filter((d) =>
-    ['staging_requested', 'staging_acknowledged', 'ready_for_pickup', 'held'].includes(d.state),
+  const board = dismissals.filter(
+    (d) =>
+      ['staging_requested', 'staging_acknowledged', 'ready_for_pickup', 'held'].includes(d.state) ||
+      isRetainedDismissal(d),
   );
-  const remaining = dismissals.filter((d) =>
-    !['handed_over', 'cancelled', 'release_authorized'].includes(d.state),
+  const remaining = dismissals.filter(
+    (d) => !['handed_over', 'cancelled'].includes(d.state),
+  );
+  const supervised = dismissals.filter(
+    (d) => isHeldDismissal(d) || isRetainedDismissal(d),
   );
 
   return (
@@ -205,8 +298,8 @@ export default function ClassroomPage() {
 
       <h2>Classroom staging board</h2>
       <p className="muted">
-        Acknowledge ≠ ready ≠ collected. Showing dismissals for the selected session (synthetic
-        roster names). Assigned-classroom filtering deferred if API adds class scope.
+        Acknowledge ≠ ready ≠ held ≠ retained ≠ collected. Showing dismissals for the selected
+        session (synthetic roster names). Held/retained students stay visible and supervised.
       </p>
 
       {loading ? (
@@ -214,11 +307,11 @@ export default function ClassroomPage() {
           <div className="skeleton" />
           <div className="skeleton" />
         </div>
-      ) : staging.length === 0 ? (
+      ) : board.length === 0 ? (
         <div className="banner normal">No staging requests right now</div>
       ) : (
         <div className="card-grid">
-          {staging.map((d) => (
+          {board.map((d) => (
             <DismissalCard
               key={d.dismissalId}
               dismissal={d}
@@ -228,10 +321,28 @@ export default function ClassroomPage() {
               error={cardErrors[d.dismissalId]}
               onAcknowledge={() => void runMutation(d, 'ack')}
               onReady={() => void runMutation(d, 'ready')}
+              onHold={() => setHoldFor(d)}
+              onRetain={() => setRetainFor(d)}
             />
           ))}
         </div>
       )}
+
+      <h3 style={{ marginTop: '2rem' }}>Supervised leftovers (held / retained — not collected)</h3>
+      <p className="muted">{supervised.length} student(s) still under staff supervision</p>
+      <ul>
+        {supervised.map((d) => (
+          <li key={d.dismissalId}>
+            <span className={`chip ${isHeldDismissal(d) ? 'held' : 'retained'}`}>
+              {studentDisplay(d.studentId).displayName}
+            </span>{' '}
+            · {d.state}
+            {d.safeDisposition ? ` · ${d.safeDisposition}` : ''}
+            {isRetainedDismissal(d) ? ' · not collected' : ' · held, not collected'}
+          </li>
+        ))}
+        {supervised.length === 0 ? <li className="muted">None</li> : null}
+      </ul>
 
       <h3 style={{ marginTop: '2rem' }}>Remaining (not handed over)</h3>
       <p className="muted">{remaining.length} student dismissal(s) still open</p>
@@ -239,9 +350,31 @@ export default function ClassroomPage() {
         {remaining.map((d) => (
           <li key={d.dismissalId}>
             {d.studentId.slice(0, 8)}… · {d.state}
+            {isRetainedDismissal(d) ? ' (retained — not collected)' : ''}
+            {isHeldDismissal(d) ? ' (held — not collected)' : ''}
           </li>
         ))}
       </ul>
+
+      {holdFor ? (
+        <HoldReasonDialog
+          studentName={studentDisplay(holdFor.studentId).displayName}
+          busy={busyId === holdFor.dismissalId}
+          onCancel={() => setHoldFor(null)}
+          onConfirm={(reason) => void commitHold(holdFor, reason)}
+        />
+      ) : null}
+
+      {retainFor ? (
+        <RetainDialog
+          studentName={studentDisplay(retainFor.studentId).displayName}
+          defaultStaffId={actor.actorId}
+          defaultStaffLabel={actor.displayName}
+          busy={busyId === retainFor.dismissalId}
+          onCancel={() => setRetainFor(null)}
+          onConfirm={(payload) => void commitRetain(retainFor, payload)}
+        />
+      ) : null}
     </main>
   );
 }
