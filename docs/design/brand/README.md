@@ -29,7 +29,9 @@ Modes remain **Standard** and **Enhanced Security** only. Roles ≠ modes. No pi
 
 ## Assets
 
-- Raster mark cropped from slides: `packages/ui/assets/rideguard-kit-mark-from-slide.png` (interim; prefer official SVG when available).
+- **Official logo (raster):** `packages/ui/assets/rideguard-kit-logo.png` (+ `.jpeg`) — supplied by Chandra 2026-09-17.
+- Slide-crop interim mark (superseded for product chrome): `packages/ui/assets/rideguard-kit-mark-from-slide.png`.
+- Prefer SVG later if a vector master is provided; do not invent SVG from the 3D render.
 - Typed/CSS tokens: `@rideguard/ui` (`tokens.ts`, `tokens.css`, `tokens.json`).
 
 ## Decision
