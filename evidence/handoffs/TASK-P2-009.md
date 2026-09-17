@@ -2,7 +2,7 @@
 
 Task ID and requirement IDs: **TASK-P2-009 / RG-012 native** (Expo Parent shell; SEC-016 token storage stub; deep links; signing blockers doc)
 Author and reviewer: RG Parent (implementer); reviewer: RG Coordinator / RG QA
-Repository branch and commit: `task/P2-009-parent-mobile-expo` — see tip after this handoff commit (`git rev-parse HEAD` in `/workspace/rideguard-wt-parent-mobile`)
+Repository branch and commit: `task/P2-009-parent-mobile-expo` — `e1732413ab7f2c89fd6a60b665635c13eb8c0654`
 Specification and contract revisions read: `docs/delivery/BACKLOG.md` P2-009, `AGENTS.md` / Parent roster ownership, SEC-016 (`docs/security/findings/SEC-016.md`), parent-web P2-001 Today/API shapes (conceptual only), HANDOFF template
 
 ## What is implemented
