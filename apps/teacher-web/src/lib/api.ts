@@ -13,6 +13,10 @@ import type {
 
 export const DEFAULT_API_BASE = 'http://127.0.0.1:4000';
 
+/** Hold/retain routes exist on cloud-api (W1-012). */
+export const HOLD_API_AVAILABLE = true;
+export const RETAIN_API_AVAILABLE = true;
+
 export function getApiBaseUrl(): string {
   if (typeof process !== 'undefined' && process.env.NEXT_PUBLIC_API_BASE_URL) {
     return process.env.NEXT_PUBLIC_API_BASE_URL.replace(/\/$/, '');
@@ -34,6 +38,10 @@ export class ApiClientError extends Error {
     this.code = parsed.code ?? 'HTTP_ERROR';
     this.requestId = parsed.requestId;
     this.body = body;
+  }
+
+  get isConflict(): boolean {
+    return this.status === 409 || this.code === 'VERSION_CONFLICT';
   }
 }
 
@@ -194,5 +202,40 @@ export function confirmPhysicalHandoff(
   });
 }
 
-/** OPEN gap: domain supports hold; cloud-api has no POST …/hold. UI must not invent it. */
-export const HOLD_API_AVAILABLE = false;
+/** POST /v1/dismissals/:id/hold — server-authoritative; do not optimistic-success. */
+export function holdDismissal(
+  auth: ActorAuth,
+  dismissalId: string,
+  body: { expectedVersion: number; reason?: string },
+  idempotencyKey: string,
+): Promise<DismissalDto> {
+  return apiRequest<DismissalDto>(`/v1/dismissals/${dismissalId}/hold`, {
+    auth,
+    method: 'POST',
+    body,
+    idempotencyKey,
+  });
+}
+
+/**
+ * POST /v1/dismissals/:id/retain → dismissed_other_method (disposition retained).
+ * Never marks collected / handed_over.
+ */
+export function retainDismissal(
+  auth: ActorAuth,
+  dismissalId: string,
+  body: {
+    expectedVersion: number;
+    reason: string;
+    responsibleStaffId: string;
+    safeDisposition: string;
+  },
+  idempotencyKey: string,
+): Promise<DismissalDto> {
+  return apiRequest<DismissalDto>(`/v1/dismissals/${dismissalId}/retain`, {
+    auth,
+    method: 'POST',
+    body,
+    idempotencyKey,
+  });
+}

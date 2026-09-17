@@ -6,6 +6,7 @@ import { AppHeader } from '@/components/AppHeader';
 import { ConnectionBanner } from '@/components/ConnectionBanner';
 import { DismissalCard } from '@/components/DismissalCard';
 import { HandoffConfirmDialog } from '@/components/HandoffConfirmDialog';
+import { RetainDialog } from '@/components/RetainDialog';
 import { useStaff } from '@/components/StaffProvider';
 import {
   ApiClientError,
@@ -13,7 +14,9 @@ import {
   confirmPhysicalHandoff,
   listDismissals,
   listVisits,
+  retainDismissal,
 } from '@/lib/api';
+import { isRetainedDismissal } from '@/lib/eligibility';
 import {
   markPendingResolved,
   newIdempotencyKey,
@@ -45,6 +48,7 @@ export default function PickupPage() {
   const [cardErrors, setCardErrors] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
   const [confirmFor, setConfirmFor] = useState<DismissalDto | null>(null);
+  const [retainFor, setRetainFor] = useState<DismissalDto | null>(null);
 
   const online = connection === 'online';
 
@@ -173,11 +177,60 @@ export default function PickupPage() {
     }
   }
 
+  async function commitRetain(
+    dismissal: DismissalDto,
+    payload: { reason: string; responsibleStaffId: string; safeDisposition: string },
+  ): Promise<void> {
+    if (!actor || !online) return;
+    const key = newIdempotencyKey('retain');
+    setBusyId(dismissal.dismissalId);
+    setCardErrors((m) => ({ ...m, [dismissal.dismissalId]: '' }));
+    savePendingMutation({
+      requestId: key,
+      route: 'retain',
+      dismissalId: dismissal.dismissalId,
+      startedAt: new Date().toISOString(),
+      status: 'pending',
+    });
+    try {
+      const auth = { actorId: actor.actorId, schoolId: actor.schoolId };
+      const updated = await retainDismissal(
+        auth,
+        dismissal.dismissalId,
+        {
+          expectedVersion: dismissal.version,
+          reason: payload.reason,
+          responsibleStaffId: payload.responsibleStaffId,
+          safeDisposition: payload.safeDisposition,
+        },
+        key,
+      );
+      markPendingResolved(key, 'resolved');
+      setDismissals((list) =>
+        list.map((d) => (d.dismissalId === updated.dismissalId ? updated : d)),
+      );
+      setRetainFor(null);
+    } catch (e) {
+      markPendingResolved(key, 'failed');
+      const msg =
+        e instanceof ApiClientError
+          ? e.isConflict
+            ? `Stale version — refresh (${e.message})`
+            : `${e.code}: ${e.message}`
+          : 'Retain failed';
+      setCardErrors((m) => ({ ...m, [dismissal.dismissalId]: msg }));
+      await refresh();
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   if (!actor) return null;
 
   const readyList = dismissals.filter((d) =>
     ['ready_for_pickup', 'release_authorized'].includes(d.state),
   );
+  const retainedList = dismissals.filter(isRetainedDismissal);
   const completed = dismissals.filter((d) => d.state === 'handed_over');
 
   return (
@@ -241,7 +294,7 @@ export default function PickupPage() {
       <h2>Pickup staff — ready students</h2>
       <p className="muted">
         Physical handoff confirmation with short confirm step. No bulk mark-collected. No bay UI.
-        Active visits: {visits.length}
+        Retain keeps leftovers supervised — never collected. Active visits: {visits.length}
       </p>
 
       {loading ? (
@@ -261,10 +314,23 @@ export default function PickupPage() {
               busy={busyId === d.dismissalId}
               error={cardErrors[d.dismissalId]}
               onHandoff={() => setConfirmFor(d)}
+              onRetain={() => setRetainFor(d)}
             />
           ))}
         </div>
       )}
+
+      <h3 style={{ marginTop: '2rem' }}>Retained / supervised (not collected)</h3>
+      <ul>
+        {retainedList.map((d) => (
+          <li key={d.dismissalId}>
+            <span className="chip retained">{studentDisplay(d.studentId).displayName}</span> ·{' '}
+            {d.state}
+            {d.safeDisposition ? ` · ${d.safeDisposition}` : ''} · not collected
+          </li>
+        ))}
+        {retainedList.length === 0 ? <li className="muted">None</li> : null}
+      </ul>
 
       <h3 style={{ marginTop: '2rem' }}>Physical handoff completed</h3>
       <ul>
@@ -285,6 +351,17 @@ export default function PickupPage() {
           busy={busyId === confirmFor.dismissalId}
           onCancel={() => setConfirmFor(null)}
           onConfirm={() => void commitHandoff(confirmFor)}
+        />
+      ) : null}
+
+      {retainFor ? (
+        <RetainDialog
+          studentName={studentDisplay(retainFor.studentId).displayName}
+          defaultStaffId={actor.actorId}
+          defaultStaffLabel={actor.displayName}
+          busy={busyId === retainFor.dismissalId}
+          onCancel={() => setRetainFor(null)}
+          onConfirm={(payload) => void commitRetain(retainFor, payload)}
         />
       ) : null}
     </main>

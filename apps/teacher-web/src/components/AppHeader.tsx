@@ -23,12 +23,21 @@ export function AppHeader({
 }) {
   return (
     <header className="header-bar">
-      <div>
-        <div style={{ fontWeight: 700 }}>RideGuard TeacherView</div>
-        <div className="muted">
-          <span className="sim-label">Synthetic</span> {actor.displayName} · {actor.schoolLabel}
+      <div className="header-brand">
+        <img
+          className="header-logo"
+          src="/rideguard-kit-logo.png"
+          alt="RideGuard Kit"
+          width={160}
+          height={40}
+        />
+        <div>
+          <div style={{ fontWeight: 700 }}>TeacherView</div>
+          <div className="muted">
+            <span className="sim-label">Synthetic</span> {actor.displayName} · {actor.schoolLabel}
+          </div>
+          {sessionLabel ? <div className="muted">{sessionLabel}</div> : null}
         </div>
-        {sessionLabel ? <div className="muted">{sessionLabel}</div> : null}
       </div>
       <div className="header-meta">
         <ModeBadge mode={mode} />
