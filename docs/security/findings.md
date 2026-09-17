@@ -4,8 +4,8 @@
 **Reviewer:** RG Security  
 **Rule:** Do **not** downgrade high severity without remediation evidence. Unresolved high-impact authorization / isolation / physical-control defects **block** release evidence language.
 
-Severity counts (open): **critical 0 · high 5 · medium 2 · low 2 · info 1**  
-Closed since W1-020: **SEC-007** (vitest/@vitest/mocker — see W1-024 re-check)
+Severity counts (open): **critical 0 · high 5 · medium 1 · low 2 · info 1**  
+Closed since W1-020: **SEC-007** (vitest — W1-024), **SEC-006** (next/postcss — W1-025)
 
 ---
 
@@ -62,16 +62,16 @@ Closed since W1-020: **SEC-007** (vitest/@vitest/mocker — see W1-024 re-check)
 | Owner | RG Backend / RG Integrations |
 | Status | **open — blocks those features' release evidence** |
 
-## SEC-006 — postcss high advisories via next@15.5.25
+## SEC-006 — postcss high advisories via next (teacher-web) — CLOSED
 
 | Field | Value |
 |-------|-------|
-| Severity | **medium** for RideGuard *authorization runtime* (not on cloud-api path); advisory itself is **high** — **not downgraded as an advisory**, applicability scoped |
-| Reproduction | `npm audit --package-lock-only` → postcss ≤8.5.22 via `next/node_modules/postcss@8.4.31` |
-| Impact | XSS / arbitrary .map read in Next CSS tooling path (`apps/teacher-web`) |
-| Owner | RG Teacher |
-| Remediation | Owner-planned Next/postcss upgrade; re-audit |
-| Status | **open** — findings-only (Security cannot edit teacher-web) |
+| Severity | Advisory was **high** (GHSA-6g55-p6wh-862q, GHSA-r28c-9q8g-f849; related moderate XSS / incomplete-fix advisories). **Not downgraded** while open; closed on remediation evidence |
+| Reproduction | Was: `npm audit` → postcss ≤8.5.22 via `next@15.5.25` nested `postcss@8.4.31` in teacher-web |
+| Impact | XSS / arbitrary .map read in Next CSS tooling path (`apps/teacher-web`) — not cloud-api authz runtime |
+| Owner | RG Teacher (remediation TASK-W1-025) |
+| Remediation evidence | Independent Security re-check 2026-09-17 on `task/W1-025-teacher-sec006-postcss` @ `b86b0c4` (impl `d3459dc`): lockfile `next@16.3.5`, nested `postcss@8.5.23`; `npm audit --package-lock-only` → **0 vulnerabilities**. Artifacts: `docs/security/evidence/w1-025-recheck/`, `evidence/test-runs/2026-09-17-w1-025-security-recheck/`, Teacher handoff `evidence/handoffs/TASK-W1-025.md` |
+| Status | **closed** — teacher-web next/postcss path clear on audited lockfile |
 
 ## SEC-007 — vitest / @vitest/mocker path traversal (moderate) — CLOSED
 

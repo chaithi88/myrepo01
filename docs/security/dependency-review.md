@@ -55,3 +55,28 @@ npm audit --package-lock-only --json
 **SEC-007:** closed with remediation evidence. No Security-owned package upgrades in this re-check. Did not downgrade any remaining high (postcss advisory remains high; applicability still teacher-web build path).
 
 Evidence: `docs/security/evidence/w1-024-recheck/npm-audit-package-lock-only.{txt,json}`, `evidence/test-runs/2026-09-17-w1-024-security-recheck/`.
+
+
+---
+
+## W1-025 independent re-check (RG Security) — 2026-09-17 CT
+
+**Reviewed:** `task/W1-025-teacher-sec006-postcss` @ `b86b0c4865d0d334fab26df1e04d1ef45ca8a005` (impl `d3459dc17b497a4c6e63ff6c7d6ff5c7b0515045`) in `/workspace/rideguard-wt-teacher3`.
+
+```bash
+cd /workspace/rideguard-wt-teacher3
+npm audit --package-lock-only
+npm audit --package-lock-only --json
+```
+
+| Check | Result |
+|-------|--------|
+| Lockfile `next` | **16.3.5** |
+| Nested `next/node_modules/postcss` | **8.5.23** |
+| Top-level `postcss` | 8.5.28 |
+| GHSA-6g55-p6wh-862q / related postcss advisories | **cleared** (`npm audit` 0 vulnerabilities) |
+| Metadata | critical=0, high=0, moderate=0, low=0, total=0 |
+
+**SEC-006:** closed with remediation evidence. Historical advisory severity language retained; finding closed on evidence (not severity downgrade). No G1/live claim.
+
+Evidence: `docs/security/evidence/w1-025-recheck/npm-audit-package-lock-only.{txt,json}`, `evidence/test-runs/2026-09-17-w1-025-security-recheck/`.
