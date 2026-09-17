@@ -1,1 +1,41 @@
-# ui\n\nScaffold directory for future work. Not active in M0 workspace scripts.\n
+# @rideguard/ui
+
+Shared **design tokens** for RideGuard operational apps and (later) marketing surfaces.
+
+## Status
+
+- **Readiness:** specified / implemented as tokens + docs (TASK-W1-002 / RG-005).
+- **Brand:** temporary / labeled. Authoritative logo and parent-company identity are **unresolved (D03)**. Do not treat these colors as final brand.
+- **Not included yet:** React components, storybook, or production screenshots.
+
+## What developers should use
+
+| Asset | Purpose |
+|-------|---------|
+| `src/tokens.css` | CSS custom properties for web apps |
+| `src/tokens.ts` / `@rideguard/ui` | Typed token map for JS/TS |
+| `src/tokens.json` | Machine-readable mirror for tooling |
+| `docs/design/` | State-by-state screen requirements |
+
+Import CSS in an app:
+
+```css
+@import "@rideguard/ui/tokens.css";
+```
+
+Or:
+
+```ts
+import { tokens, screenStates } from "@rideguard/ui";
+```
+
+## Product rules reflected in tokens
+
+- Exactly **Standard** and **Enhanced Security** modes (PRD-001). Classroom vs pickup staff are **roles**, not modes.
+- Status must not rely on color alone (text + icon).
+- No pickup-bay UI (PRD-004).
+- Synthetic / fictional sample data only in demos and prototypes.
+
+## Ownership
+
+Owned by **RG Design**. Coordinate before editing outside `packages/ui` and `docs/design`.
