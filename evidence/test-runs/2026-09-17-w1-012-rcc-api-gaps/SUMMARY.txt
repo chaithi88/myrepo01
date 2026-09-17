@@ -1,0 +1,21 @@
+TASK-W1-012 / RCC API gaps — observed results (America/Chicago)
+Date: 2026-09-17
+
+Commands:
+  cd /workspace/rideguard-wt-backend && npm run build -w @rideguard/domain && npm test
+
+Results:
+  Domain:        20 pass / 0 fail (incl. hold + retain transitions)
+  Device adapters: 15 pass / 0 fail
+  Cloud-api:     24 pass / 0 fail
+    - M1 slice: 11
+    - W1-006: 8
+    - W1-012 RCC gaps: 5 (list batches, hold dismissal, retain, hold batch, snapshot etag/304)
+
+Negatives covered in W1-012 suite:
+  - Cross-school GET batches / snapshot / batch hold → 404 SESSION_NOT_FOUND or BATCH_NOT_FOUND
+  - Retain with Pine staff on Oak school → 403 CROSS_SCHOOL_DENIED
+  - Stale expectedVersion on hold → 409 VERSION_CONFLICT
+  - Duplicate Idempotency-Key on hold → replay
+
+SSE: not implemented (deferred; poll via GET /v1/batches and GET /v1/sessions/:id/snapshot)

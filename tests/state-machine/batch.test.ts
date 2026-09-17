@@ -33,4 +33,10 @@ describe('Batch state machine', () => {
     assert.equal(r.ok, false);
     if (!r.ok) assert.equal(r.code, 'EXIT_NOT_CONFIRMED');
   });
+
+  it('hold moves batch to held from locked', () => {
+    const r = transitionBatch('locked', 'hold', baseCtx({}));
+    assert.equal(r.ok, true);
+    if (r.ok) assert.equal(r.to, 'held');
+  });
 });

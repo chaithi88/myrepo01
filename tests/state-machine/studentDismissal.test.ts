@@ -113,4 +113,24 @@ describe('StudentDismissal state machine', () => {
     assert.equal(r.ok, false);
     if (!r.ok) assert.equal(r.code, 'RELEASE_HOLD');
   });
+
+  it('hold moves student to held from staging_requested', () => {
+    const r = transitionStudentDismissal(
+      'staging_requested',
+      'hold',
+      baseCtx({ mode: 'STANDARD' }),
+    );
+    assert.equal(r.ok, true);
+    if (r.ok) assert.equal(r.to, 'held');
+  });
+
+  it('retain (dismiss_other) from ready_for_pickup → dismissed_other_method', () => {
+    const r = transitionStudentDismissal(
+      'ready_for_pickup',
+      'dismiss_other',
+      baseCtx({ mode: 'STANDARD' }),
+    );
+    assert.equal(r.ok, true);
+    if (r.ok) assert.equal(r.to, 'dismissed_other_method');
+  });
 });

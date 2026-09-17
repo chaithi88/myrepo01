@@ -12,6 +12,7 @@ import * as visits from '../services/visitService.js';
 import * as dismissals from '../services/dismissalService.js';
 import * as batches from '../services/batchService.js';
 import * as verifications from '../services/verificationService.js';
+import * as snapshots from '../services/snapshotService.js';
 import type { OperatingMode } from '@rideguard/domain';
 
 function requestId(req: { id: string }): string {
@@ -280,7 +281,15 @@ export async function registerRoutes(app: FastifyInstance, db: SqliteDb): Promis
     return reply.status(201).send(body);
   });
 
-  app.post<{
+  app.get<{ Querystring: { sessionId: string } }>('/v1/batches', async (req) => {
+    const actor = resolveActor(db, req);
+    if (!req.query.sessionId) {
+      throw new ApiError(400, 'SESSION_REQUIRED', 'sessionId query param required');
+    }
+    return { batches: batches.listBatches(db, actor, req.query.sessionId) };
+  });
+
+    app.post<{
     Params: { batchId: string };
     Body: { expectedVersion: number; physicalOrderConfirmed: boolean };
   }>('/v1/batches/:batchId/lock', async (req, reply) => {
@@ -358,6 +367,38 @@ export async function registerRoutes(app: FastifyInstance, db: SqliteDb): Promis
     if (replay) return reply.status(replay.status).send(replay.body);
 
     const body = batches.authorizeBatchExit(db, actor, req.params.batchId, req.body, key);
+    completeIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+      status: 200,
+      body,
+    });
+    return body;
+  });
+
+
+  app.post<{
+    Params: { batchId: string };
+    Body: { expectedVersion: number; reason?: string };
+  }>('/v1/batches/:batchId/hold', async (req, reply) => {
+    const actor = resolveActor(db, req);
+    assertNoBayFields(req.body);
+    const key = requireIdempotencyKey(req);
+    const route = 'POST /v1/batches/:batchId/hold';
+    const target = req.params.batchId;
+    const replay = beginIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+    });
+    if (replay) return reply.status(replay.status).send(replay.body);
+
+    const body = batches.holdBatch(db, actor, req.params.batchId, req.body, key);
     completeIdempotent(db, {
       actorId: actor.actorId,
       route,
@@ -515,4 +556,96 @@ export async function registerRoutes(app: FastifyInstance, db: SqliteDb): Promis
     });
     return body;
   });
+  app.post<{
+    Params: { dismissalId: string };
+    Body: { expectedVersion: number; reason?: string };
+  }>('/v1/dismissals/:dismissalId/hold', async (req, reply) => {
+    const actor = resolveActor(db, req);
+    assertNoBayFields(req.body);
+    const key = requireIdempotencyKey(req);
+    const route = 'POST /v1/dismissals/:dismissalId/hold';
+    const target = req.params.dismissalId;
+    const replay = beginIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+    });
+    if (replay) return reply.status(replay.status).send(replay.body);
+
+    const body = dismissals.holdDismissal(
+      db,
+      actor,
+      req.params.dismissalId,
+      req.body,
+      key,
+    );
+    completeIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+      status: 200,
+      body,
+    });
+    return body;
+  });
+
+  app.post<{
+    Params: { dismissalId: string };
+    Body: {
+      expectedVersion: number;
+      reason: string;
+      responsibleStaffId: string;
+      safeDisposition: string;
+    };
+  }>('/v1/dismissals/:dismissalId/retain', async (req, reply) => {
+    const actor = resolveActor(db, req);
+    assertNoBayFields(req.body);
+    const key = requireIdempotencyKey(req);
+    const route = 'POST /v1/dismissals/:dismissalId/retain';
+    const target = req.params.dismissalId;
+    const replay = beginIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+    });
+    if (replay) return reply.status(replay.status).send(replay.body);
+
+    const body = dismissals.retainDismissal(
+      db,
+      actor,
+      req.params.dismissalId,
+      req.body,
+      key,
+    );
+    completeIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+      status: 200,
+      body,
+    });
+    return body;
+  });
+
+  app.get<{
+    Params: { sessionId: string };
+    Headers: { 'if-none-match'?: string };
+  }>('/v1/sessions/:sessionId/snapshot', async (req, reply) => {
+    const actor = resolveActor(db, req);
+    const snap = snapshots.getSessionSnapshot(db, actor, req.params.sessionId);
+    const inm = req.headers['if-none-match'];
+    if (inm && inm === snap.etag) {
+      return reply.status(304).header('etag', snap.etag).send();
+    }
+    return reply.header('etag', snap.etag).header('cache-control', 'no-store').send(snap);
+  });
+
 }
