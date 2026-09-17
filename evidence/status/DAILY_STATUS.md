@@ -10,6 +10,7 @@ Current milestone and release gate: **M1 Standard vertical slice** / **G0→G1**
 - Repo `npm audit`: **0 critical**, **1 high** (postcss via next in teacher-web), **1 moderate** (next via postcss). Vitest moderates gone.
 
 ## Active
+- **ParentView activation (M2):** RG Parent + RG Architect created. First wave **P2-000** (Architect contracts), **P2-001** (Parent Today web), **P2-002** (Backend guardian APIs). Scaffold-only apps today. SEC-002/RG-011 blocks Enhanced E2E until P2-004.
 - **TASK-W1-023** Backend SEC-001 — **integrated @ 895dd0f**; cloud-api 43/43. SEC-001 stays open until Security re-check.
 - **TASK-W1-025** Teacher SEC-006 — **integrated @ b875e10** (next 16.3.5 / postcss 8.5.23). npm audit 0 vulns on main; SEC-006 closed on Security re-check.
 - **TASK-W1-022** Backend PGlite/pg DbClient — **integrated** (sql.js default; PGlite/pg optional). Residual: multi-connection FOR UPDATE / RLS need TCP Postgres.

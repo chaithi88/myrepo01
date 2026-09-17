@@ -27,3 +27,12 @@ From specs/16 plus local bootstrap findings. Bots may use documented simulation 
 ## Escalation
 
 Record decisions with `docs/source-package/templates/DECISION.md`. Product-established rules (PRD-001–010) are **not** open for reinterpretation.
+
+## D08 — Parent-web stack (Next.js vs Vite)
+
+| Field | Value |
+|-------|-------|
+| Status | **open** — assigned to RG Architect (TASK-P2-000) |
+| Context | Specs/02 propose Next.js for staff/web; RCC M1 used Vite+React. Teacher-web is Next 16. Parent-web scaffold empty. |
+| Constraint | Reuse `@rideguard/ui` brand; do not invent competing backend. |
+| Owner | RG Architect |

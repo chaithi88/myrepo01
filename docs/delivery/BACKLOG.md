@@ -64,7 +64,27 @@ Integrator: **RG Coordinator**. Wave-1 implementation trio was W1-001..003; W1-0
 | RG-008 | M1 | RG RCC | Live queue and batch operations | **done (simulated local)** — Live app; gaps: hold API, GET batches, SSE, observed signal |
 | RG-009 | M1 | RG Teacher | Classroom staging and pickup confirmation | **done (simulated local Standard)** — gaps: hold API, classroom filter, Enhanced UI M2 |
 | RG-010 | M1 | RG QA | Standard slice and failure evidence | **expanded SIMULATED** — browser E2E not-run; G1 not claimed |
-| RG-011–RG-027 | M2–M6 | (see tasks.csv) | per initial backlog | not_started |
+| RG-011–RG-027 | M2–M6 | (see tasks.csv) | ParentView activation started P2-000..002 | **in progress (P2 wave)** |
+
+
+## ParentView / M2 activation wave (2026-09-17)
+
+Independent of open M1/SEC-001 work. D02 local; synthetic only; Standard/Enhanced only; no pickup-bay; no real SMS/store submit.
+
+| Task ID | Backlog | Owner | Paths | Dependencies | Acceptance (summary) | Evidence path |
+|---------|---------|-------|-------|--------------|----------------------|---------------|
+| TASK-P2-001 | RG-012 | **RG Parent** | `apps/parent-web` | Design W1-005; Backend P2-002 soft | Parent web shell + synthetic sign-in + Today for linked children only; brand tokens; freshness/denied/empty states | `evidence/handoffs/TASK-P2-001.md` — **assigned** |
+| TASK-P2-002 | RG-011 soft / guardian APIs | **RG Backend** | `services/cloud-api`, contracts | Architect P2-000 | Guardian relationships, invitations/pending, linked-children Today read APIs (family-scoped); synthetic seed family | `evidence/handoffs/TASK-P2-002.md` — **assigned** |
+| TASK-P2-000 | contracts | **RG Architect** | `packages/contracts`, OpenAPI, ADRs | none | Parent/guardian/delegation OpenAPI + event payloads aligned with RCC/Teacher; ADR note on parent-web stack (Next vs Vite) | `evidence/handoffs/TASK-P2-000.md` — **assigned** |
+| TASK-P2-003 | Design | **RG Design** | `docs/design/screens/` | W1-005/013 | Mobile-first Parent onboarding, pickup-plan change, vehicles/drivers, create-delegation, settings state matrices | `evidence/handoffs/TASK-P2-003.md` — **queued** |
+| TASK-P2-004 | RG-011 | **RG Backend** | `services/cloud-api` | P2-000; SEC-002 | Enhanced reservation→commit→consume protocol; concurrency tests; no live claim | `evidence/handoffs/TASK-P2-004.md` — **queued** |
+| TASK-P2-005 | RG-012 | **RG Parent** | `apps/delegate-web` | P2-004 | Expiring opaque-token delegate page + rotating QR presentation; invalid/consumed/revoked states; no SW cache of active QR | `evidence/handoffs/TASK-P2-005.md` — **queued** |
+| TASK-P2-006 | RG-013 | **RG Teacher** | `apps/teacher-web` | P2-004 | Enhanced verifier/scanner UI; scan ≠ consume; physical handoff separate | `evidence/handoffs/TASK-P2-006.md` — **queued** |
+| TASK-P2-007 | Security | **RG Security** | `docs/security/` | P2-000 | Parent/delegate threat slice: relationship authz, QR abuse, privacy, token handling | `evidence/handoffs/TASK-P2-007.md` — **queued** |
+| TASK-P2-008 | RG-014 | **RG QA** | `tests/`, `docs/acceptance/` | P2-001+ | Parent E2E/permission/concurrency plan + harness; T17–T30 mapping; not-run marked | `evidence/handoffs/TASK-P2-008.md` — **queued** |
+| TASK-P2-009 | RG-012 native | **RG Parent** | `apps/parent-mobile` | P2-001 | Expo app shell, secure token storage stubs, deep-link routing; document signing blockers; not a store build | `evidence/handoffs/TASK-P2-009.md` — **queued** |
+
+Integrator: **RG Coordinator**. Do not claim G1 Enhanced until P2-004/005/006 + QA evidence.
 
 ## Definition of done (reminder)
 
