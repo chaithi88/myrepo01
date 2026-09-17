@@ -1,7 +1,7 @@
 # RideGuard design documentation
 
 **Owner:** RG Design  
-**Brand status:** RideGuard Kit / Safelane Master Reference v4.0 — **D03 UI theme accepted** (see [brand/](./brand/)). Raster mark interim; official vector SVG still welcome.
+**Brand status:** RideGuard Kit / Safelane Master Reference v4.0 — **D03 UI theme accepted** (see [brand/](./brand/)). Official logo raster: `packages/ui/assets/rideguard-kit-logo.png` (slide-crop mark superseded). Official vector SVG still welcome — do not invent SVG.
 
 ## Purpose
 
@@ -16,6 +16,12 @@ Shared vocabulary with `@rideguard/ui` `SCREEN_STATES` / `screenState.*` (W1-002
 | Doc | Audience |
 |-----|----------|
 | [tokens.md](./tokens.md) | Token inventory and how to consume `@rideguard/ui` |
+| [brand/](./brand/) | Accepted brand pack + official logo path |
+| [components/](./components/) | Shared component specs (KPI cards, chips, staging columns, parent banner) |
+| [components/rcc-kpi-cards.md](./components/rcc-kpi-cards.md) | RCC KPI cards on dark navy chrome |
+| [components/status-chips.md](./components/status-chips.md) | Shared status chips mapped to named states |
+| [components/teacher-staging-columns.md](./components/teacher-staging-columns.md) | Teacher PREPARE / READY / NEXT BATCH columns |
+| [components/parent-alert-banner.md](./components/parent-alert-banner.md) | Parent alert banner (teal success + severities) |
 | [modes-and-roles.md](./modes-and-roles.md) | Standard vs Enhanced; roles ≠ modes |
 | [screens/rcc-live.md](./screens/rcc-live.md) | RCC Live workspace states |
 | [screens/teacher-classroom-staging.md](./screens/teacher-classroom-staging.md) | Classroom staging board states |
@@ -51,7 +57,7 @@ Label action-lifecycle `pending` as “Release commit pending” so it never col
 ## Next design work
 
 1. Parent **delegation-create** (full create/review/resend wizard) states — Today summary already in `parentview-today.md`.  
-2. Shared component specs (buttons, badges, cards, dialogs) once RCC/Teacher/Parent consume tokens.  
-3. Prefer official vector SVG logo when supplied (raster mark at `packages/ui/assets/rideguard-kit-mark-from-slide.png` is interim).
+2. Additional shared primitives (buttons, form controls, dialogs, skeletons) once apps consume the W1-013 component specs.  
+3. Prefer official vector SVG logo when supplied — official **raster** is already at `packages/ui/assets/rideguard-kit-logo.png`; slide-crop `rideguard-kit-mark-from-slide.png` is superseded. Do not invent SVG.
 
 Prototypes directory is reserved under ownership (`design prototypes`) but **not required** for docs-first slices — requirements docs ship first.

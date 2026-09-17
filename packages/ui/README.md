@@ -5,7 +5,7 @@ Shared **design tokens** for RideGuard operational apps and (later) marketing su
 ## Status
 
 - **Readiness:** specified / implemented as tokens + docs (TASK-W1-002 / RG-005).
-- **Brand:** RideGuard Kit / Safelane Master Reference v4.0 — **D03 theme accepted** (navy `#001C49`, teal `#008B8B`, accent `#00A86B`). Raster mark interim; official vector SVG welcome when supplied.
+- **Brand:** RideGuard Kit / Safelane Master Reference v4.0 — **D03 theme accepted** (navy `#001C49`, teal `#008B8B`, accent `#00A86B`). Official logo raster: `assets/rideguard-kit-logo.png` (slide-crop mark superseded). Official vector SVG welcome when supplied — do not invent SVG.
 - **Not included yet:** React components, storybook, or production screenshots.
 
 ## What developers should use
@@ -16,6 +16,8 @@ Shared **design tokens** for RideGuard operational apps and (later) marketing su
 | `src/tokens.ts` / `@rideguard/ui` | Typed token map for JS/TS |
 | `src/tokens.json` | Machine-readable mirror for tooling |
 | `docs/design/` | State-by-state screen requirements |
+| `docs/design/components/` | Shared component specs (W1-013) |
+| `assets/rideguard-kit-logo.png` | Official logo raster for product chrome |
 
 Import CSS in an app:
 
