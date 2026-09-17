@@ -1,0 +1,97 @@
+/**
+ * QA acceptance helpers — SIMULATED Oakridge/Pinecrest cloud-api harness.
+ * Synthetic data only. Imports cloud-api test surface without modifying it.
+ */
+import type { FastifyInstance } from 'fastify';
+import { SqliteDb } from '../../services/cloud-api/src/db/client.js';
+import { seedSyntheticFixture } from '../../services/cloud-api/src/db/seed.js';
+import { IDS } from '../../services/cloud-api/src/db/ids.js';
+import { buildApp } from '../../services/cloud-api/src/app.js';
+
+export { IDS };
+
+export interface Harness {
+  db: SqliteDb;
+  app: FastifyInstance;
+}
+
+export async function openHarness(): Promise<Harness> {
+  const db = await SqliteDb.open({ filePath: null, seed: seedSyntheticFixture });
+  const app = await buildApp(db);
+  await app.ready();
+  return { db, app };
+}
+
+export async function closeHarness(h: Harness): Promise<void> {
+  await h.app.close();
+  h.db.close();
+}
+
+export function headers(
+  actorId: string,
+  schoolId: string,
+  idem?: string,
+  sessionId?: string,
+): Record<string, string> {
+  const h: Record<string, string> = {
+    authorization: `Bearer ${actorId}`,
+    'x-school-id': schoolId,
+    'content-type': 'application/json',
+  };
+  if (idem) h['idempotency-key'] = idem;
+  if (sessionId) h['x-session-id'] = sessionId;
+  return h;
+}
+
+export async function inject(
+  app: FastifyInstance,
+  method: string,
+  url: string,
+  opts: {
+    actorId: string;
+    schoolId: string;
+    idem?: string;
+    sessionId?: string;
+    body?: unknown;
+  },
+) {
+  return app.inject({
+    method,
+    url,
+    headers: headers(opts.actorId, opts.schoolId, opts.idem, opts.sessionId),
+    payload: opts.body as object | undefined,
+  });
+}
+
+/** Start a STANDARD Oakridge session (SIMULATED). */
+export async function startStandardSession(
+  app: FastifyInstance,
+  schoolDate: string,
+  idemPrefix: string,
+): Promise<string> {
+  const create = await inject(app, 'POST', '/v1/sessions', {
+    actorId: IDS.userOakRcc,
+    schoolId: IDS.schoolOak,
+    idem: `${idemPrefix}-create`,
+    body: {
+      schoolId: IDS.schoolOak,
+      schoolDate,
+      mode: 'STANDARD',
+      policyRevision: 1,
+    },
+  });
+  if (create.statusCode !== 201) {
+    throw new Error(`session create failed: ${create.statusCode} ${create.body}`);
+  }
+  const sessionId = create.json().sessionId as string;
+  const start = await inject(app, 'POST', `/v1/sessions/${sessionId}/start`, {
+    actorId: IDS.userOakRcc,
+    schoolId: IDS.schoolOak,
+    idem: `${idemPrefix}-start`,
+    body: { expectedVersion: 1 },
+  });
+  if (start.statusCode !== 200) {
+    throw new Error(`session start failed: ${start.statusCode} ${start.body}`);
+  }
+  return sessionId;
+}

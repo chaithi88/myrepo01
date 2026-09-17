@@ -1,0 +1,49 @@
+TASK-W1-010 / RG-010 — Standard-slice QA evidence (SIMULATED)
+=============================================================
+Commit SHA (pre-evidence commit tip): 24d3c11550b85934b3536a48494513dfc55d39b4
+Timestamp (America/Chicago): 2026-09-17 08:50:06 CDT
+Stage: simulated (synthetic Oakridge/Pinecrest only). NOT bench/field/production. G1 not claimed complete.
+
+Build (required for @rideguard/domain and @rideguard/device-adapters dist imports used by cloud-api/edge):
+  npm run build -w @rideguard/domain
+  npm run build -w @rideguard/device-adapters
+  npm run build -w @rideguard/edge
+  npm run build -w @rideguard/cloud-api
+  (all exit 0)
+
+Exact verification commands:
+  1) node --import tsx --test tests/acceptance/*.test.ts
+     exit=0  pass=8  fail=0  suites=5
+     Artifacts: acceptance-test-output.txt
+
+  2) node --import tsx --test tests/simulation/*.test.ts
+     exit=0  pass=4  fail=0  suites=1
+     Artifacts: simulation-test-output.txt
+
+Cross-checks (not QA-owned suites; recorded for confidence):
+  3) node --import tsx --test tests/device-fixtures/adapters.test.ts tests/device-fixtures/scenario.test.ts
+     exit=0  pass=15 fail=0
+     Artifacts: device-fixtures-crosscheck.txt
+
+  4) node --import tsx --test tests/state-machine/*.test.ts
+     exit=0  pass=17 fail=0
+     Artifacts: domain-state-machine-crosscheck.txt
+
+Priority case mapping (all SIMULATED, honest pass):
+  - T01 Standard single-child happy path .............. PASS
+  - Duplicate arrival/observation (INV-08) ............ PASS
+  - Wrong school / cross-school denial (INV-03) ....... PASS
+  - Stale version / VERSION_CONFLICT .................. PASS
+  - Blocked/held denial (domain RELEASE_HOLD + BAY) ... PASS
+    (Hold HTTP API from W1-012 not on this tip — domain oracle used; not blocked)
+  - Reconnect without stale/expired command replay .... PASS
+    (INV-09/INV-10 via SimulatedSignalController + stale-command fixture)
+
+Blocked: 0
+Failed: 0
+Not-run catalog entries: T02–T11, T13–T16 (seeded in catalog only)
+
+Notes:
+  - Prior failed run was missing package dist builds; rebuilt then re-ran.
+  - package-lock.json dirty from npm install earlier — NOT included in QA commit.
+  - Synthetic data only. No production messaging/hardware.
