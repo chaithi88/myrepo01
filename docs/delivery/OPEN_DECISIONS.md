@@ -19,7 +19,7 @@ From specs/16 plus local bootstrap findings. Bots may use documented simulation 
 | D13 | Pilot enrollment and performance envelope | unresolved | Product | pilot metrics | Sizing inputs in specs/01 are assumptions |
 | D14 | Support and incident owners | unresolved | Release | production | Process in specs/12 |
 | D15 | Live commissioning and release approvers | unresolved | Chandra + senior eng + controls | G4/G5 | Bots cannot self-approve live release |
-| **L01** | Local Docker / PostgreSQL availability | **open** | RG DevOps | integration tests | Docker and `psql` not found — see ACCESS_INVENTORY |
+| **L01** | Local Docker / PostgreSQL availability | **partially mitigated** | RG DevOps | integration tests (TCP/`FOR UPDATE`) | **PGlite** disposable Postgres-compatible DBs under `infra/pglite` (schema apply verified 2026-09-17). Docker/`psql`/apt still unavailable on box. Full TCP Postgres + multi-connection races still open — GHA `postgres-integration` job added; optional `infra/docker-compose.yml`. See ACCESS_INVENTORY + TASK-W1-019 |
 | **L02** | Package manager (npm vs pnpm) | **accepted local** | RG Architect | no | npm workspaces for M0 (ADR-002) |
 | L03 | NestJS / Next.js exact majors | proposed | RG Architect | before M1 UI | Verify against official docs at install time; lockfile pins |
 | L04 | Realtime transport (WS vs SSE) | proposed | RG Architect | M1 RCC | ADR-005 |
