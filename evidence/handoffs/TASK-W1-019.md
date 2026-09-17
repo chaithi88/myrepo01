@@ -2,7 +2,7 @@
 
 Task ID and requirement IDs: **TASK-W1-019** / **RG-004** — disposable PostgreSQL + reproducible local simulation under `infra/`; CI notes; ACCESS_INVENTORY; follow-on from L01
 Author and reviewer: RG DevOps (implementer); reviewer: RG Coordinator
-Repository branch and commit: `task/W1-019-devops-postgres-ci` — implementation `d3e0759787d2cd493cb853937b2559aedb6f6cb3`; tip `73993a6212eb0fee6bd93bcfdd2be21c50c52cc5`
+Repository branch and commit: `task/W1-019-devops-postgres-ci` — implementation `d3e0759787d2cd493cb853937b2559aedb6f6cb3`; tip PLACEHOLDER
 Specification and contract revisions read: `AGENTS.md`, `docs/source-package/agents/13_DevOps.md`, `docs/delivery/ACCESS_INVENTORY.md`, `OPEN_DECISIONS.md` (L01), `infra/README.md`, `.env.example`, `.github/workflows/ci.yml`, `database/sqlite/README.md`, `database/schema.sql`, `database/migrations/*`, `templates/HANDOFF.md`
 
 ## What is implemented
