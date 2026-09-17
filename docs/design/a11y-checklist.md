@@ -56,6 +56,48 @@ Derived from specs/07, specs/08, specs/09, specs/10. Developers verify in implem
 - [ ] Offline banner + pending actions announced; reconnect refresh is keyboard-reachable.
 - [ ] Touch targets ≥ 44×44 CSS px on primary Today actions (refresh, plan change, revoke confirm).
 
+## Shared components (TASK-W1-013)
+
+### RCC KPI cards ([components/rcc-kpi-cards.md](./components/rcc-kpi-cards.md))
+
+- [ ] KPI values are text (or `progressbar` + visible percent); not image-only.
+- [ ] Stale/error/denied/offline/loading chips use text + icon; values not hidden when last-known is safe.
+- [ ] Loading does not flash `0` as truth; denied does not show `0` as empty school.
+- [ ] Refresh (if present) ≥ 44×44 CSS px; focus returns after refresh; live count ticks do not steal focus.
+- [ ] Contrast: navy on white cards; inverse text on navy chrome; muted labels checked.
+- [ ] `prefers-reduced-motion`: no count-up / pulse; static skeletons.
+- [ ] Official logo in chrome uses `packages/ui/assets/rideguard-kit-logo.png` with meaningful `alt`; no invented SVG.
+
+### Status chips ([components/status-chips.md](./components/status-chips.md))
+
+- [ ] Every chip has visible text + icon (not color alone).
+- [ ] Action “Release commit pending” never identical to authz “Verification pending”.
+- [ ] Mode badge text readable without color (`Standard Mode` / `Enhanced Security Mode`).
+- [ ] Multi-child / carpool: failed grant not hidden behind one success chip.
+- [ ] Interactive chips (Refresh/Retry) meet touch min and teal focus ring; non-interactive chips not in tab order.
+- [ ] Chip updates do not steal focus; polite live region only for must-know severity changes.
+- [ ] Reduced motion: loading spinner becomes static “Updating…” glyph.
+
+### Teacher PREPARE / READY / NEXT BATCH ([components/teacher-staging-columns.md](./components/teacher-staging-columns.md))
+
+- [ ] Column identity is text (PREPARE / READY / NEXT BATCH) + color — not color alone.
+- [ ] Acknowledge / Ready / Held (workspace) keyboard-reachable; ≥ 44×44 CSS px; focus returns after hold dialog.
+- [ ] Signage has no focusable fake Acknowledge/Ready controls.
+- [ ] Empty / denied / loading / held are visually and programmatically distinct.
+- [ ] White text on teal/blue/navy headers meets contrast; names on white rows meet contrast.
+- [ ] Live board updates do not steal focus; reduced-motion safe (no forced ticker).
+- [ ] Photos cleared on sign-out / kiosk timeout; no full-school public photo grid.
+
+### Parent alert banner ([components/parent-alert-banner.md](./components/parent-alert-banner.md))
+
+- [ ] Success teal banner uses white text + icon; other severities use screen-state token pairs.
+- [ ] Multi-child outcomes never collapsed into one success-only banner.
+- [ ] Self-report arrival not styled as school success release.
+- [ ] Stale / offline / error / denied banners include Refresh or Retry when actionable; ≥ 44×44 CSS px.
+- [ ] Live/push banner updates do not steal focus; polite live region for warn/critical/denied/offline.
+- [ ] Reduced motion: no sliding/pulsing entrance.
+- [ ] Student names absent from document title / unauthenticated notification previews.
+
 ## Marketing / website (later — specs/10)
 
 - [ ] Semantic landmarks; keyboard forms; reduced-motion alternatives.

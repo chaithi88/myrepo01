@@ -29,8 +29,17 @@
 - ParentView: teal success banners, card actions, mobile bottom nav.
 - TeacherView / signage: PREPARE (teal) / READY (blue) / NEXT BATCH (navy) columns.
 
+## Logo assets (chrome)
+
+| Path | Status |
+|------|--------|
+| `packages/ui/assets/rideguard-kit-logo.png` (+ `.jpeg`) | **Official raster** for product chrome |
+| `packages/ui/assets/rideguard-kit-mark-from-slide.png` | Superseded slide-crop — do not use for new chrome |
+| Vector SVG | Not supplied — do **not** invent from the 3D render |
+
 ## What tokens still omit
 
-- Official vector SVG logo path (raster mark interim only).
+- Official vector SVG logo path (raster official logo is present; SVG still welcome).
 - Pickup-bay layout tokens (forbidden — PRD-004).
 - Live school photography as product chrome.
+- Dedicated READY-column blue beyond existing `--rg-color-severity-info` / `--rg-color-signal-requested` `#4A6FA5` (component specs bind that token; no new hex required for W1-013).
