@@ -1,6 +1,6 @@
 # Daily engineering status
 
-Date and repository revision: **2026-09-17 CT** — local `/workspace/rideguard` tip `990c0d9` (W1-024 merge). **No remotes** (D02 stay local).
+Date and repository revision: **2026-09-17 CT** — local `/workspace/rideguard` tip `82eddb2` (W1-024 + SEC-007 re-check). **No remotes** (D02 stay local).
 
 Current milestone and release gate: **M1 Standard vertical slice** / **G0→G1** (not G1 complete). Not production-ready.
 
@@ -10,7 +10,7 @@ Current milestone and release gate: **M1 Standard vertical slice** / **G0→G1**
 
 ## Active
 - **TASK-W1-022** Backend PGlite store wire — work in progress on `task/W1-022-backend-pglite-store` (worktree has substantial uncommitted changes; no handoff yet).
-- **Security** independent vitest re-check ready on `task/W1-024-security-vitest-recheck` @ `fe4e0fc` (SEC-007 closed) — integrating next.
+- **SEC-007** closed on main (Security re-check `82eddb2`).
 
 ## Recently integrated (this wave)
 W1-012/015/017/018/014/016/019/021 + W1-020 threat model (findings remain open except vitest path).
