@@ -6,10 +6,49 @@ import { listDismissals } from './dismissalService.js';
 import { listBatches } from './batchService.js';
 
 /**
+ * Client guidance for stale banners (RCC/Teacher).
+ * If `Date.now() - Date.parse(generatedAt) > recommendedStaleAfterMs`, treat data as stale.
+ * Aligns with default SSE poll interval (2s) × ~5 without updates, plus margin.
+ */
+export const RECOMMENDED_STALE_AFTER_MS = 10_000;
+
+export type SessionSnapshot = {
+  session: {
+    sessionId: string;
+    schoolId: string;
+    schoolDate: string;
+    mode: string;
+    status: string;
+    version: number;
+    policyRevision: number;
+  };
+  visits: ReturnType<typeof listVisits>;
+  batches: ReturnType<typeof listBatches>;
+  dismissals: ReturnType<typeof listDismissals>;
+  /** ISO time when this aggregate was computed (use for staleness). */
+  generatedAt: string;
+  /** ISO wall clock at emit time (same as generatedAt on snapshot GET; may differ on ping). */
+  serverTime: string;
+  /** Client should show stale UI when age of generatedAt exceeds this many ms. */
+  recommendedStaleAfterMs: number;
+  etag: string;
+};
+
+/**
  * Poll-friendly session aggregate for RCC Live refresh.
  * Clients may send If-None-Match with the returned etag.
+ *
+ * Freshness contract (also used on SSE `snapshot` events):
+ * - `generatedAt` — when the aggregate was built
+ * - `serverTime` — server clock at response/emit
+ * - `recommendedStaleAfterMs` — stale-banner threshold relative to `generatedAt`
+ * - `etag` — opaque version fingerprint; unchanged ⇒ no material change
  */
-export function getSessionSnapshot(db: SqliteDb, actor: ActorContext, sessionId: string) {
+export function getSessionSnapshot(
+  db: SqliteDb,
+  actor: ActorContext,
+  sessionId: string,
+): SessionSnapshot {
   const row = getSessionScoped(db, actor, sessionId);
   const session = {
     sessionId: row.id,
@@ -31,14 +70,30 @@ export function getSessionSnapshot(db: SqliteDb, actor: ActorContext, sessionId:
     ...dismissalList.map((d) => `d:${d.dismissalId}:${d.version}`),
   ];
   const etag = `"${versionParts.join('|')}"`;
-  const generatedAt = new Date().toISOString();
+  const now = new Date().toISOString();
 
   return {
     session,
     visits: visitList,
     batches: batchList,
     dismissals: dismissalList,
-    generatedAt,
+    generatedAt: now,
+    serverTime: now,
+    recommendedStaleAfterMs: RECOMMENDED_STALE_AFTER_MS,
     etag,
+  };
+}
+
+export type SessionPingPayload = {
+  serverTime: string;
+  etag: string;
+  recommendedStaleAfterMs: number;
+};
+
+export function buildPingPayload(etag: string): SessionPingPayload {
+  return {
+    serverTime: new Date().toISOString(),
+    etag,
+    recommendedStaleAfterMs: RECOMMENDED_STALE_AFTER_MS,
   };
 }
