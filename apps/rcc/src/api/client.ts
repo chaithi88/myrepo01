@@ -10,6 +10,12 @@ import type {
   StageBatchResponse,
   VisitDto,
 } from './types.js';
+import {
+  openFetchSse,
+  sessionEventsPath,
+  type SessionEventsQuery,
+  type SseHandlers,
+} from './sse.js';
 
 export class CloudApiError extends Error {
   readonly status: number;
@@ -303,6 +309,30 @@ export class CloudApiClient {
       },
     );
   }
+  /**
+   * SSE live stream (W1-017). Uses fetch+ReadableStream so Bearer + X-School-Id
+   * headers can be sent (browser EventSource cannot). Does not put tokens in query.
+   */
+  openSessionEvents(
+    sessionId: string,
+    opts?: {
+      query?: SessionEventsQuery;
+      signal?: AbortSignal;
+      handlers?: SseHandlers;
+    },
+  ): Promise<void> {
+    const path = sessionEventsPath(sessionId, opts?.query);
+    return openFetchSse({
+      url: `${this.baseUrl}${path}`,
+      headers: {
+        Authorization: `Bearer ${this.config.actorId}`,
+        'X-School-Id': this.config.schoolId,
+      },
+      signal: opts?.signal,
+      handlers: opts?.handlers,
+    });
+  }
+
 }
 
 export function defaultConfigFromEnv(): CloudApiConfig {

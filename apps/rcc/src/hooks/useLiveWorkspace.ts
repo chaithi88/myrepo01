@@ -8,9 +8,14 @@ import type {
   MeResponse,
   OperatingMode,
   SessionDto,
+  SessionSnapshotDto,
   SignalCommandDto,
   VisitDto,
 } from '../api/types.js';
+import {
+  DEFAULT_RECOMMENDED_STALE_AFTER_MS,
+  shouldShowStaleBanner,
+} from '../lib/freshness.js';
 import { forcedStateFromSearch, resolveScreenState, type LiveScreenState } from '../lib/screenState.js';
 
 function todaySchoolDate(): string {
@@ -23,11 +28,18 @@ function todaySchoolDate(): string {
   return fmt.format(new Date());
 }
 
+export type LiveTransport = 'sse' | 'poll' | 'none';
+
 export interface ActionStatus {
   phase: ActionPhase;
   label: string;
   detail?: string;
 }
+
+const SSE_RECONNECT_MAX = 3;
+const POLL_FALLBACK_MS = 8_000;
+const FRESHNESS_TICK_MS = 1_000;
+const DEFAULT_HEARTBEAT_MS = 15_000;
 
 export function useLiveWorkspace() {
   const client = useMemo(() => new CloudApiClient(defaultConfigFromEnv()), []);
@@ -43,6 +55,11 @@ export function useLiveWorkspace() {
   const [batches, setBatches] = useState<BatchDto[]>([]);
   const [dismissals, setDismissals] = useState<DismissalDto[]>([]);
   const [snapshotEtag, setSnapshotEtag] = useState<string | null>(null);
+  const [generatedAt, setGeneratedAt] = useState<string | null>(null);
+  const [recommendedStaleAfterMs, setRecommendedStaleAfterMs] = useState(
+    DEFAULT_RECOMMENDED_STALE_AFTER_MS,
+  );
+  const [liveTransport, setLiveTransport] = useState<LiveTransport>('none');
   const [signalRequested, setSignalRequested] = useState<string | null>(null);
   const [signalObserved, setSignalObserved] = useState<string | null>(null);
   const [lastSignal, setLastSignal] = useState<SignalCommandDto | null>(null);
@@ -51,6 +68,13 @@ export function useLiveWorkspace() {
   const [forced, setForced] = useState<LiveScreenState | null>(null);
   const hydrateGen = useRef(0);
   const etagRef = useRef<string | null>(null);
+  const generatedAtRef = useRef<string | null>(null);
+  const recommendedStaleRef = useRef(DEFAULT_RECOMMENDED_STALE_AFTER_MS);
+  const heartbeatMsRef = useRef(DEFAULT_HEARTBEAT_MS);
+  const lastSseActivityRef = useRef<number | null>(null);
+  const sseDisconnectedRef = useRef(true);
+  const [sseDisconnected, setSseDisconnected] = useState(true);
+  const liveTransportRef = useRef<LiveTransport>('none');
 
   useEffect(() => {
     setForced(forcedStateFromSearch(window.location.search));
@@ -60,7 +84,7 @@ export function useLiveWorkspace() {
     loading,
     offline,
     denied,
-    error: Boolean(error),
+    error: Boolean(error) && !stale,
     stale,
     forced,
   });
@@ -81,7 +105,9 @@ export function useLiveWorkspace() {
       }
       if (err.isConflict) {
         setStale(true);
-        setError(`Conflict ${err.code}: ${err.message}. Refresh before retrying.`);
+        setError(
+          `Conflict ${err.code}: ${err.message}. Refresh before retrying.`,
+        );
         setAction({ phase: 'failed', label: 'version conflict', detail: err.message });
         return;
       }
@@ -93,25 +119,50 @@ export function useLiveWorkspace() {
     setAction({ phase: 'failed', label: 'error' });
   }, []);
 
-  const applySnapshot = useCallback(
-    (snap: {
-      session: SessionDto;
-      visits: VisitDto[];
-      batches: BatchDto[];
-      dismissals: DismissalDto[];
-      etag: string;
-    }) => {
-      setSession(snap.session);
-      setVisits(snap.visits);
-      setBatches(snap.batches);
-      setDismissals(snap.dismissals);
-      setSnapshotEtag(snap.etag);
-      etagRef.current = snap.etag;
-    },
-    [],
-  );
+  const applySnapshot = useCallback((snap: SessionSnapshotDto) => {
+    setSession(snap.session);
+    setVisits(snap.visits);
+    setBatches(snap.batches);
+    setDismissals(snap.dismissals);
+    setSnapshotEtag(snap.etag);
+    etagRef.current = snap.etag;
+    setGeneratedAt(snap.generatedAt);
+    generatedAtRef.current = snap.generatedAt;
+    if (
+      typeof snap.recommendedStaleAfterMs === 'number' &&
+      Number.isFinite(snap.recommendedStaleAfterMs) &&
+      snap.recommendedStaleAfterMs > 0
+    ) {
+      setRecommendedStaleAfterMs(snap.recommendedStaleAfterMs);
+      recommendedStaleRef.current = snap.recommendedStaleAfterMs;
+    }
+  }, []);
 
-  /** Full hydrate: health + me + sessions; active session via snapshot (or empty). */
+  const markSseActivity = useCallback(() => {
+    lastSseActivityRef.current = Date.now();
+  }, []);
+
+  const recomputeStale = useCallback(() => {
+    const onSse = liveTransportRef.current === 'sse';
+    const next = shouldShowStaleBanner({
+      generatedAt: generatedAtRef.current,
+      recommendedStaleAfterMs: recommendedStaleRef.current,
+      // Poll fallback: age-only (graceful degrade). SSE path: disconnect / missed ping too.
+      sseDisconnected: onSse && sseDisconnectedRef.current,
+      lastSseActivityAtMs: onSse ? lastSseActivityRef.current : null,
+      heartbeatIntervalMs: heartbeatMsRef.current,
+    });
+    setStale(next);
+    if (next && onSse && sseDisconnectedRef.current) {
+      setError((prev) =>
+        prev?.includes('out of date') || prev?.includes('SSE')
+          ? prev
+          : 'View may be out of date (live stream disconnected or stale). Refresh before high-impact commits.',
+      );
+    }
+  }, []);
+
+  /** Full hydrate: health + me + sessions; active session via snapshot (force, no If-None-Match). */
   const refresh = useCallback(async () => {
     const gen = ++hydrateGen.current;
     setLoading(true);
@@ -148,6 +199,8 @@ export function useLiveWorkspace() {
           setDismissals([]);
           setSnapshotEtag(null);
           etagRef.current = null;
+          setGeneratedAt(null);
+          generatedAtRef.current = null;
         }
       } else {
         setSession(null);
@@ -156,10 +209,15 @@ export function useLiveWorkspace() {
         setBatches([]);
         setSnapshotEtag(null);
         etagRef.current = null;
+        setGeneratedAt(null);
+        generatedAtRef.current = null;
       }
+      // Refresh reconstructs committed state; never replay mutations.
+      // Optimistic: clear disconnect so age window covers SSE reconnect.
+      sseDisconnectedRef.current = false;
+      setSseDisconnected(false);
       setStale(false);
       setSignalObserved(null);
-      // Refresh reconstructs committed state; never replay mutations.
     } catch (err) {
       applyError(err);
     } finally {
@@ -167,45 +225,195 @@ export function useLiveWorkspace() {
     }
   }, [applyError, applySnapshot, client]);
 
-  /** Soft poll: If-None-Match; 304 keeps local; 200 with new etag marks stale (do not auto-apply). */
+  /** Poll fallback: If-None-Match; 304 keeps local; 200 applies aggregate (graceful live degrade). */
   const pollSnapshot = useCallback(async () => {
     const sid = session?.sessionId;
     if (!sid || loading || offline) return;
     try {
       const snap = await client.getSessionSnapshot(sid, etagRef.current);
       if (snap === null) {
-        // 304 — view still current
+        // 304 — still current; bump activity so age alone is the freshness clock
         return;
       }
-      if (etagRef.current && snap.etag !== etagRef.current) {
-        setStale(true);
-        setError(
-          'View may be out of date (snapshot etag changed). Refresh before high-impact commits.',
-        );
-        // Keep last-known cards visible until Refresh reconstructs committed state.
-        return;
-      }
-      // First etag capture (e.g. after open) without prior local tag
       applySnapshot(snap);
+      // Poll path is not SSE; keep disconnected flag so age/disconnect stale still applies
+      // but a fresh snapshot clears age-stale until recommended window elapses again.
+      recomputeStale();
     } catch (err) {
       if (err instanceof CloudApiError && (err.code === 'OFFLINE' || err.isDenied)) {
         applyError(err);
       }
     }
-  }, [applyError, applySnapshot, client, loading, offline, session?.sessionId]);
+  }, [applyError, applySnapshot, client, loading, offline, recomputeStale, session?.sessionId]);
 
   useEffect(() => {
     void refresh();
   }, [refresh]);
 
-  // Poll snapshot every 8s for etag / stale detection (SSE deferred).
+  // Freshness ticker: age of generatedAt + missed heartbeats / disconnect.
   useEffect(() => {
-    if (!session?.sessionId) return;
     const id = window.setInterval(() => {
-      void pollSnapshot();
-    }, 8000);
+      recomputeStale();
+    }, FRESHNESS_TICK_MS);
     return () => window.clearInterval(id);
-  }, [pollSnapshot, session?.sessionId]);
+  }, [recomputeStale]);
+
+  // Primary: SSE live stream; degrade to 8s snapshot poll after reconnect budget.
+  useEffect(() => {
+    const sessionId = session?.sessionId;
+    if (!sessionId || loading) return;
+
+    let cancelled = false;
+    let currentAc: AbortController | null = null;
+    let pollId: number | null = null;
+    let reconnectTimer: number | null = null;
+    let reconnectAttempt = 0;
+
+    const stopPoll = () => {
+      if (pollId != null) {
+        window.clearInterval(pollId);
+        pollId = null;
+      }
+    };
+
+    const startPollFallback = () => {
+      if (cancelled || pollId != null) return;
+      liveTransportRef.current = 'poll';
+      setLiveTransport('poll');
+      sseDisconnectedRef.current = true;
+      setSseDisconnected(true);
+      recomputeStale();
+      pollId = window.setInterval(() => {
+        void pollSnapshot();
+      }, POLL_FALLBACK_MS);
+      void pollSnapshot();
+    };
+
+    const handleSseEvent = (event: string, data: string) => {
+      markSseActivity();
+      if (event === 'hello') {
+        try {
+          const hello = JSON.parse(data) as {
+            recommendedStaleAfterMs?: number;
+            heartbeatIntervalMs?: number;
+          };
+          if (
+            typeof hello.recommendedStaleAfterMs === 'number' &&
+            hello.recommendedStaleAfterMs > 0
+          ) {
+            recommendedStaleRef.current = hello.recommendedStaleAfterMs;
+            setRecommendedStaleAfterMs(hello.recommendedStaleAfterMs);
+          }
+          if (typeof hello.heartbeatIntervalMs === 'number' && hello.heartbeatIntervalMs > 0) {
+            heartbeatMsRef.current = hello.heartbeatIntervalMs;
+          }
+        } catch {
+          /* ignore malformed hello */
+        }
+        return;
+      }
+      if (event === 'snapshot') {
+        try {
+          const snap = JSON.parse(data) as SessionSnapshotDto;
+          applySnapshot(snap);
+          sseDisconnectedRef.current = false;
+          setSseDisconnected(false);
+          setError(null);
+          recomputeStale();
+        } catch {
+          /* ignore malformed snapshot */
+        }
+        return;
+      }
+      if (event === 'ping') {
+        try {
+          const ping = JSON.parse(data) as { recommendedStaleAfterMs?: number };
+          if (
+            typeof ping.recommendedStaleAfterMs === 'number' &&
+            ping.recommendedStaleAfterMs > 0
+          ) {
+            recommendedStaleRef.current = ping.recommendedStaleAfterMs;
+            setRecommendedStaleAfterMs(ping.recommendedStaleAfterMs);
+          }
+        } catch {
+          /* ignore */
+        }
+        recomputeStale();
+      }
+    };
+
+    const connect = async () => {
+      if (cancelled) return;
+      currentAc?.abort();
+      currentAc = new AbortController();
+      const signal = currentAc.signal;
+      liveTransportRef.current = 'sse';
+      setLiveTransport('sse');
+      stopPoll();
+      try {
+        await client.openSessionEvents(sessionId, {
+          signal,
+          handlers: {
+            onOpen: () => {
+              reconnectAttempt = 0;
+              markSseActivity();
+              sseDisconnectedRef.current = false;
+              setSseDisconnected(false);
+            },
+            onEvent: handleSseEvent,
+          },
+        });
+        // Stream ended (server close / maxDuration / network)
+        if (!cancelled && !signal.aborted) {
+          sseDisconnectedRef.current = true;
+          setSseDisconnected(true);
+          recomputeStale();
+          scheduleReconnect();
+        }
+      } catch {
+        if (!cancelled && !signal.aborted) {
+          sseDisconnectedRef.current = true;
+          setSseDisconnected(true);
+          recomputeStale();
+          scheduleReconnect();
+        }
+      }
+    };
+
+    const scheduleReconnect = () => {
+      if (cancelled) return;
+      if (reconnectAttempt >= SSE_RECONNECT_MAX) {
+        startPollFallback();
+        return;
+      }
+      const delay = Math.min(1_000 * 2 ** reconnectAttempt, 8_000);
+      reconnectAttempt += 1;
+      reconnectTimer = window.setTimeout(() => {
+        void connect();
+      }, delay);
+    };
+
+    void connect();
+
+    return () => {
+      cancelled = true;
+      currentAc?.abort();
+      stopPoll();
+      if (reconnectTimer != null) window.clearTimeout(reconnectTimer);
+      liveTransportRef.current = 'none';
+      setLiveTransport('none');
+      sseDisconnectedRef.current = true;
+      setSseDisconnected(true);
+    };
+  }, [
+    applySnapshot,
+    client,
+    loading,
+    markSseActivity,
+    pollSnapshot,
+    recomputeStale,
+    session?.sessionId,
+  ]);
 
   const runAction = useCallback(
     async (label: string, fn: () => Promise<void>) => {
@@ -244,6 +452,8 @@ export function useLiveWorkspace() {
       setDismissals([]);
       setSnapshotEtag(null);
       etagRef.current = null;
+      setGeneratedAt(null);
+      generatedAtRef.current = null;
       await refresh();
     });
   }, [client, modeChoice, refresh, runAction]);
@@ -429,6 +639,10 @@ export function useLiveWorkspace() {
     batches,
     dismissals,
     snapshotEtag,
+    generatedAt,
+    recommendedStaleAfterMs,
+    liveTransport,
+    sseDisconnected,
     signalRequested,
     signalObserved,
     lastSignal,
