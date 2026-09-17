@@ -1,6 +1,6 @@
 # Daily engineering status
 
-Date and repository revision: **2026-09-17 CT** — local `/workspace/rideguard` tip `2c84d9c` (W1-024 + SEC-007 re-check). **No remotes** (D02 stay local).
+Date and repository revision: **2026-09-17 CT** — local `/workspace/rideguard` tip `5e87ad0` (W1-024 + SEC-007 re-check). **No remotes** (D02 stay local).
 
 Current milestone and release gate: **M1 Standard vertical slice** / **G0→G1** (not G1 complete). Not production-ready.
 
@@ -16,7 +16,8 @@ Current milestone and release gate: **M1 Standard vertical slice** / **G0→G1**
 - **TASK-P2-004 / SEC-002** — **closed** on Security re-check (`89cbac3`). Residuals: CAS+tx (not multi-conn FOR UPDATE); client staff-alert UX; SEC-014 mint → P2-005.
 - **TASK-P2-005** Parent delegate-web — **integrated @ 575492d** (14/14; SEC-014 mint labeled mock).
 - **TASK-P2-010 / SEC-014** — Backend mint **integrated**; Security re-check **KEEP OPEN** (`2c84d9c`). Blockers: P2-011 client flip, rate-limit (P2-012 queued), approve-access optional, claim-in-URL residual.
-- **TASK-P2-011** Parent live mint flip — **assigned**.
+- **TASK-P2-011** Parent live mint flip — **integrated @ 5e87ad0** (22/22).
+- **TASK-P2-012** Backend claims rate-limit — **assigned**.
 - **TASK-P2-006** Teacher Enhanced verifier — **integrated @ 5324a60** (16/16 unit; simulated).
 - **TASK-P2-003** Design Parent matrices — **integrated @ 6de698b**.
 - **TASK-P2-000** Architect contracts + ADR-010 Next.js — **integrated @ 74f2203** (contracts 19/19).
