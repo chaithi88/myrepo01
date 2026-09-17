@@ -54,22 +54,21 @@ export default function App() {
           phase={live.action.label === 'queue visit' ? live.action.phase : 'idle'}
           onClick={() => void live.queueSyntheticVisit()}
           disabled={!live.session || live.session.status !== 'active' || live.highImpactDisabled}
-          title={!live.session || live.session.status !== 'active' ? 'Start an active session first' : undefined}
+          title={
+            !live.session || live.session.status !== 'active'
+              ? 'Start an active session first'
+              : undefined
+          }
         />
         <ActionChip
           label="Create + lock batch"
           phase={live.action.label === 'create+lock batch' ? live.action.phase : 'idle'}
           onClick={() => void live.createAndLockBatch(selectedVisitIds)}
-          disabled={
-            live.highImpactDisabled || selectedVisitIds.length === 0 || !live.session
-          }
+          disabled={live.highImpactDisabled || selectedVisitIds.length === 0 || !live.session}
           title={selectedVisitIds.length === 0 ? 'Select queued visit(s)' : undefined}
         />
         <ActionChip label="Refresh" onClick={() => void live.refresh()} />
-        <ActionChip
-          label="Demo denied (cross-school)"
-          onClick={() => void live.demoDenied()}
-        />
+        <ActionChip label="Demo denied (cross-school)" onClick={() => void live.demoDenied()} />
         <label className="hint">
           Force UI state:{' '}
           <select
@@ -89,6 +88,11 @@ export default function App() {
             <option value="loading">loading</option>
           </select>
         </label>
+        {live.snapshotEtag ? (
+          <span className="hint" title={live.snapshotEtag}>
+            Snapshot etag set
+          </span>
+        ) : null}
         {live.action.phase !== 'idle' ? (
           <span className="hint">
             Last action: {live.action.label} → {live.action.phase}
@@ -107,7 +111,9 @@ export default function App() {
               <span className="hint">Loading</span>
             </>
           ) : queued.length === 0 && live.visits.length === 0 ? (
-            <p className="hint">No visits yet. Queue a synthetic Oakridge visit after session start.</p>
+            <p className="hint">
+              No visits yet. Queue a synthetic Oakridge visit after session start.
+            </p>
           ) : (
             live.visits.map((v) => (
               <VisitCard
@@ -127,8 +133,8 @@ export default function App() {
             <div className="skeleton" aria-hidden />
           ) : live.batches.length === 0 ? (
             <p className="hint">
-              No batches in this browser session. Create + lock from selected queued visits.
-              (No GET /v1/batches yet — membership kept in sessionStorage after create.)
+              No batches for this session yet. Create + lock from selected queued visits.
+              Batches load from <code>GET /v1/batches</code> / session snapshot (server-authoritative).
             </p>
           ) : (
             live.batches.map((b) => (
@@ -146,6 +152,9 @@ export default function App() {
                   void live.stageBatch(b, students);
                 }}
                 onAuthorizeExit={() => void live.authorizeExit(b)}
+                onHoldBatch={() => void live.holdBatch(b)}
+                onHoldDismissal={(d) => void live.holdDismissal(d)}
+                onRetainDismissal={(d) => void live.retainDismissal(d)}
                 onAdvanceDismissal={(d, visitId) =>
                   void live.advanceDismissalToHandover(d, visitId)
                 }

@@ -55,6 +55,9 @@ export interface DismissalDto {
   state: string;
   releaseCommitId: string | null;
   version: number;
+  /** Present after retain (dismiss_other) — never means collected. */
+  disposition?: string;
+  safeDisposition?: string;
 }
 
 export interface SignalCommandDto {
@@ -71,4 +74,14 @@ export interface AuthorizeExitResponse {
 export interface StageBatchResponse {
   batch: BatchDto;
   dismissals: DismissalDto[];
+}
+
+/** GET /v1/sessions/:id/snapshot aggregate (W1-012). */
+export interface SessionSnapshotDto {
+  session: SessionDto;
+  visits: VisitDto[];
+  batches: BatchDto[];
+  dismissals: DismissalDto[];
+  generatedAt: string;
+  etag: string;
 }
