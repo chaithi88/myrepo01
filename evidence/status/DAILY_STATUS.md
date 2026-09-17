@@ -10,6 +10,7 @@ Current milestone and release gate: **M1 Standard vertical slice** / **G0→G1**
 - Repo `npm audit`: **0 critical**, **1 high** (postcss via next in teacher-web), **1 moderate** (next via postcss). Vitest moderates gone.
 
 ## Active
+- **TASK-W1-023** Backend SEC-001 role-gate hardening — assigned on `task/W1-023-backend-sec001-role-gates`.
 - **TASK-W1-025** Teacher SEC-006 next/postcss remediation — assigned on `task/W1-025-teacher-sec006-postcss` (worktree `/workspace/rideguard-wt-teacher3`). Advisory severity stays high; findings-only until Security re-check.
 - **TASK-W1-022** Backend PGlite/pg DbClient — **integrated** (sql.js default; PGlite/pg optional). Residual: multi-connection FOR UPDATE / RLS need TCP Postgres.
 - **SEC-007** closed on main (Security re-check `82eddb2`).
