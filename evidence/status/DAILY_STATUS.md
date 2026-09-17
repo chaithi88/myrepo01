@@ -8,7 +8,7 @@ Completed requirement IDs and evidence:
 - PRD-001..010 captured in `docs/product/REQUIREMENTS_TRACEABILITY.md`
 - INV-02, INV-04, INV-05, INV-06, INV-07, INV-09, INV-10 exercised in `tests/state-machine/`
   - Command: `npm test` → **17 passed, 0 failed**
-  - Log: `evidence/test-runs/2026-09-17-m0-state-machine/npm-test.log`
+  - Log: `evidence/test-runs/2026-09-17-m0-state-machine/npm-test-output.txt`
 - ADR set in `docs/architecture/DECISIONS.md`
 - Schema + OpenAPI + role matrix authored
 - Access inventory verified via shell (Node 20, Python 3.13, Go, Rust, git; Docker/pnpm/yarn/psql/redis absent)
