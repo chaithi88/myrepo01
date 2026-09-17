@@ -34,6 +34,8 @@ export const IDS = {
   relCaseyJordan: '99999999-9999-4999-8999-999999999903',
   relPineCarol: '99999999-9999-4999-8999-999999999904',
   inviteCaseyRileyPending: '99999999-9999-4999-8999-999999999911',
+  /** Known opaque invitation accept plaintext — tests only; DB stores hash (SEC-013) */
+  inviteAcceptTokenCaseyRiley: 'inv_synth_casey_riley_accept_7f3a9c2e1b0d4e5f',
   planJordan: 'aaaa1111-1111-4111-8111-111111111101',
   planRiley: 'aaaa1111-1111-4111-8111-111111111102',
   /** P2-004 Enhanced session + active delegation + QR presentation (synthetic) */

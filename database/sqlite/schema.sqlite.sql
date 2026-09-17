@@ -90,6 +90,9 @@ CREATE TABLE IF NOT EXISTS guardian_invitation (
   )),
   permissions_json TEXT NOT NULL,
   note          TEXT,
+  accept_token_hash TEXT,
+  expires_at    TEXT,
+  accepted_at   TEXT,
   created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
   decided_at    TEXT,
   decided_by_user_id TEXT REFERENCES app_user(id),
@@ -99,6 +102,10 @@ CREATE TABLE IF NOT EXISTS guardian_invitation (
 CREATE UNIQUE INDEX IF NOT EXISTS guardian_invitation_one_open
   ON guardian_invitation (school_id, guardian_user_id, student_id)
   WHERE state IN ('proposed','pending_guardian_approval','pending_school_approval');
+
+CREATE UNIQUE INDEX IF NOT EXISTS guardian_invitation_accept_token_hash_uidx
+  ON guardian_invitation (accept_token_hash)
+  WHERE accept_token_hash IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS pickup_plan (
   id            TEXT PRIMARY KEY,

@@ -182,11 +182,12 @@ export async function seedSyntheticFixture(db: DbClient): Promise<void> {
       ],
     );
 
-    // Casey → Riley awaiting school approval (school-issued invitation)
+    // Casey → Riley awaiting school approval (school-issued invitation + accept token hash)
+    const inviteExpires = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
     await db.run(
       `INSERT INTO guardian_invitation
-        (id, tenant_id, school_id, family_id, guardian_user_id, student_id, issued_by_user_id, state, ${permsCol}, note)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        (id, tenant_id, school_id, family_id, guardian_user_id, student_id, issued_by_user_id, state, ${permsCol}, note, accept_token_hash, expires_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         IDS.inviteCaseyRileyPending,
         IDS.tenant,
@@ -198,6 +199,8 @@ export async function seedSyntheticFixture(db: DbClient): Promise<void> {
         'pending_school_approval',
         permVal(restrictedPerms),
         'Synthetic pending school approval link',
+        sha256(IDS.inviteAcceptTokenCaseyRiley),
+        inviteExpires,
       ],
     );
 

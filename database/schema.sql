@@ -93,6 +93,9 @@ CREATE TABLE guardian_invitation (
   )),
   permissions   TEXT[] NOT NULL,
   note          TEXT,
+  accept_token_hash TEXT,
+  expires_at    TIMESTAMPTZ,
+  accepted_at   TIMESTAMPTZ,
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
   decided_at    TIMESTAMPTZ,
   decided_by_user_id UUID REFERENCES app_user(id),
@@ -102,6 +105,10 @@ CREATE TABLE guardian_invitation (
 CREATE UNIQUE INDEX guardian_invitation_one_open
   ON guardian_invitation (school_id, guardian_user_id, student_id)
   WHERE state IN ('proposed','pending_guardian_approval','pending_school_approval');
+
+CREATE UNIQUE INDEX guardian_invitation_accept_token_hash_uidx
+  ON guardian_invitation (accept_token_hash)
+  WHERE accept_token_hash IS NOT NULL;
 
 CREATE TABLE vehicle (
   id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),

@@ -63,13 +63,15 @@ Architect **P2-000** OpenAPI for parent/guardian/delegation was not merged on th
 
 | Method | Path | Roles | Notes |
 |--------|------|-------|-------|
-| GET | `/v1/relationships` | `guardian` | Linked children for current guardian (school-scoped) |
+| GET | `/v1/relationships` | `guardian` | Linked children for current guardian (school-scoped); no sibling/household expansion (SEC-012) |
 | GET | `/v1/relationships/pending` | `school_admin`, `rcc_operator` | Pending school-approval invitations |
+| POST | `/v1/relationships/self-link` | `guardian` | Always `403 LINK_REVIEW_REQUIRED` (verified phone ≠ guardianship; SEC-013) |
 | GET | `/v1/invitations` | `guardian` (own) or `school_admin`/`rcc_operator` (school pending) | Role-filtered list |
-| POST | `/v1/invitations` | `school_admin` | School-issued invitation (`Idempotency-Key`) |
-| POST | `/v1/invitations/:id/approve` | `school_admin` | Approve → creates relationship |
+| POST | `/v1/invitations` | `school_admin` | School-issued invitation + opaque `acceptToken` (hash stored; TTL; `Idempotency-Key`) |
+| POST | `/v1/invitations/accept` | `guardian` | One-time accept of invite token — does **not** create relationship (SEC-013) |
+| POST | `/v1/invitations/:id/approve` | `school_admin` | Approve → creates relationship; self-approve forbidden |
 | POST | `/v1/invitations/:id/deny` | `school_admin` | Deny open invitation |
-| GET | `/v1/parent/today` | `guardian` | Today for linked + pending-own children only; `?schoolDate=YYYY-MM-DD`; includes `generatedAt` |
+| GET | `/v1/parent/today` | `guardian` | Today for linked + pending-own children only; pending has `accessGranted: false`; `?schoolDate=YYYY-MM-DD` |
 
 Auth: `Authorization: Bearer <app_user_id>` + `X-School-Id` (unchanged). No cross-family data. P2-004 Enhanced reserve/commit implemented (see below). Not G1 / live-school.
 
