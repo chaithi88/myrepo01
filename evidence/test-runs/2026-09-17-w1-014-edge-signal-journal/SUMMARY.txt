@@ -1,0 +1,35 @@
+TASK-W1-014 Edge signal journal + simulated feedback
+Date: 2026-09-17 (America/Chicago)
+Branch: task/W1-014-edge-signal-journal
+Label: SIMULATED — live actuation DISABLED
+
+Commands:
+  npm run build -w @rideguard/device-adapters
+  npm run build -w @rideguard/domain   # for optional cloud-api inject test only
+  npm run build -w @rideguard/edge
+  npm run test -w @rideguard/device-adapters
+  npm run test -w @rideguard/edge
+
+Results (CT 2026-09-17):
+  @rideguard/device-adapters: PASS 19/19
+  @rideguard/edge: PASS 38/38 (includes durable signal journal failure paths + fixtures + prior W1-007 suites)
+
+Failure-path coverage asserted:
+  - Missing feedback → unverified (FEEDBACK_MISSING) then failed (FEEDBACK_TIMEOUT); never observed/auto-green
+  - Conflicting feedback → FEEDBACK_MISMATCH / failed
+  - Expired command → COMMAND_EXPIRED reject (INV-10)
+  - Stale epoch → STALE_EPOCH reject (INV-09)
+  - Restart hydrate: journal reloaded; expired/stale NOT auto-replayed to actuators
+  - Health / HTTP: actuationEnabled:false
+
+Artifacts:
+  device-adapters-test.txt
+  edge-test.txt
+  build.txt
+
+Commits:
+  Implementation: 5c443c44455527e89806b61d902e071f74cc7506
+  Tip (docs/handoff): 5b84e863ab63f96af69d8497fe5737d99a0a64ef
+
+Implementation commit: 163c312208de5b2d46cf9b120c2d0114641a7466
+Tip commit: a1aebf465eff8c67fd3739933a09fe4c8330c051
