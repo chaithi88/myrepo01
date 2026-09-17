@@ -17,6 +17,11 @@ const ROSTER: Record<string, { displayName: string; classroomId: string; grade: 
     classroomId: 'room-202',
     grade: '4',
   },
+  [SYNTHETIC_IDS.studentJordan]: {
+    displayName: 'Jordan Quinn (synthetic)',
+    classroomId: 'room-101',
+    grade: '3',
+  },
 };
 
 export function studentDisplay(studentId: string): {

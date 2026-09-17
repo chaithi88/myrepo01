@@ -239,3 +239,121 @@ export function retainDismissal(
     idempotencyKey,
   });
 }
+
+/** P2-006 / RG-011 — Enhanced QR validate (does NOT consume). */
+export interface QrValidateResponse {
+  valid: boolean;
+  reasonCode: string | null;
+  message: string;
+  delegationId: string | null;
+  studentId: string | null;
+  state: string | null;
+  authorizationRevision: number | null;
+  consumed: boolean;
+  visitId?: string;
+  sessionId?: string;
+}
+
+export interface ReserveReleaseResponse {
+  reservationId: string;
+  delegationId: string;
+  studentId: string;
+  visitId: string | null;
+  sessionId: string;
+  authorizationRevision: number;
+  edgeEpoch: number;
+  expiresAt: string;
+  releaseCommitId: string | null;
+  replay: boolean;
+}
+
+export interface CommitConsumptionResponse {
+  releaseCommitId: string;
+  reservationId: string;
+  delegationId: string;
+  studentId: string;
+  authorizationRevision: number;
+  delegationState: string;
+  replay: boolean;
+  staffAlertRecommended: boolean;
+}
+
+export interface DriverVerificationResponse {
+  verificationId: string;
+  visitId: string;
+  driverPersonId: string;
+  approvedMethod: string;
+  authorizationRevision: number;
+  evidenceReference: string | null;
+  sessionMode: string;
+  inferredFromObservation: boolean;
+}
+
+/** POST /v1/qr-presentations/validate — eligibility only; never consumes. */
+export function validateQrPresentation(
+  auth: ActorAuth,
+  body: { opaqueToken: string; visitId: string },
+  idempotencyKey: string,
+): Promise<QrValidateResponse> {
+  return apiRequest<QrValidateResponse>('/v1/qr-presentations/validate', {
+    auth,
+    method: 'POST',
+    body,
+    idempotencyKey,
+  });
+}
+
+/** POST /v1/delegations/:id/reserve-release — short-lived reservation (Enhanced only). */
+export function reserveRelease(
+  auth: ActorAuth,
+  delegationId: string,
+  body: {
+    studentId: string;
+    sessionId: string;
+    authorizationRevision: number;
+    edgeEpoch: number;
+    visitId?: string | null;
+    ttlMs?: number;
+  },
+  idempotencyKey: string,
+): Promise<ReserveReleaseResponse> {
+  return apiRequest<ReserveReleaseResponse>(
+    `/v1/delegations/${delegationId}/reserve-release`,
+    { auth, method: 'POST', body, idempotencyKey },
+  );
+}
+
+/** POST /v1/delegations/:id/commit-consumption — linearize consume; separate from physical handoff. */
+export function commitConsumption(
+  auth: ActorAuth,
+  delegationId: string,
+  body: { reservationId: string },
+  idempotencyKey: string,
+): Promise<CommitConsumptionResponse> {
+  return apiRequest<CommitConsumptionResponse>(
+    `/v1/delegations/${delegationId}/commit-consumption`,
+    { auth, method: 'POST', body, idempotencyKey },
+  );
+}
+
+/**
+ * POST /v1/visits/:visitId/driver-verifications — Enhanced driver evidence write.
+ * Vehicle/LPR match is never treated as driver identity.
+ */
+export function recordDriverVerification(
+  auth: ActorAuth,
+  visitId: string,
+  body: {
+    driverPersonId: string;
+    approvedMethod: string;
+    authorizationRevision: number;
+    evidenceReference?: string | null;
+    expectedVersion?: number;
+  },
+  idempotencyKey: string,
+): Promise<DriverVerificationResponse> {
+  return apiRequest<DriverVerificationResponse>(
+    `/v1/visits/${visitId}/driver-verifications`,
+    { auth, method: 'POST', body, idempotencyKey },
+  );
+}

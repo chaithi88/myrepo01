@@ -7,6 +7,7 @@ import { ConnectionBanner } from '@/components/ConnectionBanner';
 import { DismissalCard } from '@/components/DismissalCard';
 import { HandoffConfirmDialog } from '@/components/HandoffConfirmDialog';
 import { RetainDialog } from '@/components/RetainDialog';
+import { EnhancedVerifierPanel } from '@/components/EnhancedVerifierPanel';
 import { useStaff } from '@/components/StaffProvider';
 import {
   ApiClientError,
@@ -22,6 +23,7 @@ import {
   newIdempotencyKey,
   savePendingMutation,
 } from '@/lib/idempotency';
+import { SYNTHETIC_IDS } from '@/lib/actors';
 import { studentDisplay } from '@/lib/synthetic-roster';
 import type { DismissalDto, OperatingMode, VisitDto } from '@/lib/types';
 
@@ -49,6 +51,9 @@ export default function PickupPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [confirmFor, setConfirmFor] = useState<DismissalDto | null>(null);
   const [retainFor, setRetainFor] = useState<DismissalDto | null>(null);
+  const [enhancedVisitId, setEnhancedVisitId] = useState<string>(SYNTHETIC_IDS.visitOakEnhanced);
+  const [enhancedPhysicalDone, setEnhancedPhysicalDone] = useState(false);
+  const [enhancedConsumedStudentId, setEnhancedConsumedStudentId] = useState<string | null>(null);
 
   const online = connection === 'online';
 
@@ -69,6 +74,10 @@ export default function PickupPage() {
       ]);
       setDismissals(dRes.dismissals);
       setVisits(vRes.visits);
+      const enhancedVisit =
+        vRes.visits.find((v) => v.visitId === SYNTHETIC_IDS.visitOakEnhanced) ??
+        vRes.visits[0];
+      if (enhancedVisit) setEnhancedVisitId(enhancedVisit.visitId);
     } catch (e) {
       const msg = e instanceof ApiClientError ? `${e.code}: ${e.message}` : 'Failed to load handoff list';
       setBoardError(msg);
@@ -163,6 +172,7 @@ export default function PickupPage() {
         list.map((d) => (d.dismissalId === current.dismissalId ? current : d)),
       );
       setConfirmFor(null);
+      if (mode === 'ENHANCED_SECURITY') setEnhancedPhysicalDone(true);
     } catch (e) {
       const msg =
         e instanceof ApiClientError
@@ -276,12 +286,35 @@ export default function PickupPage() {
         </button>
       </div>
 
-      {mode === 'ENHANCED_SECURITY' ? (
-        <div className="banner denied">
-          Enhanced Security Mode (server-pinned). Driver/QR verification UI is{' '}
-          <strong>stubbed for M2</strong> — controls disabled in this slice. Backend still enforces
-          verification on release.
-        </div>
+            {mode === 'ENHANCED_SECURITY' && actor ? (
+        <EnhancedVerifierPanel
+          actor={actor}
+          sessionId={activeSession?.sessionId ?? SYNTHETIC_IDS.sessionOakEnhanced}
+          visitId={enhancedVisitId || SYNTHETIC_IDS.visitOakEnhanced}
+          online={online}
+          connection={connection}
+          physicalCompleted={enhancedPhysicalDone}
+          onConsumptionCommitted={(releaseCommitId, studentId) => {
+            setEnhancedConsumedStudentId(studentId);
+            // Consume ≠ physical — wait for separate confirm.
+            void releaseCommitId;
+          }}
+          onRequestPhysicalHandoff={(studentId) => {
+            const match =
+              dismissals.find(
+                (d) =>
+                  d.studentId === studentId &&
+                  ['ready_for_pickup', 'release_authorized'].includes(d.state),
+              ) ?? null;
+            if (match) {
+              setConfirmFor(match);
+            } else {
+              setBoardError(
+                `No ready dismissal for student ${studentId.slice(0, 8)}… after consume — stage/ready the student on this Enhanced session, then confirm physical handoff (consume and physical stay separate).`,
+              );
+            }
+          }}
+        />
       ) : null}
 
       {boardError ? <div className="banner error">{boardError}</div> : null}
