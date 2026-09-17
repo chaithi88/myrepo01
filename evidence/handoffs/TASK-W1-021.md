@@ -2,7 +2,7 @@
 
 Task ID and requirement IDs: **TASK-W1-021** — RCC Live adopt Backend W1-017 SSE live freshness (replace primary 8s poll); PRD-002 Live / operator feedback; builds on W1-015 snapshot poll + W1-017 SSE contract
 Author and reviewer: RG RCC (implementer); reviewer: RG Coordinator / RG QA
-Repository branch and commit: `task/W1-021-rcc-sse` — see git log after commit (rebased onto main including W1-019 PGlite + W1-016/018/020)
+Repository branch and commit: `task/W1-021-rcc-sse` — implementation `8cfdfdb83711047010ece8e69e2540a25e27313c` (rebased onto main including W1-019 PGlite + W1-016/018/020)
 Specification and contract revisions read: `evidence/handoffs/TASK-W1-017.md`, `sessionEventsService.ts` / `snapshotService.ts` / `register.ts` SSE route, `docs/design/screens/rcc-live.md` stale/offline, prior `useLiveWorkspace` on main
 
 ## What is implemented
