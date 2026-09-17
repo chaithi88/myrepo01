@@ -6,7 +6,7 @@
 - **DurableEventLog**: append-only NDJSON journal under `EDGE_DATA_DIR` (default `services/edge/data/`) with fsync best-effort persist-before-ack; in-memory index reloaded on boot
 - `InMemoryEventLog` remains available behind the same `EventLogPort` for unit tests
 - Disk/queue bounds + `diskPressure()` / inhibit critical accepts
-- **ObservationForwarder** → cloud-api `POST /v1/observations` (Idempotency-Key, Bearer, X-School-Id)
+- **ObservationForwarder** → cloud-api `POST /v1/observations` and `/v1/observations/batch` (Idempotency-Key, Bearer, X-School-Id, X-Session-Id; body sessionId also sent)
 - **Fastify** HTTP host (Nest deferred to match cloud-api / Backend README): `GET /health`, `POST /v1/local/observations`
 - Scenario runner for two-lane synthetic arrival/exit fixtures
 

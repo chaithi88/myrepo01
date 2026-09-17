@@ -25,6 +25,9 @@ export type {
   ForwardResult,
   ForwardSuccess,
   ForwardFailure,
+  BatchForwardResult,
+  BatchForwardSuccess,
+  BatchForwardFailure,
   ObservationForwarderOptions,
 } from './observation-forwarder.js';
 export { buildEdgeHttpApp, startEdgeHttpServer } from './http-server.js';

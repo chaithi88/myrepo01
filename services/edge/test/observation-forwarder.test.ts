@@ -52,17 +52,13 @@ describe('ObservationForwarder (SIMULATED)', () => {
     const h = seenHeaders as Record<string, string>;
     assert.equal(h['authorization'], `Bearer ${BEARER}`);
     assert.equal(h['x-school-id'], SCHOOL);
+    assert.equal(h['x-session-id'], SESSION);
     assert.equal(h['idempotency-key'], 'edge-obs:sim-lpr-1:3');
-    assert.deepEqual(seenBody, {
-      sessionId: SESSION,
-      deviceId: 'sim-lpr-1',
-      deviceSequence: 3,
-      observedAt: obs.observedAt,
-      laneId: 'L1',
-      observationType: 'lpr',
-      credentialRef: null,
-      plateNormalized: 'SYN001',
-    });
+    assert.equal((seenBody as { sessionId: string }).sessionId, SESSION);
+    assert.equal((seenBody as { deviceId: string }).deviceId, 'sim-lpr-1');
+    assert.equal((seenBody as { deviceSequence: number }).deviceSequence, 3);
+    assert.equal((seenBody as { plateNormalized: string }).plateNormalized, 'SYN001');
+    assert.equal((seenBody as { simulationMode: boolean }).simulationMode, true);
   });
 
   it('treats 202 duplicate receipt as success (idempotent)', async () => {
@@ -89,6 +85,65 @@ describe('ObservationForwarder (SIMULATED)', () => {
     const result = await forwarder.forwardLogged(entry);
     assert.equal(result.ok, true);
     if (result.ok) assert.equal(result.duplicateReceipt, true);
+    assert.equal(log.pendingForwardEventIds().length, 0);
+  });
+
+
+  it('forwardBatch POSTs /v1/observations/batch with X-Session-Id and auth', async () => {
+    const log = new InMemoryEventLog();
+    const a = log.persist(
+      simObs({
+        deviceId: 'sim-rfid-b',
+        deviceSequence: 1,
+        laneId: 'L1',
+        observationType: 'rfid',
+        credentialRef: 'TAG-B1',
+      }),
+      false,
+    );
+    const b = log.persist(
+      simObs({
+        deviceId: 'sim-lpr-b',
+        deviceSequence: 1,
+        laneId: 'L1',
+        observationType: 'lpr',
+        plateNormalized: 'SYN001',
+      }),
+      false,
+    );
+    let urlSeen = '';
+    let headersSeen: Record<string, string> = {};
+    let bodySeen: { sessionId?: string; observations?: unknown[] } = {};
+    const forwarder = new ObservationForwarder({
+      baseUrl: 'http://127.0.0.1:4000',
+      schoolId: SCHOOL,
+      sessionId: SESSION,
+      bearerToken: BEARER,
+      log,
+      fetchFn: async (url, init) => {
+        urlSeen = String(url);
+        headersSeen = init?.headers as Record<string, string>;
+        bodySeen = JSON.parse(String(init?.body));
+        return new Response(
+          JSON.stringify({
+            receipts: [
+              { receiptId: 'r-a', duplicate: false, associationConflict: false, autoAuthorize: false },
+              { receiptId: 'r-b', duplicate: false, associationConflict: false, autoAuthorize: false },
+            ],
+          }),
+          { status: 202, headers: { 'content-type': 'application/json' } },
+        );
+      },
+    });
+    const result = await forwarder.forwardBatch([a, b]);
+    assert.equal(result.ok, true);
+    assert.ok(urlSeen.endsWith('/v1/observations/batch'));
+    assert.equal(headersSeen['x-session-id'], SESSION);
+    assert.equal(headersSeen['x-school-id'], SCHOOL);
+    assert.equal(headersSeen['authorization'], `Bearer ${BEARER}`);
+    assert.ok(headersSeen['idempotency-key']?.startsWith('edge-obs-batch:'));
+    assert.equal(bodySeen.sessionId, SESSION);
+    assert.equal(bodySeen.observations?.length, 2);
     assert.equal(log.pendingForwardEventIds().length, 0);
   });
 

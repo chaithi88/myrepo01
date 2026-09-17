@@ -84,11 +84,13 @@ export async function buildEdgeHttpApp(deps: EdgeHttpDeps): Promise<FastifyInsta
 
     const forwardResults = [];
     if (deps.forwarder && deps.forwarder.getSessionId()) {
-      for (const entry of result.logged) {
-        if (entry.duplicate) continue;
-        // Local persist already done; forward without re-acking adapters
-        const fr = await deps.forwarder.forwardLogged(entry);
-        forwardResults.push(fr);
+      const toForward = result.logged.filter((e) => !e.duplicate);
+      // Local persist already done; forward without re-acking adapters
+      if (toForward.length === 1) {
+        forwardResults.push(await deps.forwarder.forwardLogged(toForward[0]!));
+      } else if (toForward.length > 1) {
+        const batch = await deps.forwarder.forwardBatch(toForward);
+        forwardResults.push(batch);
       }
     }
 
