@@ -2,7 +2,7 @@
 
 Task ID and requirement IDs: **TASK-W1-012** — Backend RCC API gaps (hold/retain, GET batches, poll snapshot); unblocks RCC Live gaps from TASK-W1-008 (PRD-002/004/006; specs 03/04/18; domain hold/retain)
 Author and reviewer: RG Backend (implementer); reviewer: RG Coordinator / RG QA
-Repository branch and commit: `task/W1-012-backend-hold-batches` — see git tip after this handoff commit
+Repository branch and commit: `task/W1-012-backend-hold-batches` — implementation `0e6dc6ceef8cdf3ed35eda00bc9ddd7cdea13ddf`; tip after stamp
 Specification and contract revisions read: `AGENTS.md`, specs 03/04/18, `packages/domain` batch+studentDismissal, cloud-api batch/dismissal services + routes, OpenAPI skeleton (consume; additive README route table), handoffs TASK-W1-001 / TASK-W1-008 / TASK-W1-009
 
 ## What is implemented
