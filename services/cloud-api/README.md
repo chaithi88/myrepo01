@@ -98,6 +98,26 @@ Seed: Oak Enhanced session `sessionOakEnhanced`, active Jordan delegation, opaqu
 OpenAPI: additive `/delegations/{id}/reserve-release` and `/commit-consumption` (Architect contract-ahead; specs/04).
 
 
+
+
+## Delegate claim / presentation mint (TASK-P2-010 / SEC-014)
+
+Public (possession-of-claim-token) HTTP for Parent `delegate-web` to replace SYNTHETIC mock mint.
+
+| Method | Path | Auth | Notes |
+|--------|------|------|-------|
+| GET | `/v1/claims/:claimToken` | public (opaque claim) | Resolve snapshot; `presentation` always null |
+| POST | `/v1/claims/:claimToken/approve-access` | public | Possession step; minimized `childLabel` |
+| POST | `/v1/claims/:claimToken/presentations` | public | Mint short-TTL QR; `mockMint:false`; hash stored |
+| POST | `/v1/claims/:claimToken/presentations/renew` | public | Rotate; prior opaque fails validate |
+| POST | `/v1/qr-presentations/validate` | `enhanced_verifier` \| `pickup_staff` | Unchanged; validate ≠ consume |
+
+- Seed claim plaintext: `synth-claim-jordan` (hash only in DB) → Oakridge Jordan active grant.
+- Presentation TTL: `PRESENTATION_TTL_MS` (default 60000).
+- Client must not put claim/presentation secrets in analytics / SW cache (Backend documents; Parent enforces UI).
+- **No G1. No live SMS.** Security re-check required before closing SEC-014.
+
+
 ## Run
 
 ```bash

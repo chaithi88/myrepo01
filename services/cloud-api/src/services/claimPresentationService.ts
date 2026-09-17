@@ -1,0 +1,362 @@
+/**
+ * TASK-P2-010 / SEC-014 — Public claim resolve + presentation mint/renew.
+ * Opaque claim/presentation tokens; hash-only persistence; short TTL.
+ * Validation ≠ consumption (staff validate remains separate). Synthetic only. No G1 / live SMS.
+ */
+import { randomBytes, randomUUID } from 'node:crypto';
+import type { DbClient } from '../db/types.js';
+import { ApiError } from '../util/errors.js';
+import { sha256 } from '../util/hash.js';
+
+export type GrantOutcome =
+  | 'eligible'
+  | 'expired'
+  | 'revoked'
+  | 'consumed'
+  | 'wrong-window'
+  | 'unavailable'
+  | 'already-in-progress'
+  | 'invalid'
+  | 'denied';
+
+export type PresentationPayload = {
+  opaqueToken: string;
+  expiresAt: string;
+  mockMint: false;
+  keyVersion: number;
+};
+
+export type DelegatePassSnapshot = {
+  claimTokenFingerprint: string;
+  outcome: GrantOutcome;
+  schoolName: string;
+  schoolDate: string;
+  windowLabel: string;
+  windowStart: string;
+  windowEnd: string;
+  instructions: string;
+  childLabel: string | null;
+  accessApproved: boolean;
+  presentation: PresentationPayload | null;
+  source: 'cloud';
+  apiGaps: string[];
+  generatedAt: string;
+};
+
+const DEFAULT_PRESENTATION_TTL_MS = 60_000;
+const INSTRUCTIONS =
+  'Show this QR to pickup staff. Do not forward or screenshot the live pass.';
+
+type ClaimRow = {
+  id: string;
+  tenant_id: string;
+  school_id: string;
+  delegation_id: string;
+  expires_at: string;
+  access_approved_at: string | null;
+};
+
+type DelegationRow = {
+  id: string;
+  tenant_id: string;
+  school_id: string;
+  student_id: string;
+  school_date: string;
+  window_start: string;
+  window_end: string;
+  state: string;
+  authorization_revision: number;
+};
+
+function presentationTtlMs(): number {
+  const raw = process.env.PRESENTATION_TTL_MS;
+  if (!raw) return DEFAULT_PRESENTATION_TTL_MS;
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? n : DEFAULT_PRESENTATION_TTL_MS;
+}
+
+/** Non-secret fingerprint for UI (not a verification secret). */
+export function fingerprintClaimToken(claimToken: string): string {
+  return sha256(claimToken).slice(0, 12);
+}
+
+function mintOpaqueToken(): string {
+  return `pres_${randomBytes(24).toString('base64url')}`;
+}
+
+function minimizeChildLabel(displayName: string): string {
+  const parts = displayName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'Student';
+  if (parts.length === 1) return parts[0]!;
+  const last = parts[parts.length - 1]!;
+  return `${parts[0]} ${last.charAt(0)}.`;
+}
+
+function formatWindowLabel(startIso: string, endIso: string): string {
+  const start = new Date(startIso);
+  const end = new Date(endIso);
+  const fmt = (d: Date) =>
+    d.toLocaleString('en-US', {
+      timeZone: 'America/Chicago',
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    });
+  return `${fmt(start)} – ${fmt(end)} CT`;
+}
+
+async function loadClaimByToken(
+  db: DbClient,
+  claimToken: string,
+): Promise<ClaimRow | undefined> {
+  const tokenHash = sha256(claimToken.trim());
+  return db.get<ClaimRow>(
+    `SELECT id, tenant_id, school_id, delegation_id, expires_at, access_approved_at
+     FROM delegation_claim WHERE token_hash = ?`,
+    [tokenHash],
+  );
+}
+
+async function loadDelegation(db: DbClient, delegationId: string): Promise<DelegationRow | undefined> {
+  return db.get<DelegationRow>(`SELECT * FROM delegation WHERE id = ?`, [delegationId]);
+}
+
+async function hasActiveReservation(db: DbClient, delegationId: string, now: Date): Promise<boolean> {
+  const row = await db.get<{ id: string }>(
+    `SELECT id FROM release_reservation
+     WHERE delegation_id = ?
+       AND release_commit_id IS NULL
+       AND expires_at > ?
+     LIMIT 1`,
+    [delegationId, now.toISOString()],
+  );
+  return Boolean(row);
+}
+
+async function computeOutcome(
+  db: DbClient,
+  claim: ClaimRow,
+  grant: DelegationRow,
+  now: Date,
+): Promise<GrantOutcome> {
+  if (new Date(String(claim.expires_at)).getTime() < now.getTime()) {
+    return 'expired';
+  }
+  const state = String(grant.state);
+  if (state === 'revoked') return 'revoked';
+  if (state === 'expired') return 'expired';
+  if (state === 'consumed') return 'consumed';
+  if (state !== 'active') return 'unavailable';
+
+  const ws = new Date(String(grant.window_start)).getTime();
+  const we = new Date(String(grant.window_end)).getTime();
+  const t = now.getTime();
+  if (t < ws || t > we) return 'wrong-window';
+
+  if (await hasActiveReservation(db, grant.id, now)) {
+    return 'already-in-progress';
+  }
+  return 'eligible';
+}
+
+async function buildSnapshot(
+  db: DbClient,
+  claimToken: string,
+  claim: ClaimRow,
+  grant: DelegationRow,
+  outcome: GrantOutcome,
+  presentation: PresentationPayload | null,
+): Promise<DelegatePassSnapshot> {
+  const school = await db.get<{ name: string }>(`SELECT name FROM school WHERE id = ?`, [
+    grant.school_id,
+  ]);
+  const student = await db.get<{ display_name: string }>(
+    `SELECT display_name FROM student WHERE id = ?`,
+    [grant.student_id],
+  );
+  const accessApproved = Boolean(claim.access_approved_at);
+  const childLabel =
+    accessApproved && student
+      ? minimizeChildLabel(String(student.display_name))
+      : null;
+
+  return {
+    claimTokenFingerprint: fingerprintClaimToken(claimToken),
+    outcome,
+    schoolName: school ? String(school.name) : 'School',
+    schoolDate: String(grant.school_date).slice(0, 10),
+    windowLabel: formatWindowLabel(String(grant.window_start), String(grant.window_end)),
+    windowStart: String(grant.window_start),
+    windowEnd: String(grant.window_end),
+    instructions: INSTRUCTIONS,
+    childLabel,
+    accessApproved,
+    presentation,
+    source: 'cloud',
+    apiGaps: [
+      'Public claim resolve + mint/renew (SEC-014). Client must not put claim/presentation secrets in analytics.',
+      'No service-worker caching on Backend; Parent must keep no-store / no SW on token routes.',
+      'Staff validate remains POST /v1/qr-presentations/validate (≠ consume).',
+    ],
+    generatedAt: new Date().toISOString(),
+  };
+}
+
+function emptyInvalidSnapshot(claimToken: string): DelegatePassSnapshot {
+  return {
+    claimTokenFingerprint: fingerprintClaimToken(claimToken || '__empty__'),
+    outcome: 'invalid',
+    schoolName: '',
+    schoolDate: '',
+    windowLabel: '',
+    windowStart: '',
+    windowEnd: '',
+    instructions: INSTRUCTIONS,
+    childLabel: null,
+    accessApproved: false,
+    presentation: null,
+    source: 'cloud',
+    apiGaps: ['Unknown or empty claim token'],
+    generatedAt: new Date().toISOString(),
+  };
+}
+
+async function resolveContext(db: DbClient, claimToken: string) {
+  const trimmed = claimToken.trim();
+  if (!trimmed) {
+    return { kind: 'invalid' as const, snapshot: emptyInvalidSnapshot(trimmed) };
+  }
+  const claim = await loadClaimByToken(db, trimmed);
+  if (!claim) {
+    return { kind: 'invalid' as const, snapshot: emptyInvalidSnapshot(trimmed) };
+  }
+  const grant = await loadDelegation(db, String(claim.delegation_id));
+  if (!grant) {
+    return {
+      kind: 'denied' as const,
+      snapshot: {
+        ...emptyInvalidSnapshot(trimmed),
+        outcome: 'denied' as const,
+        apiGaps: ['Claim bound to missing grant'],
+      },
+    };
+  }
+  // Cross-school binding check (claim school must match grant school)
+  if (String(claim.school_id) !== String(grant.school_id)) {
+    return {
+      kind: 'denied' as const,
+      snapshot: {
+        ...emptyInvalidSnapshot(trimmed),
+        outcome: 'denied' as const,
+        apiGaps: ['Claim/grant school mismatch'],
+      },
+    };
+  }
+  const now = new Date();
+  const outcome = await computeOutcome(db, claim, grant, now);
+  return { kind: 'ok' as const, claimToken: trimmed, claim, grant, outcome, now };
+}
+
+/** GET resolve — presentation always null (mint separately). */
+export async function resolveClaim(
+  db: DbClient,
+  claimToken: string,
+): Promise<DelegatePassSnapshot> {
+  const ctx = await resolveContext(db, claimToken);
+  if (ctx.kind !== 'ok') return ctx.snapshot;
+  return buildSnapshot(db, ctx.claimToken, ctx.claim, ctx.grant, ctx.outcome, null);
+}
+
+export async function approveAccess(
+  db: DbClient,
+  claimToken: string,
+): Promise<DelegatePassSnapshot> {
+  const ctx = await resolveContext(db, claimToken);
+  if (ctx.kind !== 'ok') return ctx.snapshot;
+  if (ctx.outcome !== 'eligible') {
+    return buildSnapshot(db, ctx.claimToken, ctx.claim, ctx.grant, ctx.outcome, null);
+  }
+  if (!ctx.claim.access_approved_at) {
+    await db.run(`UPDATE delegation_claim SET access_approved_at = ? WHERE id = ?`, [
+      ctx.now.toISOString(),
+      ctx.claim.id,
+    ]);
+    ctx.claim.access_approved_at = ctx.now.toISOString();
+  }
+  return buildSnapshot(db, ctx.claimToken, ctx.claim, ctx.grant, ctx.outcome, null);
+}
+
+async function nextKeyVersion(db: DbClient, delegationId: string): Promise<number> {
+  const row = await db.get<{ m: number | null }>(
+    `SELECT MAX(key_version) AS m FROM qr_presentation WHERE delegation_id = ?`,
+    [delegationId],
+  );
+  const current = row?.m != null ? Number(row.m) : 0;
+  return current + 1;
+}
+
+async function invalidatePriorPresentations(
+  db: DbClient,
+  delegationId: string,
+  nowIso: string,
+): Promise<void> {
+  // Expire all still-valid presentations so prior opaques fail validate (QR_EXPIRED / unusable).
+  await db.run(
+    `UPDATE qr_presentation SET expires_at = ? WHERE delegation_id = ? AND expires_at > ?`,
+    [nowIso, delegationId, nowIso],
+  );
+}
+
+async function insertPresentation(
+  db: DbClient,
+  delegationId: string,
+  opaqueToken: string,
+  expiresAt: string,
+  keyVersion: number,
+): Promise<void> {
+  await db.run(
+    `INSERT INTO qr_presentation (id, delegation_id, nonce_hash, expires_at, key_version)
+     VALUES (?, ?, ?, ?, ?)`,
+    [randomUUID(), delegationId, sha256(opaqueToken), expiresAt, keyVersion],
+  );
+}
+
+/**
+ * Mint or renew a short-TTL presentation.
+ * Renew with previousOpaque: prior opaque is invalidated (cannot validate).
+ * Consumed/revoked/expired/wrong-window/etc. cannot mint.
+ */
+export async function mintOrRenewPresentation(
+  db: DbClient,
+  claimToken: string,
+  previousOpaque: string | null | undefined,
+): Promise<DelegatePassSnapshot> {
+  const ctx = await resolveContext(db, claimToken);
+  if (ctx.kind !== 'ok') return ctx.snapshot;
+  if (ctx.outcome !== 'eligible') {
+    return buildSnapshot(db, ctx.claimToken, ctx.claim, ctx.grant, ctx.outcome, null);
+  }
+
+  // Optional: if previousOpaque provided, it should match a known (possibly already expired) hash
+  // for this delegation — wrong opaque does not block mint but is ignored (rotate still proceeds).
+  void previousOpaque;
+
+  const nowIso = ctx.now.toISOString();
+  await invalidatePriorPresentations(db, ctx.grant.id, nowIso);
+  const keyVersion = await nextKeyVersion(db, ctx.grant.id);
+  const opaqueToken = mintOpaqueToken();
+  const expiresAt = new Date(ctx.now.getTime() + presentationTtlMs()).toISOString();
+  await insertPresentation(db, ctx.grant.id, opaqueToken, expiresAt, keyVersion);
+
+  const presentation: PresentationPayload = {
+    opaqueToken,
+    expiresAt,
+    mockMint: false,
+    keyVersion,
+  };
+  return buildSnapshot(db, ctx.claimToken, ctx.claim, ctx.grant, ctx.outcome, presentation);
+}

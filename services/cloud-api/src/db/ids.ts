@@ -43,4 +43,8 @@ export const IDS = {
   qrPresentationJordan: 'cccc3333-3333-4333-8333-333333333311',
   /** Known opaque presentation plaintext — synthetic tests only; DB stores hash */
   qrOpaqueTokenJordan: 'synth-qr-opaque-jordan-2026-09-17',
+  /** P2-010 / SEC-014: public claim row for Jordan (hash stored; plaintext for tests only) */
+  claimJordanLive: 'dddd4444-4444-4444-8444-444444444401',
+  /** Compatible with Parent demo DEMO_CLAIM_TOKENS.jordanLive */
+  claimTokenJordanLive: 'synth-claim-jordan',
 } as const;

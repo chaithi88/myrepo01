@@ -9,7 +9,7 @@ info:
     Local auth is synthetic Bearer app_user.id (labeled synthetic; no production OIDC).
     School scope via X-School-Id. PRD-004 forbids bayId/pickupBay/bayAssignment.
     Enhanced reservation→commit→consume paths added (RG-011/P2-004); Security re-check still required to close SEC-002.
-    Synthetic data only. Not production-ready.
+    Public claim resolve + presentation mint/renew (P2-010/SEC-014) additive. Synthetic data only. Not production-ready. Security re-check required to close SEC-014.
 servers:
   - url: http://localhost:4100/v1
     description: Local edge (operational authority)
@@ -269,6 +269,99 @@ paths:
       responses:
         '200':
           description: Validation result with reason codes
+  /claims/{claimToken}:
+    get:
+      operationId: resolveClaim
+      summary: Public opaque claim resolve (presentation null until mint)
+      description: |
+        Public / lightly gated. Path credential is the opaque claim token only — no student PII.
+        Returns DelegatePassSnapshot-shaped payload. presentation is always null here; mint via POST .../presentations.
+        Does not require staff Bearer. Synthetic local auth only for sibling staff routes.
+      tags: [Delegate]
+      security: []
+      parameters:
+        - name: claimToken
+          in: path
+          required: true
+          schema: { type: string }
+          description: Opaque claim secret (SMS/deep-link). Not a student id.
+      responses:
+        '200':
+          description: Claim snapshot (outcome enum; presentation null)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DelegatePassSnapshot'
+  /claims/{claimToken}/approve-access:
+    post:
+      operationId: approveClaimAccess
+      summary: Approve possession/access step (reveals minimized childLabel)
+      tags: [Delegate]
+      security: []
+      parameters:
+        - name: claimToken
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Snapshot after access approval
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DelegatePassSnapshot'
+  /claims/{claimToken}/presentations:
+    post:
+      operationId: mintClaimPresentation
+      summary: Mint short-TTL QR presentation (invalidates prior opaques)
+      description: |
+        Eligible grants only. Stores hash of opaque token. mockMint always false.
+        Renew also available at .../presentations/renew.
+      tags: [Delegate]
+      security: []
+      parameters:
+        - name: claimToken
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MintPresentationRequest'
+      responses:
+        '200':
+          description: Snapshot including new presentation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DelegatePassSnapshot'
+  /claims/{claimToken}/presentations/renew:
+    post:
+      operationId: renewClaimPresentation
+      summary: Renew presentation; prior opaque cannot validate
+      tags: [Delegate]
+      security: []
+      parameters:
+        - name: claimToken
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MintPresentationRequest'
+      responses:
+        '200':
+          description: Snapshot including rotated presentation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DelegatePassSnapshot'
+
   /parent/today:
     get:
       operationId: getParentToday
@@ -1181,6 +1274,73 @@ components:
           enum: [none, queued, delivered, failed]
           nullable: true
           description: Delivery status only — not acceptance or identity verification
+    MintPresentationRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        previousOpaque:
+          type: string
+          nullable: true
+          description: Prior presentation opaque to rotate; invalidated on success
+    PresentationPayload:
+      type: object
+      additionalProperties: false
+      required: [opaqueToken, expiresAt, mockMint, keyVersion]
+      properties:
+        opaqueToken: { type: string, description: Opaque QR secret — never log }
+        expiresAt: { type: string, format: date-time }
+        mockMint: { type: boolean, enum: [false], description: Always false for cloud mint }
+        keyVersion: { type: integer, minimum: 1 }
+    DelegatePassSnapshot:
+      type: object
+      additionalProperties: false
+      required:
+        - claimTokenFingerprint
+        - outcome
+        - schoolName
+        - schoolDate
+        - windowLabel
+        - windowStart
+        - windowEnd
+        - instructions
+        - childLabel
+        - accessApproved
+        - presentation
+        - source
+        - apiGaps
+        - generatedAt
+      properties:
+        claimTokenFingerprint: { type: string, description: Non-secret fingerprint }
+        outcome:
+          type: string
+          enum:
+            - eligible
+            - expired
+            - revoked
+            - consumed
+            - wrong-window
+            - unavailable
+            - already-in-progress
+            - invalid
+            - denied
+        schoolName: { type: string }
+        schoolDate: { type: string, format: date }
+        windowLabel: { type: string }
+        windowStart: { type: string, format: date-time }
+        windowEnd: { type: string, format: date-time }
+        instructions: { type: string }
+        childLabel: { type: string, nullable: true }
+        accessApproved: { type: boolean }
+        presentation:
+          allOf:
+            - $ref: '#/components/schemas/PresentationPayload'
+          nullable: true
+        source: { type: string, enum: [cloud] }
+        apiGaps:
+          type: array
+          items: { type: string }
+        generatedAt: { type: string, format: date-time }
+
     AuthorizeExitRequest:
       allOf:
         - $ref: '#/components/schemas/VersionedRequest'
