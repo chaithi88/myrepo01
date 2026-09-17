@@ -1,5 +1,7 @@
 # RideGuard delivery backlog
 
+See also [PROGRESS_ACCOUNTING.md](./PROGRESS_ACCOUNTING.md) — do not equate row counts with product completion.
+
 Expanded from `docs/source-package/templates/initial_backlog.csv`.  
 Owners use roster names from `docs/source-package/agents/ROSTER.json`.
 
@@ -33,6 +35,12 @@ Owners use roster names from `docs/source-package/agents/ROSTER.json`.
 | TASK-W1-012 | Backend polish | **RG Backend** | `services/cloud-api` | W1-008/009 gaps | Hold/retain + GET /v1/batches + session snapshot (SSE deferred) | `evidence/handoffs/TASK-W1-012.md` — **integrated** |
 | TASK-W1-013 | Design components | **RG Design** | `docs/design/components/` | brand+logo | Shared RCC/Teacher/Parent component specs | `evidence/handoffs/TASK-W1-013.md` — **integrated** |
 | TASK-W1-015 | RG-008 polish | **RG RCC** | `apps/rcc` | W1-012 | Live hold/batches/snapshot + brand logo | `evidence/handoffs/TASK-W1-015.md` — **integrated** |
+| TASK-W1-014 | Edge signals | **RG Edge** | `services/edge` | W1-007 | Signal journal + sim feedback | `evidence/handoffs/TASK-W1-014.md` — **in progress** |
+| TASK-W1-016 | RG-010 expand | **RG QA** | `tests/`, `docs/acceptance/` | W1-010/012 | Expanded G1 evidence | `evidence/handoffs/TASK-W1-016.md` — **in progress** |
+| TASK-W1-017 | Backend freshness | **RG Backend** | `services/cloud-api` | W1-012 | Live update freshness | `evidence/handoffs/TASK-W1-017.md` — **in progress** |
+| TASK-W1-018 | Teacher hold UI | **RG Teacher** | `apps/teacher-web` | W1-012 | Hold/retain UI | `evidence/handoffs/TASK-W1-018.md` — **in progress** |
+| TASK-W1-019 | DevOps Postgres | **RG DevOps** | `infra/` | L01 | Disposable Postgres in workspace | `evidence/handoffs/TASK-W1-019.md` — **in progress** |
+| TASK-W1-020 | Security TM | **RG Security** | `docs/security/` | RG-003 | Threat model + vuln review | `evidence/handoffs/TASK-W1-020.md` — **in progress** |
 
 Integrator: **RG Coordinator**. Wave-1 implementation trio was W1-001..003; W1-004 is Design follow-on (docs-only). D02: stay local (user skipped remote-owner prompt).
 
@@ -42,8 +50,8 @@ Integrator: **RG Coordinator**. Wave-1 implementation trio was W1-001..003; W1-0
 |---------|-----------|-------|-------------|--------|
 | RG-001 | M0 | RG Product | Requirements and traceability | **done** (`docs/product/REQUIREMENTS_TRACEABILITY.md`) |
 | RG-002 | M0 | RG Architect | Authority schema and state contracts | **done** (OpenAPI + payloads + domain transitions) |
-| RG-003 | M0 | RG Security | Threat model and access matrix | **partial** (ROLE_PERMISSIONS; full threat model TBD) |
-| RG-004 | M0 | RG DevOps | Repository CI and simulation environment | **partial** (CI yaml + lockfile; Docker/sim env blocked) |
+| RG-003 | M0 | RG Security | Threat model and access matrix | **in progress** (TASK-W1-020) |
+| RG-004 | M0 | RG DevOps | Repository CI and simulation environment | **in progress** (TASK-W1-019 Postgres/sim) |
 | RG-005 | M0 | RG Design | Design tokens and critical screen states | **done** (integrated `78fa722`; tokens + state matrices; UI selfcheck 8/8) |
 | W1-004 | Design | RG Design | Enhanced verification + delegate QR matrices | **done** (docs; `aa183cd`) |
 | RG-006 | M1 | RG Backend | Tenant roster session and domain core | **implemented (local SQLite)** — see `evidence/handoffs/TASK-W1-001.md` |
