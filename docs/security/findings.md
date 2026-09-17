@@ -5,8 +5,8 @@
 **Reviewer:** RG Security  
 **Rule:** Do **not** downgrade high severity without remediation evidence. Unresolved high-impact authorization / isolation / physical-control defects **block** release evidence language.
 
-Severity counts (open): **critical 0 · high 6 · medium 3 · low 2 · info 1**  
-Closed since W1-020: **SEC-001** (role gates — W1-023), **SEC-007** (vitest — W1-024), **SEC-006** (next/postcss — W1-025), **SEC-002** (QR reserve→commit→consume — P2-004 / RG-011 Security re-check)  
+Severity counts (open): **critical 0 · high 5 · medium 3 · low 2 · info 1**  
+Closed since W1-020: **SEC-001** (role gates — W1-023), **SEC-007** (vitest — W1-024), **SEC-006** (next/postcss — W1-025), **SEC-002** (QR reserve→commit→consume — P2-004 / RG-011 Security re-check), **SEC-014** (claim/presentation abuse controls — P2-012 Security re-check)  
 P2-007: added **SEC-012..SEC-016** (parent/delegate). **SEC-002 closed** 2026-09-17 on independent Security re-check of integrated P2-004.
 
 ---
@@ -31,8 +31,8 @@ P2-007: added **SEC-012..SEC-016** (parent/delegate). **SEC-002 closed** 2026-09
 | Impact | Was: Enhanced delegated pickup could not fail-closed on replay/revoke races at cloud linearization; duplicate consumption / stale grant risks. |
 | Owner | RG Backend (remediation TASK-P2-004 / RG-011); independent re-check RG Security |
 | Remediation evidence | Independent Security re-check 2026-09-17 on `task/P2-004-security-sec002-recheck` against integrated tip `88295ba` / merge `8379711` / impl `1c03f3c`: `authorizationProtocolService` validate≠consume; reserve→commit with immutable `releaseCommitId`; revoke-after-commit → `already_committed` + `staffAlertRecommended`; idempotent lost-ack same commit id; role/school/mode denials. Independent `npm test` → domain 24 + device-adapters 19 + cloud-api 66 (10 P2-004) pass; AB fixtures 17 pass; focused P2-004 10 pass; cloud-api typecheck PASS. Artifacts: `docs/security/evidence/p2-004-sec002-recheck/`, `evidence/test-runs/2026-09-17-p2-004-security-recheck/`, handoff `evidence/handoffs/TASK-P2-004-security-recheck.md` |
-| Status | **closed** — Enhanced reserve→commit→consume protocol evidenced on synthetic fixture. Residual: multi-connection Postgres `FOR UPDATE` not used (CAS+tx re-read only); client UX must surface staff alert; **SEC-014** presentation mint remains open (P2-005). Non-delegation Enhanced `authorizeRelease` local UUID path unchanged by design. **Not** G1/Enhanced-live/production |
-| P2-007 note | Parent/delegate claim/presentation leakage remains **SEC-014**. Closing SEC-002 does **not** close SEC-014. |
+| Status | **closed** — Enhanced reserve→commit→consume protocol evidenced on synthetic fixture. Residual: multi-connection Postgres `FOR UPDATE` not used (CAS+tx re-read only); client UX must surface staff alert; **SEC-014** presentation mint / claim abuse was tracked separately and is now **closed** (P2-012 Security re-check). Non-delegation Enhanced `authorizeRelease` local UUID path unchanged by design. **Not** G1/Enhanced-live/production |
+| P2-007 note | Parent/delegate claim/presentation leakage was **SEC-014** (now **closed** on P2-012 Security re-check). Closing SEC-002 did not by itself close SEC-014. |
 
 ## SEC-003 — Synthetic Bearer token = app_user id
 
@@ -149,17 +149,17 @@ P2-007: added **SEC-012..SEC-016** (parent/delegate). **SEC-002 closed** 2026-09
 | Status | **open** — related to SEC-005; Parent-specific tracking ID |
 | Note | Do not downgrade SEC-005; SEC-013 scopes the Parent invitation UX/API gap |
 
-## SEC-014 — Delegate opaque claim / presentation QR abuse controls missing (P2-007)
+## SEC-014 — Delegate opaque claim / presentation QR abuse controls missing (P2-007) — CLOSED
 
 | Field | Value |
 |-------|-------|
-| Severity | **high** (before delegate-web ships). **Not downgraded.** P2-011 follow-up **kept open** |
-| Reproduction | Was: claim/presentation APIs missing. **Progress:** P2-010 backend mint + **P2-011** integrate (`5e87ad0` / mark `5f427c9`) flips default `delegate-web` path to live `CloudClaimClient` when cloud-api health OK (mock only as labeled fallback). AB-PD-11 referer/SW/no-analytics/no-store/screenshot guidance **code-reviewed vs live mint** (PASS with soft CSP residual). **Still open:** no rate-limit on public claim (P2-012 residual); approve-access optional before mint; claim token in URL path. |
-| Impact | Forwarded/screenshot QR or leaked claim URL enables wrong adult to present valid-looking pass; wrongful release risk reduced by closed SEC-002 consume path but mint/claim leakage + brute-force claim URL risk remains. |
-| Owner | RG Backend (P2-012 rate-limit / possession gate), RG Parent (CSP / residual client hardening), RG Security (re-check after rate-limit) |
-| Remediation evidence (partial) | (1) P2-010 Security re-check @ `2ea2f5f` — backend mint behaviors. (2) **P2-011 Security follow-up** 2026-09-17 on `task/P2-011-security-sec014-followup` @ tip `5f427c9`: factory auto→`CloudClaimClient`; live-smoke LIVE_SMOKE_OK (`mockMint=false`); AB-PD-11 checklist vs live path; npm test domain 24 + device-adapters 19 + cloud-api 73; delegate-web 22; P2-010 7/7; AB-PD 8/8. **Insufficient to close** (rate-limit absent on tip). Artifacts: `docs/security/evidence/p2-011-sec014-followup/`, `evidence/test-runs/2026-09-17-p2-011-security-sec014-followup/`, handoff `evidence/handoffs/TASK-P2-011-security-sec014-followup.md` |
-| Status | **open — KEEP OPEN** after P2-011 Security follow-up — client live mint + AB-PD-11 code controls progressed; **rate-limit (P2-012) + possession-before-mint + URL-path** residuals keep finding open |
-| Separation | **SEC-002** = consume protocol (**closed** P2-004). SEC-014 = claim/presentation leakage & opacity. P2-010 + P2-011 together do **not** close SEC-014 while rate-limit residual remains. |
+| Severity | Was **high**. **Not downgraded** while open; closed on remediation evidence |
+| Reproduction | Was: claim/presentation APIs missing; then P2-010 mint without rate-limit/possession; P2-011 live client without Backend RL. **Remediated:** P2-010 mint + P2-011 live `CloudClaimClient`/AB-PD-11 + **P2-012** public claims rate-limit (429 `RATE_LIMITED` + `Retry-After`) and possession-before-mint (403 `ACCESS_NOT_APPROVED` without prior approve). |
+| Impact | Was: Forwarded/screenshot QR or leaked claim URL / brute-force claim URL risk. Wrongful release still gated by closed SEC-002 consume path. |
+| Owner | RG Backend (P2-012); prior Parent P2-011; independent re-check RG Security |
+| Remediation evidence | Independent Security re-check 2026-09-17 on `task/P2-012-security-sec014-recheck` against tip `ff7335b` / merge `1f5d785` / impl `68a5770`: rate-limit + possession gate verified (focused 11/11 + independent probe PASS); P2-011 live mint + AB-PD-11 spot-check still true; npm test domain 24 + device-adapters 19 + cloud-api 77; delegate-web 22; AB-PD 8/8. Artifacts: `docs/security/evidence/p2-012-sec014-recheck/`, `evidence/test-runs/2026-09-17-p2-012-security-recheck/`, handoff `evidence/handoffs/TASK-P2-012-security-recheck.md` |
+| Status | **closed** — PD-T4 hard blockers (rate-limit + possession-before-mint) + prior live-mint/AB-PD-11 evidenced on synthetic fixture. **Accepted residual:** claim token in URL path (Coordinator-allowed; mitigated by no-referrer). Soft: CSP absent; in-process limiter not multi-replica shared; Parent `resolveClaim` still mints before approve (fail-closed 403 until Parent reorders). **Not** G1/Enhanced-live/production |
+| Separation | **SEC-002** = consume protocol (**closed** P2-004). SEC-014 = claim/presentation leakage & opacity (**closed** P2-012 Security re-check). |
 
 ## SEC-015 — Parent/delegate privacy (identifiers, logs, photos) not evidenced (P2-007)
 
