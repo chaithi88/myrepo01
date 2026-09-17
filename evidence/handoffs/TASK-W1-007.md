@@ -7,7 +7,7 @@ Author and reviewer:
 Author: RG Edge (Grok Bot executor). Reviewer: Coordinator / human review pending.
 
 Repository branch and commit:
-Branch:  (local worktree ). No remotes/push. Implementation: . Evidence: . Handoff tip after stamp commits on same branch.
+Branch:  (local worktree ). No remotes/push. Implementation: . Evidence: . Branch tip: `aef7e231b051b4096a525c8034f243da47e2f109`.
 
 Specification and contract revisions read:
 - services/edge/DURABLE_EVENT_STORE.md (design note already on branch / main lineage)
