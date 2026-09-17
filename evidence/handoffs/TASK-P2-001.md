@@ -2,7 +2,7 @@
 
 Task ID and requirement IDs: **TASK-P2-001 / RG-012** (PRD-007 family / ParentView related; specs/09; design `parentview-today.md`)
 Author and reviewer: RG Parent (implementer); reviewer: RG Coordinator / RG QA
-Repository branch and commit: `task/P2-001-parent-web-today` — tip stamped after this handoff commit
+Repository branch and commit: `task/P2-001-parent-web-today` — tip `9e771af334e00ca2d308c509807b109877de33f0` (implementation); stamp commit follows if needed
 Specification and contract revisions read: `AGENTS.md`, `evidence/status/PARENT_ACTIVATION.md`, `docs/design/screens/parentview-today.md`, `docs/delivery/OPEN_DECISIONS.md` (D08), specs skim 09/05/04/10/12, `apps/rcc` client patterns, `packages/ui`, HANDOFF template; Architect/Backend worktrees checked — P2-000/P2-002 not landed yet (still board tip `52de941`)
 
 ## What is implemented
