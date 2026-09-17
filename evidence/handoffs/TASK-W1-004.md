@@ -2,7 +2,7 @@
 
 Task ID and requirement IDs: TASK-W1-004 (Design follow-on — Enhanced verification + delegate QR state matrices); specs 08 + 09; PRD-003/006/010; builds on W1-002 / RG-005 shared screen-state vocabulary  
 Author and reviewer: RG Design (author); RG Coordinator (integrator review)  
-Repository branch and commit: `task/W1-design-enhanced-delegate-states` (local worktree `/workspace/rideguard-wt-design`; no remote / D02). Commit: `5b266fa5a47b6fce419845f32c85d03c8e604eeb`  
+Repository branch and commit: `task/W1-design-enhanced-delegate-states` (local worktree `/workspace/rideguard-wt-design`; no remote / D02). Commit: `c3ff17c12650c829dc0acf04b5d8466c04a1dd17`
 Specification and contract revisions read: docs/source-package / build package specs 08, 09; docs/design W1-002 matrices (rcc-live, teacher-classroom-staging, handoff-confirmation); modes-and-roles, copy-and-privacy, a11y, tokens; main after W1-002 + W1-003 integrations; OPEN_DECISIONS D03/D07 referenced as unresolved — not claimed solved
 
 What is implemented:
