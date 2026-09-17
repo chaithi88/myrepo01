@@ -1,6 +1,6 @@
 /**
- * Labeled SYNTHETIC mock — claim resolve + presentation mint/rotate (SEC-014).
- * Backend P2-004 does not expose claim/mint/renew; old presentation invalidated on renew.
+ * Labeled SYNTHETIC mock — explicit fallback only (NEXT_PUBLIC_API_MODE=synthetic or offline).
+ * Live path is CloudClaimClient → P2-010 claim/mint/renew. Old presentation invalidated on renew.
  * Browser-safe (no node:crypto). Validation ≠ consumption (staff validate is separate).
  */
 
@@ -137,7 +137,7 @@ function snapshotFor(
 ): DelegatePassSnapshot {
   const s = getSession(claimToken);
   const gaps = [
-    'SYNTHETIC mock: claim resolve + presentation mint/renew (Backend claim/mint APIs not shipped)',
+    'SYNTHETIC mock fallback: claim resolve + presentation mint/renew (not live cloud)',
     'Staff consume UI is P2-006 — this client does not call reserve/commit',
   ];
 

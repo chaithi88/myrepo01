@@ -1,6 +1,6 @@
 # @rideguard/delegate-web
 
-Delegate mobile-web pickup pass (TASK-P2-005 / RG-012). **ADR-010** Next.js App Router sibling to parent-web / teacher-web.
+Delegate mobile-web pickup pass (TASK-P2-005 / RG-012; live mint flip **TASK-P2-011**). **ADR-010** Next.js App Router sibling to parent-web / teacher-web.
 
 **Simulated SMS:** product opens an expiring opaque claim URL from SMS. This app has **no real SMS** — use `/d/{claimToken}` demo paths.
 
@@ -20,18 +20,21 @@ Delegate mobile-web pickup pass (TASK-P2-005 / RG-012). **ADR-010** Next.js App 
 - **No service worker** registration; token route unregisters any existing SW
 - No ads / analytics scripts
 - Minimize child label until demo “possession” access step
-- Presentation mint/rotate: **labeled SYNTHETIC mock** (Backend claim/mint APIs not shipped). Short TTL; renew invalidates prior opaque. Validation ≠ consumption.
+- Presentation mint/rotate: **live P2-010** by default (`mockMint: false`); labeled SYNTHETIC mock only as explicit fallback
 - Does **not** implement Teacher consume UI (P2-006). Does not call `reserve-release` / `commit-consumption` from the pass UI.
 
-## Live APIs used (P2-004)
+## Live APIs used (P2-010)
 
-| Endpoint | Role | Use |
+| Endpoint | Auth | Use |
 |----------|------|-----|
 | `GET /health` | — | auto mode probe |
-| `GET /v1/delegations/:id` | guardian | optional grant-state for `synth-claim-jordan` |
-| `POST /v1/qr-presentations/validate` | staff | smoke helper on cloud client only — not pass UI |
+| `GET /v1/claims/:claimToken` | public (opaque claim) | resolve snapshot (`presentation` null) |
+| `POST /v1/claims/:claimToken/approve-access` | public | possession step → minimized `childLabel` |
+| `POST /v1/claims/:claimToken/presentations` | public | mint short-TTL QR |
+| `POST /v1/claims/:claimToken/presentations/renew` | public | rotate; prior opaque cannot validate |
+| `POST /v1/qr-presentations/validate` | staff | smoke helper only — validation ≠ consumption |
 
-**Gaps (labeled mock):** public claim resolve, presentation mint/renew.
+Seed claim: `synth-claim-jordan`.
 
 ## Run
 
@@ -42,7 +45,7 @@ npm start -w @rideguard/cloud-api          # :4000
 npm run dev -w @rideguard/delegate-web     # :3004
 ```
 
-Open http://127.0.0.1:3004/d/synth-claim-jordan (or home page for all demo states).
+Open http://127.0.0.1:3004/d/synth-claim-jordan (or home page for demo states).
 
 ## Verify
 

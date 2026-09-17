@@ -1,4 +1,4 @@
-import { CloudHybridClient } from './cloudBridge';
+import { CloudClaimClient } from './cloudClaimClient';
 import { MockClaimClient } from './mockClaimClient';
 import type { ApiMode, DelegateApiConfig, DelegatePassApi } from './types';
 
@@ -31,28 +31,29 @@ export async function createDelegateApi(
     return {
       api: new MockClaimClient(config),
       resolvedMode: 'synthetic',
-      banner: 'SYNTHETIC mock — claim/mint/renew labeled mock; no live cloud',
+      banner:
+        'SYNTHETIC mock fallback — claim/mint/renew are local mocks (NEXT_PUBLIC_API_MODE=synthetic)',
     };
   }
 
-  const cloud = new CloudHybridClient(config);
+  const cloud = new CloudClaimClient(config);
   if (mode === 'cloud') {
     return {
       api: cloud,
       resolvedMode: 'cloud',
       banner:
-        'Cloud-hybrid: live grant probe + validate smoke; claim/mint/renew still SYNTHETIC mock',
+        'Live cloud claim/mint/renew (P2-010) — GET/POST /v1/claims/…; mockMint=false',
     };
   }
 
-  // auto
+  // auto: prefer live APIs when cloud-api is reachable
   const ok = await cloud.health();
   if (ok) {
     return {
       api: cloud,
       resolvedMode: 'cloud',
       banner:
-        'Auto→cloud-hybrid: live health OK; claim/mint/renew SYNTHETIC mock until Backend APIs exist',
+        'Auto→cloud: live health OK; claim resolve + presentation mint/renew via P2-010 APIs',
     };
   }
   return {

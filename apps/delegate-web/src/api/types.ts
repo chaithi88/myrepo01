@@ -1,6 +1,6 @@
 /**
- * Delegate pass DTOs — presentation mint/renew surfaces are client-modeled
- * until Backend ships claim/mint APIs (SEC-014 / P2-004 handoff gap).
+ * Delegate pass DTOs — aligned with OpenAPI DelegatePassSnapshot (P2-010).
+ * Live mint uses source "cloud"; SYNTHETIC mock remains explicit fallback only.
  */
 
 export type ApiMode = 'auto' | 'cloud' | 'synthetic';
@@ -21,7 +21,7 @@ export type PresentationPayload = {
   /** Opaque presentation secret embedded in QR — never log. */
   opaqueToken: string;
   expiresAt: string;
-  /** True when minted by labeled mock (Backend mint missing). */
+  /** True when minted by labeled mock; always false for live cloud mint. */
   mockMint: boolean;
   keyVersion: number;
 };
@@ -40,7 +40,7 @@ export type DelegatePassSnapshot = {
   accessApproved: boolean;
   presentation: PresentationPayload | null;
   /** Which client produced this snapshot. */
-  source: 'synthetic-mock' | 'cloud-hybrid';
+  source: 'synthetic-mock' | 'cloud';
   /** Human-readable gap notes for UI banner. */
   apiGaps: string[];
   generatedAt: string;
@@ -49,7 +49,10 @@ export type DelegatePassSnapshot = {
 export type DelegateApiConfig = {
   baseUrl: string;
   schoolId: string;
-  /** Guardian actor for optional live GET /v1/delegations/:id only — not delegate auth. */
+  /**
+   * Guardian actor retained for env compatibility / optional tooling.
+   * Live claim routes are public (opaque claim token credential) — not used by CloudClaimClient.
+   */
   guardianActorId: string;
   presentationTtlMs: number;
 };
@@ -72,7 +75,7 @@ export interface DelegatePassApi {
     previousOpaque: string | null,
     signal?: AbortSignal,
   ): Promise<DelegatePassSnapshot>;
-  approveAccessStep(claimToken: string): Promise<DelegatePassSnapshot>;
+  approveAccessStep(claimToken: string, signal?: AbortSignal): Promise<DelegatePassSnapshot>;
   health?(signal?: AbortSignal): Promise<boolean>;
   /** Staff validate smoke — not used by delegate UI; evidence only. */
   validatePresentation?(
