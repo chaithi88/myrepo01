@@ -29,6 +29,13 @@ export function DelegatePassView(props: { claimToken: string }) {
     !loading &&
     !isTerminalNoQr(outcome);
 
+  const modeTitle =
+    resolvedMode === 'cloud'
+      ? 'Live cloud'
+      : resolvedMode === 'synthetic'
+        ? 'SYNTHETIC'
+        : 'API mode';
+
   return (
     <main className="pass" data-testid="delegate-pass">
       <NoServiceWorker />
@@ -41,13 +48,13 @@ export function DelegatePassView(props: { claimToken: string }) {
           height={40}
         />
         <div className="pass__school">
-          {snapshot?.schoolName ?? 'RideGuard (synthetic)'}
+          {snapshot?.schoolName ?? 'RideGuard'}
         </div>
       </header>
 
       {modeBanner ? (
         <div className="banner banner--info" data-testid="api-mode-banner" role="note">
-          <strong>{resolvedMode === 'cloud' ? 'Cloud-hybrid' : 'SYNTHETIC'}</strong>
+          <strong>{modeTitle}</strong>
           <div>{modeBanner}</div>
         </div>
       ) : null}
@@ -84,7 +91,9 @@ export function DelegatePassView(props: { claimToken: string }) {
           />
           <p className="hint">
             Renews automatically
-            {snapshot.presentation.mockMint ? ' (labeled mock mint)' : ' (seed presentation)'}
+            {snapshot.presentation.mockMint
+              ? ' (labeled SYNTHETIC mock mint)'
+              : ' (live cloud mint)'}
             {' · '}expires {new Date(snapshot.presentation.expiresAt).toLocaleTimeString()}
           </p>
           {!snapshot.accessApproved ? (

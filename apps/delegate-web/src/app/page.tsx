@@ -7,23 +7,28 @@ import { DEMO_CLAIM_TOKENS } from '../api/seedIds';
  */
 export default function HomePage() {
   const demos: { token: string; label: string }[] = [
-    { token: DEMO_CLAIM_TOKENS.jordanLive, label: 'Eligible (Jordan live seed / cloud-hybrid)' },
-    { token: DEMO_CLAIM_TOKENS.active, label: 'Eligible (pure mock)' },
-    { token: DEMO_CLAIM_TOKENS.expired, label: 'Expired' },
-    { token: DEMO_CLAIM_TOKENS.revoked, label: 'Revoked' },
-    { token: DEMO_CLAIM_TOKENS.consumed, label: 'Consumed' },
-    { token: DEMO_CLAIM_TOKENS.wrongWindow, label: 'Wrong-window' },
-    { token: DEMO_CLAIM_TOKENS.unavailable, label: 'Unavailable' },
-    { token: DEMO_CLAIM_TOKENS.alreadyInProgress, label: 'Already-in-progress' },
-    { token: DEMO_CLAIM_TOKENS.invalid, label: 'Invalid / denied' },
+    { token: DEMO_CLAIM_TOKENS.jordanLive, label: 'Eligible (synth-claim-jordan · live P2-010 mint)' },
+    { token: DEMO_CLAIM_TOKENS.active, label: 'Eligible (SYNTHETIC mock-only token)' },
+    { token: DEMO_CLAIM_TOKENS.expired, label: 'Expired (mock)' },
+    { token: DEMO_CLAIM_TOKENS.revoked, label: 'Revoked (mock)' },
+    { token: DEMO_CLAIM_TOKENS.consumed, label: 'Consumed (mock)' },
+    { token: DEMO_CLAIM_TOKENS.wrongWindow, label: 'Wrong-window (mock)' },
+    { token: DEMO_CLAIM_TOKENS.unavailable, label: 'Unavailable (mock)' },
+    { token: DEMO_CLAIM_TOKENS.alreadyInProgress, label: 'Already-in-progress (mock)' },
+    { token: DEMO_CLAIM_TOKENS.invalid, label: 'Invalid / denied (mock)' },
   ];
 
   return (
     <main className="home">
-      <h1>RideGuard Delegate Web (synthetic)</h1>
+      <h1>RideGuard Delegate Web</h1>
       <p>
         <strong>Simulated SMS link:</strong> product delivery is an expiring opaque claim URL via
         SMS. This local demo has no real SMS — open a sample path below.
+      </p>
+      <p>
+        Default <code>NEXT_PUBLIC_API_MODE=auto</code> prefers live P2-010 claim/mint APIs when
+        cloud-api is up. SYNTHETIC mock is an explicit fallback only (
+        <code>synthetic</code> mode or offline).
       </p>
       <p>
         Port <code>3004</code>. Token routes forbid service workers, set{' '}
