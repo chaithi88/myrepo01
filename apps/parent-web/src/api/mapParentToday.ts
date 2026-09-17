@@ -1,0 +1,74 @@
+import type {
+  BroadPickupStatus,
+  ParentTodayResponse,
+  PickupMethod,
+  TodayChildCard,
+  TodaySnapshot,
+} from './types';
+
+function mapMethod(raw: string | null): PickupMethod {
+  if (!raw) return 'none';
+  if (raw === 'car' || raw === 'car_pickup') return 'car_pickup';
+  if (raw === 'walker' || raw === 'bus' || raw === 'other') return raw;
+  return 'other';
+}
+
+function mapBroad(raw: string | null, hasPlan: boolean): BroadPickupStatus {
+  if (!raw) return hasPlan ? 'expected' : 'no_plan';
+  if (raw === 'in-progress') return 'in_progress';
+  if (raw === 'other') return 'other_method';
+  if (
+    raw === 'expected' ||
+    raw === 'in_progress' ||
+    raw === 'completed' ||
+    raw === 'held' ||
+    raw === 'other_method' ||
+    raw === 'no_plan'
+  ) {
+    return raw;
+  }
+  return 'other_method';
+}
+
+export function mapParentTodayToSnapshot(
+  dto: ParentTodayResponse,
+  opts?: { operatingMode?: 'STANDARD' | 'ENHANCED_SECURITY'; synthetic?: boolean },
+): TodaySnapshot {
+  const children: TodayChildCard[] = dto.children.map((c) => {
+    const method = mapMethod(c.pickupMethod);
+    const hasPlan = Boolean(c.pickupMethod);
+    return {
+      studentId: c.studentId,
+      displayName: c.displayName,
+      relationshipStatus: c.relationshipStatus,
+      pickupMethod: method,
+      broadStatus: mapBroad(c.broadStatus, hasPlan),
+      planChangeStatus: 'none',
+      permissions: c.permissions,
+      delegationChip:
+        c.relationshipStatus === 'pending-school-approval' ? 'pending-school-approval' : null,
+    };
+  });
+
+  const active = children.filter((c) => c.relationshipStatus === 'active');
+  const pendingOnly = children.length > 0 && active.length === 0;
+  const emptyDay =
+    active.length > 0 && active.every((c) => c.broadStatus === 'no_plan' || !c.pickupMethod || c.pickupMethod === 'none');
+
+  return {
+    schoolId: dto.schoolId,
+    schoolName: dto.schoolName,
+    schoolDate: dto.schoolDate,
+    timezone: dto.timezone,
+    operatingMode: opts?.operatingMode ?? 'STANDARD',
+    guardianDisplayName: dto.guardian.displayName,
+    etag: `parent-today-${dto.generatedAt}`,
+    generatedAt: dto.generatedAt,
+    children,
+    emptyDay,
+    pendingLink: pendingOnly || children.length === 0,
+    synthetic: Boolean(opts?.synthetic),
+    privacyNote: dto.privacyNote,
+    dataSource: opts?.synthetic ? 'synthetic-mock' : 'cloud-api',
+  };
+}
