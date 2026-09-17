@@ -2,7 +2,7 @@
 
 Task ID and requirement IDs: **TASK-P2-006** — TeacherView Enhanced pickup verifier/scanner (consume P2-004 validate / reserve / commit APIs); D02 local
 Author and reviewer: RG Teacher (implementer); reviewer: RG Coordinator / RG Backend (API contract) / RG Security (as needed)
-Repository branch and commit: `task/P2-006-teacher-enhanced-verifier` — implementation `88295ba5c56ca5547d77b7f918987669b6ebf92e` — see git tip after commit
+Repository branch and commit: `task/P2-006-teacher-enhanced-verifier` — implementation `5b6c0a6bb9b5176bf2f9b99cad65f0d342d608ce`
 Specification and contract revisions read: `evidence/handoffs/TASK-P2-004.md`; `docs/design/screens/enhanced-verification.md`; `docs/design/screens/handoff-confirmation.md`; `services/cloud-api/test/authorization-protocol-p2-004.test.ts`; `services/cloud-api/src/db/ids.ts`
 
 ## What is implemented
