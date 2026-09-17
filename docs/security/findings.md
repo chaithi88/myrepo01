@@ -82,7 +82,7 @@ Closed since W1-020: **SEC-007** (vitest — W1-024), **SEC-006** (next/postcss 
 | Impact | Arbitrary file read in test mocker redirect scenarios (test-time only) |
 | Owner | RG RCC (remediation TASK-W1-024) |
 | Remediation evidence | Independent Security re-check 2026-09-17 on `task/W1-024-vitest-upgrade` @ `ff1b56f` (impl `9de5036`): lockfile `vitest`/`@vitest/mocker` **4.1.11**; `npm audit --package-lock-only` — neither package in vulnerability set. Artifacts: `docs/security/evidence/w1-024-recheck/`, `evidence/test-runs/2026-09-17-w1-024-security-recheck/`, RCC handoff `evidence/handoffs/TASK-W1-024.md` |
-| Status | **closed** — RCC vitest path clear. Teacher-web next/postcss (SEC-006) intentionally untouched |
+| Status | **closed** — RCC vitest path clear (W1-024). SEC-006 teacher-web next/postcss closed separately in W1-025 |
 
 ## SEC-008 — Websocket / export / job scope not evidenced
 
