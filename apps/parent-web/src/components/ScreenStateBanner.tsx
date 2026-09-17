@@ -1,4 +1,4 @@
-import { STALE_BANNER, type ParentScreenState } from '../lib/screenState.js';
+import { STALE_BANNER, type ParentScreenState } from '../lib/screenState';
 
 const COPY: Record<ParentScreenState, { title: string; body: string }> = {
   normal: {

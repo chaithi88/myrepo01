@@ -1,6 +1,6 @@
-import type { TodaySnapshot } from '../api/types.js';
-import type { TodayContentKind } from '../lib/todayViewModel.js';
-import { ChildCard } from './ChildCard.js';
+import type { TodaySnapshot } from '../api/types';
+import type { TodayContentKind } from '../lib/todayViewModel';
+import { ChildCard } from './ChildCard';
 
 export function TodayContent(props: {
   kind: TodayContentKind;

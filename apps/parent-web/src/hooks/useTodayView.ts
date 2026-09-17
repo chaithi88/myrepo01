@@ -1,27 +1,39 @@
+'use client';
+
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createGuardianApi, type ApiMode } from '../api/client.js';
-import { GuardianApiError } from '../api/errors.js';
-import { SYNTHETIC_IDS } from '../api/syntheticSeed.js';
-import type { GuardianMe, GuardianTodayApi, TodaySnapshot } from '../api/types.js';
+import { createGuardianApi, type ApiMode } from '../api/client';
+import { SEED_IDS } from '../api/demoActors';
+import { GuardianApiError } from '../api/errors';
+import type { GuardianMe, GuardianTodayApi, TodaySnapshot } from '../api/types';
+import {
+  clearLocalDemoSession,
+  loadLocalDemoSession,
+  saveLocalDemoSession,
+} from '../lib/sessionStore';
 import {
   consequentialActionsDisabled,
   forcedStateFromSearch,
   resolveScreenState,
   type ParentScreenState,
-} from '../lib/screenState.js';
-import { resolveTodayContent } from '../lib/todayViewModel.js';
+} from '../lib/screenState';
+import { resolveTodayContent } from '../lib/todayViewModel';
 
 const STALE_AFTER_MS = 45_000;
 
 export function useTodayView() {
-  const [apiMode, setApiMode] = useState<ApiMode>(
-    () => (import.meta.env.VITE_API_MODE === 'cloud' ? 'cloud' : 'synthetic'),
-  );
+  const [apiMode, setApiMode] = useState<ApiMode>(() => {
+    const raw = process.env.NEXT_PUBLIC_API_MODE;
+    if (raw === 'cloud' || raw === 'synthetic') return raw;
+    return 'auto';
+  });
   const [actorId, setActorId] = useState(
-    () => import.meta.env.VITE_ACTOR_ID ?? SYNTHETIC_IDS.guardianAvery,
+    () => process.env.NEXT_PUBLIC_ACTOR_ID ?? SEED_IDS.guardianAvery,
   );
   const [schoolId, setSchoolId] = useState(
-    () => import.meta.env.VITE_SCHOOL_ID ?? SYNTHETIC_IDS.schoolHarbor,
+    () => process.env.NEXT_PUBLIC_SCHOOL_ID ?? SEED_IDS.schoolOak,
+  );
+  const [schoolDate, setSchoolDate] = useState(
+    () => process.env.NEXT_PUBLIC_SCHOOL_DATE ?? SEED_IDS.seedSchoolDate,
   );
   const [signedIn, setSignedIn] = useState(false);
   const [me, setMe] = useState<GuardianMe | null>(null);
@@ -32,35 +44,42 @@ export function useTodayView() {
   const [denied, setDenied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
-  const [forced, setForced] = useState<ParentScreenState | null>(() =>
-    typeof window !== 'undefined' ? forcedStateFromSearch(window.location.search) : null,
-  );
+  const [forced, setForced] = useState<ParentScreenState | null>(null);
   const [lastFetchedAt, setLastFetchedAt] = useState<number | null>(null);
+  const [resolvedMode, setResolvedMode] = useState<'cloud' | 'synthetic'>('cloud');
+  const [autoFellBack, setAutoFellBack] = useState(false);
   const apiRef = useRef<GuardianTodayApi | null>(null);
 
-  const rebuildApi = useCallback(() => {
-    apiRef.current = createGuardianApi({
-      mode: apiMode,
-      config: { actorId, schoolId },
-    });
-  }, [apiMode, actorId, schoolId]);
-
   useEffect(() => {
-    rebuildApi();
-  }, [rebuildApi]);
+    if (typeof window === 'undefined') return;
+    setForced(forcedStateFromSearch(window.location.search));
+    const saved = loadLocalDemoSession();
+    if (saved) {
+      setActorId(saved.actorId);
+      setSchoolId(saved.schoolId);
+    }
+  }, []);
+
+  const rebuildApi = useCallback(async () => {
+    const { api, resolvedMode: rm, autoFellBack: fb } = await createGuardianApi({
+      mode: apiMode,
+      config: { actorId, schoolId, schoolDate },
+    });
+    apiRef.current = api;
+    setResolvedMode(rm);
+    setAutoFellBack(fb);
+    return api;
+  }, [apiMode, actorId, schoolId, schoolDate]);
 
   const hydrate = useCallback(
     async (opts?: { force?: boolean }) => {
-      if (!apiRef.current) rebuildApi();
-      const api = apiRef.current;
-      if (!api) return;
-
       setLoading(true);
       setError(null);
       setDenied(false);
       setOffline(false);
 
       try {
+        const api = await rebuildApi();
         const nextMe = await api.getMe();
         setMe(nextMe);
 
@@ -69,21 +88,22 @@ export function useTodayView() {
           nextMe.schools[0]?.schoolId ??
           schoolId;
 
-        if (preferredSchool !== schoolId) {
-          setSchoolId(preferredSchool);
-        }
-
         if (nextMe.schools.length === 0) {
           setDenied(true);
           setSnapshot(null);
           setEtag(null);
           setSignedIn(true);
-          setLoading(false);
+          saveLocalDemoSession({ actorId, schoolId });
           return;
+        }
+
+        if (preferredSchool !== schoolId) {
+          setSchoolId(preferredSchool);
         }
 
         const snap = await api.getToday(preferredSchool, {
           etag: opts?.force ? null : etag,
+          schoolDate,
         });
         if (snap) {
           setSnapshot(snap);
@@ -92,6 +112,7 @@ export function useTodayView() {
           setStale(false);
         }
         setSignedIn(true);
+        saveLocalDemoSession({ actorId, schoolId: preferredSchool });
       } catch (err) {
         if (err instanceof GuardianApiError) {
           if (err.isOffline) {
@@ -102,6 +123,7 @@ export function useTodayView() {
             setSnapshot(null);
             setError(err.message);
             setSignedIn(true);
+            saveLocalDemoSession({ actorId, schoolId });
           } else {
             setError(err.message);
           }
@@ -112,7 +134,7 @@ export function useTodayView() {
         setLoading(false);
       }
     },
-    [etag, rebuildApi, schoolId],
+    [actorId, etag, rebuildApi, schoolDate, schoolId],
   );
 
   const signIn = useCallback(async () => {
@@ -124,6 +146,7 @@ export function useTodayView() {
   }, [hydrate]);
 
   const signOut = useCallback(() => {
+    clearLocalDemoSession();
     setSignedIn(false);
     setMe(null);
     setSnapshot(null);
@@ -138,18 +161,14 @@ export function useTodayView() {
     await hydrate({ force: true });
   }, [hydrate]);
 
-  // Stale timer: mark stale if snapshot ages past threshold (demo freshness).
   useEffect(() => {
     if (!lastFetchedAt || !signedIn) return;
     const id = window.setInterval(() => {
-      if (Date.now() - lastFetchedAt > STALE_AFTER_MS) {
-        setStale(true);
-      }
+      if (Date.now() - lastFetchedAt > STALE_AFTER_MS) setStale(true);
     }, 5_000);
     return () => window.clearInterval(id);
   }, [lastFetchedAt, signedIn]);
 
-  // Demo: allow marking stale immediately.
   const markStale = useCallback(() => setStale(true), []);
 
   const screenState = useMemo(
@@ -170,15 +189,17 @@ export function useTodayView() {
     [screenState, snapshot],
   );
 
-  const highImpactDisabled = consequentialActionsDisabled(screenState);
-
   return {
     apiMode,
     setApiMode,
+    resolvedMode,
+    autoFellBack,
     actorId,
     setActorId,
     schoolId,
     setSchoolId,
+    schoolDate,
+    setSchoolDate,
     signedIn,
     me,
     snapshot,
@@ -187,11 +208,10 @@ export function useTodayView() {
     error,
     forced,
     setForced,
-    highImpactDisabled,
+    highImpactDisabled: consequentialActionsDisabled(screenState),
     signIn,
     signOut,
     refresh,
     markStale,
-    lastFetchedAt,
   };
 }

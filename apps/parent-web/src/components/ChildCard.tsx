@@ -1,8 +1,9 @@
-import type { TodayChildCard } from '../api/types.js';
+import type { TodayChildCard } from '../api/types';
 
 function methodLabel(m: TodayChildCard['pickupMethod']): string {
   switch (m) {
     case 'car_pickup':
+    case 'car':
       return 'Car pickup';
     case 'walker':
       return 'Walker';
@@ -12,6 +13,8 @@ function methodLabel(m: TodayChildCard['pickupMethod']): string {
       return 'Other';
     case 'none':
       return 'No method';
+    default:
+      return String(m);
   }
 }
 
@@ -20,15 +23,19 @@ function statusLabel(s: TodayChildCard['broadStatus']): string {
     case 'expected':
       return 'Expected';
     case 'in_progress':
+    case 'in-progress':
       return 'Pickup in progress';
     case 'completed':
       return 'Completed';
     case 'held':
       return 'Held';
     case 'other_method':
+    case 'other':
       return 'Other method';
     case 'no_plan':
       return 'No plan today';
+    default:
+      return String(s);
   }
 }
 
@@ -43,6 +50,9 @@ export function ChildCard(props: {
       <div className="card__row">
         <span>Method: {methodLabel(child.pickupMethod)}</span>
         <span className="badge badge--ok">{statusLabel(child.broadStatus)}</span>
+        {child.relationshipStatus === 'pending-school-approval' ? (
+          <span className="badge badge--synth">Pending school approval</span>
+        ) : null}
       </div>
       <div className="card__row">
         {child.cutoffLocalTime ? (
@@ -56,7 +66,7 @@ export function ChildCard(props: {
       </div>
       <div className="card__row">
         {child.delegationChip ? (
-          <span className="badge badge--synth">Delegation: {child.delegationChip}</span>
+          <span className="badge badge--synth">Link: {child.delegationChip}</span>
         ) : null}
         {child.carpoolChip ? (
           <span className="badge badge--synth">Carpool: {child.carpoolChip}</span>
@@ -73,7 +83,7 @@ export function ChildCard(props: {
           title={
             props.actionsDisabled
               ? 'Refresh required before consequential actions'
-              : 'Demo only — plan change not wired to cloud-api yet'
+              : 'Demo stub — plan-change mutation not in this slice'
           }
         >
           Request plan change

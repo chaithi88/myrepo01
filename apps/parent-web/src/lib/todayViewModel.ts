@@ -1,5 +1,5 @@
-import type { TodaySnapshot } from '../api/types.js';
-import type { ParentScreenState } from './screenState.js';
+import type { TodaySnapshot } from '../api/types';
+import type { ParentScreenState } from './screenState';
 
 export type TodayContentKind =
   | 'children'
@@ -10,10 +10,6 @@ export type TodayContentKind =
   | 'error'
   | 'offline';
 
-/**
- * Maps snapshot + screen state into a single content kind for Today.
- * Never flash empty/denied while loading.
- */
 export function resolveTodayContent(opts: {
   screenState: ParentScreenState;
   snapshot: TodaySnapshot | null;
@@ -24,7 +20,7 @@ export function resolveTodayContent(opts: {
   if (screenState === 'offline' && !snapshot) return 'offline';
   if (screenState === 'error' && !snapshot) return 'error';
   if (!snapshot) return screenState === 'error' ? 'error' : 'loading';
-  if (snapshot.pendingLink) return 'pending-link';
+  if (snapshot.pendingLink && snapshot.children.length === 0) return 'pending-link';
   if (snapshot.emptyDay || snapshot.children.every((c) => c.broadStatus === 'no_plan')) {
     return 'empty-day';
   }

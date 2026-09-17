@@ -19,9 +19,8 @@ export function resolveScreenState(opts: {
   return 'normal';
 }
 
-/** Query param demo: ?forceState=stale|error|denied|offline|loading|normal */
 export function forcedStateFromSearch(search: string): ParentScreenState | null {
-  const params = new URLSearchParams(search);
+  const params = new URLSearchParams(search.startsWith('?') ? search : `?${search}`);
   const raw = params.get('forceState');
   const allowed: ParentScreenState[] = [
     'normal',
@@ -40,7 +39,6 @@ export const STALE_BANNER = {
   body: 'Refresh to reconstruct the committed server state. Soft-disabling plan-change submits until refresh.',
 } as const;
 
-/** Soft-disable consequential parent actions while stale/offline. */
 export function consequentialActionsDisabled(state: ParentScreenState): boolean {
   return state === 'stale' || state === 'offline' || state === 'loading' || state === 'denied';
 }

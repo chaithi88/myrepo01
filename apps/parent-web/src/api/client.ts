@@ -1,32 +1,42 @@
-import { CloudGuardianApi, defaultCloudConfigFromEnv } from './cloudClient.js';
-import {
-  defaultSyntheticConfig,
-  SyntheticGuardianApi,
-} from './syntheticAdapter.js';
-import type { GuardianApiConfig, GuardianTodayApi } from './types.js';
+import { CloudGuardianApi, defaultCloudConfigFromEnv } from './cloudClient';
+import { SyntheticGuardianApi } from './syntheticAdapter';
+import { SEED_IDS } from './demoActors';
+import type { ApiMode, GuardianApiConfig, GuardianTodayApi } from './types';
 
-export type ApiMode = 'synthetic' | 'cloud';
+export type { ApiMode };
 
 export function resolveApiMode(raw?: string | null): ApiMode {
-  return raw === 'cloud' ? 'cloud' : 'synthetic';
+  if (raw === 'cloud' || raw === 'synthetic') return raw;
+  return 'auto';
 }
 
-/**
- * Factory: default SYNTHETIC mock (P2-000/P2-002 soft deps).
- * Set VITE_API_MODE=cloud to attempt provisional /v1/guardian/* against cloud-api.
- */
-export function createGuardianApi(opts?: {
+export async function createGuardianApi(opts?: {
   mode?: ApiMode;
   config?: Partial<GuardianApiConfig>;
-}): GuardianTodayApi {
-  const mode = opts?.mode ?? resolveApiMode(import.meta.env.VITE_API_MODE);
-  if (mode === 'cloud') {
-    const base = defaultCloudConfigFromEnv();
-    return new CloudGuardianApi({ ...base, ...opts?.config });
+}): Promise<{ api: GuardianTodayApi; resolvedMode: 'cloud' | 'synthetic'; autoFellBack: boolean }> {
+  const mode = opts?.mode ?? resolveApiMode(process.env.NEXT_PUBLIC_API_MODE);
+  const base = defaultCloudConfigFromEnv();
+  const config: GuardianApiConfig = { ...base, ...opts?.config };
+
+  if (mode === 'synthetic') {
+    return { api: new SyntheticGuardianApi(config), resolvedMode: 'synthetic', autoFellBack: false };
   }
-  const base = defaultSyntheticConfig();
-  return new SyntheticGuardianApi({ ...base, ...opts?.config });
+
+  const cloud = new CloudGuardianApi(config);
+  if (mode === 'cloud') {
+    return { api: cloud, resolvedMode: 'cloud', autoFellBack: false };
+  }
+
+  // auto: prefer live cloud-api when /health ok
+  const healthy = await cloud.health();
+  if (healthy) {
+    return { api: cloud, resolvedMode: 'cloud', autoFellBack: false };
+  }
+  return {
+    api: new SyntheticGuardianApi(config),
+    resolvedMode: 'synthetic',
+    autoFellBack: true,
+  };
 }
 
-export { CloudGuardianApi, SyntheticGuardianApi };
-export type { GuardianTodayApi, GuardianApiConfig };
+export { CloudGuardianApi, SyntheticGuardianApi, SEED_IDS, defaultCloudConfigFromEnv };

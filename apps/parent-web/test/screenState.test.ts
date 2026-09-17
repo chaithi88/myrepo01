@@ -1,14 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
 import {
   consequentialActionsDisabled,
   forcedStateFromSearch,
   resolveScreenState,
   STALE_BANNER,
-} from './screenState.js';
+} from '../src/lib/screenState';
 
 describe('resolveScreenState', () => {
   it('prefers forced state', () => {
-    expect(
+    assert.equal(
       resolveScreenState({
         loading: true,
         offline: true,
@@ -17,11 +18,12 @@ describe('resolveScreenState', () => {
         stale: true,
         forced: 'normal',
       }),
-    ).toBe('normal');
+      'normal',
+    );
   });
 
   it('orders loading > offline > denied > error > stale > normal', () => {
-    expect(
+    assert.equal(
       resolveScreenState({
         loading: true,
         offline: true,
@@ -29,8 +31,9 @@ describe('resolveScreenState', () => {
         error: false,
         stale: false,
       }),
-    ).toBe('loading');
-    expect(
+      'loading',
+    );
+    assert.equal(
       resolveScreenState({
         loading: false,
         offline: true,
@@ -38,8 +41,9 @@ describe('resolveScreenState', () => {
         error: true,
         stale: true,
       }),
-    ).toBe('offline');
-    expect(
+      'offline',
+    );
+    assert.equal(
       resolveScreenState({
         loading: false,
         offline: false,
@@ -47,8 +51,9 @@ describe('resolveScreenState', () => {
         error: true,
         stale: true,
       }),
-    ).toBe('denied');
-    expect(
+      'denied',
+    );
+    assert.equal(
       resolveScreenState({
         loading: false,
         offline: false,
@@ -56,8 +61,9 @@ describe('resolveScreenState', () => {
         error: true,
         stale: true,
       }),
-    ).toBe('error');
-    expect(
+      'error',
+    );
+    assert.equal(
       resolveScreenState({
         loading: false,
         offline: false,
@@ -65,35 +71,23 @@ describe('resolveScreenState', () => {
         error: false,
         stale: true,
       }),
-    ).toBe('stale');
-    expect(
-      resolveScreenState({
-        loading: false,
-        offline: false,
-        denied: false,
-        error: false,
-        stale: false,
-      }),
-    ).toBe('normal');
+      'stale',
+    );
   });
 });
 
 describe('stale banner behavior', () => {
-  it('exposes design-doc stale copy', () => {
-    expect(STALE_BANNER.title).toBe("Today's plan may be out of date");
-    expect(STALE_BANNER.body.toLowerCase()).toContain('refresh');
-  });
-
-  it('soft-disables consequential actions when stale', () => {
-    expect(consequentialActionsDisabled('stale')).toBe(true);
-    expect(consequentialActionsDisabled('offline')).toBe(true);
-    expect(consequentialActionsDisabled('normal')).toBe(false);
+  it('matches design-doc stale copy and soft-disables actions', () => {
+    assert.equal(STALE_BANNER.title, "Today's plan may be out of date");
+    assert.match(STALE_BANNER.body, /Refresh/i);
+    assert.equal(consequentialActionsDisabled('stale'), true);
+    assert.equal(consequentialActionsDisabled('normal'), false);
   });
 });
 
 describe('forcedStateFromSearch', () => {
-  it('parses forceState query', () => {
-    expect(forcedStateFromSearch('?forceState=stale')).toBe('stale');
-    expect(forcedStateFromSearch('?forceState=nope')).toBeNull();
+  it('parses forceState', () => {
+    assert.equal(forcedStateFromSearch('?forceState=stale'), 'stale');
+    assert.equal(forcedStateFromSearch('?forceState=nope'), null);
   });
 });

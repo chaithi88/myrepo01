@@ -1,4 +1,4 @@
-import type { GuardianMe, OperatingMode, TodaySnapshot } from '../api/types.js';
+import type { GuardianMe, OperatingMode, TodaySnapshot } from '../api/types';
 
 function modeLabel(mode: OperatingMode): string {
   return mode === 'ENHANCED_SECURITY' ? 'Enhanced Security Mode' : 'Standard Mode';

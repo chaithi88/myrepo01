@@ -1,99 +1,91 @@
 # Engineering handoff
 
-Task ID and requirement IDs: **TASK-P2-001 / RG-012** (PRD-007 family / ParentView related; specs/09; design `parentview-today.md`)
+Task ID and requirement IDs: **TASK-P2-001 / RG-012** (PRD-007 / ParentView; specs/09; design `parentview-today.md`; SEC-015/016 noted)
 Author and reviewer: RG Parent (implementer); reviewer: RG Coordinator / RG QA
-Repository branch and commit: `task/P2-001-parent-web-today` — implementation `9e771af334e00ca2d308c509807b109877de33f0`; branch tip is HEAD after handoff stamps (run `git rev-parse HEAD`)
-Specification and contract revisions read: `AGENTS.md`, `evidence/status/PARENT_ACTIVATION.md`, `docs/design/screens/parentview-today.md`, `docs/delivery/OPEN_DECISIONS.md` (D08), specs skim 09/05/04/10/12, `apps/rcc` client patterns, `packages/ui`, HANDOFF template; Architect/Backend worktrees checked — P2-000/P2-002 not landed yet (still board tip `52de941`)
+Repository branch and commit: `task/P2-001-parent-web-today` — tip stamped after commits; implementation includes Next migration + live API
+Specification and contract revisions read: `AGENTS.md`, `PARENT_ACTIVATION.md`, `parentview-today.md`, ADR-010 (`docs/architecture/DECISIONS.md` via main @ 74f2203+), OpenAPI `ParentTodayResponse` / relationships / invitations (P2-000), cloud-api P2-002 guardian routes, SEC-015/016 + parent-delegate threat slice skim, teacher-web Next patterns
 
 ## What is implemented
-- Replaced `apps/parent-web` scaffold with **Vite + React + TypeScript** ParentView Today shell (`npm run dev -w @rideguard/parent-web` → http://127.0.0.1:5174).
-- **Synthetic guardian sign-in** (local demo): actor picker (Avery Quinn linked; Casey pending-link; Sam empty-day; unrelated denied). Auth pattern mirrors RCC: `Authorization: Bearer <actorId>`, `X-School-Id`.
-- **Today view** shows only linked/authorized children for the selected guardian (Harborview / Jordan & Riley for Avery).
-- **Brand**: `@rideguard/ui` tokens + official raster logo in chrome.
-- **Screen states**: normal, stale, error, denied, offline, loading + empty-day / pending-link content kinds per design matrix; `?forceState=` and Force UI select; Demo mark-stale soft-disables consequential actions.
-- **Privacy footer**: “Fictional — synthetic demo data”.
-- **No pickup-bay UI**. Standard/Enhanced shown as school context badge only (not a parent toggle).
-- **API**: thin `GuardianTodayApi` interface + **labeled SYNTHETIC mock adapter** (default) + provisional cloud client (`GET /v1/guardian/me`, `GET /v1/guardian/today`) for swap when P2-002 lands.
-- Unit tests: denied (wrong guardian / wrong school), empty/pending-link, stale banner copy + soft-disable, Today content mapping.
+- **Next.js 16 App Router** ParentView Today (`apps/parent-web`, port **3003**) per **ADR-010** (Vite interim removed).
+- **Live cloud-api** default (`NEXT_PUBLIC_API_MODE=auto`): `GET /v1/me`, `GET /v1/relationships`, **`GET /v1/parent/today`** (primary), invitations visible via Today pending chips. Auth: synthetic Bearer `app_user.id` + `X-School-Id` (local demo).
+- Demo actors aligned to **Oakridge Quinn** seed (Avery / Casey / Pine / Pine→Oak denied / RCC role denied) — not Harborview.
+- Screen states: normal/stale/error/denied/offline/loading + empty-day / pending-link; Kit brand + logo; privacy footer.
+- **sessionStorage** local-demo session (SEC-016); error message Bearer redaction (SEC-015); no SW auth cache; no Enhanced QR/consume (SEC-014 / P2-004 out of scope).
+- Labeled **SYNTHETIC mock** only when cloud unreachable or `API_MODE=synthetic` (UI banner on auto-fallback).
+- Plan-change / self-report remain stubs (soft-disabled when stale/offline).
 
 ## Files changed
-- `apps/parent-web/**` (package, Vite app, API client/mock, UI, tests, README, public logo)
-- `package-lock.json` (workspace deps for parent-web)
+- `apps/parent-web/**` (Next app, live client, Quinn seed mock fallback, tests, README)
+- `package-lock.json`
 - `evidence/handoffs/TASK-P2-001.md`
 - `evidence/test-runs/2026-09-17-p2-001-parent-web/`
+- Merged `main` (P2-002 + P2-000/ADR-010) into this branch
 
 ## Interfaces and migrations
-- **No** edits to `services/cloud-api`, `packages/contracts`, or other agents’ owned paths.
-- Provisional cloud paths (pending Architect P2-000): `/v1/guardian/me`, `/v1/guardian/today?schoolId=`.
-- Env: `VITE_API_MODE` (`synthetic` default | `cloud`), `VITE_CLOUD_API_URL` (default `http://127.0.0.1:4000`), `VITE_SCHOOL_ID`, `VITE_ACTOR_ID`.
-- Synthetic Harborview IDs live in `apps/parent-web/src/api/syntheticSeed.ts` (distinct from Oakridge M1 seed).
+- Consumes cloud-api HTTP only — **no** cloud-api/contracts edits from Parent.
+- DTO mapping: OpenAPI / Backend `ParentTodayResponse` → UI `TodaySnapshot` (`mapParentToday.ts`).
+- Env: `NEXT_PUBLIC_API_MODE` (`auto`|`cloud`|`synthetic`), `NEXT_PUBLIC_CLOUD_API_URL`, `NEXT_PUBLIC_SCHOOL_ID`, `NEXT_PUBLIC_ACTOR_ID`, optional `NEXT_PUBLIC_SCHOOL_DATE`.
+- Delegations OpenAPI remains contract-ahead — **not** implemented in UI beyond status chip slots.
 
 ## How to run
 ```bash
 cd /workspace/rideguard-wt-parent
 npm install
-npm run build -w @rideguard/ui
-npm run dev -w @rideguard/parent-web
-# open http://127.0.0.1:5174 — Sign in as Avery Quinn (SYNTHETIC mock)
+npm run build -w @rideguard/domain && npm run build -w @rideguard/ui
+npm start -w @rideguard/cloud-api          # :4000 (P2-002 seed)
+npm run dev -w @rideguard/parent-web       # :3003
 ```
-
-Optional cloud (expect 404 until P2-002):
-```bash
-npm start -w @rideguard/cloud-api
-VITE_API_MODE=cloud npm run dev -w @rideguard/parent-web
-```
+Sign in as Avery Quinn → live Today (Jordan & Riley). Pine→Oak demos denial.
 
 ## Exact verification commands
 ```bash
 cd /workspace/rideguard-wt-parent
+npm run typecheck -w @rideguard/parent-web
 npm run build -w @rideguard/parent-web
 npm test -w @rideguard/parent-web
-npm run typecheck -w @rideguard/parent-web
+curl -s -H "Authorization: Bearer 33333333-3333-4333-8333-333333333306" \
+  -H "X-School-Id: 22222222-2222-4222-8222-222222222201" \
+  "http://127.0.0.1:4000/v1/parent/today?schoolDate=2026-09-17"
 ```
 
 ## Observed pass fail blocked or not run results
-- `npm run build -w @rideguard/parent-web`: **PASS** (tsc + vite build)
-- `npm test -w @rideguard/parent-web`: **PASS** — 17 tests / 4 files
-- `npm run typecheck -w @rideguard/parent-web`: covered by build
-- Manual browser smoke: **not run** in this agent turn (dev server + vitest used); UI path documented in README
-- Real guardian cloud-api routes: **blocked / absent** — P2-002 not merged; mock mode used
-- `docs/delivery/BACKLOG.md` status: **not updated** (coordinator-owned) — note here only: Parent recommends **implemented (simulated)** for P2-001
+- `typecheck`: **PASS**
+- `next build`: **PASS** (Next 16.3.5)
+- `npm test`: **PASS** — 11 tests / 0 fail (denied, empty/pending, stale, mapper, SEC-015 sanitize)
+- Live Avery `/v1/parent/today`: **HTTP 200**
+- Live Pine→Oak: **HTTP 403** `CROSS_SCHOOL_DENIED`
+- Browser E2E: **not run** this turn (dev path documented)
+- BACKLOG status: **not updated** (coordinator-owned)
 
 ## Screenshots logs and test artifacts
-- `evidence/test-runs/2026-09-17-p2-001-parent-web/build.txt`
-- `evidence/test-runs/2026-09-17-p2-001-parent-web/test.txt`
-- `evidence/test-runs/2026-09-17-p2-001-parent-web/SUMMARY.txt`
+- `evidence/test-runs/2026-09-17-p2-001-parent-web/` (build, test, typecheck, live-api-smoke, SUMMARY)
 
 ## Negative case and side-effect evidence
-- Unrelated actor → 403 `RELATIONSHIP_DENIED`; empty schools on me
-- Wrong school id → denied
-- Pending guardian → `pendingLink` + zero children (no fake roster)
-- Empty-day actor → `emptyDay` + `no_plan` status
-- Stale → banner title “Today's plan may be out of date” + consequential actions disabled
+- Cross-school / wrong-role denial paths (live + synthetic unit)
+- Empty-day via non-seed schoolDate (synthetic + UI date control against live)
+- Stale soft-disables consequential actions
+- Auto-fallback banner when cloud down
 
 ## Security privacy and operational implications
-- Synthetic/fictional names and UUIDs only; footer labels demos
-- Bearer is local synthetic actor id (SEC-003 local pattern) — not OIDC; do not cache secrets
-- No real SMS, no store submission, no production deploy
-- Cloud mode must not be claimed working until Backend routes exist
+- Synthetic Quinn IDs/names only; privacy footer / API `privacyNote`
+- Local-demo Bearer in sessionStorage — not production IdP (SEC-016 open for networked hardening)
+- No tokens in error UI (SEC-015)
+- **Not** Enhanced ready; no QR secrets; no real SMS
 
 ## Known limitations and unresolved decisions
-- **D08 open**: chose Vite+React+TS mirroring RCC — **Architect must confirm** vs Next.js (specs/02). Documented for P2-000.
-- **P2-000 / P2-002 soft deps unmet**: OpenAPI guardian routes and cloud-api seed family not available; UI uses SYNTHETIC mock with swappable interface.
-- Plan-change / self-report buttons are UI stubs (disabled when stale/offline); mutations not wired.
-- No SSE/live push for parent Today; stale timer is client-side demo (45s) + manual mark-stale.
-- Multi-school switcher UI present but synthetic seed has single Harborview school.
-- Delegation/carpool chips not populated in seed (status slots exist for later).
-- Do not claim G1 Enhanced / production readiness.
+- ADR-010 followed (Next); Chandra product confirmation may still be open on Architect side
+- Invitation approve/deny is staff-only — Parent UI does not mutate invitations this slice
+- Delegation create/consume blocked on P2-004 / SEC-002
+- Operating mode badge defaults to Standard school context (Today DTO has no mode field)
+- Multi-school membership UI ready but seed guardians are single-school
 
 ## Rollback and compatibility
-- Local branch only (D02); revert `apps/parent-web` + lockfile; no migrations; no remote push
+- Local branch only (D02); revert parent-web + lockfile; no migrations; no push
 
 ## Next owner and concrete next task
-- **RG Architect (P2-000)**: confirm D08 (Vite OK?) and publish OpenAPI for `/v1/guardian/*` aligned with this client’s DTOs
-- **RG Backend (P2-002)**: implement guardian relationship + Today read APIs + Harborview (or mapped) synthetic seed; Parent will flip `VITE_API_MODE=cloud`
-- **RG QA (P2-008 later)**: browser E2E against mock then cloud
-- **RG Coordinator**: mark TASK-P2-001 done in backlog when satisfied; do not edit BACKLOG from this handoff
+- **RG QA (P2-008)**: browser E2E vs live cloud-api Quinn seed
+- **RG Backend (P2-004)**: delegation consume — Parent later wires status only
+- **RG Coordinator**: mark P2-001 done in backlog when satisfied
 
 ## Readiness stage
-**implemented (simulated)** — **not** production-ready; not field-tested; not approved for any named production environment
+**implemented (simulated)** against local cloud-api — **not** production-ready; not field-tested; **not** Enhanced/G1
