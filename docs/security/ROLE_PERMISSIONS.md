@@ -76,4 +76,4 @@ RG Security owns negative test cases (RG-003). Session/visit/batch/dismissal/ver
 - **Temporary delegate:** opaque claim redeem + rotating presentation view only; no staff commands; cannot consume (cloud RG-011).
 - **Session storage:** parent-web must not adopt staff Bearer=`user-id` (SEC-003); CSRF required if cookie sessions (SEC-016).
 - Enforcement reality on tip `03d18ba`: OpenAPI `/delegations*` present; **cloud-api guardian/delegate routes not built**; apps scaffolds. Rows remain `specified-not-built` / `API-required`.
-- **SEC-002 remains open** — validation ≠ consumption; consume protocol pending P2-004 / RG-011.
+- **SEC-002 closed** (2026-09-17 Security re-check) — validation ≠ consumption; reserve→commit→consume on cloud-api. **SEC-014** presentation mint/claim remains open (P2-005).

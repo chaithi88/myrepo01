@@ -5,9 +5,9 @@
 **Reviewer:** RG Security  
 **Rule:** Do **not** downgrade high severity without remediation evidence. Unresolved high-impact authorization / isolation / physical-control defects **block** release evidence language.
 
-Severity counts (open): **critical 0 · high 7 · medium 3 · low 2 · info 1**  
-Closed since W1-020: **SEC-001** (role gates — W1-023), **SEC-007** (vitest — W1-024), **SEC-006** (next/postcss — W1-025)  
-P2-007: added **SEC-012..SEC-016** (parent/delegate). **SEC-002 remains open** pending P2-004 / RG-011 evidence — do not close from this task.
+Severity counts (open): **critical 0 · high 6 · medium 3 · low 2 · info 1**  
+Closed since W1-020: **SEC-001** (role gates — W1-023), **SEC-007** (vitest — W1-024), **SEC-006** (next/postcss — W1-025), **SEC-002** (QR reserve→commit→consume — P2-004 / RG-011 Security re-check)  
+P2-007: added **SEC-012..SEC-016** (parent/delegate). **SEC-002 closed** 2026-09-17 on independent Security re-check of integrated P2-004.
 
 ---
 
@@ -22,17 +22,17 @@ P2-007: added **SEC-012..SEC-016** (parent/delegate). **SEC-002 remains open** p
 | Remediation evidence | Independent Security re-check 2026-09-17 on `task/W1-023-security-sec001-recheck` against integrated tip `719bef4` / merge `895dd0f` / impl `f294a9c`: `requireRole` after `resolveActor` on all session/visit/batch/dismissal/verification mutations; role sets aligned to access-matrix; independent `npm test` → domain 20 + device-adapters 19 + cloud-api 43 (9 ROLE_DENIED cases) pass; cloud-api typecheck PASS. Artifacts: `docs/security/evidence/w1-023-recheck/`, `evidence/test-runs/2026-09-17-w1-023-security-recheck/`, handoff `evidence/handoffs/TASK-W1-023-security-recheck.md` |
 | Status | **closed** — per-route role gates on cited mutation classes evidenced on synthetic fixture. Residual: observation ingest still membership-only (device_adapter unused); SSE/export/jobs → SEC-008; Bearer=user-id → SEC-003. **Not** G1/live-school |
 
-## SEC-002 — QR reservation → cloud commit → releaseCommitId protocol unimplemented
+## SEC-002 — QR reservation → cloud commit → releaseCommitId protocol unimplemented — CLOSED
 
 | Field | Value |
 |-------|-------|
-| Severity | **high** |
-| Reproduction | `verificationService.ts` states QR/delegation consume protocol (RG-011) is **not** implemented. `authorizeRelease` mints a local UUID `releaseCommitId` without locking/consuming a delegation grant. |
-| Impact | Enhanced delegated pickup cannot fail-closed on replay/revoke races at cloud linearization point; duplicate consumption and stale grant risks remain. |
-| Owner | RG Backend (RG-011); fixtures owned by RG Security |
-| Remediation evidence | ADR-008 implementation + concurrency tests; Security fixtures AB-01..04 green against real API |
-| Status | **open — blocks Enhanced delegated pickup release evidence** |
-| P2-007 note | Parent/delegate abuse cases (forwarded QR, screenshot replay, revoke-vs-release) deepen analysis in `parent-delegate-threat-slice.md`. **Status unchanged: open.** Closing requires Backend TASK-P2-004 / RG-011 reservation→commit→consume evidence + Security fixture AB-01..04 against real API. |
+| Severity | Was **high**. **Not downgraded** while open; closed on remediation evidence |
+| Reproduction | Was: QR/delegation consume protocol (RG-011) unimplemented; `authorizeRelease` minted local UUID `releaseCommitId` without locking/consuming a delegation grant. |
+| Impact | Was: Enhanced delegated pickup could not fail-closed on replay/revoke races at cloud linearization; duplicate consumption / stale grant risks. |
+| Owner | RG Backend (remediation TASK-P2-004 / RG-011); independent re-check RG Security |
+| Remediation evidence | Independent Security re-check 2026-09-17 on `task/P2-004-security-sec002-recheck` against integrated tip `88295ba` / merge `8379711` / impl `1c03f3c`: `authorizationProtocolService` validate≠consume; reserve→commit with immutable `releaseCommitId`; revoke-after-commit → `already_committed` + `staffAlertRecommended`; idempotent lost-ack same commit id; role/school/mode denials. Independent `npm test` → domain 24 + device-adapters 19 + cloud-api 66 (10 P2-004) pass; AB fixtures 17 pass; focused P2-004 10 pass; cloud-api typecheck PASS. Artifacts: `docs/security/evidence/p2-004-sec002-recheck/`, `evidence/test-runs/2026-09-17-p2-004-security-recheck/`, handoff `evidence/handoffs/TASK-P2-004-security-recheck.md` |
+| Status | **closed** — Enhanced reserve→commit→consume protocol evidenced on synthetic fixture. Residual: multi-connection Postgres `FOR UPDATE` not used (CAS+tx re-read only); client UX must surface staff alert; **SEC-014** presentation mint remains open (P2-005). Non-delegation Enhanced `authorizeRelease` local UUID path unchanged by design. **Not** G1/Enhanced-live/production |
+| P2-007 note | Parent/delegate claim/presentation leakage remains **SEC-014**. Closing SEC-002 does **not** close SEC-014. |
 
 ## SEC-003 — Synthetic Bearer token = app_user id
 
@@ -157,9 +157,9 @@ P2-007: added **SEC-012..SEC-016** (parent/delegate). **SEC-002 remains open** p
 | Reproduction | Specs/09 + delegate-qr.md: opaque claim, rotating presentation, no SW cache, no analytics, referer protections, screenshot-after-expiry. Not implemented (apps scaffolds). Fixtures AB-PD-05..07 model opacity + rotate + revoked. |
 | Impact | Forwarded/screenshot QR or leaked claim URL enables wrong adult to present valid-looking pass; wrongful release if combined with open SEC-002. |
 | Owner | RG Backend (mint/claim), RG Parent (delegate-web P2-005) |
-| Remediation evidence | Claim/presentation APIs + UI states; Security re-check of leakage checklist; **still requires SEC-002 close for consume** |
+| Remediation evidence | Claim/presentation APIs + UI states; Security re-check of leakage checklist; consume protocol now closed under SEC-002 but mint/claim leakage remains this finding |
 | Status | **open — blocks delegate-web release evidence** |
-| Separation | **SEC-002** = consume protocol (still open). SEC-014 = claim/presentation leakage & opacity. Closing SEC-014 does **not** close SEC-002. |
+| Separation | **SEC-002** = consume protocol (**closed** P2-004 Security re-check). SEC-014 = claim/presentation leakage & opacity. Closing SEC-014 still required for delegate-web; SEC-002 close does **not** close SEC-014. |
 
 ## SEC-015 — Parent/delegate privacy (identifiers, logs, photos) not evidenced (P2-007)
 

@@ -96,7 +96,7 @@ Trust boundaries (runtime):
 | Test | Validate twice without consume still active; consume once then ALREADY_CONSUMED; wrong school WRONG_SCOPE |
 | Residual risk | Human verifier bypass / social pressure; SMS provider compromise |
 | Owner | RG Backend (RG-011), RG Security (fixtures), school policy |
-| Current evidence | Domain `transitionAuthorization` consume-once; **QR reservation/commit API not implemented** (verificationService note) |
+| Current evidence | P2-004 / RG-011: `authorizationProtocolService` validate≠consume + reserve→commit; Security re-check closed SEC-002 on synthetic fixture (2026-09-17). Presentation mint/claim leakage remains **SEC-014**. |
 
 ### A7. Duplicate consumption
 
@@ -107,9 +107,9 @@ Trust boundaries (runtime):
 | Impact | Two releases for one grant; sibling/carpool confusion |
 | Mitigation | Cloud serializes grant lock; idempotency key + `releaseCommitId`; INV-02 at most one consume |
 | Test | Second consume → `ALREADY_CONSUMED`; duplicate Idempotency-Key replays same commit |
-| Residual risk | Full reservation→commit linearization (ADR-008) still **proposed**; M1 mints local `releaseCommitId` without cloud grant lock |
-| Owner | RG Backend (RG-011) |
-| Current evidence | Domain tests pass INV-02; cloud handoff does not yet consume delegation rows |
+| Residual risk | Multi-connection Postgres `FOR UPDATE` not used (CAS+tx re-read fail-closed on sequential sql.js/PGlite). Non-delegation Enhanced `authorizeRelease` still mints local UUID (authorized-driver path; delegation consume via commit-consumption). |
+| Owner | RG Backend (RG-011 done for protocol); residual hardening before multi-connection production claims |
+| Current evidence | Domain INV-02 + releaseCommit decisions; cloud-api P2-004 suite (idempotent replay, revoke races); Security AB-01..04 model + API map — SEC-002 **closed** 2026-09-17 |
 
 ### A8. Stale authorization
 
@@ -190,7 +190,7 @@ Proposed flow (specs/05, ADR-008):
 | Reservation without commit shown as collected | Must not — reservation ≠ consumption ≠ handed_over |
 | Revoke vs commit race | Winner serialized; loser explicit outcome |
 
-**Current code:** Domain models grant states; cloud-api handoff writes a local UUID `releaseCommitId` **without** cloud grant reservation/lock or delegation consume. Treat as **implementation gap / high** for Enhanced delegated pickup (SEC-002). Fixtures under `tests/security/` encode expected fail-closed behavior for RG-011.
+**Current code (P2-004 / RG-011):** Cloud-api implements validate → reserve-release → commit-consumption with immutable `releaseCommitId`, revoke-after-commit `already_committed` + `staffAlertRecommended`, and role/school/mode fail-closed denials. Security independent re-check **closed SEC-002** on synthetic evidence (2026-09-17). Residuals: multi-connection `FOR UPDATE`; client UX for staff alert; presentation mint → **SEC-014**. Non-delegation Enhanced `authorizeRelease` local UUID path remains for authorized-driver dismissals (not delegation consume).
 
 ### A14. Cross-school boundaries (explicit)
 
@@ -198,10 +198,10 @@ Proposed flow (specs/05, ADR-008):
 |------|--------|
 | Actor membership must match `X-School-Id` | Implemented (synthetic) |
 | Resource IDs loaded only in actor.schoolId | Partially implemented for sessions/visits/dismissals/batches |
-| QR grant school must match session school | Specified; QR API absent |
+| QR grant school must match session school | Implemented in validate/reserve/commit school scoping (synthetic) |
 | Media URLs / websocket topics school-scoped | Specified; not fully evidenced |
 | Jobs/exports school-scoped | Specified; not evidenced |
-| UI hide ≠ authorize | Documented; role gates incomplete (SEC-001) |
+| UI hide ≠ authorize | Documented; mutation role gates closed under SEC-001; reads still membership-scoped |
 
 ---
 
@@ -267,7 +267,7 @@ Trust boundaries (build-time):
 | ID | Item | Severity | Blocks release evidence? |
 |----|------|----------|--------------------------|
 | SEC-001 | API routes lack systematic role enforcement (membership≠permission) | **high** | **Yes** for live school |
-| SEC-002 | QR reservation/commit/consume protocol not implemented | **high** | **Yes** for Enhanced delegated pickup |
+| SEC-002 | QR reservation/commit/consume protocol (was unimplemented) | **closed** (was high) | Closed on P2-004 Security re-check; residuals documented — still **blocks** Enhanced-live / G1 claims until ops residuals + SEC-014 addressed as applicable |
 | SEC-003 | Synthetic Bearer=userId auth unsuitable beyond local demo | **high** | **Yes** for any networked env |
 | SEC-004 | Signal actuation / commissioning controls incomplete | **high** (physical) | **Yes** for live signals |
 | SEC-005 | Import/guardian-link paths unspecified in running code | **high** (design gap) | **Yes** when those features ship |
