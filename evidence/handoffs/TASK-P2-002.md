@@ -2,7 +2,7 @@
 
 Task ID and requirement IDs: **TASK-P2-002** / RG-011 soft (guardian APIs only) — Guardian relationships, school-issued invitations/pending approval, linked-children Today read APIs
 Author and reviewer: RG Backend (implementer); reviewer: RG Coordinator / RG Architect (contracts) / RG Parent (consumer)
-Repository branch and commit: `task/P2-002-backend-guardian-apis` — see tip hash after commit
+Repository branch and commit: `task/P2-002-backend-guardian-apis` — implementation `9442825ee3ae2630bfe1ffb056865edefc4ddafc`
 Specification and contract revisions read: `docs/design/screens/parentview-today.md`, specs/04,05,09,18; `docs/security/ROLE_PERMISSIONS.md` + access-matrix; W1-023 `requireRole` patterns; Architect P2-000 **not merged** on base `52de941`
 
 ## What is implemented
