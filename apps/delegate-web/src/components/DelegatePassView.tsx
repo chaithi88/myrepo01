@@ -1,0 +1,137 @@
+'use client';
+
+import { useDelegatePass } from '../hooks/useDelegatePass';
+import { isTerminalNoQr, outcomeCopy } from '../lib/outcomes';
+import { NoServiceWorker } from './NoServiceWorker';
+import { OutcomePanel } from './OutcomePanel';
+import { QrDisplay } from './QrDisplay';
+import { ScreenStateBanner } from './ScreenStateBanner';
+
+export function DelegatePassView(props: { claimToken: string }) {
+  const {
+    snapshot,
+    loading,
+    offline,
+    error,
+    stale,
+    screenState,
+    modeBanner,
+    resolvedMode,
+    refresh,
+    approveAccess,
+  } = useDelegatePass(props.claimToken);
+
+  const outcome = snapshot?.outcome ?? null;
+  const showQr =
+    outcome === 'eligible' &&
+    Boolean(snapshot?.presentation) &&
+    !offline &&
+    !loading &&
+    !isTerminalNoQr(outcome);
+
+  return (
+    <main className="pass" data-testid="delegate-pass">
+      <NoServiceWorker />
+      <header className="pass__header">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          className="pass__logo"
+          src="/rideguard-kit-logo.png"
+          alt="RideGuard Kit"
+          height={40}
+        />
+        <div className="pass__school">
+          {snapshot?.schoolName ?? 'RideGuard (synthetic)'}
+        </div>
+      </header>
+
+      {modeBanner ? (
+        <div className="banner banner--info" data-testid="api-mode-banner" role="note">
+          <strong>{resolvedMode === 'cloud' ? 'Cloud-hybrid' : 'SYNTHETIC'}</strong>
+          <div>{modeBanner}</div>
+        </div>
+      ) : null}
+
+      <ScreenStateBanner
+        state={screenState}
+        detail={error}
+        onRefresh={() => void refresh()}
+      />
+
+      {loading && !snapshot ? (
+        <div className="pass__loading" data-testid="pass-loading">
+          Updating pass…
+        </div>
+      ) : null}
+
+      {outcome ? <OutcomePanel outcome={outcome} windowLabel={snapshot?.windowLabel} /> : null}
+
+      {snapshot && outcome === 'eligible' ? (
+        <section className="pass__meta" aria-label="Pickup window">
+          <div>
+            <span className="label">Permitted window</span>
+            <div>{snapshot.windowLabel}</div>
+          </div>
+          <p className="instructions">{snapshot.instructions}</p>
+        </section>
+      ) : null}
+
+      {showQr && snapshot?.presentation ? (
+        <section className="pass__qr" aria-label="Presentation QR">
+          <QrDisplay
+            opaqueToken={snapshot.presentation.opaqueToken}
+            dimmed={stale || offline}
+          />
+          <p className="hint">
+            Renews automatically
+            {snapshot.presentation.mockMint ? ' (labeled mock mint)' : ' (seed presentation)'}
+            {' · '}expires {new Date(snapshot.presentation.expiresAt).toLocaleTimeString()}
+          </p>
+          {!snapshot.accessApproved ? (
+            <button
+              type="button"
+              className="btn btn--secondary"
+              data-testid="approve-access"
+              onClick={() => void approveAccess()}
+            >
+              Confirm possession (demo access step)
+            </button>
+          ) : (
+            <p className="child-label" data-testid="child-label">
+              Child: {snapshot.childLabel}
+            </p>
+          )}
+        </section>
+      ) : null}
+
+      {outcome && isTerminalNoQr(outcome) ? (
+        <section className="pass__contact">
+          <p className="hint">
+            Contact instructions: call the school office or the guardian who sent this link.
+            SMS delivery status is not identity verification.
+          </p>
+        </section>
+      ) : null}
+
+      {snapshot?.apiGaps?.length ? (
+        <details className="gaps" data-testid="api-gaps">
+          <summary>API surfaces & gaps (dev)</summary>
+          <ul>
+            {snapshot.apiGaps.map((g) => (
+              <li key={g}>{g}</li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
+
+      <footer className="pass__footer">
+        <p>Fictional — synthetic demo data. Not production. Not Enhanced/G1 ready. No real SMS.</p>
+        <p className="hint">
+          Simulated SMS link path. Referrer-Policy: no-referrer. Service workers forbidden on
+          token routes. Screenshot after expiry must not remain scannable.
+        </p>
+        {outcome === 'eligible' && outcomeCopy(outcome).showQr === false ? null : null}
+      </footer>
+    </main>
+  );
+}
