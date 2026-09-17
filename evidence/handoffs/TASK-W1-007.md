@@ -7,7 +7,7 @@ Author and reviewer:
 Author: RG Edge (Grok Bot executor). Reviewer: Coordinator / human review pending.
 
 Repository branch and commit:
-Branch: `task/W1-007-edge-durable-ingest` (local worktree `/workspace/rideguard-wt-edge`). No remotes/push. Implementation commit: `5a2577d1210f9b2fa3d36aaa72ff0127060c0657`. Evidence commit: `5e7e0c851e517ebd04c5c0c26f4fc4f063345e64`. Branch tip will be stamped after this fix commit.
+Branch: `task/W1-007-edge-durable-ingest` (local worktree `/workspace/rideguard-wt-edge`). No remotes/push. Implementation commit: `5a2577d1210f9b2fa3d36aaa72ff0127060c0657`. Evidence commit: `5e7e0c851e517ebd04c5c0c26f4fc4f063345e64`. Branch tip: `33e7ee3c6735231f60e3b5d1b66e1526e58219d3`.
 
 Specification and contract revisions read:
 - services/edge/DURABLE_EVENT_STORE.md (design note already on branch / main lineage)
