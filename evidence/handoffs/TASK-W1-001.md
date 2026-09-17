@@ -2,7 +2,7 @@
 
 Task ID and requirement IDs: **TASK-W1-001 / RG-006** (PRD-002, PRD-006; INV-01, INV-04–07 where exercised)
 Author and reviewer: RG Backend (implementer); reviewer: RG Coordinator
-Repository branch and commit: `task/W1-001-backend-persist` @ `1ec1475757bc4f43e25819d95cd8908ff77cde4f`
+Repository branch and commit: `task/W1-001-backend-persist` @ `8350963823d6e2f26bb711d3d6fdf69098aefe8a`
 Specification and contract revisions read: `docs/architecture/DECISIONS.md` (ADR-001–009), `packages/contracts/openapi/openapi.yaml`, `database/schema.sql`, `packages/domain`, specs 02–05 / 18 via source-package
 
 ## What is implemented
