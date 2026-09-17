@@ -7,7 +7,7 @@ import { DEMO_CLAIM_TOKENS } from '../api/seedIds';
  */
 export default function HomePage() {
   const demos: { token: string; label: string }[] = [
-    { token: DEMO_CLAIM_TOKENS.jordanLive, label: 'Eligible (synth-claim-jordan · live P2-010 mint)' },
+    { token: DEMO_CLAIM_TOKENS.jordanLive, label: 'Eligible (synth-claim-jordan · approve then live mint P2-012)' },
     { token: DEMO_CLAIM_TOKENS.active, label: 'Eligible (SYNTHETIC mock-only token)' },
     { token: DEMO_CLAIM_TOKENS.expired, label: 'Expired (mock)' },
     { token: DEMO_CLAIM_TOKENS.revoked, label: 'Revoked (mock)' },
@@ -26,8 +26,9 @@ export default function HomePage() {
         SMS. This local demo has no real SMS — open a sample path below.
       </p>
       <p>
-        Default <code>NEXT_PUBLIC_API_MODE=auto</code> prefers live P2-010 claim/mint APIs when
-        cloud-api is up. SYNTHETIC mock is an explicit fallback only (
+        Default <code>NEXT_PUBLIC_API_MODE=auto</code> prefers live claim APIs when cloud-api is
+        up. Resolve does not mint; confirm possession then mint (P2-012). SYNTHETIC mock is
+        an explicit fallback only (
         <code>synthetic</code> mode or offline).
       </p>
       <p>

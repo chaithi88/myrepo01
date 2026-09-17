@@ -29,6 +29,14 @@ export function DelegatePassView(props: { claimToken: string }) {
     !loading &&
     !isTerminalNoQr(outcome);
 
+  /** P2-012: approve-before-mint — show possession CTA when eligible but no live QR yet. */
+  const showApproveBeforeMint =
+    outcome === 'eligible' &&
+    !snapshot?.presentation &&
+    !snapshot?.accessApproved &&
+    !offline &&
+    !loading;
+
   const modeTitle =
     resolvedMode === 'cloud'
       ? 'Live cloud'
@@ -83,6 +91,23 @@ export function DelegatePassView(props: { claimToken: string }) {
         </section>
       ) : null}
 
+      {showApproveBeforeMint ? (
+        <section className="pass__approve" aria-label="Confirm possession">
+          <p className="hint">
+            Confirm possession to mint a short-lived live QR. Minting is blocked until this step
+            succeeds (P2-012).
+          </p>
+          <button
+            type="button"
+            className="btn btn--secondary"
+            data-testid="approve-access"
+            onClick={() => void approveAccess()}
+          >
+            Confirm possession (demo access step)
+          </button>
+        </section>
+      ) : null}
+
       {showQr && snapshot?.presentation ? (
         <section className="pass__qr" aria-label="Presentation QR">
           <QrDisplay
@@ -96,7 +121,11 @@ export function DelegatePassView(props: { claimToken: string }) {
               : ' (live cloud mint)'}
             {' · '}expires {new Date(snapshot.presentation.expiresAt).toLocaleTimeString()}
           </p>
-          {!snapshot.accessApproved ? (
+          {snapshot.accessApproved ? (
+            <p className="child-label" data-testid="child-label">
+              Child: {snapshot.childLabel}
+            </p>
+          ) : (
             <button
               type="button"
               className="btn btn--secondary"
@@ -105,10 +134,6 @@ export function DelegatePassView(props: { claimToken: string }) {
             >
               Confirm possession (demo access step)
             </button>
-          ) : (
-            <p className="child-label" data-testid="child-label">
-              Child: {snapshot.childLabel}
-            </p>
           )}
         </section>
       ) : null}

@@ -1,5 +1,5 @@
 /**
- * Live cloud-api claim/mint client (P2-010 / SEC-014).
+ * Live cloud-api claim/mint client (P2-010 / P2-012 / SEC-014).
  *
  * Public (opaque claim token is the credential — no staff Bearer):
  * - GET  /v1/claims/:claimToken
@@ -7,8 +7,11 @@
  * - POST /v1/claims/:claimToken/presentations
  * - POST /v1/claims/:claimToken/presentations/renew
  *
+ * P2-012 / PD-T4: mint and renew require prior approve-access on the server
+ * (else 403 ACCESS_NOT_APPROVED). Rate-limit may return 429 RATE_LIMITED.
+ *
+ * Client order: resolve = GET only (no mint). approveAccessStep = approve then mint.
  * Optional smoke (staff): POST /v1/qr-presentations/validate (validate ≠ consume).
- * Resolve returns presentation: null — eligible path mints immediately after resolve.
  * Does not call reserve-release / commit-consumption (Teacher P2-006).
  */
 
@@ -81,11 +84,36 @@ export function mapCloudSnapshot(dto: CloudSnapshotDto): DelegatePassSnapshot {
   };
 }
 
+function mapHttpError(status: number, json: CloudSnapshotDto): DelegateApiError {
+  const code = json.code ?? (status === 429 ? 'RATE_LIMITED' : 'HTTP_ERROR');
+  if (code === 'ACCESS_NOT_APPROVED') {
+    return new DelegateApiError(
+      403,
+      'ACCESS_NOT_APPROVED',
+      'Confirm possession before a live QR can be minted or renewed.',
+    );
+  }
+  if (code === 'RATE_LIMITED' || status === 429) {
+    return new DelegateApiError(
+      429,
+      'RATE_LIMITED',
+      'Too many attempts. Wait a moment and try again.',
+    );
+  }
+  return new DelegateApiError(
+    status,
+    code,
+    json.message ?? `Request failed (${status})`,
+  );
+}
+
 export class CloudClaimClient implements DelegatePassApi {
   readonly mode = 'cloud' as const;
 
-  /** Keep last live presentation so approve-access (null presentation) does not blank the QR. */
+  /** Live presentation minted this session only after approve (+ mint). */
   private readonly lastPresentation = new Map<string, PresentationPayload>();
+  /** Claim tokens that completed approve-access successfully this session. */
+  private readonly approvedThisSession = new Set<string>();
 
   constructor(private readonly config: DelegateApiConfig) {}
 
@@ -97,23 +125,28 @@ export class CloudClaimClient implements DelegatePassApi {
     return `/v1/claims/${encodeURIComponent(claimToken.trim())}${suffix}`;
   }
 
+  private key(claimToken: string): string {
+    return claimToken.trim();
+  }
+
   private rememberPresentation(
     claimToken: string,
     snap: DelegatePassSnapshot,
   ): DelegatePassSnapshot {
+    const k = this.key(claimToken);
     if (snap.presentation) {
-      this.lastPresentation.set(claimToken.trim(), snap.presentation);
+      this.lastPresentation.set(k, snap.presentation);
       return snap;
     }
-    const cached = this.lastPresentation.get(claimToken.trim());
-    if (cached && snap.outcome === 'eligible') {
+    const cached = this.lastPresentation.get(k);
+    if (cached && snap.outcome === 'eligible' && this.approvedThisSession.has(k)) {
       const exp = new Date(cached.expiresAt).getTime();
       if (exp > Date.now()) {
         return { ...snap, presentation: cached };
       }
     }
     if (snap.outcome !== 'eligible') {
-      this.lastPresentation.delete(claimToken.trim());
+      this.lastPresentation.delete(k);
     }
     return snap;
   }
@@ -170,11 +203,7 @@ export class CloudClaimClient implements DelegatePassApi {
     }
 
     if (!res.ok) {
-      throw new DelegateApiError(
-        res.status,
-        json.code ?? 'HTTP_ERROR',
-        json.message ?? res.statusText,
-      );
+      throw mapHttpError(res.status, json);
     }
     return { status: res.status, json };
   }
@@ -189,6 +218,10 @@ export class CloudClaimClient implements DelegatePassApi {
     return mapCloudSnapshot(json);
   }
 
+  /**
+   * POST mint or renew. Exported for live-smoke raw mint-without-approve checks
+   * via the same client methods (mint is private — use approveAccessStep / renew).
+   */
   private async mintPresentation(
     claimToken: string,
     previousOpaque: string | null,
@@ -208,13 +241,25 @@ export class CloudClaimClient implements DelegatePassApi {
   }
 
   /**
-   * Resolve claim then mint when eligible (GET never returns a presentation).
+   * Raw mint for evidence/smoke only — bypasses client approve gate so callers
+   * can assert server 403 ACCESS_NOT_APPROVED. Not used by UI.
+   */
+  async mintPresentationRaw(
+    claimToken: string,
+    signal?: AbortSignal,
+  ): Promise<DelegatePassSnapshot> {
+    return this.mintPresentation(claimToken, null, false, signal);
+  }
+
+  /**
+   * Resolve claim via GET only. Does NOT mint.
+   * Eligible → presentation null unless already minted this session after approve.
    */
   async resolveClaim(
     claimToken: string,
     signal?: AbortSignal,
   ): Promise<DelegatePassSnapshot> {
-    const trimmed = claimToken.trim();
+    const trimmed = this.key(claimToken);
     if (!trimmed) {
       return mapCloudSnapshot({ outcome: 'invalid', apiGaps: ['Empty claim token'] });
     }
@@ -222,38 +267,82 @@ export class CloudClaimClient implements DelegatePassApi {
     const resolved = await this.getClaim(trimmed, signal);
     if (resolved.outcome !== 'eligible') {
       this.lastPresentation.delete(trimmed);
-      return resolved;
+      this.approvedThisSession.delete(trimmed);
+      return { ...resolved, presentation: null };
     }
 
-    // Eligible: mint (or remint if prior cache expired)
+    // Server already has access_approved_at — remember for renew gating.
+    if (resolved.accessApproved) {
+      this.approvedThisSession.add(trimmed);
+    }
+
+    // Cached live QR only if minted this session AFTER approve (not on resolve).
     const cached = this.lastPresentation.get(trimmed);
-    if (cached && new Date(cached.expiresAt).getTime() > Date.now()) {
-      return { ...resolved, presentation: cached };
+    if (
+      cached &&
+      this.approvedThisSession.has(trimmed) &&
+      new Date(cached.expiresAt).getTime() > Date.now()
+    ) {
+      return {
+        ...resolved,
+        presentation: cached,
+        accessApproved: true,
+      };
     }
 
-    return this.mintPresentation(trimmed, null, false, signal);
+    return { ...resolved, presentation: null };
   }
 
+  /**
+   * Renew only after approve has succeeded this session (or server already
+   * has access_approved_at). On 403 ACCESS_NOT_APPROVED, clears session approve
+   * so UI can drive re-approve — does not silently fail.
+   */
   async renewPresentation(
     claimToken: string,
     previousOpaque: string | null,
     signal?: AbortSignal,
   ): Promise<DelegatePassSnapshot> {
-    return this.mintPresentation(claimToken, previousOpaque, true, signal);
+    const trimmed = this.key(claimToken);
+    try {
+      const snap = await this.mintPresentation(trimmed, previousOpaque, true, signal);
+      if (snap.accessApproved) {
+        this.approvedThisSession.add(trimmed);
+      }
+      return snap;
+    } catch (err) {
+      if (err instanceof DelegateApiError && err.code === 'ACCESS_NOT_APPROVED') {
+        this.approvedThisSession.delete(trimmed);
+        this.lastPresentation.delete(trimmed);
+      }
+      throw err;
+    }
   }
 
+  /**
+   * Possession step then mint: POST approve-access → POST presentations.
+   * Returns snapshot with live presentation (mockMint: false).
+   */
   async approveAccessStep(
     claimToken: string,
     signal?: AbortSignal,
   ): Promise<DelegatePassSnapshot> {
+    const trimmed = this.key(claimToken);
     const { json } = await this.requestJson(
       'POST',
-      this.claimPath(claimToken, '/approve-access'),
+      this.claimPath(trimmed, '/approve-access'),
       { signal },
     );
     const approved = mapCloudSnapshot(json);
-    // Server returns presentation: null — restore cached live QR when still eligible.
-    return this.rememberPresentation(claimToken, approved);
+    this.approvedThisSession.add(trimmed);
+
+    // Mint after approve (P2-012 gate). Server approve response has presentation: null.
+    const minted = await this.mintPresentation(trimmed, null, false, signal);
+    return {
+      ...minted,
+      accessApproved: true,
+      childLabel: minted.childLabel ?? approved.childLabel,
+    };
   }
 
   async validatePresentation(
@@ -281,13 +370,12 @@ export class CloudClaimClient implements DelegatePassApi {
       const message = err instanceof Error ? err.message : 'Network error';
       throw new DelegateApiError(0, 'OFFLINE', sanitizeErrorMessage(message));
     }
-    const json = (await res.json()) as ValidateQrResult & { message?: string };
+    const json = (await res.json()) as ValidateQrResult & {
+      message?: string;
+      code?: string;
+    };
     if (!res.ok) {
-      throw new DelegateApiError(
-        res.status,
-        'VALIDATE_FAILED',
-        json.message ?? res.statusText,
-      );
+      throw mapHttpError(res.status, json);
     }
     return json;
   }
