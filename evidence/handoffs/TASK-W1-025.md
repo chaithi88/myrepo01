@@ -2,7 +2,7 @@
 
 Task ID and requirement IDs: **TASK-W1-025** — remediate **SEC-006** (teacher-web next/postcss **high** advisories GHSA-6g55-p6wh-862q, GHSA-r28c-9q8g-f849; related GHSA-qx2v-qp2m-jg93, GHSA-fxqj-rqcc-2cmp). Advisory severity kept **high** until `npm audit` cleared (not downgraded).
 Author and reviewer: RG Teacher (implementer); reviewer: RG Security (independent re-audit / finding close), RG Coordinator
-Repository branch and commit: `task/W1-025-teacher-sec006-postcss` — implementation commit (see tip below); base `main` @ `b91d927`
+Repository branch and commit: `task/W1-025-teacher-sec006-postcss` — implementation `d3459dc17b497a4c6e63ff6c7d6ff5c7b0515045`; tip after stamp (branch HEAD); base `main` @ `b91d927`
 Specification and contract revisions read: `docs/security/findings.md` SEC-006, `docs/security/dependency-review.md`, W1-024 security re-check note (SEC-006 left open), Next.js 16 upgrade guide (async request APIs / Turbopack default), TASK-W1-018 handoff template
 
 ## Objective
