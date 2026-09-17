@@ -2,7 +2,7 @@
 
 Task ID and requirement IDs: **TASK-P2-003** (RG Design — Mobile-first Parent screen state matrices beyond Today); specs 09 + 01 (ParentView surfaces / PRD-006–010); builds on W1-005 Parent Today vocabulary + W1-013 components; closes deferred create-delegation wizard from W1-005  
 Author and reviewer: RG Design (author); RG Coordinator (integrator review)  
-Repository branch and commit: `task/P2-003-design-parent-matrices` (local worktree `/workspace/rideguard-wt-design-p2003`; no remote / D02). Base: main @ `076b7f8`. Implementation commit: _(stamped after commit)_  
+Repository branch and commit: `task/P2-003-design-parent-matrices` (local worktree `/workspace/rideguard-wt-design-p2003`; no remote / D02). Base: main @ `076b7f8`. Implementation commit: `36ced35cc68b833f9891c691790afdbbf297747d`  
 Specification and contract revisions read: docs/source-package specs 01, 09; docs/design `parentview-today.md`, `delegate-qr.md`, modes-and-roles, copy-and-privacy, a11y, tokens, README, parent-alert-banner; OPEN_DECISIONS **D07** referenced as unresolved — not claimed solved; D03 theme accepted (official raster logo)
 
 What is implemented:
