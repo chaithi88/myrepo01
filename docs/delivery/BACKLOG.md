@@ -43,6 +43,7 @@ Owners use roster names from `docs/source-package/agents/ROSTER.json`.
 | TASK-W1-021 | RCC SSE | **RG RCC** | `apps/rcc` | W1-017 | Adopt SSE + freshness | `evidence/handoffs/TASK-W1-021.md` — **integrated** |
 | TASK-W1-022 | Backend PG wire | **RG Backend** | `services/cloud-api` | W1-019 | PGlite/pg store swap | `evidence/handoffs/TASK-W1-022.md` — **queued** |
 | TASK-W1-024 | RCC vitest | **RG RCC** | `apps/rcc` | W1-020 | Safe vitest upgrade | `evidence/handoffs/TASK-W1-024.md` — **integrated @ 990c0d9** |
+| TASK-W1-025 | Teacher SEC-006 | **RG Teacher** | `apps/teacher-web` | W1-020/SEC-006 | Clear next/postcss high advisories | `evidence/handoffs/TASK-W1-025.md` — **assigned** |
 | TASK-W1-020 | Security TM | **RG Security** | `docs/security/` | RG-003 | Threat model + vuln review | `evidence/handoffs/TASK-W1-020.md` — **integrated (findings open)** |
 
 Integrator: **RG Coordinator**. Wave-1 implementation trio was W1-001..003; W1-004 is Design follow-on (docs-only). D02: stay local (user skipped remote-owner prompt).
