@@ -1,0 +1,168 @@
+import { useMemo, useState } from 'react';
+import { BatchCard } from './components/BatchCard.js';
+import { ActionChip } from './components/ActionChip.js';
+import { LiveHeader } from './components/LiveHeader.js';
+import { ScreenStateBanner } from './components/ScreenStateBanner.js';
+import { SignalPanel } from './components/SignalPanel.js';
+import { VisitCard } from './components/VisitCard.js';
+import { useLiveWorkspace } from './hooks/useLiveWorkspace.js';
+import type { LiveScreenState } from './lib/screenState.js';
+import { visitQueueable } from './lib/eligibility.js';
+
+export default function App() {
+  const live = useLiveWorkspace();
+  const [selectedVisitIds, setSelectedVisitIds] = useState<string[]>([]);
+
+  const queued = useMemo(() => live.visits.filter(visitQueueable), [live.visits]);
+  const enhanced = live.session?.mode === 'ENHANCED_SECURITY';
+  const muted = live.screenState === 'stale' || live.screenState === 'offline';
+
+  const toggleVisit = (id: string) => {
+    setSelectedVisitIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    );
+  };
+
+  return (
+    <div className="app" data-testid="rcc-live">
+      <LiveHeader
+        schoolName={live.schoolName}
+        session={live.session}
+        me={live.me}
+        healthOk={live.healthOk}
+        offline={live.offline}
+        modeChoice={live.modeChoice}
+        onModeChoice={live.setModeChoice}
+      />
+
+      <ScreenStateBanner
+        state={live.screenState}
+        detail={live.error}
+        onRefresh={() => void live.refresh()}
+      />
+
+      <div className="toolbar" style={{ padding: '0.75rem 1.25rem 0' }}>
+        <ActionChip
+          label="Open / start session"
+          primary
+          phase={live.action.label === 'open session' ? live.action.phase : 'idle'}
+          onClick={() => void live.openAndStartSession()}
+          disabled={live.offline || live.screenState === 'loading'}
+        />
+        <ActionChip
+          label="Queue Oak Family A visit"
+          phase={live.action.label === 'queue visit' ? live.action.phase : 'idle'}
+          onClick={() => void live.queueSyntheticVisit()}
+          disabled={!live.session || live.session.status !== 'active' || live.highImpactDisabled}
+          title={!live.session || live.session.status !== 'active' ? 'Start an active session first' : undefined}
+        />
+        <ActionChip
+          label="Create + lock batch"
+          phase={live.action.label === 'create+lock batch' ? live.action.phase : 'idle'}
+          onClick={() => void live.createAndLockBatch(selectedVisitIds)}
+          disabled={
+            live.highImpactDisabled || selectedVisitIds.length === 0 || !live.session
+          }
+          title={selectedVisitIds.length === 0 ? 'Select queued visit(s)' : undefined}
+        />
+        <ActionChip label="Refresh" onClick={() => void live.refresh()} />
+        <ActionChip
+          label="Demo denied (cross-school)"
+          onClick={() => void live.demoDenied()}
+        />
+        <label className="hint">
+          Force UI state:{' '}
+          <select
+            value={live.forced ?? ''}
+            onChange={(e) => {
+              const v = e.target.value as LiveScreenState | '';
+              live.setForced(v === '' ? null : v);
+            }}
+            aria-label="Force screen state for demo"
+          >
+            <option value="">(auto)</option>
+            <option value="normal">normal</option>
+            <option value="stale">stale</option>
+            <option value="error">error</option>
+            <option value="denied">denied</option>
+            <option value="offline">offline</option>
+            <option value="loading">loading</option>
+          </select>
+        </label>
+        {live.action.phase !== 'idle' ? (
+          <span className="hint">
+            Last action: {live.action.label} → {live.action.phase}
+            {live.action.detail ? ` (${live.action.detail})` : ''}
+          </span>
+        ) : null}
+      </div>
+
+      <main className={`live-body ${muted ? 'panel--muted' : ''}`}>
+        <section className={`panel ${muted ? 'panel--muted' : ''}`}>
+          <h2>Lane queue · {OAK_LANE}</h2>
+          {live.screenState === 'loading' ? (
+            <>
+              <div className="skeleton" aria-hidden />
+              <div className="skeleton" aria-hidden />
+              <span className="hint">Loading</span>
+            </>
+          ) : queued.length === 0 && live.visits.length === 0 ? (
+            <p className="hint">No visits yet. Queue a synthetic Oakridge visit after session start.</p>
+          ) : (
+            live.visits.map((v) => (
+              <VisitCard
+                key={v.visitId}
+                visit={v}
+                enhanced={enhanced}
+                selected={selectedVisitIds.includes(v.visitId)}
+                onToggle={() => toggleVisit(v.visitId)}
+              />
+            ))
+          )}
+        </section>
+
+        <section className={`panel ${muted ? 'panel--muted' : ''}`}>
+          <h2>Batches</h2>
+          {live.screenState === 'loading' ? (
+            <div className="skeleton" aria-hidden />
+          ) : live.batches.length === 0 ? (
+            <p className="hint">
+              No batches in this browser session. Create + lock from selected queued visits.
+              (No GET /v1/batches yet — membership kept in sessionStorage after create.)
+            </p>
+          ) : (
+            live.batches.map((b) => (
+              <BatchCard
+                key={b.batchId}
+                batch={b}
+                visits={live.visits}
+                dismissals={live.dismissals}
+                actionPhase={live.action.phase}
+                highImpactDisabled={live.highImpactDisabled}
+                onStage={() => {
+                  const students = live.visits
+                    .filter((v) => b.visitIds.includes(v.visitId))
+                    .flatMap((v) => v.studentIds);
+                  void live.stageBatch(b, students);
+                }}
+                onAuthorizeExit={() => void live.authorizeExit(b)}
+                onAdvanceDismissal={(d, visitId) =>
+                  void live.advanceDismissalToHandover(d, visitId)
+                }
+                onDemoStale={() => void live.demoStaleConflict(b)}
+              />
+            ))
+          )}
+
+          <SignalPanel
+            requested={live.signalRequested}
+            observed={live.signalObserved}
+            lastCommand={live.lastSignal}
+          />
+        </section>
+      </main>
+    </div>
+  );
+}
+
+const OAK_LANE = 'lane-1';

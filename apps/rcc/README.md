@@ -1,1 +1,58 @@
-# rcc\n\nScaffold only. Implementation begins after M0 review.\n
+# @rideguard/rcc — RideGuard Control Center (Live)
+
+M1 local Live workspace against real `@rideguard/cloud-api`. Synthetic Oakridge fixtures only.
+
+**Readiness:** simulated / implemented (local) — **not** production-ready.
+
+## Stack
+
+- Vite + React + TypeScript (strict)
+- `@rideguard/ui` tokens (`tokens.css`)
+- Direct HTTP to cloud-api (`http://127.0.0.1:4000`)
+
+## Seeded scenario (Oakridge)
+
+| Entity | ID |
+|--------|-----|
+| School | `22222222-2222-4222-8222-222222222201` Oakridge Elementary (synthetic) |
+| RCC operator | `33333333-3333-4333-8333-333333333301` |
+| Teacher | `33333333-3333-4333-8333-333333333302` |
+| Student Alice | `44444444-4444-4444-8444-444444444401` |
+| Vehicle | `66666666-6666-4666-8666-666666666601` TX SYN001 |
+| Lane | `lane-1` |
+
+Flow: open/start session → queue visit → create+lock batch → stage → (sim) handoff path → authorize-exit. Signal command is **proposed** only; UI shows requested vs observed separately.
+
+## Run
+
+```bash
+# terminal 1 — API
+cd /workspace/rideguard-wt-rcc
+npm install
+npm run build -w @rideguard/domain
+npm start -w @rideguard/cloud-api   # :4000
+
+# terminal 2 — RCC
+npm run build -w @rideguard/ui
+npm run dev -w @rideguard/rcc       # :5173
+```
+
+Env (optional): `VITE_CLOUD_API_URL`, `VITE_SCHOOL_ID`, `VITE_ACTOR_ID`.
+
+Demo six UI states: `?forceState=stale|error|denied|offline|loading|normal` or the Force UI state select.
+
+## Verify
+
+```bash
+npm run build -w @rideguard/rcc
+npm test -w @rideguard/rcc
+CLOUD_API_URL=http://127.0.0.1:4000 npm run smoke -w @rideguard/rcc
+```
+
+## Product boundaries
+
+- Standard + Enhanced Security modes only
+- No pickup-bay UI
+- Vehicle recognition ≠ authorized driver
+- Exit via API; UI does not write signal state
+- No stale release replay on refresh

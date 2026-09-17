@@ -1,0 +1,19 @@
+TASK-W1-008 / RG-008 — RCC Live vs real cloud-api
+Date: 2026-09-17 (America/Chicago)
+API: http://127.0.0.1:4000 (existing local instance; EADDRINUSE on restart attempt)
+School: Oakridge synthetic 22222222-2222-4222-8222-222222222201
+Actor RCC: 33333333-3333-4333-8333-333333333301
+
+Results:
+- build @rideguard/rcc: PASS
+- vitest (9 tests): PASS
+- smoke-live.mjs: PASS (session→visit→batch lock→stage→handoff→authorize-exit + conflict + denial + refresh)
+
+Gaps exercised in smoke:
+- VERSION_CONFLICT on stale lock
+- CROSS_SCHOOL 403 denial
+- signalCommand.state=proposed (observed not edge-acked)
+
+Hold API: not exposed by cloud-api — UI surfaces held/retained from dismissal/batch state only.
+SSE/realtime: not implemented — manual refresh.
+GET /v1/batches: missing — client keeps batch DTOs in sessionStorage after create.
