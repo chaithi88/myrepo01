@@ -2,7 +2,7 @@
 
 Task ID and requirement IDs: **TASK-W1-009 / RG-009** (PRD-002, PRD-006; TeacherView M1 Standard staging + handoff)
 Author and reviewer: RG Teacher (implementer); reviewer: RG Coordinator
-Repository branch and commit: `task/W1-009-teacher-staging-handoff` — tip `git rev-parse HEAD` after commit
+Repository branch and commit: `task/W1-009-teacher-staging-handoff` — tip `24f63196c4a6c786feac11c2f04e6cf463e3594b`
 Specification and contract revisions read: `AGENTS.md`, `docs/source-package/agents/07_Teacher.md`, `docs/source-package/specs/08_TeacherView_Two_Modes.md` (+ skim 03–05), `docs/design/modes-and-roles.md`, `docs/design/screens/teacher-classroom-staging.md`, `docs/design/screens/handoff-confirmation.md`, `packages/ui` tokens, `services/cloud-api` routes/auth/seed (`ids.ts`)
 
 ## What is implemented
