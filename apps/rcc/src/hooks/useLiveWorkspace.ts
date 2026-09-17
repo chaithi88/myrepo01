@@ -13,10 +13,7 @@ import type {
 } from '../api/types.js';
 import { forcedStateFromSearch, resolveScreenState, type LiveScreenState } from '../lib/screenState.js';
 
-const BATCH_STORAGE_KEY = 'rg-rcc-batches-v1';
-
 function todaySchoolDate(): string {
-  // America/Chicago local date for synthetic session
   const fmt = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/Chicago',
     year: 'numeric',
@@ -24,30 +21,6 @@ function todaySchoolDate(): string {
     day: '2-digit',
   });
   return fmt.format(new Date());
-}
-
-function loadStoredBatches(sessionId: string | null): BatchDto[] {
-  if (!sessionId || typeof sessionStorage === 'undefined') return [];
-  try {
-    const raw = sessionStorage.getItem(BATCH_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as Record<string, BatchDto[]>;
-    return parsed[sessionId] ?? [];
-  } catch {
-    return [];
-  }
-}
-
-function storeBatches(sessionId: string, batches: BatchDto[]) {
-  if (typeof sessionStorage === 'undefined') return;
-  try {
-    const raw = sessionStorage.getItem(BATCH_STORAGE_KEY);
-    const parsed = raw ? (JSON.parse(raw) as Record<string, BatchDto[]>) : {};
-    parsed[sessionId] = batches;
-    sessionStorage.setItem(BATCH_STORAGE_KEY, JSON.stringify(parsed));
-  } catch {
-    /* ignore quota */
-  }
 }
 
 export interface ActionStatus {
@@ -69,6 +42,7 @@ export function useLiveWorkspace() {
   const [visits, setVisits] = useState<VisitDto[]>([]);
   const [batches, setBatches] = useState<BatchDto[]>([]);
   const [dismissals, setDismissals] = useState<DismissalDto[]>([]);
+  const [snapshotEtag, setSnapshotEtag] = useState<string | null>(null);
   const [signalRequested, setSignalRequested] = useState<string | null>(null);
   const [signalObserved, setSignalObserved] = useState<string | null>(null);
   const [lastSignal, setLastSignal] = useState<SignalCommandDto | null>(null);
@@ -76,6 +50,7 @@ export function useLiveWorkspace() {
   const [modeChoice, setModeChoice] = useState<OperatingMode>('STANDARD');
   const [forced, setForced] = useState<LiveScreenState | null>(null);
   const hydrateGen = useRef(0);
+  const etagRef = useRef<string | null>(null);
 
   useEffect(() => {
     setForced(forcedStateFromSearch(window.location.search));
@@ -118,6 +93,25 @@ export function useLiveWorkspace() {
     setAction({ phase: 'failed', label: 'error' });
   }, []);
 
+  const applySnapshot = useCallback(
+    (snap: {
+      session: SessionDto;
+      visits: VisitDto[];
+      batches: BatchDto[];
+      dismissals: DismissalDto[];
+      etag: string;
+    }) => {
+      setSession(snap.session);
+      setVisits(snap.visits);
+      setBatches(snap.batches);
+      setDismissals(snap.dismissals);
+      setSnapshotEtag(snap.etag);
+      etagRef.current = snap.etag;
+    },
+    [],
+  );
+
+  /** Full hydrate: health + me + sessions; active session via snapshot (or empty). */
   const refresh = useCallback(async () => {
     const gen = ++hydrateGen.current;
     setLoading(true);
@@ -140,22 +134,28 @@ export function useLiveWorkspace() {
         sessions.find((s) => s.status === 'draft') ??
         sessions[0] ??
         null;
-      setSession(active);
 
       if (active) {
-        const [v, d] = await Promise.all([
-          client.listVisits(active.sessionId),
-          client.listDismissals(active.sessionId),
-        ]);
+        // Force full reconstruct (no If-None-Match) so Refresh always rebuilds committed state.
+        const snap = await client.getSessionSnapshot(active.sessionId, null);
         if (gen !== hydrateGen.current) return;
-        setVisits(v.visits);
-        setDismissals(d.dismissals);
-        const stored = loadStoredBatches(active.sessionId);
-        setBatches(stored);
+        if (snap) {
+          applySnapshot(snap);
+        } else {
+          setSession(active);
+          setVisits([]);
+          setBatches([]);
+          setDismissals([]);
+          setSnapshotEtag(null);
+          etagRef.current = null;
+        }
       } else {
+        setSession(null);
         setVisits([]);
         setDismissals([]);
         setBatches([]);
+        setSnapshotEtag(null);
+        etagRef.current = null;
       }
       setStale(false);
       setSignalObserved(null);
@@ -165,16 +165,47 @@ export function useLiveWorkspace() {
     } finally {
       if (gen === hydrateGen.current) setLoading(false);
     }
-  }, [applyError, client]);
+  }, [applyError, applySnapshot, client]);
+
+  /** Soft poll: If-None-Match; 304 keeps local; 200 with new etag marks stale (do not auto-apply). */
+  const pollSnapshot = useCallback(async () => {
+    const sid = session?.sessionId;
+    if (!sid || loading || offline) return;
+    try {
+      const snap = await client.getSessionSnapshot(sid, etagRef.current);
+      if (snap === null) {
+        // 304 — view still current
+        return;
+      }
+      if (etagRef.current && snap.etag !== etagRef.current) {
+        setStale(true);
+        setError(
+          'View may be out of date (snapshot etag changed). Refresh before high-impact commits.',
+        );
+        // Keep last-known cards visible until Refresh reconstructs committed state.
+        return;
+      }
+      // First etag capture (e.g. after open) without prior local tag
+      applySnapshot(snap);
+    } catch (err) {
+      if (err instanceof CloudApiError && (err.code === 'OFFLINE' || err.isDenied)) {
+        applyError(err);
+      }
+    }
+  }, [applyError, applySnapshot, client, loading, offline, session?.sessionId]);
 
   useEffect(() => {
     void refresh();
   }, [refresh]);
 
-  const updateBatches = useCallback((sessionId: string, next: BatchDto[]) => {
-    setBatches(next);
-    storeBatches(sessionId, next);
-  }, []);
+  // Poll snapshot every 8s for etag / stale detection (SSE deferred).
+  useEffect(() => {
+    if (!session?.sessionId) return;
+    const id = window.setInterval(() => {
+      void pollSnapshot();
+    }, 8000);
+    return () => window.clearInterval(id);
+  }, [pollSnapshot, session?.sessionId]);
 
   const runAction = useCallback(
     async (label: string, fn: () => Promise<void>) => {
@@ -190,6 +221,14 @@ export function useLiveWorkspace() {
     [applyError],
   );
 
+  const reloadSessionLists = useCallback(
+    async (sessionId: string) => {
+      const snap = await client.getSessionSnapshot(sessionId, null);
+      if (snap) applySnapshot(snap);
+    },
+    [applySnapshot, client],
+  );
+
   const openAndStartSession = useCallback(async () => {
     await runAction('open session', async () => {
       const created = await client.createSession({
@@ -200,10 +239,14 @@ export function useLiveWorkspace() {
       });
       const started = await client.startSession(created.sessionId, created.version);
       setSession(started);
-      updateBatches(started.sessionId, []);
+      setBatches([]);
+      setVisits([]);
+      setDismissals([]);
+      setSnapshotEtag(null);
+      etagRef.current = null;
       await refresh();
     });
-  }, [client, modeChoice, refresh, runAction, updateBatches]);
+  }, [client, modeChoice, refresh, runAction]);
 
   const queueSyntheticVisit = useCallback(async () => {
     if (!session) return;
@@ -215,12 +258,9 @@ export function useLiveWorkspace() {
         studentIds: [OAKRIDGE.studentAlice],
         queueImmediately: true,
       });
-      const v = await client.listVisits(session.sessionId);
-      setVisits(v.visits);
-      const d = await client.listDismissals(session.sessionId);
-      setDismissals(d.dismissals);
+      await reloadSessionLists(session.sessionId);
     });
-  }, [client, runAction, session]);
+  }, [client, reloadSessionLists, runAction, session]);
 
   const createAndLockBatch = useCallback(
     async (visitIds: string[]) => {
@@ -231,34 +271,72 @@ export function useLiveWorkspace() {
           laneId: OAKRIDGE.laneId,
           visitIds,
         });
-        const locked = await client.lockBatch(batch.batchId, {
+        await client.lockBatch(batch.batchId, {
           expectedVersion: batch.version,
           physicalOrderConfirmed: true,
         });
-        const next = [...batches.filter((b) => b.batchId !== locked.batchId), locked];
-        updateBatches(session.sessionId, next);
-        const v = await client.listVisits(session.sessionId);
-        setVisits(v.visits);
+        await reloadSessionLists(session.sessionId);
       });
     },
-    [batches, client, highImpactDisabled, runAction, session, updateBatches],
+    [client, highImpactDisabled, reloadSessionLists, runAction, session],
   );
 
   const stageBatch = useCallback(
     async (batch: BatchDto, studentIds: string[]) => {
       if (!session || highImpactDisabled) return;
       await runAction('stage batch', async () => {
-        const res = await client.stageBatch(batch.batchId, {
+        await client.stageBatch(batch.batchId, {
           expectedVersion: batch.version,
           studentIds,
         });
-        const next = batches.map((b) => (b.batchId === res.batch.batchId ? res.batch : b));
-        updateBatches(session.sessionId, next);
-        const d = await client.listDismissals(session.sessionId);
-        setDismissals(d.dismissals);
+        await reloadSessionLists(session.sessionId);
       });
     },
-    [batches, client, highImpactDisabled, runAction, session, updateBatches],
+    [client, highImpactDisabled, reloadSessionLists, runAction, session],
+  );
+
+  const holdBatch = useCallback(
+    async (batch: BatchDto, reason?: string) => {
+      if (!session || highImpactDisabled) return;
+      await runAction('hold batch', async () => {
+        await client.holdBatch(batch.batchId, {
+          expectedVersion: batch.version,
+          reason: reason ?? 'RCC operator hold',
+        });
+        await reloadSessionLists(session.sessionId);
+      });
+    },
+    [client, highImpactDisabled, reloadSessionLists, runAction, session],
+  );
+
+  const holdDismissal = useCallback(
+    async (dismissal: DismissalDto, reason?: string) => {
+      if (!session || highImpactDisabled) return;
+      await runAction('hold student', async () => {
+        await client.holdDismissal(dismissal.dismissalId, {
+          expectedVersion: dismissal.version,
+          reason: reason ?? 'RCC operator hold',
+        });
+        await reloadSessionLists(session.sessionId);
+      });
+    },
+    [client, highImpactDisabled, reloadSessionLists, runAction, session],
+  );
+
+  const retainDismissal = useCallback(
+    async (dismissal: DismissalDto) => {
+      if (!session || highImpactDisabled) return;
+      await runAction('retain student', async () => {
+        await client.retainDismissal(dismissal.dismissalId, {
+          expectedVersion: dismissal.version,
+          reason: 'RCC retain — not collected via lane',
+          responsibleStaffId: OAKRIDGE.actorRcc,
+          safeDisposition: 'office_supervised',
+        });
+        await reloadSessionLists(session.sessionId);
+      });
+    },
+    [client, highImpactDisabled, reloadSessionLists, runAction, session],
   );
 
   const advanceDismissalToHandover = useCallback(
@@ -285,11 +363,10 @@ export function useLiveWorkspace() {
           });
         }
         if (!session) return;
-        const list = await client.listDismissals(session.sessionId);
-        setDismissals(list.dismissals);
+        await reloadSessionLists(session.sessionId);
       });
     },
-    [client, highImpactDisabled, runAction, session],
+    [client, highImpactDisabled, reloadSessionLists, runAction, session],
   );
 
   const authorizeExit = useCallback(
@@ -297,19 +374,18 @@ export function useLiveWorkspace() {
       if (!session || highImpactDisabled) return;
       await runAction('authorize exit', async () => {
         setSignalRequested('authorize_exit / exit_authorized');
-        // UI never writes observed signal — only shows API proposed command + local observed placeholder
         const res = await client.authorizeExit(batch.batchId, {
           expectedVersion: batch.version,
           staffMovementConfirmation: true,
         });
-        const next = batches.map((b) => (b.batchId === res.batch.batchId ? res.batch : b));
-        updateBatches(session.sessionId, next);
         setLastSignal(res.signalCommand);
-        // Observed remains unknown until edge feedback; show mismatch vs requested intentionally
-        setSignalObserved(res.signalCommand.state === 'observed' ? 'exit_authorized' : 'unknown (no edge ack)');
+        setSignalObserved(
+          res.signalCommand.state === 'observed' ? 'exit_authorized' : 'unknown (no edge ack)',
+        );
+        await reloadSessionLists(session.sessionId);
       });
     },
-    [batches, client, highImpactDisabled, runAction, session, updateBatches],
+    [client, highImpactDisabled, reloadSessionLists, runAction, session],
   );
 
   /** Demo: force stale by attempting mutation with wrong expectedVersion */
@@ -330,7 +406,7 @@ export function useLiveWorkspace() {
       const bad = new CloudApiClient({
         baseUrl: client.baseUrl,
         actorId: OAKRIDGE.actorRcc,
-        schoolId: '22222222-2222-4222-8222-222222222202', // Pine — cross-school
+        schoolId: '22222222-2222-4222-8222-222222222202',
       });
       await bad.me();
     });
@@ -352,6 +428,7 @@ export function useLiveWorkspace() {
     visits,
     batches,
     dismissals,
+    snapshotEtag,
     signalRequested,
     signalObserved,
     lastSignal,
@@ -360,10 +437,14 @@ export function useLiveWorkspace() {
     setModeChoice,
     highImpactDisabled,
     refresh,
+    pollSnapshot,
     openAndStartSession,
     queueSyntheticVisit,
     createAndLockBatch,
     stageBatch,
+    holdBatch,
+    holdDismissal,
+    retainDismissal,
     advanceDismissalToHandover,
     authorizeExit,
     demoStaleConflict,

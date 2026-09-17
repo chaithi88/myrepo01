@@ -6,6 +6,7 @@ import type {
   MeResponse,
   OperatingMode,
   SessionDto,
+  SessionSnapshotDto,
   StageBatchResponse,
   VisitDto,
 } from './types.js';
@@ -32,6 +33,10 @@ export class CloudApiError extends Error {
   get isDenied(): boolean {
     return this.status === 401 || this.status === 403 || this.code.includes('DENIED');
   }
+
+  get isNotModified(): boolean {
+    return this.status === 304;
+  }
 }
 
 export interface CloudApiConfig {
@@ -51,34 +56,52 @@ export class CloudApiClient {
     return this.config.baseUrl.replace(/\/$/, '');
   }
 
-  private headers(idempotencyKey?: string): HeadersInit {
+  private headers(opts?: {
+    idempotencyKey?: string;
+    ifNoneMatch?: string;
+  }): HeadersInit {
     const h: Record<string, string> = {
       Authorization: `Bearer ${this.config.actorId}`,
       'X-School-Id': this.config.schoolId,
       Accept: 'application/json',
       'Content-Type': 'application/json',
     };
-    if (idempotencyKey) h['Idempotency-Key'] = idempotencyKey;
+    if (opts?.idempotencyKey) h['Idempotency-Key'] = opts.idempotencyKey;
+    if (opts?.ifNoneMatch) h['If-None-Match'] = opts.ifNoneMatch;
     return h;
   }
 
   async request<T>(
     method: string,
     path: string,
-    opts?: { body?: unknown; idempotencyKey?: string; signal?: AbortSignal },
+    opts?: {
+      body?: unknown;
+      idempotencyKey?: string;
+      ifNoneMatch?: string;
+      signal?: AbortSignal;
+      /** When true, 304 returns null instead of throwing. */
+      allowNotModified?: boolean;
+    },
   ): Promise<T> {
     const url = `${this.baseUrl}${path}`;
     let res: Response;
     try {
       res = await fetch(url, {
         method,
-        headers: this.headers(opts?.idempotencyKey),
+        headers: this.headers({
+          idempotencyKey: opts?.idempotencyKey,
+          ifNoneMatch: opts?.ifNoneMatch,
+        }),
         body: opts?.body !== undefined ? JSON.stringify(opts.body) : undefined,
         signal: opts?.signal,
       });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Network error';
       throw new CloudApiError(0, { code: 'OFFLINE', message }, message);
+    }
+
+    if (res.status === 304 && opts?.allowNotModified) {
+      return null as T;
     }
 
     const text = await res.text();
@@ -145,6 +168,10 @@ export class CloudApiClient {
     });
   }
 
+  listBatches(sessionId: string): Promise<{ batches: BatchDto[] }> {
+    return this.request('GET', `/v1/batches?sessionId=${encodeURIComponent(sessionId)}`);
+  }
+
   createBatch(body: {
     sessionId: string;
     laneId: string;
@@ -186,6 +213,16 @@ export class CloudApiClient {
     });
   }
 
+  holdBatch(
+    batchId: string,
+    body: { expectedVersion: number; reason?: string },
+  ): Promise<BatchDto> {
+    return this.request('POST', `/v1/batches/${batchId}/hold`, {
+      body,
+      idempotencyKey: newIdempotencyKey('batch-hold'),
+    });
+  }
+
   listDismissals(sessionId: string): Promise<{ dismissals: DismissalDto[] }> {
     return this.request('GET', `/v1/dismissals?sessionId=${encodeURIComponent(sessionId)}`);
   }
@@ -222,6 +259,49 @@ export class CloudApiClient {
       body,
       idempotencyKey: newIdempotencyKey('dismissal-physical'),
     });
+  }
+
+  holdDismissal(
+    dismissalId: string,
+    body: { expectedVersion: number; reason?: string },
+  ): Promise<DismissalDto> {
+    return this.request('POST', `/v1/dismissals/${dismissalId}/hold`, {
+      body,
+      idempotencyKey: newIdempotencyKey('dismissal-hold'),
+    });
+  }
+
+  retainDismissal(
+    dismissalId: string,
+    body: {
+      expectedVersion: number;
+      reason: string;
+      responsibleStaffId: string;
+      safeDisposition: string;
+    },
+  ): Promise<DismissalDto> {
+    return this.request('POST', `/v1/dismissals/${dismissalId}/retain`, {
+      body,
+      idempotencyKey: newIdempotencyKey('dismissal-retain'),
+    });
+  }
+
+  /**
+   * Poll aggregate. Sends If-None-Match when etag provided.
+   * Returns null on 304 (not modified).
+   */
+  async getSessionSnapshot(
+    sessionId: string,
+    etag?: string | null,
+  ): Promise<SessionSnapshotDto | null> {
+    return this.request<SessionSnapshotDto | null>(
+      'GET',
+      `/v1/sessions/${encodeURIComponent(sessionId)}/snapshot`,
+      {
+        ifNoneMatch: etag ?? undefined,
+        allowNotModified: true,
+      },
+    );
   }
 }
 

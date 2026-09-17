@@ -13,11 +13,21 @@ export function LiveHeader(props: {
   const modeLabel = mode === 'ENHANCED_SECURITY' ? 'Enhanced Security Mode' : 'Standard Mode';
   const modeClass = mode === 'ENHANCED_SECURITY' ? 'badge--enhanced' : 'badge--standard';
   const connOk = props.healthOk && !props.offline;
+  const sessionActive = props.session?.status === 'active';
 
   return (
     <header className="live-header" data-testid="live-header">
+      <a className="live-header__brand" href="/" aria-label="RideGuard Kit home">
+        <img
+          className="live-header__logo"
+          src="/rideguard-kit-logo.png"
+          alt="RideGuard Kit"
+          width={160}
+          height={40}
+        />
+      </a>
       <div className="live-header__meta">
-        <strong>{props.schoolName}</strong>
+        <strong className="live-header__school">{props.schoolName}</strong>
         <span>
           Session {props.session?.schoolDate ?? '—'} · {props.session?.status ?? 'none'}
           {props.session ? ` · v${props.session.version}` : ''}
@@ -25,13 +35,20 @@ export function LiveHeader(props: {
         <span className={`badge ${modeClass}`} title="Pinned operating mode (not a role)">
           {modeLabel}
         </span>
+        {sessionActive ? (
+          <span className="badge badge--active" title="Session ACTIVE">
+            ACTIVE
+          </span>
+        ) : null}
         <span className={`badge ${connOk ? 'badge--ok' : 'badge--bad'}`}>
           {connOk ? 'Cloud healthy' : 'Cloud unavailable'}
         </span>
-        <span className="hint">Operator: {props.me?.displayName ?? '…'}</span>
+        <span className="hint live-header__operator">
+          Operator: {props.me?.displayName ?? '…'}
+        </span>
       </div>
       {!props.session || props.session.status === 'draft' ? (
-        <label className="hint">
+        <label className="hint live-header__mode">
           Mode for new session:{' '}
           <select
             value={props.modeChoice}

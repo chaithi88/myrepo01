@@ -1,0 +1,70 @@
+=== 2026-09-17T13:46:20Z W1-015 RCC polish verification ===
+branch: task/W1-015-rcc-polish
+
+=== npm run build -w @rideguard/rcc ===
+
+> @rideguard/rcc@0.1.0 build
+> tsc -p tsconfig.json --noEmit && vite build
+
+vite v6.4.3 building for production...
+transforming...
+✓ 40 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.42 kB │ gzip:  0.28 kB
+dist/assets/index-DWulcKQ1.css    8.78 kB │ gzip:  2.10 kB
+dist/assets/index-DEQTBzd5.js   250.34 kB │ gzip: 77.34 kB
+✓ built in 999ms
+
+=== npm test -w @rideguard/rcc ===
+
+> @rideguard/rcc@0.1.0 test
+> vitest run
+
+
+ RUN  v3.2.7 /workspace/rideguard-wt-rcc/apps/rcc
+
+ ✓ src/lib/screenState.test.ts (3 tests) 3ms
+ ✓ src/lib/eligibility.test.ts (5 tests) 4ms
+ ✓ src/api/client.test.ts (6 tests) 13ms
+
+ Test Files  3 passed (3)
+      Tests  14 passed (14)
+   Start at  13:46:24
+   Duration  799ms (transform 204ms, setup 0ms, collect 251ms, tests 20ms, environment 1.18s, prepare 209ms)
+
+
+=== npm run smoke -w @rideguard/rcc ===
+
+> @rideguard/rcc@0.1.0 smoke
+> node scripts/smoke-live.mjs
+
+smoke-live (W1-015) against http://127.0.0.1:4000
+PASS GET /health — {"ok":true,"service":"cloud-api","persistence":"sqlite"}
+PASS GET /v1/me Oak RCC — Oak RCC Operator
+PASS cross-school denial — status=403
+PASS POST /v1/sessions — status=201
+PASS POST start session
+PASS POST visit queued — f0b2eee8-48da-43c5-8f4f-daf7651d8d7d
+PASS POST batch create
+PASS POST batch lock
+PASS GET /v1/batches?sessionId= — count=1
+PASS GET snapshot — etag="s:64f9da55-8023-47c3-ab…
+PASS snapshot If-None-Match → 304 — status=304
+PASS stale version conflict — VERSION_CONFLICT
+PASS POST stage
+PASS POST dismissal hold — held
+PASS POST visit2 (Bob) — c5b61ebe-d356-40c6-a27b-c8ef6b9b0121
+PASS batch2 lock
+PASS POST batch hold — held
+PASS POST exit-path session — status=201
+PASS start exit-path session
+PASS exit-path stage — staging
+PASS ack staging (teacher) — staging_acknowledged
+PASS mark ready — ready_for_pickup
+PASS handoff authorize
+PASS physical handoff
+PASS authorize-exit (simulated signal proposed) — 65bd29c1-ba56-431b-9804-3bdd32bee191
+PASS snapshot after holds includes batches — batches=2 dismissals=2
+
+SMOKE PASSED

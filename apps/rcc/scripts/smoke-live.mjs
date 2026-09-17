@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * TASK-W1-008 smoke: drive real cloud-api Oakridge happy path + conflict + denial.
+ * TASK-W1-015 smoke: drive real cloud-api Oakridge path + W1-012 hold/batches/snapshot.
  * Synthetic IDs only. Does not start a browser.
  */
 import { randomUUID } from 'node:crypto';
@@ -11,6 +11,7 @@ const ACTOR = '33333333-3333-4333-8333-333333333301';
 const TEACHER = '33333333-3333-4333-8333-333333333302';
 const VEHICLE = '66666666-6666-4666-8666-666666666601';
 const ALICE = '44444444-4444-4444-8444-444444444401';
+const BOB = '44444444-4444-4444-8444-444444444402';
 
 const results = [];
 
@@ -20,7 +21,7 @@ function log(step, ok, detail) {
   console.log(line);
 }
 
-async function api(method, path, { actor = ACTOR, idem, body } = {}) {
+async function api(method, path, { actor = ACTOR, idem, body, ifNoneMatch } = {}) {
   const headers = {
     Authorization: `Bearer ${actor}`,
     'X-School-Id': SCHOOL,
@@ -28,6 +29,7 @@ async function api(method, path, { actor = ACTOR, idem, body } = {}) {
     'Content-Type': 'application/json',
   };
   if (idem) headers['Idempotency-Key'] = idem;
+  if (ifNoneMatch) headers['If-None-Match'] = ifNoneMatch;
   const res = await fetch(`${BASE}${path}`, {
     method,
     headers,
@@ -40,7 +42,7 @@ async function api(method, path, { actor = ACTOR, idem, body } = {}) {
   } catch {
     json = { raw: text };
   }
-  return { status: res.status, json, text };
+  return { status: res.status, json, text, etag: res.headers.get('etag') };
 }
 
 function schoolDate() {
@@ -53,7 +55,7 @@ function schoolDate() {
 }
 
 async function main() {
-  console.log(`smoke-live against ${BASE}`);
+  console.log(`smoke-live (W1-015) against ${BASE}`);
   const health = await api('GET', '/health');
   log('GET /health', health.status === 200 && health.json?.ok === true, JSON.stringify(health.json));
 
@@ -116,6 +118,30 @@ async function main() {
   });
   log('POST batch lock', lock.status === 200 && lock.json?.state === 'locked');
 
+  const listBatches = await api('GET', `/v1/batches?sessionId=${sessionId}`);
+  log(
+    'GET /v1/batches?sessionId=',
+    listBatches.status === 200 &&
+      Array.isArray(listBatches.json?.batches) &&
+      listBatches.json.batches.some((b) => b.batchId === batchId),
+    `count=${listBatches.json?.batches?.length}`,
+  );
+
+  const snap1 = await api('GET', `/v1/sessions/${sessionId}/snapshot`);
+  log(
+    'GET snapshot',
+    snap1.status === 200 &&
+      snap1.json?.etag &&
+      snap1.json?.batches?.length >= 1 &&
+      snap1.etag === snap1.json.etag,
+    `etag=${snap1.json?.etag?.slice(0, 24)}…`,
+  );
+
+  const snap304 = await api('GET', `/v1/sessions/${sessionId}/snapshot`, {
+    ifNoneMatch: snap1.json.etag,
+  });
+  log('snapshot If-None-Match → 304', snap304.status === 304, `status=${snap304.status}`);
+
   const stale = await api('POST', `/v1/batches/${batchId}/lock`, {
     idem: `smoke-stale-${randomUUID()}`,
     body: { expectedVersion: 0, physicalOrderConfirmed: true },
@@ -130,40 +156,133 @@ async function main() {
   const dismissal = stage.json.dismissals[0];
   let d = dismissal;
 
-  const ack = await api('POST', `/v1/dismissals/${d.dismissalId}/acknowledge-staging`, {
+  // Hold student (W1-012) then continue path on a second visit for exit happy-path
+  const holdStudent = await api('POST', `/v1/dismissals/${d.dismissalId}/hold`, {
+    idem: `smoke-hold-d-${randomUUID()}`,
+    body: { expectedVersion: d.version, reason: 'smoke hold' },
+  });
+  log(
+    'POST dismissal hold',
+    holdStudent.status === 200 && holdStudent.json?.state === 'held',
+    holdStudent.json?.state,
+  );
+
+  // Second visit+batch for authorize-exit happy path (Alice held on first)
+  const visit2 = await api('POST', '/v1/visits', {
+    idem: `smoke-visit2-${randomUUID()}`,
+    body: {
+      sessionId,
+      laneId: 'lane-1',
+      vehicleId: VEHICLE,
+      studentIds: [BOB],
+      queueImmediately: true,
+    },
+  });
+  log('POST visit2 (Bob)', visit2.status === 201, visit2.json?.visitId);
+  const visit2Id = visit2.json.visitId;
+
+  const batch2 = await api('POST', '/v1/batches', {
+    idem: `smoke-batch2-${randomUUID()}`,
+    body: { sessionId, laneId: 'lane-1', visitIds: [visit2Id] },
+  });
+  const lock2 = await api('POST', `/v1/batches/${batch2.json.batchId}/lock`, {
+    idem: `smoke-lock2-${randomUUID()}`,
+    body: { expectedVersion: batch2.json.version, physicalOrderConfirmed: true },
+  });
+  log('batch2 lock', lock2.status === 200 && lock2.json?.state === 'locked');
+
+  const holdBatch = await api('POST', `/v1/batches/${batch2.json.batchId}/hold`, {
+    idem: `smoke-hold-b-${randomUUID()}`,
+    body: { expectedVersion: lock2.json.version, reason: 'smoke batch hold' },
+  });
+  log(
+    'POST batch hold',
+    holdBatch.status === 200 && holdBatch.json?.state === 'held',
+    holdBatch.json?.state,
+  );
+
+  // Separate synthetic-dated session for full handoff + authorize-exit path
+  const createB = await api('POST', '/v1/sessions', {
+    idem: `smoke-sessB-${randomUUID()}`,
+    body: {
+      schoolId: SCHOOL,
+      schoolDate: '2099-01-03',
+      mode: 'STANDARD',
+      policyRevision: 1,
+    },
+  });
+  log('POST exit-path session', createB.status === 201, `status=${createB.status}`);
+  if (createB.status !== 201) {
+    console.error(createB.text);
+    process.exit(1);
+  }
+  const sessionB = createB.json;
+
+  const startB = await api('POST', `/v1/sessions/${sessionB.sessionId}/start`, {
+    idem: `smoke-startB-${randomUUID()}`,
+    body: { expectedVersion: sessionB.version },
+  });
+  log('start exit-path session', startB.status === 200);
+
+  const visitB = await api('POST', '/v1/visits', {
+    idem: `smoke-visitB-${randomUUID()}`,
+    body: {
+      sessionId: sessionB.sessionId,
+      laneId: 'lane-1',
+      vehicleId: VEHICLE,
+      studentIds: [ALICE],
+      queueImmediately: true,
+    },
+  });
+  const batchB = await api('POST', '/v1/batches', {
+    idem: `smoke-batchB-${randomUUID()}`,
+    body: { sessionId: sessionB.sessionId, laneId: 'lane-1', visitIds: [visitB.json.visitId] },
+  });
+  const lockB = await api('POST', `/v1/batches/${batchB.json.batchId}/lock`, {
+    idem: `smoke-lockB-${randomUUID()}`,
+    body: { expectedVersion: batchB.json.version, physicalOrderConfirmed: true },
+  });
+  const stageB = await api('POST', `/v1/batches/${batchB.json.batchId}/stage`, {
+    idem: `smoke-stageB-${randomUUID()}`,
+    body: { expectedVersion: lockB.json.version, studentIds: [ALICE] },
+  });
+  log('exit-path stage', stageB.status === 200, stageB.json?.batch?.state);
+  let dB = stageB.json.dismissals[0];
+
+  const ack = await api('POST', `/v1/dismissals/${dB.dismissalId}/acknowledge-staging`, {
     actor: TEACHER,
     idem: `smoke-ack-${randomUUID()}`,
-    body: { expectedVersion: d.version },
+    body: { expectedVersion: dB.version },
   });
   log('ack staging (teacher)', ack.status === 200, ack.json?.state);
-  d = ack.json;
+  dB = ack.json;
 
-  const ready = await api('POST', `/v1/dismissals/${d.dismissalId}/ready`, {
+  const ready = await api('POST', `/v1/dismissals/${dB.dismissalId}/ready`, {
     actor: TEACHER,
     idem: `smoke-ready-${randomUUID()}`,
-    body: { expectedVersion: d.version },
+    body: { expectedVersion: dB.version },
   });
   log('mark ready', ready.status === 200, ready.json?.state);
-  d = ready.json;
+  dB = ready.json;
 
-  const handoff = await api('POST', `/v1/dismissals/${d.dismissalId}/handoff`, {
+  const handoff = await api('POST', `/v1/dismissals/${dB.dismissalId}/handoff`, {
     actor: TEACHER,
     idem: `smoke-handoff-${randomUUID()}`,
-    body: { expectedVersion: d.version, visitId },
+    body: { expectedVersion: dB.version, visitId: visitB.json.visitId },
   });
   log('handoff authorize', handoff.status === 200 && Boolean(handoff.json?.releaseCommitId));
-  d = handoff.json;
+  dB = handoff.json;
 
-  const phys = await api('POST', `/v1/dismissals/${d.dismissalId}/confirm-physical-handoff`, {
+  const phys = await api('POST', `/v1/dismissals/${dB.dismissalId}/confirm-physical-handoff`, {
     actor: TEACHER,
     idem: `smoke-phys-${randomUUID()}`,
-    body: { expectedVersion: d.version, releaseCommitId: d.releaseCommitId },
+    body: { expectedVersion: dB.version, releaseCommitId: dB.releaseCommitId },
   });
   log('physical handoff', phys.status === 200 && phys.json?.state === 'handed_over');
 
-  const exit = await api('POST', `/v1/batches/${batchId}/authorize-exit`, {
+  const exit = await api('POST', `/v1/batches/${batchB.json.batchId}/authorize-exit`, {
     idem: `smoke-exit-${randomUUID()}`,
-    body: { expectedVersion: stage.json.batch.version, staffMovementConfirmation: true },
+    body: { expectedVersion: stageB.json.batch.version, staffMovementConfirmation: true },
   });
   log(
     'authorize-exit (simulated signal proposed)',
@@ -173,12 +292,11 @@ async function main() {
     exit.json?.signalCommand?.commandId,
   );
 
-  const listV = await api('GET', `/v1/visits?sessionId=${sessionId}`);
-  const listD = await api('GET', `/v1/dismissals?sessionId=${sessionId}`);
+  const snap2 = await api('GET', `/v1/sessions/${sessionId}/snapshot`);
   log(
-    'refresh reconstructs visits+dismissals',
-    listV.status === 200 && listD.status === 200 && listD.json.dismissals.length >= 1,
-    `visits=${listV.json.visits.length} dismissals=${listD.json.dismissals.length}`,
+    'snapshot after holds includes batches',
+    snap2.status === 200 && snap2.json?.batches?.length >= 1,
+    `batches=${snap2.json?.batches?.length} dismissals=${snap2.json?.dismissals?.length}`,
   );
 
   const failed = results.some((r) => r.startsWith('FAIL'));

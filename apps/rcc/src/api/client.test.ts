@@ -75,4 +75,73 @@ describe('CloudApiClient', () => {
       expect((err as CloudApiError).isConflict).toBe(true);
     }
   });
+
+  it('listBatches GETs sessionId query', async () => {
+    let calledUrl = '';
+    const fetchMock = vi.fn(async (url: string | URL | Request) => {
+      calledUrl = String(url);
+      return new Response(JSON.stringify({ batches: [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const client = new CloudApiClient({
+      baseUrl: 'http://127.0.0.1:4000',
+      actorId: 'a',
+      schoolId: 's',
+    });
+    await client.listBatches('sess-1');
+    expect(calledUrl).toContain('/v1/batches?sessionId=sess-1');
+  });
+
+  it('getSessionSnapshot sends If-None-Match and returns null on 304', async () => {
+    let captured: RequestInit | undefined;
+    const fetchMock = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
+      captured = init;
+      return new Response(null, { status: 304, headers: { etag: '"abc"' } });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const client = new CloudApiClient({
+      baseUrl: 'http://127.0.0.1:4000',
+      actorId: 'a',
+      schoolId: 's',
+    });
+    const snap = await client.getSessionSnapshot('sess-1', '"abc"');
+    expect(snap).toBeNull();
+    const headers = captured?.headers as Record<string, string>;
+    expect(headers['If-None-Match']).toBe('"abc"');
+  });
+
+  it('holdBatch and holdDismissal POST with idempotency', async () => {
+    const urls: string[] = [];
+    const idems: string[] = [];
+    const fetchMock = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      urls.push(String(url));
+      const headers = init?.headers as Record<string, string>;
+      idems.push(headers['Idempotency-Key'] ?? '');
+      if (String(url).includes('/dismissals/')) {
+        return new Response(JSON.stringify({ dismissalId: 'd', state: 'held', version: 2 }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(JSON.stringify({ batchId: 'b', state: 'held', version: 3 }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const client = new CloudApiClient({
+      baseUrl: 'http://127.0.0.1:4000',
+      actorId: 'a',
+      schoolId: 's',
+    });
+    await client.holdBatch('b1', { expectedVersion: 2, reason: 'test' });
+    expect(urls[0]).toContain('/v1/batches/b1/hold');
+    expect(idems[0]).toMatch(/^batch-hold-/);
+
+    await client.holdDismissal('d1', { expectedVersion: 1 });
+    expect(urls[1]).toContain('/v1/dismissals/d1/hold');
+  });
 });

@@ -21,7 +21,7 @@ M1 local Live workspace against real `@rideguard/cloud-api`. Synthetic Oakridge 
 | Vehicle | `66666666-6666-4666-8666-666666666601` TX SYN001 |
 | Lane | `lane-1` |
 
-Flow: open/start session → queue visit → create+lock batch → stage → (sim) handoff path → authorize-exit. Signal command is **proposed** only; UI shows requested vs observed separately.
+Flow: open/start session → queue visit → create+lock batch → stage → hold/retain (W1-012) → (sim) handoff path → authorize-exit. Hydrate via session snapshot (ETag / 304). Batches from GET / snapshot (no sessionStorage). Signal command is **proposed** only; UI shows requested vs observed separately. Brand: navy/teal tokens + official logo.
 
 ## Run
 
