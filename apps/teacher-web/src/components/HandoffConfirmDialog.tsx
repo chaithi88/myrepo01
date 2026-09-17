@@ -39,9 +39,10 @@ export function HandoffConfirmDialog({
           ready remain separate from this commit.
         </p>
         {mode === 'ENHANCED_SECURITY' ? (
-          <div className="banner denied">
-            Enhanced verification UI is stubbed for M2 — Standard path only in this slice. Backend
-            still enforces driver verification on handoff.
+          <div className="banner normal">
+            Enhanced Security Mode: confirm only after QR validate → reserve → commit-consumption
+            when using a delegation grant. Physical handoff is separate from consume. QR validated ≠
+            durable permission. Vehicle match ≠ driver identity. Simulated only.
           </div>
         ) : null}
         <div className="actions">

@@ -1,0 +1,158 @@
+/**
+ * Enhanced verification chip / denial helpers (P2-006).
+ * Chips reflect server truth only — no optimistic success.
+ * QR validated ≠ durable permission; recheck at commit.
+ * Vehicle match ≠ driver identity.
+ */
+
+export type EnhancedChipId =
+  | 'qr_validated'
+  | 'driver_verified'
+  | 'release_commit_pending'
+  | 'physical_completed';
+
+export type EnhancedChipStatus = 'idle' | 'active' | 'pending' | 'done' | 'denied';
+
+export interface EnhancedChip {
+  id: EnhancedChipId;
+  label: string;
+  status: EnhancedChipStatus;
+}
+
+export interface EnhancedFlowSnapshot {
+  qrValidated: boolean;
+  driverVerified: boolean;
+  releaseCommitPending: boolean;
+  releaseCommitDone: boolean;
+  physicalCompleted: boolean;
+  denied?: boolean;
+}
+
+export function buildEnhancedChips(snap: EnhancedFlowSnapshot): EnhancedChip[] {
+  return [
+    {
+      id: 'qr_validated',
+      label: 'QR validated',
+      status: snap.denied && !snap.qrValidated
+        ? 'denied'
+        : snap.qrValidated
+          ? 'done'
+          : 'idle',
+    },
+    {
+      id: 'driver_verified',
+      label: 'Driver verified',
+      status: snap.driverVerified ? 'done' : 'idle',
+    },
+    {
+      id: 'release_commit_pending',
+      label: snap.releaseCommitDone ? 'Release commit done' : 'Release commit pending',
+      status: snap.releaseCommitDone
+        ? 'done'
+        : snap.releaseCommitPending
+          ? 'pending'
+          : 'idle',
+    },
+    {
+      id: 'physical_completed',
+      label: 'Physical completed',
+      status: snap.physicalCompleted ? 'done' : 'idle',
+    },
+  ];
+}
+
+/** Classroom consequence-only chips — no Verify / Scan controls. */
+export type AuthzConsequence =
+  | 'pending'
+  | 'verified'
+  | 'expired'
+  | 'revoked'
+  | 'blocked'
+  | 'consumed';
+
+export function authzConsequenceLabel(c: AuthzConsequence): string {
+  switch (c) {
+    case 'pending':
+      return 'Verification pending';
+    case 'verified':
+      return 'Driver verified';
+    case 'expired':
+      return 'Verification expired';
+    case 'revoked':
+      return 'Revoked';
+    case 'blocked':
+      return 'Release blocked';
+    case 'consumed':
+      return 'Grant consumed';
+    default:
+      return c;
+  }
+}
+
+export function mapValidateReasonToConsequence(
+  reasonCode: string | null | undefined,
+  valid: boolean,
+  consumed: boolean,
+): AuthzConsequence {
+  if (consumed) return 'consumed';
+  if (valid) return 'verified';
+  switch (reasonCode) {
+    case 'GRANT_REVOKED':
+      return 'revoked';
+    case 'GRANT_EXPIRED':
+    case 'QR_EXPIRED':
+      return 'expired';
+    case 'ALREADY_CONSUMED':
+      return 'consumed';
+    case 'GRANT_NOT_ACTIVE':
+    case 'WRONG_SCOPE':
+    case 'QR_UNKNOWN':
+      return 'blocked';
+    default:
+      return 'pending';
+  }
+}
+
+/** Human-readable denial copy for Enhanced protocol codes. */
+export function formatEnhancedDenial(code: string, message?: string): string {
+  const base = message?.trim() || code;
+  switch (code) {
+    case 'QR_EXPIRED':
+    case 'GRANT_EXPIRED':
+      return `Expired — ${base}`;
+    case 'GRANT_REVOKED':
+      return `Revoked — ${base}`;
+    case 'WRONG_WINDOW':
+      return `Wrong window — ${base}`;
+    case 'ROLE_DENIED':
+      return `Role denied — ${base}`;
+    case 'MODE_NOT_ENHANCED':
+      return `Mode not Enhanced — ${base}`;
+    case 'RESERVATION_EXPIRED':
+      return `Reservation expired — ${base}`;
+    case 'STALE_AUTHORIZATION':
+    case 'STALE_EPOCH':
+      return `Stale revision/epoch — ${base}`;
+    case 'ALREADY_CONSUMED':
+      return `Already consumed — ${base}`;
+    case 'ALREADY_COMMITTED':
+      return `Already committed — staff alert recommended — ${base}`;
+    case 'NETWORK_ERROR':
+      return `Offline/network — release/consume will not queue for background replay. ${base}`;
+    default:
+      return `${code}: ${base}`;
+  }
+}
+
+export function canUseEnhancedVerifierControls(roles: string[]): boolean {
+  return roles.includes('pickup_staff') || roles.includes('enhanced_verifier');
+}
+
+export function canReserveAndCommit(roles: string[]): boolean {
+  return roles.includes('pickup_staff');
+}
+
+export function canWriteDriverVerification(roles: string[]): boolean {
+  // Backend VERIFICATION_WRITE_ROLES = enhanced_verifier only.
+  return roles.includes('enhanced_verifier');
+}

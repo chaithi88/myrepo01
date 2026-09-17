@@ -49,5 +49,19 @@ Brand: official logo at `public/rideguard-kit-logo.png` (copied from `packages/u
 
 ## Remaining gaps
 
-- Enhanced verification / QR UI stubbed for M2
+- Enhanced verification / QR UI **implemented (simulated)** against P2-004 APIs (validate / reserve / commit); camera path labeled unavailable in headless — operator-assisted token entry uses the same validate endpoint
 - Classroom “assigned students only” filter deferred until API class scope exists
+
+
+## Enhanced verifier (P2-006, simulated)
+
+When the selected dismissal session is **Enhanced Security Mode**, the pickup workspace shows the Enhanced verifier panel:
+
+1. Operator-assisted opaque QR token → `POST /v1/qr-presentations/validate` (does **not** consume)
+2. Optional driver verification write (enhanced_verifier) → `POST /v1/visits/:visitId/driver-verifications`
+3. `reserve-release` → `commit-consumption` (pickup_staff) — consume path
+4. Existing physical handoff confirm remains separate
+
+Standard Mode leaves this panel hidden; existing Standard handoff path unchanged.
+
+Synthetic Oakridge fixtures: `sessionOakEnhanced`, `visitOakEnhanced`, `delegationJordanActive`, `qrOpaqueTokenJordan=synth-qr-opaque-jordan-2026-09-17`.

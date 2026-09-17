@@ -21,9 +21,9 @@ Mode is **server-pinned** on the dismissal session. Staff cannot toggle school s
 | Pickup: short confirmation dialog before physical handoff | ✓ | | | **Implemented** |
 | Pickup: authorize release then confirm-physical-handoff | ✓ | | | **Implemented** |
 | No bay assignment UI | ✓ | | | **Implemented** (none present) |
-| Mandatory driver verification task | | | ✓ | **Stubbed/disabled for M2** — banner when session mode is Enhanced |
-| Delegation QR scanner / validation chips | | | ✓ | **Stubbed for M2** |
-| Chips: QR validated · driver verified · release pending · physical completed | shared labels where applicable | physical/release chips | QR + driver chips | Partial — physical/release shown; QR/driver deferred |
+| Mandatory driver verification task | | | ✓ | **Implemented (simulated)** — Enhanced verifier panel when session mode is Enhanced |
+| Delegation QR scanner / validation chips | | | ✓ | **Implemented (simulated)** — operator-assisted opaque token → same validate API; camera unavailable in headless |
+| Chips: QR validated · driver verified · release pending · physical completed | shared labels where applicable | physical/release chips | QR + driver chips | **Implemented (simulated)** — Enhanced panel chips; classroom consequence-only |
 | Backend Enhanced denial without verification | server | | ✓ | Relies on cloud-api (not bypassed by UI) |
 
 ## Product distinctions (must remain true)
@@ -42,4 +42,16 @@ Mode is **server-pinned** on the dismissal session. Staff cannot toggle school s
 |----|------|-------|
 | `33333333-3333-4333-8333-333333333302` | Oak Classroom Staff | `classroom_staff` |
 | `33333333-3333-4333-8333-333333333301` | Oak RCC Operator | `rcc_operator`, `pickup_staff` |
+| `33333333-3333-4333-8333-333333333305` | Oak Enhanced Verifier | `enhanced_verifier` |
 | School | Oakridge | `22222222-2222-4222-8222-222222222201` |
+| Enhanced fixtures | session / visit / delegation / QR token | `bbbb2222-…2201` / `bbbb2222-…2211` / `cccc3333-…3301` / `synth-qr-opaque-jordan-2026-09-17` |
+
+
+## Enhanced notes (P2-006)
+
+- Validate ≠ consume; reserve → commit-consumption is the consume path; physical handoff is separate.
+- QR validated ≠ durable permission (recheck at commit).
+- Vehicle match ≠ driver identity.
+- Roles ≠ modes: Enhanced is session-pinned; verifier controls for `pickup_staff` / `enhanced_verifier`.
+- Offline: never queue release/consume for background replay.
+- No optimistic success before authoritative server result. No bay UI. Readiness = **simulated**.

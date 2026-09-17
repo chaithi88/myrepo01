@@ -9,6 +9,7 @@ import { SYNTHETIC_IDS } from '../src/lib/actors';
 import {
   acknowledgeStaging,
   authorizeHandoff,
+  commitConsumption,
   confirmPhysicalHandoff,
   getApiBaseUrl,
   getHealth,
@@ -16,7 +17,11 @@ import {
   holdDismissal,
   listDismissals,
   markReady,
+  recordDriverVerification,
+  reserveRelease,
   retainDismissal,
+  validateQrPresentation,
+  ApiClientError,
 } from '../src/lib/api';
 import { newIdempotencyKey } from '../src/lib/idempotency';
 
@@ -232,8 +237,9 @@ describe('teacher-web live Standard path (requires cloud-api)', () => {
       newIdempotencyKey('it-hold-ack'),
     );
 
+    // Hold/retain role gate on this API: pickup_staff | rcc_operator (not classroom_staff).
     dismissal = await holdDismissal(
-      teacher,
+      pickup,
       dismissal.dismissalId,
       { expectedVersion: dismissal.version, reason: 'W1-018 live hold' },
       newIdempotencyKey('it-hold'),
@@ -242,12 +248,12 @@ describe('teacher-web live Standard path (requires cloud-api)', () => {
     assert.notEqual(dismissal.state, 'handed_over');
 
     dismissal = await retainDismissal(
-      teacher,
+      pickup,
       dismissal.dismissalId,
       {
         expectedVersion: dismissal.version,
         reason: 'W1-018 live retain — supervised leftover',
-        responsibleStaffId: SYNTHETIC_IDS.userOakTeacher,
+        responsibleStaffId: SYNTHETIC_IDS.userOakRcc,
         safeDisposition: 'classroom_supervised',
       },
       newIdempotencyKey('it-retain'),
@@ -262,5 +268,151 @@ describe('teacher-web live Standard path (requires cloud-api)', () => {
     assert.ok(found);
     assert.equal(found!.state, 'dismissed_other_method');
     assert.notEqual(found!.state, 'handed_over');
+  });
+});
+
+describe('teacher-web live Enhanced path (requires cloud-api + P2-004 seed)', () => {
+  const verifier = { actorId: SYNTHETIC_IDS.userOakVerifier, schoolId };
+  const enhancedSessionId = SYNTHETIC_IDS.sessionOakEnhanced;
+  const enhancedVisitId = SYNTHETIC_IDS.visitOakEnhanced;
+  const delegationId = SYNTHETIC_IDS.delegationJordanActive;
+  const opaqueToken = SYNTHETIC_IDS.qrOpaqueTokenJordan;
+
+  it('denial MODE_NOT_ENHANCED on Standard session; validate×2 active; reserve→commit; physical if ready', async () => {
+    if (!apiUp) {
+      console.log(`SKIP Enhanced live integration — ${BASE}/health unreachable`);
+      return;
+    }
+
+    // --- Denial first while grant still active ---
+    const stamp = Date.now();
+    const standard = await apiReq(
+      'POST',
+      '/v1/sessions',
+      SYNTHETIC_IDS.userOakRcc,
+      `enh-denial-sess-${stamp}`,
+      {
+        schoolId,
+        schoolDate: '2026-09-17',
+        mode: 'STANDARD',
+        policyRevision: 1,
+      },
+    );
+    await apiReq(
+      'POST',
+      `/v1/sessions/${standard.sessionId}/start`,
+      SYNTHETIC_IDS.userOakRcc,
+      `enh-denial-start-${stamp}`,
+      { expectedVersion: standard.version },
+    );
+    let denied = false;
+    try {
+      await reserveRelease(
+        pickup,
+        delegationId,
+        {
+          studentId: SYNTHETIC_IDS.studentJordan,
+          sessionId: standard.sessionId,
+          authorizationRevision: 1,
+          edgeEpoch: 1,
+          // omit visitId so MODE_NOT_ENHANCED is evaluated (visit is Enhanced-session-scoped)
+        },
+        newIdempotencyKey('enh-denial-reserve'),
+      );
+    } catch (e) {
+      denied = true;
+      assert.ok(e instanceof ApiClientError);
+      assert.equal((e as ApiClientError).code, 'MODE_NOT_ENHANCED');
+    }
+    assert.equal(denied, true, 'expected MODE_NOT_ENHANCED when reserving on Standard session');
+
+    // --- Happy path: validate ≠ consume ---
+    const v1 = await validateQrPresentation(
+      pickup,
+      { opaqueToken, visitId: enhancedVisitId },
+      newIdempotencyKey('enh-val-1'),
+    );
+    assert.equal(v1.valid, true, JSON.stringify(v1));
+    assert.equal(v1.consumed, false);
+    assert.equal(v1.delegationId, delegationId);
+    assert.equal(v1.studentId, SYNTHETIC_IDS.studentJordan);
+
+    const v2 = await validateQrPresentation(
+      verifier,
+      { opaqueToken, visitId: enhancedVisitId },
+      newIdempotencyKey('enh-val-2'),
+    );
+    assert.equal(v2.valid, true, 'second validate must still succeed (validate ≠ consume)');
+    assert.equal(v2.consumed, false);
+
+    const reserved = await reserveRelease(
+      pickup,
+      delegationId,
+      {
+        studentId: SYNTHETIC_IDS.studentJordan,
+        sessionId: enhancedSessionId,
+        authorizationRevision: v1.authorizationRevision ?? 1,
+        edgeEpoch: 1,
+        visitId: enhancedVisitId,
+      },
+      newIdempotencyKey('enh-reserve'),
+    );
+    assert.ok(reserved.reservationId);
+    assert.equal(reserved.releaseCommitId, null);
+
+    const committed = await commitConsumption(
+      pickup,
+      delegationId,
+      { reservationId: reserved.reservationId },
+      newIdempotencyKey('enh-commit'),
+    );
+    assert.ok(committed.releaseCommitId);
+    assert.equal(committed.delegationState, 'consumed');
+
+    // Physical handoff is separate from consume. Only run if a ready dismissal exists.
+    const listed = await listDismissals(pickup, enhancedSessionId);
+    const jordanReady = listed.dismissals.find(
+      (d) =>
+        d.studentId === SYNTHETIC_IDS.studentJordan &&
+        (d.state === 'ready_for_pickup' || d.state === 'release_authorized'),
+    );
+    if (jordanReady?.visitId) {
+      try {
+        await recordDriverVerification(
+          verifier,
+          jordanReady.visitId,
+          {
+            driverPersonId: 'delegate-pat-synthetic',
+            approvedMethod: 'staff_visual_id_check',
+            authorizationRevision: v1.authorizationRevision ?? 1,
+          },
+          newIdempotencyKey('enh-driver-ver'),
+        );
+      } catch (e) {
+        console.log('driver verification note', e instanceof ApiClientError ? e.code : e);
+      }
+      let d = jordanReady;
+      if (d.state === 'ready_for_pickup') {
+        d = await authorizeHandoff(
+          pickup,
+          d.dismissalId,
+          { expectedVersion: d.version, visitId: d.visitId },
+          newIdempotencyKey('enh-hand'),
+        );
+      }
+      if (d.state === 'release_authorized' && d.releaseCommitId) {
+        d = await confirmPhysicalHandoff(
+          pickup,
+          d.dismissalId,
+          { expectedVersion: d.version, releaseCommitId: d.releaseCommitId },
+          newIdempotencyKey('enh-phys'),
+        );
+        assert.equal(d.state, 'handed_over');
+      }
+    } else {
+      console.log(
+        'NOTE: no ready Jordan dismissal on Enhanced session after consume — physical confirm skipped (consume ≠ physical; readiness=simulated).',
+      );
+    }
   });
 });

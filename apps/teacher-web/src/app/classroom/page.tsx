@@ -23,7 +23,21 @@ import {
   savePendingMutation,
 } from '@/lib/idempotency';
 import { studentDisplay } from '@/lib/synthetic-roster';
+import {
+  authzConsequenceLabel,
+  type AuthzConsequence,
+} from '@/lib/enhanced-verification';
 import type { DismissalDto } from '@/lib/types';
+
+function classroomAuthzConsequence(
+  state: string,
+  mode: string | null | undefined,
+): AuthzConsequence | null {
+  if (mode !== 'ENHANCED_SECURITY') return null;
+  if (state === 'handed_over' || state === 'release_authorized') return 'verified';
+  if (state === 'held' || state === 'dismissed_other_method') return 'blocked';
+  return 'pending';
+}
 
 export default function ClassroomPage() {
   const router = useRouter();
@@ -296,6 +310,13 @@ export default function ClassroomPage() {
         </div>
       ) : null}
 
+      {mode === 'ENHANCED_SECURITY' ? (
+        <div className="banner normal">
+          Enhanced Security Mode — classroom shows authorization consequence chips only (no Scan /
+          Verify). Pickup / enhanced_verifier own identity tooling.
+        </div>
+      ) : null}
+
       <h2>Classroom staging board</h2>
       <p className="muted">
         Acknowledge ≠ ready ≠ held ≠ retained ≠ collected. Showing dismissals for the selected
@@ -312,8 +333,15 @@ export default function ClassroomPage() {
       ) : (
         <div className="card-grid">
           {board.map((d) => (
-            <DismissalCard
-              key={d.dismissalId}
+            <div key={d.dismissalId}>
+              {classroomAuthzConsequence(d.state, mode) ? (
+                <span
+                  className={`chip authz-consequence ${classroomAuthzConsequence(d.state, mode)}`}
+                >
+                  {authzConsequenceLabel(classroomAuthzConsequence(d.state, mode)!)}
+                </span>
+              ) : null}
+              <DismissalCard
               dismissal={d}
               workspace="classroom"
               online={online}
@@ -324,6 +352,7 @@ export default function ClassroomPage() {
               onHold={() => setHoldFor(d)}
               onRetain={() => setRetainFor(d)}
             />
+            </div>
           ))}
         </div>
       )}

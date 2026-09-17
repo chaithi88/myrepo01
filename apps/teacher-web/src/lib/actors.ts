@@ -9,10 +9,16 @@ export const SYNTHETIC_IDS = {
   userOakRcc: '33333333-3333-4333-8333-333333333301',
   userOakTeacher: '33333333-3333-4333-8333-333333333302',
   userPineRcc: '33333333-3333-4333-8333-333333333303',
+  userOakVerifier: '33333333-3333-4333-8333-333333333305',
   studentAlice: '44444444-4444-4444-8444-444444444401',
   studentBob: '44444444-4444-4444-8444-444444444402',
   studentCarol: '44444444-4444-4444-8444-444444444403',
+  studentJordan: '44444444-4444-4444-8444-444444444404',
   vehicleOak: '66666666-6666-4666-8666-666666666601',
+  sessionOakEnhanced: 'bbbb2222-2222-4222-8222-222222222201',
+  visitOakEnhanced: 'bbbb2222-2222-4222-8222-222222222211',
+  delegationJordanActive: 'cccc3333-3333-4333-8333-333333333301',
+  qrOpaqueTokenJordan: 'synth-qr-opaque-jordan-2026-09-17',
 } as const;
 
 export interface SyntheticActorOption {
@@ -50,11 +56,20 @@ export const SYNTHETIC_ACTORS: SyntheticActorOption[] = [
     expectedRoles: ['rcc_operator', 'pickup_staff'],
     note: 'Cross-school check / Pinecrest pickup',
   },
+  {
+    id: SYNTHETIC_IDS.userOakVerifier,
+    label: 'Oak Enhanced Verifier',
+    schoolId: SYNTHETIC_IDS.schoolOak,
+    schoolLabel: 'Oakridge Elementary (synthetic)',
+    expectedRoles: ['enhanced_verifier'],
+    note: 'Enhanced QR validate + driver verification write (no reserve/commit)',
+  },
 ];
 
 export function rolesToWorkspaces(roles: string[]): Array<'classroom' | 'pickup'> {
   const out: Array<'classroom' | 'pickup'> = [];
   if (roles.includes('classroom_staff')) out.push('classroom');
-  if (roles.includes('pickup_staff')) out.push('pickup');
+  // pickup_staff OR enhanced_verifier → pickup workspace (verifier panel; no fake classroom Verify)
+  if (roles.includes('pickup_staff') || roles.includes('enhanced_verifier')) out.push('pickup');
   return out;
 }
