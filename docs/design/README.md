@@ -29,6 +29,11 @@ Shared vocabulary with `@rideguard/ui` `SCREEN_STATES` / `screenState.*` (W1-002
 | [screens/enhanced-verification.md](./screens/enhanced-verification.md) | Enhanced driver/delegation verification + authz chips |
 | [screens/delegate-qr.md](./screens/delegate-qr.md) | Delegate mobile-web QR / grant outcome states |
 | [screens/parentview-today.md](./screens/parentview-today.md) | ParentView Today daily plan + family status states |
+| [screens/parent-onboarding.md](./screens/parent-onboarding.md) | Parent onboarding / invitation / relationship states |
+| [screens/parent-pickup-plan-change.md](./screens/parent-pickup-plan-change.md) | Parent pickup-plan change (cutoff → school review) states |
+| [screens/parent-vehicles-drivers.md](./screens/parent-vehicles-drivers.md) | Parent vehicles / tags / authorized drivers states |
+| [screens/parent-create-delegation.md](./screens/parent-create-delegation.md) | Parent create-delegation wizard (track / resend / revoke) states |
+| [screens/parent-settings.md](./screens/parent-settings.md) | Parent settings / notifications / history / support states |
 | [copy-and-privacy.md](./copy-and-privacy.md) | Data minimization and synthetic-data rules |
 | [a11y-checklist.md](./a11y-checklist.md) | Accessibility acceptance checks |
 
@@ -50,14 +55,14 @@ From AGENTS.md / PRD:
 | Screen states (all critical screens) | `normal`, `stale`, `error`, `denied`, `offline`, `loading` |
 | Enhanced authz consequence (spec 08) | `pending`, `verified`, `expired`, `revoked`, `blocked` |
 | Delegate QR outcomes (spec 09) | `expired`, `revoked`, `consumed`, `wrong-window`, `unavailable`, `already-in-progress` |
-| Parent Today domain (spec 09 / 03) | `pending-school-approval`, cutoff → school-review, SMS `queued`/`delivered`/`failed`, `revocation-pending`/`revocation-confirmed`, authz `proposed`/`pending_guardian_approval`/`pending_school_approval`/`active`/`revoked`/`expired`/`consumed`; empty-day / no-linked-children |
+| Parent domain (spec 09 / 03) — Today + P2-003 | `pending-school-approval`, cutoff → school-review (`within-cutoff` / `cutoff-passed-school-review`), SMS `queued`/`delivered`/`failed`, `revocation-pending`/`revocation-confirmed`, authz `proposed`/`pending_guardian_approval`/`pending_school_approval`/`active`/`revoked`/`expired`/`consumed`; empty-day / no-linked-children; vehicle/tag active·lost/replaced; lasting driver vs temporary delegate |
 
 Label action-lifecycle `pending` as “Release commit pending” so it never collides with authz “Verification pending”. SMS delivery status is never acceptance or identity verification.
 
 ## Next design work
 
-1. Parent **delegation-create** (full create/review/resend wizard) states — Today summary already in `parentview-today.md`.  
-2. Additional shared primitives (buttons, form controls, dialogs, skeletons) once apps consume the W1-013 component specs.  
-3. Prefer official vector SVG logo when supplied — official **raster** is already at `packages/ui/assets/rideguard-kit-logo.png`; slide-crop `rideguard-kit-mark-from-slide.png` is superseded. Do not invent SVG.
+1. Additional shared primitives (buttons, form controls, dialogs, skeletons) once apps consume the W1-013 component specs.  
+2. Prefer official vector SVG logo when supplied — official **raster** is already at `packages/ui/assets/rideguard-kit-logo.png`; slide-crop `rideguard-kit-mark-from-slide.png` is superseded. Do not invent SVG.  
+3. Parent **create-delegation** wizard matrix shipped in `parent-create-delegation.md` (P2-003); keep Today summary chips aligned — do not rewrite W1-005 Today.
 
 Prototypes directory is reserved under ownership (`design prototypes`) but **not required** for docs-first slices — requirements docs ship first.

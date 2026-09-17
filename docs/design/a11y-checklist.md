@@ -56,6 +56,51 @@ Derived from specs/07, specs/08, specs/09, specs/10. Developers verify in implem
 - [ ] Offline banner + pending actions announced; reconnect refresh is keyboard-reachable.
 - [ ] Touch targets ≥ 44×44 CSS px on primary Today actions (refresh, plan change, revoke confirm).
 
+
+
+## Parent onboarding (specs/09) — TASK-P2-003
+
+- [ ] Auth → relationship steps keyboard-reachable; focus returns after OTP/verify dialogs.
+- [ ] Pending-school-approval, loading, and denied/expired-invite are visually and programmatically distinct.
+- [ ] Invite terminal states avoid student-existence oracles; readable without color alone.
+- [ ] Touch targets ≥ 44×44 CSS px on Accept / Refresh / Retry.
+- [ ] Offline banner announced; reconnect refresh keyboard-reachable.
+- [ ] Student names absent from document title on unauthenticated invite edges.
+
+## Parent pickup-plan change (specs/09) — TASK-P2-003
+
+- [ ] Cutoff time (school TZ) and within-cutoff vs school-review use text + icon (not color alone).
+- [ ] Submit / Cancel / Refresh ≥ 44×44 CSS px; focus returns after confirm dialogs.
+- [ ] Stale soft-disables Submit until refresh; live updates do not steal focus.
+- [ ] Multi-child: never one success-only badge hiding a sibling failure.
+- [ ] Offline pending plan-change announced; no local “applied” claim while offline.
+
+## Parent vehicles & authorized drivers (specs/09) — TASK-P2-003
+
+- [ ] Vehicle/tag and driver status chips use text + icon; lost/deactivated distinct from active.
+- [ ] Enroll / deactivate / revoke / replace controls keyboard-reachable; ≥ 44×44 CSS px.
+- [ ] Empty lists distinct from denied and loading.
+- [ ] Per-student driver scope never collapsed into one success-only badge.
+- [ ] Other families’ vehicles never shown; plates minimized in titles/analytics.
+
+## Parent create-delegation wizard (specs/09) — TASK-P2-003
+
+- [ ] Wizard steps keyboard-reachable; focus order follows Children → Window → Delegate → Policy → Submit → Track.
+- [ ] Per-child grant chips; SMS queued/delivered/failed and revocation-pending vs confirmed readable without color alone.
+- [ ] Resend / Revoke confirm ≥ 44×44 CSS px; focus returns after dialogs.
+- [ ] Live/poll track updates do not steal focus; reduced-motion safe.
+- [ ] Standard/unavailable denied state distinct from loading; no fake QR on Parent surface.
+- [ ] Student names absent from document title; no live QR secrets in UI chrome.
+
+## Parent settings (specs/09) — TASK-P2-003
+
+- [ ] School switcher does not trap focus; switching announced.
+- [ ] Notification permission status uses text + icon; privacy-aware preview rules visible.
+- [ ] Sign-out confirm keyboard-reachable; focus returns appropriately after sign-out.
+- [ ] History empty vs error vs loading distinct; no schoolwide queue history.
+- [ ] Offline prefs pending announced; Refresh/Retry ≥ 44×44 CSS px.
+- [ ] Student names absent from unauthenticated notification previews and document title.
+
 ## Shared components (TASK-W1-013)
 
 ### RCC KPI cards ([components/rcc-kpi-cards.md](./components/rcc-kpi-cards.md))
