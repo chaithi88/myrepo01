@@ -892,6 +892,47 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     return body;
   });
 
+  app.post<{
+    Body: { token: string };
+  }>('/v1/invitations/accept', async (req, reply) => {
+    const actor = await resolveActor(db, req);
+    requireRole(actor, GUARDIAN_READ_ROLES);
+    assertNoBayFields(req.body);
+    const key = requireIdempotencyKey(req);
+    const route = 'POST /v1/invitations/accept';
+    const target = actor.actorId;
+    const replay = await beginIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+    });
+    if (replay) return reply.status(replay.status).send(replay.body);
+
+    const body = await guardians.acceptInvitation(db, actor, req.body?.token ?? '');
+    await completeIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+      status: 200,
+      body,
+    });
+    return body;
+  });
+
+  /** SEC-013: verified phone/email ≠ guardianship — always LINK_REVIEW_REQUIRED. */
+  app.post<{
+    Body: { studentId?: string; verifiedPhone?: string; verifiedEmail?: string };
+  }>('/v1/relationships/self-link', async (req) => {
+    const actor = await resolveActor(db, req);
+    requireRole(actor, GUARDIAN_READ_ROLES);
+    assertNoBayFields(req.body);
+    return guardians.rejectSelfLink(db, actor, req.body ?? {});
+  });
+
   app.get<{
     Querystring: { schoolDate?: string };
   }>('/v1/parent/today', async (req) => {

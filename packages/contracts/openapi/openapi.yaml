@@ -565,6 +565,55 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
+  /invitations/accept:
+    post:
+      tags: [Parent]
+      summary: One-time accept of school-issued invitation token (SEC-013)
+      description: |
+        Guardian possession step for opaque accept token. Does **not** create guardianship;
+        school_admin approve remains required. Token is single-use with TTL.
+      operationId: acceptInvitation
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/SchoolIdHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string, minLength: 28 }
+      responses:
+        '200':
+          description: Invitation accepted (still pending school approval)
+        '403':
+          description: Cross-school/tenant or not invitation owner
+        '409':
+          description: Token consumed, expired, or invitation not open
+  /relationships/self-link:
+    post:
+      tags: [Parent]
+      summary: Denied self-link (verified channel ≠ guardianship)
+      description: |
+        Always returns 403 LINK_REVIEW_REQUIRED. School-reviewed invitation required (SEC-013 / PD-T3).
+      operationId: selfLinkRelationship
+      parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                studentId: { type: string, format: uuid }
+                verifiedPhone: { type: string }
+                verifiedEmail: { type: string }
+      responses:
+        '403':
+          description: LINK_REVIEW_REQUIRED
   /delegations:
     get:
       operationId: listDelegations
