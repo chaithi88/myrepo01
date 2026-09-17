@@ -1,0 +1,36 @@
+TASK-W1-025 / SEC-006 research — which next ships postcss >8.5.22
+Date: 2026-09-17 America/Chicago
+
+Advisories (remain HIGH until cleared):
+  GHSA-6g55-p6wh-862q, GHSA-r28c-9q8g-f849 (high)
+  GHSA-qx2v-qp2m-jg93 (moderate XSS)
+  GHSA-fxqj-rqcc-2cmp (incomplete fix; needs postcss >=8.5.23)
+
+Baseline lockfile:
+  next@15.5.25 → nested postcss@8.4.31 (vulnerable)
+  top-level postcss@8.5.28 also present (other consumer) — does NOT clear nested path under next
+
+Versions tried / queried (npm view dependencies.postcss):
+  next@15.5.25 → postcss@8.4.31  (current)
+  next@15.6.0-canary.0 → postcss@8.4.31
+  next@16.0.0 → postcss@8.4.31
+  next@16.1.0 → postcss@8.4.31
+  next@16.2.0 → postcss@8.4.31
+  next@16.3.0 → postcss@8.5.23  ← first stable that clears
+  next@16.3.1..16.3.5 → postcss@8.5.23
+  next@16.4.0-canary.34 → postcss@8.5.23
+
+15.x backport status:
+  vercel/next.js PR #97336 "[15.x] Bump postcss to 8.5.23" — closed/locked without a published
+  15.5.x release containing postcss@8.5.23. Latest published 15.5.25 still pins 8.4.31.
+  Conclusion: no non-major Next bump clears SEC-006 as of 2026-09-17.
+
+Override option:
+  Considered npm overrides {"postcss": ">=8.5.23"} while staying on next@15.5.x.
+  Prefer official Next bump (task guidance). Override not used — residual risk that Next's
+  compiled CSS pipeline expects pinned postcss@8.4.31 behavior; Security would need re-audit.
+
+Chosen path:
+  Upgrade apps/teacher-web next to ^16.3.0 (smallest official line shipping postcss@8.5.23).
+  Expect lock resolve to 16.3.5 (latest 16.3.x patch as of research). Already on React 19 + App Router;
+  no middleware.ts; pages are client components without sync params/cookies/headers.
