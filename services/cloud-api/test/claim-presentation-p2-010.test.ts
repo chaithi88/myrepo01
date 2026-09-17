@@ -1,0 +1,235 @@
+/**
+ * TASK-P2-010 / SEC-014 — Public claim resolve + presentation mint/renew.
+ * Synthetic only. No G1. No live SMS.
+ */
+import { describe, it, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { openCloudDb, type DbClient } from '../src/db/client.js';
+import { seedSyntheticFixture } from '../src/db/seed.js';
+import { IDS } from '../src/db/ids.js';
+import { buildApp } from '../src/app.js';
+import { sha256 } from '../src/util/hash.js';
+import type { FastifyInstance } from 'fastify';
+
+let db: DbClient;
+let app: FastifyInstance;
+
+function staffHeaders(actorId: string, schoolId: string, idem?: string) {
+  const h: Record<string, string> = {
+    authorization: `Bearer ${actorId}`,
+    'x-school-id': schoolId,
+    'content-type': 'application/json',
+  };
+  if (idem) h['idempotency-key'] = idem;
+  return h;
+}
+
+before(async () => {
+  db = await openCloudDb({
+    filePath: null,
+    seed: seedSyntheticFixture,
+  });
+  app = await buildApp(db);
+  await app.ready();
+});
+
+after(async () => {
+  await app.close();
+  await db.close();
+});
+
+describe('P2-010 / SEC-014 claim resolve + mint/renew', () => {
+  it('resolves synth-claim-jordan as eligible with presentation null; no PII in claim', async () => {
+    const claim = IDS.claimTokenJordanLive;
+    // Opaque claim may include a non-identifying fixture label; forbid student UUID / DOB-like / full name.
+    assert.equal(claim.includes(IDS.studentJordan), false);
+    assert.equal(/Quinn|DOB|\d{4}-\d{2}-\d{2}/i.test(claim), false);
+    assert.match(claim, /^synth-claim-/);
+
+    const res = await app.inject({
+      method: 'GET',
+      url: `/v1/claims/${encodeURIComponent(claim)}`,
+    });
+    assert.equal(res.statusCode, 200, res.body);
+    const body = res.json() as Record<string, unknown>;
+    assert.equal(body.outcome, 'eligible');
+    assert.equal(body.presentation, null);
+    assert.equal(body.childLabel, null);
+    assert.equal(body.accessApproved, false);
+    assert.match(String(body.schoolName), /Oakridge/i);
+    assert.equal(body.source, 'cloud');
+    assert.ok(body.claimTokenFingerprint);
+    assert.equal(String(body.claimTokenFingerprint).includes(claim), false);
+  });
+
+  it('approve-access reveals minimized childLabel only', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: `/v1/claims/${encodeURIComponent(IDS.claimTokenJordanLive)}/approve-access`,
+    });
+    assert.equal(res.statusCode, 200, res.body);
+    const body = res.json() as Record<string, unknown>;
+    assert.equal(body.accessApproved, true);
+    assert.ok(body.childLabel);
+    assert.match(String(body.childLabel), /^Jordan /);
+    assert.equal(String(body.childLabel).includes('Quinn'), false);
+    assert.equal(body.presentation, null);
+  });
+
+  it('mints presentation (mockMint:false); renew invalidates prior; validate old fails', async () => {
+    const claim = IDS.claimTokenJordanLive;
+
+    const mint = await app.inject({
+      method: 'POST',
+      url: `/v1/claims/${encodeURIComponent(claim)}/presentations`,
+      headers: { 'content-type': 'application/json' },
+      payload: {},
+    });
+    assert.equal(mint.statusCode, 200, mint.body);
+    const minted = mint.json() as {
+      outcome: string;
+      presentation: {
+        opaqueToken: string;
+        mockMint: boolean;
+        keyVersion: number;
+        expiresAt: string;
+      } | null;
+    };
+    assert.equal(minted.outcome, 'eligible');
+    assert.ok(minted.presentation);
+    assert.equal(minted.presentation!.mockMint, false);
+    assert.ok(minted.presentation!.opaqueToken);
+    assert.ok(minted.presentation!.keyVersion >= 2);
+    const firstOpaque = minted.presentation!.opaqueToken;
+
+    const validateOk = await app.inject({
+      method: 'POST',
+      url: '/v1/qr-presentations/validate',
+      headers: staffHeaders(IDS.userOakVerifier, IDS.schoolOak, `val-ok-${Date.now()}`),
+      payload: { opaqueToken: firstOpaque, visitId: IDS.visitOakEnhanced },
+    });
+    assert.equal(validateOk.statusCode, 200, validateOk.body);
+    assert.equal(validateOk.json().valid, true);
+
+    const renew = await app.inject({
+      method: 'POST',
+      url: `/v1/claims/${encodeURIComponent(claim)}/presentations/renew`,
+      headers: { 'content-type': 'application/json' },
+      payload: { previousOpaque: firstOpaque },
+    });
+    assert.equal(renew.statusCode, 200, renew.body);
+    const renewed = renew.json() as {
+      presentation: { opaqueToken: string; keyVersion: number; mockMint: boolean };
+    };
+    assert.ok(renewed.presentation);
+    assert.notEqual(renewed.presentation.opaqueToken, firstOpaque);
+    assert.ok(renewed.presentation.keyVersion > minted.presentation!.keyVersion);
+    assert.equal(renewed.presentation.mockMint, false);
+
+    const validateOld = await app.inject({
+      method: 'POST',
+      url: '/v1/qr-presentations/validate',
+      headers: staffHeaders(IDS.userOakVerifier, IDS.schoolOak, `val-old-${Date.now()}`),
+      payload: { opaqueToken: firstOpaque, visitId: IDS.visitOakEnhanced },
+    });
+    assert.equal(validateOld.statusCode, 200, validateOld.body);
+    assert.equal(validateOld.json().valid, false);
+
+    const validateNew = await app.inject({
+      method: 'POST',
+      url: '/v1/qr-presentations/validate',
+      headers: staffHeaders(IDS.userOakVerifier, IDS.schoolOak, `val-new-${Date.now()}`),
+      payload: {
+        opaqueToken: renewed.presentation.opaqueToken,
+        visitId: IDS.visitOakEnhanced,
+      },
+    });
+    assert.equal(validateNew.statusCode, 200, validateNew.body);
+    assert.equal(validateNew.json().valid, true);
+
+    const rawHit = await db.get<{ c: number }>(
+      `SELECT COUNT(*) AS c FROM qr_presentation WHERE nonce_hash = ? OR nonce_hash = ?`,
+      [firstOpaque, renewed.presentation.opaqueToken],
+    );
+    assert.equal(Number(rawHit?.c ?? 1), 0);
+    const hashHit = await db.get<{ c: number }>(
+      `SELECT COUNT(*) AS c FROM qr_presentation WHERE nonce_hash = ?`,
+      [sha256(renewed.presentation.opaqueToken)],
+    );
+    assert.equal(Number(hashHit?.c ?? 0), 1);
+  });
+
+  it('unknown claim → invalid', async () => {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/v1/claims/not-a-real-claim-token',
+    });
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.json().outcome, 'invalid');
+  });
+
+  it('revoked grant cannot mint', async () => {
+    await db.run(`UPDATE delegation SET state = ? WHERE id = ?`, [
+      'revoked',
+      IDS.delegationJordanActive,
+    ]);
+    try {
+      const res = await app.inject({
+        method: 'POST',
+        url: `/v1/claims/${encodeURIComponent(IDS.claimTokenJordanLive)}/presentations`,
+        headers: { 'content-type': 'application/json' },
+        payload: {},
+      });
+      assert.equal(res.statusCode, 200, res.body);
+      const body = res.json() as { outcome: string; presentation: unknown };
+      assert.equal(body.outcome, 'revoked');
+      assert.equal(body.presentation, null);
+    } finally {
+      await db.run(`UPDATE delegation SET state = ? WHERE id = ?`, [
+        'active',
+        IDS.delegationJordanActive,
+      ]);
+    }
+  });
+
+  it('consumed grant cannot mint', async () => {
+    const commitId = 'eeee5555-5555-4555-8555-555555555501';
+    await db.run(
+      `UPDATE delegation SET state = ?, consumption_release_commit_id = ? WHERE id = ?`,
+      ['consumed', commitId, IDS.delegationJordanActive],
+    );
+    try {
+      const res = await app.inject({
+        method: 'POST',
+        url: `/v1/claims/${encodeURIComponent(IDS.claimTokenJordanLive)}/presentations`,
+        headers: { 'content-type': 'application/json' },
+        payload: {},
+      });
+      assert.equal(res.statusCode, 200, res.body);
+      const body = res.json() as { outcome: string; presentation: unknown };
+      assert.equal(body.outcome, 'consumed');
+      assert.equal(body.presentation, null);
+    } finally {
+      await db.run(
+        `UPDATE delegation SET state = ?, consumption_release_commit_id = NULL WHERE id = ?`,
+        ['active', IDS.delegationJordanActive],
+      );
+    }
+  });
+
+  it('staff validate requires auth; public claim resolve does not', async () => {
+    const noAuth = await app.inject({
+      method: 'POST',
+      url: '/v1/qr-presentations/validate',
+      headers: { 'content-type': 'application/json', 'idempotency-key': 'noauth-p2010' },
+      payload: { opaqueToken: 'x', visitId: IDS.visitOakEnhanced },
+    });
+    assert.equal(noAuth.statusCode, 401);
+
+    const publicResolve = await app.inject({
+      method: 'GET',
+      url: `/v1/claims/${encodeURIComponent(IDS.claimTokenJordanLive)}`,
+    });
+    assert.equal(publicResolve.statusCode, 200);
+  });
+});

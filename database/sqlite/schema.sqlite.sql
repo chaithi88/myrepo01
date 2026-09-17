@@ -351,6 +351,19 @@ CREATE TABLE IF NOT EXISTS qr_presentation (
   created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 
+CREATE TABLE IF NOT EXISTS delegation_claim (
+  id                 TEXT PRIMARY KEY,
+  tenant_id          TEXT NOT NULL REFERENCES tenant(id),
+  school_id          TEXT NOT NULL REFERENCES school(id),
+  delegation_id      TEXT NOT NULL REFERENCES delegation(id),
+  token_hash         TEXT NOT NULL UNIQUE,
+  expires_at         TEXT NOT NULL,
+  access_approved_at TEXT,
+  created_at         TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+
+CREATE INDEX IF NOT EXISTS delegation_claim_delegation_id ON delegation_claim (delegation_id);
+
 CREATE TABLE IF NOT EXISTS release_reservation (
   id            TEXT PRIMARY KEY,
   tenant_id     TEXT NOT NULL REFERENCES tenant(id),

@@ -34,6 +34,7 @@ import { openSessionEventStream } from '../services/sessionEventsService.js';
 import * as guardians from '../services/guardianService.js';
 import * as delegations from '../services/delegationService.js';
 import * as authzProtocol from '../services/authorizationProtocolService.js';
+import * as claimPresentation from '../services/claimPresentationService.js';
 import type { OperatingMode } from '@rideguard/domain';
 
 function requestId(req: { id: string }): string {
@@ -1102,5 +1103,54 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     return body;
   });
 
+
+
+  // ----- P2-010 / SEC-014: public claim resolve + presentation mint/renew (no staff Bearer) -----
+  // Claim token in path is the credential. Do not put student PII in URLs. Hash-only storage.
+
+  app.get<{ Params: { claimToken: string } }>(
+    '/v1/claims/:claimToken',
+    async (req) => {
+      // Public / lightly gated: possession of opaque claim token only.
+      return claimPresentation.resolveClaim(db, req.params.claimToken);
+    },
+  );
+
+  app.post<{ Params: { claimToken: string } }>(
+    '/v1/claims/:claimToken/approve-access',
+    async (req) => {
+      return claimPresentation.approveAccess(db, req.params.claimToken);
+    },
+  );
+
+  app.post<{
+    Params: { claimToken: string };
+    Body: { previousOpaque?: string | null };
+  }>('/v1/claims/:claimToken/presentations', async (req) => {
+    const previous =
+      req.body && typeof req.body === 'object'
+        ? (req.body as { previousOpaque?: string | null }).previousOpaque
+        : null;
+    return claimPresentation.mintOrRenewPresentation(
+      db,
+      req.params.claimToken,
+      previous ?? null,
+    );
+  });
+
+  app.post<{
+    Params: { claimToken: string };
+    Body: { previousOpaque?: string | null };
+  }>('/v1/claims/:claimToken/presentations/renew', async (req) => {
+    const previous =
+      req.body && typeof req.body === 'object'
+        ? (req.body as { previousOpaque?: string | null }).previousOpaque
+        : null;
+    return claimPresentation.mintOrRenewPresentation(
+      db,
+      req.params.claimToken,
+      previous ?? null,
+    );
+  });
 
 }

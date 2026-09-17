@@ -316,5 +316,20 @@ export async function seedSyntheticFixture(db: DbClient): Promise<void> {
         1,
       ],
     );
+    // P2-010 / SEC-014: opaque claim token for Oakridge Jordan (Parent synth-claim-jordan).
+    // Claim link expiry bounded by pickup window end. Hash only in DB.
+    await db.run(
+      `INSERT INTO delegation_claim
+        (id, tenant_id, school_id, delegation_id, token_hash, expires_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [
+        IDS.claimJordanLive,
+        IDS.tenant,
+        IDS.schoolOak,
+        IDS.delegationJordanActive,
+        sha256(IDS.claimTokenJordanLive),
+        windowEnd,
+      ],
+    );
   });
 }
