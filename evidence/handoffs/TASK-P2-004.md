@@ -2,7 +2,7 @@
 
 Task ID and requirement IDs: **TASK-P2-004** / **RG-011** / **SEC-002** — Enhanced reservation → cloud commit → consume authorization protocol (ADR-008, specs/05)
 Author and reviewer: RG Backend (implementer); reviewer: RG Security (SEC-002 re-check) / RG Coordinator / RG Architect (contracts)
-Repository branch and commit: `task/P2-004-backend-rg011-commit` — see `git rev-parse HEAD` / tip stamp below after commit
+Repository branch and commit: `task/P2-004-backend-rg011-commit` — implementation `1c03f3c2e68b9175ba02b0de4279aeceb55cdba6` (parent `076b7f8234949d34cfd7161fceb5d51d759a73bb`)
 Specification and contract revisions read: ADR-008; `docs/source-package/specs/05_Authorization_QR_and_Offline.md`, `04_Data_Model_and_API.md`; `docs/security/findings/SEC-002.md`; `tests/security/qr-reservation-protocol.ts`; OpenAPI `/delegations*` + additive reserve/commit
 
 ## What is implemented
