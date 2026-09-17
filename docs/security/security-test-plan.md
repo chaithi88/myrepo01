@@ -69,7 +69,7 @@ Record outcomes in the task handoff. **A test not executed is not passed.**
 | AB-PD-08 | Self-link without review | `LINK_REVIEW_REQUIRED` | same | **executed** (model) |
 | AB-PD-09 | Token replay at consume | Second consume denied | Existing AB-01 + P2-004 API suite | Model + API **executed** (SEC-002 closed); presentation mint still **SEC-014** |
 | AB-PD-10 | Forwarded QR ≠ identity | Staff validate must not imply driver identity | Design review / Teacher Enhanced | **not-run** (needs P2-004/013) |
-| AB-PD-11 | Referer / SW / analytics | No token in Referer; no SW cache; no analytics scripts | delegate-web checklist | **not-run** (app scaffold) |
+| AB-PD-11 | Referer / SW / analytics | No token in Referer; no SW cache; no analytics scripts | delegate-web checklist | **partial** — code+unit+live-smoke vs P2-011 live mint (CSP soft residual; browser header assert not-run); SEC-014 still open on rate-limit |
 | AB-PD-12 | CSRF on delegation mutate | Cookie session without CSRF → deny | parent-web | **not-run** (SEC-016) |
 
 ### Execution commands (P2-007 fixtures)

@@ -153,13 +153,13 @@ P2-007: added **SEC-012..SEC-016** (parent/delegate). **SEC-002 closed** 2026-09
 
 | Field | Value |
 |-------|-------|
-| Severity | **high** (before delegate-web ships). **Not downgraded.** Independent P2-010 re-check **kept open** |
-| Reproduction | Was: claim/presentation APIs missing (apps scaffolds). **Partial remediation:** P2-010 integrated (`b156ef1` / `780e89c`) adds public claim resolve + mint/renew (hash-only, renew invalidates prior). **Still open:** client remains SYNTHETIC mint (P2-011 parallel); no rate-limit on public claim; approve-access optional before mint; AB-PD-11 leakage checklist not evidenced against live cloud mint. Fixtures AB-PD-05..07 model + live API suite green. |
-| Impact | Forwarded/screenshot QR or leaked claim URL enables wrong adult to present valid-looking pass; wrongful release risk reduced by closed SEC-002 consume path but mint/claim leakage remains. |
-| Owner | RG Backend (rate-limit / possession gate), RG Parent (P2-011 client flip + leakage checklist) |
-| Remediation evidence (partial) | Independent Security re-check 2026-09-17 on `task/P2-010-security-sec014-recheck` @ tip `2ea2f5f`: public resolve, approve-access, mint/renew invalidate prior, hash-only storage, validate≠consume confirmed; `npm test` domain 24 + device-adapters 19 + cloud-api 73; focused P2-010 7/7; AB-PD 8/8. **Insufficient to close.** Artifacts: `docs/security/evidence/p2-010-sec014-recheck/`, `evidence/test-runs/2026-09-17-p2-010-security-recheck/`, handoff `evidence/handoffs/TASK-P2-010-security-recheck.md` |
-| Status | **open — KEEP OPEN** after P2-010 Security re-check — blocks delegate-web release evidence until client live mint + rate-limit / leakage checklist evidenced |
-| Separation | **SEC-002** = consume protocol (**closed** P2-004). SEC-014 = claim/presentation leakage & opacity. P2-010 Backend mint does **not** close SEC-014 alone. |
+| Severity | **high** (before delegate-web ships). **Not downgraded.** P2-011 follow-up **kept open** |
+| Reproduction | Was: claim/presentation APIs missing. **Progress:** P2-010 backend mint + **P2-011** integrate (`5e87ad0` / mark `5f427c9`) flips default `delegate-web` path to live `CloudClaimClient` when cloud-api health OK (mock only as labeled fallback). AB-PD-11 referer/SW/no-analytics/no-store/screenshot guidance **code-reviewed vs live mint** (PASS with soft CSP residual). **Still open:** no rate-limit on public claim (P2-012 residual); approve-access optional before mint; claim token in URL path. |
+| Impact | Forwarded/screenshot QR or leaked claim URL enables wrong adult to present valid-looking pass; wrongful release risk reduced by closed SEC-002 consume path but mint/claim leakage + brute-force claim URL risk remains. |
+| Owner | RG Backend (P2-012 rate-limit / possession gate), RG Parent (CSP / residual client hardening), RG Security (re-check after rate-limit) |
+| Remediation evidence (partial) | (1) P2-010 Security re-check @ `2ea2f5f` — backend mint behaviors. (2) **P2-011 Security follow-up** 2026-09-17 on `task/P2-011-security-sec014-followup` @ tip `5f427c9`: factory auto→`CloudClaimClient`; live-smoke LIVE_SMOKE_OK (`mockMint=false`); AB-PD-11 checklist vs live path; npm test domain 24 + device-adapters 19 + cloud-api 73; delegate-web 22; P2-010 7/7; AB-PD 8/8. **Insufficient to close** (rate-limit absent on tip). Artifacts: `docs/security/evidence/p2-011-sec014-followup/`, `evidence/test-runs/2026-09-17-p2-011-security-sec014-followup/`, handoff `evidence/handoffs/TASK-P2-011-security-sec014-followup.md` |
+| Status | **open — KEEP OPEN** after P2-011 Security follow-up — client live mint + AB-PD-11 code controls progressed; **rate-limit (P2-012) + possession-before-mint + URL-path** residuals keep finding open |
+| Separation | **SEC-002** = consume protocol (**closed** P2-004). SEC-014 = claim/presentation leakage & opacity. P2-010 + P2-011 together do **not** close SEC-014 while rate-limit residual remains. |
 
 ## SEC-015 — Parent/delegate privacy (identifiers, logs, photos) not evidenced (P2-007)
 
