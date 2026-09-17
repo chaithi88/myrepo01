@@ -1,17 +1,18 @@
 # Daily engineering status
 
-Date and repository revision: **2026-09-17 CT** — local `/workspace/rideguard` tip `895dd0f` (W1-024 + SEC-007 re-check). **No remotes** (D02 stay local).
+Date and repository revision: **2026-09-17 CT** — local `/workspace/rideguard` tip `028f619` (W1-024 + SEC-007 re-check). **No remotes** (D02 stay local).
 
 Current milestone and release gate: **M1 Standard vertical slice** / **G0→G1** (not G1 complete). Not production-ready.
 
 ## Just integrated
+- **SEC-001** closed (Security W1-023 re-check).
 - **TASK-W1-022** cloud-api DbClient + SqliteDb/PgliteStore/PgStore; cloud-api tests **34/34**.
 - **TASK-W1-024** RCC vitest `3.2.7` → `4.1.11`: GHSA-82fw-gwwq-j7x9 cleared; RCC tests **28/28**; merge `990c0d9`.
 - Repo `npm audit`: **0 critical**, **1 high** (postcss via next in teacher-web), **1 moderate** (next via postcss). Vitest moderates gone.
 
 ## Active
 - **ParentView activation (M2):** RG Parent + RG Architect created. First wave **P2-000** (Architect contracts), **P2-001** (Parent Today web), **P2-002** (Backend guardian APIs). Scaffold-only apps today. SEC-002/RG-011 blocks Enhanced E2E until P2-004.
-- **TASK-W1-023** Backend SEC-001 — **integrated @ 895dd0f**; cloud-api 43/43. SEC-001 stays open until Security re-check.
+- **TASK-W1-023 / SEC-001** — **closed** on Security re-check (merge tip `028f619`). Residual: observations membership-only noted.
 - **TASK-W1-025** Teacher SEC-006 — **integrated @ b875e10** (next 16.3.5 / postcss 8.5.23). npm audit 0 vulns on main; SEC-006 closed on Security re-check.
 - **TASK-W1-022** Backend PGlite/pg DbClient — **integrated** (sql.js default; PGlite/pg optional). Residual: multi-connection FOR UPDATE / RLS need TCP Postgres.
 - **SEC-007** closed on main (Security re-check `82eddb2`).
