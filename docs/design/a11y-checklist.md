@@ -1,6 +1,6 @@
 # Accessibility acceptance checklist (design → implement)
 
-Derived from specs/07, specs/08, specs/10. Developers verify in implementation; design reviews screenshots against these checks.
+Derived from specs/07, specs/08, specs/09, specs/10. Developers verify in implementation; design reviews screenshots against these checks.
 
 ## Global
 
@@ -26,6 +26,22 @@ Derived from specs/07, specs/08, specs/10. Developers verify in implementation; 
 - [ ] Handoff has explicit student identity context + short confirmation.
 - [ ] No bulk mark-collected control.
 - [ ] Photos cleared on sign-out / kiosk timeout.
+
+## Enhanced verification (specs/08)
+
+- [ ] Authz chips (`pending` / `verified` / `expired` / `revoked` / `blocked`) use text + icon, not color alone.
+- [ ] “Verification pending” never visually identical to “Release commit pending”.
+- [ ] Verify / Scan reachable by keyboard; camera-denial error is announced with guidance.
+- [ ] Classroom consequence-only view has no focusable fake Verify control for unauthorized roles.
+- [ ] Sensitive restriction detail masked when staff only need “release blocked”.
+
+## Delegate QR mobile web (specs/09)
+
+- [ ] Terminal states (expired / revoked / consumed / wrong-window / unavailable / already-in-progress) readable without color alone.
+- [ ] QR renew/loading does not steal focus; reduced-motion safe.
+- [ ] Student names absent from document title on token-bearing pages.
+- [ ] Offline / no-smartphone contact instructions keyboard-reachable; no requirement to “see” a QR that cannot be validated.
+- [ ] Multi-child eligibility not collapsed into one success-only badge.
 
 ## Marketing / website (later — specs/10)
 
