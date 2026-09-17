@@ -329,6 +329,9 @@ async function insertPresentation(
  * Mint or renew a short-TTL presentation.
  * Renew with previousOpaque: prior opaque is invalidated (cannot validate).
  * Consumed/revoked/expired/wrong-window/etc. cannot mint.
+ * P2-012 / PD-T4: possession gate — requires prior successful approve-access
+ * (`access_approved_at`). Without it → 403 ACCESS_NOT_APPROVED.
+ * Renew allowed when already approved (client renews after mint); still rate-limited at route.
  */
 export async function mintOrRenewPresentation(
   db: DbClient,
@@ -339,6 +342,14 @@ export async function mintOrRenewPresentation(
   if (ctx.kind !== 'ok') return ctx.snapshot;
   if (ctx.outcome !== 'eligible') {
     return buildSnapshot(db, ctx.claimToken, ctx.claim, ctx.grant, ctx.outcome, null);
+  }
+
+  if (!ctx.claim.access_approved_at) {
+    throw new ApiError(
+      403,
+      'ACCESS_NOT_APPROVED',
+      'Approve access (possession step) before minting or renewing a presentation',
+    );
   }
 
   // Optional: if previousOpaque provided, it should match a known (possibly already expired) hash
