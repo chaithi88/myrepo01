@@ -54,7 +54,9 @@ npm test -w @rideguard/cloud-api
 Covers success, denial, duplicate idempotency, stale version, cross-school scope, Enhanced driver-verification denial, bay forbidden (PRD-004).
 
 
-**W1-012 (RCC API gaps):** hold/retain + batch list + poll snapshot (no SSE).
+**W1-012 (RCC API gaps):** hold/retain + batch list + poll snapshot.
+
+**W1-017 (live freshness):** SSE `GET /v1/sessions/:sessionId/events` + explicit freshness fields on snapshot.
 
 | Method | Path | Notes |
 |--------|------|-------|
@@ -62,16 +64,37 @@ Covers success, denial, duplicate idempotency, stale version, cross-school scope
 | POST | `/v1/batches/:batchId/hold` | Domain `hold` → `held`; `expectedVersion` + optional `reason`; Idempotency-Key |
 | POST | `/v1/dismissals/:dismissalId/hold` | Domain `hold` → `held`; optional `reason` |
 | POST | `/v1/dismissals/:dismissalId/retain` | Domain `dismiss_other` → `dismissed_other_method`; requires `reason`, `responsibleStaffId`, `safeDisposition` (never marks collected) |
-| GET | `/v1/sessions/:sessionId/snapshot` | Poll aggregate `{session,visits,batches,dismissals,etag,generatedAt}`; supports `If-None-Match` → 304 |
+| GET | `/v1/sessions/:sessionId/snapshot` | Poll aggregate + freshness: `{session,visits,batches,dismissals,etag,generatedAt,serverTime,recommendedStaleAfterMs}`; `If-None-Match` → 304 |
+| GET | `/v1/sessions/:sessionId/events` | **SSE** (`text/event-stream`). Auth: Bearer + `X-School-Id`. Events: `hello`, `snapshot` (full aggregate + freshness), `ping` (heartbeat). Query: `heartbeatMs` (default 15000), `pollMs` (default 2000), optional `maxDurationMs` (closes stream; useful for tests). Emits new `snapshot` when etag changes. |
 
 **W1-006:** Edge-shaped `POST /v1/observations` (+ `/batch`), fixture replay helper, `POST /v1/visits/:visitId/driver-verifications` (Enhanced write). Edge host must supply `sessionId` in body or `X-Session-Id`. Plate/RFID match creates visits but is **not** driver authorization. RG-011 (delegation/QR consume) not in this slice.
+
+
+## Freshness contract (RCC / Teacher)
+
+Shared by `GET …/snapshot` and SSE `snapshot` events:
+
+| Field | Meaning |
+|-------|---------|
+| `generatedAt` | ISO timestamp when the aggregate was computed. Use for stale age: `now - generatedAt`. |
+| `serverTime` | ISO server wall clock at emit/response time (equals `generatedAt` on snapshot GET; may differ on `ping`). |
+| `recommendedStaleAfterMs` | Client guidance (currently **10000**). Show a stale banner if `Date.now() - Date.parse(generatedAt) > recommendedStaleAfterMs`. |
+| `etag` | Opaque fingerprint of session/visits/batches/dismissals versions. Unchanged ⇒ no material change; use with `If-None-Match` on GET. |
+
+SSE event types:
+
+1. **`hello`** — once: `{ sessionId, serverTime, recommendedStaleAfterMs, heartbeatIntervalMs, pollIntervalMs }`
+2. **`snapshot`** — initial + whenever etag changes (full poll body + freshness fields)
+3. **`ping`** — heartbeat: `{ serverTime, etag, recommendedStaleAfterMs }` so clients detect stalled connections (no ping within ~2× `heartbeatIntervalMs` ⇒ reconnect)
+
+Clients may still poll `GET …/snapshot` if SSE is unavailable.
 
 ## Gaps
 
 - No OIDC; bearer is synthetic user id
 - Enhanced driver-verification **write** exposed for M1 (`POST /v1/visits/:id/driver-verifications`); RG-011 still deferred
 - Delegation/QR consume protocol deferred (RG-011)
-- SSE/WebSocket live push deferred — use GET snapshot / list endpoints to poll
+- SSE live push available at `GET /v1/sessions/:sessionId/events`; polling snapshot remains supported
 - Batch `resume_forming` from `held` not yet exposed as HTTP (domain supports it)
 - Signal actuation off; offline edge authority out of scope for this cloud slice
 - True multi-connection Postgres race evidence deferred (L01)

@@ -1,0 +1,24 @@
+TASK-W1-017 verification summary
+Date: 2026-09-17 (America/Chicago)
+
+Commands:
+  npm install
+  npm run build -w @rideguard/domain
+  npm run build -w @rideguard/device-adapters   # needed for device-adapters dist
+  npm run build -w @rideguard/cloud-api         # typecheck compile
+  npm test
+
+Results:
+  @rideguard/domain:           20 pass / 0 fail
+  @rideguard/device-adapters:  15 pass / 0 fail
+  @rideguard/cloud-api:        28 pass / 0 fail (includes 4 new W1-017 tests)
+  Overall: PASS
+
+W1-017 coverage:
+  - GET /v1/sessions/:id/snapshot freshness fields (generatedAt, serverTime, recommendedStaleAfterMs, etag)
+  - SSE open → hello + initial snapshot → ping; maxDurationMs close
+  - SSE re-emits snapshot on etag change after visit create
+  - SSE cross-school denial → 404 SESSION_NOT_FOUND
+
+Incidental: device-fixtures signal expiresAt bumped to 2099 for non-expiry scenarios
+(wall clock 19:14Z was past 2026-09-17 afternoon fixture expiry — pre-existing clock coupling).

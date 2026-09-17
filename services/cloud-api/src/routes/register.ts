@@ -13,6 +13,7 @@ import * as dismissals from '../services/dismissalService.js';
 import * as batches from '../services/batchService.js';
 import * as verifications from '../services/verificationService.js';
 import * as snapshots from '../services/snapshotService.js';
+import { openSessionEventStream } from '../services/sessionEventsService.js';
 import type { OperatingMode } from '@rideguard/domain';
 
 function requestId(req: { id: string }): string {
@@ -633,6 +634,27 @@ export async function registerRoutes(app: FastifyInstance, db: SqliteDb): Promis
       body,
     });
     return body;
+  });
+
+
+  /**
+   * SSE live freshness for RCC/Teacher (TASK-W1-017).
+   * Query: heartbeatMs (default 15000), pollMs (default 2000), maxDurationMs (optional close).
+   * Events: hello, snapshot (full aggregate + freshness), ping (heartbeat).
+   */
+  app.get<{
+    Params: { sessionId: string };
+    Querystring: { heartbeatMs?: string; pollMs?: string; maxDurationMs?: string };
+  }>('/v1/sessions/:sessionId/events', async (req, reply) => {
+    const actor = resolveActor(db, req);
+    return openSessionEventStream(
+      db,
+      actor,
+      req.params.sessionId,
+      req.query,
+      req,
+      reply,
+    );
   });
 
   app.get<{
