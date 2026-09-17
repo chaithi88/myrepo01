@@ -65,3 +65,15 @@ RG Security owns negative test cases (RG-003). Session/visit/batch/dismissal/ver
 - Independent Security re-check: `evidence/handoffs/TASK-W1-023-security-recheck.md`
 - Evidence: `docs/security/evidence/w1-023-recheck/`, `evidence/test-runs/2026-09-17-w1-023-security-recheck/`
 - Synthetic only; no G1 / live-school claim.
+
+---
+
+## P2-007 / Parent–delegate extensions (2026-09-17)
+
+- Threat slice: `docs/security/parent-delegate-threat-slice.md` (PD-T1..T10).
+- Access matrix CSV extended with guardian isolation, invitation deny, delegate claim/presentation, and session-storage rows.
+- **Guardian:** linked students only; no cross-family; no sibling inference; no cross-school without per-school relationship; create/revoke delegation per linked student only.
+- **Temporary delegate:** opaque claim redeem + rotating presentation view only; no staff commands; cannot consume (cloud RG-011).
+- **Session storage:** parent-web must not adopt staff Bearer=`user-id` (SEC-003); CSRF required if cookie sessions (SEC-016).
+- Enforcement reality on tip `03d18ba`: OpenAPI `/delegations*` present; **cloud-api guardian/delegate routes not built**; apps scaffolds. Rows remain `specified-not-built` / `API-required`.
+- **SEC-002 remains open** — validation ≠ consumption; consume protocol pending P2-004 / RG-011.

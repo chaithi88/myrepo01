@@ -50,3 +50,35 @@ npm test -w @rideguard/domain   # existing INV-02 / signal stale epoch
 ```
 
 Record outcomes in the task handoff. **A test not executed is not passed.**
+
+---
+
+## Parent / delegate negative tests (P2-007)
+
+**Scope addendum:** Relationship isolation, invitation abuse, claim/presentation opacity — **specified** + **simulated** fixtures. Full Parent stack / live SMS **not-run**. SEC-002 consume protocol still **open** (do not mark Enhanced delegated pickup release-ready from these tests alone).
+
+| ID | Abuse class | Primary assertions | Target | Status P2-007 |
+|----|-------------|--------------------|--------|---------------|
+| AB-PD-01 | Cross-family read | Unlinked student → `RELATIONSHIP_DENIED` | `tests/security/parent-delegate-authz.mjs` | **executed** (model) |
+| AB-PD-02 | Sibling over-scope | Linked Alice ≠ access Bob | same | **executed** (model) |
+| AB-PD-03 | Wrong-school relationship | Link school ≠ request school → deny | same | **executed** (model) |
+| AB-PD-04 | Delegation without link | createDelegation unlinked → deny | same | **executed** (model) |
+| AB-PD-05 | Claim token opacity | Token must not embed student display name / DOB / grant payload | same | **executed** (model) |
+| AB-PD-06 | Presentation rotate / replay | Old presentation hash invalid after renew | same | **executed** (model) |
+| AB-PD-07 | Revoked grant present | `GRANT_REVOKED` — no presentation | same | **executed** (model) |
+| AB-PD-08 | Self-link without review | `LINK_REVIEW_REQUIRED` | same | **executed** (model) |
+| AB-PD-09 | Token replay at consume | Second consume denied | Existing AB-01 + future API | Model only; **API not-run** (SEC-002 open) |
+| AB-PD-10 | Forwarded QR ≠ identity | Staff validate must not imply driver identity | Design review / Teacher Enhanced | **not-run** (needs P2-004/013) |
+| AB-PD-11 | Referer / SW / analytics | No token in Referer; no SW cache; no analytics scripts | delegate-web checklist | **not-run** (app scaffold) |
+| AB-PD-12 | CSRF on delegation mutate | Cookie session without CSRF → deny | parent-web | **not-run** (SEC-016) |
+
+### Execution commands (P2-007 fixtures)
+
+```bash
+cd /workspace/rideguard-wt-security-p2007
+node --test tests/security/parent-delegate-authz.mjs
+# Existing protocol fixtures (requires tsx + workspace deps when installed):
+# node --import tsx --test tests/security/attack-fixtures.test.ts
+```
+
+Record outcomes in `evidence/handoffs/TASK-P2-007.md`. **A test not executed is not passed.**

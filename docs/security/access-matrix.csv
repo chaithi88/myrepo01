@@ -28,3 +28,17 @@ cloud_authorization_service,serialize_grant_revoke_consume,tenant_school,yes,spe
 support,time_limited_read,ticket_scope,yes,specified-not-built,no silent guardian impersonation
 any_authenticated,cross_school_resource_access,other_school,no,partial-API,CROSS_SCHOOL_DENIED on membership miss
 any_authenticated,bay_assignment_fields,n/a,no,API-enforced,PRD-004 BAY_FORBIDDEN
+guardian,read_linked_student_profile,linked_student_school,yes,specified-not-built,P2-007; INV-03; deny unlinked/sibling-over-scope (SEC-012)
+guardian,list_household_siblings_without_link,school,no,API-required,sibling link must be explicit per student (SEC-012)
+guardian,create_revoke_delegation,linked_students,yes,specified-not-built,one student per grant; OpenAPI stub only on tip
+guardian,approve_carpool_for_own_child,linked_student,yes,specified-not-built,cannot approve other household child
+guardian,cross_family_read,school,no,API-required,INV-03 / SEC-012
+guardian,cross_school_child_access,other_school,no,API-required,multi-school guardian needs per-school link
+guardian,self_link_student_without_school_review,school,no,API-required,verified phone≠guardianship; SEC-013 / SEC-005
+temporary_delegate,redeem_opaque_claim_token,single_grant,yes,specified-not-built,expiring SMS/deep link; no roster browse (SEC-014)
+temporary_delegate,view_rotating_presentation_qr,single_grant_eligible,yes,specified-not-built,server-minted TTL; no SW cache; no analytics (SEC-014)
+temporary_delegate,mint_presentation_client_side,n/a,no,API-required,client must not invent presentation secret
+temporary_delegate,staff_operational_commands,session,no,API-required,delegate≠pickup_staff
+temporary_delegate,consume_grant,n/a,no,cloud-authz-service,consumption is RG-011 commit — SEC-002 open
+parent_web_session,store_long_lived_token_in_localStorage,n/a,conditional,specified-not-built,prefer HttpOnly cookie or memory bearer; CSRF if cookies (SEC-016)
+parent_mobile_session,store_refresh_in_os_secure_storage,device,yes,specified-not-built,Keychain/Keystore; not plaintext AsyncStorage as final (SEC-016)
