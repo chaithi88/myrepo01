@@ -1,0 +1,29 @@
+# Open decisions
+
+From specs/16 plus local bootstrap findings. Bots may use documented simulation defaults; they may **not** turn assumptions into production policy or purchase services.
+
+| ID | Topic | Status | Owner | Blocking? | Notes / proposed default |
+|----|-------|--------|-------|-----------|--------------------------|
+| D01 | Grok Bot account capabilities and budget | unresolved | Chandra | no for M0 code | Coordinator creates specialists when platform allows; else manual profiles |
+| **D02** | **Repository / cloud owner and region** | **unresolved** | Chandra | **remote publish blocked** | Local git only — **no origin/remote**. Do not create GitHub repo under assumed account |
+| D03 | Authoritative logo / parent-company legal identity | unresolved | Chandra | website branding | Use neutral placeholders |
+| D04 | Target school and staff roles for pilot | unresolved | Chandra / school | pilot | Synthetic 2-school fixture for now |
+| D05 | Device models/protocols and controls engineer | unresolved | Hardware owner | M4 hardware | Simulated adapters only |
+| D06 | School-approved release/driver-verification policy | unresolved | School admin | live Enhanced | Specs/05 proposed defaults for simulation |
+| D07 | Offline/manual policy and freshness bounds | unresolved | School + Security | live degraded | Enhanced release requires online authority |
+| D08 | Guardian/carpool approval rules and custody authority | unresolved | School / legal | M3 carpools | Model in schema; policy later |
+| D09 | SMS / identity / SIS providers and access | unresolved | Integrations | M4 | Sandbox notification mode |
+| D10 | Retention and privacy agreements | unresolved | Privacy/legal | production | No FERPA/COPPA certification claimed |
+| D11 | School network / DNS / certificates | unresolved | School IT | field | Document trust plan; never suppress cert errors |
+| D12 | Native distribution requirements | unresolved | Product | native apps | PWA/staff web first (proposed) |
+| D13 | Pilot enrollment and performance envelope | unresolved | Product | pilot metrics | Sizing inputs in specs/01 are assumptions |
+| D14 | Support and incident owners | unresolved | Release | production | Process in specs/12 |
+| D15 | Live commissioning and release approvers | unresolved | Chandra + senior eng + controls | G4/G5 | Bots cannot self-approve live release |
+| **L01** | Local Docker / PostgreSQL availability | **open** | RG DevOps | integration tests | Docker and `psql` not found — see ACCESS_INVENTORY |
+| **L02** | Package manager (npm vs pnpm) | **accepted local** | RG Architect | no | npm workspaces for M0 (ADR-002) |
+| L03 | NestJS / Next.js exact majors | proposed | RG Architect | before M1 UI | Verify against official docs at install time; lockfile pins |
+| L04 | Realtime transport (WS vs SSE) | proposed | RG Architect | M1 RCC | ADR-005 |
+
+## Escalation
+
+Record decisions with `docs/source-package/templates/DECISION.md`. Product-established rules (PRD-001–010) are **not** open for reinterpretation.

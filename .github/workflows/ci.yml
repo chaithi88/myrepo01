@@ -1,0 +1,30 @@
+name: ci
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+jobs:
+  lint-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - name: Install
+        run: npm ci
+      - name: Typecheck domain
+        run: npm run typecheck
+      - name: Test state machines
+        run: npm test
+      - name: Forbid pickup-bay fields in contracts/schema
+        run: |
+          if grep -RInE 'bayId|pickupBay|bayAssignment|bay_id' packages/contracts database/schema.sql; then
+            echo 'PRD-004 violation: pickup-bay field found'
+            exit 1
+          fi
+          echo 'PRD-004 check passed'

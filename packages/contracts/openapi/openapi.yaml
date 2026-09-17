@@ -1,0 +1,515 @@
+openapi: 3.1.0
+info:
+  title: RideGuard API
+  version: 0.1.0-m0
+  description: |
+    M0 OpenAPI skeleton grounded in specs/04 and specs/18.
+    Operational mutations are authoritative at the edge; cloud proxies when online.
+    Synthetic data only. Not production-ready.
+servers:
+  - url: http://localhost:4100/v1
+    description: Local edge (operational authority)
+  - url: http://localhost:4000/v1
+    description: Local cloud (management + authz service)
+security:
+  - bearerAuth: []
+paths:
+  /me:
+    get:
+      operationId: getMe
+      summary: Current authenticated subject and memberships
+      tags: [Identity]
+      responses:
+        '200':
+          description: Actor profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeResponse'
+  /sessions:
+    post:
+      operationId: createSession
+      summary: Create dated dismissal session (mode pinned)
+      tags: [Sessions]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSessionRequest'
+      responses:
+        '201':
+          description: Session created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /sessions/{sessionId}/start:
+    post:
+      operationId: startSession
+      summary: Start intake after preflight checks
+      tags: [Sessions]
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VersionedRequest'
+      responses:
+        '200':
+          description: Session started
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+  /observations:
+    post:
+      operationId: ingestObservation
+      summary: Durable observation ingest from enrolled device adapter
+      tags: [Operations]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ObservationRequest'
+      responses:
+        '202':
+          description: Observation accepted (not a visit/handoff)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObservationReceipt'
+  /visits/{visitId}/resolve:
+    post:
+      operationId: resolveVisit
+      summary: Associate or mark unknown visit
+      tags: [Operations]
+      parameters:
+        - $ref: '#/components/parameters/VisitId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResolveVisitRequest'
+      responses:
+        '200':
+          description: Visit resolved
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /batches:
+    post:
+      operationId: createBatch
+      summary: Create forming batch (no bay fields)
+      tags: [Operations]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBatchRequest'
+      responses:
+        '201':
+          description: Batch created
+  /batches/{batchId}/lock:
+    post:
+      operationId: lockBatch
+      tags: [Operations]
+      parameters:
+        - $ref: '#/components/parameters/BatchId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LockBatchRequest'
+      responses:
+        '200':
+          description: Batch locked
+  /batches/{batchId}/stage:
+    post:
+      operationId: stageBatch
+      tags: [Operations]
+      parameters:
+        - $ref: '#/components/parameters/BatchId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StageBatchRequest'
+      responses:
+        '200':
+          description: Staging requested for eligible students
+  /dismissals/{dismissalId}/acknowledge-staging:
+    post:
+      operationId: acknowledgeStaging
+      tags: [Students]
+      parameters:
+        - $ref: '#/components/parameters/DismissalId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VersionedRequest'
+      responses:
+        '200':
+          description: Staging acknowledged
+  /dismissals/{dismissalId}/ready:
+    post:
+      operationId: markReady
+      tags: [Students]
+      parameters:
+        - $ref: '#/components/parameters/DismissalId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VersionedRequest'
+      responses:
+        '200':
+          description: Student ready for pickup (not handoff)
+  /dismissals/{dismissalId}/handoff:
+    post:
+      operationId: authorizeHandoff
+      summary: Electronic release authorization (distinct from physical handoff)
+      tags: [Students]
+      parameters:
+        - $ref: '#/components/parameters/DismissalId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthorizeHandoffRequest'
+      responses:
+        '200':
+          description: Release authorized or pending
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /dismissals/{dismissalId}/confirm-physical-handoff:
+    post:
+      operationId: confirmPhysicalHandoff
+      tags: [Students]
+      parameters:
+        - $ref: '#/components/parameters/DismissalId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmPhysicalHandoffRequest'
+      responses:
+        '200':
+          description: Physical handoff recorded
+  /visits/{visitId}/driver-verifications:
+    post:
+      operationId: recordDriverVerification
+      summary: Enhanced Security only
+      tags: [Enhanced]
+      parameters:
+        - $ref: '#/components/parameters/VisitId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DriverVerificationRequest'
+      responses:
+        '201':
+          description: Verification recorded
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /qr-presentations/validate:
+    post:
+      operationId: validateQrPresentation
+      summary: Validate opaque QR; does not consume
+      tags: [Enhanced]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ValidateQrRequest'
+      responses:
+        '200':
+          description: Validation result with reason codes
+  /delegations:
+    post:
+      operationId: createDelegation
+      tags: [Planning]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateDelegationRequest'
+      responses:
+        '201':
+          description: Delegation created
+  /delegations/{delegationId}/revoke:
+    post:
+      operationId: revokeDelegation
+      tags: [Planning]
+      parameters:
+        - name: delegationId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RevokeDelegationRequest'
+      responses:
+        '200':
+          description: Revocation outcome
+  /batches/{batchId}/authorize-exit:
+    post:
+      operationId: authorizeBatchExit
+      summary: Creates short-lived signal command; not physical green
+      tags: [Operations]
+      parameters:
+        - $ref: '#/components/parameters/BatchId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthorizeExitRequest'
+      responses:
+        '200':
+          description: Command proposed/dispatched
+        '409':
+          $ref: '#/components/responses/Conflict'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, minLength: 1 }
+    SessionId:
+      name: sessionId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    VisitId:
+      name: visitId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    BatchId:
+      name: batchId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    DismissalId:
+      name: dismissalId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+  responses:
+    Conflict:
+      description: Version or state conflict
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorBody'
+    Forbidden:
+      description: Authenticated but not permitted
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorBody'
+  schemas:
+    ErrorBody:
+      type: object
+      required: [code, message, requestId]
+      properties:
+        code: { type: string }
+        message: { type: string }
+        requestId: { type: string }
+    VersionedRequest:
+      type: object
+      required: [expectedVersion]
+      properties:
+        expectedVersion: { type: integer, minimum: 1 }
+    MeResponse:
+      type: object
+      properties:
+        actorId: { type: string }
+        memberships:
+          type: array
+          items:
+            type: object
+            properties:
+              schoolId: { type: string }
+              roles:
+                type: array
+                items: { type: string }
+    CreateSessionRequest:
+      type: object
+      required: [schoolId, schoolDate, mode, policyRevision]
+      properties:
+        schoolId: { type: string }
+        schoolDate: { type: string, format: date }
+        mode:
+          type: string
+          enum: [STANDARD, ENHANCED_SECURITY]
+        policyRevision: { type: integer, minimum: 1 }
+        laneConfigurationRevision: { type: integer, minimum: 1 }
+    Session:
+      type: object
+      required: [sessionId, version, mode, status]
+      properties:
+        sessionId: { type: string, format: uuid }
+        version: { type: integer }
+        mode: { enum: [STANDARD, ENHANCED_SECURITY] }
+        status: { type: string }
+        policyRevision: { type: integer }
+    ObservationRequest:
+      type: object
+      required: [deviceId, deviceSequence, observedAt, laneId, observationType]
+      properties:
+        deviceId: { type: string }
+        deviceSequence: { type: integer }
+        observedAt: { type: string, format: date-time }
+        laneId: { type: string }
+        observationType: { enum: [rfid, lpr, loop, manual] }
+        credentialRef: { type: string, nullable: true }
+        plateNormalized: { type: string, nullable: true }
+    ObservationReceipt:
+      type: object
+      required: [receiptId, duplicate]
+      properties:
+        receiptId: { type: string, format: uuid }
+        duplicate: { type: boolean }
+    ResolveVisitRequest:
+      allOf:
+        - $ref: '#/components/schemas/VersionedRequest'
+        - type: object
+          properties:
+            selectedVehicleId: { type: string, nullable: true }
+            unknown: { type: boolean }
+            evidenceRefs: { type: array, items: { type: string } }
+            reason: { type: string }
+    CreateBatchRequest:
+      type: object
+      required: [sessionId, laneId, visitIds]
+      properties:
+        sessionId: { type: string, format: uuid }
+        laneId: { type: string }
+        visitIds:
+          type: array
+          items: { type: string, format: uuid }
+        # PRD-004: no bayId / pickupBay fields
+    LockBatchRequest:
+      allOf:
+        - $ref: '#/components/schemas/VersionedRequest'
+        - type: object
+          required: [physicalOrderConfirmed]
+          properties:
+            physicalOrderConfirmed: { type: boolean }
+    StageBatchRequest:
+      allOf:
+        - $ref: '#/components/schemas/VersionedRequest'
+        - type: object
+          required: [studentIds]
+          properties:
+            studentIds:
+              type: array
+              items: { type: string, format: uuid }
+    AuthorizeHandoffRequest:
+      allOf:
+        - $ref: '#/components/schemas/VersionedRequest'
+        - type: object
+          required: [visitId]
+          properties:
+            visitId: { type: string, format: uuid }
+            verificationId: { type: string, format: uuid, nullable: true }
+            delegationId: { type: string, format: uuid, nullable: true }
+    ConfirmPhysicalHandoffRequest:
+      allOf:
+        - $ref: '#/components/schemas/VersionedRequest'
+        - type: object
+          required: [releaseCommitId]
+          properties:
+            releaseCommitId: { type: string, format: uuid }
+    DriverVerificationRequest:
+      allOf:
+        - $ref: '#/components/schemas/VersionedRequest'
+        - type: object
+          required: [driverPersonId, approvedMethod, authorizationRevision]
+          properties:
+            driverPersonId: { type: string }
+            approvedMethod: { type: string }
+            evidenceReference: { type: string }
+            authorizationRevision: { type: integer }
+    ValidateQrRequest:
+      type: object
+      required: [opaqueToken, visitId]
+      properties:
+        opaqueToken: { type: string }
+        visitId: { type: string, format: uuid }
+    CreateDelegationRequest:
+      type: object
+      required: [studentId, schoolDate, windowStart, windowEnd, delegateName, delegateContact, consentAcknowledged]
+      properties:
+        studentId: { type: string, format: uuid }
+        schoolDate: { type: string, format: date }
+        windowStart: { type: string, format: date-time }
+        windowEnd: { type: string, format: date-time }
+        delegateName: { type: string }
+        delegateContact: { type: string }
+        consentAcknowledged: { type: boolean }
+    RevokeDelegationRequest:
+      allOf:
+        - $ref: '#/components/schemas/VersionedRequest'
+        - type: object
+          required: [reason]
+          properties:
+            reason: { type: string }
+    AuthorizeExitRequest:
+      allOf:
+        - $ref: '#/components/schemas/VersionedRequest'
+        - type: object
+          required: [staffMovementConfirmation]
+          properties:
+            staffMovementConfirmation: { type: boolean }

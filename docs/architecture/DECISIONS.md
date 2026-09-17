@@ -1,0 +1,88 @@
+# Architecture decision records
+
+Status legend: **proposed** (package default, not yet owner-approved) · **accepted** (reviewed for this workspace) · **superseded**.
+
+Stack source: `docs/source-package/specs/02_Architecture_and_Stack.md`.  
+Versions were selected at bootstrap against currently installed Node v20; NestJS/Next.js major lines are proposed and must be re-verified before production pinning.
+
+---
+
+## ADR-001 — Modular monolith + separate edge service
+
+| Field | Value |
+|-------|-------|
+| Status | **proposed** (package guidance) |
+| Date | 2026-09-17 |
+| Owner | RG Architect |
+| Reviewers | RG Security, RG Backend, Chandra (product) |
+| Problem | Avoid premature microservice sprawl while keeping school-local authority. |
+| Decision | Cloud modular monolith (`services/cloud-api`) + per-school edge (`services/edge`). Typed contracts between planes. No service mesh for pilot. |
+| Failure/recovery | Single active edge writer with controller epoch fencing (INV-09). |
+| Security | Edge outbound to cloud; no unauthenticated inbound internet management port. |
+| Evidence | Specs/02; layout under `/workspace/rideguard`. |
+
+## ADR-002 — TypeScript monorepo with npm workspaces
+
+| Field | Value |
+|-------|-------|
+| Status | **accepted for local M0** (tooling constraint) / stack libs still **proposed** |
+| Date | 2026-09-17 |
+| Problem | Package proposes pnpm-friendly monorepo; box has npm, not pnpm/yarn. |
+| Options | (a) npm workspaces (b) install pnpm (c) separate repos |
+| Decision | Use **npm workspaces** for M0. Applications: NestJS (APIs), Next.js/React (staff/web) remain **proposed** until Architect review after dependency inventory. |
+| Versions (resolved at install) | See root lockfile after `npm install`. Node engine `>=20` (verified v20.19.2). |
+| Note | Do not invent NestJS/Next.js patch versions in docs; lockfile is source of truth. |
+
+## ADR-003 — PostgreSQL as authoritative store
+
+| Field | Value |
+|-------|-------|
+| Status | **proposed** |
+| Problem | Need relational integrity for dismissals, idempotency, outbox. |
+| Decision | PostgreSQL for cloud and edge DBs (separate URLs). Schema in `database/schema.sql`. |
+| Constraint | `psql` and Docker **not** available on this box today — schema is authored but not migrated against a live instance. |
+
+## ADR-004 — Deterministic domain package owns transitions
+
+| Field | Value |
+|-------|-------|
+| Status | **accepted for M0 implementation** |
+| Decision | `@rideguard/domain` implements pure state transition functions. No LLM in release/signal path. Clients must not write operational rows directly. |
+| Evidence | `packages/domain`, `tests/state-machine/*` (runnable). |
+
+## ADR-005 — Realtime: WebSocket or SSE for live screens
+
+| Field | Value |
+|-------|-------|
+| Status | **proposed** |
+| Decision | Prefer SSE or WebSocket for RCC/Teacher live views; reconnect uses sequence checkpoints (specs/04). Choice deferred until M1 RCC spike. |
+
+## ADR-006 — Identity via OIDC (+ MFA for privileged staff)
+
+| Field | Value |
+|-------|-------|
+| Status | **proposed** |
+| Decision | OIDC IdP; school-scoped memberships. No production IdP configured in this workspace. |
+
+## ADR-007 — Infrastructure as code / containers
+
+| Field | Value |
+|-------|-------|
+| Status | **proposed** |
+| Decision | Containers + Terraform for eventual AWS (or equivalent via ADR). **Not applied.** Docker absent locally — simulation env incomplete (see OPEN_DECISIONS / ACCESS_INVENTORY). |
+| Signal actuation | `SIGNAL_ACTUATION_ENABLED=false` until commissioning gate. |
+
+## ADR-008 — Authorization commit protocol (Enhanced)
+
+| Field | Value |
+|-------|-------|
+| Status | **proposed** (specs/05) |
+| Decision | Edge obtains short-lived cloud reservation → cloud commit serializes consumption → edge durably records `releaseCommitId` → staff confirms physical handoff separately. |
+| Implementation | M2 (RG-011). M0 only models authorization states. |
+
+## ADR-009 — No pickup-bay entities
+
+| Field | Value |
+|-------|-------|
+| Status | **accepted** (established product rule PRD-004) |
+| Decision | Forbid bay fields in schema, OpenAPI, events, and UI. Lane + batch membership only. |
