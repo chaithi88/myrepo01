@@ -1,0 +1,661 @@
+
+> rideguard@0.0.1 test
+> npm run test -w @rideguard/domain && npm run test -w @rideguard/device-adapters && npm run test -w @rideguard/cloud-api
+
+
+> @rideguard/domain@0.0.1 test
+> node --import tsx --test ../../tests/state-machine/*.test.ts
+
+TAP version 13
+# Subtest: Authorization / delegation state machine
+    # Subtest: consumes active grant once (INV-02)
+    ok 1 - consumes active grant once (INV-02)
+      ---
+      duration_ms: 0.839183
+      ...
+    # Subtest: cannot consume revoked grant
+    ok 2 - cannot consume revoked grant
+      ---
+      duration_ms: 0.169695
+      ...
+    1..2
+ok 1 - Authorization / delegation state machine
+  ---
+  duration_ms: 1.986583
+  type: 'suite'
+  ...
+# Subtest: Batch state machine
+    # Subtest: blocks authorize_exit when dispositions unresolved (INV-07)
+    ok 1 - blocks authorize_exit when dispositions unresolved (INV-07)
+      ---
+      duration_ms: 1.026118
+      ...
+    # Subtest: allows authorize_exit when dispositions resolved
+    ok 2 - allows authorize_exit when dispositions resolved
+      ---
+      duration_ms: 0.189647
+      ...
+    # Subtest: close requires physical exit confirmation
+    ok 3 - close requires physical exit confirmation
+      ---
+      duration_ms: 0.226924
+      ...
+    # Subtest: hold moves batch to held from locked
+    ok 4 - hold moves batch to held from locked
+      ---
+      duration_ms: 0.226082
+      ...
+    1..4
+ok 2 - Batch state machine
+  ---
+  duration_ms: 2.758892
+  type: 'suite'
+  ...
+# Subtest: SignalCommand state machine
+    # Subtest: rejects stale controller epoch (INV-09)
+    ok 1 - rejects stale controller epoch (INV-09)
+      ---
+      duration_ms: 0.872107
+      ...
+    # Subtest: rejects expired command dispatch (INV-10)
+    ok 2 - rejects expired command dispatch (INV-10)
+      ---
+      duration_ms: 0.174218
+      ...
+    # Subtest: dispatches when epoch matches and not expired
+    ok 3 - dispatches when epoch matches and not expired
+      ---
+      duration_ms: 0.1762
+      ...
+    1..3
+ok 3 - SignalCommand state machine
+  ---
+  duration_ms: 2.198876
+  type: 'suite'
+  ...
+# Subtest: StudentDismissal state machine
+    # Subtest: Standard path: expected → staging → ready → authorize → handoff (INV-05, INV-06)
+    ok 1 - Standard path: expected → staging → ready → authorize → handoff (INV-05, INV-06)
+      ---
+      duration_ms: 1.384223
+      ...
+    # Subtest: Enhanced blocks authorize_release without driver verification (INV-04)
+    ok 2 - Enhanced blocks authorize_release without driver verification (INV-04)
+      ---
+      duration_ms: 0.184039
+      ...
+    # Subtest: Enhanced blocks authorize_release without per-student authorization (INV-04)
+    ok 3 - Enhanced blocks authorize_release without per-student authorization (INV-04)
+      ---
+      duration_ms: 0.133743
+      ...
+    # Subtest: Enhanced allows authorize when verification and authorization are valid
+    ok 4 - Enhanced allows authorize when verification and authorization are valid
+      ---
+      duration_ms: 0.214906
+      ...
+    # Subtest: cannot confirm handoff from ready_for_pickup (INV-06 staging ≠ handoff)
+    ok 5 - cannot confirm handoff from ready_for_pickup (INV-06 staging ≠ handoff)
+      ---
+      duration_ms: 1.272852
+      ...
+    # Subtest: rejects version conflict
+    ok 6 - rejects version conflict
+      ---
+      duration_ms: 0.262528
+      ...
+    # Subtest: blocks release when student has a hold
+    ok 7 - blocks release when student has a hold
+      ---
+      duration_ms: 0.154733
+      ...
+    # Subtest: hold moves student to held from staging_requested
+    ok 8 - hold moves student to held from staging_requested
+      ---
+      duration_ms: 0.132812
+      ...
+    # Subtest: retain (dismiss_other) from ready_for_pickup → dismissed_other_method
+    ok 9 - retain (dismiss_other) from ready_for_pickup → dismissed_other_method
+      ---
+      duration_ms: 0.132595
+      ...
+    1..9
+ok 4 - StudentDismissal state machine
+  ---
+  duration_ms: 5.387673
+  type: 'suite'
+  ...
+# Subtest: VehicleVisit state machine
+    # Subtest: happy path detected → queued → assigned → loading → pickup_resolved → exited
+    ok 1 - happy path detected → queued → assigned → loading → pickup_resolved → exited
+      ---
+      duration_ms: 0.858548
+      ...
+    # Subtest: forbids pickup-bay fields (PRD-004)
+    ok 2 - forbids pickup-bay fields (PRD-004)
+      ---
+      duration_ms: 0.443692
+      ...
+    1..2
+ok 5 - VehicleVisit state machine
+  ---
+  duration_ms: 2.245789
+  type: 'suite'
+  ...
+1..5
+# tests 20
+# suites 5
+# pass 20
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 439.674994
+
+> @rideguard/device-adapters@0.0.1 test
+> node --import tsx --test ../../tests/device-fixtures/*.test.ts
+
+TAP version 13
+# Subtest: SIMULATED adapters — normalized observations
+    # Subtest: RFID adapter emits schema-aligned observation with simulationMode
+    ok 1 - RFID adapter emits schema-aligned observation with simulationMode
+      ---
+      duration_ms: 1.458005
+      ...
+    # Subtest: LPR adapter normalizes plate and labels SIMULATED
+    ok 2 - LPR adapter normalizes plate and labels SIMULATED
+      ---
+      duration_ms: 0.44834
+      ...
+    # Subtest: Loop adapter emits occupancy with simulationMode
+    ok 3 - Loop adapter emits occupancy with simulationMode
+      ---
+      duration_ms: 0.336117
+      ...
+    1..3
+ok 1 - SIMULATED adapters — normalized observations
+  ---
+  duration_ms: 3.074834
+  type: 'suite'
+  ...
+# Subtest: SIMULATED dedupe
+    # Subtest: dedupes identical credential rapid re-reads and sequence keys
+    ok 1 - dedupes identical credential rapid re-reads and sequence keys
+      ---
+      duration_ms: 0.372899
+      ...
+    1..1
+ok 2 - SIMULATED dedupe
+  ---
+  duration_ms: 0.473186
+  type: 'suite'
+  ...
+# Subtest: SIMULATED association conflict
+    # Subtest: flags RFID vs LPR disagreement for human — no auto-authorize
+    ok 1 - flags RFID vs LPR disagreement for human — no auto-authorize
+      ---
+      duration_ms: 0.377537
+      ...
+    # Subtest: does not conflict when synthetic PAIR:plate matches
+    ok 2 - does not conflict when synthetic PAIR:plate matches
+      ---
+      duration_ms: 0.126716
+      ...
+    1..2
+ok 3 - SIMULATED association conflict
+  ---
+  duration_ms: 0.712007
+  type: 'suite'
+  ...
+# Subtest: SIMULATED signal controller fencing
+    # Subtest: rejects stale controller epoch (INV-09)
+    ok 1 - rejects stale controller epoch (INV-09)
+      ---
+      duration_ms: 0.549727
+      ...
+    # Subtest: rejects expired command — timeouts never auto-green (INV-10)
+    ok 2 - rejects expired command — timeouts never auto-green (INV-10)
+      ---
+      duration_ms: 0.217676
+      ...
+    # Subtest: missed feedback → unverified then failed (not silent success)
+    ok 3 - missed feedback → unverified then failed (not silent success)
+      ---
+      duration_ms: 0.319569
+      ...
+    # Subtest: acknowledged is not observed until feedback — never infer light from write
+    ok 4 - acknowledged is not observed until feedback — never infer light from write
+      ---
+      duration_ms: 0.718534
+      ...
+    1..4
+ok 4 - SIMULATED signal controller fencing
+  ---
+  duration_ms: 2.041293
+  type: 'suite'
+  ...
+# Subtest: SIMULATED signal phases — requested before ack (W1-014)
+    # Subtest: emits requested phase before acknowledged
+    ok 1 - emits requested phase before acknowledged
+      ---
+      duration_ms: 1.216287
+      ...
+    # Subtest: conflicting feedback → FEEDBACK_MISMATCH / failed
+    ok 2 - conflicting feedback → FEEDBACK_MISMATCH / failed
+      ---
+      duration_ms: 0.436818
+      ...
+    # Subtest: hydrateFromJournal does not claim live actuation
+    ok 3 - hydrateFromJournal does not claim live actuation
+      ---
+      duration_ms: 0.387293
+      ...
+    1..3
+ok 5 - SIMULATED signal phases — requested before ack (W1-014)
+  ---
+  duration_ms: 2.316883
+  type: 'suite'
+  ...
+# Subtest: SIMULATED scenario fixtures
+    # Subtest: two-lane arrival/exit accepts paired observations and observes exit feedback
+    ok 1 - two-lane arrival/exit accepts paired observations and observes exit feedback
+      ---
+      duration_ms: 3.952386
+      ...
+    # Subtest: duplicate reads are duplicate-safe
+    ok 2 - duplicate reads are duplicate-safe
+      ---
+      duration_ms: 0.770779
+      ...
+    # Subtest: identification conflict flags human resolution — no auto-authorize
+    ok 3 - identification conflict flags human resolution — no auto-authorize
+      ---
+      duration_ms: 0.799807
+      ...
+    # Subtest: missed exit feedback ends in failed/unverified path (not silent success)
+    ok 4 - missed exit feedback ends in failed/unverified path (not silent success)
+      ---
+      duration_ms: 0.879726
+      ...
+    # Subtest: stale epoch and expired commands are rejected
+    ok 5 - stale epoch and expired commands are rejected
+      ---
+      duration_ms: 1.69211
+      ...
+    # Subtest: conflicting feedback → FEEDBACK_MISMATCH failed (not silent success)
+    ok 6 - conflicting feedback → FEEDBACK_MISMATCH failed (not silent success)
+      ---
+      duration_ms: 0.621967
+      ...
+    1..6
+ok 6 - SIMULATED scenario fixtures
+  ---
+  duration_ms: 9.807935
+  type: 'suite'
+  ...
+1..6
+# tests 19
+# suites 6
+# pass 19
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 476.545002
+
+> @rideguard/cloud-api@0.0.1 test
+> node --import tsx --test test/*.test.ts
+
+TAP version 13
+# Subtest: cloud-api M1 persistence slice
+    # Subtest: GET /health
+    ok 1 - GET /health
+      ---
+      duration_ms: 14.551962
+      ...
+    # Subtest: GET /v1/me returns membership for school scope
+    ok 2 - GET /v1/me returns membership for school scope
+      ---
+      duration_ms: 4.683044
+      ...
+    # Subtest: cross-school denial: Oak actor cannot use Pine school header
+    ok 3 - cross-school denial: Oak actor cannot use Pine school header
+      ---
+      duration_ms: 2.078039
+      ...
+    # Subtest: happy path: session → visit → batch stage → handoff → authorize exit
+    ok 4 - happy path: session → visit → batch stage → handoff → authorize exit
+      ---
+      duration_ms: 95.645765
+      ...
+    # Subtest: duplicate Idempotency-Key replays same response
+    ok 5 - duplicate Idempotency-Key replays same response
+      ---
+      duration_ms: 3.09002
+      ...
+    # Subtest: stale expectedVersion is denied with VERSION_CONFLICT
+    ok 6 - stale expectedVersion is denied with VERSION_CONFLICT
+      ---
+      duration_ms: 8.811764
+      ...
+    # Subtest: cannot attach Pine student to Oak visit (cross-school)
+    ok 7 - cannot attach Pine student to Oak visit (cross-school)
+      ---
+      duration_ms: 5.18473
+      ...
+    # Subtest: Enhanced Security denies release without driver verification
+    ok 8 - Enhanced Security denies release without driver verification
+      ---
+      duration_ms: 17.265469
+      ...
+    # Subtest: bay fields are rejected (PRD-004)
+    ok 9 - bay fields are rejected (PRD-004)
+      ---
+      duration_ms: 2.250483
+      ...
+    # Subtest: observation duplicate device sequence returns duplicate:true
+    ok 10 - observation duplicate device sequence returns duplicate:true
+      ---
+      duration_ms: 9.972036
+      ...
+    # Subtest: list sessions is school-scoped
+    ok 11 - list sessions is school-scoped
+      ---
+      duration_ms: 2.471083
+      ...
+    1..11
+ok 1 - cloud-api M1 persistence slice
+  ---
+  duration_ms: 584.183545
+  type: 'suite'
+  ...
+# Subtest: P2-002 guardian relationships
+    # Subtest: Avery lists linked Quinn children only (active)
+    ok 1 - Avery lists linked Quinn children only (active)
+      ---
+      duration_ms: 26.496187
+      ...
+    # Subtest: Casey lists only Jordan (restricted) — not Riley until approved
+    ok 2 - Casey lists only Jordan (restricted) — not Riley until approved
+      ---
+      duration_ms: 1.9366
+      ...
+    # Subtest: classroom_staff denied on guardian relationships
+    ok 3 - classroom_staff denied on guardian relationships
+      ---
+      duration_ms: 1.63524
+      ...
+    1..3
+ok 2 - P2-002 guardian relationships
+  ---
+  duration_ms: 398.558316
+  type: 'suite'
+  ...
+# Subtest: P2-002 invitations
+    # Subtest: seed pending invitation visible to school_admin and Casey
+    ok 1 - seed pending invitation visible to school_admin and Casey
+      ---
+      duration_ms: 3.500106
+      ...
+    # Subtest: guardian cannot create or approve invitations
+    ok 2 - guardian cannot create or approve invitations
+      ---
+      duration_ms: 33.512002
+      ...
+    # Subtest: rcc can list pending but cannot approve
+    ok 3 - rcc can list pending but cannot approve
+      ---
+      duration_ms: 3.383583
+      ...
+    # Subtest: school_admin creates invitation and can deny a separate one
+    ok 4 - school_admin creates invitation and can deny a separate one
+      ---
+      duration_ms: 26.301208
+      ...
+    # Subtest: Casey Today shows Riley as pending-school-approval before approve
+    ok 5 - Casey Today shows Riley as pending-school-approval before approve
+      ---
+      duration_ms: 4.139256
+      ...
+    # Subtest: school_admin approves Casey→Riley; relationship appears
+    ok 6 - school_admin approves Casey→Riley; relationship appears
+      ---
+      duration_ms: 12.248172
+      ...
+    1..6
+ok 3 - P2-002 invitations
+  ---
+  duration_ms: 83.820061
+  type: 'suite'
+  ...
+# Subtest: P2-002 parent today (family-scoped)
+    # Subtest: Avery Today shows Quinn children with broad status; not Carol/Alice queue
+    ok 1 - Avery Today shows Quinn children with broad status; not Carol/Alice queue
+      ---
+      duration_ms: 3.377864
+      ...
+    # Subtest: Casey Today shows Riley active after school approval
+    ok 2 - Casey Today shows Riley active after school approval
+      ---
+      duration_ms: 2.480534
+      ...
+    # Subtest: cross-family: Pine guardian cannot read Oak Today / relationships
+    ok 3 - cross-family: Pine guardian cannot read Oak Today / relationships
+      ---
+      duration_ms: 2.393006
+      ...
+    # Subtest: wrong role denied on Today
+    ok 4 - wrong role denied on Today
+      ---
+      duration_ms: 1.080986
+      ...
+    1..4
+ok 4 - P2-002 parent today (family-scoped)
+  ---
+  duration_ms: 9.638416
+  type: 'suite'
+  ...
+# Subtest: TASK-W1-017 live freshness (snapshot fields + SSE)
+    # Subtest: GET snapshot includes freshness contract fields
+    ok 1 - GET snapshot includes freshness contract fields
+      ---
+      duration_ms: 88.88796
+      ...
+    # Subtest: SSE: open → hello + initial snapshot → ping heartbeat, then close
+    ok 2 - SSE: open → hello + initial snapshot → ping heartbeat, then close
+      ---
+      duration_ms: 363.184385
+      ...
+    # Subtest: SSE: emits another snapshot when etag changes after mutation
+    ok 3 - SSE: emits another snapshot when etag changes after mutation
+      ---
+      duration_ms: 709.522138
+      ...
+    # Subtest: SSE denies cross-school session
+    ok 4 - SSE denies cross-school session
+      ---
+      duration_ms: 6.896312
+      ...
+    1..4
+ok 5 - TASK-W1-017 live freshness (snapshot fields + SSE)
+  ---
+  duration_ms: 1503.738064
+  type: 'suite'
+  ...
+# Subtest: W1-006 observation ingest + Enhanced verification (SIMULATED)
+    # Subtest: Edge-shaped LPR observation matches seeded plate → persisted + visit detected
+    ok 1 - Edge-shaped LPR observation matches seeded plate → persisted + visit detected
+      ---
+      duration_ms: 167.940579
+      ...
+    # Subtest: RFID credential match creates/links visit (not driver authorization)
+    ok 2 - RFID credential match creates/links visit (not driver authorization)
+      ---
+      duration_ms: 16.876267
+      ...
+    # Subtest: duplicate deviceId+deviceSequence returns duplicate:true same receipt
+    ok 3 - duplicate deviceId+deviceSequence returns duplicate:true same receipt
+      ---
+      duration_ms: 9.38181
+      ...
+    # Subtest: cross-school denial on observation ingest
+    ok 4 - cross-school denial on observation ingest
+      ---
+      duration_ms: 8.30742
+      ...
+    # Subtest: replays Edge duplicate-reads fixture through batch ingest (SIMULATED)
+    ok 5 - replays Edge duplicate-reads fixture through batch ingest (SIMULATED)
+      ---
+      duration_ms: 21.114563
+      ...
+    # Subtest: identification-conflict fixture: mismatch flagged, never auto-authorizes release
+    ok 6 - identification-conflict fixture: mismatch flagged, never auto-authorizes release
+      ---
+      duration_ms: 8.959923
+      ...
+    # Subtest: Enhanced verification write enables handoff; Standard rejects verification write
+    ok 7 - Enhanced verification write enables handoff; Standard rejects verification write
+      ---
+      duration_ms: 33.535572
+      ...
+    # Subtest: sessionId required when neither body nor X-Session-Id present
+    ok 8 - sessionId required when neither body nor X-Session-Id present
+      ---
+      duration_ms: 2.477966
+      ...
+    1..8
+ok 6 - W1-006 observation ingest + Enhanced verification (SIMULATED)
+  ---
+  duration_ms: 556.657144
+  type: 'suite'
+  ...
+# Subtest: W1-022 PGlite store
+    # Subtest: health reports pglite driver
+    ok 1 - health reports pglite driver
+      ---
+      duration_ms: 16.839819
+      ...
+    # Subtest: seed: GET /v1/me returns Oak membership roles
+    ok 2 - seed: GET /v1/me returns Oak membership roles
+      ---
+      duration_ms: 4.315372
+      ...
+    # Subtest: school scope: cross-school denied
+    ok 3 - school scope: cross-school denied
+      ---
+      duration_ms: 3.28832
+      ...
+    # Subtest: version conflict on stale expectedVersion
+    ok 4 - version conflict on stale expectedVersion
+      ---
+      duration_ms: 31.469568
+      ...
+    # Subtest: INV-01: UNIQUE (session_id, student_id) on student_dismissal
+    ok 5 - INV-01: UNIQUE (session_id, student_id) on student_dismissal
+      ---
+      duration_ms: 11.545873
+      ...
+    # Subtest: single-process parallel awaits on one PGlite connection
+    ok 6 - single-process parallel awaits on one PGlite connection
+      ---
+      duration_ms: 22.614043
+      ...
+    1..6
+ok 7 - W1-022 PGlite store
+  ---
+  duration_ms: 3358.725122
+  type: 'suite'
+  ...
+# Subtest: TASK-W1-012 RCC API gaps (hold/retain, list batches, snapshot)
+    # Subtest: GET /v1/batches?sessionId= lists school-scoped batches
+    ok 1 - GET /v1/batches?sessionId= lists school-scoped batches
+      ---
+      duration_ms: 64.670499
+      ...
+    # Subtest: POST dismissal hold → held; stale version 409; idempotent replay
+    ok 2 - POST dismissal hold → held; stale version 409; idempotent replay
+      ---
+      duration_ms: 20.988311
+      ...
+    # Subtest: POST dismissal retain → dismissed_other_method; wrong-school staff denied
+    ok 3 - POST dismissal retain → dismissed_other_method; wrong-school staff denied
+      ---
+      duration_ms: 20.536336
+      ...
+    # Subtest: POST batch hold → held; cross-school denial on foreign batch
+    ok 4 - POST batch hold → held; cross-school denial on foreign batch
+      ---
+      duration_ms: 21.473409
+      ...
+    # Subtest: GET session snapshot is poll-friendly with etag / 304
+    ok 5 - GET session snapshot is poll-friendly with etag / 304
+      ---
+      duration_ms: 22.845805
+      ...
+    1..5
+ok 8 - TASK-W1-012 RCC API gaps (hold/retain, list batches, snapshot)
+  ---
+  duration_ms: 513.996944
+  type: 'suite'
+  ...
+# Subtest: TASK-W1-023 / SEC-001 role gates
+    # Subtest: seed roles: admin / verifier / classroom / rcc+pickup distinct
+    ok 1 - seed roles: admin / verifier / classroom / rcc+pickup distinct
+      ---
+      duration_ms: 19.929231
+      ...
+    # Subtest: classroom_staff denied session create (403 ROLE_DENIED)
+    ok 2 - classroom_staff denied session create (403 ROLE_DENIED)
+      ---
+      duration_ms: 114.304071
+      ...
+    # Subtest: classroom_staff denied visit create / batch lock
+    ok 3 - classroom_staff denied visit create / batch lock
+      ---
+      duration_ms: 42.96019
+      ...
+    # Subtest: classroom_staff denied handoff and confirm-physical-handoff
+    ok 4 - classroom_staff denied handoff and confirm-physical-handoff
+      ---
+      duration_ms: 35.954944
+      ...
+    # Subtest: classroom_staff and rcc_operator denied Enhanced verification write
+    ok 5 - classroom_staff and rcc_operator denied Enhanced verification write
+      ---
+      duration_ms: 11.491941
+      ...
+    # Subtest: school_admin can create/start/close; classroom cannot close
+    ok 6 - school_admin can create/start/close; classroom cannot close
+      ---
+      duration_ms: 6.582007
+      ...
+    # Subtest: classroom can ack/ready; RCC cannot ack staging
+    ok 7 - classroom can ack/ready; RCC cannot ack staging
+      ---
+      duration_ms: 11.820339
+      ...
+    # Subtest: cross-school denial still fires before/alongside role checks
+    ok 8 - cross-school denial still fires before/alongside role checks
+      ---
+      duration_ms: 1.193372
+      ...
+    # Subtest: classroom denied dismissal hold/retain
+    ok 9 - classroom denied dismissal hold/retain
+      ---
+      duration_ms: 13.351667
+      ...
+    1..9
+ok 9 - TASK-W1-023 / SEC-001 role gates
+  ---
+  duration_ms: 571.179613
+  type: 'suite'
+  ...
+1..9
+# tests 56
+# suites 9
+# pass 56
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 4135.515182

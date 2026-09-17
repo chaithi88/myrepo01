@@ -9,7 +9,10 @@ import {
 import {
   CLASSROOM_STAGING_ROLES,
   DISMISSAL_HOLD_RETAIN_ROLES,
+  GUARDIAN_READ_ROLES,
   HANDOFF_ROLES,
+  INVITATION_MUTATION_ROLES,
+  INVITATION_PENDING_LIST_ROLES,
   RCC_OPS_ROLES,
   SESSION_MUTATION_ROLES,
   VERIFICATION_WRITE_ROLES,
@@ -24,6 +27,7 @@ import * as batches from '../services/batchService.js';
 import * as verifications from '../services/verificationService.js';
 import * as snapshots from '../services/snapshotService.js';
 import { openSessionEventStream } from '../services/sessionEventsService.js';
+import * as guardians from '../services/guardianService.js';
 import type { OperatingMode } from '@rideguard/domain';
 
 function requestId(req: { id: string }): string {
@@ -725,6 +729,162 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       return reply.status(304).header('etag', snap.etag).send();
     }
     return reply.header('etag', snap.etag).header('cache-control', 'no-store').send(snap);
+  });
+
+  /**
+   * P2-002 Parent/guardian APIs (provisional until Architect P2-000 OpenAPI lands).
+   * Family-scoped only — no schoolwide queue / cross-family leak.
+   */
+  app.get('/v1/relationships', async (req) => {
+    const actor = await resolveActor(db, req);
+    requireRole(actor, GUARDIAN_READ_ROLES);
+    return guardians.listGuardianRelationships(db, actor);
+  });
+
+  app.get('/v1/relationships/pending', async (req) => {
+    const actor = await resolveActor(db, req);
+    requireRole(actor, INVITATION_PENDING_LIST_ROLES);
+    return guardians.listPendingSchoolLinks(db, actor);
+  });
+
+  app.get('/v1/invitations', async (req) => {
+    const actor = await resolveActor(db, req);
+    if (actor.roles.includes('guardian') && !actor.roles.some((r) =>
+      ['school_admin', 'rcc_operator'].includes(r),
+    )) {
+      requireRole(actor, GUARDIAN_READ_ROLES);
+      return guardians.listGuardianInvitations(db, actor);
+    }
+    requireRole(actor, INVITATION_PENDING_LIST_ROLES);
+    return {
+      invitations: await guardians.listInvitationsForSchool(db, actor.schoolId, [
+        'proposed',
+        'pending_guardian_approval',
+        'pending_school_approval',
+      ]),
+    };
+  });
+
+  app.post<{
+    Body: {
+      guardianUserId: string;
+      studentId: string;
+      familyId?: string | null;
+      permissions?: string[];
+      note?: string | null;
+      state?: 'pending_school_approval' | 'pending_guardian_approval' | 'proposed';
+    };
+  }>('/v1/invitations', async (req, reply) => {
+    const actor = await resolveActor(db, req);
+    requireRole(actor, INVITATION_MUTATION_ROLES);
+    assertNoBayFields(req.body);
+    const key = requireIdempotencyKey(req);
+    const route = 'POST /v1/invitations';
+    const target = actor.schoolId;
+    const replay = await beginIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+    });
+    if (replay) return reply.status(replay.status).send(replay.body);
+
+    const body = await guardians.createInvitation(db, actor, req.body ?? {});
+    await completeIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+      status: 201,
+      body,
+    });
+    return reply.status(201).send(body);
+  });
+
+  app.post<{
+    Params: { invitationId: string };
+    Body: { expectedVersion: number; reason?: string };
+  }>('/v1/invitations/:invitationId/approve', async (req, reply) => {
+    const actor = await resolveActor(db, req);
+    requireRole(actor, INVITATION_MUTATION_ROLES);
+    assertNoBayFields(req.body);
+    const key = requireIdempotencyKey(req);
+    const route = 'POST /v1/invitations/:invitationId/approve';
+    const target = req.params.invitationId;
+    const replay = await beginIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+    });
+    if (replay) return reply.status(replay.status).send(replay.body);
+
+    const body = await guardians.decideInvitation(
+      db,
+      actor,
+      req.params.invitationId,
+      'approve',
+      req.body,
+    );
+    await completeIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+      status: 200,
+      body,
+    });
+    return body;
+  });
+
+  app.post<{
+    Params: { invitationId: string };
+    Body: { expectedVersion: number; reason?: string };
+  }>('/v1/invitations/:invitationId/deny', async (req, reply) => {
+    const actor = await resolveActor(db, req);
+    requireRole(actor, INVITATION_MUTATION_ROLES);
+    assertNoBayFields(req.body);
+    const key = requireIdempotencyKey(req);
+    const route = 'POST /v1/invitations/:invitationId/deny';
+    const target = req.params.invitationId;
+    const replay = await beginIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+    });
+    if (replay) return reply.status(replay.status).send(replay.body);
+
+    const body = await guardians.decideInvitation(
+      db,
+      actor,
+      req.params.invitationId,
+      'deny',
+      req.body,
+    );
+    await completeIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+      status: 200,
+      body,
+    });
+    return body;
+  });
+
+  app.get<{
+    Querystring: { schoolDate?: string };
+  }>('/v1/parent/today', async (req) => {
+    const actor = await resolveActor(db, req);
+    requireRole(actor, GUARDIAN_READ_ROLES);
+    return guardians.getParentToday(db, actor, req.query.schoolDate);
   });
 
 }

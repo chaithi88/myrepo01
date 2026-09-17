@@ -1,0 +1,538 @@
+import { randomUUID } from 'node:crypto';
+import type { ActorContext } from '../auth/actor.js';
+import type { DbClient } from '../db/types.js';
+import { ApiError } from '../util/errors.js';
+
+function permsCol(db: DbClient): string {
+  return db.driver === 'sqljs' ? 'permissions_json' : 'permissions';
+}
+
+function permVal(db: DbClient, perms: string[]): string | string[] {
+  return db.driver === 'sqljs' ? JSON.stringify(perms) : perms;
+}
+
+export function parseStringArray(raw: unknown): string[] {
+  if (Array.isArray(raw)) return raw.map(String);
+  if (raw == null) return [];
+  const s = String(raw);
+  try {
+    const parsed = JSON.parse(s);
+    if (Array.isArray(parsed)) return parsed.map(String);
+  } catch {
+    /* fall through */
+  }
+  if (s.startsWith('{') && s.endsWith('}')) {
+    return s
+      .slice(1, -1)
+      .split(',')
+      .map((x) => x.replace(/^"|"$/g, '').trim())
+      .filter(Boolean);
+  }
+  return [];
+}
+
+function isActiveInterval(from: string, to: string | null | undefined, nowIso: string): boolean {
+  if (from && from > nowIso) return false;
+  if (to && to <= nowIso) return false;
+  return true;
+}
+
+export type RelationshipRow = {
+  id: string;
+  schoolId: string;
+  guardianUserId: string;
+  studentId: string;
+  studentDisplayName: string;
+  source: string;
+  permissions: string[];
+  effectiveFrom: string;
+  effectiveTo: string | null;
+  restrictionRef: string | null;
+  status: 'active' | 'pending-school-approval';
+};
+
+/** Guardian: list own linked children (active relationships) for school scope. */
+export async function listGuardianRelationships(
+  db: DbClient,
+  actor: ActorContext,
+): Promise<{ relationships: RelationshipRow[] }> {
+  const nowIso = new Date().toISOString();
+  const rows = await db.all<{
+    id: string;
+    school_id: string;
+    guardian_user_id: string;
+    student_id: string;
+    display_name: string;
+    source: string;
+    permissions_json: string;
+    effective_from: string;
+    effective_to: string | null;
+    restriction_ref: string | null;
+  }>(
+    `SELECT r.id, r.school_id, r.guardian_user_id, r.student_id, s.display_name,
+            r.source, r.permissions_json, r.effective_from, r.effective_to, r.restriction_ref
+     FROM guardian_student_relationship r
+     JOIN student s ON s.id = r.student_id
+     WHERE r.school_id = ? AND r.guardian_user_id = ?`,
+    [actor.schoolId, actor.actorId],
+  );
+
+  const relationships: RelationshipRow[] = rows
+    .filter((r) => isActiveInterval(String(r.effective_from), r.effective_to, nowIso))
+    .map((r) => ({
+      id: String(r.id),
+      schoolId: String(r.school_id),
+      guardianUserId: String(r.guardian_user_id),
+      studentId: String(r.student_id),
+      studentDisplayName: String(r.display_name),
+      source: String(r.source),
+      permissions: parseStringArray(r.permissions_json),
+      effectiveFrom: String(r.effective_from),
+      effectiveTo: r.effective_to == null ? null : String(r.effective_to),
+      restrictionRef: r.restriction_ref == null ? null : String(r.restriction_ref),
+      status: 'active' as const,
+    }));
+
+  return { relationships };
+}
+
+/** School staff: list pending school-approval invitations (not other families' private details beyond needed). */
+export async function listPendingSchoolLinks(
+  db: DbClient,
+  actor: ActorContext,
+): Promise<{ pending: InvitationDto[] }> {
+  return { pending: await listInvitationsForSchool(db, actor.schoolId, ['pending_school_approval']) };
+}
+
+export type InvitationDto = {
+  invitationId: string;
+  schoolId: string;
+  familyId: string | null;
+  guardianUserId: string;
+  guardianDisplayName: string;
+  studentId: string;
+  studentDisplayName: string;
+  state: string;
+  permissions: string[];
+  note: string | null;
+  issuedByUserId: string;
+  createdAt: string;
+  version: number;
+};
+
+async function mapInvitationRows(
+  rows: Array<{
+    id: string;
+    school_id: string;
+    family_id: string | null;
+    guardian_user_id: string;
+    guardian_name: string;
+    student_id: string;
+    student_name: string;
+    state: string;
+    permissions_json: string;
+    note: string | null;
+    issued_by_user_id: string;
+    created_at: string;
+    version: number;
+  }>,
+): Promise<InvitationDto[]> {
+  return rows.map((r) => ({
+    invitationId: String(r.id),
+    schoolId: String(r.school_id),
+    familyId: r.family_id == null ? null : String(r.family_id),
+    guardianUserId: String(r.guardian_user_id),
+    guardianDisplayName: String(r.guardian_name),
+    studentId: String(r.student_id),
+    studentDisplayName: String(r.student_name),
+    state: String(r.state),
+    permissions: parseStringArray(r.permissions_json),
+    note: r.note == null ? null : String(r.note),
+    issuedByUserId: String(r.issued_by_user_id),
+    createdAt: String(r.created_at),
+    version: Number(r.version),
+  }));
+}
+
+export async function listInvitationsForSchool(
+  db: DbClient,
+  schoolId: string,
+  states: string[],
+): Promise<InvitationDto[]> {
+  const placeholders = states.map(() => '?').join(', ');
+  const rows = await db.all<{
+    id: string;
+    school_id: string;
+    family_id: string | null;
+    guardian_user_id: string;
+    guardian_name: string;
+    student_id: string;
+    student_name: string;
+    state: string;
+    permissions_json: string;
+    note: string | null;
+    issued_by_user_id: string;
+    created_at: string;
+    version: number;
+  }>(
+    `SELECT i.id, i.school_id, i.family_id, i.guardian_user_id, gu.display_name AS guardian_name,
+            i.student_id, st.display_name AS student_name, i.state, i.permissions_json, i.note,
+            i.issued_by_user_id, i.created_at, i.version
+     FROM guardian_invitation i
+     JOIN app_user gu ON gu.id = i.guardian_user_id
+     JOIN student st ON st.id = i.student_id
+     WHERE i.school_id = ? AND i.state IN (${placeholders})
+     ORDER BY i.created_at ASC`,
+    [schoolId, ...states],
+  );
+  return mapInvitationRows(rows);
+}
+
+/** Guardian: own invitations (any open/terminal for transparency). */
+export async function listGuardianInvitations(
+  db: DbClient,
+  actor: ActorContext,
+): Promise<{ invitations: InvitationDto[] }> {
+  const rows = await db.all<{
+    id: string;
+    school_id: string;
+    family_id: string | null;
+    guardian_user_id: string;
+    guardian_name: string;
+    student_id: string;
+    student_name: string;
+    state: string;
+    permissions_json: string;
+    note: string | null;
+    issued_by_user_id: string;
+    created_at: string;
+    version: number;
+  }>(
+    `SELECT i.id, i.school_id, i.family_id, i.guardian_user_id, gu.display_name AS guardian_name,
+            i.student_id, st.display_name AS student_name, i.state, i.permissions_json, i.note,
+            i.issued_by_user_id, i.created_at, i.version
+     FROM guardian_invitation i
+     JOIN app_user gu ON gu.id = i.guardian_user_id
+     JOIN student st ON st.id = i.student_id
+     WHERE i.school_id = ? AND i.guardian_user_id = ?
+     ORDER BY i.created_at ASC`,
+    [actor.schoolId, actor.actorId],
+  );
+  return { invitations: await mapInvitationRows(rows) };
+}
+
+export async function createInvitation(
+  db: DbClient,
+  actor: ActorContext,
+  body: {
+    guardianUserId: string;
+    studentId: string;
+    familyId?: string | null;
+    permissions?: string[];
+    note?: string | null;
+    state?: 'pending_school_approval' | 'pending_guardian_approval' | 'proposed';
+  },
+): Promise<InvitationDto> {
+  const student = await db.get<{ id: string; school_id: string }>(
+    `SELECT id, school_id FROM student WHERE id = ? AND school_id = ? AND active = 1`,
+    [body.studentId, actor.schoolId],
+  );
+  if (!student) {
+    throw new ApiError(404, 'STUDENT_NOT_FOUND', 'Student not found in school scope');
+  }
+
+  const guardian = await db.get<{ id: string }>(
+    `SELECT u.id FROM app_user u
+     JOIN membership m ON m.user_id = u.id AND m.school_id = ? AND m.deactivated_at IS NULL
+     WHERE u.id = ?`,
+    [actor.schoolId, body.guardianUserId],
+  );
+  if (!guardian) {
+    throw new ApiError(404, 'GUARDIAN_NOT_FOUND', 'Guardian user not found in school membership');
+  }
+
+  const existingRel = await db.get<{ id: string }>(
+    `SELECT id FROM guardian_student_relationship
+     WHERE school_id = ? AND guardian_user_id = ? AND student_id = ?
+       AND (effective_to IS NULL OR effective_to > ?)`,
+    [actor.schoolId, body.guardianUserId, body.studentId, new Date().toISOString()],
+  );
+  if (existingRel) {
+    throw new ApiError(409, 'RELATIONSHIP_EXISTS', 'Active relationship already exists');
+  }
+
+  const openInvite = await db.get<{ id: string }>(
+    `SELECT id FROM guardian_invitation
+     WHERE school_id = ? AND guardian_user_id = ? AND student_id = ?
+       AND state IN ('proposed','pending_guardian_approval','pending_school_approval')`,
+    [actor.schoolId, body.guardianUserId, body.studentId],
+  );
+  if (openInvite) {
+    throw new ApiError(409, 'INVITATION_OPEN', 'Open invitation already exists for this pair');
+  }
+
+  const id = randomUUID();
+  const permissions = body.permissions?.length
+    ? body.permissions
+    : ['view_today'];
+  const state = body.state ?? 'pending_school_approval';
+  const col = permsCol(db);
+
+  await db.run(
+    `INSERT INTO guardian_invitation
+      (id, tenant_id, school_id, family_id, guardian_user_id, student_id, issued_by_user_id, state, ${col}, note)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      id,
+      actor.tenantId,
+      actor.schoolId,
+      body.familyId ?? null,
+      body.guardianUserId,
+      body.studentId,
+      actor.actorId,
+      state,
+      permVal(db, permissions),
+      body.note ?? null,
+    ],
+  );
+
+  const listed = await listInvitationsForSchool(db, actor.schoolId, [
+    'proposed',
+    'pending_guardian_approval',
+    'pending_school_approval',
+    'active',
+    'denied',
+    'revoked',
+    'expired',
+  ]);
+  const created = listed.find((i) => i.invitationId === id);
+  if (!created) {
+    throw new ApiError(500, 'INTERNAL', 'Invitation created but not readable');
+  }
+  return created;
+}
+
+export async function decideInvitation(
+  db: DbClient,
+  actor: ActorContext,
+  invitationId: string,
+  decision: 'approve' | 'deny',
+  body: { expectedVersion: number; reason?: string },
+): Promise<InvitationDto> {
+  const invite = await db.get<{
+    id: string;
+    school_id: string;
+    family_id: string | null;
+    guardian_user_id: string;
+    student_id: string;
+    state: string;
+    permissions_json: string;
+    version: number;
+  }>(
+    `SELECT id, school_id, family_id, guardian_user_id, student_id, state, permissions_json, version
+     FROM guardian_invitation WHERE id = ?`,
+    [invitationId],
+  );
+  if (!invite || String(invite.school_id) !== actor.schoolId) {
+    throw new ApiError(404, 'INVITATION_NOT_FOUND', 'Invitation not found in school scope');
+  }
+  if (Number(invite.version) !== body.expectedVersion) {
+    throw new ApiError(
+      409,
+      'VERSION_CONFLICT',
+      `expected version ${body.expectedVersion} but invitation is at ${invite.version}`,
+    );
+  }
+  if (
+    !['proposed', 'pending_guardian_approval', 'pending_school_approval'].includes(String(invite.state))
+  ) {
+    throw new ApiError(409, 'INVITATION_NOT_OPEN', `Invitation state is ${invite.state}`);
+  }
+
+  const now = new Date().toISOString();
+  const nextState = decision === 'approve' ? 'active' : 'denied';
+  const nextVersion = Number(invite.version) + 1;
+
+  await db.transaction(async () => {
+    await db.run(
+      `UPDATE guardian_invitation
+       SET state = ?, decided_at = ?, decided_by_user_id = ?, version = ?
+       WHERE id = ? AND version = ?`,
+      [nextState, now, actor.actorId, nextVersion, invitationId, body.expectedVersion],
+    );
+
+    if (decision === 'approve') {
+      const relId = randomUUID();
+      const col = permsCol(db);
+      const perms = parseStringArray(invite.permissions_json);
+      await db.run(
+        `INSERT INTO guardian_student_relationship
+          (id, tenant_id, school_id, guardian_user_id, student_id, source, ${col}, effective_from)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          relId,
+          actor.tenantId,
+          actor.schoolId,
+          invite.guardian_user_id,
+          invite.student_id,
+          'school_invitation',
+          permVal(db, perms),
+          now,
+        ],
+      );
+    }
+  });
+
+  const rows = await listInvitationsForSchool(db, actor.schoolId, [
+    'proposed',
+    'pending_guardian_approval',
+    'pending_school_approval',
+    'active',
+    'denied',
+    'revoked',
+    'expired',
+  ]);
+  const updated = rows.find((i) => i.invitationId === invitationId);
+  if (!updated) {
+    throw new ApiError(500, 'INTERNAL', 'Invitation updated but not readable');
+  }
+  return updated;
+}
+
+/** Broad ParentView Today status (specs/09) — no queue position. */
+export type BroadPickupStatus =
+  | 'expected'
+  | 'in-progress'
+  | 'completed'
+  | 'held'
+  | 'other';
+
+export function mapDismissalToBroad(state: string | null | undefined): BroadPickupStatus | null {
+  if (!state) return null;
+  switch (state) {
+    case 'expected':
+      return 'expected';
+    case 'staging_requested':
+    case 'staging_acknowledged':
+    case 'ready_for_pickup':
+    case 'release_authorized':
+      return 'in-progress';
+    case 'handed_over':
+      return 'completed';
+    case 'held':
+      return 'held';
+    case 'absent':
+    case 'dismissed_other_method':
+      return 'other';
+    default:
+      return 'other';
+  }
+}
+
+export type ParentTodayChild = {
+  studentId: string;
+  displayName: string;
+  relationshipStatus: 'active' | 'pending-school-approval';
+  permissions: string[];
+  pickupMethod: string | null;
+  broadStatus: BroadPickupStatus | null;
+  dismissalState: string | null;
+  familyId: string | null;
+};
+
+export type ParentTodayResponse = {
+  generatedAt: string;
+  schoolId: string;
+  schoolName: string;
+  timezone: string;
+  schoolDate: string;
+  guardian: { userId: string; displayName: string };
+  children: ParentTodayChild[];
+  privacyNote: string;
+};
+
+export async function getParentToday(
+  db: DbClient,
+  actor: ActorContext,
+  schoolDate?: string,
+): Promise<ParentTodayResponse> {
+  const school = await db.get<{ id: string; name: string; timezone: string }>(
+    `SELECT id, name, timezone FROM school WHERE id = ?`,
+    [actor.schoolId],
+  );
+  if (!school) {
+    throw new ApiError(404, 'SCHOOL_NOT_FOUND', 'School not found');
+  }
+
+  const date =
+    schoolDate && /^\d{4}-\d{2}-\d{2}$/.test(schoolDate)
+      ? schoolDate
+      : new Intl.DateTimeFormat('en-CA', {
+          timeZone: String(school.timezone),
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+        }).format(new Date());
+
+  const { relationships } = await listGuardianRelationships(db, actor);
+  const { invitations } = await listGuardianInvitations(db, actor);
+  const pendingInvites = invitations.filter((i) =>
+    ['proposed', 'pending_guardian_approval', 'pending_school_approval'].includes(i.state),
+  );
+
+  const activeStudentIds = new Set(relationships.map((r) => r.studentId));
+  const children: ParentTodayChild[] = [];
+
+  for (const rel of relationships) {
+    const plan = await db.get<{ method: string }>(
+      `SELECT method FROM pickup_plan WHERE school_id = ? AND student_id = ? AND plan_date = ?`,
+      [actor.schoolId, rel.studentId, date],
+    );
+    const dismissal = await db.get<{ state: string }>(
+      `SELECT sd.state FROM student_dismissal sd
+       JOIN dismissal_session sess ON sess.id = sd.session_id
+       WHERE sd.school_id = ? AND sd.student_id = ? AND sess.school_date = ?
+       ORDER BY sd.version DESC`,
+      [actor.schoolId, rel.studentId, date],
+    );
+    const invFamily =
+      invitations.find((i) => i.studentId === rel.studentId && i.familyId)?.familyId ?? null;
+
+    children.push({
+      studentId: rel.studentId,
+      displayName: rel.studentDisplayName,
+      relationshipStatus: 'active',
+      permissions: rel.permissions,
+      pickupMethod: plan ? String(plan.method) : null,
+      broadStatus: mapDismissalToBroad(dismissal?.state ? String(dismissal.state) : null) ??
+        (plan ? 'expected' : null),
+      dismissalState: dismissal?.state ? String(dismissal.state) : null,
+      familyId: invFamily,
+    });
+  }
+
+  for (const inv of pendingInvites) {
+    if (activeStudentIds.has(inv.studentId)) continue;
+    children.push({
+      studentId: inv.studentId,
+      displayName: inv.studentDisplayName,
+      relationshipStatus: 'pending-school-approval',
+      permissions: [],
+      pickupMethod: null,
+      broadStatus: null,
+      dismissalState: null,
+      familyId: inv.familyId,
+    });
+  }
+
+  return {
+    generatedAt: new Date().toISOString(),
+    schoolId: String(school.id),
+    schoolName: String(school.name),
+    timezone: String(school.timezone),
+    schoolDate: date,
+    guardian: { userId: actor.actorId, displayName: actor.displayName },
+    children,
+    privacyNote: 'Fictional — synthetic demo data',
+  };
+}
