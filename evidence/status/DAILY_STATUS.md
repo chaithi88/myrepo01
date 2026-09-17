@@ -1,6 +1,6 @@
 # Daily engineering status
 
-Date and repository revision: **2026-09-17 CT** — local `/workspace/rideguard` tip `82c9f33` (W1-024 + SEC-007 re-check). **No remotes** (D02 stay local).
+Date and repository revision: **2026-09-17 CT** — local `/workspace/rideguard` tip `ddd3a5b` (W1-024 + SEC-007 re-check). **No remotes** (D02 stay local).
 
 Current milestone and release gate: **M1 Standard vertical slice** / **G0→G1** (not G1 complete). Not production-ready.
 
@@ -11,6 +11,7 @@ Current milestone and release gate: **M1 Standard vertical slice** / **G0→G1**
 - Repo `npm audit`: **0 critical**, **1 high** (postcss via next in teacher-web), **1 moderate** (next via postcss). Vitest moderates gone.
 
 ## Active
+- **TASK-P2-013** Parent approve-before-mint — **integrated @ ddd3a5b** (delegate-web 25/25).
 - **SEC-014** **CLOSED** on P2-012 Security re-check (`task/P2-012-security-sec014-recheck` @ `ff7335b` / merge `1f5d785`). Rate-limit + possession-before-mint evidenced; claim-in-URL accepted residual. No G1.
 - **TASK-P2-009** Expo parent-mobile shell — **integrated @ 381771e** (16/16; not store-ready).
 - **TASK-P2-001** ParentView Today — **integrated @ 012fab8** (Next :3003; live Today; tests 11/11).
