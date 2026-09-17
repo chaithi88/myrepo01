@@ -1,4 +1,4 @@
--- RideGuard SQLite adapter schema (W1-001 / RG-006)
+-- RideGuard SQLite adapter schema (W1-001 / RG-006; W1-006 observation metadata + rfid_credential)
 -- Source of truth for Postgres semantics: ../schema.sql
 -- Type mappings: database/sqlite/README.md
 -- Synthetic/local only — no Docker/Postgres on this box (L01).
@@ -70,6 +70,18 @@ CREATE TABLE IF NOT EXISTS vehicle (
   plate_normalized TEXT NOT NULL,
   family_id     TEXT REFERENCES family(id),
   UNIQUE (school_id, plate_jurisdiction, plate_normalized)
+);
+
+CREATE TABLE IF NOT EXISTS rfid_credential (
+  id            TEXT PRIMARY KEY,
+  tenant_id     TEXT NOT NULL REFERENCES tenant(id),
+  school_id     TEXT NOT NULL REFERENCES school(id),
+  identifier    TEXT NOT NULL,
+  status        TEXT NOT NULL DEFAULT 'active',
+  vehicle_id    TEXT REFERENCES vehicle(id),
+  assigned_from TEXT,
+  assigned_to   TEXT,
+  UNIQUE (school_id, identifier)
 );
 
 CREATE TABLE IF NOT EXISTS authorized_driver (
@@ -181,8 +193,14 @@ CREATE TABLE IF NOT EXISTS observation (
   observation_type TEXT NOT NULL,
   credential_ref TEXT,
   plate_normalized TEXT,
+  plate_jurisdiction TEXT,
   quality       REAL,
   evidence_pointer TEXT,
+  simulation_mode INTEGER NOT NULL DEFAULT 1,
+  loop_occupied INTEGER,
+  visit_id      TEXT REFERENCES vehicle_visit(id),
+  association_conflict INTEGER NOT NULL DEFAULT 0,
+  metadata_json TEXT,
   UNIQUE (school_id, device_id, device_sequence)
 );
 

@@ -290,8 +290,14 @@ CREATE TABLE observation (
   observation_type TEXT NOT NULL,
   credential_ref TEXT,
   plate_normalized TEXT,
+  plate_jurisdiction TEXT,
   quality       DOUBLE PRECISION,
   evidence_pointer TEXT,
+  simulation_mode BOOLEAN NOT NULL DEFAULT true,
+  loop_occupied BOOLEAN,
+  visit_id      UUID REFERENCES vehicle_visit(id),
+  association_conflict BOOLEAN NOT NULL DEFAULT false,
+  metadata_json JSONB,
   UNIQUE (school_id, device_id, device_sequence)
 );
 
