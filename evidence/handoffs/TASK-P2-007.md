@@ -12,7 +12,8 @@ Author and reviewer:
 Repository branch and commit:
 - Branch: `task/P2-007-parent-delegate-threat`
 - Input revision (git HEAD at start): `03d18ba279d577f39ac4fc36b451535119bad7aa`
-- Output commit: `45facf2305475634b630f9956dff57f7cb306e17`
+- Deliverable tip (docs/fixtures): `1bf4f350e453e9363a7dd1cbde320d6b064116e6`
+- Branch HEAD after handoff commits: run `git rev-parse HEAD` (expected tip includes P2-007 deliverable `1bf4f350e453e9363a7dd1cbde320d6b064116e6`)
 
 Specification and contract revisions read:
 - AGENTS.md; agents `08_Parent.md`, `11_Security.md`
