@@ -35,7 +35,7 @@ Owners use roster names from `docs/source-package/agents/ROSTER.json`.
 | TASK-W1-012 | Backend polish | **RG Backend** | `services/cloud-api` | W1-008/009 gaps | Hold/retain + GET /v1/batches + session snapshot (SSE deferred) | `evidence/handoffs/TASK-W1-012.md` — **integrated** |
 | TASK-W1-013 | Design components | **RG Design** | `docs/design/components/` | brand+logo | Shared RCC/Teacher/Parent component specs | `evidence/handoffs/TASK-W1-013.md` — **integrated** |
 | TASK-W1-015 | RG-008 polish | **RG RCC** | `apps/rcc` | W1-012 | Live hold/batches/snapshot + brand logo | `evidence/handoffs/TASK-W1-015.md` — **integrated** |
-| TASK-W1-014 | Edge signals | **RG Edge** | `services/edge` | W1-007 | Signal journal + sim feedback | `evidence/handoffs/TASK-W1-014.md` — **in progress** |
+| TASK-W1-014 | Edge signals | **RG Edge** | `services/edge` | W1-007 | Signal journal + sim feedback | `evidence/handoffs/TASK-W1-014.md` — **integrated (SIMULATED; actuation off)** |
 | TASK-W1-016 | RG-010 expand | **RG QA** | `tests/`, `docs/acceptance/` | W1-010/012 | Expanded G1 evidence | `evidence/handoffs/TASK-W1-016.md` — **integrated (SIMULATED; G1 still open)** |
 | TASK-W1-017 | Backend freshness | **RG Backend** | `services/cloud-api` | W1-012 | SSE events + snapshot freshness fields | `evidence/handoffs/TASK-W1-017.md` — **integrated** |
 | TASK-W1-018 | Teacher hold UI | **RG Teacher** | `apps/teacher-web` | W1-012 | Hold/retain UI | `evidence/handoffs/TASK-W1-018.md` — **integrated** |
