@@ -1,10 +1,19 @@
 /**
- * RideGuard temporary design tokens (D03 unresolved).
- * Prefer importing tokens.css for runtime theming; this map is for typed usage.
+ * RideGuard Kit design tokens — Safelane Technologies Master Reference v4.0.
+ * Colors sampled from brand slides (navy #001C49, teal #008B8B) plus kit green accent.
+ * Logo mark raster: packages/ui/assets/rideguard-kit-mark-from-slide.png
+ * Full slide pack: docs/design/brand/references/
  */
 
 export const BRAND_STATUS =
-  "TEMPORARY — awaiting authoritative logo and parent-company identity (D03)" as const;
+  "RideGuard Kit / Safelane Technologies — Master Reference v4.0 (May 2026); D03 theme accepted from brand pack" as const;
+
+export const BRAND = {
+  productName: "RideGuard Kit",
+  company: "Safelane Technologies",
+  tagline: "Safe students. Brighter tomorrows.",
+  referenceDoc: "Master Reference Document v4.0",
+} as const;
 
 /** Product modes only — never add a third security mode. Roles are separate. */
 export const OPERATING_MODES = ["standard", "enhanced"] as const;
@@ -55,16 +64,16 @@ export interface StateVisual {
 
 export const screenStateVisuals: Record<ScreenState, StateVisual> = {
   normal: {
-    bg: "#E8F8F5",
-    fg: "#0E6655",
-    border: "#1ABC9C",
+    bg: "#E6F7F7",
+    fg: "#006666",
+    border: "#008B8B",
     icon: "check-circle",
     label: "Normal",
   },
   stale: {
-    bg: "#FEF9E7",
-    fg: "#7D6608",
-    border: "#F4D03F",
+    bg: "#FFF8E6",
+    fg: "#8A6D1D",
+    border: "#E0B83A",
     icon: "clock-alert",
     label: "Stale",
   },
@@ -76,23 +85,23 @@ export const screenStateVisuals: Record<ScreenState, StateVisual> = {
     label: "Error",
   },
   denied: {
-    bg: "#F5EEF8",
+    bg: "#F3EEF8",
     fg: "#4A235A",
     border: "#8E44AD",
     icon: "shield-off",
     label: "Denied",
   },
   offline: {
-    bg: "#EBEDEF",
-    fg: "#2C3E50",
+    bg: "#EEF1F4",
+    fg: "#1C2833",
     border: "#7F8C8D",
     icon: "cloud-off",
     label: "Offline",
   },
   loading: {
-    bg: "#EAF2F8",
-    fg: "#1A5276",
-    border: "#5DADE2",
+    bg: "#E8EEF6",
+    fg: "#001C49",
+    border: "#4A6FA5",
     icon: "spinner",
     label: "Loading",
   },
@@ -103,52 +112,58 @@ export const modeVisuals: Record<
   { bg: string; fg: string; border: string; label: string }
 > = {
   standard: {
-    bg: "#EAF2F8",
-    fg: "#1B4F72",
-    border: "#5DADE2",
+    bg: "#E8EEF6",
+    fg: "#001C49",
+    border: "#4A6FA5",
     label: "Standard Mode",
   },
   enhanced: {
-    bg: "#F5EEF8",
-    fg: "#6C3483",
-    border: "#AF7AC5",
+    bg: "#E6F7F7",
+    fg: "#006666",
+    border: "#008B8B",
     label: "Enhanced Security Mode",
   },
 };
 
 export const tokens = {
   brandStatus: BRAND_STATUS,
+  brand: BRAND,
   color: {
     brand: {
-      primary: "#1B4F72",
-      primaryHover: "#154360",
-      secondary: "#148F77",
-      accent: "#2874A6",
+      /** Footer / navy headers from Master Reference slides */
+      primary: "#001C49",
+      primaryHover: "#001536",
+      /** RideGuard Kit column / teal accent */
+      secondary: "#008B8B",
+      secondaryHover: "#007575",
+      /** Success / checkmark green accent */
+      accent: "#00A86B",
       onPrimary: "#FFFFFF",
+      onSecondary: "#FFFFFF",
     },
     surface: {
-      canvas: "#F4F6F8",
+      canvas: "#F4F7FA",
       surface: "#FFFFFF",
       elevated: "#FFFFFF",
-      subtle: "#EEF2F6",
-      inverse: "#1C2833",
+      subtle: "#E8EEF6",
+      inverse: "#001C49",
     },
     text: {
-      primary: "#1C2833",
-      secondary: "#4D5656",
+      primary: "#001C49",
+      secondary: "#3D4A5C",
       muted: "#6C7A89",
       inverse: "#F8F9F9",
-      link: "#1A5276",
+      link: "#008B8B",
     },
     border: {
-      default: "#C5CED6",
+      default: "#C5D0DC",
       strong: "#7F8C8D",
-      focus: "#1A73E8",
+      focus: "#008B8B",
     },
   },
   typography: {
     fontFamilySans:
-      '"Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif',
+      '"Montserrat", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif',
     fontFamilyMono:
       'ui-monospace, "Cascadia Code", "Source Code Pro", Menlo, Consolas, monospace',
     size: {
@@ -169,6 +184,12 @@ export const tokens = {
     5: "1.25rem",
     6: "1.5rem",
     8: "2rem",
+  },
+  radius: {
+    sm: "0.375rem",
+    md: "0.5rem",
+    lg: "0.75rem",
+    pill: "999px",
   },
   a11y: {
     touchTargetMin: "2.75rem",

@@ -47,9 +47,11 @@ describe("@rideguard/ui tokens", () => {
     ]);
   });
 
-  it("labels brand temporary for D03", () => {
-    assert.match(BRAND_STATUS, /TEMPORARY/);
-    assert.match(BRAND_STATUS, /D03/);
+  it("labels RideGuard Kit brand from Master Reference pack", () => {
+    assert.match(BRAND_STATUS, /RideGuard Kit/);
+    assert.match(BRAND_STATUS, /Safelane/);
+    assert.equal(tokens.color.brand.primary.toLowerCase(), "#001c49");
+    assert.equal(tokens.color.brand.secondary.toLowerCase(), "#008b8b");
   });
 
   it("forbids pickup-bay UI flag", () => {

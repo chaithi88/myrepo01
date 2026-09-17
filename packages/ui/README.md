@@ -39,3 +39,8 @@ import { tokens, screenStates } from "@rideguard/ui";
 ## Ownership
 
 Owned by **RG Design**. Coordinate before editing outside `packages/ui` and `docs/design`.
+
+
+## Brand
+
+RideGuard Kit / Safelane — navy `#001C49`, teal `#008B8B`, accent `#00A86B`. See `docs/design/brand/`.
