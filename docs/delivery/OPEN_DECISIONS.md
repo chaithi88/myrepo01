@@ -32,9 +32,9 @@ Record decisions with `docs/source-package/templates/DECISION.md`. Product-estab
 
 | Field | Value |
 |-------|-------|
-| Status | **proposed / recommended for P2** — see **ADR-010** (Chandra may still confirm) |
+| Status | **accepted for P2** — see **ADR-010** (Chandra confirmed 2026-09-17 CT) |
 | Context | Specs/02 propose Next.js for staff/web; RCC M1 used Vite+React. Teacher-web is Next 16. Parent-web scaffold empty. |
-| Recommendation | **Next.js** for parent-web to match Teacher-web + specs/02. Reuse `@rideguard/ui`. |
+| Decision | **Freeze parent-web on Next.js** to match Teacher-web + specs/02. Reuse `@rideguard/ui`. |
 | Constraint | Reuse `@rideguard/ui` brand; consume existing Fastify cloud-api — do not fork NestJS parent backend. Synthetic Bearer for local demo (SEC-003). |
-| Owner | RG Architect (recommendation); Chandra (confirm) |
-| Evidence | `docs/architecture/DECISIONS.md` ADR-010; TASK-P2-000 |
+| Owner | RG Architect; Chandra (accepted) |
+| Evidence | `docs/architecture/DECISIONS.md` ADR-010; TASK-P2-000; Chandra confirmation 2026-09-17 |
