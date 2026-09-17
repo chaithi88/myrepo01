@@ -9,35 +9,40 @@ import {
   type AssociationConflict,
   type NormalizedObservation,
 } from '@rideguard/device-adapters';
-import { InMemoryEventLog } from './event-log.js';
+import { InMemoryEventLog, type EventLogPort, type LoggedObservation } from './event-log.js';
 
 export interface PipelineResult {
   accepted: NormalizedObservation[];
   duplicates: NormalizedObservation[];
   conflicts: AssociationConflict[];
+  logged: LoggedObservation[];
   simulationMode: true;
 }
 
 export class ObservationPipeline {
   readonly simulationMode = true as const;
-  readonly log = new InMemoryEventLog();
+  readonly log: EventLogPort;
   private conflicts: AssociationConflict[] = [];
+
+  constructor(log: EventLogPort = new InMemoryEventLog()) {
+    this.log = log;
+  }
 
   ingest(observations: NormalizedObservation[]): PipelineResult {
     const prior = this.log.accepted();
     const { accepted, duplicates } = dedupeObservations(observations, prior);
+    const logged: LoggedObservation[] = [];
 
     for (const dup of duplicates) {
-      this.log.persist(dup, true);
+      logged.push(this.log.persist(dup, true));
     }
     for (const obs of accepted) {
-      // Persist before any upstream ack
-      this.log.persist(obs, false);
+      // Persist before any upstream ack / cloud forward
+      logged.push(this.log.persist(obs, false));
     }
 
     const allAccepted = this.log.accepted();
     const newConflicts = detectAssociationConflicts(allAccepted);
-    // Keep unique by lane+cred+plate
     for (const c of newConflicts) {
       const key = `${c.laneId}|${c.rfidCredentialRef}|${c.lprPlateNormalized}`;
       if (
@@ -53,6 +58,7 @@ export class ObservationPipeline {
       accepted,
       duplicates,
       conflicts: [...this.conflicts],
+      logged,
       simulationMode: true,
     };
   }

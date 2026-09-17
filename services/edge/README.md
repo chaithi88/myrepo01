@@ -1,14 +1,48 @@
 # @rideguard/edge
 
-**SIMULATED** local edge host for W1-003 / RG-007.
+**SIMULATED** local edge host for W1-003 / W1-007 (RG-007 durable ingest slice).
 
 - Device registry for SimulatedRfidAdapter, SimulatedLprAdapter, SimulatedLoopAdapter, SimulatedSignalController
-- In-memory durable event log (persist-before-ack semantics within process)
+- **DurableEventLog**: append-only NDJSON journal under `EDGE_DATA_DIR` (default `services/edge/data/`) with fsync best-effort persist-before-ack; in-memory index reloaded on boot
+- `InMemoryEventLog` remains available behind the same `EventLogPort` for unit tests
+- Disk/queue bounds + `diskPressure()` / inhibit critical accepts
+- **ObservationForwarder** → cloud-api `POST /v1/observations` (Idempotency-Key, Bearer, X-School-Id)
+- **Fastify** HTTP host (Nest deferred to match cloud-api / Backend README): `GET /health`, `POST /v1/local/observations`
 - Scenario runner for two-lane synthetic arrival/exit fixtures
-- Health summary function
 
-Not a full Nest workflow host. No RCC streams. No live hardware. Soft dep on M0 contracts only.
+No RCC streams. No live hardware. Soft dep on M0/M1 contracts only.
 
 ## Design notes
 
-- [Durable event store (DRAFT)](./DURABLE_EVENT_STORE.md) — proposed path after Backend W1-001; no implementation yet.
+- [Durable event store (DRAFT)](./DURABLE_EVENT_STORE.md) — W1-007 implements the first journal + forwarder + Fastify slice (journal + in-memory index; SQLite mirror deferred).
+
+## Env
+
+| Variable | Default |
+|----------|---------|
+| `EDGE_DATA_DIR` | `services/edge/data` |
+| `EDGE_JOURNAL_MAX_BYTES` | `10485760` |
+| `EDGE_QUEUE_MAX_PENDING` | `1000` |
+| `CLOUD_API_BASE_URL` | `http://127.0.0.1:4000` |
+| `EDGE_SCHOOL_ID` | Oakridge synthetic seed |
+| `EDGE_SESSION_ID` | _(empty — forwarder disabled until set)_ |
+| `EDGE_BEARER_TOKEN` | Oakridge RCC synthetic user |
+| `EDGE_HOST` / `EDGE_PORT` | `127.0.0.1` / `4100` |
+
+## Run
+
+```bash
+npm run build -w @rideguard/edge
+npm start -w @rideguard/edge
+npm run test -w @rideguard/edge
+```
+
+## Node fsync limits
+
+`DurableEventLog` appends a line then `fsync`s the file descriptor. This is **best-effort** in Node: OS/device write caches may still lose the last record on sudden power loss; a crash mid-write can leave a partial trailing line (skipped on reload). Not bench-tested; label remains **SIMULATED**.
+
+## Product boundaries
+
+- Plate/tag ≠ authorization
+- Acknowledged ≠ observed (signals stay simulated as W1-003)
+- Timeouts never auto-green; stale/expired commands are not auto-actuated on restart (signal phases are not replayed to actuators in this slice)

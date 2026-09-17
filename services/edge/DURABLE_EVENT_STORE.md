@@ -1,6 +1,6 @@
 # Edge durable event store — design note (DRAFT)
 
-**Status:** draft / proposed · **Path:** SIMULATED development only  
+**Status:** draft + **W1-007 implemented slice** (journal/forwarder/Fastify) · **Path:** SIMULATED development only  
 **Owner:** RG Edge · **Date:** 2026-09-17 (America/Chicago)  
 **Branch intent:** docs only under `services/edge` — **no implementation in this change**  
 **Does not modify:** `packages/contracts`, `packages/domain`, cloud-api schemas
@@ -104,4 +104,4 @@ Until W1-001 lands: this note only; keep `InMemoryEventLog`.
 
 ## Readiness
 
-**Specified (draft)** — not implemented, not simulated-durable, not bench-tested, not approved.
+**Simulated (partial)** — W1-007 landed DurableEventLog NDJSON + ObservationForwarder + Fastify host. Not bench-tested, not field-tested, not approved. SQLite mirror / signal-phase journal / RCC still open.

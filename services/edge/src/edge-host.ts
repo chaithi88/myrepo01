@@ -1,5 +1,5 @@
 /**
- * Minimal SIMULATED edge host (not Nest, no RCC streams yet).
+ * Minimal SIMULATED edge host (Fastify HTTP optional; no Nest, no RCC streams yet).
  */
 
 import {
@@ -11,17 +11,20 @@ import {
 } from '@rideguard/device-adapters';
 import { DeviceRegistry } from './device-registry.js';
 import { ObservationPipeline } from './observation-pipeline.js';
+import { InMemoryEventLog, type EventLogPort } from './event-log.js';
 
 export interface EdgeHostOptions {
   controllerEpoch?: number;
   suppressSignalFeedback?: boolean;
+  /** Inject durable or in-memory log (default InMemoryEventLog) */
+  eventLog?: EventLogPort;
 }
 
 /** Two-lane SIMULATED edge host: L1/L2 conceptually at points P1/P2 */
 export class EdgeHost {
   readonly simulationMode = true as const;
   readonly registry = new DeviceRegistry();
-  readonly pipeline = new ObservationPipeline();
+  readonly pipeline: ObservationPipeline;
   readonly rfid: SimulatedRfidAdapter;
   readonly lpr: SimulatedLprAdapter;
   readonly loop: SimulatedLoopAdapter;
@@ -29,6 +32,7 @@ export class EdgeHost {
   private buffer: NormalizedObservation[] = [];
 
   constructor(options: EdgeHostOptions = {}) {
+    this.pipeline = new ObservationPipeline(options.eventLog ?? new InMemoryEventLog());
     this.rfid = new SimulatedRfidAdapter('sim-rfid-p1p2');
     this.lpr = new SimulatedLprAdapter('sim-lpr-p1p2');
     this.loop = new SimulatedLoopAdapter('sim-loop-l1l2');
@@ -62,10 +66,14 @@ export class EdgeHost {
   }
 
   health() {
+    const pressure = this.pipeline.log.diskPressure();
     return {
       ...this.registry.healthSummary(),
       logAccepted: this.pipeline.log.accepted().length,
       conflicts: this.pipeline.getConflicts().length,
+      storage: pressure,
+      inhibitCritical: pressure.inhibitCritical,
+      pendingForward: this.pipeline.log.pendingForwardEventIds().length,
       label: 'SIMULATED edge host — not commissioned',
     };
   }
