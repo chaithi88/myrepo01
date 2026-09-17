@@ -1,0 +1,247 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { useCallback, useEffect, useState } from 'react';
+import { AppHeader } from '@/components/AppHeader';
+import { ConnectionBanner } from '@/components/ConnectionBanner';
+import { DismissalCard } from '@/components/DismissalCard';
+import { useStaff } from '@/components/StaffProvider';
+import {
+  ApiClientError,
+  acknowledgeStaging,
+  listDismissals,
+  markReady,
+} from '@/lib/api';
+import {
+  markPendingResolved,
+  newIdempotencyKey,
+  savePendingMutation,
+} from '@/lib/idempotency';
+import type { DismissalDto } from '@/lib/types';
+
+export default function ClassroomPage() {
+  const router = useRouter();
+  const {
+    actor,
+    workspace,
+    workspaces,
+    setWorkspace,
+    activeSession,
+    mode,
+    connection,
+    lastSyncedAt,
+    signOut,
+    setActiveSessionId,
+    sessions,
+  } = useStaff();
+
+  const [dismissals, setDismissals] = useState<DismissalDto[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [boardError, setBoardError] = useState<string | null>(null);
+  const [cardErrors, setCardErrors] = useState<Record<string, string>>({});
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [stale, setStale] = useState(false);
+
+  const online = connection === 'online';
+
+  const refresh = useCallback(async () => {
+    if (!actor || !activeSession) {
+      setDismissals([]);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setBoardError(null);
+    try {
+      const res = await listDismissals(
+        { actorId: actor.actorId, schoolId: actor.schoolId },
+        activeSession.sessionId,
+      );
+      setDismissals(res.dismissals);
+      setStale(false);
+    } catch (e) {
+      const msg = e instanceof ApiClientError ? `${e.code}: ${e.message}` : 'Failed to load board';
+      setBoardError(msg);
+      if (e instanceof ApiClientError && e.status === 403) {
+        setBoardError(`Denied — ${msg}`);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [actor, activeSession]);
+
+  useEffect(() => {
+    if (!actor) {
+      router.replace('/');
+      return;
+    }
+    if (workspace === 'pickup') {
+      router.replace('/pickup');
+      return;
+    }
+    if (!workspaces.includes('classroom')) {
+      setBoardError('This actor has no classroom_staff role.');
+    }
+    void refresh();
+    const t = setInterval(() => void refresh(), 10000);
+    return () => clearInterval(t);
+  }, [actor, workspace, workspaces, router, refresh]);
+
+  async function runMutation(
+    dismissal: DismissalDto,
+    kind: 'ack' | 'ready',
+  ): Promise<void> {
+    if (!actor || !online) return;
+    const key = newIdempotencyKey(kind);
+    setBusyId(dismissal.dismissalId);
+    setCardErrors((m) => ({ ...m, [dismissal.dismissalId]: '' }));
+    savePendingMutation({
+      requestId: key,
+      route: kind,
+      dismissalId: dismissal.dismissalId,
+      startedAt: new Date().toISOString(),
+      status: 'pending',
+    });
+    try {
+      const auth = { actorId: actor.actorId, schoolId: actor.schoolId };
+      const updated =
+        kind === 'ack'
+          ? await acknowledgeStaging(auth, dismissal.dismissalId, dismissal.version, key)
+          : await markReady(auth, dismissal.dismissalId, dismissal.version, key);
+      markPendingResolved(key, 'resolved');
+      setDismissals((list) =>
+        list.map((d) => (d.dismissalId === updated.dismissalId ? updated : d)),
+      );
+    } catch (e) {
+      markPendingResolved(key, 'failed');
+      if (e instanceof ApiClientError && e.status === 0) {
+        setCardErrors((m) => ({
+          ...m,
+          [dismissal.dismissalId]: `Unknown outcome — recover with Idempotency-Key ${key}`,
+        }));
+      } else if (e instanceof ApiClientError && e.code === 'VERSION_CONFLICT') {
+        setStale(true);
+        setCardErrors((m) => ({
+          ...m,
+          [dismissal.dismissalId]: `Stale version — refresh roster (${e.message})`,
+        }));
+      } else {
+        const msg = e instanceof ApiClientError ? `${e.code}: ${e.message}` : 'Mutation failed';
+        setCardErrors((m) => ({ ...m, [dismissal.dismissalId]: msg }));
+      }
+      await refresh();
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  if (!actor) return null;
+
+  const staging = dismissals.filter((d) =>
+    ['staging_requested', 'staging_acknowledged', 'ready_for_pickup', 'held'].includes(d.state),
+  );
+  const remaining = dismissals.filter((d) =>
+    !['handed_over', 'cancelled', 'release_authorized'].includes(d.state),
+  );
+
+  return (
+    <main className="app-shell">
+      <AppHeader
+        actor={actor}
+        mode={mode}
+        workspace="classroom"
+        workspaces={workspaces}
+        onWorkspaceChange={(w) => {
+          setWorkspace(w);
+          router.push(w === 'pickup' ? '/pickup' : '/classroom');
+        }}
+        onSignOut={() => {
+          signOut();
+          router.push('/');
+        }}
+        sessionLabel={
+          activeSession
+            ? `Session ${activeSession.schoolDate} · ${activeSession.status}`
+            : 'No session selected'
+        }
+      />
+      <ConnectionBanner status={connection} lastSyncedAt={lastSyncedAt} />
+
+      <div className="panel">
+        <label htmlFor="sess">Session</label>{' '}
+        <select
+          id="sess"
+          className="session-select"
+          value={activeSession?.sessionId ?? ''}
+          onChange={(e) => setActiveSessionId(e.target.value || null)}
+        >
+          <option value="">Select…</option>
+          {sessions.map((s) => (
+            <option key={s.sessionId} value={s.sessionId}>
+              {s.schoolDate} · {s.mode} · {s.status}
+            </option>
+          ))}
+        </select>{' '}
+        <button type="button" className="btn" onClick={() => void refresh()}>
+          Refresh roster
+        </button>
+      </div>
+
+      {stale ? (
+        <div className="banner stale">
+          Stale board — a mutation hit VERSION_CONFLICT. Refresh before acting again.
+        </div>
+      ) : null}
+      {boardError ? (
+        <div className={`banner ${boardError.startsWith('Denied') ? 'denied' : 'error'}`}>
+          {boardError}
+        </div>
+      ) : null}
+      {!online ? (
+        <div className="banner offline">
+          Mutations disabled while offline (no release command queue).
+        </div>
+      ) : null}
+
+      <h2>Classroom staging board</h2>
+      <p className="muted">
+        Acknowledge ≠ ready ≠ collected. Showing dismissals for the selected session (synthetic
+        roster names). Assigned-classroom filtering deferred if API adds class scope.
+      </p>
+
+      {loading ? (
+        <div className="card-grid">
+          <div className="skeleton" />
+          <div className="skeleton" />
+        </div>
+      ) : staging.length === 0 ? (
+        <div className="banner normal">No staging requests right now</div>
+      ) : (
+        <div className="card-grid">
+          {staging.map((d) => (
+            <DismissalCard
+              key={d.dismissalId}
+              dismissal={d}
+              workspace="classroom"
+              online={online}
+              busy={busyId === d.dismissalId}
+              error={cardErrors[d.dismissalId]}
+              onAcknowledge={() => void runMutation(d, 'ack')}
+              onReady={() => void runMutation(d, 'ready')}
+            />
+          ))}
+        </div>
+      )}
+
+      <h3 style={{ marginTop: '2rem' }}>Remaining (not handed over)</h3>
+      <p className="muted">{remaining.length} student dismissal(s) still open</p>
+      <ul>
+        {remaining.map((d) => (
+          <li key={d.dismissalId}>
+            {d.studentId.slice(0, 8)}… · {d.state}
+          </li>
+        ))}
+      </ul>
+    </main>
+  );
+}

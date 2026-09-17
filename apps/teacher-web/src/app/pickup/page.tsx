@@ -1,0 +1,292 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { useCallback, useEffect, useState } from 'react';
+import { AppHeader } from '@/components/AppHeader';
+import { ConnectionBanner } from '@/components/ConnectionBanner';
+import { DismissalCard } from '@/components/DismissalCard';
+import { HandoffConfirmDialog } from '@/components/HandoffConfirmDialog';
+import { useStaff } from '@/components/StaffProvider';
+import {
+  ApiClientError,
+  authorizeHandoff,
+  confirmPhysicalHandoff,
+  listDismissals,
+  listVisits,
+} from '@/lib/api';
+import {
+  markPendingResolved,
+  newIdempotencyKey,
+  savePendingMutation,
+} from '@/lib/idempotency';
+import { studentDisplay } from '@/lib/synthetic-roster';
+import type { DismissalDto, OperatingMode, VisitDto } from '@/lib/types';
+
+export default function PickupPage() {
+  const router = useRouter();
+  const {
+    actor,
+    workspace,
+    workspaces,
+    setWorkspace,
+    activeSession,
+    mode,
+    connection,
+    lastSyncedAt,
+    signOut,
+    setActiveSessionId,
+    sessions,
+  } = useStaff();
+
+  const [dismissals, setDismissals] = useState<DismissalDto[]>([]);
+  const [visits, setVisits] = useState<VisitDto[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [boardError, setBoardError] = useState<string | null>(null);
+  const [cardErrors, setCardErrors] = useState<Record<string, string>>({});
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [confirmFor, setConfirmFor] = useState<DismissalDto | null>(null);
+
+  const online = connection === 'online';
+
+  const refresh = useCallback(async () => {
+    if (!actor || !activeSession) {
+      setDismissals([]);
+      setVisits([]);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setBoardError(null);
+    try {
+      const auth = { actorId: actor.actorId, schoolId: actor.schoolId };
+      const [dRes, vRes] = await Promise.all([
+        listDismissals(auth, activeSession.sessionId),
+        listVisits(auth, activeSession.sessionId),
+      ]);
+      setDismissals(dRes.dismissals);
+      setVisits(vRes.visits);
+    } catch (e) {
+      const msg = e instanceof ApiClientError ? `${e.code}: ${e.message}` : 'Failed to load handoff list';
+      setBoardError(msg);
+    } finally {
+      setLoading(false);
+    }
+  }, [actor, activeSession]);
+
+  useEffect(() => {
+    if (!actor) {
+      router.replace('/');
+      return;
+    }
+    if (workspace === 'classroom') {
+      router.replace('/classroom');
+      return;
+    }
+    if (!workspaces.includes('pickup')) {
+      setBoardError('This actor has no pickup_staff role.');
+    }
+    void refresh();
+    const t = setInterval(() => void refresh(), 10000);
+    return () => clearInterval(t);
+  }, [actor, workspace, workspaces, router, refresh]);
+
+  async function commitHandoff(dismissal: DismissalDto): Promise<void> {
+    if (!actor || !online || !dismissal.visitId) return;
+    const visitId = dismissal.visitId;
+    setBusyId(dismissal.dismissalId);
+    setCardErrors((m) => ({ ...m, [dismissal.dismissalId]: '' }));
+
+    try {
+      const auth = { actorId: actor.actorId, schoolId: actor.schoolId };
+      let current = dismissal;
+
+      if (current.state === 'ready_for_pickup') {
+        const keyAuth = newIdempotencyKey('handoff-auth');
+        savePendingMutation({
+          requestId: keyAuth,
+          route: 'handoff',
+          dismissalId: current.dismissalId,
+          startedAt: new Date().toISOString(),
+          status: 'pending',
+        });
+        try {
+          current = await authorizeHandoff(
+            auth,
+            current.dismissalId,
+            { expectedVersion: current.version, visitId },
+            keyAuth,
+          );
+          markPendingResolved(keyAuth, 'resolved');
+        } catch (e) {
+          markPendingResolved(keyAuth, 'failed');
+          if (e instanceof ApiClientError && e.status === 0) {
+            throw new Error(`Unknown outcome — recover with Idempotency-Key ${keyAuth}`);
+          }
+          throw e;
+        }
+      }
+
+      if (current.state === 'release_authorized' && current.releaseCommitId) {
+        const keyPhys = newIdempotencyKey('handoff-phys');
+        savePendingMutation({
+          requestId: keyPhys,
+          route: 'confirm-physical-handoff',
+          dismissalId: current.dismissalId,
+          startedAt: new Date().toISOString(),
+          status: 'pending',
+        });
+        try {
+          current = await confirmPhysicalHandoff(
+            auth,
+            current.dismissalId,
+            {
+              expectedVersion: current.version,
+              releaseCommitId: current.releaseCommitId,
+            },
+            keyPhys,
+          );
+          markPendingResolved(keyPhys, 'resolved');
+        } catch (e) {
+          markPendingResolved(keyPhys, 'failed');
+          if (e instanceof ApiClientError && e.status === 0) {
+            throw new Error(`Unknown outcome — recover with Idempotency-Key ${keyPhys}`);
+          }
+          throw e;
+        }
+      }
+
+      setDismissals((list) =>
+        list.map((d) => (d.dismissalId === current.dismissalId ? current : d)),
+      );
+      setConfirmFor(null);
+    } catch (e) {
+      const msg =
+        e instanceof ApiClientError
+          ? `${e.code}: ${e.message}`
+          : e instanceof Error
+            ? e.message
+            : 'Handoff failed';
+      setCardErrors((m) => ({ ...m, [dismissal.dismissalId]: msg }));
+      await refresh();
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  if (!actor) return null;
+
+  const readyList = dismissals.filter((d) =>
+    ['ready_for_pickup', 'release_authorized'].includes(d.state),
+  );
+  const completed = dismissals.filter((d) => d.state === 'handed_over');
+
+  return (
+    <main className="app-shell">
+      <AppHeader
+        actor={actor}
+        mode={mode}
+        workspace="pickup"
+        workspaces={workspaces}
+        onWorkspaceChange={(w) => {
+          setWorkspace(w);
+          router.push(w === 'classroom' ? '/classroom' : '/pickup');
+        }}
+        onSignOut={() => {
+          signOut();
+          router.push('/');
+        }}
+        sessionLabel={
+          activeSession
+            ? `Session ${activeSession.schoolDate} · ${activeSession.status}`
+            : 'No session selected'
+        }
+      />
+      <ConnectionBanner status={connection} lastSyncedAt={lastSyncedAt} />
+
+      <div className="panel">
+        <label htmlFor="sess-p">Session</label>{' '}
+        <select
+          id="sess-p"
+          className="session-select"
+          value={activeSession?.sessionId ?? ''}
+          onChange={(e) => setActiveSessionId(e.target.value || null)}
+        >
+          <option value="">Select…</option>
+          {sessions.map((s) => (
+            <option key={s.sessionId} value={s.sessionId}>
+              {s.schoolDate} · {s.mode} · {s.status}
+            </option>
+          ))}
+        </select>{' '}
+        <button type="button" className="btn" onClick={() => void refresh()}>
+          Refresh
+        </button>
+      </div>
+
+      {mode === 'ENHANCED_SECURITY' ? (
+        <div className="banner denied">
+          Enhanced Security Mode (server-pinned). Driver/QR verification UI is{' '}
+          <strong>stubbed for M2</strong> — controls disabled in this slice. Backend still enforces
+          verification on release.
+        </div>
+      ) : null}
+
+      {boardError ? <div className="banner error">{boardError}</div> : null}
+      {!online ? (
+        <div className="banner offline">
+          Offline — handoff / release mutations will not auto-queue.
+        </div>
+      ) : null}
+
+      <h2>Pickup staff — ready students</h2>
+      <p className="muted">
+        Physical handoff confirmation with short confirm step. No bulk mark-collected. No bay UI.
+        Active visits: {visits.length}
+      </p>
+
+      {loading ? (
+        <div className="card-grid">
+          <div className="skeleton" />
+        </div>
+      ) : readyList.length === 0 ? (
+        <div className="banner normal">No students ready for handoff</div>
+      ) : (
+        <div className="card-grid">
+          {readyList.map((d) => (
+            <DismissalCard
+              key={d.dismissalId}
+              dismissal={d}
+              workspace="pickup"
+              online={online}
+              busy={busyId === d.dismissalId}
+              error={cardErrors[d.dismissalId]}
+              onHandoff={() => setConfirmFor(d)}
+            />
+          ))}
+        </div>
+      )}
+
+      <h3 style={{ marginTop: '2rem' }}>Physical handoff completed</h3>
+      <ul>
+        {completed.map((d) => (
+          <li key={d.dismissalId}>
+            <span className="chip physical">{studentDisplay(d.studentId).displayName}</span> ·
+            handed_over
+          </li>
+        ))}
+        {completed.length === 0 ? <li className="muted">None yet</li> : null}
+      </ul>
+
+      {confirmFor && mode ? (
+        <HandoffConfirmDialog
+          studentName={studentDisplay(confirmFor.studentId).displayName}
+          visitId={confirmFor.visitId ?? '—'}
+          mode={mode as OperatingMode}
+          busy={busyId === confirmFor.dismissalId}
+          onCancel={() => setConfirmFor(null)}
+          onConfirm={() => void commitHandoff(confirmFor)}
+        />
+      ) : null}
+    </main>
+  );
+}
