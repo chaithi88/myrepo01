@@ -1,0 +1,31 @@
+TASK-W1-023 / SEC-001 — role-gate hardening evidence
+Date: 2026-09-17 (America/Chicago)
+Branch: task/W1-023-backend-sec001-role-gates
+Worktree: /workspace/rideguard-wt-backend3
+
+Commands:
+  npm install
+  npm run build -w @rideguard/domain
+  npm run build -w @rideguard/device-adapters   # needed for workspace test path
+  npm test
+  npm run typecheck -w @rideguard/cloud-api
+
+Results:
+  @rideguard/domain:          20 pass / 0 fail
+  @rideguard/device-adapters: 19 pass / 0 fail
+  @rideguard/cloud-api:       43 pass / 0 fail (includes 9 SEC-001 role-gate cases)
+  cloud-api typecheck:        PASS
+
+Negative denials evidenced (403 ROLE_DENIED):
+  - classroom_staff → session create, visit create, batch lock, handoff, confirm-physical, verify, hold, retain, session close
+  - rcc_operator (no enhanced_verifier) → driver-verification write
+  - rcc_operator → classroom acknowledge-staging
+  - CROSS_SCHOOL_DENIED still on foreign school membership miss
+
+Positive:
+  - school_admin create/start/close
+  - enhanced_verifier verification write
+  - classroom ack/ready
+  - existing RCC happy paths with pickup_staff for handoff
+
+NOT claimed: G1 / live-school ready / RG-011 / SEC-001 closed (Security re-review required)

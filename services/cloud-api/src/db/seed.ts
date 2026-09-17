@@ -26,6 +26,8 @@ export async function seedSyntheticFixture(db: DbClient): Promise<void> {
       [IDS.userOakRcc, 'Oak RCC Operator', 'oak-rcc@synthetic.invalid'],
       [IDS.userOakTeacher, 'Oak Classroom Staff', 'oak-teacher@synthetic.invalid'],
       [IDS.userPineRcc, 'Pine RCC Operator', 'pine-rcc@synthetic.invalid'],
+      [IDS.userOakAdmin, 'Oak School Admin', 'oak-admin@synthetic.invalid'],
+      [IDS.userOakVerifier, 'Oak Enhanced Verifier', 'oak-verifier@synthetic.invalid'],
     ];
     for (const [id, name, email] of users) {
       await db.run(`INSERT INTO app_user (id, display_name, email) VALUES (?, ?, ?)`, [id, name, email]);
@@ -48,6 +50,14 @@ export async function seedSyntheticFixture(db: DbClient): Promise<void> {
     await db.run(
       `INSERT INTO membership (id, tenant_id, school_id, user_id, ${rolesCol}) VALUES (?, ?, ?, ?, ?)`,
       ['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa3', IDS.tenant, IDS.schoolPine, IDS.userPineRcc, roleVal(['rcc_operator', 'pickup_staff'])],
+    );
+    await db.run(
+      `INSERT INTO membership (id, tenant_id, school_id, user_id, ${rolesCol}) VALUES (?, ?, ?, ?, ?)`,
+      ['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa4', IDS.tenant, IDS.schoolOak, IDS.userOakAdmin, roleVal(['school_admin'])],
+    );
+    await db.run(
+      `INSERT INTO membership (id, tenant_id, school_id, user_id, ${rolesCol}) VALUES (?, ?, ?, ?, ?)`,
+      ['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa5', IDS.tenant, IDS.schoolOak, IDS.userOakVerifier, roleVal(['enhanced_verifier'])],
     );
 
     await db.run(

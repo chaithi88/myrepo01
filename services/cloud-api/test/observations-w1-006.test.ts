@@ -297,7 +297,7 @@ describe('W1-006 observation ingest + Enhanced verification (SIMULATED)', () => 
       'POST',
       `/v1/visits/${stdVisit.json().visitId}/driver-verifications`,
       {
-        actorId: IDS.userOakTeacher,
+        actorId: IDS.userOakVerifier,
         schoolId: IDS.schoolOak,
         idem: 'w106-ver-std-denied',
         body: {
@@ -344,7 +344,7 @@ describe('W1-006 observation ingest + Enhanced verification (SIMULATED)', () => 
     const visitId = visitRes.json().visitId as string;
 
     const ver = await inject('POST', `/v1/visits/${visitId}/driver-verifications`, {
-      actorId: IDS.userOakTeacher,
+      actorId: IDS.userOakVerifier,
       schoolId: IDS.schoolOak,
       idem: 'w106-ver-enh-write',
       body: {
@@ -390,7 +390,7 @@ describe('W1-006 observation ingest + Enhanced verification (SIMULATED)', () => 
       body: { expectedVersion: 3 },
     });
     const handoff = await inject('POST', `/v1/dismissals/${dismissalId}/handoff`, {
-      actorId: IDS.userOakTeacher,
+      actorId: IDS.userOakRcc,
       schoolId: IDS.schoolOak,
       idem: 'w106-ver-enh-handoff',
       body: {

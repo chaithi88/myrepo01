@@ -171,7 +171,7 @@ describe('cloud-api M1 persistence slice', () => {
     assert.equal(ready.json().state, 'ready_for_pickup');
 
     const handoff = await inject('POST', `/v1/dismissals/${dismissalId}/handoff`, {
-      actorId: IDS.userOakTeacher,
+      actorId: IDS.userOakRcc,
       schoolId: IDS.schoolOak,
       idem: 'handoff-auth-1',
       body: { expectedVersion: 4, visitId: visit.visitId },
@@ -184,7 +184,7 @@ describe('cloud-api M1 persistence slice', () => {
       'POST',
       `/v1/dismissals/${dismissalId}/confirm-physical-handoff`,
       {
-        actorId: IDS.userOakTeacher,
+        actorId: IDS.userOakRcc,
         schoolId: IDS.schoolOak,
         idem: 'handoff-phys-1',
         body: {
@@ -359,7 +359,7 @@ describe('cloud-api M1 persistence slice', () => {
       body: { expectedVersion: 3 },
     });
     const denied = await inject('POST', `/v1/dismissals/${dismissalId}/handoff`, {
-      actorId: IDS.userOakTeacher,
+      actorId: IDS.userOakRcc,
       schoolId: IDS.schoolOak,
       idem: 'enh-handoff-denied',
       body: { expectedVersion: 4, visitId },

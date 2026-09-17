@@ -3,8 +3,18 @@ import type { DbClient } from '../db/client.js';
 import {
   assertNoBayFields,
   requireIdempotencyKey,
+  requireRole,
   resolveActor,
 } from '../auth/actor.js';
+import {
+  CLASSROOM_STAGING_ROLES,
+  DISMISSAL_HOLD_RETAIN_ROLES,
+  HANDOFF_ROLES,
+  RCC_OPS_ROLES,
+  SESSION_MUTATION_ROLES,
+  VERIFICATION_WRITE_ROLES,
+  VISIT_RESOLVE_ROLES,
+} from '../auth/roles.js';
 import { ApiError, errorBody } from '../util/errors.js';
 import { beginIdempotent, completeIdempotent } from '../services/idempotency.js';
 import * as sessions from '../services/sessionService.js';
@@ -56,6 +66,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     policyRevision: number;
   } }>('/v1/sessions', async (req, reply) => {
     const actor = await resolveActor(db, req);
+    requireRole(actor, SESSION_MUTATION_ROLES);
     assertNoBayFields(req.body);
     const key = requireIdempotencyKey(req);
     const route = 'POST /v1/sessions';
@@ -87,6 +98,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     Body: { expectedVersion: number };
   }>('/v1/sessions/:sessionId/start', async (req, reply) => {
     const actor = await resolveActor(db, req);
+    requireRole(actor, SESSION_MUTATION_ROLES);
     const key = requireIdempotencyKey(req);
     const route = 'POST /v1/sessions/:sessionId/start';
     const target = req.params.sessionId;
@@ -100,6 +112,37 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     if (replay) return reply.status(replay.status).send(replay.body);
 
     const body = await sessions.startSession(db, actor, req.params.sessionId, req.body.expectedVersion);
+    await completeIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+      status: 200,
+      body,
+    });
+    return body;
+  });
+
+  app.post<{
+    Params: { sessionId: string };
+    Body: { expectedVersion: number };
+  }>('/v1/sessions/:sessionId/close', async (req, reply) => {
+    const actor = await resolveActor(db, req);
+    requireRole(actor, SESSION_MUTATION_ROLES);
+    const key = requireIdempotencyKey(req);
+    const route = 'POST /v1/sessions/:sessionId/close';
+    const target = req.params.sessionId;
+    const replay = await beginIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+    });
+    if (replay) return reply.status(replay.status).send(replay.body);
+
+    const body = await sessions.closeSession(db, actor, req.params.sessionId, req.body.expectedVersion);
     await completeIdempotent(db, {
       actorId: actor.actorId,
       route,
@@ -151,6 +194,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     };
   }>('/v1/visits', async (req, reply) => {
     const actor = await resolveActor(db, req);
+    requireRole(actor, RCC_OPS_ROLES);
     assertNoBayFields(req.body);
     const key = requireIdempotencyKey(req);
     const route = 'POST /v1/visits';
@@ -190,6 +234,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     Body: { expectedVersion: number; selectedVehicleId?: string | null; unknown?: boolean };
   }>('/v1/visits/:visitId/resolve', async (req, reply) => {
     const actor = await resolveActor(db, req);
+    requireRole(actor, VISIT_RESOLVE_ROLES);
     const key = requireIdempotencyKey(req);
     const route = 'POST /v1/visits/:visitId/resolve';
     const target = req.params.visitId;
@@ -226,6 +271,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     };
   }>('/v1/visits/:visitId/driver-verifications', async (req, reply) => {
     const actor = await resolveActor(db, req);
+    requireRole(actor, VERIFICATION_WRITE_ROLES);
     assertNoBayFields(req.body);
     const key = requireIdempotencyKey(req);
     const route = 'POST /v1/visits/:visitId/driver-verifications';
@@ -256,6 +302,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     Body: { sessionId: string; laneId: string; visitIds: string[] };
   }>('/v1/batches', async (req, reply) => {
     const actor = await resolveActor(db, req);
+    requireRole(actor, RCC_OPS_ROLES);
     assertNoBayFields(req.body);
     const key = requireIdempotencyKey(req);
     const route = 'POST /v1/batches';
@@ -295,6 +342,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     Body: { expectedVersion: number; physicalOrderConfirmed: boolean };
   }>('/v1/batches/:batchId/lock', async (req, reply) => {
     const actor = await resolveActor(db, req);
+    requireRole(actor, RCC_OPS_ROLES);
     const key = requireIdempotencyKey(req);
     const route = 'POST /v1/batches/:batchId/lock';
     const target = req.params.batchId;
@@ -325,6 +373,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     Body: { expectedVersion: number; studentIds: string[] };
   }>('/v1/batches/:batchId/stage', async (req, reply) => {
     const actor = await resolveActor(db, req);
+    requireRole(actor, RCC_OPS_ROLES);
     const key = requireIdempotencyKey(req);
     const route = 'POST /v1/batches/:batchId/stage';
     const target = req.params.batchId;
@@ -355,6 +404,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     Body: { expectedVersion: number; staffMovementConfirmation: boolean };
   }>('/v1/batches/:batchId/authorize-exit', async (req, reply) => {
     const actor = await resolveActor(db, req);
+    requireRole(actor, RCC_OPS_ROLES);
     const key = requireIdempotencyKey(req);
     const route = 'POST /v1/batches/:batchId/authorize-exit';
     const target = req.params.batchId;
@@ -386,6 +436,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     Body: { expectedVersion: number; reason?: string };
   }>('/v1/batches/:batchId/hold', async (req, reply) => {
     const actor = await resolveActor(db, req);
+    requireRole(actor, RCC_OPS_ROLES);
     assertNoBayFields(req.body);
     const key = requireIdempotencyKey(req);
     const route = 'POST /v1/batches/:batchId/hold';
@@ -425,6 +476,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     Body: { expectedVersion: number };
   }>('/v1/dismissals/:dismissalId/acknowledge-staging', async (req, reply) => {
     const actor = await resolveActor(db, req);
+    requireRole(actor, CLASSROOM_STAGING_ROLES);
     const key = requireIdempotencyKey(req);
     const route = 'POST /v1/dismissals/:dismissalId/acknowledge-staging';
     const target = req.params.dismissalId;
@@ -461,6 +513,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     Body: { expectedVersion: number };
   }>('/v1/dismissals/:dismissalId/ready', async (req, reply) => {
     const actor = await resolveActor(db, req);
+    requireRole(actor, CLASSROOM_STAGING_ROLES);
     const key = requireIdempotencyKey(req);
     const route = 'POST /v1/dismissals/:dismissalId/ready';
     const target = req.params.dismissalId;
@@ -497,6 +550,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     Body: { expectedVersion: number; visitId: string; verificationId?: string | null };
   }>('/v1/dismissals/:dismissalId/handoff', async (req, reply) => {
     const actor = await resolveActor(db, req);
+    requireRole(actor, HANDOFF_ROLES);
     const key = requireIdempotencyKey(req);
     const route = 'POST /v1/dismissals/:dismissalId/handoff';
     const target = req.params.dismissalId;
@@ -527,6 +581,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     Body: { expectedVersion: number; releaseCommitId: string };
   }>('/v1/dismissals/:dismissalId/confirm-physical-handoff', async (req, reply) => {
     const actor = await resolveActor(db, req);
+    requireRole(actor, HANDOFF_ROLES);
     const key = requireIdempotencyKey(req);
     const route = 'POST /v1/dismissals/:dismissalId/confirm-physical-handoff';
     const target = req.params.dismissalId;
@@ -562,6 +617,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     Body: { expectedVersion: number; reason?: string };
   }>('/v1/dismissals/:dismissalId/hold', async (req, reply) => {
     const actor = await resolveActor(db, req);
+    requireRole(actor, DISMISSAL_HOLD_RETAIN_ROLES);
     assertNoBayFields(req.body);
     const key = requireIdempotencyKey(req);
     const route = 'POST /v1/dismissals/:dismissalId/hold';
@@ -604,6 +660,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     };
   }>('/v1/dismissals/:dismissalId/retain', async (req, reply) => {
     const actor = await resolveActor(db, req);
+    requireRole(actor, DISMISSAL_HOLD_RETAIN_ROLES);
     assertNoBayFields(req.body);
     const key = requireIdempotencyKey(req);
     const route = 'POST /v1/dismissals/:dismissalId/retain';
