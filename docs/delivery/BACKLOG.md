@@ -36,13 +36,13 @@ Owners use roster names from `docs/source-package/agents/ROSTER.json`.
 | TASK-W1-013 | Design components | **RG Design** | `docs/design/components/` | brand+logo | Shared RCC/Teacher/Parent component specs | `evidence/handoffs/TASK-W1-013.md` — **integrated** |
 | TASK-W1-015 | RG-008 polish | **RG RCC** | `apps/rcc` | W1-012 | Live hold/batches/snapshot + brand logo | `evidence/handoffs/TASK-W1-015.md` — **integrated** |
 | TASK-W1-014 | Edge signals | **RG Edge** | `services/edge` | W1-007 | Signal journal + sim feedback | `evidence/handoffs/TASK-W1-014.md` — **in progress** |
-| TASK-W1-016 | RG-010 expand | **RG QA** | `tests/`, `docs/acceptance/` | W1-010/012 | Expanded G1 evidence | `evidence/handoffs/TASK-W1-016.md` — **in progress** |
+| TASK-W1-016 | RG-010 expand | **RG QA** | `tests/`, `docs/acceptance/` | W1-010/012 | Expanded G1 evidence | `evidence/handoffs/TASK-W1-016.md` — **integrated (SIMULATED; G1 still open)** |
 | TASK-W1-017 | Backend freshness | **RG Backend** | `services/cloud-api` | W1-012 | SSE events + snapshot freshness fields | `evidence/handoffs/TASK-W1-017.md` — **integrated** |
 | TASK-W1-018 | Teacher hold UI | **RG Teacher** | `apps/teacher-web` | W1-012 | Hold/retain UI | `evidence/handoffs/TASK-W1-018.md` — **in progress** |
 | TASK-W1-019 | DevOps Postgres | **RG DevOps** | `infra/` | L01 | PGlite disposable PG path + CI job | `evidence/handoffs/TASK-W1-019.md` — **integrated (PGlite)** |
 | TASK-W1-021 | RCC SSE | **RG RCC** | `apps/rcc` | W1-017 | Adopt SSE + freshness | `evidence/handoffs/TASK-W1-021.md` — **in progress** |
 | TASK-W1-022 | Backend PG wire | **RG Backend** | `services/cloud-api` | W1-019 | PGlite/pg store swap | `evidence/handoffs/TASK-W1-022.md` — **queued** |
-| TASK-W1-020 | Security TM | **RG Security** | `docs/security/` | RG-003 | Threat model + vuln review | `evidence/handoffs/TASK-W1-020.md` — **in progress** |
+| TASK-W1-020 | Security TM | **RG Security** | `docs/security/` | RG-003 | Threat model + vuln review | `evidence/handoffs/TASK-W1-020.md` — **integrated (findings open)** |
 
 Integrator: **RG Coordinator**. Wave-1 implementation trio was W1-001..003; W1-004 is Design follow-on (docs-only). D02: stay local (user skipped remote-owner prompt).
 
@@ -52,7 +52,7 @@ Integrator: **RG Coordinator**. Wave-1 implementation trio was W1-001..003; W1-0
 |---------|-----------|-------|-------------|--------|
 | RG-001 | M0 | RG Product | Requirements and traceability | **done** (`docs/product/REQUIREMENTS_TRACEABILITY.md`) |
 | RG-002 | M0 | RG Architect | Authority schema and state contracts | **done** (OpenAPI + payloads + domain transitions) |
-| RG-003 | M0 | RG Security | Threat model and access matrix | **in progress** (TASK-W1-020) |
+| RG-003 | M0 | RG Security | Threat model and access matrix | **done (specified+sim)** — SEC-001..005 open for remediations |
 | RG-004 | M0 | RG DevOps | Repository CI and simulation environment | **partial→PGlite done** (TCP Docker optional) |
 | RG-005 | M0 | RG Design | Design tokens and critical screen states | **done** (integrated `78fa722`; tokens + state matrices; UI selfcheck 8/8) |
 | W1-004 | Design | RG Design | Enhanced verification + delegate QR matrices | **done** (docs; `aa183cd`) |
@@ -60,7 +60,7 @@ Integrator: **RG Coordinator**. Wave-1 implementation trio was W1-001..003; W1-0
 | RG-007 | M1 | RG Edge | Device simulators and local authority | **done (simulated)** — adapters+fixtures integrated; Nest host/RCC streams next |
 | RG-008 | M1 | RG RCC | Live queue and batch operations | **done (simulated local)** — Live app; gaps: hold API, GET batches, SSE, observed signal |
 | RG-009 | M1 | RG Teacher | Classroom staging and pickup confirmation | **done (simulated local Standard)** — gaps: hold API, classroom filter, Enhanced UI M2 |
-| RG-010 | M1 | RG QA | Standard slice and failure evidence | **done (priority SIMULATED)** — full T02–T16 catalog still open |
+| RG-010 | M1 | RG QA | Standard slice and failure evidence | **expanded SIMULATED** — browser E2E not-run; G1 not claimed |
 | RG-011–RG-027 | M2–M6 | (see tasks.csv) | per initial backlog | not_started |
 
 ## Definition of done (reminder)
