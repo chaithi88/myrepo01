@@ -76,12 +76,17 @@ export interface StageBatchResponse {
   dismissals: DismissalDto[];
 }
 
-/** GET /v1/sessions/:id/snapshot aggregate (W1-012). */
+/** GET /v1/sessions/:id/snapshot + SSE snapshot (W1-012 / W1-017). */
 export interface SessionSnapshotDto {
   session: SessionDto;
   visits: VisitDto[];
   batches: BatchDto[];
   dismissals: DismissalDto[];
+  /** ISO when aggregate was computed (stale age base). */
   generatedAt: string;
+  /** ISO server wall clock at emit/response. */
+  serverTime?: string;
+  /** Client stale banner when age of generatedAt exceeds this (default 10000). */
+  recommendedStaleAfterMs?: number;
   etag: string;
 }

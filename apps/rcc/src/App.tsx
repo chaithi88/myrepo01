@@ -93,6 +93,10 @@ export default function App() {
             Snapshot etag set
           </span>
         ) : null}
+        <span className="hint" data-testid="live-transport" title={live.generatedAt ?? ''}>
+          Live: {live.liveTransport}
+          {live.generatedAt ? ' · freshness clock set' : ''}
+        </span>
         {live.action.phase !== 'idle' ? (
           <span className="hint">
             Last action: {live.action.label} → {live.action.phase}

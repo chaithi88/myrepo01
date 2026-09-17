@@ -21,7 +21,7 @@ M1 local Live workspace against real `@rideguard/cloud-api`. Synthetic Oakridge 
 | Vehicle | `66666666-6666-4666-8666-666666666601` TX SYN001 |
 | Lane | `lane-1` |
 
-Flow: open/start session → queue visit → create+lock batch → stage → hold/retain (W1-012) → (sim) handoff path → authorize-exit. Hydrate via session snapshot (ETag / 304). Batches from GET / snapshot (no sessionStorage). Signal command is **proposed** only; UI shows requested vs observed separately. Brand: navy/teal tokens + official logo.
+Flow: open/start session → queue visit → create+lock batch → stage → hold/retain (W1-012) → (sim) handoff path → authorize-exit. **Live freshness (W1-021):** primary transport is SSE `GET /v1/sessions/:id/events` (fetch + ReadableStream with Bearer + `X-School-Id`; no tokens in query). Events: `hello` / `snapshot` / `ping`. Stale banner when `generatedAt` age exceeds `recommendedStaleAfterMs` (default 10000) or SSE disconnect / missed heartbeats; soft-disables high-impact commits until Refresh. Snapshot GET + If-None-Match remains fallback if SSE fails. Manual Refresh force-fetches without If-None-Match and never replays mutations. Brand: navy/teal tokens + official logo.
 
 ## Run
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * TASK-W1-015 smoke: drive real cloud-api Oakridge path + W1-012 hold/batches/snapshot.
+ * TASK-W1-021 smoke: Oakridge path + W1-012 hold/batches/snapshot + W1-017 SSE events.
  * Synthetic IDs only. Does not start a browser.
  */
 import { randomUUID } from 'node:crypto';
@@ -55,7 +55,7 @@ function schoolDate() {
 }
 
 async function main() {
-  console.log(`smoke-live (W1-015) against ${BASE}`);
+  console.log(`smoke-live (W1-021) against ${BASE}`);
   const health = await api('GET', '/health');
   log('GET /health', health.status === 200 && health.json?.ok === true, JSON.stringify(health.json));
 
@@ -291,6 +291,57 @@ async function main() {
       exit.json?.signalCommand?.state === 'proposed',
     exit.json?.signalCommand?.commandId,
   );
+
+
+  // --- W1-017 / W1-021 SSE (bounded with maxDurationMs; Bearer + X-School-Id headers) ---
+  {
+    const ctrl = new AbortController();
+    const url = `${BASE}/v1/sessions/${sessionId}/events?heartbeatMs=200&pollMs=100&maxDurationMs=800`;
+    const res = await fetch(url, {
+      headers: {
+        Authorization: `Bearer ${ACTOR}`,
+        'X-School-Id': SCHOOL,
+        Accept: 'text/event-stream',
+      },
+      signal: ctrl.signal,
+    });
+    log('SSE open', res.status === 200 && (res.headers.get('content-type') || '').includes('text/event-stream'), `status=${res.status} ct=${res.headers.get('content-type')}`);
+    if (res.ok && res.body) {
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = '';
+      const seen = new Set();
+      const deadline = Date.now() + 2500;
+      while (Date.now() < deadline) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        for (const block of buf.split('\n\n')) {
+          const m = /^event:\s*(\w+)/m.exec(block);
+          if (m) seen.add(m[1]);
+        }
+        if (seen.has('hello') && seen.has('snapshot')) break;
+      }
+      try { ctrl.abort(); } catch { /* ignore */ }
+      try { await reader.cancel(); } catch { /* ignore */ }
+      log(
+        'SSE hello+snapshot',
+        seen.has('hello') && seen.has('snapshot'),
+        `events=${[...seen].join(',')}`,
+      );
+      const hasFresh =
+        snap1.json?.generatedAt &&
+        typeof snap1.json?.recommendedStaleAfterMs === 'number';
+      log(
+        'snapshot freshness fields',
+        Boolean(hasFresh) && snap1.json.recommendedStaleAfterMs === 10000,
+        `generatedAt=${snap1.json?.generatedAt} staleAfter=${snap1.json?.recommendedStaleAfterMs}`,
+      );
+    } else {
+      log('SSE hello+snapshot', false, 'no body');
+      log('snapshot freshness fields', false, 'skipped');
+    }
+  }
 
   const snap2 = await api('GET', `/v1/sessions/${sessionId}/snapshot`);
   log(
