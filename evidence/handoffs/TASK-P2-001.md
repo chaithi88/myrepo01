@@ -2,7 +2,7 @@
 
 Task ID and requirement IDs: **TASK-P2-001 / RG-012** (PRD-007 / ParentView; specs/09; design `parentview-today.md`; SEC-015/016 noted)
 Author and reviewer: RG Parent (implementer); reviewer: RG Coordinator / RG QA
-Repository branch and commit: `task/P2-001-parent-web-today` — tip `62c3faa7960899ef368aa7ce9b3bb39a94d26464` (Next + live API)
+Repository branch and commit: `task/P2-001-parent-web-today` — implementation `62c3faa7960899ef368aa7ce9b3bb39a94d26464`; branch tip is HEAD after handoff stamps (`git rev-parse HEAD`)
 Specification and contract revisions read: `AGENTS.md`, `PARENT_ACTIVATION.md`, `parentview-today.md`, ADR-010 (`docs/architecture/DECISIONS.md` via main @ 74f2203+), OpenAPI `ParentTodayResponse` / relationships / invitations (P2-000), cloud-api P2-002 guardian routes, SEC-015/016 + parent-delegate threat slice skim, teacher-web Next patterns
 
 ## What is implemented
