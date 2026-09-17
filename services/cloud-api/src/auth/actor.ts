@@ -1,5 +1,5 @@
 import type { FastifyRequest } from 'fastify';
-import type { SqliteDb } from '../db/client.js';
+import type { DbClient } from '../db/client.js';
 import { ApiError } from '../util/errors.js';
 
 export interface ActorContext {
@@ -14,7 +14,8 @@ export interface ActorContext {
  * Local synthetic auth: Authorization Bearer = app_user id.
  * School scope REQUIRED via X-School-Id (never inferred from body alone for mutations).
  */
-export function resolveActor(db: SqliteDb, req: FastifyRequest): ActorContext {
+export async function resolveActor(
+  db: DbClient, req: FastifyRequest): Promise<ActorContext>  {
   const auth = req.headers.authorization;
   if (!auth?.startsWith('Bearer ')) {
     throw new ApiError(401, 'UNAUTHENTICATED', 'Authorization Bearer token required');
@@ -30,7 +31,7 @@ export function resolveActor(db: SqliteDb, req: FastifyRequest): ActorContext {
     throw new ApiError(400, 'SCHOOL_SCOPE_REQUIRED', 'X-School-Id header is required');
   }
 
-  const user = db.get<{ id: string; display_name: string; deactivated_at: string | null }>(
+  const user = await db.get<{ id: string; display_name: string; deactivated_at: string | null }>(
     `SELECT id, display_name, deactivated_at FROM app_user WHERE id = ?`,
     [actorId],
   );
@@ -38,7 +39,7 @@ export function resolveActor(db: SqliteDb, req: FastifyRequest): ActorContext {
     throw new ApiError(401, 'UNAUTHENTICATED', 'Unknown or deactivated synthetic actor');
   }
 
-  const membership = db.get<{
+  const membership = await db.get<{
     tenant_id: string;
     school_id: string;
     roles_json: string;
@@ -60,12 +61,29 @@ export function resolveActor(db: SqliteDb, req: FastifyRequest): ActorContext {
     actorId,
     tenantId: String(membership.tenant_id),
     schoolId: String(membership.school_id),
-    roles: JSON.parse(String(membership.roles_json)) as string[],
+    roles: parseRoles(membership.roles_json),
     displayName: String(user.display_name),
   };
 }
 
-export function requireIdempotencyKey(req: FastifyRequest): string {
+function parseRoles(raw: unknown): string[]  {
+  if (Array.isArray(raw)) return raw.map(String);
+  if (raw == null) return [];
+  const s = String(raw);
+  try {
+    const parsed = JSON.parse(s);
+    if (Array.isArray(parsed)) return parsed.map(String);
+  } catch {
+    /* PG text[] sometimes stringifies oddly */
+  }
+  // Postgres array literal: {a,b}
+  if (s.startsWith('{') && s.endsWith('}')) {
+    return s.slice(1, -1).split(',').map((x) => x.replace(/^"|"$/g, '').trim()).filter(Boolean);
+  }
+  return [];
+}
+
+export function requireIdempotencyKey(req: FastifyRequest): string  {
   const keyHeader = req.headers['idempotency-key'];
   const key = Array.isArray(keyHeader) ? keyHeader[0] : keyHeader;
   if (!key) {
@@ -74,7 +92,7 @@ export function requireIdempotencyKey(req: FastifyRequest): string {
   return key;
 }
 
-export function assertNoBayFields(body: unknown): void {
+export function assertNoBayFields(body: unknown): void  {
   if (!body || typeof body !== 'object') return;
   const o = body as Record<string, unknown>;
   if ('bayId' in o || 'pickupBay' in o || 'bayAssignment' in o) {

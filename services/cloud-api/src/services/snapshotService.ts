@@ -1,4 +1,4 @@
-import type { SqliteDb } from '../db/client.js';
+import type { DbClient } from '../db/client.js';
 import type { ActorContext } from '../auth/actor.js';
 import { getSessionScoped } from './sessionService.js';
 import { listVisits } from './visitService.js';
@@ -22,9 +22,9 @@ export type SessionSnapshot = {
     version: number;
     policyRevision: number;
   };
-  visits: ReturnType<typeof listVisits>;
-  batches: ReturnType<typeof listBatches>;
-  dismissals: ReturnType<typeof listDismissals>;
+  visits: Awaited<ReturnType<typeof listVisits>>;
+  batches: Awaited<ReturnType<typeof listBatches>>;
+  dismissals: Awaited<ReturnType<typeof listDismissals>>;
   /** ISO time when this aggregate was computed (use for staleness). */
   generatedAt: string;
   /** ISO wall clock at emit time (same as generatedAt on snapshot GET; may differ on ping). */
@@ -44,12 +44,12 @@ export type SessionSnapshot = {
  * - `recommendedStaleAfterMs` — stale-banner threshold relative to `generatedAt`
  * - `etag` — opaque version fingerprint; unchanged ⇒ no material change
  */
-export function getSessionSnapshot(
-  db: SqliteDb,
+export async function getSessionSnapshot(
+  db: DbClient,
   actor: ActorContext,
   sessionId: string,
-): SessionSnapshot {
-  const row = getSessionScoped(db, actor, sessionId);
+): Promise<SessionSnapshot>  {
+  const row = await getSessionScoped(db, actor, sessionId);
   const session = {
     sessionId: row.id,
     schoolId: row.school_id,
@@ -59,9 +59,9 @@ export function getSessionSnapshot(
     version: Number(row.version),
     policyRevision: Number(row.policy_revision),
   };
-  const visitList = listVisits(db, actor, sessionId);
-  const batchList = listBatches(db, actor, sessionId);
-  const dismissalList = listDismissals(db, actor, sessionId);
+  const visitList = await listVisits(db, actor, sessionId);
+  const batchList = await listBatches(db, actor, sessionId);
+  const dismissalList = await listDismissals(db, actor, sessionId);
 
   const versionParts = [
     `s:${session.sessionId}:${session.version}`,
@@ -90,7 +90,7 @@ export type SessionPingPayload = {
   recommendedStaleAfterMs: number;
 };
 
-export function buildPingPayload(etag: string): SessionPingPayload {
+export function buildPingPayload(etag: string): SessionPingPayload  {
   return {
     serverTime: new Date().toISOString(),
     etag,

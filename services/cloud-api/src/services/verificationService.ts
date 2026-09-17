@@ -1,5 +1,5 @@
 import { v4 as uuidv4 } from 'uuid';
-import type { SqliteDb } from '../db/client.js';
+import type { DbClient } from '../db/client.js';
 import type { ActorContext } from '../auth/actor.js';
 import { ApiError } from '../util/errors.js';
 import { getSessionScoped } from './sessionService.js';
@@ -10,8 +10,8 @@ import { getVisitScoped } from './visitService.js';
  * Does NOT implement RG-011 (delegation/QR consume protocol).
  * Plate/RFID observation is never treated as driver authorization.
  */
-export function recordDriverVerification(
-  db: SqliteDb,
+export async function recordDriverVerification(
+  db: DbClient,
   actor: ActorContext,
   visitId: string,
   body: {
@@ -22,8 +22,8 @@ export function recordDriverVerification(
     expectedVersion?: number;
   },
 ) {
-  const visit = getVisitScoped(db, actor, visitId);
-  const session = getSessionScoped(db, actor, String(visit.session_id));
+  const visit = await getVisitScoped(db, actor, visitId);
+  const session = await getSessionScoped(db, actor, String(visit.session_id));
 
   if (session.mode !== 'ENHANCED_SECURITY') {
     throw new ApiError(
@@ -57,7 +57,7 @@ export function recordDriverVerification(
   }
 
   const id = uuidv4();
-  db.run(
+  await db.run(
     `INSERT INTO driver_verification
       (id, visit_id, verifier_user_id, method, person_ref, authorization_revision)
      VALUES (?, ?, ?, ?, ?, ?)`,
@@ -71,7 +71,7 @@ export function recordDriverVerification(
     ],
   );
 
-  db.run(
+  await db.run(
     `INSERT INTO audit_event
       (id, tenant_id, school_id, actor_id, action, entity_type, entity_id, outcome, reason, state_version)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -102,9 +102,10 @@ export function recordDriverVerification(
   };
 }
 
-export function listVerificationsForVisit(db: SqliteDb, actor: ActorContext, visitId: string) {
-  getVisitScoped(db, actor, visitId);
-  return db.all<{
+export async function listVerificationsForVisit(
+  db: DbClient, actor: ActorContext, visitId: string) {
+  await getVisitScoped(db, actor, visitId);
+  const rows = await db.all<{
     id: string;
     visit_id: string;
     verifier_user_id: string;
@@ -112,15 +113,14 @@ export function listVerificationsForVisit(db: SqliteDb, actor: ActorContext, vis
     person_ref: string;
     authorization_revision: number;
     recorded_at: string;
-  }>(`SELECT * FROM driver_verification WHERE visit_id = ? ORDER BY recorded_at`, [visitId]).map(
-    (r) => ({
-      verificationId: String(r.id),
-      visitId: String(r.visit_id),
-      verifierUserId: String(r.verifier_user_id),
-      approvedMethod: String(r.method),
-      driverPersonId: String(r.person_ref),
-      authorizationRevision: Number(r.authorization_revision),
-      recordedAt: String(r.recorded_at),
-    }),
-  );
+  }>(`SELECT * FROM driver_verification WHERE visit_id = ? ORDER BY recorded_at`, [visitId]);
+  return rows.map((r) => ({
+    verificationId: String(r.id),
+    visitId: String(r.visit_id),
+    verifierUserId: String(r.verifier_user_id),
+    approvedMethod: String(r.method),
+    driverPersonId: String(r.person_ref),
+    authorizationRevision: Number(r.authorization_revision),
+    recordedAt: String(r.recorded_at),
+  }));
 }

@@ -5,7 +5,7 @@ import {
   type StudentDismissalState,
   type TransitionContext,
 } from '@rideguard/domain';
-import type { SqliteDb } from '../db/client.js';
+import type { DbClient } from '../db/client.js';
 import type { ActorContext } from '../auth/actor.js';
 import { ApiError } from '../util/errors.js';
 import { getSessionScoped } from './sessionService.js';
@@ -44,7 +44,7 @@ function buildCtx(
   expectedVersion: number,
   idempotencyKey: string,
   extra: Partial<TransitionContext>,
-): TransitionContext {
+): TransitionContext  {
   return {
     tenantId: actor.tenantId,
     schoolId: actor.schoolId,
@@ -58,12 +58,12 @@ function buildCtx(
   };
 }
 
-export function getDismissalScoped(
-  db: SqliteDb,
+export async function getDismissalScoped(
+  db: DbClient,
   actor: ActorContext,
   dismissalId: string,
-): DismissalRow {
-  const row = db.get<DismissalRow>(
+): Promise<DismissalRow>  {
+  const row = await db.get<DismissalRow>(
     `SELECT * FROM student_dismissal WHERE id = ? AND school_id = ? AND tenant_id = ?`,
     [dismissalId, actor.schoolId, actor.tenantId],
   );
@@ -73,8 +73,8 @@ export function getDismissalScoped(
   return row;
 }
 
-function applyTransition(
-  db: SqliteDb,
+async function applyTransition(
+  db: DbClient,
   actor: ActorContext,
   dismissalId: string,
   command:
@@ -88,10 +88,10 @@ function applyTransition(
   expectedVersion: number,
   idempotencyKey: string,
   extra: Partial<TransitionContext> = {},
-  afterOk?: (row: DismissalRow, nextVersion: number) => void,
+  afterOk?: (row: DismissalRow, nextVersion: number) => void | Promise<void>,
 ) {
-  const row = getDismissalScoped(db, actor, dismissalId);
-  const session = getSessionScoped(db, actor, String(row.session_id));
+  const row = await getDismissalScoped(db, actor, dismissalId);
+  const session = await getSessionScoped(db, actor, String(row.session_id));
   const mode = session.mode as OperatingMode;
 
   const result = transitionStudentDismissal(
@@ -126,35 +126,35 @@ function applyTransition(
     throw new ApiError(status, result.code, result.message);
   }
 
-  db.transaction(() => {
-    db.run(
+  await db.transaction(async () => {
+    await db.run(
       `UPDATE student_dismissal SET state = ?, version = ? WHERE id = ? AND school_id = ? AND version = ?`,
       [result.to, result.version, dismissalId, actor.schoolId, expectedVersion],
     );
-    if (afterOk) afterOk(row, result.version);
+    if (afterOk) await afterOk(row, result.version);
   });
 
-  return toDto(getDismissalScoped(db, actor, dismissalId));
+  return toDto(await getDismissalScoped(db, actor, dismissalId));
 }
 
-export function requestStaging(
-  db: SqliteDb,
+export async function requestStaging(
+  db: DbClient,
   actor: ActorContext,
   dismissalId: string,
   expectedVersion: number,
   idempotencyKey: string,
 ) {
-  return applyTransition(db, actor, dismissalId, 'request_staging', expectedVersion, idempotencyKey);
+  return await applyTransition(db, actor, dismissalId, 'request_staging', expectedVersion, idempotencyKey);
 }
 
-export function acknowledgeStaging(
-  db: SqliteDb,
+export async function acknowledgeStaging(
+  db: DbClient,
   actor: ActorContext,
   dismissalId: string,
   expectedVersion: number,
   idempotencyKey: string,
 ) {
-  return applyTransition(
+  return await applyTransition(
     db,
     actor,
     dismissalId,
@@ -164,18 +164,18 @@ export function acknowledgeStaging(
   );
 }
 
-export function markReady(
-  db: SqliteDb,
+export async function markReady(
+  db: DbClient,
   actor: ActorContext,
   dismissalId: string,
   expectedVersion: number,
   idempotencyKey: string,
 ) {
-  return applyTransition(db, actor, dismissalId, 'mark_ready', expectedVersion, idempotencyKey);
+  return await applyTransition(db, actor, dismissalId, 'mark_ready', expectedVersion, idempotencyKey);
 }
 
-export function authorizeRelease(
-  db: SqliteDb,
+export async function authorizeRelease(
+  db: DbClient,
   actor: ActorContext,
   dismissalId: string,
   body: {
@@ -185,14 +185,14 @@ export function authorizeRelease(
   },
   idempotencyKey: string,
 ) {
-  const row = getDismissalScoped(db, actor, dismissalId);
-  getVisitScoped(db, actor, body.visitId);
+  const row = await getDismissalScoped(db, actor, dismissalId);
+  await getVisitScoped(db, actor, body.visitId);
 
   if (row.visit_id && String(row.visit_id) !== body.visitId) {
     throw new ApiError(409, 'VISIT_MISMATCH', 'Dismissal is associated with a different visit');
   }
 
-  const session = getSessionScoped(db, actor, String(row.session_id));
+  const session = await getSessionScoped(db, actor, String(row.session_id));
   const mode = session.mode as OperatingMode;
 
   let driverVerified = false;
@@ -200,19 +200,19 @@ export function authorizeRelease(
 
   if (mode === 'ENHANCED_SECURITY') {
     if (body.verificationId) {
-      const ver = db.get<{ id: string }>(
+      const ver = await db.get<{ id: string }>(
         `SELECT id FROM driver_verification WHERE id = ? AND visit_id = ?`,
         [body.verificationId, body.visitId],
       );
       driverVerified = Boolean(ver);
     } else {
-      const any = db.get<{ id: string }>(
+      const any = await db.get<{ id: string }>(
         `SELECT id FROM driver_verification WHERE visit_id = ? LIMIT 1`,
         [body.visitId],
       );
       driverVerified = Boolean(any);
     }
-    const auth = db.get<{ id: string }>(
+    const auth = await db.get<{ id: string }>(
       `SELECT id FROM authorized_driver
        WHERE student_id = ? AND school_id = ? AND status = 'active' LIMIT 1`,
       [row.student_id, actor.schoolId],
@@ -222,7 +222,7 @@ export function authorizeRelease(
 
   const releaseCommitId = uuidv4();
 
-  return applyTransition(
+  return await applyTransition(
     db,
     actor,
     dismissalId,
@@ -234,8 +234,8 @@ export function authorizeRelease(
       driverVerified,
       authorizationValid,
     },
-    (current) => {
-      db.run(
+    async (current) => {
+      await db.run(
         `UPDATE student_dismissal SET visit_id = ?, release_commit_id = ? WHERE id = ?`,
         [body.visitId, releaseCommitId, current.id],
       );
@@ -243,14 +243,14 @@ export function authorizeRelease(
   );
 }
 
-export function confirmPhysicalHandoff(
-  db: SqliteDb,
+export async function confirmPhysicalHandoff(
+  db: DbClient,
   actor: ActorContext,
   dismissalId: string,
   body: { expectedVersion: number; releaseCommitId: string },
   idempotencyKey: string,
 ) {
-  const row = getDismissalScoped(db, actor, dismissalId);
+  const row = await getDismissalScoped(db, actor, dismissalId);
   if (!row.release_commit_id || String(row.release_commit_id) !== body.releaseCommitId) {
     throw new ApiError(
       409,
@@ -259,7 +259,7 @@ export function confirmPhysicalHandoff(
     );
   }
 
-  return applyTransition(
+  return await applyTransition(
     db,
     actor,
     dismissalId,
@@ -270,23 +270,24 @@ export function confirmPhysicalHandoff(
   );
 }
 
-export function listDismissals(db: SqliteDb, actor: ActorContext, sessionId: string) {
-  getSessionScoped(db, actor, sessionId);
-  const rows = db.all<DismissalRow>(
+export async function listDismissals(
+  db: DbClient, actor: ActorContext, sessionId: string) {
+  await getSessionScoped(db, actor, sessionId);
+  const rows = await db.all<DismissalRow>(
     `SELECT * FROM student_dismissal WHERE session_id = ? AND school_id = ?`,
     [sessionId, actor.schoolId],
   );
   return rows.map(toDto);
 }
 
-export function holdDismissal(
-  db: SqliteDb,
+export async function holdDismissal(
+  db: DbClient,
   actor: ActorContext,
   dismissalId: string,
   body: { expectedVersion: number; reason?: string },
   idempotencyKey: string,
 ) {
-  const dto = applyTransition(
+  const dto = await applyTransition(
     db,
     actor,
     dismissalId,
@@ -294,7 +295,7 @@ export function holdDismissal(
     body.expectedVersion,
     idempotencyKey,
   );
-  db.run(
+  await db.run(
     `INSERT INTO audit_event
       (id, tenant_id, school_id, actor_id, action, entity_type, entity_id, reason, state_version, outcome)
      VALUES (?, ?, ?, ?, 'hold_dismissal', 'student_dismissal', ?, ?, ?, 'success')`,
@@ -319,8 +320,8 @@ export function holdDismissal(
  * Retain: remove student from planned car pickup with an explicit safe disposition.
  * Uses domain dismiss_other → dismissed_other_method (not handed_over / collected).
  */
-export function retainDismissal(
-  db: SqliteDb,
+export async function retainDismissal(
+  db: DbClient,
   actor: ActorContext,
   dismissalId: string,
   body: {
@@ -349,7 +350,7 @@ export function retainDismissal(
     );
   }
 
-  const staff = db.get<{ id: string }>(
+  const staff = await db.get<{ id: string }>(
     `SELECT u.id AS id FROM app_user u
      JOIN membership m ON m.user_id = u.id
      WHERE u.id = ? AND m.school_id = ? AND m.deactivated_at IS NULL`,
@@ -363,7 +364,7 @@ export function retainDismissal(
     );
   }
 
-  const dto = applyTransition(
+  const dto = await applyTransition(
     db,
     actor,
     dismissalId,
@@ -373,7 +374,7 @@ export function retainDismissal(
   );
 
   const auditReason = `${body.reason} | disposition=${body.safeDisposition} | staff=${body.responsibleStaffId}`;
-  db.run(
+  await db.run(
     `INSERT INTO audit_event
       (id, tenant_id, school_id, actor_id, action, entity_type, entity_id, reason, state_version, outcome)
      VALUES (?, ?, ?, ?, 'retain_dismissal', 'student_dismissal', ?, ?, ?, 'success')`,

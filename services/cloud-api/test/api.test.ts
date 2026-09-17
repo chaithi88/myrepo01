@@ -1,12 +1,12 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { SqliteDb } from '../src/db/client.js';
+import { openCloudDb, type DbClient } from '../src/db/client.js';
 import { seedSyntheticFixture } from '../src/db/seed.js';
 import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import type { FastifyInstance } from 'fastify';
 
-let db: SqliteDb;
+let db: DbClient;
 let app: FastifyInstance;
 
 function headers(actorId: string, schoolId: string, idem?: string) {
@@ -33,7 +33,7 @@ async function inject(
 }
 
 before(async () => {
-  db = await SqliteDb.open({
+  db = await openCloudDb({
     filePath: null,
     seed: seedSyntheticFixture,
   });
@@ -43,14 +43,14 @@ before(async () => {
 
 after(async () => {
   await app.close();
-  db.close();
+  await db.close();
 });
 
 describe('cloud-api M1 persistence slice', () => {
   it('GET /health', async () => {
     const res = await app.inject({ method: 'GET', url: '/health' });
     assert.equal(res.statusCode, 200);
-    assert.equal(res.json().persistence, 'sqlite');
+    assert.equal(res.json().persistence, 'sqljs');
   });
 
   it('GET /v1/me returns membership for school scope', async () => {

@@ -1,6 +1,6 @@
 import { Readable } from 'node:stream';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import type { SqliteDb } from '../db/client.js';
+import type { DbClient } from '../db/client.js';
 import type { ActorContext } from '../auth/actor.js';
 import {
   RECOMMENDED_STALE_AFTER_MS,
@@ -11,13 +11,13 @@ import {
 export const DEFAULT_HEARTBEAT_MS = 15_000;
 export const DEFAULT_POLL_MS = 2_000;
 
-function clampInt(raw: unknown, fallback: number, min: number, max: number): number {
+function clampInt(raw: unknown, fallback: number, min: number, max: number): number  {
   const n = typeof raw === 'string' || typeof raw === 'number' ? Number(raw) : NaN;
   if (!Number.isFinite(n)) return fallback;
   return Math.min(max, Math.max(min, Math.floor(n)));
 }
 
-function formatSse(event: string, data: unknown): string {
+function formatSse(event: string, data: unknown): string  {
   return `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
 }
 
@@ -37,14 +37,14 @@ export type SessionEventsQuery = {
  * - `snapshot` — full poll aggregate + freshness fields (initial + on etag change)
  * - `ping` — heartbeat with serverTime + last etag (stalled-connection detection)
  */
-export function openSessionEventStream(
-  db: SqliteDb,
+export async function openSessionEventStream(
+  db: DbClient,
   actor: ActorContext,
   sessionId: string,
   query: SessionEventsQuery,
   req: FastifyRequest,
   reply: FastifyReply,
-): FastifyReply {
+): Promise<FastifyReply>  {
   const heartbeatMs = clampInt(query.heartbeatMs, DEFAULT_HEARTBEAT_MS, 50, 120_000);
   const pollMs = clampInt(query.pollMs, DEFAULT_POLL_MS, 50, 120_000);
   const maxDurationMs =
@@ -53,7 +53,7 @@ export function openSessionEventStream(
       : null;
 
   // Validate session exists / school scope before opening the stream body.
-  let snap = getSessionSnapshot(db, actor, sessionId);
+  let snap = await getSessionSnapshot(db, actor, sessionId);
   let lastEtag = snap.etag;
 
   const stream = new Readable({
@@ -98,15 +98,17 @@ export function openSessionEventStream(
 
   intervals.push(
     setInterval(() => {
-      try {
-        snap = getSessionSnapshot(db, actor, sessionId);
-        if (snap.etag !== lastEtag) {
-          lastEtag = snap.etag;
-          pushEvent('snapshot', snap);
+      void (async () => {
+        try {
+          snap = await getSessionSnapshot(db, actor, sessionId);
+          if (snap.etag !== lastEtag) {
+            lastEtag = snap.etag;
+            pushEvent('snapshot', snap);
+          }
+        } catch {
+          endStream();
         }
-      } catch {
-        endStream();
-      }
+      })();
     }, pollMs),
   );
 

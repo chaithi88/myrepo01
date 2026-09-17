@@ -2,23 +2,51 @@
 
 Local **M1** cloud API with real persistence for tenant/school/roster, dismissal sessions, vehicle visits, student dismissals, and batches.
 
-**Not production-ready.** Synthetic data only. Docker/Postgres are absent on the agent box; this service uses **sql.js (SQLite)** adapted from `database/schema.sql`.
+**Not production-ready.** Synthetic data only.
 
 ## Stack
 
 - Node 20+, TypeScript, **Fastify** (NestJS deferred per ADR-002 until dependency inventory)
-- Persistence: **sql.js** SQLite file (no native build toolchain required)
+- Persistence via **`DbClient`** adapters (W1-022):
+  - **sql.js** (default demo) — `database/sqlite/schema.sqlite.sql`
+  - **PGlite** (preferred in-workspace Postgres-compatible) — applies `database/schema.sql` + migrations via DevOps sql-prep patterns
+  - **pg** Pool (optional TCP) — when `CLOUD_DATABASE_URL=postgresql://...` is reachable
 - Domain transitions: `@rideguard/domain` (optimistic versioning + guards)
 - Auth (local): `Authorization: Bearer <app_user_id>` + required `X-School-Id`
 - Mutations require `Idempotency-Key`
 
-## Postgres migration path (L01 / ADR-003)
+## Database driver selection
 
-1. Keep `database/schema.sql` + `database/migrations/` as the **authoritative** PostgreSQL DDL.
-2. Local SQLite dialect lives in `database/sqlite/schema.sqlite.sql` (UUID→TEXT, timestamptz→TEXT, arrays/jsonb→TEXT JSON).
-3. When Docker/Postgres is available: point `CLOUD_DATABASE_URL` at Postgres, replace `src/db/client.ts` with a `pg` pool, and run `database/migrations/0001_m0_core.sql`.
-4. Service interfaces stay DB-agnostic enough to swap the client.
-5. Re-run concurrency/RLS suites against live Postgres — deferred under L01 (do not fabricate).
+| Variable | Values | Notes |
+|----------|--------|-------|
+| `CLOUD_DB_DRIVER` | `sqljs` (default) \| `pglite` \| `pg` | Explicit driver |
+| `CLOUD_DATABASE_URL` | `postgresql://...` or `pglite://rideguard_cloud` | Infers `pg` / `pglite` when driver unset |
+| `CLOUD_SQLITE_PATH` | file path | sql.js only |
+
+```bash
+# Demo (default)
+npm start -w @rideguard/cloud-api
+
+# PGlite against infra data dir (run infra migrate first)
+cd infra/pglite && npm run verify
+CLOUD_DB_DRIVER=pglite npm start -w @rideguard/cloud-api
+
+# TCP Postgres (Docker/GHA) — schema via ./infra/scripts/postgres-migrate-tcp.sh
+CLOUD_DB_DRIVER=pg CLOUD_DATABASE_URL=postgresql://rideguard:rideguard@localhost:5432/rideguard_cloud \
+  npm start -w @rideguard/cloud-api
+```
+
+### What PGlite proves vs TCP Postgres
+
+| Capability | PGlite | TCP Postgres (`pg`) |
+|------------|--------|---------------------|
+| Authoritative `database/schema.sql` dialect | Yes | Yes |
+| Seed / INV-01 / version CAS / school scope | Yes (see `test/pglite-store-w1-022.test.ts`) | Yes |
+| Single-process parallel await races | Yes (serialized on one connection) | Yes |
+| Multi-connection races / `FOR UPDATE` | **Not proven** | Required |
+| Stock Nest/`pg` TCP URL | No (in-process only) | Yes |
+
+sql.js remains the default demo adapter.
 
 ## Seed fixture (two schools)
 
@@ -41,7 +69,9 @@ npm start -w @rideguard/cloud-api
 |----------|---------|
 | `PORT` | `4000` |
 | `HOST` | `127.0.0.1` |
+| `CLOUD_DB_DRIVER` | `sqljs` |
 | `CLOUD_SQLITE_PATH` | `services/cloud-api/data/rideguard-local.sqlite` |
+| `CLOUD_DATABASE_URL` | (unset; use for `pg` / `pglite://` infer) |
 
 ## Tests
 
@@ -97,4 +127,4 @@ Clients may still poll `GET …/snapshot` if SSE is unavailable.
 - SSE live push available at `GET /v1/sessions/:sessionId/events`; polling snapshot remains supported
 - Batch `resume_forming` from `held` not yet exposed as HTTP (domain supports it)
 - Signal actuation off; offline edge authority out of scope for this cloud slice
-- True multi-connection Postgres race evidence deferred (L01)
+- True multi-connection Postgres / `FOR UPDATE` race evidence still requires TCP Postgres (PGlite single-connection limits; W1-022 documents residual)

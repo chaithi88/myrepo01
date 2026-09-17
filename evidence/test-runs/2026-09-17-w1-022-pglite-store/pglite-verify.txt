@@ -1,0 +1,46 @@
+
+> @rideguard/infra-pglite@0.0.1 verify
+> node start.mjs && node migrate.mjs && node health.mjs
+
+[start] rideguard_cloud: ready
+  dataDir: /workspace/rideguard-wt-backend2/infra/pglite/data/rideguard_cloud
+  version: PostgreSQL 18.3 (PGlite 0.5.8) on wasm32-unknown-emscripten, compiled by emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 3.1.74 (1092ec30a3fb1d46b1782ff1b4db5094d3d06ae5), 32-bit
+[start] rideguard_edge: ready
+  dataDir: /workspace/rideguard-wt-backend2/infra/pglite/data/rideguard_edge
+  version: PostgreSQL 18.3 (PGlite 0.5.8) on wasm32-unknown-emscripten, compiled by emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 3.1.74 (1092ec30a3fb1d46b1782ff1b4db5094d3d06ae5), 32-bit
+[start] marker written: /workspace/rideguard-wt-backend2/infra/pglite/data/.started
+[start] TCP placeholders (for real Postgres / GHA):
+  CLOUD_DATABASE_URL=postgresql://rideguard:rideguard@localhost:5432/rideguard_cloud
+  EDGE_DATABASE_URL=postgresql://rideguard:rideguard@localhost:5432/rideguard_edge
+[start] PGlite placeholders:
+  CLOUD_DATABASE_URL=pglite://rideguard_cloud
+  EDGE_DATABASE_URL=pglite://rideguard_edge
+[migrate:rideguard_cloud] skipped CREATE EXTENSION pgcrypto (gen_random_uuid is built-in)
+[migrate:rideguard_cloud] tables=36
+[migrate:rideguard_cloud] applied: database/schema.sql, ../../database/migrations/0002_w1_006_observation_metadata.sql
+[migrate:rideguard_cloud] smoke tenant: {
+  id: '11111111-1111-4111-8111-111111111101',
+  name: 'Synthetic Demo Tenant'
+}
+[migrate:rideguard_edge] skipped CREATE EXTENSION pgcrypto (gen_random_uuid is built-in)
+[migrate:rideguard_edge] tables=36
+[migrate:rideguard_edge] applied: database/schema.sql, ../../database/migrations/0002_w1_006_observation_metadata.sql
+[migrate:rideguard_edge] smoke tenant: {
+  id: '11111111-1111-4111-8111-111111111101',
+  name: 'Synthetic Demo Tenant'
+}
+[migrate] done
+[health] placeholders:
+  PGlite cloud: pglite://rideguard_cloud
+  PGlite edge:  pglite://rideguard_edge
+  TCP cloud:    postgresql://rideguard:rideguard@localhost:5432/rideguard_cloud
+  TCP edge:     postgresql://rideguard:rideguard@localhost:5432/rideguard_edge
+[health] OK rideguard_cloud
+  version: PostgreSQL 18.3 (PGlite 0.5.8) on wasm32-unknown-emscripten, compiled by emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 3.1.74 (1092ec30a3fb1d46b1782ff1b4db5094d3d06ae5), 32-bit
+  public_tables: 36
+  tenant_rows: 1
+[health] OK rideguard_edge
+  version: PostgreSQL 18.3 (PGlite 0.5.8) on wasm32-unknown-emscripten, compiled by emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 3.1.74 (1092ec30a3fb1d46b1782ff1b4db5094d3d06ae5), 32-bit
+  public_tables: 36
+  tenant_rows: 1
+[health] PASSED

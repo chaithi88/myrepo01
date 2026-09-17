@@ -1,6 +1,6 @@
 import { v4 as uuidv4 } from 'uuid';
 import type { OperatingMode } from '@rideguard/domain';
-import type { SqliteDb } from '../db/client.js';
+import type { DbClient } from '../db/client.js';
 import type { ActorContext } from '../auth/actor.js';
 import { ApiError } from '../util/errors.js';
 
@@ -27,16 +27,17 @@ function toSessionDto(row: SessionRow) {
   };
 }
 
-export function listSessions(db: SqliteDb, actor: ActorContext) {
-  const rows = db.all<SessionRow>(
+export async function listSessions(
+  db: DbClient, actor: ActorContext) {
+  const rows = await db.all<SessionRow>(
     `SELECT * FROM dismissal_session WHERE school_id = ? AND tenant_id = ? ORDER BY school_date DESC, created_at DESC`,
     [actor.schoolId, actor.tenantId],
   );
   return rows.map(toSessionDto);
 }
 
-export function createSession(
-  db: SqliteDb,
+export async function createSession(
+  db: DbClient,
   actor: ActorContext,
   body: {
     schoolId: string;
@@ -52,7 +53,7 @@ export function createSession(
     throw new ApiError(400, 'INVALID_MODE', 'mode must be STANDARD or ENHANCED_SECURITY');
   }
 
-  const school = db.get<{ id: string; policy_revision: number }>(
+  const school = await db.get<{ id: string; policy_revision: number }>(
     `SELECT id, policy_revision FROM school WHERE id = ? AND tenant_id = ?`,
     [actor.schoolId, actor.tenantId],
   );
@@ -61,21 +62,21 @@ export function createSession(
   }
 
   const id = uuidv4();
-  db.transaction(() => {
-    db.run(
+  await db.transaction(async () => {
+    await db.run(
       `INSERT INTO dismissal_session
         (id, tenant_id, school_id, school_date, mode, policy_revision, status, version)
        VALUES (?, ?, ?, ?, ?, ?, 'draft', 1)`,
       [id, actor.tenantId, actor.schoolId, body.schoolDate, body.mode, body.policyRevision],
     );
     // Default lane for M1 slice
-    db.run(`INSERT INTO lane (id, school_id, session_id, capacity) VALUES (?, ?, ?, ?)`, [
+    await db.run(`INSERT INTO lane (id, school_id, session_id, capacity) VALUES (?, ?, ?, ?)`, [
       'lane-1',
       actor.schoolId,
       id,
       6,
     ]);
-    db.run(
+    await db.run(
       `INSERT INTO audit_event
         (id, tenant_id, school_id, actor_id, action, entity_type, entity_id, outcome, state_version)
        VALUES (?, ?, ?, ?, 'create_session', 'dismissal_session', ?, 'success', 1)`,
@@ -83,20 +84,20 @@ export function createSession(
     );
   });
 
-  const row = db.get<SessionRow>(`SELECT * FROM dismissal_session WHERE id = ? AND school_id = ?`, [
+  const row = (await db.get<SessionRow>(`SELECT * FROM dismissal_session WHERE id = ? AND school_id = ?`, [
     id,
     actor.schoolId,
-  ])!;
+  ]))!;
   return toSessionDto(row);
 }
 
-export function startSession(
-  db: SqliteDb,
+export async function startSession(
+  db: DbClient,
   actor: ActorContext,
   sessionId: string,
   expectedVersion: number,
 ) {
-  const row = db.get<SessionRow>(
+  const row = await db.get<SessionRow>(
     `SELECT * FROM dismissal_session WHERE id = ? AND school_id = ? AND tenant_id = ?`,
     [sessionId, actor.schoolId, actor.tenantId],
   );
@@ -115,17 +116,18 @@ export function startSession(
   }
 
   const nextVersion = Number(row.version) + 1;
-  db.run(
+  await db.run(
     `UPDATE dismissal_session SET status = 'active', version = ? WHERE id = ? AND school_id = ? AND version = ?`,
     [nextVersion, sessionId, actor.schoolId, expectedVersion],
   );
 
-  const updated = db.get<SessionRow>(`SELECT * FROM dismissal_session WHERE id = ?`, [sessionId])!;
+  const updated = (await db.get<SessionRow>(`SELECT * FROM dismissal_session WHERE id = ?`, [sessionId]))!;
   return toSessionDto(updated);
 }
 
-export function getSessionScoped(db: SqliteDb, actor: ActorContext, sessionId: string): SessionRow {
-  const row = db.get<SessionRow>(
+export async function getSessionScoped(
+  db: DbClient, actor: ActorContext, sessionId: string): Promise<SessionRow>  {
+  const row = await db.get<SessionRow>(
     `SELECT * FROM dismissal_session WHERE id = ? AND school_id = ? AND tenant_id = ?`,
     [sessionId, actor.schoolId, actor.tenantId],
   );
