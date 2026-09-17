@@ -23,6 +23,7 @@ Owners use roster names from `docs/source-package/agents/ROSTER.json`.
 | TASK-W1-003 | RG-007 (simulators only) | **RG Edge** | `services/edge`, `packages/device-adapters`, `tests/device-fixtures` | Soft: domain types from M0; full workflow host waits on W1-001 | Simulated RFID/LPR/loop adapters emit normalized observations; duplicate-safe fixture tests; labeled **simulated** | `evidence/handoffs/TASK-W1-003.md` — **integrated on main** (device-adapters 15/15) |
 
 | TASK-W1-004 | Design follow-on | **RG Design** | `docs/design/screens/` | W1-002 | Enhanced verification + delegate QR state matrices (docs-first) | `evidence/handoffs/TASK-W1-004.md` — **integrated on main @ aa183cd** |
+| TASK-W1-005 | Design follow-on | **RG Design** | `docs/design/screens/` | W1-002 | ParentView Today state matrix (docs-first) | `evidence/handoffs/TASK-W1-005.md` — **integrated** |
 
 Integrator: **RG Coordinator**. Wave-1 implementation trio was W1-001..003; W1-004 is Design follow-on (docs-only). D02: stay local (user skipped remote-owner prompt).
 
