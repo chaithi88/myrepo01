@@ -2,7 +2,7 @@
 
 Task ID and requirement IDs: **TASK-P2-005 / RG-012** (PRD-003/006/010; specs/05+09+12; design `delegate-qr.md`; SEC-014/015)
 Author and reviewer: RG Parent (implementer); reviewer: RG QA / RG Coordinator / RG Security
-Repository branch and commit: `task/P2-005-delegate-web` — see tip hash after commit (`git rev-parse HEAD`)
+Repository branch and commit: `task/P2-005-delegate-web` — implementation `6ca601ef48fd7c388c59efea45e13e0ea94e19b3`; branch tip is HEAD after handoff stamps (`git rev-parse HEAD`)
 Specification and contract revisions read: ADR-010; `delegate-qr.md`; `parent-create-delegation.md`; OpenAPI `/delegations*` + `/qr-presentations/validate`; cloud-api P2-004 routes; `parent-delegate-threat-slice.md` SEC-014/015; parent-web Next patterns
 
 ## What is implemented
