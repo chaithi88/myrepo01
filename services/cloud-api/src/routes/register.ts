@@ -1,0 +1,470 @@
+import type { FastifyInstance } from 'fastify';
+import type { SqliteDb } from '../db/client.js';
+import {
+  assertNoBayFields,
+  requireIdempotencyKey,
+  resolveActor,
+} from '../auth/actor.js';
+import { ApiError, errorBody } from '../util/errors.js';
+import { beginIdempotent, completeIdempotent } from '../services/idempotency.js';
+import * as sessions from '../services/sessionService.js';
+import * as visits from '../services/visitService.js';
+import * as dismissals from '../services/dismissalService.js';
+import * as batches from '../services/batchService.js';
+import type { OperatingMode } from '@rideguard/domain';
+
+function requestId(req: { id: string }): string {
+  return req.id;
+}
+
+export async function registerRoutes(app: FastifyInstance, db: SqliteDb): Promise<void> {
+  app.setErrorHandler((err, req, reply) => {
+    if (err instanceof ApiError) {
+      return reply
+        .status(err.statusCode)
+        .send(errorBody(err.code, err.message, requestId(req)));
+    }
+    req.log.error(err);
+    return reply
+      .status(500)
+      .send(errorBody('INTERNAL', 'Unexpected server error', requestId(req)));
+  });
+
+  app.get('/health', async () => ({ ok: true, service: 'cloud-api', persistence: 'sqlite' }));
+
+  app.get('/v1/me', async (req) => {
+    const actor = resolveActor(db, req);
+    return {
+      actorId: actor.actorId,
+      displayName: actor.displayName,
+      memberships: [{ schoolId: actor.schoolId, roles: actor.roles, tenantId: actor.tenantId }],
+    };
+  });
+
+  app.get('/v1/sessions', async (req) => {
+    const actor = resolveActor(db, req);
+    return { sessions: sessions.listSessions(db, actor) };
+  });
+
+  app.post<{ Body: {
+    schoolId: string;
+    schoolDate: string;
+    mode: OperatingMode;
+    policyRevision: number;
+  } }>('/v1/sessions', async (req, reply) => {
+    const actor = resolveActor(db, req);
+    assertNoBayFields(req.body);
+    const key = requireIdempotencyKey(req);
+    const route = 'POST /v1/sessions';
+    const target = actor.schoolId;
+    const replay = beginIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+    });
+    if (replay) return reply.status(replay.status).send(replay.body);
+
+    const body = sessions.createSession(db, actor, req.body);
+    completeIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+      status: 201,
+      body,
+    });
+    return reply.status(201).send(body);
+  });
+
+  app.post<{
+    Params: { sessionId: string };
+    Body: { expectedVersion: number };
+  }>('/v1/sessions/:sessionId/start', async (req, reply) => {
+    const actor = resolveActor(db, req);
+    const key = requireIdempotencyKey(req);
+    const route = 'POST /v1/sessions/:sessionId/start';
+    const target = req.params.sessionId;
+    const replay = beginIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+    });
+    if (replay) return reply.status(replay.status).send(replay.body);
+
+    const body = sessions.startSession(db, actor, req.params.sessionId, req.body.expectedVersion);
+    completeIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+      status: 200,
+      body,
+    });
+    return body;
+  });
+
+  app.post<{
+    Body: {
+      sessionId: string;
+      deviceId: string;
+      deviceSequence: number;
+      observedAt: string;
+      laneId: string;
+      observationType: string;
+      credentialRef?: string | null;
+      plateNormalized?: string | null;
+    };
+  }>('/v1/observations', async (req, reply) => {
+    const actor = resolveActor(db, req);
+    assertNoBayFields(req.body);
+    requireIdempotencyKey(req);
+    const body = visits.ingestObservation(db, actor, req.body);
+    return reply.status(202).send(body);
+  });
+
+  app.post<{
+    Body: {
+      sessionId: string;
+      laneId: string;
+      vehicleId?: string | null;
+      studentIds: string[];
+      queueImmediately?: boolean;
+    };
+  }>('/v1/visits', async (req, reply) => {
+    const actor = resolveActor(db, req);
+    assertNoBayFields(req.body);
+    const key = requireIdempotencyKey(req);
+    const route = 'POST /v1/visits';
+    const target = `${req.body.sessionId}:${key}`;
+    const replay = beginIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+    });
+    if (replay) return reply.status(replay.status).send(replay.body);
+
+    const body = visits.createAndQueueVisit(db, actor, req.body, key);
+    completeIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+      status: 201,
+      body,
+    });
+    return reply.status(201).send(body);
+  });
+
+  app.get<{ Querystring: { sessionId: string } }>('/v1/visits', async (req) => {
+    const actor = resolveActor(db, req);
+    if (!req.query.sessionId) {
+      throw new ApiError(400, 'SESSION_REQUIRED', 'sessionId query param required');
+    }
+    return { visits: visits.listVisits(db, actor, req.query.sessionId) };
+  });
+
+  app.post<{
+    Params: { visitId: string };
+    Body: { expectedVersion: number; selectedVehicleId?: string | null; unknown?: boolean };
+  }>('/v1/visits/:visitId/resolve', async (req, reply) => {
+    const actor = resolveActor(db, req);
+    const key = requireIdempotencyKey(req);
+    const route = 'POST /v1/visits/:visitId/resolve';
+    const target = req.params.visitId;
+    const replay = beginIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+    });
+    if (replay) return reply.status(replay.status).send(replay.body);
+
+    const body = visits.resolveVisit(db, actor, req.params.visitId, req.body, key);
+    completeIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+      status: 200,
+      body,
+    });
+    return body;
+  });
+
+  app.post<{
+    Body: { sessionId: string; laneId: string; visitIds: string[] };
+  }>('/v1/batches', async (req, reply) => {
+    const actor = resolveActor(db, req);
+    assertNoBayFields(req.body);
+    const key = requireIdempotencyKey(req);
+    const route = 'POST /v1/batches';
+    const target = req.body.sessionId;
+    const replay = beginIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+    });
+    if (replay) return reply.status(replay.status).send(replay.body);
+
+    const body = batches.createBatch(db, actor, req.body);
+    completeIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+      status: 201,
+      body,
+    });
+    return reply.status(201).send(body);
+  });
+
+  app.post<{
+    Params: { batchId: string };
+    Body: { expectedVersion: number; physicalOrderConfirmed: boolean };
+  }>('/v1/batches/:batchId/lock', async (req, reply) => {
+    const actor = resolveActor(db, req);
+    const key = requireIdempotencyKey(req);
+    const route = 'POST /v1/batches/:batchId/lock';
+    const target = req.params.batchId;
+    const replay = beginIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+    });
+    if (replay) return reply.status(replay.status).send(replay.body);
+
+    const body = batches.lockBatch(db, actor, req.params.batchId, req.body, key);
+    completeIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+      status: 200,
+      body,
+    });
+    return body;
+  });
+
+  app.post<{
+    Params: { batchId: string };
+    Body: { expectedVersion: number; studentIds: string[] };
+  }>('/v1/batches/:batchId/stage', async (req, reply) => {
+    const actor = resolveActor(db, req);
+    const key = requireIdempotencyKey(req);
+    const route = 'POST /v1/batches/:batchId/stage';
+    const target = req.params.batchId;
+    const replay = beginIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+    });
+    if (replay) return reply.status(replay.status).send(replay.body);
+
+    const body = batches.stageBatch(db, actor, req.params.batchId, req.body, key);
+    completeIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+      status: 200,
+      body,
+    });
+    return body;
+  });
+
+  app.post<{
+    Params: { batchId: string };
+    Body: { expectedVersion: number; staffMovementConfirmation: boolean };
+  }>('/v1/batches/:batchId/authorize-exit', async (req, reply) => {
+    const actor = resolveActor(db, req);
+    const key = requireIdempotencyKey(req);
+    const route = 'POST /v1/batches/:batchId/authorize-exit';
+    const target = req.params.batchId;
+    const replay = beginIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+    });
+    if (replay) return reply.status(replay.status).send(replay.body);
+
+    const body = batches.authorizeBatchExit(db, actor, req.params.batchId, req.body, key);
+    completeIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+      status: 200,
+      body,
+    });
+    return body;
+  });
+
+  app.get<{ Querystring: { sessionId: string } }>('/v1/dismissals', async (req) => {
+    const actor = resolveActor(db, req);
+    if (!req.query.sessionId) {
+      throw new ApiError(400, 'SESSION_REQUIRED', 'sessionId query param required');
+    }
+    return { dismissals: dismissals.listDismissals(db, actor, req.query.sessionId) };
+  });
+
+  app.post<{
+    Params: { dismissalId: string };
+    Body: { expectedVersion: number };
+  }>('/v1/dismissals/:dismissalId/acknowledge-staging', async (req, reply) => {
+    const actor = resolveActor(db, req);
+    const key = requireIdempotencyKey(req);
+    const route = 'POST /v1/dismissals/:dismissalId/acknowledge-staging';
+    const target = req.params.dismissalId;
+    const replay = beginIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+    });
+    if (replay) return reply.status(replay.status).send(replay.body);
+
+    const body = dismissals.acknowledgeStaging(
+      db,
+      actor,
+      req.params.dismissalId,
+      req.body.expectedVersion,
+      key,
+    );
+    completeIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+      status: 200,
+      body,
+    });
+    return body;
+  });
+
+  app.post<{
+    Params: { dismissalId: string };
+    Body: { expectedVersion: number };
+  }>('/v1/dismissals/:dismissalId/ready', async (req, reply) => {
+    const actor = resolveActor(db, req);
+    const key = requireIdempotencyKey(req);
+    const route = 'POST /v1/dismissals/:dismissalId/ready';
+    const target = req.params.dismissalId;
+    const replay = beginIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+    });
+    if (replay) return reply.status(replay.status).send(replay.body);
+
+    const body = dismissals.markReady(
+      db,
+      actor,
+      req.params.dismissalId,
+      req.body.expectedVersion,
+      key,
+    );
+    completeIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+      status: 200,
+      body,
+    });
+    return body;
+  });
+
+  app.post<{
+    Params: { dismissalId: string };
+    Body: { expectedVersion: number; visitId: string; verificationId?: string | null };
+  }>('/v1/dismissals/:dismissalId/handoff', async (req, reply) => {
+    const actor = resolveActor(db, req);
+    const key = requireIdempotencyKey(req);
+    const route = 'POST /v1/dismissals/:dismissalId/handoff';
+    const target = req.params.dismissalId;
+    const replay = beginIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+    });
+    if (replay) return reply.status(replay.status).send(replay.body);
+
+    const body = dismissals.authorizeRelease(db, actor, req.params.dismissalId, req.body, key);
+    completeIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+      status: 200,
+      body,
+    });
+    return body;
+  });
+
+  app.post<{
+    Params: { dismissalId: string };
+    Body: { expectedVersion: number; releaseCommitId: string };
+  }>('/v1/dismissals/:dismissalId/confirm-physical-handoff', async (req, reply) => {
+    const actor = resolveActor(db, req);
+    const key = requireIdempotencyKey(req);
+    const route = 'POST /v1/dismissals/:dismissalId/confirm-physical-handoff';
+    const target = req.params.dismissalId;
+    const replay = beginIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+    });
+    if (replay) return reply.status(replay.status).send(replay.body);
+
+    const body = dismissals.confirmPhysicalHandoff(
+      db,
+      actor,
+      req.params.dismissalId,
+      req.body,
+      key,
+    );
+    completeIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+      status: 200,
+      body,
+    });
+    return body;
+  });
+}

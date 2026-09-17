@@ -1,43 +1,50 @@
 # Daily engineering status
 
-Date and repository revision: **2026-09-17 CT** — main at `78fa722` (W1-002 integrated). Local `/workspace/rideguard`, no remote.
+Date and repository revision: **2026-09-17 CT** — local `/workspace/rideguard` on `main` after W1-001..004 integrations. **No remotes** (D02 stays local).
 
-Current milestone and release gate: **M0 → M1 wave 1** / gate **G0** partial. Not G1.
+Current milestone and release gate: **M1 vertical slice in progress** / **G0→G1** (not G1 complete). Not production-ready.
 
 Completed requirement IDs and evidence:
-- PRD-001..010 captured in `docs/product/REQUIREMENTS_TRACEABILITY.md`
-- INV-02, INV-04, INV-05, INV-06, INV-07, INV-09, INV-10 exercised in `tests/state-machine/` (`npm test` → 17/17)
-- **TASK-W1-004**: Enhanced verification + delegate QR state matrices (docs-first) integrated @ `aa183cd`
-- **RG-007 / TASK-W1-003**: simulated RFID/LPR/loop adapters + fixtures; `npm run test -w @rideguard/device-adapters` → **15/15**; handoff `evidence/handoffs/TASK-W1-003.md`
-- **RG-005 / TASK-W1-002**: temporary `@rideguard/ui` tokens + RCC Live / Teacher staging / handoff state matrices; `npm run test -w @rideguard/ui` → **8/8**; handoff `evidence/handoffs/TASK-W1-002.md`; integrated to main
-- ADR set, schema, OpenAPI, role matrix, access inventory (Docker/psql still absent)
+- PRD-001..010 in `docs/product/REQUIREMENTS_TRACEABILITY.md`
+- Domain INV tests: `npm run test -w @rideguard/domain` → **17/17**
+- **RG-006 / TASK-W1-001**: Fastify + sql.js SQLite cloud-api; `npm test -w @rideguard/cloud-api` → **11/11**; handoff `evidence/handoffs/TASK-W1-001.md`
+- **RG-005 / TASK-W1-002**: UI tokens 8/8; integrated
+- **RG-007 / TASK-W1-003**: device-adapters 15/15 simulated; integrated
+- **TASK-W1-004**: Enhanced verification + delegate QR matrices; integrated
 
 Active tasks and owners:
-- TASK-W1-001 RG Backend — in progress (SQLite/local Fastify path; L01)
-- TASK-W1-002 RG Design — **done / integrated**
-- TASK-W1-003 RG Edge — **done (simulated)** / integrated; Nest host & RCC streams wait on Backend
+- TASK-W1-001 / RG-006 — **implemented locally / integrating to main**
+- TASK-W1-002 / RG-005 — **done**
+- TASK-W1-003 / RG-007 simulators — **done (simulated)**; Nest host / durable store / RCC streams next
+- TASK-W1-004 — **done**; Design starting ParentView Today (TASK-W1-005)
 
 Failed tests and unresolved risks:
-- Domain + UI token suites green
-- Integration/DB tests blocked without Docker/Postgres (L01)
-- D02 remote ownership unresolved; D03 logo temporary; D07 Enhanced offline freshness unresolved
+- Domain, UI, device-adapters, cloud-api suites green on this box
+- Postgres MVCC/RLS concurrency **not proven** (sql.js interim; L01)
+- Synthetic bearer auth (no OIDC); no SSE yet
+- D02 remote ownership deferred (stay local); D03 logo temporary; D07 offline freshness open
 - RG-003 threat model still partial
 
 Decisions needed with proposed defaults:
-- D02 remote/cloud owner before any push
-- L01 Postgres without Docker (SQLite alternative accepted for W1-001)
-- D03 authoritative logo when available
+- L01 Postgres when Docker/server available; SQLite documented interim
+- L03 NestJS deferred — Fastify used for M1 API
+- D03 logo when available
 
 Actual integrations versus simulations:
-- Devices/SMS/SIS/cloud: **not connected**
-- Design tokens: **implemented** (temporary brand)
-- Domain: **unit-tested**; HTTP persistence: **in progress**
+- Persistence: **sql.js SQLite (local)**, not Postgres
+- Auth: **synthetic bearer user id**, not OIDC
+- Edge adapters: **simulated**
+- Devices/SMS/SIS/signal actuation: **not connected**
+- Domain logic: **wired to HTTP + SQLite**
 
 Usage or cost status if available:
-- No paid cloud resources created
+- No paid cloud resources; npm public installs only
 
 Next runnable demonstration:
-- `cd /workspace/rideguard && npm test` (domain)
-- `cd /workspace/rideguard && npm run test -w @rideguard/ui` (tokens)
-- M1 API demo still pending W1-001/W1-003
-
+```bash
+cd /workspace/rideguard
+npm install
+npm run build -w @rideguard/domain
+npm test -w @rideguard/domain && npm test -w @rideguard/cloud-api && npm run test -w @rideguard/device-adapters && npm run test -w @rideguard/ui
+npm start -w @rideguard/cloud-api   # http://127.0.0.1:4000
+```
