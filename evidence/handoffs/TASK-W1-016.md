@@ -2,7 +2,7 @@
 
 Task ID and requirement IDs: **TASK-W1-016 / RG-010 follow-on** (G1 evidence expansion; INV-01, INV-03, INV-07, INV-09, INV-10, INV-12; PRD-002/004/006; catalog T08 + hold/retain/snapshot; reconnect expansions)
 Author and reviewer: RG QA (implementer); reviewer: RG Coordinator
-Repository branch and commit: `task/W1-016-qa-expanded-g1` — tip stamped on commit
+Repository branch and commit: `task/W1-016-qa-expanded-g1` — implementation `0b81ab43a65bbf6d49831203593d352db2854001`; tip after stamp
 Specification and contract revisions read: AGENTS.md; docs/source-package/agents/12_QA.md; specs 13 + 01/03/05; handoffs TASK-W1-010 / TASK-W1-012 / TASK-W1-015; cloud-api `rcc-gaps-w1-012.test.ts` patterns; Oakridge `ids.ts`
 
 ## What is implemented
