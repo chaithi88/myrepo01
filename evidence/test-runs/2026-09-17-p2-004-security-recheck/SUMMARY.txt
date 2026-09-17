@@ -1,0 +1,34 @@
+TASK-P2-004 / RG-011 / SEC-002 — independent Security re-check (RG Security)
+Date: 2026-09-17 15:00 CDT (America/Chicago)
+Worktree: /workspace/rideguard-wt-security-sec002
+Branch: task/P2-004-security-sec002-recheck @ 88295ba (pre-recheck tip)
+Reviewed commits: merge 8379711 / impl 1c03f3c
+
+Commands (independent re-run):
+  npm install
+  npm run build -w @rideguard/domain
+  npm run build -w @rideguard/device-adapters
+  npm test
+  npm run typecheck -w @rideguard/cloud-api
+  node --import tsx --test tests/security/*.test.ts
+  node --import tsx --test services/cloud-api/test/authorization-protocol-p2-004.test.ts
+  node --import tsx --test tests/state-machine/releaseCommit.test.ts
+
+Results:
+  domain build: PASS
+  device-adapters build: PASS
+  npm test: PASS
+    - @rideguard/domain: 24 pass / 0 fail
+    - @rideguard/device-adapters: 19 pass / 0 fail
+    - @rideguard/cloud-api: 66 pass / 0 fail (10 P2-004 authorization-protocol cases)
+  cloud-api typecheck: PASS
+  Security AB fixtures (tests/security/attack-fixtures.test.ts): 17 pass / 0 fail (AB-01..04 + INV-06)
+  Focused cloud-api P2-004: 10 pass / 0 fail
+  Domain releaseCommit decisions: 4 pass / 0 fail
+
+Decision: CLOSE SEC-002 (Enhanced reserve→commit→consume protocol evidenced on synthetic fixture)
+Residuals (documented, not keep-open blockers for SEC-002 protocol gap):
+  - Multi-connection Postgres SELECT FOR UPDATE not used; CAS+tx re-read fail-closed on sql.js/PGlite sequential races only
+  - Client/event UX must surface already_committed + staffAlertRecommended (Parent/Teacher/RCC)
+  - SEC-014 presentation mint/claim leakage remains open (P2-005)
+NOT claimed: G1 / live-school / production / Enhanced-live

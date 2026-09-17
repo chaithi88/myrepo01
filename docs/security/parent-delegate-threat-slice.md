@@ -6,7 +6,7 @@
 **Requirement IDs:** INV-02, INV-03, INV-04, INV-11; PRD-003, PRD-007; related SEC-002 / SEC-003 / SEC-005  
 **Classification:** **specified** + **simulated** unit fixtures (relationship isolation / token opacity). **Not** G1 / Enhanced live / production-approved. No FERPA/COPPA certification claimed.
 
-This slice deepens TB-R4 (guardian/delegate channel) and guardian relationship authz. It does **not** close SEC-002. SEC-002 (QR reservation→cloud commit→consume / RG-011) remains **open** until Backend TASK-P2-004 / RG-011 provides implementation evidence.
+This slice deepens TB-R4 (guardian/delegate channel) and guardian relationship authz. SEC-002 (QR reservation→cloud commit→consume / RG-011) was **closed** 2026-09-17 on P2-004 Security re-check (synthetic). This slice still does **not** close **SEC-014** (presentation mint/claim leakage).
 
 ---
 
@@ -33,7 +33,7 @@ This slice deepens TB-R4 (guardian/delegate channel) and guardian relationship a
 | TB-PD2 Parent session | Authenticated parent-web / parent-mobile token store | XSS, stolen device, session fixation, CSRF on cookie sessions |
 | TB-PD3 Claim link | Opaque expiring SMS/deep-link claim token | Forwarded SMS, shared device history, referer/analytics leakage |
 | TB-PD4 Presentation QR | Short-lived rotating presentation token (server-minted) | Screenshot, screen share, SW cache, second device replay |
-| TB-PD5 Staff validation channel | Enhanced verifier / pickup staff scan → cloud validate | Mis-taking validation as consumption or as driver identity (SEC-002 still open) |
+| TB-PD5 Staff validation channel | Enhanced verifier / pickup staff scan → cloud validate | Mis-taking validation as consumption or as driver identity (validate≠consume enforced; SEC-014 mint residual) |
 
 ---
 
@@ -93,7 +93,7 @@ This slice deepens TB-R4 (guardian/delegate channel) and guardian relationship a
 | Impact | Wrong adult presents valid-looking QR; wrongful Enhanced release **if** consume protocol weak |
 | Spec control | ~60s TTL + rolling renew; validation ≠ consumption; forwarded QR ≠ driver identity; screenshot-after-expiry must not remain scannable (specs/05, 09; delegate-qr.md) |
 | Required enforcement | Server rotates presentation; old hash invalid; consume only via cloud commit (RG-011); staff UI must not imply identity from QR alone |
-| **SEC-002** | Remains **open** — reservation→commit→consume not implemented; local UUID `releaseCommitId` without grant lock |
+| **SEC-002** | **Closed** 2026-09-17 — reserve→commit→consume on cloud-api; residuals FOR UPDATE / staff-alert UX / SEC-014 |
 | Finding | **SEC-014** (presentation leakage) + **SEC-002** (consume protocol) |
 | Owner | Backend P2-004 / RG-011; Parent P2-005; Teacher Enhanced verifier |
 
@@ -183,7 +183,7 @@ Cloud API / E2E parent stack cases remain **not-run** until P2-001/002/004/005 l
 
 ## Residual risks (honest)
 
-1. **SEC-002 open** — even perfect parent QR UX cannot fail-closed on consume races until RG-011.  
+1. **SEC-002 closed** (synthetic) — consume races fail-closed at cloud commit; **SEC-014** mint/claim + client staff-alert UX still open before Enhanced-live.  
 2. SMS channel compromise / SIM swap — residual for school policy + rate limits.  
 3. Human verifier social pressure treating forwarded QR as identity.  
 4. School admin single-approver linking — dual control TBD.  
@@ -195,7 +195,7 @@ Cloud API / E2E parent stack cases remain **not-run** until P2-001/002/004/005 l
 
 | Owner | Task | Needs from this slice |
 |-------|------|------------------------|
-| RG Backend | P2-002 / P2-004 (RG-011) | Relationship enforcement + consume protocol; keep SEC-002 open until evidence |
+| RG Backend | P2-002 / P2-004 (RG-011) | Relationship enforcement + consume protocol (SEC-002 closed); harden FOR UPDATE before multi-connection production claims |
 | RG Parent | P2-001 / P2-005 | Onboarding, Today, create/revoke, delegate-web states per delegate-qr.md + PD-T4..T8 |
 | RG QA | P2-008 | Negative E2E: cross-family, revoked grant, forwarded QR, screenshot-after-expiry |
 | RG Security | Follow-up | Re-check when APIs exist; do not close SEC-002 without P2-004 evidence |

@@ -17,11 +17,11 @@
 
 | ID | Abuse class | Primary assertions | Fixture / API target | Status W1-020 |
 |----|-------------|--------------------|----------------------|---------------|
-| AB-01 | QR/auth **replay** | Second consume denied; idempotent replay returns same commit; validation≠consume | `tests/security/attack-fixtures.test.ts`; future `POST /v1/qr-presentations/validate` + handoff commit | Fixtures **executed** (protocol model + domain) |
-| AB-02 | **Scope confusion** (cross-school) | Wrong school/session/day → WRONG_SCOPE / CROSS_SCHOOL_DENIED | Protocol fixture + existing cloud-api cross-school tests | Fixtures **executed**; API cross-school exists (Backend) |
-| AB-03 | **Role escalation** | Classroom/guardian/device cannot handoff, verify, or consume | Protocol fixture role matrix | Fixtures **executed** (model); **API role gates missing** (SEC-001) |
-| AB-04 | **Stale authorization** | Revoked/expired/old revision/stale version/stale epoch denied | Domain + protocol fixtures | Fixtures **executed** |
-| AB-05 | Duplicate consumption race | Parallel commits → one winner | Domain INV-02; RG-011 concurrency TBD | Partial |
+| AB-01 | QR/auth **replay** | Second consume denied; idempotent replay returns same commit; validation≠consume | `tests/security/attack-fixtures.test.ts`; `POST /v1/qr-presentations/validate` + reserve/commit | Model **executed**; API **executed** (P2-004 Security re-check 2026-09-17) |
+| AB-02 | **Scope confusion** (cross-school) | Wrong school/session/day → WRONG_SCOPE / CROSS_SCHOOL_DENIED | Protocol fixture + cloud-api P2-004 cross-school | Model + API **executed** |
+| AB-03 | **Role escalation** | Classroom/guardian/device cannot handoff, verify, or consume | Protocol fixture + cloud-api ROLE_DENIED on reserve/commit | Model + API **executed** (SEC-001 closed; P2-004 gates) |
+| AB-04 | **Stale authorization** | Revoked/expired/old revision/stale version/stale epoch denied | Domain + protocol + cloud-api P2-004 | Model + API **executed** |
+| AB-05 | Duplicate consumption race | Parallel commits → one winner | Domain INV-02; cloud CAS+tx re-read; sequential P2-004 suite | Partial — multi-connection `FOR UPDATE` residual |
 | AB-06 | Wrong school QR token | Grant.school ≠ session.school | Protocol fixture | Executed (model) |
 | AB-07 | QR token leakage | Responses/logs must not echo reusable secret; analytics scrub | Code review checklist | Review note only — not automated here |
 
@@ -55,7 +55,7 @@ Record outcomes in the task handoff. **A test not executed is not passed.**
 
 ## Parent / delegate negative tests (P2-007)
 
-**Scope addendum:** Relationship isolation, invitation abuse, claim/presentation opacity — **specified** + **simulated** fixtures. Full Parent stack / live SMS **not-run**. SEC-002 consume protocol still **open** (do not mark Enhanced delegated pickup release-ready from these tests alone).
+**Scope addendum:** Relationship isolation, invitation abuse, claim/presentation opacity — **specified** + **simulated** fixtures. Full Parent stack / live SMS **not-run**. SEC-002 consume protocol **closed** on P2-004 Security re-check (synthetic); **SEC-014** mint/claim and client staff-alert UX remain open — do not mark Enhanced-live / G1 from Parent fixtures alone.
 
 | ID | Abuse class | Primary assertions | Target | Status P2-007 |
 |----|-------------|--------------------|--------|---------------|
@@ -67,7 +67,7 @@ Record outcomes in the task handoff. **A test not executed is not passed.**
 | AB-PD-06 | Presentation rotate / replay | Old presentation hash invalid after renew | same | **executed** (model) |
 | AB-PD-07 | Revoked grant present | `GRANT_REVOKED` — no presentation | same | **executed** (model) |
 | AB-PD-08 | Self-link without review | `LINK_REVIEW_REQUIRED` | same | **executed** (model) |
-| AB-PD-09 | Token replay at consume | Second consume denied | Existing AB-01 + future API | Model only; **API not-run** (SEC-002 open) |
+| AB-PD-09 | Token replay at consume | Second consume denied | Existing AB-01 + P2-004 API suite | Model + API **executed** (SEC-002 closed); presentation mint still **SEC-014** |
 | AB-PD-10 | Forwarded QR ≠ identity | Staff validate must not imply driver identity | Design review / Teacher Enhanced | **not-run** (needs P2-004/013) |
 | AB-PD-11 | Referer / SW / analytics | No token in Referer; no SW cache; no analytics scripts | delegate-web checklist | **not-run** (app scaffold) |
 | AB-PD-12 | CSRF on delegation mutate | Cookie session without CSRF → deny | parent-web | **not-run** (SEC-016) |
