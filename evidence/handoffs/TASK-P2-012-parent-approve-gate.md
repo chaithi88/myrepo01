@@ -2,7 +2,7 @@
 
 Task ID and requirement IDs: **TASK-P2-012** / **SEC-014** residual — Parent/delegate-web approve-before-mint client order (PD-T4)
 Author and reviewer: RG Parent (implementer); reviewer: RG Security (SEC-014 re-check) / RG Coordinator
-Repository branch and commit: `task/P2-012-parent-approve-before-mint` — tip = `git rev-parse HEAD` on this branch (parent main `ff7335b` / `ff7335b` — Backend P2-012 integrated)
+Repository branch and commit: `task/P2-012-parent-approve-before-mint` — tip `984c8c606b49046fe18c77345430b555e3c8d0fd` (parent main `ff7335b` — Backend P2-012 integrated)
 Specification and contract revisions read: `evidence/handoffs/TASK-P2-012.md` (Backend possession gate + rate-limit); SEC-014; P2-011 live mint handoff
 
 ## What is implemented
