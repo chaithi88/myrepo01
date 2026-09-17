@@ -1,6 +1,6 @@
 # Daily engineering status
 
-Date and repository revision: **2026-09-17 CT** — local `/workspace/rideguard` tip `961ab2e` (W1-024 + SEC-007 re-check). **No remotes** (D02 stay local).
+Date and repository revision: **2026-09-17 CT** — local `/workspace/rideguard` tip `b875e10` (W1-024 + SEC-007 re-check). **No remotes** (D02 stay local).
 
 Current milestone and release gate: **M1 Standard vertical slice** / **G0→G1** (not G1 complete). Not production-ready.
 
@@ -11,7 +11,7 @@ Current milestone and release gate: **M1 Standard vertical slice** / **G0→G1**
 
 ## Active
 - **TASK-W1-023** Backend SEC-001 role-gate hardening — assigned on `task/W1-023-backend-sec001-role-gates`.
-- **TASK-W1-025** Teacher SEC-006 next/postcss remediation — assigned on `task/W1-025-teacher-sec006-postcss` (worktree `/workspace/rideguard-wt-teacher3`). Advisory severity stays high; findings-only until Security re-check.
+- **TASK-W1-025** Teacher SEC-006 — **integrated @ b875e10** (next 16.3.5 / postcss 8.5.23). npm audit 0 vulns on main; SEC-006 open until Security re-check.
 - **TASK-W1-022** Backend PGlite/pg DbClient — **integrated** (sql.js default; PGlite/pg optional). Residual: multi-connection FOR UPDATE / RLS need TCP Postgres.
 - **SEC-007** closed on main (Security re-check `82eddb2`).
 
