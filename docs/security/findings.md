@@ -4,21 +4,21 @@
 **Reviewer:** RG Security  
 **Rule:** Do **not** downgrade high severity without remediation evidence. Unresolved high-impact authorization / isolation / physical-control defects **block** release evidence language.
 
-Severity counts (open): **critical 0 · high 5 · medium 1 · low 2 · info 1**  
-Closed since W1-020: **SEC-007** (vitest — W1-024), **SEC-006** (next/postcss — W1-025)
+Severity counts (open): **critical 0 · high 4 · medium 1 · low 2 · info 1**  
+Closed since W1-020: **SEC-001** (role gates — W1-023), **SEC-007** (vitest — W1-024), **SEC-006** (next/postcss — W1-025)
 
 ---
 
-## SEC-001 — Missing systematic API role enforcement
+## SEC-001 — Missing systematic API role enforcement — CLOSED
 
 | Field | Value |
 |-------|-------|
-| Severity | **high** |
-| Reproduction | Authenticate as any member of school (e.g. seed user with roles). `resolveActor` returns `roles` but route handlers in `services/cloud-api/src/routes/register.ts` do not call a `requireRole` (or equivalent) before session/visit/dismissal/verification mutations. Membership proves school presence, not operation permission. |
-| Impact | Role escalation: classroom-equivalent membership could invoke pickup/RCC/Enhanced verifier operations if such a user is seeded or mis-assigned — **authorization confused with authentication+tenancy**. |
-| Owner | RG Backend |
-| Remediation evidence required | Per-route role checks aligned to `access-matrix.csv` / specs/18; negative API tests for each denial; Security re-review |
-| Status | **open — blocks live-school release evidence** |
+| Severity | Was **high**. **Not downgraded** while open; closed on remediation evidence |
+| Reproduction | Was: Authenticate as any school member; `resolveActor` returned `roles` but session/visit/dismissal/verification mutations lacked `requireRole`. Membership proved school presence, not operation permission. |
+| Impact | Was: Role escalation — classroom-equivalent membership could invoke pickup/RCC/Enhanced verifier operations (**authorization confused with authentication+tenancy**). |
+| Owner | RG Backend (remediation TASK-W1-023); independent re-check RG Security |
+| Remediation evidence | Independent Security re-check 2026-09-17 on `task/W1-023-security-sec001-recheck` against integrated tip `719bef4` / merge `895dd0f` / impl `f294a9c`: `requireRole` after `resolveActor` on all session/visit/batch/dismissal/verification mutations; role sets aligned to access-matrix; independent `npm test` → domain 20 + device-adapters 19 + cloud-api 43 (9 ROLE_DENIED cases) pass; cloud-api typecheck PASS. Artifacts: `docs/security/evidence/w1-023-recheck/`, `evidence/test-runs/2026-09-17-w1-023-security-recheck/`, handoff `evidence/handoffs/TASK-W1-023-security-recheck.md` |
+| Status | **closed** — per-route role gates on cited mutation classes evidenced on synthetic fixture. Residual: observation ingest still membership-only (device_adapter unused); SSE/export/jobs → SEC-008; Bearer=user-id → SEC-003. **Not** G1/live-school |
 
 ## SEC-002 — QR reservation → cloud commit → releaseCommitId protocol unimplemented
 

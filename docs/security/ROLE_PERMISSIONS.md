@@ -48,7 +48,7 @@ Modes: **STANDARD** | **ENHANCED_SECURITY** only. Classroom vs pickup is a **rol
 
 ## Review
 
-RG Security owns negative test cases (RG-003). This matrix is **specified** for M0, not yet API-enforced end-to-end.
+RG Security owns negative test cases (RG-003). Session/visit/batch/dismissal/verification **mutations** are API role-gated as of W1-023 (SEC-001 closed). Reads, observation ingest, jobs/exports/websockets, and OIDC remain incomplete relative to full M0 matrix.
 
 ---
 
@@ -56,6 +56,12 @@ RG Security owns negative test cases (RG-003). This matrix is **specified** for 
 
 - Machine-readable matrix: `docs/security/access-matrix.csv` (roles × actions × scope; **UI-only vs API-enforced/partial**).
 - Full threat model: `docs/security/threat-model.md` (runtime vs build-time sections).
-- Enforcement reality check: cloud-api currently enforces **school membership** via `X-School-Id` + Bearer actor id, and some resource school filters. **Per-operation role gates are incomplete** — treat matrix rows marked `partial-API` / `specified-not-built` as **not** release-ready. See finding SEC-001.
+- Enforcement reality check (updated W1-023 / 2026-09-17 Security re-check): cloud-api enforces **school membership** via `X-School-Id` + Bearer actor id, **and** `requireRole` on session/visit/batch/dismissal/verification mutations (SEC-001 **closed**). Rows still marked `specified-not-built` / observation ingest without device_adapter gate / SSE-export-job scope (SEC-008) / Bearer=user-id (SEC-003) remain **not** release-ready.
 - QR validation/consumption remains **specified** pending RG-011; validation ≠ consumption remains mandatory.
 - Bots on the shared agent computer are shared-credential peers (build-time), not runtime principals.
+
+## W1-023 / SEC-001 close (2026-09-17)
+
+- Independent Security re-check: `evidence/handoffs/TASK-W1-023-security-recheck.md`
+- Evidence: `docs/security/evidence/w1-023-recheck/`, `evidence/test-runs/2026-09-17-w1-023-security-recheck/`
+- Synthetic only; no G1 / live-school claim.
