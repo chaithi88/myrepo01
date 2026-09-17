@@ -2,7 +2,7 @@
 
 Task ID and requirement IDs: **TASK-W1-006 / RG-006 follow-on + Edge ingest wiring (RG-007 consumer) + Enhanced verification write (PRD-003 path for M1)** — INV-04/05 exercised; **RG-011 not expanded**
 Author and reviewer: RG Backend (implementer); reviewer: RG Coordinator
-Repository branch and commit: `task/W1-006-backend-observations-enhanced-write` — implementation `fb7763d3cb19b823c56729ef27f91eef6e730959`
+Repository branch and commit: `task/W1-006-backend-observations-enhanced-write` — implementation `f3aea456d0875c456b12e83b2c71cc30be26c418`
 Specification and contract revisions read: `packages/contracts/commands/observation.schema.json`, OpenAPI `/observations` + `/visits/{visitId}/driver-verifications`, Edge `NormalizedObservation` (`packages/device-adapters/src/types.ts`), fixtures under `tests/device-fixtures/`, `database/schema.sql`, W1-001 handoff
 
 ## What is implemented
