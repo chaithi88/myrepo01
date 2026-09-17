@@ -2,7 +2,7 @@
 
 Task ID and requirement IDs: **TASK-P2-012** / **SEC-014** residuals — public claims rate-limit + possession-before-mint (PD-T4)
 Author and reviewer: RG Backend (implementer); reviewer: RG Security (SEC-014 re-check) / RG Coordinator / RG Parent (approve-before-mint client order)
-Repository branch and commit: `task/P2-012-backend-claims-rate-limit` — implementation commit = `git rev-parse HEAD` on this branch (parent main tip `5f427c90e05c64385d0455e0c434d9ab85d325c3`)
+Repository branch and commit: `task/P2-012-backend-claims-rate-limit` — implementation `68a57706c370a354046cdb4f2f320ec76fb26a31` (rebased on main tip `d935fb38dc46c92e1b94e4b64031cbb250124508`)
 Specification and contract revisions read: `docs/security/findings/SEC-014.md`; `evidence/handoffs/TASK-P2-010-security-recheck.md`; PD-T4; P2-010 claim routes; Parent P2-011 live mint (already integrated on main)
 
 ## What is implemented
