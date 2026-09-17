@@ -79,6 +79,14 @@ describe('P2-010 / SEC-014 claim resolve + mint/renew', () => {
   it('mints presentation (mockMint:false); renew invalidates prior; validate old fails', async () => {
     const claim = IDS.claimTokenJordanLive;
 
+    // P2-012: mint requires prior approve-access (may already be set by earlier test).
+    const approve = await app.inject({
+      method: 'POST',
+      url: `/v1/claims/${encodeURIComponent(claim)}/approve-access`,
+    });
+    assert.equal(approve.statusCode, 200, approve.body);
+    assert.equal(approve.json().accessApproved, true);
+
     const mint = await app.inject({
       method: 'POST',
       url: `/v1/claims/${encodeURIComponent(claim)}/presentations`,
@@ -159,6 +167,39 @@ describe('P2-010 / SEC-014 claim resolve + mint/renew', () => {
     assert.equal(Number(hashHit?.c ?? 0), 1);
   });
 
+
+  it('mint without approve-access → 403 ACCESS_NOT_APPROVED', async () => {
+    await db.run(`UPDATE delegation_claim SET access_approved_at = NULL WHERE id = ?`, [
+      IDS.claimJordanLive,
+    ]);
+    try {
+      const res = await app.inject({
+        method: 'POST',
+        url: `/v1/claims/${encodeURIComponent(IDS.claimTokenJordanLive)}/presentations`,
+        headers: { 'content-type': 'application/json' },
+        payload: {},
+      });
+      assert.equal(res.statusCode, 403, res.body);
+      const body = res.json() as { code: string };
+      assert.equal(body.code, 'ACCESS_NOT_APPROVED');
+
+      const renew = await app.inject({
+        method: 'POST',
+        url: `/v1/claims/${encodeURIComponent(IDS.claimTokenJordanLive)}/presentations/renew`,
+        headers: { 'content-type': 'application/json' },
+        payload: {},
+      });
+      assert.equal(renew.statusCode, 403, renew.body);
+      assert.equal(renew.json().code, 'ACCESS_NOT_APPROVED');
+    } finally {
+      // Restore approve so later suite cases (and shared fixture) remain mintable.
+      await app.inject({
+        method: 'POST',
+        url: `/v1/claims/${encodeURIComponent(IDS.claimTokenJordanLive)}/approve-access`,
+      });
+    }
+  });
+
   it('unknown claim → invalid', async () => {
     const res = await app.inject({
       method: 'GET',
@@ -174,6 +215,11 @@ describe('P2-010 / SEC-014 claim resolve + mint/renew', () => {
       IDS.delegationJordanActive,
     ]);
     try {
+      // Ensure possession gate is satisfied so we exercise revoked outcome (not 403).
+      await app.inject({
+        method: 'POST',
+        url: `/v1/claims/${encodeURIComponent(IDS.claimTokenJordanLive)}/approve-access`,
+      });
       const res = await app.inject({
         method: 'POST',
         url: `/v1/claims/${encodeURIComponent(IDS.claimTokenJordanLive)}/presentations`,
@@ -199,6 +245,10 @@ describe('P2-010 / SEC-014 claim resolve + mint/renew', () => {
       ['consumed', commitId, IDS.delegationJordanActive],
     );
     try {
+      await app.inject({
+        method: 'POST',
+        url: `/v1/claims/${encodeURIComponent(IDS.claimTokenJordanLive)}/approve-access`,
+      });
       const res = await app.inject({
         method: 'POST',
         url: `/v1/claims/${encodeURIComponent(IDS.claimTokenJordanLive)}/presentations`,

@@ -292,6 +292,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DelegatePassSnapshot'
+        '429':
+          description: RATE_LIMITED (Retry-After)
   /claims/{claimToken}/approve-access:
     post:
       operationId: approveClaimAccess
@@ -310,12 +312,16 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DelegatePassSnapshot'
+        '429':
+          description: RATE_LIMITED (Retry-After)
   /claims/{claimToken}/presentations:
     post:
       operationId: mintClaimPresentation
       summary: Mint short-TTL QR presentation (invalidates prior opaques)
       description: |
-        Eligible grants only. Stores hash of opaque token. mockMint always false.
+        Eligible grants only. Requires prior POST .../approve-access (P2-012 / PD-T4).
+        Without approve → 403 ACCESS_NOT_APPROVED. Rate-limited (429 RATE_LIMITED).
+        Stores hash of opaque token. mockMint always false.
         Renew also available at .../presentations/renew.
       tags: [Delegate]
       security: []
@@ -337,10 +343,16 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DelegatePassSnapshot'
+        '403':
+          description: ACCESS_NOT_APPROVED — approve-access required before mint
+        '429':
+          description: RATE_LIMITED — claim hash and/or client IP budget exhausted (Retry-After)
   /claims/{claimToken}/presentations/renew:
     post:
       operationId: renewClaimPresentation
       summary: Renew presentation; prior opaque cannot validate
+      description: |
+        Requires prior approve-access. Rate-limited like other public claim routes.
       tags: [Delegate]
       security: []
       parameters:
@@ -361,6 +373,10 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DelegatePassSnapshot'
+        '403':
+          description: ACCESS_NOT_APPROVED
+        '429':
+          description: RATE_LIMITED (Retry-After)
 
   /parent/today:
     get:

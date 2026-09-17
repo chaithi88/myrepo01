@@ -23,6 +23,7 @@ import {
   VISIT_RESOLVE_ROLES,
 } from '../auth/roles.js';
 import { ApiError, errorBody } from '../util/errors.js';
+import { claimsRateLimiter } from '../util/claimsRateLimit.js';
 import { beginIdempotent, completeIdempotent } from '../services/idempotency.js';
 import * as sessions from '../services/sessionService.js';
 import * as visits from '../services/visitService.js';
@@ -44,6 +45,11 @@ function requestId(req: { id: string }): string {
 export async function registerRoutes(app: FastifyInstance, db: DbClient): Promise<void> {
   app.setErrorHandler((err, req, reply) => {
     if (err instanceof ApiError) {
+      if (err.headers) {
+        for (const [k, v] of Object.entries(err.headers)) {
+          void reply.header(k, v);
+        }
+      }
       return reply
         .status(err.statusCode)
         .send(errorBody(err.code, err.message, requestId(req)));
@@ -1107,10 +1113,24 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
 
   // ----- P2-010 / SEC-014: public claim resolve + presentation mint/renew (no staff Bearer) -----
   // Claim token in path is the credential. Do not put student PII in URLs. Hash-only storage.
+  // P2-012: rate-limit by claimToken hash + client IP; mint/renew require approve-access.
+
+  function enforceClaimsRateLimit(req: { ip: string; params: { claimToken: string } }): void {
+    const decision = claimsRateLimiter.check(req.params.claimToken, req.ip);
+    if (!decision.ok) {
+      throw new ApiError(
+        429,
+        'RATE_LIMITED',
+        `Too many requests for this claim route (limited by ${decision.limitedBy}); retry later`,
+        { 'Retry-After': String(decision.retryAfterSec) },
+      );
+    }
+  }
 
   app.get<{ Params: { claimToken: string } }>(
     '/v1/claims/:claimToken',
     async (req) => {
+      enforceClaimsRateLimit(req);
       // Public / lightly gated: possession of opaque claim token only.
       return claimPresentation.resolveClaim(db, req.params.claimToken);
     },
@@ -1119,6 +1139,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
   app.post<{ Params: { claimToken: string } }>(
     '/v1/claims/:claimToken/approve-access',
     async (req) => {
+      enforceClaimsRateLimit(req);
       return claimPresentation.approveAccess(db, req.params.claimToken);
     },
   );
@@ -1127,6 +1148,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     Params: { claimToken: string };
     Body: { previousOpaque?: string | null };
   }>('/v1/claims/:claimToken/presentations', async (req) => {
+    enforceClaimsRateLimit(req);
     const previous =
       req.body && typeof req.body === 'object'
         ? (req.body as { previousOpaque?: string | null }).previousOpaque
@@ -1142,6 +1164,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     Params: { claimToken: string };
     Body: { previousOpaque?: string | null };
   }>('/v1/claims/:claimToken/presentations/renew', async (req) => {
+    enforceClaimsRateLimit(req);
     const previous =
       req.body && typeof req.body === 'object'
         ? (req.body as { previousOpaque?: string | null }).previousOpaque

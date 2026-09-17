@@ -100,22 +100,27 @@ OpenAPI: additive `/delegations/{id}/reserve-release` and `/commit-consumption` 
 
 
 
-## Delegate claim / presentation mint (TASK-P2-010 / SEC-014)
+## Delegate claim / presentation mint (TASK-P2-010 / P2-012 / SEC-014)
 
-Public (possession-of-claim-token) HTTP for Parent `delegate-web` to replace SYNTHETIC mock mint.
+Public (possession-of-claim-token) HTTP for Parent `delegate-web` live claim/mint.
 
 | Method | Path | Auth | Notes |
 |--------|------|------|-------|
 | GET | `/v1/claims/:claimToken` | public (opaque claim) | Resolve snapshot; `presentation` always null |
-| POST | `/v1/claims/:claimToken/approve-access` | public | Possession step; minimized `childLabel` |
-| POST | `/v1/claims/:claimToken/presentations` | public | Mint short-TTL QR; `mockMint:false`; hash stored |
-| POST | `/v1/claims/:claimToken/presentations/renew` | public | Rotate; prior opaque fails validate |
+| POST | `/v1/claims/:claimToken/approve-access` | public | Possession step; sets `access_approved_at`; minimized `childLabel` |
+| POST | `/v1/claims/:claimToken/presentations` | public | Mint short-TTL QR; **requires prior approve-access**; `mockMint:false` |
+| POST | `/v1/claims/:claimToken/presentations/renew` | public | Rotate when already approved; prior opaque fails validate |
 | POST | `/v1/qr-presentations/validate` | `enhanced_verifier` \| `pickup_staff` | Unchanged; validate ≠ consume |
 
 - Seed claim plaintext: `synth-claim-jordan` (hash only in DB) → Oakridge Jordan active grant.
 - Presentation TTL: `PRESENTATION_TTL_MS` (default 60000).
+- **Possession gate (P2-012 / PD-T4):** mint and renew without `access_approved_at` → **403** `ACCESS_NOT_APPROVED`.
+- **Rate limit (P2-012):** in-process limiter on all four public claim routes.
+  - Keys: `claim:{sha256(claimToken)}` and `ip:{request.ip}` (both enforced).
+  - Over limit → **429** `RATE_LIMITED` + `Retry-After` seconds.
+  - Env: `CLAIMS_RATE_LIMIT_WINDOW_MS` (default `60000`), `CLAIMS_RATE_LIMIT_MAX_PER_CLAIM` (default `30`), `CLAIMS_RATE_LIMIT_MAX_PER_IP` (default `90`), `CLAIMS_RATE_LIMIT_DISABLED=1` (debug bypass only).
 - Client must not put claim/presentation secrets in analytics / SW cache (Backend documents; Parent enforces UI).
-- **No G1. No live SMS.** Security re-check required before closing SEC-014.
+- **No G1. No live SMS.** SEC-014 remains open until Security re-check (Parent leakage / AB-PD-11 + these Backend controls).
 
 
 ## Run
@@ -134,6 +139,10 @@ npm start -w @rideguard/cloud-api
 | `CLOUD_DB_DRIVER` | `sqljs` |
 | `CLOUD_SQLITE_PATH` | `services/cloud-api/data/rideguard-local.sqlite` |
 | `CLOUD_DATABASE_URL` | (unset; use for `pg` / `pglite://` infer) |
+| `PRESENTATION_TTL_MS` | `60000` |
+| `CLAIMS_RATE_LIMIT_WINDOW_MS` | `60000` |
+| `CLAIMS_RATE_LIMIT_MAX_PER_CLAIM` | `30` |
+| `CLAIMS_RATE_LIMIT_MAX_PER_IP` | `90` |
 
 ## Tests
 
