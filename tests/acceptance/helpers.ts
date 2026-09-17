@@ -32,11 +32,13 @@ export function headers(
   schoolId: string,
   idem?: string,
   sessionId?: string,
+  extra?: Record<string, string>,
 ): Record<string, string> {
   const h: Record<string, string> = {
     authorization: `Bearer ${actorId}`,
     'x-school-id': schoolId,
     'content-type': 'application/json',
+    ...extra,
   };
   if (idem) h['idempotency-key'] = idem;
   if (sessionId) h['x-session-id'] = sessionId;
@@ -53,12 +55,13 @@ export async function inject(
     idem?: string;
     sessionId?: string;
     body?: unknown;
+    extraHeaders?: Record<string, string>;
   },
 ) {
   return app.inject({
     method,
     url,
-    headers: headers(opts.actorId, opts.schoolId, opts.idem, opts.sessionId),
+    headers: headers(opts.actorId, opts.schoolId, opts.idem, opts.sessionId, opts.extraHeaders),
     payload: opts.body as object | undefined,
   });
 }
@@ -94,4 +97,55 @@ export async function startStandardSession(
     throw new Error(`session start failed: ${start.statusCode} ${start.body}`);
   }
   return sessionId;
+}
+
+/** Create a queued visit then a locked batch (SIMULATED Oakridge). */
+export async function queueVisitAndLockBatch(
+  app: FastifyInstance,
+  sessionId: string,
+  studentIds: string[],
+  idemPrefix: string,
+): Promise<{ visitId: string; batchId: string; batchVersion: number }> {
+  const visitRes = await inject(app, 'POST', '/v1/visits', {
+    actorId: IDS.userOakRcc,
+    schoolId: IDS.schoolOak,
+    idem: `${idemPrefix}-visit`,
+    body: {
+      sessionId,
+      laneId: 'lane-1',
+      vehicleId: IDS.vehicleOak,
+      studentIds,
+      queueImmediately: true,
+    },
+  });
+  if (visitRes.statusCode !== 201) {
+    throw new Error(`visit create failed: ${visitRes.statusCode} ${visitRes.body}`);
+  }
+  const visitId = visitRes.json().visitId as string;
+
+  const batchRes = await inject(app, 'POST', '/v1/batches', {
+    actorId: IDS.userOakRcc,
+    schoolId: IDS.schoolOak,
+    idem: `${idemPrefix}-batch`,
+    body: { sessionId, laneId: 'lane-1', visitIds: [visitId] },
+  });
+  if (batchRes.statusCode !== 201) {
+    throw new Error(`batch create failed: ${batchRes.statusCode} ${batchRes.body}`);
+  }
+  const batch = batchRes.json() as { batchId: string; version: number };
+
+  const lock = await inject(app, 'POST', `/v1/batches/${batch.batchId}/lock`, {
+    actorId: IDS.userOakRcc,
+    schoolId: IDS.schoolOak,
+    idem: `${idemPrefix}-lock`,
+    body: { expectedVersion: batch.version, physicalOrderConfirmed: true },
+  });
+  if (lock.statusCode !== 200) {
+    throw new Error(`batch lock failed: ${lock.statusCode} ${lock.body}`);
+  }
+  return {
+    visitId,
+    batchId: batch.batchId,
+    batchVersion: Number(lock.json().version),
+  };
 }
