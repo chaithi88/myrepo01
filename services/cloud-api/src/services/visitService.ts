@@ -22,6 +22,45 @@ export interface VisitRow {
   version: number;
 }
 
+/** Edge NormalizedObservation + cloud session binding (SIMULATED ingest). */
+export interface ObservationIngestBody {
+  sessionId?: string;
+  deviceId: string;
+  deviceSequence: number;
+  observedAt: string;
+  receivedAt?: string;
+  laneId: string;
+  observationType: string;
+  credentialRef?: string | null;
+  plateNormalized?: string | null;
+  plateJurisdiction?: string | null;
+  quality?: number | null;
+  evidencePointer?: string | null;
+  simulationMode?: boolean;
+  loopOccupied?: boolean;
+  rawPayload?: unknown;
+}
+
+export interface ObservationReceipt {
+  receiptId: string;
+  duplicate: boolean;
+  visitId: string | null;
+  associationConflict: boolean;
+  autoAuthorize: false;
+  simulationMode: true;
+  matchedVehicleId: string | null;
+  label: 'SIMULATED';
+}
+
+const CONFLICT_WINDOW_MS = 5000;
+const OPEN_VISIT_STATES = new Set([
+  'detected',
+  'needs_resolution',
+  'queued',
+  'assigned_to_batch',
+  'loading',
+]);
+
 function toVisitDto(db: SqliteDb, row: VisitRow) {
   const students = db.all<{ student_id: string }>(
     `SELECT student_id FROM visit_student WHERE visit_id = ?`,
@@ -62,88 +101,374 @@ function ctx(
   };
 }
 
-/** Ingest observation; may create a detected visit when plate/credential matches. Idempotent on device sequence. */
+function resolveSessionId(body: ObservationIngestBody, headerSessionId?: string | null): string {
+  const sessionId = body.sessionId ?? headerSessionId ?? null;
+  if (!sessionId) {
+    throw new ApiError(
+      400,
+      'SESSION_REQUIRED',
+      'sessionId is required in body or X-Session-Id header (Edge host must supply school-scoped session)',
+    );
+  }
+  return sessionId;
+}
+
+function assertObservationShape(body: ObservationIngestBody): void {
+  if (!body.deviceId || typeof body.deviceId !== 'string') {
+    throw new ApiError(400, 'INVALID_OBSERVATION', 'deviceId is required');
+  }
+  if (body.deviceSequence === undefined || body.deviceSequence === null || Number.isNaN(Number(body.deviceSequence))) {
+    throw new ApiError(400, 'INVALID_OBSERVATION', 'deviceSequence is required');
+  }
+  if (!body.observedAt) {
+    throw new ApiError(400, 'INVALID_OBSERVATION', 'observedAt is required');
+  }
+  if (!body.laneId) {
+    throw new ApiError(400, 'INVALID_OBSERVATION', 'laneId is required');
+  }
+  const allowed = new Set(['rfid', 'lpr', 'loop', 'manual']);
+  if (!allowed.has(body.observationType)) {
+    throw new ApiError(400, 'INVALID_OBSERVATION', 'observationType must be rfid|lpr|loop|manual');
+  }
+  if (body.quality !== undefined && body.quality !== null) {
+    const q = Number(body.quality);
+    if (q < 0 || q > 1) {
+      throw new ApiError(400, 'INVALID_OBSERVATION', 'quality must be between 0 and 1');
+    }
+  }
+}
+
+function pairsCredentialToPlate(credentialRef: string, plateNormalized: string, db: SqliteDb, schoolId: string): boolean {
+  // Synthetic Edge convention: PAIR:<PLATE>
+  if (credentialRef === `PAIR:${plateNormalized}`) return true;
+  const cred = db.get<{ vehicle_id: string | null }>(
+    `SELECT vehicle_id FROM rfid_credential
+     WHERE school_id = ? AND identifier = ? AND status = 'active'`,
+    [schoolId, credentialRef],
+  );
+  if (!cred?.vehicle_id) return false;
+  const vehicle = db.get<{ plate_normalized: string }>(
+    `SELECT plate_normalized FROM vehicle WHERE id = ? AND school_id = ?`,
+    [String(cred.vehicle_id), schoolId],
+  );
+  return Boolean(vehicle && String(vehicle.plate_normalized) === plateNormalized);
+}
+
+function detectConflictForIngest(
+  db: SqliteDb,
+  actor: ActorContext,
+  sessionId: string,
+  body: ObservationIngestBody,
+): { conflict: boolean; peerCredential?: string | null; peerPlate?: string | null } {
+  const observedMs = Date.parse(body.observedAt);
+  if (!Number.isFinite(observedMs)) return { conflict: false };
+
+  if (body.observationType === 'lpr' && body.plateNormalized) {
+    const peers = db.all<{ credential_ref: string | null; observed_at: string }>(
+      `SELECT credential_ref, observed_at FROM observation
+       WHERE school_id = ? AND session_id = ? AND lane_id = ?
+         AND observation_type = 'rfid' AND credential_ref IS NOT NULL
+       ORDER BY observed_at DESC LIMIT 20`,
+      [actor.schoolId, sessionId, body.laneId],
+    );
+    for (const peer of peers) {
+      const peerMs = Date.parse(String(peer.observed_at));
+      if (!Number.isFinite(peerMs) || Math.abs(peerMs - observedMs) > CONFLICT_WINDOW_MS) continue;
+      const cred = String(peer.credential_ref);
+      if (!pairsCredentialToPlate(cred, body.plateNormalized, db, actor.schoolId)) {
+        return { conflict: true, peerCredential: cred, peerPlate: body.plateNormalized };
+      }
+    }
+  }
+
+  if (body.observationType === 'rfid' && body.credentialRef) {
+    const peers = db.all<{ plate_normalized: string | null; observed_at: string }>(
+      `SELECT plate_normalized, observed_at FROM observation
+       WHERE school_id = ? AND session_id = ? AND lane_id = ?
+         AND observation_type = 'lpr' AND plate_normalized IS NOT NULL
+       ORDER BY observed_at DESC LIMIT 20`,
+      [actor.schoolId, sessionId, body.laneId],
+    );
+    for (const peer of peers) {
+      const peerMs = Date.parse(String(peer.observed_at));
+      if (!Number.isFinite(peerMs) || Math.abs(peerMs - observedMs) > CONFLICT_WINDOW_MS) continue;
+      const plate = String(peer.plate_normalized);
+      if (!pairsCredentialToPlate(body.credentialRef, plate, db, actor.schoolId)) {
+        return { conflict: true, peerCredential: body.credentialRef, peerPlate: plate };
+      }
+    }
+  }
+
+  return { conflict: false };
+}
+
+function matchVehicle(
+  db: SqliteDb,
+  actor: ActorContext,
+  body: ObservationIngestBody,
+): { vehicleId: string | null; familyId: string | null } {
+  if (body.plateNormalized) {
+    const vehicle = db.get<{ id: string; family_id: string | null }>(
+      `SELECT id, family_id FROM vehicle WHERE school_id = ? AND plate_normalized = ?`,
+      [actor.schoolId, body.plateNormalized],
+    );
+    if (vehicle) {
+      return {
+        vehicleId: String(vehicle.id),
+        familyId: vehicle.family_id ? String(vehicle.family_id) : null,
+      };
+    }
+  }
+
+  if (body.credentialRef) {
+    const cred = db.get<{ vehicle_id: string | null }>(
+      `SELECT vehicle_id FROM rfid_credential
+       WHERE school_id = ? AND identifier = ? AND status = 'active'`,
+      [actor.schoolId, body.credentialRef],
+    );
+    if (cred?.vehicle_id) {
+      const vehicle = db.get<{ id: string; family_id: string | null }>(
+        `SELECT id, family_id FROM vehicle WHERE id = ? AND school_id = ?`,
+        [String(cred.vehicle_id), actor.schoolId],
+      );
+      if (vehicle) {
+        return {
+          vehicleId: String(vehicle.id),
+          familyId: vehicle.family_id ? String(vehicle.family_id) : null,
+        };
+      }
+    }
+  }
+
+  return { vehicleId: null, familyId: null };
+}
+
+function findOpenVisit(
+  db: SqliteDb,
+  actor: ActorContext,
+  sessionId: string,
+  laneId: string,
+  vehicleId: string | null,
+): VisitRow | undefined {
+  if (vehicleId) {
+    const byVehicle = db.get<VisitRow>(
+      `SELECT * FROM vehicle_visit
+       WHERE school_id = ? AND session_id = ? AND vehicle_id = ?
+         AND state IN ('detected','needs_resolution','queued','assigned_to_batch','loading')
+       ORDER BY created_at DESC LIMIT 1`,
+      [actor.schoolId, sessionId, vehicleId],
+    );
+    if (byVehicle) return byVehicle;
+  }
+  // Unmatched identifying observations may share lane open needs_resolution visit
+  return db.get<VisitRow>(
+    `SELECT * FROM vehicle_visit
+     WHERE school_id = ? AND session_id = ? AND lane_id = ? AND vehicle_id IS NULL
+       AND state = 'needs_resolution'
+     ORDER BY created_at DESC LIMIT 1`,
+    [actor.schoolId, sessionId, laneId],
+  );
+}
+
+/**
+ * Ingest Edge-shaped observation. Plate/RFID match may create/link a visit.
+ * Plate/RFID is NOT driver authorization. RFID vs LPR mismatch → conflict-safe,
+ * never auto-authorize release.
+ *
+ * Edge host must supply sessionId in JSON body or X-Session-Id header.
+ */
 export function ingestObservation(
   db: SqliteDb,
   actor: ActorContext,
-  body: {
-    sessionId: string;
-    deviceId: string;
-    deviceSequence: number;
-    observedAt: string;
-    laneId: string;
-    observationType: string;
-    credentialRef?: string | null;
-    plateNormalized?: string | null;
-  },
-) {
-  getSessionScoped(db, actor, body.sessionId);
+  body: ObservationIngestBody,
+  headerSessionId?: string | null,
+): ObservationReceipt {
+  assertObservationShape(body);
+  const sessionId = resolveSessionId(body, headerSessionId);
+  getSessionScoped(db, actor, sessionId);
 
-  const existing = db.get<{ id: string }>(
-    `SELECT id FROM observation WHERE school_id = ? AND device_id = ? AND device_sequence = ?`,
-    [actor.schoolId, body.deviceId, body.deviceSequence],
+  const deviceSequence = Number(body.deviceSequence);
+  const existing = db.get<{
+    id: string;
+    visit_id: string | null;
+    association_conflict: number;
+  }>(
+    `SELECT id, visit_id, association_conflict FROM observation
+     WHERE school_id = ? AND device_id = ? AND device_sequence = ?`,
+    [actor.schoolId, body.deviceId, deviceSequence],
   );
   if (existing) {
-    return { receiptId: String(existing.id), duplicate: true, visitId: null as string | null };
+    return {
+      receiptId: String(existing.id),
+      duplicate: true,
+      visitId: existing.visit_id ? String(existing.visit_id) : null,
+      associationConflict: Boolean(existing.association_conflict),
+      autoAuthorize: false,
+      simulationMode: true,
+      matchedVehicleId: null,
+      label: 'SIMULATED',
+    };
+  }
+
+  const identifying =
+    body.observationType === 'rfid' ||
+    body.observationType === 'lpr' ||
+    body.observationType === 'manual';
+
+  const conflictInfo = detectConflictForIngest(db, actor, sessionId, body);
+  const match = identifying ? matchVehicle(db, actor, body) : { vehicleId: null, familyId: null };
+
+  // Conflict: never treat match as authorized identity for release; force needs_resolution
+  const associationConflict = conflictInfo.conflict;
+  let visitVehicleId = associationConflict ? null : match.vehicleId;
+  let visitFamilyId = associationConflict ? null : match.familyId;
+  // If conflict but we still know a plate vehicle, keep vehicle for staff resolution UI but flag conflict
+  if (associationConflict && match.vehicleId) {
+    visitVehicleId = match.vehicleId;
+    visitFamilyId = match.familyId;
   }
 
   const receiptId = uuidv4();
   let visitId: string | null = null;
+  const receivedAt = body.receivedAt ?? new Date().toISOString();
+  const simulationMode = body.simulationMode !== false ? 1 : 0;
+  const metadata = {
+    label: 'SIMULATED',
+    associationConflict,
+    peerCredential: conflictInfo.peerCredential ?? null,
+    peerPlate: conflictInfo.peerPlate ?? null,
+    // Explicit: plate/tag is NOT driver authorization
+    plateOrTagIsNotDriverAuthorization: true,
+    autoAuthorize: false,
+    rawPayload: body.rawPayload ?? null,
+  };
 
   db.transaction(() => {
+    if (identifying) {
+      const open = findOpenVisit(db, actor, sessionId, body.laneId, visitVehicleId);
+      if (open) {
+        visitId = String(open.id);
+        const nextState: VehicleVisitState = associationConflict
+          ? 'needs_resolution'
+          : visitVehicleId
+            ? open.state === 'needs_resolution' && visitVehicleId
+              ? 'detected'
+              : (open.state as VehicleVisitState)
+            : 'needs_resolution';
+        if (associationConflict || (visitVehicleId && open.vehicle_id !== visitVehicleId)) {
+          db.run(
+            `UPDATE vehicle_visit SET vehicle_id = ?, family_id = ?, state = ?, lane_id = COALESCE(lane_id, ?)
+             WHERE id = ? AND school_id = ?`,
+            [
+              visitVehicleId,
+              visitFamilyId,
+              associationConflict ? 'needs_resolution' : nextState === 'needs_resolution' && visitVehicleId ? 'detected' : open.state,
+              body.laneId,
+              visitId,
+              actor.schoolId,
+            ],
+          );
+        } else if (associationConflict) {
+          db.run(`UPDATE vehicle_visit SET state = 'needs_resolution' WHERE id = ? AND school_id = ?`, [
+            visitId,
+            actor.schoolId,
+          ]);
+        }
+      } else {
+        visitId = uuidv4();
+        const state: VehicleVisitState =
+          associationConflict || !visitVehicleId ? 'needs_resolution' : 'detected';
+        db.run(
+          `INSERT INTO vehicle_visit
+            (id, tenant_id, school_id, session_id, lane_id, vehicle_id, family_id, state, version)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+          [
+            visitId,
+            actor.tenantId,
+            actor.schoolId,
+            sessionId,
+            body.laneId,
+            visitVehicleId,
+            visitFamilyId,
+            state,
+          ],
+        );
+      }
+    }
+
     db.run(
       `INSERT INTO observation
-        (id, tenant_id, school_id, session_id, device_id, device_sequence, observed_at, lane_id,
-         observation_type, credential_ref, plate_normalized)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        (id, tenant_id, school_id, session_id, device_id, device_sequence, observed_at, received_at,
+         lane_id, observation_type, credential_ref, plate_normalized, plate_jurisdiction,
+         quality, evidence_pointer, simulation_mode, loop_occupied, visit_id,
+         association_conflict, metadata_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         receiptId,
         actor.tenantId,
         actor.schoolId,
-        body.sessionId,
+        sessionId,
         body.deviceId,
-        body.deviceSequence,
+        deviceSequence,
         body.observedAt,
+        receivedAt,
         body.laneId,
         body.observationType,
         body.credentialRef ?? null,
         body.plateNormalized ?? null,
-      ],
-    );
-
-    let vehicleId: string | null = null;
-    let familyId: string | null = null;
-    if (body.plateNormalized) {
-      const vehicle = db.get<{ id: string; family_id: string | null }>(
-        `SELECT id, family_id FROM vehicle WHERE school_id = ? AND plate_normalized = ?`,
-        [actor.schoolId, body.plateNormalized],
-      );
-      if (vehicle) {
-        vehicleId = String(vehicle.id);
-        familyId = vehicle.family_id ? String(vehicle.family_id) : null;
-      }
-    }
-
-    visitId = uuidv4();
-    const state: VehicleVisitState = vehicleId ? 'detected' : 'needs_resolution';
-    db.run(
-      `INSERT INTO vehicle_visit
-        (id, tenant_id, school_id, session_id, lane_id, vehicle_id, family_id, state, version)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`,
-      [
+        body.plateJurisdiction ?? null,
+        body.quality ?? null,
+        body.evidencePointer ?? null,
+        simulationMode,
+        body.loopOccupied === undefined ? null : body.loopOccupied ? 1 : 0,
         visitId,
-        actor.tenantId,
-        actor.schoolId,
-        body.sessionId,
-        body.laneId,
-        vehicleId,
-        familyId,
-        state,
+        associationConflict ? 1 : 0,
+        JSON.stringify(metadata),
       ],
     );
   });
 
-  return { receiptId, duplicate: false, visitId };
+  return {
+    receiptId,
+    duplicate: false,
+    visitId,
+    associationConflict,
+    autoAuthorize: false,
+    simulationMode: true,
+    matchedVehicleId: visitVehicleId,
+    label: 'SIMULATED',
+  };
+}
+
+/** Batch ingest for Edge fixture replay / host flush. Label SIMULATED. */
+export function ingestObservationBatch(
+  db: SqliteDb,
+  actor: ActorContext,
+  body: { sessionId?: string; observations: ObservationIngestBody[] },
+  headerSessionId?: string | null,
+): { label: 'SIMULATED'; results: ObservationReceipt[] } {
+  if (!Array.isArray(body.observations)) {
+    throw new ApiError(400, 'INVALID_BATCH', 'observations array required');
+  }
+  const sessionId = resolveSessionId(
+    { ...body.observations[0], sessionId: body.sessionId ?? body.observations[0]?.sessionId },
+    headerSessionId,
+  );
+  // Validate session once
+  getSessionScoped(db, actor, sessionId);
+
+  const results: ObservationReceipt[] = [];
+  for (const obs of body.observations) {
+    results.push(
+      ingestObservation(
+        db,
+        actor,
+        { ...obs, sessionId: obs.sessionId ?? body.sessionId ?? sessionId },
+        headerSessionId,
+      ),
+    );
+  }
+  return { label: 'SIMULATED', results };
 }
 
 /** Create + optionally queue a visit with per-student associations (M1 helper). */

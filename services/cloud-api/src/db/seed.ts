@@ -81,6 +81,17 @@ export function seedSyntheticFixture(db: SqliteDb): void {
       [IDS.vehiclePine, IDS.tenant, IDS.schoolPine, 'TX', 'SYN002', IDS.familyPine],
     );
 
+
+    db.run(
+      `INSERT INTO rfid_credential (id, tenant_id, school_id, identifier, status, vehicle_id) VALUES (?, ?, ?, ?, ?, ?)`,
+      [IDS.credentialOak, IDS.tenant, IDS.schoolOak, 'TAG-OAK-001', 'active', IDS.vehicleOak],
+    );
+    // Synthetic PAIR: convention used by Edge fixtures / conflict detector
+    db.run(
+      `INSERT INTO rfid_credential (id, tenant_id, school_id, identifier, status, vehicle_id) VALUES (?, ?, ?, ?, ?, ?)`,
+      ['88888888-8888-4888-8888-888888888802', IDS.tenant, IDS.schoolOak, 'PAIR:SYN001', 'active', IDS.vehicleOak],
+    );
+
     db.run(
       `INSERT INTO authorized_driver (id, tenant_id, school_id, person_ref, student_id, status) VALUES (?, ?, ?, ?, ?, ?)`,
       [IDS.driverAlice, IDS.tenant, IDS.schoolOak, 'driver-alice-parent', IDS.studentAlice, 'active'],

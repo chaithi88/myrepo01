@@ -53,10 +53,12 @@ npm test -w @rideguard/cloud-api
 
 Covers success, denial, duplicate idempotency, stale version, cross-school scope, Enhanced driver-verification denial, bay forbidden (PRD-004).
 
+**W1-006:** Edge-shaped `POST /v1/observations` (+ `/batch`), fixture replay helper, `POST /v1/visits/:visitId/driver-verifications` (Enhanced write). Edge host must supply `sessionId` in body or `X-Session-Id`. Plate/RFID match creates visits but is **not** driver authorization. RG-011 (delegation/QR consume) not in this slice.
+
 ## Gaps
 
 - No OIDC; bearer is synthetic user id
-- Enhanced driver-verification **write** path minimal (denial covered)
+- Enhanced driver-verification **write** exposed for M1 (`POST /v1/visits/:id/driver-verifications`); RG-011 still deferred
 - Delegation/QR consume protocol deferred (RG-011)
 - Signal actuation off; offline edge authority out of scope for this cloud slice
 - True multi-connection Postgres race evidence deferred (L01)

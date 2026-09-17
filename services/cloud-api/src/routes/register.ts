@@ -11,6 +11,7 @@ import * as sessions from '../services/sessionService.js';
 import * as visits from '../services/visitService.js';
 import * as dismissals from '../services/dismissalService.js';
 import * as batches from '../services/batchService.js';
+import * as verifications from '../services/verificationService.js';
 import type { OperatingMode } from '@rideguard/domain';
 
 function requestId(req: { id: string }): string {
@@ -109,22 +110,32 @@ export async function registerRoutes(app: FastifyInstance, db: SqliteDb): Promis
     return body;
   });
 
+  /**
+   * Edge host must supply sessionId in JSON body OR X-Session-Id header.
+   * Accepts NormalizedObservation field names (simulationMode, quality, evidencePointer, …).
+   */
   app.post<{
-    Body: {
-      sessionId: string;
-      deviceId: string;
-      deviceSequence: number;
-      observedAt: string;
-      laneId: string;
-      observationType: string;
-      credentialRef?: string | null;
-      plateNormalized?: string | null;
-    };
+    Body: visits.ObservationIngestBody;
   }>('/v1/observations', async (req, reply) => {
     const actor = resolveActor(db, req);
     assertNoBayFields(req.body);
     requireIdempotencyKey(req);
-    const body = visits.ingestObservation(db, actor, req.body);
+    const sessionHeader = req.headers['x-session-id'];
+    const headerSessionId = Array.isArray(sessionHeader) ? sessionHeader[0] : sessionHeader;
+    const body = visits.ingestObservation(db, actor, req.body, headerSessionId);
+    return reply.status(202).send(body);
+  });
+
+  /** Batch ingest for Edge fixture replay / host flush. Label SIMULATED. */
+  app.post<{
+    Body: { sessionId?: string; observations: visits.ObservationIngestBody[] };
+  }>('/v1/observations/batch', async (req, reply) => {
+    const actor = resolveActor(db, req);
+    assertNoBayFields(req.body);
+    requireIdempotencyKey(req);
+    const sessionHeader = req.headers['x-session-id'];
+    const headerSessionId = Array.isArray(sessionHeader) ? sessionHeader[0] : sessionHeader;
+    const body = visits.ingestObservationBatch(db, actor, req.body, headerSessionId);
     return reply.status(202).send(body);
   });
 
@@ -200,6 +211,43 @@ export async function registerRoutes(app: FastifyInstance, db: SqliteDb): Promis
       body,
     });
     return body;
+  });
+
+  app.post<{
+    Params: { visitId: string };
+    Body: {
+      driverPersonId: string;
+      approvedMethod: string;
+      authorizationRevision: number;
+      evidenceReference?: string | null;
+      expectedVersion?: number;
+    };
+  }>('/v1/visits/:visitId/driver-verifications', async (req, reply) => {
+    const actor = resolveActor(db, req);
+    assertNoBayFields(req.body);
+    const key = requireIdempotencyKey(req);
+    const route = 'POST /v1/visits/:visitId/driver-verifications';
+    const target = req.params.visitId;
+    const replay = beginIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+    });
+    if (replay) return reply.status(replay.status).send(replay.body);
+
+    const body = verifications.recordDriverVerification(db, actor, req.params.visitId, req.body);
+    completeIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+      status: 201,
+      body,
+    });
+    return reply.status(201).send(body);
   });
 
   app.post<{
