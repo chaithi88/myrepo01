@@ -2,7 +2,7 @@
 
 Task ID and requirement IDs: **TASK-W1-design-d03-doc-align** (RG Design — align design docs after D03 brand pack accept on main `@9df0b42`); follows W1-002 / brand pack adoption  
 Author and reviewer: RG Design (author); RG Coordinator (integrator review)  
-Repository branch and commit: `task/W1-design-d03-doc-align` (local worktree `/workspace/rideguard-wt-design`; no remote / D02). Base: main `@9df0b424784d139ed09baa6c1b927246a053dba3` (Adopt RideGuard Kit brand pack). Commit: *(filled after commit)*  
+Repository branch and commit: `task/W1-design-d03-doc-align` (local worktree `/workspace/rideguard-wt-design`; no remote / D02). Base: main `@9df0b424784d139ed09baa6c1b927246a053dba3` (Adopt RideGuard Kit brand pack). Commit: `76cfdd58d6a2669137c3dcd32023b476ed01e205`  
 Specification and contract revisions read: `docs/design/brand/`, `docs/design/tokens.md`, `packages/ui` tokens (navy `#001C49`, teal `#008B8B`, accent `#00A86B`); OPEN_DECISIONS D03 already **accepted for UI theme** on main; no delivery/backlog edits in this task
 
 What is implemented:
