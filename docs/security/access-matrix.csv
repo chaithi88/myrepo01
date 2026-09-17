@@ -1,0 +1,30 @@
+role,action,school_tenant_scope,allowed,enforcement,notes_spec_refs
+district_admin,manage_district_policy_templates,tenant,yes,UI-only-until-API,specs/18; not pickup verifier by default
+district_admin,confirm_physical_handoff,school,no,API-required,must not inherit pickup without explicit role
+school_admin,create_start_close_session,school,yes,partial-API,cloud-api session create exists; role gate incomplete (SEC-001)
+school_admin,manage_roster_memberships_policy,school,yes,specified-not-built,specs/05 /18
+school_admin,live_mode_change,school,conditional,specified,requires pause/reconcile/audit
+rcc_operator,resolve_visit_lock_batch_stage,assigned_session,yes,partial-API,school scope enforced; role gate incomplete
+rcc_operator,authorize_exit_command,assigned_session,yes,partial-API,signal proposed only; actuation flag
+rcc_operator,consume_delegation_or_validate_qr,session,no,API-required,RCC is not Enhanced verifier by default
+exception_operator,resolve_permitted_exceptions,school,yes,specified-not-built,cannot grant guardian rights
+classroom_staff,acknowledge_staging_mark_ready,assigned_students,yes,partial-API,cannot confirm handoff or consume QR
+classroom_staff,confirm_physical_handoff,session,no,API-required,role escalation abuse case
+pickup_staff,confirm_physical_handoff,assigned_session,yes,partial-API,Standard: no mandatory driver verification
+pickup_staff,authorize_release_electronic,assigned_session,yes,partial-API,writes releaseCommitId locally; not full ADR-008
+enhanced_verifier,record_driver_verification,assigned_session_enhanced,yes,partial-API,verification write exists; role gate incomplete
+enhanced_verifier,validate_qr_presentation,assigned_session_enhanced,yes,specified-not-built,validation ≠ consumption
+enhanced_verifier,consume_grant,n/a,no,cloud-authz-service,consumption is commit protocol not scan
+guardian,create_revoke_delegation,linked_students,yes,specified-not-built,one student per grant
+guardian,cross_family_read,school,no,API-required,INV-03
+temporary_delegate,view_scoped_presentation,single_grant,yes,specified-not-built,no roster browse
+temporary_delegate,staff_operational_commands,session,no,API-required,
+display_account,read_limited_staging,assigned_display,yes,specified-not-built,no mutations / minimal PII
+device_adapter,submit_own_observations,enrolled_device_school,yes,partial-API,duplicate sequence handled
+device_adapter,act_as_human_operator,school,no,API-required,device identity ≠ operator
+edge_service,local_operational_transitions,school_session,yes,specified-partial,rejects stale epoch in domain
+edge_service,invent_cloud_grant,cloud,no,API-required,cloud owns authz revisions
+cloud_authorization_service,serialize_grant_revoke_consume,tenant_school,yes,specified-not-built,RG-011 / ADR-008
+support,time_limited_read,ticket_scope,yes,specified-not-built,no silent guardian impersonation
+any_authenticated,cross_school_resource_access,other_school,no,partial-API,CROSS_SCHOOL_DENIED on membership miss
+any_authenticated,bay_assignment_fields,n/a,no,API-enforced,PRD-004 BAY_FORBIDDEN

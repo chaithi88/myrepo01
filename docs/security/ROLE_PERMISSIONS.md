@@ -49,3 +49,13 @@ Modes: **STANDARD** | **ENHANCED_SECURITY** only. Classroom vs pickup is a **rol
 ## Review
 
 RG Security owns negative test cases (RG-003). This matrix is **specified** for M0, not yet API-enforced end-to-end.
+
+---
+
+## W1-020 / RG-003 updates (2026-09-17)
+
+- Machine-readable matrix: `docs/security/access-matrix.csv` (roles × actions × scope; **UI-only vs API-enforced/partial**).
+- Full threat model: `docs/security/threat-model.md` (runtime vs build-time sections).
+- Enforcement reality check: cloud-api currently enforces **school membership** via `X-School-Id` + Bearer actor id, and some resource school filters. **Per-operation role gates are incomplete** — treat matrix rows marked `partial-API` / `specified-not-built` as **not** release-ready. See finding SEC-001.
+- QR validation/consumption remains **specified** pending RG-011; validation ≠ consumption remains mandatory.
+- Bots on the shared agent computer are shared-credential peers (build-time), not runtime principals.
