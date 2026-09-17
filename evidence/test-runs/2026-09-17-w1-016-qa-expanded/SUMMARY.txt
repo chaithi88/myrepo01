@@ -1,0 +1,50 @@
+TASK-W1-016 / RG-010 follow-on — Expanded G1 evidence (RG QA)
+Date: 2026-09-17 America/Chicago
+Worktree: /workspace/rideguard-wt-qa2
+Branch: task/W1-016-qa-expanded-g1
+Stage: simulated — G1 NOT COMPLETE
+
+Commands run (after npm install + package builds):
+  npm run build -w @rideguard/domain
+  npm run build -w @rideguard/device-adapters
+  npm run build -w @rideguard/edge
+  npm run build -w @rideguard/cloud-api
+  node --import tsx --test tests/acceptance/*.test.ts
+  node --import tsx --test tests/simulation/*.test.ts
+  node --import tsx --test tests/device-fixtures/*.test.ts
+  node --import tsx --test tests/state-machine/*.test.ts
+  npm test -w @rideguard/rcc          # supporting only
+  npm test -w @rideguard/teacher-web  # supporting only
+
+Results (authoritative QA harness):
+  Acceptance: 15 pass / 0 fail (suites: hold-retain-snapshot, priority-failures, T01, T08)
+  Simulation:  7 pass / 0 fail (W1-010 reconnect + W1-016 mid-queue/disconnect/mix)
+  Device-fixtures cross-check: 15 pass / 0 fail
+  Domain state-machine cross-check: 20 pass / 0 fail
+  Blocked: 0
+
+Supporting (non-authoritative for G1):
+  RCC unit (vitest): 14 pass / 0 fail
+  Teacher-web unit:   6 pass / 0 fail
+  Browser E2E / Playwright: not-run
+  RCC smoke against live :4000: not-run
+  Postgres concurrency: not-run
+  Physical hardware: not-run
+
+Fixture drift fix (QA-owned):
+  tests/device-fixtures/stale-command.json, two-lane-arrival-exit.json,
+  missed-exit-feedback.json — signal expiresAt moved to far-future where the
+  scenario is NOT testing expiry, so wall-clock after 2026-09-17T16:00Z cannot
+  mask STALE_EPOCH / successful ack paths. Expired-command case still uses 2020.
+
+Artifacts in this directory:
+  SUMMARY.txt
+  acceptance-test-output.txt
+  simulation-test-output.txt
+  device-fixtures-crosscheck.txt
+  domain-state-machine-crosscheck.txt
+  rcc-unit-supporting.txt
+  teacher-unit-supporting.txt
+
+Explicit: G1 not complete. Enhanced T02/T03, remaining T04–T07/T09–T11/T13–T16,
+browser Live journeys, Postgres, and hardware remain open.
