@@ -25,6 +25,7 @@ Owners use roster names from `docs/source-package/agents/ROSTER.json`.
 | TASK-W1-004 | Design follow-on | **RG Design** | `docs/design/screens/` | W1-002 | Enhanced verification + delegate QR state matrices (docs-first) | `evidence/handoffs/TASK-W1-004.md` — **integrated on main @ aa183cd** |
 | TASK-W1-005 | Design follow-on | **RG Design** | `docs/design/screens/` | W1-002 | ParentView Today state matrix (docs-first) | `evidence/handoffs/TASK-W1-005.md` — **integrated** |
 | TASK-W1-006 | Backend follow-on | **RG Backend** | `services/cloud-api` | W1-001 | Edge observation ingest + Enhanced verification write | `evidence/handoffs/TASK-W1-006.md` — **integrated** |
+| TASK-W1-007 | Edge follow-on | **RG Edge** | `services/edge` | W1-006 | Durable NDJSON log + observation forwarder + Fastify host (simulated) | `evidence/handoffs/TASK-W1-007.md` — **integrated** |
 
 Integrator: **RG Coordinator**. Wave-1 implementation trio was W1-001..003; W1-004 is Design follow-on (docs-only). D02: stay local (user skipped remote-owner prompt).
 
