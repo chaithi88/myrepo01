@@ -43,6 +43,19 @@ Derived from specs/07, specs/08, specs/09, specs/10. Developers verify in implem
 - [ ] Offline / no-smartphone contact instructions keyboard-reachable; no requirement to “see” a QR that cannot be validated.
 - [ ] Multi-child eligibility not collapsed into one success-only badge.
 
+
+## ParentView Today (specs/09)
+
+- [ ] Per-child cards keyboard-reachable; school switcher does not trap focus.
+- [ ] Live/push status updates do **not** steal focus.
+- [ ] Empty-day, pending-school-approval, and loading are visually and programmatically distinct.
+- [ ] Cutoff / school-review status uses text + icon (not color alone).
+- [ ] Delegation SMS queued/delivered/failed and revocation-pending vs confirmed are readable without color alone.
+- [ ] Multi-child / carpool eligibility never collapsed into one success-only badge.
+- [ ] Student names absent from document title and from unauthenticated notification previews.
+- [ ] Offline banner + pending actions announced; reconnect refresh is keyboard-reachable.
+- [ ] Touch targets ≥ 44×44 CSS px on primary Today actions (refresh, plan change, revoke confirm).
+
 ## Marketing / website (later — specs/10)
 
 - [ ] Semantic landmarks; keyboard forms; reduced-motion alternatives.
