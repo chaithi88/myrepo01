@@ -1,0 +1,56 @@
+TASK-W1-025 / SEC-006 teacher-web next/postcss remediation
+Date: 2026-09-17 America/Chicago
+Worktree: /workspace/rideguard-wt-teacher3
+Branch: task/W1-025-teacher-sec006-postcss (from main b91d927)
+
+BEFORE
+  next: 15.5.25
+  nested postcss (via next): 8.4.31
+  npm audit --package-lock-only: 2 vulns (1 high postcss, 1 moderate next via postcss)
+  Advisories (HIGH not downgraded): GHSA-6g55-p6wh-862q, GHSA-r28c-9q8g-f849;
+    related GHSA-qx2v-qp2m-jg93, GHSA-fxqj-rqcc-2cmp
+
+RESEARCH
+  See research-versions.txt
+  No published next@15.x ships postcss >8.5.22 (15.5.25 latest still 8.4.31;
+    Vercel PR #97336 15.x backport closed without release).
+  First official clear: next@16.3.0 → postcss@8.5.23
+  Override for postcss on 15.x: considered, NOT used (prefer official Next bump).
+
+AFTER
+  next: 16.3.5 (package.json ^16.3.0)
+  nested postcss (via next): 8.5.23
+  top-level postcss: 8.5.28 (unchanged other consumer)
+  npm audit --package-lock-only: 0 vulnerabilities
+  npm audit (installed): 0 vulnerabilities
+
+VERIFICATION
+  typecheck: PASS
+  unit tests: PASS (9/9)
+  integration live (:4000 sqlite): PASS (4/4)
+  build: PASS (Next.js 16.3.5 Turbopack; routes /, /classroom, /pickup)
+
+CODE CHANGES (minimal)
+  apps/teacher-web/package.json — next ^15.5.3 → ^16.3.0
+  package-lock.json — regenerated
+  apps/teacher-web/tsconfig.json — Next 16 build auto-adjust (jsx react-jsx; include .next/dev/types)
+  apps/teacher-web/next-env.d.ts — Next 16 types imports
+  No app source / cloud-api / RCC edits.
+
+READINESS
+  Remediated locally only. NOT production-ready. NOT G1 / live-readiness claim.
+  Security should independently re-audit and close SEC-006 when ready.
+
+Artifacts in this directory:
+  audit-before.{txt,json}
+  audit-after.{txt,json}
+  audit-after-installed.txt
+  research-versions.txt
+  npm-install.txt
+  ui-build.txt
+  typecheck.txt
+  unit-npm-test.txt
+  integration-live.txt
+  build.txt
+  health.json
+  SUMMARY.txt
