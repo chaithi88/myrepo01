@@ -37,7 +37,7 @@ Owners use roster names from `docs/source-package/agents/ROSTER.json`.
 | TASK-W1-015 | RG-008 polish | **RG RCC** | `apps/rcc` | W1-012 | Live hold/batches/snapshot + brand logo | `evidence/handoffs/TASK-W1-015.md` — **integrated** |
 | TASK-W1-014 | Edge signals | **RG Edge** | `services/edge` | W1-007 | Signal journal + sim feedback | `evidence/handoffs/TASK-W1-014.md` — **in progress** |
 | TASK-W1-016 | RG-010 expand | **RG QA** | `tests/`, `docs/acceptance/` | W1-010/012 | Expanded G1 evidence | `evidence/handoffs/TASK-W1-016.md` — **in progress** |
-| TASK-W1-017 | Backend freshness | **RG Backend** | `services/cloud-api` | W1-012 | Live update freshness | `evidence/handoffs/TASK-W1-017.md` — **in progress** |
+| TASK-W1-017 | Backend freshness | **RG Backend** | `services/cloud-api` | W1-012 | SSE events + snapshot freshness fields | `evidence/handoffs/TASK-W1-017.md` — **integrated** |
 | TASK-W1-018 | Teacher hold UI | **RG Teacher** | `apps/teacher-web` | W1-012 | Hold/retain UI | `evidence/handoffs/TASK-W1-018.md` — **in progress** |
 | TASK-W1-019 | DevOps Postgres | **RG DevOps** | `infra/` | L01 | Disposable Postgres in workspace | `evidence/handoffs/TASK-W1-019.md` — **in progress** |
 | TASK-W1-020 | Security TM | **RG Security** | `docs/security/` | RG-003 | Threat model + vuln review | `evidence/handoffs/TASK-W1-020.md` — **in progress** |
