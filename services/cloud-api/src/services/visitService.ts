@@ -5,7 +5,7 @@ import {
   type TransitionContext,
   type VehicleVisitState,
 } from '@rideguard/domain';
-import type { SqliteDb } from '../db/client.js';
+import type { DbClient } from '../db/client.js';
 import type { ActorContext } from '../auth/actor.js';
 import { ApiError } from '../util/errors.js';
 import { getSessionScoped } from './sessionService.js';
@@ -61,8 +61,9 @@ const OPEN_VISIT_STATES = new Set([
   'loading',
 ]);
 
-function toVisitDto(db: SqliteDb, row: VisitRow) {
-  const students = db.all<{ student_id: string }>(
+async function toVisitDto(
+  db: DbClient, row: VisitRow) {
+  const students = await db.all<{ student_id: string }>(
     `SELECT student_id FROM visit_student WHERE visit_id = ?`,
     [row.id],
   );
@@ -87,7 +88,7 @@ function ctx(
   expectedVersion: number,
   idempotencyKey: string,
   extra: Partial<TransitionContext> = {},
-): TransitionContext {
+): TransitionContext  {
   return {
     tenantId: actor.tenantId,
     schoolId: actor.schoolId,
@@ -101,7 +102,7 @@ function ctx(
   };
 }
 
-function resolveSessionId(body: ObservationIngestBody, headerSessionId?: string | null): string {
+function resolveSessionId(body: ObservationIngestBody, headerSessionId?: string | null): string  {
   const sessionId = body.sessionId ?? headerSessionId ?? null;
   if (!sessionId) {
     throw new ApiError(
@@ -113,7 +114,7 @@ function resolveSessionId(body: ObservationIngestBody, headerSessionId?: string 
   return sessionId;
 }
 
-function assertObservationShape(body: ObservationIngestBody): void {
+function assertObservationShape(body: ObservationIngestBody): void  {
   if (!body.deviceId || typeof body.deviceId !== 'string') {
     throw new ApiError(400, 'INVALID_OBSERVATION', 'deviceId is required');
   }
@@ -138,33 +139,33 @@ function assertObservationShape(body: ObservationIngestBody): void {
   }
 }
 
-function pairsCredentialToPlate(credentialRef: string, plateNormalized: string, db: SqliteDb, schoolId: string): boolean {
+async function pairsCredentialToPlate(credentialRef: string, plateNormalized: string, db: DbClient, schoolId: string): Promise<boolean> {
   // Synthetic Edge convention: PAIR:<PLATE>
   if (credentialRef === `PAIR:${plateNormalized}`) return true;
-  const cred = db.get<{ vehicle_id: string | null }>(
+  const cred = await db.get<{ vehicle_id: string | null }>(
     `SELECT vehicle_id FROM rfid_credential
      WHERE school_id = ? AND identifier = ? AND status = 'active'`,
     [schoolId, credentialRef],
   );
   if (!cred?.vehicle_id) return false;
-  const vehicle = db.get<{ plate_normalized: string }>(
+  const vehicle = await db.get<{ plate_normalized: string }>(
     `SELECT plate_normalized FROM vehicle WHERE id = ? AND school_id = ?`,
     [String(cred.vehicle_id), schoolId],
   );
   return Boolean(vehicle && String(vehicle.plate_normalized) === plateNormalized);
 }
 
-function detectConflictForIngest(
-  db: SqliteDb,
+async function detectConflictForIngest(
+  db: DbClient,
   actor: ActorContext,
   sessionId: string,
   body: ObservationIngestBody,
-): { conflict: boolean; peerCredential?: string | null; peerPlate?: string | null } {
+): Promise<{ conflict: boolean; peerCredential?: string | null; peerPlate?: string | null }> {
   const observedMs = Date.parse(body.observedAt);
   if (!Number.isFinite(observedMs)) return { conflict: false };
 
   if (body.observationType === 'lpr' && body.plateNormalized) {
-    const peers = db.all<{ credential_ref: string | null; observed_at: string }>(
+    const peers = await db.all<{ credential_ref: string | null; observed_at: string }>(
       `SELECT credential_ref, observed_at FROM observation
        WHERE school_id = ? AND session_id = ? AND lane_id = ?
          AND observation_type = 'rfid' AND credential_ref IS NOT NULL
@@ -175,14 +176,14 @@ function detectConflictForIngest(
       const peerMs = Date.parse(String(peer.observed_at));
       if (!Number.isFinite(peerMs) || Math.abs(peerMs - observedMs) > CONFLICT_WINDOW_MS) continue;
       const cred = String(peer.credential_ref);
-      if (!pairsCredentialToPlate(cred, body.plateNormalized, db, actor.schoolId)) {
+      if (!await pairsCredentialToPlate(cred, body.plateNormalized, db, actor.schoolId)) {
         return { conflict: true, peerCredential: cred, peerPlate: body.plateNormalized };
       }
     }
   }
 
   if (body.observationType === 'rfid' && body.credentialRef) {
-    const peers = db.all<{ plate_normalized: string | null; observed_at: string }>(
+    const peers = await db.all<{ plate_normalized: string | null; observed_at: string }>(
       `SELECT plate_normalized, observed_at FROM observation
        WHERE school_id = ? AND session_id = ? AND lane_id = ?
          AND observation_type = 'lpr' AND plate_normalized IS NOT NULL
@@ -193,7 +194,7 @@ function detectConflictForIngest(
       const peerMs = Date.parse(String(peer.observed_at));
       if (!Number.isFinite(peerMs) || Math.abs(peerMs - observedMs) > CONFLICT_WINDOW_MS) continue;
       const plate = String(peer.plate_normalized);
-      if (!pairsCredentialToPlate(body.credentialRef, plate, db, actor.schoolId)) {
+      if (!await pairsCredentialToPlate(body.credentialRef, plate, db, actor.schoolId)) {
         return { conflict: true, peerCredential: body.credentialRef, peerPlate: plate };
       }
     }
@@ -202,13 +203,13 @@ function detectConflictForIngest(
   return { conflict: false };
 }
 
-function matchVehicle(
-  db: SqliteDb,
+async function matchVehicle(
+  db: DbClient,
   actor: ActorContext,
   body: ObservationIngestBody,
-): { vehicleId: string | null; familyId: string | null } {
+): Promise<{ vehicleId: string | null; familyId: string | null }> {
   if (body.plateNormalized) {
-    const vehicle = db.get<{ id: string; family_id: string | null }>(
+    const vehicle = await db.get<{ id: string; family_id: string | null }>(
       `SELECT id, family_id FROM vehicle WHERE school_id = ? AND plate_normalized = ?`,
       [actor.schoolId, body.plateNormalized],
     );
@@ -221,13 +222,13 @@ function matchVehicle(
   }
 
   if (body.credentialRef) {
-    const cred = db.get<{ vehicle_id: string | null }>(
+    const cred = await db.get<{ vehicle_id: string | null }>(
       `SELECT vehicle_id FROM rfid_credential
        WHERE school_id = ? AND identifier = ? AND status = 'active'`,
       [actor.schoolId, body.credentialRef],
     );
     if (cred?.vehicle_id) {
-      const vehicle = db.get<{ id: string; family_id: string | null }>(
+      const vehicle = await db.get<{ id: string; family_id: string | null }>(
         `SELECT id, family_id FROM vehicle WHERE id = ? AND school_id = ?`,
         [String(cred.vehicle_id), actor.schoolId],
       );
@@ -243,15 +244,15 @@ function matchVehicle(
   return { vehicleId: null, familyId: null };
 }
 
-function findOpenVisit(
-  db: SqliteDb,
+async function findOpenVisit(
+  db: DbClient,
   actor: ActorContext,
   sessionId: string,
   laneId: string,
   vehicleId: string | null,
-): VisitRow | undefined {
+): Promise<VisitRow | undefined> {
   if (vehicleId) {
-    const byVehicle = db.get<VisitRow>(
+    const byVehicle = await db.get<VisitRow>(
       `SELECT * FROM vehicle_visit
        WHERE school_id = ? AND session_id = ? AND vehicle_id = ?
          AND state IN ('detected','needs_resolution','queued','assigned_to_batch','loading')
@@ -261,7 +262,7 @@ function findOpenVisit(
     if (byVehicle) return byVehicle;
   }
   // Unmatched identifying observations may share lane open needs_resolution visit
-  return db.get<VisitRow>(
+  return await db.get<VisitRow>(
     `SELECT * FROM vehicle_visit
      WHERE school_id = ? AND session_id = ? AND lane_id = ? AND vehicle_id IS NULL
        AND state = 'needs_resolution'
@@ -277,18 +278,18 @@ function findOpenVisit(
  *
  * Edge host must supply sessionId in JSON body or X-Session-Id header.
  */
-export function ingestObservation(
-  db: SqliteDb,
+export async function ingestObservation(
+  db: DbClient,
   actor: ActorContext,
   body: ObservationIngestBody,
   headerSessionId?: string | null,
-): ObservationReceipt {
+): Promise<ObservationReceipt>  {
   assertObservationShape(body);
   const sessionId = resolveSessionId(body, headerSessionId);
-  getSessionScoped(db, actor, sessionId);
+  await getSessionScoped(db, actor, sessionId);
 
   const deviceSequence = Number(body.deviceSequence);
-  const existing = db.get<{
+  const existing = await db.get<{
     id: string;
     visit_id: string | null;
     association_conflict: number;
@@ -315,8 +316,8 @@ export function ingestObservation(
     body.observationType === 'lpr' ||
     body.observationType === 'manual';
 
-  const conflictInfo = detectConflictForIngest(db, actor, sessionId, body);
-  const match = identifying ? matchVehicle(db, actor, body) : { vehicleId: null, familyId: null };
+  const conflictInfo = await detectConflictForIngest(db, actor, sessionId, body);
+  const match = identifying ? await matchVehicle(db, actor, body) : { vehicleId: null, familyId: null };
 
   // Conflict: never treat match as authorized identity for release; force needs_resolution
   const associationConflict = conflictInfo.conflict;
@@ -343,9 +344,9 @@ export function ingestObservation(
     rawPayload: body.rawPayload ?? null,
   };
 
-  db.transaction(() => {
+  await db.transaction(async () => {
     if (identifying) {
-      const open = findOpenVisit(db, actor, sessionId, body.laneId, visitVehicleId);
+      const open = await findOpenVisit(db, actor, sessionId, body.laneId, visitVehicleId);
       if (open) {
         visitId = String(open.id);
         const nextState: VehicleVisitState = associationConflict
@@ -356,7 +357,7 @@ export function ingestObservation(
               : (open.state as VehicleVisitState)
             : 'needs_resolution';
         if (associationConflict || (visitVehicleId && open.vehicle_id !== visitVehicleId)) {
-          db.run(
+          await db.run(
             `UPDATE vehicle_visit SET vehicle_id = ?, family_id = ?, state = ?, lane_id = COALESCE(lane_id, ?)
              WHERE id = ? AND school_id = ?`,
             [
@@ -369,7 +370,7 @@ export function ingestObservation(
             ],
           );
         } else if (associationConflict) {
-          db.run(`UPDATE vehicle_visit SET state = 'needs_resolution' WHERE id = ? AND school_id = ?`, [
+          await db.run(`UPDATE vehicle_visit SET state = 'needs_resolution' WHERE id = ? AND school_id = ?`, [
             visitId,
             actor.schoolId,
           ]);
@@ -378,7 +379,7 @@ export function ingestObservation(
         visitId = uuidv4();
         const state: VehicleVisitState =
           associationConflict || !visitVehicleId ? 'needs_resolution' : 'detected';
-        db.run(
+        await db.run(
           `INSERT INTO vehicle_visit
             (id, tenant_id, school_id, session_id, lane_id, vehicle_id, family_id, state, version)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`,
@@ -396,7 +397,7 @@ export function ingestObservation(
       }
     }
 
-    db.run(
+    await db.run(
       `INSERT INTO observation
         (id, tenant_id, school_id, session_id, device_id, device_sequence, observed_at, received_at,
          lane_id, observation_type, credential_ref, plate_normalized, plate_jurisdiction,
@@ -441,12 +442,12 @@ export function ingestObservation(
 }
 
 /** Batch ingest for Edge fixture replay / host flush. Label SIMULATED. */
-export function ingestObservationBatch(
-  db: SqliteDb,
+export async function ingestObservationBatch(
+  db: DbClient,
   actor: ActorContext,
   body: { sessionId?: string; observations: ObservationIngestBody[] },
   headerSessionId?: string | null,
-): { label: 'SIMULATED'; results: ObservationReceipt[] } {
+): Promise<{ label: 'SIMULATED'; results: ObservationReceipt[] }> {
   if (!Array.isArray(body.observations)) {
     throw new ApiError(400, 'INVALID_BATCH', 'observations array required');
   }
@@ -455,12 +456,12 @@ export function ingestObservationBatch(
     headerSessionId,
   );
   // Validate session once
-  getSessionScoped(db, actor, sessionId);
+  await getSessionScoped(db, actor, sessionId);
 
   const results: ObservationReceipt[] = [];
   for (const obs of body.observations) {
     results.push(
-      ingestObservation(
+      await ingestObservation(
         db,
         actor,
         { ...obs, sessionId: obs.sessionId ?? body.sessionId ?? sessionId },
@@ -472,8 +473,8 @@ export function ingestObservationBatch(
 }
 
 /** Create + optionally queue a visit with per-student associations (M1 helper). */
-export function createAndQueueVisit(
-  db: SqliteDb,
+export async function createAndQueueVisit(
+  db: DbClient,
   actor: ActorContext,
   body: {
     sessionId: string;
@@ -484,13 +485,13 @@ export function createAndQueueVisit(
   },
   idempotencyKey: string,
 ) {
-  const session = getSessionScoped(db, actor, body.sessionId);
+  const session = await getSessionScoped(db, actor, body.sessionId);
   if (session.status !== 'active') {
     throw new ApiError(409, 'SESSION_NOT_ACTIVE', 'Session must be active to ingest visits');
   }
 
   for (const studentId of body.studentIds) {
-    const student = db.get<{ id: string }>(
+    const student = await db.get<{ id: string }>(
       `SELECT id FROM student WHERE id = ? AND school_id = ? AND active = 1`,
       [studentId, actor.schoolId],
     );
@@ -502,7 +503,7 @@ export function createAndQueueVisit(
   let vehicleId = body.vehicleId ?? null;
   let familyId: string | null = null;
   if (vehicleId) {
-    const vehicle = db.get<{ id: string; family_id: string | null }>(
+    const vehicle = await db.get<{ id: string; family_id: string | null }>(
       `SELECT id, family_id FROM vehicle WHERE id = ? AND school_id = ?`,
       [vehicleId, actor.schoolId],
     );
@@ -516,8 +517,8 @@ export function createAndQueueVisit(
   const initial: VehicleVisitState = vehicleId ? 'detected' : 'needs_resolution';
   const mode = session.mode as OperatingMode;
 
-  db.transaction(() => {
-    db.run(
+  await db.transaction(async () => {
+    await db.run(
       `INSERT INTO vehicle_visit
         (id, tenant_id, school_id, session_id, lane_id, vehicle_id, family_id, state, version)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`,
@@ -534,9 +535,9 @@ export function createAndQueueVisit(
     );
 
     for (const studentId of body.studentIds) {
-      db.run(`INSERT INTO visit_student (visit_id, student_id) VALUES (?, ?)`, [visitId, studentId]);
+      await db.run(`INSERT INTO visit_student (visit_id, student_id) VALUES (?, ?)`, [visitId, studentId]);
       // INV-01: one dismissal per student per session
-      const existingDismissal = db.get<{ id: string }>(
+      const existingDismissal = await db.get<{ id: string }>(
         `SELECT id FROM student_dismissal WHERE session_id = ? AND student_id = ?`,
         [body.sessionId, studentId],
       );
@@ -547,7 +548,7 @@ export function createAndQueueVisit(
           'Student already has a dismissal record for this session (INV-01)',
         );
       }
-      db.run(
+      await db.run(
         `INSERT INTO student_dismissal
           (id, tenant_id, school_id, session_id, student_id, visit_id, state, version)
          VALUES (?, ?, ?, ?, ?, ?, 'expected', 1)`,
@@ -564,7 +565,7 @@ export function createAndQueueVisit(
       if (!result.ok) {
         throw new ApiError(409, result.code, result.message);
       }
-      db.run(`UPDATE vehicle_visit SET state = ?, version = ? WHERE id = ?`, [
+      await db.run(`UPDATE vehicle_visit SET state = ?, version = ? WHERE id = ?`, [
         result.to,
         result.version,
         visitId,
@@ -572,30 +573,30 @@ export function createAndQueueVisit(
     }
   });
 
-  const row = db.get<VisitRow>(`SELECT * FROM vehicle_visit WHERE id = ?`, [visitId])!;
-  return toVisitDto(db, row);
+  const row = (await db.get<VisitRow>(`SELECT * FROM vehicle_visit WHERE id = ?`, [visitId]))!;
+  return await toVisitDto(db, row);
 }
 
-export function resolveVisit(
-  db: SqliteDb,
+export async function resolveVisit(
+  db: DbClient,
   actor: ActorContext,
   visitId: string,
   body: { expectedVersion: number; selectedVehicleId?: string | null; unknown?: boolean },
   idempotencyKey: string,
 ) {
-  const row = getVisitScoped(db, actor, visitId);
-  const session = getSessionScoped(db, actor, String(row.session_id));
+  const row = await getVisitScoped(db, actor, visitId);
+  const session = await getSessionScoped(db, actor, String(row.session_id));
   const mode = session.mode as OperatingMode;
 
   if (body.selectedVehicleId) {
-    const vehicle = db.get<{ id: string; family_id: string | null }>(
+    const vehicle = await db.get<{ id: string; family_id: string | null }>(
       `SELECT id, family_id FROM vehicle WHERE id = ? AND school_id = ?`,
       [body.selectedVehicleId, actor.schoolId],
     );
     if (!vehicle) {
       throw new ApiError(403, 'CROSS_SCHOOL_DENIED', 'Vehicle not in school scope');
     }
-    db.run(`UPDATE vehicle_visit SET vehicle_id = ?, family_id = ? WHERE id = ? AND school_id = ?`, [
+    await db.run(`UPDATE vehicle_visit SET vehicle_id = ?, family_id = ? WHERE id = ? AND school_id = ?`, [
       body.selectedVehicleId,
       vehicle.family_id,
       visitId,
@@ -612,19 +613,20 @@ export function resolveVisit(
     throw new ApiError(result.code === 'VERSION_CONFLICT' ? 409 : 409, result.code, result.message);
   }
 
-  db.run(`UPDATE vehicle_visit SET state = ?, version = ? WHERE id = ? AND version = ?`, [
+  await db.run(`UPDATE vehicle_visit SET state = ?, version = ? WHERE id = ? AND version = ?`, [
     result.to,
     result.version,
     visitId,
     body.expectedVersion,
   ]);
 
-  const updated = db.get<VisitRow>(`SELECT * FROM vehicle_visit WHERE id = ?`, [visitId])!;
-  return toVisitDto(db, updated);
+  const updated = (await db.get<VisitRow>(`SELECT * FROM vehicle_visit WHERE id = ?`, [visitId]))!;
+  return await toVisitDto(db, updated);
 }
 
-export function getVisitScoped(db: SqliteDb, actor: ActorContext, visitId: string): VisitRow {
-  const row = db.get<VisitRow>(
+export async function getVisitScoped(
+  db: DbClient, actor: ActorContext, visitId: string): Promise<VisitRow>  {
+  const row = await db.get<VisitRow>(
     `SELECT * FROM vehicle_visit WHERE id = ? AND school_id = ? AND tenant_id = ?`,
     [visitId, actor.schoolId, actor.tenantId],
   );
@@ -634,11 +636,12 @@ export function getVisitScoped(db: SqliteDb, actor: ActorContext, visitId: strin
   return row;
 }
 
-export function listVisits(db: SqliteDb, actor: ActorContext, sessionId: string) {
-  getSessionScoped(db, actor, sessionId);
-  const rows = db.all<VisitRow>(
+export async function listVisits(
+  db: DbClient, actor: ActorContext, sessionId: string) {
+  await getSessionScoped(db, actor, sessionId);
+  const rows = await db.all<VisitRow>(
     `SELECT * FROM vehicle_visit WHERE session_id = ? AND school_id = ? ORDER BY created_at`,
     [sessionId, actor.schoolId],
   );
-  return rows.map((r) => toVisitDto(db, r));
+  return Promise.all(rows.map((r) => toVisitDto(db, r)));
 }

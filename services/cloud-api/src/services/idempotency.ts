@@ -1,4 +1,4 @@
-import type { SqliteDb } from '../db/client.js';
+import type { DbClient } from '../db/client.js';
 import { sha256 } from '../util/hash.js';
 import { ApiError } from '../util/errors.js';
 
@@ -8,8 +8,8 @@ export interface IdempotentResult {
   body: unknown;
 }
 
-export function beginIdempotent(
-  db: SqliteDb,
+export async function beginIdempotent(
+  db: DbClient,
   opts: {
     actorId: string;
     route: string;
@@ -17,9 +17,9 @@ export function beginIdempotent(
     key: string;
     requestBody: unknown;
   },
-): IdempotentResult | null {
+): Promise<IdempotentResult | null> {
   const requestHash = sha256(JSON.stringify(opts.requestBody ?? null));
-  const existing = db.get<{
+  const existing = await db.get<{
     request_hash: string;
     response_status: number;
     response_body: string | null;
@@ -42,12 +42,16 @@ export function beginIdempotent(
   return {
     replay: true,
     status: Number(existing.response_status),
-    body: existing.response_body ? JSON.parse(String(existing.response_body)) : null,
+    body: existing.response_body == null
+      ? null
+      : typeof existing.response_body === 'string'
+        ? JSON.parse(existing.response_body)
+        : existing.response_body,
   };
 }
 
-export function completeIdempotent(
-  db: SqliteDb,
+export async function completeIdempotent(
+  db: DbClient,
   opts: {
     actorId: string;
     route: string;
@@ -57,9 +61,9 @@ export function completeIdempotent(
     status: number;
     body: unknown;
   },
-): void {
+): Promise<void> {
   const requestHash = sha256(JSON.stringify(opts.requestBody ?? null));
-  db.run(
+  await db.run(
     `INSERT INTO idempotency_record
       (actor_id, route, target, key, request_hash, response_status, response_body)
      VALUES (?, ?, ?, ?, ?, ?, ?)`,

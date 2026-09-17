@@ -2,14 +2,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import initSqlJs, { type Database, type SqlValue } from 'sql.js';
+import type { DbClient, DbDriver, DbParam, DbRow } from './types.js';
+
+export type { DbClient, DbDriver, DbParam, DbRow } from './types.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '../../../../');
 const DEFAULT_SCHEMA = path.join(REPO_ROOT, 'database/sqlite/schema.sqlite.sql');
 
-export type DbRow = Record<string, unknown>;
-
-export class SqliteDb {
+export class SqliteDb implements DbClient {
+  readonly driver: DbDriver = 'sqljs';
   private inTx = false;
 
   private constructor(
@@ -17,15 +19,16 @@ export class SqliteDb {
     private filePath: string | null,
   ) {}
 
-  static async open(options: {
-    filePath?: string | null;
-    schemaPath?: string;
-    seed?: (db: SqliteDb) => void;
-    reset?: boolean;
-  } = {}): Promise<SqliteDb> {
+  static async open(
+    options: {
+      filePath?: string | null;
+      schemaPath?: string;
+      seed?: (db: DbClient) => void | Promise<void>;
+      reset?: boolean;
+    } = {},
+  ): Promise<SqliteDb> {
     const SQL = await initSqlJs({
-      locateFile: (file) =>
-        path.join(REPO_ROOT, 'node_modules/sql.js/dist', file),
+      locateFile: (file) => path.join(REPO_ROOT, 'node_modules/sql.js/dist', file),
     });
 
     const filePath = options.filePath ?? null;
@@ -46,7 +49,7 @@ export class SqliteDb {
     db.exec(schemaSql);
 
     if (options.seed) {
-      options.seed(wrapper);
+      await options.seed(wrapper);
     }
 
     wrapper.persist();
@@ -61,19 +64,19 @@ export class SqliteDb {
     fs.writeFileSync(this.filePath, Buffer.from(data));
   }
 
-  exec(sql: string): void {
+  async exec(sql: string): Promise<void> {
     this.db.exec(sql);
     if (!this.inTx) this.persist();
   }
 
-  run(sql: string, params: SqlValue[] = []): void {
-    this.db.run(sql, params);
+  async run(sql: string, params: DbParam[] = []): Promise<void> {
+    this.db.run(sql, params as SqlValue[]);
     if (!this.inTx) this.persist();
   }
 
-  get<T extends object = DbRow>(sql: string, params: SqlValue[] = []): T | undefined {
+  async get<T extends object = DbRow>(sql: string, params: DbParam[] = []): Promise<T | undefined> {
     const stmt = this.db.prepare(sql);
-    stmt.bind(params);
+    stmt.bind(params as SqlValue[]);
     if (!stmt.step()) {
       stmt.free();
       return undefined;
@@ -83,9 +86,9 @@ export class SqliteDb {
     return row;
   }
 
-  all<T extends object = DbRow>(sql: string, params: SqlValue[] = []): T[] {
+  async all<T extends object = DbRow>(sql: string, params: DbParam[] = []): Promise<T[]> {
     const stmt = this.db.prepare(sql);
-    stmt.bind(params);
+    stmt.bind(params as SqlValue[]);
     const rows: T[] = [];
     while (stmt.step()) {
       rows.push(stmt.getAsObject() as T);
@@ -94,19 +97,18 @@ export class SqliteDb {
     return rows;
   }
 
-  /** Run multiple statements without intermediate disk writes; persist once. */
-  transaction(fn: () => void): void {
+  async transaction<T>(fn: () => Promise<T>): Promise<T> {
     if (this.inTx) {
-      fn();
-      return;
+      return fn();
     }
     this.inTx = true;
     this.db.run('BEGIN');
     try {
-      fn();
+      const result = await fn();
       this.db.run('COMMIT');
       this.inTx = false;
       this.persist();
+      return result;
     } catch (err) {
       try {
         this.db.run('ROLLBACK');
@@ -118,8 +120,71 @@ export class SqliteDb {
     }
   }
 
-  close(): void {
+  async close(): Promise<void> {
     this.persist();
     this.db.close();
   }
+}
+
+export type OpenCloudDbOptions = {
+  driver?: DbDriver;
+  /** sql.js file path; ignored for pglite/pg unless driver=sqljs */
+  filePath?: string | null;
+  /** PGlite data directory; default infra/pglite/data/rideguard_cloud */
+  pgliteDataDir?: string | null;
+  /** Use in-memory PGlite (tests). */
+  pgliteMemory?: boolean;
+  databaseUrl?: string;
+  seed?: (db: DbClient) => void | Promise<void>;
+  reset?: boolean;
+  migrate?: boolean;
+};
+
+function inferDriver(opts: OpenCloudDbOptions): DbDriver {
+  if (opts.driver) return opts.driver;
+  const envDriver = process.env.CLOUD_DB_DRIVER?.toLowerCase();
+  if (envDriver === 'pglite' || envDriver === 'sqljs' || envDriver === 'pg') {
+    return envDriver;
+  }
+  const url = opts.databaseUrl ?? process.env.CLOUD_DATABASE_URL ?? '';
+  if (url.startsWith('postgresql://') || url.startsWith('postgres://')) return 'pg';
+  if (url.startsWith('pglite://')) return 'pglite';
+  return 'sqljs';
+}
+
+/**
+ * Open cloud-api persistence.
+ * Default driver: sql.js (demo). Set CLOUD_DB_DRIVER=pglite|pg or a postgres URL for PG paths.
+ */
+export async function openCloudDb(options: OpenCloudDbOptions = {}): Promise<DbClient> {
+  const driver = inferDriver(options);
+  if (driver === 'sqljs') {
+    return SqliteDb.open({
+      filePath: options.filePath,
+      seed: options.seed,
+      reset: options.reset,
+    });
+  }
+  if (driver === 'pglite') {
+    const { PgliteStore } = await import('./pglite-store.js');
+    return PgliteStore.open({
+      dataDir: options.pgliteMemory ? null : options.pgliteDataDir,
+      memory: options.pgliteMemory ?? (options.pgliteDataDir === null || options.filePath === null),
+      seed: options.seed,
+      reset: options.reset,
+      migrate: options.migrate ?? true,
+    });
+  }
+  const { PgStore } = await import('./pg-store.js');
+  const url = options.databaseUrl ?? process.env.CLOUD_DATABASE_URL;
+  if (!url || (!url.startsWith('postgresql://') && !url.startsWith('postgres://'))) {
+    throw new Error(
+      'CLOUD_DB_DRIVER=pg requires CLOUD_DATABASE_URL=postgresql://... (TCP Postgres). PGlite is in-process only.',
+    );
+  }
+  return PgStore.open({
+    connectionString: url,
+    seed: options.seed,
+    migrate: options.migrate ?? false,
+  });
 }

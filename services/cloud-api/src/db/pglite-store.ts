@@ -1,0 +1,144 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { PGlite } from '@electric-sql/pglite';
+import type { DbClient, DbDriver, DbParam, DbRow } from './types.js';
+import {
+  coerceParamsForPg,
+  prepareSqlForPglite,
+  qmarkToPgParams,
+  rewriteSqliteSqlForPg,
+} from './sql-prep.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.resolve(__dirname, '../../../../');
+const DEFAULT_DATA_DIR = path.join(REPO_ROOT, 'infra/pglite/data/rideguard_cloud');
+const SCHEMA_SQL = path.join(REPO_ROOT, 'database/schema.sql');
+const MIGRATION_FILES = [
+  path.join(REPO_ROOT, 'database/migrations/0002_w1_006_observation_metadata.sql'),
+];
+const COMPAT_SQL = path.join(__dirname, 'pg-compat.sql');
+
+export class PgliteStore implements DbClient {
+  readonly driver: DbDriver = 'pglite';
+  private inTx = false;
+
+  private constructor(private db: PGlite) {}
+
+  static async open(
+    options: {
+      dataDir?: string | null;
+      memory?: boolean;
+      seed?: (db: DbClient) => void | Promise<void>;
+      reset?: boolean;
+      migrate?: boolean;
+    } = {},
+  ): Promise<PgliteStore> {
+    const memory = options.memory === true || options.dataDir === null;
+    let dataDir = memory ? undefined : (options.dataDir ?? DEFAULT_DATA_DIR);
+
+    if (!memory && dataDir) {
+      if (options.reset && fs.existsSync(dataDir)) {
+        fs.rmSync(dataDir, { recursive: true, force: true });
+      }
+      fs.mkdirSync(dataDir, { recursive: true });
+    }
+
+    const db = memory ? await PGlite.create() : await PGlite.create(dataDir!);
+    const store = new PgliteStore(db);
+
+    if (options.migrate !== false) {
+      await store.applyMigrations();
+    }
+
+    if (options.seed) {
+      await options.seed(store);
+    }
+
+    return store;
+  }
+
+  private async applyMigrations(): Promise<void> {
+    const schemaRaw = fs.readFileSync(SCHEMA_SQL, 'utf8');
+    const schemaPrep = prepareSqlForPglite(schemaRaw, { sourceLabel: 'database/schema.sql' });
+    await this.db.exec(schemaPrep.sql);
+
+    for (const migPath of MIGRATION_FILES) {
+      if (!fs.existsSync(migPath)) continue;
+      const raw = fs.readFileSync(migPath, 'utf8');
+      const prep = prepareSqlForPglite(raw, { sourceLabel: path.basename(migPath) });
+      const meaningful = prep.sql
+        .split('\n')
+        .filter((l) => l.trim() && !l.trim().startsWith('--'))
+        .join('\n')
+        .trim();
+      if (!meaningful) continue;
+      try {
+        await this.db.exec(prep.sql);
+      } catch (e) {
+        const msg = String((e as Error).message || e);
+        if (!/already exists/i.test(msg) && !/duplicate column/i.test(msg)) {
+          throw e;
+        }
+      }
+    }
+
+    if (fs.existsSync(COMPAT_SQL)) {
+      await this.db.exec(fs.readFileSync(COMPAT_SQL, 'utf8'));
+    }
+  }
+
+  private prepare(sql: string, params: DbParam[] = []): { text: string; values: unknown[] } {
+    const rewritten = rewriteSqliteSqlForPg(sql);
+    const text = qmarkToPgParams(rewritten);
+    const values = coerceParamsForPg(rewritten, params);
+    return { text, values };
+  }
+
+  async exec(sql: string): Promise<void> {
+    await this.db.exec(sql);
+  }
+
+  async run(sql: string, params: DbParam[] = []): Promise<void> {
+    const { text, values } = this.prepare(sql, params);
+    await this.db.query(text, values);
+  }
+
+  async get<T extends object = DbRow>(sql: string, params: DbParam[] = []): Promise<T | undefined> {
+    const { text, values } = this.prepare(sql, params);
+    const res = await this.db.query<T>(text, values);
+    return res.rows[0];
+  }
+
+  async all<T extends object = DbRow>(sql: string, params: DbParam[] = []): Promise<T[]> {
+    const { text, values } = this.prepare(sql, params);
+    const res = await this.db.query<T>(text, values);
+    return res.rows;
+  }
+
+  async transaction<T>(fn: () => Promise<T>): Promise<T> {
+    if (this.inTx) {
+      return fn();
+    }
+    this.inTx = true;
+    try {
+      await this.db.exec('BEGIN');
+      const result = await fn();
+      await this.db.exec('COMMIT');
+      this.inTx = false;
+      return result;
+    } catch (err) {
+      try {
+        await this.db.exec('ROLLBACK');
+      } catch {
+        /* ignore */
+      }
+      this.inTx = false;
+      throw err;
+    }
+  }
+
+  async close(): Promise<void> {
+    await this.db.close();
+  }
+}

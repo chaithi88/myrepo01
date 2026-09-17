@@ -4,14 +4,14 @@
  */
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { SqliteDb } from '../src/db/client.js';
+import { openCloudDb, type DbClient } from '../src/db/client.js';
 import { seedSyntheticFixture } from '../src/db/seed.js';
 import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import { loadFixtureObservations } from '../src/util/fixtureReplay.js';
 import type { FastifyInstance } from 'fastify';
 
-let db: SqliteDb;
+let db: DbClient;
 let app: FastifyInstance;
 
 function headers(actorId: string, schoolId: string, idem?: string, sessionId?: string) {
@@ -69,14 +69,14 @@ async function startStandardSession(schoolDate: string, idemPrefix: string) {
 }
 
 before(async () => {
-  db = await SqliteDb.open({ filePath: null, seed: seedSyntheticFixture });
+  db = await openCloudDb({ filePath: null, seed: seedSyntheticFixture });
   app = await buildApp(db);
   await app.ready();
 });
 
 after(async () => {
   await app.close();
-  db.close();
+  await db.close();
 });
 
 describe('W1-006 observation ingest + Enhanced verification (SIMULATED)', () => {
@@ -113,7 +113,7 @@ describe('W1-006 observation ingest + Enhanced verification (SIMULATED)', () => 
     assert.ok(body.visitId);
     assert.ok(body.receiptId);
 
-    const row = db.get<{
+    const row = await db.get<{
       plate_jurisdiction: string | null;
       simulation_mode: number;
       quality: number;
@@ -127,7 +127,7 @@ describe('W1-006 observation ingest + Enhanced verification (SIMULATED)', () => 
     assert.equal(row.evidence_pointer, 'sim://lpr/sim-lpr-p1p2/SYN001');
     assert.equal(String(row.visit_id), body.visitId);
 
-    const visit = db.get<{ state: string; vehicle_id: string | null }>(
+    const visit = await db.get<{ state: string; vehicle_id: string | null }>(
       `SELECT state, vehicle_id FROM vehicle_visit WHERE id = ?`,
       [body.visitId],
     );
@@ -258,7 +258,7 @@ describe('W1-006 observation ingest + Enhanced verification (SIMULATED)', () => 
     }
 
     // No release_commit may appear from observation alone
-    const releases = db.all<{ c: number }>(
+    const releases = await db.all<{ c: number }>(
       `SELECT COUNT(*) AS c FROM student_dismissal
        WHERE session_id = ? AND release_commit_id IS NOT NULL`,
       [sessionId],
@@ -268,7 +268,7 @@ describe('W1-006 observation ingest + Enhanced verification (SIMULATED)', () => 
     // Visit linked to conflict stays needs_resolution (not treated as authorized)
     const visitIds = [...new Set(results.map((r) => r.visitId).filter(Boolean))];
     for (const vid of visitIds) {
-      const visit = db.get<{ state: string }>(`SELECT state FROM vehicle_visit WHERE id = ?`, [vid]);
+      const visit = await db.get<{ state: string }>(`SELECT state FROM vehicle_visit WHERE id = ?`, [vid]);
       assert.ok(visit);
       assert.notEqual(visit.state, 'exited');
       // Conflict path forces human resolution

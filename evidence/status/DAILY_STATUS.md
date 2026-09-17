@@ -5,12 +5,13 @@ Date and repository revision: **2026-09-17 CT** — local `/workspace/rideguard`
 Current milestone and release gate: **M1 Standard vertical slice** / **G0→G1** (not G1 complete). Not production-ready.
 
 ## Just integrated
+- **TASK-W1-022** cloud-api DbClient + SqliteDb/PgliteStore/PgStore; cloud-api tests **34/34**.
 - **TASK-W1-024** RCC vitest `3.2.7` → `4.1.11`: GHSA-82fw-gwwq-j7x9 cleared; RCC tests **28/28**; merge `990c0d9`.
 - Repo `npm audit`: **0 critical**, **1 high** (postcss via next in teacher-web), **1 moderate** (next via postcss). Vitest moderates gone.
 
 ## Active
 - **TASK-W1-025** Teacher SEC-006 next/postcss remediation — assigned on `task/W1-025-teacher-sec006-postcss` (worktree `/workspace/rideguard-wt-teacher3`). Advisory severity stays high; findings-only until Security re-check.
-- **TASK-W1-022** Backend PGlite store wire — work in progress on `task/W1-022-backend-pglite-store` (worktree has substantial uncommitted changes; no handoff yet).
+- **TASK-W1-022** Backend PGlite/pg DbClient — **integrated** (sql.js default; PGlite/pg optional). Residual: multi-connection FOR UPDATE / RLS need TCP Postgres.
 - **SEC-007** closed on main (Security re-check `82eddb2`).
 
 ## Recently integrated (this wave)

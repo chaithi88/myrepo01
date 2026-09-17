@@ -1,12 +1,12 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { SqliteDb } from '../src/db/client.js';
+import { openCloudDb, type DbClient } from '../src/db/client.js';
 import { seedSyntheticFixture } from '../src/db/seed.js';
 import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import type { FastifyInstance } from 'fastify';
 
-let db: SqliteDb;
+let db: DbClient;
 let app: FastifyInstance;
 
 function headers(actorId: string, schoolId: string, idem?: string, extra?: Record<string, string>) {
@@ -100,14 +100,14 @@ async function createLockedBatch(sessionId: string, visitId: string, idemPrefix:
 }
 
 before(async () => {
-  db = await SqliteDb.open({ filePath: null, seed: seedSyntheticFixture });
+  db = await openCloudDb({ filePath: null, seed: seedSyntheticFixture });
   app = await buildApp(db);
   await app.ready();
 });
 
 after(async () => {
   await app.close();
-  db.close();
+  await db.close();
 });
 
 describe('TASK-W1-012 RCC API gaps (hold/retain, list batches, snapshot)', () => {

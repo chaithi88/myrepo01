@@ -9,7 +9,7 @@ import {
   type TransitionContext,
   type VehicleVisitState,
 } from '@rideguard/domain';
-import type { SqliteDb } from '../db/client.js';
+import type { DbClient } from '../db/client.js';
 import type { ActorContext } from '../auth/actor.js';
 import { ApiError } from '../util/errors.js';
 import { getSessionScoped } from './sessionService.js';
@@ -25,8 +25,9 @@ export interface BatchRow {
   version: number;
 }
 
-function toDto(db: SqliteDb, row: BatchRow) {
-  const visits = db.all<{ visit_id: string; ordinal: number }>(
+async function toDto(
+  db: DbClient, row: BatchRow) {
+  const visits = await db.all<{ visit_id: string; ordinal: number }>(
     `SELECT visit_id, ordinal FROM batch_visit WHERE batch_id = ? ORDER BY ordinal`,
     [row.id],
   );
@@ -49,7 +50,7 @@ function buildCtx(
   expectedVersion: number,
   idempotencyKey: string,
   extra: Partial<TransitionContext> = {},
-): TransitionContext {
+): TransitionContext  {
   return {
     tenantId: actor.tenantId,
     schoolId: actor.schoolId,
@@ -63,8 +64,9 @@ function buildCtx(
   };
 }
 
-export function getBatchScoped(db: SqliteDb, actor: ActorContext, batchId: string): BatchRow {
-  const row = db.get<BatchRow>(
+export async function getBatchScoped(
+  db: DbClient, actor: ActorContext, batchId: string): Promise<BatchRow>  {
+  const row = await db.get<BatchRow>(
     `SELECT * FROM batch WHERE id = ? AND school_id = ? AND tenant_id = ?`,
     [batchId, actor.schoolId, actor.tenantId],
   );
@@ -74,26 +76,26 @@ export function getBatchScoped(db: SqliteDb, actor: ActorContext, batchId: strin
   return row;
 }
 
-export function createBatch(
-  db: SqliteDb,
+export async function createBatch(
+  db: DbClient,
   actor: ActorContext,
   body: { sessionId: string; laneId: string; visitIds: string[] },
 ) {
-  const session = getSessionScoped(db, actor, body.sessionId);
+  const session = await getSessionScoped(db, actor, body.sessionId);
   if (!body.visitIds.length) {
     throw new ApiError(400, 'VISITS_REQUIRED', 'visitIds must be non-empty');
   }
 
   const batchId = uuidv4();
-  db.transaction(() => {
-    db.run(
+  await db.transaction(async () => {
+    await db.run(
       `INSERT INTO batch (id, tenant_id, school_id, session_id, lane_id, state, version)
        VALUES (?, ?, ?, ?, ?, 'forming', 1)`,
       [batchId, actor.tenantId, actor.schoolId, body.sessionId, body.laneId],
     );
 
-    body.visitIds.forEach((visitId, idx) => {
-      const visit = getVisitScoped(db, actor, visitId);
+    for (const [idx, visitId] of body.visitIds.entries()) {
+      const visit = await getVisitScoped(db, actor, visitId);
       if (String(visit.session_id) !== body.sessionId) {
         throw new ApiError(409, 'SESSION_MISMATCH', 'Visit belongs to a different session');
       }
@@ -104,7 +106,7 @@ export function createBatch(
           `Visit ${visitId} must be queued before batch assignment`,
         );
       }
-      db.run(`INSERT INTO batch_visit (batch_id, visit_id, ordinal) VALUES (?, ?, ?)`, [
+      await db.run(`INSERT INTO batch_visit (batch_id, visit_id, ordinal) VALUES (?, ?, ?)`, [
         batchId,
         visitId,
         idx + 1,
@@ -126,19 +128,19 @@ export function createBatch(
       if (!result.ok) {
         throw new ApiError(409, result.code, result.message);
       }
-      db.run(`UPDATE vehicle_visit SET state = ?, version = ? WHERE id = ?`, [
+      await db.run(`UPDATE vehicle_visit SET state = ?, version = ? WHERE id = ?`, [
         result.to,
         result.version,
         visitId,
       ]);
-    });
+    }
   });
 
-  return toDto(db, getBatchScoped(db, actor, batchId));
+  return await toDto(db, await getBatchScoped(db, actor, batchId));
 }
 
-export function lockBatch(
-  db: SqliteDb,
+export async function lockBatch(
+  db: DbClient,
   actor: ActorContext,
   batchId: string,
   body: { expectedVersion: number; physicalOrderConfirmed: boolean },
@@ -147,8 +149,8 @@ export function lockBatch(
   if (!body.physicalOrderConfirmed) {
     throw new ApiError(400, 'ORDER_NOT_CONFIRMED', 'physicalOrderConfirmed must be true');
   }
-  const row = getBatchScoped(db, actor, batchId);
-  const session = getSessionScoped(db, actor, String(row.session_id));
+  const row = await getBatchScoped(db, actor, batchId);
+  const session = await getSessionScoped(db, actor, String(row.session_id));
   const mode = session.mode as OperatingMode;
 
   const result = transitionBatch(
@@ -167,25 +169,25 @@ export function lockBatch(
     throw new ApiError(409, result.code, result.message);
   }
 
-  db.run(`UPDATE batch SET state = ?, version = ? WHERE id = ? AND version = ?`, [
+  await db.run(`UPDATE batch SET state = ?, version = ? WHERE id = ? AND version = ?`, [
     result.to,
     result.version,
     batchId,
     body.expectedVersion,
   ]);
-  return toDto(db, getBatchScoped(db, actor, batchId));
+  return await toDto(db, await getBatchScoped(db, actor, batchId));
 }
 
 /** Stage batch + request_staging for listed students (per-student). */
-export function stageBatch(
-  db: SqliteDb,
+export async function stageBatch(
+  db: DbClient,
   actor: ActorContext,
   batchId: string,
   body: { expectedVersion: number; studentIds: string[] },
   idempotencyKey: string,
 ) {
-  const row = getBatchScoped(db, actor, batchId);
-  const session = getSessionScoped(db, actor, String(row.session_id));
+  const row = await getBatchScoped(db, actor, batchId);
+  const session = await getSessionScoped(db, actor, String(row.session_id));
   const mode = session.mode as OperatingMode;
 
   const batchResult = transitionBatch(
@@ -211,8 +213,8 @@ export function stageBatch(
     version: number;
   }> = [];
 
-  db.transaction(() => {
-    db.run(`UPDATE batch SET state = ?, version = ? WHERE id = ? AND version = ?`, [
+  await db.transaction(async () => {
+    await db.run(`UPDATE batch SET state = ?, version = ? WHERE id = ? AND version = ?`, [
       batchResult.to,
       batchResult.version,
       batchId,
@@ -220,7 +222,7 @@ export function stageBatch(
     ]);
 
     for (const studentId of body.studentIds) {
-      const dismissal = db.get<{
+      const dismissal = await db.get<{
         id: string;
         state: string;
         version: number;
@@ -251,7 +253,7 @@ export function stageBatch(
       if (!dResult.ok) {
         throw new ApiError(409, dResult.code, dResult.message);
       }
-      db.run(`UPDATE student_dismissal SET state = ?, version = ? WHERE id = ?`, [
+      await db.run(`UPDATE student_dismissal SET state = ?, version = ? WHERE id = ?`, [
         dResult.to,
         dResult.version,
         dismissal.id,
@@ -265,18 +267,18 @@ export function stageBatch(
     }
   });
 
-  return { batch: toDto(db, getBatchScoped(db, actor, batchId)), dismissals };
+  return { batch: await toDto(db, await getBatchScoped(db, actor, batchId)), dismissals };
 }
 
-function resolveVisitsWhenStudentsDone(
-  db: SqliteDb,
+async function resolveVisitsWhenStudentsDone(
+  db: DbClient,
   actor: ActorContext,
   batchId: string,
   sessionId: string,
   mode: OperatingMode,
   idempotencyKey: string,
-): boolean {
-  const visits = db.all<{ visit_id: string; state: string; version: number }>(
+): Promise<boolean> {
+  const visits = await db.all<{ visit_id: string; state: string; version: number }>(
     `SELECT bv.visit_id AS visit_id, vv.state AS state, vv.version AS version
      FROM batch_visit bv
      JOIN vehicle_visit vv ON vv.id = bv.visit_id
@@ -287,7 +289,7 @@ function resolveVisitsWhenStudentsDone(
   for (const v of visits) {
     if (['pickup_resolved', 'exited', 'cancelled'].includes(String(v.state))) continue;
 
-    const pending = db.get<{ c: number }>(
+    const pending = await db.get<{ c: number }>(
       `SELECT COUNT(*) AS c FROM student_dismissal
        WHERE visit_id = ? AND state NOT IN ('handed_over', 'absent', 'dismissed_other_method')`,
       [v.visit_id],
@@ -297,7 +299,7 @@ function resolveVisitsWhenStudentsDone(
     let state = String(v.state) as VehicleVisitState;
     let version = Number(v.version);
 
-    const tryCmd = (cmd: string) => {
+    const tryCmd = async (cmd: string) => {
       const r = transitionVehicleVisit(
         state,
         cmd,
@@ -306,7 +308,7 @@ function resolveVisitsWhenStudentsDone(
       if (!r.ok) return false;
       state = r.to;
       version = r.version;
-      db.run(`UPDATE vehicle_visit SET state = ?, version = ? WHERE id = ?`, [
+      await db.run(`UPDATE vehicle_visit SET state = ?, version = ? WHERE id = ?`, [
         state,
         version,
         v.visit_id,
@@ -314,11 +316,11 @@ function resolveVisitsWhenStudentsDone(
       return true;
     };
 
-    if (state === 'assigned_to_batch') tryCmd('begin_loading');
-    if (state === 'loading') tryCmd('resolve_pickup');
+    if (state === 'assigned_to_batch') await tryCmd('begin_loading');
+    if (state === 'loading') await tryCmd('resolve_pickup');
   }
 
-  const after = db.all<{ state: string }>(
+  const after = await db.all<{ state: string }>(
     `SELECT vv.state AS state FROM batch_visit bv
      JOIN vehicle_visit vv ON vv.id = bv.visit_id
      WHERE bv.batch_id = ?`,
@@ -329,8 +331,8 @@ function resolveVisitsWhenStudentsDone(
   );
 }
 
-export function authorizeBatchExit(
-  db: SqliteDb,
+export async function authorizeBatchExit(
+  db: DbClient,
   actor: ActorContext,
   batchId: string,
   body: { expectedVersion: number; staffMovementConfirmation: boolean },
@@ -340,7 +342,7 @@ export function authorizeBatchExit(
     throw new ApiError(400, 'MOVEMENT_NOT_CONFIRMED', 'staffMovementConfirmation must be true');
   }
 
-  const row = getBatchScoped(db, actor, batchId);
+  const row = await getBatchScoped(db, actor, batchId);
   if (Number(row.version) !== body.expectedVersion) {
     throw new ApiError(
       409,
@@ -349,7 +351,7 @@ export function authorizeBatchExit(
     );
   }
 
-  const session = getSessionScoped(db, actor, String(row.session_id));
+  const session = await getSessionScoped(db, actor, String(row.session_id));
   const mode = session.mode as OperatingMode;
   const sessionId = String(row.session_id);
 
@@ -357,8 +359,8 @@ export function authorizeBatchExit(
   let finalVersion = Number(row.version);
   let finalState: BatchState = row.state as BatchState;
 
-  db.transaction(() => {
-    const dispositionsResolved = resolveVisitsWhenStudentsDone(
+  await db.transaction(async () => {
+    const dispositionsResolved = await resolveVisitsWhenStudentsDone(
       db,
       actor,
       batchId,
@@ -370,7 +372,7 @@ export function authorizeBatchExit(
     let state = row.state as BatchState;
     let version = Number(row.version);
 
-    const advance = (cmd: 'begin_loading' | 'mark_release_ready' | 'authorize_exit') => {
+    const advance = async (cmd: 'begin_loading' | 'mark_release_ready' | 'authorize_exit') => {
       const r = transitionBatch(
         state,
         cmd,
@@ -386,31 +388,32 @@ export function authorizeBatchExit(
     };
 
     if (state === 'staging') {
-      advance('begin_loading');
-      advance('mark_release_ready');
+      await advance('begin_loading');
+      await advance('mark_release_ready');
     } else if (state === 'loading') {
-      advance('mark_release_ready');
+      await advance('mark_release_ready');
     } else if (state === 'locked' || state === 'forming') {
       throw new ApiError(409, 'NOT_STAGED', 'Batch must reach staging before exit authorization');
     }
 
-    advance('authorize_exit');
+    await advance('authorize_exit');
 
-    db.run(`UPDATE batch SET state = ?, version = ? WHERE id = ? AND version = ?`, [
+    await db.run(`UPDATE batch SET state = ?, version = ? WHERE id = ? AND version = ?`, [
       state,
       version,
       batchId,
       body.expectedVersion,
     ]);
 
-    const epoch =
-      db.get<{ epoch: number }>(`SELECT epoch FROM edge_controller_epoch WHERE school_id = ?`, [
-        actor.schoolId,
-      ])?.epoch ?? 1;
+    const epochRow = await db.get<{ epoch: number }>(
+      `SELECT epoch FROM edge_controller_epoch WHERE school_id = ?`,
+      [actor.schoolId],
+    );
+    const epoch = epochRow?.epoch ?? 1;
 
     commandId = uuidv4();
     const expiresAt = new Date(Date.now() + 30_000).toISOString();
-    db.run(
+    await db.run(
       `INSERT INTO signal_command
         (id, tenant_id, school_id, session_id, batch_id, controller_epoch, desired_movement,
          expected_state, interlock_evidence_ref, expires_at, issuer, idempotency_key, state)
@@ -435,7 +438,7 @@ export function authorizeBatchExit(
 
   return {
     batch: {
-      ...toDto(db, getBatchScoped(db, actor, batchId)),
+      ...await toDto(db, await getBatchScoped(db, actor, batchId)),
       state: finalState,
       version: finalVersion,
     },
@@ -447,25 +450,26 @@ export function authorizeBatchExit(
   };
 }
 
-export function listBatches(db: SqliteDb, actor: ActorContext, sessionId: string) {
-  getSessionScoped(db, actor, sessionId);
-  const rows = db.all<BatchRow>(
+export async function listBatches(
+  db: DbClient, actor: ActorContext, sessionId: string) {
+  await getSessionScoped(db, actor, sessionId);
+  const rows = await db.all<BatchRow>(
     `SELECT * FROM batch WHERE session_id = ? AND school_id = ? AND tenant_id = ?
-     ORDER BY rowid`,
+     ORDER BY id`,
     [sessionId, actor.schoolId, actor.tenantId],
   );
-  return rows.map((r) => toDto(db, r));
+  return Promise.all(rows.map((r) => toDto(db, r)));
 }
 
-export function holdBatch(
-  db: SqliteDb,
+export async function holdBatch(
+  db: DbClient,
   actor: ActorContext,
   batchId: string,
   body: { expectedVersion: number; reason?: string },
   idempotencyKey: string,
 ) {
-  const row = getBatchScoped(db, actor, batchId);
-  const session = getSessionScoped(db, actor, String(row.session_id));
+  const row = await getBatchScoped(db, actor, batchId);
+  const session = await getSessionScoped(db, actor, String(row.session_id));
   const mode = session.mode as OperatingMode;
 
   const result = transitionBatch(
@@ -484,14 +488,14 @@ export function holdBatch(
     throw new ApiError(409, result.code, result.message);
   }
 
-  db.transaction(() => {
-    db.run(`UPDATE batch SET state = ?, version = ? WHERE id = ? AND version = ?`, [
+  await db.transaction(async () => {
+    await db.run(`UPDATE batch SET state = ?, version = ? WHERE id = ? AND version = ?`, [
       result.to,
       result.version,
       batchId,
       body.expectedVersion,
     ]);
-    db.run(
+    await db.run(
       `INSERT INTO audit_event
         (id, tenant_id, school_id, actor_id, action, entity_type, entity_id, reason, state_version, outcome)
        VALUES (?, ?, ?, ?, 'hold_batch', 'batch', ?, ?, ?, 'success')`,
@@ -508,7 +512,7 @@ export function holdBatch(
   });
 
   return {
-    ...toDto(db, getBatchScoped(db, actor, batchId)),
+    ...await toDto(db, await getBatchScoped(db, actor, batchId)),
     reason: body.reason ?? null,
   };
 }
