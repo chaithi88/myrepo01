@@ -71,4 +71,17 @@ describe('SIMULATED scenario fixtures', () => {
     assert.equal(expired!.code, 'COMMAND_EXPIRED');
     assert.equal(expired!.phase, 'rejected');
   });
+
+  it('conflicting feedback → FEEDBACK_MISMATCH failed (not silent success)', async () => {
+    const report = await runFixtureFile('conflicting-feedback.json');
+    const results = report.signalResults.filter(
+      (s) => s.commandId === '55555555-5555-4555-8555-555555555555',
+    );
+    assert.ok(results.length >= 2);
+    assert.equal(results[0]!.phase, 'acknowledged');
+    const failed = results.find((r) => r.phase === 'failed');
+    assert.ok(failed);
+    assert.equal(failed!.ok, false);
+    assert.equal(failed!.code, 'FEEDBACK_MISMATCH');
+  });
 });

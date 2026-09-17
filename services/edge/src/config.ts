@@ -30,6 +30,11 @@ export interface EdgeConfig {
   port: number;
   forwardMaxRetries: number;
   forwardBackoffMs: number;
+  /**
+   * Live signal actuation — MUST remain false for W1 (SIGNAL_ACTUATION_ENABLED default false).
+   * Even simulated authorize_exit never claims live hardware.
+   */
+  signalActuationEnabled: false;
 }
 
 function intEnv(name: string, fallback: number): number {
@@ -58,5 +63,7 @@ export function loadEdgeConfig(overrides: Partial<EdgeConfig> = {}): EdgeConfig 
     port: overrides.port ?? intEnv('EDGE_PORT', 4100),
     forwardMaxRetries: overrides.forwardMaxRetries ?? intEnv('EDGE_FORWARD_MAX_RETRIES', 3),
     forwardBackoffMs: overrides.forwardBackoffMs ?? intEnv('EDGE_FORWARD_BACKOFF_MS', 25),
+    // SIGNAL_ACTUATION_ENABLED ignored for enablement — always false in W1
+    signalActuationEnabled: false,
   };
 }

@@ -12,12 +12,29 @@ import {
 import { DeviceRegistry } from './device-registry.js';
 import { ObservationPipeline } from './observation-pipeline.js';
 import { InMemoryEventLog, type EventLogPort } from './event-log.js';
+import {
+  InMemorySignalJournal,
+  type SignalJournalPort,
+} from './signal-journal.js';
+import { SignalDispatcher } from './signal-dispatcher.js';
 
 export interface EdgeHostOptions {
   controllerEpoch?: number;
   suppressSignalFeedback?: boolean;
   /** Inject durable or in-memory log (default InMemoryEventLog) */
   eventLog?: EventLogPort;
+  /**
+   * Signal phase journal. When omitted:
+   * - if eventLog is DurableEventLog (has appendSignalPhase), use it
+   * - else InMemorySignalJournal
+   */
+  signalJournal?: SignalJournalPort;
+  /** Wall-clock for signal expiry tests */
+  now?: () => Date;
+}
+
+function isSignalJournal(log: EventLogPort): log is EventLogPort & SignalJournalPort {
+  return typeof (log as unknown as SignalJournalPort).appendSignalPhase === 'function';
 }
 
 /** Two-lane SIMULATED edge host: L1/L2 conceptually at points P1/P2 */
@@ -29,10 +46,13 @@ export class EdgeHost {
   readonly lpr: SimulatedLprAdapter;
   readonly loop: SimulatedLoopAdapter;
   readonly controller: SimulatedSignalController;
+  readonly signalJournal: SignalJournalPort;
+  readonly signals: SignalDispatcher;
   private buffer: NormalizedObservation[] = [];
 
   constructor(options: EdgeHostOptions = {}) {
-    this.pipeline = new ObservationPipeline(options.eventLog ?? new InMemoryEventLog());
+    const eventLog = options.eventLog ?? new InMemoryEventLog();
+    this.pipeline = new ObservationPipeline(eventLog);
     this.rfid = new SimulatedRfidAdapter('sim-rfid-p1p2');
     this.lpr = new SimulatedLprAdapter('sim-lpr-p1p2');
     this.loop = new SimulatedLoopAdapter('sim-loop-l1l2');
@@ -40,6 +60,18 @@ export class EdgeHost {
       deviceId: 'sim-signal-ctrl-1',
       activeControllerEpoch: options.controllerEpoch ?? 1,
       suppressFeedback: options.suppressSignalFeedback ?? false,
+      now: options.now,
+      actuationEnabled: false,
+    });
+
+    this.signalJournal =
+      options.signalJournal ??
+      (isSignalJournal(eventLog) ? eventLog : new InMemorySignalJournal());
+
+    this.signals = new SignalDispatcher({
+      controller: this.controller,
+      journal: this.signalJournal,
+      actuationEnabled: false,
     });
 
     this.registry.register(this.rfid);
@@ -49,6 +81,8 @@ export class EdgeHost {
   }
 
   async start(): Promise<void> {
+    // Reload journal into controller memory — never auto-replay actuators
+    this.signals.hydrateFromJournal();
     await this.registry.connectAll();
     this.registry.subscribeAll((obs) => {
       this.buffer.push(obs);
@@ -74,7 +108,9 @@ export class EdgeHost {
       storage: pressure,
       inhibitCritical: pressure.inhibitCritical,
       pendingForward: this.pipeline.log.pendingForwardEventIds().length,
-      label: 'SIMULATED edge host — not commissioned',
+      actuationEnabled: false as const,
+      signalJournalPhases: this.signalJournal.signalPhases().length,
+      label: 'SIMULATED edge host — not commissioned; live actuation DISABLED',
     };
   }
 }

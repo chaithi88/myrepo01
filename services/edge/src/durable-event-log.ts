@@ -30,6 +30,11 @@ import {
   type EventLogPort,
   type LoggedObservation,
 } from './event-log.js';
+import type {
+  SignalJournalPort,
+  SignalPhaseAppendInput,
+  SignalPhaseRecord,
+} from './signal-journal.js';
 
 export type JournalRecord =
   | {
@@ -57,7 +62,8 @@ export type JournalRecord =
       inhibitCritical: boolean;
       reason: string;
       simulationMode: true;
-    };
+    }
+  | SignalPhaseRecord;
 
 export interface DurableEventLogOptions {
   /** Root data dir (default EDGE_DATA_DIR / services/edge/data) */
@@ -68,7 +74,7 @@ export interface DurableEventLogOptions {
 
 const JOURNAL_NAME = 'events/journal.ndjson';
 
-export class DurableEventLog implements EventLogPort {
+export class DurableEventLog implements EventLogPort, SignalJournalPort {
   readonly simulationMode = true as const;
   private readonly dataDir: string;
   private readonly journalPath: string;
@@ -79,6 +85,7 @@ export class DurableEventLog implements EventLogPort {
   private seq = 0;
   private pendingForward = new Set<string>();
   private usedBytes = 0;
+  private signalPhaseEntries: SignalPhaseRecord[] = [];
 
   constructor(options: DurableEventLogOptions) {
     this.dataDir = options.dataDir;
@@ -95,6 +102,7 @@ export class DurableEventLog implements EventLogPort {
     this.seq = 0;
     this.pendingForward.clear();
     this.usedBytes = 0;
+    this.signalPhaseEntries = [];
 
     if (!existsSync(this.journalPath)) {
       return;
@@ -130,6 +138,8 @@ export class DurableEventLog implements EventLogPort {
         }
       } else if (rec.kind === 'forward_result' && rec.status === 'acked') {
         acked.add(rec.eventId);
+      } else if (rec.kind === 'signal_phase') {
+        this.signalPhaseEntries.push(rec);
       }
     }
 
@@ -195,6 +205,7 @@ export class DurableEventLog implements EventLogPort {
     this.seq = 0;
     this.pendingForward.clear();
     this.usedBytes = 0;
+    this.signalPhaseEntries = [];
     mkdirSync(dirname(this.journalPath), { recursive: true });
     writeFileSync(this.journalPath, '', 'utf8');
     // Best-effort fsync empty file
@@ -213,6 +224,7 @@ export class DurableEventLog implements EventLogPort {
     this.seq = 0;
     this.pendingForward.clear();
     this.usedBytes = 0;
+    this.signalPhaseEntries = [];
     if (existsSync(this.dataDir)) {
       rmSync(this.dataDir, { recursive: true, force: true });
     }
@@ -272,6 +284,41 @@ export class DurableEventLog implements EventLogPort {
     if (result.status === 'acked') {
       this.pendingForward.delete(eventId);
     }
+  }
+
+  appendSignalPhase(input: SignalPhaseAppendInput): SignalPhaseRecord {
+    const record: SignalPhaseRecord = {
+      kind: 'signal_phase',
+      commandId: input.commandId,
+      phase: input.phase,
+      controllerEpoch: input.controllerEpoch,
+      idempotencyKey: input.idempotencyKey,
+      expectedState: input.expectedState,
+      observedState: input.observedState ?? null,
+      code: input.code,
+      desiredMovement: input.desiredMovement,
+      envelope: input.envelope,
+      persistedAt: new Date().toISOString(),
+      actuationEnabled: false,
+      simulationMode: true,
+    };
+    // Persist phase BEFORE returning to callers (ack semantics)
+    this.appendRecord(record);
+    this.signalPhaseEntries.push(record);
+    return record;
+  }
+
+  signalPhases(commandId?: string): readonly SignalPhaseRecord[] {
+    if (!commandId) return this.signalPhaseEntries;
+    return this.signalPhaseEntries.filter((p) => p.commandId === commandId);
+  }
+
+  latestSignalPhaseByCommand(): Map<string, SignalPhaseRecord> {
+    const map = new Map<string, SignalPhaseRecord>();
+    for (const p of this.signalPhaseEntries) {
+      map.set(p.commandId, p);
+    }
+    return map;
   }
 
   /**

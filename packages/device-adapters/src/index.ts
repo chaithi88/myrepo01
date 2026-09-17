@@ -40,3 +40,5 @@ export type { SimulatedLoopEvent } from './simulated-loop.js';
 
 export { SimulatedSignalController } from './simulated-signal-controller.js';
 export type { SimulatedSignalControllerOptions } from './simulated-signal-controller.js';
+
+export type { SignalPhaseListener } from './simulated-signal-controller.js';

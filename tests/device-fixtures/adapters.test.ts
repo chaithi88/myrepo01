@@ -303,3 +303,103 @@ describe('SIMULATED signal controller fencing', () => {
     await ctrl.disconnect();
   });
 });
+
+describe('SIMULATED signal phases — requested before ack (W1-014)', () => {
+  it('emits requested phase before acknowledged', async () => {
+    const phases: string[] = [];
+    const ctrl = new SimulatedSignalController({
+      deviceId: 'sim-ctrl-req',
+      activeControllerEpoch: 1,
+      now: () => new Date('2026-09-17T15:10:00.000Z'),
+      onPhaseChange: (e) => phases.push(e.phase),
+    });
+    await ctrl.connect();
+    const dispatched = await ctrl.dispatchCommand({
+      tenantId: 't',
+      schoolId: 's',
+      sessionId: 'sess',
+      commandId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      batchId: 'b',
+      controllerEpoch: 1,
+      desiredMovement: 'authorize_exit',
+      expectedState: 'exit_green',
+      interlockEvidenceRef: 'sim://x',
+      expiresAt: '2026-09-17T15:15:00.000Z',
+      issuer: 'test',
+      idempotencyKey: 'k-requested',
+    });
+    assert.deepEqual(phases, ['requested', 'acknowledged']);
+    assert.equal(dispatched.phase, 'acknowledged');
+    assert.equal(ctrl.isActuationEnabled(), false);
+    await ctrl.disconnect();
+  });
+
+  it('conflicting feedback → FEEDBACK_MISMATCH / failed', async () => {
+    const ctrl = new SimulatedSignalController({
+      deviceId: 'sim-ctrl-mm',
+      activeControllerEpoch: 1,
+      now: () => new Date('2026-09-17T15:20:00.000Z'),
+    });
+    await ctrl.connect();
+    const dispatched = await ctrl.dispatchCommand({
+      tenantId: 't',
+      schoolId: 's',
+      sessionId: 'sess',
+      commandId: '55555555-5555-4555-8555-555555555555',
+      batchId: 'b',
+      controllerEpoch: 1,
+      desiredMovement: 'authorize_exit',
+      expectedState: 'exit_green',
+      interlockEvidenceRef: 'sim://x',
+      expiresAt: '2026-09-17T15:30:00.000Z',
+      issuer: 'test',
+      idempotencyKey: 'k-mm',
+    });
+    assert.equal(dispatched.phase, 'acknowledged');
+    const fb = ctrl.observeFeedback(dispatched.commandId, 'exit_red');
+    assert.ok(fb);
+    assert.equal(fb!.phase, 'failed');
+    assert.equal(fb!.observedState, 'exit_red');
+    assert.equal(fb!.expectedState, 'exit_green');
+    const prior = await ctrl.dispatchCommand({
+      tenantId: 't',
+      schoolId: 's',
+      sessionId: 'sess',
+      commandId: '55555555-5555-4555-8555-555555555555',
+      batchId: 'b',
+      controllerEpoch: 1,
+      desiredMovement: 'authorize_exit',
+      expectedState: 'exit_green',
+      interlockEvidenceRef: 'sim://x',
+      expiresAt: '2026-09-17T15:30:00.000Z',
+      issuer: 'test',
+      idempotencyKey: 'k-mm',
+    });
+    assert.equal(prior.ok, false);
+    assert.equal(prior.code, 'FEEDBACK_MISMATCH');
+    assert.equal(prior.phase, 'failed');
+    await ctrl.disconnect();
+  });
+
+  it('hydrateFromJournal does not claim live actuation', async () => {
+    const ctrl = new SimulatedSignalController({
+      deviceId: 'sim-ctrl-hyd',
+      activeControllerEpoch: 1,
+    });
+    await ctrl.connect();
+    ctrl.hydrateFromJournal([
+      {
+        commandId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+        phase: 'acknowledged',
+        controllerEpoch: 1,
+        idempotencyKey: 'k-hyd',
+        expectedState: 'exit_green',
+      },
+    ]);
+    const tracked = ctrl.listTrackedCommands();
+    assert.equal(tracked.length, 1);
+    assert.equal(tracked[0]!.phase, 'acknowledged');
+    assert.equal(ctrl.isActuationEnabled(), false);
+    await ctrl.disconnect();
+  });
+});

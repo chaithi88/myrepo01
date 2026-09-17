@@ -64,15 +64,29 @@ function loadFixture(name: string): ScenarioFixture {
 }
 
 export async function runScenario(fixture: ScenarioFixture): Promise<ScenarioReport> {
+  // Drive controller clock from fixture event timestamps so INV-10 expiry
+  // is deterministic (wall-clock must not auto-fail fixtures).
+  let clockMs = fixture.events[0]
+    ? Date.parse(fixture.events[0].at)
+    : Date.parse('2026-09-17T15:00:00.000Z');
+  if (!Number.isFinite(clockMs)) {
+    clockMs = Date.parse('2026-09-17T15:00:00.000Z');
+  }
+
   const host = new EdgeHost({
     controllerEpoch: fixture.controllerEpoch,
     suppressSignalFeedback: fixture.suppressSignalFeedback ?? false,
+    now: () => new Date(clockMs),
   });
   await host.start();
 
   const signalResults: ScenarioReport['signalResults'] = [];
 
   for (const ev of fixture.events) {
+    const atMs = Date.parse(ev.at);
+    if (Number.isFinite(atMs)) {
+      clockMs = atMs;
+    }
     switch (ev.kind) {
       case 'rfid':
         host.rfid.emitRead({
@@ -103,7 +117,7 @@ export async function runScenario(fixture: ScenarioFixture): Promise<ScenarioRep
         });
         break;
       case 'signal_command': {
-        const result = await host.controller.dispatchCommand(ev.command!);
+        const result = await host.signals.dispatch(ev.command!);
         signalResults.push({
           commandId: result.commandId,
           ok: result.ok,
@@ -113,7 +127,7 @@ export async function runScenario(fixture: ScenarioFixture): Promise<ScenarioRep
         break;
       }
       case 'observe_feedback': {
-        const fb = host.controller.observeFeedback(ev.commandId!, ev.observedState!);
+        const fb = host.signals.observeFeedback(ev.commandId!, ev.observedState!);
         if (fb) {
           signalResults.push({
             commandId: fb.commandId,
@@ -125,7 +139,7 @@ export async function runScenario(fixture: ScenarioFixture): Promise<ScenarioRep
         break;
       }
       case 'fail_feedback': {
-        const fb = host.controller.failMissingFeedback(ev.commandId!);
+        const fb = host.signals.failMissingFeedback(ev.commandId!);
         if (fb) {
           signalResults.push({
             commandId: fb.commandId,
@@ -168,6 +182,7 @@ async function main(): Promise<void> {
     'identification-conflict.json',
     'missed-exit-feedback.json',
     'stale-command.json',
+    'conflicting-feedback.json',
   ];
   console.log('=== SIMULATED RideGuard edge scenario runner ===');
   for (const f of files) {

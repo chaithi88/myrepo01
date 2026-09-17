@@ -1,5 +1,5 @@
 /**
- * @rideguard/edge — SIMULATED local edge host (W1-003 + W1-007 durable ingest).
+ * @rideguard/edge — SIMULATED local edge host (W1-003 + W1-007 durable ingest + W1-014 signal journal).
  * Fastify HTTP host (Nest deferred). No RCC. No live hardware.
  */
 
@@ -32,3 +32,15 @@ export type {
 } from './observation-forwarder.js';
 export { buildEdgeHttpApp, startEdgeHttpServer } from './http-server.js';
 export type { EdgeHttpDeps } from './http-server.js';
+
+export {
+  InMemorySignalJournal,
+} from './signal-journal.js';
+export type {
+  SignalPhaseAppendInput,
+  SignalPhaseRecord,
+  SignalJournalPort,
+} from './signal-journal.js';
+export { SignalDispatcher } from './signal-dispatcher.js';
+export type { SignalDispatcherOptions } from './signal-dispatcher.js';
+

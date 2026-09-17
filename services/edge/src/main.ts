@@ -1,6 +1,6 @@
 /**
- * SIMULATED edge process entry — Fastify host + durable journal.
- * Label: SIMULATED — not commissioned / not live hardware.
+ * SIMULATED edge process entry — Fastify host + durable journal + signal phases.
+ * Label: SIMULATED — not commissioned / not live hardware. Actuation DISABLED.
  */
 
 import { loadEdgeConfig } from './config.js';
@@ -19,7 +19,7 @@ async function main(): Promise<void> {
     queueMaxPending: config.queueMaxPending,
   });
   const pipeline = new ObservationPipeline(log);
-  const host = new EdgeHost({ eventLog: log });
+  const host = new EdgeHost({ eventLog: log, signalJournal: log });
   await host.start();
 
   const forwarder = config.sessionId
@@ -40,6 +40,7 @@ async function main(): Promise<void> {
     log,
     forwarder,
     host,
+    signals: host.signals,
   });
 
   console.log(
@@ -49,6 +50,8 @@ async function main(): Promise<void> {
       dataDir: config.dataDir,
       cloudApiBaseUrl: config.cloudApiBaseUrl,
       sessionConfigured: Boolean(config.sessionId),
+      actuationEnabled: false,
+      signalJournalPhases: host.signals.journalPhases().length,
       simulationMode: true,
     }),
   );

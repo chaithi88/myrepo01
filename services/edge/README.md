@@ -1,13 +1,14 @@
 # @rideguard/edge
 
-**SIMULATED** local edge host for W1-003 / W1-007 (RG-007 durable ingest slice).
+**SIMULATED** local edge host for W1-003 / W1-007 / W1-014 (durable ingest + signal journal).
 
 - Device registry for SimulatedRfidAdapter, SimulatedLprAdapter, SimulatedLoopAdapter, SimulatedSignalController
 - **DurableEventLog**: append-only NDJSON journal under `EDGE_DATA_DIR` (default `services/edge/data/`) with fsync best-effort persist-before-ack; in-memory index reloaded on boot
 - `InMemoryEventLog` remains available behind the same `EventLogPort` for unit tests
 - Disk/queue bounds + `diskPressure()` / inhibit critical accepts
 - **ObservationForwarder** → cloud-api `POST /v1/observations` and `/v1/observations/batch` (Idempotency-Key, Bearer, X-School-Id, X-Session-Id; body sessionId also sent)
-- **Fastify** HTTP host (Nest deferred to match cloud-api / Backend README): `GET /health`, `POST /v1/local/observations`
+- **SignalDispatcher** + durable `signal_phase` journal records (requested → acknowledged → observed / unverified / failed / rejected); live actuation DISABLED
+- **Fastify** HTTP host: `GET /health` (actuationEnabled:false), `POST /v1/local/observations`, `POST /v1/local/signals/dispatch`, `POST /v1/local/signals/feedback`
 - Scenario runner for two-lane synthetic arrival/exit fixtures
 
 No RCC streams. No live hardware. Soft dep on M0/M1 contracts only.
@@ -28,6 +29,7 @@ No RCC streams. No live hardware. Soft dep on M0/M1 contracts only.
 | `EDGE_SESSION_ID` | _(empty — forwarder disabled until set)_ |
 | `EDGE_BEARER_TOKEN` | Oakridge RCC synthetic user |
 | `EDGE_HOST` / `EDGE_PORT` | `127.0.0.1` / `4100` |
+| `SIGNAL_ACTUATION_ENABLED` | `false` (ignored for enablement — always disabled in W1) |
 
 ## Run
 
