@@ -1,15 +1,40 @@
 # RideGuard contracts
 
-Expanded from `docs/source-package/contracts/` during M0.
+Expanded from `docs/source-package/contracts/` during M0; Parent/guardian surfaces added in P2 (TASK-P2-000).
 
 | Artifact | Status |
 |----------|--------|
+| `events/authorization-revoked.payload.schema.json` | Concrete payload (M0) |
+| `events/batch-exit-authorized.payload.schema.json` | Concrete payload (M0) |
+| `events/delegation-created.payload.schema.json` | Parent payload (P2 draft) |
+| `events/delegation-revoked.payload.schema.json` | Parent payload (P2 draft) |
 | `events/event-envelope.schema.json` | Envelope (from package) |
-| `events/*.payload.schema.json` | Concrete payloads (M0 draft) |
-| `commands/signal-command.schema.json` | Envelope (from package) |
-| `commands/observation.schema.json` | Observation ingest (M0 draft) |
-| `openapi/openapi.yaml` | `/v1` skeleton (M0 draft) |
+| `events/guardian-linked.payload.schema.json` | Parent payload (P2 draft) |
+| `events/handoff-committed.payload.schema.json` | Concrete payload (M0) |
+| `events/invitation-accepted.payload.schema.json` | Parent payload (P2 draft) |
+| `events/invitation-created.payload.schema.json` | Parent payload (P2 draft) |
+| `events/staging-requested.payload.schema.json` | Concrete payload (M0) |
+| `events/visit-created.payload.schema.json` | Concrete payload (M0) |
+| `commands/observation.schema.json` | Envelope/command schema |
+| `commands/signal-command.schema.json` | Envelope/command schema |
+| `openapi/openapi.yaml` | `/v1` + Parent Today / relationships / invitations / delegations (P2 draft) |
+| `fixtures/events/*` | Synthetic fixtures for schema validation |
+| `scripts/validate-schemas.mjs` | Offline ajv (draft 2020-12) validation — no network |
 
 **Not authorized for runtime hardware control.** Signal command schemas are internal edge/controller contracts. Architect owns schema evolution; consumers must pass contract tests before relying on fields.
 
 Forbidden fields: `bayId`, `pickupBay`, `bayAssignment` (PRD-004).
+
+## Parent / management events
+
+Dismissal-session operational events use a real `sessionId`. Parent linking/delegation management events may use the sentinel session id `00000000-0000-4000-8000-000000000000` in the shared envelope until a future envelope revision makes `sessionId` optional for non-session aggregates.
+
+## Validation
+
+```bash
+node packages/contracts/scripts/validate-schemas.mjs
+# or:
+npm test -w @rideguard/contracts
+```
+
+Local auth label: OpenAPI bearer scheme is **synthetic** `app_user.id` (SEC-003) — not production OIDC.

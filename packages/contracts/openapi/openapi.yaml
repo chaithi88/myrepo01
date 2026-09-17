@@ -1,10 +1,14 @@
 openapi: 3.1.0
 info:
   title: RideGuard API
-  version: 0.1.0-m0
+  version: 0.2.0-p2-parent
   description: |
-    M0 OpenAPI skeleton grounded in specs/04 and specs/18.
+    OpenAPI grounded in specs/04, specs/09, specs/18.
     Operational mutations are authoritative at the edge; cloud proxies when online.
+    Parent/guardian surfaces (P2): Today, relationships, invitations, delegations.
+    Local auth is synthetic Bearer app_user.id (labeled synthetic; no production OIDC).
+    School scope via X-School-Id. PRD-004 forbids bayId/pickupBay/bayAssignment.
+    QR consume / Enhanced reservation-commit (RG-011/SEC-002) are NOT claimed implemented.
     Synthetic data only. Not production-ready.
 servers:
   - url: http://localhost:4100/v1
@@ -18,7 +22,12 @@ paths:
     get:
       operationId: getMe
       summary: Current authenticated subject and memberships
+      description: |
+        Synthetic auth: Bearer app_user.id. Cloud-api currently also requires X-School-Id
+        for actor resolution; memberships returned are school-scoped for that header.
       tags: [Identity]
+      parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
       responses:
         '200':
           description: Actor profile
@@ -260,11 +269,152 @@ paths:
       responses:
         '200':
           description: Validation result with reason codes
+  /parent/today:
+    get:
+      operationId: getParentToday
+      summary: Family-scoped linked-children Today read for authenticated guardian
+      description: |
+        Returns only students with an effective guardian_student_relationship for the actor.
+        Broad arrival/pickup status only — no schoolwide queue, other families, or bay fields.
+        FamilyId is grouping convenience and never an authorization grant (specs/04, specs/09).
+      tags: [Parent]
+      parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
+        - name: schoolDate
+          in: query
+          required: false
+          schema: { type: string, format: date }
+          description: School-local calendar date; omit to use school "today"
+      responses:
+        '200':
+          description: Authorized children for Today
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ParentTodayResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /relationships:
+    get:
+      operationId: listGuardianRelationships
+      summary: List guardian-student relationships for the authenticated guardian
+      tags: [Parent]
+      parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [active, pending, expired, all]
+            default: active
+      responses:
+        '200':
+          description: Relationship list (school-scoped)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RelationshipListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /invitations:
+    get:
+      operationId: listGuardianInvitations
+      summary: List school-issued linking invitations visible to the guardian
+      description: |
+        Pending invitations for the authenticated contact/user. Matching surname/email/phone alone
+        never grants access (specs/09). School admin issuance is out of parent-web scope.
+      tags: [Parent]
+      parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [pending, accepted, expired, all]
+            default: pending
+      responses:
+        '200':
+          description: Invitation list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /invitations/{invitationId}/accept:
+    post:
+      operationId: acceptGuardianInvitation
+      summary: Accept a school-issued guardian linking invitation
+      tags: [Parent]
+      parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
+        - name: invitationId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcceptInvitationRequest'
+      responses:
+        '200':
+          description: Acceptance recorded (may still be pending school approval)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AcceptInvitationResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /delegations:
+    get:
+      operationId: listDelegations
+      summary: List delegations for the guardian's authorized students
+      description: |
+        Guardian-scoped list. Aligns with Enhanced QR later; this contract does not claim
+        QR presentation mint or consume is implemented (RG-011 / SEC-002 still open).
+      tags: [Parent, Planning]
+      parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
+        - name: schoolDate
+          in: query
+          required: false
+          schema: { type: string, format: date }
+        - name: studentId
+          in: query
+          required: false
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Delegation list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DelegationListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
     post:
       operationId: createDelegation
-      tags: [Planning]
+      summary: Create one-student delegation (guardian)
+      description: |
+        Returns pending or active grant per school policy — never a full unrestricted family token.
+        Does not mint QR presentation or consume authorization (RG-011/SEC-002 open).
+        PRD-004: request must not include bayId/pickupBay/bayAssignment.
+      tags: [Parent, Planning]
       parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
@@ -275,11 +425,50 @@ paths:
       responses:
         '201':
           description: Delegation created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Delegation'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /delegations/{delegationId}:
+    get:
+      operationId: getDelegation
+      summary: Get a single delegation (guardian-scoped)
+      tags: [Parent, Planning]
+      parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
+        - name: delegationId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Delegation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Delegation'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Not found or not visible to actor
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
   /delegations/{delegationId}/revoke:
     post:
       operationId: revokeDelegation
-      tags: [Planning]
+      summary: Revoke delegation; serialize against release commit
+      description: |
+        Returns confirmed revocation, already_committed, or pending_unknown.
+        Does not claim QR consume protocol is implemented.
+      tags: [Parent, Planning]
       parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
         - name: delegationId
           in: path
           required: true
@@ -294,6 +483,14 @@ paths:
       responses:
         '200':
           description: Revocation outcome
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RevokeDelegationResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict
   /batches/{batchId}/authorize-exit:
     post:
       operationId: authorizeBatchExit
@@ -318,13 +515,22 @@ components:
     bearerAuth:
       type: http
       scheme: bearer
-      bearerFormat: JWT
+      bearerFormat: synthetic-app-user-id
+      description: |
+        LOCAL DEMO ONLY (SEC-003). Authorization Bearer value is app_user.id.
+        Not JWT/OIDC. Production IdP is out of scope for this workspace.
   parameters:
     IdempotencyKey:
       name: Idempotency-Key
       in: header
       required: true
       schema: { type: string, minLength: 1 }
+    SchoolIdHeader:
+      name: X-School-Id
+      in: header
+      required: true
+      schema: { type: string, minLength: 1 }
+      description: Required school scope (never inferred from body alone for mutations)
     SessionId:
       name: sessionId
       in: path
@@ -358,6 +564,12 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorBody'
+    Unauthorized:
+      description: Missing or invalid synthetic bearer
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorBody'
   schemas:
     ErrorBody:
       type: object
@@ -373,13 +585,20 @@ components:
         expectedVersion: { type: integer, minimum: 1 }
     MeResponse:
       type: object
+      required: [actorId, authMode, memberships]
       properties:
         actorId: { type: string }
+        displayName: { type: string }
+        authMode:
+          type: string
+          const: synthetic
+          description: LOCAL DEMO ONLY — Bearer is app_user.id (SEC-003); not OIDC
         memberships:
           type: array
           items:
             type: object
             properties:
+              tenantId: { type: string }
               schoolId: { type: string }
               roles:
                 type: array
@@ -490,22 +709,227 @@ components:
         visitId: { type: string, format: uuid }
     CreateDelegationRequest:
       type: object
+      additionalProperties: false
       required: [studentId, schoolDate, windowStart, windowEnd, delegateName, delegateContact, consentAcknowledged]
+      description: |
+        One student per delegation. PRD-004 forbids bayId/pickupBay/bayAssignment.
       properties:
         studentId: { type: string, format: uuid }
         schoolDate: { type: string, format: date }
         windowStart: { type: string, format: date-time }
         windowEnd: { type: string, format: date-time }
-        delegateName: { type: string }
-        delegateContact: { type: string }
+        delegateName: { type: string, minLength: 1 }
+        delegateContact: { type: string, minLength: 1 }
         consentAcknowledged: { type: boolean }
     RevokeDelegationRequest:
       allOf:
         - $ref: '#/components/schemas/VersionedRequest'
         - type: object
+          additionalProperties: false
           required: [reason]
           properties:
-            reason: { type: string }
+            reason: { type: string, minLength: 1 }
+    Delegation:
+      type: object
+      additionalProperties: false
+      required:
+        - delegationId
+        - studentId
+        - schoolId
+        - schoolDate
+        - windowStart
+        - windowEnd
+        - delegateName
+        - state
+        - authorizationRevision
+        - version
+      properties:
+        delegationId: { type: string, format: uuid }
+        studentId: { type: string, format: uuid }
+        schoolId: { type: string }
+        tenantId: { type: string }
+        schoolDate: { type: string, format: date }
+        windowStart: { type: string, format: date-time }
+        windowEnd: { type: string, format: date-time }
+        delegateName: { type: string }
+        state:
+          type: string
+          enum:
+            - proposed
+            - pending_guardian_approval
+            - pending_school_approval
+            - active
+            - revoked
+            - expired
+            - consumed
+        authorizationRevision: { type: integer, minimum: 1 }
+        version: { type: integer, minimum: 1 }
+        createdAt: { type: string, format: date-time }
+    DelegationListResponse:
+      type: object
+      required: [delegations]
+      properties:
+        delegations:
+          type: array
+          items:
+            $ref: '#/components/schemas/Delegation'
+    RevokeDelegationResponse:
+      type: object
+      additionalProperties: false
+      required: [delegationId, revocationStatus, version]
+      properties:
+        delegationId: { type: string, format: uuid }
+        revocationStatus:
+          type: string
+          enum: [confirmed, already_committed, pending_unknown]
+        alreadyCommittedRelease: { type: boolean }
+        releaseCommitId: { type: string, format: uuid, nullable: true }
+        version: { type: integer, minimum: 1 }
+    ParentTodayResponse:
+      type: object
+      additionalProperties: false
+      required: [schoolId, schoolDate, timezone, children, etag]
+      description: |
+        Linked-children Today. No bay fields. No schoolwide queue.
+      properties:
+        schoolId: { type: string }
+        schoolDate: { type: string, format: date }
+        timezone: { type: string, description: School IANA timezone }
+        mode:
+          type: string
+          enum: [STANDARD, ENHANCED_SECURITY]
+          nullable: true
+          description: Pinned session mode when a dismissal session exists; null otherwise
+        etag: { type: string }
+        children:
+          type: array
+          items:
+            $ref: '#/components/schemas/ParentTodayChild'
+    ParentTodayChild:
+      type: object
+      additionalProperties: false
+      required: [studentId, displayName, relationshipId, pickupMethod, broadStatus]
+      properties:
+        studentId: { type: string, format: uuid }
+        displayName: { type: string }
+        relationshipId: { type: string, format: uuid }
+        familyId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Grouping only — never an authorization grant
+        pickupMethod:
+          type: string
+          enum: [car, bus, walker, other, unset]
+        planChangeStatus:
+          type: string
+          enum: [none, within_cutoff, cutoff_passed_school_review, pending]
+          nullable: true
+        broadStatus:
+          type: string
+          enum: [expected, in_progress, completed, held, other_method, unknown]
+        cutoffAt: { type: string, format: date-time, nullable: true }
+        todayDelegation:
+          $ref: '#/components/schemas/ParentTodayDelegationChip'
+          nullable: true
+    ParentTodayDelegationChip:
+      type: object
+      additionalProperties: false
+      required: [delegationId, state]
+      properties:
+        delegationId: { type: string, format: uuid }
+        state:
+          type: string
+          enum:
+            - proposed
+            - pending_guardian_approval
+            - pending_school_approval
+            - active
+            - revoked
+            - expired
+            - consumed
+        smsDeliveryStatus:
+          type: string
+          enum: [none, queued, delivered, failed]
+          nullable: true
+          description: Delivery status only — not acceptance or identity verification
+    GuardianRelationship:
+      type: object
+      additionalProperties: false
+      required:
+        - relationshipId
+        - studentId
+        - schoolId
+        - source
+        - permissions
+        - effectiveFrom
+        - status
+      properties:
+        relationshipId: { type: string, format: uuid }
+        studentId: { type: string, format: uuid }
+        studentDisplayName: { type: string }
+        schoolId: { type: string }
+        tenantId: { type: string }
+        source:
+          type: string
+          enum: [school_invitation, roster_import, school_review]
+        permissions:
+          type: array
+          items: { type: string }
+        effectiveFrom: { type: string, format: date-time }
+        effectiveTo: { type: string, format: date-time, nullable: true }
+        restrictionRef: { type: string, nullable: true }
+        status:
+          type: string
+          enum: [active, pending_school_approval, expired, revoked]
+        familyId: { type: string, format: uuid, nullable: true }
+    RelationshipListResponse:
+      type: object
+      required: [relationships]
+      properties:
+        relationships:
+          type: array
+          items:
+            $ref: '#/components/schemas/GuardianRelationship'
+    GuardianInvitation:
+      type: object
+      additionalProperties: false
+      required: [invitationId, schoolId, studentId, status, expiresAt, version]
+      properties:
+        invitationId: { type: string, format: uuid }
+        schoolId: { type: string }
+        tenantId: { type: string }
+        studentId: { type: string, format: uuid }
+        studentDisplayName: { type: string, nullable: true }
+        invitedContact: { type: string }
+        status:
+          type: string
+          enum: [pending, accepted, expired, rejected]
+        expiresAt: { type: string, format: date-time }
+        version: { type: integer, minimum: 1 }
+    InvitationListResponse:
+      type: object
+      required: [invitations]
+      properties:
+        invitations:
+          type: array
+          items:
+            $ref: '#/components/schemas/GuardianInvitation'
+    AcceptInvitationRequest:
+      type: object
+      additionalProperties: false
+      required: [expectedVersion]
+      properties:
+        expectedVersion: { type: integer, minimum: 1 }
+    AcceptInvitationResponse:
+      type: object
+      additionalProperties: false
+      required: [invitationId, pendingSchoolApproval, version]
+      properties:
+        invitationId: { type: string, format: uuid }
+        relationshipId: { type: string, format: uuid, nullable: true }
+        pendingSchoolApproval: { type: boolean }
+        version: { type: integer, minimum: 1 }
     AuthorizeExitRequest:
       allOf:
         - $ref: '#/components/schemas/VersionedRequest'
