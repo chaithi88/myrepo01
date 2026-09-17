@@ -1,6 +1,6 @@
 # Daily engineering status
 
-Date and repository revision: **2026-09-17 CT** — local `/workspace/rideguard` on `main` after W1-001..004 integrations. **No remotes** (D02 stays local).
+Date and repository revision: **2026-09-17 CT** — local `/workspace/rideguard` on `main` after W1-001..005 integrations (plus Edge durable-store design note). **No remotes** (D02 stays local).
 
 Current milestone and release gate: **M1 vertical slice in progress** / **G0→G1** (not G1 complete). Not production-ready.
 
@@ -14,7 +14,7 @@ Completed requirement IDs and evidence:
 - **TASK-W1-004**: Enhanced verification + delegate QR matrices; integrated
 
 Active tasks and owners:
-- TASK-W1-001 / RG-006 — **implemented locally / integrating to main**
+- TASK-W1-001 / RG-006 — **done** (on main)
 - TASK-W1-002 / RG-005 — **done**
 - TASK-W1-003 / RG-007 simulators — **done (simulated)**; Nest host / durable store / RCC streams next
 - TASK-W1-004 — **done**
