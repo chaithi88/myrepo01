@@ -153,13 +153,13 @@ P2-007: added **SEC-012..SEC-016** (parent/delegate). **SEC-002 closed** 2026-09
 
 | Field | Value |
 |-------|-------|
-| Severity | **high** (before delegate-web ships) |
-| Reproduction | Specs/09 + delegate-qr.md: opaque claim, rotating presentation, no SW cache, no analytics, referer protections, screenshot-after-expiry. Not implemented (apps scaffolds). Fixtures AB-PD-05..07 model opacity + rotate + revoked. |
-| Impact | Forwarded/screenshot QR or leaked claim URL enables wrong adult to present valid-looking pass; wrongful release if combined with open SEC-002. |
-| Owner | RG Backend (mint/claim), RG Parent (delegate-web P2-005) |
-| Remediation evidence | Claim/presentation APIs + UI states; Security re-check of leakage checklist; consume protocol now closed under SEC-002 but mint/claim leakage remains this finding |
-| Status | **open — blocks delegate-web release evidence** |
-| Separation | **SEC-002** = consume protocol (**closed** P2-004 Security re-check). SEC-014 = claim/presentation leakage & opacity. Closing SEC-014 still required for delegate-web; SEC-002 close does **not** close SEC-014. |
+| Severity | **high** (before delegate-web ships). **Not downgraded.** Independent P2-010 re-check **kept open** |
+| Reproduction | Was: claim/presentation APIs missing (apps scaffolds). **Partial remediation:** P2-010 integrated (`b156ef1` / `780e89c`) adds public claim resolve + mint/renew (hash-only, renew invalidates prior). **Still open:** client remains SYNTHETIC mint (P2-011 parallel); no rate-limit on public claim; approve-access optional before mint; AB-PD-11 leakage checklist not evidenced against live cloud mint. Fixtures AB-PD-05..07 model + live API suite green. |
+| Impact | Forwarded/screenshot QR or leaked claim URL enables wrong adult to present valid-looking pass; wrongful release risk reduced by closed SEC-002 consume path but mint/claim leakage remains. |
+| Owner | RG Backend (rate-limit / possession gate), RG Parent (P2-011 client flip + leakage checklist) |
+| Remediation evidence (partial) | Independent Security re-check 2026-09-17 on `task/P2-010-security-sec014-recheck` @ tip `2ea2f5f`: public resolve, approve-access, mint/renew invalidate prior, hash-only storage, validate≠consume confirmed; `npm test` domain 24 + device-adapters 19 + cloud-api 73; focused P2-010 7/7; AB-PD 8/8. **Insufficient to close.** Artifacts: `docs/security/evidence/p2-010-sec014-recheck/`, `evidence/test-runs/2026-09-17-p2-010-security-recheck/`, handoff `evidence/handoffs/TASK-P2-010-security-recheck.md` |
+| Status | **open — KEEP OPEN** after P2-010 Security re-check — blocks delegate-web release evidence until client live mint + rate-limit / leakage checklist evidenced |
+| Separation | **SEC-002** = consume protocol (**closed** P2-004). SEC-014 = claim/presentation leakage & opacity. P2-010 Backend mint does **not** close SEC-014 alone. |
 
 ## SEC-015 — Parent/delegate privacy (identifiers, logs, photos) not evidenced (P2-007)
 
