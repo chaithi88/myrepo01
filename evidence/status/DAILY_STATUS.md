@@ -1,12 +1,12 @@
 # Daily engineering status
 
-Date and repository revision: **2026-09-17 CT** — local `/workspace/rideguard` tip `16e2796`. **No remotes** (D02 stay local).
+Date and repository revision: **2026-09-17 CT** — local `/workspace/rideguard` tip `c6da40a`. **No remotes** (D02 stay local).
 
 Current milestone: **M1 Standard** (G1 not claimed) + **M2 ParentView / Enhanced** in progress. Not production-ready.
 
 ## Active now
 - **TASK-P2-008** QA Parent Enhanced acceptance — **integrated @ 16e2796** (harness 15/15; AB-PD 8/8; T24–T29 not-run; G1 not claimed)
-- **TASK-P2-014** Backend SEC-012/013 isolation + invitation hardening — **assigned**
+- **TASK-P2-014** Backend SEC-012/013 — **integrated @ c6da40a**; findings open until Security. cloud-api 92/92.
 - **TASK-P2-015** Backend Enhanced seed (ready Jordan dismissal) — **assigned**
 
 ## Recently closed / integrated
