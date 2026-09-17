@@ -7,7 +7,7 @@ Author and reviewer:
 Author: RG Edge (Grok Bot executor). Reviewer: Coordinator / human review pending.
 
 Repository branch and commit:
-Branch: `task/W1-003-edge-simulators` (local worktree `/workspace/rideguard-wt-edge`). No GitHub remote (D02). Commit: see git log after this handoff commit.
+Branch: `task/W1-003-edge-simulators` (local worktree `/workspace/rideguard-wt-edge`). No GitHub remote (D02). Commit: `83a66b75163ad8a4589e7066ff27d5c2503c92ae`
 
 Specification and contract revisions read:
 - AGENTS.md (repo)
