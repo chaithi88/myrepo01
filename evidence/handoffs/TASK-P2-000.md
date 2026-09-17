@@ -2,7 +2,7 @@
 
 Task ID and requirement IDs: **TASK-P2-000** / Parent activation contracts (specs/04, /09, /18; PRD-004; SEC-003; aligns P2-001/P2-002). Related open: RG-011 / SEC-002 (QR consume not claimed).
 Author and reviewer: RG Architect (author); RG Coordinator (integrator review)
-Repository branch and commit: `task/P2-000-architect-parent-contracts` — input tip `52de941`; delivery commit is branch HEAD after Architect commit (see `git log -1 --oneline`)
+Repository branch and commit: `task/P2-000-architect-parent-contracts` — input tip `52de941`; delivery commit `292cb87`
 Specification and contract revisions read: AGENTS.md; specs/02, 04, 05, 09, 18; docs/architecture/DECISIONS.md (ADR-001–009); docs/delivery/OPEN_DECISIONS.md (D08 parent-web section); packages/contracts/*; evidence/status/PARENT_ACTIVATION.md; services/cloud-api routes/auth (synthetic Bearer + X-School-Id); HANDOFF template
 
 ## What is implemented
