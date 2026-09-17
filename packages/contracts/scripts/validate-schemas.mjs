@@ -77,7 +77,8 @@ for (const file of payloadSchemas) {
 const fixtureMap = {
   'guardian-linked.event.json': 'guardian-linked.payload.schema.json',
   'invitation-created.event.json': 'invitation-created.payload.schema.json',
-  'invitation-accepted.event.json': 'invitation-accepted.payload.schema.json',
+  'invitation-approved.event.json': 'invitation-approved.payload.schema.json',
+  'invitation-denied.event.json': 'invitation-denied.payload.schema.json',
   'delegation-created.event.json': 'delegation-created.payload.schema.json',
   'delegation-revoked.event.json': 'delegation-revoked.payload.schema.json',
 };

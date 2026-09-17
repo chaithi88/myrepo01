@@ -11,7 +11,8 @@ Expanded from `docs/source-package/contracts/` during M0; Parent/guardian surfac
 | `events/event-envelope.schema.json` | Envelope (from package) |
 | `events/guardian-linked.payload.schema.json` | Parent payload (P2 draft) |
 | `events/handoff-committed.payload.schema.json` | Concrete payload (M0) |
-| `events/invitation-accepted.payload.schema.json` | Parent payload (P2 draft) |
+| `events/invitation-approved.payload.schema.json` | Parent payload (P2 draft; school approve) |
+| `events/invitation-denied.payload.schema.json` | Parent payload (P2 draft; school deny) |
 | `events/invitation-created.payload.schema.json` | Parent payload (P2 draft) |
 | `events/staging-requested.payload.schema.json` | Concrete payload (M0) |
 | `events/visit-created.payload.schema.json` | Concrete payload (M0) |
@@ -38,3 +39,9 @@ npm test -w @rideguard/contracts
 ```
 
 Local auth label: OpenAPI bearer scheme is **synthetic** `app_user.id` (SEC-003) — not production OIDC.
+
+## Invitation lifecycle note (aligned with Backend P2-002 provisional)
+
+School-admin **approve** / **deny** are the authoritative invitation decisions (`POST /v1/invitations/{id}/approve|deny`).
+Event payloads use `invitation.approved` and `invitation.denied`. The earlier draft `invitation.accepted` (guardian-centric accept) was removed to match provisional Backend routes.
+After approve, `guardian.linked` remains the relationship-active signal.
