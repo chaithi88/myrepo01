@@ -24,7 +24,7 @@
 | Broad arrival / pickup status for authorized children | Invented certifications or “GPS proves identity” claims |
 | Delegation / carpool **status** relevant to today (pending, active, revoked, etc. per specs) | Hiding a failed child grant behind one overall success badge |
 | Self-reported arrival as **request / supporting signal** | Treating parent self-report as trusted sensor observation or authorization proof |
-| Empty / no-plan / pending-link states from onboarding & daily plan | Pickup-bay assignment UI; claiming D03 logo final |
+| Empty / no-plan / pending-link states from onboarding & daily plan | Pickup-bay assignment UI; inventing a vector SVG logo (raster mark is interim) |
 | Synthetic demo families only | Real student PII, credentials, QR secrets in docs/demos |
 
 Shared screen-state vocabulary with W1-002: `normal` · `stale` · `error` · `denied` · `offline` · `loading` (`SCREEN_STATES` / `screenState.*`).
@@ -44,7 +44,7 @@ Parent Today **domain status** vocabulary (from specs/09 + authz concepts in spe
 
 ## Layout baseline (Today)
 
-1. Account chrome: guardian identity, **school switcher** when multi-school (protect accidental wrong-school actions), support entry. Temporary brand only (**D03** unresolved).  
+1. Account chrome: guardian identity, **school switcher** when multi-school (protect accidental wrong-school actions), support entry. RideGuard Kit brand (D03 theme accepted); raster mark interim until official SVG.  
 2. **Today** header: school-local **date + timezone** (school IANA TZ — no silent browser-TZ substitution per config guidance).  
 3. Per-child cards (authorized children only): display name (permitted), pickup method, change-request status, cutoff awareness, broad arrival/pickup status, today’s delegation/carpool chips when applicable.  
 4. Actions in scope for Today: request plan change (respect cutoff), open delegation/carpool status detail, self-report arrival as **request** (clearly labeled), refresh. Full create-delegation wizard is related but documented separately later.  
@@ -185,6 +185,6 @@ These are first-class UI situations developers must design — not only the happ
 - Ship **state-by-state** acceptance aligned with specs/09: two households with different permissions, parent switching schools, overlapping carpool requests, failed SMS, revocation racing release, notification duplicate, poor network / background-foreground, empty day vs loading.  
 - Synthetic families only; label demos honestly. No student names in document titles / unauthenticated notification surfaces (copy-and-privacy).  
 - Coordinate delegation terminal names with [delegate-qr.md](./delegate-qr.md) and Enhanced staff chips where parents see outcomes.  
-- Temporary brand only (**D03**). **D07** unresolved — do not claim offline authority policy solved.  
+- Brand: RideGuard Kit / Safelane (D03 accepted); raster mark interim — do not invent an SVG logo. **D07** unresolved — do not claim offline authority policy solved.  
 - No pickup-bay UI. No apps/, tokens rewrite, or delivery/backlog edits in this design task.  
 - Prototypes later; this matrix is the implementation contract for RG Parent Today.

@@ -31,7 +31,7 @@ Delegate grant / QR outcome vocabulary (spec 09) — use these **exact** names i
 
 Minimal page chrome:
 
-1. School wordmark area — **temporary** brand only (**D03** unresolved); no claim of final logo.  
+1. School wordmark area — RideGuard Kit brand (D03 theme accepted); use interim raster mark until official vector SVG is supplied.  
 2. Permitted pickup **date/window** (school timezone).  
 3. Short verification instructions (“Show this QR to pickup staff”).  
 4. Renewable QR while eligible (server-driven renew).  
@@ -173,5 +173,5 @@ ParentView owns create/revoke/resend. Delegate web must not imply:
 - Ship **state-by-state** acceptance: expired deep link, forwarded QR, screenshot after expiry, two devices same grant, revocation racing release, offline/no-smartphone contact path.  
 - Public delegate endpoints must not reveal whether arbitrary student IDs exist.  
 - Coordinate chip names with Enhanced verification / handoff staff UI.  
-- Temporary brand only (**D03**). No pickup-bay UI. No apps/ changes in this design task.  
+- Brand: RideGuard Kit / Safelane (D03 accepted); raster mark interim — do not invent an SVG logo. No pickup-bay UI. No apps/ changes in this design task.  
 - Prototypes later; this matrix is the implementation contract for RG Parent / web.

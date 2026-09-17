@@ -1,7 +1,7 @@
 # RideGuard design documentation
 
 **Owner:** RG Design  
-**Brand status:** Temporary tokens only — **D03** (authoritative logo / parent-company legal identity) unresolved. Do not claim brand fidelity.
+**Brand status:** RideGuard Kit / Safelane Master Reference v4.0 — **D03 UI theme accepted** (see [brand/](./brand/)). Raster mark interim; official vector SVG still welcome.
 
 ## Purpose
 
@@ -52,6 +52,6 @@ Label action-lifecycle `pending` as “Release commit pending” so it never col
 
 1. Parent **delegation-create** (full create/review/resend wizard) states — Today summary already in `parentview-today.md`.  
 2. Shared component specs (buttons, badges, cards, dialogs) once RCC/Teacher/Parent consume tokens.  
-3. Replace temporary wordmark when Chandra supplies logo (D03).
+3. Prefer official vector SVG logo when supplied (raster mark at `packages/ui/assets/rideguard-kit-mark-from-slide.png` is interim).
 
 Prototypes directory is reserved under ownership (`design prototypes`) but **not required** for docs-first slices — requirements docs ship first.

@@ -174,5 +174,5 @@ These chips appear on pickup verification **and** (consequence-only) on classroo
 - Implement **shared six screen states** plus the **five Enhanced authz chips** — not one happy-path mock.
 - Coordinate QR failure visuals with [delegate-qr.md](./delegate-qr.md) (shared names: expired, revoked, consumed, wrong-window, unavailable, already-in-progress).
 - No pickup-bay UI. No invented identity certifications.
-- Brand: temporary tokens only (**D03** unresolved) — do not claim final logo.
+- Brand: RideGuard Kit / Safelane (D03 theme accepted); raster mark interim — official vector SVG welcome when supplied.
 - Acceptance cues from specs/08: invalid QR, mid-flow revocation, lost connection after click, expired staff session, camera denial — same backend guard rejects manipulated UI.
