@@ -83,3 +83,21 @@ See `evidence/test-runs/2026-09-25-p2-021e-t18-wrong-window/COMMANDS.md`.
 ## Readiness stage
 
 **simulated** — oracle/product aligned; gate unblock candidate after integrate + QA re-verify. **G1 still not claimed.**
+
+---
+
+## QA re-verify on integrated tip (RG QA) — 2026-09-25
+
+Worktree: `/workspace/rideguard-wt-qa-p2021`  
+Branch: `task/P2-021-integrated-qa`  
+**Integrated tip under test: `a1bf220`** (`a1bf22002437b7afa5cefb4de934d897a0ad1650`)  
+Evidence: `evidence/test-runs/2026-09-25-p2-021e-t18-rerun/`
+
+| Item | Result |
+|------|--------|
+| parent-enhanced | **15/15** (T18 PASS) |
+| Inject mini-matrix | hold 5/5, t01 1/1, t08 2/2, priority 7/7, authz 8/8, attack 17/17, reconnect 7/7 |
+| Jordan browser | **not-run** |
+| **G1** | **NOT claimed** |
+
+Coordinator may be pinged: T18 confirmed green on main tip `a1bf220`. Full gate G1 still requires Coordinator call.
