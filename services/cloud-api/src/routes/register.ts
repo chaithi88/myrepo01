@@ -14,6 +14,8 @@ import {
   GUARDIAN_READ_ROLES,
   HANDOFF_ROLES,
   INVITATION_MUTATION_ROLES,
+  IMPORT_MUTATION_ROLES,
+  IMPORT_READ_ROLES,
   INVITATION_PENDING_LIST_ROLES,
   QR_VALIDATE_ROLES,
   RCC_OPS_ROLES,
@@ -36,6 +38,7 @@ import * as guardians from '../services/guardianService.js';
 import * as delegations from '../services/delegationService.js';
 import * as authzProtocol from '../services/authorizationProtocolService.js';
 import * as claimPresentation from '../services/claimPresentationService.js';
+import * as rosterImport from '../services/importService.js';
 import type { OperatingMode } from '@rideguard/domain';
 
 function requestId(req: { id: string }): string {
@@ -1150,6 +1153,90 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     return body;
   });
 
+
+
+
+
+  // ----- P2-017 / SEC-005: synthetic CSV roster/guardian import -----
+  // school_admin only for create/commit. Relationship diffs → pending school review.
+  // Idempotent commit by (school_id, checksum). Missing rows ≠ deletions. No privilege columns.
+
+  app.post<{
+    Body: { csv?: string; filename?: string | null };
+  }>('/v1/imports', async (req, reply) => {
+    const actor = await resolveActor(db, req);
+    requireRole(actor, IMPORT_MUTATION_ROLES);
+    assertNoBayFields(req.body);
+    const key = requireIdempotencyKey(req);
+    const route = 'POST /v1/imports';
+    const target = actor.schoolId;
+    const replay = await beginIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+    });
+    if (replay) return reply.status(replay.status).send(replay.body);
+
+    const body = await rosterImport.createImport(db, actor, {
+      csv: String((req.body as { csv?: string })?.csv ?? ''),
+      filename: (req.body as { filename?: string | null })?.filename ?? null,
+    });
+    await completeIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+      status: 201,
+      body,
+    });
+    return reply.status(201).send(body);
+  });
+
+  app.get<{ Params: { importId: string } }>('/v1/imports/:importId', async (req) => {
+    const actor = await resolveActor(db, req);
+    requireRole(actor, IMPORT_READ_ROLES);
+    return rosterImport.getImport(db, actor, req.params.importId);
+  });
+
+  app.get<{ Params: { importId: string } }>('/v1/imports/:importId/preview', async (req) => {
+    const actor = await resolveActor(db, req);
+    requireRole(actor, IMPORT_READ_ROLES);
+    return rosterImport.previewImport(db, actor, req.params.importId);
+  });
+
+  app.post<{ Params: { importId: string } }>(
+    '/v1/imports/:importId/commit',
+    async (req, reply) => {
+      const actor = await resolveActor(db, req);
+      requireRole(actor, IMPORT_MUTATION_ROLES);
+      const key = requireIdempotencyKey(req);
+      const route = 'POST /v1/imports/:importId/commit';
+      const target = req.params.importId;
+      const replay = await beginIdempotent(db, {
+        actorId: actor.actorId,
+        route,
+        target,
+        key,
+        requestBody: req.body ?? {},
+      });
+      if (replay) return reply.status(replay.status).send(replay.body);
+
+      const body = await rosterImport.commitImport(db, actor, req.params.importId);
+      await completeIdempotent(db, {
+        actorId: actor.actorId,
+        route,
+        target,
+        key,
+        requestBody: req.body ?? {},
+        status: 200,
+        body,
+      });
+      return body;
+    },
+  );
 
 
   // ----- P2-010 / SEC-014: public claim resolve + presentation mint/renew (no staff Bearer) -----

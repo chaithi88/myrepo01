@@ -78,6 +78,21 @@ Auth: `Authorization: Bearer <app_user_id>` + `X-School-Id` (unchanged). No cros
 Seed guardians: `userOakGuardianAvery`, `userOakGuardianCasey` (Oakridge Quinn); pending invite Casey→Riley.
 
 
+
+
+## Synthetic CSV roster/guardian import (TASK-P2-017 / SEC-005)
+
+Documented schema: `docs/integrations/synthetic-csv-import.md`. Fixtures under `fixtures/imports/`.
+
+| Method | Path | Roles | Notes |
+|--------|------|-------|-------|
+| POST | `/v1/imports` | `school_admin` | Upload CSV JSON `{csv,filename?}`; validate; reject privilege/unknown columns |
+| GET | `/v1/imports/:id` | `school_admin`, `rcc_operator` | Job status + preview/commit audit |
+| GET | `/v1/imports/:id/preview` | `school_admin`, `rcc_operator` | Live counts; missing rows ≠ deletions |
+| POST | `/v1/imports/:id/commit` | `school_admin` | Idempotent by checksum+school; relationship diffs → pending invitation (no auto guardianship) |
+
+**Non-claims:** does not close SEC-005; no G1; SEC-003 Bearer unchanged; synthetic only.
+
 ## Enhanced authorization protocol (TASK-P2-004 / RG-011 / SEC-002)
 
 Implements ADR-008 reservation → cloud commit → consume for **Enhanced** sessions only.
