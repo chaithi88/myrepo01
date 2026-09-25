@@ -158,6 +158,8 @@ Domain `state` remains authoritative for Enhanced protocol. Parent uses `parentS
 
 **Server-enforced expiry (lazy):** when backend clock is past `window_end` and state is still `active`, list/get/claim/validate/reserve/commit **lazy-expire → `expired`** then **fail closed** (claim outcome `expired`; reserve/commit 409; mint returns `presentation: null`). Not UI-only.
 
+**Claim `wrong-window` vs `expired` (P2-021e):** past `window_end` → grant lazy-expires → claim outcome **`expired`**. Grant still `active` but now **before** `window_start` (wrong day / too early) → claim outcome **`wrong-window`** (no mint). Spec 09 / design chips keep both keys distinct.
+
 **Create** returns one-time plaintext `claimToken` (+ `claimExpiresAt` = window end); DB stores hash only (same pattern as invitations / seed `synth-claim-jordan`).
 
 ### Integrated demo path (Avery → Jordan → Enhanced)

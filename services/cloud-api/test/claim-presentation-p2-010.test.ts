@@ -277,4 +277,123 @@ describe('P2-010 / SEC-014 claim resolve + mint/renew', () => {
     });
     assert.equal(publicResolve.statusCode, 200);
   });
+
+  it('P2-021e: before window_start → wrong-window; mint presentation null', async () => {
+    const futureStart = '2099-06-01T15:00:00.000Z';
+    const futureEnd = '2099-06-01T16:00:00.000Z';
+    const claimExpiry = '2099-12-31T23:59:59.000Z';
+    const prior = await db.get<{
+      window_start: string;
+      window_end: string;
+      state: string;
+      expires_at: string;
+    }>(
+      `SELECT d.window_start, d.window_end, d.state, c.expires_at
+       FROM delegation d JOIN delegation_claim c ON c.delegation_id = d.id
+       WHERE d.id = ?`,
+      [IDS.delegationJordanActive],
+    );
+    assert.ok(prior);
+    await db.run(
+      `UPDATE delegation SET window_start = ?, window_end = ?, state = 'active',
+        consumption_release_commit_id = NULL WHERE id = ?`,
+      [futureStart, futureEnd, IDS.delegationJordanActive],
+    );
+    await db.run(`UPDATE delegation_claim SET expires_at = ?, access_approved_at = NULL WHERE id = ?`, [
+      claimExpiry,
+      IDS.claimJordanLive,
+    ]);
+    try {
+      const resolve = await app.inject({
+        method: 'GET',
+        url: `/v1/claims/${encodeURIComponent(IDS.claimTokenJordanLive)}`,
+      });
+      assert.equal(resolve.statusCode, 200, resolve.body);
+      assert.equal(resolve.json().outcome, 'wrong-window');
+
+      const mint = await app.inject({
+        method: 'POST',
+        url: `/v1/claims/${encodeURIComponent(IDS.claimTokenJordanLive)}/presentations`,
+        headers: { 'content-type': 'application/json' },
+        payload: {},
+      });
+      assert.equal(mint.statusCode, 200, mint.body);
+      assert.equal(mint.json().outcome, 'wrong-window');
+      assert.equal(mint.json().presentation, null);
+
+      const state = await db.get<{ state: string }>(`SELECT state FROM delegation WHERE id = ?`, [
+        IDS.delegationJordanActive,
+      ]);
+      assert.equal(state?.state, 'active', 'future window must not lazy-expire');
+    } finally {
+      await db.run(
+        `UPDATE delegation SET window_start = ?, window_end = ?, state = ? WHERE id = ?`,
+        [prior!.window_start, prior!.window_end, prior!.state, IDS.delegationJordanActive],
+      );
+      await db.run(`UPDATE delegation_claim SET expires_at = ? WHERE id = ?`, [
+        prior!.expires_at,
+        IDS.claimJordanLive,
+      ]);
+    }
+  });
+
+  it('P2-021e: past window_end → expired (lazy-expire), not wrong-window', async () => {
+    const pastStart = '2020-01-01T00:00:00.000Z';
+    const pastEnd = '2020-01-01T01:00:00.000Z';
+    const prior = await db.get<{
+      window_start: string;
+      window_end: string;
+      state: string;
+      version: number;
+      expires_at: string;
+    }>(
+      `SELECT d.window_start, d.window_end, d.state, d.version, c.expires_at
+       FROM delegation d JOIN delegation_claim c ON c.delegation_id = d.id
+       WHERE d.id = ?`,
+      [IDS.delegationJordanActive],
+    );
+    assert.ok(prior);
+    await db.run(
+      `UPDATE delegation SET window_start = ?, window_end = ?, state = 'active',
+        consumption_release_commit_id = NULL WHERE id = ?`,
+      [pastStart, pastEnd, IDS.delegationJordanActive],
+    );
+    // Claim link still valid so outcome comes from grant lazy-expire, not claim TTL.
+    await db.run(`UPDATE delegation_claim SET expires_at = ?, access_approved_at = NULL WHERE id = ?`, [
+      '2099-12-31T23:59:59.000Z',
+      IDS.claimJordanLive,
+    ]);
+    try {
+      const resolve = await app.inject({
+        method: 'GET',
+        url: `/v1/claims/${encodeURIComponent(IDS.claimTokenJordanLive)}`,
+      });
+      assert.equal(resolve.statusCode, 200, resolve.body);
+      assert.equal(resolve.json().outcome, 'expired');
+
+      const mint = await app.inject({
+        method: 'POST',
+        url: `/v1/claims/${encodeURIComponent(IDS.claimTokenJordanLive)}/presentations`,
+        headers: { 'content-type': 'application/json' },
+        payload: {},
+      });
+      assert.equal(mint.statusCode, 200, mint.body);
+      assert.equal(mint.json().outcome, 'expired');
+      assert.equal(mint.json().presentation, null);
+
+      const state = await db.get<{ state: string }>(`SELECT state FROM delegation WHERE id = ?`, [
+        IDS.delegationJordanActive,
+      ]);
+      assert.equal(state?.state, 'expired');
+    } finally {
+      await db.run(
+        `UPDATE delegation SET window_start = ?, window_end = ?, state = ?, version = ? WHERE id = ?`,
+        [prior!.window_start, prior!.window_end, 'active', prior!.version, IDS.delegationJordanActive],
+      );
+      await db.run(`UPDATE delegation_claim SET expires_at = ? WHERE id = ?`, [
+        prior!.expires_at,
+        IDS.claimJordanLive,
+      ]);
+    }
+  });
 });

@@ -63,24 +63,28 @@ describe('T17 wrong-school QR (SIMULATED)', () => {
 
 describe('T18 wrong date/window (SIMULATED — claim mint oracle)', () => {
   it('wrong-window grant cannot mint presentation (claim path)', async () => {
-    // Move seed Jordan grant window into the past so claim mint returns wrong-window.
+    // P2-021e: wrong-window = now BEFORE window_start (grant stays active).
+    // Past window_end is lazy-expired → outcome `expired` (P2-020a) — not this oracle.
+    // Pre-P2-020a fixture used a past window and incorrectly expected wrong-window.
+    const futureStart = '2099-06-01T15:00:00.000Z';
+    const futureEnd = '2099-06-01T16:00:00.000Z';
     await h.db.run(
-      `UPDATE delegation SET window_start = ?, window_end = ? WHERE id = ?`,
-      ['2020-01-01T00:00:00.000Z', '2020-01-01T01:00:00.000Z', IDS.delegationJordanActive],
+      `UPDATE delegation SET window_start = ?, window_end = ?, state = 'active',
+        consumption_release_commit_id = NULL WHERE id = ?`,
+      [futureStart, futureEnd, IDS.delegationJordanActive],
     );
-    // Ensure not consumed/revoked from other suites sharing this process — this file owns seed grant.
-    await h.db.run(`UPDATE delegation SET state = 'active', consumption_release_commit_id = NULL WHERE id = ?`, [
-      IDS.delegationJordanActive,
-    ]);
-    await h.db.run(`UPDATE delegation_claim SET access_approved_at = NULL WHERE id = ?`, [
-      IDS.claimJordanLive,
-    ]);
+    // Keep claim link alive so claim.expires_at does not itself yield `expired`.
+    await h.db.run(
+      `UPDATE delegation_claim SET access_approved_at = NULL, expires_at = ? WHERE id = ?`,
+      ['2099-12-31T23:59:59.000Z', IDS.claimJordanLive],
+    );
 
     const approve = await h.app.inject({
       method: 'POST',
       url: `/v1/claims/${encodeURIComponent(IDS.claimTokenJordanLive)}/approve-access`,
     });
     assert.equal(approve.statusCode, 200, approve.body);
+    assert.equal(approve.json().outcome, 'wrong-window');
 
     const mint = await h.app.inject({
       method: 'POST',

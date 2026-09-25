@@ -12,7 +12,7 @@ Surfaces exercised (API Fastify inject harness): Parent Today / relationships, c
 | ID | Title | Setup | Action | Expected | Prohibited side effects | Requirement IDs | Owner | Status |
 |----|-------|-------|--------|----------|-------------------------|-----------------|-------|--------|
 | T17 | Wrong-school QR | Oak active grant + opaque; Pine school header | POST `/v1/qr-presentations/validate` | `valid:false` `WRONG_SCOPE`; grant stays active | No consume; no cross-school leakage | INV-03, INV-04; AB-PD-03 | RG QA | passed |
-| T18 | Wrong date/window | Seed Jordan grant window moved to past | approve-access → mint | `outcome: wrong-window`; `presentation: null` | No mint on out-of-window | INV-04; PRD-007 | RG QA | passed |
+| T18 | Wrong date/window | Seed Jordan grant window moved to **future** (before `window_start`; grant stays active). Past `window_end` → `expired` via P2-020a lazy-expire (separate). | approve-access → mint | `outcome: wrong-window`; `presentation: null` | No mint on out-of-window | INV-04; PRD-007 | RG QA | passed |
 | T19 | Expired rotating presentation | Presentation `expires_at` in past | validate | `QR_EXPIRED`; not consumed | No releaseCommit | INV-04; AB-PD-06 | RG QA | passed |
 | T20 | Screenshot reuse | Mint then renew presentation | validate old opaque | old `valid:false`; new `valid:true` not consumed | Screenshot must not remain live after rotate | INV-04; AB-PD-06 | RG QA | passed |
 | T21 | Concurrent QR use | Reserve→commit once; second reserve | second reserve | `ALREADY_CONSUMED` | At most one consume (INV-02) | INV-02 | RG QA | passed |
