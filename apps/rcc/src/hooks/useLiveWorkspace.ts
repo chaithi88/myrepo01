@@ -561,9 +561,16 @@ export function useLiveWorkspace() {
           d = await client.markReady(d.dismissalId, d.version);
         }
         if (d.state === 'ready_for_pickup') {
+          // Enhanced Jordan seed: pass seeded verificationId when known; API also
+          // accepts any visit verification. Consume ≠ this handoff mint.
+          const verificationId =
+            visitId === OAKRIDGE.visitOakEnhanced
+              ? OAKRIDGE.verificationJordanEnhanced
+              : undefined;
           d = await client.handoff(d.dismissalId, {
             expectedVersion: d.version,
             visitId,
+            ...(verificationId ? { verificationId } : {}),
           });
         }
         if (d.state === 'release_authorized' && d.releaseCommitId) {

@@ -8,17 +8,27 @@ export const OAKRIDGE = {
   schoolName: 'Oakridge Elementary (synthetic)',
   actorRcc: '33333333-3333-4333-8333-333333333301',
   actorTeacher: '33333333-3333-4333-8333-333333333302',
+  actorVerifier: '33333333-3333-4333-8333-333333333305',
+  actorGuardianAvery: '33333333-3333-4333-8333-333333333306',
   studentAlice: '44444444-4444-4444-8444-444444444401',
   studentBob: '44444444-4444-4444-8444-444444444402',
+  studentJordan: '44444444-4444-4444-8444-444444444404',
   familyId: '55555555-5555-4555-8555-555555555501',
   familyLabel: 'Oak Family A',
   vehicleId: '66666666-6666-4666-8666-666666666601',
   vehiclePlate: 'TX SYN001',
   driverAlice: '77777777-7777-4777-8777-777777777701',
   laneId: 'lane-1',
+  /** P2-015 / P2-024 Enhanced Jordan integrated path */
+  sessionOakEnhanced: 'bbbb2222-2222-4222-8222-222222222201',
+  visitOakEnhanced: 'bbbb2222-2222-4222-8222-222222222211',
+  dismissalJordanEnhanced: 'bbbb2222-2222-4222-8222-222222222221',
+  verificationJordanEnhanced: 'eeee5555-5555-4555-8555-555555555501',
+  delegationJordanActive: 'cccc3333-3333-4333-8333-333333333301',
 } as const;
 
 export const STUDENT_LABELS: Record<string, string> = {
   [OAKRIDGE.studentAlice]: 'Alice Synthetic',
   [OAKRIDGE.studentBob]: 'Bob Synthetic',
+  [OAKRIDGE.studentJordan]: 'Jordan Synthetic',
 };
