@@ -617,10 +617,12 @@ export function useLiveWorkspace() {
         baseUrl: client.baseUrl,
         actorId: OAKRIDGE.actorRcc,
         schoolId: '22222222-2222-4222-8222-222222222202',
+        // Reuse minted JWT; wrong school still yields 403 membership denial.
+        accessToken: await client.getAccessToken(),
       });
       await bad.me();
     });
-  }, [client.baseUrl, runAction]);
+  }, [client, runAction]);
 
   return {
     client,

@@ -1,5 +1,13 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import { CloudApiClient, CloudApiError } from './client.js';
+import { mintSyntheticTokenWeb } from './syntheticAuth.js';
+
+function bearerLooksLikeJwt(authorization: string | undefined): void {
+  expect(authorization).toMatch(/^Bearer\s+[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/);
+  const token = authorization!.slice('Bearer '.length);
+  expect(token.split('.')).toHaveLength(3);
+  expect(token).not.toBe('actor-1');
+}
 
 describe('CloudApiClient', () => {
   afterEach(() => {
@@ -17,10 +25,12 @@ describe('CloudApiClient', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
+    const accessToken = await mintSyntheticTokenWeb('actor-1');
     const client = new CloudApiClient({
       baseUrl: 'http://127.0.0.1:4000',
       actorId: 'actor-1',
       schoolId: 'school-1',
+      accessToken,
     });
     await client.request('POST', '/v1/sessions', {
       body: { schoolId: 'school-1' },
@@ -29,9 +39,32 @@ describe('CloudApiClient', () => {
 
     expect(fetchMock).toHaveBeenCalledOnce();
     const headers = captured?.headers as Record<string, string>;
-    expect(headers.Authorization).toBe('Bearer actor-1');
+    expect(headers.Authorization).toBe(`Bearer ${accessToken}`);
+    bearerLooksLikeJwt(headers.Authorization);
     expect(headers['X-School-Id']).toBe('school-1');
     expect(headers['Idempotency-Key']).toBe('idem-1');
+  });
+
+  it('mints JWT from actorId when accessToken omitted', async () => {
+    let captured: RequestInit | undefined;
+    const fetchMock = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
+      captured = init;
+      return new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const client = new CloudApiClient({
+      baseUrl: 'http://127.0.0.1:4000',
+      actorId: 'actor-1',
+      schoolId: 'school-1',
+    });
+    await client.me();
+    const headers = captured?.headers as Record<string, string>;
+    bearerLooksLikeJwt(headers.Authorization);
+    expect(headers.Authorization).not.toBe('Bearer actor-1');
   });
 
   it('maps network failure to OFFLINE', async () => {
@@ -45,6 +78,7 @@ describe('CloudApiClient', () => {
       baseUrl: 'http://127.0.0.1:4000',
       actorId: 'a',
       schoolId: 's',
+      accessToken: await mintSyntheticTokenWeb('a'),
     });
     await expect(client.health()).rejects.toMatchObject({
       code: 'OFFLINE',
@@ -66,6 +100,7 @@ describe('CloudApiClient', () => {
       baseUrl: 'http://127.0.0.1:4000',
       actorId: 'a',
       schoolId: 's',
+      accessToken: await mintSyntheticTokenWeb('a'),
     });
     try {
       await client.lockBatch('b', { expectedVersion: 0, physicalOrderConfirmed: true });
@@ -90,6 +125,7 @@ describe('CloudApiClient', () => {
       baseUrl: 'http://127.0.0.1:4000',
       actorId: 'a',
       schoolId: 's',
+      accessToken: await mintSyntheticTokenWeb('a'),
     });
     await client.listBatches('sess-1');
     expect(calledUrl).toContain('/v1/batches?sessionId=sess-1');
@@ -106,6 +142,7 @@ describe('CloudApiClient', () => {
       baseUrl: 'http://127.0.0.1:4000',
       actorId: 'a',
       schoolId: 's',
+      accessToken: await mintSyntheticTokenWeb('a'),
     });
     const snap = await client.getSessionSnapshot('sess-1', '"abc"');
     expect(snap).toBeNull();
@@ -136,6 +173,7 @@ describe('CloudApiClient', () => {
       baseUrl: 'http://127.0.0.1:4000',
       actorId: 'a',
       schoolId: 's',
+      accessToken: await mintSyntheticTokenWeb('a'),
     });
     await client.holdBatch('b1', { expectedVersion: 2, reason: 'test' });
     expect(urls[0]).toContain('/v1/batches/b1/hold');
@@ -144,9 +182,8 @@ describe('CloudApiClient', () => {
     await client.holdDismissal('d1', { expectedVersion: 1 });
     expect(urls[1]).toContain('/v1/dismissals/d1/hold');
   });
-});
 
-  it('openSessionEvents uses fetch SSE with auth headers (no token query)', async () => {
+  it('openSessionEvents uses fetch SSE with JWT auth headers (no token query)', async () => {
     let calledUrl = '';
     let captured: RequestInit | undefined;
     const encoder = new TextEncoder();
@@ -165,17 +202,21 @@ describe('CloudApiClient', () => {
       });
     });
     vi.stubGlobal('fetch', fetchMock);
+    const accessToken = await mintSyntheticTokenWeb('actor-1');
     const client = new CloudApiClient({
       baseUrl: 'http://127.0.0.1:4000',
       actorId: 'actor-1',
       schoolId: 'school-1',
+      accessToken,
     });
     await client.openSessionEvents('sess-1', { query: { maxDurationMs: 500 } });
     expect(calledUrl).toContain('/v1/sessions/sess-1/events');
     expect(calledUrl).toContain('maxDurationMs=500');
     expect(calledUrl).not.toMatch(/Bearer|actor-1|token=/i);
     const headers = captured?.headers as Record<string, string>;
-    expect(headers.Authorization).toBe('Bearer actor-1');
+    expect(headers.Authorization).toBe(`Bearer ${accessToken}`);
+    bearerLooksLikeJwt(headers.Authorization);
     expect(headers['X-School-Id']).toBe('school-1');
     expect(headers.Accept).toBe('text/event-stream');
   });
+});

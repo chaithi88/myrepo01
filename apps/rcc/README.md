@@ -10,6 +10,18 @@ M1 local Live workspace against real `@rideguard/cloud-api`. Synthetic Oakridge 
 - `@rideguard/ui` tokens (`tokens.css`)
 - Direct HTTP to cloud-api (`http://127.0.0.1:4000`)
 
+
+## Auth (local synthetic — P2-019 / SEC-003)
+
+**LOCAL DEMO ONLY.** Not production IdP/OIDC.
+
+- Default API mode (`AUTH_MODE=signed-synthetic`): clients must send `Authorization: Bearer <HS256 JWT>` with claims `sub` (app_user id), `aud`, `exp`, `iat`, `syn:true`.
+- Raw `Bearer <actor UUID>` → **401 `UNSIGNED_TOKEN_REJECTED`**.
+- Browser: Web Crypto mint in `src/api/syntheticAuth.ts` (insecure default secret/aud match API local defaults). Prefer mint over `AUTH_MODE=legacy-user-id`.
+- Node smoke: imports `mintSyntheticToken` from `@rideguard/cloud-api/auth/syntheticToken`.
+- Tokens go in **headers only** (HTTP + SSE); never query strings.
+- Env: `VITE_ACTOR_ID` (JWT subject), optional `VITE_SYNTHETIC_TOKEN`, `VITE_SYNTHETIC_AUTH_HMAC_SECRET`, `VITE_SYNTHETIC_AUTH_AUD`.
+
 ## Seeded scenario (Oakridge)
 
 | Entity | ID |
@@ -27,7 +39,7 @@ Flow: open/start session → queue visit → create+lock batch → stage → hol
 
 ```bash
 # terminal 1 — API
-cd /workspace/rideguard-wt-rcc
+cd /workspace/rideguard-wt-rcc-p2019
 npm install
 npm run build -w @rideguard/domain
 npm start -w @rideguard/cloud-api   # :4000
@@ -37,7 +49,7 @@ npm run build -w @rideguard/ui
 npm run dev -w @rideguard/rcc       # :5173
 ```
 
-Env (optional): `VITE_CLOUD_API_URL`, `VITE_SCHOOL_ID`, `VITE_ACTOR_ID`.
+Env (optional): `VITE_CLOUD_API_URL`, `VITE_SCHOOL_ID`, `VITE_ACTOR_ID`, `VITE_SYNTHETIC_TOKEN`, `VITE_SYNTHETIC_AUTH_HMAC_SECRET`, `VITE_SYNTHETIC_AUTH_AUD` (see `.env.example`).
 
 Demo six UI states: `?forceState=stale|error|denied|offline|loading|normal` or the Force UI state select.
 
