@@ -2,7 +2,7 @@
 
 Task ID and requirement IDs: **TASK-P2-024** — RCC Live shared authorized/handoff outcome with ParentView (Jordan / Oakridge Enhanced integrated path)
 Author and reviewer: RG RCC (implementer); reviewer: RG Coordinator
-Repository branch and commit: `task/P2-024-rcc-shared-outcome` — see tip stamp below; base tip `7a5b3e2b14792c15099427d0f3c5aaaa93eba579`
+Repository branch and commit: `task/P2-024-rcc-shared-outcome` — implementation `6048dc8478184f55628105fdc32c05b8c91f0c86`; base tip `7a5b3e2b14792c15099427d0f3c5aaaa93eba579`
 Specification and contract revisions read: Parent `mapDismissalToBroad` / ChildCard; Teacher P2-023 path notes (validate→reserve→commit ≠ physical); W1-017 snapshot freshness; `docs/design/screens/rcc-live.md`; owned path primarily `apps/rcc`
 
 ## What is implemented
@@ -65,3 +65,6 @@ CLOUD_API_URL=http://127.0.0.1:4000 npm run smoke:p2-024 -w @rideguard/rcc
 
 ## Readiness stage
 **simulated** — local RCC Live outcome display green against tip signed-synthetic API; **not** networked/pilot / G1.
+
+## Tip stamp
+Implementation commit: `6048dc8478184f55628105fdc32c05b8c91f0c86`
