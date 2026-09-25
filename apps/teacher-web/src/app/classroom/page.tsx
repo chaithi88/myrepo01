@@ -13,10 +13,11 @@ import {
   authFromSession,
   ApiClientError,
   holdDismissal,
-  listDismissals,
   markReady,
   retainDismissal,
 } from '@/lib/api';
+import { FreshnessBanner, VersionConflictBanner } from '@/components/FreshnessBanner';
+import { useLiveBoard } from '@/hooks/useLiveBoard';
 import { isHeldDismissal, isRetainedDismissal } from '@/lib/eligibility';
 import {
   markPendingResolved,
@@ -56,42 +57,31 @@ export default function ClassroomPage() {
     sessions,
   } = useStaff();
 
-  const [dismissals, setDismissals] = useState<DismissalDto[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [boardError, setBoardError] = useState<string | null>(null);
-  const [cardErrors, setCardErrors] = useState<Record<string, string>>({});
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const [stale, setStale] = useState(false);
-  const [holdFor, setHoldFor] = useState<DismissalDto | null>(null);
-  const [retainFor, setRetainFor] = useState<DismissalDto | null>(null);
-
   const online = connection === 'online';
 
-  const refresh = useCallback(async () => {
-    if (!actor || !activeSession) {
-      setDismissals([]);
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    setBoardError(null);
-    try {
-      const res = await listDismissals(
-        authFromSession(actor),
-        activeSession.sessionId,
-      );
-      setDismissals(res.dismissals);
-      setStale(false);
-    } catch (e) {
-      const msg = e instanceof ApiClientError ? `${e.code}: ${e.message}` : 'Failed to load board';
-      setBoardError(msg);
-      if (e instanceof ApiClientError && e.status === 403) {
-        setBoardError(`Denied — ${msg}`);
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, [actor, activeSession]);
+  const {
+    dismissals,
+    setDismissals,
+    loading,
+    boardError,
+    setBoardError,
+    dataStale,
+    liveTransport,
+    generatedAt,
+    lastSyncedAt: boardSyncedAt,
+    refresh,
+    applyDismissal,
+  } = useLiveBoard({
+    actor,
+    sessionId: activeSession?.sessionId,
+    online,
+  });
+
+  const [cardErrors, setCardErrors] = useState<Record<string, string>>({});
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [versionConflict, setVersionConflict] = useState(false);
+  const [holdFor, setHoldFor] = useState<DismissalDto | null>(null);
+  const [retainFor, setRetainFor] = useState<DismissalDto | null>(null);
 
   useEffect(() => {
     if (!actor) {
@@ -105,16 +95,8 @@ export default function ClassroomPage() {
     if (!workspaces.includes('classroom')) {
       setBoardError('This actor has no classroom_staff role.');
     }
-    void refresh();
-    const t = setInterval(() => void refresh(), 10000);
-    return () => clearInterval(t);
-  }, [actor, workspace, workspaces, router, refresh]);
+  }, [actor, workspace, workspaces, router, setBoardError]);
 
-  function applyServerDismissal(updated: DismissalDto) {
-    setDismissals((list) =>
-      list.map((d) => (d.dismissalId === updated.dismissalId ? updated : d)),
-    );
-  }
 
   async function runMutation(
     dismissal: DismissalDto,
@@ -138,7 +120,7 @@ export default function ClassroomPage() {
           ? await acknowledgeStaging(auth, dismissal.dismissalId, dismissal.version, key)
           : await markReady(auth, dismissal.dismissalId, dismissal.version, key);
       markPendingResolved(key, 'resolved');
-      applyServerDismissal(updated);
+      applyDismissal(updated);
     } catch (e) {
       markPendingResolved(key, 'failed');
       handleMutationError(e, dismissal.dismissalId, key);
@@ -155,7 +137,7 @@ export default function ClassroomPage() {
         [dismissalId]: `Unknown outcome — recover with Idempotency-Key ${key}`,
       }));
     } else if (e instanceof ApiClientError && e.isConflict) {
-      setStale(true);
+      setVersionConflict(true);
       setCardErrors((m) => ({
         ...m,
         [dismissalId]: `Stale version — refresh roster (${e.message})`,
@@ -187,7 +169,7 @@ export default function ClassroomPage() {
         key,
       );
       markPendingResolved(key, 'resolved');
-      applyServerDismissal(updated);
+      applyDismissal(updated);
       setHoldFor(null);
     } catch (e) {
       markPendingResolved(key, 'failed');
@@ -227,7 +209,7 @@ export default function ClassroomPage() {
         key,
       );
       markPendingResolved(key, 'resolved');
-      applyServerDismissal(updated);
+      applyDismissal(updated);
       setRetainFor(null);
     } catch (e) {
       markPendingResolved(key, 'failed');
@@ -273,7 +255,7 @@ export default function ClassroomPage() {
             : 'No session selected'
         }
       />
-      <ConnectionBanner status={connection} lastSyncedAt={lastSyncedAt} />
+      <ConnectionBanner status={connection} lastSyncedAt={boardSyncedAt ?? lastSyncedAt} />
 
       <div className="panel">
         <label htmlFor="sess">Session</label>{' '}
@@ -295,11 +277,14 @@ export default function ClassroomPage() {
         </button>
       </div>
 
-      {stale ? (
-        <div className="banner stale">
-          Stale board — a mutation hit VERSION_CONFLICT. Refresh before acting again.
-        </div>
-      ) : null}
+      <FreshnessBanner
+        dataStale={dataStale}
+        liveTransport={liveTransport}
+        generatedAt={generatedAt}
+        lastSyncedAt={boardSyncedAt ?? lastSyncedAt}
+        onRefresh={() => void refresh()}
+      />
+      <VersionConflictBanner visible={versionConflict} />
       {boardError ? (
         <div className={`banner ${boardError.startsWith('Denied') ? 'denied' : 'error'}`}>
           {boardError}

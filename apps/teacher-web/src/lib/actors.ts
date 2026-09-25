@@ -19,6 +19,9 @@ export const SYNTHETIC_IDS = {
   visitOakEnhanced: 'bbbb2222-2222-4222-8222-222222222211',
   delegationJordanActive: 'cccc3333-3333-4333-8333-333333333301',
   qrOpaqueTokenJordan: 'synth-qr-opaque-jordan-2026-09-17',
+  /** P2-015 ready dismissal on Enhanced session (physical-after-consume). */
+  dismissalJordanEnhanced: 'bbbb2222-2222-4222-8222-222222222221',
+  verificationJordanEnhanced: 'eeee5555-5555-4555-8555-555555555501',
 } as const;
 
 export interface SyntheticActorOption {
