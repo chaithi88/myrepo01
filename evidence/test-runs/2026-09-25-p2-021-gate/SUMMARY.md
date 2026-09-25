@@ -9,7 +9,7 @@ Branch: `task/P2-021-integrated-qa`
 | Field | Value |
 |-------|-------|
 | **Named gate tip** | **`30aa595`** (`30aa5951ad7f69fa7a6e0d2a82c7e9f829a7a823`) |
-| QA run HEAD | `64899553a3a0787c26eda00cd4ffcecf4cdf5005` |
+| QA run HEAD | `c9f45cc39689bb828e97f1458580f9c6bea9e17a` |
 | QA parent | `11a36ee` → `30aa595` (Teacher E2E then gate evidence on tip) |
 | Prior tips | `f759b71` / `633eaff` are **ancestors only** — **not** the gate tip for this evidence |
 
