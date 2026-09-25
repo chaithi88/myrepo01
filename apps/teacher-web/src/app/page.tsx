@@ -7,6 +7,7 @@ import { ModeBadge } from '@/components/ModeBadge';
 import { useStaff } from '@/components/StaffProvider';
 import { SYNTHETIC_ACTORS, rolesToWorkspaces } from '@/lib/actors';
 import { ApiClientError, getMe } from '@/lib/api';
+import { mintDemoToken } from '@/lib/mintDemoToken';
 
 export default function SignInPage() {
   const router = useRouter();
@@ -30,7 +31,9 @@ export default function SignInPage() {
     setBusyId(opt.id);
     setLocalError(null);
     try {
-      const me = await getMe({ actorId: opt.id, schoolId: opt.schoolId });
+      // LOCAL DEMO: mint signed synthetic JWT (never raw app_user.id as Bearer).
+      const accessToken = await mintDemoToken(opt.id);
+      const me = await getMe({ actorId: opt.id, schoolId: opt.schoolId, accessToken });
       const membership = me.memberships[0];
       if (!membership) throw new Error('No membership returned');
       const session: Parameters<typeof setActor>[0] = {
@@ -39,6 +42,7 @@ export default function SignInPage() {
         displayName: me.displayName,
         roles: membership.roles,
         schoolLabel: opt.schoolLabel,
+        accessToken,
       };
       setActor(session);
       await refreshSessions();
@@ -69,8 +73,10 @@ export default function SignInPage() {
     <main className="app-shell">
       <h1>TeacherView sign-in</h1>
       <p className="muted">
-        Synthetic actor select — Authorization Bearer = app_user id + X-School-Id. School mode is
-        server-pinned on the dismissal session; staff cannot toggle it here.
+        Synthetic actor select — mints a signed synthetic HS256 JWT (LOCAL DEMO; matches
+        cloud-api AUTH_MODE=signed-synthetic) + X-School-Id. Never sends raw app_user id as
+        Bearer. School mode is server-pinned on the dismissal session; staff cannot toggle it
+        here.
       </p>
       <ConnectionBanner status={connection} lastSyncedAt={lastSyncedAt} />
       {(localError || error) && (

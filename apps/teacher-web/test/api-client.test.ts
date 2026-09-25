@@ -19,6 +19,7 @@ import {
 import { studentDisplay } from '../src/lib/synthetic-roster';
 import { newIdempotencyKey } from '../src/lib/idempotency';
 import type { DismissalDto } from '../src/lib/types';
+import { mintDemoToken } from '../src/lib/mintDemoToken';
 
 function baseDismissal(overrides: Partial<DismissalDto> = {}): DismissalDto {
   return {
@@ -65,7 +66,8 @@ describe('teacher-web api client helpers', () => {
       );
     });
 
-    const auth = { actorId: 'a', schoolId: 's' };
+    const accessToken = 'eyJ.test.token';
+    const auth = { actorId: 'a', schoolId: 's', accessToken };
     const result = await holdDismissal(
       auth,
       'd1',
@@ -77,7 +79,8 @@ describe('teacher-web api client helpers', () => {
     assert.ok(calls[0].url.includes('/v1/dismissals/d1/hold'));
     const headers = calls[0].init?.headers as Record<string, string>;
     assert.equal(headers['idempotency-key'], 'hold-key-1');
-    assert.equal(headers.authorization, 'Bearer a');
+    assert.equal(headers.authorization, `Bearer ${accessToken}`);
+    assert.notEqual(headers.authorization, 'Bearer a');
     assert.equal(headers['x-school-id'], 's');
     assert.equal(JSON.parse(String(calls[0].init?.body)).reason, 'test hold');
   });
@@ -98,7 +101,11 @@ describe('teacher-web api client helpers', () => {
       );
     });
 
-    const auth = { actorId: SYNTHETIC_IDS.userOakTeacher, schoolId: SYNTHETIC_IDS.schoolOak };
+    const auth = {
+      actorId: SYNTHETIC_IDS.userOakTeacher,
+      schoolId: SYNTHETIC_IDS.schoolOak,
+      accessToken: 'eyJ.test.retain',
+    };
     const result = await retainDismissal(
       auth,
       'd1',
@@ -170,5 +177,34 @@ describe('teacher-web api client helpers', () => {
       true,
     );
     assert.equal(isRetainedDismissal(baseDismissal({ state: 'handed_over' })), false);
+  });
+
+  it('mintDemoToken produces three-segment HS256 JWT with syn claim', async () => {
+    const token = await mintDemoToken(SYNTHETIC_IDS.userOakTeacher);
+    const parts = token.split('.');
+    assert.equal(parts.length, 3);
+    const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
+    assert.equal(payload.sub, SYNTHETIC_IDS.userOakTeacher);
+    assert.equal(payload.aud, 'rideguard-local');
+    assert.equal(payload.syn, true);
+    assert.ok(payload.exp > payload.iat);
+  });
+
+  it('apiRequest never sends raw actorId as Bearer', async () => {
+    const calls: Array<{ init?: RequestInit }> = [];
+    mock.method(globalThis, 'fetch', async (_url: string | URL | Request, init?: RequestInit) => {
+      calls.push({ init });
+      return new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    });
+    const { apiRequest } = await import('../src/lib/api');
+    await apiRequest('/v1/me', {
+      auth: { actorId: 'raw-user-id', schoolId: 's', accessToken: 'signed.jwt.here' },
+    });
+    const headers = calls[0].init?.headers as Record<string, string>;
+    assert.equal(headers.authorization, 'Bearer signed.jwt.here');
+    assert.notEqual(headers.authorization, 'Bearer raw-user-id');
   });
 });

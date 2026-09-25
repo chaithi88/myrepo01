@@ -10,7 +10,8 @@ import {
   type ReactNode,
 } from 'react';
 import { rolesToWorkspaces } from '@/lib/actors';
-import { getHealth, listSessions } from '@/lib/api';
+import { authFromSession, getHealth, listSessions } from '@/lib/api';
+import { mintDemoToken } from '@/lib/mintDemoToken';
 import {
   clearStaffSession,
   loadActiveSessionId,
@@ -59,10 +60,35 @@ export function StaffProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    setActorState(loadActor());
-    setWorkspaceState(loadWorkspace());
-    setActiveSessionIdState(loadActiveSessionId());
-    setLoading(false);
+    let cancelled = false;
+    (async () => {
+      const stored = loadActor();
+      if (stored && !stored.accessToken) {
+        // Legacy session without JWT — remint LOCAL DEMO token so restore works post P2-018.
+        try {
+          stored.accessToken = await mintDemoToken(stored.actorId);
+          saveActor(stored);
+        } catch {
+          clearStaffSession();
+          if (!cancelled) {
+            setActorState(null);
+            setWorkspaceState(null);
+            setActiveSessionIdState(null);
+            setLoading(false);
+          }
+          return;
+        }
+      }
+      if (!cancelled) {
+        setActorState(stored);
+        setWorkspaceState(loadWorkspace());
+        setActiveSessionIdState(loadActiveSessionId());
+        setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const workspaces = useMemo(
@@ -110,7 +136,7 @@ export function StaffProvider({ children }: { children: ReactNode }) {
     try {
       await getHealth();
       setConnection('online');
-      const res = await listSessions({ actorId: actor.actorId, schoolId: actor.schoolId });
+      const res = await listSessions(authFromSession(actor));
       setSessions(res.sessions);
       setLastSyncedAt(new Date().toISOString());
       setError(null);

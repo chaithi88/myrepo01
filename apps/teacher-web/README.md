@@ -22,13 +22,27 @@ npm run dev -w @rideguard/teacher-web         # http://127.0.0.1:3002
 
 Env: `NEXT_PUBLIC_API_BASE_URL` (default `http://127.0.0.1:4000`).
 
-### Auth (local)
+### Auth (local) — signed synthetic JWT (TASK-P2-019 / post P2-018)
 
-- `Authorization: Bearer <app_user_id>`
+Default cloud-api `AUTH_MODE=signed-synthetic` **rejects** raw `Authorization: Bearer <app_user.id>`
+(`UNSIGNED_TOKEN_REJECTED`). TeacherView mints a compact **HS256 JWT** via `src/lib/mintDemoToken.ts`
+(LOCAL DEMO ONLY — same insecure default secret / aud / ttl as cloud-api; must match
+`SYNTHETIC_AUTH_HMAC_SECRET`, `SYNTHETIC_AUTH_AUD`, `SYNTHETIC_AUTH_TTL_SEC`).
+
+- `Authorization: Bearer <signed synthetic JWT>` (never raw user id)
 - `X-School-Id: <school_uuid>`
 - Mutations: `Idempotency-Key`
 
+Mint helpers:
+
+```bash
+npm run mint-demo-tokens -w @rideguard/teacher-web
+npm run mint-token -w @rideguard/cloud-api -- --sub 33333333-3333-4333-8333-333333333302
+```
+
 Sign in with **Oak Classroom Staff** for staging / hold / retain, **Oak RCC / Pickup** for handoff (and retain leftovers).
+
+**Readiness:** simulated local only. Does **not** close SEC-003; no G1 / production OIDC.
 
 ## Scripts
 
@@ -38,7 +52,8 @@ Sign in with **Oak Classroom Staff** for staging / hold / retain, **Oak RCC / Pi
 | `test` | Unit tests (api client helpers + hold/retain) |
 | `test:integration` | Live Standard path + hold/retain against cloud-api (skips if down) |
 | `typecheck` / `lint` | `tsc --noEmit` |
-| `seed:demo` | Create Standard session + staged dismissal |
+| `seed:demo` | Create Standard session + staged dismissal (signed JWT) |
+| `mint-demo-tokens` | Print LOCAL DEMO signed JWTs for fixture actors |
 
 ## Wired mutations (W1-018)
 

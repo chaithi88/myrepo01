@@ -24,12 +24,29 @@ import {
   ApiClientError,
 } from '../src/lib/api';
 import { newIdempotencyKey } from '../src/lib/idempotency';
+import { mintDemoToken } from '../src/lib/mintDemoToken';
+import type { ActorAuth } from '../src/lib/api';
 
 const BASE = getApiBaseUrl();
 const schoolId = SYNTHETIC_IDS.schoolOak;
-const teacher = { actorId: SYNTHETIC_IDS.userOakTeacher, schoolId };
-const pickup = { actorId: SYNTHETIC_IDS.userOakRcc, schoolId };
 
+const tokenCache = new Map<string, string>();
+
+async function tokenFor(actorId: string): Promise<string> {
+  let t = tokenCache.get(actorId);
+  if (!t) {
+    t = await mintDemoToken(actorId);
+    tokenCache.set(actorId, t);
+  }
+  return t;
+}
+
+async function actorAuth(actorId: string): Promise<ActorAuth> {
+  return { actorId, schoolId, accessToken: await tokenFor(actorId) };
+}
+
+let teacher: ActorAuth;
+let pickup: ActorAuth;
 let apiUp = false;
 
 async function apiReq(
@@ -42,7 +59,7 @@ async function apiReq(
   const res = await fetch(`${BASE}${path}`, {
     method,
     headers: {
-      authorization: `Bearer ${actorId}`,
+      authorization: `Bearer ${await tokenFor(actorId)}`,
       'x-school-id': schoolId,
       'content-type': 'application/json',
       'idempotency-key': idem,
@@ -56,6 +73,8 @@ async function apiReq(
 }
 
 before(async () => {
+  teacher = await actorAuth(SYNTHETIC_IDS.userOakTeacher);
+  pickup = await actorAuth(SYNTHETIC_IDS.userOakRcc);
   try {
     const h = await getHealth();
     apiUp = Boolean(h.ok);
@@ -80,6 +99,21 @@ describe('teacher-web live Standard path (requires cloud-api)', () => {
     assert.ok(meT.memberships[0].roles.includes('classroom_staff'));
     const meP = await getMe(pickup);
     assert.ok(meP.memberships[0].roles.includes('pickup_staff'));
+  });
+
+
+  it('raw Bearer app_user.id is rejected (UNSIGNED_TOKEN_REJECTED)', async () => {
+    if (!apiUp) return;
+    const res = await fetch(`${BASE}/v1/me`, {
+      headers: {
+        authorization: `Bearer ${SYNTHETIC_IDS.userOakTeacher}`,
+        'x-school-id': schoolId,
+        accept: 'application/json',
+      },
+    });
+    assert.equal(res.status, 401);
+    const body = await res.json();
+    assert.equal(body.code, 'UNSIGNED_TOKEN_REJECTED');
   });
 
   it('acknowledge → ready → handoff → physical for Standard session', async () => {
@@ -272,7 +306,7 @@ describe('teacher-web live Standard path (requires cloud-api)', () => {
 });
 
 describe('teacher-web live Enhanced path (requires cloud-api + P2-004 seed)', () => {
-  const verifier = { actorId: SYNTHETIC_IDS.userOakVerifier, schoolId };
+  let verifier: ActorAuth;
   const enhancedSessionId = SYNTHETIC_IDS.sessionOakEnhanced;
   const enhancedVisitId = SYNTHETIC_IDS.visitOakEnhanced;
   const delegationId = SYNTHETIC_IDS.delegationJordanActive;
@@ -283,6 +317,7 @@ describe('teacher-web live Enhanced path (requires cloud-api + P2-004 seed)', ()
       console.log(`SKIP Enhanced live integration — ${BASE}/health unreachable`);
       return;
     }
+    verifier = await actorAuth(SYNTHETIC_IDS.userOakVerifier);
 
     // --- Denial first while grant still active ---
     const stamp = Date.now();

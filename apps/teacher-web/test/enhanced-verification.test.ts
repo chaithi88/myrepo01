@@ -98,7 +98,7 @@ describe('enhanced API client methods', () => {
       );
     });
 
-    const auth = { actorId: SYNTHETIC_IDS.userOakRcc, schoolId: SYNTHETIC_IDS.schoolOak };
+    const auth = { actorId: SYNTHETIC_IDS.userOakRcc, schoolId: SYNTHETIC_IDS.schoolOak, accessToken: 'eyJ.test.enh' };
     const res = await validateQrPresentation(
       auth,
       { opaqueToken: SYNTHETIC_IDS.qrOpaqueTokenJordan, visitId: SYNTHETIC_IDS.visitOakEnhanced },
@@ -150,7 +150,7 @@ describe('enhanced API client methods', () => {
       );
     });
 
-    const auth = { actorId: SYNTHETIC_IDS.userOakRcc, schoolId: SYNTHETIC_IDS.schoolOak };
+    const auth = { actorId: SYNTHETIC_IDS.userOakRcc, schoolId: SYNTHETIC_IDS.schoolOak, accessToken: 'eyJ.test.enh' };
     const reserved = await reserveRelease(
       auth,
       SYNTHETIC_IDS.delegationJordanActive,
@@ -197,7 +197,7 @@ describe('enhanced API client methods', () => {
         { status: 201, headers: { 'Content-Type': 'application/json' } },
       );
     });
-    const auth = { actorId: SYNTHETIC_IDS.userOakVerifier, schoolId: SYNTHETIC_IDS.schoolOak };
+    const auth = { actorId: SYNTHETIC_IDS.userOakVerifier, schoolId: SYNTHETIC_IDS.schoolOak, accessToken: 'eyJ.test.ver' };
     const res = await recordDriverVerification(
       auth,
       SYNTHETIC_IDS.visitOakEnhanced,
