@@ -1,41 +1,41 @@
 # Daily engineering status
 
-Date and repository revision: **2026-09-25 CT** — local `/workspace/rideguard` tip `2c34410` (P2-019a Parent/Delegate + P2-019b Teacher + P2-019c RCC + P2-019d Edge integrated; P2-019 client mint wave complete; SEC-003 CLOSED for local raw-Bearer finding; SEC-004 is the only open high). **No remotes** (D02 stay local).
+Date and repository revision: **2026-09-25 CT** — local `/workspace/rideguard` tip `7a5b3e2` (docs tip after P2-019d Edge mint integration docs). **No remotes** (D02 stay local).
 
-Current milestone: **M1 Standard** (G1 not claimed) + **M2 ParentView / Enhanced** in progress. Not production-ready.
+Current milestone: **M1 Standard** (G1 not claimed) + **M2 ParentView / Enhanced** — **P2-020 / P2-021 / P2-022 integrated demo wave** active. Not production-ready. **G1 not claimed.**
 
 ## Active now
-- **TASK-P2-019a** — **integrated @ `3ae1d56`** (impl `a03024b` / branch tip `31f7e63`; parent base `d2fcb94`); api-client mint compat **PASS**, Parent typecheck **PASS** + **11** tests PASS, Delegate typecheck **PASS** + **25** tests PASS, and live smokes **PARENT_LIVE_SMOKE_OK** / **LIVE_SMOKE_OK**. Parent/delegate use signed JWT Bearer; public claim and approve-before-mint preserved. P2-019 client mint wave is complete. **SEC-003 local finding is CLOSED**; OIDC/MFA/networked residual remains before pilot/production. No G1; SEC-004 remains OPEN.
-- **TASK-P2-019b** — **integrated @ `0f16e00`** (impl `a6b8e01` / branch tip `6b9d5e6`); Teacher typecheck **PASS**, **18** unit tests PASS, **6** integration tests PASS, build **PASS**, and demo token mint **PASS** (raw UUID → `UNSIGNED_TOKEN_REJECTED`; minted JWT → 200 `/v1/me`). P2-019 client mint wave is complete. **SEC-003 local finding is CLOSED** on independent Security re-check; OIDC/MFA/networked residual remains before pilot/production. No G1; no SEC-004 changes.
-- **TASK-P2-019c** — **integrated @ `f2edd64`** (impl `86f4f86` / branch tip `7eb3163`); RCC build **PASS**, **34** tests PASS, and smoke **PASSED** (raw UUID → `UNSIGNED_TOKEN_REJECTED`; minted JWT → 200 `/v1/me`). P2-019 client mint wave is complete. **SEC-003 local finding is CLOSED** on independent Security re-check; OIDC/MFA/networked residual remains before pilot/production. No G1; no SEC-004 changes.
-- **TASK-P2-018 Security re-check** — **integrated @ `d2fcb94`** (Security tip `ca1b0d3`; audited P2-018 merge `e80eb43` / impl `f6925dc`); independent probe **8/8**, focused **7/7**, cloud-api **108/108**, typecheck/builds PASS. **SEC-003 CLOSED** for the local raw-Bearer finding. ADR-006 OIDC/MFA and networked/pilot residual remain; SEC-004 remains OPEN. No G1.
-- **TASK-P2-018** — **integrated @ `e80eb43`** (impl `f6925dc` / tip `5079e52`; flake fix `e864383`); cloud-api **108/108** PASS (P2-018 ×7). SEC-003 local finding subsequently closed by the Security re-check. No G1; ADR-006 still proposed.
-- No SEC-004 remediation implementation opened.
+- **P2-020 wave (Streams A/B/C)** — plan `evidence/status/WAVE_P2-020_PLAN.md`. Tip base **`7a5b3e2`**. No G1; **SEC-004 remains the only open high**.
+- **TASK-P2-020a** (Stream A Backend) — **in_progress / ready** — Backend APIs for Parent completion (server expiry, pickup-plan, delegation CRUD/status, integrated demo seed). Branch: `task/P2-020a-backend-parent-apis`. Parent UI waits on API handoff.
+- **TASK-P2-020** (Stream A Parent) — **ready** (depends P2-020a) — ParentView completion + SEC-015/016 remediation with Security. Branch: `task/P2-020-parent-completion`. Acceptance: same-session Jordan Oakridge Enhanced demo Parent→delegate QR→Teacher→authorize→physical→ParentView **and** RCC same outcome.
+- **TASK-P2-020b** (Design support) — **ready** — apply P2-003 matrices; gap fill only if needed.
+- **TASK-P2-020c** (Security SEC-015/016 re-check) — **ready** but **do not start close** until Parent+Backend remediation handoff.
+- **TASK-P2-021** (Stream B Integrated QA) — **ready** (harness prep parallel); full browser+G1-bar run **after** Coordinator integrates Stream A (+ Teacher/RCC support) onto one tip. Browser E2E required. Branch: `task/P2-021-integrated-qa`.
+- **TASK-P2-021a** (SEC-008 scope review) — **ready**; can start immediately in parallel to A.
+- **TASK-P2-022** (Stream C DevOps TCP Postgres + startup) — **ready** / investigate same day; TCP Postgres contingent on box capability. Branch: `task/P2-022-devops-tcp-pg-startup`. Not on Chandra Mac; no paid cloud.
+- **TASK-P2-023** (Teacher freshness + shared demo) — **ready** (soft on Stream A integrate). Branch: `task/P2-023-teacher-freshness-demo`.
+- **TASK-P2-024** (RCC shared demo outcome) — **ready** (soft on Stream A integrate). Do **not** start RG-016. Branch: `task/P2-024-rcc-shared-outcome`.
 
 ## Recently closed / integrated
-- **TASK-P2-019d** Edge signed-token clients — **integrated @ `2c34410`**; Edge resolves Bearer via `@rideguard/api-client` minting, never raw UUID by default; api-client **1**, device-adapters **19**, Edge **44** tests PASS and `EDGE_SIGNED_TOKEN_SMOKE_OK`. P2-019 client mint wave complete; no G1; **SEC-004 remains the only open high**.
-- **TASK-P2-018** Security SEC-003 re-check (local raw-Bearer finding) — **integrated @ `d2fcb94`**; **SEC-003 CLOSED locally**, with OIDC/MFA/networked residual explicit. SEC-004 remains OPEN; no G1.
-- **TASK-P2-019b** Teacher signed-token clients (HS256 JWT HTTP Bearer; raw UUID rejected) — **integrated @ `0f16e00`**. P2-019 client mint wave is complete.
-- **TASK-P2-019c** RCC signed-token clients (HS256 JWT HTTP/SSE Bearer; raw UUID rejected) — **integrated @ `f2edd64`**. P2-019 client mint wave is complete.
-- **TASK-P2-018** signed synthetic auth tokens (HS256 JWT; raw Bearer → UNSIGNED_TOKEN_REJECTED; mint-token CLI) — **integrated @ `e80eb43`**. SEC-003 was subsequently **closed locally** by the Security re-check.
-- **TASK-P2-017** Security SEC-005 re-check — **integrated @ `a944ab4`** (Security tip `7f0c3b3`; audited `a87d6bc` / merge `03ee85b` / impl `f1c7be2`). **SEC-005 CLOSED** (cloud-api 101 incl. P2-017 7/7; independent probe 11/11). No G1; no live SIS.
-- **TASK-P2-017** synthetic CSV import (validate/preview/commit/checksum; privilege columns rejected; relationship diffs → pending_school_approval) — **integrated @ `03ee85b`**.
-- **POST-P2-015 re-smoke** @ `bc46f89` — Parent Today / claim eligible / Enhanced physical API PASS; cloud-api 94/94; see `evidence/status/POST_P2-015_RESMOKE.md`. Healthy for QA P2-008 re-run (fresh tip seed). Not G1.
-- **TASK-P2-015** Enhanced seed (Jordan ready_for_pickup + relative claim/window TTLs) — **integrated @ 41ebe9a**. Claim TTL regression fixed: `synth-claim-jordan` resolve → **eligible** on 2026-09-25 wall clock; cloud-api **94/94** PASS (was ~84/92 with expiry).
-- **TASK-P2-008 re-verify** — **integrated @ 5fe31ff**, re-verified on `bc46f89`/P2-015 (Parent Enhanced 15/15 + AB-PD 8/8; 23/23 simulated pass). T24–T29/browser E2E not-run; G1 not claimed.
-- **TASK-P2-016** delegate-web `qrcode` TS2307 residual — **integrated @ `d63469f`**; install-only closure because `qrcode`/`@types/qrcode` were already in package.json/lockfile. Root install + UI build; delegate-web typecheck **PASS**; tests **25/25**; no package/lock edits.
-- SEC-001, SEC-002, SEC-005, SEC-006, SEC-007, SEC-012, SEC-013, SEC-014 closed with evidence. **TASK-P2-014** Security re-check integrated @ `425b540` (CLOSE SEC-012/013). Parent P2-000..017 wave largely integrated (Today, guardian APIs, delegate-web, Enhanced Teacher verifier, Expo shell, claim/mint/rate-limit, approve-before-mint, relationship isolation, Enhanced seed, synthetic CSV import).
+- **TASK-P2-019d** Edge signed-token clients — **integrated @ `2c34410`** (docs tip `7a5b3e2`); Edge resolves Bearer via `@rideguard/api-client` minting; P2-019 client mint wave complete; no G1; **SEC-004 remains the only open high**.
+- **TASK-P2-019a/b/c** Parent/Teacher/RCC signed-token clients — integrated; SEC-003 local CLOSED.
+- **TASK-P2-018** Security SEC-003 re-check — **SEC-003 CLOSED** for local raw-Bearer; OIDC/MFA/networked residual explicit.
+- Prior: P2-000..017 wave (Today, guardian APIs, delegate-web, Enhanced Teacher verifier, Expo shell, claim/mint/rate-limit, approve-before-mint, relationship isolation, Enhanced seed, synthetic CSV import); SEC-001/002/005/006/007/012/013/014 closed with evidence.
 
 ## Open highs (not closed)
-SEC-004 (live actuation; no remediation implementation opened) is the **only open high**. **SEC-003 is CLOSED for the local raw-Bearer finding**; networked/pilot remains blocked by OIDC/MFA and other documented residuals.
+**SEC-004** (live actuation; no remediation implementation opened) is the **only open high**. **SEC-003 is CLOSED** for the local raw-Bearer finding; networked/pilot remains blocked by OIDC/MFA and other documented residuals. **G1 not claimed.**
+
+## Decision housekeeping
+- **D08** remains Guardian/carpool custody (unresolved, M3).
+- **D16** = accepted Parent-web stack (Next.js) / ADR-010 (formerly also labeled under a D08 section title; history preserved).
 
 ## Residuals
-- **P2-016 qrcode TS2307**: **closed** via install-only dependency resolution; no package.json or lockfile edits.
-- **P2-015** relative claim/window TTLs refresh on fresh seed; long-lived sqlite without re-seed can age out after 7d (`rm` local sqlite + restart API). No G1.
-- **P2-017 / SEC-005**: Security CLOSE residuals (do not reopen SEC-005): SEC-004 physical; dual-control TBD; GET preview mutates under READ (cannot commit/escalate). Do not reopen SEC-012/013.
-- **P2-018 / SEC-003**: **SEC-003 CLOSED** for the local raw-Bearer finding by independent Security evidence; RCC and Teacher client wiring landed via P2-019c/P2-019b. P2-019d Edge mint integration is complete; networked/OIDC/MFA residual remains. ADR-006 OIDC/MFA, non-default secret, and networked/pilot policy remain required. **SEC-004 remains OPEN.** No G1.
+- **P2-018 / SEC-003**: local close stands; ~~Edge raw Bearer~~ superseded by **P2-019d**; OIDC/MFA/networked residual remains. **SEC-004 remains OPEN.**
+- **SEC-015 / SEC-016**: open mediums — remediation in P2-020 + re-check P2-020c.
+- **SEC-008**: open medium — scope review P2-021a (parallel).
+- Roadmap not started: **RG-016** Exceptions/Admin, displays, website, analytics, native beyond Expo shell.
 
 ## Nothing waiting on Chandra for local synthetic engineering
 Deferred (do not block local work): D02 remote, D04 pilot school, D05 hardware, D06/D07 live policy, D08 custody (M3), D09 SMS/SIS, store signing.
 
-Next demo: cloud-api :4000 + parent-web :3003 + delegate-web :3004 + teacher-web Enhanced panel (synthetic Quinn Oakridge / Jordan claim; physical-after-consume unblocked). Mint signed tokens for API clients (`npm run mint-token -w @rideguard/cloud-api`).
+Next demo target (wave acceptance): same student/school/session/authorization throughout — Jordan Oakridge Enhanced seed preferred — Parent creates delegation → delegate no-app QR → Teacher validates → backend authorizes release → staff confirms physical handoff → ParentView **and** RCC show same outcome. Mint signed tokens (`npm run mint-token -w @rideguard/cloud-api`). `SIGNAL_ACTUATION_ENABLED=false`.

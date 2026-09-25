@@ -61,10 +61,10 @@ Integrator: **RG Coordinator**. Wave-1 implementation trio was W1-001..003; W1-0
 | W1-004 | Design | RG Design | Enhanced verification + delegate QR matrices | **done** (docs; `aa183cd`) |
 | RG-006 | M1 | RG Backend | Tenant roster session and domain core | **implemented (local SQLite)** — see `evidence/handoffs/TASK-W1-001.md` |
 | RG-007 | M1 | RG Edge | Device simulators and local authority | **done (simulated)** — adapters+fixtures integrated; Nest host/RCC streams next |
-| RG-008 | M1 | RG RCC | Live queue and batch operations | **done (simulated local)** — Live app; gaps: hold API, GET batches, SSE, observed signal |
-| RG-009 | M1 | RG Teacher | Classroom staging and pickup confirmation | **done (simulated local Standard)** — gaps: hold API, classroom filter, Enhanced UI M2 |
+| RG-008 | M1 | RG RCC | Live queue and batch operations | **done (simulated local)** — Live app; hold/batches/snapshot + SSE freshness closed by W1-012/015/017/021 (simulated); residual: observed signal / live actuation (SEC-004) |
+| RG-009 | M1 | RG Teacher | Classroom staging and pickup confirmation | **done (simulated local Standard)** — hold/retain UI closed by W1-012/018 (simulated); Enhanced verifier landed P2-006; residual: classroom filter polish; shared demo outcome → P2-023 |
 | RG-010 | M1 | RG QA | Standard slice and failure evidence | **expanded SIMULATED** — browser E2E not-run; G1 not claimed |
-| RG-011–RG-027 | M2–M6 | (see tasks.csv) | ParentView activation started P2-000..002 | **in progress (P2 wave)** |
+| RG-011–RG-027 | M2–M6 | (see tasks.csv) | ParentView P2-000..019d integrated; **P2-020 integrated demo wave** active | **in progress (P2-020 wave)** |
 
 
 ## ParentView / M2 activation wave (2026-09-17)
@@ -98,6 +98,25 @@ Independent of open M1/SEC-001 work. D02 local; synthetic only; Standard/Enhance
 | TASK-P2-009 | RG-012 native | **RG Parent** | `apps/parent-mobile` | P2-001 | Expo app shell, secure token storage stubs, deep-link routing; document signing blockers; not a store build | `evidence/handoffs/TASK-P2-009.md` — **integrated @ 381771e** (shell only; not store-ready) |
 
 Integrator: **RG Coordinator**. Do not claim G1 Enhanced until P2-004/005/006 + QA evidence.
+
+
+## P2-020 integrated demo wave (2026-09-25) — tip `7a5b3e2`
+
+Three streams after P2-019d client mint integration. **G1 not claimed.** D02 local; synthetic only; `SIGNAL_ACTUATION_ENABLED=false`. Roadmap (do **not** start now): **RG-016** Exceptions/Admin, displays, website, analytics, native beyond Expo shell — remain backlog.
+
+| Task ID | Backlog | Owner | Paths | Dependencies | Acceptance (summary) | Evidence path |
+|---------|---------|-------|-------|--------------|----------------------|---------------|
+| TASK-P2-020 | RG-012 residual | **RG Parent** | `apps/parent-web`, `apps/delegate-web` | tip `7a5b3e2`; Design P2-003; Backend **P2-020a** | Stream A ParentView completion: pickup-plan view + permitted change requests; parent-side delegation create/approval-status/expiry display/revoke; clear pending/failed/expired/revoked/completed; guardian linking/onboarding beyond demo actor selector; SEC-015/016 remediation with Security. **Demo (SAME student/school/session/authorization — Jordan Oakridge Enhanced seed preferred):** Parent creates delegation → delegate no-app QR → Teacher validates → backend authorizes release → staff confirms physical handoff → ParentView **AND** RCC show same outcome. No G1. Branch: `task/P2-020-parent-completion` | `evidence/handoffs/TASK-P2-020.md` — **ready** (waits API handoff) |
+| TASK-P2-020a | RG-011/012 APIs | **RG Backend** | `services/cloud-api`, seed/fixtures | tip `7a5b3e2` | Backend APIs for Parent completion: expiry enforced by backend time/policy (not UI-only); pickup-plan read/change-request APIs if missing; delegation create/list/revoke/status with server expiry; seed/fixture for single integrated demo identity. Parent UI waits on API handoff. Branch: `task/P2-020a-backend-parent-apis` | `evidence/handoffs/TASK-P2-020a.md` — **in_progress / ready** |
+| TASK-P2-020b | Design support | **RG Design** | `docs/design/screens/` (gap fill) | P2-003 matrices | Apply existing P2-003 matrices to Parent implementation; gap fill only if matrices missing for required states. Branch optional `task/P2-020b-design-parent-states` or docs-only | `evidence/handoffs/TASK-P2-020b.md` — **ready** |
+| TASK-P2-020c | SEC-015/016 | **RG Security** | `docs/security/` | After Parent+Backend remediation integrated | SEC-015/016 re-check; close only with evidence. Do **not** start close until remediation handoff | `evidence/handoffs/TASK-P2-020c.md` — **ready** (blocked on remediation) |
+| TASK-P2-021 | RG-014 | **RG QA** | `tests/`, `docs/acceptance/`, `evidence/test-runs/` | After Coordinator integrates Stream A (+ Teacher/RCC support) onto one tip | Stream B Integrated QA on THAT tip. Browser E2E **required**. Cover Standard+Enhanced; cross-family/cross-school; expired/revoked/duplicate consume; hold/retain/partial; stale version/UI; disconnect/restart/reconnect no unsafe replay; physical ≠ electronic auth. Record commands/env/results/paths. If browser unavailable, document exact missing capability and continue other tests. Do not lower G1 bar. Branch: `task/P2-021-integrated-qa` | `evidence/handoffs/TASK-P2-021.md` — **ready** (harness prep parallel) |
+| TASK-P2-021a | SEC-008 (+015/016 support) | **RG Security** | `docs/security/`, evidence | Can start immediately | SEC-008 scope review: evidence what WS/export/job scope exists; file remediation tasks or close with evidence. Parallel to Stream A; support 015/016 awareness | `evidence/handoffs/TASK-P2-021a.md` — **ready** |
+| TASK-P2-022 | L01 / RG-004 | **RG DevOps** (+ Backend/Edge) | `infra/`, docs, startup scripts | tip `7a5b3e2`; L01 | Stream C: disposable TCP Postgres **in agent workspace/box** (Docker one option; userland postgres, podman, nix, etc.). Do **not** install on Chandra personal Mac; no paid cloud. Validate multi-connection tx/locking/migrations/isolation; keep PGlite/sql.js evidence **SEPARATE**. Tested startup: required services + fresh synthetic data + mint tokens; preserve existing data unless explicit scoped reset. `SIGNAL_ACTUATION_ENABLED=false`. Continue sim signal tests. Branch: `task/P2-022-devops-tcp-pg-startup` | `evidence/handoffs/TASK-P2-022.md` — **ready** / investigate |
+| TASK-P2-023 | RG-013 support | **RG Teacher** | `apps/teacher-web` | Stream A integrate soft | Teacher freshness + shared demo outcome: stale/freshness indicators; Enhanced path shows same dismissal/auth outcome as Parent/RCC for integrated Jordan demo. Branch: `task/P2-023-teacher-freshness-demo` | `evidence/handoffs/TASK-P2-023.md` — **ready** |
+| TASK-P2-024 | RG-008 support | **RG RCC** | `apps/rcc` | Stream A integrate soft | RCC shared demo outcome: Live view shows same authorized/handoff outcome for integrated Parent→Teacher→physical flow (same session/student). Do **NOT** start full Exceptions/Admin (RG-016). Branch: `task/P2-024-rcc-shared-outcome` | `evidence/handoffs/TASK-P2-024.md` — **ready** |
+
+Plan: `evidence/status/WAVE_P2-020_PLAN.md`. Integrator: **RG Coordinator**.
 
 ## Definition of done (reminder)
 

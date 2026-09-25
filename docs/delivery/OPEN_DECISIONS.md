@@ -19,6 +19,7 @@ From specs/16 plus local bootstrap findings. Bots may use documented simulation 
 | D13 | Pilot enrollment and performance envelope | unresolved | Product | pilot metrics | Sizing inputs in specs/01 are assumptions |
 | D14 | Support and incident owners | unresolved | Release | production | Process in specs/12 |
 | D15 | Live commissioning and release approvers | unresolved | Chandra + senior eng + controls | G4/G5 | Bots cannot self-approve live release |
+| **D16** | **Parent-web stack (Next.js)** | **accepted** | RG Architect; Chandra | no | **ADR-010**; was briefly labeled D08 (stack section); custody remains D08 |
 | **L01** | Local Docker / PostgreSQL availability | **partially mitigated** | RG DevOps | integration tests (TCP/`FOR UPDATE`) | **PGlite** disposable Postgres-compatible DBs under `infra/pglite` (schema apply verified 2026-09-17). Docker/`psql`/apt still unavailable on box. Full TCP Postgres + multi-connection races still open — GHA `postgres-integration` job added; optional `infra/docker-compose.yml`. See ACCESS_INVENTORY + TASK-W1-019 |
 | **L02** | Package manager (npm vs pnpm) | **accepted local** | RG Architect | no | npm workspaces for M0 (ADR-002) |
 | L03 | NestJS / Next.js exact majors | proposed | RG Architect | before M1 UI | Verify against official docs at install time; lockfile pins |
@@ -28,13 +29,14 @@ From specs/16 plus local bootstrap findings. Bots may use documented simulation 
 
 Record decisions with `docs/source-package/templates/DECISION.md`. Product-established rules (PRD-001–010) are **not** open for reinterpretation.
 
-## D08 — Parent-web stack (Next.js vs Vite)
+## D16 — Parent-web stack (Next.js)
 
 | Field | Value |
 |-------|-------|
-| Status | **accepted for P2** — see **ADR-010** (Chandra confirmed 2026-09-17 CT) |
+| Status | **accepted** — see **ADR-010** (Chandra confirmed 2026-09-17 CT) |
 | Context | Specs/02 propose Next.js for staff/web; RCC M1 used Vite+React. Teacher-web is Next 16. Parent-web scaffold empty. |
 | Decision | **Freeze parent-web on Next.js** to match Teacher-web + specs/02. Reuse `@rideguard/ui`. |
-| Constraint | Reuse `@rideguard/ui` brand; consume existing Fastify cloud-api — do not fork NestJS parent backend. Synthetic Bearer for local demo (SEC-003). |
+| Constraint | Reuse `@rideguard/ui` brand; consume existing Fastify cloud-api — do not fork NestJS parent backend. Synthetic Bearer for local demo (SEC-003; signed-synthetic after P2-018). |
 | Owner | RG Architect; Chandra (accepted) |
 | Evidence | `docs/architecture/DECISIONS.md` ADR-010; TASK-P2-000; Chandra confirmation 2026-09-17 |
+| ID history | **D08 previously also labeled this stack decision** (section title collided with table row D08 Guardian/carpool custody). History preserved; **accepted stack decision ID is now D16**; **custody authority remains D08** (unresolved, M3). |
