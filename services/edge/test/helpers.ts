@@ -1,7 +1,9 @@
+import assert from 'node:assert/strict';
 import type { NormalizedObservation } from '@rideguard/device-adapters';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { SIMULATED_SEED } from '../src/config.ts';
 
 export function tempDataDir(prefix = 'rg-edge-'): string {
   return mkdtempSync(join(tmpdir(), prefix));
@@ -22,4 +24,20 @@ export function simObs(
     simulationMode: true,
     ...partial,
   };
+}
+
+/** JWT Authorization header shape (3 compact segments); never raw seed UUID. */
+export const JWT_BEARER_RE = /^Bearer [^\.\s]+\.[^\.\s]+\.[^\.\s]+$/;
+
+export function assertBearerIsSignedJwt(
+  authorization: string | undefined,
+  actorId = SIMULATED_SEED.userOakRcc,
+): void {
+  assert.ok(authorization, 'authorization header required');
+  assert.match(authorization, JWT_BEARER_RE);
+  assert.notEqual(authorization, `Bearer ${actorId}`);
+  assert.ok(
+    !authorization.endsWith(actorId),
+    'Authorization must not end with raw actor UUID',
+  );
 }

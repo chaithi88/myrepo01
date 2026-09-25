@@ -1,15 +1,18 @@
 /**
- * SIMULATED observation forwarder tests (W1-007).
+ * SIMULATED observation forwarder tests (W1-007 / P2-019d signed Bearer).
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { mintSyntheticToken } from '@rideguard/api-client';
 import { InMemoryEventLog } from '../src/event-log.ts';
 import { ObservationForwarder } from '../src/observation-forwarder.ts';
-import { simObs } from './helpers.ts';
+import { SIMULATED_SEED } from '../src/config.ts';
+import { assertBearerIsSignedJwt, simObs } from './helpers.ts';
 
 const SCHOOL = '22222222-2222-4222-8222-222222222201';
 const SESSION = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
-const BEARER = '33333333-3333-4333-8333-333333333301';
+const ACTOR = SIMULATED_SEED.userOakRcc;
+const BEARER = mintSyntheticToken(ACTOR);
 
 describe('ObservationForwarder (SIMULATED)', () => {
   it('maps NormalizedObservation → ObservationRequest and succeeds on 202', async () => {
@@ -50,6 +53,7 @@ describe('ObservationForwarder (SIMULATED)', () => {
     assert.equal(log.pendingForwardEventIds().length, 0);
 
     const h = seenHeaders as Record<string, string>;
+    assertBearerIsSignedJwt(h['authorization'], ACTOR);
     assert.equal(h['authorization'], `Bearer ${BEARER}`);
     assert.equal(h['x-school-id'], SCHOOL);
     assert.equal(h['x-session-id'], SESSION);
@@ -140,6 +144,7 @@ describe('ObservationForwarder (SIMULATED)', () => {
     assert.ok(urlSeen.endsWith('/v1/observations/batch'));
     assert.equal(headersSeen['x-session-id'], SESSION);
     assert.equal(headersSeen['x-school-id'], SCHOOL);
+    assertBearerIsSignedJwt(headersSeen['authorization'], ACTOR);
     assert.equal(headersSeen['authorization'], `Bearer ${BEARER}`);
     assert.ok(headersSeen['idempotency-key']?.startsWith('edge-obs-batch:'));
     assert.equal(bodySeen.sessionId, SESSION);

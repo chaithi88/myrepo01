@@ -6,7 +6,7 @@
 - **DurableEventLog**: append-only NDJSON journal under `EDGE_DATA_DIR` (default `services/edge/data/`) with fsync best-effort persist-before-ack; in-memory index reloaded on boot
 - `InMemoryEventLog` remains available behind the same `EventLogPort` for unit tests
 - Disk/queue bounds + `diskPressure()` / inhibit critical accepts
-- **ObservationForwarder** → cloud-api `POST /v1/observations` and `/v1/observations/batch` (Idempotency-Key, Bearer, X-School-Id, X-Session-Id; body sessionId also sent)
+- **ObservationForwarder** → cloud-api `POST /v1/observations` and `/v1/observations/batch` (Idempotency-Key, **signed synthetic Bearer**, X-School-Id, X-Session-Id; body sessionId also sent)
 - **SignalDispatcher** + durable `signal_phase` journal records (requested → acknowledged → observed / unverified / failed / rejected); live actuation DISABLED
 - **Fastify** HTTP host: `GET /health` (actuationEnabled:false), `POST /v1/local/observations`, `POST /v1/local/signals/dispatch`, `POST /v1/local/signals/feedback`
 - Scenario runner for two-lane synthetic arrival/exit fixtures
@@ -16,6 +16,25 @@ No RCC streams. No live hardware. Soft dep on M0/M1 contracts only.
 ## Design notes
 
 - [Durable event store (DRAFT)](./DURABLE_EVENT_STORE.md) — W1-007 implements the first journal + forwarder + Fastify slice (journal + in-memory index; SQLite mirror deferred).
+
+## Auth (TASK-P2-019d — LOCAL DEMO ONLY)
+
+cloud-api default `AUTH_MODE=signed-synthetic` rejects raw `Authorization: Bearer <app_user.id>` (`UNSIGNED_TOKEN_REJECTED`).
+
+`loadEdgeConfig` therefore:
+
+1. Reads `EDGE_ACTOR_ID` (default Oakridge RCC seed `userOakRcc`) as JWT `sub`
+2. If `EDGE_BEARER_TOKEN` is set **and** looks like a compact JWT (3 dot-separated segments), uses it
+3. Else mints via `resolveLocalSyntheticBearer` / `mintSyntheticToken` from `@rideguard/api-client`
+
+**Never** sends a raw UUID as Authorization Bearer by default. Align `SYNTHETIC_AUTH_HMAC_SECRET` / `SYNTHETIC_AUTH_AUD` / `SYNTHETIC_AUTH_TTL_SEC` with cloud-api (insecure local defaults match when unset).
+
+**Not OIDC. Not a production IdP.** Do **not** set `AUTH_MODE=legacy-user-id` except emergency local debug — prefer mint. Does **not** close SEC-004. No G1.
+
+```bash
+# Optional CLI pre-mint (paste into EDGE_BEARER_TOKEN):
+npm run mint-token -w @rideguard/cloud-api -- --sub 33333333-3333-4333-8333-333333333301
+```
 
 ## Env
 
@@ -27,16 +46,22 @@ No RCC streams. No live hardware. Soft dep on M0/M1 contracts only.
 | `CLOUD_API_BASE_URL` | `http://127.0.0.1:4000` |
 | `EDGE_SCHOOL_ID` | Oakridge synthetic seed |
 | `EDGE_SESSION_ID` | _(empty — forwarder disabled until set)_ |
-| `EDGE_BEARER_TOKEN` | Oakridge RCC synthetic user |
+| `EDGE_ACTOR_ID` | Oakridge RCC synthetic user (`sub` for mint) |
+| `EDGE_BEARER_TOKEN` | _(optional pre-minted JWT; raw UUID → auto-mint)_ |
+| `SYNTHETIC_AUTH_HMAC_SECRET` | insecure local default (must match cloud-api) |
+| `SYNTHETIC_AUTH_AUD` | `rideguard-local` |
+| `SYNTHETIC_AUTH_TTL_SEC` | `86400` |
 | `EDGE_HOST` / `EDGE_PORT` | `127.0.0.1` / `4100` |
 | `SIGNAL_ACTUATION_ENABLED` | `false` (ignored for enablement — always disabled in W1) |
 
 ## Run
 
 ```bash
+npm run build -w @rideguard/api-client
 npm run build -w @rideguard/edge
 npm start -w @rideguard/edge
 npm run test -w @rideguard/edge
+npm run smoke:signed-token -w @rideguard/edge
 ```
 
 ## Node fsync limits

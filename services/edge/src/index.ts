@@ -17,7 +17,12 @@ export { EdgeHost } from './edge-host.js';
 export type { EdgeHostOptions } from './edge-host.js';
 export { runScenario, runFixtureFile } from './scenario-runner.js';
 export type { ScenarioFixture, ScenarioReport, FixtureEvent } from './scenario-runner.js';
-export { loadEdgeConfig, SIMULATED_SEED } from './config.js';
+export {
+  loadEdgeConfig,
+  SIMULATED_SEED,
+  looksLikeCompactJwt,
+  resolveEdgeBearer,
+} from './config.js';
 export type { EdgeConfig } from './config.js';
 export { ObservationForwarder } from './observation-forwarder.js';
 export type {

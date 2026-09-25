@@ -1,6 +1,7 @@
 /**
  * SIMULATED observation forwarder → cloud-api POST /v1/observations (+ /batch).
- * Persist locally first (caller), then POST with Idempotency-Key + Bearer +
+ * Persist locally first (caller), then POST with Idempotency-Key + signed
+ * synthetic Bearer (P2-019d HS256 JWT — never raw app_user.id) +
  * X-School-Id + X-Session-Id. Body may also carry sessionId (W1-006).
  * Network failures retry with backoff; adapters must only be acked after local
  * persist, never after a speculative cloud ack.
@@ -117,7 +118,7 @@ export class ObservationForwarder {
     return this.sessionId;
   }
 
-  /** Auth + session headers for W1-006 cloud-api. */
+  /** Auth + session headers for W1-006 cloud-api (Bearer must be signed JWT). */
   private cloudHeaders(idempotencyKey: string): Record<string, string> {
     if (!this.sessionId) {
       throw new Error('SIMULATED forwarder: EDGE_SESSION_ID / sessionId not configured');

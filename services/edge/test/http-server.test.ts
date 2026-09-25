@@ -1,15 +1,16 @@
 /**
- * SIMULATED Fastify edge HTTP + optional cloud-api inject (W1-007).
+ * SIMULATED Fastify edge HTTP + optional cloud-api inject (W1-007 / P2-019d).
  */
 import assert from 'node:assert/strict';
 import { describe, it, afterEach } from 'node:test';
 import { existsSync, rmSync } from 'node:fs';
+import { mintSyntheticToken } from '@rideguard/api-client';
 import { DurableEventLog } from '../src/durable-event-log.ts';
 import { ObservationPipeline } from '../src/observation-pipeline.ts';
 import { ObservationForwarder } from '../src/observation-forwarder.ts';
 import { buildEdgeHttpApp } from '../src/http-server.ts';
-import { loadEdgeConfig, SIMULATED_SEED } from '../src/config.ts';
-import { simObs, tempDataDir } from './helpers.ts';
+import { loadEdgeConfig, SIMULATED_SEED, looksLikeCompactJwt } from '../src/config.ts';
+import { assertBearerIsSignedJwt, simObs, tempDataDir } from './helpers.ts';
 
 const dirs: string[] = [];
 
@@ -46,19 +47,23 @@ describe('Edge Fastify HTTP (SIMULATED)', () => {
       dataDir,
       sessionId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
       schoolId: SIMULATED_SEED.schoolOak,
-      bearerToken: SIMULATED_SEED.userOakRcc,
+      // omit bearerToken — loadEdgeConfig mints for EDGE_ACTOR_ID / userOakRcc
     });
+    assert.ok(looksLikeCompactJwt(config.bearerToken));
+    assert.notEqual(config.bearerToken, SIMULATED_SEED.userOakRcc);
     const log = new DurableEventLog({ dataDir });
     const pipeline = new ObservationPipeline(log);
     let forwarded = 0;
+    let authHeader = '';
     const forwarder = new ObservationForwarder({
       baseUrl: 'http://127.0.0.1:4000',
       schoolId: config.schoolId,
       sessionId: config.sessionId,
       bearerToken: config.bearerToken,
       log,
-      fetchFn: async () => {
+      fetchFn: async (_url, init) => {
         forwarded += 1;
+        authHeader = (init?.headers as Record<string, string>)?.authorization ?? '';
         return new Response(JSON.stringify({ receiptId: 'local-r', duplicate: false }), {
           status: 202,
         });
@@ -87,6 +92,7 @@ describe('Edge Fastify HTTP (SIMULATED)', () => {
     assert.equal(body.forward[0].ok, true);
     assert.equal(log.accepted().length, 1);
     assert.equal(log.pendingForwardEventIds().length, 0);
+    assertBearerIsSignedJwt(authHeader, SIMULATED_SEED.userOakRcc);
     await app.close();
   });
 
@@ -131,7 +137,7 @@ describe('Edge Fastify HTTP (SIMULATED)', () => {
   });
 });
 
-describe('Edge → cloud-api in-process inject (SIMULATED)', () => {
+describe('Edge → cloud-api in-process inject (SIMULATED / P2-019d)', () => {
   it('forwards observation to real cloud-api buildApp when available', async () => {
     // Soft import — cloud-api is a sibling workspace; do not edit it
     const { SqliteDb } = await import('../../cloud-api/src/db/client.ts');
@@ -143,11 +149,15 @@ describe('Edge → cloud-api in-process inject (SIMULATED)', () => {
     const cloud = await buildApp(db);
     await cloud.ready();
 
+    // Minted Bearer required under default AUTH_MODE=signed-synthetic
+    const staffToken = mintSyntheticToken(IDS.userOakRcc);
+    assert.ok(looksLikeCompactJwt(staffToken));
+
     const sessionRes = await cloud.inject({
       method: 'POST',
       url: '/v1/sessions',
       headers: {
-        authorization: `Bearer ${IDS.userOakRcc}`,
+        authorization: `Bearer ${staffToken}`,
         'x-school-id': IDS.schoolOak,
         'idempotency-key': 'edge-w1-007-sess',
         'content-type': 'application/json',
@@ -166,7 +176,7 @@ describe('Edge → cloud-api in-process inject (SIMULATED)', () => {
       method: 'POST',
       url: `/v1/sessions/${sessionId}/start`,
       headers: {
-        authorization: `Bearer ${IDS.userOakRcc}`,
+        authorization: `Bearer ${staffToken}`,
         'x-school-id': IDS.schoolOak,
         'idempotency-key': 'edge-w1-007-start',
         'content-type': 'application/json',
@@ -174,28 +184,60 @@ describe('Edge → cloud-api in-process inject (SIMULATED)', () => {
       payload: { expectedVersion: 1 },
     });
 
+    // Negative: raw UUID Bearer → UNSIGNED_TOKEN_REJECTED
+    const rawReject = await cloud.inject({
+      method: 'POST',
+      url: '/v1/observations',
+      headers: {
+        authorization: `Bearer ${IDS.userOakRcc}`,
+        'x-school-id': IDS.schoolOak,
+        'x-session-id': sessionId,
+        'idempotency-key': 'edge-p2019d-raw-reject',
+        'content-type': 'application/json',
+      },
+      payload: {
+        sessionId,
+        deviceId: 'sim-edge-raw',
+        deviceSequence: 1,
+        observedAt: '2026-09-17T16:00:00.000Z',
+        laneId: 'L1',
+        observationType: 'lpr',
+        plateNormalized: 'SYN001',
+        simulationMode: true,
+      },
+    });
+    assert.equal(rawReject.statusCode, 401);
+    assert.equal(rawReject.json().code, 'UNSIGNED_TOKEN_REJECTED');
+
     const dataDir = tempDataDir();
     dirs.push(dataDir);
     const config = loadEdgeConfig({
       dataDir,
       sessionId,
       schoolId: IDS.schoolOak,
-      bearerToken: IDS.userOakRcc,
+      actorId: IDS.userOakRcc,
+      // no bearerToken override — mint via loadEdgeConfig
     });
+    assert.ok(looksLikeCompactJwt(config.bearerToken));
+    assert.notEqual(config.bearerToken, IDS.userOakRcc);
+
     const log = new DurableEventLog({ dataDir });
     const pipeline = new ObservationPipeline(log);
+    let forwardedAuth = '';
     const forwarder = new ObservationForwarder({
       baseUrl: 'http://cloud-inject.local',
       schoolId: IDS.schoolOak,
       sessionId,
-      bearerToken: IDS.userOakRcc,
+      bearerToken: config.bearerToken,
       log,
       fetchFn: async (url, init) => {
         const path = new URL(String(url)).pathname;
+        const headers = init?.headers as Record<string, string>;
+        forwardedAuth = headers?.authorization ?? '';
         const res = await cloud.inject({
           method: 'POST',
           url: path,
-          headers: init?.headers as Record<string, string>,
+          headers,
           payload: JSON.parse(String(init?.body)),
         });
         return new Response(res.body, {
@@ -223,6 +265,7 @@ describe('Edge → cloud-api in-process inject (SIMULATED)', () => {
     });
     assert.equal(res.statusCode, 202);
     assert.equal(res.json().forward[0].ok, true);
+    assertBearerIsSignedJwt(forwardedAuth, IDS.userOakRcc);
 
     // Duplicate forward via same idempotency / device sequence
     const res2 = await app.inject({
