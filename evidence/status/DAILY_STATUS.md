@@ -1,6 +1,6 @@
 # Daily engineering status
 
-Date and repository revision: **2026-09-25 CT** — local `/workspace/rideguard` tip `7003f29e2d2b01c2088afc36e172730257b80b31` (P2-024 merge `301f969` + board stamp `c193755`). **No remotes** (D02 stay local).
+Date and repository revision: **2026-09-25 CT** — local `/workspace/rideguard` tip after P2-024/P2-022/P2-020b integrates (merges `301f969` / `59fda78` / `d03fbf2`; board stamp follows). **No remotes** (D02 stay local).
 
 Current milestone: **M1 Standard** (G1 not claimed) + **M2 ParentView / Enhanced** — **P2-020 / P2-021 / P2-022 integrated demo wave** active. Not production-ready. **G1 not claimed.**
 
@@ -8,14 +8,14 @@ Current milestone: **M1 Standard** (G1 not claimed) + **M2 ParentView / Enhanced
 - **P2-020 wave (Streams A/B/C)** — plan `evidence/status/WAVE_P2-020_PLAN.md`. Tip base **`7a5b3e2`**. No G1; **SEC-004 remains the only open high**.
 - **TASK-P2-020a** (Stream A Backend) — **in_progress / ready** — Backend APIs for Parent completion (server expiry, pickup-plan, delegation CRUD/status, integrated demo seed). Branch: `task/P2-020a-backend-parent-apis`. Parent UI waits on API handoff.
 - **TASK-P2-020** (Stream A Parent) — **ready** (depends P2-020a) — ParentView completion + SEC-015/016 remediation with Security. Branch: `task/P2-020-parent-completion`. Acceptance: same-session Jordan Oakridge Enhanced demo Parent→delegate QR→Teacher→authorize→physical→ParentView **and** RCC same outcome.
-- **TASK-P2-020b** (Design support) — **ready** — apply P2-003 matrices; gap fill only if needed.
 - **TASK-P2-020c** (Security SEC-015/016 re-check) — **ready** but **do not start close** until Parent+Backend remediation handoff.
 - **TASK-P2-021** (Stream B Integrated QA) — **ready** (harness prep parallel); full browser+G1-bar run **after** Coordinator integrates Stream A (+ Teacher/RCC support) onto one tip. Browser E2E required. Branch: `task/P2-021-integrated-qa`.
 - **TASK-P2-021a** (SEC-008 scope review) — **ready**; can start immediately in parallel to A.
-- **TASK-P2-022** (Stream C DevOps TCP Postgres + startup) — **ready** / investigate same day; TCP Postgres contingent on box capability. Branch: `task/P2-022-devops-tcp-pg-startup`. Not on Chandra Mac; no paid cloud.
 - **TASK-P2-023** (Teacher freshness + shared demo) — **ready** (soft on Stream A integrate). Branch: `task/P2-023-teacher-freshness-demo`.
 
 ## Recently closed / integrated
+- **TASK-P2-020b** Parent design state gap-fill — **integrated @ `d03fbf2`** (tip `6b59b17`); docs-only pickup-plan view / delegation lifecycle / onboarding; no G1.
+- **TASK-P2-022** Stream C disposable TCP Postgres — **integrated @ `59fda78`** (impl `c0255d3`); tcp_up embedded-postgres @ 127.0.0.1:5432; health+migrate+locking 3/3; **L01 mitigated on box (TCP)**; sql.js/PGlite evidence separate; `SIGNAL_ACTUATION_ENABLED=false`; not G1/prod.
 - **TASK-P2-024** RCC shared authorized/handoff outcome — **integrated @ `301f969`** (impl `6048dc8`, branch tip `d33b097`); Parent P2-020 / Teacher P2-023 / Backend P2-020a still pending for full integrated demo; no G1; **SEC-004 remains open**; do not start RG-016.
 - **TASK-P2-019d** Edge signed-token clients — **integrated @ `2c34410`** (docs tip `7a5b3e2`); Edge resolves Bearer via `@rideguard/api-client` minting; P2-019 client mint wave complete; no G1; **SEC-004 remains the only open high**.
 - **TASK-P2-019a/b/c** Parent/Teacher/RCC signed-token clients — integrated; SEC-003 local CLOSED.
