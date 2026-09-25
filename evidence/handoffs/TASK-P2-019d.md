@@ -61,7 +61,7 @@ npm run smoke:signed-token -w @rideguard/edge
 ## Observed results (2026-09-25 CT)
 
 - Implementation: `8621e9daea1ab8abeb5983877121931594f2f771`
-- Branch tip (stamp): `c7ec6cd1503330be1a26775543bfd8aa92114275`
+- Branch tip: this docs commit (`git rev-parse HEAD` on `task/P2-019-edge-signed-token-clients`); implementation remains `8621e9daea1ab8abeb5983877121931594f2f771`
 
 | Check | Result |
 |-------|--------|
