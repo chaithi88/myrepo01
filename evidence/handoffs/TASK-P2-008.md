@@ -86,3 +86,12 @@ node --test tests/security/parent-delegate-authz.mjs
 
 ## Explicit statement
 **G1 is not complete. M2 Enhanced is not claimed complete.** Stage = simulated at best.
+
+---
+
+## Re-verify 2026-09-25 (P2-015 seed + claim TTL)
+
+See **`evidence/handoffs/TASK-P2-008-reverify-p2015.md`** and
+`evidence/test-runs/2026-09-25-p2-008-reverify-p2015/`.
+Base tip `bc46f89`; Parent Enhanced **15/15** + AB-PD **8/8** pass after relative-TTL harness align.
+Stage remains **simulated**. No G1.

@@ -13,6 +13,7 @@ import {
   insertDelegationWithPresentation,
   openHarness,
   reserveRelease,
+  restoreJordanSeedWindow,
   revokeDelegation,
   validateQr,
   type Harness,
@@ -92,11 +93,8 @@ describe('T18 wrong date/window (SIMULATED — claim mint oracle)', () => {
     assert.equal(body.outcome, 'wrong-window');
     assert.equal(body.presentation, null);
 
-    // Restore window for later describes in this file
-    await h.db.run(
-      `UPDATE delegation SET window_start = ?, window_end = ? WHERE id = ?`,
-      ['2026-09-17T14:00:00.000Z', '2026-09-17T23:00:00.000Z', IDS.delegationJordanActive],
-    );
+    // Restore relative window for later describes (P2-015 claim TTL style)
+    await restoreJordanSeedWindow(h);
   });
 });
 
@@ -125,14 +123,7 @@ describe('T19 expired rotating presentation (SIMULATED)', () => {
 
 describe('T20 screenshot reuse after rotate (SIMULATED)', () => {
   it('renew invalidates prior opaque; old screenshot token fails validate', async () => {
-    await h.db.run(
-      `UPDATE delegation SET state = 'active', consumption_release_commit_id = NULL,
-        window_start = ?, window_end = ? WHERE id = ?`,
-      ['2026-09-17T14:00:00.000Z', '2099-12-31T23:00:00.000Z', IDS.delegationJordanActive],
-    );
-    await h.db.run(`UPDATE delegation_claim SET access_approved_at = NULL WHERE id = ?`, [
-      IDS.claimJordanLive,
-    ]);
+    await restoreJordanSeedWindow(h);
 
     const approve = await h.app.inject({
       method: 'POST',

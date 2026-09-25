@@ -26,6 +26,34 @@ export {
   type Harness,
 };
 
+/**
+ * Relative pickup window matching P2-015 seed (now-1h … now+7d).
+ * Avoids fixed calendar anchors that rot against wall clock / claim TTL.
+ */
+export function relativePickupWindow(nowMs = Date.now()): {
+  windowStart: string;
+  windowEnd: string;
+} {
+  return {
+    windowStart: new Date(nowMs - 60 * 60 * 1000).toISOString(),
+    windowEnd: new Date(nowMs + 7 * 24 * 60 * 60 * 1000).toISOString(),
+  };
+}
+
+/** Restore Jordan seed grant into an in-window active state (claim mint eligible). */
+export async function restoreJordanSeedWindow(h: Harness): Promise<void> {
+  const { windowStart, windowEnd } = relativePickupWindow();
+  await h.db.run(
+    `UPDATE delegation SET state = 'active', consumption_release_commit_id = NULL,
+      window_start = ?, window_end = ? WHERE id = ?`,
+    [windowStart, windowEnd, IDS.delegationJordanActive],
+  );
+  await h.db.run(`UPDATE delegation_claim SET expires_at = ?, access_approved_at = NULL WHERE id = ?`, [
+    windowEnd,
+    IDS.claimJordanLive,
+  ]);
+}
+
 export interface DelegationFixture {
   delegationId: string;
   presentationId: string;
@@ -46,8 +74,9 @@ export async function insertDelegationWithPresentation(
 ): Promise<void> {
   const schoolId = opts.schoolId ?? IDS.schoolOak;
   const schoolDate = opts.schoolDate ?? SEED_SCHOOL_DATE;
-  const windowStart = opts.windowStart ?? `${SEED_SCHOOL_DATE}T14:00:00.000Z`;
-  const windowEnd = opts.windowEnd ?? `${SEED_SCHOOL_DATE}T23:00:00.000Z`;
+  const rel = relativePickupWindow();
+  const windowStart = opts.windowStart ?? rel.windowStart;
+  const windowEnd = opts.windowEnd ?? rel.windowEnd;
   const state = opts.state ?? 'active';
   const expiresAt = opts.expiresAt ?? '2099-01-01T00:00:00.000Z';
 

@@ -5,6 +5,7 @@ Stage: **simulated** (not bench/field/production). **G1 not complete. M2 Enhance
 
 Status values: `passed` | `failed` | `blocked` | `not-run`  
 Evidence: `evidence/test-runs/2026-09-17-p2-008-qa-parent-acceptance/`
+Re-verify (P2-015 seed/TTL, 2026-09-25 CDT): `evidence/test-runs/2026-09-25-p2-008-reverify-p2015/`
 
 Surfaces exercised (API Fastify inject harness): Parent Today / relationships, claim approve→mint/renew (P2-010/012/013), QR validate → reserve → commit (P2-004), Teacher Enhanced verifier semantics (API payload + documented UI). Browser automation **not-run**.
 

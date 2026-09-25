@@ -14,6 +14,7 @@ import {
   insertDelegationWithPresentation,
   inject,
   openHarness,
+  restoreJordanSeedWindow,
   validateQr,
   type Harness,
 } from './helpers.ts';
@@ -135,14 +136,7 @@ describe('AB-PD / P2-007 priority: screenshot-after-expiry / rotate (AB-PD-06 / 
     assert.equal(expired.json().reasonCode, 'QR_EXPIRED');
 
     // Rotate path covered on seed claim (same as T20) — assert mint then renew differs
-    await h.db.run(
-      `UPDATE delegation SET state = 'active', consumption_release_commit_id = NULL,
-        window_start = ?, window_end = ? WHERE id = ?`,
-      ['2026-09-17T14:00:00.000Z', '2099-12-31T23:00:00.000Z', IDS.delegationJordanActive],
-    );
-    await h.db.run(`UPDATE delegation_claim SET access_approved_at = NULL WHERE id = ?`, [
-      IDS.claimJordanLive,
-    ]);
+    await restoreJordanSeedWindow(h);
     await h.app.inject({
       method: 'POST',
       url: `/v1/claims/${encodeURIComponent(IDS.claimTokenJordanLive)}/approve-access`,
@@ -213,15 +207,8 @@ describe('Happy path: validate → reserve → commit + approve-before-mint (P2-
   });
 
   it('mint without approve-access → ACCESS_NOT_APPROVED (P2-012/013)', async () => {
-    // Use a fresh claim row if possible; otherwise reset seed claim approve flag.
-    await h.db.run(`UPDATE delegation_claim SET access_approved_at = NULL WHERE id = ?`, [
-      IDS.claimJordanLive,
-    ]);
-    await h.db.run(
-      `UPDATE delegation SET state = 'active', consumption_release_commit_id = NULL,
-        window_start = ?, window_end = ? WHERE id = ?`,
-      ['2026-09-17T14:00:00.000Z', '2099-12-31T23:00:00.000Z', IDS.delegationJordanActive],
-    );
+    // Reset seed claim approve flag + relative window (P2-015 TTL style).
+    await restoreJordanSeedWindow(h);
 
     const mint = await h.app.inject({
       method: 'POST',

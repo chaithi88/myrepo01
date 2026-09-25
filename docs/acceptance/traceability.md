@@ -5,6 +5,7 @@ Statuses match:
 
 - W1-016: `evidence/test-runs/2026-09-17-w1-016-qa-expanded/SUMMARY.txt`
 - P2-008: `evidence/test-runs/2026-09-17-p2-008-qa-parent-acceptance/SUMMARY.txt`
+- P2-008 re-verify (P2-015): `evidence/test-runs/2026-09-25-p2-008-reverify-p2015/SUMMARY.txt`
 
 ## Standard slice (prior)
 
