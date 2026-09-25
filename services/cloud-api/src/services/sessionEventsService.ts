@@ -2,6 +2,8 @@ import { Readable } from 'node:stream';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { DbClient } from '../db/client.js';
 import type { ActorContext } from '../auth/actor.js';
+import { requireRole } from '../auth/actor.js';
+import { LIVE_SESSION_READ_ROLES } from '../auth/roles.js';
 import {
   RECOMMENDED_STALE_AFTER_MS,
   buildPingPayload,
@@ -45,6 +47,8 @@ export async function openSessionEventStream(
   req: FastifyRequest,
   reply: FastifyReply,
 ): Promise<FastifyReply>  {
+  // Defense in depth (SEC-008 / P2-021b) — fail closed before opening stream body.
+  requireRole(actor, LIVE_SESSION_READ_ROLES);
   const heartbeatMs = clampInt(query.heartbeatMs, DEFAULT_HEARTBEAT_MS, 50, 120_000);
   const pollMs = clampInt(query.pollMs, DEFAULT_POLL_MS, 50, 120_000);
   const maxDurationMs =

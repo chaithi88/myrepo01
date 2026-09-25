@@ -66,7 +66,18 @@ export const IMPORT_READ_ROLES: readonly string[] = [
   Roles.rccOperator,
 ];
 
-
+/**
+ * Live session aggregate read (SSE events + snapshot) — staff live-board ops only (SEC-008 / P2-021b).
+ * Excludes guardian (family-scoped Parent APIs) and device_adapter (observation ingest only).
+ */
+export const LIVE_SESSION_READ_ROLES: readonly string[] = [
+  Roles.schoolAdmin,
+  Roles.rccOperator,
+  Roles.classroomStaff,
+  Roles.pickupStaff,
+  Roles.enhancedVerifier,
+  Roles.exceptionOperator,
+];
 
 /** QR validate — enhanced_verifier or pickup_staff (validation ≠ consumption). */
 export const QR_VALIDATE_ROLES: readonly string[] = [
