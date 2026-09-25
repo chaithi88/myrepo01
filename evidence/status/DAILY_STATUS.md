@@ -1,16 +1,18 @@
 # Daily engineering status
 
-Date and repository revision: **2026-09-25 CT** — local `/workspace/rideguard` tip `f2edd64` (P2-019c RCC integrated; Parent/Teacher client wiring pending; SEC-003 OPEN pending Security re-check). **No remotes** (D02 stay local).
+Date and repository revision: **2026-09-25 CT** — local `/workspace/rideguard` tip `0f16e00` (P2-019b Teacher + P2-019c RCC integrated; Parent/Edge/Delegate client wiring pending; SEC-003 OPEN pending Security re-check). **No remotes** (D02 stay local).
 
 Current milestone: **M1 Standard** (G1 not claimed) + **M2 ParentView / Enhanced** in progress. Not production-ready.
 
 ## Active now
-- **TASK-P2-019c** — **integrated @ `f2edd64`** (impl `86f4f86` / branch tip `7eb3163`); RCC build **PASS**, **34** tests PASS, and smoke **PASSED** (raw UUID → `UNSIGNED_TOKEN_REJECTED`; minted JWT → 200 `/v1/me`). Parent/Teacher/Edge/Delegate client wiring remains pending. **SEC-003 remains OPEN** pending RG Security re-check. No G1; no SEC-004 changes.
+- **TASK-P2-019b** — **integrated @ `0f16e00`** (impl `a6b8e01` / branch tip `6b9d5e6`); Teacher typecheck **PASS**, **18** unit tests PASS, **6** integration tests PASS, build **PASS**, and demo token mint **PASS** (raw UUID → `UNSIGNED_TOKEN_REJECTED`; minted JWT → 200 `/v1/me`). Parent/Edge/Delegate client wiring remains pending. **SEC-003 remains OPEN** pending Security re-check. No G1; no SEC-004 changes.
+- **TASK-P2-019c** — **integrated @ `f2edd64`** (impl `86f4f86` / branch tip `7eb3163`); RCC build **PASS**, **34** tests PASS, and smoke **PASSED** (raw UUID → `UNSIGNED_TOKEN_REJECTED`; minted JWT → 200 `/v1/me`). Parent/Edge/Delegate client wiring remains pending. **SEC-003 remains OPEN** pending Security re-check. No G1; no SEC-004 changes.
 - **TASK-P2-018** — **integrated @ `e80eb43`** (impl `f6925dc` / tip `5079e52`; flake fix `e864383`); cloud-api **108/108** PASS (P2-018 ×7). **SEC-003 remains OPEN** pending RG Security re-check. No G1; ADR-006 still proposed.
 - No SEC-004 remediation implementation opened.
 
 ## Recently closed / integrated
-- **TASK-P2-019c** RCC signed-token clients (HS256 JWT HTTP/SSE Bearer; raw UUID rejected) — **integrated @ `f2edd64`**. Parent/Teacher/Edge/Delegate residuals remain; SEC-003 **not** closed.
+- **TASK-P2-019b** Teacher signed-token clients (HS256 JWT HTTP Bearer; raw UUID rejected) — **integrated @ `0f16e00`**. Parent/Edge/Delegate residuals remain; SEC-003 **not** closed.
+- **TASK-P2-019c** RCC signed-token clients (HS256 JWT HTTP/SSE Bearer; raw UUID rejected) — **integrated @ `f2edd64`**. Parent/Edge/Delegate residuals remain; SEC-003 **not** closed.
 - **TASK-P2-018** signed synthetic auth tokens (HS256 JWT; raw Bearer → UNSIGNED_TOKEN_REJECTED; mint-token CLI) — **integrated @ `e80eb43`**. SEC-003 **not** closed.
 - **TASK-P2-017** Security SEC-005 re-check — **integrated @ `a944ab4`** (Security tip `7f0c3b3`; audited `a87d6bc` / merge `03ee85b` / impl `f1c7be2`). **SEC-005 CLOSED** (cloud-api 101 incl. P2-017 7/7; independent probe 11/11). No G1; no live SIS.
 - **TASK-P2-017** synthetic CSV import (validate/preview/commit/checksum; privilege columns rejected; relationship diffs → pending_school_approval) — **integrated @ `03ee85b`**.
@@ -27,7 +29,7 @@ SEC-003 (synthetic Bearer; P2-018 integrated @ `e80eb43`; **OPEN** until Securit
 - **P2-016 qrcode TS2307**: **closed** via install-only dependency resolution; no package.json or lockfile edits.
 - **P2-015** relative claim/window TTLs refresh on fresh seed; long-lived sqlite without re-seed can age out after 7d (`rm` local sqlite + restart API). No G1.
 - **P2-017 / SEC-005**: Security CLOSE residuals (do not reopen SEC-005): SEC-003 Bearer; SEC-004 physical; dual-control TBD; GET preview mutates under READ (cannot commit/escalate). Do not reopen SEC-012/013.
-- **P2-018 / SEC-003**: Backend local signed-synthetic integrated; RCC client wiring landed via P2-019c. Parent/Teacher/Edge/Delegate clients still need mint integration or temporary local `AUTH_MODE=legacy-user-id`. Security owns close. Do not close SEC-003/004 from this board alone. No G1.
+- **P2-018 / SEC-003**: Backend local signed-synthetic integrated; RCC and Teacher client wiring landed via P2-019c/P2-019b. Parent/Edge/Delegate clients still need mint integration or temporary local `AUTH_MODE=legacy-user-id`. Security owns close. Do not close SEC-003/004 from this board alone. No G1.
 
 ## Nothing waiting on Chandra for local synthetic engineering
 Deferred (do not block local work): D02 remote, D04 pilot school, D05 hardware, D06/D07 live policy, D08 custody (M3), D09 SMS/SIS, store signing.
