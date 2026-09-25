@@ -1,6 +1,6 @@
 # Daily engineering status
 
-Date and repository revision: **2026-09-25 CT** — local `/workspace/rideguard` tip after P2-023 integrate (merge `58a3e0f` / impl `73b8d88` / tip `af11323`; board stamp follows). **No remotes** (D02 stay local).
+Date and repository revision: **2026-09-25 CT** — local `/workspace/rideguard` tip `0875a4aee5e8ad8cec729727b4618105317cad9d` (P2-023 merge `58a3e0f` + board stamp `0875a4a`). **No remotes** (D02 stay local).
 
 Current milestone: **M1 Standard** (G1 not claimed) + **M2 ParentView / Enhanced** — **P2-020 / P2-021 / P2-022 integrated demo wave** active. Not production-ready. **G1 not claimed.**
 
