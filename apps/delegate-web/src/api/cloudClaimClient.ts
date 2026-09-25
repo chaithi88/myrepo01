@@ -1,5 +1,5 @@
 /**
- * Live cloud-api claim/mint client (P2-010 / P2-012 / SEC-014).
+ * Live cloud-api claim/mint client (P2-010 / P2-012 / P2-019 / SEC-014).
  *
  * Public (opaque claim token is the credential — no staff Bearer):
  * - GET  /v1/claims/:claimToken
@@ -12,9 +12,11 @@
  *
  * Client order: resolve = GET only (no mint). approveAccessStep = approve then mint.
  * Optional smoke (staff): POST /v1/qr-presentations/validate (validate ≠ consume).
+ * Staff smoke uses signed synthetic Bearer (P2-019) — not raw app_user.id.
  * Does not call reserve-release / commit-consumption (Teacher P2-006).
  */
 
+import { resolveLocalSyntheticBearer } from '@rideguard/api-client';
 import { DelegateApiError, sanitizeErrorMessage } from './errors';
 import { SEED_IDS } from './seedIds';
 import type {
@@ -356,7 +358,10 @@ export class CloudClaimClient implements DelegatePassApi {
       res = await fetch(url, {
         method: 'POST',
         headers: {
-          Authorization: `Bearer ${SEED_IDS.userOakVerifier}`,
+          // Signed synthetic JWT for staff smoke (P2-019) — never raw user id.
+          Authorization: `Bearer ${resolveLocalSyntheticBearer(SEED_IDS.userOakVerifier, {
+            bearerToken: this.config.staffBearerToken,
+          })}`,
           'X-School-Id': this.config.schoolId,
           Accept: 'application/json',
           'Content-Type': 'application/json',

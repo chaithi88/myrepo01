@@ -14,6 +14,7 @@ export function readConfigFromEnv(): DelegateApiConfig {
       process.env.NEXT_PUBLIC_GUARDIAN_ACTOR_ID ??
       '33333333-3333-4333-8333-333333333306',
     presentationTtlMs: Number.isFinite(ttl) && ttl > 0 ? ttl : 60_000,
+    staffBearerToken: process.env.NEXT_PUBLIC_SYNTHETIC_BEARER ?? null,
   };
 }
 

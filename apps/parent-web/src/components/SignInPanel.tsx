@@ -21,9 +21,11 @@ export function SignInPanel(props: {
     <section className="panel sign-in" data-testid="sign-in-panel">
       <h1>ParentView · local demo sign-in</h1>
       <p className="hint">
-        Local demo only (SEC-003/016). Synthetic Bearer = <code>app_user.id</code> +{' '}
-        <code>X-School-Id</code>, held in <strong>sessionStorage</strong> labeled local-demo — not
-        OIDC, not cached in a service worker. No real SMS.
+        Local demo only (SEC-003/016 / P2-019). Bearer = <strong>signed synthetic HS256 JWT</strong>{' '}
+        (<code>sub</code>=app_user.id) + <code>X-School-Id</code>, minted via{' '}
+        <code>@rideguard/api-client</code> (or CLI <code>npm run mint-token -w @rideguard/cloud-api</code>
+        ). Session holds actor/school in <strong>sessionStorage</strong> labeled local-demo — not OIDC,
+        not cached in a service worker. No real SMS. Do not use <code>AUTH_MODE=legacy-user-id</code>.
       </p>
       <label className="field">
         Demo guardian

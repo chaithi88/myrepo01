@@ -1,9 +1,12 @@
 /**
- * Live cloud-api guardian client (P2-002).
- * Auth: Authorization Bearer <app_user.id> + X-School-Id (local synthetic demo only — SEC-003/016).
- * Paths: GET /v1/me, /v1/relationships, /v1/parent/today, /v1/invitations
+ * Live cloud-api guardian client (P2-002 / P2-019).
+ * Auth: Authorization Bearer <signed-synthetic HS256 JWT> + X-School-Id
+ * (local synthetic demo only — SEC-003/016). Mint via @rideguard/api-client or
+ * `npm run mint-token -w @rideguard/cloud-api`. Do NOT send raw app_user.id
+ * (UNSIGNED_TOKEN_REJECTED under AUTH_MODE=signed-synthetic).
  */
 
+import { resolveLocalSyntheticBearer } from '@rideguard/api-client';
 import { GuardianApiError, sanitizeErrorMessage } from './errors';
 import { mapParentTodayToSnapshot } from './mapParentToday';
 import { SEED_IDS } from './demoActors';
@@ -20,17 +23,23 @@ import type {
 
 export class CloudGuardianApi implements GuardianTodayApi {
   readonly mode = 'cloud' as const;
+  /** Cached signed synthetic Bearer — never log (SEC-015). */
+  private readonly bearerToken: string;
 
-  constructor(private readonly config: GuardianApiConfig) {}
+  constructor(private readonly config: GuardianApiConfig) {
+    this.bearerToken = resolveLocalSyntheticBearer(config.actorId, {
+      bearerToken: config.bearerToken,
+    });
+  }
 
   get baseUrl(): string {
     return this.config.baseUrl.replace(/\/$/, '');
   }
 
   private headers(): HeadersInit {
-    // Bearer is synthetic actor id for local demo — never log this header value (SEC-015/016).
+    // Signed synthetic JWT for local demo — never log this header value (SEC-015/016).
     return {
-      Authorization: `Bearer ${this.config.actorId}`,
+      Authorization: `Bearer ${this.bearerToken}`,
       'X-School-Id': this.config.schoolId,
       Accept: 'application/json',
       'Content-Type': 'application/json',
@@ -141,5 +150,6 @@ export function defaultCloudConfigFromEnv(): GuardianApiConfig {
     schoolId:
       process.env.NEXT_PUBLIC_SCHOOL_ID ?? SEED_IDS.schoolOak,
     schoolDate: process.env.NEXT_PUBLIC_SCHOOL_DATE ?? SEED_IDS.seedSchoolDate,
+    bearerToken: process.env.NEXT_PUBLIC_SYNTHETIC_BEARER ?? null,
   };
 }
