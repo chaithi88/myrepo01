@@ -1,0 +1,85 @@
+
+> @rideguard/teacher-web@0.0.1 test:integration
+> node --import tsx --test test/integration-live.test.ts
+
+TAP version 13
+# Subtest: teacher-web live Standard path (requires cloud-api)
+    # Subtest: skips cleanly when API is down
+    ok 1 - skips cleanly when API is down
+      ---
+      duration_ms: 0.640699
+      ...
+    # Subtest: GET /v1/me for teacher + pickup actors
+    ok 2 - GET /v1/me for teacher + pickup actors
+      ---
+      duration_ms: 9.576378
+      ...
+    # Subtest: raw Bearer app_user.id is rejected (UNSIGNED_TOKEN_REJECTED)
+    ok 3 - raw Bearer app_user.id is rejected (UNSIGNED_TOKEN_REJECTED)
+      ---
+      duration_ms: 2.671616
+      ...
+    # Subtest: acknowledge → ready → handoff → physical for Standard session
+    ok 4 - acknowledge → ready → handoff → physical for Standard session
+      ---
+      duration_ms: 81.526345
+      ...
+    # Subtest: hold then retain against real cloud-api (never collected)
+    ok 5 - hold then retain against real cloud-api (never collected)
+      ---
+      duration_ms: 72.533158
+      ...
+    1..5
+ok 1 - teacher-web live Standard path (requires cloud-api)
+  ---
+  duration_ms: 218.754668
+  type: 'suite'
+  ...
+# Subtest: teacher-web live Enhanced path (requires cloud-api + P2-004 seed)
+    # Subtest: denial MODE_NOT_ENHANCED on Standard session; validate×2 active; reserve→commit; physical if ready
+    not ok 1 - denial MODE_NOT_ENHANCED on Standard session; validate×2 active; reserve→commit; physical if ready
+      ---
+      duration_ms: 28.274189
+      location: '/workspace/rideguard-wt-teacher-p2023/apps/teacher-web/test/integration-live.test.ts:2:9295'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"valid":false,"reasonCode":"ALREADY_CONSUMED","message":"Grant already consumed","delegationId":"cccc3333-3333-4333-8333-333333333301","studentId":"44444444-4444-4444-8444-444444444404","state":"consumed","authorizationRevision":1,"consumed":true}
+        
+        false !== true
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: true
+      actual: false
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-teacher-p2023/apps/teacher-web/test/integration-live.test.ts:370:12)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Promise.all (index 0)
+        async Suite.run (node:internal/test_runner/test:1135:7)
+        async Test.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    1..1
+not ok 2 - teacher-web live Enhanced path (requires cloud-api + P2-004 seed)
+  ---
+  duration_ms: 29.1525
+  type: 'suite'
+  location: '/workspace/rideguard-wt-teacher-p2023/apps/teacher-web/test/integration-live.test.ts:2:8911'
+  failureType: 'subtestsFailed'
+  error: '1 subtest failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..2
+# tests 6
+# suites 2
+# pass 5
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 554.320404
+npm ERR! Lifecycle script `test:integration` failed with error: 
+npm ERR! Error: command failed 
+npm ERR!   in workspace: @rideguard/teacher-web@0.0.1 
+npm ERR!   at location: /workspace/rideguard-wt-teacher-p2023/apps/teacher-web 

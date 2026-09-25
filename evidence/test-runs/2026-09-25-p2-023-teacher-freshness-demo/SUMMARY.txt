@@ -1,0 +1,25 @@
+TASK-P2-023 Teacher freshness + Jordan Enhanced shared outcome
+Date: 2026-09-25 America/Chicago (CT)
+
+Branch: task/P2-023-teacher-freshness-demo
+Base: 5a5f844 (main tip after P2-020a / P2-024 board stamps)
+Implementation: see tip after final commit
+
+Results:
+- typecheck: PASS
+- unit (npm test -w @rideguard/teacher-web): PASS — 30 tests / 0 fail
+  (api-client, enhanced-verification, freshness×8, dismissal-outcome×4)
+- integration-live: PASS — 6 tests / 0 fail (Standard + Enhanced)
+- next build: PASS (routes /, /classroom, /pickup)
+- jordan-enhanced-live.mjs: PASS
+  snapshot freshness fields OK (generatedAt/serverTime/recommendedStaleAfterMs=10000/etag)
+  validate×2 non-consuming → reserve → commit (consume)
+  authorize → release_authorized (Authorized release / Pickup in progress)
+  confirm-physical → handed_over (Physical handoff confirmed / Completed)
+  consume releaseCommitId ≠ dismissal releaseCommitId
+- SSE sample: hello → snapshot → ping captured (sse-events-sample.txt)
+
+Explicit non-claims:
+- No G1 / production
+- display / teacher-mobile N/A
+- SEC-003 untouched (signed synthetic local only)

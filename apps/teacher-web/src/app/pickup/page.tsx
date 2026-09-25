@@ -26,6 +26,12 @@ import {
 } from '@/lib/idempotency';
 import { SYNTHETIC_IDS } from '@/lib/actors';
 import { studentDisplay } from '@/lib/synthetic-roster';
+import {
+  broadStatusLabel,
+  domainOutcomeLabel,
+  formatSharedDemoOutcome,
+  mapDismissalToBroad,
+} from '@/lib/dismissalOutcome';
 import type { DismissalDto, OperatingMode, VisitDto } from '@/lib/types';
 
 export default function PickupPage() {
@@ -299,7 +305,7 @@ export default function PickupPage() {
           onConsumptionCommitted={(releaseCommitId, studentId) => {
             setEnhancedReleaseCommitId(releaseCommitId);
             setEnhancedConsumedStudentId(studentId);
-            // Consume ≠ physical — wait for separate confirm.
+            // Consume ≠ authorize-release ≠ confirm-physical.
           }}
           onRequestPhysicalHandoff={(studentId) => {
             const match =
@@ -368,32 +374,80 @@ export default function PickupPage() {
       </ul>
 
       
-      {mode === 'ENHANCED_SECURITY' && (enhancedConsumedStudentId || enhancedPhysicalDone) ? (
-        <div
-          className={`banner ${enhancedPhysicalDone ? 'normal' : 'loading'}`}
-          role="status"
-          data-shared-outcome="jordan-enhanced"
-        >
-          <strong>Shared Enhanced outcome (Jordan / same session as Parent &amp; RCC)</strong>
-          <ul className="muted">
-            <li>sessionId: {activeSession?.sessionId ?? SYNTHETIC_IDS.sessionOakEnhanced}</li>
-            <li>studentId: {enhancedConsumedStudentId ?? SYNTHETIC_IDS.studentJordan}</li>
-            <li>
-              consume: {enhancedReleaseCommitId ? `committed (${enhancedReleaseCommitId.slice(0, 8)}…)` : 'pending'}
-              {' '}(releaseCommitId ≠ dismissal releaseCommitId)
-            </li>
-            <li>
-              physical: {enhancedPhysicalDone ? 'confirmed → dismissal handed_over' : 'awaiting confirm-physical'}
-            </li>
-          </ul>
-          {enhancedPhysicalDone ? (
-            <div>
-              Match point for Parent/RCC: student {studentDisplay(enhancedConsumedStudentId ?? SYNTHETIC_IDS.studentJordan).displayName}{' '}
-              · handed_over · physical confirmed on Enhanced session.
-            </div>
-          ) : null}
-        </div>
-      ) : null}
+      {mode === 'ENHANCED_SECURITY' ? (() => {
+        const jordanDismissal =
+          dismissals.find((d) => d.studentId === SYNTHETIC_IDS.studentJordan) ??
+          dismissals.find((d) => d.dismissalId === SYNTHETIC_IDS.dismissalJordanEnhanced) ??
+          null;
+        const outcomeState =
+          jordanDismissal?.state ??
+          (enhancedPhysicalDone ? 'handed_over' : enhancedReleaseCommitId ? 'ready_for_pickup' : null);
+        if (!enhancedConsumedStudentId && !enhancedPhysicalDone && !jordanDismissal) return null;
+        const domain = domainOutcomeLabel(outcomeState);
+        const broad = broadStatusLabel(mapDismissalToBroad(outcomeState));
+        const summary = formatSharedDemoOutcome({
+          state: outcomeState,
+          consumeCommitId: enhancedReleaseCommitId,
+          dismissalReleaseCommitId: jordanDismissal?.releaseCommitId ?? null,
+        });
+        const done = outcomeState === 'handed_over' || enhancedPhysicalDone;
+        return (
+          <div
+            className={`banner ${done ? 'normal' : 'loading'}`}
+            role="status"
+            data-shared-outcome="jordan-enhanced"
+            data-domain-state={outcomeState ?? ''}
+            data-broad={mapDismissalToBroad(outcomeState) ?? ''}
+          >
+            <strong>Shared Enhanced outcome — Jordan (same session as Parent / RCC)</strong>
+            <ul className="muted">
+              <li>
+                sessionId: {activeSession?.sessionId ?? SYNTHETIC_IDS.sessionOakEnhanced}
+              </li>
+              <li>
+                studentId: {enhancedConsumedStudentId ?? SYNTHETIC_IDS.studentJordan}
+                {' '}
+                ({studentDisplay(enhancedConsumedStudentId ?? SYNTHETIC_IDS.studentJordan).displayName})
+              </li>
+              <li>
+                consume (validate→reserve→commit):{' '}
+                {enhancedReleaseCommitId
+                  ? `committed (${enhancedReleaseCommitId.slice(0, 8)}…) — consume ≠ physical`
+                  : 'pending'}
+              </li>
+              <li>
+                domain state: {outcomeState ?? '—'} · {domain}
+              </li>
+              <li>
+                Parent/RCC broad label: {broad}
+                {outcomeState === 'release_authorized'
+                  ? ' (Authorized release — physical not yet confirmed)'
+                  : outcomeState === 'handed_over'
+                    ? ' (Physical handoff confirmed)'
+                    : ''}
+              </li>
+              <li className="muted">{summary}</li>
+            </ul>
+            {done ? (
+              <div>
+                Match point for Parent/RCC: Jordan · <code>handed_over</code> · Physical handoff
+                confirmed · broad <strong>Completed</strong>. Consume releaseCommitId stays distinct
+                from dismissal releaseCommitId.
+              </div>
+            ) : outcomeState === 'release_authorized' ? (
+              <div>
+                Match point for Parent/RCC: Jordan · <code>release_authorized</code> · Authorized
+                release · broad <strong>Pickup in progress</strong> — confirm physical next.
+              </div>
+            ) : (
+              <div className="muted">
+                After consume, confirm physical on the ready dismissal to reach{' '}
+                <code>handed_over</code> (Physical handoff confirmed).
+              </div>
+            )}
+          </div>
+        );
+      })() : null}
 
       <h3 style={{ marginTop: '2rem' }}>Physical handoff completed</h3>
       <ul>
