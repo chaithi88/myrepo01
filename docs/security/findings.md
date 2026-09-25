@@ -5,9 +5,9 @@
 **Reviewer:** RG Security  
 **Rule:** Do **not** downgrade high severity without remediation evidence. Unresolved high-impact authorization / isolation / physical-control defects **block** release evidence language.
 
-Severity counts (open): **critical 0 · high 5 · medium 3 · low 2 · info 1**  
-Closed since W1-020: **SEC-001** (role gates — W1-023), **SEC-007** (vitest — W1-024), **SEC-006** (next/postcss — W1-025), **SEC-002** (QR reserve→commit→consume — P2-004 / RG-011 Security re-check), **SEC-014** (claim/presentation abuse controls — P2-012 Security re-check)  
-P2-007: added **SEC-012..SEC-016** (parent/delegate). **SEC-002 closed** 2026-09-17 on independent Security re-check of integrated P2-004.
+Severity counts (open): **critical 0 · high 3 · medium 3 · low 2 · info 1**  
+Closed since W1-020: **SEC-001** (role gates — W1-023), **SEC-007** (vitest — W1-024), **SEC-006** (next/postcss — W1-025), **SEC-002** (QR reserve→commit→consume — P2-004 / RG-011 Security re-check), **SEC-014** (claim/presentation abuse controls — P2-012 Security re-check), **SEC-012** (relationship isolation — P2-014 Security re-check), **SEC-013** (invitation/linking — P2-014 Security re-check)  
+P2-007: added **SEC-012..SEC-016** (parent/delegate). **SEC-002 closed** 2026-09-17; **SEC-014 closed** 2026-09-17; **SEC-012 / SEC-013 closed** 2026-09-25 on independent Security re-check of integrated P2-014.
 
 ---
 
@@ -64,7 +64,7 @@ P2-007: added **SEC-012..SEC-016** (parent/delegate). **SEC-002 closed** 2026-09
 | Impact | Unauthorized guardianship or roster privilege if features ship without controls. |
 | Owner | RG Backend / RG Integrations |
 | Status | **open — blocks those features' release evidence** |
-| P2-007 note | Parent invitation/self-link surfaces tracked additionally as **SEC-013**; import path remains under SEC-005. |
+| P2-007 note | Parent invitation/self-link surfaces (**SEC-013**) closed on P2-014 Security re-check; **import path remains under SEC-005**. |
 
 ## SEC-006 — postcss high advisories via next (teacher-web) — CLOSED
 
@@ -126,28 +126,28 @@ P2-007: added **SEC-012..SEC-016** (parent/delegate). **SEC-002 closed** 2026-09
 | Status | **accepted** for agent workflow — not a runtime product control |
 
 
-## SEC-012 — Guardian relationship isolation not in running code (P2-007)
+## SEC-012 — Guardian relationship isolation not in running code (P2-007) — CLOSED
 
 | Field | Value |
 |-------|-------|
-| Severity | **high** (design/implementation gap before Parent APIs ship) |
-| Reproduction | On tip `03d18ba`: no cloud-api guardian↔student relationship gate. Parent apps are scaffolds. Spec requires linked-students-only; sibling access must not imply peer sibling (specs/09). Simulated: `tests/security/parent-delegate-authz.mjs` AB-PD-01..04. |
-| Impact | Cross-family or sibling over-scope read/delegation → unauthorized guardianship / wrongful pickup path. |
-| Owner | RG Backend (P2-002), RG Parent (P2-001/005); Security owns fixtures |
-| Remediation evidence | API denials for unlinked student, sibling over-scope, cross-school relationship; Parent E2E negative suite |
-| Status | **open — blocks Parent M2 relationship-dependent release evidence** |
+| Severity | Was **high**. **Not downgraded** while open; closed on remediation evidence |
+| Reproduction | Was: On tip `03d18ba`: no cloud-api guardian↔student relationship gate. Parent apps scaffolds. Spec requires linked-students-only; sibling access must not imply peer sibling (specs/09). Simulated: AB-PD-01..04. |
+| Impact | Was: Cross-family or sibling over-scope read/delegation → unauthorized guardianship / wrongful pickup path. |
+| Owner | RG Backend (P2-014 / P2-002); independent re-check RG Security |
+| Remediation evidence | Independent Security re-check 2026-09-25 on `task/P2-014-security-sec012-013-recheck` against tip `55cc4fc` / merge `c6da40a` / impl `f84517d`: `requireActiveRelationship` + own-row lists (no household expand); cross-family / sibling over-scope / cross-school denials; pending Today `accessGranted: false`; focused guardian-isolation **15/15** (SEC-012 6/6); AB-PD **8/8**. Artifacts: `docs/security/evidence/p2-014-sec012-013-recheck/`, `evidence/test-runs/2026-09-25-p2-014-security-recheck/`, handoff `evidence/handoffs/TASK-P2-014-security-recheck.md` |
+| Status | **closed** — fail-closed relationship isolation evidenced on synthetic fixture. Residual: school-admin single-approver dual-control TBD; SEC-003 Bearer; SEC-005 import. **Not** G1/live-school |
 
-## SEC-013 — Invitation / linking abuse (unauthorized guardianship) — Parent surface (P2-007)
+## SEC-013 — Invitation / linking abuse (unauthorized guardianship) — Parent surface (P2-007) — CLOSED
 
 | Field | Value |
 |-------|-------|
-| Severity | **high** (before onboarding/linking ships) |
-| Reproduction | Specs require school-issued invitation or school-reviewed linking; verified phone ≠ guardianship. No enforced invitation state machine in cloud-api on this tip. Fixture AB-PD-08 encodes `LINK_REVIEW_REQUIRED`. |
-| Impact | Attacker self-links to student → plans + delegation SMS capability. |
-| Owner | RG Backend / RG Integrations / RG Parent |
-| Remediation evidence | Invitation single-use + school review; recovery cannot bypass relationship approval; negative API tests |
-| Status | **open** — related to SEC-005; Parent-specific tracking ID |
-| Note | Do not downgrade SEC-005; SEC-013 scopes the Parent invitation UX/API gap |
+| Severity | Was **high**. **Not downgraded** while open; closed on remediation evidence |
+| Reproduction | Was: Specs require school-issued invitation or school-reviewed linking; verified phone ≠ guardianship. No enforced invitation state machine on earlier tip. Fixture AB-PD-08 encodes `LINK_REVIEW_REQUIRED`. |
+| Impact | Was: Attacker self-links to student → plans + delegation SMS capability. |
+| Owner | RG Backend (P2-014); independent re-check RG Security |
+| Remediation evidence | Independent Security re-check 2026-09-25 on `task/P2-014-security-sec012-013-recheck` against tip `55cc4fc` / merge `c6da40a` / impl `f84517d`: opaque accept-token + hash-only + TTL; accept alone ≠ relationship/Today access; self-link `LINK_REVIEW_REQUIRED`; self-approve `SELF_APPROVE_FORBIDDEN`; reuse/expire/cross-tenant/cross-school fail closed; focused SEC-013 **9/9**; AB-PD-08 PASS. Artifacts: `docs/security/evidence/p2-014-sec012-013-recheck/`, `evidence/test-runs/2026-09-25-p2-014-security-recheck/`, handoff `evidence/handoffs/TASK-P2-014-security-recheck.md` |
+| Status | **closed** — Parent invitation/linking hardening evidenced on synthetic fixture. Residual: SEC-005 import path remains open; single-approver dual-control TBD; SEC-003 Bearer. **Not** G1/live-school |
+| Note | Do not downgrade SEC-005; SEC-013 closed Parent invitation UX/API gap only |
 
 ## SEC-014 — Delegate opaque claim / presentation QR abuse controls missing (P2-007) — CLOSED
 
