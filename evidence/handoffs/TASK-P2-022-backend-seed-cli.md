@@ -2,7 +2,7 @@
 
 Task ID and requirement IDs: **TASK-P2-022 (Backend support)** — seed-cli honors pg driver + `--force` reseed (DevOps Ask from `evidence/handoffs/TASK-P2-022.md`)
 Author and reviewer: RG Backend (implementer); reviewer: RG DevOps / RG Coordinator
-Repository branch and commit: `task/P2-022-backend-seed-cli-pg` — see tip SHA after commit
+Repository branch and commit: `task/P2-022-backend-seed-cli-pg` — implementation `c429aa6e16aed535a2341c4d15ba3b948d77a744`; parent tip `5a5f844df76b6f0fb10eb12111e9982f805ef2bf` (branch tip = `git rev-parse HEAD` after stamp commit)
 Specification and contract revisions read: `evidence/handoffs/TASK-P2-022.md` (DevOps Ask items 1–3); `services/cloud-api/src/db/client.ts` (`openCloudDb` / `PgStore`); `services/cloud-api/src/db/seed.ts`
 
 ## What is implemented
