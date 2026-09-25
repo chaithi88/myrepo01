@@ -1,0 +1,66 @@
+=== date ===
+Fri Sep 25 16:18:14 CDT 2026
+=== status ===
+
+> @rideguard/infra-tcp-postgres@0.0.1 status
+> node status.mjs
+
+{
+  "running": true,
+  "detail": "pg_ctl: server is running (PID: 103726)\n/workspace/rideguard-wt-devops/infra/tcp-postgres/node_modules/@embedded-postgres/linux-x64/native/bin/postgres \"-D\" \"/workspace/rideguard-wt-devops/infra/tcp-postgres/data/cluster\" \"-p\" \"5432\" \"-h\" \"127.0.0.1\"",
+  "host": "127.0.0.1",
+  "port": 5432,
+  "clusterData": "/workspace/rideguard-wt-devops/infra/tcp-postgres/data/cluster",
+  "stateFile": "/workspace/rideguard-wt-devops/infra/tcp-postgres/data/.tcp-pg-state.json",
+  "CLOUD_DATABASE_URL": "postgresql://rideguard:rideguard@127.0.0.1:5432/rideguard_cloud",
+  "EDGE_DATABASE_URL": "postgresql://rideguard:rideguard@127.0.0.1:5432/rideguard_edge"
+}
+=== health ===
+
+> @rideguard/infra-tcp-postgres@0.0.1 health
+> node health.mjs
+
+[health] TCP Postgres (NOT PGlite)
+  listen: 127.0.0.1:5432
+  cluster_running: true
+  CLOUD_DATABASE_URL=postgresql://rideguard:rideguard@127.0.0.1:5432/rideguard_cloud
+  EDGE_DATABASE_URL=postgresql://rideguard:rideguard@127.0.0.1:5432/rideguard_edge
+[health] OK rideguard_cloud
+  version: PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
+  public_tables: 42
+  tenant_rows: 1
+[health] OK rideguard_edge
+  version: PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
+  public_tables: 41
+  tenant_rows: 0
+[health] multi_connection_probe: PASS
+[health] PASSED
+=== locking-test ===
+
+> @rideguard/infra-tcp-postgres@0.0.1 locking-test
+> node locking-test.mjs
+
+[locking] TCP multi-connection test
+  url=postgresql://rideguard:rideguard@127.0.0.1:5432/rideguard_cloud
+  host=127.0.0.1:5432
+[locking] PASS FOR_UPDATE_blocks_until_commit: stillBlocked=true seen_val=from-a post_wait_ms=0
+[locking] PASS READ_COMMITTED_isolation: peer_during=from-a peer_after=uncommitted
+[locking] PASS three_concurrent_clients: clients=3 rows=1,1,1
+[locking] summary: [
+  {
+    "name": "FOR_UPDATE_blocks_until_commit",
+    "pass": true,
+    "detail": "stillBlocked=true seen_val=from-a post_wait_ms=0"
+  },
+  {
+    "name": "READ_COMMITTED_isolation",
+    "pass": true,
+    "detail": "peer_during=from-a peer_after=uncommitted"
+  },
+  {
+    "name": "three_concurrent_clients",
+    "pass": true,
+    "detail": "clients=3 rows=1,1,1"
+  }
+]
+[locking] PASSED (3/3)

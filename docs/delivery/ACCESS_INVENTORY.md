@@ -1,8 +1,8 @@
 # Access inventory — RideGuard local box
 
-**Date:** 2026-09-17 (America/Chicago, CT) — re-verified for TASK-W1-019 / RG-004  
+**Date:** 2026-09-25 (America/Chicago, CT) — re-verified for TASK-P2-022 / TCP Postgres  
 **Host:** shared agent Linux box (`/workspace/rideguard-wt-devops`)  
-**Purpose:** Honest record of tools and access available for M0/M1. Do not invent credentials or cloud access.
+**Purpose:** Honest record of tools and access available for M0/M1/P2. Do not invent credentials or cloud access.
 
 ## Verified runtimes and tools
 
@@ -15,32 +15,44 @@
 | Go | **go1.24.4 linux/amd64** | present |
 | Rust (`rustc`) | **1.85.0** | present |
 | Git | **2.47.3** | present; local repo only |
-| Docker | **NOT FOUND** | no `docker` binary; no local container runtime verified |
-| apt / system packages | **DENIED** | `apt-get update` → Permission denied (no package lists); do not rely on root installs |
+| Docker | **NOT FOUND** | no `docker` binary on PATH; no local container runtime verified for compose |
+| apt / system packages | **DENIED** | `apt-get` Permission denied; do not rely on root installs |
 | pnpm | **NOT FOUND** | use npm workspaces |
 | yarn | **NOT FOUND** | use npm workspaces |
-| PostgreSQL client (`psql`) | **NOT FOUND** | system client not installed |
-| PostgreSQL server (`postgres`) | **NOT FOUND** as system binary | **PGlite WASM Postgres available** (see below) |
+| PostgreSQL client (`psql`) | **NOT FOUND** as system binary | migrations use node-pg against embedded server |
+| PostgreSQL server (system) | **NOT FOUND** | see embedded TCP + PGlite below |
 | Redis client (`redis-cli`) | **NOT FOUND** | not required for M0 domain tests |
 
-## Disposable Postgres-compatible (W1-019)
+## Disposable TCP Postgres (P2-022) — PRIMARY for multi-connection / Nest `pg`
+
+| Item | Result | Notes |
+|------|--------|-------|
+| `embedded-postgres` | **18.4.0-beta.17** | + `@embedded-postgres/linux-x64`; user-space; no root/Docker |
+| Engine | **PostgreSQL 18.4** | TCP listen `127.0.0.1:5432` |
+| User / password | `rideguard` / `rideguard` | matches `.env.example` placeholders |
+| Databases | `rideguard_cloud`, `rideguard_edge` | created by `infra/tcp-postgres` start |
+| Data dir | `infra/tcp-postgres/data/cluster` | Disposable; gitignored; preserve by default |
+| Schema apply | **PASSED** | `database/schema.sql` + `0002`…`0007` → **41** public tables each |
+| Multi-connection / `FOR UPDATE` | **PASSED** | `npm run locking-test` (3/3) |
+| Health | **PASSED** | `npm run health` (2026-09-25 CT) |
+| Evidence | `evidence/test-runs/2026-09-25-p2-022-tcp-pg/` | SEPARATE from PGlite runs |
+
+## Disposable Postgres-compatible PGlite (W1-019) — in-process only
 
 | Item | Result | Notes |
 |------|--------|-------|
 | `@electric-sql/pglite` | **0.5.8** | Installed under `infra/pglite/` (user-space, no root) |
 | Engine reported | **PostgreSQL 18.3 (PGlite 0.5.8)** | WASM / in-process — **not** TCP `:5432` |
-| Cloud DB data dir | `infra/pglite/data/rideguard_cloud` | Disposable; gitignored |
-| Edge DB data dir | `infra/pglite/data/rideguard_edge` | Disposable; gitignored |
-| Schema apply | **PASSED** | `database/schema.sql` + `0002_…` → **36** public tables each |
-| Health | **PASSED** | `cd infra/pglite && npm run verify` (2026-09-17 CT) |
-| Evidence | `evidence/test-runs/2026-09-17-w1-019-pglite/` | Real command transcripts |
+| Cloud / Edge data dirs | `infra/pglite/data/rideguard_*` | Disposable; gitignored |
+| Schema apply | **PASSED** (W1-019) | Evidence under `evidence/test-runs/2026-09-17-w1-019-pglite/` |
+| Multi-connection races | **Not applicable** | Use TCP path (P2-022) for `FOR UPDATE` / Pool tests |
 
 ## System snapshot (box)
 
 - OS: Linux x86_64 (kernel 6.12.x)
-- Workspace disk: ~96G free on `/` at check time
-- Memory: ~15 GiB total (shared; load varies)
+- Workspace disk: ample free on `/` at check time
 - User: `box` (uid 1000) — no sudo/apt
+- Timezone for evidence dates: America/Chicago (CT)
 
 ## Explicit non-access (not verified / not claimed)
 
@@ -55,11 +67,13 @@
 | GitHub / Git remote origin | **None configured** by design (ownership unresolved — D02) |
 | Real student / guardian / staff PII | **Forbidden**; synthetic data only |
 | System apt PostgreSQL / Docker Engine | **Blocked** on this box (permission / not installed) |
+| Chandra Mac installs | **Out of scope** for this task |
 
-## Implications for M0/M1
+## Implications for M0/M1/P2
 
 - Domain unit/state-machine tests can run with Node only.
-- **Schema dialect + disposable cloud/edge DBs:** validated via PGlite (`infra/`) without Docker/root.
-- **TCP Nest/`pg` Pool + multi-connection `FOR UPDATE` races + GHA `services: postgres`:** still require either Docker on a developer machine, Chandra-provisioned Postgres, or a remote GitHub Actions run (workflow job added; no origin yet — D02).
-- SQLite/sql.js may remain temporary cloud-api demo adapter until Backend wires PGlite or `pg`.
-- Edge hardware adapters remain simulated stubs until named device protocols and bench access exist (D05).
+- **TCP Nest/`pg` Pool + multi-connection `FOR UPDATE`:** available on this box via `infra/tcp-postgres` (P2-022).
+- **PGlite** remains for in-process disposable dialect checks; keep evidence separate.
+- Optional `infra/docker-compose.yml` stays as secondary when Docker appears elsewhere.
+- Edge hardware adapters remain simulated stubs; `SIGNAL_ACTUATION_ENABLED=false`.
+- Do **not** claim G1/production ready from this inventory alone.
