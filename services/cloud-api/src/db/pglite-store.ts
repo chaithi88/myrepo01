@@ -35,7 +35,7 @@ export class PgliteStore implements DbClient {
     options: {
       dataDir?: string | null;
       memory?: boolean;
-      seed?: (db: DbClient) => void | Promise<void>;
+      seed?: (db: DbClient) => void | boolean | Promise<void | boolean>;
       reset?: boolean;
       migrate?: boolean;
     } = {},

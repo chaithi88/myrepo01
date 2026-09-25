@@ -18,10 +18,45 @@ export function computeSeedSchoolDate(now = new Date()): string {
 /** Same-process school date for seed inserts + Parent Today tests (never a fixed past anchor). */
 export const SEED_SCHOOL_DATE = computeSeedSchoolDate();
 
-/** Two-school synthetic fixture (Oakridge + Pinecrest). No real PII. */
-export async function seedSyntheticFixture(db: DbClient): Promise<void> {
+/**
+ * Wipe app rows so `seedSyntheticFixture` can re-run (local / disposable TCP reseeds).
+ * Does **not** drop schema or run migrations — DevOps owns migrate for TCP.
+ * - pg / pglite: TRUNCATE public base tables CASCADE
+ * - sqljs: DELETE FROM all user tables (FK off)
+ */
+export async function resetSyntheticData(db: DbClient): Promise<void> {
+  if (db.driver === 'sqljs') {
+    const tables = await db.all<{ name: string }>(
+      `SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`,
+    );
+    await db.exec('PRAGMA foreign_keys = OFF');
+    try {
+      for (const t of tables) {
+        // Identifiers come from sqlite_master only (not user input).
+        await db.exec(`DELETE FROM "${t.name.replace(/"/g, '""')}"`);
+      }
+    } finally {
+      await db.exec('PRAGMA foreign_keys = ON');
+    }
+    return;
+  }
+
+  const rows = await db.all<{ tablename: string }>(
+    `SELECT tablename FROM pg_tables WHERE schemaname = 'public'`,
+  );
+  if (rows.length === 0) return;
+  const list = rows
+    .map((r) => `"${String(r.tablename).replace(/"/g, '""')}"`)
+    .join(', ');
+  await db.exec(`TRUNCATE TABLE ${list} RESTART IDENTITY CASCADE`);
+}
+
+/** Two-school synthetic fixture (Oakridge + Pinecrest). No real PII.
+ *  @returns true when fixture was inserted; false when skipped (tenant already present).
+ */
+export async function seedSyntheticFixture(db: DbClient): Promise<boolean> {
   const existing = await db.get<{ c: number }>('SELECT COUNT(*) AS c FROM tenant');
-  if (existing && Number(existing.c) > 0) return;
+  if (existing && Number(existing.c) > 0) return false;
 
   const rolesCol = db.driver === 'sqljs' ? 'roles_json' : 'roles';
   const permsCol = db.driver === 'sqljs' ? 'permissions_json' : 'permissions';
@@ -385,4 +420,5 @@ export async function seedSyntheticFixture(db: DbClient): Promise<void> {
       ],
     );
   });
+  return true;
 }

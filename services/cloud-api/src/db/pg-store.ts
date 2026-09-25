@@ -26,7 +26,7 @@ export class PgStore implements DbClient {
 
   static async open(options: {
     connectionString: string;
-    seed?: (db: DbClient) => void | Promise<void>;
+    seed?: (db: DbClient) => void | boolean | Promise<void | boolean>;
     migrate?: boolean;
   }): Promise<PgStore> {
     const pool = new pg.Pool({ connectionString: options.connectionString });
