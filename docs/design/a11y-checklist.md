@@ -101,6 +101,32 @@ Derived from specs/07, specs/08, specs/09, specs/10. Developers verify in implem
 - [ ] Offline prefs pending announced; Refresh/Retry ≥ 44×44 CSS px.
 - [ ] Student names absent from unauthenticated notification previews and document title.
 
+
+## Parent gap-fill surfaces (specs/09) — TASK-P2-020b
+
+### Pickup-plan view
+
+- [ ] View states distinct from change form; Change CTA absent/disabled when locked without looking like a broken form.
+- [ ] Within-cutoff vs school-review status uses text + icon; school TZ on cutoff.
+- [ ] Open-request / school-decision / cancelled / empty-day / pending-link not confused with loading or denied.
+- [ ] Multi-child: never one success-only badge hiding a sibling failure.
+- [ ] Offline: no local “applied” claim; Refresh/Retry ≥ 44×44 CSS px.
+
+### Delegation lifecycle (create / status / expiry / revoke)
+
+- [ ] Shorthand chips pending/failed/expired/revoked/completed(`consumed`) use text + icon; failed ≠ revoked ≠ expired.
+- [ ] SMS queued/delivered/failed visually and verbally distinct from authz pending/active.
+- [ ] Revocation-pending vs confirmed announced; live polls do not steal focus.
+- [ ] Multi-child mixed terminals never collapsed to one green “all clear”.
+- [ ] Standard/unavailable denied distinct from loading; no live QR secrets on Parent.
+
+### Onboarding beyond demo selector
+
+- [ ] Local demo actor picker labeled “Local demo only” and not presented as product onboarding.
+- [ ] Invite deep-link / auth-in-flight / link-request / school-rejected / first-run / zero-links states distinct.
+- [ ] Auth success alone never shows a child roster; pending-school-approval honest.
+- [ ] Recovery paths do not bypass relationship approval; no student-existence oracles.
+
 ## Shared components (TASK-W1-013)
 
 ### RCC KPI cards ([components/rcc-kpi-cards.md](./components/rcc-kpi-cards.md))

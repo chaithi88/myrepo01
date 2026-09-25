@@ -33,6 +33,8 @@ Shared vocabulary with `@rideguard/ui` `SCREEN_STATES` / `screenState.*` (W1-002
 | [screens/parent-pickup-plan-change.md](./screens/parent-pickup-plan-change.md) | Parent pickup-plan change (cutoff → school review) states |
 | [screens/parent-vehicles-drivers.md](./screens/parent-vehicles-drivers.md) | Parent vehicles / tags / authorized drivers states |
 | [screens/parent-create-delegation.md](./screens/parent-create-delegation.md) | Parent create-delegation wizard (track / resend / revoke) states |
+| [screens/parent-pickup-plan-view.md](./screens/parent-pickup-plan-view.md) | Parent pickup-plan **view** gap-fill (P2-020b) |
+| [screens/parent-delegation-lifecycle.md](./screens/parent-delegation-lifecycle.md) | Parent delegation lifecycle vocabulary pending/failed/expired/revoked/completed (P2-020b) |
 | [screens/parent-settings.md](./screens/parent-settings.md) | Parent settings / notifications / history / support states |
 | [copy-and-privacy.md](./copy-and-privacy.md) | Data minimization and synthetic-data rules |
 | [a11y-checklist.md](./a11y-checklist.md) | Accessibility acceptance checks |
@@ -56,10 +58,13 @@ From AGENTS.md / PRD:
 | Enhanced authz consequence (spec 08) | `pending`, `verified`, `expired`, `revoked`, `blocked` |
 | Delegate QR outcomes (spec 09) | `expired`, `revoked`, `consumed`, `wrong-window`, `unavailable`, `already-in-progress` |
 | Parent domain (spec 09 / 03) — Today + P2-003 | `pending-school-approval`, cutoff → school-review (`within-cutoff` / `cutoff-passed-school-review`), SMS `queued`/`delivered`/`failed`, `revocation-pending`/`revocation-confirmed`, authz `proposed`/`pending_guardian_approval`/`pending_school_approval`/`active`/`revoked`/`expired`/`consumed`; empty-day / no-linked-children; vehicle/tag active·lost/replaced; lasting driver vs temporary delegate |
+| Parent lifecycle shorthand (P2-020b) | `pending` / `failed` / `expired` / `revoked` / `completed` — display map only; `completed` ≡ `consumed`; see `parent-delegation-lifecycle.md` |
 
 Label action-lifecycle `pending` as “Release commit pending” so it never collides with authz “Verification pending”. SMS delivery status is never acceptance or identity verification.
 
 ## Next design work
+
+0. **P2-020b shipped (docs):** pickup-plan view gap-fill, delegation lifecycle vocabulary, onboarding beyond demo selector — Parent implements against these; do not rewrite W1-005/P2-003 wholesale.
 
 1. Additional shared primitives (buttons, form controls, dialogs, skeletons) once apps consume the W1-013 component specs.  
 2. Prefer official vector SVG logo when supplied — official **raster** is already at `packages/ui/assets/rideguard-kit-logo.png`; slide-crop `rideguard-kit-mark-from-slide.png` is superseded. Do not invent SVG.  

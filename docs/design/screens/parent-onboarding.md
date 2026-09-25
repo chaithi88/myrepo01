@@ -165,9 +165,78 @@ Parent onboarding **domain status** vocabulary (from specs/09 — use these name
 
 ---
 
+## Gap-fill (TASK-P2-020b) — beyond local demo selector
+
+Parent web today ships a **local demo actor picker** (`SignInPanel` / synthetic Bearer) for engineering. That harness is **not** product onboarding. RG Parent must implement the real states below (and A–F above). Do not treat demo actor choice as invite accept, school approval, or relationship creation.
+
+### Demo harness vs product (do not conflate)
+
+| Surface | Allowed use | Forbidden claim |
+|---------|-------------|-----------------|
+| Local demo actor picker | Synthetic sign-in for Today/dev only (SEC-003/016) | “Onboarding complete”; school-approved link; production auth |
+| Product onboarding | School-issued invite / school-reviewed linking per specs/09 | Granting access from surname / email domain / phone alone |
+
+### G. Invite deep-link entry (product)
+
+| Aspect | Requirement |
+|--------|-------------|
+| Meaning | Guardian opens school-issued invite URL (opaque token). |
+| Presentation | School identity (synthetic) + accept/decline; no student roster until policy allows after approval. |
+| Behavior | Invalid/expired/revoked/already-used → terminal denied-family (section E). Never echo raw invite secrets in UI/logs. |
+
+### H. Auth channel in flight (OTP / magic link / SSO)
+
+| Aspect | Requirement |
+|--------|-------------|
+| Meaning | Channel verification running (code sent, link opened, SSO redirect). |
+| Presentation | “Check your email/phone” / “Completing sign-in…” — **not** a child list. |
+| Behavior | Success → section A (signed in, relationship not yet approved) unless an approved link already exists. Failure → error + retry; no token leakage. |
+
+### I. School link request (no invite in hand)
+
+| Aspect | Requirement |
+|--------|-------------|
+| Meaning | Guardian requests school-reviewed linking without a live invite (if product allows). |
+| Presentation | Minimal form (school + guardian contact); honest “school must review” copy. |
+| Behavior | Submit → `pending-school-approval`. Matching directory fields alone never unlock students. |
+
+### J. School rejected link / invite
+
+| Aspect | Requirement |
+|--------|-------------|
+| Meaning | School denied the relationship or invite. |
+| Presentation | Denied panel + support / request-new-invite path — not an empty Today. |
+| Behavior | No student-existence oracle; recovery must not bypass approval. |
+
+### K. First-run after approval
+
+| Aspect | Requirement |
+|--------|-------------|
+| Meaning | At least one relationship approved; first entry to Parent chrome. |
+| Presentation | Short confirmation + CTA to Today; optional notification-permission prompt (privacy-aware — no student names on lock screen). |
+| Behavior | Do not force vehicles/delegation before Today. Hand off to [parentview-today.md](./parentview-today.md). |
+
+### L. Signed in — zero invites and zero approved links
+
+| Aspect | Requirement |
+|--------|-------------|
+| Meaning | Auth OK; nothing to accept; no approved children. |
+| Presentation | Empty-links / “Ask your school for an invitation” — distinct from loading, denied, and demo picker. |
+| Behavior | Do not invent a searchable student directory. |
+
+### M. Demo picker still present in local builds
+
+| Aspect | Requirement |
+|--------|-------------|
+| Meaning | Engineering may keep the actor picker behind a local-demo label. |
+| Presentation | Clearly labeled “Local demo only — synthetic”; separate route/entry from product onboarding. |
+| Behavior | Product QA acceptance for onboarding must exercise G–L (and A–F), not only demo actor selection. |
+
+---
+
 ## Developer handoff notes
 
-- Ship **state-by-state** acceptance: pending vs approved, expired invite, two households different permissions, multi-school switch, poor network mid-accept, account recovery without bypassing approval.  
+- Ship **state-by-state** acceptance: pending vs approved, expired invite, two households different permissions, multi-school switch, poor network mid-accept, account recovery without bypassing approval; plus P2-020b G–M (deep-link, auth in flight, link request, school rejected, first-run, zero-links, demo≠product).  
 - Synthetic families only; label demos honestly. No student names in document titles / unauthenticated surfaces.  
 - After approval, hand off to [parentview-today.md](./parentview-today.md) empty-day / no-linked-children rules — do not contradict.  
 - Brand: RideGuard Kit (D03 accepted); official raster logo; do not invent SVG. **D07** unresolved — no local “authorized” while offline.  

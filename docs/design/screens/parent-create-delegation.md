@@ -4,7 +4,7 @@
 **Specs:** `09_ParentView_and_Delegate_Web.md` (Delegation screens), `01_Product_Requirements.md` (PRD-003/006/007/008/010), `05` QR concepts as referenced by [delegate-qr.md](./delegate-qr.md)  
 **Modes:** Meaningful when the dismissal session is **Enhanced Security Mode** (delegation QR validation). Standard sessions must not invent QR verification theater. ParentView does **not** switch school mode. Exactly two modes — no third.  
 **Roles:** **Parent / guardian** creating grants for **authorized children** — **not** a mode. Delegate visitor uses [delegate-qr.md](./delegate-qr.md). Staff validate on TeacherView ([enhanced-verification.md](./enhanced-verification.md)).  
-**Related:** [parentview-today.md](./parentview-today.md) (Today summary chips must not contradict this wizard); [parent-vehicles-drivers.md](./parent-vehicles-drivers.md) (lasting drivers ≠ temporary delegate).  
+**Related:** [parentview-today.md](./parentview-today.md) (Today summary chips must not contradict this wizard); [parent-delegation-lifecycle.md](./parent-delegation-lifecycle.md) (P2-020b pending/failed/expired/revoked/completed vocabulary); [parent-vehicles-drivers.md](./parent-vehicles-drivers.md) (lasting drivers ≠ temporary delegate).  
 **Data:** Synthetic / fictional only. No live QR secrets in screenshots/docs. Minimize cross-family exposure.
 
 ## Modes ≠ roles (do not conflate)
@@ -36,6 +36,7 @@ Delegation **domain status** vocabulary (align W1-005 Today + delegate-qr — do
 | SMS delivery | `queued` · `delivered` · `failed` (≠ acceptance) |
 | Revocation | `revocation-pending` · `revocation-confirmed` |
 | Delegate QR outcomes | `expired` · `revoked` · `consumed` · `wrong-window` · `unavailable` · `already-in-progress` |
+| Parent shorthand (P2-020b) | `pending` / `failed` / `expired` / `revoked` / `completed` → map via [parent-delegation-lifecycle.md](./parent-delegation-lifecycle.md); `completed` display ≡ contract `consumed` |
 
 ---
 
@@ -179,6 +180,8 @@ Delegation **domain status** vocabulary (align W1-005 Today + delegate-qr — do
 ---
 
 ## Developer handoff notes
+
+- **P2-020b:** Lifecycle shorthand + L1–L10 coverage in [parent-delegation-lifecycle.md](./parent-delegation-lifecycle.md) — implement pending/failed/expired/revoked/completed(`consumed`), not create-happy-path only.
 
 - This closes the W1-005 deferred **delegation-create** wizard matrix. Today summary and this wizard **must not contradict**.  
 - Acceptance: multi-child mixed eligibility, failed SMS, resend limits, revoke racing release, offline pending vs confirmed, forwarded QR handled on delegate web (not Parent), Standard unavailable.  
