@@ -56,7 +56,7 @@ RG Security owns negative test cases (RG-003). Session/visit/batch/dismissal/ver
 
 - Machine-readable matrix: `docs/security/access-matrix.csv` (roles × actions × scope; **UI-only vs API-enforced/partial**).
 - Full threat model: `docs/security/threat-model.md` (runtime vs build-time sections).
-- Enforcement reality check (updated W1-023 / 2026-09-17 Security re-check): cloud-api enforces **school membership** via `X-School-Id` + Bearer actor id, **and** `requireRole` on session/visit/batch/dismissal/verification mutations (SEC-001 **closed**). Rows still marked `specified-not-built` / observation ingest without device_adapter gate / SSE-export-job scope (SEC-008) / Bearer=user-id (SEC-003) remain **not** release-ready.
+- Enforcement reality check (updated W1-023 / 2026-09-17 Security re-check): cloud-api enforces **school membership** via `X-School-Id` + Bearer actor id, **and** `requireRole` on session/visit/batch/dismissal/verification mutations (SEC-001 **closed**). Rows still marked `specified-not-built` / observation ingest without device_adapter gate / SSE role gate + export/async-job scope (SEC-008 KEEP OPEN after P2-021a; SSE school-scoped but membership-only) / Bearer=user-id closed locally as SEC-003 (networked residual) remain **not** full release-ready.
 - QR validation/consumption remains **specified** pending RG-011; validation ≠ consumption remains mandatory.
 - Bots on the shared agent computer are shared-credential peers (build-time), not runtime principals.
 
