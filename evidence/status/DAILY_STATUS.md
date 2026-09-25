@@ -1,6 +1,6 @@
 # Daily engineering status
 
-Date and repository revision: **2026-09-25 CT** — local `/workspace/rideguard` tip `aef6f0a14713dbe103aab5d3972c30ffb647eb16` (P2-021a merge `511d50d` + board stamp `aef6f0a`). **No remotes** (D02 stay local).
+Date and repository revision: **2026-09-25 CT** — local `/workspace/rideguard` tip after P2-022 follow-up merges (Edge docs `be76c84`; Backend seed-cli `730f52b`; DevOps runbook `332091d`; board stamp follows). **No remotes** (D02 stay local).
 
 Current milestone: **M1 Standard** (G1 not claimed) + **M2 ParentView / Enhanced** — **P2-020 / P2-021 / P2-022 integrated demo wave** active. Not production-ready. **G1 not claimed.**
 
@@ -16,7 +16,7 @@ Current milestone: **M1 Standard** (G1 not claimed) + **M2 ParentView / Enhanced
 - **TASK-P2-021a** SEC-008 scope review — **integrated @ `511d50d`** (tip `1b8ef86`); decision **KEEP OPEN** (medium); SSE exists school-scoped without requireRole; WS/export/async absent; opened P2-021b/c/d; no G1; **SEC-008 remains OPEN**.
 - **TASK-P2-020a** Backend Parent pickup-plan + delegation status/expiry — **integrated @ `958fd3a`** (impl `0cc9149`, tip `e1e2a8b`); cloud-api **123/123** PASS post-merge; unblocks Parent P2-020; no G1; **SEC-004 remains open**.
 - **TASK-P2-020b** Parent design state gap-fill — **integrated @ `d03fbf2`** (tip `6b59b17`); docs-only pickup-plan view / delegation lifecycle / onboarding; no G1.
-- **TASK-P2-022** Stream C disposable TCP Postgres — **integrated @ `59fda78`** (impl `c0255d3`); tcp_up embedded-postgres @ 127.0.0.1:5432; health+migrate+locking 3/3; **L01 mitigated on box (TCP)**; sql.js/PGlite evidence separate; `SIGNAL_ACTUATION_ENABLED=false`; not G1/prod.
+- **TASK-P2-022** Stream C + follow-ups — TCP Postgres **integrated @ `59fda78`** (impl `c0255d3`); Edge support docs/evidence **@ `be76c84`**, runbook align **@ `9217833`**, Backend seed-cli **@ `730f52b`** (impl `c429aa6`, tip `cd999b8`), DevOps seed runbook **@ `332091d`**; cloud-api **123/123 PASS**; **L01 mitigated on box (TCP)**; no G1/prod.
 - **TASK-P2-024** RCC shared authorized/handoff outcome — **integrated @ `301f969`** (impl `6048dc8`, branch tip `d33b097`); Backend P2-020a integrated; Parent P2-020 / Teacher P2-023 still pending for full integrated demo; no G1; **SEC-004 remains open**; do not start RG-016.
 - **TASK-P2-019d** Edge signed-token clients — **integrated @ `2c34410`** (docs tip `7a5b3e2`); Edge resolves Bearer via `@rideguard/api-client` minting; P2-019 client mint wave complete; no G1; **SEC-004 remains the only open high**.
 - **TASK-P2-019a/b/c** Parent/Teacher/RCC signed-token clients — integrated; SEC-003 local CLOSED.
