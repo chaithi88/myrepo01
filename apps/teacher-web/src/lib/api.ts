@@ -1,6 +1,7 @@
 /**
  * TeacherView API client — talks to real local cloud-api.
- * Auth: Authorization: Bearer <app_user_id> + X-School-Id
+ * Auth: Authorization: Bearer <signed synthetic HS256 JWT> + X-School-Id
+ * (TASK-P2-019 / post P2-018 — never raw app_user.id under default AUTH_MODE)
  * Mutations: Idempotency-Key required
  */
 import type {
@@ -46,8 +47,25 @@ export class ApiClientError extends Error {
 }
 
 export interface ActorAuth {
+  /** Synthetic app_user id (UI / role mapping). Not sent as Bearer. */
   actorId: string;
   schoolId: string;
+  /** Signed synthetic HS256 JWT — Authorization: Bearer value. */
+  accessToken: string;
+}
+
+
+/** Build ActorAuth from a stored session (requires accessToken). */
+export function authFromSession(actor: {
+  actorId: string;
+  schoolId: string;
+  accessToken?: string;
+}): ActorAuth {
+  const token = String(actor.accessToken ?? '').trim();
+  if (!token) {
+    throw new Error('ActorSession missing accessToken — re-sign-in to mint a signed synthetic JWT');
+  }
+  return { actorId: actor.actorId, schoolId: actor.schoolId, accessToken: token };
 }
 
 export interface RequestOptions {
@@ -61,7 +79,7 @@ export interface RequestOptions {
 export async function apiRequest<T>(path: string, opts: RequestOptions): Promise<T> {
   const base = getApiBaseUrl();
   const headers: Record<string, string> = {
-    authorization: `Bearer ${opts.auth.actorId}`,
+    authorization: `Bearer ${opts.auth.accessToken}`,
     'x-school-id': opts.auth.schoolId,
     accept: 'application/json',
   };

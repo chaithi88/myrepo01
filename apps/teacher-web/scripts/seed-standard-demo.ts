@@ -4,14 +4,22 @@
  * Label: SYNTHETIC. Requires cloud-api on NEXT_PUBLIC_API_BASE_URL / 127.0.0.1:4000.
  */
 import { SYNTHETIC_IDS } from '../src/lib/actors';
+import { mintDemoToken } from '../src/lib/mintDemoToken';
 
 const BASE = (process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://127.0.0.1:4000').replace(/\/$/, '');
 const schoolId = SYNTHETIC_IDS.schoolOak;
 const rcc = SYNTHETIC_IDS.userOakRcc;
 
-function headers(idem: string): Record<string, string> {
+let cachedToken: string | null = null;
+
+async function rccToken(): Promise<string> {
+  if (!cachedToken) cachedToken = await mintDemoToken(rcc);
+  return cachedToken;
+}
+
+async function headers(idem: string): Promise<Record<string, string>> {
   return {
-    authorization: `Bearer ${rcc}`,
+    authorization: `Bearer ${await rccToken()}`,
     'x-school-id': schoolId,
     'content-type': 'application/json',
     'idempotency-key': idem,
@@ -21,7 +29,7 @@ function headers(idem: string): Record<string, string> {
 async function req(method: string, path: string, idem: string, body?: unknown) {
   const res = await fetch(`${BASE}${path}`, {
     method,
-    headers: headers(idem),
+    headers: await headers(idem),
     body: body ? JSON.stringify(body) : undefined,
   });
   const text = await res.text();
@@ -91,6 +99,7 @@ async function main() {
   console.log('  Classroom actor:', SYNTHETIC_IDS.userOakTeacher);
   console.log('  Pickup actor:', SYNTHETIC_IDS.userOakRcc);
   console.log('  School:', schoolId);
+  console.log('  Auth: signed synthetic JWT (mintDemoToken / AUTH_MODE=signed-synthetic)');
 }
 
 main().catch((err) => {

@@ -65,6 +65,8 @@ export interface ActorSession {
   displayName: string;
   roles: string[];
   schoolLabel: string;
+  /** Signed synthetic JWT for API calls (LOCAL DEMO). Reminted on restore if missing. */
+  accessToken?: string;
 }
 
 export type ConnectionStatus = 'online' | 'offline' | 'unknown';

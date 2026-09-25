@@ -9,8 +9,9 @@ import { HoldReasonDialog } from '@/components/HoldReasonDialog';
 import { RetainDialog } from '@/components/RetainDialog';
 import { useStaff } from '@/components/StaffProvider';
 import {
-  ApiClientError,
   acknowledgeStaging,
+  authFromSession,
+  ApiClientError,
   holdDismissal,
   listDismissals,
   markReady,
@@ -76,7 +77,7 @@ export default function ClassroomPage() {
     setBoardError(null);
     try {
       const res = await listDismissals(
-        { actorId: actor.actorId, schoolId: actor.schoolId },
+        authFromSession(actor),
         activeSession.sessionId,
       );
       setDismissals(res.dismissals);
@@ -131,7 +132,7 @@ export default function ClassroomPage() {
       status: 'pending',
     });
     try {
-      const auth = { actorId: actor.actorId, schoolId: actor.schoolId };
+      const auth = authFromSession(actor);
       const updated =
         kind === 'ack'
           ? await acknowledgeStaging(auth, dismissal.dismissalId, dismissal.version, key)
@@ -178,7 +179,7 @@ export default function ClassroomPage() {
       status: 'pending',
     });
     try {
-      const auth = { actorId: actor.actorId, schoolId: actor.schoolId };
+      const auth = authFromSession(actor);
       const updated = await holdDismissal(
         auth,
         dismissal.dismissalId,
@@ -213,7 +214,7 @@ export default function ClassroomPage() {
       status: 'pending',
     });
     try {
-      const auth = { actorId: actor.actorId, schoolId: actor.schoolId };
+      const auth = authFromSession(actor);
       const updated = await retainDismissal(
         auth,
         dismissal.dismissalId,

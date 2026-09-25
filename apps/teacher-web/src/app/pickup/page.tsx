@@ -10,6 +10,7 @@ import { RetainDialog } from '@/components/RetainDialog';
 import { EnhancedVerifierPanel } from '@/components/EnhancedVerifierPanel';
 import { useStaff } from '@/components/StaffProvider';
 import {
+  authFromSession,
   ApiClientError,
   authorizeHandoff,
   confirmPhysicalHandoff,
@@ -67,7 +68,7 @@ export default function PickupPage() {
     setLoading(true);
     setBoardError(null);
     try {
-      const auth = { actorId: actor.actorId, schoolId: actor.schoolId };
+      const auth = authFromSession(actor);
       const [dRes, vRes] = await Promise.all([
         listDismissals(auth, activeSession.sessionId),
         listVisits(auth, activeSession.sessionId),
@@ -110,7 +111,7 @@ export default function PickupPage() {
     setCardErrors((m) => ({ ...m, [dismissal.dismissalId]: '' }));
 
     try {
-      const auth = { actorId: actor.actorId, schoolId: actor.schoolId };
+      const auth = authFromSession(actor);
       let current = dismissal;
 
       if (current.state === 'ready_for_pickup') {
@@ -203,7 +204,7 @@ export default function PickupPage() {
       status: 'pending',
     });
     try {
-      const auth = { actorId: actor.actorId, schoolId: actor.schoolId };
+      const auth = authFromSession(actor);
       const updated = await retainDismissal(
         auth,
         dismissal.dismissalId,

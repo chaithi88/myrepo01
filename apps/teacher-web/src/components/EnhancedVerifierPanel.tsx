@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import {
+  authFromSession,
   ApiClientError,
   commitConsumption,
   recordDriverVerification,
@@ -62,7 +63,7 @@ export function EnhancedVerifierPanel({
   const [driverVerified, setDriverVerified] = useState(false);
   const [releasePending, setReleasePending] = useState(false);
 
-  const auth = { actorId: actor.actorId, schoolId: actor.schoolId };
+  const auth = authFromSession(actor);
 
   const chips = useMemo(
     () =>
