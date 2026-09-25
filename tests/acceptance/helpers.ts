@@ -1,12 +1,20 @@
 /**
  * QA acceptance helpers — SIMULATED Oakridge/Pinecrest cloud-api harness.
  * Synthetic data only. Imports cloud-api test surface without modifying it.
+ *
+ * Auth (P2-018 / P2-021): default AUTH_MODE=signed-synthetic mints HS256 Bearer
+ * via cloud-api mintSyntheticToken (same as services/cloud-api/test/helpers/authHeaders.ts).
+ * AUTH_MODE=legacy-user-id is emergency-only local debug — do not use for gate runs.
  */
 import type { FastifyInstance } from 'fastify';
 import { SqliteDb } from '../../services/cloud-api/src/db/client.js';
 import { seedSyntheticFixture } from '../../services/cloud-api/src/db/seed.js';
 import { IDS } from '../../services/cloud-api/src/db/ids.js';
 import { buildApp } from '../../services/cloud-api/src/app.js';
+import {
+  getAuthMode,
+  mintSyntheticToken,
+} from '../../services/cloud-api/src/auth/syntheticToken.js';
 
 export { IDS };
 
@@ -27,6 +35,10 @@ export async function closeHarness(h: Harness): Promise<void> {
   h.db.close();
 }
 
+/**
+ * Build inject headers. Default: mint signed synthetic JWT for actorId.
+ * Emergency: AUTH_MODE=legacy-user-id sends raw app_user.id (unsigned).
+ */
 export function headers(
   actorId: string,
   schoolId: string,
@@ -34,8 +46,11 @@ export function headers(
   sessionId?: string,
   extra?: Record<string, string>,
 ): Record<string, string> {
+  const mode = getAuthMode();
+  const credential =
+    mode === 'legacy-user-id' ? actorId : mintSyntheticToken(actorId);
   const h: Record<string, string> = {
-    authorization: `Bearer ${actorId}`,
+    authorization: `Bearer ${credential}`,
     'x-school-id': schoolId,
     'content-type': 'application/json',
     ...extra,

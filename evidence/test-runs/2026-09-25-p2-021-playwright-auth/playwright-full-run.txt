@@ -1,0 +1,70 @@
+
+Running 5 tests using 1 worker
+
+  ✓  1 [chrome] › tests/e2e/specs/harness-chrome.spec.ts:8:7 › Playwright Chrome wiring @harness › launches Chrome and renders QA harness fixture @harness (225ms)
+  ✓  2 [chrome] › tests/e2e/specs/parent-today-smoke.spec.ts:27:7 › Parent Today smoke › Parent shell loads (parent-today / sign-in) (473ms)
+  ✘  3 [chrome] › tests/e2e/specs/rcc-outcome-smoke.spec.ts:25:7 › RCC outcome visibility smoke › RCC live shell loads (rcc-live) (387ms)
+  ✘  4 [chrome] › tests/e2e/specs/teacher-enhanced-smoke.spec.ts:26:7 › Teacher Enhanced smoke › Teacher sign-in shell loads (30.4s)
+  -  5 [chrome] › tests/e2e/specs/teacher-enhanced-smoke.spec.ts:35:7 › Teacher Enhanced smoke › Enhanced verify vs physical distinction UI
+
+
+  1) [chrome] › tests/e2e/specs/rcc-outcome-smoke.spec.ts:25:7 › RCC outcome visibility smoke › RCC live shell loads (rcc-live) 
+
+    Error: expect.toBeVisible: Error: strict mode violation: getByTestId('live-header').or(getByTestId('signal-panel')) resolved to 2 elements:
+        1) <header class="live-header" data-testid="live-header">…</header> aka getByTestId('live-header')
+        2) <div class="panel" data-testid="signal-panel">…</div> aka getByTestId('signal-panel')
+
+    Call log:
+    [2m  - Expect "toBeVisible" with timeout 15000ms[22m
+    [2m  - waiting for getByTestId('live-header').or(getByTestId('signal-panel'))[22m
+
+
+      26 |     await page.goto(RCC_URL, { waitUntil: 'domcontentloaded' });
+      27 |     await expect(page.getByTestId('rcc-live')).toBeVisible({ timeout: 30_000 });
+    > 28 |     await expect(page.getByTestId('live-header').or(page.getByTestId('signal-panel'))).toBeVisible();
+         |                                                                                        ^
+      29 |   });
+      30 | });
+      31 |
+        at /workspace/rideguard-wt-qa-p2021/tests/e2e/specs/rcc-outcome-smoke.spec.ts:28:88
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    evidence/test-runs/2026-09-25-p2-021-playwright-auth/playwright-test-output/rcc-outcome-smoke-RCC-outc-43d92--live-shell-loads-rcc-live--chrome/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: evidence/test-runs/2026-09-25-p2-021-playwright-auth/playwright-test-output/rcc-outcome-smoke-RCC-outc-43d92--live-shell-loads-rcc-live--chrome/error-context.md
+
+  2) [chrome] › tests/e2e/specs/teacher-enhanced-smoke.spec.ts:26:7 › Teacher Enhanced smoke › Teacher sign-in shell loads 
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoBeVisible[2m()[22m failed
+
+    Locator:  getByRole('heading').first()
+    Expected: visible
+    Received: <element(s) not found>
+    Timeout:  30000ms
+
+    Call log:
+    [2m  - Expect "toBeVisible" with timeout 30000ms[22m
+    [2m  - waiting for getByRole('heading').first()[22m
+
+
+      30 |     await expect(page.locator('body')).toBeVisible();
+      31 |     const heading = page.getByRole('heading').first();
+    > 32 |     await expect(heading).toBeVisible({ timeout: 30_000 });
+         |                           ^
+      33 |   });
+      34 |
+      35 |   test('Enhanced verify vs physical distinction UI', async ({ page }) => {
+        at /workspace/rideguard-wt-qa-p2021/tests/e2e/specs/teacher-enhanced-smoke.spec.ts:32:27
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    evidence/test-runs/2026-09-25-p2-021-playwright-auth/playwright-test-output/teacher-enhanced-smoke-Tea-45ca8-Teacher-sign-in-shell-loads-chrome/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: evidence/test-runs/2026-09-25-p2-021-playwright-auth/playwright-test-output/teacher-enhanced-smoke-Tea-45ca8-Teacher-sign-in-shell-loads-chrome/error-context.md
+
+  2 failed
+    [chrome] › tests/e2e/specs/rcc-outcome-smoke.spec.ts:25:7 › RCC outcome visibility smoke › RCC live shell loads (rcc-live) 
+    [chrome] › tests/e2e/specs/teacher-enhanced-smoke.spec.ts:26:7 › Teacher Enhanced smoke › Teacher sign-in shell loads 
+  1 skipped
+  2 passed (34.6s)

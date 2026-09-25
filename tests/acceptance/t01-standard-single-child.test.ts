@@ -99,7 +99,7 @@ describe('T01 Standard single child happy path (SIMULATED)', () => {
       'POST',
       `/v1/dismissals/${dismissalId}/confirm-physical-handoff`,
       {
-        actorId: IDS.userOakTeacher,
+        actorId: IDS.userOakRcc, // pickup_staff — state denial not ROLE_DENIED
         schoolId: IDS.schoolOak,
         idem: 't01-premature-phys',
         body: { expectedVersion: 2, releaseCommitId: '00000000-0000-4000-8000-000000000000' },
@@ -125,8 +125,9 @@ describe('T01 Standard single child happy path (SIMULATED)', () => {
     assert.equal(ready.json().state, 'ready_for_pickup');
 
     // INV-05: Standard handoff without driver verification payload
+    // HANDOFF_ROLES = pickup_staff (seed: userOakRcc); classroom_staff cannot handoff
     const handoff = await inject(h.app, 'POST', `/v1/dismissals/${dismissalId}/handoff`, {
-      actorId: IDS.userOakTeacher,
+      actorId: IDS.userOakRcc,
       schoolId: IDS.schoolOak,
       idem: 't01-handoff',
       body: { expectedVersion: 4, visitId: visit.visitId },
@@ -140,7 +141,7 @@ describe('T01 Standard single child happy path (SIMULATED)', () => {
       'POST',
       `/v1/dismissals/${dismissalId}/confirm-physical-handoff`,
       {
-        actorId: IDS.userOakTeacher,
+        actorId: IDS.userOakRcc,
         schoolId: IDS.schoolOak,
         idem: 't01-phys',
         body: {
@@ -154,7 +155,7 @@ describe('T01 Standard single child happy path (SIMULATED)', () => {
 
     // INV-01: no second handoff commit
     const second = await inject(h.app, 'POST', `/v1/dismissals/${dismissalId}/handoff`, {
-      actorId: IDS.userOakTeacher,
+      actorId: IDS.userOakRcc,
       schoolId: IDS.schoolOak,
       idem: 't01-handoff-2',
       body: { expectedVersion: 6, visitId: visit.visitId },
