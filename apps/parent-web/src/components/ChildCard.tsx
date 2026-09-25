@@ -50,6 +50,11 @@ export function ChildCard(props: {
       <div className="card__row">
         <span>Method: {methodLabel(child.pickupMethod)}</span>
         <span className="badge badge--ok">{statusLabel(child.broadStatus)}</span>
+        {child.dismissalLabel ? (
+          <span className="badge badge--synth" data-testid="dismissal-label">
+            {child.dismissalLabel}
+          </span>
+        ) : null}
         {child.relationshipStatus === 'pending-school-approval' ? (
           <span className="badge badge--synth">Pending school approval</span>
         ) : null}

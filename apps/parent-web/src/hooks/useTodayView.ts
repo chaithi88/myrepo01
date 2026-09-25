@@ -49,6 +49,7 @@ export function useTodayView() {
   const [resolvedMode, setResolvedMode] = useState<'cloud' | 'synthetic'>('cloud');
   const [autoFellBack, setAutoFellBack] = useState(false);
   const apiRef = useRef<GuardianTodayApi | null>(null);
+  const [api, setApi] = useState<GuardianTodayApi | null>(null);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -66,6 +67,7 @@ export function useTodayView() {
       config: { actorId, schoolId, schoolDate },
     });
     apiRef.current = api;
+    setApi(api);
     setResolvedMode(rm);
     setAutoFellBack(fb);
     return api;
@@ -190,6 +192,7 @@ export function useTodayView() {
   );
 
   return {
+    api,
     apiMode,
     setApiMode,
     resolvedMode,

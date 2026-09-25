@@ -26,7 +26,7 @@ import type {
   ParentTodayResponse,
   RelationshipDto,
   RevokeDelegationResult,
-  TodaySnapshot,,
+  TodaySnapshot,
   PickupPlanDto,
   PickupPlanChangeRequestDto,
   CreatePlanChangeInput,
