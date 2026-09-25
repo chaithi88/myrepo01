@@ -1,0 +1,45 @@
+TASK-P2-008 re-verify against P2-015 Enhanced seed + claim TTL
+==============================================================
+Date (America/Chicago): 2026-09-25 10:51:09 CDT
+Worktree: /workspace/rideguard-wt-qa-p2008-reverify
+Branch: task/P2-008-qa-reverify-p2015
+Base tip (main): bc46f8940891ed494fb18e8ebf5099a681ea8f44
+P2-015 integrated tip: fe42dcd (Board: P2-015 Enhanced seed integrated; claim TTL regression fixed)
+Stage: simulated
+G1: NOT claimed. M2 Enhanced: NOT claimed complete.
+
+Commands
+--------
+1) npm install
+2) npm run build -w @rideguard/domain
+   npm run build -w @rideguard/device-adapters
+   npm run build -w @rideguard/edge
+   npm run build -w @rideguard/cloud-api
+3) node --import tsx --test tests/acceptance/parent-enhanced/*.test.ts
+4) node --test tests/security/parent-delegate-authz.mjs
+
+Results (post relative-TTL harness align)
+-----------------------------------------
+Parent Enhanced acceptance (tests/acceptance/parent-enhanced/*.test.ts):
+  exit=0  tests=15  pass=15  fail=0  suites=13
+  artifact: parent-enhanced-acceptance.txt
+
+Security model AB-PD-01..08 (tests/security/parent-delegate-authz.mjs):
+  exit=0  tests=8  pass=8  fail=0  suites=8
+  artifact: parent-delegate-authz-security.txt
+
+Combined: 23 pass / 0 fail
+
+Harness changes (QA-owned only)
+-------------------------------
+Aligned Parent Enhanced helpers with P2-015 relative claim/window TTLs:
+- helpers.ts: relativePickupWindow(now-1h..now+7d); restoreJordanSeedWindow();
+  insertDelegationWithPresentation defaults use relative windows (not SEED_SCHOOL_DATE T14..T23 UTC).
+- t17-t23-protocol.test.ts / priority-negatives.test.ts: removed hardcoded 2026-09-17
+  window restores; use restoreJordanSeedWindow().
+
+T24–T29 / browser E2E: not-run (out of scope; unchanged).
+
+Honest readiness
+----------------
+simulated only. No G1. No live-school / production claim.
