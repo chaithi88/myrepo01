@@ -10,18 +10,13 @@ import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import { sha256 } from '../src/util/hash.js';
 import type { FastifyInstance } from 'fastify';
+import { authHeaders } from './helpers/authHeaders.js';
 
 let db: DbClient;
 let app: FastifyInstance;
 
 function staffHeaders(actorId: string, schoolId: string, idem?: string) {
-  const h: Record<string, string> = {
-    authorization: `Bearer ${actorId}`,
-    'x-school-id': schoolId,
-    'content-type': 'application/json',
-  };
-  if (idem) h['idempotency-key'] = idem;
-  return h;
+  return authHeaders(actorId, schoolId, idem);
 }
 
 before(async () => {

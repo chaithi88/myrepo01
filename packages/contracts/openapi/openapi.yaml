@@ -909,10 +909,13 @@ components:
     bearerAuth:
       type: http
       scheme: bearer
-      bearerFormat: synthetic-app-user-id
+      bearerFormat: synthetic-HS256-JWT
       description: |
-        LOCAL DEMO ONLY (SEC-003). Authorization Bearer value is app_user.id.
-        Not JWT/OIDC. Production IdP is out of scope for this workspace.
+        LOCAL DEMO ONLY (TASK-P2-018 / SEC-003 hardening). Default AUTH_MODE=signed-synthetic:
+        Bearer is a compact HS256 JWT (sub=app_user.id, aud, exp) signed with
+        SYNTHETIC_AUTH_HMAC_SECRET — not raw user id; not production OIDC (ADR-006 proposed).
+        Mint: npm run mint-token -w @rideguard/cloud-api -- --sub <app_user_id>.
+        Does not close SEC-003 for networked/pilot.
   parameters:
     IdempotencyKey:
       name: Idempotency-Key

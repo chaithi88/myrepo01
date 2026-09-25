@@ -39,11 +39,11 @@ P2-007: added **SEC-012..SEC-016** (parent/delegate). **SEC-002 closed** 2026-09
 | Field | Value |
 |-------|-------|
 | Severity | **high** (for any non-local networked deployment) |
-| Reproduction | `Authorization: Bearer <app_user.id>` accepted; no OIDC/MFA (ADR-006 proposed only). |
-| Impact | Trivial impersonation if API exposed beyond trusted local demo. |
-| Owner | RG Backend / RG DevOps |
-| Remediation evidence | OIDC integration; MFA for privileged staff; token audience/expiry |
-| Status | **open — acceptable only for labeled local synthetic**; **blocks** networked/pilot evidence |
+| Reproduction | Was: raw `Authorization: Bearer <app_user.id>` accepted. Local hardening (TASK-P2-018): default `AUTH_MODE=signed-synthetic` requires HS256 JWT (`sub`/`aud`/`exp`); raw user-id rejected. Still no OIDC/MFA (ADR-006 proposed only). |
+| Impact | Trivial impersonation if API exposed beyond trusted local demo (shared demo HMAC / no IdP). |
+| Owner | RG Backend / RG DevOps; close ownership RG Security + residual policy |
+| Remediation evidence | Local: signed synthetic tokens + mint CLI (P2-018). Residual for close: real IdP/OIDC (ADR-006), MFA for privileged staff, networked audience policy — **not** claimed by P2-018. |
+| Status | **open — acceptable only for labeled local synthetic** (signed-synthetic local OK; **blocks** networked/pilot evidence). P2-018 does **not** close. |
 
 ## SEC-004 — Physical signal actuation / commissioning incomplete
 

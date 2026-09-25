@@ -1,6 +1,7 @@
 import type { FastifyRequest } from 'fastify';
 import type { DbClient } from '../db/client.js';
 import { ApiError } from '../util/errors.js';
+import { getAuthMode, resolveBearerSubject } from './syntheticToken.js';
 
 export interface ActorContext {
   actorId: string;
@@ -11,8 +12,16 @@ export interface ActorContext {
 }
 
 /**
- * Local synthetic auth: Authorization Bearer = app_user id.
+ * Local synthetic auth (TASK-P2-018 / SEC-003 hardening).
+ *
+ * Default AUTH_MODE=signed-synthetic: Authorization Bearer must be an HS256
+ * compact JWT (sub=app_user.id, aud, exp) signed with SYNTHETIC_AUTH_HMAC_SECRET.
+ * Raw user-id Bearer is rejected (UNSIGNED_TOKEN_REJECTED).
+ *
+ * AUTH_MODE=legacy-user-id: emergency local debug only — accepts raw app_user.id.
+ *
  * School scope REQUIRED via X-School-Id (never inferred from body alone for mutations).
+ * Not production OIDC (ADR-006 remains proposed). Does not close SEC-003 for networked/pilot.
  */
 export async function resolveActor(
   db: DbClient, req: FastifyRequest): Promise<ActorContext>  {
@@ -20,10 +29,12 @@ export async function resolveActor(
   if (!auth?.startsWith('Bearer ')) {
     throw new ApiError(401, 'UNAUTHENTICATED', 'Authorization Bearer token required');
   }
-  const actorId = auth.slice('Bearer '.length).trim();
-  if (!actorId) {
+  const rawBearer = auth.slice('Bearer '.length).trim();
+  if (!rawBearer) {
     throw new ApiError(401, 'UNAUTHENTICATED', 'Empty bearer token');
   }
+
+  const actorId = resolveBearerSubject(rawBearer);
 
   const schoolIdHeader = req.headers['x-school-id'];
   const schoolId = Array.isArray(schoolIdHeader) ? schoolIdHeader[0] : schoolIdHeader;
@@ -64,6 +75,11 @@ export async function resolveActor(
     roles: parseRoles(membership.roles_json),
     displayName: String(user.display_name),
   };
+}
+
+/** Exported for logging / diagnostics — current auth mode label. */
+export function describeAuthMode(): string {
+  return getAuthMode();
 }
 
 function parseRoles(raw: unknown): string[]  {

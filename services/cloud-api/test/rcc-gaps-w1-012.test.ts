@@ -5,13 +5,14 @@ import { seedSyntheticFixture } from '../src/db/seed.js';
 import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import type { FastifyInstance } from 'fastify';
+import { authHeaders, mintTestToken } from './helpers/authHeaders.js';
 
 let db: DbClient;
 let app: FastifyInstance;
 
 function headers(actorId: string, schoolId: string, idem?: string, extra?: Record<string, string>) {
   const h: Record<string, string> = {
-    authorization: `Bearer ${actorId}`,
+    authorization: `Bearer ${mintTestToken(actorId)}`,
     'x-school-id': schoolId,
     'content-type': 'application/json',
     ...extra,

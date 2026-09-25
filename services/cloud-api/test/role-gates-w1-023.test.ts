@@ -10,18 +10,13 @@ import { seedSyntheticFixture } from '../src/db/seed.js';
 import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import type { FastifyInstance } from 'fastify';
+import { authHeaders } from './helpers/authHeaders.js';
 
 let db: DbClient;
 let app: FastifyInstance;
 
 function headers(actorId: string, schoolId: string, idem?: string) {
-  const h: Record<string, string> = {
-    authorization: `Bearer ${actorId}`,
-    'x-school-id': schoolId,
-    'content-type': 'application/json',
-  };
-  if (idem) h['idempotency-key'] = idem;
-  return h;
+  return authHeaders(actorId, schoolId, idem);
 }
 
 async function inject(
