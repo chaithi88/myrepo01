@@ -5,9 +5,9 @@
 **Reviewer:** RG Security  
 **Rule:** Do **not** downgrade high severity without remediation evidence. Unresolved high-impact authorization / isolation / physical-control defects **block** release evidence language.
 
-Severity counts (open): **critical 0 · high 1 · medium 1 · low 2 · info 1**  
-Closed since W1-020: **SEC-001** (role gates — W1-023), **SEC-007** (vitest — W1-024), **SEC-006** (next/postcss — W1-025), **SEC-002** (QR reserve→commit→consume — P2-004 / RG-011 Security re-check), **SEC-014** (claim/presentation abuse controls — P2-012 Security re-check), **SEC-012** (relationship isolation — P2-014 Security re-check), **SEC-013** (invitation/linking — P2-014 Security re-check), **SEC-005** (synthetic CSV import controls — P2-017 Security re-check), **SEC-003** (signed synthetic auth — P2-018 Security re-check), **SEC-015** / **SEC-016** (Parent privacy + session — P2-020c Security re-check)  
-P2-007: added **SEC-012..SEC-016** (parent/delegate). **SEC-002 closed** 2026-09-17; **SEC-014 closed** 2026-09-17; **SEC-012 / SEC-013 closed** 2026-09-25 on independent Security re-check of integrated P2-014; **SEC-005 closed** 2026-09-25 on independent Security re-check of integrated P2-017; **SEC-003 closed** 2026-09-25 on independent Security re-check of integrated P2-018 (local raw-Bearer finding; networked/OIDC residual explicit); **SEC-015 / SEC-016 closed** 2026-09-25 on independent Security re-check of integrated P2-020. SEC-008 remains open pending P2-021b Security re-check (subscription slice).
+Severity counts (open): **critical 0 · high 1 · medium 0 · low 2 · info 1**  
+Closed since W1-020: **SEC-001** (role gates — W1-023), **SEC-007** (vitest — W1-024), **SEC-006** (next/postcss — W1-025), **SEC-002** (QR reserve→commit→consume — P2-004 / RG-011 Security re-check), **SEC-014** (claim/presentation abuse controls — P2-012 Security re-check), **SEC-012** (relationship isolation — P2-014 Security re-check), **SEC-013** (invitation/linking — P2-014 Security re-check), **SEC-005** (synthetic CSV import controls — P2-017 Security re-check), **SEC-003** (signed synthetic auth — P2-018 Security re-check), **SEC-015** / **SEC-016** (Parent privacy + session — P2-020c Security re-check), **SEC-008** (SSE/snapshot live-read roles — P2-021b Security re-check; export/async residual deferred)  
+P2-007: added **SEC-012..SEC-016** (parent/delegate). **SEC-002 closed** 2026-09-17; **SEC-014 closed** 2026-09-17; **SEC-012 / SEC-013 closed** 2026-09-25 on independent Security re-check of integrated P2-014; **SEC-005 closed** 2026-09-25 on independent Security re-check of integrated P2-017; **SEC-003 closed** 2026-09-25 on independent Security re-check of integrated P2-018 (local raw-Bearer finding; networked/OIDC residual explicit); **SEC-015 / SEC-016 closed** 2026-09-25 on independent Security re-check of integrated P2-020; **SEC-008 closed** 2026-09-25 on independent Security re-check of integrated P2-021b (SSE/snapshot slice; export/async absent residual).
 
 ---
 
@@ -20,7 +20,7 @@ P2-007: added **SEC-012..SEC-016** (parent/delegate). **SEC-002 closed** 2026-09
 | Impact | Was: Role escalation — classroom-equivalent membership could invoke pickup/RCC/Enhanced verifier operations (**authorization confused with authentication+tenancy**). |
 | Owner | RG Backend (remediation TASK-W1-023); independent re-check RG Security |
 | Remediation evidence | Independent Security re-check 2026-09-17 on `task/W1-023-security-sec001-recheck` against integrated tip `719bef4` / merge `895dd0f` / impl `f294a9c`: `requireRole` after `resolveActor` on all session/visit/batch/dismissal/verification mutations; role sets aligned to access-matrix; independent `npm test` → domain 20 + device-adapters 19 + cloud-api 43 (9 ROLE_DENIED cases) pass; cloud-api typecheck PASS. Artifacts: `docs/security/evidence/w1-023-recheck/`, `evidence/test-runs/2026-09-17-w1-023-security-recheck/`, handoff `evidence/handoffs/TASK-W1-023-security-recheck.md` |
-| Status | **closed** — per-route role gates on cited mutation classes evidenced on synthetic fixture. Residual: observation ingest still membership-only (device_adapter unused); SSE/export/jobs → SEC-008; Bearer raw-id was SEC-003 (**closed** P2-018 Security re-check; networked residual). **Not** G1/live-school |; Bearer raw-id was SEC-003 (**closed** P2-018 Security re-check; networked residual). **Not** G1/live-school |
+| Status | **closed** — per-route role gates on cited mutation classes evidenced on synthetic fixture. Residual: observation ingest still membership-only (device_adapter unused); SSE/snapshot live-read → SEC-008 (**closed** P2-021b Security re-check; export/async residual deferred); Bearer raw-id was SEC-003 (**closed** P2-018 Security re-check; networked residual). **Not** G1/live-school |
 
 ## SEC-002 — QR reservation → cloud commit → releaseCommitId protocol unimplemented — CLOSED
 
@@ -89,16 +89,16 @@ P2-007: added **SEC-012..SEC-016** (parent/delegate). **SEC-002 closed** 2026-09
 | Remediation evidence | Independent Security re-check 2026-09-17 on `task/W1-024-vitest-upgrade` @ `ff1b56f` (impl `9de5036`): lockfile `vitest`/`@vitest/mocker` **4.1.11**; `npm audit --package-lock-only` — neither package in vulnerability set. Artifacts: `docs/security/evidence/w1-024-recheck/`, `evidence/test-runs/2026-09-17-w1-024-security-recheck/`, RCC handoff `evidence/handoffs/TASK-W1-024.md` |
 | Status | **closed** — RCC vitest path clear (W1-024). SEC-006 teacher-web next/postcss closed separately in W1-025 |
 
-## SEC-008 — Websocket / export / job scope not evidenced
+## SEC-008 — Websocket / export / job scope not evidenced — CLOSED (subscription slice)
 
 | Field | Value |
 |-------|-------|
-| Severity | **medium** (not downgraded) |
-| Reproduction | Specs require scope on subscriptions/jobs/exports. P2-021a inventory at tip `7a5b3e2`: SSE exists school-scoped but **without** `requireRole` (guardian opens schoolwide live aggregate); WebSocket/export/async-workers **absent**; import HTTP jobs role+school scoped (SEC-005). |
-| Impact | Cross-school leak via non-HTTP surfaces; **plus** over-scope live session data to non-staff members on SSE/snapshot |
-| Owner | RG Backend / RG Analytics |
-| Remediation evidence | P2-021a Security scope review 2026-09-25 on `task/P2-021a-sec008-scope` @ tip `7a5b3e2`: inventory + focused SSE suite 4/4 + guardian SSE probe. Artifacts: `docs/security/evidence/p2-021a-sec008/`, `evidence/test-runs/2026-09-25-p2-021a-sec008/`, handoff `evidence/handoffs/TASK-P2-021a.md` |
-| Status | **open — KEEP OPEN** after P2-021a. Backend TASK-P2-021b (SSE/snapshot `LIVE_SESSION_READ_ROLES` gate) implemented locally — **awaiting Security re-check** before any subscription-slice close. TASK-P2-021c/d (export/async workers when built) deferred. SEC-004/015/016 untouched. **Not** G1; does **not** close SEC-008 |
+| Severity | Was **medium**. **Not downgraded** while open; closed on remediation evidence for SSE/snapshot live-read role gap |
+| Reproduction | Was: Specs require scope on subscriptions/jobs/exports. P2-021a inventory: SSE school-scoped but **without** `requireRole` (guardian opened schoolwide live aggregate); WebSocket/export/async-workers **absent**. |
+| Impact | Was: Over-scope live session data to non-staff members on SSE/snapshot; plus potential cross-school leak via non-HTTP surfaces when those exist |
+| Owner | RG Backend / RG Analytics; independent re-check RG Security |
+| Remediation evidence | Independent Security re-check 2026-09-25 on `task/P2-020c-sec015-016-recheck` against tip `633eaff` (prior audit base `f759b71`; delta P2-024 RCC UI label-parity only; merge `a61966d` P2-021b ancestor): `LIVE_SESSION_READ_ROLES` + route/service `requireRole` on `GET …/events` + `GET …/snapshot`; guardian → 403 `ROLE_DENIED`; staff 200; cross-school 404; focused SSE roles **6/6** + W1-017 **4/4**; npm test domain 24 + device-adapters 19 + cloud-api 129; absence inventory WS/export/outbox **0 hits**. Artifacts: `docs/security/evidence/p2-021b-sec008-recheck/`, `evidence/test-runs/2026-09-25-p2-021b-security-recheck/`, handoff `evidence/handoffs/TASK-P2-021b-security-recheck.md` |
+| Status | **closed** — SSE/snapshot staff live-read gates evidenced on synthetic fixture. **Accepted residual / deferred:** export APIs (P2-021c) and async workers (P2-021d) when built (still absent); future WebSocket must match school+role rules. **SEC-004** untouched. **Not** G1/live-school/production |
 
 ## SEC-009 — Audit trail not independently tamper-evident
 
