@@ -2,7 +2,7 @@
 
 Task ID and requirement IDs: **TASK-P2-020a** (Stream A Backend) — Parent pickup-plan + delegation status/expiry APIs for integrated Parent demo
 Author and reviewer: RG Backend (implementer); reviewers: RG Parent (P2-020 UI), RG Coordinator, RG Architect (additive OpenAPI only)
-Repository branch and commit: `task/P2-020a-backend-parent-apis` — implementation = `git rev-parse HEAD` on this branch after commit; parent main tip `7a5b3e2b14792c15099427d0f3c5aaaa93eba579`
+Repository branch and commit: `task/P2-020a-backend-parent-apis` — implementation `0cc9149d18aeb740a9f0a8f8ee8ce0bf6bc36535` (docs stamp may follow); parent main tip `7a5b3e2b14792c15099427d0f3c5aaaa93eba579`
 Worktree: `/workspace/rideguard-wt-backend-p2020a` (local only; no remotes/push)
 Specification and contract revisions read: `services/cloud-api/README.md` parent sections; `guardianService.ts` / `delegationService.ts` / `claimPresentationService.ts`; `routes/register.ts`; seed/ids; tests P2-002/004/010/015; OpenAPI parent/delegation paths; `docs/design/screens/parent-pickup-plan-change.md`; domain `authorization.ts` states
 
