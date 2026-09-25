@@ -1,6 +1,6 @@
 # Daily engineering status
 
-Date and repository revision: **2026-09-25 CT** — local `/workspace/rideguard` main includes P2-021 QA gate merge `18ab881` (named gate tip `30aa595`; board stamp follows). **No remotes** (D02 stay local).
+Date and repository revision: **2026-09-25 CT** — local `/workspace/rideguard` tip `243cc5887d942515972857e2be8ba785f3015ad3` (P2-021 QA gate merge `18ab881`; board stamp). **No remotes** (D02 stay local).
 
 Current milestone: **M1 Standard** (G1 not claimed) + **M2 ParentView / Enhanced** — **P2-020 / P2-021 / P2-022 integrated demo wave** active. Not production-ready. **G1 not claimed.**
 
