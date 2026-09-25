@@ -5,6 +5,7 @@ import type {
   TodayChildCard,
   TodaySnapshot,
 } from './types';
+import { parentViewDismissalLabel, suggestsEnhancedMode } from '../lib/dismissalLabels';
 
 function mapMethod(raw: string | null): PickupMethod {
   if (!raw) return 'none';
@@ -37,6 +38,7 @@ export function mapParentTodayToSnapshot(
   const children: TodayChildCard[] = dto.children.map((c) => {
     const method = mapMethod(c.pickupMethod);
     const hasPlan = Boolean(c.pickupMethod);
+    const dismissalState = c.dismissalState ?? null;
     return {
       studentId: c.studentId,
       displayName: c.displayName,
@@ -45,6 +47,8 @@ export function mapParentTodayToSnapshot(
       broadStatus: mapBroad(c.broadStatus, hasPlan),
       planChangeStatus: 'none',
       permissions: c.permissions,
+      dismissalState,
+      dismissalLabel: parentViewDismissalLabel(dismissalState),
       delegationChip:
         c.relationshipStatus === 'pending-school-approval' ? 'pending-school-approval' : null,
     };
@@ -53,14 +57,23 @@ export function mapParentTodayToSnapshot(
   const active = children.filter((c) => c.relationshipStatus === 'active');
   const pendingOnly = children.length > 0 && active.length === 0;
   const emptyDay =
-    active.length > 0 && active.every((c) => c.broadStatus === 'no_plan' || !c.pickupMethod || c.pickupMethod === 'none');
+    active.length > 0 &&
+    active.every(
+      (c) => c.broadStatus === 'no_plan' || !c.pickupMethod || c.pickupMethod === 'none',
+    );
+
+  const operatingMode =
+    opts?.operatingMode ??
+    (children.some((c) => suggestsEnhancedMode(c.dismissalState))
+      ? 'ENHANCED_SECURITY'
+      : 'STANDARD');
 
   return {
     schoolId: dto.schoolId,
     schoolName: dto.schoolName,
     schoolDate: dto.schoolDate,
     timezone: dto.timezone,
-    operatingMode: opts?.operatingMode ?? 'STANDARD',
+    operatingMode,
     guardianDisplayName: dto.guardian.displayName,
     etag: `parent-today-${dto.generatedAt}`,
     generatedAt: dto.generatedAt,

@@ -101,6 +101,10 @@ export interface TodayChildCard {
   carpoolChip?: string | null;
   selfReportPending?: boolean;
   permissions?: string[];
+  /** Raw domain dismissal state from GET /v1/parent/today (Enhanced path). */
+  dismissalState?: string | null;
+  /** ParentView label — Ready for pickup / Release authorized / Handed over. */
+  dismissalLabel?: string | null;
 }
 
 export interface TodaySnapshot {
@@ -133,6 +137,176 @@ export interface GuardianApiConfig {
   bearerToken?: string | null;
 }
 
+export type DelegationState =
+  | 'proposed'
+  | 'pending_guardian_approval'
+  | 'pending_school_approval'
+  | 'active'
+  | 'revoked'
+  | 'expired'
+  | 'consumed';
+
+export type ParentDelegationStatus =
+  | 'pending'
+  | 'failed'
+  | 'expired'
+  | 'revoked'
+  | 'completed';
+
+export interface DelegationDto {
+  delegationId: string;
+  studentId: string;
+  schoolId: string;
+  tenantId?: string;
+  schoolDate: string;
+  windowStart: string;
+  windowEnd: string;
+  delegateName: string;
+  /** Protocol-authoritative domain state (OpenAPI DelegationState). */
+  state: DelegationState | string;
+  /**
+   * Parent chip vocabulary from P2-020a.
+   * Note: Backend maps both `active` and `consumed` → `completed`;
+   * UI must use `state` to show Active vs Completed (consumed).
+   */
+  parentStatus?: ParentDelegationStatus | string;
+  authorizationRevision: number;
+  version: number;
+  createdAt: string;
+  consumptionReleaseCommitId?: string | null;
+  /** Create-only plaintext claim for delegate-web deep link (hash stored server-side). */
+  claimToken?: string | null;
+  claimExpiresAt?: string | null;
+  /** @deprecated prefer claimToken — kept for seeded Jordan attach */
+  demoClaimToken?: string | null;
+  expiresAt?: string | null;
+}
+
+export interface CreateDelegationInput {
+  studentId: string;
+  schoolDate: string;
+  windowStart: string;
+  windowEnd: string;
+  delegateName: string;
+  delegateContact: string;
+  consentAcknowledged: boolean;
+}
+
+export interface RevokeDelegationResult {
+  delegationId: string;
+  revocationStatus: 'confirmed' | 'already_committed' | string;
+  alreadyCommittedRelease: boolean;
+  releaseCommitId: string | null;
+  staffAlertRecommended: boolean;
+  version: number;
+  parentStatus?: ParentDelegationStatus | string;
+}
+
+export type InvitationState =
+  | 'proposed'
+  | 'pending_guardian_approval'
+  | 'pending_school_approval'
+  | 'accepted'
+  | 'approved'
+  | 'denied'
+  | 'expired'
+  | 'revoked'
+  | string;
+
+export interface InvitationDto {
+  invitationId: string;
+  schoolId: string;
+  studentId: string;
+  studentDisplayName?: string;
+  guardianUserId?: string;
+  state: InvitationState;
+  version?: number;
+  familyId?: string | null;
+  createdAt?: string;
+  expiresAt?: string | null;
+}
+
+export interface AcceptInvitationResult {
+  invitationId?: string;
+  state?: string;
+  /** SEC-013: accept does not grant student operational access until school approval. */
+  accessGranted?: boolean;
+  [key: string]: unknown;
+}
+
+/** Scaffold only — Backend P2-020a has no pickup-plan change route on tip. */
+export type PlanChangeRequestStatus =
+  | 'draft'
+  | 'submitted'
+  | 'applied'
+  | 'in_school_review'
+  | 'approved'
+  | 'rejected'
+  | 'cancelled'
+  | 'blocked_missing_api';
+
+export interface PlanChangeScaffold {
+  studentId: string;
+  currentMethod: string | null;
+  requestedMethod: string;
+  schoolDate: string;
+  cutoffLocalTime: string;
+  withinCutoff: boolean;
+  status: PlanChangeRequestStatus;
+  note: string;
+}
+
+
+/** P2-020a pickup-plan read model (GET /v1/pickup-plans*). */
+export interface PickupPlanDto {
+  planId: string;
+  studentId: string;
+  schoolId: string;
+  planDate: string;
+  method: string;
+  windowStart: string | null;
+  windowEnd: string | null;
+  version: number;
+}
+
+export type PlanChangeDisposition =
+  | 'applied'
+  | 'pending_school_review'
+  | 'approved'
+  | 'rejected'
+  | 'cancelled';
+
+export type PlanCutoffClass = 'within-cutoff' | 'cutoff-passed-school-review' | string;
+
+export interface PickupPlanChangeRequestDto {
+  changeRequestId: string;
+  studentId: string;
+  schoolId: string;
+  planDate: string;
+  requestedByUserId: string;
+  fromMethod: string | null;
+  toMethod: string;
+  disposition: PlanChangeDisposition | string;
+  cutoffClass: PlanCutoffClass;
+  reason: string | null;
+  decidedByUserId: string | null;
+  decidedAt: string | null;
+  version: number;
+  createdAt: string;
+}
+
+export interface CreatePlanChangeInput {
+  toMethod: 'car' | 'bus' | 'walker' | string;
+  schoolDate?: string;
+  reason?: string;
+}
+
+export interface CreatePlanChangeResult {
+  changeRequest: PickupPlanChangeRequestDto;
+  plan: PickupPlanDto | null;
+  policyNote: string;
+}
+
 export interface GuardianTodayApi {
   readonly mode: 'synthetic' | 'cloud';
   getMe(signal?: AbortSignal): Promise<GuardianMe>;
@@ -141,4 +315,43 @@ export interface GuardianTodayApi {
     opts?: { etag?: string | null; signal?: AbortSignal; schoolDate?: string | null },
   ): Promise<TodaySnapshot | null>;
   getRelationships?(signal?: AbortSignal): Promise<{ relationships: RelationshipDto[] }>;
+  listDelegations?(
+    opts?: { schoolDate?: string; studentId?: string; signal?: AbortSignal },
+  ): Promise<{ delegations: DelegationDto[] }>;
+  createDelegation?(
+    input: CreateDelegationInput,
+    opts?: { signal?: AbortSignal; idempotencyKey?: string },
+  ): Promise<DelegationDto>;
+  revokeDelegation?(
+    delegationId: string,
+    body: { expectedVersion: number; reason: string },
+    opts?: { signal?: AbortSignal; idempotencyKey?: string },
+  ): Promise<RevokeDelegationResult>;
+  listInvitations?(signal?: AbortSignal): Promise<{ invitations: InvitationDto[] }>;
+  acceptInvitation?(
+    token: string,
+    opts?: { signal?: AbortSignal; idempotencyKey?: string },
+  ): Promise<AcceptInvitationResult>;
+  /** Always LINK_REVIEW_REQUIRED on tip (SEC-013) — UX demonstrates denial. */
+  requestSelfLink?(
+    body: { studentId?: string; verifiedPhone?: string; verifiedEmail?: string },
+    opts?: { signal?: AbortSignal },
+  ): Promise<unknown>;
+  listPickupPlans?(
+    opts?: { schoolDate?: string; signal?: AbortSignal },
+  ): Promise<{ plans: PickupPlanDto[] }>;
+  getPickupPlan?(
+    studentId: string,
+    opts?: { schoolDate?: string; signal?: AbortSignal },
+  ): Promise<PickupPlanDto>;
+  listPlanChangeRequests?(
+    studentId: string,
+    opts?: { schoolDate?: string; signal?: AbortSignal },
+  ): Promise<{ changeRequests: PickupPlanChangeRequestDto[] }>;
+  createPlanChangeRequest?(
+    studentId: string,
+    input: CreatePlanChangeInput,
+    opts?: { signal?: AbortSignal; idempotencyKey?: string },
+  ): Promise<CreatePlanChangeResult>;
 }
+
