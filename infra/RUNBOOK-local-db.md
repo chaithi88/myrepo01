@@ -25,6 +25,14 @@ cd infra/pglite && npm run health
 cd infra/pglite && npm run stop
 ```
 
+## TCP Postgres (embedded — preferred on agent box)
+
+See **`infra/RUNBOOK-tcp-startup.md`** and `infra/tcp-postgres/`:
+
+```bash
+cd infra/tcp-postgres && npm install && npm run verify
+```
+
 ## TCP Postgres (optional Docker / external)
 
 ```bash
@@ -40,4 +48,4 @@ psql "$CLOUD_DATABASE_URL" -c 'select count(*) from information_schema.tables wh
 | `data dir missing` | Run `npm run start` first |
 | migrate fails on extension | Expected skip for pgcrypto on PGlite; check sql-prep |
 | health tables=0 | Re-run migrate; wipe with `npm run stop` then verify |
-| want Nest `pg` TCP | Use GHA postgres service or Docker compose — PGlite is in-process |
+| want Nest `pg` TCP | Use `infra/tcp-postgres` (P2-022) on this box; else GHA/Docker |

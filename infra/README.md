@@ -3,7 +3,30 @@
 **Owner:** RG DevOps  
 **Requirement:** RG-004 (local DB / simulation environment)
 
-## Primary path (no Docker, no root): PGlite
+## Primary path for TCP / multi-connection (P2-022): embedded-postgres
+
+Disposable **real TCP PostgreSQL 18.x** via npm `embedded-postgres` under `infra/tcp-postgres/`. No Docker, no root. **Keep evidence separate from PGlite.**
+
+| Plane | Database | Placeholder URL |
+|-------|----------|-----------------|
+| Cloud | `rideguard_cloud` | `postgresql://rideguard:rideguard@127.0.0.1:5432/rideguard_cloud` |
+| Edge  | `rideguard_edge`  | `postgresql://rideguard:rideguard@127.0.0.1:5432/rideguard_edge` |
+
+```bash
+cd infra/tcp-postgres
+npm install
+npm run start          # preserve data (use --reset to wipe)
+npm run migrate
+npm run health
+npm run locking-test   # FOR UPDATE / isolation — TCP only
+npm run verify
+npm run stop           # preserve data
+```
+
+Full procedure (seed, mint-token, cloud-api + edge): **`infra/RUNBOOK-tcp-startup.md`**.
+
+## In-process path (no TCP): PGlite
+
 
 Disposable **Postgres-compatible** databases via [`@electric-sql/pglite`](https://pglite.dev) (WASM Postgres 18.x) under `infra/pglite/`.
 
