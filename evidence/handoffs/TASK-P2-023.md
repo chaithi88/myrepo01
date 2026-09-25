@@ -2,7 +2,7 @@
 
 Task ID and requirement IDs: **TASK-P2-023** — Teacher-web freshness/stale indicators + Jordan Enhanced shared outcome for P2-020 integrated demo wave
 Author and reviewer: RG Teacher (implementer); reviewer: RG Coordinator / Parent P2-020 / RCC P2-024
-Repository branch and commit: `task/P2-023-teacher-freshness-demo` — 6dc8b03; base `5a5f844` (main tip including Backend P2-020a + RCC P2-024)
+Repository branch and commit: `task/P2-023-teacher-freshness-demo` — implementation tip `73b8d887530e7b20d1622de357559d7924c2d3f4`; base `5a5f844df76b6f0fb10eb12111e9982f805ef2bf`
 Specification and contract revisions read: `evidence/handoffs/TASK-W1-017.md`; `apps/rcc/src/lib/freshness.ts` + W1-021 SSE adoption; `evidence/handoffs/TASK-P2-024-rcc.md` / `apps/rcc/src/lib/dismissalOutcome.ts`; `evidence/handoffs/TASK-P2-019-teacher.md`; Jordan seed IDs from P2-015
 
 ## What is implemented
@@ -96,4 +96,5 @@ Evidence: `evidence/test-runs/2026-09-25-p2-023-teacher-freshness-demo/`
 
 ## Tip stamp
 Base: `5a5f844df76b6f0fb10eb12111e9982f805ef2bf`
-Implementation tip: `9f624afb2cd37ae110d37187f1dc57893bf6c5cc`
+Implementation tip: `73b8d887530e7b20d1622de357559d7924c2d3f4`
+(Branch tip = this docs-stamp commit; use `git rev-parse task/P2-023-teacher-freshness-demo`.)
