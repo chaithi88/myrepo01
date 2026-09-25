@@ -9,7 +9,7 @@ info:
     Local auth is synthetic Bearer app_user.id (labeled synthetic; no production OIDC).
     School scope via X-School-Id. PRD-004 forbids bayId/pickupBay/bayAssignment.
     Enhanced reservation→commit→consume paths added (RG-011/P2-004); Security re-check still required to close SEC-002.
-    Public claim resolve + presentation mint/renew (P2-010/SEC-014) additive. Synthetic data only. Not production-ready. Security re-check required to close SEC-014.
+    Public claim resolve + presentation mint/renew (P2-010/SEC-014) additive. Synthetic CSV import (P2-017/SEC-005) additive. Synthetic data only. Not production-ready. Does not close SEC-005. Security re-check required to close SEC-014.
 servers:
   - url: http://localhost:4100/v1
     description: Local edge (operational authority)
@@ -614,6 +614,91 @@ paths:
       responses:
         '403':
           description: LINK_REVIEW_REQUIRED
+  /imports:
+    post:
+      tags: [Integrations]
+      summary: Upload synthetic CSV roster/guardian import (SEC-005)
+      description: |
+        school_admin only. Validates columns (reject privilege/unknown), stores checksum +
+        importer_version, returns preview counts. Relationship/permission diffs require
+        school review on commit — never silent guardianship. Synthetic only. Does not close SEC-005.
+      operationId: createRosterImport
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/SchoolIdHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [csv]
+              additionalProperties: false
+              properties:
+                csv: { type: string, description: Synthetic CSV text }
+                filename: { type: string, nullable: true }
+      responses:
+        '201':
+          description: Import job validated (or rejected with 400 before persistence of validated status)
+        '400':
+          description: IMPORT_PRIVILEGE_COLUMN_REJECTED | IMPORT_UNKNOWN_COLUMN | IMPORT_PERMISSION_INVALID
+        '403':
+          description: ROLE_DENIED
+  /imports/{importId}:
+    get:
+      tags: [Integrations]
+      summary: Get synthetic import job
+      operationId: getRosterImport
+      parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
+        - name: importId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Import job
+        '404':
+          description: IMPORT_NOT_FOUND
+  /imports/{importId}/preview:
+    get:
+      tags: [Integrations]
+      summary: Preview synthetic import counts (live vs roster)
+      description: |
+        Counts creates/updates/conflicts/relationship-permission diffs needing review.
+        Missing rows are NOT deletions (missingRowsAreNotDeletions=true).
+      operationId: previewRosterImport
+      parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
+        - name: importId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Preview counts
+  /imports/{importId}/commit:
+    post:
+      tags: [Integrations]
+      summary: Commit synthetic import (idempotent by checksum+school)
+      description: |
+        Applies student create/update. Relationship/permission changes create
+        guardian_invitation pending_school_approval — does NOT auto-activate guardianship.
+        Idempotent on (school_id, checksum_sha256). Partial import ≠ deletions.
+      operationId: commitRosterImport
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/SchoolIdHeader'
+        - name: importId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Commit result (or idempotent replay)
+        '409':
+          description: IMPORT_NOT_READY | IMPORT_REJECTED
+
   /delegations:
     get:
       operationId: listDelegations

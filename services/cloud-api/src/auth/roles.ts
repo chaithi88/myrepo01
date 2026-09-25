@@ -57,6 +57,17 @@ export const INVITATION_PENDING_LIST_ROLES: readonly string[] = [
   Roles.rccOperator,
 ];
 
+/** Synthetic CSV roster/guardian import create/preview/commit — school_admin only (SEC-005). */
+export const IMPORT_MUTATION_ROLES: readonly string[] = [Roles.schoolAdmin];
+
+/** Import job read / preview — school_admin or RCC (ops visibility). */
+export const IMPORT_READ_ROLES: readonly string[] = [
+  Roles.schoolAdmin,
+  Roles.rccOperator,
+];
+
+
+
 /** QR validate — enhanced_verifier or pickup_staff (validation ≠ consumption). */
 export const QR_VALIDATE_ROLES: readonly string[] = [
   Roles.enhancedVerifier,

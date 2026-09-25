@@ -397,3 +397,46 @@ CREATE TABLE IF NOT EXISTS edge_controller_epoch (
   epoch         INTEGER NOT NULL DEFAULT 1,
   updated_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
+
+-- ========== Synthetic CSV roster/guardian import (P2-017 / SEC-005) ==========
+CREATE TABLE IF NOT EXISTS import_job (
+  id            TEXT PRIMARY KEY,
+  tenant_id     TEXT NOT NULL REFERENCES tenant(id),
+  school_id     TEXT NOT NULL REFERENCES school(id),
+  created_by_user_id TEXT NOT NULL REFERENCES app_user(id),
+  source_filename TEXT,
+  checksum_sha256 TEXT NOT NULL,
+  importer_version TEXT NOT NULL,
+  status        TEXT NOT NULL CHECK (status IN (
+    'uploaded','validated','rejected','previewed','committed','failed'
+  )),
+  csv_text      TEXT NOT NULL,
+  preview_json  TEXT,
+  commit_result_json TEXT,
+  error_code    TEXT,
+  error_message TEXT,
+  created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  validated_at  TEXT,
+  committed_at  TEXT,
+  version       INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE INDEX IF NOT EXISTS import_job_school_checksum_idx
+  ON import_job (school_id, checksum_sha256);
+
+CREATE UNIQUE INDEX IF NOT EXISTS import_job_committed_checksum_uidx
+  ON import_job (school_id, checksum_sha256)
+  WHERE status = 'committed';
+
+CREATE TABLE IF NOT EXISTS import_row (
+  id            TEXT PRIMARY KEY,
+  import_job_id TEXT NOT NULL REFERENCES import_job(id) ON DELETE CASCADE,
+  row_number    INTEGER NOT NULL,
+  raw_json      TEXT NOT NULL,
+  outcome       TEXT NOT NULL CHECK (outcome IN (
+    'student_create','student_update','relationship_review','noop','conflict','error','skip'
+  )),
+  detail_json   TEXT,
+  invitation_id TEXT REFERENCES guardian_invitation(id),
+  UNIQUE (import_job_id, row_number)
+);
