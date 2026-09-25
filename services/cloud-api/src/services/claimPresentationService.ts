@@ -138,6 +138,17 @@ async function hasActiveReservation(db: DbClient, delegationId: string, now: Dat
   return Boolean(row);
 }
 
+/**
+ * Claim/delegate outcome after lazy-expire may have already run.
+ *
+ * Precedence (P2-021e / P2-020a):
+ * - claim link past `expires_at` → `expired`
+ * - grant `revoked` / `expired` / `consumed` → same key (past `window_end` is
+ *   lazy-expired to grant `expired` before this runs → `expired`, not wrong-window)
+ * - grant still `active` but now outside [window_start, window_end] → `wrong-window`
+ *   (reachable primarily when now < window_start: wrong day / too early)
+ * - active reservation → `already-in-progress`; else `eligible`
+ */
 async function computeOutcome(
   db: DbClient,
   claim: ClaimRow,
@@ -156,6 +167,7 @@ async function computeOutcome(
   const ws = new Date(String(grant.window_start)).getTime();
   const we = new Date(String(grant.window_end)).getTime();
   const t = now.getTime();
+  // After lazy-expire, t > we with state still active is rare (race); treat as wrong-window.
   if (t < ws || t > we) return 'wrong-window';
 
   if (await hasActiveReservation(db, grant.id, now)) {
