@@ -119,9 +119,9 @@ describe('P2-018 signed synthetic auth (SEC-003 local)', () => {
   it('rejects tampered signature', async () => {
     const token = mintTestToken(IDS.userOakRcc);
     const parts = token.split('.');
-    // flip last char of signature
+    // Flip first signature char (last-char a↔b can be base64url-padding-equivalent).
     const sig = parts[2];
-    const flipped = (sig.endsWith('a') ? sig.slice(0, -1) + 'b' : sig.slice(0, -1) + 'a');
+    const flipped = (sig[0] === 'A' ? 'B' : 'A') + sig.slice(1);
     const tampered = `${parts[0]}.${parts[1]}.${flipped}`;
     const res = await app.inject({
       method: 'GET',
