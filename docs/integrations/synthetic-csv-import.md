@@ -1,7 +1,6 @@
 # Synthetic CSV roster / guardian import (P2-017 / SEC-005)
 
-**Synthetic data only.** Not a production SIS connector. Does **not** close SEC-005
-(Security re-check owns close). No G1. SEC-003 Bearer=`app_user.id` unchanged.
+**Synthetic data only.** Not a production SIS connector. **SEC-005 closed** 2026-09-25 on independent Security re-check of integrated P2-017 (see `docs/security/findings/SEC-005.md`). No G1 / live SIS. SEC-003 Bearer=`app_user.id` unchanged.
 
 ## Connector shape
 
@@ -57,6 +56,6 @@
 
 ## Non-claims
 
-- Does **not** close SEC-005.
+- SEC-005 closed on Security re-check (P2-017); this doc remains the synthetic contract.
 - No G1 / live school / real SIS / SMS / vendor.
 - SEC-003 synthetic Bearer unchanged.
