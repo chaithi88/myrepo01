@@ -2,7 +2,7 @@
 
 Task ID and requirement IDs: **TASK-P2-019a** / **SEC-003 client follow-up** — parent-web + delegate-web local demos use minted signed synthetic tokens
 Author and reviewer: RG Parent (implementer); reviewer: RG Coordinator / RG Security (awareness)
-Repository branch and commit: `task/P2-019-parent-signed-token-clients` — tip = `git rev-parse HEAD` on this branch after commit; branch base / merge-base with main at start: **`3c7ce5d1eea2ab0f9c8100e337f7a367eb76dc4a`** (P2-018); rebased onto current main tip at commit time (includes P2-019b teacher + P2-019c RCC)
+Repository branch and commit: `task/P2-019-parent-signed-token-clients` — implementation **`a03024b3945f5ef4d13f102101caca3344cb7934`**; parent tip **`d2fcb94d703018946cac8c860744c1c140f7fdfb`** (branch tip = `git rev-parse HEAD` after stamp commit)
 Worktree (D02 local only): `/workspace/rideguard-wt-parent-p2019`
 Specification and contract revisions read: P2-018 handoff; cloud-api README signed-synthetic section; SEC-003; parent/delegate READMEs; P2-011/P2-012/P2-013 approve-before-mint constraints
 
@@ -65,7 +65,9 @@ CLOUD_API_URL=http://127.0.0.1:4019 node --import tsx apps/delegate-web/test/liv
 
 ## Observed results (2026-09-25 CT)
 
-- Parent tip at verification: see `git rev-parse main` after rebase (P2-018+ teacher/RCC P2-019 already on main)
+- Implementation: `a03024b3945f5ef4d13f102101caca3344cb7934`
+- Parent tip (main): `d2fcb94d703018946cac8c860744c1c140f7fdfb`
+- Branch tip: `git rev-parse HEAD` after stamp commit
 - api-client mint compat vs Node createHmac: **PASS**
 - parent-web typecheck: **PASS**
 - delegate-web typecheck: **PASS**
