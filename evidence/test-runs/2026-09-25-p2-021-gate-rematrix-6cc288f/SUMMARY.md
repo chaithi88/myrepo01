@@ -10,6 +10,7 @@ Branch: `task/P2-021-integrated-qa`
 |-------|-------|
 | **Named gate tip** | **`6cc288f`** (`6cc288f11e0b34d471963f32805a771573a49565`) |
 | Suite-run HEAD (pre-evidence commit) | `6cc288f` |
+| Evidence commit HEAD | `dd395b2` (`dd395b2d0acb3a107490c76b3130eb22c5db8cde`) |
 | Subject | `Board: record P2-021e focused re-run evidence` |
 | Product note | Docs/evidence-only delta vs ancestor; product tree same as prior integrated tip |
 
