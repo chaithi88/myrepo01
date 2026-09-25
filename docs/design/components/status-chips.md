@@ -123,6 +123,21 @@ Do not invent product states beyond these names.
 
 Empty-day and no-linked-children are **page states**, not chips (see [parentview-today.md](../screens/parentview-today.md)).
 
+### E2. Parent lifecycle shorthand (TASK-P2-020b)
+
+Display shorthand for Parent create/track UI. **Not** a new OpenAPI enum — map to existing keys (see [parent-delegation-lifecycle.md](../screens/parent-delegation-lifecycle.md)).
+
+| Shorthand | Maps to | Label guidance | Notes |
+|-----------|---------|----------------|-------|
+| `pending` | `proposed` / `pending_guardian_approval` / `pending_school_approval`; SMS `queued`; `revocation-pending` | Prefer specific copy (“School approval needed”, “Message queued”, “Revocation pending”) over bare “Pending” | Never collapse authz + SMS + revoke into one chip |
+| `failed` | Create/mutate error; eligibility deny; SMS `failed` | “Couldn’t create” / “Not eligible” / “Message failed” | **Not** an authz state; ≠ revoked/expired |
+| `expired` | `expired` | Pass/grant expired | Align staff + delegate |
+| `revoked` | `revoked` (+ confirmed revoke) | Authorization revoked / Pass revoked | Pending revoke uses `revocation-pending` until confirmed |
+| `completed` | `consumed` | Completed / Used | Keep API key `consumed`; do not confuse with Today broad pickup `completed` |
+| `active` | `active` | Active | Mid-lifecycle; not completed |
+
+
+
 ### F. Mode (exactly two)
 
 | Key | Label | Tokens | Icon |
@@ -187,6 +202,7 @@ Chips inherit the parent screen’s six states. Additional rules:
 **Don’t**
 
 - Don’t invent chip keys (`approved-driver`, `bay-ready`, GPS-proves-identity, etc.).
+- Don’t invent Parent shorthand enums in the API — map `pending`/`failed`/`completed` per family E2 / [parent-delegation-lifecycle.md](../screens/parent-delegation-lifecycle.md).
 - Don’t use color-only dots.
 - Don’t show Enhanced authz chips as required in Standard Mode.
 - Don’t put student names in chip labels on public/unauthenticated surfaces.

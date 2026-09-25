@@ -4,7 +4,7 @@
 **Specs:** `09_ParentView_and_Delegate_Web.md` (Daily plan and status), `01_Product_Requirements.md` (PRD-006/009/010), `03` authz concepts as referenced by Today  
 **Modes:** School session may be **Standard** or **Enhanced Security** (server-pinned). ParentView does **not** switch mode. Enhanced may add copy that delegation/driver rules still apply after a method change — never invent a third mode.  
 **Roles:** **Parent / guardian** for **authorized children only** — **not** a mode. Temporary delegate cannot change plans (delegate uses [delegate-qr.md](./delegate-qr.md)).  
-**Related:** [parentview-today.md](./parentview-today.md) (cutoff / school-review chips on Today must match this matrix); [parent-create-delegation.md](./parent-create-delegation.md) when method involves delegated pickup.  
+**Related:** [parentview-today.md](./parentview-today.md) (cutoff / school-review chips on Today must match this matrix); [parent-pickup-plan-view.md](./parent-pickup-plan-view.md) (P2-020b view gap-fill); [parent-create-delegation.md](./parent-create-delegation.md) when method involves delegated pickup.  
 **Data:** Synthetic / fictional only. No schoolwide queue, other families’ vehicles, or precise indoor movement theater.
 
 ## Modes ≠ roles (do not conflate)
@@ -166,6 +166,8 @@ Parent plan-change **domain status** vocabulary (align with W1-005 Today — do 
 ---
 
 ## Developer handoff notes
+
+- **P2-020b:** Read-only / status **view** states (V1–V12) live in [parent-pickup-plan-view.md](./parent-pickup-plan-view.md) — implement view + change, not change-only.
 
 - Acceptance: within-cutoff apply, outside-cutoff school review, stale after school decision, offline pending, multi-school wrong-school deny, sibling independence.  
 - Today summary chips must not contradict this matrix.  
