@@ -1,45 +1,119 @@
 /**
- * Teacher Enhanced verify / handoff vs physical distinction smoke.
- * Requires teacher-web on :3002. Prefer localhost (Next 16 blocks 127.0.0.1 HMR by default).
- * Selectors: main.app-shell; post-hydration buttons/headings (no stable root testid on tip).
- * Enhanced journey blocked until Coordinator-named Teacher tip + E2E_TEACHER_ENHANCED=1.
+ * Teacher Enhanced verify / handoff vs physical distinction smoke (TASK-P2-021).
+ *
+ * Requires teacher-web on :3002 (+ cloud-api with Enhanced seed for full journey).
+ * Prefer localhost (Next 16 blocks 127.0.0.1 HMR by default).
+ *
+ * Selectors (stable roles / copy — see evidence SELECTORS.md):
+ *   main.app-shell
+ *   button "Oak Enhanced Verifier" | "Oak RCC Operator / Pickup Staff"
+ *   role=status "Enhanced Security Mode" (ModeBadge)
+ *   region "Enhanced verifier panel"
+ *   button "Validate QR (does not consume)"
+ *   button "Continue to physical handoff confirm…"
+ *   button /Authorize + confirm handoff|Confirm physical handoff/
+ *   dialog heading "Confirm physical handoff"
+ *   copy "Physical handoff is separate from consume"
+ *
+ * Default: Enhanced journey skipped unless E2E_TEACHER_ENHANCED=1.
+ * Shell smoke still runs when teacher-web is up (no flag).
+ * Synthetic only. G1 not claimed.
  */
 import { test, expect } from '@playwright/test';
-
-const TEACHER_URL = process.env.E2E_TEACHER_URL ?? 'http://localhost:3002';
-
-async function reachable(url: string): Promise<boolean> {
-  try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(3000) });
-    return res.status > 0;
-  } catch {
-    return false;
-  }
-}
+import {
+  TEACHER_URL,
+  TEACHER_SELECTORS,
+  reachable,
+  waitForTeacherShell,
+  selectSyntheticActor,
+  selectEnhancedSession,
+  openPickupWorkspace,
+} from '../helpers/teacher';
 
 test.describe('Teacher Enhanced smoke', () => {
   test.beforeEach(async () => {
     test.skip(
       !(await reachable(TEACHER_URL)),
-      `teacher-web not reachable at ${TEACHER_URL} — not-run until local synthetic apps up / Teacher tip`,
+      `teacher-web not reachable at ${TEACHER_URL} — not-run until local synthetic apps up`,
     );
   });
 
   test('Teacher sign-in shell loads', async ({ page }) => {
-    await page.goto(TEACHER_URL, { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('main.app-shell')).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText('Loading…')).toBeHidden({ timeout: 30_000 });
+    await waitForTeacherShell(page);
     await expect(
       page.getByRole('button').or(page.getByRole('heading')).first(),
     ).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('heading', { name: /TeacherView sign-in/i })).toBeVisible();
   });
 
   test('Enhanced verify vs physical distinction UI', async ({ page }) => {
     test.skip(
       process.env.E2E_TEACHER_ENHANCED !== '1',
-      'blocked: Enhanced verify/handoff vs physical UI journey needs Coordinator-named Teacher/RCC tip + E2E_TEACHER_ENHANCED=1',
+      'blocked: set E2E_TEACHER_ENHANCED=1 with teacher-web+API (fresh sqlite seed incl. sessionOakEnhanced); electronic validate/consume distinct from physical handoff',
     );
-    await page.goto(TEACHER_URL);
-    await expect(page.getByText(/physical/i)).toBeVisible();
+
+    // --- Path A: Enhanced verifier — validate tooling, no fake consume/physical merge ---
+    await waitForTeacherShell(page);
+    await selectSyntheticActor(page, TEACHER_SELECTORS.actorEnhancedVerifier);
+    await openPickupWorkspace(page);
+    await selectEnhancedSession(page);
+
+    await expect(page.getByRole('status', { name: TEACHER_SELECTORS.modeBadgeEnhanced })).toBeVisible();
+    await expect(page.getByRole('region', { name: TEACHER_SELECTORS.enhancedPanel })).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.getByRole('heading', { name: TEACHER_SELECTORS.enhancedHeading })).toBeVisible();
+
+    // Electronic auth path controls
+    await expect(page.getByRole('button', { name: TEACHER_SELECTORS.validateQr })).toBeVisible();
+    await expect(page.getByRole('list', { name: TEACHER_SELECTORS.chipsList })).toBeVisible();
+    await expect(page.getByText(/QR validated/i).first()).toBeVisible();
+    await expect(page.getByText(/Physical completed/i).first()).toBeVisible();
+
+    // Copy asserting validate ≠ consume and physical stays separate
+    await expect(
+      page.getByText(TEACHER_SELECTORS.validateNeqConsume).or(page.getByText(TEACHER_SELECTORS.physicalSeparateConfirm)),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: TEACHER_SELECTORS.continuePhysical })).toBeVisible();
+    // Continue-to-physical is disabled until consume — proves separation from validate
+    await expect(page.getByRole('button', { name: TEACHER_SELECTORS.continuePhysical })).toBeDisabled();
+
+    // enhanced_verifier: reserve/commit gated (pickup_staff only) — distinct from validate
+    await expect(
+      page.getByText(/Reserve\/commit require pickup_staff/i),
+    ).toBeVisible();
+
+    // Page-level physical section is separate from Enhanced verifier panel
+    await expect(page.getByRole('heading', { name: TEACHER_SELECTORS.physicalCompletedSection })).toBeVisible();
+
+    // --- Path B: pickup_staff on Enhanced — open Confirm physical handoff dialog ---
+    await page.getByRole('button', { name: /Sign out/i }).click();
+    await waitForTeacherShell(page);
+    await selectSyntheticActor(page, TEACHER_SELECTORS.actorPickupStaff);
+    await openPickupWorkspace(page);
+    await selectEnhancedSession(page);
+
+    await expect(page.getByRole('status', { name: TEACHER_SELECTORS.modeBadgeEnhanced })).toBeVisible();
+    await expect(page.getByRole('region', { name: TEACHER_SELECTORS.enhancedPanel })).toBeVisible();
+    // pickup_staff sees consume controls (distinct from physical confirm)
+    await expect(page.getByRole('button', { name: /Reserve release/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Commit consumption/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: TEACHER_SELECTORS.validateQr })).toBeVisible();
+
+    const handoffBtn = page.getByRole('button', { name: TEACHER_SELECTORS.authorizeHandoff }).first();
+    await expect(handoffBtn).toBeVisible({ timeout: 15_000 });
+    await handoffBtn.click();
+
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible({ timeout: 10_000 });
+    await expect(dialog.getByRole('heading', { name: TEACHER_SELECTORS.dialogTitle })).toBeVisible();
+    // Mode line + Enhanced banner both mention the mode label — assert exact Mode strong + separation copy
+    await expect(dialog.locator('strong', { hasText: 'Enhanced Security Mode' })).toBeVisible();
+    await expect(dialog.getByText(TEACHER_SELECTORS.separateFromConsume)).toBeVisible();
+    await expect(dialog.getByRole('button', { name: /Confirm handoff/i })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: /Cancel/i })).toBeVisible();
+    // Dismiss without committing — smoke only asserts UI distinction
+    await dialog.getByRole('button', { name: /Cancel/i }).click();
+    await expect(dialog).toBeHidden({ timeout: 10_000 });
   });
 });
