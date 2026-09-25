@@ -14,10 +14,10 @@ import {
   ApiClientError,
   authorizeHandoff,
   confirmPhysicalHandoff,
-  listDismissals,
-  listVisits,
   retainDismissal,
 } from '@/lib/api';
+import { FreshnessBanner, VersionConflictBanner } from '@/components/FreshnessBanner';
+import { useLiveBoard } from '@/hooks/useLiveBoard';
 import { isRetainedDismissal } from '@/lib/eligibility';
 import {
   markPendingResolved,
@@ -44,48 +44,37 @@ export default function PickupPage() {
     sessions,
   } = useStaff();
 
-  const [dismissals, setDismissals] = useState<DismissalDto[]>([]);
-  const [visits, setVisits] = useState<VisitDto[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [boardError, setBoardError] = useState<string | null>(null);
+  const online = connection === 'online';
+
+  const {
+    dismissals,
+    visits,
+    setDismissals,
+    loading,
+    boardError,
+    setBoardError,
+    dataStale,
+    liveTransport,
+    generatedAt,
+    lastSyncedAt: boardSyncedAt,
+    refresh,
+    applyDismissal,
+  } = useLiveBoard({
+    actor,
+    sessionId: activeSession?.sessionId,
+    includeVisits: true,
+    online,
+  });
+
   const [cardErrors, setCardErrors] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [versionConflict, setVersionConflict] = useState(false);
   const [confirmFor, setConfirmFor] = useState<DismissalDto | null>(null);
   const [retainFor, setRetainFor] = useState<DismissalDto | null>(null);
   const [enhancedVisitId, setEnhancedVisitId] = useState<string>(SYNTHETIC_IDS.visitOakEnhanced);
   const [enhancedPhysicalDone, setEnhancedPhysicalDone] = useState(false);
   const [enhancedConsumedStudentId, setEnhancedConsumedStudentId] = useState<string | null>(null);
-
-  const online = connection === 'online';
-
-  const refresh = useCallback(async () => {
-    if (!actor || !activeSession) {
-      setDismissals([]);
-      setVisits([]);
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    setBoardError(null);
-    try {
-      const auth = authFromSession(actor);
-      const [dRes, vRes] = await Promise.all([
-        listDismissals(auth, activeSession.sessionId),
-        listVisits(auth, activeSession.sessionId),
-      ]);
-      setDismissals(dRes.dismissals);
-      setVisits(vRes.visits);
-      const enhancedVisit =
-        vRes.visits.find((v) => v.visitId === SYNTHETIC_IDS.visitOakEnhanced) ??
-        vRes.visits[0];
-      if (enhancedVisit) setEnhancedVisitId(enhancedVisit.visitId);
-    } catch (e) {
-      const msg = e instanceof ApiClientError ? `${e.code}: ${e.message}` : 'Failed to load handoff list';
-      setBoardError(msg);
-    } finally {
-      setLoading(false);
-    }
-  }, [actor, activeSession]);
+  const [enhancedReleaseCommitId, setEnhancedReleaseCommitId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!actor) {
@@ -99,10 +88,14 @@ export default function PickupPage() {
     if (!workspaces.includes('pickup')) {
       setBoardError('This actor has no pickup_staff role.');
     }
-    void refresh();
-    const t = setInterval(() => void refresh(), 10000);
-    return () => clearInterval(t);
-  }, [actor, workspace, workspaces, router, refresh]);
+  }, [actor, workspace, workspaces, router, setBoardError]);
+
+  useEffect(() => {
+    const enhancedVisit =
+      visits.find((v) => v.visitId === SYNTHETIC_IDS.visitOakEnhanced) ?? visits[0];
+    if (enhancedVisit) setEnhancedVisitId(enhancedVisit.visitId);
+  }, [visits]);
+
 
   async function commitHandoff(dismissal: DismissalDto): Promise<void> {
     if (!actor || !online || !dismissal.visitId) return;
@@ -265,7 +258,15 @@ export default function PickupPage() {
             : 'No session selected'
         }
       />
-      <ConnectionBanner status={connection} lastSyncedAt={lastSyncedAt} />
+      <ConnectionBanner status={connection} lastSyncedAt={boardSyncedAt ?? lastSyncedAt} />
+      <FreshnessBanner
+        dataStale={dataStale}
+        liveTransport={liveTransport}
+        generatedAt={generatedAt}
+        lastSyncedAt={boardSyncedAt}
+        onRefresh={() => void refresh()}
+      />
+      <VersionConflictBanner visible={versionConflict} />
 
       <div className="panel">
         <label htmlFor="sess-p">Session</label>{' '}
@@ -296,9 +297,9 @@ export default function PickupPage() {
           connection={connection}
           physicalCompleted={enhancedPhysicalDone}
           onConsumptionCommitted={(releaseCommitId, studentId) => {
+            setEnhancedReleaseCommitId(releaseCommitId);
             setEnhancedConsumedStudentId(studentId);
             // Consume ≠ physical — wait for separate confirm.
-            void releaseCommitId;
           }}
           onRequestPhysicalHandoff={(studentId) => {
             const match =
@@ -365,6 +366,34 @@ export default function PickupPage() {
         ))}
         {retainedList.length === 0 ? <li className="muted">None</li> : null}
       </ul>
+
+      
+      {mode === 'ENHANCED_SECURITY' && (enhancedConsumedStudentId || enhancedPhysicalDone) ? (
+        <div
+          className={`banner ${enhancedPhysicalDone ? 'normal' : 'loading'}`}
+          role="status"
+          data-shared-outcome="jordan-enhanced"
+        >
+          <strong>Shared Enhanced outcome (Jordan / same session as Parent &amp; RCC)</strong>
+          <ul className="muted">
+            <li>sessionId: {activeSession?.sessionId ?? SYNTHETIC_IDS.sessionOakEnhanced}</li>
+            <li>studentId: {enhancedConsumedStudentId ?? SYNTHETIC_IDS.studentJordan}</li>
+            <li>
+              consume: {enhancedReleaseCommitId ? `committed (${enhancedReleaseCommitId.slice(0, 8)}…)` : 'pending'}
+              {' '}(releaseCommitId ≠ dismissal releaseCommitId)
+            </li>
+            <li>
+              physical: {enhancedPhysicalDone ? 'confirmed → dismissal handed_over' : 'awaiting confirm-physical'}
+            </li>
+          </ul>
+          {enhancedPhysicalDone ? (
+            <div>
+              Match point for Parent/RCC: student {studentDisplay(enhancedConsumedStudentId ?? SYNTHETIC_IDS.studentJordan).displayName}{' '}
+              · handed_over · physical confirmed on Enhanced session.
+            </div>
+          ) : null}
+        </div>
+      ) : null}
 
       <h3 style={{ marginTop: '2rem' }}>Physical handoff completed</h3>
       <ul>

@@ -72,3 +72,21 @@ export interface ActorSession {
 export type ConnectionStatus = 'online' | 'offline' | 'unknown';
 
 export type ScreenState = 'normal' | 'stale' | 'error' | 'denied' | 'offline' | 'loading';
+
+/** GET /v1/sessions/:id/snapshot + SSE `snapshot` (W1-017 freshness). */
+export interface SessionSnapshotDto {
+  session: SessionDto;
+  visits: VisitDto[];
+  batches?: unknown[];
+  dismissals: DismissalDto[];
+  /** ISO when aggregate was computed (stale age base). */
+  generatedAt: string;
+  /** ISO server wall clock at emit/response. */
+  serverTime?: string;
+  /** Client stale banner when age of generatedAt exceeds this (default 10000). */
+  recommendedStaleAfterMs?: number;
+  etag: string;
+}
+
+/** Live transport used by classroom/pickup boards. */
+export type LiveTransport = 'sse' | 'poll' | 'none';

@@ -9,6 +9,7 @@ import type {
   DismissalDto,
   MeResponse,
   SessionDto,
+  SessionSnapshotDto,
   VisitDto,
 } from './types';
 
@@ -374,4 +375,77 @@ export function recordDriverVerification(
     `/v1/visits/${visitId}/driver-verifications`,
     { auth, method: 'POST', body, idempotencyKey },
   );
+}
+
+/** GET /v1/sessions/:sessionId/snapshot — poll aggregate with freshness fields (W1-017). */
+export async function getSessionSnapshot(
+  auth: ActorAuth,
+  sessionId: string,
+  opts?: { etag?: string | null; signal?: AbortSignal },
+): Promise<SessionSnapshotDto | null> {
+  const base = getApiBaseUrl();
+  const headers: Record<string, string> = {
+    authorization: `Bearer ${auth.accessToken}`,
+    'x-school-id': auth.schoolId,
+    accept: 'application/json',
+  };
+  if (opts?.etag) {
+    headers['if-none-match'] = opts.etag;
+  }
+  let res: Response;
+  try {
+    res = await fetch(`${base}/v1/sessions/${encodeURIComponent(sessionId)}/snapshot`, {
+      method: 'GET',
+      headers,
+      signal: opts?.signal,
+      cache: 'no-store',
+    });
+  } catch (err) {
+    const e = err as Error;
+    throw new ApiClientError(0, {
+      code: 'NETWORK_ERROR',
+      message: e.message || 'Network request failed',
+    });
+  }
+  if (res.status === 304) return null;
+  const text = await res.text();
+  let json: unknown = null;
+  if (text) {
+    try {
+      json = JSON.parse(text);
+    } catch {
+      json = { message: text };
+    }
+  }
+  if (!res.ok) {
+    throw new ApiClientError(res.status, json);
+  }
+  return json as SessionSnapshotDto;
+}
+
+export type { SessionEventsQuery, SseHandlers } from './sse';
+export { openFetchSse, sessionEventsPath, dispatchSseBuffer } from './sse';
+
+/** Open SSE live stream for a session (Bearer + X-School-Id; no tokens in query). */
+export async function openSessionEvents(
+  auth: ActorAuth,
+  sessionId: string,
+  opts?: {
+    query?: import('./sse').SessionEventsQuery;
+    signal?: AbortSignal;
+    handlers?: import('./sse').SseHandlers;
+  },
+): Promise<void> {
+  const { openFetchSse, sessionEventsPath } = await import('./sse');
+  const base = getApiBaseUrl();
+  const path = sessionEventsPath(sessionId, opts?.query);
+  return openFetchSse({
+    url: `${base}${path}`,
+    headers: {
+      Authorization: `Bearer ${auth.accessToken}`,
+      'X-School-Id': auth.schoolId,
+    },
+    signal: opts?.signal,
+    handlers: opts?.handlers,
+  });
 }
