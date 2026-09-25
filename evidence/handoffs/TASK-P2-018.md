@@ -2,7 +2,7 @@
 
 Task ID and requirement IDs: **TASK-P2-018** / **SEC-003** — Signed synthetic auth tokens (local hardening only)
 Author and reviewer: RG Backend (implementer); reviewer: **RG Security** (re-check / close ownership) / RG Coordinator
-Repository branch and commit: `task/P2-018-sec003-signed-synthetic-tokens` — implementation `f6925dc48a6afbc9c409f16ce6bb3e69d73071a7`; parent tip `ec91fe47be19bb4a5f388fd832ee87bb9ef7d382`; branch tip after stamp `1c0f6f10e7fb876084bab64e9db857d912d3076a`
+Repository branch and commit: `task/P2-018-sec003-signed-synthetic-tokens` — implementation `f6925dc48a6afbc9c409f16ce6bb3e69d73071a7`; parent tip `ec91fe47be19bb4a5f388fd832ee87bb9ef7d382` (branch tip = `git rev-parse HEAD` after stamp commit)
 Specification and contract revisions read: `docs/security/findings.md` SEC-003; `docs/security/findings/SEC-003.md`; ADR-006 (OIDC **proposed** — not implemented); handoff style P2-017
 
 ## What is implemented
