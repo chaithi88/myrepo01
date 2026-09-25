@@ -1,6 +1,6 @@
 # Daily engineering status
 
-Date and repository revision: **2026-09-25 CT** — local `/workspace/rideguard` tip after P2-024 label-parity integrate (merge `03063a6` / impl `a43aaf4`; board stamp follows). **Stream A + Teacher/RCC tip moved past `f759b71`** — Coordinator must rename named QA gate tip. **No remotes** (D02 stay local).
+Date and repository revision: **2026-09-25 CT** — local `/workspace/rideguard` tip `b91ce037b21d4b7c66b873218dc17d94e4b23db9` (P2-024 label-parity merge `03063a6` + board stamp `b91ce03`). **Stream A + Teacher/RCC tip moved past `f759b71`** — rename named QA gate tip. **No remotes** (D02 stay local).
 
 Current milestone: **M1 Standard** (G1 not claimed) + **M2 ParentView / Enhanced** — **P2-020 / P2-021 / P2-022 integrated demo wave** active. Not production-ready. **G1 not claimed.**
 
