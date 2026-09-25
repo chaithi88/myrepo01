@@ -131,8 +131,8 @@ describe('SEC-012 relationship isolation', () => {
       body: {
         studentId: IDS.studentAlice,
         schoolDate: SEED_SCHOOL_DATE,
-        windowStart: `${SEED_SCHOOL_DATE}T15:00:00.000Z`,
-        windowEnd: `${SEED_SCHOOL_DATE}T18:00:00.000Z`,
+        windowStart: new Date(Date.now() - 3600_000).toISOString(),
+        windowEnd: new Date(Date.now() + 3600_000).toISOString(),
         delegateName: 'Unauthorized Pat',
         delegateContact: '+15555550100',
         consentAcknowledged: true,
@@ -150,8 +150,8 @@ describe('SEC-012 relationship isolation', () => {
       body: {
         studentId: IDS.studentRiley,
         schoolDate: SEED_SCHOOL_DATE,
-        windowStart: `${SEED_SCHOOL_DATE}T15:00:00.000Z`,
-        windowEnd: `${SEED_SCHOOL_DATE}T18:00:00.000Z`,
+        windowStart: new Date(Date.now() - 3600_000).toISOString(),
+        windowEnd: new Date(Date.now() + 3600_000).toISOString(),
         delegateName: 'Over-scope Pat',
         delegateContact: '+15555550101',
         consentAcknowledged: true,
@@ -279,8 +279,8 @@ describe('SEC-013 invitation / linking abuse', () => {
       body: {
         studentId: IDS.studentRiley,
         schoolDate: SEED_SCHOOL_DATE,
-        windowStart: `${SEED_SCHOOL_DATE}T15:00:00.000Z`,
-        windowEnd: `${SEED_SCHOOL_DATE}T18:00:00.000Z`,
+        windowStart: new Date(Date.now() - 3600_000).toISOString(),
+        windowEnd: new Date(Date.now() + 3600_000).toISOString(),
         delegateName: 'Still Denied',
         delegateContact: '+15555550102',
         consentAcknowledged: true,

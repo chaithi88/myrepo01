@@ -14,6 +14,7 @@ import type { ActorContext } from '../auth/actor.js';
 import type { DbClient } from '../db/types.js';
 import { ApiError } from '../util/errors.js';
 import { sha256 } from '../util/hash.js';
+import { lazyExpireDelegation } from './delegationService.js';
 
 const DEFAULT_RESERVATION_TTL_MS = 30_000;
 
@@ -66,7 +67,7 @@ async function loadDelegation(
     [delegationId, actor.schoolId],
   );
   if (!row) throw new ApiError(404, 'NOT_FOUND', 'Delegation not found');
-  return row;
+  return lazyExpireDelegation(db, row as Parameters<typeof lazyExpireDelegation>[1]);
 }
 
 async function loadSessionMode(
@@ -152,11 +153,11 @@ export async function validateQrPresentation(
     };
   }
 
-  const grant = await db.get<DelegationRow>(
+  const grantRaw = await db.get<DelegationRow>(
     `SELECT * FROM delegation WHERE id = ?`,
     [presentation.delegation_id],
   );
-  if (!grant || String(grant.school_id) !== actor.schoolId) {
+  if (!grantRaw || String(grantRaw.school_id) !== actor.schoolId) {
     return {
       valid: false,
       reasonCode: 'WRONG_SCOPE',
@@ -168,6 +169,11 @@ export async function validateQrPresentation(
       consumed: false,
     };
   }
+
+  const grant = await lazyExpireDelegation(
+    db,
+    grantRaw as Parameters<typeof lazyExpireDelegation>[1],
+  );
 
   if (String(grant.state) === 'revoked') {
     return {
@@ -381,11 +387,14 @@ export async function commitConsumption(
       [body.reservationId, actor.schoolId],
     );
 
-    const grant = reservation
+    const grantRaw = reservation
       ? await db.get<DelegationRow>(`SELECT * FROM delegation WHERE id = ? AND school_id = ?`, [
           reservation.delegation_id,
           actor.schoolId,
         ])
+      : null;
+    const grant = grantRaw
+      ? await lazyExpireDelegation(db, grantRaw as Parameters<typeof lazyExpireDelegation>[1])
       : null;
 
     if (reservation && String(reservation.delegation_id) !== delegationId) {

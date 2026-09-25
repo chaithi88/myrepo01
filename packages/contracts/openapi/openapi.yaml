@@ -699,6 +699,150 @@ paths:
         '409':
           description: IMPORT_NOT_READY | IMPORT_REJECTED
 
+
+  /pickup-plans:
+    get:
+      operationId: listPickupPlans
+      summary: List pickup plans for guardian's linked students (school-date)
+      description: |
+        **P2-020a additive** — parent-scoped, relationship-gated.
+        Reads `pickup_plan` for linked children only (no sibling expansion).
+      tags: [Parent, Planning]
+      parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
+        - name: schoolDate
+          in: query
+          required: false
+          schema: { type: string, format: date }
+        - name: studentId
+          in: query
+          required: false
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Pickup plans
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PickupPlanListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /pickup-plans/{studentId}:
+    get:
+      operationId: getPickupPlan
+      summary: Get one student's pickup plan for school-date
+      description: |
+        **P2-020a additive** — relationship-gated. Returns plan null when empty day.
+      tags: [Parent, Planning]
+      parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
+        - name: studentId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: schoolDate
+          in: query
+          required: false
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Pickup plan + cutoff context
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PickupPlanDetailResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /pickup-plans/{studentId}/change-requests:
+    get:
+      operationId: listPickupPlanChangeRequests
+      summary: List own change requests for a student/date
+      tags: [Parent, Planning]
+      parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
+        - name: studentId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: schoolDate
+          in: query
+          required: false
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Change requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PickupPlanChangeRequestListResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: createPickupPlanChangeRequest
+      summary: Request pickup method change (parent-scoped)
+      description: |
+        **P2-020a additive**. Demo-safe: car/walker within cutoff + request_plan_change
+        applies immediately. bus or past cutoff → pending_school_review (no silent mutate).
+        Never grants cross-school / unrelated students.
+      tags: [Parent, Planning]
+      parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
+        - name: studentId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePickupPlanChangeRequest'
+      responses:
+        '201':
+          description: Change request created (applied or pending review)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatePickupPlanChangeResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          description: Validation
+  /pickup-plan-change-requests/{changeRequestId}/decide:
+    post:
+      operationId: decidePickupPlanChangeRequest
+      summary: School admin approve/reject pending plan change
+      description: |
+        **P2-020a additive**. Approving applies to_method to pickup_plan.
+      tags: [Parent, Planning]
+      parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
+        - name: changeRequestId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DecidePickupPlanChangeRequest'
+      responses:
+        '200':
+          description: Decision recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DecidePickupPlanChangeResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
   /delegations:
     get:
       operationId: listDelegations
@@ -1104,6 +1248,112 @@ components:
       properties:
         opaqueToken: { type: string }
         visitId: { type: string, format: uuid }
+
+    PickupPlan:
+      type: object
+      additionalProperties: false
+      required: [planId, studentId, schoolId, planDate, method, version]
+      properties:
+        planId: { type: string, format: uuid }
+        studentId: { type: string, format: uuid }
+        schoolId: { type: string }
+        planDate: { type: string, format: date }
+        method: { type: string, enum: [car, bus, walker] }
+        windowStart: { type: string, format: date-time, nullable: true }
+        windowEnd: { type: string, format: date-time, nullable: true }
+        version: { type: integer }
+    PickupPlanListResponse:
+      type: object
+      required: [schoolDate, timezone, plans]
+      properties:
+        schoolDate: { type: string, format: date }
+        timezone: { type: string }
+        cutoffHhmm: { type: string }
+        cutoffClass: { type: string, enum: [within-cutoff, cutoff-passed-school-review] }
+        plans:
+          type: array
+          items: { $ref: '#/components/schemas/PickupPlan' }
+    PickupPlanDetailResponse:
+      type: object
+      required: [schoolDate, timezone, studentId, schoolId]
+      properties:
+        plan: { allOf: [{ $ref: '#/components/schemas/PickupPlan' }], nullable: true }
+        schoolDate: { type: string, format: date }
+        timezone: { type: string }
+        cutoffHhmm: { type: string }
+        cutoffClass: { type: string, enum: [within-cutoff, cutoff-passed-school-review] }
+        studentId: { type: string, format: uuid }
+        schoolId: { type: string }
+    PickupPlanChangeRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - changeRequestId
+        - studentId
+        - schoolId
+        - planDate
+        - toMethod
+        - disposition
+        - cutoffClass
+        - version
+        - createdAt
+      properties:
+        changeRequestId: { type: string, format: uuid }
+        studentId: { type: string, format: uuid }
+        schoolId: { type: string }
+        planDate: { type: string, format: date }
+        requestedByUserId: { type: string, format: uuid }
+        fromMethod: { type: string, nullable: true }
+        toMethod: { type: string, enum: [car, bus, walker] }
+        disposition:
+          type: string
+          enum: [applied, pending_school_review, approved, rejected, cancelled]
+        cutoffClass: { type: string, enum: [within-cutoff, cutoff-passed-school-review] }
+        reason: { type: string, nullable: true }
+        decidedByUserId: { type: string, format: uuid, nullable: true }
+        decidedAt: { type: string, format: date-time, nullable: true }
+        version: { type: integer }
+        createdAt: { type: string, format: date-time }
+    PickupPlanChangeRequestListResponse:
+      type: object
+      required: [schoolDate, changeRequests]
+      properties:
+        schoolDate: { type: string, format: date }
+        changeRequests:
+          type: array
+          items: { $ref: '#/components/schemas/PickupPlanChangeRequest' }
+    CreatePickupPlanChangeRequest:
+      type: object
+      additionalProperties: false
+      required: [toMethod]
+      properties:
+        schoolDate: { type: string, format: date }
+        toMethod: { type: string, enum: [car, bus, walker] }
+        reason: { type: string }
+        forceCutoffClass:
+          type: string
+          enum: [within-cutoff, cutoff-passed-school-review]
+          description: Synthetic/test only — forces cutoff disposition path
+    CreatePickupPlanChangeResponse:
+      type: object
+      required: [changeRequest, policyNote]
+      properties:
+        changeRequest: { $ref: '#/components/schemas/PickupPlanChangeRequest' }
+        plan: { allOf: [{ $ref: '#/components/schemas/PickupPlan' }], nullable: true }
+        policyNote: { type: string }
+    DecidePickupPlanChangeRequest:
+      type: object
+      additionalProperties: false
+      required: [decision]
+      properties:
+        decision: { type: string, enum: [approve, reject] }
+        reason: { type: string }
+    DecidePickupPlanChangeResponse:
+      type: object
+      required: [changeRequest]
+      properties:
+        changeRequest: { $ref: '#/components/schemas/PickupPlanChangeRequest' }
+
     CreateDelegationRequest:
       type: object
       additionalProperties: false
@@ -1138,6 +1388,7 @@ components:
         - windowEnd
         - delegateName
         - state
+        - parentStatus
         - authorizationRevision
         - version
       properties:
@@ -1159,9 +1410,23 @@ components:
             - revoked
             - expired
             - consumed
+        parentStatus:
+          type: string
+          description: |
+            Parent-facing chip mapping (P2-020a):
+            pending_* / proposed → pending;
+            active / consumed → completed;
+            revoked → revoked; expired → expired; other → failed.
+            Domain `state` remains authoritative for protocol.
+          enum: [pending, failed, expired, revoked, completed]
         authorizationRevision: { type: integer, minimum: 1 }
         version: { type: integer, minimum: 1 }
         createdAt: { type: string, format: date-time }
+        claimToken:
+          type: string
+          description: One-time plaintext claim token returned only on create (hash stored)
+        claimExpiresAt: { type: string, format: date-time }
+        consumptionReleaseCommitId: { type: string, format: uuid, nullable: true }
     DelegationListResponse:
       type: object
       required: [delegations]

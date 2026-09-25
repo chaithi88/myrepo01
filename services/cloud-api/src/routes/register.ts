@@ -35,6 +35,7 @@ import * as verifications from '../services/verificationService.js';
 import * as snapshots from '../services/snapshotService.js';
 import { openSessionEventStream } from '../services/sessionEventsService.js';
 import * as guardians from '../services/guardianService.js';
+import * as pickupPlans from '../services/pickupPlanService.js';
 import * as delegations from '../services/delegationService.js';
 import * as authzProtocol from '../services/authorizationProtocolService.js';
 import * as claimPresentation from '../services/claimPresentationService.js';
@@ -942,6 +943,118 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     const actor = await resolveActor(db, req);
     requireRole(actor, GUARDIAN_READ_ROLES);
     return guardians.getParentToday(db, actor, req.query.schoolDate);
+  });
+
+  // ----- P2-020a Parent pickup-plan read + change-request (provisional additive) -----
+
+  app.get<{
+    Querystring: { schoolDate?: string; studentId?: string };
+  }>('/v1/pickup-plans', async (req) => {
+    const actor = await resolveActor(db, req);
+    requireRole(actor, GUARDIAN_READ_ROLES);
+    return pickupPlans.listPickupPlans(db, actor, req.query);
+  });
+
+  app.get<{
+    Params: { studentId: string };
+    Querystring: { schoolDate?: string };
+  }>('/v1/pickup-plans/:studentId', async (req) => {
+    const actor = await resolveActor(db, req);
+    requireRole(actor, GUARDIAN_READ_ROLES);
+    return pickupPlans.getPickupPlan(db, actor, req.params.studentId, req.query.schoolDate);
+  });
+
+  app.get<{
+    Params: { studentId: string };
+    Querystring: { schoolDate?: string };
+  }>('/v1/pickup-plans/:studentId/change-requests', async (req) => {
+    const actor = await resolveActor(db, req);
+    requireRole(actor, GUARDIAN_READ_ROLES);
+    return pickupPlans.listChangeRequests(
+      db,
+      actor,
+      req.params.studentId,
+      req.query.schoolDate,
+    );
+  });
+
+  app.post<{
+    Params: { studentId: string };
+    Body: {
+      schoolDate?: string;
+      toMethod: string;
+      reason?: string;
+      forceCutoffClass?: 'within-cutoff' | 'cutoff-passed-school-review';
+    };
+  }>('/v1/pickup-plans/:studentId/change-requests', async (req, reply) => {
+    const actor = await resolveActor(db, req);
+    requireRole(actor, GUARDIAN_READ_ROLES);
+    assertNoBayFields(req.body);
+    const key = requireIdempotencyKey(req);
+    const route = 'POST /v1/pickup-plans/:studentId/change-requests';
+    const target = req.params.studentId;
+    const replay = await beginIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+    });
+    if (replay) return reply.status(replay.status).send(replay.body);
+
+    const body = await pickupPlans.createChangeRequest(
+      db,
+      actor,
+      req.params.studentId,
+      req.body ?? { toMethod: '' },
+    );
+    await completeIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+      status: 201,
+      body,
+    });
+    return reply.status(201).send(body);
+  });
+
+  app.post<{
+    Params: { changeRequestId: string };
+    Body: { decision: 'approve' | 'reject'; reason?: string };
+  }>('/v1/pickup-plan-change-requests/:changeRequestId/decide', async (req, reply) => {
+    const actor = await resolveActor(db, req);
+    requireRole(actor, INVITATION_MUTATION_ROLES);
+    assertNoBayFields(req.body);
+    const key = requireIdempotencyKey(req);
+    const route = 'POST /v1/pickup-plan-change-requests/:changeRequestId/decide';
+    const target = req.params.changeRequestId;
+    const replay = await beginIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+    });
+    if (replay) return reply.status(replay.status).send(replay.body);
+
+    const body = await pickupPlans.decideChangeRequest(
+      db,
+      actor,
+      req.params.changeRequestId,
+      req.body,
+    );
+    await completeIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+      status: 200,
+      body,
+    });
+    return body;
   });
 
   // ----- P2-004 / RG-011 Enhanced authorization protocol + /delegations* -----

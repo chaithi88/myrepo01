@@ -7,6 +7,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import type { DbClient } from '../db/types.js';
 import { ApiError } from '../util/errors.js';
 import { sha256 } from '../util/hash.js';
+import { lazyExpireDelegation } from './delegationService.js';
 
 export type GrantOutcome =
   | 'eligible'
@@ -257,8 +258,9 @@ async function resolveContext(db: DbClient, claimToken: string) {
     };
   }
   const now = new Date();
-  const outcome = await computeOutcome(db, claim, grant, now);
-  return { kind: 'ok' as const, claimToken: trimmed, claim, grant, outcome, now };
+  const expiredGrant = await lazyExpireDelegation(db, grant as Parameters<typeof lazyExpireDelegation>[1], now);
+  const outcome = await computeOutcome(db, claim, expiredGrant, now);
+  return { kind: 'ok' as const, claimToken: trimmed, claim, grant: expiredGrant, outcome, now };
 }
 
 /** GET resolve — presentation always null (mint separately). */

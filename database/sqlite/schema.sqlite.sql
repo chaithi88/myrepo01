@@ -440,3 +440,29 @@ CREATE TABLE IF NOT EXISTS import_row (
   invitation_id TEXT REFERENCES guardian_invitation(id),
   UNIQUE (import_job_id, row_number)
 );
+
+-- ========== Parent pickup-plan change requests (P2-020a) ==========
+CREATE TABLE IF NOT EXISTS pickup_plan_change_request (
+  id            TEXT PRIMARY KEY,
+  tenant_id     TEXT NOT NULL REFERENCES tenant(id),
+  school_id     TEXT NOT NULL REFERENCES school(id),
+  student_id    TEXT NOT NULL REFERENCES student(id),
+  plan_date     TEXT NOT NULL,
+  requested_by_user_id TEXT NOT NULL REFERENCES app_user(id),
+  from_method   TEXT,
+  to_method     TEXT NOT NULL CHECK (to_method IN ('car', 'bus', 'walker')),
+  disposition   TEXT NOT NULL CHECK (disposition IN (
+    'applied', 'pending_school_review', 'approved', 'rejected', 'cancelled'
+  )),
+  cutoff_class  TEXT NOT NULL CHECK (cutoff_class IN (
+    'within-cutoff', 'cutoff-passed-school-review'
+  )),
+  reason        TEXT,
+  decided_by_user_id TEXT REFERENCES app_user(id),
+  decided_at    TEXT,
+  version       INTEGER NOT NULL DEFAULT 1,
+  created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+
+CREATE INDEX IF NOT EXISTS pickup_plan_change_request_student_date_idx
+  ON pickup_plan_change_request (school_id, student_id, plan_date);

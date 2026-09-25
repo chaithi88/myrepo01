@@ -1,13 +1,16 @@
 /**
  * Delegation CRUD + revoke (OpenAPI /delegations*).
  * Revoke serializes against Enhanced release commit (ADR-008).
+ * P2-020a: Parent-facing status mapping + server-enforced window expiry (lazy).
+ * Create mints one-time claim token (plaintext once; hash stored).
  * No live SMS. Synthetic only.
  */
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { decideRevoke, transitionAuthorization } from '@rideguard/domain';
 import type { ActorContext } from '../auth/actor.js';
 import type { DbClient, DbParam } from '../db/types.js';
 import { ApiError } from '../util/errors.js';
+import { sha256 } from '../util/hash.js';
 import { parseStringArray } from './guardianService.js';
 
 type DelegationRow = {
@@ -28,7 +31,50 @@ type DelegationRow = {
   created_at: string;
 };
 
-function toDto(row: DelegationRow) {
+/**
+ * Parent-facing status chip (TASK-P2-020a).
+ * Domain `state` remains authoritative for protocol; this field is display mapping.
+ *
+ * | Domain state                         | parentStatus |
+ * |--------------------------------------|--------------|
+ * | proposed, pending_*                  | pending      |
+ * | active                               | completed    | (grant approved / ready — see `state`)
+ * | consumed                             | completed    | (pickup authorization consumed)
+ * | revoked                              | revoked      |
+ * | expired                              | expired      |
+ * | other / unknown                      | failed       |
+ */
+export type ParentDelegationStatus =
+  | 'pending'
+  | 'failed'
+  | 'expired'
+  | 'revoked'
+  | 'completed';
+
+export function mapParentDelegationStatus(domainState: string): ParentDelegationStatus {
+  switch (domainState) {
+    case 'proposed':
+    case 'pending_guardian_approval':
+    case 'pending_school_approval':
+      return 'pending';
+    case 'active':
+    case 'consumed':
+      return 'completed';
+    case 'revoked':
+      return 'revoked';
+    case 'expired':
+      return 'expired';
+    default:
+      return 'failed';
+  }
+}
+
+export function mintDelegationClaimToken(): string {
+  return `claim_${randomBytes(24).toString('base64url')}`;
+}
+
+function toDto(row: DelegationRow, extras?: { claimToken?: string; claimExpiresAt?: string }) {
+  const state = String(row.state);
   return {
     delegationId: String(row.id),
     studentId: String(row.student_id),
@@ -38,7 +84,9 @@ function toDto(row: DelegationRow) {
     windowStart: String(row.window_start),
     windowEnd: String(row.window_end),
     delegateName: String(row.delegate_name),
-    state: String(row.state),
+    state,
+    /** Parent chip — see mapParentDelegationStatus docs. */
+    parentStatus: mapParentDelegationStatus(state),
     authorizationRevision: Number(row.authorization_revision),
     version: Number(row.version),
     createdAt: String(row.created_at),
@@ -46,7 +94,72 @@ function toDto(row: DelegationRow) {
       row.consumption_release_commit_id == null
         ? null
         : String(row.consumption_release_commit_id),
+    ...(extras?.claimToken
+      ? { claimToken: extras.claimToken, claimExpiresAt: extras.claimExpiresAt }
+      : {}),
   };
+}
+
+/**
+ * Lazy-expire: if grant is still `active` but backend clock is past window_end,
+ * transition to `expired`. Fail-closed callers re-read after this.
+ */
+/** Minimal grant shape for lazy-expire (SELECT * rows from other services OK). */
+export type LazyExpireGrant = Pick<
+  DelegationRow,
+  'id' | 'tenant_id' | 'school_id' | 'state' | 'window_end' | 'version'
+> &
+  Partial<DelegationRow>;
+
+export async function lazyExpireDelegation(
+  db: DbClient,
+  grant: LazyExpireGrant,
+  now: Date = new Date(),
+): Promise<DelegationRow> {
+  const load = async (): Promise<DelegationRow> => {
+    const fresh = await db.get<DelegationRow>(`SELECT * FROM delegation WHERE id = ?`, [grant.id]);
+    if (!fresh) {
+      throw new ApiError(404, 'NOT_FOUND', 'Delegation not found');
+    }
+    return fresh;
+  };
+
+  const asFull = (): DelegationRow | null =>
+    grant.student_id != null &&
+    grant.delegate_name != null &&
+    grant.window_start != null &&
+    grant.creator_user_id != null
+      ? (grant as DelegationRow)
+      : null;
+
+  if (String(grant.state) !== 'active') return asFull() ?? (await load());
+  if (new Date(String(grant.window_end)).getTime() >= now.getTime()) {
+    return asFull() ?? (await load());
+  }
+
+  const sm = transitionAuthorization(
+    'active',
+    'expire',
+    {
+      tenantId: String(grant.tenant_id),
+      schoolId: String(grant.school_id),
+      sessionId: '00000000-0000-4000-8000-000000000000',
+      actorId: 'system-lazy-expire',
+      expectedVersion: Number(grant.version),
+      currentVersion: Number(grant.version),
+      idempotencyKey: `lazy-expire-${grant.id}-${grant.version}`,
+      mode: 'ENHANCED_SECURITY',
+    },
+  );
+  if (!sm.ok) {
+    return load();
+  }
+  await db.run(
+    `UPDATE delegation SET state = 'expired', version = ?
+     WHERE id = ? AND state = 'active' AND version = ?`,
+    [sm.version, grant.id, grant.version],
+  );
+  return load();
 }
 
 async function requireLinkedWithCreatePerm(
@@ -100,11 +213,14 @@ export async function listDelegations(
     params.push(query.studentId);
   }
   const rows = await db.all<DelegationRow>(sql, params);
-  return {
-    delegations: rows
-      .filter((r) => allowed.has(String(r.student_id)))
-      .map(toDto),
-  };
+  const now = new Date();
+  const mapped = [];
+  for (const r of rows) {
+    if (!allowed.has(String(r.student_id))) continue;
+    const expired = await lazyExpireDelegation(db, r, now);
+    mapped.push(toDto(expired));
+  }
+  return { delegations: mapped };
 }
 
 export async function getDelegation(
@@ -123,7 +239,8 @@ export async function getDelegation(
     // Do not leak existence across guardians
     throw new ApiError(404, 'NOT_FOUND', 'Delegation not found');
   }
-  return toDto(row);
+  const expired = await lazyExpireDelegation(db, row);
+  return toDto(expired);
 }
 
 export async function createDelegation(
@@ -145,7 +262,20 @@ export async function createDelegation(
   if (!body.delegateName?.trim() || !body.delegateContact?.trim()) {
     throw new ApiError(422, 'VALIDATION', 'delegateName and delegateContact required');
   }
+  // Authz first — never leak validation details for unrelated students.
   await requireLinkedWithCreatePerm(db, actor, body.studentId);
+
+  const windowStart = new Date(body.windowStart);
+  const windowEnd = new Date(body.windowEnd);
+  if (Number.isNaN(windowStart.getTime()) || Number.isNaN(windowEnd.getTime())) {
+    throw new ApiError(422, 'VALIDATION', 'windowStart/windowEnd must be ISO date-times');
+  }
+  if (windowEnd.getTime() <= windowStart.getTime()) {
+    throw new ApiError(422, 'VALIDATION', 'windowEnd must be after windowStart');
+  }
+  if (windowEnd.getTime() <= Date.now()) {
+    throw new ApiError(422, 'VALIDATION', 'windowEnd must be in the future');
+  }
 
   const student = await db.get<{ id: string; school_id: string }>(
     `SELECT id, school_id FROM student WHERE id = ? AND school_id = ? AND active = 1`,
@@ -181,9 +311,20 @@ export async function createDelegation(
       now,
     ],
   );
+
+  // One-time claim token for Parent → delegate-web deep link (hash only in DB).
+  const claimToken = mintDelegationClaimToken();
+  const claimId = randomUUID();
+  await db.run(
+    `INSERT INTO delegation_claim
+      (id, tenant_id, school_id, delegation_id, token_hash, expires_at)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+    [claimId, actor.tenantId, actor.schoolId, id, sha256(claimToken), body.windowEnd],
+  );
+
   const row = await db.get<DelegationRow>(`SELECT * FROM delegation WHERE id = ?`, [id]);
   if (!row) throw new ApiError(500, 'INTERNAL', 'Delegation insert failed');
-  return toDto(row);
+  return toDto(row, { claimToken, claimExpiresAt: body.windowEnd });
 }
 
 export async function revokeDelegation(
@@ -197,13 +338,14 @@ export async function revokeDelegation(
   }
 
   return await db.transaction(async () => {
-    const row = await db.get<DelegationRow>(
+    const raw = await db.get<DelegationRow>(
       `SELECT * FROM delegation WHERE id = ? AND school_id = ?`,
       [delegationId, actor.schoolId],
     );
-    if (!row || String(row.creator_user_id) !== actor.actorId) {
+    if (!raw || String(raw.creator_user_id) !== actor.actorId) {
       throw new ApiError(404, 'NOT_FOUND', 'Delegation not found');
     }
+    const row = await lazyExpireDelegation(db, raw);
     if (Number(row.version) !== body.expectedVersion) {
       throw new ApiError(409, 'VERSION_CONFLICT', 'expectedVersion mismatch');
     }
@@ -222,6 +364,7 @@ export async function revokeDelegation(
           : null,
         staffAlertRecommended: true,
         version: Number(row.version),
+        parentStatus: mapParentDelegationStatus(String(row.state)),
       };
     }
 
@@ -256,6 +399,7 @@ export async function revokeDelegation(
       releaseCommitId: null,
       staffAlertRecommended: false,
       version: sm.version,
+      parentStatus: 'revoked' as const,
     };
   });
 }
