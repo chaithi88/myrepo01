@@ -67,12 +67,17 @@ Build workspace packages once if needed:
 npm run build -w @rideguard/domain -w @rideguard/api-client -w @rideguard/device-adapters
 ```
 
-Seed (uses `CLOUD_DB_DRIVER=pg` + URL; **note:** CLI still prints the sqlite path string — ignore it when driver is pg):
+Seed (Backend P2-022 seed-cli): needs only `CLOUD_DB_DRIVER=pg` + `CLOUD_DATABASE_URL` (no SSL / search_path / statement_timeout for local). Logs driver + redacted pg URL. Sticky tenant skips unless `--force` (truncate/delete; schema kept — DevOps still owns migrate).
 
 ```bash
 CLOUD_DB_DRIVER=pg CLOUD_DATABASE_URL="$CLOUD_DATABASE_URL" \
   npm run seed -w @rideguard/cloud-api
+# Reseed disposable TCP data (schema preserved):
+CLOUD_DB_DRIVER=pg CLOUD_DATABASE_URL="$CLOUD_DATABASE_URL" \
+  npm run seed -w @rideguard/cloud-api -- --force
 ```
+
+Requires Backend branch `task/P2-022-backend-seed-cli-pg` (or main after integrate). Until then, older seed-cli may still print a sqlite path string — ignore it when driver is pg.
 
 Mint (SEC-014 / P2-018 signed synthetic — LOCAL ONLY):
 
