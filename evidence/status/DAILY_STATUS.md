@@ -1,6 +1,6 @@
 # Daily engineering status
 
-Date and repository revision: **2026-09-25 CT** — local `/workspace/rideguard` tip `e864383` (P2-018 integrated; board stamp follows). **No remotes** (D02 stay local).
+Date and repository revision: **2026-09-25 CT** — local `/workspace/rideguard` tip `839cf43` (P2-018 integrated; SEC-003 OPEN pending Security re-check). **No remotes** (D02 stay local).
 
 Current milestone: **M1 Standard** (G1 not claimed) + **M2 ParentView / Enhanced** in progress. Not production-ready.
 
