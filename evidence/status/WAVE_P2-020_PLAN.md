@@ -1,10 +1,10 @@
 # WAVE P2-020 — Integrated demo plan
 
-**Date:** 2026-09-25 CT  
-**Base tip:** `7a5b3e2` (local main; no remotes)  
-**Integrator:** RG Coordinator  
-**G1:** **not claimed** — do not lower the bar  
-**Open high:** SEC-004 only (live actuation remains off; `SIGNAL_ACTUATION_ENABLED=false`)
+**Date:** 2026-09-25 CT
+**Base tip:** `6cc288f` (named P2-021 gate tip; local main, no remotes)
+**Integrator:** RG Coordinator
+**G1:** **claimed (simulated stage only)** via the clean P2-021 full re-matrix on `6cc288f`; not production/OIDC/pilot
+**Open high:** **SEC-004 only** (live actuation remains off; `SIGNAL_ACTUATION_ENABLED=false`)
 
 ## Intent
 
@@ -33,10 +33,10 @@ Close the ParentView completion gap and prove one **same-identity** Enhanced pat
 
 | Task | Owner | Status | Branch |
 |------|-------|--------|--------|
-| **TASK-P2-021** Integrated QA on Coordinator-integrated tip | RG QA | **ready**; harness prep **parallel** | `task/P2-021-integrated-qa` |
+| **TASK-P2-021** Integrated QA on Coordinator-integrated tip | RG QA | **integrated — CLEAN; G1 claimed (simulated stage only)** | `task/P2-021-integrated-qa` |
 | **TASK-P2-021a** SEC-008 scope review (+ support 015/016) | RG Security | **ready**; **can start immediately** (parallel to A) | (security evidence) |
 
-**Gate:** Full browser + G1-bar run **only after** Stream A (+ Teacher/RCC support) is integrated onto **one tip**. Browser E2E is **required** (not optional). If browser unavailable, document the exact missing capability and continue other suites — **do not** lower G1.
+**Gate:** Full browser + G1-bar run completed **CLEAN** on named tip `6cc288f`; browser E2E, Teacher Enhanced, and Jordan are required and passed. This records **G1 for simulated stage only**; it is not a staging, OIDC, pilot, or production claim.
 
 **Coverage (minimum):** Standard + Enhanced; cross-family / cross-school; expired / revoked / duplicate consume; hold / retain / partial; stale version/UI; disconnect / restart / reconnect with **no unsafe replay**; physical ≠ electronic auth. Record commands, env, results, and artifact paths.
 
@@ -61,29 +61,29 @@ Close the ParentView completion gap and prove one **same-identity** Enhanced pat
 
 Same student / school / session / authorization throughout (Jordan Oakridge Enhanced seed preferred):
 
-1. Parent creates delegation  
-2. Delegate no-app QR  
-3. Teacher validates  
-4. Backend authorizes release  
-5. Staff confirms physical handoff  
-6. **ParentView AND RCC** show the **same** outcome  
+1. Parent creates delegation
+2. Delegate no-app QR
+3. Teacher validates
+4. Backend authorizes release
+5. Staff confirms physical handoff
+6. **ParentView AND RCC** show the **same** outcome
 
-No G1 claim from this demo alone.
+This demo alone is not a production/OIDC/pilot claim; the simulated-stage G1 claim is grounded in the full P2-021 re-matrix evidence.
 
 ## Explicitly not started (roadmap / backlog)
 
-- **RG-016** Exceptions / Admin  
-- Indoor displays, public website, analytics  
-- Native beyond Expo shell  
+- **RG-016** Exceptions / Admin
+- Indoor displays, public website, analytics
+- Native beyond Expo shell
 
 ## Decision ID note
 
-- **D08** = Guardian/carpool custody (unresolved, M3) — retained  
-- **D16** = accepted Parent-web stack (Next.js) / ADR-010 — was previously also labeled under a D08 section title; history preserved  
+- **D08** = Guardian/carpool custody (unresolved, M3) — retained
+- **D16** = accepted Parent-web stack (Next.js) / ADR-010 — was previously also labeled under a D08 section title; history preserved
 
 ## Related docs
 
-- `docs/delivery/BACKLOG.md` (P2-020 wave table)  
-- `docs/delivery/tasks.csv`  
-- `docs/delivery/OPEN_DECISIONS.md` (D08 / D16)  
-- `evidence/status/DAILY_STATUS.md`  
+- `docs/delivery/BACKLOG.md` (P2-020 wave table)
+- `docs/delivery/tasks.csv`
+- `docs/delivery/OPEN_DECISIONS.md` (D08 / D16)
+- `evidence/status/DAILY_STATUS.md`

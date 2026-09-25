@@ -1,17 +1,17 @@
 # Daily engineering status
 
-Date and repository revision: **2026-09-25 CT** — local `/workspace/rideguard` main has P2-021e integration merge `e2b92ac`, focused QA evidence `895053b` on `a1bf220`, and this board update; full-gate re-matrix is pending. **No remotes** (D02 stay local).
+Date and repository revision: **2026-09-25 CT** — local `/workspace/rideguard` main has QA evidence merge **`3627215`** and board stamp in progress; named P2-021 gate tip is **`6cc288f`**. **No remotes** (D02 stay local).
 
-Current milestone: **M1 Standard** (G1 not claimed) + **M2 ParentView / Enhanced** — **P2-020 / P2-021 / P2-022 integrated demo wave** active. Not production-ready. **G1 not claimed.**
+Current milestone: **M1 Standard** + **M2 ParentView / Enhanced** — **P2-020 / P2-021 / P2-022 integrated demo wave** active. **P2-021 G1 claimed (simulated stage only)**; not production/OIDC/pilot. **SEC-004 remains the only open high.**
 
 ## Active now
-- **P2-020 wave (Streams A/B/C)** — plan `evidence/status/WAVE_P2-020_PLAN.md`. Prior P2-021 gate evidence is recorded on named tip `30aa595`; browser E2E + Jordan/Teacher Enhanced passed there, but T18 failed (14/15 parent-enhanced). Focused re-run evidence is now integrated @ `895053b` on `a1bf220` with parent-enhanced **15/15 incl. T18 PASS**; Jordan browser was **not-run on a1bf220** (prior result from `30aa595`). Full-gate re-matrix pending. **No G1; SEC-004 remains the only open high**.
-- **TASK-P2-021** (Stream B Integrated QA) — prior gate evidence **integrated @ `18ab881`** on named tip `30aa595`; browser E2E + Jordan/Teacher Enhanced **PASS** there; parent-enhanced **14/15 with T18 FAIL** (actual `expired`, expected `wrong-window`). Focused re-run evidence **integrated @ `895053b`** on `a1bf220`; parent-enhanced **15/15 incl. T18 PASS**; Jordan browser **not-run on a1bf220** (prior browser result from `30aa595`). Full-gate re-matrix pending. **G1 NOT claimed.** Branch: `task/P2-021-integrated-qa`.
+- **P2-020 wave (Streams A/B/C)** — plan `evidence/status/WAVE_P2-020_PLAN.md`. P2-021 full re-matrix is **CLEAN** on named tip `6cc288f` with signed-synthetic inject coverage plus required browser, Teacher Enhanced, and Jordan journeys passed. **G1 claimed (simulated stage only)**; not production/OIDC/pilot. Evidence: `evidence/test-runs/2026-09-25-p2-021-gate-rematrix-6cc288f/`. **SEC-004 remains the only open high.**
+- **TASK-P2-021** (Stream B Integrated QA) — evidence merged onto local main via **`3627215`**. Full gate **CLEAN** on `6cc288f` (parent-enhanced **15/15 incl. T18**, remaining inject suites and required browser journeys passed). **G1 claimed (simulated stage only)**; no staging/pilot/production/OIDC claim. Evidence: `evidence/test-runs/2026-09-25-p2-021-gate-rematrix-6cc288f/`. Branch: `task/P2-021-integrated-qa`.
 
 ## Recently closed / integrated
-- **TASK-P2-021e** T18 wrong-window oracle/product alignment — implementation **integrated @ `e2b92ac`** (impl `115a4ba`, branch tip `694991a`); focused QA evidence **integrated @ `895053b`** on `a1bf220`, parent-enhanced **15/15 incl. T18 PASS**. Jordan browser **not-run on a1bf220** (prior browser result from `30aa595`); full-gate re-matrix pending. **G1 NOT claimed.**
+- **TASK-P2-021e** T18 wrong-window oracle/product alignment — implementation integrated @ `e2b92ac` (impl `115a4ba`, branch tip `694991a`); focused QA evidence @ `895053b` on `a1bf220`, parent-enhanced **15/15 incl. T18 PASS**. The subsequent full P2-021 re-matrix is **CLEAN** on named tip `6cc288f`; see the rematrix evidence path. **G1 is claimed for simulated stage only; SEC-004 remains OPEN.**
 - **TASK-P2-020c** Security SEC-015/016 re-check — **integrated @ `d7b52bc`** (Security tip `89bf6e2` on branch `task/P2-020c-sec015-016-recheck`; audited `633eaff`); **SEC-015 CLOSED**, **SEC-016 CLOSED** (local parent-web/delegate-web demo). Residuals: ADR-006 OIDC/MFA; claim plaintext once; claim-in-URL; parent-mobile raw Bearer follow-up. **SEC-004 OPEN**. No G1.
-- **TASK-P2-021** Integrated QA gate — prior evidence **integrated @ `18ab881`** on named tip `30aa595`; browser E2E + Jordan/Teacher Enhanced **PASS** there; parent-enhanced **14/15**, with **T18 FAIL** (wrong-window oracle mismatch: actual `expired`, expected `wrong-window`). P2-021e focused re-run evidence is integrated @ `895053b` on `a1bf220`; parent-enhanced **15/15 incl. T18 PASS**; Jordan browser **not-run on a1bf220** (prior browser result from `30aa595`). **Full-gate re-matrix pending / G1 NOT claimed.**
+- **TASK-P2-021** Integrated QA gate — prior T18 blocker is cleared by the full re-matrix: named tip **`6cc288f`**, signed-synthetic inject matrix clean, browser harness/shells clean, Teacher Enhanced and Jordan shared-outcome journeys passed. Evidence merged via **`3627215`**; **G1 claimed (simulated stage only)**, not production/OIDC/pilot. Evidence: `evidence/test-runs/2026-09-25-p2-021-gate-rematrix-6cc288f/`.
 - **TASK-P2-021b Security SEC-008 re-check** — **integrated @ `d7b52bc`** (Security tip `ff61a66`; co-located on same branch); **SEC-008 CLOSED** (SSE/snapshot live-read slice). Export/async **deferred P2-021c/d** (surfaces still absent). **SEC-004 OPEN**. No G1.
 - **TASK-P2-020** Stream A ParentView completion — **integrated @ `857d95d`** (impl `18d2e35`, tip `25361fd`); parent-web unit **17/17** PASS; live smoke claimed; pickup-plan/delegation/onboarding + SEC-015/016 local-demo patterns; **G1 NOT claimed**.
 - **TASK-P2-023** Teacher freshness + Jordan shared outcome — **integrated @ `58a3e0f`** (impl `73b8d88`, tip `af11323`); teacher-web unit **30/30** PASS; SSE live board + FreshnessBanner; no G1.
@@ -28,7 +28,7 @@ Current milestone: **M1 Standard** (G1 not claimed) + **M2 ParentView / Enhanced
 - Prior: P2-000..017 wave; SEC-001/002/005/006/007/012/013/014 closed with evidence.
 
 ## Open highs (not closed)
-**SEC-004** (live actuation; no remediation implementation opened) is the **only open high**. **SEC-003 / SEC-008 / SEC-015 / SEC-016 are CLOSED** on evidenced local slices (with documented residuals). **G1 not claimed.**
+**SEC-004** (live actuation; no remediation implementation opened) is the **only open high**. **SEC-003 / SEC-008 / SEC-015 / SEC-016 are CLOSED** on evidenced local slices (with documented residuals). **P2-021 G1 is claimed for simulated stage only; this is not a production/OIDC/pilot claim.**
 
 ## Decision housekeeping
 - **D08** remains Guardian/carpool custody (unresolved, M3).
