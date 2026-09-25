@@ -66,13 +66,13 @@ describe('INV-08 duplicate arrival / observation (SIMULATED)', () => {
     assert.equal(a.json().autoAuthorize, false);
     assert.equal(b.json().autoAuthorize, false);
 
-    const visitCount = h.db.get<{ c: number }>(
+    const visitCount = await h.db.get<{ c: number }>(
       `SELECT COUNT(*) AS c FROM vehicle_visit WHERE session_id = ? AND school_id = ?`,
       [sessionId, IDS.schoolOak],
     );
     assert.equal(Number(visitCount?.c ?? 0), 1, 'INV-08: no duplicate visit from replayed observation');
 
-    const obsCount = h.db.get<{ c: number }>(
+    const obsCount = await h.db.get<{ c: number }>(
       `SELECT COUNT(*) AS c FROM observation WHERE session_id = ? AND device_id = ? AND device_sequence = ?`,
       [sessionId, 'sim-lpr-qa-dup', 77],
     );
@@ -164,7 +164,7 @@ describe('Stale version / optimistic concurrency (SIMULATED)', () => {
     assert.equal(stale.statusCode, 409);
     assert.equal(stale.json().code, 'VERSION_CONFLICT');
 
-    const row = h.db.get<{ status: string; version: number }>(
+    const row = await h.db.get<{ status: string; version: number }>(
       `SELECT status, version FROM dismissal_session WHERE id = ?`,
       [sessionId],
     );

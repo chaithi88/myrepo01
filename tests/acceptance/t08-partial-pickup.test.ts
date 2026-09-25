@@ -75,8 +75,9 @@ describe('T08 partial pickup disposition visibility (SIMULATED)', () => {
     });
     assert.equal(ready.statusCode, 200, ready.body);
 
+    // pickup_staff (RCC) for handoff / physical — teacher is classroom_staff only
     const handoff = await inject(h.app, 'POST', `/v1/dismissals/${alice!.dismissalId}/handoff`, {
-      actorId: IDS.userOakTeacher,
+      actorId: IDS.userOakRcc,
       schoolId: IDS.schoolOak,
       idem: 't08-alice-handoff',
       body: { expectedVersion: Number(ready.json().version), visitId: locked.visitId },
@@ -89,7 +90,7 @@ describe('T08 partial pickup disposition visibility (SIMULATED)', () => {
       'POST',
       `/v1/dismissals/${alice!.dismissalId}/confirm-physical-handoff`,
       {
-        actorId: IDS.userOakTeacher,
+        actorId: IDS.userOakRcc,
         schoolId: IDS.schoolOak,
         idem: 't08-alice-phys',
         body: {

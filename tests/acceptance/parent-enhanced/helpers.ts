@@ -2,6 +2,7 @@
  * Parent Enhanced acceptance helpers (TASK-P2-008 / RG-014).
  * Synthetic Oakridge/Pinecrest only. Imports cloud-api read-only.
  * Stage: simulated. G1 not claimed. M2 Enhanced not claimed complete.
+ * Auth: re-exports inject/headers from ../helpers.ts (mint signed Bearer by default).
  */
 import type { FastifyInstance } from 'fastify';
 import { IDS } from '../../../services/cloud-api/src/db/ids.js';
