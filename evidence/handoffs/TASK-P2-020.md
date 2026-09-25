@@ -2,7 +2,7 @@
 
 Task ID and requirement IDs: **TASK-P2-020** (Stream A ParentView completion) — pickup-plan view + change requests; parent delegation create/status/expiry/revoke; status chips; guardian onboarding beyond demo actor selector; SEC-015/016 local-demo patterns
 Author and reviewer: RG Parent (implementer); reviewers: RG Coordinator, RCC (shared Avery→Jordan outcome labels), Design (P2-020b screens on main)
-Repository branch: `task/P2-020-parent-completion` — tip **354511549160e85b7197cefeb1db89f97925758a**
+Repository branch and commit: `task/P2-020-parent-completion` — implementation `18d2e3593ade7a21f9b66cce16fb903e278da4cb`; branch tip `ac21cb8848775cdb088c1a0c09a82400252b414b`
 Worktree (local only, no push): `/workspace/rideguard-wt-parent-p2020`
 Rebased onto main tip: **`5a5f844`** (Backend P2-020a `958fd3a`, Design P2-020b, RCC P2-024, DevOps P2-022)
 Specification / contracts read: `evidence/handoffs/TASK-P2-020a.md`; Design parent pickup-plan + status-chips + onboarding screens on main; `GuardianTodayApi` / cloud-api `/v1/pickup-plans*` + delegations `parentStatus` + create `claimToken`
