@@ -48,13 +48,15 @@ Locking test: two+ clients, `FOR UPDATE` blocks until commit, READ COMMITTED iso
 
 ```bash
 export CLOUD_DATABASE_URL=postgresql://rideguard:rideguard@127.0.0.1:5432/rideguard_cloud
-export EDGE_DATABASE_URL=postgresql://rideguard:rideguard@127.0.0.1:5432/rideguard_edge
 export CLOUD_DB_DRIVER=pg
 export SIGNAL_ACTUATION_ENABLED=false
 export CLOUD_API_BASE_URL=http://127.0.0.1:4000
 export EDGE_PORT=4100
 export EDGE_SCHOOL_ID=22222222-2222-4222-8222-222222222201
 # Optional: EDGE_ACTOR_ID=33333333-3333-4333-8333-333333333301
+# EDGE_DATABASE_URL is provisioned for future/parity only — Edge runtime does NOT use it today
+# (durable path = EDGE_DATA_DIR NDJSON). Do not require it for Edge start.
+# export EDGE_DATABASE_URL=postgresql://rideguard:rideguard@127.0.0.1:5432/rideguard_edge
 ```
 
 ## 5. Synthetic seed + mint-token
@@ -111,14 +113,29 @@ npm run stop -- --reset      # wipe cluster data
 | API not `driver: pg` | Export `CLOUD_DB_DRIVER=pg` and `CLOUD_DATABASE_URL=postgresql://...` |
 | Conflating with PGlite | PGlite evidence stays under `evidence/test-runs/*pglite*`; TCP under `*-p2-022-tcp-pg*` |
 
-## Edge sim signal feedback (for RG Edge)
+## Edge sim signal feedback (RG Edge P2-022 reply)
 
-Edge does **not** require `EDGE_DATABASE_URL` for the current SIMULATED journal path (`EDGE_DATA_DIR`). For sim signal feedback / recovery tests without live hardware:
+Edge durable path today is **`EDGE_DATA_DIR` NDJSON** (`DurableEventLog`), not TCP `rideguard_edge`.
+`EDGE_DATABASE_URL` is unused by Edge runtime — future/parity only. **Do not require it for Edge start.**
+No Edge-specific infra startup hook beyond the commands below. No live hardware. See `evidence/handoffs/TASK-P2-022-edge-reply.md`.
 
-1. Keep `SIGNAL_ACTUATION_ENABLED=false` (edge forces actuation off in W1 anyway).
-2. Use edge scenario / journal APIs against local cloud-api (`CLOUD_API_BASE_URL`).
-3. Mint a signed synthetic Bearer for `EDGE_ACTOR_ID` (default Oak RCC) via mint-token; do not send raw UUID Bearer.
-4. Coordinate recovery/feedback test plans with Edge agent — see handoff TASK-P2-022.
+```bash
+npm test -w @rideguard/device-adapters
+npm test -w @rideguard/edge
+npm run smoke:signed-token -w @rideguard/edge
+
+SIGNAL_ACTUATION_ENABLED=false EDGE_PORT=4100 CLOUD_API_BASE_URL=http://127.0.0.1:4000 \
+  npm start -w @rideguard/edge
+```
+
+HTTP: `GET /health`; `POST /v1/local/signals/dispatch`; `POST /v1/local/signals/feedback`; `GET /v1/local/signals/:commandId`.
+Mint Bearer for default Oak RCC actor:
+
+```bash
+npm run mint-token -w @rideguard/cloud-api -- --sub 33333333-3333-4333-8333-333333333301
+```
+
+Keep `SIGNAL_ACTUATION_ENABLED=false`. Restart hydrate reloads the journal only — expired/stale commands are **not** auto-replayed.
 
 ## Secondary path (not required on this box)
 
