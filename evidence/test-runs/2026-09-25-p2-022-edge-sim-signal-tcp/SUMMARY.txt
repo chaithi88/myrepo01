@@ -1,0 +1,72 @@
+TASK-P2-022 — RG Edge support: sim signal feedback/recovery + TCP parity note
+Date: 2026-09-25 16:22 CDT (America/Chicago)
+Owner: RG Edge
+Branch: task/P2-022-edge-sim-signal-tcp-support
+Base: d03fbf2 (main)
+Worktree: /workspace/rideguard-wt-edge-p2022
+SIGNAL_ACTUATION_ENABLED=false (always); no live hardware; no SEC-004 remediation
+
+RESULTS
+-------
+1) TCP Postgres
+   - Already UP (DevOps cluster under rideguard-wt-devops infra/tcp-postgres)
+   - health PASSED: rideguard_cloud (42 tables, 1 tenant) + rideguard_edge (41 tables, 0 tenants)
+   - EDGE_DATABASE_URL=postgresql://rideguard:rideguard@127.0.0.1:5432/rideguard_edge
+   - Edge runtime does NOT consume EDGE_DATABASE_URL today (NDJSON DurableEventLog only)
+   - This slice did NOT start a second cluster (port 5432 already owned); health verified
+
+2) Tests (actuation off)
+   - npm test -w @rideguard/device-adapters → tests 19 / pass 19 / fail 0
+   - npm test -w @rideguard/edge → tests 44 / pass 44 / fail 0
+     signal-journal.test.ts covered:
+       missing feedback, FEEDBACK_MISMATCH, COMMAND_EXPIRED, STALE_EPOCH,
+       restart no auto-replay (hydrateFromJournal does not dispatchCommand),
+       health actuationEnabled:false + HTTP dispatch/feedback
+
+3) Mint Bearer (EDGE_ACTOR_ID Oak RCC)
+   - npm run mint-token -w @rideguard/cloud-api -- --sub 33333333-3333-4333-8333-333333333301
+   - JWT_SEGMENTS=3 OK
+   - Redacted shape: eyJhbGciOiJI...[REDACTED_PAYLOAD]...VKz-aqZI
+   - Full token NOT retained in handoff
+
+4) smoke:signed-token
+   - EDGE_SIGNED_TOKEN_SMOKE_OK
+   - raw UUID Bearer → UNSIGNED_TOKEN_REJECTED
+   - config mint bearerSegments=3; observation_forward 202
+
+5) Optional stack smoke (cloud-api already on :4000)
+   - Edge start :4100 → actuationEnabled:false, simulationMode:true
+   - POST /v1/local/signals/dispatch → phase acknowledged, actuationEnabled:false
+   - POST /v1/local/signals/feedback kind=observe → phase observed
+   - GET /health after → signalJournalPhases=3, actuationEnabled:false
+   - Edge process stopped after smoke (fuser 4100)
+
+DOCS
+----
+services/edge/README.md — added:
+  - Current vs future journal vs EDGE_DATABASE_URL
+  - Preferred DevOps entrypoints + HTTP + curl recipe
+  - Restart hydrate: no auto-replay
+
+BLOCKERS FOR DEVOPS WRAPPER
+---------------------------
+None for unit/sim path. Wrapper can call:
+  npm test -w @rideguard/device-adapters
+  npm test -w @rideguard/edge
+  npm run smoke:signed-token -w @rideguard/edge
+  SIGNAL_ACTUATION_ENABLED=false EDGE_PORT=4100 CLOUD_API_BASE_URL=http://127.0.0.1:4000 npm start -w @rideguard/edge
+Do NOT require EDGE_DATABASE_URL for Edge process start.
+Free :4100 with fuser -k 4100/tcp if needed; :4000 may linger similarly.
+
+ARTIFACTS
+---------
+00-build.txt
+01-device-adapters-test.txt
+02-edge-test.txt
+03-mint-token.txt (JWT middle redacted)
+04-smoke-signed-token.txt
+05-tcp-health.txt
+06-edge-start.txt / 06b-http-smoke.txt
+07-health.json / 07b-health-after.json
+08-dispatch.json / 09-get-command.json / 10-feedback.json
+SUMMARY.txt (this file)
