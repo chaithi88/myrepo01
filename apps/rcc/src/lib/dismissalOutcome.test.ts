@@ -38,39 +38,37 @@ describe('Parent broad labels', () => {
   });
 });
 
-describe('domain outcome labels (authorized ≠ handed_over ≠ staging)', () => {
-  it('ready_for_pickup is staging only', () => {
-    const label = domainOutcomeLabel('ready_for_pickup');
-    expect(label.toLowerCase()).toContain('staging');
-    expect(label.toLowerCase()).toContain('not handoff');
+describe('domain outcome labels (exact Parent Today chip parity)', () => {
+  it('matches Parent Today for ready_for_pickup', () => {
+    expect(domainOutcomeLabel('ready_for_pickup')).toBe('Ready for pickup');
   });
 
-  it('release_authorized is authorized release', () => {
-    expect(domainOutcomeLabel('release_authorized')).toBe('Authorized release');
+  it('matches Parent Today for release_authorized', () => {
+    expect(domainOutcomeLabel('release_authorized')).toBe('Release authorized');
   });
 
-  it('handed_over is physical handoff confirmed', () => {
-    expect(domainOutcomeLabel('handed_over')).toBe('Physical handoff confirmed');
+  it('matches Parent Today for handed_over', () => {
+    expect(domainOutcomeLabel('handed_over')).toBe('Handed over');
   });
 });
 
 describe('dismissalOutcomeView / formatOutcomeSummary', () => {
-  it('Jordan Enhanced seed: ready_for_pickup → in-progress, not handoff', () => {
+  it('Jordan Enhanced seed: ready_for_pickup → Ready for pickup / in-progress', () => {
     const v = dismissalOutcomeView({ state: 'ready_for_pickup', releaseCommitId: null });
     expect(v.broad).toBe('in-progress');
     expect(v.broadLabel).toBe('Pickup in progress');
     expect(v.hasReleaseCommit).toBe(false);
-    expect(v.domainLabel).toMatch(/staging only/i);
+    expect(v.domainLabel).toBe('Ready for pickup');
   });
 
-  it('after authorize-release: release_authorized + commit → in-progress', () => {
+  it('after authorize-release: Release authorized / in-progress', () => {
     const v = dismissalOutcomeView({
       state: 'release_authorized',
       releaseCommitId: 'rc-minted-at-handoff',
     });
     expect(v.broad).toBe('in-progress');
     expect(v.broadLabel).toBe('Pickup in progress');
-    expect(v.domainLabel).toBe('Authorized release');
+    expect(v.domainLabel).toBe('Release authorized');
     expect(v.hasReleaseCommit).toBe(true);
     expect(formatOutcomeSummary({
       state: 'release_authorized',
@@ -82,14 +80,14 @@ describe('dismissalOutcomeView / formatOutcomeSummary', () => {
     })).toContain('Pickup in progress');
   });
 
-  it('after confirm-physical: handed_over → completed', () => {
+  it('after confirm-physical: Handed over / completed', () => {
     const v = dismissalOutcomeView({
       state: 'handed_over',
       releaseCommitId: 'rc-minted-at-handoff',
     });
     expect(v.broad).toBe('completed');
     expect(v.broadLabel).toBe('Completed');
-    expect(v.domainLabel).toBe('Physical handoff confirmed');
+    expect(v.domainLabel).toBe('Handed over');
     expect(v.tone).toBe('done');
   });
 });

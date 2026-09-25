@@ -4,9 +4,9 @@
  * (duplicate switch; do not import cloud-api into the browser bundle).
  *
  * Domain statuses RCC must surface clearly (same semantics as Parent Today):
- * - ready_for_pickup — staging only; does NOT imply handoff
- * - release_authorized — authorized release (handoff path); NOT physical complete
- * - handed_over — physical handoff confirmed
+ * - ready_for_pickup — Ready for pickup (staging only; does NOT imply handoff)
+ * - release_authorized — Release authorized (handoff path; NOT physical complete)
+ * - handed_over — Handed over (physical handoff confirmed)
  *
  * Consume (delegation reserve→commit) ≠ authorize-release ≠ confirm-physical.
  */
@@ -60,8 +60,9 @@ export function broadStatusLabel(broad: BroadPickupStatus | null | undefined): s
 }
 
 /**
- * Exact-domain outcome copy for RCC Live.
- * Prefer these strings so Live and Parent agree on authorized vs handed-over vs staging.
+ * Exact Parent Today dismissal chip copy for RCC Live.
+ * Keep broadStatusLabel as the secondary broad status (for example, Pickup in progress
+ * or Completed); these labels are the primary domain outcome chips.
  */
 export function domainOutcomeLabel(state: string | null | undefined): string {
   switch (state) {
@@ -72,11 +73,11 @@ export function domainOutcomeLabel(state: string | null | undefined): string {
     case 'staging_acknowledged':
       return 'Staging acknowledged';
     case 'ready_for_pickup':
-      return 'Ready for pickup (staging only — not handoff)';
+      return 'Ready for pickup';
     case 'release_authorized':
-      return 'Authorized release';
+      return 'Release authorized';
     case 'handed_over':
-      return 'Physical handoff confirmed';
+      return 'Handed over';
     case 'held':
       return 'Held';
     case 'absent':
