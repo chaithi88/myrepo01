@@ -1,6 +1,6 @@
 # Daily engineering status
 
-Date and repository revision: **2026-09-25 CT** — local `/workspace/rideguard` tip after P2-020 integrate (merge `857d95d` / impl `18d2e35` / tip `25361fd`; board stamp follows). **Stream A + Teacher/RCC integrated tip candidate** (includes RCC P2-024). **No remotes** (D02 stay local).
+Date and repository revision: **2026-09-25 CT** — local `/workspace/rideguard` tip `9f7fae2a57b37b62023435bad6746bb5bfd94d46` (P2-020 merge `857d95d` + board stamp `9f7fae2`). **Stream A + Teacher/RCC integrated tip candidate** (Parent `857d95d` + Teacher `58a3e0f` + RCC `301f969`; includes P2-021b `a61966d`). **No remotes** (D02 stay local).
 
 Current milestone: **M1 Standard** (G1 not claimed) + **M2 ParentView / Enhanced** — **P2-020 / P2-021 / P2-022 integrated demo wave** active. Not production-ready. **G1 not claimed.**
 
