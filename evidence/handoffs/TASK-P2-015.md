@@ -2,7 +2,7 @@
 
 Task ID and requirement IDs: **TASK-P2-015** — Enhanced seed: ready Jordan dismissal for physical-after-consume (Teacher P2-006 gap)
 Author and reviewer: RG Backend (implementer); reviewer: RG Coordinator / RG Teacher / RG QA
-Repository branch and commit: `task/P2-015-enhanced-seed` — commit filled after commit; parent tip `2f54127ac44c1cb9d74cf7ece0ff80d987316fd2`
+Repository branch and commit: `task/P2-015-enhanced-seed` — implementation `82e94f003a0b024d089565c8f5f2513f29a49c94`; parent tip `2f54127ac44c1cb9d74cf7ece0ff80d987316fd2` (branch tip = `git rev-parse HEAD` after stamp commit)
 Specification and contract revisions read: `evidence/handoffs/TASK-P2-006.md` (gap); `evidence/handoffs/TASK-P2-004.md`; `docs/design/screens/handoff-confirmation.md`; `packages/domain/src/states/studentDismissal.ts`; `services/cloud-api/src/services/dismissalService.ts`; `services/cloud-api/src/db/seed.ts`
 
 ## What is implemented
@@ -81,6 +81,7 @@ npm test
 - device-adapters build: **PASS** (needed for root `npm test`)
 - `npm test` (2026-09-25 CT): **PASS** — domain 24, device-adapters 19, cloud-api 79 (incl. P2-015 ×2 + claim resolve `eligible`)
 - synth-claim-jordan resolve outcome: **eligible** (not expired/wrong-window)
+- implementation commit: `82e94f003a0b024d089565c8f5f2513f29a49c94`
 
 ## Known gaps / limitations
 - Dismissal `releaseCommitId` is minted at authorize-release / handoff, not copied from delegation consume — by design (consume ≠ physical).
