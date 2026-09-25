@@ -98,7 +98,7 @@ P2-007: added **SEC-012..SEC-016** (parent/delegate). **SEC-002 closed** 2026-09
 | Impact | Cross-school leak via non-HTTP surfaces; **plus** over-scope live session data to non-staff members on SSE/snapshot |
 | Owner | RG Backend / RG Analytics |
 | Remediation evidence | P2-021a Security scope review 2026-09-25 on `task/P2-021a-sec008-scope` @ tip `7a5b3e2`: inventory + focused SSE suite 4/4 + guardian SSE probe. Artifacts: `docs/security/evidence/p2-021a-sec008/`, `evidence/test-runs/2026-09-25-p2-021a-sec008/`, handoff `evidence/handoffs/TASK-P2-021a.md` |
-| Status | **open — KEEP OPEN** after P2-021a. Proposed: TASK-P2-021b (SSE/snapshot staff role gate); TASK-P2-021c/d (export/async workers when built). SEC-004/015/016 untouched. **Not** G1 |
+| Status | **open — KEEP OPEN** after P2-021a (scope-review cite above). Remediation opened on board: **TASK-P2-021b** (SSE/snapshot staff live-read role gate); **TASK-P2-021c** (export authz when export built); **TASK-P2-021d** (async workers when landed). SEC-004/015/016 untouched. **Not** G1 |
 
 ## SEC-009 — Audit trail not independently tamper-evident
 

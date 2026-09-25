@@ -1,6 +1,6 @@
 # Daily engineering status
 
-Date and repository revision: **2026-09-25 CT** — local `/workspace/rideguard` tip `4006e8dba873557bd5cb641cd4dcda0870ca3ae2` (merges P2-024 `301f969` / P2-022 `59fda78` / P2-020b `d03fbf2` / P2-020a `958fd3a` + board stamps). **No remotes** (D02 stay local).
+Date and repository revision: **2026-09-25 CT** — local `/workspace/rideguard` tip after P2-021a integrate (merge `511d50d` / tip `1b8ef86`; board stamp follows). **No remotes** (D02 stay local).
 
 Current milestone: **M1 Standard** (G1 not claimed) + **M2 ParentView / Enhanced** — **P2-020 / P2-021 / P2-022 integrated demo wave** active. Not production-ready. **G1 not claimed.**
 
@@ -9,10 +9,11 @@ Current milestone: **M1 Standard** (G1 not claimed) + **M2 ParentView / Enhanced
 - **TASK-P2-020** (Stream A Parent) — **ready** (P2-020a API handoff available @ `958fd3a`; Design P2-020b integrated) — ParentView completion + SEC-015/016 remediation with Security. Branch: `task/P2-020-parent-completion`. Acceptance: same-session Jordan Oakridge Enhanced demo Parent→delegate QR→Teacher→authorize→physical→ParentView **and** RCC same outcome.
 - **TASK-P2-020c** (Security SEC-015/016 re-check) — **ready** but **do not start close** until Parent+Backend remediation handoff.
 - **TASK-P2-021** (Stream B Integrated QA) — **ready** (harness prep parallel); full browser+G1-bar run **after** Coordinator integrates Stream A (+ Teacher/RCC support) onto one tip. Browser E2E required. Branch: `task/P2-021-integrated-qa`.
-- **TASK-P2-021a** (SEC-008 scope review) — **ready**; can start immediately in parallel to A.
+- **TASK-P2-021b** (SSE/snapshot staff live-read role gate / SEC-008) — **in_progress / ready**; Owner **RG Backend**; depends P2-021a; branch `task/P2-021b-sse-live-read-roles`. Guardian must not get schoolwide live stream. **SEC-008 remains OPEN** (medium).
 - **TASK-P2-023** (Teacher freshness + shared demo) — **ready** (soft on Stream A integrate). Branch: `task/P2-023-teacher-freshness-demo`.
 
 ## Recently closed / integrated
+- **TASK-P2-021a** SEC-008 scope review — **integrated @ `511d50d`** (tip `1b8ef86`); decision **KEEP OPEN** (medium); SSE exists school-scoped without requireRole; WS/export/async absent; opened P2-021b/c/d; no G1; **SEC-008 remains OPEN**.
 - **TASK-P2-020a** Backend Parent pickup-plan + delegation status/expiry — **integrated @ `958fd3a`** (impl `0cc9149`, tip `e1e2a8b`); cloud-api **123/123** PASS post-merge; unblocks Parent P2-020; no G1; **SEC-004 remains open**.
 - **TASK-P2-020b** Parent design state gap-fill — **integrated @ `d03fbf2`** (tip `6b59b17`); docs-only pickup-plan view / delegation lifecycle / onboarding; no G1.
 - **TASK-P2-022** Stream C disposable TCP Postgres — **integrated @ `59fda78`** (impl `c0255d3`); tcp_up embedded-postgres @ 127.0.0.1:5432; health+migrate+locking 3/3; **L01 mitigated on box (TCP)**; sql.js/PGlite evidence separate; `SIGNAL_ACTUATION_ENABLED=false`; not G1/prod.
@@ -32,7 +33,7 @@ Current milestone: **M1 Standard** (G1 not claimed) + **M2 ParentView / Enhanced
 ## Residuals
 - **P2-018 / SEC-003**: local close stands; ~~Edge raw Bearer~~ superseded by **P2-019d**; OIDC/MFA/networked residual remains. **SEC-004 remains OPEN.**
 - **SEC-015 / SEC-016**: open mediums — remediation in P2-020 + re-check P2-020c.
-- **SEC-008**: open medium — scope review P2-021a (parallel).
+- **SEC-008**: open medium — **KEEP OPEN** after P2-021a; **P2-021b assigned** (SSE/snapshot staff live-read role gate); P2-021c/d deferred (export/async when built).
 - Roadmap not started: **RG-016** Exceptions/Admin, displays, website, analytics, native beyond Expo shell.
 
 ## Nothing waiting on Chandra for local synthetic engineering
