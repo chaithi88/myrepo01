@@ -1,6 +1,6 @@
 # Daily engineering status
 
-Date and repository revision: **2026-09-25 CT** — local `/workspace/rideguard` tip `7a5b3e2` (docs tip after P2-019d Edge mint integration docs). **No remotes** (D02 stay local).
+Date and repository revision: **2026-09-25 CT** — local `/workspace/rideguard` tip after P2-024 integrate (merge `301f969`; board stamp follows). **No remotes** (D02 stay local).
 
 Current milestone: **M1 Standard** (G1 not claimed) + **M2 ParentView / Enhanced** — **P2-020 / P2-021 / P2-022 integrated demo wave** active. Not production-ready. **G1 not claimed.**
 
@@ -14,9 +14,9 @@ Current milestone: **M1 Standard** (G1 not claimed) + **M2 ParentView / Enhanced
 - **TASK-P2-021a** (SEC-008 scope review) — **ready**; can start immediately in parallel to A.
 - **TASK-P2-022** (Stream C DevOps TCP Postgres + startup) — **ready** / investigate same day; TCP Postgres contingent on box capability. Branch: `task/P2-022-devops-tcp-pg-startup`. Not on Chandra Mac; no paid cloud.
 - **TASK-P2-023** (Teacher freshness + shared demo) — **ready** (soft on Stream A integrate). Branch: `task/P2-023-teacher-freshness-demo`.
-- **TASK-P2-024** (RCC shared demo outcome) — **ready** (soft on Stream A integrate). Do **not** start RG-016. Branch: `task/P2-024-rcc-shared-outcome`.
 
 ## Recently closed / integrated
+- **TASK-P2-024** RCC shared authorized/handoff outcome — **integrated @ `301f969`** (impl `6048dc8`, branch tip `d33b097`); Parent P2-020 / Teacher P2-023 / Backend P2-020a still pending for full integrated demo; no G1; **SEC-004 remains open**; do not start RG-016.
 - **TASK-P2-019d** Edge signed-token clients — **integrated @ `2c34410`** (docs tip `7a5b3e2`); Edge resolves Bearer via `@rideguard/api-client` minting; P2-019 client mint wave complete; no G1; **SEC-004 remains the only open high**.
 - **TASK-P2-019a/b/c** Parent/Teacher/RCC signed-token clients — integrated; SEC-003 local CLOSED.
 - **TASK-P2-018** Security SEC-003 re-check — **SEC-003 CLOSED** for local raw-Bearer; OIDC/MFA/networked residual explicit.
