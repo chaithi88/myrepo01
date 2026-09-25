@@ -8,7 +8,7 @@
 - Disk/queue bounds + `diskPressure()` / inhibit critical accepts
 - **ObservationForwarder** → cloud-api `POST /v1/observations` and `/v1/observations/batch` (Idempotency-Key, **signed synthetic Bearer**, X-School-Id, X-Session-Id; body sessionId also sent)
 - **SignalDispatcher** + durable `signal_phase` journal records (requested → acknowledged → observed / unverified / failed / rejected); live actuation DISABLED
-- **Fastify** HTTP host: `GET /health` (actuationEnabled:false), `POST /v1/local/observations`, `POST /v1/local/signals/dispatch`, `POST /v1/local/signals/feedback`
+- **Fastify** HTTP host: `GET /health` (actuationEnabled:false), `POST /v1/local/observations`, `POST /v1/local/signals/dispatch`, `POST /v1/local/signals/feedback`, `GET /v1/local/signals/:commandId`
 - Scenario runner for two-lane synthetic arrival/exit fixtures
 
 No RCC streams. No live hardware. Soft dep on M0/M1 contracts only.
@@ -53,6 +53,7 @@ npm run mint-token -w @rideguard/cloud-api -- --sub 33333333-3333-4333-8333-3333
 | `SYNTHETIC_AUTH_TTL_SEC` | `86400` |
 | `EDGE_HOST` / `EDGE_PORT` | `127.0.0.1` / `4100` |
 | `SIGNAL_ACTUATION_ENABLED` | `false` (ignored for enablement — always disabled in W1) |
+| `EDGE_DATABASE_URL` | _(unused by Edge runtime today — TCP `rideguard_edge` future/parity only)_ |
 
 ## Run
 
@@ -63,6 +64,82 @@ npm start -w @rideguard/edge
 npm run test -w @rideguard/edge
 npm run smoke:signed-token -w @rideguard/edge
 ```
+
+## Durable journal vs TCP Postgres (TASK-P2-022)
+
+**Current (runtime today):** Edge durable state is an **NDJSON journal** via `DurableEventLog` under `EDGE_DATA_DIR` (default `services/edge/data/`). On restart, the in-memory index is **reloaded** from that journal. **Expired / stale signal commands are NOT auto-replayed** to actuators (`hydrateFromJournal` does not call `dispatchCommand`).
+
+**`EDGE_DATABASE_URL` is unused by Edge runtime today.** TCP DB `rideguard_edge` (`postgresql://rideguard:rideguard@127.0.0.1:5432/rideguard_edge`) is provisioned by DevOps for **future / parity** only. This support slice does **not** wire Edge to Postgres; do not point Edge journal persistence at TCP yet.
+
+| Store | Used by Edge now? | Notes |
+|-------|-------------------|--------|
+| `EDGE_DATA_DIR` NDJSON (`DurableEventLog`) | **Yes** | Persist-before-ack journal + signal_phase records |
+| `EDGE_DATABASE_URL` / `rideguard_edge` | **No** | Provisioned; future only — not consumed in P2-022 |
+
+`SIGNAL_ACTUATION_ENABLED` must stay **`false`**. Edge forces `actuationEnabled:false` / no live hardware.
+
+## Preferred entrypoints (DevOps infra wrappers)
+
+```bash
+# Unit / sim recovery (no live hardware; actuation always off)
+npm test -w @rideguard/device-adapters
+npm test -w @rideguard/edge
+# covers signal-journal.test.ts: missing / mismatch / expired / stale / restart no auto-replay
+
+# Signed synthetic Bearer smoke (needs deps built; cloud-api reachable for me/observation paths)
+npm run smoke:signed-token -w @rideguard/edge
+
+# Process
+SIGNAL_ACTUATION_ENABLED=false EDGE_PORT=4100 CLOUD_API_BASE_URL=http://127.0.0.1:4000 \
+  npm start -w @rideguard/edge
+
+# Optional pre-mint (Oak RCC EDGE_ACTOR_ID default):
+npm run mint-token -w @rideguard/cloud-api -- --sub 33333333-3333-4333-8333-333333333301
+```
+
+### HTTP (local Fastify)
+
+| Method | Path | Notes |
+|--------|------|--------|
+| `GET` | `/health` | Expect `actuationEnabled:false`, `simulationMode:true` |
+| `POST` | `/v1/local/signals/dispatch` | Full `SignalCommandEnvelope` (`commandId`, `idempotencyKey`, `expiresAt`, …) |
+| `POST` | `/v1/local/signals/feedback` | `{ commandId, kind: observe|fail_missing, observedState? }` |
+| `GET` | `/v1/local/signals/:commandId` | Phases + feedback snapshot |
+
+### Curl recipe (actuation off)
+
+```bash
+# health
+curl -sS http://127.0.0.1:4100/health
+
+# dispatch (SIMULATED — acknowledged ≠ observed)
+curl -sS -X POST http://127.0.0.1:4100/v1/local/signals/dispatch \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "tenantId":"11111111-1111-4111-8111-111111111111",
+    "schoolId":"22222222-2222-4222-8222-222222222201",
+    "sessionId":"session-local",
+    "commandId":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa01",
+    "batchId":"batch-1",
+    "controllerEpoch":1,
+    "desiredMovement":"authorize_exit",
+    "expectedState":"exit_green",
+    "interlockEvidenceRef":"sim://interlock",
+    "expiresAt":"2099-01-01T00:00:00.000Z",
+    "issuer":"edge-sim",
+    "idempotencyKey":"idem-local-1"
+  }'
+
+# feedback observe
+curl -sS -X POST http://127.0.0.1:4100/v1/local/signals/feedback \
+  -H 'Content-Type: application/json' \
+  -d '{"commandId":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa01","kind":"observe","observedState":"exit_green"}'
+
+# status
+curl -sS http://127.0.0.1:4100/v1/local/signals/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa01
+```
+
+**Restart hydrate:** DurableEventLog reload only — expired/stale commands are **not** auto-replayed.
 
 ## Node fsync limits
 
