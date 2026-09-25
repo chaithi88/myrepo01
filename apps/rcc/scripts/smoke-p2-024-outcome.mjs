@@ -61,11 +61,11 @@ function broadStatusLabel(broad) {
 function domainOutcomeLabel(state) {
   switch (state) {
     case 'ready_for_pickup':
-      return 'Ready for pickup (staging only — not handoff)';
+      return 'Ready for pickup';
     case 'release_authorized':
-      return 'Authorized release';
+      return 'Release authorized';
     case 'handed_over':
-      return 'Physical handoff confirmed';
+      return 'Handed over';
     default:
       return String(state);
   }
@@ -102,14 +102,14 @@ async function api(method, path, { actor = ACTOR_RCC, idem, body } = {}) {
   return { status: res.status, json, etag: res.headers.get('etag') };
 }
 
-function assertOutcome(state, expectBroad, expectDomainPart) {
+function assertOutcome(state, expectBroad, expectDomainLabel) {
   const broad = mapDismissalToBroad(state);
   const label = broadStatusLabel(broad);
   const domain = domainOutcomeLabel(state);
   const ok =
     broad === expectBroad &&
     label === (expectBroad === 'in-progress' ? 'Pickup in progress' : expectBroad === 'completed' ? 'Completed' : label) &&
-    domain.toLowerCase().includes(expectDomainPart.toLowerCase());
+    domain === expectDomainLabel;
   log(
     `map ${state}`,
     ok,
@@ -123,9 +123,9 @@ async function main() {
   let failed = false;
 
   // Offline unit-equivalent checks (always run)
-  if (!assertOutcome('ready_for_pickup', 'in-progress', 'staging')) failed = true;
-  if (!assertOutcome('release_authorized', 'in-progress', 'authorized')) failed = true;
-  if (!assertOutcome('handed_over', 'completed', 'physical handoff')) failed = true;
+  if (!assertOutcome('ready_for_pickup', 'in-progress', 'Ready for pickup')) failed = true;
+  if (!assertOutcome('release_authorized', 'in-progress', 'Release authorized')) failed = true;
+  if (!assertOutcome('handed_over', 'completed', 'Handed over')) failed = true;
 
   const health = await api('GET', '/health').catch((e) => ({ status: 0, json: { error: String(e) } }));
   if (health.status !== 200) {
