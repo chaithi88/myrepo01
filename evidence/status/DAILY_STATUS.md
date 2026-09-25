@@ -1,6 +1,6 @@
 # Daily engineering status
 
-Date and repository revision: **2026-09-25 CT** — local `/workspace/rideguard` tip `0cdd035` (P2-022 follow-up merges: Edge docs `be76c84`; Backend seed-cli `730f52b`; DevOps runbook `332091d` + board stamp `0cdd035`). **No remotes** (D02 stay local).
+Date and repository revision: **2026-09-25 CT** — local `/workspace/rideguard` tip after P2-021 harness integrate (merge `d9cf3fd` / branch tip `a3614b5`; board stamp follows). **No remotes** (D02 stay local).
 
 Current milestone: **M1 Standard** (G1 not claimed) + **M2 ParentView / Enhanced** — **P2-020 / P2-021 / P2-022 integrated demo wave** active. Not production-ready. **G1 not claimed.**
 
@@ -8,11 +8,12 @@ Current milestone: **M1 Standard** (G1 not claimed) + **M2 ParentView / Enhanced
 - **P2-020 wave (Streams A/B/C)** — plan `evidence/status/WAVE_P2-020_PLAN.md`. Tip base **`7a5b3e2`**. No G1; **SEC-004 remains the only open high**.
 - **TASK-P2-020** (Stream A Parent) — **ready** (P2-020a API handoff available @ `958fd3a`; Design P2-020b integrated) — ParentView completion + SEC-015/016 remediation with Security. Branch: `task/P2-020-parent-completion`. Acceptance: same-session Jordan Oakridge Enhanced demo Parent→delegate QR→Teacher→authorize→physical→ParentView **and** RCC same outcome.
 - **TASK-P2-020c** (Security SEC-015/016 re-check) — **ready** but **do not start close** until Parent+Backend remediation handoff.
-- **TASK-P2-021** (Stream B Integrated QA) — **ready** (harness prep parallel); full browser+G1-bar run **after** Coordinator integrates Stream A (+ Teacher/RCC support) onto one tip. Browser E2E required. Branch: `task/P2-021-integrated-qa`.
+- **TASK-P2-021** (Stream B Integrated QA) — **harness_ready / in_progress @ `d9cf3fd`** (branch tip `a3614b5`); Playwright harness + signed-synthetic mint helpers on main. Full integrated gate **waiting** Parent P2-020 + Teacher P2-023 tip. **G1 NOT claimed.** Branch: `task/P2-021-integrated-qa`.
 - **TASK-P2-021b** (SSE/snapshot staff live-read role gate / SEC-008) — **in_progress / ready**; Owner **RG Backend**; depends P2-021a; branch `task/P2-021b-sse-live-read-roles`. Guardian must not get schoolwide live stream. **SEC-008 remains OPEN** (medium).
 - **TASK-P2-023** (Teacher freshness + shared demo) — **ready** (soft on Stream A integrate). Branch: `task/P2-023-teacher-freshness-demo`.
 
 ## Recently closed / integrated
+- **TASK-P2-021** Playwright harness + signed-synthetic mint — **harness_ready @ `d9cf3fd`** (tip `a3614b5`); acceptance inject mint + Playwright shell smokes; **full gate not started**; waiting Parent P2-020 + Teacher P2-023; **G1 NOT claimed**.
 - **TASK-P2-021a** SEC-008 scope review — **integrated @ `511d50d`** (tip `1b8ef86`); decision **KEEP OPEN** (medium); SSE exists school-scoped without requireRole; WS/export/async absent; opened P2-021b/c/d; no G1; **SEC-008 remains OPEN**.
 - **TASK-P2-020a** Backend Parent pickup-plan + delegation status/expiry — **integrated @ `958fd3a`** (impl `0cc9149`, tip `e1e2a8b`); cloud-api **123/123** PASS post-merge; unblocks Parent P2-020; no G1; **SEC-004 remains open**.
 - **TASK-P2-020b** Parent design state gap-fill — **integrated @ `d03fbf2`** (tip `6b59b17`); docs-only pickup-plan view / delegation lifecycle / onboarding; no G1.
