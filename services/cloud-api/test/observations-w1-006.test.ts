@@ -10,19 +10,14 @@ import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import { loadFixtureObservations } from '../src/util/fixtureReplay.js';
 import type { FastifyInstance } from 'fastify';
+import { authHeaders } from './helpers/authHeaders.js';
 
 let db: DbClient;
 let app: FastifyInstance;
 
 function headers(actorId: string, schoolId: string, idem?: string, sessionId?: string) {
-  const h: Record<string, string> = {
-    authorization: `Bearer ${actorId}`,
-    'x-school-id': schoolId,
-    'content-type': 'application/json',
-  };
-  if (idem) h['idempotency-key'] = idem;
-  if (sessionId) h['x-session-id'] = sessionId;
-  return h;
+  const extra = sessionId ? { 'x-session-id': sessionId } : undefined;
+  return authHeaders(actorId, schoolId, idem, extra);
 }
 
 async function inject(

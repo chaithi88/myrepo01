@@ -12,7 +12,7 @@ Local **M1** cloud API with real persistence for tenant/school/roster, dismissal
   - **PGlite** (preferred in-workspace Postgres-compatible) — applies `database/schema.sql` + migrations via DevOps sql-prep patterns
   - **pg** Pool (optional TCP) — when `CLOUD_DATABASE_URL=postgresql://...` is reachable
 - Domain transitions: `@rideguard/domain` (optimistic versioning + guards)
-- Auth (local): `Authorization: Bearer <app_user_id>` + required `X-School-Id`
+- Auth (local): **signed synthetic HS256 JWT** (`AUTH_MODE=signed-synthetic` default) + required `X-School-Id` — see below
 - Mutations require `Idempotency-Key`
 
 ## Database driver selection
@@ -48,6 +48,35 @@ CLOUD_DB_DRIVER=pg CLOUD_DATABASE_URL=postgresql://rideguard:rideguard@localhost
 
 sql.js remains the default demo adapter.
 
+
+## Synthetic auth tokens (TASK-P2-018 / SEC-003 local hardening)
+
+**LOCAL DEMO ONLY.** Not production IdP/OIDC/MFA (ADR-006 remains **proposed**). This change does **not** close SEC-003 for networked/pilot exposure.
+
+Default `AUTH_MODE=signed-synthetic` rejects raw `Authorization: Bearer <app_user.id>` (`UNSIGNED_TOKEN_REJECTED`). Clients must send a compact **HS256 JWT** with claims `sub` (app_user id), `aud`, `exp`, `iat`, `syn: true`, signed with HMAC-SHA256.
+
+| Variable | Default | Notes |
+|----------|---------|-------|
+| `AUTH_MODE` | `signed-synthetic` | Opt-in `legacy-user-id` accepts raw user ids (**emergency local debug only**; labeled insecure) |
+| `SYNTHETIC_AUTH_HMAC_SECRET` | documented insecure default | **Never** use default beyond trusted local demo |
+| `SYNTHETIC_AUTH_AUD` | `rideguard-local` | Token `aud` must match |
+| `SYNTHETIC_AUTH_TTL_SEC` | `86400` | Mint helper TTL |
+
+```bash
+# Mint a demo token for a seed user
+npm run mint-token -w @rideguard/cloud-api -- --sub 33333333-3333-4333-8333-333333333301
+
+# Seed also prints truncated sample tokens
+npm run seed -w @rideguard/cloud-api
+
+# Programmatic (Node)
+import { mintSyntheticToken } from '@rideguard/cloud-api/auth/syntheticToken';
+const token = mintSyntheticToken(appUserId);
+// Authorization: Bearer ${token}
+```
+
+Residual: Security re-check + policy own SEC-003 close for any networked/pilot path. **No G1.**
+
 ## Seed fixture (two schools)
 
 See `src/db/ids.ts` — Oakridge + Pinecrest synthetic IDs only.
@@ -73,7 +102,7 @@ Architect **P2-000** OpenAPI for parent/guardian/delegation was not merged on th
 | POST | `/v1/invitations/:id/deny` | `school_admin` | Deny open invitation |
 | GET | `/v1/parent/today` | `guardian` | Today for linked + pending-own children only; pending has `accessGranted: false`; `?schoolDate=YYYY-MM-DD` |
 
-Auth: `Authorization: Bearer <app_user_id>` + `X-School-Id` (unchanged). No cross-family data. P2-004 Enhanced reserve/commit implemented (see below). Not G1 / live-school.
+Auth: signed synthetic Bearer JWT + `X-School-Id` (TASK-P2-018). No cross-family data. P2-004 Enhanced reserve/commit implemented (see below). Not G1 / live-school.
 
 Seed guardians: `userOakGuardianAvery`, `userOakGuardianCasey` (Oakridge Quinn); pending invite Casey→Riley.
 
@@ -91,7 +120,7 @@ Documented schema: `docs/integrations/synthetic-csv-import.md`. Fixtures under `
 | GET | `/v1/imports/:id/preview` | `school_admin`, `rcc_operator` | Live counts; missing rows ≠ deletions |
 | POST | `/v1/imports/:id/commit` | `school_admin` | Idempotent by checksum+school; relationship diffs → pending invitation (no auto guardianship) |
 
-**Non-claims:** does not close SEC-005; no G1; SEC-003 Bearer unchanged; synthetic only.
+**Non-claims:** does not close SEC-005; no G1; SEC-003 remains open for networked/pilot (local signed-synthetic only); synthetic only.
 
 ## Enhanced authorization protocol (TASK-P2-004 / RG-011 / SEC-002)
 

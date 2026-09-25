@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { openCloudDb, type DbClient } from './db/client.js';
 import { seedSyntheticFixture } from './db/seed.js';
 import { buildApp } from './app.js';
+import { getAuthMode, getSyntheticAudience } from './auth/syntheticToken.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '../../..');
@@ -24,7 +25,9 @@ async function main() {
   console.log(`RideGuard cloud-api listening on http://${host}:${port}`);
   console.log(`Persistence driver: ${db.driver}`);
   if (db.driver === 'sqljs') console.log(`SQLite file: ${dbPath}`);
-  console.log('Synthetic auth: Authorization: Bearer <app_user_id> + X-School-Id');
+  console.log(`Synthetic auth mode: ${getAuthMode()} (AUD=${getSyntheticAudience()})`);
+  console.log('Mint tokens: npm run mint-token -w @rideguard/cloud-api -- --sub <app_user_id>');
+  console.log('Header: Authorization: Bearer <signed-synthetic-jwt> + X-School-Id');
 }
 
 main().catch((err) => {
