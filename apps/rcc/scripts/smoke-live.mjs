@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 /**
- * TASK-W1-021 smoke: Oakridge path + W1-012 hold/batches/snapshot + W1-017 SSE events.
- * Synthetic IDs only. Does not start a browser.
+ * TASK-W1-021 / P2-019 smoke: Oakridge path + hold/batches/snapshot + SSE.
+ * Synthetic IDs only. Sends signed HS256 JWTs (P2-018), not raw actor UUIDs.
+ * Does not start a browser. LOCAL DEMO ONLY.
  */
 import { randomUUID } from 'node:crypto';
+import { mintSyntheticToken } from '@rideguard/cloud-api/auth/syntheticToken';
 
 const BASE = process.env.CLOUD_API_URL ?? 'http://127.0.0.1:4000';
 const SCHOOL = '22222222-2222-4222-8222-222222222201';
@@ -12,6 +14,17 @@ const TEACHER = '33333333-3333-4333-8333-333333333302';
 const VEHICLE = '66666666-6666-4666-8666-666666666601';
 const ALICE = '44444444-4444-4444-8444-444444444401';
 const BOB = '44444444-4444-4444-8444-444444444402';
+
+/** Cache minted JWTs per actor (LOCAL DEMO ONLY). */
+const tokenByActor = new Map();
+function bearerFor(actorId) {
+  let t = tokenByActor.get(actorId);
+  if (!t) {
+    t = mintSyntheticToken(actorId);
+    tokenByActor.set(actorId, t);
+  }
+  return t;
+}
 
 const results = [];
 
@@ -23,7 +36,7 @@ function log(step, ok, detail) {
 
 async function api(method, path, { actor = ACTOR, idem, body, ifNoneMatch } = {}) {
   const headers = {
-    Authorization: `Bearer ${actor}`,
+    Authorization: `Bearer ${bearerFor(actor)}`,
     'X-School-Id': SCHOOL,
     Accept: 'application/json',
     'Content-Type': 'application/json',
@@ -55,16 +68,34 @@ function schoolDate() {
 }
 
 async function main() {
-  console.log(`smoke-live (W1-021) against ${BASE}`);
+  console.log(`smoke-live (W1-021/P2-019 signed-synthetic) against ${BASE}`);
   const health = await api('GET', '/health');
   log('GET /health', health.status === 200 && health.json?.ok === true, JSON.stringify(health.json));
 
   const me = await api('GET', '/v1/me');
   log('GET /v1/me Oak RCC', me.status === 200 && me.json?.actorId === ACTOR, me.json?.displayName);
 
-  const denied = await fetch(`${BASE}/v1/me`, {
+  const rawReject = await fetch(`${BASE}/v1/me`, {
     headers: {
       Authorization: `Bearer ${ACTOR}`,
+      'X-School-Id': SCHOOL,
+    },
+  });
+  let rawCode = null;
+  try {
+    rawCode = JSON.parse(await rawReject.text())?.code;
+  } catch {
+    /* ignore */
+  }
+  log(
+    'raw Bearer UUID → UNSIGNED_TOKEN_REJECTED',
+    rawReject.status === 401 && rawCode === 'UNSIGNED_TOKEN_REJECTED',
+    `status=${rawReject.status} code=${rawCode}`,
+  );
+
+  const denied = await fetch(`${BASE}/v1/me`, {
+    headers: {
+      Authorization: `Bearer ${bearerFor(ACTOR)}`,
       'X-School-Id': '22222222-2222-4222-8222-222222222202',
     },
   });
@@ -265,8 +296,9 @@ async function main() {
   log('mark ready', ready.status === 200, ready.json?.state);
   dB = ready.json;
 
+  // Handoff requires pickup_staff (SEC-001); Oak RCC has it — teacher is classroom_staff only.
   const handoff = await api('POST', `/v1/dismissals/${dB.dismissalId}/handoff`, {
-    actor: TEACHER,
+    actor: ACTOR,
     idem: `smoke-handoff-${randomUUID()}`,
     body: { expectedVersion: dB.version, visitId: visitB.json.visitId },
   });
@@ -274,7 +306,7 @@ async function main() {
   dB = handoff.json;
 
   const phys = await api('POST', `/v1/dismissals/${dB.dismissalId}/confirm-physical-handoff`, {
-    actor: TEACHER,
+    actor: ACTOR,
     idem: `smoke-phys-${randomUUID()}`,
     body: { expectedVersion: dB.version, releaseCommitId: dB.releaseCommitId },
   });
@@ -299,7 +331,7 @@ async function main() {
     const url = `${BASE}/v1/sessions/${sessionId}/events?heartbeatMs=200&pollMs=100&maxDurationMs=800`;
     const res = await fetch(url, {
       headers: {
-        Authorization: `Bearer ${ACTOR}`,
+        Authorization: `Bearer ${bearerFor(ACTOR)}`,
         'X-School-Id': SCHOOL,
         Accept: 'text/event-stream',
       },

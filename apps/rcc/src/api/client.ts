@@ -16,6 +16,7 @@ import {
   type SessionEventsQuery,
   type SseHandlers,
 } from './sse.js';
+import { resolveSyntheticBearerToken } from './syntheticAuth.js';
 
 export class CloudApiError extends Error {
   readonly status: number;
@@ -47,8 +48,18 @@ export class CloudApiError extends Error {
 
 export interface CloudApiConfig {
   baseUrl: string;
+  /** app_user id — JWT `sub` for local synthetic mint (LOCAL DEMO ONLY). */
   actorId: string;
   schoolId: string;
+  /**
+   * Optional pre-minted compact HS256 JWT (e.g. VITE_SYNTHETIC_TOKEN).
+   * When omitted, client mints via Web Crypto using syntheticSecret/Aud.
+   */
+  accessToken?: string;
+  /** LOCAL DEMO ONLY — align with API SYNTHETIC_AUTH_HMAC_SECRET. */
+  syntheticSecret?: string;
+  /** LOCAL DEMO ONLY — align with API SYNTHETIC_AUTH_AUD (default rideguard-local). */
+  syntheticAud?: string;
 }
 
 function newIdempotencyKey(prefix: string): string {
@@ -56,18 +67,38 @@ function newIdempotencyKey(prefix: string): string {
 }
 
 export class CloudApiClient {
+  private bearerPromise: Promise<string> | null = null;
+
   constructor(private readonly config: CloudApiConfig) {}
 
   get baseUrl(): string {
     return this.config.baseUrl.replace(/\/$/, '');
   }
 
-  private headers(opts?: {
+  get actorId(): string {
+    return this.config.actorId;
+  }
+
+  /** Resolve Authorization Bearer JWT (never raw actor UUID). Cached after first mint. */
+  async getAccessToken(): Promise<string> {
+    if (!this.bearerPromise) {
+      this.bearerPromise = resolveSyntheticBearerToken({
+        actorId: this.config.actorId,
+        preMintedToken: this.config.accessToken,
+        secret: this.config.syntheticSecret,
+        aud: this.config.syntheticAud,
+      });
+    }
+    return this.bearerPromise;
+  }
+
+  private async headers(opts?: {
     idempotencyKey?: string;
     ifNoneMatch?: string;
-  }): HeadersInit {
+  }): Promise<Record<string, string>> {
+    const token = await this.getAccessToken();
     const h: Record<string, string> = {
-      Authorization: `Bearer ${this.config.actorId}`,
+      Authorization: `Bearer ${token}`,
       'X-School-Id': this.config.schoolId,
       Accept: 'application/json',
       'Content-Type': 'application/json',
@@ -94,7 +125,7 @@ export class CloudApiClient {
     try {
       res = await fetch(url, {
         method,
-        headers: this.headers({
+        headers: await this.headers({
           idempotencyKey: opts?.idempotencyKey,
           ifNoneMatch: opts?.ifNoneMatch,
         }),
@@ -312,8 +343,9 @@ export class CloudApiClient {
   /**
    * SSE live stream (W1-017). Uses fetch+ReadableStream so Bearer + X-School-Id
    * headers can be sent (browser EventSource cannot). Does not put tokens in query.
+   * Bearer is a signed synthetic JWT (P2-019), never raw actor UUID.
    */
-  openSessionEvents(
+  async openSessionEvents(
     sessionId: string,
     opts?: {
       query?: SessionEventsQuery;
@@ -322,17 +354,17 @@ export class CloudApiClient {
     },
   ): Promise<void> {
     const path = sessionEventsPath(sessionId, opts?.query);
+    const token = await this.getAccessToken();
     return openFetchSse({
       url: `${this.baseUrl}${path}`,
       headers: {
-        Authorization: `Bearer ${this.config.actorId}`,
+        Authorization: `Bearer ${token}`,
         'X-School-Id': this.config.schoolId,
       },
       signal: opts?.signal,
       handlers: opts?.handlers,
     });
   }
-
 }
 
 export function defaultConfigFromEnv(): CloudApiConfig {
@@ -340,5 +372,8 @@ export function defaultConfigFromEnv(): CloudApiConfig {
     baseUrl: import.meta.env.VITE_CLOUD_API_URL ?? 'http://127.0.0.1:4000',
     actorId: import.meta.env.VITE_ACTOR_ID ?? '33333333-3333-4333-8333-333333333301',
     schoolId: import.meta.env.VITE_SCHOOL_ID ?? '22222222-2222-4222-8222-222222222201',
+    accessToken: import.meta.env.VITE_SYNTHETIC_TOKEN || undefined,
+    syntheticSecret: import.meta.env.VITE_SYNTHETIC_AUTH_HMAC_SECRET || undefined,
+    syntheticAud: import.meta.env.VITE_SYNTHETIC_AUTH_AUD || undefined,
   };
 }

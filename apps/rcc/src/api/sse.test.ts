@@ -64,7 +64,7 @@ describe('openFetchSse', () => {
     await openFetchSse({
       url: 'http://127.0.0.1:4000/v1/sessions/s/events',
       headers: {
-        Authorization: 'Bearer actor-1',
+        Authorization: 'Bearer aaa.bbb.ccc',
         'X-School-Id': 'school-1',
       },
       handlers: {
@@ -73,7 +73,7 @@ describe('openFetchSse', () => {
     });
 
     const headers = captured?.headers as Record<string, string>;
-    expect(headers.Authorization).toBe('Bearer actor-1');
+    expect(headers.Authorization).toBe('Bearer aaa.bbb.ccc');
     expect(headers['X-School-Id']).toBe('school-1');
     expect(headers.Accept).toBe('text/event-stream');
     expect(seen).toContain('hello');
@@ -87,7 +87,7 @@ describe('openFetchSse', () => {
     await expect(
       openFetchSse({
         url: 'http://127.0.0.1:4000/v1/sessions/missing/events',
-        headers: { Authorization: 'Bearer a', 'X-School-Id': 's' },
+        headers: { Authorization: 'Bearer aaa.bbb.ccc', 'X-School-Id': 's' },
       }),
     ).rejects.toThrow(/SSE HTTP 404/);
   });
