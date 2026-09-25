@@ -6,11 +6,12 @@ Branch: `task/P2-021-integrated-qa`
 
 ## Default (gate / harness)
 
-- Product default: `AUTH_MODE=signed-synthetic` (omit env).
+- Product default: `AUTH_MODE=signed-synthetic` (omit env; see `getAuthMode()`).
 - QA `tests/acceptance/helpers.ts` `headers()` / `inject()` mint HS256 Bearer via
-  `mintSyntheticToken` from `services/cloud-api/src/auth/syntheticToken.ts`
+  `mintSyntheticToken(actorId)` imported from
+  `services/cloud-api/src/auth/syntheticToken.ts`
   (same approach as `services/cloud-api/test/helpers/authHeaders.ts`).
-- Preserves `x-school-id`, `Idempotency-Key`, `x-session-id`, extra headers.
+- Preserves `x-school-id`, `Idempotency-Key`, `x-session-id`, and extra headers.
 - `tests/acceptance/parent-enhanced/helpers.ts` re-exports inject/headers from `../helpers.ts`.
 
 ## Emergency only
