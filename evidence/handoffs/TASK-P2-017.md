@@ -2,7 +2,7 @@
 
 Task ID and requirement IDs: **TASK-P2-017** / **SEC-005** — Synthetic CSV roster/guardian import (validate / preview / commit / checksum)
 Author and reviewer: RG Backend (implementer); reviewer: **RG Security** (re-check / close ownership) / RG Coordinator
-Repository branch and commit: `task/P2-017-sec005-synthetic-csv-import` — implementation `IMPL_SHA_PLACEHOLDER`; parent tip `faa650548db6749578a7ac9ea34c1ab7b28baea7` (branch tip = `git rev-parse HEAD` after stamp commit)
+Repository branch and commit: `task/P2-017-sec005-synthetic-csv-import` — implementation `f1c7be24a1325e66db791def132ec31d71c72589`; parent tip `faa650548db6749578a7ac9ea34c1ab7b28baea7` (branch tip = `git rev-parse HEAD` after stamp commit)
 Specification and contract revisions read: `specs/11_Integrations_and_Notifications.md`; `specs/04_Data_Model_and_API.md` (`/imports` preview/commit); `specs/12_Security_Privacy_and_Review.md`; `docs/security/findings.md` SEC-005; `docs/security/findings/SEC-005.md`; P2-014 invitation/review patterns; handoff style P2-014/P2-015
 
 ## What is implemented
