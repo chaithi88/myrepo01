@@ -109,6 +109,72 @@ Seed guardians: `userOakGuardianAvery`, `userOakGuardianCasey` (Oakridge Quinn);
 
 
 
+
+
+## Parent pickup-plan + delegation status (TASK-P2-020a — provisional additive)
+
+Parent UI (P2-020) integrated demo on **one identity**: Avery Quinn guardian + Jordan + Oakridge Enhanced session (already seeded).
+
+### Pickup-plan APIs
+
+| Method | Path | Roles | Notes |
+|--------|------|-------|-------|
+| GET | `/v1/pickup-plans` | `guardian` | Linked students only; `?schoolDate=&studentId=` |
+| GET | `/v1/pickup-plans/:studentId` | `guardian` | Plan + cutoff context; relationship-gated |
+| GET | `/v1/pickup-plans/:studentId/change-requests` | `guardian` | Own change requests for date |
+| POST | `/v1/pickup-plans/:studentId/change-requests` | `guardian` (+ `request_plan_change`) | Idempotent; see policy below |
+| POST | `/v1/pickup-plan-change-requests/:id/decide` | `school_admin` | approve \| reject pending review |
+
+**Demo policy (documented):**
+- **Demo-safe apply:** `toMethod` ∈ {`car`,`walker`} + within cutoff (school-local `PICKUP_PLAN_CUTOFF_HHMM`, default `13:30`) → disposition `applied` (mutates `pickup_plan`).
+- **School review:** `bus` **or** past cutoff → `pending_school_review` (does **not** silently mutate live plan).
+- Never grants cross-school / unrelated students. Casey (restricted, no `request_plan_change`) → 403.
+
+OpenAPI additive under `/pickup-plans*` (Architect still owns wholesale evolution).
+
+### Delegation Parent status + expiry
+
+Existing `/v1/delegations*` (create/list/get/revoke) now also return **`parentStatus`** chip:
+
+| Domain `state` | `parentStatus` |
+|----------------|----------------|
+| `proposed`, `pending_guardian_approval`, `pending_school_approval` | `pending` |
+| `active`, `consumed` | `completed` |
+| `revoked` | `revoked` |
+| `expired` | `expired` |
+| other | `failed` |
+
+Domain `state` remains authoritative for Enhanced protocol. Parent uses `parentStatus` for chips; use `state` to distinguish active vs consumed.
+
+**Server-enforced expiry (lazy):** when backend clock is past `window_end` and state is still `active`, list/get/claim/validate/reserve/commit **lazy-expire → `expired`** then **fail closed** (claim outcome `expired`; reserve/commit 409; mint returns `presentation: null`). Not UI-only.
+
+**Create** returns one-time plaintext `claimToken` (+ `claimExpiresAt` = window end); DB stores hash only (same pattern as invitations / seed `synth-claim-jordan`).
+
+### Integrated demo path (Avery → Jordan → Enhanced)
+
+Reuse seed IDs (relative TTLs — never fixed Sep-17 rot):
+
+| Key | Value |
+|-----|-------|
+| schoolOak | `22222222-2222-4222-8222-222222222201` |
+| userOakGuardianAvery | `33333333-3333-4333-8333-333333333306` |
+| studentJordan | `44444444-4444-4444-8444-444444444404` |
+| sessionOakEnhanced | `bbbb2222-2222-4222-8222-222222222201` |
+| delegationJordanActive | `cccc3333-3333-4333-8333-333333333301` |
+| claimTokenJordanLive | `synth-claim-jordan` |
+| qrOpaqueTokenJordan | `synth-qr-opaque-jordan-2026-09-17` |
+
+Flow: Parent create (or use seed claim) → delegate-web `/d/{claimToken}` → approve-access → mint QR → Teacher validate → reserve → commit-consumption → physical handoff (P2-015 dismissal) → Parent Today + RCC same Jordan outcome.
+
+```bash
+# AUTH_MODE=signed-synthetic (default)
+npm run mint-token -w @rideguard/cloud-api -- --sub 33333333-3333-4333-8333-333333333306
+# curl -H "Authorization: Bearer <token>" -H "X-School-Id: 22222222-2222-4222-8222-222222222201" \
+#   "http://127.0.0.1:4000/v1/parent/today"
+# curl http://127.0.0.1:4000/v1/claims/synth-claim-jordan
+```
+
+
 ## Synthetic CSV roster/guardian import (TASK-P2-017 / SEC-005)
 
 Documented schema: `docs/integrations/synthetic-csv-import.md`. Fixtures under `fixtures/imports/`.

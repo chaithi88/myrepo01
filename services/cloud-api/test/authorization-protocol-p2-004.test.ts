@@ -10,6 +10,18 @@ import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import type { FastifyInstance } from 'fastify';
 import { authHeaders } from './helpers/authHeaders.js';
+import { SEED_SCHOOL_DATE } from '../src/db/seed.js';
+
+/** Relative pickup window — avoids fixed Sep-17 rot (P2-015 / P2-020a). */
+function relativeWindow(hoursPast = 1, hoursFuture = 24) {
+  const now = Date.now();
+  return {
+    schoolDate: SEED_SCHOOL_DATE,
+    windowStart: new Date(now - hoursPast * 3600_000).toISOString(),
+    windowEnd: new Date(now + hoursFuture * 3600_000).toISOString(),
+  };
+}
+
 
 let db: DbClient;
 let app: FastifyInstance;
@@ -142,9 +154,9 @@ describe('P2-004 validate does not consume', () => {
         IDS.studentRiley,
         'Validate Delegate',
         '+15555550101',
-        '2026-09-17',
-        '2026-09-17T14:00:00.000Z',
-        '2026-09-17T23:00:00.000Z',
+        relativeWindow().schoolDate,
+        relativeWindow().windowStart,
+        relativeWindow().windowEnd,
         IDS.userOakGuardianAvery,
         1,
         'active',
@@ -201,9 +213,9 @@ describe('P2-004 expire reservation', () => {
         IDS.studentBob,
         'Expire Delegate',
         '+15555550102',
-        '2026-09-17',
-        '2026-09-17T14:00:00.000Z',
-        '2026-09-17T23:00:00.000Z',
+        relativeWindow().schoolDate,
+        relativeWindow().windowStart,
+        relativeWindow().windowEnd,
         IDS.userOakGuardianAvery,
         1,
         'active',
@@ -250,9 +262,9 @@ describe('P2-004 revoke vs commit races', () => {
         IDS.studentAlice,
         'RevokeFirst Delegate',
         '+15555550103',
-        '2026-09-17',
-        '2026-09-17T14:00:00.000Z',
-        '2026-09-17T23:00:00.000Z',
+        relativeWindow().schoolDate,
+        relativeWindow().windowStart,
+        relativeWindow().windowEnd,
         IDS.userOakGuardianAvery,
         1,
         'active',
@@ -300,9 +312,9 @@ describe('P2-004 revoke vs commit races', () => {
         IDS.studentJordan,
         'CommitFirst Delegate',
         '+15555550104',
-        '2026-09-17',
-        '2026-09-17T14:00:00.000Z',
-        '2026-09-17T23:00:00.000Z',
+        relativeWindow().schoolDate,
+        relativeWindow().windowStart,
+        relativeWindow().windowEnd,
         IDS.userOakGuardianAvery,
         1,
         'active',
@@ -354,9 +366,9 @@ describe('P2-004 idempotent replay', () => {
         IDS.studentRiley,
         'Idem Delegate',
         '+15555550105',
-        '2026-09-17',
-        '2026-09-17T14:00:00.000Z',
-        '2026-09-17T23:00:00.000Z',
+        relativeWindow().schoolDate,
+        relativeWindow().windowStart,
+        relativeWindow().windowEnd,
         IDS.userOakGuardianAvery,
         1,
         'active',
@@ -402,9 +414,9 @@ describe('P2-004 stale revision/epoch and role/school denial', () => {
         IDS.studentBob,
         'StaleRev Delegate',
         '+15555550106',
-        '2026-09-17',
-        '2026-09-17T14:00:00.000Z',
-        '2026-09-17T23:00:00.000Z',
+        relativeWindow().schoolDate,
+        relativeWindow().windowStart,
+        relativeWindow().windowEnd,
         IDS.userOakGuardianAvery,
         3,
         'active',
@@ -436,9 +448,9 @@ describe('P2-004 stale revision/epoch and role/school denial', () => {
         IDS.studentBob,
         'StaleEpoch Delegate',
         '+15555550107',
-        '2026-09-17',
-        '2026-09-17T14:00:00.000Z',
-        '2026-09-17T23:00:00.000Z',
+        relativeWindow().schoolDate,
+        relativeWindow().windowStart,
+        relativeWindow().windowEnd,
         IDS.userOakGuardianAvery,
         1,
         'active',
@@ -470,9 +482,9 @@ describe('P2-004 stale revision/epoch and role/school denial', () => {
         IDS.studentBob,
         'RoleDeny Delegate',
         '+15555550108',
-        '2026-09-17',
-        '2026-09-17T14:00:00.000Z',
-        '2026-09-17T23:00:00.000Z',
+        relativeWindow().schoolDate,
+        relativeWindow().windowStart,
+        relativeWindow().windowEnd,
         IDS.userOakGuardianAvery,
         1,
         'active',
@@ -529,7 +541,7 @@ describe('P2-004 stale revision/epoch and role/school denial', () => {
       `INSERT INTO dismissal_session
         (id, tenant_id, school_id, school_date, mode, policy_revision, status, version)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [stdSession, IDS.tenant, IDS.schoolOak, '2026-09-17', 'STANDARD', 1, 'active', 1],
+      [stdSession, IDS.tenant, IDS.schoolOak, relativeWindow().schoolDate, 'STANDARD', 1, 'active', 1],
     );
     const delId = 'cccc3333-3333-4333-8333-333333333310';
     await db.run(
@@ -545,9 +557,9 @@ describe('P2-004 stale revision/epoch and role/school denial', () => {
         IDS.studentBob,
         'StandardDeny Delegate',
         '+15555550109',
-        '2026-09-17',
-        '2026-09-17T14:00:00.000Z',
-        '2026-09-17T23:00:00.000Z',
+        relativeWindow().schoolDate,
+        relativeWindow().windowStart,
+        relativeWindow().windowEnd,
         IDS.userOakGuardianAvery,
         1,
         'active',
