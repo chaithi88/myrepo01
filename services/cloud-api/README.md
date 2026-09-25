@@ -95,7 +95,7 @@ No live SMS / actuation / G1 claim.
 | POST | `/v1/delegations/:id/reserve-release` | `pickup_staff` | Short-lived reservation; Enhanced-only |
 | POST | `/v1/delegations/:id/commit-consumption` | `pickup_staff` | Linearization; immutable `releaseCommitId` |
 
-Seed: Oak Enhanced session `sessionOakEnhanced`, active Jordan delegation, opaque token `IDS.qrOpaqueTokenJordan` (hash stored).
+Seed: Oak Enhanced session `sessionOakEnhanced`, active Jordan delegation, opaque token `IDS.qrOpaqueTokenJordan` (hash stored), Jordan `ready_for_pickup` dismissal `dismissalJordanEnhanced` on `visitOakEnhanced` with authorized driver + seeded verification (P2-015 physical-after-consume). Pickup window / claim TTL are relative (`now-1h`…`now+7d`); QR presentation far-future — never fixed Sep-17 anchors.
 
 OpenAPI: additive `/delegations/{id}/reserve-release` and `/commit-consumption` (Architect contract-ahead; specs/04).
 

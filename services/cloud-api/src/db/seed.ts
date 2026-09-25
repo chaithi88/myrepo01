@@ -2,8 +2,21 @@ import { IDS } from './ids.js';
 import type { DbClient } from './types.js';
 import { sha256 } from '../util/hash.js';
 
-/** Synthetic school-local demo date for ParentView Today seed plans. */
-export const SEED_SCHOOL_DATE = '2026-09-17';
+/**
+ * Chicago calendar date for synthetic Oakridge demos.
+ * Computed at module load (and callable) so Parent Today / session dates do not rot on fixed anchors.
+ */
+export function computeSeedSchoolDate(now = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Chicago',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now);
+}
+
+/** Same-process school date for seed inserts + Parent Today tests (never a fixed past anchor). */
+export const SEED_SCHOOL_DATE = computeSeedSchoolDate();
 
 /** Two-school synthetic fixture (Oakridge + Pinecrest). No real PII. */
 export async function seedSyntheticFixture(db: DbClient): Promise<void> {
@@ -238,6 +251,10 @@ export async function seedSyntheticFixture(db: DbClient): Promise<void> {
       `INSERT INTO authorized_driver (id, tenant_id, school_id, person_ref, student_id, status) VALUES (?, ?, ?, ?, ?, ?)`,
       [IDS.driverAlice, IDS.tenant, IDS.schoolOak, 'driver-alice-parent', IDS.studentAlice, 'active'],
     );
+    await db.run(
+      `INSERT INTO authorized_driver (id, tenant_id, school_id, person_ref, student_id, status) VALUES (?, ?, ?, ?, ?, ?)`,
+      [IDS.driverJordan, IDS.tenant, IDS.schoolOak, 'driver-jordan-delegate-pat', IDS.studentJordan, 'active'],
+    );
 
     await db.run(`INSERT INTO edge_controller_epoch (school_id, epoch) VALUES (?, ?)`, [IDS.schoolOak, 1]);
     await db.run(`INSERT INTO edge_controller_epoch (school_id, epoch) VALUES (?, ?)`, [IDS.schoolPine, 1]);
@@ -282,8 +299,41 @@ export async function seedSyntheticFixture(db: DbClient): Promise<void> {
       `INSERT INTO visit_student (visit_id, student_id) VALUES (?, ?)`,
       [IDS.visitOakEnhanced, IDS.studentJordan],
     );
-    const windowStart = `${SEED_SCHOOL_DATE}T14:00:00.000Z`;
-    const windowEnd = `${SEED_SCHOOL_DATE}T23:00:00.000Z`;
+    // P2-015: Jordan ready_for_pickup on Enhanced visit — physical-after-consume live path.
+    // Consume (reserve→commit) stays separate; staff then authorize-release → confirm-physical.
+    await db.run(
+      `INSERT INTO student_dismissal
+        (id, tenant_id, school_id, session_id, student_id, visit_id, state, release_commit_id, version)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        IDS.dismissalJordanEnhanced,
+        IDS.tenant,
+        IDS.schoolOak,
+        IDS.sessionOakEnhanced,
+        IDS.studentJordan,
+        IDS.visitOakEnhanced,
+        'ready_for_pickup',
+        null,
+        1,
+      ],
+    );
+    await db.run(
+      `INSERT INTO driver_verification
+        (id, visit_id, verifier_user_id, method, person_ref, authorization_revision)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [
+        IDS.verificationJordanEnhanced,
+        IDS.visitOakEnhanced,
+        IDS.userOakVerifier,
+        'staff_visual_id_check',
+        'delegate-pat-synthetic',
+        1,
+      ],
+    );
+    // Relative pickup window + claim TTL — never absolute calendar anchors that expire on wall clock.
+    const nowMs = Date.now();
+    const windowStart = new Date(nowMs - 60 * 60 * 1000).toISOString(); // now - 1h
+    const windowEnd = new Date(nowMs + 7 * 24 * 60 * 60 * 1000).toISOString(); // now + 7d
     await db.run(
       `INSERT INTO delegation
         (id, tenant_id, school_id, student_id, delegate_name, delegate_contact,
@@ -306,7 +356,7 @@ export async function seedSyntheticFixture(db: DbClient): Promise<void> {
         1,
       ],
     );
-    // Presentation expires far in the future for local tests (not a live claim).
+    // Presentation far-future TTL for local tests (not a live claim; avoids wall-clock rot).
     const presentationExpires = '2099-01-01T00:00:00.000Z';
     await db.run(
       `INSERT INTO qr_presentation (id, delegation_id, nonce_hash, expires_at, key_version)
@@ -320,7 +370,7 @@ export async function seedSyntheticFixture(db: DbClient): Promise<void> {
       ],
     );
     // P2-010 / SEC-014: opaque claim token for Oakridge Jordan (Parent synth-claim-jordan).
-    // Claim link expiry bounded by pickup window end. Hash only in DB.
+    // Claim link expiry = window end (relative now+7d). Hash only in DB.
     await db.run(
       `INSERT INTO delegation_claim
         (id, tenant_id, school_id, delegation_id, token_hash, expires_at)

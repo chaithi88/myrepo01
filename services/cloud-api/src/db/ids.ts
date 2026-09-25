@@ -49,4 +49,10 @@ export const IDS = {
   claimJordanLive: 'dddd4444-4444-4444-8444-444444444401',
   /** Compatible with Parent demo DEMO_CLAIM_TOKENS.jordanLive */
   claimTokenJordanLive: 'synth-claim-jordan',
+  /** P2-015: Jordan dismissal ready on Enhanced session (physical-after-consume) */
+  dismissalJordanEnhanced: 'bbbb2222-2222-4222-8222-222222222221',
+  /** Active authorized driver for Jordan (Enhanced authorize-release after consume) */
+  driverJordan: '77777777-7777-4777-8777-777777777702',
+  /** Seeded staff verification on Enhanced visit (driverVerified for authorize-release) */
+  verificationJordanEnhanced: 'eeee5555-5555-4555-8555-555555555501',
 } as const;

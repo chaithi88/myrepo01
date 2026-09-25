@@ -247,7 +247,8 @@ describe('P2-002 parent today (family-scoped)', () => {
     const jordan = children.find((c) => c.studentId === IDS.studentJordan)!;
     assert.equal(jordan.relationshipStatus, 'active');
     assert.equal(jordan.pickupMethod, 'car');
-    assert.equal(jordan.broadStatus, 'expected');
+    // P2-015: Jordan seeded ready_for_pickup on Enhanced session → Parent Today in-progress
+    assert.equal(jordan.broadStatus, 'in-progress');
   });
 
   it('Casey Today shows Riley active after school approval', async () => {
