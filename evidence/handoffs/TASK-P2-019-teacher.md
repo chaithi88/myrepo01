@@ -2,7 +2,7 @@
 
 Task ID and requirement IDs: **TASK-P2-019b** / **SEC-003** (client follow-up) — Teacher-web signed synthetic token clients (post P2-018)
 Author and reviewer: RG Teacher (implementer); reviewer: RG Coordinator / RG Security (SEC-003 close ownership unchanged)
-Repository branch and commit: `task/P2-019-teacher-signed-token-clients` — see `git rev-parse HEAD` after implementation commit; base `3c7ce5d` (main tip)
+Repository branch and commit: `task/P2-019-teacher-signed-token-clients` — implementation `a6b8e0149dbc6f140dd299fe682a5c3bb940ced4`; base `3c7ce5d` (main tip)
 Specification and contract revisions read: `evidence/handoffs/TASK-P2-018.md`; `services/cloud-api/README.md` (synthetic auth); `services/cloud-api/src/auth/syntheticToken.ts`
 
 ## What is implemented
