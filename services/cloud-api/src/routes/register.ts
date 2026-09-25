@@ -16,6 +16,7 @@ import {
   INVITATION_MUTATION_ROLES,
   IMPORT_MUTATION_ROLES,
   IMPORT_READ_ROLES,
+  LIVE_SESSION_READ_ROLES,
   INVITATION_PENDING_LIST_ROLES,
   QR_VALIDATE_ROLES,
   RCC_OPS_ROLES,
@@ -725,6 +726,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     Querystring: { heartbeatMs?: string; pollMs?: string; maxDurationMs?: string };
   }>('/v1/sessions/:sessionId/events', async (req, reply) => {
     const actor = await resolveActor(db, req);
+    requireRole(actor, LIVE_SESSION_READ_ROLES);
     return await openSessionEventStream(
       db,
       actor,
@@ -740,6 +742,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     Headers: { 'if-none-match'?: string };
   }>('/v1/sessions/:sessionId/snapshot', async (req, reply) => {
     const actor = await resolveActor(db, req);
+    requireRole(actor, LIVE_SESSION_READ_ROLES);
     const snap = await snapshots.getSessionSnapshot(db, actor, req.params.sessionId);
     const inm = req.headers['if-none-match'];
     if (inm && inm === snap.etag) {

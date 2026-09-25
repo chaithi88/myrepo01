@@ -1,5 +1,7 @@
 import type { DbClient } from '../db/client.js';
 import type { ActorContext } from '../auth/actor.js';
+import { requireRole } from '../auth/actor.js';
+import { LIVE_SESSION_READ_ROLES } from '../auth/roles.js';
 import { getSessionScoped } from './sessionService.js';
 import { listVisits } from './visitService.js';
 import { listDismissals } from './dismissalService.js';
@@ -49,6 +51,8 @@ export async function getSessionSnapshot(
   actor: ActorContext,
   sessionId: string,
 ): Promise<SessionSnapshot>  {
+  // Defense in depth (SEC-008 / P2-021b) — route also gates; refuse if called without staff live-read role.
+  requireRole(actor, LIVE_SESSION_READ_ROLES);
   const row = await getSessionScoped(db, actor, sessionId);
   const session = {
     sessionId: row.id,
