@@ -5,9 +5,9 @@
 **Reviewer:** RG Security  
 **Rule:** Do **not** downgrade high severity without remediation evidence. Unresolved high-impact authorization / isolation / physical-control defects **block** release evidence language.
 
-Severity counts (open): **critical 0 · high 2 · medium 3 · low 2 · info 1**  
-Closed since W1-020: **SEC-001** (role gates — W1-023), **SEC-007** (vitest — W1-024), **SEC-006** (next/postcss — W1-025), **SEC-002** (QR reserve→commit→consume — P2-004 / RG-011 Security re-check), **SEC-014** (claim/presentation abuse controls — P2-012 Security re-check), **SEC-012** (relationship isolation — P2-014 Security re-check), **SEC-013** (invitation/linking — P2-014 Security re-check), **SEC-005** (synthetic CSV import controls — P2-017 Security re-check)  
-P2-007: added **SEC-012..SEC-016** (parent/delegate). **SEC-002 closed** 2026-09-17; **SEC-014 closed** 2026-09-17; **SEC-012 / SEC-013 closed** 2026-09-25 on independent Security re-check of integrated P2-014; **SEC-005 closed** 2026-09-25 on independent Security re-check of integrated P2-017.
+Severity counts (open): **critical 0 · high 1 · medium 3 · low 2 · info 1**  
+Closed since W1-020: **SEC-001** (role gates — W1-023), **SEC-007** (vitest — W1-024), **SEC-006** (next/postcss — W1-025), **SEC-002** (QR reserve→commit→consume — P2-004 / RG-011 Security re-check), **SEC-014** (claim/presentation abuse controls — P2-012 Security re-check), **SEC-012** (relationship isolation — P2-014 Security re-check), **SEC-013** (invitation/linking — P2-014 Security re-check), **SEC-005** (synthetic CSV import controls — P2-017 Security re-check), **SEC-003** (signed synthetic auth — P2-018 Security re-check)  
+P2-007: added **SEC-012..SEC-016** (parent/delegate). **SEC-002 closed** 2026-09-17; **SEC-014 closed** 2026-09-17; **SEC-012 / SEC-013 closed** 2026-09-25 on independent Security re-check of integrated P2-014; **SEC-005 closed** 2026-09-25 on independent Security re-check of integrated P2-017; **SEC-003 closed** 2026-09-25 on independent Security re-check of integrated P2-018 (local raw-Bearer finding; networked/OIDC residual explicit).
 
 ---
 
@@ -20,7 +20,7 @@ P2-007: added **SEC-012..SEC-016** (parent/delegate). **SEC-002 closed** 2026-09
 | Impact | Was: Role escalation — classroom-equivalent membership could invoke pickup/RCC/Enhanced verifier operations (**authorization confused with authentication+tenancy**). |
 | Owner | RG Backend (remediation TASK-W1-023); independent re-check RG Security |
 | Remediation evidence | Independent Security re-check 2026-09-17 on `task/W1-023-security-sec001-recheck` against integrated tip `719bef4` / merge `895dd0f` / impl `f294a9c`: `requireRole` after `resolveActor` on all session/visit/batch/dismissal/verification mutations; role sets aligned to access-matrix; independent `npm test` → domain 20 + device-adapters 19 + cloud-api 43 (9 ROLE_DENIED cases) pass; cloud-api typecheck PASS. Artifacts: `docs/security/evidence/w1-023-recheck/`, `evidence/test-runs/2026-09-17-w1-023-security-recheck/`, handoff `evidence/handoffs/TASK-W1-023-security-recheck.md` |
-| Status | **closed** — per-route role gates on cited mutation classes evidenced on synthetic fixture. Residual: observation ingest still membership-only (device_adapter unused); SSE/export/jobs → SEC-008; Bearer=user-id → SEC-003. **Not** G1/live-school |
+| Status | **closed** — per-route role gates on cited mutation classes evidenced on synthetic fixture. Residual: observation ingest still membership-only (device_adapter unused); SSE/export/jobs → SEC-008; Bearer raw-id was SEC-003 (**closed** P2-018 Security re-check; networked residual). **Not** G1/live-school |
 
 ## SEC-002 — QR reservation → cloud commit → releaseCommitId protocol unimplemented — CLOSED
 
@@ -34,16 +34,16 @@ P2-007: added **SEC-012..SEC-016** (parent/delegate). **SEC-002 closed** 2026-09
 | Status | **closed** — Enhanced reserve→commit→consume protocol evidenced on synthetic fixture. Residual: multi-connection Postgres `FOR UPDATE` not used (CAS+tx re-read only); client UX must surface staff alert; **SEC-014** presentation mint / claim abuse was tracked separately and is now **closed** (P2-012 Security re-check). Non-delegation Enhanced `authorizeRelease` local UUID path unchanged by design. **Not** G1/Enhanced-live/production |
 | P2-007 note | Parent/delegate claim/presentation leakage was **SEC-014** (now **closed** on P2-012 Security re-check). Closing SEC-002 did not by itself close SEC-014. |
 
-## SEC-003 — Synthetic Bearer token = app_user id
+## SEC-003 — Synthetic Bearer token = app_user id — CLOSED
 
 | Field | Value |
 |-------|-------|
-| Severity | **high** (for any non-local networked deployment) |
-| Reproduction | Was: raw `Authorization: Bearer <app_user.id>` accepted. Local hardening (TASK-P2-018): default `AUTH_MODE=signed-synthetic` requires HS256 JWT (`sub`/`aud`/`exp`); raw user-id rejected. Still no OIDC/MFA (ADR-006 proposed only). |
-| Impact | Trivial impersonation if API exposed beyond trusted local demo (shared demo HMAC / no IdP). |
-| Owner | RG Backend / RG DevOps; close ownership RG Security + residual policy |
-| Remediation evidence | Local: signed synthetic tokens + mint CLI (P2-018). Residual for close: real IdP/OIDC (ADR-006), MFA for privileged staff, networked audience policy — **not** claimed by P2-018. |
-| Status | **open — acceptable only for labeled local synthetic** (signed-synthetic local OK; **blocks** networked/pilot evidence). P2-018 does **not** close. |
+| Severity | Was **high** (for any non-local networked deployment). **Not downgraded** while open; closed on remediation evidence for the **local raw-Bearer** finding |
+| Reproduction | Was: raw `Authorization: Bearer <app_user.id>` accepted as identity. Remediated (TASK-P2-018): default `AUTH_MODE=signed-synthetic` requires compact HS256 JWT (`sub`/`aud`/`exp`/`iat`/`syn: true`); raw user-id → `UNSIGNED_TOKEN_REJECTED`; expired/wrong aud/bad sig/wrong secret → `INVALID_TOKEN`. |
+| Impact | Was: trivial impersonation if API exposed beyond trusted local demo. Local signed-synthetic closes that local defect; shared demo HMAC / no IdP still unsafe for networked exposure (residual). |
+| Owner | RG Backend (remediation TASK-P2-018); independent re-check RG Security + residual policy |
+| Remediation evidence | Independent Security re-check 2026-09-25 on `task/P2-018-security-sec003-recheck` against tip `3c7ce5d` / merge `e80eb43` / impl `f6925dc` (flake fix `e864383`): default signed-synthetic; raw reject; expired/aud/sig/secret fail closed; valid JWT + membership after verified `sub`; mint CLI; focused P2-018 **7/7**; independent probe **8/8**; `npm test` domain 24 + device-adapters 19 + cloud-api 108; cloud-api typecheck PASS. Artifacts: `docs/security/evidence/p2-018-sec003-recheck/`, `evidence/test-runs/2026-09-25-p2-018-security-recheck/`, handoff `evidence/handoffs/TASK-P2-018-security-recheck.md` |
+| Status | **closed** — local raw-Bearer finding remediated on synthetic fixture. **Residuals (block networked/pilot; do not reopen local close):** ADR-006 OIDC + MFA still required before networked/pilot; documented insecure HMAC default is local-only; `AUTH_MODE=legacy-user-id` emergency opt-in risk; UI/edge/parent clients still send raw Bearer (follow-up mint). **SEC-004** unchanged. **Not** G1 / live IdP / production |
 
 ## SEC-004 — Physical signal actuation / commissioning incomplete
 
@@ -64,7 +64,7 @@ P2-007: added **SEC-012..SEC-016** (parent/delegate). **SEC-002 closed** 2026-09
 | Impact | Was: Unauthorized guardianship or roster privilege if import shipped without controls. |
 | Owner | RG Backend (remediation TASK-P2-017); independent re-check RG Security |
 | Remediation evidence | Independent Security re-check 2026-09-25 on `task/P2-017-security-sec005-recheck` against tip `a87d6bc` / merge `03ee85b` / impl `f1c7be2`: privilege/unknown columns rejected; non-allowlist permissions rejected; relationship/permission diffs → `pending_school_approval` invitations (**no** auto-activate `guardian_student_relationship`); idempotent commit by `(school_id, checksum_sha256)`; `missingRowsAreNotDeletions: true`; school_admin mutate + school_admin/rcc_operator read; cross-school import job + external-id isolation. Independent `npm test` → domain 24 + device-adapters 19 + cloud-api 101 (P2-017 7/7) pass; focused 7/7; independent probe 11/11; cloud-api typecheck PASS. Artifacts: `docs/security/evidence/p2-017-sec005-recheck/`, `evidence/test-runs/2026-09-25-p2-017-security-recheck/`, handoff `evidence/handoffs/TASK-P2-017-security-recheck.md` |
-| Status | **closed** — synthetic CSV import fail-closed controls evidenced on synthetic fixture. Residual: SEC-003 Bearer; SEC-004 physical; school-admin dual-control on invitation approve TBD; GET preview mutates under READ roles (cannot commit/escalate). **Not** G1/live-SIS/production |
+| Status | **closed** — synthetic CSV import fail-closed controls evidenced on synthetic fixture. Residual: SEC-003 closed (P2-018; networked/OIDC residual); SEC-004 physical; school-admin dual-control on invitation approve TBD; GET preview mutates under READ roles (cannot commit/escalate). **Not** G1/live-SIS/production |
 | Separation | **SEC-013** = Parent invitation/self-link (**closed** P2-014). **SEC-005** = roster/guardian **import** path (**closed** P2-017 Security re-check). |
 
 ## SEC-006 — postcss high advisories via next (teacher-web) — CLOSED
@@ -136,7 +136,7 @@ P2-007: added **SEC-012..SEC-016** (parent/delegate). **SEC-002 closed** 2026-09
 | Impact | Was: Cross-family or sibling over-scope read/delegation → unauthorized guardianship / wrongful pickup path. |
 | Owner | RG Backend (P2-014 / P2-002); independent re-check RG Security |
 | Remediation evidence | Independent Security re-check 2026-09-25 on `task/P2-014-security-sec012-013-recheck` against tip `55cc4fc` / merge `c6da40a` / impl `f84517d`: `requireActiveRelationship` + own-row lists (no household expand); cross-family / sibling over-scope / cross-school denials; pending Today `accessGranted: false`; focused guardian-isolation **15/15** (SEC-012 6/6); AB-PD **8/8**. Artifacts: `docs/security/evidence/p2-014-sec012-013-recheck/`, `evidence/test-runs/2026-09-25-p2-014-security-recheck/`, handoff `evidence/handoffs/TASK-P2-014-security-recheck.md` |
-| Status | **closed** — fail-closed relationship isolation evidenced on synthetic fixture. Residual: school-admin single-approver dual-control TBD; SEC-003 Bearer. SEC-005 import closed on P2-017 Security re-check. **Not** G1/live-school |
+| Status | **closed** — fail-closed relationship isolation evidenced on synthetic fixture. Residual: school-admin single-approver dual-control TBD; SEC-003 closed (P2-018; networked residual). SEC-005 import closed on P2-017 Security re-check. **Not** G1/live-school |
 
 ## SEC-013 — Invitation / linking abuse (unauthorized guardianship) — Parent surface (P2-007) — CLOSED
 
@@ -147,7 +147,7 @@ P2-007: added **SEC-012..SEC-016** (parent/delegate). **SEC-002 closed** 2026-09
 | Impact | Was: Attacker self-links to student → plans + delegation SMS capability. |
 | Owner | RG Backend (P2-014); independent re-check RG Security |
 | Remediation evidence | Independent Security re-check 2026-09-25 on `task/P2-014-security-sec012-013-recheck` against tip `55cc4fc` / merge `c6da40a` / impl `f84517d`: opaque accept-token + hash-only + TTL; accept alone ≠ relationship/Today access; self-link `LINK_REVIEW_REQUIRED`; self-approve `SELF_APPROVE_FORBIDDEN`; reuse/expire/cross-tenant/cross-school fail closed; focused SEC-013 **9/9**; AB-PD-08 PASS. Artifacts: `docs/security/evidence/p2-014-sec012-013-recheck/`, `evidence/test-runs/2026-09-25-p2-014-security-recheck/`, handoff `evidence/handoffs/TASK-P2-014-security-recheck.md` |
-| Status | **closed** — Parent invitation/linking hardening evidenced on synthetic fixture. Residual: single-approver dual-control TBD; SEC-003 Bearer. SEC-005 import closed on P2-017 Security re-check. **Not** G1/live-school |
+| Status | **closed** — Parent invitation/linking hardening evidenced on synthetic fixture. Residual: single-approver dual-control TBD; SEC-003 closed (P2-018; networked residual). SEC-005 import closed on P2-017 Security re-check. **Not** G1/live-school |
 | Note | SEC-013 closed Parent invitation UX/API gap only; SEC-005 import path closed separately on P2-017 Security re-check |
 
 ## SEC-014 — Delegate opaque claim / presentation QR abuse controls missing (P2-007) — CLOSED
@@ -179,7 +179,7 @@ P2-007: added **SEC-012..SEC-016** (parent/delegate). **SEC-002 closed** 2026-09
 | Field | Value |
 |-------|-------|
 | Severity | **medium** (networked parent-web) |
-| Reproduction | parent-web / parent-mobile are scaffolds; no evidenced HttpOnly/SameSite/CSRF or native secure storage design in running code. Risk of copying staff Bearer=user-id (SEC-003). |
+| Reproduction | parent-web / parent-mobile are scaffolds; no evidenced HttpOnly/SameSite/CSRF or native secure storage design in running code. Risk of copying staff Bearer raw-id / unsigned synthetic (SEC-003 closed for local signed-synthetic; clients must mint; networked residual). |
 | Impact | Session theft / fixation / CSRF → unauthorized delegation create/revoke. |
 | Owner | RG Parent (P2-001), RG Backend |
 | Remediation evidence | Auth session design review + CSRF tests on cookie flows; mobile secure storage; **must not** ship Bearer=user-id for guardians |
