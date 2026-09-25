@@ -1,15 +1,16 @@
 # Daily engineering status
 
-Date and repository revision: **2026-09-25 CT** — local `/workspace/rideguard` tip `81a254a7b6417c027aae8a8802ef335652e4ba81` (board stamp after P2-020c/P2-021b Security re-check merge `d7b52bc`). **Stream A + Teacher/RCC tip moved past `633eaff`** — rename named QA gate tip. **No remotes** (D02 stay local).
+Date and repository revision: **2026-09-25 CT** — local `/workspace/rideguard` main includes P2-021 QA gate merge `18ab881` (named gate tip `30aa595`; board stamp follows). **No remotes** (D02 stay local).
 
 Current milestone: **M1 Standard** (G1 not claimed) + **M2 ParentView / Enhanced** — **P2-020 / P2-021 / P2-022 integrated demo wave** active. Not production-ready. **G1 not claimed.**
 
 ## Active now
-- **P2-020 wave (Streams A/B/C)** — plan `evidence/status/WAVE_P2-020_PLAN.md`. Tip advanced by Security close docs merge `d7b52bc` (prior tip `633eaff` / P2-024 label-parity). **Rename named QA gate tip.** No G1; QA not started; **SEC-004 remains the only open high**.
-- **TASK-P2-021** (Stream B Integrated QA) — **harness_ready / in_progress @ `d9cf3fd`**; prior tip candidates `f759b71` / `633eaff` **superseded** by Security merge `d7b52bc` — **rename QA gate tip** before starting full gate. Full integrated gate **NOT started** (Coordinator did not run QA). **G1 NOT claimed.** Branch: `task/P2-021-integrated-qa`.
+- **P2-020 wave (Streams A/B/C)** — plan `evidence/status/WAVE_P2-020_PLAN.md`. P2-021 gate evidence is recorded on named tip `30aa595`; browser E2E passed, but T18 failed (14/15 parent-enhanced), so the gate is blocked. **No G1; SEC-004 remains the only open high**.
+- **TASK-P2-021** (Stream B Integrated QA) — gate evidence **integrated @ `18ab881`** on named tip `30aa595`; browser E2E **PASS**; parent-enhanced **14/15 with T18 FAIL** (actual `expired`, expected `wrong-window`). **Gate blocked; G1 NOT claimed.** Follow-up **P2-021e** is open for explicit oracle/product alignment; no product fix claimed. Branch: `task/P2-021-integrated-qa`.
 
 ## Recently closed / integrated
 - **TASK-P2-020c** Security SEC-015/016 re-check — **integrated @ `d7b52bc`** (Security tip `89bf6e2` on branch `task/P2-020c-sec015-016-recheck`; audited `633eaff`); **SEC-015 CLOSED**, **SEC-016 CLOSED** (local parent-web/delegate-web demo). Residuals: ADR-006 OIDC/MFA; claim plaintext once; claim-in-URL; parent-mobile raw Bearer follow-up. **SEC-004 OPEN**. No G1.
+- **TASK-P2-021** Integrated QA gate — **evidence integrated @ `18ab881`** on named tip `30aa595`; browser E2E **PASS**; parent-enhanced **14/15**, with **T18 FAIL** (wrong-window oracle mismatch: actual `expired`, expected `wrong-window`); **gate not clean / G1 NOT claimed**. Follow-up **P2-021e** open; no product fix or SEC close claimed.
 - **TASK-P2-021b Security SEC-008 re-check** — **integrated @ `d7b52bc`** (Security tip `ff61a66`; co-located on same branch); **SEC-008 CLOSED** (SSE/snapshot live-read slice). Export/async **deferred P2-021c/d** (surfaces still absent). **SEC-004 OPEN**. No G1.
 - **TASK-P2-020** Stream A ParentView completion — **integrated @ `857d95d`** (impl `18d2e35`, tip `25361fd`); parent-web unit **17/17** PASS; live smoke claimed; pickup-plan/delegation/onboarding + SEC-015/016 local-demo patterns; **G1 NOT claimed**.
 - **TASK-P2-023** Teacher freshness + Jordan shared outcome — **integrated @ `58a3e0f`** (impl `73b8d88`, tip `af11323`); teacher-web unit **30/30** PASS; SSE live board + FreshnessBanner; no G1.
