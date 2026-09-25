@@ -1,11 +1,28 @@
 import { OAKRIDGE, STUDENT_LABELS } from '../api/oakridge.js';
-import type { VisitDto } from '../api/types.js';
+import type { DismissalDto, VisitDto } from '../api/types.js';
+import { dismissalOutcomeView } from '../lib/dismissalOutcome.js';
+
+function toneClass(tone: ReturnType<typeof dismissalOutcomeView>['tone']): string {
+  switch (tone) {
+    case 'ok':
+      return 'badge badge--ok';
+    case 'done':
+      return 'badge badge--outcome-done';
+    case 'progress':
+      return 'badge badge--outcome-progress';
+    case 'held':
+      return 'badge badge--bad';
+    default:
+      return 'badge badge--standard';
+  }
+}
 
 export function VisitCard(props: {
   visit: VisitDto;
   enhanced: boolean;
   selected: boolean;
   onToggle: () => void;
+  dismissals?: DismissalDto[];
 }) {
   const v = props.visit;
   const family =
@@ -18,6 +35,9 @@ export function VisitCard(props: {
       : v.vehicleId
         ? `Vehicle ${v.vehicleId.slice(0, 8)}…`
         : 'Vehicle unresolved';
+
+  const related = (props.dismissals ?? []).filter((d) => d.visitId === v.visitId);
+  const isEnhancedJordanVisit = v.visitId === OAKRIDGE.visitOakEnhanced;
 
   return (
     <article className="card" data-testid={`visit-${v.visitId}`}>
@@ -43,10 +63,50 @@ export function VisitCard(props: {
         Association: vehicle recognition is <strong>not</strong> driver authorization.
       </div>
       {props.enhanced ? (
-        <div className="card__row">
-          <span>Driver verification: not recorded on card (see Exceptions)</span>
-          <span>Delegation: n/a (RG-011 deferred)</span>
+        <div className="card__row enhanced-meta" data-testid={`visit-enhanced-meta-${v.visitId}`}>
+          <span className="hint">
+            Driver verification: not on Live snapshot (server checks at authorize-release; seeded
+            verification may exist for visit)
+          </span>
+          <span className="hint">
+            {isEnhancedJordanVisit || related.length > 0
+              ? 'Delegation: integrated Enhanced path — student outcome below (consume ≠ handoff ≠ physical)'
+              : 'Delegation: no linked dismissal on this visit yet'}
+          </span>
         </div>
+      ) : null}
+      {related.length > 0 ? (
+        <div className="student-outcomes" data-testid={`visit-outcomes-${v.visitId}`}>
+          <h3 className="hint">Student outcomes (Parent-aligned)</h3>
+          {related.map((d) => {
+            const outcome = dismissalOutcomeView(d);
+            return (
+              <div
+                key={d.dismissalId}
+                className="card__row"
+                data-testid={`outcome-${d.dismissalId}`}
+                data-dismissal-state={d.state}
+                data-broad-status={outcome.broad ?? ''}
+              >
+                <span>
+                  {STUDENT_LABELS[d.studentId] ?? d.studentId.slice(0, 8)} · v{d.version}
+                </span>
+                <span className={toneClass(outcome.tone)} title={outcome.domainLabel}>
+                  {outcome.state}
+                </span>
+                <span className="hint">{outcome.domainLabel}</span>
+                <span className="badge badge--ok">{outcome.broadLabel}</span>
+                {d.state === 'release_authorized' && d.releaseCommitId ? (
+                  <span className="hint" title={d.releaseCommitId}>
+                    releaseCommitId set (handoff mint)
+                  </span>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
+      ) : props.enhanced ? (
+        <p className="hint">No dismissals linked to this visit in snapshot yet.</p>
       ) : null}
     </article>
   );

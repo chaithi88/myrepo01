@@ -7,8 +7,24 @@ import {
   dismissalCanRetain,
   isHeldDismissal,
 } from '../lib/eligibility.js';
+import { dismissalOutcomeView } from '../lib/dismissalOutcome.js';
 import { ActionChip } from './ActionChip.js';
 import { STUDENT_LABELS } from '../api/oakridge.js';
+
+function toneClass(tone: ReturnType<typeof dismissalOutcomeView>['tone']): string {
+  switch (tone) {
+    case 'ok':
+      return 'badge badge--ok';
+    case 'done':
+      return 'badge badge--outcome-done';
+    case 'progress':
+      return 'badge badge--outcome-progress';
+    case 'held':
+      return 'badge badge--bad';
+    default:
+      return 'badge badge--standard';
+  }
+}
 
 export function BatchCard(props: {
   batch: BatchDto;
@@ -97,18 +113,30 @@ export function BatchCard(props: {
       {!stageElig.ok ? <div className="prereq">Staging: {stageElig.reason}</div> : null}
       {!exitElig.ok ? <div className="prereq">Exit: {exitElig.reason}</div> : null}
 
-      <h3 className="hint">Student outcomes</h3>
+      <h3 className="hint">Student outcomes (Parent-aligned)</h3>
       {relatedDismissals.length === 0 ? (
         <p className="hint">No dismissals yet — stage to request classroom staging.</p>
       ) : (
         relatedDismissals.map((d) => {
           const canHold = dismissalCanHold(d);
           const canRetain = dismissalCanRetain(d);
+          const outcome = dismissalOutcomeView(d);
           return (
-            <div key={d.dismissalId} className="card__row">
+            <div
+              key={d.dismissalId}
+              className="card__row"
+              data-testid={`batch-outcome-${d.dismissalId}`}
+              data-dismissal-state={d.state}
+              data-broad-status={outcome.broad ?? ''}
+            >
               <span>
-                {STUDENT_LABELS[d.studentId] ?? d.studentId.slice(0, 8)} · {d.state} · v{d.version}
+                {STUDENT_LABELS[d.studentId] ?? d.studentId.slice(0, 8)} · v{d.version}
               </span>
+              <span className={toneClass(outcome.tone)} title={outcome.domainLabel}>
+                {outcome.state}
+              </span>
+              <span className="hint">{outcome.domainLabel}</span>
+              <span className="badge badge--ok">{outcome.broadLabel}</span>
               {d.visitId &&
               d.state !== 'handed_over' &&
               d.state !== 'held' &&

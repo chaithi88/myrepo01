@@ -126,6 +126,7 @@ export default function App() {
                 enhanced={enhanced}
                 selected={selectedVisitIds.includes(v.visitId)}
                 onToggle={() => toggleVisit(v.visitId)}
+                dismissals={live.dismissals}
               />
             ))
           )}
