@@ -2,7 +2,7 @@
 
 Task ID and requirement IDs: **TASK-P2-019c** / **TASK-P2-019** (RCC) — Wire `apps/rcc` local demos to signed synthetic tokens (post P2-018 / SEC-003 local)
 Author and reviewer: RG RCC (implementer); reviewer: RG Coordinator / RG Security (awareness only — does **not** close SEC-003)
-Repository branch and commit: `task/P2-019-rcc-signed-token-clients` — implementation `PLACEHOLDER_SHA` (replace after commit); parent tip `3c7ce5d1eea2ab0f9c8100e337f7a367eb76dc4a`
+Repository branch and commit: `task/P2-019-rcc-signed-token-clients` — implementation `86f4f8625ae90a62ac44d4e61776d19d0753e8ff`; parent tip `3c7ce5d1eea2ab0f9c8100e337f7a367eb76dc4a`
 Specification and contract revisions read: P2-018 handoff; `services/cloud-api/src/auth/syntheticToken.ts`; SEC-003 local hardening note; owned path `apps/rcc` only
 
 ## What is implemented
