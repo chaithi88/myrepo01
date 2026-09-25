@@ -126,6 +126,11 @@ export interface GuardianApiConfig {
   actorId: string;
   schoolId: string;
   schoolDate?: string | null;
+  /**
+   * Optional pre-minted signed synthetic Bearer (CLI/env).
+   * When null/omit, client mints via @rideguard/api-client (local demo only).
+   */
+  bearerToken?: string | null;
 }
 
 export interface GuardianTodayApi {

@@ -1,12 +1,13 @@
 /**
  * SEC-016 — local-demo session only.
- * Stores synthetic actor id in sessionStorage (tab-scoped). Not OIDC. Not production.
+ * Stores synthetic actor id + school in sessionStorage (tab-scoped). Not OIDC. Not production.
+ * Bearer tokens are minted per request config (signed synthetic JWT) — not persisted here.
  * Do not register a service worker that caches auth. Clear on sign-out.
  */
 
 const ACTOR_KEY = 'rg.parent.localDemo.actor';
 const SCHOOL_KEY = 'rg.parent.localDemo.schoolId';
-const LABEL = 'local-demo-synthetic-bearer';
+const LABEL = 'local-demo-signed-synthetic';
 
 export type LocalDemoSession = {
   actorId: string;

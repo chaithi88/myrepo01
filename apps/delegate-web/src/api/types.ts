@@ -55,6 +55,11 @@ export type DelegateApiConfig = {
    */
   guardianActorId: string;
   presentationTtlMs: number;
+  /**
+   * Optional pre-minted signed synthetic Bearer for staff validate smoke (P2-019).
+   * When omit, client mints for Oak verifier seed via @rideguard/api-client.
+   */
+  staffBearerToken?: string | null;
 };
 
 export type ValidateQrResult = {
