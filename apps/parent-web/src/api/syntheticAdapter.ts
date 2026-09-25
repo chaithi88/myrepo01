@@ -267,4 +267,205 @@ export class SyntheticGuardianApi implements GuardianTodayApi {
     if (opts?.etag === snap.etag) return null;
     return snap;
   }
+  async listDelegations(opts?: {
+    schoolDate?: string;
+    studentId?: string;
+    signal?: AbortSignal;
+  }): Promise<{ delegations: import('./types').DelegationDto[] }> {
+    await this.delay(opts?.signal);
+    const schoolDate = opts?.schoolDate ?? SEED_IDS.seedSchoolDate;
+    return {
+      delegations: [
+        {
+          delegationId: SEED_IDS.delegationJordanActive,
+          studentId: SEED_IDS.studentJordan,
+          schoolId: SEED_IDS.schoolOak,
+          schoolDate,
+          windowStart: new Date().toISOString(),
+          windowEnd: new Date(Date.now() + 4 * 3600_000).toISOString(),
+          delegateName: 'Pat Delegate (synthetic)',
+          state: 'active',
+          parentStatus: 'completed',
+          authorizationRevision: 1,
+          version: 1,
+          createdAt: new Date().toISOString(),
+          demoClaimToken: SEED_IDS.claimTokenJordanLive,
+        },
+      ],
+    };
+  }
+
+  async createDelegation(
+    input: import('./types').CreateDelegationInput,
+    opts?: { signal?: AbortSignal; idempotencyKey?: string },
+  ): Promise<import('./types').DelegationDto> {
+    await this.delay(opts?.signal);
+    return {
+      delegationId: 'synth-delegation-created',
+      studentId: input.studentId,
+      schoolId: this.config.schoolId,
+      schoolDate: input.schoolDate,
+      windowStart: input.windowStart,
+      windowEnd: input.windowEnd,
+      delegateName: input.delegateName,
+      state: 'active',
+      parentStatus: 'completed',
+      authorizationRevision: 1,
+      version: 1,
+      createdAt: new Date().toISOString(),
+      claimToken: 'synth-claim-created-demo',
+      claimExpiresAt: input.windowEnd,
+    };
+  }
+
+  async revokeDelegation(
+    delegationId: string,
+    body: { expectedVersion: number; reason: string },
+    opts?: { signal?: AbortSignal; idempotencyKey?: string },
+  ): Promise<import('./types').RevokeDelegationResult> {
+    await this.delay(opts?.signal);
+    void body;
+    return {
+      delegationId,
+      revocationStatus: 'confirmed',
+      alreadyCommittedRelease: false,
+      releaseCommitId: null,
+      staffAlertRecommended: false,
+      version: body.expectedVersion + 1,
+      parentStatus: 'revoked',
+    };
+  }
+
+  async listInvitations(
+    signal?: AbortSignal,
+  ): Promise<{ invitations: import('./types').InvitationDto[] }> {
+    await this.delay(signal);
+    return {
+      invitations: [
+        {
+          invitationId: 'synth-invite-riley',
+          schoolId: SEED_IDS.schoolOak,
+          studentId: SEED_IDS.studentRiley,
+          studentDisplayName: 'Riley Quinn',
+          state: 'pending_guardian_approval',
+          createdAt: new Date().toISOString(),
+        },
+      ],
+    };
+  }
+
+  async acceptInvitation(
+    token: string,
+    opts?: { signal?: AbortSignal; idempotencyKey?: string },
+  ): Promise<import('./types').AcceptInvitationResult> {
+    await this.delay(opts?.signal);
+    return {
+      invitationId: 'synth-invite-accepted',
+      state: 'accepted',
+      accessGranted: false,
+      tokenPreview: token.slice(0, 8),
+    };
+  }
+
+  async requestSelfLink(
+    body: { studentId?: string; verifiedPhone?: string; verifiedEmail?: string },
+    opts?: { signal?: AbortSignal },
+  ): Promise<unknown> {
+    await this.delay(opts?.signal);
+    void body;
+    throw new GuardianApiError(
+      403,
+      { code: 'LINK_REVIEW_REQUIRED', message: 'School review required (SEC-013)' },
+      'School review required',
+    );
+  }
+
+  async listPickupPlans(opts?: {
+    schoolDate?: string;
+    signal?: AbortSignal;
+  }): Promise<{ plans: import('./types').PickupPlanDto[] }> {
+    await this.delay(opts?.signal);
+    const planDate = opts?.schoolDate ?? SEED_IDS.seedSchoolDate;
+    return {
+      plans: [
+        {
+          planId: 'synth-plan-jordan',
+          studentId: SEED_IDS.studentJordan,
+          schoolId: SEED_IDS.schoolOak,
+          planDate,
+          method: 'car',
+          windowStart: null,
+          windowEnd: null,
+          version: 1,
+        },
+      ],
+    };
+  }
+
+  async getPickupPlan(
+    studentId: string,
+    opts?: { schoolDate?: string; signal?: AbortSignal },
+  ): Promise<import('./types').PickupPlanDto> {
+    const { plans } = await this.listPickupPlans(opts);
+    const hit = plans.find((p) => p.studentId === studentId) ?? plans[0];
+    if (!hit) {
+      throw new GuardianApiError(404, { code: 'NOT_FOUND', message: 'No plan' }, 'No plan');
+    }
+    return { ...hit, studentId };
+  }
+
+  async listPlanChangeRequests(
+    studentId: string,
+    opts?: { schoolDate?: string; signal?: AbortSignal },
+  ): Promise<{ changeRequests: import('./types').PickupPlanChangeRequestDto[] }> {
+    await this.delay(opts?.signal);
+    return { changeRequests: [] };
+  }
+
+  async createPlanChangeRequest(
+    studentId: string,
+    input: import('./types').CreatePlanChangeInput,
+    opts?: { signal?: AbortSignal; idempotencyKey?: string },
+  ): Promise<import('./types').CreatePlanChangeResult> {
+    await this.delay(opts?.signal);
+    const disposition =
+      input.toMethod === 'bus' ? 'pending_school_review' : 'applied';
+    const planDate = input.schoolDate ?? SEED_IDS.seedSchoolDate;
+    return {
+      changeRequest: {
+        changeRequestId: 'synth-pcr-1',
+        studentId,
+        schoolId: this.config.schoolId,
+        planDate,
+        requestedByUserId: this.config.actorId,
+        fromMethod: 'car',
+        toMethod: String(input.toMethod),
+        disposition,
+        cutoffClass: 'within-cutoff',
+        reason: input.reason ?? null,
+        decidedByUserId: null,
+        decidedAt: null,
+        version: 1,
+        createdAt: new Date().toISOString(),
+      },
+      plan:
+        disposition === 'applied'
+          ? {
+              planId: 'synth-plan-jordan',
+              studentId,
+              schoolId: this.config.schoolId,
+              planDate,
+              method: String(input.toMethod),
+              windowStart: null,
+              windowEnd: null,
+              version: 2,
+            }
+          : null,
+      policyNote:
+        disposition === 'applied'
+          ? 'Demo: applied within cutoff'
+          : 'Demo: bus requires school review',
+    };
+  }
+
 }

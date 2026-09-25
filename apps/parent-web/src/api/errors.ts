@@ -1,13 +1,19 @@
 import type { ApiErrorBody } from './types';
 
 /**
- * SEC-015: never put Bearer tokens, QR secrets, or raw Authorization headers in messages.
+ * SEC-015: never put Bearer tokens, QR/claim secrets, invite accept tokens,
+ * or raw Authorization headers in UI messages or console-facing strings.
  */
 export function sanitizeErrorMessage(raw: string): string {
   return raw
-    .replace(/Bearer\s+[A-Za-z0-9._\-]+/gi, 'Bearer [redacted]')
+    .replace(/Bearer\s+[A-Za-z0-9._\-+=\/]+/gi, 'Bearer [redacted]')
     .replace(/Authorization:\s*\S+/gi, 'Authorization: [redacted]')
-    .replace(/idempotency-key[=:]\s*\S+/gi, 'idempotency-key=[redacted]');
+    .replace(/idempotency-key[=:]\s*\S+/gi, 'idempotency-key=[redacted]')
+    .replace(/\bsynth-claim-[A-Za-z0-9._\-]+/gi, '[claim-redacted]')
+    .replace(/\bsynth-qr-opaque-[A-Za-z0-9._\-]+/gi, '[qr-redacted]')
+    .replace(/\binv_synth_[A-Za-z0-9._\-]+/gi, '[invite-redacted]')
+    .replace(/\bdemo-claim-[A-Za-z0-9._\-]+/gi, '[claim-redacted]')
+    .replace(/\b[A-Fa-f0-9]{32,}\b/g, '[hex-redacted]');
 }
 
 export class GuardianApiError extends Error {
@@ -30,7 +36,8 @@ export class GuardianApiError extends Error {
       this.status === 401 ||
       this.status === 403 ||
       this.code.includes('DENIED') ||
-      this.code === 'UNAUTHENTICATED'
+      this.code === 'UNAUTHENTICATED' ||
+      this.code === 'LINK_REVIEW_REQUIRED'
     );
   }
 

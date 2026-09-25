@@ -11,8 +11,30 @@ export const SEED_IDS = {
   studentJordan: '44444444-4444-4444-8444-444444444404',
   studentRiley: '44444444-4444-4444-8444-444444444405',
   studentCarol: '44444444-4444-4444-8444-444444444403',
+  /** Shared Oakridge Jordan Enhanced E2E path (tip services/cloud-api/src/db/ids.ts) */
+  sessionOakEnhanced: 'bbbb2222-2222-4222-8222-222222222201',
+  dismissalJordanEnhanced: 'bbbb2222-2222-4222-8222-222222222221',
+  delegationJordanActive: 'cccc3333-3333-4333-8333-333333333301',
+  /** Opaque claim plaintext — hash stored server-side; same as delegate-web DEMO_CLAIM_TOKENS.jordanLive */
+  claimTokenJordanLive: 'synth-claim-jordan',
+  /** Casey→Riley school-issued invite accept plaintext (SEC-013 hash-at-rest) */
+  inviteAcceptTokenCaseyRiley: 'inv_synth_casey_riley_accept_7f3a9c2e1b0d4e5f',
+  /**
+   * Fallback school-local date. Prefer cloud-api SEED_SCHOOL_DATE (America/Chicago "today")
+   * from GET /v1/parent/today — do not invent a second seeded demo calendar.
+   */
   seedSchoolDate: '2026-09-17',
 } as const;
+
+/** Chicago calendar date helper — mirrors cloud-api computeSeedSchoolDate for local smoke. */
+export function chicagoSchoolDate(now = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Chicago',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now);
+}
 
 export const DEMO_ACTORS: Array<{
   id: string;
@@ -24,7 +46,7 @@ export const DEMO_ACTORS: Array<{
     id: SEED_IDS.guardianAvery,
     schoolId: SEED_IDS.schoolOak,
     label: 'Avery Quinn (demo)',
-    description: 'Oakridge — linked Jordan & Riley',
+    description: 'Oakridge — linked Jordan & Riley · Enhanced E2E path',
   },
   {
     id: SEED_IDS.guardianCasey,

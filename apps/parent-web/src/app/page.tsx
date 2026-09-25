@@ -1,16 +1,23 @@
 'use client';
 
+import { useState } from 'react';
 import type { ParentScreenState } from '@/lib/screenState';
+import { DelegationPanel } from '@/components/DelegationPanel';
+import { OnboardingPanel } from '@/components/OnboardingPanel';
 import { ParentHeader } from '@/components/ParentHeader';
+import { PickupPlanPanel } from '@/components/PickupPlanPanel';
 import { PrivacyFooter } from '@/components/PrivacyFooter';
 import { ScreenStateBanner } from '@/components/ScreenStateBanner';
 import { SignInPanel } from '@/components/SignInPanel';
 import { TodayContent } from '@/components/TodayContent';
 import { useTodayView } from '@/hooks/useTodayView';
 
+type ParentTab = 'today' | 'pickup-plan' | 'delegations' | 'onboarding';
+
 export default function ParentTodayPage() {
   const view = useTodayView();
   const showSignIn = !view.signedIn;
+  const [tab, setTab] = useState<ParentTab>('today');
 
   return (
     <div className="app" data-testid="parent-today">
@@ -115,14 +122,65 @@ export default function ParentTodayPage() {
               {view.snapshot?.synthetic ? ' (labeled mock)' : ''}
             </span>
           </div>
+
+          <nav className="tab-bar" aria-label="Parent sections" data-testid="parent-tabs">
+            {(
+              [
+                ['today', 'Today'],
+                ['pickup-plan', 'Pickup plan'],
+                ['delegations', 'Delegations'],
+                ['onboarding', 'Onboarding'],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                className={`chip${tab === id ? ' chip--primary' : ''}`}
+                aria-current={tab === id ? 'page' : undefined}
+                data-testid={`tab-${id}`}
+                onClick={() => setTab(id)}
+              >
+                {label}
+              </button>
+            ))}
+          </nav>
+
           <main className={`parent-body ${view.highImpactDisabled ? 'is-muted' : ''}`}>
-            <TodayContent
-              kind={view.contentKind}
-              snapshot={view.snapshot}
-              actionsDisabled={view.highImpactDisabled}
-              errorDetail={view.error}
-              onRetry={() => void view.refresh()}
-            />
+            {tab === 'today' ? (
+              <TodayContent
+                kind={view.contentKind}
+                snapshot={view.snapshot}
+                actionsDisabled={view.highImpactDisabled}
+                errorDetail={view.error}
+                onRetry={() => void view.refresh()}
+              />
+            ) : null}
+            {tab === 'pickup-plan' ? (
+              <PickupPlanPanel
+                api={view.api}
+                snapshot={view.snapshot}
+                schoolDate={view.schoolDate}
+                actionsDisabled={view.highImpactDisabled}
+                onRefreshToday={() => void view.refresh()}
+              />
+            ) : null}
+            {tab === 'delegations' ? (
+              <DelegationPanel
+                api={view.api}
+                snapshot={view.snapshot}
+                schoolDate={view.schoolDate}
+                actionsDisabled={view.highImpactDisabled}
+                onRefreshToday={() => void view.refresh()}
+              />
+            ) : null}
+            {tab === 'onboarding' ? (
+              <OnboardingPanel
+                api={view.api}
+                snapshot={view.snapshot}
+                actionsDisabled={view.highImpactDisabled}
+                onRefreshToday={() => void view.refresh()}
+              />
+            ) : null}
           </main>
         </>
       )}
