@@ -23,7 +23,7 @@ export class SqliteDb implements DbClient {
     options: {
       filePath?: string | null;
       schemaPath?: string;
-      seed?: (db: DbClient) => void | Promise<void>;
+      seed?: (db: DbClient) => void | boolean | Promise<void | boolean>;
       reset?: boolean;
     } = {},
   ): Promise<SqliteDb> {
@@ -135,7 +135,7 @@ export type OpenCloudDbOptions = {
   /** Use in-memory PGlite (tests). */
   pgliteMemory?: boolean;
   databaseUrl?: string;
-  seed?: (db: DbClient) => void | Promise<void>;
+  seed?: (db: DbClient) => void | boolean | Promise<void | boolean>;
   reset?: boolean;
   migrate?: boolean;
 };

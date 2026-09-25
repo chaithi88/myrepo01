@@ -82,9 +82,19 @@ Residual: Security re-check + policy own SEC-003 close for any networked/pilot p
 See `src/db/ids.ts` — Oakridge + Pinecrest synthetic IDs only.
 
 ```bash
+# Default sql.js demo path (recreates local sqlite file)
 npm run seed -w @rideguard/cloud-api
+
+# TCP Postgres (DevOps owns migrate; Pool needs only driver + URL — no SSL/search_path/timeout for local)
+CLOUD_DB_DRIVER=pg CLOUD_DATABASE_URL=postgresql://rideguard:rideguard@127.0.0.1:5432/rideguard_cloud \
+  npm run seed -w @rideguard/cloud-api
+
+# Sticky TCP / PGlite reseed (truncate app tables; does not drop schema)
+CLOUD_DB_DRIVER=pg CLOUD_DATABASE_URL=postgresql://rideguard:rideguard@127.0.0.1:5432/rideguard_cloud \
+  npm run seed -w @rideguard/cloud-api -- --force
 ```
 
+`seed-cli` logs the active **driver** and target (sqljs file path, redacted `pg` URL, or pglite data dir). Without `--force`, if any tenant row already exists the seed **skips** with a clear message (pass `--force` to wipe rows and reseed). sql.js/PGlite evidence stays separate from TCP proof; keep `SIGNAL_ACTUATION_ENABLED=false` for local stacks.
 
 ## Parent / guardian APIs (TASK-P2-002 — provisional)
 
