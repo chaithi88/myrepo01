@@ -1,19 +1,21 @@
-# Engineering handoff — TASK-P2-021
+# Engineering handoff — TASK-P2-021 (full gate run)
 
 Task ID: **TASK-P2-021 / RG QA** — Integrated QA gate  
 Author: RG QA; reviewer: RG Coordinator  
-Branch: `task/P2-021-integrated-qa`  
-Stage: **simulated**. **G1 NOT claimed** unless gate evidence says otherwise.
+Branch: `task/P2-021-integrated-qa` @ `6489955`  
+**Named gate tip: `30aa595`** (`30aa5951ad7f69fa7a6e0d2a82c7e9f829a7a823`)  
+Evidence: `evidence/test-runs/2026-09-25-p2-021-gate/`
 
 ## Status
 
-| Milestone | Status |
-|-----------|--------|
-| Playwright harness + signed-synthetic mint | **integrated** on main (`d9cf3fd` / board `de4a6bb`) |
-| Teacher Enhanced E2E journey ready | **code ready** — `E2E_TEACHER_ENHANCED=1` (see `evidence/test-runs/2026-09-25-p2-021-teacher-enhanced-ready/`) |
-| Named gate tip | **f759b71** (Stream A + Teacher/RCC) — full gate run in progress / see `2026-09-25-p2-021-gate/` |
-| G1 | **not claimed** until matrix supports gate rule |
+| Item | Result |
+|------|--------|
+| Tip | **30aa595** (only — not f759b71 / 633eaff) |
+| Inject suites (signed-synthetic) | **1 fail (T18)**; all others passed |
+| Browser harness + shells | **passed** |
+| Teacher Enhanced E2E + Jordan shared outcome | **passed** (`E2E_TEACHER_ENHANCED=1`, fresh sqlite :4010) |
+| **G1** | **NOT claimed** |
 
-## Next
+## Next owner
 
-Full gate against **f759b71** — evidence `evidence/test-runs/2026-09-25-p2-021-gate/`.
+**RG Coordinator** — review matrix; decide T18 follow-up (Backend/QA oracle). Do not treat as G1 complete.

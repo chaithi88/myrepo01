@@ -100,19 +100,20 @@ test.describe('Teacher Enhanced smoke', () => {
     await expect(page.getByRole('button', { name: /Commit consumption/i })).toBeVisible();
     await expect(page.getByRole('button', { name: TEACHER_SELECTORS.validateQr })).toBeVisible();
 
+    // Fresh seed has Jordan ready_for_pickup on Enhanced session — refresh board first
+    await page.locator('.panel').filter({ has: page.locator('#sess-p') }).getByRole('button', { name: /^Refresh$/i }).click();
     const handoffBtn = page.getByRole('button', { name: TEACHER_SELECTORS.authorizeHandoff }).first();
-    await expect(handoffBtn).toBeVisible({ timeout: 15_000 });
+    await expect(handoffBtn).toBeVisible({ timeout: 20_000 });
     await handoffBtn.click();
 
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible({ timeout: 10_000 });
     await expect(dialog.getByRole('heading', { name: TEACHER_SELECTORS.dialogTitle })).toBeVisible();
-    // Mode line + Enhanced banner both mention the mode label — assert exact Mode strong + separation copy
     await expect(dialog.locator('strong', { hasText: 'Enhanced Security Mode' })).toBeVisible();
     await expect(dialog.getByText(TEACHER_SELECTORS.separateFromConsume)).toBeVisible();
     await expect(dialog.getByRole('button', { name: /Confirm handoff/i })).toBeVisible();
     await expect(dialog.getByRole('button', { name: /Cancel/i })).toBeVisible();
-    // Dismiss without committing — smoke only asserts UI distinction
+    // Dismiss without committing — smoke only asserts UI distinction (leave Jordan ready for jordan journey)
     await dialog.getByRole('button', { name: /Cancel/i }).click();
     await expect(dialog).toBeHidden({ timeout: 10_000 });
   });
