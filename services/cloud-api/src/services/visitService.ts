@@ -137,6 +137,27 @@ function assertObservationShape(body: ObservationIngestBody): void  {
       throw new ApiError(400, 'INVALID_OBSERVATION', 'quality must be between 0 and 1');
     }
   }
+  assertOpaqueEvidencePointer(body.evidencePointer);
+}
+
+/**
+ * SEC-010: evidencePointer is an opaque synthetic reference (sim://…), not a
+ * fetchable capability URL. There is no media fetch route; reject schemes that
+ * would persist a raw photo/media URL. Fail closed before any write.
+ */
+const FETCHABLE_EVIDENCE_URL = /^(https?:|data:|blob:|\/\/)/i;
+
+function assertOpaqueEvidencePointer(pointer: string | null | undefined): void {
+  if (pointer == null) return;
+  const value = pointer.trim();
+  if (value === '') return;
+  if (FETCHABLE_EVIDENCE_URL.test(value)) {
+    throw new ApiError(
+      400,
+      'EVIDENCE_URL_FORBIDDEN',
+      'evidencePointer must be an opaque synthetic reference, not a fetchable media URL',
+    );
+  }
 }
 
 async function pairsCredentialToPlate(credentialRef: string, plateNormalized: string, db: DbClient, schoolId: string): Promise<boolean> {
