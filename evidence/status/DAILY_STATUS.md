@@ -1,10 +1,11 @@
 # Daily engineering status
 
-Date and repository revision: **2026-10-02 CT** — local `/workspace/rideguard` main has P2-025c Security integration merge **`2c5530d`** (audited tip `ea85097`); named P2-021 gate tip is **`6cc288f`**. **No remotes** (D02 stay local).
+Date and repository revision: **2026-10-02 CT** — local `/workspace/rideguard` main started this stamp at **`5e52e81`**; TASK-P2-027 SEC-010 media URL hardening is now queued for RG Backend, with Security re-check after implementation. Named P2-021 gate tip is **`6cc288f`**. **No remotes** (D02 stay local).
 
-Current milestone: **M1 Standard** + **M2 ParentView / Enhanced** — **P2-020 / P2-021 / P2-022 integrated demo wave closed**; **P2-025 / P2-026 / P2-025c residual wave closed**. **P2-021 G1 claimed (simulated stage only)**; not production/OIDC/pilot. **SEC-004 remains the only open high.**
+Current milestone: **M1 Standard** + **M2 ParentView / Enhanced** — **P2-020 / P2-021 / P2-022 integrated demo wave closed**; **P2-025 / P2-026 / P2-025c residual wave closed**; **P2-027 SEC-010 queued**. **P2-021 G1 claimed (simulated stage only)**; not production/OIDC/pilot. **SEC-004 remains the only open high; SEC-010 remains open low.**
 
 ## Active now
+- **TASK-P2-027** SEC-010 media URL hardening is queued for **RG Backend** on local main. Scope: inventory photo/media URL producers and consumers, harden capability access, and provide denial/expiry/replay/leakage evidence as applicable; **RG Security re-check required after implementation**. This coordinator stamp is docs-only: no product code, no remotes/push, no production claim. **SEC-010 remains OPEN (low)**; **SEC-004 remains OPEN (high)**.
 - **P2-025 / P2-026 / P2-025c residual wave** — implementation integrated on local main merge **`f446e4b`** (impl tips `4551a47` / `e6b0222`); Security re-check integrated on **`2c5530d`** (tip `a9018bf`, audited `ea85097`). Parent-mobile tests **18/18 PASS**, typecheck **PASS**, probe **4/4 PASS**, Parent-web tests **19/19 PASS**. Parent-mobile Bearer residual **CLOSED**; SEC-016 remains closed. Synthetic/local only; no store build, no OIDC; **SEC-004 remains OPEN**; no G1 re-claim.
 - **P2-020 wave (Streams A/B/C)** — plan `evidence/status/WAVE_P2-020_PLAN.md`; **closed on tip `37cd457`**. P2-021 full re-matrix is **CLEAN** on named tip `6cc288f` with signed-synthetic inject coverage plus required browser, Teacher Enhanced, and Jordan journeys passed. **G1 claimed (simulated stage only)**; not production/OIDC/pilot. Evidence: `evidence/test-runs/2026-09-25-p2-021-gate-rematrix-6cc288f/`. **SEC-004 remains the only open high.**
 - **TASK-P2-021** (Stream B Integrated QA) — evidence merged onto local main via **`3627215`**. Full gate **CLEAN** on `6cc288f` (parent-enhanced **15/15 incl. T18**, remaining inject suites and required browser journeys passed). **G1 claimed (simulated stage only)**; no staging/pilot/production/OIDC claim. Evidence: `evidence/test-runs/2026-09-25-p2-021-gate-rematrix-6cc288f/`. Branch: `task/P2-021-integrated-qa`.
@@ -35,8 +36,8 @@ Current milestone: **M1 Standard** + **M2 ParentView / Enhanced** — **P2-020 /
 **SEC-004** (live actuation; no remediation implementation opened) is the **only open high**. **SEC-003 / SEC-008 / SEC-015 / SEC-016 are CLOSED** on evidenced local slices (with documented residuals). **P2-021 G1 is claimed for simulated stage only; this is not a production/OIDC/pilot claim.**
 
 ## Next action
-- **No further action in the P2-025/026/025c local synthetic residual wave.** Do not re-claim G1; **SEC-004 remains OPEN and untouched**.
-- Coordinator scope: board/status updates only; no product code implemented in this stamp.
+- **TASK-P2-027** is the next local residual: RG Backend owns SEC-010 media URL hardening; RG Security re-check follows the implementation handoff. Do not re-claim G1; **SEC-004 remains OPEN and untouched**.
+- Coordinator scope for this stamp: board/status updates only; no product code implemented, no remotes/push.
 
 ## Decision housekeeping
 - **D08** remains Guardian/carpool custody (unresolved, M3).
@@ -46,7 +47,7 @@ Current milestone: **M1 Standard** + **M2 ParentView / Enhanced** — **P2-020 /
 - **P2-018 / SEC-003**: local close stands; ~~Edge raw Bearer~~ superseded by **P2-019d**; OIDC/MFA/networked residual remains. **SEC-004 remains OPEN.**
 - **P2-020c / SEC-015 / SEC-016**: prior local closes stand; **P2-025c closes the parent-mobile Bearer residual without reopening SEC-016**. Residuals remain ADR-006 OIDC/MFA/HttpOnly cookies before networked/pilot; insecure local HMAC default; optional process-env Bearer override; native device SecureStore not exercised; claim plaintext shown once; claim token in URL path (no-referrer); no FERPA/COPPA cert. **SEC-004 untouched.**
 - **SEC-008**: subscription (SSE/snapshot) slice **CLOSED**. Accepted residual / deferred: export APIs (**P2-021c**) and async workers (**P2-021d**) when built (still absent); future WebSocket must match school+role rules.
-- Other open (non-high): SEC-010 (media URL, low); SEC-009 accepted residual M0; SEC-011 accepted agent workflow.
+- Other open (non-high): **SEC-010 (media URL, low; queued as TASK-P2-027)**; SEC-009 accepted residual M0; SEC-011 accepted agent workflow.
 - Roadmap not started: **RG-016** Exceptions/Admin, displays, website, analytics, native beyond Expo shell. P2-026 is only optional polish; do not expand scope.
 
 ## Nothing waiting on Chandra for local synthetic engineering
