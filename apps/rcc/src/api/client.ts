@@ -6,6 +6,8 @@ import type {
   MeResponse,
   OperatingMode,
   SessionDto,
+  AuditEventApiDto,
+  ExceptionCaseApiDto,
   SessionSnapshotDto,
   StageBatchResponse,
   VisitDto,
@@ -77,6 +79,10 @@ export class CloudApiClient {
 
   get actorId(): string {
     return this.config.actorId;
+  }
+
+  get schoolId(): string {
+    return this.config.schoolId;
   }
 
   /** Resolve Authorization Bearer JWT (never raw actor UUID). Cached after first mint. */
@@ -340,6 +346,50 @@ export class CloudApiClient {
       },
     );
   }
+  /**
+   * Specs/04 ExceptionCase list. Cloud-api does not implement this yet.
+   * Callers must treat 404 as a gap and must not invent a local resolved state.
+   */
+  listExceptions(sessionId: string): Promise<{ exceptions: ExceptionCaseApiDto[] }> {
+    const q = new URLSearchParams({ sessionId });
+    return this.request('GET', `/v1/exceptions?${q.toString()}`);
+  }
+
+  resolveException(
+    exceptionId: string,
+    body: { expectedVersion: number; resolution: string; reason: string },
+  ): Promise<{
+    exception: ExceptionCaseApiDto;
+    audit: AuditEventApiDto;
+  }> {
+    return this.request('POST', `/v1/exceptions/${encodeURIComponent(exceptionId)}/resolve`, {
+      body,
+      idempotencyKey: newIdempotencyKey('exception-resolve'),
+    });
+  }
+
+  /** Audit export/read. Not in current OpenAPI. 404 is an API gap. */
+  listAuditEvents(sessionId?: string): Promise<{ auditEvents: AuditEventApiDto[] }> {
+    const q = sessionId ? `?${new URLSearchParams({ sessionId }).toString()}` : '';
+    return this.request('GET', `/v1/audit-events${q}`);
+  }
+
+  /**
+   * School-admin membership write (specs/18). Not implemented on cloud-api.
+   * Call only after decideRoleAssignment says send.
+   */
+  assignMembershipRole(body: {
+    userId: string;
+    schoolId: string;
+    role: string;
+    reason: string;
+  }): Promise<{ roles?: string[]; audit?: AuditEventApiDto }> {
+    return this.request('POST', '/v1/memberships', {
+      body,
+      idempotencyKey: newIdempotencyKey('membership-assign'),
+    });
+  }
+
   /**
    * SSE live stream (W1-017). Uses fetch+ReadableStream so Bearer + X-School-Id
    * headers can be sent (browser EventSource cannot). Does not put tokens in query.

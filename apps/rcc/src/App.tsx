@@ -1,4 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { AdminWorkspace } from './components/AdminWorkspace.js';
+import { ExceptionsWorkspace } from './components/ExceptionsWorkspace.js';
+import { WorkspaceNav } from './components/WorkspaceNav.js';
 import { BatchCard } from './components/BatchCard.js';
 import { ActionChip } from './components/ActionChip.js';
 import { LiveHeader } from './components/LiveHeader.js';
@@ -8,8 +11,10 @@ import { VisitCard } from './components/VisitCard.js';
 import { useLiveWorkspace } from './hooks/useLiveWorkspace.js';
 import type { LiveScreenState } from './lib/screenState.js';
 import { visitQueueable } from './lib/eligibility.js';
+import { useOpsWorkspace } from './hooks/useOpsWorkspace.js';
+import { hashForWorkspace, workspaceFromHash, type WorkspaceId } from './lib/workspace.js';
 
-export default function App() {
+function LiveWorkspace() {
   const live = useLiveWorkspace();
   const [selectedVisitIds, setSelectedVisitIds] = useState<string[]>([]);
 
@@ -24,7 +29,7 @@ export default function App() {
   };
 
   return (
-    <div className="app" data-testid="rcc-live">
+    <div data-testid="rcc-live">
       <LiveHeader
         schoolName={live.schoolName}
         session={live.session}
@@ -180,3 +185,32 @@ export default function App() {
 }
 
 const OAK_LANE = 'lane-1';
+
+
+export default function App() {
+  const [workspace, setWorkspace] = useState<WorkspaceId>(() =>
+    typeof window === 'undefined' ? 'live' : workspaceFromHash(window.location.hash),
+  );
+  const ops = useOpsWorkspace();
+
+  useEffect(() => {
+    const onHash = () => setWorkspace(workspaceFromHash(window.location.hash));
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+
+  const select = (id: WorkspaceId) => {
+    const next = hashForWorkspace(id);
+    if (window.location.hash !== next) window.location.hash = next;
+    setWorkspace(id);
+  };
+
+  return (
+    <div className="app">
+      <WorkspaceNav current={workspace} onSelect={select} />
+      {workspace === 'live' ? <LiveWorkspace /> : null}
+      {workspace === 'exceptions' ? <ExceptionsWorkspace ops={ops} /> : null}
+      {workspace === 'admin' ? <AdminWorkspace ops={ops} /> : null}
+    </div>
+  );
+}

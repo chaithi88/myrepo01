@@ -90,3 +90,42 @@ export interface SessionSnapshotDto {
   recommendedStaleAfterMs?: number;
   etag: string;
 }
+
+/** Documented ExceptionCase read (specs/04). Not in current OpenAPI. */
+export interface ExceptionCaseApiDto {
+  exceptionId: string;
+  schoolId: string;
+  sessionId: string;
+  studentId?: string | null;
+  dismissalId?: string | null;
+  visitId?: string | null;
+  laneId?: string | null;
+  familyLabel?: string | null;
+  type: string;
+  severity?: 'low' | 'medium' | 'high' | 'critical';
+  status?: 'open' | 'in_progress' | 'pending_secondary' | 'deferred' | 'resolved';
+  reason: string;
+  restrictionDetail?: string | null;
+  ownerName?: string | null;
+  evidenceSummary?: string | null;
+  policySummary?: string | null;
+  priorActions?: string[] | null;
+  allowedResolutions?: string[] | null;
+  secondaryReviewerRequired?: boolean;
+  secondaryReviewerName?: string | null;
+  openedAt?: string | null;
+  version: number;
+}
+
+export interface AuditEventApiDto {
+  auditId: string;
+  actorId: string;
+  occurredAt: string;
+  action: string;
+  entityType: string;
+  entityId: string;
+  reason?: string | null;
+  outcome: string;
+  beforeState?: string | null;
+  afterState?: string | null;
+}
