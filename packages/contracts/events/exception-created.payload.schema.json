@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ExceptionCreated payload",
+  "description": "A typed ExceptionCase was recorded. Does not resolve the case, grant guardian authority, confirm handoff, authorize exit, mark collected, or write signal state. No bay fields (PRD-004). No custody narrative.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "exceptionId": { "type": "string", "minLength": 1 },
+    "schoolId": { "type": "string", "minLength": 1 },
+    "tenantId": { "type": "string", "minLength": 1 },
+    "sessionId": { "type": "string", "format": "uuid" },
+    "type": {
+      "type": "string",
+      "enum": [
+        "unknown_tag",
+        "unreadable_plate",
+        "mismatched_tag_plate",
+        "duplicate_active_visit",
+        "changed_driver",
+        "invalid_qr",
+        "missing_student",
+        "custody_restriction",
+        "late_parent",
+        "stalled_vehicle",
+        "overtaking",
+        "staff_disagreement"
+      ]
+    },
+    "severity": { "type": "string", "enum": ["low", "medium", "high", "critical"] },
+    "status": { "type": "string", "enum": ["open", "in_progress"] },
+    "reason": { "type": "string", "minLength": 1 },
+    "actorId": { "type": "string", "format": "uuid" },
+    "actorRole": { "type": "string", "enum": ["rcc_operator", "exception_operator", "school_admin"] },
+    "ownerUserId": { "type": ["string", "null"], "format": "uuid" },
+    "studentId": { "type": ["string", "null"], "format": "uuid" },
+    "dismissalId": { "type": ["string", "null"], "format": "uuid" },
+    "visitId": { "type": ["string", "null"], "format": "uuid" },
+    "laneId": { "type": ["string", "null"], "format": "uuid" },
+    "secondaryReviewerRequired": { "type": "boolean" },
+    "openedAt": { "type": "string", "format": "date-time" },
+    "version": { "type": "integer", "minimum": 1 }
+  },
+  "required": [
+    "exceptionId",
+    "schoolId",
+    "tenantId",
+    "sessionId",
+    "type",
+    "severity",
+    "status",
+    "reason",
+    "actorId",
+    "actorRole",
+    "ownerUserId",
+    "studentId",
+    "dismissalId",
+    "visitId",
+    "laneId",
+    "secondaryReviewerRequired",
+    "openedAt",
+    "version"
+  ]
+}

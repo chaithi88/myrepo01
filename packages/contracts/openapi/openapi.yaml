@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: RideGuard API
-  version: 0.2.0-p2-parent
+  version: 0.2.0-p2-exceptions
   description: |
     OpenAPI grounded in specs/04, specs/09, specs/18.
     Operational mutations are authoritative at the edge; cloud proxies when online.
@@ -10,6 +10,7 @@ info:
     School scope via X-School-Id. PRD-004 forbids bayId/pickupBay/bayAssignment.
     Enhanced reservation→commit→consume paths added (RG-011/P2-004); Security re-check still required to close SEC-002.
     Public claim resolve + presentation mint/renew (P2-010/SEC-014) additive. Synthetic CSV import (P2-017/SEC-005) additive. Synthetic data only. Not production-ready. Does not close SEC-005. Security re-check required to close SEC-014.
+    Exceptions / Admin first slice (RG-016 / P2-031a): /exceptions, /exceptions/{id}, /exceptions/{id}/resolve, /audit-events, /memberships. Resolve is exception_operator only. No live-signal toggle. No bay fields.
 servers:
   - url: http://localhost:4100/v1
     description: Local edge (operational authority)
@@ -1159,6 +1160,378 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
+  /exceptions:
+    get:
+      operationId: listExceptions
+      summary: List school-scoped exception cases
+      description: |
+        **P2-031a / RG-016 contract** (not implemented in cloud-api yet).
+        School scope is `X-School-Id` only. Guardians, delegates, and
+        device adapters are denied — this is not a family or schoolwide
+        guardian feed.
+
+        **Read roles:** `exception_operator`, `rcc_operator`, `school_admin`.
+        Other staff roles are denied unless they also hold one of those three.
+
+        **Filters** (specs/07): `severity`, `laneId`, `minAgeMinutes` (age),
+        `owner`, `type`, plus `status` and `sessionId`. RCC P2-031 always
+        sends `sessionId`. Empty `exceptions` is a real empty list, not loading.
+
+        **Masking:** `restrictionDetail` is returned only to `exception_operator`
+        and `school_admin`. `rcc_operator` receives `restrictionDetail: null`
+        (release-blocked without the custody narrative). No bay fields (PRD-004).
+        This read does not toggle a live signal.
+      tags: [Exceptions]
+      parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
+        - name: sessionId
+          in: query
+          required: false
+          schema: { type: string, format: uuid }
+          description: Limit to one dismissal session. RCC first slice always sets this.
+        - name: severity
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/ExceptionSeverity'
+        - name: type
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/ExceptionType'
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/ExceptionCaseStatus'
+        - name: laneId
+          in: query
+          required: false
+          schema: { type: string, format: uuid }
+        - name: owner
+          in: query
+          required: false
+          schema: { type: string }
+          description: |
+            `unassigned`, `assigned`, or a staff `ownerUserId`. Not a student name.
+        - name: minAgeMinutes
+          in: query
+          required: false
+          schema: { type: integer, minimum: 0 }
+          description: Specs/07 age filter. Cases with unknown `openedAt` are excluded when set.
+      responses:
+        '200':
+          description: School-scoped cases (may be empty)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExceptionListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+          description: '`ROLE_DENIED` including guardian schoolwide list.'
+    post:
+      operationId: createException
+      summary: Create a typed exception case
+      description: |
+        **P2-031a contract** (not implemented yet). Records a typed ExceptionCase
+        (specs/03 catalog only). Does **not** resolve it, grant guardian
+        authority, confirm handoff, authorize exit, mark collected, erase
+        history, or write signal state.
+
+        **Create roles:** `rcc_operator`, `exception_operator`, `school_admin`.
+        Those are the staff roles already named for the Exceptions/Admin
+        surface (specs/07 workspace, specs/18 school admin + exception operator,
+        RCC operator session ops). Not a new role. Guardian and other roles
+        are denied.
+
+        Server sets `status` to `in_progress` when `ownerUserId` is set, else
+        `open`. Server sets `secondaryReviewerRequired` true for
+        `custody_restriction` and `staff_disagreement` (specs/07 secondary
+        reviewer; RCC design catalog). Optional `secondaryReviewerUserId` names
+        that reviewer; it must be an existing membership at `X-School-Id` with
+        `exception_operator` or `school_admin`. Clients must not send
+        `restrictionDetail` — custody narrative stays on the school record.
+
+        `Idempotency-Key` bound to actor, route, and body hash. Same key + same
+        body replays 201; same key + different body is 409 `IDEMPOTENCY_CONFLICT`.
+      tags: [Exceptions]
+      parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateExceptionRequest'
+      responses:
+        '201':
+          description: Case created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExceptionCase'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          description: |
+            Validation, including unknown type, forbidden resolution-like fields,
+            or `secondaryReviewerUserId` who lacks exception_operator/school_admin
+            at this school.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+  /exceptions/{exceptionId}:
+    get:
+      operationId: getException
+      summary: Read one exception case
+      description: |
+        **P2-031a contract**. Same role and masking rules as `GET /exceptions`.
+        Unknown id, or id outside `X-School-Id`, is 404 (do not leak cross-school
+        existence). Guardians are 403, not a filtered 200.
+      tags: [Exceptions]
+      parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
+        - $ref: '#/components/parameters/ExceptionId'
+      responses:
+        '200':
+          description: Case
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExceptionCase'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Unknown or other-school id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+  /exceptions/{exceptionId}/resolve:
+    post:
+      operationId: resolveException
+      summary: Resolve a typed exception (exception_operator only)
+      description: |
+        **P2-031a contract**. RCC already calls this path and will not mark a
+        case resolved without a **success audit** on the 2xx body
+        (`apps/rcc/src/lib/auditTrail.ts`).
+
+        **Role:** `exception_operator` only (specs/18, ROLE_PERMISSIONS,
+        `apps/rcc/src/lib/rccRoles.ts`). `rcc_operator` is **403 `ROLE_DENIED`**
+        even for queue corrections. Do not collapse the roles. School admin
+        does not resolve. Oak seed `userOakRcc` lacks `exception_operator`;
+        that is a seed gap, not permission to resolve.
+
+        **Allowed `resolution` values** (specs/07 examples only):
+        `correct_misread_plate`, `disassociate_false_observation`,
+        `retain_missing_student`, `reschedule_pickup_method`,
+        `reject_invalid_delegation`, `reconcile_duplicate_visit`.
+        The value must also be in this case's server `allowedResolutions`.
+
+        **Never accepted** (422 `RESOLUTION_FORBIDDEN`):
+        `grant_guardian_authority`, `erase_history`, `confirm_physical_handoff`,
+        `authorize_exit`, `mark_collected`. Resolve does not write signal state
+        and is not a live-signal toggle (PRD-004, specs/07).
+
+        **Preconditions:** `reason` required. `expectedVersion` compare-and-swap.
+        If `secondaryReviewerRequired` and `secondaryReviewerName` is null,
+        409 `SECONDARY_REVIEW` (case stays open). Already `resolved` is 409
+        `ALREADY_RESOLVED` (history is not rewritten). Stale version is 409
+        `STALE_VERSION`.
+
+        **Success body:** `exception.status` is `resolved` and `audit.outcome`
+        is `success` with `auditId`, `actorId`, `occurredAt`, `action`
+        (`exception_resolve`), `entityType` (`exception_case`), `entityId`,
+        `reason`, `beforeState`, `afterState`. Emit `exception.resolved`.
+        Idempotency-Key replay returns the original 200.
+      tags: [Exceptions]
+      parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
+        - $ref: '#/components/parameters/ExceptionId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResolveExceptionRequest'
+      responses:
+        '200':
+          description: Resolved with server success audit
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResolveExceptionResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+          description: '`ROLE_DENIED` when actor lacks exception_operator.'
+        '404':
+          description: Unknown or other-school id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '409':
+          $ref: '#/components/responses/Conflict'
+          description: |
+            `STALE_VERSION`, `ALREADY_RESOLVED`, `SECONDARY_REVIEW`, or
+            `IDEMPOTENCY_CONFLICT`. Case is not marked resolved.
+        '422':
+          description: |
+            `RESOLUTION_FORBIDDEN`, `RESOLUTION_NOT_ALLOWED` (not in this case's
+            allowedResolutions), or missing reason.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+  /audit-events:
+    get:
+      operationId: listAuditEvents
+      summary: Read school-scoped audit events
+      description: |
+        **P2-031a contract** (not implemented yet). Read roles:
+        `school_admin`, `exception_operator`, `rcc_operator`.
+        Guardians denied. Query filters are ids and action names only —
+        do not accept student names, plates, or custody narrative as query
+        labels. Response rows may include the audited `reason` and
+        before/after **state tokens** (status or role list), not a custody story.
+        Not an export job (specs/07 Admin export remains out of this slice).
+        No bay fields.
+      tags: [Audit]
+      parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
+        - name: sessionId
+          in: query
+          required: false
+          schema: { type: string, format: uuid }
+          description: RCC P2-031 passes the open session id when it has one.
+        - name: entityType
+          in: query
+          required: false
+          schema: { type: string }
+          description: Example `exception_case` or `membership`.
+        - name: entityId
+          in: query
+          required: false
+          schema: { type: string }
+        - name: action
+          in: query
+          required: false
+          schema: { type: string }
+          description: Example `exception_resolve` or `assign_role`.
+        - name: since
+          in: query
+          required: false
+          schema: { type: string, format: date-time }
+        - name: until
+          in: query
+          required: false
+          schema: { type: string, format: date-time }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 200 }
+      responses:
+        '200':
+          description: Matching audit rows, newest first
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditEventListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /memberships:
+    post:
+      operationId: assignMembershipRoles
+      summary: School admin creates or updates staff membership roles
+      description: |
+        **P2-031a contract** (not implemented yet). Specs/18 school admin
+        manages staff. **`school_admin` only.** `rcc_operator` is 403
+        `ROLE_DENIED` (RCC cannot assign roles).
+
+        Staff role enum only: `school_admin`, `rcc_operator`, `classroom_staff`,
+        `pickup_staff`, `enhanced_verifier`, `exception_operator`.
+        This route does not grant `guardian` (use relationships/invitations)
+        and does not enroll `device_adapter`.
+
+        **Body shapes**
+        - `roles`: full desired staff role set (replace). 
+        - `role`: RCC P2-031 singular add (`assignMembershipRole`). Server
+          **adds** that role and preserves other staff roles. It does not
+          wipe `rcc_operator` when adding `exception_operator`.
+        - Provide `role` or `roles` (if both, `role` must be in `roles`).
+        - `reason` required (audited).
+        - `schoolId` optional; if present it must equal `X-School-Id`
+          (422 `SCHOOL_MISMATCH`). Header wins.
+        - `expectedVersion` **required when a membership already exists**
+          (409 `VERSION_REQUIRED` if omitted; 409 `STALE_VERSION` if stale).
+          Omit on create. Sending `expectedVersion` when no membership exists
+          is 404.
+
+        **Success:** `membership` plus top-level `roles` (full set after write;
+        RCC `applyRoleAssignmentAttempt` requires `roles` array) and `audit`
+        with `outcome: success`, `action: assign_role`, `entityType: membership`,
+        `entityId` = `userId`, `beforeState`/`afterState` comma-separated role
+        lists (no spaces). Does not erase prior audit rows.
+        Idempotency-Key required.
+      tags: [Identity]
+      parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignMembershipRequest'
+      responses:
+        '200':
+          description: Existing membership updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssignMembershipResponse'
+        '201':
+          description: Membership created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssignMembershipResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+          description: '`ROLE_DENIED` including rcc_operator.'
+        '404':
+          description: expectedVersion sent but no membership for user at this school
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '409':
+          $ref: '#/components/responses/Conflict'
+          description: '`VERSION_REQUIRED`, `STALE_VERSION`, or `IDEMPOTENCY_CONFLICT`.'
+        '422':
+          description: Validation, non-staff role, or schoolId mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+
   /batches/{batchId}/authorize-exit:
     post:
       operationId: authorizeBatchExit
@@ -1222,6 +1595,14 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    ExceptionId:
+      name: exceptionId
+      in: path
+      required: true
+      schema: { type: string, minLength: 1 }
+      description: |
+        Server exception id. RCC snapshot-derived ids may use a
+        `dismissal:` prefix until a server case exists; persisted ids are uuids.
   responses:
     Conflict:
       description: Version or state conflict
@@ -1933,6 +2314,288 @@ components:
           type: array
           items: { type: string }
         generatedAt: { type: string, format: date-time }
+
+    ExceptionType:
+      type: string
+      description: specs/03 catalog. Keys match apps/rcc EXCEPTION_TYPES. Do not add types.
+      enum:
+        - unknown_tag
+        - unreadable_plate
+        - mismatched_tag_plate
+        - duplicate_active_visit
+        - changed_driver
+        - invalid_qr
+        - missing_student
+        - custody_restriction
+        - late_parent
+        - stalled_vehicle
+        - overtaking
+        - staff_disagreement
+    ExceptionSeverity:
+      type: string
+      enum: [low, medium, high, critical]
+    ExceptionCaseStatus:
+      type: string
+      description: |
+        Case status (not the resolve action lifecycle pending/committed/failed).
+        `deferred` still counts as unresolved for session close (specs/03).
+      enum: [open, in_progress, pending_secondary, deferred, resolved]
+    ExceptionResolution:
+      type: string
+      description: specs/07 examples only. Forbidden resolutions are not in this enum.
+      enum:
+        - correct_misread_plate
+        - disassociate_false_observation
+        - retain_missing_student
+        - reschedule_pickup_method
+        - reject_invalid_delegation
+        - reconcile_duplicate_visit
+    StaffRole:
+      type: string
+      description: Human staff roles from ROLE_PERMISSIONS / cloud-api roles.ts. Not guardian, not device_adapter.
+      enum:
+        - school_admin
+        - rcc_operator
+        - classroom_staff
+        - pickup_staff
+        - enhanced_verifier
+        - exception_operator
+    ServerAudit:
+      type: object
+      additionalProperties: false
+      description: |
+        Server audit row. RCC marks success only when auditId, actorId,
+        occurredAt, action are present and outcome is success.
+      required:
+        - auditId
+        - actorId
+        - occurredAt
+        - action
+        - entityType
+        - entityId
+        - reason
+        - outcome
+        - beforeState
+        - afterState
+      properties:
+        auditId: { type: string, minLength: 1 }
+        actorId: { type: string, minLength: 1 }
+        occurredAt: { type: string, format: date-time }
+        action: { type: string, minLength: 1 }
+        entityType: { type: string, minLength: 1 }
+        entityId: { type: string, minLength: 1 }
+        reason: { type: string, nullable: true }
+        outcome:
+          type: string
+          enum: [success]
+        beforeState: { type: string, nullable: true }
+        afterState: { type: string, nullable: true }
+    ExceptionCase:
+      type: object
+      additionalProperties: false
+      description: |
+        Matches apps/rcc ExceptionCaseApiDto. restrictionDetail is null unless
+        the caller is exception_operator or school_admin. No bay fields.
+        allowedResolutions is only ExceptionResolution values (never forbidden).
+      required:
+        - exceptionId
+        - schoolId
+        - sessionId
+        - type
+        - severity
+        - status
+        - reason
+        - allowedResolutions
+        - secondaryReviewerRequired
+        - version
+      properties:
+        exceptionId: { type: string, minLength: 1 }
+        schoolId: { type: string, minLength: 1 }
+        sessionId: { type: string, format: uuid }
+        studentId: { type: string, format: uuid, nullable: true }
+        dismissalId: { type: string, format: uuid, nullable: true }
+        visitId: { type: string, format: uuid, nullable: true }
+        laneId: { type: string, format: uuid, nullable: true }
+        familyLabel:
+          type: string
+          nullable: true
+          description: Permitted family identifier only. Not a custody narrative.
+        type:
+          $ref: '#/components/schemas/ExceptionType'
+        severity:
+          $ref: '#/components/schemas/ExceptionSeverity'
+        status:
+          $ref: '#/components/schemas/ExceptionCaseStatus'
+        reason: { type: string }
+        restrictionDetail:
+          type: string
+          nullable: true
+          description: School-record narrative. Null for rcc_operator. Never accepted on create.
+        ownerUserId: { type: string, format: uuid, nullable: true }
+        ownerName: { type: string, nullable: true }
+        evidenceSummary: { type: string, nullable: true }
+        policySummary: { type: string, nullable: true }
+        priorActions:
+          type: array
+          items: { type: string }
+        allowedResolutions:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExceptionResolution'
+        secondaryReviewerRequired: { type: boolean }
+        secondaryReviewerUserId: { type: string, format: uuid, nullable: true }
+        secondaryReviewerName: { type: string, nullable: true }
+        openedAt: { type: string, format: date-time, nullable: true }
+        version: { type: integer, minimum: 1 }
+    ExceptionListResponse:
+      type: object
+      additionalProperties: false
+      required: [exceptions]
+      properties:
+        exceptions:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExceptionCase'
+    CreateExceptionRequest:
+      type: object
+      additionalProperties: false
+      required: [sessionId, type, severity, reason]
+      properties:
+        sessionId: { type: string, format: uuid }
+        type:
+          $ref: '#/components/schemas/ExceptionType'
+        severity:
+          $ref: '#/components/schemas/ExceptionSeverity'
+        reason: { type: string, minLength: 1 }
+        ownerUserId:
+          type: string
+          format: uuid
+          description: Existing staff user at X-School-Id. Sets status in_progress.
+        studentId: { type: string, format: uuid }
+        dismissalId: { type: string, format: uuid }
+        visitId: { type: string, format: uuid }
+        laneId: { type: string, format: uuid }
+        familyLabel:
+          type: string
+          description: Permitted family identifier. Not custody text.
+        secondaryReviewerUserId:
+          type: string
+          format: uuid
+          description: |
+            Optional named reviewer. Must hold exception_operator or school_admin
+            at X-School-Id. Required later to resolve when secondaryReviewerRequired.
+        evidenceRefs:
+          type: array
+          items: { type: string, minLength: 1 }
+          description: Approved evidence ids only. Not signal commands.
+    ResolveExceptionRequest:
+      type: object
+      additionalProperties: false
+      required: [expectedVersion, resolution, reason]
+      properties:
+        expectedVersion: { type: integer, minimum: 1 }
+        resolution:
+          $ref: '#/components/schemas/ExceptionResolution'
+        reason: { type: string, minLength: 1 }
+        evidenceRefs:
+          type: array
+          items: { type: string, minLength: 1 }
+          description: Optional approved evidence ids. Does not actuate a signal.
+    ResolveExceptionResponse:
+      type: object
+      additionalProperties: false
+      required: [exception, audit]
+      properties:
+        exception:
+          $ref: '#/components/schemas/ExceptionCase'
+        audit:
+          allOf:
+            - $ref: '#/components/schemas/ServerAudit'
+            - type: object
+              properties:
+                action:
+                  type: string
+                  const: exception_resolve
+                entityType:
+                  type: string
+                  const: exception_case
+                outcome:
+                  type: string
+                  const: success
+    AuditEventListResponse:
+      type: object
+      additionalProperties: false
+      required: [auditEvents]
+      properties:
+        auditEvents:
+          type: array
+          items:
+            $ref: '#/components/schemas/ServerAudit'
+    AssignMembershipRequest:
+      type: object
+      additionalProperties: false
+      required: [userId, reason]
+      properties:
+        userId: { type: string, format: uuid }
+        schoolId:
+          type: string
+          description: Optional. Must equal X-School-Id when present.
+        roles:
+          type: array
+          minItems: 1
+          description: Full desired staff role set (replace). 
+          items:
+            $ref: '#/components/schemas/StaffRole'
+        role:
+          allOf:
+            - $ref: '#/components/schemas/StaffRole'
+          description: |
+            RCC P2-031 singular add. Preserves existing staff roles.
+            Ignored as a wipe. If roles is also set, role must be one of them.
+        expectedVersion:
+          type: integer
+          minimum: 1
+          description: Required when the membership already exists.
+        reason: { type: string, minLength: 1 }
+    Membership:
+      type: object
+      additionalProperties: false
+      required: [userId, schoolId, roles, version]
+      properties:
+        membershipId: { type: string, format: uuid }
+        userId: { type: string, format: uuid }
+        schoolId: { type: string, minLength: 1 }
+        roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffRole'
+        version: { type: integer, minimum: 1 }
+    AssignMembershipResponse:
+      type: object
+      additionalProperties: false
+      required: [membership, roles, audit]
+      properties:
+        membership:
+          $ref: '#/components/schemas/Membership'
+        roles:
+          type: array
+          description: Full staff role set after the write. Required by RCC.
+          items:
+            $ref: '#/components/schemas/StaffRole'
+        audit:
+          allOf:
+            - $ref: '#/components/schemas/ServerAudit'
+            - type: object
+              properties:
+                action:
+                  type: string
+                  const: assign_role
+                entityType:
+                  type: string
+                  const: membership
+                outcome:
+                  type: string
+                  const: success
 
     AuthorizeExitRequest:
       allOf:

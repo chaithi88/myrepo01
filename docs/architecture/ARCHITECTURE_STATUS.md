@@ -35,3 +35,5 @@ This list separates **accepted for this workspace** from **still proposed**. It 
 ## Related contracts
 
 Pickup-plan change **cancel** semantics (TASK-P2-029) are specified in `docs/architecture/PICKUP_PLAN_CHANGE_SEMANTICS.md` and `POST /v1/pickup-plan-change-requests/{changeRequestId}/cancel`. That is a contract, not an ADR.
+
+Exception / audit / staff-membership routes (TASK-P2-031a, RG-016 first slice) are specified in `docs/architecture/EXCEPTIONS_CONTRACTS.md`. Resolve stays `exception_operator` only. That is a contract, not an ADR, and not a live-signal toggle.
