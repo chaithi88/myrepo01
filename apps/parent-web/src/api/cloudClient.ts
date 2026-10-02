@@ -11,6 +11,7 @@
 
 import { resolveLocalSyntheticBearer } from '@rideguard/api-client';
 import { GuardianApiError, sanitizeErrorMessage } from './errors';
+import { cancelPlanChangeBody } from '../lib/planChangeCancel';
 import { mapParentTodayToSnapshot } from './mapParentToday';
 import { SEED_IDS } from './demoActors';
 import type {
@@ -30,7 +31,9 @@ import type {
   PickupPlanDto,
   PickupPlanChangeRequestDto,
   CreatePlanChangeInput,
-  CreatePlanChangeResult
+  CreatePlanChangeResult,
+  CancelPlanChangeInput,
+  CancelPlanChangeResult,
 } from './types';
 // pickup-plan types used below
 
@@ -339,6 +342,27 @@ export class CloudGuardianApi implements GuardianTodayApi {
       },
     );
     // Support both camel shapes from tip DTO.
+    const changeRequest = (raw.changeRequest ?? raw.change_request) as PickupPlanChangeRequestDto;
+    const plan = (raw.plan ?? null) as PickupPlanDto | null;
+    const policyNote = String(raw.policyNote ?? raw.policy_note ?? '');
+    return { changeRequest, plan, policyNote };
+  }
+
+  async cancelPlanChangeRequest(
+    changeRequestId: string,
+    input: CancelPlanChangeInput,
+    opts?: { signal?: AbortSignal; idempotencyKey?: string },
+  ): Promise<CancelPlanChangeResult> {
+    // Server owns pickup_plan. This call does not write plan method/version locally.
+    const raw = await this.request<Record<string, unknown>>(
+      'POST',
+      `/v1/pickup-plan-change-requests/${encodeURIComponent(changeRequestId)}/cancel`,
+      {
+        signal: opts?.signal,
+        idempotencyKey: opts?.idempotencyKey ?? newIdempotencyKey('plan-cancel'),
+        body: cancelPlanChangeBody(input),
+      },
+    );
     const changeRequest = (raw.changeRequest ?? raw.change_request) as PickupPlanChangeRequestDto;
     const plan = (raw.plan ?? null) as PickupPlanDto | null;
     const policyNote = String(raw.policyNote ?? raw.policy_note ?? '');

@@ -167,6 +167,7 @@ export default function ParentTodayPage() {
                 schoolDate={view.schoolDate}
                 actionsDisabled={view.highImpactDisabled}
                 focusStudentId={planFocusStudentId}
+                actorId={view.actorId}
                 onRefreshToday={() => void view.refresh()}
               />
             ) : null}

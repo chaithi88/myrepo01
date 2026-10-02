@@ -8,6 +8,7 @@ import type {
   PickupPlanDto,
   TodaySnapshot,
 } from '../api/types';
+import { guardianCanCancelPlanChange } from '../lib/planChangeCancel';
 import { summarizePlanChangeHistory, sortPlanChangeHistory } from '../lib/planChangeHistory';
 import { Panel, StatusChip } from './StatusChip';
 
@@ -37,6 +38,8 @@ export function PickupPlanPanel(props: {
   actionsDisabled: boolean;
   /** Set when Today "Request plan change" deep-links into this tab. */
   focusStudentId?: string | null;
+  /** Signed-in guardian. Cancel is offered only for this actor's own pending requests. */
+  actorId: string;
   onRefreshToday: () => void;
 }) {
   const { api, snapshot, schoolDate, actionsDisabled } = props;
@@ -117,6 +120,31 @@ export function PickupPlanPanel(props: {
       props.onRefreshToday();
     } catch (err) {
       setError(err instanceof GuardianApiError ? err.message : 'Change request failed');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onCancelRequest(changeRequestId: string, expectedVersion: number) {
+    if (!api?.cancelPlanChangeRequest || !selectedStudentId || actionsDisabled) return;
+    setBusy(true);
+    setError(null);
+    setInfo(null);
+    try {
+      const res = await api.cancelPlanChangeRequest(changeRequestId, {
+        expectedVersion,
+        reason: 'Guardian withdrew pending request (synthetic demo)',
+      });
+      // Do not copy res.plan into local plan state. Refresh from the API.
+      setInfo(
+        res.policyNote ||
+          'Pending change request was withdrawn. The live pickup method was not changed.',
+      );
+      await loadPlans();
+      await loadRequests(selectedStudentId);
+      props.onRefreshToday();
+    } catch (err) {
+      setError(err instanceof GuardianApiError ? err.message : 'Cancel failed');
     } finally {
       setBusy(false);
     }
@@ -239,6 +267,20 @@ export function PickupPlanPanel(props: {
                       {r.decidedAt ? ` · decided ${r.decidedAt}` : ''}
                     </div>
                     {r.reason ? <div className="hint">Reason: {r.reason}</div> : null}
+                    {r.cancelReason ? <div className="hint">Cancel note: {r.cancelReason}</div> : null}
+                    {guardianCanCancelPlanChange(r, props.actorId) && api?.cancelPlanChangeRequest ? (
+                      <div className="actions">
+                        <button
+                          type="button"
+                          className="chip"
+                          disabled={busy || actionsDisabled}
+                          data-testid="plan-change-cancel"
+                          onClick={() => void onCancelRequest(r.changeRequestId, r.version)}
+                        >
+                          Cancel request
+                        </button>
+                      </div>
+                    ) : null}
                   </li>
                 );
               })}
