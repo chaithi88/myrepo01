@@ -1,0 +1,15 @@
+TASK-P2-025c independent Security re-check
+Tip: ea85097bcba123a0416c31b54ec16cf3a77c8f13
+Merge: f446e4b660dc2083c306f1b90710209778d53fac (ancestor)
+Decision: CLOSE SEC-016 parent-mobile raw-demo Bearer residual
+SEC-004: untouched (sha256 4b9d111b78489b42ec871a6b4d41017569db19c6cb8766bf123b73d9734e5a8c)
+
+Storage: PASS — MemoryTokenStore and SecureStoreTokenStore persist actorId + schoolId only (label local-demo-signed-synthetic). No bearerToken field. Legacy key rideguard.parent.localDemoBearer deleted on set/clear; leftover key alone returns null session. Stored values are not a JWT (no eyJ).
+
+Mint: PASS — localSyntheticBearer calls @rideguard/api-client resolveLocalSyntheticBearer (same helper as parent-web). Result is compact HS256 JWT, syn:true, aud rideguard-local, sub=actor id, not the raw user id. Signature verifies with the documented local insecure HMAC default. Called inside fetchParentToday per request; not written to the token store.
+
+AsyncStorage: PASS — no AsyncStorage / @react-native-async-storage import or call in apps/parent-mobile (21 files). Direct package.json dependency absent. The only "AsyncStorage" string is a comment forbidding cache. No localStorage/sessionStorage API.
+
+Tests: parent-mobile node --test PASS 18/18 (0 fail). typecheck tsc -p tsconfig.json --noEmit PASS. Independent probe SEC016_MOBILE_PROBE 4/4.
+
+Not run: physical device SecureStore, store/EAS binary, live cloud-api smoke, OIDC.

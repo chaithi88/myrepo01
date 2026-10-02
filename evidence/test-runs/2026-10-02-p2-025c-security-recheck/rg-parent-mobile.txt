@@ -1,0 +1,15 @@
+apps/parent-mobile/README.md:92:- Session storage (SEC-016 / P2-025): SecureStore (device) or memory (web/tests) keeps **actor id + school id only**. Signed synthetic Bearer is minted per request via `@rideguard/api-client` `resolveLocalSyntheticBearer` (same path as parent-web). Raw `bearerToken` is not persisted; legacy key `rideguard.parent.localDemoBearer` is deleted on sign-in/sign-out. Errors redact Bearer (SEC-015). `AUTH_MODE=legacy-user-id` is not used.
+apps/parent-mobile/src/api/client.ts:6:import { resolveLocalSyntheticBearer } from '@rideguard/api-client';
+apps/parent-mobile/src/api/client.ts:84:  return resolveLocalSyntheticBearer(actorId, {
+apps/parent-mobile/src/api/client.ts:85:    bearerToken: explicit || null,
+apps/parent-mobile/src/api/client.ts:106:    // Do not cache it in SecureStore/AsyncStorage (SEC-016 / P2-025).
+apps/parent-mobile/src/auth/tokenStore.ts:6: * (`resolveLocalSyntheticBearer` in api/client) and is NEVER written here.
+apps/parent-mobile/src/auth/tokenStore.ts:17:export const LEGACY_BEARER_KEY = 'rideguard.parent.localDemoBearer';
+apps/parent-mobile/src/auth/tokenStore.ts:104:    await this.secureStore.deleteItemAsync(LEGACY_BEARER_KEY);
+apps/parent-mobile/src/auth/tokenStore.ts:111:    await this.secureStore.deleteItemAsync(LEGACY_BEARER_KEY);
+apps/parent-mobile/test/tokenStore.test.ts:5:  LEGACY_BEARER_KEY,
+apps/parent-mobile/test/tokenStore.test.ts:28:    assert.equal('bearerToken' in session, false);
+apps/parent-mobile/test/tokenStore.test.ts:33:    assert.equal(again && 'bearerToken' in again, false);
+apps/parent-mobile/test/tokenStore.test.ts:65:      [LEGACY_BEARER_KEY]: 'raw-user-id-or-jwt-must-be-dropped',
+apps/parent-mobile/test/tokenStore.test.ts:75:    assert.equal(map.has(LEGACY_BEARER_KEY), false);
+apps/parent-mobile/test/tokenStore.test.ts:87:    const { fake } = fakeStore({ [LEGACY_BEARER_KEY]: AVERY });
