@@ -1,32 +1,58 @@
 /**
- * Secure token storage stub (SEC-016 / TASK-P2-009).
- * - Native: prefers expo-secure-store (Keychain / Keystore)
+ * Local-demo session storage (SEC-016 / TASK-P2-025).
+ *
+ * Persists synthetic actor id + school id only — same shape as parent-web
+ * sessionStore. Signed synthetic Bearer is minted per HTTP request
+ * (`resolveLocalSyntheticBearer` in api/client) and is NEVER written here.
+ *
+ * Legacy key `rideguard.parent.localDemoBearer` (P2-009 raw user-id Bearer)
+ * is deleted on set/clear so a previous demo install cannot keep a secret.
+ *
+ * - Native: expo-secure-store for actor/school ids (not a credential)
  * - Web / Node tests: in-memory fallback (never claim OS secure storage)
- * Local-demo synthetic Bearer only — not production IdP.
+ * Local-demo only — not production IdP / OIDC.
  */
 
-export const TOKEN_KEY = 'rideguard.parent.localDemoBearer';
+/** P2-009 key. Must not be written. Cleared so old installs drop the raw token. */
+export const LEGACY_BEARER_KEY = 'rideguard.parent.localDemoBearer';
+export const ACTOR_KEY = 'rideguard.parent.localDemoActorId';
 export const SCHOOL_KEY = 'rideguard.parent.localDemoSchoolId';
+
+export const SESSION_LABEL = 'local-demo-signed-synthetic' as const;
 
 export type TokenStoreBackend = 'secure-store' | 'memory';
 
 export interface TokenSession {
-  /** Synthetic app_user.id used as Bearer for local cloud-api demo */
-  bearerToken: string;
+  /** Synthetic app_user.id. Not a Bearer secret. */
+  actorId: string;
   schoolId: string;
   /** Always labeled for operators / audits */
-  label: 'local-demo-synthetic-bearer';
+  label: typeof SESSION_LABEL;
   storedAtIso: string;
 }
 
 export interface TokenStore {
   readonly backend: TokenStoreBackend;
   getSession(): Promise<TokenSession | null>;
-  setSession(bearerToken: string, schoolId: string): Promise<TokenSession>;
+  setSession(actorId: string, schoolId: string): Promise<TokenSession>;
   clearSession(): Promise<void>;
 }
 
-/** In-memory store for web preview and Node unit tests. */
+function buildSession(actorId: string, schoolId: string): TokenSession {
+  const actor = actorId.trim();
+  const school = schoolId.trim();
+  if (!actor || !school) {
+    throw new Error('actorId and schoolId are required');
+  }
+  return {
+    actorId: actor,
+    schoolId: school,
+    label: SESSION_LABEL,
+    storedAtIso: new Date().toISOString(),
+  };
+}
+
+/** In-memory store for web preview and Node unit tests. No bearer field. */
 export class MemoryTokenStore implements TokenStore {
   readonly backend = 'memory' as const;
   private session: TokenSession | null = null;
@@ -35,16 +61,8 @@ export class MemoryTokenStore implements TokenStore {
     return this.session;
   }
 
-  async setSession(bearerToken: string, schoolId: string): Promise<TokenSession> {
-    if (!bearerToken?.trim() || !schoolId?.trim()) {
-      throw new Error('bearerToken and schoolId are required');
-    }
-    this.session = {
-      bearerToken: bearerToken.trim(),
-      schoolId: schoolId.trim(),
-      label: 'local-demo-synthetic-bearer',
-      storedAtIso: new Date().toISOString(),
-    };
+  async setSession(actorId: string, schoolId: string): Promise<TokenSession> {
+    this.session = buildSession(actorId, schoolId);
     return this.session;
   }
 
@@ -60,8 +78,9 @@ type SecureStoreLike = {
 };
 
 /**
- * SecureStore-backed implementation. Callers should use createTokenStore()
- * which falls back to memory when SecureStore is unavailable.
+ * SecureStore-backed implementation. Stores actor + school only.
+ * Callers should use createTokenStore(), which falls back to memory when
+ * SecureStore is unavailable.
  */
 export class SecureStoreTokenStore implements TokenStore {
   readonly backend = 'secure-store' as const;
@@ -69,34 +88,28 @@ export class SecureStoreTokenStore implements TokenStore {
   constructor(private readonly secureStore: SecureStoreLike) {}
 
   async getSession(): Promise<TokenSession | null> {
-    const bearerToken = await this.secureStore.getItemAsync(TOKEN_KEY);
+    const actorId = await this.secureStore.getItemAsync(ACTOR_KEY);
     const schoolId = await this.secureStore.getItemAsync(SCHOOL_KEY);
-    if (!bearerToken || !schoolId) return null;
+    if (!actorId || !schoolId) return null;
     return {
-      bearerToken,
+      actorId,
       schoolId,
-      label: 'local-demo-synthetic-bearer',
+      label: SESSION_LABEL,
       storedAtIso: new Date().toISOString(),
     };
   }
 
-  async setSession(bearerToken: string, schoolId: string): Promise<TokenSession> {
-    if (!bearerToken?.trim() || !schoolId?.trim()) {
-      throw new Error('bearerToken and schoolId are required');
-    }
-    const session: TokenSession = {
-      bearerToken: bearerToken.trim(),
-      schoolId: schoolId.trim(),
-      label: 'local-demo-synthetic-bearer',
-      storedAtIso: new Date().toISOString(),
-    };
-    await this.secureStore.setItemAsync(TOKEN_KEY, session.bearerToken);
+  async setSession(actorId: string, schoolId: string): Promise<TokenSession> {
+    const session = buildSession(actorId, schoolId);
+    await this.secureStore.deleteItemAsync(LEGACY_BEARER_KEY);
+    await this.secureStore.setItemAsync(ACTOR_KEY, session.actorId);
     await this.secureStore.setItemAsync(SCHOOL_KEY, session.schoolId);
     return session;
   }
 
   async clearSession(): Promise<void> {
-    await this.secureStore.deleteItemAsync(TOKEN_KEY);
+    await this.secureStore.deleteItemAsync(LEGACY_BEARER_KEY);
+    await this.secureStore.deleteItemAsync(ACTOR_KEY);
     await this.secureStore.deleteItemAsync(SCHOOL_KEY);
   }
 }

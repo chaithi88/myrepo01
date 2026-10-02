@@ -11,7 +11,7 @@ Depends on conceptual guardian APIs from **P2-001 / P2-002** (`GET /v1/parent/to
 | Expo (managed) TypeScript app | Yes — `apps/parent-mobile` |
 | Synthetic sign-in stub | Yes — Quinn demo actors |
 | Today placeholder | Yes — mock **or** fetch `http://127.0.0.1:4000` |
-| Secure token storage | `expo-secure-store` + **memory fallback** (web/tests); labeled `local-demo-synthetic-bearer` (SEC-016) |
+| Session storage | `expo-secure-store` + **memory fallback** (web/tests); **actor id + school id only**; label `local-demo-signed-synthetic`; Bearer minted per request (SEC-016 / P2-025) |
 | Deep links | Scheme `rideguard-parent://` with validated routes `today`, `invitation`, `signin` |
 | Store / EAS release | **No** — see **Signing blockers** below |
 | Analytics SDKs | **None** — do not add crash analytics that could ship student PII |
@@ -89,7 +89,7 @@ Until identities + EAS exist under a scoped release process, ship only local/dem
 - Synthetic Quinn / Oakridge data only; privacy copy on Today.
 - **Standard / Enhanced** as **school context** label only — not a parent toggle; no Enhanced/G1 claim.
 - No pickup-bay UI; no real SMS; no analytics / crash SDKs (avoid student PII in telemetry hooks).
-- Token storage: prefer SecureStore on device; memory fallback for web/tests; labeled local-demo Bearer only (SEC-016). Errors redact Bearer (SEC-015).
+- Session storage (SEC-016 / P2-025): SecureStore (device) or memory (web/tests) keeps **actor id + school id only**. Signed synthetic Bearer is minted per request via `@rideguard/api-client` `resolveLocalSyntheticBearer` (same path as parent-web). Raw `bearerToken` is not persisted; legacy key `rideguard.parent.localDemoBearer` is deleted on sign-in/sign-out. Errors redact Bearer (SEC-015). `AUTH_MODE=legacy-user-id` is not used.
 
 ## Workspace notes
 

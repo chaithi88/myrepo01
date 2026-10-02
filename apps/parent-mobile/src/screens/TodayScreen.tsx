@@ -39,7 +39,7 @@ export function TodayScreen({
     setError(null);
     try {
       const config = defaultConfig({
-        actorId: session.bearerToken,
+        actorId: session.actorId,
         schoolId: session.schoolId,
       });
       const today = await fetchParentToday(config);
@@ -50,7 +50,7 @@ export function TodayScreen({
     } finally {
       setLoading(false);
     }
-  }, [session.bearerToken, session.schoolId]);
+  }, [session.actorId, session.schoolId]);
 
   useEffect(() => {
     void load();

@@ -15,7 +15,8 @@ type Props = {
 };
 
 /**
- * Synthetic sign-in stub — picks a demo guardian and stores local-demo Bearer (SEC-016).
+ * Synthetic sign-in stub — picks a demo guardian and stores actor + school only (SEC-016).
+ * Bearer is minted per request; nothing secret is written to SecureStore.
  * No real IdP / SMS / OIDC.
  */
 export function SignInScreen({ tokenStore, onSignedIn }: Props) {
@@ -43,7 +44,8 @@ export function SignInScreen({ tokenStore, onSignedIn }: Props) {
         Token backend: {tokenStore.backend === 'secure-store' ? 'SecureStore' : 'memory (web/tests)'}
       </Text>
       <Text style={styles.note}>
-        Stores labeled local-demo-synthetic-bearer only — not production IdP (SEC-016).
+        Stores actor id + school id only (local-demo-signed-synthetic). Bearer is minted
+        per request — not persisted (SEC-016). Not production IdP.
       </Text>
       {error ? <Text style={styles.error}>{error}</Text> : null}
       {DEMO_ACTORS.map((actor, idx) => (

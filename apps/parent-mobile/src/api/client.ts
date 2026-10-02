@@ -3,6 +3,7 @@
  * Conceptual parity with parent-web GET /v1/parent/today — code stays in this package.
  */
 
+import { resolveLocalSyntheticBearer } from '@rideguard/api-client';
 import { redactBearer } from '../auth/tokenStore';
 import { SEED_IDS } from '../auth/demoActors';
 import { buildSyntheticToday } from './syntheticToday';
@@ -72,6 +73,19 @@ function mapCloudToday(json: ParentTodayResponseLoose, schoolDate: string): Toda
   };
 }
 
+
+/**
+ * Signed synthetic Bearer for one local-demo request (P2-019 / P2-025).
+ * Explicit EXPO_PUBLIC_SYNTHETIC_BEARER / SYNTHETIC_BEARER wins; otherwise mint.
+ * Never persist the return value.
+ */
+export function localSyntheticBearer(actorId: string): string {
+  const explicit = env('EXPO_PUBLIC_SYNTHETIC_BEARER', '').trim();
+  return resolveLocalSyntheticBearer(actorId, {
+    bearerToken: explicit || null,
+  });
+}
+
 export async function fetchParentToday(
   config: GuardianApiConfig,
   opts?: { mode?: ApiMode; signal?: AbortSignal },
@@ -88,11 +102,14 @@ export async function fetchParentToday(
   const url = `${config.baseUrl}/v1/parent/today?schoolDate=${encodeURIComponent(date)}`;
 
   try {
+    // Mint (or resolve) a signed synthetic JWT for THIS request only.
+    // Do not cache it in SecureStore/AsyncStorage (SEC-016 / P2-025).
+    const bearer = localSyntheticBearer(config.actorId);
     const res = await fetch(url, {
       method: 'GET',
       headers: {
-        // Local-demo synthetic Bearer only (SEC-016) — do not log this value.
-        Authorization: `Bearer ${config.actorId}`,
+        // Local-demo signed synthetic Bearer (SEC-016) — do not log this value.
+        Authorization: `Bearer ${bearer}`,
         'X-School-Id': config.schoolId,
         Accept: 'application/json',
       },
