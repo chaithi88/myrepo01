@@ -30,6 +30,8 @@ export type SessionEventsQuery = {
   pollMs?: string;
   /** Optional: close the stream after this many ms (tests / bounded live). */
   maxDurationMs?: string;
+  /** Assigned classroom for classroom_staff. Omitted does not union rooms. */
+  classroomId?: string;
 };
 
 /**
@@ -57,7 +59,7 @@ export async function openSessionEventStream(
       : null;
 
   // Validate session exists / school scope before opening the stream body.
-  let snap = await getSessionSnapshot(db, actor, sessionId);
+  let snap = await getSessionSnapshot(db, actor, sessionId, { classroomId: query.classroomId });
   let lastEtag = snap.etag;
 
   const stream = new Readable({
@@ -104,7 +106,7 @@ export async function openSessionEventStream(
     setInterval(() => {
       void (async () => {
         try {
-          snap = await getSessionSnapshot(db, actor, sessionId);
+          snap = await getSessionSnapshot(db, actor, sessionId, { classroomId: query.classroomId });
           if (snap.etag !== lastEtag) {
             lastEtag = snap.etag;
             pushEvent('snapshot', snap);

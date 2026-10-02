@@ -10,6 +10,10 @@ import type { ActorContext } from '../auth/actor.js';
 import { ApiError } from '../util/errors.js';
 import { getSessionScoped } from './sessionService.js';
 import { getVisitScoped } from './visitService.js';
+import {
+  assertAssignedClassroomForStaging,
+  resolveClassroomReadScope,
+} from './classroomAssignmentService.js';
 
 export interface DismissalRow {
   id: string;
@@ -23,7 +27,12 @@ export interface DismissalRow {
   version: number;
 }
 
-function toDto(row: DismissalRow) {
+async function toDto(db: DbClient, row: DismissalRow) {
+  const student = await db.get<{ classroom_id: string | null }>(
+    `SELECT classroom_id FROM student WHERE id = ? AND school_id = ?`,
+    [row.student_id, row.school_id],
+  );
+  const classroomId = String(student?.classroom_id ?? '').trim();
   return {
     dismissalId: row.id,
     sessionId: row.session_id,
@@ -33,6 +42,8 @@ function toDto(row: DismissalRow) {
     state: row.state,
     releaseCommitId: row.release_commit_id,
     version: Number(row.version),
+    /** Existing student.classroom_id. Null when unset — not an assignment. */
+    classroomId: classroomId || null,
   };
 }
 
@@ -134,7 +145,7 @@ async function applyTransition(
     if (afterOk) await afterOk(row, result.version);
   });
 
-  return toDto(await getDismissalScoped(db, actor, dismissalId));
+  return toDto(db, await getDismissalScoped(db, actor, dismissalId));
 }
 
 export async function requestStaging(
@@ -154,6 +165,8 @@ export async function acknowledgeStaging(
   expectedVersion: number,
   idempotencyKey: string,
 ) {
+  const row = await getDismissalScoped(db, actor, dismissalId);
+  await assertAssignedClassroomForStaging(db, actor, String(row.student_id));
   return await applyTransition(
     db,
     actor,
@@ -171,6 +184,8 @@ export async function markReady(
   expectedVersion: number,
   idempotencyKey: string,
 ) {
+  const row = await getDismissalScoped(db, actor, dismissalId);
+  await assertAssignedClassroomForStaging(db, actor, String(row.student_id));
   return await applyTransition(db, actor, dismissalId, 'mark_ready', expectedVersion, idempotencyKey);
 }
 
@@ -271,13 +286,24 @@ export async function confirmPhysicalHandoff(
 }
 
 export async function listDismissals(
-  db: DbClient, actor: ActorContext, sessionId: string) {
+  db: DbClient,
+  actor: ActorContext,
+  sessionId: string,
+  requestedClassroomId?: string | null,
+) {
   await getSessionScoped(db, actor, sessionId);
-  const rows = await db.all<DismissalRow>(
-    `SELECT * FROM student_dismissal WHERE session_id = ? AND school_id = ?`,
-    [sessionId, actor.schoolId],
-  );
-  return rows.map(toDto);
+  const scope = await resolveClassroomReadScope(db, actor, requestedClassroomId);
+  if (scope.mode === 'none') return [];
+  const params: (string | number | null)[] = [sessionId, actor.schoolId];
+  let sql = `SELECT d.* FROM student_dismissal d
+    JOIN student s ON s.id = d.student_id
+    WHERE d.session_id = ? AND d.school_id = ?`;
+  if (scope.mode === 'assigned') {
+    sql += ` AND s.classroom_id = ?`;
+    params.push(scope.classroomId);
+  }
+  const rows = await db.all<DismissalRow>(sql, params);
+  return Promise.all(rows.map((row) => toDto(db, row)));
 }
 
 export async function holdDismissal(

@@ -43,6 +43,18 @@ CREATE TABLE membership (
   UNIQUE (school_id, user_id)
 );
 
+-- Staff ↔ classroom for "assigned students" (specs/08, specs/18).
+-- Presence is the assignment. No broader-role grant and no delegated-staff flag.
+CREATE TABLE staff_classroom_assignment (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id     UUID NOT NULL REFERENCES tenant(id),
+  school_id     UUID NOT NULL REFERENCES school(id),
+  user_id       UUID NOT NULL REFERENCES app_user(id),
+  classroom_id  TEXT NOT NULL,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (school_id, user_id, classroom_id)
+);
+
 -- ========== Roster ==========
 CREATE TABLE student (
   id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
