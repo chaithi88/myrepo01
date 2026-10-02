@@ -251,4 +251,101 @@ describe('CloudApiClient', () => {
     expect(headers['Idempotency-Key']).toMatch(/^exception-resolve-/);
   });
 
+  it('listExceptions and listAuditEvents call the real paths with a signed bearer', async () => {
+    const urls: string[] = [];
+    let captured: RequestInit | undefined;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+        urls.push(String(url));
+        captured = init;
+        return new Response(JSON.stringify({ exceptions: [], auditEvents: [] }), { status: 200 });
+      }),
+    );
+    const accessToken = await mintSyntheticTokenWeb('actor-1');
+    const client = new CloudApiClient({
+      baseUrl: 'http://127.0.0.1:4000',
+      actorId: 'actor-1',
+      schoolId: 'school-1',
+      accessToken,
+    });
+    const sessionId = 'bbbb2222-2222-4222-8222-222222222201';
+    await client.listExceptions(sessionId);
+    await client.listAuditEvents(sessionId);
+    expect(urls[0]).toContain(`/v1/exceptions?sessionId=${sessionId}`);
+    expect(urls[1]).toContain(`/v1/audit-events?sessionId=${sessionId}`);
+    for (const url of urls) {
+      expect(url).not.toMatch(/token=|Bearer /);
+    }
+    const headers = captured?.headers as Record<string, string>;
+    bearerLooksLikeJwt(headers.Authorization);
+    expect(headers['X-School-Id']).toBe('school-1');
+  });
+
+  it('getException surfaces other-school 404 instead of an empty body', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(JSON.stringify({ code: 'NOT_FOUND', message: 'Exception not found' }), {
+          status: 404,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      ),
+    );
+    const accessToken = await mintSyntheticTokenWeb('actor-1');
+    const client = new CloudApiClient({
+      baseUrl: 'http://127.0.0.1:4000',
+      actorId: 'actor-1',
+      schoolId: '22222222-2222-4222-8222-222222222201',
+      accessToken,
+    });
+    const otherSchoolId = '99999999-9999-4999-8999-999999999999';
+    await expect(client.getException(otherSchoolId)).rejects.toMatchObject({
+      status: 404,
+      code: 'NOT_FOUND',
+    });
+    const { interpretScopedRead } = await import('../lib/exceptionBind.js');
+    const read = interpretScopedRead(404, 0);
+    expect(read.kind).toBe('not_found');
+    if (read.kind === 'not_found') {
+      expect(read.message).toMatch(/not found/i);
+      expect(read.message).not.toMatch(/^No open exceptions/);
+    }
+  });
+
+  it('assignMembershipRole posts /v1/memberships only as a school-admin call shape', async () => {
+    let calledUrl = '';
+    let body: string | undefined;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+        calledUrl = String(url);
+        body = typeof init?.body === 'string' ? init.body : undefined;
+        return new Response(JSON.stringify({ code: 'ROLE_DENIED', message: 'denied' }), { status: 403 });
+      }),
+    );
+    const accessToken = await mintSyntheticTokenWeb('actor-1');
+    const client = new CloudApiClient({
+      baseUrl: 'http://127.0.0.1:4000',
+      actorId: 'actor-1',
+      schoolId: 'school-1',
+      accessToken,
+    });
+    await expect(
+      client.assignMembershipRole({
+        userId: 'actor-1',
+        schoolId: 'school-1',
+        role: 'exception_operator',
+        reason: 'coverage',
+        expectedVersion: 1,
+      }),
+    ).rejects.toBeInstanceOf(CloudApiError);
+    expect(calledUrl).toContain('/v1/memberships');
+    expect(calledUrl).not.toMatch(/token=/);
+    expect(JSON.parse(body ?? '{}')).toMatchObject({
+      role: 'exception_operator',
+      expectedVersion: 1,
+    });
+  });
+
 });

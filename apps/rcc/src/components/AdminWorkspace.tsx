@@ -68,14 +68,20 @@ export function AdminWorkspace(props: { ops: Ops }) {
             Preview matches the read-only text above. Synthetic Oakridge only.
           </p>
           <h3>Audit strip</h3>
-          {ops.auditApi === 'missing' ? (
-            <p className="hint" data-testid="audit-api-gap">
+          {ops.auditApi === 'not_found' ? (
+            <p className="banner banner--error" role="alert" data-testid="audit-not-found">
               {ops.serverAuditNote}
             </p>
-          ) : (
-            <p className="hint">Server audit events loaded.</p>
-          )}
-          {ops.audit.length === 0 ? (
+          ) : ops.auditApi === 'denied' ? (
+            <p className="banner banner--denied" role="alert" data-testid="audit-denied">
+              {ops.serverAuditNote}
+            </p>
+          ) : ops.auditApi === 'ok' ? (
+            <p className="hint">Server audit events loaded from GET /v1/audit-events.</p>
+          ) : ops.serverAuditNote ? (
+            <p className="hint">{ops.serverAuditNote}</p>
+          ) : null}
+          {ops.auditApi === 'not_found' ? null : ops.audit.length === 0 ? (
             <p className="hint" data-testid="audit-empty">
               No audit rows yet. An empty strip is not a successful export.
             </p>
@@ -214,7 +220,8 @@ function RolesSection(props: { ops: Ops; canAssign: boolean }) {
           <p className="hint">Only school_admin may assign roles. No request will be sent.</p>
         ) : (
           <p className="hint">
-            POST /v1/memberships is not on cloud-api. A 404 leaves roles unchanged.
+            POST /v1/memberships. A 404 means the user or membership was not found at this
+            school and leaves roles unchanged. It is not a successful assignment.
           </p>
         )}
       </form>

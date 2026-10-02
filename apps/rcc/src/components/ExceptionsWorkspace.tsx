@@ -62,11 +62,10 @@ export function ExceptionsWorkspace(props: { ops: Ops }) {
           </button>
         </div>
       ) : null}
-      {ops.exceptionApi === 'missing' ? (
-        <p className="banner banner--stale" data-testid="exception-api-gap">
-          GET /v1/exceptions is not on cloud-api. Held and retained rows come from the session
-          snapshot only. Resolve still posts to /v1/exceptions/&#123;id&#125;/resolve and will not
-          mark a case resolved on 404.
+      {ops.exceptionApi === 'not_found' ? (
+        <p className="banner banner--error" role="alert" data-testid="exception-not-found">
+          {ops.notFoundNote ?? 'Not found.'} Held and retained snapshot rows are not a substitute
+          for a successful exception list. A 404 does not clear the queue.
         </p>
       ) : null}
       {unresolved > 0 ? (

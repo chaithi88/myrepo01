@@ -71,7 +71,11 @@ describe('applyResolveAttempt', () => {
       });
       expect(next.resolved).toBe(false);
       expect(next.state.cases[0]?.status).toBe('open');
-      expect(next.state.audit[0]?.outcome).toBe(status === 404 ? 'api_gap' : 'denied');
+      expect(next.state.audit[0]?.outcome).toBe(status === 404 ? 'not_found' : 'denied');
+      if (status === 404) {
+        expect(next.message).toMatch(/not found/i);
+        expect(next.message).not.toMatch(/not implemented|No open exceptions|empty success/i);
+      }
     }
   });
 
@@ -155,7 +159,7 @@ describe('role assignment', () => {
     expect(result.audit.outcome).toBe('blocked');
   });
 
-  it('leaves roles unchanged when membership API is missing', () => {
+  it('leaves roles unchanged when membership is not found', () => {
     const plan = decideRoleAssignment(['school_admin']);
     expect(plan.send).toBe(true);
     expect(plan.path).toBe('/v1/memberships');
@@ -169,6 +173,8 @@ describe('role assignment', () => {
     });
     expect(result.committed).toBe(false);
     expect(result.roles).toEqual(['school_admin']);
-    expect(result.audit.outcome).toBe('api_gap');
+    expect(result.audit.outcome).toBe('not_found');
+    expect(result.message).toMatch(/not found/i);
+    expect(result.message).not.toMatch(/not implemented|empty success/i);
   });
 });
