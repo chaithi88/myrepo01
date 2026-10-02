@@ -5,7 +5,9 @@ Author and reviewer: RG Parent (implementer); reviewer: RG Coordinator; Security
 Repository branch and commit: `task/P2-025-parent-mobile-bearer`
 - Parent tip (base): `bdc8122d2974764ab7aaae887916b17acb36594d` — Board: queue P2-025 parent-mobile residual wave (docs-only stamp after `37cd457`)
 - P2-025 implementation: `9f60aa3d3c45e0bc7f7a5a82767f80392d73e468`
-- Branch tip (P2-026 polish): `e6b0222b3b0b6af18cad76873707330b63c9d977` — update with `git rev-parse HEAD` if a docs commit follows
+- P2-026 polish: `e6b0222b3b0b6af18cad76873707330b63c9d977`
+- First docs commit: `086837838d20609868589da123a26472400bd3fa`
+- **Integrate tip:** `git rev-parse HEAD` on `task/P2-025-parent-mobile-bearer` (evidence correction sits on `0868378`)
 Worktree (local only, no push): `/workspace/rideguard-wt-parent-mobile-p2025`
 Specification read: Coordinator assignment P2-025/P2-026; parent-web `sessionStore` + `CloudGuardianApi` (`resolveLocalSyntheticBearer`); `packages/api-client` mint helper; P2-020 handoff polish note
 
@@ -38,7 +40,7 @@ Specification read: Coordinator assignment P2-025/P2-026; parent-web `sessionSto
 - `apps/parent-web/src/app/page.tsx`
 - `apps/parent-web/test/planChangeHistory.test.ts`
 - `evidence/handoffs/TASK-P2-025.md`
-- `evidence/test-runs/2026-10-02-p2-025-parent-mobile-bearer/`
+- `evidence/test-runs/2026-10-02-p2-025-parent-mobile-bearer/` (`SUMMARY.txt`, `VERIFICATION.txt`; raw `*.log` is gitignored)
 
 ## Interfaces and migrations
 - Storage keys removed from the write path: `rideguard.parent.localDemoBearer`.
