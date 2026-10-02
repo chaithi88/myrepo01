@@ -109,15 +109,15 @@ P2-007: added **SEC-012..SEC-016** (parent/delegate). **SEC-002 closed** 2026-09
 | Owner | RG DevOps / school contract |
 | Status | **accepted residual for M0** — document independent sink before high-assurance claims |
 
-## SEC-010 — Photo/media URL hardening not evidenced
+## SEC-010 — Photo/media URL hardening not evidenced — CLOSED
 
 | Field | Value |
 |-------|-------|
-| Severity | **low** |
-| Impact | Capability URL leakage |
-| Owner | RG Backend |
-| Status | **open** — P2-027 inventory + fail-closed `evidencePointer` guard landed for Security re-check. **Not closed** by Backend. |
-| P2-027 note | No photo/media fetch route, student photo column, or `media_object` table. Brand logos only (`/rideguard-kit-logo.png`). Observation `evidencePointer` is opaque `sim://` (not returned on reads). Fetchable `http(s)` / `data:` / `blob:` / protocol-relative values rejected `400 EVIDENCE_URL_FORBIDDEN` before write. Handoff `evidence/handoffs/TASK-P2-027.md`. Awaiting independent RG Security re-check. **SEC-004** untouched. **Not** G1. |
+| Severity | Was **low**. **Not downgraded** while open; closed on remediation evidence for the absent photo/media surface plus fail-closed `evidencePointer` ingest |
+| Impact | Was: Capability URL leakage of student photos/media |
+| Owner | RG Backend; independent re-check RG Security |
+| Remediation evidence | Independent Security re-check 2026-10-02 on `task/P2-027c-sec010-recheck` against tip `71e9f87` (merge `2139550`, impl `771d269`): no photo/media/object route in `register.ts` (50 literals) or OpenAPI (40 paths); no student photo column and no `media_object` table (pg + sqlite + live sqlite); brand logos only plus delegate presentation QR `dataUrl` (not a student photo). Fetchable `http`/`https`/`data:`/`blob:`/protocol-relative pointers, including trim and case variants, rejected `400 EVIDENCE_URL_FORBIDDEN` before write, not stored, and not echoed (single + batch). `sim://` accepted, stored, and not echoed on receipt, snapshot, or parent today. Independent probe **10/10**; focused suite **5/5**. Artifacts: `docs/security/evidence/p2-027c-sec010-recheck/`, `evidence/test-runs/2026-10-02-p2-027c-security-recheck/`, handoff `evidence/handoffs/TASK-P2-027c-security-recheck.md` |
+| Status | **closed** — no student photo/media fetch surface, and the only pointer write path rejects fetchable URL schemes, on the synthetic fixture. **Accepted residuals (do not reopen this local close; reopen if a consumer appears):** (1) no photo product yet — a future photo/media route, student photo column, object store, or signed URL must be authenticated, school-scoped, and short-lived, not a persistent public URL; (2) the guard is trim + scheme-prefix only — a zero-width prefix before `https:` and non-fetch schemes such as `file:` are stored and are not returned by any current API; (3) `rawPayload` is not scheme-filtered and an `https` URL can sit in `observation.metadata_json`, which no read API selects; (4) OpenAPI still types `evidencePointer` as an unconstrained string (enforcement is the service guard). **SEC-004** untouched. **Not** a networked, live-school, or production claim. |
 
 ## SEC-011 — Bot shared-credential peer model
 
