@@ -1,17 +1,19 @@
 # Daily engineering status
 
-Date and repository revision: **2026-10-02 CT** — local `/workspace/rideguard` main has P2-020 wave closure stamp **`37cd457`**; named P2-021 gate tip is **`6cc288f`**. **No remotes** (D02 stay local). Next residual wave is **P2-025 (+ optional P2-026)**.
+Date and repository revision: **2026-10-02 CT** — local `/workspace/rideguard` main has P2-025/P2-026 integration merge **`f446e4b`**; named P2-021 gate tip is **`6cc288f`**. **No remotes** (D02 stay local). Security re-check **P2-025c pending**.
 
-Current milestone: **M1 Standard** + **M2 ParentView / Enhanced** — **P2-020 / P2-021 / P2-022 integrated demo wave closed**; **P2-025 (+ optional P2-026) residual wave queued**. **P2-021 G1 claimed (simulated stage only)**; not production/OIDC/pilot. **SEC-004 remains the only open high.**
+Current milestone: **M1 Standard** + **M2 ParentView / Enhanced** — **P2-020 / P2-021 / P2-022 integrated demo wave closed**; **P2-025 + P2-026 implementation integrated**. **P2-021 G1 claimed (simulated stage only)**; not production/OIDC/pilot. **SEC-004 remains the only open high; P2-025c Security re-check is pending.**
 
 ## Active now
-- **Residual wave P2-025 (+ optional P2-026)** — P2-025 is queued for RG Parent to align `apps/parent-mobile` with the parent-web signed synthetic Bearer-per-request pattern; raw `bearerToken`/`actorId` must not persist as long-lived storage secrets. Security re-check follows integration (P2-025c or documented note). P2-026 is optional, non-blocking Parent polish (plan-change history UX + ChildCard Pickup deep-link). Synthetic/local only; no store build, no OIDC, no G1 claim; **SEC-004 untouched**.
+- **P2-025 + P2-026 implementation** — integrated on local main merge **`f446e4b`** (impl tips `4551a47` / `e6b0222`); Parent-mobile tests **18/18 PASS** and typecheck **PASS**, Parent-web tests **19/19 PASS**. P2-025c Security re-check is pending; this integration does **not** close SEC-016 or claim G1. Synthetic/local only; no store build, no OIDC; **SEC-004 untouched**.
 - **P2-020 wave (Streams A/B/C)** — plan `evidence/status/WAVE_P2-020_PLAN.md`; **closed on tip `37cd457`**. P2-021 full re-matrix is **CLEAN** on named tip `6cc288f` with signed-synthetic inject coverage plus required browser, Teacher Enhanced, and Jordan journeys passed. **G1 claimed (simulated stage only)**; not production/OIDC/pilot. Evidence: `evidence/test-runs/2026-09-25-p2-021-gate-rematrix-6cc288f/`. **SEC-004 remains the only open high.**
 - **TASK-P2-021** (Stream B Integrated QA) — evidence merged onto local main via **`3627215`**. Full gate **CLEAN** on `6cc288f` (parent-enhanced **15/15 incl. T18**, remaining inject suites and required browser journeys passed). **G1 claimed (simulated stage only)**; no staging/pilot/production/OIDC claim. Evidence: `evidence/test-runs/2026-09-25-p2-021-gate-rematrix-6cc288f/`. Branch: `task/P2-021-integrated-qa`.
 
 ## Recently closed / integrated
+- **TASK-P2-025** Parent-mobile signed synthetic Bearer follow-up — **integrated @ `f446e4b`** (impl `4551a47`; branch `task/P2-025-parent-mobile-bearer`); parent-mobile tests **18/18 PASS** and typecheck **PASS**; raw Bearer is no longer persisted. **P2-025c Security re-check pending; no SEC close, no G1, SEC-004 untouched.**
+- **TASK-P2-026** Parent polish — **integrated @ `f446e4b`** (impl `e6b0222`, combined P2-025 handoff); parent-web tests **19/19 PASS**; newest-first plan-change history and ChildCard Pickup deep-link. Non-blocking, synthetic/local only; no G1.
 - **TASK-P2-021e** T18 wrong-window oracle/product alignment — implementation integrated @ `e2b92ac` (impl `115a4ba`, branch tip `694991a`); focused QA evidence @ `895053b` on `a1bf220`, parent-enhanced **15/15 incl. T18 PASS**. The subsequent full P2-021 re-matrix is **CLEAN** on named tip `6cc288f`; see the rematrix evidence path. **G1 is claimed for simulated stage only; SEC-004 remains OPEN.**
-- **TASK-P2-020c** Security SEC-015/016 re-check — **integrated @ `d7b52bc`** (Security tip `89bf6e2` on branch `task/P2-020c-sec015-016-recheck`; audited `633eaff`); **SEC-015 CLOSED**, **SEC-016 CLOSED** (local parent-web/delegate-web demo). Residuals: ADR-006 OIDC/MFA; claim plaintext once; claim-in-URL; parent-mobile raw Bearer follow-up. **SEC-004 OPEN**. No G1.
+- **TASK-P2-020c** Security SEC-015/016 re-check — **integrated @ `d7b52bc`** (Security tip `89bf6e2` on branch `task/P2-020c-sec015-016-recheck`; audited `633eaff`); **SEC-015 CLOSED**, **SEC-016 CLOSED** (local parent-web/delegate-web demo). Residuals: ADR-006 OIDC/MFA; claim plaintext once; claim-in-URL; P2-025c Security re-check pending. **SEC-004 OPEN**. No G1.
 - **TASK-P2-021** Integrated QA gate — prior T18 blocker is cleared by the full re-matrix: named tip **`6cc288f`**, signed-synthetic inject matrix clean, browser harness/shells clean, Teacher Enhanced and Jordan shared-outcome journeys passed. Evidence merged via **`3627215`**; **G1 claimed (simulated stage only)**, not production/OIDC/pilot. Evidence: `evidence/test-runs/2026-09-25-p2-021-gate-rematrix-6cc288f/`.
 - **TASK-P2-021b Security SEC-008 re-check** — **integrated @ `d7b52bc`** (Security tip `ff61a66`; co-located on same branch); **SEC-008 CLOSED** (SSE/snapshot live-read slice). Export/async **deferred P2-021c/d** (surfaces still absent). **SEC-004 OPEN**. No G1.
 - **TASK-P2-020** Stream A ParentView completion — **integrated @ `857d95d`** (impl `18d2e35`, tip `25361fd`); parent-web unit **17/17** PASS; live smoke claimed; pickup-plan/delegation/onboarding + SEC-015/016 local-demo patterns; **G1 NOT claimed**.
@@ -31,9 +33,8 @@ Current milestone: **M1 Standard** + **M2 ParentView / Enhanced** — **P2-020 /
 ## Open highs (not closed)
 **SEC-004** (live actuation; no remediation implementation opened) is the **only open high**. **SEC-003 / SEC-008 / SEC-015 / SEC-016 are CLOSED** on evidenced local slices (with documented residuals). **P2-021 G1 is claimed for simulated stage only; this is not a production/OIDC/pilot claim.**
 
-## Next residual wave
-- **TASK-P2-025** — Parent-mobile Bearer residual (SEC-016 follow-up), queued for RG Parent; Security re-check after integration.
-- **TASK-P2-026** — optional Parent polish, queued/non-blocking.
+## Next action
+- **P2-025c** — Security re-check of the integrated Parent-mobile Bearer-per-request change. Do not invent a SEC-016 close; SEC-004 remains untouched.
 - Coordinator scope: board/status updates only; no product code implemented in this stamp.
 
 ## Decision housekeeping
@@ -42,7 +43,7 @@ Current milestone: **M1 Standard** + **M2 ParentView / Enhanced** — **P2-020 /
 
 ## Residuals
 - **P2-018 / SEC-003**: local close stands; ~~Edge raw Bearer~~ superseded by **P2-019d**; OIDC/MFA/networked residual remains. **SEC-004 remains OPEN.**
-- **P2-020c / SEC-015 / SEC-016**: local closes stand. Residuals (do not reopen local closes): ADR-006 OIDC/MFA/HttpOnly cookies before networked/pilot; claim plaintext shown once; claim token in URL path (no-referrer); **P2-025** tracks parent-mobile raw demo Bearer storage; no FERPA/COPPA cert. **SEC-004 untouched.**
+- **P2-020c / SEC-015 / SEC-016**: prior local closes stand; **P2-025 implementation is integrated but P2-025c Security re-check is pending**. Residuals remain ADR-006 OIDC/MFA/HttpOnly cookies before networked/pilot; claim plaintext shown once; claim token in URL path (no-referrer); no FERPA/COPPA cert. **SEC-004 untouched.**
 - **SEC-008**: subscription (SSE/snapshot) slice **CLOSED**. Accepted residual / deferred: export APIs (**P2-021c**) and async workers (**P2-021d**) when built (still absent); future WebSocket must match school+role rules.
 - Other open (non-high): SEC-010 (media URL, low); SEC-009 accepted residual M0; SEC-011 accepted agent workflow.
 - Roadmap not started: **RG-016** Exceptions/Admin, displays, website, analytics, native beyond Expo shell. P2-026 is only optional polish; do not expand scope.
