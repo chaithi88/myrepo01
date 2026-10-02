@@ -24,12 +24,12 @@ import {
   newIdempotencyKey,
   savePendingMutation,
 } from '@/lib/idempotency';
-import { assignmentsForActor } from '@/lib/classroom-assignments';
+import { assignmentsFromMembership } from '@/lib/classroom-assignments';
 import {
   projectClassroomBoard,
-  resolveSelectedClassroomId,
+  resolveClassroomScope,
 } from '@/lib/classroomFilter';
-import { rosterClassroomId, studentDisplay } from '@/lib/synthetic-roster';
+import { studentDisplay } from '@/lib/synthetic-roster';
 import {
   authzConsequenceLabel,
   type AuthzConsequence,
@@ -64,6 +64,34 @@ export default function ClassroomPage() {
 
   const online = connection === 'online';
 
+  const [cardErrors, setCardErrors] = useState<Record<string, string>>({});
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [versionConflict, setVersionConflict] = useState(false);
+  const [holdFor, setHoldFor] = useState<DismissalDto | null>(null);
+  const [retainFor, setRetainFor] = useState<DismissalDto | null>(null);
+  const actorId = actor?.actorId ?? null;
+  const [pickedClassroomId, setPickedClassroomId] = useState<string | null>(null);
+  const [pickActorId, setPickActorId] = useState(actorId);
+  let picked = pickedClassroomId;
+  if (pickActorId !== actorId) {
+    picked = null;
+    setPickActorId(actorId);
+    setPickedClassroomId(null);
+  }
+
+  const assignmentsKnown = Array.isArray(actor?.classroomAssignments);
+  const assignments = useMemo(
+    () =>
+      assignmentsFromMembership(
+        assignmentsKnown ? { classroomAssignments: actor?.classroomAssignments } : null,
+      ),
+    [actor, assignmentsKnown],
+  );
+  const scope = assignmentsKnown
+    ? resolveClassroomScope(assignments, picked)
+    : ({ kind: 'none' } as const);
+  const selectedClassroomId = scope.kind === 'scoped' ? scope.classroomId : null;
+
   const {
     dismissals,
     setDismissals,
@@ -80,29 +108,20 @@ export default function ClassroomPage() {
     actor,
     sessionId: activeSession?.sessionId,
     online,
+    classroomId: selectedClassroomId,
+    loadBoard: assignmentsKnown && scope.kind === 'scoped',
   });
 
-  const [cardErrors, setCardErrors] = useState<Record<string, string>>({});
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const [versionConflict, setVersionConflict] = useState(false);
-  const [holdFor, setHoldFor] = useState<DismissalDto | null>(null);
-  const [retainFor, setRetainFor] = useState<DismissalDto | null>(null);
-  const [pickedClassroomId, setPickedClassroomId] = useState<string | null>(null);
-
-  const assignments = useMemo(
-    () => (actor ? assignmentsForActor(actor.actorId) : []),
-    [actor],
-  );
-  const selectedClassroomId = resolveSelectedClassroomId(assignments, pickedClassroomId);
   const inClassroom = useMemo(
     () =>
-      projectClassroomBoard({
-        dismissals,
-        assignments,
-        selectedClassroomId,
-        rosterClassroomId,
-      }),
-    [dismissals, assignments, selectedClassroomId],
+      assignmentsKnown
+        ? projectClassroomBoard({
+            dismissals,
+            assignments,
+            pickedClassroomId: picked,
+          })
+        : [],
+    [dismissals, assignments, picked, assignmentsKnown],
   );
 
   useEffect(() => {
@@ -297,12 +316,23 @@ export default function ClassroomPage() {
         <button type="button" className="btn" onClick={() => void refresh()}>
           Refresh roster
         </button>
-        <div className="classroom-filter" data-classroom-filter={selectedClassroomId ?? ''}>
-          {assignments.length === 0 ? (
+        <div
+          className="classroom-filter"
+          data-classroom-filter={selectedClassroomId ?? ''}
+          data-classroom-scope={assignmentsKnown ? scope.kind : 'unloaded'}
+          data-classroom-code={
+            assignmentsKnown && (scope.kind === 'required' || scope.kind === 'denied')
+              ? scope.code
+              : ''
+          }
+        >
+          {!assignmentsKnown ? (
+            <span className="muted">Classroom assignments not loaded from GET /v1/me</span>
+          ) : assignments.length === 0 ? (
             <span className="muted">No authorized classroom assignment</span>
           ) : assignments.length === 1 ? (
             <span>
-              Classroom <strong>{assignments[0].label}</strong>
+              Classroom <strong>{assignments[0].classroomId}</strong>
               <span className="muted"> — only your assigned classroom</span>
             </span>
           ) : (
@@ -311,17 +341,20 @@ export default function ClassroomPage() {
               <select
                 id="classroom-filter"
                 className="session-select"
-                value={selectedClassroomId ?? ''}
+                value={scope.kind === 'scoped' ? scope.classroomId : ''}
                 onChange={(e) => {
                   const next = e.target.value;
-                  if (assignments.some((a) => a.classroomId === next)) {
-                    setPickedClassroomId(next);
+                  if (!next) {
+                    setPickedClassroomId(null);
+                    return;
                   }
+                  setPickedClassroomId(next);
                 }}
               >
+                <option value="">Select classroom…</option>
                 {assignments.map((a) => (
                   <option key={a.classroomId} value={a.classroomId}>
-                    {a.label}
+                    {a.classroomId}
                   </option>
                 ))}
               </select>
@@ -358,16 +391,32 @@ export default function ClassroomPage() {
 
       <h2>Classroom staging board</h2>
       <p className="muted">
-        Acknowledge ≠ ready ≠ held ≠ retained ≠ collected. Showing only the signed-in
-        classroom assignment (synthetic). Switching classrooms replaces the board — students
-        from another room are not kept. Held/retained students stay visible only while they
-        belong to the selected classroom.
+        Acknowledge ≠ ready ≠ held ≠ retained ≠ collected. Assignments come from GET /v1/me.
+        The board uses dismissal.classroomId only (no local roster classroom). One assignment
+        loads that room. Two or more stay empty until you choose — CLASSROOM_REQUIRED, not a
+        mixed list. An unknown room is CLASSROOM_DENIED. Switching classrooms replaces the
+        board. Held/retained students stay visible only in the selected classroom.
       </p>
 
-      {assignments.length === 0 ? (
+      {!assignmentsKnown ? (
         <div className="banner denied">
-          No authorized classroom assignment for this actor — students are hidden until an
-          assignment is published. The session roster is not shown unfiltered.
+          Classroom assignments were not loaded from GET /v1/me — students stay hidden. No
+          local seed roster is used.
+        </div>
+      ) : scope.kind === 'required' ? (
+        <div className="banner denied" role="alert">
+          CLASSROOM_REQUIRED (400) — choose a classroom before the roster loads. Rooms are
+          not combined.
+        </div>
+      ) : scope.kind === 'denied' ? (
+        <div className="banner denied" role="alert">
+          CLASSROOM_DENIED (403) — that classroom is not in your assignments. Students stay
+          hidden.
+        </div>
+      ) : assignments.length === 0 ? (
+        <div className="banner denied">
+          No authorized classroom assignment for this actor — students are hidden. The session
+          roster is not shown unfiltered.
         </div>
       ) : loading ? (
         <div className="card-grid" key={selectedClassroomId ?? 'none'}>

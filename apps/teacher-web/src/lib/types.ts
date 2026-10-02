@@ -4,10 +4,16 @@ export type OperatingMode = 'STANDARD' | 'ENHANCED_SECURITY';
 
 export type WorkspaceRole = 'classroom' | 'pickup';
 
+export interface ClassroomAssignmentDto {
+  classroomId: string;
+}
+
 export interface Membership {
   schoolId: string;
   roles: string[];
   tenantId: string;
+  /** Staff classrooms from GET /v1/me. Absent on older payloads. */
+  classroomAssignments?: ClassroomAssignmentDto[];
 }
 
 export interface MeResponse {
@@ -40,6 +46,8 @@ export interface DismissalDto {
   /** After retain (dismiss_other) — never means collected. */
   safeDisposition?: string | null;
   reason?: string | null;
+  /** student.classroom_id published on the dismissal DTO (P2-030a). */
+  classroomId?: string | null;
 }
 
 export interface VisitDto {
@@ -67,6 +75,8 @@ export interface ActorSession {
   schoolLabel: string;
   /** Signed synthetic JWT for API calls (LOCAL DEMO). Reminted on restore if missing. */
   accessToken?: string;
+  /** Copied from the active membership on GET /v1/me. Not a local seed. */
+  classroomAssignments?: ClassroomAssignmentDto[];
 }
 
 export type ConnectionStatus = 'online' | 'offline' | 'unknown';
@@ -86,6 +96,8 @@ export interface SessionSnapshotDto {
   /** Client stale banner when age of generatedAt exceeds this (default 10000). */
   recommendedStaleAfterMs?: number;
   etag: string;
+  classroomAssignments?: ClassroomAssignmentDto[];
+  classroomScope?: { mode: string; classroomId: string | null };
 }
 
 /** Live transport used by classroom/pickup boards. */

@@ -1,26 +1,27 @@
 /**
- * Synthetic authorized classroom assignments for local demos (P2-030).
+ * Classroom assignments published by GET /v1/me (P2-030b).
  *
- * BLOCKER / server gap: cloud-api does not expose staff→classroom assignments.
- * GET /v1/me returns school roles only. Dismissal and session snapshot DTOs
- * return studentId but not classroomId (student.classroom_id stays in the DB).
- * Until Backend publishes assignments, TeacherView uses this seed mirror:
- * Oakridge classroom staff is assigned only to room-101, matching
- * services/cloud-api seed student.classroom_id for Oak students.
- * Do not offer classrooms the actor is not assigned to.
+ * Membership shape: classroomAssignments: [{ classroomId }].
+ * No local seed mirror. Oak classroom staff is room-101 only because that is
+ * what the API returns — this module does not add rooms.
  */
-import { SYNTHETIC_IDS } from './actors';
 import {
   classroomChoices,
   type ClassroomAssignment,
 } from './classroomFilter';
 
-const SYNTHETIC_CLASSROOM_ASSIGNMENTS: Record<string, readonly ClassroomAssignment[]> = {
-  [SYNTHETIC_IDS.userOakTeacher]: [
-    { classroomId: 'room-101', label: 'Room 101 (synthetic)' },
-  ],
-};
+export type MembershipClassroomSource = {
+  classroomAssignments?: readonly { classroomId?: string | null; label?: string | null }[] | null;
+} | null | undefined;
 
-export function assignmentsForActor(actorId: string): ClassroomAssignment[] {
-  return classroomChoices(SYNTHETIC_CLASSROOM_ASSIGNMENTS[actorId] ?? []);
+export function assignmentsFromMembership(
+  membership: MembershipClassroomSource,
+): ClassroomAssignment[] {
+  const raw = membership?.classroomAssignments ?? [];
+  return classroomChoices(
+    raw.map((assignment) => ({
+      classroomId: String(assignment?.classroomId ?? ''),
+      label: assignment?.label ?? undefined,
+    })),
+  );
 }
