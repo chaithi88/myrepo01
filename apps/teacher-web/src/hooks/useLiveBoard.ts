@@ -3,6 +3,9 @@
  * Freshness (data age / disconnect) is separate from VERSION_CONFLICT.
  * Session/actor changes clear the board before the next snapshot (no stale union).
  * Classroom assignment filtering is applied by the classroom page on this list.
+ * When classroomId is set, snapshot, dismissal list, and SSE include that query
+ * so a room switch replaces the payload instead of reading an unscoped union.
+ * loadBoard false clears the list and does not query (CLASSROOM_REQUIRED / DENIED).
  */
 'use client';
 
@@ -38,6 +41,10 @@ export type UseLiveBoardOptions = {
   /** When true, also load visits (pickup). */
   includeVisits?: boolean;
   online?: boolean;
+  /** Authorized classroom query. Pickup omits this. */
+  classroomId?: string | null;
+  /** False: clear the board and skip snapshot/SSE (choice required or denied). */
+  loadBoard?: boolean;
 };
 
 export type UseLiveBoardResult = {
@@ -60,6 +67,8 @@ export type UseLiveBoardResult = {
 
 export function useLiveBoard(opts: UseLiveBoardOptions): UseLiveBoardResult {
   const { actor, sessionId, includeVisits = false, online = true } = opts;
+  const classroomId = opts.classroomId?.trim() || null;
+  const loadBoard = opts.loadBoard !== false;
 
   const [dismissals, setDismissals] = useState<DismissalDto[]>([]);
   const [visits, setVisits] = useState<VisitDto[]>([]);
@@ -115,10 +124,11 @@ export function useLiveBoard(opts: UseLiveBoardOptions): UseLiveBoardResult {
   }, []);
 
   const refresh = useCallback(async () => {
-    if (!actor || !sessionId) {
+    if (!actor || !sessionId || !loadBoard) {
       setDismissals([]);
       setVisits([]);
       setLoading(false);
+      if (!loadBoard) setBoardError(null);
       return;
     }
     const gen = ++hydrateGen.current;
@@ -127,12 +137,12 @@ export function useLiveBoard(opts: UseLiveBoardOptions): UseLiveBoardResult {
     try {
       const auth = authFromSession(actor);
       try {
-        const snap = await getSessionSnapshot(auth, sessionId, { etag: null });
+        const snap = await getSessionSnapshot(auth, sessionId, { etag: null, classroomId });
         if (gen !== hydrateGen.current) return;
         if (snap) {
           applySnapshot(snap);
         } else {
-          const dRes = await listDismissals(auth, sessionId);
+          const dRes = await listDismissals(auth, sessionId, undefined, classroomId);
           if (gen !== hydrateGen.current) return;
           setDismissals(dRes.dismissals);
           if (includeVisits) {
@@ -147,7 +157,7 @@ export function useLiveBoard(opts: UseLiveBoardOptions): UseLiveBoardResult {
         }
       } catch (snapErr) {
         if (snapErr instanceof ApiClientError && snapErr.status === 404) {
-          const dRes = await listDismissals(auth, sessionId);
+          const dRes = await listDismissals(auth, sessionId, undefined, classroomId);
           if (gen !== hydrateGen.current) return;
           setDismissals(dRes.dismissals);
           if (includeVisits) {
@@ -168,19 +178,29 @@ export function useLiveBoard(opts: UseLiveBoardOptions): UseLiveBoardResult {
     } catch (e) {
       const msg =
         e instanceof ApiClientError ? `${e.code}: ${e.message}` : 'Failed to load board';
+      if (
+        e instanceof ApiClientError &&
+        (e.code === 'CLASSROOM_REQUIRED' || e.code === 'CLASSROOM_DENIED')
+      ) {
+        setDismissals([]);
+        setVisits([]);
+      }
       setBoardError(
         e instanceof ApiClientError && e.status === 403 ? `Denied — ${msg}` : msg,
       );
     } finally {
       if (gen === hydrateGen.current) setLoading(false);
     }
-  }, [actor, sessionId, applySnapshot, includeVisits]);
+  }, [actor, sessionId, applySnapshot, includeVisits, classroomId, loadBoard]);
 
   const pollSnapshot = useCallback(async () => {
-    if (!actor || !sessionId || !online) return;
+    if (!actor || !sessionId || !online || !loadBoard) return;
     try {
       const auth = authFromSession(actor);
-      const snap = await getSessionSnapshot(auth, sessionId, { etag: etagRef.current });
+      const snap = await getSessionSnapshot(auth, sessionId, {
+        etag: etagRef.current,
+        classroomId,
+      });
       if (snap === null) return; // 304
       applySnapshot(snap);
       recomputeStale();
@@ -189,7 +209,7 @@ export function useLiveBoard(opts: UseLiveBoardOptions): UseLiveBoardResult {
         setBoardError(`${err.code}: ${err.message}`);
       }
     }
-  }, [actor, sessionId, online, applySnapshot, recomputeStale]);
+  }, [actor, sessionId, online, applySnapshot, recomputeStale, classroomId]);
 
   // Drop the previous session/actor board immediately so a reconnect or
   // session switch cannot paint stale rows while the next snapshot is in flight.
@@ -202,7 +222,7 @@ export function useLiveBoard(opts: UseLiveBoardOptions): UseLiveBoardResult {
     etagRef.current = null;
     setLoading(Boolean(actor && sessionId));
     void refresh();
-  }, [refresh, actor, sessionId]);
+  }, [refresh, actor, sessionId, classroomId, loadBoard]);
 
   useEffect(() => {
     const id = window.setInterval(() => recomputeStale(), FRESHNESS_TICK_MS);
@@ -210,7 +230,7 @@ export function useLiveBoard(opts: UseLiveBoardOptions): UseLiveBoardResult {
   }, [recomputeStale]);
 
   useEffect(() => {
-    if (!actor || !sessionId || !online) return;
+    if (!actor || !sessionId || !online || !loadBoard) return;
 
     let cancelled = false;
     let currentAc: AbortController | null = null;
@@ -318,6 +338,7 @@ export function useLiveBoard(opts: UseLiveBoardOptions): UseLiveBoardResult {
         const auth = authFromSession(actor);
         await openSessionEvents(auth, sessionId, {
           signal,
+          query: classroomId ? { classroomId } : undefined,
           handlers: {
             onOpen: () => {
               reconnectAttempt = 0;
@@ -352,7 +373,7 @@ export function useLiveBoard(opts: UseLiveBoardOptions): UseLiveBoardResult {
       setLiveTransport('none');
       sseDisconnectedRef.current = true;
     };
-  }, [actor, sessionId, online, applySnapshot, pollSnapshot, recomputeStale]);
+  }, [actor, sessionId, online, applySnapshot, pollSnapshot, recomputeStale, classroomId, loadBoard]);
 
   const applyDismissal = useCallback((updated: DismissalDto) => {
     setDismissals((list) =>

@@ -68,7 +68,7 @@ export function DismissalCard({
         <span className="sim-label">Synthetic</span>
       </div>
       <div className="muted">
-        {stu.classroomId} · grade {stu.grade} · pickup vehicle/visit linked when staged
+        {dismissal.classroomId?.trim() || 'classroom not on dismissal'} · grade {stu.grade} · pickup vehicle/visit linked when staged
       </div>
       <div>
         <span className={`chip ${stateChipClass}`}>{dismissal.state}</span>{' '}

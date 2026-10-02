@@ -10,7 +10,8 @@ import {
   type ReactNode,
 } from 'react';
 import { rolesToWorkspaces } from '@/lib/actors';
-import { authFromSession, getHealth, listSessions } from '@/lib/api';
+import { authFromSession, getHealth, getMe, listSessions } from '@/lib/api';
+import { assignmentsFromMembership } from '@/lib/classroom-assignments';
 import { mintDemoToken } from '@/lib/mintDemoToken';
 import {
   clearStaffSession,
@@ -77,6 +78,19 @@ export function StaffProvider({ children }: { children: ReactNode }) {
             setLoading(false);
           }
           return;
+        }
+      }
+      if (stored?.accessToken && !Array.isArray(stored.classroomAssignments)) {
+        try {
+          const me = await getMe(authFromSession(stored));
+          const membership =
+            me.memberships.find((m) => m.schoolId === stored.schoolId) ?? me.memberships[0];
+          stored.classroomAssignments = assignmentsFromMembership(membership).map((a) => ({
+            classroomId: a.classroomId,
+          }));
+          saveActor(stored);
+        } catch {
+          // Fail closed: do not invent a seed roster. Classroom board stays hidden.
         }
       }
       if (!cancelled) {

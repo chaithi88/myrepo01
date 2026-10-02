@@ -143,15 +143,31 @@ export function listSessions(
   return apiRequest<{ sessions: SessionDto[] }>('/v1/sessions', { auth, signal });
 }
 
+export function dismissalListPath(sessionId: string, classroomId?: string | null): string {
+  const params = new URLSearchParams({ sessionId });
+  const room = classroomId?.trim();
+  if (room) params.set('classroomId', room);
+  return `/v1/dismissals?${params.toString()}`;
+}
+
+export function sessionSnapshotPath(sessionId: string, classroomId?: string | null): string {
+  const params = new URLSearchParams();
+  const room = classroomId?.trim();
+  if (room) params.set('classroomId', room);
+  const qs = params.toString();
+  return `/v1/sessions/${encodeURIComponent(sessionId)}/snapshot${qs ? `?${qs}` : ''}`;
+}
+
 export function listDismissals(
   auth: ActorAuth,
   sessionId: string,
   signal?: AbortSignal,
+  classroomId?: string | null,
 ): Promise<{ dismissals: DismissalDto[] }> {
-  return apiRequest<{ dismissals: DismissalDto[] }>(
-    `/v1/dismissals?sessionId=${encodeURIComponent(sessionId)}`,
-    { auth, signal },
-  );
+  return apiRequest<{ dismissals: DismissalDto[] }>(dismissalListPath(sessionId, classroomId), {
+    auth,
+    signal,
+  });
 }
 
 export function listVisits(
@@ -381,7 +397,7 @@ export function recordDriverVerification(
 export async function getSessionSnapshot(
   auth: ActorAuth,
   sessionId: string,
-  opts?: { etag?: string | null; signal?: AbortSignal },
+  opts?: { etag?: string | null; signal?: AbortSignal; classroomId?: string | null },
 ): Promise<SessionSnapshotDto | null> {
   const base = getApiBaseUrl();
   const headers: Record<string, string> = {
@@ -394,7 +410,7 @@ export async function getSessionSnapshot(
   }
   let res: Response;
   try {
-    res = await fetch(`${base}/v1/sessions/${encodeURIComponent(sessionId)}/snapshot`, {
+    res = await fetch(`${base}${sessionSnapshotPath(sessionId, opts?.classroomId)}`, {
       method: 'GET',
       headers,
       signal: opts?.signal,

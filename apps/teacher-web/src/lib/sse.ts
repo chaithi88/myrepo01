@@ -130,6 +130,8 @@ export type SessionEventsQuery = {
   heartbeatMs?: number;
   pollMs?: number;
   maxDurationMs?: number;
+  /** Classroom staff scope. Omit for pickup / broader roles. */
+  classroomId?: string | null;
 };
 
 export function sessionEventsPath(
@@ -140,6 +142,8 @@ export function sessionEventsPath(
   if (query?.heartbeatMs != null) params.set('heartbeatMs', String(query.heartbeatMs));
   if (query?.pollMs != null) params.set('pollMs', String(query.pollMs));
   if (query?.maxDurationMs != null) params.set('maxDurationMs', String(query.maxDurationMs));
+  const room = query?.classroomId?.trim();
+  if (room) params.set('classroomId', room);
   const qs = params.toString();
   return `/v1/sessions/${encodeURIComponent(sessionId)}/events${qs ? `?${qs}` : ''}`;
 }

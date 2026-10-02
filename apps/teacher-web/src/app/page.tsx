@@ -6,6 +6,7 @@ import { ConnectionBanner } from '@/components/ConnectionBanner';
 import { ModeBadge } from '@/components/ModeBadge';
 import { useStaff } from '@/components/StaffProvider';
 import { SYNTHETIC_ACTORS, rolesToWorkspaces } from '@/lib/actors';
+import { assignmentsFromMembership } from '@/lib/classroom-assignments';
 import { ApiClientError, getMe } from '@/lib/api';
 import { mintDemoToken } from '@/lib/mintDemoToken';
 
@@ -43,6 +44,9 @@ export default function SignInPage() {
         roles: membership.roles,
         schoolLabel: opt.schoolLabel,
         accessToken,
+        classroomAssignments: assignmentsFromMembership(membership).map((a) => ({
+          classroomId: a.classroomId,
+        })),
       };
       setActor(session);
       await refreshSessions();
