@@ -219,4 +219,36 @@ describe('CloudApiClient', () => {
     expect(headers['X-School-Id']).toBe('school-1');
     expect(headers.Accept).toBe('text/event-stream');
   });
+
+  it('resolveException posts only to the exception route with a signed bearer', async () => {
+    let calledUrl = '';
+    let captured: RequestInit | undefined;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+        calledUrl = String(url);
+        captured = init;
+        return new Response(JSON.stringify({ exception: { status: 'open' } }), { status: 200 });
+      }),
+    );
+    const accessToken = await mintSyntheticTokenWeb('actor-1');
+    const client = new CloudApiClient({
+      baseUrl: 'http://127.0.0.1:4000',
+      actorId: 'actor-1',
+      schoolId: 'school-1',
+      accessToken,
+    });
+    await client.resolveException('dismissal:held', {
+      expectedVersion: 2,
+      resolution: 'reject_invalid_delegation',
+      reason: 'expired',
+    });
+    expect(calledUrl).toContain('/v1/exceptions/dismissal%3Aheld/resolve');
+    expect(calledUrl).not.toMatch(/handoff|signal|authorize-exit/);
+    const headers = captured?.headers as Record<string, string>;
+    bearerLooksLikeJwt(headers.Authorization);
+    expect(headers['X-School-Id']).toBe('school-1');
+    expect(headers['Idempotency-Key']).toMatch(/^exception-resolve-/);
+  });
+
 });
