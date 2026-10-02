@@ -217,7 +217,7 @@ describe('P2-020a pickup-plan change-request', () => {
         actorId: IDS.userOakAdmin,
         schoolId: IDS.schoolOak,
         idem: 'p2-020a-approve-riley-bus',
-        body: { decision: 'approve' },
+        body: { decision: 'approve', expectedVersion: 1 },
       },
     );
     assert.equal(decide.statusCode, 200, decide.body);

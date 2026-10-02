@@ -16,6 +16,8 @@ import {
   INVITATION_MUTATION_ROLES,
   IMPORT_MUTATION_ROLES,
   IMPORT_READ_ROLES,
+  PICKUP_PLAN_CANCEL_ROLES,
+  PICKUP_PLAN_STAFF_READ_ROLES,
   LIVE_SESSION_READ_ROLES,
   INVITATION_PENDING_LIST_ROLES,
   QR_VALIDATE_ROLES,
@@ -1025,7 +1027,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
 
   app.post<{
     Params: { changeRequestId: string };
-    Body: { decision: 'approve' | 'reject'; reason?: string };
+    Body: { decision: 'approve' | 'reject'; reason?: string; expectedVersion?: number };
   }>('/v1/pickup-plan-change-requests/:changeRequestId/decide', async (req, reply) => {
     const actor = await resolveActor(db, req);
     requireRole(actor, INVITATION_MUTATION_ROLES);
@@ -1058,6 +1060,63 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       body,
     });
     return body;
+  });
+
+  app.post<{
+    Params: { changeRequestId: string };
+    Body: { expectedVersion?: number; reason?: string };
+  }>('/v1/pickup-plan-change-requests/:changeRequestId/cancel', async (req, reply) => {
+    const actor = await resolveActor(db, req);
+    requireRole(actor, PICKUP_PLAN_CANCEL_ROLES);
+    assertNoBayFields(req.body);
+    const key = requireIdempotencyKey(req);
+    const route = 'POST /v1/pickup-plan-change-requests/:changeRequestId/cancel';
+    const target = req.params.changeRequestId;
+    let replay;
+    try {
+      replay = await beginIdempotent(db, {
+        actorId: actor.actorId,
+        route,
+        target,
+        key,
+        requestBody: req.body,
+      });
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'IDEMPOTENCY_KEY_REUSE') {
+        throw new ApiError(
+          409,
+          'IDEMPOTENCY_CONFLICT',
+          'Idempotency-Key was reused with a different request body',
+        );
+      }
+      throw err;
+    }
+    if (replay) return reply.status(replay.status).send(replay.body);
+
+    const body = await pickupPlans.cancelChangeRequest(
+      db,
+      actor,
+      req.params.changeRequestId,
+      req.body ?? {},
+    );
+    await completeIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+      status: 200,
+      body,
+    });
+    return body;
+  });
+
+  app.get<{
+    Querystring: { schoolDate?: string; studentId?: string; disposition?: string };
+  }>('/v1/pickup-plan-change-requests', async (req) => {
+    const actor = await resolveActor(db, req);
+    requireRole(actor, PICKUP_PLAN_STAFF_READ_ROLES);
+    return pickupPlans.listSchoolChangeRequests(db, actor, req.query);
   });
 
   // ----- P2-004 / RG-011 Enhanced authorization protocol + /delegations* -----

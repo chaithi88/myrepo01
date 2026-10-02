@@ -458,6 +458,7 @@ CREATE TABLE IF NOT EXISTS pickup_plan_change_request (
     'within-cutoff', 'cutoff-passed-school-review'
   )),
   reason        TEXT,
+  cancel_reason TEXT,
   decided_by_user_id TEXT REFERENCES app_user(id),
   decided_at    TEXT,
   version       INTEGER NOT NULL DEFAULT 1,

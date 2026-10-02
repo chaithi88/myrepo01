@@ -60,6 +60,18 @@ export const INVITATION_PENDING_LIST_ROLES: readonly string[] = [
 /** Synthetic CSV roster/guardian import create/preview/commit — school_admin only (SEC-005). */
 export const IMPORT_MUTATION_ROLES: readonly string[] = [Roles.schoolAdmin];
 
+/** P2-029 cancel — guardian (own request) or school_admin. Not rcc_operator. */
+export const PICKUP_PLAN_CANCEL_ROLES: readonly string[] = [
+  Roles.guardian,
+  Roles.schoolAdmin,
+];
+
+/** P2-029 staff queue and history, including cancelled. */
+export const PICKUP_PLAN_STAFF_READ_ROLES: readonly string[] = [
+  Roles.schoolAdmin,
+  Roles.rccOperator,
+];
+
 /** Import job read / preview — school_admin or RCC (ops visibility). */
 export const IMPORT_READ_ROLES: readonly string[] = [
   Roles.schoolAdmin,
