@@ -18,6 +18,7 @@ export default function ParentTodayPage() {
   const view = useTodayView();
   const showSignIn = !view.signedIn;
   const [tab, setTab] = useState<ParentTab>('today');
+  const [planFocusStudentId, setPlanFocusStudentId] = useState<string | null>(null);
 
   return (
     <div className="app" data-testid="parent-today">
@@ -153,6 +154,10 @@ export default function ParentTodayPage() {
                 actionsDisabled={view.highImpactDisabled}
                 errorDetail={view.error}
                 onRetry={() => void view.refresh()}
+                onRequestPlanChange={(studentId) => {
+                  setPlanFocusStudentId(studentId);
+                  setTab('pickup-plan');
+                }}
               />
             ) : null}
             {tab === 'pickup-plan' ? (
@@ -161,6 +166,7 @@ export default function ParentTodayPage() {
                 snapshot={view.snapshot}
                 schoolDate={view.schoolDate}
                 actionsDisabled={view.highImpactDisabled}
+                focusStudentId={planFocusStudentId}
                 onRefreshToday={() => void view.refresh()}
               />
             ) : null}
