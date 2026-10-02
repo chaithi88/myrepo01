@@ -18,6 +18,7 @@ import {
   type ExceptionCaseView,
   type SpecResolution,
 } from '../lib/exceptions.js';
+import { interpretScopedRead, NOT_FOUND_MESSAGE } from '../lib/exceptionBind.js';
 import { schoolRoles } from '../lib/rccRoles.js';
 import { resolveScreenState, type LiveScreenState } from '../lib/screenState.js';
 
@@ -40,8 +41,9 @@ export function useOpsWorkspace() {
   const [cases, setCases] = useState<ExceptionCaseView[]>([]);
   const [audit, setAudit] = useState<AuditEntry[]>([]);
   const [serverAuditNote, setServerAuditNote] = useState<string | null>(null);
-  const [exceptionApi, setExceptionApi] = useState<'unknown' | 'ok' | 'missing'>('unknown');
-  const [auditApi, setAuditApi] = useState<'unknown' | 'ok' | 'missing'>('unknown');
+  const [exceptionApi, setExceptionApi] = useState<'unknown' | 'ok' | 'not_found'>('unknown');
+  const [notFoundNote, setNotFoundNote] = useState<string | null>(null);
+  const [auditApi, setAuditApi] = useState<'unknown' | 'ok' | 'not_found' | 'denied'>('unknown');
   const [action, setAction] = useState<OpsAction>({ phase: 'idle', label: '' });
 
   const roles = useMemo(
@@ -91,12 +93,16 @@ export function useOpsWorkspace() {
             .map((row) => apiExceptionToView(row))
             .filter((row): row is ExceptionCaseView => row !== null);
           setExceptionApi('ok');
+          setNotFoundNote(null);
         } catch (err) {
           if (err instanceof CloudApiError && err.status === 404) {
-            setExceptionApi('missing');
+            const read = interpretScopedRead(404, null);
+            setExceptionApi('not_found');
+            setNotFoundNote(read.kind === 'not_found' ? read.message : NOT_FOUND_MESSAGE);
             apiCases = null;
           } else if (err instanceof CloudApiError && err.isDenied) {
-            setExceptionApi('missing');
+            setExceptionApi('unknown');
+            setNotFoundNote(null);
             setDenied(true);
             setError(`${err.code}: ${err.message}`);
           } else {
@@ -116,26 +122,31 @@ export function useOpsWorkspace() {
             outcome: row.outcome === 'success' ? 'success' : 'denied',
             beforeState: row.beforeState ?? null,
             afterState: row.afterState ?? null,
-            source: 'server',
+            source: 'server' as const,
           }));
           setAudit(mapped);
           setAuditApi('ok');
           setServerAuditNote(null);
         } catch (err) {
-          if (err instanceof CloudApiError && (err.status === 404 || err.isDenied)) {
-            setAuditApi('missing');
+          if (err instanceof CloudApiError && err.status === 404) {
+            const read = interpretScopedRead(404, null);
+            setAuditApi('not_found');
             setServerAuditNote(
-              err.status === 404
-                ? 'GET /v1/audit-events is not on cloud-api. The strip below is only this client’s observed attempts, not an export.'
-                : `${err.code}: audit read denied`,
+              read.kind === 'not_found'
+                ? `${read.message} GET /v1/audit-events did not return an empty export.`
+                : NOT_FOUND_MESSAGE,
             );
+          } else if (err instanceof CloudApiError && err.isDenied) {
+            setAuditApi('denied');
+            setServerAuditNote(`${err.code}: audit read denied. This is not an empty export.`);
           } else {
             throw err;
           }
         }
       } else {
-        setExceptionApi('missing');
-        setAuditApi('missing');
+        setExceptionApi('unknown');
+        setNotFoundNote(null);
+        setAuditApi('unknown');
         setServerAuditNote('No session to scope an audit read.');
       }
       setCases(sortExceptions(maskExceptions(mergeExceptionSources(derived, apiCases), roleList)));
@@ -255,11 +266,13 @@ export function useOpsWorkspace() {
       }
       setAction({ phase: 'pending', label: 'assign role' });
       try {
+        const membership = me?.memberships.find((row) => row.schoolId === client.schoolId);
         const body = await client.assignMembershipRole({
           userId: me?.actorId ?? client.actorId,
           schoolId: client.schoolId,
           role,
           reason: reason.trim(),
+          ...(typeof membership?.version === 'number' ? { expectedVersion: membership.version } : {}),
         });
         const result = applyRoleAssignmentAttempt({
           actorId: me?.actorId ?? client.actorId,
@@ -304,6 +317,7 @@ export function useOpsWorkspace() {
     cases,
     audit,
     exceptionApi,
+    notFoundNote,
     auditApi,
     serverAuditNote,
     screenState,

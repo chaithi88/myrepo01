@@ -11,7 +11,13 @@ export interface ApiErrorBody {
 export interface MeResponse {
   actorId: string;
   displayName: string;
-  memberships: Array<{ schoolId: string; roles: string[]; tenantId: string }>;
+  memberships: Array<{
+    schoolId: string;
+    roles: string[];
+    tenantId: string;
+    /** Present when the server includes membership version. Do not invent one. */
+    version?: number;
+  }>;
 }
 
 export interface SessionDto {
@@ -91,7 +97,7 @@ export interface SessionSnapshotDto {
   etag: string;
 }
 
-/** Documented ExceptionCase read (specs/04). Not in current OpenAPI. */
+/** ExceptionCase from GET /v1/exceptions (OpenAPI ExceptionCase). */
 export interface ExceptionCaseApiDto {
   exceptionId: string;
   schoolId: string;

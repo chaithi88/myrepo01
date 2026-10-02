@@ -2,11 +2,13 @@
  * Consequential-action audit for RCC Exceptions/Admin.
  * Success is recorded only from a server audit (who / when / what).
  * Local role denials and HTTP 403/404 never mark a case resolved.
+ * HTTP 404 is not found (other school or unknown id), not a missing route.
  */
 
 import type { ExceptionCaseView, ResolvePlan } from './exceptions.js';
+import { NOT_FOUND_MESSAGE } from './exceptionBind.js';
 
-export type AuditOutcome = 'success' | 'denied' | 'blocked' | 'api_gap';
+export type AuditOutcome = 'success' | 'denied' | 'blocked' | 'not_found';
 
 export interface AuditEntry {
   auditId: string;
@@ -102,8 +104,8 @@ export function applyResolveAttempt(
       action: 'exception_resolve',
       entityType: 'exception_case',
       entityId: target?.exceptionId ?? 'unknown',
-      reason: 'POST /v1/exceptions/{id}/resolve is not implemented (API gap). Case left open.',
-      outcome: 'api_gap',
+      reason: `${NOT_FOUND_MESSAGE} Case left open.`,
+      outcome: 'not_found',
       beforeState: before,
       afterState: before,
     });
@@ -253,10 +255,10 @@ export function applyRoleAssignmentAttempt(input: {
     audit?.outcome === 'success' &&
     Array.isArray(nextRoles);
   if (!audited || !audit || !nextRoles) {
-    const outcome: AuditOutcome = status === 404 ? 'api_gap' : status >= 200 && status < 300 ? 'blocked' : 'denied';
+    const outcome: AuditOutcome = status === 404 ? 'not_found' : status >= 200 && status < 300 ? 'blocked' : 'denied';
     const reason =
       status === 404
-        ? 'POST /v1/memberships is not implemented (API gap). Roles unchanged.'
+        ? `${NOT_FOUND_MESSAGE} Roles unchanged.`
         : status >= 200 && status < 300
           ? 'Membership 2xx without success audit. Roles unchanged.'
           : `Server denied role assignment (HTTP ${status}). Roles unchanged.`;

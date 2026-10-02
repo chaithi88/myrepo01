@@ -19,6 +19,13 @@ import {
   type SseHandlers,
 } from './sse.js';
 import { resolveSyntheticBearerToken } from './syntheticAuth.js';
+import {
+  auditEventsPath,
+  exceptionItemPath,
+  exceptionListPath,
+  exceptionResolvePath,
+  MEMBERSHIPS_PATH,
+} from '../lib/exceptionBind.js';
 
 export class CloudApiError extends Error {
   readonly status: number;
@@ -347,12 +354,41 @@ export class CloudApiClient {
     );
   }
   /**
-   * Specs/04 ExceptionCase list. Cloud-api does not implement this yet.
-   * Callers must treat 404 as a gap and must not invent a local resolved state.
+   * GET /v1/exceptions (P2-031b). School scope is X-School-Id.
+   * HTTP 200 with an empty array is a real empty list.
+   * HTTP 404 is not found (do not treat it as empty success).
+   * Bearer is a signed synthetic JWT, never a query token.
    */
   listExceptions(sessionId: string): Promise<{ exceptions: ExceptionCaseApiDto[] }> {
-    const q = new URLSearchParams({ sessionId });
-    return this.request('GET', `/v1/exceptions?${q.toString()}`);
+    return this.request('GET', exceptionListPath(sessionId));
+  }
+
+  /** GET /v1/exceptions/{id}. Other-school and unknown ids are 404. */
+  getException(exceptionId: string): Promise<ExceptionCaseApiDto> {
+    return this.request('GET', exceptionItemPath(exceptionId));
+  }
+
+  /**
+   * POST /v1/exceptions. Create roles are exception_operator, rcc_operator,
+   * or school_admin. Does not resolve the case.
+   */
+  createException(body: {
+    sessionId: string;
+    type: string;
+    severity: string;
+    reason: string;
+    ownerUserId?: string;
+    studentId?: string;
+    dismissalId?: string;
+    visitId?: string;
+    laneId?: string;
+    familyLabel?: string;
+    secondaryReviewerUserId?: string;
+  }): Promise<ExceptionCaseApiDto> {
+    return this.request('POST', '/v1/exceptions', {
+      body,
+      idempotencyKey: newIdempotencyKey('exception-create'),
+    });
   }
 
   resolveException(
@@ -362,29 +398,30 @@ export class CloudApiClient {
     exception: ExceptionCaseApiDto;
     audit: AuditEventApiDto;
   }> {
-    return this.request('POST', `/v1/exceptions/${encodeURIComponent(exceptionId)}/resolve`, {
+    return this.request('POST', exceptionResolvePath(exceptionId), {
       body,
       idempotencyKey: newIdempotencyKey('exception-resolve'),
     });
   }
 
-  /** Audit export/read. Not in current OpenAPI. 404 is an API gap. */
+  /** GET /v1/audit-events. 404 is not found, not an empty export. */
   listAuditEvents(sessionId?: string): Promise<{ auditEvents: AuditEventApiDto[] }> {
-    const q = sessionId ? `?${new URLSearchParams({ sessionId }).toString()}` : '';
-    return this.request('GET', `/v1/audit-events${q}`);
+    return this.request('GET', auditEventsPath(sessionId));
   }
 
   /**
-   * School-admin membership write (specs/18). Not implemented on cloud-api.
-   * Call only after decideRoleAssignment says send.
+   * POST /v1/memberships. Call only after decideRoleAssignment says send
+   * (school_admin only). expectedVersion is required by the server when the
+   * membership already exists; omit it only for create. A 404 leaves roles unchanged.
    */
   assignMembershipRole(body: {
     userId: string;
     schoolId: string;
     role: string;
     reason: string;
-  }): Promise<{ roles?: string[]; audit?: AuditEventApiDto }> {
-    return this.request('POST', '/v1/memberships', {
+    expectedVersion?: number;
+  }): Promise<{ roles?: string[]; audit?: AuditEventApiDto; membership?: { version: number; roles: string[] } }> {
+    return this.request('POST', MEMBERSHIPS_PATH, {
       body,
       idempotencyKey: newIdempotencyKey('membership-assign'),
     });
