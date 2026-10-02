@@ -1,10 +1,20 @@
 # Daily engineering status
 
-Date and repository revision: **2026-10-02 CT** — local `/workspace/rideguard` main integrated TASK-P2-027c at merge **`853bf96`** (full `853bf9605c8fbf3840ac1ad2c7f8ee83ed212278`); Security audited `71e9f87` and closed SEC-010. Named P2-021 gate tip is **`6cc288f`**. **No remotes** (D02 stay local).
+Date and repository revision: **2026-10-02 CT** — local `/workspace/rideguard` main starting HEAD for the authorized completion wave is **`22b8b70`** (`22b8b70d258544d031056a3401fda4143c7c017e`); the board/status-only update is authored by RG Coordinator. The prior P2-027c merge was **`853bf96`** and Security audited `71e9f87` to close SEC-010. Named P2-021 gate tip remains **`6cc288f`**. **No remotes** (D02 stay local).
 
 Current milestone: **M1 Standard** + **M2 ParentView / Enhanced** — **P2-020 / P2-021 / P2-022 integrated demo wave closed**; **P2-025 / P2-026 / P2-025c residual wave closed**; **P2-027 / P2-027c SEC-010 close integrated**. **P2-021 G1 claimed (simulated stage only)**; not production/OIDC/pilot. **SEC-004 remains the only open high; SEC-010 is CLOSED with accepted residuals.**
 
-## Active now
+## Current authorized wave — assigned from `22b8b70`
+- **P2-028 QA** — regression, T24–T29, AB-PD-11/12, integrated browser journey, and simulated-G1/catalog reconciliation. No waivers; final tip must be re-verified after fixes.
+- **P2-029 Architect → P2-029a Backend → P2-029b Parent** — define and implement pickup-plan cancellation semantics/API/UI with scope, transitions, concurrency, audit, and consistent Parent/staff views. Backend and Parent are blocked until the preceding contract/API handoff.
+- **P2-030 Teacher** — classroom filter by authorized assignments with reconnect protection against unauthorized/stale students.
+- **P2-031 RCC** — RG-016 Exceptions/Admin local implementation with Design/Architect routine support, role permissions, audit, and acceptance tests.
+- **P2-032 DevOps** — reproducible local demo using TCP Postgres and isolated synthetic data; preserve existing data; document start/health/shutdown and process state.
+- **P2-033 Architect + Coordinator** — reconcile stale docs, record NestJS/Fastify architecture decision, and order local versus external remaining work.
+
+Constraints: local main only; synthetic data; simulated hardware; `SIGNAL_ACTUATION_ENABLED=false`; no remotes/push, public tunnel, paid service, real messaging, real student data, or production deployment. Coordinator has made no product-code changes in this board assignment.
+
+## Previous completed wave / baseline
 - **TASK-P2-027 / P2-027c** SEC-010 media URL hardening and independent Security re-check are integrated on local main at merge **`853bf96`** (full `853bf9605c8fbf3840ac1ad2c7f8ee83ed212278`; Backend tip **`771d269`**, Security tip **`b02a78c`**, audited **`71e9f87`**). Scope: no photo/media fetch route, student-photo column, or media table; fetchable `http(s)`, `data:`, `blob:`, and protocol-relative `evidencePointer` values fail closed with `400 EVIDENCE_URL_FORBIDDEN`, while opaque `sim://` remains accepted and is not echoed. **SEC-010 CLOSED with accepted residuals:** no photo product yet; trim+scheme-prefix guard only; `rawPayload` metadata_json can store `https` with no read API; OpenAPI `evidencePointer` remains a free string. No remotes/push or production claim. **SEC-004 remains OPEN (high)**; no G1 re-claim.
 - **P2-025 / P2-026 / P2-025c residual wave** — implementation integrated on local main merge **`f446e4b`** (impl tips `4551a47` / `e6b0222`); Security re-check integrated on **`2c5530d`** (tip `a9018bf`, audited `ea85097`). Parent-mobile tests **18/18 PASS**, typecheck **PASS**, probe **4/4 PASS**, Parent-web tests **19/19 PASS**. Parent-mobile Bearer residual **CLOSED**; SEC-016 remains closed. Synthetic/local only; no store build, no OIDC; **SEC-004 remains OPEN**; no G1 re-claim.
 - **P2-020 wave (Streams A/B/C)** — plan `evidence/status/WAVE_P2-020_PLAN.md`; **closed on tip `37cd457`**. P2-021 full re-matrix is **CLEAN** on named tip `6cc288f` with signed-synthetic inject coverage plus required browser, Teacher Enhanced, and Jordan journeys passed. **G1 claimed (simulated stage only)**; not production/OIDC/pilot. Evidence: `evidence/test-runs/2026-09-25-p2-021-gate-rematrix-6cc288f/`. **SEC-004 remains the only open high.**
@@ -36,9 +46,13 @@ Current milestone: **M1 Standard** + **M2 ParentView / Enhanced** — **P2-020 /
 ## Open highs (not closed)
 **SEC-004** (live actuation; no remediation implementation opened) is the **only open high**. **SEC-003 / SEC-008 / SEC-015 / SEC-016 are CLOSED** on evidenced local slices (with documented residuals). **P2-021 G1 is claimed for simulated stage only; this is not a production/OIDC/pilot claim.**
 
-## Next action
-- **TASK-P2-027c** is integrated at merge **`853bf96`**; SEC-010 is **CLOSED** with the accepted residuals above. Do not re-claim G1; **SEC-004 remains OPEN and untouched**.
-- Coordinator scope for this stamp: board/status updates only; no product code implemented, no remotes/push.
+## Wave checkpoint criteria
+- P2-028 must report exact executed/skipped/blocked catalog rows and the final integrated commit; the prior simulated G1 claim on `6cc288f` is not extended to the new tip automatically.
+- P2-029 through P2-031 require implementation evidence and tests before any task is marked done.
+- P2-032 must report whether local processes remain running; localhost is not a public preview.
+- P2-033 must distinguish approved architecture, proposed ADRs, local-only work, and external-decision work.
+
+Prior completion remains: **TASK-P2-027c** is integrated at merge **`853bf96`**; SEC-010 is **CLOSED** with accepted residuals above; **SEC-004 remains OPEN and untouched**. No G1 re-claim is made by this board update.
 
 ## Decision housekeeping
 - **D08** remains Guardian/carpool custody (unresolved, M3).

@@ -124,6 +124,30 @@ Three streams after P2-019d client mint integration are complete. **G1 claimed (
 | TASK-P2-025c | SEC-016 parent-mobile residual | **RG Security** | `docs/security/`, `evidence/test-runs/` | P2-025 integrated | Independent re-check of parent-mobile raw demo Bearer residual; **CLOSE** the parent-mobile residual, keep SEC-016 closed, do not touch SEC-004; preserve OIDC, insecure local HMAC default, env Bearer override, and device SecureStore-not-exercised residual notes; no G1. Branch: `task/P2-025c-sec016-mobile-recheck` | `evidence/handoffs/TASK-P2-025c-security-recheck.md` — **integrated @ 2c5530d** (Security tip `a9018bf`; audited `ea85097`); probe **4/4**, parent-mobile **18/18**, typecheck **PASS**; SEC-016 remains CLOSED; **SEC-004 OPEN**; no G1 |
 | TASK-P2-027 | SEC-010 media URL hardening | **RG Backend** | `services/cloud-api`, `packages/contracts`, `tests/`, `docs/security/` | SEC-010 open; media surface inventory | Inventory every photo/media URL producer and consumer; eliminate raw or persistent capability URLs in favor of authenticated, school/role-scoped short-lived access (signed URL or server-mediated opaque reference); cover cross-school/role, expiry/replay, and log/referrer leakage denials as applicable. Independent RG Security re-check closed SEC-010 with accepted residuals: no photo product yet; trim+scheme-prefix guard only; `rawPayload` metadata_json can store `https` with no read API; OpenAPI `evidencePointer` remains a free string. No production claim; SEC-004 untouched; no G1 re-claim. Branch: `task/P2-027-sec010-media-url-hardening` | `evidence/handoffs/TASK-P2-027.md`; `evidence/handoffs/TASK-P2-027c-security-recheck.md` — **integrated @ merge `853bf96`** (Security tip `b02a78c`; audited `71e9f87`; impl `771d269`); **SEC-010 CLOSED with accepted residuals; SEC-004 remains OPEN**; no production claim |
 
+
+## P2-028–P2-033 local software completion wave (2026-10-02)
+
+Authorized local-only wave from starting HEAD `22b8b70` (`22b8b70d258544d031056a3401fda4143c7c017e`).
+Synthetic data only; simulated hardware only; no remotes, push, public tunnel, paid service, real messaging,
+real student data, live actuation, or production deployment. The Coordinator changed board/status documents only;
+product-code work belongs to the assigned owners.
+
+| Task ID | Owner | Scope | Dependencies | Acceptance summary | Status | Evidence/status |
+|---------|-------|-------|--------------|--------------------|--------|-----------------|
+| P2-028 | **RG QA** | Current integrated regression + T24–T29 + AB-PD-11/12 | Start at `22b8b70`; re-run after fixes | Run applicable suites and the integrated Parent → Delegate → Teacher → RCC browser journey; reconcile simulated G1 with the catalog; no waiver; record final integrated commit | **assigned** | `evidence/status/WAVE_P2-028_PLAN.md` |
+| P2-029 | **RG Architect** | Pickup-plan cancellation semantics | Existing contracts and current request states | Define cancel actor/school scope, permitted transitions, idempotency/concurrency behavior, audit event, and Parent/staff read model before API implementation | **assigned** | `evidence/status/WAVE_P2-028_PLAN.md` |
+| P2-029a | **RG Backend** | Cancellation API | **Blocked on P2-029 semantics** | Enforce guardian/school scope, transitions, optimistic/concurrent update handling, and audit history; verify staff and Parent consistency | **blocked** | `evidence/status/WAVE_P2-028_PLAN.md` |
+| P2-029b | **RG Parent** | Parent cancellation UI | **Blocked on P2-029a API contract** | Expose permitted cancellation states/errors and refresh the same request history/status as staff; test stale/conflict handling | **blocked** | `evidence/status/WAVE_P2-028_PLAN.md` |
+| P2-030 | **RG Teacher** | Classroom filtering | Existing authorized classroom assignments and freshness contract | Filter by actual authorized assignments; switching filters and reconnecting must not expose unauthorized or stale students | **assigned** | `evidence/status/WAVE_P2-028_PLAN.md` |
+| P2-031 | **RG RCC** (+ Design/Architect support) | RG-016 Exceptions/Admin | Approved specs; routine details resolved by Design/Architect | Local role permissions, audit records, meaningful acceptance tests, and explicit dispositions; no live operations | **assigned** | `evidence/status/WAVE_P2-028_PLAN.md` |
+| P2-032 | **RG DevOps** | Reproducible local demo | Existing TCP Postgres/runbook; preserve current data | Start isolated synthetic services/TCP Postgres, verify migrations/health, document access/start/shutdown, and report whether processes remain running; no public tunnel | **assigned** | `evidence/status/WAVE_P2-028_PLAN.md` |
+| P2-033 | **RG Architect + RG Coordinator** | Documentation and remaining-scope reconciliation | Current backlog, status, ADRs, and acceptance catalog | Correct stale G1/ParentView/completed-task entries; record explicit NestJS-spec/Fastify-cloud-api ADR; separate approved architecture from proposed hardware reduction; order local vs external remaining work | **assigned** | `evidence/status/WAVE_P2-028_PLAN.md` |
+
+Dependency order: P2-029 → P2-029a → P2-029b; P2-028 starts from the current tip and re-verifies the final
+integrated tip after all fixes. P2-030, P2-031, P2-032, and P2-033 can proceed in parallel, with P2-031 using
+Architect/Design support for routine implementation details and escalating only unresolved product policy.
+
+
 Plan: `evidence/status/WAVE_P2-020_PLAN.md`. Integrator: **RG Coordinator**.
 
 ## Definition of done (reminder)
