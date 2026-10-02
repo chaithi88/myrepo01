@@ -5,7 +5,7 @@ Author and reviewer: RG Parent (implementer); reviewer: RG Coordinator.
 Repository branch and commit: `task/P2-029b-parent-cancel`
 - Parent tip (base): `ce9a30068408eb021c4ef5491f7d1396d50e702d` — Merge of P2-029a cancel API (`412b78b` / impl `3786b24`)
 - Earlier docs-only prep on this branch (`0ef1134`, `171c96e`) is superseded. Those notes said the route was missing; it is implemented on this base.
-- Integrate tip: `git rev-parse HEAD` on `task/P2-029b-parent-cancel` after this handoff commit.
+- Implementation + handoff: `3d19ed50a4e12fa7f29df6281727617a5b8c73e0` (this stamp commit sits on top of that).
 Worktree (local only, no push): `/workspace/rideguard-wt-parent-p2029b`
 Specification read: `docs/architecture/PICKUP_PLAN_CHANGE_SEMANTICS.md`; OpenAPI `cancelPickupPlanChangeRequest`; cloud-api `POST /v1/pickup-plan-change-requests/:changeRequestId/cancel`.
 
