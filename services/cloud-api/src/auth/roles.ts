@@ -106,3 +106,23 @@ export const DELEGATION_MUTATION_ROLES: readonly string[] = [Roles.guardian];
 /** Guardian list/get own delegations. */
 export const DELEGATION_READ_ROLES: readonly string[] = [Roles.guardian];
 
+/**
+ * P2-031b exception/audit read and create.
+ * Other staff roles are denied unless they also hold one of these.
+ */
+export const EXCEPTION_READ_ROLES: readonly string[] = [
+  Roles.exceptionOperator,
+  Roles.rccOperator,
+  Roles.schoolAdmin,
+];
+
+export const EXCEPTION_CREATE_ROLES: readonly string[] = EXCEPTION_READ_ROLES;
+
+/** Resolve is exception_operator only. rcc_operator must not resolve. */
+export const EXCEPTION_RESOLVE_ROLES: readonly string[] = [Roles.exceptionOperator];
+
+export const AUDIT_READ_ROLES: readonly string[] = EXCEPTION_READ_ROLES;
+
+/** Staff membership role writes are school_admin only. */
+export const MEMBERSHIP_WRITE_ROLES: readonly string[] = [Roles.schoolAdmin];
+
