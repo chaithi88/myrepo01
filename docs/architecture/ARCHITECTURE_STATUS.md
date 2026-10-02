@@ -1,0 +1,37 @@
+# Architecture status
+
+Snapshot for local P2 (D02). Source records: `docs/architecture/DECISIONS.md` and `docs/delivery/OPEN_DECISIONS.md`.  
+This list separates **accepted for this workspace** from **still proposed**. It is not a hardware-reduction approval and not a NestJS migration plan.
+
+## Accepted
+
+| ID | Decision | Notes |
+|----|----------|-------|
+| ADR-002 | TypeScript monorepo with **npm workspaces** | Accepted for local M0 tooling. Exact NestJS/Next.js majors stay **L03 (proposed)**. |
+| ADR-004 | `@rideguard/domain` owns deterministic transitions | Accepted for M0 implementation. No LLM on the release path. |
+| ADR-009 | No pickup-bay entities | Accepted (PRD-004). Lane + batch only. |
+| ADR-010 | Parent-web on **Next.js** | Accepted for P2 (Chandra, 2026-09-17 CT). OpenAPI id **D16**. Not Vite. |
+| ADR-011 | `services/cloud-api` stays **Fastify** | Accepted for this workspace (TASK-P2-033, 2026-10-02). Decision only — **not** a Nest rewrite and **not** a second backend. |
+
+## Proposed
+
+| ID | Decision | Notes |
+|----|----------|-------|
+| ADR-001 | Modular monolith + separate edge service | Package guidance. Not yet owner-accepted as a production topology. |
+| ADR-003 | PostgreSQL as authoritative store | Schema authored. Not migrated against a live instance on this box. |
+| ADR-005 | Realtime WebSocket or SSE | Deferred. Same topic as **L04**. |
+| ADR-006 | Identity via OIDC (+ MFA for privileged staff) | No production IdP. Local demo uses synthetic bearer (SEC-003). |
+| ADR-007 | Containers / Terraform | Not applied. Docker absent locally. `SIGNAL_ACTUATION_ENABLED=false`. |
+| ADR-008 | Enhanced authorization commit protocol | Specs/05. M2 / RG-011. M0 only models states. |
+| L03 | NestJS / Next.js exact majors | Proposed. Lockfile pins what is installed. NestJS is **not** the cloud-api framework (see ADR-011). |
+| L04 | Realtime transport (WS vs SSE) | Proposed. M1 RCC choice still open (ADR-005). |
+
+## Explicitly not accepted
+
+- Rewriting `services/cloud-api` from Fastify to NestJS.
+- A second backend for Parent or staff.
+- Pickup-bay fields, production IdP, carpool custody (OPEN_DECISIONS **D08**, M3), or QR consume (RG-011 / SEC-002).
+
+## Related contracts
+
+Pickup-plan change **cancel** semantics (TASK-P2-029) are specified in `docs/architecture/PICKUP_PLAN_CHANGE_SEMANTICS.md` and `POST /v1/pickup-plan-change-requests/{changeRequestId}/cancel`. That is a contract, not an ADR.

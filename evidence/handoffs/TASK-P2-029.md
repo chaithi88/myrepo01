@@ -2,7 +2,7 @@
 
 Task ID and requirement IDs: **TASK-P2-029** — pickup-plan change cancellation semantics (before Backend implements). PRD-004 (no bay). Not D08 carpool, not delegation revoke, not RG-011 QR.
 Author and reviewer: RG Architect (author); RG Coordinator (integrate); RG Backend (implement — do not invent policy).
-Repository branch and commit: `task/P2-029-cancel-semantics` parent `ebbb905`. This handoff is in the P2-029 commit on that branch (subject starts with `P2-029:`). Local only — not pushed.
+Repository branch and commit: `task/P2-029-cancel-semantics` parent `ebbb905`. Semantics commit **`cdf8ea1`** (`P2-029: freeze pickup-plan change cancel semantics`). Local only — not pushed. SHA recorded in the follow-up P2-033 commit so this line stays stable.
 Specification and contract revisions read: `packages/contracts/openapi/openapi.yaml` (cancel + decide CAS); event `pickup-plan-change.cancelled`; specs intent for parent plan change (P2-020a provisional routes were list/get/create/decide only); ADR-009; ADR-010 (no second backend); D02 local; D08 carpool out of scope.
 
 What is implemented:
