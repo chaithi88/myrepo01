@@ -65,7 +65,7 @@ Brand: official logo at `public/rideguard-kit-logo.png` (copied from `packages/u
 ## Remaining gaps
 
 - Enhanced verification / QR UI **implemented (simulated)** against P2-004 APIs (validate / reserve / commit); camera path labeled unavailable in headless — operator-assisted token entry uses the same validate endpoint
-- Classroom “assigned students only” filter deferred until API class scope exists
+- Classroom filter (P2-030): board shows only the actor’s authorized classroom. Oak classroom staff is Room 101 only (synthetic seed mirror). Server still does not return assignment or student classroomId — see `evidence/handoffs/TASK-P2-030.md`.
 
 
 ## Enhanced verifier (P2-006, simulated)

@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AppHeader } from '@/components/AppHeader';
 import { ConnectionBanner } from '@/components/ConnectionBanner';
 import { DismissalCard } from '@/components/DismissalCard';
@@ -24,7 +24,12 @@ import {
   newIdempotencyKey,
   savePendingMutation,
 } from '@/lib/idempotency';
-import { studentDisplay } from '@/lib/synthetic-roster';
+import { assignmentsForActor } from '@/lib/classroom-assignments';
+import {
+  projectClassroomBoard,
+  resolveSelectedClassroomId,
+} from '@/lib/classroomFilter';
+import { rosterClassroomId, studentDisplay } from '@/lib/synthetic-roster';
 import {
   authzConsequenceLabel,
   type AuthzConsequence,
@@ -82,6 +87,23 @@ export default function ClassroomPage() {
   const [versionConflict, setVersionConflict] = useState(false);
   const [holdFor, setHoldFor] = useState<DismissalDto | null>(null);
   const [retainFor, setRetainFor] = useState<DismissalDto | null>(null);
+  const [pickedClassroomId, setPickedClassroomId] = useState<string | null>(null);
+
+  const assignments = useMemo(
+    () => (actor ? assignmentsForActor(actor.actorId) : []),
+    [actor],
+  );
+  const selectedClassroomId = resolveSelectedClassroomId(assignments, pickedClassroomId);
+  const inClassroom = useMemo(
+    () =>
+      projectClassroomBoard({
+        dismissals,
+        assignments,
+        selectedClassroomId,
+        rosterClassroomId,
+      }),
+    [dismissals, assignments, selectedClassroomId],
+  );
 
   useEffect(() => {
     if (!actor) {
@@ -222,15 +244,15 @@ export default function ClassroomPage() {
 
   if (!actor) return null;
 
-  const board = dismissals.filter(
+  const board = inClassroom.filter(
     (d) =>
       ['staging_requested', 'staging_acknowledged', 'ready_for_pickup', 'held'].includes(d.state) ||
       isRetainedDismissal(d),
   );
-  const remaining = dismissals.filter(
+  const remaining = inClassroom.filter(
     (d) => !['handed_over', 'cancelled'].includes(d.state),
   );
-  const supervised = dismissals.filter(
+  const supervised = inClassroom.filter(
     (d) => isHeldDismissal(d) || isRetainedDismissal(d),
   );
 
@@ -275,6 +297,37 @@ export default function ClassroomPage() {
         <button type="button" className="btn" onClick={() => void refresh()}>
           Refresh roster
         </button>
+        <div className="classroom-filter" data-classroom-filter={selectedClassroomId ?? ''}>
+          {assignments.length === 0 ? (
+            <span className="muted">No authorized classroom assignment</span>
+          ) : assignments.length === 1 ? (
+            <span>
+              Classroom <strong>{assignments[0].label}</strong>
+              <span className="muted"> — only your assigned classroom</span>
+            </span>
+          ) : (
+            <>
+              <label htmlFor="classroom-filter">Classroom</label>{' '}
+              <select
+                id="classroom-filter"
+                className="session-select"
+                value={selectedClassroomId ?? ''}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  if (assignments.some((a) => a.classroomId === next)) {
+                    setPickedClassroomId(next);
+                  }
+                }}
+              >
+                {assignments.map((a) => (
+                  <option key={a.classroomId} value={a.classroomId}>
+                    {a.label}
+                  </option>
+                ))}
+              </select>
+            </>
+          )}
+        </div>
       </div>
 
       <FreshnessBanner
@@ -305,19 +358,26 @@ export default function ClassroomPage() {
 
       <h2>Classroom staging board</h2>
       <p className="muted">
-        Acknowledge ≠ ready ≠ held ≠ retained ≠ collected. Showing dismissals for the selected
-        session (synthetic roster names). Held/retained students stay visible and supervised.
+        Acknowledge ≠ ready ≠ held ≠ retained ≠ collected. Showing only the signed-in
+        classroom assignment (synthetic). Switching classrooms replaces the board — students
+        from another room are not kept. Held/retained students stay visible only while they
+        belong to the selected classroom.
       </p>
 
-      {loading ? (
-        <div className="card-grid">
+      {assignments.length === 0 ? (
+        <div className="banner denied">
+          No authorized classroom assignment for this actor — students are hidden until an
+          assignment is published. The session roster is not shown unfiltered.
+        </div>
+      ) : loading ? (
+        <div className="card-grid" key={selectedClassroomId ?? 'none'}>
           <div className="skeleton" />
           <div className="skeleton" />
         </div>
       ) : board.length === 0 ? (
-        <div className="banner normal">No staging requests right now</div>
+        <div className="banner normal">No staging requests for this classroom</div>
       ) : (
-        <div className="card-grid">
+        <div className="card-grid" key={selectedClassroomId ?? 'none'}>
           {board.map((d) => (
             <div key={d.dismissalId}>
               {classroomAuthzConsequence(d.state, mode) ? (
