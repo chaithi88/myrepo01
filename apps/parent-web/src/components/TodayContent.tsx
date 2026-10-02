@@ -8,6 +8,7 @@ export function TodayContent(props: {
   actionsDisabled: boolean;
   errorDetail?: string | null;
   onRetry?: () => void;
+  onRequestPlanChange?: (studentId: string) => void;
 }) {
   switch (props.kind) {
     case 'loading':
@@ -49,7 +50,7 @@ export function TodayContent(props: {
             not a school outage.
           </p>
           {props.snapshot?.children.map((c) => (
-            <ChildCard key={c.studentId} child={c} actionsDisabled={props.actionsDisabled} />
+            <ChildCard key={c.studentId} child={c} actionsDisabled={props.actionsDisabled} onRequestPlanChange={props.onRequestPlanChange} />
           ))}
         </section>
       );
@@ -86,7 +87,7 @@ export function TodayContent(props: {
             Only linked children for this guardian. No schoolwide queue or other families’ vehicles.
           </p>
           {props.snapshot?.children.map((c) => (
-            <ChildCard key={c.studentId} child={c} actionsDisabled={props.actionsDisabled} />
+            <ChildCard key={c.studentId} child={c} actionsDisabled={props.actionsDisabled} onRequestPlanChange={props.onRequestPlanChange} />
           ))}
         </section>
       );

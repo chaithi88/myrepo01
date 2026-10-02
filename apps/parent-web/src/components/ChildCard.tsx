@@ -42,6 +42,8 @@ function statusLabel(s: TodayChildCard['broadStatus']): string {
 export function ChildCard(props: {
   child: TodayChildCard;
   actionsDisabled: boolean;
+  /** Opens the Pickup plan tab focused on this child (P2-026). */
+  onRequestPlanChange?: (studentId: string) => void;
 }) {
   const { child } = props;
   return (
@@ -84,12 +86,14 @@ export function ChildCard(props: {
         <button
           type="button"
           className="chip"
-          disabled={props.actionsDisabled}
+          data-testid="request-plan-change"
+          disabled={props.actionsDisabled || !props.onRequestPlanChange}
           title={
             props.actionsDisabled
               ? 'Refresh required before consequential actions'
-              : 'Demo stub — plan-change mutation not in this slice'
+              : 'Open Pickup plan to request a method change'
           }
+          onClick={() => props.onRequestPlanChange?.(child.studentId)}
         >
           Request plan change
         </button>

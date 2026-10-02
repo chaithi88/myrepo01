@@ -8,6 +8,7 @@ import type {
   PickupPlanDto,
   TodaySnapshot,
 } from '../api/types';
+import { summarizePlanChangeHistory, sortPlanChangeHistory } from '../lib/planChangeHistory';
 import { Panel, StatusChip } from './StatusChip';
 
 function dispositionChip(
@@ -34,6 +35,8 @@ export function PickupPlanPanel(props: {
   snapshot: TodaySnapshot | null;
   schoolDate: string;
   actionsDisabled: boolean;
+  /** Set when Today "Request plan change" deep-links into this tab. */
+  focusStudentId?: string | null;
   onRefreshToday: () => void;
 }) {
   const { api, snapshot, schoolDate, actionsDisabled } = props;
@@ -44,6 +47,10 @@ export function PickupPlanPanel(props: {
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (props.focusStudentId) setSelectedStudentId(props.focusStudentId);
+  }, [props.focusStudentId]);
 
   const children = snapshot?.children.filter((c) => c.relationshipStatus === 'active') ?? [];
 
@@ -57,16 +64,16 @@ export function PickupPlanPanel(props: {
     try {
       const res = await api.listPickupPlans({ schoolDate });
       setPlans(res.plans);
-      if (!selectedStudentId) {
-        const first = res.plans[0]?.studentId ?? children[0]?.studentId ?? '';
-        if (first) setSelectedStudentId(first);
+      const fallback = props.focusStudentId || res.plans[0]?.studentId || children[0]?.studentId || '';
+      if (fallback) {
+        setSelectedStudentId((cur) => cur || fallback);
       }
     } catch (err) {
       setError(err instanceof GuardianApiError ? err.message : 'Failed to load pickup plans');
     } finally {
       setBusy(false);
     }
-  }, [api, schoolDate, selectedStudentId, children]);
+  }, [api, schoolDate, children, props.focusStudentId]);
 
   const loadRequests = useCallback(
     async (studentId: string) => {
@@ -114,6 +121,9 @@ export function PickupPlanPanel(props: {
       setBusy(false);
     }
   }
+
+  const history = sortPlanChangeHistory(requests);
+  const historySummary = summarizePlanChangeHistory(history);
 
   return (
     <Panel title="Pickup plan" testId="pickup-plan-panel">
@@ -200,28 +210,40 @@ export function PickupPlanPanel(props: {
       </div>
 
       <div className="card">
-        <div className="card__title">Change requests</div>
+        <div className="card__title">Change request history</div>
         {requests.length === 0 ? (
           <p className="hint">No change requests yet.</p>
         ) : (
-          <ul className="list" data-testid="plan-change-list">
-            {requests.map((r) => {
-              const chip = dispositionChip(String(r.disposition));
-              return (
-                <li key={r.changeRequestId} className="list__item">
-                  <div className="card__row">
-                    <span>
-                      {r.fromMethod ?? '—'} → {r.toMethod}
-                    </span>
-                    <StatusChip tone={chip.tone} label={chip.label} />
-                  </div>
-                  <div className="hint">
-                    cutoff={r.cutoffClass} · {r.createdAt}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+          <>
+            <p className="hint" data-testid="plan-change-summary">
+              {historySummary.total} request{historySummary.total === 1 ? '' : 's'}
+              {Object.entries(historySummary.byDisposition)
+                .map(([k, n]) => ` · ${k} ${n}`)
+                .join('')}
+              {' '}
+              (newest first)
+            </p>
+            <ul className="list" data-testid="plan-change-list">
+              {history.map((r) => {
+                const chip = dispositionChip(String(r.disposition));
+                return (
+                  <li key={r.changeRequestId} className="list__item" data-testid="plan-change-item">
+                    <div className="card__row">
+                      <span>
+                        {r.fromMethod ?? '—'} → {r.toMethod}
+                      </span>
+                      <StatusChip tone={chip.tone} label={chip.label} />
+                    </div>
+                    <div className="hint">
+                      {r.planDate} · cutoff={r.cutoffClass} · requested {r.createdAt}
+                      {r.decidedAt ? ` · decided ${r.decidedAt}` : ''}
+                    </div>
+                    {r.reason ? <div className="hint">Reason: {r.reason}</div> : null}
+                  </li>
+                );
+              })}
+            </ul>
+          </>
         )}
       </div>
     </Panel>
