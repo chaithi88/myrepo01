@@ -116,7 +116,8 @@ P2-007: added **SEC-012..SEC-016** (parent/delegate). **SEC-002 closed** 2026-09
 | Severity | **low** |
 | Impact | Capability URL leakage |
 | Owner | RG Backend |
-| Status | **open** |
+| Status | **open** — P2-027 inventory + fail-closed `evidencePointer` guard landed for Security re-check. **Not closed** by Backend. |
+| P2-027 note | No photo/media fetch route, student photo column, or `media_object` table. Brand logos only (`/rideguard-kit-logo.png`). Observation `evidencePointer` is opaque `sim://` (not returned on reads). Fetchable `http(s)` / `data:` / `blob:` / protocol-relative values rejected `400 EVIDENCE_URL_FORBIDDEN` before write. Handoff `evidence/handoffs/TASK-P2-027.md`. Awaiting independent RG Security re-check. **SEC-004** untouched. **Not** G1. |
 
 ## SEC-011 — Bot shared-credential peer model
 
