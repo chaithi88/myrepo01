@@ -11,7 +11,7 @@ Branch: `task/P2-028-qa-current-head`
 | **Product tip suites target** | **`22b8b70`** (`22b8b70d258544d031056a3401fda4143c7c017e`) |
 | **Board docs tip (rebase)** | **`ebbb905`** (`ebbb905497bb7b999e48c29e9118dbf3bf5e075f`) — docs-only P2-028..033 stamp; **not** a product delta |
 | Starting HEAD recorded | `22b8b70` then rebased onto `ebbb905` |
-| Evidence commit HEAD | *(filled after commit)* |
+| Evidence commit HEAD | 'f37fef7' (`f37fef70bff91a9785f05d35a4db91a2f8a3bb72`) |
 
 Stage: **simulated** (local sqljs + signed-synthetic). **Do not expand G1 beyond evidence.**
 
