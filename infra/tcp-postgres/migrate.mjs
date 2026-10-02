@@ -35,8 +35,18 @@ async function applyTo(dbName) {
     const schemaRaw = fs.readFileSync(SCHEMA_SQL, 'utf8');
     const schemaPrep = prepareSqlForTcp(schemaRaw, { sourceLabel: 'database/schema.sql' });
     for (const n of schemaPrep.notes) console.log(`[migrate:${dbName}] ${n}`);
-    await applySql(client, schemaPrep.sql, 'database/schema.sql');
-    applied.push('database/schema.sql');
+    try {
+      await applySql(client, schemaPrep.sql, 'database/schema.sql');
+      applied.push('database/schema.sql');
+    } catch (e) {
+      const msg = String(e.message || e);
+      if (/already exists/i.test(msg) || /duplicate column/i.test(msg)) {
+        console.log(`[migrate:${dbName}] idempotent skip database/schema.sql: ${msg.split('\n')[0]}`);
+        applied.push('database/schema.sql (idempotent skip)');
+      } else {
+        throw e;
+      }
+    }
 
     for (const migPath of listAdditiveMigrations()) {
       const raw = fs.readFileSync(migPath, 'utf8');
