@@ -2,7 +2,7 @@
 
 Task ID and requirement IDs: **TASK-P2-031** — RG-016 Exceptions/Admin **first slice only** (not complete)
 Author and reviewer: RG RCC (implementer); reviewer: RG Coordinator
-Repository branch and commit: `task/P2-031-rcc-exceptions-admin` — base `3b7ff43e59a680c439c194a392fecc891206589e` (design screens `rcc-exceptions.md`, `rcc-admin.md`). Tip SHA stamped in the follow-up line after commit.
+Repository branch and commit: `task/P2-031-rcc-exceptions-admin` — base `3b7ff43e59a680c439c194a392fecc891206589e`. Implementation `a9c92f70bcb76e9e7ec4ffdf9f2663d094559148`.
 Specification and contract revisions read: `docs/source-package/agents/06_RCC.md`; specs 03, 04, 07, 18; `docs/security/ROLE_PERMISSIONS.md`; `docs/design/screens/rcc-exceptions.md`; `docs/design/screens/rcc-admin.md`. OpenAPI has no `/exceptions` or audit paths.
 
 ## What is implemented
@@ -78,4 +78,4 @@ None that stopped the slice. Routine choices taken from the design screens and s
 **simulated** — local RCC UI and acceptance tests. Not field-tested. Not approved for a named school.
 
 ## Tip stamp
-See the commit that adds this file; Coordinator can `git rev-parse HEAD`.
+Implementation commit: `a9c92f70bcb76e9e7ec4ffdf9f2663d094559148`
