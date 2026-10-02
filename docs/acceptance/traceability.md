@@ -6,6 +6,7 @@ Statuses match:
 - W1-016: `evidence/test-runs/2026-09-17-w1-016-qa-expanded/SUMMARY.txt`
 - P2-008: `evidence/test-runs/2026-09-17-p2-008-qa-parent-acceptance/SUMMARY.txt`
 - P2-008 re-verify (P2-015): `evidence/test-runs/2026-09-25-p2-008-reverify-p2015/SUMMARY.txt`
+- P2-028: `evidence/test-runs/2026-10-02-p2-028/SUMMARY.md`
 
 ## Standard slice (prior)
 
@@ -30,15 +31,15 @@ Statuses match:
 |----------------------|----------|-------------|-----------------|
 | INV-02 Delegation consume once | T21, AB-PD-09 | `parent-enhanced/t17-t23-protocol.test.ts`, `priority-negatives.test.ts` | passed |
 | INV-03 Cross-school / wrong-school QR | T17, AB-PD-03 | same | passed |
-| INV-04 Enhanced verification; validate ≠ consume | T19/T20 happy validate; AB-PD-10 | same | passed (API); Teacher browser **not-run** |
+| INV-04 Enhanced verification; validate ≠ consume | T19/T20 happy validate; AB-PD-10 | same | passed (API); Teacher browser exercised P2-021/P2-028 |
 | INV-11 Revoke races | T22, T23 | `t17-t23-protocol.test.ts` | passed |
 | INV-12 No success before durable outcome | T23 staffAlert; commit returns releaseCommitId | same | passed (API); UI **not-run** |
 | PRD-007 Parent/delegate Enhanced QR | T18–T20, mint gate | parent-enhanced + claim path | passed (API simulated) |
 | AB-PD-01..08 model | security fixture | `tests/security/parent-delegate-authz.mjs` | passed (8/8 re-run) |
 | AB-PD-01/02/06/07/10 API | priority negatives | `parent-enhanced/priority-negatives.test.ts` | passed |
-| AB-PD-11 Referer/SW/analytics | — | — | **not-run** |
-| AB-PD-12 CSRF | — | — | **not-run** (SEC-016) |
-| T24–T29 resilience / WAN / staff JWT | catalog | — | **not-run** |
+| AB-PD-11 Referer/SW/analytics | AB-PD-11 suite + Playwright | `tests/security/ab-pd-11-*.test.ts`, `tests/e2e/specs/ab-pd-11-*.spec.ts` | **passed** (P2-028; Turbopack-dev Cache-Control soft residual) |
+| AB-PD-12 CSRF | AB-PD-12 suite | `tests/security/ab-pd-12-csrf-delegation.test.ts` | **passed** (P2-028; local cookie-less Bearer; not OIDC) |
+| T24–T29 resilience / WAN / staff JWT | T24–T29 suite | `tests/acceptance/parent-enhanced/t24-t29-resilience.test.ts` | **passed** (P2-028 simulated) |
 | T30 clock / presentation expiry | T19/T30 | expired presentation validate | passed (partial) |
 
 ## Seed / auth oracles used
@@ -58,4 +59,4 @@ Statuses match:
 ## G1 / M2 status
 
 **G1 not complete.** **M2 Enhanced not claimed complete.**  
-Remaining: T24–T29 resilience, browser Live journeys (parent-web / delegate-web / Teacher Enhanced), Postgres concurrency, physical hardware, SEC-014 residual rate-limit / AB-PD-11/12.
+Remaining: Postgres concurrency, physical hardware, OIDC/networked auth, SEC-004; Turbopack-dev Cache-Control soft residual vs next.config `no-store` (AB-PD-11). T24–T29 + AB-PD-11/12 executed P2-028 simulated.
