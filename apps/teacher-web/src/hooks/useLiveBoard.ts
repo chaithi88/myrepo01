@@ -1,6 +1,8 @@
 /**
  * Classroom / pickup live board: prefer SSE …/events, fall back to snapshot poll.
  * Freshness (data age / disconnect) is separate from VERSION_CONFLICT.
+ * Session/actor changes clear the board before the next snapshot (no stale union).
+ * Classroom assignment filtering is applied by the classroom page on this list.
  */
 'use client';
 
@@ -189,9 +191,18 @@ export function useLiveBoard(opts: UseLiveBoardOptions): UseLiveBoardResult {
     }
   }, [actor, sessionId, online, applySnapshot, recomputeStale]);
 
+  // Drop the previous session/actor board immediately so a reconnect or
+  // session switch cannot paint stale rows while the next snapshot is in flight.
   useEffect(() => {
+    setDismissals([]);
+    setVisits([]);
+    setGeneratedAt(null);
+    generatedAtRef.current = null;
+    setEtag(null);
+    etagRef.current = null;
+    setLoading(Boolean(actor && sessionId));
     void refresh();
-  }, [refresh]);
+  }, [refresh, actor, sessionId]);
 
   useEffect(() => {
     const id = window.setInterval(() => recomputeStale(), FRESHNESS_TICK_MS);

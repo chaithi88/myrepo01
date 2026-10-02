@@ -22,6 +22,12 @@ const ROSTER: Record<string, { displayName: string; classroomId: string; grade: 
     classroomId: 'room-101',
     grade: '3',
   },
+  /** Seed mirror — student.classroom_id room-101 (API does not return it). */
+  [SYNTHETIC_IDS.studentRiley]: {
+    displayName: 'Riley Quinn (synthetic)',
+    classroomId: 'room-101',
+    grade: '3',
+  },
 };
 
 export function studentDisplay(studentId: string): {
@@ -38,4 +44,9 @@ export function studentDisplay(studentId: string): {
     grade: '—',
     synthetic: true,
   };
+}
+
+/** Classroom from the local seed mirror, or null when the student is unknown. */
+export function rosterClassroomId(studentId: string): string | null {
+  return ROSTER[studentId]?.classroomId ?? null;
 }
