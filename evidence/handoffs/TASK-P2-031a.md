@@ -2,7 +2,7 @@
 
 Task ID and requirement IDs: **TASK-P2-031a** / RG-016 Exceptions and Admin first-slice contracts (specs/03, 04, 07, 18; PRD-004; ROLE_PERMISSIONS).
 Author and reviewer: RG Architect (author); RG Coordinator (integrator review)
-Repository branch and commit: `task/P2-031a-exceptions-contracts` — input tip `ee61294` (P2-031 RCC slice). Delivery commit recorded below after commit.
+Repository branch and commit: `task/P2-031a-exceptions-contracts` — input tip `ee61294` (P2-031 RCC slice). Contract commit `f8a0f91`. Not pushed.
 Specification and contract revisions read: specs/03, 04, 07, 18; docs/security/ROLE_PERMISSIONS.md; docs/security/access-matrix.csv; docs/design/screens/rcc-exceptions.md; apps/rcc/src/lib/exceptions.ts, auditTrail.ts, rccRoles.ts; apps/rcc/src/api/client.ts + types.ts; services/cloud-api/src/auth/roles.ts; services/cloud-api/src/db/seed.ts; packages/contracts/openapi/openapi.yaml.
 
 ## What is implemented
