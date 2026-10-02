@@ -1,26 +1,29 @@
 # Engineering handoff
 
-Task ID and requirement IDs: **TASK-P2-029b** — Parent pickup-plan cancellation UI (PRD-007). Status: **PREP ONLY / BLOCKED ON API**.
+Task ID and requirement IDs: **TASK-P2-029b** — Parent pickup-plan cancellation UI (PRD-007). Status: **PREP ONLY / BLOCKED ON API** (Backend P2-029a not integrated).
 Author and reviewer: RG Parent (prep); reviewer: RG Coordinator. Do not integrate as a feature.
 Repository branch and commit: `task/P2-029b-parent-cancel`
-- Parent tip (base): `ebbb905497bb7b999e48c29e9118dbf3bf5e075f` — Board: start P2-028 local completion wave (includes P2-025/026 and the P2-027c close; newer than `5e52e81` / `22b8b70`)
-- This commit: docs-only prep. No parent-web behavior change.
+- Rebased onto main tip: `7696261be65e17c909baec7a007f82456ebd86a2` — Merge commit `43452f8` (includes P2-029 semantics `cdf8ea12771e40895307c351ac76071baf0ec6e9`)
+- Earlier prep base was `ebbb905` (before the OpenAPI cancel contract). That note is superseded by this rebase.
+- This update: docs only. No parent-web behavior change. No cancel call.
 Worktree (local only, no push): `/workspace/rideguard-wt-parent-p2029b`
-Specification read: Coordinator assignment P2-029b; `docs/delivery/tasks.csv` and `evidence/status/WAVE_P2-028_PLAN.md` on the base tip; Design P2-020b `docs/design/screens/parent-pickup-plan-view.md` (V6) and `parent-pickup-plan-change.md`; OpenAPI pickup-plan paths; `services/cloud-api` pickup-plan routes. Architect worktree `/workspace/rideguard-wt-architect` is still `task/P2-029-cancel-semantics` at `22b8b70` with **no commits and no uncommitted semantics**.
+Specification read: OpenAPI on `7696261` (`cancelPickupPlanChangeRequest`); `services/cloud-api` routes (no cancel handler); Design P2-020b view V6 (display only).
 
 ## Decision
 
-**PREP ONLY / BLOCKED ON API. Not READY TO INTEGRATE.**
+**PREP ONLY / BLOCKED ON BACKEND P2-029a INTEGRATE. Not READY TO INTEGRATE.**
+
+The OpenAPI cancel **contract is present on main `7696261`**. The cloud-api **route is not implemented**. Parent still does **not** call it.
 
 Cancel is **not wired**. No Cancel control was added. No client method, no fake endpoint, no success toast.
 
-| Gate | Result on base `ebbb905` |
-|------|--------------------------|
-| Architect P2-029 semantics posted | **No.** Board row is `assigned`. Architect branch has no handoff, ADR, or contract delta. |
-| Backend P2-029a cancel route on main | **No.** Board row is `blocked_on_P2-029`. |
-| Parent UI calling a real cancel API | **No.** Withheld on purpose. |
+| Gate | Result on `7696261` |
+|------|---------------------|
+| Architect P2-029 semantics | **Yes, contract only.** `cdf8ea1` on this tip. `POST /pickup-plan-change-requests/{changeRequestId}/cancel` (`cancelPickupPlanChangeRequest`). OpenAPI text says **not implemented in cloud-api yet**. |
+| Backend P2-029a route on main | **No.** No handler in `services/cloud-api`. Still blocked on Backend integrate. |
+| Parent UI calling cancel | **No.** Withheld on purpose. Contract presence is not an implemented route. |
 
-Design P2-020b already says a guardian may cancel an open request “when policy allows” (view state V6; change-matrix action “Cancel request”). That is not the P2-029 contract. It does not name the route, which dispositions are cancellable, idempotency, conflict codes, or the audit event. Treating it as permission to ship a button would look like cancel works.
+Contract (do not call until P2-029a is on main): guardian may cancel **own** `pending_school_review` only (`request_plan_change`); `applied` / `approved` / `rejected` / already `cancelled` → 409 `ALREADY_DECIDED`; required `expectedVersion` + `Idempotency-Key`; cancel does not change the live plan; original `reason` kept, text stored as `cancelReason`. Staff `decide` stays `approve|reject` and loses a race to cancel with 409.
 
 ## What exists today (integration points — unchanged)
 
@@ -54,12 +57,12 @@ Cloud-api (`services/cloud-api/src/routes/register.ts`, `services/pickupPlanServ
 
 Create path (for later contrast, not a cancel substitute): within-cutoff `car`/`walker` + `request_plan_change` applies immediately; `bus` or past cutoff → `pending_school_review`. Errors surface as `GuardianApiError` message text (no token echo).
 
-## Waiting for (do not invent)
+## Waiting for
 
-1. **P2-029** Architect semantics on main: guardian vs school scope, which dispositions may move to `cancelled`, idempotency and concurrency, audit event, Parent vs staff read model.
-2. **P2-029a** Backend route and contract on **main** (not a worktree-only stub): path, method, request/response, error codes. None of those exist yet, so this note does not name a path.
+1. **P2-029 semantics** — done on this tip as OpenAPI only (`7696261` / `cdf8ea1`). Not a running route.
+2. **P2-029a** Backend implementation of `POST /v1/pickup-plan-change-requests/:changeRequestId/cancel` **integrated on main**. Until that handler exists, parent-web must not call the path.
 
-When both are on main, wire only that contract:
+When the route is on main, wire only that contract:
 
 - Add an optional `GuardianTodayApi` method and `CloudGuardianApi` call. Send `Idempotency-Key` like `createPlanChangeRequest`.
 - Put the control on the open history row in `PickupPlanPanel` (not a global fake success). Enable only for dispositions the contract allows. On success, reload `listPlanChangeRequests` and the current plan so history and the authoritative method match the server (including a stale/conflict outcome).
@@ -70,7 +73,7 @@ Until then: **do not** add a Cancel button, even disabled, and **do not** call d
 
 ## Verification
 
-Docs-only. No parent-web, cloud-api, or OpenAPI diff. No tests run (no behavior change).
+Rebased onto `7696261`. Diff vs that tip is this handoff only (no `apps/parent-web`, `services/cloud-api`, or OpenAPI edits on this branch). No cancel client call. No tests run (no behavior change).
 
 ## Out of scope
 
@@ -78,4 +81,4 @@ OIDC, G1 re-claim, store builds, parent-mobile port, staff decide UI.
 
 ## Coordinator
 
-**Do not ping to integrate.** Cancel is not callable. Re-open P2-029b after P2-029a is on main.
+**Do not ping to integrate.** Contract is on `7696261`; the route is not. Re-open P2-029b after Backend P2-029a is integrated on main.
