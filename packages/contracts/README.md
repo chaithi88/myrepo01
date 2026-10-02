@@ -16,10 +16,12 @@ Expanded from `docs/source-package/contracts/` during M0; Parent/guardian surfac
 | `events/invitation-created.payload.schema.json` | Parent payload (P2 draft) |
 | `events/staging-requested.payload.schema.json` | Concrete payload (M0) |
 | `events/pickup-plan-change-cancelled.payload.schema.json` | Parent payload (P2-029; pending change cancel) |
+| `events/exception-created.payload.schema.json` | Exception payload (P2-031a; case opened) |
+| `events/exception-resolved.payload.schema.json` | Exception payload (P2-031a; exception_operator resolve) |
 | `events/visit-created.payload.schema.json` | Concrete payload (M0) |
 | `commands/observation.schema.json` | Envelope/command schema |
 | `commands/signal-command.schema.json` | Envelope/command schema |
-| `openapi/openapi.yaml` | `/v1` + Parent Today / relationships / invitations / delegations + pickup-plan change decide/cancel (P2-029) + Enhanced reserve/commit (P2-004 additive) |
+| `openapi/openapi.yaml` | `/v1` + Parent surfaces + pickup-plan cancel (P2-029) + Exceptions/audit/memberships (P2-031a) + Enhanced reserve/commit (P2-004 additive) |
 | `fixtures/events/*` | Synthetic fixtures for schema validation |
 | `scripts/validate-schemas.mjs` | Offline ajv (draft 2020-12) validation — no network |
 
@@ -52,3 +54,13 @@ After approve, `guardian.linked` remains the relationship-active signal.
 Cancel is **pending review only** (`pending_school_review` → `cancelled`). It does not revert an applied or approved live plan. See `docs/architecture/PICKUP_PLAN_CHANGE_SEMANTICS.md`.
 
 `POST /v1/pickup-plan-change-requests/{id}/cancel` requires `expectedVersion` and `Idempotency-Key`. Guardian (own request + `request_plan_change`) or `school_admin`. `rcc_operator` may read the school queue (`GET /v1/pickup-plan-change-requests`) but cannot cancel. Event type: `pickup-plan-change.cancelled`.
+
+## Exceptions / Admin (P2-031a)
+
+School-scoped ExceptionCase routes are specified in `docs/architecture/EXCEPTIONS_CONTRACTS.md`.
+
+- `GET/POST /v1/exceptions`, `GET /v1/exceptions/{id}`, `POST /v1/exceptions/{id}/resolve`
+- `GET /v1/audit-events`
+- `POST /v1/memberships` (`school_admin` only)
+
+Resolve is **`exception_operator` only**. `rcc_operator` may list and create cases but cannot resolve or assign roles. Events: `exception.created`, `exception.resolved`. No bay fields. Resolve does not write signal state.

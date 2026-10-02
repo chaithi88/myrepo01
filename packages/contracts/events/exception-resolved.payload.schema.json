@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ExceptionResolved payload",
+  "description": "exception_operator resolved a typed case with a specs/07 resolution. Does not grant guardian authority, erase history, confirm physical handoff, authorize exit, mark collected, or write signal state. No bay fields (PRD-004).",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "exceptionId": { "type": "string", "minLength": 1 },
+    "schoolId": { "type": "string", "minLength": 1 },
+    "tenantId": { "type": "string", "minLength": 1 },
+    "sessionId": { "type": "string", "format": "uuid" },
+    "type": { "type": "string", "minLength": 1 },
+    "resolution": {
+      "type": "string",
+      "enum": [
+        "correct_misread_plate",
+        "disassociate_false_observation",
+        "retain_missing_student",
+        "reschedule_pickup_method",
+        "reject_invalid_delegation",
+        "reconcile_duplicate_visit"
+      ]
+    },
+    "reason": { "type": "string", "minLength": 1 },
+    "actorId": { "type": "string", "format": "uuid" },
+    "actorRole": { "type": "string", "const": "exception_operator" },
+    "beforeStatus": {
+      "type": "string",
+      "enum": ["open", "in_progress", "pending_secondary", "deferred"]
+    },
+    "afterStatus": { "type": "string", "const": "resolved" },
+    "auditId": { "type": "string", "minLength": 1 },
+    "expectedVersion": { "type": "integer", "minimum": 1 },
+    "version": { "type": "integer", "minimum": 2 },
+    "resolvedAt": { "type": "string", "format": "date-time" },
+    "grantsGuardianAuthority": { "type": "boolean", "const": false },
+    "writesSignalState": { "type": "boolean", "const": false }
+  },
+  "required": [
+    "exceptionId",
+    "schoolId",
+    "tenantId",
+    "sessionId",
+    "type",
+    "resolution",
+    "reason",
+    "actorId",
+    "actorRole",
+    "beforeStatus",
+    "afterStatus",
+    "auditId",
+    "expectedVersion",
+    "version",
+    "resolvedAt",
+    "grantsGuardianAuthority",
+    "writesSignalState"
+  ]
+}

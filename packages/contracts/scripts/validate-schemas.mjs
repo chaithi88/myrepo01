@@ -82,6 +82,8 @@ const fixtureMap = {
   'delegation-created.event.json': 'delegation-created.payload.schema.json',
   'delegation-revoked.event.json': 'delegation-revoked.payload.schema.json',
   'pickup-plan-change-cancelled.event.json': 'pickup-plan-change-cancelled.payload.schema.json',
+  'exception-created.event.json': 'exception-created.payload.schema.json',
+  'exception-resolved.event.json': 'exception-resolved.payload.schema.json',
 };
 
 if (!existsSync(fixturesDir)) {
