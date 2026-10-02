@@ -2,7 +2,7 @@
 
 Task ID and requirement IDs: **TASK-P2-031** (RG Design — RCC Exceptions + Admin routine UX design support for **RG-016**); specs 07 (Exceptions + Admin workspaces), 03 (exception types + session close dispositions), 01 (PRD-006/009/010; mode pinning; roles), 05 (offline / no stale release replay), 18 (exception operator + configuration knobs), 04/12 (PolicyRevision / audit). Builds on W1-002 screen states, W1-013 components, `rcc-live.md` vocabulary. Docs-first; **does not block RCC** on polish; **no** `apps/rcc` edits.
 Author and reviewer: RG Design (author); RG Coordinator (integrator review); consumers **RG RCC** (when RG-016 assigned), RG Architect (contracts)
-Repository branch and commit: `task/P2-031-design-exceptions` (worktree `/workspace/rideguard-wt-design-p2031`; tip `84489dc` / content `cb8a0de`; no remote / D02). Base: main @ `22b8b70`. Content hash (5 design docs, excl. handoff tip stamp): `a60e07c94abcf1dd313357a68d6f79bdd585f29793d90c7a7e90bffa4adcfb10`
+Repository branch and commit: `task/P2-031-design-exceptions` (worktree `/workspace/rideguard-wt-design-p2031`; tip `548b026` / content `82fe64f`; no remote / D02). Base: main @ `ebbb905` (rebased). Content hash (5 design docs, excl. handoff tip stamp): `a60e07c94abcf1dd313357a68d6f79bdd585f29793d90c7a7e90bffa4adcfb10`
 Specification and contract revisions read: docs/source-package specs 01, 03, 04, 05, 07, 12, 18; docs/design/screens/rcc-live.md; docs/design/components/rcc-kpi-cards.md, status-chips.md; docs/delivery/tasks.csv RG-016 row (not edited); OPEN_DECISIONS **D07** referenced unresolved — not claimed solved; D03 theme accepted (official raster logo)
 
 What is implemented (docs-first):
