@@ -145,3 +145,14 @@ Keep `SIGNAL_ACTUATION_ENABLED=false`. Restart hydrate reloads the journal only 
 ## Secondary path (not required on this box)
 
 `infra/docker-compose.yml` remains optional when Docker appears. Primary box path is embedded-postgres TCP.
+
+
+## 8. Full local demo stack (TASK-P2-032)
+
+See **`infra/LOCAL_DEMO.md`** for URLs, preserve-data startup, health curls, and the verified shutdown recipe. Short rules:
+
+- `npm run migrate` skips `database/schema.sql` when relations already exist, then applies additive migrations (including `0008`).
+- Do not `seed --force` when the sticky synthetic tenant is present.
+- Edge uses `EDGE_DATA_DIR` only (not `EDGE_DATABASE_URL`).
+- Optional UI: RCC `127.0.0.1:5173`, TeacherView `127.0.0.1:3002`.
+- No public tunnel.
