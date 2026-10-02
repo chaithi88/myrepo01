@@ -105,6 +105,19 @@ export async function seedSyntheticFixture(db: DbClient): Promise<boolean> {
         roleVal(['classroom_staff']),
       ],
     );
+    // Existing authorized-assignment rule (specs/08, specs/18): Oak classroom staff
+    // is assigned only to room-101, matching seeded Oak student.classroom_id.
+    // No second classroom — switch/union is not granted by this seed.
+    await db.run(
+      `INSERT INTO staff_classroom_assignment (id, tenant_id, school_id, user_id, classroom_id) VALUES (?, ?, ?, ?, ?)`,
+      [
+        'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbb101',
+        IDS.tenant,
+        IDS.schoolOak,
+        IDS.userOakTeacher,
+        'room-101',
+      ],
+    );
     await db.run(
       `INSERT INTO membership (id, tenant_id, school_id, user_id, ${rolesCol}) VALUES (?, ?, ?, ?, ?)`,
       ['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa3', IDS.tenant, IDS.schoolPine, IDS.userPineRcc, roleVal(['rcc_operator', 'pickup_staff'])],

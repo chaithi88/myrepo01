@@ -43,6 +43,17 @@ CREATE TABLE IF NOT EXISTS membership (
   UNIQUE (school_id, user_id)
 );
 
+-- Staff ↔ classroom for assigned students (specs/08, specs/18). No broader-role grant.
+CREATE TABLE IF NOT EXISTS staff_classroom_assignment (
+  id            TEXT PRIMARY KEY,
+  tenant_id     TEXT NOT NULL REFERENCES tenant(id),
+  school_id     TEXT NOT NULL REFERENCES school(id),
+  user_id       TEXT NOT NULL REFERENCES app_user(id),
+  classroom_id  TEXT NOT NULL,
+  created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  UNIQUE (school_id, user_id, classroom_id)
+);
+
 CREATE TABLE IF NOT EXISTS student (
   id            TEXT PRIMARY KEY,
   tenant_id     TEXT NOT NULL REFERENCES tenant(id),

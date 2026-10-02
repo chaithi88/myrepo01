@@ -37,6 +37,7 @@ import * as batches from '../services/batchService.js';
 import * as verifications from '../services/verificationService.js';
 import * as snapshots from '../services/snapshotService.js';
 import { openSessionEventStream } from '../services/sessionEventsService.js';
+import { listClassroomAssignments } from '../services/classroomAssignmentService.js';
 import * as guardians from '../services/guardianService.js';
 import * as pickupPlans from '../services/pickupPlanService.js';
 import * as delegations from '../services/delegationService.js';
@@ -71,10 +72,16 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
 
   app.get('/v1/me', async (req) => {
     const actor = await resolveActor(db, req);
+    const classroomAssignments = await listClassroomAssignments(db, actor);
     return {
       actorId: actor.actorId,
       displayName: actor.displayName,
-      memberships: [{ schoolId: actor.schoolId, roles: actor.roles, tenantId: actor.tenantId }],
+      memberships: [{
+        schoolId: actor.schoolId,
+        roles: actor.roles,
+        tenantId: actor.tenantId,
+        classroomAssignments,
+      }],
     };
   });
 
@@ -487,12 +494,19 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     return body;
   });
 
-  app.get<{ Querystring: { sessionId: string } }>('/v1/dismissals', async (req) => {
+  app.get<{ Querystring: { sessionId: string; classroomId?: string } }>('/v1/dismissals', async (req) => {
     const actor = await resolveActor(db, req);
     if (!req.query.sessionId) {
       throw new ApiError(400, 'SESSION_REQUIRED', 'sessionId query param required');
     }
-    return { dismissals: await dismissals.listDismissals(db, actor, req.query.sessionId) };
+    return {
+      dismissals: await dismissals.listDismissals(
+        db,
+        actor,
+        req.query.sessionId,
+        req.query.classroomId,
+      ),
+    };
   });
 
   app.post<{
@@ -725,7 +739,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
    */
   app.get<{
     Params: { sessionId: string };
-    Querystring: { heartbeatMs?: string; pollMs?: string; maxDurationMs?: string };
+    Querystring: { heartbeatMs?: string; pollMs?: string; maxDurationMs?: string; classroomId?: string };
   }>('/v1/sessions/:sessionId/events', async (req, reply) => {
     const actor = await resolveActor(db, req);
     requireRole(actor, LIVE_SESSION_READ_ROLES);
@@ -741,11 +755,14 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
 
   app.get<{
     Params: { sessionId: string };
+    Querystring: { classroomId?: string };
     Headers: { 'if-none-match'?: string };
   }>('/v1/sessions/:sessionId/snapshot', async (req, reply) => {
     const actor = await resolveActor(db, req);
     requireRole(actor, LIVE_SESSION_READ_ROLES);
-    const snap = await snapshots.getSessionSnapshot(db, actor, req.params.sessionId);
+    const snap = await snapshots.getSessionSnapshot(db, actor, req.params.sessionId, {
+      classroomId: req.query.classroomId,
+    });
     const inm = req.headers['if-none-match'];
     if (inm && inm === snap.etag) {
       return reply.status(304).header('etag', snap.etag).send();
