@@ -2,7 +2,7 @@
 
 Task ID and requirement IDs: **TASK-P2-031c** — bind RCC Exceptions/Admin to the P2-031b routes. **RG-016 is not complete.**
 Author and reviewer: RG RCC (implementer); reviewer: RG Coordinator
-Repository branch and commit: `task/P2-031c-rcc-bind-api` — base `1c0ab35edd0a2a9f6ed6ccd1204a9bdf3e1fe99a`. Implementation SHA stamped in the tip commit.
+Repository branch and commit: `task/P2-031c-rcc-bind-api` — base `1c0ab35edd0a2a9f6ed6ccd1204a9bdf3e1fe99a`. Implementation `2ca50fb07cdea49361528f0d5ae41053cc861de7`.
 Specification and contract revisions read: OpenAPI `/exceptions`, `/exceptions/{exceptionId}`, `/exceptions/{exceptionId}/resolve`, `/audit-events`, `/memberships` on tip `1c0ab35`; `services/cloud-api` route table and `exceptionsService` (read only, not edited); `docs/design/screens/rcc-exceptions.md`; `docs/design/screens/rcc-admin.md`.
 
 ## What is implemented
@@ -71,3 +71,4 @@ None. Roles follow the assignment: read/create/audit for `exception_operator` | 
 **simulated** — local RCC client and unit tests. Not field-tested. Not a :4000 demo.
 
 ## Tip stamp
+Implementation `2ca50fb07cdea49361528f0d5ae41053cc861de7`. This stamp commit records that SHA. RG-016 is not complete. No :4000 smoke.
