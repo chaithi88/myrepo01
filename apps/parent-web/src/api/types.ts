@@ -289,6 +289,8 @@ export interface PickupPlanChangeRequestDto {
   disposition: PlanChangeDisposition | string;
   cutoffClass: PlanCutoffClass;
   reason: string | null;
+  /** Set only on cancel. Does not replace `reason`. */
+  cancelReason?: string | null;
   decidedByUserId: string | null;
   decidedAt: string | null;
   version: number;
@@ -303,6 +305,18 @@ export interface CreatePlanChangeInput {
 
 export interface CreatePlanChangeResult {
   changeRequest: PickupPlanChangeRequestDto;
+  plan: PickupPlanDto | null;
+  policyNote: string;
+}
+
+export interface CancelPlanChangeInput {
+  expectedVersion: number;
+  reason?: string;
+}
+
+export interface CancelPlanChangeResult {
+  changeRequest: PickupPlanChangeRequestDto;
+  /** Server's current live plan. Unchanged when a pending request is cancelled. */
   plan: PickupPlanDto | null;
   policyNote: string;
 }
@@ -353,5 +367,11 @@ export interface GuardianTodayApi {
     input: CreatePlanChangeInput,
     opts?: { signal?: AbortSignal; idempotencyKey?: string },
   ): Promise<CreatePlanChangeResult>;
+  /** Own pending_school_review only. Does not mutate the live plan locally. */
+  cancelPlanChangeRequest?(
+    changeRequestId: string,
+    input: CancelPlanChangeInput,
+    opts?: { signal?: AbortSignal; idempotencyKey?: string },
+  ): Promise<CancelPlanChangeResult>;
 }
 
