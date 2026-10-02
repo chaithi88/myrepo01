@@ -816,7 +816,11 @@ paths:
       operationId: decidePickupPlanChangeRequest
       summary: School admin approve/reject pending plan change
       description: |
-        **P2-020a additive**. Approving applies to_method to pickup_plan.
+        **P2-020a additive; P2-029 concurrency**. Approving applies to_method
+        to pickup_plan. Only from `pending_school_review`. Requires
+        `expectedVersion`. Loses to a concurrent cancel with 409
+        `ALREADY_DECIDED` and must not apply the method. school_admin only
+        (not guardian, not rcc_operator).
       tags: [Parent, Planning]
       parameters:
         - $ref: '#/components/parameters/SchoolIdHeader'
@@ -842,6 +846,132 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
+          description: |
+            Stale `expectedVersion` (`STALE_VERSION`) or request no longer
+            `pending_school_review` (`ALREADY_DECIDED` — includes cancelled,
+            approved, rejected, or already applied). First writer wins.
+  /pickup-plan-change-requests/{changeRequestId}/cancel:
+    post:
+      operationId: cancelPickupPlanChangeRequest
+      summary: Cancel a pending pickup-plan change request
+      description: |
+        **P2-029 contract** (not implemented in cloud-api yet). Cancels a
+        **pending** `PickupPlanChangeRequest` only. Does **not** revert an
+        applied or school-approved live plan.
+
+        **Who**
+        - `guardian`: own request only, active relationship to that student,
+          permission `request_plan_change`. No sibling expansion, no cross-family,
+          no other guardian's request.
+        - `school_admin`: any pending request in `X-School-Id`.
+        - `rcc_operator`: **read** queue/history only — **cannot** cancel.
+
+        **Transitions** (disposition):
+        - `pending_school_review` → `cancelled` (this operation).
+        - `applied` | `approved` | `rejected` | `cancelled` → **409**
+          `ALREADY_DECIDED`. Live `pickup_plan.method` is unchanged when the
+          cancelled request was still pending (it was never applied).
+        - Undoing an already applied/approved method is a **new** change request
+          (cutoff + `request_plan_change`), not this cancel.
+
+        **Concurrency:** body `expectedVersion` is required. Compare-and-swap on
+        request version while disposition is `pending_school_review`. If school
+        `decide` commits first, cancel returns 409 and must not roll back the
+        plan. If cancel commits first, a later decide returns 409. Same
+        `Idempotency-Key` + same body replays 200.
+
+        **Cutoff:** withdrawing a pending review is allowed after cutoff.
+        Cancel never mutates the live plan and never bypasses cutoff.
+
+        **Audit:** preserve original `reason`; store cancel text in `cancelReason`.
+        Terminal actor/time in `decidedByUserId` / `decidedAt` (UTC). Emit
+        `pickup-plan-change.cancelled`. No bay fields (PRD-004).
+
+        Not carpool cancel (D08 / M3). Not delegation revoke or Enhanced QR revoke.
+      tags: [Parent, Planning]
+      parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
+        - name: changeRequestId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelPickupPlanChangeRequest'
+      responses:
+        '200':
+          description: |
+            Request disposition is `cancelled`. `plan` is the current live plan
+            (unchanged by this cancel when the request was pending).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CancelPickupPlanChangeResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+          description: |
+            `ROLE_DENIED` (including rcc_operator), `RELATIONSHIP_REQUIRED`,
+            `PERMISSION_DENIED` (missing request_plan_change), or
+            `NOT_REQUEST_OWNER` (guardian cancelling someone else's request).
+        '404':
+          description: |
+            Unknown id, or id not in `X-School-Id` (do not leak cross-school existence).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '409':
+          $ref: '#/components/responses/Conflict'
+          description: |
+            `STALE_VERSION` (expectedVersion mismatch) or `ALREADY_DECIDED`
+            (applied, approved, rejected, or already cancelled). Message includes
+            current disposition and version. Idempotency key reuse with a different
+            body is `IDEMPOTENCY_CONFLICT`.
+  /pickup-plan-change-requests:
+    get:
+      operationId: listSchoolPickupPlanChangeRequests
+      summary: Staff list of pickup-plan change requests (school scope)
+      description: |
+        **P2-029 contract** (not implemented yet). `school_admin` and
+        `rcc_operator` read the school review queue and history, including
+        `cancelled`. Filter by school date, optional student, optional disposition.
+        Linked-child / school scope only — no sibling expansion, no cross-family
+        rows, no bay fields. Guardians use
+        `GET /pickup-plans/{studentId}/change-requests` (own requests only).
+      tags: [Parent, Planning]
+      parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
+        - name: schoolDate
+          in: query
+          required: false
+          schema: { type: string, format: date }
+        - name: studentId
+          in: query
+          required: false
+          schema: { type: string, format: uuid }
+        - name: disposition
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [applied, pending_school_review, approved, rejected, cancelled]
+      responses:
+        '200':
+          description: School-scoped change requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PickupPlanChangeRequestListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
 
   /delegations:
     get:
@@ -1310,8 +1440,24 @@ components:
           enum: [applied, pending_school_review, approved, rejected, cancelled]
         cutoffClass: { type: string, enum: [within-cutoff, cutoff-passed-school-review] }
         reason: { type: string, nullable: true }
-        decidedByUserId: { type: string, format: uuid, nullable: true }
-        decidedAt: { type: string, format: date-time, nullable: true }
+        decidedByUserId:
+          type: string
+          format: uuid
+          nullable: true
+          description: |
+            Terminal actor. School decider on approve/reject; cancelling actor
+            (guardian or school_admin) on cancel. Null while pending or while
+            disposition is applied (self-applied, no separate decider).
+        decidedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: UTC timestamp of the terminal transition (decide or cancel).
+        cancelReason:
+          type: string
+          nullable: true
+          description: |
+            Set only on cancel. Must not overwrite the original request `reason`.
         version: { type: integer }
         createdAt: { type: string, format: date-time }
     PickupPlanChangeRequestListResponse:
@@ -1319,6 +1465,9 @@ components:
       required: [schoolDate, changeRequests]
       properties:
         schoolDate: { type: string, format: date }
+        timezone:
+          type: string
+          description: IANA school timezone for display. Instants in items stay UTC.
         changeRequests:
           type: array
           items: { $ref: '#/components/schemas/PickupPlanChangeRequest' }
@@ -1344,10 +1493,36 @@ components:
     DecidePickupPlanChangeRequest:
       type: object
       additionalProperties: false
-      required: [decision]
+      required: [decision, expectedVersion]
+      description: |
+        P2-029: `expectedVersion` is required so decide races fairly with cancel.
+        Provisional cloud-api (P2-020a) did not yet enforce it — Backend must.
       properties:
         decision: { type: string, enum: [approve, reject] }
         reason: { type: string }
+        expectedVersion: { type: integer, minimum: 1 }
+    CancelPickupPlanChangeRequest:
+      type: object
+      additionalProperties: false
+      required: [expectedVersion]
+      description: |
+        PRD-004 forbids bayId, pickupBay, bayAssignment.
+      properties:
+        expectedVersion: { type: integer, minimum: 1 }
+        reason:
+          type: string
+          description: Cancel reason. Stored as cancelReason; does not replace request reason.
+    CancelPickupPlanChangeResponse:
+      type: object
+      additionalProperties: false
+      required: [changeRequest, policyNote]
+      properties:
+        changeRequest: { $ref: '#/components/schemas/PickupPlanChangeRequest' }
+        plan:
+          allOf: [{ $ref: '#/components/schemas/PickupPlan' }]
+          nullable: true
+          description: Current live plan after cancel. Unchanged when a pending request is cancelled.
+        policyNote: { type: string }
     DecidePickupPlanChangeResponse:
       type: object
       required: [changeRequest]

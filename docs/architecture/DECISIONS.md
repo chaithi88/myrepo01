@@ -99,7 +99,25 @@ Versions were selected at bootstrap against currently installed Node v20; NestJS
 | Options | (a) Next.js matching Teacher-web + specs/02 (b) Vite+React matching RCC (c) defer |
 | Decision | **Freeze parent-web on Next.js** (`apps/parent-web`; eventually `apps/delegate-web` as a Next route or sibling Next app) to match Teacher-web and specs/02. Reuse `@rideguard/ui` Kit tokens. Do **not** invent a competing design system. |
 | Auth for local demo | Reuse **synthetic Bearer `app_user.id`** labeled synthetic (SEC-003). Specs propose OIDC (ADR-006); production IdP is **not** configured — do not install a production IdP for the P2 demo. |
-| Backend policy (conflict recorded, not changed) | Specs propose **NestJS** for cloud/edge APIs; this workspace's `services/cloud-api` is **Fastify** (accepted local M1 pattern). **Do not change stack policy and do not fork a new parent backend.** Parent/guardian clients must consume the existing cloud-api `/v1` contracts. NestJS remains a proposed package default until an explicit future ADR supersedes Fastify for cloud-api. |
+| Backend policy (conflict recorded, not changed) | Specs propose **NestJS** for cloud/edge APIs; this workspace's `services/cloud-api` is **Fastify** (accepted local M1 pattern). **Do not change stack policy and do not fork a new parent backend.** Parent/guardian clients must consume the existing cloud-api `/v1` contracts. NestJS remains a proposed package default for future greenfield work. **ADR-011** accepts Fastify for `services/cloud-api` in this workspace (decision only; not a rewrite). |
 | Constraints | D02 local only; Standard/Enhanced only; no pickup-bay fields (PRD-004); no QR-consume claims until RG-011/SEC-002. |
 | Evidence | `docs/source-package/specs/02_Architecture_and_Stack.md`; `apps/teacher-web` (Next 16); `evidence/status/PARENT_ACTIVATION.md`; TASK-P2-000 contracts; Chandra chat confirmation 2026-09-17. |
-| Follow-up | OPEN_DECISIONS D08 parent-web stack marked accepted; RG Parent scaffolds on Next.js per P2-001. **Cross-ref (2026-09-25):** accepted stack decision ID is now **D16** (D08 retained for Guardian/carpool custody). |
+| Follow-up | OPEN_DECISIONS D08 parent-web stack marked accepted; RG Parent scaffolds on Next.js per P2-001. **Cross-ref (2026-09-25):** accepted stack decision ID is now **D16** (D08 retained for Guardian/carpool custody). **Cross-ref (2026-10-02):** the NestJS-vs-Fastify conflict recorded above is closed for this workspace by **ADR-011** (Fastify accepted for `services/cloud-api`; not a Nest rewrite). |
+
+## ADR-011 — cloud-api stays Fastify (NestJS remains a package default)
+
+| Field | Value |
+|-------|-------|
+| Status | **accepted for this workspace** (TASK-P2-033). Decision only — not a rewrite. |
+| Date | 2026-10-02 |
+| Owner | RG Architect |
+| Reviewers | RG Coordinator (doc board), RG Backend (consumer; no stack change required) |
+| Problem | `docs/source-package/specs/02_Architecture_and_Stack.md` and ADR-002 propose **NestJS** for cloud/edge APIs. This workspace implemented `services/cloud-api` on **Fastify** (local M1 pattern, still the running API). ADR-010 recorded that conflict and told Parent not to fork a second backend, but it left Fastify "until an explicit future ADR." Teams were treating the gap as an open policy bug. |
+| Options | (a) Accept Fastify for `services/cloud-api` in this workspace and keep NestJS as the package default for a future greenfield ADR. (b) Rewrite cloud-api to NestJS now. (c) Run NestJS and Fastify side by side. |
+| Decision | **Accept Fastify** as the HTTP framework for `services/cloud-api` for this workspace. **Do not rewrite** cloud-api to NestJS. **Do not** add a second parent/staff backend. Clients (Parent, Teacher, RCC) keep calling the existing Fastify `/v1` contracts. |
+| NestJS | Remains the **proposed package default** for a future greenfield service ADR (exact majors still **L03 / proposed**). This ADR does **not** accept NestJS for cloud-api and does **not** retire the spec text. A later ADR would be required to introduce NestJS or to replace Fastify. |
+| Edge | `services/edge` may keep its existing local host (also Fastify in the W1 follow-on). This ADR does not redesign edge. |
+| Security | No new trust boundary. Synthetic bearer (SEC-003) and school scope are unchanged. No production IdP (ADR-006 still proposed). |
+| Evidence | `services/cloud-api` (Fastify); specs/02 NestJS proposal; ADR-002; ADR-010 backend-policy row; OPEN_DECISIONS L03 (majors still proposed). |
+| Follow-up | Coordinator may reconcile stale board/status lines that still say cloud-api is NestJS or "stack undecided." Do not treat this ADR as approval to migrate. |
+

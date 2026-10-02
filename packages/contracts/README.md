@@ -15,10 +15,11 @@ Expanded from `docs/source-package/contracts/` during M0; Parent/guardian surfac
 | `events/invitation-denied.payload.schema.json` | Parent payload (P2 draft; school deny) |
 | `events/invitation-created.payload.schema.json` | Parent payload (P2 draft) |
 | `events/staging-requested.payload.schema.json` | Concrete payload (M0) |
+| `events/pickup-plan-change-cancelled.payload.schema.json` | Parent payload (P2-029; pending change cancel) |
 | `events/visit-created.payload.schema.json` | Concrete payload (M0) |
 | `commands/observation.schema.json` | Envelope/command schema |
 | `commands/signal-command.schema.json` | Envelope/command schema |
-| `openapi/openapi.yaml` | `/v1` + Parent Today / relationships / invitations / delegations + Enhanced reserve/commit (P2-004 additive) |
+| `openapi/openapi.yaml` | `/v1` + Parent Today / relationships / invitations / delegations + pickup-plan change decide/cancel (P2-029) + Enhanced reserve/commit (P2-004 additive) |
 | `fixtures/events/*` | Synthetic fixtures for schema validation |
 | `scripts/validate-schemas.mjs` | Offline ajv (draft 2020-12) validation — no network |
 
@@ -45,3 +46,9 @@ Local auth label: OpenAPI bearer scheme is **synthetic** `app_user.id` (SEC-003)
 School-admin **approve** / **deny** are the authoritative invitation decisions (`POST /v1/invitations/{id}/approve|deny`).
 Event payloads use `invitation.approved` and `invitation.denied`. The earlier draft `invitation.accepted` (guardian-centric accept) was removed to match provisional Backend routes.
 After approve, `guardian.linked` remains the relationship-active signal.
+
+## Pickup-plan change cancel (P2-029)
+
+Cancel is **pending review only** (`pending_school_review` → `cancelled`). It does not revert an applied or approved live plan. See `docs/architecture/PICKUP_PLAN_CHANGE_SEMANTICS.md`.
+
+`POST /v1/pickup-plan-change-requests/{id}/cancel` requires `expectedVersion` and `Idempotency-Key`. Guardian (own request + `request_plan_change`) or `school_admin`. `rcc_operator` may read the school queue (`GET /v1/pickup-plan-change-requests`) but cannot cancel. Event type: `pickup-plan-change.cancelled`.
