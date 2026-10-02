@@ -24,6 +24,8 @@ Shared vocabulary with `@rideguard/ui` `SCREEN_STATES` / `screenState.*` (W1-002
 | [components/parent-alert-banner.md](./components/parent-alert-banner.md) | Parent alert banner (teal success + severities) |
 | [modes-and-roles.md](./modes-and-roles.md) | Standard vs Enhanced; roles ≠ modes |
 | [screens/rcc-live.md](./screens/rcc-live.md) | RCC Live workspace states |
+| [screens/rcc-exceptions.md](./screens/rcc-exceptions.md) | RCC Exceptions queue states (P2-031 / RG-016 design support) |
+| [screens/rcc-admin.md](./screens/rcc-admin.md) | RCC Admin configuration states (P2-031 / RG-016 design support) |
 | [screens/teacher-classroom-staging.md](./screens/teacher-classroom-staging.md) | Classroom staging board states |
 | [screens/handoff-confirmation.md](./screens/handoff-confirmation.md) | Pickup handoff confirmation states |
 | [screens/enhanced-verification.md](./screens/enhanced-verification.md) | Enhanced driver/delegation verification + authz chips |
@@ -59,15 +61,19 @@ From AGENTS.md / PRD:
 | Delegate QR outcomes (spec 09) | `expired`, `revoked`, `consumed`, `wrong-window`, `unavailable`, `already-in-progress` |
 | Parent domain (spec 09 / 03) — Today + P2-003 | `pending-school-approval`, cutoff → school-review (`within-cutoff` / `cutoff-passed-school-review`), SMS `queued`/`delivered`/`failed`, `revocation-pending`/`revocation-confirmed`, authz `proposed`/`pending_guardian_approval`/`pending_school_approval`/`active`/`revoked`/`expired`/`consumed`; empty-day / no-linked-children; vehicle/tag active·lost/replaced; lasting driver vs temporary delegate |
 | Parent lifecycle shorthand (P2-020b) | `pending` / `failed` / `expired` / `revoked` / `completed` — display map only; `completed` ≡ `consumed`; see `parent-delegation-lifecycle.md` |
+| RCC Exceptions (P2-031) | Shared six + `empty` / `conflict`; case `open` / `in_progress` / `pending_secondary` / `deferred`; action **Resolution commit pending** → committed\|failed; typed exceptions from spec 03; see `rcc-exceptions.md` |
+| RCC Admin (P2-031) | Shared six + `empty` / `conflict` / `live_locked`; activation **Activation commit pending**; future vs live mode rules; see `rcc-admin.md` |
 
 Label action-lifecycle `pending` as “Release commit pending” so it never collides with authz “Verification pending”. SMS delivery status is never acceptance or identity verification.
 
 ## Next design work
 
-0. **P2-020b shipped (docs):** pickup-plan view gap-fill, delegation lifecycle vocabulary, onboarding beyond demo selector — Parent implements against these; do not rewrite W1-005/P2-003 wholesale.
+0. **P2-031 shipped (docs):** RCC Exceptions + Admin routine UX matrices (`rcc-exceptions.md`, `rcc-admin.md`) for RG-016 design support — **do not block RCC** on polish; RCC implements when Coordinator assigns RG-016. Spec catalog is the ceiling — no invented Admin modules or guardian-grant resolutions.
 
-1. Additional shared primitives (buttons, form controls, dialogs, skeletons) once apps consume the W1-013 component specs.  
-2. Prefer official vector SVG logo when supplied — official **raster** is already at `packages/ui/assets/rideguard-kit-logo.png`; slide-crop `rideguard-kit-mark-from-slide.png` is superseded. Do not invent SVG.  
-3. Parent **create-delegation** wizard matrix shipped in `parent-create-delegation.md` (P2-003); keep Today summary chips aligned — do not rewrite W1-005 Today.
+1. **P2-020b shipped (docs):** pickup-plan view gap-fill, delegation lifecycle vocabulary, onboarding beyond demo selector — Parent implements against these; do not rewrite W1-005/P2-003 wholesale.
+
+2. Additional shared primitives (buttons, form controls, dialogs, skeletons) once apps consume the W1-013 component specs.  
+3. Prefer official vector SVG logo when supplied — official **raster** is already at `packages/ui/assets/rideguard-kit-logo.png`; slide-crop `rideguard-kit-mark-from-slide.png` is superseded. Do not invent SVG.  
+4. Parent **create-delegation** wizard matrix shipped in `parent-create-delegation.md` (P2-003); keep Today summary chips aligned — do not rewrite W1-005 Today.
 
 Prototypes directory is reserved under ownership (`design prototypes`) but **not required** for docs-first slices — requirements docs ship first.

@@ -1,6 +1,6 @@
 # Component — Status chips (shared)
 
-**Surfaces:** RCC Live, TeacherView (classroom + pickup), Enhanced verification, Delegate QR, ParentView Today  
+**Surfaces:** RCC Live, RCC Exceptions, RCC Admin, TeacherView (classroom + pickup), Enhanced verification, Delegate QR, ParentView Today  
 **Specs:** `07` / `08` / `09` / `10`; screen matrices under [docs/design/screens/](../screens/)  
 **Tokens:** `@rideguard/ui` `SCREEN_STATES`, `ACTION_LIFECYCLE`, `modeVisuals`, `screenStateVisuals`  
 **Data:** Synthetic / fictional only.
@@ -168,6 +168,38 @@ Staging chips are **separate** from Enhanced authz chips.
 
 **Acknowledge ≠ Ready ≠ Collected.** Collected is handoff (`action.physical`), not a classroom chip.
 
+
+### I. RCC Exceptions case status & severity (spec 07 / 03) — TASK-P2-031
+
+Docs: [rcc-exceptions.md](../screens/rcc-exceptions.md). Do not invent guardian-grant chips.
+
+| Key | Label | Token binding | Icon |
+|-----|-------|---------------|------|
+| `open` | Open | severity-warn / info | `alert-circle` |
+| `in_progress` | In progress | severity-info | `user` |
+| `pending_secondary` | Secondary review required | severity-warn / denied | `users` |
+| action `pending` | **Resolution commit pending** | `--rg-color-action-pending-*` | `clock` |
+| `committed` | Resolved · Committed | `--rg-color-action-committed-*` | `check-circle` |
+| `failed` | Resolution failed · Retry | `--rg-color-action-failed-*` | `x-circle` |
+| `deferred` | Deferred · Owned | `--rg-color-state-stale-*` | `pause` |
+| severity `low`/`medium`/`high`/`critical` | Low / Medium / High / Critical | map to info/warn/error tokens | `chevron-up` / `alert-triangle` |
+
+**Resolution commit pending** must never look identical to authz **Verification pending** or Live **Release commit pending**. Custody restriction cases show “Release blocked” + named owner — never raw restriction narrative on unauthorized roles.
+
+### J. RCC Admin activation (spec 07) — TASK-P2-031
+
+Docs: [rcc-admin.md](../screens/rcc-admin.md).
+
+| Key | Label | Token binding | Notes |
+|-----|-------|---------------|-------|
+| `draft` | Draft | severity-info / loading | Not activated. |
+| action `pending` | **Activation commit pending** | action-pending | Distinct copy from release/resolution pending. |
+| `committed` | Activated · revision … | action-committed | Show revision id in adjacent text. |
+| `failed` | Activation failed · Retry | action-failed | |
+| `live_locked` | Live session · locked | denied / stale | Pause + reconcile required; not a third mode. |
+
+Never auto-chip a silent Standard downgrade after Enhanced failure.
+
 ---
 
 ## States (chip as an object on a screen)
@@ -202,6 +234,7 @@ Chips inherit the parent screen’s six states. Additional rules:
 **Don’t**
 
 - Don’t invent chip keys (`approved-driver`, `bay-ready`, GPS-proves-identity, etc.).
+- Don’t invent Exceptions resolutions that grant guardian authority or Admin sections beyond the P2-031 catalog.
 - Don’t invent Parent shorthand enums in the API — map `pending`/`failed`/`completed` per family E2 / [parent-delegation-lifecycle.md](../screens/parent-delegation-lifecycle.md).
 - Don’t use color-only dots.
 - Don’t show Enhanced authz chips as required in Standard Mode.
@@ -213,6 +246,8 @@ Chips inherit the parent screen’s six states. Additional rules:
 Fictional — synthetic demo data.
 
 - RCC header: `Standard Mode` · `Connected · Live` · lane card `ACTIVE`
+- RCC Exceptions: `High` · `Missing student` · `In progress` · `Resolution commit pending`
+- RCC Admin: `Next session Enhanced Security Mode` · `Activation commit pending` · `Live session · locked`
 - Teacher card: `Staging requested` → `Acknowledged` → `Ready` ; Enhanced classroom: `Verification pending` (no Verify button)
 - Pickup: `Driver verified` · `Release commit pending` · `Physical handoff completed`
 - Parent Today: `Message delivered` on Jordan Quinn’s delegation; Riley Quinn `Guardian approval needed` — two chips, not one “all clear”
