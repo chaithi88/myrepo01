@@ -133,12 +133,16 @@ Parent UI (P2-020) integrated demo on **one identity**: Avery Quinn guardian + J
 | GET | `/v1/pickup-plans/:studentId` | `guardian` | Plan + cutoff context; relationship-gated |
 | GET | `/v1/pickup-plans/:studentId/change-requests` | `guardian` | Own change requests for date |
 | POST | `/v1/pickup-plans/:studentId/change-requests` | `guardian` (+ `request_plan_change`) | Idempotent; see policy below |
-| POST | `/v1/pickup-plan-change-requests/:id/decide` | `school_admin` | approve \| reject pending review |
+| POST | `/v1/pickup-plan-change-requests/:id/decide` | `school_admin` | approve \| reject pending review; `expectedVersion` required (P2-029) |
+| POST | `/v1/pickup-plan-change-requests/:id/cancel` | `guardian` (own + `request_plan_change`) or `school_admin` | `pending_school_review` → `cancelled`; does not change live plan |
+| GET | `/v1/pickup-plan-change-requests` | `school_admin`, `rcc_operator` | School queue and history, including `cancelled` |
 
 **Demo policy (documented):**
 - **Demo-safe apply:** `toMethod` ∈ {`car`,`walker`} + within cutoff (school-local `PICKUP_PLAN_CUTOFF_HHMM`, default `13:30`) → disposition `applied` (mutates `pickup_plan`).
 - **School review:** `bus` **or** past cutoff → `pending_school_review` (does **not** silently mutate live plan).
 - Never grants cross-school / unrelated students. Casey (restricted, no `request_plan_change`) → 403.
+
+**Cancel (P2-029, semantics doc is source of truth):** only `pending_school_review` → `cancelled`. `applied` / `approved` / `rejected` / `cancelled` → 409 `ALREADY_DECIDED`. Stale `expectedVersion` while still pending → 409 `STALE_VERSION`. First writer wins against decide. Original `reason` is kept; cancel text is `cancelReason`. Emits `pickup-plan-change.cancelled`. `rcc_operator` can read history but cannot cancel.
 
 OpenAPI additive under `/pickup-plans*` (Architect still owns wholesale evolution).
 

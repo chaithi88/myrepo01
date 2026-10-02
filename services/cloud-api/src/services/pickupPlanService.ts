@@ -1,11 +1,14 @@
 /**
  * Parent pickup-plan read + change-request (TASK-P2-020a).
+ * Cancel + decide CAS (TASK-P2-029a) follows
+ * docs/architecture/PICKUP_PLAN_CHANGE_SEMANTICS.md — do not invent transitions.
  * School-scoped, relationship-gated. Synthetic only. No bay fields.
  *
  * Demo policy (documented):
  * - Methods car|walker + request_plan_change + within cutoff → apply immediately.
  * - Method bus OR past cutoff (school-local 13:30 default) → pending_school_review
  *   (does not silently mutate the live plan).
+ * - Cancel: pending_school_review → cancelled only. Never mutates pickup_plan.
  * - Never grants cross-school / unrelated student access.
  */
 import { randomUUID } from 'node:crypto';
@@ -57,11 +60,23 @@ type ChangeRow = {
   disposition: string;
   cutoff_class: string;
   reason: string | null;
+  cancel_reason: string | null;
   decided_by_user_id: string | null;
   decided_at: string | null;
   version: number;
   created_at: string;
 };
+
+const DISPOSITIONS = new Set<ChangeDisposition>([
+  'applied',
+  'pending_school_review',
+  'approved',
+  'rejected',
+  'cancelled',
+]);
+
+const CANCEL_POLICY_NOTE =
+  'Pending change request was withdrawn. The live pickup method was not changed.';
 
 function toPlanDto(row: PlanRow) {
   return {
@@ -91,9 +106,33 @@ function toChangeDto(row: ChangeRow) {
     decidedByUserId:
       row.decided_by_user_id == null ? null : String(row.decided_by_user_id),
     decidedAt: row.decided_at == null ? null : String(row.decided_at),
+    cancelReason: row.cancel_reason == null ? null : String(row.cancel_reason),
     version: Number(row.version),
     createdAt: String(row.created_at),
   };
+}
+
+function requireExpectedVersion(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1) {
+    throw new ApiError(422, 'VALIDATION', 'expectedVersion is required (integer >= 1)');
+  }
+  return value;
+}
+
+function alreadyDecided(row: ChangeRow): ApiError {
+  return new ApiError(
+    409,
+    'ALREADY_DECIDED',
+    `Request disposition is ${row.disposition} at version ${row.version}`,
+  );
+}
+
+function staleVersion(row: ChangeRow, expectedVersion: number): ApiError {
+  return new ApiError(
+    409,
+    'STALE_VERSION',
+    `expectedVersion ${expectedVersion} does not match version ${row.version} (disposition ${row.disposition})`,
+  );
 }
 
 async function schoolTimezone(db: DbClient, schoolId: string): Promise<string> {
@@ -162,6 +201,116 @@ async function requirePlanChangePerm(
   if (!rel.permissions.includes('request_plan_change')) {
     throw new ApiError(403, 'PERMISSION_DENIED', 'Guardian lacks request_plan_change permission');
   }
+}
+
+async function loadChangeInSchool(
+  db: DbClient,
+  schoolId: string,
+  changeRequestId: string,
+): Promise<ChangeRow> {
+  const row = await db.get<ChangeRow>(
+    `SELECT * FROM pickup_plan_change_request WHERE id = ? AND school_id = ?`,
+    [changeRequestId, schoolId],
+  );
+  if (!row) throw new ApiError(404, 'NOT_FOUND', 'Change request not found');
+  return row;
+}
+
+async function loadPlan(
+  db: DbClient,
+  schoolId: string,
+  studentId: string,
+  planDate: string,
+): Promise<PlanRow | undefined> {
+  return db.get<PlanRow>(
+    `SELECT * FROM pickup_plan WHERE school_id = ? AND student_id = ? AND plan_date = ?`,
+    [schoolId, studentId, planDate],
+  );
+}
+
+function eventFromMethod(value: string | null): 'car' | 'bus' | 'walker' | null {
+  if (value == null) return null;
+  if (value === 'car' || value === 'bus' || value === 'walker') return value;
+  throw new ApiError(500, 'INTERNAL', 'Change request from_method is not a known pickup method');
+}
+
+function eventToMethod(value: string): 'car' | 'bus' | 'walker' {
+  if (value === 'car' || value === 'bus' || value === 'walker') return value;
+  throw new ApiError(500, 'INTERNAL', 'Change request to_method is not a known pickup method');
+}
+
+async function insertCancelledOutbox(
+  db: DbClient,
+  input: {
+    eventId: string;
+    row: ChangeRow;
+    actor: ActorContext;
+    actorRole: 'guardian' | 'school_admin';
+    schoolTimezone: string;
+    plan: PlanRow | undefined;
+    cancelReason: string | null;
+    cancelledAt: string;
+    expectedVersion: number;
+    version: number;
+  },
+): Promise<void> {
+  const payload = {
+    changeRequestId: String(input.row.id),
+    studentId: String(input.row.student_id),
+    schoolId: String(input.row.school_id),
+    tenantId: String(input.row.tenant_id),
+    planDate: String(input.row.plan_date).slice(0, 10),
+    schoolTimezone: input.schoolTimezone,
+    actorId: input.actor.actorId,
+    actorRole: input.actorRole,
+    requestedByUserId: String(input.row.requested_by_user_id),
+    fromMethod: eventFromMethod(input.row.from_method == null ? null : String(input.row.from_method)),
+    toMethod: eventToMethod(String(input.row.to_method)),
+    previousDisposition: 'pending_school_review' as const,
+    disposition: 'cancelled' as const,
+    planUnchanged: true as const,
+    planId: input.plan ? String(input.plan.id) : null,
+    planVersion: input.plan ? Number(input.plan.version) : null,
+    reason: input.row.reason == null ? null : String(input.row.reason),
+    cancelReason: input.cancelReason,
+    cancelledAt: input.cancelledAt,
+    expectedVersion: input.expectedVersion,
+    version: input.version,
+  };
+  const payloadJson = JSON.stringify(payload);
+  if (db.driver === 'sqljs') {
+    await db.run(
+      `INSERT INTO outbox_event
+        (id, event_id, tenant_id, school_id, aggregate_id, aggregate_version, event_type, payload_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        input.eventId,
+        input.eventId,
+        input.row.tenant_id,
+        input.row.school_id,
+        input.row.id,
+        input.version,
+        'pickup-plan-change.cancelled',
+        payloadJson,
+      ],
+    );
+    return;
+  }
+  await db.run(
+    `INSERT INTO outbox_event
+      (id, event_id, tenant_id, school_id, aggregate_id, aggregate_version, event_type, payload)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      input.eventId,
+      input.eventId,
+      input.row.tenant_id,
+      input.row.school_id,
+      input.row.id,
+      input.version,
+      'pickup-plan-change.cancelled',
+      payloadJson,
+    ],
+  );
 }
 
 export async function getPickupPlan(
@@ -252,7 +401,41 @@ export async function listChangeRequests(
      ORDER BY created_at DESC`,
     [actor.schoolId, studentId, date, actor.actorId],
   );
-  return { schoolDate: date, changeRequests: rows.map(toChangeDto) };
+  return { schoolDate: date, timezone: tz, changeRequests: rows.map(toChangeDto) };
+}
+
+export async function listSchoolChangeRequests(
+  db: DbClient,
+  actor: ActorContext,
+  query: { schoolDate?: string; studentId?: string; disposition?: string },
+) {
+  if (query.schoolDate !== undefined && query.schoolDate !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(query.schoolDate)) {
+    throw new ApiError(422, 'VALIDATION', 'schoolDate must be YYYY-MM-DD');
+  }
+  if (query.disposition !== undefined && query.disposition !== '' && !DISPOSITIONS.has(query.disposition as ChangeDisposition)) {
+    throw new ApiError(422, 'VALIDATION', 'disposition filter is not a known change-request disposition');
+  }
+  const tz = await schoolTimezone(db, actor.schoolId);
+  const date = query.schoolDate && /^\d{4}-\d{2}-\d{2}$/.test(query.schoolDate)
+    ? query.schoolDate
+    : resolveSchoolDate(tz, undefined);
+  const params: Array<string | null> = [actor.schoolId];
+  let sql = `SELECT * FROM pickup_plan_change_request WHERE school_id = ?`;
+  if (query.schoolDate && /^\d{4}-\d{2}-\d{2}$/.test(query.schoolDate)) {
+    sql += ` AND plan_date = ?`;
+    params.push(query.schoolDate);
+  }
+  if (query.studentId) {
+    sql += ` AND student_id = ?`;
+    params.push(query.studentId);
+  }
+  if (query.disposition) {
+    sql += ` AND disposition = ?`;
+    params.push(query.disposition);
+  }
+  sql += ` ORDER BY created_at DESC`;
+  const rows = await db.all<ChangeRow>(sql, params);
+  return { schoolDate: date, timezone: tz, changeRequests: rows.map(toChangeDto) };
 }
 
 export async function createChangeRequest(
@@ -351,10 +534,7 @@ export async function createChangeRequest(
   );
   if (!row) throw new ApiError(500, 'INTERNAL', 'Change request insert failed');
 
-  const planAfter = await db.get<PlanRow>(
-    `SELECT * FROM pickup_plan WHERE school_id = ? AND student_id = ? AND plan_date = ?`,
-    [actor.schoolId, studentId, date],
-  );
+  const planAfter = await loadPlan(db, actor.schoolId, studentId, date);
 
   return {
     changeRequest: toChangeDto(row),
@@ -366,70 +546,205 @@ export async function createChangeRequest(
   };
 }
 
-/** School admin decides a pending change request (approve applies method). */
+async function applyToMethod(db: DbClient, actor: ActorContext, row: ChangeRow): Promise<void> {
+  const existing = await loadPlan(db, actor.schoolId, String(row.student_id), String(row.plan_date));
+  if (existing) {
+    await db.run(`UPDATE pickup_plan SET method = ?, version = version + 1 WHERE id = ?`, [
+      row.to_method,
+      existing.id,
+    ]);
+    return;
+  }
+  await db.run(
+    `INSERT INTO pickup_plan (id, tenant_id, school_id, student_id, plan_date, method, version)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [
+      randomUUID(),
+      actor.tenantId,
+      actor.schoolId,
+      row.student_id,
+      row.plan_date,
+      row.to_method,
+      1,
+    ],
+  );
+}
+
+/** School admin decides a pending change request (approve applies method). P2-029 CAS. */
 export async function decideChangeRequest(
   db: DbClient,
   actor: ActorContext,
   changeRequestId: string,
-  body: { decision: 'approve' | 'reject'; reason?: string },
+  body: { decision: 'approve' | 'reject'; reason?: string; expectedVersion?: number },
 ) {
-  const row = await db.get<ChangeRow>(
-    `SELECT * FROM pickup_plan_change_request WHERE id = ? AND school_id = ?`,
-    [changeRequestId, actor.schoolId],
-  );
-  if (!row) throw new ApiError(404, 'NOT_FOUND', 'Change request not found');
-  if (String(row.disposition) !== 'pending_school_review') {
-    throw new ApiError(409, 'INVALID_STATE', `Request disposition is ${row.disposition}`);
+  const expectedVersion = requireExpectedVersion(body?.expectedVersion);
+  if (body?.decision !== 'approve' && body?.decision !== 'reject') {
+    throw new ApiError(422, 'VALIDATION', 'decision must be approve or reject');
   }
+  const decision = body.decision;
 
-  const nowIso = new Date().toISOString();
-  if (body.decision === 'approve') {
-    const existing = await db.get<PlanRow>(
-      `SELECT * FROM pickup_plan WHERE school_id = ? AND student_id = ? AND plan_date = ?`,
-      [actor.schoolId, row.student_id, row.plan_date],
+  return db.transaction(async () => {
+    const row = await loadChangeInSchool(db, actor.schoolId, changeRequestId);
+    if (String(row.disposition) !== 'pending_school_review') throw alreadyDecided(row);
+    if (Number(row.version) !== expectedVersion) throw staleVersion(row, expectedVersion);
+
+    const nowIso = new Date().toISOString();
+    const nextDisposition = decision === 'approve' ? 'approved' : 'rejected';
+    await db.run(
+      `UPDATE pickup_plan_change_request
+       SET disposition = ?, decided_by_user_id = ?, decided_at = ?,
+           reason = COALESCE(?, reason), version = version + 1
+       WHERE id = ? AND school_id = ? AND version = ? AND disposition = 'pending_school_review'`,
+      [
+        nextDisposition,
+        actor.actorId,
+        nowIso,
+        body.reason?.trim() || null,
+        changeRequestId,
+        actor.schoolId,
+        expectedVersion,
+      ],
     );
-    if (existing) {
-      await db.run(`UPDATE pickup_plan SET method = ?, version = version + 1 WHERE id = ?`, [
-        row.to_method,
-        existing.id,
-      ]);
-    } else {
-      await db.run(
-        `INSERT INTO pickup_plan (id, tenant_id, school_id, student_id, plan_date, method, version)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        [
-          randomUUID(),
-          actor.tenantId,
-          actor.schoolId,
-          row.student_id,
-          row.plan_date,
-          row.to_method,
-          1,
-        ],
-      );
+
+    const updated = await db.get<ChangeRow>(
+      `SELECT * FROM pickup_plan_change_request WHERE id = ? AND school_id = ?`,
+      [changeRequestId, actor.schoolId],
+    );
+    if (
+      !updated ||
+      String(updated.disposition) !== nextDisposition ||
+      Number(updated.version) !== expectedVersion + 1
+    ) {
+      const current = updated ?? row;
+      if (String(current.disposition) !== 'pending_school_review') throw alreadyDecided(current);
+      throw staleVersion(current, expectedVersion);
     }
-    await db.run(
-      `UPDATE pickup_plan_change_request
-       SET disposition = 'approved', decided_by_user_id = ?, decided_at = ?,
-           reason = COALESCE(?, reason), version = version + 1
-       WHERE id = ?`,
-      [actor.actorId, nowIso, body.reason?.trim() || null, changeRequestId],
-    );
-  } else {
-    await db.run(
-      `UPDATE pickup_plan_change_request
-       SET disposition = 'rejected', decided_by_user_id = ?, decided_at = ?,
-           reason = COALESCE(?, reason), version = version + 1
-       WHERE id = ?`,
-      [actor.actorId, nowIso, body.reason?.trim() || null, changeRequestId],
-    );
-  }
 
-  const updated = await db.get<ChangeRow>(
-    `SELECT * FROM pickup_plan_change_request WHERE id = ?`,
-    [changeRequestId],
-  );
-  if (!updated) throw new ApiError(500, 'INTERNAL', 'Change request update failed');
-  return { changeRequest: toChangeDto(updated) };
+    if (decision === 'approve') {
+      await applyToMethod(db, actor, row);
+    }
+    return { changeRequest: toChangeDto(updated) };
+  });
 }
 
+/**
+ * Cancel a pending change request. Does not mutate pickup_plan.
+ * Guardian: own request + active relationship + request_plan_change.
+ * school_admin: any pending request in the school.
+ */
+export async function cancelChangeRequest(
+  db: DbClient,
+  actor: ActorContext,
+  changeRequestId: string,
+  body: { expectedVersion?: number; reason?: string },
+) {
+  const expectedVersion = requireExpectedVersion(body?.expectedVersion);
+  const isAdmin = actor.roles.includes('school_admin');
+  const isGuardian = actor.roles.includes('guardian');
+  if (isAdmin === isGuardian) {
+    throw new ApiError(
+      403,
+      'ROLE_DENIED',
+      'Cancel requires exactly one of guardian or school_admin',
+    );
+  }
+  const actorRole: 'guardian' | 'school_admin' = isAdmin ? 'school_admin' : 'guardian';
+
+  return db.transaction(async () => {
+    const row = await loadChangeInSchool(db, actor.schoolId, changeRequestId);
+
+    if (actorRole === 'guardian') {
+      try {
+        await requirePlanChangePerm(db, actor, String(row.student_id));
+      } catch (err) {
+        if (err instanceof ApiError && err.code === 'RELATIONSHIP_DENIED') {
+          throw new ApiError(
+            403,
+            'RELATIONSHIP_REQUIRED',
+            'No active guardian-student relationship',
+          );
+        }
+        throw err;
+      }
+      if (String(row.requested_by_user_id) !== actor.actorId) {
+        throw new ApiError(
+          403,
+          'NOT_REQUEST_OWNER',
+          'Guardian can cancel only their own change request',
+        );
+      }
+    }
+
+    if (String(row.disposition) !== 'pending_school_review') throw alreadyDecided(row);
+    if (Number(row.version) !== expectedVersion) throw staleVersion(row, expectedVersion);
+
+    const planBefore = await loadPlan(
+      db,
+      actor.schoolId,
+      String(row.student_id),
+      String(row.plan_date),
+    );
+    const planVersionBefore = planBefore ? Number(planBefore.version) : null;
+    const planMethodBefore = planBefore ? String(planBefore.method) : null;
+
+    const nowIso = new Date().toISOString();
+    const cancelReason = body.reason?.trim() ? body.reason.trim() : null;
+    await db.run(
+      `UPDATE pickup_plan_change_request
+       SET disposition = 'cancelled', cancel_reason = ?, decided_by_user_id = ?, decided_at = ?,
+           version = version + 1
+       WHERE id = ? AND school_id = ? AND version = ? AND disposition = 'pending_school_review'`,
+      [cancelReason, actor.actorId, nowIso, changeRequestId, actor.schoolId, expectedVersion],
+    );
+
+    const updated = await db.get<ChangeRow>(
+      `SELECT * FROM pickup_plan_change_request WHERE id = ? AND school_id = ?`,
+      [changeRequestId, actor.schoolId],
+    );
+    if (
+      !updated ||
+      String(updated.disposition) !== 'cancelled' ||
+      Number(updated.version) !== expectedVersion + 1
+    ) {
+      const current = updated ?? row;
+      if (String(current.disposition) !== 'pending_school_review') throw alreadyDecided(current);
+      throw staleVersion(current, expectedVersion);
+    }
+    if (String(updated.reason ?? '') !== String(row.reason ?? '')) {
+      throw new ApiError(500, 'INTERNAL', 'Cancel must not replace the original request reason');
+    }
+
+    const planAfter = await loadPlan(
+      db,
+      actor.schoolId,
+      String(row.student_id),
+      String(row.plan_date),
+    );
+    if ((planAfter ? Number(planAfter.version) : null) !== planVersionBefore) {
+      throw new ApiError(500, 'INTERNAL', 'Cancel mutated pickup_plan version');
+    }
+    if ((planAfter ? String(planAfter.method) : null) !== planMethodBefore) {
+      throw new ApiError(500, 'INTERNAL', 'Cancel mutated pickup_plan method');
+    }
+
+    const tz = await schoolTimezone(db, actor.schoolId);
+    await insertCancelledOutbox(db, {
+      eventId: randomUUID(),
+      row: updated,
+      actor,
+      actorRole,
+      schoolTimezone: tz,
+      plan: planAfter,
+      cancelReason,
+      cancelledAt: nowIso,
+      expectedVersion,
+      version: Number(updated.version),
+    });
+
+    return {
+      changeRequest: toChangeDto(updated),
+      plan: planAfter ? toPlanDto(planAfter) : null,
+      policyNote: CANCEL_POLICY_NOTE,
+    };
+  });
+}
