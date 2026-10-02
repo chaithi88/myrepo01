@@ -169,6 +169,30 @@ Derived from specs/07, specs/08, specs/09, specs/10. Developers verify in implem
 - [ ] Reduced motion: no sliding/pulsing entrance.
 - [ ] Student names absent from document title / unauthenticated notification previews.
 
+
+## RCC Exceptions (specs/07, 03) — TASK-P2-031
+
+- [ ] Filters (severity, lane, age, owner, type) keyboard-reachable; empty-vs-no-matches distinct from loading/denied.
+- [ ] Case list + detail + Resolve path keyboard-reachable; focus returns after resolve / secondary-review dialogs.
+- [ ] Severity and case-status chips use text + icon (not color alone).
+- [ ] **Resolution commit pending** verbally and visually distinct from authz “Verification pending” and Live “Release commit pending”.
+- [ ] Sensitive restriction detail masked; “release blocked” + named owner readable without color alone.
+- [ ] Stale soft-disables Resolve until refresh; conflict Reload ≥ 44×44 CSS px; live inserts do not steal focus.
+- [ ] Offline: no queued resolution/release replay; Refresh/Retry ≥ 44×44 CSS px.
+- [ ] Student names absent from document title; synthetic samples only.
+
+## RCC Admin (specs/07, 01, 18) — TASK-P2-031
+
+- [ ] Section nav + forms keyboard-reachable; focus returns after Activate / conflict dialogs.
+- [ ] Mode badge for future vs live uses text + icon; live-session lock copy not color-alone.
+- [ ] **Activation commit pending** distinct from release/resolution pending labels.
+- [ ] Preview + activation time + revision id visible before commit.
+- [ ] Denied / live-locked / empty / loading visually and programmatically distinct.
+- [ ] Offline: no queued policy activation or custody edit replay; Refresh ≥ 44×44 CSS px.
+- [ ] Custody restriction editors never unaudited; masked detail for unauthorized roles.
+- [ ] Official logo in chrome uses `packages/ui/assets/rideguard-kit-logo.png` with meaningful `alt`; no invented SVG.
+- [ ] Student names / secrets absent from Admin chrome titles and unauthenticated surfaces.
+
 ## Marketing / website (later — specs/10)
 
 - [ ] Semantic landmarks; keyboard forms; reduced-motion alternatives.
