@@ -40,6 +40,7 @@ CREATE TABLE IF NOT EXISTS membership (
   roles_json    TEXT NOT NULL,
   created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
   deactivated_at TEXT,
+  version       INTEGER NOT NULL DEFAULT 1,
   UNIQUE (school_id, user_id)
 );
 
@@ -290,6 +291,40 @@ CREATE TABLE IF NOT EXISTS signal_command (
   UNIQUE (school_id, idempotency_key)
 );
 
+-- P2-031b exception cases. No bay columns. restriction_detail is not client-writable.
+CREATE TABLE IF NOT EXISTS exception_case (
+  id            TEXT PRIMARY KEY,
+  tenant_id     TEXT NOT NULL REFERENCES tenant(id),
+  school_id     TEXT NOT NULL REFERENCES school(id),
+  session_id    TEXT REFERENCES dismissal_session(id),
+  exception_type TEXT NOT NULL,
+  severity      TEXT NOT NULL,
+  owner_user_id TEXT,
+  state         TEXT NOT NULL DEFAULT 'open',
+  evidence      TEXT,
+  created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  reason        TEXT,
+  version       INTEGER NOT NULL DEFAULT 1,
+  student_id    TEXT,
+  dismissal_id  TEXT,
+  visit_id      TEXT,
+  lane_id       TEXT,
+  family_label  TEXT,
+  restriction_detail TEXT,
+  evidence_summary TEXT,
+  policy_summary TEXT,
+  prior_actions_json TEXT NOT NULL DEFAULT '[]',
+  allowed_resolutions_json TEXT NOT NULL DEFAULT '[]',
+  evidence_refs_json TEXT NOT NULL DEFAULT '[]',
+  secondary_reviewer_required INTEGER NOT NULL DEFAULT 0,
+  secondary_reviewer_user_id TEXT,
+  resolution    TEXT,
+  resolved_at   TEXT,
+  opened_at     TEXT,
+  actor_id      TEXT,
+  actor_role    TEXT
+);
+
 CREATE TABLE IF NOT EXISTS audit_event (
   id            TEXT PRIMARY KEY,
   tenant_id     TEXT NOT NULL,
@@ -303,7 +338,10 @@ CREATE TABLE IF NOT EXISTS audit_event (
   policy_revision INTEGER,
   request_id    TEXT,
   outcome       TEXT NOT NULL,
-  recorded_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  recorded_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  before_state  TEXT,
+  after_state   TEXT,
+  session_id    TEXT
 );
 
 CREATE TABLE IF NOT EXISTS outbox_event (

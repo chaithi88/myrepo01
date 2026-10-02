@@ -318,6 +318,20 @@ SSE event types:
 
 Clients may still poll `GET …/snapshot` if SSE is unavailable.
 
+## Exceptions / audit / membership (TASK-P2-031b)
+
+Contract: `docs/architecture/EXCEPTIONS_CONTRACTS.md`. Synthetic signed bearer only.
+
+| Method | Path | Roles |
+|--------|------|-------|
+| GET | `/v1/exceptions` and `/v1/exceptions/:id` | `exception_operator`, `rcc_operator`, `school_admin` |
+| POST | `/v1/exceptions` | same three |
+| POST | `/v1/exceptions/:id/resolve` | `exception_operator` only |
+| GET | `/v1/audit-events` | same read roles as list |
+| POST | `/v1/memberships` | `school_admin` only |
+
+Resolve does not write signal state and does not accept bay fields. Oak `userOakRcc` stays `rcc_operator` + `pickup_staff` (no seeded `exception_operator`).
+
 ## Gaps
 
 - No OIDC; bearer is synthetic user id

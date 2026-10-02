@@ -40,6 +40,7 @@ CREATE TABLE membership (
   roles         TEXT[] NOT NULL, -- e.g. classroom_staff, pickup_staff, rcc_operator
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
   deactivated_at TIMESTAMPTZ,
+  version       INTEGER NOT NULL DEFAULT 1, -- P2-031b membership CAS
   UNIQUE (school_id, user_id)
 );
 
@@ -451,6 +452,9 @@ CREATE TABLE signal_feedback (
   observed_state TEXT NOT NULL
 );
 
+-- P2-031b exception case. No bay columns (PRD-004). restriction_detail is school-record
+-- only (clients must not send it). allowed_resolutions_json is the specs/07 closed set
+-- until a per-type map exists (see handoff). lane_id stays TEXT to match lane.id.
 CREATE TABLE exception_case (
   id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id     UUID NOT NULL REFERENCES tenant(id),
@@ -461,7 +465,27 @@ CREATE TABLE exception_case (
   owner_user_id UUID,
   state         TEXT NOT NULL DEFAULT 'open',
   evidence      JSONB,
-  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  reason        TEXT,
+  version       INTEGER NOT NULL DEFAULT 1,
+  student_id    UUID,
+  dismissal_id  UUID,
+  visit_id      UUID,
+  lane_id       TEXT,
+  family_label  TEXT,
+  restriction_detail TEXT,
+  evidence_summary TEXT,
+  policy_summary TEXT,
+  prior_actions_json TEXT NOT NULL DEFAULT '[]',
+  allowed_resolutions_json TEXT NOT NULL DEFAULT '[]',
+  evidence_refs_json TEXT NOT NULL DEFAULT '[]',
+  secondary_reviewer_required INTEGER NOT NULL DEFAULT 0,
+  secondary_reviewer_user_id UUID,
+  resolution    TEXT,
+  resolved_at   TIMESTAMPTZ,
+  opened_at     TIMESTAMPTZ,
+  actor_id      TEXT,
+  actor_role    TEXT
 );
 
 CREATE TABLE audit_event (
@@ -477,7 +501,10 @@ CREATE TABLE audit_event (
   policy_revision INTEGER,
   request_id    TEXT,
   outcome       TEXT NOT NULL,
-  recorded_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+  recorded_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  before_state  TEXT,
+  after_state   TEXT,
+  session_id    UUID
 );
 
 CREATE TABLE outbox_event (

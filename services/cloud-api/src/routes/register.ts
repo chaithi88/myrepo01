@@ -19,6 +19,11 @@ import {
   PICKUP_PLAN_CANCEL_ROLES,
   PICKUP_PLAN_STAFF_READ_ROLES,
   LIVE_SESSION_READ_ROLES,
+  EXCEPTION_CREATE_ROLES,
+  EXCEPTION_READ_ROLES,
+  EXCEPTION_RESOLVE_ROLES,
+  AUDIT_READ_ROLES,
+  MEMBERSHIP_WRITE_ROLES,
   INVITATION_PENDING_LIST_ROLES,
   QR_VALIDATE_ROLES,
   RCC_OPS_ROLES,
@@ -38,6 +43,7 @@ import * as verifications from '../services/verificationService.js';
 import * as snapshots from '../services/snapshotService.js';
 import { openSessionEventStream } from '../services/sessionEventsService.js';
 import { listClassroomAssignments } from '../services/classroomAssignmentService.js';
+import * as exceptionsApi from '../services/exceptionsService.js';
 import * as guardians from '../services/guardianService.js';
 import * as pickupPlans from '../services/pickupPlanService.js';
 import * as delegations from '../services/delegationService.js';
@@ -48,6 +54,30 @@ import type { OperatingMode } from '@rideguard/domain';
 
 function requestId(req: { id: string }): string {
   return req.id;
+}
+
+async function beginIdempotentOrConflict(
+  db: DbClient,
+  opts: {
+    actorId: string;
+    route: string;
+    target: string;
+    key: string;
+    requestBody: unknown;
+  },
+) {
+  try {
+    return await beginIdempotent(db, opts);
+  } catch (err) {
+    if (err instanceof ApiError && err.code === 'IDEMPOTENCY_KEY_REUSE') {
+      throw new ApiError(
+        409,
+        'IDEMPOTENCY_CONFLICT',
+        'Idempotency-Key was reused with a different request body',
+      );
+    }
+    throw err;
+  }
 }
 
 export async function registerRoutes(app: FastifyInstance, db: DbClient): Promise<void> {
@@ -1430,6 +1460,113 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     },
   );
 
+
+  // ----- P2-031b exceptions, audit, membership (EXCEPTIONS_CONTRACTS.md) -----
+
+  app.get<{ Querystring: Record<string, unknown> }>('/v1/exceptions', async (req) => {
+    const actor = await resolveActor(db, req);
+    requireRole(actor, EXCEPTION_READ_ROLES);
+    return exceptionsApi.listExceptions(db, actor, req.query ?? {});
+  });
+
+  app.post('/v1/exceptions', async (req, reply) => {
+    const actor = await resolveActor(db, req);
+    requireRole(actor, EXCEPTION_CREATE_ROLES);
+    assertNoBayFields(req.body);
+    const key = requireIdempotencyKey(req);
+    const route = 'POST /v1/exceptions';
+    const target = actor.schoolId;
+    const replay = await beginIdempotentOrConflict(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+    });
+    if (replay) return reply.status(replay.status).send(replay.body);
+    const body = await exceptionsApi.createException(db, actor, req.body);
+    await completeIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+      status: 201,
+      body,
+    });
+    return reply.status(201).send(body);
+  });
+
+  app.get<{ Params: { exceptionId: string } }>('/v1/exceptions/:exceptionId', async (req) => {
+    const actor = await resolveActor(db, req);
+    requireRole(actor, EXCEPTION_READ_ROLES);
+    return exceptionsApi.getException(db, actor, req.params.exceptionId);
+  });
+
+  app.post<{ Params: { exceptionId: string } }>(
+    '/v1/exceptions/:exceptionId/resolve',
+    async (req, reply) => {
+      const actor = await resolveActor(db, req);
+      requireRole(actor, EXCEPTION_RESOLVE_ROLES);
+      assertNoBayFields(req.body);
+      const key = requireIdempotencyKey(req);
+      const route = 'POST /v1/exceptions/:exceptionId/resolve';
+      const target = req.params.exceptionId;
+      const replay = await beginIdempotentOrConflict(db, {
+        actorId: actor.actorId,
+        route,
+        target,
+        key,
+        requestBody: req.body,
+      });
+      if (replay) return reply.status(replay.status).send(replay.body);
+      const body = await exceptionsApi.resolveException(db, actor, req.params.exceptionId, req.body);
+      await completeIdempotent(db, {
+        actorId: actor.actorId,
+        route,
+        target,
+        key,
+        requestBody: req.body,
+        status: 200,
+        body,
+      });
+      return reply.status(200).send(body);
+    },
+  );
+
+  app.get<{ Querystring: Record<string, unknown> }>('/v1/audit-events', async (req) => {
+    const actor = await resolveActor(db, req);
+    requireRole(actor, AUDIT_READ_ROLES);
+    return exceptionsApi.listAuditEvents(db, actor, req.query ?? {});
+  });
+
+  app.post('/v1/memberships', async (req, reply) => {
+    const actor = await resolveActor(db, req);
+    requireRole(actor, MEMBERSHIP_WRITE_ROLES);
+    assertNoBayFields(req.body);
+    const key = requireIdempotencyKey(req);
+    const route = 'POST /v1/memberships';
+    const target = actor.schoolId;
+    const replay = await beginIdempotentOrConflict(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+    });
+    if (replay) return reply.status(replay.status).send(replay.body);
+    const result = await exceptionsApi.assignMembership(db, actor, req.body);
+    await completeIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+      status: result.status,
+      body: result.body,
+    });
+    return reply.status(result.status).send(result.body);
+  });
 
   // ----- P2-010 / SEC-014: public claim resolve + presentation mint/renew (no staff Bearer) -----
   // Claim token in path is the credential. Do not put student PII in URLs. Hash-only storage.
