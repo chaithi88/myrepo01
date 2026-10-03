@@ -1,0 +1,36 @@
+{
+  "task": "TASK-P2-038",
+  "when": "2026-10-03T13:57:00-05:00",
+  "timezone": "America/Chicago",
+  "running_commit": "bc9bc0180bc3cc23f79da30693a61af8bfa65c01",
+  "serving_checkout": "/workspace/rideguard-wt-devops-p2038",
+  "branch": "task/P2-038-local-demo-rebuild",
+  "data_preserved": true,
+  "seed": "skipped (tenant already present); no --force; no --reset",
+  "counts_after": {"tenants": 1, "app_user": 8, "students": 5, "memberships": 8, "pickup_plan_change_request": 0},
+  "tenant": {"id": "11111111-1111-4111-8111-111111111111", "name": "Synthetic District Alpha"},
+  "listeners": {
+    "postgres": {"port": 5432, "pid": 1596321, "cwd": "/workspace/rideguard-wt-devops/infra/tcp-postgres/data/cluster"},
+    "cloud-api": {"port": 4000, "pid": 1596951, "npm": 1596831, "cwd": "/workspace/rideguard-wt-devops-p2038/services/cloud-api"},
+    "edge": {"port": 4100, "pid": 1596949, "npm": 1596832, "cwd": "/workspace/rideguard-wt-devops-p2038/services/edge"},
+    "rcc": {"port": 5173, "pid": 1596902, "npm": 1596833, "cwd": "/workspace/rideguard-wt-devops-p2038/apps/rcc"},
+    "teacher": {"port": 3002, "pid": 1596971, "npm": 1596834, "cwd": "/workspace/rideguard-wt-devops-p2038/apps/teacher-web"}
+  },
+  "health": {
+    "cloud": {"ok": true, "service": "cloud-api", "persistence": "pg"},
+    "edge_actuationEnabled": false,
+    "edge_signalActuationEnabled": false,
+    "rcc_http": 200,
+    "teacher_http": 200,
+    "pg": "PostgreSQL 18.4 health PASSED; tenant_rows 1; multi_connection_probe PASS"
+  },
+  "verifications": {
+    "me_membership_version": {"result": "PASS", "actor": "userOakRcc", "http": 200, "membership.version": 1, "roles": ["rcc_operator", "pickup_staff"]},
+    "cancel_route_exists": {"result": "PASS_ROUTE_REGISTERED", "http": 500, "code": "INTERNAL", "note": "Not a 404. Handler ran. TCP idempotency_record lacks response_status (schema.sql); sqlite schema has the column. beginIdempotent SELECT fails."},
+    "classroomAssignments_on_me": {"result": "PASS", "http": 200, "present": true, "value": []},
+    "exceptions_staff": {"result": "PASS", "actor": "userOakRcc", "http": 200, "body_keys": ["exceptions"]},
+    "exception_cover_pickup_staff_only": {"result": "FAIL", "actor": "33333333-3333-4333-8333-3333333333a6", "http": 401, "code": "UNAUTHENTICATED", "message": "Unknown or deactivated synthetic actor", "note": "Row absent in preserved DB (8 users). Seed skipped. Did not --force."},
+    "edge_actuation_false": {"result": "PASS", "http": 200, "actuationEnabled": false}
+  },
+  "claims": {"G1": false, "RG-016_closed": false}
+}
