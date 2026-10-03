@@ -95,3 +95,7 @@ On 2026-10-02 the cluster would not start until, **without `--reset`**:
 3. Recreate empty missing directories (`pg_notify`, `pg_logical/snapshots`, `pg_logical/mappings`, and the other initdb empty dirs). `base/`, `global/`, and `pg_wal/` were kept. Recovery completed. Tenant `Synthetic District Alpha` (`11111111-1111-4111-8111-111111111111`) still present — seed skipped.
 
 If that symlink is absent, `npm run start` creates a **new** cluster under the checkout (still no wipe of the old directory).
+
+## P2-038 rebuild (2026-10-03 CT)
+
+Serving checkout is `/workspace/rideguard-wt-devops-p2038` at `bc9bc0180bc3cc23f79da30693a61af8bfa65c01` (not the P2-032 worktree). Same preserved cluster via symlink `infra/tcp-postgres/data` → `/workspace/rideguard-wt-devops/infra/tcp-postgres/data`. Startup commands above still apply from that checkout. See `evidence/handoffs/TASK-P2-038.md`.
