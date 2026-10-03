@@ -18,3 +18,4 @@
 ## Ask of Coordinator
 
 Do not merge this as a G1 elevation. Local evidence commit only. Shared demo ports were not touched.
+P2-028b Jordan pass is Parent → Teacher validate/consume/physical → Parent+RCC (`zz-jordan-shared-outcome.spec.ts`) using the seeded opaque token. It is not Parent → Delegate (no-app QR) → Teacher → RCC. That journey stayed **not-run** here. Not-run is not a pass.

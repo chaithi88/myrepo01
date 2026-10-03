@@ -66,7 +66,7 @@ Stage: **simulated** (fresh sqljs + `AUTH_MODE=signed-synthetic`). Not productio
 | T29 | **passed** | Expired signed-synthetic JWT → 401 on validate/reserve/commit (1/1) |
 | AB-PD-11 | **passed** | Inject checklist 5/5 + Playwright Referrer-Policy / no analytics / no SW 1/1 |
 | AB-PD-12 | **passed** | Cookie-only mutate → 401; sessionStore actorId+schoolId only; Idempotency-Key cookie-less path (5/5) |
-| Parent → Delegate → Teacher → RCC browser | **not-run** | Gap: `tests/e2e/specs/` has no journey spec. Present specs: harness-chrome, parent-today-smoke, rcc-outcome-smoke, teacher-enhanced-smoke, zz-jordan-shared-outcome (Parent→Teacher→Parent+RCC, not via Delegate), ab-pd-11-delegate-headers (headers only). Those that exist were run. Not recorded as a pass. |
+| Parent → Delegate → Teacher → RCC browser | **not-run** | Not the Jordan pass above. Gap: `tests/e2e/specs/` has no journey spec. Present specs: harness-chrome, parent-today-smoke, rcc-outcome-smoke, teacher-enhanced-smoke, zz-jordan-shared-outcome (Parent→Teacher→Parent+RCC, not via Delegate), ab-pd-11-delegate-headers (headers only). Those that exist were run. Not recorded as a pass. |
 
 ## G1
 

@@ -46,7 +46,8 @@ Stage: **simulated** (local sqljs + signed-synthetic). **Do not expand G1 beyond
 | Parent Today shell | **passed** | playwright-shells.txt |
 | RCC live shell | **passed** | playwright-shells.txt |
 | Teacher Enhanced (`E2E_TEACHER_ENHANCED=1`) | **passed** | playwright-teacher-jordan-e2e.txt |
-| Jordan Parent→Teacher→physical→Parent+RCC | **passed** | playwright-teacher-jordan-e2e.txt |
+| Jordan Parent→Teacher→physical→Parent+RCC | **passed** | playwright-teacher-jordan-e2e.txt — seeded opaque token; not the no-app Delegate journey |
+| Parent → Delegate → Teacher → RCC browser | **not-run** | no spec in this run (`zz-jordan-shared-outcome` does not open delegate-web) |
 | AB-PD-11 delegate headers | **passed** | playwright-ab-pd-11-headers.txt (Turbopack-dev Cache-Control soft residual vs next.config `no-store`) |
 
 ## T24–T29 / AB-PD-11/12 detail

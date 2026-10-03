@@ -8,7 +8,7 @@ Evidence: `evidence/test-runs/2026-09-17-p2-008-qa-parent-acceptance/`
 Re-verify (P2-015 seed/TTL, 2026-09-25 CDT): `evidence/test-runs/2026-09-25-p2-008-reverify-p2015/`
 P2-028 regression + T24–T29/AB-PD-11/12 (2026-10-02 CDT): `evidence/test-runs/2026-10-02-p2-028/`
 
-Surfaces exercised (API Fastify inject harness): Parent Today / relationships, claim approve→mint/renew (P2-010/012/013), QR validate → reserve → commit (P2-004), Teacher Enhanced verifier semantics (API payload + documented UI). Browser automation exercised in P2-021/P2-028 (simulated).
+Surfaces exercised (API Fastify inject harness): Parent Today / relationships, claim approve→mint/renew (P2-010/012/013), QR validate → reserve → commit (P2-004), Teacher Enhanced verifier semantics (API payload + documented UI). Browser automation exercised in P2-021/P2-028 (simulated). Browser Jordan (`zz-jordan-shared-outcome`) is Parent → Teacher validate/consume/physical → Parent+RCC on the seeded opaque token. It is not the Parent → Delegate (no-app QR) → Teacher → RCC journey, which P2-028b recorded **not-run**. That delegate journey is `tests/e2e/specs/p2-035-delegate-journey.spec.ts` (P2-035), not a rewrite of the Jordan pass.
 
 | ID | Title | Setup | Action | Expected | Prohibited side effects | Requirement IDs | Owner | Status |
 |----|-------|-------|--------|----------|-------------------------|-----------------|-------|--------|
