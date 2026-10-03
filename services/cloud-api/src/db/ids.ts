@@ -16,6 +16,11 @@ export const IDS = {
   userOakGuardianCasey: '33333333-3333-4333-8333-333333333307',
   /** Pine guardian — cross-family denial fixture */
   userPineGuardian: '33333333-3333-4333-8333-333333333308',
+  /**
+   * Oak staff the RCC client uses as the exception-cover target.
+   * Seeded as pickup_staff only. exception_operator is not on this row.
+   */
+  userOakExceptionCover: '33333333-3333-4333-8333-3333333333a6',
   studentAlice: '44444444-4444-4444-8444-444444444401',
   studentBob: '44444444-4444-4444-8444-444444444402',
   studentCarol: '44444444-4444-4444-8444-444444444403',

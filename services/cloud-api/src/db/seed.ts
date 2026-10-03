@@ -86,6 +86,7 @@ export async function seedSyntheticFixture(db: DbClient): Promise<boolean> {
       [IDS.userOakGuardianAvery, 'Avery Quinn (demo)', 'avery.quinn@synthetic.invalid'],
       [IDS.userOakGuardianCasey, 'Casey Quinn (demo)', 'casey.quinn@synthetic.invalid'],
       [IDS.userPineGuardian, 'Pine Guardian (demo)', 'pine.guardian@synthetic.invalid'],
+      [IDS.userOakExceptionCover, 'Oak Pickup Staff (exception cover)', 'oak-exception-cover@synthetic.invalid'],
     ];
     for (const [id, name, email] of users) {
       await db.run(`INSERT INTO app_user (id, display_name, email) VALUES (?, ?, ?)`, [id, name, email]);
@@ -141,6 +142,19 @@ export async function seedSyntheticFixture(db: DbClient): Promise<boolean> {
     await db.run(
       `INSERT INTO membership (id, tenant_id, school_id, user_id, ${rolesCol}) VALUES (?, ?, ?, ?, ?)`,
       ['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa8', IDS.tenant, IDS.schoolPine, IDS.userPineGuardian, roleVal(['guardian'])],
+    );
+    // P2-036b: RCC exception-cover target. pickup_staff only so GET /v1/me
+    // returns membership.version. exception_operator is not seeded.
+    await db.run(
+      `INSERT INTO membership (id, tenant_id, school_id, user_id, ${rolesCol}, version) VALUES (?, ?, ?, ?, ?, ?)`,
+      [
+        'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa9',
+        IDS.tenant,
+        IDS.schoolOak,
+        IDS.userOakExceptionCover,
+        roleVal(['pickup_staff']),
+        1,
+      ],
     );
 
     await db.run(

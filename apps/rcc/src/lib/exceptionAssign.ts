@@ -7,7 +7,7 @@
 import { OAKRIDGE } from '../api/oakridge.js';
 import type { MeResponse } from '../api/types.js';
 
-/** Same id the P2-036 API test inserts. Not seeded. Not Oak RCC. */
+/** Seeded Oak pickup_staff (P2-036b). Not Oak RCC. exception_operator is not seeded. */
 export const SYNTHETIC_EXCEPTION_COVER_USER_ID = OAKRIDGE.actorSyntheticExceptionCover;
 
 export const EXCEPTION_OPERATOR_ROLE = 'exception_operator' as const;

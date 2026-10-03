@@ -1,8 +1,9 @@
 /**
  * TASK-P2-036 — RG-016 coverage inside the existing exceptions contract.
- * Grants exception_operator through school_admin POST /v1/memberships
+ * TASK-P2-036b seeds SYNTH_OPERATOR as pickup_staff (membership.version).
+ * exception_operator is still added only by school_admin POST /v1/memberships
  * using GET /v1/me membership.version as expectedVersion.
- * Does not seed exception_operator onto Oak userOakRcc.
+ * Does not seed exception_operator onto this user or Oak userOakRcc.
  * Synthetic only. No new permission model.
  */
 import { describe, it, before, after } from 'node:test';
@@ -15,8 +16,8 @@ import { buildApp } from '../src/app.js';
 import type { FastifyInstance } from 'fastify';
 import { authHeaders } from './helpers/authHeaders.js';
 
-/** Separate synthetic staff identity. Not Oak userOakRcc. */
-const SYNTH_OPERATOR = '33333333-3333-4333-8333-3333333333a6';
+/** Seeded Oak pickup_staff (P2-036b). Not Oak userOakRcc. No exception_operator. */
+const SYNTH_OPERATOR = IDS.userOakExceptionCover;
 
 let db: DbClient;
 let app: FastifyInstance;
@@ -55,11 +56,6 @@ async function oakRccRoles(): Promise<string[]> {
 
 before(async () => {
   db = await openCloudDb({ filePath: null, seed: seedSyntheticFixture });
-  await db.run(`INSERT INTO app_user (id, display_name, email) VALUES (?, ?, ?)`, [
-    SYNTH_OPERATOR,
-    'Synthetic Exception Operator',
-    'synth-exception-operator@synthetic.invalid',
-  ]);
   app = await buildApp(db);
   await app.ready();
 });
@@ -74,26 +70,14 @@ describe('P2-036 RG-016 membership grant and resolve', () => {
     assert.deepEqual(await oakRccRoles(), ['rcc_operator', 'pickup_staff']);
   });
 
-  it('grants exception_operator with me.version, audits the assignment, and rejects stale or missing versions', async () => {
-    const created = await inject('POST', '/v1/memberships', {
-      actorId: IDS.userOakAdmin,
-      idem: randomUUID(),
-      body: {
-        userId: SYNTH_OPERATOR,
-        roles: ['pickup_staff'],
-        reason: 'synthetic staff before exception cover',
-      },
-    });
-    assert.equal(created.statusCode, 201, created.body);
-    const createdBody = created.json();
-    assert.equal(createdBody.audit.outcome, 'success');
-    assert.equal(createdBody.audit.action, 'assign_role');
-    assert.equal(createdBody.audit.entityType, 'membership');
-    assert.equal(createdBody.audit.entityId, SYNTH_OPERATOR);
-    assert.equal(createdBody.audit.beforeState, null);
-    assert.equal(createdBody.audit.afterState, 'pickup_staff');
-    assert.ok(createdBody.audit.auditId);
-    assert.equal(createdBody.membership.version, 1);
+  it('seeds pickup_staff with membership.version, then grants exception_operator only via school_admin', async () => {
+    const seeded = await db.get<{ roles_json: string; version: number }>(
+      `SELECT roles_json, version FROM membership WHERE user_id = ? AND school_id = ?`,
+      [SYNTH_OPERATOR, IDS.schoolOak],
+    );
+    assert.ok(seeded);
+    assert.equal(Number(seeded.version), 1);
+    assert.equal(String(seeded.roles_json).includes('exception_operator'), false);
 
     const me = await inject('GET', '/v1/me', { actorId: SYNTH_OPERATOR });
     assert.equal(me.statusCode, 200, me.body);
