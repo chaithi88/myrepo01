@@ -16,6 +16,7 @@ import {
   type SpecResolution,
 } from '../lib/exceptions.js';
 import { canResolveExceptions } from '../lib/rccRoles.js';
+import { AuditStrip } from './AuditStrip.js';
 
 type Ops = ReturnType<typeof useOpsWorkspace>;
 
@@ -222,6 +223,14 @@ export function ExceptionsWorkspace(props: { ops: Ops }) {
           )}
         </section>
       </div>
+      <section className="panel" aria-label="Exception audit">
+        <h3>Audit</h3>
+        <p className="hint">
+          A resolve stays uncommitted until GET /v1/audit-events or the resolve response shows a
+          success audit. Oak rcc_operator does not send POST resolve.
+        </p>
+        <AuditStrip rows={ops.audit} />
+      </section>
     </div>
   );
 }

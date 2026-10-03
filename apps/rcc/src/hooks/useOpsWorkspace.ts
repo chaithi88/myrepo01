@@ -9,6 +9,11 @@ import {
   type AuditEntry,
 } from '../lib/auditTrail.js';
 import {
+  EXCEPTION_OPERATOR_ROLE,
+  SYNTHETIC_EXCEPTION_COVER_USER_ID,
+  submitExceptionOperatorGrant,
+} from '../lib/exceptionAssign.js';
+import {
   apiExceptionToView,
   decideExceptionResolve,
   deriveExceptionsFromDismissals,
@@ -245,42 +250,56 @@ export function useOpsWorkspace() {
 
   const assignRole = useCallback(
     async (role: string, reason: string) => {
-      const plan = decideRoleAssignment(roles);
       const now = new Date().toISOString();
       const localAuditId = `local-${crypto.randomUUID()}`;
-      if (!plan.send) {
+      const actorId = me?.actorId ?? client.actorId;
+      const recordBlocked = (message: string) => {
         const result = applyRoleAssignmentAttempt({
-          actorId: me?.actorId ?? client.actorId,
+          actorId,
+          entityId: SYNTHETIC_EXCEPTION_COVER_USER_ID,
           now,
           localAuditId,
-          plan,
+          plan: {
+            send: false,
+            code: 'ROLE_DENIED',
+            message,
+            path: '/v1/memberships',
+          },
           currentRoles: roles,
         });
         setAudit((prev) => [...prev, result.audit]);
         setAction({ phase: 'failed', label: 'assign role', detail: result.message });
-        return;
-      }
-      if (!reason.trim()) {
-        setAction({ phase: 'failed', label: 'assign role', detail: 'Reason is required. No request sent.' });
+      };
+      if (role !== EXCEPTION_OPERATOR_ROLE) {
+        recordBlocked('This screen only assigns exception_operator. No request sent.');
         return;
       }
       setAction({ phase: 'pending', label: 'assign role' });
       try {
-        const membership = me?.memberships.find((row) => row.schoolId === client.schoolId);
-        const body = await client.assignMembershipRole({
-          userId: me?.actorId ?? client.actorId,
+        const outcome = await submitExceptionOperatorGrant({
+          signerRoles: roles,
           schoolId: client.schoolId,
-          role,
-          reason: reason.trim(),
-          ...(typeof membership?.version === 'number' ? { expectedVersion: membership.version } : {}),
+          reason,
+          readTargetMe: () => client.forActor(SYNTHETIC_EXCEPTION_COVER_USER_ID).me(),
+          postGrant: (body) => {
+            if (body.userId !== SYNTHETIC_EXCEPTION_COVER_USER_ID) {
+              throw new Error('Refusing membership grant for an unexpected user');
+            }
+            return client.assignMembershipRole(body);
+          },
         });
+        if (!outcome.sent) {
+          recordBlocked(outcome.plan.message);
+          return;
+        }
         const result = applyRoleAssignmentAttempt({
-          actorId: me?.actorId ?? client.actorId,
+          actorId,
+          entityId: outcome.plan.body.userId,
           now,
           localAuditId,
-          plan,
+          plan: decideRoleAssignment(roles),
           currentRoles: roles,
-          server: { status: 200, body },
+          server: { status: 200, body: outcome.response },
         });
         setAudit((prev) => [...prev, result.audit]);
         setAction({
@@ -291,11 +310,15 @@ export function useOpsWorkspace() {
         if (result.committed) void refresh();
       } catch (err) {
         const status = err instanceof CloudApiError ? err.status : 0;
+        if (err instanceof CloudApiError && err.isConflict) {
+          setConflict(err.message);
+        }
         const result = applyRoleAssignmentAttempt({
-          actorId: me?.actorId ?? client.actorId,
+          actorId,
+          entityId: SYNTHETIC_EXCEPTION_COVER_USER_ID,
           now,
           localAuditId,
-          plan,
+          plan: decideRoleAssignment(roles),
           currentRoles: roles,
           server: { status: status || 500, body: null },
         });
