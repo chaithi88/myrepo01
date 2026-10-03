@@ -547,6 +547,7 @@ CREATE TABLE idempotency_record (
   target        TEXT NOT NULL,
   key           TEXT NOT NULL,
   request_hash  TEXT NOT NULL,
+  response_status INTEGER NOT NULL, -- P2-039; sqlite already NOT NULL. Migration 0012 backfills existing rows.
   response_body JSONB,
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (actor_id, route, target, key)

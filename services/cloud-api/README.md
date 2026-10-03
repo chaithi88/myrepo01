@@ -332,6 +332,8 @@ Contract: `docs/architecture/EXCEPTIONS_CONTRACTS.md`. Synthetic signed bearer o
 
 Resolve does not write signal state and does not accept bay fields. Oak `userOakRcc` stays `rcc_operator` + `pickup_staff` (no seeded `exception_operator`). P2-036b seeds `userOakExceptionCover` (`33333333-3333-4333-8333-3333333333a6`) as `pickup_staff` only, with `membership.version` 1, so RCC can read `GET /v1/me` before a school_admin grant. That seed row does not include `exception_operator`.
 
+Preserved TCP databases skip seed when the tenant already exists. `database/backfill/p2_039_user_oak_exception_cover.sql` inserts that same user and `pickup_staff` membership only if absent (`ON CONFLICT DO NOTHING`). It does not grant `exception_operator` and does not reseed. Run `npm run backfill:oak-exception-cover -w @rideguard/cloud-api` against `CLOUD_DATABASE_URL` (Postgres only; refuses `--force` and `--reset`).
+
 ## Gaps
 
 - No OIDC; bearer is synthetic user id
