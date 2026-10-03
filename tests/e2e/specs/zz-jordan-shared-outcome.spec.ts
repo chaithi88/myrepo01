@@ -5,7 +5,13 @@
  * Requires API+parent(:3003)+teacher(:3002)+rcc(:5173). Prefer localhost for Next apps.
  * Gated: E2E_TEACHER_ENHANCED=1 (same flag as Teacher Enhanced readiness).
  * G1 not claimed by this file alone.
+ *
+ * NOT the Parent → Delegate → Teacher → RCC journey. This spec never opens
+ * delegate-web and does not present a no-app QR. P2-028b recorded it as passed
+ * and recorded the delegate journey as not-run. Not-run is not a pass.
+ * The delegate journey is p2-035-delegate-journey.spec.ts.
  */
+
 import { test, expect } from '@playwright/test';
 import {
   TEACHER_URL,

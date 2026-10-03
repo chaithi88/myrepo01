@@ -60,3 +60,7 @@ Statuses match:
 
 **G1 not complete.** **M2 Enhanced not claimed complete.**  
 Remaining: Postgres concurrency, physical hardware, OIDC/networked auth, SEC-004; Turbopack-dev Cache-Control soft residual vs next.config `no-store` (AB-PD-11). T24–T29 + AB-PD-11/12 executed P2-028 simulated.
+
+## Browser journeys — Jordan is not the delegate journey
+
+P2-028b (product tip `16aa782b8e2949aa9180de60b0e5d891823dbbe0`, evidence `evidence/test-runs/2026-10-02-p2-028b-wave-16aa782/`, later on main) recorded `tests/e2e/specs/zz-jordan-shared-outcome.spec.ts` as **passed**. That run is Parent create delegation → Teacher validate/consume/physical using the seeded Jordan opaque token already in the teacher field → Parent + RCC the same Jordan outcome. It does not open delegate-web, does not claim or present a no-app QR, and does not assert revoked, expired, or duplicate-consumption rejection. The same evidence recorded Parent → Delegate → Teacher → RCC as **not-run** because no spec existed. Not-run is not a pass. P2-035 adds `tests/e2e/specs/p2-035-delegate-journey.spec.ts` for that journey. This note does not change the P2-028b Jordan result and does not expand the simulated G1 claim on `6cc288f`.
