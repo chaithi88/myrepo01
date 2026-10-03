@@ -101,9 +101,33 @@ describe('P2-031b exceptions API', () => {
   it('leaves Oak RCC seed as rcc_operator + pickup_staff', async () => {
     const res = await inject('GET', '/v1/me', { actorId: IDS.userOakRcc });
     assert.equal(res.statusCode, 200, res.body);
-    const roles = res.json().memberships[0].roles as string[];
+    const membership = res.json().memberships[0];
+    const roles = membership.roles as string[];
     assert.deepEqual(roles, ['rcc_operator', 'pickup_staff']);
     assert.equal(roles.includes('exception_operator'), false);
+    const version = membership.version as number;
+    assert.equal(Number.isInteger(version), true);
+    assert.ok(version >= 1);
+
+    const updated = await inject('POST', '/v1/memberships', {
+      actorId: IDS.userOakAdmin,
+      idem: randomUUID(),
+      body: {
+        userId: IDS.userOakRcc,
+        roles: ['rcc_operator', 'pickup_staff'],
+        reason: 'use GET /v1/me membership.version as expectedVersion',
+        expectedVersion: version,
+      },
+    });
+    assert.equal(updated.statusCode, 200, updated.body);
+    assert.deepEqual(updated.json().roles, ['rcc_operator', 'pickup_staff']);
+    assert.equal(updated.json().membership.version, version + 1);
+    assert.equal(updated.json().roles.includes('exception_operator'), false);
+
+    const again = await inject('GET', '/v1/me', { actorId: IDS.userOakRcc });
+    assert.equal(again.statusCode, 200, again.body);
+    assert.equal(again.json().memberships[0].version, version + 1);
+    assert.deepEqual(again.json().memberships[0].roles, ['rcc_operator', 'pickup_staff']);
   });
 
   it('denies guardian, classroom, pickup, and verifier; allows the three read roles', async () => {

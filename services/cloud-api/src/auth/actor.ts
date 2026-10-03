@@ -9,6 +9,8 @@ export interface ActorContext {
   schoolId: string;
   roles: string[];
   displayName: string;
+  /** Membership row version. Published on GET /v1/me as expectedVersion. */
+  membershipVersion: number;
 }
 
 /**
@@ -55,8 +57,9 @@ export async function resolveActor(
     school_id: string;
     roles_json: string;
     deactivated_at: string | null;
+    version: number | string | null;
   }>(
-    `SELECT tenant_id, school_id, roles_json, deactivated_at FROM membership WHERE user_id = ? AND school_id = ?`,
+    `SELECT tenant_id, school_id, roles_json, deactivated_at, version FROM membership WHERE user_id = ? AND school_id = ?`,
     [actorId, schoolId],
   );
 
@@ -68,12 +71,18 @@ export async function resolveActor(
     );
   }
 
+  const membershipVersion = Number(membership.version);
+  if (!Number.isInteger(membershipVersion) || membershipVersion < 1) {
+    throw new ApiError(500, 'INTERNAL', 'Membership row is missing a version');
+  }
+
   return {
     actorId,
     tenantId: String(membership.tenant_id),
     schoolId: String(membership.school_id),
     roles: parseRoles(membership.roles_json),
     displayName: String(user.display_name),
+    membershipVersion,
   };
 }
 

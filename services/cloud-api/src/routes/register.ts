@@ -111,6 +111,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
         roles: actor.roles,
         tenantId: actor.tenantId,
         classroomAssignments,
+        version: actor.membershipVersion,
       }],
     };
   });
