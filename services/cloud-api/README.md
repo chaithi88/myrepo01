@@ -330,7 +330,7 @@ Contract: `docs/architecture/EXCEPTIONS_CONTRACTS.md`. Synthetic signed bearer o
 | GET | `/v1/audit-events` | same read roles as list |
 | POST | `/v1/memberships` | `school_admin` only |
 
-Resolve does not write signal state and does not accept bay fields. Oak `userOakRcc` stays `rcc_operator` + `pickup_staff` (no seeded `exception_operator`).
+Resolve does not write signal state and does not accept bay fields. Oak `userOakRcc` stays `rcc_operator` + `pickup_staff` (no seeded `exception_operator`). P2-036b seeds `userOakExceptionCover` (`33333333-3333-4333-8333-3333333333a6`) as `pickup_staff` only, with `membership.version` 1, so RCC can read `GET /v1/me` before a school_admin grant. That seed row does not include `exception_operator`.
 
 ## Gaps
 

@@ -74,6 +74,7 @@ const sampleUsers = [
   ['userOakRcc', IDS.userOakRcc],
   ['userOakGuardianAvery', IDS.userOakGuardianAvery],
   ['userOakAdmin', IDS.userOakAdmin],
+  ['userOakExceptionCover', IDS.userOakExceptionCover],
 ];
 for (const [label, id] of sampleUsers) {
   if (!id) continue;
