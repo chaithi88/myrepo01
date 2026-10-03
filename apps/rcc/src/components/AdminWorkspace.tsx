@@ -4,6 +4,9 @@ import { ScreenStateBanner } from './ScreenStateBanner.js';
 import type { useOpsWorkspace } from '../hooks/useOpsWorkspace.js';
 import { ADMIN_SECTIONS, livePolicyLocked, type AdminSection } from '../lib/adminSections.js';
 import { canAssignRoles } from '../lib/rccRoles.js';
+import { AuditStrip } from './AuditStrip.js';
+import { SYNTHETIC_EXCEPTION_COVER_USER_ID } from '../lib/exceptionAssign.js';
+import { OAKRIDGE } from '../api/oakridge.js';
 
 type Ops = ReturnType<typeof useOpsWorkspace>;
 
@@ -81,41 +84,7 @@ export function AdminWorkspace(props: { ops: Ops }) {
           ) : ops.serverAuditNote ? (
             <p className="hint">{ops.serverAuditNote}</p>
           ) : null}
-          {ops.auditApi === 'not_found' ? null : ops.audit.length === 0 ? (
-            <p className="hint" data-testid="audit-empty">
-              No audit rows yet. An empty strip is not a successful export.
-            </p>
-          ) : (
-            <table className="audit-table" data-testid="audit-table">
-              <thead>
-                <tr>
-                  <th>When</th>
-                  <th>Who</th>
-                  <th>What</th>
-                  <th>Outcome</th>
-                  <th>Before → after</th>
-                </tr>
-              </thead>
-              <tbody>
-                {ops.audit.map((row) => (
-                  <tr key={row.auditId}>
-                    <td>{row.occurredAt}</td>
-                    <td>{row.actorId}</td>
-                    <td>
-                      {row.action}
-                      {row.reason ? ` — ${row.reason}` : ''}
-                    </td>
-                    <td>
-                      {row.outcome} · {row.source}
-                    </td>
-                    <td>
-                      {row.beforeState ?? '—'} → {row.afterState ?? '—'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
+          {ops.auditApi === 'not_found' ? null : <AuditStrip rows={ops.audit} />}
           <p className="hint">
             Application append-only audit is not tamper-proof against database administrators.
           </p>
@@ -192,8 +161,13 @@ function RolesSection(props: { ops: Ops; canAssign: boolean }) {
         </strong>
       </p>
       <p className="hint">
-        Seeded Oakridge RCC is rcc_operator and pickup_staff, not exception_operator. School admin
-        is a different synthetic actor. This screen does not offer a local role switcher.
+        Seeded Oakridge RCC ({OAKRIDGE.actorRcc}) stays rcc_operator and
+        pickup_staff. This screen does not offer a local role switcher and does not grant
+        exception_operator to that actor.
+      </p>
+      <p data-testid="assignment-target">
+        Separate operator: <strong>{SYNTHETIC_EXCEPTION_COVER_USER_ID}</strong>. expectedVersion is
+        that membership&apos;s version on GET /v1/me. It is not invented and it is not the Oak RCC id.
       </p>
       <form
         onSubmit={(event) => {
@@ -202,7 +176,7 @@ function RolesSection(props: { ops: Ops; canAssign: boolean }) {
         }}
       >
         <label>
-          Reason for assigning exception_operator to the signed actor{' '}
+          Reason for assigning exception_operator to the separate operator{' '}
           <input
             aria-label="Role assignment reason"
             value={reason}

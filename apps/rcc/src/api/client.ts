@@ -92,6 +92,21 @@ export class CloudApiClient {
     return this.config.schoolId;
   }
 
+  /**
+   * Reader for a different synthetic subject. Does not copy a pre-minted
+   * token (that JWT belongs to the signed actor) and does not change this
+   * client's actor. Not a role switcher.
+   */
+  forActor(actorId: string): CloudApiClient {
+    return new CloudApiClient({
+      baseUrl: this.config.baseUrl,
+      actorId,
+      schoolId: this.config.schoolId,
+      syntheticSecret: this.config.syntheticSecret,
+      syntheticAud: this.config.syntheticAud,
+    });
+  }
+
   /** Resolve Authorization Bearer JWT (never raw actor UUID). Cached after first mint. */
   async getAccessToken(): Promise<string> {
     if (!this.bearerPromise) {

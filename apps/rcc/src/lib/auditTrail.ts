@@ -220,12 +220,15 @@ export function decideRoleAssignment(roles: readonly string[]): RoleAssignPlan {
 
 export function applyRoleAssignmentAttempt(input: {
   actorId: string;
+  /** Membership user the attempt is about. Defaults to the signer. */
+  entityId?: string;
   now: string;
   localAuditId: string;
   plan: RoleAssignPlan;
   currentRoles: readonly string[];
   server?: { status: number; body?: { audit?: ServerAudit; roles?: string[] } | null };
 }): { roles: string[]; audit: AuditEntry; committed: boolean; message: string } {
+  const entityId = input.entityId ?? input.actorId;
   if (!input.plan.send) {
     return {
       roles: [...input.currentRoles],
@@ -237,7 +240,7 @@ export function applyRoleAssignmentAttempt(input: {
         occurredAt: input.now,
         action: 'assign_role',
         entityType: 'membership',
-        entityId: input.actorId,
+        entityId,
         reason: input.plan.message,
         outcome: 'blocked',
         beforeState: input.currentRoles.join(','),
@@ -272,7 +275,7 @@ export function applyRoleAssignmentAttempt(input: {
         occurredAt: input.now,
         action: 'assign_role',
         entityType: 'membership',
-        entityId: input.actorId,
+        entityId,
         reason,
         outcome,
         beforeState: input.currentRoles.join(','),
@@ -290,7 +293,7 @@ export function applyRoleAssignmentAttempt(input: {
       occurredAt: audit.occurredAt as string,
       action: audit.action as string,
       entityType: audit.entityType ?? 'membership',
-      entityId: audit.entityId ?? input.actorId,
+      entityId: audit.entityId ?? entityId,
       reason: audit.reason ?? null,
       outcome: 'success',
       beforeState: audit.beforeState ?? input.currentRoles.join(','),
