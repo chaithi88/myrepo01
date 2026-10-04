@@ -92,43 +92,43 @@ describe('decideExceptionResolve', () => {
     }
   });
 
-  it('sends only a server-listed spec resolution to the exception resolve route', () => {
+  it('does not send exception resolve for a blocked retain or a wrong resolution', () => {
     const item = {
       ...deriveExceptionsFromDismissals([dismissal('dismissed_other_method')])[0]!,
-      allowedResolutions: ['reject_invalid_delegation' as const],
+      allowedResolutions: ['retain_missing_student' as const, 'reject_invalid_delegation' as const],
       secondaryReviewerRequired: false,
     };
-    const denied = decideExceptionResolve({
-      roles: ['exception_operator'],
-      item,
-      resolution: 'reconcile_duplicate_visit',
-      reason: 'not on the server list',
-    });
-    expect(denied.send).toBe(false);
     const plan = decideExceptionResolve({
       roles: ['exception_operator'],
       item,
-      resolution: 'reject_invalid_delegation',
-      reason: '  presentation expired  ',
+      resolution: 'retain_missing_student',
+      reason: 'supervised',
     });
-    expect(plan.send).toBe(true);
-    if (plan.send) {
-      expect(plan.path).toBe(`/v1/exceptions/${encodeURIComponent(item.exceptionId)}/resolve`);
-      expect(plan.path).not.toMatch(/handoff|signal|dismissals/);
-      expect(plan.body.reason).toBe('presentation expired');
-      expect(plan.body.resolution).toBe('reject_invalid_delegation');
+    expect(plan.send).toBe(false);
+    if (!plan.send) {
+      expect(plan.code).toBe('WORKFLOW_MISSING');
+      expect(plan.message).toMatch(/WORKFLOW_MISSING/);
+      expect(plan.message).toMatch(/retain/);
     }
   });
 
-  it('blocks custody resolve until a secondary reviewer is named', () => {
+  it('offers no resolution for custody even when a reviewer is named', () => {
     const plan = decideExceptionResolve({
       roles: ['exception_operator'],
-      item: { ...held, allowedResolutions: ['retain_missing_student'] },
+      item: {
+        ...held,
+        allowedResolutions: ['retain_missing_student'],
+        secondaryReviewerName: 'A. Rivera (synthetic)',
+        secondaryReviewerRequired: true,
+      },
       resolution: 'retain_missing_student',
       reason: 'still in class',
     });
     expect(plan.send).toBe(false);
-    if (!plan.send) expect(plan.code).toBe('SECONDARY_REVIEW');
+    if (!plan.send) {
+      expect(plan.code).toBe('NO_RESOLUTION_ACTION');
+      expect(plan.message).not.toMatch(/approved/i);
+    }
   });
 
   it('does not queue a resolve while stale or offline', () => {

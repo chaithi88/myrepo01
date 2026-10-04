@@ -13,6 +13,7 @@ import {
   SYNTHETIC_EXCEPTION_COVER_USER_ID,
   submitExceptionOperatorGrant,
 } from '../lib/exceptionAssign.js';
+import { planMismatchedVisitResolve } from '../lib/c3Actions.js';
 import {
   apiExceptionToView,
   decideExceptionResolve,
@@ -248,6 +249,52 @@ export function useOpsWorkspace() {
     [audit, cases, client, me, offline, roles],
   );
 
+  const disassociateFalseObservation = useCallback(
+    async (item: ExceptionCaseView) => {
+      if (item.type !== 'mismatched_tag_plate' || !item.visitId) {
+        const plan = planMismatchedVisitResolve({
+          roles,
+          type: item.type,
+          visitId: item.visitId,
+          visitVersion: null,
+          evidenceRefs: [],
+        });
+        setAction({
+          phase: 'failed',
+          label: 'visit resolve',
+          detail: plan.send ? 'Visit target missing.' : plan.message,
+        });
+        return;
+      }
+      setAction({ phase: 'pending', label: 'visit resolve', detail: 'Loading the visit version.' });
+      try {
+        const listed = await client.listVisits(item.sessionId);
+        const visit = listed.visits.find((row) => row.visitId === item.visitId);
+        const plan = planMismatchedVisitResolve({
+          roles,
+          type: item.type,
+          visitId: item.visitId,
+          visitVersion: visit?.version ?? null,
+          evidenceRefs: [],
+        });
+        if (!plan.send) {
+          setAction({ phase: 'failed', label: 'visit resolve', detail: plan.message });
+          return;
+        }
+        const updated = await client.resolveVisitUnknown(plan.visitId, plan.body.expectedVersion);
+        setAction({
+          phase: 'committed',
+          label: 'visit resolve',
+          detail: `Visit ${updated.visitId} is ${updated.state}. The exception case is not marked resolved. This does not clear a hold or mark a student collected.`,
+        });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'Visit resolve failed';
+        setAction({ phase: 'failed', label: 'visit resolve', detail: message });
+      }
+    },
+    [client, roles],
+  );
+
   const assignRole = useCallback(
     async (role: string, reason: string) => {
       const now = new Date().toISOString();
@@ -350,6 +397,7 @@ export function useOpsWorkspace() {
     loading,
     refresh,
     resolveCase,
+    disassociateFalseObservation,
     assignRole,
   };
 }

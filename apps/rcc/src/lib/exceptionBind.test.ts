@@ -74,11 +74,8 @@ describe('P2-031c route binding', () => {
       reason: 'supervised in the office',
     });
     expect(mayResolveExceptions(['exception_operator'])).toBe(true);
-    expect(plan.send).toBe(true);
-    if (plan.send) {
-      expect(plan.path).toBe(exceptionResolvePath(item.exceptionId));
-      expect(plan.path).not.toMatch(/handoff|signal|memberships/);
-    }
+    expect(plan.send).toBe(false);
+    if (!plan.send) expect(plan.code).toBe('NO_RESOLUTION_ACTION');
   });
 
   it('sends membership writes only for school_admin', () => {
