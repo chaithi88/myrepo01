@@ -2,7 +2,7 @@
 
 Task ID and requirement IDs: **TASK-P2-043** — bind existing RCC Exceptions/Admin to the frozen P2-041 map (A2, B1, C3, D1, E1). **RG-016 is not complete.**
 Author and reviewer: RG RCC (implementer); reviewer: RG Coordinator
-Repository branch and commit: `task/P2-043-rcc-blocked-actions` — base `03a396f06e5a7c037580f2032d48c11f3611667a`. Implementation SHA is recorded in the tip stamp.
+Repository branch and commit: `task/P2-043-rcc-blocked-actions` — base `03a396f06e5a7c037580f2032d48c11f3611667a`. Implementation `18703c6ae9c79136dd1d7a1a58fb1cd6861b3dc5`.
 Specification and contract revisions read: `docs/architecture/RG016_SESSION_CLOSE_AND_RESOLUTIONS.md` and OpenAPI on tip `03a396f` (Merge P2-041 RG-016 contracts). Cloud-api route table on that same tip, read only. `docs/design/screens/rcc-exceptions.md` was not used to loosen the frozen map.
 
 ## Frozen contract (quoted)
@@ -104,4 +104,4 @@ None. The frozen document is the map. Where the running role gate is narrower th
 
 ## Tip stamp
 
-Implementation SHA is the parent of this stamp once the stamp commit lands. RG-016 is not complete. No role switcher. Oak RCC is not granted `exception_operator`.
+Implementation `18703c6ae9c79136dd1d7a1a58fb1cd6861b3dc5`. This stamp commit records that SHA. RG-016 is not complete. No role switcher. Oak RCC is not granted `exception_operator`.
