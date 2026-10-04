@@ -220,6 +220,17 @@ export class CloudApiClient {
     return this.request('GET', `/v1/visits?sessionId=${encodeURIComponent(sessionId)}`);
   }
 
+  /**
+   * Existing visit resolve. Unknown outcome only: no selected vehicle and no
+   * evidence refs. Not an exception-case resolve and not a signal write.
+   */
+  resolveVisitUnknown(visitId: string, expectedVersion: number): Promise<VisitDto> {
+    return this.request('POST', `/v1/visits/${encodeURIComponent(visitId)}/resolve`, {
+      body: { expectedVersion, unknown: true },
+      idempotencyKey: newIdempotencyKey('visit-resolve-unknown'),
+    });
+  }
+
   createVisit(body: {
     sessionId: string;
     laneId: string;

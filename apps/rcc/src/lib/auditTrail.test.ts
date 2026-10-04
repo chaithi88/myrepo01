@@ -30,6 +30,21 @@ function openState(): OpsAuditState {
   return { cases: [item], audit: [] };
 }
 
+
+function sentRetain(item: { exceptionId: string; version: number }) {
+  return {
+    send: true as const,
+    code: 'OK' as const,
+    message: 'folder fixture only; the C3 gate does not produce this plan',
+    exceptionId: item.exceptionId,
+    path: `/v1/exceptions/${item.exceptionId}/resolve`,
+    body: {
+      expectedVersion: item.version,
+      resolution: 'retain_missing_student' as const,
+      reason: 'supervised',
+    },
+  };
+}
 describe('applyResolveAttempt', () => {
   it('records a blocked audit and leaves the case open when the role is wrong', () => {
     const state = openState();
@@ -60,13 +75,14 @@ describe('applyResolveAttempt', () => {
       resolution: 'retain_missing_student',
       reason: 'supervised in room 12',
     });
-    expect(plan.send).toBe(true);
+    expect(plan.send).toBe(false);
+    const sent = sentRetain(state.cases[0]!);
     for (const status of [403, 404]) {
       const next = applyResolveAttempt(state, {
         actorId: 'actor-ex',
         now: '2026-10-02T22:01:00.000Z',
         localAuditId: `local-${status}`,
-        plan,
+        plan: sent,
         server: { status, body: null },
       });
       expect(next.resolved).toBe(false);
@@ -81,12 +97,7 @@ describe('applyResolveAttempt', () => {
 
   it('rejects a 200 that has no success audit', () => {
     const state = openState();
-    const plan = decideExceptionResolve({
-      roles: ['exception_operator'],
-      item: state.cases[0]!,
-      resolution: 'retain_missing_student',
-      reason: 'supervised',
-    });
+    const plan = sentRetain(state.cases[0]!);
     const next = applyResolveAttempt(state, {
       actorId: 'client-clock-actor',
       now: '2026-10-02T22:02:00.000Z',
@@ -101,12 +112,7 @@ describe('applyResolveAttempt', () => {
 
   it('resolves only with server who/when/what and does not use the client clock', () => {
     const state = openState();
-    const plan = decideExceptionResolve({
-      roles: ['exception_operator'],
-      item: state.cases[0]!,
-      resolution: 'retain_missing_student',
-      reason: 'supervised',
-    });
+    const plan = sentRetain(state.cases[0]!);
     const next = applyResolveAttempt(state, {
       actorId: 'client-should-not-win',
       now: '2026-10-02T22:03:00.000Z',

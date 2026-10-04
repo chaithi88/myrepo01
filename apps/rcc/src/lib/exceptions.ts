@@ -9,6 +9,7 @@
  */
 
 import type { DismissalDto } from '../api/types.js';
+import { exceptionResolveRefusal } from './c3Actions.js';
 import { canResolveExceptions, canSeeRestrictionDetail } from './rccRoles.js';
 
 export const EXCEPTION_TYPES = [
@@ -149,6 +150,10 @@ export type ResolvePlan =
         | 'REASON_REQUIRED'
         | 'ALREADY_RESOLVED'
         | 'NO_SERVER_RESOLUTION'
+        | 'NO_RESOLUTION_ACTION'
+        | 'WORKFLOW_MISSING'
+        | 'WORKFLOW_ROUTE'
+        | 'EVIDENCE_REQUIRED'
         | 'SECONDARY_REVIEW'
         | 'STALE'
         | 'OFFLINE';
@@ -275,6 +280,9 @@ export function deriveExceptionsFromDismissals(
 }
 
 export function maskException(item: ExceptionCaseView, roles: readonly string[]): ExceptionCaseView {
+  if (item.type === 'custody_restriction') {
+    return { ...item, displayReason: 'Release blocked', restrictionDetail: null };
+  }
   if (!item.restrictionDetail) return { ...item, displayReason: item.fullReason };
   if (canSeeRestrictionDetail(roles)) {
     return {
@@ -412,15 +420,6 @@ export function decideExceptionResolve(input: {
         'Resolve requires exception_operator. The signed actor cannot mutate. No request will be sent.',
     };
   }
-  if (input.item.secondaryReviewerRequired && !input.item.secondaryReviewerName) {
-    return {
-      send: false,
-      code: 'SECONDARY_REVIEW',
-      exceptionId,
-      message:
-        'Secondary review is required and no reviewer is named. Resolve stays disabled.',
-    };
-  }
   if (FORBIDDEN_SET.has(input.resolution) || !SPEC_SET.has(input.resolution)) {
     return {
       send: false,
@@ -430,35 +429,18 @@ export function decideExceptionResolve(input: {
         'This resolution cannot grant guardian authority, erase history, confirm handoff, or actuate a signal.',
     };
   }
-  if (!input.item.allowedResolutions.includes(input.resolution as SpecResolution)) {
-    return {
-      send: false,
-      code: 'NO_SERVER_RESOLUTION',
-      exceptionId,
-      message:
-        'Allowed resolutions come from the server list for this case. None is permitted for this action.',
-    };
-  }
-  if (!input.reason.trim()) {
-    return {
-      send: false,
-      code: 'REASON_REQUIRED',
-      exceptionId,
-      message: 'A reason is required. No request will be sent.',
-    };
-  }
+  // P2-041 frozen map: a typed reviewer name is not approval, and this client
+  // does not POST /v1/exceptions/{id}/resolve for any catalog type.
+  const refusal = exceptionResolveRefusal(input.item.type);
   return {
-    send: true,
-    code: 'OK',
+    send: false,
+    code: refusal.code as
+      | 'NO_RESOLUTION_ACTION'
+      | 'WORKFLOW_MISSING'
+      | 'WORKFLOW_ROUTE'
+      | 'EVIDENCE_REQUIRED',
     exceptionId,
-    message:
-      'POST /v1/exceptions/{id}/resolve only. The case stays open until the server returns a success audit.',
-    path: `/v1/exceptions/${encodeURIComponent(exceptionId)}/resolve`,
-    body: {
-      expectedVersion: input.item.version,
-      resolution: input.resolution as SpecResolution,
-      reason: input.reason.trim(),
-    },
+    message: refusal.message,
   };
 }
 

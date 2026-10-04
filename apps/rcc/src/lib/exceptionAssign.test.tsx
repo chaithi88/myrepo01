@@ -51,7 +51,7 @@ describe('P2-036 exception operator assignment', () => {
     expect(post).not.toHaveBeenCalled();
   });
 
-  it('sends resolve for exception_operator', async () => {
+  it('does not send exception resolve for exception_operator on a custody case', async () => {
     const post = vi.fn(async (_body: unknown) => ({ ok: true }));
     const plan = decideExceptionResolve({
       roles: ['exception_operator'],
@@ -59,12 +59,9 @@ describe('P2-036 exception operator assignment', () => {
       resolution: 'retain_missing_student',
       reason: 'supervised in the office',
     });
-    expect(plan.send).toBe(true);
-    if (plan.send) {
-      expect(plan.path).toContain('/resolve');
-      await post(plan.body);
-    }
-    expect(post).toHaveBeenCalledOnce();
+    expect(plan.send).toBe(false);
+    if (!plan.send) expect(plan.code).toBe('NO_RESOLUTION_ACTION');
+    expect(post).not.toHaveBeenCalled();
   });
 
   it('school_admin assignment uses expectedVersion from the separate user GET /v1/me', async () => {
@@ -247,7 +244,8 @@ describe('P2-036 exception operator assignment', () => {
       resolution: 'retain_missing_student',
       reason: 'supervised in the office',
     });
-    expect(resolvePlan.send).toBe(true);
+    expect(resolvePlan.send).toBe(false);
+    if (!resolvePlan.send) expect(resolvePlan.code).toBe('NO_RESOLUTION_ACTION');
     const resolved = applyResolveAttempt(
       { cases: [item], audit: [] },
       {
@@ -255,27 +253,10 @@ describe('P2-036 exception operator assignment', () => {
         now: '2026-10-03T18:05:00.000Z',
         localAuditId: 'local-resolve',
         plan: resolvePlan,
-        server: {
-          status: 200,
-          body: {
-            exception: { exceptionId: item.exceptionId, status: 'resolved' },
-            audit: {
-              auditId: 'audit-resolve',
-              actorId: SYNTHETIC_EXCEPTION_COVER_USER_ID,
-              occurredAt: '2026-10-03T18:05:01.000Z',
-              action: 'exception_resolve',
-              entityType: 'exception_case',
-              entityId: item.exceptionId,
-              outcome: 'success',
-              beforeState: 'open',
-              afterState: 'resolved',
-              reason: 'supervised in the office',
-            },
-          },
-        },
       },
     );
-    expect(resolved.resolved).toBe(true);
+    expect(resolved.resolved).toBe(false);
+    expect(resolved.state.cases[0]?.status).not.toBe('resolved');
 
     const host = document.createElement('div');
     document.body.appendChild(host);
@@ -289,9 +270,9 @@ describe('P2-036 exception operator assignment', () => {
       'assign_role',
       'exception_resolve',
     ]);
-    expect(rows.every((row) => row.getAttribute('data-outcome') === 'success')).toBe(true);
+    expect(rows.map((row) => row.getAttribute('data-outcome'))).toEqual(['success', 'blocked']);
     expect(host.textContent).toContain('pickup_staff → pickup_staff,exception_operator');
-    expect(host.textContent).toContain('open → resolved');
+    expect(host.textContent).not.toContain('open → resolved');
     expect(host.textContent).not.toContain(OAKRIDGE.actorRcc);
     root.unmount();
     host.remove();

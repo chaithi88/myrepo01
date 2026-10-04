@@ -7,6 +7,7 @@ import { canAssignRoles } from '../lib/rccRoles.js';
 import { AuditStrip } from './AuditStrip.js';
 import { SYNTHETIC_EXCEPTION_COVER_USER_ID } from '../lib/exceptionAssign.js';
 import { OAKRIDGE } from '../api/oakridge.js';
+import { SessionClosePanel } from './SessionClosePanel.js';
 
 type Ops = ReturnType<typeof useOpsWorkspace>;
 
@@ -88,6 +89,7 @@ export function AdminWorkspace(props: { ops: Ops }) {
           <p className="hint">
             Application append-only audit is not tamper-proof against database administrators.
           </p>
+          <SessionClosePanel roles={ops.roles} />
           {ops.action.phase !== 'idle' ? (
             <p className="hint" data-testid="admin-action">
               {ops.action.phase}: {ops.action.label}
