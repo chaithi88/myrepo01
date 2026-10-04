@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ExceptionSecondaryApproved payload",
+  "description": "A different exception_operator or school_admin approved one proposed resolution and evidence revision (RG-016 B1 / P2-041). Does not authorize resolve for custody_restriction or staff_disagreement (C3 leaves them unsupported). No self-approval. No break-glass. No custody narrative. No bay fields. No signal write.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "exceptionId": { "type": "string", "minLength": 1 },
+    "schoolId": { "type": "string", "minLength": 1 },
+    "tenantId": { "type": "string", "minLength": 1 },
+    "sessionId": { "type": "string", "format": "uuid" },
+    "exceptionType": { "type": "string", "enum": ["custody_restriction", "staff_disagreement"] },
+    "approvalId": { "type": "string", "format": "uuid" },
+    "proposedResolution": {
+      "type": "string",
+      "enum": [
+        "correct_misread_plate",
+        "disassociate_false_observation",
+        "retain_missing_student",
+        "reschedule_pickup_method",
+        "reject_invalid_delegation",
+        "reconcile_duplicate_visit"
+      ]
+    },
+    "evidenceRevision": { "type": "string", "minLength": 1 },
+    "proposalDigest": { "type": "string", "minLength": 1 },
+    "reviewerUserId": { "type": "string", "format": "uuid" },
+    "reviewerRole": { "type": "string", "enum": ["exception_operator", "school_admin"] },
+    "proposerUserId": { "type": "string", "format": "uuid" },
+    "authorizesResolution": { "type": "boolean", "const": false },
+    "c3Action": { "type": "string", "const": "unsupported" },
+    "breakGlass": { "type": "boolean", "const": false },
+    "auditId": { "type": "string", "minLength": 1 },
+    "approvedAt": { "type": "string", "format": "date-time" },
+    "writesSignalState": { "type": "boolean", "const": false }
+  },
+  "required": [
+    "exceptionId",
+    "schoolId",
+    "tenantId",
+    "sessionId",
+    "exceptionType",
+    "approvalId",
+    "proposedResolution",
+    "evidenceRevision",
+    "proposalDigest",
+    "reviewerUserId",
+    "reviewerRole",
+    "proposerUserId",
+    "authorizesResolution",
+    "c3Action",
+    "breakGlass",
+    "auditId",
+    "approvedAt",
+    "writesSignalState"
+  ]
+}

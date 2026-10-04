@@ -18,10 +18,13 @@ Expanded from `docs/source-package/contracts/` during M0; Parent/guardian surfac
 | `events/pickup-plan-change-cancelled.payload.schema.json` | Parent payload (P2-029; pending change cancel) |
 | `events/exception-created.payload.schema.json` | Exception payload (P2-031a; case opened) |
 | `events/exception-resolved.payload.schema.json` | Exception payload (P2-031a; exception_operator resolve) |
+| `events/session-closed.payload.schema.json` | Session payload (P2-041; school_admin close) |
+| `events/session-reopened.payload.schema.json` | Session payload (P2-041; school_admin reopen) |
+| `events/exception-secondary-approved.payload.schema.json` | Exception payload (P2-041; secondary approval, does not authorize resolve) |
 | `events/visit-created.payload.schema.json` | Concrete payload (M0) |
 | `commands/observation.schema.json` | Envelope/command schema |
 | `commands/signal-command.schema.json` | Envelope/command schema |
-| `openapi/openapi.yaml` | `/v1` + Parent surfaces + pickup-plan cancel (P2-029) + Exceptions/audit/memberships (P2-031a) + Enhanced reserve/commit (P2-004 additive) |
+| `openapi/openapi.yaml` | `/v1` + Parent surfaces + pickup-plan cancel (P2-029) + Exceptions/audit/memberships (P2-031a) + session close/reopen and secondary approval (P2-041) + Enhanced reserve/commit (P2-004 additive) |
 | `fixtures/events/*` | Synthetic fixtures for schema validation |
 | `scripts/validate-schemas.mjs` | Offline ajv (draft 2020-12) validation — no network |
 
@@ -64,3 +67,12 @@ School-scoped ExceptionCase routes are specified in `docs/architecture/EXCEPTION
 - `POST /v1/memberships` (`school_admin` only)
 
 Resolve is **`exception_operator` only**. `rcc_operator` may list and create cases but cannot resolve or assign roles. Events: `exception.created`, `exception.resolved`. No bay fields. Resolve does not write signal state.
+
+## RG-016 close and resolutions (P2-041)
+
+See `docs/architecture/RG016_SESSION_CLOSE_AND_RESOLUTIONS.md`. RG-016 is not closed.
+
+- `POST /v1/sessions/{sessionId}/close` and `/reopen` — `school_admin` only. Delegated RCC close disabled.
+- `POST /v1/exceptions/{exceptionId}/secondary-approvals` — different current `exception_operator` or `school_admin`. Does not enable `custody_restriction` or `staff_disagreement`.
+- Resolve stays `exception_operator` only. Three C3 actions are blocked (`correct_misread_plate`, `reconcile_duplicate_visit`, `retain_missing_student`).
+- Events: `session.closed`, `session.reopened`, `exception.secondary_approved`.

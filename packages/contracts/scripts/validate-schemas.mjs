@@ -84,6 +84,9 @@ const fixtureMap = {
   'pickup-plan-change-cancelled.event.json': 'pickup-plan-change-cancelled.payload.schema.json',
   'exception-created.event.json': 'exception-created.payload.schema.json',
   'exception-resolved.event.json': 'exception-resolved.payload.schema.json',
+  'session-closed.event.json': 'session-closed.payload.schema.json',
+  'session-reopened.event.json': 'session-reopened.payload.schema.json',
+  'exception-secondary-approved.event.json': 'exception-secondary-approved.payload.schema.json',
 };
 
 if (!existsSync(fixturesDir)) {
