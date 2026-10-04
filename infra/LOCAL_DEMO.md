@@ -99,3 +99,7 @@ If that symlink is absent, `npm run start` creates a **new** cluster under the c
 ## P2-038 rebuild (2026-10-03 CT)
 
 Serving checkout is `/workspace/rideguard-wt-devops-p2038` at `bc9bc0180bc3cc23f79da30693a61af8bfa65c01` (not the P2-032 worktree). Same preserved cluster via symlink `infra/tcp-postgres/data` → `/workspace/rideguard-wt-devops/infra/tcp-postgres/data`. Startup commands above still apply from that checkout. See `evidence/handoffs/TASK-P2-038.md`.
+
+## P2-040 refresh (2026-10-03 CT)
+
+Serving checkout is `/workspace/rideguard-wt-devops-p2040` on `task/P2-040-devops-demo-refresh`. Processes were started from main tip `eaf688462cddf3205e969dd151edc7153a8ff773` (a later evidence commit on this branch does not change running code until the next restart). Same preserved cluster via symlink `infra/tcp-postgres/data` → `/workspace/rideguard-wt-devops/infra/tcp-postgres/data`. Edge journal left at `/workspace/rideguard-wt-devops-p2038/services/edge/data`. `SIGNAL_ACTUATION_ENABLED=false`. Parent UI (`apps/parent-web`, port 3003) is not part of this stack. See `evidence/handoffs/TASK-P2-040.md`.
