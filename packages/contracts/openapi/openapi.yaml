@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: RideGuard API
-  version: 0.2.0-p2-exceptions
+  version: 0.3.0-p2-041-rg016
   description: |
     OpenAPI grounded in specs/04, specs/09, specs/18.
     Operational mutations are authoritative at the edge; cloud proxies when online.
@@ -11,6 +11,7 @@ info:
     Enhanced reservation→commit→consume paths added (RG-011/P2-004); Security re-check still required to close SEC-002.
     Public claim resolve + presentation mint/renew (P2-010/SEC-014) additive. Synthetic CSV import (P2-017/SEC-005) additive. Synthetic data only. Not production-ready. Does not close SEC-005. Security re-check required to close SEC-014.
     Exceptions / Admin first slice (RG-016 / P2-031a): /exceptions, /exceptions/{id}, /exceptions/{id}/resolve, /audit-events, /memberships. Resolve is exception_operator only. No live-signal toggle. No bay fields.
+    RG-016 choices A2/B1/C3/D1/E1 (P2-041, contract only): /sessions/{id}/close, /sessions/{id}/reopen (school_admin only; delegated RCC close disabled), /exceptions/{id}/secondary-approvals. Does not close RG-016. Does not close SEC-004. No evidence registry. No custody narrative write.
 servers:
   - url: http://localhost:4100/v1
     description: Local edge (operational authority)
@@ -79,6 +80,146 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Session'
+  /sessions/{sessionId}/close:
+    post:
+      operationId: closeSession
+      summary: Close a dismissal session (school_admin only)
+      description: |
+        **P2-041 / RG-016 A2 contract** (not a cloud-api change). Specs/18
+        `POST /v1/sessions/{id}/close`. Paths here omit the `/v1` prefix.
+
+        **Role:** `school_admin` only. Delegated RCC close is **disabled**.
+        `rcc_operator`, `exception_operator`, and every other role are 403
+        `ROLE_DENIED`. There is no request flag that delegates close.
+
+        **Preconditions (server-evaluated; a client id is not proof):**
+        - Every student on the session has an allowed disposition from specs/03:
+          `handed_over`, `dismissed_other_method`, `absent`, or `held`.
+          Otherwise 409 `DISPOSITION_INCOMPLETE`.
+        - Every `held` student has named responsible staff. Otherwise 409
+          `HELD_STAFF_REQUIRED`.
+        - Visits and batch occupancy for the session are reconciled from
+          authoritative visit and batch rows. Otherwise 409
+          `RECONCILIATION_INCOMPLETE`. This contract does **not** add a
+          reconciliation-report resource and does not define a new occupancy
+          formula. `reconciliationReportId` is stored on the closure report;
+          it does not by itself satisfy the check.
+        - Each unresolved case (`open`, `in_progress`, `pending_secondary`,
+          `deferred`) has a named owner and exactly one acknowledgement in
+          `unresolvedCaseAcknowledgements` with `caseId`,
+          `reasonForRemainingOpen`, and `nextFollowUp`. Otherwise 409
+          `ACKNOWLEDGEMENT_INCOMPLETE`.
+
+        **Acknowledgement effects (always):** recording an acknowledgement
+        does **not** clear a hold, resolve the case, or mark a student
+        collected. The server stamps `acknowledgingActorId` and
+        `acknowledgedAt` from the authenticated school_admin and trusted time.
+        A client-supplied actor or timestamp is rejected (`additionalProperties:
+        false`). Closing does not delete open follow-up exceptions (specs/18).
+
+        **Result:** immutable `closureReport`. Later reopen must not rewrite it.
+        `expectedVersion` compare-and-swap (409 `STALE_VERSION`). Already closed
+        is 409 `ALREADY_CLOSED`. Idempotency-Key replay returns the original 200.
+        No bay fields. No live-signal write. No custody narrative field.
+      tags: [Sessions]
+      parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CloseSessionRequest'
+      responses:
+        '200':
+          description: Session closed with immutable closure report
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CloseSessionResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+          description: '`ROLE_DENIED`. Delegated RCC close stays disabled.'
+        '404':
+          description: Unknown session or session outside X-School-Id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '409':
+          $ref: '#/components/responses/Conflict'
+          description: |
+            `STALE_VERSION`, `ALREADY_CLOSED`, `DISPOSITION_INCOMPLETE`,
+            `HELD_STAFF_REQUIRED`, `RECONCILIATION_INCOMPLETE`,
+            `ACKNOWLEDGEMENT_INCOMPLETE`, or `IDEMPOTENCY_CONFLICT`.
+        '422':
+          description: Validation, or acknowledgement text rejected as a custody-narrative field
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+  /sessions/{sessionId}/reopen:
+    post:
+      operationId: reopenSession
+      summary: Reopen a closed session (school_admin only, separate audit)
+      description: |
+        **P2-041 / RG-016 A2 contract.** Reopen is a **separate audit**
+        (`action: session_reopen`). It must **not** replay commands, restore
+        consumed authorizations, or change handoff status. It must not rewrite
+        the immutable closure report from close.
+
+        **Role:** `school_admin` only. Delegated RCC close/reopen stays
+        disabled (403 `ROLE_DENIED` for `rcc_operator`).
+
+        **Preconditions:** session status is `closed` (else 409 `NOT_CLOSED`).
+        `expectedVersion` compare-and-swap. `reason` is required and is the
+        audit reason, not a custody narrative and not a client custody field.
+
+        Response consts: `replaysCommands=false`,
+        `restoresConsumedAuthorizations=false`, `changesHandoffStatus=false`,
+        `closureReportUnchanged=true`. No bay fields. No signal write.
+      tags: [Sessions]
+      parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReopenSessionRequest'
+      responses:
+        '200':
+          description: Session reopened; closure report unchanged
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReopenSessionResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+          description: '`ROLE_DENIED`. Delegated RCC reopen stays disabled.'
+        '404':
+          description: Unknown session or session outside X-School-Id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '409':
+          $ref: '#/components/responses/Conflict'
+          description: '`NOT_CLOSED`, `STALE_VERSION`, or `IDEMPOTENCY_CONFLICT`.'
+        '422':
+          description: Missing reason or rejected custody-narrative field
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
   /observations:
     post:
       operationId: ingestObservation
@@ -1177,10 +1318,13 @@ paths:
         `owner`, `type`, plus `status` and `sessionId`. RCC P2-031 always
         sends `sessionId`. Empty `exceptions` is a real empty list, not loading.
 
-        **Masking:** `restrictionDetail` is returned only to `exception_operator`
-        and `school_admin`. `rcc_operator` receives `restrictionDetail: null`
-        (release-blocked without the custody narrative). No bay fields (PRD-004).
-        This read does not toggle a live signal.
+        **E1 / D08:** this API does not accept or store custody narrative.
+        `restrictionDetail`, if present on a read, was not written by this
+        route, is **not authoritative for release**, and must not be treated
+        as permission to release. Release-blocked is status plus responsible
+        owner only. Missing narrative must not remove a restriction or permit
+        release. D08 stays open. `rcc_operator` receives `restrictionDetail: null`.
+        No bay fields (PRD-004). This read does not toggle a live signal.
       tags: [Exceptions]
       parameters:
         - $ref: '#/components/parameters/SchoolIdHeader'
@@ -1248,11 +1392,24 @@ paths:
 
         Server sets `status` to `in_progress` when `ownerUserId` is set, else
         `open`. Server sets `secondaryReviewerRequired` true for
-        `custody_restriction` and `staff_disagreement` (specs/07 secondary
-        reviewer; RCC design catalog). Optional `secondaryReviewerUserId` names
-        that reviewer; it must be an existing membership at `X-School-Id` with
-        `exception_operator` or `school_admin`. Clients must not send
-        `restrictionDetail` — custody narrative stays on the school record.
+        `custody_restriction` and `staff_disagreement` only. Optional
+        `secondaryReviewerUserId` may name a person but **naming is not the
+        B1 gate** and does not authorize resolve (P2-041). Use
+        `POST /exceptions/{exceptionId}/secondary-approvals`.
+
+        **E1:** clients must not send `restrictionDetail`, `custodyNarrative`,
+        `custodyText`, or `narrative`. Those keys are rejected
+        (`additionalProperties: false`). This route does not store custody
+        text. Missing narrative must not remove a restriction or permit release.
+        D08 stays open.
+
+        **D1:** `evidenceRefs` must be omitted or empty. Any non-empty ref is
+        422 `EVIDENCE_REGISTRY_UNAVAILABLE` (no approved registry this wave).
+        Do not invent a registry. Non-empty refs are not stored.
+
+        Server sets `allowedResolutions` and `resolutionActions` from the C3
+        map (see `ExceptionResolutionAction`). Blocked and unsupported types
+        get `allowedResolutions: []`.
 
         `Idempotency-Key` bound to actor, route, and body hash. Same key + same
         body replays 201; same key + different body is 409 `IDEMPOTENCY_CONFLICT`.
@@ -1281,9 +1438,11 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           description: |
-            Validation, including unknown type, forbidden resolution-like fields,
-            or `secondaryReviewerUserId` who lacks exception_operator/school_admin
-            at this school.
+            Validation, unknown type, forbidden resolution-like fields,
+            custody-narrative fields, non-empty `evidenceRefs`
+            (`EVIDENCE_REGISTRY_UNAVAILABLE`), or `secondaryReviewerUserId`
+            who lacks exception_operator/school_admin at this school.
+            Naming that reviewer still does not approve a resolution.
           content:
             application/json:
               schema:
@@ -1332,28 +1491,95 @@ paths:
         does not resolve. Oak seed `userOakRcc` lacks `exception_operator`;
         that is a seed gap, not permission to resolve.
 
-        **Allowed `resolution` values** (specs/07 examples only):
+        **Allowed `resolution` enum** (specs/07 examples only):
         `correct_misread_plate`, `disassociate_false_observation`,
         `retain_missing_student`, `reschedule_pickup_method`,
         `reject_invalid_delegation`, `reconcile_duplicate_visit`.
-        The value must also be in this case's server `allowedResolutions`.
+        The value must also be in this case's server `allowedResolutions`,
+        which lists **only C3 actions whose status is `executable`**.
+
+        **C3 map** (see `ExceptionResolutionAction`). No other resolution
+        action exists. None of these grants guardian authority, clears a
+        custody restriction, confirms physical handoff, authorizes exit, or
+        marks collected. Resolve does not write signal state (PRD-004).
+
+        Executable this wave (underlying workflow must be the named route;
+        do not invent another effect):
+        - `mismatched_tag_plate` → `disassociate_false_observation` via
+          `POST /visits/{visitId}/resolve` using the case `visitId`
+          (unknown / not a selected-vehicle association). 422
+          `WORKFLOW_TARGET_MISSING` when `visitId` is absent.
+        - `invalid_qr` → `reject_invalid_delegation` via
+          `POST /delegations/{delegationId}/revoke` using the case
+          `delegationId`. 422 `WORKFLOW_TARGET_MISSING` when it is absent.
+          An `already_committed` revoke outcome must not change handoff status
+          or count as a successful rejection that marks collected.
+        - `late_parent` → `reschedule_pickup_method` via the existing
+          pickup-plan change-request workflow
+          (`POST /pickup-plans/{studentId}/change-requests`, and
+          `POST /pickup-plan-change-requests/{changeRequestId}/decide` when
+          that workflow already requires school review). Cutoff rules of that
+          workflow stay in force. 422 `WORKFLOW_TARGET_MISSING` when
+          `studentId` is absent.
+
+        Blocked (422 `RESOLUTION_ACTION_BLOCKED`, not in `allowedResolutions`):
+        - `unreadable_plate` → `correct_misread_plate`. Visit resolve exists,
+          but the action requires approved evidence and no evidence registry
+          exists (D1). Non-empty `evidenceRefs` is 422
+          `EVIDENCE_REGISTRY_UNAVAILABLE`; omitted or empty is 422
+          `EVIDENCE_REQUIRED`. Do not weaken either rule.
+        - `duplicate_active_visit` → `reconcile_duplicate_visit`. No
+          contracted reconcile-duplicate route. Visit resolve does not
+          reconcile two active visits.
+        - `missing_student` → `retain_missing_student`. Specs/18
+          `POST /dismissals/{id}/retain` is **not** in this OpenAPI.
+
+        Unsupported (422 `RESOLUTION_NOT_ALLOWED`, empty `allowedResolutions`):
+        `unknown_tag`, `changed_driver`, `custody_restriction`,
+        `stalled_vehicle`, `overtaking`, `staff_disagreement`.
+        B1 secondary approval does **not** enable `custody_restriction` or
+        `staff_disagreement`.
 
         **Never accepted** (422 `RESOLUTION_FORBIDDEN`):
         `grant_guardian_authority`, `erase_history`, `confirm_physical_handoff`,
-        `authorize_exit`, `mark_collected`. Resolve does not write signal state
-        and is not a live-signal toggle (PRD-004, specs/07).
+        `authorize_exit`, `mark_collected`.
+
+        **B1 gate (does not replace C3):** naming `secondaryReviewerUserId`
+        or `secondaryReviewerName` is **not** sufficient. For
+        `custody_restriction` and `staff_disagreement` there is no executable
+        resolution, so resolve stays 422 `RESOLUTION_NOT_ALLOWED` even when a
+        still-valid secondary approval exists. If a later contract marks one
+        of those types executable, resolve must still 409
+        `SECONDARY_APPROVAL_REQUIRED` unless a **different** current
+        `exception_operator` or `school_admin` at this school has a valid
+        approval of the **same** `resolution` and evidence revision
+        (`POST /exceptions/{exceptionId}/secondary-approvals`). A changed
+        resolution or evidence revision is 409 `SECONDARY_APPROVAL_INVALID`.
+        No self-approval. No break-glass. The P2-031a "named reviewer"
+        `SECONDARY_REVIEW` check is **not** this gate.
+
+        **D1:** non-empty `evidenceRefs` is always 422
+        `EVIDENCE_REGISTRY_UNAVAILABLE`. `correct_misread_plate` additionally
+        requires approved evidence, so empty or omitted refs are 422
+        `EVIDENCE_REQUIRED`. Do not drop the evidence requirement to make the
+        action executable.
+
+        **E1:** no custody narrative field. `reason` is an operational audit
+        reason, not client-supplied custody text, and is not authoritative
+        for release.
 
         **Preconditions:** `reason` required. `expectedVersion` compare-and-swap.
-        If `secondaryReviewerRequired` and `secondaryReviewerName` is null,
-        409 `SECONDARY_REVIEW` (case stays open). Already `resolved` is 409
-        `ALREADY_RESOLVED` (history is not rewritten). Stale version is 409
-        `STALE_VERSION`.
+        Already `resolved` is 409 `ALREADY_RESOLVED` (history is not rewritten).
+        Stale version is 409 `STALE_VERSION`.
 
-        **Success body:** `exception.status` is `resolved` and `audit.outcome`
-        is `success` with `auditId`, `actorId`, `occurredAt`, `action`
-        (`exception_resolve`), `entityType` (`exception_case`), `entityId`,
-        `reason`, `beforeState`, `afterState`. Emit `exception.resolved`.
-        Idempotency-Key replay returns the original 200.
+        **Success body:** only for an executable C3 action whose workflow
+        target is present and whose evidence rule passes. `exception.status`
+        is `resolved` and `audit.outcome` is `success` with `auditId`,
+        `actorId`, `occurredAt`, `action` (`exception_resolve`), `entityType`
+        (`exception_case`), `entityId`, `reason`, `beforeState`, `afterState`.
+        Emit `exception.resolved`. Idempotency-Key replay returns the original
+        200. Success must not grant guardian authority, clear a custody
+        restriction, confirm physical handoff, authorize exit, or mark collected.
       tags: [Exceptions]
       parameters:
         - $ref: '#/components/parameters/SchoolIdHeader'
@@ -1386,12 +1612,105 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
           description: |
-            `STALE_VERSION`, `ALREADY_RESOLVED`, `SECONDARY_REVIEW`, or
-            `IDEMPOTENCY_CONFLICT`. Case is not marked resolved.
+            `STALE_VERSION`, `ALREADY_RESOLVED`, `SECONDARY_APPROVAL_REQUIRED`,
+            `SECONDARY_APPROVAL_INVALID`, or `IDEMPOTENCY_CONFLICT`.
+            Case is not marked resolved. `SECONDARY_REVIEW` (name present/absent)
+            is not the B1 gate.
         '422':
           description: |
-            `RESOLUTION_FORBIDDEN`, `RESOLUTION_NOT_ALLOWED` (not in this case's
-            allowedResolutions), or missing reason.
+            `RESOLUTION_FORBIDDEN`, `RESOLUTION_NOT_ALLOWED` (type has no C3
+            action, or value not in allowedResolutions), `RESOLUTION_ACTION_BLOCKED`,
+            `WORKFLOW_TARGET_MISSING`, `EVIDENCE_REGISTRY_UNAVAILABLE`,
+            `EVIDENCE_REQUIRED`, or missing reason.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+  /exceptions/{exceptionId}/secondary-approvals:
+    post:
+      operationId: approveExceptionSecondaryReview
+      summary: Authenticated secondary approval of a proposed resolution
+      description: |
+        **P2-041 / RG-016 B1 contract** (not a cloud-api change). Separate
+        from resolve. Records that the **authenticated caller** approved one
+        concrete proposed resolution and evidence revision. Naming a reviewer
+        on create or resolve is not this call.
+
+        **Who:** a different person who **currently** holds `exception_operator`
+        or `school_admin` at `X-School-Id`. The caller is the reviewer; the
+        body must not name the reviewer. Role comes from the membership, not
+        from the body.
+
+        **Only** when the case type is `custody_restriction` or
+        `staff_disagreement`. Any other type is 409
+        `SECONDARY_REVIEW_NOT_APPLICABLE`.
+
+        **Does not enable** those types. C3 leaves both **unsupported**
+        (`allowedResolutions: []`). `authorizesResolution` is false.
+        This call does not resolve the case, clear a hold, clear a custody
+        restriction, grant guardian authority, confirm handoff, authorize
+        exit, or mark collected. No break-glass property; a break-glass key
+        is rejected.
+
+        **Self-approval:** if the caller is the case proposer (`ownerUserId`
+        when set, otherwise the creating actor), 403 `SELF_APPROVAL_FORBIDDEN`
+        when some other eligible member currently exists. If no other person
+        currently holds `exception_operator` or `school_admin` at this school,
+        409 `NO_ELIGIBLE_REVIEWER` (blocked). A display name is not eligibility.
+
+        **Binding:** approval stores `proposedResolution` + `evidenceRevision`
+        and a server `proposalDigest` of that pair. A later approval with a
+        different pair invalidates prior approvals for this case (separate
+        audit; prior `valid` becomes false). Resolve of an executable action
+        (none for these types this wave) must match a still-valid digest.
+
+        **D1:** `evidenceIds` must be omitted or empty. Non-empty is 422
+        `EVIDENCE_REGISTRY_UNAVAILABLE`. No registry this wave.
+        **E1:** no custody narrative field.
+
+        Idempotency-Key bound to actor, route, and body hash. `expectedVersion`
+        compare-and-swap on the case (409 `STALE_VERSION`) but this call does
+        not by itself resolve the case. Already-resolved case is 409
+        `ALREADY_RESOLVED`.
+      tags: [Exceptions]
+      parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
+        - $ref: '#/components/parameters/ExceptionId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SecondaryApprovalRequest'
+      responses:
+        '201':
+          description: Approval recorded; resolution remains unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SecondaryApprovalResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+          description: |
+            `ROLE_DENIED` or `SELF_APPROVAL_FORBIDDEN`. No break-glass.
+        '404':
+          description: Unknown or other-school id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '409':
+          $ref: '#/components/responses/Conflict'
+          description: |
+            `NO_ELIGIBLE_REVIEWER`, `SECONDARY_REVIEW_NOT_APPLICABLE`,
+            `STALE_VERSION`, `ALREADY_RESOLVED`, or `IDEMPOTENCY_CONFLICT`.
+        '422':
+          description: |
+            Validation, `EVIDENCE_REGISTRY_UNAVAILABLE`, or a custody-narrative
+            / break-glass field.
           content:
             application/json:
               schema:
@@ -1637,6 +1956,10 @@ components:
         expectedVersion: { type: integer, minimum: 1 }
     MeResponse:
       type: object
+      description: |
+        Identity and memberships only. No custody narrative, restrictionDetail,
+        or client-supplied custody text. Not authoritative for release. D08
+        stays open (E1).
       required: [actorId, authMode, memberships]
       properties:
         actorId: { type: string }
@@ -1680,8 +2003,18 @@ components:
         sessionId: { type: string, format: uuid }
         version: { type: integer }
         mode: { enum: [STANDARD, ENHANCED_SECURITY] }
-        status: { type: string }
+        status:
+          type: string
+          description: |
+            Includes `closed` after POST /sessions/{sessionId}/close and the
+            reopened status after POST /sessions/{sessionId}/reopen. Reopen
+            does not erase the closure report.
         policyRevision: { type: integer }
+        closureReportId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Set when an immutable closure report exists. Reopen does not clear it.
     ObservationRequest:
       type: object
       required: [deviceId, deviceSequence, observedAt, laneId, observationType]
@@ -2148,7 +2481,7 @@ components:
     PendingRelationshipListResponse:
       type: object
       required: [pending]
-      description: Staff pending list — Backend returns `{ pending: Invitation[] }`.
+      description: "Staff pending list. Backend returns a pending array of Invitation."
       properties:
         pending:
           type: array
@@ -2401,9 +2734,13 @@ components:
       type: object
       additionalProperties: false
       description: |
-        Matches apps/rcc ExceptionCaseApiDto. restrictionDetail is null unless
-        the caller is exception_operator or school_admin. No bay fields.
-        allowedResolutions is only ExceptionResolution values (never forbidden).
+        School-scoped exception case. No bay fields.
+        allowedResolutions lists only C3 actions with status executable
+        (P2-041). Empty when the type is unsupported or the mapped action is
+        blocked. Never includes forbidden resolutions.
+        resolutionActions is the single normative C3 row for this type.
+        restrictionDetail is not stored from client input and is never
+        authoritative for release (E1). D08 stays open.
       required:
         - exceptionId
         - schoolId
@@ -2413,6 +2750,7 @@ components:
         - status
         - reason
         - allowedResolutions
+        - resolutionActions
         - secondaryReviewerRequired
         - version
       properties:
@@ -2422,6 +2760,13 @@ components:
         studentId: { type: string, format: uuid, nullable: true }
         dismissalId: { type: string, format: uuid, nullable: true }
         visitId: { type: string, format: uuid, nullable: true }
+        delegationId:
+          type: string
+          format: uuid
+          nullable: true
+          description: |
+            Link used only so reject_invalid_delegation can target the existing
+            POST /delegations/{delegationId}/revoke route. Not a new workflow.
         laneId: { type: string, format: uuid, nullable: true }
         familyLabel:
           type: string
@@ -2437,7 +2782,13 @@ components:
         restrictionDetail:
           type: string
           nullable: true
-          description: School-record narrative. Null for rcc_operator. Never accepted on create.
+          description: |
+            Not accepted on create or resolve. Not stored from this API.
+            If a non-null value appears for exception_operator or school_admin,
+            it is out of scope for release (E1): never authoritative, never a
+            reason to clear a restriction or permit release. rcc_operator
+            receives null. Minimum permitted blocked facts are case status
+            and responsible owner. D08 stays open. No client custody text.
         ownerUserId: { type: string, format: uuid, nullable: true }
         ownerName: { type: string, nullable: true }
         evidenceSummary: { type: string, nullable: true }
@@ -2447,11 +2798,30 @@ components:
           items: { type: string }
         allowedResolutions:
           type: array
+          description: |
+            Executable C3 resolutions only. Empty for unsupported types and
+            for blocked actions (correct_misread_plate, reconcile_duplicate_visit,
+            retain_missing_student this wave).
           items:
             $ref: '#/components/schemas/ExceptionResolution'
+        resolutionActions:
+          type: array
+          minItems: 1
+          maxItems: 1
+          description: The one C3 map row for this case type. Server-owned.
+          items:
+            $ref: '#/components/schemas/ExceptionResolutionAction'
         secondaryReviewerRequired: { type: boolean }
-        secondaryReviewerUserId: { type: string, format: uuid, nullable: true }
-        secondaryReviewerName: { type: string, nullable: true }
+        secondaryReviewerUserId:
+          type: string
+          format: uuid
+          nullable: true
+          description: |
+            Optional name only. Not a B1 approval. Does not authorize resolve.
+        secondaryReviewerName:
+          type: string
+          nullable: true
+          description: Display only. Not a B1 approval and not eligibility.
         openedAt: { type: string, format: date-time, nullable: true }
         version: { type: integer, minimum: 1 }
     ExceptionListResponse:
@@ -2485,16 +2855,26 @@ components:
         familyLabel:
           type: string
           description: Permitted family identifier. Not custody text.
+        delegationId:
+          type: string
+          format: uuid
+          description: |
+            Optional link for invalid_qr → existing delegation revoke.
+            Does not revoke on create.
         secondaryReviewerUserId:
           type: string
           format: uuid
           description: |
-            Optional named reviewer. Must hold exception_operator or school_admin
-            at X-School-Id. Required later to resolve when secondaryReviewerRequired.
+            Optional name. Must hold exception_operator or school_admin at
+            X-School-Id if sent. Naming does **not** approve a resolution
+            and is not required for the B1 gate (that gate is
+            POST /exceptions/{exceptionId}/secondary-approvals).
         evidenceRefs:
           type: array
           items: { type: string, minLength: 1 }
-          description: Approved evidence ids only. Not signal commands.
+          description: |
+            D1: omit or empty. Any item is 422 EVIDENCE_REGISTRY_UNAVAILABLE.
+            Not stored. Not a signal command. Not custody text.
     ResolveExceptionRequest:
       type: object
       additionalProperties: false
@@ -2507,7 +2887,12 @@ components:
         evidenceRefs:
           type: array
           items: { type: string, minLength: 1 }
-          description: Optional approved evidence ids. Does not actuate a signal.
+          description: |
+            D1: omit or empty unless a registry exists (it does not this wave).
+            Non-empty is 422 EVIDENCE_REGISTRY_UNAVAILABLE and is not stored.
+            correct_misread_plate requires approved evidence, so omit/empty is
+            422 EVIDENCE_REQUIRED and the action stays blocked. Does not
+            actuate a signal. Not custody text.
     ResolveExceptionResponse:
       type: object
       additionalProperties: false
@@ -2600,6 +2985,354 @@ components:
                 entityType:
                   type: string
                   const: membership
+                outcome:
+                  type: string
+                  const: success
+
+
+    StudentCloseDisposition:
+      type: string
+      description: |
+        Specs/03 end-of-session dispositions. Server-evaluated at close.
+        Not a client write API and not a new pickup method.
+      enum: [handed_over, dismissed_other_method, absent, held]
+    UnresolvedCaseAcknowledgement:
+      type: object
+      additionalProperties: false
+      description: |
+        Client acknowledgement of one unresolved case at session close (A2).
+        Does not include actor or timestamp; the server stamps those.
+        Must not clear a hold, resolve the case, or mark a student collected.
+        reasonForRemainingOpen and nextFollowUp are operational, not custody
+        narrative, and are not authoritative for release (E1).
+      required: [caseId, reasonForRemainingOpen, nextFollowUp]
+      properties:
+        caseId:
+          type: string
+          minLength: 1
+          description: Exception case id.
+        reasonForRemainingOpen: { type: string, minLength: 1 }
+        nextFollowUp: { type: string, minLength: 1 }
+    UnresolvedCaseAcknowledgementRecord:
+      type: object
+      additionalProperties: false
+      description: |
+        Server record of an acknowledgement. Actor is the authenticated
+        school_admin. Consts forbid hold clear, resolve, and collected.
+      required:
+        - caseId
+        - acknowledgingActorId
+        - acknowledgedAt
+        - reasonForRemainingOpen
+        - nextFollowUp
+        - clearsHold
+        - resolvesCase
+        - marksCollected
+      properties:
+        caseId: { type: string, minLength: 1 }
+        acknowledgingActorId: { type: string, minLength: 1 }
+        acknowledgedAt: { type: string, format: date-time }
+        reasonForRemainingOpen: { type: string, minLength: 1 }
+        nextFollowUp: { type: string, minLength: 1 }
+        clearsHold: { type: boolean, const: false }
+        resolvesCase: { type: boolean, const: false }
+        marksCollected: { type: boolean, const: false }
+    CloseSessionRequest:
+      type: object
+      additionalProperties: false
+      required: [expectedVersion, reconciliationReportId, unresolvedCaseAcknowledgements]
+      properties:
+        expectedVersion: { type: integer, minimum: 1 }
+        reconciliationReportId:
+          type: string
+          format: uuid
+          description: |
+            Stored on the closure report (specs/18). Not proof that visits
+            and batch occupancy are reconciled; the server checks those rows.
+            This wave does not add a reconciliation-report resource.
+        unresolvedCaseAcknowledgements:
+          type: array
+          items:
+            $ref: '#/components/schemas/UnresolvedCaseAcknowledgement'
+    SessionClosureReport:
+      type: object
+      additionalProperties: false
+      description: |
+        Immutable closure report returned by close (A2). Reopen must not
+        modify these fields. Not a custody record. No bay fields. No signal state.
+      required:
+        - closureReportId
+        - sessionId
+        - schoolId
+        - closedByActorId
+        - closedAt
+        - sessionVersionClosed
+        - reconciliationReportId
+        - studentDispositionCounts
+        - acknowledgements
+        - immutable
+        - unresolvedCasesRemainOpen
+        - clearsHolds
+        - marksCollected
+      properties:
+        closureReportId: { type: string, format: uuid }
+        sessionId: { type: string, format: uuid }
+        schoolId: { type: string, minLength: 1 }
+        closedByActorId: { type: string, minLength: 1 }
+        closedAt: { type: string, format: date-time }
+        sessionVersionClosed: { type: integer, minimum: 1 }
+        reconciliationReportId: { type: string, format: uuid }
+        studentDispositionCounts:
+          type: array
+          description: Counts only. No student names. Specs/03 dispositions.
+          items:
+            type: object
+            additionalProperties: false
+            required: [disposition, count]
+            properties:
+              disposition:
+                $ref: '#/components/schemas/StudentCloseDisposition'
+              count: { type: integer, minimum: 0 }
+        acknowledgements:
+          type: array
+          items:
+            $ref: '#/components/schemas/UnresolvedCaseAcknowledgementRecord'
+        immutable: { type: boolean, const: true }
+        unresolvedCasesRemainOpen: { type: boolean, const: true }
+        clearsHolds: { type: boolean, const: false }
+        marksCollected: { type: boolean, const: false }
+    CloseSessionResponse:
+      type: object
+      additionalProperties: false
+      required: [session, closureReport, audit]
+      properties:
+        session:
+          $ref: '#/components/schemas/Session'
+        closureReport:
+          $ref: '#/components/schemas/SessionClosureReport'
+        audit:
+          allOf:
+            - $ref: '#/components/schemas/ServerAudit'
+            - type: object
+              properties:
+                action:
+                  type: string
+                  const: session_close
+                entityType:
+                  type: string
+                  const: dismissal_session
+                outcome:
+                  type: string
+                  const: success
+    ReopenSessionRequest:
+      type: object
+      additionalProperties: false
+      description: |
+        No field can set replay, authorization restore, or handoff change.
+        Those effects are forbidden and are response constants, not inputs.
+      required: [expectedVersion, reason]
+      properties:
+        expectedVersion: { type: integer, minimum: 1 }
+        reason:
+          type: string
+          minLength: 1
+          description: Audit reason for session_reopen. Not custody text.
+    ReopenSessionResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - session
+        - closureReportId
+        - closureReportUnchanged
+        - replaysCommands
+        - restoresConsumedAuthorizations
+        - changesHandoffStatus
+        - audit
+      properties:
+        session:
+          $ref: '#/components/schemas/Session'
+        closureReportId:
+          type: string
+          format: uuid
+          description: The close report id. Contents are not rewritten.
+        closureReportUnchanged: { type: boolean, const: true }
+        replaysCommands: { type: boolean, const: false }
+        restoresConsumedAuthorizations: { type: boolean, const: false }
+        changesHandoffStatus: { type: boolean, const: false }
+        audit:
+          allOf:
+            - $ref: '#/components/schemas/ServerAudit'
+            - type: object
+              properties:
+                action:
+                  type: string
+                  const: session_reopen
+                entityType:
+                  type: string
+                  const: dismissal_session
+                outcome:
+                  type: string
+                  const: success
+    ExceptionActionStatus:
+      type: string
+      description: C3 action status for one exception type (P2-041).
+      enum: [executable, blocked, unsupported]
+    ExceptionResolutionAction:
+      type: object
+      additionalProperties: false
+      description: |
+        Normative server-owned C3 row (P2-041). One row per case, matching type.
+
+        executable:
+        - mismatched_tag_plate / disassociate_false_observation /
+          POST /visits/{visitId}/resolve / evidenceRequired false
+        - invalid_qr / reject_invalid_delegation /
+          POST /delegations/{delegationId}/revoke / evidenceRequired false
+        - late_parent / reschedule_pickup_method /
+          POST /pickup-plans/{studentId}/change-requests / evidenceRequired false
+
+        blocked (blockCode WORKFLOW_MISSING or evidence codes):
+        - unreadable_plate / correct_misread_plate / evidenceRequired true /
+          visit resolve exists but D1 blocks (EVIDENCE_REGISTRY_UNAVAILABLE
+          and EVIDENCE_REQUIRED). blockCode EVIDENCE_REGISTRY_UNAVAILABLE.
+        - duplicate_active_visit / reconcile_duplicate_visit /
+          blockCode WORKFLOW_MISSING (no reconcile-duplicate route).
+        - missing_student / retain_missing_student /
+          blockCode WORKFLOW_MISSING (POST /dismissals/{id}/retain absent).
+
+        unsupported (resolution null, no C3 action):
+        unknown_tag, changed_driver, custody_restriction, stalled_vehicle,
+        overtaking, staff_disagreement. Secondary approval does not change
+        custody_restriction or staff_disagreement to executable.
+
+        Consts below are always false. No signal write. No bay fields.
+      required:
+        - exceptionType
+        - status
+        - evidenceRequired
+        - grantsGuardianAuthority
+        - clearsCustodyRestriction
+        - confirmsPhysicalHandoff
+        - authorizesExit
+        - marksCollected
+        - writesSignalState
+      properties:
+        exceptionType:
+          $ref: '#/components/schemas/ExceptionType'
+        resolution:
+          allOf:
+            - $ref: '#/components/schemas/ExceptionResolution'
+          nullable: true
+        status:
+          $ref: '#/components/schemas/ExceptionActionStatus'
+        underlyingWorkflow:
+          type: string
+          nullable: true
+          description: Existing OpenAPI path template, or null when none.
+        blockCode:
+          type: string
+          nullable: true
+          description: |
+            Null when executable or unsupported. Blocked rows use
+            EVIDENCE_REGISTRY_UNAVAILABLE or WORKFLOW_MISSING.
+        blockReason:
+          type: string
+          nullable: true
+        evidenceRequired: { type: boolean }
+        grantsGuardianAuthority: { type: boolean, const: false }
+        clearsCustodyRestriction: { type: boolean, const: false }
+        confirmsPhysicalHandoff: { type: boolean, const: false }
+        authorizesExit: { type: boolean, const: false }
+        marksCollected: { type: boolean, const: false }
+        writesSignalState: { type: boolean, const: false }
+    SecondaryApprovalRequest:
+      type: object
+      additionalProperties: false
+      description: |
+        B1. Reviewer identity is the authenticated caller, not a body field.
+        No break-glass. No custody narrative. evidenceIds non-empty is rejected.
+      required: [expectedVersion, proposedResolution, evidenceRevision]
+      properties:
+        expectedVersion: { type: integer, minimum: 1 }
+        proposedResolution:
+          $ref: '#/components/schemas/ExceptionResolution'
+        evidenceRevision:
+          type: string
+          minLength: 1
+          description: |
+            Revision token of the evidence set being approved. Bound into
+            proposalDigest with proposedResolution. Changing either later
+            invalidates this approval. This wave the only acceptable evidence
+            set is empty; this token identifies that empty revision, not a
+            registry object.
+        evidenceIds:
+          type: array
+          items: { type: string, minLength: 1 }
+          description: |
+            Omit or empty. Any item is 422 EVIDENCE_REGISTRY_UNAVAILABLE (D1).
+    SecondaryApproval:
+      type: object
+      additionalProperties: false
+      required:
+        - approvalId
+        - exceptionId
+        - exceptionType
+        - reviewerUserId
+        - reviewerRole
+        - proposerUserId
+        - proposedResolution
+        - evidenceRevision
+        - proposalDigest
+        - approvedAt
+        - valid
+        - authorizesResolution
+        - c3Action
+        - clearsHold
+        - breakGlass
+      properties:
+        approvalId: { type: string, format: uuid }
+        exceptionId: { type: string, minLength: 1 }
+        exceptionType:
+          type: string
+          enum: [custody_restriction, staff_disagreement]
+        reviewerUserId: { type: string, minLength: 1 }
+        reviewerRole:
+          type: string
+          enum: [exception_operator, school_admin]
+        proposerUserId: { type: string, minLength: 1 }
+        proposedResolution:
+          $ref: '#/components/schemas/ExceptionResolution'
+        evidenceRevision: { type: string, minLength: 1 }
+        proposalDigest: { type: string, minLength: 1 }
+        approvedAt: { type: string, format: date-time }
+        valid: { type: boolean }
+        authorizesResolution:
+          type: boolean
+          const: false
+          description: C3 leaves these types unsupported. Approval does not enable resolve.
+        c3Action:
+          type: string
+          const: unsupported
+        clearsHold: { type: boolean, const: false }
+        breakGlass: { type: boolean, const: false }
+    SecondaryApprovalResponse:
+      type: object
+      additionalProperties: false
+      required: [approval, audit]
+      properties:
+        approval:
+          $ref: '#/components/schemas/SecondaryApproval'
+        audit:
+          allOf:
+            - $ref: '#/components/schemas/ServerAudit'
+            - type: object
+              properties:
+                action:
+                  type: string
+                  const: exception_secondary_approval
+                entityType:
+                  type: string
+                  const: exception_case
                 outcome:
                   type: string
                   const: success

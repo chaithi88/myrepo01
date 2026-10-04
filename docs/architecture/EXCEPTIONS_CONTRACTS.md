@@ -1,6 +1,8 @@
 # Exceptions, audit, and staff membership contracts (P2-031a)
 
-RG-016 first slice. Contract only — cloud-api does not implement these routes yet.
+P2-041 extends this slice (session close/reopen, secondary approval, C3 map, evidence, no narrative) in `docs/architecture/RG016_SESSION_CLOSE_AND_RESOLUTIONS.md`. RG-016 is **not** closed. This file's role matrix is unchanged: resolve stays `exception_operator` only; membership writes stay `school_admin` only.
+
+RG-016 first slice. P2-041 is contract-only and does not change cloud-api, RCC, or the Oak seed.
 Grounded in specs/03, specs/04 (`/exceptions`, `/exceptions/{id}/resolve`), specs/07, specs/18, `docs/security/ROLE_PERMISSIONS.md`, and the RCC P2-031 client (`apps/rcc/src/lib/exceptions.ts`, `auditTrail.ts`, `rccRoles.ts`).
 
 No pickup-bay fields (PRD-004). No live-signal toggle: resolve and create do not write signal state. Synthetic local auth only (no production IdP).
@@ -17,19 +19,19 @@ No pickup-bay fields (PRD-004). No live-signal toggle: resolve and create do not
 
 Other staff roles (`classroom_staff`, `pickup_staff`, `enhanced_verifier`) are denied on these routes unless the same membership also holds one of the roles above. UI visibility is not authorization.
 
-`restrictionDetail` is returned only to `exception_operator` and `school_admin`. `rcc_operator` gets `null` (release blocked, no custody narrative).
+`restrictionDetail` is not stored from client input and is never authoritative for release (E1 / P2-041). `rcc_operator` gets `null`. Release-blocked is status and responsible owner only. D08 stays open.
 
 ## Types and resolutions
 
 Types (specs/03, RCC `EXCEPTION_TYPES` snake_case only): `unknown_tag`, `unreadable_plate`, `mismatched_tag_plate`, `duplicate_active_visit`, `changed_driver`, `invalid_qr`, `missing_student`, `custody_restriction`, `late_parent`, `stalled_vehicle`, `overtaking`, `staff_disagreement`.
 
-Resolutions (specs/07 examples, RCC `SPEC_RESOLUTIONS` only): `correct_misread_plate`, `disassociate_false_observation`, `retain_missing_student`, `reschedule_pickup_method`, `reject_invalid_delegation`, `reconcile_duplicate_visit`. The value must also be in that case's server `allowedResolutions`.
+Resolutions (specs/07 examples, RCC `SPEC_RESOLUTIONS` only): `correct_misread_plate`, `disassociate_false_observation`, `retain_missing_student`, `reschedule_pickup_method`, `reject_invalid_delegation`, `reconcile_duplicate_visit`. The value must also be in that case's server `allowedResolutions`, which after P2-041 lists only executable C3 actions (empty when blocked or unsupported).
 
 **Forbidden** (422 `RESOLUTION_FORBIDDEN`, never in the enum): `grant_guardian_authority`, `erase_history`, `confirm_physical_handoff`, `authorize_exit`, `mark_collected`.
 
-Case status: `open`, `in_progress`, `pending_secondary`, `deferred`, `resolved`. Create sets `in_progress` when `ownerUserId` is set, otherwise `open`. `deferred` still counts as unresolved at session close (specs/03). Clients must not send `restrictionDetail`; custody text stays on the school record.
+Case status: `open`, `in_progress`, `pending_secondary`, `deferred`, `resolved`. Create sets `in_progress` when `ownerUserId` is set, otherwise `open`. `deferred` still counts as unresolved at session close (specs/03). Clients must not send `restrictionDetail` or any custody narrative. This API does not store it. Missing narrative must not remove a restriction or permit release (E1). D08 stays open.
 
-`secondaryReviewerRequired` is true for `custody_restriction` and `staff_disagreement` (specs/07 secondary reviewer; RCC design catalog). Optional `secondaryReviewerUserId` on create must already hold `exception_operator` or `school_admin` at `X-School-Id`. Resolve while required and unnamed is 409 `SECONDARY_REVIEW`. This slice does not add a separate reviewer endpoint.
+`secondaryReviewerRequired` is true for `custody_restriction` and `staff_disagreement`. Optional `secondaryReviewerUserId` on create may name a person who holds `exception_operator` or `school_admin`, but **naming is not authorization**. P2-041 replaces the P2-031a "unnamed reviewer → 409 SECONDARY_REVIEW" gate. See `docs/architecture/RG016_SESSION_CLOSE_AND_RESOLUTIONS.md`. The B1 route is `POST /exceptions/{exceptionId}/secondary-approvals`. It does not enable a resolution for those types.
 
 ## Concurrency and audit
 

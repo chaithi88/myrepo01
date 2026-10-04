@@ -37,3 +37,5 @@ This list separates **accepted for this workspace** from **still proposed**. It 
 Pickup-plan change **cancel** semantics (TASK-P2-029) are specified in `docs/architecture/PICKUP_PLAN_CHANGE_SEMANTICS.md` and `POST /v1/pickup-plan-change-requests/{changeRequestId}/cancel`. That is a contract, not an ADR.
 
 Exception / audit / staff-membership routes (TASK-P2-031a, RG-016 first slice) are specified in `docs/architecture/EXCEPTIONS_CONTRACTS.md`. Resolve stays `exception_operator` only. That is a contract, not an ADR, and not a live-signal toggle.
+
+RG-016 session close, secondary approval, and the C3 resolution map (TASK-P2-041) are specified in `docs/architecture/RG016_SESSION_CLOSE_AND_RESOLUTIONS.md`. RG-016 is not closed. Resolve stays `exception_operator` only. Close/reopen stay `school_admin` only. That is a contract, not an ADR.
