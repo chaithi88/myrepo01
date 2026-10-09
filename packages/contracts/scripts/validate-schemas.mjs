@@ -490,12 +490,15 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
       throw new Error('commit must document re-check after a successful reserve');
     }
     checks.push('VISIT_DISASSOCIATED 409 on handoff/reserve-release/commit-consumption, re-checked at commit');
-    for (const path of ['/batches/{batchId}/lock', '/dismissals/{dismissalId}/confirm-physical-handoff']) {
-      if (JSON.stringify(doc.paths[path]?.post?.responses ?? {}).includes('VISIT_DISASSOCIATED')) {
-        throw new Error(`POST ${path} must not document VISIT_DISASSOCIATED`);
-      }
+    // P2-059a (Chandra 3:28 PM CT): confirm-physical-handoff now rejects a disassociated
+    // visit; lock stays without the check.
+    if (JSON.stringify(doc.paths['/batches/{batchId}/lock']?.post?.responses ?? {}).includes('VISIT_DISASSOCIATED')) {
+      throw new Error('POST /batches/{batchId}/lock must not document VISIT_DISASSOCIATED');
     }
-    checks.push('not on lock or confirm-physical-handoff');
+    if (!where(doc.paths['/dismissals/{dismissalId}/confirm-physical-handoff']?.post, '409').includes('VISIT_DISASSOCIATED')) {
+      throw new Error('POST /dismissals/{dismissalId}/confirm-physical-handoff 409 must document VISIT_DISASSOCIATED (P2-059a)');
+    }
+    checks.push('not on lock; on confirm-physical-handoff since P2-059a');
 
     const owner = doc.paths['/exceptions/{exceptionId}/owner']?.post;
     if (!owner || owner.operationId !== 'assignExceptionOwner') throw new Error('missing POST /exceptions/{exceptionId}/owner (assignExceptionOwner)');
@@ -750,10 +753,12 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     if (!/same server eligibility function/.test(d) || !/must never disagree/.test(d) || !/OWNER_NOT_ELIGIBLE/.test(d)) {
       throw new Error('must state same eligibility function as the owner route and never disagree');
     }
-    if (!/Policy-agnostic/.test(d) || !/no contract change/.test(d)) throw new Error('must state policy-agnostic');
+    // P2-059a: the policy is decided (school_admin/exception_operator only); no "pending" wording.
+    if (!/Eligibility policy \(P2-059a/.test(d) || !/deactivated_at` null/.test(d)) throw new Error('must state the P2-059a eligibility policy');
+    if (/Policy-agnostic|decision pending|active staff membership/.test(d)) throw new Error('must not keep the pre-P2-059a policy-agnostic / pending wording');
     if (!/Current owner/.test(d)) throw new Error('must document whether the current owner is included');
     if (!/grants nothing/.test(d)) throw new Error('must state being listed grants nothing');
-    checks.push('roles, same-function, policy-agnostic, current-owner and grants-nothing notes');
+    checks.push('roles, same-function, P2-059a policy, current-owner and grants-nothing notes');
     const S = doc.components.schemas;
     const o = S.EligibleExceptionOwner;
     if (o.additionalProperties !== false || S.EligibleExceptionOwnersResponse.additionalProperties !== false) {
@@ -1059,6 +1064,157 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
       return 'matches exceptionsService.assertCreateParticipants';
     }
     return 'cloud-api source absent; server cross-check skipped';
+  });
+}
+
+// P2-059a: owner eligibility, owner-route refusals, reassignment invalidation, Enhanced
+// visitId requirement, confirm-physical-handoff VISIT_DISASSOCIATED (Chandra 3:27/3:28 PM CT).
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const text = readFileSync(openapiPath, 'utf8');
+  const responsesDir = join(root, 'fixtures', 'responses');
+  const where = (op, status) => op?.responses?.[status]?.description ?? '';
+  const run = (label, fn) => {
+    try {
+      const detail = fn();
+      console.log(`PASS P2-059a ${label}${detail ? `: ${detail}` : ''}`);
+      passed += 1;
+    } catch (err) {
+      console.error(`FAIL P2-059a ${label}: ${err.message}`);
+      failed += 1;
+    }
+  };
+  const v = (name) => {
+    const fn = ajv.getSchema(`rideguard-openapi#/components/schemas/${name}`);
+    if (!fn) throw new Error(`schema ${name} not found`);
+    return fn;
+  };
+  const owner = doc.paths['/exceptions/{exceptionId}/owner'].post;
+  const eligible = doc.paths['/exceptions/{exceptionId}/eligible-owners'].get;
+  const create = doc.paths['/exceptions'].post;
+  const reserve = doc.paths['/delegations/{delegationId}/reserve-release'].post;
+  const commit = doc.paths['/delegations/{delegationId}/commit-consumption'].post;
+  const cph = doc.paths['/dismissals/{dismissalId}/confirm-physical-handoff'].post;
+  const STAFF = doc.components.schemas.StaffRole.enum;
+  const OTHER_ROLES = STAFF.filter((r) => r !== 'school_admin' && r !== 'exception_operator' && r !== 'rcc_operator');
+
+  run('owner eligibility names only school_admin and exception_operator', () => {
+    const texts = {
+      'owner description': owner.description,
+      'owner 422': where(owner, '422'),
+      'AssignExceptionOwnerRequest.ownerUserId': doc.components.schemas.AssignExceptionOwnerRequest.properties.ownerUserId.description,
+      'eligible-owners description': eligible.description,
+      'create 422': where(create, '422'),
+    };
+    for (const [k, t] of Object.entries(texts)) {
+      if (!t.includes('school_admin') || !t.includes('exception_operator')) throw new Error(`${k} must name school_admin and exception_operator`);
+      for (const r of OTHER_ROLES) if (t.includes(r)) throw new Error(`${k} must not name ${r} as eligible`);
+      if (/any active staff|active staff member with a\s+staff membership|decision pending|No further eligibility rule/.test(t)) throw new Error(`${k} keeps pre-P2-059a eligibility wording`);
+    }
+    if (!/deactivated_at` null/.test(owner.description)) throw new Error('owner must require app_user.deactivated_at null');
+    if (!/same server eligibility function/.test(eligible.description)) throw new Error('eligible-owners must follow the same function');
+    if (!where(create, '422').includes('OWNER_NOT_STAFF')) throw new Error('owner-at-create keeps 422 OWNER_NOT_STAFF');
+    if (!where(owner, '422').includes('OWNER_NOT_ELIGIBLE')) throw new Error('owner keeps 422 OWNER_NOT_ELIGIBLE');
+    return 'owner route, request, eligible-owners, create';
+  });
+
+  run('owner route 409 refusals and no notifications', () => {
+    const d409 = where(owner, '409');
+    for (const c of ['ALREADY_RESOLVED', 'SESSION_CLOSED', 'OWNER_UNCHANGED', 'VERSION_REQUIRED', 'STALE_VERSION']) if (!d409.includes(c)) throw new Error(`owner 409 must list ${c}`);
+    if (where(owner, '422').includes('OWNER_UNCHANGED')) throw new Error('OWNER_UNCHANGED is 409, not 422');
+    const d = owner.description;
+    if (!/`reopened` session is not closed/.test(d)) throw new Error('must state reopened is not closed (A2)');
+    if (!/write no audit row, emit no event, and\s+do not bump the case version/.test(d)) throw new Error('refusals must write nothing');
+    if (!/\*\*No notifications:\*\*/.test(d) || !/sends no notification/.test(d)) throw new Error('owner must state no notifications');
+    if (!/no notification is sent/.test(doc.components.schemas.ExceptionOwnerAssignment.description)) throw new Error('ExceptionOwnerAssignment must state no notification');
+    if (!/Resolved or closed cases:\*\* unchanged/.test(eligible.description) || !/open question/.test(eligible.description)) throw new Error('eligible-owners on resolved/closed must stay an open question');
+    if (eligible.responses['409']) throw new Error('eligible-owners must not gain a 409');
+    const sessionStatus = doc.components.schemas.SessionStatus?.enum ?? [];
+    if (sessionStatus.length && (!sessionStatus.includes('closed') || !sessionStatus.includes('reopened'))) throw new Error('SessionStatus must have closed and reopened');
+    const err = loadJson(join(responsesDir, 'owner-unchanged.error.json'));
+    if (!v('ErrorBody')(err) || err.code !== 'OWNER_UNCHANGED') throw new Error('owner-unchanged.error.json must be ErrorBody OWNER_UNCHANGED');
+    return 'ALREADY_RESOLVED, SESSION_CLOSED, OWNER_UNCHANGED (409, nothing written); no notifications';
+  });
+
+  run('reassignment invalidates pending secondary approvals', () => {
+    if (!/invalidates pending secondary approvals/.test(owner.description) || !/not deleted/.test(owner.description)) throw new Error('owner must state invalidation and no deletion');
+    if (!/SECONDARY_APPROVAL_STALE/.test(owner.description)) throw new Error('owner must name SECONDARY_APPROVAL_STALE');
+    const sr = doc.paths['/exceptions/{exceptionId}/secondary-review'].get.description;
+    if (!/Owner reassignment \(P2-059a/.test(sr) || !/never deleted/.test(sr) || !/No extra field is added/.test(sr)) throw new Error('secondary-review must document reassignment invalidation with existing fields');
+    const resolve = doc.paths['/exceptions/{exceptionId}/resolve'].post;
+    if (!/owner\s+reassignment/.test(where(resolve, '409'))) throw new Error('resolve 409 must tie SECONDARY_APPROVAL_STALE to reassignment');
+    const S = doc.components.schemas;
+    if ('invalidatedByOwnerChange' in S.SecondaryReviewApproval.properties || 'secondaryApprovalInvalidated' in S.ExceptionOwnerAssignment.properties) throw new Error('no new invalidation field is added');
+    const data = loadJson(join(responsesDir, 'secondary-review.owner-reassigned.json'));
+    assertNoBayFields(data, 'secondary-review.owner-reassigned.json');
+    if (!v('SecondaryReviewState')(data)) throw new Error(ajv.errorsText(v('SecondaryReviewState').errors));
+    if (data.approvals.length === 0 || data.approvals.some((a) => a.valid || !a.invalidatedAt)) throw new Error('fixture approvals must all be kept and invalidated');
+    if (data.approvedForCurrentRevision !== false || data.authorizesResolution !== false) throw new Error('after reassignment approvedForCurrentRevision must be false');
+    return 'kept as invalidated (valid false, invalidatedAt), resolve 409 SECONDARY_APPROVAL_STALE, no new field';
+  });
+
+  run('owner_assigned event unchanged in shape', () => {
+    const ev = loadJson(join(root, 'events', 'exception-owner-assigned.payload.schema.json'));
+    if ('secondaryApprovalInvalidated' in (ev.properties ?? {})) throw new Error('no new event field');
+    if (!/not a notification/.test(ev.description) || !/OWNER_UNCHANGED/.test(ev.description)) throw new Error('event description must state P2-059a');
+  });
+
+  for (const [file, ok] of [
+    ['reserve-release-request.valid.json', true],
+    ['reserve-release-request.no-visit.invalid.json', false],
+    ['reserve-release-request.null-visit.invalid.json', false],
+  ]) {
+    run(`${ok ? 'request' : 'negative'} ${file} (ReserveReleaseRequest)`, () => {
+      const res = v('ReserveReleaseRequest')(loadJson(join(responsesDir, file)));
+      if (ok && !res) throw new Error(ajv.errorsText(v('ReserveReleaseRequest').errors));
+      if (!ok && res) throw new Error('accepted but must be rejected');
+    });
+  }
+
+  run('reserve-release requires visitId; reserve and commit list VISIT_MISMATCH', () => {
+    const req = doc.components.schemas.ReserveReleaseRequest;
+    if (!req.required.includes('visitId') || req.properties.visitId.nullable) throw new Error('visitId must be required and non-null');
+    if (!where(reserve, '422').includes('VISIT_REQUIRED')) throw new Error('reserve 422 must list VISIT_REQUIRED');
+    for (const [n, op] of [['reserve', reserve], ['commit', commit]]) {
+      for (const c of ['VISIT_MISMATCH', 'VISIT_DISASSOCIATED']) if (!where(op, '409').includes(c)) throw new Error(`${n} 409 must list ${c}`);
+    }
+    if (!where(commit, '409').includes('RESERVATION_VISIT_MISSING')) throw new Error('commit 409 must list RESERVATION_VISIT_MISSING');
+    const d = reserve.description;
+    for (const k of ['visit_student', 'student_dismissal', 'Family match is not provable', 'VISIT_SESSION_MISMATCH']) if (!d.includes(k)) throw new Error(`reserve must document ${k}`);
+    if (!/re-checks[\s\S]{0,200}VISIT_DISASSOCIATED[\s\S]{0,120}VISIT_MISMATCH/.test(commit.description)) throw new Error('commit must re-check VISIT_DISASSOCIATED and VISIT_MISMATCH');
+    for (const f of ['visit-mismatch.error.json', 'reservation-visit-missing.error.json']) {
+      if (!v('ErrorBody')(loadJson(join(responsesDir, f)))) throw new Error(`${f} must be ErrorBody`);
+    }
+    return 'VISIT_REQUIRED 422; VISIT_MISMATCH 409 on both; RESERVATION_VISIT_MISSING 409 on commit';
+  });
+
+  run('confirm-physical-handoff rejects a disassociated visit, writes nothing', () => {
+    if (!where(cph, '409').includes('VISIT_DISASSOCIATED')) throw new Error('409 must list VISIT_DISASSOCIATED');
+    const d = cph.description ?? '';
+    for (const re of [/writes nothing/, /no automatic hold/, /remains\s+under staff supervision until staff act/]) if (!re.test(d)) throw new Error(`description must match ${re}`);
+    if (!/the visit has a recorded disassociation/.test(where(cph, '409'))) throw new Error('409 must say the visit has a recorded disassociation');
+    if (JSON.stringify(doc.paths['/batches/{batchId}/lock'].post.responses).includes('VISIT_DISASSOCIATED')) throw new Error('lock must stay without VISIT_DISASSOCIATED');
+    if (!v('ErrorBody')(loadJson(join(responsesDir, 'confirm-physical-handoff.visit-disassociated.error.json')))) throw new Error('fixture must be ErrorBody');
+    return 'lock unchanged';
+  });
+
+  run('unchanged invariants', () => {
+    if (!/exception_operator.? only/.test(doc.paths['/exceptions/{exceptionId}/resolve'].post.summary)) throw new Error('resolve must stay exception_operator only');
+    if (!/ROLE_DENIED/.test(where(owner, '403')) || !/only `school_admin` or `exception_operator`[\s\S]{0,200}Every other\s+role \(including `rcc_operator`\) is 403 `ROLE_DENIED`/.test(owner.description)) throw new Error('owner callers must stay school_admin/exception_operator');
+    if (doc.components.responses.PayloadTooLarge.content['application/json'].example?.code !== 'PAYLOAD_TOO_LARGE') throw new Error('PAYLOAD_TOO_LARGE missing');
+    const retain = doc.paths['/dismissals/{dismissalId}/retain']?.post;
+    if (!retain) throw new Error('retain path missing');
+    for (const c of ['RESPONSIBLE_STAFF_INVALID', 'RESTRICTION_DETAIL_FORBIDDEN']) if (!where(retain, '422').includes(c)) throw new Error(`retain 422 must list ${c}`);
+    assertRetainContractedC3Blocked(doc, c3RowsFixture());
+    for (const [path, item] of Object.entries(doc.paths)) {
+      for (const [m, op] of Object.entries(item)) {
+        if (!op?.responses || path.startsWith('/claims/')) continue;
+        if (!JSON.stringify(op.parameters ?? []).includes('SchoolIdHeader')) throw new Error(`${m} ${path} must list X-School-Id`);
+      }
+    }
+    if (/\bbay(Id|Number|Label)?\b/.test(JSON.stringify(doc.components.schemas.ReserveReleaseRequest))) throw new Error('no bay fields');
+    return 'resolve, owner callers, PAYLOAD_TOO_LARGE, retain + C3 blocked, X-School-Id';
   });
 }
 

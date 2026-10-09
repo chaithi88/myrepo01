@@ -71,7 +71,7 @@ The approval is tied to a **specific server-owned proposal** and its evidence re
 
 **Resolve gate** (not reachable this wave; see above). Requires the current proposal for the same `resolution` and a still-valid approval bound to that `proposalId`, revision, and digest, by a reviewer who is independent (not proposer, creator, or owner) and still eligible. Approvals that exist but no longer match the current proposal are 409 `SECONDARY_APPROVAL_STALE`. No proposal or no approval is 409 `SECONDARY_APPROVAL_REQUIRED`. A different resolution, a tampered stored proposal, or no independent eligible approval is 409 `SECONDARY_APPROVAL_INVALID`. If the only independent approver is the resolver, 403 `RESOLVER_IS_APPROVER`. If the approver later becomes the case owner, the approval stops counting.
 
-Owner assignment on an existing case is contracted in **P2-048a** (`POST /exceptions/{exceptionId}/owner`; see below). Ownership grants no ability to approve one's own secondary review: the separation rule above still applies to whoever is the current owner, and reassignment does not change it. Whether an assignment invalidates a pending approval for any other reason is not decided and not encoded.
+Owner assignment on an existing case is contracted in **P2-048a** (`POST /exceptions/{exceptionId}/owner`; see below). Ownership grants no ability to approve one's own secondary review: the separation rule above still applies to whoever is the current owner, and reassignment does not change it. **P2-059a (Chandra, 3:28 PM CT 2026-10-09):** a reassignment (case already had an owner, new owner differs) invalidates every still-valid approval on the case (`valid` false, `invalidatedAt` = assignment time; rows kept, never deleted); a fresh approval is needed and resolve without one is 409 `SECONDARY_APPROVAL_STALE`. See the P2-059a section.
 
 Event: `exception.secondary_approved`.
 
@@ -136,8 +136,13 @@ Disassociation is not exception resolution. The case stays unresolved until a se
 | `SECONDARY_APPROVAL_STALE` | 409 | resolve B1 gate (approvals exist but none is bound to the current proposal revision; not reachable this wave) |
 | `RESOLVER_IS_APPROVER` | 403 | resolve B1 gate (only independent approver is the resolver; not reachable this wave) |
 | `SECONDARY_APPROVAL_REQUIRED` / `SECONDARY_APPROVAL_INVALID` | 409 | resolve B1 gate (not reachable this wave); `SECONDARY_APPROVAL_INVALID` also on secondary-approvals when the stored proposal digest no longer matches |
-| `VISIT_DISASSOCIATED` | 409 | `POST /batches`, `POST /batches/{batchId}/stage`, `POST /batches/{batchId}/authorize-exit` (the visit has a recorded disassociation; eligibility only, visit state unchanged; P2-041e). P2-048a adds `POST /dismissals/{dismissalId}/handoff`, `POST /delegations/{delegationId}/reserve-release`, and `POST /delegations/{delegationId}/commit-consumption` (handoff and authorization state unchanged). Not on lock or confirm-physical-handoff. |
-| `OWNER_NOT_ELIGIBLE` | 422 | `POST /exceptions/{exceptionId}/owner` (owner is not an active staff member with a staff membership at the exception's school; P2-048a) |
+| `VISIT_DISASSOCIATED` | 409 | `POST /batches`, `POST /batches/{batchId}/stage`, `POST /batches/{batchId}/authorize-exit` (the visit has a recorded disassociation; eligibility only, visit state unchanged; P2-041e). P2-048a adds `POST /dismissals/{dismissalId}/handoff`, `POST /delegations/{delegationId}/reserve-release`, and `POST /delegations/{delegationId}/commit-consumption` (handoff and authorization state unchanged). P2-059a adds `POST /dismissals/{dismissalId}/confirm-physical-handoff` (writes nothing; no automatic hold). Not on lock. |
+| `OWNER_NOT_ELIGIBLE` | 422 | `POST /exceptions/{exceptionId}/owner` (owner does not hold `school_admin` or `exception_operator` through an active membership at the exception's school, or the account is deactivated; P2-048a, narrowed by P2-059a) |
+| `OWNER_UNCHANGED` | 409 | `POST /exceptions/{exceptionId}/owner` (`ownerUserId` is already the owner; nothing written; P2-059a) |
+| `SESSION_CLOSED` | 409 | `POST /exceptions/{exceptionId}/owner` (case session is `closed`; `reopened` is not closed; P2-059a) |
+| `VISIT_REQUIRED` | 422 | `POST /delegations/{delegationId}/reserve-release` (`visitId` missing or null; P2-059a) |
+| `VISIT_MISMATCH` | 409 | `POST /delegations/{delegationId}/reserve-release` and `commit-consumption` (visit not linked to the delegation's student; P2-059a); already on `POST /dismissals/{dismissalId}/handoff` as built |
+| `RESERVATION_VISIT_MISSING` | 409 | `POST /delegations/{delegationId}/commit-consumption` (reservation has no visit; P2-059a) |
 | `VISIT_ALREADY_BATCHED` | 409 | `POST /batches` (a listed visit is already assigned to a batch; P2-041e, as built in Backend P2-042f) |
 | `RECONCILIATION_INCOMPLETE` | 409 | close (a session visit not `exited`/`cancelled` or a batch not `closed`; a client id cannot bypass it) |
 | `RESOLUTION_FORBIDDEN` | 422 | resolution-proposals (forbidden or non-string `proposedResolution`; a non-enum string there is 422 `VALIDATION`) |
@@ -205,7 +210,7 @@ Chandra approved both rules at 2:34 PM CT on 2026-10-09, **for the local synthet
 - No automatic re-link and no restored authorization.
 - **Known limitation:** no approved re-link workflow exists, so a disassociated visit stays blocked at these steps.
 - Not added to `POST /batches/{batchId}/lock` (Coordinator ruling).
-- Not added to `POST /dismissals/{dismissalId}/confirm-physical-handoff`. That route records physical handoff after an already-committed release (it checks `releaseCommitId`); it is not the handoff, reserve, or commit step named in the approved rule. Whether it should also reject is an open question, not encoded.
+- ~~Not added to `POST /dismissals/{dismissalId}/confirm-physical-handoff`~~ **Superseded by P2-059a (Chandra, 3:28 PM CT):** confirm-physical-handoff now rejects a disassociated visit with 409 `VISIT_DISASSOCIATED` and writes nothing (no state transition, no automatic hold); the student remains under staff supervision until staff act.
 - No other Enhanced reserve/commit path exists in OpenAPI.
 
 ### 2. Exception owner assign/reassign
@@ -214,16 +219,16 @@ Chandra approved both rules at 2:34 PM CT on 2026-10-09, **for the local synthet
 
 - **Roles:** only `school_admin` or `exception_operator` with a membership at the exception's school. Every other role, including `rcc_operator`, is 403 `ROLE_DENIED`. Oak `userOakRcc` is not elevated. Unknown or other-school case: 404 `NOT_FOUND`.
 - **Body** (`AssignExceptionOwnerRequest`, `additionalProperties: false`): `{expectedVersion: integer >= 1, ownerUserId: uuid, reason: string minLength 1}`.
-- **Owner eligibility:** an active staff member with a staff membership at that same school, else 422 `OWNER_NOT_ELIGIBLE`. Not defined further.
+- **Owner eligibility (P2-059a; supersedes the P2-048a any-staff-role rule):** `ownerUserId` must hold `school_admin` or `exception_operator` through an active membership at the same school, with `app_user.deactivated_at` null, else 422 `OWNER_NOT_ELIGIBLE`.
 - **Version:** omitted `expectedVersion` is 409 `VERSION_REQUIRED` (as close/reopen/secondary-approvals); mismatch is 409 `STALE_VERSION`. Success bumps the case version.
 - **Reason:** missing or blank is 422 `REASON_REQUIRED`. Other malformed fields are 422 `VALIDATION`.
 - **Response 200** (`AssignExceptionOwnerResponse`): `{exception, assignment, audit}`. `exception` is the updated `ExceptionCase` (`ownerUserId`, `ownerName`, `version`). `assignment` is `ExceptionOwnerAssignment`: `previousOwnerUserId` (uuid or null), `newOwnerUserId`, `actorId`, `assignedAt`, `reason`, and const-false `grantsRoles`, `grantsReleaseAuthority`, `permitsSelfSecondaryApproval`. `audit` is `ServerAudit` with action `exception_owner_assign`, entityType `exception_case`, `beforeState` = previous owner, `afterState` = new owner, `occurredAt` = time, `reason` required.
 - **Ownership grants nothing else:** no roles, no release authority, and no ability to approve one's own secondary review. B1 already rejects the current owner as approver (403 `SELF_APPROVAL_FORBIDDEN`) and drops an approval whose approver becomes owner; reassignment does not change that. Assignment does not resolve the case, clear a hold or custody restriction, confirm handoff, authorize exit, mark collected, or write signal state. No custody narrative (E1). No bay fields.
-- Create's existing optional `ownerUserId` is unchanged.
+- Create's existing optional `ownerUserId` is unchanged apart from the P2-059a eligibility rule (still 422 `OWNER_NOT_STAFF`).
 
 **Event `exception.owner_assigned`** (`events/exception-owner-assigned.payload.schema.json`): `exceptionId`, `schoolId`, `sessionId` (uuid or null, never `''`), `previousOwnerUserId` (uuid or null), `newOwnerUserId`, `actorId`, `actorRole` (`school_admin` | `exception_operator`), `reason`, `assignedAt`, and const-false `grantsRoles`, `grantsReleaseAuthority`, `permitsSelfSecondaryApproval`. Fixtures: `exception-owner-assigned.event.json` (full envelope), `.no-session.payload.json` (accepted), `.empty-session-id.invalid.payload.json` and `.grants-release.invalid.payload.json` (rejected). The outbox envelope gap above applies here too: a session-less owner event is payload-only.
 
-**Not encoded (open questions):** assignment on a resolved case; reassigning to the current owner; notifications; owner set at create time beyond the existing field; whether assignment affects a pending B1 approval beyond the existing owner-separation rule; whether `confirm-physical-handoff` should also reject a disassociated visit.
+**Resolved by P2-059a (Chandra, 3:28 PM CT 2026-10-09):** all six questions below are now decided; see the P2-059a section. Original list: assignment on a resolved case; reassigning to the current owner; notifications; owner set at create time beyond the existing field; whether assignment affects a pending B1 approval beyond the existing owner-separation rule; whether `confirm-physical-handoff` should also reject a disassociated visit.
 
 
 ## P2-050c — Hold/retain detail on dismissal read surfaces
@@ -281,7 +286,7 @@ RCC (P2-048a owner assign) had no read route for same-school staff, so it could 
 
 - **Callers:** only `school_admin` or `exception_operator` with a membership at the exception's school, the same callers as `POST /exceptions/{exceptionId}/owner`. Everyone else (including `rcc_operator`) is 403 `ROLE_DENIED`. Oak `userOakRcc` is not elevated. Unknown or other-school case is 404 `NOT_FOUND`. Unauthenticated is 401.
 - **Same eligibility function.** `eligibleOwners` is exactly the set of users the owner route would accept as `ownerUserId` for this case, from the same server eligibility function. The list and the owner route must never disagree: a listed user must not get 422 `OWNER_NOT_ELIGIBLE`, and an accepted user must be listed. The only exception is a change in the meantime; the write-time version and eligibility checks still catch that.
-- **Policy-agnostic.** No eligible roles are hardcoded. Today (P2-048a) eligibility is an active staff membership at the exception's school. Chandra may narrow eligibility to `school_admin`/`exception_operator` (decision pending); the route then follows automatically with no contract change.
+- **Eligibility policy (P2-059a, Chandra 3:27 PM CT 2026-10-09):** only `school_admin` or `exception_operator` with an active membership at the exception's school and `app_user.deactivated_at` null. The list follows it because it calls the same eligibility function. Oak `userOakRcc` (`rcc_operator`) is not listed. Resolved or closed cases: unchanged (open question whether to return `[]` or 409).
 - **Current owner:** included if, and only if, the eligibility function accepts them. No exclusion rule is defined.
 - **Empty list** is valid: no eligible owner exists, and RCC shows that.
 - No ordering, paging, or filters are guaranteed. Any stable order is non-normative.
@@ -326,7 +331,7 @@ The cloud-api body limit is Fastify's default `bodyLimit`, **1048576 bytes**; `b
 
 Since Backend P2-056 both hold and retain reject these keys (`assertNoCustodyText`, before any write); the drift note is removed (P2-048i). The retain route is contracted in P2-048i with the same 422; `retain_missing_student` stays blocked.
 
-Unchanged: owner route semantics, eligible-owners policy-agnostic, resolve and proposal roles, memberships/close/reopen school_admin only, no bay fields, no signal writes, D1/E1, `DismissalRow` (P2-050c).
+Unchanged: owner route semantics, eligible-owners same function (policy set in P2-059a), resolve and proposal roles, memberships/close/reopen school_admin only, no bay fields, no signal writes, D1/E1, `DismissalRow` (P2-050c).
 
 ## P2-048i — Contract matches the server after P2-056 and P2-050e
 
@@ -346,3 +351,88 @@ Docs/contracts only, branched from main `3165a8e`. Every item was checked agains
 6. **`POST /exceptions`** 422 now lists `OWNER_NOT_STAFF` and `REVIEWER_NOT_QUALIFIED` (`exceptionsService.assertCreateParticipants`, P2-050e: deactivated memberships and deactivated `app_user` rows are rejected for both).
 
 Server text drift (not changed; reported): cloud-api's C3 row for `missing_student` still says `blockReason` "POST /dismissals/{dismissalId}/retain is not in OpenAPI", and RCC's `apps/rcc/src/lib/c3Actions.ts` copy says the same. Both are now stale wording; the block itself is still correct. The contract fixture `c3-resolution-map.json` uses updated wording (`blockReason` is a free string).
+
+## P2-059a — Owner policy, owner-route refusals, Enhanced visit binding, confirm-physical-handoff
+
+Chandra-approved 3:27 PM CT 2026-10-09 (items 1–4) and 3:28 PM CT 2026-10-09 (steering items), local synthetic build only. Contracts/docs only, second commit on `task/P2-059a-contracts` after P2-048i. No server code; the server does not enforce any of this yet (see drift). RG-016 and SEC-004 stay open.
+
+**P2-048a open questions 1–6 are resolved per Chandra (3:28 PM CT):** (1) assignment on a resolved case → 409 `ALREADY_RESOLVED`; (2) reassigning to the current owner → 409 `OWNER_UNCHANGED`, nothing written; (3) notifications → none; (4) owner at create → unchanged except the new eligibility rule; (5) pending B1 approval → invalidated by a reassignment; (6) confirm-physical-handoff → rejects a disassociated visit with 409 `VISIT_DISASSOCIATED`.
+
+### 1. Owner eligibility
+
+Only `school_admin` or `exception_operator`, through an active membership at the exception's school, with `app_user.deactivated_at` null. Applies to:
+- `POST /exceptions/{exceptionId}/owner` → else 422 `OWNER_NOT_ELIGIBLE`;
+- `GET /exceptions/{exceptionId}/eligible-owners` → lists exactly these users (same server eligibility function; the "policy-agnostic / decision pending" text is replaced by the policy);
+- owner-at-create (`POST /exceptions` `ownerUserId`) → else 422 `OWNER_NOT_STAFF` (code kept).
+
+Any other staff role alone (`pickup_staff`, `classroom_staff`, `enhanced_verifier`, `rcc_operator`) is not eligible. Oak `userOakRcc` (`rcc_operator`) is not eligible; this is expected. Oak seed untouched. Callers of the owner and eligible-owners routes are unchanged (school_admin / exception_operator).
+
+### 2. Owner route refusals (409, nothing written)
+
+| Code | Status | When |
+|---|---|---|
+| `ALREADY_RESOLVED` | 409 | case is resolved (existing code reused) |
+| `SESSION_CLOSED` | 409 | case session status is `closed`. New code: `ALREADY_CLOSED` was not reused because it means "close attempted on a closed session". A `reopened` session is not closed (A2). A case with no session is never session-closed. |
+| `OWNER_UNCHANGED` | 409 | `ownerUserId` is already the owner. 409, not 422: like `ALREADY_RESOLVED`/`STALE_VERSION` it depends on current case state, not body shape; no 422 pattern argues otherwise. |
+
+Refusals write no audit row, emit no event, and do not bump the version. Order after the version check: `ALREADY_RESOLVED`, `SESSION_CLOSED`, `OWNER_NOT_ELIGIBLE`, `OWNER_UNCHANGED`.
+
+**No notifications** on assignment: nothing is sent to the new owner, the previous owner, or anyone else. Outputs are the response, the audit row, and the `exception.owner_assigned` outbox event (the event is not a notification).
+
+**Eligible-owners on a resolved or closed case:** unchanged; whether it should return `[]` or 409 is an open question.
+
+### 3. Reassignment invalidates pending secondary approvals
+
+When the case already had an owner and the owner changes, every still-valid secondary approval on the case is invalidated in the same transaction: `valid` false, `invalidatedAt` = assignment time. Rows are kept in history, never deleted. A fresh approval is needed.
+- `GET .../secondary-review`: existing fields express it (`approvals[].valid` false, `invalidatedAt` set, `approvedForCurrentRevision` false). `reviewerStillEligible` keeps its meaning (role + separation) and may still be true. No `invalidatedByOwnerChange` field.
+- Resolve: reuses 409 `SECONDARY_APPROVAL_STALE` (the existing gate already returns it when approvals exist but none is valid and current). `SECONDARY_APPROVAL_INVALID` is not used for this. Gate still not reachable this wave.
+- No `secondaryApprovalInvalidated` field on the owner response or event; `previousOwnerUserId` non-null signals that a reassignment happened, and clients re-read secondary-review.
+- Fixture: `secondary-review.owner-reassigned.json`.
+
+### 4. Enhanced reserve-release requires a visit
+
+`ReserveReleaseRequest.visitId` is required and non-null. Missing or null → **422 `VISIT_REQUIRED`** (matches the existing `*_REQUIRED` pattern; no reservation created).
+
+**Match rule, existing relationships only:**
+- (a) same school and session: `vehicle_visit.school_id` = caller school (= `delegation.school_id`, the delegation is loaded in that scope) → else 404 `NOT_FOUND`; `vehicle_visit.session_id` = `sessionId` → else 409 `VISIT_SESSION_MISMATCH` (both already built). `studentId` = `delegation.student_id` → else 409 `STUDENT_MISMATCH` (built).
+- (b) visit linked to the delegation's student: a `visit_student(visit_id = visitId, student_id = delegation.student_id)` row exists, and if `student_dismissal(session_id, student_id).visit_id` is non-null it equals `visitId`. Both links are written by `POST /visits` (`createAndQueueVisit`) and the seed.
+- (c) **family match: not provable.** `student` has no `family_id`; `guardian_student_relationship` has none; `family_id` exists only on `vehicle`, `vehicle_visit` (copied from the vehicle, cleared by disassociation), nullable per-invitation `guardian_invitation`, and `visit_disassociation.prior_family_id`. Family is "never an authorization grant", and a delegate's vehicle is usually not the family's, so a vehicle-family test would reject legitimate delegate pickups. Narrowest check available: (a) + (b) + the existing disassociation check. A real family check needs a decision (e.g. a student→family link) and is an open question.
+
+Mismatch → **409 `VISIT_MISMATCH`** (reuses the code/status the electronic handoff already returns when a dismissal names a different visit; 409 because the links are mutable state).
+
+Reserve order: `VISIT_REQUIRED`, `STUDENT_MISMATCH`, `NOT_FOUND`, `VISIT_SESSION_MISMATCH`, `VISIT_DISASSOCIATED`, `VISIT_MISMATCH`, then existing protocol decisions; disassociation and match re-checked in the write transaction.
+
+**Commit-consumption:** a reservation with `visit_id` null → **409 `RESERVATION_VISIT_MISSING`** (new; no existing protocol code fits; 409 because it depends on stored state, e.g. legacy reservations). Then commit re-checks `VISIT_DISASSOCIATED` and `VISIT_MISMATCH` (same (a)+(b) links) inside the commit transaction. Any refusal: no consumption, no `releaseCommitId`, reservation/grant/handoff unchanged.
+
+### 5. confirm-physical-handoff
+
+`POST /dismissals/{dismissalId}/confirm-physical-handoff` rejects with **409 `VISIT_DISASSOCIATED`** when the dismissal's visit has a recorded disassociation. Writes nothing: no state transition, no automatic hold, no change to dismissal, handoff, release-commit or authorization state. The student remains under staff supervision until staff act. `POST /batches/{batchId}/lock` stays without the check. The validation script now requires the code on confirm-physical-handoff and still forbids it on lock.
+
+### 6. Tests and journeys affected by required `visitId` (and the owner rules)
+
+Required `visitId` / `VISIT_MISMATCH` (Backend must update with the server change):
+- `services/cloud-api/test/authorization-protocol-p2-004.test.ts` — reserves for Bob/Alice/Riley default to `visitOakEnhanced` (only Jordan is in `visit_student`) → `VISIT_MISMATCH`; line ~573 `visitId: null` expecting `MODE_NOT_ENHANCED` → 422 `VISIT_REQUIRED`.
+- `services/cloud-api/test/disassoc-owner-p2-048b.test.ts` — `insertVisit` writes no `visit_student`, so reserve on fresh visits ("normal visit still flows", "reserve OK → disassociate → commit") → `VISIT_MISMATCH`; fixtures must add `visit_student`.
+- `tests/acceptance/parent-enhanced/t17-t23-protocol.test.ts`, `t24-t29-resilience.test.ts` (e.g. STALE_EPOCH inject), `priority-negatives.test.ts`, and `helpers.ts` (default visit, allows null) — Riley + `visitOakEnhanced` → `VISIT_MISMATCH`. T29 (Jordan, expects 401) unaffected.
+- `tests/acceptance/p2-054/p2048b-api.test.ts` A4 observation (`visitId` null) → 422 `VISIT_REQUIRED` (that observation is now contracted).
+- `apps/teacher-web/test/integration-live.test.ts` ~line 353 omits `visitId` to reach `MODE_NOT_ENHANCED` → 422 `VISIT_REQUIRED`.
+- Teacher UI `EnhancedVerifierPanel.tsx` / `pickup/page.tsx`: defaults to seeded `visitOakEnhanced`; a typed visit not linked to the student now gets `VISIT_MISMATCH`. Journey `tests/e2e/specs/p2-035-delegate-journey.spec.ts` (Jordan + seeded visit) expected OK, unverified (browser).
+- Unaffected: `parent-apis-p2-020a`, `enhanced-seed-p2-015` (Jordan + `visitOakEnhanced`), `apps/teacher-web/test/enhanced-verification.test.ts` (mocked), `tests/security/qr-reservation-protocol.ts` / `attack-fixtures.test.ts` (in-memory model, already requires visitId, no student link check), delegate-web claim client (no reserve).
+
+Owner eligibility / refusals / invalidation:
+- `eligible-owners-p2-048f.test.ts` — "list is exactly the active staff", parity, and PICKUP/CLASSROOM as eligible owners → pickup/classroom staff drop out.
+- `disassoc-owner-p2-048b.test.ts` line ~500 reassign to CLASSROOM → 422 `OWNER_NOT_ELIGIBLE`.
+- `deactivated-owner-reviewer-p2-050e.test.ts` `OWNER_ACTIVE` is pickup_staff → create gets 422 `OWNER_NOT_STAFF`.
+- `tests/acceptance/p2-054/p2048b-api.test.ts` B9 (pickup_staff owner accepted) → 422; the eligibility probe at ~473 and the C-section reassign/approval flow need re-check against invalidation.
+- `apps/rcc/realapi/p2048c.realapi.test.ts` (~260, `userOakRcc` as owner), `p2048h.realapi.test.ts`, `past-owner-approval-p2-048d.test.ts` (reassign with approvals), `tests/acceptance/p2-045/closure-matrix.test.ts` and `tests/e2e/specs/p2-045-rcc-closure.spec.ts` (owner role not checked here) — verify.
+
+### Open questions (not encoded)
+
+1. Eligible-owners on a resolved case or closed session: `[]` or 409 (unchanged for now).
+2. Does a *first* assignment (case had no owner) also invalidate pending approvals? Encoded only for reassignment.
+3. Family match for reserve-release: not provable from existing data; needs a student→family decision.
+4. Delegation date vs session date (`delegation.school_date` vs `dismissal_session.school_date`) is an existing relationship but not part of the approved match rule; not added.
+
+### Server drift after this commit (contract ahead of server)
+
+cloud-api does not yet: narrow owner eligibility (route, eligible-owners, create); return `ALREADY_RESOLVED` / `SESSION_CLOSED` / `OWNER_UNCHANGED` on the owner route; invalidate approvals on reassignment; require `visitId` (`VISIT_REQUIRED`), check `VISIT_MISMATCH` at reserve/commit, or refuse `RESERVATION_VISIT_MISSING`; reject `VISIT_DISASSOCIATED` on confirm-physical-handoff. The P2-048i C3 `blockReason` text drift in cloud-api / RCC remains.
