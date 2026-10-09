@@ -29,6 +29,7 @@ const MIGRATION_FILES = [
   path.join(REPO_ROOT, 'database/migrations/0012_p2_039_idempotency_response_status.sql'),
   path.join(REPO_ROOT, 'database/migrations/0013_p2_042_session_close.sql'),
   path.join(REPO_ROOT, 'database/migrations/0014_p2_042d_b1_resolution_proposal.sql'),
+  path.join(REPO_ROOT, 'database/migrations/0015_p2_050b_dismissal_hold_detail.sql'),
 ];
 const COMPAT_SQL = path.join(__dirname, 'pg-compat.sql');
 

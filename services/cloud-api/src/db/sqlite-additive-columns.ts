@@ -67,6 +67,11 @@ export const SQLITE_ADDITIVE_COLUMNS: readonly SqliteAdditiveColumn[] = [
   // 0014 P2-042d B1 resolution proposal
   { migration: '0014', table: 'exception_secondary_approval', column: 'proposal_id', definition: 'TEXT' },
   { migration: '0014', table: 'exception_secondary_approval', column: 'proposal_revision', definition: 'INTEGER' },
+  // 0015 P2-050b dismissal hold/retain detail
+  { migration: '0015', table: 'student_dismissal', column: 'hold_disposition', definition: 'TEXT' },
+  { migration: '0015', table: 'student_dismissal', column: 'hold_reason', definition: 'TEXT' },
+  { migration: '0015', table: 'student_dismissal', column: 'retain_safe_disposition', definition: 'TEXT' },
+  { migration: '0015', table: 'student_dismissal', column: 'retain_responsible_staff_id', definition: 'TEXT' },
 ];
 
 const IDENT = /^[a-z_][a-z0-9_]*$/;

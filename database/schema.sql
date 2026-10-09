@@ -352,6 +352,10 @@ CREATE TABLE student_dismissal (
   release_commit_id UUID,
   version       INTEGER NOT NULL DEFAULT 1,
   held_responsible_staff_id UUID, -- P2-042 named staff for a held student
+  hold_disposition TEXT,        -- P2-050b 'held' | 'retained'; NULL = detail not recorded
+  hold_reason   TEXT,           -- P2-050b operational reason as accepted by hold/retain (E1)
+  retain_safe_disposition TEXT, -- P2-050b retain safeDisposition
+  retain_responsible_staff_id UUID, -- P2-050b staff named on retain
   -- INV-01: one active dismissal record per student per session
   UNIQUE (session_id, student_id)
 );
