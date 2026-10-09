@@ -20,6 +20,7 @@ import {
   PICKUP_PLAN_STAFF_READ_ROLES,
   LIVE_SESSION_READ_ROLES,
   EXCEPTION_CREATE_ROLES,
+  EXCEPTION_OWNER_ASSIGN_ROLES,
   EXCEPTION_READ_ROLES,
   EXCEPTION_RESOLVE_ROLES,
   EXCEPTION_REVIEW_ROLES,
@@ -1605,6 +1606,38 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
         body,
       });
       return reply.status(201).send(body);
+    },
+  );
+
+  // P2-048b: assign/reassign the case owner (operationId assignExceptionOwner).
+  app.post<{ Params: { exceptionId: string } }>(
+    '/v1/exceptions/:exceptionId/owner',
+    async (req, reply) => {
+      const actor = await resolveActor(db, req);
+      requireRole(actor, EXCEPTION_OWNER_ASSIGN_ROLES);
+      assertNoBayFields(req.body);
+      const key = requireIdempotencyKey(req);
+      const route = 'POST /v1/exceptions/:exceptionId/owner';
+      const target = req.params.exceptionId;
+      const replay = await beginIdempotentOrConflict(db, {
+        actorId: actor.actorId,
+        route,
+        target,
+        key,
+        requestBody: req.body,
+      });
+      if (replay) return reply.status(replay.status).send(replay.body);
+      const body = await exceptionsApi.assignExceptionOwner(db, actor, req.params.exceptionId, req.body);
+      await completeIdempotent(db, {
+        actorId: actor.actorId,
+        route,
+        target,
+        key,
+        requestBody: req.body,
+        status: 200,
+        body,
+      });
+      return reply.status(200).send(body);
     },
   );
 

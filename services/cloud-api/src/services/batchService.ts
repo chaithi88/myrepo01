@@ -71,8 +71,8 @@ function buildCtx(
  * vehicle/family fields, so repopulating those fields does not lift it, and a visit that simply has
  * no vehicle yet (no disassociation record) is not misclassified. There is no route that ends a
  * disassociation, so every recorded disassociation is active. This only narrows eligibility; it
- * does not move the visit to another state or cancel it. Handoff and Enhanced reserve/commit are
- * deliberately untouched (pending a product decision).
+ * does not move the visit to another state or cancel it. P2-048b applies the same record-keyed
+ * block to handoff and Enhanced reserve/commit (visitService.assertVisitNotDisassociated).
  */
 async function disassociatedVisitIds(db: DbClient, schoolId: string, visitIds: string[]): Promise<string[]> {
   const out: string[] = [];

@@ -87,6 +87,7 @@ const CREATE_KEYS = new Set([
 const RESOLVE_KEYS = new Set(['expectedVersion', 'resolution', 'reason', 'evidenceRefs']);
 const SECONDARY_KEYS = new Set(['expectedVersion', 'proposalId', 'evidenceIds']);
 const PROPOSAL_KEYS = new Set(['expectedVersion', 'proposedResolution', 'evidenceIds']);
+const OWNER_KEYS = new Set(['expectedVersion', 'ownerUserId', 'reason']);
 
 const MEMBERSHIP_KEYS = new Set([
   'userId',
@@ -1715,6 +1716,191 @@ export async function approveExceptionSecondary(
       outcome: 'success',
       beforeState: beforeStatus,
       afterState: beforeStatus,
+    },
+  };
+}
+
+/** P2-048a ExceptionOwnerAssignment (additionalProperties: false). */
+export interface ExceptionOwnerAssignmentDto {
+  previousOwnerUserId: string | null;
+  newOwnerUserId: string;
+  actorId: string;
+  assignedAt: string;
+  reason: string;
+  /** Ownership is accountability only. */
+  grantsRoles: false;
+  grantsReleaseAuthority: false;
+  permitsSelfSecondaryApproval: false;
+}
+
+/**
+ * P2-048b (RG-016, approved Oct 9 2026 for the local synthetic build): assign or reassign the
+ * named owner of an exception case. POST /v1/exceptions/:id/owner (assignExceptionOwner).
+ *
+ * - Caller: school_admin or exception_operator at the case's school (403 ROLE_DENIED otherwise;
+ *   other-school/unknown case 404 like the other exception routes).
+ * - New owner: an active membership at this school holding at least one existing staff role
+ *   (same staff set create uses for ownerUserId), else 422 OWNER_NOT_ELIGIBLE.
+ * - expectedVersion required (409 VERSION_REQUIRED / 409 STALE_VERSION); reason required
+ *   (422 REASON_REQUIRED). Bumps the case version. Only owner_user_id and version change:
+ *   status is not changed, and a resolved case is not special-cased (P2-048a open questions
+ *   1 and 2 are not encoded, so no behavior is added for them).
+ * - Audit row exception_owner_assign: actor, reason, timestamp, before_state = previous owner
+ *   user id (null when none), after_state = new owner user id.
+ * - Ownership grants no roles, no release authority, and no secondary-approval rights: the
+ *   approve and resolve gates read the CURRENT owner (separationIds), so an owner can never be
+ *   the independent approver of their own case. Pending approvals are not invalidated here
+ *   (P2-048a open question 5, not encoded). No notifications (open question 3).
+ */
+export async function assignExceptionOwner(
+  db: DbClient,
+  actor: ActorContext,
+  exceptionId: string,
+  raw: unknown,
+): Promise<{ exception: ExceptionCaseDto; audit: ServerAuditDto; assignment: ExceptionOwnerAssignmentDto }> {
+  if (!actor.roles.includes('exception_operator') && !actor.roles.includes('school_admin')) {
+    throw new ApiError(403, 'ROLE_DENIED', 'Only school_admin or exception_operator may assign an exception owner');
+  }
+  const body = asObject(raw, 'owner assignment');
+  rejectUnknownKeys(body, OWNER_KEYS);
+  if (body.expectedVersion === undefined || body.expectedVersion === null) {
+    throw new ApiError(409, 'VERSION_REQUIRED', 'expectedVersion is required');
+  }
+  if (typeof body.expectedVersion !== 'number' || !Number.isInteger(body.expectedVersion) || body.expectedVersion < 1) {
+    throw validation('expectedVersion must be an integer >= 1');
+  }
+  const expectedVersion = body.expectedVersion;
+  if (typeof body.ownerUserId !== 'string' || !isUuid(body.ownerUserId)) {
+    throw validation('ownerUserId (uuid) is required');
+  }
+  const ownerUserId = body.ownerUserId;
+  const reason = requireReason(body.reason);
+
+  const existing = await loadCase(db, actor.schoolId, exceptionId);
+  if (!existing || String(existing.tenant_id) !== actor.tenantId) {
+    throw new ApiError(404, 'NOT_FOUND', 'Exception not found');
+  }
+  if (Number(existing.version) !== expectedVersion) {
+    throw new ApiError(409, 'STALE_VERSION', `expectedVersion ${expectedVersion} does not match version ${existing.version}`);
+  }
+  const assertEligible = async () => {
+    const roles = await staffRolesAtSchool(db, actor, ownerUserId);
+    if (!roles || roles.length === 0) {
+      throw new ApiError(
+        422,
+        'OWNER_NOT_ELIGIBLE',
+        'ownerUserId must have an active staff membership at this school',
+      );
+    }
+  };
+  await assertEligible();
+
+  const assignedAt = new Date().toISOString();
+  const auditId = randomUUID();
+  const nextVersion = expectedVersion + 1;
+  const actorRole: 'exception_operator' | 'school_admin' = actor.roles.includes('exception_operator')
+    ? 'exception_operator'
+    : 'school_admin';
+  let previousOwnerUserId: string | null = null;
+
+  await db.transaction(async () => {
+    const current = await loadCase(db, actor.schoolId, exceptionId);
+    if (!current || String(current.tenant_id) !== actor.tenantId) {
+      throw new ApiError(404, 'NOT_FOUND', 'Exception not found');
+    }
+    if (Number(current.version) !== expectedVersion) {
+      throw new ApiError(409, 'STALE_VERSION', `expectedVersion ${expectedVersion} does not match version ${current.version}`);
+    }
+    await assertEligible();
+    previousOwnerUserId = current.owner_user_id == null ? null : String(current.owner_user_id);
+    const restrictionBefore = current.restriction_detail == null ? null : String(current.restriction_detail);
+    await db.run(
+      `UPDATE exception_case SET owner_user_id = ?, version = ?
+       WHERE id = ? AND school_id = ? AND tenant_id = ? AND version = ?`,
+      [ownerUserId, nextVersion, exceptionId, actor.schoolId, actor.tenantId, expectedVersion],
+    );
+    const updated = await db.get<{ version: number; owner_user_id: string | null; restriction_detail: string | null }>(
+      `SELECT version, owner_user_id, restriction_detail FROM exception_case WHERE id = ? AND school_id = ?`,
+      [exceptionId, actor.schoolId],
+    );
+    if (!updated || Number(updated.version) !== nextVersion || String(updated.owner_user_id) !== ownerUserId) {
+      throw new ApiError(409, 'STALE_VERSION', 'Exception version changed before owner assignment');
+    }
+    const restrictionAfter = updated.restriction_detail == null ? null : String(updated.restriction_detail);
+    if (restrictionAfter !== restrictionBefore) {
+      throw new ApiError(500, 'INTERNAL', 'Owner assignment changed restriction_detail');
+    }
+    const sessionId = sessionIdOrNull(current.session_id);
+    await db.run(
+      `INSERT INTO audit_event
+        (id, tenant_id, school_id, actor_id, action, entity_type, entity_id, reason,
+         state_version, outcome, before_state, after_state, session_id, recorded_at)
+       VALUES (?, ?, ?, ?, 'exception_owner_assign', 'exception_case', ?, ?, ?, 'success', ?, ?, ?, ?)`,
+      [
+        auditId,
+        actor.tenantId,
+        actor.schoolId,
+        actor.actorId,
+        exceptionId,
+        reason,
+        nextVersion,
+        previousOwnerUserId,
+        ownerUserId,
+        sessionId,
+        assignedAt,
+      ],
+    );
+    await insertOutbox(db, {
+      eventId: randomUUID(),
+      tenantId: actor.tenantId,
+      schoolId: actor.schoolId,
+      sessionId,
+      aggregateId: exceptionId,
+      aggregateVersion: nextVersion,
+      eventType: 'exception.owner_assigned',
+      // Exactly the P2-048a exception-owner-assigned.payload.schema.json fields.
+      payload: {
+        exceptionId,
+        schoolId: actor.schoolId,
+        sessionId,
+        previousOwnerUserId,
+        newOwnerUserId: ownerUserId,
+        actorId: actor.actorId,
+        actorRole,
+        reason,
+        assignedAt,
+        grantsRoles: false,
+        grantsReleaseAuthority: false,
+        permitsSelfSecondaryApproval: false,
+      },
+    });
+  });
+
+  const row = await loadCase(db, actor.schoolId, exceptionId);
+  if (!row) throw new ApiError(500, 'INTERNAL', 'Exception missing after owner assignment');
+  return {
+    exception: toCaseDto(row, actor),
+    audit: {
+      auditId,
+      actorId: actor.actorId,
+      occurredAt: assignedAt,
+      action: 'exception_owner_assign',
+      entityType: 'exception_case',
+      entityId: exceptionId,
+      reason,
+      outcome: 'success',
+      beforeState: previousOwnerUserId,
+      afterState: ownerUserId,
+    },
+    assignment: {
+      previousOwnerUserId,
+      newOwnerUserId: ownerUserId,
+      actorId: actor.actorId,
+      assignedAt,
+      reason,
+      grantsRoles: false,
+      grantsReleaseAuthority: false,
+      permitsSelfSecondaryApproval: false,
     },
   };
 }
