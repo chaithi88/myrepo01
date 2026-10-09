@@ -1,0 +1,483 @@
+TAP version 13
+# Subtest: P2-048b (sqljs)
+    # Subtest: 1. VISIT_DISASSOCIATED at handoff / reserve-release / commit-consumption
+        # Subtest: handoff of a disassociated visit → 409 VISIT_DISASSOCIATED; dismissal, visit, audit, outbox, idempotency, signals unchanged
+        ok 1 - handoff of a disassociated visit → 409 VISIT_DISASSOCIATED; dismissal, visit, audit, outbox, idempotency, signals unchanged
+          ---
+          duration_ms: 113.838201
+          ...
+        # Subtest: handoff guard runs inside the write transaction (disassociation recorded between fail-fast check and write → still 409, nothing written)
+        ok 2 - handoff guard runs inside the write transaction (disassociation recorded between fail-fast check and write → still 409, nothing written)
+          ---
+          duration_ms: 17.696366
+          ...
+        # Subtest: reserve-release for a disassociated visit → 409 VISIT_DISASSOCIATED; no reservation, grant unchanged
+        ok 3 - reserve-release for a disassociated visit → 409 VISIT_DISASSOCIATED; no reservation, grant unchanged
+          ---
+          duration_ms: 15.961619
+          ...
+        # Subtest: reserve OK → disassociate → commit → 409 VISIT_DISASSOCIATED; reservation lock and grant untouched; retry with same key still 409
+        ok 4 - reserve OK → disassociate → commit → 409 VISIT_DISASSOCIATED; reservation lock and grant untouched; retry with same key still 409
+          ---
+          duration_ms: 22.240351
+          ...
+        # Subtest: commit check runs inside the commit transaction (spy: disassociation read and the consume UPDATE share one tx)
+        ok 5 - commit check runs inside the commit transaction (spy: disassociation read and the consume UPDATE share one tx)
+          ---
+          duration_ms: 10.946482
+          ...
+        # Subtest: normal (non-disassociated) visit still flows: reserve → commit, and handoff → confirm-physical-handoff
+        ok 6 - normal (non-disassociated) visit still flows: reserve → commit, and handoff → confirm-physical-handoff
+          ---
+          duration_ms: 23.577858
+          ...
+        # Subtest: a queued visit with no vehicle/family and no disassociation record is not misclassified at handoff
+        ok 7 - a queued visit with no vehicle/family and no disassociation record is not misclassified at handoff
+          ---
+          duration_ms: 11.683859
+          ...
+        # Subtest: scope: confirm-physical-handoff is not in the P2-048a list and is unchanged (open question 6, no behavior added)
+        ok 8 - scope: confirm-physical-handoff is not in the P2-048a list and is unchanged (open question 6, no behavior added)
+          ---
+          duration_ms: 15.557226
+          ...
+        # Subtest: no re-link workflow: a disassociated visit cannot be re-resolved, and stays blocked at handoff and reserve
+        ok 9 - no re-link workflow: a disassociated visit cannot be re-resolved, and stays blocked at handoff and reserve
+          ---
+          duration_ms: 12.545625
+          ...
+        1..9
+    ok 1 - 1. VISIT_DISASSOCIATED at handoff / reserve-release / commit-consumption
+      ---
+      duration_ms: 245.810632
+      type: 'suite'
+      ...
+    # Subtest: 2. POST /v1/exceptions/{id}/owner (assignExceptionOwner)
+        # Subtest: school_admin assigns a first owner, then exception_operator reassigns: version bump, audit, event; response and event match the P2-048a schemas
+        ok 1 - school_admin assigns a first owner, then exception_operator reassigns: version bump, audit, event; response and event match the P2-048a schemas
+          ---
+          duration_ms: 59.462121
+          ...
+        # Subtest: a case with no session emits sessionId null (never '') and validates
+        ok 2 - a case with no session emits sessionId null (never '') and validates
+          ---
+          duration_ms: 4.243245
+          ...
+        # Subtest: rcc_operator, pickup_staff, guardian → 403 ROLE_DENIED; other-school caller → 404; nothing written
+        ok 3 - rcc_operator, pickup_staff, guardian → 403 ROLE_DENIED; other-school caller → 404; nothing written
+          ---
+          duration_ms: 12.944683
+          ...
+        # Subtest: ineligible owners → 422 OWNER_NOT_ELIGIBLE: other-school staff, inactive membership, guardian-only, unknown user; nothing written
+        ok 4 - ineligible owners → 422 OWNER_NOT_ELIGIBLE: other-school staff, inactive membership, guardian-only, unknown user; nothing written
+          ---
+          duration_ms: 13.387423
+          ...
+        # Subtest: versions, reason, malformed fields: VERSION_REQUIRED, STALE_VERSION, REASON_REQUIRED, VALIDATION; nothing written
+        ok 5 - versions, reason, malformed fields: VERSION_REQUIRED, STALE_VERSION, REASON_REQUIRED, VALIDATION; nothing written
+          ---
+          duration_ms: 20.80985
+          ...
+        # Subtest: Idempotency-Key: required; replay returns the same response without a second write; different body → 409 IDEMPOTENCY_CONFLICT
+        ok 6 - Idempotency-Key: required; replay returns the same response without a second write; different body → 409 IDEMPOTENCY_CONFLICT
+          ---
+          duration_ms: 16.251296
+          ...
+        # Subtest: a forced failure inside the assignment transaction rolls back owner, version, audit, and outbox
+        ok 7 - a forced failure inside the assignment transaction rolls back owner, version, audit, and outbox
+          ---
+          duration_ms: 12.15522
+          ...
+        # Subtest: owner/approver separation holds after reassignment: new owner cannot approve (SELF_APPROVAL_FORBIDDEN)
+        ok 8 - owner/approver separation holds after reassignment: new owner cannot approve (SELF_APPROVAL_FORBIDDEN)
+          ---
+          duration_ms: 21.269799
+          ...
+        # Subtest: an approval stops counting at resolve when its approver becomes the owner, and stays invalid after ownership moves away (P2-048d); RESOLVER_IS_APPROVER intact; approvals are not invalidated by assignment
+        ok 9 - an approval stops counting at resolve when its approver becomes the owner, and stays invalid after ownership moves away (P2-048d); RESOLVER_IS_APPROVER intact; approvals are not invalidated by assignment
+          ---
+          duration_ms: 106.893794
+          ...
+        # Subtest: A2: an unowned unresolved case blocks close; assigning an owner through this route satisfies the owner check
+        ok 10 - A2: an unowned unresolved case blocks close; assigning an owner through this route satisfies the owner check
+          ---
+          duration_ms: 31.864364
+          ...
+        # Subtest: ownership grants no roles: the new owner (classroom_staff) still cannot resolve, propose, or approve
+        ok 11 - ownership grants no roles: the new owner (classroom_staff) still cannot resolve, propose, or approve
+          ---
+          duration_ms: 31.361561
+          ...
+        1..11
+    ok 2 - 2. POST /v1/exceptions/{id}/owner (assignExceptionOwner)
+      ---
+      duration_ms: 332.73822
+      type: 'suite'
+      ...
+    1..2
+ok 1 - P2-048b (sqljs)
+  ---
+  duration_ms: 772.46461
+  type: 'suite'
+  ...
+# Subtest: P2-048b (pglite)
+    # Subtest: 1. VISIT_DISASSOCIATED at handoff / reserve-release / commit-consumption
+        # Subtest: handoff of a disassociated visit → 409 VISIT_DISASSOCIATED; dismissal, visit, audit, outbox, idempotency, signals unchanged
+        ok 1 - handoff of a disassociated visit → 409 VISIT_DISASSOCIATED; dismissal, visit, audit, outbox, idempotency, signals unchanged
+          ---
+          duration_ms: 628.673193
+          ...
+        # Subtest: handoff guard runs inside the write transaction (disassociation recorded between fail-fast check and write → still 409, nothing written)
+        ok 2 - handoff guard runs inside the write transaction (disassociation recorded between fail-fast check and write → still 409, nothing written)
+          ---
+          duration_ms: 400.709985
+          ...
+        # Subtest: reserve-release for a disassociated visit → 409 VISIT_DISASSOCIATED; no reservation, grant unchanged
+        ok 3 - reserve-release for a disassociated visit → 409 VISIT_DISASSOCIATED; no reservation, grant unchanged
+          ---
+          duration_ms: 377.34393
+          ...
+        # Subtest: reserve OK → disassociate → commit → 409 VISIT_DISASSOCIATED; reservation lock and grant untouched; retry with same key still 409
+        ok 4 - reserve OK → disassociate → commit → 409 VISIT_DISASSOCIATED; reservation lock and grant untouched; retry with same key still 409
+          ---
+          duration_ms: 646.519712
+          ...
+        # Subtest: commit check runs inside the commit transaction (spy: disassociation read and the consume UPDATE share one tx)
+        ok 5 - commit check runs inside the commit transaction (spy: disassociation read and the consume UPDATE share one tx)
+          ---
+          duration_ms: 209.264432
+          ...
+        # Subtest: normal (non-disassociated) visit still flows: reserve → commit, and handoff → confirm-physical-handoff
+        ok 6 - normal (non-disassociated) visit still flows: reserve → commit, and handoff → confirm-physical-handoff
+          ---
+          duration_ms: 482.822879
+          ...
+        # Subtest: a queued visit with no vehicle/family and no disassociation record is not misclassified at handoff
+        ok 7 - a queued visit with no vehicle/family and no disassociation record is not misclassified at handoff
+          ---
+          duration_ms: 134.266034
+          ...
+        # Subtest: scope: confirm-physical-handoff is not in the P2-048a list and is unchanged (open question 6, no behavior added)
+        ok 8 - scope: confirm-physical-handoff is not in the P2-048a list and is unchanged (open question 6, no behavior added)
+          ---
+          duration_ms: 338.654191
+          ...
+        # Subtest: no re-link workflow: a disassociated visit cannot be re-resolved, and stays blocked at handoff and reserve
+        ok 9 - no re-link workflow: a disassociated visit cannot be re-resolved, and stays blocked at handoff and reserve
+          ---
+          duration_ms: 115.527837
+          ...
+        1..9
+    ok 1 - 1. VISIT_DISASSOCIATED at handoff / reserve-release / commit-consumption
+      ---
+      duration_ms: 3340.41965
+      type: 'suite'
+      ...
+    # Subtest: 2. POST /v1/exceptions/{id}/owner (assignExceptionOwner)
+        # Subtest: school_admin assigns a first owner, then exception_operator reassigns: version bump, audit, event; response and event match the P2-048a schemas
+        ok 1 - school_admin assigns a first owner, then exception_operator reassigns: version bump, audit, event; response and event match the P2-048a schemas
+          ---
+          duration_ms: 211.378619
+          ...
+        # Subtest: a case with no session emits sessionId null (never '') and validates
+        ok 2 - a case with no session emits sessionId null (never '') and validates
+          ---
+          duration_ms: 65.575685
+          ...
+        # Subtest: rcc_operator, pickup_staff, guardian → 403 ROLE_DENIED; other-school caller → 404; nothing written
+        ok 3 - rcc_operator, pickup_staff, guardian → 403 ROLE_DENIED; other-school caller → 404; nothing written
+          ---
+          duration_ms: 149.72947
+          ...
+        # Subtest: ineligible owners → 422 OWNER_NOT_ELIGIBLE: other-school staff, inactive membership, guardian-only, unknown user; nothing written
+        ok 4 - ineligible owners → 422 OWNER_NOT_ELIGIBLE: other-school staff, inactive membership, guardian-only, unknown user; nothing written
+          ---
+          duration_ms: 119.8818
+          ...
+        # Subtest: versions, reason, malformed fields: VERSION_REQUIRED, STALE_VERSION, REASON_REQUIRED, VALIDATION; nothing written
+        ok 5 - versions, reason, malformed fields: VERSION_REQUIRED, STALE_VERSION, REASON_REQUIRED, VALIDATION; nothing written
+          ---
+          duration_ms: 170.191538
+          ...
+        # Subtest: Idempotency-Key: required; replay returns the same response without a second write; different body → 409 IDEMPOTENCY_CONFLICT
+        ok 6 - Idempotency-Key: required; replay returns the same response without a second write; different body → 409 IDEMPOTENCY_CONFLICT
+          ---
+          duration_ms: 175.89892
+          ...
+        # Subtest: a forced failure inside the assignment transaction rolls back owner, version, audit, and outbox
+        ok 7 - a forced failure inside the assignment transaction rolls back owner, version, audit, and outbox
+          ---
+          duration_ms: 287.066452
+          ...
+        # Subtest: owner/approver separation holds after reassignment: new owner cannot approve (SELF_APPROVAL_FORBIDDEN)
+        ok 8 - owner/approver separation holds after reassignment: new owner cannot approve (SELF_APPROVAL_FORBIDDEN)
+          ---
+          duration_ms: 216.536448
+          ...
+        # Subtest: an approval stops counting at resolve when its approver becomes the owner, and stays invalid after ownership moves away (P2-048d); RESOLVER_IS_APPROVER intact; approvals are not invalidated by assignment
+        ok 9 - an approval stops counting at resolve when its approver becomes the owner, and stays invalid after ownership moves away (P2-048d); RESOLVER_IS_APPROVER intact; approvals are not invalidated by assignment
+          ---
+          duration_ms: 743.589241
+          ...
+        # Subtest: A2: an unowned unresolved case blocks close; assigning an owner through this route satisfies the owner check
+        ok 10 - A2: an unowned unresolved case blocks close; assigning an owner through this route satisfies the owner check
+          ---
+          duration_ms: 175.011916
+          ...
+        # Subtest: ownership grants no roles: the new owner (classroom_staff) still cannot resolve, propose, or approve
+        ok 11 - ownership grants no roles: the new owner (classroom_staff) still cannot resolve, propose, or approve
+          ---
+          duration_ms: 157.366444
+          ...
+        1..11
+    ok 2 - 2. POST /v1/exceptions/{id}/owner (assignExceptionOwner)
+      ---
+      duration_ms: 2478.539216
+      type: 'suite'
+      ...
+    1..2
+ok 2 - P2-048b (pglite)
+  ---
+  duration_ms: 13218.749925
+  type: 'suite'
+  ...
+# Subtest: P2-050b dismissal hold/retain detail (sqljs)
+    # Subtest: hold persists disposition/reason/responsibleStaffId in the state change and serves them on list, snapshot and SSE
+    ok 1 - hold persists disposition/reason/responsibleStaffId in the state change and serves them on list, snapshot and SSE
+      ---
+      duration_ms: 182.268819
+      ...
+    # Subtest: hold without reason or staff serves disposition held with null reason and responsibleStaffId
+    ok 2 - hold without reason or staff serves disposition held with null reason and responsibleStaffId
+      ---
+      duration_ms: 130.512834
+      ...
+    # Subtest: retain persists reason/safeDisposition/responsibleStaffId in the state change and serves them on all three surfaces
+    ok 3 - retain persists reason/safeDisposition/responsibleStaffId in the state change and serves them on all three surfaces
+      ---
+      duration_ms: 171.343829
+      ...
+    # Subtest: hold then retain serves the retain detail; held staff column is kept
+    ok 4 - hold then retain serves the retain detail; held staff column is kept
+      ---
+      duration_ms: 164.533896
+      ...
+    # Subtest: old held/retained rows without stored detail serve the fields absent and are not backfilled from audit text
+    ok 5 - old held/retained rows without stored detail serve the fields absent and are not backfilled from audit text
+      ---
+      duration_ms: 292.304873
+      ...
+    # Subtest: non-held rows carry none of the four fields
+    ok 6 - non-held rows carry none of the four fields
+      ---
+      duration_ms: 411.112549
+      ...
+    # Subtest: retain with an active non-staff member → 422 RESPONSIBLE_STAFF_INVALID and writes nothing
+    ok 7 - retain with an active non-staff member → 422 RESPONSIBLE_STAFF_INVALID and writes nothing
+      ---
+      duration_ms: 27.524071
+      ...
+    # Subtest: retain with an inactive or other-school member stays 403 CROSS_SCHOOL_DENIED and writes nothing
+    ok 8 - retain with an inactive or other-school member stays 403 CROSS_SCHOOL_DENIED and writes nothing
+      ---
+      duration_ms: 14.971377
+      ...
+    # Subtest: reason validation unchanged: retain still requires reason/safeDisposition/staff; hold reason stays optional
+    ok 9 - reason validation unchanged: retain still requires reason/safeDisposition/staff; hold reason stays optional
+      ---
+      duration_ms: 21.473446
+      ...
+    # Subtest: a rejected hold (stale version) writes no detail
+    ok 10 - a rejected hold (stale version) writes no detail
+      ---
+      duration_ms: 6.172625
+      ...
+    1..10
+ok 3 - P2-050b dismissal hold/retain detail (sqljs)
+  ---
+  duration_ms: 1756.176896
+  type: 'suite'
+  ...
+# Subtest: P2-050b dismissal hold/retain detail (pglite)
+    # Subtest: hold persists disposition/reason/responsibleStaffId in the state change and serves them on list, snapshot and SSE
+    ok 1 - hold persists disposition/reason/responsibleStaffId in the state change and serves them on list, snapshot and SSE
+      ---
+      duration_ms: 695.111378
+      ...
+    # Subtest: hold without reason or staff serves disposition held with null reason and responsibleStaffId
+    ok 2 - hold without reason or staff serves disposition held with null reason and responsibleStaffId
+      ---
+      duration_ms: 345.981078
+      ...
+    # Subtest: retain persists reason/safeDisposition/responsibleStaffId in the state change and serves them on all three surfaces
+    ok 3 - retain persists reason/safeDisposition/responsibleStaffId in the state change and serves them on all three surfaces
+      ---
+      duration_ms: 305.963926
+      ...
+    # Subtest: hold then retain serves the retain detail; held staff column is kept
+    ok 4 - hold then retain serves the retain detail; held staff column is kept
+      ---
+      duration_ms: 343.622683
+      ...
+    # Subtest: old held/retained rows without stored detail serve the fields absent and are not backfilled from audit text
+    ok 5 - old held/retained rows without stored detail serve the fields absent and are not backfilled from audit text
+      ---
+      duration_ms: 528.490985
+      ...
+    # Subtest: non-held rows carry none of the four fields
+    ok 6 - non-held rows carry none of the four fields
+      ---
+      duration_ms: 779.523314
+      ...
+    # Subtest: retain with an active non-staff member → 422 RESPONSIBLE_STAFF_INVALID and writes nothing
+    ok 7 - retain with an active non-staff member → 422 RESPONSIBLE_STAFF_INVALID and writes nothing
+      ---
+      duration_ms: 175.964594
+      ...
+    # Subtest: retain with an inactive or other-school member stays 403 CROSS_SCHOOL_DENIED and writes nothing
+    ok 8 - retain with an inactive or other-school member stays 403 CROSS_SCHOOL_DENIED and writes nothing
+      ---
+      duration_ms: 120.219959
+      ...
+    # Subtest: reason validation unchanged: retain still requires reason/safeDisposition/staff; hold reason stays optional
+    ok 9 - reason validation unchanged: retain still requires reason/safeDisposition/staff; hold reason stays optional
+      ---
+      duration_ms: 179.899283
+      ...
+    # Subtest: a rejected hold (stale version) writes no detail
+    ok 10 - a rejected hold (stale version) writes no detail
+      ---
+      duration_ms: 92.66516
+      ...
+    1..10
+ok 4 - P2-050b dismissal hold/retain detail (pglite)
+  ---
+  duration_ms: 11494.503999
+  type: 'suite'
+  ...
+# Subtest: P2-050b migration 0015 is additive
+    # Subtest: has only nullable ADD COLUMN IF NOT EXISTS on student_dismissal; no drops, rewrites or NOT NULL
+    ok 1 - has only nullable ADD COLUMN IF NOT EXISTS on student_dismissal; no drops, rewrites or NOT NULL
+      ---
+      duration_ms: 0.858112
+      ...
+    # Subtest: PGlite: applies twice onto a pre-0015 database; rows unchanged, new columns NULL
+    ok 2 - PGlite: applies twice onto a pre-0015 database; rows unchanged, new columns NULL
+      ---
+      duration_ms: 4515.30393
+      ...
+    # Subtest: sql.js: a pre-0015 SQLite file gains the columns via the additive-columns path, twice, rows unchanged
+    ok 3 - sql.js: a pre-0015 SQLite file gains the columns via the additive-columns path, twice, rows unchanged
+      ---
+      duration_ms: 84.701905
+      ...
+    1..3
+ok 5 - P2-050b migration 0015 is additive
+  ---
+  duration_ms: 4601.357704
+  type: 'suite'
+  ...
+# Subtest: P2-048d past-owner approval separation (sqljs)
+    # Subtest: Security NEW-1 repro: owner reassigns the case away, then approves → 403 SELF_APPROVAL_FORBIDDEN, nothing written
+    ok 1 - Security NEW-1 repro: owner reassigns the case away, then approves → 403 SELF_APPROVAL_FORBIDDEN, nothing written
+      ---
+      duration_ms: 48.837855
+      ...
+    # Subtest: owner at proposal time who reassigned before approving (owner taken from audit history) → 403
+    ok 2 - owner at proposal time who reassigned before approving (owner taken from audit history) → 403
+      ---
+      duration_ms: 43.385233
+      ...
+    # Subtest: legacy: create-time owner with no assignment audit before the proposal counts as owner from case creation → 403
+    ok 3 - legacy: create-time owner with no assignment audit before the proposal counts as owner from case creation → 403
+      ---
+      duration_ms: 38.314605
+      ...
+    # Subtest: approve, then become owner, then ownership moves away → resolve gate SECONDARY_APPROVAL_INVALID
+    ok 4 - approve, then become owner, then ownership moves away → resolve gate SECONDARY_APPROVAL_INVALID
+      ---
+      duration_ms: 56.176861
+      ...
+    # Subtest: an owner only BEFORE the current proposal was created (never after) may approve
+    ok 5 - an owner only BEFORE the current proposal was created (never after) may approve
+      ---
+      duration_ms: 42.577452
+      ...
+    # Subtest: a new proposal resets the window: a past owner is forbidden for the old proposal but may approve the new one
+    ok 6 - a new proposal resets the window: a past owner is forbidden for the old proposal but may approve the new one
+      ---
+      duration_ms: 33.001716
+      ...
+    # Subtest: legacy rows without state_version fall back to timestamps and still forbid a post-proposal owner
+    ok 7 - legacy rows without state_version fall back to timestamps and still forbid a post-proposal owner
+      ---
+      duration_ms: 15.633776
+      ...
+    # Subtest: proposer / creator separation and role gates are unchanged
+    ok 8 - proposer / creator separation and role gates are unchanged
+      ---
+      duration_ms: 22.209372
+      ...
+    1..8
+ok 6 - P2-048d past-owner approval separation (sqljs)
+  ---
+  duration_ms: 582.833085
+  type: 'suite'
+  ...
+# Subtest: P2-048d past-owner approval separation (pglite)
+    # Subtest: Security NEW-1 repro: owner reassigns the case away, then approves → 403 SELF_APPROVAL_FORBIDDEN, nothing written
+    ok 1 - Security NEW-1 repro: owner reassigns the case away, then approves → 403 SELF_APPROVAL_FORBIDDEN, nothing written
+      ---
+      duration_ms: 554.053596
+      ...
+    # Subtest: owner at proposal time who reassigned before approving (owner taken from audit history) → 403
+    ok 2 - owner at proposal time who reassigned before approving (owner taken from audit history) → 403
+      ---
+      duration_ms: 264.135532
+      ...
+    # Subtest: legacy: create-time owner with no assignment audit before the proposal counts as owner from case creation → 403
+    ok 3 - legacy: create-time owner with no assignment audit before the proposal counts as owner from case creation → 403
+      ---
+      duration_ms: 292.141259
+      ...
+    # Subtest: approve, then become owner, then ownership moves away → resolve gate SECONDARY_APPROVAL_INVALID
+    ok 4 - approve, then become owner, then ownership moves away → resolve gate SECONDARY_APPROVAL_INVALID
+      ---
+      duration_ms: 812.602285
+      ...
+    # Subtest: an owner only BEFORE the current proposal was created (never after) may approve
+    ok 5 - an owner only BEFORE the current proposal was created (never after) may approve
+      ---
+      duration_ms: 591.255396
+      ...
+    # Subtest: a new proposal resets the window: a past owner is forbidden for the old proposal but may approve the new one
+    ok 6 - a new proposal resets the window: a past owner is forbidden for the old proposal but may approve the new one
+      ---
+      duration_ms: 296.816694
+      ...
+    # Subtest: legacy rows without state_version fall back to timestamps and still forbid a post-proposal owner
+    ok 7 - legacy rows without state_version fall back to timestamps and still forbid a post-proposal owner
+      ---
+      duration_ms: 199.898989
+      ...
+    # Subtest: proposer / creator separation and role gates are unchanged
+    ok 8 - proposer / creator separation and role gates are unchanged
+      ---
+      duration_ms: 477.716436
+      ...
+    1..8
+ok 7 - P2-048d past-owner approval separation (pglite)
+  ---
+  duration_ms: 9486.068737
+  type: 'suite'
+  ...
+1..7
+# tests 79
+# suites 11
+# pass 79
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 18961.876139
+exit=0

@@ -1,0 +1,42 @@
+## guardian-only routes in apps/rcc/src (non-test)
+src/lib/c3Actions.ts:10: * Guardian-only routes (POST /v1/delegations/{id}/revoke,
+src/lib/c3Actions.ts:11: * POST /v1/pickup-plans/{studentId}/change-requests) are never called.
+src/lib/c3Actions.ts:47:  'Blocked: RESOLUTION_ACTION_BLOCKED (WORKFLOW_MISSING). POST /v1/delegations/{delegationId}/revoke is guardian-only. No staff-permitted delegation rejection workflow exists. This RCC session will not send it. No request will be sent.';
+src/lib/c3Actions.ts:50:  'Blocked: RESOLUTION_ACTION_BLOCKED (WORKFLOW_MISSING). POST /v1/pickup-plans/{studentId}/change-requests is guardian-only and not available to RCC. No staff-permitted reschedule workflow exists. No late-parent endpoint was added. No request will be sent.';
+## approval/owner request bodies
+src/lib/ownerAssign.ts:140:    path: `/v1/exceptions/${encodeURIComponent(input.item.exceptionId)}/owner`,
+src/lib/c3Actions.ts:32:  'Naming a reviewer is not approval. Secondary approval is recorded only when a different eligible person signs in and submits POST /v1/exceptions/{exceptionId}/secondary-approvals. A typed name does not make a resolution executable.';
+src/lib/secondaryApproval.ts:4: * - POST /v1/exceptions/:exceptionId/secondary-approvals   ({expectedVersion, proposalId})
+src/lib/secondaryApproval.ts:44:      body: { expectedVersion: number; proposedResolution: SpecResolution };
+src/lib/secondaryApproval.ts:65:  proposedResolution: string;
+src/lib/secondaryApproval.ts:91:  if (!(SPEC_RESOLUTIONS as readonly string[]).includes(input.proposedResolution)) {
+src/lib/secondaryApproval.ts:101:      proposedResolution: input.proposedResolution as SpecResolution,
+src/lib/secondaryApproval.ts:194:    message: `POST /v1/exceptions/{exceptionId}/secondary-approvals for proposal revision ${proposal.revision} as the signed-in reviewer. ${APPROVAL_DOES_NOT}`,
+src/lib/secondaryApproval.ts:195:    path: `/v1/exceptions/${encodeURIComponent(input.exceptionId)}/secondary-approvals`,
+src/lib/secondaryApproval.ts:211:    return `Invalidated${when}: approval by ${who} for ${rev} (${row.evidenceRevision}) no longer counts because ${why}.`;
+src/lib/secondaryApproval.ts:214:    return `Not counted: approval by ${who} for ${rev} (${row.evidenceRevision}) is bound to the current revision, but the reviewer is no longer eligible or independent.`;
+src/lib/secondaryApproval.ts:216:  return `Valid: approval by ${who} for ${rev} (${row.evidenceRevision}). ${APPROVAL_DOES_NOT}`;
+src/lib/secondaryApproval.ts:222:  return `Current proposal: ${p.proposedResolution}, server revision ${p.revision} (${p.evidenceRevision}), proposed by ${p.proposerUserId}.`;
+src/hooks/useOpsWorkspace.ts:420:    async (item: ExceptionCaseView, proposedResolution: string) => {
+src/hooks/useOpsWorkspace.ts:428:        proposedResolution,
+src/api/client.ts:475:   * server. Body is {expectedVersion, proposedResolution}; the revision, evidence revision,
+src/api/client.ts:490:   * POST /v1/exceptions/{id}/secondary-approvals (P2-042d). The signed-in caller is the
+src/api/client.ts:507:      `/v1/exceptions/${encodeURIComponent(exceptionId)}/owner`,
+src/api/client.ts:518:      `/v1/exceptions/${encodeURIComponent(exceptionId)}/secondary-approvals`,
+src/api/types.ts:222: * POST /v1/exceptions/{id}/secondary-approvals body (P2-042d, db97209). Only the stored
+src/api/types.ts:240:  proposedResolution: string;
+src/api/types.ts:241:  evidenceRevision: string;
+src/api/types.ts:242:  proposalDigest: string;
+src/api/types.ts:254:  proposedResolution: string;
+src/api/types.ts:262:    proposedResolution: string;
+src/api/types.ts:264:    evidenceRevision: string;
+src/api/types.ts:265:    proposalDigest: string;
+src/api/types.ts:281:    proposedResolution: string;
+src/api/types.ts:284:    evidenceRevision: string;
+src/api/types.ts:285:    proposalDigest: string;
+src/api/types.ts:290:    proposedResolution: string;
+src/api/types.ts:293:    evidenceRevision: string;
+src/api/types.ts:303:    evidenceRevision: string;
+src/components/ExceptionCaseDetail.tsx:29:  onPropose?: (proposedResolution: string) => void;
+src/components/SecondaryApprovalPanel.tsx:26:  onPropose: (proposedResolution: string) => void;
+src/components/SecondaryApprovalPanel.tsx:39:    proposedResolution: proposal,
