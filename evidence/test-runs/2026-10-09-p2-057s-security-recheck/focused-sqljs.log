@@ -1,0 +1,575 @@
+TAP version 13
+# Subtest: P2-050e deactivated owner-at-create and secondary reviewer (sqljs)
+    # Subtest: create with a deactivated owner -> 422 OWNER_NOT_STAFF, nothing written
+    ok 1 - create with a deactivated owner -> 422 OWNER_NOT_STAFF, nothing written
+      ---
+      duration_ms: 38.289843
+      ...
+    # Subtest: create with an active owner is unchanged (201, in_progress, owner set); omitted owner stays open/null
+    ok 2 - create with an active owner is unchanged (201, in_progress, owner set); omitted owner stays open/null
+      ---
+      duration_ms: 61.200368
+      ...
+    # Subtest: create with a deactivated secondaryReviewerUserId -> 422 REVIEWER_NOT_QUALIFIED, nothing written
+    ok 3 - create with a deactivated secondaryReviewerUserId -> 422 REVIEWER_NOT_QUALIFIED, nothing written
+      ---
+      duration_ms: 44.257517
+      ...
+    # Subtest: owner deactivated after a successful create: a new create naming them is refused (eligibility is live)
+    ok 4 - owner deactivated after a successful create: a new create naming them is refused (eligibility is live)
+      ---
+      duration_ms: 39.616327
+      ...
+    # Subtest: deactivated reviewer: auth rejects over HTTP (401); at the data layer approval -> 403 ROLE_DENIED, nothing written
+    ok 5 - deactivated reviewer: auth rejects over HTTP (401); at the data layer approval -> 403 ROLE_DENIED, nothing written
+      ---
+      duration_ms: 80.593488
+      ...
+    # Subtest: approve, then deactivate the reviewer, then resolve -> SECONDARY_APPROVAL_INVALID; read shows not eligible
+    ok 6 - approve, then deactivate the reviewer, then resolve -> SECONDARY_APPROVAL_INVALID; read shows not eligible
+      ---
+      duration_ms: 106.725047
+      ...
+    # Subtest: reactivating the user restores eligibility (computed live, nothing persisted by the read)
+    ok 7 - reactivating the user restores eligibility (computed live, nothing persisted by the read)
+      ---
+      duration_ms: 39.735289
+      ...
+    # Subtest: existing separation still holds: proposer -> 403 SELF_APPROVAL_FORBIDDEN
+    ok 8 - existing separation still holds: proposer -> 403 SELF_APPROVAL_FORBIDDEN
+      ---
+      duration_ms: 21.089965
+      ...
+    1..8
+ok 1 - P2-050e deactivated owner-at-create and secondary reviewer (sqljs)
+  ---
+  duration_ms: 1572.010307
+  type: 'suite'
+  ...
+# Subtest: P2-050e deactivated owner-at-create and secondary reviewer (pglite)
+    # Subtest: create with a deactivated owner -> 422 OWNER_NOT_STAFF, nothing written
+    ok 1 - create with a deactivated owner -> 422 OWNER_NOT_STAFF, nothing written
+      ---
+      duration_ms: 47.355819
+      ...
+    # Subtest: create with an active owner is unchanged (201, in_progress, owner set); omitted owner stays open/null
+    ok 2 - create with an active owner is unchanged (201, in_progress, owner set); omitted owner stays open/null
+      ---
+      duration_ms: 97.038811
+      ...
+    # Subtest: create with a deactivated secondaryReviewerUserId -> 422 REVIEWER_NOT_QUALIFIED, nothing written
+    ok 3 - create with a deactivated secondaryReviewerUserId -> 422 REVIEWER_NOT_QUALIFIED, nothing written
+      ---
+      duration_ms: 67.509489
+      ...
+    # Subtest: owner deactivated after a successful create: a new create naming them is refused (eligibility is live)
+    ok 4 - owner deactivated after a successful create: a new create naming them is refused (eligibility is live)
+      ---
+      duration_ms: 81.117176
+      ...
+    # Subtest: deactivated reviewer: auth rejects over HTTP (401); at the data layer approval -> 403 ROLE_DENIED, nothing written
+    ok 5 - deactivated reviewer: auth rejects over HTTP (401); at the data layer approval -> 403 ROLE_DENIED, nothing written
+      ---
+      duration_ms: 215.170253
+      ...
+    # Subtest: approve, then deactivate the reviewer, then resolve -> SECONDARY_APPROVAL_INVALID; read shows not eligible
+    ok 6 - approve, then deactivate the reviewer, then resolve -> SECONDARY_APPROVAL_INVALID; read shows not eligible
+      ---
+      duration_ms: 193.627313
+      ...
+    # Subtest: reactivating the user restores eligibility (computed live, nothing persisted by the read)
+    ok 7 - reactivating the user restores eligibility (computed live, nothing persisted by the read)
+      ---
+      duration_ms: 118.769579
+      ...
+    # Subtest: existing separation still holds: proposer -> 403 SELF_APPROVAL_FORBIDDEN
+    ok 8 - existing separation still holds: proposer -> 403 SELF_APPROVAL_FORBIDDEN
+      ---
+      duration_ms: 68.855469
+      ...
+    1..8
+ok 2 - P2-050e deactivated owner-at-create and secondary reviewer (pglite)
+  ---
+  duration_ms: 11250.626401
+  type: 'suite'
+  ...
+# Subtest: P2-050b dismissal hold/retain detail (sqljs)
+    # Subtest: hold persists disposition/reason/responsibleStaffId in the state change and serves them on list, snapshot and SSE
+    ok 1 - hold persists disposition/reason/responsibleStaffId in the state change and serves them on list, snapshot and SSE
+      ---
+      duration_ms: 350.317573
+      ...
+    # Subtest: hold without reason or staff serves disposition held with null reason and responsibleStaffId
+    ok 2 - hold without reason or staff serves disposition held with null reason and responsibleStaffId
+      ---
+      duration_ms: 194.849536
+      ...
+    # Subtest: retain persists reason/safeDisposition/responsibleStaffId in the state change and serves them on all three surfaces
+    ok 3 - retain persists reason/safeDisposition/responsibleStaffId in the state change and serves them on all three surfaces
+      ---
+      duration_ms: 151.886145
+      ...
+    # Subtest: hold then retain serves the retain detail; held staff column is kept
+    ok 4 - hold then retain serves the retain detail; held staff column is kept
+      ---
+      duration_ms: 190.262696
+      ...
+    # Subtest: old held/retained rows without stored detail serve the fields absent and are not backfilled from audit text
+    ok 5 - old held/retained rows without stored detail serve the fields absent and are not backfilled from audit text
+      ---
+      duration_ms: 270.492317
+      ...
+    # Subtest: non-held rows carry none of the four fields
+    ok 6 - non-held rows carry none of the four fields
+      ---
+      duration_ms: 398.686619
+      ...
+    # Subtest: retain with an active non-staff member → 422 RESPONSIBLE_STAFF_INVALID and writes nothing
+    ok 7 - retain with an active non-staff member → 422 RESPONSIBLE_STAFF_INVALID and writes nothing
+      ---
+      duration_ms: 31.6435
+      ...
+    # Subtest: retain with an inactive or other-school member → 422 RESPONSIBLE_STAFF_INVALID and writes nothing
+    ok 8 - retain with an inactive or other-school member → 422 RESPONSIBLE_STAFF_INVALID and writes nothing
+      ---
+      duration_ms: 40.843097
+      ...
+    # Subtest: reason validation unchanged: retain still requires reason/safeDisposition/staff; hold reason stays optional
+    ok 9 - reason validation unchanged: retain still requires reason/safeDisposition/staff; hold reason stays optional
+      ---
+      duration_ms: 46.96508
+      ...
+    # Subtest: a rejected hold (stale version) writes no detail
+    ok 10 - a rejected hold (stale version) writes no detail
+      ---
+      duration_ms: 14.249995
+      ...
+    1..10
+ok 3 - P2-050b dismissal hold/retain detail (sqljs)
+  ---
+  duration_ms: 2619.941447
+  type: 'suite'
+  ...
+# Subtest: P2-050b dismissal hold/retain detail (pglite)
+    # Subtest: hold persists disposition/reason/responsibleStaffId in the state change and serves them on list, snapshot and SSE
+    ok 1 - hold persists disposition/reason/responsibleStaffId in the state change and serves them on list, snapshot and SSE
+      ---
+      duration_ms: 337.547989
+      ...
+    # Subtest: hold without reason or staff serves disposition held with null reason and responsibleStaffId
+    ok 2 - hold without reason or staff serves disposition held with null reason and responsibleStaffId
+      ---
+      duration_ms: 218.992951
+      ...
+    # Subtest: retain persists reason/safeDisposition/responsibleStaffId in the state change and serves them on all three surfaces
+    ok 3 - retain persists reason/safeDisposition/responsibleStaffId in the state change and serves them on all three surfaces
+      ---
+      duration_ms: 164.998532
+      ...
+    # Subtest: hold then retain serves the retain detail; held staff column is kept
+    ok 4 - hold then retain serves the retain detail; held staff column is kept
+      ---
+      duration_ms: 184.923445
+      ...
+    # Subtest: old held/retained rows without stored detail serve the fields absent and are not backfilled from audit text
+    ok 5 - old held/retained rows without stored detail serve the fields absent and are not backfilled from audit text
+      ---
+      duration_ms: 307.441083
+      ...
+    # Subtest: non-held rows carry none of the four fields
+    ok 6 - non-held rows carry none of the four fields
+      ---
+      duration_ms: 595.393304
+      ...
+    # Subtest: retain with an active non-staff member → 422 RESPONSIBLE_STAFF_INVALID and writes nothing
+    ok 7 - retain with an active non-staff member → 422 RESPONSIBLE_STAFF_INVALID and writes nothing
+      ---
+      duration_ms: 56.563959
+      ...
+    # Subtest: retain with an inactive or other-school member → 422 RESPONSIBLE_STAFF_INVALID and writes nothing
+    ok 8 - retain with an inactive or other-school member → 422 RESPONSIBLE_STAFF_INVALID and writes nothing
+      ---
+      duration_ms: 39.412525
+      ...
+    # Subtest: reason validation unchanged: retain still requires reason/safeDisposition/staff; hold reason stays optional
+    ok 9 - reason validation unchanged: retain still requires reason/safeDisposition/staff; hold reason stays optional
+      ---
+      duration_ms: 56.157228
+      ...
+    # Subtest: a rejected hold (stale version) writes no detail
+    ok 10 - a rejected hold (stale version) writes no detail
+      ---
+      duration_ms: 32.176855
+      ...
+    1..10
+ok 4 - P2-050b dismissal hold/retain detail (pglite)
+  ---
+  duration_ms: 11755.875332
+  type: 'suite'
+  ...
+# Subtest: P2-050b migration 0015 is additive
+    # Subtest: has only nullable ADD COLUMN IF NOT EXISTS on student_dismissal; no drops, rewrites or NOT NULL
+    ok 1 - has only nullable ADD COLUMN IF NOT EXISTS on student_dismissal; no drops, rewrites or NOT NULL
+      ---
+      duration_ms: 0.883252
+      ...
+    # Subtest: PGlite: applies twice onto a pre-0015 database; rows unchanged, new columns NULL
+    ok 2 - PGlite: applies twice onto a pre-0015 database; rows unchanged, new columns NULL
+      ---
+      duration_ms: 2037.305401
+      ...
+    # Subtest: sql.js: a pre-0015 SQLite file gains the columns via the additive-columns path, twice, rows unchanged
+    ok 3 - sql.js: a pre-0015 SQLite file gains the columns via the additive-columns path, twice, rows unchanged
+      ---
+      duration_ms: 36.630678
+      ...
+    1..3
+ok 5 - P2-050b migration 0015 is additive
+  ---
+  duration_ms: 2075.38521
+  type: 'suite'
+  ...
+# Subtest: P2-048f eligible owners (sqljs)
+    # Subtest: contract on this base: GET path, operationId, schemas present
+    ok 1 - contract on this base: GET path, operationId, schemas present
+      ---
+      duration_ms: 1.852136
+      ...
+    # Subtest: school_admin and exception_operator get the list; 200 validates EligibleExceptionOwnersResponse; read-only
+    ok 2 - school_admin and exception_operator get the list; 200 validates EligibleExceptionOwnersResponse; read-only
+      ---
+      duration_ms: 186.434327
+      ...
+    # Subtest: rcc_operator, pickup_staff, classroom_staff, enhanced_verifier, guardian → 403 ROLE_DENIED (ErrorBody); unauthenticated → 401
+    ok 3 - rcc_operator, pickup_staff, classroom_staff, enhanced_verifier, guardian → 403 ROLE_DENIED (ErrorBody); unauthenticated → 401
+      ---
+      duration_ms: 68.264861
+      ...
+    # Subtest: unknown, malformed, and other-school exception → 404 NOT_FOUND
+    ok 4 - unknown, malformed, and other-school exception → 404 NOT_FOUND
+      ---
+      duration_ms: 37.186916
+      ...
+    # Subtest: list is exactly the active staff at this school: excludes inactive membership, other-school, guardian-only, no-role, deactivated app_user
+    ok 5 - list is exactly the active staff at this school: excludes inactive membership, other-school, guardian-only, no-role, deactivated app_user
+      ---
+      duration_ms: 35.952365
+      ...
+    # Subtest: no contact fields: each item has exactly userId, displayName, roles; no email or phone anywhere in the body
+    ok 6 - no contact fields: each item has exactly userId, displayName, roles; no email or phone anywhere in the body
+      ---
+      duration_ms: 18.880603
+      ...
+    # Subtest: parity: every listed user is accepted by POST .../owner; every unlisted Oak member and sampled outsiders get 422 OWNER_NOT_ELIGIBLE
+    ok 7 - parity: every listed user is accepted by POST .../owner; every unlisted Oak member and sampled outsiders get 422 OWNER_NOT_ELIGIBLE
+      ---
+      duration_ms: 225.936151
+      ...
+    # Subtest: deactivated app_user (active staff membership) → POST .../owner 422 OWNER_NOT_ELIGIBLE; deactivating a listed user removes them from both routes
+    ok 8 - deactivated app_user (active staff membership) → POST .../owner 422 OWNER_NOT_ELIGIBLE; deactivating a listed user removes them from both routes
+      ---
+      duration_ms: 21.174249
+      ...
+    # Subtest: current owner is listed iff eligible; listing grants nothing (membership roles unchanged)
+    ok 9 - current owner is listed iff eligible; listing grants nothing (membership roles unchanged)
+      ---
+      duration_ms: 17.118407
+      ...
+    1..9
+ok 6 - P2-048f eligible owners (sqljs)
+  ---
+  duration_ms: 1495.77096
+  type: 'suite'
+  ...
+# Subtest: P2-048f eligible owners (pglite)
+    # Subtest: contract on this base: GET path, operationId, schemas present
+    ok 1 - contract on this base: GET path, operationId, schemas present
+      ---
+      duration_ms: 1.132954
+      ...
+    # Subtest: school_admin and exception_operator get the list; 200 validates EligibleExceptionOwnersResponse; read-only
+    ok 2 - school_admin and exception_operator get the list; 200 validates EligibleExceptionOwnersResponse; read-only
+      ---
+      duration_ms: 227.228609
+      ...
+    # Subtest: rcc_operator, pickup_staff, classroom_staff, enhanced_verifier, guardian → 403 ROLE_DENIED (ErrorBody); unauthenticated → 401
+    ok 3 - rcc_operator, pickup_staff, classroom_staff, enhanced_verifier, guardian → 403 ROLE_DENIED (ErrorBody); unauthenticated → 401
+      ---
+      duration_ms: 179.676199
+      ...
+    # Subtest: unknown, malformed, and other-school exception → 404 NOT_FOUND
+    ok 4 - unknown, malformed, and other-school exception → 404 NOT_FOUND
+      ---
+      duration_ms: 182.361139
+      ...
+    # Subtest: list is exactly the active staff at this school: excludes inactive membership, other-school, guardian-only, no-role, deactivated app_user
+    ok 5 - list is exactly the active staff at this school: excludes inactive membership, other-school, guardian-only, no-role, deactivated app_user
+      ---
+      duration_ms: 155.999135
+      ...
+    # Subtest: no contact fields: each item has exactly userId, displayName, roles; no email or phone anywhere in the body
+    ok 6 - no contact fields: each item has exactly userId, displayName, roles; no email or phone anywhere in the body
+      ---
+      duration_ms: 149.926281
+      ...
+    # Subtest: parity: every listed user is accepted by POST .../owner; every unlisted Oak member and sampled outsiders get 422 OWNER_NOT_ELIGIBLE
+    ok 7 - parity: every listed user is accepted by POST .../owner; every unlisted Oak member and sampled outsiders get 422 OWNER_NOT_ELIGIBLE
+      ---
+      duration_ms: 946.1746
+      ...
+    # Subtest: deactivated app_user (active staff membership) → POST .../owner 422 OWNER_NOT_ELIGIBLE; deactivating a listed user removes them from both routes
+    ok 8 - deactivated app_user (active staff membership) → POST .../owner 422 OWNER_NOT_ELIGIBLE; deactivating a listed user removes them from both routes
+      ---
+      duration_ms: 60.301546
+      ...
+    # Subtest: current owner is listed iff eligible; listing grants nothing (membership roles unchanged)
+    ok 9 - current owner is listed iff eligible; listing grants nothing (membership roles unchanged)
+      ---
+      duration_ms: 96.792498
+      ...
+    1..9
+ok 7 - P2-048f eligible owners (pglite)
+  ---
+  duration_ms: 11008.339588
+  type: 'suite'
+  ...
+# Subtest: P2-050d retain staff check + hold/retain audit in the transaction (sqljs)
+    # Subtest: retain: inactive, other-school, unknown and non-staff responsibleStaffId → 422 RESPONSIBLE_STAFF_INVALID, same as hold; nothing written
+    ok 1 - retain: inactive, other-school, unknown and non-staff responsibleStaffId → 422 RESPONSIBLE_STAFF_INVALID, same as hold; nothing written
+      ---
+      duration_ms: 79.677415
+      ...
+    # Subtest: retain: the userPineRcc (other-school) case from rcc-gaps-w1-012 is 422, not 403
+    ok 2 - retain: the userPineRcc (other-school) case from rcc-gaps-w1-012 is 422, not 403
+      ---
+      duration_ms: 42.612345
+      ...
+    # Subtest: retain: other behavior unchanged — valid staff succeeds; required-field 400s and stale 409 unchanged; caller gate unchanged
+    ok 3 - retain: other behavior unchanged — valid staff succeeds; required-field 400s and stale 409 unchanged; caller gate unchanged
+      ---
+      duration_ms: 41.954097
+      ...
+    # Subtest: hold: success writes exactly one hold_dismissal audit row at the new version
+    ok 4 - hold: success writes exactly one hold_dismissal audit row at the new version
+      ---
+      duration_ms: 48.168054
+      ...
+    # Subtest: hold: (a) audit insert fails → 500; state, version, stored detail, audit, outbox unchanged
+    ok 5 - hold: (a) audit insert fails → 500; state, version, stored detail, audit, outbox unchanged
+      ---
+      duration_ms: 39.362479
+      ...
+    # Subtest: hold: (b) failure after the audit write in the same transaction → audit row absent, row unchanged
+    ok 6 - hold: (b) failure after the audit write in the same transaction → audit row absent, row unchanged
+      ---
+      duration_ms: 49.8127
+      ...
+    # Subtest: retain: (a) audit insert fails → 500; state, version, stored detail, audit, outbox unchanged
+    ok 7 - retain: (a) audit insert fails → 500; state, version, stored detail, audit, outbox unchanged
+      ---
+      duration_ms: 32.409298
+      ...
+    # Subtest: retain: (b) failure after the audit write in the same transaction → audit row absent, row unchanged
+    ok 8 - retain: (b) failure after the audit write in the same transaction → audit row absent, row unchanged
+      ---
+      duration_ms: 23.78423
+      ...
+    1..8
+ok 8 - P2-050d retain staff check + hold/retain audit in the transaction (sqljs)
+  ---
+  duration_ms: 879.004486
+  type: 'suite'
+  ...
+# Subtest: P2-050d retain staff check + hold/retain audit in the transaction (pglite)
+    # Subtest: retain: inactive, other-school, unknown and non-staff responsibleStaffId → 422 RESPONSIBLE_STAFF_INVALID, same as hold; nothing written
+    ok 1 - retain: inactive, other-school, unknown and non-staff responsibleStaffId → 422 RESPONSIBLE_STAFF_INVALID, same as hold; nothing written
+      ---
+      duration_ms: 332.650888
+      ...
+    # Subtest: retain: the userPineRcc (other-school) case from rcc-gaps-w1-012 is 422, not 403
+    ok 2 - retain: the userPineRcc (other-school) case from rcc-gaps-w1-012 is 422, not 403
+      ---
+      duration_ms: 65.219894
+      ...
+    # Subtest: retain: other behavior unchanged — valid staff succeeds; required-field 400s and stale 409 unchanged; caller gate unchanged
+    ok 3 - retain: other behavior unchanged — valid staff succeeds; required-field 400s and stale 409 unchanged; caller gate unchanged
+      ---
+      duration_ms: 190.209035
+      ...
+    # Subtest: hold: success writes exactly one hold_dismissal audit row at the new version
+    ok 4 - hold: success writes exactly one hold_dismissal audit row at the new version
+      ---
+      duration_ms: 88.90619
+      ...
+    # Subtest: hold: (a) audit insert fails → 500; state, version, stored detail, audit, outbox unchanged
+    ok 5 - hold: (a) audit insert fails → 500; state, version, stored detail, audit, outbox unchanged
+      ---
+      duration_ms: 215.393219
+      ...
+    # Subtest: hold: (b) failure after the audit write in the same transaction → audit row absent, row unchanged
+    ok 6 - hold: (b) failure after the audit write in the same transaction → audit row absent, row unchanged
+      ---
+      duration_ms: 186.483808
+      ...
+    # Subtest: retain: (a) audit insert fails → 500; state, version, stored detail, audit, outbox unchanged
+    ok 7 - retain: (a) audit insert fails → 500; state, version, stored detail, audit, outbox unchanged
+      ---
+      duration_ms: 194.734331
+      ...
+    # Subtest: retain: (b) failure after the audit write in the same transaction → audit row absent, row unchanged
+    ok 8 - retain: (b) failure after the audit write in the same transaction → audit row absent, row unchanged
+      ---
+      duration_ms: 180.891466
+      ...
+    1..8
+ok 9 - P2-050d retain staff check + hold/retain audit in the transaction (pglite)
+  ---
+  duration_ms: 10455.1623
+  type: 'suite'
+  ...
+# Subtest: P2-056 Security fixes (sqljs)
+    # Subtest: NEW-3 repro: guardian and device_adapter GET /v1/dismissals → 403 ROLE_DENIED, same as snapshot and SSE
+    ok 1 - NEW-3 repro: guardian and device_adapter GET /v1/dismissals → 403 ROLE_DENIED, same as snapshot and SSE
+      ---
+      duration_ms: 101.253106
+      ...
+    # Subtest: NEW-3: every LIVE_SESSION_READ_ROLES staff role still reads list, snapshot and SSE (200) with identical rows
+    ok 2 - NEW-3: every LIVE_SESSION_READ_ROLES staff role still reads list, snapshot and SSE (200) with identical rows
+      ---
+      duration_ms: 787.050527
+      ...
+    # Subtest: 4a repro: custody keys on POST hold → 422 RESTRICTION_DETAIL_FORBIDDEN, nothing written
+    ok 3 - 4a repro: custody keys on POST hold → 422 RESTRICTION_DETAIL_FORBIDDEN, nothing written
+      ---
+      duration_ms: 77.439778
+      ...
+    # Subtest: 4a repro: custody keys on POST retain → 422 RESTRICTION_DETAIL_FORBIDDEN, nothing written
+    ok 4 - 4a repro: custody keys on POST retain → 422 RESTRICTION_DETAIL_FORBIDDEN, nothing written
+      ---
+      duration_ms: 48.851341
+      ...
+    # Subtest: NEW-2 repro (approval): owner change lands between pre-check and write → 409 STALE_VERSION, nothing written
+    ok 5 - NEW-2 repro (approval): owner change lands between pre-check and write → 409 STALE_VERSION, nothing written
+      ---
+      duration_ms: 110.894692
+      ...
+    # Subtest: NEW-2 (approval): a caller who became owner in the window still gets 403 SELF_APPROVAL_FORBIDDEN first
+    ok 6 - NEW-2 (approval): a caller who became owner in the window still gets 403 SELF_APPROVAL_FORBIDDEN first
+      ---
+      duration_ms: 15.300357
+      ...
+    # Subtest: NEW-2 repro (proposal): owner change lands between pre-check and write → 409 STALE_VERSION, nothing written
+    ok 7 - NEW-2 repro (proposal): owner change lands between pre-check and write → 409 STALE_VERSION, nothing written
+      ---
+      duration_ms: 18.427531
+      ...
+    # Subtest: NEW-2 (proposal): a superseding proposal racing an existing approval does not invalidate it at a stale version
+    ok 8 - NEW-2 (proposal): a superseding proposal racing an existing approval does not invalidate it at a stale version
+      ---
+      duration_ms: 38.120934
+      ...
+    # Subtest: body over 1 MiB → 413 PAYLOAD_TOO_LARGE (not 500), nothing written
+    ok 9 - body over 1 MiB → 413 PAYLOAD_TOO_LARGE (not 500), nothing written
+      ---
+      duration_ms: 150.910516
+      ...
+    # Subtest: malformed or empty JSON body → 400 VALIDATION (not 500), nothing written
+    ok 10 - malformed or empty JSON body → 400 VALIDATION (not 500), nothing written
+      ---
+      duration_ms: 24.985158
+      ...
+    1..10
+ok 10 - P2-056 Security fixes (sqljs)
+  ---
+  duration_ms: 2404.80836
+  type: 'suite'
+  ...
+# Subtest: P2-056 Security fixes (pglite)
+    # Subtest: NEW-3 repro: guardian and device_adapter GET /v1/dismissals → 403 ROLE_DENIED, same as snapshot and SSE
+    ok 1 - NEW-3 repro: guardian and device_adapter GET /v1/dismissals → 403 ROLE_DENIED, same as snapshot and SSE
+      ---
+      duration_ms: 181.706506
+      ...
+    # Subtest: NEW-3: every LIVE_SESSION_READ_ROLES staff role still reads list, snapshot and SSE (200) with identical rows
+    ok 2 - NEW-3: every LIVE_SESSION_READ_ROLES staff role still reads list, snapshot and SSE (200) with identical rows
+      ---
+      duration_ms: 1152.27677
+      ...
+    # Subtest: 4a repro: custody keys on POST hold → 422 RESTRICTION_DETAIL_FORBIDDEN, nothing written
+    ok 3 - 4a repro: custody keys on POST hold → 422 RESTRICTION_DETAIL_FORBIDDEN, nothing written
+      ---
+      duration_ms: 93.089716
+      ...
+    # Subtest: 4a repro: custody keys on POST retain → 422 RESTRICTION_DETAIL_FORBIDDEN, nothing written
+    ok 4 - 4a repro: custody keys on POST retain → 422 RESTRICTION_DETAIL_FORBIDDEN, nothing written
+      ---
+      duration_ms: 78.826911
+      ...
+    # Subtest: NEW-2 repro (approval): owner change lands between pre-check and write → 409 STALE_VERSION, nothing written
+    ok 5 - NEW-2 repro (approval): owner change lands between pre-check and write → 409 STALE_VERSION, nothing written
+      ---
+      duration_ms: 101.898829
+      ...
+    # Subtest: NEW-2 (approval): a caller who became owner in the window still gets 403 SELF_APPROVAL_FORBIDDEN first
+    ok 6 - NEW-2 (approval): a caller who became owner in the window still gets 403 SELF_APPROVAL_FORBIDDEN first
+      ---
+      duration_ms: 65.147769
+      ...
+    # Subtest: NEW-2 repro (proposal): owner change lands between pre-check and write → 409 STALE_VERSION, nothing written
+    ok 7 - NEW-2 repro (proposal): owner change lands between pre-check and write → 409 STALE_VERSION, nothing written
+      ---
+      duration_ms: 95.339834
+      ...
+    # Subtest: NEW-2 (proposal): a superseding proposal racing an existing approval does not invalidate it at a stale version
+    ok 8 - NEW-2 (proposal): a superseding proposal racing an existing approval does not invalidate it at a stale version
+      ---
+      duration_ms: 63.791709
+      ...
+    # Subtest: body over 1 MiB → 413 PAYLOAD_TOO_LARGE (not 500), nothing written
+    ok 9 - body over 1 MiB → 413 PAYLOAD_TOO_LARGE (not 500), nothing written
+      ---
+      duration_ms: 206.493417
+      ...
+    # Subtest: malformed or empty JSON body → 400 VALIDATION (not 500), nothing written
+    ok 10 - malformed or empty JSON body → 400 VALIDATION (not 500), nothing written
+      ---
+      duration_ms: 147.682601
+      ...
+    1..10
+ok 11 - P2-056 Security fixes (pglite)
+  ---
+  duration_ms: 12126.011635
+  type: 'suite'
+  ...
+# Subtest: P2-056 contract alignment (OpenAPI on main e4a0513, P2-048g)
+    # Subtest: GET /dismissals is contracted to LIVE_SESSION_READ_ROLES with guardian/device_adapter ROLE_DENIED
+    ok 1 - GET /dismissals is contracted to LIVE_SESSION_READ_ROLES with guardian/device_adapter ROLE_DENIED
+      ---
+      duration_ms: 0.279113
+      ...
+    # Subtest: 413 PayloadTooLarge (ErrorBody, 1 MiB) is referenced on hold, proposal, approval and owner routes
+    ok 2 - 413 PayloadTooLarge (ErrorBody, 1 MiB) is referenced on hold, proposal, approval and owner routes
+      ---
+      duration_ms: 0.15165
+      ...
+    # Subtest: hold contracts 422 RESTRICTION_DETAIL_FORBIDDEN for custody keys
+    ok 3 - hold contracts 422 RESTRICTION_DETAIL_FORBIDDEN for custody keys
+      ---
+      duration_ms: 0.131151
+      ...
+    1..3
+ok 12 - P2-056 contract alignment (OpenAPI on main e4a0513, P2-048g)
+  ---
+  duration_ms: 0.712372
+  type: 'suite'
+  ...
+1..12
+# tests 96
+# suites 12
+# pass 96
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 18503.057653
+EXIT 0

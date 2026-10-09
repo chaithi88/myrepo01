@@ -1,0 +1,198 @@
+TAP version 13
+# PROBE[sqljs] 1a: school_admin: list=200+LEAK listNoSid=400/SESSION_REQUIRED snap=200+LEAK sse=200+LEAK audit=200+LEAK
+# PROBE[sqljs] 1a: userOakRcc: list=200+LEAK listNoSid=400/SESSION_REQUIRED snap=200+LEAK sse=200+LEAK audit=200+LEAK
+# PROBE[sqljs] 1a: rcc_only: list=200+LEAK listNoSid=400/SESSION_REQUIRED snap=200+LEAK sse=200+LEAK audit=200+LEAK
+# PROBE[sqljs] 1a: pickup_staff: list=200+LEAK listNoSid=400/SESSION_REQUIRED snap=200+LEAK sse=200+LEAK audit=403/ROLE_DENIED
+# PROBE[sqljs] 1a: classroom_staff_unassigned: list=200-clean listNoSid=400/SESSION_REQUIRED snap=200-clean sse=200-clean audit=403/ROLE_DENIED
+# PROBE[sqljs] 1a: enhanced_verifier: list=200+LEAK listNoSid=400/SESSION_REQUIRED snap=200+LEAK sse=200+LEAK audit=403/ROLE_DENIED
+# PROBE[sqljs] 1a: exception_operator: list=200+LEAK listNoSid=400/SESSION_REQUIRED snap=200+LEAK sse=200+LEAK audit=200+LEAK
+# PROBE[sqljs] 1a: cover_pickup_only: list=200+LEAK listNoSid=400/SESSION_REQUIRED snap=200+LEAK sse=200+LEAK audit=403/ROLE_DENIED
+# PROBE[sqljs] 1a: guardian_plus_pickup: list=200+LEAK listNoSid=400/SESSION_REQUIRED snap=200+LEAK sse=200+LEAK audit=403/ROLE_DENIED
+# PROBE[sqljs] 1a: guardian_seed_Avery: list=403/ROLE_DENIED listNoSid=403/ROLE_DENIED snap=403/ROLE_DENIED sse=403/ROLE_DENIED audit=403/ROLE_DENIED
+# PROBE[sqljs] 1a: guardian_synthetic: list=403/ROLE_DENIED listNoSid=403/ROLE_DENIED snap=403/ROLE_DENIED sse=403/ROLE_DENIED audit=403/ROLE_DENIED
+# PROBE[sqljs] 1a: device_adapter: list=403/ROLE_DENIED listNoSid=403/ROLE_DENIED snap=403/ROLE_DENIED sse=403/ROLE_DENIED audit=403/ROLE_DENIED
+# PROBE[sqljs] 1a: pine_exop_pineHeader: list=404/SESSION_NOT_FOUND listNoSid=400/SESSION_REQUIRED snap=404/SESSION_NOT_FOUND sse=404/SESSION_NOT_FOUND audit=200-clean
+# PROBE[sqljs] 1a: pine_exop_oakHeader: list=403/CROSS_SCHOOL_DENIED listNoSid=403/CROSS_SCHOOL_DENIED snap=403/CROSS_SCHOOL_DENIED sse=403/CROSS_SCHOOL_DENIED audit=403/CROSS_SCHOOL_DENIED
+# PROBE[sqljs] 1a: pine_guardian_pineHeader: list=403/ROLE_DENIED listNoSid=403/ROLE_DENIED snap=403/ROLE_DENIED sse=403/ROLE_DENIED audit=403/ROLE_DENIED
+# PROBE[sqljs] 1b: HEAD list guardian=403 bodyLen=0; hold(K) 200/ok; same actor replay 200/ok leak=true; guardian same key 403/ROLE_DENIED leak=false; device same key 403/ROLE_DENIED; other staff (userOakRcc) same key 409/VERSION_CONFLICT leak=false (replay is actor-bound; other actor gets a fresh evaluation)
+# PROBE[sqljs] 1c: guardian surfaces: Avery/v1/parent/today=200 Avery/v1/relationships=200 Avery/v1/delegations=200 GUARD/v1/parent/today=200 GUARD/v1/relationships=200 GUARD/v1/delegations=200 GUARD_STAFF/v1/parent/today=200 GUARD_STAFF/v1/relationships=200 GUARD_STAFF/v1/delegations=200
+# PROBE[sqljs] 1d: exception list/get/eligible-owners leak dismissal reason/staff=200:0,200:0,200:0 (staff id excluded from this count: eligible-owners lists staff by design)
+# PROBE[sqljs] 1e: GET routes containing dismissal|eligible: ["├── /v1/dismissals (GET, HEAD)","│   ├── /:dismissalId/acknowledge-staging (POST)","│   ├── /:dismissalId/ready (POST)","│   ├── /:dismissalId/retain (POST)","│   ├── /:dismissalId/handoff (POST)","│   ├── /:dismissalId/hold (POST)","│   └── /:dismissalId/confirm-physical-handoff (POST)","│       ├── /eligible-owners (GET, HEAD)"]
+# Subtest: item1 NEW-3 reason readers
+    # Subtest: GET /v1/dismissals gate + every other surface
+    ok 1 - GET /v1/dismissals gate + every other surface
+      ---
+      duration_ms: 1157.475042
+      ...
+    1..1
+ok 1 - item1 NEW-3 reason readers
+  ---
+  duration_ms: 1448.381139
+  type: 'suite'
+  ...
+# PROBE[sqljs] 2: restrictionDetail="CUSTODY-KEY: hold 422/RESTRICTION_DETAIL_FORBIDDEN retain 422/RESTRICTION_DETAIL_FORBIDDEN counts-unchanged=true rows-unchanged=true idemRows=0 sameKeyCleanRetry=200/ok
+# PROBE[sqljs] 2: restrictionDetail=null: hold 422/RESTRICTION_DETAIL_FORBIDDEN retain 422/RESTRICTION_DETAIL_FORBIDDEN counts-unchanged=true rows-unchanged=true idemRows=0 sameKeyCleanRetry=200/ok
+# PROBE[sqljs] 2: restrictionDetail="": hold 422/RESTRICTION_DETAIL_FORBIDDEN retain 422/RESTRICTION_DETAIL_FORBIDDEN counts-unchanged=true rows-unchanged=true idemRows=0 sameKeyCleanRetry=200/ok
+# PROBE[sqljs] 2: restrictionDetail={"nested":"C: hold 422/RESTRICTION_DETAIL_FORBIDDEN retain 422/RESTRICTION_DETAIL_FORBIDDEN counts-unchanged=true rows-unchanged=true idemRows=0 sameKeyCleanRetry=200/ok
+# PROBE[sqljs] 2: custodyNarrative="CUSTODY-KEY: hold 422/RESTRICTION_DETAIL_FORBIDDEN retain 422/RESTRICTION_DETAIL_FORBIDDEN counts-unchanged=true rows-unchanged=true idemRows=0 sameKeyCleanRetry=200/ok
+# PROBE[sqljs] 2: custodyNarrative=null: hold 422/RESTRICTION_DETAIL_FORBIDDEN retain 422/RESTRICTION_DETAIL_FORBIDDEN counts-unchanged=true rows-unchanged=true idemRows=0 sameKeyCleanRetry=200/ok
+# PROBE[sqljs] 2: custodyNarrative="": hold 422/RESTRICTION_DETAIL_FORBIDDEN retain 422/RESTRICTION_DETAIL_FORBIDDEN counts-unchanged=true rows-unchanged=true idemRows=0 sameKeyCleanRetry=200/ok
+# PROBE[sqljs] 2: custodyNarrative={"nested":"C: hold 422/RESTRICTION_DETAIL_FORBIDDEN retain 422/RESTRICTION_DETAIL_FORBIDDEN counts-unchanged=true rows-unchanged=true idemRows=0 sameKeyCleanRetry=200/ok
+# PROBE[sqljs] 2: custodyText="CUSTODY-KEY: hold 422/RESTRICTION_DETAIL_FORBIDDEN retain 422/RESTRICTION_DETAIL_FORBIDDEN counts-unchanged=true rows-unchanged=true idemRows=0 sameKeyCleanRetry=200/ok
+# PROBE[sqljs] 2: custodyText=null: hold 422/RESTRICTION_DETAIL_FORBIDDEN retain 422/RESTRICTION_DETAIL_FORBIDDEN counts-unchanged=true rows-unchanged=true idemRows=0 sameKeyCleanRetry=200/ok
+# PROBE[sqljs] 2: custodyText="": hold 422/RESTRICTION_DETAIL_FORBIDDEN retain 422/RESTRICTION_DETAIL_FORBIDDEN counts-unchanged=true rows-unchanged=true idemRows=0 sameKeyCleanRetry=200/ok
+# PROBE[sqljs] 2: custodyText={"nested":"C: hold 422/RESTRICTION_DETAIL_FORBIDDEN retain 422/RESTRICTION_DETAIL_FORBIDDEN counts-unchanged=true rows-unchanged=true idemRows=0 sameKeyCleanRetry=200/ok
+# PROBE[sqljs] 2: custodyDetail="CUSTODY-KEY: hold 422/RESTRICTION_DETAIL_FORBIDDEN retain 422/RESTRICTION_DETAIL_FORBIDDEN counts-unchanged=true rows-unchanged=true idemRows=0 sameKeyCleanRetry=200/ok
+# PROBE[sqljs] 2: custodyDetail=null: hold 422/RESTRICTION_DETAIL_FORBIDDEN retain 422/RESTRICTION_DETAIL_FORBIDDEN counts-unchanged=true rows-unchanged=true idemRows=0 sameKeyCleanRetry=200/ok
+# PROBE[sqljs] 2: custodyDetail="": hold 422/RESTRICTION_DETAIL_FORBIDDEN retain 422/RESTRICTION_DETAIL_FORBIDDEN counts-unchanged=true rows-unchanged=true idemRows=0 sameKeyCleanRetry=200/ok
+# PROBE[sqljs] 2: custodyDetail={"nested":"C: hold 422/RESTRICTION_DETAIL_FORBIDDEN retain 422/RESTRICTION_DETAIL_FORBIDDEN counts-unchanged=true rows-unchanged=true idemRows=0 sameKeyCleanRetry=200/ok
+# PROBE[sqljs] 2: narrative="CUSTODY-KEY: hold 422/RESTRICTION_DETAIL_FORBIDDEN retain 422/RESTRICTION_DETAIL_FORBIDDEN counts-unchanged=true rows-unchanged=true idemRows=0 sameKeyCleanRetry=200/ok
+# PROBE[sqljs] 2: narrative=null: hold 422/RESTRICTION_DETAIL_FORBIDDEN retain 422/RESTRICTION_DETAIL_FORBIDDEN counts-unchanged=true rows-unchanged=true idemRows=0 sameKeyCleanRetry=200/ok
+# PROBE[sqljs] 2: narrative="": hold 422/RESTRICTION_DETAIL_FORBIDDEN retain 422/RESTRICTION_DETAIL_FORBIDDEN counts-unchanged=true rows-unchanged=true idemRows=0 sameKeyCleanRetry=200/ok
+# PROBE[sqljs] 2: narrative={"nested":"C: hold 422/RESTRICTION_DETAIL_FORBIDDEN retain 422/RESTRICTION_DETAIL_FORBIDDEN counts-unchanged=true rows-unchanged=true idemRows=0 sameKeyCleanRetry=200/ok
+# PROBE[sqljs] 2: not-in-set variants: RestrictionDetail(case) 200/ok; nested meta.restrictionDetail 200/ok; custody wording in reason 200/ok stored=1 (obs d free text residual); extra unknown keys are ignored, not stored
+# PROBE[sqljs] 2: order: guardian+custody 403/ROLE_DENIED; no Idempotency-Key + custody 422/RESTRICTION_DETAIL_FORBIDDEN
+# Subtest: item2 4a custody keys
+    # Subtest: 422 RESTRICTION_DETAIL_FORBIDDEN, nothing written
+    ok 1 - 422 RESTRICTION_DETAIL_FORBIDDEN, nothing written
+      ---
+      duration_ms: 213.6382
+      ...
+    1..1
+ok 2 - item2 4a custody keys
+  ---
+  duration_ms: 213.980989
+  type: 'suite'
+  ...
+# PROBE[sqljs] 3a: proposal vs owner: fired=true mid=200/ok proposal=409/STALE_VERSION version 1->2 proposals+0 audit=owner_assign@2 dupSV=0
+# PROBE[sqljs] 3a: proposal vs proposal: mid=201/ok outer=409/STALE_VERSION version 1->2 audit=resolution_proposal@2 dupSV=0
+# PROBE[sqljs] 3a: approval vs owner: mid=200/ok approval=409/STALE_VERSION rows=0 version 2->3 audit=resolution_proposal@2,owner_assign@3 dupSV=0
+# PROBE[sqljs] 3a: approval vs approval: mid=201/ok outer=409/STALE_VERSION version 2->3 audit=resolution_proposal@2,secondary_approval@3 dupSV=0
+# PROBE[sqljs] 3a: approval vs new proposal: mid=201/ok approval=409/PROPOSAL_SUPERSEDED valid approvals=0
+# PROBE[sqljs] 3a: sequential stale v2 after owner bump: approval 409/STALE_VERSION proposal 409/STALE_VERSION
+# PROBE[sqljs] 3b: parallel proposal|owner x12: 201/ok|409/STALE_VERSION x12; rounds with !=1 winner, lost bump or duplicate audit state_version=0
+# PROBE[sqljs] 3b: parallel approval|owner x12: 201/ok|409/STALE_VERSION x12; rounds with !=1 winner, lost bump or duplicate audit state_version=0
+# PROBE[sqljs] 3b: parallel approval|approval x12: 201/ok|409/STALE_VERSION x12; rounds with !=1 winner, lost bump or duplicate audit state_version=0
+# PROBE[sqljs] 3b: parallel proposal|proposal|approval x12: 201/ok|409/STALE_VERSION|409/STALE_VERSION x12; rounds with !=1 winner, lost bump or duplicate audit state_version=0
+# Subtest: item3 NEW-2
+    # Subtest: single write between pre-check and tx; parallel rounds
+    ok 1 - single write between pre-check and tx; parallel rounds
+      ---
+      duration_ms: 691.116581
+      ...
+    1..1
+ok 3 - item3 NEW-2
+  ---
+  duration_ms: 691.434123
+  type: 'suite'
+  ...
+# PROBE[sqljs] 4: hold: >1MiB 413/PAYLOAD_TOO_LARGE malformed 400/VALIDATION empty 400/VALIDATION __proto__ 400/VALIDATION nothingWritten=true
+# PROBE[sqljs] 4: retain: >1MiB 413/PAYLOAD_TOO_LARGE malformed 400/VALIDATION empty 400/VALIDATION __proto__ 400/VALIDATION nothingWritten=true
+# PROBE[sqljs] 4: proposal: >1MiB 413/PAYLOAD_TOO_LARGE malformed 400/VALIDATION empty 400/VALIDATION __proto__ 400/VALIDATION nothingWritten=true
+# PROBE[sqljs] 4: approval: >1MiB 413/PAYLOAD_TOO_LARGE malformed 400/VALIDATION empty 400/VALIDATION __proto__ 400/VALIDATION nothingWritten=true
+# PROBE[sqljs] 4: owner: >1MiB 413/PAYLOAD_TOO_LARGE malformed 400/VALIDATION empty 400/VALIDATION __proto__ 400/VALIDATION nothingWritten=true
+# PROBE[sqljs] 4: createException: >1MiB 413/PAYLOAD_TOO_LARGE malformed 400/VALIDATION empty 400/VALIDATION __proto__ 400/VALIDATION nothingWritten=true
+# PROBE[sqljs] 4: resolve: >1MiB 413/PAYLOAD_TOO_LARGE malformed 400/VALIDATION empty 400/VALIDATION __proto__ 400/VALIDATION nothingWritten=true
+# PROBE[sqljs] 4: sessionClose: >1MiB 413/PAYLOAD_TOO_LARGE malformed 400/VALIDATION empty 400/VALIDATION __proto__ 400/VALIDATION nothingWritten=true
+# PROBE[sqljs] 4: membership: >1MiB 413/PAYLOAD_TOO_LARGE malformed 400/VALIDATION empty 400/VALIDATION __proto__ 400/VALIDATION nothingWritten=true
+# PROBE[sqljs] 4: just under 1 MiB body (1,048,000-char reason) => 200/ok; 1,000,000-char reason => 200/ok (no reason length cap; transport limit only)
+# Subtest: item4 413/400
+    # Subtest: oversized and malformed bodies write nothing
+    ok 1 - oversized and malformed bodies write nothing
+      ---
+      duration_ms: 304.50864
+      ...
+    1..1
+ok 4 - item4 413/400
+  ---
+  duration_ms: 304.862312
+  type: 'suite'
+  ...
+# PROBE[sqljs] 5a: guardian: hold 422/RESPONSIBLE_STAFF_INVALID retain 422/RESPONSIBLE_STAFF_INVALID nothingWritten=true | guardianAvery: hold 422/RESPONSIBLE_STAFF_INVALID retain 422/RESPONSIBLE_STAFF_INVALID nothingWritten=true | device: hold 422/RESPONSIBLE_STAFF_INVALID retain 422/RESPONSIBLE_STAFF_INVALID nothingWritten=true | pineStaff: hold 422/RESPONSIBLE_STAFF_INVALID retain 422/RESPONSIBLE_STAFF_INVALID nothingWritten=true | pineExop: hold 422/RESPONSIBLE_STAFF_INVALID retain 422/RESPONSIBLE_STAFF_INVALID nothingWritten=true | deactivatedMembership: hold 422/RESPONSIBLE_STAFF_INVALID retain 422/RESPONSIBLE_STAFF_INVALID nothingWritten=true | deactivatedAppUser: hold 200/ok retain 200/ok | unknown: hold 422/RESPONSIBLE_STAFF_INVALID retain 422/RESPONSIBLE_STAFF_INVALID nothingWritten=true | notUuid: hold 422/RESPONSIBLE_STAFF_INVALID retain 422/RESPONSIBLE_STAFF_INVALID nothingWritten=true | guardianPlusPickup: hold 200/ok retain 200/ok | oakPickup: hold 200/ok retain 200/ok | oakClassroom: hold 200/ok retain 200/ok | oakAdmin: hold 200/ok retain 200/ok | oakExop: hold 200/ok retain 200/ok | oakRcc: hold 200/ok retain 200/ok | oakVerifier: hold 200/ok retain 200/ok | cover: hold 200/ok retain 200/ok
+# PROBE[sqljs] 5a: non-uuid responsibleStaffId => hold 422/RESPONSIBLE_STAFF_INVALID retain 422/RESPONSIBLE_STAFF_INVALID (driver-specific if 500: PG uuid cast; nothing written)
+# PROBE[sqljs] 5a: parity hold==retain for every candidate: true; deactivated app_user (membership active) => hold 200/ok retain 200/ok
+# Subtest: item5 P2-050d
+    # Subtest: retain/hold responsible-staff parity
+    ok 1 - retain/hold responsible-staff parity
+      ---
+      duration_ms: 152.020645
+      ...
+# PROBE[sqljs] 5b: audit trigger forces failure: hold 500/INTERNAL retain 500/INTERNAL retain-from-held 500/INTERNAL; global counts unchanged=true ([160,84,222,25,56,79,18,34,7]); rows unchanged=true; after dropping trigger same key => 200/ok audit rows for row=1
+    # Subtest: audit inside the transaction: forced audit failure rolls back
+    ok 2 - audit inside the transaction: forced audit failure rolls back
+      ---
+      duration_ms: 22.872073
+      ...
+# PROBE[sqljs] 5c: hold vs hold: mid 200/ok stale outer (expectedVersion=1) 200/ok; row state=held v=2 disposition=held reason=OUTER-STALE; audit=hold_dismissal@2:MID-WINNER,hold_dismissal@2:OUTER-STALE
+# PROBE[sqljs] 5c: retain vs hold: mid 200/ok stale outer (expectedVersion=1) 200/ok; row state=held v=2 disposition=retained reason=OUTER-STALE; audit=hold_dismissal@2:MID-WINNER,retain_dismissal@2:OUTER-STALE 
+# PROBE[sqljs] 5c: hold vs retain: mid 200/ok stale outer (expectedVersion=1) 200/ok; row state=dismissed_other_method v=2 disposition=held reason=OUTER-STALE; audit=retain_dismissal@2:MID-WINNER |,hold_dismissal@2:OUTER-STALE
+# PROBE[sqljs] 5d: handoff mid, hold outer: fired=true mid 200/ok outer 200/ok outer response state=release_authorized disposition=held; stored row state=release_authorized v=2 hold_disposition=held; audit=hold_dismissal@2
+# PROBE[sqljs] 5d: hold mid, handoff outer: fired=true mid 200/ok outer 200/ok outer response state=held disposition=held; stored row state=held v=2 hold_disposition=held; audit=hold_dismissal@2
+    # Subtest: latent: stale concurrent hold/retain (UPDATE row count not checked)
+    ok 3 - latent: stale concurrent hold/retain (UPDATE row count not checked)
+      ---
+      duration_ms: 66.664997
+      ...
+    1..3
+ok 5 - item5 P2-050d
+  ---
+  duration_ms: 242.383414
+  type: 'suite'
+  ...
+# PROBE[sqljs] 6: app_user: create owner=deactivated 422/OWNER_NOT_STAFF; create reviewer=deactivated 422/REVIEWER_NOT_QUALIFIED; nothingWritten=true; reassign owner->deactivated 422/OWNER_NOT_ELIGIBLE; deactivated reviewer approves over HTTP 401/UNAUTHENTICATED
+# PROBE[sqljs] 6: app_user: approval by REV then REV deactivated => review reviewerStillEligible=[false] authorizesResolution=false; resolve 409/SECONDARY_APPROVAL_INVALID nothingWritten=true; REV reactivated => resolve 200/ok
+# PROBE[sqljs] 6: app_user: in-tx deactivation races: create(owner) fired=true 422/OWNER_NOT_STAFF; approval fired=true 403/ROLE_DENIED rows 0->0; owner-assign fired=true 422/OWNER_NOT_ELIGIBLE
+# PROBE[sqljs] 6: membership: create owner=deactivated 422/OWNER_NOT_STAFF; create reviewer=deactivated 422/REVIEWER_NOT_QUALIFIED; nothingWritten=true; reassign owner->deactivated 422/OWNER_NOT_ELIGIBLE; deactivated reviewer approves over HTTP 403/CROSS_SCHOOL_DENIED
+# PROBE[sqljs] 6: membership: approval by REV then REV deactivated => review reviewerStillEligible=[false] authorizesResolution=false; resolve 409/SECONDARY_APPROVAL_INVALID nothingWritten=true; REV reactivated => resolve 200/ok
+# PROBE[sqljs] 6: membership: in-tx deactivation races: create(owner) fired=true 422/OWNER_NOT_STAFF; approval fired=true 403/ROLE_DENIED rows 0->0; owner-assign fired=true 422/OWNER_NOT_ELIGIBLE
+# PROBE[sqljs] 6: deactivated app_user as HTTP actor (resolve) => 401/UNAUTHENTICATED
+# Subtest: item6 P2-050e
+    # Subtest: deactivated owner-at-create, reviewer, approval, resolve, reassign
+    ok 1 - deactivated owner-at-create, reviewer, approval, resolve, reassign
+      ---
+      duration_ms: 112.991187
+      ...
+    1..1
+ok 6 - item6 P2-050e
+  ---
+  duration_ms: 113.438648
+  type: 'suite'
+  ...
+# PROBE[sqljs] 7a: callers: school_admin=200/ok exception_operator=200/ok userOakRcc=403/ROLE_DENIED rcc_only=403/ROLE_DENIED pickup=403/ROLE_DENIED classroom=403/ROLE_DENIED verifier=403/ROLE_DENIED cover=403/ROLE_DENIED guardian=403/ROLE_DENIED guardianAvery=403/ROLE_DENIED guardianPlusPickup=403/ROLE_DENIED device=403/ROLE_DENIED pineExop_pineHeader=404/NOT_FOUND pineExop_oakHeader=403/CROSS_SCHOOL_DENIED pineAdmin_pineHeader=404/NOT_FOUND; HEAD guardian=403; unknown=404/NOT_FOUND malformed=404/NOT_FOUND
+# PROBE[sqljs] 7b: 200 list n=23 topKeys=eligibleOwners entryKeys=displayName,roles,userId; rolesSeen=classroom_staff,enhanced_verifier,exception_operator,pickup_staff,rcc_operator,school_admin; equals oracle(active Oak staff)=true; contains guardian=false guardian+pickup=true device=false pine=false deactivatedUser=false deactivatedMembership=false userOakRcc=true cover=true emailOrPhoneInBody=false; read wrote nothing=true version 1->1
+# PROBE[sqljs] 7c: userOakRcc assigned owner 200/ok; roles after=[["rcc_operator","pickup_staff"]]; as owner: approve 403/ROLE_DENIED resolve 403/ROLE_DENIED reassign 403/ROLE_DENIED eligible-owners 403/ROLE_DENIED
+# Subtest: item7 eligible-owners (P2-048f/h server side)
+# PROBE[sqljs] 9: userOakRcc roles=[["rcc_operator","pickup_staff"]] rows=1; cover roles=[["pickup_staff"]] rows=1
+    # Subtest: gate, scope, shape, no writes, grants nothing
+    ok 1 - gate, scope, shape, no writes, grants nothing
+      ---
+      duration_ms: 38.305974
+      ...
+    1..1
+ok 7 - item7 eligible-owners (P2-048f/h server side)
+  ---
+  duration_ms: 38.58536
+  type: 'suite'
+  ...
+# Subtest: item9 roles/seed
+    # Subtest: userOakRcc and cover
+    ok 1 - userOakRcc and cover
+      ---
+      duration_ms: 2.288195
+      ...
+    1..1
+ok 8 - item9 roles/seed
+  ---
+  duration_ms: 2.652356
+  type: 'suite'
+  ...
+1..8
+# tests 10
+# suites 8
+# pass 10
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3643.248103
+EXIT 0

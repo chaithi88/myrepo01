@@ -1,0 +1,44 @@
+## reviewed
+f19e4a7d3cb33b72720b0c6680a3ffd7e9bb7e51
+## range 9c37e96..f19e4a7 files outside evidence/
+ 26 files changed, 2827 insertions(+), 197 deletions(-)
+## seed/ids/roles/actor/database diff 9c37e96..f19e4a7 (empty = unchanged)
+## auth/actor.ts diff (only assertNoCustodyText added)
+(removed lines above; none = additive only)
+## migrations in range
+(none)
+## sql-prep / db client / txScope diff
+(empty = unchanged)
+## service files changed
+services/cloud-api/src/auth/actor.ts
+services/cloud-api/src/routes/register.ts
+services/cloud-api/src/services/dismissalService.ts
+services/cloud-api/src/services/exceptionsService.ts
+## batch/visit/release/session/resolve code untouched in range
+(empty = unchanged)
+## listDismissals service-level role check (defense in depth)
+none in dismissalService (route-level gate only, register.ts:581)
+services/cloud-api/src/services/snapshotService.ts:4:import { LIVE_SESSION_READ_ROLES } from '../auth/roles.js';
+services/cloud-api/src/services/snapshotService.ts:70:  requireRole(actor, LIVE_SESSION_READ_ROLES);
+services/cloud-api/src/services/sessionEventsService.ts:6:import { LIVE_SESSION_READ_ROLES } from '../auth/roles.js';
+services/cloud-api/src/services/sessionEventsService.ts:53:  requireRole(actor, LIVE_SESSION_READ_ROLES);
+## applyTransition UPDATE row count
+247:      `UPDATE student_dismissal SET state = ?, version = ? WHERE id = ? AND school_id = ? AND version = ?`,
+248-      [result.to, result.version, dismissalId, actor.schoolId, expectedVersion],
+249-    );
+250-    if (afterOk) await afterOk(row, result.version);
+## hold response forces disposition
+465:    disposition: 'held' as const,
+537:    disposition: 'retained' as const,
+## findResponsibleStaffMember (no app_user.deactivated_at)
+79:async function findResponsibleStaffMember(
+80-  db: DbClient,
+81-  actor: ActorContext,
+82-  staffId: string,
+83-): Promise<{ roles_json: unknown } | undefined> {
+84-  return await db.get<{ roles_json: unknown }>(
+85-    `SELECT m.roles_json AS roles_json FROM membership m
+86-     WHERE m.user_id = ? AND m.school_id = ? AND m.tenant_id = ? AND m.deactivated_at IS NULL`,
+87-    [staffId, actor.schoolId, actor.tenantId],
+88-  );
+89-}
