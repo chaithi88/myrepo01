@@ -1,0 +1,416 @@
+-- RideGuard core schema (M0) — synthetic-friendly PostgreSQL DDL
+-- Grounded in specs/04_Data_Model_and_API.md
+-- NO pickup-bay columns (PRD-004)
+-- Not applied to any live school database from this workspace.
+
+CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+
+-- ========== Identity & tenancy ==========
+CREATE TABLE tenant (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name          TEXT NOT NULL,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE school (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id     UUID NOT NULL REFERENCES tenant(id),
+  name          TEXT NOT NULL,
+  timezone      TEXT NOT NULL, -- IANA
+  policy_revision INTEGER NOT NULL DEFAULT 1,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (tenant_id, id)
+);
+
+CREATE TABLE app_user (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  external_oidc_sub TEXT,
+  display_name  TEXT NOT NULL,
+  email         TEXT,
+  phone_e164    TEXT,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  deactivated_at TIMESTAMPTZ
+);
+
+CREATE TABLE membership (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id     UUID NOT NULL REFERENCES tenant(id),
+  school_id     UUID NOT NULL REFERENCES school(id),
+  user_id       UUID NOT NULL REFERENCES app_user(id),
+  roles         TEXT[] NOT NULL, -- e.g. classroom_staff, pickup_staff, rcc_operator
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  deactivated_at TIMESTAMPTZ,
+  UNIQUE (school_id, user_id)
+);
+
+-- ========== Roster ==========
+CREATE TABLE student (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id     UUID NOT NULL REFERENCES tenant(id),
+  school_id     UUID NOT NULL REFERENCES school(id),
+  external_id   TEXT,
+  display_name  TEXT NOT NULL,
+  classroom_id  TEXT,
+  active        BOOLEAN NOT NULL DEFAULT true,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  version       INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE family (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id     UUID NOT NULL REFERENCES tenant(id),
+  school_id     UUID NOT NULL REFERENCES school(id),
+  label         TEXT NOT NULL
+  -- Family is grouping convenience, never an authorization grant
+);
+
+CREATE TABLE guardian_student_relationship (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id     UUID NOT NULL REFERENCES tenant(id),
+  school_id     UUID NOT NULL REFERENCES school(id),
+  guardian_user_id UUID NOT NULL REFERENCES app_user(id),
+  student_id    UUID NOT NULL REFERENCES student(id),
+  source        TEXT NOT NULL,
+  permissions   TEXT[] NOT NULL,
+  effective_from TIMESTAMPTZ NOT NULL,
+  effective_to  TIMESTAMPTZ,
+  restriction_ref TEXT,
+  UNIQUE (school_id, guardian_user_id, student_id, effective_from)
+);
+
+CREATE TABLE vehicle (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id     UUID NOT NULL REFERENCES tenant(id),
+  school_id     UUID NOT NULL REFERENCES school(id),
+  plate_jurisdiction TEXT NOT NULL,
+  plate_normalized TEXT NOT NULL,
+  family_id     UUID REFERENCES family(id),
+  UNIQUE (school_id, plate_jurisdiction, plate_normalized)
+);
+
+CREATE TABLE rfid_credential (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id     UUID NOT NULL REFERENCES tenant(id),
+  school_id     UUID NOT NULL REFERENCES school(id),
+  identifier    TEXT NOT NULL,
+  status        TEXT NOT NULL DEFAULT 'active',
+  vehicle_id    UUID REFERENCES vehicle(id),
+  assigned_from TIMESTAMPTZ,
+  assigned_to   TIMESTAMPTZ,
+  UNIQUE (school_id, identifier)
+);
+
+CREATE TABLE authorized_driver (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id     UUID NOT NULL REFERENCES tenant(id),
+  school_id     UUID NOT NULL REFERENCES school(id),
+  person_ref    TEXT NOT NULL,
+  student_id    UUID NOT NULL REFERENCES student(id),
+  status        TEXT NOT NULL DEFAULT 'active',
+  version       INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE pickup_plan (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id     UUID NOT NULL REFERENCES tenant(id),
+  school_id     UUID NOT NULL REFERENCES school(id),
+  student_id    UUID NOT NULL REFERENCES student(id),
+  plan_date     DATE NOT NULL,
+  method        TEXT NOT NULL CHECK (method IN ('car', 'bus', 'walker')),
+  window_start  TIMESTAMPTZ,
+  window_end    TIMESTAMPTZ,
+  version       INTEGER NOT NULL DEFAULT 1,
+  UNIQUE (school_id, student_id, plan_date)
+);
+
+CREATE TABLE carpool (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id     UUID NOT NULL REFERENCES tenant(id),
+  school_id     UUID NOT NULL REFERENCES school(id),
+  label         TEXT,
+  status        TEXT NOT NULL DEFAULT 'proposed',
+  version       INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE carpool_participant (
+  carpool_id    UUID NOT NULL REFERENCES carpool(id),
+  student_id    UUID NOT NULL REFERENCES student(id),
+  PRIMARY KEY (carpool_id, student_id)
+);
+
+CREATE TABLE carpool_approval (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  carpool_id    UUID NOT NULL REFERENCES carpool(id),
+  student_id    UUID NOT NULL REFERENCES student(id),
+  approver_kind TEXT NOT NULL CHECK (approver_kind IN ('guardian', 'school')),
+  approver_id   UUID NOT NULL,
+  decision      TEXT NOT NULL CHECK (decision IN ('approve', 'reject')),
+  decided_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  version       INTEGER NOT NULL DEFAULT 1
+);
+
+-- ========== Delegation / QR ==========
+CREATE TABLE delegation (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id     UUID NOT NULL REFERENCES tenant(id),
+  school_id     UUID NOT NULL REFERENCES school(id),
+  student_id    UUID NOT NULL REFERENCES student(id),
+  delegate_name TEXT NOT NULL,
+  delegate_contact TEXT NOT NULL,
+  school_date   DATE NOT NULL,
+  window_start  TIMESTAMPTZ NOT NULL,
+  window_end    TIMESTAMPTZ NOT NULL,
+  creator_user_id UUID NOT NULL REFERENCES app_user(id),
+  authorization_revision INTEGER NOT NULL DEFAULT 1,
+  state         TEXT NOT NULL CHECK (state IN (
+    'proposed','pending_guardian_approval','pending_school_approval',
+    'active','revoked','expired','consumed'
+  )),
+  consumption_release_commit_id UUID,
+  version       INTEGER NOT NULL DEFAULT 1,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  -- INV-02: at most one consumption
+  CONSTRAINT delegation_one_consumption CHECK (
+    (state <> 'consumed') OR (consumption_release_commit_id IS NOT NULL)
+  )
+);
+
+CREATE UNIQUE INDEX delegation_one_active_consumption
+  ON delegation (id)
+  WHERE state = 'consumed';
+
+CREATE TABLE qr_presentation (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  delegation_id UUID NOT NULL REFERENCES delegation(id),
+  nonce_hash    TEXT NOT NULL, -- never store raw token
+  expires_at    TIMESTAMPTZ NOT NULL,
+  key_version   INTEGER NOT NULL DEFAULT 1,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- ========== Session & operations (no bay columns) ==========
+CREATE TABLE dismissal_session (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id     UUID NOT NULL REFERENCES tenant(id),
+  school_id     UUID NOT NULL REFERENCES school(id),
+  school_date   DATE NOT NULL,
+  mode          TEXT NOT NULL CHECK (mode IN ('STANDARD', 'ENHANCED_SECURITY')),
+  policy_revision INTEGER NOT NULL,
+  status        TEXT NOT NULL DEFAULT 'draft',
+  version       INTEGER NOT NULL DEFAULT 1,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (school_id, school_date, id)
+);
+
+CREATE TABLE lane (
+  id            TEXT NOT NULL,
+  school_id     UUID NOT NULL REFERENCES school(id),
+  session_id    UUID NOT NULL REFERENCES dismissal_session(id),
+  capacity      INTEGER NOT NULL DEFAULT 6,
+  PRIMARY KEY (session_id, id)
+);
+
+CREATE TABLE vehicle_visit (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id     UUID NOT NULL REFERENCES tenant(id),
+  school_id     UUID NOT NULL REFERENCES school(id),
+  session_id    UUID NOT NULL REFERENCES dismissal_session(id),
+  lane_id       TEXT,
+  vehicle_id    UUID REFERENCES vehicle(id),
+  family_id     UUID REFERENCES family(id),
+  state         TEXT NOT NULL,
+  version       INTEGER NOT NULL DEFAULT 1,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+  -- NO bay_id column (PRD-004)
+);
+
+CREATE TABLE visit_student (
+  visit_id      UUID NOT NULL REFERENCES vehicle_visit(id),
+  student_id    UUID NOT NULL REFERENCES student(id),
+  PRIMARY KEY (visit_id, student_id)
+);
+
+CREATE TABLE student_dismissal (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id     UUID NOT NULL REFERENCES tenant(id),
+  school_id     UUID NOT NULL REFERENCES school(id),
+  session_id    UUID NOT NULL REFERENCES dismissal_session(id),
+  student_id    UUID NOT NULL REFERENCES student(id),
+  visit_id      UUID REFERENCES vehicle_visit(id),
+  state         TEXT NOT NULL,
+  release_commit_id UUID,
+  version       INTEGER NOT NULL DEFAULT 1,
+  -- INV-01: one active dismissal record per student per session
+  UNIQUE (session_id, student_id)
+);
+
+CREATE UNIQUE INDEX student_dismissal_one_handoff
+  ON student_dismissal (session_id, student_id)
+  WHERE state = 'handed_over';
+
+CREATE TABLE batch (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id     UUID NOT NULL REFERENCES tenant(id),
+  school_id     UUID NOT NULL REFERENCES school(id),
+  session_id    UUID NOT NULL REFERENCES dismissal_session(id),
+  lane_id       TEXT NOT NULL,
+  state         TEXT NOT NULL,
+  version       INTEGER NOT NULL DEFAULT 1
+  -- NO bay assignment
+);
+
+CREATE TABLE batch_visit (
+  batch_id      UUID NOT NULL REFERENCES batch(id),
+  visit_id      UUID NOT NULL REFERENCES vehicle_visit(id),
+  ordinal       INTEGER NOT NULL,
+  PRIMARY KEY (batch_id, visit_id),
+  UNIQUE (visit_id) -- a visit in at most one locked batch membership row (app enforces lock timing)
+);
+
+CREATE TABLE driver_verification (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  visit_id      UUID NOT NULL REFERENCES vehicle_visit(id),
+  verifier_user_id UUID NOT NULL REFERENCES app_user(id),
+  method        TEXT NOT NULL,
+  person_ref    TEXT NOT NULL,
+  authorization_revision INTEGER NOT NULL,
+  recorded_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE observation (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id     UUID NOT NULL REFERENCES tenant(id),
+  school_id     UUID NOT NULL REFERENCES school(id),
+  session_id    UUID REFERENCES dismissal_session(id),
+  device_id     TEXT NOT NULL,
+  device_sequence BIGINT NOT NULL,
+  observed_at   TIMESTAMPTZ NOT NULL,
+  received_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  lane_id       TEXT,
+  observation_type TEXT NOT NULL,
+  credential_ref TEXT,
+  plate_normalized TEXT,
+  plate_jurisdiction TEXT,
+  quality       DOUBLE PRECISION,
+  evidence_pointer TEXT,
+  simulation_mode BOOLEAN NOT NULL DEFAULT true,
+  loop_occupied BOOLEAN,
+  visit_id      UUID REFERENCES vehicle_visit(id),
+  association_conflict BOOLEAN NOT NULL DEFAULT false,
+  metadata_json JSONB,
+  UNIQUE (school_id, device_id, device_sequence)
+);
+
+CREATE TABLE device (
+  id            TEXT PRIMARY KEY,
+  tenant_id     UUID NOT NULL REFERENCES tenant(id),
+  school_id     UUID NOT NULL REFERENCES school(id),
+  device_type   TEXT NOT NULL,
+  status        TEXT NOT NULL DEFAULT 'enrolled'
+);
+
+CREATE TABLE device_health (
+  device_id     TEXT NOT NULL REFERENCES device(id),
+  recorded_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  state         TEXT NOT NULL,
+  detail        TEXT,
+  PRIMARY KEY (device_id, recorded_at)
+);
+
+CREATE TABLE signal_command (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id     UUID NOT NULL REFERENCES tenant(id),
+  school_id     UUID NOT NULL REFERENCES school(id),
+  session_id    UUID NOT NULL REFERENCES dismissal_session(id),
+  batch_id      UUID NOT NULL REFERENCES batch(id),
+  controller_epoch INTEGER NOT NULL,
+  desired_movement TEXT NOT NULL CHECK (desired_movement IN ('hold', 'authorize_exit')),
+  expected_state TEXT NOT NULL,
+  interlock_evidence_ref TEXT NOT NULL,
+  expires_at    TIMESTAMPTZ NOT NULL,
+  issuer        TEXT NOT NULL,
+  idempotency_key TEXT NOT NULL,
+  state         TEXT NOT NULL DEFAULT 'proposed',
+  UNIQUE (school_id, idempotency_key)
+);
+
+CREATE TABLE signal_feedback (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  command_id    UUID NOT NULL REFERENCES signal_command(id),
+  observed_at   TIMESTAMPTZ NOT NULL,
+  observed_state TEXT NOT NULL
+);
+
+CREATE TABLE exception_case (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id     UUID NOT NULL REFERENCES tenant(id),
+  school_id     UUID NOT NULL REFERENCES school(id),
+  session_id    UUID REFERENCES dismissal_session(id),
+  exception_type TEXT NOT NULL,
+  severity      TEXT NOT NULL,
+  owner_user_id UUID,
+  state         TEXT NOT NULL DEFAULT 'open',
+  evidence      JSONB,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE audit_event (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id     UUID NOT NULL,
+  school_id     UUID NOT NULL,
+  actor_id      TEXT NOT NULL,
+  action        TEXT NOT NULL,
+  entity_type   TEXT NOT NULL,
+  entity_id     TEXT NOT NULL,
+  reason        TEXT,
+  state_version INTEGER,
+  policy_revision INTEGER,
+  request_id    TEXT,
+  outcome       TEXT NOT NULL,
+  recorded_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE outbox_event (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  event_id      UUID NOT NULL UNIQUE,
+  tenant_id     UUID NOT NULL,
+  school_id     UUID NOT NULL,
+  session_id    UUID,
+  aggregate_id  TEXT NOT NULL,
+  aggregate_version INTEGER NOT NULL,
+  event_type    TEXT NOT NULL,
+  payload       JSONB NOT NULL,
+  recorded_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  published_at  TIMESTAMPTZ
+);
+
+CREATE TABLE inbox_receipt (
+  event_id      UUID PRIMARY KEY,
+  consumer      TEXT NOT NULL,
+  processed_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE sync_checkpoint (
+  consumer      TEXT NOT NULL,
+  school_id     UUID NOT NULL,
+  last_sequence BIGINT NOT NULL,
+  updated_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (consumer, school_id)
+);
+
+CREATE TABLE edge_controller_epoch (
+  school_id     UUID PRIMARY KEY REFERENCES school(id),
+  epoch         INTEGER NOT NULL DEFAULT 1,
+  updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE idempotency_record (
+  actor_id      TEXT NOT NULL,
+  route         TEXT NOT NULL,
+  target        TEXT NOT NULL,
+  key           TEXT NOT NULL,
+  request_hash  TEXT NOT NULL,
+  response_body JSONB,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (actor_id, route, target, key)
+);

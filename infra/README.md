@@ -73,7 +73,7 @@ PGlite apply notes (`infra/pglite/sql-prep.mjs`):
 - Skips `CREATE EXTENSION pgcrypto` (unavailable in WASM; `gen_random_uuid()` is built-in on PG16+)
 - Skips psql meta-commands (`\i`, etc.)
 
-When `psql` + TCP Postgres exist:
+When TCP Postgres exists (no `psql` needed since P2-051; the script runs `infra/tcp-postgres/migrate.mjs`, which applies `schema.sql` + every migration `0002`+ in order, additively):
 
 ```bash
 export CLOUD_DATABASE_URL=postgresql://rideguard:rideguard@localhost:5432/rideguard_cloud
@@ -111,7 +111,7 @@ Suggested adapter boundary (do not implement in DevOps paths):
 
 ```bash
 docker compose -f infra/docker-compose.yml up -d
-./infra/scripts/postgres-migrate-tcp.sh
+./infra/scripts/postgres-migrate-tcp.sh   # wrapper → infra/tcp-postgres/migrate.mjs (P2-051)
 ```
 
 ## CI
@@ -120,6 +120,7 @@ See `.github/workflows/ci.yml`:
 
 - Existing `lint-test` Node job — unchanged.
 - Added `postgres-integration` job with `services: postgres` — applies migrations via `psql` when GHA runners are available (independent of this box).
+- **Known gap (P2-051, not changed — `.github/` is outside P2-051 scope):** that job still inlines only `0001` + `0002`. Proposed fix: replace the inline loop with `(cd infra/tcp-postgres && npm ci) && ./infra/scripts/postgres-migrate-tcp.sh` (URLs already set in the job env).
 
 ## Runbook
 
