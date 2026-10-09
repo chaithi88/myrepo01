@@ -1,57 +1,52 @@
-# TASK-P2-042b — emitted event payloads vs P2-041 contract schemas (Backend)
+# TASK-P2-042b: emitted event payloads vs P2-041 contract schemas, plus sessionId null (Backend)
 
-- Branch: `task/P2-042b-event-payloads` (local only, not pushed, not merged)
+- Branch: `task/P2-042bd-events-and-b1-a2-fixes` (renamed from `task/P2-042b-event-payloads`; shared with P2-042d). Local only, not pushed, not merged.
 - Worktree: `/workspace/rideguard-wt-backend-p2042b` (node_modules symlinked from `/workspace/rideguard`, excluded via `.git/info/exclude`)
-- Parent: `2933d6045751cfd65c15953a53d61bafd03f2881` (main, P2-042 merged)
-- Impl: `76d5dbacb345dec99a08dc936f0193882b66478b` (test + test-run evidence only)
-- Tip: this handoff commit (see `git log -1`)
+- Parent: `1c4b32caecb689bf73a1226001d432dc50e0b74c` (main with the P2-041c contract freezes; it contains `0198d6f` and `2933d60`). The branch was first cut from `2933d60` and then rebased twice: onto `0198d6f`, then onto `1c4b32c`.
+- P2-042b commits after the rebase:
+  - `0fe0c4f849fcad7f8119e7f9245640458ff51f94` adds the event payload contract test
+  - `f00e15a8303ca23198877677a2603f40d39ac26c` is the first handoff (superseded by this file)
+  - `c623e5a17a4b93d5416a68d84c062711a9ce2f8b` fixes sessionId so it is null, never `''`
+- Tip: the handoff commit that adds this file (see `git log -1`). P2-042d is in `TASK-P2-042d.md` on the same branch.
 
-No policy change. No emitter change. No contract schema edit. Live demo untouched (no restart, no migration, no seed). userOakRcc unchanged; no exception_operator in Oak seed. RG-016 open. SEC-004 open. G1 unchanged.
+No policy change. No contract file edited. Live demo untouched. userOakRcc unchanged; no exception_operator in Oak seed. RG-016 open. SEC-004 open. G1 unchanged.
 
-## Schemas and emitters checked
+## Event payloads vs schemas
 
-| Event type (outbox `event_type`) | Contract payload schema | Fixture | Emitter |
+| Event (`outbox_event.event_type`) | Schema | Emitter | Result |
 |---|---|---|---|
-| `session.closed` | `packages/contracts/events/session-closed.payload.schema.json` | `fixtures/events/session-closed.event.json` | `services/cloud-api/src/services/sessionService.ts` `closeSession` → `insertSessionOutbox` |
-| `session.reopened` | `packages/contracts/events/session-reopened.payload.schema.json` | `fixtures/events/session-reopened.event.json` | `sessionService.ts` `reopenSession` → `insertSessionOutbox` |
-| `exception.secondary_approved` | `packages/contracts/events/exception-secondary-approved.payload.schema.json` | `fixtures/events/exception-secondary-approved.event.json` | `exceptionsService.ts` `approveExceptionSecondary` → `insertOutbox` |
+| `session.closed` | `events/session-closed.payload.schema.json` | `sessionService.closeSession` | **Matched.** All 18 required keys are present. No extra keys. Consts and formats are valid. The key set equals the fixture's. |
+| `session.reopened` | `events/session-reopened.payload.schema.json` (P2-041c changed only its description) | `sessionService.reopenSession` | **Matched.** All 16 keys. Consts are valid. |
+| `exception.secondary_approved` | `events/exception-secondary-approved.payload.schema.json` | `exceptionsService.approveExceptionSecondary` | **Matched.** All 18 keys. The enums and consts are valid. After P2-042d, `proposedResolution`, `evidenceRevision` (server-owned, e.g. `r1:evidence:none`), `proposalDigest`, and `proposerUserId` come from the stored proposal. They still match the schema. |
 
-All three event names exist in the contract (README + fixtures `type`), and all three have a payload schema (draft 2020-12, `additionalProperties: false`). Envelope: `events/event-envelope.schema.json`.
+All three event names have a schema. I found no drift, so no emitter fix was needed. I checked on sql.js and on PGlite. A temporary mutation (an extra key, a removed required key) made the test fail 6/10. The mutation was reverted.
 
-## Per-event result
+## sessionId null (scope addition)
 
-| Event | Result |
-|---|---|
-| `session.closed` | **Matched.** All 18 required keys present, no extra keys, consts (`actorRole=school_admin`, `delegatedRccClose=false`, `immutable=true`, `clearsHolds/resolvesCases/marksCollected/writesSignalState=false`) and uuid/date-time formats valid. Key set equals the fixture's. |
-| `session.reopened` | **Matched.** All 16 required keys, no extras, consts valid, `closureReportUnchanged=true`. Key set equals the fixture's. |
-| `exception.secondary_approved` | **Matched.** All 18 required keys, no extras; `exceptionType` and `proposedResolution` within the enums; `reviewerRole` enum; `authorizesResolution=false`, `c3Action=unsupported`, `breakGlass=false`. Key set equals the fixture's. |
+`exceptionsService` returned `sessionId: ''` for a case with no session in three places: the DTO (`toCaseDto`) and the resolve and secondary-approval paths. Those paths feed the event payload, `outbox_event.session_id`, and `audit_event.session_id`. A new `sessionIdOrNull` now returns null for NULL and also maps any legacy `''` to null. With `''`, the outbox and audit `session_id` insert would also have failed on the Postgres UUID column. Storage semantics are unchanged: create still requires a session (contract and P2-041c), and `''` cannot be stored at all (FK on sql.js, UUID on PG).
 
-No drift, so no payload fix was needed. Verified on sql.js and on PGlite (JSONB payload column).
+The test inserts a session-less case directly, then checks:
+- GET detail and every list item return `sessionId === null`, and each passes the P2-041c OpenAPI `ExceptionCase` schema. The same object with `''` is rejected.
+- A secondary approval on that case writes `payload.sessionId = null`, `outbox_event.session_id = NULL`, and `audit_event.session_id = NULL`.
+- Resolve still returns 422 (retain stays blocked).
 
-Drift detection was proven by temporary mutation (not committed): adding `custodyNarrative` to `session.closed`, removing `closureReportUnchanged` from `session.reopened`, and adding `reviewerName` to `exception.secondary_approved` made the new test fail 6/10 with `must NOT have additional properties` / `must have required property 'closureReportUnchanged'`. The source files were restored byte-for-byte afterwards.
+Before the fix, the test fails 2/12.
 
-## Test
+The reopened `Session` response (status `reopened`) is also validated against the P2-041c `Session` schema.
 
-`services/cloud-api/test/event-payloads-p2-042b.test.ts`, run once per driver (sql.js in-memory and PGlite in-memory):
-- Test-local synthetic identities: `…4b201` school_admin (session create/start/close/reopen), `…4b202` exception_operator proposer/owner, `…4b203` a different exception_operator reviewer. Nothing added to the seed.
-- Real routes: `POST /v1/sessions`, `/start`, `/close`, `/reopen`, `POST /v1/exceptions`, `POST /v1/exceptions/{id}/secondary-approvals` (201).
-- Validates each stored outbox payload with ajv `Ajv2020` + `ajv-formats` (the same transitive deps `packages/contracts/scripts/validate-schemas.mjs` uses, via fastify; no new dependency). Also asserts the payload key set equals the contract fixture's, `event_type` equals the fixture `type`, and builds an envelope from the outbox columns and validates it against `event-envelope.schema.json`.
-- Strictness check: extra key, missing key, wrong const, and empty `sessionId` are rejected by the validators.
-
-## Commands and counts (worktree root `/workspace/rideguard-wt-backend-p2042b`)
+## Tests (worktree root)
 
 | Command | Result |
 |---|---|
-| `cd services/cloud-api && node --import tsx --test test/event-payloads-p2-042b.test.ts` | 10 tests, 2 suites, 10 pass, 0 fail |
-| `cd services/cloud-api && npm test` | 194 tests, 48 suites, 194 pass, 0 fail (P2-042 baseline 184 + 10 new) |
+| `cd services/cloud-api && node --import tsx --test test/event-payloads-p2-042b.test.ts` | 12 tests, 2 suites (sql.js, PGlite), 12 pass, 0 fail |
+| `cd services/cloud-api && npm test` | 248 tests, 61 suites, 248 pass, 0 fail (whole branch: P2-042b and P2-042d) |
 | `cd services/cloud-api && npx tsc -p tsconfig.json --noEmit` | exit 0 |
-| `cd packages/contracts && npm test` | passed=31 failed=0 |
-| packages/domain | not touched; not rebuilt |
+| `cd packages/contracts && npm test` | passed=47 failed=0 |
 
-Outputs: `evidence/test-runs/2026-10-09-p2-042b-event-payloads/`.
+Outputs are in `evidence/test-runs/2026-10-09-p2-042bd/`. The earlier `2026-10-09-p2-042b-event-payloads/` run predates the sessionId fix and P2-042d.
 
-## Architect follow-ups (no change made; Architect owns the contract)
+## Architect follow-ups
 
-1. **Outbox does not persist the full envelope.** `outbox_event` stores `event_id, tenant_id, school_id, session_id, aggregate_id, aggregate_version, event_type, payload, recorded_at`. The envelope also requires `schemaVersion`, `occurredAt`, `source`, `actorId`, `correlationId`, and none of those are stored. No code in cloud-api assembles the envelope today. The test fills them (`schemaVersion=1`, `source=cloud`, `occurredAt`/`actorId` from the payload's `closedAt|reopenedAt|approvedAt` and `actorId|reviewerUserId`, `correlationId=eventId`) only to prove that the persisted columns fit the envelope. This applies to every outbox event, not only these three. Architect and Backend need to decide whether a publisher assembles the envelope or the outbox gains columns (a schema change, so it is out of scope here).
-2. **`exception.secondary_approved.sessionId` is `format: uuid` and required**, but `approveExceptionSecondary` falls back to `''` when `exception_case.session_id` is NULL (the column is nullable). This can't happen through the API, because `POST /v1/exceptions` requires a session (`assertSession`), so it is not drift today. If session-less cases are ever allowed, the payload would break the schema, and the PG outbox `session_id UUID` insert would fail. The same fallback exists in `exception.resolved`. Architect should decide whether to use the sentinel session id from the README or to make the field optional.
-3. **`proposalDigest` form.** The emitter sends a bare sha256 hex digest. The fixture shows `sha256:<…>`. The schema only requires `minLength: 1`, so this is valid. Architect may want to pin a pattern.
+1. **The outbox does not persist the full envelope.** `schemaVersion`, `occurredAt`, `source`, `actorId`, and `correlationId` are not stored. The test fills them only to check the persisted columns. This affects every outbox event. A decision is needed: assemble the envelope in a publisher, or add outbox columns.
+2. **`exception.secondary_approved.sessionId` is required `format: uuid`.** For a session-less case Backend now emits `null`, which the event schema rejects. The P2-041c fix made `ExceptionCase.sessionId` nullable but not this event field, and `exception.resolved` has the same issue. A session-less case cannot be created through the API today, so this is latent. Architect should make the field nullable to match P2-041c, or say otherwise.
+3. **`proposalDigest` / `evidenceRevision` format.** These are now server-owned (P2-042d). Consider pinning the patterns (`r<n>:evidence:none`, hex digest).
