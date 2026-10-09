@@ -2,6 +2,7 @@ import type {
   ApiErrorBody,
   AssignExceptionOwnerBody,
   AssignExceptionOwnerResponse,
+  EligibleExceptionOwnersResponse,
   AuthorizeExitResponse,
   BatchDto,
   DismissalDto,
@@ -491,6 +492,11 @@ export class CloudApiClient {
    * reviewer. Body is only {expectedVersion, proposalId}. 201 records an approval that does
    * not authorize resolution (authorizesResolution=false, c3Action=unsupported).
    */
+  /** P2-048e/f GET /v1/exceptions/{exceptionId}/eligible-owners. Read-only; no Idempotency-Key. */
+  listEligibleOwners(exceptionId: string): Promise<EligibleExceptionOwnersResponse> {
+    return this.request('GET', `/v1/exceptions/${encodeURIComponent(exceptionId)}/eligible-owners`);
+  }
+
   /**
    * P2-048a POST /v1/exceptions/{exceptionId}/owner. The caller supplies the Idempotency-Key
    * (one per submit attempt, reused on retry of that same attempt; see lib/ownerAssign.ts).

@@ -20,7 +20,10 @@ import {
   explainOwnerError,
   nextOwnerAttempt,
   ownerAttemptRetryable,
-  ownerChoicesFromMe,
+  explainEligibleOwnersError,
+  ownerChoicesFromEligible,
+  shouldFetchEligibleOwners,
+  type OwnerChoice,
   ownerSuccessText,
   planOwnerAssign,
   type OwnerAttempt,
@@ -76,6 +79,10 @@ export function useOpsWorkspace() {
   const [sessionResult, setSessionResult] = useState<string | null>(null);
   const [ownerResults, setOwnerResults] = useState<Record<string, string>>({});
   const ownerAttemptRef = useRef<OwnerAttempt | null>(null);
+  /** exceptionId → server eligible-owners list (null = not loaded) or a plain-words read error. */
+  const [eligibleOwners, setEligibleOwners] = useState<
+    Record<string, { choices: OwnerChoice[] | null; error: string | null }>
+  >({});
 
   const roles = useMemo(
     () => schoolRoles(me, client.schoolId),
@@ -568,7 +575,33 @@ export function useOpsWorkspace() {
     [client, me, refresh, roles],
   );
 
-  const ownerChoices = useMemo(() => ownerChoicesFromMe(me, client.schoolId), [me, client]);
+  /**
+   * GET /v1/exceptions/{id}/eligible-owners, only for school_admin / exception_operator on a
+   * server case. rcc_operator and others never call it. The list is kept exactly as returned.
+   * A 404 is a missing / other-school case, never an empty list.
+   */
+  const loadEligibleOwners = useCallback(
+    async (item: ExceptionCaseView) => {
+      if (!shouldFetchEligibleOwners(roles, item)) return;
+      setEligibleOwners((prev) => ({ ...prev, [item.exceptionId]: { choices: null, error: null } }));
+      try {
+        const res = await client.listEligibleOwners(item.exceptionId);
+        setEligibleOwners((prev) => ({
+          ...prev,
+          [item.exceptionId]: { choices: ownerChoicesFromEligible(res.eligibleOwners), error: null },
+        }));
+      } catch (err) {
+        const text =
+          err instanceof CloudApiError
+            ? explainEligibleOwnersError(err.status, err.code, err.message)
+            : err instanceof Error
+              ? err.message
+              : 'The eligible-owner list could not be read.';
+        setEligibleOwners((prev) => ({ ...prev, [item.exceptionId]: { choices: null, error: text } }));
+      }
+    },
+    [client, roles],
+  );
 
   /**
    * POST /v1/exceptions/{id}/owner. Idempotency-Key per submit attempt; a retry of the same
@@ -577,7 +610,8 @@ export function useOpsWorkspace() {
    */
   const assignOwner = useCallback(
     async (item: ExceptionCaseView, ownerUserId: string, reason: string) => {
-      const plan = planOwnerAssign({ roles, item, ownerUserId, reason, choices: ownerChoices, offline });
+      const choices = eligibleOwners[item.exceptionId]?.choices ?? null;
+      const plan = planOwnerAssign({ roles, item, ownerUserId, reason, choices, offline });
       const note = (text: string) => setOwnerResults((prev) => ({ ...prev, [item.exceptionId]: text }));
       if (!plan.send) {
         note(plan.message);
@@ -615,6 +649,8 @@ export function useOpsWorkspace() {
         }
         setAction({ phase: 'committed', label: 'owner assign', detail: text });
         await refresh();
+        // Eligibility can change between reads (P2-048e); re-read after a successful assign.
+        await loadEligibleOwners(item);
       } catch (err) {
         const e = err instanceof CloudApiError ? err : null;
         if (!ownerAttemptRetryable(e)) ownerAttemptRef.current = { ...attempt, open: false };
@@ -626,9 +662,13 @@ export function useOpsWorkspace() {
         if (e && e.isConflict && !isRefusalNotConflict(e.status, e.code)) setConflict(e.message);
         note(text);
         setAction({ phase: 'failed', label: 'owner assign', detail: text });
+        // Re-read the list after STALE_VERSION or OWNER_NOT_ELIGIBLE: the case or eligibility changed.
+        if (e && (e.code === 'STALE_VERSION' || e.code === 'OWNER_NOT_ELIGIBLE')) {
+          await loadEligibleOwners(item);
+        }
       }
     },
-    [client, offline, ownerChoices, refresh, roles],
+    [client, eligibleOwners, loadEligibleOwners, offline, refresh, roles],
   );
 
   return {
@@ -660,7 +700,8 @@ export function useOpsWorkspace() {
     sessionResult,
     closeSession,
     reopenSession,
-    ownerChoices,
+    eligibleOwners,
+    loadEligibleOwners,
     ownerResults,
     assignOwner,
   };

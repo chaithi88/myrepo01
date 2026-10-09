@@ -28,7 +28,8 @@ export function ExceptionCaseDetail(props: {
   reviewError?: string | null;
   onPropose?: (proposedResolution: string) => void;
   onApprove?: () => void;
-  ownerChoices?: readonly OwnerChoice[];
+  ownerChoices?: readonly OwnerChoice[] | null;
+  ownerEligibleError?: string | null;
   ownerResult?: string | null;
   offline?: boolean;
   onAssignOwner?: (ownerUserId: string, reason: string) => void;
@@ -38,7 +39,8 @@ export function ExceptionCaseDetail(props: {
     <OwnerAssignPanel
       item={item}
       roles={props.roles}
-      choices={props.ownerChoices ?? []}
+      choices={props.ownerChoices ?? null}
+      eligibleError={props.ownerEligibleError ?? null}
       disabled={props.disabled}
       offline={props.offline}
       result={props.ownerResult ?? null}
