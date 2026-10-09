@@ -15,6 +15,7 @@ import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import type { FastifyInstance } from 'fastify';
 import { authHeaders } from './helpers/authHeaders.js';
+import { outboxPayloads } from './helpers/dbNeutral.js';
 
 /** Seeded Oak pickup_staff (P2-036b). Not Oak userOakRcc. No exception_operator. */
 const SYNTH_OPERATOR = IDS.userOakExceptionCover;
@@ -234,12 +235,9 @@ describe('P2-036 RG-016 membership grant and resolve', () => {
     assert.equal(still.json().version, 1);
     assert.equal(JSON.stringify(still.json()).includes('bay'), false);
 
-    const events = await db.all<{ payload_json: string }>(
-      `SELECT payload_json FROM outbox_event WHERE event_type = 'exception.resolved'`,
+    const payloads = (await outboxPayloads(db, 'exception.resolved')).filter(
+      (payload) => payload.exceptionId === exceptionId,
     );
-    const payloads = events
-      .map((row) => JSON.parse(String(row.payload_json)) as Record<string, unknown>)
-      .filter((payload) => payload.exceptionId === exceptionId);
     assert.equal(payloads.length, 0);
 
     assert.equal(await signalCount(), beforeSignals);

@@ -14,6 +14,7 @@ import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import type { FastifyInstance } from 'fastify';
 import { authHeaders } from './helpers/authHeaders.js';
+import { outboxPayloads } from './helpers/dbNeutral.js';
 import type { ActorContext } from '../src/auth/actor.js';
 import {
   assertSecondaryApprovalGate,
@@ -352,10 +353,7 @@ describe('P2-042 A2 session close and reopen', { concurrency: 1 }, () => {
       await count(`SELECT COUNT(*) AS c FROM audit_event WHERE action = 'session_close' AND entity_id = ?`, [sessionId]),
       1,
     );
-    const events = await db.all<{ payload_json: string }>(
-      `SELECT payload_json FROM outbox_event WHERE event_type = 'session.closed'`,
-    );
-    const mine = events.map((e) => JSON.parse(String(e.payload_json))).filter((p) => p.sessionId === sessionId);
+    const mine = (await outboxPayloads(db, 'session.closed')).filter((p) => p.sessionId === sessionId);
     assert.equal(mine.length, 1);
     assert.equal(mine[0].delegatedRccClose, false);
     assert.equal(mine[0].actorRole, 'school_admin');

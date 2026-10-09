@@ -12,6 +12,7 @@ import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import type { FastifyInstance } from 'fastify';
 import { authHeaders } from './helpers/authHeaders.js';
+import { outboxPayloads } from './helpers/dbNeutral.js';
 
 const EXCEPTION_OPERATOR = '33333333-3333-4333-8333-333333333399';
 const PICKUP_ONLY = '33333333-3333-4333-8333-333333333397';
@@ -74,13 +75,7 @@ async function dismissalVersion() {
 }
 
 async function outbox(eventType: string, exceptionId: string) {
-  const rows = await db.all<{ payload_json: string; event_type: string }>(
-    `SELECT event_type, payload_json FROM outbox_event WHERE event_type = ?`,
-    [eventType],
-  );
-  return rows
-    .map((row) => JSON.parse(String(row.payload_json)) as Record<string, unknown>)
-    .filter((payload) => payload.exceptionId === exceptionId);
+  return (await outboxPayloads(db, eventType)).filter((payload) => payload.exceptionId === exceptionId);
 }
 
 before(async () => {
