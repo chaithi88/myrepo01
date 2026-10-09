@@ -1,14 +1,15 @@
 /**
- * RCC binding of the frozen P2-041 map on main 03a396f
- * (docs/architecture/RG016_SESSION_CLOSE_AND_RESOLUTIONS.md).
+ * RCC binding of the P2-042 C3 map on main 2933d60
+ * (docs/architecture/RG016_SESSION_CLOSE_AND_RESOLUTIONS.md, services/cloud-api C3_MAP).
  * RG-016 is not closed. No evidence registry. No custody narrative.
  * No role switcher. userOakRcc is not elevated.
  *
- * Executable C3 that this client may send is only mismatched_tag_plate
- * via the existing POST /v1/visits/{visitId}/resolve route.
- * invalid_qr revoke and late_parent pickup-plan create exist on this tip
- * but are not available to an RCC staff session. Close, reopen, and
- * secondary approval are contracted and not the running cloud-api.
+ * The only C3 action this client sends is mismatched_tag_plate visit disassociation
+ * via POST /v1/visits/{visitId}/resolve (unknown:true). That disassociates the visit
+ * observation; it does not resolve the exception, which stays open.
+ * Guardian-only routes (POST /v1/delegations/{id}/revoke,
+ * POST /v1/pickup-plans/{studentId}/change-requests) are never called.
+ * Session close/reopen live in sessionClose.ts; secondary approval in secondaryApproval.ts.
  */
 
 import type { ExceptionType, SpecResolution } from './exceptions.js';
@@ -28,87 +29,76 @@ export const ACKNOWLEDGEMENT_COPY =
   'An acknowledgement records that unresolved cases were seen. It is not a hold release, not a case outcome, and not a student handoff.';
 
 export const REVIEWER_NOT_APPROVAL =
-  'Naming a reviewer is not approval. Secondary approval is the authenticated caller on POST /v1/exceptions/{exceptionId}/secondary-approvals, and that route is not implemented in cloud-api on this tip. A typed name does not make a resolution executable.';
+  'Naming a reviewer is not approval. Secondary approval is recorded only when a different eligible person signs in and submits POST /v1/exceptions/{exceptionId}/secondary-approvals. A typed name does not make a resolution executable.';
 
 const PLATE_BLOCK =
-  'Blocked: EVIDENCE_REGISTRY_UNAVAILABLE. Non-empty evidence refs are rejected because there is no evidence registry. Blocked: EVIDENCE_REQUIRED. Empty or omitted evidence is rejected because correct_misread_plate requires approved evidence. No request will be sent.';
+  'Blocked: EVIDENCE_REQUIRED. correct_misread_plate requires approved evidence. Blocked: EVIDENCE_REGISTRY_UNAVAILABLE. Non-empty evidence refs are rejected because there is no evidence registry. No request will be sent.';
 
 const DUPLICATE_BLOCK =
-  'Blocked: WORKFLOW_MISSING. No contracted reconcile-duplicate route. Visit resolve does not reconcile two active visits. No request will be sent.';
+  'Blocked: RESOLUTION_ACTION_BLOCKED (WORKFLOW_MISSING). No contracted reconcile-duplicate route. Visit resolve does not reconcile two active visits. No request will be sent.';
 
 const RETAIN_BLOCK =
-  'Blocked: WORKFLOW_MISSING. POST /v1/dismissals/{dismissalId}/retain is not in OpenAPI. No request will be sent.';
+  'Blocked: RESOLUTION_ACTION_BLOCKED (WORKFLOW_MISSING). POST /v1/dismissals/{dismissalId}/retain is not in OpenAPI. No request will be sent.';
 
 const NO_ACTION =
-  'No resolution action is offered for this exception type. The case may stay assigned and under review. No request will be sent.';
+  'RESOLUTION_NOT_ALLOWED: no resolution action is offered for this exception type. The case may stay assigned and under review. No request will be sent.';
 
 const REVOKE_BLOCK =
-  'Blocked: POST /v1/delegations/{delegationId}/revoke is on this tip but only a guardian may call it. This RCC session will not send it. No delegation-revoke endpoint was added for staff.';
+  'Blocked: RESOLUTION_ACTION_BLOCKED (WORKFLOW_MISSING). POST /v1/delegations/{delegationId}/revoke is guardian-only. No staff-permitted delegation rejection workflow exists. This RCC session will not send it. No request will be sent.';
 
 const PICKUP_BLOCK =
-  'Blocked: POST /v1/pickup-plans/{studentId}/change-requests is not available to RCC (guardian only). School-admin decide needs an existing change request, which this case does not carry. No late-parent endpoint was added. No request will be sent.';
+  'Blocked: RESOLUTION_ACTION_BLOCKED (WORKFLOW_MISSING). POST /v1/pickup-plans/{studentId}/change-requests is guardian-only and not available to RCC. No staff-permitted reschedule workflow exists. No late-parent endpoint was added. No request will be sent.';
 
-const CLOSE_CONTRACT_BLOCK =
-  'Close and reopen stay blocked. P2-041 POST /v1/sessions/{sessionId}/close and POST /v1/sessions/{sessionId}/reopen are contract-only on this tip. The running close handler still allows rcc_operator and is not that contract. Reopen is not registered. No request will be sent.';
+export const DISASSOCIATION_NOT_RESOLUTION =
+  'Disassociating the visit observation is not exception resolution. The exception stays open until a separate permitted resolve.';
 
-const ROLE_CLOSE_BLOCK =
-  'Only school_admin may close or reopen. Delegated RCC close is not enabled. No request will be sent.';
+export type C3BlockCode = 'EVIDENCE_REGISTRY_UNAVAILABLE' | 'WORKFLOW_MISSING';
 
 export type C3Kind =
-  | { kind: 'unsupported'; message: string }
+  | { kind: 'unsupported'; code: 'RESOLUTION_NOT_ALLOWED'; message: string }
   | {
       kind: 'blocked';
+      code: 'EVIDENCE_REQUIRED' | 'RESOLUTION_ACTION_BLOCKED';
       resolution: SpecResolution;
-      blockCode: 'EVIDENCE_REGISTRY_UNAVAILABLE' | 'WORKFLOW_MISSING';
+      blockCode: C3BlockCode;
       message: string;
     }
-  | { kind: 'visit_resolve'; resolution: 'disassociate_false_observation'; message: string }
-  | { kind: 'not_rcc'; resolution: SpecResolution; message: string };
+  | { kind: 'visit_resolve'; resolution: 'disassociate_false_observation'; message: string };
+
+function blocked(
+  resolution: SpecResolution,
+  blockCode: C3BlockCode,
+  message: string,
+): C3Kind {
+  return {
+    kind: 'blocked',
+    code: blockCode === 'EVIDENCE_REGISTRY_UNAVAILABLE' ? 'EVIDENCE_REQUIRED' : 'RESOLUTION_ACTION_BLOCKED',
+    resolution,
+    blockCode,
+    message,
+  };
+}
 
 export function classifyExceptionType(type: ExceptionType): C3Kind {
   switch (type) {
     case 'unreadable_plate':
-      return {
-        kind: 'blocked',
-        resolution: 'correct_misread_plate',
-        blockCode: 'EVIDENCE_REGISTRY_UNAVAILABLE',
-        message: PLATE_BLOCK,
-      };
+      return blocked('correct_misread_plate', 'EVIDENCE_REGISTRY_UNAVAILABLE', PLATE_BLOCK);
     case 'duplicate_active_visit':
-      return {
-        kind: 'blocked',
-        resolution: 'reconcile_duplicate_visit',
-        blockCode: 'WORKFLOW_MISSING',
-        message: DUPLICATE_BLOCK,
-      };
+      return blocked('reconcile_duplicate_visit', 'WORKFLOW_MISSING', DUPLICATE_BLOCK);
     case 'missing_student':
-      return {
-        kind: 'blocked',
-        resolution: 'retain_missing_student',
-        blockCode: 'WORKFLOW_MISSING',
-        message: RETAIN_BLOCK,
-      };
+      return blocked('retain_missing_student', 'WORKFLOW_MISSING', RETAIN_BLOCK);
+    case 'invalid_qr':
+      return blocked('reject_invalid_delegation', 'WORKFLOW_MISSING', REVOKE_BLOCK);
+    case 'late_parent':
+      return blocked('reschedule_pickup_method', 'WORKFLOW_MISSING', PICKUP_BLOCK);
     case 'mismatched_tag_plate':
       return {
         kind: 'visit_resolve',
         resolution: 'disassociate_false_observation',
-        message:
-          'Disassociate a false observation uses POST /v1/visits/{visitId}/resolve with unknown outcome and no evidence refs.',
-      };
-    case 'invalid_qr':
-      return {
-        kind: 'not_rcc',
-        resolution: 'reject_invalid_delegation',
-        message: REVOKE_BLOCK,
-      };
-    case 'late_parent':
-      return {
-        kind: 'not_rcc',
-        resolution: 'reschedule_pickup_method',
-        message: PICKUP_BLOCK,
+        message: `Disassociate the visit observation uses POST /v1/visits/{visitId}/resolve with unknown outcome and no evidence refs. ${DISASSOCIATION_NOT_RESOLUTION}`,
       };
     default:
-      return { kind: 'unsupported', message: NO_ACTION };
+      return { kind: 'unsupported', code: 'RESOLUTION_NOT_ALLOWED', message: NO_ACTION };
   }
 }
 
@@ -116,16 +106,23 @@ export function isUnsupportedExceptionType(type: string): type is UnsupportedExc
   return (UNSUPPORTED_EXCEPTION_TYPES as readonly string[]).includes(type);
 }
 
-/** POST /v1/exceptions/{id}/resolve is not the C3 workflow for any type this wave. */
-export function exceptionResolveRefusal(type: ExceptionType): { code: string; message: string } {
+export type ExceptionResolveRefusalCode =
+  | 'RESOLUTION_NOT_ALLOWED'
+  | 'RESOLUTION_ACTION_BLOCKED'
+  | 'EVIDENCE_REQUIRED'
+  | 'WORKFLOW_ROUTE';
+
+/**
+ * This client does not send POST /v1/exceptions/{id}/resolve for any type this wave.
+ * Codes match the server C3 map; WORKFLOW_ROUTE is local (mismatched uses visit resolve).
+ */
+export function exceptionResolveRefusal(type: ExceptionType): {
+  code: ExceptionResolveRefusalCode;
+  message: string;
+} {
   const row = classifyExceptionType(type);
-  if (row.kind === 'blocked') {
-    return {
-      code: row.blockCode === 'EVIDENCE_REGISTRY_UNAVAILABLE' ? 'EVIDENCE_REQUIRED' : 'WORKFLOW_MISSING',
-      message: row.message,
-    };
-  }
-  if (row.kind === 'unsupported') return { code: 'NO_RESOLUTION_ACTION', message: row.message };
+  if (row.kind === 'blocked') return { code: row.code, message: row.message };
+  if (row.kind === 'unsupported') return { code: row.code, message: row.message };
   return {
     code: 'WORKFLOW_ROUTE',
     message: `${row.message} POST /v1/exceptions/{id}/resolve will not be sent for this type.`,
@@ -149,69 +146,107 @@ export type VisitResolvePlan =
       message: string;
     };
 
-export function planMismatchedVisitResolve(input: {
+export type VisitResolveGate =
+  | { offer: true }
+  | { offer: false; code: 'ROLE_DENIED' | 'WORKFLOW_TARGET_MISSING' | 'EVIDENCE_REGISTRY_UNAVAILABLE' | 'WRONG_TYPE' | 'ALREADY_DISASSOCIATED'; message: string };
+
+/** Whether to show the disassociate control. Needs no version; the send plan needs the server visit version. */
+export function mismatchedVisitGate(input: {
   roles: readonly string[];
   type: ExceptionType;
   visitId: string | null;
-  visitVersion: number | null;
   evidenceRefs?: readonly string[];
-}): VisitResolvePlan {
+  alreadyDisassociated?: boolean;
+}): VisitResolveGate {
   if (input.type !== 'mismatched_tag_plate') {
     return {
-      send: false,
+      offer: false,
       code: 'WRONG_TYPE',
-      message: 'Visit resolve is offered only for mismatched tag/plate. No request will be sent.',
+      message: 'Visit disassociation is offered only for mismatched tag/plate. No request will be sent.',
     };
   }
   const refs = (input.evidenceRefs ?? []).map((ref) => ref.trim()).filter(Boolean);
   if (refs.length > 0) {
     return {
-      send: false,
+      offer: false,
       code: 'EVIDENCE_REGISTRY_UNAVAILABLE',
       message:
-        'Blocked: EVIDENCE_REGISTRY_UNAVAILABLE. Non-empty evidence refs are rejected. Visit resolve for a false observation omits evidence refs. No request will be sent.',
+        'Blocked: EVIDENCE_REGISTRY_UNAVAILABLE. Non-empty evidence refs are rejected. Visit disassociation omits evidence refs. No request will be sent.',
     };
   }
   if (!input.roles.some((role) => (VISIT_RESOLVE_ROLES as readonly string[]).includes(role))) {
     return {
-      send: false,
+      offer: false,
       code: 'ROLE_DENIED',
       message:
         'POST /v1/visits/{visitId}/resolve allows rcc_operator or exception_operator. This signed role will not send it.',
     };
   }
+  if (!input.visitId) {
+    return {
+      offer: false,
+      code: 'WORKFLOW_TARGET_MISSING',
+      message: `WORKFLOW_TARGET_MISSING: ${TARGET_MISSING_COPY} No request will be sent.`,
+    };
+  }
+  if (input.alreadyDisassociated) {
+    return {
+      offer: false,
+      code: 'ALREADY_DISASSOCIATED',
+      message: `The visit observation is already disassociated. ${DISASSOCIATION_NOT_RESOLUTION}`,
+    };
+  }
+  return { offer: true };
+}
+
+const TARGET_MISSING_COPY =
+  'mismatched_tag_plate needs the case visit in this session, still detected or needing resolution, with its server version.';
+
+/** Visible reason for a server or local WORKFLOW_TARGET_MISSING. */
+export function explainTargetMissing(serverMessage?: string): string {
+  return `WORKFLOW_TARGET_MISSING: ${TARGET_MISSING_COPY}${serverMessage ? ` (${serverMessage})` : ''} The exception stays open.`;
+}
+
+export function planMismatchedVisitResolve(input: {
+  roles: readonly string[];
+  type: ExceptionType;
+  visitId: string | null;
+  /** Server-provided visit version from GET /v1/visits. Never invented. */
+  visitVersion: number | null;
+  evidenceRefs?: readonly string[];
+  alreadyDisassociated?: boolean;
+}): VisitResolvePlan {
+  const gate = mismatchedVisitGate(input);
+  if (!gate.offer) {
+    if (gate.code === 'ALREADY_DISASSOCIATED') {
+      return { send: false, code: 'WORKFLOW_TARGET_MISSING', message: gate.message };
+    }
+    return { send: false, code: gate.code, message: gate.message };
+  }
   if (!input.visitId || input.visitVersion == null) {
     return {
       send: false,
       code: 'WORKFLOW_TARGET_MISSING',
-      message:
-        'Blocked: WORKFLOW_TARGET_MISSING. mismatched_tag_plate needs the case visitId and that visit version. No request will be sent.',
+      message: `${explainTargetMissing()} No request will be sent.`,
     };
   }
   return {
     send: true,
     code: 'OK',
-    message:
-      'POST /v1/visits/{visitId}/resolve with unknown outcome. Evidence refs are omitted. This does not mark the exception resolved, clear a hold, or mark a student collected.',
+    message: `POST /v1/visits/{visitId}/resolve with unknown outcome. Evidence refs are omitted. ${DISASSOCIATION_NOT_RESOLUTION} This does not clear a hold or mark a student collected.`,
     path: `/v1/visits/${encodeURIComponent(input.visitId)}/resolve`,
     visitId: input.visitId,
     body: { expectedVersion: input.visitVersion, unknown: true },
   };
 }
 
-export type SessionClosurePlan = {
-  send: false;
-  code: 'ROLE_DENIED' | 'ENDPOINT_ABSENT';
-  message: string;
-};
-
-/** school_admin is the only actor. Neither role sends, because the P2-041 routes are not the running API. */
-export function decideSessionClosure(input: {
-  roles: readonly string[];
-  action: 'close' | 'reopen';
-}): SessionClosurePlan {
-  if (!input.roles.includes('school_admin')) {
-    return { send: false, code: 'ROLE_DENIED', message: ROLE_CLOSE_BLOCK };
-  }
-  return { send: false, code: 'ENDPOINT_ABSENT', message: CLOSE_CONTRACT_BLOCK };
+/** Wording after a disassociation, from ExceptionCase.visitDisassociation or visit.disassociation. */
+export function disassociationText(input: {
+  visitId: string;
+  actorId: string;
+  disassociatedAt: string | null;
+  caseStatus: string;
+}): string {
+  const when = input.disassociatedAt ? ` at ${input.disassociatedAt}` : '';
+  return `Visit observation disassociated (visit ${input.visitId}, by ${input.actorId}${when}). The exception is not resolved; it remains ${input.caseStatus}.`;
 }

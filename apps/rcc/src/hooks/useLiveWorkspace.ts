@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { buildDismissalHoldBody } from '../lib/holdBody.js';
 import { CloudApiClient, CloudApiError, defaultConfigFromEnv } from '../api/client.js';
 import { OAKRIDGE } from '../api/oakridge.js';
 import type {
@@ -520,13 +521,16 @@ export function useLiveWorkspace() {
   );
 
   const holdDismissal = useCallback(
-    async (dismissal: DismissalDto, reason?: string) => {
+    async (dismissal: DismissalDto, reason?: string, responsibleStaffId?: string | null) => {
       if (!session || highImpactDisabled) return;
       await runAction('hold student', async () => {
-        await client.holdDismissal(dismissal.dismissalId, {
+        const built = buildDismissalHoldBody({
           expectedVersion: dismissal.version,
           reason: reason ?? 'RCC operator hold',
+          responsibleStaffId,
         });
+        if (!built.ok) throw new Error(built.message);
+        await client.holdDismissal(dismissal.dismissalId, built.body);
         await reloadSessionLists(session.sessionId);
       });
     },

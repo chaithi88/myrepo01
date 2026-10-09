@@ -9,7 +9,8 @@
  */
 
 import type { DismissalDto } from '../api/types.js';
-import { exceptionResolveRefusal } from './c3Actions.js';
+import { exceptionResolveRefusal, type ExceptionResolveRefusalCode } from './c3Actions.js';
+import type { ExceptionVisitDisassociationDto } from '../api/types.js';
 import { canResolveExceptions, canSeeRestrictionDetail } from './rccRoles.js';
 
 export const EXCEPTION_TYPES = [
@@ -122,6 +123,10 @@ export interface ExceptionCaseView {
   allowedResolutions: SpecResolution[];
   secondaryReviewerRequired: boolean;
   secondaryReviewerName: string | null;
+  /** Server ExceptionCase.ownerUserId (proposer for secondary approval). Absent for derived rows. */
+  ownerUserId?: string | null;
+  /** Server ExceptionCase.visitDisassociation (P2-042). Not resolution. */
+  visitDisassociation?: ExceptionVisitDisassociationDto | null;
   openedAt: string | null;
   source: ExceptionSource;
   version: number;
@@ -150,10 +155,7 @@ export type ResolvePlan =
         | 'REASON_REQUIRED'
         | 'ALREADY_RESOLVED'
         | 'NO_SERVER_RESOLUTION'
-        | 'NO_RESOLUTION_ACTION'
-        | 'WORKFLOW_MISSING'
-        | 'WORKFLOW_ROUTE'
-        | 'EVIDENCE_REQUIRED'
+        | ExceptionResolveRefusalCode
         | 'SECONDARY_REVIEW'
         | 'STALE'
         | 'OFFLINE';
@@ -434,11 +436,7 @@ export function decideExceptionResolve(input: {
   const refusal = exceptionResolveRefusal(input.item.type);
   return {
     send: false,
-    code: refusal.code as
-      | 'NO_RESOLUTION_ACTION'
-      | 'WORKFLOW_MISSING'
-      | 'WORKFLOW_ROUTE'
-      | 'EVIDENCE_REQUIRED',
+    code: refusal.code,
     exceptionId,
     message: refusal.message,
   };
@@ -465,6 +463,8 @@ export function apiExceptionToView(raw: {
   allowedResolutions?: string[] | null;
   secondaryReviewerRequired?: boolean;
   secondaryReviewerName?: string | null;
+  ownerUserId?: string | null;
+  visitDisassociation?: ExceptionVisitDisassociationDto | null;
   openedAt?: string | null;
   version: number;
 }): ExceptionCaseView | null {
@@ -492,6 +492,8 @@ export function apiExceptionToView(raw: {
     allowedResolutions: sanitizeAllowedResolutions(raw.allowedResolutions),
     secondaryReviewerRequired: Boolean(raw.secondaryReviewerRequired),
     secondaryReviewerName: raw.secondaryReviewerName ?? null,
+    ownerUserId: raw.ownerUserId ?? null,
+    visitDisassociation: raw.visitDisassociation ?? null,
     openedAt: raw.openedAt ?? null,
     source: 'exception_api',
     version: raw.version,

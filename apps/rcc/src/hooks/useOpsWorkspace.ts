@@ -13,7 +13,15 @@ import {
   SYNTHETIC_EXCEPTION_COVER_USER_ID,
   submitExceptionOperatorGrant,
 } from '../lib/exceptionAssign.js';
-import { planMismatchedVisitResolve } from '../lib/c3Actions.js';
+import { explainTargetMissing, planMismatchedVisitResolve } from '../lib/c3Actions.js';
+import { explainSessionError, SESSION_CLOSE_ROLE } from '../lib/sessionClose.js';
+import {
+  explainApprovalError,
+  foldApprovals,
+  planSecondaryApproval,
+  type ApprovalLedgerRow,
+} from '../lib/secondaryApproval.js';
+import type { SessionCloseRequest, SessionReopenRequest } from '../components/SessionClosePanel.js';
 import {
   apiExceptionToView,
   decideExceptionResolve,
@@ -51,6 +59,8 @@ export function useOpsWorkspace() {
   const [notFoundNote, setNotFoundNote] = useState<string | null>(null);
   const [auditApi, setAuditApi] = useState<'unknown' | 'ok' | 'not_found' | 'denied'>('unknown');
   const [action, setAction] = useState<OpsAction>({ phase: 'idle', label: '' });
+  const [approvals, setApprovals] = useState<ApprovalLedgerRow[]>([]);
+  const [sessionResult, setSessionResult] = useState<string | null>(null);
 
   const roles = useMemo(
     () => schoolRoles(me, client.schoolId),
@@ -251,22 +261,24 @@ export function useOpsWorkspace() {
 
   const disassociateFalseObservation = useCallback(
     async (item: ExceptionCaseView) => {
-      if (item.type !== 'mismatched_tag_plate' || !item.visitId) {
+      const already = Boolean(item.visitDisassociation);
+      if (item.type !== 'mismatched_tag_plate' || !item.visitId || already) {
         const plan = planMismatchedVisitResolve({
           roles,
           type: item.type,
           visitId: item.visitId,
           visitVersion: null,
           evidenceRefs: [],
+          alreadyDisassociated: already,
         });
         setAction({
           phase: 'failed',
           label: 'visit resolve',
-          detail: plan.send ? 'Visit target missing.' : plan.message,
+          detail: plan.send ? explainTargetMissing() : plan.message,
         });
         return;
       }
-      setAction({ phase: 'pending', label: 'visit resolve', detail: 'Loading the visit version.' });
+      setAction({ phase: 'pending', label: 'visit resolve', detail: 'Loading the server visit version.' });
       try {
         const listed = await client.listVisits(item.sessionId);
         const visit = listed.visits.find((row) => row.visitId === item.visitId);
@@ -276,6 +288,7 @@ export function useOpsWorkspace() {
           visitId: item.visitId,
           visitVersion: visit?.version ?? null,
           evidenceRefs: [],
+          alreadyDisassociated: Boolean(visit?.disassociated),
         });
         if (!plan.send) {
           setAction({ phase: 'failed', label: 'visit resolve', detail: plan.message });
@@ -285,14 +298,126 @@ export function useOpsWorkspace() {
         setAction({
           phase: 'committed',
           label: 'visit resolve',
-          detail: `Visit ${updated.visitId} is ${updated.state}. The exception case is not marked resolved. This does not clear a hold or mark a student collected.`,
+          detail: updated.disassociated
+            ? `Visit observation disassociated (visit ${updated.visitId}, now ${updated.state}). The exception is not resolved; it stays open. This does not clear a hold or mark a student collected.`
+            : `Visit ${updated.visitId} is ${updated.state}, but the response did not report a disassociation. The exception is not resolved.`,
         });
+        void refresh();
       } catch (err) {
-        const message = err instanceof Error ? err.message : 'Visit resolve failed';
-        setAction({ phase: 'failed', label: 'visit resolve', detail: message });
+        if (err instanceof CloudApiError && err.code === 'WORKFLOW_TARGET_MISSING') {
+          setAction({ phase: 'failed', label: 'visit resolve', detail: explainTargetMissing(err.message) });
+          return;
+        }
+        if (err instanceof CloudApiError && err.isConflict) setConflict(err.message);
+        const detail =
+          err instanceof CloudApiError
+            ? `${err.code}: ${err.message}. The exception is not resolved.`
+            : err instanceof Error
+              ? err.message
+              : 'Visit resolve failed';
+        setAction({ phase: 'failed', label: 'visit resolve', detail });
       }
     },
-    [client, roles],
+    [client, refresh, roles],
+  );
+
+  const closeSession = useCallback(
+    async (request: SessionCloseRequest) => {
+      if (!roles.includes(SESSION_CLOSE_ROLE)) {
+        setSessionResult(explainSessionError('ROLE_DENIED', 'No request was sent.'));
+        return;
+      }
+      if (!session || session.sessionId !== request.sessionId || session.version !== request.body.expectedVersion) {
+        setSessionResult(explainSessionError('VERSION_REQUIRED', 'Use the loaded server version. No request was sent.'));
+        return;
+      }
+      setAction({ phase: 'pending', label: 'session close', detail: 'Close pending' });
+      try {
+        const res = await client.closeSession(request.sessionId, request.body);
+        setSessionResult(
+          `Session closed at server version ${res.session.version}. Closure report ${res.closureReport.closureReportId}. ${res.closureReport.acknowledgements.length} unresolved case(s) acknowledged and still open. No hold was cleared and no student was marked collected.`,
+        );
+        setAction({ phase: 'committed', label: 'session close', detail: 'Closed' });
+        void refresh();
+      } catch (err) {
+        const code = err instanceof CloudApiError ? err.code : 'UNKNOWN';
+        const message = err instanceof Error ? err.message : undefined;
+        if (err instanceof CloudApiError && err.isConflict) setConflict(err.message);
+        setSessionResult(explainSessionError(code, message));
+        setAction({ phase: 'failed', label: 'session close', detail: code });
+      }
+    },
+    [client, refresh, roles, session],
+  );
+
+  const reopenSession = useCallback(
+    async (request: SessionReopenRequest) => {
+      if (!roles.includes(SESSION_CLOSE_ROLE)) {
+        setSessionResult(explainSessionError('ROLE_DENIED', 'No request was sent.'));
+        return;
+      }
+      if (!request.body.reason.trim()) {
+        setSessionResult(explainSessionError('REASON_REQUIRED', 'No request was sent.'));
+        return;
+      }
+      if (!session || session.sessionId !== request.sessionId || session.version !== request.body.expectedVersion) {
+        setSessionResult(explainSessionError('VERSION_REQUIRED', 'Use the loaded server version. No request was sent.'));
+        return;
+      }
+      setAction({ phase: 'pending', label: 'session reopen', detail: 'Reopen pending' });
+      try {
+        const res = await client.reopenSession(request.sessionId, request.body);
+        setSessionResult(
+          `Session ${res.session.status} at server version ${res.session.version}. Closure report ${res.closureReportId} unchanged. Commands not replayed, authorizations not restored, handoff status unchanged.`,
+        );
+        setAction({ phase: 'committed', label: 'session reopen', detail: 'Reopened' });
+        void refresh();
+      } catch (err) {
+        const code = err instanceof CloudApiError ? err.code : 'UNKNOWN';
+        const message = err instanceof Error ? err.message : undefined;
+        if (err instanceof CloudApiError && err.isConflict) setConflict(err.message);
+        setSessionResult(explainSessionError(code, message));
+        setAction({ phase: 'failed', label: 'session reopen', detail: code });
+      }
+    },
+    [client, refresh, roles, session],
+  );
+
+  const approveSecondary = useCallback(
+    async (item: ExceptionCaseView, proposedResolution: string) => {
+      const plan = planSecondaryApproval({
+        roles,
+        actorId: me?.actorId ?? client.actorId,
+        type: item.type,
+        exceptionId: item.exceptionId,
+        status: item.status,
+        serverVersion: item.source === 'exception_api' ? item.version : null,
+        ownerUserId: item.ownerUserId ?? null,
+        proposedResolution,
+        offline,
+      });
+      if (!plan.send) {
+        setAction({ phase: 'failed', label: 'secondary approval', detail: plan.message });
+        return;
+      }
+      setAction({ phase: 'pending', label: 'secondary approval', detail: 'Approval pending' });
+      try {
+        const res = await client.approveSecondary(item.exceptionId, plan.body);
+        setApprovals((prev) => foldApprovals(prev, res.approval));
+        setAction({
+          phase: 'committed',
+          label: 'secondary approval',
+          detail: `Secondary approval recorded by ${res.approval.reviewerRole}. It does not authorize resolution and the case stays ${item.status}.`,
+        });
+        void refresh();
+      } catch (err) {
+        const code = err instanceof CloudApiError ? err.code : 'UNKNOWN';
+        const message = err instanceof Error ? err.message : undefined;
+        if (err instanceof CloudApiError && err.isConflict) setConflict(err.message);
+        setAction({ phase: 'failed', label: 'secondary approval', detail: explainApprovalError(code, message) });
+      }
+    },
+    [client, me, offline, refresh, roles],
   );
 
   const assignRole = useCallback(
@@ -399,5 +524,10 @@ export function useOpsWorkspace() {
     resolveCase,
     disassociateFalseObservation,
     assignRole,
+    approvals,
+    approveSecondary,
+    sessionResult,
+    closeSession,
+    reopenSession,
   };
 }

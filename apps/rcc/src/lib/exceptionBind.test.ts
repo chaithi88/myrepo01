@@ -75,7 +75,7 @@ describe('P2-031c route binding', () => {
     });
     expect(mayResolveExceptions(['exception_operator'])).toBe(true);
     expect(plan.send).toBe(false);
-    if (!plan.send) expect(plan.code).toBe('NO_RESOLUTION_ACTION');
+    if (!plan.send) expect(plan.code).toBe('RESOLUTION_NOT_ALLOWED');
   });
 
   it('sends membership writes only for school_admin', () => {

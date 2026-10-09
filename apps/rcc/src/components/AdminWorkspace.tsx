@@ -89,7 +89,16 @@ export function AdminWorkspace(props: { ops: Ops }) {
           <p className="hint">
             Application append-only audit is not tamper-proof against database administrators.
           </p>
-          <SessionClosePanel roles={ops.roles} />
+          <SessionClosePanel
+            roles={ops.roles}
+            session={ops.session}
+            cases={ops.cases}
+            offline={ops.offline}
+            disabled={ops.action.phase === 'pending' || ops.screenState === 'denied'}
+            result={ops.sessionResult}
+            onClose={(request) => void ops.closeSession(request)}
+            onReopen={(request) => void ops.reopenSession(request)}
+          />
           {ops.action.phase !== 'idle' ? (
             <p className="hint" data-testid="admin-action">
               {ops.action.phase}: {ops.action.label}

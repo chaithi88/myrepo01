@@ -28,6 +28,8 @@ export interface SessionDto {
   status: string;
   version: number;
   policyRevision?: number;
+  /** Present on close/reopen responses (P2-042). */
+  closureReportId?: string;
 }
 
 export interface VisitDto {
@@ -40,6 +42,21 @@ export interface VisitDto {
   state: string;
   version: number;
   studentIds: string[];
+  /** P2-042: true when POST /v1/visits/{id}/resolve (unknown:true) recorded a disassociation. */
+  disassociated?: boolean;
+  disassociation?: VisitDisassociationDto | null;
+}
+
+/** P2-042 visit DTO field `disassociation`. Not exception resolution. */
+export interface VisitDisassociationDto {
+  disassociationId: string;
+  visitId: string;
+  actorId: string;
+  disassociatedAt: string | null;
+  visitVersion: number;
+  resolvesException: false;
+  marksCollected: false;
+  authorizesExit: false;
 }
 
 export interface BatchDto {
@@ -64,6 +81,8 @@ export interface DismissalDto {
   /** Present after retain (dismiss_other) — never means collected. */
   disposition?: string;
   safeDisposition?: string;
+  /** P2-042 hold response: named responsible staff, when the hold carried one. */
+  responsibleStaffId?: string | null;
 }
 
 export interface SignalCommandDto {
@@ -119,8 +138,114 @@ export interface ExceptionCaseApiDto {
   allowedResolutions?: string[] | null;
   secondaryReviewerRequired?: boolean;
   secondaryReviewerName?: string | null;
+  secondaryReviewerUserId?: string | null;
+  ownerUserId?: string | null;
+  delegationId?: string | null;
+  /** P2-042: case visit observation disassociated. resolvesException is always false. */
+  visitDisassociation?: ExceptionVisitDisassociationDto | null;
+  resolutionActions?: ResolutionActionApiDto[] | null;
   openedAt?: string | null;
   version: number;
+}
+
+/** P2-042 ExceptionCase.visitDisassociation. */
+export interface ExceptionVisitDisassociationDto {
+  disassociationId: string;
+  visitId: string;
+  actorId: string;
+  disassociatedAt: string | null;
+  resolvesException: false;
+}
+
+/** P2-042 ExceptionCase.resolutionActions[] (server C3 map). */
+export interface ResolutionActionApiDto {
+  exceptionType: string;
+  resolution: string | null;
+  status: 'executable' | 'blocked' | 'unsupported';
+  underlyingWorkflow: string | null;
+  blockCode: 'EVIDENCE_REGISTRY_UNAVAILABLE' | 'WORKFLOW_MISSING' | null;
+  blockReason: string | null;
+  evidenceRequired: boolean;
+}
+
+/** POST /v1/sessions/{id}/close body (P2-042). No actor, timestamp, effect, or custody keys. */
+export interface CloseSessionBody {
+  expectedVersion: number;
+  reconciliationReportId: string;
+  unresolvedCaseAcknowledgements: Array<{
+    caseId: string;
+    reasonForRemainingOpen: string;
+    nextFollowUp: string;
+  }>;
+}
+
+export interface CloseSessionResponse {
+  session: SessionDto;
+  closureReport: {
+    closureReportId: string;
+    sessionId: string;
+    closedByActorId: string;
+    closedAt: string;
+    sessionVersionClosed: number;
+    reconciliationReportId: string;
+    studentDispositionCounts: Array<{ disposition: string; count: number }>;
+    acknowledgements: Array<{
+      caseId: string;
+      acknowledgingActorId: string;
+      acknowledgedAt: string;
+      reasonForRemainingOpen: string;
+      nextFollowUp: string;
+      clearsHold: false;
+      resolvesCase: false;
+      marksCollected: false;
+    }>;
+    immutable: true;
+    unresolvedCasesRemainOpen: true;
+    clearsHolds: false;
+    marksCollected: false;
+  };
+  audit: AuditEventApiDto;
+}
+
+export interface ReopenSessionResponse {
+  session: SessionDto;
+  closureReportId: string;
+  closureReportUnchanged: true;
+  replaysCommands: false;
+  restoresConsumedAuthorizations: false;
+  changesHandoffStatus: false;
+  audit?: AuditEventApiDto;
+}
+
+/** POST /v1/exceptions/{id}/secondary-approvals body (P2-042). evidenceIds must be empty. */
+export interface SecondaryApprovalBody {
+  expectedVersion: number;
+  proposedResolution: string;
+  evidenceRevision: string;
+  evidenceIds: string[];
+}
+
+export interface SecondaryApprovalDto {
+  approvalId: string;
+  exceptionId: string;
+  exceptionType: 'custody_restriction' | 'staff_disagreement';
+  reviewerUserId: string;
+  reviewerRole: 'exception_operator' | 'school_admin';
+  proposerUserId: string;
+  proposedResolution: string;
+  evidenceRevision: string;
+  proposalDigest: string;
+  approvedAt: string;
+  valid: boolean;
+  authorizesResolution: false;
+  c3Action: 'unsupported';
+  clearsHold: false;
+  breakGlass: false;
+}
+
+export interface SecondaryApprovalResponse {
+  approval: SecondaryApprovalDto;
+  audit: AuditEventApiDto;
 }
 
 export interface AuditEventApiDto {
