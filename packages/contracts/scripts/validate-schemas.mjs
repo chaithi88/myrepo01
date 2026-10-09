@@ -192,11 +192,17 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     'visit.associated.json': 'Visit',
     'hold-dismissal.named-staff.json': 'HoldDismissalResponse',
     'hold-dismissal.unnamed.json': 'HoldDismissalResponse',
+    // P2-041c: sessionless case returns null; reopened is a Session status.
+    'exception-case.no-session.json': 'ExceptionCase',
+    'session.reopened.json': 'Session',
   };
   const negative = {
     'exception-case.disassociation-resolves.invalid.json': 'ExceptionCase',
     'exception-case.forbidden-resolution.invalid.json': 'ExceptionCase',
     'visit.disassociation-marks-collected.invalid.json': 'Visit',
+    // P2-041c: '' for a missing session is a Backend defect, not a valid value.
+    'exception-case.empty-session-id.invalid.json': 'ExceptionCase',
+    'session.unknown-status.invalid.json': 'Session',
   };
 
   for (const [file, name] of Object.entries(positive)) {
@@ -256,6 +262,52 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     passed += 1;
   } catch (err) {
     console.error(`FAIL C3 map: ${err.message}`);
+    failed += 1;
+  }
+}
+
+// P2-041c: frozen Coordinator rulings (VERSION_REQUIRED, reopened, nullable sessionId).
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const checks = [];
+  try {
+    for (const path of [
+      '/sessions/{sessionId}/close',
+      '/sessions/{sessionId}/reopen',
+      '/exceptions/{exceptionId}/secondary-approvals',
+      '/memberships',
+    ]) {
+      const op = doc.paths[path]?.post;
+      if (!op) throw new Error(`missing POST ${path}`);
+      const d409 = op.responses?.['409']?.description ?? '';
+      if (!d409.includes('VERSION_REQUIRED')) throw new Error(`POST ${path} 409 does not document VERSION_REQUIRED`);
+    }
+    checks.push('VERSION_REQUIRED 409 on close/reopen/secondary-approvals/memberships');
+    const statusEnum = doc.components.schemas.SessionStatus?.enum ?? [];
+    for (const v of ['closed', 'reopened']) {
+      if (!statusEnum.includes(v)) throw new Error(`SessionStatus missing ${v}`);
+    }
+    if (doc.components.schemas.Session.properties.status.$ref !== '#/components/schemas/SessionStatus') {
+      throw new Error('Session.status must reference SessionStatus');
+    }
+    checks.push('SessionStatus includes closed and reopened');
+    const ec = doc.components.schemas.ExceptionCase;
+    if (!ec.required.includes('sessionId')) throw new Error('ExceptionCase.sessionId must stay required');
+    const sid = ec.properties.sessionId;
+    if (sid.nullable !== true || sid.format !== 'uuid') throw new Error('ExceptionCase.sessionId must be uuid or null');
+    if (!doc.components.schemas.CreateExceptionRequest.required.includes('sessionId')) {
+      throw new Error('CreateExceptionRequest.sessionId must stay required');
+    }
+    checks.push('ExceptionCase.sessionId uuid|null and required; create still requires sessionId');
+    if (doc.paths['/dismissals/{dismissalId}/retain'] || Object.keys(doc.paths).some((p) => p.endsWith('/retain'))) {
+      throw new Error('retain route must not be in OpenAPI (retain_missing_student stays WORKFLOW_MISSING)');
+    }
+    checks.push('no retain route');
+    console.log(`PASS P2-041c freezes: ${checks.join('; ')}`);
+    passed += 1;
+  } catch (err) {
+    console.error(`FAIL P2-041c freezes: ${err.message}`);
     failed += 1;
   }
 }

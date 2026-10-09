@@ -118,9 +118,19 @@ paths:
         A client-supplied actor or timestamp is rejected (`additionalProperties:
         false`). Closing does not delete open follow-up exceptions (specs/18).
 
-        **Result:** immutable `closureReport`. Later reopen must not rewrite it.
-        `expectedVersion` compare-and-swap (409 `STALE_VERSION`). Already closed
-        is 409 `ALREADY_CLOSED`. Idempotency-Key replay returns the original 200.
+        **Result:** a new immutable `closureReport` for this close. Allowed
+        from `draft`, `ready`, `active`, or `reopened` (else 409
+        `INVALID_STATE`). Closing a `reopened` session inserts **another**
+        immutable report with a new `closureReportId`; prior reports for the
+        session are never rewritten or deleted (P2-041c, A2 as approved). A
+        session can therefore have more than one closure report over time;
+        `session.closureReportId` on this response is the report just created.
+
+        **Version (P2-041c):** `expectedVersion` is required. Omitted (or
+        null) is 409 `VERSION_REQUIRED`, the same pattern as
+        `POST /memberships`; not 422. Present but not an integer >= 1 is 422
+        `VALIDATION`. Stale is 409 `STALE_VERSION`. Already closed is 409
+        `ALREADY_CLOSED`. Idempotency-Key replay returns the original 200.
         No bay fields. No live-signal write. No custody narrative field.
       tags: [Sessions]
       parameters:
@@ -154,7 +164,8 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
           description: |
-            `STALE_VERSION`, `ALREADY_CLOSED`, `DISPOSITION_INCOMPLETE`,
+            `VERSION_REQUIRED` (expectedVersion omitted), `STALE_VERSION`,
+            `ALREADY_CLOSED`, `INVALID_STATE`, `DISPOSITION_INCOMPLETE`,
             `HELD_STAFF_REQUIRED`, `RECONCILIATION_INCOMPLETE`,
             `ACKNOWLEDGEMENT_INCOMPLETE`, or `IDEMPOTENCY_CONFLICT`.
         '422':
@@ -171,14 +182,21 @@ paths:
         **P2-041 / RG-016 A2 contract.** Reopen is a **separate audit**
         (`action: session_reopen`). It must **not** replay commands, restore
         consumed authorizations, or change handoff status. It must not rewrite
-        the immutable closure report from close.
+        any immutable closure report. Success sets session status `reopened`
+        (P2-041c). A later close of the reopened session creates a new
+        closure report; it does not modify this one.
 
         **Role:** `school_admin` only. Delegated RCC close/reopen stays
         disabled (403 `ROLE_DENIED` for `rcc_operator`).
 
         **Preconditions:** session status is `closed` (else 409 `NOT_CLOSED`).
-        `expectedVersion` compare-and-swap. `reason` is required and is the
-        audit reason, not a custody narrative and not a client custody field.
+        `expectedVersion` is required: omitted (or null) is 409
+        `VERSION_REQUIRED` (same pattern as `POST /memberships`); stale is 409
+        `STALE_VERSION`. `reason` is required and is the audit reason, not a
+        custody narrative and not a client custody field.
+
+        `closureReportId` in the response is the most recent closure report
+        (the one produced by the close being reopened).
 
         Response consts: `replaysCommands=false`,
         `restoresConsumedAuthorizations=false`, `changesHandoffStatus=false`,
@@ -214,7 +232,7 @@ paths:
                 $ref: '#/components/schemas/ErrorBody'
         '409':
           $ref: '#/components/responses/Conflict'
-          description: '`NOT_CLOSED`, `STALE_VERSION`, or `IDEMPOTENCY_CONFLICT`.'
+          description: '`VERSION_REQUIRED` (expectedVersion omitted), `NOT_CLOSED`, `STALE_VERSION`, or `IDEMPOTENCY_CONFLICT`.'
         '422':
           description: Missing reason or rejected custody-narrative field
           content:
@@ -1751,9 +1769,11 @@ paths:
         **E1:** no custody narrative field.
 
         Idempotency-Key bound to actor, route, and body hash. `expectedVersion`
-        compare-and-swap on the case (409 `STALE_VERSION`) but this call does
-        not by itself resolve the case. Already-resolved case is 409
-        `ALREADY_RESOLVED`.
+        is required: omitted (or null) is 409 `VERSION_REQUIRED` (P2-041c,
+        same pattern as `POST /memberships`); not an integer >= 1 is 422
+        `VALIDATION`. Compare-and-swap on the case (409 `STALE_VERSION`) but
+        this call does not by itself resolve the case. Already-resolved case
+        is 409 `ALREADY_RESOLVED`.
       tags: [Exceptions]
       parameters:
         - $ref: '#/components/parameters/SchoolIdHeader'
@@ -1790,6 +1810,7 @@ paths:
           description: |
             `NO_ELIGIBLE_REVIEWER` (caller is the proposer and no other person
             currently holds exception_operator or school_admin at this school),
+            `VERSION_REQUIRED` (expectedVersion omitted),
             `SECONDARY_REVIEW_NOT_APPLICABLE`, `STALE_VERSION`,
             `ALREADY_RESOLVED`, or `IDEMPOTENCY_CONFLICT`.
         '422':
@@ -2090,17 +2111,27 @@ components:
         version: { type: integer }
         mode: { enum: [STANDARD, ENHANCED_SECURITY] }
         status:
-          type: string
-          description: |
-            Includes `closed` after POST /sessions/{sessionId}/close and the
-            reopened status after POST /sessions/{sessionId}/reopen. Reopen
-            does not erase the closure report.
+          $ref: '#/components/schemas/SessionStatus'
         policyRevision: { type: integer }
         closureReportId:
           type: string
           format: uuid
           nullable: true
-          description: Set when an immutable closure report exists. Reopen does not clear it.
+          description: |
+            Most recent immutable closure report for the session, when one
+            exists. Reopen does not clear it. A close after reopen sets it to
+            the new report; earlier reports are kept unchanged (P2-041c).
+    SessionStatus:
+      type: string
+      description: |
+        P2-041c. Values cloud-api writes or accepts (P2-042). `draft` on
+        create; start moves `draft`/`ready` to `active`; close moves
+        `draft`/`ready`/`active`/`reopened` to `closed`; reopen moves `closed`
+        to `reopened` (school_admin only, separate audit). `reopened` does not
+        replay commands, restore consumed authorizations, or change handoff
+        status. Closing a `reopened` session produces a new immutable closure
+        report; prior reports are never rewritten.
+      enum: [draft, ready, active, closed, reopened]
     ObservationRequest:
       type: object
       required: [deviceId, deviceSequence, observedAt, laneId, observationType]
@@ -2843,7 +2874,15 @@ components:
       properties:
         exceptionId: { type: string, minLength: 1 }
         schoolId: { type: string, minLength: 1 }
-        sessionId: { type: string, format: uuid }
+        sessionId:
+          type: string
+          format: uuid
+          nullable: true
+          description: |
+            P2-041c. Session uuid, or JSON null for a case with no session.
+            Backend must return null, not an empty string; `''` is a defect
+            and is rejected by this schema. Always present (required).
+            Create still requires sessionId (CreateExceptionRequest).
         studentId: { type: string, format: uuid, nullable: true }
         dismissalId: { type: string, format: uuid, nullable: true }
         visitId: { type: string, format: uuid, nullable: true }
@@ -3308,7 +3347,10 @@ components:
       additionalProperties: false
       description: |
         Immutable closure report returned by close (A2). Reopen must not
-        modify these fields. Not a custody record. No bay fields. No signal state.
+        modify these fields. One report per successful close: closing a
+        reopened session creates a new report with a new closureReportId and
+        sessionVersionClosed; prior reports are never rewritten (P2-041c).
+        Not a custody record. No bay fields. No signal state.
       required:
         - closureReportId
         - sessionId
@@ -3403,7 +3445,9 @@ components:
         closureReportId:
           type: string
           format: uuid
-          description: The close report id. Contents are not rewritten.
+          description: |
+            Most recent closure report id (from the close being reopened).
+            Contents are not rewritten. A later close creates a new report.
         closureReportUnchanged: { type: boolean, const: true }
         replaysCommands: { type: boolean, const: false }
         restoresConsumedAuthorizations: { type: boolean, const: false }
