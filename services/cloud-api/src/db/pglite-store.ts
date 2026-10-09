@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PGlite } from '@electric-sql/pglite';
-import type { DbClient, DbDriver, DbParam, DbRow } from './types.js';
+import type { DbClient, DbDriver, DbParam, DbRow, RunResult } from './types.js';
 import {
   coerceParamsForPg,
   prepareSqlForPglite,
@@ -122,10 +122,11 @@ export class PgliteStore implements DbClient {
     });
   }
 
-  async run(sql: string, params: DbParam[] = []): Promise<void> {
+  async run(sql: string, params: DbParam[] = []): Promise<RunResult> {
     const { text, values } = this.prepare(sql, params);
-    await this.guarded(async () => {
-      await this.db.query(text, values);
+    return this.guarded(async () => {
+      const res = await this.db.query(text, values);
+      return { changes: Number(res.affectedRows ?? 0) };
     });
   }
 

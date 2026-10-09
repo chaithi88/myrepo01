@@ -387,8 +387,9 @@ for (const driver of ['sqljs', 'pglite'] as const) {
           driver: db.driver,
           exec: (sql) => db.exec(sql),
           run: async (sql, p) => {
-            await db.run(sql, p);
+            const res = await db.run(sql, p);
             if (/UPDATE exception_case\s+SET state = 'resolved'/.test(sql)) order.push('resolve-write');
+            return res;
           },
           get: (sql, p) => db.get(sql, p),
           all: async (sql, p) => {

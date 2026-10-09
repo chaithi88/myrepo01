@@ -1,0 +1,777 @@
+# P2-058 pre-fix check: new test file run against base 3165a8e0d6e9b0b05d2c6e82e15354e10e384e2c (temp detached worktree /workspace/rideguard-wt-p2058-prefix, removed after)
+# cmd: node --import tsx --test test/dismissal-row-count-p2-058.test.ts
+TAP version 13
+# Subtest: P2-058 dismissal/batch row-count + responsible staff (sqljs)
+    # Subtest: D-1 hold/retain guarded update
+        # Subtest: 5d repro: handoff commits between hold pre-check and its tx → hold 409, state stays release_authorized, nothing written
+        not ok 1 - 5d repro: handoff commits between hold pre-check and its tx → hold 409, state stays release_authorized, nothing written
+          ---
+          duration_ms: 47.24415
+          location: '/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:2:2227'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"dismissalId":"abd992e2-46ea-41b5-aea9-4d0f566c0db9","sessionId":"a0a2dc6a-b6e2-4a5a-a27e-8e181ee4214a","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444401","visitId":"1732e52f-e99c-42ed-b2d3-3dc8b523871e","state":"release_authorized","releaseCommitId":"954cfe51-5448-4ba0-a1a6-49b8afe6fa6f","version":2,"classroomId":"room-101","disposition":"held","reason":"HOLD-FOR-SAFETY","responsibleStaffId":"33333333-3333-4333-8333-333333505806"}
+            + actual - expected
+            
+            + '200/ok'
+            - '409/STALE_VERSION'
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: '409/STALE_VERSION'
+          actual: '200/ok'
+          operator: 'strictEqual'
+          stack: |-
+            TestContext.<anonymous> (/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:190:16)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Promise.all (index 0)
+            async Suite.run (node:internal/test_runner/test:1135:7)
+            async Promise.all (index 0)
+            async Suite.run (node:internal/test_runner/test:1135:7)
+            async Test.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: 5d reverse: hold commits between handoff pre-check and its tx → handoff 409, no release commit/visit written
+        not ok 2 - 5d reverse: hold commits between handoff pre-check and its tx → handoff 409, no release commit/visit written
+          ---
+          duration_ms: 18.594234
+          location: '/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:2:3334'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"dismissalId":"12ceeb8c-074c-421f-9f32-526988ad1474","sessionId":"845573a4-16c1-40e8-a86b-28914a06fdc0","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444401","visitId":"0707b7da-f971-4fd6-92bb-d8f6462f7fad","state":"held","releaseCommitId":"254c51d3-1877-41a7-aae2-2d1e06e9268b","version":2,"classroomId":"room-101","disposition":"held","reason":"MID-HOLD","responsibleStaffId":null}
+            + actual - expected
+            
+            + '200/ok'
+            - '409/INVALID_TRANSITION'
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: '409/INVALID_TRANSITION'
+          actual: '200/ok'
+          operator: 'strictEqual'
+          stack: |-
+            TestContext.<anonymous> (/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:214:16)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: 5c hold vs hold: winner kept, loser 409/INVALID_TRANSITION, one audit, no duplicate state_version, no overwrite
+        not ok 3 - 5c hold vs hold: winner kept, loser 409/INVALID_TRANSITION, one audit, no duplicate state_version, no overwrite
+          ---
+          duration_ms: 13.915139
+          location: '/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:2:4702'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"dismissalId":"0b84ae65-63b5-4462-acd9-973d1b919154","sessionId":"a560f6de-7fed-4585-be08-71bdd806fa57","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444401","visitId":null,"state":"held","releaseCommitId":null,"version":2,"classroomId":"room-101","disposition":"held","reason":"OUTER-STALE","responsibleStaffId":"33333333-3333-4333-8333-333333505806"}
+            + actual - expected
+            
+            + '200/ok'
+            - '409/INVALID_TRANSITION'
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: '409/INVALID_TRANSITION'
+          actual: '200/ok'
+          operator: 'strictEqual'
+          stack: |-
+            TestContext.<anonymous> (/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:235:18)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: 5c retain vs hold: winner kept, loser 409/STALE_VERSION, one audit, no duplicate state_version, no overwrite
+        not ok 4 - 5c retain vs hold: winner kept, loser 409/STALE_VERSION, one audit, no duplicate state_version, no overwrite
+          ---
+          duration_ms: 14.783037
+          location: '/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:2:4702'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"dismissalId":"1f3fa322-459e-4802-b50d-f081eb4b1172","sessionId":"510d3624-3bd5-4427-a7d9-0dc9a2e2f696","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444401","visitId":null,"state":"held","releaseCommitId":null,"version":2,"classroomId":"room-101","disposition":"retained","reason":"OUTER-STALE","responsibleStaffId":"33333333-3333-4333-8333-333333505806","safeDisposition":"office"}
+            + actual - expected
+            
+            + '200/ok'
+            - '409/STALE_VERSION'
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: '409/STALE_VERSION'
+          actual: '200/ok'
+          operator: 'strictEqual'
+          stack: |-
+            TestContext.<anonymous> (/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:235:18)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: 5c hold vs retain: winner kept, loser 409/INVALID_TRANSITION, one audit, no duplicate state_version, no overwrite
+        not ok 5 - 5c hold vs retain: winner kept, loser 409/INVALID_TRANSITION, one audit, no duplicate state_version, no overwrite
+          ---
+          duration_ms: 12.921964
+          location: '/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:2:4702'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"dismissalId":"63535d99-cfba-49ea-89f2-d0786a8e6b0d","sessionId":"aa6a7faf-3a43-4ead-9246-b062c178124f","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444401","visitId":null,"state":"dismissed_other_method","releaseCommitId":null,"version":2,"classroomId":"room-101","disposition":"held","reason":"OUTER-STALE","responsibleStaffId":null}
+            + actual - expected
+            
+            + '200/ok'
+            - '409/INVALID_TRANSITION'
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: '409/INVALID_TRANSITION'
+          actual: '200/ok'
+          operator: 'strictEqual'
+          stack: |-
+            TestContext.<anonymous> (/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:235:18)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: retain vs retain: winner kept, loser 409/INVALID_TRANSITION, one audit, no duplicate state_version, no overwrite
+        not ok 6 - retain vs retain: winner kept, loser 409/INVALID_TRANSITION, one audit, no duplicate state_version, no overwrite
+          ---
+          duration_ms: 14.350931
+          location: '/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:2:4702'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"dismissalId":"4812a00f-ef8f-41d1-a7e6-c224d569d516","sessionId":"ba4faa1c-0001-4fde-b93b-4b65fd3b6c87","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444401","visitId":null,"state":"dismissed_other_method","releaseCommitId":null,"version":2,"classroomId":"room-101","disposition":"retained","reason":"OUTER-STALE","safeDisposition":"office","responsibleStaffId":"33333333-3333-4333-8333-333333505806"}
+            + actual - expected
+            
+            + '200/ok'
+            - '409/INVALID_TRANSITION'
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: '409/INVALID_TRANSITION'
+          actual: '200/ok'
+          operator: 'strictEqual'
+          stack: |-
+            TestContext.<anonymous> (/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:235:18)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: parallel holds/retains on one row: exactly one 200, others 409, one audit
+        ok 7 - parallel holds/retains on one row: exactly one 200, others 409, one audit
+          ---
+          duration_ms: 65.488809
+          ...
+        # Subtest: success response is the row as written (matches the list)
+        ok 8 - success response is the row as written (matches the list)
+          ---
+          duration_ms: 12.055309
+          ...
+        1..8
+    not ok 1 - D-1 hold/retain guarded update
+      ---
+      duration_ms: 201.18725
+      type: 'suite'
+      location: '/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:2:2164'
+      failureType: 'subtestsFailed'
+      error: '6 subtests failed'
+      code: 'ERR_TEST_FAILURE'
+      stack: |-
+        async Promise.all (index 0)
+      ...
+    # Subtest: D-1 batch lock/stage/exit guarded update
+        # Subtest: lock: competing lock commits first → 409 INVALID_TRANSITION, one version bump, no idempotency success
+        not ok 1 - lock: competing lock commits first → 409 INVALID_TRANSITION, one version bump, no idempotency success
+          ---
+          duration_ms: 18.127869
+          location: '/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:2:7621'
+          failureType: 'testCodeFailure'
+          error: 'false == true'
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: true
+          actual: false
+          operator: '=='
+          stack: |-
+            TestContext.<anonymous> (/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:302:16)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Promise.all (index 0)
+            async Suite.run (node:internal/test_runner/test:1135:7)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: lock: version moved, same state → 409 STALE_VERSION, state unchanged
+        not ok 2 - lock: version moved, same state → 409 STALE_VERSION, state unchanged
+          ---
+          duration_ms: 8.208905
+          location: '/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:2:8386'
+          failureType: 'testCodeFailure'
+          error: 'false == true'
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: true
+          actual: false
+          operator: '=='
+          stack: |-
+            TestContext.<anonymous> (/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:317:16)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: stage: competing stage commits first → 409, student staged once, no signal command
+        ok 3 - stage: competing stage commits first → 409, student staged once, no signal command
+          ---
+          duration_ms: 16.522253
+          ...
+        # Subtest: stage: version moved → 409 STALE_VERSION, no student staged (rollback)
+        not ok 4 - stage: version moved → 409 STALE_VERSION, no student staged (rollback)
+          ---
+          duration_ms: 7.173987
+          location: '/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:2:10047'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"batch":{"batchId":"5e5638e2-5f24-43b3-9249-aded9b468638","sessionId":"3f312fd1-40b5-4d33-bc9d-acb274207b16","schoolId":"22222222-2222-4222-8222-222222222201","laneId":"lane-1","state":"locked","version":3,"visitIds":["e1e524b4-3676-4eed-a863-b5114e3589a2"]},"dismissals":[{"dismissalId":"fb35ac66-5c1e-4c69-9509-d6592bf726bb","studentId":"44444444-4444-4444-8444-444444444401","state":"staging_requested","version":2}]}
+            + actual - expected
+            
+            + '200/ok'
+            - '409/STALE_VERSION'
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: '409/STALE_VERSION'
+          actual: '200/ok'
+          operator: 'strictEqual'
+          stack: |-
+            TestContext.<anonymous> (/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:361:16)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: authorize-exit: control succeeds with one signal command; version moved in window → 409, no signal command, visit unchanged
+        not ok 5 - authorize-exit: control succeeds with one signal command; version moved in window → 409, no signal command, visit unchanged
+          ---
+          duration_ms: 13.925629
+          location: '/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:2:10757'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"batch":{"batchId":"401c0d38-2e0c-45fa-9e5f-a6c3423b0f57","sessionId":"09545879-20c9-4fd7-88c0-a10f6a6c3f12","schoolId":"22222222-2222-4222-8222-222222222201","laneId":"lane-1","state":"exit_authorized","version":6,"visitIds":["338b0c4b-3f0a-4a8b-83e5-c1d2f7ab7cc0"]},"signalCommand":{"commandId":"3b7056e9-d8dd-4a24-bf2f-ce3f1b6bc89d","state":"proposed","note":"Signal command proposed only; SIGNAL_ACTUATION_ENABLED must stay false until commissioning"}}
+            + actual - expected
+            
+            + '200/ok'
+            - '409/STALE_VERSION'
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: '409/STALE_VERSION'
+          actual: '200/ok'
+          operator: 'strictEqual'
+          stack: |-
+            TestContext.<anonymous> (/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:385:16)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: parallel locks: exactly one 200
+        ok 6 - parallel locks: exactly one 200
+          ---
+          duration_ms: 51.021155
+          ...
+        1..6
+    not ok 2 - D-1 batch lock/stage/exit guarded update
+      ---
+      duration_ms: 115.644244
+      type: 'suite'
+      location: '/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:2:7548'
+      failureType: 'subtestsFailed'
+      error: '4 subtests failed'
+      code: 'ERR_TEST_FAILURE'
+      ...
+    # Subtest: D-2 listDismissals service-level role gate
+        # Subtest: guardian / device_adapter / no-role actor called directly → 403 ROLE_DENIED; staff ok; snapshot still works
+        not ok 1 - guardian / device_adapter / no-role actor called directly → 403 ROLE_DENIED; staff ok; snapshot still works
+          ---
+          duration_ms: 10.599582
+          location: '/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:2:12866'
+          failureType: 'testCodeFailure'
+          error: 'Missing expected rejection.'
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          stack: |-
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async TestContext.<anonymous> (/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:414:11)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Promise.all (index 0)
+            async Suite.run (node:internal/test_runner/test:1135:7)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        1..1
+    not ok 3 - D-2 listDismissals service-level role gate
+      ---
+      duration_ms: 11.168753
+      type: 'suite'
+      location: '/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:2:12640'
+      failureType: 'subtestsFailed'
+      error: '1 subtest failed'
+      code: 'ERR_TEST_FAILURE'
+      ...
+    # Subtest: D-3/D-4 responsible staff
+        # Subtest: deactivated app_user (membership active) → 422 on hold and retain, nothing written
+        not ok 1 - deactivated app_user (membership active) → 422 on hold and retain, nothing written
+          ---
+          duration_ms: 12.734542
+          location: '/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:2:13862'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"dismissalId":"b2ecd66e-d191-441c-808d-18a47188a55b","sessionId":"0ed60dca-257a-47da-b185-8255f4a5b071","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444401","visitId":null,"state":"held","releaseCommitId":null,"version":2,"classroomId":"room-101","disposition":"held","reason":"x","responsibleStaffId":"33333333-3333-4333-8333-333333505807"}
+            + actual - expected
+            
+            + '200/ok'
+            - '422/RESPONSIBLE_STAFF_INVALID'
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: '422/RESPONSIBLE_STAFF_INVALID'
+          actual: '200/ok'
+          operator: 'strictEqual'
+          stack: |-
+            TestContext.<anonymous> (/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:434:16)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Promise.all (index 0)
+            async Suite.run (node:internal/test_runner/test:1135:7)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: responsible staff deactivated between pre-check and tx → 422, nothing written (in-tx re-check)
+        not ok 2 - responsible staff deactivated between pre-check and tx → 422, nothing written (in-tx re-check)
+          ---
+          duration_ms: 8.881757
+          location: '/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:2:14464'
+          failureType: 'testCodeFailure'
+          error: |-
+            hold: {"dismissalId":"ef80accb-efcc-4955-8e4f-fe637fe562b1","sessionId":"61a44074-2859-42d6-af64-633712c326ae","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444401","visitId":null,"state":"held","releaseCommitId":null,"version":2,"classroomId":"room-101","disposition":"held","reason":"x","responsibleStaffId":"33333333-3333-4333-8333-333333505808"}
+            + actual - expected
+            
+            + '200/ok'
+            - '422/RESPONSIBLE_STAFF_INVALID'
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: '422/RESPONSIBLE_STAFF_INVALID'
+          actual: '200/ok'
+          operator: 'strictEqual'
+          stack: |-
+            TestContext.<anonymous> (/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:451:18)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: non-uuid responsibleStaffId → 422 RESPONSIBLE_STAFF_INVALID (not 500) on hold and retain, nothing written
+        ok 3 - non-uuid responsibleStaffId → 422 RESPONSIBLE_STAFF_INVALID (not 500) on hold and retain, nothing written
+          ---
+          duration_ms: 20.501004
+          ...
+        1..3
+    not ok 4 - D-3/D-4 responsible staff
+      ---
+      duration_ms: 42.715933
+      type: 'suite'
+      location: '/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:2:13804'
+      failureType: 'subtestsFailed'
+      error: '2 subtests failed'
+      code: 'ERR_TEST_FAILURE'
+      ...
+    1..4
+not ok 1 - P2-058 dismissal/batch row-count + responsible staff (sqljs)
+  ---
+  duration_ms: 574.243267
+  type: 'suite'
+  location: '/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:1:837'
+  failureType: 'subtestsFailed'
+  error: '4 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: P2-058 dismissal/batch row-count + responsible staff (pglite)
+    # Subtest: D-1 hold/retain guarded update
+        # Subtest: 5d repro: handoff commits between hold pre-check and its tx → hold 409, state stays release_authorized, nothing written
+        not ok 1 - 5d repro: handoff commits between hold pre-check and its tx → hold 409, state stays release_authorized, nothing written
+          ---
+          duration_ms: 65.059726
+          location: '/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:2:2227'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"dismissalId":"d66c12aa-3cac-40fc-bc1a-82f14c95fe90","sessionId":"979e51fd-1a48-4c40-a5b8-d0ff2df06d45","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444401","visitId":"23b3478e-bee3-4c2d-abba-29eb14d7240b","state":"release_authorized","releaseCommitId":"4e8bd372-2d0f-487c-a4bc-42fb33d6ae73","version":2,"classroomId":"room-101","disposition":"held","reason":"HOLD-FOR-SAFETY","responsibleStaffId":"33333333-3333-4333-8333-333333505806"}
+            + actual - expected
+            
+            + '200/ok'
+            - '409/STALE_VERSION'
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: '409/STALE_VERSION'
+          actual: '200/ok'
+          operator: 'strictEqual'
+          stack: |-
+            TestContext.<anonymous> (/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:190:16)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Promise.all (index 0)
+            async Suite.run (node:internal/test_runner/test:1135:7)
+            async Promise.all (index 0)
+            async Suite.run (node:internal/test_runner/test:1135:7)
+            async Test.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: 5d reverse: hold commits between handoff pre-check and its tx → handoff 409, no release commit/visit written
+        not ok 2 - 5d reverse: hold commits between handoff pre-check and its tx → handoff 409, no release commit/visit written
+          ---
+          duration_ms: 50.35964
+          location: '/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:2:3334'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"dismissalId":"7577f72e-b717-444d-ac00-ea24718ed256","sessionId":"3ce87646-22b5-4b45-bda5-6e9be9fc4748","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444401","visitId":"e6c2e022-d090-4b3c-9d0e-5f327dc7436c","state":"held","releaseCommitId":"33bb516c-9cfc-4c1a-ad49-528f32c1588a","version":2,"classroomId":"room-101","disposition":"held","reason":"MID-HOLD","responsibleStaffId":null}
+            + actual - expected
+            
+            + '200/ok'
+            - '409/INVALID_TRANSITION'
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: '409/INVALID_TRANSITION'
+          actual: '200/ok'
+          operator: 'strictEqual'
+          stack: |-
+            TestContext.<anonymous> (/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:214:16)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: 5c hold vs hold: winner kept, loser 409/INVALID_TRANSITION, one audit, no duplicate state_version, no overwrite
+        not ok 3 - 5c hold vs hold: winner kept, loser 409/INVALID_TRANSITION, one audit, no duplicate state_version, no overwrite
+          ---
+          duration_ms: 34.660317
+          location: '/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:2:4702'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"dismissalId":"7e408562-c306-45ec-84d8-5968afee1856","sessionId":"603af824-4d95-4d31-bc83-1f768eca1d4e","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444401","visitId":null,"state":"held","releaseCommitId":null,"version":2,"classroomId":"room-101","disposition":"held","reason":"OUTER-STALE","responsibleStaffId":"33333333-3333-4333-8333-333333505806"}
+            + actual - expected
+            
+            + '200/ok'
+            - '409/INVALID_TRANSITION'
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: '409/INVALID_TRANSITION'
+          actual: '200/ok'
+          operator: 'strictEqual'
+          stack: |-
+            TestContext.<anonymous> (/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:235:18)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: 5c retain vs hold: winner kept, loser 409/STALE_VERSION, one audit, no duplicate state_version, no overwrite
+        not ok 4 - 5c retain vs hold: winner kept, loser 409/STALE_VERSION, one audit, no duplicate state_version, no overwrite
+          ---
+          duration_ms: 37.107726
+          location: '/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:2:4702'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"dismissalId":"882bc241-0048-4717-a380-f6a0c225c3f3","sessionId":"ad7c976b-d987-4461-ba87-fe5828afac81","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444401","visitId":null,"state":"held","releaseCommitId":null,"version":2,"classroomId":"room-101","disposition":"retained","reason":"OUTER-STALE","responsibleStaffId":"33333333-3333-4333-8333-333333505806","safeDisposition":"office"}
+            + actual - expected
+            
+            + '200/ok'
+            - '409/STALE_VERSION'
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: '409/STALE_VERSION'
+          actual: '200/ok'
+          operator: 'strictEqual'
+          stack: |-
+            TestContext.<anonymous> (/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:235:18)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: 5c hold vs retain: winner kept, loser 409/INVALID_TRANSITION, one audit, no duplicate state_version, no overwrite
+        not ok 5 - 5c hold vs retain: winner kept, loser 409/INVALID_TRANSITION, one audit, no duplicate state_version, no overwrite
+          ---
+          duration_ms: 32.400102
+          location: '/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:2:4702'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"dismissalId":"329b13c1-f14b-4ad0-8e0c-b26a4328e216","sessionId":"4f1e2ebf-bf44-4647-8653-86642e53ef9d","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444401","visitId":null,"state":"dismissed_other_method","releaseCommitId":null,"version":2,"classroomId":"room-101","disposition":"held","reason":"OUTER-STALE","responsibleStaffId":null}
+            + actual - expected
+            
+            + '200/ok'
+            - '409/INVALID_TRANSITION'
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: '409/INVALID_TRANSITION'
+          actual: '200/ok'
+          operator: 'strictEqual'
+          stack: |-
+            TestContext.<anonymous> (/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:235:18)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: retain vs retain: winner kept, loser 409/INVALID_TRANSITION, one audit, no duplicate state_version, no overwrite
+        not ok 6 - retain vs retain: winner kept, loser 409/INVALID_TRANSITION, one audit, no duplicate state_version, no overwrite
+          ---
+          duration_ms: 36.682921
+          location: '/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:2:4702'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"dismissalId":"3725889a-677c-401c-8e02-1adc0bf1645e","sessionId":"5b5d4cc7-3452-4405-a4ef-0dc49be5180b","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444401","visitId":null,"state":"dismissed_other_method","releaseCommitId":null,"version":2,"classroomId":"room-101","disposition":"retained","reason":"OUTER-STALE","safeDisposition":"office","responsibleStaffId":"33333333-3333-4333-8333-333333505806"}
+            + actual - expected
+            
+            + '200/ok'
+            - '409/INVALID_TRANSITION'
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: '409/INVALID_TRANSITION'
+          actual: '200/ok'
+          operator: 'strictEqual'
+          stack: |-
+            TestContext.<anonymous> (/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:235:18)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: parallel holds/retains on one row: exactly one 200, others 409, one audit
+        ok 7 - parallel holds/retains on one row: exactly one 200, others 409, one audit
+          ---
+          duration_ms: 243.546985
+          ...
+        # Subtest: success response is the row as written (matches the list)
+        ok 8 - success response is the row as written (matches the list)
+          ---
+          duration_ms: 46.387856
+          ...
+        1..8
+    not ok 1 - D-1 hold/retain guarded update
+      ---
+      duration_ms: 547.320471
+      type: 'suite'
+      location: '/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:2:2164'
+      failureType: 'subtestsFailed'
+      error: '6 subtests failed'
+      code: 'ERR_TEST_FAILURE'
+      stack: |-
+        async Promise.all (index 0)
+      ...
+    # Subtest: D-1 batch lock/stage/exit guarded update
+        # Subtest: lock: competing lock commits first → 409 INVALID_TRANSITION, one version bump, no idempotency success
+        not ok 1 - lock: competing lock commits first → 409 INVALID_TRANSITION, one version bump, no idempotency success
+          ---
+          duration_ms: 24.775564
+          location: '/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:2:7621'
+          failureType: 'testCodeFailure'
+          error: 'false == true'
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: true
+          actual: false
+          operator: '=='
+          stack: |-
+            TestContext.<anonymous> (/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:302:16)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Promise.all (index 0)
+            async Suite.run (node:internal/test_runner/test:1135:7)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: lock: version moved, same state → 409 STALE_VERSION, state unchanged
+        not ok 2 - lock: version moved, same state → 409 STALE_VERSION, state unchanged
+          ---
+          duration_ms: 21.729118
+          location: '/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:2:8386'
+          failureType: 'testCodeFailure'
+          error: 'false == true'
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: true
+          actual: false
+          operator: '=='
+          stack: |-
+            TestContext.<anonymous> (/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:317:16)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: stage: competing stage commits first → 409, student staged once, no signal command
+        ok 3 - stage: competing stage commits first → 409, student staged once, no signal command
+          ---
+          duration_ms: 49.780666
+          ...
+        # Subtest: stage: version moved → 409 STALE_VERSION, no student staged (rollback)
+        not ok 4 - stage: version moved → 409 STALE_VERSION, no student staged (rollback)
+          ---
+          duration_ms: 32.436498
+          location: '/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:2:10047'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"batch":{"batchId":"9d2b66c2-5890-46de-b686-725de5785824","sessionId":"fa28bcc9-b682-4c1f-8260-ee41c781e365","schoolId":"22222222-2222-4222-8222-222222222201","laneId":"lane-1","state":"locked","version":3,"visitIds":["82f359fa-1fe7-40e7-950c-a3d5958a9918"]},"dismissals":[{"dismissalId":"891fb4b6-1977-4c8d-a21f-12967f38b759","studentId":"44444444-4444-4444-8444-444444444401","state":"staging_requested","version":2}]}
+            + actual - expected
+            
+            + '200/ok'
+            - '409/STALE_VERSION'
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: '409/STALE_VERSION'
+          actual: '200/ok'
+          operator: 'strictEqual'
+          stack: |-
+            TestContext.<anonymous> (/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:361:16)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: authorize-exit: control succeeds with one signal command; version moved in window → 409, no signal command, visit unchanged
+        not ok 5 - authorize-exit: control succeeds with one signal command; version moved in window → 409, no signal command, visit unchanged
+          ---
+          duration_ms: 52.410609
+          location: '/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:2:10757'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"batch":{"batchId":"5e0b4380-ae30-4b36-a666-9fd391c2e8d0","sessionId":"3b1a1bdf-d507-4806-9ee9-daa1c0e1562e","schoolId":"22222222-2222-4222-8222-222222222201","laneId":"lane-1","state":"exit_authorized","version":6,"visitIds":["5aa28828-754c-411f-9c07-fae003e41525"]},"signalCommand":{"commandId":"09cde63c-7562-4cda-85e4-f1d809520956","state":"proposed","note":"Signal command proposed only; SIGNAL_ACTUATION_ENABLED must stay false until commissioning"}}
+            + actual - expected
+            
+            + '200/ok'
+            - '409/STALE_VERSION'
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: '409/STALE_VERSION'
+          actual: '200/ok'
+          operator: 'strictEqual'
+          stack: |-
+            TestContext.<anonymous> (/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:385:16)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: parallel locks: exactly one 200
+        ok 6 - parallel locks: exactly one 200
+          ---
+          duration_ms: 195.638367
+          ...
+        1..6
+    not ok 2 - D-1 batch lock/stage/exit guarded update
+      ---
+      duration_ms: 377.548789
+      type: 'suite'
+      location: '/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:2:7548'
+      failureType: 'subtestsFailed'
+      error: '4 subtests failed'
+      code: 'ERR_TEST_FAILURE'
+      ...
+    # Subtest: D-2 listDismissals service-level role gate
+        # Subtest: guardian / device_adapter / no-role actor called directly → 403 ROLE_DENIED; staff ok; snapshot still works
+        not ok 1 - guardian / device_adapter / no-role actor called directly → 403 ROLE_DENIED; staff ok; snapshot still works
+          ---
+          duration_ms: 23.997176
+          location: '/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:2:12866'
+          failureType: 'testCodeFailure'
+          error: 'Missing expected rejection.'
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          stack: |-
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async TestContext.<anonymous> (/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:414:11)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Promise.all (index 0)
+            async Suite.run (node:internal/test_runner/test:1135:7)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        1..1
+    not ok 3 - D-2 listDismissals service-level role gate
+      ---
+      duration_ms: 24.332293
+      type: 'suite'
+      location: '/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:2:12640'
+      failureType: 'subtestsFailed'
+      error: '1 subtest failed'
+      code: 'ERR_TEST_FAILURE'
+      ...
+    # Subtest: D-3/D-4 responsible staff
+        # Subtest: deactivated app_user (membership active) → 422 on hold and retain, nothing written
+        not ok 1 - deactivated app_user (membership active) → 422 on hold and retain, nothing written
+          ---
+          duration_ms: 33.870525
+          location: '/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:2:13862'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"dismissalId":"c81e0118-606f-4770-8519-3b1b992e5efa","sessionId":"82610ed2-5c49-4ce6-a705-73fcc9ae32c7","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444401","visitId":null,"state":"held","releaseCommitId":null,"version":2,"classroomId":"room-101","disposition":"held","reason":"x","responsibleStaffId":"33333333-3333-4333-8333-333333505807"}
+            + actual - expected
+            
+            + '200/ok'
+            - '422/RESPONSIBLE_STAFF_INVALID'
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: '422/RESPONSIBLE_STAFF_INVALID'
+          actual: '200/ok'
+          operator: 'strictEqual'
+          stack: |-
+            TestContext.<anonymous> (/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:434:16)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Promise.all (index 0)
+            async Suite.run (node:internal/test_runner/test:1135:7)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: responsible staff deactivated between pre-check and tx → 422, nothing written (in-tx re-check)
+        not ok 2 - responsible staff deactivated between pre-check and tx → 422, nothing written (in-tx re-check)
+          ---
+          duration_ms: 23.912818
+          location: '/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:2:14464'
+          failureType: 'testCodeFailure'
+          error: |-
+            hold: {"dismissalId":"193983bb-ff43-4d6d-9bfa-a9ad13fe4b00","sessionId":"420a2c39-0654-46f0-9d77-a283cf0189c2","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444401","visitId":null,"state":"held","releaseCommitId":null,"version":2,"classroomId":"room-101","disposition":"held","reason":"x","responsibleStaffId":"33333333-3333-4333-8333-333333505808"}
+            + actual - expected
+            
+            + '200/ok'
+            - '422/RESPONSIBLE_STAFF_INVALID'
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: '422/RESPONSIBLE_STAFF_INVALID'
+          actual: '200/ok'
+          operator: 'strictEqual'
+          stack: |-
+            TestContext.<anonymous> (/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:451:18)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: non-uuid responsibleStaffId → 422 RESPONSIBLE_STAFF_INVALID (not 500) on hold and retain, nothing written
+        not ok 3 - non-uuid responsibleStaffId → 422 RESPONSIBLE_STAFF_INVALID (not 500) on hold and retain, nothing written
+          ---
+          duration_ms: 28.907039
+          location: '/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:2:15344'
+          failureType: 'testCodeFailure'
+          error: |-
+            hold not-a-uuid: {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mv1f7nt9_whcbjs"}
+            + actual - expected
+            
+            + '500/INTERNAL'
+            - '422/RESPONSIBLE_STAFF_INVALID'
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: '422/RESPONSIBLE_STAFF_INVALID'
+          actual: '500/INTERNAL'
+          operator: 'strictEqual'
+          stack: |-
+            TestContext.<anonymous> (/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:463:18)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        1..3
+    not ok 4 - D-3/D-4 responsible staff
+      ---
+      duration_ms: 87.353565
+      type: 'suite'
+      location: '/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:2:13804'
+      failureType: 'subtestsFailed'
+      error: '3 subtests failed'
+      code: 'ERR_TEST_FAILURE'
+      ...
+    1..4
+not ok 2 - P2-058 dismissal/batch row-count + responsible staff (pglite)
+  ---
+  duration_ms: 3761.799436
+  type: 'suite'
+  location: '/workspace/rideguard-wt-p2058-prefix/services/cloud-api/test/dismissal-row-count-p2-058.test.ts:1:837'
+  failureType: 'subtestsFailed'
+  error: '4 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..2
+# tests 36
+# suites 10
+# pass 9
+# fail 27
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 5038.571069
+exit 1
