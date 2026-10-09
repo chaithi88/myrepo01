@@ -259,12 +259,18 @@ for (const driver of ['sqljs', 'pglite'] as const) {
       });
       assert.equal(created.statusCode, 201, created.body);
       caseId = created.json().exceptionId;
-      const res = await inject('POST', `/v1/exceptions/${caseId}/secondary-approvals`, REVIEWER, {
+      // P2-042d: the proposer stores the proposal; the distinct reviewer approves it by id.
+      const proposal = await inject('POST', `/v1/exceptions/${caseId}/resolution-proposals`, PROPOSER, {
         expectedVersion: 1,
         proposedResolution: 'retain_missing_student',
-        evidenceRevision: 'rev-p2042b-1',
+      });
+      assert.equal(proposal.statusCode, 201, proposal.body);
+      const res = await inject('POST', `/v1/exceptions/${caseId}/secondary-approvals`, REVIEWER, {
+        expectedVersion: 2,
+        proposalId: proposal.json().proposal.proposalId,
       });
       assert.equal(res.statusCode, 201, res.body);
+      assert.equal((await outbox('exception.secondary_approved', caseId)).length, 1);
       const rows = await outbox('exception.secondary_approved', caseId);
       assert.equal(rows.length, 1);
       assertContract('exception.secondary_approved', rows[0]!);
@@ -318,10 +324,14 @@ for (const driver of ['sqljs', 'pglite'] as const) {
       for (const e of list.json().exceptions as Array<{ sessionId: unknown }>) assert.notEqual(e.sessionId, '');
 
       // Event payload carrying sessionId: null (and outbox session_id NULL, which PG UUID accepts; '' would not).
-      const approve = await inject('POST', `/v1/exceptions/${legacy[0]}/secondary-approvals`, REVIEWER, {
+      const proposal = await inject('POST', `/v1/exceptions/${legacy[0]}/resolution-proposals`, PROPOSER, {
         expectedVersion: 1,
         proposedResolution: 'retain_missing_student',
-        evidenceRevision: 'rev-p2042b-null-session',
+      });
+      assert.equal(proposal.statusCode, 201, proposal.body);
+      const approve = await inject('POST', `/v1/exceptions/${legacy[0]}/secondary-approvals`, REVIEWER, {
+        expectedVersion: 2,
+        proposalId: proposal.json().proposal.proposalId,
       });
       assert.equal(approve.statusCode, 201, approve.body);
       const rows = await outbox('exception.secondary_approved', legacy[0]!);
@@ -335,7 +345,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
       assert.equal(audit?.session_id, null);
       // Resolve stays exception_operator only and retain_missing_student stays non-executable.
       const resolve = await inject('POST', `/v1/exceptions/${legacy[0]}/resolve`, PROPOSER, {
-        expectedVersion: 2,
+        expectedVersion: 3,
         resolution: 'retain_missing_student',
         reason: 'synthetic attempt',
       });

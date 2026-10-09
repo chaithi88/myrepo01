@@ -1538,6 +1538,38 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
   });
 
 
+  // P2-042d B1: store the proposed resolution with its proposer (server-owned revision).
+  app.post<{ Params: { exceptionId: string } }>(
+    '/v1/exceptions/:exceptionId/resolution-proposals',
+    async (req, reply) => {
+      const actor = await resolveActor(db, req);
+      requireRole(actor, EXCEPTION_RESOLVE_ROLES);
+      assertNoBayFields(req.body);
+      const key = requireIdempotencyKey(req);
+      const route = 'POST /v1/exceptions/:exceptionId/resolution-proposals';
+      const target = req.params.exceptionId;
+      const replay = await beginIdempotentOrConflict(db, {
+        actorId: actor.actorId,
+        route,
+        target,
+        key,
+        requestBody: req.body,
+      });
+      if (replay) return reply.status(replay.status).send(replay.body);
+      const body = await exceptionsApi.proposeExceptionResolution(db, actor, req.params.exceptionId, req.body);
+      await completeIdempotent(db, {
+        actorId: actor.actorId,
+        route,
+        target,
+        key,
+        requestBody: req.body,
+        status: 201,
+        body,
+      });
+      return reply.status(201).send(body);
+    },
+  );
+
   app.post<{ Params: { exceptionId: string } }>(
     '/v1/exceptions/:exceptionId/secondary-approvals',
     async (req, reply) => {

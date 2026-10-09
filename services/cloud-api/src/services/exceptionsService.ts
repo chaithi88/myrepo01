@@ -85,7 +85,8 @@ const CREATE_KEYS = new Set([
 ]);
 
 const RESOLVE_KEYS = new Set(['expectedVersion', 'resolution', 'reason', 'evidenceRefs']);
-const SECONDARY_KEYS = new Set(['expectedVersion', 'proposedResolution', 'evidenceRevision', 'evidenceIds']);
+const SECONDARY_KEYS = new Set(['expectedVersion', 'proposalId', 'evidenceIds']);
+const PROPOSAL_KEYS = new Set(['expectedVersion', 'proposedResolution', 'evidenceIds']);
 
 const MEMBERSHIP_KEYS = new Set([
   'userId',
@@ -951,7 +952,7 @@ export async function resolveException(
   // B1 gate. No executable action exists for the two secondary-review types this wave, so
   // this is not reached today. It is kept so a later executable action cannot skip it.
   if (flag(existing.secondary_reviewer_required)) {
-    await assertSecondaryApprovalGate(db, actor, exceptionId, resolution, EMPTY_EVIDENCE_REVISION);
+    await assertSecondaryApprovalGate(db, actor, exceptionId, resolution);
   }
 
   const beforeStatus = String(existing.state);
@@ -1106,51 +1107,136 @@ async function applyExecutableWorkflow(
 export const EMPTY_EVIDENCE_REVISION = 'evidence:none';
 
 /**
- * B1 resolve gate. Requires a still-valid approval by a different person who currently holds
- * exception_operator or school_admin at this school, for the same resolution + evidence revision.
- * Naming a reviewer on the case is not considered.
+ * B1 resolve gate (P2-042d). Requires the current server-stored proposal for this resolution and a
+ * still-valid approval bound to that proposal id + server revision, by a reviewer who is not the
+ * proposer, the case creator, or the case owner, who currently holds exception_operator or
+ * school_admin here, and who is not the resolver. Naming a reviewer on the case is not considered.
  */
 export async function assertSecondaryApprovalGate(
   db: DbClient,
   actor: ActorContext,
   exceptionId: string,
   resolution: string,
-  evidenceRevision: string,
 ): Promise<void> {
-  const approvals = await db.all<{
-    reviewer_user_id: string;
-    proposer_user_id: string;
-    proposal_digest: string;
-    valid: number | boolean;
-  }>(
-    `SELECT reviewer_user_id, proposer_user_id, proposal_digest, valid FROM exception_secondary_approval
-     WHERE exception_id = ? AND school_id = ? ORDER BY approved_at DESC, id DESC`,
-    [exceptionId, actor.schoolId],
-  );
-  if (approvals.length === 0) {
+  // P2-042d B1: the proposal, its proposer, and its revision are server-owned. The resolver
+  // supplies only the resolution; no client evidence revision is consulted.
+  const existing = await loadCase(db, actor.schoolId, exceptionId);
+  if (!existing) throw new ApiError(404, 'NOT_FOUND', 'Exception not found');
+  const proposal = await currentProposal(db, actor.schoolId, exceptionId);
+  if (!proposal) {
     throw new ApiError(
       409,
       'SECONDARY_APPROVAL_REQUIRED',
-      'A different exception_operator or school_admin must approve this resolution first',
+      'A stored resolution proposal approved by a different exception_operator or school_admin is required',
     );
   }
-  const digest = proposalDigest(resolution, evidenceRevision);
-  const eligible = await eligibleReviewerIds(db, actor);
-  const match = approvals.find(
-    (row) =>
-      flag(row.valid) &&
-      String(row.proposal_digest) === digest &&
-      String(row.reviewer_user_id) !== actor.actorId &&
-      String(row.reviewer_user_id) !== String(row.proposer_user_id) &&
-      eligible.includes(String(row.reviewer_user_id)),
-  );
-  if (!match) {
+  if (String(proposal.proposed_resolution) !== resolution) {
     throw new ApiError(
       409,
       'SECONDARY_APPROVAL_INVALID',
-      'No still-valid secondary approval matches this resolution and evidence revision',
+      'resolution differs from the current approved proposal',
     );
   }
+  if (proposalDigestFor(exceptionId, proposal) !== String(proposal.proposal_digest)) {
+    throw new ApiError(409, 'SECONDARY_APPROVAL_INVALID', 'Stored proposal digest does not match its contents');
+  }
+  const approvals = await db.all<{
+    reviewer_user_id: string;
+    proposal_id: string | null;
+    proposal_revision: number | null;
+    proposal_digest: string;
+    valid: number | boolean;
+  }>(
+    `SELECT reviewer_user_id, proposal_id, proposal_revision, proposal_digest, valid FROM exception_secondary_approval
+     WHERE exception_id = ? AND school_id = ? ORDER BY approved_at DESC, id DESC`,
+    [exceptionId, actor.schoolId],
+  );
+  const current = approvals.filter(
+    (row) =>
+      flag(row.valid) &&
+      row.proposal_id != null &&
+      String(row.proposal_id) === String(proposal.id) &&
+      Number(row.proposal_revision) === Number(proposal.revision) &&
+      String(row.proposal_digest) === String(proposal.proposal_digest),
+  );
+  if (current.length === 0) {
+    if (approvals.length > 0) {
+      throw new ApiError(
+        409,
+        'SECONDARY_APPROVAL_STALE',
+        'The proposal or evidence revision changed after approval; a new approval is required',
+      );
+    }
+    throw new ApiError(
+      409,
+      'SECONDARY_APPROVAL_REQUIRED',
+      'A different exception_operator or school_admin must approve this proposal first',
+    );
+  }
+  const conflicted = separationIds(existing, proposal);
+  const eligible = await eligibleReviewerIds(db, actor);
+  const independent = current.filter(
+    (row) => !conflicted.has(String(row.reviewer_user_id)) && eligible.includes(String(row.reviewer_user_id)),
+  );
+  if (independent.length === 0) {
+    throw new ApiError(
+      409,
+      'SECONDARY_APPROVAL_INVALID',
+      'No still-valid approval by an independent, currently eligible reviewer',
+    );
+  }
+  if (independent.every((row) => String(row.reviewer_user_id) === actor.actorId)) {
+    throw new ApiError(403, 'RESOLVER_IS_APPROVER', 'The approver cannot also resolve this exception');
+  }
+}
+
+interface ProposalRow {
+  id: string;
+  exception_id: string;
+  proposer_user_id: string;
+  proposed_resolution: string;
+  evidence_ids_json: string;
+  revision: number;
+  evidence_revision: string;
+  proposal_digest: string;
+  created_at: unknown;
+  superseded_at: unknown;
+}
+
+async function currentProposal(db: DbClient, schoolId: string, exceptionId: string): Promise<ProposalRow | undefined> {
+  return db.get<ProposalRow>(
+    `SELECT id, exception_id, proposer_user_id, proposed_resolution, evidence_ids_json, revision,
+            evidence_revision, proposal_digest, created_at, superseded_at
+     FROM exception_resolution_proposal
+     WHERE exception_id = ? AND school_id = ? AND superseded_at IS NULL
+     ORDER BY revision DESC`,
+    [exceptionId, schoolId],
+  );
+}
+
+/** Approver must differ from the proposer, the case creator, and the current case owner. */
+function separationIds(existing: CaseRow, proposal: ProposalRow): Set<string> {
+  const ids = new Set<string>([String(proposal.proposer_user_id)]);
+  if (existing.actor_id != null) ids.add(String(existing.actor_id));
+  if (existing.owner_user_id != null) ids.add(String(existing.owner_user_id));
+  return ids;
+}
+
+/** Server-owned evidence revision token: proposal revision + evidence set (always empty this wave, D1). */
+function serverEvidenceRevision(revision: number, evidenceIds: string[]): string {
+  const evidenceSet = evidenceIds.length === 0 ? EMPTY_EVIDENCE_REVISION : createHash('sha256').update(JSON.stringify([...evidenceIds].sort())).digest('hex');
+  return `r${revision}:${evidenceSet}`;
+}
+
+function proposalDigestFor(
+  exceptionId: string,
+  p: Pick<ProposalRow, 'id' | 'proposer_user_id' | 'proposed_resolution' | 'revision' | 'evidence_revision'>,
+): string {
+  return createHash('sha256')
+    .update(
+      [exceptionId, String(p.id), String(p.proposer_user_id), String(p.proposed_resolution), String(p.revision), String(p.evidence_revision)].join('\n'),
+    )
+    .digest('hex');
 }
 
 async function handoffSnapshot(db: DbClient, actor: ActorContext, existing: CaseRow): Promise<string> {
@@ -1161,10 +1247,6 @@ async function handoffSnapshot(db: DbClient, actor: ActorContext, existing: Case
     [dismissalId, actor.schoolId, actor.tenantId],
   );
   return row ? String(row.state) : '';
-}
-
-function proposalDigest(resolution: string, evidenceRevision: string): string {
-  return createHash('sha256').update(`${resolution}\n${evidenceRevision}`).digest('hex');
 }
 
 async function eligibleReviewerIds(db: DbClient, actor: ActorContext): Promise<string[]> {
@@ -1183,6 +1265,194 @@ async function eligibleReviewerIds(db: DbClient, actor: ActorContext): Promise<s
   return ids;
 }
 
+/** Fields an approver must not send: the proposal and its revision are server-owned (P2-042d B1). */
+const SERVER_OWNED_PROPOSAL_FIELDS = ['proposedResolution', 'evidenceRevision', 'proposalDigest', 'proposerUserId'];
+
+/**
+ * P2-042d B1: store the proposed resolution with its proposer. exception_operator only (the
+ * role that may resolve). A new proposal increments the server-owned revision, supersedes the
+ * prior proposal, and invalidates every approval of it. The client never supplies a revision.
+ */
+export async function proposeExceptionResolution(
+  db: DbClient,
+  actor: ActorContext,
+  exceptionId: string,
+  raw: unknown,
+): Promise<{
+  proposal: {
+    proposalId: string;
+    exceptionId: string;
+    proposerUserId: string;
+    proposedResolution: SpecResolution;
+    revision: number;
+    evidenceRevision: string;
+    proposalDigest: string;
+    supersedesProposalId: string | null;
+    createdAt: string;
+    authorizesResolution: false;
+  };
+  audit: ServerAuditDto;
+}> {
+  if (!actor.roles.includes('exception_operator')) {
+    throw new ApiError(403, 'ROLE_DENIED', 'Only exception_operator may propose a resolution');
+  }
+  const body = asObject(raw, 'resolution proposal');
+  for (const key of Object.keys(body)) {
+    if (/break.?glass|override|emergency/i.test(key)) {
+      throw new ApiError(422, 'BREAK_GLASS_FORBIDDEN', 'break-glass is not accepted');
+    }
+  }
+  if ('evidenceRevision' in body || 'revision' in body || 'proposalDigest' in body) {
+    throw new ApiError(422, 'EVIDENCE_REVISION_SERVER_OWNED', 'The evidence revision is assigned by the server');
+  }
+  rejectUnknownKeys(body, PROPOSAL_KEYS);
+  if (body.expectedVersion === undefined || body.expectedVersion === null) {
+    throw new ApiError(409, 'VERSION_REQUIRED', 'expectedVersion is required');
+  }
+  if (typeof body.expectedVersion !== 'number' || !Number.isInteger(body.expectedVersion) || body.expectedVersion < 1) {
+    throw validation('expectedVersion must be an integer >= 1');
+  }
+  const expectedVersion = body.expectedVersion;
+  if (typeof body.proposedResolution !== 'string' || FORBIDDEN_RESOLUTIONS.has(body.proposedResolution)) {
+    throw new ApiError(422, 'RESOLUTION_FORBIDDEN', 'proposedResolution is not allowed');
+  }
+  if (!SPEC_SET.has(body.proposedResolution)) {
+    throw validation('proposedResolution is not a specs/07 resolution');
+  }
+  const proposedResolution = body.proposedResolution as SpecResolution;
+  const evidenceIds = parseStringArray(body.evidenceIds, 'evidenceIds');
+  assertNoEvidenceRefs(evidenceIds);
+
+  const existing = await loadCase(db, actor.schoolId, exceptionId);
+  if (!existing) throw new ApiError(404, 'NOT_FOUND', 'Exception not found');
+  if (String(existing.state) === 'resolved') {
+    throw new ApiError(409, 'ALREADY_RESOLVED', 'Exception is already resolved');
+  }
+  if (Number(existing.version) !== expectedVersion) {
+    throw new ApiError(409, 'STALE_VERSION', `expectedVersion ${expectedVersion} does not match version ${existing.version}`);
+  }
+  const type = String(existing.exception_type);
+  if (type !== 'custody_restriction' && type !== 'staff_disagreement') {
+    throw new ApiError(409, 'SECONDARY_REVIEW_NOT_APPLICABLE', 'Secondary review does not apply to this exception type');
+  }
+
+  const createdAt = new Date().toISOString();
+  const proposalId = randomUUID();
+  const auditId = randomUUID();
+  const nextVersion = expectedVersion + 1;
+  const beforeStatus = String(existing.state);
+  const sessionId = sessionIdOrNull(existing.session_id);
+  let supersedesProposalId: string | null = null;
+  let revision = 1;
+  let evidenceRevision = '';
+  let digest = '';
+
+  await db.transaction(async () => {
+    const prior = await currentProposal(db, actor.schoolId, exceptionId);
+    supersedesProposalId = prior ? String(prior.id) : null;
+    const max = await db.get<{ m: number | null }>(
+      `SELECT MAX(revision) AS m FROM exception_resolution_proposal WHERE exception_id = ? AND school_id = ?`,
+      [exceptionId, actor.schoolId],
+    );
+    revision = Number(max?.m ?? 0) + 1;
+    evidenceRevision = serverEvidenceRevision(revision, evidenceIds);
+    digest = proposalDigestFor(exceptionId, {
+      id: proposalId,
+      proposer_user_id: actor.actorId,
+      proposed_resolution: proposedResolution,
+      revision,
+      evidence_revision: evidenceRevision,
+    });
+    await db.run(
+      `UPDATE exception_resolution_proposal SET superseded_at = ?
+       WHERE exception_id = ? AND school_id = ? AND superseded_at IS NULL`,
+      [createdAt, exceptionId, actor.schoolId],
+    );
+    await db.run(
+      `UPDATE exception_secondary_approval SET valid = 0, invalidated_at = ?
+       WHERE exception_id = ? AND school_id = ? AND valid = 1`,
+      [createdAt, exceptionId, actor.schoolId],
+    );
+    await db.run(
+      `INSERT INTO exception_resolution_proposal
+        (id, tenant_id, school_id, exception_id, proposer_user_id, proposed_resolution, evidence_ids_json,
+         revision, evidence_revision, proposal_digest, created_at, audit_id)
+       VALUES (?, ?, ?, ?, ?, ?, '[]', ?, ?, ?, ?, ?)`,
+      [
+        proposalId,
+        actor.tenantId,
+        actor.schoolId,
+        exceptionId,
+        actor.actorId,
+        proposedResolution,
+        revision,
+        evidenceRevision,
+        digest,
+        createdAt,
+        auditId,
+      ],
+    );
+    await db.run(
+      `UPDATE exception_case SET version = ?
+       WHERE id = ? AND school_id = ? AND version = ? AND state <> 'resolved'`,
+      [nextVersion, exceptionId, actor.schoolId, expectedVersion],
+    );
+    const updated = await db.get<{ version: number; state: string }>(
+      `SELECT version, state FROM exception_case WHERE id = ? AND school_id = ?`,
+      [exceptionId, actor.schoolId],
+    );
+    if (!updated || Number(updated.version) !== nextVersion || String(updated.state) !== beforeStatus) {
+      throw new ApiError(409, 'STALE_VERSION', 'Exception version changed before proposal');
+    }
+    await db.run(
+      `INSERT INTO audit_event
+        (id, tenant_id, school_id, actor_id, action, entity_type, entity_id, reason,
+         state_version, outcome, before_state, after_state, session_id, recorded_at)
+       VALUES (?, ?, ?, ?, 'exception_resolution_proposal', 'exception_case', ?, ?, ?, 'success', ?, ?, ?, ?)`,
+      [
+        auditId,
+        actor.tenantId,
+        actor.schoolId,
+        actor.actorId,
+        exceptionId,
+        `${proposedResolution} ${evidenceRevision}`,
+        nextVersion,
+        beforeStatus,
+        beforeStatus,
+        sessionId,
+        createdAt,
+      ],
+    );
+  });
+
+  return {
+    proposal: {
+      proposalId,
+      exceptionId,
+      proposerUserId: actor.actorId,
+      proposedResolution,
+      revision,
+      evidenceRevision,
+      proposalDigest: digest,
+      supersedesProposalId,
+      createdAt,
+      authorizesResolution: false,
+    },
+    audit: {
+      auditId,
+      actorId: actor.actorId,
+      occurredAt: createdAt,
+      action: 'exception_resolution_proposal',
+      entityType: 'exception_case',
+      entityId: exceptionId,
+      reason: proposedResolution,
+      outcome: 'success',
+      beforeState: beforeStatus,
+      afterState: beforeStatus,
+    },
+  };
+}
+
 export async function approveExceptionSecondary(
   db: DbClient,
   actor: ActorContext,
@@ -1196,6 +1466,8 @@ export async function approveExceptionSecondary(
     reviewerUserId: string;
     reviewerRole: 'exception_operator' | 'school_admin';
     proposerUserId: string;
+    proposalId: string;
+    proposalRevision: number;
     proposedResolution: SpecResolution;
     evidenceRevision: string;
     proposalDigest: string;
@@ -1217,6 +1489,17 @@ export async function approveExceptionSecondary(
       throw new ApiError(422, 'BREAK_GLASS_FORBIDDEN', 'break-glass is not accepted');
     }
   }
+  // P2-042d B1: the approver approves a stored proposal by id. The approver must not author
+  // or edit the proposal, and a client-supplied evidence revision is never trusted.
+  for (const key of SERVER_OWNED_PROPOSAL_FIELDS) {
+    if (key in body) {
+      throw new ApiError(
+        422,
+        key === 'evidenceRevision' ? 'EVIDENCE_REVISION_SERVER_OWNED' : 'PROPOSAL_SERVER_OWNED',
+        `${key} is server-owned; approve a stored proposal by proposalId`,
+      );
+    }
+  }
   rejectUnknownKeys(body, SECONDARY_KEYS);
   if (body.expectedVersion === undefined || body.expectedVersion === null) {
     throw new ApiError(409, 'VERSION_REQUIRED', 'expectedVersion is required');
@@ -1225,17 +1508,10 @@ export async function approveExceptionSecondary(
     throw validation('expectedVersion must be an integer >= 1');
   }
   const expectedVersion = body.expectedVersion;
-  if (typeof body.proposedResolution !== 'string' || FORBIDDEN_RESOLUTIONS.has(body.proposedResolution)) {
-    throw new ApiError(422, 'RESOLUTION_FORBIDDEN', 'proposedResolution is not allowed');
+  if (typeof body.proposalId !== 'string' || !isUuid(body.proposalId)) {
+    throw validation('proposalId (uuid) is required');
   }
-  if (!SPEC_SET.has(body.proposedResolution)) {
-    throw validation('proposedResolution is not a specs/07 resolution');
-  }
-  const proposedResolution = body.proposedResolution as SpecResolution;
-  if (typeof body.evidenceRevision !== 'string' || !body.evidenceRevision.trim()) {
-    throw validation('evidenceRevision is required');
-  }
-  const evidenceRevision = body.evidenceRevision.trim();
+  const proposalId = body.proposalId;
   const evidenceIds = parseStringArray(body.evidenceIds, 'evidenceIds');
   assertNoEvidenceRefs(evidenceIds);
 
@@ -1251,27 +1527,45 @@ export async function approveExceptionSecondary(
   if (type !== 'custody_restriction' && type !== 'staff_disagreement') {
     throw new ApiError(409, 'SECONDARY_REVIEW_NOT_APPLICABLE', 'Secondary approval does not apply to this exception type');
   }
-  const proposerUserId =
-    existing.owner_user_id != null
-      ? String(existing.owner_user_id)
-      : existing.actor_id != null
-        ? String(existing.actor_id)
-        : '';
-  const eligible = await eligibleReviewerIds(db, actor);
-  const others = eligible.filter((id) => id !== proposerUserId);
-  if (actor.actorId === proposerUserId) {
-    if (others.length === 0) {
-      throw new ApiError(409, 'NO_ELIGIBLE_REVIEWER', 'No other eligible reviewer currently holds exception_operator or school_admin');
-    }
-    throw new ApiError(403, 'SELF_APPROVAL_FORBIDDEN', 'The proposer cannot approve their own resolution');
+  const proposal = await db.get<ProposalRow>(
+    `SELECT id, exception_id, proposer_user_id, proposed_resolution, evidence_ids_json, revision,
+            evidence_revision, proposal_digest, created_at, superseded_at
+     FROM exception_resolution_proposal WHERE id = ? AND exception_id = ? AND school_id = ?`,
+    [proposalId, exceptionId, actor.schoolId],
+  );
+  if (!proposal) throw new ApiError(404, 'PROPOSAL_NOT_FOUND', 'No stored proposal with this id on this exception');
+  if (proposal.superseded_at != null) {
+    throw new ApiError(409, 'PROPOSAL_SUPERSEDED', 'This proposal was superseded by a newer revision');
   }
+  if (proposalDigestFor(exceptionId, proposal) !== String(proposal.proposal_digest)) {
+    throw new ApiError(409, 'SECONDARY_APPROVAL_INVALID', 'Stored proposal digest does not match its contents');
+  }
+  const proposerUserId = String(proposal.proposer_user_id);
+  // Separation (obs a) and ordering (obs c): a conflicted caller gets 403 before any 409.
+  const conflicted = separationIds(existing, proposal);
+  if (conflicted.has(actor.actorId)) {
+    const why =
+      actor.actorId === proposerUserId
+        ? 'the proposer'
+        : existing.actor_id != null && actor.actorId === String(existing.actor_id)
+          ? 'the case creator'
+          : 'the case owner';
+    throw new ApiError(403, 'SELF_APPROVAL_FORBIDDEN', `The approver cannot be ${why}`);
+  }
+  const eligible = await eligibleReviewerIds(db, actor);
   if (!eligible.includes(actor.actorId)) {
     throw new ApiError(403, 'ROLE_DENIED', 'Reviewer must currently hold exception_operator or school_admin');
+  }
+  if (eligible.filter((id) => !conflicted.has(id)).length === 0) {
+    throw new ApiError(409, 'NO_ELIGIBLE_REVIEWER', 'No independent reviewer currently holds exception_operator or school_admin');
   }
   const reviewerRole: 'exception_operator' | 'school_admin' = actor.roles.includes('exception_operator')
     ? 'exception_operator'
     : 'school_admin';
-  const digest = proposalDigest(proposedResolution, evidenceRevision);
+  const proposedResolution = String(proposal.proposed_resolution) as SpecResolution;
+  const evidenceRevision = String(proposal.evidence_revision);
+  const digest = String(proposal.proposal_digest);
+  const proposalRevision = Number(proposal.revision);
   const nextVersion = expectedVersion + 1;
   const approvedAt = new Date().toISOString();
   const auditId = randomUUID();
@@ -1281,16 +1575,21 @@ export async function approveExceptionSecondary(
   const restrictionBefore = existing.restriction_detail == null ? null : String(existing.restriction_detail);
 
   await db.transaction(async () => {
+    const still = await currentProposal(db, actor.schoolId, exceptionId);
+    if (!still || String(still.id) !== proposalId || Number(still.revision) !== proposalRevision) {
+      throw new ApiError(409, 'PROPOSAL_SUPERSEDED', 'This proposal was superseded by a newer revision');
+    }
     await db.run(
       `UPDATE exception_secondary_approval SET valid = 0, invalidated_at = ?
-       WHERE exception_id = ? AND school_id = ? AND proposal_digest <> ? AND valid = 1`,
-      [approvedAt, exceptionId, actor.schoolId, digest],
+       WHERE exception_id = ? AND school_id = ? AND valid = 1 AND (proposal_id IS NULL OR proposal_id <> ?)`,
+      [approvedAt, exceptionId, actor.schoolId, proposalId],
     );
     await db.run(
       `INSERT INTO exception_secondary_approval
         (id, tenant_id, school_id, exception_id, reviewer_user_id, reviewer_role, proposer_user_id,
-         proposed_resolution, evidence_revision, proposal_digest, valid, approved_at, audit_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+         proposed_resolution, evidence_revision, proposal_digest, valid, approved_at, audit_id,
+         proposal_id, proposal_revision)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)`,
       [
         approvalId,
         actor.tenantId,
@@ -1304,6 +1603,8 @@ export async function approveExceptionSecondary(
         digest,
         approvedAt,
         auditId,
+        proposalId,
+        proposalRevision,
       ],
     );
     await db.run(
@@ -1380,6 +1681,8 @@ export async function approveExceptionSecondary(
       reviewerUserId: actor.actorId,
       reviewerRole,
       proposerUserId,
+      proposalId,
+      proposalRevision,
       proposedResolution,
       evidenceRevision,
       proposalDigest: digest,

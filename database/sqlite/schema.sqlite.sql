@@ -357,10 +357,31 @@ CREATE TABLE IF NOT EXISTS exception_secondary_approval (
   valid               INTEGER NOT NULL DEFAULT 1,
   approved_at         TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
   invalidated_at      TEXT,
-  audit_id            TEXT
+  audit_id            TEXT,
+  proposal_id         TEXT,
+  proposal_revision   INTEGER
 );
 CREATE INDEX IF NOT EXISTS exception_secondary_approval_case
   ON exception_secondary_approval (exception_id, approved_at);
+
+-- P2-042d B1: server-stored resolution proposal (parity with migration 0014).
+CREATE TABLE IF NOT EXISTS exception_resolution_proposal (
+  id                  TEXT PRIMARY KEY,
+  tenant_id           TEXT NOT NULL REFERENCES tenant(id),
+  school_id           TEXT NOT NULL REFERENCES school(id),
+  exception_id        TEXT NOT NULL REFERENCES exception_case(id),
+  proposer_user_id    TEXT NOT NULL,
+  proposed_resolution TEXT NOT NULL,
+  evidence_ids_json   TEXT NOT NULL DEFAULT '[]',
+  revision            INTEGER NOT NULL,
+  evidence_revision   TEXT NOT NULL,
+  proposal_digest     TEXT NOT NULL,
+  created_at          TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  superseded_at       TEXT,
+  audit_id            TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS exception_resolution_proposal_revision
+  ON exception_resolution_proposal (exception_id, revision);
 
 -- P2-042 C3 visit disassociation (visit resolve unknown:true). Not an exception resolution.
 CREATE TABLE IF NOT EXISTS visit_disassociation (
