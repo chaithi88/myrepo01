@@ -1,0 +1,67 @@
+# 2026-10-09T15:33:21-0500 HEAD=f19e4a7d3cb33b72720b0c6680a3ffd7e9bb7e51 driver=pg
+# cmd: pgfile X-visit-resolve-atomicity-p2-042f node --import tsx --test --test-reporter=spec services/cloud-api/test/visit-resolve-atomicity-p2-042f.test.ts
+▶ P2-042f (sqljs)
+  ▶ 1. rejected visit resolve changes nothing (Security P2-045s obs e)
+    ✔ P2-045s "rebind bypass": queued disassociated visit, correct version + selectedVehicleId → 409 INVALID_TRANSITION, nothing changes, batching stays blocked, no signal (52.03562ms)
+    ✔ P2-045s "re-bind attempt": stale expectedVersion + selectedVehicleId → 409 VERSION_CONFLICT, nothing changes (14.414394ms)
+    ✔ stale version on a needs_resolution visit with selectedVehicleId leaves vehicle/family unset (11.425247ms)
+    ✔ a forced failure inside the resolve transaction rolls back the vehicle re-link and version bump (9.632281ms)
+    ✔ a valid resolve with selectedVehicleId still links vehicle/family and bumps the version once (6.754036ms)
+  ✔ 1. rejected visit resolve changes nothing (Security P2-045s obs e) (95.372714ms)
+  ▶ 2. VISIT_DISASSOCIATED keyed on the disassociation record
+    ✔ a disassociated visit stays blocked even if vehicle/family are repopulated (11.671524ms)
+    ✔ a queued visit with no vehicle/family and no disassociation record is not misclassified (8.144888ms)
+  ✔ 2. VISIT_DISASSOCIATED keyed on the disassociation record (20.171626ms)
+  ▶ 3. B1 gate inside the resolve write transaction
+    ✔ the gate reads and the resolve writes run inside one transaction (22.687634ms)
+    ✔ an approval invalidation racing the resolve cannot land between gate check and write (16.496439ms)
+    ✔ after invalidation, resolve is rejected with SECONDARY_APPROVAL_STALE and nothing changes (15.448147ms)
+    ✔ a forced failure after the gate passes rolls back the gate-protected resolve entirely (19.030937ms)
+  ✔ 3. B1 gate inside the resolve write transaction (77.770238ms)
+  ▶ 4. visit already in a batch → 409 VISIT_ALREADY_BATCHED
+    ✔ second batch for the same visit, Security sequence (visit placed in a batch while queued), and duplicate ids (10.897181ms)
+  ✔ 4. visit already in a batch → 409 VISIT_ALREADY_BATCHED (11.095788ms)
+  ▶ 5. shared connection: other call chains do not see, join, or roll back with an open tx
+    ✔ outside reads/writes/transactions wait for the open transaction and are independent of its rollback (3.494146ms)
+    ✔ concurrent API requests during an open transaction complete correctly afterwards (6.589578ms)
+  ✔ 5. shared connection: other call chains do not see, join, or roll back with an open tx (10.365198ms)
+✔ P2-042f (sqljs) (392.609154ms)
+▶ P2-042f (pglite)
+  ▶ 1. rejected visit resolve changes nothing (Security P2-045s obs e)
+    ✔ P2-045s "rebind bypass": queued disassociated visit, correct version + selectedVehicleId → 409 INVALID_TRANSITION, nothing changes, batching stays blocked, no signal (97.212329ms)
+    ✔ P2-045s "re-bind attempt": stale expectedVersion + selectedVehicleId → 409 VERSION_CONFLICT, nothing changes (52.040919ms)
+    ✔ stale version on a needs_resolution visit with selectedVehicleId leaves vehicle/family unset (32.859952ms)
+    ✔ a forced failure inside the resolve transaction rolls back the vehicle re-link and version bump (43.542316ms)
+    ✔ a valid resolve with selectedVehicleId still links vehicle/family and bumps the version once (32.142815ms)
+  ✔ 1. rejected visit resolve changes nothing (Security P2-045s obs e) (258.816879ms)
+  ▶ 2. VISIT_DISASSOCIATED keyed on the disassociation record
+    ✔ a disassociated visit stays blocked even if vehicle/family are repopulated (51.933049ms)
+    ✔ a queued visit with no vehicle/family and no disassociation record is not misclassified (35.456214ms)
+  ✔ 2. VISIT_DISASSOCIATED keyed on the disassociation record (87.738685ms)
+  ▶ 3. B1 gate inside the resolve write transaction
+    ✔ the gate reads and the resolve writes run inside one transaction (91.764272ms)
+    ✔ an approval invalidation racing the resolve cannot land between gate check and write (101.444729ms)
+    ✔ after invalidation, resolve is rejected with SECONDARY_APPROVAL_STALE and nothing changes (93.443072ms)
+    ✔ a forced failure after the gate passes rolls back the gate-protected resolve entirely (147.829911ms)
+  ✔ 3. B1 gate inside the resolve write transaction (435.028074ms)
+  ▶ 4. visit already in a batch → 409 VISIT_ALREADY_BATCHED
+    ✔ second batch for the same visit, Security sequence (visit placed in a batch while queued), and duplicate ids (71.773004ms)
+  ✔ 4. visit already in a batch → 409 VISIT_ALREADY_BATCHED (72.024355ms)
+  ▶ 5. shared connection: other call chains do not see, join, or roll back with an open tx
+    ✔ outside reads/writes/transactions wait for the open transaction and are independent of its rollback (20.129422ms)
+    ✔ concurrent API requests during an open transaction complete correctly afterwards (42.185865ms)
+  ✔ 5. shared connection: other call chains do not see, join, or roll back with an open tx (62.784825ms)
+✔ P2-042f (pglite) (3754.691628ms)
+▶ P2-042f item 5 (pg adapter, fake pool)
+  ✔ outside queries use the pool, concurrent transactions get their own client, nested joins (1.019831ms)
+  ✔ error type sanity (0.14352ms)
+✔ P2-042f item 5 (pg adapter, fake pool) (1.305703ms)
+ℹ tests 30
+ℹ suites 13
+ℹ pass 30
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4812.662771
+[P2-054 PG-FILE verify] {"task":"P2-054","mode":"per-file","label":"X-visit-resolve-atomicity-p2-042f","database":"rg_qa_p2054f_23a60ea012c54095","usedByTestFile":false,"inet_server_port":55449,"current_database":"rg_qa_p2054f_23a60ea012c54095","tenants":0,"users":0,"sessions":0,"audits":0,"at":"2026-10-09T20:33:27.618Z"}

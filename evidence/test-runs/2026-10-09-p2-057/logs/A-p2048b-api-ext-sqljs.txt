@@ -1,0 +1,74 @@
+# 2026-10-09T15:22:49-0500 HEAD=f19e4a7d3cb33b72720b0c6680a3ffd7e9bb7e51 driver=sqljs
+# cmd: env CLOUD_DB_DRIVER=sqljs node --import tsx --test --test-reporter=spec tests/acceptance/p2-054/p2048b-api.test.ts
+▶ 0 identities
+  ✔ QA identities resolve with intended roles; userOakRcc unchanged (rcc_operator+pickup_staff) (43.458153ms)
+✔ 0 identities (337.063397ms)
+▶ A VISIT_DISASSOCIATED at handoff / reserve-release / commit-consumption (RG016 P2-048a §1)
+  ✔ A1 handoff: disassociated visit -> 409 VISIT_DISASSOCIATED; everything unchanged; retry same key still 409 (69.837902ms)
+  ✔ A1-control handoff on a re-resolved (never disassociated) visit with the same fixture -> 200 release_authorized (45.765809ms)
+  ✔ A2 reserve-release on a disassociated visit -> 409; no reservation; grant/audit/outbox unchanged (69.803663ms)
+  ✔ A3 reserve -> disassociate -> commit-consumption -> 409; reservation, grant, version, audit, outbox unchanged (72.022179ms)
+  ✔ A3-control reserve -> commit on a clean visit -> 200 consumed (proves the 409s are the disassociation rule) (50.96781ms)
+  ✔ A4 observation: reserve with visitId null for a student whose visit is disassociated (contract keys on the visit) (65.801356ms)
+  ✔ A5 no re-link: every disassociated visit keeps vehicle/family null; a rejected re-associate resolve changes nothing (15.020971ms)
+  ✔ A6 no signal command for any session used by the rejection cases (0.857753ms)
+✔ A VISIT_DISASSOCIATED at handoff / reserve-release / commit-consumption (RG016 P2-048a §1) (390.954195ms)
+▶ B POST /exceptions/{id}/owner (RG016 P2-048a §2; OpenAPI assignExceptionOwner)
+  ✔ B1 roles: rcc_operator, pickup_staff, guardian, userOakRcc (rcc+pickup), Pine-only operator via Oak header -> 403 ROLE_DENIED; no write (15.42957ms)
+  ✔ B2 cross-school / unknown case -> 404 NOT_FOUND (10.245796ms)
+  ✔ B3 ineligible owner -> 422 OWNER_NOT_ELIGIBLE (guardian, deactivated, other-school, no membership, unknown user) (17.200704ms)
+  ✔ B4 version: omitted/null -> 409 VERSION_REQUIRED; mismatch -> 409 STALE_VERSION; non-integer/0 -> 422 VALIDATION (12.700002ms)
+  ✔ B5 reason: missing / empty / blank / non-string -> 422 REASON_REQUIRED; malformed fields -> 422 VALIDATION; bay -> 400; no key -> 400 (22.535121ms)
+  ✔ B6 school_admin assigns first owner: 200; response/audit/event per contract; version bumped; status unchanged (60.007002ms)
+  ✔ B7 idempotency: same key + same body -> same response, no second audit/event/version; same key + different body -> 409 IDEMPOTENCY_CONFLICT (11.115757ms)
+  ✔ B8 exception_operator reassigns A -> B: 200; previous=A; audit before=A after=B; event actorRole exception_operator (14.135398ms)
+  ✔ B9 eligible staff owners beyond exception_operator (pickup_staff) accepted; observations for open questions (26.924489ms)
+✔ B POST /exceptions/{id}/owner (RG016 P2-048a §2; OpenAPI assignExceptionOwner) (218.71477ms)
+▶ B-close ownerless case: assign owner, then A2 close succeeds (RG016 A2 "named owner" + P2-048a)
+  ✔ unowned open case blocks close (ACKNOWLEDGEMENT_INCOMPLETE); after assignment close -> 200; case stays open and owned (42.684228ms)
+✔ B-close ownerless case: assign owner, then A2 close succeeds (RG016 A2 "named owner" + P2-048a) (42.891862ms)
+▶ C ownership grants no self-approval (RG016 B1 separation + P2-048a §2)
+  ✔ C1 current owner (assigned via the new route) approving -> 403 SELF_APPROVAL_FORBIDDEN; no approval row (5.995349ms)
+  ✔ C2 owner + proposer: reassign owner to the proposer -> proposer approving -> 403 SELF_APPROVAL_FORBIDDEN (15.009764ms)
+  ✔ C3 owner who proposes a new proposal then approves it -> 403 SELF_APPROVAL_FORBIDDEN (29.828987ms)
+  ✔ C4 approver later becomes owner -> reviewerStillEligible false (approval stops counting) (33.044141ms)
+  ✔ C5 pickup_staff owner gains no review/propose role -> 403 on approve and propose (17.74532ms)
+✔ C ownership grants no self-approval (RG016 B1 separation + P2-048a §2) (155.897005ms)
+▶ P2-057 setup
+  ✔ insert P2-057 identities (58.402315ms)
+✔ P2-057 setup (58.653239ms)
+▶ P2-057 a: GET eligible-owners <-> POST owner parity (both directions)
+  ✔ a0 read is school_admin/exception_operator only; cross-school 404; writes nothing (18.230552ms)
+  ✔ a1 every listed user is assignable (200), and the list matches the schema and the expected population (340.672948ms)
+  ✔ a2 every non-listed candidate is refused 422 OWNER_NOT_ELIGIBLE, and anyone the route accepts is listed (36.034652ms)
+  ✔ a3 list follows a membership change (deactivate) and the route agrees (21.601067ms)
+✔ P2-057 a: GET eligible-owners <-> POST owner parity (both directions) (445.763584ms)
+▶ P2-057 b: past owner cannot approve (Security NEW-1)
+  ✔ b1 Security repro: owner X self-reassigns to Y after the proposal, then X approves -> 403 SELF_APPROVAL_FORBIDDEN; nothing written (20.990544ms)
+  ✔ b2 X handed ownership and got it back then away again: still refused; review read shows no valid approval (28.527647ms)
+  ✔ b3 approver becomes owner later and ownership moves away: approval no longer counts (reviewerStillEligible false) (40.361517ms)
+  ✔ b4 control (P2-048d rule): owner only BEFORE the current proposal may approve -> 201 (9.170898ms)
+✔ P2-057 b: past owner cannot approve (Security NEW-1) (150.770893ms)
+▶ P2-057 c: GET /v1/dismissals gated to LIVE_SESSION_READ_ROLES
+  ✔ c1 guardian, device_adapter (and seeded guardian Avery) -> 403 ROLE_DENIED, no rows; staff -> 200 (53.435872ms)
+✔ P2-057 c: GET /v1/dismissals gated to LIVE_SESSION_READ_ROLES (53.653055ms)
+▶ P2-057 d: hold/retain with custody-text keys -> 422 RESTRICTION_DETAIL_FORBIDDEN, nothing changes
+  ✔ d1 hold: each of the five keys refused; row, audit, outbox, idempotency unchanged (64.652543ms)
+  ✔ d2 retain: each of the five keys refused; nothing changes (49.720363ms)
+✔ P2-057 d: hold/retain with custody-text keys -> 422 RESTRICTION_DETAIL_FORBIDDEN, nothing changes (114.673977ms)
+▶ P2-057 e: hold/retain detail on GET /dismissals, snapshot and live SSE (DismissalRow)
+  ✔ e1 held + retained rows carry the action detail on all three surfaces; SSE event observed live; other rows carry none (3073.96437ms)
+  ✔ e2 classroom-scoped read (classroom_staff) still sees detail only for rows in scope; no extra fields (30.785407ms)
+✔ P2-057 e: hold/retain detail on GET /dismissals, snapshot and live SSE (DismissalRow) (3105.171037ms)
+▶ P2-057 f: retain (and hold) with invalid responsible staff -> 422 RESPONSIBLE_STAFF_INVALID, nothing changes
+  ✔ f1 retain: unknown, guardian, deactivated membership, deactivated app_user, other-school, no-membership, device_adapter (80.265105ms)
+  ✔ f2 observation: responsible staff whose app_user is deactivated (membership still active) (43.279168ms)
+✔ P2-057 f: retain (and hold) with invalid responsible staff -> 422 RESPONSIBLE_STAFF_INVALID, nothing changes (123.862038ms)
+ℹ tests 40
+ℹ suites 12
+ℹ pass 40
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5941.421079

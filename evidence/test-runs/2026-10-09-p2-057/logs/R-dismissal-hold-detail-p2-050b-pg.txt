@@ -1,0 +1,40 @@
+# 2026-10-09T15:26:01-0500 HEAD=f19e4a7d3cb33b72720b0c6680a3ffd7e9bb7e51 driver=pg
+# cmd: pgfile R-dismissal-hold-detail-p2-050b node --import tsx --test --test-reporter=spec services/cloud-api/test/dismissal-hold-detail-p2-050b.test.ts
+▶ P2-050b dismissal hold/retain detail (sqljs)
+  ✔ hold persists disposition/reason/responsibleStaffId in the state change and serves them on list, snapshot and SSE (169.321057ms)
+  ✔ hold without reason or staff serves disposition held with null reason and responsibleStaffId (118.838581ms)
+  ✔ retain persists reason/safeDisposition/responsibleStaffId in the state change and serves them on all three surfaces (117.090402ms)
+  ✔ hold then retain serves the retain detail; held staff column is kept (124.057924ms)
+  ✔ old held/retained rows without stored detail serve the fields absent and are not backfilled from audit text (222.358059ms)
+  ✔ non-held rows carry none of the four fields (332.9206ms)
+  ✔ retain with an active non-staff member → 422 RESPONSIBLE_STAFF_INVALID and writes nothing (10.466499ms)
+  ✔ retain with an inactive or other-school member → 422 RESPONSIBLE_STAFF_INVALID and writes nothing (8.263492ms)
+  ✔ reason validation unchanged: retain still requires reason/safeDisposition/staff; hold reason stays optional (14.096374ms)
+  ✔ a rejected hold (stale version) writes no detail (6.256492ms)
+✔ P2-050b dismissal hold/retain detail (sqljs) (1270.696973ms)
+▶ P2-050b dismissal hold/retain detail (pglite)
+  ✔ hold persists disposition/reason/responsibleStaffId in the state change and serves them on list, snapshot and SSE (179.566143ms)
+  ✔ hold without reason or staff serves disposition held with null reason and responsibleStaffId (157.727288ms)
+  ✔ retain persists reason/safeDisposition/responsibleStaffId in the state change and serves them on all three surfaces (160.786196ms)
+  ✔ hold then retain serves the retain detail; held staff column is kept (162.407113ms)
+  ✔ old held/retained rows without stored detail serve the fields absent and are not backfilled from audit text (288.451351ms)
+  ✔ non-held rows carry none of the four fields (410.474005ms)
+  ✔ retain with an active non-staff member → 422 RESPONSIBLE_STAFF_INVALID and writes nothing (50.65755ms)
+  ✔ retain with an inactive or other-school member → 422 RESPONSIBLE_STAFF_INVALID and writes nothing (31.397229ms)
+  ✔ reason validation unchanged: retain still requires reason/safeDisposition/staff; hold reason stays optional (39.36034ms)
+  ✔ a rejected hold (stale version) writes no detail (17.992228ms)
+✔ P2-050b dismissal hold/retain detail (pglite) (4129.94158ms)
+▶ P2-050b migration 0015 is additive
+  ✔ has only nullable ADD COLUMN IF NOT EXISTS on student_dismissal; no drops, rewrites or NOT NULL (0.869344ms)
+  ✔ PGlite: applies twice onto a pre-0015 database; rows unchanged, new columns NULL (2139.295348ms)
+  ✔ sql.js: a pre-0015 SQLite file gains the columns via the additive-columns path, twice, rows unchanged (37.092256ms)
+✔ P2-050b migration 0015 is additive (2177.752398ms)
+ℹ tests 23
+ℹ suites 3
+ℹ pass 23
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8298.977007
+[P2-054 PG-FILE verify] {"task":"P2-054","mode":"per-file","label":"R-dismissal-hold-detail-p2-050b","database":"rg_qa_p2054f_d57324d79d7e49fe","usedByTestFile":false,"inet_server_port":55449,"current_database":"rg_qa_p2054f_d57324d79d7e49fe","tenants":0,"users":0,"sessions":0,"audits":0,"at":"2026-10-09T20:26:11.180Z"}

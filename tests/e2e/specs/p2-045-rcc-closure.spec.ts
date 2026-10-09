@@ -25,7 +25,7 @@ const RCC = {
   reviewer: process.env.E2E_P2045_RCC_REVIEWER ?? 'http://127.0.0.1:5202',
   oakrcc: process.env.E2E_P2045_RCC_OAKRCC ?? 'http://127.0.0.1:5203',
 };
-const SHOTS = path.resolve(__dirname, '../../../evidence/test-runs/2026-10-09-p2-045/screenshots');
+const SHOTS = process.env.E2E_SHOTS_DIR ?? path.resolve(__dirname, '../../../evidence/test-runs/2026-10-09-p2-045/screenshots'); // P2-057: overridable
 
 const SCHOOL = '22222222-2222-4222-8222-222222222201';
 const SESSION = 'bbbb2222-2222-4222-8222-222222222201';
