@@ -31,6 +31,8 @@ jobs:
 
   # RG-004 / W1-019: real Postgres via GHA services (independent of agent box Docker/apt).
   # Does not replace lint-test. Skips harmlessly if workflow never runs remotely (D02: no origin).
+  # P2-051b: migrate via infra/scripts/postgres-migrate-tcp.sh → migrate.mjs (schema.sql + 0002+),
+  # not the old hard-coded psql 0001/0002 loop.
   postgres-integration:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -49,6 +51,8 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
+      # Explicit URLs force migrate.mjs onto the GHA service DBs (not embedded defaults).
+      # Both must be set: with only one URL, migrate.mjs targets that DB alone.
       CLOUD_DATABASE_URL: postgresql://rideguard:rideguard@localhost:5432/rideguard_cloud
       EDGE_DATABASE_URL: postgresql://rideguard:rideguard@localhost:5432/rideguard_edge
       PGPASSWORD: rideguard
@@ -61,29 +65,27 @@ jobs:
             psql -h localhost -U rideguard -d rideguard_cloud -v ON_ERROR_STOP=1 \
               -c "CREATE DATABASE rideguard_edge OWNER rideguard"
           fi
-      - name: Apply Backend migrations (cloud + edge)
+      - name: Setup Node for tcp-postgres migrate
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Apply Backend migrations (cloud + edge via wrapper)
         run: |
           set -euo pipefail
-          for url in "$CLOUD_DATABASE_URL" "$EDGE_DATABASE_URL"; do
-            echo "==> migrate $url"
-            (
-              cd database
-              psql "$url" -v ON_ERROR_STOP=1 -f migrations/0001_m0_core.sql
-              psql "$url" -v ON_ERROR_STOP=1 -f migrations/0002_w1_006_observation_metadata.sql
-            )
-          done
+          # Additive only: wrapper refuses --reset/--force; migrate.mjs applies
+          # database/schema.sql then every database/migrations/NNNN_*.sql from 0002+.
+          (cd infra/tcp-postgres && npm ci --no-fund --no-audit)
+          ./infra/scripts/postgres-migrate-tcp.sh
       - name: Verify table presence
         run: |
           set -euo pipefail
           for url in "$CLOUD_DATABASE_URL" "$EDGE_DATABASE_URL"; do
             count=$(psql "$url" -tAc "SELECT count(*) FROM information_schema.tables WHERE table_schema='public'")
             echo "$url public_tables=$count"
-            test "$count" -ge 30
+            # Fresh migrate yields 47 public tables (P2-051 evidence). Keep >= 47 so
+            # additive migrations cannot silently regress to the old 0001/0002 set.
+            test "$count" -ge 47
           done
-      - name: Setup Node for optional PGlite cross-check
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
       - name: PGlite local verify (workspace path)
         run: |
           cd infra/pglite
