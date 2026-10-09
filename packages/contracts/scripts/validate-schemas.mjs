@@ -87,6 +87,8 @@ const fixtureMap = {
   'session-closed.event.json': 'session-closed.payload.schema.json',
   'session-reopened.event.json': 'session-reopened.payload.schema.json',
   'exception-secondary-approved.event.json': 'exception-secondary-approved.payload.schema.json',
+  // P2-048a: owner assign/reassign (Chandra-approved 2026-10-09).
+  'exception-owner-assigned.event.json': 'exception-owner-assigned.payload.schema.json',
 };
 
 if (!existsSync(fixturesDir)) {
@@ -201,6 +203,10 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     'secondary-approval-request.proposal-id.json': 'SecondaryApprovalRequest',
     'secondary-review.custody-approved.json': 'SecondaryReviewState',
     'secondary-review.no-proposal.json': 'SecondaryReviewState',
+    // P2-048a: owner assign/reassign response and request.
+    'exception-owner-assign.response.json': 'AssignExceptionOwnerResponse',
+    'exception-owner-assign.first-owner.response.json': 'AssignExceptionOwnerResponse',
+    'assign-owner-request.valid.json': 'AssignExceptionOwnerRequest',
   };
   const negative = {
     'exception-case.disassociation-resolves.invalid.json': 'ExceptionCase',
@@ -216,6 +222,12 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     'resolution-proposal-request.client-revision.invalid.json': 'ResolutionProposalRequest',
     'resolution-proposal-request.forbidden-resolution.invalid.json': 'ResolutionProposalRequest',
     'secondary-review.authorizes-resolution.invalid.json': 'SecondaryReviewState',
+    // P2-048a: ownership never grants release authority; the audit reason is required;
+    // a blank reason or an extra field in the request is rejected.
+    'exception-owner-assign.grants-release.invalid.json': 'AssignExceptionOwnerResponse',
+    'exception-owner-assign.no-reason.invalid.json': 'AssignExceptionOwnerResponse',
+    'assign-owner-request.blank-reason.invalid.json': 'AssignExceptionOwnerRequest',
+    'assign-owner-request.extra-field.invalid.json': 'AssignExceptionOwnerRequest',
   };
 
   for (const [file, name] of Object.entries(positive)) {
@@ -404,18 +416,123 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     checks.push('error codes placed on the routes and statuses Backend returns');
 
     const eventFiles = readdirSync(eventsDir);
-    if (eventFiles.some((f) => /proposal|assigned/.test(f))) throw new Error('no proposal or exception.assigned event schema');
-    if (Object.keys(doc.paths).some((p) => /assign|\/owner/.test(p))) throw new Error('no owner-assign route (pending decision)');
+    if (eventFiles.some((f) => /proposal/.test(f))) throw new Error('no proposal event schema');
+    // P2-048a supersedes the "no assign" freeze: only exception.owner_assigned and
+    // POST /exceptions/{exceptionId}/owner are allowed; no bare exception.assigned.
+    if (eventFiles.some((f) => /assigned/.test(f) && f !== 'exception-owner-assigned.payload.schema.json')) {
+      throw new Error('only exception.owner_assigned may be an assignment event');
+    }
+    if (Object.keys(doc.paths).some((p) => /assign|\/owner/.test(p) && p !== '/exceptions/{exceptionId}/owner')) {
+      throw new Error('only POST /exceptions/{exceptionId}/owner may assign an owner');
+    }
     if (Object.keys(doc.paths).some((p) => p.endsWith('/retain'))) throw new Error('retain route must stay absent');
     const env = loadJson(join(eventsDir, 'event-envelope.schema.json'));
     for (const k of ['schemaVersion', 'occurredAt', 'source', 'actorId', 'correlationId', 'sessionId']) {
       if (!env.required.includes(k)) throw new Error(`envelope schema changed: ${k} no longer required`);
     }
-    checks.push('no proposal/assigned event, no assign route, no retain route, envelope unchanged');
+    checks.push('no proposal event, only the P2-048a owner route/event, no retain route, envelope unchanged');
     console.log(`PASS P2-041d freezes: ${checks.join('; ')}`);
     passed += 1;
   } catch (err) {
     console.error(`FAIL P2-041d freezes: ${err.message}`);
+    failed += 1;
+  }
+}
+
+// P2-048a: Chandra-approved 2026-10-09 (local synthetic build only).
+// (1) VISIT_DISASSOCIATED on handoff, Enhanced reserve and Enhanced commit, not lock.
+// (2) Owner assign/reassign route, codes, response, and exception.owner_assigned event.
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const where = (op, status) => op?.responses?.[status]?.description ?? '';
+  try {
+    const checks = [];
+    const on = [
+      '/dismissals/{dismissalId}/handoff',
+      '/delegations/{delegationId}/reserve-release',
+      '/delegations/{delegationId}/commit-consumption',
+    ];
+    for (const path of on) {
+      const op = doc.paths[path]?.post;
+      if (!op) throw new Error(`missing POST ${path}`);
+      if (!where(op, '409').includes('VISIT_DISASSOCIATED')) throw new Error(`POST ${path} 409 lacks VISIT_DISASSOCIATED`);
+      if (!/state unchanged/.test(op.description ?? '')) throw new Error(`POST ${path} must say state unchanged`);
+      if (!/no restored authorization/.test(op.description ?? '')) throw new Error(`POST ${path} must say no restored authorization`);
+    }
+    if (!/reserve succeeded/.test(doc.paths[on[2]].post.description)) {
+      throw new Error('commit must document re-check after a successful reserve');
+    }
+    checks.push('VISIT_DISASSOCIATED 409 on handoff/reserve-release/commit-consumption, re-checked at commit');
+    for (const path of ['/batches/{batchId}/lock', '/dismissals/{dismissalId}/confirm-physical-handoff']) {
+      if (JSON.stringify(doc.paths[path]?.post?.responses ?? {}).includes('VISIT_DISASSOCIATED')) {
+        throw new Error(`POST ${path} must not document VISIT_DISASSOCIATED`);
+      }
+    }
+    checks.push('not on lock or confirm-physical-handoff');
+
+    const owner = doc.paths['/exceptions/{exceptionId}/owner']?.post;
+    if (!owner || owner.operationId !== 'assignExceptionOwner') throw new Error('missing POST /exceptions/{exceptionId}/owner (assignExceptionOwner)');
+    const params = JSON.stringify(owner.parameters ?? []);
+    for (const p of ['IdempotencyKey', 'SchoolIdHeader', 'ExceptionId']) {
+      if (!params.includes(p)) throw new Error(`owner route missing ${p} parameter`);
+    }
+    if (!owner.description.includes('only `school_admin` or `exception_operator`') || !owner.description.includes('`rcc_operator`')) {
+      throw new Error('owner route roles must be school_admin or exception_operator only');
+    }
+    const table = [
+      ['ROLE_DENIED', '403'],
+      ['NOT_FOUND', '404'],
+      ['VERSION_REQUIRED', '409'],
+      ['STALE_VERSION', '409'],
+      ['OWNER_NOT_ELIGIBLE', '422'],
+      ['REASON_REQUIRED', '422'],
+      ['VALIDATION', '422'],
+    ];
+    for (const [code, status] of table) {
+      if (!where(owner, status).includes(code)) throw new Error(`assignExceptionOwner ${status} does not document ${code}`);
+    }
+    const S = doc.components.schemas;
+    const req = S.AssignExceptionOwnerRequest;
+    if (req.additionalProperties !== false) throw new Error('AssignExceptionOwnerRequest must be additionalProperties false');
+    if (JSON.stringify([...req.required].sort()) !== JSON.stringify(['expectedVersion', 'ownerUserId', 'reason'])) {
+      throw new Error('AssignExceptionOwnerRequest.required must be [expectedVersion, ownerUserId, reason]');
+    }
+    const a = S.ExceptionOwnerAssignment;
+    for (const k of ['grantsRoles', 'grantsReleaseAuthority', 'permitsSelfSecondaryApproval']) {
+      if (a.properties[k]?.const !== false || !a.required.includes(k)) throw new Error(`ExceptionOwnerAssignment.${k} must be required const false`);
+    }
+    checks.push('owner route: roles, Idempotency-Key, 403/404/409/422 codes, request and const-false flags');
+
+    // Unchanged invariants.
+    const resolve = doc.paths['/exceptions/{exceptionId}/resolve'].post;
+    if (!/exception_operator.? only/.test(resolve.summary)) throw new Error('resolve must stay exception_operator only');
+    if (where(resolve, '409').includes('VERSION_REQUIRED')) throw new Error('resolve must not gain VERSION_REQUIRED');
+    checks.push('resolve unchanged');
+    console.log(`PASS P2-048a contract: ${checks.join('; ')}`);
+    passed += 1;
+  } catch (err) {
+    console.error(`FAIL P2-048a contract: ${err.message}`);
+    failed += 1;
+  }
+
+  const name = 'exception-owner-assigned';
+  const validate = ajv.compile(loadJson(join(eventsDir, `${name}.payload.schema.json`)));
+  try {
+    const ok = loadJson(join(fixturesDir, `${name}.no-session.payload.json`));
+    assertNoBayFields(ok, name);
+    if (ok.sessionId !== null || ok.previousOwnerUserId !== null) throw new Error('positive fixture must use null session and null previous owner');
+    if (!validate(ok)) throw new Error(ajv.errorsText(validate.errors));
+    const bad = loadJson(join(fixturesDir, `${name}.empty-session-id.invalid.payload.json`));
+    if (bad.sessionId !== '') throw new Error("negative fixture must use sessionId ''");
+    if (validate(bad)) throw new Error("sessionId '' accepted but must be rejected");
+    const grants = loadJson(join(fixturesDir, `${name}.grants-release.invalid.payload.json`));
+    if (grants.grantsReleaseAuthority !== true) throw new Error('negative fixture must set grantsReleaseAuthority true');
+    if (validate(grants)) throw new Error('grantsReleaseAuthority true accepted but must be rejected');
+    console.log(`PASS ${name} payload: null session accepted; '' and grantsReleaseAuthority true rejected`);
+    passed += 1;
+  } catch (err) {
+    console.error(`FAIL ${name} payload checks: ${err.message}`);
     failed += 1;
   }
 }
