@@ -661,7 +661,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
         assert.equal(approve.json().code, 'SELF_APPROVAL_FORBIDDEN');
       });
 
-      it('an approval stops counting at resolve when its approver becomes the owner; RESOLVER_IS_APPROVER intact; approvals are not invalidated by assignment', async () => {
+      it('an approval stops counting at resolve when its approver becomes the owner, and stays invalid after ownership moves away (P2-048d); RESOLVER_IS_APPROVER intact; approvals are not invalidated by assignment', async () => {
         const sid = await newSession();
         const visitId = await insertVisit(sid, 'needs_resolution');
         const c = await newCase(sid, { type: 'custody_restriction', owner: OWNER });
@@ -695,13 +695,36 @@ for (const driver of ['sqljs', 'pglite'] as const) {
         const self = await inject('POST', `/v1/exceptions/${c.exceptionId}/resolve`, REVIEWER, body(4));
         assert.equal(self.statusCode, 409, self.body);
         assert.equal(self.json().code, 'SECONDARY_APPROVAL_INVALID');
-        // Hand ownership back: the same approval counts again, and the approver still cannot resolve.
+        // Hand ownership back. P2-048d (Security NEW-1): the approver owned the case after the
+        // proposal was created, so the approval no longer counts even after ownership moves away.
         const back = await assign(c.exceptionId, ADMIN, { expectedVersion: 4, ownerUserId: OWNER, reason: 'Back to original owner.' });
         assert.equal(back.statusCode, 200, back.body);
-        const selfResolve = await inject('POST', `/v1/exceptions/${c.exceptionId}/resolve`, REVIEWER, body(5));
+        for (const resolver of [RESOLVER, REVIEWER]) {
+          const still = await inject('POST', `/v1/exceptions/${c.exceptionId}/resolve`, resolver, body(5));
+          assert.equal(still.statusCode, 409, still.body);
+          assert.equal(still.json().code, 'SECONDARY_APPROVAL_INVALID');
+        }
+        // A fresh independent approval is needed; RESOLVER_IS_APPROVER stays intact. Approvals only
+        // accept B1 types, so re-type back to custody_restriction while approving.
+        const retype = (t: string) => db.run(`UPDATE exception_case SET exception_type = ? WHERE id = ?`, [t, c.exceptionId]);
+        await retype('custody_restriction');
+        const ap2 = await inject('POST', `/v1/exceptions/${c.exceptionId}/secondary-approvals`, RESOLVER, {
+          expectedVersion: 5,
+          proposalId: p.json().proposal.proposalId,
+        });
+        assert.equal(ap2.statusCode, 201, ap2.body);
+        await retype('mismatched_tag_plate');
+        const selfResolve = await inject('POST', `/v1/exceptions/${c.exceptionId}/resolve`, RESOLVER, body(6));
         assert.equal(selfResolve.statusCode, 403, selfResolve.body);
         assert.equal(selfResolve.json().code, 'RESOLVER_IS_APPROVER');
-        const ok = await inject('POST', `/v1/exceptions/${c.exceptionId}/resolve`, RESOLVER, body(5));
+        await retype('custody_restriction');
+        const ap3 = await inject('POST', `/v1/exceptions/${c.exceptionId}/secondary-approvals`, ADMIN, {
+          expectedVersion: 6,
+          proposalId: p.json().proposal.proposalId,
+        });
+        assert.equal(ap3.statusCode, 201, ap3.body);
+        await retype('mismatched_tag_plate');
+        const ok = await inject('POST', `/v1/exceptions/${c.exceptionId}/resolve`, RESOLVER, body(7));
         assert.equal(ok.statusCode, 200, ok.body);
       });
 

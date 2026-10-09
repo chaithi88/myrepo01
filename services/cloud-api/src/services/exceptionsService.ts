@@ -1121,8 +1121,9 @@ export const EMPTY_EVIDENCE_REVISION = 'evidence:none';
 /**
  * B1 resolve gate (P2-042d). Requires the current server-stored proposal for this resolution and a
  * still-valid approval bound to that proposal id + server revision, by a reviewer who is not the
- * proposer, the case creator, or the case owner, who currently holds exception_operator or
- * school_admin here, and who is not the resolver. Naming a reviewer on the case is not considered.
+ * proposer, the case creator, or anyone who owned the case at or after the proposal's creation
+ * (P2-048d), who currently holds exception_operator or school_admin here, and who is not the
+ * resolver. Naming a reviewer on the case is not considered.
  */
 export async function assertSecondaryApprovalGate(
   db: DbClient,
@@ -1185,7 +1186,7 @@ export async function assertSecondaryApprovalGate(
       'A different exception_operator or school_admin must approve this proposal first',
     );
   }
-  const conflicted = separationIds(existing, proposal);
+  const conflicted = await separationIds(db, actor.schoolId, existing, proposal);
   const eligible = await eligibleReviewerIds(db, actor);
   const independent = current.filter(
     (row) => !conflicted.has(String(row.reviewer_user_id)) && eligible.includes(String(row.reviewer_user_id)),
@@ -1226,12 +1227,103 @@ async function currentProposal(db: DbClient, schoolId: string, exceptionId: stri
   );
 }
 
-/** Approver must differ from the proposer, the case creator, and the current case owner. */
-function separationIds(existing: CaseRow, proposal: ProposalRow): Set<string> {
+function throwSelfApproval(actor: ActorContext, existing: CaseRow, proposerUserId: string): never {
+  const why =
+    actor.actorId === proposerUserId
+      ? 'the proposer'
+      : existing.actor_id != null && actor.actorId === String(existing.actor_id)
+        ? 'the case creator'
+        : existing.owner_user_id != null && actor.actorId === String(existing.owner_user_id)
+          ? 'the case owner'
+          : 'a case owner at or after the time the proposal was created';
+  throw new ApiError(403, 'SELF_APPROVAL_FORBIDDEN', `The approver cannot be ${why}`);
+}
+
+/**
+ * Approver must differ from the proposer, the case creator, and anyone who was the case owner at
+ * the time the proposal was created or at any time after (P2-048d, Security NEW-1). The current
+ * owner is always included.
+ */
+async function separationIds(
+  db: DbClient,
+  schoolId: string,
+  existing: CaseRow,
+  proposal: ProposalRow,
+): Promise<Set<string>> {
   const ids = new Set<string>([String(proposal.proposer_user_id)]);
   if (existing.actor_id != null) ids.add(String(existing.actor_id));
-  if (existing.owner_user_id != null) ids.add(String(existing.owner_user_id));
+  for (const id of await ownersSinceProposal(db, schoolId, existing, proposal)) ids.add(id);
   return ids;
+}
+
+/**
+ * P2-048d: every user who owned the case at the time `proposal` was created or at any time after,
+ * derived from the exception_owner_assign audit history (before_state = previous owner,
+ * after_state = new owner) plus the current owner.
+ *
+ * Ordering uses the case version: the proposal's audit row and each owner-assign audit row carry
+ * the case state_version they produced, and every one of those writes bumps the version under an
+ * expectedVersion check, so versions are strictly ordered with no timestamp ties. If either side
+ * lacks a state_version (legacy rows), recorded/created timestamps are compared instead, and a tie
+ * counts as "at or after" the proposal (conservative).
+ *
+ * Owner at proposal time = new owner of the last assignment before the proposal; if no assignment
+ * preceded it, the case's create-time owner (the first assignment's previous owner, or the current
+ * owner when no assignment audit exists at all; a legacy owner set at create with no audit is
+ * treated as owner from case creation).
+ */
+async function ownersSinceProposal(
+  db: DbClient,
+  schoolId: string,
+  existing: CaseRow,
+  proposal: ProposalRow,
+): Promise<Set<string>> {
+  const owners = new Set<string>();
+  const add = (value: unknown) => {
+    if (value != null && String(value).trim() !== '') owners.add(String(value));
+  };
+  add(existing.owner_user_id);
+  const proposalAudit = await db.get<{ state_version: number | null; recorded_at: unknown }>(
+    `SELECT a.state_version, a.recorded_at FROM audit_event a
+     JOIN exception_resolution_proposal p ON p.audit_id = a.id
+     WHERE p.id = ? AND p.school_id = ? AND a.school_id = ?`,
+    [String(proposal.id), schoolId, schoolId],
+  );
+  const proposalVersion =
+    proposalAudit?.state_version == null ? null : Number(proposalAudit.state_version);
+  const proposalTime = Date.parse(iso(proposal.created_at) ?? iso(proposalAudit?.recorded_at) ?? '');
+  const rows = await db.all<{
+    before_state: string | null;
+    after_state: string | null;
+    state_version: number | null;
+    recorded_at: unknown;
+  }>(
+    `SELECT before_state, after_state, state_version, recorded_at FROM audit_event
+     WHERE school_id = ? AND entity_type = 'exception_case' AND entity_id = ?
+       AND action = 'exception_owner_assign' AND outcome = 'success'
+     ORDER BY state_version, recorded_at, id`,
+    [schoolId, String(existing.id)],
+  );
+  const atOrAfterProposal = (row: { state_version: number | null; recorded_at: unknown }): boolean => {
+    if (proposalVersion != null && row.state_version != null) {
+      return Number(row.state_version) >= proposalVersion;
+    }
+    const t = Date.parse(iso(row.recorded_at) ?? '');
+    if (Number.isNaN(t) || Number.isNaN(proposalTime)) return true; // unknown order: count it
+    return t >= proposalTime;
+  };
+  const before = rows.filter((r) => !atOrAfterProposal(r));
+  const after = rows.filter((r) => atOrAfterProposal(r));
+  if (before.length > 0) {
+    add(before[before.length - 1].after_state);
+  } else if (rows.length > 0) {
+    add(rows[0].before_state);
+  }
+  for (const row of after) {
+    add(row.before_state);
+    add(row.after_state);
+  }
+  return owners;
 }
 
 /** Server-owned evidence revision token: proposal revision + evidence set (always empty this wave, D1). */
@@ -1554,16 +1646,8 @@ export async function approveExceptionSecondary(
   }
   const proposerUserId = String(proposal.proposer_user_id);
   // Separation (obs a) and ordering (obs c): a conflicted caller gets 403 before any 409.
-  const conflicted = separationIds(existing, proposal);
-  if (conflicted.has(actor.actorId)) {
-    const why =
-      actor.actorId === proposerUserId
-        ? 'the proposer'
-        : existing.actor_id != null && actor.actorId === String(existing.actor_id)
-          ? 'the case creator'
-          : 'the case owner';
-    throw new ApiError(403, 'SELF_APPROVAL_FORBIDDEN', `The approver cannot be ${why}`);
-  }
+  const conflicted = await separationIds(db, actor.schoolId, existing, proposal);
+  if (conflicted.has(actor.actorId)) throwSelfApproval(actor, existing, proposerUserId);
   const eligible = await eligibleReviewerIds(db, actor);
   if (!eligible.includes(actor.actorId)) {
     throw new ApiError(403, 'ROLE_DENIED', 'Reviewer must currently hold exception_operator or school_admin');
@@ -1590,6 +1674,13 @@ export async function approveExceptionSecondary(
     const still = await currentProposal(db, actor.schoolId, exceptionId);
     if (!still || String(still.id) !== proposalId || Number(still.revision) !== proposalRevision) {
       throw new ApiError(409, 'PROPOSAL_SUPERSEDED', 'This proposal was superseded by a newer revision');
+    }
+    // P2-048d (NEW-1): re-check separation inside the write transaction against a re-read case and
+    // the owner-assignment history, so an ownership change cannot land between check and write.
+    const caseNow = await loadCase(db, actor.schoolId, exceptionId);
+    if (!caseNow) throw new ApiError(404, 'NOT_FOUND', 'Exception not found');
+    if ((await separationIds(db, actor.schoolId, caseNow, still)).has(actor.actorId)) {
+      throwSelfApproval(actor, caseNow, proposerUserId);
     }
     await db.run(
       `UPDATE exception_secondary_approval SET valid = 0, invalidated_at = ?
@@ -1748,8 +1839,9 @@ export interface ExceptionOwnerAssignmentDto {
  * - Audit row exception_owner_assign: actor, reason, timestamp, before_state = previous owner
  *   user id (null when none), after_state = new owner user id.
  * - Ownership grants no roles, no release authority, and no secondary-approval rights: the
- *   approve and resolve gates read the CURRENT owner (separationIds), so an owner can never be
- *   the independent approver of their own case. Pending approvals are not invalidated here
+ *   approve and resolve gates exclude the current owner and (P2-048d, NEW-1) anyone who owned the
+ *   case at or after the current proposal's creation, from this audit history (separationIds), so
+ *   an owner can never become the independent approver of their own case by reassigning it. Pending approvals are not invalidated here
  *   (P2-048a open question 5, not encoded). No notifications (open question 3).
  */
 export async function assignExceptionOwner(
@@ -1939,7 +2031,7 @@ export async function getExceptionSecondaryReview(db: DbClient, actor: ActorCont
     [exceptionId, actor.schoolId],
   );
   const eligible = await eligibleReviewerIds(db, actor);
-  const conflicted = current ? separationIds(existing, current) : new Set<string>();
+  const conflicted = current ? await separationIds(db, actor.schoolId, existing, current) : new Set<string>();
   const approvalDtos = approvals.map((a) => {
     const boundToCurrentRevision =
       current != null &&
