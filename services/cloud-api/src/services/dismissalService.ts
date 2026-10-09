@@ -25,6 +25,75 @@ export interface DismissalRow {
   state: string;
   release_commit_id: string | null;
   version: number;
+  /** P2-042 (0013): named staff for a held student. */
+  held_responsible_staff_id?: string | null;
+  /** P2-050b (0015): 'held' | 'retained'; null when the detail was never recorded. */
+  hold_disposition?: string | null;
+  hold_reason?: string | null;
+  retain_safe_disposition?: string | null;
+  retain_responsible_staff_id?: string | null;
+}
+
+const nullableText = (v: unknown): string | null => (v == null ? null : String(v));
+
+/**
+ * P2-050b: hold/retain detail for the P2-050c DismissalRow contract. Served only when the
+ * stored disposition matches the row's current state (held ⇔ held, retained ⇔
+ * dismissed_other_method). Any other row, and any held/retained row recorded before 0015
+ * (hold_disposition NULL), carries none of the four fields. Never derived from audit text.
+ */
+function holdDetail(
+  row: DismissalRow,
+):
+  | { disposition: 'held'; reason: string | null; responsibleStaffId: string | null }
+  | {
+      disposition: 'retained';
+      reason: string | null;
+      safeDisposition: string | null;
+      responsibleStaffId: string | null;
+    }
+  | Record<string, never> {
+  const disposition = row.hold_disposition == null ? null : String(row.hold_disposition);
+  if (disposition === 'held' && row.state === 'held') {
+    return {
+      disposition: 'held',
+      reason: nullableText(row.hold_reason),
+      responsibleStaffId: nullableText(row.held_responsible_staff_id),
+    };
+  }
+  if (disposition === 'retained' && row.state === 'dismissed_other_method') {
+    return {
+      disposition: 'retained',
+      reason: nullableText(row.hold_reason),
+      safeDisposition: nullableText(row.retain_safe_disposition),
+      responsibleStaffId: nullableText(row.retain_responsible_staff_id),
+    };
+  }
+  return {};
+}
+
+/**
+ * Hold's responsible-staff rule (P2-042 A2), shared by hold and retain (P2-050b defect fix):
+ * an active membership at this school and tenant that carries a staff role.
+ */
+async function findResponsibleStaffMember(
+  db: DbClient,
+  actor: ActorContext,
+  staffId: string,
+): Promise<{ roles_json: unknown } | undefined> {
+  return await db.get<{ roles_json: unknown }>(
+    `SELECT m.roles_json AS roles_json FROM membership m
+     WHERE m.user_id = ? AND m.school_id = ? AND m.tenant_id = ? AND m.deactivated_at IS NULL`,
+    [staffId, actor.schoolId, actor.tenantId],
+  );
+}
+
+function responsibleStaffInvalid(): ApiError {
+  return new ApiError(
+    422,
+    'RESPONSIBLE_STAFF_INVALID',
+    'responsibleStaffId must be active staff at this school',
+  );
 }
 
 async function toDto(db: DbClient, row: DismissalRow) {
@@ -44,6 +113,7 @@ async function toDto(db: DbClient, row: DismissalRow) {
     version: Number(row.version),
     /** Existing student.classroom_id. Null when unset — not an assignment. */
     classroomId: classroomId || null,
+    ...holdDetail(row),
   };
 }
 
@@ -330,17 +400,9 @@ export async function holdDismissal(
       throw new ApiError(422, 'VALIDATION', 'responsibleStaffId must be a non-empty string');
     }
     const staffId = body.responsibleStaffId.trim();
-    const member = await db.get<{ roles_json: unknown }>(
-      `SELECT m.roles_json AS roles_json FROM membership m
-       WHERE m.user_id = ? AND m.school_id = ? AND m.tenant_id = ? AND m.deactivated_at IS NULL`,
-      [staffId, actor.schoolId, actor.tenantId],
-    );
+    const member = await findResponsibleStaffMember(db, actor, staffId);
     if (!member || !hasStaffRole(member.roles_json)) {
-      throw new ApiError(
-        422,
-        'RESPONSIBLE_STAFF_INVALID',
-        'responsibleStaffId must be active staff at this school',
-      );
+      throw responsibleStaffInvalid();
     }
     responsibleStaffId = staffId;
   }
@@ -353,14 +415,18 @@ export async function holdDismissal(
     body.expectedVersion,
     idempotencyKey,
     {},
-    responsibleStaffId
-      ? async (current) => {
-          await db.run(
-            `UPDATE student_dismissal SET held_responsible_staff_id = ? WHERE id = ? AND school_id = ?`,
-            [responsibleStaffId, current.id, actor.schoolId],
-          );
-        }
-      : undefined,
+    // P2-050b: persist the hold detail in the same transaction as the state change. reason is
+    // stored exactly as hold already accepts it (no new validation, no custody narrative).
+    // A fresh hold clears any retain detail and any staff left from an earlier hold.
+    async (current) => {
+      await db.run(
+        `UPDATE student_dismissal
+           SET held_responsible_staff_id = ?, hold_disposition = 'held', hold_reason = ?,
+               retain_safe_disposition = NULL, retain_responsible_staff_id = NULL
+         WHERE id = ? AND school_id = ?`,
+        [responsibleStaffId, auditReason, current.id, actor.schoolId],
+      );
+    },
   );
   await db.run(
     `INSERT INTO audit_event
@@ -418,18 +484,19 @@ export async function retainDismissal(
     );
   }
 
-  const staff = await db.get<{ id: string }>(
-    `SELECT u.id AS id FROM app_user u
-     JOIN membership m ON m.user_id = u.id
-     WHERE u.id = ? AND m.school_id = ? AND m.deactivated_at IS NULL`,
-    [body.responsibleStaffId, actor.schoolId],
-  );
-  if (!staff) {
+  // P2-050b defect fix: same staff-role rule as hold. No active membership at this school keeps
+  // the existing 403 CROSS_SCHOOL_DENIED; an active member without a staff role (e.g. guardian)
+  // is now 422 RESPONSIBLE_STAFF_INVALID, as on hold. Checked before any write.
+  const member = await findResponsibleStaffMember(db, actor, body.responsibleStaffId);
+  if (!member) {
     throw new ApiError(
       403,
       'CROSS_SCHOOL_DENIED',
       'responsibleStaffId has no active membership for this school',
     );
+  }
+  if (!hasStaffRole(member.roles_json)) {
+    throw responsibleStaffInvalid();
   }
 
   const dto = await applyTransition(
@@ -439,6 +506,18 @@ export async function retainDismissal(
     'dismiss_other',
     body.expectedVersion,
     idempotencyKey,
+    {},
+    // P2-050b: persist the retain detail in the same transaction as the state change, exactly
+    // as retain already accepts it. held_responsible_staff_id is left as the hold recorded it.
+    async (current) => {
+      await db.run(
+        `UPDATE student_dismissal
+           SET hold_disposition = 'retained', hold_reason = ?, retain_safe_disposition = ?,
+               retain_responsible_staff_id = ?
+         WHERE id = ? AND school_id = ?`,
+        [body.reason, body.safeDisposition, body.responsibleStaffId, current.id, actor.schoolId],
+      );
+    },
   );
 
   const auditReason = `${body.reason} | disposition=${body.safeDisposition} | staff=${body.responsibleStaffId}`;
