@@ -86,7 +86,7 @@ None of these grant guardian authority, clear a custody restriction, confirm phy
 | `unreadable_plate` | `correct_misread_plate` | **blocked** | `POST /visits/{visitId}/resolve` exists, but the action requires approved evidence. D1 rejects non-empty refs (`EVIDENCE_REGISTRY_UNAVAILABLE`) and rejects empty or omitted refs (`EVIDENCE_REQUIRED`). No registry this wave. Do not weaken evidence to make this executable. |
 | `mismatched_tag_plate` | `disassociate_false_observation` | **executable** (the only one) | `POST /visits/{visitId}/resolve` (`unknown: true`) using the case `visitId`. A recorded visit disassociation is the workflow result and is not repeated; otherwise the visit must be `detected` or `needs_resolution` (else 422 `WORKFLOW_TARGET_MISSING`). Evidence refs must be omitted or empty. |
 | `duplicate_active_visit` | `reconcile_duplicate_visit` | **blocked** | No contracted reconcile-duplicate route. Visit resolve does not reconcile two active visits. `blockCode` `WORKFLOW_MISSING`. |
-| `missing_student` | `retain_missing_student` | **blocked** | Specs/18 `POST /v1/dismissals/{id}/retain` is **absent** from OpenAPI. Not added here. `blockCode` `WORKFLOW_MISSING`. |
+| `missing_student` | `retain_missing_student` | **blocked** | No approved exception-resolution workflow. P2-048i contracts the existing dismissal action `POST /dismissals/{dismissalId}/retain` as built (`pickup_staff`, `rcc_operator`), but it is not a C3 workflow: nothing links a `missing_student` case to it, and `exception_operator` has no retain access. `blockCode` `WORKFLOW_MISSING`, `underlyingWorkflow` null. |
 | `invalid_qr` | `reject_invalid_delegation` | **blocked** (P2-041b) | `POST /delegations/{delegationId}/revoke` is guardian-only. Chandra ruled staff actions must not go through guardian-only endpoints. No staff-permitted rejection workflow exists. `blockCode` `WORKFLOW_MISSING`, `underlyingWorkflow` null. |
 | `late_parent` | `reschedule_pickup_method` | **blocked** (P2-041b) | `POST /pickup-plans/{studentId}/change-requests` is guardian-only (decide is school_admin; resolve is exception_operator only). Same ruling. No staff-permitted reschedule workflow exists and no late-parent endpoint is added. `blockCode` `WORKFLOW_MISSING`, `underlyingWorkflow` null. |
 | `unknown_tag` | none | **unsupported** | No C3 resolution action. |
@@ -100,7 +100,7 @@ None of these grant guardian authority, clear a custody restriction, confirm phy
 
 1. `correct_misread_plate` — approved evidence is required and no evidence registry exists (D1). Both non-empty and empty/omitted refs fail.
 2. `reconcile_duplicate_visit` — underlying reconcile-duplicate workflow is not in OpenAPI.
-3. `retain_missing_student` — `POST /dismissals/{dismissalId}/retain` is not in OpenAPI.
+3. `retain_missing_student` — no approved exception-resolution workflow. The dismissal retain route is contracted since P2-048i, but it is not that workflow and `exception_operator` cannot call it.
 4. `reject_invalid_delegation` (P2-041b) — only route is guardian-only revoke.
 5. `reschedule_pickup_method` (P2-041b) — only route is guardian-only change-requests.
 
@@ -185,7 +185,7 @@ Backend's `outbox_event` row does **not** store `schemaVersion`, `occurredAt`, `
 - Does not implement cloud-api, RCC, or database migrations.
 - Does not change Oak seed roles.
 - Does not add a proposal event, a bare `exception.assigned` event, or envelope columns. (The owner-assign route and `exception.owner_assigned` were added by P2-048a.)
-- Does not add retain (Backend has `POST /v1/dismissals/{id}/retain`, but it stays out of this contract and `retain_missing_student` stays blocked), an evidence registry, a reconciliation-report resource, a client role switcher, or a live-signal toggle.
+- Does not unblock `retain_missing_student` (P2-048i contracts the existing dismissal retain route as built; the C3 action stays blocked), and does not add an evidence registry, a reconciliation-report resource, a client role switcher, or a live-signal toggle.
 
 ## P2-048a — Disassociated visits at handoff/reserve/commit, and exception owner assign
 
@@ -262,14 +262,14 @@ Consistency rules (enforced in the schema):
 
 **E1.** `reason` is an operational reason, not a custody narrative. It is not authoritative for release and never clears a custody restriction. No reason values or fixed reason list are defined; that remains an open decision.
 
-**Retain.** `POST /dismissals/{dismissalId}/retain` is still not in OpenAPI, and `retain_missing_student` stays blocked (`WORKFLOW_MISSING`). A row that is already retained may still carry these fields on the read surfaces. That does not contract or authorize the retain route.
+**Retain.** Since P2-048i, `POST /dismissals/{dismissalId}/retain` is contracted as built and returns a retained `DismissalRow` (`RetainDismissalResponse`). `retain_missing_student` stays blocked (`WORKFLOW_MISSING`). Reading these fields authorizes nothing.
 
 Unchanged: exception_operator-only resolve, school_admin-only memberships, close/reopen, P2-048a owner route, D1/E1, no bay fields, no signal writes.
 
 ### Backend drift (P2-050c, against 7b62ac9)
 - `toDto` serves none of the four fields on any of the three surfaces. Today's rows still validate, because the fields are optional; they just lack the detail.
 - Persistence: hold `reason` is written only to `audit_event.reason`. Retain `reason`, `safeDisposition` and `responsibleStaffId` exist only inside a concatenated audit string. `held_responsible_staff_id` is stored but not served. Backend needs to persist and serve these to fill the rows.
-- Retain checks `responsibleStaffId` for any active membership at the school, while hold requires an active staff role. That predates this task and is not changed by the contract.
+- Retain checks `responsibleStaffId` for any active membership at the school, while hold requires an active staff role. That predates this task and is not changed by the contract. (Superseded: since Backend P2-050d retain uses hold's exact check, 422 `RESPONSIBLE_STAFF_INVALID`; see P2-048i.)
 
 ## P2-048e — Read-only eligible-owner list for the owner route
 
@@ -308,22 +308,41 @@ Docs/contracts only, against main `0fbfd3a`. No product code changed. RG-016 and
 
 ### 1. `CROSS_SCHOOL_DENIED` (QA O2)
 
-As built in cloud-api `auth/actor.ts` `resolveActor`: after the bearer is verified, a missing `X-School-Id` is 400 `SCHOOL_SCOPE_REQUIRED`. If the caller has no `membership` row at that school, or it is deactivated, the server returns **403 `CROSS_SCHOOL_DENIED`**. Every route handler calls `resolveActor` before `requireRole`, so this fires **before** `ROLE_DENIED`. It applies to every `/v1` route except `/health` and the public `/claims/*` routes. A caller who has a membership at `X-School-Id` but names an exception from another school gets that route's 404 `NOT_FOUND`, not `CROSS_SCHOOL_DENIED`. (Some services also return `CROSS_SCHOOL_DENIED` for school mismatches in a body field, e.g. `POST /sessions` `schoolId`, and retain's `responsibleStaffId`; those are unchanged.)
+As built in cloud-api `auth/actor.ts` `resolveActor`: after the bearer is verified, a missing `X-School-Id` is 400 `SCHOOL_SCOPE_REQUIRED`. If the caller has no `membership` row at that school, or it is deactivated, the server returns **403 `CROSS_SCHOOL_DENIED`**. Every route handler calls `resolveActor` before `requireRole`, so this fires **before** `ROLE_DENIED`. It applies to every `/v1` route except `/health` and the public `/claims/*` routes. A caller who has a membership at `X-School-Id` but names an exception from another school gets that route's 404 `NOT_FOUND`, not `CROSS_SCHOOL_DENIED`. (Some services also return `CROSS_SCHOOL_DENIED` for school mismatches in a body field, e.g. `POST /sessions` `schoolId`; those are unchanged. Retain's `responsibleStaffId` moved to 422 `RESPONSIBLE_STAFF_INVALID` in Backend P2-050d.)
 
 Contract: the rule is stated once on the shared `components/parameters/SchoolIdHeader` and `components/responses/Forbidden`, so it covers every school-scoped route. It is also named explicitly on the 403 of: `POST /exceptions/{id}/owner`, `GET /exceptions/{id}/eligible-owners`, `GET /exceptions`, `POST /exceptions`, `GET /exceptions/{id}`, `POST /exceptions/{id}/resolve`, `POST /exceptions/{id}/resolution-proposals`, `GET /exceptions/{id}/secondary-review`, `POST /exceptions/{id}/secondary-approvals`, `GET /dismissals`, `POST /dismissals/{id}/hold`, `GET /sessions/{id}/snapshot`, `GET /sessions/{id}/events`.
 
 ### 2. `GET /dismissals` roles (Security NEW-3, defect fix)
 
-`GET /dismissals` is gated to `LIVE_SESSION_READ_ROLES` (cloud-api `auth/roles.ts`): `school_admin`, `rcc_operator`, `classroom_staff`, `pickup_staff`, `enhanced_verifier`, `exception_operator`. This is the same set as `GET /sessions/{id}/snapshot` and SSE `GET /sessions/{id}/events`, and all three now name it. `guardian` and `device_adapter` (and anyone else without one of these roles) get 403 `ROLE_DENIED`. Classroom scoping is unchanged. **The contract is ahead of the server** until Backend P2-056: at `0fbfd3a` the route has no role check (a guardian gets 200 with the session's rows).
+`GET /dismissals` is gated to `LIVE_SESSION_READ_ROLES` (cloud-api `auth/roles.ts`): `school_admin`, `rcc_operator`, `classroom_staff`, `pickup_staff`, `enhanced_verifier`, `exception_operator`. This is the same set as `GET /sessions/{id}/snapshot` and SSE `GET /sessions/{id}/events`, and all three now name it. `guardian` and `device_adapter` (and anyone else without one of these roles) get 403 `ROLE_DENIED`. Classroom scoping is unchanged. As built since Backend P2-056 (`requireRole(actor, LIVE_SESSION_READ_ROLES)`); the earlier "ahead of the server" note is removed (P2-048i).
 
 ### 3. 413 for bodies over 1 MiB
 
-The cloud-api body limit is Fastify's default `bodyLimit`, **1048576 bytes**; `buildApp` sets no override. Contract: shared `components/responses/PayloadTooLarge` (413, `ErrorBody`), referenced on every operation that has a request body (38 operations, including the public `/claims/*` presentation routes). Body parsing runs before auth, so it applies whatever the caller. **No `code` is frozen:** cloud-api has no custom code (Fastify's internal one is `FST_ERR_CTP_BODY_TOO_LARGE`); clients key on status 413. **Server drift:** at `0fbfd3a` an oversize body returns **500 `INTERNAL`**, because the error handler maps every non-`ApiError` to 500 (Security P2-055s note). The contract is ahead of the server until Backend maps it.
+The cloud-api body limit is Fastify's default `bodyLimit`, **1048576 bytes**; `buildApp` sets no override. Contract: shared `components/responses/PayloadTooLarge` (413, `ErrorBody`), referenced on every operation that has a request body (38 operations, including the public `/claims/*` presentation routes). Body parsing runs before auth, so it applies whatever the caller. **P2-048i:** the code is now frozen as **`PAYLOAD_TOO_LARGE`**, which Backend P2-056 emits (Fastify `FST_ERR_CTP_BODY_TOO_LARGE` → 413). The earlier 500 `INTERNAL` drift note is removed.
 
 ### 4. `RESTRICTION_DETAIL_FORBIDDEN` on hold (E1)
 
 `POST /dismissals/{id}/hold` rejects a body carrying any of `restrictionDetail`, `custodyNarrative`, `custodyText`, `custodyDetail`, `narrative` with **422 `RESTRICTION_DETAIL_FORBIDDEN`** and changes nothing. That is the same key set and code cloud-api already enforces on session close/reopen (`sessionService` `CUSTODY_TEXT_KEYS`) and the exception routes (`exceptionsService` `rejectUnknownKeys`). The check is key-based; free text in `reason` is not scanned (existing residual). No custody narrative from clients (E1).
 
-The retain endpoint (`POST /v1/dismissals/{id}/retain`) is **not** in OpenAPI and stays out (`retain_missing_student` blocked, Coordinator rulings). The server's retain endpoint is to reject the same keys with the same code. **Server drift:** at `0fbfd3a` neither hold nor retain checks these keys; both answer 200 and drop them (Security P2-055s 4a). Ahead of the server until Backend P2-056.
+Since Backend P2-056 both hold and retain reject these keys (`assertNoCustodyText`, before any write); the drift note is removed (P2-048i). The retain route is contracted in P2-048i with the same 422; `retain_missing_student` stays blocked.
 
 Unchanged: owner route semantics, eligible-owners policy-agnostic, resolve and proposal roles, memberships/close/reopen school_admin only, no bay fields, no signal writes, D1/E1, `DismissalRow` (P2-050c).
+
+## P2-048i — Contract matches the server after P2-056 and P2-050e
+
+Docs/contracts only, branched from main `3165a8e`. Every item was checked against `services/cloud-api` before it was documented. No policy change. RG-016 and SEC-004 stay open.
+
+1. **413 `PAYLOAD_TOO_LARGE`.** Frozen on the shared `components/responses/PayloadTooLarge` (body `ErrorBody`, example code `PAYLOAD_TOO_LARGE`). Server: `routes/register.ts` maps Fastify `FST_ERR_CTP_BODY_TOO_LARGE` to 413 `PAYLOAD_TOO_LARGE` ("Request body exceeds the 1 MiB limit"). No drift.
+2. **400 `VALIDATION` for unparseable bodies.** New shared `components/responses/MalformedJsonBody`: invalid JSON, an empty `application/json` body, or a `__proto__` key gets 400 `VALIDATION` ("Request body is not valid JSON") before any handler, so nothing is written. Server: `register.ts` maps `FST_ERR_CTP_INVALID_JSON_BODY` and `FST_ERR_CTP_EMPTY_JSON_BODY` (Fastify 5 raises the former for `__proto__`); P2-056 tests cover all three on hold, retain, sessions, proposals, approvals and owner. Referenced on every operation with a request body (39); the three that already had a 400 (`/imports`, resolution-proposals, owner) name it in their 400 text. **`VALIDATION` has two statuses:** 400 for body parse/shape problems, 422 for field validation of a parsed body on existing routes. Neither is changed.
+3. **`X-School-Id`** is now listed on every school-scoped operation (all but the public `/claims/*` routes); 14 operations gained it (`POST /sessions`, `/sessions/{id}/start`, `/observations`, `/visits/{id}/resolve`, `/visits/{id}/driver-verifications`, `/batches`, `/batches/{id}/lock|stage|authorize-exit`, `/dismissals/{id}/acknowledge-staging|ready|handoff|confirm-physical-handoff`, `/qr-presentations/validate`). Documentation only.
+4. **`POST /dismissals/{dismissalId}/retain`** (`retainDismissal`), exactly as built:
+   - Roles: `DISMISSAL_HOLD_RETAIN_ROLES` = `pickup_staff`, `rcc_operator`. Everyone else, including `exception_operator` and `school_admin`, is 403 `ROLE_DENIED`.
+   - Body `RetainDismissalRequest`: `expectedVersion`, `reason`, `responsibleStaffId`, `safeDisposition`, all required.
+   - Response `RetainDismissalResponse`: a `DismissalRow` with `state` `dismissed_other_method`, `disposition` `retained`, `reason`, `responsibleStaffId`, `safeDisposition`. Audit `retain_dismissal`; no event.
+   - Errors as built: 400 `VALIDATION` (malformed body), `BAY_FORBIDDEN`, `IDEMPOTENCY_KEY_MISSING`, `REASON_REQUIRED`, `RESPONSIBLE_STAFF_REQUIRED`, `SAFE_DISPOSITION_REQUIRED`; 403 `CROSS_SCHOOL_DENIED` / `ROLE_DENIED`; 404 `DISMISSAL_NOT_FOUND` / `SESSION_NOT_FOUND`; 409 `VERSION_CONFLICT` (missing or stale `expectedVersion`), `INVALID_TRANSITION`, `IDEMPOTENCY_KEY_REUSE`; 413 `PAYLOAD_TOO_LARGE`; 422 `RESTRICTION_DETAIL_FORBIDDEN` (the five custody keys) and `RESPONSIBLE_STAFF_INVALID`.
+   - Inconsistency recorded, not changed: retain's `REASON_REQUIRED` is **400**, while the exception routes use 422 `REASON_REQUIRED`; retain's idempotency mismatch is `IDEMPOTENCY_KEY_REUSE`, not `IDEMPOTENCY_CONFLICT`.
+   - **This does not unblock C3.** `retain_missing_student` stays blocked (`WORKFLOW_MISSING`, `underlyingWorkflow` null); `exception_operator` gets no retain access. The validation script's old "no retain path" checks are replaced by a check that the path exists and the C3 action stays blocked.
+5. **Pre-P2-056 drift notes removed** from `GET /dismissals`, hold, `PayloadTooLarge` and the info block. Confirmed in code: `GET /v1/dismissals` calls `requireRole(actor, LIVE_SESSION_READ_ROLES)`; hold and retain call `assertNoCustodyText` before any write; 413 and 400 mappings are in `register.ts`. Nothing still mismatches.
+6. **`POST /exceptions`** 422 now lists `OWNER_NOT_STAFF` and `REVIEWER_NOT_QUALIFIED` (`exceptionsService.assertCreateParticipants`, P2-050e: deactivated memberships and deactivated `app_user` rows are rejected for both).
+
+Server text drift (not changed; reported): cloud-api's C3 row for `missing_student` still says `blockReason` "POST /dismissals/{dismissalId}/retain is not in OpenAPI", and RCC's `apps/rcc/src/lib/c3Actions.ts` copy says the same. Both are now stale wording; the block itself is still correct. The contract fixture `c3-resolution-map.json` uses updated wording (`blockReason` is a free string).

@@ -14,7 +14,8 @@ info:
     RG-016 choices A2/B1/C3/D1/E1 (P2-041, contract only): /sessions/{id}/close, /sessions/{id}/reopen (school_admin only; delegated RCC close disabled), /exceptions/{id}/secondary-approvals. Does not close RG-016. Does not close SEC-004. No evidence registry. No custody narrative write.
     P2-041b (contract alignment to Backend P2-042, docs only): invalid_qr and late_parent C3 actions are blocked for staff (WORKFLOW_MISSING; their only routes are guardian-only). Adds visitDisassociation on ExceptionCase, Visit response with disassociated/disassociation, and POST /dismissals/{id}/hold with optional responsibleStaffId. No role or policy change.
     P2-050c (contract only): GET /dismissals, GET /sessions/{sessionId}/snapshot and the SSE /sessions/{sessionId}/events stream are contracted as served, sharing one DismissalRow. Held/retained rows carry optional disposition, reason, responsibleStaffId and (retained only) safeDisposition with HoldDismissalResponse semantics. reason is operational, not custody narrative (E1); no reason list. Retain route still not in OpenAPI; retain_missing_student still blocked.
-    P2-048g (contract fixes, docs only): (1) School scope: every route that resolves a school-scoped actor (all routes except the public /claims/* routes) returns 403 CROSS_SCHOOL_DENIED when the caller has no active membership at X-School-Id; this is checked before any role check (ROLE_DENIED). See components/parameters/SchoolIdHeader and components/responses/Forbidden. (2) GET /dismissals is gated to LIVE_SESSION_READ_ROLES (same set as the snapshot and SSE); guardian and device_adapter get 403 ROLE_DENIED (Security NEW-3 defect fix; ahead of the server until Backend P2-056). (3) Request bodies over 1 MiB (1048576 bytes) get 413 (components/responses/PayloadTooLarge), referenced on every operation that accepts a request body; ahead of the server, which returns 500 INTERNAL today. (4) POST /dismissals/{id}/hold rejects client custody-text keys with 422 RESTRICTION_DETAIL_FORBIDDEN (E1); ahead of the server until P2-056.
+    P2-048g (contract fixes, docs only): (1) School scope: every route that resolves a school-scoped actor (all routes except the public /claims/* routes) returns 403 CROSS_SCHOOL_DENIED when the caller has no active membership at X-School-Id; this is checked before any role check (ROLE_DENIED). See components/parameters/SchoolIdHeader and components/responses/Forbidden. (2) GET /dismissals is gated to LIVE_SESSION_READ_ROLES (same set as the snapshot and SSE); guardian and device_adapter get 403 ROLE_DENIED (Security NEW-3 defect fix). (3) Request bodies over 1 MiB (1048576 bytes) get 413 (components/responses/PayloadTooLarge), referenced on every operation that accepts a request body. (4) POST /dismissals/{id}/hold rejects client custody-text keys with 422 RESTRICTION_DETAIL_FORBIDDEN (E1). All four match the server since Backend P2-056.
+    P2-048i (contract alignment to the server as built after P2-056 and P2-050e, docs only): 413 code frozen as PAYLOAD_TOO_LARGE; 400 VALIDATION for an unparseable, empty or __proto__ JSON body (components/responses/MalformedJsonBody; VALIDATION is 400 for body parse problems and 422 for field validation); X-School-Id listed on every school-scoped operation; the existing POST /dismissals/{dismissalId}/retain dismissal action contracted as built (pickup_staff, rcc_operator) while the C3 action retain_missing_student stays blocked (WORKFLOW_MISSING) and exception_operator gets no retain access; POST /exceptions lists 422 OWNER_NOT_STAFF and REVIEWER_NOT_QUALIFIED.
 servers:
   - url: http://localhost:4100/v1
     description: Local edge (operational authority)
@@ -46,6 +47,7 @@ paths:
       summary: Create dated dismissal session (mode pinned)
       tags: [Sessions]
       parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
@@ -60,6 +62,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Session'
+        '400':
+          $ref: '#/components/responses/MalformedJsonBody'
         '409':
           $ref: '#/components/responses/Conflict'
         '413':
@@ -70,6 +74,7 @@ paths:
       summary: Start intake after preflight checks
       tags: [Sessions]
       parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
         - $ref: '#/components/parameters/SessionId'
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -85,6 +90,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Session'
+        '400':
+          $ref: '#/components/responses/MalformedJsonBody'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
   /sessions/{sessionId}/close:
@@ -166,6 +173,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CloseSessionResponse'
+        '400':
+          $ref: '#/components/responses/MalformedJsonBody'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -237,6 +246,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ReopenSessionResponse'
+        '400':
+          $ref: '#/components/responses/MalformedJsonBody'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -406,6 +417,7 @@ paths:
       summary: Durable observation ingest from enrolled device adapter
       tags: [Operations]
       parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
@@ -420,6 +432,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ObservationReceipt'
+        '400':
+          $ref: '#/components/responses/MalformedJsonBody'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
   /visits/{visitId}/resolve:
@@ -443,6 +457,7 @@ paths:
         `exception_operator` resolve. No signal write. No bay fields.
       tags: [Operations]
       parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
         - $ref: '#/components/parameters/VisitId'
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -458,6 +473,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Visit'
+        '400':
+          $ref: '#/components/responses/MalformedJsonBody'
         '409':
           $ref: '#/components/responses/Conflict'
         '413':
@@ -474,6 +491,7 @@ paths:
         auto-cancelled.
       tags: [Operations]
       parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
@@ -484,6 +502,8 @@ paths:
       responses:
         '201':
           description: Batch created
+        '400':
+          $ref: '#/components/responses/MalformedJsonBody'
         '409':
           $ref: '#/components/responses/Conflict'
           description: |
@@ -498,6 +518,7 @@ paths:
       operationId: lockBatch
       tags: [Operations]
       parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
         - $ref: '#/components/parameters/BatchId'
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -509,6 +530,8 @@ paths:
       responses:
         '200':
           description: Batch locked
+        '400':
+          $ref: '#/components/responses/MalformedJsonBody'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
   /batches/{batchId}/stage:
@@ -520,6 +543,7 @@ paths:
         staging or signal command is written.
       tags: [Operations]
       parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
         - $ref: '#/components/parameters/BatchId'
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -531,6 +555,8 @@ paths:
       responses:
         '200':
           description: Staging requested for eligible students
+        '400':
+          $ref: '#/components/responses/MalformedJsonBody'
         '409':
           $ref: '#/components/responses/Conflict'
           description: '`VISIT_DISASSOCIATED`, or another state/version conflict.'
@@ -553,9 +579,9 @@ paths:
         family-scoped Parent APIs instead. Classroom staff are still limited to
         their assigned classroom (`none` scope ⇒ empty list).
 
-        **Server drift:** this is ahead of cloud-api at 0fbfd3a, where the route
-        has no role check and serves any actor with a membership at the school.
-        Backend is implementing the gate as P2-056.
+        As built since Backend P2-056 (`requireRole(actor,
+        LIVE_SESSION_READ_ROLES)` in cloud-api `routes/register.ts`); the
+        server matches this contract (P2-048i).
 
         Items are `DismissalRow` (shared with the snapshot and SSE `snapshot`
         surfaces). Held/retained rows carry the optional hold detail with
@@ -621,9 +647,9 @@ paths:
         or `narrative`, is rejected with 422 `RESTRICTION_DETAIL_FORBIDDEN` and
         changes nothing. This is the same key set and code that close, reopen
         and the exception routes already enforce. It is key-based; free text in
-        `reason` is not scanned. **Server drift:** cloud-api at 0fbfd3a accepts
-        these keys on hold with 200 and drops them (Security P2-055s 4a); this
-        contract is ahead of the server until Backend P2-056.
+        `reason` is not scanned. As built since Backend P2-056
+        (`assertNoCustodyText` in cloud-api `auth/actor.ts`, before any write);
+        `POST /dismissals/{dismissalId}/retain` enforces the same keys.
       tags: [Students]
       parameters:
         - $ref: '#/components/parameters/SchoolIdHeader'
@@ -642,6 +668,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HoldDismissalResponse'
+        '400':
+          $ref: '#/components/responses/MalformedJsonBody'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -661,11 +689,126 @@ paths:
                 $ref: '#/components/schemas/ErrorBody'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+  /dismissals/{dismissalId}/retain:
+    post:
+      operationId: retainDismissal
+      summary: Retain a student with staff (dismissal action; not an exception resolution)
+      description: |
+        **P2-048i: the existing cloud-api route, contracted exactly as built**
+        (`POST /v1/dismissals/:dismissalId/retain`,
+        `dismissalService.retainDismissal`). Specs/18 retain. Moves the
+        student dismissal to `dismissed_other_method` (domain command
+        `dismiss_other`; safe disposition, **not** collected, not handed over)
+        and records the retain detail.
+
+        **Roles (as built):** `DISMISSAL_HOLD_RETAIN_ROLES` in cloud-api
+        `auth/roles.ts`, the same set as hold: `pickup_staff`, `rcc_operator`.
+        Every other role is 403 `ROLE_DENIED`, including `exception_operator`
+        and `school_admin`. `exception_operator` gets **no** retain access.
+
+        **Not an exception resolution.** Contracting this route does **not**
+        unblock the C3 action `retain_missing_student`: it stays blocked
+        (`blockCode` `WORKFLOW_MISSING`, 422 `RESOLUTION_ACTION_BLOCKED` on
+        resolve). No approved workflow links a `missing_student` case to this
+        route. Retain does not resolve or touch any exception case, grant
+        guardian authority, clear a custody restriction, confirm handoff,
+        authorize exit, mark collected, or write signal state.
+
+        **Body (as built):** `expectedVersion`, `reason`,
+        `responsibleStaffId`, `safeDisposition`, all required. The server
+        checks, in order: role (403); bay keys (400 `BAY_FORBIDDEN`); custody
+        keys `restrictionDetail`, `custodyNarrative`, `custodyText`,
+        `custodyDetail`, `narrative` (422 `RESTRICTION_DETAIL_FORBIDDEN`, E1,
+        before any write, same set as hold); `Idempotency-Key` (400
+        `IDEMPOTENCY_KEY_MISSING`); blank or missing `reason` (400
+        `REASON_REQUIRED`), `responsibleStaffId` (400
+        `RESPONSIBLE_STAFF_REQUIRED`), `safeDisposition` (400
+        `SAFE_DISPOSITION_REQUIRED`); then `responsibleStaffId` must be an
+        active staff member at `X-School-Id` (422 `RESPONSIBLE_STAFF_INVALID`;
+        the same check as hold since P2-050d); then the dismissal (404
+        `DISMISSAL_NOT_FOUND`) and the state transition. Note that this route's
+        `REASON_REQUIRED` is **400**, unlike the 422 `REASON_REQUIRED` on the
+        exception routes; contracted as built, not changed here.
+
+        `reason` is an operational reason, not a custody narrative (E1); it
+        is not authoritative for release. `safeDisposition` is a free
+        non-blank string; no enum and no fixed reason list are defined (open
+        decision).
+
+        **Response:** the updated row as a retained `DismissalRow`
+        (`RetainDismissalResponse`): `state` `dismissed_other_method`,
+        `disposition` `retained`, `reason`, `safeDisposition`,
+        `responsibleStaffId`. Writes a `retain_dismissal` audit row in the
+        same transaction. No event is emitted.
+
+        Idempotency-Key required; same key and same body replays the original
+        200; same key with a different body is 409 `IDEMPOTENCY_KEY_REUSE` (this
+        route does not use the `IDEMPOTENCY_CONFLICT` mapping). No bay fields.
+      tags: [Students]
+      parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
+        - $ref: '#/components/parameters/DismissalId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RetainDismissalRequest'
+      responses:
+        '200':
+          description: Student retained (dismissed_other_method; not collected)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetainDismissalResponse'
+        '400':
+          description: |
+            `VALIDATION` (body is not valid JSON, is empty, or carries a
+            `__proto__` key; see components/responses/MalformedJsonBody),
+            `BAY_FORBIDDEN`, `IDEMPOTENCY_KEY_MISSING`, `REASON_REQUIRED`,
+            `RESPONSIBLE_STAFF_REQUIRED`, or `SAFE_DISPOSITION_REQUIRED`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+          description: '`CROSS_SCHOOL_DENIED` (no active membership at `X-School-Id`; checked before roles), or `ROLE_DENIED` when the actor lacks pickup_staff or rcc_operator (including exception_operator and school_admin).'
+        '404':
+          description: '`DISMISSAL_NOT_FOUND` (unknown or other-school dismissal), or `SESSION_NOT_FOUND`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '409':
+          $ref: '#/components/responses/Conflict'
+          description: |
+            `VERSION_CONFLICT` (expectedVersion missing or not the current
+            version), `INVALID_TRANSITION` (row already `handed_over`,
+            `absent`, or `dismissed_other_method`), or `IDEMPOTENCY_KEY_REUSE`.
+            Nothing is written.
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          description: |
+            `RESTRICTION_DETAIL_FORBIDDEN` (body carries `restrictionDetail`,
+            `custodyNarrative`, `custodyText`, `custodyDetail` or `narrative`;
+            E1, before any write) or `RESPONSIBLE_STAFF_INVALID`
+            (`responsibleStaffId` is not an active staff member at this school:
+            inactive, other school, unknown, or no staff role).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
   /dismissals/{dismissalId}/acknowledge-staging:
     post:
       operationId: acknowledgeStaging
       tags: [Students]
       parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
         - $ref: '#/components/parameters/DismissalId'
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -677,6 +820,8 @@ paths:
       responses:
         '200':
           description: Staging acknowledged
+        '400':
+          $ref: '#/components/responses/MalformedJsonBody'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
   /dismissals/{dismissalId}/ready:
@@ -684,6 +829,7 @@ paths:
       operationId: markReady
       tags: [Students]
       parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
         - $ref: '#/components/parameters/DismissalId'
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -695,6 +841,8 @@ paths:
       responses:
         '200':
           description: Student ready for pickup (not handoff)
+        '400':
+          $ref: '#/components/responses/MalformedJsonBody'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
   /dismissals/{dismissalId}/handoff:
@@ -713,6 +861,7 @@ paths:
         `/dismissals/{dismissalId}/confirm-physical-handoff`.
       tags: [Students]
       parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
         - $ref: '#/components/parameters/DismissalId'
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -724,6 +873,8 @@ paths:
       responses:
         '200':
           description: Release authorized or pending
+        '400':
+          $ref: '#/components/responses/MalformedJsonBody'
         '403':
           $ref: '#/components/responses/Forbidden'
         '409':
@@ -739,6 +890,7 @@ paths:
       operationId: confirmPhysicalHandoff
       tags: [Students]
       parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
         - $ref: '#/components/parameters/DismissalId'
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -750,6 +902,8 @@ paths:
       responses:
         '200':
           description: Physical handoff recorded
+        '400':
+          $ref: '#/components/responses/MalformedJsonBody'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
   /visits/{visitId}/driver-verifications:
@@ -758,6 +912,7 @@ paths:
       summary: Enhanced Security only
       tags: [Enhanced]
       parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
         - $ref: '#/components/parameters/VisitId'
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -769,6 +924,8 @@ paths:
       responses:
         '201':
           description: Verification recorded
+        '400':
+          $ref: '#/components/responses/MalformedJsonBody'
         '403':
           $ref: '#/components/responses/Forbidden'
         '413':
@@ -779,6 +936,7 @@ paths:
       summary: Validate opaque QR; does not consume
       tags: [Enhanced]
       parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
@@ -789,6 +947,8 @@ paths:
       responses:
         '200':
           description: Validation result with reason codes
+        '400':
+          $ref: '#/components/responses/MalformedJsonBody'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
   /claims/{claimToken}:
@@ -865,6 +1025,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DelegatePassSnapshot'
+        '400':
+          $ref: '#/components/responses/MalformedJsonBody'
         '403':
           description: ACCESS_NOT_APPROVED — approve-access required before mint
         '429':
@@ -897,6 +1059,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DelegatePassSnapshot'
+        '400':
+          $ref: '#/components/responses/MalformedJsonBody'
         '403':
           description: ACCESS_NOT_APPROVED
         '429':
@@ -1021,6 +1185,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Invitation'
+        '400':
+          $ref: '#/components/responses/MalformedJsonBody'
         '403':
           $ref: '#/components/responses/Forbidden'
         '409':
@@ -1057,6 +1223,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Invitation'
+        '400':
+          $ref: '#/components/responses/MalformedJsonBody'
         '403':
           $ref: '#/components/responses/Forbidden'
         '409':
@@ -1091,6 +1259,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Invitation'
+        '400':
+          $ref: '#/components/responses/MalformedJsonBody'
         '403':
           $ref: '#/components/responses/Forbidden'
         '409':
@@ -1120,6 +1290,8 @@ paths:
       responses:
         '200':
           description: Invitation accepted (still pending school approval)
+        '400':
+          $ref: '#/components/responses/MalformedJsonBody'
         '403':
           description: Cross-school/tenant or not invitation owner
         '409':
@@ -1146,6 +1318,8 @@ paths:
                 verifiedPhone: { type: string }
                 verifiedEmail: { type: string }
       responses:
+        '400':
+          $ref: '#/components/responses/MalformedJsonBody'
         '403':
           description: LINK_REVIEW_REQUIRED
         '413':
@@ -1177,7 +1351,7 @@ paths:
         '201':
           description: Import job validated (or rejected with 400 before persistence of validated status)
         '400':
-          description: IMPORT_PRIVILEGE_COLUMN_REJECTED | IMPORT_UNKNOWN_COLUMN | IMPORT_PERMISSION_INVALID
+          description: 'IMPORT_PRIVILEGE_COLUMN_REJECTED | IMPORT_UNKNOWN_COLUMN | IMPORT_PERMISSION_INVALID | VALIDATION (body is not valid JSON, is empty, or carries a `__proto__` key; see components/responses/MalformedJsonBody).'
         '403':
           description: ROLE_DENIED
         '413':
@@ -1345,6 +1519,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CreatePickupPlanChangeResponse'
+        '400':
+          $ref: '#/components/responses/MalformedJsonBody'
         '403':
           $ref: '#/components/responses/Forbidden'
         '422':
@@ -1382,6 +1558,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DecidePickupPlanChangeResponse'
+        '400':
+          $ref: '#/components/responses/MalformedJsonBody'
         '403':
           $ref: '#/components/responses/Forbidden'
         '409':
@@ -1453,6 +1631,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CancelPickupPlanChangeResponse'
+        '400':
+          $ref: '#/components/responses/MalformedJsonBody'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1572,6 +1752,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Delegation'
+        '400':
+          $ref: '#/components/responses/MalformedJsonBody'
         '403':
           $ref: '#/components/responses/Forbidden'
         '409':
@@ -1635,6 +1817,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/RevokeDelegationResponse'
+        '400':
+          $ref: '#/components/responses/MalformedJsonBody'
         '403':
           $ref: '#/components/responses/Forbidden'
         '409':
@@ -1677,6 +1861,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ReserveReleaseResponse'
+        '400':
+          $ref: '#/components/responses/MalformedJsonBody'
         '403':
           $ref: '#/components/responses/Forbidden'
         '409':
@@ -1726,6 +1912,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CommitConsumptionResponse'
+        '400':
+          $ref: '#/components/responses/MalformedJsonBody'
         '403':
           $ref: '#/components/responses/Forbidden'
         '409':
@@ -1866,6 +2054,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ExceptionCase'
+        '400':
+          $ref: '#/components/responses/MalformedJsonBody'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1880,6 +2070,16 @@ paths:
             (`EVIDENCE_REGISTRY_UNAVAILABLE`), or `secondaryReviewerUserId`
             who lacks exception_operator/school_admin at this school.
             Naming that reviewer still does not approve a resolution.
+
+            **Owner and reviewer codes (P2-048i, as built in cloud-api
+            `exceptionsService.assertCreateParticipants`, P2-050e):**
+            `OWNER_NOT_STAFF` when `ownerUserId` is not eligible as owner
+            (no membership at this school, membership deactivated, user
+            account deactivated (`app_user.deactivated_at` set), or no staff
+            role); `REVIEWER_NOT_QUALIFIED` when `secondaryReviewerUserId`
+            does not hold `exception_operator` or `school_admin` here, or the
+            membership or user account is deactivated. Both are checked
+            before the write and again inside it.
           content:
             application/json:
               schema:
@@ -1974,8 +2174,13 @@ paths:
         - `duplicate_active_visit` → `reconcile_duplicate_visit`. No
           contracted reconcile-duplicate route. Visit resolve does not
           reconcile two active visits.
-        - `missing_student` → `retain_missing_student`. Specs/18
-          `POST /dismissals/{id}/retain` is **not** in this OpenAPI.
+        - `missing_student` → `retain_missing_student`. blockCode
+          `WORKFLOW_MISSING`. P2-048i contracts the existing dismissal action
+          `POST /dismissals/{dismissalId}/retain` (roles `pickup_staff`,
+          `rcc_operator`) as built, but that is **not** an approved
+          exception-resolution workflow: no approved workflow links it to
+          this C3 action, `exception_operator` has no retain access, and this
+          action stays blocked.
 
         Unsupported (422 `RESOLUTION_NOT_ALLOWED`, empty `allowedResolutions`):
         `unknown_tag`, `changed_driver`, `custody_restriction`,
@@ -2060,6 +2265,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ResolveExceptionResponse'
+        '400':
+          $ref: '#/components/responses/MalformedJsonBody'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -2192,6 +2399,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SecondaryApprovalResponse'
+        '400':
+          $ref: '#/components/responses/MalformedJsonBody'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -2300,7 +2509,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ResolutionProposalResponse'
         '400':
-          description: '`IDEMPOTENCY_KEY_MISSING` or `BAY_FORBIDDEN`.'
+          description: '`IDEMPOTENCY_KEY_MISSING`, `BAY_FORBIDDEN`, or `VALIDATION` (body is not valid JSON, is empty, or carries a `__proto__` key; see components/responses/MalformedJsonBody).'
           content:
             application/json:
               schema:
@@ -2448,7 +2657,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/AssignExceptionOwnerResponse'
         '400':
-          description: '`IDEMPOTENCY_KEY_MISSING` or `BAY_FORBIDDEN`.'
+          description: '`IDEMPOTENCY_KEY_MISSING`, `BAY_FORBIDDEN`, or `VALIDATION` (body is not valid JSON, is empty, or carries a `__proto__` key; see components/responses/MalformedJsonBody).'
           content:
             application/json:
               schema:
@@ -2666,6 +2875,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AssignMembershipResponse'
+        '400':
+          $ref: '#/components/responses/MalformedJsonBody'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -2699,6 +2910,7 @@ paths:
         (checked before the version compare); no signal command is written.
       tags: [Operations]
       parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
         - $ref: '#/components/parameters/BatchId'
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -2710,6 +2922,8 @@ paths:
       responses:
         '200':
           description: Command proposed/dispatched
+        '400':
+          $ref: '#/components/responses/MalformedJsonBody'
         '409':
           $ref: '#/components/responses/Conflict'
           description: '`VISIT_DISASSOCIATED`, `STALE_VERSION`, or another state conflict.'
@@ -2746,8 +2960,9 @@ components:
         server returns **403 `CROSS_SCHOOL_DENIED`** before any role check, so it
         takes precedence over `ROLE_DENIED`. This applies to every route that
         resolves a school-scoped actor (every route in this document except the
-        public `/claims/*` routes), including routes that do not list this
-        parameter explicitly. A caller with a membership at this school who names
+        public `/claims/*` routes). **P2-048i:** every such operation now lists
+        this parameter explicitly (documentation only; the server behavior is
+        unchanged). A caller with a membership at this school who names
         a record that belongs to another school gets that route's 404, not
         `CROSS_SCHOOL_DENIED`.
     SessionId:
@@ -2797,28 +3012,56 @@ components:
             $ref: '#/components/schemas/ErrorBody'
     PayloadTooLarge:
       description: |
-        **P2-048g.** Request body larger than **1 MiB (1048576 bytes)**, the
-        cloud-api body limit (Fastify's default `bodyLimit`; `buildApp` in
-        `services/cloud-api/src/app.ts` sets no override). Applies to every
-        route that accepts a request body, including the public `/claims/*`
-        routes. Body parsing runs before authentication, school scope and role
-        checks, so an oversize body gets 413 whatever the caller. Nothing is
-        written and no idempotency record is stored.
+        **P2-048g, code frozen in P2-048i.** Request body larger than **1 MiB
+        (1048576 bytes)**, the cloud-api body limit (Fastify's default
+        `bodyLimit`; `buildApp` in `services/cloud-api/src/app.ts` sets no
+        override). Applies to every route that accepts a request body,
+        including the public `/claims/*` routes. Body parsing runs before
+        authentication, school scope and role checks, so an oversize body gets
+        413 whatever the caller. Nothing is written and no idempotency record
+        is stored.
 
-        Body is `ErrorBody`. **No error `code` is frozen yet:** cloud-api has no
-        custom code for this case (Fastify's internal error is
-        `FST_ERR_CTP_BODY_TOO_LARGE`). Clients must key on HTTP status 413, not
-        on `code`.
-
-        **Server drift (against 0fbfd3a):** cloud-api currently answers an
-        oversize body with **500 `INTERNAL`** ("Unexpected server error"),
-        because the error handler in `routes/register.ts` maps every
-        non-`ApiError` to 500. This contract is ahead of the server until
-        Backend P2-056 maps the body-limit error to 413.
+        Body is `ErrorBody` with **`code: PAYLOAD_TOO_LARGE`** (frozen).
+        As built by Backend P2-056: the error handler in
+        `services/cloud-api/src/routes/register.ts` maps Fastify's
+        `FST_ERR_CTP_BODY_TOO_LARGE` to 413 `PAYLOAD_TOO_LARGE` ("Request body
+        exceeds the 1 MiB limit") with `requestId`. The server matches this
+        contract.
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorBody'
+          example:
+            code: PAYLOAD_TOO_LARGE
+            message: Request body exceeds the 1 MiB limit
+            requestId: req_synthetic_413
+    MalformedJsonBody:
+      description: |
+        **P2-048i (as built by Backend P2-056).** 400 **`VALIDATION`** when the
+        JSON request body cannot be parsed: not valid JSON (for example `{bad`,
+        a truncated object, an unterminated array), an empty body sent as
+        `application/json`, or a body carrying a `__proto__` key (prototype
+        poisoning, refused by Fastify's parser). The error handler in
+        `services/cloud-api/src/routes/register.ts` maps Fastify's
+        `FST_ERR_CTP_INVALID_JSON_BODY` and `FST_ERR_CTP_EMPTY_JSON_BODY` to
+        400 `VALIDATION` ("Request body is not valid JSON"). Parsing runs
+        before any handler, so nothing is written and no idempotency record is
+        stored. Applies to every route that accepts a request body.
+
+        **`VALIDATION` has two statuses.** 400 `VALIDATION` is a body
+        parse/shape problem (this response). 422 `VALIDATION` is field-level
+        validation of a parsed body on existing routes (for example a
+        non-integer `expectedVersion` or a non-uuid `ownerUserId`). Clients
+        must read the HTTP status, not only `code`. Neither status is changed
+        here.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorBody'
+          example:
+            code: VALIDATION
+            message: Request body is not valid JSON
+            requestId: req_synthetic_400
     Unauthorized:
       description: Missing or invalid synthetic bearer
       content:
@@ -3888,12 +4131,51 @@ components:
           format: uuid
           nullable: true
           description: P2-041b. Named responsible staff, or null when not named.
+    RetainDismissalRequest:
+      type: object
+      additionalProperties: false
+      description: |
+        P2-048i. Body of `POST /dismissals/{dismissalId}/retain` as built. All
+        four fields are required by the server (blank or missing is 400
+        `REASON_REQUIRED` / `RESPONSIBLE_STAFF_REQUIRED` /
+        `SAFE_DISPOSITION_REQUIRED`). Custody-text keys are 422
+        `RESTRICTION_DETAIL_FORBIDDEN`; bay keys are 400 `BAY_FORBIDDEN`.
+        Clients must not send other keys.
+      required: [expectedVersion, reason, responsibleStaffId, safeDisposition]
+      properties:
+        expectedVersion: { type: integer, minimum: 1 }
+        reason:
+          type: string
+          minLength: 1
+          description: Operational reason. Not custody text (E1); not authoritative for release.
+        responsibleStaffId:
+          type: string
+          format: uuid
+          description: Active staff member at X-School-Id (else 422 RESPONSIBLE_STAFF_INVALID).
+        safeDisposition:
+          type: string
+          minLength: 1
+          description: Free non-blank string as accepted by cloud-api; no enum is defined (open decision).
+    RetainDismissalResponse:
+      description: |
+        P2-048i. The retain action response: the updated row as a retained
+        `DismissalRow` with the retain detail always present.
+      allOf:
+        - $ref: '#/components/schemas/DismissalRow'
+        - type: object
+          required: [disposition, reason, responsibleStaffId, safeDisposition]
+          properties:
+            state: { const: dismissed_other_method }
+            disposition: { const: retained }
+            reason: { type: string, minLength: 1 }
+            responsibleStaffId: { type: string, format: uuid }
+            safeDisposition: { type: string, minLength: 1 }
     DismissalHoldDisposition:
       type: string
       description: |
         P2-050c. Supervision disposition on a dismissal row. `held` mirrors
-        `HoldDismissalResponse.disposition`; `retained` mirrors the cloud-api
-        retain action response. No other values (e.g. never `collected`).
+        `HoldDismissalResponse.disposition`; `retained` mirrors
+        `RetainDismissalResponse.disposition`. No other values (e.g. never `collected`).
       enum: [held, retained]
     DismissalRow:
       type: object
@@ -3924,11 +4206,12 @@ components:
         release, and never clears a custody restriction. No reason values or
         fixed reason list are defined here; that remains an open decision.
 
-        **Retain.** `POST /dismissals/{dismissalId}/retain` stays undocumented
-        in this OpenAPI and the C3 action `retain_missing_student` stays
-        blocked (`WORKFLOW_MISSING`). A row that is already retained may still
-        be read with these fields on the read surfaces; that does not contract
-        or authorize the retain route.
+        **Retain.** `POST /dismissals/{dismissalId}/retain` is contracted as
+        built (P2-048i; `pickup_staff`, `rcc_operator`); its response is a
+        retained `DismissalRow` (`RetainDismissalResponse`). The C3 action
+        `retain_missing_student` stays
+        blocked (`WORKFLOW_MISSING`); reading these fields does not authorize
+        the retain route or any exception resolution.
 
         Reading these fields grants no role, no release authority, and does
         not mark a student collected. No bay fields.
@@ -4486,7 +4769,9 @@ components:
         - duplicate_active_visit / reconcile_duplicate_visit /
           blockCode WORKFLOW_MISSING (no reconcile-duplicate route).
         - missing_student / retain_missing_student /
-          blockCode WORKFLOW_MISSING (POST /dismissals/{id}/retain absent).
+          blockCode WORKFLOW_MISSING (no approved exception-resolution
+          workflow; the P2-048i dismissal retain route is not one and
+          exception_operator has no retain access).
 
         unsupported (resolution null, no C3 action):
         unknown_tag, changed_driver, custody_restriction, stalled_vehicle,

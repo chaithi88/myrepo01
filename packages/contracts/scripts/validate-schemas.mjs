@@ -47,6 +47,31 @@ function assertNoBayFields(obj, label) {
   }
 }
 
+// P2-048i: POST /dismissals/{dismissalId}/retain is contracted as built (pickup_staff,
+// rcc_operator), but the C3 action retain_missing_student stays blocked (WORKFLOW_MISSING)
+// and exception_operator gets no retain access. Replaces the earlier "no retain path" freezes.
+function assertRetainContractedC3Blocked(doc, c3Rows) {
+  const op = doc.paths['/dismissals/{dismissalId}/retain']?.post;
+  if (!op) throw new Error('POST /dismissals/{dismissalId}/retain must be contracted (P2-048i)');
+  if (Object.keys(doc.paths).some((p) => p.endsWith('/retain') && p !== '/dismissals/{dismissalId}/retain')) {
+    throw new Error('only POST /dismissals/{dismissalId}/retain may be a retain path');
+  }
+  const d = op.description ?? '';
+  if (!d.includes('`pickup_staff`, `rcc_operator`')) throw new Error('retain roles must be pickup_staff, rcc_operator');
+  if (!/`exception_operator` gets \*\*no\*\* retain access/.test(d)) throw new Error('retain must state exception_operator gets no retain access');
+  if (!/does \*\*not\*\*\s+unblock the C3 action `retain_missing_student`/.test(d)) throw new Error('retain must state C3 retain_missing_student stays blocked');
+  const f403 = op.responses?.['403']?.description ?? '';
+  if (!f403.includes('ROLE_DENIED') || !f403.includes('exception_operator')) throw new Error('retain 403 must deny exception_operator with ROLE_DENIED');
+  if (c3Rows) {
+    const r = c3Rows.find((x) => x.exceptionType === 'missing_student');
+    if (!r || r.resolution !== 'retain_missing_student' || r.status !== 'blocked' || r.blockCode !== 'WORKFLOW_MISSING' || r.underlyingWorkflow !== null) {
+      throw new Error('C3 missing_student/retain_missing_student must stay blocked WORKFLOW_MISSING with no underlying workflow');
+    }
+  }
+  return 'retain path contracted (pickup_staff/rcc_operator, no exception_operator); C3 retain_missing_student blocked WORKFLOW_MISSING';
+}
+const c3RowsFixture = () => JSON.parse(readFileSync(join(resolve(dirname(fileURLToPath(import.meta.url)), '..'), 'fixtures', 'responses', 'c3-resolution-map.json'), 'utf8')).rows;
+
 let failed = 0;
 let passed = 0;
 
@@ -329,10 +354,7 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
       throw new Error('CreateExceptionRequest.sessionId must stay required');
     }
     checks.push('ExceptionCase.sessionId uuid|null and required; create still requires sessionId');
-    if (doc.paths['/dismissals/{dismissalId}/retain'] || Object.keys(doc.paths).some((p) => p.endsWith('/retain'))) {
-      throw new Error('retain route must not be in OpenAPI (retain_missing_student stays WORKFLOW_MISSING)');
-    }
-    checks.push('no retain route');
+    checks.push(assertRetainContractedC3Blocked(doc, c3RowsFixture()));
     console.log(`PASS P2-041c freezes: ${checks.join('; ')}`);
     passed += 1;
   } catch (err) {
@@ -429,12 +451,12 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     if (Object.keys(doc.paths).some((p) => /assign|\/owner/.test(p) && p !== '/exceptions/{exceptionId}/owner')) {
       throw new Error('only POST /exceptions/{exceptionId}/owner may assign an owner');
     }
-    if (Object.keys(doc.paths).some((p) => p.endsWith('/retain'))) throw new Error('retain route must stay absent');
+    assertRetainContractedC3Blocked(doc, c3RowsFixture());
     const env = loadJson(join(eventsDir, 'event-envelope.schema.json'));
     for (const k of ['schemaVersion', 'occurredAt', 'source', 'actorId', 'correlationId', 'sessionId']) {
       if (!env.required.includes(k)) throw new Error(`envelope schema changed: ${k} no longer required`);
     }
-    checks.push('no proposal event, only the P2-048a owner route/event, no retain route, envelope unchanged');
+    checks.push('no proposal event, only the P2-048a owner route/event, retain contracted but C3 retain blocked, envelope unchanged');
     console.log(`PASS P2-041d freezes: ${checks.join('; ')}`);
     passed += 1;
   } catch (err) {
@@ -629,8 +651,8 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
       throw new Error('DismissalRow must carry the E1 reason note');
     }
     if (!/retain_missing_student` stays\s+blocked/.test(S.DismissalRow.description)) throw new Error('DismissalRow must note retain stays blocked');
-    if (Object.keys(doc.paths).some((x) => x.endsWith('/retain'))) throw new Error('retain route must stay absent');
-    checks.push('optional fields, disposition enum, no reason list, E1 + retain notes, no retain route');
+    assertRetainContractedC3Blocked(doc, c3RowsFixture());
+    checks.push('optional fields, disposition enum, no reason list, E1 + retain notes, retain contracted but C3 retain blocked');
 
     // Cross-check field names against cloud-api as served (read-only; skipped if absent).
     const svc = resolve(root, '..', '..', 'services', 'cloud-api', 'src', 'services', 'dismissalService.ts');
@@ -752,8 +774,8 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     if (!owner || owner.operationId !== 'assignExceptionOwner') throw new Error('owner route changed');
     const resolve = doc.paths['/exceptions/{exceptionId}/resolve'].post;
     if (!/exception_operator.? only/.test(resolve.summary)) throw new Error('resolve must stay exception_operator only');
-    if (Object.keys(doc.paths).some((x) => x.endsWith('/retain'))) throw new Error('retain route must stay absent');
-    checks.push('owner route, resolve, retain unchanged');
+    assertRetainContractedC3Blocked(doc, c3RowsFixture());
+    checks.push('owner route and resolve unchanged; C3 retain still blocked');
     console.log(`PASS P2-048e contract: ${checks.join('; ')}`);
     passed += 1;
   } catch (err) {
@@ -832,7 +854,9 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
       if (!f.includes('ROLE_DENIED') || !f.includes('guardian') || !f.includes('device_adapter')) throw new Error(`${name} 403 must document ROLE_DENIED for guardian/device_adapter`);
     }
     if (/any resolved actor/i.test(ops.dismissals.description)) throw new Error('GET /dismissals must not say "any resolved actor"');
-    if (!/P2-056/.test(ops.dismissals.description)) throw new Error('GET /dismissals must note it is ahead of the server until P2-056');
+    // P2-048i: P2-056 is merged; the "ahead of the server" note is gone and the gate is as built.
+    if (/ahead of (cloud-api|the server)/i.test(ops.dismissals.description)) throw new Error('GET /dismissals must not keep the pre-P2-056 drift note');
+    if (!/As built since Backend P2-056/.test(ops.dismissals.description)) throw new Error('GET /dismissals must say the gate is as built since P2-056');
     return LIVE.join(', ');
   });
 
@@ -841,7 +865,11 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     if (!r) throw new Error('components/responses/PayloadTooLarge missing');
     if (!/1048576/.test(r.description) || !/1 MiB/.test(r.description)) throw new Error('must state the 1 MiB (1048576 byte) limit');
     if (r.content['application/json'].schema.$ref !== '#/components/schemas/ErrorBody') throw new Error('body must be ErrorBody');
-    if (!/500 `INTERNAL`/.test(r.description)) throw new Error('must record server drift (500 INTERNAL today)');
+    // P2-048i: code frozen; the pre-P2-056 500 drift note is removed.
+    if (!r.description.includes('`code: PAYLOAD_TOO_LARGE`') || r.content['application/json'].example?.code !== 'PAYLOAD_TOO_LARGE') {
+      throw new Error('PayloadTooLarge must freeze code PAYLOAD_TOO_LARGE');
+    }
+    if (/500 `INTERNAL`|No error `code` is frozen/.test(r.description)) throw new Error('PayloadTooLarge must not keep the pre-P2-056 drift note');
     let withBody = 0;
     for (const [path, item] of Object.entries(doc.paths)) {
       for (const [m, op] of Object.entries(item)) {
@@ -868,12 +896,169 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     return CUSTODY_KEYS.join(', ');
   });
 
-  run('retain stays out', () => {
-    if (Object.keys(doc.paths).some((x) => /retain/.test(x))) throw new Error('retain route must stay absent');
+  run('retain contracted, C3 retain blocked', () => {
+    assertRetainContractedC3Blocked(doc, c3RowsFixture());
     const owner = doc.paths['/exceptions/{exceptionId}/owner']?.post;
     if (!owner || owner.operationId !== 'assignExceptionOwner') throw new Error('owner route changed');
     if (doc.paths['/exceptions/{exceptionId}/eligible-owners']?.get?.operationId !== 'listEligibleExceptionOwners') throw new Error('eligible-owners changed');
-    return 'no /retain path; owner and eligible-owners unchanged';
+    return 'retain path present, C3 retain blocked; owner and eligible-owners unchanged';
+  });
+}
+
+// P2-048i: document what the server does after P2-056 / P2-050e (docs only).
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const responsesDir = join(root, 'fixtures', 'responses');
+  const where = (op, status) => op?.responses?.[status]?.description ?? '';
+  const CUSTODY_KEYS = ['restrictionDetail', 'custodyNarrative', 'custodyText', 'custodyDetail', 'narrative'];
+  const apiSrc = (rel) => {
+    const f = resolve(root, '..', '..', 'services', 'cloud-api', 'src', ...rel.split('/'));
+    return existsSync(f) ? readFileSync(f, 'utf8') : null;
+  };
+  const ops = [];
+  for (const [path, item] of Object.entries(doc.paths)) {
+    for (const [m, op] of Object.entries(item)) if (op?.responses) ops.push([path, m, op]);
+  }
+  const run = (label, fn) => {
+    try {
+      const detail = fn();
+      console.log(`PASS P2-048i ${label}${detail ? `: ${detail}` : ''}`);
+      passed += 1;
+    } catch (err) {
+      console.error(`FAIL P2-048i ${label}: ${err.message}`);
+      failed += 1;
+    }
+  };
+  const v = (name) => {
+    const fn = ajv.getSchema(`rideguard-openapi#/components/schemas/${name}`);
+    if (!fn) throw new Error(`schema ${name} not found`);
+    return fn;
+  };
+
+  run('413 PAYLOAD_TOO_LARGE frozen', () => {
+    const r = doc.components.responses.PayloadTooLarge;
+    if (r.content['application/json'].example?.code !== 'PAYLOAD_TOO_LARGE') throw new Error('example code must be PAYLOAD_TOO_LARGE');
+    const src = apiSrc('routes/register.ts');
+    if (src) {
+      if (!/FST_ERR_CTP_BODY_TOO_LARGE[\s\S]{0,200}status\(413\)[\s\S]{0,120}'PAYLOAD_TOO_LARGE'/.test(src)) throw new Error('server drift: register.ts no longer maps the body limit to 413 PAYLOAD_TOO_LARGE');
+      return 'matches cloud-api register.ts';
+    }
+    return 'cloud-api source absent; server cross-check skipped';
+  });
+
+  run('400 VALIDATION for unparseable/empty/__proto__ bodies', () => {
+    const r = doc.components.responses.MalformedJsonBody;
+    if (!r) throw new Error('components/responses/MalformedJsonBody missing');
+    const d = r.description;
+    for (const k of ['`VALIDATION`', '`__proto__`', 'empty body', '422 `VALIDATION`', '400 `VALIDATION`']) if (!d.includes(k)) throw new Error(`MalformedJsonBody must mention ${k}`);
+    if (r.content['application/json'].schema.$ref !== '#/components/schemas/ErrorBody' || r.content['application/json'].example?.code !== 'VALIDATION') throw new Error('MalformedJsonBody must be ErrorBody with code VALIDATION');
+    let n = 0;
+    for (const [path, m, op] of ops) {
+      if (!op.requestBody) continue;
+      const r400 = op.responses['400'];
+      if (!r400) throw new Error(`${m} ${path} has a request body but no 400`);
+      const ok = r400.$ref === '#/components/responses/MalformedJsonBody' || (where(op, '400').includes('VALIDATION') && where(op, '400').includes('MalformedJsonBody'));
+      if (!ok) throw new Error(`${m} ${path} 400 must reference MalformedJsonBody or name VALIDATION`);
+      n += 1;
+    }
+    const src = apiSrc('routes/register.ts');
+    if (src && !/FST_ERR_CTP_INVALID_JSON_BODY'[\s\S]{0,120}FST_ERR_CTP_EMPTY_JSON_BODY'[\s\S]{0,120}status\(400\)[\s\S]{0,120}'VALIDATION'/.test(src)) {
+      throw new Error('server drift: register.ts no longer maps invalid/empty JSON to 400 VALIDATION');
+    }
+    return `${n} operations with a request body`;
+  });
+
+  run('X-School-Id on every school-scoped operation', () => {
+    let n = 0;
+    for (const [path, m, op] of ops) {
+      const has = JSON.stringify(op.parameters ?? []).includes('#/components/parameters/SchoolIdHeader');
+      if (path.startsWith('/claims/')) {
+        if (has) throw new Error(`${m} ${path} is public and must not list X-School-Id`);
+        continue;
+      }
+      if (!has) throw new Error(`${m} ${path} must list X-School-Id`);
+      n += 1;
+    }
+    for (const [p, m] of [['/sessions', 'post'], ['/observations', 'post'], ['/batches', 'post'], ['/batches/{batchId}/lock', 'post'], ['/batches/{batchId}/stage', 'post'], ['/batches/{batchId}/authorize-exit', 'post']]) {
+      if (!JSON.stringify(doc.paths[p][m].parameters).includes('SchoolIdHeader')) throw new Error(`${m} ${p} missing X-School-Id`);
+    }
+    return `${n} operations (all but public /claims/*)`;
+  });
+
+  for (const [file, name, ok] of [
+    ['retain-dismissal-request.valid.json', 'RetainDismissalRequest', true],
+    ['retain-dismissal.response.json', 'RetainDismissalResponse', true],
+    ['retain-dismissal.response.json', 'DismissalRow', true],
+    ['retain-dismissal-request.custody-narrative.invalid.json', 'RetainDismissalRequest', false],
+    ['retain-dismissal-request.no-safe-disposition.invalid.json', 'RetainDismissalRequest', false],
+    ['retain-dismissal.not-dismissed-other.invalid.json', 'RetainDismissalResponse', false],
+    ['retain-dismissal.no-safe-disposition.invalid.json', 'RetainDismissalResponse', false],
+  ]) {
+    run(`${ok ? 'response' : 'negative'} ${file} (${name})`, () => {
+      const data = loadJson(join(responsesDir, file));
+      assertNoBayFields(data, file);
+      const res = v(name)(data);
+      if (ok && !res) throw new Error(ajv.errorsText(v(name).errors));
+      if (!ok && res) throw new Error('accepted but must be rejected');
+    });
+  }
+
+  run('retain route as built', () => {
+    const op = doc.paths['/dismissals/{dismissalId}/retain'].post;
+    if (op.operationId !== 'retainDismissal') throw new Error('operationId must be retainDismissal');
+    const params = JSON.stringify(op.parameters);
+    for (const p of ['SchoolIdHeader', 'DismissalId', 'IdempotencyKey']) if (!params.includes(p)) throw new Error(`missing ${p}`);
+    const d422 = where(op, '422');
+    for (const c of ['RESPONSIBLE_STAFF_INVALID', 'RESTRICTION_DETAIL_FORBIDDEN']) if (!d422.includes(c)) throw new Error(`422 must document ${c}`);
+    for (const k of CUSTODY_KEYS) if (!d422.includes(`\`${k}\``)) throw new Error(`422 must name custody key ${k}`);
+    for (const c of ['REASON_REQUIRED', 'RESPONSIBLE_STAFF_REQUIRED', 'SAFE_DISPOSITION_REQUIRED', 'BAY_FORBIDDEN', 'IDEMPOTENCY_KEY_MISSING', 'VALIDATION']) if (!where(op, '400').includes(c)) throw new Error(`400 must document ${c}`);
+    for (const c of ['VERSION_CONFLICT', 'INVALID_TRANSITION', 'IDEMPOTENCY_KEY_REUSE']) if (!where(op, '409').includes(c)) throw new Error(`409 must document ${c}`);
+    if (!where(op, '404').includes('DISMISSAL_NOT_FOUND')) throw new Error('404 must document DISMISSAL_NOT_FOUND');
+    if (op.responses['413']?.$ref !== '#/components/responses/PayloadTooLarge') throw new Error('413 missing');
+    if (op.responses['200'].content['application/json'].schema.$ref !== '#/components/schemas/RetainDismissalResponse') throw new Error('200 must be RetainDismissalResponse');
+    const req = doc.components.schemas.RetainDismissalRequest;
+    if (JSON.stringify([...req.required].sort()) !== JSON.stringify(['expectedVersion', 'reason', 'responsibleStaffId', 'safeDisposition'])) throw new Error('RetainDismissalRequest.required drifted');
+    if (req.additionalProperties !== false) throw new Error('RetainDismissalRequest must be additionalProperties false');
+    for (const k of CUSTODY_KEYS) if (k in req.properties) throw new Error(`RetainDismissalRequest must not accept ${k}`);
+    const checks = [assertRetainContractedC3Blocked(doc, c3RowsFixture())];
+    const reg = apiSrc('routes/register.ts');
+    const rolesTs = apiSrc('auth/roles.ts');
+    if (reg && rolesTs) {
+      const route = reg.slice(reg.indexOf("'/v1/dismissals/:dismissalId/retain'") - 400, reg.indexOf("dismissals.retainDismissal("));
+      for (const k of ['expectedVersion', 'reason', 'responsibleStaffId', 'safeDisposition']) if (!route.includes(`${k}:`)) throw new Error(`server retain body lacks ${k}`);
+      if (!route.includes('requireRole(actor, DISMISSAL_HOLD_RETAIN_ROLES)') || !route.includes('assertNoCustodyText(req.body)')) throw new Error('server drift: retain role gate or custody check changed');
+      const m = rolesTs.match(/DISMISSAL_HOLD_RETAIN_ROLES[^=]*=\s*\[([\s\S]*?)\]/);
+      const got = [...(m?.[1] ?? '').matchAll(/Roles\.(\w+)/g)].map((x) => x[1]).sort();
+      if (JSON.stringify(got) !== JSON.stringify(['pickupStaff', 'rccOperator'])) throw new Error(`server drift: DISMISSAL_HOLD_RETAIN_ROLES is ${got.join(',')}`);
+      checks.push('server body keys, roles and custody check match');
+    }
+    return checks.join('; ');
+  });
+
+  run('no pre-P2-056 drift notes; server has the P2-056 fixes', () => {
+    const text = readFileSync(openapiPath, 'utf8');
+    if (/ahead of the server until (Backend )?P2-056|ahead of cloud-api at 0fbfd3a/.test(text)) throw new Error('OpenAPI still carries an "ahead of the server until P2-056" note');
+    const reg = apiSrc('routes/register.ts');
+    if (!reg) return 'cloud-api source absent; server cross-check skipped';
+    const list = reg.slice(reg.indexOf("'/v1/dismissals', async"), reg.indexOf("'/v1/dismissals', async") + 600);
+    if (!list.includes('requireRole(actor, LIVE_SESSION_READ_ROLES)')) throw new Error('server drift: GET /dismissals is not gated by LIVE_SESSION_READ_ROLES');
+    for (const r of ['hold', 'retain']) {
+      const i = reg.indexOf(`'/v1/dismissals/:dismissalId/${r}'`);
+      if (!reg.slice(i, i + 500).includes('assertNoCustodyText(req.body)')) throw new Error(`server drift: ${r} does not reject custody keys`);
+    }
+    return 'GET /dismissals LIVE_SESSION_READ_ROLES, hold/retain custody keys, 413/400 mapping';
+  });
+
+  run('POST /exceptions create owner/reviewer codes', () => {
+    const d = where(doc.paths['/exceptions'].post, '422');
+    for (const c of ['OWNER_NOT_STAFF', 'REVIEWER_NOT_QUALIFIED']) if (!d.includes(c)) throw new Error(`create 422 must document ${c}`);
+    const svc = apiSrc('services/exceptionsService.ts');
+    if (svc) {
+      if (!/ApiError\(422, 'OWNER_NOT_STAFF'/.test(svc) || !/422,\s*'REVIEWER_NOT_QUALIFIED'/.test(svc)) throw new Error('server drift: create codes changed');
+      return 'matches exceptionsService.assertCreateParticipants';
+    }
+    return 'cloud-api source absent; server cross-check skipped';
   });
 }
 
