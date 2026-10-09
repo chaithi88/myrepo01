@@ -40,6 +40,7 @@ comes from edge), (b) test-inserted batch rows only in the bypass test's correct
 | 6 | D1 / E1 | closure-matrix | passed | 7 checks (custody text: 4 keys × 6 routes = 24 requests) |
 | 1–6 | QA API matrix total | closure-matrix.test.ts | **passed 31/31 tests, 91 recorded checks, 0 skipped** | |
 | 5 | **Security bypass: rejected 409 resolve re-links a disassociated visit** | `disassociation-bypass.test.ts` (logs/bypass-test.txt, logs/bypass-results.jsonl) | **failed 2/7 passed, 5 failed** (expected; pending Backend P2-042f) | 7 |
+| 5 | Security bypass test, **re-run on `6b4716f`** (P2-042f + P2-041e; NOT final) | `bypass-6b4716f.md`, logs/bypass-6b4716f-test.txt | **6b4716f: passed 7/7** (f3b249e: failed 5/7) | 7 |
 | 7 | RCC UI against real API | `tests/e2e/specs/p2-045-rcc-closure.spec.ts` (logs/playwright-p2-045.txt, screenshots/) | passed 4/4 (final run on fresh stack DB) | 4 tests, 14 screenshots |
 | 8 | P2-035 delegate journey | p2-035-delegate-journey.spec.ts (logs/playwright-p2-035.txt; attempt 1 in logs/playwright-p2-035-attempt1.txt + p2035-attempt1/) | passed 3/3 on attempt 2; attempt 1 2/3 (see Failures) | 3 |
 | 8 | parent-enhanced incl. T24–T29 | logs/reg-parent-enhanced.txt | passed 24/24 (T24–T29 ok 14–19) | 24 |
@@ -73,6 +74,14 @@ Skips: none in any suite.
    Also: `mark_collected` → 422 RESOLUTION_FORBIDDEN; blank reason → 422 REASON_REQUIRED. Every rejected case stayed unresolved.
 6. **D1/E1**: non-empty refs → 422 EVIDENCE_REGISTRY_UNAVAILABLE on create, resolve, proposal, approval; correct_misread_plate with omitted and empty refs → 422 EVIDENCE_REQUIRED; `restrictionDetail/custodyNarrative/custodyText/narrative` on create, resolve, close, reopen, proposal, approval → 24/24 422 RESTRICTION_DETAIL_FORBIDDEN; session unchanged, no row stored.
 7. **RCC UI** (real API, 4 signed actors): 7a proposer disassociates mismatched case — UI text "Visit observation disassociated … The exception is not resolved; it remains In progress", note "not exception resolution"; backend case not resolved, visitDisassociation set, 1 disassociation row; POST /batches 409 VISIT_DISASSOCIATED. 7b blocked reasons visible: duplicate_active_visit "RESOLUTION_ACTION_BLOCKED · WORKFLOW_MISSING", overtaking "RESOLUTION_NOT_ALLOWED"; backend allowedResolutions []. 7c proposer stores proposal (rev 1), own approve disabled with SELF_APPROVAL reason; reviewer approves (row data-valid=true; backend valid, approvedForCurrentRevision true, authorizesResolution false); proposer re-proposes ("superseded"); reviewer reload shows data-valid=false + "No independent valid approval"; backend rev 2, invalidatedAt set; old id 409 PROPOSAL_SUPERSEDED. 7d userOakRcc: close/reopen disabled with block message; admin: close → "A student has no terminal disposition yet." (backend active) → API hold with named staff → "…not exited or cancelled…" (RECONCILIATION_INCOMPLETE, backend active) → fixture visits exited → close with fixed-choice acks → "Session closed … No hold was cleared and no student was marked collected" (backend closed, 1 report, Jordan held, cases unresolved, ack actor = userOakAdmin, ack consts false) → reopen "Session reopened … Commands not replayed, authorizations not restored, handoff status unchanged" (backend reopened, report byte-identical, signal_command unchanged, 1 session_reopen audit) → re-close (2 reports, first byte-identical, UI shows new report id). Screenshots `screenshots/7a-*`…`7d-*`.
+
+## Per-commit: Security bypass test (`tests/acceptance/p2-045/disassociation-bypass.test.ts`)
+| Commit | Result | Notes |
+|---|---|---|
+| `f3b249e` | failed — 2 passed, 5 failed of 7 | rejected 409 visit resolve re-linked the visit; batch 201, stage 200, authorize-exit 200, 1 signal_command |
+| `6b4716f` (P2-042f + P2-041e, **not final**; P2-042g pending) | passed 7/7 | no test change; P2-041e contract re-checked (see `bypass-6b4716f.md`) |
+
+Every other row in this SUMMARY ran on `f3b249e` only.
 
 ## Failures (actual vs expected)
 | Test | Commit | Expected (oracle) | Actual | Owner |
@@ -128,7 +137,7 @@ Other non-product notes (not product failures):
 | SECONDARY_APPROVAL_REQUIRED / SECONDARY_APPROVAL_INVALID (resolve gate) | not-run | Same unreachable gate. | RG Backend |
 | Visit exit / batch close through the API before close | not-run (fixture used) | No cloud-api route sets visit `exited`/`cancelled` or batch `closed`; A2 valid close with any visit needed a DB fixture. | RG Backend (edge exit path) |
 | VISIT_DISASSOCIATED on handoff / Enhanced reserve-commit | not-run | Explicitly not contracted (RG016:143, open decision). | RG Architect |
-| Re-link via rejected 409 resolve (Security bypass) | **failed** | See Failures; pending P2-042f. | RG Backend |
+| Re-link via rejected 409 resolve (Security bypass) | failed on f3b249e; passed 7/7 on 6b4716f (not final) | Fixed by P2-042f; re-run on the final tip still required. | RG Backend |
 
 Logs are committed as `.txt` copies (repo .gitignore excludes `*.log`).
 
