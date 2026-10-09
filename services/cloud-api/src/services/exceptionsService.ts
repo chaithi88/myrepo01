@@ -658,6 +658,64 @@ async function staffRolesAtSchool(
   return parseRoles(row.roles_json).filter((role) => STAFF_SET.has(role));
 }
 
+/**
+ * P2-048f: the one owner-eligibility function. Both POST /v1/exceptions/:id/owner
+ * (assignExceptionOwner) and GET /v1/exceptions/:id/eligible-owners (listEligibleExceptionOwners)
+ * call this, so the list and the write route cannot disagree (P2-048e contract).
+ *
+ * Eligible iff: a membership at the actor's school and tenant with membership.deactivated_at null,
+ * app_user.deactivated_at null (P2-048f defect fix), and at least one role in STAFF_ROLES (the
+ * contract's StaffRole set). Returns userId, displayName (app_user.display_name) and the user's staff
+ * roles at this school. No contact fields are selected. Pass onlyUserId to test one user.
+ * Ordered by user id (stable, non-normative).
+ *
+ * Owner-at-create (ownerUserId on POST /v1/exceptions) and reviewer checks still use
+ * staffRolesAtSchool and are deliberately unchanged here.
+ */
+export interface EligibleOwnerDto {
+  userId: string;
+  displayName: string | null;
+  roles: string[];
+}
+
+async function eligibleOwnersAtSchool(
+  db: DbClient,
+  actor: ActorContext,
+  onlyUserId?: string,
+): Promise<EligibleOwnerDto[]> {
+  const params: string[] = [actor.schoolId, actor.tenantId];
+  let filter = '';
+  if (onlyUserId !== undefined) {
+    filter = ' AND m.user_id = ?';
+    params.push(onlyUserId);
+  }
+  const rows = await db.all<{ user_id: string; roles_json: unknown; display_name: string | null }>(
+    `SELECT m.user_id AS user_id, m.roles_json AS roles_json, u.display_name AS display_name
+       FROM membership m
+       JOIN app_user u ON u.id = m.user_id
+      WHERE m.school_id = ? AND m.tenant_id = ?
+        AND m.deactivated_at IS NULL
+        AND u.deactivated_at IS NULL${filter}
+      ORDER BY m.user_id`,
+    params,
+  );
+  const out: EligibleOwnerDto[] = [];
+  for (const row of rows) {
+    const roles = [...new Set(parseRoles(row.roles_json).filter((role) => STAFF_SET.has(role)))];
+    if (roles.length === 0) continue;
+    out.push({
+      userId: String(row.user_id),
+      displayName: row.display_name == null ? null : String(row.display_name),
+      roles,
+    });
+  }
+  return out;
+}
+
+async function isEligibleOwner(db: DbClient, actor: ActorContext, userId: string): Promise<boolean> {
+  return (await eligibleOwnersAtSchool(db, actor, userId)).length > 0;
+}
+
 function assertQueryKeys(query: Record<string, unknown>, allowed: Set<string>, code: string): void {
   for (const key of Object.keys(query)) {
     if (!allowed.has(key)) {
@@ -1876,8 +1934,8 @@ export async function assignExceptionOwner(
     throw new ApiError(409, 'STALE_VERSION', `expectedVersion ${expectedVersion} does not match version ${existing.version}`);
   }
   const assertEligible = async () => {
-    const roles = await staffRolesAtSchool(db, actor, ownerUserId);
-    if (!roles || roles.length === 0) {
+    // P2-048f: same function as GET .../eligible-owners (excludes deactivated app_user too).
+    if (!(await isEligibleOwner(db, actor, ownerUserId))) {
       throw new ApiError(
         422,
         'OWNER_NOT_ELIGIBLE',
@@ -1995,6 +2053,31 @@ export async function assignExceptionOwner(
       permitsSelfSecondaryApproval: false,
     },
   };
+}
+
+/**
+ * P2-048f: GET /v1/exceptions/:id/eligible-owners (listEligibleExceptionOwners, P2-048e contract).
+ * Read-only: no writes, no audit, no event. Role gate (school_admin | exception_operator) is
+ * enforced by the route with EXCEPTION_OWNER_ASSIGN_ROLES, the same constant as POST .../owner;
+ * it is re-checked here. Unknown or other-school/tenant case is 404 NOT_FOUND (same as the owner
+ * route). The list is exactly eligibleOwnersAtSchool, the function the owner route uses.
+ */
+export async function listEligibleExceptionOwners(
+  db: DbClient,
+  actor: ActorContext,
+  exceptionId: string,
+): Promise<{ eligibleOwners: EligibleOwnerDto[] }> {
+  if (!actor.roles.includes('exception_operator') && !actor.roles.includes('school_admin')) {
+    throw new ApiError(403, 'ROLE_DENIED', 'Only school_admin or exception_operator may list eligible exception owners');
+  }
+  // Any 8-4-4-4-12 hex id is looked up; anything else is 404 without a query (PG uuid cast safety).
+  const existing = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(exceptionId)
+    ? await loadCase(db, actor.schoolId, exceptionId)
+    : undefined;
+  if (!existing || String(existing.tenant_id) !== actor.tenantId) {
+    throw new ApiError(404, 'NOT_FOUND', 'Exception not found');
+  }
+  return { eligibleOwners: await eligibleOwnersAtSchool(db, actor) };
 }
 
 /**
