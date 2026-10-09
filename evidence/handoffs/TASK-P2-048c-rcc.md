@@ -7,7 +7,7 @@ Base: main `a505fece8634a7dff10830d40f7bece8bb8f161c` ("Merge task/P2-048b-disas
 - Verified: `git merge-base --is-ancestor a505fec main` succeeds, and a505fec contains P2-044b `048baef`.
 - Main has since advanced to `8bbcf59` (P2-051b CI postgres-integration migrate path, CI/infra only). This branch is cut from a505fec as instructed and was not rebased.
 
-Implementation: `4d5fa5a36703c41c7861ab86d14e59fe04211466`.
+Implementation: `4d5fa5a36703c41c7861ab86d14e59fe04211466`, then follow-up `b3f22ac6c84419d2b91a430eada4881968c88744` (Coordinator change: owner reason is free text). These are new commits on top of `cf15baf`; nothing was amended or rebased.
 
 Sources read on a505fec:
 - `packages/contracts/openapi/openapi.yaml` (`/exceptions/{exceptionId}/owner`, `AssignExceptionOwnerRequest`, `ExceptionOwnerAssignment`, `AssignExceptionOwnerResponse`, `/memberships`, `/me`);
@@ -41,9 +41,14 @@ Sources read on a505fec:
 1. **Owner assign/reassign** (`lib/ownerAssign.ts`, `components/OwnerAssignPanel.tsx`, `hooks/useOpsWorkspace.ts assignOwner`). It is shown in the exception detail, in both the custody (E1) branch and the general branch.
    - **Roles:** the control appears only for school_admin and exception_operator. rcc_operator and all other roles see `Owner: <name>` read-only, with "Only school_admin or exception_operator can assign or reassign the owner… No request will be sent." They get no select, button, or input.
    - **Owner choices:** `ownerChoicesFromMe(me, schoolId)` returns the signed-in user only when their membership at this school holds a staff role. A visible line reads "Other staff: blocked. No contracted same-school staff list exists on this build…". The planner refuses any id that was not offered (`OWNER_NOT_OFFERED`).
-   - **Reason:** chosen from a fixed list of five short reasons (`OWNER_REASONS`). There is no free-text field anywhere in the panel. The contract allows any non-blank string, and the RCC sends only these. Nothing is sent without one (`REASON_REQUIRED`).
+   - **Reason (follow-up `b3f22ac`):** the fixed list of five reasons was dropped, because fixed reason lists are an unapproved product policy (Coordinator). The reason now follows the contract's shape: a required free-text string.
+     - It is a single-line `<input type="text">` (`owner-reason`), not a textarea or narrative area.
+     - Helper text, exactly: "Operational reason only, no custody details" (E1), linked with `aria-describedby`.
+     - Blank or whitespace-only input is not sent. The panel shows `REASON_REQUIRED: A reason is required. A blank or spaces-only reason is not accepted.`, and the server's 422 `REASON_REQUIRED` is shown the same way.
+     - **Length limit: none.** `AssignExceptionOwnerRequest.reason` is `type: string, minLength: 1` with no `maxLength`; openapi.yaml contains no `maxLength` at all. The server validator `exceptionsService.requireReason` has no length check. The RCC therefore enforces no limit and puts no `maxlength` on the input (`OWNER_REASON_MAX_LENGTH = null`). Fastify's default request body limit is a transport limit, not a contract rule, so it was not mirrored.
+     - **Trimming: none.** `requireReason` rejects a non-string or `value.trim().length === 0`, but returns and stores the original untrimmed value. The RCC matches that: it checks `reason.trim().length === 0` to block, and otherwise sends the text exactly as typed. The real-API test confirms that a padded reason comes back unchanged in `assignment.reason`, the response audit, the `audit_event` row, and `GET /v1/audit-events`.
    - **Body:** exactly `{expectedVersion, ownerUserId, reason}`. `expectedVersion` is the server `ExceptionCase.version`; with no valid version the planner shows `VERSION_REQUIRED` and does not send. Reassigning to the current owner is blocked locally (`ALREADY_OWNER`), and derived (non-server) rows are blocked (`NOT_SERVER_CASE`).
-   - **Idempotency-Key mechanism:** `nextOwnerAttempt` creates one `Idempotency-Key` (`exception-owner-<uuid>`) per submit attempt. The attempt fingerprint is case id + expectedVersion + ownerUserId + reason.
+   - **Idempotency-Key mechanism:** `nextOwnerAttempt` creates one `Idempotency-Key` (`exception-owner-<uuid>`) per submit attempt. The attempt fingerprint is case id + expectedVersion + ownerUserId + the free-text reason as typed, so any edit to the reason, including whitespace, starts a new attempt with a new key.
      - A retry of the same open attempt reuses the key, so the server replays its stored 200 and writes nothing twice.
      - The attempt stays open only after a transport failure (`OFFLINE`, status 0) or a 5xx (`ownerAttemptRetryable`).
      - Any definitive answer (2xx, 4xx, 409) closes it, and the next submit gets a new key. After `STALE_VERSION` a refresh changes the version, so the body changes and a new key follows.
@@ -66,16 +71,22 @@ Unchanged: screens never send `POST /v1/exceptions/{id}/resolve` (`decideExcepti
 
 ## Tests
 
-Totals: **176 = 20 real-API + 156 mocked** (baseline at a505fec: 145 = 12 + 133). Build passes. All existing tests are unchanged and green.
+Totals after follow-up `b3f22ac`: **179 = 21 real-API + 158 mocked**. After `4d5fa5a` it was 176 = 20 + 156; the baseline at a505fec was 145 = 12 + 133. Build passes. All pre-existing tests are unchanged and green.
 
-### Real-API (`apps/rcc/realapi/p2048c.realapi.test.ts`, 8 new; in-process cloud-api at a505fec, `127.0.0.1:0`)
+### Real-API (`apps/rcc/realapi/p2048c.realapi.test.ts`, 9 tests; in-process cloud-api at a505fec, `127.0.0.1:0`)
+
+All reasons are synthetic operational free text. The fixed-list assertions were removed.
 
 1. Harness: the port is ephemeral, not 4000 or 5173, and `userOakRcc` roles are exactly the seeded `rcc_operator` + `pickup_staff`.
 2. **school_admin assigns** (self, from `GET /v1/me`, via planner + client + attempt key). The response shows the owner, a version bump, `previousOwnerUserId:null`, and all three grants `false`. The audit is `exception_owner_assign` / `exception_case` with the after-state and reason.
    - **exception_operator reassigns** (self): `previousOwnerUserId` is the admin and the audit before/after states match. The case is not resolved. Both audit rows appear in `GET /v1/audit-events`.
    - The admin's old plan, re-sent, gets 409 **`STALE_VERSION`** and is shown in plain words. The owner is unchanged.
+2a. **Free-text reason (follow-up):**
+   - Whitespace-only and empty reasons are blocked by the planner (`REASON_REQUIRED`).
+   - A padded free-text reason `'  Covering lane 2 during the afternoon rush  '` assigns successfully and is stored untrimmed in the assignment, the audit response, the `audit_event` row, and `GET /v1/audit-events`.
+   - A 1,000+ character reason is accepted by the server, confirming that no length limit exists.
 3. **rcc_operator**: `canAssignOwner` is false and the planner returns `ROLE_DENIED`. A **TEST-ONLY** raw call gets 403 `ROLE_DENIED`, and the owner and version are unchanged.
-4. **`REASON_REQUIRED`**: the planner blocks blank reasons. **TEST-ONLY** raw calls with `''`, `'   '`, and a missing reason get 422 `REASON_REQUIRED`.
+4. **`REASON_REQUIRED`**: the planner blocks blank reasons. **TEST-ONLY** raw calls with `''`, `'   '`, `'\t\n '`, a non-string (`42`), and a missing reason get 422 `REASON_REQUIRED`.
    - **`VERSION_REQUIRED`**: the planner blocks a missing version. A **TEST-ONLY** raw call without `expectedVersion` gets 409 `VERSION_REQUIRED`.
    - The version is unchanged.
 5. **`OWNER_NOT_ELIGIBLE`**: other-school (Pine) staff, an inactive Oak membership, a guardian-only user, and an unknown uuid are never offered (`OWNER_NOT_OFFERED`). **TEST-ONLY** raw calls get 422 `OWNER_NOT_ELIGIBLE`. The inactive and Pine users cannot even read `GET /v1/me` at Oak.
@@ -87,14 +98,15 @@ Totals: **176 = 20 real-API + 156 mocked** (baseline at a505fec: 145 = 12 + 133)
 
 Existing `p2044.realapi.test.ts` (12) unchanged and passing.
 
-### Mocked (`src/lib/p2048cOwnerHandoff.test.tsx`, 23 new)
+### Mocked (`src/lib/p2048cOwnerHandoff.test.tsx`, 25 tests)
 
 - Owner choices: from `/v1/me` only, with staff role and same school.
-- Planner: exact body for admin and operator; refusal for 5 other role sets; the 10 block cases (derived, offline, version null/0, no owner, not offered, already owner, blank/whitespace/unlisted reason).
-- Attempt key: reuse and new-key rules; retryable only for transport/5xx.
+- Planner: exact body for admin and operator; refusal for 5 other role sets; the 10 block cases (derived, offline, version null/0, no owner, not offered, already owner, empty / spaces / tab-newline reason).
+- Free-text reason: any non-blank text is sent exactly as typed (padded text kept); `''`, `' '`, `'\t'`, `'\n  '` give `REASON_REQUIRED` with plain words; no length limit (`OWNER_REASON_MAX_LENGTH` is null and a 2,000-character reason sends).
+- Attempt key: reuse and new-key rules, including a new key when only the reason's whitespace changes; retryable only for transport/5xx.
 - Readable codes: 7 codes with the code first.
 - Success text.
-- Panel: rcc read-only with no controls; admin flow (grants-nothing copy, visible picker gap, no input/textarea, button enabled only after owner + reason, onAssign args); result line.
+- Panel: rcc read-only with no controls; admin flow (grants-nothing copy, visible picker gap, reason is one single-line text input with no `maxlength`, no textarea, only the owner select, helper text exactly "Operational reason only, no custody details", whitespace-only reason keeps the button disabled with `REASON_REQUIRED` and nothing sent, free text enables it, onAssign gets the typed reason); result line.
 - Client: path, method, caller key as the `Idempotency-Key` header, Bearer, X-School-Id, no token in URL, exact body; 422 surfaced.
 - Handoff: `handoffOrBlock` maps 409 `VISIT_DISASSOCIATED` and passes `STALE_VERSION` through; `handoffBlockText` rules.
 - BatchCard: block shown and Advance disabled for a disassociated visit or a server refusal; a normal visit is unaffected; no re-link button.
@@ -107,7 +119,7 @@ Existing `p2044.realapi.test.ts` (12) unchanged and passing.
 | ROLE_DENIED (owner, rcc_operator) | yes (TEST-ONLY raw) | yes |
 | STALE_VERSION (owner) | yes | yes |
 | VERSION_REQUIRED (owner) | yes (TEST-ONLY raw) | yes (planner + copy) |
-| REASON_REQUIRED | yes (TEST-ONLY raw) | yes |
+| REASON_REQUIRED | yes (TEST-ONLY raw: empty, spaces, tab/newline, non-string, missing; UI blocks whitespace-only) | yes |
 | OWNER_NOT_ELIGIBLE | yes (TEST-ONLY raw: other-school, inactive, guardian-only, unknown) | yes |
 | IDEMPOTENCY_CONFLICT | yes (TEST-ONLY raw) | yes (copy) |
 | Idempotent replay (stored 200) | yes | yes (key rules) |
@@ -118,7 +130,7 @@ Existing `p2044.realapi.test.ts` (12) unchanged and passing.
 
 | Item | Before (P2-044b) | Now |
 |---|---|---|
-| Owner assignment | Awaiting (no contract) | **Supported** for school_admin / exception_operator: assign/reassign to **self** (contracted read `GET /v1/me`), fixed reasons, server version, attempt-scoped Idempotency-Key |
+| Owner assignment | Awaiting (no contract) | **Supported** for school_admin / exception_operator: assign/reassign to **self** (contracted read `GET /v1/me`), required free-text reason (no length limit, untrimmed, E1 helper text), server version, attempt-scoped Idempotency-Key |
 | Owner picker (other staff) | n/a | **Awaiting / visibly blocked**: no contracted same-school staff read route on a505fec |
 | Owner for rcc_operator / others | n/a | **Intentionally blocked**: read-only display, nothing sent |
 | Handoff of a disassociated visit | not handled | **Intentionally blocked**: server 409 `VISIT_DISASSOCIATED` shown as visit-observation disassociation; pre-blocked from `VisitDto.disassociated`; no re-link (none exists) |
@@ -128,6 +140,7 @@ Other rows (session close/reopen, propose, secondary approval, secondary-review 
 
 ## Files changed (implementation `4d5fa5a`)
 
+- Follow-up `b3f22ac`: `apps/rcc/src/lib/ownerAssign.ts`, `components/OwnerAssignPanel.tsx`, `lib/serverCodes.ts` (neutral `REASON_REQUIRED` words), `lib/p2048cOwnerHandoff.test.tsx`, `realapi/p2048c.realapi.test.ts`.
 - New: `apps/rcc/src/lib/ownerAssign.ts`, `apps/rcc/src/lib/handoffBlock.ts`, `apps/rcc/src/components/OwnerAssignPanel.tsx`
 - Modified: `apps/rcc/src/api/client.ts` (`assignExceptionOwner`), `apps/rcc/src/api/types.ts` (owner request/response types), `apps/rcc/src/lib/serverCodes.ts` (owner codes, handoff copy), `apps/rcc/src/components/ExceptionCaseDetail.tsx`, `ExceptionsWorkspace.tsx`, `BatchCard.tsx`, `apps/rcc/src/App.tsx`, `apps/rcc/src/hooks/useOpsWorkspace.ts`, `useLiveWorkspace.ts`
 - Tests (new): `apps/rcc/realapi/p2048c.realapi.test.ts`, `apps/rcc/src/lib/p2048cOwnerHandoff.test.tsx`
@@ -138,8 +151,8 @@ Other rows (session close/reopen, propose, secondary approval, secondary-review 
 ```bash
 cd /workspace/rideguard-wt-rcc-p2048c     # node_modules from /workspace/rideguard via temporary symlinks (not committed)
 npm run build -w @rideguard/rcc
-npm test -w @rideguard/rcc                # 176
-npx vitest run realapi --root apps/rcc    # 20
+npm test -w @rideguard/rcc                # 179
+npx vitest run realapi --root apps/rcc    # 21
 ```
 
 ## Confirmations / non-claims
@@ -155,13 +168,13 @@ npx vitest run realapi --root apps/rcc    # 20
 ## Follow-ups / questions
 
 1. **Staff read route** (Architect/Backend): a contracted same-school active-staff read is needed before the owner picker (and the hold `responsibleStaffId` picker) can offer anyone but the signed-in user.
-2. Product (Chandra): is the fixed owner-reason list acceptable? The contract allows any short string.
+2. Resolved by the Coordinator: there is no fixed owner-reason list. The reason is free text per the contract. If a length limit is wanted, it needs a contract change first; none exists today.
 3. P2-048a open questions remain undecided upstream: assignment on a resolved case, and confirm-physical-handoff on a disassociated visit. The RCC adds no behavior for either.
 
 ## Rollback
 
-Revert `4d5fa5a` and this handoff commit. No data, schema, seed, or API changes.
+Revert `b3f22ac`, `4d5fa5a`, and the handoff commits. No data, schema, seed, or API changes.
 
 Readiness stage: **simulated** (local synthetic only).
 
-Tip stamp: this handoff commit sits on top of implementation `4d5fa5a36703c41c7861ab86d14e59fe04211466` (base `a505fece8634a7dff10830d40f7bece8bb8f161c`). Not pushed.
+Tip stamp: this handoff update commit sits on top of follow-up implementation `b3f22ac6c84419d2b91a430eada4881968c88744`, which is on top of `cf15baf` → `4d5fa5a` (base `a505fece8634a7dff10830d40f7bece8bb8f161c`). Not pushed. Nothing amended or rebased.
