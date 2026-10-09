@@ -15,7 +15,7 @@ export default defineConfig({
   workers: 1,
   timeout: 60_000,
   expect: { timeout: 15_000 },
-  reporter: [['list'], ['json', { outputFile: '../../evidence/test-runs/2026-10-03-p2-037/playwright-results.json' }]],
+  reporter: [['list'], ['json', { outputFile: '../../evidence/test-runs/2026-10-09-p2-045/playwright-results.json' }]],
   use: {
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
@@ -34,5 +34,5 @@ export default defineConfig({
       },
     },
   ],
-  outputDir: '../../evidence/test-runs/2026-10-03-p2-037/playwright-test-output',
+  outputDir: '../../evidence/test-runs/2026-10-09-p2-045/playwright-test-output',
 });

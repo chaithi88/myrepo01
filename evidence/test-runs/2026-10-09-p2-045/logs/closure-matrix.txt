@@ -1,0 +1,200 @@
+TAP version 13
+# Subtest: 0 identities
+    # Subtest: QA identities hold the intended roles; userOakRcc unchanged (rcc_operator+pickup_staff)
+    ok 1 - QA identities hold the intended roles; userOakRcc unchanged (rcc_operator+pickup_staff)
+      ---
+      duration_ms: 165.714732
+      ...
+    1..1
+ok 1 - 0 identities
+  ---
+  duration_ms: 720.935973
+  type: 'suite'
+  ...
+# Subtest: 1 A2 server enforcement
+    # Subtest: 1a DISPOSITION_INCOMPLETE then HELD_STAFF_REQUIRED (RG016:31-32)
+    ok 1 - 1a DISPOSITION_INCOMPLETE then HELD_STAFF_REQUIRED (RG016:31-32)
+      ---
+      duration_ms: 269.466018
+      ...
+    # Subtest: 1b RECONCILIATION_INCOMPLETE with a queued visit; any client recon id cannot bypass (RG016:33)
+    ok 2 - 1b RECONCILIATION_INCOMPLETE with a queued visit; any client recon id cannot bypass (RG016:33)
+      ---
+      duration_ms: 198.780293
+      ...
+    # Subtest: 1c unresolved case: no ack, and no owner even with ack -> ACKNOWLEDGEMENT_INCOMPLETE (RG016:34)
+    ok 3 - 1c unresolved case: no ack, and no owner even with ack -> ACKNOWLEDGEMENT_INCOMPLETE (RG016:34)
+      ---
+      duration_ms: 89.895139
+      ...
+    # Subtest: 1d valid close by school_admin; acknowledgement does not clear hold, resolve, or mark collected (RG016:36, 40)
+    ok 4 - 1d valid close by school_admin; acknowledgement does not clear hold, resolve, or mark collected (RG016:36, 40)
+      ---
+      duration_ms: 110.481775
+      ...
+    # Subtest: 1e reopen is audited, no replay, no handoff change, report unchanged (RG016:40, 48)
+    ok 5 - 1e reopen is audited, no replay, no handoff change, report unchanged (RG016:40, 48)
+      ---
+      duration_ms: 273.882496
+      ...
+    # Subtest: 1f re-close creates a NEW report; the first report is byte-identical (RG016:48)
+    ok 6 - 1f re-close creates a NEW report; the first report is byte-identical (RG016:48)
+      ---
+      duration_ms: 11.980908
+      ...
+    # Subtest: 2/3 close & reopen: rcc_operator, userOakRcc, exception_operator, pickup_staff, guardian denied; VERSION_REQUIRED; STALE_VERSION
+    ok 7 - 2/3 close & reopen: rcc_operator, userOakRcc, exception_operator, pickup_staff, guardian denied; VERSION_REQUIRED; STALE_VERSION
+      ---
+      duration_ms: 178.074109
+      ...
+    1..7
+ok 2 - 1 A2 server enforcement
+  ---
+  duration_ms: 1133.773462
+  type: 'suite'
+  ...
+# Subtest: 2/3/4 B1 proposals and approvals
+    # Subtest: 2 propose: only exception_operator (RG016:66); others ROLE_DENIED
+    ok 1 - 2 propose: only exception_operator (RG016:66); others ROLE_DENIED
+      ---
+      duration_ms: 41.189589
+      ...
+    # Subtest: 2 approve: proposer/creator/owner SELF_APPROVAL_FORBIDDEN; non-review roles ROLE_DENIED (RG016:70)
+    ok 2 - 2 approve: proposer/creator/owner SELF_APPROVAL_FORBIDDEN; non-review roles ROLE_DENIED (RG016:70)
+      ---
+      duration_ms: 24.143328
+      ...
+    # Subtest: 3 approve: VERSION_REQUIRED and STALE_VERSION; 4 client-sent proposal fields rejected
+    ok 3 - 3 approve: VERSION_REQUIRED and STALE_VERSION; 4 client-sent proposal fields rejected
+      ---
+      duration_ms: 20.500244
+      ...
+    # Subtest: 2 approve by a different eligible exception_operator succeeds; does not authorize resolution
+    ok 4 - 2 approve by a different eligible exception_operator succeeds; does not authorize resolution
+      ---
+      duration_ms: 20.08987
+      ...
+    # Subtest: 2 a different eligible school_admin may also approve
+    ok 5 - 2 a different eligible school_admin may also approve
+      ---
+      duration_ms: 12.792274
+      ...
+    # Subtest: 4 B1: a new proposal invalidates approvals; approving the old proposal is PROPOSAL_SUPERSEDED (RG016:66, 135)
+    ok 6 - 4 B1: a new proposal invalidates approvals; approving the old proposal is PROPOSAL_SUPERSEDED (RG016:66, 135)
+      ---
+      duration_ms: 46.967315
+      ...
+    # Subtest: B1 applicability: non-B1 type is SECONDARY_REVIEW_NOT_APPLICABLE (RG016:56)
+    ok 7 - B1 applicability: non-B1 type is SECONDARY_REVIEW_NOT_APPLICABLE (RG016:56)
+      ---
+      duration_ms: 119.76421
+      ...
+    1..7
+ok 3 - 2/3/4 B1 proposals and approvals
+  ---
+  duration_ms: 324.181078
+  type: 'suite'
+  ...
+# Subtest: 5 C3 per-type enforcement
+    # Subtest: 5 blocked unreadable_plate: allowedResolutions [] ; correct_misread_plate -> EVIDENCE_REQUIRED; case stays open
+    ok 1 - 5 blocked unreadable_plate: allowedResolutions [] ; correct_misread_plate -> EVIDENCE_REQUIRED; case stays open
+      ---
+      duration_ms: 45.4996
+      ...
+    # Subtest: 5 blocked duplicate_active_visit: allowedResolutions [] ; reconcile_duplicate_visit -> RESOLUTION_ACTION_BLOCKED; case stays open
+    ok 2 - 5 blocked duplicate_active_visit: allowedResolutions [] ; reconcile_duplicate_visit -> RESOLUTION_ACTION_BLOCKED; case stays open
+      ---
+      duration_ms: 12.078887
+      ...
+    # Subtest: 5 blocked missing_student: allowedResolutions [] ; retain_missing_student -> RESOLUTION_ACTION_BLOCKED; case stays open
+    ok 3 - 5 blocked missing_student: allowedResolutions [] ; retain_missing_student -> RESOLUTION_ACTION_BLOCKED; case stays open
+      ---
+      duration_ms: 11.913147
+      ...
+    # Subtest: 5 blocked invalid_qr: allowedResolutions [] ; reject_invalid_delegation -> RESOLUTION_ACTION_BLOCKED; case stays open
+    ok 4 - 5 blocked invalid_qr: allowedResolutions [] ; reject_invalid_delegation -> RESOLUTION_ACTION_BLOCKED; case stays open
+      ---
+      duration_ms: 13.815
+      ...
+    # Subtest: 5 blocked late_parent: allowedResolutions [] ; reschedule_pickup_method -> RESOLUTION_ACTION_BLOCKED; case stays open
+    ok 5 - 5 blocked late_parent: allowedResolutions [] ; reschedule_pickup_method -> RESOLUTION_ACTION_BLOCKED; case stays open
+      ---
+      duration_ms: 11.857123
+      ...
+    # Subtest: 5 unsupported unknown_tag: allowedResolutions []; every non-evidence resolution -> RESOLUTION_NOT_ALLOWED
+    ok 6 - 5 unsupported unknown_tag: allowedResolutions []; every non-evidence resolution -> RESOLUTION_NOT_ALLOWED
+      ---
+      duration_ms: 24.473492
+      ...
+    # Subtest: 5 unsupported changed_driver: allowedResolutions []; every non-evidence resolution -> RESOLUTION_NOT_ALLOWED
+    ok 7 - 5 unsupported changed_driver: allowedResolutions []; every non-evidence resolution -> RESOLUTION_NOT_ALLOWED
+      ---
+      duration_ms: 22.179717
+      ...
+    # Subtest: 5 unsupported custody_restriction: allowedResolutions []; every non-evidence resolution -> RESOLUTION_NOT_ALLOWED
+    ok 8 - 5 unsupported custody_restriction: allowedResolutions []; every non-evidence resolution -> RESOLUTION_NOT_ALLOWED
+      ---
+      duration_ms: 22.0695
+      ...
+    # Subtest: 5 unsupported stalled_vehicle: allowedResolutions []; every non-evidence resolution -> RESOLUTION_NOT_ALLOWED
+    ok 9 - 5 unsupported stalled_vehicle: allowedResolutions []; every non-evidence resolution -> RESOLUTION_NOT_ALLOWED
+      ---
+      duration_ms: 21.229666
+      ...
+    # Subtest: 5 unsupported overtaking: allowedResolutions []; every non-evidence resolution -> RESOLUTION_NOT_ALLOWED
+    ok 10 - 5 unsupported overtaking: allowedResolutions []; every non-evidence resolution -> RESOLUTION_NOT_ALLOWED
+      ---
+      duration_ms: 24.63588
+      ...
+    # Subtest: 5 unsupported staff_disagreement: allowedResolutions []; every non-evidence resolution -> RESOLUTION_NOT_ALLOWED
+    ok 11 - 5 unsupported staff_disagreement: allowedResolutions []; every non-evidence resolution -> RESOLUTION_NOT_ALLOWED
+      ---
+      duration_ms: 34.047115
+      ...
+    # Subtest: 5 mismatched_tag_plate: disassociation executes, case stays open with visitDisassociation; VISIT_DISASSOCIATED blocks batching; separate resolve executes
+    ok 12 - 5 mismatched_tag_plate: disassociation executes, case stays open with visitDisassociation; VISIT_DISASSOCIATED blocks batching; separate resolve executes
+      ---
+      duration_ms: 102.931631
+      ...
+    # Subtest: 5 resolve: forbidden resolution value -> RESOLUTION_FORBIDDEN; missing reason -> REASON_REQUIRED; missing version -> 422 VALIDATION (RG016:124-128, 50)
+    ok 13 - 5 resolve: forbidden resolution value -> RESOLUTION_FORBIDDEN; missing reason -> REASON_REQUIRED; missing version -> 422 VALIDATION (RG016:124-128, 50)
+      ---
+      duration_ms: 13.701722
+      ...
+    1..13
+ok 4 - 5 C3 per-type enforcement
+  ---
+  duration_ms: 437.837424
+  type: 'suite'
+  ...
+# Subtest: 6 D1 evidence and E1 custody text
+    # Subtest: D1 non-empty evidence refs -> EVIDENCE_REGISTRY_UNAVAILABLE on create, resolve, proposal, approval (RG016:149)
+    ok 1 - D1 non-empty evidence refs -> EVIDENCE_REGISTRY_UNAVAILABLE on create, resolve, proposal, approval (RG016:149)
+      ---
+      duration_ms: 25.753923
+      ...
+    # Subtest: D1 evidence-required: correct_misread_plate with omitted or empty refs -> EVIDENCE_REQUIRED (RG016:150)
+    ok 2 - D1 evidence-required: correct_misread_plate with omitted or empty refs -> EVIDENCE_REQUIRED (RG016:150)
+      ---
+      duration_ms: 12.868012
+      ...
+    # Subtest: E1 custody text rejected (422) on create, resolve, close, reopen, proposal, approval (RG016:157)
+    ok 3 - E1 custody text rejected (422) on create, resolve, close, reopen, proposal, approval (RG016:157)
+      ---
+      duration_ms: 77.896872
+      ...
+    1..3
+ok 5 - 6 D1 evidence and E1 custody text
+  ---
+  duration_ms: 136.081537
+  type: 'suite'
+  ...
+1..5
+# tests 31
+# suites 5
+# pass 31
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 4590.111299

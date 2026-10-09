@@ -1,0 +1,62 @@
+# Page snapshot
+
+```yaml
+- generic [ref=e1]:
+  - generic [ref=e2]:
+    - banner [ref=e3]:
+      - link "RideGuard Kit home" [ref=e4] [cursor=pointer]:
+        - /url: /
+        - img "RideGuard Kit" [ref=e5] [cursor=pointer]
+      - generic [ref=e6]:
+        - strong [ref=e7]: —
+        - generic [ref=e8]: Today · —
+        - generic "School/session policy context only — not a parent toggle" [ref=e9]: Standard Mode
+        - generic [ref=e10]: "Guardian: …"
+        - generic [ref=e11]: cloud-api
+    - main [ref=e12]:
+      - generic [ref=e13]:
+        - heading "ParentView · local demo sign-in" [level=1] [ref=e14]
+        - paragraph [ref=e15]:
+          - text: Local demo only (SEC-003/016 / P2-019). Bearer =
+          - strong [ref=e16]: signed synthetic HS256 JWT
+          - text: (
+          - code [ref=e17]: sub
+          - text: =app_user.id) +
+          - code [ref=e18]: X-School-Id
+          - text: ", minted via"
+          - code [ref=e19]: "@rideguard/api-client"
+          - text: (or CLI
+          - code [ref=e20]: npm run mint-token -w @rideguard/cloud-api
+          - text: ). Session holds actor/school in
+          - strong [ref=e21]: sessionStorage
+          - text: labeled local-demo — not OIDC, not cached in a service worker. No real SMS. Do not use
+          - code [ref=e22]: AUTH_MODE=legacy-user-id
+          - text: .
+        - generic [ref=e23]:
+          - text: Demo guardian
+          - combobox "Synthetic guardian" [ref=e24]:
+            - option "Avery Quinn (demo) — Oakridge — linked Jordan & Riley · Enhanced E2E path" [selected]
+            - option "Casey Quinn (demo) — Oakridge — Jordan (+ Riley invite/approval state)"
+            - option "Pine Guardian (demo) — Pinecrest — Carol only (cross-family isolation)"
+            - option "Pine→Oak (denied) — Wrong school scope — CROSS_SCHOOL_DENIED"
+            - option "RCC operator (denied) — Wrong role — ROLE_DENIED on parent Today"
+        - generic [ref=e25]:
+          - text: API mode
+          - combobox "API mode" [ref=e26]:
+            - option "auto (prefer live cloud-api)"
+            - option "cloud-api only" [selected]
+            - option "SYNTHETIC mock only (offline)"
+        - paragraph [ref=e27]:
+          - text: "Live routes:"
+          - code [ref=e28]: GET /v1/parent/today
+          - text: ","
+          - code [ref=e29]: /v1/relationships
+          - text: ","
+          - code [ref=e30]: /v1/me
+          - text: . Labeled mock is fallback only when cloud unreachable or mode=synthetic.
+        - button "Sign in" [active] [ref=e31] [cursor=pointer]
+    - contentinfo [ref=e32]: Fictional — synthetic demo data
+  - button "Open Next.js Dev Tools" [ref=e38] [cursor=pointer]:
+    - img [ref=e39] [cursor=pointer]
+  - alert [ref=e42]
+```
