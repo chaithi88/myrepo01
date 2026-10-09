@@ -656,5 +656,107 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
   }
 }
 
+// P2-048e: read-only GET /exceptions/{exceptionId}/eligible-owners. Same callers as the
+// owner route; returns exactly what POST .../owner would accept; policy-agnostic; no contact details.
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const responsesDir = join(root, 'fixtures', 'responses');
+  const v = (name) => {
+    const fn = ajv.getSchema(`rideguard-openapi#/components/schemas/${name}`);
+    if (!fn) throw new Error(`schema ${name} not found`);
+    return fn;
+  };
+  const where = (op, status) => op?.responses?.[status]?.description ?? '';
+  const positive = {
+    'eligible-owners.response.json': 'EligibleExceptionOwnersResponse',
+    'eligible-owners.empty.response.json': 'EligibleExceptionOwnersResponse',
+  };
+  const negative = {
+    'eligible-owners.email.invalid.json': 'EligibleExceptionOwnersResponse',
+    'eligible-owners.guardian-role.invalid.json': 'EligibleExceptionOwnersResponse',
+  };
+  for (const [file, name] of Object.entries(positive)) {
+    try {
+      const data = loadJson(join(responsesDir, file));
+      assertNoBayFields(data, file);
+      if (!v(name)(data)) throw new Error(ajv.errorsText(v(name).errors));
+      console.log(`PASS P2-048e response ${file} (${name})`);
+      passed += 1;
+    } catch (err) {
+      console.error(`FAIL P2-048e response ${file} (${name}): ${err.message}`);
+      failed += 1;
+    }
+  }
+  for (const [file, name] of Object.entries(negative)) {
+    try {
+      if (v(name)(loadJson(join(responsesDir, file)))) throw new Error('accepted but must be rejected');
+      console.log(`PASS P2-048e negative ${file} rejected (${name})`);
+      passed += 1;
+    } catch (err) {
+      console.error(`FAIL P2-048e negative ${file} (${name}): ${err.message}`);
+      failed += 1;
+    }
+  }
+
+  try {
+    const checks = [];
+    const item = doc.paths['/exceptions/{exceptionId}/eligible-owners'];
+    if (!item) throw new Error('missing /exceptions/{exceptionId}/eligible-owners');
+    if (Object.keys(item).some((m) => m !== 'get')) throw new Error('eligible-owners must be GET only');
+    const op = item.get;
+    if (op.operationId !== 'listEligibleExceptionOwners') throw new Error('operationId must be listEligibleExceptionOwners');
+    const params = JSON.stringify(op.parameters ?? []);
+    for (const p of ['SchoolIdHeader', 'ExceptionId']) if (!params.includes(p)) throw new Error(`missing ${p} parameter`);
+    if (params.includes('IdempotencyKey')) throw new Error('GET must not take Idempotency-Key');
+    if (op.requestBody) throw new Error('GET must not have a request body');
+    if (op.responses['200'].content['application/json'].schema.$ref !== '#/components/schemas/EligibleExceptionOwnersResponse') {
+      throw new Error('200 must be EligibleExceptionOwnersResponse');
+    }
+    if (op.responses['401']?.$ref !== '#/components/responses/Unauthorized') throw new Error('401 must be Unauthorized');
+    if (!where(op, '403').includes('ROLE_DENIED')) throw new Error('403 must document ROLE_DENIED');
+    if (!where(op, '404').includes('NOT_FOUND')) throw new Error('404 must document NOT_FOUND');
+    checks.push('GET only, listEligibleExceptionOwners, X-School-Id + exceptionId, no Idempotency-Key, 401/403 ROLE_DENIED/404 NOT_FOUND');
+    const d = op.description;
+    if (!d.includes('only `school_admin` or `exception_operator`') || !d.includes('`rcc_operator`')) {
+      throw new Error('roles must be school_admin or exception_operator only');
+    }
+    if (!/same server eligibility function/.test(d) || !/must never disagree/.test(d) || !/OWNER_NOT_ELIGIBLE/.test(d)) {
+      throw new Error('must state same eligibility function as the owner route and never disagree');
+    }
+    if (!/Policy-agnostic/.test(d) || !/no contract change/.test(d)) throw new Error('must state policy-agnostic');
+    if (!/Current owner/.test(d)) throw new Error('must document whether the current owner is included');
+    if (!/grants nothing/.test(d)) throw new Error('must state being listed grants nothing');
+    checks.push('roles, same-function, policy-agnostic, current-owner and grants-nothing notes');
+    const S = doc.components.schemas;
+    const o = S.EligibleExceptionOwner;
+    if (o.additionalProperties !== false || S.EligibleExceptionOwnersResponse.additionalProperties !== false) {
+      throw new Error('owner list schemas must be additionalProperties false');
+    }
+    if (JSON.stringify(Object.keys(o.properties).sort()) !== JSON.stringify(['displayName', 'roles', 'userId'])) {
+      throw new Error('EligibleExceptionOwner must have exactly userId, displayName, roles');
+    }
+    if (o.properties.userId.format !== 'uuid') throw new Error('userId must be uuid');
+    if (o.properties.displayName.nullable !== true || o.properties.displayName.type !== 'string') throw new Error('displayName must be string|null like ownerName');
+    if (o.properties.roles.items.$ref !== '#/components/schemas/StaffRole') throw new Error('roles must be StaffRole[]');
+    if (S.EligibleExceptionOwnersResponse.properties.eligibleOwners.minItems) throw new Error('empty list must be allowed');
+    const roleEnum = S.StaffRole.enum;
+    if (roleEnum.includes('guardian') || roleEnum.includes('device_adapter')) throw new Error('StaffRole must not include guardian or device_adapter');
+    checks.push('schema: userId/displayName/roles only, StaffRole[], empty allowed');
+    // Unchanged invariants.
+    const owner = doc.paths['/exceptions/{exceptionId}/owner']?.post;
+    if (!owner || owner.operationId !== 'assignExceptionOwner') throw new Error('owner route changed');
+    const resolve = doc.paths['/exceptions/{exceptionId}/resolve'].post;
+    if (!/exception_operator.? only/.test(resolve.summary)) throw new Error('resolve must stay exception_operator only');
+    if (Object.keys(doc.paths).some((x) => x.endsWith('/retain'))) throw new Error('retain route must stay absent');
+    checks.push('owner route, resolve, retain unchanged');
+    console.log(`PASS P2-048e contract: ${checks.join('; ')}`);
+    passed += 1;
+  } catch (err) {
+    console.error(`FAIL P2-048e contract: ${err.message}`);
+    failed += 1;
+  }
+}
+
 console.log(`---\npassed=${passed} failed=${failed}`);
 process.exit(failed === 0 ? 0 : 1);
