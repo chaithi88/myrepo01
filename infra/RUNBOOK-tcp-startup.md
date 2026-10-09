@@ -31,7 +31,16 @@ Expect: `PostgreSQL 18.x`, databases `rideguard_cloud` + `rideguard_edge`, detac
 cd infra/tcp-postgres && npm run migrate
 ```
 
-Applies `database/schema.sql` then additive `database/migrations/0002_*.sql` … `0007_*.sql` (skips `0001` `\i` meta). Does **not** insert seed tenants (Backend `seedSyntheticFixture` early-returns if any tenant exists).
+Applies `database/schema.sql` (what `0001`'s `\i` points at) then **every** `database/migrations/NNNN_*.sql` from `0002` up, in lexical order (globbed, so new files are picked up automatically; `0014` at P2-051). Additive only: no DROP, no TRUNCATE, no reset; takes no flags. Does **not** insert seed tenants (Backend `seedSyntheticFixture` early-returns if any tenant exists).
+
+Single migrate path (P2-051): `infra/tcp-postgres/migrate.mjs`. `./infra/scripts/postgres-migrate-tcp.sh` is now a thin wrapper that execs it (the old psql body only knew `0001`/`0002`). Target another database with full URLs; when either is set, only the URL(s) given are migrated and the `.migrated` marker is not written:
+
+```bash
+CLOUD_DATABASE_URL=postgresql://rideguard:rideguard@127.0.0.1:5432/<scratch_db> \
+  ./infra/scripts/postgres-migrate-tcp.sh
+```
+
+A migration file (0002+) that raises "already exists" now fails the run instead of being skipped: node-pg sends a file as one implicit transaction, so the error rolls back the whole file. `database/schema.sql` is still skipped on an existing database, and the IF NOT EXISTS migrations bring it up to date (verified from a pre-P2-002 schema in P2-051).
 
 ## 3. Health + locking (TCP evidence)
 
@@ -151,7 +160,7 @@ Keep `SIGNAL_ACTUATION_ENABLED=false`. Restart hydrate reloads the journal only 
 
 See **`infra/LOCAL_DEMO.md`** for URLs, preserve-data startup, health curls, and the verified shutdown recipe. Short rules:
 
-- `npm run migrate` skips `database/schema.sql` when relations already exist, then applies additive migrations (including `0008`).
+- `npm run migrate` skips `database/schema.sql` when relations already exist, then applies every additive migration `0002`+ in order (through `0014` at P2-051). `./infra/scripts/postgres-migrate-tcp.sh` is the same path.
 - Do not `seed --force` when the sticky synthetic tenant is present.
 - Edge uses `EDGE_DATA_DIR` only (not `EDGE_DATABASE_URL`).
 - Optional UI: RCC `127.0.0.1:5173`, TeacherView `127.0.0.1:3002`.

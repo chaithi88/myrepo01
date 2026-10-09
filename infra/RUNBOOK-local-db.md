@@ -37,7 +37,7 @@ cd infra/tcp-postgres && npm install && npm run verify
 
 ```bash
 docker compose -f infra/docker-compose.yml up -d   # if Docker available
-./infra/scripts/postgres-migrate-tcp.sh
+./infra/scripts/postgres-migrate-tcp.sh   # P2-051: wrapper → infra/tcp-postgres/migrate.mjs (node-pg; npm install there first); schema.sql + every migration 0002+ in order, additive
 psql "$CLOUD_DATABASE_URL" -c 'select count(*) from information_schema.tables where table_schema = '\''public'\'';'
 ```
 

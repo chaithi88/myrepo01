@@ -43,4 +43,6 @@ export SIGNAL_ACTUATION_ENABLED=false
 
 Migrations are applied via **node-pg** (embedded binaries ship `initdb` / `pg_ctl` / `postgres` only — no `psql`).
 
+`migrate.mjs` is the **single** migrate path (P2-051): `database/schema.sql`, then every `database/migrations/NNNN_*.sql` from `0002` in lexical order. Additive only, no flags (`--reset` lives only in `start`/`stop`). `CLOUD_DATABASE_URL` / `EDGE_DATABASE_URL`, when set, choose the target(s); only the URLs given are migrated. `../scripts/postgres-migrate-tcp.sh` is a thin wrapper around it.
+
 See `infra/RUNBOOK-tcp-startup.md` for full cloud-api + edge + seed + mint procedure.

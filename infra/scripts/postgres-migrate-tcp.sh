@@ -1,27 +1,37 @@
 #!/usr/bin/env bash
-# Apply Backend-owned migrations via psql when a real Postgres is listening.
-# Does not modify Backend migration ownership — calls their files.
+# RETIRED as a separate implementation (P2-051). Thin wrapper around the single
+# supported migrate path: infra/tcp-postgres/migrate.mjs.
+#
+# Why: the old body called psql on a hard-coded list (0001, 0002) and silently
+# missed 0003+. This box has no psql (embedded-postgres), while migrate.mjs uses
+# node-pg, applies database/schema.sql (= 0001's \i) and then EVERY
+# database/migrations/NNNN_*.sql (0002+) in lexical order, additively.
+#
+# Targets (unchanged env names):
+#   CLOUD_DATABASE_URL / EDGE_DATABASE_URL  full URLs; when either is set, only
+#       the URL(s) given are migrated.
+#   neither set -> embedded cluster defaults rideguard_cloud + rideguard_edge on
+#       127.0.0.1:5432 (see infra/tcp-postgres/paths.mjs).
+#
+# Additive only: no DROP, no TRUNCATE, no reset. Takes no arguments; any argument
+# (e.g. --reset / --force) is refused. Reset is never part of this path.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-CLOUD_URL="${CLOUD_DATABASE_URL:-postgresql://rideguard:rideguard@localhost:5432/rideguard_cloud}"
-EDGE_URL="${EDGE_DATABASE_URL:-postgresql://rideguard:rideguard@localhost:5432/rideguard_edge}"
+MIGRATE_DIR="$ROOT/infra/tcp-postgres"
 
-if ! command -v psql >/dev/null 2>&1; then
-  echo "psql not found. Use infra/pglite (npm run verify) or install client tools."
+if [ "$#" -gt 0 ]; then
+  echo "postgres-migrate-tcp.sh takes no arguments (got: $*). Migrate is additive only; no --reset/--force." >&2
+  exit 2
+fi
+
+if ! command -v node >/dev/null 2>&1; then
+  echo "node not found (>=20 required). Migrate runs via infra/tcp-postgres/migrate.mjs (node-pg)." >&2
   exit 1
 fi
 
-apply_one() {
-  local url="$1"
-  echo "==> Applying schema to $url"
-  # 0001 is \i ../schema.sql — apply schema from database/ so relative paths work
-  (
-    cd "$ROOT/database"
-    psql "$url" -v ON_ERROR_STOP=1 -f migrations/0001_m0_core.sql
-    psql "$url" -v ON_ERROR_STOP=1 -f migrations/0002_w1_006_observation_metadata.sql
-  )
-}
+if [ ! -d "$MIGRATE_DIR/node_modules/pg" ]; then
+  echo "Missing infra/tcp-postgres dependencies. Run: (cd infra/tcp-postgres && npm install)" >&2
+  exit 1
+fi
 
-apply_one "$CLOUD_URL"
-apply_one "$EDGE_URL"
-echo "TCP migrate done"
+exec node "$MIGRATE_DIR/migrate.mjs"

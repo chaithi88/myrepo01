@@ -26,8 +26,28 @@ async function applySql(client, sql, label) {
   return label;
 }
 
-async function applyTo(dbName) {
-  const client = new pg.Client({ ...connectionConfig(dbName), connectionTimeoutMillis: 5000 });
+function dbNameFromUrl(url) {
+  try {
+    return decodeURIComponent(new URL(url).pathname.replace(/^\//, '')) || url;
+  } catch {
+    return url;
+  }
+}
+
+function redact(url) {
+  return String(url).replace(/(postgres(?:ql)?:\/\/[^:/@]+:)[^@]*@/i, '$1***@');
+}
+
+// Explicit targets: CLOUD_DATABASE_URL / EDGE_DATABASE_URL (full URLs) win over the
+// embedded-cluster defaults. Before P2-051 these were printed but ignored.
+const EXPLICIT_TARGETS = Boolean(process.env.CLOUD_DATABASE_URL || process.env.EDGE_DATABASE_URL);
+
+async function applyTo(target) {
+  const dbName = target.label;
+  const clientConfig = target.url
+    ? { connectionString: target.url }
+    : connectionConfig(target.db);
+  const client = new pg.Client({ ...clientConfig, connectionTimeoutMillis: 5000 });
   await client.connect();
   const applied = [];
   try {
@@ -66,12 +86,13 @@ async function applyTo(dbName) {
         applied.push(path.basename(migPath));
       } catch (e) {
         const msg = String(e.message || e);
-        if (/already exists/i.test(msg) || /duplicate column/i.test(msg)) {
-          console.log(`[migrate:${dbName}] idempotent skip ${path.basename(migPath)}: ${msg.split('\n')[0]}`);
-          applied.push(`${path.basename(migPath)} (idempotent skip)`);
-        } else {
-          throw e;
-        }
+        // P2-051: database/migrations/0002+ are written with IF NOT EXISTS, so a
+        // re-run never raises. An "already exists" error here means a file is NOT
+        // idempotent and node-pg's multi-statement query rolled the WHOLE file back;
+        // silently skipping it could leave later statements unapplied. Fail loudly.
+        throw new Error(
+          `[migrate:${dbName}] ${path.basename(migPath)} failed (whole file rolled back): ${msg.split('\n')[0]}`,
+        );
       }
     }
 
@@ -95,23 +116,47 @@ async function applyTo(dbName) {
   }
 }
 
-const st = await statusCluster();
-if (!st.running) {
-  console.error('[migrate] FAIL: cluster not running. Run: npm run start');
-  process.exit(1);
+const args = process.argv.slice(2);
+if (args.length) {
+  // No flags are supported. In particular there is no --reset/--force here:
+  // migrate is additive only. Reset lives in start.mjs and is never implied.
+  console.error(`[migrate] FAIL: unsupported arguments: ${args.join(' ')} (migrate takes no flags)`);
+  process.exit(2);
 }
 
-console.log('[migrate] Backend-owned schema → TCP Postgres');
-console.log(`  cloud: ${CLOUD_DATABASE_URL}`);
-console.log(`  edge:  ${EDGE_DATABASE_URL}`);
+if (!EXPLICIT_TARGETS) {
+  // Default targets are the local embedded cluster; check it is up.
+  const st = await statusCluster();
+  if (!st.running) {
+    console.error('[migrate] FAIL: cluster not running. Run: npm run start');
+    process.exit(1);
+  }
+}
+
+const targets = EXPLICIT_TARGETS
+  ? [
+      ...(process.env.CLOUD_DATABASE_URL ? [{ url: CLOUD_DATABASE_URL }] : []),
+      ...(process.env.EDGE_DATABASE_URL ? [{ url: EDGE_DATABASE_URL }] : []),
+    ].map((t) => ({ ...t, label: dbNameFromUrl(t.url) }))
+  : [
+      { db: DB_CLOUD, label: DB_CLOUD },
+      { db: DB_EDGE, label: DB_EDGE },
+    ];
+
+console.log('[migrate] Backend-owned schema → TCP Postgres (additive; no drop/reset)');
+for (const t of targets) {
+  console.log(`  target: ${t.url ? redact(t.url) : `${t.db} (embedded cluster default)`}`);
+}
 
 const results = [];
-results.push(await applyTo(DB_CLOUD));
-results.push(await applyTo(DB_EDGE));
+for (const t of targets) results.push(await applyTo(t));
 
-fs.mkdirSync(DATA_ROOT, { recursive: true });
-fs.writeFileSync(
-  path.join(DATA_ROOT, '.migrated'),
-  JSON.stringify({ migratedAt: new Date().toISOString(), results }, null, 2) + '\n',
-);
+if (!EXPLICIT_TARGETS) {
+  // Marker describes the embedded cluster only; do not overwrite it for explicit targets.
+  fs.mkdirSync(DATA_ROOT, { recursive: true });
+  fs.writeFileSync(
+    path.join(DATA_ROOT, '.migrated'),
+    JSON.stringify({ migratedAt: new Date().toISOString(), results }, null, 2) + '\n',
+  );
+}
 console.log('[migrate] done');
