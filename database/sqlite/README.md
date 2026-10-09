@@ -32,3 +32,7 @@ and idempotency via **sql.js** without Docker/Postgres (open decision **L01**).
 4. Re-run W1 concurrency suite; attach evidence under `evidence/test-runs/`.
 
 Rollback: SQLite files disposable; Postgres migrations remain additive (Backend-serialized).
+
+## Existing sql.js files: additive columns (P2-042e)
+
+`schema.sqlite.sql` declares migration columns inside `CREATE TABLE IF NOT EXISTS`, which does not alter a table that already exists in a persisted file (`CLOUD_SQLITE_PATH`, default `services/cloud-api/data/rideguard-local.sqlite`). `SqliteDb.open` therefore runs `applySqliteAdditiveColumns` (`services/cloud-api/src/db/sqlite-additive-columns.ts`) **before** applying the schema: for each `ADD COLUMN IF NOT EXISTS` in `database/migrations/` it checks `PRAGMA table_info` and adds the column only if missing (nullable, or `NOT NULL` with the migration's default). No drops, no rewrites, idempotent. When a migration adds a column, add it to `SQLITE_ADDITIVE_COLUMNS` too; `test/sqlite-additive-columns-p2-042e.test.ts` fails otherwise.
