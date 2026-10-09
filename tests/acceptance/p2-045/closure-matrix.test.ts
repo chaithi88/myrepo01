@@ -10,18 +10,18 @@ import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { startHarness, makeCaller, count, record, IDS, QA, type Harness, type ApiResult } from './harness.ts';
+import { startHarness, makeCaller, count, record, jsonCol, IDS, QA, type Harness, type ApiResult } from './harness.ts';
 
 const EVID = process.env.P2045_EVIDENCE_DIR ?? path.resolve('evidence/test-runs/2026-10-09-p2-045');
 const PORT = Number(process.env.P2045_API_PORT ?? 4072);
-const LOG = path.join(EVID, 'logs', 'closure-matrix-results.jsonl');
+const LOG = path.join(EVID, 'logs', `closure-matrix-results-${process.env.CLOUD_DB_DRIVER || 'sqljs'}.jsonl`);
 
 let h: Harness;
 let call: ReturnType<typeof makeCaller>;
 let dateSeq = 0;
 
 function rec(item: string, check: string, expected: string, actual: unknown) {
-  record(LOG, { suite: 'closure-matrix', item, check, expected, actual });
+  record(LOG, { suite: 'closure-matrix', driver: h?.driver, item, check, expected, actual });
 }
 function expectCode(r: ApiResult, status: number, code: string | null, item: string, check: string) {
   rec(item, check, `${status}${code ? ' ' + code : ''}`, { status: r.status, code: r.code });
@@ -227,7 +227,7 @@ describe('1 A2 server enforcement', { concurrency: 1 }, () => {
     const rep2 = r.body.closureReport;
     rec('1', 're-close', 'new closureReportId, higher sessionVersionClosed, old row unchanged', { report1: S.report1, report2: rep2.closureReportId, v2: rep2.sessionVersionClosed });
     assert.notEqual(rep2.closureReportId, S.report1);
-    const r1 = JSON.parse(JSON.parse(S.report1Row).report_json);
+    const r1 = jsonCol(JSON.parse(S.report1Row).report_json); // driver-neutral read (P2-045 final)
     assert.ok(rep2.sessionVersionClosed > r1.sessionVersionClosed);
     assert.equal(r.body.session.closureReportId ?? rep2.closureReportId, rep2.closureReportId);
     const row = await h.db.get(`SELECT * FROM session_closure_report WHERE id = ?`, [S.report1]);

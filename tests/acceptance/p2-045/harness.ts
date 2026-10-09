@@ -9,6 +9,12 @@
  * and (c) read-only backend-state checks.
  *
  * userOakRcc is never modified. No seed --force / --reset. Synthetic data only.
+ *
+ * P2-045 final (test-only driver switch): CLOUD_DB_DRIVER selects the store.
+ *   unset | sqljs -> fresh sql.js file at dbPath (unchanged default)
+ *   pglite        -> fresh IN-MEMORY PGlite (never infra/pglite/data, never a shared dir)
+ *   pg / anything else -> refused (would point at a real Postgres such as the 5432 demo).
+ * Assertions in the tests are unchanged by this switch.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -48,7 +54,22 @@ export const QA_ROLES: Record<string, string[]> = {
   [QA.resolver]: ['exception_operator'],
 };
 
+export type QaDriver = 'sqljs' | 'pglite';
+
+export function qaDriver(): QaDriver {
+  const raw = (process.env.CLOUD_DB_DRIVER ?? '').trim().toLowerCase();
+  if (raw === '' || raw === 'sqljs') return 'sqljs';
+  if (raw === 'pglite') return 'pglite';
+  throw new Error(`P2-045 QA harness: CLOUD_DB_DRIVER=${raw} refused (only sqljs | pglite; never a real Postgres)`);
+}
+
+/** Driver-neutral JSON column read (sql.js TEXT vs PGlite JSONB object). */
+export function jsonCol<T = any>(raw: unknown): T {
+  return (typeof raw === 'string' ? JSON.parse(raw) : raw) as T;
+}
+
 export interface Harness {
+  driver: QaDriver;
   db: DbClient;
   baseUrl: string;
   dbPath: string;
@@ -68,15 +89,23 @@ export async function insertQaUser(db: DbClient, id: string, roles: string[], na
 }
 
 export async function startHarness(opts: { port: number; dbPath: string }): Promise<Harness> {
-  fs.mkdirSync(path.dirname(opts.dbPath), { recursive: true });
-  if (fs.existsSync(opts.dbPath)) fs.rmSync(opts.dbPath); // fresh file (QA-owned path, never the demo DB)
-  const db = await openCloudDb({ driver: 'sqljs', filePath: opts.dbPath, seed: seedSyntheticFixture });
+  const driver = qaDriver();
+  let db: DbClient;
+  if (driver === 'pglite') {
+    db = await openCloudDb({ driver: 'pglite', pgliteMemory: true, filePath: null, seed: seedSyntheticFixture });
+  } else {
+    fs.mkdirSync(path.dirname(opts.dbPath), { recursive: true });
+    if (fs.existsSync(opts.dbPath)) fs.rmSync(opts.dbPath); // fresh file (QA-owned path, never the demo DB)
+    db = await openCloudDb({ driver: 'sqljs', filePath: opts.dbPath, seed: seedSyntheticFixture });
+  }
+  if (db.driver !== driver) throw new Error(`P2-045 QA harness: wanted ${driver}, got ${db.driver}`);
   for (const [id, roles] of Object.entries(QA_ROLES)) await insertQaUser(db, id, roles);
   const app = await buildApp(db);
   await app.listen({ port: opts.port, host: '127.0.0.1' });
   return {
+    driver,
     db,
-    dbPath: opts.dbPath,
+    dbPath: driver === 'pglite' ? '(pglite in-memory)' : opts.dbPath,
     baseUrl: `http://127.0.0.1:${opts.port}`,
     close: async () => {
       await app.close();

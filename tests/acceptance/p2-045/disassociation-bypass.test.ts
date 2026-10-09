@@ -25,7 +25,7 @@ import { startHarness, makeCaller, count, record, IDS, QA, type Harness } from '
 
 const EVID = process.env.P2045_EVIDENCE_DIR ?? path.resolve('evidence/test-runs/2026-10-09-p2-045');
 const PORT = Number(process.env.P2045_BYPASS_PORT ?? 4073);
-const LOG = path.join(EVID, 'logs', 'bypass-results.jsonl');
+const LOG = path.join(EVID, 'logs', `bypass-results-${process.env.CLOUD_DB_DRIVER || 'sqljs'}.jsonl`);
 
 let h: Harness;
 let call: ReturnType<typeof makeCaller>;

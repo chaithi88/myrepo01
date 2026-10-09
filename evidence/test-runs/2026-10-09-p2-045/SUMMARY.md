@@ -1,9 +1,31 @@
 # TASK-P2-045 — QA closure verification (RG-016 A2/B1/C3/D1/E1)
 
-**Commit run:** every result below ran on `f3b249e02e98180fd23f3e99a9920dfc3bfe7168` (main at dispatch).
-**This is NOT the final product commit.** Backend P2-042e (`e6a53ec`) and Security fix P2-042f
-follow; neither was run here. Re-run set: `COMMANDS.md` § "RE-RUN SET".
-SHA proof: `rev-parse-before-suites.txt` (9 timestamped `git rev-parse HEAD` lines, all `f3b249e…`).
+**FINAL product commit: `4606f78fd2e166751f892e1154ba7a4ab8731056`** (named by Coordinator; P2-042g merged).
+Final run: `final-4606f78.md`, logs `logs/final-4606f78/`, screenshots `screenshots-final-4606f78/`,
+SHA proof `rev-parse-final-4606f78.txt` (14 lines, all `4606f78…`). Every result on 4606f78 passed on every driver run.
+
+Earlier commits (NOT final): the original run was on `f3b249e02e98180fd23f3e99a9920dfc3bfe7168`
+(SHA proof `rev-parse-before-suites.txt`); the bypass test was re-run on `6b4716f` (`bypass-6b4716f.md`).
+Sections below "Results per item" describe the f3b249e run unless a commit/driver is named.
+
+## Per-commit, per-driver matrix
+| Suite | f3b249e (sql.js) | 6b4716f (sql.js) | **4606f78 FINAL sql.js** | **4606f78 FINAL pglite** |
+|---|---|---|---|---|
+| cloud-api full suite | passed 248/248 | not-run | **passed 294/294** | **passed 294/294** |
+| `closure-matrix.test.ts` (items 1–6) | passed 31/31 (91 checks) | not-run | **passed 31/31 (91)** | **passed 31/31 (91)** |
+| `disassociation-bypass.test.ts` | **failed** 2/7 (Security bypass) | passed 7/7 | **passed 7/7** | **passed 7/7** |
+| `pg-path-cases.test.ts` (new: hold w/ named staff; close w/ named held staff; control) | not-run (added for final) | not-run | **passed 3/3** | **passed 3/3** |
+| RCC vitest (src, no DB) | passed 145/145 | not-run | **passed 145/145** | n/a |
+| RCC realapi p2044 | passed 12/12 | not-run | **passed 12/12** | **passed 12/12** |
+| RCC Playwright p2-045-rcc-closure (stack default) | passed 4/4 | not-run | **passed 4/4** (sql.js stack) | not-run (stack default only) |
+| P2-035 delegate journey | passed 3/3 attempt 2 (attempt 1 2/3, sign-in flake) | not-run | **passed 3/3 run 1** | not-run (sql.js stack) |
+| parent-enhanced incl. T24–T29 | passed 24/24 | not-run | **passed 24/24** | not-run (harness hard-wires sql.js) |
+| cancel P2-029a | passed 8/8 | not-run | **passed 8/8** | **passed 8/8** |
+| classroom P2-030a + teacher filter | passed 5/5 + 16/16 | not-run | **passed 5/5 + 16/16** | 5/5 passed (teacher filter n/a) |
+| membership version P2-031b + P2-036 | passed 8/8 + 3/3 | not-run | **passed 8/8 + 3/3** | **passed 8/8 + 3/3** |
+
+QA harness change for the final run: test-only `CLOUD_DB_DRIVER` switch (sqljs default, pglite in-memory, anything
+else refused) + driver-neutral `jsonCol()` read; no assertion changed. Documented in `final-4606f78.md`.
 
 G1 not expanded (simulated claim on 6cc288f unchanged). **RG-016 and SEC-004 stay open**; no
 acceptance gate was added for them. `userOakRcc` not elevated (still `rcc_operator`+`pickup_staff`,
@@ -80,10 +102,14 @@ Skips: none in any suite.
 |---|---|---|
 | `f3b249e` | failed — 2 passed, 5 failed of 7 | rejected 409 visit resolve re-linked the visit; batch 201, stage 200, authorize-exit 200, 1 signal_command |
 | `6b4716f` (P2-042f + P2-041e, **not final**; P2-042g pending) | passed 7/7 | no test change; P2-041e contract re-checked (see `bypass-6b4716f.md`) |
+| **`4606f78` FINAL**, sql.js | passed 7/7 | `logs/final-4606f78/disassociation-bypass-sqljs.txt` |
+| **`4606f78` FINAL**, pglite | passed 7/7 | `logs/final-4606f78/disassociation-bypass-pglite.txt` |
 
-Every other row in this SUMMARY ran on `f3b249e` only.
+Rows in "Results per item" ran on `f3b249e`; final results are in the per-commit, per-driver matrix above.
 
 ## Failures (actual vs expected)
+**On 4606f78 FINAL: none (sql.js and pglite).** Rows below are history from f3b249e only.
+
 | Test | Commit | Expected (oracle) | Actual | Owner |
 |---|---|---|---|---|
 | bypass (2) visit resolve rejected with 409 changes nothing | f3b249e | 409 and visit row unchanged (vehicle_id/family_id stay null) — OpenAPI `/visits/{visitId}/resolve` 409 Conflict; RG016:109–114 | 409 INVALID_TRANSITION **but** vehicle_id=`…6601`, family_id=`…5501` written (re-linked) | RG Backend (P2-042f) |
@@ -100,7 +126,7 @@ Other non-product notes (not product failures):
 - Closure matrix first run: 3 failures were my oracle error (expected 200 for secondary-approvals; OpenAPI says **201**). Fixed the oracle to the contract and re-ran: 31/31.
 - P2-045 UI first run: 7d failed because the test filled acks before the page loaded; fixed the wait, restarted the stack with a fresh DB, 4/4.
 
-## Table 1 — Intentionally blocked actions (product correctly refuses; passed as denial tests on f3b249e)
+## Table 1 — Intentionally blocked actions (product correctly refuses; passed as denial tests on f3b249e, and on 4606f78 FINAL under sql.js AND pglite via closure-matrix 31/31 + pg-path control)
 | Action | Code |
 |---|---|
 | Close/reopen by rcc_operator, userOakRcc, exception_operator, pickup_staff, guardian | 403 ROLE_DENIED |
@@ -127,6 +153,9 @@ Other non-product notes (not product failures):
 | RCC UI: non-admin close/reopen, self-approval | disabled control + visible reason, no request |
 
 ## Table 2 — Unfinished work / not-run (NOT a pass)
+Re-checked on **4606f78 FINAL**: no RCC, OpenAPI, or RG016 change since f3b249e; product src change since 6b4716f is only
+sql-prep/import. Every item below is **still unfinished on 4606f78**; owners unchanged. Added on 4606f78: parent-enhanced
+and browser journeys not-run on pglite (test harness/stack choice, not a product gap; owner RG QA).
 | Item | Status | Why | Owner |
 |---|---|---|---|
 | Owner assignment on an existing case | not-run | No assign route (RG016:74, pending Chandra decision). Owner only settable at create; an unowned case can never satisfy close (confirmed: ACKNOWLEDGEMENT_INCOMPLETE). | RG Architect (contract) → RG Backend |
@@ -135,9 +164,10 @@ Other non-product notes (not product failures):
 | RESOLVER_IS_APPROVER | not-run | Same gate, unreachable (RG016:137). | RG Backend / RG Architect |
 | NO_ELIGIBLE_REVIEWER | not-run | Practically unreachable: a non-conflicted caller is itself an independent reviewer (RG016:70). | RG Backend / RG Architect |
 | SECONDARY_APPROVAL_REQUIRED / SECONDARY_APPROVAL_INVALID (resolve gate) | not-run | Same unreachable gate. | RG Backend |
+| parent-enhanced / P2-035 / RCC UI on pglite | not-run | `tests/acceptance/helpers.ts` builds `SqliteDb` directly; browser stacks ran their default sql.js. Product pglite coverage comes from the 294 + QA API suites. | RG QA |
 | Visit exit / batch close through the API before close | not-run (fixture used) | No cloud-api route sets visit `exited`/`cancelled` or batch `closed`; A2 valid close with any visit needed a DB fixture. | RG Backend (edge exit path) |
 | VISIT_DISASSOCIATED on handoff / Enhanced reserve-commit | not-run | Explicitly not contracted (RG016:143, open decision). | RG Architect |
-| Re-link via rejected 409 resolve (Security bypass) | failed on f3b249e; passed 7/7 on 6b4716f (not final) | Fixed by P2-042f; re-run on the final tip still required. | RG Backend |
+| ~~Re-link via rejected 409 resolve (Security bypass)~~ | **resolved: passed on 4606f78 FINAL (sql.js 7/7, pglite 7/7)**; failed on f3b249e; passed 6b4716f | Fixed by P2-042f. Kept here only for history; not unfinished. | RG Backend |
 
 Logs are committed as `.txt` copies (repo .gitignore excludes `*.log`).
 

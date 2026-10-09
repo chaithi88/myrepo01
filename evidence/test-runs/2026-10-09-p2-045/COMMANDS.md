@@ -81,3 +81,29 @@ No `seed --force` / `--reset`. No `legacy-user-id`. Demo ports 4000/4100/3002/51
 not touched (still listening afterwards, never connected to). Only processes I started on
 4070/4072/4073/4074/3065/3066/3067/5199/5201/5202/5203 were stopped at the end. sqlite files stay
 untracked under `db/` (evidence-local .gitignore).
+
+## FINAL run — 4606f78fd2e166751f892e1154ba7a4ab8731056 (see final-4606f78.md)
+```bash
+cd /workspace/rideguard
+git worktree add --detach /workspace/rideguard-wt-qa-p2045-final 4606f78fd2e166751f892e1154ba7a4ab8731056
+cd /workspace/rideguard-wt-qa-p2045-final
+# QA files copied (uncommitted) from task/P2-045-qa-closure-verify
+npm ci --no-audit --no-fund
+for w in domain device-adapters api-client ui edge cloud-api; do npm run build -w @rideguard/$w; done
+export AUTH_MODE=signed-synthetic P2045_EVIDENCE_DIR=$PWD/evidence/test-runs/2026-10-09-p2-045-final
+# 1. cloud-api
+npm test -w @rideguard/cloud-api                                   # sql.js 294/294
+CLOUD_DB_DRIVER=pglite npm test -w @rideguard/cloud-api            # pglite 294/294
+# 2-4. QA API tests (each driver: unset CLOUD_DB_DRIVER, then CLOUD_DB_DRIVER=pglite)
+node --import tsx --test tests/acceptance/p2-045/closure-matrix.test.ts         # 31/31 both
+node --import tsx --test tests/acceptance/p2-045/disassociation-bypass.test.ts  # 7/7 both
+node --import tsx --test tests/acceptance/p2-045/pg-path-cases.test.ts          # 3/3 both (port 4075, P2045_PG_PORT)
+# 5. RCC
+(cd apps/rcc && npx vitest run)                                                  # 145/145
+(cd apps/rcc && npx vitest run realapi/p2044.realapi.test.ts --reporter=verbose) # 12/12; also with CLOUD_DB_DRIVER=pglite 12/12
+# 6. RCC UI: same stack commands as section D above (stack default driver sql.js), then
+DISPLAY=:12 npx playwright test -c tests/e2e/playwright.config.ts tests/e2e/specs/p2-045-rcc-closure.spec.ts   # 4/4
+# 7. Regression: same commands as "Regression (item 8)" above; cloud-api files also with CLOUD_DB_DRIVER=pglite.
+#    parent-enhanced ignores CLOUD_DB_DRIVER (SqliteDb in tests/acceptance/helpers.ts) -> sql.js only.
+#    P2-035 journey: fresh $P2045_EVIDENCE_DIR/db/qa-delegate-journey.sqlite, PRESENTATION_TTL_MS=600000 -> 3/3 run 1.
+```
