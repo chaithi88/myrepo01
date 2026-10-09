@@ -461,6 +461,16 @@ paths:
     post:
       operationId: authorizeHandoff
       summary: Electronic release authorization (distinct from physical handoff)
+      description: |
+        **P2-048a (Chandra-approved 2026-10-09, local synthetic build only):**
+        a dismissal whose visit has a recorded disassociation is 409
+        `VISIT_DISASSOCIATED`. The check runs at this state-changing step,
+        so a disassociation recorded after an earlier step is still caught.
+        A rejection leaves handoff and authorization state unchanged. There
+        is no automatic re-link and no restored authorization; no approved
+        re-link workflow exists, so the visit stays blocked (known
+        limitation). Not added to `/batches/{batchId}/lock` or
+        `/dismissals/{dismissalId}/confirm-physical-handoff`.
       tags: [Students]
       parameters:
         - $ref: '#/components/parameters/DismissalId'
@@ -478,6 +488,10 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
+          description: |
+            `VISIT_DISASSOCIATED` (the visit has a recorded disassociation;
+            P2-048a; handoff and authorization state unchanged), or another
+            state/version conflict.
   /dismissals/{dismissalId}/confirm-physical-handoff:
     post:
       operationId: confirmPhysicalHandoff
@@ -1361,6 +1375,13 @@ paths:
         ADR-008 / RG-011. Reservation ≠ consumption; may expire safely.
         Enhanced-only. Idempotent on Idempotency-Key.
         Additive Backend path (Architect contract-ahead; specs/04).
+
+        **P2-048a (Chandra-approved 2026-10-09, local synthetic build only):**
+        a release for a visit that has a recorded disassociation is 409
+        `VISIT_DISASSOCIATED`. A rejection leaves handoff and authorization
+        state unchanged (no reservation is created). No automatic re-link and
+        no restored authorization; no approved re-link workflow exists, so
+        the visit stays blocked (known limitation).
       tags: [Enhanced]
       parameters:
         - $ref: '#/components/parameters/SchoolIdHeader'
@@ -1386,6 +1407,10 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
+          description: |
+            `VISIT_DISASSOCIATED` (the visit has a recorded disassociation;
+            P2-048a; handoff and authorization state unchanged), or another
+            state/version conflict.
   /delegations/{delegationId}/commit-consumption:
     post:
       operationId: commitDelegationConsumption
@@ -1394,6 +1419,16 @@ paths:
         ADR-008 / RG-011. Serializes consumption against revocation.
         Lost-ack: same Idempotency-Key returns one releaseCommitId.
         Does not confirm physical handoff. Enhanced-only.
+
+        **P2-048a (Chandra-approved 2026-10-09, local synthetic build only):**
+        a visit that has a recorded disassociation is 409
+        `VISIT_DISASSOCIATED`. The check runs again here, at the consuming
+        step, so commit rejects even when an earlier reserve succeeded (the
+        disassociation was recorded after the reservation). A rejection
+        leaves handoff and authorization state unchanged: no consumption, no
+        `releaseCommitId`, no handoff status change. No automatic re-link and
+        no restored authorization; no approved re-link workflow exists, so
+        the visit stays blocked (known limitation).
       tags: [Enhanced]
       parameters:
         - $ref: '#/components/parameters/SchoolIdHeader'
@@ -1419,6 +1454,11 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
+          description: |
+            `VISIT_DISASSOCIATED` (the visit has a recorded disassociation,
+            including one recorded after a successful reserve; P2-048a;
+            handoff and authorization state unchanged), or another
+            state/version/revocation conflict.
   /exceptions:
     get:
       operationId: listExceptions
@@ -2048,6 +2088,102 @@ paths:
           description: '`ROLE_DENIED`.'
         '404':
           description: '`NOT_FOUND` (unknown or other-school exception id).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+  /exceptions/{exceptionId}/owner:
+    post:
+      operationId: assignExceptionOwner
+      summary: Assign or reassign the exception owner (school_admin or exception_operator)
+      description: |
+        **P2-048a contract (Chandra-approved 2026-10-09, local synthetic build
+        only).** Server-enforced assign or reassign of `ownerUserId` on an
+        existing case. Supersedes the earlier "owner assignment not
+        contracted" note.
+
+        **Roles:** only `school_admin` or `exception_operator` with a
+        membership at the exception's school (`X-School-Id`). Every other
+        role (including `rcc_operator`) is 403 `ROLE_DENIED`. Oak `userOakRcc`
+        is not elevated. An unknown case, or a case at another school, is 404
+        `NOT_FOUND`.
+
+        **Owner eligibility:** `ownerUserId` must be an active staff member
+        with a staff membership at that same school, else 422
+        `OWNER_NOT_ELIGIBLE`. No further eligibility rule is defined.
+
+        **Version:** `expectedVersion` is required: omitted is 409
+        `VERSION_REQUIRED` (same as close, reopen, secondary-approvals);
+        mismatch is 409 `STALE_VERSION`. Success bumps the case version.
+
+        **Reason:** required; missing, non-string, or blank is 422
+        `REASON_REQUIRED`. Other malformed fields (non-uuid `ownerUserId`,
+        non-integer `expectedVersion`, unknown keys) are 422 `VALIDATION`.
+
+        **Audit:** writes an `exception_owner_assign` audit row
+        (`entityType` `exception_case`) recording the actor, previous owner
+        (`beforeState`), new owner (`afterState`), time (`occurredAt`), and
+        the required reason. The response also returns an explicit
+        `ExceptionOwnerAssignment`. Emits `exception.owner_assigned`.
+
+        **Ownership grants nothing else:** no roles, no release authority, and
+        no ability to approve one's own secondary review
+        (`grantsRoles`, `grantsReleaseAuthority`,
+        `permitsSelfSecondaryApproval` are const false). B1 already blocks
+        the current owner from approving (403 `SELF_APPROVAL_FORBIDDEN`), and
+        an approval stops counting if its approver becomes the owner;
+        reassignment does not change that. Assignment does not resolve the
+        case, clear a hold or custody restriction, confirm handoff, authorize
+        exit, mark collected, or write signal state. No custody narrative
+        (E1). No bay fields.
+
+        Idempotency-Key required (400 `IDEMPOTENCY_KEY_MISSING`); reuse with a
+        different body is 409 `IDEMPOTENCY_CONFLICT`.
+      tags: [Exceptions]
+      parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
+        - $ref: '#/components/parameters/ExceptionId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignExceptionOwnerRequest'
+      responses:
+        '200':
+          description: Owner assigned; case version bumped
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssignExceptionOwnerResponse'
+        '400':
+          description: '`IDEMPOTENCY_KEY_MISSING` or `BAY_FORBIDDEN`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+          description: '`ROLE_DENIED` unless the actor holds school_admin or exception_operator at the exception''s school.'
+        '404':
+          description: '`NOT_FOUND` (unknown or other-school exception id).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '409':
+          $ref: '#/components/responses/Conflict'
+          description: |
+            `VERSION_REQUIRED` (expectedVersion omitted), `STALE_VERSION`
+            (expectedVersion mismatch), or `IDEMPOTENCY_CONFLICT`.
+        '422':
+          description: |
+            `OWNER_NOT_ELIGIBLE` (owner is not an active staff member with a
+            staff membership at this school), `REASON_REQUIRED` (reason
+            missing or blank), or `VALIDATION` (malformed field).
           content:
             application/json:
               schema:
@@ -4080,6 +4216,92 @@ components:
                 outcome:
                   type: string
                   const: success
+
+    AssignExceptionOwnerRequest:
+      type: object
+      additionalProperties: false
+      description: |
+        P2-048a. Assign or reassign the case owner. Actor is the authenticated
+        caller (not a body field). No custody narrative. No bay fields.
+      required: [expectedVersion, ownerUserId, reason]
+      properties:
+        expectedVersion:
+          type: integer
+          minimum: 1
+          description: Omitted is 409 VERSION_REQUIRED; mismatch is 409 STALE_VERSION.
+        ownerUserId:
+          type: string
+          format: uuid
+          description: Active staff member with a staff membership at X-School-Id (else 422 OWNER_NOT_ELIGIBLE).
+        reason:
+          type: string
+          minLength: 1
+          description: Required audit reason (missing or blank is 422 REASON_REQUIRED). Not custody text.
+    ExceptionOwnerAssignment:
+      type: object
+      additionalProperties: false
+      description: |
+        P2-048a. Explicit record of one owner assignment. Ownership grants no
+        roles, no release authority, and no ability to approve one's own
+        secondary review.
+      required:
+        - previousOwnerUserId
+        - newOwnerUserId
+        - actorId
+        - assignedAt
+        - reason
+        - grantsRoles
+        - grantsReleaseAuthority
+        - permitsSelfSecondaryApproval
+      properties:
+        previousOwnerUserId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Owner before this assignment, or null when the case had none.
+        newOwnerUserId: { type: string, format: uuid }
+        actorId: { type: string, minLength: 1 }
+        assignedAt: { type: string, format: date-time }
+        reason: { type: string, minLength: 1 }
+        grantsRoles: { type: boolean, const: false }
+        grantsReleaseAuthority: { type: boolean, const: false }
+        permitsSelfSecondaryApproval: { type: boolean, const: false }
+    AssignExceptionOwnerResponse:
+      type: object
+      additionalProperties: false
+      required: [exception, assignment, audit]
+      properties:
+        exception:
+          allOf:
+            - $ref: '#/components/schemas/ExceptionCase'
+          description: Updated case (ownerUserId, ownerName, version).
+        assignment:
+          $ref: '#/components/schemas/ExceptionOwnerAssignment'
+        audit:
+          allOf:
+            - $ref: '#/components/schemas/ServerAudit'
+            - type: object
+              required: [reason]
+              properties:
+                action:
+                  type: string
+                  const: exception_owner_assign
+                entityType:
+                  type: string
+                  const: exception_case
+                outcome:
+                  type: string
+                  const: success
+                reason:
+                  type: string
+                  minLength: 1
+                  description: The required assignment reason.
+                beforeState:
+                  description: Previous owner (null when the case had none).
+                afterState:
+                  type: string
+                  minLength: 1
+                  description: New owner.
 
     AuthorizeExitRequest:
       allOf:

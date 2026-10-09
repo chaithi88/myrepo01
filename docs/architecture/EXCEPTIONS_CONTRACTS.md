@@ -1,5 +1,7 @@
 # Exceptions, audit, and staff membership contracts (P2-031a)
 
+P2-048a adds `POST /exceptions/{exceptionId}/owner` (owner assign/reassign; `school_admin` or `exception_operator` at the case's school) and the `exception.owner_assigned` event; see the P2-048a section of `docs/architecture/RG016_SESSION_CLOSE_AND_RESOLUTIONS.md`. Ownership grants no roles, no release authority, and no self-approval.
+
 P2-041 extends this slice (session close/reopen, secondary approval, C3 map, evidence, no narrative) in `docs/architecture/RG016_SESSION_CLOSE_AND_RESOLUTIONS.md`. RG-016 is **not** closed. This file's role matrix is unchanged: resolve stays `exception_operator` only; membership writes stay `school_admin` only.
 
 RG-016 first slice. P2-041 is contract-only and does not change cloud-api, RCC, or the Oak seed.

@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ExceptionOwnerAssigned payload",
+  "description": "P2-048a (Chandra-approved 2026-10-09, local synthetic build only). A school_admin or exception_operator at the exception's school assigned or reassigned the case owner via POST /exceptions/{exceptionId}/owner. Ownership grants no roles, no release authority, and no ability to approve one's own secondary review. Not a resolution. No custody narrative. No bay fields. No signal write. sessionId is uuid or null, never ''.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "exceptionId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "schoolId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sessionId": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "uuid of the case session, or null for a case with no session (matches ExceptionCase.sessionId). Never the empty string."
+    },
+    "previousOwnerUserId": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Owner before this assignment, or null when the case had none."
+    },
+    "newOwnerUserId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "actorId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "actorRole": {
+      "type": "string",
+      "enum": [
+        "school_admin",
+        "exception_operator"
+      ]
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1
+    },
+    "assignedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "grantsRoles": {
+      "type": "boolean",
+      "const": false
+    },
+    "grantsReleaseAuthority": {
+      "type": "boolean",
+      "const": false
+    },
+    "permitsSelfSecondaryApproval": {
+      "type": "boolean",
+      "const": false
+    }
+  },
+  "required": [
+    "exceptionId",
+    "schoolId",
+    "sessionId",
+    "previousOwnerUserId",
+    "newOwnerUserId",
+    "actorId",
+    "actorRole",
+    "reason",
+    "assignedAt",
+    "grantsRoles",
+    "grantsReleaseAuthority",
+    "permitsSelfSecondaryApproval"
+  ]
+}
