@@ -119,8 +119,7 @@ docker compose -f infra/docker-compose.yml up -d
 See `.github/workflows/ci.yml`:
 
 - Existing `lint-test` Node job — unchanged.
-- Added `postgres-integration` job with `services: postgres` — applies migrations via `psql` when GHA runners are available (independent of this box).
-- **Known gap (P2-051, not changed — `.github/` is outside P2-051 scope):** that job still inlines only `0001` + `0002`. Proposed fix: replace the inline loop with `(cd infra/tcp-postgres && npm ci) && ./infra/scripts/postgres-migrate-tcp.sh` (URLs already set in the job env).
+- `postgres-integration` job with `services: postgres` — creates `rideguard_edge`, then runs `(cd infra/tcp-postgres && npm ci) && ./infra/scripts/postgres-migrate-tcp.sh` (P2-051b). The wrapper applies `database/schema.sql` + every additive migration via `CLOUD_DATABASE_URL` / `EDGE_DATABASE_URL` pointing at the GHA service DBs. Additive only; no reset. This box has no remote, so the job is not executed on real GitHub Actions here.
 
 ## Runbook
 
