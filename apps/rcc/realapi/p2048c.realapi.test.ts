@@ -1,6 +1,7 @@
 // @vitest-environment node
 /**
  * TASK-P2-048c real-API tests, bound to cloud-api at main a505fec (P2-048a contract + P2-048b server).
+ * P2-048h: owner choices now come from GET /v1/exceptions/{id}/eligible-owners (P2-048f), not /v1/me.
  * In-process cloud-api (buildApp + in-memory sql.js + synthetic seed) on 127.0.0.1 with an
  * OS-assigned port (never 4000 or 5173). RCC CloudApiClient mints signed synthetic HS256 Bearer
  * tokens and sends X-School-Id; no tokens in query strings.
@@ -23,7 +24,7 @@ import {
   canAssignOwner,
   explainOwnerError,
   nextOwnerAttempt,
-  ownerChoicesFromMe,
+  ownerChoicesFromEligible,
   planOwnerAssign,
   type OwnerAttempt,
 } from '../src/lib/ownerAssign.js';
@@ -99,12 +100,17 @@ async function rolesOf(actorId: string): Promise<string[]> {
   return me.memberships.find((m) => m.schoolId === IDS.schoolOak)?.roles ?? [];
 }
 
-/** The same steps the RCC hook takes: planner (choices from GET /v1/me) → client with the attempt key. */
+/** P2-048h: the RCC's owner choices, exactly the server's eligible-owner list for the case. */
+async function eligibleChoices(actorId: string, exceptionId: string) {
+  return ownerChoicesFromEligible((await as(actorId).listEligibleOwners(exceptionId)).eligibleOwners);
+}
+
+/** The same steps the RCC hook takes: planner (choices from GET eligible-owners) → client with the attempt key. */
 async function assignViaRcc(actorId: string, exceptionId: string, reason: string = R_COVER) {
   const c = as(actorId);
   const me = await c.me();
   const roles = me.memberships.find((m) => m.schoolId === IDS.schoolOak)?.roles ?? [];
-  const choices = ownerChoicesFromMe(me, IDS.schoolOak);
+  const choices = await eligibleChoices(actorId, exceptionId);
   const item = await viewOf(actorId, exceptionId);
   const plan = planOwnerAssign({ roles, item, ownerUserId: actorId, reason, choices });
   if (!plan.send) throw new Error(plan.message);
@@ -154,7 +160,7 @@ describe('P2-048c real cloud-api: harness', () => {
 });
 
 describe('P2-048c real cloud-api: exception owner assign / reassign (POST /v1/exceptions/{id}/owner)', () => {
-  it('school_admin assigns (self, from GET /v1/me); exception_operator reassigns; audit + assignment flags; the stale version is STALE_VERSION', async () => {
+  it('school_admin assigns (self, from the eligible-owner list); exception_operator reassigns; audit + assignment flags; the stale version is STALE_VERSION', async () => {
     const { sessionId, exceptionId } = await newCase();
     const before = await viewOf(IDS.userOakAdmin, exceptionId);
     expect(before.ownerUserId ?? null).toBeNull();
@@ -205,8 +211,7 @@ describe('P2-048c real cloud-api: exception owner assign / reassign (POST /v1/ex
 
   it('free-text reason: sent and stored exactly as typed (no trimming); whitespace-only is blocked in the UI; no length limit exists', async () => {
     const { sessionId, exceptionId } = await newCase();
-    const me = await as(OP_ONE).me();
-    const choices = ownerChoicesFromMe(me, IDS.schoolOak);
+    const choices = await eligibleChoices(OP_ONE, exceptionId);
     let item = await viewOf(OP_ONE, exceptionId);
     for (const reason of ['   ', '\t', '']) {
       const blocked = planOwnerAssign({ roles: ['exception_operator'], item, ownerUserId: OP_ONE, reason, choices });
@@ -230,13 +235,12 @@ describe('P2-048c real cloud-api: exception owner assign / reassign (POST /v1/ex
     expect(OWNER_REASON_MAX_LENGTH).toBeNull();
     const long = `Reassigned for coverage ${'x'.repeat(1000)}`;
     item = await viewOf(IDS.userOakAdmin, exceptionId);
-    const adminMe = await as(IDS.userOakAdmin).me();
     const plan = planOwnerAssign({
       roles: ['school_admin'],
       item,
       ownerUserId: IDS.userOakAdmin,
       reason: long,
-      choices: ownerChoicesFromMe(adminMe, IDS.schoolOak),
+      choices: await eligibleChoices(IDS.userOakAdmin, exceptionId),
     });
     if (!plan.send) throw new Error(plan.message);
     const res = await as(IDS.userOakAdmin).assignExceptionOwner(exceptionId, plan.body, nextOwnerAttempt(null, exceptionId, plan.body).key);
@@ -249,13 +253,13 @@ describe('P2-048c real cloud-api: exception owner assign / reassign (POST /v1/ex
     const roles = await rolesOf(IDS.userOakRcc);
     expect(canAssignOwner(roles)).toBe(false);
     const item = await viewOf(IDS.userOakRcc, exceptionId);
-    const me = await as(IDS.userOakRcc).me();
+    // rcc_operator never reads the eligible-owner list (403 for it), so the RCC has no choices.
     const plan = planOwnerAssign({
       roles,
       item,
       ownerUserId: IDS.userOakRcc,
       reason: R_COVER,
-      choices: ownerChoicesFromMe(me, IDS.schoolOak),
+      choices: null,
     });
     expect(plan.send).toBe(false);
     if (!plan.send) expect(plan.code).toBe('ROLE_DENIED');
@@ -276,9 +280,8 @@ describe('P2-048c real cloud-api: exception owner assign / reassign (POST /v1/ex
 
   it('REASON_REQUIRED and VERSION_REQUIRED: the planner blocks; TEST-ONLY raw calls show the server codes', async () => {
     const { exceptionId } = await newCase();
-    const me = await as(OP_ONE).me();
     const item = await viewOf(OP_ONE, exceptionId);
-    const choices = ownerChoicesFromMe(me, IDS.schoolOak);
+    const choices = await eligibleChoices(OP_ONE, exceptionId);
     const noReason = planOwnerAssign({ roles: ['exception_operator'], item, ownerUserId: OP_ONE, reason: '  ', choices });
     expect(noReason.send).toBe(false);
     if (!noReason.send) expect(noReason.code).toBe('REASON_REQUIRED');
@@ -316,10 +319,11 @@ describe('P2-048c real cloud-api: exception owner assign / reassign (POST /v1/ex
 
   it('OWNER_NOT_ELIGIBLE: other-school, inactive, and guardian-only users are not offered; TEST-ONLY raw calls get 422', async () => {
     const { exceptionId } = await newCase();
-    const me = await as(OP_ONE).me();
     const item = await viewOf(OP_ONE, exceptionId);
-    const choices = ownerChoicesFromMe(me, IDS.schoolOak);
-    expect(choices.map((c) => c.userId)).toEqual([OP_ONE]);
+    const choices = await eligibleChoices(OP_ONE, exceptionId);
+    const offered = choices.map((c) => c.userId);
+    expect(offered).toContain(OP_ONE);
+    for (const absent of [PINE_STAFF, INACTIVE, GUARDIAN_ONLY]) expect(offered).not.toContain(absent);
     for (const ownerUserId of [PINE_STAFF, INACTIVE, GUARDIAN_ONLY, randomUUID()]) {
       const plan = planOwnerAssign({ roles: ['exception_operator'], item, ownerUserId, reason: R_BALANCE, choices });
       expect(plan.send).toBe(false);
@@ -336,7 +340,7 @@ describe('P2-048c real cloud-api: exception owner assign / reassign (POST /v1/ex
       expect(err.code).toBe('OWNER_NOT_ELIGIBLE');
       expect(explainOwnerError(err.code)).toMatch(/^OWNER_NOT_ELIGIBLE: The chosen owner is not an active staff member/);
     }
-    // An inactive or other-school user cannot even read GET /v1/me at Oak, so ownerChoicesFromMe never lists them.
+    // An inactive or other-school user cannot even read GET /v1/me at Oak (and the eligible-owner list omits them).
     const inactiveMe = await apiError(as(INACTIVE).me());
     expect(inactiveMe.status).toBeGreaterThanOrEqual(401);
     const pineAtOak = await apiError(as(PINE_STAFF).me());
@@ -347,14 +351,13 @@ describe('P2-048c real cloud-api: exception owner assign / reassign (POST /v1/ex
   it('idempotency: a retry of the same attempt reuses the key and replays the stored 200 (one write); same key + different body is 409 IDEMPOTENCY_CONFLICT', async () => {
     const { exceptionId } = await newCase();
     const c = as(OP_ONE);
-    const me = await c.me();
     const item = await viewOf(OP_ONE, exceptionId);
     const plan = planOwnerAssign({
       roles: ['exception_operator'],
       item,
       ownerUserId: OP_ONE,
       reason: R_COVER,
-      choices: ownerChoicesFromMe(me, IDS.schoolOak),
+      choices: await eligibleChoices(OP_ONE, exceptionId),
     });
     if (!plan.send) throw new Error(plan.message);
     const auditsBefore = await count(`SELECT COUNT(*) AS c FROM audit_event WHERE action = 'exception_owner_assign' AND entity_id = ?`, [exceptionId]);

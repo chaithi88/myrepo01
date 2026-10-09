@@ -8,7 +8,7 @@ import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import clientSource from '../api/client.ts?raw';
 import { CloudApiClient, CloudApiError } from '../api/client.js';
-import type { BatchDto, DismissalDto, MeResponse, VisitDto } from '../api/types.js';
+import type { BatchDto, DismissalDto, VisitDto } from '../api/types.js';
 import { BatchCard } from '../components/BatchCard.js';
 import { OwnerAssignPanel } from '../components/OwnerAssignPanel.js';
 import type { ExceptionCaseView } from './exceptions.js';
@@ -22,12 +22,11 @@ import {
   OWNER_GRANTS_NOTHING,
   OWNER_REASON_HELP,
   OWNER_REASON_MAX_LENGTH,
-  STAFF_READ_GAP,
   canAssignOwner,
   explainOwnerError,
   nextOwnerAttempt,
   ownerAttemptRetryable,
-  ownerChoicesFromMe,
+  ownerChoicesFromEligible,
   ownerReasonMissing,
   ownerSuccessText,
   planOwnerAssign,
@@ -36,7 +35,6 @@ import {
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const SCHOOL = '22222222-2222-4222-8222-222222222201';
-const OTHER_SCHOOL = '22222222-2222-4222-8222-222222222202';
 const ADMIN = '33333333-3333-4333-8333-333333333302';
 const OAK_RCC = '33333333-3333-4333-8333-333333333301';
 const OP_A = '33333333-3333-4333-8333-33333348c201';
@@ -75,11 +73,9 @@ function view(extra: Partial<ExceptionCaseView> = {}): ExceptionCaseView {
   };
 }
 
-const me = (actorId: string, roles: string[], schoolId = SCHOOL): MeResponse => ({
-  actorId,
-  displayName: 'Synthetic Me',
-  memberships: [{ schoolId, roles, tenantId: 't' }],
-});
+/** P2-048h: owner choices come from the server eligible-owners list. */
+const eligible = (...ids: string[]) =>
+  ownerChoicesFromEligible(ids.map((userId) => ({ userId, displayName: `Synthetic ${userId.slice(-4)}`, roles: ['exception_operator'] })));
 
 function mount(node: React.ReactNode) {
   const host = document.createElement('div');
@@ -132,20 +128,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('P2-048c owner choices (contracted reads only)', () => {
-  it('only the signed-in user from GET /v1/me, when they hold a staff role at this school', () => {
-    expect(ownerChoicesFromMe(me(ADMIN, ['school_admin']), SCHOOL)).toEqual([
-      { userId: ADMIN, label: 'Me (Synthetic Me)', source: 'GET /v1/me' },
-    ]);
-    expect(ownerChoicesFromMe(me(OP_A, ['guardian']), SCHOOL)).toEqual([]);
-    expect(ownerChoicesFromMe(me(OP_A, ['exception_operator'], OTHER_SCHOOL), SCHOOL)).toEqual([]);
-    expect(ownerChoicesFromMe(null, SCHOOL)).toEqual([]);
-    expect(STAFF_READ_GAP).toMatch(/No contracted same-school staff list/);
-  });
-});
-
 describe('P2-048c owner planner', () => {
-  const choices = ownerChoicesFromMe(me(OP_A, ['exception_operator']), SCHOOL);
+  const choices = eligible(OP_A);
   const base = { item: view(), ownerUserId: OP_A, reason: R1, choices };
 
   it('school_admin and exception_operator send exactly {expectedVersion, ownerUserId, reason}', () => {
@@ -190,7 +174,7 @@ describe('P2-048c owner planner', () => {
 });
 
 describe('P2-048c free-text reason (contract shape)', () => {
-  const choices = ownerChoicesFromMe(me(OP_A, ['exception_operator']), SCHOOL);
+  const choices = eligible(OP_A);
   it('any non-blank text is sent exactly as typed (the server does not trim); blank/whitespace is REASON_REQUIRED', () => {
     for (const reason of [R1, '  padded reason  ', 'x']) {
       const plan = planOwnerAssign({ roles: ['school_admin'], item: view(), ownerUserId: OP_A, reason, choices });
@@ -267,14 +251,15 @@ describe('P2-048c owner panel', () => {
     shown.cleanup();
   });
 
-  it('school_admin: grants-nothing copy, visible picker gap, single-line free-text reason with E1 helper text; blank/whitespace blocked', () => {
+  it('school_admin: grants-nothing copy, server eligible-owner list, single-line free-text reason with E1 helper text; blank/whitespace blocked', () => {
     const onAssign = vi.fn();
-    const choices = ownerChoicesFromMe(me(ADMIN, ['school_admin']), SCHOOL);
+    const choices = eligible(ADMIN);
     const shown = mount(<OwnerAssignPanel item={view()} roles={['school_admin']} choices={choices} disabled={false} onAssign={onAssign} />);
     expect(shown.q('owner-grants-nothing')?.textContent).toBe(OWNER_GRANTS_NOTHING);
     expect(OWNER_GRANTS_NOTHING).toMatch(/does not grant release authority/);
     expect(OWNER_GRANTS_NOTHING).toMatch(/self-approval/);
-    expect(shown.q('owner-picker-gap')?.textContent).toMatch(/Other staff: blocked/);
+    expect(shown.q('eligible-owners')).not.toBeNull();
+    expect(shown.q('owner-picker-gap')).toBeNull();
     // Reason: one single-line text input, no textarea, no fixed list.
     const reasonInput = shown.q('owner-reason') as HTMLInputElement;
     expect(reasonInput.tagName).toBe('INPUT');

@@ -355,3 +355,17 @@ export interface AssignExceptionOwnerResponse {
   assignment: ExceptionOwnerAssignmentDto;
   audit: AuditEventApiDto;
 }
+
+/** P2-048e/f GET /v1/exceptions/{exceptionId}/eligible-owners (listEligibleExceptionOwners). */
+export interface EligibleExceptionOwnerDto {
+  userId: string;
+  /** Same source and typing as ExceptionCase.ownerName (string or null). */
+  displayName: string | null;
+  /** The user's staff roles at this school. Informational; not an eligibility rule. */
+  roles: string[];
+}
+
+export interface EligibleExceptionOwnersResponse {
+  /** May be empty. Order is not guaranteed. */
+  eligibleOwners: EligibleExceptionOwnerDto[];
+}

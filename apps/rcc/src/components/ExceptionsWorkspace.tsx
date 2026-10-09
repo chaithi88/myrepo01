@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { LiveHeader } from './LiveHeader.js';
 import { ScreenStateBanner } from './ScreenStateBanner.js';
 import type { useOpsWorkspace } from '../hooks/useOpsWorkspace.js';
@@ -27,6 +27,17 @@ export function ExceptionsWorkspace(props: { ops: Ops }) {
     [ops.cases, filter],
   );
   const selected = visible.find((item) => item.exceptionId === selectedId) ?? visible[0] ?? null;
+  // P2-048h: read eligible owners for the selected server case (school_admin / exception_operator
+  // only; the hook's gate stops rcc_operator and others from calling the route).
+  const opsRef = useRef(ops);
+  opsRef.current = ops;
+  const selectedKey = selected ? `${selected.exceptionId}|${selected.source}` : '';
+  const rolesKey = ops.roles.join(',');
+  useEffect(() => {
+    const current = opsRef.current;
+    const item = current.cases.find((c) => `${c.exceptionId}|${c.source}` === selectedKey);
+    if (item) void current.loadEligibleOwners(item);
+  }, [selectedKey, rolesKey]);
   const filtersActive = Boolean(
     (filter.severity && filter.severity !== 'all') ||
       (filter.type && filter.type !== 'all') ||
@@ -208,7 +219,8 @@ export function ExceptionsWorkspace(props: { ops: Ops }) {
               reviewError={ops.reviews[selected.exceptionId]?.error ?? null}
               onPropose={(resolution) => void ops.proposeResolution(selected, resolution)}
               onApprove={() => void ops.approveSecondary(selected)}
-              ownerChoices={ops.ownerChoices}
+              ownerChoices={ops.eligibleOwners[selected.exceptionId]?.choices ?? null}
+              ownerEligibleError={ops.eligibleOwners[selected.exceptionId]?.error ?? null}
               ownerResult={ops.ownerResults[selected.exceptionId] ?? null}
               offline={ops.offline}
               onAssignOwner={(ownerUserId, reason) => void ops.assignOwner(selected, ownerUserId, reason)}
