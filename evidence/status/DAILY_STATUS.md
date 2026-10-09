@@ -1,18 +1,22 @@
 # Daily engineering status
 
-Date and repository revision: **2026-10-02 CT** — local `/workspace/rideguard` main starting HEAD for the authorized completion wave is **`22b8b70`** (`22b8b70d258544d031056a3401fda4143c7c017e`); the board/status-only update is authored by RG Coordinator. The prior P2-027c merge was **`853bf96`** and Security audited `71e9f87` to close SEC-010. Named P2-021 gate tip remains **`6cc288f`**. **No remotes** (D02 stay local).
+Date and repository revision: **2026-10-09 CT** — local `/workspace/rideguard` **main `1a47a2f`** (`1a47a2fa0fb973ba5f721c5a0eae8805c52a6732`); tested product commit **`4606f78`** (`4606f78fd2e166751f892e1154ba7a4ab8731056`); running demo serving **`25dd228`** (product tree matches `4606f78`). Board/status update authored by RG Coordinator (P2-053). Named P2-021 gate tip remains **`6cc288f`**. **No remotes** (D02 stay local).
 
-Current milestone: **M1 Standard** + **M2 ParentView / Enhanced** — **P2-020 / P2-021 / P2-022 integrated demo wave closed**; **P2-025 / P2-026 / P2-025c residual wave closed**; **P2-027 / P2-027c SEC-010 close integrated**. **P2-021 G1 claimed (simulated stage only)**; not production/OIDC/pilot. **SEC-004 remains the only open high; SEC-010 is CLOSED with accepted residuals.**
+Current milestone: **M1 Standard** + **M2 ParentView / Enhanced** + **M3 RG-016 (partial)** — prior P2-020/021/022 and SEC-010 waves remain closed. **P2-021 G1 claimed (simulated stage only)**; not production/OIDC/pilot. **SEC-004 remains the only open high.** **RG-016 is PARTIALLY COMPLETE, not closed.**
 
-## Current authorized wave — assigned from `22b8b70`
-- **P2-028 QA** — regression, T24–T29, AB-PD-11/12, integrated browser journey, and simulated-G1/catalog reconciliation. No waivers; final tip must be re-verified after fixes.
-- **P2-029 Architect → P2-029a Backend → P2-029b Parent** — define and implement pickup-plan cancellation semantics/API/UI with scope, transitions, concurrency, audit, and consistent Parent/staff views. Backend and Parent are blocked until the preceding contract/API handoff.
-- **P2-030 Teacher** — classroom filter by authorized assignments with reconnect protection against unauthorized/stale students.
-- **P2-031 RCC** — RG-016 Exceptions/Admin local implementation with Design/Architect routine support, role permissions, audit, and acceptance tests.
-- **P2-032 DevOps** — reproducible local demo using TCP Postgres and isolated synthetic data; preserve existing data; document start/health/shutdown and process state.
-- **P2-033 Architect + Coordinator** — reconcile stale docs, record NestJS/Fastify architecture decision, and order local versus external remaining work.
+Chandra approved disassociated-visit refusal and same-school owner assignment for local synthetic build at 2:34 PM CT (tasks P2-048a/b/c).
 
-Constraints: local main only; synthetic data; simulated hardware; `SIGNAL_ACTUATION_ENABLED=false`; no remotes/push, public tunnel, paid service, real messaging, real student data, or production deployment. Coordinator has made no product-code changes in this board assignment.
+## Current authorized wave — assigned 2026-10-09 CT (from main `1a47a2f`)
+- **P2-048a Architect** — contracts for `VISIT_DISASSOCIATED` on handoff and Enhanced reserve/commit (revalidate at state-changing op), and same-school `school_admin`/`exception_operator` exception owner assignment with audit fields. No auto re-link. Local synthetic only.
+- **P2-048b Backend** — enforce those contracts server-side; reject stale-version owner updates; ownership grants no extra roles or self-secondary-approval; do not elevate `userOakRcc`.
+- **P2-048c RCC** — owner assignment UI bound to P2-048b.
+- **P2-049 QA** — run T24–T29 on real TCP PostgreSQL; fail setup if the helper silently falls back to sql.js or PGlite.
+- **P2-050 Teacher** — hold reason/disposition missing from list after refresh.
+- **P2-051 DevOps** — `postgres-migrate-tcp.sh` must loop all migrations (or retire the script).
+- **P2-052 Security** — commit the `4606f78` RG-016 re-check evidence into the repo; **SEC-004 stays OPEN**.
+- **P2-053 Coordinator** — board hygiene (`tasks.csv` P2-034..P2-053 + this header). Docs only.
+
+Prior P2-028–P2-047 wave is integrated on main through `1a47a2f` (see `docs/delivery/tasks.csv`). Constraints unchanged: local main only; synthetic data; simulated hardware; `SIGNAL_ACTUATION_ENABLED=false`; no remotes/push, public tunnel, paid service, real messaging, real student data, live hardware, or production deployment. Coordinator has made no product-code changes in this board assignment.
 
 ## Previous completed wave / baseline
 - **TASK-P2-027 / P2-027c** SEC-010 media URL hardening and independent Security re-check are integrated on local main at merge **`853bf96`** (full `853bf9605c8fbf3840ac1ad2c7f8ee83ed212278`; Backend tip **`771d269`**, Security tip **`b02a78c`**, audited **`71e9f87`**). Scope: no photo/media fetch route, student-photo column, or media table; fetchable `http(s)`, `data:`, `blob:`, and protocol-relative `evidencePointer` values fail closed with `400 EVIDENCE_URL_FORBIDDEN`, while opaque `sim://` remains accepted and is not echoed. **SEC-010 CLOSED with accepted residuals:** no photo product yet; trim+scheme-prefix guard only; `rawPayload` metadata_json can store `https` with no read API; OpenAPI `evidencePointer` remains a free string. No remotes/push or production claim. **SEC-004 remains OPEN (high)**; no G1 re-claim.
@@ -78,8 +82,8 @@ RG-016 is **PARTIALLY COMPLETE**, not closed. Full record: `evidence/handoffs/RG
   - Six exception types with no resolution.
   - Delegated RCC close.
 - Deferred / unfinished:
-  - Case owner assignment route and rule (Chandra decision). Ownerless cases cannot be closed.
-  - Handoff and Enhanced reserve/commit still accept a disassociated visit (Chandra decision).
+  - Case owner assignment route and rule — **approved 2026-10-09 2:34 PM CT** (same-school `school_admin`/`exception_operator`); implementation P2-048a/b/c. Ownerless cases cannot be closed until that lands.
+  - Handoff and Enhanced reserve/commit still accept a disassociated visit — **refusal approved 2026-10-09 2:34 PM CT**; implementation P2-048a/b.
   - No API route to mark a visit exited or a batch closed.
   - Closure report holds counts only, not held staff ids.
   - Fixed acknowledgement and reopen reason lists pending sign-off.
@@ -105,7 +109,8 @@ RG-016 is **PARTIALLY COMPLETE**, not closed. Full record: `evidence/handoffs/RG
 - **RG-016** Exceptions/Admin: **PARTIALLY COMPLETE**, not closed (2026-10-09; see `evidence/handoffs/RG-016.md`).
 - Roadmap not started: displays, website, analytics, native beyond Expo shell. P2-026 is only optional polish; do not expand scope.
 
-## Nothing waiting on Chandra for local synthetic engineering
+## Chandra decisions (local synthetic)
+- **2026-10-09 2:34 PM CT:** approved disassociated-visit refusal at handoff/Enhanced reserve/commit and same-school owner assignment (`school_admin`/`exception_operator` only) — see P2-048a/b/c.
 Deferred (do not block local work): D02 remote, D04 pilot school, D05 hardware, D06/D07 live policy, D08 custody (M3), D09 SMS/SIS, store signing.
 
 Next demo target (wave acceptance): same student/school/session/authorization throughout — Jordan Oakridge Enhanced seed preferred — Parent creates delegation → delegate no-app QR → Teacher validates → backend authorizes release → staff confirms physical handoff → ParentView **and** RCC show same outcome. Mint signed tokens (`npm run mint-token -w @rideguard/cloud-api`). `SIGNAL_ACTUATION_ENABLED=false`.
