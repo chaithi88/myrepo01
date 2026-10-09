@@ -125,6 +125,26 @@ export function assertNoBayFields(body: unknown): void  {
   }
 }
 
+/** E1 custody-text keys refused on write routes (same set as exceptions and session close/reopen). */
+const CUSTODY_TEXT_KEYS = [
+  'restrictionDetail',
+  'custodyNarrative',
+  'custodyText',
+  'custodyDetail',
+  'narrative',
+] as const;
+
+/** P2-056 (4a): reject custody text with 422 RESTRICTION_DETAIL_FORBIDDEN before any write. */
+export function assertNoCustodyText(body: unknown): void {
+  if (!body || typeof body !== 'object') return;
+  const o = body as Record<string, unknown>;
+  for (const key of CUSTODY_TEXT_KEYS) {
+    if (key in o) {
+      throw new ApiError(422, 'RESTRICTION_DETAIL_FORBIDDEN', 'Clients must not send custody text');
+    }
+  }
+}
+
 /**
  * Deny unless the actor holds at least one of the allowed roles (SEC-001).
  * Call after resolveActor; does not replace school-scope checks.

@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import type { DbClient } from '../db/client.js';
 import {
   assertNoBayFields,
+  assertNoCustodyText,
   requireIdempotencyKey,
   requireRole,
   resolveActor,
@@ -94,6 +95,13 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       return reply
         .status(err.statusCode)
         .send(errorBody(err.code, err.message, requestId(req)));
+    }
+    // P2-056 (Security 4d): a body over Fastify's bodyLimit (default 1 MiB) is a client error, not 500.
+    const fstCode = (err as { code?: unknown }).code;
+    if (fstCode === 'FST_ERR_CTP_BODY_TOO_LARGE') {
+      return reply
+        .status(413)
+        .send(errorBody('PAYLOAD_TOO_LARGE', 'Request body exceeds the 1 MiB limit', requestId(req)));
     }
     req.log.error(err);
     return reply
@@ -561,6 +569,9 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
 
   app.get<{ Querystring: { sessionId: string; classroomId?: string } }>('/v1/dismissals', async (req) => {
     const actor = await resolveActor(db, req);
+    // P2-056 (NEW-3): same staff live-read gate as the session snapshot and SSE. The list carries
+    // hold/retain reason, responsible staff and safe disposition for every student in the session.
+    requireRole(actor, LIVE_SESSION_READ_ROLES);
     if (!req.query.sessionId) {
       throw new ApiError(400, 'SESSION_REQUIRED', 'sessionId query param required');
     }
@@ -722,6 +733,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     const actor = await resolveActor(db, req);
     requireRole(actor, DISMISSAL_HOLD_RETAIN_ROLES);
     assertNoBayFields(req.body);
+    assertNoCustodyText(req.body); // P2-056 (4a): E1 refusal, before any write
     const key = requireIdempotencyKey(req);
     const route = 'POST /v1/dismissals/:dismissalId/hold';
     const target = req.params.dismissalId;
@@ -765,6 +777,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     const actor = await resolveActor(db, req);
     requireRole(actor, DISMISSAL_HOLD_RETAIN_ROLES);
     assertNoBayFields(req.body);
+    assertNoCustodyText(req.body); // P2-056 (4a): E1 refusal, before any write
     const key = requireIdempotencyKey(req);
     const route = 'POST /v1/dismissals/:dismissalId/retain';
     const target = req.params.dismissalId;

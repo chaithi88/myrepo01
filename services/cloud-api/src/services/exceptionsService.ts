@@ -1510,6 +1510,16 @@ export async function proposeExceptionResolution(
   let digest = '';
 
   await db.transaction(async () => {
+    // P2-056 (NEW-2): the authoritative version check runs inside the write transaction against a
+    // re-read case, so a write that lands after the pre-check is refused instead of absorbed.
+    const caseNow = await loadCase(db, actor.schoolId, exceptionId);
+    if (!caseNow) throw new ApiError(404, 'NOT_FOUND', 'Exception not found');
+    if (String(caseNow.state) === 'resolved') {
+      throw new ApiError(409, 'ALREADY_RESOLVED', 'Exception is already resolved');
+    }
+    if (Number(caseNow.version) !== expectedVersion) {
+      throw new ApiError(409, 'STALE_VERSION', `expectedVersion ${expectedVersion} does not match version ${caseNow.version}`);
+    }
     const prior = await currentProposal(db, actor.schoolId, exceptionId);
     supersedesProposalId = prior ? String(prior.id) : null;
     const max = await db.get<{ m: number | null }>(
@@ -1739,6 +1749,14 @@ export async function approveExceptionSecondary(
     if (!caseNow) throw new ApiError(404, 'NOT_FOUND', 'Exception not found');
     if ((await separationIds(db, actor.schoolId, caseNow, still)).has(actor.actorId)) {
       throwSelfApproval(actor, caseNow, proposerUserId);
+    }
+    // P2-056 (NEW-2): authoritative in-transaction version check (after separation, so a caller who
+    // became conflicted still gets 403 first, matching the pre-check ordering).
+    if (String(caseNow.state) === 'resolved') {
+      throw new ApiError(409, 'ALREADY_RESOLVED', 'Exception is already resolved');
+    }
+    if (Number(caseNow.version) !== expectedVersion) {
+      throw new ApiError(409, 'STALE_VERSION', `expectedVersion ${expectedVersion} does not match version ${caseNow.version}`);
     }
     await db.run(
       `UPDATE exception_secondary_approval SET valid = 0, invalidated_at = ?
