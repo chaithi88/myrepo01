@@ -513,6 +513,117 @@ for (const driver of ['sqljs', 'pglite'] as const) {
       });
     });
 
+    // ---- item 6: approval state readable after reload ----
+    it('GET /v1/exceptions/{id}/secondary-review shows proposal, revision, approvals, and invalidation after a change', async () => {
+      const caseId = await newCustodyCase(sessionId);
+      const review = async (actorId = IDS.userOakRcc) => {
+        const res = await inject('GET', `/v1/exceptions/${caseId}/secondary-review`, actorId);
+        assert.equal(res.statusCode, 200, res.body);
+        return res.json();
+      };
+      let r = await review();
+      assert.equal(r.currentProposal, null);
+      assert.deepEqual(r.approvals, []);
+      assert.equal(r.approvedForCurrentRevision, false);
+      assert.equal(r.authorizesResolution, false);
+
+      const p1 = await propose(caseId, 1);
+      const ok = await approve(caseId, 2, p1.proposalId, REVIEWER);
+      assert.equal(ok.statusCode, 201, ok.body);
+      r = await review();
+      assert.equal(r.currentProposal.proposalId, p1.proposalId);
+      assert.equal(r.currentProposal.proposerUserId, PROPOSER);
+      assert.equal(r.currentProposal.proposedResolution, 'retain_missing_student');
+      assert.equal(r.currentProposal.revision, 1);
+      assert.equal(r.approvals.length, 1);
+      assert.equal(r.approvals[0].reviewerUserId, REVIEWER);
+      assert.equal(r.approvals[0].proposalRevision, 1);
+      assert.equal(r.approvals[0].valid, true);
+      assert.equal(r.approvals[0].invalidatedAt, null);
+      assert.equal(r.approvedForCurrentRevision, true);
+
+      const p2 = await propose(caseId, 3);
+      r = await review(); // a fresh read, as after an RCC reload
+      assert.equal(r.currentProposal.proposalId, p2.proposalId);
+      assert.equal(r.currentProposal.revision, 2);
+      assert.equal(r.proposalHistory.length, 2);
+      assert.ok(r.proposalHistory[0].supersededAt);
+      assert.equal(r.approvals[0].valid, false);
+      assert.equal(r.approvals[0].boundToCurrentRevision, false);
+      assert.ok(r.approvals[0].invalidatedAt);
+      assert.equal(r.approvedForCurrentRevision, false);
+      const pickup = await inject('GET', `/v1/exceptions/${caseId}/secondary-review`, IDS.userOakTeacher);
+      assert.equal(pickup.statusCode, 403, pickup.body);
+    });
+
+    // ---- P2-041c: VERSION_REQUIRED on close, reopen, secondary approvals ----
+    it('VERSION_REQUIRED (409) when expectedVersion is omitted on close, reopen, and secondary approvals', async () => {
+      const sid = await newSession('2026-11-26');
+      const close = await inject('POST', `/v1/sessions/${sid}/close`, ADMIN, {
+        reconciliationReportId: RECON_ID,
+        unresolvedCaseAcknowledgements: [],
+      });
+      assert.equal(close.statusCode, 409, close.body);
+      assert.equal(close.json().code, 'VERSION_REQUIRED');
+      const reopen = await inject('POST', `/v1/sessions/${sid}/reopen`, ADMIN, { reason: 'synthetic' });
+      assert.equal(reopen.statusCode, 409, reopen.body);
+      assert.equal(reopen.json().code, 'VERSION_REQUIRED');
+      const caseId = await newCustodyCase(sid);
+      const p = await propose(caseId, 1);
+      const approval = await inject('POST', `/v1/exceptions/${caseId}/secondary-approvals`, REVIEWER, { proposalId: p.proposalId });
+      assert.equal(approval.statusCode, 409, approval.body);
+      assert.equal(approval.json().code, 'VERSION_REQUIRED');
+    });
+
+    // ---- item 7: reconciliation computed at close on authoritative rows ----
+    describe('A2 reconciliation is computed at close; a client-typed reconciliationReportId cannot bypass it (item 7)', { concurrency: 1 }, () => {
+      it('unreconciled visit blocks close regardless of the client id; nothing changes', async () => {
+        const sid = await newSession('2026-11-27');
+        const visitId = randomUUID();
+        await db.run(
+          `INSERT INTO vehicle_visit (id, tenant_id, school_id, session_id, lane_id, vehicle_id, family_id, state, version)
+           VALUES (?, ?, ?, ?, 'lane-1', ?, ?, 'queued', 1)`,
+          [visitId, IDS.tenant, IDS.schoolOak, sid, IDS.vehicleOak, IDS.familyOak],
+        );
+        for (const reconciliationReportId of [RECON_ID, randomUUID()]) {
+          const res = await inject('POST', `/v1/sessions/${sid}/close`, ADMIN, {
+            expectedVersion: 2,
+            reconciliationReportId,
+            unresolvedCaseAcknowledgements: [],
+          });
+          assert.equal(res.statusCode, 409, res.body);
+          assert.equal(res.json().code, 'RECONCILIATION_INCOMPLETE');
+        }
+        const s = await db.get<{ status: string; version: number }>(`SELECT status, version FROM dismissal_session WHERE id = ?`, [sid]);
+        assert.equal(s?.status, 'active');
+        assert.equal(Number(s?.version), 2);
+        assert.equal(await count(`SELECT COUNT(*) AS c FROM session_closure_report WHERE session_id = ?`, [sid]), 0);
+        await db.run(`UPDATE vehicle_visit SET state = 'cancelled' WHERE id = ?`, [visitId]);
+        const ok = await inject('POST', `/v1/sessions/${sid}/close`, ADMIN, {
+          expectedVersion: 2,
+          reconciliationReportId: randomUUID(),
+          unresolvedCaseAcknowledgements: [],
+        });
+        assert.equal(ok.statusCode, 200, ok.body);
+      });
+
+      it('an open batch blocks close regardless of the client id', async () => {
+        const sid = await newSession('2026-11-28');
+        await db.run(
+          `INSERT INTO batch (id, tenant_id, school_id, session_id, lane_id, state, version) VALUES (?, ?, ?, ?, 'lane-1', 'forming', 1)`,
+          [randomUUID(), IDS.tenant, IDS.schoolOak, sid],
+        );
+        const res = await inject('POST', `/v1/sessions/${sid}/close`, ADMIN, {
+          expectedVersion: 2,
+          reconciliationReportId: randomUUID(),
+          unresolvedCaseAcknowledgements: [],
+        });
+        assert.equal(res.statusCode, 409, res.body);
+        assert.equal(res.json().code, 'RECONCILIATION_INCOMPLETE');
+        assert.equal(await count(`SELECT COUNT(*) AS c FROM session_closure_report WHERE session_id = ?`, [sid]), 0);
+      });
+    });
+
     if (driver === 'pglite') {
       describe('migration 0014 is additive on Postgres', { concurrency: 1 }, () => {
         it('no drops, rewrites, or NOT NULL columns added to existing tables; IF NOT EXISTS everywhere', () => {

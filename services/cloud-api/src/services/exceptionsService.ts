@@ -1708,6 +1708,94 @@ export async function approveExceptionSecondary(
   };
 }
 
+/**
+ * P2-042d item 6: read-only B1 approval state for one case, so RCC can show invalidation after
+ * reload. A separate read because ExceptionCase is additionalProperties:false in the frozen
+ * contract (Architect follow-up: add these fields to the contract or adopt this route).
+ * Field names are additive (no contract names exist yet).
+ */
+export async function getExceptionSecondaryReview(db: DbClient, actor: ActorContext, exceptionId: string) {
+  const existing = await loadCase(db, actor.schoolId, exceptionId);
+  if (!existing) throw new ApiError(404, 'NOT_FOUND', 'Exception not found');
+  const proposals = await db.all<ProposalRow>(
+    `SELECT id, exception_id, proposer_user_id, proposed_resolution, evidence_ids_json, revision,
+            evidence_revision, proposal_digest, created_at, superseded_at
+     FROM exception_resolution_proposal WHERE exception_id = ? AND school_id = ? ORDER BY revision`,
+    [exceptionId, actor.schoolId],
+  );
+  const current = proposals.find((p) => p.superseded_at == null) ?? null;
+  const approvals = await db.all<{
+    id: string;
+    reviewer_user_id: string;
+    reviewer_role: string;
+    proposal_id: string | null;
+    proposal_revision: number | null;
+    evidence_revision: string;
+    proposal_digest: string;
+    valid: number | boolean;
+    approved_at: unknown;
+    invalidated_at: unknown;
+  }>(
+    `SELECT id, reviewer_user_id, reviewer_role, proposal_id, proposal_revision, evidence_revision, proposal_digest,
+            valid, approved_at, invalidated_at
+     FROM exception_secondary_approval WHERE exception_id = ? AND school_id = ? ORDER BY approved_at, id`,
+    [exceptionId, actor.schoolId],
+  );
+  const eligible = await eligibleReviewerIds(db, actor);
+  const conflicted = current ? separationIds(existing, current) : new Set<string>();
+  const approvalDtos = approvals.map((a) => {
+    const boundToCurrentRevision =
+      current != null &&
+      a.proposal_id != null &&
+      String(a.proposal_id) === String(current.id) &&
+      Number(a.proposal_revision) === Number(current.revision) &&
+      String(a.proposal_digest) === String(current.proposal_digest);
+    const valid = flag(a.valid) && boundToCurrentRevision;
+    return {
+      approvalId: String(a.id),
+      reviewerUserId: String(a.reviewer_user_id),
+      reviewerRole: String(a.reviewer_role),
+      proposalId: a.proposal_id == null ? null : String(a.proposal_id),
+      proposalRevision: a.proposal_revision == null ? null : Number(a.proposal_revision),
+      evidenceRevision: String(a.evidence_revision),
+      approvedAt: iso(a.approved_at),
+      boundToCurrentRevision,
+      valid,
+      invalidatedAt: iso(a.invalidated_at),
+      reviewerStillEligible: eligible.includes(String(a.reviewer_user_id)) && !conflicted.has(String(a.reviewer_user_id)),
+    };
+  });
+  return {
+    exceptionId: String(existing.id),
+    exceptionType: String(existing.exception_type),
+    secondaryReviewerRequired: flag(existing.secondary_reviewer_required),
+    caseVersion: Number(existing.version),
+    currentProposal: current
+      ? {
+          proposalId: String(current.id),
+          proposedResolution: String(current.proposed_resolution),
+          proposerUserId: String(current.proposer_user_id),
+          revision: Number(current.revision),
+          evidenceRevision: String(current.evidence_revision),
+          proposalDigest: String(current.proposal_digest),
+          createdAt: iso(current.created_at),
+        }
+      : null,
+    proposalHistory: proposals.map((p) => ({
+      proposalId: String(p.id),
+      proposedResolution: String(p.proposed_resolution),
+      proposerUserId: String(p.proposer_user_id),
+      revision: Number(p.revision),
+      evidenceRevision: String(p.evidence_revision),
+      createdAt: iso(p.created_at),
+      supersededAt: iso(p.superseded_at),
+    })),
+    approvals: approvalDtos,
+    approvedForCurrentRevision: approvalDtos.some((a) => a.valid && a.reviewerStillEligible),
+    authorizesResolution: false as const,
+  };
+}
+
 interface AuditRow {
   id: string;
   actor_id: string;

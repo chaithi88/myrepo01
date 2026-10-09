@@ -56,6 +56,33 @@ const CONTRACT = {
 } as const;
 type EventType = keyof typeof CONTRACT;
 
+// P2-041c: OpenAPI component schemas (ExceptionCase, Session), converted the same way as
+// packages/contracts/scripts/validate-schemas.mjs (js-yaml + nullable -> null union).
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const yaml = require('js-yaml') as { load: (text: string) => any };
+function toJsonSchema(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(toJsonSchema);
+  if (!node || typeof node !== 'object') return node;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
+    if (k === 'nullable') continue;
+    out[k] = toJsonSchema(v);
+  }
+  return (node as Record<string, unknown>).nullable === true ? { anyOf: [out, { type: 'null' }] } : out;
+}
+const openapi = yaml.load(readFileSync(join(contractsDir, 'openapi', 'openapi.yaml'), 'utf8'));
+(ajv as unknown as { addSchema: (s: unknown) => void }).addSchema({
+  $id: 'rideguard-openapi',
+  components: { schemas: toJsonSchema(openapi.components.schemas) },
+});
+function validateComponent(name: string, data: unknown): string | null {
+  const v = (ajv as unknown as { getSchema: (ref: string) => ReturnType<typeof ajv.compile> | undefined }).getSchema(
+    `rideguard-openapi#/components/schemas/${name}`,
+  );
+  assert.ok(v, `OpenAPI schema ${name} missing`);
+  return v(data) ? null : ajv.errorsText(v.errors);
+}
+
 const validators = Object.fromEntries(
   Object.entries(CONTRACT).map(([type, c]) => [type, ajv.compile(loadJson(join(eventsDir, c.schema)))]),
 ) as Record<EventType, ReturnType<typeof ajv.compile>>;
@@ -245,6 +272,9 @@ for (const driver of ['sqljs', 'pglite'] as const) {
       const p = rows[0]!.payload as Record<string, unknown>;
       assert.equal(p.actorId, ADMIN);
       assert.equal(p.reason, 'Synthetic P2-042b reopen');
+      // P2-041c: the reopened Session response passes the frozen Session schema (status 'reopened').
+      assert.equal(reopen.json().session.status, 'reopened');
+      assert.equal(validateComponent('Session', reopen.json().session), null);
       assert.equal(p.closureReportId, reopen.json().closureReportId);
       assert.equal(p.version, sessionVersion);
     });
@@ -313,6 +343,9 @@ for (const driver of ['sqljs', 'pglite'] as const) {
         assert.equal(detail.statusCode, 200, detail.body);
         assert.equal(detail.json().sessionId, null, 'detail sessionId');
         assert.ok(detail.body.includes('"sessionId":null'));
+        // P2-041c: the real response passes ExceptionCase (sessionId uuid|null; '' would fail).
+        assert.equal(validateComponent('ExceptionCase', detail.json()), null);
+        assert.notEqual(validateComponent('ExceptionCase', { ...detail.json(), sessionId: '' }), null);
       }
       const list = await inject('GET', '/v1/exceptions', PROPOSER);
       assert.equal(list.statusCode, 200, list.body);
@@ -320,7 +353,10 @@ for (const driver of ['sqljs', 'pglite'] as const) {
         legacy.includes(e.exceptionId),
       );
       assert.equal(listed.length, legacy.length);
-      for (const e of listed) assert.equal(e.sessionId, null, 'list sessionId');
+      for (const e of listed) {
+        assert.equal(e.sessionId, null, 'list sessionId');
+        assert.equal(validateComponent('ExceptionCase', e), null);
+      }
       for (const e of list.json().exceptions as Array<{ sessionId: unknown }>) assert.notEqual(e.sessionId, '');
 
       // Event payload carrying sessionId: null (and outbox session_id NULL, which PG UUID accepts; '' would not).

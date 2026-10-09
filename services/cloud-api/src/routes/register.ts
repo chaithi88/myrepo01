@@ -1538,6 +1538,13 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
   });
 
 
+  // P2-042d item 6: read-only B1 approval state (proposal, revision, approvals, validity).
+  app.get<{ Params: { exceptionId: string } }>('/v1/exceptions/:exceptionId/secondary-review', async (req) => {
+    const actor = await resolveActor(db, req);
+    requireRole(actor, EXCEPTION_READ_ROLES);
+    return exceptionsApi.getExceptionSecondaryReview(db, actor, req.params.exceptionId);
+  });
+
   // P2-042d B1: store the proposed resolution with its proposer (server-owned revision).
   app.post<{ Params: { exceptionId: string } }>(
     '/v1/exceptions/:exceptionId/resolution-proposals',
