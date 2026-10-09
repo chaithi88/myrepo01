@@ -1,0 +1,92 @@
+Counter({'2': 27, '5': 18, '1': 17, '4': 12, '3': 9, '6': 7, '0': 1})
+0 | userOakRcc roles | ['rcc_operator','pickup_staff'] | ["rcc_operator", "pickup_staff"]
+1 | close with an expected (undispositioned) student | 409 DISPOSITION_INCOMPLETE | {"status": 409, "code": "DISPOSITION_INCOMPLETE"}
+1 | close with held student without named staff | 409 HELD_STAFF_REQUIRED | {"status": 409, "code": "HELD_STAFF_REQUIRED"}
+1 | hold naming a guardian as responsible staff | 422 RESPONSIBLE_STAFF_INVALID | {"status": 422, "code": "RESPONSIBLE_STAFF_INVALID"}
+1 | close with queued visit, recon id 64cd80b3-f761-4349-87de-9d65a115eca6 | 409 RECONCILIATION_INCOMPLETE | {"status": 409, "code": "RECONCILIATION_INCOMPLETE"}
+1 | close with queued visit, recon id 00000000-0000-4000-8000-000000000000 | 409 RECONCILIATION_INCOMPLETE | {"status": 409, "code": "RECONCILIATION_INCOMPLETE"}
+1 | unresolved case, no acknowledgement | 409 ACKNOWLEDGEMENT_INCOMPLETE | {"status": 409, "code": "ACKNOWLEDGEMENT_INCOMPLETE"}
+1 | unresolved case without named owner, with acknowledgement | 409 ACKNOWLEDGEMENT_INCOMPLETE | {"status": 409, "code": "ACKNOWLEDGEMENT_INCOMPLETE"}
+1 | ack with client acknowledgingActorId | 422 | {"status": 422, "code": "VALIDATION"}
+1 | one of two cases acknowledged (other unowned) | 409 ACKNOWLEDGEMENT_INCOMPLETE | {"status": 409, "code": "ACKNOWLEDGEMENT_INCOMPLETE"}
+1 | valid close | 200 closed; report immutable; ack consts false | {"status": 200, "sessionStatus": "closed"}
+1 | case after close | status in_progress (not resolved) | "in_progress"
+1 | close an already closed session | 409 ALREADY_CLOSED | {"status": 409, "code": "ALREADY_CLOSED"}
+1 | reopen without reason | 422 | {"status": 422, "code": "REASON_REQUIRED"}
+1 | reopen | 200 reopened; consts; same report id | {"status": 200, "body": {"session": "reopened", "closureReportId": "d8852ca4-a26f-4ccc-bd6c-9b34f9d519e1", "closureReportUnchanged": true, "
+1 | reopen side effects | dismissals/signals/reservations/qr/delegations/cases unchanged | {"same": true}
+1 | reopen a reopened session | 409 NOT_CLOSED | {"status": 409, "code": "NOT_CLOSED"}
+1 | re-close | new closureReportId, higher sessionVersionClosed, old row unchanged | {"report1": "d8852ca4-a26f-4ccc-bd6c-9b34f9d519e1", "report2": "f701b77f-07be-48e8-929a-9fba40fe7639", "v2": 5}
+2 | close as rcc_operator (QA) | 403 ROLE_DENIED | {"status": 403, "code": "ROLE_DENIED"}
+2 | close as rcc_operator+pickup (userOakRcc, unchanged) | 403 ROLE_DENIED | {"status": 403, "code": "ROLE_DENIED"}
+2 | close as exception_operator | 403 ROLE_DENIED | {"status": 403, "code": "ROLE_DENIED"}
+2 | close as pickup_staff | 403 ROLE_DENIED | {"status": 403, "code": "ROLE_DENIED"}
+2 | close as guardian | 403 | {"status": 403, "code": "ROLE_DENIED"}
+3 | close without expectedVersion | 409 VERSION_REQUIRED | {"status": 409, "code": "VERSION_REQUIRED"}
+3 | close with stale expectedVersion | 409 STALE_VERSION | {"status": 409, "code": "STALE_VERSION"}
+2 | reopen as rcc_operator (QA) | 403 ROLE_DENIED | {"status": 403, "code": "ROLE_DENIED"}
+2 | reopen as rcc_operator+pickup (userOakRcc, unchanged) | 403 ROLE_DENIED | {"status": 403, "code": "ROLE_DENIED"}
+2 | reopen as exception_operator | 403 ROLE_DENIED | {"status": 403, "code": "ROLE_DENIED"}
+2 | reopen as pickup_staff | 403 ROLE_DENIED | {"status": 403, "code": "ROLE_DENIED"}
+2 | reopen as guardian | 403 | {"status": 403, "code": "ROLE_DENIED"}
+3 | reopen without expectedVersion | 409 VERSION_REQUIRED | {"status": 409, "code": "VERSION_REQUIRED"}
+3 | reopen with stale expectedVersion | 409 STALE_VERSION | {"status": 409, "code": "STALE_VERSION"}
+2 | propose as school_admin | 403 ROLE_DENIED | {"status": 403, "code": "ROLE_DENIED"}
+2 | propose as rcc_operator | 403 ROLE_DENIED | {"status": 403, "code": "ROLE_DENIED"}
+2 | propose as pickup_staff | 403 ROLE_DENIED | {"status": 403, "code": "ROLE_DENIED"}
+2 | propose as guardian | 403 | {"status": 403, "code": "ROLE_DENIED"}
+3 | propose without expectedVersion | 409 VERSION_REQUIRED | {"status": 409, "code": "VERSION_REQUIRED"}
+3 | propose stale | 409 STALE_VERSION | {"status": 409, "code": "STALE_VERSION"}
+4 | proposal with client revision | 422 EVIDENCE_REVISION_SERVER_OWNED | {"status": 422, "code": "EVIDENCE_REVISION_SERVER_OWNED"}
+4 | proposal with client evidenceRevision | 422 EVIDENCE_REVISION_SERVER_OWNED | {"status": 422, "code": "EVIDENCE_REVISION_SERVER_OWNED"}
+4 | proposal with client proposalDigest | 422 EVIDENCE_REVISION_SERVER_OWNED | {"status": 422, "code": "EVIDENCE_REVISION_SERVER_OWNED"}
+2 | propose as exception_operator | 201 | {"status": 201}
+2 | approve as proposer | 403 SELF_APPROVAL_FORBIDDEN | {"status": 403, "code": "SELF_APPROVAL_FORBIDDEN"}
+2 | approve as creator | 403 SELF_APPROVAL_FORBIDDEN | {"status": 403, "code": "SELF_APPROVAL_FORBIDDEN"}
+2 | approve as owner | 403 SELF_APPROVAL_FORBIDDEN | {"status": 403, "code": "SELF_APPROVAL_FORBIDDEN"}
+2 | approve as rcc_operator | 403 ROLE_DENIED | {"status": 403, "code": "ROLE_DENIED"}
+2 | approve as pickup_staff | 403 ROLE_DENIED | {"status": 403, "code": "ROLE_DENIED"}
+2 | approve as guardian | 403 | {"status": 403, "code": "ROLE_DENIED"}
+2 | approve as userOakRcc | 403 ROLE_DENIED | {"status": 403, "code": "ROLE_DENIED"}
+3 | approve without expectedVersion | 409 VERSION_REQUIRED | {"status": 409, "code": "VERSION_REQUIRED"}
+3 | approve stale | 409 STALE_VERSION | {"status": 409, "code": "STALE_VERSION"}
+4 | approval with client proposedResolution | 422 PROPOSAL_SERVER_OWNED | {"status": 422, "code": "PROPOSAL_SERVER_OWNED"}
+4 | approval with client proposerUserId | 422 PROPOSAL_SERVER_OWNED | {"status": 422, "code": "PROPOSAL_SERVER_OWNED"}
+4 | approval with client proposalDigest | 422 PROPOSAL_SERVER_OWNED | {"status": 422, "code": "PROPOSAL_SERVER_OWNED"}
+4 | approval with client evidenceRevision | 422 EVIDENCE_REVISION_SERVER_OWNED | {"status": 422, "code": "EVIDENCE_REVISION_SERVER_OWNED"}
+4 | approval for unknown proposalId | 404 PROPOSAL_NOT_FOUND | {"status": 404, "code": "PROPOSAL_NOT_FOUND"}
+2 | approve as independent exception_operator (OpenAPI 201) | 201 | {"status": 201}
+2 | resolve staff_disagreement with valid approval | 422 RESOLUTION_NOT_ALLOWED | {"status": 422, "code": "RESOLUTION_NOT_ALLOWED"}
+2 | approve as independent school_admin (OpenAPI 201) | 201 | {"status": 201}
+4 | second proposal | 201 | {"status": 201}
+4 | review after supersede | all approvals valid=false with invalidatedAt; approvedForCurrentRevision=false | [{"valid": false, "invalidatedAt": "2026-10-09T17:47:39.532Z", "bound": false}, {"valid": false, "invalidatedAt": "2026-10-09T17:47:39.532Z"
+4 | approve superseded proposal | 409 PROPOSAL_SUPERSEDED | {"status": 409, "code": "PROPOSAL_SUPERSEDED"}
+4 | propose on stalled_vehicle | 409 SECONDARY_REVIEW_NOT_APPLICABLE | {"status": 409, "code": "SECONDARY_REVIEW_NOT_APPLICABLE"}
+5 | unreadable_plate resolve correct_misread_plate | 422 EVIDENCE_REQUIRED | {"status": 422, "code": "EVIDENCE_REQUIRED"}
+5 | duplicate_active_visit resolve reconcile_duplicate_visit | 422 RESOLUTION_ACTION_BLOCKED | {"status": 422, "code": "RESOLUTION_ACTION_BLOCKED"}
+5 | missing_student resolve retain_missing_student | 422 RESOLUTION_ACTION_BLOCKED | {"status": 422, "code": "RESOLUTION_ACTION_BLOCKED"}
+5 | invalid_qr resolve reject_invalid_delegation | 422 RESOLUTION_ACTION_BLOCKED | {"status": 422, "code": "RESOLUTION_ACTION_BLOCKED"}
+5 | late_parent resolve reschedule_pickup_method | 422 RESOLUTION_ACTION_BLOCKED | {"status": 422, "code": "RESOLUTION_ACTION_BLOCKED"}
+5 | unknown_tag resolve attempts | RESOLUTION_NOT_ALLOWED for all (correct_misread_plate: EVIDENCE_REQUIRED is D1-first, recorded) | {"correct_misread_plate": "422 EVIDENCE_REQUIRED", "disassociate_false_observation": "422 RESOLUTION_NOT_ALLOWED", "retain_missing_student":
+5 | changed_driver resolve attempts | RESOLUTION_NOT_ALLOWED for all (correct_misread_plate: EVIDENCE_REQUIRED is D1-first, recorded) | {"correct_misread_plate": "422 EVIDENCE_REQUIRED", "disassociate_false_observation": "422 RESOLUTION_NOT_ALLOWED", "retain_missing_student":
+5 | custody_restriction resolve attempts | RESOLUTION_NOT_ALLOWED for all (correct_misread_plate: EVIDENCE_REQUIRED is D1-first, recorded) | {"correct_misread_plate": "422 EVIDENCE_REQUIRED", "disassociate_false_observation": "422 RESOLUTION_NOT_ALLOWED", "retain_missing_student":
+5 | stalled_vehicle resolve attempts | RESOLUTION_NOT_ALLOWED for all (correct_misread_plate: EVIDENCE_REQUIRED is D1-first, recorded) | {"correct_misread_plate": "422 EVIDENCE_REQUIRED", "disassociate_false_observation": "422 RESOLUTION_NOT_ALLOWED", "retain_missing_student":
+5 | overtaking resolve attempts | RESOLUTION_NOT_ALLOWED for all (correct_misread_plate: EVIDENCE_REQUIRED is D1-first, recorded) | {"correct_misread_plate": "422 EVIDENCE_REQUIRED", "disassociate_false_observation": "422 RESOLUTION_NOT_ALLOWED", "retain_missing_student":
+5 | staff_disagreement resolve attempts | RESOLUTION_NOT_ALLOWED for all (correct_misread_plate: EVIDENCE_REQUIRED is D1-first, recorded) | {"correct_misread_plate": "422 EVIDENCE_REQUIRED", "disassociate_false_observation": "422 RESOLUTION_NOT_ALLOWED", "retain_missing_student":
+2 | resolve as rcc_operator | 403 ROLE_DENIED | {"status": 403, "code": "ROLE_DENIED"}
+2 | resolve as school_admin | 403 ROLE_DENIED | {"status": 403, "code": "ROLE_DENIED"}
+5 | visit disassociation (unknown:true) | 200 | {"status": 200}
+5 | case after disassociation | status open, visitDisassociation set, resolvesException false | {"status": "open", "vd": {"disassociationId": "80327fb7-53a8-466f-9410-25b4d46eaded", "visitId": "1e659aa8-0a39-4863-940f-8ea5bad9cb34", "ac
+5 | batch create with disassociated visit | 409 VISIT_DISASSOCIATED | {"status": 409, "code": "VISIT_DISASSOCIATED"}
+5 | separate exception_operator resolve disassociate_false_observation | 200 | {"status": 200}
+5 | resolve again | 409 ALREADY_RESOLVED | {"status": 409, "code": "ALREADY_RESOLVED"}
+5 | resolve mark_collected | 422 RESOLUTION_FORBIDDEN | {"status": 422, "code": "RESOLUTION_FORBIDDEN"}
+5 | resolve blank reason | 422 REASON_REQUIRED | {"status": 422, "code": "REASON_REQUIRED"}
+3 | resolve missing expectedVersion (stays 422) | 422 VALIDATION | {"status": 422, "code": "VALIDATION"}
+6 | create with evidenceRefs | 422 EVIDENCE_REGISTRY_UNAVAILABLE | {"status": 422, "code": "EVIDENCE_REGISTRY_UNAVAILABLE"}
+6 | resolve with evidenceRefs | 422 EVIDENCE_REGISTRY_UNAVAILABLE | {"status": 422, "code": "EVIDENCE_REGISTRY_UNAVAILABLE"}
+6 | proposal with evidenceIds | 422 EVIDENCE_REGISTRY_UNAVAILABLE | {"status": 422, "code": "EVIDENCE_REGISTRY_UNAVAILABLE"}
+6 | approval with evidenceIds | 422 EVIDENCE_REGISTRY_UNAVAILABLE | {"status": 422, "code": "EVIDENCE_REGISTRY_UNAVAILABLE"}
+6 | resolve plate, refs omitted | 422 EVIDENCE_REQUIRED | {"status": 422, "code": "EVIDENCE_REQUIRED"}
+6 | resolve plate, refs empty | 422 EVIDENCE_REQUIRED | {"status": 422, "code": "EVIDENCE_REQUIRED"}
+6 | custody text per route/key | all 422 | {"create.restrictionDetail": "422 RESTRICTION_DETAIL_FORBIDDEN", "resolve.restrictionDetail": "422 RESTRICTION_DETAIL_FORBIDDEN", "close.res
