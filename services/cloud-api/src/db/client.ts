@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import initSqlJs, { type Database, type SqlValue } from 'sql.js';
 import type { DbClient, DbDriver, DbParam, DbRow } from './types.js';
+import { applySqliteAdditiveColumns } from './sqlite-additive-columns.js';
 
 export type { DbClient, DbDriver, DbParam, DbRow } from './types.js';
 
@@ -43,6 +44,11 @@ export class SqliteDb implements DbClient {
 
     const wrapper = new SqliteDb(db, filePath);
     db.run('PRAGMA foreign_keys = ON;');
+
+    // P2-042e: an existing file keeps its old table shapes under CREATE TABLE IF NOT EXISTS.
+    // Add missing additive columns first (indexes in the schema may name them), then apply the
+    // schema for new tables/indexes. Additive and idempotent; no-op on a new or current file.
+    applySqliteAdditiveColumns(db);
 
     const schemaPath = options.schemaPath ?? DEFAULT_SCHEMA;
     const schemaSql = fs.readFileSync(schemaPath, 'utf8');
