@@ -96,6 +96,38 @@ function responsibleStaffInvalid(): ApiError {
   );
 }
 
+/**
+ * P2-050d: the one responsible-staff check for hold and retain. No active membership at this
+ * school/tenant (inactive, other school, unknown) or no staff role → 422 RESPONSIBLE_STAFF_INVALID.
+ * Read-only; callers run it before any write.
+ */
+async function assertResponsibleStaff(
+  db: DbClient,
+  actor: ActorContext,
+  staffId: string,
+): Promise<void> {
+  const member = await findResponsibleStaffMember(db, actor, staffId);
+  if (!member || !hasStaffRole(member.roles_json)) {
+    throw responsibleStaffInvalid();
+  }
+}
+
+async function insertDismissalAudit(
+  db: DbClient,
+  actor: ActorContext,
+  action: 'hold_dismissal' | 'retain_dismissal',
+  dismissalId: string,
+  reason: string | null,
+  stateVersion: number,
+): Promise<void> {
+  await db.run(
+    `INSERT INTO audit_event
+      (id, tenant_id, school_id, actor_id, action, entity_type, entity_id, reason, state_version, outcome)
+     VALUES (?, ?, ?, ?, ?, 'student_dismissal', ?, ?, ?, 'success')`,
+    [uuidv4(), actor.tenantId, actor.schoolId, actor.actorId, action, dismissalId, reason, stateVersion],
+  );
+}
+
 async function toDto(db: DbClient, row: DismissalRow) {
   const student = await db.get<{ classroom_id: string | null }>(
     `SELECT classroom_id FROM student WHERE id = ? AND school_id = ?`,
@@ -400,10 +432,7 @@ export async function holdDismissal(
       throw new ApiError(422, 'VALIDATION', 'responsibleStaffId must be a non-empty string');
     }
     const staffId = body.responsibleStaffId.trim();
-    const member = await findResponsibleStaffMember(db, actor, staffId);
-    if (!member || !hasStaffRole(member.roles_json)) {
-      throw responsibleStaffInvalid();
-    }
+    await assertResponsibleStaff(db, actor, staffId);
     responsibleStaffId = staffId;
   }
   const auditReason = body.reason ?? null;
@@ -418,7 +447,10 @@ export async function holdDismissal(
     // P2-050b: persist the hold detail in the same transaction as the state change. reason is
     // stored exactly as hold already accepts it (no new validation, no custody narrative).
     // A fresh hold clears any retain detail and any staff left from an earlier hold.
-    async (current) => {
+    // P2-050d: the audit row is written in this same transaction (after the state change, before
+    // the detail write), so any failure rolls back state, version, detail and audit together.
+    async (current, nextVersion) => {
+      await insertDismissalAudit(db, actor, 'hold_dismissal', dismissalId, auditReason, nextVersion);
       await db.run(
         `UPDATE student_dismissal
            SET held_responsible_staff_id = ?, hold_disposition = 'held', hold_reason = ?,
@@ -427,20 +459,6 @@ export async function holdDismissal(
         [responsibleStaffId, auditReason, current.id, actor.schoolId],
       );
     },
-  );
-  await db.run(
-    `INSERT INTO audit_event
-      (id, tenant_id, school_id, actor_id, action, entity_type, entity_id, reason, state_version, outcome)
-     VALUES (?, ?, ?, ?, 'hold_dismissal', 'student_dismissal', ?, ?, ?, 'success')`,
-    [
-      uuidv4(),
-      actor.tenantId,
-      actor.schoolId,
-      actor.actorId,
-      dismissalId,
-      auditReason,
-      dto.version,
-    ],
   );
   return {
     ...dto,
@@ -484,20 +502,12 @@ export async function retainDismissal(
     );
   }
 
-  // P2-050b defect fix: same staff-role rule as hold. No active membership at this school keeps
-  // the existing 403 CROSS_SCHOOL_DENIED; an active member without a staff role (e.g. guardian)
-  // is now 422 RESPONSIBLE_STAFF_INVALID, as on hold. Checked before any write.
-  const member = await findResponsibleStaffMember(db, actor, body.responsibleStaffId);
-  if (!member) {
-    throw new ApiError(
-      403,
-      'CROSS_SCHOOL_DENIED',
-      'responsibleStaffId has no active membership for this school',
-    );
-  }
-  if (!hasStaffRole(member.roles_json)) {
-    throw responsibleStaffInvalid();
-  }
+  // P2-050d: hold's exact responsible-staff check. Inactive, other-school, unknown or non-staff
+  // → 422 RESPONSIBLE_STAFF_INVALID (was 403 CROSS_SCHOOL_DENIED for no active membership).
+  // Checked before any write, against the same id retain stores.
+  await assertResponsibleStaff(db, actor, body.responsibleStaffId);
+
+  const auditReason = `${body.reason} | disposition=${body.safeDisposition} | staff=${body.responsibleStaffId}`;
 
   const dto = await applyTransition(
     db,
@@ -509,7 +519,9 @@ export async function retainDismissal(
     {},
     // P2-050b: persist the retain detail in the same transaction as the state change, exactly
     // as retain already accepts it. held_responsible_staff_id is left as the hold recorded it.
-    async (current) => {
+    // P2-050d: the audit row is written in this same transaction, before the detail write.
+    async (current, nextVersion) => {
+      await insertDismissalAudit(db, actor, 'retain_dismissal', dismissalId, auditReason, nextVersion);
       await db.run(
         `UPDATE student_dismissal
            SET hold_disposition = 'retained', hold_reason = ?, retain_safe_disposition = ?,
@@ -518,22 +530,6 @@ export async function retainDismissal(
         [body.reason, body.safeDisposition, body.responsibleStaffId, current.id, actor.schoolId],
       );
     },
-  );
-
-  const auditReason = `${body.reason} | disposition=${body.safeDisposition} | staff=${body.responsibleStaffId}`;
-  await db.run(
-    `INSERT INTO audit_event
-      (id, tenant_id, school_id, actor_id, action, entity_type, entity_id, reason, state_version, outcome)
-     VALUES (?, ?, ?, ?, 'retain_dismissal', 'student_dismissal', ?, ?, ?, 'success')`,
-    [
-      uuidv4(),
-      actor.tenantId,
-      actor.schoolId,
-      actor.actorId,
-      dismissalId,
-      auditReason,
-      dto.version,
-    ],
   );
 
   return {

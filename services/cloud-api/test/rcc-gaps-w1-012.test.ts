@@ -202,8 +202,9 @@ describe('TASK-W1-012 RCC API gaps (hold/retain, list batches, snapshot)', () =>
         safeDisposition: 'office_supervised',
       },
     });
-    assert.equal(badStaff.statusCode, 403);
-    assert.equal(badStaff.json().code, 'CROSS_SCHOOL_DENIED');
+    // P2-050d: other-school responsible staff → 422 RESPONSIBLE_STAFF_INVALID, matching hold.
+    assert.equal(badStaff.statusCode, 422);
+    assert.equal(badStaff.json().code, 'RESPONSIBLE_STAFF_INVALID');
 
     const retain = await inject('POST', `/v1/dismissals/${dismissalId}/retain`, {
       actorId: IDS.userOakRcc,

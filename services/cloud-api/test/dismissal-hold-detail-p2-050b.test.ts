@@ -367,7 +367,8 @@ for (const driver of ['sqljs', 'pglite'] as const) {
       assert.deepEqual(await globalCounts(), g0);
     });
 
-    it('retain with an inactive or other-school member stays 403 CROSS_SCHOOL_DENIED and writes nothing', async () => {
+    // P2-050d: inactive / other-school responsible staff is now 422 RESPONSIBLE_STAFF_INVALID (as hold).
+    it('retain with an inactive or other-school member → 422 RESPONSIBLE_STAFF_INVALID and writes nothing', async () => {
       const sid = await newSession();
       const dis = await insertDismissal(sid, IDS.studentAlice, 'ready_for_pickup');
       const g0 = await globalCounts();
@@ -379,8 +380,8 @@ for (const driver of ['sqljs', 'pglite'] as const) {
           responsibleStaffId: staff,
           safeDisposition: 'office_supervised',
         });
-        assert.equal(res.statusCode, 403, res.body);
-        assert.equal(res.json().code, 'CROSS_SCHOOL_DENIED');
+        assert.equal(res.statusCode, 422, res.body);
+        assert.equal(res.json().code, 'RESPONSIBLE_STAFF_INVALID');
       }
       assert.deepEqual(await stored(dis), s0);
       assert.deepEqual(await globalCounts(), g0);
