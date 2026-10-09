@@ -1609,6 +1609,14 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     },
   );
 
+  // P2-048f: read-only eligible-owner list (operationId listEligibleExceptionOwners, P2-048e).
+  // Same callers as POST .../owner (EXCEPTION_OWNER_ASSIGN_ROLES) and the same eligibility function.
+  app.get<{ Params: { exceptionId: string } }>('/v1/exceptions/:exceptionId/eligible-owners', async (req) => {
+    const actor = await resolveActor(db, req);
+    requireRole(actor, EXCEPTION_OWNER_ASSIGN_ROLES);
+    return exceptionsApi.listEligibleExceptionOwners(db, actor, req.params.exceptionId);
+  });
+
   // P2-048b: assign/reassign the case owner (operationId assignExceptionOwner).
   app.post<{ Params: { exceptionId: string } }>(
     '/v1/exceptions/:exceptionId/owner',
