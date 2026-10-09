@@ -54,8 +54,8 @@ Events: `session.closed`, `session.reopened`, `exception.secondary_approved`.
 | `mismatched_tag_plate` → `disassociate_false_observation` | **executable** | `POST /visits/{visitId}/resolve` using case `visitId`. Evidence refs omitted or empty. |
 | `duplicate_active_visit` → `reconcile_duplicate_visit` | **blocked** | No reconcile-duplicate route. Visit resolve does not reconcile two active visits. `WORKFLOW_MISSING`. |
 | `missing_student` → `retain_missing_student` | **blocked** | Specs/18 `POST /dismissals/{id}/retain` is not in OpenAPI. Not invented. `WORKFLOW_MISSING`. |
-| `invalid_qr` → `reject_invalid_delegation` | **executable** | `POST /delegations/{delegationId}/revoke`. `already_committed` must not change handoff or mark collected. |
-| `late_parent` → `reschedule_pickup_method` | **executable** | `POST /pickup-plans/{studentId}/change-requests` (and existing decide when that workflow already requires review). Cutoff rules unchanged. |
+| `invalid_qr` → `reject_invalid_delegation` | **executable** (superseded: blocked in P2-041b) | `POST /delegations/{delegationId}/revoke`. `already_committed` must not change handoff or mark collected. |
+| `late_parent` → `reschedule_pickup_method` | **executable** (superseded: blocked in P2-041b) | `POST /pickup-plans/{studentId}/change-requests` (and existing decide when that workflow already requires review). Cutoff rules unchanged. |
 | `unknown_tag`, `changed_driver`, `custody_restriction`, `stalled_vehicle`, `overtaking`, `staff_disagreement` | **unsupported** | No C3 resolution action. B1 approval does not enable the two review types. |
 
 `allowedResolutions` lists executable rows only.

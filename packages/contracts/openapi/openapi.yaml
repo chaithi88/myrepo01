@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: RideGuard API
-  version: 0.3.0-p2-041-rg016
+  version: 0.3.1-p2-041b-rg016
   description: |
     OpenAPI grounded in specs/04, specs/09, specs/18.
     Operational mutations are authoritative at the edge; cloud proxies when online.
@@ -12,6 +12,7 @@ info:
     Public claim resolve + presentation mint/renew (P2-010/SEC-014) additive. Synthetic CSV import (P2-017/SEC-005) additive. Synthetic data only. Not production-ready. Does not close SEC-005. Security re-check required to close SEC-014.
     Exceptions / Admin first slice (RG-016 / P2-031a): /exceptions, /exceptions/{id}, /exceptions/{id}/resolve, /audit-events, /memberships. Resolve is exception_operator only. No live-signal toggle. No bay fields.
     RG-016 choices A2/B1/C3/D1/E1 (P2-041, contract only): /sessions/{id}/close, /sessions/{id}/reopen (school_admin only; delegated RCC close disabled), /exceptions/{id}/secondary-approvals. Does not close RG-016. Does not close SEC-004. No evidence registry. No custody narrative write.
+    P2-041b (contract alignment to Backend P2-042, docs only): invalid_qr and late_parent C3 actions are blocked for staff (WORKFLOW_MISSING; their only routes are guardian-only). Adds visitDisassociation on ExceptionCase, Visit response with disassociated/disassociation, and POST /dismissals/{id}/hold with optional responsibleStaffId. No role or policy change.
 servers:
   - url: http://localhost:4100/v1
     description: Local edge (operational authority)
@@ -244,6 +245,21 @@ paths:
     post:
       operationId: resolveVisit
       summary: Associate or mark unknown visit
+      description: |
+        **Roles (unchanged):** `rcc_operator`, `exception_operator`.
+
+        **P2-041b (as built in Backend P2-042):** `unknown: true` with no
+        `selectedVehicleId` disassociates the false observation. The server
+        records a separate disassociation (prior vehicle/family kept server
+        side), clears the visit's vehicle/family link, and writes a
+        `visit_disassociate_observation` audit. The response `Visit` then has
+        `disassociated: true` and a non-null `disassociation`.
+
+        Disassociation is **not** exception resolution: it does not resolve
+        an exception, clear a hold, authorize exit, or mark collected. A linked
+        `mismatched_tag_plate` case stays unresolved (visible via
+        `ExceptionCase.visitDisassociation`) until a separate
+        `exception_operator` resolve. No signal write. No bay fields.
       tags: [Operations]
       parameters:
         - $ref: '#/components/parameters/VisitId'
@@ -257,6 +273,10 @@ paths:
       responses:
         '200':
           description: Visit resolved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Visit'
         '409':
           $ref: '#/components/responses/Conflict'
   /batches:
@@ -307,6 +327,56 @@ paths:
       responses:
         '200':
           description: Staging requested for eligible students
+  /dismissals/{dismissalId}/hold:
+    post:
+      operationId: holdDismissal
+      summary: Hold a student (specs/04 student route)
+      description: |
+        **P2-041b contract alignment** for the existing route (specs/04
+        `/dismissals/{id}/hold`; cloud-api since W1-012). Roles are as built
+        and **unchanged** by this contract: `pickup_staff`, `rcc_operator`.
+
+        **A2:** optional `responsibleStaffId` names the responsible staff for
+        the held student. It must be a user with an active staff membership at
+        `X-School-Id` (else 422 `RESPONSIBLE_STAFF_INVALID`; a blank string is
+        422 `VALIDATION`). Session close requires named responsible staff for
+        every `held` student (409 `HELD_STAFF_REQUIRED` on close).
+
+        Naming staff does not change who may hold, and does not release,
+        retain, collect, authorize exit, or clear a custody restriction.
+        `reason` is an operational audit reason, not custody text (E1).
+        No bay fields. No signal write.
+      tags: [Students]
+      parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
+        - $ref: '#/components/parameters/DismissalId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HoldDismissalRequest'
+      responses:
+        '200':
+          description: Student held
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HoldDismissalResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+          description: '`ROLE_DENIED` when actor lacks pickup_staff or rcc_operator.'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          description: '`RESPONSIBLE_STAFF_INVALID` or `VALIDATION`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
   /dismissals/{dismissalId}/acknowledge-staging:
     post:
       operationId: acknowledgeStaging
@@ -1503,31 +1573,34 @@ paths:
         custody restriction, confirms physical handoff, authorizes exit, or
         marks collected. Resolve does not write signal state (PRD-004).
 
-        Executable this wave (underlying workflow must be the named route;
-        do not invent another effect):
+        Executable this wave (the **only** one; underlying workflow must be
+        the named route; do not invent another effect):
         - `mismatched_tag_plate` → `disassociate_false_observation` via
-          `POST /visits/{visitId}/resolve` using the case `visitId`
-          (unknown / not a selected-vehicle association). 422
-          `WORKFLOW_TARGET_MISSING` when `visitId` is absent.
-        - `invalid_qr` → `reject_invalid_delegation` via
-          `POST /delegations/{delegationId}/revoke` using the case
-          `delegationId`. 422 `WORKFLOW_TARGET_MISSING` when it is absent.
-          An `already_committed` revoke outcome must not change handoff status
-          or count as a successful rejection that marks collected.
-        - `late_parent` → `reschedule_pickup_method` via the existing
-          pickup-plan change-request workflow
-          (`POST /pickup-plans/{studentId}/change-requests`, and
-          `POST /pickup-plan-change-requests/{changeRequestId}/decide` when
-          that workflow already requires school review). Cutoff rules of that
-          workflow stay in force. 422 `WORKFLOW_TARGET_MISSING` when
-          `studentId` is absent.
+          `POST /visits/{visitId}/resolve` (`unknown: true`) using the case
+          `visitId`. If that visit already has a recorded disassociation
+          (`visitDisassociation` non-null), that is the workflow result and it
+          is not repeated. Otherwise the visit must still be `detected` or
+          `needs_resolution`. 422 `WORKFLOW_TARGET_MISSING` when `visitId` is
+          absent, the visit is not in the case session, or the visit is in
+          another state with no recorded disassociation.
 
         Blocked (422 `RESOLUTION_ACTION_BLOCKED`, not in `allowedResolutions`):
+        - `invalid_qr` → `reject_invalid_delegation` (P2-041b). blockCode
+          `WORKFLOW_MISSING`. `POST /delegations/{delegationId}/revoke` is
+          guardian-only; staff actions must not go through guardian-only
+          endpoints (Chandra ruling). No staff-permitted rejection workflow
+          exists. Not invented here.
+        - `late_parent` → `reschedule_pickup_method` (P2-041b). blockCode
+          `WORKFLOW_MISSING`. `POST /pickup-plans/{studentId}/change-requests`
+          is guardian-only (decide is school_admin), and resolve is
+          exception_operator only. No staff-permitted reschedule workflow
+          exists. No late-parent endpoint is added.
         - `unreadable_plate` → `correct_misread_plate`. Visit resolve exists,
           but the action requires approved evidence and no evidence registry
           exists (D1). Non-empty `evidenceRefs` is 422
           `EVIDENCE_REGISTRY_UNAVAILABLE`; omitted or empty is 422
-          `EVIDENCE_REQUIRED`. Do not weaken either rule.
+          `EVIDENCE_REQUIRED` (checked before the case is loaded). Do not
+          weaken either rule.
         - `duplicate_active_visit` → `reconcile_duplicate_visit`. No
           contracted reconcile-duplicate route. Visit resolve does not
           reconcile two active visits.
@@ -1542,7 +1615,8 @@ paths:
 
         **Never accepted** (422 `RESOLUTION_FORBIDDEN`):
         `grant_guardian_authority`, `erase_history`, `confirm_physical_handoff`,
-        `authorize_exit`, `mark_collected`.
+        `authorize_exit`, `mark_collected`. Any value outside the
+        `ExceptionResolution` enum is also 422 `RESOLUTION_FORBIDDEN`.
 
         **B1 gate (does not replace C3):** naming `secondaryReviewerUserId`
         or `secondaryReviewerName` is **not** sufficient. For
@@ -1580,6 +1654,8 @@ paths:
         Emit `exception.resolved`. Idempotency-Key replay returns the original
         200. Success must not grant guardian authority, clear a custody
         restriction, confirm physical handoff, authorize exit, or mark collected.
+        `exception.visitDisassociation` reports the visit disassociation, if
+        any; it never by itself resolves the case (`resolvesException: false`).
       tags: [Exceptions]
       parameters:
         - $ref: '#/components/parameters/SchoolIdHeader'
@@ -1618,10 +1694,16 @@ paths:
             is not the B1 gate.
         '422':
           description: |
-            `RESOLUTION_FORBIDDEN`, `RESOLUTION_NOT_ALLOWED` (type has no C3
-            action, or value not in allowedResolutions), `RESOLUTION_ACTION_BLOCKED`,
-            `WORKFLOW_TARGET_MISSING`, `EVIDENCE_REGISTRY_UNAVAILABLE`,
-            `EVIDENCE_REQUIRED`, or missing reason.
+            `RESOLUTION_FORBIDDEN` (forbidden or non-enum value),
+            `RESOLUTION_NOT_ALLOWED` (type has no C3 action, or value not in
+            allowedResolutions), `RESOLUTION_ACTION_BLOCKED` (mapped action is
+            blocked: correct_misread_plate after evidence checks,
+            reconcile_duplicate_visit, retain_missing_student,
+            reject_invalid_delegation, reschedule_pickup_method),
+            `WORKFLOW_TARGET_MISSING` (executable row's visit target absent or
+            not resolvable), `EVIDENCE_REGISTRY_UNAVAILABLE`,
+            `EVIDENCE_REQUIRED`, or `VALIDATION` (missing reason or
+            expectedVersion).
           content:
             application/json:
               schema:
@@ -1695,7 +1777,8 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
           description: |
-            `ROLE_DENIED` or `SELF_APPROVAL_FORBIDDEN`. No break-glass.
+            `ROLE_DENIED` or `SELF_APPROVAL_FORBIDDEN` (caller is the proposer
+            and another eligible reviewer exists). No break-glass.
         '404':
           description: Unknown or other-school id
           content:
@@ -1705,12 +1788,15 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
           description: |
-            `NO_ELIGIBLE_REVIEWER`, `SECONDARY_REVIEW_NOT_APPLICABLE`,
-            `STALE_VERSION`, `ALREADY_RESOLVED`, or `IDEMPOTENCY_CONFLICT`.
+            `NO_ELIGIBLE_REVIEWER` (caller is the proposer and no other person
+            currently holds exception_operator or school_admin at this school),
+            `SECONDARY_REVIEW_NOT_APPLICABLE`, `STALE_VERSION`,
+            `ALREADY_RESOLVED`, or `IDEMPOTENCY_CONFLICT`.
         '422':
           description: |
-            Validation, `EVIDENCE_REGISTRY_UNAVAILABLE`, or a custody-narrative
-            / break-glass field.
+            `VALIDATION`, `RESOLUTION_FORBIDDEN` (forbidden or non-string
+            `proposedResolution`), `EVIDENCE_REGISTRY_UNAVAILABLE`,
+            `BREAK_GLASS_FORBIDDEN`, or a custody-narrative field.
           content:
             application/json:
               schema:
@@ -2752,6 +2838,7 @@ components:
         - allowedResolutions
         - resolutionActions
         - secondaryReviewerRequired
+        - visitDisassociation
         - version
       properties:
         exceptionId: { type: string, minLength: 1 }
@@ -2765,9 +2852,18 @@ components:
           format: uuid
           nullable: true
           description: |
-            Link used only so reject_invalid_delegation can target the existing
-            POST /delegations/{delegationId}/revoke route. Not a new workflow.
+            Link to an existing delegation (invalid_qr context). Not a workflow
+            target this wave: reject_invalid_delegation is blocked
+            (WORKFLOW_MISSING) because revoke is guardian-only (P2-041b).
         laneId: { type: string, format: uuid, nullable: true }
+        visitDisassociation:
+          allOf:
+            - $ref: '#/components/schemas/ExceptionVisitDisassociation'
+          nullable: true
+          description: |
+            P2-041b. Latest recorded disassociation of the case visit's false
+            observation, or null. Not exception resolution: status stays
+            unresolved until a separate exception_operator resolve.
         familyLabel:
           type: string
           nullable: true
@@ -2799,9 +2895,12 @@ components:
         allowedResolutions:
           type: array
           description: |
-            Executable C3 resolutions only. Empty for unsupported types and
-            for blocked actions (correct_misread_plate, reconcile_duplicate_visit,
-            retain_missing_student this wave).
+            Executable C3 resolutions only. This wave the only possible
+            value is disassociate_false_observation (mismatched_tag_plate).
+            Empty for unsupported types and for blocked actions
+            (correct_misread_plate, reconcile_duplicate_visit,
+            retain_missing_student, reject_invalid_delegation,
+            reschedule_pickup_method).
           items:
             $ref: '#/components/schemas/ExceptionResolution'
         resolutionActions:
@@ -2824,6 +2923,155 @@ components:
           description: Display only. Not a B1 approval and not eligibility.
         openedAt: { type: string, format: date-time, nullable: true }
         version: { type: integer, minimum: 1 }
+    ExceptionVisitDisassociation:
+      type: object
+      additionalProperties: false
+      description: |
+        P2-041b (Backend P2-042 ExceptionCase.visitDisassociation). Summary of
+        the latest visit disassociation for the case visit. Not a resolution.
+      required: [disassociationId, visitId, actorId, disassociatedAt, resolvesException]
+      properties:
+        disassociationId: { type: string, format: uuid }
+        visitId: { type: string, format: uuid }
+        actorId: { type: string, minLength: 1 }
+        disassociatedAt: { type: string, format: date-time, nullable: true }
+        resolvesException: { type: boolean, const: false }
+    VisitDisassociation:
+      type: object
+      additionalProperties: false
+      description: |
+        P2-041b (Backend P2-042 Visit.disassociation). Latest recorded
+        disassociation of a false observation from this visit. Not exception
+        resolution; does not mark collected or authorize exit.
+      required:
+        - disassociationId
+        - visitId
+        - actorId
+        - disassociatedAt
+        - visitVersion
+        - resolvesException
+        - marksCollected
+        - authorizesExit
+      properties:
+        disassociationId: { type: string, format: uuid }
+        visitId: { type: string, format: uuid }
+        actorId: { type: string, minLength: 1 }
+        disassociatedAt: { type: string, format: date-time, nullable: true }
+        visitVersion: { type: integer, minimum: 1 }
+        resolvesException: { type: boolean, const: false }
+        marksCollected: { type: boolean, const: false }
+        authorizesExit: { type: boolean, const: false }
+    VehicleVisitState:
+      type: string
+      description: packages/domain VehicleVisitState.
+      enum:
+        - detected
+        - needs_resolution
+        - queued
+        - assigned_to_batch
+        - loading
+        - pickup_resolved
+        - exited
+        - cancelled
+    Visit:
+      type: object
+      additionalProperties: false
+      description: |
+        Visit response (resolveVisit). P2-041b adds `disassociated` and
+        `disassociation`. `disassociated` is true exactly when
+        `disassociation` is non-null. No bay fields.
+      required:
+        - visitId
+        - sessionId
+        - schoolId
+        - laneId
+        - vehicleId
+        - familyId
+        - state
+        - version
+        - studentIds
+        - disassociated
+        - disassociation
+      properties:
+        visitId: { type: string, format: uuid }
+        sessionId: { type: string, format: uuid }
+        schoolId: { type: string, format: uuid }
+        laneId: { type: string, nullable: true }
+        vehicleId: { type: string, format: uuid, nullable: true }
+        familyId: { type: string, format: uuid, nullable: true }
+        state:
+          $ref: '#/components/schemas/VehicleVisitState'
+        version: { type: integer, minimum: 1 }
+        studentIds:
+          type: array
+          items: { type: string, format: uuid }
+        disassociated: { type: boolean }
+        disassociation:
+          allOf:
+            - $ref: '#/components/schemas/VisitDisassociation'
+          nullable: true
+    StudentDismissalState:
+      type: string
+      description: packages/domain StudentDismissalState.
+      enum:
+        - expected
+        - staging_requested
+        - staging_acknowledged
+        - ready_for_pickup
+        - release_authorized
+        - handed_over
+        - absent
+        - held
+        - dismissed_other_method
+    HoldDismissalRequest:
+      type: object
+      additionalProperties: false
+      required: [expectedVersion]
+      properties:
+        expectedVersion: { type: integer, minimum: 1 }
+        reason:
+          type: string
+          description: Operational audit reason. Not custody text (E1).
+        responsibleStaffId:
+          type: string
+          format: uuid
+          description: |
+            Optional (A2). Active staff member at X-School-Id named as
+            responsible for the held student. Else 422 RESPONSIBLE_STAFF_INVALID.
+    HoldDismissalResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - dismissalId
+        - sessionId
+        - schoolId
+        - studentId
+        - visitId
+        - state
+        - releaseCommitId
+        - version
+        - classroomId
+        - disposition
+        - reason
+        - responsibleStaffId
+      properties:
+        dismissalId: { type: string, format: uuid }
+        sessionId: { type: string, format: uuid }
+        schoolId: { type: string, format: uuid }
+        studentId: { type: string, format: uuid }
+        visitId: { type: string, format: uuid, nullable: true }
+        state:
+          $ref: '#/components/schemas/StudentDismissalState'
+        releaseCommitId: { type: string, nullable: true }
+        version: { type: integer, minimum: 1 }
+        classroomId: { type: string, nullable: true }
+        disposition: { type: string, const: held }
+        reason: { type: string, nullable: true }
+        responsibleStaffId:
+          type: string
+          format: uuid
+          nullable: true
+          description: P2-041b. Named responsible staff, or null when not named.
     ExceptionListResponse:
       type: object
       additionalProperties: false
@@ -2859,8 +3107,9 @@ components:
           type: string
           format: uuid
           description: |
-            Optional link for invalid_qr → existing delegation revoke.
-            Does not revoke on create.
+            Optional link to an existing delegation for invalid_qr context.
+            Does not revoke on create. Not a resolve target this wave
+            (reject_invalid_delegation is blocked, P2-041b).
         secondaryReviewerUserId:
           type: string
           format: uuid
@@ -3183,15 +3432,17 @@ components:
       description: |
         Normative server-owned C3 row (P2-041). One row per case, matching type.
 
-        executable:
+        executable (only one this wave):
         - mismatched_tag_plate / disassociate_false_observation /
           POST /visits/{visitId}/resolve / evidenceRequired false
-        - invalid_qr / reject_invalid_delegation /
-          POST /delegations/{delegationId}/revoke / evidenceRequired false
-        - late_parent / reschedule_pickup_method /
-          POST /pickup-plans/{studentId}/change-requests / evidenceRequired false
 
         blocked (blockCode WORKFLOW_MISSING or evidence codes):
+        - invalid_qr / reject_invalid_delegation / underlyingWorkflow null /
+          blockCode WORKFLOW_MISSING (P2-041b: revoke is guardian-only; staff
+          actions must not go through guardian-only endpoints).
+        - late_parent / reschedule_pickup_method / underlyingWorkflow null /
+          blockCode WORKFLOW_MISSING (P2-041b: change-requests is
+          guardian-only; no staff-permitted reschedule workflow).
         - unreadable_plate / correct_misread_plate / evidenceRequired true /
           visit resolve exists but D1 blocks (EVIDENCE_REGISTRY_UNAVAILABLE
           and EVIDENCE_REQUIRED). blockCode EVIDENCE_REGISTRY_UNAVAILABLE.
@@ -3232,6 +3483,7 @@ components:
         blockCode:
           type: string
           nullable: true
+          enum: [EVIDENCE_REGISTRY_UNAVAILABLE, WORKFLOW_MISSING, null]
           description: |
             Null when executable or unsupported. Blocked rows use
             EVIDENCE_REGISTRY_UNAVAILABLE or WORKFLOW_MISSING.

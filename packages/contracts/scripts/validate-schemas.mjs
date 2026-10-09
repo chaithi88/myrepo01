@@ -155,5 +155,110 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
   }
 }
 
+// P2-041b: OpenAPI component response fixtures (synthetic) and the frozen C3 map.
+{
+  const yaml = require('js-yaml');
+  const responsesDir = join(root, 'fixtures', 'responses');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+
+  // OpenAPI 3.0-style `nullable: true` -> JSON Schema null union for Ajv 2020.
+  function toJsonSchema(node) {
+    if (Array.isArray(node)) return node.map(toJsonSchema);
+    if (!node || typeof node !== 'object') return node;
+    const out = {};
+    for (const [k, v] of Object.entries(node)) {
+      if (k === 'nullable') continue;
+      out[k] = toJsonSchema(v);
+    }
+    if (node.nullable === true) {
+      return { anyOf: [out, { type: 'null' }] };
+    }
+    return out;
+  }
+
+  const components = toJsonSchema(doc.components.schemas);
+  ajv.addSchema({ $id: 'rideguard-openapi', components: { schemas: components } });
+  const validatorFor = (name) => {
+    const v = ajv.getSchema(`rideguard-openapi#/components/schemas/${name}`);
+    if (!v) throw new Error(`schema ${name} not found`);
+    return v;
+  };
+
+  const positive = {
+    'exception-case.mismatched-disassociated.json': 'ExceptionCase',
+    'exception-case.invalid-qr-blocked.json': 'ExceptionCase',
+    'exception-case.late-parent-blocked.json': 'ExceptionCase',
+    'visit.disassociated.json': 'Visit',
+    'visit.associated.json': 'Visit',
+    'hold-dismissal.named-staff.json': 'HoldDismissalResponse',
+    'hold-dismissal.unnamed.json': 'HoldDismissalResponse',
+  };
+  const negative = {
+    'exception-case.disassociation-resolves.invalid.json': 'ExceptionCase',
+    'exception-case.forbidden-resolution.invalid.json': 'ExceptionCase',
+    'visit.disassociation-marks-collected.invalid.json': 'Visit',
+  };
+
+  for (const [file, name] of Object.entries(positive)) {
+    try {
+      const data = loadJson(join(responsesDir, file));
+      assertNoBayFields(data, file);
+      const validate = validatorFor(name);
+      if (!validate(data)) throw new Error(ajv.errorsText(validate.errors));
+      console.log(`PASS response ${file} (${name})`);
+      passed += 1;
+    } catch (err) {
+      console.error(`FAIL response ${file} (${name}): ${err.message}`);
+      failed += 1;
+    }
+  }
+  for (const [file, name] of Object.entries(negative)) {
+    try {
+      const validate = validatorFor(name);
+      if (validate(loadJson(join(responsesDir, file)))) throw new Error('accepted but must be rejected');
+      console.log(`PASS negative response ${file} rejected (${name})`);
+      passed += 1;
+    } catch (err) {
+      console.error(`FAIL negative response ${file} (${name}): ${err.message}`);
+      failed += 1;
+    }
+  }
+
+  // C3 map: one row per ExceptionType, each a valid ExceptionResolutionAction,
+  // exactly one executable row (mismatched_tag_plate), invalid_qr and late_parent blocked.
+  try {
+    const { rows } = loadJson(join(responsesDir, 'c3-resolution-map.json'));
+    const validate = validatorFor('ExceptionResolutionAction');
+    const types = doc.components.schemas.ExceptionType.enum;
+    const seen = new Set();
+    for (const row of rows) {
+      if (!validate(row)) throw new Error(`${row.exceptionType}: ${ajv.errorsText(validate.errors)}`);
+      if (seen.has(row.exceptionType)) throw new Error(`duplicate row ${row.exceptionType}`);
+      seen.add(row.exceptionType);
+      if (row.status === 'blocked' && !row.blockCode) throw new Error(`${row.exceptionType} blocked without blockCode`);
+      if (row.status !== 'blocked' && row.blockCode !== null) throw new Error(`${row.exceptionType} has blockCode but is ${row.status}`);
+    }
+    if (types.some((t) => !seen.has(t)) || seen.size !== types.length) throw new Error('rows do not cover ExceptionType exactly');
+    const executable = rows.filter((r) => r.status === 'executable').map((r) => `${r.exceptionType}:${r.resolution}`);
+    if (executable.length !== 1 || executable[0] !== 'mismatched_tag_plate:disassociate_false_observation') {
+      throw new Error(`executable rows must be exactly mismatched_tag_plate, got ${executable.join(',')}`);
+    }
+    for (const t of ['invalid_qr', 'late_parent']) {
+      const r = rows.find((x) => x.exceptionType === t);
+      if (r.status !== 'blocked' || r.blockCode !== 'WORKFLOW_MISSING' || r.underlyingWorkflow !== null) {
+        throw new Error(`${t} must be blocked WORKFLOW_MISSING with no underlying workflow`);
+      }
+    }
+    const forbidden = ['grant_guardian_authority', 'erase_history', 'confirm_physical_handoff', 'authorize_exit', 'mark_collected'];
+    const enumValues = doc.components.schemas.ExceptionResolution.enum;
+    if (forbidden.some((f) => enumValues.includes(f))) throw new Error('forbidden resolution in ExceptionResolution enum');
+    console.log('PASS C3 map: only mismatched_tag_plate executable; invalid_qr/late_parent blocked WORKFLOW_MISSING');
+    passed += 1;
+  } catch (err) {
+    console.error(`FAIL C3 map: ${err.message}`);
+    failed += 1;
+  }
+}
+
 console.log(`---\npassed=${passed} failed=${failed}`);
 process.exit(failed === 0 ? 0 : 1);

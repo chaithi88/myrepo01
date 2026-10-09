@@ -2,7 +2,7 @@
 
 Contract only. Local synthetic data. **RG-016 is not closed.** SEC-004 stays open. Simulated G1 is unchanged. No live-school use, no real messaging, no live hardware, no evidence registry, no custody-narrative API.
 
-This document freezes Chandra's approved choices A2, B1, C3, D1, and E1. It does not add product policy beyond those choices and the specs they name (specs/03 end of session, specs/18 close and retain). Cloud-api, RCC, and the Oak seed are not modified here.
+This document freezes Chandra's approved choices A2, B1, C3, D1, and E1. **P2-041b** aligns it to Backend P2-042 (`2933d60`): `invalid_qr` and `late_parent` are blocked for staff, and the visit disassociation and hold fields Backend returns are now contracted. No policy change. It does not add product policy beyond those choices and the specs they name (specs/03 end of session, specs/18 close and retain). Cloud-api, RCC, and the Oak seed are not modified here.
 
 Role rules preserved from P2-031a:
 
@@ -66,11 +66,11 @@ None of these grant guardian authority, clear a custody restriction, confirm phy
 | Type | Resolution | Status | Underlying workflow |
 |------|------------|--------|---------------------|
 | `unreadable_plate` | `correct_misread_plate` | **blocked** | `POST /visits/{visitId}/resolve` exists, but the action requires approved evidence. D1 rejects non-empty refs (`EVIDENCE_REGISTRY_UNAVAILABLE`) and rejects empty or omitted refs (`EVIDENCE_REQUIRED`). No registry this wave. Do not weaken evidence to make this executable. |
-| `mismatched_tag_plate` | `disassociate_false_observation` | **executable** | `POST /visits/{visitId}/resolve` (unknown / not a selected-vehicle association) using the case `visitId`. Evidence refs must be omitted or empty. |
+| `mismatched_tag_plate` | `disassociate_false_observation` | **executable** (the only one) | `POST /visits/{visitId}/resolve` (`unknown: true`) using the case `visitId`. A recorded visit disassociation is the workflow result and is not repeated; otherwise the visit must be `detected` or `needs_resolution` (else 422 `WORKFLOW_TARGET_MISSING`). Evidence refs must be omitted or empty. |
 | `duplicate_active_visit` | `reconcile_duplicate_visit` | **blocked** | No contracted reconcile-duplicate route. Visit resolve does not reconcile two active visits. `blockCode` `WORKFLOW_MISSING`. |
 | `missing_student` | `retain_missing_student` | **blocked** | Specs/18 `POST /v1/dismissals/{id}/retain` is **absent** from OpenAPI. Not added here. `blockCode` `WORKFLOW_MISSING`. |
-| `invalid_qr` | `reject_invalid_delegation` | **executable** | `POST /delegations/{delegationId}/revoke` using the case `delegationId`. An `already_committed` revoke outcome must not change handoff status or mark collected. |
-| `late_parent` | `reschedule_pickup_method` | **executable** | Existing pickup-plan workflow: `POST /pickup-plans/{studentId}/change-requests` and, when that workflow already requires it, `POST /pickup-plan-change-requests/{changeRequestId}/decide`. Cutoff rules of that workflow stay in force. |
+| `invalid_qr` | `reject_invalid_delegation` | **blocked** (P2-041b) | `POST /delegations/{delegationId}/revoke` is guardian-only. Chandra ruled staff actions must not go through guardian-only endpoints. No staff-permitted rejection workflow exists. `blockCode` `WORKFLOW_MISSING`, `underlyingWorkflow` null. |
+| `late_parent` | `reschedule_pickup_method` | **blocked** (P2-041b) | `POST /pickup-plans/{studentId}/change-requests` is guardian-only (decide is school_admin; resolve is exception_operator only). Same ruling. No staff-permitted reschedule workflow exists and no late-parent endpoint is added. `blockCode` `WORKFLOW_MISSING`, `underlyingWorkflow` null. |
 | `unknown_tag` | none | **unsupported** | No C3 resolution action. |
 | `changed_driver` | none | **unsupported** | No C3 resolution action. |
 | `custody_restriction` | none | **unsupported** | No C3 resolution action. B1 does not add one. |
@@ -83,6 +83,32 @@ None of these grant guardian authority, clear a custody restriction, confirm phy
 1. `correct_misread_plate` — approved evidence is required and no evidence registry exists (D1). Both non-empty and empty/omitted refs fail.
 2. `reconcile_duplicate_visit` — underlying reconcile-duplicate workflow is not in OpenAPI.
 3. `retain_missing_student` — `POST /dismissals/{dismissalId}/retain` is not in OpenAPI.
+4. `reject_invalid_delegation` (P2-041b) — only route is guardian-only revoke.
+5. `reschedule_pickup_method` (P2-041b) — only route is guardian-only change-requests.
+
+### Visit disassociation (P2-041b, as built in Backend P2-042)
+
+`POST /visits/{visitId}/resolve` with `unknown: true` and no `selectedVehicleId` records a visit disassociation and writes a `visit_disassociate_observation` audit. Roles unchanged (`rcc_operator`, `exception_operator`).
+
+- `Visit.disassociated` (boolean) and `Visit.disassociation` (`VisitDisassociation` or null: `disassociationId`, `visitId`, `actorId`, `disassociatedAt`, `visitVersion`, consts `resolvesException`/`marksCollected`/`authorizesExit` = false).
+- `ExceptionCase.visitDisassociation` (`ExceptionVisitDisassociation` or null: `disassociationId`, `visitId`, `actorId`, `disassociatedAt`, const `resolvesException` = false).
+
+Disassociation is not exception resolution. The case stays unresolved until a separate `exception_operator` resolve.
+
+### Hold responsible staff (A2, P2-041b)
+
+`POST /dismissals/{dismissalId}/hold` (specs/04 route, roles unchanged: `pickup_staff`, `rcc_operator`) accepts optional `responsibleStaffId` (active staff at the school, else 422 `RESPONSIBLE_STAFF_INVALID`) and returns it (nullable). This is the named staff checked by close (409 `HELD_STAFF_REQUIRED`). Naming does not release, retain, or collect.
+
+### Error codes and status (P2-041b, matches Backend)
+
+| Code | Status | Route(s) |
+|------|--------|----------|
+| `RESOLUTION_FORBIDDEN` | 422 | resolve (forbidden or non-enum `resolution`); secondary-approvals (forbidden or non-string `proposedResolution`) |
+| `RESOLUTION_NOT_ALLOWED` | 422 | resolve (unsupported type, or value not in `allowedResolutions`) |
+| `RESOLUTION_ACTION_BLOCKED` | 422 | resolve (mapped action is blocked) |
+| `WORKFLOW_TARGET_MISSING` | 422 | resolve (`disassociate_false_observation` with no case visit, visit outside the case session, or visit not resolvable and not already disassociated) |
+| `SELF_APPROVAL_FORBIDDEN` | 403 | secondary-approvals (caller is the proposer and another eligible reviewer exists) |
+| `NO_ELIGIBLE_REVIEWER` | 409 | secondary-approvals (caller is the proposer and nobody else currently holds `exception_operator` or `school_admin`) |
 
 ## D1 — Evidence refs
 
@@ -105,4 +131,4 @@ If `restrictionDetail` remains on an exception read, it was not stored from this
 - Does not close RG-016 or SEC-004.
 - Does not implement cloud-api, RCC, or database migrations.
 - Does not change Oak seed roles.
-- Does not add retain, an evidence registry, a reconciliation-report resource, a client role switcher, or a live-signal toggle.
+- Does not add retain (Backend has `POST /v1/dismissals/{id}/retain`, but it stays out of this contract and `retain_missing_student` stays blocked), an evidence registry, a reconciliation-report resource, a client role switcher, or a live-signal toggle.
