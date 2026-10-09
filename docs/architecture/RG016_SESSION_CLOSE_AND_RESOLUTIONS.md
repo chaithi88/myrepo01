@@ -301,3 +301,29 @@ Unchanged: exception_operator-only resolve and proposals, school_admin-only memb
 - The owner route's eligibility check is `staffRolesAtSchool(db, actor, userId)` in `services/cloud-api/src/services/exceptionsService.ts` (used inline by `assignExceptionOwner` via `assertEligible`): eligible iff a `membership` row at the actor's school and tenant has `deactivated_at` null and at least one role in `STAFF_ROLES` (same set as `StaffRole`). The list should be built from that same predicate, ideally one shared function, so the two cannot drift.
 - `staffRolesAtSchool` checks membership deactivation only, not `app_user.deactivated_at`. Whatever the owner route accepts is what the list must return; any tightening applies to both.
 - `displayName` should come from `app_user.display_name`, the same source as `ownerName`.
+
+## P2-048g — Contract fixes: school scope, `GET /dismissals` roles, 413, hold custody keys
+
+Docs/contracts only, against main `0fbfd3a`. No product code changed. RG-016 and SEC-004 stay open. Not touched: O1 (`visitId` optional) and O3 (same-owner reassign), both with Chandra.
+
+### 1. `CROSS_SCHOOL_DENIED` (QA O2)
+
+As built in cloud-api `auth/actor.ts` `resolveActor`: after the bearer is verified, a missing `X-School-Id` is 400 `SCHOOL_SCOPE_REQUIRED`. If the caller has no `membership` row at that school, or it is deactivated, the server returns **403 `CROSS_SCHOOL_DENIED`**. Every route handler calls `resolveActor` before `requireRole`, so this fires **before** `ROLE_DENIED`. It applies to every `/v1` route except `/health` and the public `/claims/*` routes. A caller who has a membership at `X-School-Id` but names an exception from another school gets that route's 404 `NOT_FOUND`, not `CROSS_SCHOOL_DENIED`. (Some services also return `CROSS_SCHOOL_DENIED` for school mismatches in a body field, e.g. `POST /sessions` `schoolId`, and retain's `responsibleStaffId`; those are unchanged.)
+
+Contract: the rule is stated once on the shared `components/parameters/SchoolIdHeader` and `components/responses/Forbidden`, so it covers every school-scoped route. It is also named explicitly on the 403 of: `POST /exceptions/{id}/owner`, `GET /exceptions/{id}/eligible-owners`, `GET /exceptions`, `POST /exceptions`, `GET /exceptions/{id}`, `POST /exceptions/{id}/resolve`, `POST /exceptions/{id}/resolution-proposals`, `GET /exceptions/{id}/secondary-review`, `POST /exceptions/{id}/secondary-approvals`, `GET /dismissals`, `POST /dismissals/{id}/hold`, `GET /sessions/{id}/snapshot`, `GET /sessions/{id}/events`.
+
+### 2. `GET /dismissals` roles (Security NEW-3, defect fix)
+
+`GET /dismissals` is gated to `LIVE_SESSION_READ_ROLES` (cloud-api `auth/roles.ts`): `school_admin`, `rcc_operator`, `classroom_staff`, `pickup_staff`, `enhanced_verifier`, `exception_operator`. This is the same set as `GET /sessions/{id}/snapshot` and SSE `GET /sessions/{id}/events`, and all three now name it. `guardian` and `device_adapter` (and anyone else without one of these roles) get 403 `ROLE_DENIED`. Classroom scoping is unchanged. **The contract is ahead of the server** until Backend P2-056: at `0fbfd3a` the route has no role check (a guardian gets 200 with the session's rows).
+
+### 3. 413 for bodies over 1 MiB
+
+The cloud-api body limit is Fastify's default `bodyLimit`, **1048576 bytes**; `buildApp` sets no override. Contract: shared `components/responses/PayloadTooLarge` (413, `ErrorBody`), referenced on every operation that has a request body (38 operations, including the public `/claims/*` presentation routes). Body parsing runs before auth, so it applies whatever the caller. **No `code` is frozen:** cloud-api has no custom code (Fastify's internal one is `FST_ERR_CTP_BODY_TOO_LARGE`); clients key on status 413. **Server drift:** at `0fbfd3a` an oversize body returns **500 `INTERNAL`**, because the error handler maps every non-`ApiError` to 500 (Security P2-055s note). The contract is ahead of the server until Backend maps it.
+
+### 4. `RESTRICTION_DETAIL_FORBIDDEN` on hold (E1)
+
+`POST /dismissals/{id}/hold` rejects a body carrying any of `restrictionDetail`, `custodyNarrative`, `custodyText`, `custodyDetail`, `narrative` with **422 `RESTRICTION_DETAIL_FORBIDDEN`** and changes nothing. That is the same key set and code cloud-api already enforces on session close/reopen (`sessionService` `CUSTODY_TEXT_KEYS`) and the exception routes (`exceptionsService` `rejectUnknownKeys`). The check is key-based; free text in `reason` is not scanned (existing residual). No custody narrative from clients (E1).
+
+The retain endpoint (`POST /v1/dismissals/{id}/retain`) is **not** in OpenAPI and stays out (`retain_missing_student` blocked, Coordinator rulings). The server's retain endpoint is to reject the same keys with the same code. **Server drift:** at `0fbfd3a` neither hold nor retain checks these keys; both answer 200 and drop them (Security P2-055s 4a). Ahead of the server until Backend P2-056.
+
+Unchanged: owner route semantics, eligible-owners policy-agnostic, resolve and proposal roles, memberships/close/reopen school_admin only, no bay fields, no signal writes, D1/E1, `DismissalRow` (P2-050c).

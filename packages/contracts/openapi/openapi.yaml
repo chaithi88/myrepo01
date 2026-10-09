@@ -14,6 +14,7 @@ info:
     RG-016 choices A2/B1/C3/D1/E1 (P2-041, contract only): /sessions/{id}/close, /sessions/{id}/reopen (school_admin only; delegated RCC close disabled), /exceptions/{id}/secondary-approvals. Does not close RG-016. Does not close SEC-004. No evidence registry. No custody narrative write.
     P2-041b (contract alignment to Backend P2-042, docs only): invalid_qr and late_parent C3 actions are blocked for staff (WORKFLOW_MISSING; their only routes are guardian-only). Adds visitDisassociation on ExceptionCase, Visit response with disassociated/disassociation, and POST /dismissals/{id}/hold with optional responsibleStaffId. No role or policy change.
     P2-050c (contract only): GET /dismissals, GET /sessions/{sessionId}/snapshot and the SSE /sessions/{sessionId}/events stream are contracted as served, sharing one DismissalRow. Held/retained rows carry optional disposition, reason, responsibleStaffId and (retained only) safeDisposition with HoldDismissalResponse semantics. reason is operational, not custody narrative (E1); no reason list. Retain route still not in OpenAPI; retain_missing_student still blocked.
+    P2-048g (contract fixes, docs only): (1) School scope: every route that resolves a school-scoped actor (all routes except the public /claims/* routes) returns 403 CROSS_SCHOOL_DENIED when the caller has no active membership at X-School-Id; this is checked before any role check (ROLE_DENIED). See components/parameters/SchoolIdHeader and components/responses/Forbidden. (2) GET /dismissals is gated to LIVE_SESSION_READ_ROLES (same set as the snapshot and SSE); guardian and device_adapter get 403 ROLE_DENIED (Security NEW-3 defect fix; ahead of the server until Backend P2-056). (3) Request bodies over 1 MiB (1048576 bytes) get 413 (components/responses/PayloadTooLarge), referenced on every operation that accepts a request body; ahead of the server, which returns 500 INTERNAL today. (4) POST /dismissals/{id}/hold rejects client custody-text keys with 422 RESTRICTION_DETAIL_FORBIDDEN (E1); ahead of the server until P2-056.
 servers:
   - url: http://localhost:4100/v1
     description: Local edge (operational authority)
@@ -61,6 +62,8 @@ paths:
                 $ref: '#/components/schemas/Session'
         '409':
           $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
   /sessions/{sessionId}/start:
     post:
       operationId: startSession
@@ -82,6 +85,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Session'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
   /sessions/{sessionId}/close:
     post:
       operationId: closeSession
@@ -185,6 +190,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorBody'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
   /sessions/{sessionId}/reopen:
     post:
       operationId: reopenSession
@@ -250,6 +257,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorBody'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
   /sessions/{sessionId}/snapshot:
     get:
       operationId: getSessionSnapshot
@@ -257,9 +266,11 @@ paths:
       description: |
         **P2-050c: minimal contract for the route as served** by cloud-api
         (`GET /v1/sessions/:sessionId/snapshot`, `snapshotService.getSessionSnapshot`).
-        Roles as built (`LIVE_SESSION_READ_ROLES`): `school_admin`,
-        `rcc_operator`, `classroom_staff`, `pickup_staff`, `enhanced_verifier`,
-        `exception_operator`. Unchanged by this contract.
+        Roles as built (`LIVE_SESSION_READ_ROLES` in cloud-api `auth/roles.ts`):
+        `school_admin`, `rcc_operator`, `classroom_staff`, `pickup_staff`,
+        `enhanced_verifier`, `exception_operator`. `guardian` and
+        `device_adapter` get 403 `ROLE_DENIED`. Unchanged by this contract; the
+        same set gates the SSE stream and (P2-048g) `GET /dismissals`.
 
         This contract freezes the **dismissal rows** (`DismissalRow`, shared with
         `GET /dismissals` and the SSE `snapshot` event) and the freshness fields.
@@ -303,7 +314,7 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-          description: '`ROLE_DENIED` or `CLASSROOM_DENIED`.'
+          description: '`CROSS_SCHOOL_DENIED` (no active membership at `X-School-Id`; checked before roles); `ROLE_DENIED` for any caller without a `LIVE_SESSION_READ_ROLES` role (including `guardian` and `device_adapter`); or `CLASSROOM_DENIED`.'
         '404':
           description: '`SESSION_NOT_FOUND` in school scope.'
           content:
@@ -317,7 +328,11 @@ paths:
       description: |
         **P2-050c: minimal contract for the route as served** by cloud-api
         (`GET /v1/sessions/:sessionId/events`, `sessionEventsService`). Same
-        roles as `getSessionSnapshot` (unchanged).
+        roles as `getSessionSnapshot` (unchanged): `LIVE_SESSION_READ_ROLES` =
+        `school_admin`, `rcc_operator`, `classroom_staff`, `pickup_staff`,
+        `enhanced_verifier`, `exception_operator`. `guardian` and
+        `device_adapter` get 403 `ROLE_DENIED`. The same set gates
+        `GET /dismissals` (P2-048g).
 
         `text/event-stream` with three event names:
         - `hello` (once): `SessionEventsHello`.
@@ -378,7 +393,7 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-          description: '`ROLE_DENIED` or `CLASSROOM_DENIED`.'
+          description: '`CROSS_SCHOOL_DENIED` (no active membership at `X-School-Id`; checked before roles); `ROLE_DENIED` for any caller without a `LIVE_SESSION_READ_ROLES` role (including `guardian` and `device_adapter`); or `CLASSROOM_DENIED`.'
         '404':
           description: '`SESSION_NOT_FOUND` in school scope.'
           content:
@@ -405,6 +420,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ObservationReceipt'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
   /visits/{visitId}/resolve:
     post:
       operationId: resolveVisit
@@ -443,6 +460,8 @@ paths:
                 $ref: '#/components/schemas/Visit'
         '409':
           $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
   /batches:
     post:
       operationId: createBatch
@@ -472,6 +491,8 @@ paths:
             disassociation), `VISIT_ALREADY_BATCHED` (a listed visit is already
             assigned to a batch), `SESSION_MISMATCH`, `VISIT_NOT_QUEUED`, or
             `IDEMPOTENCY_CONFLICT`.
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
   /batches/{batchId}/lock:
     post:
       operationId: lockBatch
@@ -488,6 +509,8 @@ paths:
       responses:
         '200':
           description: Batch locked
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
   /batches/{batchId}/stage:
     post:
       operationId: stageBatch
@@ -511,6 +534,8 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
           description: '`VISIT_DISASSOCIATED`, or another state/version conflict.'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
   /dismissals:
     get:
       operationId: listDismissals
@@ -518,9 +543,19 @@ paths:
       description: |
         **P2-050c: minimal contract for the route as served** by cloud-api
         (`GET /v1/dismissals?sessionId=`, `dismissalService.listDismissals`).
-        Roles as built: any resolved actor in school scope; classroom staff
-        are limited to their assigned classroom (`none` scope ⇒ empty list).
-        Unchanged by this contract.
+        **Roles (P2-048g, Security NEW-3 defect fix):** the live-session read
+        roles, `LIVE_SESSION_READ_ROLES` in cloud-api `auth/roles.ts`, the same
+        set as `GET /sessions/{sessionId}/snapshot` and the SSE
+        `GET /sessions/{sessionId}/events`: `school_admin`, `rcc_operator`,
+        `classroom_staff`, `pickup_staff`, `enhanced_verifier`,
+        `exception_operator`. Any other caller, including `guardian` and
+        `device_adapter`, gets 403 `ROLE_DENIED` and no rows. Guardians use the
+        family-scoped Parent APIs instead. Classroom staff are still limited to
+        their assigned classroom (`none` scope ⇒ empty list).
+
+        **Server drift:** this is ahead of cloud-api at 0fbfd3a, where the route
+        has no role check and serves any actor with a membership at the school.
+        Backend is implementing the gate as P2-056.
 
         Items are `DismissalRow` (shared with the snapshot and SSE `snapshot`
         surfaces). Held/retained rows carry the optional hold detail with
@@ -554,7 +589,7 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-          description: '`CLASSROOM_DENIED`.'
+          description: '`CROSS_SCHOOL_DENIED` (no active membership at `X-School-Id`; checked before roles); `ROLE_DENIED` for any caller without a `LIVE_SESSION_READ_ROLES` role (including `guardian` and `device_adapter`); or `CLASSROOM_DENIED`.'
         '404':
           description: '`SESSION_NOT_FOUND` in school scope.'
           content:
@@ -580,6 +615,15 @@ paths:
         retain, collect, authorize exit, or clear a custody restriction.
         `reason` is an operational audit reason, not custody text (E1).
         No bay fields. No signal write.
+
+        **E1 (P2-048g):** a body carrying any client custody-text key,
+        `restrictionDetail`, `custodyNarrative`, `custodyText`, `custodyDetail`
+        or `narrative`, is rejected with 422 `RESTRICTION_DETAIL_FORBIDDEN` and
+        changes nothing. This is the same key set and code that close, reopen
+        and the exception routes already enforce. It is key-based; free text in
+        `reason` is not scanned. **Server drift:** cloud-api at 0fbfd3a accepts
+        these keys on hold with 200 and drops them (Security P2-055s 4a); this
+        contract is ahead of the server until Backend P2-056.
       tags: [Students]
       parameters:
         - $ref: '#/components/parameters/SchoolIdHeader'
@@ -602,15 +646,21 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-          description: '`ROLE_DENIED` when actor lacks pickup_staff or rcc_operator.'
+          description: '`CROSS_SCHOOL_DENIED` (no active membership at `X-School-Id`; checked before roles), or `ROLE_DENIED` when actor lacks pickup_staff or rcc_operator.'
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
-          description: '`RESPONSIBLE_STAFF_INVALID` or `VALIDATION`.'
+          description: |
+            `RESTRICTION_DETAIL_FORBIDDEN` (body carries `restrictionDetail`,
+            `custodyNarrative`, `custodyText`, `custodyDetail` or `narrative`;
+            E1, no custody narrative from clients), `RESPONSIBLE_STAFF_INVALID`,
+            or `VALIDATION`.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorBody'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
   /dismissals/{dismissalId}/acknowledge-staging:
     post:
       operationId: acknowledgeStaging
@@ -627,6 +677,8 @@ paths:
       responses:
         '200':
           description: Staging acknowledged
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
   /dismissals/{dismissalId}/ready:
     post:
       operationId: markReady
@@ -643,6 +695,8 @@ paths:
       responses:
         '200':
           description: Student ready for pickup (not handoff)
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
   /dismissals/{dismissalId}/handoff:
     post:
       operationId: authorizeHandoff
@@ -678,6 +732,8 @@ paths:
             `VISIT_DISASSOCIATED` (the visit has a recorded disassociation;
             P2-048a; handoff and authorization state unchanged), or another
             state/version conflict.
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
   /dismissals/{dismissalId}/confirm-physical-handoff:
     post:
       operationId: confirmPhysicalHandoff
@@ -694,6 +750,8 @@ paths:
       responses:
         '200':
           description: Physical handoff recorded
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
   /visits/{visitId}/driver-verifications:
     post:
       operationId: recordDriverVerification
@@ -713,6 +771,8 @@ paths:
           description: Verification recorded
         '403':
           $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
   /qr-presentations/validate:
     post:
       operationId: validateQrPresentation
@@ -729,6 +789,8 @@ paths:
       responses:
         '200':
           description: Validation result with reason codes
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
   /claims/{claimToken}:
     get:
       operationId: resolveClaim
@@ -807,6 +869,8 @@ paths:
           description: ACCESS_NOT_APPROVED — approve-access required before mint
         '429':
           description: RATE_LIMITED — claim hash and/or client IP budget exhausted (Retry-After)
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
   /claims/{claimToken}/presentations/renew:
     post:
       operationId: renewClaimPresentation
@@ -837,6 +901,8 @@ paths:
           description: ACCESS_NOT_APPROVED
         '429':
           description: RATE_LIMITED (Retry-After)
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
 
   /parent/today:
     get:
@@ -959,6 +1025,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
   /invitations/{invitationId}/approve:
     post:
       operationId: approveInvitation
@@ -993,6 +1061,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
   /invitations/{invitationId}/deny:
     post:
       operationId: denyInvitation
@@ -1025,6 +1095,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
   /invitations/accept:
     post:
       tags: [Parent]
@@ -1052,6 +1124,8 @@ paths:
           description: Cross-school/tenant or not invitation owner
         '409':
           description: Token consumed, expired, or invitation not open
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
   /relationships/self-link:
     post:
       tags: [Parent]
@@ -1074,6 +1148,8 @@ paths:
       responses:
         '403':
           description: LINK_REVIEW_REQUIRED
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
   /imports:
     post:
       tags: [Integrations]
@@ -1104,6 +1180,8 @@ paths:
           description: IMPORT_PRIVILEGE_COLUMN_REJECTED | IMPORT_UNKNOWN_COLUMN | IMPORT_PERMISSION_INVALID
         '403':
           description: ROLE_DENIED
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
   /imports/{importId}:
     get:
       tags: [Integrations]
@@ -1271,6 +1349,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '422':
           description: Validation
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
   /pickup-plan-change-requests/{changeRequestId}/decide:
     post:
       operationId: decidePickupPlanChangeRequest
@@ -1310,6 +1390,8 @@ paths:
             Stale `expectedVersion` (`STALE_VERSION`) or request no longer
             `pending_school_review` (`ALREADY_DECIDED` — includes cancelled,
             approved, rejected, or already applied). First writer wins.
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
   /pickup-plan-change-requests/{changeRequestId}/cancel:
     post:
       operationId: cancelPickupPlanChangeRequest
@@ -1393,6 +1475,8 @@ paths:
             (applied, approved, rejected, or already cancelled). Message includes
             current disposition and version. Idempotency key reuse with a different
             body is `IDEMPOTENCY_CONFLICT`.
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
   /pickup-plan-change-requests:
     get:
       operationId: listSchoolPickupPlanChangeRequests
@@ -1492,6 +1576,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
   /delegations/{delegationId}:
     get:
       operationId: getDelegation
@@ -1553,6 +1639,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
   /delegations/{delegationId}/reserve-release:
     post:
       operationId: reserveDelegationRelease
@@ -1597,6 +1685,8 @@ paths:
             `VISIT_DISASSOCIATED` (the visit has a recorded disassociation;
             P2-048a; handoff and authorization state unchanged), or another
             state/version conflict.
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
   /delegations/{delegationId}/commit-consumption:
     post:
       operationId: commitDelegationConsumption
@@ -1645,6 +1735,8 @@ paths:
             including one recorded after a successful reserve; P2-048a;
             handoff and authorization state unchanged), or another
             state/version/revocation conflict.
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
   /exceptions:
     get:
       operationId: listExceptions
@@ -1718,7 +1810,7 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-          description: '`ROLE_DENIED` including guardian schoolwide list.'
+          description: '`CROSS_SCHOOL_DENIED` (no active membership at `X-School-Id`; checked before roles), or `ROLE_DENIED` including guardian schoolwide list.'
     post:
       operationId: createException
       summary: Create a typed exception case
@@ -1778,6 +1870,7 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+          description: '`CROSS_SCHOOL_DENIED` (no active membership at `X-School-Id`; checked before roles), or `ROLE_DENIED`.'
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -1791,6 +1884,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorBody'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
   /exceptions/{exceptionId}:
     get:
       operationId: getException
@@ -1814,6 +1909,7 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+          description: '`CROSS_SCHOOL_DENIED` (no active membership at `X-School-Id`; checked before roles), or `ROLE_DENIED`.'
         '404':
           description: Unknown or other-school id
           content:
@@ -1969,6 +2065,7 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
           description: |
+            `CROSS_SCHOOL_DENIED` (no active membership at `X-School-Id`; checked before roles).
             `ROLE_DENIED` when actor lacks exception_operator.
             `RESOLVER_IS_APPROVER` (B1 gate; the only independent approval of
             the current proposal is the resolver's own; not reachable this wave).
@@ -2003,6 +2100,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorBody'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
   /exceptions/{exceptionId}/secondary-approvals:
     post:
       operationId: approveExceptionSecondaryReview
@@ -2098,6 +2197,7 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
           description: |
+            `CROSS_SCHOOL_DENIED` (no active membership at `X-School-Id`; checked before roles),
             `ROLE_DENIED`, or `SELF_APPROVAL_FORBIDDEN` (caller is the
             proposer, the case creator, or the current case owner; takes
             precedence over `NO_ELIGIBLE_REVIEWER`). No break-glass.
@@ -2132,6 +2232,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorBody'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
   /exceptions/{exceptionId}/resolution-proposals:
     post:
       operationId: proposeExceptionResolution
@@ -2207,7 +2309,7 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-          description: '`ROLE_DENIED` unless the actor holds exception_operator.'
+          description: '`CROSS_SCHOOL_DENIED` (no active membership at `X-School-Id`; checked before roles), or `ROLE_DENIED` unless the actor holds exception_operator.'
         '404':
           description: '`NOT_FOUND` (unknown or other-school exception id).'
           content:
@@ -2230,6 +2332,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorBody'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
   /exceptions/{exceptionId}/secondary-review:
     get:
       operationId: getExceptionSecondaryReview
@@ -2271,7 +2375,7 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-          description: '`ROLE_DENIED`.'
+          description: '`CROSS_SCHOOL_DENIED` (no active membership at `X-School-Id`; checked before roles), or `ROLE_DENIED`.'
         '404':
           description: '`NOT_FOUND` (unknown or other-school exception id).'
           content:
@@ -2353,7 +2457,7 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-          description: '`ROLE_DENIED` unless the actor holds school_admin or exception_operator at the exception''s school.'
+          description: '`CROSS_SCHOOL_DENIED` (no active membership at `X-School-Id`; checked before roles), or `ROLE_DENIED` unless the actor holds school_admin or exception_operator at the exception''s school.'
         '404':
           description: '`NOT_FOUND` (unknown or other-school exception id).'
           content:
@@ -2374,6 +2478,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorBody'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
   /exceptions/{exceptionId}/eligible-owners:
     get:
       operationId: listEligibleExceptionOwners
@@ -2438,7 +2544,7 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-          description: '`ROLE_DENIED` unless the actor holds school_admin or exception_operator at the exception''s school.'
+          description: '`CROSS_SCHOOL_DENIED` (no active membership at `X-School-Id`; checked before roles), or `ROLE_DENIED` unless the actor holds school_admin or exception_operator at the exception''s school.'
         '404':
           description: '`NOT_FOUND` (unknown or other-school exception id).'
           content:
@@ -2580,6 +2686,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorBody'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
 
   /batches/{batchId}/authorize-exit:
     post:
@@ -2605,6 +2713,8 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
           description: '`VISIT_DISASSOCIATED`, `STALE_VERSION`, or another state conflict.'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
 components:
   securitySchemes:
     bearerAuth:
@@ -2628,7 +2738,18 @@ components:
       in: header
       required: true
       schema: { type: string, minLength: 1 }
-      description: Required school scope (never inferred from body alone for mutations)
+      description: |
+        Required school scope (never inferred from body alone for mutations).
+        **P2-048g, as built (`resolveActor` in cloud-api `auth/actor.ts`):** missing
+        header is 400 `SCHOOL_SCOPE_REQUIRED`. When the authenticated caller has no
+        membership row at this school, or that membership is deactivated, the
+        server returns **403 `CROSS_SCHOOL_DENIED`** before any role check, so it
+        takes precedence over `ROLE_DENIED`. This applies to every route that
+        resolves a school-scoped actor (every route in this document except the
+        public `/claims/*` routes), including routes that do not list this
+        parameter explicitly. A caller with a membership at this school who names
+        a record that belongs to another school gets that route's 404, not
+        `CROSS_SCHOOL_DENIED`.
     SessionId:
       name: sessionId
       in: path
@@ -2665,7 +2786,35 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorBody'
     Forbidden:
-      description: Authenticated but not permitted
+      description: |
+        Authenticated but not permitted. On every school-scoped route this
+        includes 403 `CROSS_SCHOOL_DENIED` (no active membership at
+        `X-School-Id`; checked first) and 403 `ROLE_DENIED` (membership lacks a
+        required role), plus any route-specific codes listed on the route.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorBody'
+    PayloadTooLarge:
+      description: |
+        **P2-048g.** Request body larger than **1 MiB (1048576 bytes)**, the
+        cloud-api body limit (Fastify's default `bodyLimit`; `buildApp` in
+        `services/cloud-api/src/app.ts` sets no override). Applies to every
+        route that accepts a request body, including the public `/claims/*`
+        routes. Body parsing runs before authentication, school scope and role
+        checks, so an oversize body gets 413 whatever the caller. Nothing is
+        written and no idempotency record is stored.
+
+        Body is `ErrorBody`. **No error `code` is frozen yet:** cloud-api has no
+        custom code for this case (Fastify's internal error is
+        `FST_ERR_CTP_BODY_TOO_LARGE`). Clients must key on HTTP status 413, not
+        on `code`.
+
+        **Server drift (against 0fbfd3a):** cloud-api currently answers an
+        oversize body with **500 `INTERNAL`** ("Unexpected server error"),
+        because the error handler in `routes/register.ts` maps every
+        non-`ApiError` to 500. This contract is ahead of the server until
+        Backend P2-056 maps the body-limit error to 413.
       content:
         application/json:
           schema:

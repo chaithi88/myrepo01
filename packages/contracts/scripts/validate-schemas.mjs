@@ -207,6 +207,8 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     'exception-owner-assign.response.json': 'AssignExceptionOwnerResponse',
     'exception-owner-assign.first-owner.response.json': 'AssignExceptionOwnerResponse',
     'assign-owner-request.valid.json': 'AssignExceptionOwnerRequest',
+    // P2-048g: a plain hold request stays valid.
+    'hold-dismissal-request.valid.json': 'HoldDismissalRequest',
   };
   const negative = {
     'exception-case.disassociation-resolves.invalid.json': 'ExceptionCase',
@@ -228,6 +230,8 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     'exception-owner-assign.no-reason.invalid.json': 'AssignExceptionOwnerResponse',
     'assign-owner-request.blank-reason.invalid.json': 'AssignExceptionOwnerRequest',
     'assign-owner-request.extra-field.invalid.json': 'AssignExceptionOwnerRequest',
+    // P2-048g (E1): client custody text on hold is rejected (422 RESTRICTION_DETAIL_FORBIDDEN).
+    'hold-dismissal-request.restriction-detail.invalid.json': 'HoldDismissalRequest',
   };
 
   for (const [file, name] of Object.entries(positive)) {
@@ -756,6 +760,121 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     console.error(`FAIL P2-048e contract: ${err.message}`);
     failed += 1;
   }
+}
+
+// P2-048g: CROSS_SCHOOL_DENIED, GET /dismissals live-session roles, 413, hold RESTRICTION_DETAIL_FORBIDDEN.
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const where = (op, status) => op?.responses?.[status]?.description ?? '';
+  const LIVE = ['school_admin', 'rcc_operator', 'classroom_staff', 'pickup_staff', 'enhanced_verifier', 'exception_operator'];
+  const CUSTODY_KEYS = ['restrictionDetail', 'custodyNarrative', 'custodyText', 'custodyDetail', 'narrative'];
+  const run = (label, fn) => {
+    try {
+      const detail = fn();
+      console.log(`PASS P2-048g ${label}${detail ? `: ${detail}` : ''}`);
+      passed += 1;
+    } catch (err) {
+      console.error(`FAIL P2-048g ${label}: ${err.message}`);
+      failed += 1;
+    }
+  };
+
+  run('CROSS_SCHOOL_DENIED', () => {
+    const P = doc.paths;
+    for (const [path, m] of [['/exceptions/{exceptionId}/owner', 'post'], ['/exceptions/{exceptionId}/eligible-owners', 'get']]) {
+      const d = where(P[path]?.[m], '403');
+      if (!d.includes('CROSS_SCHOOL_DENIED') || !d.includes('ROLE_DENIED')) throw new Error(`${m} ${path} 403 must document CROSS_SCHOOL_DENIED and ROLE_DENIED`);
+    }
+    const family = [
+      ['/exceptions', 'get'], ['/exceptions', 'post'], ['/exceptions/{exceptionId}', 'get'],
+      ['/exceptions/{exceptionId}/resolve', 'post'], ['/exceptions/{exceptionId}/resolution-proposals', 'post'],
+      ['/exceptions/{exceptionId}/secondary-review', 'get'], ['/exceptions/{exceptionId}/secondary-approvals', 'post'],
+      ['/dismissals', 'get'], ['/dismissals/{dismissalId}/hold', 'post'],
+      ['/sessions/{sessionId}/snapshot', 'get'], ['/sessions/{sessionId}/events', 'get'],
+    ];
+    for (const [path, m] of family) {
+      const op = P[path]?.[m];
+      if (!op) throw new Error(`missing ${m} ${path}`);
+      if (op.responses['403']?.$ref !== '#/components/responses/Forbidden') throw new Error(`${m} ${path} 403 must reference Forbidden`);
+      if (!where(op, '403').includes('CROSS_SCHOOL_DENIED')) throw new Error(`${m} ${path} 403 must document CROSS_SCHOOL_DENIED`);
+    }
+    const hdr = doc.components.parameters.SchoolIdHeader.description;
+    const fb = doc.components.responses.Forbidden.description;
+    if (!hdr.includes('CROSS_SCHOOL_DENIED') || !/before any role check/.test(hdr) || !/\/claims\/\*/.test(hdr)) {
+      throw new Error('SchoolIdHeader must state the global CROSS_SCHOOL_DENIED rule, its precedence and the /claims exemption');
+    }
+    if (!fb.includes('CROSS_SCHOOL_DENIED') || !fb.includes('ROLE_DENIED')) throw new Error('Forbidden response must name CROSS_SCHOOL_DENIED and ROLE_DENIED');
+    return `owner + eligible-owners + ${family.length} routes; shared SchoolIdHeader/Forbidden notes`;
+  });
+
+  run('GET /dismissals live-session roles', () => {
+    const rolesTs = resolve(root, '..', '..', 'services', 'cloud-api', 'src', 'auth', 'roles.ts');
+    if (existsSync(rolesTs)) {
+      const src = readFileSync(rolesTs, 'utf8');
+      const m = src.match(/LIVE_SESSION_READ_ROLES[^=]*=\s*\[([\s\S]*?)\]/);
+      if (!m) throw new Error('LIVE_SESSION_READ_ROLES not found in roles.ts');
+      const map = { schoolAdmin: 'school_admin', rccOperator: 'rcc_operator', classroomStaff: 'classroom_staff', pickupStaff: 'pickup_staff', enhancedVerifier: 'enhanced_verifier', exceptionOperator: 'exception_operator', deviceAdapter: 'device_adapter', guardian: 'guardian' };
+      const got = [...m[1].matchAll(/Roles\.(\w+)/g)].map((x) => map[x[1]] ?? x[1]);
+      if (JSON.stringify([...got].sort()) !== JSON.stringify([...LIVE].sort())) throw new Error(`roles.ts LIVE_SESSION_READ_ROLES drifted: ${got.join(',')}`);
+    }
+    const ops = {
+      dismissals: doc.paths['/dismissals'].get,
+      snapshot: doc.paths['/sessions/{sessionId}/snapshot'].get,
+      events: doc.paths['/sessions/{sessionId}/events'].get,
+    };
+    for (const [name, op] of Object.entries(ops)) {
+      const d = op.description;
+      if (!d.includes('LIVE_SESSION_READ_ROLES')) throw new Error(`${name} must name LIVE_SESSION_READ_ROLES`);
+      for (const r of LIVE) if (!d.includes(`\`${r}\``)) throw new Error(`${name} must list ${r}`);
+      if (!/`guardian`/.test(d) || !/`device_adapter`/.test(d) || !d.includes('ROLE_DENIED')) throw new Error(`${name} must deny guardian and device_adapter with ROLE_DENIED`);
+      const f = where(op, '403');
+      if (!f.includes('ROLE_DENIED') || !f.includes('guardian') || !f.includes('device_adapter')) throw new Error(`${name} 403 must document ROLE_DENIED for guardian/device_adapter`);
+    }
+    if (/any resolved actor/i.test(ops.dismissals.description)) throw new Error('GET /dismissals must not say "any resolved actor"');
+    if (!/P2-056/.test(ops.dismissals.description)) throw new Error('GET /dismissals must note it is ahead of the server until P2-056');
+    return LIVE.join(', ');
+  });
+
+  run('413 PayloadTooLarge', () => {
+    const r = doc.components.responses.PayloadTooLarge;
+    if (!r) throw new Error('components/responses/PayloadTooLarge missing');
+    if (!/1048576/.test(r.description) || !/1 MiB/.test(r.description)) throw new Error('must state the 1 MiB (1048576 byte) limit');
+    if (r.content['application/json'].schema.$ref !== '#/components/schemas/ErrorBody') throw new Error('body must be ErrorBody');
+    if (!/500 `INTERNAL`/.test(r.description)) throw new Error('must record server drift (500 INTERNAL today)');
+    let withBody = 0;
+    for (const [path, item] of Object.entries(doc.paths)) {
+      for (const [m, op] of Object.entries(item)) {
+        if (!op?.responses) continue;
+        const has = op.responses['413']?.$ref === '#/components/responses/PayloadTooLarge';
+        if (op.requestBody && !has) throw new Error(`${m} ${path} has a request body but no 413`);
+        if (!op.requestBody && op.responses['413']) throw new Error(`${m} ${path} has 413 without a request body`);
+        if (op.requestBody) withBody += 1;
+      }
+    }
+    if (withBody === 0) throw new Error('no operations with request bodies found');
+    return `${withBody} operations with a request body reference it`;
+  });
+
+  run('hold RESTRICTION_DETAIL_FORBIDDEN', () => {
+    const op = doc.paths['/dismissals/{dismissalId}/hold'].post;
+    const d = where(op, '422');
+    if (!d.includes('RESTRICTION_DETAIL_FORBIDDEN')) throw new Error('hold 422 must document RESTRICTION_DETAIL_FORBIDDEN');
+    for (const k of CUSTODY_KEYS) if (!d.includes(`\`${k}\``) || !op.description.includes(`\`${k}\``)) throw new Error(`hold must name trigger key ${k}`);
+    for (const c of ['RESPONSIBLE_STAFF_INVALID', 'VALIDATION']) if (!d.includes(c)) throw new Error(`hold 422 lost ${c}`);
+    const req = doc.components.schemas.HoldDismissalRequest;
+    if (req.additionalProperties !== false) throw new Error('HoldDismissalRequest must stay additionalProperties false');
+    for (const k of CUSTODY_KEYS) if (k in req.properties) throw new Error(`HoldDismissalRequest must not accept ${k}`);
+    return CUSTODY_KEYS.join(', ');
+  });
+
+  run('retain stays out', () => {
+    if (Object.keys(doc.paths).some((x) => /retain/.test(x))) throw new Error('retain route must stay absent');
+    const owner = doc.paths['/exceptions/{exceptionId}/owner']?.post;
+    if (!owner || owner.operationId !== 'assignExceptionOwner') throw new Error('owner route changed');
+    if (doc.paths['/exceptions/{exceptionId}/eligible-owners']?.get?.operationId !== 'listEligibleExceptionOwners') throw new Error('eligible-owners changed');
+    return 'no /retain path; owner and eligible-owners unchanged';
+  });
 }
 
 console.log(`---\npassed=${passed} failed=${failed}`);
