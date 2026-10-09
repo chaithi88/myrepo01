@@ -24,7 +24,7 @@ Expanded from `docs/source-package/contracts/` during M0; Parent/guardian surfac
 | `events/visit-created.payload.schema.json` | Concrete payload (M0) |
 | `commands/observation.schema.json` | Envelope/command schema |
 | `commands/signal-command.schema.json` | Envelope/command schema |
-| `openapi/openapi.yaml` | `/v1` + Parent surfaces + pickup-plan cancel (P2-029) + Exceptions/audit/memberships (P2-031a) + session close/reopen and secondary approval (P2-041) + Enhanced reserve/commit (P2-004 additive) |
+| `openapi/openapi.yaml` | `/v1` + Parent surfaces + pickup-plan cancel (P2-029) + Exceptions/audit/memberships (P2-031a) + session close/reopen and secondary approval (P2-041) + B1 proposals and secondary-review read (P2-041d) + Enhanced reserve/commit (P2-004 additive) |
 | `fixtures/events/*` | Synthetic fixtures for schema validation |
 | `scripts/validate-schemas.mjs` | Offline ajv (draft 2020-12) validation — no network |
 
@@ -73,6 +73,8 @@ Resolve is **`exception_operator` only**. `rcc_operator` may list and create cas
 See `docs/architecture/RG016_SESSION_CLOSE_AND_RESOLUTIONS.md`. RG-016 is not closed.
 
 - `POST /v1/sessions/{sessionId}/close` and `/reopen` — `school_admin` only. Delegated RCC close disabled.
-- `POST /v1/exceptions/{exceptionId}/secondary-approvals` — different current `exception_operator` or `school_admin`. Does not enable `custody_restriction` or `staff_disagreement`.
-- Resolve stays `exception_operator` only. Three C3 actions are blocked (`correct_misread_plate`, `reconcile_duplicate_visit`, `retain_missing_student`).
-- Events: `session.closed`, `session.reopened`, `exception.secondary_approved`.
+- `POST /v1/exceptions/{exceptionId}/resolution-proposals` (P2-041d) — `exception_operator` only. Stores the server-owned proposal, revision, and evidence revision.
+- `POST /v1/exceptions/{exceptionId}/secondary-approvals` — `{expectedVersion, proposalId}`; a different current `exception_operator` or `school_admin` who is not the proposer, case creator, or owner. Does not enable `custody_restriction` or `staff_disagreement`.
+- `GET /v1/exceptions/{exceptionId}/secondary-review` (P2-041d) — read-only proposal and approval state.
+- Resolve stays `exception_operator` only. Five C3 actions are blocked (`correct_misread_plate`, `reconcile_duplicate_visit`, `retain_missing_student`, `reject_invalid_delegation`, `reschedule_pickup_method`); only `disassociate_false_observation` is executable.
+- Events: `session.closed`, `session.reopened`, `exception.secondary_approved`. Exception event `sessionId` is uuid or null (P2-041d). Known gap: the outbox does not store the full envelope.

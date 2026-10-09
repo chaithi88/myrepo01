@@ -195,6 +195,12 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     // P2-041c: sessionless case returns null; reopened is a Session status.
     'exception-case.no-session.json': 'ExceptionCase',
     'session.reopened.json': 'Session',
+    // P2-041d: server-owned B1 proposal flow, as built in Backend P2-042d.
+    'resolution-proposal.response.json': 'ResolutionProposalResponse',
+    'secondary-approval.response.json': 'SecondaryApprovalResponse',
+    'secondary-approval-request.proposal-id.json': 'SecondaryApprovalRequest',
+    'secondary-review.custody-approved.json': 'SecondaryReviewState',
+    'secondary-review.no-proposal.json': 'SecondaryReviewState',
   };
   const negative = {
     'exception-case.disassociation-resolves.invalid.json': 'ExceptionCase',
@@ -203,6 +209,13 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     // P2-041c: '' for a missing session is a Backend defect, not a valid value.
     'exception-case.empty-session-id.invalid.json': 'ExceptionCase',
     'session.unknown-status.invalid.json': 'Session',
+    // P2-041d: the approver must not author the proposal or its evidence revision;
+    // the proposer must not supply a revision; forbidden resolutions stay out;
+    // the review read never authorizes resolve.
+    'secondary-approval-request.client-proposal.invalid.json': 'SecondaryApprovalRequest',
+    'resolution-proposal-request.client-revision.invalid.json': 'ResolutionProposalRequest',
+    'resolution-proposal-request.forbidden-resolution.invalid.json': 'ResolutionProposalRequest',
+    'secondary-review.authorizes-resolution.invalid.json': 'SecondaryReviewState',
   };
 
   for (const [file, name] of Object.entries(positive)) {
@@ -308,6 +321,100 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     passed += 1;
   } catch (err) {
     console.error(`FAIL P2-041c freezes: ${err.message}`);
+    failed += 1;
+  }
+}
+
+// P2-041d: nullable sessionId on exception events (payload-only fixtures; the envelope
+// still requires a non-empty sessionId, a documented known gap), and frozen B1 proposal routes.
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  for (const name of ['exception-secondary-approved', 'exception-resolved']) {
+    const validate = ajv.compile(loadJson(join(eventsDir, `${name}.payload.schema.json`)));
+    try {
+      const ok = loadJson(join(fixturesDir, `${name}.no-session.payload.json`));
+      assertNoBayFields(ok, name);
+      if (ok.sessionId !== null) throw new Error('positive fixture must use sessionId null');
+      if (!validate(ok)) throw new Error(ajv.errorsText(validate.errors));
+      const bad = loadJson(join(fixturesDir, `${name}.empty-session-id.invalid.payload.json`));
+      if (bad.sessionId !== '') throw new Error("negative fixture must use sessionId ''");
+      if (validate(bad)) throw new Error("sessionId '' accepted but must be rejected");
+      console.log(`PASS ${name} payload: sessionId null accepted, '' rejected`);
+      passed += 1;
+    } catch (err) {
+      console.error(`FAIL ${name} sessionId null/'' check: ${err.message}`);
+      failed += 1;
+    }
+  }
+
+  try {
+    const checks = [];
+    const S = doc.components.schemas;
+    const req = S.SecondaryApprovalRequest;
+    if (JSON.stringify([...req.required].sort()) !== JSON.stringify(['expectedVersion', 'proposalId'])) {
+      throw new Error('SecondaryApprovalRequest.required must be [expectedVersion, proposalId]');
+    }
+    for (const k of ['proposedResolution', 'evidenceRevision', 'proposalDigest', 'proposerUserId']) {
+      if (k in req.properties) throw new Error(`SecondaryApprovalRequest must not accept server-owned ${k}`);
+    }
+    for (const k of ['proposalId', 'proposalRevision']) {
+      if (!S.SecondaryApproval.required.includes(k)) throw new Error(`SecondaryApproval must require ${k}`);
+    }
+    for (const k of ['revision', 'evidenceRevision', 'proposalDigest', 'proposerUserId']) {
+      if (k in S.ResolutionProposalRequest.properties) throw new Error(`ResolutionProposalRequest must not accept ${k}`);
+    }
+    checks.push('approval takes {expectedVersion, proposalId}; proposal/revision server-owned');
+
+    const propose = doc.paths['/exceptions/{exceptionId}/resolution-proposals']?.post;
+    const review = doc.paths['/exceptions/{exceptionId}/secondary-review']?.get;
+    const approve = doc.paths['/exceptions/{exceptionId}/secondary-approvals']?.post;
+    const resolve = doc.paths['/exceptions/{exceptionId}/resolve']?.post;
+    if (!propose || !review || !approve || !resolve) throw new Error('missing proposal, review, approval, or resolve route');
+    if (!/exception_operator. only/.test(propose.description) || !propose.description.includes('`school_admin`, `rcc_operator`')) {
+      throw new Error('resolution-proposals must be exception_operator only');
+    }
+    if (!/exception_operator.? only/.test(resolve.summary)) throw new Error('resolve must stay exception_operator only');
+    checks.push('proposals and resolve exception_operator only; review read route present');
+
+    const where = (op, status) => op.responses?.[status]?.description ?? '';
+    const table = [
+      ['PROPOSAL_SERVER_OWNED', approve, '422'],
+      ['EVIDENCE_REVISION_SERVER_OWNED', approve, '422'],
+      ['EVIDENCE_REVISION_SERVER_OWNED', propose, '422'],
+      ['PROPOSAL_NOT_FOUND', approve, '404'],
+      ['PROPOSAL_SUPERSEDED', approve, '409'],
+      ['SELF_APPROVAL_FORBIDDEN', approve, '403'],
+      ['NO_ELIGIBLE_REVIEWER', approve, '409'],
+      ['VERSION_REQUIRED', propose, '409'],
+      ['SECONDARY_APPROVAL_STALE', resolve, '409'],
+      ['RESOLVER_IS_APPROVER', resolve, '403'],
+      ['VISIT_DISASSOCIATED', doc.paths['/batches'].post, '409'],
+      ['VISIT_DISASSOCIATED', doc.paths['/batches/{batchId}/stage'].post, '409'],
+      ['VISIT_DISASSOCIATED', doc.paths['/batches/{batchId}/authorize-exit'].post, '409'],
+      ['RECONCILIATION_INCOMPLETE', doc.paths['/sessions/{sessionId}/close'].post, '409'],
+    ];
+    for (const [code, op, status] of table) {
+      if (!where(op, status).includes(code)) throw new Error(`${op.operationId} ${status} does not document ${code}`);
+    }
+    if (where(resolve, '422').includes('VERSION_REQUIRED') || where(resolve, '409').includes('VERSION_REQUIRED')) {
+      throw new Error('resolve missing expectedVersion stays 422 VALIDATION (no VERSION_REQUIRED this wave)');
+    }
+    checks.push('error codes placed on the routes and statuses Backend returns');
+
+    const eventFiles = readdirSync(eventsDir);
+    if (eventFiles.some((f) => /proposal|assigned/.test(f))) throw new Error('no proposal or exception.assigned event schema');
+    if (Object.keys(doc.paths).some((p) => /assign|\/owner/.test(p))) throw new Error('no owner-assign route (pending decision)');
+    if (Object.keys(doc.paths).some((p) => p.endsWith('/retain'))) throw new Error('retain route must stay absent');
+    const env = loadJson(join(eventsDir, 'event-envelope.schema.json'));
+    for (const k of ['schemaVersion', 'occurredAt', 'source', 'actorId', 'correlationId', 'sessionId']) {
+      if (!env.required.includes(k)) throw new Error(`envelope schema changed: ${k} no longer required`);
+    }
+    checks.push('no proposal/assigned event, no assign route, no retain route, envelope unchanged');
+    console.log(`PASS P2-041d freezes: ${checks.join('; ')}`);
+    passed += 1;
+  } catch (err) {
+    console.error(`FAIL P2-041d freezes: ${err.message}`);
     failed += 1;
   }
 }
