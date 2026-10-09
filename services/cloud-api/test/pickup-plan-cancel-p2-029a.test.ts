@@ -12,6 +12,7 @@ import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import type { FastifyInstance } from 'fastify';
 import { authHeaders } from './helpers/authHeaders.js';
+import { outboxPayloads } from './helpers/dbNeutral.js';
 
 let db: DbClient;
 let app: FastifyInstance;
@@ -101,13 +102,9 @@ async function cancel(
 }
 
 async function outboxFor(changeRequestId: string) {
-  const rows = await db.all<{ payload_json: string; event_type: string }>(
-    `SELECT event_type, payload_json FROM outbox_event WHERE event_type = ?`,
-    ['pickup-plan-change.cancelled'],
+  return (await outboxPayloads(db, 'pickup-plan-change.cancelled')).filter(
+    (p) => p.changeRequestId === changeRequestId,
   );
-  return rows
-    .map((r) => JSON.parse(String(r.payload_json)) as Record<string, unknown>)
-    .filter((p) => p.changeRequestId === changeRequestId);
 }
 
 before(async () => {

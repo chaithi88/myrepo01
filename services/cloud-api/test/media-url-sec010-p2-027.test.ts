@@ -13,6 +13,7 @@ import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import type { FastifyInstance } from 'fastify';
 import { authHeaders } from './helpers/authHeaders.js';
+import { tableColumns, existingTables } from './helpers/dbNeutral.js';
 
 let db: DbClient;
 let app: FastifyInstance;
@@ -104,16 +105,14 @@ describe('TASK-P2-027 / SEC-010 media URL absence', () => {
   });
 
   it('student schema has no photo column and no media_object table', async () => {
-    const columns = await db.all<{ name: string }>(`PRAGMA table_info(student)`);
-    const names = columns.map((column) => column.name);
+    const names = await tableColumns(db, 'student');
     assert.ok(names.includes('display_name'));
     for (const name of names) {
       assert.equal(/photo|media|image|url/i.test(name), false, name);
     }
-    const tables = await db.all<{ name: string }>(
-      `SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('media_object', 'student_photo')`,
-    );
-    assert.deepEqual(tables, []);
+    assert.deepEqual(await existingTables(db, ['media_object', 'student_photo']), []);
+    // Guard: the neutral lookup does find a real table on this driver.
+    assert.deepEqual(await existingTables(db, ['student']), ['student']);
   });
 
   it('guardian today, plans, and staff snapshot contain no media URLs', async () => {

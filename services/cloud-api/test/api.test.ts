@@ -45,7 +45,10 @@ describe('cloud-api M1 persistence slice', () => {
   it('GET /health', async () => {
     const res = await app.inject({ method: 'GET', url: '/health' });
     assert.equal(res.statusCode, 200);
-    assert.equal(res.json().persistence, 'sqljs');
+    assert.equal(res.json().ok, true);
+    // P2-042g: health reports the driver actually opened (sqljs by default, pglite under CLOUD_DB_DRIVER=pglite); no longer hard-codes sqljs.
+    assert.equal(res.json().persistence, db.driver);
+    assert.ok(['sqljs', 'pglite', 'pg'].includes(res.json().persistence));
   });
 
   it('GET /v1/me returns membership for school scope', async () => {
