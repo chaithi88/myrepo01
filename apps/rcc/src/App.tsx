@@ -153,6 +153,7 @@ function LiveWorkspace() {
                 batch={b}
                 visits={live.visits}
                 dismissals={live.dismissals}
+                handoffBlocks={live.handoffBlocks}
                 actionPhase={live.action.phase}
                 highImpactDisabled={live.highImpactDisabled}
                 onStage={() => {

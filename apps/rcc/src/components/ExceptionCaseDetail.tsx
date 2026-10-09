@@ -13,6 +13,8 @@ import {
 } from '../lib/exceptions.js';
 import type { SecondaryReviewDto } from '../api/types.js';
 import { SecondaryApprovalPanel } from './SecondaryApprovalPanel.js';
+import { OwnerAssignPanel } from './OwnerAssignPanel.js';
+import type { OwnerChoice } from '../lib/ownerAssign.js';
 
 export function ExceptionCaseDetail(props: {
   item: ExceptionCaseView;
@@ -26,8 +28,23 @@ export function ExceptionCaseDetail(props: {
   reviewError?: string | null;
   onPropose?: (proposedResolution: string) => void;
   onApprove?: () => void;
+  ownerChoices?: readonly OwnerChoice[];
+  ownerResult?: string | null;
+  offline?: boolean;
+  onAssignOwner?: (ownerUserId: string, reason: string) => void;
 }) {
   const item = props.item;
+  const ownerPanel = (
+    <OwnerAssignPanel
+      item={item}
+      roles={props.roles}
+      choices={props.ownerChoices ?? []}
+      disabled={props.disabled}
+      offline={props.offline}
+      result={props.ownerResult ?? null}
+      onAssign={props.onAssignOwner ?? (() => undefined)}
+    />
+  );
   const approvalPanel = (
     <SecondaryApprovalPanel
       item={item}
@@ -58,6 +75,7 @@ export function ExceptionCaseDetail(props: {
         <p className="hint" data-testid="resolution-unavailable">
           {row.message}
         </p>
+        {ownerPanel}
         {approvalPanel}
         {phaseLine}
       </div>
@@ -140,6 +158,7 @@ export function ExceptionCaseDetail(props: {
           </button>
         </>
       ) : null}
+      {ownerPanel}
       {approvalPanel}
       <p className="hint" data-testid="unresolved-ack">
         {ACKNOWLEDGEMENT_COPY}

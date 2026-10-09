@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CloudApiClient, CloudApiError, defaultConfigFromEnv } from '../api/client.js';
 import { OAKRIDGE } from '../api/oakridge.js';
 import type { ActionPhase, MeResponse, SessionDto } from '../api/types.js';
@@ -16,6 +16,15 @@ import {
 import { explainTargetMissing, planMismatchedVisitResolve } from '../lib/c3Actions.js';
 import { explainSessionError, SESSION_CLOSE_ROLE } from '../lib/sessionClose.js';
 import { isRefusalNotConflict } from '../lib/serverCodes.js';
+import {
+  explainOwnerError,
+  nextOwnerAttempt,
+  ownerAttemptRetryable,
+  ownerChoicesFromMe,
+  ownerSuccessText,
+  planOwnerAssign,
+  type OwnerAttempt,
+} from '../lib/ownerAssign.js';
 import {
   explainApprovalError,
   planResolutionProposal,
@@ -65,6 +74,8 @@ export function useOpsWorkspace() {
     Record<string, { review: SecondaryReviewDto | null; error: string | null }>
   >({});
   const [sessionResult, setSessionResult] = useState<string | null>(null);
+  const [ownerResults, setOwnerResults] = useState<Record<string, string>>({});
+  const ownerAttemptRef = useRef<OwnerAttempt | null>(null);
 
   const roles = useMemo(
     () => schoolRoles(me, client.schoolId),
@@ -557,6 +568,69 @@ export function useOpsWorkspace() {
     [client, me, refresh, roles],
   );
 
+  const ownerChoices = useMemo(() => ownerChoicesFromMe(me, client.schoolId), [me, client]);
+
+  /**
+   * POST /v1/exceptions/{id}/owner. Idempotency-Key per submit attempt; a retry of the same
+   * attempt (same case + body, after a transport failure or 5xx) reuses the key so the server
+   * replays its stored 200 rather than writing twice.
+   */
+  const assignOwner = useCallback(
+    async (item: ExceptionCaseView, ownerUserId: string, reason: string) => {
+      const plan = planOwnerAssign({ roles, item, ownerUserId, reason, choices: ownerChoices, offline });
+      const note = (text: string) => setOwnerResults((prev) => ({ ...prev, [item.exceptionId]: text }));
+      if (!plan.send) {
+        note(plan.message);
+        setAction({ phase: 'failed', label: 'owner assign', detail: plan.message });
+        return;
+      }
+      const attempt = nextOwnerAttempt(ownerAttemptRef.current, item.exceptionId, plan.body);
+      ownerAttemptRef.current = attempt;
+      setAction({ phase: 'pending', label: 'owner assign', detail: 'Owner assignment pending' });
+      try {
+        const res = await client.assignExceptionOwner(item.exceptionId, plan.body, attempt.key);
+        ownerAttemptRef.current = { ...attempt, open: false };
+        const text = ownerSuccessText({
+          previousOwnerUserId: res.assignment.previousOwnerUserId,
+          newOwnerUserId: res.assignment.newOwnerUserId,
+          ownerName: res.exception.ownerName ?? null,
+          version: res.exception.version,
+        });
+        note(text);
+        if (res.audit?.auditId) {
+          const row: AuditEntry = {
+            auditId: res.audit.auditId,
+            actorId: res.audit.actorId,
+            occurredAt: res.audit.occurredAt,
+            action: res.audit.action,
+            entityType: res.audit.entityType,
+            entityId: res.audit.entityId,
+            reason: res.audit.reason ?? null,
+            outcome: res.audit.outcome === 'success' ? 'success' : 'denied',
+            beforeState: res.audit.beforeState ?? null,
+            afterState: res.audit.afterState ?? null,
+            source: 'server',
+          };
+          setAudit((prev) => (prev.some((r) => r.auditId === row.auditId) ? prev : [...prev, row]));
+        }
+        setAction({ phase: 'committed', label: 'owner assign', detail: text });
+        await refresh();
+      } catch (err) {
+        const e = err instanceof CloudApiError ? err : null;
+        if (!ownerAttemptRetryable(e)) ownerAttemptRef.current = { ...attempt, open: false };
+        const text = e
+          ? `${explainOwnerError(e.code, e.message)}${ownerAttemptRetryable(e) ? ' Retrying this same assignment reuses the same Idempotency-Key.' : ''}`
+          : err instanceof Error
+            ? err.message
+            : 'Owner assignment failed.';
+        if (e && e.isConflict && !isRefusalNotConflict(e.status, e.code)) setConflict(e.message);
+        note(text);
+        setAction({ phase: 'failed', label: 'owner assign', detail: text });
+      }
+    },
+    [client, offline, ownerChoices, refresh, roles],
+  );
+
   return {
     schoolName: OAKRIDGE.schoolName,
     schoolId: client.schoolId,
@@ -586,5 +660,8 @@ export function useOpsWorkspace() {
     sessionResult,
     closeSession,
     reopenSession,
+    ownerChoices,
+    ownerResults,
+    assignOwner,
   };
 }

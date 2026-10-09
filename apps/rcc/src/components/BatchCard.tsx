@@ -10,6 +10,7 @@ import {
 import { dismissalOutcomeView } from '../lib/dismissalOutcome.js';
 import { ActionChip } from './ActionChip.js';
 import { STUDENT_LABELS } from '../api/oakridge.js';
+import { handoffBlockText } from '../lib/handoffBlock.js';
 
 function toneClass(tone: ReturnType<typeof dismissalOutcomeView>['tone']): string {
   switch (tone) {
@@ -39,6 +40,8 @@ export function BatchCard(props: {
   onRetainDismissal: (d: DismissalDto) => void;
   onAdvanceDismissal: (d: DismissalDto, visitId: string) => void;
   onDemoStale: () => void;
+  /** dismissalId → server 409 VISIT_DISASSOCIATED handoff refusal text. */
+  handoffBlocks?: Record<string, string>;
 }) {
   const { batch } = props;
   const stageElig = batchCanStage(batch);
@@ -121,6 +124,10 @@ export function BatchCard(props: {
           const canHold = dismissalCanHold(d);
           const canRetain = dismissalCanRetain(d);
           const outcome = dismissalOutcomeView(d);
+          const visit = d.visitId ? props.visits.find((v) => v.visitId === d.visitId) : undefined;
+          const handoffBlocked = handoffBlockText(visit, props.handoffBlocks?.[d.dismissalId]);
+          // Next step is the handoff itself: do not offer it for a known-disassociated visit.
+          const handoffNext = d.state === 'ready_for_pickup';
           return (
             <div
               key={d.dismissalId}
@@ -143,10 +150,15 @@ export function BatchCard(props: {
               d.state !== 'dismissed_other_method' ? (
                 <ActionChip
                   label="Advance handoff (sim)"
-                  disabled={props.highImpactDisabled}
+                  disabled={props.highImpactDisabled || Boolean(handoffBlocked && handoffNext)}
                   onClick={() => props.onAdvanceDismissal(d, d.visitId!)}
                   title="Ack → ready → handoff → physical (same school actor for M1 demo)"
                 />
+              ) : null}
+              {handoffBlocked ? (
+                <span className="prereq" role="status" data-testid={`handoff-blocked-${d.dismissalId}`}>
+                  {handoffBlocked}
+                </span>
               ) : null}
               <ActionChip
                 label="Hold student"

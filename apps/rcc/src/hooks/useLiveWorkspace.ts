@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { buildDismissalHoldBody } from '../lib/holdBody.js';
 import { explainServerCode, isRefusalNotConflict } from '../lib/serverCodes.js';
+import { HandoffVisitDisassociatedError, handoffOrBlock } from '../lib/handoffBlock.js';
 import { CloudApiClient, CloudApiError, defaultConfigFromEnv } from '../api/client.js';
 import { OAKRIDGE } from '../api/oakridge.js';
 import type {
@@ -54,6 +55,8 @@ export function useLiveWorkspace() {
   const [me, setMe] = useState<MeResponse | null>(null);
   const [session, setSession] = useState<SessionDto | null>(null);
   const [visits, setVisits] = useState<VisitDto[]>([]);
+  /** dismissalId → visible VISIT_DISASSOCIATED handoff refusal (P2-048c). */
+  const [handoffBlocks, setHandoffBlocks] = useState<Record<string, string>>({});
   const [batches, setBatches] = useState<BatchDto[]>([]);
   const [dismissals, setDismissals] = useState<DismissalDto[]>([]);
   const [snapshotEtag, setSnapshotEtag] = useState<string | null>(null);
@@ -94,6 +97,13 @@ export function useLiveWorkspace() {
   const highImpactDisabled = stale || offline || screenState === 'denied';
 
   const applyError = useCallback((err: unknown) => {
+    if (err instanceof HandoffVisitDisassociatedError) {
+      // Visit-observation disassociation at handoff (P2-048b). Not an exception resolution and
+      // not a version conflict; no re-link workflow exists, so nothing is retried or offered.
+      setError(err.message);
+      setAction({ phase: 'failed', label: 'VISIT_DISASSOCIATED (handoff)', detail: err.message });
+      return;
+    }
     if (err instanceof CloudApiError) {
       if (err.code === 'OFFLINE' || err.status === 0) {
         setOffline(true);
@@ -578,11 +588,14 @@ export function useLiveWorkspace() {
             visitId === OAKRIDGE.visitOakEnhanced
               ? OAKRIDGE.verificationJordanEnhanced
               : undefined;
-          d = await client.handoff(d.dismissalId, {
-            expectedVersion: d.version,
-            visitId,
-            ...(verificationId ? { verificationId } : {}),
-          });
+          try {
+            d = await handoffOrBlock(client, d, visitId, verificationId);
+          } catch (err) {
+            if (err instanceof HandoffVisitDisassociatedError) {
+              setHandoffBlocks((prev) => ({ ...prev, [err.dismissalId]: err.message }));
+            }
+            throw err;
+          }
         }
         if (d.state === 'release_authorized' && d.releaseCommitId) {
           d = await client.confirmPhysicalHandoff(d.dismissalId, {
@@ -643,6 +656,7 @@ export function useLiveWorkspace() {
   }, [client, runAction]);
 
   return {
+    handoffBlocks,
     client,
     screenState,
     forced,

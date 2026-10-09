@@ -328,3 +328,30 @@ export interface AuditEventApiDto {
   beforeState?: string | null;
   afterState?: string | null;
 }
+
+/**
+ * P2-048a/b POST /v1/exceptions/{exceptionId}/owner (assignExceptionOwner).
+ * AssignExceptionOwnerRequest: additionalProperties false; actor is the signed caller.
+ */
+export interface AssignExceptionOwnerBody {
+  expectedVersion: number;
+  ownerUserId: string;
+  reason: string;
+}
+
+export interface ExceptionOwnerAssignmentDto {
+  previousOwnerUserId: string | null;
+  newOwnerUserId: string;
+  actorId: string;
+  assignedAt: string;
+  reason: string;
+  grantsRoles: false;
+  grantsReleaseAuthority: false;
+  permitsSelfSecondaryApproval: false;
+}
+
+export interface AssignExceptionOwnerResponse {
+  exception: ExceptionCaseApiDto;
+  assignment: ExceptionOwnerAssignmentDto;
+  audit: AuditEventApiDto;
+}
