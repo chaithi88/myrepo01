@@ -1,0 +1,2273 @@
+
+> @rideguard/cloud-api@0.0.1 test
+> node --import tsx --test test/*.test.ts
+
+TAP version 13
+# Subtest: cloud-api M1 persistence slice
+    # Subtest: GET /health
+    ok 1 - GET /health
+      ---
+      duration_ms: 51.742077
+      ...
+    # Subtest: GET /v1/me returns membership for school scope
+    ok 2 - GET /v1/me returns membership for school scope
+      ---
+      duration_ms: 40.674886
+      ...
+    # Subtest: cross-school denial: Oak actor cannot use Pine school header
+    ok 3 - cross-school denial: Oak actor cannot use Pine school header
+      ---
+      duration_ms: 28.762101
+      ...
+    # Subtest: happy path: session → visit → batch stage → handoff → authorize exit
+    ok 4 - happy path: session → visit → batch stage → handoff → authorize exit
+      ---
+      duration_ms: 795.068922
+      ...
+    # Subtest: duplicate Idempotency-Key replays same response
+    ok 5 - duplicate Idempotency-Key replays same response
+      ---
+      duration_ms: 58.014623
+      ...
+    # Subtest: stale expectedVersion is denied with VERSION_CONFLICT
+    ok 6 - stale expectedVersion is denied with VERSION_CONFLICT
+      ---
+      duration_ms: 75.826057
+      ...
+    # Subtest: cannot attach Pine student to Oak visit (cross-school)
+    ok 7 - cannot attach Pine student to Oak visit (cross-school)
+      ---
+      duration_ms: 74.871282
+      ...
+    # Subtest: Enhanced Security denies release without driver verification
+    ok 8 - Enhanced Security denies release without driver verification
+      ---
+      duration_ms: 469.634909
+      ...
+    # Subtest: bay fields are rejected (PRD-004)
+    ok 9 - bay fields are rejected (PRD-004)
+      ---
+      duration_ms: 28.980563
+      ...
+    # Subtest: observation duplicate device sequence returns duplicate:true
+    ok 10 - observation duplicate device sequence returns duplicate:true
+      ---
+      duration_ms: 153.227137
+      ...
+    # Subtest: list sessions is school-scoped
+    ok 11 - list sessions is school-scoped
+      ---
+      duration_ms: 30.158415
+      ...
+    1..11
+ok 1 - cloud-api M1 persistence slice
+  ---
+  duration_ms: 25147.629207
+  type: 'suite'
+  ...
+# Subtest: P2-004 success reserve→commit
+    # Subtest: pickup_staff reserves and commits; grant consumed once
+    ok 1 - pickup_staff reserves and commits; grant consumed once
+      ---
+      duration_ms: 516.491141
+      ...
+    1..1
+ok 2 - P2-004 success reserve→commit
+  ---
+  duration_ms: 22036.316875
+  type: 'suite'
+  ...
+# Subtest: P2-004 validate does not consume
+    # Subtest: validate leaves grant active when not yet committed (fresh delegation)
+    ok 1 - validate leaves grant active when not yet committed (fresh delegation)
+      ---
+      duration_ms: 115.984848
+      ...
+    1..1
+ok 3 - P2-004 validate does not consume
+  ---
+  duration_ms: 116.298539
+  type: 'suite'
+  ...
+# Subtest: P2-004 expire reservation
+    # Subtest: expired reservation cannot commit
+    ok 1 - expired reservation cannot commit
+      ---
+      duration_ms: 148.703175
+      ...
+    1..1
+ok 4 - P2-004 expire reservation
+  ---
+  duration_ms: 149.0023
+  type: 'suite'
+  ...
+# Subtest: P2-004 revoke vs commit races
+    # Subtest: revoke-before-commit denies release
+    ok 1 - revoke-before-commit denies release
+      ---
+      duration_ms: 185.147997
+      ...
+    # Subtest: commit-before-revoke returns already_committed + staff alert
+    ok 2 - commit-before-revoke returns already_committed + staff alert
+      ---
+      duration_ms: 169.887789
+      ...
+    1..2
+ok 5 - P2-004 revoke vs commit races
+  ---
+  duration_ms: 355.572693
+  type: 'suite'
+  ...
+# Subtest: P2-004 idempotent replay
+    # Subtest: same idempotency key returns one releaseCommitId
+    ok 1 - same idempotency key returns one releaseCommitId
+      ---
+      duration_ms: 263.497604
+      ...
+    1..1
+ok 6 - P2-004 idempotent replay
+  ---
+  duration_ms: 263.79753
+  type: 'suite'
+  ...
+# Subtest: P2-004 stale revision/epoch and role/school denial
+    # Subtest: stale authorization revision denied at reserve
+    ok 1 - stale authorization revision denied at reserve
+      ---
+      duration_ms: 67.653325
+      ...
+    # Subtest: stale edge epoch denied
+    ok 2 - stale edge epoch denied
+      ---
+      duration_ms: 65.705747
+      ...
+    # Subtest: classroom_staff denied reserve; guardian denied commit; wrong school denied
+    ok 3 - classroom_staff denied reserve; guardian denied commit; wrong school denied
+      ---
+      duration_ms: 84.612048
+      ...
+    # Subtest: Standard session cannot reserve (Enhanced-only)
+    ok 4 - Standard session cannot reserve (Enhanced-only)
+      ---
+      duration_ms: 39.450315
+      ...
+    1..4
+ok 7 - P2-004 stale revision/epoch and role/school denial
+  ---
+  duration_ms: 257.931536
+  type: 'suite'
+  ...
+# Subtest: P2-042d (sqljs)
+    # Subtest: B1 separation (obs a)
+        # Subtest: proposal is stored with its proposer; only exception_operator may propose
+        ok 1 - proposal is stored with its proposer; only exception_operator may propose
+          ---
+          duration_ms: 131.084951
+          ...
+        # Subtest: approver cannot author or edit the proposal (proposedResolution/proposerUserId/proposalDigest rejected)
+        ok 2 - approver cannot author or edit the proposal (proposedResolution/proposerUserId/proposalDigest rejected)
+          ---
+          duration_ms: 20.608924
+          ...
+        # Subtest: approver = proposer → 403 SELF_APPROVAL_FORBIDDEN
+        ok 3 - approver = proposer → 403 SELF_APPROVAL_FORBIDDEN
+          ---
+          duration_ms: 31.094599
+          ...
+        # Subtest: approver = case creator → 403 SELF_APPROVAL_FORBIDDEN
+        ok 4 - approver = case creator → 403 SELF_APPROVAL_FORBIDDEN
+          ---
+          duration_ms: 14.062221
+          ...
+        # Subtest: approver = case owner → 403 SELF_APPROVAL_FORBIDDEN
+        ok 5 - approver = case owner → 403 SELF_APPROVAL_FORBIDDEN
+          ---
+          duration_ms: 14.919001
+          ...
+        # Subtest: independent reviewer approves; resolver = approver is rejected at resolve; an independent resolver passes the gate
+        ok 6 - independent reviewer approves; resolver = approver is rejected at resolve; an independent resolver passes the gate
+          ---
+          duration_ms: 43.969729
+          ...
+        # Subtest: if the approver later becomes the case owner, the approval no longer counts at resolve
+        ok 7 - if the approver later becomes the case owner, the approval no longer counts at resolve
+          ---
+          duration_ms: 20.677158
+          ...
+        1..7
+    ok 1 - B1 separation (obs a)
+      ---
+      duration_ms: 277.656768
+      type: 'suite'
+      ...
+    # Subtest: B1 server-owned evidence revision (obs b)
+        # Subtest: client-supplied evidenceRevision is rejected on proposal and on approval
+        ok 1 - client-supplied evidenceRevision is rejected on proposal and on approval
+          ---
+          duration_ms: 70.667284
+          ...
+        # Subtest: a changed proposal increments the server revision; the prior approval is stale at resolve and cannot be re-used
+        ok 2 - a changed proposal increments the server revision; the prior approval is stale at resolve and cannot be re-used
+          ---
+          duration_ms: 51.260364
+          ...
+        # Subtest: a tampered stored proposal (resolution edited in place) fails the digest check
+        ok 3 - a tampered stored proposal (resolution edited in place) fails the digest check
+          ---
+          duration_ms: 4.660248
+          ...
+        1..3
+    ok 2 - B1 server-owned evidence revision (obs b)
+      ---
+      duration_ms: 126.95836
+      type: 'suite'
+      ...
+    # Subtest: self-approval with no other eligible reviewer returns 403 SELF_APPROVAL_FORBIDDEN, not 409
+    ok 3 - self-approval with no other eligible reviewer returns 403 SELF_APPROVAL_FORBIDDEN, not 409
+      ---
+      duration_ms: 42.368601
+      ...
+    # Subtest: A2 close/reopen roll back on a forced failure (obs f)
+        # Subtest: setup
+        ok 1 - setup
+          ---
+          duration_ms: 20.823623
+          ...
+        # Subtest: close: failing outbox write (after session, report, audit writes) rolls everything back
+        ok 2 - close: failing outbox write (after session, report, audit writes) rolls everything back
+          ---
+          duration_ms: 27.822987
+          ...
+        # Subtest: close: failing audit write rolls back the session update
+        ok 3 - close: failing audit write rolls back the session update
+          ---
+          duration_ms: 5.176393
+          ...
+        # Subtest: close: post-write integrity failure (exception state changed) returns 500 and rolls back, including the change
+        ok 4 - close: post-write integrity failure (exception state changed) returns 500 and rolls back, including the change
+          ---
+          duration_ms: 13.902678
+          ...
+        # Subtest: close succeeds once nothing is forced
+        ok 5 - close succeeds once nothing is forced
+          ---
+          duration_ms: 24.196939
+          ...
+        # Subtest: reopen: failing audit write rolls back
+        ok 6 - reopen: failing audit write rolls back
+          ---
+          duration_ms: 16.54071
+          ...
+        # Subtest: reopen: post-write integrity failure (closure report rewritten) returns 500 and rolls back the rewrite
+        ok 7 - reopen: post-write integrity failure (closure report rewritten) returns 500 and rolls back the rewrite
+          ---
+          duration_ms: 21.792016
+          ...
+        1..7
+    ok 4 - A2 close/reopen roll back on a forced failure (obs f)
+      ---
+      duration_ms: 131.020909
+      type: 'suite'
+      ...
+    # Subtest: disassociated visit excluded from batching and release (obs e)
+        # Subtest: a disassociated queued visit without vehicle/family is rejected from a new batch
+        ok 1 - a disassociated queued visit without vehicle/family is rejected from a new batch
+          ---
+          duration_ms: 35.728344
+          ...
+        # Subtest: control: an ordinary queued visit with vehicle and family is still batchable
+        ok 2 - control: an ordinary queued visit with vehicle and family is still batchable
+          ---
+          duration_ms: 15.085394
+          ...
+        # Subtest: release path: a batch already holding such a visit cannot be staged or exit-authorized; no signal command
+        ok 3 - release path: a batch already holding such a visit cannot be staged or exit-authorized; no signal command
+          ---
+          duration_ms: 15.010907
+          ...
+        1..3
+    ok 5 - disassociated visit excluded from batching and release (obs e)
+      ---
+      duration_ms: 66.167594
+      type: 'suite'
+      ...
+    # Subtest: GET /v1/exceptions/{id}/secondary-review shows proposal, revision, approvals, and invalidation after a change
+    ok 6 - GET /v1/exceptions/{id}/secondary-review shows proposal, revision, approvals, and invalidation after a change
+      ---
+      duration_ms: 53.352017
+      ...
+    # Subtest: VERSION_REQUIRED (409) when expectedVersion is omitted on close, reopen, and secondary approvals
+    ok 7 - VERSION_REQUIRED (409) when expectedVersion is omitted on close, reopen, and secondary approvals
+      ---
+      duration_ms: 44.404661
+      ...
+    # Subtest: A2 reconciliation is computed at close; a client-typed reconciliationReportId cannot bypass it (item 7)
+        # Subtest: unreconciled visit blocks close regardless of the client id; nothing changes
+        ok 1 - unreconciled visit blocks close regardless of the client id; nothing changes
+          ---
+          duration_ms: 53.912697
+          ...
+        # Subtest: an open batch blocks close regardless of the client id
+        ok 2 - an open batch blocks close regardless of the client id
+          ---
+          duration_ms: 26.054414
+          ...
+        1..2
+    ok 8 - A2 reconciliation is computed at close; a client-typed reconciliationReportId cannot bypass it (item 7)
+      ---
+      duration_ms: 80.308355
+      type: 'suite'
+      ...
+    1..8
+ok 8 - P2-042d (sqljs)
+  ---
+  duration_ms: 2396.119497
+  type: 'suite'
+  ...
+# Subtest: P2-042d (pglite)
+    # Subtest: B1 separation (obs a)
+        # Subtest: proposal is stored with its proposer; only exception_operator may propose
+        ok 1 - proposal is stored with its proposer; only exception_operator may propose
+          ---
+          duration_ms: 204.985658
+          ...
+        # Subtest: approver cannot author or edit the proposal (proposedResolution/proposerUserId/proposalDigest rejected)
+        ok 2 - approver cannot author or edit the proposal (proposedResolution/proposerUserId/proposalDigest rejected)
+          ---
+          duration_ms: 13.238805
+          ...
+        # Subtest: approver = proposer → 403 SELF_APPROVAL_FORBIDDEN
+        ok 3 - approver = proposer → 403 SELF_APPROVAL_FORBIDDEN
+          ---
+          duration_ms: 15.303014
+          ...
+        # Subtest: approver = case creator → 403 SELF_APPROVAL_FORBIDDEN
+        ok 4 - approver = case creator → 403 SELF_APPROVAL_FORBIDDEN
+          ---
+          duration_ms: 9.265146
+          ...
+        # Subtest: approver = case owner → 403 SELF_APPROVAL_FORBIDDEN
+        ok 5 - approver = case owner → 403 SELF_APPROVAL_FORBIDDEN
+          ---
+          duration_ms: 8.806089
+          ...
+        # Subtest: independent reviewer approves; resolver = approver is rejected at resolve; an independent resolver passes the gate
+        ok 6 - independent reviewer approves; resolver = approver is rejected at resolve; an independent resolver passes the gate
+          ---
+          duration_ms: 66.220046
+          ...
+        # Subtest: if the approver later becomes the case owner, the approval no longer counts at resolve
+        ok 7 - if the approver later becomes the case owner, the approval no longer counts at resolve
+          ---
+          duration_ms: 18.370265
+          ...
+        1..7
+    ok 1 - B1 separation (obs a)
+      ---
+      duration_ms: 337.107707
+      type: 'suite'
+      ...
+    # Subtest: B1 server-owned evidence revision (obs b)
+        # Subtest: client-supplied evidenceRevision is rejected on proposal and on approval
+        ok 1 - client-supplied evidenceRevision is rejected on proposal and on approval
+          ---
+          duration_ms: 188.069007
+          ...
+        # Subtest: a changed proposal increments the server revision; the prior approval is stale at resolve and cannot be re-used
+        ok 2 - a changed proposal increments the server revision; the prior approval is stale at resolve and cannot be re-used
+          ---
+          duration_ms: 313.021301
+          ...
+        # Subtest: a tampered stored proposal (resolution edited in place) fails the digest check
+        ok 3 - a tampered stored proposal (resolution edited in place) fails the digest check
+          ---
+          duration_ms: 18.016725
+          ...
+        1..3
+    ok 2 - B1 server-owned evidence revision (obs b)
+      ---
+      duration_ms: 519.406724
+      type: 'suite'
+      ...
+    # Subtest: self-approval with no other eligible reviewer returns 403 SELF_APPROVAL_FORBIDDEN, not 409
+    ok 3 - self-approval with no other eligible reviewer returns 403 SELF_APPROVAL_FORBIDDEN, not 409
+      ---
+      duration_ms: 146.170333
+      ...
+    # Subtest: A2 close/reopen roll back on a forced failure (obs f)
+        # Subtest: setup
+        ok 1 - setup
+          ---
+          duration_ms: 117.140374
+          ...
+        # Subtest: close: failing outbox write (after session, report, audit writes) rolls everything back
+        ok 2 - close: failing outbox write (after session, report, audit writes) rolls everything back
+          ---
+          duration_ms: 268.266369
+          ...
+        # Subtest: close: failing audit write rolls back the session update
+        ok 3 - close: failing audit write rolls back the session update
+          ---
+          duration_ms: 106.358604
+          ...
+        # Subtest: close: post-write integrity failure (exception state changed) returns 500 and rolls back, including the change
+        ok 4 - close: post-write integrity failure (exception state changed) returns 500 and rolls back, including the change
+          ---
+          duration_ms: 132.159017
+          ...
+        # Subtest: close succeeds once nothing is forced
+        ok 5 - close succeeds once nothing is forced
+          ---
+          duration_ms: 206.764063
+          ...
+        # Subtest: reopen: failing audit write rolls back
+        ok 6 - reopen: failing audit write rolls back
+          ---
+          duration_ms: 117.111164
+          ...
+        # Subtest: reopen: post-write integrity failure (closure report rewritten) returns 500 and rolls back the rewrite
+        ok 7 - reopen: post-write integrity failure (closure report rewritten) returns 500 and rolls back the rewrite
+          ---
+          duration_ms: 241.709294
+          ...
+        1..7
+    ok 4 - A2 close/reopen roll back on a forced failure (obs f)
+      ---
+      duration_ms: 1190.376251
+      type: 'suite'
+      ...
+    # Subtest: disassociated visit excluded from batching and release (obs e)
+        # Subtest: a disassociated queued visit without vehicle/family is rejected from a new batch
+        ok 1 - a disassociated queued visit without vehicle/family is rejected from a new batch
+          ---
+          duration_ms: 152.593703
+          ...
+        # Subtest: control: an ordinary queued visit with vehicle and family is still batchable
+        ok 2 - control: an ordinary queued visit with vehicle and family is still batchable
+          ---
+          duration_ms: 73.775352
+          ...
+        # Subtest: release path: a batch already holding such a visit cannot be staged or exit-authorized; no signal command
+        ok 3 - release path: a batch already holding such a visit cannot be staged or exit-authorized; no signal command
+          ---
+          duration_ms: 74.407254
+          ...
+        1..3
+    ok 5 - disassociated visit excluded from batching and release (obs e)
+      ---
+      duration_ms: 301.261647
+      type: 'suite'
+      ...
+    # Subtest: GET /v1/exceptions/{id}/secondary-review shows proposal, revision, approvals, and invalidation after a change
+    ok 6 - GET /v1/exceptions/{id}/secondary-review shows proposal, revision, approvals, and invalidation after a change
+      ---
+      duration_ms: 279.402981
+      ...
+    # Subtest: VERSION_REQUIRED (409) when expectedVersion is omitted on close, reopen, and secondary approvals
+    ok 7 - VERSION_REQUIRED (409) when expectedVersion is omitted on close, reopen, and secondary approvals
+      ---
+      duration_ms: 202.232112
+      ...
+    # Subtest: A2 reconciliation is computed at close; a client-typed reconciliationReportId cannot bypass it (item 7)
+        # Subtest: unreconciled visit blocks close regardless of the client id; nothing changes
+        ok 1 - unreconciled visit blocks close regardless of the client id; nothing changes
+          ---
+          duration_ms: 161.344709
+          ...
+        # Subtest: an open batch blocks close regardless of the client id
+        ok 2 - an open batch blocks close regardless of the client id
+          ---
+          duration_ms: 69.193313
+          ...
+        1..2
+    ok 8 - A2 reconciliation is computed at close; a client-typed reconciliationReportId cannot bypass it (item 7)
+      ---
+      duration_ms: 231.182886
+      type: 'suite'
+      ...
+    # Subtest: migration 0014 is additive on Postgres
+        # Subtest: no drops, rewrites, or NOT NULL columns added to existing tables; IF NOT EXISTS everywhere
+        ok 1 - no drops, rewrites, or NOT NULL columns added to existing tables; IF NOT EXISTS everywhere
+          ---
+          duration_ms: 1.028687
+          ...
+        # Subtest: applies twice onto a pre-0014 database without touching existing rows
+        ok 2 - applies twice onto a pre-0014 database without touching existing rows
+          ---
+          duration_ms: 99.039879
+          ...
+        1..2
+    ok 9 - migration 0014 is additive on Postgres
+      ---
+      duration_ms: 100.278219
+      type: 'suite'
+      ...
+    1..9
+ok 9 - P2-042d (pglite)
+  ---
+  duration_ms: 24762.569069
+  type: 'suite'
+  ...
+# Subtest: P2-010 / SEC-014 claim resolve + mint/renew
+    # Subtest: resolves synth-claim-jordan as eligible with presentation null; no PII in claim
+    ok 1 - resolves synth-claim-jordan as eligible with presentation null; no PII in claim
+      ---
+      duration_ms: 263.966322
+      ...
+    # Subtest: approve-access reveals minimized childLabel only
+    ok 2 - approve-access reveals minimized childLabel only
+      ---
+      duration_ms: 251.31566
+      ...
+    # Subtest: mints presentation (mockMint:false); renew invalidates prior; validate old fails
+    ok 3 - mints presentation (mockMint:false); renew invalidates prior; validate old fails
+      ---
+      duration_ms: 988.361666
+      ...
+    # Subtest: mint without approve-access → 403 ACCESS_NOT_APPROVED
+    ok 4 - mint without approve-access → 403 ACCESS_NOT_APPROVED
+      ---
+      duration_ms: 42.352796
+      ...
+    # Subtest: unknown claim → invalid
+    ok 5 - unknown claim → invalid
+      ---
+      duration_ms: 17.463824
+      ...
+    # Subtest: revoked grant cannot mint
+    ok 6 - revoked grant cannot mint
+      ---
+      duration_ms: 48.943493
+      ...
+    # Subtest: consumed grant cannot mint
+    ok 7 - consumed grant cannot mint
+      ---
+      duration_ms: 89.1903
+      ...
+    # Subtest: staff validate requires auth; public claim resolve does not
+    ok 8 - staff validate requires auth; public claim resolve does not
+      ---
+      duration_ms: 35.907507
+      ...
+    # Subtest: P2-021e: before window_start → wrong-window; mint presentation null
+    ok 9 - P2-021e: before window_start → wrong-window; mint presentation null
+      ---
+      duration_ms: 157.137449
+      ...
+    # Subtest: P2-021e: past window_end → expired (lazy-expire), not wrong-window
+    ok 10 - P2-021e: past window_end → expired (lazy-expire), not wrong-window
+      ---
+      duration_ms: 117.610053
+      ...
+    1..10
+ok 10 - P2-010 / SEC-014 claim resolve + mint/renew
+  ---
+  duration_ms: 21899.436017
+  type: 'suite'
+  ...
+# Subtest: P2-012 claims rate-limit
+    # Subtest: burst resolve → 429 RATE_LIMITED with Retry-After; recovers after window
+    ok 1 - burst resolve → 429 RATE_LIMITED with Retry-After; recovers after window
+      ---
+      duration_ms: 267.667712
+      ...
+    # Subtest: per-IP limit trips independently of claim key
+    ok 2 - per-IP limit trips independently of claim key
+      ---
+      duration_ms: 51.151168
+      ...
+    1..2
+ok 11 - P2-012 claims rate-limit
+  ---
+  duration_ms: 22125.337725
+  type: 'suite'
+  ...
+# Subtest: P2-012 possession-before-mint
+    # Subtest: approve then mint succeeds; renew after approve+mint succeeds
+    ok 1 - approve then mint succeeds; renew after approve+mint succeeds
+      ---
+      duration_ms: 352.163822
+      ...
+    1..1
+ok 12 - P2-012 possession-before-mint
+  ---
+  duration_ms: 352.430143
+  type: 'suite'
+  ...
+# Subtest: TASK-P2-030a classroom assignment
+    # Subtest: GET /v1/me publishes only the actor school assignments (Oak teacher → room-101)
+    ok 1 - GET /v1/me publishes only the actor school assignments (Oak teacher → room-101)
+      ---
+      duration_ms: 255.817129
+      ...
+    # Subtest: classroom staff dismissal list and snapshot stay on the one assigned room
+    ok 2 - classroom staff dismissal list and snapshot stay on the one assigned room
+      ---
+      duration_ms: 721.492887
+      ...
+    # Subtest: switch and reconnect do not union rooms
+    ok 3 - switch and reconnect do not union rooms
+      ---
+      duration_ms: 760.096803
+      ...
+    # Subtest: unauthorized classroom and cross-school fail closed
+    ok 4 - unauthorized classroom and cross-school fail closed
+      ---
+      duration_ms: 294.059816
+      ...
+    # Subtest: broader role still receives school dismissals, each with classroomId
+    ok 5 - broader role still receives school dismissals, each with classroomId
+      ---
+      duration_ms: 232.749482
+      ...
+    1..5
+ok 13 - TASK-P2-030a classroom assignment
+  ---
+  duration_ms: 23525.126774
+  type: 'suite'
+  ...
+# Subtest: P2-048b (sqljs)
+    # Subtest: 1. VISIT_DISASSOCIATED at handoff / reserve-release / commit-consumption
+        # Subtest: handoff of a disassociated visit → 409 VISIT_DISASSOCIATED; dismissal, visit, audit, outbox, idempotency, signals unchanged
+        ok 1 - handoff of a disassociated visit → 409 VISIT_DISASSOCIATED; dismissal, visit, audit, outbox, idempotency, signals unchanged
+          ---
+          duration_ms: 132.92493
+          ...
+        # Subtest: handoff guard runs inside the write transaction (disassociation recorded between fail-fast check and write → still 409, nothing written)
+        ok 2 - handoff guard runs inside the write transaction (disassociation recorded between fail-fast check and write → still 409, nothing written)
+          ---
+          duration_ms: 23.277929
+          ...
+        # Subtest: reserve-release for a disassociated visit → 409 VISIT_DISASSOCIATED; no reservation, grant unchanged
+        ok 3 - reserve-release for a disassociated visit → 409 VISIT_DISASSOCIATED; no reservation, grant unchanged
+          ---
+          duration_ms: 39.771544
+          ...
+        # Subtest: reserve OK → disassociate → commit → 409 VISIT_DISASSOCIATED; reservation lock and grant untouched; retry with same key still 409
+        ok 4 - reserve OK → disassociate → commit → 409 VISIT_DISASSOCIATED; reservation lock and grant untouched; retry with same key still 409
+          ---
+          duration_ms: 40.8655
+          ...
+        # Subtest: commit check runs inside the commit transaction (spy: disassociation read and the consume UPDATE share one tx)
+        ok 5 - commit check runs inside the commit transaction (spy: disassociation read and the consume UPDATE share one tx)
+          ---
+          duration_ms: 21.393433
+          ...
+        # Subtest: normal (non-disassociated) visit still flows: reserve → commit, and handoff → confirm-physical-handoff
+        ok 6 - normal (non-disassociated) visit still flows: reserve → commit, and handoff → confirm-physical-handoff
+          ---
+          duration_ms: 60.529149
+          ...
+        # Subtest: a queued visit with no vehicle/family and no disassociation record is not misclassified at handoff
+        ok 7 - a queued visit with no vehicle/family and no disassociation record is not misclassified at handoff
+          ---
+          duration_ms: 55.32789
+          ...
+        # Subtest: scope: confirm-physical-handoff is not in the P2-048a list and is unchanged (open question 6, no behavior added)
+        ok 8 - scope: confirm-physical-handoff is not in the P2-048a list and is unchanged (open question 6, no behavior added)
+          ---
+          duration_ms: 29.783234
+          ...
+        # Subtest: no re-link workflow: a disassociated visit cannot be re-resolved, and stays blocked at handoff and reserve
+        ok 9 - no re-link workflow: a disassociated visit cannot be re-resolved, and stays blocked at handoff and reserve
+          ---
+          duration_ms: 18.188324
+          ...
+        1..9
+    ok 1 - 1. VISIT_DISASSOCIATED at handoff / reserve-release / commit-consumption
+      ---
+      duration_ms: 423.769793
+      type: 'suite'
+      ...
+    # Subtest: 2. POST /v1/exceptions/{id}/owner (assignExceptionOwner)
+        # Subtest: school_admin assigns a first owner, then exception_operator reassigns: version bump, audit, event; response and event match the P2-048a schemas
+        ok 1 - school_admin assigns a first owner, then exception_operator reassigns: version bump, audit, event; response and event match the P2-048a schemas
+          ---
+          duration_ms: 184.660745
+          ...
+        # Subtest: a case with no session emits sessionId null (never '') and validates
+        ok 2 - a case with no session emits sessionId null (never '') and validates
+          ---
+          duration_ms: 26.742205
+          ...
+        # Subtest: rcc_operator, pickup_staff, guardian → 403 ROLE_DENIED; other-school caller → 404; nothing written
+        ok 3 - rcc_operator, pickup_staff, guardian → 403 ROLE_DENIED; other-school caller → 404; nothing written
+          ---
+          duration_ms: 45.019322
+          ...
+        # Subtest: ineligible owners → 422 OWNER_NOT_ELIGIBLE: other-school staff, inactive membership, guardian-only, unknown user; nothing written
+        ok 4 - ineligible owners → 422 OWNER_NOT_ELIGIBLE: other-school staff, inactive membership, guardian-only, unknown user; nothing written
+          ---
+          duration_ms: 56.641246
+          ...
+        # Subtest: versions, reason, malformed fields: VERSION_REQUIRED, STALE_VERSION, REASON_REQUIRED, VALIDATION; nothing written
+        ok 5 - versions, reason, malformed fields: VERSION_REQUIRED, STALE_VERSION, REASON_REQUIRED, VALIDATION; nothing written
+          ---
+          duration_ms: 110.457078
+          ...
+        # Subtest: Idempotency-Key: required; replay returns the same response without a second write; different body → 409 IDEMPOTENCY_CONFLICT
+        ok 6 - Idempotency-Key: required; replay returns the same response without a second write; different body → 409 IDEMPOTENCY_CONFLICT
+          ---
+          duration_ms: 62.47261
+          ...
+        # Subtest: a forced failure inside the assignment transaction rolls back owner, version, audit, and outbox
+        ok 7 - a forced failure inside the assignment transaction rolls back owner, version, audit, and outbox
+          ---
+          duration_ms: 55.916424
+          ...
+        # Subtest: owner/approver separation holds after reassignment: new owner cannot approve (SELF_APPROVAL_FORBIDDEN)
+        ok 8 - owner/approver separation holds after reassignment: new owner cannot approve (SELF_APPROVAL_FORBIDDEN)
+          ---
+          duration_ms: 57.181028
+          ...
+        # Subtest: an approval stops counting at resolve when its approver becomes the owner; RESOLVER_IS_APPROVER intact; approvals are not invalidated by assignment
+        ok 9 - an approval stops counting at resolve when its approver becomes the owner; RESOLVER_IS_APPROVER intact; approvals are not invalidated by assignment
+          ---
+          duration_ms: 140.446204
+          ...
+        # Subtest: A2: an unowned unresolved case blocks close; assigning an owner through this route satisfies the owner check
+        ok 10 - A2: an unowned unresolved case blocks close; assigning an owner through this route satisfies the owner check
+          ---
+          duration_ms: 62.313429
+          ...
+        # Subtest: ownership grants no roles: the new owner (classroom_staff) still cannot resolve, propose, or approve
+        ok 11 - ownership grants no roles: the new owner (classroom_staff) still cannot resolve, propose, or approve
+          ---
+          duration_ms: 110.573394
+          ...
+        1..11
+    ok 2 - 2. POST /v1/exceptions/{id}/owner (assignExceptionOwner)
+      ---
+      duration_ms: 913.91868
+      type: 'suite'
+      ...
+    1..2
+ok 14 - P2-048b (sqljs)
+  ---
+  duration_ms: 2174.334179
+  type: 'suite'
+  ...
+# Subtest: P2-048b (pglite)
+    # Subtest: 1. VISIT_DISASSOCIATED at handoff / reserve-release / commit-consumption
+        # Subtest: handoff of a disassociated visit → 409 VISIT_DISASSOCIATED; dismissal, visit, audit, outbox, idempotency, signals unchanged
+        ok 1 - handoff of a disassociated visit → 409 VISIT_DISASSOCIATED; dismissal, visit, audit, outbox, idempotency, signals unchanged
+          ---
+          duration_ms: 371.407618
+          ...
+        # Subtest: handoff guard runs inside the write transaction (disassociation recorded between fail-fast check and write → still 409, nothing written)
+        ok 2 - handoff guard runs inside the write transaction (disassociation recorded between fail-fast check and write → still 409, nothing written)
+          ---
+          duration_ms: 264.169176
+          ...
+        # Subtest: reserve-release for a disassociated visit → 409 VISIT_DISASSOCIATED; no reservation, grant unchanged
+        ok 3 - reserve-release for a disassociated visit → 409 VISIT_DISASSOCIATED; no reservation, grant unchanged
+          ---
+          duration_ms: 242.14095
+          ...
+        # Subtest: reserve OK → disassociate → commit → 409 VISIT_DISASSOCIATED; reservation lock and grant untouched; retry with same key still 409
+        ok 4 - reserve OK → disassociate → commit → 409 VISIT_DISASSOCIATED; reservation lock and grant untouched; retry with same key still 409
+          ---
+          duration_ms: 376.731077
+          ...
+        # Subtest: commit check runs inside the commit transaction (spy: disassociation read and the consume UPDATE share one tx)
+        ok 5 - commit check runs inside the commit transaction (spy: disassociation read and the consume UPDATE share one tx)
+          ---
+          duration_ms: 194.297353
+          ...
+        # Subtest: normal (non-disassociated) visit still flows: reserve → commit, and handoff → confirm-physical-handoff
+        ok 6 - normal (non-disassociated) visit still flows: reserve → commit, and handoff → confirm-physical-handoff
+          ---
+          duration_ms: 427.929931
+          ...
+        # Subtest: a queued visit with no vehicle/family and no disassociation record is not misclassified at handoff
+        ok 7 - a queued visit with no vehicle/family and no disassociation record is not misclassified at handoff
+          ---
+          duration_ms: 159.08337
+          ...
+        # Subtest: scope: confirm-physical-handoff is not in the P2-048a list and is unchanged (open question 6, no behavior added)
+        ok 8 - scope: confirm-physical-handoff is not in the P2-048a list and is unchanged (open question 6, no behavior added)
+          ---
+          duration_ms: 276.276592
+          ...
+        # Subtest: no re-link workflow: a disassociated visit cannot be re-resolved, and stays blocked at handoff and reserve
+        ok 9 - no re-link workflow: a disassociated visit cannot be re-resolved, and stays blocked at handoff and reserve
+          ---
+          duration_ms: 226.219689
+          ...
+        1..9
+    ok 1 - 1. VISIT_DISASSOCIATED at handoff / reserve-release / commit-consumption
+      ---
+      duration_ms: 2539.574082
+      type: 'suite'
+      ...
+    # Subtest: 2. POST /v1/exceptions/{id}/owner (assignExceptionOwner)
+        # Subtest: school_admin assigns a first owner, then exception_operator reassigns: version bump, audit, event; response and event match the P2-048a schemas
+        ok 1 - school_admin assigns a first owner, then exception_operator reassigns: version bump, audit, event; response and event match the P2-048a schemas
+          ---
+          duration_ms: 352.840832
+          ...
+        # Subtest: a case with no session emits sessionId null (never '') and validates
+        ok 2 - a case with no session emits sessionId null (never '') and validates
+          ---
+          duration_ms: 149.083358
+          ...
+        # Subtest: rcc_operator, pickup_staff, guardian → 403 ROLE_DENIED; other-school caller → 404; nothing written
+        ok 3 - rcc_operator, pickup_staff, guardian → 403 ROLE_DENIED; other-school caller → 404; nothing written
+          ---
+          duration_ms: 226.548887
+          ...
+        # Subtest: ineligible owners → 422 OWNER_NOT_ELIGIBLE: other-school staff, inactive membership, guardian-only, unknown user; nothing written
+        ok 4 - ineligible owners → 422 OWNER_NOT_ELIGIBLE: other-school staff, inactive membership, guardian-only, unknown user; nothing written
+          ---
+          duration_ms: 397.01081
+          ...
+        # Subtest: versions, reason, malformed fields: VERSION_REQUIRED, STALE_VERSION, REASON_REQUIRED, VALIDATION; nothing written
+        ok 5 - versions, reason, malformed fields: VERSION_REQUIRED, STALE_VERSION, REASON_REQUIRED, VALIDATION; nothing written
+          ---
+          duration_ms: 437.511501
+          ...
+        # Subtest: Idempotency-Key: required; replay returns the same response without a second write; different body → 409 IDEMPOTENCY_CONFLICT
+        ok 6 - Idempotency-Key: required; replay returns the same response without a second write; different body → 409 IDEMPOTENCY_CONFLICT
+          ---
+          duration_ms: 447.633728
+          ...
+        # Subtest: a forced failure inside the assignment transaction rolls back owner, version, audit, and outbox
+        ok 7 - a forced failure inside the assignment transaction rolls back owner, version, audit, and outbox
+          ---
+          duration_ms: 334.108607
+          ...
+        # Subtest: owner/approver separation holds after reassignment: new owner cannot approve (SELF_APPROVAL_FORBIDDEN)
+        ok 8 - owner/approver separation holds after reassignment: new owner cannot approve (SELF_APPROVAL_FORBIDDEN)
+          ---
+          duration_ms: 416.655349
+          ...
+        # Subtest: an approval stops counting at resolve when its approver becomes the owner; RESOLVER_IS_APPROVER intact; approvals are not invalidated by assignment
+        ok 9 - an approval stops counting at resolve when its approver becomes the owner; RESOLVER_IS_APPROVER intact; approvals are not invalidated by assignment
+          ---
+          duration_ms: 1173.518484
+          ...
+        # Subtest: A2: an unowned unresolved case blocks close; assigning an owner through this route satisfies the owner check
+        ok 10 - A2: an unowned unresolved case blocks close; assigning an owner through this route satisfies the owner check
+          ---
+          duration_ms: 261.171792
+          ...
+        # Subtest: ownership grants no roles: the new owner (classroom_staff) still cannot resolve, propose, or approve
+        ok 11 - ownership grants no roles: the new owner (classroom_staff) still cannot resolve, propose, or approve
+          ---
+          duration_ms: 244.913
+          ...
+        1..11
+    ok 2 - 2. POST /v1/exceptions/{id}/owner (assignExceptionOwner)
+      ---
+      duration_ms: 4442.439386
+      type: 'suite'
+      ...
+    1..2
+ok 15 - P2-048b (pglite)
+  ---
+  duration_ms: 27228.764127
+  type: 'suite'
+  ...
+# Subtest: P2-015 Enhanced seed post-consume / pre-physical readiness
+    # Subtest: seed has Jordan ready_for_pickup on Enhanced visit with authz + verification
+    ok 1 - seed has Jordan ready_for_pickup on Enhanced visit with authz + verification
+      ---
+      duration_ms: 96.868525
+      ...
+    # Subtest: reserve→commit then handoff → confirm-physical reaches handed_over
+    ok 2 - reserve→commit then handoff → confirm-physical reaches handed_over
+      ---
+      duration_ms: 169.138483
+      ...
+    1..2
+ok 16 - P2-015 Enhanced seed post-consume / pre-physical readiness
+  ---
+  duration_ms: 12695.946859
+  type: 'suite'
+  ...
+# Subtest: P2-042b emitted event payloads match P2-041 contracts (sqljs)
+    # Subtest: contract schemas exist for all three P2-041 event types and fixtures validate
+    ok 1 - contract schemas exist for all three P2-041 event types and fixtures validate
+      ---
+      duration_ms: 18.460991
+      ...
+    # Subtest: session.closed via POST /v1/sessions/{id}/close (school_admin)
+    ok 2 - session.closed via POST /v1/sessions/{id}/close (school_admin)
+      ---
+      duration_ms: 349.041849
+      ...
+    # Subtest: session.reopened via POST /v1/sessions/{id}/reopen (school_admin)
+    ok 3 - session.reopened via POST /v1/sessions/{id}/reopen (school_admin)
+      ---
+      duration_ms: 83.610952
+      ...
+    # Subtest: exception.secondary_approved via POST /v1/exceptions/{id}/secondary-approvals (distinct reviewer)
+    ok 4 - exception.secondary_approved via POST /v1/exceptions/{id}/secondary-approvals (distinct reviewer)
+      ---
+      duration_ms: 132.379425
+      ...
+    # Subtest: session-less exception: sessionId is null (never '') in GET detail/list, approval event, and outbox row
+    ok 5 - session-less exception: sessionId is null (never '') in GET detail/list, approval event, and outbox row
+      ---
+      duration_ms: 203.50527
+      ...
+    # Subtest: validator is strict: a drifted payload (extra, missing, wrong const) is rejected
+    ok 6 - validator is strict: a drifted payload (extra, missing, wrong const) is rejected
+      ---
+      duration_ms: 7.079553
+      ...
+    1..6
+ok 17 - P2-042b emitted event payloads match P2-041 contracts (sqljs)
+  ---
+  duration_ms: 1544.39414
+  type: 'suite'
+  ...
+# Subtest: P2-042b emitted event payloads match P2-041 contracts (pglite)
+    # Subtest: contract schemas exist for all three P2-041 event types and fixtures validate
+    ok 1 - contract schemas exist for all three P2-041 event types and fixtures validate
+      ---
+      duration_ms: 3.176536
+      ...
+    # Subtest: session.closed via POST /v1/sessions/{id}/close (school_admin)
+    ok 2 - session.closed via POST /v1/sessions/{id}/close (school_admin)
+      ---
+      duration_ms: 122.386393
+      ...
+    # Subtest: session.reopened via POST /v1/sessions/{id}/reopen (school_admin)
+    ok 3 - session.reopened via POST /v1/sessions/{id}/reopen (school_admin)
+      ---
+      duration_ms: 49.489684
+      ...
+    # Subtest: exception.secondary_approved via POST /v1/exceptions/{id}/secondary-approvals (distinct reviewer)
+    ok 4 - exception.secondary_approved via POST /v1/exceptions/{id}/secondary-approvals (distinct reviewer)
+      ---
+      duration_ms: 77.859712
+      ...
+    # Subtest: session-less exception: sessionId is null (never '') in GET detail/list, approval event, and outbox row
+    ok 5 - session-less exception: sessionId is null (never '') in GET detail/list, approval event, and outbox row
+      ---
+      duration_ms: 85.246482
+      ...
+    # Subtest: validator is strict: a drifted payload (extra, missing, wrong const) is rejected
+    ok 6 - validator is strict: a drifted payload (extra, missing, wrong const) is rejected
+      ---
+      duration_ms: 2.242596
+      ...
+    1..6
+ok 18 - P2-042b emitted event payloads match P2-041 contracts (pglite)
+  ---
+  duration_ms: 10145.196371
+  type: 'suite'
+  ...
+# Subtest: P2-031b exceptions API
+    # Subtest: leaves Oak RCC seed as rcc_operator + pickup_staff
+    ok 1 - leaves Oak RCC seed as rcc_operator + pickup_staff
+      ---
+      duration_ms: 235.440456
+      ...
+    # Subtest: denies guardian, classroom, pickup, and verifier; allows the three read roles
+    ok 2 - denies guardian, classroom, pickup, and verifier; allows the three read roles
+      ---
+      duration_ms: 58.384977
+      ...
+    # Subtest: rcc creates but cannot resolve; school_admin cannot resolve; exception_operator can
+    ok 3 - rcc creates but cannot resolve; school_admin cannot resolve; exception_operator can
+      ---
+      duration_ms: 94.207944
+      ...
+    # Subtest: rejects forbidden resolutions, bay, signal writes, and client restrictionDetail
+    ok 4 - rejects forbidden resolutions, bay, signal writes, and client restrictionDetail
+      ---
+      duration_ms: 64.847923
+      ...
+    # Subtest: P2-041: naming a reviewer is not approval and does not enable the B1 types
+    ok 5 - P2-041: naming a reviewer is not approval and does not enable the B1 types
+      ---
+      duration_ms: 152.026965
+      ...
+    # Subtest: masks restrictionDetail from rcc_operator and hides other-school ids
+    ok 6 - masks restrictionDetail from rcc_operator and hides other-school ids
+      ---
+      duration_ms: 95.531127
+      ...
+    # Subtest: school_admin adds a role without wiping others; other roles cannot write memberships
+    ok 7 - school_admin adds a role without wiping others; other roles cannot write memberships
+      ---
+      duration_ms: 68.021875
+      ...
+    # Subtest: lists audits for staff only and rejects name queries
+    ok 8 - lists audits for staff only and rejects name queries
+      ---
+      duration_ms: 23.166232
+      ...
+    1..8
+ok 19 - P2-031b exceptions API
+  ---
+  duration_ms: 10649.505803
+  type: 'suite'
+  ...
+# Subtest: P2-036 RG-016 membership grant and resolve
+    # Subtest: keeps Oak RCC as rcc_operator + pickup_staff with no exception_operator
+    ok 1 - keeps Oak RCC as rcc_operator + pickup_staff with no exception_operator
+      ---
+      duration_ms: 24.996488
+      ...
+    # Subtest: seeds pickup_staff with membership.version, then grants exception_operator only via school_admin
+    ok 2 - seeds pickup_staff with membership.version, then grants exception_operator only via school_admin
+      ---
+      duration_ms: 150.12223
+      ...
+    # Subtest: lets only the granted exception_operator resolve, hides other schools, and does not write signal or bay state
+    ok 3 - lets only the granted exception_operator resolve, hides other schools, and does not write signal or bay state
+      ---
+      duration_ms: 153.191685
+      ...
+    1..3
+ok 20 - P2-036 RG-016 membership grant and resolve
+  ---
+  duration_ms: 11711.379288
+  type: 'suite'
+  ...
+# Subtest: P2-002 guardian relationships
+    # Subtest: Avery lists linked Quinn children only (active)
+    ok 1 - Avery lists linked Quinn children only (active)
+      ---
+      duration_ms: 65.863371
+      ...
+    # Subtest: Casey lists only Jordan (restricted) — not Riley until approved
+    ok 2 - Casey lists only Jordan (restricted) — not Riley until approved
+      ---
+      duration_ms: 25.03535
+      ...
+    # Subtest: classroom_staff denied on guardian relationships
+    ok 3 - classroom_staff denied on guardian relationships
+      ---
+      duration_ms: 17.972509
+      ...
+    1..3
+ok 21 - P2-002 guardian relationships
+  ---
+  duration_ms: 9869.578527
+  type: 'suite'
+  ...
+# Subtest: P2-002 invitations
+    # Subtest: seed pending invitation visible to school_admin and Casey
+    ok 1 - seed pending invitation visible to school_admin and Casey
+      ---
+      duration_ms: 74.57932
+      ...
+    # Subtest: guardian cannot create or approve invitations
+    ok 2 - guardian cannot create or approve invitations
+      ---
+      duration_ms: 51.55935
+      ...
+    # Subtest: rcc can list pending but cannot approve
+    ok 3 - rcc can list pending but cannot approve
+      ---
+      duration_ms: 31.791272
+      ...
+    # Subtest: school_admin creates invitation and can deny a separate one
+    ok 4 - school_admin creates invitation and can deny a separate one
+      ---
+      duration_ms: 83.556596
+      ...
+    # Subtest: Casey Today shows Riley as pending-school-approval before approve
+    ok 5 - Casey Today shows Riley as pending-school-approval before approve
+      ---
+      duration_ms: 79.579588
+      ...
+    # Subtest: school_admin approves Casey→Riley; relationship appears
+    ok 6 - school_admin approves Casey→Riley; relationship appears
+      ---
+      duration_ms: 65.214937
+      ...
+    1..6
+ok 22 - P2-002 invitations
+  ---
+  duration_ms: 387.282996
+  type: 'suite'
+  ...
+# Subtest: P2-002 parent today (family-scoped)
+    # Subtest: Avery Today shows Quinn children with broad status; not Carol/Alice queue
+    ok 1 - Avery Today shows Quinn children with broad status; not Carol/Alice queue
+      ---
+      duration_ms: 60.322819
+      ...
+    # Subtest: Casey Today shows Riley active after school approval
+    ok 2 - Casey Today shows Riley active after school approval
+      ---
+      duration_ms: 62.414567
+      ...
+    # Subtest: cross-family: Pine guardian cannot read Oak Today / relationships
+    ok 3 - cross-family: Pine guardian cannot read Oak Today / relationships
+      ---
+      duration_ms: 34.467343
+      ...
+    # Subtest: wrong role denied on Today
+    ok 4 - wrong role denied on Today
+      ---
+      duration_ms: 8.335703
+      ...
+    1..4
+ok 23 - P2-002 parent today (family-scoped)
+  ---
+  duration_ms: 166.138664
+  type: 'suite'
+  ...
+# Subtest: SEC-012 relationship isolation
+    # Subtest: cross-family: Avery relationships exclude Alice/Bob/Carol
+    ok 1 - cross-family: Avery relationships exclude Alice/Bob/Carol
+      ---
+      duration_ms: 28.54813
+      ...
+    # Subtest: sibling over-scope: Casey linked to Jordan only — not Riley until approved
+    ok 2 - sibling over-scope: Casey linked to Jordan only — not Riley until approved
+      ---
+      duration_ms: 31.09237
+      ...
+    # Subtest: wrong guardian: Avery cannot list Casey invitations
+    ok 3 - wrong guardian: Avery cannot list Casey invitations
+      ---
+      duration_ms: 14.854722
+      ...
+    # Subtest: cross-school: Pine guardian denied on Oak relationships/Today
+    ok 4 - cross-school: Pine guardian denied on Oak relationships/Today
+      ---
+      duration_ms: 25.692887
+      ...
+    # Subtest: cross-family mutation: Avery cannot create delegation for unlinked Alice
+    ok 5 - cross-family mutation: Avery cannot create delegation for unlinked Alice
+      ---
+      duration_ms: 30.653042
+      ...
+    # Subtest: sibling over-scope mutation: Casey cannot create delegation for pending Riley
+    ok 6 - sibling over-scope mutation: Casey cannot create delegation for pending Riley
+      ---
+      duration_ms: 4.9366
+      ...
+    1..6
+ok 24 - SEC-012 relationship isolation
+  ---
+  duration_ms: 9716.79428
+  type: 'suite'
+  ...
+# Subtest: SEC-013 invitation / linking abuse
+    # Subtest: self-link without school review → LINK_REVIEW_REQUIRED
+    ok 1 - self-link without school review → LINK_REVIEW_REQUIRED
+      ---
+      duration_ms: 10.384791
+      ...
+    # Subtest: guardian cannot create/approve invitations (no self-approve via role)
+    ok 2 - guardian cannot create/approve invitations (no self-approve via role)
+      ---
+      duration_ms: 10.295795
+      ...
+    # Subtest: dual-role self-approve forbidden at service gate
+    ok 3 - dual-role self-approve forbidden at service gate
+      ---
+      duration_ms: 18.084021
+      ...
+    # Subtest: accept invite does not grant guardianship until school approve
+    ok 4 - accept invite does not grant guardianship until school approve
+      ---
+      duration_ms: 64.160365
+      ...
+    # Subtest: reuse accept token → INVITATION_TOKEN_CONSUMED
+    ok 5 - reuse accept token → INVITATION_TOKEN_CONSUMED
+      ---
+      duration_ms: 8.716679
+      ...
+    # Subtest: school_admin create returns opaque acceptToken; raw hash only in DB
+    ok 6 - school_admin create returns opaque acceptToken; raw hash only in DB
+      ---
+      duration_ms: 30.536709
+      ...
+    # Subtest: cross-school accept of Oak token from Pine scope denied
+    ok 7 - cross-school accept of Oak token from Pine scope denied
+      ---
+      duration_ms: 49.953182
+      ...
+    # Subtest: cross-tenant invite accept denied
+    ok 8 - cross-tenant invite accept denied
+      ---
+      duration_ms: 30.896068
+      ...
+    # Subtest: expired invitation cannot be accepted or approved
+    ok 9 - expired invitation cannot be accepted or approved
+      ---
+      duration_ms: 61.190478
+      ...
+    1..9
+ok 25 - SEC-013 invitation / linking abuse
+  ---
+  duration_ms: 288.482721
+  type: 'suite'
+  ...
+# Subtest: TASK-W1-017 live freshness (snapshot fields + SSE)
+    # Subtest: GET snapshot includes freshness contract fields
+    ok 1 - GET snapshot includes freshness contract fields
+      ---
+      duration_ms: 145.495033
+      ...
+    # Subtest: SSE: open → hello + initial snapshot → ping heartbeat, then close
+    ok 2 - SSE: open → hello + initial snapshot → ping heartbeat, then close
+      ---
+      duration_ms: 439.926355
+      ...
+    # Subtest: SSE: emits another snapshot when etag changes after mutation
+    ok 3 - SSE: emits another snapshot when etag changes after mutation
+      ---
+      duration_ms: 845.992049
+      ...
+    # Subtest: SSE denies cross-school session
+    ok 4 - SSE denies cross-school session
+      ---
+      duration_ms: 56.751079
+      ...
+    1..4
+ok 26 - TASK-W1-017 live freshness (snapshot fields + SSE)
+  ---
+  duration_ms: 9394.445264
+  type: 'suite'
+  ...
+# Subtest: TASK-P2-027 / SEC-010 media URL absence
+    # Subtest: route table has no photo/media/object fetch paths
+    ok 1 - route table has no photo/media/object fetch paths
+      ---
+      duration_ms: 14.104036
+      ...
+    # Subtest: student schema has no photo column and no media_object table
+    ok 2 - student schema has no photo column and no media_object table
+      ---
+      duration_ms: 50.821338
+      ...
+    # Subtest: guardian today, plans, and staff snapshot contain no media URLs
+    ok 3 - guardian today, plans, and staff snapshot contain no media URLs
+      ---
+      duration_ms: 214.88933
+      ...
+    # Subtest: fetchable evidencePointer is rejected and not stored
+    ok 4 - fetchable evidencePointer is rejected and not stored
+      ---
+      duration_ms: 100.805398
+      ...
+    # Subtest: opaque sim:// evidencePointer is still accepted and not echoed
+    ok 5 - opaque sim:// evidencePointer is still accepted and not echoed
+      ---
+      duration_ms: 87.472321
+      ...
+    1..5
+ok 27 - TASK-P2-027 / SEC-010 media URL absence
+  ---
+  duration_ms: 5791.027005
+  type: 'suite'
+  ...
+# Subtest: W1-006 observation ingest + Enhanced verification (SIMULATED)
+    # Subtest: Edge-shaped LPR observation matches seeded plate → persisted + visit detected
+    ok 1 - Edge-shaped LPR observation matches seeded plate → persisted + visit detected
+      ---
+      duration_ms: 109.077156
+      ...
+    # Subtest: RFID credential match creates/links visit (not driver authorization)
+    ok 2 - RFID credential match creates/links visit (not driver authorization)
+      ---
+      duration_ms: 62.629646
+      ...
+    # Subtest: duplicate deviceId+deviceSequence returns duplicate:true same receipt
+    ok 3 - duplicate deviceId+deviceSequence returns duplicate:true same receipt
+      ---
+      duration_ms: 69.10503
+      ...
+    # Subtest: cross-school denial on observation ingest
+    ok 4 - cross-school denial on observation ingest
+      ---
+      duration_ms: 42.860964
+      ...
+    # Subtest: replays Edge duplicate-reads fixture through batch ingest (SIMULATED)
+    ok 5 - replays Edge duplicate-reads fixture through batch ingest (SIMULATED)
+      ---
+      duration_ms: 116.755909
+      ...
+    # Subtest: identification-conflict fixture: mismatch flagged, never auto-authorizes release
+    ok 6 - identification-conflict fixture: mismatch flagged, never auto-authorizes release
+      ---
+      duration_ms: 58.820132
+      ...
+    # Subtest: Enhanced verification write enables handoff; Standard rejects verification write
+    ok 7 - Enhanced verification write enables handoff; Standard rejects verification write
+      ---
+      duration_ms: 237.129092
+      ...
+    # Subtest: sessionId required when neither body nor X-Session-Id present
+    ok 8 - sessionId required when neither body nor X-Session-Id present
+      ---
+      duration_ms: 7.911988
+      ...
+    1..8
+ok 28 - W1-006 observation ingest + Enhanced verification (SIMULATED)
+  ---
+  duration_ms: 7593.447752
+  type: 'suite'
+  ...
+# Subtest: P2-039 postgres cancel column and staff backfill
+    # Subtest: schema.sql and migration 0012 add response_status without dropping rows
+    ok 1 - schema.sql and migration 0012 add response_status without dropping rows
+      ---
+      duration_ms: 31.115486
+      ...
+    # Subtest: backfill inserts the missing pickup_staff user only, and is idempotent
+    ok 2 - backfill inserts the missing pickup_staff user only, and is idempotent
+      ---
+      duration_ms: 28.956573
+      ...
+    1..2
+ok 29 - P2-039 postgres cancel column and staff backfill
+  ---
+  duration_ms: 6080.879039
+  type: 'suite'
+  ...
+# Subtest: P2-042 isActiveInterval compares instants
+    # Subtest: treats pg Date objects and ISO strings the same way
+    ok 1 - treats pg Date objects and ISO strings the same way
+      ---
+      duration_ms: 1.036204
+      ...
+    1..1
+ok 30 - P2-042 isActiveInterval compares instants
+  ---
+  duration_ms: 6020.359057
+  type: 'suite'
+  ...
+# Subtest: P2-042 guardian cancel on Postgres (PGlite)
+    # Subtest: relationship effective_from comes back as a Date, like node-postgres
+    ok 1 - relationship effective_from comes back as a Date, like node-postgres
+      ---
+      duration_ms: 2.108152
+      ...
+    # Subtest: guardian cancels own pending request (was 403 RELATIONSHIP_REQUIRED); others still cannot
+    ok 2 - guardian cancels own pending request (was 403 RELATIONSHIP_REQUIRED); others still cannot
+      ---
+      duration_ms: 99.301956
+      ...
+    1..2
+ok 31 - P2-042 guardian cancel on Postgres (PGlite)
+  ---
+  duration_ms: 101.751451
+  type: 'suite'
+  ...
+# Subtest: P2-042 migration 0013 is additive on Postgres
+    # Subtest: has no drops, rewrites, or NOT NULL columns added to existing tables
+    ok 1 - has no drops, rewrites, or NOT NULL columns added to existing tables
+      ---
+      duration_ms: 1.826571
+      ...
+    # Subtest: applies twice onto a pre-0013 database without touching existing rows
+    ok 2 - applies twice onto a pre-0013 database without touching existing rows
+      ---
+      duration_ms: 100.922564
+      ...
+    1..2
+ok 32 - P2-042 migration 0013 is additive on Postgres
+  ---
+  duration_ms: 103.221211
+  type: 'suite'
+  ...
+# Subtest: P2-020a parentStatus mapping
+    # Subtest: maps domain states to Parent chips
+    ok 1 - maps domain states to Parent chips
+      ---
+      duration_ms: 0.85153
+      ...
+    1..1
+ok 33 - P2-020a parentStatus mapping
+  ---
+  duration_ms: 6705.073353
+  type: 'suite'
+  ...
+# Subtest: P2-020a pickup-plan read gates
+    # Subtest: Avery reads Jordan plan for seed school date
+    ok 1 - Avery reads Jordan plan for seed school date
+      ---
+      duration_ms: 27.238886
+      ...
+    # Subtest: list is relationship-gated — Avery does not see Alice
+    ok 2 - list is relationship-gated — Avery does not see Alice
+      ---
+      duration_ms: 7.404471
+      ...
+    # Subtest: cross-school header denies Avery on Pine
+    ok 3 - cross-school header denies Avery on Pine
+      ---
+      duration_ms: 12.906531
+      ...
+    # Subtest: unrelated student denied
+    ok 4 - unrelated student denied
+      ---
+      duration_ms: 11.445314
+      ...
+    1..4
+ok 34 - P2-020a pickup-plan read gates
+  ---
+  duration_ms: 59.435424
+  type: 'suite'
+  ...
+# Subtest: P2-020a pickup-plan change-request
+    # Subtest: demo-safe car→walker within cutoff applies immediately
+    ok 1 - demo-safe car→walker within cutoff applies immediately
+      ---
+      duration_ms: 58.606149
+      ...
+    # Subtest: bus method forces school review (no silent apply)
+    ok 2 - bus method forces school review (no silent apply)
+      ---
+      duration_ms: 26.081351
+      ...
+    # Subtest: past cutoff → pending_school_review even for walker
+    ok 3 - past cutoff → pending_school_review even for walker
+      ---
+      duration_ms: 29.787826
+      ...
+    # Subtest: Casey without request_plan_change is denied
+    ok 4 - Casey without request_plan_change is denied
+      ---
+      duration_ms: 14.879961
+      ...
+    # Subtest: school admin can approve pending review
+    ok 5 - school admin can approve pending review
+      ---
+      duration_ms: 120.71358
+      ...
+    1..5
+ok 35 - P2-020a pickup-plan change-request
+  ---
+  duration_ms: 251.021781
+  type: 'suite'
+  ...
+# Subtest: P2-020a delegation create/list/revoke + claim mint
+    # Subtest: Avery creates delegation with claimToken + parentStatus completed
+    ok 1 - Avery creates delegation with claimToken + parentStatus completed
+      ---
+      duration_ms: 38.935249
+      ...
+    # Subtest: list includes seed Jordan grant with parentStatus
+    ok 2 - list includes seed Jordan grant with parentStatus
+      ---
+      duration_ms: 14.870598
+      ...
+    # Subtest: revoke sets revoked + parentStatus revoked; claim fail-closed
+    ok 3 - revoke sets revoked + parentStatus revoked; claim fail-closed
+      ---
+      duration_ms: 65.388492
+      ...
+    1..3
+ok 36 - P2-020a delegation create/list/revoke + claim mint
+  ---
+  duration_ms: 120.004266
+  type: 'suite'
+  ...
+# Subtest: P2-020a expired fail-closed (lazy expire)
+    # Subtest: past window_end → expired on claim + reserve/commit
+    ok 1 - past window_end → expired on claim + reserve/commit
+      ---
+      duration_ms: 70.175641
+      ...
+    1..1
+ok 37 - P2-020a expired fail-closed (lazy expire)
+  ---
+  duration_ms: 70.411514
+  type: 'suite'
+  ...
+# Subtest: P2-020a integrated path smoke (seed Avery→Jordan)
+    # Subtest: Parent today + seed claim eligible + staff validate seed QR
+    ok 1 - Parent today + seed claim eligible + staff validate seed QR
+      ---
+      duration_ms: 112.017537
+      ...
+    1..1
+ok 38 - P2-020a integrated path smoke (seed Avery→Jordan)
+  ---
+  duration_ms: 112.24092
+  type: 'suite'
+  ...
+# Subtest: P2-042g sql-prep SELECT alias rewrite (driver-independent unit)
+    # Subtest: rewrites: SELECT m.roles_json AS roles_json FROM membership m
+    ok 1 - rewrites: SELECT m.roles_json AS roles_json FROM membership m
+      ---
+      duration_ms: 1.347971
+      ...
+    # Subtest: rewrites: SELECT id, permissions AS permissions_json FROM r
+    ok 2 - rewrites: SELECT id, permissions AS permissions_json FROM r
+      ---
+      duration_ms: 0.274864
+      ...
+    # Subtest: rewrites: SELECT tenant_id, roles_json, version FROM membership
+    ok 3 - rewrites: SELECT tenant_id, roles_json, version FROM membership
+      ---
+      duration_ms: 4.30011
+      ...
+    # Subtest: rewrites: SELECT r.permissions_json, r.note FROM r
+    ok 4 - rewrites: SELECT r.permissions_json, r.note FROM r
+      ---
+      duration_ms: 0.220865
+      ...
+    # Subtest: rewrites: SELECT m.roles_json AS r FROM membership m
+    ok 5 - rewrites: SELECT m.roles_json AS r FROM membership m
+      ---
+      duration_ms: 0.086145
+      ...
+    # Subtest: non-SELECT still maps to the PG column names
+    ok 6 - non-SELECT still maps to the PG column names
+      ---
+      duration_ms: 0.223257
+      ...
+    1..6
+ok 39 - P2-042g sql-prep SELECT alias rewrite (driver-independent unit)
+  ---
+  duration_ms: 7.443151
+  type: 'suite'
+  ...
+# Subtest: P2-042g PG-path regressions [sqljs]
+    # Subtest: GET /health reports this driver
+    ok 1 - GET /health reports this driver
+      ---
+      duration_ms: 23.323324
+      ...
+    # Subtest: hold with named staff, then school_admin close with that held student, succeeds (no 500)
+    ok 2 - hold with named staff, then school_admin close with that held student, succeeds (no 500)
+      ---
+      duration_ms: 91.224766
+      ...
+    # Subtest: CSV import validate + commit creates an active student (no 500)
+    ok 3 - CSV import validate + commit creates an active student (no 500)
+      ---
+      duration_ms: 45.717259
+      ...
+    1..3
+ok 40 - P2-042g PG-path regressions [sqljs]
+  ---
+  duration_ms: 656.752384
+  type: 'suite'
+  ...
+# Subtest: P2-042g PG-path regressions [pglite]
+    # Subtest: GET /health reports this driver
+    ok 1 - GET /health reports this driver
+      ---
+      duration_ms: 14.875859
+      ...
+    # Subtest: hold with named staff, then school_admin close with that held student, succeeds (no 500)
+    ok 2 - hold with named staff, then school_admin close with that held student, succeeds (no 500)
+      ---
+      duration_ms: 139.393378
+      ...
+    # Subtest: CSV import validate + commit creates an active student (no 500)
+    ok 3 - CSV import validate + commit creates an active student (no 500)
+      ---
+      duration_ms: 115.029213
+      ...
+    1..3
+ok 41 - P2-042g PG-path regressions [pglite]
+  ---
+  duration_ms: 6083.041424
+  type: 'suite'
+  ...
+# Subtest: W1-022 PGlite store
+    # Subtest: health reports pglite driver
+    ok 1 - health reports pglite driver
+      ---
+      duration_ms: 32.498817
+      ...
+    # Subtest: seed: GET /v1/me returns Oak membership roles
+    ok 2 - seed: GET /v1/me returns Oak membership roles
+      ---
+      duration_ms: 17.166046
+      ...
+    # Subtest: school scope: cross-school denied
+    ok 3 - school scope: cross-school denied
+      ---
+      duration_ms: 12.227972
+      ...
+    # Subtest: version conflict on stale expectedVersion
+    ok 4 - version conflict on stale expectedVersion
+      ---
+      duration_ms: 55.512559
+      ...
+    # Subtest: INV-01: UNIQUE (session_id, student_id) on student_dismissal
+    ok 5 - INV-01: UNIQUE (session_id, student_id) on student_dismissal
+      ---
+      duration_ms: 31.449712
+      ...
+    # Subtest: single-process parallel awaits on one PGlite connection
+    ok 6 - single-process parallel awaits on one PGlite connection
+      ---
+      duration_ms: 33.652539
+      ...
+    1..6
+ok 42 - W1-022 PGlite store
+  ---
+  duration_ms: 5766.516311
+  type: 'suite'
+  ...
+# Subtest: P2-029a cancel pending change request
+    # Subtest: guardian cancels own pending request; live plan unchanged; event emitted
+    ok 1 - guardian cancels own pending request; live plan unchanged; event emitted
+      ---
+      duration_ms: 150.166608
+      ...
+    # Subtest: school_admin cancels a pending request; rcc can read cancelled but not cancel
+    ok 2 - school_admin cancels a pending request; rcc can read cancelled but not cancel
+      ---
+      duration_ms: 118.38027
+      ...
+    # Subtest: allows cancel after cutoff and does not change the live plan
+    ok 3 - allows cancel after cutoff and does not change the live plan
+      ---
+      duration_ms: 55.55364
+      ...
+    1..3
+ok 43 - P2-029a cancel pending change request
+  ---
+  duration_ms: 5034.189534
+  type: 'suite'
+  ...
+# Subtest: P2-029a scope denials
+    # Subtest: denies missing permission, other guardian, missing relationship, and cross-school
+    ok 1 - denies missing permission, other guardian, missing relationship, and cross-school
+      ---
+      duration_ms: 75.966113
+      ...
+    # Subtest: rejects bay fields
+    ok 2 - rejects bay fields
+      ---
+      duration_ms: 40.549103
+      ...
+    1..2
+ok 44 - P2-029a scope denials
+  ---
+  duration_ms: 116.959219
+  type: 'suite'
+  ...
+# Subtest: P2-029a terminal and concurrency
+    # Subtest: 409 ALREADY_DECIDED for applied, approved, rejected, and cancelled
+    ok 1 - 409 ALREADY_DECIDED for applied, approved, rejected, and cancelled
+      ---
+      duration_ms: 338.999892
+      ...
+    # Subtest: 409 STALE_VERSION while still pending; missing expectedVersion is 422
+    ok 2 - 409 STALE_VERSION while still pending; missing expectedVersion is 422
+      ---
+      duration_ms: 104.068734
+      ...
+    # Subtest: decide wins then cancel does not revert; cancel wins then decide does not apply
+    ok 3 - decide wins then cancel does not revert; cancel wins then decide does not apply
+      ---
+      duration_ms: 278.125748
+      ...
+    1..3
+ok 45 - P2-029a terminal and concurrency
+  ---
+  duration_ms: 722.359577
+  type: 'suite'
+  ...
+# Subtest: TASK-W1-012 RCC API gaps (hold/retain, list batches, snapshot)
+    # Subtest: GET /v1/batches?sessionId= lists school-scoped batches
+    ok 1 - GET /v1/batches?sessionId= lists school-scoped batches
+      ---
+      duration_ms: 228.544107
+      ...
+    # Subtest: POST dismissal hold → held; stale version 409; idempotent replay
+    ok 2 - POST dismissal hold → held; stale version 409; idempotent replay
+      ---
+      duration_ms: 254.923053
+      ...
+    # Subtest: POST dismissal retain → dismissed_other_method; wrong-school staff denied
+    ok 3 - POST dismissal retain → dismissed_other_method; wrong-school staff denied
+      ---
+      duration_ms: 163.968874
+      ...
+    # Subtest: POST batch hold → held; cross-school denial on foreign batch
+    ok 4 - POST batch hold → held; cross-school denial on foreign batch
+      ---
+      duration_ms: 157.541254
+      ...
+    # Subtest: GET session snapshot is poll-friendly with etag / 304
+    ok 5 - GET session snapshot is poll-friendly with etag / 304
+      ---
+      duration_ms: 231.252504
+      ...
+    1..5
+ok 46 - TASK-W1-012 RCC API gaps (hold/retain, list batches, snapshot)
+  ---
+  duration_ms: 6342.267444
+  type: 'suite'
+  ...
+# Subtest: TASK-W1-023 / SEC-001 role gates
+    # Subtest: seed roles: admin / verifier / classroom / rcc+pickup distinct
+    ok 1 - seed roles: admin / verifier / classroom / rcc+pickup distinct
+      ---
+      duration_ms: 105.249093
+      ...
+    # Subtest: classroom_staff denied session create (403 ROLE_DENIED)
+    ok 2 - classroom_staff denied session create (403 ROLE_DENIED)
+      ---
+      duration_ms: 42.807219
+      ...
+    # Subtest: classroom_staff denied visit create / batch lock
+    ok 3 - classroom_staff denied visit create / batch lock
+      ---
+      duration_ms: 192.289757
+      ...
+    # Subtest: classroom_staff denied handoff and confirm-physical-handoff
+    ok 4 - classroom_staff denied handoff and confirm-physical-handoff
+      ---
+      duration_ms: 247.773507
+      ...
+    # Subtest: classroom_staff and rcc_operator denied Enhanced verification write
+    ok 5 - classroom_staff and rcc_operator denied Enhanced verification write
+      ---
+      duration_ms: 49.490761
+      ...
+    # Subtest: school_admin can create/start/close; classroom cannot close
+    ok 6 - school_admin can create/start/close; classroom cannot close
+      ---
+      duration_ms: 52.813751
+      ...
+    # Subtest: classroom can ack/ready; RCC cannot ack staging
+    ok 7 - classroom can ack/ready; RCC cannot ack staging
+      ---
+      duration_ms: 233.186864
+      ...
+    # Subtest: cross-school denial still fires before/alongside role checks
+    ok 8 - cross-school denial still fires before/alongside role checks
+      ---
+      duration_ms: 3.942633
+      ...
+    # Subtest: classroom denied dismissal hold/retain
+    ok 9 - classroom denied dismissal hold/retain
+      ---
+      duration_ms: 112.497466
+      ...
+    1..9
+ok 47 - TASK-W1-023 / SEC-001 role gates
+  ---
+  duration_ms: 6783.393529
+  type: 'suite'
+  ...
+# Subtest: P2-042 A2 session close and reopen
+    # Subtest: rejects close for every missing requirement, in server-evaluated order
+    ok 1 - rejects close for every missing requirement, in server-evaluated order
+      ---
+      duration_ms: 388.96887
+      ...
+    # Subtest: denies rcc_operator, exception_operator, and pickup_staff close; version rules
+    ok 2 - denies rcc_operator, exception_operator, and pickup_staff close; version rules
+      ---
+      duration_ms: 62.83483
+      ...
+    # Subtest: closes with an immutable report; acknowledgement does not clear a hold, resolve, or collect
+    ok 3 - closes with an immutable report; acknowledgement does not clear a hold, resolve, or collect
+      ---
+      duration_ms: 85.796366
+      ...
+    # Subtest: reopen is school_admin only, separately audited, and changes nothing else
+    ok 4 - reopen is school_admin only, separately audited, and changes nothing else
+      ---
+      duration_ms: 87.483875
+      ...
+    # Subtest: a second close appends a new report; closure history is never rewritten
+    ok 5 - a second close appends a new report; closure history is never rewritten
+      ---
+      duration_ms: 30.640203
+      ...
+    1..5
+ok 48 - P2-042 A2 session close and reopen
+  ---
+  duration_ms: 6842.627811
+  type: 'suite'
+  ...
+# Subtest: P2-042 B1 secondary approvals
+    # Subtest: setup: custody_restriction case proposed by a separate exception_operator
+    ok 1 - setup: custody_restriction case proposed by a separate exception_operator
+      ---
+      duration_ms: 63.605038
+      ...
+    # Subtest: denies non-roles, other schools, self-approval, break-glass, evidence, and custody text
+    ok 2 - denies non-roles, other schools, self-approval, break-glass, evidence, and custody text
+      ---
+      duration_ms: 98.213019
+      ...
+    # Subtest: records an authenticated approval that does not resolve or enable the type
+    ok 3 - records an authenticated approval that does not resolve or enable the type
+      ---
+      duration_ms: 54.833983
+      ...
+    # Subtest: a changed proposal or evidence revision invalidates the prior approval
+    ok 4 - a changed proposal or evidence revision invalidates the prior approval
+      ---
+      duration_ms: 42.098389
+      ...
+    # Subtest: naming a reviewer is not approval; a reviewer who loses the role no longer counts
+    ok 5 - naming a reviewer is not approval; a reviewer who loses the role no longer counts
+      ---
+      duration_ms: 101.445665
+      ...
+    # Subtest: no other eligible reviewer: a non-conflicted caller gets 409 NO_ELIGIBLE_REVIEWER only via role loss; the proposer gets 403 first
+    ok 6 - no other eligible reviewer: a non-conflicted caller gets 409 NO_ELIGIBLE_REVIEWER only via role loss; the proposer gets 403 first
+      ---
+      duration_ms: 37.113607
+      ...
+    1..6
+ok 49 - P2-042 B1 secondary approvals
+  ---
+  duration_ms: 398.388015
+  type: 'suite'
+  ...
+# Subtest: P2-042 C3 per-type enforcement, D1, E1
+    # Subtest: every one of the 12 types gets its single C3 row and the right refusal
+    ok 1 - every one of the 12 types gets its single C3 row and the right refusal
+      ---
+      duration_ms: 280.077454
+      ...
+    # Subtest: D1: non-empty evidence refs are EVIDENCE_REGISTRY_UNAVAILABLE; empty is EVIDENCE_REQUIRED where required
+    ok 2 - D1: non-empty evidence refs are EVIDENCE_REGISTRY_UNAVAILABLE; empty is EVIDENCE_REQUIRED where required
+      ---
+      duration_ms: 23.51547
+      ...
+    # Subtest: E1: custody text is rejected on create, resolve, close, reopen, and approval
+    ok 3 - E1: custody text is rejected on create, resolve, close, reopen, and approval
+      ---
+      duration_ms: 23.502385
+      ...
+    1..3
+ok 50 - P2-042 C3 per-type enforcement, D1, E1
+  ---
+  duration_ms: 327.583193
+  type: 'suite'
+  ...
+# Subtest: P2-042 mismatched_tag_plate disassociation is not exception resolution
+    # Subtest: RCC visit resolve unknown:true persists a disassociation; the case stays open until a separate resolve
+    ok 1 - RCC visit resolve unknown:true persists a disassociation; the case stays open until a separate resolve
+      ---
+      duration_ms: 75.164654
+      ...
+    # Subtest: without a disassociation and with the visit already resolved, the workflow target is missing
+    ok 2 - without a disassociation and with the visit already resolved, the workflow target is missing
+      ---
+      duration_ms: 36.20618
+      ...
+    1..2
+ok 51 - P2-042 mismatched_tag_plate disassociation is not exception resolution
+  ---
+  duration_ms: 111.767164
+  type: 'suite'
+  ...
+# Subtest: P2-042 role boundaries
+    # Subtest: Oak RCC stays rcc_operator + pickup_staff; seeded cover user stays pickup_staff
+    ok 1 - Oak RCC stays rcc_operator + pickup_staff; seeded cover user stays pickup_staff
+      ---
+      duration_ms: 7.613423
+      ...
+    1..1
+ok 52 - P2-042 role boundaries
+  ---
+  duration_ms: 7.776566
+  type: 'suite'
+  ...
+# Subtest: P2-018 signed synthetic auth (SEC-003 local)
+    # Subtest: rejects raw user-id Bearer with UNSIGNED_TOKEN_REJECTED
+    ok 1 - rejects raw user-id Bearer with UNSIGNED_TOKEN_REJECTED
+      ---
+      duration_ms: 18.401471
+      ...
+    # Subtest: accepts valid signed synthetic token
+    ok 2 - accepts valid signed synthetic token
+      ---
+      duration_ms: 7.407319
+      ...
+    # Subtest: rejects expired signed token
+    ok 3 - rejects expired signed token
+      ---
+      duration_ms: 1.909809
+      ...
+    # Subtest: rejects wrong audience
+    ok 4 - rejects wrong audience
+      ---
+      duration_ms: 1.757184
+      ...
+    # Subtest: rejects tampered signature
+    ok 5 - rejects tampered signature
+      ---
+      duration_ms: 1.75085
+      ...
+    # Subtest: rejects token signed with wrong secret
+    ok 6 - rejects token signed with wrong secret
+      ---
+      duration_ms: 1.589982
+      ...
+    # Subtest: legacy-user-id mode accepts raw id when explicitly opted in
+    ok 7 - legacy-user-id mode accepts raw id when explicitly opted in
+      ---
+      duration_ms: 8.326423
+      ...
+    1..7
+ok 53 - P2-018 signed synthetic auth (SEC-003 local)
+  ---
+  duration_ms: 6106.825682
+  type: 'suite'
+  ...
+# Subtest: P2-042e SQLite additive columns on an existing file
+    # Subtest: lists every ADD COLUMN from database/migrations
+    ok 1 - lists every ADD COLUMN from database/migrations
+      ---
+      duration_ms: 6.546855
+      ...
+    # Subtest: every listed column exists in schema.sqlite.sql with matching NOT NULL / default
+    ok 2 - every listed column exists in schema.sqlite.sql with matching NOT NULL / default
+      ---
+      duration_ms: 142.591479
+      ...
+    # Subtest: pre-0013 file: open twice adds 0013/0014 (and 0011/0012) columns, rows unchanged
+    ok 3 - pre-0013 file: open twice adds 0013/0014 (and 0011/0012) columns, rows unchanged
+      ---
+      duration_ms: 79.458665
+      ...
+    # Subtest: committed pre-0011 demo file (copied to temp) upgrades and stays readable
+    ok 4 - committed pre-0011 demo file (copied to temp) upgrades and stays readable
+      ---
+      duration_ms: 78.211937
+      ...
+    1..4
+ok 54 - P2-042e SQLite additive columns on an existing file
+  ---
+  duration_ms: 308.099905
+  type: 'suite'
+  ...
+# Subtest: TASK-P2-021b / SEC-008 live-read role gates
+    # Subtest: guardian (Avery) denied ROLE_DENIED on snapshot — no schoolwide body
+    ok 1 - guardian (Avery) denied ROLE_DENIED on snapshot — no schoolwide body
+      ---
+      duration_ms: 61.507595
+      ...
+    # Subtest: guardian (Avery) denied ROLE_DENIED on SSE events — no stream body
+    ok 2 - guardian (Avery) denied ROLE_DENIED on SSE events — no stream body
+      ---
+      duration_ms: 27.708596
+      ...
+    # Subtest: staff (Oak RCC) snapshot 200 with aggregate
+    ok 3 - staff (Oak RCC) snapshot 200 with aggregate
+      ---
+      duration_ms: 30.699336
+      ...
+    # Subtest: staff (Oak RCC) SSE stream opens (hello + snapshot)
+    ok 4 - staff (Oak RCC) SSE stream opens (hello + snapshot)
+      ---
+      duration_ms: 290.548808
+      ...
+    # Subtest: cross-school staff still SESSION_NOT_FOUND on SSE (regression)
+    ok 5 - cross-school staff still SESSION_NOT_FOUND on SSE (regression)
+      ---
+      duration_ms: 23.878091
+      ...
+    # Subtest: cross-school staff still SESSION_NOT_FOUND on snapshot (regression)
+    ok 6 - cross-school staff still SESSION_NOT_FOUND on snapshot (regression)
+      ---
+      duration_ms: 24.233868
+      ...
+    1..6
+ok 55 - TASK-P2-021b / SEC-008 live-read role gates
+  ---
+  duration_ms: 5396.8886
+  type: 'suite'
+  ...
+# Subtest: P2-017 / SEC-005 synthetic CSV import
+    # Subtest: rejects malicious privilege column (role=school_admin)
+    ok 1 - rejects malicious privilege column (role=school_admin)
+      ---
+      duration_ms: 47.674218
+      ...
+    # Subtest: rejects unknown privilege column (is_admin)
+    ok 2 - rejects unknown privilege column (is_admin)
+      ---
+      duration_ms: 18.030352
+      ...
+    # Subtest: rejects permission escalation value school_admin
+    ok 3 - rejects permission escalation value school_admin
+      ---
+      duration_ms: 8.862884
+      ...
+    # Subtest: role-gates: guardian cannot create import
+    ok 4 - role-gates: guardian cannot create import
+      ---
+      duration_ms: 4.963767
+      ...
+    # Subtest: happy path: validate → preview → commit; relationship review pending; no auto guardianship
+    ok 5 - happy path: validate → preview → commit; relationship review pending; no auto guardianship
+      ---
+      duration_ms: 106.538896
+      ...
+    # Subtest: cross-school external id is conflict (not stolen)
+    ok 6 - cross-school external id is conflict (not stolen)
+      ---
+      duration_ms: 34.066437
+      ...
+    # Subtest: commit is idempotent by checksum+school
+    ok 7 - commit is idempotent by checksum+school
+      ---
+      duration_ms: 57.290403
+      ...
+    1..7
+ok 56 - P2-017 / SEC-005 synthetic CSV import
+  ---
+  duration_ms: 4711.640104
+  type: 'suite'
+  ...
+# Subtest: P2-042f (sqljs)
+    # Subtest: 1. rejected visit resolve changes nothing (Security P2-045s obs e)
+        # Subtest: P2-045s "rebind bypass": queued disassociated visit, correct version + selectedVehicleId → 409 INVALID_TRANSITION, nothing changes, batching stays blocked, no signal
+        ok 1 - P2-045s "rebind bypass": queued disassociated visit, correct version + selectedVehicleId → 409 INVALID_TRANSITION, nothing changes, batching stays blocked, no signal
+          ---
+          duration_ms: 135.65469
+          ...
+        # Subtest: P2-045s "re-bind attempt": stale expectedVersion + selectedVehicleId → 409 VERSION_CONFLICT, nothing changes
+        ok 2 - P2-045s "re-bind attempt": stale expectedVersion + selectedVehicleId → 409 VERSION_CONFLICT, nothing changes
+          ---
+          duration_ms: 27.871887
+          ...
+        # Subtest: stale version on a needs_resolution visit with selectedVehicleId leaves vehicle/family unset
+        ok 3 - stale version on a needs_resolution visit with selectedVehicleId leaves vehicle/family unset
+          ---
+          duration_ms: 17.690131
+          ...
+        # Subtest: a forced failure inside the resolve transaction rolls back the vehicle re-link and version bump
+        ok 4 - a forced failure inside the resolve transaction rolls back the vehicle re-link and version bump
+          ---
+          duration_ms: 30.296824
+          ...
+        # Subtest: a valid resolve with selectedVehicleId still links vehicle/family and bumps the version once
+        ok 5 - a valid resolve with selectedVehicleId still links vehicle/family and bumps the version once
+          ---
+          duration_ms: 19.929172
+          ...
+        1..5
+    ok 1 - 1. rejected visit resolve changes nothing (Security P2-045s obs e)
+      ---
+      duration_ms: 234.963483
+      type: 'suite'
+      ...
+    # Subtest: 2. VISIT_DISASSOCIATED keyed on the disassociation record
+        # Subtest: a disassociated visit stays blocked even if vehicle/family are repopulated
+        ok 1 - a disassociated visit stays blocked even if vehicle/family are repopulated
+          ---
+          duration_ms: 34.357552
+          ...
+        # Subtest: a queued visit with no vehicle/family and no disassociation record is not misclassified
+        ok 2 - a queued visit with no vehicle/family and no disassociation record is not misclassified
+          ---
+          duration_ms: 12.382434
+          ...
+        1..2
+    ok 2 - 2. VISIT_DISASSOCIATED keyed on the disassociation record
+      ---
+      duration_ms: 47.372828
+      type: 'suite'
+      ...
+    # Subtest: 3. B1 gate inside the resolve write transaction
+        # Subtest: the gate reads and the resolve writes run inside one transaction
+        ok 1 - the gate reads and the resolve writes run inside one transaction
+          ---
+          duration_ms: 53.888404
+          ...
+        # Subtest: an approval invalidation racing the resolve cannot land between gate check and write
+        ok 2 - an approval invalidation racing the resolve cannot land between gate check and write
+          ---
+          duration_ms: 37.532842
+          ...
+        # Subtest: after invalidation, resolve is rejected with SECONDARY_APPROVAL_STALE and nothing changes
+        ok 3 - after invalidation, resolve is rejected with SECONDARY_APPROVAL_STALE and nothing changes
+          ---
+          duration_ms: 22.743933
+          ...
+        # Subtest: a forced failure after the gate passes rolls back the gate-protected resolve entirely
+        ok 4 - a forced failure after the gate passes rolls back the gate-protected resolve entirely
+          ---
+          duration_ms: 23.985741
+          ...
+        1..4
+    ok 3 - 3. B1 gate inside the resolve write transaction
+      ---
+      duration_ms: 138.752537
+      type: 'suite'
+      ...
+    # Subtest: 4. visit already in a batch → 409 VISIT_ALREADY_BATCHED
+        # Subtest: second batch for the same visit, Security sequence (visit placed in a batch while queued), and duplicate ids
+        ok 1 - second batch for the same visit, Security sequence (visit placed in a batch while queued), and duplicate ids
+          ---
+          duration_ms: 13.219161
+          ...
+        1..1
+    ok 4 - 4. visit already in a batch → 409 VISIT_ALREADY_BATCHED
+      ---
+      duration_ms: 13.440803
+      type: 'suite'
+      ...
+    # Subtest: 5. shared connection: other call chains do not see, join, or roll back with an open tx
+        # Subtest: outside reads/writes/transactions wait for the open transaction and are independent of its rollback
+        ok 1 - outside reads/writes/transactions wait for the open transaction and are independent of its rollback
+          ---
+          duration_ms: 4.527479
+          ...
+        # Subtest: concurrent API requests during an open transaction complete correctly afterwards
+        ok 2 - concurrent API requests during an open transaction complete correctly afterwards
+          ---
+          duration_ms: 9.841897
+          ...
+        1..2
+    ok 5 - 5. shared connection: other call chains do not see, join, or roll back with an open tx
+      ---
+      duration_ms: 14.752761
+      type: 'suite'
+      ...
+    1..5
+ok 57 - P2-042f (sqljs)
+  ---
+  duration_ms: 896.338502
+  type: 'suite'
+  ...
+# Subtest: P2-042f (pglite)
+    # Subtest: 1. rejected visit resolve changes nothing (Security P2-045s obs e)
+        # Subtest: P2-045s "rebind bypass": queued disassociated visit, correct version + selectedVehicleId → 409 INVALID_TRANSITION, nothing changes, batching stays blocked, no signal
+        ok 1 - P2-045s "rebind bypass": queued disassociated visit, correct version + selectedVehicleId → 409 INVALID_TRANSITION, nothing changes, batching stays blocked, no signal
+          ---
+          duration_ms: 122.284826
+          ...
+        # Subtest: P2-045s "re-bind attempt": stale expectedVersion + selectedVehicleId → 409 VERSION_CONFLICT, nothing changes
+        ok 2 - P2-045s "re-bind attempt": stale expectedVersion + selectedVehicleId → 409 VERSION_CONFLICT, nothing changes
+          ---
+          duration_ms: 71.609666
+          ...
+        # Subtest: stale version on a needs_resolution visit with selectedVehicleId leaves vehicle/family unset
+        ok 3 - stale version on a needs_resolution visit with selectedVehicleId leaves vehicle/family unset
+          ---
+          duration_ms: 50.680025
+          ...
+        # Subtest: a forced failure inside the resolve transaction rolls back the vehicle re-link and version bump
+        ok 4 - a forced failure inside the resolve transaction rolls back the vehicle re-link and version bump
+          ---
+          duration_ms: 109.967129
+          ...
+        # Subtest: a valid resolve with selectedVehicleId still links vehicle/family and bumps the version once
+        ok 5 - a valid resolve with selectedVehicleId still links vehicle/family and bumps the version once
+          ---
+          duration_ms: 48.007012
+          ...
+        1..5
+    ok 1 - 1. rejected visit resolve changes nothing (Security P2-045s obs e)
+      ---
+      duration_ms: 403.581857
+      type: 'suite'
+      ...
+    # Subtest: 2. VISIT_DISASSOCIATED keyed on the disassociation record
+        # Subtest: a disassociated visit stays blocked even if vehicle/family are repopulated
+        ok 1 - a disassociated visit stays blocked even if vehicle/family are repopulated
+          ---
+          duration_ms: 81.993586
+          ...
+        # Subtest: a queued visit with no vehicle/family and no disassociation record is not misclassified
+        ok 2 - a queued visit with no vehicle/family and no disassociation record is not misclassified
+          ---
+          duration_ms: 58.509207
+          ...
+        1..2
+    ok 2 - 2. VISIT_DISASSOCIATED keyed on the disassociation record
+      ---
+      duration_ms: 140.95207
+      type: 'suite'
+      ...
+    # Subtest: 3. B1 gate inside the resolve write transaction
+        # Subtest: the gate reads and the resolve writes run inside one transaction
+        ok 1 - the gate reads and the resolve writes run inside one transaction
+          ---
+          duration_ms: 100.290003
+          ...
+        # Subtest: an approval invalidation racing the resolve cannot land between gate check and write
+        ok 2 - an approval invalidation racing the resolve cannot land between gate check and write
+          ---
+          duration_ms: 76.7994
+          ...
+        # Subtest: after invalidation, resolve is rejected with SECONDARY_APPROVAL_STALE and nothing changes
+        ok 3 - after invalidation, resolve is rejected with SECONDARY_APPROVAL_STALE and nothing changes
+          ---
+          duration_ms: 65.460708
+          ...
+        # Subtest: a forced failure after the gate passes rolls back the gate-protected resolve entirely
+        ok 4 - a forced failure after the gate passes rolls back the gate-protected resolve entirely
+          ---
+          duration_ms: 104.433718
+          ...
+        1..4
+    ok 3 - 3. B1 gate inside the resolve write transaction
+      ---
+      duration_ms: 347.605323
+      type: 'suite'
+      ...
+    # Subtest: 4. visit already in a batch → 409 VISIT_ALREADY_BATCHED
+        # Subtest: second batch for the same visit, Security sequence (visit placed in a batch while queued), and duplicate ids
+        ok 1 - second batch for the same visit, Security sequence (visit placed in a batch while queued), and duplicate ids
+          ---
+          duration_ms: 54.235822
+          ...
+        1..1
+    ok 4 - 4. visit already in a batch → 409 VISIT_ALREADY_BATCHED
+      ---
+      duration_ms: 54.496524
+      type: 'suite'
+      ...
+    # Subtest: 5. shared connection: other call chains do not see, join, or roll back with an open tx
+        # Subtest: outside reads/writes/transactions wait for the open transaction and are independent of its rollback
+        ok 1 - outside reads/writes/transactions wait for the open transaction and are independent of its rollback
+          ---
+          duration_ms: 12.197705
+          ...
+        # Subtest: concurrent API requests during an open transaction complete correctly afterwards
+        ok 2 - concurrent API requests during an open transaction complete correctly afterwards
+          ---
+          duration_ms: 29.739704
+          ...
+        1..2
+    ok 5 - 5. shared connection: other call chains do not see, join, or roll back with an open tx
+      ---
+      duration_ms: 42.391325
+      type: 'suite'
+      ...
+    1..5
+ok 58 - P2-042f (pglite)
+  ---
+  duration_ms: 4592.59361
+  type: 'suite'
+  ...
+# Subtest: P2-042f item 5 (pg adapter, fake pool)
+    # Subtest: outside queries use the pool, concurrent transactions get their own client, nested joins
+    ok 1 - outside queries use the pool, concurrent transactions get their own client, nested joins
+      ---
+      duration_ms: 1.750206
+      ...
+    # Subtest: error type sanity
+    ok 2 - error type sanity
+      ---
+      duration_ms: 0.169235
+      ...
+    1..2
+ok 59 - P2-042f item 5 (pg adapter, fake pool)
+  ---
+  duration_ms: 2.084404
+  type: 'suite'
+  ...
+1..59
+# tests 334
+# suites 84
+# pass 334
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 60352.223054
+exit 0
