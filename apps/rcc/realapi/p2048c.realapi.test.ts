@@ -19,7 +19,7 @@ import { buildApp } from '../../../services/cloud-api/src/app.js';
 import { CloudApiClient, CloudApiError } from '../src/api/client.js';
 import { apiExceptionToView, type ExceptionCaseView } from '../src/lib/exceptions.js';
 import {
-  OWNER_REASONS,
+  OWNER_REASON_MAX_LENGTH,
   canAssignOwner,
   explainOwnerError,
   nextOwnerAttempt,
@@ -39,6 +39,10 @@ const OP_TWO = '33333333-3333-4333-8333-33333348c202'; // exception_operator (te
 const INACTIVE = '33333333-3333-4333-8333-33333348c203'; // exception_operator, membership deactivated
 const PINE_STAFF = '33333333-3333-4333-8333-33333348c204'; // exception_operator at Pine only
 const GUARDIAN_ONLY = '33333333-3333-4333-8333-33333348c205'; // guardian-only membership at Oak
+// Free-text reasons (the contract's shape). Synthetic operational text only; no custody details.
+const R_FIRST = 'First owner for this unassigned case';
+const R_COVER = 'Covering while the previous owner is off shift';
+const R_BALANCE = 'Workload balancing across operators';
 
 let db: DbClient;
 let app: Awaited<ReturnType<typeof buildApp>>;
@@ -96,7 +100,7 @@ async function rolesOf(actorId: string): Promise<string[]> {
 }
 
 /** The same steps the RCC hook takes: planner (choices from GET /v1/me) → client with the attempt key. */
-async function assignViaRcc(actorId: string, exceptionId: string, reason: string = OWNER_REASONS[1]) {
+async function assignViaRcc(actorId: string, exceptionId: string, reason: string = R_COVER) {
   const c = as(actorId);
   const me = await c.me();
   const roles = me.memberships.find((m) => m.schoolId === IDS.schoolOak)?.roles ?? [];
@@ -155,14 +159,14 @@ describe('P2-048c real cloud-api: exception owner assign / reassign (POST /v1/ex
     const before = await viewOf(IDS.userOakAdmin, exceptionId);
     expect(before.ownerUserId ?? null).toBeNull();
 
-    const first = await assignViaRcc(IDS.userOakAdmin, exceptionId, OWNER_REASONS[0]);
+    const first = await assignViaRcc(IDS.userOakAdmin, exceptionId, R_FIRST);
     expect(first.res.exception.ownerUserId).toBe(IDS.userOakAdmin);
     expect(first.res.exception.version).toBe(before.version + 1);
     expect(first.res.assignment).toMatchObject({
       previousOwnerUserId: null,
       newOwnerUserId: IDS.userOakAdmin,
       actorId: IDS.userOakAdmin,
-      reason: OWNER_REASONS[0],
+      reason: R_FIRST,
       grantsRoles: false,
       grantsReleaseAuthority: false,
       permitsSelfSecondaryApproval: false,
@@ -171,9 +175,9 @@ describe('P2-048c real cloud-api: exception owner assign / reassign (POST /v1/ex
     expect(first.res.audit.entityType).toBe('exception_case');
     expect(first.res.audit.entityId).toBe(exceptionId);
     expect(first.res.audit.afterState).toBe(IDS.userOakAdmin);
-    expect(first.res.audit.reason).toBe(OWNER_REASONS[0]);
+    expect(first.res.audit.reason).toBe(R_FIRST);
 
-    const second = await assignViaRcc(OP_TWO, exceptionId, OWNER_REASONS[1]);
+    const second = await assignViaRcc(OP_TWO, exceptionId, R_COVER);
     expect(second.res.assignment.previousOwnerUserId).toBe(IDS.userOakAdmin);
     expect(second.res.assignment.newOwnerUserId).toBe(OP_TWO);
     expect(second.res.audit.beforeState).toBe(IDS.userOakAdmin);
@@ -199,6 +203,47 @@ describe('P2-048c real cloud-api: exception owner assign / reassign (POST /v1/ex
     expect((await viewOf(OP_ONE, exceptionId)).ownerUserId).toBe(OP_TWO);
   });
 
+  it('free-text reason: sent and stored exactly as typed (no trimming); whitespace-only is blocked in the UI; no length limit exists', async () => {
+    const { sessionId, exceptionId } = await newCase();
+    const me = await as(OP_ONE).me();
+    const choices = ownerChoicesFromMe(me, IDS.schoolOak);
+    let item = await viewOf(OP_ONE, exceptionId);
+    for (const reason of ['   ', '\t', '']) {
+      const blocked = planOwnerAssign({ roles: ['exception_operator'], item, ownerUserId: OP_ONE, reason, choices });
+      expect(blocked.send).toBe(false);
+      if (!blocked.send) expect(blocked.code).toBe('REASON_REQUIRED');
+    }
+    const typed = '  Covering lane 2 during the afternoon rush  ';
+    const ok = await assignViaRcc(OP_ONE, exceptionId, typed);
+    expect(ok.plan.body.reason).toBe(typed);
+    expect(ok.res.assignment.reason).toBe(typed);
+    expect(ok.res.audit.reason).toBe(typed);
+    const stored = await db.get<{ reason: string }>(
+      `SELECT reason FROM audit_event WHERE action = 'exception_owner_assign' AND entity_id = ?`,
+      [exceptionId],
+    );
+    expect(stored?.reason).toBe(typed);
+    const listed = await as(IDS.userOakAdmin).listAuditEvents(sessionId);
+    expect(listed.auditEvents.find((r) => r.auditId === ok.res.audit.auditId)?.reason).toBe(typed);
+
+    // No maxLength in openapi.yaml or the server validator: a long operational reason is accepted.
+    expect(OWNER_REASON_MAX_LENGTH).toBeNull();
+    const long = `Reassigned for coverage ${'x'.repeat(1000)}`;
+    item = await viewOf(IDS.userOakAdmin, exceptionId);
+    const adminMe = await as(IDS.userOakAdmin).me();
+    const plan = planOwnerAssign({
+      roles: ['school_admin'],
+      item,
+      ownerUserId: IDS.userOakAdmin,
+      reason: long,
+      choices: ownerChoicesFromMe(adminMe, IDS.schoolOak),
+    });
+    if (!plan.send) throw new Error(plan.message);
+    const res = await as(IDS.userOakAdmin).assignExceptionOwner(exceptionId, plan.body, nextOwnerAttempt(null, exceptionId, plan.body).key);
+    expect(res.assignment.reason).toBe(long);
+    expect(res.exception.ownerUserId).toBe(IDS.userOakAdmin);
+  });
+
   it('rcc_operator is not offered the control; TEST-ONLY raw call gets 403 ROLE_DENIED and nothing changes', async () => {
     const { exceptionId } = await newCase();
     const roles = await rolesOf(IDS.userOakRcc);
@@ -209,7 +254,7 @@ describe('P2-048c real cloud-api: exception owner assign / reassign (POST /v1/ex
       roles,
       item,
       ownerUserId: IDS.userOakRcc,
-      reason: OWNER_REASONS[1],
+      reason: R_COVER,
       choices: ownerChoicesFromMe(me, IDS.schoolOak),
     });
     expect(plan.send).toBe(false);
@@ -218,7 +263,7 @@ describe('P2-048c real cloud-api: exception owner assign / reassign (POST /v1/ex
     const err = await apiError(
       as(IDS.userOakRcc).assignExceptionOwner(
         exceptionId,
-        { expectedVersion: item.version, ownerUserId: OP_ONE, reason: OWNER_REASONS[1] },
+        { expectedVersion: item.version, ownerUserId: OP_ONE, reason: R_COVER },
         `test-only-${randomUUID()}`,
       ),
     );
@@ -241,7 +286,7 @@ describe('P2-048c real cloud-api: exception owner assign / reassign (POST /v1/ex
       roles: ['exception_operator'],
       item: { ...item, version: null as unknown as number },
       ownerUserId: OP_ONE,
-      reason: OWNER_REASONS[0],
+      reason: R_FIRST,
       choices,
     });
     expect(noVersion.send).toBe(false);
@@ -256,9 +301,13 @@ describe('P2-048c real cloud-api: exception owner assign / reassign (POST /v1/ex
       expect(err.code).toBe('REASON_REQUIRED');
       expect(explainOwnerError(err.code)).toMatch(/^REASON_REQUIRED: A reason is required/);
     }
+    const tabs = await raw({ expectedVersion: item.version, ownerUserId: OP_ONE, reason: '\t\n ' });
+    expect(tabs.code).toBe('REASON_REQUIRED');
+    const nonString = await raw({ expectedVersion: item.version, ownerUserId: OP_ONE, reason: 42 });
+    expect(nonString.code).toBe('REASON_REQUIRED');
     const missingReason = await raw({ expectedVersion: item.version, ownerUserId: OP_ONE });
     expect(missingReason.code).toBe('REASON_REQUIRED');
-    const v = await raw({ ownerUserId: OP_ONE, reason: OWNER_REASONS[0] });
+    const v = await raw({ ownerUserId: OP_ONE, reason: R_FIRST });
     expect(v.status).toBe(409);
     expect(v.code).toBe('VERSION_REQUIRED');
     expect(explainOwnerError(v.code)).toMatch(/^VERSION_REQUIRED: /);
@@ -272,14 +321,14 @@ describe('P2-048c real cloud-api: exception owner assign / reassign (POST /v1/ex
     const choices = ownerChoicesFromMe(me, IDS.schoolOak);
     expect(choices.map((c) => c.userId)).toEqual([OP_ONE]);
     for (const ownerUserId of [PINE_STAFF, INACTIVE, GUARDIAN_ONLY, randomUUID()]) {
-      const plan = planOwnerAssign({ roles: ['exception_operator'], item, ownerUserId, reason: OWNER_REASONS[2], choices });
+      const plan = planOwnerAssign({ roles: ['exception_operator'], item, ownerUserId, reason: R_BALANCE, choices });
       expect(plan.send).toBe(false);
       if (!plan.send) expect(plan.code).toBe('OWNER_NOT_OFFERED');
       // TEST-ONLY raw call with an owner the UI cannot offer.
       const err = await apiError(
         as(OP_ONE).assignExceptionOwner(
           exceptionId,
-          { expectedVersion: item.version, ownerUserId, reason: OWNER_REASONS[2] },
+          { expectedVersion: item.version, ownerUserId, reason: R_BALANCE },
           `test-only-${randomUUID()}`,
         ),
       );
@@ -304,7 +353,7 @@ describe('P2-048c real cloud-api: exception owner assign / reassign (POST /v1/ex
       roles: ['exception_operator'],
       item,
       ownerUserId: OP_ONE,
-      reason: OWNER_REASONS[1],
+      reason: R_COVER,
       choices: ownerChoicesFromMe(me, IDS.schoolOak),
     });
     if (!plan.send) throw new Error(plan.message);
@@ -327,7 +376,7 @@ describe('P2-048c real cloud-api: exception owner assign / reassign (POST /v1/ex
 
     // TEST-ONLY: reusing that key with a different body.
     const conflict = await apiError(
-      c.assignExceptionOwner(exceptionId, { ...plan.body, reason: OWNER_REASONS[2] }, attempt.key),
+      c.assignExceptionOwner(exceptionId, { ...plan.body, reason: R_BALANCE }, attempt.key),
     );
     expect(conflict.status).toBe(409);
     expect(conflict.code).toBe('IDEMPOTENCY_CONFLICT');

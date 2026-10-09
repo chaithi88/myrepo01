@@ -39,7 +39,7 @@ export const SERVER_CODE_COPY: Record<string, string> = {
   NOT_CLOSED: 'Only a closed session can be reopened.',
   INVALID_STATE: 'The session is not in a state that can be closed.',
   IDEMPOTENCY_CONFLICT: 'This idempotency key was already used with a different body.',
-  REASON_REQUIRED: 'A reason is required. Choose one before sending.',
+  REASON_REQUIRED: 'A reason is required. A blank or spaces-only reason is not accepted.',
   CLOSE_EFFECT_FORBIDDEN: 'Close and reopen do not clear holds, resolve cases, or mark collected.',
   SESSION_NOT_FOUND: 'Session not found in this school.',
   // Shared

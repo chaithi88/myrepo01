@@ -3,7 +3,7 @@ import type { ExceptionCaseView } from '../lib/exceptions.js';
 import {
   OWNER_GRANTS_NOTHING,
   OWNER_READ_ONLY,
-  OWNER_REASONS,
+  OWNER_REASON_HELP,
   STAFF_READ_GAP,
   canAssignOwner,
   planOwnerAssign,
@@ -11,8 +11,9 @@ import {
 } from '../lib/ownerAssign.js';
 
 /**
- * P2-048c owner assign/reassign (POST /v1/exceptions/{id}/owner). Fixed reasons, owners only
- * from contracted reads (GET /v1/me), no free text, no custody narrative.
+ * P2-048c owner assign/reassign (POST /v1/exceptions/{id}/owner). Owners only from contracted
+ * reads (GET /v1/me). Reason is the contract's required free-text string in a single-line input
+ * (no length limit in the contract or server); not a narrative area, no custody details.
  */
 export function OwnerAssignPanel(props: {
   item: ExceptionCaseView;
@@ -68,15 +69,18 @@ export function OwnerAssignPanel(props: {
       </p>
       <label>
         Reason{' '}
-        <select data-testid="owner-reason" value={reason} onChange={(e) => setReason(e.target.value)}>
-          <option value="">Choose…</option>
-          {OWNER_REASONS.map((r) => (
-            <option key={r} value={r}>
-              {r}
-            </option>
-          ))}
-        </select>
+        <input
+          type="text"
+          data-testid="owner-reason"
+          value={reason}
+          aria-describedby="owner-reason-help"
+          autoComplete="off"
+          onChange={(e) => setReason(e.target.value)}
+        />
       </label>
+      <p className="hint" id="owner-reason-help" data-testid="owner-reason-help">
+        {OWNER_REASON_HELP}
+      </p>
       {!plan.send ? (
         <p className="hint" data-testid="owner-block" role="status">
           {plan.code}: {plan.message.replace(new RegExp(`^${plan.code}: `), '')}

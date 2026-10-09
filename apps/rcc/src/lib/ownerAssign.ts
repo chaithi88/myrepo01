@@ -9,8 +9,12 @@
  *   contracted read. a505fec has no staff-directory / membership list route, so the only such
  *   person is the signed-in user (GET /v1/me resolves only an active user with an active
  *   membership at X-School-Id). Picking anyone else is blocked visibly (STAFF_READ_GAP).
- * - Reason: the contract allows any non-blank string (not custody text). The RCC offers a
- *   fixed list of short reasons, so no narrative can be typed.
+ * - Reason: the contract's shape, a required free-text string (AssignExceptionOwnerRequest.reason:
+ *   type string, minLength 1, "Not custody text"). openapi.yaml defines no maxLength and the server
+ *   validator (exceptionsService.requireReason) has no length check, so the RCC enforces none.
+ *   The server rejects a non-string or whitespace-only value (422 REASON_REQUIRED) but stores the
+ *   reason exactly as sent (it does not trim), so the RCC blocks blank/whitespace-only input and
+ *   otherwise sends the text as typed, untrimmed.
  * - Idempotency-Key: one per submit attempt, reused on retry of the same attempt.
  */
 import type { AssignExceptionOwnerBody, MeResponse } from '../api/types.js';
@@ -29,14 +33,16 @@ export const STAFF_ROLES = [
   'exception_operator',
 ] as const;
 
-/** Fixed short audit reasons. Never custody text; no free-text field. */
-export const OWNER_REASONS = [
-  'First owner for an unassigned case',
-  'Shift coverage',
-  'Workload balancing',
-  'Previous owner unavailable',
-  'Escalation to school admin',
-] as const;
+/** E1 helper text shown with the reason field (exact wording). */
+export const OWNER_REASON_HELP = 'Operational reason only, no custody details';
+
+/** The contract and server define no reason length limit (see header). */
+export const OWNER_REASON_MAX_LENGTH: number | null = null;
+
+/** Mirrors the server check: blank or whitespace-only is REASON_REQUIRED. */
+export function ownerReasonMissing(reason: string): boolean {
+  return reason.trim().length === 0;
+}
 
 export const OWNER_GRANTS_NOTHING =
   'Ownership does not grant release authority, roles, or self-approval: the owner cannot approve this case’s secondary review. Assigning an owner does not resolve the case, clear a hold, or confirm handoff.';
@@ -118,8 +124,9 @@ export function planOwnerAssign(input: {
   if (input.item.ownerUserId && input.item.ownerUserId === input.ownerUserId) {
     return { send: false, code: 'ALREADY_OWNER', message: 'That person already owns this case. No request will be sent.' };
   }
-  const reason = input.reason.trim();
-  if (!reason || !(OWNER_REASONS as readonly string[]).includes(reason)) {
+  // Sent as typed: the server does not trim the stored reason.
+  const reason = input.reason;
+  if (ownerReasonMissing(reason)) {
     return {
       send: false,
       code: 'REASON_REQUIRED',

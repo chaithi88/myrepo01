@@ -20,13 +20,15 @@ import {
 } from './handoffBlock.js';
 import {
   OWNER_GRANTS_NOTHING,
-  OWNER_REASONS,
+  OWNER_REASON_HELP,
+  OWNER_REASON_MAX_LENGTH,
   STAFF_READ_GAP,
   canAssignOwner,
   explainOwnerError,
   nextOwnerAttempt,
   ownerAttemptRetryable,
   ownerChoicesFromMe,
+  ownerReasonMissing,
   ownerSuccessText,
   planOwnerAssign,
 } from './ownerAssign.js';
@@ -38,6 +40,8 @@ const OTHER_SCHOOL = '22222222-2222-4222-8222-222222222202';
 const ADMIN = '33333333-3333-4333-8333-333333333302';
 const OAK_RCC = '33333333-3333-4333-8333-333333333301';
 const OP_A = '33333333-3333-4333-8333-33333348c201';
+const R1 = 'Covering while the previous owner is off shift';
+const R2 = 'Workload balancing';
 
 function view(extra: Partial<ExceptionCaseView> = {}): ExceptionCaseView {
   return {
@@ -101,6 +105,15 @@ function choose(el: Element | null, value: string) {
   });
 }
 
+function typeInto(el: Element | null, value: string) {
+  const input = el as HTMLInputElement;
+  act(() => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+    setter.call(input, value);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+
 function fetchStub(status: number, body: unknown) {
   const calls: Array<{ url: string; init: RequestInit }> = [];
   vi.stubGlobal(
@@ -133,7 +146,7 @@ describe('P2-048c owner choices (contracted reads only)', () => {
 
 describe('P2-048c owner planner', () => {
   const choices = ownerChoicesFromMe(me(OP_A, ['exception_operator']), SCHOOL);
-  const base = { item: view(), ownerUserId: OP_A, reason: OWNER_REASONS[1] as string, choices };
+  const base = { item: view(), ownerUserId: OP_A, reason: R1, choices };
 
   it('school_admin and exception_operator send exactly {expectedVersion, ownerUserId, reason}', () => {
     for (const roles of [['school_admin'], ['exception_operator']]) {
@@ -141,7 +154,7 @@ describe('P2-048c owner planner', () => {
       expect(plan.send).toBe(true);
       if (!plan.send) continue;
       expect(plan.path).toBe('/v1/exceptions/case-1/owner');
-      expect(plan.body).toEqual({ expectedVersion: 4, ownerUserId: OP_A, reason: OWNER_REASONS[1] });
+      expect(plan.body).toEqual({ expectedVersion: 4, ownerUserId: OP_A, reason: R1 });
     }
   });
 
@@ -166,7 +179,7 @@ describe('P2-048c owner planner', () => {
       [{ item: view({ ownerUserId: OP_A }) }, 'ALREADY_OWNER'],
       [{ reason: '' }, 'REASON_REQUIRED'],
       [{ reason: '   ' }, 'REASON_REQUIRED'],
-      [{ reason: 'A long custody story typed by hand' }, 'REASON_REQUIRED'],
+      [{ reason: '\t\n ' }, 'REASON_REQUIRED'],
     ];
     for (const [extra, code] of cases) {
       const plan = planOwnerAssign({ ...base, roles: r, ...extra });
@@ -176,17 +189,44 @@ describe('P2-048c owner planner', () => {
   });
 });
 
+describe('P2-048c free-text reason (contract shape)', () => {
+  const choices = ownerChoicesFromMe(me(OP_A, ['exception_operator']), SCHOOL);
+  it('any non-blank text is sent exactly as typed (the server does not trim); blank/whitespace is REASON_REQUIRED', () => {
+    for (const reason of [R1, '  padded reason  ', 'x']) {
+      const plan = planOwnerAssign({ roles: ['school_admin'], item: view(), ownerUserId: OP_A, reason, choices });
+      expect(plan.send).toBe(true);
+      if (plan.send) expect(plan.body.reason).toBe(reason);
+    }
+    for (const reason of ['', ' ', '\t', '\n  ']) {
+      expect(ownerReasonMissing(reason)).toBe(true);
+      const plan = planOwnerAssign({ roles: ['school_admin'], item: view(), ownerUserId: OP_A, reason, choices });
+      expect(plan.send).toBe(false);
+      if (!plan.send) {
+        expect(plan.code).toBe('REASON_REQUIRED');
+        expect(plan.message).toMatch(/^REASON_REQUIRED: A reason is required/);
+      }
+    }
+  });
+  it('no length limit exists in the contract or server, so none is enforced', () => {
+    expect(OWNER_REASON_MAX_LENGTH).toBeNull();
+    const plan = planOwnerAssign({ roles: ['school_admin'], item: view(), ownerUserId: OP_A, reason: 'r'.repeat(2000), choices });
+    expect(plan.send).toBe(true);
+  });
+});
+
 describe('P2-048c idempotency key per attempt', () => {
-  const body = { expectedVersion: 4, ownerUserId: OP_A, reason: OWNER_REASONS[0] as string };
+  const body = { expectedVersion: 4, ownerUserId: OP_A, reason: R1 };
   it('reuses the key for a retry of the same open attempt; a new body or a closed attempt gets a new key', () => {
     let n = 0;
     const gen = () => `k-${++n}`;
     const a = nextOwnerAttempt(null, 'case-1', body, gen);
     expect(a.key).toBe('k-1');
     expect(nextOwnerAttempt(a, 'case-1', body, gen).key).toBe('k-1');
-    expect(nextOwnerAttempt(a, 'case-1', { ...body, reason: OWNER_REASONS[1] }, gen).key).toBe('k-2');
+    expect(nextOwnerAttempt(a, 'case-1', { ...body, reason: R2 }, gen).key).toBe('k-2');
     expect(nextOwnerAttempt(a, 'case-2', body, gen).key).toBe('k-3');
     expect(nextOwnerAttempt({ ...a, open: false }, 'case-1', body, gen).key).toBe('k-4');
+    // Tied to the free-text reason as typed: a whitespace change is a different attempt.
+    expect(nextOwnerAttempt(a, 'case-1', { ...body, reason: `${body.reason} ` }, gen).key).toBe('k-5');
   });
   it('only transport failures and 5xx keep the attempt open', () => {
     expect(ownerAttemptRetryable({ status: 0, code: 'OFFLINE' })).toBe(true);
@@ -227,7 +267,7 @@ describe('P2-048c owner panel', () => {
     shown.cleanup();
   });
 
-  it('school_admin: grants-nothing copy, visible picker gap, fixed reasons, no free text; assigns only once owner + reason are chosen', () => {
+  it('school_admin: grants-nothing copy, visible picker gap, single-line free-text reason with E1 helper text; blank/whitespace blocked', () => {
     const onAssign = vi.fn();
     const choices = ownerChoicesFromMe(me(ADMIN, ['school_admin']), SCHOOL);
     const shown = mount(<OwnerAssignPanel item={view()} roles={['school_admin']} choices={choices} disabled={false} onAssign={onAssign} />);
@@ -235,17 +275,32 @@ describe('P2-048c owner panel', () => {
     expect(OWNER_GRANTS_NOTHING).toMatch(/does not grant release authority/);
     expect(OWNER_GRANTS_NOTHING).toMatch(/self-approval/);
     expect(shown.q('owner-picker-gap')?.textContent).toMatch(/Other staff: blocked/);
-    expect(shown.host.querySelectorAll('input, textarea')).toHaveLength(0);
+    // Reason: one single-line text input, no textarea, no fixed list.
+    const reasonInput = shown.q('owner-reason') as HTMLInputElement;
+    expect(reasonInput.tagName).toBe('INPUT');
+    expect(reasonInput.type).toBe('text');
+    expect(reasonInput.hasAttribute('maxlength')).toBe(false);
+    expect(shown.host.querySelectorAll('textarea')).toHaveLength(0);
+    expect(shown.host.querySelectorAll('select')).toHaveLength(1); // owner choice only
+    expect(shown.q('owner-reason-help')?.textContent).toBe('Operational reason only, no custody details');
+    expect(OWNER_REASON_HELP).toBe('Operational reason only, no custody details');
+    expect(reasonInput.getAttribute('aria-describedby')).toBe('owner-reason-help');
+
     const btn = () => shown.q('owner-assign') as HTMLButtonElement;
     expect(btn().disabled).toBe(true);
     expect(shown.q('owner-block')?.textContent).toMatch(/^OWNER_REQUIRED/);
     choose(shown.q('owner-choice'), ADMIN);
     expect(btn().disabled).toBe(true);
     expect(shown.q('owner-block')?.textContent).toMatch(/^REASON_REQUIRED: A reason is required/);
-    choose(shown.q('owner-reason'), OWNER_REASONS[0]);
+    typeInto(shown.q('owner-reason'), '    ');
+    expect(btn().disabled).toBe(true);
+    expect(shown.q('owner-block')?.textContent).toMatch(/^REASON_REQUIRED: A reason is required/);
+    act(() => btn().click());
+    expect(onAssign).not.toHaveBeenCalled();
+    typeInto(shown.q('owner-reason'), R1);
     expect(btn().disabled).toBe(false);
     act(() => btn().click());
-    expect(onAssign).toHaveBeenCalledWith(ADMIN, OWNER_REASONS[0]);
+    expect(onAssign).toHaveBeenCalledWith(ADMIN, R1);
     shown.cleanup();
   });
 
@@ -261,7 +316,7 @@ describe('P2-048c owner panel', () => {
 describe('P2-048c client owner route (fetch stub)', () => {
   it('POSTs /v1/exceptions/{id}/owner with the caller-supplied Idempotency-Key and the exact body', async () => {
     const calls = fetchStub(200, { exception: {}, assignment: {}, audit: {} });
-    await client().assignExceptionOwner('case-1', { expectedVersion: 4, ownerUserId: OP_A, reason: OWNER_REASONS[0] }, 'exception-owner-k1');
+    await client().assignExceptionOwner('case-1', { expectedVersion: 4, ownerUserId: OP_A, reason: R1 }, 'exception-owner-k1');
     expect(calls[0]!.url).toBe('http://127.0.0.1:9/v1/exceptions/case-1/owner');
     expect(calls[0]!.init.method).toBe('POST');
     const h = new Headers(calls[0]!.init.headers);
@@ -269,12 +324,12 @@ describe('P2-048c client owner route (fetch stub)', () => {
     expect(h.get('authorization')).toMatch(/^Bearer /);
     expect(h.get('x-school-id')).toBe(SCHOOL);
     expect(calls[0]!.url).not.toMatch(/token/);
-    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ expectedVersion: 4, ownerUserId: OP_A, reason: OWNER_REASONS[0] });
+    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ expectedVersion: 4, ownerUserId: OP_A, reason: R1 });
   });
   it('surfaces 422 OWNER_NOT_ELIGIBLE as a CloudApiError', async () => {
     fetchStub(422, { code: 'OWNER_NOT_ELIGIBLE', message: 'not eligible' });
     const err = await client()
-      .assignExceptionOwner('case-1', { expectedVersion: 4, ownerUserId: OP_A, reason: OWNER_REASONS[0] }, 'k')
+      .assignExceptionOwner('case-1', { expectedVersion: 4, ownerUserId: OP_A, reason: R1 }, 'k')
       .catch((e: unknown) => e);
     expect((err as CloudApiError).code).toBe('OWNER_NOT_ELIGIBLE');
   });
