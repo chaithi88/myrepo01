@@ -650,12 +650,47 @@ async function staffRolesAtSchool(
   actor: ActorContext,
   userId: string,
 ): Promise<string[] | null> {
-  const row = await db.get<{ roles_json: unknown; deactivated_at: string | null }>(
-    `SELECT roles_json, deactivated_at FROM membership WHERE user_id = ? AND school_id = ? AND tenant_id = ?`,
+  // P2-050e: a deactivated app_user (app_user.deactivated_at set) is never active staff, even if
+  // the membership row itself is still active. The INNER JOIN also drops a membership whose
+  // app_user row is missing.
+  const row = await db.get<{ roles_json: unknown; deactivated_at: string | null; user_deactivated_at: string | null }>(
+    `SELECT m.roles_json AS roles_json, m.deactivated_at AS deactivated_at, u.deactivated_at AS user_deactivated_at
+       FROM membership m
+       JOIN app_user u ON u.id = m.user_id
+      WHERE m.user_id = ? AND m.school_id = ? AND m.tenant_id = ?`,
     [userId, actor.schoolId, actor.tenantId],
   );
-  if (!row || row.deactivated_at) return null;
+  if (!row || row.deactivated_at || row.user_deactivated_at) return null;
   return parseRoles(row.roles_json).filter((role) => STAFF_SET.has(role));
+}
+
+/**
+ * P2-050e: owner-at-create and create-time secondaryReviewerUserId checks. Unchanged codes
+ * (422 OWNER_NOT_STAFF / 422 REVIEWER_NOT_QUALIFIED); staffRolesAtSchool now also excludes a
+ * deactivated app_user. Run before the transaction (fast fail) and again inside it.
+ */
+async function assertCreateParticipants(
+  db: DbClient,
+  actor: ActorContext,
+  ownerUserId: string | null,
+  reviewerId: string | null,
+): Promise<void> {
+  if (ownerUserId) {
+    const roles = await staffRolesAtSchool(db, actor, ownerUserId);
+    if (!roles || roles.length === 0) {
+      throw new ApiError(422, 'OWNER_NOT_STAFF', 'ownerUserId must be active staff at this school');
+    }
+  }
+  if (reviewerId) {
+    const roles = await staffRolesAtSchool(db, actor, reviewerId);
+    if (!roles || !roles.some((role) => role === 'exception_operator' || role === 'school_admin')) {
+      throw new ApiError(
+        422,
+        'REVIEWER_NOT_QUALIFIED',
+        'secondaryReviewerUserId must hold exception_operator or school_admin at this school',
+      );
+    }
+  }
 }
 
 /**
@@ -669,8 +704,9 @@ async function staffRolesAtSchool(
  * roles at this school. No contact fields are selected. Pass onlyUserId to test one user.
  * Ordered by user id (stable, non-normative).
  *
- * Owner-at-create (ownerUserId on POST /v1/exceptions) and reviewer checks still use
- * staffRolesAtSchool and are deliberately unchanged here.
+ * Owner-at-create (ownerUserId on POST /v1/exceptions) and the create-time reviewer check use
+ * staffRolesAtSchool (codes OWNER_NOT_STAFF / REVIEWER_NOT_QUALIFIED); P2-050e added the same
+ * app_user.deactivated_at exclusion there and to eligibleReviewerIds.
  */
 export interface EligibleOwnerDto {
   userId: string;
@@ -862,22 +898,7 @@ export async function createException(
   if (laneId) await assertLane(db, actor, laneId, sessionId);
   if (delegationId) await assertDelegation(db, actor, delegationId);
 
-  if (ownerUserId) {
-    const roles = await staffRolesAtSchool(db, actor, ownerUserId);
-    if (!roles || roles.length === 0) {
-      throw new ApiError(422, 'OWNER_NOT_STAFF', 'ownerUserId must be active staff at this school');
-    }
-  }
-  if (reviewerId) {
-    const roles = await staffRolesAtSchool(db, actor, reviewerId);
-    if (!roles || !roles.some((role) => role === 'exception_operator' || role === 'school_admin')) {
-      throw new ApiError(
-        422,
-        'REVIEWER_NOT_QUALIFIED',
-        'secondaryReviewerUserId must hold exception_operator or school_admin at this school',
-      );
-    }
-  }
+  await assertCreateParticipants(db, actor, ownerUserId, reviewerId);
 
   const type = body.type as ExceptionType;
   const secondaryRequired = type === 'custody_restriction' || type === 'staff_disagreement';
@@ -888,6 +909,9 @@ export async function createException(
   const allowed = JSON.stringify(resolutionsForType(type));
 
   await db.transaction(async () => {
+    // P2-050e: authoritative re-check inside the write transaction (a deactivation between the
+    // pre-check and the insert must still reject, writing nothing).
+    await assertCreateParticipants(db, actor, ownerUserId, reviewerId);
     await db.run(
       `INSERT INTO exception_case (
          id, tenant_id, school_id, session_id, exception_type, severity, owner_user_id,
@@ -1411,10 +1435,19 @@ async function handoffSnapshot(db: DbClient, actor: ActorContext, existing: Case
   return row ? String(row.state) : '';
 }
 
+/**
+ * Reviewer eligibility (approval, NO_ELIGIBLE_REVIEWER count, resolve gate, secondary-review read
+ * reviewerStillEligible). P2-050e: excludes a deactivated app_user as well as a deactivated
+ * membership, so an approval by a user deactivated later stops counting.
+ */
 async function eligibleReviewerIds(db: DbClient, actor: ActorContext): Promise<string[]> {
   const rows = await db.all<{ user_id: string; roles_json: unknown }>(
-    `SELECT user_id, roles_json FROM membership
-     WHERE school_id = ? AND tenant_id = ? AND deactivated_at IS NULL`,
+    `SELECT m.user_id AS user_id, m.roles_json AS roles_json
+       FROM membership m
+       JOIN app_user u ON u.id = m.user_id
+      WHERE m.school_id = ? AND m.tenant_id = ?
+        AND m.deactivated_at IS NULL
+        AND u.deactivated_at IS NULL`,
     [actor.schoolId, actor.tenantId],
   );
   const ids: string[] = [];
@@ -1754,6 +1787,17 @@ export async function approveExceptionSecondary(
     // became conflicted still gets 403 first, matching the pre-check ordering).
     if (String(caseNow.state) === 'resolved') {
       throw new ApiError(409, 'ALREADY_RESOLVED', 'Exception is already resolved');
+    }
+    // P2-050e: re-check reviewer eligibility inside the write transaction (same order as the
+    // pre-check: separation 403, then ROLE_DENIED, then NO_ELIGIBLE_REVIEWER; then version), so a
+    // deactivation (app_user or membership) between check and write still refuses the approval.
+    const eligibleNow = await eligibleReviewerIds(db, actor);
+    if (!eligibleNow.includes(actor.actorId)) {
+      throw new ApiError(403, 'ROLE_DENIED', 'Reviewer must currently hold exception_operator or school_admin');
+    }
+    const conflictedNow = await separationIds(db, actor.schoolId, caseNow, still);
+    if (eligibleNow.filter((id) => !conflictedNow.has(id)).length === 0) {
+      throw new ApiError(409, 'NO_ELIGIBLE_REVIEWER', 'No independent reviewer currently holds exception_operator or school_admin');
     }
     if (Number(caseNow.version) !== expectedVersion) {
       throw new ApiError(409, 'STALE_VERSION', `expectedVersion ${expectedVersion} does not match version ${caseNow.version}`);

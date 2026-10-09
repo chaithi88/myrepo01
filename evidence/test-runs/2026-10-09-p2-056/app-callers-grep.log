@@ -1,0 +1,60 @@
+$ rg -n "/v1/dismissals" apps (excluding node_modules/dist)
+apps/teacher-web/README.md:60:- `POST /v1/dismissals/:id/hold` — Mark held + reason; await server; held stays on board (not collected)
+apps/teacher-web/README.md:61:- `POST /v1/dismissals/:id/retain` — reason + responsibleStaffId + safeDisposition → `dismissed_other_method` / disposition retained (never collected)
+apps/teacher-web/docs/TWO_MODE_CHECKLIST.md:17:| Classroom: mark held + reason | ✓ | | | **Implemented** — `POST /v1/dismissals/:id/hold` (W1-012/W1-018); await server; no optimistic success |
+apps/teacher-web/src/lib/api.ts:150:  return `/v1/dismissals?${params.toString()}`;
+apps/teacher-web/src/lib/api.ts:190:  return apiRequest<DismissalDto>(`/v1/dismissals/${dismissalId}/acknowledge-staging`, {
+apps/teacher-web/src/lib/api.ts:204:  return apiRequest<DismissalDto>(`/v1/dismissals/${dismissalId}/ready`, {
+apps/teacher-web/src/lib/api.ts:218:  return apiRequest<DismissalDto>(`/v1/dismissals/${dismissalId}/handoff`, {
+apps/teacher-web/src/lib/api.ts:232:  return apiRequest<DismissalDto>(`/v1/dismissals/${dismissalId}/confirm-physical-handoff`, {
+apps/teacher-web/src/lib/api.ts:240:/** POST /v1/dismissals/:id/hold — server-authoritative; do not optimistic-success. */
+apps/teacher-web/src/lib/api.ts:247:  return apiRequest<DismissalDto>(`/v1/dismissals/${dismissalId}/hold`, {
+apps/teacher-web/src/lib/api.ts:256: * POST /v1/dismissals/:id/retain → dismissed_other_method (disposition retained).
+apps/teacher-web/src/lib/api.ts:270:  return apiRequest<DismissalDto>(`/v1/dismissals/${dismissalId}/retain`, {
+apps/teacher-web/src/components/DismissalCard.tsx:136:                    : 'POST /v1/dismissals/:id/hold'
+apps/teacher-web/src/components/DismissalCard.tsx:149:                  : 'POST /v1/dismissals/:id/retain — supervised leftover, not collected'
+apps/teacher-web/test/api-client.test.ts:79:    assert.ok(calls[0].url.includes('/v1/dismissals/d1/hold'));
+apps/teacher-web/test/api-client.test.ts:123:    assert.ok(calls[0].url.includes('/v1/dismissals/d1/retain'));
+apps/teacher-web/test/classroom-filter.test.ts:246:      '/v1/dismissals?sessionId=sess-1&classroomId=room-101',
+apps/teacher-web/test/classroom-filter.test.ts:248:    assert.equal(dismissalListPath('sess-1'), '/v1/dismissals?sessionId=sess-1');
+apps/teacher-web/src/lib/holdDisplay.ts:5: * - POST /v1/dismissals/:id/hold and /retain responses add disposition, reason,
+apps/teacher-web/src/lib/holdDisplay.ts:8: * - GET /v1/dismissals, GET /v1/sessions/:id/snapshot and SSE `snapshot` all use
+apps/rcc/src/lib/handoffBlock.ts:2: * TASK-P2-048c: 409 VISIT_DISASSOCIATED on POST /v1/dismissals/{id}/handoff (P2-048a/b).
+apps/rcc/src/lib/handoffBlock.ts:46: * The RCC's only handoff call (POST /v1/dismissals/{id}/handoff), used by
+apps/rcc/scripts/smoke-p2-024-outcome.mjs:173:    const handoff = await api('POST', `/v1/dismissals/${DISMISSAL}/handoff`, {
+apps/rcc/scripts/smoke-p2-024-outcome.mjs:200:    const physical = await api('POST', `/v1/dismissals/${DISMISSAL}/confirm-physical-handoff`, {
+apps/rcc/scripts/smoke-p2-024-outcome.mjs:230:      const physical = await api('POST', `/v1/dismissals/${DISMISSAL}/confirm-physical-handoff`, {
+apps/rcc/scripts/smoke-live.mjs:191:  const holdStudent = await api('POST', `/v1/dismissals/${d.dismissalId}/hold`, {
+apps/rcc/scripts/smoke-live.mjs:283:  const ack = await api('POST', `/v1/dismissals/${dB.dismissalId}/acknowledge-staging`, {
+apps/rcc/scripts/smoke-live.mjs:291:  const ready = await api('POST', `/v1/dismissals/${dB.dismissalId}/ready`, {
+apps/rcc/scripts/smoke-live.mjs:300:  const handoff = await api('POST', `/v1/dismissals/${dB.dismissalId}/handoff`, {
+apps/rcc/scripts/smoke-live.mjs:308:  const phys = await api('POST', `/v1/dismissals/${dB.dismissalId}/confirm-physical-handoff`, {
+apps/rcc/src/components/BatchCard.tsx:166:                title={canHold.reason ?? 'POST /v1/dismissals/:id/hold'}
+apps/rcc/src/components/BatchCard.tsx:172:                title={canRetain.reason ?? 'POST /v1/dismissals/:id/retain'}
+apps/rcc/src/lib/c3Actions.ts:41:  'Blocked: RESOLUTION_ACTION_BLOCKED (WORKFLOW_MISSING). POST /v1/dismissals/{dismissalId}/retain is not in OpenAPI. No request will be sent.';
+apps/rcc/src/lib/p2044Routes.test.tsx:473:    expect(calls[0]!.url).toBe('http://127.0.0.1:9/v1/dismissals/d1/hold');
+apps/rcc/src/lib/serverCodes.ts:92: * 409 VISIT_DISASSOCIATED from POST /v1/dismissals/{id}/handoff (P2-048b). This is a
+apps/rcc/src/api/client.ts:339:    return this.request('GET', `/v1/dismissals?sessionId=${encodeURIComponent(sessionId)}`);
+apps/rcc/src/api/client.ts:343:    return this.request('POST', `/v1/dismissals/${dismissalId}/acknowledge-staging`, {
+apps/rcc/src/api/client.ts:350:    return this.request('POST', `/v1/dismissals/${dismissalId}/ready`, {
+apps/rcc/src/api/client.ts:360:    return this.request('POST', `/v1/dismissals/${dismissalId}/handoff`, {
+apps/rcc/src/api/client.ts:370:    return this.request('POST', `/v1/dismissals/${dismissalId}/confirm-physical-handoff`, {
+apps/rcc/src/api/client.ts:377:   * POST /v1/dismissals/{id}/hold. responsibleStaffId is optional (P2-042); omit it
+apps/rcc/src/api/client.ts:385:    return this.request('POST', `/v1/dismissals/${dismissalId}/hold`, {
+apps/rcc/src/api/client.ts:400:    return this.request('POST', `/v1/dismissals/${dismissalId}/retain`, {
+apps/rcc/src/api/client.test.ts:183:    expect(urls[1]).toContain('/v1/dismissals/d1/hold');
+apps/rcc/src/lib/holdBody.ts:2: * POST /v1/dismissals/{dismissalId}/hold body (P2-042). responsibleStaffId is optional and
+
+$ rg -n "/v1/dismissals" apps/parent-web apps/delegate-web apps/parent-mobile apps/display apps/teacher-mobile apps/website
+(no matches)
+
+$ GET list callers (dismissals?sessionId)
+apps/teacher-web/src/lib/api.ts:150:  return `/v1/dismissals?${params.toString()}`;
+apps/rcc/src/api/client.ts:339:    return this.request('GET', `/v1/dismissals?sessionId=${encodeURIComponent(sessionId)}`);
+apps/rcc/src/components/VisitCard.tsx:25:  dismissals?: DismissalDto[];
+apps/teacher-web/scripts/seed-standard-demo.ts:95:  const dismissal = staged.dismissals?.[0];
+apps/teacher-web/test/classroom-filter.test.ts:246:      '/v1/dismissals?sessionId=sess-1&classroomId=room-101',
+apps/teacher-web/test/classroom-filter.test.ts:248:    assert.equal(dismissalListPath('sess-1'), '/v1/dismissals?sessionId=sess-1');
+apps/rcc/scripts/smoke-p2-024-outcome.mjs:143:    `status=${snap.status} etag=${snap.etag ?? snap.json?.etag ?? ''} dismissals=${snap.json?.dismissals?.length ?? 0}`,
+apps/rcc/scripts/smoke-p2-024-outcome.mjs:256:  const d2 = snap2.json?.dismissals?.find((x) => x.dismissalId === DISMISSAL);
+apps/rcc/scripts/smoke-live.mjs:382:    `batches=${snap2.json?.batches?.length} dismissals=${snap2.json?.dismissals?.length}`,
