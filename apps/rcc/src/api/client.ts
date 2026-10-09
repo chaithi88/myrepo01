@@ -1,5 +1,7 @@
 import type {
   ApiErrorBody,
+  AssignExceptionOwnerBody,
+  AssignExceptionOwnerResponse,
   AuthorizeExitResponse,
   BatchDto,
   DismissalDto,
@@ -489,6 +491,24 @@ export class CloudApiClient {
    * reviewer. Body is only {expectedVersion, proposalId}. 201 records an approval that does
    * not authorize resolution (authorizesResolution=false, c3Action=unsupported).
    */
+  /**
+   * P2-048a POST /v1/exceptions/{exceptionId}/owner. The caller supplies the Idempotency-Key
+   * (one per submit attempt, reused on retry of that same attempt; see lib/ownerAssign.ts).
+   * Same key + same body replays the stored 200; same key + different body is 409
+   * IDEMPOTENCY_CONFLICT.
+   */
+  assignExceptionOwner(
+    exceptionId: string,
+    body: AssignExceptionOwnerBody,
+    idempotencyKey: string,
+  ): Promise<AssignExceptionOwnerResponse> {
+    return this.request(
+      'POST',
+      `/v1/exceptions/${encodeURIComponent(exceptionId)}/owner`,
+      { body, idempotencyKey },
+    );
+  }
+
   approveSecondary(
     exceptionId: string,
     body: SecondaryApprovalBody,

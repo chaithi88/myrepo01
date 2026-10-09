@@ -39,7 +39,7 @@ export const SERVER_CODE_COPY: Record<string, string> = {
   NOT_CLOSED: 'Only a closed session can be reopened.',
   INVALID_STATE: 'The session is not in a state that can be closed.',
   IDEMPOTENCY_CONFLICT: 'This idempotency key was already used with a different body.',
-  REASON_REQUIRED: 'A reason is required.',
+  REASON_REQUIRED: 'A reason is required. A blank or spaces-only reason is not accepted.',
   CLOSE_EFFECT_FORBIDDEN: 'Close and reopen do not clear holds, resolve cases, or mark collected.',
   SESSION_NOT_FOUND: 'Session not found in this school.',
   // Shared
@@ -52,7 +52,12 @@ export const SERVER_CODE_COPY: Record<string, string> = {
   WORKFLOW_TARGET_MISSING:
     'mismatched_tag_plate needs the case visit in this session, still detected or needing resolution, with its server version.',
   VISIT_DISASSOCIATED:
-    'This visit observation was disassociated and has no vehicle or family. It cannot be batched, staged, or authorized to exit.',
+    'This visit observation was disassociated (a recorded visit disassociation, not an exception resolution). It cannot be batched, staged, authorized to exit, or handed off. No re-link workflow exists, so the visit stays blocked.',
+  // Exception owner (P2-048a/b)
+  OWNER_NOT_ELIGIBLE:
+    'The chosen owner is not an active staff member with a staff membership at this school. Nothing changed.',
+  IDEMPOTENCY_KEY_MISSING: 'The request had no Idempotency-Key header and was refused.',
+  NOT_FOUND: 'Not found in this school (unknown id or another school).',
   RESOLUTION_NOT_ALLOWED: 'No resolution action is offered for this exception type.',
   RESOLUTION_ACTION_BLOCKED: 'The mapped action is blocked because its workflow is missing.',
   EVIDENCE_REQUIRED: 'Approved evidence is required and no evidence registry exists.',
@@ -81,4 +86,16 @@ export const NON_CONFLICT_409 = new Set([
 
 export function isRefusalNotConflict(status: number, code: string): boolean {
   return status === 409 && NON_CONFLICT_409.has(code);
+}
+
+/**
+ * 409 VISIT_DISASSOCIATED from POST /v1/dismissals/{id}/handoff (P2-048b). This is a
+ * visit-observation disassociation, distinct from exception resolution. No re-link action
+ * exists in the RCC or the contract, so the visit stays blocked at handoff.
+ */
+export const HANDOFF_VISIT_DISASSOCIATED_COPY =
+  'Handoff refused: the visit observation for this student was disassociated. That is a visit-observation disassociation, not an exception resolution, and any exception stays as it is. Handoff and authorization state are unchanged. There is no re-link workflow, so this visit stays blocked for handoff.';
+
+export function explainHandoffDisassociated(message?: string): string {
+  return `VISIT_DISASSOCIATED: ${HANDOFF_VISIT_DISASSOCIATED_COPY}${message ? ` (${message})` : ''}`;
 }

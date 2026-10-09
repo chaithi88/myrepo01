@@ -208,6 +208,10 @@ export function ExceptionsWorkspace(props: { ops: Ops }) {
               reviewError={ops.reviews[selected.exceptionId]?.error ?? null}
               onPropose={(resolution) => void ops.proposeResolution(selected, resolution)}
               onApprove={() => void ops.approveSecondary(selected)}
+              ownerChoices={ops.ownerChoices}
+              ownerResult={ops.ownerResults[selected.exceptionId] ?? null}
+              offline={ops.offline}
+              onAssignOwner={(ownerUserId, reason) => void ops.assignOwner(selected, ownerUserId, reason)}
             />
           ) : (
             <p className="hint">Select a case. Nothing is resolved from an empty list.</p>
