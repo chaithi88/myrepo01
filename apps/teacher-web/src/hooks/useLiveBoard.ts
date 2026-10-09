@@ -6,6 +6,9 @@
  * When classroomId is set, snapshot, dismissal list, and SSE include that query
  * so a room switch replaces the payload instead of reading an unscoped union.
  * loadBoard false clears the list and does not query (CLASSROOM_REQUIRED / DENIED).
+ * P2-050: explicit refresh() replaces rows outright; live poll/SSE snapshots use
+ * reconcileDismissals so an older-version snapshot cannot regress a just-held row.
+ * Hold reason / disposition are never cached client-side (see lib/holdDisplay).
  */
 'use client';
 
@@ -18,6 +21,7 @@ import {
   listVisits,
   openSessionEvents,
 } from '@/lib/api';
+import { applyActionDismissal, reconcileDismissals } from '@/lib/holdDisplay';
 import {
   DEFAULT_RECOMMENDED_STALE_AFTER_MS,
   shouldShowStaleBanner,
@@ -92,8 +96,10 @@ export function useLiveBoard(opts: UseLiveBoardOptions): UseLiveBoardResult {
   const liveTransportRef = useRef<LiveTransport>('none');
   const hydrateGen = useRef(0);
 
-  const applySnapshot = useCallback((snap: SessionSnapshotDto) => {
-    setDismissals(snap.dismissals ?? []);
+  const applySnapshot = useCallback((snap: SessionSnapshotDto, live = false) => {
+    const incoming = snap.dismissals ?? [];
+    if (live) setDismissals((cur) => reconcileDismissals(cur, incoming));
+    else setDismissals(incoming);
     if (includeVisits) setVisits(snap.visits ?? []);
     setEtag(snap.etag);
     etagRef.current = snap.etag;
@@ -202,7 +208,7 @@ export function useLiveBoard(opts: UseLiveBoardOptions): UseLiveBoardResult {
         classroomId,
       });
       if (snap === null) return; // 304
-      applySnapshot(snap);
+      applySnapshot(snap, true);
       recomputeStale();
     } catch (err) {
       if (err instanceof ApiClientError && (err.status === 0 || err.status === 403)) {
@@ -287,7 +293,7 @@ export function useLiveBoard(opts: UseLiveBoardOptions): UseLiveBoardResult {
       if (event === 'snapshot') {
         try {
           const snap = JSON.parse(data) as SessionSnapshotDto;
-          applySnapshot(snap);
+          applySnapshot(snap, true);
           sseDisconnectedRef.current = false;
           setBoardError(null);
           recomputeStale();
@@ -376,9 +382,7 @@ export function useLiveBoard(opts: UseLiveBoardOptions): UseLiveBoardResult {
   }, [actor, sessionId, online, applySnapshot, pollSnapshot, recomputeStale, classroomId, loadBoard]);
 
   const applyDismissal = useCallback((updated: DismissalDto) => {
-    setDismissals((list) =>
-      list.map((d) => (d.dismissalId === updated.dismissalId ? updated : d)),
-    );
+    setDismissals((list) => applyActionDismissal(list, updated));
   }, []);
 
   return {

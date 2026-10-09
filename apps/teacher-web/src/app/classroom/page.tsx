@@ -19,6 +19,7 @@ import {
 import { FreshnessBanner, VersionConflictBanner } from '@/components/FreshnessBanner';
 import { useLiveBoard } from '@/hooks/useLiveBoard';
 import { isHeldDismissal, isRetainedDismissal } from '@/lib/eligibility';
+import { supervisionSummary } from '@/lib/holdDisplay';
 import {
   markPendingResolved,
   newIdempotencyKey,
@@ -460,9 +461,7 @@ export default function ClassroomPage() {
             <span className={`chip ${isHeldDismissal(d) ? 'held' : 'retained'}`}>
               {studentDisplay(d.studentId).displayName}
             </span>{' '}
-            · {d.state}
-            {d.safeDisposition ? ` · ${d.safeDisposition}` : ''}
-            {isRetainedDismissal(d) ? ' · not collected' : ' · held, not collected'}
+            · {d.state} · {supervisionSummary(d)}
           </li>
         ))}
         {supervised.length === 0 ? <li className="muted">None</li> : null}
