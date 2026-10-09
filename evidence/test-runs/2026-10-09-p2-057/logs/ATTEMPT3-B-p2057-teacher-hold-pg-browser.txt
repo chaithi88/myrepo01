@@ -1,0 +1,51 @@
+# 2026-10-09T15:32:26-0500 HEAD=f19e4a7d3cb33b72720b0c6680a3ffd7e9bb7e51 driver=pg-browser
+# cmd: env E2E_P2057_TEACHER_RESULTS=/workspace/rideguard-wt-qa-p2057/evidence/test-runs/2026-10-09-p2-057/logs/browser-teacher-hold.jsonl npx playwright test -c tests/e2e/playwright.p2057.config.ts tests/e2e/specs/p2-057-teacher-hold-reason.spec.ts --reporter=list
+
+Running 3 tests using 1 worker
+
+  ✓  1 [chrome] › tests/e2e/specs/p2-057-teacher-hold-reason.spec.ts:82:5 › T1 classroom staff "Mark held" with a reason: outcome recorded; no fake success (8.0s)
+  ✘  2 [chrome] › tests/e2e/specs/p2-057-teacher-hold-reason.spec.ts:124:5 › T2 hold reason shown in TeacherView survives a full page reload and equals the backend row (24.6s)
+  -  3 [chrome] › tests/e2e/specs/p2-057-teacher-hold-reason.spec.ts:152:5 › T3 pickup workspace retain with a reason (TeacherView dialog) survives reload; equals backend
+
+
+  1) [chrome] › tests/e2e/specs/p2-057-teacher-hold-reason.spec.ts:124:5 › T2 hold reason shown in TeacherView survives a full page reload and equals the backend row 
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoHaveText[2m([22m[32mexpected[39m[2m)[22m failed
+
+    Locator: locator('article.student-card').filter({ hasText: 'Jordan' }).first().getByTestId('hold-reason')
+    Expected string: [32m"Reason: P2-057 hold by pickup staff 1791577967022"[39m
+    Received: <element(s) not found>
+    Timeout: 20000ms
+
+    Call log:
+    [2m  - Expect "toHaveText" with timeout 20000ms[22m
+    [2m  - waiting for locator('article.student-card').filter({ hasText: 'Jordan' }).first().getByTestId('hold-reason')[22m
+
+
+      137 |     await page.reload({ waitUntil: 'domcontentloaded' });
+      138 |     await selectSession(page, '#sess');
+    > 139 |     await expect(jordanCard(page).getByTestId('hold-reason')).toHaveText(`Reason: ${reasonInForce}`);
+          |                                                               ^
+      140 |   }
+      141 |   await shot(page, 'T2-2-classroom-held-reason-after-reload');
+      142 |   const row = await backendRow();
+        at /workspace/rideguard-wt-qa-p2057/tests/e2e/specs/p2-057-teacher-hold-reason.spec.ts:139:63
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    evidence/test-runs/2026-10-09-p2-057/playwright/p2057-teacher-hold-output/p2-057-teacher-hold-reason-22ae9--and-equals-the-backend-row-chrome/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: evidence/test-runs/2026-10-09-p2-057/playwright/p2057-teacher-hold-output/p2-057-teacher-hold-reason-22ae9--and-equals-the-backend-row-chrome/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    evidence/test-runs/2026-10-09-p2-057/playwright/p2057-teacher-hold-output/p2-057-teacher-hold-reason-22ae9--and-equals-the-backend-row-chrome/trace.zip
+    Usage:
+
+        npx playwright show-trace evidence/test-runs/2026-10-09-p2-057/playwright/p2057-teacher-hold-output/p2-057-teacher-hold-reason-22ae9--and-equals-the-backend-row-chrome/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    [chrome] › tests/e2e/specs/p2-057-teacher-hold-reason.spec.ts:124:5 › T2 hold reason shown in TeacherView survives a full page reload and equals the backend row 
+  1 did not run
+  1 passed (39.0s)

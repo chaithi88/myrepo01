@@ -1,0 +1,197 @@
+# Page snapshot
+
+```yaml
+- generic [ref=e3]:
+  - navigation "RCC workspaces" [ref=e4]:
+    - link "Live" [ref=e5] [cursor=pointer]:
+      - /url: "#/live"
+    - link "Exceptions" [ref=e6] [cursor=pointer]:
+      - /url: "#/exceptions"
+    - link "Admin" [ref=e7] [cursor=pointer]:
+      - /url: "#/admin"
+  - generic [ref=e8]:
+    - banner [ref=e9]:
+      - link "RideGuard Kit home" [ref=e10] [cursor=pointer]:
+        - /url: /
+        - img "RideGuard Kit" [ref=e11] [cursor=pointer]
+      - generic [ref=e12]:
+        - strong [ref=e13]: Oakridge Elementary (synthetic)
+        - generic [ref=e14]: Session 2026-10-09T05:00:00.000Z · active · v1
+        - generic "Pinned operating mode (not a role)" [ref=e15]: Enhanced Security Mode
+        - generic "Session ACTIVE" [ref=e16]: ACTIVE
+        - generic [ref=e17]: Cloud healthy
+        - generic [ref=e18]: "Operator: P2-045 QA exception_operator 4503"
+    - paragraph [ref=e19]: 4 unresolved cases block a clean close. There is no force-close control here.
+    - generic [ref=e20]:
+      - region "Exception filters and list" [ref=e21]:
+        - heading "Exceptions" [level=2] [ref=e22]
+        - generic [ref=e23]:
+          - generic [ref=e24]:
+            - text: Severity
+            - combobox "Severity" [ref=e25]:
+              - option "All" [selected]
+              - option "critical"
+              - option "high"
+              - option "medium"
+              - option "low"
+          - generic [ref=e26]:
+            - text: Type
+            - combobox "Type" [ref=e27]:
+              - option "All"
+              - option "Unknown tag"
+              - option "Unreadable plate"
+              - option "Mismatched tag/plate" [selected]
+              - option "Duplicate active visit"
+              - option "Changed driver"
+              - option "Invalid QR"
+              - option "Missing student"
+              - option "Custody restriction"
+              - option "Late parent"
+              - option "Stalled vehicle"
+              - option "Overtaking"
+              - option "Staff disagreement"
+          - generic [ref=e28]:
+            - text: Lane
+            - combobox "Lane" [ref=e29]:
+              - option "All" [selected]
+              - option "lane-1"
+          - generic [ref=e30]:
+            - text: Owner
+            - combobox "Owner" [ref=e31]:
+              - option "All" [selected]
+              - option "Assigned"
+              - option "Unassigned"
+          - generic [ref=e32]:
+            - text: Min age (min)
+            - spinbutton "Minimum age minutes" [ref=e33]
+          - button "Clear filters" [ref=e34] [cursor=pointer]
+        - list [ref=e35]:
+          - listitem [ref=e36]:
+            - button "● high Mismatched tag/plate In progress Age < 1 min P2-045 QA exception_operator 4506 Lane n/a" [pressed] [ref=e37] [cursor=pointer]:
+              - generic [ref=e38] [cursor=pointer]: ● high
+              - generic [ref=e39] [cursor=pointer]: Mismatched tag/plate
+              - generic [ref=e40] [cursor=pointer]: In progress
+              - generic [ref=e41] [cursor=pointer]: Age < 1 min
+              - generic [ref=e42] [cursor=pointer]: P2-045 QA exception_operator 4506
+              - generic [ref=e43] [cursor=pointer]: Lane n/a
+      - region "Exception detail" [ref=e44]:
+        - generic [ref=e45]:
+          - heading "Mismatched tag/plate" [level=2] [ref=e46]
+          - paragraph [ref=e47]:
+            - generic [ref=e48]: In progress
+            - text: "· Owner: P2-045 QA exception_operator 4506"
+          - paragraph [ref=e49]: Session bbbb2222-2222-4222-8222-222222222201
+          - paragraph [ref=e50]: P2-045 UI mismatched_tag_plate
+          - paragraph [ref=e51]: Disassociate a false observation
+          - status [ref=e52]: Visit observation disassociated (visit fe716255-eb6b-445a-8d38-9ea175bd1c2d, by 33333333-3333-4333-8333-333333404503 at 2026-10-09T20:26:44.747Z). The exception is not resolved; it remains In progress.
+          - region "Exception owner" [ref=e53]:
+            - heading "Owner" [level=3] [ref=e54]
+            - paragraph [ref=e55]: "Owner: P2-045 QA exception_operator 4506"
+            - paragraph [ref=e56]: "Ownership does not grant release authority, roles, or self-approval: the owner cannot approve this case’s secondary review. Assigning an owner does not resolve the case, clear a hold, or confirm handoff."
+            - list "Eligible owners (from the server)" [ref=e57]:
+              - listitem [ref=e58]:
+                - generic [ref=e59]: Oak RCC Operator
+                - text: ·
+                - generic [ref=e60]: rcc_operator, pickup_staff
+              - listitem [ref=e61]:
+                - generic [ref=e62]: Oak Classroom Staff
+                - text: ·
+                - generic [ref=e63]: classroom_staff
+              - listitem [ref=e64]:
+                - generic [ref=e65]: Oak School Admin
+                - text: ·
+                - generic [ref=e66]: school_admin
+              - listitem [ref=e67]:
+                - generic [ref=e68]: Oak Enhanced Verifier
+                - text: ·
+                - generic [ref=e69]: enhanced_verifier
+              - listitem [ref=e70]:
+                - generic [ref=e71]: Oak Pickup Staff (exception cover)
+                - text: ·
+                - generic [ref=e72]: pickup_staff
+              - listitem [ref=e73]:
+                - generic [ref=e74]: P2-045 QA school_admin 4501
+                - text: ·
+                - generic [ref=e75]: school_admin
+              - listitem [ref=e76]:
+                - generic [ref=e77]: P2-045 QA school_admin 4502
+                - text: ·
+                - generic [ref=e78]: school_admin
+              - listitem [ref=e79]:
+                - generic [ref=e80]: P2-045 QA exception_operator 4503
+                - text: ·
+                - generic [ref=e81]: exception_operator
+              - listitem [ref=e82]:
+                - generic [ref=e83]: P2-045 QA exception_operator 4504
+                - text: ·
+                - generic [ref=e84]: exception_operator
+              - listitem [ref=e85]:
+                - generic [ref=e86]: P2-045 QA exception_operator 4505
+                - text: ·
+                - generic [ref=e87]: exception_operator
+              - listitem [ref=e88]:
+                - generic [ref=e89]: P2-045 QA exception_operator 4506
+                - text: ·
+                - generic [ref=e90]: exception_operator
+              - listitem [ref=e91]:
+                - generic [ref=e92]: P2-045 QA rcc_operator 4507
+                - text: ·
+                - generic [ref=e93]: rcc_operator
+              - listitem [ref=e94]:
+                - generic [ref=e95]: P2-045 QA pickup_staff 4508
+                - text: ·
+                - generic [ref=e96]: pickup_staff
+              - listitem [ref=e97]:
+                - generic [ref=e98]: P2-045 QA pickup_staff 4509
+                - text: ·
+                - generic [ref=e99]: pickup_staff
+              - listitem [ref=e100]:
+                - generic [ref=e101]: P2-045 QA exception_operator 4510
+                - text: ·
+                - generic [ref=e102]: exception_operator
+            - generic [ref=e103]:
+              - text: New owner
+              - combobox "New owner" [ref=e104]:
+                - option "Choose…" [selected]
+                - option "Oak RCC Operator · rcc_operator, pickup_staff"
+                - option "Oak Classroom Staff · classroom_staff"
+                - option "Oak School Admin · school_admin"
+                - option "Oak Enhanced Verifier · enhanced_verifier"
+                - option "Oak Pickup Staff (exception cover) · pickup_staff"
+                - option "P2-045 QA school_admin 4501 · school_admin"
+                - option "P2-045 QA school_admin 4502 · school_admin"
+                - option "P2-045 QA exception_operator 4503 · exception_operator"
+                - option "P2-045 QA exception_operator 4504 · exception_operator"
+                - option "P2-045 QA exception_operator 4505 · exception_operator"
+                - option "P2-045 QA exception_operator 4506 · exception_operator"
+                - option "P2-045 QA rcc_operator 4507 · rcc_operator"
+                - option "P2-045 QA pickup_staff 4508 · pickup_staff"
+                - option "P2-045 QA pickup_staff 4509 · pickup_staff"
+                - option "P2-045 QA exception_operator 4510 · exception_operator"
+            - generic [ref=e105]:
+              - text: Reason
+              - textbox "Reason" [ref=e106]
+            - paragraph [ref=e107]: Operational reason only, no custody details
+            - status [ref=e108]: "OWNER_REQUIRED: Choose an owner. No request will be sent."
+            - button "Reassign owner" [disabled] [ref=e109]
+          - paragraph [ref=e110]: An acknowledgement records that unresolved cases were seen. It is not a hold release, not a case outcome, and not a student handoff.
+          - paragraph [ref=e111]: "committed: Visit observation disassociated (visit fe716255-eb6b-445a-8d38-9ea175bd1c2d, now queued). The exception is not resolved; it stays open. This does not clear a hold or mark a student collected."
+    - region "Exception audit" [ref=e112]:
+      - heading "Audit" [level=3] [ref=e113]
+      - paragraph [ref=e114]: A resolve stays uncommitted until GET /v1/audit-events or the resolve response shows a success audit. Oak rcc_operator does not send POST resolve.
+      - table [ref=e115]:
+        - rowgroup [ref=e116]:
+          - row "When Who What Outcome Before → after" [ref=e117]:
+            - cell "When" [ref=e118]
+            - cell "Who" [ref=e119]
+            - cell "What" [ref=e120]
+            - cell "Outcome" [ref=e121]
+            - cell "Before → after" [ref=e122]
+        - rowgroup [ref=e123]:
+          - row "2026-10-09T20:26:44.744Z 33333333-3333-4333-8333-333333404503 visit_disassociate_observation success · server detected → queued" [ref=e124]:
+            - cell "2026-10-09T20:26:44.744Z" [ref=e125]
+            - cell "33333333-3333-4333-8333-333333404503" [ref=e126]
+            - cell "visit_disassociate_observation" [ref=e127]
+            - cell "success · server" [ref=e128]
+            - cell "detected → queued" [ref=e129]
+```

@@ -1,0 +1,73 @@
+# 2026-10-09T15:26:40-0500 HEAD=f19e4a7d3cb33b72720b0c6680a3ffd7e9bb7e51 driver=pg-browser
+# cmd: env npx playwright test -c tests/e2e/playwright.p2057.config.ts tests/e2e/specs/p2-045-rcc-closure.spec.ts --reporter=list
+
+Running 4 tests using 1 worker
+
+  ✓  1 [chrome] › tests/e2e/specs/p2-045-rcc-closure.spec.ts:106:5 › 7a disassociation wording: visit observation, not exception resolution; case stays open (backend) (1.9s)
+  ✓  2 [chrome] › tests/e2e/specs/p2-045-rcc-closure.spec.ts:132:5 › 7b blocked reasons visible: blocked C3 action and unsupported type (948ms)
+  ✓  3 [chrome] › tests/e2e/specs/p2-045-rcc-closure.spec.ts:146:5 › 7c propose (exception_operator) -> approve (different person) -> new proposal invalidates (UI + backend) (3.7s)
+  ✘  4 [chrome] › tests/e2e/specs/p2-045-rcc-closure.spec.ts:198:5 › 7d close/reopen: non-admin blocked; server reasons shown; close -> reopen -> re-close (UI + backend) (23.4s)
+
+
+  1) [chrome] › tests/e2e/specs/p2-045-rcc-closure.spec.ts:198:5 › 7d close/reopen: non-admin blocked; server reasons shown; close -> reopen -> re-close (UI + backend) 
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoContainText[2m([22m[32mexpected[39m[2m)[22m failed
+
+    Locator: getByTestId('session-result')
+    Expected string: [32m"[7mA studen[27mt has no[7m terminal disposition yet.[27m"[39m
+    Received string: [31m"[7mRECONCILIATION_INCOMPLETE: The server found a visi[27mt [7mt[27mha[7mt i[27ms no[7mt exited or cancelled, or a batch that is not closed. Reconciliation is computed by the server from those rows; no typed id can satisfy it. (Visit bbbb2222-2222-4222-8222-222222222211 is queued and is not reconciled)[27m"[39m
+    Timeout: 20000ms
+
+    Call log:
+    [2m  - Expect "toContainText" with timeout 20000ms[22m
+    [2m  - waiting for getByTestId('session-result')[22m
+    [2m    23 × locator resolved to <p role="status" data-testid="session-result">RECONCILIATION_INCOMPLETE: The server found a vis…</p>[22m
+    [2m       - unexpected value "RECONCILIATION_INCOMPLETE: The server found a visit that is not exited or cancelled, or a batch that is not closed. Reconciliation is computed by the server from those rows; no typed id can satisfy it. (Visit bbbb2222-2222-4222-8222-222222222211 is queued and is not reconciled)"[22m
+
+
+      222 |   await fill();
+      223 |   await admin.getByTestId('close-session').click();
+    > 224 |   await expect(admin.getByTestId('session-result')).toContainText('A student has no terminal disposition yet.');
+          |                                                     ^
+      225 |   await shot(admin, '7d-2-admin-disposition-incomplete');
+      226 |   expect((await read(`SELECT status FROM dismissal_session WHERE id = ?`, [SESSION]))[0].status).toBe('active');
+      227 |
+        at /workspace/rideguard-wt-qa-p2057/tests/e2e/specs/p2-045-rcc-closure.spec.ts:224:53
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    evidence/test-runs/2026-10-09-p2-057/playwright/p2045-rcc-closure-output/p2-045-rcc-closure-7d-clos-76975-open---re-close-UI-backend--chrome/test-failed-4.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: screenshot (image/png) ──────────────────────────────────────────────────────────
+    evidence/test-runs/2026-10-09-p2-057/playwright/p2045-rcc-closure-output/p2-045-rcc-closure-7d-clos-76975-open---re-close-UI-backend--chrome/test-failed-5.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #3: screenshot (image/png) ──────────────────────────────────────────────────────────
+    evidence/test-runs/2026-10-09-p2-057/playwright/p2045-rcc-closure-output/p2-045-rcc-closure-7d-clos-76975-open---re-close-UI-backend--chrome/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #4: screenshot (image/png) ──────────────────────────────────────────────────────────
+    evidence/test-runs/2026-10-09-p2-057/playwright/p2045-rcc-closure-output/p2-045-rcc-closure-7d-clos-76975-open---re-close-UI-backend--chrome/test-failed-2.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #5: screenshot (image/png) ──────────────────────────────────────────────────────────
+    evidence/test-runs/2026-10-09-p2-057/playwright/p2045-rcc-closure-output/p2-045-rcc-closure-7d-clos-76975-open---re-close-UI-backend--chrome/test-failed-6.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #6: screenshot (image/png) ──────────────────────────────────────────────────────────
+    evidence/test-runs/2026-10-09-p2-057/playwright/p2045-rcc-closure-output/p2-045-rcc-closure-7d-clos-76975-open---re-close-UI-backend--chrome/test-failed-3.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: evidence/test-runs/2026-10-09-p2-057/playwright/p2045-rcc-closure-output/p2-045-rcc-closure-7d-clos-76975-open---re-close-UI-backend--chrome/error-context.md
+
+    attachment #8: trace (application/zip) ─────────────────────────────────────────────────────────
+    evidence/test-runs/2026-10-09-p2-057/playwright/p2045-rcc-closure-output/p2-045-rcc-closure-7d-clos-76975-open---re-close-UI-backend--chrome/trace.zip
+    Usage:
+
+        npx playwright show-trace evidence/test-runs/2026-10-09-p2-057/playwright/p2045-rcc-closure-output/p2-045-rcc-closure-7d-clos-76975-open---re-close-UI-backend--chrome/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    [chrome] › tests/e2e/specs/p2-045-rcc-closure.spec.ts:198:5 › 7d close/reopen: non-admin blocked; server reasons shown; close -> reopen -> re-close (UI + backend) 
+  3 passed (33.3s)

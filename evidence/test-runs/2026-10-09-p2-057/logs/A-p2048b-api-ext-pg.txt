@@ -1,0 +1,75 @@
+# 2026-10-09T15:23:04-0500 HEAD=f19e4a7d3cb33b72720b0c6680a3ffd7e9bb7e51 driver=pg
+# cmd: env CLOUD_DB_DRIVER=pg node --import tsx --test --test-reporter=spec tests/acceptance/p2-054/p2048b-api.test.ts
+[P2-049 TCP-PG GUARD OK] {"task":"P2-057","file":"/workspace/rideguard-wt-qa-p2057/tests/acceptance/p2-054/p2048b-api.test.ts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55449,"urlHost":"127.0.0.1","urlPort":55449,"url":"postgresql://rg_qa_p2057:***@127.0.0.1:55449/rg_qa_p2057_2bd3444ab37242fc","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55449,"current_database":"rg_qa_p2057_2bd3444ab37242fc","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql"],"at":"2026-10-09T20:23:05.918Z"}
+▶ 0 identities
+  ✔ QA identities resolve with intended roles; userOakRcc unchanged (rcc_operator+pickup_staff) (45.589943ms)
+✔ 0 identities (384.024665ms)
+▶ A VISIT_DISASSOCIATED at handoff / reserve-release / commit-consumption (RG016 P2-048a §1)
+  ✔ A1 handoff: disassociated visit -> 409 VISIT_DISASSOCIATED; everything unchanged; retry same key still 409 (101.636926ms)
+  ✔ A1-control handoff on a re-resolved (never disassociated) visit with the same fixture -> 200 release_authorized (47.131115ms)
+  ✔ A2 reserve-release on a disassociated visit -> 409; no reservation; grant/audit/outbox unchanged (69.765278ms)
+  ✔ A3 reserve -> disassociate -> commit-consumption -> 409; reservation, grant, version, audit, outbox unchanged (79.381615ms)
+  ✔ A3-control reserve -> commit on a clean visit -> 200 consumed (proves the 409s are the disassociation rule) (47.845207ms)
+  ✔ A4 observation: reserve with visitId null for a student whose visit is disassociated (contract keys on the visit) (43.462849ms)
+  ✔ A5 no re-link: every disassociated visit keeps vehicle/family null; a rejected re-associate resolve changes nothing (27.116893ms)
+  ✔ A6 no signal command for any session used by the rejection cases (1.953321ms)
+✔ A VISIT_DISASSOCIATED at handoff / reserve-release / commit-consumption (RG016 P2-048a §1) (419.218026ms)
+▶ B POST /exceptions/{id}/owner (RG016 P2-048a §2; OpenAPI assignExceptionOwner)
+  ✔ B1 roles: rcc_operator, pickup_staff, guardian, userOakRcc (rcc+pickup), Pine-only operator via Oak header -> 403 ROLE_DENIED; no write (19.390698ms)
+  ✔ B2 cross-school / unknown case -> 404 NOT_FOUND (15.900087ms)
+  ✔ B3 ineligible owner -> 422 OWNER_NOT_ELIGIBLE (guardian, deactivated, other-school, no membership, unknown user) (34.930217ms)
+  ✔ B4 version: omitted/null -> 409 VERSION_REQUIRED; mismatch -> 409 STALE_VERSION; non-integer/0 -> 422 VALIDATION (17.7938ms)
+  ✔ B5 reason: missing / empty / blank / non-string -> 422 REASON_REQUIRED; malformed fields -> 422 VALIDATION; bay -> 400; no key -> 400 (28.912785ms)
+  ✔ B6 school_admin assigns first owner: 200; response/audit/event per contract; version bumped; status unchanged (54.253521ms)
+  ✔ B7 idempotency: same key + same body -> same response, no second audit/event/version; same key + different body -> 409 IDEMPOTENCY_CONFLICT (17.285953ms)
+  ✔ B8 exception_operator reassigns A -> B: 200; previous=A; audit before=A after=B; event actorRole exception_operator (16.283776ms)
+  ✔ B9 eligible staff owners beyond exception_operator (pickup_staff) accepted; observations for open questions (28.954557ms)
+✔ B POST /exceptions/{id}/owner (RG016 P2-048a §2; OpenAPI assignExceptionOwner) (265.418106ms)
+▶ B-close ownerless case: assign owner, then A2 close succeeds (RG016 A2 "named owner" + P2-048a)
+  ✔ unowned open case blocks close (ACKNOWLEDGEMENT_INCOMPLETE); after assignment close -> 200; case stays open and owned (42.018125ms)
+✔ B-close ownerless case: assign owner, then A2 close succeeds (RG016 A2 "named owner" + P2-048a) (42.264736ms)
+▶ C ownership grants no self-approval (RG016 B1 separation + P2-048a §2)
+  ✔ C1 current owner (assigned via the new route) approving -> 403 SELF_APPROVAL_FORBIDDEN; no approval row (12.178177ms)
+  ✔ C2 owner + proposer: reassign owner to the proposer -> proposer approving -> 403 SELF_APPROVAL_FORBIDDEN (26.991857ms)
+  ✔ C3 owner who proposes a new proposal then approves it -> 403 SELF_APPROVAL_FORBIDDEN (68.90572ms)
+  ✔ C4 approver later becomes owner -> reviewerStillEligible false (approval stops counting) (48.949861ms)
+  ✔ C5 pickup_staff owner gains no review/propose role -> 403 on approve and propose (26.737361ms)
+✔ C ownership grants no self-approval (RG016 B1 separation + P2-048a §2) (228.923198ms)
+▶ P2-057 setup
+  ✔ insert P2-057 identities (9.381879ms)
+✔ P2-057 setup (9.668084ms)
+▶ P2-057 a: GET eligible-owners <-> POST owner parity (both directions)
+  ✔ a0 read is school_admin/exception_operator only; cross-school 404; writes nothing (35.847963ms)
+  ✔ a1 every listed user is assignable (200), and the list matches the schema and the expected population (321.786244ms)
+  ✔ a2 every non-listed candidate is refused 422 OWNER_NOT_ELIGIBLE, and anyone the route accepts is listed (74.44154ms)
+  ✔ a3 list follows a membership change (deactivate) and the route agrees (13.803188ms)
+✔ P2-057 a: GET eligible-owners <-> POST owner parity (both directions) (479.752238ms)
+▶ P2-057 b: past owner cannot approve (Security NEW-1)
+  ✔ b1 Security repro: owner X self-reassigns to Y after the proposal, then X approves -> 403 SELF_APPROVAL_FORBIDDEN; nothing written (30.231446ms)
+  ✔ b2 X handed ownership and got it back then away again: still refused; review read shows no valid approval (27.99797ms)
+  ✔ b3 approver becomes owner later and ownership moves away: approval no longer counts (reviewerStillEligible false) (41.972793ms)
+  ✔ b4 control (P2-048d rule): owner only BEFORE the current proposal may approve -> 201 (11.498602ms)
+✔ P2-057 b: past owner cannot approve (Security NEW-1) (154.126419ms)
+▶ P2-057 c: GET /v1/dismissals gated to LIVE_SESSION_READ_ROLES
+  ✔ c1 guardian, device_adapter (and seeded guardian Avery) -> 403 ROLE_DENIED, no rows; staff -> 200 (50.122611ms)
+✔ P2-057 c: GET /v1/dismissals gated to LIVE_SESSION_READ_ROLES (50.359781ms)
+▶ P2-057 d: hold/retain with custody-text keys -> 422 RESTRICTION_DETAIL_FORBIDDEN, nothing changes
+  ✔ d1 hold: each of the five keys refused; row, audit, outbox, idempotency unchanged (62.471934ms)
+  ✔ d2 retain: each of the five keys refused; nothing changes (44.035533ms)
+✔ P2-057 d: hold/retain with custody-text keys -> 422 RESTRICTION_DETAIL_FORBIDDEN, nothing changes (106.819273ms)
+▶ P2-057 e: hold/retain detail on GET /dismissals, snapshot and live SSE (DismissalRow)
+  ✔ e1 held + retained rows carry the action detail on all three surfaces; SSE event observed live; other rows carry none (3093.010997ms)
+  ✔ e2 classroom-scoped read (classroom_staff) still sees detail only for rows in scope; no extra fields (26.572332ms)
+✔ P2-057 e: hold/retain detail on GET /dismissals, snapshot and live SSE (DismissalRow) (3120.10549ms)
+▶ P2-057 f: retain (and hold) with invalid responsible staff -> 422 RESPONSIBLE_STAFF_INVALID, nothing changes
+  ✔ f1 retain: unknown, guardian, deactivated membership, deactivated app_user, other-school, no-membership, device_adapter (98.964531ms)
+  ✔ f2 observation: responsible staff whose app_user is deactivated (membership still active) (34.865622ms)
+✔ P2-057 f: retain (and hold) with invalid responsible staff -> 422 RESPONSIBLE_STAFF_INVALID, nothing changes (134.157372ms)
+ℹ tests 40
+ℹ suites 12
+ℹ pass 40
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6140.005229

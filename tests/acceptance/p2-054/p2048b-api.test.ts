@@ -1,5 +1,7 @@
 /**
  * TASK-P2-054 — QA API verification of Backend P2-048b on product commit a505fec (main).
+ * TASK-P2-057 (f19e4a7): extended at the end of this file with cases a–f (eligible-owners parity, NEW-1,
+ * GET /dismissals gate, custody keys on hold/retain, hold/retain detail on list/snapshot/SSE, retain staff).
  *
  * Oracles come from the CONTRACT, not from cloud-api:
  *  - docs/architecture/RG016_SESSION_CLOSE_AND_RESOLUTIONS.md §"P2-048a" (cited RG016/P2-048a §1, §2),
@@ -726,5 +728,424 @@ describe('C ownership grants no self-approval (RG016 B1 separation + P2-048a §2
     assert.ok(['SELF_APPROVAL_FORBIDDEN', 'ROLE_DENIED'].includes(String(a.code)));
     expectCode(await call('POST', `/v1/exceptions/${caseId}/resolution-proposals`, U.pickupOnly, { expectedVersion: await v(), proposedResolution: 'disassociate_false_observation' }), 403, 'ROLE_DENIED', 'C5', 'pickup_staff owner proposes');
     expectCode(await call('POST', `/v1/exceptions/${caseId}/resolve`, U.pickupOnly, { expectedVersion: await v(), resolution: 'disassociate_false_observation', reason: 'owner resolve' }), 403, 'ROLE_DENIED', 'C5', 'pickup_staff owner resolves');
+  });
+});
+
+// =====================================================================================================
+// TASK-P2-057 extension (product commit f19e4a7). Existing assertions above are unchanged.
+// Oracles:
+//  - RG016 §P2-048e + OpenAPI listEligibleExceptionOwners ("a user on the list must not get 422
+//    OWNER_NOT_ELIGIBLE, and a user the route would accept must be on the list").
+//  - Security NEW-1 (evidence/handoffs/TASK-P2-054s-security-recheck.md) + OpenAPI createSecondaryApproval
+//    separation code 403 SELF_APPROVAL_FORBIDDEN; P2-048d rule "owned at/after the current proposal".
+//  - RG016 §P2-048g.2 + OpenAPI listDismissals: guardian and device_adapter -> 403 ROLE_DENIED.
+//  - RG016 §P2-048g.4 + OpenAPI holdDismissal: custody keys -> 422 RESTRICTION_DETAIL_FORBIDDEN, nothing
+//    changes; "The server's retain endpoint is to reject the same keys with the same code."
+//  - RG016 §P2-050c + OpenAPI DismissalRow / DismissalListResponse / SessionSnapshot / x-sse-events.
+//  - Retain staff: P2-050d / Coordinator ruling = hold's check, 422 RESPONSIBLE_STAFF_INVALID
+//    (OpenAPI HoldDismissalRequest.responsibleStaffId wording; retain itself is not in OpenAPI).
+// =====================================================================================================
+const V = {
+  deactUser: '33333333-3333-4333-8333-333333405701', // exception_operator membership active, app_user.deactivated_at set (P2-050e)
+  deviceAdapter: '33333333-3333-4333-8333-333333405702', // device_adapter only
+  classroomOnly: '33333333-3333-4333-8333-333333405703', // classroom_staff only (staff, eligible owner)
+  xOwner: '33333333-3333-4333-8333-333333405704', // exception_operator: owner at proposal time, then reassigns away (NEW-1)
+  yOwner: '33333333-3333-4333-8333-333333405705', // exception_operator: next owner
+  preOwner: '33333333-3333-4333-8333-333333405706', // exception_operator: owner only BEFORE the proposal
+  holdStaff: '33333333-3333-4333-8333-333333405707', // pickup_staff named responsible on hold/retain
+  pineStaff: '33333333-3333-4333-8333-333333405708', // pickup_staff at Pine only
+} as const;
+
+describe('P2-057 setup', () => {
+  it('insert P2-057 identities', async () => {
+    await insertUser(V.deactUser, ['exception_operator']);
+    await h.db.run(`UPDATE app_user SET deactivated_at = ? WHERE id = ?`, [new Date().toISOString(), V.deactUser]);
+    await insertUser(V.deviceAdapter, ['device_adapter']);
+    await insertUser(V.classroomOnly, ['classroom_staff']);
+    for (const id of [V.xOwner, V.yOwner, V.preOwner]) await insertUser(id, ['exception_operator']);
+    await insertUser(V.holdStaff, ['pickup_staff']);
+    await insertUser(V.pineStaff, ['pickup_staff'], IDS.schoolPine);
+  });
+});
+
+// ---------------------------------------------------------------- (a) eligible-owners parity
+describe('P2-057 a: GET eligible-owners <-> POST owner parity (both directions)', { concurrency: 1 }, () => {
+  let caseId = '';
+  const v = async () => (await caseRow(caseId)).version;
+  const eligUrl = () => `/v1/exceptions/${caseId}/eligible-owners`;
+  before(async () => {
+    const { sessionId } = await newSession('STANDARD');
+    caseId = (await createCase(U.creator, { sessionId, type: 'stalled_vehicle' })).id;
+  });
+
+  it('a0 read is school_admin/exception_operator only; cross-school 404; writes nothing', async () => {
+    const a0 = await count(h.db, `SELECT COUNT(*) AS c FROM audit_event`);
+    const o0 = await count(h.db, `SELECT COUNT(*) AS c FROM outbox_event`);
+    for (const [label, id] of [['rcc_operator', U.rccOnly], ['pickup_staff', U.pickupOnly], ['guardian', U.guardianOnly], ['userOakRcc', IDS.userOakRcc], ['device_adapter', V.deviceAdapter], ['classroom_staff', V.classroomOnly]] as const) {
+      expectCode(await call('GET', eligUrl(), id), 403, 'ROLE_DENIED', 'a0', `eligible-owners as ${label}`);
+    }
+    expectCode(await call('GET', eligUrl(), U.pineAdmin, undefined, { schoolId: IDS.schoolPine }), 404, 'NOT_FOUND', 'a0', 'Pine school_admin on Oak case');
+    expectCode(await call('GET', `/v1/exceptions/${randomUUID()}/eligible-owners`, U.adminA), 404, 'NOT_FOUND', 'a0', 'unknown case');
+    const ok = await call('GET', eligUrl(), U.opAssign);
+    expectCode(ok, 200, null, 'a0', 'exception_operator reads');
+    assert.equal(await count(h.db, `SELECT COUNT(*) AS c FROM audit_event`), a0, 'no audit');
+    assert.equal(await count(h.db, `SELECT COUNT(*) AS c FROM outbox_event`), o0, 'no outbox');
+  });
+
+  it('a1 every listed user is assignable (200), and the list matches the schema and the expected population', async () => {
+    const r = await call('GET', eligUrl(), U.adminA);
+    expectCode(r, 200, null, 'a1', 'GET eligible-owners');
+    const err = schemaErrors('EligibleExceptionOwnersResponse', r.body);
+    rec('a1', 'EligibleExceptionOwnersResponse schema', 'valid', err ?? 'valid');
+    assert.equal(err, null, err ?? '');
+    const listed: string[] = r.body.eligibleOwners.map((o: any) => o.userId);
+    assert.equal(new Set(listed).size, listed.length, 'no duplicates');
+    const mustList = [U.adminA, U.adminB, U.creator, U.opAssign, U.ownerA, U.ownerB, U.proposer, U.reviewer, U.rccOnly, U.pickupOnly, V.classroomOnly, V.xOwner, V.holdStaff, IDS.userOakRcc, IDS.userOakAdmin];
+    const mustNot = [U.guardianOnly, U.inactiveOp, U.pineOp, U.pineAdmin, U.noMembership, IDS.userOakGuardianAvery, V.deactUser, V.deviceAdapter, V.pineStaff];
+    rec('a1', 'population', 'all active Oak staff listed; guardian/deactivated(membership or app_user)/other-school/no-membership/device_adapter absent', {
+      listedCount: listed.length, missing: mustList.filter((x) => !listed.includes(x)), wronglyListed: mustNot.filter((x) => listed.includes(x)),
+    });
+    for (const id of mustList) assert.ok(listed.includes(id), `expected ${id} listed`);
+    for (const id of mustNot) assert.ok(!listed.includes(id), `expected ${id} NOT listed`);
+    for (const o of r.body.eligibleOwners) {
+      for (const k of Object.keys(o)) assert.ok(['userId', 'displayName', 'roles'].includes(k), `no extra field ${k}`);
+      assert.ok(!o.roles.includes('guardian') && !o.roles.includes('device_adapter'));
+    }
+    // Direction 1: every listed user is accepted by the owner route.
+    const results: Record<string, number | string> = {};
+    let cur: string | null = (await caseRow(caseId)).owner;
+    for (const id of listed) {
+      if (id === cur) { results[id] = 'skipped (current owner; same-owner reassign is open question O3)'; continue; }
+      const a = await call('POST', ownerUrl(caseId), U.adminA, { expectedVersion: await v(), ownerUserId: id, reason: 'P2-057 parity: listed user' });
+      results[id] = a.status === 200 ? 200 : `${a.status} ${a.code}`;
+      if (a.status === 200) cur = id;
+    }
+    const bad = Object.entries(results).filter(([, s]) => s !== 200 && !String(s).startsWith('skipped'));
+    rec('a1', 'each listed user assigned through POST owner', 'all 200 (no listed user gets 422 OWNER_NOT_ELIGIBLE)', { results, failures: bad });
+    assert.deepEqual(bad, []);
+    assert.equal((await caseRow(caseId)).owner, cur);
+  });
+
+  it('a2 every non-listed candidate is refused 422 OWNER_NOT_ELIGIBLE, and anyone the route accepts is listed', async () => {
+    const r = await call('GET', eligUrl(), U.opAssign);
+    const listed: string[] = r.body.eligibleOwners.map((o: any) => o.userId);
+    const users = (await h.db.all<any>(`SELECT id FROM app_user ORDER BY id`)).map((x) => String(x.id));
+    const candidates = [...users, randomUUID()];
+    const c0 = await caseRow(caseId);
+    const out: Record<string, string> = {};
+    const mismatch: string[] = [];
+    for (const id of candidates) {
+      const inList = listed.includes(id);
+      if (inList) continue; // direction 1 covered in a1
+      const a = await call('POST', ownerUrl(caseId), U.adminA, { expectedVersion: c0.version, ownerUserId: id, reason: 'P2-057 parity: not listed' });
+      out[id] = `${a.status} ${a.code ?? ''}`.trim();
+      if (!(a.status === 422 && a.code === 'OWNER_NOT_ELIGIBLE')) mismatch.push(id);
+    }
+    rec('a2', 'every app_user NOT on the list (+ unknown uuid) -> POST owner', '422 OWNER_NOT_ELIGIBLE for each; case unchanged', { tried: Object.keys(out).length, out, mismatch });
+    assert.deepEqual(mismatch, []);
+    assert.deepEqual(await caseRow(caseId), c0);
+  });
+
+  it('a3 list follows a membership change (deactivate) and the route agrees', async () => {
+    const tmp = '33333333-3333-4333-8333-333333405709';
+    await insertUser(tmp, ['pickup_staff']);
+    let l = (await call('GET', eligUrl(), U.adminA)).body.eligibleOwners.map((o: any) => o.userId);
+    assert.ok(l.includes(tmp));
+    // FIXTURE: deactivate the membership (memberships route has no deactivate verb in the contract).
+    await h.db.run(`UPDATE membership SET deactivated_at = ? WHERE user_id = ?`, [new Date().toISOString(), tmp]);
+    l = (await call('GET', eligUrl(), U.adminA)).body.eligibleOwners.map((o: any) => o.userId);
+    const a = await call('POST', ownerUrl(caseId), U.adminA, { expectedVersion: await v(), ownerUserId: tmp, reason: 'deactivated now' });
+    rec('a3', 'after membership deactivation', 'not listed AND 422 OWNER_NOT_ELIGIBLE', { listed: l.includes(tmp), status: a.status, code: a.code });
+    assert.ok(!l.includes(tmp));
+    expectCode(a, 422, 'OWNER_NOT_ELIGIBLE', 'a3', 'assign deactivated');
+  });
+});
+
+// ---------------------------------------------------------------- (b) NEW-1 past-owner approval
+describe('P2-057 b: past owner cannot approve (Security NEW-1)', { concurrency: 1 }, () => {
+  let caseId = '';
+  let proposalId = '';
+  const v = async () => (await caseRow(caseId)).version;
+  const assign = async (owner: string, actor: string) => {
+    const r = await call('POST', ownerUrl(caseId), actor, { expectedVersion: await v(), ownerUserId: owner, reason: `P2-057 b owner -> ${owner.slice(-4)}` });
+    expectCode(r, 200, null, 'b', `assign ${owner.slice(-4)} by ${actor.slice(-4)}`);
+  };
+  const approve = async (actor: string) => call('POST', `/v1/exceptions/${caseId}/secondary-approvals`, actor, { expectedVersion: await v(), proposalId });
+  const approvals = () => count(h.db, `SELECT COUNT(*) AS c FROM exception_secondary_approval WHERE exception_id = ?`, [caseId]);
+
+  before(async () => {
+    const { sessionId } = await newSession('STANDARD');
+    caseId = (await createCase(U.creator, { sessionId, type: 'staff_disagreement' })).id;
+    await assign(V.preOwner, U.adminA); // pre-proposal-only owner
+    await assign(V.xOwner, U.adminA); // owner at proposal time
+    const p = await call('POST', `/v1/exceptions/${caseId}/resolution-proposals`, U.proposer, { expectedVersion: await v(), proposedResolution: 'disassociate_false_observation' });
+    assert.equal(p.status, 201, JSON.stringify(p.body));
+    proposalId = p.body.proposal.proposalId;
+  });
+
+  it('b1 Security repro: owner X self-reassigns to Y after the proposal, then X approves -> 403 SELF_APPROVAL_FORBIDDEN; nothing written', async () => {
+    expectCode(await approve(V.xOwner), 403, 'SELF_APPROVAL_FORBIDDEN', 'b1', 'current owner X approves');
+    await assign(V.yOwner, V.xOwner); // X (exception_operator) reassigns own case away
+    const n0 = await approvals();
+    const c0 = await caseRow(caseId);
+    const a0 = await count(h.db, `SELECT COUNT(*) AS c FROM audit_event WHERE entity_id = ?`, [caseId]);
+    const r = await approve(V.xOwner);
+    expectCode(r, 403, 'SELF_APPROVAL_FORBIDDEN', 'b1', 'past owner X (owned at proposal time) approves after reassigning away');
+    assert.equal(await approvals(), n0, 'no approval row');
+    assert.deepEqual(await caseRow(caseId), c0, 'case unchanged');
+    assert.equal(await count(h.db, `SELECT COUNT(*) AS c FROM audit_event WHERE entity_id = ?`, [caseId]), a0, 'no audit row for the refused approval');
+    expectCode(await approve(V.yOwner), 403, 'SELF_APPROVAL_FORBIDDEN', 'b1', 'current owner Y approves');
+  });
+
+  it('b2 X handed ownership and got it back then away again: still refused; review read shows no valid approval', async () => {
+    await assign(V.xOwner, U.adminA);
+    await assign(V.yOwner, U.adminA);
+    expectCode(await approve(V.xOwner), 403, 'SELF_APPROVAL_FORBIDDEN', 'b2', 'past owner X approves after round trip');
+    const rv = await call('GET', `/v1/exceptions/${caseId}/secondary-review`, U.adminA);
+    assert.equal(rv.status, 200);
+    rec('b2', 'secondary-review after refusals', 'approvedForCurrentRevision false, authorizesResolution false', { approved: rv.body.approvedForCurrentRevision, authorizes: rv.body.authorizesResolution, approvals: rv.body.approvals?.length });
+    assert.equal(rv.body.approvedForCurrentRevision, false);
+    assert.equal(rv.body.authorizesResolution, false);
+  });
+
+  it('b3 approver becomes owner later and ownership moves away: approval no longer counts (reviewerStillEligible false)', async () => {
+    expectCode(await approve(U.reviewer), 201, null, 'b3', 'independent reviewer approves');
+    await assign(U.reviewer, U.adminA);
+    await assign(V.yOwner, U.adminA);
+    const rv = await call('GET', `/v1/exceptions/${caseId}/secondary-review`, U.adminA);
+    const ap = rv.body.approvals.find((x: any) => x.reviewerUserId === U.reviewer && x.proposalId === proposalId);
+    rec('b3', 'approval of a reviewer who owned the case after the proposal', 'reviewerStillEligible false; approvedForCurrentRevision false', { reviewerStillEligible: ap?.reviewerStillEligible, approved: rv.body.approvedForCurrentRevision });
+    assert.equal(ap.reviewerStillEligible, false);
+    assert.equal(rv.body.approvedForCurrentRevision, false);
+  });
+
+  it('b4 control (P2-048d rule): owner only BEFORE the current proposal may approve -> 201', async () => {
+    const r = await approve(V.preOwner);
+    rec('b4', 'pre-proposal-only owner approves', '201 (rule is "owned at/after the current proposal")', { status: r.status, code: r.code });
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+  });
+});
+
+// ---------------------------------------------------------------- (c) GET /v1/dismissals live-read gate
+describe('P2-057 c: GET /v1/dismissals gated to LIVE_SESSION_READ_ROLES', { concurrency: 1 }, () => {
+  it('c1 guardian, device_adapter (and seeded guardian Avery) -> 403 ROLE_DENIED, no rows; staff -> 200', async () => {
+    const { sessionId } = await newSession('STANDARD');
+    await unqueuedVisit(sessionId, [IDS.studentAlice]);
+    for (const [label, id] of [['guardian-only', U.guardianOnly], ['device_adapter', V.deviceAdapter], ['seeded guardian Avery', IDS.userOakGuardianAvery]] as const) {
+      const r = await call('GET', `/v1/dismissals?sessionId=${sessionId}`, id);
+      expectCode(r, 403, 'ROLE_DENIED', 'c1', `GET /v1/dismissals as ${label}`);
+      assert.equal(r.body?.dismissals, undefined, 'no rows in a 403 body');
+      // Same gate on snapshot + SSE (contract names one role set for all three).
+      expectCode(await call('GET', `/v1/sessions/${sessionId}/snapshot`, id), 403, 'ROLE_DENIED', 'c1', `snapshot as ${label}`);
+      expectCode(await call('GET', `/v1/sessions/${sessionId}/events?maxDurationMs=100`, id), 403, 'ROLE_DENIED', 'c1', `SSE as ${label}`);
+    }
+    for (const [label, id] of [['school_admin', U.adminA], ['rcc_operator', U.rccOnly], ['pickup_staff', U.pickupOnly], ['exception_operator', U.opAssign]] as const) {
+      const r = await call('GET', `/v1/dismissals?sessionId=${sessionId}`, id);
+      expectCode(r, 200, null, 'c1', `GET /v1/dismissals as ${label}`);
+    }
+    expectCode(await call('GET', `/v1/dismissals?sessionId=${sessionId}`, U.pineOp), 403, 'CROSS_SCHOOL_DENIED', 'c1', 'Pine-only operator with Oak header');
+  });
+});
+
+// ---------------------------------------------------------------- helpers for d/e/f
+async function sessionWithDismissals(students: string[]) {
+  const { sessionId } = await newSession('STANDARD');
+  await unqueuedVisit(sessionId, students);
+  const ids: Record<string, string> = {};
+  for (const s of students) {
+    const d = await h.db.get<{ id: string }>(`SELECT id FROM student_dismissal WHERE session_id = ? AND student_id = ?`, [sessionId, s]);
+    ids[s] = String(d!.id);
+  }
+  return { sessionId, ids };
+}
+async function dismissalFull(id: string) {
+  return norm([await h.db.get(`SELECT state, version, held_responsible_staff_id, hold_disposition, hold_reason, retain_safe_disposition, retain_responsible_staff_id FROM student_dismissal WHERE id = ?`, [id])])[0];
+}
+const CUSTODY_KEYS = ['restrictionDetail', 'custodyNarrative', 'custodyText', 'custodyDetail', 'narrative'] as const;
+
+// ---------------------------------------------------------------- (d) custody keys on hold/retain
+describe('P2-057 d: hold/retain with custody-text keys -> 422 RESTRICTION_DETAIL_FORBIDDEN, nothing changes', { concurrency: 1 }, () => {
+  it('d1 hold: each of the five keys refused; row, audit, outbox, idempotency unchanged', async () => {
+    const { ids } = await sessionWithDismissals([IDS.studentBob]);
+    const id = ids[IDS.studentBob];
+    const d0 = await dismissalFull(id);
+    const s0 = await snapshotA();
+    for (const k of CUSTODY_KEYS) {
+      const r = await call('POST', `/v1/dismissals/${id}/hold`, U.pickupOnly, { expectedVersion: Number(d0.version), reason: 'P2-057 d hold', [k]: 'synthetic custody text' });
+      expectCode(r, 422, 'RESTRICTION_DETAIL_FORBIDDEN', 'd1', `hold with ${k}`);
+    }
+    assertUnchanged('d1', 'hold custody-key rejections', s0, await snapshotA());
+    assert.deepEqual(await dismissalFull(id), d0);
+    const ok = await call('POST', `/v1/dismissals/${id}/hold`, U.pickupOnly, { expectedVersion: Number(d0.version), reason: 'P2-057 d hold control' });
+    expectCode(ok, 200, null, 'd1', 'hold control without custody keys');
+  });
+
+  it('d2 retain: each of the five keys refused; nothing changes', async () => {
+    const { ids } = await sessionWithDismissals([IDS.studentRiley]);
+    const id = ids[IDS.studentRiley];
+    const d0 = await dismissalFull(id);
+    const s0 = await snapshotA();
+    for (const k of CUSTODY_KEYS) {
+      const r = await call('POST', `/v1/dismissals/${id}/retain`, U.pickupOnly, {
+        expectedVersion: Number(d0.version), reason: 'P2-057 d retain', responsibleStaffId: V.holdStaff, safeDisposition: 'office_supervision', [k]: 'synthetic custody text',
+      });
+      expectCode(r, 422, 'RESTRICTION_DETAIL_FORBIDDEN', 'd2', `retain with ${k}`);
+    }
+    assertUnchanged('d2', 'retain custody-key rejections', s0, await snapshotA());
+    assert.deepEqual(await dismissalFull(id), d0);
+  });
+});
+
+// ---------------------------------------------------------------- (e) hold/retain detail on list, snapshot, SSE
+function parseSse(body: string): Array<{ event: string; data: any }> {
+  const out: Array<{ event: string; data: any }> = [];
+  for (const block of body.split('\n\n').map((b) => b.trim()).filter(Boolean)) {
+    let event = 'message';
+    const data: string[] = [];
+    for (const line of block.split('\n')) {
+      if (line.startsWith('event:')) event = line.slice(6).trim();
+      else if (line.startsWith('data:')) data.push(line.slice(5).trim());
+    }
+    if (data.length) out.push({ event, data: JSON.parse(data.join('\n')) });
+  }
+  return out;
+}
+/** Real SSE subscription over HTTP: opens the stream, runs `during` while subscribed, returns all events. */
+async function sseDuring(sessionId: string, actor: string, durationMs: number, during: () => Promise<void>) {
+  const res = await fetch(`${h.baseUrl}/v1/sessions/${sessionId}/events?pollMs=100&heartbeatMs=500&maxDurationMs=${durationMs}`, {
+    headers: { authorization: `Bearer ${mintSyntheticToken(actor)}`, 'x-school-id': IDS.schoolOak, accept: 'text/event-stream' },
+  });
+  assert.equal(res.status, 200);
+  assert.match(String(res.headers.get('content-type')), /text\/event-stream/);
+  const textP = res.text();
+  await new Promise((r) => setTimeout(r, 400));
+  await during();
+  return parseSse(await textP);
+}
+
+describe('P2-057 e: hold/retain detail on GET /dismissals, snapshot and live SSE (DismissalRow)', { concurrency: 1 }, () => {
+  it('e1 held + retained rows carry the action detail on all three surfaces; SSE event observed live; other rows carry none', async () => {
+    const { sessionId, ids } = await sessionWithDismissals([IDS.studentAlice, IDS.studentBob, IDS.studentRiley]);
+    const heldId = ids[IDS.studentAlice];
+    const retId = ids[IDS.studentBob];
+    const plainId = ids[IDS.studentRiley];
+    const holdReason = 'P2-057 e waiting for sibling (operational)';
+    const retReason = 'P2-057 e not collected; office supervision';
+    let holdResp: ApiResult | null = null;
+    let retResp: ApiResult | null = null;
+    const events = await sseDuring(sessionId, U.rccOnly, 3000, async () => {
+      const d1 = await dismissalFull(heldId);
+      holdResp = await call('POST', `/v1/dismissals/${heldId}/hold`, U.pickupOnly, { expectedVersion: Number(d1.version), reason: holdReason, responsibleStaffId: V.holdStaff });
+      const d2 = await dismissalFull(retId);
+      retResp = await call('POST', `/v1/dismissals/${retId}/retain`, U.pickupOnly, { expectedVersion: Number(d2.version), reason: retReason, responsibleStaffId: V.holdStaff, safeDisposition: 'office_supervision' });
+    });
+    expectCode(holdResp!, 200, null, 'e1', 'hold with reason + staff');
+    expectCode(retResp!, 200, null, 'e1', 'retain with reason + staff + safeDisposition');
+    assert.equal(schemaErrors('HoldDismissalResponse', holdResp!.body), null);
+    const expHeld = { disposition: 'held', reason: holdReason, responsibleStaffId: V.holdStaff };
+    const expRet = { disposition: 'retained', reason: retReason, responsibleStaffId: V.holdStaff, safeDisposition: 'office_supervision' };
+    const pickRow = (rows: any[], id: string) => rows.find((r) => r.dismissalId === id);
+    const detail = (row: any) => Object.fromEntries(['disposition', 'reason', 'responsibleStaffId', 'safeDisposition'].filter((k) => k in row).map((k) => [k, row[k]]));
+    const check = (surface: string, rows: any[]) => {
+      const held = pickRow(rows, heldId);
+      const ret = pickRow(rows, retId);
+      const plain = pickRow(rows, plainId);
+      for (const [n, row] of [['held', held], ['retained', ret], ['plain', plain]] as const) {
+        const e = schemaErrors('DismissalRow', row);
+        assert.equal(e, null, `${surface} ${n} row: ${e}`);
+      }
+      const hd = detail(held);
+      const rd = detail(ret);
+      rec('e1', `${surface} detail`, 'held {disposition held, reason, staff, safeDisposition absent|null}; retained {all four}; plain none', { held: { state: held.state, ...hd }, retained: { state: ret.state, ...rd }, plain: detail(plain) });
+      assert.equal(held.state, 'held');
+      assert.equal(held.disposition, expHeld.disposition);
+      assert.equal(held.reason, expHeld.reason);
+      assert.equal(held.responsibleStaffId, expHeld.responsibleStaffId);
+      assert.ok(held.safeDisposition === undefined || held.safeDisposition === null);
+      assert.equal(ret.state, 'dismissed_other_method');
+      assert.deepEqual(rd, expRet);
+      assert.deepEqual(detail(plain), {});
+      return { held, ret, plain };
+    };
+    const list = await call('GET', `/v1/dismissals?sessionId=${sessionId}`, U.rccOnly);
+    expectCode(list, 200, null, 'e1', 'GET /v1/dismissals');
+    assert.equal(schemaErrors('DismissalListResponse', list.body), null);
+    const L = check('list', list.body.dismissals);
+    const snap = await call('GET', `/v1/sessions/${sessionId}/snapshot`, U.rccOnly);
+    expectCode(snap, 200, null, 'e1', 'GET snapshot');
+    assert.equal(schemaErrors('SessionSnapshot', snap.body), null);
+    const S = check('snapshot', snap.body.dismissals);
+    // SSE: hello once, snapshots validate; the stream delivered a snapshot BEFORE the actions without
+    // detail, and a later one WITH it (observed live while subscribed).
+    const hello = events.filter((e) => e.event === 'hello');
+    const snaps = events.filter((e) => e.event === 'snapshot');
+    assert.equal(hello.length, 1);
+    assert.equal(schemaErrors('SessionEventsHello', hello[0].data), null);
+    for (const s of snaps) assert.equal(schemaErrors('SessionSnapshot', s.data), null);
+    const first = pickRow(snaps[0].data.dismissals, heldId);
+    const last = snaps[snaps.length - 1].data;
+    rec('e1', 'SSE stream', 'hello x1; first snapshot pre-action (no detail); a later snapshot carries the detail', {
+      events: events.map((e) => e.event), firstHeldState: first.state, firstHasDetail: 'disposition' in first, snapshots: snaps.length,
+    });
+    assert.ok(!('disposition' in first), 'first SSE snapshot was before the hold');
+    assert.ok(snaps.length >= 2, 'a later snapshot was pushed after the actions');
+    const E = check('sse', last.dismissals);
+    assert.deepEqual(S.held, L.held);
+    assert.deepEqual(E.held, L.held);
+    assert.deepEqual(S.ret, L.ret);
+    assert.deepEqual(E.ret, L.ret);
+    // Backend persisted the same values (read-only check).
+    const db1 = await dismissalFull(heldId);
+    assert.equal(db1.hold_reason, holdReason);
+    assert.equal(db1.held_responsible_staff_id, V.holdStaff);
+  });
+
+  it('e2 classroom-scoped read (classroom_staff) still sees detail only for rows in scope; no extra fields', async () => {
+    // Informational: classroom scoping is unchanged by P2-050c. Recorded, assert only the shape.
+    const { sessionId } = await sessionWithDismissals([IDS.studentRiley]);
+    const r = await call('GET', `/v1/dismissals?sessionId=${sessionId}`, V.classroomOnly);
+    rec('e2-obs', 'classroom_staff (no assignment) GET /v1/dismissals', '200 empty or 400 CLASSROOM_REQUIRED (scope none => empty list per contract)', { status: r.status, code: r.code, n: r.body?.dismissals?.length });
+    if (r.status === 200) assert.equal(schemaErrors('DismissalListResponse', r.body), null);
+  });
+});
+
+// ---------------------------------------------------------------- (f) retain / hold with invalid staff
+describe('P2-057 f: retain (and hold) with invalid responsible staff -> 422 RESPONSIBLE_STAFF_INVALID, nothing changes', { concurrency: 1 }, () => {
+  it('f1 retain: unknown, guardian, deactivated membership, deactivated app_user, other-school, no-membership, device_adapter', async () => {
+    const { ids } = await sessionWithDismissals([IDS.studentAlice, IDS.studentBob]);
+    const rid = ids[IDS.studentAlice];
+    const hid = ids[IDS.studentBob];
+    const r0 = await dismissalFull(rid);
+    const h0 = await dismissalFull(hid);
+    const s0 = await snapshotA();
+    const bad = [
+      ['unknown uuid', randomUUID()], ['guardian-only', U.guardianOnly], ['deactivated membership', U.inactiveOp],
+      ['Pine-only staff', V.pineStaff], ['no membership', U.noMembership], ['device_adapter', V.deviceAdapter],
+    ] as const;
+    for (const [label, staff] of bad) {
+      const r = await call('POST', `/v1/dismissals/${rid}/retain`, U.pickupOnly, { expectedVersion: Number(r0.version), reason: 'P2-057 f retain', responsibleStaffId: staff, safeDisposition: 'office_supervision' });
+      expectCode(r, 422, 'RESPONSIBLE_STAFF_INVALID', 'f1', `retain staff = ${label}`);
+      const hr = await call('POST', `/v1/dismissals/${hid}/hold`, U.pickupOnly, { expectedVersion: Number(h0.version), reason: 'P2-057 f hold', responsibleStaffId: staff });
+      expectCode(hr, 422, 'RESPONSIBLE_STAFF_INVALID', 'f1', `hold staff = ${label} (parity)`);
+    }
+    assertUnchanged('f1', 'invalid-staff rejections', s0, await snapshotA());
+    assert.deepEqual(await dismissalFull(rid), r0);
+    assert.deepEqual(await dismissalFull(hid), h0);
+    const ok = await call('POST', `/v1/dismissals/${rid}/retain`, U.pickupOnly, { expectedVersion: Number(r0.version), reason: 'P2-057 f control', responsibleStaffId: V.classroomOnly, safeDisposition: 'office_supervision' });
+    expectCode(ok, 200, null, 'f1', 'retain control with active classroom_staff');
+  });
+
+  it('f2 observation: responsible staff whose app_user is deactivated (membership still active)', async () => {
+    // Not asserted: the contract says "active staff membership at X-School-Id" (hold) and P2-050e tightened
+    // only owner-at-create and secondary reviewer to app_user.deactivated_at. Recorded for RG Architect.
+    const { ids } = await sessionWithDismissals([IDS.studentAlice, IDS.studentBob]);
+    const r0 = await dismissalFull(ids[IDS.studentAlice]);
+    const h0 = await dismissalFull(ids[IDS.studentBob]);
+    const r = await call('POST', `/v1/dismissals/${ids[IDS.studentAlice]}/retain`, U.pickupOnly, { expectedVersion: Number(r0.version), reason: 'P2-057 f2', responsibleStaffId: V.deactUser, safeDisposition: 'office_supervision' });
+    const hr = await call('POST', `/v1/dismissals/${ids[IDS.studentBob]}/hold`, U.pickupOnly, { expectedVersion: Number(h0.version), reason: 'P2-057 f2', responsibleStaffId: V.deactUser });
+    const own = await call('GET', `/v1/me`, V.deactUser);
+    rec('f2-obs', 'retain/hold naming a deactivated app_user (active membership)', 'unspecified (contract keys on membership); P2-050e excludes such users as owner/reviewer', {
+      retain: { status: r.status, code: r.code }, hold: { status: hr.status, code: hr.code }, meStatus: own.status, meCode: own.code,
+    });
   });
 });
