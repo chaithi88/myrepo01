@@ -150,6 +150,50 @@ Architect/Design support for routine implementation details and escalating only 
 
 Plan: `evidence/status/WAVE_P2-020_PLAN.md`. Integrator: **RG Coordinator**.
 
+## RG-016 status
+
+| task_id | owner | status | evidence |
+|---------|-------|--------|----------|
+| RG-016 | RG RCC (+ Backend/Architect) | **PARTIALLY COMPLETE**, not closed | `evidence/handoffs/RG-016.md` |
+
+### 2026-10-09
+
+- Approved by Chandra 2026-10-03 for local synthetic only: A2, B1, C3, D1, E1.
+- Implemented and verified:
+  - Tested product commit `4606f78fd2e166751f892e1154ba7a4ab8731056`.
+  - QA P2-045 final: 0 failures, 0 skips on sql.js and pglite (`evidence/test-runs/2026-10-09-p2-045/final-4606f78.md`).
+  - Security re-check: PASS on `4606f78`.
+  - Demo P2-046 serving `25dd228` (product `4606f78`); real cancel probe PASS (`evidence/test-runs/2026-10-09-p2-046-demo-refresh/`).
+- Supported:
+  - `school_admin` session close and reopen with server reconciliation; immutable closure reports; atomic.
+  - Proposal, then authenticated secondary approval by a different eligible person; server-owned revision; invalidation.
+  - `mismatched_tag_plate` visit-observation disassociation. The case stays open. A disassociated visit is blocked from batch create, stage and authorize-exit.
+  - D1: evidence references rejected.
+  - E1: no narrative; client custody text rejected.
+- Intentionally blocked:
+  - `unreadable_plate` (needs D1 evidence).
+  - `duplicate_active_visit`.
+  - `missing_student` retain.
+  - `invalid_qr` and `late_parent` (guardian-only routes).
+  - Six exception types with no resolution.
+  - Delegated RCC close.
+- Deferred / unfinished:
+  - Case owner assignment route and rule (Chandra decision). Ownerless cases cannot be closed.
+  - Handoff and Enhanced reserve/commit still accept a disassociated visit (Chandra decision).
+  - No API route to mark a visit exited or a batch closed.
+  - Closure report holds counts only, not held staff ids.
+  - Fixed acknowledgement and reopen reason lists pending sign-off.
+  - Free-text fields can carry custody text (residual).
+  - Resolve-time B1 codes are unreachable because `custody_restriction` and `staff_disagreement` have no resolution.
+  - Evidence registry (D1) and custody narrative source (E1, D08) deferred.
+  - Outbox event envelope gap.
+  - A plain visit resolve writes no audit event.
+  - Batch stage and lock don't check affected rows.
+  - Batch lock has no disassociation check.
+  - pg concurrent batch create may return 500 (fails closed).
+  - Real-Postgres txScope covered only by the fake-pool unit test plus demo smoke.
+
+
 ## Definition of done (reminder)
 
 Runnable implementation, meaningful tests with observed results, no fabricated evidence, simulated vs verified labeled, no production-ready claim without gate evidence.
