@@ -15,12 +15,14 @@ import {
 } from '../lib/exceptionAssign.js';
 import { explainTargetMissing, planMismatchedVisitResolve } from '../lib/c3Actions.js';
 import { explainSessionError, SESSION_CLOSE_ROLE } from '../lib/sessionClose.js';
+import { isRefusalNotConflict } from '../lib/serverCodes.js';
 import {
   explainApprovalError,
-  foldApprovals,
+  planResolutionProposal,
   planSecondaryApproval,
-  type ApprovalLedgerRow,
+  secondaryApprovalApplies,
 } from '../lib/secondaryApproval.js';
+import type { SecondaryReviewDto } from '../api/types.js';
 import type { SessionCloseRequest, SessionReopenRequest } from '../components/SessionClosePanel.js';
 import {
   apiExceptionToView,
@@ -59,7 +61,9 @@ export function useOpsWorkspace() {
   const [notFoundNote, setNotFoundNote] = useState<string | null>(null);
   const [auditApi, setAuditApi] = useState<'unknown' | 'ok' | 'not_found' | 'denied'>('unknown');
   const [action, setAction] = useState<OpsAction>({ phase: 'idle', label: '' });
-  const [approvals, setApprovals] = useState<ApprovalLedgerRow[]>([]);
+  const [reviews, setReviews] = useState<
+    Record<string, { review: SecondaryReviewDto | null; error: string | null }>
+  >({});
   const [sessionResult, setSessionResult] = useState<string | null>(null);
 
   const roles = useMemo(
@@ -166,6 +170,23 @@ export function useOpsWorkspace() {
         setServerAuditNote('No session to scope an audit read.');
       }
       setCases(sortExceptions(maskExceptions(mergeExceptionSources(derived, apiCases), roleList)));
+      // P2-042d: approval state from GET /v1/exceptions/{id}/secondary-review, so validity survives reload.
+      const nextReviews: Record<string, { review: SecondaryReviewDto | null; error: string | null }> = {};
+      for (const item of apiCases ?? []) {
+        if (!secondaryApprovalApplies(item.type)) continue;
+        try {
+          nextReviews[item.exceptionId] = { review: await client.getSecondaryReview(item.exceptionId), error: null };
+        } catch (err) {
+          nextReviews[item.exceptionId] = {
+            review: null,
+            error:
+              err instanceof CloudApiError
+                ? explainApprovalError(err.code, err.message)
+                : 'Secondary review read failed.',
+          };
+        }
+      }
+      setReviews(nextReviews);
     } catch (err) {
       if (err instanceof CloudApiError && (err.code === 'OFFLINE' || err.status === 0)) {
         setOffline(true);
@@ -262,11 +283,12 @@ export function useOpsWorkspace() {
   const disassociateFalseObservation = useCallback(
     async (item: ExceptionCaseView) => {
       const already = Boolean(item.visitDisassociation);
-      if (item.type !== 'mismatched_tag_plate' || !item.visitId || already) {
+      if (item.type !== 'mismatched_tag_plate' || !item.visitId || !item.sessionId || already) {
         const plan = planMismatchedVisitResolve({
           roles,
           type: item.type,
           visitId: item.visitId,
+          sessionId: item.sessionId,
           visitVersion: null,
           evidenceRefs: [],
           alreadyDisassociated: already,
@@ -308,7 +330,7 @@ export function useOpsWorkspace() {
           setAction({ phase: 'failed', label: 'visit resolve', detail: explainTargetMissing(err.message) });
           return;
         }
-        if (err instanceof CloudApiError && err.isConflict) setConflict(err.message);
+        if (err instanceof CloudApiError && err.isConflict && !isRefusalNotConflict(err.status, err.code)) setConflict(err.message);
         const detail =
           err instanceof CloudApiError
             ? `${err.code}: ${err.message}. The exception is not resolved.`
@@ -342,7 +364,7 @@ export function useOpsWorkspace() {
       } catch (err) {
         const code = err instanceof CloudApiError ? err.code : 'UNKNOWN';
         const message = err instanceof Error ? err.message : undefined;
-        if (err instanceof CloudApiError && err.isConflict) setConflict(err.message);
+        if (err instanceof CloudApiError && err.isConflict && !isRefusalNotConflict(err.status, err.code)) setConflict(err.message);
         setSessionResult(explainSessionError(code, message));
         setAction({ phase: 'failed', label: 'session close', detail: code });
       }
@@ -375,7 +397,7 @@ export function useOpsWorkspace() {
       } catch (err) {
         const code = err instanceof CloudApiError ? err.code : 'UNKNOWN';
         const message = err instanceof Error ? err.message : undefined;
-        if (err instanceof CloudApiError && err.isConflict) setConflict(err.message);
+        if (err instanceof CloudApiError && err.isConflict && !isRefusalNotConflict(err.status, err.code)) setConflict(err.message);
         setSessionResult(explainSessionError(code, message));
         setAction({ phase: 'failed', label: 'session reopen', detail: code });
       }
@@ -383,17 +405,51 @@ export function useOpsWorkspace() {
     [client, refresh, roles, session],
   );
 
-  const approveSecondary = useCallback(
+  const proposeResolution = useCallback(
     async (item: ExceptionCaseView, proposedResolution: string) => {
+      const review = reviews[item.exceptionId]?.review ?? null;
+      const plan = planResolutionProposal({
+        roles,
+        type: item.type,
+        exceptionId: item.exceptionId,
+        status: item.status,
+        serverVersion: review?.caseVersion ?? (item.source === 'exception_api' ? item.version : null),
+        proposedResolution,
+        offline,
+      });
+      if (!plan.send) {
+        setAction({ phase: 'failed', label: 'resolution proposal', detail: plan.message });
+        return;
+      }
+      setAction({ phase: 'pending', label: 'resolution proposal', detail: 'Proposal pending' });
+      try {
+        const res = await client.proposeResolution(item.exceptionId, plan.body);
+        setAction({
+          phase: 'committed',
+          label: 'resolution proposal',
+          detail: `Proposal stored at server revision ${res.proposal.revision}. ${res.proposal.supersedesProposalId ? 'The previous proposal was superseded and its approvals no longer count. ' : ''}It does not authorize a resolution.`,
+        });
+        void refresh();
+      } catch (err) {
+        const code = err instanceof CloudApiError ? err.code : 'UNKNOWN';
+        const message = err instanceof Error ? err.message : undefined;
+        if (err instanceof CloudApiError && err.isConflict && !isRefusalNotConflict(err.status, err.code)) setConflict(err.message);
+        setAction({ phase: 'failed', label: 'resolution proposal', detail: explainApprovalError(code, message) });
+      }
+    },
+    [client, offline, refresh, reviews, roles],
+  );
+
+  const approveSecondary = useCallback(
+    async (item: ExceptionCaseView) => {
       const plan = planSecondaryApproval({
         roles,
         actorId: me?.actorId ?? client.actorId,
         type: item.type,
         exceptionId: item.exceptionId,
         status: item.status,
-        serverVersion: item.source === 'exception_api' ? item.version : null,
         ownerUserId: item.ownerUserId ?? null,
-        proposedResolution,
+        review: reviews[item.exceptionId]?.review ?? null,
         offline,
       });
       if (!plan.send) {
@@ -403,21 +459,21 @@ export function useOpsWorkspace() {
       setAction({ phase: 'pending', label: 'secondary approval', detail: 'Approval pending' });
       try {
         const res = await client.approveSecondary(item.exceptionId, plan.body);
-        setApprovals((prev) => foldApprovals(prev, res.approval));
         setAction({
           phase: 'committed',
           label: 'secondary approval',
-          detail: `Secondary approval recorded by ${res.approval.reviewerRole}. It does not authorize resolution and the case stays ${item.status}.`,
+          detail: `Secondary approval recorded by ${res.approval.reviewerRole} for proposal revision ${res.approval.proposalRevision}. It does not authorize resolution and the case stays ${item.status}.`,
         });
         void refresh();
       } catch (err) {
         const code = err instanceof CloudApiError ? err.code : 'UNKNOWN';
         const message = err instanceof Error ? err.message : undefined;
-        if (err instanceof CloudApiError && err.isConflict) setConflict(err.message);
+        if (err instanceof CloudApiError && err.isConflict && !isRefusalNotConflict(err.status, err.code)) setConflict(err.message);
         setAction({ phase: 'failed', label: 'secondary approval', detail: explainApprovalError(code, message) });
+        void refresh();
       }
     },
-    [client, me, offline, refresh, roles],
+    [client, me, offline, refresh, reviews, roles],
   );
 
   const assignRole = useCallback(
@@ -524,7 +580,8 @@ export function useOpsWorkspace() {
     resolveCase,
     disassociateFalseObservation,
     assignRole,
-    approvals,
+    reviews,
+    proposeResolution,
     approveSecondary,
     sessionResult,
     closeSession,

@@ -120,7 +120,8 @@ export interface SessionSnapshotDto {
 export interface ExceptionCaseApiDto {
   exceptionId: string;
   schoolId: string;
-  sessionId: string;
+  /** P2-041c/P2-042b: uuid, or null for a session-less case (never ''). */
+  sessionId: string | null;
   studentId?: string | null;
   dismissalId?: string | null;
   visitId?: string | null;
@@ -217,12 +218,14 @@ export interface ReopenSessionResponse {
   audit?: AuditEventApiDto;
 }
 
-/** POST /v1/exceptions/{id}/secondary-approvals body (P2-042). evidenceIds must be empty. */
+/**
+ * POST /v1/exceptions/{id}/secondary-approvals body (P2-042d, db97209). Only the stored
+ * proposal id and the server case version. The proposal, its proposer, digest, and evidence
+ * revision are server-owned (422 PROPOSAL_SERVER_OWNED / EVIDENCE_REVISION_SERVER_OWNED).
+ */
 export interface SecondaryApprovalBody {
   expectedVersion: number;
-  proposedResolution: string;
-  evidenceRevision: string;
-  evidenceIds: string[];
+  proposalId: string;
 }
 
 export interface SecondaryApprovalDto {
@@ -232,6 +235,8 @@ export interface SecondaryApprovalDto {
   reviewerUserId: string;
   reviewerRole: 'exception_operator' | 'school_admin';
   proposerUserId: string;
+  proposalId: string;
+  proposalRevision: number;
   proposedResolution: string;
   evidenceRevision: string;
   proposalDigest: string;
@@ -241,6 +246,69 @@ export interface SecondaryApprovalDto {
   c3Action: 'unsupported';
   clearsHold: false;
   breakGlass: false;
+}
+
+/** POST /v1/exceptions/{id}/resolution-proposals body (P2-042d). exception_operator only. */
+export interface ResolutionProposalBody {
+  expectedVersion: number;
+  proposedResolution: string;
+}
+
+export interface ResolutionProposalResponse {
+  proposal: {
+    proposalId: string;
+    exceptionId: string;
+    proposerUserId: string;
+    proposedResolution: string;
+    revision: number;
+    evidenceRevision: string;
+    proposalDigest: string;
+    supersedesProposalId: string | null;
+    createdAt: string;
+    authorizesResolution: false;
+  };
+  audit: AuditEventApiDto;
+}
+
+/** GET /v1/exceptions/{id}/secondary-review (P2-042d item 6). Read-only. */
+export interface SecondaryReviewDto {
+  exceptionId: string;
+  exceptionType: string;
+  secondaryReviewerRequired: boolean;
+  caseVersion: number;
+  currentProposal: {
+    proposalId: string;
+    proposedResolution: string;
+    proposerUserId: string;
+    revision: number;
+    evidenceRevision: string;
+    proposalDigest: string;
+    createdAt: string | null;
+  } | null;
+  proposalHistory: Array<{
+    proposalId: string;
+    proposedResolution: string;
+    proposerUserId: string;
+    revision: number;
+    evidenceRevision: string;
+    createdAt: string | null;
+    supersededAt: string | null;
+  }>;
+  approvals: Array<{
+    approvalId: string;
+    reviewerUserId: string;
+    reviewerRole: string;
+    proposalId: string | null;
+    proposalRevision: number | null;
+    evidenceRevision: string;
+    approvedAt: string | null;
+    boundToCurrentRevision: boolean;
+    valid: boolean;
+    invalidatedAt: string | null;
+    reviewerStillEligible: boolean;
+  }>;
+  approvedForCurrentRevision: boolean;
+  authorizesResolution: false;
 }
 
 export interface SecondaryApprovalResponse {

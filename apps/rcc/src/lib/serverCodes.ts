@@ -1,0 +1,84 @@
+/**
+ * Readable reasons for server codes on the db97209 cloud-api (P2-042 + P2-042d).
+ * Codes are always shown by name first; copy never claims a hold cleared, a case resolved,
+ * or a student collected.
+ */
+export const SERVER_CODE_COPY: Record<string, string> = {
+  // B1 proposal / approval (P2-042d)
+  PROPOSAL_SERVER_OWNED:
+    'The proposal, its proposer, and its digest are stored by the server. Approve the stored proposal by id only.',
+  EVIDENCE_REVISION_SERVER_OWNED:
+    'The evidence revision is assigned by the server. The client never sends one.',
+  PROPOSAL_NOT_FOUND: 'There is no stored proposal with that id on this case. Reload the review.',
+  PROPOSAL_SUPERSEDED:
+    'That proposal was replaced by a newer revision. Its approvals no longer count. Reload and review the current proposal.',
+  SECONDARY_APPROVAL_STALE:
+    'The proposal or evidence revision changed after approval. A new approval of the current proposal is required.',
+  SECONDARY_APPROVAL_REQUIRED: 'A different eligible person must approve the current proposal first.',
+  SECONDARY_APPROVAL_INVALID:
+    'No still-valid approval by an independent, currently eligible reviewer matches the current proposal.',
+  RESOLVER_IS_APPROVER: 'The person who approved cannot also resolve this case.',
+  SELF_APPROVAL_FORBIDDEN:
+    'The approver cannot be the proposer, the case creator, or the case owner. A different eligible person must approve.',
+  NO_ELIGIBLE_REVIEWER:
+    'No independent person at this school currently holds exception_operator or school_admin. Approval is blocked.',
+  SECONDARY_REVIEW_NOT_APPLICABLE:
+    'Secondary review applies only to custody_restriction and staff_disagreement.',
+  ALREADY_RESOLVED: 'The case is already resolved.',
+  BREAK_GLASS_FORBIDDEN: 'Break-glass is not accepted.',
+  EVIDENCE_REGISTRY_UNAVAILABLE: 'Evidence ids are rejected because there is no evidence registry.',
+  RESOLUTION_FORBIDDEN: 'That resolution is never allowed.',
+  RESTRICTION_DETAIL_FORBIDDEN: 'Custody text is not accepted.',
+  // A2 close / reopen
+  DISPOSITION_INCOMPLETE: 'A student has no terminal disposition yet.',
+  HELD_STAFF_REQUIRED: 'A held student needs named responsible staff (set on the hold).',
+  RECONCILIATION_INCOMPLETE:
+    'The server found a visit that is not exited or cancelled, or a batch that is not closed. Reconciliation is computed by the server from those rows; no typed id can satisfy it.',
+  ACKNOWLEDGEMENT_INCOMPLETE: 'Each unresolved case needs a named owner and exactly one acknowledgement.',
+  ALREADY_CLOSED: 'The session is already closed.',
+  NOT_CLOSED: 'Only a closed session can be reopened.',
+  INVALID_STATE: 'The session is not in a state that can be closed.',
+  IDEMPOTENCY_CONFLICT: 'This idempotency key was already used with a different body.',
+  REASON_REQUIRED: 'A reason is required.',
+  CLOSE_EFFECT_FORBIDDEN: 'Close and reopen do not clear holds, resolve cases, or mark collected.',
+  SESSION_NOT_FOUND: 'Session not found in this school.',
+  // Shared
+  STALE_VERSION:
+    'The record changed since it was loaded. Refresh to get the current version. Not retried automatically.',
+  VERSION_REQUIRED: 'No server version was sent. Refresh before trying again.',
+  ROLE_DENIED: 'The signed-in role may not do this.',
+  VALIDATION: 'The request was rejected as invalid.',
+  // C3 / visits / batches
+  WORKFLOW_TARGET_MISSING:
+    'mismatched_tag_plate needs the case visit in this session, still detected or needing resolution, with its server version.',
+  VISIT_DISASSOCIATED:
+    'This visit observation was disassociated and has no vehicle or family. It cannot be batched, staged, or authorized to exit.',
+  RESOLUTION_NOT_ALLOWED: 'No resolution action is offered for this exception type.',
+  RESOLUTION_ACTION_BLOCKED: 'The mapped action is blocked because its workflow is missing.',
+  EVIDENCE_REQUIRED: 'Approved evidence is required and no evidence registry exists.',
+  RESPONSIBLE_STAFF_INVALID: 'Responsible staff must be active staff at this school.',
+};
+
+export function explainServerCode(code: string, message?: string, fallback = 'The server refused the request.'): string {
+  const copy = SERVER_CODE_COPY[code] ?? fallback;
+  return `${code}: ${copy}${message ? ` (${message})` : ''}`;
+}
+
+/**
+ * 409 codes that are business refusals, not version conflicts. Refreshing does not fix them,
+ * so screens show the reason instead of a "refresh and retry" conflict banner.
+ */
+export const NON_CONFLICT_409 = new Set([
+  'VISIT_DISASSOCIATED',
+  'RECONCILIATION_INCOMPLETE',
+  'DISPOSITION_INCOMPLETE',
+  'HELD_STAFF_REQUIRED',
+  'ACKNOWLEDGEMENT_INCOMPLETE',
+  'PROPOSAL_SUPERSEDED',
+  'SECONDARY_APPROVAL_STALE',
+  'NO_ELIGIBLE_REVIEWER',
+]);
+
+export function isRefusalNotConflict(status: number, code: string): boolean {
+  return status === 409 && NON_CONFLICT_409.has(code);
+}

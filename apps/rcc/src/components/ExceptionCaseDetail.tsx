@@ -11,7 +11,7 @@ import {
   caseStatusLabel,
   type ExceptionCaseView,
 } from '../lib/exceptions.js';
-import type { ApprovalLedgerRow } from '../lib/secondaryApproval.js';
+import type { SecondaryReviewDto } from '../api/types.js';
 import { SecondaryApprovalPanel } from './SecondaryApprovalPanel.js';
 
 export function ExceptionCaseDetail(props: {
@@ -22,8 +22,10 @@ export function ExceptionCaseDetail(props: {
   phase: string;
   detail?: string;
   onDisassociate: () => void;
-  approvals?: readonly ApprovalLedgerRow[];
-  onApprove?: (proposedResolution: string) => void;
+  review?: SecondaryReviewDto | null;
+  reviewError?: string | null;
+  onPropose?: (proposedResolution: string) => void;
+  onApprove?: () => void;
 }) {
   const item = props.item;
   const approvalPanel = (
@@ -32,7 +34,9 @@ export function ExceptionCaseDetail(props: {
       roles={props.roles}
       actorId={props.actorId ?? ''}
       disabled={props.disabled}
-      approvals={props.approvals ?? []}
+      review={props.review ?? null}
+      reviewError={props.reviewError ?? null}
+      onPropose={props.onPropose ?? (() => undefined)}
       onApprove={props.onApprove ?? (() => undefined)}
     />
   );
@@ -76,6 +80,7 @@ export function ExceptionCaseDetail(props: {
       roles: props.roles,
       type: item.type,
       visitId: item.visitId,
+      sessionId: item.sessionId,
       evidenceRefs: [],
     });
     if (!gate.offer) {
@@ -93,6 +98,9 @@ export function ExceptionCaseDetail(props: {
       <p className="hint">
         <span data-testid="case-status">{caseStatusLabel(item.status)}</span> · Owner:{' '}
         {item.ownerName ?? 'Unassigned'}
+      </p>
+      <p className="hint" data-testid="case-session">
+        {item.sessionId ? `Session ${item.sessionId}` : 'No session (session-less case)'}
       </p>
       <p>{item.displayReason}</p>
       {reviewer ? <p data-testid="reviewer-note">{reviewer}</p> : null}

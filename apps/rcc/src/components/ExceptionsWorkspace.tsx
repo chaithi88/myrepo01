@@ -198,13 +198,16 @@ export function ExceptionsWorkspace(props: { ops: Ops }) {
               detail={
                 ops.action.label === 'resolve' ||
                 ops.action.label === 'visit resolve' ||
-                ops.action.label === 'secondary approval'
+                ops.action.label === 'secondary approval' ||
+                ops.action.label === 'resolution proposal'
                   ? ops.action.detail
                   : undefined
               }
               onDisassociate={() => void ops.disassociateFalseObservation(selected)}
-              approvals={ops.approvals}
-              onApprove={(proposal) => void ops.approveSecondary(selected, proposal)}
+              review={ops.reviews[selected.exceptionId]?.review ?? null}
+              reviewError={ops.reviews[selected.exceptionId]?.error ?? null}
+              onPropose={(resolution) => void ops.proposeResolution(selected, resolution)}
+              onApprove={() => void ops.approveSecondary(selected)}
             />
           ) : (
             <p className="hint">Select a case. Nothing is resolved from an empty list.</p>

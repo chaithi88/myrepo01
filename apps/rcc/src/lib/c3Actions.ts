@@ -155,6 +155,8 @@ export function mismatchedVisitGate(input: {
   roles: readonly string[];
   type: ExceptionType;
   visitId: string | null;
+  /** Case sessionId; null for a session-less case (no visit in a session to disassociate). */
+  sessionId?: string | null;
   evidenceRefs?: readonly string[];
   alreadyDisassociated?: boolean;
 }): VisitResolveGate {
@@ -182,7 +184,7 @@ export function mismatchedVisitGate(input: {
         'POST /v1/visits/{visitId}/resolve allows rcc_operator or exception_operator. This signed role will not send it.',
     };
   }
-  if (!input.visitId) {
+  if (!input.visitId || input.sessionId === null) {
     return {
       offer: false,
       code: 'WORKFLOW_TARGET_MISSING',
@@ -213,6 +215,7 @@ export function planMismatchedVisitResolve(input: {
   visitId: string | null;
   /** Server-provided visit version from GET /v1/visits. Never invented. */
   visitVersion: number | null;
+  sessionId?: string | null;
   evidenceRefs?: readonly string[];
   alreadyDisassociated?: boolean;
 }): VisitResolvePlan {
