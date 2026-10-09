@@ -1,0 +1,48 @@
+## guardian-only routes in apps/rcc/src (non-test): /v1/parent, /v1/relationships(GET), /v1/delegations (create/revoke), pickup-plans change-requests/cancel
+./lib/c3Actions.ts:10: * Guardian-only routes (POST /v1/delegations/{id}/revoke,
+./lib/c3Actions.ts:11: * POST /v1/pickup-plans/{studentId}/change-requests) are never called.
+./lib/c3Actions.ts:47:  'Blocked: RESOLUTION_ACTION_BLOCKED (WORKFLOW_MISSING). POST /v1/delegations/{delegationId}/revoke is guardian-only. No staff-permitted delegation rejection workflow exists. This RCC session will not send it. No request will be sent.';
+./lib/c3Actions.ts:50:  'Blocked: RESOLUTION_ACTION_BLOCKED (WORKFLOW_MISSING). POST /v1/pickup-plans/{studentId}/change-requests is guardian-only and not available to RCC. No staff-permitted reschedule workflow exists. No late-parent endpoint was added. No request will be sent.';
+## request() call sites in api/client.ts (method + path)
+200:    return this.request('GET', '/health');
+204:    return this.request('GET', '/v1/me');
+208:    return this.request('GET', '/v1/sessions');
+217:    return this.request('POST', '/v1/sessions', {
+228:    return this.request('POST', `/v1/sessions/${encodeURIComponent(sessionId)}/close`, {
+242:    return this.request('POST', `/v1/sessions/${encodeURIComponent(sessionId)}/reopen`, {
+249:    return this.request('POST', `/v1/sessions/${sessionId}/start`, {
+256:    return this.request('GET', `/v1/visits?sessionId=${encodeURIComponent(sessionId)}`);
+264:    return this.request('POST', `/v1/visits/${encodeURIComponent(visitId)}/resolve`, {
+277:    return this.request('POST', '/v1/visits', {
+284:    return this.request('GET', `/v1/batches?sessionId=${encodeURIComponent(sessionId)}`);
+292:    return this.request('POST', '/v1/batches', {
+302:    return this.request('POST', `/v1/batches/${batchId}/lock`, {
+312:    return this.request('POST', `/v1/batches/${batchId}/stage`, {
+322:    return this.request('POST', `/v1/batches/${batchId}/authorize-exit`, {
+332:    return this.request('POST', `/v1/batches/${batchId}/hold`, {
+339:    return this.request('GET', `/v1/dismissals?sessionId=${encodeURIComponent(sessionId)}`);
+343:    return this.request('POST', `/v1/dismissals/${dismissalId}/acknowledge-staging`, {
+350:    return this.request('POST', `/v1/dismissals/${dismissalId}/ready`, {
+360:    return this.request('POST', `/v1/dismissals/${dismissalId}/handoff`, {
+370:    return this.request('POST', `/v1/dismissals/${dismissalId}/confirm-physical-handoff`, {
+385:    return this.request('POST', `/v1/dismissals/${dismissalId}/hold`, {
+400:    return this.request('POST', `/v1/dismissals/${dismissalId}/retain`, {
+430:    return this.request('GET', exceptionListPath(sessionId));
+435:    return this.request('GET', exceptionItemPath(exceptionId));
+455:    return this.request('POST', '/v1/exceptions', {
+468:    return this.request('POST', exceptionResolvePath(exceptionId), {
+483:    return this.request(
+497:    return this.request('GET', `/v1/exceptions/${encodeURIComponent(exceptionId)}/eligible-owners`);
+511:    return this.request(
+522:    return this.request(
+531:    return this.request('GET', `/v1/exceptions/${encodeURIComponent(exceptionId)}/secondary-review`);
+536:    return this.request('GET', auditEventsPath(sessionId));
+551:    return this.request('POST', MEMBERSHIPS_PATH, {
+## eligible-owners fetch gating
+./lib/ownerAssign.ts:65:export function shouldFetchEligibleOwners(roles: readonly string[], item: Pick<ExceptionCaseView, 'source'>): boolean {
+./api/client.ts:496:  listEligibleOwners(exceptionId: string): Promise<EligibleExceptionOwnersResponse> {
+./hooks/useOpsWorkspace.ts:25:  shouldFetchEligibleOwners,
+./hooks/useOpsWorkspace.ts:585:      if (!shouldFetchEligibleOwners(roles, item)) return;
+./hooks/useOpsWorkspace.ts:588:        const res = await client.listEligibleOwners(item.exceptionId);
+## owner choices source (no /v1/me-derived choices, no client additions)
+(removed)
