@@ -8,6 +8,8 @@ import {
 import type { DbClient } from '../db/client.js';
 import type { ActorContext } from '../auth/actor.js';
 import { ApiError } from '../util/errors.js';
+import { requireRole } from '../auth/actor.js';
+import { LIVE_SESSION_READ_ROLES } from '../auth/roles.js';
 import { getSessionScoped, hasStaffRole } from './sessionService.js';
 import { assertVisitNotDisassociated, getVisitScoped } from './visitService.js';
 import {
@@ -73,8 +75,18 @@ function holdDetail(
 }
 
 /**
+ * P2-058 (D-4): canonical 8-4-4-4-12 hex uuid text. Checked before any query that compares a
+ * client id with a uuid column, so PG/PGlite never attempt the uuid cast (500) and every driver
+ * returns the same 422. Hex-only (not RFC version/variant strict) so it accepts every id the uuid
+ * column can hold in canonical form.
+ */
+const UUID_TEXT_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
  * Hold's responsible-staff rule (P2-042 A2), shared by hold and retain (P2-050b defect fix):
  * an active membership at this school and tenant that carries a staff role.
+ * P2-058 (D-3): the user's app_user row must not be deactivated either (same exclusion P2-050e
+ * applies to owners and reviewers).
  */
 async function findResponsibleStaffMember(
   db: DbClient,
@@ -83,7 +95,9 @@ async function findResponsibleStaffMember(
 ): Promise<{ roles_json: unknown } | undefined> {
   return await db.get<{ roles_json: unknown }>(
     `SELECT m.roles_json AS roles_json FROM membership m
-     WHERE m.user_id = ? AND m.school_id = ? AND m.tenant_id = ? AND m.deactivated_at IS NULL`,
+     JOIN app_user u ON u.id = m.user_id
+     WHERE m.user_id = ? AND m.school_id = ? AND m.tenant_id = ?
+       AND m.deactivated_at IS NULL AND u.deactivated_at IS NULL`,
     [staffId, actor.schoolId, actor.tenantId],
   );
 }
@@ -99,13 +113,17 @@ function responsibleStaffInvalid(): ApiError {
 /**
  * P2-050d: the one responsible-staff check for hold and retain. No active membership at this
  * school/tenant (inactive, other school, unknown) or no staff role → 422 RESPONSIBLE_STAFF_INVALID.
- * Read-only; callers run it before any write.
+ * P2-058: also a deactivated app_user (D-3) and a non-uuid id (D-4, before the query).
+ * Read-only; callers run it before the transaction and again inside it, before any write.
  */
 async function assertResponsibleStaff(
   db: DbClient,
   actor: ActorContext,
   staffId: string,
 ): Promise<void> {
+  if (!UUID_TEXT_RE.test(staffId)) {
+    throw responsibleStaffInvalid();
+  }
   const member = await findResponsibleStaffMember(db, actor, staffId);
   if (!member || !hasStaffRole(member.roles_json)) {
     throw responsibleStaffInvalid();
@@ -127,6 +145,16 @@ async function insertDismissalAudit(
     [uuidv4(), actor.tenantId, actor.schoolId, actor.actorId, action, dismissalId, reason, stateVersion],
   );
 }
+
+export type DismissalDto = Awaited<ReturnType<typeof toDto>>;
+
+/** P2-058: the hold/retain detail fields of a DTO built from the written row (see holdDetail). */
+type WrittenDetail = DismissalDto & {
+  disposition?: 'held' | 'retained';
+  reason?: string | null;
+  safeDisposition?: string | null;
+  responsibleStaffId?: string | null;
+};
 
 async function toDto(db: DbClient, row: DismissalRow) {
   const student = await db.get<{ classroom_id: string | null }>(
@@ -204,7 +232,7 @@ async function applyTransition(
   afterOk?: (row: DismissalRow, nextVersion: number) => void | Promise<void>,
   /** P2-048b: read-only guard re-run inside the write transaction, before any write. */
   guardInTx?: (row: DismissalRow) => Promise<void>,
-) {
+): Promise<DismissalDto> {
   const row = await getDismissalScoped(db, actor, dismissalId);
   const session = await getSessionScoped(db, actor, String(row.session_id));
   const mode = session.mode as OperatingMode;
@@ -241,16 +269,79 @@ async function applyTransition(
     throw new ApiError(status, result.code, result.message);
   }
 
-  await db.transaction(async () => {
-    if (guardInTx) await guardInTx(await getDismissalScoped(db, actor, dismissalId));
-    await db.run(
-      `UPDATE student_dismissal SET state = ?, version = ? WHERE id = ? AND school_id = ? AND version = ?`,
-      [result.to, result.version, dismissalId, actor.schoolId, expectedVersion],
+  return await db.transaction(async () => {
+    const inTx = await getDismissalScoped(db, actor, dismissalId);
+    if (guardInTx) await guardInTx(inTx);
+    // P2-058 (D-1): compare-and-swap on the pre-checked state and version. Another write that
+    // committed between the pre-check and this transaction (handoff, a racing hold/retain) leaves
+    // 0 rows; that is a 409 and the throw rolls back the whole transaction, so afterOk (detail
+    // write, audit) never runs and the route records no idempotency success.
+    const { changes } = await db.run(
+      `UPDATE student_dismissal SET state = ?, version = ?
+       WHERE id = ? AND school_id = ? AND version = ? AND state = ?`,
+      [result.to, result.version, dismissalId, actor.schoolId, expectedVersion, String(row.state)],
     );
-    if (afterOk) await afterOk(row, result.version);
+    if (changes !== 1) {
+      throw dismissalRaceConflict(
+        actor,
+        await getDismissalScoped(db, actor, dismissalId),
+        String(row.state),
+        command,
+        expectedVersion,
+        mode,
+        idempotencyKey,
+      );
+    }
+    if (afterOk) await afterOk(inTx, result.version);
+    // P2-058: the response is the row this transaction wrote (re-read inside it), never a
+    // value forced by the caller.
+    return toDto(db, await getDismissalScoped(db, actor, dismissalId));
   });
+}
 
-  return toDto(db, await getDismissalScoped(db, actor, dismissalId));
+/**
+ * P2-058 (D-1): why a guarded dismissal UPDATE wrote 0 rows, decided on the row as re-read
+ * inside the same transaction. The state moved to one the domain refuses this command from
+ * (INVALID_TRANSITION for hold/retain; NOT_READY/NOT_AUTHORIZED-type refusals for handoff) →
+ * 409 INVALID_TRANSITION; otherwise the version moved (same state, or a state that still allows
+ * the command) → 409 STALE_VERSION.
+ */
+function dismissalRaceConflict(
+  actor: ActorContext,
+  now: DismissalRow,
+  preCheckedState: string,
+  command: Parameters<typeof transitionStudentDismissal>[1],
+  expectedVersion: number,
+  mode: OperatingMode,
+  idempotencyKey: string,
+): ApiError {
+  if (String(now.state) !== preCheckedState) {
+    const fromNow = transitionStudentDismissal(
+      now.state as StudentDismissalState,
+      command,
+      buildCtx(
+        actor,
+        String(now.session_id),
+        mode,
+        Number(now.version),
+        Number(now.version),
+        idempotencyKey,
+        { associatedWithVisit: Boolean(now.visit_id) },
+      ),
+    );
+    if (!fromNow.ok) {
+      return new ApiError(
+        409,
+        'INVALID_TRANSITION',
+        `StudentDismissal moved to '${now.state}' before this '${command}' was written`,
+      );
+    }
+  }
+  return new ApiError(
+    409,
+    'STALE_VERSION',
+    `expectedVersion ${expectedVersion} does not match version ${Number(now.version)}`,
+  );
 }
 
 export async function requestStaging(
@@ -401,6 +492,9 @@ export async function listDismissals(
   sessionId: string,
   requestedClassroomId?: string | null,
 ) {
+  // P2-058 (D-2): defense in depth, same live-read gate as the route, snapshot and SSE services.
+  // This list carries hold/retain reason, responsible staff and safe disposition.
+  requireRole(actor, LIVE_SESSION_READ_ROLES);
   await getSessionScoped(db, actor, sessionId);
   const scope = await resolveClassroomReadScope(db, actor, requestedClassroomId);
   if (scope.mode === 'none') return [];
@@ -436,7 +530,7 @@ export async function holdDismissal(
     responsibleStaffId = staffId;
   }
   const auditReason = body.reason ?? null;
-  const dto = await applyTransition(
+  const dto: WrittenDetail = await applyTransition(
     db,
     actor,
     dismissalId,
@@ -459,12 +553,20 @@ export async function holdDismissal(
         [responsibleStaffId, auditReason, current.id, actor.schoolId],
       );
     },
+    // P2-058 (D-3): re-check the named staff inside the transaction (deactivation in the window).
+    responsibleStaffId == null
+      ? undefined
+      : async () => {
+          await assertResponsibleStaff(db, actor, responsibleStaffId!);
+        },
   );
+  // P2-058 (D-1): every field comes from the row this transaction wrote (toDto/holdDetail, re-read
+  // inside the transaction); nothing is forced from the request any more.
   return {
     ...dto,
-    disposition: 'held' as const,
-    reason: body.reason ?? null,
-    responsibleStaffId,
+    disposition: dto.disposition,
+    reason: dto.reason,
+    responsibleStaffId: dto.responsibleStaffId,
   };
 }
 
@@ -509,7 +611,7 @@ export async function retainDismissal(
 
   const auditReason = `${body.reason} | disposition=${body.safeDisposition} | staff=${body.responsibleStaffId}`;
 
-  const dto = await applyTransition(
+  const dto: WrittenDetail = await applyTransition(
     db,
     actor,
     dismissalId,
@@ -530,13 +632,17 @@ export async function retainDismissal(
         [body.reason, body.safeDisposition, body.responsibleStaffId, current.id, actor.schoolId],
       );
     },
+    // P2-058 (D-3): re-check the responsible staff inside the transaction.
+    async () => {
+      await assertResponsibleStaff(db, actor, body.responsibleStaffId);
+    },
   );
-
+  // P2-058 (D-1): every field comes from the row this transaction wrote, not from the request.
   return {
     ...dto,
-    disposition: 'retained' as const,
-    reason: body.reason,
-    responsibleStaffId: body.responsibleStaffId,
-    safeDisposition: body.safeDisposition,
+    disposition: dto.disposition,
+    reason: dto.reason,
+    responsibleStaffId: dto.responsibleStaffId,
+    safeDisposition: dto.safeDisposition,
   };
 }

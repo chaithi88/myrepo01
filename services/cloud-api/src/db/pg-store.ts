@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
-import type { DbClient, DbDriver, DbParam, DbRow } from './types.js';
+import type { DbClient, DbDriver, DbParam, DbRow, RunResult } from './types.js';
 import {
   coerceParamsForPg,
   qmarkToPgParams,
@@ -67,10 +67,11 @@ export class PgStore implements DbClient {
     await r.query(sql);
   }
 
-  async run(sql: string, params: DbParam[] = []): Promise<void> {
+  async run(sql: string, params: DbParam[] = []): Promise<RunResult> {
     const { text, values } = this.prepare(sql, params);
     const r = await this.runner();
-    await r.query(text, values);
+    const res = await r.query(text, values);
+    return { changes: Number(res.rowCount ?? 0) };
   }
 
   async get<T extends object = DbRow>(sql: string, params: DbParam[] = []): Promise<T | undefined> {

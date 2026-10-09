@@ -11,6 +11,7 @@ declare module 'sql.js' {
     exec(sql: string): unknown[];
     prepare(sql: string): Statement;
     export(): Uint8Array;
+    getRowsModified(): number;
     close(): void;
   }
   export interface SqlJsStatic {

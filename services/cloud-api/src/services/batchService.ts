@@ -103,6 +103,46 @@ async function assertBatchHasNoDisassociatedVisit(db: DbClient, actor: ActorCont
   }
 }
 
+/**
+ * P2-058 (D-1 pattern, pre-existing in lock/stage since P2-042f): a guarded
+ * `UPDATE batch ... AND version = ? AND state = ?` that wrote 0 rows lost a race with another
+ * committed write. Decided on the batch re-read inside the same transaction: state moved to one
+ * that does not allow the command → 409 INVALID_TRANSITION, otherwise 409 STALE_VERSION. The
+ * caller throws it inside the transaction, so every write in it rolls back (no staging, no
+ * signal command, no audit) and the route records no idempotency success.
+ */
+async function batchRaceConflict(
+  db: DbClient,
+  actor: ActorContext,
+  batchId: string,
+  preCheckedState: string,
+  command: Parameters<typeof transitionBatch>[1],
+  expectedVersion: number,
+  mode: OperatingMode,
+  idempotencyKey: string,
+): Promise<ApiError> {
+  const now = await getBatchScoped(db, actor, batchId);
+  if (String(now.state) !== preCheckedState) {
+    const fromNow = transitionBatch(
+      now.state as BatchState,
+      command,
+      buildCtx(actor, String(now.session_id), mode, Number(now.version), Number(now.version), idempotencyKey),
+    );
+    if (!fromNow.ok) {
+      return new ApiError(
+        409,
+        'INVALID_TRANSITION',
+        `Batch moved to '${now.state}' before this '${command}' was written`,
+      );
+    }
+  }
+  return new ApiError(
+    409,
+    'STALE_VERSION',
+    `expectedVersion ${expectedVersion} does not match version ${Number(now.version)}`,
+  );
+}
+
 export async function getBatchScoped(
   db: DbClient, actor: ActorContext, batchId: string): Promise<BatchRow>  {
   const row = await db.get<BatchRow>(
@@ -224,13 +264,18 @@ export async function lockBatch(
     throw new ApiError(409, result.code, result.message);
   }
 
-  await db.run(`UPDATE batch SET state = ?, version = ? WHERE id = ? AND version = ?`, [
-    result.to,
-    result.version,
-    batchId,
-    body.expectedVersion,
-  ]);
-  return await toDto(db, await getBatchScoped(db, actor, batchId));
+  // P2-058: one transaction; the guarded UPDATE must write exactly one row, and the response is
+  // the row it wrote (re-read inside the transaction).
+  return await db.transaction(async () => {
+    const { changes } = await db.run(
+      `UPDATE batch SET state = ?, version = ? WHERE id = ? AND school_id = ? AND version = ? AND state = ?`,
+      [result.to, result.version, batchId, actor.schoolId, body.expectedVersion, String(row.state)],
+    );
+    if (changes !== 1) {
+      throw await batchRaceConflict(db, actor, batchId, String(row.state), 'lock', body.expectedVersion, mode, idempotencyKey);
+    }
+    return await toDto(db, await getBatchScoped(db, actor, batchId));
+  });
 }
 
 /** Stage batch + request_staging for listed students (per-student). */
@@ -269,15 +314,17 @@ export async function stageBatch(
     version: number;
   }> = [];
 
-  await db.transaction(async () => {
+  return await db.transaction(async () => {
     // P2-042f: re-check inside the write transaction (the pre-check above keeps error ordering).
     await assertBatchHasNoDisassociatedVisit(db, actor, batchId);
-    await db.run(`UPDATE batch SET state = ?, version = ? WHERE id = ? AND version = ?`, [
-      batchResult.to,
-      batchResult.version,
-      batchId,
-      body.expectedVersion,
-    ]);
+    // P2-058: the guarded UPDATE must write exactly one row; 0 rows → 409 and full rollback.
+    const { changes } = await db.run(
+      `UPDATE batch SET state = ?, version = ? WHERE id = ? AND school_id = ? AND version = ? AND state = ?`,
+      [batchResult.to, batchResult.version, batchId, actor.schoolId, body.expectedVersion, String(row.state)],
+    );
+    if (changes !== 1) {
+      throw await batchRaceConflict(db, actor, batchId, String(row.state), 'stage', body.expectedVersion, mode, idempotencyKey);
+    }
 
     for (const studentId of body.studentIds) {
       const dismissal = await db.get<{
@@ -311,11 +358,19 @@ export async function stageBatch(
       if (!dResult.ok) {
         throw new ApiError(409, dResult.code, dResult.message);
       }
-      await db.run(`UPDATE student_dismissal SET state = ?, version = ? WHERE id = ?`, [
-        dResult.to,
-        dResult.version,
-        dismissal.id,
-      ]);
+      // P2-058: same compare-and-swap for each student's request_staging (pg runs other
+      // requests concurrently on other connections).
+      const dWrite = await db.run(
+        `UPDATE student_dismissal SET state = ?, version = ? WHERE id = ? AND version = ? AND state = ?`,
+        [dResult.to, dResult.version, dismissal.id, Number(dismissal.version), String(dismissal.state)],
+      );
+      if (dWrite.changes !== 1) {
+        throw new ApiError(
+          409,
+          'STALE_VERSION',
+          `Student ${studentId} dismissal changed while staging was being written`,
+        );
+      }
       dismissals.push({
         dismissalId: String(dismissal.id),
         studentId,
@@ -323,9 +378,8 @@ export async function stageBatch(
         version: dResult.version,
       });
     }
+    return { batch: await toDto(db, await getBatchScoped(db, actor, batchId)), dismissals };
   });
-
-  return { batch: await toDto(db, await getBatchScoped(db, actor, batchId)), dismissals };
 }
 
 async function resolveVisitsWhenStudentsDone(
@@ -459,12 +513,24 @@ export async function authorizeBatchExit(
 
     await advance('authorize_exit');
 
-    await db.run(`UPDATE batch SET state = ?, version = ? WHERE id = ? AND version = ?`, [
-      state,
-      version,
-      batchId,
-      body.expectedVersion,
-    ]);
+    // P2-058: the guarded UPDATE must write exactly one row before any signal command is written;
+    // 0 rows → 409 and the transaction (visit transitions included) rolls back.
+    const { changes } = await db.run(
+      `UPDATE batch SET state = ?, version = ? WHERE id = ? AND school_id = ? AND version = ? AND state = ?`,
+      [state, version, batchId, actor.schoolId, body.expectedVersion, String(row.state)],
+    );
+    if (changes !== 1) {
+      throw await batchRaceConflict(
+        db,
+        actor,
+        batchId,
+        String(row.state),
+        'authorize_exit',
+        body.expectedVersion,
+        mode,
+        idempotencyKey,
+      );
+    }
 
     const epochRow = await db.get<{ epoch: number }>(
       `SELECT epoch FROM edge_controller_epoch WHERE school_id = ?`,
@@ -550,12 +616,14 @@ export async function holdBatch(
   }
 
   await db.transaction(async () => {
-    await db.run(`UPDATE batch SET state = ?, version = ? WHERE id = ? AND version = ?`, [
-      result.to,
-      result.version,
-      batchId,
-      body.expectedVersion,
-    ]);
+    // P2-058: guarded UPDATE must write exactly one row; 0 rows → 409, no audit.
+    const { changes } = await db.run(
+      `UPDATE batch SET state = ?, version = ? WHERE id = ? AND school_id = ? AND version = ? AND state = ?`,
+      [result.to, result.version, batchId, actor.schoolId, body.expectedVersion, String(row.state)],
+    );
+    if (changes !== 1) {
+      throw await batchRaceConflict(db, actor, batchId, String(row.state), 'hold', body.expectedVersion, mode, idempotencyKey);
+    }
     await db.run(
       `INSERT INTO audit_event
         (id, tenant_id, school_id, actor_id, action, entity_type, entity_id, reason, state_version, outcome)

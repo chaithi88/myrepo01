@@ -2,11 +2,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import initSqlJs, { type Database, type SqlValue } from 'sql.js';
-import type { DbClient, DbDriver, DbParam, DbRow } from './types.js';
+import type { DbClient, DbDriver, DbParam, DbRow, RunResult } from './types.js';
 import { applySqliteAdditiveColumns } from './sqlite-additive-columns.js';
 import { TxScope } from './txScope.js';
 
-export type { DbClient, DbDriver, DbParam, DbRow } from './types.js';
+export type { DbClient, DbDriver, DbParam, DbRow, RunResult } from './types.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '../../../../');
@@ -85,10 +85,13 @@ export class SqliteDb implements DbClient {
     });
   }
 
-  async run(sql: string, params: DbParam[] = []): Promise<void> {
-    await this.guarded(() => {
+  async run(sql: string, params: DbParam[] = []): Promise<RunResult> {
+    return this.guarded(() => {
       this.db.run(sql, params as SqlValue[]);
+      // P2-058: read the count before persist() (export) can touch connection state.
+      const changes = this.db.getRowsModified();
       if (!this.scope.inTx()) this.persist();
+      return { changes };
     });
   }
 
