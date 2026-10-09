@@ -103,3 +103,14 @@ Serving checkout is `/workspace/rideguard-wt-devops-p2038` at `bc9bc0180bc3cc23f
 ## P2-040 refresh (2026-10-03 CT)
 
 Serving checkout is `/workspace/rideguard-wt-devops-p2040` on `task/P2-040-devops-demo-refresh`. Processes were started from main tip `eaf688462cddf3205e969dd151edc7153a8ff773` (a later evidence commit on this branch does not change running code until the next restart). Same preserved cluster via symlink `infra/tcp-postgres/data` → `/workspace/rideguard-wt-devops/infra/tcp-postgres/data`. Edge journal left at `/workspace/rideguard-wt-devops-p2038/services/edge/data`. `SIGNAL_ACTUATION_ENABLED=false`. Parent UI (`apps/parent-web`, port 3003) is not part of this stack. See `evidence/handoffs/TASK-P2-040.md`.
+
+## P2-046 refresh (2026-10-09 CT)
+
+Serving checkout is `/workspace/rideguard-wt-devops-p2046` on `task/P2-046-devops-demo-refresh`, started from main `25dd228` (product = `4606f78`). Migrations 0013/0014 applied to `rideguard_cloud` only (additive). Same preserved cluster via the `infra/tcp-postgres/data` symlink. Edge journal still `/workspace/rideguard-wt-devops-p2038/services/edge/data`. **Parent web now runs**:
+
+```bash
+NEXT_PUBLIC_CLOUD_API_URL=http://127.0.0.1:4000 NEXT_PUBLIC_API_MODE=cloud \
+  npm run dev -w @rideguard/parent-web -- --hostname 127.0.0.1   # port 3003 from package.json
+```
+
+Sign in as a synthetic guardian in the panel. Set School date to today; the default is a stale fallback. See `evidence/handoffs/TASK-P2-046.md`.

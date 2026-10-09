@@ -1,0 +1,34 @@
+# P2-046 probe summary (actor = last 4 of synthetic user id)
+
+| label | actor | request | HTTP | body code |
+|---|---|---|---|---|
+| 01-create-change-request-avery | 3306 | POST /v1/pickup-plans/44444444-4444-4444-8444-444444444404/change-requests | 201 | — |
+| 02-cancel-other-guardian-casey | 3307 | POST /v1/pickup-plan-change-requests/779c7582-7d1b-4a21-ad05-2ab5f4cea7ac/cancel | 403 | PERMISSION_DENIED |
+| 03-cancel-other-school-guardian-pine | 3308 | POST /v1/pickup-plan-change-requests/779c7582-7d1b-4a21-ad05-2ab5f4cea7ac/cancel | 404 | NOT_FOUND |
+| 04-cancel-rcc-operator-userOakRcc | 3301 | POST /v1/pickup-plan-change-requests/779c7582-7d1b-4a21-ad05-2ab5f4cea7ac/cancel | 403 | ROLE_DENIED |
+| 05-cancel-stale-version-avery | 3306 | POST /v1/pickup-plan-change-requests/779c7582-7d1b-4a21-ad05-2ab5f4cea7ac/cancel | 422 | VALIDATION |
+| 05b-cancel-stale-version2-avery | 3306 | POST /v1/pickup-plan-change-requests/779c7582-7d1b-4a21-ad05-2ab5f4cea7ac/cancel | 409 | STALE_VERSION |
+| 05c-cancel-no-idem-key-avery | 3306 | POST /v1/pickup-plan-change-requests/779c7582-7d1b-4a21-ad05-2ab5f4cea7ac/cancel | 400 | IDEMPOTENCY_KEY_MISSING |
+| 06-cancel-own-avery | 3306 | POST /v1/pickup-plan-change-requests/779c7582-7d1b-4a21-ad05-2ab5f4cea7ac/cancel | 200 | — |
+| 07-cancel-replay-same-key-avery | 3306 | POST /v1/pickup-plan-change-requests/779c7582-7d1b-4a21-ad05-2ab5f4cea7ac/cancel | 200 | — |
+| 08-cancel-again-new-key-avery | 3306 | POST /v1/pickup-plan-change-requests/779c7582-7d1b-4a21-ad05-2ab5f4cea7ac/cancel | 409 | ALREADY_DECIDED |
+| 09-get-change-requests-after | 3306 | GET /v1/pickup-plans/44444444-4444-4444-8444-444444444404/change-requests?schoolDate=2026-10-09 | 200 | — |
+| 10-plan-after-2026-10-09 | 3306 | GET /v1/pickup-plans/44444444-4444-4444-8444-444444444404?schoolDate=2026-10-09 | 200 | — |
+| 20-create-throwaway-session | 3304 | POST /v1/sessions | 201 | — |
+| 21-start-throwaway-session | 3304 | POST /v1/sessions/54860825-d5bf-4a22-871d-52903884630d/start | 200 | — |
+| 22-sql-insert-throwaway-dismissal | SQL/curl | — | — | see file |
+| 23-hold-invalid-staff-guardian | 3301 | POST /v1/dismissals/dddd0460-0460-4460-8460-046000000046/hold | 422 | RESPONSIBLE_STAFF_INVALID |
+| 24-hold-with-responsibleStaffId | 3301 | POST /v1/dismissals/dddd0460-0460-4460-8460-046000000046/hold | 200 | — |
+| 25-db-dismissal-after-hold | SQL/curl | — | — | see file |
+| 26-close-throwaway-session-named-staff | 3304 | POST /v1/sessions/54860825-d5bf-4a22-871d-52903884630d/close | 422 | VALIDATION |
+| 26b-close-throwaway-session-named-staff | 3304 | POST /v1/sessions/54860825-d5bf-4a22-871d-52903884630d/close | 200 | — |
+| 27-db-sessions-after-close | SQL/curl | — | — | see file |
+| 28-db-closure-report | SQL/curl | — | — | see file |
+| 30-import-validate-existing-relationship | 3304 | POST /v1/imports | 201 | — |
+| 31-import-preview | 3304 | GET /v1/imports/ea7e4219-da7f-4167-a3e0-5446683d9fc4/preview | 200 | — |
+| 32-import-commit-noop | 3304 | POST /v1/imports/ea7e4219-da7f-4167-a3e0-5446683d9fc4/commit | 200 | — |
+| 40-me-userOakRcc-after | 3301 | GET /v1/me | 200 | — |
+| 41-me-cover-a6-after | 33a6 | GET /v1/me | 200 | — |
+| 42-cloud-health | SQL/curl | — | — | see file |
+| 43-edge-health | SQL/curl | — | — | see file |
+| 44-pre-0014-approvals | SQL/curl | — | — | see file |
