@@ -103,6 +103,13 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
         .status(413)
         .send(errorBody('PAYLOAD_TOO_LARGE', 'Request body exceeds the 1 MiB limit', requestId(req)));
     }
+    // P2-056: an unparseable or empty JSON body (Fastify's JSON parser, which runs before any handler,
+    // so nothing is written) is a client error, not 500.
+    if (fstCode === 'FST_ERR_CTP_INVALID_JSON_BODY' || fstCode === 'FST_ERR_CTP_EMPTY_JSON_BODY') {
+      return reply
+        .status(400)
+        .send(errorBody('VALIDATION', 'Request body is not valid JSON', requestId(req)));
+    }
     req.log.error(err);
     return reply
       .status(500)

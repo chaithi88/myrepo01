@@ -6,12 +6,18 @@
  *  3) NEW-2: secondary approval and resolution proposal compare expectedVersion inside the write
  *     transaction (409 STALE_VERSION, nothing written) when another write lands after the pre-check.
  *  4) A request body over Fastify's 1 MiB bodyLimit returns 413 PAYLOAD_TOO_LARGE, not 500.
+ *  5) (rebase onto e4a0513) Malformed or empty JSON returns 400 VALIDATION, not 500, nothing written.
+ *  Contract alignment with Architect's P2-048g OpenAPI on main e4a0513 is asserted at the end.
  * No reason length cap is added (pending Chandra). Synthetic, test-local identities only; the Oak
  * seed and userOakRcc are untouched. RG-016 open, SEC-004 open.
  */
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 import type { FastifyInstance } from 'fastify';
 import { openCloudDb, type DbClient } from '../src/db/client.js';
 import { seedSyntheticFixture } from '../src/db/seed.js';
@@ -19,6 +25,17 @@ import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import { LIVE_SESSION_READ_ROLES } from '../src/auth/roles.js';
 import { authHeaders } from './helpers/authHeaders.js';
+
+const require = createRequire(import.meta.url);
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const yaml = require('js-yaml') as { load: (text: string) => any };
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+const openapi = yaml.load(fs.readFileSync(path.join(REPO_ROOT, 'packages/contracts/openapi/openapi.yaml'), 'utf8'));
+/** Contract ErrorBody: required code, message, requestId (all strings). */
+function assertErrorBody(body: Record<string, unknown>) {
+  const schema = openapi.components.schemas.ErrorBody;
+  for (const k of schema.required as string[]) assert.equal(typeof body[k], 'string', `ErrorBody.${k}`);
+}
 
 const ADMIN = '33333333-3333-4333-8333-333333505601'; // school_admin
 const PICKUP = '33333333-3333-4333-8333-333333505602'; // pickup_staff (hold/retain actor)
@@ -433,9 +450,74 @@ for (const driver of ['sqljs', 'pglite'] as const) {
       }
       assert.deepEqual(await storedDismissal(dis), rowBefore);
       assert.deepEqual(await globalCounts(), countsBefore);
+      for (const res of [await inject('POST', `/v1/dismissals/${dis}/hold`, PICKUP, JSON.stringify({ expectedVersion: 1, reason: big }))]) {
+        assertErrorBody(res.json());
+      }
       // No reason length cap was added: a large reason under the body limit is still accepted (pending Chandra).
       const under = await inject('POST', `/v1/dismissals/${dis}/hold`, PICKUP, { expectedVersion: 1, reason: 'y'.repeat(900_000) });
       assert.equal(under.statusCode, 200, under.body.slice(0, 200));
     });
+
+    // ------------------------------------------------------------------ 5) malformed JSON
+    it('malformed or empty JSON body → 400 VALIDATION (not 500), nothing written', async () => {
+      const sid = await newSession();
+      const dis = await insertDismissal(sid, IDS.studentBob, 'ready_for_pickup');
+      const caseId = await newCase(OWNER_A);
+      const rowBefore = await storedDismissal(dis);
+      const caseBefore = await caseState(caseId);
+      const countsBefore = await globalCounts();
+      const targets: Array<[string, string]> = [
+        [`/v1/dismissals/${dis}/hold`, PICKUP],
+        [`/v1/dismissals/${dis}/retain`, PICKUP],
+        ['/v1/sessions', ADMIN],
+        [`/v1/exceptions/${caseId}/resolution-proposals`, PROPOSER],
+        [`/v1/exceptions/${caseId}/secondary-approvals`, REVIEWER],
+        [`/v1/exceptions/${caseId}/owner`, ADMIN],
+      ];
+      const bodies = ['{bad', '{"expectedVersion": 1,', '[1, 2', '{"__proto__": {"x": 1}}', ''];
+      for (const [url, actor] of targets) {
+        for (const raw of bodies) {
+          const res = await inject('POST', url, actor, raw);
+          assert.equal(res.statusCode, 400, `${url} ${JSON.stringify(raw)}: ${res.body}`);
+          assert.equal(res.json().code, 'VALIDATION', `${url} ${JSON.stringify(raw)}`);
+          assertErrorBody(res.json());
+        }
+      }
+      assert.deepEqual(await storedDismissal(dis), rowBefore);
+      assert.deepEqual(await caseState(caseId), caseBefore);
+      assert.deepEqual(await globalCounts(), countsBefore);
+      // Control: a well-formed body on the same route still works.
+      const ok = await inject('POST', `/v1/dismissals/${dis}/hold`, PICKUP, { expectedVersion: 1 });
+      assert.equal(ok.statusCode, 200, ok.body);
+    });
   });
 }
+
+describe('P2-056 contract alignment (OpenAPI on main e4a0513, P2-048g)', () => {
+  it('GET /dismissals is contracted to LIVE_SESSION_READ_ROLES with guardian/device_adapter ROLE_DENIED', () => {
+    const op = openapi.paths['/dismissals'].get;
+    assert.match(op.description, /LIVE_SESSION_READ_ROLES/);
+    for (const r of LIVE_SESSION_READ_ROLES) assert.match(op.description, new RegExp(r));
+    assert.match(op.responses['403'].description, /ROLE_DENIED/);
+    assert.match(op.responses['403'].description, /guardian/);
+    assert.match(op.responses['403'].description, /device_adapter/);
+  });
+  it('413 PayloadTooLarge (ErrorBody, 1 MiB) is referenced on hold, proposal, approval and owner routes', () => {
+    const r = openapi.components.responses.PayloadTooLarge;
+    assert.match(r.description, /1048576/);
+    assert.equal(r.content['application/json'].schema.$ref, '#/components/schemas/ErrorBody');
+    for (const p of [
+      '/dismissals/{dismissalId}/hold',
+      '/exceptions/{exceptionId}/resolution-proposals',
+      '/exceptions/{exceptionId}/secondary-approvals',
+      '/exceptions/{exceptionId}/owner',
+      '/sessions',
+    ]) {
+      assert.equal(openapi.paths[p].post.responses['413']?.$ref, '#/components/responses/PayloadTooLarge', p);
+    }
+  });
+  it('hold contracts 422 RESTRICTION_DETAIL_FORBIDDEN for custody keys', () => {
+    const op = openapi.paths['/dismissals/{dismissalId}/hold'].post;
+    assert.match(JSON.stringify(op), /RESTRICTION_DETAIL_FORBIDDEN/);
+  });
+});
