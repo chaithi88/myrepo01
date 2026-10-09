@@ -2374,6 +2374,77 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorBody'
+  /exceptions/{exceptionId}/eligible-owners:
+    get:
+      operationId: listEligibleExceptionOwners
+      summary: List the users the owner route would accept as ownerUserId (school_admin or exception_operator; read-only)
+      description: |
+        **P2-048e contract (read-only, local synthetic build only).** Lets RCC
+        offer owners for `POST /exceptions/{exceptionId}/owner`. Writes
+        nothing, emits no event, writes no audit row, and has no
+        Idempotency-Key.
+
+        **Roles:** only `school_admin` or `exception_operator` with a
+        membership at the exception's school (`X-School-Id`), the same callers
+        as the owner route. Every other role (including `rcc_operator`) is 403
+        `ROLE_DENIED`. Oak `userOakRcc` is not elevated. An unknown case, or a
+        case at another school, is 404 `NOT_FOUND` (same as the owner route).
+        Unauthenticated is 401.
+
+        **Same eligibility function as the owner route.** `eligibleOwners` is
+        exactly the set of users the server would accept as `ownerUserId` on
+        `POST /exceptions/{exceptionId}/owner` for this case, computed with
+        the same server eligibility function. The list and the owner route
+        must never disagree: a user on the list must not get 422
+        `OWNER_NOT_ELIGIBLE` on assignment, and a user the route would accept
+        must be on the list. The only exception is a change in the meantime
+        (membership or role change after the read); the write-time version
+        and eligibility checks still catch that.
+
+        **Policy-agnostic.** The route does not hardcode which roles are
+        eligible; it follows whatever eligibility policy is in force. Today
+        (P2-048a) eligibility is an active staff membership at the
+        exception's school. If Chandra narrows eligibility (for example to
+        `school_admin`/`exception_operator`; decision pending), this route
+        follows automatically with no contract change.
+
+        **Current owner:** included if, and only if, the eligibility function
+        accepts them. No separate exclusion rule is defined.
+
+        **Empty list:** valid. `eligibleOwners: []` means no eligible owner
+        exists; RCC shows that rather than inventing one.
+
+        **Fields:** `userId`, `displayName`, and `roles` (the user's staff
+        roles at this school) only. No email, phone, address, or other
+        contact details. No ordering, paging, or filters are guaranteed;
+        any stable order a server uses is non-normative.
+
+        **Being listed grants nothing:** no roles, no release authority, no
+        ability to approve one's own secondary review, and no ownership until
+        a successful `POST .../owner`. Ownership itself still grants none of
+        these (P2-048a). No custody narrative (E1). No bay fields.
+      tags: [Exceptions]
+      parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
+        - $ref: '#/components/parameters/ExceptionId'
+      responses:
+        '200':
+          description: Users the owner route would accept as ownerUserId (may be empty)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EligibleExceptionOwnersResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+          description: '`ROLE_DENIED` unless the actor holds school_admin or exception_operator at the exception''s school.'
+        '404':
+          description: '`NOT_FOUND` (unknown or other-school exception id).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
   /audit-events:
     get:
       operationId: listAuditEvents
@@ -4668,6 +4739,39 @@ components:
         grantsRoles: { type: boolean, const: false }
         grantsReleaseAuthority: { type: boolean, const: false }
         permitsSelfSecondaryApproval: { type: boolean, const: false }
+    EligibleExceptionOwner:
+      type: object
+      additionalProperties: false
+      description: |
+        P2-048e. One user the owner route would accept as `ownerUserId`.
+        Identity and staff roles only; no contact details. Being listed
+        grants nothing.
+      required: [userId, displayName, roles]
+      properties:
+        userId: { type: string, format: uuid }
+        displayName:
+          type: string
+          nullable: true
+          description: Same source and typing as `ExceptionCase.ownerName` (string or null).
+        roles:
+          type: array
+          uniqueItems: true
+          description: The user's staff roles at this school. Informational; not an eligibility rule.
+          items:
+            $ref: '#/components/schemas/StaffRole'
+    EligibleExceptionOwnersResponse:
+      type: object
+      additionalProperties: false
+      description: |
+        P2-048e. Exactly the users `POST /exceptions/{exceptionId}/owner`
+        would accept, from the same server eligibility function. May be
+        empty. Order is not guaranteed.
+      required: [eligibleOwners]
+      properties:
+        eligibleOwners:
+          type: array
+          items:
+            $ref: '#/components/schemas/EligibleExceptionOwner'
     AssignExceptionOwnerResponse:
       type: object
       additionalProperties: false

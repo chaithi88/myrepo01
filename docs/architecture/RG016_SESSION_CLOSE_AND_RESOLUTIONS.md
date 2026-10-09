@@ -270,3 +270,34 @@ Unchanged: exception_operator-only resolve, school_admin-only memberships, close
 - `toDto` serves none of the four fields on any of the three surfaces. Today's rows still validate, because the fields are optional; they just lack the detail.
 - Persistence: hold `reason` is written only to `audit_event.reason`. Retain `reason`, `safeDisposition` and `responsibleStaffId` exist only inside a concatenated audit string. `held_responsible_staff_id` is stored but not served. Backend needs to persist and serve these to fill the rows.
 - Retain checks `responsibleStaffId` for any active membership at the school, while hold requires an active staff role. That predates this task and is not changed by the contract.
+
+## P2-048e — Read-only eligible-owner list for the owner route
+
+RCC (P2-048a owner assign) had no read route for same-school staff, so it could not offer owners. Contract only; no policy change. Eligibility policy is not changed or narrowed here.
+
+### Route
+
+`GET /exceptions/{exceptionId}/eligible-owners` (`listEligibleExceptionOwners`; served under `/v1`). Parameters: `X-School-Id`, `exceptionId`. No Idempotency-Key and no body (read-only). Writes nothing, emits no event, writes no audit row.
+
+- **Callers:** only `school_admin` or `exception_operator` with a membership at the exception's school, the same callers as `POST /exceptions/{exceptionId}/owner`. Everyone else (including `rcc_operator`) is 403 `ROLE_DENIED`. Oak `userOakRcc` is not elevated. Unknown or other-school case is 404 `NOT_FOUND`. Unauthenticated is 401.
+- **Same eligibility function.** `eligibleOwners` is exactly the set of users the owner route would accept as `ownerUserId` for this case, from the same server eligibility function. The list and the owner route must never disagree: a listed user must not get 422 `OWNER_NOT_ELIGIBLE`, and an accepted user must be listed. The only exception is a change in the meantime; the write-time version and eligibility checks still catch that.
+- **Policy-agnostic.** No eligible roles are hardcoded. Today (P2-048a) eligibility is an active staff membership at the exception's school. Chandra may narrow eligibility to `school_admin`/`exception_operator` (decision pending); the route then follows automatically with no contract change.
+- **Current owner:** included if, and only if, the eligibility function accepts them. No exclusion rule is defined.
+- **Empty list** is valid: no eligible owner exists, and RCC shows that.
+- No ordering, paging, or filters are guaranteed. Any stable order is non-normative.
+- **Being listed grants nothing:** no roles, no release authority, no self-approval of secondary review, no ownership until a successful `POST .../owner`. Ownership still grants none of these (P2-048a). No custody narrative (E1). No bay fields.
+
+### Schemas
+
+- `EligibleExceptionOwnersResponse` (`additionalProperties: false`): `{ eligibleOwners: EligibleExceptionOwner[] }`, may be empty.
+- `EligibleExceptionOwner` (`additionalProperties: false`): `userId` (uuid), `displayName` (string | null, typed like `ExceptionCase.ownerName`), `roles` (`StaffRole[]`, unique; the user's staff roles at this school, informational, not an eligibility rule). No email, phone, address, or other contact details.
+
+Fixtures: `eligible-owners.response.json`, `eligible-owners.empty.response.json` (accepted); `eligible-owners.email.invalid.json`, `eligible-owners.guardian-role.invalid.json` (rejected).
+
+Unchanged: exception_operator-only resolve and proposals, school_admin-only memberships, close/reopen, the P2-048a owner route, D1/E1, retain blocked, P2-050c dismissal rows, no bay fields, no signal writes.
+
+### Backend notes (P2-048e, against 712e9b4; not edited)
+- The route does not exist in cloud-api yet.
+- The owner route's eligibility check is `staffRolesAtSchool(db, actor, userId)` in `services/cloud-api/src/services/exceptionsService.ts` (used inline by `assignExceptionOwner` via `assertEligible`): eligible iff a `membership` row at the actor's school and tenant has `deactivated_at` null and at least one role in `STAFF_ROLES` (same set as `StaffRole`). The list should be built from that same predicate, ideally one shared function, so the two cannot drift.
+- `staffRolesAtSchool` checks membership deactivation only, not `app_user.deactivated_at`. Whatever the owner route accepts is what the list must return; any tightening applies to both.
+- `displayName` should come from `app_user.display_name`, the same source as `ownerName`.
