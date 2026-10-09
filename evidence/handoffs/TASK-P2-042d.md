@@ -2,11 +2,11 @@
 
 - Branch: `task/P2-042bd-events-and-b1-a2-fixes` (shared with P2-042b). Local only, not pushed, not merged.
 - Worktree: `/workspace/rideguard-wt-backend-p2042b`
-- Parent: `1c4b32caecb689bf73a1226001d432dc50e0b74c` (main, P2-041c; contains `0198d6f`)
+- Parent: `adac5e03b017986d522eb26ccdceaee6cf476004` (main with RCC P2-044; contains `1c4b32c` P2-041c and `0198d6f`)
 - Commits:
-  - `e62ba6ab016779f1b53ff865a0b93501a507fd97` covers B1 proposal, separation, revision, ordering; A2 atomicity; disassociated visit; migration 0014
-  - `db2f090e5fa31f9159fbf6a672e314ebd080fb6e` covers the approval-state read, plus reconciliation, VERSION_REQUIRED, and P2-041c response tests
-- Tip: the handoff commit that adds this file.
+  - `62ca5d7d30c5de4c06afd1f05f4bd5f11b55b36c` covers B1 proposal, separation, revision, ordering; A2 atomicity; disassociated visit; migration 0014
+  - `88063bde86c62e072349e9cc42cb47a14cd52f20` covers the approval-state read, plus reconciliation, VERSION_REQUIRED, and P2-041c response tests
+- Tip: the last handoff commit on the branch.
 
 No new policy. No role change. userOakRcc unchanged. No exception_operator in Oak seed. retain_missing_student stays blocked. No staff routing through guardian-only endpoints. I did not build content filtering for obs d (known residual). Live demo, ports, seed, and migrations untouched. RG-016 open, SEC-004 open, G1 unchanged.
 
@@ -88,3 +88,22 @@ ALTER TABLE exception_secondary_approval ADD COLUMN IF NOT EXISTS proposal_revis
 4. **No event schema** for a resolution proposal. None is emitted (audit row `exception_resolution_proposal` only).
 5. **Item 8** decision as above.
 6. **Item 4:** should handoff and reserve/commit reject a disassociated visit?
+
+## RCC real-API check on `adac5e0` (RCC P2-044 merged)
+
+`npx vitest run realapi --root apps/rcc --reporter=verbose` gives 6 tests: 4 pass, 2 fail (`evidence/test-runs/2026-10-09-p2-042bd/rcc-realapi.txt`). The full RCC suite, `cd apps/rcc && npx vitest run`, gives 16 files and 112 tests: 110 pass, 2 fail (the same two). The cloud-api exports that test imports are unchanged (`buildApp`, `openCloudDb`, `seedSyntheticFixture`, `IDS`).
+
+Both failures come from the P2-042d B1 server change (Security obs a/b/c). They are not test-only assertions: the request body is built by RCC product code. `apps/rcc/src/lib/secondaryApproval.ts` `planSecondaryApproval` sends `{expectedVersion, proposedResolution, evidenceRevision: 'evidence:none', evidenceIds}`, and `CloudApiClient.approveSecondary` posts it. The server now returns 422 `PROPOSAL_SERVER_OWNED` for that body. **No apps/rcc file was changed.** For RG RCC (product change needed, after Architect contracts it):
+
+1. Add a propose step: `POST /v1/exceptions/{id}/resolution-proposals` `{expectedVersion, proposedResolution}` (exception_operator only).
+2. Approve with `{expectedVersion, proposalId}`. Never send `proposedResolution`, `evidenceRevision`, `proposalDigest`, or `proposerUserId`.
+3. Read approval state from `GET /v1/exceptions/{id}/secondary-review`.
+4. Test expectations:
+   - "a changed proposal by another eligible person": the change is now a new proposal by an exception_operator; school_admin cannot propose.
+   - "shows NO_ELIGIBLE_REVIEWER" (proposer is the only eligible person) now returns 403 `SELF_APPROVAL_FORBIDDEN` (obs c ordering).
+   - Approver = case creator or owner is also 403.
+   - Server codes to explain: `PROPOSAL_SERVER_OWNED`, `EVIDENCE_REVISION_SERVER_OWNED`, `PROPOSAL_SUPERSEDED`, `SECONDARY_APPROVAL_STALE`, `RESOLVER_IS_APPROVER`.
+
+Close/reopen, VERSION_REQUIRED, reconciliation-at-close, disassociation, and harness tests pass unchanged.
+
+Re-run on `adac5e0`: cloud-api `npm test` 248/248 (61 suites); `tsc --noEmit` exit 0; contracts 47/47.

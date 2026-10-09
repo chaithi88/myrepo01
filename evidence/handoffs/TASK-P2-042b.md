@@ -2,12 +2,12 @@
 
 - Branch: `task/P2-042bd-events-and-b1-a2-fixes` (renamed from `task/P2-042b-event-payloads`; shared with P2-042d). Local only, not pushed, not merged.
 - Worktree: `/workspace/rideguard-wt-backend-p2042b` (node_modules symlinked from `/workspace/rideguard`, excluded via `.git/info/exclude`)
-- Parent: `1c4b32caecb689bf73a1226001d432dc50e0b74c` (main with the P2-041c contract freezes; it contains `0198d6f` and `2933d60`). The branch was first cut from `2933d60` and then rebased twice: onto `0198d6f`, then onto `1c4b32c`.
+- Parent: `adac5e03b017986d522eb26ccdceaee6cf476004` (main with RCC P2-044 merged; it contains `1c4b32c` P2-041c, `0198d6f`, and `2933d60`). The branch was first cut from `2933d60` and then rebased onto `0198d6f`, then `1c4b32c`, then `adac5e0`.
 - P2-042b commits after the rebase:
-  - `0fe0c4f849fcad7f8119e7f9245640458ff51f94` adds the event payload contract test
-  - `f00e15a8303ca23198877677a2603f40d39ac26c` is the first handoff (superseded by this file)
-  - `c623e5a17a4b93d5416a68d84c062711a9ce2f8b` fixes sessionId so it is null, never `''`
-- Tip: the handoff commit that adds this file (see `git log -1`). P2-042d is in `TASK-P2-042d.md` on the same branch.
+  - `ac64008ef10dae2629a72670f679b25ff426538a` adds the event payload contract test
+  - `4d4355c5148478ee3c7ec04689361a75c21242b9` is the first handoff (superseded by this file)
+  - `8886570c3610d780fa1edb6ec78d663b9b268f75` fixes sessionId so it is null, never `''`
+- Tip: the last handoff commit on the branch (see `git log -1`). P2-042d is in `TASK-P2-042d.md` on the same branch.
 
 No policy change. No contract file edited. Live demo untouched. userOakRcc unchanged; no exception_operator in Oak seed. RG-016 open. SEC-004 open. G1 unchanged.
 
@@ -50,3 +50,22 @@ Outputs are in `evidence/test-runs/2026-10-09-p2-042bd/`. The earlier `2026-10-0
 1. **The outbox does not persist the full envelope.** `schemaVersion`, `occurredAt`, `source`, `actorId`, and `correlationId` are not stored. The test fills them only to check the persisted columns. This affects every outbox event. A decision is needed: assemble the envelope in a publisher, or add outbox columns.
 2. **`exception.secondary_approved.sessionId` is required `format: uuid`.** For a session-less case Backend now emits `null`, which the event schema rejects. The P2-041c fix made `ExceptionCase.sessionId` nullable but not this event field, and `exception.resolved` has the same issue. A session-less case cannot be created through the API today, so this is latent. Architect should make the field nullable to match P2-041c, or say otherwise.
 3. **`proposalDigest` / `evidenceRevision` format.** These are now server-owned (P2-042d). Consider pinning the patterns (`r<n>:evidence:none`, hex digest).
+
+## RCC real-API check on `adac5e0` (RCC P2-044 merged)
+
+`npx vitest run realapi --root apps/rcc --reporter=verbose` gives 6 tests: 4 pass, 2 fail (`evidence/test-runs/2026-10-09-p2-042bd/rcc-realapi.txt`). The full RCC suite, `cd apps/rcc && npx vitest run`, gives 16 files and 112 tests: 110 pass, 2 fail (the same two). The cloud-api exports that test imports are unchanged (`buildApp`, `openCloudDb`, `seedSyntheticFixture`, `IDS`).
+
+Both failures come from the P2-042d B1 server change (Security obs a/b/c). They are not test-only assertions: the request body is built by RCC product code. `apps/rcc/src/lib/secondaryApproval.ts` `planSecondaryApproval` sends `{expectedVersion, proposedResolution, evidenceRevision: 'evidence:none', evidenceIds}`, and `CloudApiClient.approveSecondary` posts it. The server now returns 422 `PROPOSAL_SERVER_OWNED` for that body. **No apps/rcc file was changed.** For RG RCC (product change needed, after Architect contracts it):
+
+1. Add a propose step: `POST /v1/exceptions/{id}/resolution-proposals` `{expectedVersion, proposedResolution}` (exception_operator only).
+2. Approve with `{expectedVersion, proposalId}`. Never send `proposedResolution`, `evidenceRevision`, `proposalDigest`, or `proposerUserId`.
+3. Read approval state from `GET /v1/exceptions/{id}/secondary-review`.
+4. Test expectations:
+   - "a changed proposal by another eligible person": the change is now a new proposal by an exception_operator; school_admin cannot propose.
+   - "shows NO_ELIGIBLE_REVIEWER" (proposer is the only eligible person) now returns 403 `SELF_APPROVAL_FORBIDDEN` (obs c ordering).
+   - Approver = case creator or owner is also 403.
+   - Server codes to explain: `PROPOSAL_SERVER_OWNED`, `EVIDENCE_REVISION_SERVER_OWNED`, `PROPOSAL_SUPERSEDED`, `SECONDARY_APPROVAL_STALE`, `RESOLVER_IS_APPROVER`.
+
+Close/reopen, VERSION_REQUIRED, reconciliation-at-close, disassociation, and harness tests pass unchanged.
+
+Re-run on `adac5e0`: cloud-api `npm test` 248/248 (61 suites); `tsc --noEmit` exit 0; contracts 47/47.
