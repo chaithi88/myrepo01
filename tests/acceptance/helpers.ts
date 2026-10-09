@@ -7,7 +7,7 @@
  * AUTH_MODE=legacy-user-id is emergency-only local debug — do not use for gate runs.
  */
 import type { FastifyInstance } from 'fastify';
-import { SqliteDb } from '../../services/cloud-api/src/db/client.js';
+import { SqliteDb, type DbClient } from '../../services/cloud-api/src/db/client.js';
 import { seedSyntheticFixture } from '../../services/cloud-api/src/db/seed.js';
 import { IDS } from '../../services/cloud-api/src/db/ids.js';
 import { buildApp } from '../../services/cloud-api/src/app.js';
@@ -15,24 +15,45 @@ import {
   getAuthMode,
   mintSyntheticToken,
 } from '../../services/cloud-api/src/auth/syntheticToken.js';
+import { openTcpPgStore, requestedHarnessDriver, type HarnessDriver } from './tcp-pg-harness.ts';
 
 export { IDS };
 
 export interface Harness {
-  db: SqliteDb;
+  driver: HarnessDriver;
+  db: DbClient;
   app: FastifyInstance;
+  /** P2-049: drops the disposable per-harness Postgres database (pg driver only). */
+  dispose?: () => Promise<void>;
 }
 
+/**
+ * P2-049: driver selection (tests-only).
+ *   CLOUD_DB_DRIVER unset | sqljs -> in-memory sql.js (unchanged default)
+ *   CLOUD_DB_DRIVER=pg            -> product PgStore over TCP to a disposable instance
+ *                                    (RG_QA_PG_ADMIN_URL), guarded in tcp-pg-harness.ts
+ *   anything else (incl. pglite)  -> throws before any test runs
+ */
 export async function openHarness(): Promise<Harness> {
+  const driver = requestedHarnessDriver();
+  if (driver === 'pg') {
+    const { db, info } = await openTcpPgStore();
+    const app = await buildApp(db);
+    await app.ready();
+    return { driver, db, app, dispose: info.dropDatabase };
+  }
   const db = await SqliteDb.open({ filePath: null, seed: seedSyntheticFixture });
+  if (db.driver !== 'sqljs') throw new Error(`harness: wanted sqljs, got ${db.driver}`);
   const app = await buildApp(db);
   await app.ready();
-  return { db, app };
+  return { driver, db, app };
 }
 
 export async function closeHarness(h: Harness): Promise<void> {
+  if (!h) return; // P2-049: openHarness threw (guard refusal); the before-hook error is the real failure
   await h.app.close();
-  h.db.close();
+  await h.db.close();
+  if (h.dispose) await h.dispose();
 }
 
 /**
