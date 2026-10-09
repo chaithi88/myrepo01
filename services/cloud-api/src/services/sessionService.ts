@@ -144,8 +144,6 @@ const TERMINAL_DISPOSITIONS = new Set([
   'held',
 ]);
 const RECONCILED_VISIT_STATES = new Set(['exited', 'cancelled']);
-const STAFF_ID_RE =
-  /staff=([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})/i;
 const CLOSE_KEYS = new Set(['expectedVersion', 'reconciliationReportId', 'unresolvedCaseAcknowledgements']);
 const REOPEN_KEYS = new Set(['expectedVersion', 'reason']);
 const ACK_KEYS = new Set(['caseId', 'reasonForRemainingOpen', 'nextFollowUp']);
@@ -193,8 +191,12 @@ function rejectCustodyAndEffects(body: Record<string, unknown>, allowed: Set<str
 }
 
 function requireExpectedVersion(value: unknown): number {
+  if (value === undefined || value === null) {
+    // Same pattern as POST /v1/memberships (P2-034b): missing version is 409 VERSION_REQUIRED.
+    throw new ApiError(409, 'VERSION_REQUIRED', 'expectedVersion is required');
+  }
   if (typeof value !== 'number' || !Number.isInteger(value) || value < 1) {
-    throw new ApiError(422, 'VALIDATION', 'expectedVersion is required (integer >= 1)');
+    throw new ApiError(422, 'VALIDATION', 'expectedVersion must be an integer >= 1');
   }
   return value;
 }
@@ -209,6 +211,7 @@ interface DispositionRow {
   id: string;
   student_id: string;
   state: string;
+  held_responsible_staff_id?: string | null;
 }
 
 interface VisitStateRow {
@@ -260,32 +263,52 @@ export interface ClosureReport {
   marksCollected: false;
 }
 
+/**
+ * Named responsible staff for a held student. Stored on student_dismissal by
+ * POST /v1/dismissals/{id}/hold (responsibleStaffId). The person must still hold an
+ * active staff membership at this school when the session closes.
+ */
 async function namedHoldStaff(
   db: DbClient,
   actor: ActorContext,
-  dismissalId: string,
+  staffId: string | null,
 ): Promise<string | null> {
-  const rows = await db.all<{ reason: string | null }>(
-    `SELECT reason FROM audit_event
-     WHERE school_id = ? AND tenant_id = ? AND entity_type = 'student_dismissal'
-       AND entity_id = ? AND outcome = 'success'
-       AND action IN ('hold_dismissal', 'retain_dismissal')
-     ORDER BY recorded_at DESC, id DESC`,
-    [actor.schoolId, actor.tenantId, dismissalId],
+  if (!staffId) return null;
+  const member = await db.get<{ roles_json: unknown }>(
+    `SELECT m.roles_json AS roles_json FROM membership m
+     WHERE m.user_id = ? AND m.school_id = ? AND m.tenant_id = ? AND m.deactivated_at IS NULL`,
+    [staffId, actor.schoolId, actor.tenantId],
   );
-  for (const row of rows) {
-    const match = String(row.reason ?? '').match(STAFF_ID_RE);
-    if (!match?.[1]) continue;
-    const staffId = match[1];
-    const member = await db.get<{ id: string }>(
-      `SELECT u.id AS id FROM app_user u
-       JOIN membership m ON m.user_id = u.id
-       WHERE u.id = ? AND m.school_id = ? AND m.tenant_id = ? AND m.deactivated_at IS NULL`,
-      [staffId, actor.schoolId, actor.tenantId],
-    );
-    return member ? staffId : null;
+  if (!member) return null;
+  return hasStaffRole(member.roles_json) ? staffId : null;
+}
+
+const STAFF_ROLE_SET = new Set([
+  'school_admin',
+  'rcc_operator',
+  'classroom_staff',
+  'pickup_staff',
+  'enhanced_verifier',
+  'exception_operator',
+]);
+
+export function hasStaffRole(raw: unknown): boolean {
+  let roles: string[] = [];
+  if (Array.isArray(raw)) roles = raw.map(String);
+  else if (typeof raw === 'string') {
+    const text = raw.trim();
+    if (text.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(text);
+        if (Array.isArray(parsed)) roles = parsed.map(String);
+      } catch {
+        roles = [];
+      }
+    } else if (text.startsWith('{') && text.endsWith('}')) {
+      roles = text.slice(1, -1).split(',').map((x) => x.replace(/^"|"$/g, '').trim());
+    }
   }
-  return null;
+  return roles.some((role) => STAFF_ROLE_SET.has(role));
 }
 
 function parseAcknowledgements(value: unknown): UnresolvedCaseAcknowledgement[] {
@@ -353,12 +376,17 @@ export async function closeSession(
   if (row.status === 'closed') {
     throw new ApiError(409, 'ALREADY_CLOSED', 'Session already closed');
   }
-  if (row.status !== 'active' && row.status !== 'ready' && row.status !== 'draft') {
+  if (
+    row.status !== 'active' &&
+    row.status !== 'ready' &&
+    row.status !== 'draft' &&
+    row.status !== 'reopened'
+  ) {
     throw new ApiError(409, 'INVALID_STATE', `Cannot close session from status ${row.status}`);
   }
 
   const dismissals = await db.all<DispositionRow>(
-    `SELECT id, student_id, state FROM student_dismissal
+    `SELECT id, student_id, state, held_responsible_staff_id FROM student_dismissal
      WHERE session_id = ? AND school_id = ? AND tenant_id = ?`,
     [sessionId, actor.schoolId, actor.tenantId],
   );
@@ -379,7 +407,11 @@ export async function closeSession(
     }
     let responsibleStaffId: string | null = null;
     if (state === 'held') {
-      responsibleStaffId = await namedHoldStaff(db, actor, String(dismissal.id));
+      responsibleStaffId = await namedHoldStaff(
+        db,
+        actor,
+        dismissal.held_responsible_staff_id == null ? null : String(dismissal.held_responsible_staff_id),
+      );
       if (!responsibleStaffId) {
         throw new ApiError(
           409,
@@ -673,6 +705,7 @@ export async function reopenSession(
   }
   const closureReportId = String(priorReport.id);
   const reportJsonBefore = String(priorReport.report_json);
+  const effectsBefore = await reopenEffectSnapshot(db, actor, sessionId);
   const nextVersion = Number(row.version) + 1;
   const reopenedAt = new Date().toISOString();
   const auditId = uuidv4();
@@ -720,6 +753,14 @@ export async function reopenSession(
   );
   if (!priorAfter || String(priorAfter.report_json) !== reportJsonBefore) {
     throw new ApiError(500, 'INTERNAL', 'Reopen rewrote the closure report');
+  }
+  const effectsAfter = await reopenEffectSnapshot(db, actor, sessionId);
+  if (effectsAfter !== effectsBefore) {
+    throw new ApiError(
+      500,
+      'INTERNAL',
+      'Reopen changed handoff status, an authorization, or replayed a command',
+    );
   }
 
   const updated = (await db.get<SessionRow>(`SELECT * FROM dismissal_session WHERE id = ?`, [sessionId]))!;
@@ -770,6 +811,33 @@ export async function reopenSession(
       afterState: 'reopened',
     },
   };
+}
+
+/**
+ * Reopen must not replay commands, restore consumed authorizations, or change handoff status.
+ * Snapshot of the rows those effects would touch, compared before and after reopen.
+ */
+async function reopenEffectSnapshot(db: DbClient, actor: ActorContext, sessionId: string): Promise<string> {
+  const dismissals = await db.all<{ id: string; state: string; version: number; release_commit_id: string | null }>(
+    `SELECT id, state, version, release_commit_id FROM student_dismissal
+     WHERE session_id = ? AND school_id = ? ORDER BY id`,
+    [sessionId, actor.schoolId],
+  );
+  const delegations = await db.all<{ id: string; state: string; version: number }>(
+    `SELECT id, state, version FROM delegation WHERE school_id = ? ORDER BY id`,
+    [actor.schoolId],
+  );
+  const reservations = await db.all<{ id: string; release_commit_id: string | null }>(
+    `SELECT id, release_commit_id FROM release_reservation WHERE session_id = ? AND school_id = ? ORDER BY id`,
+    [sessionId, actor.schoolId],
+  );
+  const signals = await db.get<{ c: number }>(`SELECT COUNT(*) AS c FROM signal_command`);
+  return JSON.stringify({
+    dismissals: dismissals.map((r) => [String(r.id), String(r.state), Number(r.version), r.release_commit_id == null ? null : String(r.release_commit_id)]),
+    delegations: delegations.map((r) => [String(r.id), String(r.state), Number(r.version)]),
+    reservations: reservations.map((r) => [String(r.id), r.release_commit_id == null ? null : String(r.release_commit_id)]),
+    signals: Number(signals?.c ?? 0),
+  });
 }
 
 async function insertSessionOutbox(

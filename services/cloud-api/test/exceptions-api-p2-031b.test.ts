@@ -184,8 +184,9 @@ describe('P2-031b exceptions API', () => {
       idem: 'p2031b-resolve-1',
       body: { expectedVersion: 1, resolution: 'disassociate_false_observation', reason: 'false plate' },
     });
-    assert.equal(resolved.statusCode, 409, resolved.body);
-    assert.equal(resolved.json().code, 'WORKFLOW_BLOCKED');
+    // P2-042: the case has no visitId, so the visit-resolve workflow target is missing.
+    assert.equal(resolved.statusCode, 422, resolved.body);
+    assert.equal(resolved.json().code, 'WORKFLOW_TARGET_MISSING');
     const stillOpen = await inject('GET', `/v1/exceptions/${exception.exceptionId}`, { actorId: EXCEPTION_OPERATOR });
     assert.equal(stillOpen.json().status, 'open');
     assert.equal(stillOpen.json().version, 1);
@@ -231,18 +232,19 @@ describe('P2-031b exceptions API', () => {
     assert.equal(still.json().status, 'open');
   });
 
-  it('requires a named secondary reviewer and a resolution on the case list', async () => {
+  it('P2-041: naming a reviewer is not approval and does not enable the B1 types', async () => {
     const blocked = await createCase(EXCEPTION_OPERATOR, baseBody({ type: 'custody_restriction', severity: 'critical' }));
     assert.equal(blocked.statusCode, 201, blocked.body);
     assert.equal(blocked.json().secondaryReviewerRequired, true);
     assert.equal(blocked.json().secondaryReviewerName, null);
+    assert.deepEqual(blocked.json().allowedResolutions, []);
     const denied = await inject('POST', `/v1/exceptions/${blocked.json().exceptionId}/resolve`, {
       actorId: EXCEPTION_OPERATOR,
       idem: randomUUID(),
       body: { expectedVersion: 1, resolution: 'retain_missing_student', reason: 'hold' },
     });
-    assert.equal(denied.statusCode, 409, denied.body);
-    assert.equal(denied.json().code, 'SECONDARY_REVIEW');
+    assert.equal(denied.statusCode, 422, denied.body);
+    assert.equal(denied.json().code, 'RESOLUTION_NOT_ALLOWED');
     const still = await inject('GET', `/v1/exceptions/${blocked.json().exceptionId}`, { actorId: IDS.userOakAdmin });
     assert.equal(still.json().status, 'open');
 
@@ -257,32 +259,21 @@ describe('P2-031b exceptions API', () => {
       idem: randomUUID(),
       body: { expectedVersion: 1, resolution: 'reconcile_duplicate_visit', reason: 'reviewed' },
     });
-    assert.equal(ok.statusCode, 409, ok.body);
-    assert.equal(ok.json().code, 'SECONDARY_REVIEW');
+    assert.equal(ok.statusCode, 422, ok.body);
+    assert.equal(ok.json().code, 'RESOLUTION_NOT_ALLOWED');
     const namedStill = await inject('GET', `/v1/exceptions/${named.json().exceptionId}`, { actorId: EXCEPTION_OPERATOR });
     assert.equal(namedStill.json().status, 'open');
 
+    // A stored allowed_resolutions_json is not authority. The server C3 map is.
     const narrowedId = blocked.json().exceptionId as string;
     await db.run(
-      `UPDATE exception_case SET allowed_resolutions_json = ? WHERE id = ?`,
-      [JSON.stringify(['retain_missing_student']), narrowedId],
-    );
-    const notAllowed = await inject('POST', `/v1/exceptions/${narrowedId}/resolve`, {
-      actorId: EXCEPTION_OPERATOR,
-      idem: randomUUID(),
-      body: { expectedVersion: 1, resolution: 'correct_misread_plate', reason: 'not on this case' },
-    });
-    // reviewer still unnamed, so secondary review wins before the list check
-    assert.equal(notAllowed.statusCode, 409, notAllowed.body);
-
-    await db.run(
-      `UPDATE exception_case SET secondary_reviewer_required = 0 WHERE id = ?`,
-      [narrowedId],
+      `UPDATE exception_case SET allowed_resolutions_json = ?, secondary_reviewer_required = 0 WHERE id = ?`,
+      [JSON.stringify(['retain_missing_student', 'disassociate_false_observation']), narrowedId],
     );
     const notOnList = await inject('POST', `/v1/exceptions/${narrowedId}/resolve`, {
       actorId: EXCEPTION_OPERATOR,
       idem: randomUUID(),
-      body: { expectedVersion: 1, resolution: 'correct_misread_plate', reason: 'not on this case' },
+      body: { expectedVersion: 1, resolution: 'disassociate_false_observation', reason: 'not on this case' },
     });
     assert.equal(notOnList.statusCode, 422, notOnList.body);
     assert.equal(notOnList.json().code, 'RESOLUTION_NOT_ALLOWED');

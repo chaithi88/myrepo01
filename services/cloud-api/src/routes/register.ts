@@ -197,7 +197,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     const key = requireIdempotencyKey(req);
     const route = 'POST /v1/sessions/:sessionId/close';
     const target = req.params.sessionId;
-    const replay = await beginIdempotent(db, {
+    const replay = await beginIdempotentOrConflict(db, {
       actorId: actor.actorId,
       route,
       target,
@@ -228,7 +228,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     const key = requireIdempotencyKey(req);
     const route = 'POST /v1/sessions/:sessionId/reopen';
     const target = req.params.sessionId;
-    const replay = await beginIdempotent(db, {
+    const replay = await beginIdempotentOrConflict(db, {
       actorId: actor.actorId,
       route,
       target,
@@ -1539,13 +1539,13 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
 
 
   app.post<{ Params: { exceptionId: string } }>(
-    '/v1/exceptions/:exceptionId/reviewer-approval',
+    '/v1/exceptions/:exceptionId/secondary-approvals',
     async (req, reply) => {
       const actor = await resolveActor(db, req);
       requireRole(actor, EXCEPTION_REVIEW_ROLES);
       assertNoBayFields(req.body);
       const key = requireIdempotencyKey(req);
-      const route = 'POST /v1/exceptions/:exceptionId/reviewer-approval';
+      const route = 'POST /v1/exceptions/:exceptionId/secondary-approvals';
       const target = req.params.exceptionId;
       const replay = await beginIdempotentOrConflict(db, {
         actorId: actor.actorId,
@@ -1555,17 +1555,17 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
         requestBody: req.body,
       });
       if (replay) return reply.status(replay.status).send(replay.body);
-      const body = await exceptionsApi.approveExceptionReview(db, actor, req.params.exceptionId, req.body);
+      const body = await exceptionsApi.approveExceptionSecondary(db, actor, req.params.exceptionId, req.body);
       await completeIdempotent(db, {
         actorId: actor.actorId,
         route,
         target,
         key,
         requestBody: req.body,
-        status: 200,
+        status: 201,
         body,
       });
-      return reply.status(200).send(body);
+      return reply.status(201).send(body);
     },
   );
 

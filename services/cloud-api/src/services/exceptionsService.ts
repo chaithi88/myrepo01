@@ -2,9 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { DbClient } from '../db/client.js';
 import type { ActorContext } from '../auth/actor.js';
 import { ApiError } from '../util/errors.js';
-import { revokeDelegation } from './delegationService.js';
-import { decideChangeRequest } from './pickupPlanService.js';
-import { resolveVisit } from './visitService.js';
+import { latestVisitDisassociation, resolveVisit } from './visitService.js';
 
 /**
  * P2-031b exceptions / audit / membership writes.
@@ -86,15 +84,7 @@ const CREATE_KEYS = new Set([
   'evidenceRefs',
 ]);
 
-const RESOLVE_KEYS = new Set([
-  'expectedVersion',
-  'resolution',
-  'reason',
-  'evidenceRefs',
-  'evidenceRevision',
-  'responsibleStaffId',
-  'safeDisposition',
-]);
+const RESOLVE_KEYS = new Set(['expectedVersion', 'resolution', 'reason', 'evidenceRefs']);
 const SECONDARY_KEYS = new Set(['expectedVersion', 'proposedResolution', 'evidenceRevision', 'evidenceIds']);
 
 const MEMBERSHIP_KEYS = new Set([
@@ -142,10 +132,17 @@ const AUDIT_QUERY_KEYS = new Set([
 type ExceptionType = (typeof EXCEPTION_TYPES)[number];
 
 /**
- * P2-042 C3 map from the P2-041 contract on main.
- * allowedResolutions is executable only. The three blocked actions are not invented.
- * Delegation revoke and pickup-plan change-requests stay guardian HTTP routes.
- * Resolve calls the existing service functions and does not add RCC routes.
+ * P2-042 C3 map from the P2-041 contract on main (ea499f8 / 03a396f).
+ * allowedResolutions is executable only. The three contract-blocked actions are not invented.
+ *
+ * Coordinator constraint (P2-043 / P2-042 resume, Oct 9): staff actions must not be routed
+ * through guardian-only workflows, and their permissions are not broadened.
+ *  - invalid_qr → reject_invalid_delegation: POST /v1/delegations/{id}/revoke is guardian-only
+ *    (DELEGATION_MUTATION_ROLES = guardian, creator check). No staff-permitted path exists.
+ *  - late_parent → reschedule_pickup_method: POST /v1/pickup-plans/{studentId}/change-requests
+ *    is guardian-only and decide is school_admin, while resolve is exception_operator only.
+ * Both are therefore blocked here with WORKFLOW_MISSING until a staff-permitted workflow is
+ * contracted. No late-parent endpoint is added.
  */
 interface ResolutionActionDto {
   exceptionType: ExceptionType;
@@ -202,10 +199,11 @@ const C3_MAP: Record<
   changed_driver: { resolution: null, status: 'unsupported', underlyingWorkflow: null, blockCode: null, blockReason: null, evidenceRequired: false },
   invalid_qr: {
     resolution: 'reject_invalid_delegation',
-    status: 'executable',
-    underlyingWorkflow: 'POST /delegations/{delegationId}/revoke',
-    blockCode: null,
-    blockReason: null,
+    status: 'blocked',
+    underlyingWorkflow: null,
+    blockCode: 'WORKFLOW_MISSING',
+    blockReason:
+      'POST /delegations/{delegationId}/revoke is guardian-only. No staff-permitted delegation rejection workflow exists',
     evidenceRequired: false,
   },
   missing_student: {
@@ -219,10 +217,11 @@ const C3_MAP: Record<
   custody_restriction: { resolution: null, status: 'unsupported', underlyingWorkflow: null, blockCode: null, blockReason: null, evidenceRequired: false },
   late_parent: {
     resolution: 'reschedule_pickup_method',
-    status: 'executable',
-    underlyingWorkflow: 'POST /pickup-plans/{studentId}/change-requests',
-    blockCode: null,
-    blockReason: null,
+    status: 'blocked',
+    underlyingWorkflow: null,
+    blockCode: 'WORKFLOW_MISSING',
+    blockReason:
+      'POST /pickup-plans/{studentId}/change-requests is guardian-only. No staff-permitted reschedule workflow exists',
     evidenceRequired: false,
   },
   stalled_vehicle: { resolution: null, status: 'unsupported', underlyingWorkflow: null, blockCode: null, blockReason: null, evidenceRequired: false },
@@ -278,6 +277,18 @@ export interface ExceptionCaseDto {
   policySummary: string | null;
   priorActions: string[];
   delegationId: string | null;
+  /**
+   * P2-042: set when the case visit's false observation was disassociated via
+   * POST /v1/visits/{visitId}/resolve (unknown:true). This is not exception resolution;
+   * status stays unresolved until a separate permitted resolve.
+   */
+  visitDisassociation: {
+    disassociationId: string;
+    visitId: string;
+    actorId: string;
+    disassociatedAt: string | null;
+    resolvesException: false;
+  } | null;
   allowedResolutions: SpecResolution[];
   resolutionActions: ResolutionActionDto[];
   secondaryReviewerRequired: boolean;
@@ -330,11 +341,10 @@ interface CaseRow {
   opened_at: unknown;
   actor_id: string | null;
   actor_role: string | null;
-  reviewer_approval_user_id?: string | null;
-  reviewer_approval_resolution?: string | null;
-  reviewer_approval_evidence_revision?: string | null;
-  reviewer_approval_version?: number | null;
   owner_name?: string | null;
+  disassociation_id?: string | null;
+  disassociation_actor_id?: string | null;
+  disassociation_at?: unknown;
   reviewer_name?: string | null;
 }
 
@@ -488,6 +498,16 @@ function toCaseDto(row: CaseRow, actor: ActorContext): ExceptionCaseDto {
     visitId: row.visit_id == null ? null : String(row.visit_id),
     laneId: row.lane_id == null ? null : String(row.lane_id),
     delegationId: row.delegation_id == null ? null : String(row.delegation_id),
+    visitDisassociation:
+      row.disassociation_id == null || row.visit_id == null
+        ? null
+        : {
+            disassociationId: String(row.disassociation_id),
+            visitId: String(row.visit_id),
+            actorId: String(row.disassociation_actor_id ?? ''),
+            disassociatedAt: iso(row.disassociation_at),
+            resolvesException: false,
+          },
     familyLabel: row.family_label == null ? null : String(row.family_label),
     type: String(row.exception_type) as ExceptionType,
     severity: String(row.severity) as Severity,
@@ -513,7 +533,16 @@ function toCaseDto(row: CaseRow, actor: ActorContext): ExceptionCaseDto {
 const CASE_SELECT = `
   SELECT c.*,
          owner.display_name AS owner_name,
-         reviewer.display_name AS reviewer_name
+         reviewer.display_name AS reviewer_name,
+         (SELECT d.id FROM visit_disassociation d
+           WHERE d.visit_id = c.visit_id AND d.school_id = c.school_id
+           ORDER BY d.created_at DESC, d.id DESC LIMIT 1) AS disassociation_id,
+         (SELECT d.actor_id FROM visit_disassociation d
+           WHERE d.visit_id = c.visit_id AND d.school_id = c.school_id
+           ORDER BY d.created_at DESC, d.id DESC LIMIT 1) AS disassociation_actor_id,
+         (SELECT d.created_at FROM visit_disassociation d
+           WHERE d.visit_id = c.visit_id AND d.school_id = c.school_id
+           ORDER BY d.created_at DESC, d.id DESC LIMIT 1) AS disassociation_at
   FROM exception_case c
   LEFT JOIN app_user owner ON owner.id = c.owner_user_id
   LEFT JOIN app_user reviewer ON reviewer.id = c.secondary_reviewer_user_id
@@ -876,8 +905,10 @@ export async function resolveException(
   const resolution = body.resolution as SpecResolution;
   const reason = requireReason(body.reason);
   const evidenceRefs = parseStringArray(body.evidenceRefs, 'evidenceRefs');
+  // D1: any non-empty ref is EVIDENCE_REGISTRY_UNAVAILABLE (no registry this wave).
   assertNoEvidenceRefs(evidenceRefs);
   if (resolution === 'correct_misread_plate') {
+    // D1: this action requires approved evidence; omitted or empty refs cannot satisfy it.
     throw new ApiError(
       422,
       'EVIDENCE_REQUIRED',
@@ -905,6 +936,11 @@ export async function resolveException(
   const allowed = resolutionsForType(type);
   if (!allowed.includes(resolution)) {
     throw new ApiError(422, 'RESOLUTION_NOT_ALLOWED', 'resolution is not in this case allowedResolutions');
+  }
+  // B1 gate. No executable action exists for the two secondary-review types this wave, so
+  // this is not reached today. It is kept so a later executable action cannot skip it.
+  if (flag(existing.secondary_reviewer_required)) {
+    await assertSecondaryApprovalGate(db, actor, exceptionId, resolution, EMPTY_EVIDENCE_REVISION);
   }
 
   const beforeStatus = String(existing.state);
@@ -1004,12 +1040,19 @@ export async function resolveException(
   };
 }
 
+/**
+ * Executable C3 workflows. Only mismatched_tag_plate → disassociate_false_observation is
+ * executable for staff this wave. Its underlying workflow is POST /v1/visits/{visitId}/resolve
+ * (unknown:true), which exception_operator may already call (VISIT_RESOLVE_ROLES).
+ * If RCC already disassociated the visit, that persisted disassociation is the workflow
+ * result and is not repeated. Otherwise the visit must still need resolution.
+ */
 async function applyExecutableWorkflow(
   db: DbClient,
   actor: ActorContext,
   existing: CaseRow,
   resolution: SpecResolution,
-  reason: string,
+  _reason: string,
   exceptionId: string,
   expectedVersion: number,
 ): Promise<void> {
@@ -1018,12 +1061,22 @@ async function applyExecutableWorkflow(
     if (!visitId) {
       throw new ApiError(422, 'WORKFLOW_TARGET_MISSING', 'mismatched_tag_plate needs the case visitId');
     }
-    const visit = await db.get<{ version: number; session_id: string }>(
-      `SELECT version, session_id FROM vehicle_visit WHERE id = ? AND school_id = ? AND tenant_id = ?`,
+    const visit = await db.get<{ version: number; session_id: string; state: string }>(
+      `SELECT version, session_id, state FROM vehicle_visit WHERE id = ? AND school_id = ? AND tenant_id = ?`,
       [visitId, actor.schoolId, actor.tenantId],
     );
     if (!visit || String(visit.session_id) !== String(existing.session_id)) {
       throw new ApiError(422, 'WORKFLOW_TARGET_MISSING', 'Case visit is not in this session');
+    }
+    const prior = await latestVisitDisassociation(db, actor.schoolId, visitId);
+    if (prior) return;
+    const state = String(visit.state);
+    if (state !== 'detected' && state !== 'needs_resolution') {
+      throw new ApiError(
+        422,
+        'WORKFLOW_TARGET_MISSING',
+        `Case visit is ${state} and has no recorded disassociation`,
+      );
     }
     await resolveVisit(
       db,
@@ -1034,67 +1087,59 @@ async function applyExecutableWorkflow(
     );
     return;
   }
-  if (resolution === 'reject_invalid_delegation') {
-    const delegationId = existing.delegation_id == null ? '' : String(existing.delegation_id);
-    if (!delegationId) {
-      throw new ApiError(422, 'WORKFLOW_TARGET_MISSING', 'invalid_qr needs the case delegationId');
-    }
-    const before = await db.get<{ state: string; version: number }>(
-      `SELECT state, version FROM delegation WHERE id = ? AND school_id = ? AND tenant_id = ?`,
-      [delegationId, actor.schoolId, actor.tenantId],
-    );
-    if (!before) {
-      throw new ApiError(422, 'WORKFLOW_TARGET_MISSING', 'Case delegation is not in this school');
-    }
-    const handoffBefore = await handoffSnapshot(db, actor, existing);
-    const outcome = await revokeDelegation(
-      db,
-      actor,
-      delegationId,
-      { expectedVersion: Number(before.version), reason },
-      { schoolScope: true },
-    );
-    const handoffAfter = await handoffSnapshot(db, actor, existing);
-    if (handoffBefore !== handoffAfter) {
-      throw new ApiError(500, 'INTERNAL', 'Delegation revoke changed handoff status');
-    }
-    if (outcome.revocationStatus === 'already_committed') {
-      const after = await db.get<{ state: string }>(
-        `SELECT state FROM delegation WHERE id = ? AND school_id = ?`,
-        [delegationId, actor.schoolId],
-      );
-      if (!after || String(after.state) !== String(before.state)) {
-        throw new ApiError(500, 'INTERNAL', 'already_committed revoke changed the delegation');
-      }
-    }
-    return;
-  }
-  if (resolution === 'reschedule_pickup_method') {
-    const studentId = existing.student_id == null ? '' : String(existing.student_id);
-    if (!studentId) {
-      throw new ApiError(422, 'WORKFLOW_TARGET_MISSING', 'late_parent needs the case studentId');
-    }
-    const pending = await db.get<{ id: string; version: number }>(
-      `SELECT id, version FROM pickup_plan_change_request
-       WHERE school_id = ? AND tenant_id = ? AND student_id = ? AND disposition = 'pending_school_review'
-       ORDER BY created_at DESC, id DESC`,
-      [actor.schoolId, actor.tenantId, studentId],
-    );
-    if (!pending) {
-      throw new ApiError(
-        422,
-        'WORKFLOW_TARGET_MISSING',
-        'late_parent needs an existing pickup-plan change request pending school review. This route does not create one',
-      );
-    }
-    await decideChangeRequest(db, actor, String(pending.id), {
-      decision: 'approve',
-      reason,
-      expectedVersion: Number(pending.version),
-    });
-    return;
-  }
+  // invalid_qr / late_parent / blocked / unsupported never reach here (not in allowedResolutions).
   throw new ApiError(422, 'RESOLUTION_NOT_ALLOWED', 'resolution has no executable workflow');
+}
+
+/** Evidence revision token for the only acceptable evidence set this wave (empty; D1). */
+export const EMPTY_EVIDENCE_REVISION = 'evidence:none';
+
+/**
+ * B1 resolve gate. Requires a still-valid approval by a different person who currently holds
+ * exception_operator or school_admin at this school, for the same resolution + evidence revision.
+ * Naming a reviewer on the case is not considered.
+ */
+export async function assertSecondaryApprovalGate(
+  db: DbClient,
+  actor: ActorContext,
+  exceptionId: string,
+  resolution: string,
+  evidenceRevision: string,
+): Promise<void> {
+  const approvals = await db.all<{
+    reviewer_user_id: string;
+    proposer_user_id: string;
+    proposal_digest: string;
+    valid: number | boolean;
+  }>(
+    `SELECT reviewer_user_id, proposer_user_id, proposal_digest, valid FROM exception_secondary_approval
+     WHERE exception_id = ? AND school_id = ? ORDER BY approved_at DESC, id DESC`,
+    [exceptionId, actor.schoolId],
+  );
+  if (approvals.length === 0) {
+    throw new ApiError(
+      409,
+      'SECONDARY_APPROVAL_REQUIRED',
+      'A different exception_operator or school_admin must approve this resolution first',
+    );
+  }
+  const digest = proposalDigest(resolution, evidenceRevision);
+  const eligible = await eligibleReviewerIds(db, actor);
+  const match = approvals.find(
+    (row) =>
+      flag(row.valid) &&
+      String(row.proposal_digest) === digest &&
+      String(row.reviewer_user_id) !== actor.actorId &&
+      String(row.reviewer_user_id) !== String(row.proposer_user_id) &&
+      eligible.includes(String(row.reviewer_user_id)),
+  );
+  if (!match) {
+    throw new ApiError(
+      409,
+      'SECONDARY_APPROVAL_INVALID',
+      'No still-valid secondary approval matches this resolution and evidence revision',
+    );
+  }
 }
 
 async function handoffSnapshot(db: DbClient, actor: ActorContext, existing: CaseRow): Promise<string> {
@@ -1156,12 +1201,17 @@ export async function approveExceptionSecondary(
     throw new ApiError(403, 'ROLE_DENIED', 'Reviewer must hold exception_operator or school_admin');
   }
   const body = asObject(raw, 'secondary approval');
-  if ('breakGlass' in body || 'break_glass' in body) {
-    throw new ApiError(422, 'VALIDATION', 'break-glass is not accepted');
+  for (const key of Object.keys(body)) {
+    if (/break.?glass|override|emergency/i.test(key)) {
+      throw new ApiError(422, 'BREAK_GLASS_FORBIDDEN', 'break-glass is not accepted');
+    }
   }
   rejectUnknownKeys(body, SECONDARY_KEYS);
+  if (body.expectedVersion === undefined || body.expectedVersion === null) {
+    throw new ApiError(409, 'VERSION_REQUIRED', 'expectedVersion is required');
+  }
   if (typeof body.expectedVersion !== 'number' || !Number.isInteger(body.expectedVersion) || body.expectedVersion < 1) {
-    throw validation('expectedVersion is required (integer >= 1)');
+    throw validation('expectedVersion must be an integer >= 1');
   }
   const expectedVersion = body.expectedVersion;
   if (typeof body.proposedResolution !== 'string' || FORBIDDEN_RESOLUTIONS.has(body.proposedResolution)) {
@@ -1221,9 +1271,9 @@ export async function approveExceptionSecondary(
 
   await db.transaction(async () => {
     await db.run(
-      `UPDATE exception_secondary_approval SET valid = 0
-       WHERE exception_id = ? AND school_id = ? AND proposal_digest <> ?`,
-      [exceptionId, actor.schoolId, digest],
+      `UPDATE exception_secondary_approval SET valid = 0, invalidated_at = ?
+       WHERE exception_id = ? AND school_id = ? AND proposal_digest <> ? AND valid = 1`,
+      [approvedAt, exceptionId, actor.schoolId, digest],
     );
     await db.run(
       `INSERT INTO exception_secondary_approval

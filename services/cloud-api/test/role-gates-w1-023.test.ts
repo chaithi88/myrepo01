@@ -325,10 +325,15 @@ describe('TASK-W1-023 / SEC-001 role gates', () => {
       actorId: IDS.userOakAdmin,
       schoolId: IDS.schoolOak,
       idem: 'w023-admin-close',
-      body: { expectedVersion: 2 },
+      // P2-042 / P2-041 A2 close body. Empty session: nothing to acknowledge.
+      body: {
+        expectedVersion: 2,
+        reconciliationReportId: '0f0f0f0f-0000-4000-8000-000000000023',
+        unresolvedCaseAcknowledgements: [],
+      },
     });
     assert.equal(close.statusCode, 200, close.body);
-    assert.equal(close.json().status, 'closed');
+    assert.equal(close.json().session.status, 'closed');
   });
 
   it('classroom can ack/ready; RCC cannot ack staging', async () => {

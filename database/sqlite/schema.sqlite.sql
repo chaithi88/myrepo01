@@ -215,6 +215,7 @@ CREATE TABLE IF NOT EXISTS student_dismissal (
   state         TEXT NOT NULL,
   release_commit_id TEXT,
   version       INTEGER NOT NULL DEFAULT 1,
+  held_responsible_staff_id TEXT, -- P2-042 named staff for a held student
   UNIQUE (session_id, student_id)
 );
 
@@ -323,15 +324,11 @@ CREATE TABLE IF NOT EXISTS exception_case (
   opened_at     TEXT,
   actor_id      TEXT,
   actor_role    TEXT,
-  reviewer_approval_user_id TEXT,
-  reviewer_approval_resolution TEXT,
-  reviewer_approval_evidence_revision TEXT,
-  reviewer_approval_version INTEGER,
-  reviewer_approved_at TEXT
+  delegation_id TEXT -- P2-042
 );
 
 
--- P2-042 immutable session closure report. Insert-only. Reopen does not update these rows.
+-- P2-042 (parity with database/schema.sql and migration 0013). Insert-only; reopen does not update it.
 CREATE TABLE IF NOT EXISTS session_closure_report (
   id            TEXT PRIMARY KEY,
   tenant_id     TEXT NOT NULL REFERENCES tenant(id),
@@ -342,6 +339,44 @@ CREATE TABLE IF NOT EXISTS session_closure_report (
   report_json   TEXT NOT NULL,
   created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
+CREATE INDEX IF NOT EXISTS session_closure_report_session
+  ON session_closure_report (session_id, created_at);
+
+-- P2-042 B1 secondary approval (authenticated reviewer; not a named reviewer).
+CREATE TABLE IF NOT EXISTS exception_secondary_approval (
+  id                  TEXT PRIMARY KEY,
+  tenant_id           TEXT NOT NULL REFERENCES tenant(id),
+  school_id           TEXT NOT NULL REFERENCES school(id),
+  exception_id        TEXT NOT NULL REFERENCES exception_case(id),
+  reviewer_user_id    TEXT NOT NULL,
+  reviewer_role       TEXT NOT NULL,
+  proposer_user_id    TEXT NOT NULL,
+  proposed_resolution TEXT NOT NULL,
+  evidence_revision   TEXT NOT NULL,
+  proposal_digest     TEXT NOT NULL,
+  valid               INTEGER NOT NULL DEFAULT 1,
+  approved_at         TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  invalidated_at      TEXT,
+  audit_id            TEXT
+);
+CREATE INDEX IF NOT EXISTS exception_secondary_approval_case
+  ON exception_secondary_approval (exception_id, approved_at);
+
+-- P2-042 C3 visit disassociation (visit resolve unknown:true). Not an exception resolution.
+CREATE TABLE IF NOT EXISTS visit_disassociation (
+  id                TEXT PRIMARY KEY,
+  tenant_id         TEXT NOT NULL REFERENCES tenant(id),
+  school_id         TEXT NOT NULL REFERENCES school(id),
+  session_id        TEXT NOT NULL REFERENCES dismissal_session(id),
+  visit_id          TEXT NOT NULL REFERENCES vehicle_visit(id),
+  actor_id          TEXT NOT NULL,
+  prior_vehicle_id  TEXT,
+  prior_family_id   TEXT,
+  visit_version     INTEGER NOT NULL,
+  created_at        TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS visit_disassociation_visit
+  ON visit_disassociation (visit_id, created_at);
 
 CREATE TABLE IF NOT EXISTS audit_event (
   id            TEXT PRIMARY KEY,

@@ -8,7 +8,7 @@ import {
 import type { DbClient } from '../db/client.js';
 import type { ActorContext } from '../auth/actor.js';
 import { ApiError } from '../util/errors.js';
-import { getSessionScoped } from './sessionService.js';
+import { getSessionScoped, hasStaffRole } from './sessionService.js';
 import { getVisitScoped } from './visitService.js';
 import {
   assertAssignedClassroomForStaging,
@@ -313,25 +313,30 @@ export async function holdDismissal(
   body: { expectedVersion: number; reason?: string; responsibleStaffId?: string },
   idempotencyKey: string,
 ) {
-  let auditReason = body.reason ?? null;
-  if (body.responsibleStaffId != null && String(body.responsibleStaffId).trim()) {
-    const staffId = String(body.responsibleStaffId).trim();
-    const staff = await db.get<{ id: string }>(
-      `SELECT u.id AS id FROM app_user u
-       JOIN membership m ON m.user_id = u.id
-       WHERE u.id = ? AND m.school_id = ? AND m.tenant_id = ? AND m.deactivated_at IS NULL`,
+  // P2-042 A2: optional named responsible staff for the held student. Stored on the
+  // dismissal row (held_responsible_staff_id) and checked again at session close.
+  // Naming staff does not change who may hold, and does not release or collect.
+  let responsibleStaffId: string | null = null;
+  if (body.responsibleStaffId != null) {
+    if (typeof body.responsibleStaffId !== 'string' || !body.responsibleStaffId.trim()) {
+      throw new ApiError(422, 'VALIDATION', 'responsibleStaffId must be a non-empty string');
+    }
+    const staffId = body.responsibleStaffId.trim();
+    const member = await db.get<{ roles_json: unknown }>(
+      `SELECT m.roles_json AS roles_json FROM membership m
+       WHERE m.user_id = ? AND m.school_id = ? AND m.tenant_id = ? AND m.deactivated_at IS NULL`,
       [staffId, actor.schoolId, actor.tenantId],
     );
-    if (!staff) {
+    if (!member || !hasStaffRole(member.roles_json)) {
       throw new ApiError(
-        403,
-        'CROSS_SCHOOL_DENIED',
-        'responsibleStaffId has no active membership for this school',
+        422,
+        'RESPONSIBLE_STAFF_INVALID',
+        'responsibleStaffId must be active staff at this school',
       );
     }
-    const base = auditReason?.trim() ? auditReason.trim() : 'hold';
-    auditReason = `${base} | staff=${staffId}`;
+    responsibleStaffId = staffId;
   }
+  const auditReason = body.reason ?? null;
   const dto = await applyTransition(
     db,
     actor,
@@ -339,6 +344,15 @@ export async function holdDismissal(
     'hold',
     body.expectedVersion,
     idempotencyKey,
+    {},
+    responsibleStaffId
+      ? async (current) => {
+          await db.run(
+            `UPDATE student_dismissal SET held_responsible_staff_id = ? WHERE id = ? AND school_id = ?`,
+            [responsibleStaffId, current.id, actor.schoolId],
+          );
+        }
+      : undefined,
   );
   await db.run(
     `INSERT INTO audit_event
@@ -358,6 +372,7 @@ export async function holdDismissal(
     ...dto,
     disposition: 'held' as const,
     reason: body.reason ?? null,
+    responsibleStaffId,
   };
 }
 

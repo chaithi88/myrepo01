@@ -225,8 +225,9 @@ describe('P2-036 RG-016 membership grant and resolve', () => {
         reason: 'false plate',
       },
     });
-    assert.equal(resolved.statusCode, 409, resolved.body);
-    assert.equal(resolved.json().code, 'WORKFLOW_BLOCKED');
+    // P2-042: no case visitId, so the visit-resolve workflow target is missing. Not resolved.
+    assert.equal(resolved.statusCode, 422, resolved.body);
+    assert.equal(resolved.json().code, 'WORKFLOW_TARGET_MISSING');
     const still = await inject('GET', `/v1/exceptions/${exceptionId}`, { actorId: SYNTH_OPERATOR });
     assert.equal(still.statusCode, 200, still.body);
     assert.equal(still.json().status, 'open');
