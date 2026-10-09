@@ -45,7 +45,13 @@ export interface DismissalDto {
   disposition?: string | null;
   /** After retain (dismiss_other) — never means collected. */
   safeDisposition?: string | null;
+  /**
+   * Hold/retain reason. Only on the POST hold/retain action response today;
+   * list/snapshot/SSE rows omit it (P2-050 Backend gap). Never invent one.
+   */
   reason?: string | null;
+  /** Named staff on hold/retain action responses only (absent on list rows). */
+  responsibleStaffId?: string | null;
   /** student.classroom_id published on the dismissal DTO (P2-030a). */
   classroomId?: string | null;
 }

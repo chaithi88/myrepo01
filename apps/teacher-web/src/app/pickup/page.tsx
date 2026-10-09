@@ -19,6 +19,7 @@ import {
 import { FreshnessBanner, VersionConflictBanner } from '@/components/FreshnessBanner';
 import { useLiveBoard } from '@/hooks/useLiveBoard';
 import { isRetainedDismissal } from '@/lib/eligibility';
+import { applyActionDismissal, supervisionSummary } from '@/lib/holdDisplay';
 import {
   markPendingResolved,
   newIdempotencyKey,
@@ -216,9 +217,7 @@ export default function PickupPage() {
         key,
       );
       markPendingResolved(key, 'resolved');
-      setDismissals((list) =>
-        list.map((d) => (d.dismissalId === updated.dismissalId ? updated : d)),
-      );
+      setDismissals((list) => applyActionDismissal(list, updated));
       setRetainFor(null);
     } catch (e) {
       markPendingResolved(key, 'failed');
@@ -366,8 +365,7 @@ export default function PickupPage() {
         {retainedList.map((d) => (
           <li key={d.dismissalId}>
             <span className="chip retained">{studentDisplay(d.studentId).displayName}</span> ·{' '}
-            {d.state}
-            {d.safeDisposition ? ` · ${d.safeDisposition}` : ''} · not collected
+            {d.state} · {supervisionSummary(d)}
           </li>
         ))}
         {retainedList.length === 0 ? <li className="muted">None</li> : null}
