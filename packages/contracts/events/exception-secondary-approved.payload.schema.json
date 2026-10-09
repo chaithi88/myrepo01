@@ -1,14 +1,17 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "ExceptionSecondaryApproved payload",
-  "description": "A different exception_operator or school_admin approved one proposed resolution and evidence revision (RG-016 B1 / P2-041). Does not authorize resolve for custody_restriction or staff_disagreement (C3 leaves them unsupported). No self-approval. No break-glass. No custody narrative. No bay fields. No signal write.",
+  "description": "A different exception_operator or school_admin approved one proposed resolution and evidence revision (RG-016 B1 / P2-041). Does not authorize resolve for custody_restriction or staff_disagreement (C3 leaves them unsupported). No self-approval. No break-glass. No custody narrative. No bay fields. No signal write. P2-041d: proposedResolution, evidenceRevision, proposalDigest, and proposerUserId are copied from the server-stored proposal (POST /exceptions/{id}/resolution-proposals); the approver never supplies them. sessionId is uuid or null.",
   "type": "object",
   "additionalProperties": false,
   "properties": {
     "exceptionId": { "type": "string", "minLength": 1 },
     "schoolId": { "type": "string", "minLength": 1 },
     "tenantId": { "type": "string", "minLength": 1 },
-    "sessionId": { "type": "string", "format": "uuid" },
+    "sessionId": {
+      "anyOf": [{ "type": "string", "format": "uuid" }, { "type": "null" }],
+      "description": "uuid of the case session, or null for a case with no session (P2-041d; matches ExceptionCase.sessionId). Never the empty string."
+    },
     "exceptionType": { "type": "string", "enum": ["custody_restriction", "staff_disagreement"] },
     "approvalId": { "type": "string", "format": "uuid" },
     "proposedResolution": {

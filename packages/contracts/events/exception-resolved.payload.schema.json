@@ -1,14 +1,17 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "ExceptionResolved payload",
-  "description": "exception_operator resolved a typed case with a specs/07 resolution. Does not grant guardian authority, erase history, confirm physical handoff, authorize exit, mark collected, or write signal state. No bay fields (PRD-004).",
+  "description": "exception_operator resolved a typed case with a specs/07 resolution. Does not grant guardian authority, clear a custody restriction, erase history, confirm physical handoff, authorize exit, mark collected, or write signal state (P2-041d: the clear/confirm/authorize/collect negatives are const-false fields, matching the Backend emitter). sessionId is uuid or null (P2-041d). No bay fields (PRD-004).",
   "type": "object",
   "additionalProperties": false,
   "properties": {
     "exceptionId": { "type": "string", "minLength": 1 },
     "schoolId": { "type": "string", "minLength": 1 },
     "tenantId": { "type": "string", "minLength": 1 },
-    "sessionId": { "type": "string", "format": "uuid" },
+    "sessionId": {
+      "anyOf": [{ "type": "string", "format": "uuid" }, { "type": "null" }],
+      "description": "uuid of the case session, or null for a case with no session (P2-041d; matches ExceptionCase.sessionId). Never the empty string."
+    },
     "type": { "type": "string", "minLength": 1 },
     "resolution": {
       "type": "string",
@@ -34,6 +37,10 @@
     "version": { "type": "integer", "minimum": 2 },
     "resolvedAt": { "type": "string", "format": "date-time" },
     "grantsGuardianAuthority": { "type": "boolean", "const": false },
+    "clearsCustodyRestriction": { "type": "boolean", "const": false },
+    "confirmsPhysicalHandoff": { "type": "boolean", "const": false },
+    "authorizesExit": { "type": "boolean", "const": false },
+    "marksCollected": { "type": "boolean", "const": false },
     "writesSignalState": { "type": "boolean", "const": false }
   },
   "required": [
@@ -53,6 +60,10 @@
     "version",
     "resolvedAt",
     "grantsGuardianAuthority",
+    "clearsCustodyRestriction",
+    "confirmsPhysicalHandoff",
+    "authorizesExit",
+    "marksCollected",
     "writesSignalState"
   ]
 }

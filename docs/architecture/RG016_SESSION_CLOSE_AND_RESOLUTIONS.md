@@ -2,7 +2,7 @@
 
 Contract only. Local synthetic data. **RG-016 is not closed.** SEC-004 stays open. Simulated G1 is unchanged. No live-school use, no real messaging, no live hardware, no evidence registry, no custody-narrative API.
 
-This document freezes Chandra's approved choices A2, B1, C3, D1, and E1. **P2-041c** freezes Coordinator rulings on `VERSION_REQUIRED`, the `reopened` status and close-after-reopen reports, and nullable `ExceptionCase.sessionId`. **P2-041b** aligns it to Backend P2-042 (`2933d60`): `invalid_qr` and `late_parent` are blocked for staff, and the visit disassociation and hold fields Backend returns are now contracted. No policy change. It does not add product policy beyond those choices and the specs they name (specs/03 end of session, specs/18 close and retain). Cloud-api, RCC, and the Oak seed are not modified here.
+This document freezes Chandra's approved choices A2, B1, C3, D1, and E1. **P2-041d** contracts Backend P2-042b/d as built (`db97209`): the server-owned B1 proposal flow, the read-only secondary-review state, nullable `sessionId` on exception events, the B1/A2/batch error codes, and the known outbox envelope gap. No policy change. **P2-041c** freezes Coordinator rulings on `VERSION_REQUIRED`, the `reopened` status and close-after-reopen reports, and nullable `ExceptionCase.sessionId`. **P2-041b** aligns it to Backend P2-042 (`2933d60`): `invalid_qr` and `late_parent` are blocked for staff, and the visit disassociation and hold fields Backend returns are now contracted. No policy change. It does not add product policy beyond those choices and the specs they name (specs/03 end of session, specs/18 close and retain). Cloud-api, RCC, and the Oak seed are not modified here.
 
 Role rules preserved from P2-031a:
 
@@ -30,10 +30,12 @@ Server preconditions, not client attestation:
 
 - Every student has a specs/03 disposition: `handed_over`, `dismissed_other_method`, `absent`, or `held` (409 `DISPOSITION_INCOMPLETE`).
 - Every held student has named responsible staff (409 `HELD_STAFF_REQUIRED`).
-- Visits and batch occupancy are reconciled on authoritative rows (409 `RECONCILIATION_INCOMPLETE`). `reconciliationReportId` is stored on the report and is **not** proof. This wave does **not** add a reconciliation-report resource and does not define a new occupancy formula.
+- Visits and batch occupancy are reconciled on authoritative rows (409 `RECONCILIATION_INCOMPLETE`). `reconciliationReportId` is stored on the report and is **not** proof. This wave does **not** add a reconciliation-report resource and does not define a new occupancy formula. As built (P2-042d, contracted P2-041d): every session visit must be `exited` or `cancelled` and every session batch `closed`, checked inside the close transaction; a client-typed id cannot bypass it.
 - Each unresolved case (`open`, `in_progress`, `pending_secondary`, `deferred`) has a named owner and one acknowledgement with case id, reason for remaining open, and next follow-up (409 `ACKNOWLEDGEMENT_INCOMPLETE`). The server stamps acknowledging actor and timestamp from the authenticated school_admin. A client-supplied actor is rejected.
 
 An acknowledgement must not clear a hold, resolve the case, or mark a student collected (`clearsHold`, `resolvesCase`, `marksCollected` are false). Closing does not delete open follow-up exceptions.
+
+Close and reopen are each **one transaction** (P2-041d, as built): precondition reads, writes, integrity checks, audit, and outbox commit together or not at all.
 
 Success returns an **immutable** `SessionClosureReport`. Reopen is a separate audit and must not replay commands, restore consumed authorizations, change handoff status, or rewrite that report (response constants).
 
@@ -51,19 +53,25 @@ Events: `session.closed`, `session.reopened`.
 
 ## B1 — Secondary review
 
-`POST /exceptions/{exceptionId}/secondary-approvals`
-
 Only for `custody_restriction` and `staff_disagreement` (else 409 `SECONDARY_REVIEW_NOT_APPLICABLE`).
 
-The reviewer is the authenticated caller and must be a **different** person who **currently** holds `exception_operator` or `school_admin` at the same school. Naming `secondaryReviewerUserId` or `secondaryReviewerName` is not the gate (the P2-031a `SECONDARY_REVIEW` name check is withdrawn).
+The reviewer is the authenticated caller and must be a **different** person who **currently** holds `exception_operator` or `school_admin` at the same school. Naming `secondaryReviewerUserId` or `secondaryReviewerName` is not the gate (the P2-031a `SECONDARY_REVIEW` name check is withdrawn). No break-glass (422 `BREAK_GLASS_FORBIDDEN`). `authorizesResolution` is **false** and `c3Action` is `unsupported` everywhere.
 
-- Self-approval: 403 `SELF_APPROVAL_FORBIDDEN` when another eligible member exists.
-- No other eligible member: 409 `NO_ELIGIBLE_REVIEWER` (blocked).
-- No break-glass field.
-- Approval binds `proposedResolution` + `evidenceRevision` (`proposalDigest`). A change invalidates prior approvals (409 `SECONDARY_APPROVAL_INVALID` on a later resolve that does not match).
-- `authorizesResolution` is **false**. `c3Action` is `unsupported`.
+This does **not** enable a C3 action. Resolve of these two types stays 422 `RESOLUTION_NOT_ALLOWED` even with a valid approval. The resolve gate is specified so a later wave cannot skip it if an action ever becomes executable. It does not make one executable now.
 
-This does **not** enable a C3 action. Resolve of these two types stays 422 `RESOLUTION_NOT_ALLOWED` even with a valid approval. The still-valid-approval requirement is specified so a later wave cannot skip it if an action ever becomes executable. It does not make one executable now.
+### Proposal flow (P2-041d, as built in Backend P2-042d)
+
+The approval is tied to a **specific server-owned proposal** and its evidence revision. Neither the approver nor the proposer supplies a revision.
+
+1. **Propose** — `POST /exceptions/{exceptionId}/resolution-proposals`, **`exception_operator` only** (the role that may resolve; no new role). Body `{expectedVersion, proposedResolution, evidenceIds?}`. Returns 201 `{proposal, audit}` (`ResolutionProposalResponse`). The server assigns `proposalId`, `revision` (1, 2, … per case), `evidenceRevision` (`r<revision>:evidence:none` this wave, since D1 keeps the evidence set empty), and `proposalDigest` (over exception id, proposal id, proposer, resolution, revision, evidence revision). A new proposal **supersedes** the prior current proposal and **invalidates every approval** on the case. The case version is bumped; status is unchanged. Audit action `exception_resolution_proposal`. **No event is emitted** and no proposal event is contracted.
+2. **Approve** — `POST /exceptions/{exceptionId}/secondary-approvals`, `exception_operator` or `school_admin`. Body **`{expectedVersion, proposalId}`** (plus optional empty `evidenceIds`). The old `proposedResolution` / `evidenceRevision` body fields are removed: sending `proposedResolution`, `proposerUserId`, or `proposalDigest` is 422 `PROPOSAL_SERVER_OWNED`; sending `evidenceRevision` is 422 `EVIDENCE_REVISION_SERVER_OWNED`. The `SecondaryApproval` response adds **`proposalId`** and **`proposalRevision`**, and echoes the stored `proposedResolution`, `evidenceRevision`, `proposalDigest`, and `proposerUserId`. Emits `exception.secondary_approved`.
+3. **Read** — `GET /exceptions/{exceptionId}/secondary-review`, exception read roles (`exception_operator`, `rcc_operator`, `school_admin`). Returns `SecondaryReviewState`: `currentProposal` (or null), `proposalHistory[]` with `supersededAt`, `approvals[]` with `proposalId`, `proposalRevision`, `boundToCurrentRevision`, `valid`, `invalidatedAt`, `reviewerStillEligible`, plus `approvedForCurrentRevision` and const `authorizesResolution: false`. It is a separate read; `ExceptionCase` gains no B1 fields. Approvals made before migration 0014 have null `proposalId`/`proposalRevision` and are never valid.
+
+**Separation.** The approver must not be the proposer, the case creator, or the current case owner: 403 `SELF_APPROVAL_FORBIDDEN`. This check runs **before** eligibility, so a conflicted caller gets 403 even when nobody else is eligible. A caller without a current eligible membership is 403 `ROLE_DENIED`. `NO_ELIGIBLE_REVIEWER` (409) remains for a non-conflicted caller when no independent reviewer exists; it is practically unreachable because such a caller is one.
+
+**Resolve gate** (not reachable this wave; see above). Requires the current proposal for the same `resolution` and a still-valid approval bound to that `proposalId`, revision, and digest, by a reviewer who is independent (not proposer, creator, or owner) and still eligible. Approvals that exist but no longer match the current proposal are 409 `SECONDARY_APPROVAL_STALE`. No proposal or no approval is 409 `SECONDARY_APPROVAL_REQUIRED`. A different resolution, a tampered stored proposal, or no independent eligible approval is 409 `SECONDARY_APPROVAL_INVALID`. If the only independent approver is the resolver, 403 `RESOLVER_IS_APPROVER`. If the approver later becomes the case owner, the approval stops counting.
+
+Owner assignment on an existing case is **not** contracted. Who may assign, and whether assignment invalidates a pending approval, is a pending Chandra decision. No assign route and no `exception.assigned` event.
 
 Event: `exception.secondary_approved`.
 
@@ -109,23 +117,35 @@ Disassociation is not exception resolution. The case stays unresolved until a se
 
 `POST /dismissals/{dismissalId}/hold` (specs/04 route, roles unchanged: `pickup_staff`, `rcc_operator`) accepts optional `responsibleStaffId` (active staff at the school, else 422 `RESPONSIBLE_STAFF_INVALID`) and returns it (nullable). This is the named staff checked by close (409 `HELD_STAFF_REQUIRED`). Naming does not release, retain, or collect.
 
-### Error codes and status (P2-041b, matches Backend)
+### Error codes and status (P2-041b and P2-041d, matches Backend)
 
 | Code | Status | Route(s) |
 |------|--------|----------|
-| `RESOLUTION_FORBIDDEN` | 422 | resolve (forbidden or non-enum `resolution`); secondary-approvals (forbidden or non-string `proposedResolution`) |
+| `RESOLUTION_FORBIDDEN` | 422 | resolve (forbidden or non-enum `resolution`). P2-041d: no longer on secondary-approvals (`proposedResolution` there is now `PROPOSAL_SERVER_OWNED`); see resolution-proposals below |
 | `RESOLUTION_NOT_ALLOWED` | 422 | resolve (unsupported type, or value not in `allowedResolutions`) |
 | `RESOLUTION_ACTION_BLOCKED` | 422 | resolve (mapped action is blocked) |
 | `WORKFLOW_TARGET_MISSING` | 422 | resolve (`disassociate_false_observation` with no case visit, visit outside the case session, or visit not resolvable and not already disassociated) |
-| `SELF_APPROVAL_FORBIDDEN` | 403 | secondary-approvals (caller is the proposer and another eligible reviewer exists) |
-| `NO_ELIGIBLE_REVIEWER` | 409 | secondary-approvals (caller is the proposer and nobody else currently holds `exception_operator` or `school_admin`) |
-| `VERSION_REQUIRED` | 409 | close, reopen, secondary-approvals (P2-041c; `expectedVersion` omitted). Same as memberships. |
+| `SELF_APPROVAL_FORBIDDEN` | 403 | secondary-approvals (caller is the proposer, the case creator, or the current case owner; P2-041d: precedes `NO_ELIGIBLE_REVIEWER`) |
+| `NO_ELIGIBLE_REVIEWER` | 409 | secondary-approvals (non-conflicted caller, and nobody independent currently holds `exception_operator` or `school_admin`; practically unreachable) |
+| `VERSION_REQUIRED` | 409 | close, reopen, secondary-approvals (P2-041c), resolution-proposals (P2-041d); `expectedVersion` omitted. Same as memberships. Resolve stays 422 `VALIDATION`. |
+| `PROPOSAL_SERVER_OWNED` | 422 | secondary-approvals (body sent `proposedResolution`, `proposerUserId`, or `proposalDigest`) |
+| `EVIDENCE_REVISION_SERVER_OWNED` | 422 | secondary-approvals (body sent `evidenceRevision`); resolution-proposals (body sent `evidenceRevision`, `revision`, or `proposalDigest`) |
+| `PROPOSAL_NOT_FOUND` | 404 | secondary-approvals (`proposalId` not stored on this exception) |
+| `PROPOSAL_SUPERSEDED` | 409 | secondary-approvals (proposal replaced by a newer revision; re-checked in the write transaction) |
+| `SECONDARY_APPROVAL_STALE` | 409 | resolve B1 gate (approvals exist but none is bound to the current proposal revision; not reachable this wave) |
+| `RESOLVER_IS_APPROVER` | 403 | resolve B1 gate (only independent approver is the resolver; not reachable this wave) |
+| `SECONDARY_APPROVAL_REQUIRED` / `SECONDARY_APPROVAL_INVALID` | 409 | resolve B1 gate (not reachable this wave); `SECONDARY_APPROVAL_INVALID` also on secondary-approvals when the stored proposal digest no longer matches |
+| `VISIT_DISASSOCIATED` | 409 | `POST /batches`, `POST /batches/{batchId}/stage`, `POST /batches/{batchId}/authorize-exit` (visit disassociated and has no vehicle or family; eligibility only, visit state unchanged) |
+| `RECONCILIATION_INCOMPLETE` | 409 | close (a session visit not `exited`/`cancelled` or a batch not `closed`; a client id cannot bypass it) |
+| `RESOLUTION_FORBIDDEN` | 422 | resolution-proposals (forbidden or non-string `proposedResolution`; a non-enum string there is 422 `VALIDATION`) |
+
+`VISIT_DISASSOCIATED` does **not** cover `POST /dismissals/{id}/handoff` or the Enhanced reserve/commit path; Backend still accepts a disassociated visit there. Whether those should reject it is an open decision (Backend P2-042d item 4) and is not contracted here.
 
 ## D1 — Evidence refs
 
 No evidence registry this wave. Do not invent one.
 
-- Non-empty `evidenceRefs` / `evidenceIds` on create, resolve, or secondary approval: 422 `EVIDENCE_REGISTRY_UNAVAILABLE`. Refs are not stored.
+- Non-empty `evidenceRefs` / `evidenceIds` on create, resolve, resolution proposal, or secondary approval: 422 `EVIDENCE_REGISTRY_UNAVAILABLE`. Refs are not stored.
 - When the resolution requires approved evidence (`correct_misread_plate` only): omitted or empty refs are 422 `EVIDENCE_REQUIRED`.
 - Do not weaken either rule to make a C3 action executable.
 
@@ -137,9 +157,29 @@ No narrative storage and no client-supplied custody text. Create, resolve, close
 
 If `restrictionDetail` remains on an exception read, it was not stored from this API, is not authoritative for release, and must not clear a restriction or permit release. The minimum permitted blocked facts are case status and responsible owner. Missing narrative must not remove a restriction or permit release. **D08 stays open.** No custody-narrative API is added.
 
+## Events (P2-041d)
+
+`exception.secondary_approved` and `exception.resolved` payload `sessionId` is a uuid **or null** (a case with no session), matching `ExceptionCase.sessionId`. The empty string is rejected. Fixtures: `*.no-session.payload.json` (accepted) and `*.empty-session-id.invalid.payload.json` (rejected).
+
+Emitted payloads were checked against the schemas on `db97209`:
+
+| Event | Result |
+|-------|--------|
+| `session.closed` | Matches (Backend P2-042b test validates the real outbox payload against this schema). |
+| `session.reopened` | Matches (same test). |
+| `exception.secondary_approved` | Matches. Fields come from the stored proposal. The payload does **not** carry `proposalId` / `proposalRevision` (the digest binds them); not added this wave. |
+| `exception.resolved` | **Drift, aligned.** Backend emits four extra const-false fields: `clearsCustodyRestriction`, `confirmsPhysicalHandoff`, `authorizesExit`, `marksCollected`. The schema was `additionalProperties: false` and rejected them. They restate C3 policy (resolution never does any of these), so they are now required `const: false` properties. Nothing was loosened. |
+
+No proposal event and no `exception.assigned` event exist or are contracted.
+
+### Known gap: outbox envelope
+
+Backend's `outbox_event` row does **not** store `schemaVersion`, `occurredAt`, `source`, `actorId`, or `correlationId`, which `event-envelope.schema.json` requires. A full envelope cannot be rebuilt from the outbox today. A session-less exception event also has `outbox_event.session_id` NULL, while the envelope requires a non-empty `sessionId`. The envelope schema is **unchanged** this wave; this is recorded as a known gap only. A decision is needed (assemble the envelope in a publisher, or add outbox columns). The null-session fixtures are therefore payload-only.
+
 ## What this wave does not do
 
 - Does not close RG-016 or SEC-004.
 - Does not implement cloud-api, RCC, or database migrations.
 - Does not change Oak seed roles.
+- Does not add an owner-assign route or `exception.assigned` event (pending Chandra decision), a proposal event, or envelope columns.
 - Does not add retain (Backend has `POST /v1/dismissals/{id}/retain`, but it stays out of this contract and `retain_missing_student` stays blocked), an evidence registry, a reconciliation-report resource, a client role switcher, or a live-signal toggle.

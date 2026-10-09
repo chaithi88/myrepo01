@@ -104,7 +104,11 @@ paths:
           `RECONCILIATION_INCOMPLETE`. This contract does **not** add a
           reconciliation-report resource and does not define a new occupancy
           formula. `reconciliationReportId` is stored on the closure report;
-          it does not by itself satisfy the check.
+          it does not by itself satisfy the check. (P2-041d, as built in
+          Backend P2-042d: the server checks every session visit is `exited`
+          or `cancelled` and every session batch is `closed`, inside the close
+          transaction; any client-typed id, fixed or random, still gets 409
+          `RECONCILIATION_INCOMPLETE` with no change.)
         - Each unresolved case (`open`, `in_progress`, `pending_secondary`,
           `deferred`) has a named owner and exactly one acknowledgement in
           `unresolvedCaseAcknowledgements` with `caseId`,
@@ -132,6 +136,12 @@ paths:
         `VALIDATION`. Stale is 409 `STALE_VERSION`. Already closed is 409
         `ALREADY_CLOSED`. Idempotency-Key replay returns the original 200.
         No bay fields. No live-signal write. No custody narrative field.
+
+        **Atomicity (P2-041d, as built):** precondition reads, writes,
+        post-write integrity checks, the audit row, and the outbox insert are
+        one transaction. Any failure (including a 500 integrity failure)
+        leaves session status and version, closure reports, audit, outbox, and
+        case state unchanged.
       tags: [Sessions]
       parameters:
         - $ref: '#/components/parameters/SchoolIdHeader'
@@ -301,6 +311,11 @@ paths:
     post:
       operationId: createBatch
       summary: Create forming batch (no bay fields)
+      description: |
+        **P2-041d (as built in Backend P2-042d, eligibility only):** a visit
+        with a recorded visit disassociation that now has no vehicle or no
+        family is not batchable: 409 `VISIT_DISASSOCIATED`. The visit state is
+        not changed and nothing is auto-cancelled.
       tags: [Operations]
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -313,6 +328,12 @@ paths:
       responses:
         '201':
           description: Batch created
+        '409':
+          $ref: '#/components/responses/Conflict'
+          description: |
+            `VISIT_DISASSOCIATED` (a listed visit was disassociated and has no
+            vehicle or family), `SESSION_MISMATCH`, `VISIT_NOT_QUEUED`, or
+            `IDEMPOTENCY_CONFLICT`.
   /batches/{batchId}/lock:
     post:
       operationId: lockBatch
@@ -332,6 +353,10 @@ paths:
   /batches/{batchId}/stage:
     post:
       operationId: stageBatch
+      description: |
+        **P2-041d (as built, defense in depth):** a batch holding a
+        disassociated visit with no vehicle or family is 409
+        `VISIT_DISASSOCIATED`; no staging or signal command is written.
       tags: [Operations]
       parameters:
         - $ref: '#/components/parameters/BatchId'
@@ -345,6 +370,9 @@ paths:
       responses:
         '200':
           description: Staging requested for eligible students
+        '409':
+          $ref: '#/components/responses/Conflict'
+          description: '`VISIT_DISASSOCIATED`, or another state/version conflict.'
   /dismissals/{dismissalId}/hold:
     post:
       operationId: holdDismissal
@@ -1641,14 +1669,30 @@ paths:
         `custody_restriction` and `staff_disagreement` there is no executable
         resolution, so resolve stays 422 `RESOLUTION_NOT_ALLOWED` even when a
         still-valid secondary approval exists. If a later contract marks one
-        of those types executable, resolve must still 409
-        `SECONDARY_APPROVAL_REQUIRED` unless a **different** current
-        `exception_operator` or `school_admin` at this school has a valid
-        approval of the **same** `resolution` and evidence revision
-        (`POST /exceptions/{exceptionId}/secondary-approvals`). A changed
-        resolution or evidence revision is 409 `SECONDARY_APPROVAL_INVALID`.
-        No self-approval. No break-glass. The P2-031a "named reviewer"
-        `SECONDARY_REVIEW` check is **not** this gate.
+        of those types executable, the gate (P2-041d, as built in Backend
+        P2-042d) requires:
+        - a current (not superseded) server-stored proposal
+          (`POST /exceptions/{exceptionId}/resolution-proposals`) whose
+          `proposedResolution` equals `resolution`, else 409
+          `SECONDARY_APPROVAL_REQUIRED` (no proposal) or
+          `SECONDARY_APPROVAL_INVALID` (different resolution, or the stored
+          proposal digest does not match its contents);
+        - a still-valid approval bound to that `proposalId`, its server
+          `revision`, and `proposalDigest`, else 409
+          `SECONDARY_APPROVAL_STALE` (approvals exist but the proposal or
+          evidence revision changed after approval) or
+          `SECONDARY_APPROVAL_REQUIRED` (no approval at all);
+        - the approver is not the proposer, the case creator, or the current
+          case owner, and **currently** holds `exception_operator` or
+          `school_admin` here, else 409 `SECONDARY_APPROVAL_INVALID`;
+        - the resolver is not the only independent approver, else 403
+          `RESOLVER_IS_APPROVER`.
+        The client never supplies an evidence revision to resolve. No
+        self-approval. No break-glass. The P2-031a "named reviewer"
+        `SECONDARY_REVIEW` check is **not** this gate. These gate codes are
+        **not reachable this wave** because no secondary-review type has an
+        executable action (resolve returns 422 `RESOLUTION_NOT_ALLOWED`
+        first); they are contracted so a later wave cannot skip the gate.
 
         **D1:** non-empty `evidenceRefs` is always 422
         `EVIDENCE_REGISTRY_UNAVAILABLE`. `correct_misread_plate` additionally
@@ -1696,7 +1740,10 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-          description: '`ROLE_DENIED` when actor lacks exception_operator.'
+          description: |
+            `ROLE_DENIED` when actor lacks exception_operator.
+            `RESOLVER_IS_APPROVER` (B1 gate; the only independent approval of
+            the current proposal is the resolver's own; not reachable this wave).
         '404':
           description: Unknown or other-school id
           content:
@@ -1707,7 +1754,8 @@ paths:
           $ref: '#/components/responses/Conflict'
           description: |
             `STALE_VERSION`, `ALREADY_RESOLVED`, `SECONDARY_APPROVAL_REQUIRED`,
-            `SECONDARY_APPROVAL_INVALID`, or `IDEMPOTENCY_CONFLICT`.
+            `SECONDARY_APPROVAL_INVALID`, `SECONDARY_APPROVAL_STALE` (B1 gate,
+            not reachable this wave), or `IDEMPOTENCY_CONFLICT`.
             Case is not marked resolved. `SECONDARY_REVIEW` (name present/absent)
             is not the B1 gate.
         '422':
@@ -1729,17 +1777,30 @@ paths:
   /exceptions/{exceptionId}/secondary-approvals:
     post:
       operationId: approveExceptionSecondaryReview
-      summary: Authenticated secondary approval of a proposed resolution
+      summary: Authenticated secondary approval of a stored resolution proposal
       description: |
-        **P2-041 / RG-016 B1 contract** (not a cloud-api change). Separate
-        from resolve. Records that the **authenticated caller** approved one
-        concrete proposed resolution and evidence revision. Naming a reviewer
-        on create or resolve is not this call.
+        **P2-041 / RG-016 B1 contract; P2-041d aligns it to Backend P2-042d.**
+        Separate from resolve. Records that the **authenticated caller**
+        approved one **server-stored proposal** (`proposalId`) at its server
+        revision and evidence revision. Naming a reviewer on create or resolve
+        is not this call.
+
+        **Server-owned proposal (P2-041d):** the proposal is created by
+        `POST /exceptions/{exceptionId}/resolution-proposals`
+        (exception_operator only). The approver never authors or edits it.
+        The body is `{expectedVersion, proposalId}` (plus optional empty
+        `evidenceIds`). Sending `proposedResolution`, `proposerUserId`, or
+        `proposalDigest` is 422 `PROPOSAL_SERVER_OWNED`. Sending
+        `evidenceRevision` is 422 `EVIDENCE_REVISION_SERVER_OWNED`. The
+        response returns the stored `proposedResolution`, `evidenceRevision`,
+        `proposalDigest`, `proposerUserId`, `proposalId`, and
+        `proposalRevision`.
 
         **Who:** a different person who **currently** holds `exception_operator`
         or `school_admin` at `X-School-Id`. The caller is the reviewer; the
         body must not name the reviewer. Role comes from the membership, not
-        from the body.
+        from the body. Route role check: `exception_operator` or
+        `school_admin`, else 403 `ROLE_DENIED`.
 
         **Only** when the case type is `custody_restriction` or
         `staff_disagreement`. Any other type is 409
@@ -1750,30 +1811,41 @@ paths:
         This call does not resolve the case, clear a hold, clear a custody
         restriction, grant guardian authority, confirm handoff, authorize
         exit, or mark collected. No break-glass property; a break-glass key
-        is rejected.
+        is 422 `BREAK_GLASS_FORBIDDEN`.
 
-        **Self-approval:** if the caller is the case proposer (`ownerUserId`
-        when set, otherwise the creating actor), 403 `SELF_APPROVAL_FORBIDDEN`
-        when some other eligible member currently exists. If no other person
-        currently holds `exception_operator` or `school_admin` at this school,
-        409 `NO_ELIGIBLE_REVIEWER` (blocked). A display name is not eligibility.
+        **Order of checks (as built):** unknown `proposalId` on this case is
+        404 `PROPOSAL_NOT_FOUND`. A superseded proposal (also re-checked inside
+        the write transaction) is 409 `PROPOSAL_SUPERSEDED`. A stored proposal
+        whose digest no longer matches its contents is 409
+        `SECONDARY_APPROVAL_INVALID`. **Separation runs before eligibility:**
+        a caller who is the proposer, the case creator, or the current case
+        owner is 403 `SELF_APPROVAL_FORBIDDEN` (even when nobody else is
+        eligible). A caller who does not currently hold an eligible membership
+        is 403 `ROLE_DENIED`. If no non-conflicted person currently holds
+        `exception_operator` or `school_admin`, 409 `NO_ELIGIBLE_REVIEWER`
+        (blocked; practically unreachable because an eligible, non-conflicted
+        caller is one). A display name is not eligibility.
 
-        **Binding:** approval stores `proposedResolution` + `evidenceRevision`
-        and a server `proposalDigest` of that pair. A later approval with a
-        different pair invalidates prior approvals for this case (separate
-        audit; prior `valid` becomes false). Resolve of an executable action
-        (none for these types this wave) must match a still-valid digest.
+        **Binding:** the approval stores `proposalId`, `proposalRevision`,
+        and the proposal's `proposalDigest` (over exception id, proposal id,
+        proposer, resolution, revision, and evidence revision). A new proposal
+        supersedes the prior one and invalidates every approval of it
+        (`valid` false, `invalidatedAt` set). Approving the current proposal
+        also invalidates still-valid approvals of any other proposal id.
+        Current state is readable at
+        `GET /exceptions/{exceptionId}/secondary-review`.
 
         **D1:** `evidenceIds` must be omitted or empty. Non-empty is 422
         `EVIDENCE_REGISTRY_UNAVAILABLE`. No registry this wave.
-        **E1:** no custody narrative field.
+        **E1:** no custody narrative field (422 `RESTRICTION_DETAIL_FORBIDDEN`).
 
         Idempotency-Key bound to actor, route, and body hash. `expectedVersion`
         is required: omitted (or null) is 409 `VERSION_REQUIRED` (P2-041c,
         same pattern as `POST /memberships`); not an integer >= 1 is 422
-        `VALIDATION`. Compare-and-swap on the case (409 `STALE_VERSION`) but
-        this call does not by itself resolve the case. Already-resolved case
-        is 409 `ALREADY_RESOLVED`.
+        `VALIDATION`. `proposalId` missing or not a uuid is 422 `VALIDATION`.
+        Compare-and-swap on the case (409 `STALE_VERSION`); success bumps the
+        case version but does not by itself resolve the case. Already-resolved
+        case is 409 `ALREADY_RESOLVED`. Emits `exception.secondary_approved`.
       tags: [Exceptions]
       parameters:
         - $ref: '#/components/parameters/SchoolIdHeader'
@@ -1797,10 +1869,14 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
           description: |
-            `ROLE_DENIED` or `SELF_APPROVAL_FORBIDDEN` (caller is the proposer
-            and another eligible reviewer exists). No break-glass.
+            `ROLE_DENIED`, or `SELF_APPROVAL_FORBIDDEN` (caller is the
+            proposer, the case creator, or the current case owner; takes
+            precedence over `NO_ELIGIBLE_REVIEWER`). No break-glass.
         '404':
-          description: Unknown or other-school id
+          description: |
+            `NOT_FOUND` (unknown or other-school exception id), or
+            `PROPOSAL_NOT_FOUND` (no stored proposal with this `proposalId` on
+            this exception).
           content:
             application/json:
               schema:
@@ -1808,16 +1884,167 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
           description: |
-            `NO_ELIGIBLE_REVIEWER` (caller is the proposer and no other person
-            currently holds exception_operator or school_admin at this school),
+            `PROPOSAL_SUPERSEDED` (proposal replaced by a newer revision),
+            `SECONDARY_APPROVAL_INVALID` (stored proposal digest mismatch),
+            `NO_ELIGIBLE_REVIEWER` (no non-conflicted person currently holds
+            exception_operator or school_admin at this school),
             `VERSION_REQUIRED` (expectedVersion omitted),
             `SECONDARY_REVIEW_NOT_APPLICABLE`, `STALE_VERSION`,
             `ALREADY_RESOLVED`, or `IDEMPOTENCY_CONFLICT`.
         '422':
           description: |
-            `VALIDATION`, `RESOLUTION_FORBIDDEN` (forbidden or non-string
-            `proposedResolution`), `EVIDENCE_REGISTRY_UNAVAILABLE`,
-            `BREAK_GLASS_FORBIDDEN`, or a custody-narrative field.
+            `PROPOSAL_SERVER_OWNED` (body sent `proposedResolution`,
+            `proposerUserId`, or `proposalDigest`),
+            `EVIDENCE_REVISION_SERVER_OWNED` (body sent `evidenceRevision`),
+            `VALIDATION` (bad `expectedVersion`, missing or non-uuid
+            `proposalId`, unknown field), `EVIDENCE_REGISTRY_UNAVAILABLE`,
+            `BREAK_GLASS_FORBIDDEN`, or `RESTRICTION_DETAIL_FORBIDDEN`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+  /exceptions/{exceptionId}/resolution-proposals:
+    post:
+      operationId: proposeExceptionResolution
+      summary: Store a server-owned resolution proposal for B1 review (exception_operator only)
+      description: |
+        **P2-041d contract, as built in Backend P2-042d (RG-016 B1).** Stores
+        the proposed resolution with its proposer so a different person can
+        approve that exact proposal by id
+        (`POST /exceptions/{exceptionId}/secondary-approvals`). The proposal,
+        its `revision`, its `evidenceRevision`, and its `proposalDigest` are
+        **server-owned**.
+
+        **Role:** `exception_operator` only (the role that may resolve; no new
+        role is granted). `school_admin`, `rcc_operator`, and every other role
+        are 403 `ROLE_DENIED`. Oak `userOakRcc` is not elevated.
+
+        **Only** for `custody_restriction` and `staff_disagreement` (else 409
+        `SECONDARY_REVIEW_NOT_APPLICABLE`). This does **not** make either type
+        executable: C3 leaves both unsupported, `authorizesResolution` is
+        false, and resolve stays 422 `RESOLUTION_NOT_ALLOWED`. It does not
+        clear a hold, clear a custody restriction, grant guardian authority,
+        confirm handoff, authorize exit, mark collected, or write signal state.
+
+        **Revision:** server-assigned per case (1, 2, ...). `evidenceRevision`
+        is `r<revision>:evidence:none` this wave (the evidence set is always
+        empty under D1). A new proposal supersedes the prior current proposal
+        (`supersededAt` set; `supersedesProposalId` in the response) and
+        invalidates **every** approval on the case. A client `evidenceRevision`,
+        `revision`, or `proposalDigest` is 422 `EVIDENCE_REVISION_SERVER_OWNED`.
+
+        **Body checks (as built):** a break-glass key is 422
+        `BREAK_GLASS_FORBIDDEN`. `proposedResolution` that is forbidden or not
+        a string is 422 `RESOLUTION_FORBIDDEN`; a string outside the
+        `ExceptionResolution` enum is 422 `VALIDATION`. Non-empty
+        `evidenceIds` is 422 `EVIDENCE_REGISTRY_UNAVAILABLE` (D1). Custody text
+        is 422 `RESTRICTION_DETAIL_FORBIDDEN` (E1). Bay fields are 400
+        `BAY_FORBIDDEN`. Any other field (including `proposerUserId`) is 422
+        `VALIDATION`.
+
+        `expectedVersion` is required: omitted (or null) is 409
+        `VERSION_REQUIRED`; not an integer >= 1 is 422 `VALIDATION`. Stale is
+        409 `STALE_VERSION`; success bumps the case version (status
+        unchanged). Already resolved is 409 `ALREADY_RESOLVED`.
+        Idempotency-Key required (400 `IDEMPOTENCY_KEY_MISSING`); replay
+        returns the original 201; reuse with a different body is 409
+        `IDEMPOTENCY_CONFLICT`. Writes an `exception_resolution_proposal`
+        audit row. **Emits no event** (no proposal event is contracted).
+      tags: [Exceptions]
+      parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
+        - $ref: '#/components/parameters/ExceptionId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResolutionProposalRequest'
+      responses:
+        '201':
+          description: Proposal stored; resolution remains unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResolutionProposalResponse'
+        '400':
+          description: '`IDEMPOTENCY_KEY_MISSING` or `BAY_FORBIDDEN`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+          description: '`ROLE_DENIED` unless the actor holds exception_operator.'
+        '404':
+          description: '`NOT_FOUND` (unknown or other-school exception id).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '409':
+          $ref: '#/components/responses/Conflict'
+          description: |
+            `VERSION_REQUIRED` (expectedVersion omitted), `STALE_VERSION`,
+            `ALREADY_RESOLVED`, `SECONDARY_REVIEW_NOT_APPLICABLE`, or
+            `IDEMPOTENCY_CONFLICT`.
+        '422':
+          description: |
+            `EVIDENCE_REVISION_SERVER_OWNED` (body sent `evidenceRevision`,
+            `revision`, or `proposalDigest`), `RESOLUTION_FORBIDDEN`,
+            `VALIDATION`, `EVIDENCE_REGISTRY_UNAVAILABLE`,
+            `BREAK_GLASS_FORBIDDEN`, or `RESTRICTION_DETAIL_FORBIDDEN`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+  /exceptions/{exceptionId}/secondary-review:
+    get:
+      operationId: getExceptionSecondaryReview
+      summary: Read-only B1 proposal and approval state for one case
+      description: |
+        **P2-041d contract, as built in Backend P2-042d.** Read-only. Returns
+        the current server-stored proposal, the proposal history, and every
+        approval with whether it is bound to the current revision and still
+        valid. It is a separate read because `ExceptionCase` is
+        `additionalProperties: false`; no B1 fields are added to
+        `ExceptionCase` or list items.
+
+        **Roles:** the exception read roles (`exception_operator`,
+        `rcc_operator`, `school_admin`); others 403 `ROLE_DENIED`. Any case
+        type may be read; types that do not need review return
+        `secondaryReviewerRequired: false` and empty lists.
+
+        `approvals[].valid` is true only when the stored row is valid **and**
+        bound to the current proposal id, revision, and digest.
+        `reviewerStillEligible` is true only when the reviewer currently holds
+        `exception_operator` or `school_admin` here and is not the proposer,
+        case creator, or current owner. `approvedForCurrentRevision` is true
+        when some approval is both. Approvals recorded before migration 0014
+        have null `proposalId`/`proposalRevision` and are never valid.
+        `authorizesResolution` is always false: this read never enables a C3
+        action. No custody narrative. No bay fields.
+      tags: [Exceptions]
+      parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
+        - $ref: '#/components/parameters/ExceptionId'
+      responses:
+        '200':
+          description: Current B1 review state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SecondaryReviewState'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+          description: '`ROLE_DENIED`.'
+        '404':
+          description: '`NOT_FOUND` (unknown or other-school exception id).'
           content:
             application/json:
               schema:
@@ -1962,6 +2189,11 @@ paths:
     post:
       operationId: authorizeBatchExit
       summary: Creates short-lived signal command; not physical green
+      description: |
+        **P2-041d (as built, defense in depth):** a batch holding a
+        disassociated visit with no vehicle or family is 409
+        `VISIT_DISASSOCIATED` (checked before the version compare); no signal
+        command is written.
       tags: [Operations]
       parameters:
         - $ref: '#/components/parameters/BatchId'
@@ -1977,6 +2209,7 @@ paths:
           description: Command proposed/dispatched
         '409':
           $ref: '#/components/responses/Conflict'
+          description: '`VISIT_DISASSOCIATED`, `STALE_VERSION`, or another state conflict.'
 components:
   securitySchemes:
     bearerAuth:
@@ -3545,27 +3778,224 @@ components:
       type: object
       additionalProperties: false
       description: |
-        B1. Reviewer identity is the authenticated caller, not a body field.
+        B1 (P2-041d, as built in Backend P2-042d). The approver approves a
+        **server-stored proposal by id**. Reviewer identity is the
+        authenticated caller, not a body field. The proposal content, its
+        proposer, its revision, its evidence revision, and its digest are
+        server-owned: sending `proposedResolution`, `proposerUserId`, or
+        `proposalDigest` is 422 `PROPOSAL_SERVER_OWNED`; sending
+        `evidenceRevision` is 422 `EVIDENCE_REVISION_SERVER_OWNED`.
         No break-glass. No custody narrative. evidenceIds non-empty is rejected.
-      required: [expectedVersion, proposedResolution, evidenceRevision]
+      required: [expectedVersion, proposalId]
       properties:
         expectedVersion: { type: integer, minimum: 1 }
-        proposedResolution:
-          $ref: '#/components/schemas/ExceptionResolution'
-        evidenceRevision:
+        proposalId:
           type: string
-          minLength: 1
-          description: |
-            Revision token of the evidence set being approved. Bound into
-            proposalDigest with proposedResolution. Changing either later
-            invalidates this approval. This wave the only acceptable evidence
-            set is empty; this token identifies that empty revision, not a
-            registry object.
+          format: uuid
+          description: Id of the current proposal from POST resolution-proposals.
         evidenceIds:
           type: array
           items: { type: string, minLength: 1 }
           description: |
             Omit or empty. Any item is 422 EVIDENCE_REGISTRY_UNAVAILABLE (D1).
+    ResolutionProposalRequest:
+      type: object
+      additionalProperties: false
+      description: |
+        B1 (P2-041d, as built). exception_operator stores a proposed
+        resolution. `revision`, `evidenceRevision`, and `proposalDigest` are
+        server-owned (422 `EVIDENCE_REVISION_SERVER_OWNED` if sent). The
+        proposer is the authenticated caller. No break-glass. No custody
+        narrative. No bay fields.
+      required: [expectedVersion, proposedResolution]
+      properties:
+        expectedVersion: { type: integer, minimum: 1 }
+        proposedResolution:
+          $ref: '#/components/schemas/ExceptionResolution'
+        evidenceIds:
+          type: array
+          items: { type: string, minLength: 1 }
+          description: |
+            Omit or empty. Any item is 422 EVIDENCE_REGISTRY_UNAVAILABLE (D1).
+    ResolutionProposal:
+      type: object
+      additionalProperties: false
+      description: Server-stored B1 proposal. Does not authorize resolve.
+      required:
+        - proposalId
+        - exceptionId
+        - proposerUserId
+        - proposedResolution
+        - revision
+        - evidenceRevision
+        - proposalDigest
+        - supersedesProposalId
+        - createdAt
+        - authorizesResolution
+      properties:
+        proposalId: { type: string, format: uuid }
+        exceptionId: { type: string, minLength: 1 }
+        proposerUserId: { type: string, minLength: 1 }
+        proposedResolution:
+          $ref: '#/components/schemas/ExceptionResolution'
+        revision:
+          type: integer
+          minimum: 1
+          description: Server-assigned per case; increments for every new proposal.
+        evidenceRevision:
+          type: string
+          minLength: 1
+          description: Server-owned, `r<revision>:evidence:none` this wave (D1).
+        proposalDigest:
+          type: string
+          minLength: 1
+          description: |
+            Server digest over exception id, proposal id, proposer, resolution,
+            revision, and evidence revision.
+        supersedesProposalId:
+          type: string
+          format: uuid
+          nullable: true
+          description: The prior current proposal this one superseded, if any.
+        createdAt: { type: string, format: date-time }
+        authorizesResolution: { type: boolean, const: false }
+    ResolutionProposalResponse:
+      type: object
+      additionalProperties: false
+      required: [proposal, audit]
+      properties:
+        proposal:
+          $ref: '#/components/schemas/ResolutionProposal'
+        audit:
+          allOf:
+            - $ref: '#/components/schemas/ServerAudit'
+            - type: object
+              properties:
+                action:
+                  type: string
+                  const: exception_resolution_proposal
+                entityType:
+                  type: string
+                  const: exception_case
+                outcome:
+                  type: string
+                  const: success
+    SecondaryReviewProposal:
+      type: object
+      additionalProperties: false
+      description: The current (not superseded) server-stored proposal.
+      required:
+        - proposalId
+        - proposedResolution
+        - proposerUserId
+        - revision
+        - evidenceRevision
+        - proposalDigest
+        - createdAt
+      properties:
+        proposalId: { type: string, format: uuid }
+        proposedResolution:
+          $ref: '#/components/schemas/ExceptionResolution'
+        proposerUserId: { type: string, minLength: 1 }
+        revision: { type: integer, minimum: 1 }
+        evidenceRevision: { type: string, minLength: 1 }
+        proposalDigest: { type: string, minLength: 1 }
+        createdAt: { type: string, format: date-time }
+    SecondaryReviewProposalHistoryItem:
+      type: object
+      additionalProperties: false
+      required:
+        - proposalId
+        - proposedResolution
+        - proposerUserId
+        - revision
+        - evidenceRevision
+        - createdAt
+        - supersededAt
+      properties:
+        proposalId: { type: string, format: uuid }
+        proposedResolution:
+          $ref: '#/components/schemas/ExceptionResolution'
+        proposerUserId: { type: string, minLength: 1 }
+        revision: { type: integer, minimum: 1 }
+        evidenceRevision: { type: string, minLength: 1 }
+        createdAt: { type: string, format: date-time }
+        supersededAt: { type: string, format: date-time, nullable: true }
+    SecondaryReviewApproval:
+      type: object
+      additionalProperties: false
+      required:
+        - approvalId
+        - reviewerUserId
+        - reviewerRole
+        - proposalId
+        - proposalRevision
+        - evidenceRevision
+        - approvedAt
+        - boundToCurrentRevision
+        - valid
+        - invalidatedAt
+        - reviewerStillEligible
+      properties:
+        approvalId: { type: string, format: uuid }
+        reviewerUserId: { type: string, minLength: 1 }
+        reviewerRole:
+          type: string
+          enum: [exception_operator, school_admin]
+        proposalId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Null only for approvals recorded before migration 0014 (never valid).
+        proposalRevision: { type: integer, minimum: 1, nullable: true }
+        evidenceRevision: { type: string, minLength: 1 }
+        approvedAt: { type: string, format: date-time }
+        boundToCurrentRevision: { type: boolean }
+        valid:
+          type: boolean
+          description: Stored row valid AND bound to the current proposal id, revision, and digest.
+        invalidatedAt: { type: string, format: date-time, nullable: true }
+        reviewerStillEligible:
+          type: boolean
+          description: |
+            Reviewer currently holds exception_operator or school_admin here and
+            is not the proposer, case creator, or current case owner.
+    SecondaryReviewState:
+      type: object
+      additionalProperties: false
+      description: |
+        Read-only B1 state (GET /exceptions/{exceptionId}/secondary-review).
+        Never authorizes resolve. No custody narrative. No bay fields.
+      required:
+        - exceptionId
+        - exceptionType
+        - secondaryReviewerRequired
+        - caseVersion
+        - currentProposal
+        - proposalHistory
+        - approvals
+        - approvedForCurrentRevision
+        - authorizesResolution
+      properties:
+        exceptionId: { type: string, minLength: 1 }
+        exceptionType:
+          $ref: '#/components/schemas/ExceptionType'
+        secondaryReviewerRequired: { type: boolean }
+        caseVersion: { type: integer, minimum: 1 }
+        currentProposal:
+          allOf:
+            - $ref: '#/components/schemas/SecondaryReviewProposal'
+          nullable: true
+        proposalHistory:
+          type: array
+          items:
+            $ref: '#/components/schemas/SecondaryReviewProposalHistoryItem'
+        approvals:
+          type: array
+          items:
+            $ref: '#/components/schemas/SecondaryReviewApproval'
+        approvedForCurrentRevision: { type: boolean }
+        authorizesResolution: { type: boolean, const: false }
     SecondaryApproval:
       type: object
       additionalProperties: false
@@ -3576,6 +4006,8 @@ components:
         - reviewerUserId
         - reviewerRole
         - proposerUserId
+        - proposalId
+        - proposalRevision
         - proposedResolution
         - evidenceRevision
         - proposalDigest
@@ -3595,10 +4027,24 @@ components:
         reviewerRole:
           type: string
           enum: [exception_operator, school_admin]
-        proposerUserId: { type: string, minLength: 1 }
+        proposerUserId:
+          type: string
+          minLength: 1
+          description: Proposer of the stored proposal (server-owned).
+        proposalId:
+          type: string
+          format: uuid
+          description: The stored proposal this approval is bound to (P2-041d).
+        proposalRevision:
+          type: integer
+          minimum: 1
+          description: Server revision of that proposal at approval time (P2-041d).
         proposedResolution:
           $ref: '#/components/schemas/ExceptionResolution'
-        evidenceRevision: { type: string, minLength: 1 }
+        evidenceRevision:
+          type: string
+          minLength: 1
+          description: Server-owned evidence revision copied from the stored proposal.
         proposalDigest: { type: string, minLength: 1 }
         approvedAt: { type: string, format: date-time }
         valid: { type: boolean }
