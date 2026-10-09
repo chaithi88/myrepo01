@@ -520,10 +520,31 @@ CREATE TABLE exception_secondary_approval (
   valid               INTEGER NOT NULL DEFAULT 1,
   approved_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
   invalidated_at      TIMESTAMPTZ,
-  audit_id            UUID
+  audit_id            UUID,
+  proposal_id         UUID,
+  proposal_revision   INTEGER
 );
 CREATE INDEX exception_secondary_approval_case
   ON exception_secondary_approval (exception_id, approved_at);
+
+-- P2-042d B1: server-stored resolution proposal (see migration 0014).
+CREATE TABLE exception_resolution_proposal (
+  id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id           UUID NOT NULL REFERENCES tenant(id),
+  school_id           UUID NOT NULL REFERENCES school(id),
+  exception_id        UUID NOT NULL REFERENCES exception_case(id),
+  proposer_user_id    TEXT NOT NULL,
+  proposed_resolution TEXT NOT NULL,
+  evidence_ids_json   TEXT NOT NULL DEFAULT '[]',
+  revision            INTEGER NOT NULL,
+  evidence_revision   TEXT NOT NULL,
+  proposal_digest     TEXT NOT NULL,
+  created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+  superseded_at       TIMESTAMPTZ,
+  audit_id            UUID
+);
+CREATE UNIQUE INDEX exception_resolution_proposal_revision
+  ON exception_resolution_proposal (exception_id, revision);
 
 -- P2-042 C3 visit disassociation (visit resolve unknown:true). Not an exception resolution.
 CREATE TABLE visit_disassociation (

@@ -17,7 +17,6 @@ import { authHeaders } from './helpers/authHeaders.js';
 import type { ActorContext } from '../src/auth/actor.js';
 import {
   assertSecondaryApprovalGate,
-  EMPTY_EVIDENCE_REVISION,
 } from '../src/services/exceptionsService.js';
 import { ApiError } from '../src/util/errors.js';
 
@@ -475,9 +474,21 @@ describe('P2-042 A2 session close and reopen', { concurrency: 1 }, () => {
 });
 
 describe('P2-042 B1 secondary approvals', { concurrency: 1 }, () => {
+  // P2-042d: approvals bind to a server-stored proposal (POST .../resolution-proposals) and its
+  // server-owned revision. Approvers send proposalId only.
   let sessionId = '';
   let custodyCase = '';
   let caseVersion = 1;
+  let proposalId = '';
+
+  async function propose(id: string, version: number, actorId = OP_PROPOSER, resolution = 'retain_missing_student') {
+    const res = await inject('POST', `/v1/exceptions/${id}/resolution-proposals`, {
+      actorId,
+      body: { expectedVersion: version, proposedResolution: resolution },
+    });
+    assert.equal(res.statusCode, 201, res.body);
+    return res.json().proposal as { proposalId: string; revision: number; evidenceRevision: string };
+  }
 
   it('setup: custody_restriction case proposed by a separate exception_operator', async () => {
     ({ sessionId } = await newSession('2026-11-03'));
@@ -492,11 +503,13 @@ describe('P2-042 B1 secondary approvals', { concurrency: 1 }, () => {
     assert.equal(created.json().secondaryReviewerRequired, true);
     assert.deepEqual(created.json().allowedResolutions, []);
     await db.run(`UPDATE exception_case SET restriction_detail = ? WHERE id = ?`, ['school record only', custodyCase]);
+    proposalId = (await propose(custodyCase, caseVersion)).proposalId;
+    caseVersion += 1;
   });
 
   it('denies non-roles, other schools, self-approval, break-glass, evidence, and custody text', async () => {
     const url = () => `/v1/exceptions/${custodyCase}/secondary-approvals`;
-    const body = { expectedVersion: caseVersion, proposedResolution: 'retain_missing_student', evidenceRevision: 'rev-1' };
+    const body = { expectedVersion: caseVersion, proposalId };
 
     for (const actorId of [PICKUP_ONLY, IDS.userOakRcc, IDS.userOakTeacher]) {
       const res = await inject('POST', url(), { actorId, body });
@@ -523,12 +536,18 @@ describe('P2-042 B1 secondary approvals', { concurrency: 1 }, () => {
     assert.equal(narrative.json().code, 'RESTRICTION_DETAIL_FORBIDDEN');
     const naming = await inject('POST', url(), { actorId: OP_REVIEWER, body: { ...body, reviewerUserId: OP_REVIEWER } });
     assert.equal(naming.statusCode, 422, naming.body);
-    const forbidden = await inject('POST', url(), {
+    const authoring = await inject('POST', url(), {
       actorId: OP_REVIEWER,
       body: { ...body, proposedResolution: 'mark_collected' },
     });
-    assert.equal(forbidden.statusCode, 422, forbidden.body);
-    assert.equal(forbidden.json().code, 'RESOLUTION_FORBIDDEN');
+    assert.equal(authoring.statusCode, 422, authoring.body);
+    assert.equal(authoring.json().code, 'PROPOSAL_SERVER_OWNED');
+    const forbiddenProposal = await inject('POST', `/v1/exceptions/${custodyCase}/resolution-proposals`, {
+      actorId: OP_PROPOSER,
+      body: { expectedVersion: caseVersion, proposedResolution: 'mark_collected' },
+    });
+    assert.equal(forbiddenProposal.statusCode, 422, forbiddenProposal.body);
+    assert.equal(forbiddenProposal.json().code, 'RESOLUTION_FORBIDDEN');
     const { expectedVersion: _v, ...noVersion } = body;
     const missing = await inject('POST', url(), { actorId: OP_REVIEWER, body: noVersion });
     assert.equal(missing.statusCode, 409, missing.body);
@@ -540,10 +559,16 @@ describe('P2-042 B1 secondary approvals', { concurrency: 1 }, () => {
     const other = await createCase(OP_PROPOSER, { sessionId, type: 'unknown_tag' });
     const na = await inject('POST', `/v1/exceptions/${other.json().exceptionId}/secondary-approvals`, {
       actorId: OP_REVIEWER,
-      body,
+      body: { expectedVersion: 1, proposalId },
     });
     assert.equal(na.statusCode, 409, na.body);
     assert.equal(na.json().code, 'SECONDARY_REVIEW_NOT_APPLICABLE');
+    const naProposal = await inject('POST', `/v1/exceptions/${other.json().exceptionId}/resolution-proposals`, {
+      actorId: OP_PROPOSER,
+      body: { expectedVersion: 1, proposedResolution: 'retain_missing_student' },
+    });
+    assert.equal(naProposal.statusCode, 409, naProposal.body);
+    assert.equal(naProposal.json().code, 'SECONDARY_REVIEW_NOT_APPLICABLE');
 
     assert.equal(await count(`SELECT COUNT(*) AS c FROM exception_secondary_approval WHERE exception_id = ?`, [custodyCase]), 0);
   });
@@ -551,13 +576,15 @@ describe('P2-042 B1 secondary approvals', { concurrency: 1 }, () => {
   it('records an authenticated approval that does not resolve or enable the type', async () => {
     const res = await inject('POST', `/v1/exceptions/${custodyCase}/secondary-approvals`, {
       actorId: OP_REVIEWER,
-      body: { expectedVersion: caseVersion, proposedResolution: 'retain_missing_student', evidenceRevision: 'rev-1' },
+      body: { expectedVersion: caseVersion, proposalId },
     });
     assert.equal(res.statusCode, 201, res.body);
     const approval = res.json().approval;
     assert.equal(approval.reviewerUserId, OP_REVIEWER);
     assert.equal(approval.reviewerRole, 'exception_operator');
     assert.equal(approval.proposerUserId, OP_PROPOSER);
+    assert.equal(approval.proposalId, proposalId);
+    assert.equal(approval.proposedResolution, 'retain_missing_student');
     assert.equal(approval.valid, true);
     assert.equal(approval.authorizesResolution, false);
     assert.equal(approval.c3Action, 'unsupported');
@@ -580,45 +607,45 @@ describe('P2-042 B1 secondary approvals', { concurrency: 1 }, () => {
     assert.equal(resolve.statusCode, 422, resolve.body);
     assert.equal(resolve.json().code, 'RESOLUTION_NOT_ALLOWED');
 
-    // Gate (kept for a later executable action): matches the approved digest only.
-    await assertSecondaryApprovalGate(db, actorCtx(OP_PROPOSER, ['exception_operator']), custodyCase, 'retain_missing_student', 'rev-1');
+    // Gate (kept for a later executable action): matches the approved proposal only.
+    await assertSecondaryApprovalGate(db, actorCtx(OP_PROPOSER, ['exception_operator']), custodyCase, 'retain_missing_student');
     await expectApiError(
-      () => assertSecondaryApprovalGate(db, actorCtx(OP_PROPOSER, ['exception_operator']), custodyCase, 'retain_missing_student', 'rev-2'),
-      'SECONDARY_APPROVAL_INVALID',
-    );
-    await expectApiError(
-      () => assertSecondaryApprovalGate(db, actorCtx(OP_PROPOSER, ['exception_operator']), custodyCase, 'reconcile_duplicate_visit', 'rev-1'),
+      () => assertSecondaryApprovalGate(db, actorCtx(OP_PROPOSER, ['exception_operator']), custodyCase, 'reconcile_duplicate_visit'),
       'SECONDARY_APPROVAL_INVALID',
     );
     // The reviewer cannot use their own approval to resolve.
     await expectApiError(
-      () => assertSecondaryApprovalGate(db, actorCtx(OP_REVIEWER, ['exception_operator']), custodyCase, 'retain_missing_student', 'rev-1'),
-      'SECONDARY_APPROVAL_INVALID',
+      () => assertSecondaryApprovalGate(db, actorCtx(OP_REVIEWER, ['exception_operator']), custodyCase, 'retain_missing_student'),
+      'RESOLVER_IS_APPROVER',
     );
   });
 
   it('a changed proposal or evidence revision invalidates the prior approval', async () => {
+    const next = await propose(custodyCase, caseVersion);
+    caseVersion += 1;
+    assert.equal(next.revision, 2);
+    await expectApiError(
+      () => assertSecondaryApprovalGate(db, actorCtx(OP_PROPOSER, ['exception_operator']), custodyCase, 'retain_missing_student'),
+      'SECONDARY_APPROVAL_STALE',
+    );
     const res = await inject('POST', `/v1/exceptions/${custodyCase}/secondary-approvals`, {
       actorId: IDS.userOakAdmin,
-      body: { expectedVersion: caseVersion, proposedResolution: 'retain_missing_student', evidenceRevision: 'rev-2' },
+      body: { expectedVersion: caseVersion, proposalId: next.proposalId },
     });
     assert.equal(res.statusCode, 201, res.body);
     assert.equal(res.json().approval.reviewerRole, 'school_admin');
     caseVersion += 1;
-    const rows = await db.all<{ evidence_revision: string; valid: number; invalidated_at: string | null }>(
-      `SELECT evidence_revision, valid, invalidated_at FROM exception_secondary_approval WHERE exception_id = ? ORDER BY approved_at`,
+    const rows = await db.all<{ proposal_revision: number; valid: number; invalidated_at: string | null }>(
+      `SELECT proposal_revision, valid, invalidated_at FROM exception_secondary_approval WHERE exception_id = ? ORDER BY approved_at`,
       [custodyCase],
     );
     assert.equal(rows.length, 2);
-    const byRev = Object.fromEntries(rows.map((r) => [r.evidence_revision, r]));
-    assert.equal(Number(byRev['rev-1']!.valid), 0);
-    assert.ok(byRev['rev-1']!.invalidated_at);
-    assert.equal(Number(byRev['rev-2']!.valid), 1);
-    await expectApiError(
-      () => assertSecondaryApprovalGate(db, actorCtx(OP_PROPOSER, ['exception_operator']), custodyCase, 'retain_missing_student', 'rev-1'),
-      'SECONDARY_APPROVAL_INVALID',
-    );
-    await assertSecondaryApprovalGate(db, actorCtx(OP_PROPOSER, ['exception_operator']), custodyCase, 'retain_missing_student', 'rev-2');
+    assert.equal(Number(rows[0]!.proposal_revision), 1);
+    assert.equal(Number(rows[0]!.valid), 0);
+    assert.ok(rows[0]!.invalidated_at);
+    assert.equal(Number(rows[1]!.proposal_revision), 2);
+    assert.equal(Number(rows[1]!.valid), 1);
+    await assertSecondaryApprovalGate(db, actorCtx(OP_PROPOSER, ['exception_operator']), custodyCase, 'retain_missing_student');
     const restriction = await db.get<{ restriction_detail: string }>(
       `SELECT restriction_detail FROM exception_case WHERE id = ?`,
       [custodyCase],
@@ -636,12 +663,17 @@ describe('P2-042 B1 secondary approvals', { concurrency: 1 }, () => {
     assert.equal(named.statusCode, 201, named.body);
     const id = named.json().exceptionId as string;
     await expectApiError(
-      () => assertSecondaryApprovalGate(db, actorCtx(OP_PROPOSER, ['exception_operator']), id, 'retain_missing_student', EMPTY_EVIDENCE_REVISION),
+      () => assertSecondaryApprovalGate(db, actorCtx(OP_PROPOSER, ['exception_operator']), id, 'retain_missing_student'),
+      'SECONDARY_APPROVAL_REQUIRED',
+    );
+    const p = await propose(id, 1);
+    await expectApiError(
+      () => assertSecondaryApprovalGate(db, actorCtx(OP_PROPOSER, ['exception_operator']), id, 'retain_missing_student'),
       'SECONDARY_APPROVAL_REQUIRED',
     );
     const ok = await inject('POST', `/v1/exceptions/${id}/secondary-approvals`, {
       actorId: OP_REVIEWER,
-      body: { expectedVersion: 1, proposedResolution: 'retain_missing_student', evidenceRevision: EMPTY_EVIDENCE_REVISION },
+      body: { expectedVersion: 2, proposalId: p.proposalId },
     });
     assert.equal(ok.statusCode, 201, ok.body);
     await db.run(`UPDATE membership SET deactivated_at = ? WHERE user_id = ? AND school_id = ?`, [
@@ -651,7 +683,7 @@ describe('P2-042 B1 secondary approvals', { concurrency: 1 }, () => {
     ]);
     try {
       await expectApiError(
-        () => assertSecondaryApprovalGate(db, actorCtx(OP_PROPOSER, ['exception_operator']), id, 'retain_missing_student', EMPTY_EVIDENCE_REVISION),
+        () => assertSecondaryApprovalGate(db, actorCtx(OP_PROPOSER, ['exception_operator']), id, 'retain_missing_student'),
         'SECONDARY_APPROVAL_INVALID',
       );
     } finally {
@@ -659,7 +691,7 @@ describe('P2-042 B1 secondary approvals', { concurrency: 1 }, () => {
     }
   });
 
-  it('no other eligible reviewer means blocked (409 NO_ELIGIBLE_REVIEWER)', async () => {
+  it('no other eligible reviewer: a non-conflicted caller gets 409 NO_ELIGIBLE_REVIEWER only via role loss; the proposer gets 403 first', async () => {
     const created = await createCase(OP_PROPOSER, {
       sessionId,
       type: 'staff_disagreement',
@@ -667,6 +699,7 @@ describe('P2-042 B1 secondary approvals', { concurrency: 1 }, () => {
     });
     assert.equal(created.statusCode, 201, created.body);
     const id = created.json().exceptionId as string;
+    const p = await propose(id, 1);
     const others = [OP_REVIEWER, IDS.userOakAdmin];
     const now = new Date().toISOString();
     for (const user of others) {
@@ -679,12 +712,13 @@ describe('P2-042 B1 secondary approvals', { concurrency: 1 }, () => {
       );
       const remaining = eligible.filter((r) => /exception_operator|school_admin/.test(String(r.roles_json)));
       assert.deepEqual(remaining.map((r) => String(r.user_id)), [OP_PROPOSER]);
+      // P2-042d obs c: both self-approval and no-eligible-reviewer hold; 403 wins.
       const res = await inject('POST', `/v1/exceptions/${id}/secondary-approvals`, {
         actorId: OP_PROPOSER,
-        body: { expectedVersion: 1, proposedResolution: 'retain_missing_student', evidenceRevision: 'rev-1' },
+        body: { expectedVersion: 2, proposalId: p.proposalId },
       });
-      assert.equal(res.statusCode, 409, res.body);
-      assert.equal(res.json().code, 'NO_ELIGIBLE_REVIEWER');
+      assert.equal(res.statusCode, 403, res.body);
+      assert.equal(res.json().code, 'SELF_APPROVAL_FORBIDDEN');
     } finally {
       for (const user of others) {
         await db.run(`UPDATE membership SET deactivated_at = NULL WHERE user_id = ? AND school_id = ?`, [user, IDS.schoolOak]);

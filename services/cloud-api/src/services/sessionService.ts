@@ -342,8 +342,21 @@ function parseAcknowledgements(value: unknown): UnresolvedCaseAcknowledgement[] 
  * reconciliationReportId is stored and is not proof of reconciliation.
  * Does not resolve cases, clear holds, mark collected, replay commands,
  * restore consumed authorizations, or change handoff status.
+ *
+ * P2-042d (A2 atomicity): every precondition read, write, post-write integrity check, and the
+ * outbox insert run in ONE transaction. Any failure (including a 500 integrity failure) rolls
+ * back the session status/version, closure report, and audit row.
  */
 export async function closeSession(
+  db: DbClient,
+  actor: ActorContext,
+  sessionId: string,
+  raw: unknown,
+) {
+  return db.transaction(() => closeSessionInTransaction(db, actor, sessionId, raw));
+}
+
+async function closeSessionInTransaction(
   db: DbClient,
   actor: ActorContext,
   sessionId: string,
@@ -658,6 +671,16 @@ export async function closeSession(
  * replay signal commands, restore consumed authorizations, or change handoff status.
  */
 export async function reopenSession(
+  db: DbClient,
+  actor: ActorContext,
+  sessionId: string,
+  raw: unknown,
+) {
+  // P2-042d (A2 atomicity): checks, writes, integrity checks, and outbox in one transaction.
+  return db.transaction(() => reopenSessionInTransaction(db, actor, sessionId, raw));
+}
+
+async function reopenSessionInTransaction(
   db: DbClient,
   actor: ActorContext,
   sessionId: string,

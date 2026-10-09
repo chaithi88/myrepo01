@@ -1,0 +1,58 @@
+
+ RUN  v4.1.11 <wt>/apps/rcc
+
+ ✓ realapi/p2044.realapi.test.ts > P2-044 real cloud-api: harness > uses an ephemeral port, not 4000 or 5173, and userOakRcc keeps its seeded roles 55ms
+ ✓ realapi/p2044.realapi.test.ts > P2-044 real cloud-api: session close and reopen > gates close/reopen to school_admin, shows 409 requirement codes, and keeps cases open 116ms
+ × realapi/p2044.realapi.test.ts > P2-044 real cloud-api: secondary approval > refuses self-approval, records a different reviewer, and tracks invalidation 26ms
+   → expected 422 to be 403 // Object.is equality
+ × realapi/p2044.realapi.test.ts > P2-044 real cloud-api: secondary approval > shows NO_ELIGIBLE_REVIEWER when no other eligible person is active 17ms
+   → expected 422 to be 409 // Object.is equality
+ ✓ realapi/p2044.realapi.test.ts > P2-044 real cloud-api: mismatched_tag_plate visit disassociation > disassociates the visit observation and leaves the exception unresolved 36ms
+ ✓ realapi/p2044.realapi.test.ts > P2-044 real cloud-api: mismatched_tag_plate visit disassociation > maps a server 422 WORKFLOW_TARGET_MISSING to a visible reason 18ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  realapi/p2044.realapi.test.ts > P2-044 real cloud-api: secondary approval > refuses self-approval, records a different reviewer, and tracks invalidation
+AssertionError: expected 422 to be 403 // Object.is equality
+
+- Expected
++ Received
+
+- 403
++ 422
+
+ ❯ realapi/p2044.realapi.test.ts:308:25
+    306|     if (!selfPlan.send) throw new Error(selfPlan.message);
+    307|     const self = await apiError(proposer.approveSecondary(item.excepti…
+    308|     expect(self.status).toBe(403);
+       |                         ^
+    309|     expect(self.code).toBe('SELF_APPROVAL_FORBIDDEN');
+    310|     expect(explainApprovalError(self.code)).toMatch(/^SELF_APPROVAL_FO…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  realapi/p2044.realapi.test.ts > P2-044 real cloud-api: secondary approval > shows NO_ELIGIBLE_REVIEWER when no other eligible person is active
+AssertionError: expected 422 to be 409 // Object.is equality
+
+- Expected
++ Received
+
+- 409
++ 422
+
+ ❯ realapi/p2044.realapi.test.ts:416:26
+    414|       if (!plan.send) throw new Error(plan.message);
+    415|       const err = await apiError(proposer.approveSecondary(created.exc…
+    416|       expect(err.status).toBe(409);
+       |                          ^
+    417|       expect(err.code).toBe('NO_ELIGIBLE_REVIEWER');
+    418|       expect(explainApprovalError(err.code)).toMatch(/^NO_ELIGIBLE_REV…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 4 passed (6)
+   Start at  12:32:38
+   Duration  1.44s (transform 519ms, setup 0ms, import 740ms, tests 438ms, environment 0ms)
+
