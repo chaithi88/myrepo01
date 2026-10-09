@@ -277,6 +277,74 @@ for (const driver of ['sqljs', 'pglite'] as const) {
       assert.equal(p.authorizesResolution, false);
     });
 
+    it('session-less exception: sessionId is null (never \'\') in GET detail/list, approval event, and outbox row', async () => {
+      // POST /v1/exceptions requires a session (unchanged), so a session-less case is inserted directly,
+      // the way legacy/imported rows can exist (exception_case.session_id is nullable).
+      // ('' cannot be stored: session_id is an FK on sql.js and UUID on Postgres; the DTO maps '' to null anyway.)
+      const legacy = [randomUUID()];
+      for (const id of legacy) {
+        await db.run(
+          `INSERT INTO exception_case (
+             id, tenant_id, school_id, session_id, exception_type, severity, owner_user_id, state, reason, version,
+             prior_actions_json, allowed_resolutions_json, evidence_refs_json, secondary_reviewer_required,
+             opened_at, created_at, actor_id, actor_role
+           ) VALUES (?, ?, ?, ?, 'custody_restriction', 'high', ?, 'in_progress', 'Synthetic P2-042b session-less case.', 1,
+             '[]', '[]', '[]', 1, ?, ?, ?, 'exception_operator')`,
+          [
+            id,
+            IDS.tenant,
+            IDS.schoolOak,
+            null,
+            PROPOSER,
+            new Date().toISOString(),
+            new Date().toISOString(),
+            PROPOSER,
+          ],
+        );
+      }
+      for (const id of legacy) {
+        const detail = await inject('GET', `/v1/exceptions/${id}`, PROPOSER);
+        assert.equal(detail.statusCode, 200, detail.body);
+        assert.equal(detail.json().sessionId, null, 'detail sessionId');
+        assert.ok(detail.body.includes('"sessionId":null'));
+      }
+      const list = await inject('GET', '/v1/exceptions', PROPOSER);
+      assert.equal(list.statusCode, 200, list.body);
+      const listed = (list.json().exceptions as Array<{ exceptionId: string; sessionId: unknown }>).filter((e) =>
+        legacy.includes(e.exceptionId),
+      );
+      assert.equal(listed.length, legacy.length);
+      for (const e of listed) assert.equal(e.sessionId, null, 'list sessionId');
+      for (const e of list.json().exceptions as Array<{ sessionId: unknown }>) assert.notEqual(e.sessionId, '');
+
+      // Event payload carrying sessionId: null (and outbox session_id NULL, which PG UUID accepts; '' would not).
+      const approve = await inject('POST', `/v1/exceptions/${legacy[0]}/secondary-approvals`, REVIEWER, {
+        expectedVersion: 1,
+        proposedResolution: 'retain_missing_student',
+        evidenceRevision: 'rev-p2042b-null-session',
+      });
+      assert.equal(approve.statusCode, 201, approve.body);
+      const rows = await outbox('exception.secondary_approved', legacy[0]!);
+      assert.equal(rows.length, 1);
+      assert.equal(rows[0]!.session_id, null);
+      assert.equal((rows[0]!.payload as Record<string, unknown>).sessionId, null);
+      const audit = await db.get<{ session_id: unknown }>(
+        `SELECT session_id FROM audit_event WHERE entity_id = ? AND action = 'exception_secondary_approval'`,
+        [legacy[0]],
+      );
+      assert.equal(audit?.session_id, null);
+      // Resolve stays exception_operator only and retain_missing_student stays non-executable.
+      const resolve = await inject('POST', `/v1/exceptions/${legacy[0]}/resolve`, PROPOSER, {
+        expectedVersion: 2,
+        resolution: 'retain_missing_student',
+        reason: 'synthetic attempt',
+      });
+      assert.equal(resolve.statusCode, 422, resolve.body);
+      const after = await inject('GET', `/v1/exceptions/${legacy[0]}`, PROPOSER);
+      assert.equal(after.json().sessionId, null);
+      assert.notEqual(after.json().status, 'resolved');
+    });
+
     it('validator is strict: a drifted payload (extra, missing, wrong const) is rejected', async () => {
       const [closed] = await outbox('session.closed', sessionId);
       const good = closed!.payload as Record<string, unknown>;

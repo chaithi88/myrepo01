@@ -260,7 +260,8 @@ type CreateActorRole = 'exception_operator' | 'school_admin' | 'rcc_operator';
 export interface ExceptionCaseDto {
   exceptionId: string;
   schoolId: string;
-  sessionId: string;
+  /** null when the case has no session (never ''). */
+  sessionId: string | null;
   studentId: string | null;
   dismissalId: string | null;
   visitId: string | null;
@@ -487,12 +488,22 @@ function specResolutionsOnly(values: readonly string[]): SpecResolution[] {
   return out;
 }
 
+/**
+ * P2-042b: a case without a session maps to null at the API/event boundary, never ''.
+ * Legacy rows that stored '' are also mapped to null.
+ */
+function sessionIdOrNull(value: unknown): string | null {
+  if (value == null) return null;
+  const text = String(value);
+  return text === '' ? null : text;
+}
+
 function toCaseDto(row: CaseRow, actor: ActorContext): ExceptionCaseDto {
   const detail = row.restriction_detail == null ? null : String(row.restriction_detail);
   return {
     exceptionId: String(row.id),
     schoolId: String(row.school_id),
-    sessionId: row.session_id == null ? '' : String(row.session_id),
+    sessionId: sessionIdOrNull(row.session_id),
     studentId: row.student_id == null ? null : String(row.student_id),
     dismissalId: row.dismissal_id == null ? null : String(row.dismissal_id),
     visitId: row.visit_id == null ? null : String(row.visit_id),
@@ -947,7 +958,7 @@ export async function resolveException(
   const resolvedAt = new Date().toISOString();
   const auditId = randomUUID();
   const nextVersion = expectedVersion + 1;
-  const sessionId = existing.session_id == null ? '' : String(existing.session_id);
+  const sessionId = sessionIdOrNull(existing.session_id);
   const restrictionBefore = existing.restriction_detail == null ? null : String(existing.restriction_detail);
 
   await db.transaction(async () => {
@@ -983,7 +994,7 @@ export async function resolveException(
         reason,
         nextVersion,
         beforeStatus,
-        sessionId || null,
+        sessionId,
         resolvedAt,
       ],
     );
@@ -1266,7 +1277,7 @@ export async function approveExceptionSecondary(
   const auditId = randomUUID();
   const approvalId = randomUUID();
   const beforeStatus = String(existing.state);
-  const sessionId = existing.session_id == null ? '' : String(existing.session_id);
+  const sessionId = sessionIdOrNull(existing.session_id);
   const restrictionBefore = existing.restriction_detail == null ? null : String(existing.restriction_detail);
 
   await db.transaction(async () => {
@@ -1326,7 +1337,7 @@ export async function approveExceptionSecondary(
         nextVersion,
         beforeStatus,
         beforeStatus,
-        sessionId || null,
+        sessionId,
         approvedAt,
       ],
     );
@@ -1774,7 +1785,7 @@ async function insertOutbox(
     eventId: string;
     tenantId: string;
     schoolId: string;
-    sessionId: string;
+    sessionId: string | null;
     aggregateId: string;
     aggregateVersion: number;
     eventType: string;
