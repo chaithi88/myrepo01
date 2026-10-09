@@ -125,6 +125,7 @@ Disassociation is not exception resolution. The case stays unresolved until a se
 | `RESOLUTION_NOT_ALLOWED` | 422 | resolve (unsupported type, or value not in `allowedResolutions`) |
 | `RESOLUTION_ACTION_BLOCKED` | 422 | resolve (mapped action is blocked) |
 | `WORKFLOW_TARGET_MISSING` | 422 | resolve (`disassociate_false_observation` with no case visit, visit outside the case session, or visit not resolvable and not already disassociated) |
+| `REASON_REQUIRED` | 422 | resolve (`reason` missing, not a string, or blank). Frozen in P2-041d to match the server; not `VALIDATION`. Missing `expectedVersion` on resolve stays 422 `VALIDATION`. |
 | `SELF_APPROVAL_FORBIDDEN` | 403 | secondary-approvals (caller is the proposer, the case creator, or the current case owner; P2-041d: precedes `NO_ELIGIBLE_REVIEWER`) |
 | `NO_ELIGIBLE_REVIEWER` | 409 | secondary-approvals (non-conflicted caller, and nobody independent currently holds `exception_operator` or `school_admin`; practically unreachable) |
 | `VERSION_REQUIRED` | 409 | close, reopen, secondary-approvals (P2-041c), resolution-proposals (P2-041d); `expectedVersion` omitted. Same as memberships. Resolve stays 422 `VALIDATION`. |

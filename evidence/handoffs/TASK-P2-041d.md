@@ -95,3 +95,7 @@ Resolve stays exception_operator only. Memberships and close/reopen stay school_
 5. Pre-existing doc drift, not changed: resolve with a missing `reason` returns 422 `REASON_REQUIRED`, but the resolve 422 text says `VALIDATION`.
 6. RCC: two realapi tests fail on the Backend branch until RCC adopts propose-then-approve (per Backend handoff). This needs a product change by RCC, now that the contract exists.
 7. Pinning `evidenceRevision`/`proposalDigest` patterns (Backend suggestion) was not done; it was not requested.
+
+## Follow-up (Coordinator ruling)
+
+- Resolve with missing, non-string, or blank `reason` is frozen as 422 `REASON_REQUIRED`, matching `exceptionsService.requireReason`. Missing `expectedVersion` on resolve stays 422 `VALIDATION`. Contracts 59/59.
