@@ -136,7 +136,8 @@ Disassociation is not exception resolution. The case stays unresolved until a se
 | `SECONDARY_APPROVAL_STALE` | 409 | resolve B1 gate (approvals exist but none is bound to the current proposal revision; not reachable this wave) |
 | `RESOLVER_IS_APPROVER` | 403 | resolve B1 gate (only independent approver is the resolver; not reachable this wave) |
 | `SECONDARY_APPROVAL_REQUIRED` / `SECONDARY_APPROVAL_INVALID` | 409 | resolve B1 gate (not reachable this wave); `SECONDARY_APPROVAL_INVALID` also on secondary-approvals when the stored proposal digest no longer matches |
-| `VISIT_DISASSOCIATED` | 409 | `POST /batches`, `POST /batches/{batchId}/stage`, `POST /batches/{batchId}/authorize-exit` (visit disassociated and has no vehicle or family; eligibility only, visit state unchanged) |
+| `VISIT_DISASSOCIATED` | 409 | `POST /batches`, `POST /batches/{batchId}/stage`, `POST /batches/{batchId}/authorize-exit` (the visit has a recorded disassociation; eligibility only, visit state unchanged; P2-041e) |
+| `VISIT_ALREADY_BATCHED` | 409 | `POST /batches` (a listed visit is already assigned to a batch; P2-041e, as built in Backend P2-042f) |
 | `RECONCILIATION_INCOMPLETE` | 409 | close (a session visit not `exited`/`cancelled` or a batch not `closed`; a client id cannot bypass it) |
 | `RESOLUTION_FORBIDDEN` | 422 | resolution-proposals (forbidden or non-string `proposedResolution`; a non-enum string there is 422 `VALIDATION`) |
 
