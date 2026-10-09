@@ -2,7 +2,7 @@
 
 Contract only. Local synthetic data. **RG-016 is not closed.** SEC-004 stays open. Simulated G1 is unchanged. No live-school use, no real messaging, no live hardware, no evidence registry, no custody-narrative API.
 
-This document freezes Chandra's approved choices A2, B1, C3, D1, and E1. **P2-041b** aligns it to Backend P2-042 (`2933d60`): `invalid_qr` and `late_parent` are blocked for staff, and the visit disassociation and hold fields Backend returns are now contracted. No policy change. It does not add product policy beyond those choices and the specs they name (specs/03 end of session, specs/18 close and retain). Cloud-api, RCC, and the Oak seed are not modified here.
+This document freezes Chandra's approved choices A2, B1, C3, D1, and E1. **P2-041c** freezes Coordinator rulings on `VERSION_REQUIRED`, the `reopened` status and close-after-reopen reports, and nullable `ExceptionCase.sessionId`. **P2-041b** aligns it to Backend P2-042 (`2933d60`): `invalid_qr` and `late_parent` are blocked for staff, and the visit disassociation and hold fields Backend returns are now contracted. No policy change. It does not add product policy beyond those choices and the specs they name (specs/03 end of session, specs/18 close and retain). Cloud-api, RCC, and the Oak seed are not modified here.
 
 Role rules preserved from P2-031a:
 
@@ -38,6 +38,16 @@ An acknowledgement must not clear a hold, resolve the case, or mark a student co
 Success returns an **immutable** `SessionClosureReport`. Reopen is a separate audit and must not replay commands, restore consumed authorizations, change handoff status, or rewrite that report (response constants).
 
 Events: `session.closed`, `session.reopened`.
+
+### P2-041c freezes (Coordinator rulings, matches Backend P2-042)
+
+**Session status.** `Session.status` is `SessionStatus`: `draft`, `ready`, `active`, `closed`, `reopened` (the values cloud-api writes or accepts). Reopen moves `closed` → `reopened`. Close is allowed from `draft`, `ready`, `active`, or `reopened` (else 409 `INVALID_STATE`; already `closed` is 409 `ALREADY_CLOSED`).
+
+**Close after reopen.** Closing a `reopened` session creates a **new** immutable closure report (new `closureReportId`, new `sessionVersionClosed`). Prior reports are never rewritten or deleted, so a session can have more than one closure report over time. `Session.closureReportId` is the most recent report. Reopen returns the most recent report id (the close being reopened) with `closureReportUnchanged: true`. This is A2 as approved; no other policy is added.
+
+**Version required.** `expectedVersion` is required on close, reopen, and secondary approvals. Omitted (or null) is **409 `VERSION_REQUIRED`**, the same pattern as `POST /memberships`, not 422. Present but not an integer ≥ 1 is 422 `VALIDATION`. Stale is 409 `STALE_VERSION`. (Resolve is unchanged: Backend returns 422 `VALIDATION` for a missing `expectedVersion` there, and this wave does not change that.)
+
+**Sessionless cases.** `ExceptionCase.sessionId` is required and is a uuid **or JSON null** for a case with no session. Backend must return `null`, never `''`; an empty string is a defect and the schema rejects it. Create is unchanged: `CreateExceptionRequest.sessionId` stays required, and cloud-api create also requires it.
 
 ## B1 — Secondary review
 
@@ -109,6 +119,7 @@ Disassociation is not exception resolution. The case stays unresolved until a se
 | `WORKFLOW_TARGET_MISSING` | 422 | resolve (`disassociate_false_observation` with no case visit, visit outside the case session, or visit not resolvable and not already disassociated) |
 | `SELF_APPROVAL_FORBIDDEN` | 403 | secondary-approvals (caller is the proposer and another eligible reviewer exists) |
 | `NO_ELIGIBLE_REVIEWER` | 409 | secondary-approvals (caller is the proposer and nobody else currently holds `exception_operator` or `school_admin`) |
+| `VERSION_REQUIRED` | 409 | close, reopen, secondary-approvals (P2-041c; `expectedVersion` omitted). Same as memberships. |
 
 ## D1 — Evidence refs
 
