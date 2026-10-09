@@ -949,11 +949,6 @@ export async function resolveException(
   if (!allowed.includes(resolution)) {
     throw new ApiError(422, 'RESOLUTION_NOT_ALLOWED', 'resolution is not in this case allowedResolutions');
   }
-  // B1 gate. No executable action exists for the two secondary-review types this wave, so
-  // this is not reached today. It is kept so a later executable action cannot skip it.
-  if (flag(existing.secondary_reviewer_required)) {
-    await assertSecondaryApprovalGate(db, actor, exceptionId, resolution);
-  }
 
   const beforeStatus = String(existing.state);
   const resolvedAt = new Date().toISOString();
@@ -963,7 +958,23 @@ export async function resolveException(
   const restrictionBefore = existing.restriction_detail == null ? null : String(existing.restriction_detail);
 
   await db.transaction(async () => {
-    await applyExecutableWorkflow(db, actor, existing, resolution, reason, exceptionId, expectedVersion);
+    // P2-042f item 3: the B1 gate runs inside the same transaction as the resolve writes, against
+    // a re-read of the case, so a proposal/approval change cannot land between check and write,
+    // and any failure after the check rolls everything back.
+    const current = await loadCase(db, actor.schoolId, exceptionId);
+    if (!current) throw new ApiError(404, 'NOT_FOUND', 'Exception not found');
+    if (String(current.state) === 'resolved') {
+      throw new ApiError(409, 'ALREADY_RESOLVED', 'Exception is already resolved');
+    }
+    if (Number(current.version) !== expectedVersion) {
+      throw new ApiError(409, 'STALE_VERSION', `expectedVersion ${expectedVersion} does not match version ${current.version}`);
+    }
+    // B1 gate. No executable action exists for the two secondary-review types this wave, so
+    // this is not reached through them today. It is kept so a later executable action cannot skip it.
+    if (flag(current.secondary_reviewer_required)) {
+      await assertSecondaryApprovalGate(db, actor, exceptionId, resolution);
+    }
+    await applyExecutableWorkflow(db, actor, current, resolution, reason, exceptionId, expectedVersion);
     await db.run(
       `UPDATE exception_case
        SET state = 'resolved', version = ?, resolution = ?, resolved_at = ?

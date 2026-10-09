@@ -611,46 +611,65 @@ export async function resolveVisit(
   body: { expectedVersion: number; selectedVehicleId?: string | null; unknown?: boolean },
   idempotencyKey: string,
 ) {
-  const row = await getVisitScoped(db, actor, visitId);
-  const session = await getSessionScoped(db, actor, String(row.session_id));
-  const mode = session.mode as OperatingMode;
-
-  if (body.selectedVehicleId) {
-    const vehicle = await db.get<{ id: string; family_id: string | null }>(
-      `SELECT id, family_id FROM vehicle WHERE id = ? AND school_id = ?`,
-      [body.selectedVehicleId, actor.schoolId],
-    );
-    if (!vehicle) {
-      throw new ApiError(403, 'CROSS_SCHOOL_DENIED', 'Vehicle not in school scope');
-    }
-    await db.run(`UPDATE vehicle_visit SET vehicle_id = ?, family_id = ? WHERE id = ? AND school_id = ?`, [
-      body.selectedVehicleId,
-      vehicle.family_id,
-      visitId,
-      actor.schoolId,
-    ]);
-  }
-
-  const result = transitionVehicleVisit(
-    row.state as VehicleVisitState,
-    'resolve',
-    ctx(actor, String(row.session_id), mode, Number(row.version), body.expectedVersion, idempotencyKey),
-  );
-  if (!result.ok) {
-    throw new ApiError(result.code === 'VERSION_CONFLICT' ? 409 : 409, result.code, result.message);
-  }
-
-  // P2-042 C3: unknown:true (no selected vehicle) disassociates the false observation.
-  // Persisted as its own visit_disassociation row, named apart from exception resolution.
-  // It never resolves an exception, clears a hold, authorizes exit, or marks collected.
-  const disassociate = body.unknown === true && !body.selectedVehicleId;
+  // P2-042f (Security P2-045s obs e): every read that decides the outcome and every write runs
+  // in one transaction, and no write happens until the state and version checks pass. A rejected
+  // resolve (VERSION_CONFLICT, INVALID_TRANSITION, CROSS_SCHOOL_DENIED) changes nothing: no
+  // vehicle/family re-link, no version bump, no audit, no disassociation row.
   await db.transaction(async () => {
-    await db.run(`UPDATE vehicle_visit SET state = ?, version = ? WHERE id = ? AND version = ?`, [
+    const row = await getVisitScoped(db, actor, visitId);
+    const session = await getSessionScoped(db, actor, String(row.session_id));
+    const mode = session.mode as OperatingMode;
+
+    let selectedVehicle: { id: string; family_id: string | null } | undefined;
+    if (body.selectedVehicleId) {
+      selectedVehicle = await db.get<{ id: string; family_id: string | null }>(
+        `SELECT id, family_id FROM vehicle WHERE id = ? AND school_id = ?`,
+        [body.selectedVehicleId, actor.schoolId],
+      );
+      if (!selectedVehicle) {
+        throw new ApiError(403, 'CROSS_SCHOOL_DENIED', 'Vehicle not in school scope');
+      }
+    }
+
+    const result = transitionVehicleVisit(
+      row.state as VehicleVisitState,
+      'resolve',
+      ctx(actor, String(row.session_id), mode, Number(row.version), body.expectedVersion, idempotencyKey),
+    );
+    if (!result.ok) {
+      throw new ApiError(409, result.code, result.message);
+    }
+
+    // Checks passed. Writes below are version-guarded and verified, so a concurrent change
+    // between the read and the write rolls the whole resolve back.
+    await db.run(`UPDATE vehicle_visit SET state = ?, version = ? WHERE id = ? AND school_id = ? AND version = ?`, [
       result.to,
       result.version,
       visitId,
+      actor.schoolId,
       body.expectedVersion,
     ]);
+    const after = await db.get<{ version: number; state: string }>(
+      `SELECT version, state FROM vehicle_visit WHERE id = ? AND school_id = ?`,
+      [visitId, actor.schoolId],
+    );
+    if (!after || Number(after.version) !== result.version || String(after.state) !== String(result.to)) {
+      throw new ApiError(409, 'VERSION_CONFLICT', 'Visit changed before resolve could be applied');
+    }
+
+    if (selectedVehicle) {
+      await db.run(`UPDATE vehicle_visit SET vehicle_id = ?, family_id = ? WHERE id = ? AND school_id = ?`, [
+        String(selectedVehicle.id),
+        selectedVehicle.family_id == null ? null : String(selectedVehicle.family_id),
+        visitId,
+        actor.schoolId,
+      ]);
+    }
+
+    // P2-042 C3: unknown:true (no selected vehicle) disassociates the false observation.
+    // Persisted as its own visit_disassociation row, named apart from exception resolution.
+    // It never resolves an exception, clears a hold, authorizes exit, or marks collected.
+    const disassociate = body.unknown === true && !body.selectedVehicleId;
     if (disassociate) {
       await db.run(
         `UPDATE vehicle_visit SET vehicle_id = NULL, family_id = NULL WHERE id = ? AND school_id = ?`,

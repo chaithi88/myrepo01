@@ -9,6 +9,7 @@ import {
   qmarkToPgParams,
   rewriteSqliteSqlForPg,
 } from './sql-prep.js';
+import { TxScope } from './txScope.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '../../../../');
@@ -33,7 +34,8 @@ const COMPAT_SQL = path.join(__dirname, 'pg-compat.sql');
 
 export class PgliteStore implements DbClient {
   readonly driver: DbDriver = 'pglite';
-  private inTx = false;
+  /** P2-042f: per-call-chain transaction scope + connection lock (single PGlite connection). */
+  private readonly scope = new TxScope();
 
   private constructor(private db: PGlite) {}
 
@@ -107,50 +109,61 @@ export class PgliteStore implements DbClient {
     return { text, values };
   }
 
+  /** Statements outside the current call chain's transaction wait for any open transaction. */
+  private guarded<T>(fn: () => Promise<T>): Promise<T> {
+    if (this.scope.inTx()) return fn();
+    return this.scope.exclusive(fn);
+  }
+
   async exec(sql: string): Promise<void> {
-    await this.db.exec(sql);
+    await this.guarded(async () => {
+      await this.db.exec(sql);
+    });
   }
 
   async run(sql: string, params: DbParam[] = []): Promise<void> {
     const { text, values } = this.prepare(sql, params);
-    await this.db.query(text, values);
+    await this.guarded(async () => {
+      await this.db.query(text, values);
+    });
   }
 
   async get<T extends object = DbRow>(sql: string, params: DbParam[] = []): Promise<T | undefined> {
     const { text, values } = this.prepare(sql, params);
-    const res = await this.db.query<T>(text, values);
-    return res.rows[0];
+    return this.guarded(async () => (await this.db.query<T>(text, values)).rows[0]);
   }
 
   async all<T extends object = DbRow>(sql: string, params: DbParam[] = []): Promise<T[]> {
     const { text, values } = this.prepare(sql, params);
-    const res = await this.db.query<T>(text, values);
-    return res.rows;
+    return this.guarded(async () => (await this.db.query<T>(text, values)).rows);
   }
 
   async transaction<T>(fn: () => Promise<T>): Promise<T> {
-    if (this.inTx) {
+    // Nested call from inside this call chain's transaction: join it.
+    if (this.scope.inTx()) {
       return fn();
     }
-    this.inTx = true;
-    try {
-      await this.db.exec('BEGIN');
-      const result = await fn();
-      await this.db.exec('COMMIT');
-      this.inTx = false;
-      return result;
-    } catch (err) {
-      try {
-        await this.db.exec('ROLLBACK');
-      } catch {
-        /* ignore */
-      }
-      this.inTx = false;
-      throw err;
-    }
+    // Otherwise take the connection for the whole transaction; other call chains wait.
+    return this.scope.exclusive(() =>
+      this.scope.within({ conn: null }, async () => {
+        await this.db.exec('BEGIN');
+        try {
+          const result = await fn();
+          await this.db.exec('COMMIT');
+          return result;
+        } catch (err) {
+          try {
+            await this.db.exec('ROLLBACK');
+          } catch {
+            /* ignore */
+          }
+          throw err;
+        }
+      }),
+    );
   }
 
   async close(): Promise<void> {
-    await this.db.close();
+    await this.guarded(() => this.db.close());
   }
 }
