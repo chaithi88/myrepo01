@@ -32,6 +32,24 @@ export function qmarkToPgParams(sql: string): string {
 }
 
 /**
+ * P2-042g: SELECT-list rewrite of a sqlite `<col>_json` column to the PG array column `<col>`.
+ * - `x.roles_json`                 → `x.roles AS roles_json`
+ * - `x.roles_json AS alias`        → `x.roles AS alias`   (no double alias)
+ * - `... AS roles_json` (alias)    → unchanged
+ * Before P2-042g, `m.roles_json AS roles_json` became `m.roles AS roles_json AS roles AS roles_json`
+ * (PG syntax error → 500) and `permissions AS permissions_json` became `permissions AS permissions AS ...`.
+ */
+function aliasJsonArrayColumn(sql: string, col: 'roles' | 'permissions'): string {
+  const json = `${col}_json`;
+  const re = new RegExp(`(\\bAS\\s+)?\\b((?:\\w+\\.)?)${json}\\b(\\s+AS\\s+\\w+)?`, 'gi');
+  return sql.replace(re, (match: string, asPrefix: string | undefined, qual: string, aliasSuffix: string | undefined) => {
+    if (asPrefix) return match;
+    if (aliasSuffix) return `${qual}${col}${aliasSuffix}`;
+    return `${qual}${col} AS ${json}`;
+  });
+}
+
+/**
  * Light SQLite→Postgres rewrites for the existing service SQL surface.
  * Does not rewrite Backend schema ownership files.
  */
@@ -39,8 +57,8 @@ export function rewriteSqliteSqlForPg(sql: string): string {
   let out = sql;
   // SELECT list: keep app-facing alias roles_json / permissions_json
   if (/^\s*SELECT\b/i.test(out)) {
-    out = out.replace(/\broles_json\b/g, 'roles AS roles_json');
-    out = out.replace(/\bpermissions_json\b/g, 'permissions AS permissions_json');
+    out = aliasJsonArrayColumn(out, 'roles');
+    out = aliasJsonArrayColumn(out, 'permissions');
   } else {
     out = out.replace(/\broles_json\b/g, 'roles');
     out = out.replace(/\bpermissions_json\b/g, 'permissions');

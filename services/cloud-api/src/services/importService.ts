@@ -857,7 +857,7 @@ export async function commitImport(
         await db.run(
           `INSERT INTO student
             (id, tenant_id, school_id, external_id, display_name, classroom_id, active, version)
-           VALUES (?, ?, ?, ?, ?, ?, 1, 1)`,
+           VALUES (?, ?, ?, ?, ?, ?, TRUE, 1)`,
           [
             studentId,
             actor.tenantId,
