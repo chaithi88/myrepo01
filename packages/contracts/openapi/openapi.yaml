@@ -312,10 +312,11 @@ paths:
       operationId: createBatch
       summary: Create forming batch (no bay fields)
       description: |
-        **P2-041d (as built in Backend P2-042d, eligibility only):** a visit
-        with a recorded visit disassociation that now has no vehicle or no
-        family is not batchable: 409 `VISIT_DISASSOCIATED`. The visit state is
-        not changed and nothing is auto-cancelled.
+        **P2-041e (as built in Backend P2-042f, eligibility only):** a visit
+        that has a recorded disassociation is not batchable: 409
+        `VISIT_DISASSOCIATED`. A visit already assigned to a batch is 409
+        `VISIT_ALREADY_BATCHED`. The visit state is not changed and nothing is
+        auto-cancelled.
       tags: [Operations]
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -331,8 +332,9 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
           description: |
-            `VISIT_DISASSOCIATED` (a listed visit was disassociated and has no
-            vehicle or family), `SESSION_MISMATCH`, `VISIT_NOT_QUEUED`, or
+            `VISIT_DISASSOCIATED` (a listed visit has a recorded
+            disassociation), `VISIT_ALREADY_BATCHED` (a listed visit is already
+            assigned to a batch), `SESSION_MISMATCH`, `VISIT_NOT_QUEUED`, or
             `IDEMPOTENCY_CONFLICT`.
   /batches/{batchId}/lock:
     post:
@@ -354,9 +356,9 @@ paths:
     post:
       operationId: stageBatch
       description: |
-        **P2-041d (as built, defense in depth):** a batch holding a
-        disassociated visit with no vehicle or family is 409
-        `VISIT_DISASSOCIATED`; no staging or signal command is written.
+        **P2-041e (as built, defense in depth):** a batch holding a visit
+        that has a recorded disassociation is 409 `VISIT_DISASSOCIATED`; no
+        staging or signal command is written.
       tags: [Operations]
       parameters:
         - $ref: '#/components/parameters/BatchId'
@@ -2191,10 +2193,9 @@ paths:
       operationId: authorizeBatchExit
       summary: Creates short-lived signal command; not physical green
       description: |
-        **P2-041d (as built, defense in depth):** a batch holding a
-        disassociated visit with no vehicle or family is 409
-        `VISIT_DISASSOCIATED` (checked before the version compare); no signal
-        command is written.
+        **P2-041e (as built, defense in depth):** a batch holding a visit
+        that has a recorded disassociation is 409 `VISIT_DISASSOCIATED`
+        (checked before the version compare); no signal command is written.
       tags: [Operations]
       parameters:
         - $ref: '#/components/parameters/BatchId'

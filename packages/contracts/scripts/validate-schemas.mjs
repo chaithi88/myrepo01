@@ -390,6 +390,7 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
       ['SECONDARY_APPROVAL_STALE', resolve, '409'],
       ['RESOLVER_IS_APPROVER', resolve, '403'],
       ['VISIT_DISASSOCIATED', doc.paths['/batches'].post, '409'],
+      ['VISIT_ALREADY_BATCHED', doc.paths['/batches'].post, '409'],
       ['VISIT_DISASSOCIATED', doc.paths['/batches/{batchId}/stage'].post, '409'],
       ['VISIT_DISASSOCIATED', doc.paths['/batches/{batchId}/authorize-exit'].post, '409'],
       ['RECONCILIATION_INCOMPLETE', doc.paths['/sessions/{sessionId}/close'].post, '409'],
