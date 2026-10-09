@@ -133,6 +133,12 @@ export const EXCEPTION_CREATE_ROLES: readonly string[] = EXCEPTION_READ_ROLES;
 /** Resolve is exception_operator only. rcc_operator must not resolve. */
 export const EXCEPTION_RESOLVE_ROLES: readonly string[] = [Roles.exceptionOperator];
 
+/** P2-048b: exception owner assign/reassign. school_admin or exception_operator only. */
+export const EXCEPTION_OWNER_ASSIGN_ROLES: readonly string[] = [
+  Roles.schoolAdmin,
+  Roles.exceptionOperator,
+];
+
 export const AUDIT_READ_ROLES: readonly string[] = EXCEPTION_READ_ROLES;
 
 /** Staff membership role writes are school_admin only. */

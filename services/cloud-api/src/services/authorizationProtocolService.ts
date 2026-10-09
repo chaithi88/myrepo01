@@ -15,6 +15,7 @@ import type { DbClient } from '../db/types.js';
 import { ApiError } from '../util/errors.js';
 import { sha256 } from '../util/hash.js';
 import { lazyExpireDelegation } from './delegationService.js';
+import { assertVisitNotDisassociated } from './visitService.js';
 
 const DEFAULT_RESERVATION_TTL_MS = 30_000;
 
@@ -297,6 +298,8 @@ export async function reserveRelease(
     if (String(visit.session_id) !== body.sessionId) {
       throw new ApiError(409, 'VISIT_SESSION_MISMATCH', 'Visit does not belong to session');
     }
+    // P2-048b: a disassociated visit cannot be Enhanced-reserved. Fail fast; re-checked in the tx.
+    await assertVisitNotDisassociated(db, actor.schoolId, body.visitId);
   }
 
   const decision = decideReserve({
@@ -316,25 +319,29 @@ export async function reserveRelease(
   const expiresAt = new Date(Date.now() + ttl).toISOString();
   const reservationId = randomUUID();
 
-  await db.run(
-    `INSERT INTO release_reservation
-      (id, tenant_id, school_id, session_id, delegation_id, student_id, visit_id,
-       authorization_revision, edge_epoch, idempotency_key, expires_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [
-      reservationId,
-      actor.tenantId,
-      actor.schoolId,
-      body.sessionId,
-      delegationId,
-      body.studentId,
-      body.visitId ?? null,
-      Number(body.authorizationRevision),
-      Number(body.edgeEpoch),
-      idempotencyKey,
-      expiresAt,
-    ],
-  );
+  // P2-048b: the disassociation re-check and the reservation insert share one transaction.
+  await db.transaction(async () => {
+    await assertVisitNotDisassociated(db, actor.schoolId, body.visitId ?? null);
+    await db.run(
+      `INSERT INTO release_reservation
+        (id, tenant_id, school_id, session_id, delegation_id, student_id, visit_id,
+         authorization_revision, edge_epoch, idempotency_key, expires_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        reservationId,
+        actor.tenantId,
+        actor.schoolId,
+        body.sessionId,
+        delegationId,
+        body.studentId,
+        body.visitId ?? null,
+        Number(body.authorizationRevision),
+        Number(body.edgeEpoch),
+        idempotencyKey,
+        expiresAt,
+      ],
+    );
+  });
 
   return {
     reservationId,
@@ -428,6 +435,15 @@ export async function commitConsumption(
     if (!reservation || !grant) {
       throwDecision('RESERVATION_UNKNOWN', 'Unknown reservation');
     }
+
+    // P2-048b: re-check at the linearization point, inside this transaction and before any write,
+    // so a visit disassociated after a successful reserve cannot be committed. The rejection does
+    // not touch the reservation (no release, no consume, no expiry change) or the grant.
+    await assertVisitNotDisassociated(
+      db,
+      actor.schoolId,
+      reservation.visit_id == null ? null : String(reservation.visit_id),
+    );
 
     const sm = transitionAuthorization(grant.state as 'active', 'consume', {
       tenantId: actor.tenantId,

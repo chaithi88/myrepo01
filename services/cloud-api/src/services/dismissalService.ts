@@ -9,7 +9,7 @@ import type { DbClient } from '../db/client.js';
 import type { ActorContext } from '../auth/actor.js';
 import { ApiError } from '../util/errors.js';
 import { getSessionScoped, hasStaffRole } from './sessionService.js';
-import { getVisitScoped } from './visitService.js';
+import { assertVisitNotDisassociated, getVisitScoped } from './visitService.js';
 import {
   assertAssignedClassroomForStaging,
   resolveClassroomReadScope,
@@ -100,6 +100,8 @@ async function applyTransition(
   idempotencyKey: string,
   extra: Partial<TransitionContext> = {},
   afterOk?: (row: DismissalRow, nextVersion: number) => void | Promise<void>,
+  /** P2-048b: read-only guard re-run inside the write transaction, before any write. */
+  guardInTx?: (row: DismissalRow) => Promise<void>,
 ) {
   const row = await getDismissalScoped(db, actor, dismissalId);
   const session = await getSessionScoped(db, actor, String(row.session_id));
@@ -138,6 +140,7 @@ async function applyTransition(
   }
 
   await db.transaction(async () => {
+    if (guardInTx) await guardInTx(await getDismissalScoped(db, actor, dismissalId));
     await db.run(
       `UPDATE student_dismissal SET state = ?, version = ? WHERE id = ? AND school_id = ? AND version = ?`,
       [result.to, result.version, dismissalId, actor.schoolId, expectedVersion],
@@ -206,6 +209,8 @@ export async function authorizeRelease(
   if (row.visit_id && String(row.visit_id) !== body.visitId) {
     throw new ApiError(409, 'VISIT_MISMATCH', 'Dismissal is associated with a different visit');
   }
+  // P2-048b: a disassociated visit cannot be handed off. Fail fast here; re-checked in the tx.
+  await assertVisitNotDisassociated(db, actor.schoolId, body.visitId);
 
   const session = await getSessionScoped(db, actor, String(row.session_id));
   const mode = session.mode as OperatingMode;
@@ -254,6 +259,9 @@ export async function authorizeRelease(
         `UPDATE student_dismissal SET visit_id = ?, release_commit_id = ? WHERE id = ?`,
         [body.visitId, releaseCommitId, current.id],
       );
+    },
+    async () => {
+      await assertVisitNotDisassociated(db, actor.schoolId, body.visitId);
     },
   );
 }

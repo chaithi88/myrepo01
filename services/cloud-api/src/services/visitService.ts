@@ -759,6 +759,34 @@ export async function latestVisitDisassociation(
   };
 }
 
+/**
+ * P2-048b (RG-016, approved Oct 9 2026 for the local synthetic build): a visit with a recorded
+ * disassociation (any visit_disassociation row for it in this school) cannot be handed off,
+ * Enhanced-reserved, or Enhanced-committed. Same key as the P2-042f batch block: the record,
+ * not empty vehicle/family fields. There is no route that ends a disassociation and no approved
+ * re-link workflow, so the block is permanent for that visit. Callers run this inside the
+ * transaction of the state-changing step (and may also run it earlier to fail fast); it only
+ * reads, so a rejection writes nothing.
+ */
+export async function assertVisitNotDisassociated(
+  db: DbClient,
+  schoolId: string,
+  visitId: string | null | undefined,
+): Promise<void> {
+  if (!visitId) return;
+  const row = await db.get<{ id: string }>(
+    `SELECT d.id AS id FROM visit_disassociation d WHERE d.visit_id = ? AND d.school_id = ? LIMIT 1`,
+    [visitId, schoolId],
+  );
+  if (row) {
+    throw new ApiError(
+      409,
+      'VISIT_DISASSOCIATED',
+      `Visit ${visitId} has a recorded disassociation; it cannot be handed off, reserved, or committed`,
+    );
+  }
+}
+
 export async function getVisitScoped(
   db: DbClient, actor: ActorContext, visitId: string): Promise<VisitRow>  {
   const row = await db.get<VisitRow>(
