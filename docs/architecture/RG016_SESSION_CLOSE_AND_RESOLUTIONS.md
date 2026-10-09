@@ -225,3 +225,48 @@ Chandra approved both rules at 2:34 PM CT on 2026-10-09, **for the local synthet
 
 **Not encoded (open questions):** assignment on a resolved case; reassigning to the current owner; notifications; owner set at create time beyond the existing field; whether assignment affects a pending B1 approval beyond the existing owner-separation rule; whether `confirm-physical-handoff` should also reject a disassociated visit.
 
+
+## P2-050c — Hold/retain detail on dismissal read surfaces
+
+Teacher (P2-050) found that the list, snapshot, and SSE surfaces drop hold/retain detail that only the hold and retain action responses carry. Contract only; no policy change.
+
+### Surfaces (all share one row schema)
+
+| Surface | OpenAPI | Row schema |
+| --- | --- | --- |
+| `GET /dismissals?sessionId=` | added `listDismissals` → `DismissalListResponse` | `dismissals[]: DismissalRow` |
+| `GET /sessions/{sessionId}/snapshot` | added `getSessionSnapshot` → `SessionSnapshot` (etag / If-None-Match / 304) | `dismissals[]: DismissalRow` |
+| `GET /sessions/{sessionId}/events` (SSE) | added `streamSessionEvents`, `text/event-stream`; `x-sse-events`: `hello` → `SessionEventsHello`, `snapshot` → `SessionSnapshot`, `ping` → `SessionPing` | via `SessionSnapshot` |
+
+None of the three was in OpenAPI before. They are contracted minimally, as cloud-api serves them (`dismissalService.listDismissals` / `toDto`, `snapshotService.getSessionSnapshot`, `sessionEventsService`). Roles and classroom scoping are as built and unchanged. `SessionSnapshot.visits` and `.batches` items are left as plain objects and are not frozen or redesigned here.
+
+### `DismissalRow`
+
+Required (cloud-api `toDto` as built): `dismissalId`, `sessionId`, `schoolId`, `studentId`, `visitId` (uuid|null), `state` (`StudentDismissalState`), `releaseCommitId` (string|null), `version`, `classroomId` (string|null). `additionalProperties: false`.
+
+Optional hold detail, same meaning as `HoldDismissalResponse` (held) and the cloud-api retain action response (retained):
+
+| Field | Type | Source |
+| --- | --- | --- |
+| `disposition` | `DismissalHoldDisposition`: `held` \| `retained` | hold / retain action |
+| `reason` | string \| null | operational reason recorded by the hold or retain action |
+| `safeDisposition` | string (minLength 1) \| null, retained only | retain action `safeDisposition`; cloud-api has no enum (required non-blank free string), so none is defined |
+| `responsibleStaffId` | uuid \| null | held: `student_dismissal.held_responsible_staff_id`; retained: staff named on the retain action |
+
+Consistency rules (enforced in the schema):
+- `disposition: held` only with `state: held`; `disposition: retained` only with `state: dismissed_other_method`.
+- Rows in any other state carry none of the four fields.
+- `reason`, `safeDisposition` or `responsibleStaffId` present ⇒ `disposition` present.
+- `safeDisposition` is absent or null on held rows.
+- A held/retained row may omit the detail (e.g. recorded before the detail was persisted). Clients show it as unavailable and never invent it.
+
+**E1.** `reason` is an operational reason, not a custody narrative. It is not authoritative for release and never clears a custody restriction. No reason values or fixed reason list are defined; that remains an open decision.
+
+**Retain.** `POST /dismissals/{dismissalId}/retain` is still not in OpenAPI, and `retain_missing_student` stays blocked (`WORKFLOW_MISSING`). A row that is already retained may still carry these fields on the read surfaces. That does not contract or authorize the retain route.
+
+Unchanged: exception_operator-only resolve, school_admin-only memberships, close/reopen, P2-048a owner route, D1/E1, no bay fields, no signal writes.
+
+### Backend drift (P2-050c, against 7b62ac9)
+- `toDto` serves none of the four fields on any of the three surfaces. Today's rows still validate, because the fields are optional; they just lack the detail.
+- Persistence: hold `reason` is written only to `audit_event.reason`. Retain `reason`, `safeDisposition` and `responsibleStaffId` exist only inside a concatenated audit string. `held_responsible_staff_id` is stored but not served. Backend needs to persist and serve these to fill the rows.
+- Retain checks `responsibleStaffId` for any active membership at the school, while hold requires an active staff role. That predates this task and is not changed by the contract.

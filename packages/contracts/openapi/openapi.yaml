@@ -13,6 +13,7 @@ info:
     Exceptions / Admin first slice (RG-016 / P2-031a): /exceptions, /exceptions/{id}, /exceptions/{id}/resolve, /audit-events, /memberships. Resolve is exception_operator only. No live-signal toggle. No bay fields.
     RG-016 choices A2/B1/C3/D1/E1 (P2-041, contract only): /sessions/{id}/close, /sessions/{id}/reopen (school_admin only; delegated RCC close disabled), /exceptions/{id}/secondary-approvals. Does not close RG-016. Does not close SEC-004. No evidence registry. No custody narrative write.
     P2-041b (contract alignment to Backend P2-042, docs only): invalid_qr and late_parent C3 actions are blocked for staff (WORKFLOW_MISSING; their only routes are guardian-only). Adds visitDisassociation on ExceptionCase, Visit response with disassociated/disassociation, and POST /dismissals/{id}/hold with optional responsibleStaffId. No role or policy change.
+    P2-050c (contract only): GET /dismissals, GET /sessions/{sessionId}/snapshot and the SSE /sessions/{sessionId}/events stream are contracted as served, sharing one DismissalRow. Held/retained rows carry optional disposition, reason, responsibleStaffId and (retained only) safeDisposition with HoldDismissalResponse semantics. reason is operational, not custody narrative (E1); no reason list. Retain route still not in OpenAPI; retain_missing_student still blocked.
 servers:
   - url: http://localhost:4100/v1
     description: Local edge (operational authority)
@@ -249,6 +250,141 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorBody'
+  /sessions/{sessionId}/snapshot:
+    get:
+      operationId: getSessionSnapshot
+      summary: Live session aggregate (poll) for RCC/Teacher
+      description: |
+        **P2-050c: minimal contract for the route as served** by cloud-api
+        (`GET /v1/sessions/:sessionId/snapshot`, `snapshotService.getSessionSnapshot`).
+        Roles as built (`LIVE_SESSION_READ_ROLES`): `school_admin`,
+        `rcc_operator`, `classroom_staff`, `pickup_staff`, `enhanced_verifier`,
+        `exception_operator`. Unchanged by this contract.
+
+        This contract freezes the **dismissal rows** (`DismissalRow`, shared with
+        `GET /dismissals` and the SSE `snapshot` event) and the freshness fields.
+        `visits`, `batches` and `classroomAssignments` items are described only
+        loosely here and are not redesigned by P2-050c.
+
+        Held/retained rows carry the optional hold detail (`disposition`,
+        `reason`, `responsibleStaffId`, and `safeDisposition` on retained rows),
+        with the same meaning as `HoldDismissalResponse`. `reason` is an
+        operational reason, not a custody narrative (E1). No bay fields.
+      tags: [Sessions]
+      parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
+        - $ref: '#/components/parameters/SessionId'
+        - name: classroomId
+          in: query
+          required: false
+          schema: { type: string }
+          description: Assigned classroom for classroom_staff. Omitted does not union rooms.
+        - name: If-None-Match
+          in: header
+          required: false
+          schema: { type: string }
+          description: Previously returned `etag`; unchanged ⇒ 304.
+      responses:
+        '200':
+          description: 'Session aggregate. Headers `etag` and `cache-control: no-store`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionSnapshot'
+        '304':
+          description: Not modified (If-None-Match equals the current etag).
+        '400':
+          description: '`CLASSROOM_REQUIRED` (classroom staff with more than one assignment and no classroomId).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+          description: '`ROLE_DENIED` or `CLASSROOM_DENIED`.'
+        '404':
+          description: '`SESSION_NOT_FOUND` in school scope.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+  /sessions/{sessionId}/events:
+    get:
+      operationId: streamSessionEvents
+      summary: SSE live freshness stream for RCC/Teacher
+      description: |
+        **P2-050c: minimal contract for the route as served** by cloud-api
+        (`GET /v1/sessions/:sessionId/events`, `sessionEventsService`). Same
+        roles as `getSessionSnapshot` (unchanged).
+
+        `text/event-stream` with three event names:
+        - `hello` (once): `SessionEventsHello`.
+        - `snapshot` (initial, then whenever the etag changes): the `data`
+          line is a JSON `SessionSnapshot`, identical in shape to
+          `GET /sessions/{sessionId}/snapshot`. Its `dismissals` items are
+          `DismissalRow`, so held/retained rows carry the same optional hold
+          detail as the poll and list surfaces.
+        - `ping` (heartbeat): `SessionPing`.
+
+        Read-only. No signal writes. No bay fields.
+      tags: [Sessions]
+      parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
+        - $ref: '#/components/parameters/SessionId'
+        - name: classroomId
+          in: query
+          required: false
+          schema: { type: string }
+        - name: heartbeatMs
+          in: query
+          required: false
+          schema: { type: string }
+          description: Ping interval in ms (default 15000, clamped 50–120000).
+        - name: pollMs
+          in: query
+          required: false
+          schema: { type: string }
+          description: Snapshot etag poll interval in ms (default 2000, clamped 50–120000).
+        - name: maxDurationMs
+          in: query
+          required: false
+          schema: { type: string }
+          description: Optional bounded stream length in ms (clamped 50–600000).
+      responses:
+        '200':
+          description: |
+            SSE stream. Each frame is `event: <name>` then `data: <json>`.
+            `x-sse-events` maps event names to schemas.
+          x-sse-events:
+            hello:
+              $ref: '#/components/schemas/SessionEventsHello'
+            snapshot:
+              $ref: '#/components/schemas/SessionSnapshot'
+            ping:
+              $ref: '#/components/schemas/SessionPing'
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        '400':
+          description: '`CLASSROOM_REQUIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+          description: '`ROLE_DENIED` or `CLASSROOM_DENIED`.'
+        '404':
+          description: '`SESSION_NOT_FOUND` in school scope.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
   /observations:
     post:
       operationId: ingestObservation
@@ -375,6 +511,56 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
           description: '`VISIT_DISASSOCIATED`, or another state/version conflict.'
+  /dismissals:
+    get:
+      operationId: listDismissals
+      summary: List student dismissal rows for a session
+      description: |
+        **P2-050c: minimal contract for the route as served** by cloud-api
+        (`GET /v1/dismissals?sessionId=`, `dismissalService.listDismissals`).
+        Roles as built: any resolved actor in school scope; classroom staff
+        are limited to their assigned classroom (`none` scope ⇒ empty list).
+        Unchanged by this contract.
+
+        Items are `DismissalRow` (shared with the snapshot and SSE `snapshot`
+        surfaces). Held/retained rows carry the optional hold detail with
+        `HoldDismissalResponse` semantics. `reason` is an operational reason,
+        not a custody narrative (E1). No bay fields.
+      tags: [Students]
+      parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
+        - name: sessionId
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+        - name: classroomId
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        '200':
+          description: Dismissal rows
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DismissalListResponse'
+        '400':
+          description: '`SESSION_REQUIRED` (sessionId missing) or `CLASSROOM_REQUIRED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+          description: '`CLASSROOM_DENIED`.'
+        '404':
+          description: '`SESSION_NOT_FOUND` in school scope.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
   /dismissals/{dismissalId}/hold:
     post:
       operationId: holdDismissal
@@ -3482,6 +3668,222 @@ components:
           format: uuid
           nullable: true
           description: P2-041b. Named responsible staff, or null when not named.
+    DismissalHoldDisposition:
+      type: string
+      description: |
+        P2-050c. Supervision disposition on a dismissal row. `held` mirrors
+        `HoldDismissalResponse.disposition`; `retained` mirrors the cloud-api
+        retain action response. No other values (e.g. never `collected`).
+      enum: [held, retained]
+    DismissalRow:
+      type: object
+      additionalProperties: false
+      description: |
+        P2-050c. One student dismissal row as served on all three read
+        surfaces: `GET /dismissals` (`DismissalListResponse.dismissals`),
+        `GET /sessions/{sessionId}/snapshot` (`SessionSnapshot.dismissals`)
+        and the SSE `snapshot` event (same `SessionSnapshot`). The nine
+        required fields are cloud-api `dismissalService.toDto` as built.
+
+        **Hold detail (optional, held/retained rows only).** `disposition`,
+        `reason`, `responsibleStaffId` and (retained only) `safeDisposition`
+        carry the same meaning as `HoldDismissalResponse` (held) and the
+        cloud-api retain action response (retained):
+        - `disposition: held` only when `state` is `held`;
+          `disposition: retained` only when `state` is `dismissed_other_method`.
+        - Rows in any other state carry none of the four fields.
+        - Any of `reason`, `responsibleStaffId`, `safeDisposition` present
+          implies `disposition` present.
+        - `safeDisposition` is retained-only; on a held row it is absent or null.
+        - A held or retained row may omit the detail (e.g. recorded before the
+          detail was persisted); clients must show it as unavailable, never
+          invent it.
+
+        **E1.** `reason` is the operational reason as recorded by the hold or
+        retain action. It is not a custody narrative, is not authoritative for
+        release, and never clears a custody restriction. No reason values or
+        fixed reason list are defined here; that remains an open decision.
+
+        **Retain.** `POST /dismissals/{dismissalId}/retain` stays undocumented
+        in this OpenAPI and the C3 action `retain_missing_student` stays
+        blocked (`WORKFLOW_MISSING`). A row that is already retained may still
+        be read with these fields on the read surfaces; that does not contract
+        or authorize the retain route.
+
+        Reading these fields grants no role, no release authority, and does
+        not mark a student collected. No bay fields.
+      required:
+        - dismissalId
+        - sessionId
+        - schoolId
+        - studentId
+        - visitId
+        - state
+        - releaseCommitId
+        - version
+        - classroomId
+      properties:
+        dismissalId: { type: string, format: uuid }
+        sessionId: { type: string, format: uuid }
+        schoolId: { type: string, format: uuid }
+        studentId: { type: string, format: uuid }
+        visitId: { type: string, format: uuid, nullable: true }
+        state:
+          $ref: '#/components/schemas/StudentDismissalState'
+        releaseCommitId: { type: string, nullable: true }
+        version: { type: integer, minimum: 1 }
+        classroomId: { type: string, nullable: true }
+        disposition:
+          $ref: '#/components/schemas/DismissalHoldDisposition'
+        reason:
+          type: string
+          nullable: true
+          description: |
+            Operational reason as recorded by the hold/retain action, or null.
+            Not a custody narrative (E1); not authoritative for release; never
+            clears a restriction. Free text; no fixed list (open decision).
+        safeDisposition:
+          type: string
+          minLength: 1
+          nullable: true
+          description: |
+            Retained rows only. The safe disposition as recorded by the cloud-api
+            retain action (`safeDisposition`, a required non-blank free string
+            on that action; cloud-api defines no enum, so none is defined here).
+            Null when not recorded. Absent or null on held rows.
+        responsibleStaffId:
+          type: string
+          format: uuid
+          nullable: true
+          description: |
+            Named responsible staff. Held: `student_dismissal.held_responsible_staff_id`
+            as set by `POST /dismissals/{dismissalId}/hold` (null when not named).
+            Retained: the staff named on the retain action.
+      allOf:
+        - if:
+            required: [disposition]
+            properties: { disposition: { const: held } }
+          then:
+            properties:
+              state: { const: held }
+              safeDisposition: { type: 'null' }
+        - if:
+            required: [disposition]
+            properties: { disposition: { const: retained } }
+          then:
+            properties:
+              state: { const: dismissed_other_method }
+        - if:
+            anyOf:
+              - required: [reason]
+              - required: [safeDisposition]
+              - required: [responsibleStaffId]
+          then:
+            required: [disposition]
+        - if:
+            properties:
+              state: { not: { enum: [held, dismissed_other_method] } }
+          then:
+            not:
+              anyOf:
+                - required: [disposition]
+                - required: [reason]
+                - required: [safeDisposition]
+                - required: [responsibleStaffId]
+    DismissalListResponse:
+      type: object
+      additionalProperties: false
+      required: [dismissals]
+      properties:
+        dismissals:
+          type: array
+          items:
+            $ref: '#/components/schemas/DismissalRow'
+    SessionSnapshot:
+      type: object
+      additionalProperties: false
+      description: |
+        P2-050c. Body of `GET /sessions/{sessionId}/snapshot` and `data` of the
+        SSE `snapshot` event, as served by cloud-api `getSessionSnapshot`.
+        `dismissals` items are the shared `DismissalRow`. `visits` and
+        `batches` items are not frozen by P2-050c (left as objects; not
+        redesigned). No bay fields.
+      required:
+        - session
+        - visits
+        - batches
+        - dismissals
+        - classroomAssignments
+        - classroomScope
+        - generatedAt
+        - serverTime
+        - recommendedStaleAfterMs
+        - etag
+      properties:
+        session:
+          type: object
+          additionalProperties: false
+          required: [sessionId, schoolId, schoolDate, mode, status, version, policyRevision]
+          properties:
+            sessionId: { type: string, format: uuid }
+            schoolId: { type: string, format: uuid }
+            schoolDate: { type: string }
+            mode: { enum: [STANDARD, ENHANCED_SECURITY] }
+            status:
+              $ref: '#/components/schemas/SessionStatus'
+            version: { type: integer }
+            policyRevision: { type: integer }
+        visits:
+          type: array
+          description: Visit list items as served (not frozen by P2-050c).
+          items: { type: object }
+        batches:
+          type: array
+          description: Batch list items as served (not frozen by P2-050c).
+          items: { type: object }
+        dismissals:
+          type: array
+          items:
+            $ref: '#/components/schemas/DismissalRow'
+        classroomAssignments:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [classroomId]
+            properties:
+              classroomId: { type: string }
+        classroomScope:
+          type: object
+          additionalProperties: false
+          required: [mode, classroomId]
+          properties:
+            mode: { enum: [broader_role, assigned, none] }
+            classroomId: { type: string, nullable: true }
+        generatedAt: { type: string, format: date-time }
+        serverTime: { type: string, format: date-time }
+        recommendedStaleAfterMs: { type: integer, minimum: 0 }
+        etag: { type: string }
+    SessionEventsHello:
+      type: object
+      additionalProperties: false
+      description: P2-050c. SSE `hello` event data (once per stream).
+      required: [sessionId, serverTime, recommendedStaleAfterMs, heartbeatIntervalMs, pollIntervalMs]
+      properties:
+        sessionId: { type: string }
+        serverTime: { type: string, format: date-time }
+        recommendedStaleAfterMs: { type: integer, minimum: 0 }
+        heartbeatIntervalMs: { type: integer, minimum: 1 }
+        pollIntervalMs: { type: integer, minimum: 1 }
+    SessionPing:
+      type: object
+      additionalProperties: false
+      description: P2-050c. SSE `ping` heartbeat data.
+      required: [serverTime, etag, recommendedStaleAfterMs]
+      properties:
+        serverTime: { type: string, format: date-time }
+        etag: { type: string }
+        recommendedStaleAfterMs: { type: integer, minimum: 0 }
     ExceptionListResponse:
       type: object
       additionalProperties: false

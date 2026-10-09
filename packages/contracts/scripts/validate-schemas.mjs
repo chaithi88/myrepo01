@@ -537,5 +537,124 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
   }
 }
 
+// P2-050c: hold/retain detail on the three dismissal read surfaces
+// (GET /dismissals, GET /sessions/{sessionId}/snapshot, SSE snapshot event),
+// one shared DismissalRow; E1 reason note; retain route still absent.
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const responsesDir = join(root, 'fixtures', 'responses');
+  const v = (name) => {
+    const fn = ajv.getSchema(`rideguard-openapi#/components/schemas/${name}`);
+    if (!fn) throw new Error(`schema ${name} not found`);
+    return fn;
+  };
+  const positive = {
+    'dismissal-row.held-detail.json': 'DismissalRow',
+    'dismissal-row.retained-detail.json': 'DismissalRow',
+    'dismissal-row.plain.json': 'DismissalRow',
+    'dismissal-row.held-no-detail.json': 'DismissalRow',
+    'dismissal-row.held-null-detail.json': 'DismissalRow',
+    // The existing hold action response is also a valid held DismissalRow.
+    'hold-dismissal.named-staff.json': 'DismissalRow',
+    'hold-dismissal.unnamed.json': 'DismissalRow',
+    'dismissal-list.response.json': 'DismissalListResponse',
+    'session-snapshot.response.json': 'SessionSnapshot',
+    'session-events.hello.json': 'SessionEventsHello',
+    'session-events.ping.json': 'SessionPing',
+  };
+  const negative = {
+    'dismissal-row.collected-disposition.invalid.json': 'DismissalRow',
+    'dismissal-row.held-safe-disposition.invalid.json': 'DismissalRow',
+    'dismissal-row.disposition-state-mismatch.invalid.json': 'DismissalRow',
+    'dismissal-row.detail-on-plain.invalid.json': 'DismissalRow',
+    'dismissal-row.reason-without-disposition.invalid.json': 'DismissalRow',
+    'dismissal-row.custody-narrative.invalid.json': 'DismissalRow',
+    'session-snapshot.collected-row.invalid.json': 'SessionSnapshot',
+    'dismissal-list.retained-handed-over.invalid.json': 'DismissalListResponse',
+  };
+  for (const [file, name] of Object.entries(positive)) {
+    try {
+      const data = loadJson(join(responsesDir, file));
+      assertNoBayFields(data, file);
+      const validate = v(name);
+      if (!validate(data)) throw new Error(ajv.errorsText(validate.errors));
+      console.log(`PASS P2-050c response ${file} (${name})`);
+      passed += 1;
+    } catch (err) {
+      console.error(`FAIL P2-050c response ${file} (${name}): ${err.message}`);
+      failed += 1;
+    }
+  }
+  for (const [file, name] of Object.entries(negative)) {
+    try {
+      if (v(name)(loadJson(join(responsesDir, file)))) throw new Error('accepted but must be rejected');
+      console.log(`PASS P2-050c negative ${file} rejected (${name})`);
+      passed += 1;
+    } catch (err) {
+      console.error(`FAIL P2-050c negative ${file} (${name}): ${err.message}`);
+      failed += 1;
+    }
+  }
+
+  try {
+    const checks = [];
+    const S = doc.components.schemas;
+    const row = '#/components/schemas/DismissalRow';
+    const list = doc.paths['/dismissals']?.get;
+    const snap = doc.paths['/sessions/{sessionId}/snapshot']?.get;
+    const sse = doc.paths['/sessions/{sessionId}/events']?.get;
+    if (!list || !snap || !sse) throw new Error('missing GET /dismissals, snapshot, or events');
+    if (list.responses['200'].content['application/json'].schema.$ref !== '#/components/schemas/DismissalListResponse') throw new Error('list 200 must be DismissalListResponse');
+    if (S.DismissalListResponse.properties.dismissals.items.$ref !== row) throw new Error('list items must be DismissalRow');
+    if (snap.responses['200'].content['application/json'].schema.$ref !== '#/components/schemas/SessionSnapshot') throw new Error('snapshot 200 must be SessionSnapshot');
+    if (S.SessionSnapshot.properties.dismissals.items.$ref !== row) throw new Error('snapshot dismissals must be DismissalRow');
+    if (!sse.responses['200'].content['text/event-stream']) throw new Error('events must be text/event-stream');
+    if (sse.responses['200']['x-sse-events']?.snapshot?.$ref !== '#/components/schemas/SessionSnapshot') throw new Error('SSE snapshot event must be SessionSnapshot');
+    checks.push('all three surfaces share DismissalRow');
+
+    const p = S.DismissalRow.properties;
+    if (JSON.stringify(S.DismissalHoldDisposition.enum) !== JSON.stringify(['held', 'retained'])) throw new Error('disposition enum must be [held, retained]');
+    if (p.disposition.$ref !== '#/components/schemas/DismissalHoldDisposition') throw new Error('disposition must ref DismissalHoldDisposition');
+    for (const k of ['disposition', 'reason', 'safeDisposition', 'responsibleStaffId']) {
+      if (S.DismissalRow.required.includes(k)) throw new Error(`${k} must be optional`);
+    }
+    if (p.reason.enum || p.safeDisposition.enum) throw new Error('no fixed reason or safeDisposition list (open decision)');
+    if (p.responsibleStaffId.format !== 'uuid' || p.responsibleStaffId.nullable !== true) throw new Error('responsibleStaffId must be uuid|null');
+    if (!/not a custody narrative/.test(S.DismissalRow.description) || !/never clears a custody restriction/.test(S.DismissalRow.description)) {
+      throw new Error('DismissalRow must carry the E1 reason note');
+    }
+    if (!/retain_missing_student` stays\s+blocked/.test(S.DismissalRow.description)) throw new Error('DismissalRow must note retain stays blocked');
+    if (Object.keys(doc.paths).some((x) => x.endsWith('/retain'))) throw new Error('retain route must stay absent');
+    checks.push('optional fields, disposition enum, no reason list, E1 + retain notes, no retain route');
+
+    // Cross-check field names against cloud-api as served (read-only; skipped if absent).
+    const svc = resolve(root, '..', '..', 'services', 'cloud-api', 'src', 'services', 'dismissalService.ts');
+    if (existsSync(svc)) {
+      const src = readFileSync(svc, 'utf8');
+      const toDto = src.slice(src.indexOf('async function toDto'), src.indexOf('function buildCtx'));
+      const dtoKeys = [...toDto.matchAll(/^\s{4}(\w+):/gm)].map((m) => m[1]);
+      if (dtoKeys.length < 9) throw new Error(`could not parse toDto keys (${dtoKeys.join(',')})`);
+      for (const k of dtoKeys) if (!(k in p)) throw new Error(`toDto key ${k} missing from DismissalRow`);
+      for (const k of S.DismissalRow.required) if (!dtoKeys.includes(k)) throw new Error(`DismissalRow requires ${k} but toDto does not serve it`);
+      for (const fn of ['holdDismissal', 'retainDismissal']) {
+        const body = src.slice(src.indexOf(`export async function ${fn}`));
+        const ret = body.slice(body.indexOf('...dto,'), body.indexOf('};', body.indexOf('...dto,')));
+        const keys = [...ret.matchAll(/^\s{4}(\w+)[:,]/gm)].map((m) => m[1]);
+        if (!keys.includes('disposition')) throw new Error(`could not parse ${fn} response keys`);
+        for (const k of keys) if (!(k in p)) throw new Error(`${fn} response key ${k} missing from DismissalRow`);
+      }
+      checks.push(`field names match cloud-api toDto (${dtoKeys.length}) and hold/retain responses`);
+    } else {
+      checks.push('cloud-api source absent; name cross-check skipped');
+    }
+    console.log(`PASS P2-050c contract: ${checks.join('; ')}`);
+    passed += 1;
+  } catch (err) {
+    console.error(`FAIL P2-050c contract: ${err.message}`);
+    failed += 1;
+  }
+}
+
 console.log(`---\npassed=${passed} failed=${failed}`);
 process.exit(failed === 0 ? 0 : 1);
