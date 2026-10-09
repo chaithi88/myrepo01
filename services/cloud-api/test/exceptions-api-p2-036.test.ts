@@ -225,18 +225,13 @@ describe('P2-036 RG-016 membership grant and resolve', () => {
         reason: 'false plate',
       },
     });
-    assert.equal(resolved.statusCode, 200, resolved.body);
-    const body = resolved.json();
-    assert.equal(body.exception.status, 'resolved');
-    assert.equal(body.audit.outcome, 'success');
-    assert.equal(body.audit.action, 'exception_resolve');
-    assert.equal(body.audit.entityType, 'exception_case');
-    assert.equal(body.audit.entityId, exceptionId);
-    assert.equal(body.audit.actorId, SYNTH_OPERATOR);
-    assert.equal(body.audit.beforeState, 'open');
-    assert.equal(body.audit.afterState, 'resolved');
-    assert.ok(body.audit.auditId);
-    assert.equal(JSON.stringify(body).includes('bay'), false);
+    assert.equal(resolved.statusCode, 409, resolved.body);
+    assert.equal(resolved.json().code, 'WORKFLOW_BLOCKED');
+    const still = await inject('GET', `/v1/exceptions/${exceptionId}`, { actorId: SYNTH_OPERATOR });
+    assert.equal(still.statusCode, 200, still.body);
+    assert.equal(still.json().status, 'open');
+    assert.equal(still.json().version, 1);
+    assert.equal(JSON.stringify(still.json()).includes('bay'), false);
 
     const events = await db.all<{ payload_json: string }>(
       `SELECT payload_json FROM outbox_event WHERE event_type = 'exception.resolved'`,
@@ -244,11 +239,7 @@ describe('P2-036 RG-016 membership grant and resolve', () => {
     const payloads = events
       .map((row) => JSON.parse(String(row.payload_json)) as Record<string, unknown>)
       .filter((payload) => payload.exceptionId === exceptionId);
-    assert.equal(payloads.length, 1);
-    assert.equal(payloads[0]!.actorRole, 'exception_operator');
-    assert.equal(payloads[0]!.writesSignalState, false);
-    assert.equal(payloads[0]!.grantsGuardianAuthority, false);
-    assert.equal('bayId' in payloads[0]!, false);
+    assert.equal(payloads.length, 0);
 
     assert.equal(await signalCount(), beforeSignals);
     assert.deepEqual(await dismissalVersion(), beforeDismissal);

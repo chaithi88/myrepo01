@@ -15,10 +15,22 @@ export const Roles = {
 
 export type StaffRole = (typeof Roles)[keyof typeof Roles];
 
-/** Session create / start / close — school_admin or RCC (delegated ops). */
+/** Session create / start — school_admin or RCC (delegated ops). Close is not included. */
 export const SESSION_MUTATION_ROLES: readonly string[] = [
   Roles.schoolAdmin,
   Roles.rccOperator,
+];
+
+/**
+ * P2-042 session close and reopen. school_admin only.
+ * Delegated RCC close stays disabled. exception_operator cannot close.
+ */
+export const SESSION_CLOSE_ROLES: readonly string[] = [Roles.schoolAdmin];
+
+/** Authenticated secondary reviewer. Naming a user is not this role check. */
+export const EXCEPTION_REVIEW_ROLES: readonly string[] = [
+  Roles.exceptionOperator,
+  Roles.schoolAdmin,
 ];
 
 /** Visit create + batch lock/stage/exit/hold — RCC. */

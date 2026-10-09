@@ -184,39 +184,12 @@ describe('P2-031b exceptions API', () => {
       idem: 'p2031b-resolve-1',
       body: { expectedVersion: 1, resolution: 'disassociate_false_observation', reason: 'false plate' },
     });
-    assert.equal(resolved.statusCode, 200, resolved.body);
-    const body = resolved.json();
-    assert.equal(body.exception.status, 'resolved');
-    assert.equal(body.exception.version, 2);
-    assert.equal(body.audit.outcome, 'success');
-    assert.equal(body.audit.action, 'exception_resolve');
-    assert.equal(body.audit.entityType, 'exception_case');
-    assert.equal(body.audit.entityId, exception.exceptionId);
-    assert.equal(body.audit.actorId, EXCEPTION_OPERATOR);
-    assert.equal(body.audit.beforeState, 'open');
-    assert.equal(body.audit.afterState, 'resolved');
-    assert.equal(body.audit.reason, 'false plate');
-    assert.ok(body.audit.auditId);
-    assert.ok(body.audit.occurredAt);
-    assert.equal(JSON.stringify(body).includes('bay'), false);
-
-    const events = await outbox('exception.resolved', exception.exceptionId);
-    assert.equal(events.length, 1);
-    assert.equal(events[0]!.actorRole, 'exception_operator');
-    assert.equal(events[0]!.grantsGuardianAuthority, false);
-    assert.equal(events[0]!.writesSignalState, false);
-    assert.equal(events[0]!.afterStatus, 'resolved');
-    assert.equal(events[0]!.beforeStatus, 'open');
-    assert.equal('bayId' in events[0]!, false);
-
-    const replay = await inject('POST', `/v1/exceptions/${exception.exceptionId}/resolve`, {
-      actorId: EXCEPTION_OPERATOR,
-      idem: 'p2031b-resolve-1',
-      body: { expectedVersion: 1, resolution: 'disassociate_false_observation', reason: 'false plate' },
-    });
-    assert.equal(replay.statusCode, 200, replay.body);
-    assert.equal(replay.json().audit.auditId, body.audit.auditId);
-    assert.equal((await outbox('exception.resolved', exception.exceptionId)).length, 1);
+    assert.equal(resolved.statusCode, 409, resolved.body);
+    assert.equal(resolved.json().code, 'WORKFLOW_BLOCKED');
+    const stillOpen = await inject('GET', `/v1/exceptions/${exception.exceptionId}`, { actorId: EXCEPTION_OPERATOR });
+    assert.equal(stillOpen.json().status, 'open');
+    assert.equal(stillOpen.json().version, 1);
+    assert.equal((await outbox('exception.resolved', exception.exceptionId)).length, 0);
 
     const again = await inject('POST', `/v1/exceptions/${exception.exceptionId}/resolve`, {
       actorId: EXCEPTION_OPERATOR,
@@ -224,7 +197,7 @@ describe('P2-031b exceptions API', () => {
       body: { expectedVersion: 2, resolution: 'disassociate_false_observation', reason: 'again' },
     });
     assert.equal(again.statusCode, 409, again.body);
-    assert.equal(again.json().code, 'ALREADY_RESOLVED');
+    assert.equal(again.json().code, 'STALE_VERSION');
 
     assert.equal(await signalCount(), beforeSignals);
     assert.deepEqual(await dismissalVersion(), beforeDismissal);
@@ -284,7 +257,10 @@ describe('P2-031b exceptions API', () => {
       idem: randomUUID(),
       body: { expectedVersion: 1, resolution: 'reconcile_duplicate_visit', reason: 'reviewed' },
     });
-    assert.equal(ok.statusCode, 200, ok.body);
+    assert.equal(ok.statusCode, 409, ok.body);
+    assert.equal(ok.json().code, 'SECONDARY_REVIEW');
+    const namedStill = await inject('GET', `/v1/exceptions/${named.json().exceptionId}`, { actorId: EXCEPTION_OPERATOR });
+    assert.equal(namedStill.json().status, 'open');
 
     const narrowedId = blocked.json().exceptionId as string;
     await db.run(

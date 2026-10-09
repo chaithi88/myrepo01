@@ -322,7 +322,25 @@ CREATE TABLE IF NOT EXISTS exception_case (
   resolved_at   TEXT,
   opened_at     TEXT,
   actor_id      TEXT,
-  actor_role    TEXT
+  actor_role    TEXT,
+  reviewer_approval_user_id TEXT,
+  reviewer_approval_resolution TEXT,
+  reviewer_approval_evidence_revision TEXT,
+  reviewer_approval_version INTEGER,
+  reviewer_approved_at TEXT
+);
+
+
+-- P2-042 immutable session closure report. Insert-only. Reopen does not update these rows.
+CREATE TABLE IF NOT EXISTS session_closure_report (
+  id            TEXT PRIMARY KEY,
+  tenant_id     TEXT NOT NULL REFERENCES tenant(id),
+  school_id     TEXT NOT NULL REFERENCES school(id),
+  session_id    TEXT NOT NULL REFERENCES dismissal_session(id),
+  closed_by     TEXT NOT NULL,
+  session_version INTEGER NOT NULL,
+  report_json   TEXT NOT NULL,
+  created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 
 CREATE TABLE IF NOT EXISTS audit_event (

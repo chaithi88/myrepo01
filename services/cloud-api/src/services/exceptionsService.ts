@@ -1,7 +1,10 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { DbClient } from '../db/client.js';
 import type { ActorContext } from '../auth/actor.js';
 import { ApiError } from '../util/errors.js';
+import { revokeDelegation } from './delegationService.js';
+import { decideChangeRequest } from './pickupPlanService.js';
+import { resolveVisit } from './visitService.js';
 
 /**
  * P2-031b exceptions / audit / membership writes.
@@ -77,12 +80,22 @@ const CREATE_KEYS = new Set([
   'dismissalId',
   'visitId',
   'laneId',
+  'delegationId',
   'familyLabel',
   'secondaryReviewerUserId',
   'evidenceRefs',
 ]);
 
-const RESOLVE_KEYS = new Set(['expectedVersion', 'resolution', 'reason', 'evidenceRefs']);
+const RESOLVE_KEYS = new Set([
+  'expectedVersion',
+  'resolution',
+  'reason',
+  'evidenceRefs',
+  'evidenceRevision',
+  'responsibleStaffId',
+  'safeDisposition',
+]);
+const SECONDARY_KEYS = new Set(['expectedVersion', 'proposedResolution', 'evidenceRevision', 'evidenceIds']);
 
 const MEMBERSHIP_KEYS = new Set([
   'userId',
@@ -127,6 +140,119 @@ const AUDIT_QUERY_KEYS = new Set([
 ]);
 
 type ExceptionType = (typeof EXCEPTION_TYPES)[number];
+
+/**
+ * P2-042 C3 map from the P2-041 contract on main.
+ * allowedResolutions is executable only. The three blocked actions are not invented.
+ * Delegation revoke and pickup-plan change-requests stay guardian HTTP routes.
+ * Resolve calls the existing service functions and does not add RCC routes.
+ */
+interface ResolutionActionDto {
+  exceptionType: ExceptionType;
+  resolution: SpecResolution | null;
+  status: 'executable' | 'blocked' | 'unsupported';
+  underlyingWorkflow: string | null;
+  blockCode: 'EVIDENCE_REGISTRY_UNAVAILABLE' | 'WORKFLOW_MISSING' | null;
+  blockReason: string | null;
+  evidenceRequired: boolean;
+  grantsGuardianAuthority: false;
+  clearsCustodyRestriction: false;
+  confirmsPhysicalHandoff: false;
+  authorizesExit: false;
+  marksCollected: false;
+  writesSignalState: false;
+}
+
+const C3_MAP: Record<
+  ExceptionType,
+  {
+    resolution: SpecResolution | null;
+    status: ResolutionActionDto['status'];
+    underlyingWorkflow: string | null;
+    blockCode: ResolutionActionDto['blockCode'];
+    blockReason: string | null;
+    evidenceRequired: boolean;
+  }
+> = {
+  unknown_tag: { resolution: null, status: 'unsupported', underlyingWorkflow: null, blockCode: null, blockReason: null, evidenceRequired: false },
+  unreadable_plate: {
+    resolution: 'correct_misread_plate',
+    status: 'blocked',
+    underlyingWorkflow: 'POST /visits/{visitId}/resolve',
+    blockCode: 'EVIDENCE_REGISTRY_UNAVAILABLE',
+    blockReason: 'Approved evidence is required and no evidence registry exists',
+    evidenceRequired: true,
+  },
+  mismatched_tag_plate: {
+    resolution: 'disassociate_false_observation',
+    status: 'executable',
+    underlyingWorkflow: 'POST /visits/{visitId}/resolve',
+    blockCode: null,
+    blockReason: null,
+    evidenceRequired: false,
+  },
+  duplicate_active_visit: {
+    resolution: 'reconcile_duplicate_visit',
+    status: 'blocked',
+    underlyingWorkflow: null,
+    blockCode: 'WORKFLOW_MISSING',
+    blockReason: 'No contracted reconcile-duplicate route. Visit resolve does not reconcile two active visits',
+    evidenceRequired: false,
+  },
+  changed_driver: { resolution: null, status: 'unsupported', underlyingWorkflow: null, blockCode: null, blockReason: null, evidenceRequired: false },
+  invalid_qr: {
+    resolution: 'reject_invalid_delegation',
+    status: 'executable',
+    underlyingWorkflow: 'POST /delegations/{delegationId}/revoke',
+    blockCode: null,
+    blockReason: null,
+    evidenceRequired: false,
+  },
+  missing_student: {
+    resolution: 'retain_missing_student',
+    status: 'blocked',
+    underlyingWorkflow: null,
+    blockCode: 'WORKFLOW_MISSING',
+    blockReason: 'POST /dismissals/{dismissalId}/retain is not in OpenAPI',
+    evidenceRequired: false,
+  },
+  custody_restriction: { resolution: null, status: 'unsupported', underlyingWorkflow: null, blockCode: null, blockReason: null, evidenceRequired: false },
+  late_parent: {
+    resolution: 'reschedule_pickup_method',
+    status: 'executable',
+    underlyingWorkflow: 'POST /pickup-plans/{studentId}/change-requests',
+    blockCode: null,
+    blockReason: null,
+    evidenceRequired: false,
+  },
+  stalled_vehicle: { resolution: null, status: 'unsupported', underlyingWorkflow: null, blockCode: null, blockReason: null, evidenceRequired: false },
+  overtaking: { resolution: null, status: 'unsupported', underlyingWorkflow: null, blockCode: null, blockReason: null, evidenceRequired: false },
+  staff_disagreement: { resolution: null, status: 'unsupported', underlyingWorkflow: null, blockCode: null, blockReason: null, evidenceRequired: false },
+};
+
+function actionForType(type: ExceptionType): ResolutionActionDto {
+  const row = C3_MAP[type];
+  return {
+    exceptionType: type,
+    resolution: row.resolution,
+    status: row.status,
+    underlyingWorkflow: row.underlyingWorkflow,
+    blockCode: row.blockCode,
+    blockReason: row.blockReason,
+    evidenceRequired: row.evidenceRequired,
+    grantsGuardianAuthority: false,
+    clearsCustodyRestriction: false,
+    confirmsPhysicalHandoff: false,
+    authorizesExit: false,
+    marksCollected: false,
+    writesSignalState: false,
+  };
+}
+
+function resolutionsForType(type: ExceptionType): SpecResolution[] {
+  const row = C3_MAP[type];
+  return row.status === 'executable' && row.resolution ? [row.resolution] : [];
+}
 type Severity = (typeof SEVERITIES)[number];
 type CaseStatus = (typeof CASE_STATUSES)[number];
 type SpecResolution = (typeof SPEC_RESOLUTIONS)[number];
@@ -151,7 +277,9 @@ export interface ExceptionCaseDto {
   evidenceSummary: string | null;
   policySummary: string | null;
   priorActions: string[];
+  delegationId: string | null;
   allowedResolutions: SpecResolution[];
+  resolutionActions: ResolutionActionDto[];
   secondaryReviewerRequired: boolean;
   secondaryReviewerUserId: string | null;
   secondaryReviewerName: string | null;
@@ -187,6 +315,7 @@ interface CaseRow {
   dismissal_id: string | null;
   visit_id: string | null;
   lane_id: string | null;
+  delegation_id: string | null;
   family_label: string | null;
   restriction_detail: string | null;
   evidence_summary: string | null;
@@ -201,6 +330,10 @@ interface CaseRow {
   opened_at: unknown;
   actor_id: string | null;
   actor_role: string | null;
+  reviewer_approval_user_id?: string | null;
+  reviewer_approval_resolution?: string | null;
+  reviewer_approval_evidence_revision?: string | null;
+  reviewer_approval_version?: number | null;
   owner_name?: string | null;
   reviewer_name?: string | null;
 }
@@ -225,12 +358,14 @@ function rejectUnknownKeys(body: Record<string, unknown>, allowed: Set<string>):
     if (BAY_KEYS.has(key)) {
       throw new ApiError(400, 'BAY_FORBIDDEN', 'PRD-004: pickup-bay assignment fields are forbidden');
     }
-    if (key === 'restrictionDetail') {
-      throw new ApiError(
-        422,
-        'RESTRICTION_DETAIL_FORBIDDEN',
-        'Clients must not send restrictionDetail',
-      );
+    if (
+      key === 'restrictionDetail' ||
+      key === 'custodyNarrative' ||
+      key === 'custodyText' ||
+      key === 'custodyDetail' ||
+      key === 'narrative'
+    ) {
+      throw new ApiError(422, 'RESTRICTION_DETAIL_FORBIDDEN', 'Clients must not send custody text');
     }
     if (SIGNAL_KEYS.has(key)) {
       throw new ApiError(
@@ -352,6 +487,7 @@ function toCaseDto(row: CaseRow, actor: ActorContext): ExceptionCaseDto {
     dismissalId: row.dismissal_id == null ? null : String(row.dismissal_id),
     visitId: row.visit_id == null ? null : String(row.visit_id),
     laneId: row.lane_id == null ? null : String(row.lane_id),
+    delegationId: row.delegation_id == null ? null : String(row.delegation_id),
     familyLabel: row.family_label == null ? null : String(row.family_label),
     type: String(row.exception_type) as ExceptionType,
     severity: String(row.severity) as Severity,
@@ -363,7 +499,8 @@ function toCaseDto(row: CaseRow, actor: ActorContext): ExceptionCaseDto {
     evidenceSummary: row.evidence_summary == null ? null : String(row.evidence_summary),
     policySummary: row.policy_summary == null ? null : String(row.policy_summary),
     priorActions: jsonArray(row.prior_actions_json),
-    allowedResolutions: specResolutionsOnly(jsonArray(row.allowed_resolutions_json)),
+    allowedResolutions: resolutionsForType(String(row.exception_type) as ExceptionType),
+    resolutionActions: [actionForType(String(row.exception_type) as ExceptionType)],
     secondaryReviewerRequired: flag(row.secondary_reviewer_required),
     secondaryReviewerUserId:
       row.secondary_reviewer_user_id == null ? null : String(row.secondary_reviewer_user_id),
@@ -398,7 +535,7 @@ function assertNoEvidenceRefs(refs: string[]): void {
   // No approved-evidence registry is defined on this contract.
   throw new ApiError(
     422,
-    'EVIDENCE_UNVERIFIED',
+    'EVIDENCE_REGISTRY_UNAVAILABLE',
     'evidenceRefs cannot be checked against an approved-evidence registry',
   );
 }
@@ -430,6 +567,14 @@ async function assertDismissal(
     [dismissalId, actor.schoolId, actor.tenantId, sessionId],
   );
   if (!row) throw new ApiError(404, 'DISMISSAL_NOT_FOUND', 'Dismissal not found for this session');
+}
+
+async function assertDelegation(db: DbClient, actor: ActorContext, delegationId: string): Promise<void> {
+  const row = await db.get<{ id: string }>(
+    `SELECT id FROM delegation WHERE id = ? AND school_id = ? AND tenant_id = ?`,
+    [delegationId, actor.schoolId, actor.tenantId],
+  );
+  if (!row) throw new ApiError(404, 'NOT_FOUND', 'Delegation not found for this school');
 }
 
 async function assertVisit(
@@ -600,6 +745,7 @@ export async function createException(
   const dismissalId = optionalUuid(body.dismissalId, 'dismissalId');
   const visitId = optionalUuid(body.visitId, 'visitId');
   const laneId = optionalUuid(body.laneId, 'laneId');
+  const delegationId = optionalUuid(body.delegationId, 'delegationId');
   const reviewerId = optionalUuid(body.secondaryReviewerUserId, 'secondaryReviewerUserId');
   const evidenceRefs = parseStringArray(body.evidenceRefs, 'evidenceRefs');
   assertNoEvidenceRefs(evidenceRefs);
@@ -614,6 +760,7 @@ export async function createException(
   if (dismissalId) await assertDismissal(db, actor, dismissalId, sessionId);
   if (visitId) await assertVisit(db, actor, visitId, sessionId);
   if (laneId) await assertLane(db, actor, laneId, sessionId);
+  if (delegationId) await assertDelegation(db, actor, delegationId);
 
   if (ownerUserId) {
     const roles = await staffRolesAtSchool(db, actor, ownerUserId);
@@ -638,17 +785,17 @@ export async function createException(
   const actorRole = createActorRole(actor);
   const id = randomUUID();
   const openedAt = new Date().toISOString();
-  const allowed = JSON.stringify([...SPEC_RESOLUTIONS]);
+  const allowed = JSON.stringify(resolutionsForType(type));
 
   await db.transaction(async () => {
     await db.run(
       `INSERT INTO exception_case (
          id, tenant_id, school_id, session_id, exception_type, severity, owner_user_id,
-         state, reason, version, student_id, dismissal_id, visit_id, lane_id, family_label,
+         state, reason, version, student_id, dismissal_id, visit_id, lane_id, delegation_id, family_label,
          prior_actions_json, allowed_resolutions_json, evidence_refs_json,
          secondary_reviewer_required, secondary_reviewer_user_id, opened_at, created_at,
          actor_id, actor_role
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, '[]', ?, '[]', ?, ?, ?, ?, ?, ?)`,
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, '[]', ?, '[]', ?, ?, ?, ?, ?, ?)`,
       [
         id,
         actor.tenantId,
@@ -663,6 +810,7 @@ export async function createException(
         dismissalId,
         visitId,
         laneId,
+        delegationId,
         familyLabel,
         allowed,
         secondaryRequired ? 1 : 0,
@@ -696,6 +844,7 @@ export async function createException(
         studentId,
         dismissalId,
         visitId,
+        delegationId,
         laneId,
         secondaryReviewerRequired: secondaryRequired,
         openedAt,
@@ -721,13 +870,20 @@ export async function resolveException(
     throw validation('expectedVersion is required (integer >= 1)');
   }
   const expectedVersion = body.expectedVersion;
-  if (typeof body.resolution !== 'string' || !SPEC_SET.has(body.resolution) || FORBIDDEN_RESOLUTIONS.has(body.resolution)) {
+  if (typeof body.resolution !== 'string' || FORBIDDEN_RESOLUTIONS.has(body.resolution) || !SPEC_SET.has(body.resolution)) {
     throw new ApiError(422, 'RESOLUTION_FORBIDDEN', 'resolution is not an allowed specs/07 value');
   }
   const resolution = body.resolution as SpecResolution;
   const reason = requireReason(body.reason);
   const evidenceRefs = parseStringArray(body.evidenceRefs, 'evidenceRefs');
   assertNoEvidenceRefs(evidenceRefs);
+  if (resolution === 'correct_misread_plate') {
+    throw new ApiError(
+      422,
+      'EVIDENCE_REQUIRED',
+      'correct_misread_plate requires approved evidence and no evidence registry exists',
+    );
+  }
 
   const existing = await loadCase(db, actor.schoolId, exceptionId);
   if (!existing) throw new ApiError(404, 'NOT_FOUND', 'Exception not found');
@@ -737,12 +893,16 @@ export async function resolveException(
   if (Number(existing.version) !== expectedVersion) {
     throw new ApiError(409, 'STALE_VERSION', `expectedVersion ${expectedVersion} does not match version ${existing.version}`);
   }
-  const reviewerRequired = flag(existing.secondary_reviewer_required);
-  const reviewerName = existing.reviewer_name == null ? null : String(existing.reviewer_name);
-  if (reviewerRequired && !reviewerName) {
-    throw new ApiError(409, 'SECONDARY_REVIEW', 'A named secondary reviewer is required before resolve');
+  const type = String(existing.exception_type) as ExceptionType;
+  const action = actionForType(type);
+  if (action.status === 'blocked' && action.resolution === resolution) {
+    throw new ApiError(
+      422,
+      'RESOLUTION_ACTION_BLOCKED',
+      action.blockReason ?? 'This resolution action is blocked',
+    );
   }
-  const allowed = specResolutionsOnly(jsonArray(existing.allowed_resolutions_json));
+  const allowed = resolutionsForType(type);
   if (!allowed.includes(resolution)) {
     throw new ApiError(422, 'RESOLUTION_NOT_ALLOWED', 'resolution is not in this case allowedResolutions');
   }
@@ -752,20 +912,26 @@ export async function resolveException(
   const auditId = randomUUID();
   const nextVersion = expectedVersion + 1;
   const sessionId = existing.session_id == null ? '' : String(existing.session_id);
+  const restrictionBefore = existing.restriction_detail == null ? null : String(existing.restriction_detail);
 
   await db.transaction(async () => {
+    await applyExecutableWorkflow(db, actor, existing, resolution, reason, exceptionId, expectedVersion);
     await db.run(
       `UPDATE exception_case
        SET state = 'resolved', version = ?, resolution = ?, resolved_at = ?
        WHERE id = ? AND school_id = ? AND version = ? AND state <> 'resolved'`,
       [nextVersion, resolution, resolvedAt, exceptionId, actor.schoolId, expectedVersion],
     );
-    const updated = await db.get<{ version: number; state: string }>(
-      `SELECT version, state FROM exception_case WHERE id = ? AND school_id = ?`,
+    const updated = await db.get<{ version: number; state: string; restriction_detail: string | null }>(
+      `SELECT version, state, restriction_detail FROM exception_case WHERE id = ? AND school_id = ?`,
       [exceptionId, actor.schoolId],
     );
     if (!updated || Number(updated.version) !== nextVersion || String(updated.state) !== 'resolved') {
       throw new ApiError(409, 'STALE_VERSION', 'Exception version changed before resolve');
+    }
+    const restrictionAfter = updated.restriction_detail == null ? null : String(updated.restriction_detail);
+    if (restrictionAfter !== restrictionBefore) {
+      throw new ApiError(500, 'INTERNAL', 'Resolve changed restriction_detail');
     }
     await db.run(
       `INSERT INTO audit_event
@@ -798,7 +964,7 @@ export async function resolveException(
         schoolId: actor.schoolId,
         tenantId: actor.tenantId,
         sessionId,
-        type: String(existing.exception_type),
+        type,
         resolution,
         reason,
         actorId: actor.actorId,
@@ -810,6 +976,10 @@ export async function resolveException(
         version: nextVersion,
         resolvedAt,
         grantsGuardianAuthority: false,
+        clearsCustodyRestriction: false,
+        confirmsPhysicalHandoff: false,
+        authorizesExit: false,
+        marksCollected: false,
         writesSignalState: false,
       },
     });
@@ -830,6 +1000,346 @@ export async function resolveException(
       outcome: 'success',
       beforeState: beforeStatus,
       afterState: 'resolved',
+    },
+  };
+}
+
+async function applyExecutableWorkflow(
+  db: DbClient,
+  actor: ActorContext,
+  existing: CaseRow,
+  resolution: SpecResolution,
+  reason: string,
+  exceptionId: string,
+  expectedVersion: number,
+): Promise<void> {
+  if (resolution === 'disassociate_false_observation') {
+    const visitId = existing.visit_id == null ? '' : String(existing.visit_id);
+    if (!visitId) {
+      throw new ApiError(422, 'WORKFLOW_TARGET_MISSING', 'mismatched_tag_plate needs the case visitId');
+    }
+    const visit = await db.get<{ version: number; session_id: string }>(
+      `SELECT version, session_id FROM vehicle_visit WHERE id = ? AND school_id = ? AND tenant_id = ?`,
+      [visitId, actor.schoolId, actor.tenantId],
+    );
+    if (!visit || String(visit.session_id) !== String(existing.session_id)) {
+      throw new ApiError(422, 'WORKFLOW_TARGET_MISSING', 'Case visit is not in this session');
+    }
+    await resolveVisit(
+      db,
+      actor,
+      visitId,
+      { expectedVersion: Number(visit.version), unknown: true },
+      `exception-disassociate:${exceptionId}:${expectedVersion}`,
+    );
+    return;
+  }
+  if (resolution === 'reject_invalid_delegation') {
+    const delegationId = existing.delegation_id == null ? '' : String(existing.delegation_id);
+    if (!delegationId) {
+      throw new ApiError(422, 'WORKFLOW_TARGET_MISSING', 'invalid_qr needs the case delegationId');
+    }
+    const before = await db.get<{ state: string; version: number }>(
+      `SELECT state, version FROM delegation WHERE id = ? AND school_id = ? AND tenant_id = ?`,
+      [delegationId, actor.schoolId, actor.tenantId],
+    );
+    if (!before) {
+      throw new ApiError(422, 'WORKFLOW_TARGET_MISSING', 'Case delegation is not in this school');
+    }
+    const handoffBefore = await handoffSnapshot(db, actor, existing);
+    const outcome = await revokeDelegation(
+      db,
+      actor,
+      delegationId,
+      { expectedVersion: Number(before.version), reason },
+      { schoolScope: true },
+    );
+    const handoffAfter = await handoffSnapshot(db, actor, existing);
+    if (handoffBefore !== handoffAfter) {
+      throw new ApiError(500, 'INTERNAL', 'Delegation revoke changed handoff status');
+    }
+    if (outcome.revocationStatus === 'already_committed') {
+      const after = await db.get<{ state: string }>(
+        `SELECT state FROM delegation WHERE id = ? AND school_id = ?`,
+        [delegationId, actor.schoolId],
+      );
+      if (!after || String(after.state) !== String(before.state)) {
+        throw new ApiError(500, 'INTERNAL', 'already_committed revoke changed the delegation');
+      }
+    }
+    return;
+  }
+  if (resolution === 'reschedule_pickup_method') {
+    const studentId = existing.student_id == null ? '' : String(existing.student_id);
+    if (!studentId) {
+      throw new ApiError(422, 'WORKFLOW_TARGET_MISSING', 'late_parent needs the case studentId');
+    }
+    const pending = await db.get<{ id: string; version: number }>(
+      `SELECT id, version FROM pickup_plan_change_request
+       WHERE school_id = ? AND tenant_id = ? AND student_id = ? AND disposition = 'pending_school_review'
+       ORDER BY created_at DESC, id DESC`,
+      [actor.schoolId, actor.tenantId, studentId],
+    );
+    if (!pending) {
+      throw new ApiError(
+        422,
+        'WORKFLOW_TARGET_MISSING',
+        'late_parent needs an existing pickup-plan change request pending school review. This route does not create one',
+      );
+    }
+    await decideChangeRequest(db, actor, String(pending.id), {
+      decision: 'approve',
+      reason,
+      expectedVersion: Number(pending.version),
+    });
+    return;
+  }
+  throw new ApiError(422, 'RESOLUTION_NOT_ALLOWED', 'resolution has no executable workflow');
+}
+
+async function handoffSnapshot(db: DbClient, actor: ActorContext, existing: CaseRow): Promise<string> {
+  const dismissalId = existing.dismissal_id == null ? '' : String(existing.dismissal_id);
+  if (!dismissalId) return '';
+  const row = await db.get<{ state: string }>(
+    `SELECT state FROM student_dismissal WHERE id = ? AND school_id = ? AND tenant_id = ?`,
+    [dismissalId, actor.schoolId, actor.tenantId],
+  );
+  return row ? String(row.state) : '';
+}
+
+function proposalDigest(resolution: string, evidenceRevision: string): string {
+  return createHash('sha256').update(`${resolution}\n${evidenceRevision}`).digest('hex');
+}
+
+async function eligibleReviewerIds(db: DbClient, actor: ActorContext): Promise<string[]> {
+  const rows = await db.all<{ user_id: string; roles_json: unknown }>(
+    `SELECT user_id, roles_json FROM membership
+     WHERE school_id = ? AND tenant_id = ? AND deactivated_at IS NULL`,
+    [actor.schoolId, actor.tenantId],
+  );
+  const ids: string[] = [];
+  for (const row of rows) {
+    const roles = parseRoles(row.roles_json);
+    if (roles.includes('exception_operator') || roles.includes('school_admin')) {
+      ids.push(String(row.user_id));
+    }
+  }
+  return ids;
+}
+
+export async function approveExceptionSecondary(
+  db: DbClient,
+  actor: ActorContext,
+  exceptionId: string,
+  raw: unknown,
+): Promise<{
+  approval: {
+    approvalId: string;
+    exceptionId: string;
+    exceptionType: 'custody_restriction' | 'staff_disagreement';
+    reviewerUserId: string;
+    reviewerRole: 'exception_operator' | 'school_admin';
+    proposerUserId: string;
+    proposedResolution: SpecResolution;
+    evidenceRevision: string;
+    proposalDigest: string;
+    approvedAt: string;
+    valid: true;
+    authorizesResolution: false;
+    c3Action: 'unsupported';
+    clearsHold: false;
+    breakGlass: false;
+  };
+  audit: ServerAuditDto;
+}> {
+  if (!actor.roles.includes('exception_operator') && !actor.roles.includes('school_admin')) {
+    throw new ApiError(403, 'ROLE_DENIED', 'Reviewer must hold exception_operator or school_admin');
+  }
+  const body = asObject(raw, 'secondary approval');
+  if ('breakGlass' in body || 'break_glass' in body) {
+    throw new ApiError(422, 'VALIDATION', 'break-glass is not accepted');
+  }
+  rejectUnknownKeys(body, SECONDARY_KEYS);
+  if (typeof body.expectedVersion !== 'number' || !Number.isInteger(body.expectedVersion) || body.expectedVersion < 1) {
+    throw validation('expectedVersion is required (integer >= 1)');
+  }
+  const expectedVersion = body.expectedVersion;
+  if (typeof body.proposedResolution !== 'string' || FORBIDDEN_RESOLUTIONS.has(body.proposedResolution)) {
+    throw new ApiError(422, 'RESOLUTION_FORBIDDEN', 'proposedResolution is not allowed');
+  }
+  if (!SPEC_SET.has(body.proposedResolution)) {
+    throw validation('proposedResolution is not a specs/07 resolution');
+  }
+  const proposedResolution = body.proposedResolution as SpecResolution;
+  if (typeof body.evidenceRevision !== 'string' || !body.evidenceRevision.trim()) {
+    throw validation('evidenceRevision is required');
+  }
+  const evidenceRevision = body.evidenceRevision.trim();
+  const evidenceIds = parseStringArray(body.evidenceIds, 'evidenceIds');
+  assertNoEvidenceRefs(evidenceIds);
+
+  const existing = await loadCase(db, actor.schoolId, exceptionId);
+  if (!existing) throw new ApiError(404, 'NOT_FOUND', 'Exception not found');
+  if (String(existing.state) === 'resolved') {
+    throw new ApiError(409, 'ALREADY_RESOLVED', 'Exception is already resolved');
+  }
+  if (Number(existing.version) !== expectedVersion) {
+    throw new ApiError(409, 'STALE_VERSION', `expectedVersion ${expectedVersion} does not match version ${existing.version}`);
+  }
+  const type = String(existing.exception_type);
+  if (type !== 'custody_restriction' && type !== 'staff_disagreement') {
+    throw new ApiError(409, 'SECONDARY_REVIEW_NOT_APPLICABLE', 'Secondary approval does not apply to this exception type');
+  }
+  const proposerUserId =
+    existing.owner_user_id != null
+      ? String(existing.owner_user_id)
+      : existing.actor_id != null
+        ? String(existing.actor_id)
+        : '';
+  const eligible = await eligibleReviewerIds(db, actor);
+  const others = eligible.filter((id) => id !== proposerUserId);
+  if (actor.actorId === proposerUserId) {
+    if (others.length === 0) {
+      throw new ApiError(409, 'NO_ELIGIBLE_REVIEWER', 'No other eligible reviewer currently holds exception_operator or school_admin');
+    }
+    throw new ApiError(403, 'SELF_APPROVAL_FORBIDDEN', 'The proposer cannot approve their own resolution');
+  }
+  if (!eligible.includes(actor.actorId)) {
+    throw new ApiError(403, 'ROLE_DENIED', 'Reviewer must currently hold exception_operator or school_admin');
+  }
+  const reviewerRole: 'exception_operator' | 'school_admin' = actor.roles.includes('exception_operator')
+    ? 'exception_operator'
+    : 'school_admin';
+  const digest = proposalDigest(proposedResolution, evidenceRevision);
+  const nextVersion = expectedVersion + 1;
+  const approvedAt = new Date().toISOString();
+  const auditId = randomUUID();
+  const approvalId = randomUUID();
+  const beforeStatus = String(existing.state);
+  const sessionId = existing.session_id == null ? '' : String(existing.session_id);
+  const restrictionBefore = existing.restriction_detail == null ? null : String(existing.restriction_detail);
+
+  await db.transaction(async () => {
+    await db.run(
+      `UPDATE exception_secondary_approval SET valid = 0
+       WHERE exception_id = ? AND school_id = ? AND proposal_digest <> ?`,
+      [exceptionId, actor.schoolId, digest],
+    );
+    await db.run(
+      `INSERT INTO exception_secondary_approval
+        (id, tenant_id, school_id, exception_id, reviewer_user_id, reviewer_role, proposer_user_id,
+         proposed_resolution, evidence_revision, proposal_digest, valid, approved_at, audit_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+      [
+        approvalId,
+        actor.tenantId,
+        actor.schoolId,
+        exceptionId,
+        actor.actorId,
+        reviewerRole,
+        proposerUserId,
+        proposedResolution,
+        evidenceRevision,
+        digest,
+        approvedAt,
+        auditId,
+      ],
+    );
+    await db.run(
+      `UPDATE exception_case SET version = ?
+       WHERE id = ? AND school_id = ? AND version = ? AND state <> 'resolved'`,
+      [nextVersion, exceptionId, actor.schoolId, expectedVersion],
+    );
+    const updated = await db.get<{ version: number; state: string; restriction_detail: string | null }>(
+      `SELECT version, state, restriction_detail FROM exception_case WHERE id = ? AND school_id = ?`,
+      [exceptionId, actor.schoolId],
+    );
+    if (!updated || Number(updated.version) !== nextVersion || String(updated.state) !== beforeStatus) {
+      throw new ApiError(409, 'STALE_VERSION', 'Exception version changed before secondary approval');
+    }
+    const restrictionAfter = updated.restriction_detail == null ? null : String(updated.restriction_detail);
+    if (restrictionAfter !== restrictionBefore) {
+      throw new ApiError(500, 'INTERNAL', 'Secondary approval changed restriction_detail');
+    }
+    await db.run(
+      `INSERT INTO audit_event
+        (id, tenant_id, school_id, actor_id, action, entity_type, entity_id, reason,
+         state_version, outcome, before_state, after_state, session_id, recorded_at)
+       VALUES (?, ?, ?, ?, 'exception_secondary_approval', 'exception_case', ?, ?, ?, 'success', ?, ?, ?, ?)`,
+      [
+        auditId,
+        actor.tenantId,
+        actor.schoolId,
+        actor.actorId,
+        exceptionId,
+        `${proposedResolution} ${evidenceRevision}`,
+        nextVersion,
+        beforeStatus,
+        beforeStatus,
+        sessionId || null,
+        approvedAt,
+      ],
+    );
+    await insertOutbox(db, {
+      eventId: randomUUID(),
+      tenantId: actor.tenantId,
+      schoolId: actor.schoolId,
+      sessionId,
+      aggregateId: exceptionId,
+      aggregateVersion: nextVersion,
+      eventType: 'exception.secondary_approved',
+      payload: {
+        exceptionId,
+        schoolId: actor.schoolId,
+        tenantId: actor.tenantId,
+        sessionId,
+        exceptionType: type,
+        approvalId,
+        proposedResolution,
+        evidenceRevision,
+        proposalDigest: digest,
+        reviewerUserId: actor.actorId,
+        reviewerRole,
+        proposerUserId,
+        authorizesResolution: false,
+        c3Action: 'unsupported',
+        breakGlass: false,
+        auditId,
+        approvedAt,
+        writesSignalState: false,
+      },
+    });
+  });
+
+  return {
+    approval: {
+      approvalId,
+      exceptionId,
+      exceptionType: type,
+      reviewerUserId: actor.actorId,
+      reviewerRole,
+      proposerUserId,
+      proposedResolution,
+      evidenceRevision,
+      proposalDigest: digest,
+      approvedAt,
+      valid: true,
+      authorizesResolution: false,
+      c3Action: 'unsupported',
+      clearsHold: false,
+      breakGlass: false,
+    },
+    audit: {
+      auditId,
+      actorId: actor.actorId,
+      occurredAt: approvedAt,
+      action: 'exception_secondary_approval',
+      entityType: 'exception_case',
+      entityId: exceptionId,
+      reason: proposedResolution,
+      outcome: 'success',
+      beforeState: beforeStatus,
+      afterState: beforeStatus,
     },
   };
 }

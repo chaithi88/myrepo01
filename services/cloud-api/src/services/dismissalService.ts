@@ -310,9 +310,28 @@ export async function holdDismissal(
   db: DbClient,
   actor: ActorContext,
   dismissalId: string,
-  body: { expectedVersion: number; reason?: string },
+  body: { expectedVersion: number; reason?: string; responsibleStaffId?: string },
   idempotencyKey: string,
 ) {
+  let auditReason = body.reason ?? null;
+  if (body.responsibleStaffId != null && String(body.responsibleStaffId).trim()) {
+    const staffId = String(body.responsibleStaffId).trim();
+    const staff = await db.get<{ id: string }>(
+      `SELECT u.id AS id FROM app_user u
+       JOIN membership m ON m.user_id = u.id
+       WHERE u.id = ? AND m.school_id = ? AND m.tenant_id = ? AND m.deactivated_at IS NULL`,
+      [staffId, actor.schoolId, actor.tenantId],
+    );
+    if (!staff) {
+      throw new ApiError(
+        403,
+        'CROSS_SCHOOL_DENIED',
+        'responsibleStaffId has no active membership for this school',
+      );
+    }
+    const base = auditReason?.trim() ? auditReason.trim() : 'hold';
+    auditReason = `${base} | staff=${staffId}`;
+  }
   const dto = await applyTransition(
     db,
     actor,
@@ -331,7 +350,7 @@ export async function holdDismissal(
       actor.schoolId,
       actor.actorId,
       dismissalId,
-      body.reason ?? null,
+      auditReason,
       dto.version,
     ],
   );

@@ -485,7 +485,25 @@ CREATE TABLE exception_case (
   resolved_at   TIMESTAMPTZ,
   opened_at     TIMESTAMPTZ,
   actor_id      TEXT,
-  actor_role    TEXT
+  actor_role    TEXT,
+  reviewer_approval_user_id UUID,
+  reviewer_approval_resolution TEXT,
+  reviewer_approval_evidence_revision TEXT,
+  reviewer_approval_version INTEGER,
+  reviewer_approved_at TIMESTAMPTZ
+);
+
+
+-- P2-042 immutable session closure report. Insert-only. Reopen does not update these rows.
+CREATE TABLE session_closure_report (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id     UUID NOT NULL REFERENCES tenant(id),
+  school_id     UUID NOT NULL REFERENCES school(id),
+  session_id    UUID NOT NULL REFERENCES dismissal_session(id),
+  closed_by     TEXT NOT NULL,
+  session_version INTEGER NOT NULL,
+  report_json   TEXT NOT NULL,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 CREATE TABLE audit_event (
