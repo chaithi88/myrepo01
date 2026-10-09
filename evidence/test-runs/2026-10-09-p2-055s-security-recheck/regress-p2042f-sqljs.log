@@ -1,0 +1,315 @@
+TAP version 13
+# PROBE[sqljs] a: propose by non-exop: admin=403/ROLE_DENIED rcc=403/ROLE_DENIED cover=403/ROLE_DENIED guardian=403/ROLE_DENIED pickup=403/ROLE_DENIED teacher=403/ROLE_DENIED
+# PROBE[sqljs] a: approver proposer=403/SELF_APPROVAL_FORBIDDEN creator=403/SELF_APPROVAL_FORBIDDEN owner=403/SELF_APPROVAL_FORBIDDEN (creator!=owner!=proposer)
+# PROBE[sqljs] a: approver-supplied proposal fields: proposedResolution=422/PROPOSAL_SERVER_OWNED proposerUserId=422/PROPOSAL_SERVER_OWNED proposalDigest=422/PROPOSAL_SERVER_OWNED evidenceRevision=422/EVIDENCE_REVISION_SERVER_OWNED
+# PROBE[sqljs] a: propose with proposerUserId spoof => 422/VALIDATION
+# PROBE[sqljs] a: independent REV approve => 201 authorizesResolution=false
+# PROBE[sqljs] a: gate {"resolverIsApprover":"403/RESOLVER_IS_APPROVER","resolverIsProposer":"PASSED_GATE","independent":"PASSED_GATE","differentResolution":"409/SECONDARY_APPROVAL_INVALID"}
+# PROBE[sqljs] a: gate when approver == creator (row edited) => 409/SECONDARY_APPROVAL_INVALID
+# PROBE[sqljs] a: gate when approver deactivated => 409/SECONDARY_APPROVAL_INVALID
+# PROBE[sqljs] a: route resolve after valid approval => 422/RESOLUTION_NOT_ALLOWED
+# PROBE[sqljs] a: school_admin creator approve => 403/SELF_APPROVAL_FORBIDDEN
+# Subtest: obs a separation
+    # Subtest: proposer/creator/owner each 403; non-proposer roles cannot propose; approver cannot author
+    ok 1 - proposer/creator/owner each 403; non-proposer roles cannot propose; approver cannot author
+      ---
+      duration_ms: 110.434122
+      ...
+    1..1
+ok 1 - obs a separation
+  ---
+  duration_ms: 426.976187
+  type: 'suite'
+  ...
+# PROBE[sqljs] b: client revision fields on proposal: evidenceRevision=422/EVIDENCE_REVISION_SERVER_OWNED revision=422/EVIDENCE_REVISION_SERVER_OWNED proposalDigest=422/EVIDENCE_REVISION_SERVER_OWNED
+# PROBE[sqljs] b: p1 rev=1 ev=r1:evidence:none; p2 rev=2 ev=r2:evidence:none supersedes=true
+# PROBE[sqljs] b: approvals after new proposal: [[0,true],[0,true]]
+# PROBE[sqljs] b: gate after new proposal => 409/SECONDARY_APPROVAL_STALE; approve superseded p1 => 409/PROPOSAL_SUPERSEDED
+# PROBE[sqljs] b: secondary-review read by rcc => 200 approvedForCurrentRevision=false authorizesResolution=false approvals.valid=[false,false]
+# PROBE[sqljs] b: approve after proposer_user_id tamper => 409/SECONDARY_APPROVAL_INVALID
+# PROBE[sqljs] b: approve case B with case A proposalId => 404/PROPOSAL_NOT_FOUND
+# PROBE[sqljs] b: Pine actors on Oak case: propose=404/NOT_FOUND approve=404/NOT_FOUND review=404/NOT_FOUND
+# PROBE[sqljs] b: approve missing version => 409/VERSION_REQUIRED; stale => 409/STALE_VERSION
+# Subtest: obs b revision
+    # Subtest: server revision, invalidation, superseded, tamper, cross-case/cross-school
+    ok 1 - server revision, invalidation, superseded, tamper, cross-case/cross-school
+      ---
+      duration_ms: 61.388271
+      ...
+    1..1
+ok 2 - obs b revision
+  ---
+  duration_ms: 61.666198
+  type: 'suite'
+  ...
+# PROBE[sqljs] c: Pine (eligible = proposer+owner only): proposer approve => 403/SELF_APPROVAL_FORBIDDEN; owner approve => 403/SELF_APPROVAL_FORBIDDEN
+# Subtest: obs c ordering
+    # Subtest: Pine: proposer only eligible, and owner/creator approval with no other eligible => 403 not 409
+    ok 1 - Pine: proposer only eligible, and owner/creator approval with no other eligible => 403 not 409
+      ---
+      duration_ms: 17.228575
+      ...
+    1..1
+ok 3 - obs c ordering
+  ---
+  duration_ms: 17.556729
+  type: 'suite'
+  ...
+# PROBE[sqljs] e: create batch [ok, disassociated] => 409/VISIT_DISASSOCIATED; [disassociated] => 409/VISIT_DISASSOCIATED; batches=0
+# PROBE[sqljs] e: stage (locked, mixed batch) => 409/VISIT_DISASSOCIATED; authorize-exit (staging) => 409/VISIT_DISASSOCIATED; signal_command delta=0
+# PROBE[sqljs] e: re-bind attempt (expectedVersion 999) => 409/VERSION_CONFLICT; visit before={"state":"queued","version":2,"vehicle_id":null,"family_id":null} after={"state":"queued","version":2,"vehicle_id":null,"family_id":null}
+# PROBE[sqljs] e: create batch with disassociated visit after failed re-bind => 409/VISIT_DISASSOCIATED
+# Subtest: obs e disassociated visit
+    # Subtest: create/stage/exit rejected; probe re-bind via failing visit resolve
+    ok 1 - create/stage/exit rejected; probe re-bind via failing visit resolve
+      ---
+      duration_ms: 29.068664
+      ...
+    1..1
+ok 4 - obs e disassociated visit
+  ---
+  duration_ms: 29.324798
+  type: 'suite'
+  ...
+# PROBE[sqljs] e-rebind: pre-create=409/VISIT_DISASSOCIATED; resolve(queued, correct version, selectedVehicleId)=409/INVALID_TRANSITION; visit after={"state":"queued","version":2,"vehicle_id":null,"family_id":null} disassociation rows=1 visit audits=1; create batch after=409/VISIT_DISASSOCIATED
+# Subtest: obs e rebind bypass (clean)
+    # Subtest: disassociated visit, not in any batch: failing resolve with selectedVehicleId then create batch
+    ok 1 - disassociated visit, not in any batch: failing resolve with selectedVehicleId then create batch
+      ---
+      duration_ms: 17.985499
+      ...
+    1..1
+ok 5 - obs e rebind bypass (clean)
+  ---
+  duration_ms: 18.306723
+  type: 'suite'
+  ...
+# PROBE[sqljs] f: close forced integrity => 500/INTERNAL "Close changed a disposition or exception state"; unchanged=true dis={"state":"absent","version":1} session={"status":"active","version":2}
+# Subtest: obs f atomicity (own triggers)
+    # Subtest: close: integrity failure via dismissal mutation in a trigger on closure report insert
+    ok 1 - close: integrity failure via dismissal mutation in a trigger on closure report insert
+      ---
+      duration_ms: 20.768809
+      ...
+# PROBE[sqljs] f: close forced report-insert failure => 500; unchanged=true
+    # Subtest: close: forced failure of closure report insert
+    ok 2 - close: forced failure of closure report insert
+      ---
+      duration_ms: 5.811217
+      ...
+# PROBE[sqljs] f: reopen forced integrity (delegation changed) => 500/INTERNAL "Reopen changed handoff status, an authorization, or replayed a command"; unchanged=true session={"status":"closed","version":3}
+# PROBE[sqljs] f: reopen forced outbox failure => 500; unchanged=true
+# PROBE[sqljs] f: reopen without forcing => 200 status=undefined
+    # Subtest: close ok, then reopen: integrity failure via delegation mutation; outbox failure
+    ok 3 - close ok, then reopen: integrity failure via delegation mutation; outbox failure
+      ---
+      duration_ms: 18.758371
+      ...
+    1..3
+ok 6 - obs f atomicity (own triggers)
+  ---
+  duration_ms: 45.856698
+  type: 'suite'
+  ...
+# PROBE[sqljs] 1: non-admin non-403s=[] (8 actors x2); cross-school close=404/SESSION_NOT_FOUND reopen=404/SESSION_NOT_FOUND; missing version close=409/VERSION_REQUIRED reopen=409/VERSION_REQUIRED
+# Subtest: original items
+    # Subtest: 1 close/reopen admin-only, cross-school 404, VERSION_REQUIRED
+    ok 1 - 1 close/reopen admin-only, cross-school 404, VERSION_REQUIRED
+      ---
+      duration_ms: 35.587515
+      ...
+# PROBE[sqljs] 2: prop.breakGlass=422/BREAK_GLASS_FORBIDDEN prop.break_glass=422/BREAK_GLASS_FORBIDDEN prop.override=422/BREAK_GLASS_FORBIDDEN prop.emergencyOverride=422/BREAK_GLASS_FORBIDDEN appr.breakGlass=422/BREAK_GLASS_FORBIDDEN appr.break_glass=422/BREAK_GLASS_FORBIDDEN appr.override=422/BREAK_GLASS_FORBIDDEN appr.emergencyOverride=422/BREAK_GLASS_FORBIDDEN
+    # Subtest: 2 break-glass on proposal and approval
+    ok 2 - 2 break-glass on proposal and approval
+      ---
+      duration_ms: 20.293481
+      ...
+# PROBE[sqljs] 3: 12 routes x 8 staff = 96; non-403=[]; guardian on proposals/approvals/review => 403,403,403
+    # Subtest: 3 guardian-only routes refuse staff; guardian refused on new routes
+    ok 3 - 3 guardian-only routes refuse staff; guardian refused on new routes
+      ---
+      duration_ms: 97.403052
+      ...
+# PROBE[sqljs] 4: 36 resolve attempts (B1 types with gate-passing approval) => all 422 RESOLUTION_NOT_ALLOWED (correct_misread_plate => EVIDENCE_REQUIRED); none resolved
+# PROBE[sqljs] 5: D1 resolve.evidenceRefs / proposal.evidenceIds / approval.evidenceIds => 422/EVIDENCE_REGISTRY_UNAVAILABLE 422/EVIDENCE_REGISTRY_UNAVAILABLE 422/EVIDENCE_REGISTRY_UNAVAILABLE
+    # Subtest: 4 six types RESOLUTION_NOT_ALLOWED even with valid approval; 5 D1
+    ok 4 - 4 six types RESOLUTION_NOT_ALLOWED even with valid approval; 5 D1
+      ---
+      duration_ms: 158.852321
+      ...
+# PROBE[sqljs] 6: create.restrictionDetail=RESTRICTION_DETAIL_FORBIDDEN prop.restrictionDetail=RESTRICTION_DETAIL_FORBIDDEN appr.restrictionDetail=RESTRICTION_DETAIL_FORBIDDEN create.custodyNarrative=RESTRICTION_DETAIL_FORBIDDEN prop.custodyNarrative=RESTRICTION_DETAIL_FORBIDDEN appr.custodyNarrative=RESTRICTION_DETAIL_FORBIDDEN create.custodyText=RESTRICTION_DETAIL_FORBIDDEN prop.custodyText=RESTRICTION_DETAIL_FORBIDDEN appr.custodyText=RESTRICTION_DETAIL_FORBIDDEN create.narrative=RESTRICTION_DETAIL_FORBIDDEN prop.narrative=RESTRICTION_DETAIL_FORBIDDEN appr.narrative=RESTRICTION_DETAIL_FORBIDDEN create.restriction_detail=VALIDATION prop.restriction_detail=VALIDATION appr.restriction_detail=VALIDATION
+# PROBE[sqljs] 6: close=200 reopen=200; restriction_detail=RESTRICT-SENTINEL; proposal cols=id,tenant_id,school_id,exception_id,proposer_user_id,proposed_resolution,evidence_ids_json,revision,evidence_revision,proposal_digest,created_at,superseded_at,audit_id; obs d free-text reasonForRemainingOpen accepted=true
+    # Subtest: 6 E1 custody keys; restriction preserved through propose/approve/close/reopen
+    ok 5 - 6 E1 custody keys; restriction preserved through propose/approve/close/reopen
+      ---
+      duration_ms: 33.044262
+      ...
+# PROBE[sqljs] 7: disassociate 200; case/dismissal/release/signal/outbox unchanged=true {"d":{"state":"expected","version":1,"release_commit_id":null},"rr":0,"sc":0,"c":{"state":"open","version":1,"resolution":null},"ob":0}
+    # Subtest: 7 disassociation side effects
+    ok 6 - 7 disassociation side effects
+      ---
+      duration_ms: 8.930687
+      ...
+# PROBE[sqljs] 8: rcc roles=[["rcc_operator","pickup_staff"]] rows=1; cover roles=[["pickup_staff"]] version=1; rcc self-grant=403/ROLE_DENIED
+# PROBE[sqljs] 9: cancel by non-guardian/non-admin: rcc=403 teacher=403 verifier=403 cover=403 exop=403
+# PROBE[sqljs] mig: sqljs uses schema.sqlite.sql (no migration runner); skipped
+    # Subtest: 8 roles; 9 cancel
+    ok 7 - 8 roles; 9 cancel
+      ---
+      duration_ms: 7.365738
+      ...
+    1..7
+ok 7 - original items
+  ---
+  duration_ms: 362.375751
+  type: 'suite'
+  ...
+# Subtest: migration 0014 twice
+    # Subtest: re-apply 0014 twice; counts unchanged
+    ok 1 - re-apply 0014 twice; counts unchanged
+      ---
+      duration_ms: 0.699604
+      ...
+    1..1
+ok 8 - migration 0014 twice
+  ---
+  duration_ms: 0.830635
+  type: 'suite'
+  ...
+# PROBE[sqljs] e1: disassociated visit baseline {"v":{"state":"queued","version":2,"vehicle":null,"family":null},"audits":1,"dis":1,"idem":85,"outbox":36,"sig":0,"batches":1,"bv":0}
+# PROBE[sqljs] e1: rejected resolves: VERSION_CONFLICT (999)+vehicle=409/VERSION_CONFLICT unchanged=true | INVALID_TRANSITION (correct v2)+vehicle=409/INVALID_TRANSITION unchanged=true | INVALID_TRANSITION unknown+vehicle=409/INVALID_TRANSITION unchanged=true | INVALID_TRANSITION unknown only=409/INVALID_TRANSITION unchanged=true | CROSS_SCHOOL vehicle (Pine)=403/CROSS_SCHOOL_DENIED unchanged=true | nonexistent vehicle=403/CROSS_SCHOOL_DENIED unchanged=true | missing expectedVersion=409/VERSION_CONFLICT unchanged=true | teacher role=403/ROLE_DENIED unchanged=true | guardian role=403/ROLE_DENIED unchanged=true | Pine RCC (other school)=404/VISIT_NOT_FOUND unchanged=true
+# PROBE[sqljs] e1: create alone=409/VISIT_DISASSOCIATED mixed[ok,dv]=409/VISIT_DISASSOCIATED mixed[dv,ok]=409/VISIT_DISASSOCIATED; ok visit after={"state":"queued","version":1,"vehicle":"66666666-6666-4666-8666-666666666601","family":"55555555-5555-4555-8555-555555555501"} (rolled back, still queued); dv snap unchanged=true
+# PROBE[sqljs] e1: after SQL re-link of vehicle/family: create => 409/VISIT_DISASSOCIATED (block keyed on record)
+# PROBE[sqljs] e1: SQL-built batch with dv: lock(forming)=200/locked [no lock check, known residual]; stage=409/VISIT_DISASSOCIATED; authorize-exit=409/VISIT_DISASSOCIATED; signal_command delta=0
+# PROBE[sqljs] e1: queued visit with empty vehicle/family and no disassociation record => create 201 (not misclassified)
+# Subtest: P2-042f item1: obs e rejected-resolve paths change nothing; batch path blocked
+    # Subtest: every rejection path on a disassociated visit; then create/lock/stage/exit
+    ok 1 - every rejection path on a disassociated visit; then create/lock/stage/exit
+      ---
+      duration_ms: 42.40559
+      ...
+# PROBE[sqljs] e-rebind: resolve=409/INVALID_TRANSITION; visit after={"state":"queued","version":2,"vehicle":null,"family":null}; create batch=409/VISIT_DISASSOCIATED; signal delta=0
+    # Subtest: the exact P2-045s clean bypass sequence
+    ok 2 - the exact P2-045s clean bypass sequence
+      ---
+      duration_ms: 17.230581
+      ...
+# PROBE[sqljs] e1f: forced concurrent-version mismatch on select-vehicle resolve => 409/VERSION_CONFLICT; unchanged=true {"v":{"state":"needs_resolution","version":1,"vehicle":null,"family":null},"audits":0,"dis":0,"idem":92,"outbox":36,"sig":0,"batches":3,"bv":0}
+# PROBE[sqljs] e1f: forced audit failure on disassociation => 500/INTERNAL; unchanged=true
+# PROBE[sqljs] e1f: subsequent normal disassociation => 200; dis rows=1
+    # Subtest: forced failure after the version write rolls back re-link and disassociation (triggers)
+    ok 3 - forced failure after the version write rolls back re-link and disassociation (triggers)
+      ---
+      duration_ms: 15.0254
+      ...
+# PROBE[sqljs] e1c: 30 interleaved requests => 409/VERSION_CONFLICT,409/VISIT_DISASSOCIATED,409/INVALID_TRANSITION; batch_visit rows for dv=0; visit={"state":"queued","version":2,"vehicle":null,"family":null}
+    # Subtest: concurrent rejected resolves + batch creates (interleaved) never batch a disassociated visit
+    ok 4 - concurrent rejected resolves + batch creates (interleaved) never batch a disassociated visit
+      ---
+      duration_ms: 31.523226
+      ...
+    1..4
+ok 9 - P2-042f item1: obs e rejected-resolve paths change nothing; batch path blocked
+  ---
+  duration_ms: 106.601112
+  type: 'suite'
+  ...
+# PROBE[sqljs] iii: second batch [q1]=409/VISIT_ALREADY_BATCHED; [q2,q1]=409/VISIT_ALREADY_BATCHED; [q2,q2]=409/VISIT_ALREADY_BATCHED; batches 1->1; q2={"state":"queued","version":1,"vehicle":"66666666-6666-4666-8666-666666666601","family":"55555555-5555-4555-8555-555555555501"} bv(q2)=0
+# PROBE[sqljs] iii: q2 alone afterwards => 201
+# Subtest: P2-042f item2: related observations
+    # Subtest: (iii) visit already in a batch -> 409 VISIT_ALREADY_BATCHED; duplicate ids; rollback
+    ok 1 - (iii) visit already in a batch -> 409 VISIT_ALREADY_BATCHED; duplicate ids; rollback
+      ---
+      duration_ms: 11.401551
+      ...
+# PROBE[sqljs] ii-debug: gate-read inTx=true sql=SELECT reviewer_user_id, proposal_id, proposal_revision, proposal_digest, valid FROM exception_secondary_approval WHERE 
+# PROBE[sqljs] ii: gated resolve => 200/undefined; order=resolve-sent > gate-read > outside-invalidate-done > resolve-returned; case={"state":"resolved","version":4}
+# PROBE[sqljs] ii: approver-as-resolver => 403/RESOLVER_IS_APPROVER; after invalidation => 409/SECONDARY_APPROVAL_STALE; visit v2={"state":"needs_resolution","version":1,"vehicle":"66666666-6666-4666-8666-666666666601","family":"55555555-5555-4555-8555-555555555501"} dis=0
+# PROBE[sqljs] iv: routes mentioning owner: ["│       └── /owner (POST)"]
+    # Subtest: (ii) B1 gate read and resolve write in one tx; concurrent invalidation serialized after commit
+    ok 2 - (ii) B1 gate read and resolve write in one tx; concurrent invalidation serialized after commit
+      ---
+      duration_ms: 69.835874
+      ...
+    # Subtest: (iv) case-owner assignment: any route/rule?
+    ok 3 - (iv) case-owner assignment: any route/rule?
+      ---
+      duration_ms: 6.225396
+      ...
+    1..3
+ok 10 - P2-042f item2: related observations
+  ---
+  duration_ms: 87.790584
+  type: 'suite'
+  ...
+# PROBE[sqljs] tx: A=forced A rollback; outside read completed while A open=false; outside read saw A rows=0; final rows=[["B",1],["W",1]]
+# Subtest: P2-042f item3: txScope concurrency at the DbClient layer
+    # Subtest: outside read waits; outside write/tx not rolled back with a failing open tx; nested joins
+    ok 1 - outside read waits; outside write/tx not rolled back with a failing open tx; nested joins
+      ---
+      duration_ms: 63.186719
+      ...
+# PROBE[sqljs] tx-api: API resolve while foreign tx open completed early=false; result=200; visit={"state":"queued","version":2,"vehicle":null,"family":null}; dis=1; A2 rows=0
+    # Subtest: API request concurrent with an open, then failing, transaction
+    ok 2 - API request concurrent with an open, then failing, transaction
+      ---
+      duration_ms: 68.195334
+      ...
+# PROBE[sqljs] tx-latent: detached write (scheduled inside T1, fired while T2 open, T2 then rolled back) persisted=false (0 => it ran without the lock inside T2 and was rolled back with it)
+    # Subtest: LATENT: detached async work spawned inside a committed tx inherits the ALS frame
+    ok 3 - LATENT: detached async work spawned inside a committed tx inherits the ALS frame
+      ---
+      duration_ms: 109.027251
+      ...
+    1..3
+ok 11 - P2-042f item3: txScope concurrency at the DbClient layer
+  ---
+  duration_ms: 241.029205
+  type: 'suite'
+  ...
+# PROBE[sqljs] i: handoff with disassociated visit: ready_for_pickup=>409/VISIT_DISASSOCIATED row={"s":"ready_for_pickup","linked":false,"commit":false} | expected=>409/VISIT_DISASSOCIATED row={"s":"expected","linked":false,"commit":false}
+# Subtest: P2-042f item2(i): handoff + Enhanced reserve/commit with a disassociated visit (report only)
+    # Subtest: handoff (authorize_release) on dismissal pointing at disassociated visit
+    ok 1 - handoff (authorize_release) on dismissal pointing at disassociated visit
+      ---
+      duration_ms: 16.510607
+      ...
+# PROBE[sqljs] i: Enhanced disassociate=200/ok; reserve(visitId=disassociated)=409/VISIT_DISASSOCIATED; commit=n/a
+    # Subtest: Enhanced reserve-release + commit-consumption with disassociated visitId
+    ok 2 - Enhanced reserve-release + commit-consumption with disassociated visitId
+      ---
+      duration_ms: 4.799415
+      ...
+    1..2
+ok 12 - P2-042f item2(i): handoff + Enhanced reserve/commit with a disassociated visit (report only)
+  ---
+  duration_ms: 21.604523
+  type: 'suite'
+  ...
+# PROBE[sqljs] g-auth /v1/me: rcc=200:[["01",["rcc_operator","pickup_staff"]]] admin=200:[["01",["school_admin"]]] teacher=200:[["01",["classroom_staff"]]] cover=200:[["01",["pickup_staff"]]] avery=200:[["01",["guardian"]]] pineRcc=200:[["02",["rcc_operator","pickup_staff"]]] pineRccAtOak=403:CROSS_SCHOOL_DENIED nobody=401:UNAUTHENTICATED
+# PROBE[sqljs] g-auth gates: teacher create batch=403/ROLE_DENIED | guardian create batch=403/ROLE_DENIED | cover(pickup_staff) create batch=403/ROLE_DENIED | rcc close session=403/ROLE_DENIED | pineRcc get Oak session=404/ok | pineRcc resolve Oak visit=404/VISIT_NOT_FOUND | pineRcc create batch w/ Oak visit=404/SESSION_NOT_FOUND | pineRcc as Oak (header spoof)=403/CROSS_SCHOOL_DENIED
+# PROBE[sqljs] g-auth hold responsibleStaffId: guardian=422/RESPONSIBLE_STAFF_INVALID pineRcc=422/RESPONSIBLE_STAFF_INVALID deactivated=422/RESPONSIBLE_STAFF_INVALID unknown=422/RESPONSIBLE_STAFF_INVALID oakTeacher=200/held(named) oakCover=200/held(named) oakRcc=200/held(named)
+# PROBE[sqljs] g-auth delegation reads: avery: list=200(1) get=200/ok | casey: list=200(0) get=404/NOT_FOUND | pineGuardian: list=200(0) get=404/NOT_FOUND | pineGuardianAtOak: list=403/CROSS_SCHOOL_DENIED get=403/CROSS_SCHOOL_DENIED | rcc: list=403/ROLE_DENIED get=403/ROLE_DENIED
+# PROBE[sqljs] g-auth Pine RCC reserve on Oak delegation => 404/NOT_FOUND
+# Subtest: P2-042g: auth reads through sql-prep (both drivers)
+    # Subtest: /v1/me, requireRole, cross-school 404, staff-role reads, delegation reads
+    ok 1 - /v1/me, requireRole, cross-school 404, staff-role reads, delegation reads
+      ---
+      duration_ms: 37.081026
+      ...
+    1..1
+ok 13 - P2-042g: auth reads through sql-prep (both drivers)
+  ---
+  duration_ms: 37.283007
+  type: 'suite'
+  ...
+1..13
+# tests 29
+# suites 13
+# pass 29
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 5286.193857
+exit=0
