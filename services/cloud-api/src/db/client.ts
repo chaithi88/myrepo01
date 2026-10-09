@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import initSqlJs, { type Database, type SqlValue } from 'sql.js';
 import type { DbClient, DbDriver, DbParam, DbRow } from './types.js';
 import { applySqliteAdditiveColumns } from './sqlite-additive-columns.js';
+import { TxScope } from './txScope.js';
 
 export type { DbClient, DbDriver, DbParam, DbRow } from './types.js';
 
@@ -13,7 +14,8 @@ const DEFAULT_SCHEMA = path.join(REPO_ROOT, 'database/sqlite/schema.sqlite.sql')
 
 export class SqliteDb implements DbClient {
   readonly driver: DbDriver = 'sqljs';
-  private inTx = false;
+  /** P2-042f: per-call-chain transaction scope + connection lock (single sql.js connection). */
+  private readonly scope = new TxScope();
 
   private constructor(
     private db: Database,
@@ -70,65 +72,84 @@ export class SqliteDb implements DbClient {
     fs.writeFileSync(this.filePath, Buffer.from(data));
   }
 
+  /** Statements outside the current call chain's transaction wait for any open transaction. */
+  private guarded<T>(fn: () => T): Promise<T> {
+    if (this.scope.inTx()) return Promise.resolve(fn());
+    return this.scope.exclusive(async () => fn());
+  }
+
   async exec(sql: string): Promise<void> {
-    this.db.exec(sql);
-    if (!this.inTx) this.persist();
+    await this.guarded(() => {
+      this.db.exec(sql);
+      if (!this.scope.inTx()) this.persist();
+    });
   }
 
   async run(sql: string, params: DbParam[] = []): Promise<void> {
-    this.db.run(sql, params as SqlValue[]);
-    if (!this.inTx) this.persist();
+    await this.guarded(() => {
+      this.db.run(sql, params as SqlValue[]);
+      if (!this.scope.inTx()) this.persist();
+    });
   }
 
   async get<T extends object = DbRow>(sql: string, params: DbParam[] = []): Promise<T | undefined> {
-    const stmt = this.db.prepare(sql);
-    stmt.bind(params as SqlValue[]);
-    if (!stmt.step()) {
+    return this.guarded(() => {
+      const stmt = this.db.prepare(sql);
+      stmt.bind(params as SqlValue[]);
+      if (!stmt.step()) {
+        stmt.free();
+        return undefined;
+      }
+      const row = stmt.getAsObject() as T;
       stmt.free();
-      return undefined;
-    }
-    const row = stmt.getAsObject() as T;
-    stmt.free();
-    return row;
+      return row;
+    });
   }
 
   async all<T extends object = DbRow>(sql: string, params: DbParam[] = []): Promise<T[]> {
-    const stmt = this.db.prepare(sql);
-    stmt.bind(params as SqlValue[]);
-    const rows: T[] = [];
-    while (stmt.step()) {
-      rows.push(stmt.getAsObject() as T);
-    }
-    stmt.free();
-    return rows;
+    return this.guarded(() => {
+      const stmt = this.db.prepare(sql);
+      stmt.bind(params as SqlValue[]);
+      const rows: T[] = [];
+      while (stmt.step()) {
+        rows.push(stmt.getAsObject() as T);
+      }
+      stmt.free();
+      return rows;
+    });
   }
 
   async transaction<T>(fn: () => Promise<T>): Promise<T> {
-    if (this.inTx) {
+    // Nested call from inside this call chain's transaction: join it.
+    if (this.scope.inTx()) {
       return fn();
     }
-    this.inTx = true;
-    this.db.run('BEGIN');
-    try {
-      const result = await fn();
-      this.db.run('COMMIT');
-      this.inTx = false;
-      this.persist();
-      return result;
-    } catch (err) {
-      try {
-        this.db.run('ROLLBACK');
-      } catch {
-        /* ignore */
-      }
-      this.inTx = false;
-      throw err;
-    }
+    // Otherwise take the connection for the whole transaction; other call chains wait.
+    return this.scope.exclusive(() =>
+      this.scope.within({ conn: null }, async () => {
+        this.db.run('BEGIN');
+        try {
+          const result = await fn();
+          this.db.run('COMMIT');
+          this.persist();
+          return result;
+        } catch (err) {
+          try {
+            this.db.run('ROLLBACK');
+          } catch {
+            /* ignore */
+          }
+          throw err;
+        }
+      }),
+    );
   }
 
   async close(): Promise<void> {
-    this.persist();
-    this.db.close();
+    await this.guarded(() => {
+      this.persist();
+      this.db.close();
+    });
   }
 }
 

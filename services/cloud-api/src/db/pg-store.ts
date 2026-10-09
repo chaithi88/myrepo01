@@ -13,14 +13,19 @@ import {
   qmarkToPgParams,
   rewriteSqliteSqlForPg,
 } from './sql-prep.js';
+import { TxScope } from './txScope.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const COMPAT_SQL = path.join(__dirname, 'pg-compat.sql');
 
 export class PgStore implements DbClient {
   readonly driver: DbDriver = 'pg';
-  private inTx = false;
-  private client: pg.PoolClient | null = null;
+  /**
+   * P2-042f: the open transaction's PoolClient is bound to the call chain that opened it
+   * (AsyncLocalStorage), not to the store. Other requests keep using the pool (their own
+   * connections, Postgres isolation) instead of running on, or joining, that client.
+   */
+  private readonly scope = new TxScope<pg.PoolClient>();
 
   private constructor(private pool: pg.Pool) {}
 
@@ -54,7 +59,7 @@ export class PgStore implements DbClient {
   }
 
   private async runner(): Promise<pg.Pool | pg.PoolClient> {
-    return this.client ?? this.pool;
+    return this.scope.frame()?.conn ?? this.pool;
   }
 
   async exec(sql: string): Promise<void> {
@@ -83,30 +88,29 @@ export class PgStore implements DbClient {
   }
 
   async transaction<T>(fn: () => Promise<T>): Promise<T> {
-    if (this.inTx && this.client) {
+    // Nested call from inside this call chain's transaction: join it.
+    if (this.scope.inTx()) {
       return fn();
     }
     const client = await this.pool.connect();
-    this.client = client;
-    this.inTx = true;
     try {
-      await client.query('BEGIN');
-      const result = await fn();
-      await client.query('COMMIT');
-      this.inTx = false;
-      this.client = null;
+      return await this.scope.within({ conn: client }, async () => {
+        await client.query('BEGIN');
+        try {
+          const result = await fn();
+          await client.query('COMMIT');
+          return result;
+        } catch (err) {
+          try {
+            await client.query('ROLLBACK');
+          } catch {
+            /* ignore */
+          }
+          throw err;
+        }
+      });
+    } finally {
       client.release();
-      return result;
-    } catch (err) {
-      try {
-        await client.query('ROLLBACK');
-      } catch {
-        /* ignore */
-      }
-      this.inTx = false;
-      this.client = null;
-      client.release();
-      throw err;
     }
   }
 

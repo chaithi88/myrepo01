@@ -65,29 +65,31 @@ function buildCtx(
 }
 
 /**
- * P2-042d (obs e): a visit whose false observation was disassociated (visit_disassociation row)
- * and that now has no vehicle or no family is not batchable and cannot be released by the
- * batching/release path. This only narrows eligibility; it does not move the visit to another
- * state or cancel it (that would be a policy choice).
+ * P2-042d (obs e), P2-042f item 2: a visit with a recorded disassociation (a visit_disassociation
+ * row for that visit in this school) is not batchable and cannot be staged or exit-authorized by the
+ * batching path. The block is keyed on the disassociation record itself, not on empty
+ * vehicle/family fields, so repopulating those fields does not lift it, and a visit that simply has
+ * no vehicle yet (no disassociation record) is not misclassified. There is no route that ends a
+ * disassociation, so every recorded disassociation is active. This only narrows eligibility; it
+ * does not move the visit to another state or cancel it. Handoff and Enhanced reserve/commit are
+ * deliberately untouched (pending a product decision).
  */
-async function unboundDisassociatedVisitIds(db: DbClient, schoolId: string, visitIds: string[]): Promise<string[]> {
+async function disassociatedVisitIds(db: DbClient, schoolId: string, visitIds: string[]): Promise<string[]> {
   const out: string[] = [];
   for (const visitId of visitIds) {
-    const row = await db.get<{ id: string }>(
-      `SELECT vv.id AS id FROM vehicle_visit vv
-       WHERE vv.id = ? AND vv.school_id = ?
-         AND (vv.vehicle_id IS NULL OR vv.family_id IS NULL)
-         AND EXISTS (SELECT 1 FROM visit_disassociation d WHERE d.visit_id = vv.id AND d.school_id = vv.school_id)`,
+    const row = await db.get<{ visit_id: string }>(
+      `SELECT d.visit_id AS visit_id FROM visit_disassociation d
+       WHERE d.visit_id = ? AND d.school_id = ?`,
       [visitId, schoolId],
     );
-    if (row) out.push(String(row.id));
+    if (row) out.push(String(row.visit_id));
   }
   return out;
 }
 
 async function assertBatchHasNoDisassociatedVisit(db: DbClient, actor: ActorContext, batchId: string): Promise<void> {
   const rows = await db.all<{ visit_id: string }>(`SELECT visit_id FROM batch_visit WHERE batch_id = ?`, [batchId]);
-  const blocked = await unboundDisassociatedVisitIds(
+  const blocked = await disassociatedVisitIds(
     db,
     actor.schoolId,
     rows.map((r) => String(r.visit_id)),
@@ -96,7 +98,7 @@ async function assertBatchHasNoDisassociatedVisit(db: DbClient, actor: ActorCont
     throw new ApiError(
       409,
       'VISIT_DISASSOCIATED',
-      `Visit ${blocked[0]} was disassociated and has no vehicle or family; it cannot be batched or released`,
+      `Visit ${blocked[0]} has a recorded disassociation; it cannot be batched or released`,
     );
   }
 }
@@ -136,12 +138,21 @@ export async function createBatch(
       if (String(visit.session_id) !== body.sessionId) {
         throw new ApiError(409, 'SESSION_MISMATCH', 'Visit belongs to a different session');
       }
-      if ((await unboundDisassociatedVisitIds(db, actor.schoolId, [visitId])).length > 0) {
+      if ((await disassociatedVisitIds(db, actor.schoolId, [visitId])).length > 0) {
         throw new ApiError(
           409,
           'VISIT_DISASSOCIATED',
-          `Visit ${visitId} was disassociated and has no vehicle or family; it is not batchable`,
+          `Visit ${visitId} has a recorded disassociation; it is not batchable`,
         );
+      }
+      // P2-042f item 4: a visit already in a batch (batch_visit.visit_id is UNIQUE) is a 409,
+      // not a constraint-violation 500.
+      const existingBatch = await db.get<{ batch_id: string }>(
+        `SELECT batch_id FROM batch_visit WHERE visit_id = ?`,
+        [visitId],
+      );
+      if (existingBatch) {
+        throw new ApiError(409, 'VISIT_ALREADY_BATCHED', `Visit ${visitId} is already assigned to a batch`);
       }
       if (visit.state !== 'queued' && visit.state !== 'assigned_to_batch') {
         throw new ApiError(
@@ -259,6 +270,8 @@ export async function stageBatch(
   }> = [];
 
   await db.transaction(async () => {
+    // P2-042f: re-check inside the write transaction (the pre-check above keeps error ordering).
+    await assertBatchHasNoDisassociatedVisit(db, actor, batchId);
     await db.run(`UPDATE batch SET state = ?, version = ? WHERE id = ? AND version = ?`, [
       batchResult.to,
       batchResult.version,
@@ -406,6 +419,8 @@ export async function authorizeBatchExit(
   let finalState: BatchState = row.state as BatchState;
 
   await db.transaction(async () => {
+    // P2-042f: re-check inside the write transaction (the pre-check above keeps error ordering).
+    await assertBatchHasNoDisassociatedVisit(db, actor, batchId);
     const dispositionsResolved = await resolveVisitsWhenStudentsDone(
       db,
       actor,
