@@ -192,14 +192,19 @@ export function ExceptionsWorkspace(props: { ops: Ops }) {
             <ExceptionCaseDetail
               item={selected}
               roles={ops.roles}
+              actorId={ops.me?.actorId ?? ''}
               disabled={highImpactDisabled || ops.action.phase === 'pending'}
               phase={ops.action.phase}
               detail={
-                ops.action.label === 'resolve' || ops.action.label === 'visit resolve'
+                ops.action.label === 'resolve' ||
+                ops.action.label === 'visit resolve' ||
+                ops.action.label === 'secondary approval'
                   ? ops.action.detail
                   : undefined
               }
               onDisassociate={() => void ops.disassociateFalseObservation(selected)}
+              approvals={ops.approvals}
+              onApprove={(proposal) => void ops.approveSecondary(selected, proposal)}
             />
           ) : (
             <p className="hint">Select a case. Nothing is resolved from an empty list.</p>

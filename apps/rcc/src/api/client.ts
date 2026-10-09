@@ -11,6 +11,11 @@ import type {
   SessionSnapshotDto,
   StageBatchResponse,
   VisitDto,
+  CloseSessionBody,
+  CloseSessionResponse,
+  ReopenSessionResponse,
+  SecondaryApprovalBody,
+  SecondaryApprovalResponse,
 } from './types.js';
 import {
   openFetchSse,
@@ -209,6 +214,31 @@ export class CloudApiClient {
     });
   }
 
+  /**
+   * POST /v1/sessions/{sessionId}/close (P2-042). school_admin only on the server.
+   * Call only after planSessionClose says send. expectedVersion is the server session version.
+   */
+  closeSession(sessionId: string, body: CloseSessionBody): Promise<CloseSessionResponse> {
+    return this.request('POST', `/v1/sessions/${encodeURIComponent(sessionId)}/close`, {
+      body,
+      idempotencyKey: newIdempotencyKey('session-close'),
+    });
+  }
+
+  /**
+   * POST /v1/sessions/{sessionId}/reopen (P2-042). school_admin only; reason required.
+   * Does not replay commands, restore authorizations, or change handoff status.
+   */
+  reopenSession(
+    sessionId: string,
+    body: { expectedVersion: number; reason: string },
+  ): Promise<ReopenSessionResponse> {
+    return this.request('POST', `/v1/sessions/${encodeURIComponent(sessionId)}/reopen`, {
+      body,
+      idempotencyKey: newIdempotencyKey('session-reopen'),
+    });
+  }
+
   startSession(sessionId: string, expectedVersion: number): Promise<SessionDto> {
     return this.request('POST', `/v1/sessions/${sessionId}/start`, {
       body: { expectedVersion },
@@ -337,9 +367,14 @@ export class CloudApiClient {
     });
   }
 
+  /**
+   * POST /v1/dismissals/{id}/hold. responsibleStaffId is optional (P2-042); omit it
+   * rather than sending null or an empty string. Server rejects non-staff with
+   * 422 RESPONSIBLE_STAFF_INVALID.
+   */
   holdDismissal(
     dismissalId: string,
-    body: { expectedVersion: number; reason?: string },
+    body: { expectedVersion: number; reason?: string; responsibleStaffId?: string },
   ): Promise<DismissalDto> {
     return this.request('POST', `/v1/dismissals/${dismissalId}/hold`, {
       body,
@@ -428,6 +463,22 @@ export class CloudApiClient {
       body,
       idempotencyKey: newIdempotencyKey('exception-resolve'),
     });
+  }
+
+  /**
+   * POST /v1/exceptions/{id}/secondary-approvals (P2-042). The signed-in caller is the
+   * reviewer; there is no reviewer field. 201 records an approval that does not
+   * authorize resolution (authorizesResolution=false, c3Action=unsupported).
+   */
+  approveSecondary(
+    exceptionId: string,
+    body: SecondaryApprovalBody,
+  ): Promise<SecondaryApprovalResponse> {
+    return this.request(
+      'POST',
+      `/v1/exceptions/${encodeURIComponent(exceptionId)}/secondary-approvals`,
+      { body, idempotencyKey: newIdempotencyKey('exception-secondary-approval') },
+    );
   }
 
   /** GET /v1/audit-events. 404 is not found, not an empty export. */

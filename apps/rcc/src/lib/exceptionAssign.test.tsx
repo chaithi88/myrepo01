@@ -60,7 +60,7 @@ describe('P2-036 exception operator assignment', () => {
       reason: 'supervised in the office',
     });
     expect(plan.send).toBe(false);
-    if (!plan.send) expect(plan.code).toBe('NO_RESOLUTION_ACTION');
+    if (!plan.send) expect(plan.code).toBe('RESOLUTION_NOT_ALLOWED');
     expect(post).not.toHaveBeenCalled();
   });
 
@@ -245,7 +245,7 @@ describe('P2-036 exception operator assignment', () => {
       reason: 'supervised in the office',
     });
     expect(resolvePlan.send).toBe(false);
-    if (!resolvePlan.send) expect(resolvePlan.code).toBe('NO_RESOLUTION_ACTION');
+    if (!resolvePlan.send) expect(resolvePlan.code).toBe('RESOLUTION_NOT_ALLOWED');
     const resolved = applyResolveAttempt(
       { cases: [item], audit: [] },
       {

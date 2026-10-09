@@ -106,7 +106,7 @@ describe('decideExceptionResolve', () => {
     });
     expect(plan.send).toBe(false);
     if (!plan.send) {
-      expect(plan.code).toBe('WORKFLOW_MISSING');
+      expect(plan.code).toBe('RESOLUTION_ACTION_BLOCKED');
       expect(plan.message).toMatch(/WORKFLOW_MISSING/);
       expect(plan.message).toMatch(/retain/);
     }
@@ -126,7 +126,7 @@ describe('decideExceptionResolve', () => {
     });
     expect(plan.send).toBe(false);
     if (!plan.send) {
-      expect(plan.code).toBe('NO_RESOLUTION_ACTION');
+      expect(plan.code).toBe('RESOLUTION_NOT_ALLOWED');
       expect(plan.message).not.toMatch(/approved/i);
     }
   });

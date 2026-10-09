@@ -7,7 +7,6 @@ import { OAKRIDGE } from '../api/oakridge.js';
 import {
   ACKNOWLEDGEMENT_COPY,
   classifyExceptionType,
-  decideSessionClosure,
   planMismatchedVisitResolve,
   UNSUPPORTED_EXCEPTION_TYPES,
 } from './c3Actions.js';
@@ -72,7 +71,7 @@ describe('P2-043 frozen C3 map', () => {
       expect(view.host.querySelector('[data-testid="resolve-exception"]')).toBeNull();
       if (type !== 'custody_restriction') {
         expect(view.host.querySelector('[data-testid="resolution-unavailable"]')?.textContent).toMatch(
-          /No resolution action/,
+          /RESOLUTION_NOT_ALLOWED: no resolution action/,
         );
       }
       view.cleanup();
@@ -124,7 +123,7 @@ describe('P2-043 frozen C3 map', () => {
     view.cleanup();
   });
 
-  it('blocks duplicate reconcile and missing-student retain as WORKFLOW_MISSING', () => {
+  it('blocks duplicate reconcile and missing-student retain as RESOLUTION_ACTION_BLOCKED / WORKFLOW_MISSING', () => {
     for (const [type, resolution] of [
       ['duplicate_active_visit', 'reconcile_duplicate_visit'],
       ['missing_student', 'retain_missing_student'],
@@ -137,7 +136,7 @@ describe('P2-043 frozen C3 map', () => {
       });
       expect(plan.send).toBe(false);
       if (!plan.send) {
-        expect(plan.code).toBe('WORKFLOW_MISSING');
+        expect(plan.code).toBe('RESOLUTION_ACTION_BLOCKED');
         expect(plan.message).toMatch(/WORKFLOW_MISSING/);
       }
       const view = renderDetail(sample(type), ['rcc_operator', 'pickup_staff']);
@@ -231,28 +230,22 @@ describe('P2-043 frozen C3 map', () => {
     named.cleanup();
   });
 
-  it('keeps close and reopen school_admin-only and does not send', () => {
+  it('keeps acknowledgement copy free of hold, resolution, and collection claims', () => {
     expect(ACKNOWLEDGEMENT_COPY).not.toMatch(/hold is cleared|hold cleared|cleared a hold/i);
     expect(ACKNOWLEDGEMENT_COPY).not.toMatch(/case resolved|case is resolved/i);
     expect(ACKNOWLEDGEMENT_COPY).not.toMatch(/student collected|mark collected|marked collected/i);
-    const rcc = decideSessionClosure({ roles: ['rcc_operator', 'pickup_staff'], action: 'close' });
-    expect(rcc.send).toBe(false);
-    expect(rcc.code).toBe('ROLE_DENIED');
-    const admin = decideSessionClosure({ roles: ['school_admin'], action: 'reopen' });
-    expect(admin.send).toBe(false);
-    expect(admin.code).toBe('ENDPOINT_ABSENT');
-    expect(admin.message).toMatch(/school_admin|contract-only|rcc_operator/);
     const host = document.createElement('div');
     document.body.appendChild(host);
     const root = createRoot(host);
     act(() => {
-      root.render(<SessionClosePanel roles={['school_admin']} />);
+      root.render(<SessionClosePanel roles={['rcc_operator', 'pickup_staff']} />);
     });
     expect(host.querySelector('[data-testid="session-ack"]')?.textContent).toBe(ACKNOWLEDGEMENT_COPY);
     for (const id of ['close-session', 'reopen-session']) {
       const button = host.querySelector(`[data-testid="${id}"]`) as HTMLButtonElement;
       expect(button.disabled).toBe(true);
     }
+    expect(host.querySelector('[data-testid="session-close-block"]')?.textContent).toMatch(/ROLE_DENIED/);
     act(() => root.unmount());
     host.remove();
   });
