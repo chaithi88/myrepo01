@@ -1,0 +1,45 @@
+# 2026-10-09T14:47:27-0500 HEAD=a505fece8634a7dff10830d40f7bece8bb8f161c driver=pg
+# cmd: env CLOUD_DB_DRIVER=pg node --import tsx --test --test-reporter=spec tests/acceptance/p2-054/p2048b-api.test.ts
+[P2-049 TCP-PG GUARD OK] {"task":"P2-054","file":"/workspace/rideguard-wt-qa-p2054/tests/acceptance/p2-054/p2048b-api.test.ts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55449,"urlHost":"127.0.0.1","urlPort":55449,"url":"postgresql://rg_qa_p2054:***@127.0.0.1:55449/rg_qa_p2054_89d73371f3864797","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55449,"current_database":"rg_qa_p2054_89d73371f3864797","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql"],"at":"2026-10-09T19:47:28.163Z"}
+▶ 0 identities
+  ✔ QA identities resolve with intended roles; userOakRcc unchanged (rcc_operator+pickup_staff) (47.092426ms)
+✔ 0 identities (381.163709ms)
+▶ A VISIT_DISASSOCIATED at handoff / reserve-release / commit-consumption (RG016 P2-048a §1)
+  ✔ A1 handoff: disassociated visit -> 409 VISIT_DISASSOCIATED; everything unchanged; retry same key still 409 (92.877467ms)
+  ✔ A1-control handoff on a re-resolved (never disassociated) visit with the same fixture -> 200 release_authorized (46.194728ms)
+  ✔ A2 reserve-release on a disassociated visit -> 409; no reservation; grant/audit/outbox unchanged (69.55508ms)
+  ✔ A3 reserve -> disassociate -> commit-consumption -> 409; reservation, grant, version, audit, outbox unchanged (79.872581ms)
+  ✔ A3-control reserve -> commit on a clean visit -> 200 consumed (proves the 409s are the disassociation rule) (43.219678ms)
+  ✔ A4 observation: reserve with visitId null for a student whose visit is disassociated (contract keys on the visit) (41.382213ms)
+  ✔ A5 no re-link: every disassociated visit keeps vehicle/family null; a rejected re-associate resolve changes nothing (20.753034ms)
+  ✔ A6 no signal command for any session used by the rejection cases (2.322999ms)
+✔ A VISIT_DISASSOCIATED at handoff / reserve-release / commit-consumption (RG016 P2-048a §1) (397.27752ms)
+▶ B POST /exceptions/{id}/owner (RG016 P2-048a §2; OpenAPI assignExceptionOwner)
+  ✔ B1 roles: rcc_operator, pickup_staff, guardian, userOakRcc (rcc+pickup), Pine-only operator via Oak header -> 403 ROLE_DENIED; no write (19.826079ms)
+  ✔ B2 cross-school / unknown case -> 404 NOT_FOUND (25.573529ms)
+  ✔ B3 ineligible owner -> 422 OWNER_NOT_ELIGIBLE (guardian, deactivated, other-school, no membership, unknown user) (32.971367ms)
+  ✔ B4 version: omitted/null -> 409 VERSION_REQUIRED; mismatch -> 409 STALE_VERSION; non-integer/0 -> 422 VALIDATION (20.680339ms)
+  ✔ B5 reason: missing / empty / blank / non-string -> 422 REASON_REQUIRED; malformed fields -> 422 VALIDATION; bay -> 400; no key -> 400 (29.332125ms)
+  ✔ B6 school_admin assigns first owner: 200; response/audit/event per contract; version bumped; status unchanged (49.806797ms)
+  ✔ B7 idempotency: same key + same body -> same response, no second audit/event/version; same key + different body -> 409 IDEMPOTENCY_CONFLICT (15.103906ms)
+  ✔ B8 exception_operator reassigns A -> B: 200; previous=A; audit before=A after=B; event actorRole exception_operator (14.999051ms)
+  ✔ B9 eligible staff owners beyond exception_operator (pickup_staff) accepted; observations for open questions (32.464002ms)
+✔ B POST /exceptions/{id}/owner (RG016 P2-048a §2; OpenAPI assignExceptionOwner) (273.123241ms)
+▶ B-close ownerless case: assign owner, then A2 close succeeds (RG016 A2 "named owner" + P2-048a)
+  ✔ unowned open case blocks close (ACKNOWLEDGEMENT_INCOMPLETE); after assignment close -> 200; case stays open and owned (38.604223ms)
+✔ B-close ownerless case: assign owner, then A2 close succeeds (RG016 A2 "named owner" + P2-048a) (38.841867ms)
+▶ C ownership grants no self-approval (RG016 B1 separation + P2-048a §2)
+  ✔ C1 current owner (assigned via the new route) approving -> 403 SELF_APPROVAL_FORBIDDEN; no approval row (7.718697ms)
+  ✔ C2 owner + proposer: reassign owner to the proposer -> proposer approving -> 403 SELF_APPROVAL_FORBIDDEN (16.869108ms)
+  ✔ C3 owner who proposes a new proposal then approves it -> 403 SELF_APPROVAL_FORBIDDEN (34.235015ms)
+  ✔ C4 approver later becomes owner -> reviewerStillEligible false (approval stops counting) (33.937643ms)
+  ✔ C5 pickup_staff owner gains no review/propose role -> 403 on approve and propose (19.693935ms)
+✔ C ownership grants no self-approval (RG016 B1 separation + P2-048a §2) (150.744025ms)
+ℹ tests 24
+ℹ suites 5
+ℹ pass 24
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2016.190005

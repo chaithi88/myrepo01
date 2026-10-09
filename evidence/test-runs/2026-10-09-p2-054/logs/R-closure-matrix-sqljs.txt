@@ -1,0 +1,51 @@
+# 2026-10-09T14:47:29-0500 HEAD=a505fece8634a7dff10830d40f7bece8bb8f161c driver=sqljs
+# cmd: env CLOUD_DB_DRIVER=sqljs node --import tsx --test --test-reporter=spec tests/acceptance/p2-045/closure-matrix.test.ts
+▶ 0 identities
+  ✔ QA identities hold the intended roles; userOakRcc unchanged (rcc_operator+pickup_staff) (42.165074ms)
+✔ 0 identities (295.585565ms)
+▶ 1 A2 server enforcement
+  ✔ 1a DISPOSITION_INCOMPLETE then HELD_STAFF_REQUIRED (RG016:31-32) (77.394615ms)
+  ✔ 1b RECONCILIATION_INCOMPLETE with a queued visit; any client recon id cannot bypass (RG016:33) (68.288329ms)
+  ✔ 1c unresolved case: no ack, and no owner even with ack -> ACKNOWLEDGEMENT_INCOMPLETE (RG016:34) (82.91527ms)
+  ✔ 1d valid close by school_admin; acknowledgement does not clear hold, resolve, or mark collected (RG016:36, 40) (101.814239ms)
+  ✔ 1e reopen is audited, no replay, no handoff change, report unchanged (RG016:40, 48) (22.901117ms)
+  ✔ 1f re-close creates a NEW report; the first report is byte-identical (RG016:48) (22.564611ms)
+  ✔ 2/3 close & reopen: rcc_operator, userOakRcc, exception_operator, pickup_staff, guardian denied; VERSION_REQUIRED; STALE_VERSION (59.35365ms)
+✔ 1 A2 server enforcement (436.88014ms)
+▶ 2/3/4 B1 proposals and approvals
+  ✔ 2 propose: only exception_operator (RG016:66); others ROLE_DENIED (38.451244ms)
+  ✔ 2 approve: proposer/creator/owner SELF_APPROVAL_FORBIDDEN; non-review roles ROLE_DENIED (RG016:70) (20.10658ms)
+  ✔ 3 approve: VERSION_REQUIRED and STALE_VERSION; 4 client-sent proposal fields rejected (20.691293ms)
+  ✔ 2 approve by a different eligible exception_operator succeeds; does not authorize resolution (20.638997ms)
+  ✔ 2 a different eligible school_admin may also approve (13.074958ms)
+  ✔ 4 B1: a new proposal invalidates approvals; approving the old proposal is PROPOSAL_SUPERSEDED (RG016:66, 135) (18.310612ms)
+  ✔ B1 applicability: non-B1 type is SECONDARY_REVIEW_NOT_APPLICABLE (RG016:56) (11.553106ms)
+✔ 2/3/4 B1 proposals and approvals (168.147545ms)
+▶ 5 C3 per-type enforcement
+  ✔ 5 blocked unreadable_plate: allowedResolutions [] ; correct_misread_plate -> EVIDENCE_REQUIRED; case stays open (30.65934ms)
+  ✔ 5 blocked duplicate_active_visit: allowedResolutions [] ; reconcile_duplicate_visit -> RESOLUTION_ACTION_BLOCKED; case stays open (15.071274ms)
+  ✔ 5 blocked missing_student: allowedResolutions [] ; retain_missing_student -> RESOLUTION_ACTION_BLOCKED; case stays open (12.724941ms)
+  ✔ 5 blocked invalid_qr: allowedResolutions [] ; reject_invalid_delegation -> RESOLUTION_ACTION_BLOCKED; case stays open (13.817578ms)
+  ✔ 5 blocked late_parent: allowedResolutions [] ; reschedule_pickup_method -> RESOLUTION_ACTION_BLOCKED; case stays open (12.924872ms)
+  ✔ 5 unsupported unknown_tag: allowedResolutions []; every non-evidence resolution -> RESOLUTION_NOT_ALLOWED (23.666598ms)
+  ✔ 5 unsupported changed_driver: allowedResolutions []; every non-evidence resolution -> RESOLUTION_NOT_ALLOWED (21.744241ms)
+  ✔ 5 unsupported custody_restriction: allowedResolutions []; every non-evidence resolution -> RESOLUTION_NOT_ALLOWED (22.869726ms)
+  ✔ 5 unsupported stalled_vehicle: allowedResolutions []; every non-evidence resolution -> RESOLUTION_NOT_ALLOWED (21.783058ms)
+  ✔ 5 unsupported overtaking: allowedResolutions []; every non-evidence resolution -> RESOLUTION_NOT_ALLOWED (22.718181ms)
+  ✔ 5 unsupported staff_disagreement: allowedResolutions []; every non-evidence resolution -> RESOLUTION_NOT_ALLOWED (25.511067ms)
+  ✔ 5 mismatched_tag_plate: disassociation executes, case stays open with visitDisassociation; VISIT_DISASSOCIATED blocks batching; separate resolve executes (45.724872ms)
+  ✔ 5 resolve: forbidden resolution value -> RESOLUTION_FORBIDDEN; missing reason -> REASON_REQUIRED; missing version -> 422 VALIDATION (RG016:124-128, 50) (20.404762ms)
+✔ 5 C3 per-type enforcement (306.133535ms)
+▶ 6 D1 evidence and E1 custody text
+  ✔ D1 non-empty evidence refs -> EVIDENCE_REGISTRY_UNAVAILABLE on create, resolve, proposal, approval (RG016:149) (28.705748ms)
+  ✔ D1 evidence-required: correct_misread_plate with omitted or empty refs -> EVIDENCE_REQUIRED (RG016:150) (12.21371ms)
+  ✔ E1 custody text rejected (422) on create, resolve, close, reopen, proposal, approval (RG016:157) (69.477134ms)
+✔ 6 D1 evidence and E1 custody text (133.616491ms)
+ℹ tests 31
+ℹ suites 5
+ℹ pass 31
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2013.004916

@@ -1,0 +1,62 @@
+# 2026-10-09T14:48:30-0500 HEAD=a505fece8634a7dff10830d40f7bece8bb8f161c driver=pglite
+# cmd: env CLOUD_DB_DRIVER=pglite node --import tsx --test --test-reporter=spec services/cloud-api/test/disassoc-owner-p2-048b.test.ts
+▶ P2-048b (sqljs)
+  ▶ 1. VISIT_DISASSOCIATED at handoff / reserve-release / commit-consumption
+    ✔ handoff of a disassociated visit → 409 VISIT_DISASSOCIATED; dismissal, visit, audit, outbox, idempotency, signals unchanged (37.179895ms)
+    ✔ handoff guard runs inside the write transaction (disassociation recorded between fail-fast check and write → still 409, nothing written) (9.791882ms)
+    ✔ reserve-release for a disassociated visit → 409 VISIT_DISASSOCIATED; no reservation, grant unchanged (13.347671ms)
+    ✔ reserve OK → disassociate → commit → 409 VISIT_DISASSOCIATED; reservation lock and grant untouched; retry with same key still 409 (16.23877ms)
+    ✔ commit check runs inside the commit transaction (spy: disassociation read and the consume UPDATE share one tx) (14.343822ms)
+    ✔ normal (non-disassociated) visit still flows: reserve → commit, and handoff → confirm-physical-handoff (16.97869ms)
+    ✔ a queued visit with no vehicle/family and no disassociation record is not misclassified at handoff (6.661854ms)
+    ✔ scope: confirm-physical-handoff is not in the P2-048a list and is unchanged (open question 6, no behavior added) (10.67355ms)
+    ✔ no re-link workflow: a disassociated visit cannot be re-resolved, and stays blocked at handoff and reserve (9.445638ms)
+  ✔ 1. VISIT_DISASSOCIATED at handoff / reserve-release / commit-consumption (136.112788ms)
+  ▶ 2. POST /v1/exceptions/{id}/owner (assignExceptionOwner)
+    ✔ school_admin assigns a first owner, then exception_operator reassigns: version bump, audit, event; response and event match the P2-048a schemas (51.305725ms)
+    ✔ a case with no session emits sessionId null (never '') and validates (4.823491ms)
+    ✔ rcc_operator, pickup_staff, guardian → 403 ROLE_DENIED; other-school caller → 404; nothing written (14.633197ms)
+    ✔ ineligible owners → 422 OWNER_NOT_ELIGIBLE: other-school staff, inactive membership, guardian-only, unknown user; nothing written (16.912781ms)
+    ✔ versions, reason, malformed fields: VERSION_REQUIRED, STALE_VERSION, REASON_REQUIRED, VALIDATION; nothing written (17.669247ms)
+    ✔ Idempotency-Key: required; replay returns the same response without a second write; different body → 409 IDEMPOTENCY_CONFLICT (13.73619ms)
+    ✔ a forced failure inside the assignment transaction rolls back owner, version, audit, and outbox (11.407097ms)
+    ✔ owner/approver separation holds after reassignment: new owner cannot approve (SELF_APPROVAL_FORBIDDEN) (14.379605ms)
+    ✔ an approval stops counting at resolve when its approver becomes the owner; RESOLVER_IS_APPROVER intact; approvals are not invalidated by assignment (31.214657ms)
+    ✔ A2: an unowned unresolved case blocks close; assigning an owner through this route satisfies the owner check (15.217459ms)
+    ✔ ownership grants no roles: the new owner (classroom_staff) still cannot resolve, propose, or approve (12.862655ms)
+  ✔ 2. POST /v1/exceptions/{id}/owner (assignExceptionOwner) (205.421928ms)
+✔ P2-048b (sqljs) (498.182219ms)
+▶ P2-048b (pglite)
+  ▶ 1. VISIT_DISASSOCIATED at handoff / reserve-release / commit-consumption
+    ✔ handoff of a disassociated visit → 409 VISIT_DISASSOCIATED; dismissal, visit, audit, outbox, idempotency, signals unchanged (68.329419ms)
+    ✔ handoff guard runs inside the write transaction (disassociation recorded between fail-fast check and write → still 409, nothing written) (38.108801ms)
+    ✔ reserve-release for a disassociated visit → 409 VISIT_DISASSOCIATED; no reservation, grant unchanged (41.270787ms)
+    ✔ reserve OK → disassociate → commit → 409 VISIT_DISASSOCIATED; reservation lock and grant untouched; retry with same key still 409 (66.324229ms)
+    ✔ commit check runs inside the commit transaction (spy: disassociation read and the consume UPDATE share one tx) (35.994236ms)
+    ✔ normal (non-disassociated) visit still flows: reserve → commit, and handoff → confirm-physical-handoff (67.923183ms)
+    ✔ a queued visit with no vehicle/family and no disassociation record is not misclassified at handoff (28.834688ms)
+    ✔ scope: confirm-physical-handoff is not in the P2-048a list and is unchanged (open question 6, no behavior added) (43.464305ms)
+    ✔ no re-link workflow: a disassociated visit cannot be re-resolved, and stays blocked at handoff and reserve (40.184924ms)
+  ✔ 1. VISIT_DISASSOCIATED at handoff / reserve-release / commit-consumption (431.524373ms)
+  ▶ 2. POST /v1/exceptions/{id}/owner (assignExceptionOwner)
+    ✔ school_admin assigns a first owner, then exception_operator reassigns: version bump, audit, event; response and event match the P2-048a schemas (55.273459ms)
+    ✔ a case with no session emits sessionId null (never '') and validates (14.911683ms)
+    ✔ rcc_operator, pickup_staff, guardian → 403 ROLE_DENIED; other-school caller → 404; nothing written (40.757656ms)
+    ✔ ineligible owners → 422 OWNER_NOT_ELIGIBLE: other-school staff, inactive membership, guardian-only, unknown user; nothing written (46.835596ms)
+    ✔ versions, reason, malformed fields: VERSION_REQUIRED, STALE_VERSION, REASON_REQUIRED, VALIDATION; nothing written (59.126972ms)
+    ✔ Idempotency-Key: required; replay returns the same response without a second write; different body → 409 IDEMPOTENCY_CONFLICT (61.386832ms)
+    ✔ a forced failure inside the assignment transaction rolls back owner, version, audit, and outbox (53.858084ms)
+    ✔ owner/approver separation holds after reassignment: new owner cannot approve (SELF_APPROVAL_FORBIDDEN) (56.112391ms)
+    ✔ an approval stops counting at resolve when its approver becomes the owner; RESOLVER_IS_APPROVER intact; approvals are not invalidated by assignment (153.523709ms)
+    ✔ A2: an unowned unresolved case blocks close; assigning an owner through this route satisfies the owner check (67.882409ms)
+    ✔ ownership grants no roles: the new owner (classroom_staff) still cannot resolve, propose, or approve (48.165452ms)
+  ✔ 2. POST /v1/exceptions/{id}/owner (assignExceptionOwner) (659.000889ms)
+✔ P2-048b (pglite) (3673.570747ms)
+ℹ tests 40
+ℹ suites 6
+ℹ pass 40
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4926.210437
