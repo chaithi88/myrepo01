@@ -19,12 +19,6 @@ import {
 import { EXCEPTION_TYPES, type ExceptionCaseView, type ExceptionType } from './exceptions.js';
 import { buildDismissalHoldBody } from './holdBody.js';
 import {
-  EMPTY_EVIDENCE_REVISION,
-  explainApprovalError,
-  foldApprovals,
-  planSecondaryApproval,
-} from './secondaryApproval.js';
-import {
   NEXT_FOLLOW_UPS,
   REMAINING_OPEN_REASONS,
   REOPEN_REASONS,
@@ -192,7 +186,7 @@ describe('P2-044 session close/reopen (school_admin only)', () => {
   it('needs a reconciliation report id and a fixed-choice acknowledgement for each unresolved case', () => {
     const noRecon = planSessionClose({ ...ok, roles: ['school_admin'], reconciliationReportId: '' });
     expect(noRecon.send).toBe(false);
-    if (!noRecon.send) expect(noRecon.code).toBe('RECONCILIATION_REPORT_ID_REQUIRED');
+    if (!noRecon.send) expect(noRecon.code).toBe('RECONCILIATION_REFERENCE_REQUIRED');
     const missingAck = planSessionClose({ ...ok, roles: ['school_admin'], unresolvedCaseIds: ['c1'] });
     expect(missingAck.send).toBe(false);
     if (!missingAck.send) expect(missingAck.code).toBe('ACKNOWLEDGEMENT_INCOMPLETE');
@@ -275,7 +269,8 @@ describe('P2-044 session close/reopen (school_admin only)', () => {
       />,
     );
     expect((admin.q('close-session') as HTMLButtonElement).disabled).toBe(true);
-    expect(admin.q('session-close-block')?.textContent).toMatch(/reconciliation report id/);
+    expect(admin.q('session-close-block')?.textContent).toMatch(/reference id/);
+    expect(admin.q('reconciliation-note')?.textContent).toMatch(/computed by the server/);
     type(admin.q('recon-id'), RECON);
     expect(admin.q('session-close-block')?.textContent).toMatch(/ACKNOWLEDGEMENT_INCOMPLETE/);
     expect(admin.q('ack-reason-case-done')).toBeNull();
@@ -351,171 +346,7 @@ describe('P2-044 session close/reopen (school_admin only)', () => {
   });
 });
 
-describe('P2-044 secondary approval', () => {
-  const base = {
-    roles: ['exception_operator'],
-    actorId: OP_B,
-    type: 'staff_disagreement' as ExceptionType,
-    exceptionId: 'case-1',
-    status: 'in_progress',
-    serverVersion: 3,
-    ownerUserId: OP_A,
-    proposedResolution: 'retain_missing_student',
-  };
-
-  it('sends as the signed-in reviewer with empty evidence and no reviewer field', () => {
-    const plan = planSecondaryApproval(base);
-    expect(plan.send).toBe(true);
-    if (plan.send) {
-      expect(plan.body).toEqual({
-        expectedVersion: 3,
-        proposedResolution: 'retain_missing_student',
-        evidenceRevision: EMPTY_EVIDENCE_REVISION,
-        evidenceIds: [],
-      });
-      expect(plan.path).toBe('/v1/exceptions/case-1/secondary-approvals');
-      expect(JSON.stringify(plan.body)).not.toMatch(/reviewer|breakGlass|custody|narrative/i);
-    }
-    const admin = planSecondaryApproval({ ...base, roles: ['school_admin'], type: 'custody_restriction' });
-    expect(admin.send).toBe(true);
-  });
-
-  it('blocks self-approval, wrong roles, other types, missing version, and evidence ids', () => {
-    const self = planSecondaryApproval({ ...base, actorId: OP_A });
-    expect(self.send).toBe(false);
-    if (!self.send) expect(self.code).toBe('SELF_APPROVAL_FORBIDDEN');
-    for (const roles of [['rcc_operator', 'pickup_staff'], ['pickup_staff'], ['classroom_staff']]) {
-      const plan = planSecondaryApproval({ ...base, roles, actorId: OAK_RCC });
-      expect(plan.send).toBe(false);
-      if (!plan.send) expect(plan.code).toBe('ROLE_DENIED');
-    }
-    for (const t of EXCEPTION_TYPES.filter((x) => x !== 'custody_restriction' && x !== 'staff_disagreement')) {
-      const plan = planSecondaryApproval({ ...base, type: t });
-      expect(plan.send).toBe(false);
-      if (!plan.send) expect(plan.code).toBe('SECONDARY_REVIEW_NOT_APPLICABLE');
-    }
-    const noVersion = planSecondaryApproval({ ...base, serverVersion: null });
-    expect(noVersion.send).toBe(false);
-    if (!noVersion.send) expect(noVersion.code).toBe('VERSION_REQUIRED');
-    const evidence = planSecondaryApproval({ ...base, evidenceIds: ['ev-1'] });
-    expect(evidence.send).toBe(false);
-    if (!evidence.send) expect(evidence.code).toBe('EVIDENCE_REGISTRY_UNAVAILABLE');
-    const forbidden = planSecondaryApproval({ ...base, proposedResolution: 'mark_collected' });
-    expect(forbidden.send).toBe(false);
-  });
-
-  it('shows SELF_APPROVAL_FORBIDDEN, NO_ELIGIBLE_REVIEWER, and SECONDARY_APPROVAL_INVALID by name', () => {
-    for (const code of ['SELF_APPROVAL_FORBIDDEN', 'NO_ELIGIBLE_REVIEWER', 'SECONDARY_APPROVAL_INVALID', 'STALE_VERSION', 'VERSION_REQUIRED']) {
-      const text = explainApprovalError(code);
-      expect(text.startsWith(`${code}: `)).toBe(true);
-      expect(text).not.toMatch(/The server refused the approval/);
-    }
-  });
-
-  it('marks an earlier approval invalidated when a later one has a different proposal digest', () => {
-    const first: SecondaryApprovalDto = {
-      approvalId: 'a1',
-      exceptionId: 'case-1',
-      exceptionType: 'staff_disagreement',
-      reviewerUserId: OP_B,
-      reviewerRole: 'exception_operator',
-      proposerUserId: OP_A,
-      proposedResolution: 'retain_missing_student',
-      evidenceRevision: 'evidence:none',
-      proposalDigest: 'digest-1',
-      approvedAt: '2026-10-09T17:00:00.000Z',
-      valid: true,
-      authorizesResolution: false,
-      c3Action: 'unsupported',
-      clearsHold: false,
-      breakGlass: false,
-    };
-    const same = foldApprovals(foldApprovals([], first), { ...first, approvalId: 'a2' });
-    expect(same.map((row) => row.valid)).toEqual([true, true]);
-    const changed = foldApprovals(foldApprovals([], first), {
-      ...first,
-      approvalId: 'a3',
-      reviewerUserId: ADMIN,
-      reviewerRole: 'school_admin',
-      proposedResolution: 'reconcile_duplicate_visit',
-      proposalDigest: 'digest-2',
-    });
-    expect(changed.map((row) => [row.approval.approvalId, row.valid])).toEqual([
-      ['a1', false],
-      ['a3', true],
-    ]);
-    const other = foldApprovals(changed, { ...first, approvalId: 'a4', exceptionId: 'case-2', proposalDigest: 'digest-9' });
-    expect(other.find((row) => row.approval.approvalId === 'a3')!.valid).toBe(true);
-
-    const detail = mount(
-      <ExceptionCaseDetail
-        item={view('staff_disagreement', { secondaryReviewerRequired: true, secondaryReviewerName: 'Pat Synthetic' })}
-        roles={['exception_operator']}
-        actorId={OP_B}
-        disabled={false}
-        phase="idle"
-        onDisassociate={() => undefined}
-        approvals={changed}
-      />,
-    );
-    const rows = [...detail.host.querySelectorAll('[data-testid="approval-row"]')];
-    expect(rows.map((row) => row.getAttribute('data-valid'))).toEqual(['false', 'true']);
-    expect(rows[0]!.textContent).toMatch(/^Invalidated/);
-    expect(rows[1]!.textContent).toMatch(/does not authorize a resolution/);
-    detail.cleanup();
-  });
-
-  it('never shows a named reviewer as approval and only enables approval for a different eligible person', () => {
-    const onApprove = vi.fn();
-    const named = view('staff_disagreement', {
-      secondaryReviewerRequired: true,
-      secondaryReviewerName: 'Pat Synthetic',
-      secondaryReviewerUserId: OP_B,
-    } as Partial<ExceptionCaseView>);
-    const asOwner = mount(
-      <ExceptionCaseDetail item={named} roles={['exception_operator']} actorId={OP_A} disabled={false} phase="idle" onDisassociate={() => undefined} onApprove={onApprove} />,
-    );
-    expect(asOwner.q('reviewer-note')?.textContent).toMatch(/Naming a reviewer is not approval/);
-    expect(asOwner.q('approval-ledger')).toBeNull();
-    choose(asOwner.q('approval-proposal'), 'retain_missing_student');
-    expect((asOwner.q('approve-secondary') as HTMLButtonElement).disabled).toBe(true);
-    expect(asOwner.q('approval-block')?.textContent).toMatch(/SELF_APPROVAL_FORBIDDEN/);
-    expect(asOwner.host.textContent).not.toMatch(/\bapproved\b/i);
-    asOwner.cleanup();
-
-    const asReviewer = mount(
-      <ExceptionCaseDetail item={named} roles={['exception_operator']} actorId={OP_B} disabled={false} phase="idle" onDisassociate={() => undefined} onApprove={onApprove} />,
-    );
-    expect((asReviewer.q('approve-secondary') as HTMLButtonElement).disabled).toBe(true);
-    choose(asReviewer.q('approval-proposal'), 'retain_missing_student');
-    act(() => (asReviewer.q('approve-secondary') as HTMLButtonElement).click());
-    expect(onApprove).toHaveBeenCalledWith('retain_missing_student');
-    asReviewer.cleanup();
-
-    const oak = mount(
-      <ExceptionCaseDetail item={named} roles={['rcc_operator', 'pickup_staff']} actorId={OAK_RCC} disabled={false} phase="idle" onDisassociate={() => undefined} onApprove={onApprove} />,
-    );
-    choose(oak.q('approval-proposal'), 'retain_missing_student');
-    expect((oak.q('approve-secondary') as HTMLButtonElement).disabled).toBe(true);
-    expect(oak.q('approval-block')?.textContent).toMatch(/ROLE_DENIED/);
-    oak.cleanup();
-    expect(onApprove).toHaveBeenCalledTimes(1);
-  });
-
-  it('client: posts to /secondary-approvals and surfaces NO_ELIGIBLE_REVIEWER', async () => {
-    const calls = fetchStub(409, { code: 'NO_ELIGIBLE_REVIEWER', message: 'No other eligible reviewer' });
-    await expect(
-      client(OP_A).approveSecondary('case-1', {
-        expectedVersion: 1,
-        proposedResolution: 'retain_missing_student',
-        evidenceRevision: EMPTY_EVIDENCE_REVISION,
-        evidenceIds: [],
-      }),
-    ).rejects.toMatchObject({ status: 409, code: 'NO_ELIGIBLE_REVIEWER' });
-    expect(calls[0]!.url).toBe('http://127.0.0.1:9/v1/exceptions/case-1/secondary-approvals');
-    expect(calls[0]!.init.method).toBe('POST');
-  });
-});
+// P2-044 secondary-approval tests moved to p2044bProposals.test.tsx (propose + proposalId flow).
 
 describe('P2-044 mismatched_tag_plate disassociation and C3 codes', () => {
   it('reads visitDisassociation and says the observation was disassociated, not the exception resolved', () => {

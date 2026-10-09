@@ -5,6 +5,7 @@ import type { ExceptionCaseView } from '../lib/exceptions.js';
 import {
   CLOSE_DOES_NOT,
   NEXT_FOLLOW_UPS,
+  RECONCILIATION_REFERENCE_COPY,
   REMAINING_OPEN_REASONS,
   REOPEN_DOES_NOT,
   REOPEN_REASONS,
@@ -95,8 +96,11 @@ export function SessionClosePanel(props: {
       </p>
       {isAdmin ? (
         <div data-testid="session-close-form">
+          <p className="hint" data-testid="reconciliation-note">
+            {RECONCILIATION_REFERENCE_COPY}
+          </p>
           <label>
-            Reconciliation report id (uuid){' '}
+            Closure report reference id (uuid, stored only){' '}
             <input
               data-testid="recon-id"
               value={recon}

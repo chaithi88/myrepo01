@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { buildDismissalHoldBody } from '../lib/holdBody.js';
+import { explainServerCode, isRefusalNotConflict } from '../lib/serverCodes.js';
 import { CloudApiClient, CloudApiError, defaultConfigFromEnv } from '../api/client.js';
 import { OAKRIDGE } from '../api/oakridge.js';
 import type {
@@ -102,6 +103,12 @@ export function useLiveWorkspace() {
       if (err.isDenied) {
         setDenied(true);
         setError(`${err.code}: ${err.message}`);
+        return;
+      }
+      if (isRefusalNotConflict(err.status, err.code)) {
+        // e.g. 409 VISIT_DISASSOCIATED from POST /v1/batches, /stage, /authorize-exit (P2-042d).
+        setError(explainServerCode(err.code, err.message));
+        setAction({ phase: 'failed', label: err.code, detail: explainServerCode(err.code) });
         return;
       }
       if (err.isConflict) {

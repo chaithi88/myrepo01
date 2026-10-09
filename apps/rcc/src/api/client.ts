@@ -16,6 +16,9 @@ import type {
   ReopenSessionResponse,
   SecondaryApprovalBody,
   SecondaryApprovalResponse,
+  ResolutionProposalBody,
+  ResolutionProposalResponse,
+  SecondaryReviewDto,
 } from './types.js';
 import {
   openFetchSse,
@@ -466,9 +469,25 @@ export class CloudApiClient {
   }
 
   /**
-   * POST /v1/exceptions/{id}/secondary-approvals (P2-042). The signed-in caller is the
-   * reviewer; there is no reviewer field. 201 records an approval that does not
-   * authorize resolution (authorizesResolution=false, c3Action=unsupported).
+   * POST /v1/exceptions/{id}/resolution-proposals (P2-042d). exception_operator only on the
+   * server. Body is {expectedVersion, proposedResolution}; the revision, evidence revision,
+   * digest, and proposer are server-owned and never sent.
+   */
+  proposeResolution(
+    exceptionId: string,
+    body: ResolutionProposalBody,
+  ): Promise<ResolutionProposalResponse> {
+    return this.request(
+      'POST',
+      `/v1/exceptions/${encodeURIComponent(exceptionId)}/resolution-proposals`,
+      { body, idempotencyKey: newIdempotencyKey('exception-resolution-proposal') },
+    );
+  }
+
+  /**
+   * POST /v1/exceptions/{id}/secondary-approvals (P2-042d). The signed-in caller is the
+   * reviewer. Body is only {expectedVersion, proposalId}. 201 records an approval that does
+   * not authorize resolution (authorizesResolution=false, c3Action=unsupported).
    */
   approveSecondary(
     exceptionId: string,
@@ -479,6 +498,11 @@ export class CloudApiClient {
       `/v1/exceptions/${encodeURIComponent(exceptionId)}/secondary-approvals`,
       { body, idempotencyKey: newIdempotencyKey('exception-secondary-approval') },
     );
+  }
+
+  /** GET /v1/exceptions/{id}/secondary-review (P2-042d). Read-only approval state. */
+  getSecondaryReview(exceptionId: string): Promise<SecondaryReviewDto> {
+    return this.request('GET', `/v1/exceptions/${encodeURIComponent(exceptionId)}/secondary-review`);
   }
 
   /** GET /v1/audit-events. 404 is not found, not an empty export. */

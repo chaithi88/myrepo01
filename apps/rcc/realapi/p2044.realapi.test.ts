@@ -1,6 +1,6 @@
 // @vitest-environment node
 /**
- * TASK-P2-044 real-API tests. In-process cloud-api (buildApp + in-memory sql.js + synthetic seed)
+ * TASK-P2-044 / P2-044b real-API tests (bound to cloud-api at db97209). In-process cloud-api (buildApp + in-memory sql.js + synthetic seed)
  * listening on 127.0.0.1 with an OS-assigned ephemeral port (never 4000 or 5173). The RCC
  * CloudApiClient mints signed synthetic HS256 Bearer tokens with the same local defaults the
  * cloud-api test helper uses, and sends X-School-Id. No tokens in query strings.
@@ -16,7 +16,7 @@ import { seedSyntheticFixture } from '../../../services/cloud-api/src/db/seed.js
 import { IDS } from '../../../services/cloud-api/src/db/ids.js';
 import { buildApp } from '../../../services/cloud-api/src/app.js';
 import { CloudApiClient, CloudApiError } from '../src/api/client.js';
-import type { SessionDto } from '../src/api/types.js';
+import type { SecondaryReviewDto, SessionDto } from '../src/api/types.js';
 import {
   disassociationText,
   explainTargetMissing,
@@ -25,11 +25,13 @@ import {
 import { apiExceptionToView } from '../src/lib/exceptions.js';
 import { buildDismissalHoldBody } from '../src/lib/holdBody.js';
 import {
+  approvalStatusText,
+  currentProposalText,
   explainApprovalError,
-  foldApprovals,
+  planResolutionProposal,
   planSecondaryApproval,
-  type ApprovalLedgerRow,
 } from '../src/lib/secondaryApproval.js';
+import { explainServerCode, isRefusalNotConflict } from '../src/lib/serverCodes.js';
 import {
   NEXT_FOLLOW_UPS,
   REMAINING_OPEN_REASONS,
@@ -276,118 +278,273 @@ describe('P2-044 real cloud-api: session close and reopen', () => {
   });
 });
 
-describe('P2-044 real cloud-api: secondary approval', () => {
-  it('refuses self-approval, records a different reviewer, and tracks invalidation', async () => {
-    const sessionId = await newSession('2026-11-17');
-    const proposer = as(OP_PROPOSER);
-    const reviewer = as(OP_REVIEWER);
-    const admin = as(IDS.userOakAdmin);
-    const created = await proposer.createException({
-      sessionId,
-      type: 'staff_disagreement',
-      severity: 'high',
-      reason: 'Synthetic P2-044 disagreement.',
-      secondaryReviewerUserId: OP_REVIEWER,
-    });
-    let item = apiExceptionToView(await proposer.getException(created.exceptionId))!;
-    expect(item.secondaryReviewerName).toBeTruthy();
+// ---- P2-044b: proposal → approval against the P2-042d backend (db97209) ----
+// Routes (services/cloud-api/src/routes/register.ts on db97209):
+//   POST /v1/exceptions/:exceptionId/resolution-proposals  (exception_operator only, Idempotency-Key, 201)
+//   POST /v1/exceptions/:exceptionId/secondary-approvals   (body {expectedVersion, proposalId})
+//   GET  /v1/exceptions/:exceptionId/secondary-review      (exception_operator, rcc_operator, school_admin)
 
-    // Owner is null on this case, so the client cannot pre-detect the proposer; the server decides.
-    const selfPlan = planSecondaryApproval({
-      roles: await rolesOf(proposer),
-      actorId: OP_PROPOSER,
-      type: item.type,
-      exceptionId: item.exceptionId,
-      status: item.status,
-      serverVersion: item.version,
-      ownerUserId: item.ownerUserId ?? null,
-      proposedResolution: 'retain_missing_student',
-    });
-    if (!selfPlan.send) throw new Error(selfPlan.message);
-    const self = await apiError(proposer.approveSecondary(item.exceptionId, selfPlan.body));
-    expect(self.status).toBe(403);
-    expect(self.code).toBe('SELF_APPROVAL_FORBIDDEN');
-    expect(explainApprovalError(self.code)).toMatch(/^SELF_APPROVAL_FORBIDDEN: /);
+async function readReview(actorId: string, exceptionId: string): Promise<SecondaryReviewDto> {
+  // A fresh client per read: nothing carried in session memory, as after a page reload.
+  return as(actorId).getSecondaryReview(exceptionId);
+}
 
-    // A named reviewer is not approval: nothing recorded yet.
-    expect(Number((await db.get<{ c: number }>(`SELECT COUNT(*) AS c FROM exception_secondary_approval WHERE exception_id = ?`, [item.exceptionId]))?.c)).toBe(0);
+async function newDisagreement(creator: string, schoolDate: string, extra: { secondaryReviewerUserId?: string } = {}) {
+  const sessionId = await newSession(schoolDate);
+  const created = await as(creator).createException({
+    sessionId,
+    type: 'staff_disagreement',
+    severity: 'high',
+    reason: 'Synthetic P2-044b disagreement.',
+    ...extra,
+  });
+  return { sessionId, exceptionId: created.exceptionId };
+}
 
-    let ledger: ApprovalLedgerRow[] = [];
-    const reviewPlan = planSecondaryApproval({
-      roles: await rolesOf(reviewer),
-      actorId: OP_REVIEWER,
-      type: item.type,
-      exceptionId: item.exceptionId,
-      status: item.status,
-      serverVersion: item.version,
-      ownerUserId: item.ownerUserId ?? null,
-      proposedResolution: 'retain_missing_student',
-    });
-    if (!reviewPlan.send) throw new Error(reviewPlan.message);
-    const first = await reviewer.approveSecondary(item.exceptionId, reviewPlan.body);
-    expect(first.approval.reviewerUserId).toBe(OP_REVIEWER);
-    expect(first.approval.proposerUserId).toBe(OP_PROPOSER);
-    expect(first.approval.valid).toBe(true);
-    expect(first.approval.authorizesResolution).toBe(false);
-    expect(first.approval.c3Action).toBe('unsupported');
-    ledger = foldApprovals(ledger, first.approval);
+async function proposeVia(actorId: string, exceptionId: string, resolution: string) {
+  const c = as(actorId);
+  const item = apiExceptionToView(await c.getException(exceptionId))!;
+  const plan = planResolutionProposal({
+    roles: await rolesOf(c),
+    type: item.type,
+    exceptionId,
+    status: item.status,
+    serverVersion: item.version,
+    proposedResolution: resolution,
+  });
+  if (!plan.send) throw new Error(plan.message);
+  expect(Object.keys(plan.body).sort()).toEqual(['expectedVersion', 'proposedResolution']);
+  return c.proposeResolution(exceptionId, plan.body);
+}
 
-    item = apiExceptionToView(await reviewer.getException(item.exceptionId))!;
-    expect(item.status).not.toBe('resolved');
-    expect(item.allowedResolutions).toEqual([]);
+async function approvePlanFor(actorId: string, exceptionId: string) {
+  const c = as(actorId);
+  const item = apiExceptionToView(await c.getException(exceptionId))!;
+  const review = await readReview(actorId, exceptionId);
+  return planSecondaryApproval({
+    roles: await rolesOf(c),
+    actorId,
+    type: item.type,
+    exceptionId,
+    status: item.status,
+    ownerUserId: item.ownerUserId ?? null,
+    review,
+  });
+}
 
-    // A changed proposal by another eligible person invalidates the earlier approval.
-    const adminPlan = planSecondaryApproval({
-      roles: await rolesOf(admin),
-      actorId: IDS.userOakAdmin,
-      type: item.type,
-      exceptionId: item.exceptionId,
-      status: item.status,
-      serverVersion: item.version,
-      ownerUserId: item.ownerUserId ?? null,
-      proposedResolution: 'reconcile_duplicate_visit',
-    });
-    if (!adminPlan.send) throw new Error(adminPlan.message);
-    const second = await admin.approveSecondary(item.exceptionId, adminPlan.body);
-    expect(second.approval.proposalDigest).not.toBe(first.approval.proposalDigest);
-    ledger = foldApprovals(ledger, second.approval);
-    expect(ledger.map((row) => row.valid)).toEqual([false, true]);
-    const rows = await db.all<{ id: string; valid: number }>(
-      `SELECT id, valid FROM exception_secondary_approval WHERE exception_id = ? ORDER BY approved_at, id`,
-      [item.exceptionId],
+describe('P2-044b real cloud-api: resolution proposal and secondary approval', () => {
+  it('exception_operator proposes; a different eligible person approves with {expectedVersion, proposalId}; GET secondary-review shows it after reload', async () => {
+    const { exceptionId } = await newDisagreement(OP_PROPOSER, '2026-11-17', { secondaryReviewerUserId: OP_REVIEWER });
+
+    // A named reviewer is never approval.
+    let review = await readReview(OP_REVIEWER, exceptionId);
+    expect(review.secondaryReviewerRequired).toBe(true);
+    expect(review.currentProposal).toBeNull();
+    expect(review.approvals).toEqual([]);
+    expect(review.approvedForCurrentRevision).toBe(false);
+    const noProposal = await approvePlanFor(OP_REVIEWER, exceptionId);
+    expect(noProposal.send).toBe(false);
+    if (!noProposal.send) expect(noProposal.code).toBe('PROPOSAL_NOT_FOUND');
+
+    const proposed = await proposeVia(OP_PROPOSER, exceptionId, 'retain_missing_student');
+    expect(proposed.proposal.proposerUserId).toBe(OP_PROPOSER);
+    expect(proposed.proposal.proposedResolution).toBe('retain_missing_student');
+    expect(proposed.proposal.authorizesResolution).toBe(false);
+    expect(proposed.proposal.evidenceRevision).toMatch(/^r\d+:evidence:/);
+
+    // Proposer is pre-blocked locally; the server refuses too (test-only direct call).
+    const selfPlan = await approvePlanFor(OP_PROPOSER, exceptionId);
+    expect(selfPlan.send).toBe(false);
+    if (!selfPlan.send) expect(selfPlan.code).toBe('SELF_APPROVAL_FORBIDDEN');
+    review = await readReview(OP_PROPOSER, exceptionId);
+    const selfErr = await apiError(
+      as(OP_PROPOSER).approveSecondary(exceptionId, {
+        expectedVersion: review.caseVersion,
+        proposalId: review.currentProposal!.proposalId,
+      }),
     );
-    const byId = Object.fromEntries(rows.map((r) => [r.id, Number(r.valid)]));
-    expect(byId[first.approval.approvalId]).toBe(0);
-    expect(byId[second.approval.approvalId]).toBe(1);
+    expect(selfErr.status).toBe(403);
+    expect(selfErr.code).toBe('SELF_APPROVAL_FORBIDDEN');
+    expect(explainApprovalError(selfErr.code)).toMatch(/^SELF_APPROVAL_FORBIDDEN: /);
 
-    // Stale version after the approvals bumped it.
-    const stale = await apiError(reviewer.approveSecondary(item.exceptionId, reviewPlan.body));
-    expect(stale.code).toBe('STALE_VERSION');
-
-    // Oak rcc_operator is not an eligible reviewer and the planner never sends for it.
-    const oakPlan = planSecondaryApproval({
-      roles: await rolesOf(as(IDS.userOakRcc)),
-      actorId: IDS.userOakRcc,
-      type: item.type,
-      exceptionId: item.exceptionId,
-      status: item.status,
-      serverVersion: item.version,
-      ownerUserId: item.ownerUserId ?? null,
-      proposedResolution: 'retain_missing_student',
-    });
+    // Oak rcc_operator may read the review but is never offered approval or proposal.
+    const oakPlan = await approvePlanFor(IDS.userOakRcc, exceptionId);
     expect(oakPlan.send).toBe(false);
     if (!oakPlan.send) expect(oakPlan.code).toBe('ROLE_DENIED');
+
+    const plan = await approvePlanFor(OP_REVIEWER, exceptionId);
+    if (!plan.send) throw new Error(plan.message);
+    expect(Object.keys(plan.body).sort()).toEqual(['expectedVersion', 'proposalId']);
+    const approved = await as(OP_REVIEWER).approveSecondary(exceptionId, plan.body);
+    expect(approved.approval.reviewerUserId).toBe(OP_REVIEWER);
+    expect(approved.approval.proposalId).toBe(proposed.proposal.proposalId);
+    expect(approved.approval.authorizesResolution).toBe(false);
+
+    review = await readReview(IDS.userOakAdmin, exceptionId);
+    expect(review.currentProposal?.proposalId).toBe(proposed.proposal.proposalId);
+    expect(review.approvals).toHaveLength(1);
+    expect(review.approvals[0]!.reviewerUserId).toBe(OP_REVIEWER);
+    expect(review.approvals[0]!.valid).toBe(true);
+    expect(review.approvals[0]!.boundToCurrentRevision).toBe(true);
+    expect(review.approvedForCurrentRevision).toBe(true);
+    expect(review.authorizesResolution).toBe(false);
+    expect(approvalStatusText(review.approvals[0]!)).toMatch(/^Valid/);
+    expect(currentProposalText(review)).toMatch(/retain_missing_student/);
+
+    // The case is not resolved by approval.
+    const item = await as(OP_REVIEWER).getException(exceptionId);
+    expect(item.status).not.toBe('resolved');
   });
 
-  it('shows NO_ELIGIBLE_REVIEWER when no other eligible person is active', async () => {
-    const sessionId = await newSession('2026-11-18');
-    const proposer = as(OP_PROPOSER);
-    const created = await proposer.createException({
-      sessionId,
-      type: 'staff_disagreement',
-      severity: 'high',
-      reason: 'Synthetic P2-044 disagreement.',
+  it('a new proposal supersedes the old one: GET secondary-review after reload shows the approval invalidated; approving the old id is PROPOSAL_SUPERSEDED', async () => {
+    const { exceptionId } = await newDisagreement(OP_PROPOSER, '2026-11-18');
+    const first = await proposeVia(OP_PROPOSER, exceptionId, 'retain_missing_student');
+    const plan = await approvePlanFor(OP_REVIEWER, exceptionId);
+    if (!plan.send) throw new Error(plan.message);
+    const approved = await as(OP_REVIEWER).approveSecondary(exceptionId, plan.body);
+
+    const second = await proposeVia(OP_PROPOSER, exceptionId, 'reconcile_duplicate_visit');
+    expect(second.proposal.supersedesProposalId).toBe(first.proposal.proposalId);
+    expect(second.proposal.revision).toBeGreaterThan(first.proposal.revision);
+
+    const review = await readReview(OP_REVIEWER, exceptionId);
+    expect(review.currentProposal?.proposalId).toBe(second.proposal.proposalId);
+    expect(review.proposalHistory.find((p) => p.proposalId === first.proposal.proposalId)?.supersededAt).toBeTruthy();
+    const old = review.approvals.find((a) => a.approvalId === approved.approval.approvalId)!;
+    expect(old.valid).toBe(false);
+    expect(old.boundToCurrentRevision).toBe(false);
+    expect(old.invalidatedAt).toBeTruthy();
+    expect(review.approvedForCurrentRevision).toBe(false);
+    expect(approvalStatusText(old)).toMatch(/^Invalidated/);
+
+    const superseded = await apiError(
+      as(OP_REVIEWER).approveSecondary(exceptionId, {
+        expectedVersion: review.caseVersion,
+        proposalId: first.proposal.proposalId,
+      }),
+    );
+    expect(superseded.status).toBe(409);
+    expect(superseded.code).toBe('PROPOSAL_SUPERSEDED');
+    expect(explainApprovalError(superseded.code)).toMatch(/^PROPOSAL_SUPERSEDED: /);
+
+    const notFound = await apiError(
+      as(OP_REVIEWER).approveSecondary(exceptionId, { expectedVersion: review.caseVersion, proposalId: randomUUID() }),
+    );
+    expect(notFound.status).toBe(404);
+    expect(notFound.code).toBe('PROPOSAL_NOT_FOUND');
+    expect(explainApprovalError(notFound.code)).toMatch(/^PROPOSAL_NOT_FOUND: /);
+
+    // A school_admin is a different eligible person and can approve the current proposal.
+    const adminPlan = await approvePlanFor(IDS.userOakAdmin, exceptionId);
+    if (!adminPlan.send) throw new Error(adminPlan.message);
+    await as(IDS.userOakAdmin).approveSecondary(exceptionId, adminPlan.body);
+    const after = await readReview(OP_PROPOSER, exceptionId);
+    expect(after.approvedForCurrentRevision).toBe(true);
+    expect(after.approvals.filter((a) => a.valid).map((a) => a.reviewerUserId)).toEqual([IDS.userOakAdmin]);
+
+    // Stale version (test-only direct call with the pre-approval version).
+    const stale = await apiError(as(OP_REVIEWER).approveSecondary(exceptionId, adminPlan.body));
+    expect(stale.code).toBe('STALE_VERSION');
+  });
+
+  it('TEST-ONLY raw calls with server-owned fields return PROPOSAL_SERVER_OWNED / EVIDENCE_REVISION_SERVER_OWNED (the RCC client never sends them)', async () => {
+    const { exceptionId } = await newDisagreement(OP_PROPOSER, '2026-11-21');
+    await proposeVia(OP_PROPOSER, exceptionId, 'retain_missing_student');
+    const review = await readReview(OP_REVIEWER, exceptionId);
+    const approvalPath = `/v1/exceptions/${exceptionId}/secondary-approvals`;
+    const proposalPath = `/v1/exceptions/${exceptionId}/resolution-proposals`;
+    const base = { expectedVersion: review.caseVersion, proposalId: review.currentProposal!.proposalId };
+    const raw = (actor: string, path: string, body: Record<string, unknown>) =>
+      apiError(as(actor).request('POST', path, { body, idempotencyKey: `test-only-${randomUUID()}` }));
+
+    for (const extra of [{ proposedResolution: 'retain_missing_student' }, { proposerUserId: OP_PROPOSER }, { proposalDigest: 'x' }]) {
+      const err = await raw(OP_REVIEWER, approvalPath, { ...base, ...extra });
+      expect(err.status).toBe(422);
+      expect(err.code).toBe('PROPOSAL_SERVER_OWNED');
+      expect(explainApprovalError(err.code)).toMatch(/^PROPOSAL_SERVER_OWNED: /);
+    }
+    let err = await raw(OP_REVIEWER, approvalPath, { ...base, evidenceRevision: 'r1:evidence:none' });
+    expect(err.status).toBe(422);
+    expect(err.code).toBe('EVIDENCE_REVISION_SERVER_OWNED');
+    expect(explainApprovalError(err.code)).toMatch(/^EVIDENCE_REVISION_SERVER_OWNED: /);
+
+    for (const extra of [{ evidenceRevision: 'r9:evidence:none' }, { revision: 9 }, { proposalDigest: 'x' }]) {
+      err = await raw(OP_PROPOSER, proposalPath, {
+        expectedVersion: review.caseVersion,
+        proposedResolution: 'reconcile_duplicate_visit',
+        ...extra,
+      });
+      expect(err.status).toBe(422);
+      expect(err.code).toBe('EVIDENCE_REVISION_SERVER_OWNED');
+    }
+    // Nothing changed on the server.
+    const after = await readReview(OP_REVIEWER, exceptionId);
+    expect(after.caseVersion).toBe(review.caseVersion);
+    expect(after.approvals).toEqual([]);
+  });
+
+  it('only exception_operator is offered propose; school_admin and rcc_operator are refused by the planner and by the server', async () => {
+    const { exceptionId } = await newDisagreement(OP_PROPOSER, '2026-11-22');
+    const item = apiExceptionToView(await as(OP_PROPOSER).getException(exceptionId))!;
+    for (const actor of [IDS.userOakAdmin, IDS.userOakRcc]) {
+      const plan = planResolutionProposal({
+        roles: await rolesOf(as(actor)),
+        type: item.type,
+        exceptionId,
+        status: item.status,
+        serverVersion: item.version,
+        proposedResolution: 'retain_missing_student',
+      });
+      expect(plan.send).toBe(false);
+      if (!plan.send) expect(plan.code).toBe('ROLE_DENIED');
+      // Defense in depth (test-only direct call).
+      const err = await apiError(
+        as(actor).proposeResolution(exceptionId, { expectedVersion: item.version, proposedResolution: 'retain_missing_student' }),
+      );
+      expect(err.status).toBe(403);
+      expect(err.code).toBe('ROLE_DENIED');
+    }
+    // Types outside custody_restriction / staff_disagreement are not offered.
+    const other = planResolutionProposal({
+      roles: ['exception_operator'],
+      type: 'unknown_tag',
+      exceptionId,
+      status: 'open',
+      serverVersion: 1,
+      proposedResolution: 'retain_missing_student',
     });
+    expect(other.send).toBe(false);
+    if (!other.send) expect(other.code).toBe('SECONDARY_REVIEW_NOT_APPLICABLE');
+  });
+
+  it('the case creator and the case owner cannot approve (SELF_APPROVAL_FORBIDDEN); the proposer as the only eligible person also gets SELF_APPROVAL_FORBIDDEN', async () => {
+    // Creator: OP_REVIEWER creates, OP_PROPOSER proposes, OP_REVIEWER approving is refused by the server.
+    const { exceptionId } = await newDisagreement(OP_REVIEWER, '2026-11-23');
+    await proposeVia(OP_PROPOSER, exceptionId, 'retain_missing_student');
+    const creatorPlan = await approvePlanFor(OP_REVIEWER, exceptionId);
+    if (!creatorPlan.send) throw new Error('creator is not known client-side; the server decides');
+    const creatorErr = await apiError(as(OP_REVIEWER).approveSecondary(exceptionId, creatorPlan.body));
+    expect(creatorErr.status).toBe(403);
+    expect(creatorErr.code).toBe('SELF_APPROVAL_FORBIDDEN');
+
+    // Owner: owner set test-locally (no owner-assign route in this contract).
+    await db.run(`UPDATE exception_case SET owner_user_id = ? WHERE id = ?`, [IDS.userOakAdmin, exceptionId]);
+    const ownerPlan = await approvePlanFor(IDS.userOakAdmin, exceptionId);
+    expect(ownerPlan.send).toBe(false);
+    if (!ownerPlan.send) expect(ownerPlan.code).toBe('SELF_APPROVAL_FORBIDDEN');
+    const review = await readReview(IDS.userOakAdmin, exceptionId);
+    const ownerErr = await apiError(
+      as(IDS.userOakAdmin).approveSecondary(exceptionId, {
+        expectedVersion: review.caseVersion,
+        proposalId: review.currentProposal!.proposalId,
+      }),
+    );
+    expect(ownerErr.status).toBe(403);
+    expect(ownerErr.code).toBe('SELF_APPROVAL_FORBIDDEN');
+
+    // Proposer as the only active eligible person: SELF_APPROVAL_FORBIDDEN is checked first on db97209.
+    const solo = await newDisagreement(OP_PROPOSER, '2026-11-24');
+    await proposeVia(OP_PROPOSER, solo.exceptionId, 'retain_missing_student');
     const eligible = await db.all<{ user_id: string; roles_json: string }>(
       `SELECT user_id, roles_json FROM membership WHERE school_id = ? AND deactivated_at IS NULL`,
       [IDS.schoolOak],
@@ -401,26 +558,120 @@ describe('P2-044 real cloud-api: secondary approval', () => {
       await db.run(`UPDATE membership SET deactivated_at = ? WHERE user_id = ? AND school_id = ?`, [now, id, IDS.schoolOak]);
     }
     try {
-      const plan = planSecondaryApproval({
-        roles: await rolesOf(proposer),
-        actorId: OP_PROPOSER,
-        type: 'staff_disagreement',
-        exceptionId: created.exceptionId,
-        status: created.status ?? 'open',
-        serverVersion: created.version,
-        ownerUserId: created.ownerUserId ?? null,
-        proposedResolution: 'retain_missing_student',
-      });
-      if (!plan.send) throw new Error(plan.message);
-      const err = await apiError(proposer.approveSecondary(created.exceptionId, plan.body));
-      expect(err.status).toBe(409);
-      expect(err.code).toBe('NO_ELIGIBLE_REVIEWER');
-      expect(explainApprovalError(err.code)).toMatch(/^NO_ELIGIBLE_REVIEWER: /);
+      const r = await readReview(OP_PROPOSER, solo.exceptionId);
+      const err = await apiError(
+        as(OP_PROPOSER).approveSecondary(solo.exceptionId, {
+          expectedVersion: r.caseVersion,
+          proposalId: r.currentProposal!.proposalId,
+        }),
+      );
+      expect(err.status).toBe(403);
+      expect(err.code).toBe('SELF_APPROVAL_FORBIDDEN');
     } finally {
       for (const id of others) {
         await db.run(`UPDATE membership SET deactivated_at = NULL WHERE user_id = ? AND school_id = ?`, [id, IDS.schoolOak]);
       }
     }
+  });
+
+  it('a session-less case reads sessionId null; screens show it and the visit action is blocked', async () => {
+    // POST /v1/exceptions requires a session, so the session-less row is inserted test-locally,
+    // the way the backend P2-042b test does (exception_case.session_id is nullable).
+    const id = randomUUID();
+    const now = new Date().toISOString();
+    await db.run(
+      `INSERT INTO exception_case (
+         id, tenant_id, school_id, session_id, exception_type, severity, owner_user_id, state, reason, version,
+         prior_actions_json, allowed_resolutions_json, evidence_refs_json, secondary_reviewer_required,
+         opened_at, created_at, actor_id, actor_role
+       ) VALUES (?, ?, ?, NULL, 'custody_restriction', 'high', NULL, 'open', 'Synthetic P2-044b session-less case.', 1,
+         '[]', '[]', '[]', 1, ?, ?, ?, 'exception_operator')`,
+      [id, IDS.tenant, IDS.schoolOak, now, now, OP_REVIEWER],
+    );
+    const dto = await as(OP_PROPOSER).getException(id);
+    expect(dto.sessionId).toBeNull();
+    const view = apiExceptionToView(dto)!;
+    expect(view.sessionId).toBeNull();
+    const gate = planMismatchedVisitResolve({
+      roles: ['rcc_operator'],
+      type: 'mismatched_tag_plate',
+      visitId: randomUUID(),
+      sessionId: view.sessionId,
+      visitVersion: 1,
+    });
+    expect(gate.send).toBe(false);
+    if (!gate.send) expect(gate.code).toBe('WORKFLOW_TARGET_MISSING');
+    // Proposal still works on a session-less custody case.
+    const proposed = await proposeVia(OP_PROPOSER, id, 'retain_missing_student');
+    expect(proposed.proposal.exceptionId).toBe(id);
+  });
+});
+
+describe('P2-044b real cloud-api: reconciliation computed at close', () => {
+  it('a queued visit or an open batch gives 409 RECONCILIATION_INCOMPLETE through the admin plan; the reference id does not bypass it', async () => {
+    const sessionId = await newSession('2026-11-26');
+    const admin = as(IDS.userOakAdmin);
+    const adminRoles = await rolesOf(admin);
+    const visitId = await insertVisit(sessionId, 'queued');
+    const s = await serverSession(admin, sessionId);
+    for (const ref of [RECON, randomUUID()]) {
+      const plan = planSessionClose({
+        roles: adminRoles,
+        sessionId,
+        sessionStatus: s.status,
+        serverVersion: s.version,
+        reconciliationReportId: ref,
+        unresolvedCaseIds: [],
+        acknowledgements: [],
+      });
+      if (!plan.send) throw new Error(plan.message);
+      const err = await apiError(admin.closeSession(sessionId, plan.body));
+      expect(err.status).toBe(409);
+      expect(err.code).toBe('RECONCILIATION_INCOMPLETE');
+      expect(isRefusalNotConflict(err.status, err.code)).toBe(true);
+      const shown = explainSessionError(err.code, err.message);
+      expect(shown).toMatch(/^RECONCILIATION_INCOMPLETE: /);
+      expect(shown).toMatch(/computed by the server/);
+    }
+    expect((await serverSession(admin, sessionId)).status).toBe('active');
+
+    await db.run(`UPDATE vehicle_visit SET state = 'cancelled' WHERE id = ?`, [visitId]);
+    const batchId = randomUUID();
+    await db.run(
+      `INSERT INTO batch (id, tenant_id, school_id, session_id, lane_id, state, version) VALUES (?, ?, ?, ?, 'lane-1', 'forming', 1)`,
+      [batchId, IDS.tenant, IDS.schoolOak, sessionId],
+    );
+    const plan = planSessionClose({
+      roles: adminRoles,
+      sessionId,
+      sessionStatus: s.status,
+      serverVersion: s.version,
+      reconciliationReportId: RECON,
+      unresolvedCaseIds: [],
+      acknowledgements: [],
+    });
+    if (!plan.send) throw new Error(plan.message);
+    const err = await apiError(admin.closeSession(sessionId, plan.body));
+    expect(err.code).toBe('RECONCILIATION_INCOMPLETE');
+
+    await db.run(`UPDATE batch SET state = 'closed' WHERE id = ?`, [batchId]);
+    const closed = await admin.closeSession(sessionId, plan.body);
+    expect(closed.session.status).toBe('closed');
+  });
+});
+
+describe('P2-044b real cloud-api: disassociated visit cannot be batched', () => {
+  it('POST /v1/batches with a disassociated visit gives 409 VISIT_DISASSOCIATED, shown as a reason (not a refresh conflict)', async () => {
+    const sessionId = await newSession('2026-11-25');
+    const rcc = as(IDS.userOakRcc);
+    const visitId = await insertVisit(sessionId, 'needs_resolution');
+    const disassociated = await rcc.resolveVisitUnknown(visitId, 1);
+    expect(disassociated.disassociated).toBe(true);
+    const err = await apiError(rcc.createBatch({ sessionId, laneId: 'lane-1', visitIds: [visitId] }));
+    expect(err.status).toBe(409);
+    expect(err.code).toBe('VISIT_DISASSOCIATED');
+    expect(isRefusalNotConflict(err.status, err.code)).toBe(true);
+    expect(explainServerCode(err.code, err.message)).toMatch(/^VISIT_DISASSOCIATED: /);
   });
 });
 

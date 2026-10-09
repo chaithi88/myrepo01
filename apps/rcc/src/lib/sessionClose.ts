@@ -8,6 +8,7 @@
  * client has no server version it does not send (VERSION_REQUIRED shown locally).
  * Reasons are fixed choices, not free text (no narrative field). RG-016 stays open.
  */
+import { SERVER_CODE_COPY, explainServerCode } from './serverCodes.js';
 
 export const SESSION_CLOSE_ROLE = 'school_admin';
 
@@ -43,31 +44,20 @@ export const REOPEN_DOES_NOT =
 const ROLE_BLOCK =
   'ROLE_DENIED: only school_admin may close or reopen a session. Delegated RCC close is not enabled. No request will be sent.';
 
-/** Server codes from POST /close and /reopen with operator-facing reasons. */
-export const SESSION_ERROR_COPY: Record<string, string> = {
-  DISPOSITION_INCOMPLETE: 'A student has no terminal disposition yet.',
-  HELD_STAFF_REQUIRED: 'A held student needs named responsible staff (set on the hold).',
-  RECONCILIATION_INCOMPLETE: 'A visit or batch is not reconciled on the authoritative rows.',
-  ACKNOWLEDGEMENT_INCOMPLETE:
-    'Each unresolved case needs a named owner and exactly one acknowledgement.',
-  STALE_VERSION: 'The session changed since it was loaded. Refresh to get the current version. Not retried automatically.',
-  VERSION_REQUIRED: 'No server session version was sent. Refresh before trying again.',
-  ALREADY_CLOSED: 'The session is already closed.',
-  NOT_CLOSED: 'Only a closed session can be reopened.',
-  IDEMPOTENCY_CONFLICT: 'This idempotency key was already used with a different body.',
-  INVALID_STATE: 'The session is not in a state that can be closed.',
-  REASON_REQUIRED: 'Reopen needs a reason.',
-  ROLE_DENIED: 'Only school_admin may close or reopen.',
-  RESTRICTION_DETAIL_FORBIDDEN: 'Custody text is not accepted.',
-  CLOSE_EFFECT_FORBIDDEN: 'Close and reopen do not clear holds, resolve cases, or mark collected.',
-  SESSION_NOT_FOUND: 'Session not found in this school.',
-  VALIDATION: 'The request was rejected as invalid.',
-};
+/** Server codes from POST /close and /reopen, via the shared readable-reason map. */
+export const SESSION_ERROR_COPY: Record<string, string> = SERVER_CODE_COPY;
 
 export function explainSessionError(code: string, message?: string): string {
-  const copy = SESSION_ERROR_COPY[code] ?? 'The server refused the request.';
-  return `${code}: ${copy}${message ? ` (${message})` : ''}`;
+  return explainServerCode(code, message);
 }
+
+/**
+ * The close request still requires reconciliationReportId (uuid) on db97209. The server stores it
+ * on the closure report. It is not proof and reconciles nothing: the server itself checks every
+ * visit and batch at close (409 RECONCILIATION_INCOMPLETE).
+ */
+export const RECONCILIATION_REFERENCE_COPY =
+  'Reconciliation is computed by the server from visits and batches at close. The reference id below is only stored on the closure report; it is not proof and does not reconcile anything.';
 
 export interface SessionCloseAck {
   caseId: string;
@@ -93,7 +83,7 @@ export type SessionClosePlan =
         | 'ROLE_DENIED'
         | 'VERSION_REQUIRED'
         | 'ALREADY_CLOSED'
-        | 'RECONCILIATION_REPORT_ID_REQUIRED'
+        | 'RECONCILIATION_REFERENCE_REQUIRED'
         | 'ACKNOWLEDGEMENT_INCOMPLETE'
         | 'OFFLINE';
       message: string;
@@ -143,9 +133,9 @@ export function planSessionClose(input: {
   if (!UUID_RE.test(recon)) {
     return {
       send: false,
-      code: 'RECONCILIATION_REPORT_ID_REQUIRED',
+      code: 'RECONCILIATION_REFERENCE_REQUIRED',
       message:
-        'Enter the reconciliation report id (uuid). The server stores it on the closure report; it is not proof of reconciliation and the client does not generate one. No request will be sent.',
+        'The close request requires a reference id (uuid) that the server stores on the closure report. It is not proof and does not reconcile anything; the client does not generate one. No request will be sent.',
     };
   }
   const acks: SessionCloseAck[] = [];

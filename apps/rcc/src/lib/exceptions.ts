@@ -103,7 +103,8 @@ const NON_EXCEPTION_STATES = new Set([
 export interface ExceptionCaseView {
   exceptionId: string;
   schoolId: string;
-  sessionId: string;
+  /** null for a session-less case (P2-041c); never ''. */
+  sessionId: string | null;
   studentId: string | null;
   dismissalId: string | null;
   visitId: string | null;
@@ -445,7 +446,7 @@ export function decideExceptionResolve(input: {
 export function apiExceptionToView(raw: {
   exceptionId: string;
   schoolId: string;
-  sessionId: string;
+  sessionId: string | null;
   studentId?: string | null;
   dismissalId?: string | null;
   visitId?: string | null;
@@ -473,7 +474,7 @@ export function apiExceptionToView(raw: {
   return {
     exceptionId: raw.exceptionId,
     schoolId: raw.schoolId,
-    sessionId: raw.sessionId,
+    sessionId: raw.sessionId || null,
     studentId: raw.studentId ?? null,
     dismissalId: raw.dismissalId ?? null,
     visitId: raw.visitId ?? null,
