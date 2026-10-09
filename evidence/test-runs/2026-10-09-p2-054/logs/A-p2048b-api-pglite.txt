@@ -1,0 +1,44 @@
+# 2026-10-09T14:47:22-0500 HEAD=a505fece8634a7dff10830d40f7bece8bb8f161c driver=pglite
+# cmd: env CLOUD_DB_DRIVER=pglite node --import tsx --test --test-reporter=spec tests/acceptance/p2-054/p2048b-api.test.ts
+▶ 0 identities
+  ✔ QA identities resolve with intended roles; userOakRcc unchanged (rcc_operator+pickup_staff) (53.649323ms)
+✔ 0 identities (2698.910728ms)
+▶ A VISIT_DISASSOCIATED at handoff / reserve-release / commit-consumption (RG016 P2-048a §1)
+  ✔ A1 handoff: disassociated visit -> 409 VISIT_DISASSOCIATED; everything unchanged; retry same key still 409 (136.943266ms)
+  ✔ A1-control handoff on a re-resolved (never disassociated) visit with the same fixture -> 200 release_authorized (65.791086ms)
+  ✔ A2 reserve-release on a disassociated visit -> 409; no reservation; grant/audit/outbox unchanged (107.905778ms)
+  ✔ A3 reserve -> disassociate -> commit-consumption -> 409; reservation, grant, version, audit, outbox unchanged (146.909071ms)
+  ✔ A3-control reserve -> commit on a clean visit -> 200 consumed (proves the 409s are the disassociation rule) (60.017371ms)
+  ✔ A4 observation: reserve with visitId null for a student whose visit is disassociated (contract keys on the visit) (69.215077ms)
+  ✔ A5 no re-link: every disassociated visit keeps vehicle/family null; a rejected re-associate resolve changes nothing (34.424324ms)
+  ✔ A6 no signal command for any session used by the rejection cases (2.873056ms)
+✔ A VISIT_DISASSOCIATED at handoff / reserve-release / commit-consumption (RG016 P2-048a §1) (625.100209ms)
+▶ B POST /exceptions/{id}/owner (RG016 P2-048a §2; OpenAPI assignExceptionOwner)
+  ✔ B1 roles: rcc_operator, pickup_staff, guardian, userOakRcc (rcc+pickup), Pine-only operator via Oak header -> 403 ROLE_DENIED; no write (24.370392ms)
+  ✔ B2 cross-school / unknown case -> 404 NOT_FOUND (21.603065ms)
+  ✔ B3 ineligible owner -> 422 OWNER_NOT_ELIGIBLE (guardian, deactivated, other-school, no membership, unknown user) (45.601934ms)
+  ✔ B4 version: omitted/null -> 409 VERSION_REQUIRED; mismatch -> 409 STALE_VERSION; non-integer/0 -> 422 VALIDATION (25.222072ms)
+  ✔ B5 reason: missing / empty / blank / non-string -> 422 REASON_REQUIRED; malformed fields -> 422 VALIDATION; bay -> 400; no key -> 400 (37.535866ms)
+  ✔ B6 school_admin assigns first owner: 200; response/audit/event per contract; version bumped; status unchanged (57.281696ms)
+  ✔ B7 idempotency: same key + same body -> same response, no second audit/event/version; same key + different body -> 409 IDEMPOTENCY_CONFLICT (20.58521ms)
+  ✔ B8 exception_operator reassigns A -> B: 200; previous=A; audit before=A after=B; event actorRole exception_operator (25.873608ms)
+  ✔ B9 eligible staff owners beyond exception_operator (pickup_staff) accepted; observations for open questions (44.28288ms)
+✔ B POST /exceptions/{id}/owner (RG016 P2-048a §2; OpenAPI assignExceptionOwner) (335.898221ms)
+▶ B-close ownerless case: assign owner, then A2 close succeeds (RG016 A2 "named owner" + P2-048a)
+  ✔ unowned open case blocks close (ACKNOWLEDGEMENT_INCOMPLETE); after assignment close -> 200; case stays open and owned (68.903955ms)
+✔ B-close ownerless case: assign owner, then A2 close succeeds (RG016 A2 "named owner" + P2-048a) (69.164776ms)
+▶ C ownership grants no self-approval (RG016 B1 separation + P2-048a §2)
+  ✔ C1 current owner (assigned via the new route) approving -> 403 SELF_APPROVAL_FORBIDDEN; no approval row (10.486808ms)
+  ✔ C2 owner + proposer: reassign owner to the proposer -> proposer approving -> 403 SELF_APPROVAL_FORBIDDEN (36.474379ms)
+  ✔ C3 owner who proposes a new proposal then approves it -> 403 SELF_APPROVAL_FORBIDDEN (49.664271ms)
+  ✔ C4 approver later becomes owner -> reviewerStillEligible false (approval stops counting) (49.047458ms)
+  ✔ C5 pickup_staff owner gains no review/propose role -> 403 on approve and propose (29.914833ms)
+✔ C ownership grants no self-approval (RG016 B1 separation + P2-048a §2) (233.297826ms)
+ℹ tests 24
+ℹ suites 5
+ℹ pass 24
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4762.886209

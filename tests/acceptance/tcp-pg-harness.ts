@@ -99,7 +99,7 @@ function redact(u: URL): string {
   return c.toString();
 }
 
-async function applyProductSchema(dbUrl: string): Promise<string[]> {
+export async function applyProductSchema(dbUrl: string): Promise<string[]> {
   const client = new pg.Client({ connectionString: dbUrl, connectionTimeoutMillis: 5000 });
   await client.connect();
   const applied: string[] = [];
@@ -147,7 +147,9 @@ export interface PgHarnessInfo {
 /** Create a fresh disposable DB, apply product schema, open product PgStore + seed, and guard. */
 export async function openTcpPgStore(): Promise<{ db: DbClient; info: PgHarnessInfo }> {
   const target = guardAdminUrl(process.env.RG_QA_PG_ADMIN_URL);
-  const database = `rg_qa_p2049_${randomUUID().replace(/-/g, '').slice(0, 16)}`;
+  // P2-054: optional prefix override (lowercase [a-z0-9_] only); default unchanged for P2-049.
+  const prefix = /^[a-z][a-z0-9_]{0,30}$/.test(process.env.RG_QA_PG_DB_PREFIX ?? '') ? process.env.RG_QA_PG_DB_PREFIX! : 'rg_qa_p2049';
+  const database = `${prefix}_${randomUUID().replace(/-/g, '').slice(0, 16)}`;
   if (database === DEMO_DB) throw new Error('unreachable');
 
   const admin = new pg.Client({ connectionString: target.adminUrl.toString(), connectionTimeoutMillis: 5000 });
@@ -203,7 +205,7 @@ export async function openTcpPgStore(): Promise<{ db: DbClient; info: PgHarnessI
   if (Number(row!.tenants) < 1) await fail('seed did not create a tenant');
 
   const guard = {
-    task: 'P2-049',
+    task: process.env.RG_QA_TASK ?? 'P2-049',
     file: process.argv[1] ?? null,
     requestedDriver: process.env.CLOUD_DB_DRIVER,
     resolvedDriver: db.driver,

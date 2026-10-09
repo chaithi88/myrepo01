@@ -15,6 +15,14 @@
  *   pglite        -> fresh IN-MEMORY PGlite (never infra/pglite/data, never a shared dir)
  *   pg / anything else -> refused (would point at a real Postgres such as the 5432 demo).
  * Assertions in the tests are unchanged by this switch.
+ *
+ * P2-054 (test-only, tests/ only): CLOUD_DB_DRIVER=pg is now accepted and routed through the
+ * P2-049 guarded TCP harness (../tcp-pg-harness.ts openTcpPgStore): RG_QA_PG_ADMIN_URL must be a
+ * disposable loopback TCP instance; port 5432, database rideguard_cloud, non-loopback/unix-socket
+ * hosts are refused before connecting; after open the store must be PgStore (driver 'pg', never
+ * sql.js/PGlite) and SELECT version() / inet_server_addr() / inet_server_port() /
+ * current_database() must match. A fresh database is created per harness open (= per test file)
+ * and dropped on close. CLOUD_DATABASE_URL is never read. Any other value is still refused.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -24,6 +32,7 @@ import { seedSyntheticFixture } from '../../../services/cloud-api/src/db/seed.ts
 import { IDS } from '../../../services/cloud-api/src/db/ids.ts';
 import { buildApp } from '../../../services/cloud-api/src/app.ts';
 import { mintSyntheticToken } from '../../../services/cloud-api/src/auth/syntheticToken.ts';
+import { openTcpPgStore } from '../tcp-pg-harness.ts';
 
 export { IDS };
 
@@ -54,13 +63,14 @@ export const QA_ROLES: Record<string, string[]> = {
   [QA.resolver]: ['exception_operator'],
 };
 
-export type QaDriver = 'sqljs' | 'pglite';
+export type QaDriver = 'sqljs' | 'pglite' | 'pg';
 
 export function qaDriver(): QaDriver {
   const raw = (process.env.CLOUD_DB_DRIVER ?? '').trim().toLowerCase();
   if (raw === '' || raw === 'sqljs') return 'sqljs';
   if (raw === 'pglite') return 'pglite';
-  throw new Error(`P2-045 QA harness: CLOUD_DB_DRIVER=${raw} refused (only sqljs | pglite; never a real Postgres)`);
+  if (raw === 'pg') return 'pg'; // P2-054: guarded disposable TCP Postgres only (see header)
+  throw new Error(`P2-045 QA harness: CLOUD_DB_DRIVER=${raw} refused (only sqljs | pglite | pg[guarded TCP])`);
 }
 
 /** Driver-neutral JSON column read (sql.js TEXT vs PGlite JSONB object). */
@@ -91,7 +101,14 @@ export async function insertQaUser(db: DbClient, id: string, roles: string[], na
 export async function startHarness(opts: { port: number; dbPath: string }): Promise<Harness> {
   const driver = qaDriver();
   let db: DbClient;
-  if (driver === 'pglite') {
+  let dispose: (() => Promise<void>) | undefined;
+  let pgDatabase: string | null = null;
+  if (driver === 'pg') {
+    const opened = await openTcpPgStore(); // throws on any guard failure; no fallback
+    db = opened.db;
+    dispose = opened.info.dropDatabase;
+    pgDatabase = opened.info.database;
+  } else if (driver === 'pglite') {
     db = await openCloudDb({ driver: 'pglite', pgliteMemory: true, filePath: null, seed: seedSyntheticFixture });
   } else {
     fs.mkdirSync(path.dirname(opts.dbPath), { recursive: true });
@@ -105,11 +122,12 @@ export async function startHarness(opts: { port: number; dbPath: string }): Prom
   return {
     driver,
     db,
-    dbPath: driver === 'pglite' ? '(pglite in-memory)' : opts.dbPath,
+    dbPath: driver === 'pglite' ? '(pglite in-memory)' : driver === 'pg' ? `(tcp pg ${pgDatabase})` : opts.dbPath,
     baseUrl: `http://127.0.0.1:${opts.port}`,
     close: async () => {
       await app.close();
       await db.close();
+      if (dispose) await dispose();
     },
   };
 }
