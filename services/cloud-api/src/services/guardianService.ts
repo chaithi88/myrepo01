@@ -42,9 +42,27 @@ export function parseStringArray(raw: unknown): string[] {
   return [];
 }
 
-function isActiveInterval(from: string, to: string | null | undefined, nowIso: string): boolean {
-  if (from && from > nowIso) return false;
-  if (to && to <= nowIso) return false;
+/**
+ * P2-042 (P2-040 cancel defect): compare instants, not strings. node-postgres returns
+ * TIMESTAMPTZ as a JS Date, and String(Date) ("Fri Oct 09 2026 ...") sorts after any ISO
+ * string, which made a current relationship look future-dated on Postgres. Accepts Date
+ * objects, ISO strings, and epoch ms. An unparseable bound fails closed (not active).
+ */
+export function toInstantMs(value: unknown): number | null {
+  if (value == null || value === '') return null;
+  if (value instanceof Date) return value.getTime();
+  if (typeof value === 'number') return Number.isFinite(value) ? value : Number.NaN;
+  const ms = Date.parse(String(value));
+  return Number.isNaN(ms) ? Number.NaN : ms;
+}
+
+export function isActiveInterval(from: unknown, to: unknown, now: unknown): boolean {
+  const nowMs = toInstantMs(now);
+  if (nowMs == null || Number.isNaN(nowMs)) return false;
+  const fromMs = toInstantMs(from);
+  if (fromMs != null && (Number.isNaN(fromMs) || fromMs > nowMs)) return false;
+  const toMs = toInstantMs(to);
+  if (toMs != null && (Number.isNaN(toMs) || toMs <= nowMs)) return false;
   return true;
 }
 
@@ -115,7 +133,7 @@ export async function requireActiveRelationship(
      WHERE r.school_id = ? AND r.guardian_user_id = ? AND r.student_id = ?`,
     [actor.schoolId, actor.actorId, studentId],
   );
-  if (!row || !isActiveInterval(String(row.effective_from), row.effective_to, nowIso)) {
+  if (!row || !isActiveInterval(row.effective_from, row.effective_to, nowIso)) {
     throw new ApiError(
       403,
       'RELATIONSHIP_DENIED',
@@ -165,7 +183,7 @@ export async function listGuardianRelationships(
 
   // Per-student rows only — never expand household siblings without an explicit link.
   const relationships: RelationshipRow[] = rows
-    .filter((r) => isActiveInterval(String(r.effective_from), r.effective_to, nowIso))
+    .filter((r) => isActiveInterval(r.effective_from, r.effective_to, nowIso))
     .map((r) => ({
       id: String(r.id),
       schoolId: String(r.school_id),

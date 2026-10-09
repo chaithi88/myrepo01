@@ -351,6 +351,7 @@ CREATE TABLE student_dismissal (
   state         TEXT NOT NULL,
   release_commit_id UUID,
   version       INTEGER NOT NULL DEFAULT 1,
+  held_responsible_staff_id UUID, -- P2-042 named staff for a held student
   -- INV-01: one active dismissal record per student per session
   UNIQUE (session_id, student_id)
 );
@@ -485,8 +486,60 @@ CREATE TABLE exception_case (
   resolved_at   TIMESTAMPTZ,
   opened_at     TIMESTAMPTZ,
   actor_id      TEXT,
-  actor_role    TEXT
+  actor_role    TEXT,
+  delegation_id UUID -- P2-042
 );
+
+
+-- P2-042 (mirrors migration 0013). Insert-only closure report; reopen does not update it.
+CREATE TABLE session_closure_report (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id     UUID NOT NULL REFERENCES tenant(id),
+  school_id     UUID NOT NULL REFERENCES school(id),
+  session_id    UUID NOT NULL REFERENCES dismissal_session(id),
+  closed_by     TEXT NOT NULL,
+  session_version INTEGER NOT NULL,
+  report_json   TEXT NOT NULL,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX session_closure_report_session
+  ON session_closure_report (session_id, created_at);
+
+-- P2-042 B1 secondary approval (authenticated reviewer; not a named reviewer).
+CREATE TABLE exception_secondary_approval (
+  id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id           UUID NOT NULL REFERENCES tenant(id),
+  school_id           UUID NOT NULL REFERENCES school(id),
+  exception_id        UUID NOT NULL REFERENCES exception_case(id),
+  reviewer_user_id    TEXT NOT NULL,
+  reviewer_role       TEXT NOT NULL,
+  proposer_user_id    TEXT NOT NULL,
+  proposed_resolution TEXT NOT NULL,
+  evidence_revision   TEXT NOT NULL,
+  proposal_digest     TEXT NOT NULL,
+  valid               INTEGER NOT NULL DEFAULT 1,
+  approved_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+  invalidated_at      TIMESTAMPTZ,
+  audit_id            UUID
+);
+CREATE INDEX exception_secondary_approval_case
+  ON exception_secondary_approval (exception_id, approved_at);
+
+-- P2-042 C3 visit disassociation (visit resolve unknown:true). Not an exception resolution.
+CREATE TABLE visit_disassociation (
+  id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id         UUID NOT NULL REFERENCES tenant(id),
+  school_id         UUID NOT NULL REFERENCES school(id),
+  session_id        UUID NOT NULL REFERENCES dismissal_session(id),
+  visit_id          UUID NOT NULL REFERENCES vehicle_visit(id),
+  actor_id          TEXT NOT NULL,
+  prior_vehicle_id  UUID,
+  prior_family_id   UUID,
+  visit_version     INTEGER NOT NULL,
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX visit_disassociation_visit
+  ON visit_disassociation (visit_id, created_at);
 
 CREATE TABLE audit_event (
   id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),

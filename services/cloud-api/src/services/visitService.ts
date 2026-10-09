@@ -77,7 +77,13 @@ async function toVisitDto(
     state: row.state,
     version: Number(row.version),
     studentIds: students.map((s) => String(s.student_id)),
+    ...(await disassociationFields(db, row)),
   };
+}
+
+async function disassociationFields(db: DbClient, row: VisitRow) {
+  const disassociation = await latestVisitDisassociation(db, String(row.school_id), String(row.id));
+  return { disassociated: disassociation != null, disassociation };
 }
 
 function ctx(
@@ -634,15 +640,104 @@ export async function resolveVisit(
     throw new ApiError(result.code === 'VERSION_CONFLICT' ? 409 : 409, result.code, result.message);
   }
 
-  await db.run(`UPDATE vehicle_visit SET state = ?, version = ? WHERE id = ? AND version = ?`, [
-    result.to,
-    result.version,
-    visitId,
-    body.expectedVersion,
-  ]);
+  // P2-042 C3: unknown:true (no selected vehicle) disassociates the false observation.
+  // Persisted as its own visit_disassociation row, named apart from exception resolution.
+  // It never resolves an exception, clears a hold, authorizes exit, or marks collected.
+  const disassociate = body.unknown === true && !body.selectedVehicleId;
+  await db.transaction(async () => {
+    await db.run(`UPDATE vehicle_visit SET state = ?, version = ? WHERE id = ? AND version = ?`, [
+      result.to,
+      result.version,
+      visitId,
+      body.expectedVersion,
+    ]);
+    if (disassociate) {
+      await db.run(
+        `UPDATE vehicle_visit SET vehicle_id = NULL, family_id = NULL WHERE id = ? AND school_id = ?`,
+        [visitId, actor.schoolId],
+      );
+      await db.run(
+        `INSERT INTO visit_disassociation
+          (id, tenant_id, school_id, session_id, visit_id, actor_id, prior_vehicle_id, prior_family_id, visit_version, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          uuidv4(),
+          actor.tenantId,
+          actor.schoolId,
+          String(row.session_id),
+          visitId,
+          actor.actorId,
+          row.vehicle_id == null ? null : String(row.vehicle_id),
+          row.family_id == null ? null : String(row.family_id),
+          result.version,
+          new Date().toISOString(),
+        ],
+      );
+      await db.run(
+        `INSERT INTO audit_event
+          (id, tenant_id, school_id, actor_id, action, entity_type, entity_id, outcome, state_version,
+           before_state, after_state, session_id)
+         VALUES (?, ?, ?, ?, 'visit_disassociate_observation', 'vehicle_visit', ?, 'success', ?, ?, ?, ?)`,
+        [
+          uuidv4(),
+          actor.tenantId,
+          actor.schoolId,
+          actor.actorId,
+          visitId,
+          result.version,
+          String(row.state),
+          String(result.to),
+          String(row.session_id),
+        ],
+      );
+    }
+  });
 
   const updated = (await db.get<VisitRow>(`SELECT * FROM vehicle_visit WHERE id = ?`, [visitId]))!;
   return await toVisitDto(db, updated);
+}
+
+export interface VisitDisassociationDto {
+  disassociationId: string;
+  visitId: string;
+  actorId: string;
+  disassociatedAt: string | null;
+  visitVersion: number;
+  /** Disassociation is not exception resolution. */
+  resolvesException: false;
+  marksCollected: false;
+  authorizesExit: false;
+}
+
+export async function latestVisitDisassociation(
+  db: DbClient,
+  schoolId: string,
+  visitId: string,
+): Promise<VisitDisassociationDto | null> {
+  const row = await db.get<{
+    id: string;
+    visit_id: string;
+    actor_id: string;
+    created_at: unknown;
+    visit_version: number;
+  }>(
+    `SELECT id, visit_id, actor_id, created_at, visit_version FROM visit_disassociation
+     WHERE visit_id = ? AND school_id = ?
+     ORDER BY created_at DESC, id DESC`,
+    [visitId, schoolId],
+  );
+  if (!row) return null;
+  const at = row.created_at instanceof Date ? row.created_at.toISOString() : row.created_at == null ? null : String(row.created_at);
+  return {
+    disassociationId: String(row.id),
+    visitId: String(row.visit_id),
+    actorId: String(row.actor_id),
+    disassociatedAt: at,
+    visitVersion: Number(row.visit_version),
+    resolvesException: false,
+    marksCollected: false,
+    authorizesExit: false,
+  };
 }
 
 export async function getVisitScoped(

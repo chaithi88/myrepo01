@@ -22,12 +22,14 @@ import {
   EXCEPTION_CREATE_ROLES,
   EXCEPTION_READ_ROLES,
   EXCEPTION_RESOLVE_ROLES,
+  EXCEPTION_REVIEW_ROLES,
   AUDIT_READ_ROLES,
   MEMBERSHIP_WRITE_ROLES,
   INVITATION_PENDING_LIST_ROLES,
   QR_VALIDATE_ROLES,
   RCC_OPS_ROLES,
   RELEASE_COMMIT_ROLES,
+  SESSION_CLOSE_ROLES,
   SESSION_MUTATION_ROLES,
   VERIFICATION_WRITE_ROLES,
   VISIT_RESOLVE_ROLES,
@@ -188,14 +190,14 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
 
   app.post<{
     Params: { sessionId: string };
-    Body: { expectedVersion: number };
+    Body: { expectedVersion: number; unresolvedCaseAcknowledgements?: unknown };
   }>('/v1/sessions/:sessionId/close', async (req, reply) => {
     const actor = await resolveActor(db, req);
-    requireRole(actor, SESSION_MUTATION_ROLES);
+    requireRole(actor, SESSION_CLOSE_ROLES);
     const key = requireIdempotencyKey(req);
     const route = 'POST /v1/sessions/:sessionId/close';
     const target = req.params.sessionId;
-    const replay = await beginIdempotent(db, {
+    const replay = await beginIdempotentOrConflict(db, {
       actorId: actor.actorId,
       route,
       target,
@@ -204,7 +206,38 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     });
     if (replay) return reply.status(replay.status).send(replay.body);
 
-    const body = await sessions.closeSession(db, actor, req.params.sessionId, req.body.expectedVersion);
+    const body = await sessions.closeSession(db, actor, req.params.sessionId, req.body);
+    await completeIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+      status: 200,
+      body,
+    });
+    return body;
+  });
+
+  app.post<{
+    Params: { sessionId: string };
+    Body: { expectedVersion: number; reason: string };
+  }>('/v1/sessions/:sessionId/reopen', async (req, reply) => {
+    const actor = await resolveActor(db, req);
+    requireRole(actor, SESSION_CLOSE_ROLES);
+    const key = requireIdempotencyKey(req);
+    const route = 'POST /v1/sessions/:sessionId/reopen';
+    const target = req.params.sessionId;
+    const replay = await beginIdempotentOrConflict(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+    });
+    if (replay) return reply.status(replay.status).send(replay.body);
+
+    const body = await sessions.reopenSession(db, actor, req.params.sessionId, req.body);
     await completeIdempotent(db, {
       actorId: actor.actorId,
       route,
@@ -683,7 +716,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
   });
   app.post<{
     Params: { dismissalId: string };
-    Body: { expectedVersion: number; reason?: string };
+    Body: { expectedVersion: number; reason?: string; responsibleStaffId?: string };
   }>('/v1/dismissals/:dismissalId/hold', async (req, reply) => {
     const actor = await resolveActor(db, req);
     requireRole(actor, DISMISSAL_HOLD_RETAIN_ROLES);
@@ -1503,6 +1536,38 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     requireRole(actor, EXCEPTION_READ_ROLES);
     return exceptionsApi.getException(db, actor, req.params.exceptionId);
   });
+
+
+  app.post<{ Params: { exceptionId: string } }>(
+    '/v1/exceptions/:exceptionId/secondary-approvals',
+    async (req, reply) => {
+      const actor = await resolveActor(db, req);
+      requireRole(actor, EXCEPTION_REVIEW_ROLES);
+      assertNoBayFields(req.body);
+      const key = requireIdempotencyKey(req);
+      const route = 'POST /v1/exceptions/:exceptionId/secondary-approvals';
+      const target = req.params.exceptionId;
+      const replay = await beginIdempotentOrConflict(db, {
+        actorId: actor.actorId,
+        route,
+        target,
+        key,
+        requestBody: req.body,
+      });
+      if (replay) return reply.status(replay.status).send(replay.body);
+      const body = await exceptionsApi.approveExceptionSecondary(db, actor, req.params.exceptionId, req.body);
+      await completeIdempotent(db, {
+        actorId: actor.actorId,
+        route,
+        target,
+        key,
+        requestBody: req.body,
+        status: 201,
+        body,
+      });
+      return reply.status(201).send(body);
+    },
+  );
 
   app.post<{ Params: { exceptionId: string } }>(
     '/v1/exceptions/:exceptionId/resolve',

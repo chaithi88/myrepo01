@@ -11,7 +11,7 @@ import type { ActorContext } from '../auth/actor.js';
 import type { DbClient, DbParam } from '../db/types.js';
 import { ApiError } from '../util/errors.js';
 import { sha256 } from '../util/hash.js';
-import { parseStringArray } from './guardianService.js';
+import { parseStringArray, toInstantMs } from './guardianService.js';
 
 type DelegationRow = {
   id: string;
@@ -176,11 +176,14 @@ async function requireLinkedWithCreatePerm(
   if (!row) {
     throw new ApiError(403, 'RELATIONSHIP_REQUIRED', 'No active guardian-student relationship');
   }
-  const now = new Date().toISOString();
-  if (String(row.effective_from) > now) {
+  // P2-042: compare instants (pg returns Date objects). Same rules as before.
+  const nowMs = Date.now();
+  const fromMs = toInstantMs(row.effective_from);
+  if (fromMs != null && (Number.isNaN(fromMs) || fromMs > nowMs)) {
     throw new ApiError(403, 'RELATIONSHIP_REQUIRED', 'Relationship not yet effective');
   }
-  if (row.effective_to && String(row.effective_to) <= now) {
+  const toMs = toInstantMs(row.effective_to);
+  if (toMs != null && (Number.isNaN(toMs) || toMs <= nowMs)) {
     throw new ApiError(403, 'RELATIONSHIP_REQUIRED', 'Relationship expired');
   }
   const perms = parseStringArray(row.permissions_json);

@@ -137,13 +137,228 @@ export async function getSessionScoped(
   return row;
 }
 
-/** Close an active/ready session (school_admin or RCC). Minimal M1 close — no RG-011. */
+const TERMINAL_DISPOSITIONS = new Set([
+  'handed_over',
+  'dismissed_other_method',
+  'absent',
+  'held',
+]);
+const RECONCILED_VISIT_STATES = new Set(['exited', 'cancelled']);
+const CLOSE_KEYS = new Set(['expectedVersion', 'reconciliationReportId', 'unresolvedCaseAcknowledgements']);
+const REOPEN_KEYS = new Set(['expectedVersion', 'reason']);
+const ACK_KEYS = new Set(['caseId', 'reasonForRemainingOpen', 'nextFollowUp']);
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const CUSTODY_TEXT_KEYS = new Set([
+  'restrictionDetail',
+  'custodyNarrative',
+  'custodyText',
+  'custodyDetail',
+  'narrative',
+]);
+const FORBIDDEN_CLOSE_EFFECT_KEYS = new Set([
+  'markCollected',
+  'clearHold',
+  'resolveCase',
+  'handoffStatus',
+  'authorizeExit',
+  'confirmPhysicalHandoff',
+  'grantGuardianAuthority',
+]);
+
+function asObject(body: unknown, label: string): Record<string, unknown> {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    throw new ApiError(422, 'VALIDATION', `${label} body must be a JSON object`);
+  }
+  return body as Record<string, unknown>;
+}
+
+function rejectCustodyAndEffects(body: Record<string, unknown>, allowed: Set<string>): void {
+  for (const key of Object.keys(body)) {
+    if (CUSTODY_TEXT_KEYS.has(key)) {
+      throw new ApiError(422, 'RESTRICTION_DETAIL_FORBIDDEN', 'Clients must not send custody text');
+    }
+    if (FORBIDDEN_CLOSE_EFFECT_KEYS.has(key)) {
+      throw new ApiError(
+        422,
+        'CLOSE_EFFECT_FORBIDDEN',
+        'Close and reopen do not clear holds, resolve cases, or mark collected',
+      );
+    }
+    if (!allowed.has(key)) {
+      throw new ApiError(422, 'VALIDATION', `Unexpected field ${key}`);
+    }
+  }
+}
+
+function requireExpectedVersion(value: unknown): number {
+  if (value === undefined || value === null) {
+    // Same pattern as POST /v1/memberships (P2-034b): missing version is 409 VERSION_REQUIRED.
+    throw new ApiError(409, 'VERSION_REQUIRED', 'expectedVersion is required');
+  }
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1) {
+    throw new ApiError(422, 'VALIDATION', 'expectedVersion must be an integer >= 1');
+  }
+  return value;
+}
+
+function requireSchoolAdmin(actor: ActorContext): void {
+  if (!actor.roles.includes('school_admin')) {
+    throw new ApiError(403, 'ROLE_DENIED', 'Only school_admin may close or reopen a session');
+  }
+}
+
+interface DispositionRow {
+  id: string;
+  student_id: string;
+  state: string;
+  held_responsible_staff_id?: string | null;
+}
+
+interface VisitStateRow {
+  id: string;
+  state: string;
+}
+
+interface BatchStateRow {
+  id: string;
+  state: string;
+}
+
+interface OpenCaseRow {
+  id: string;
+  state: string;
+  owner_user_id: string | null;
+}
+
+export interface UnresolvedCaseAcknowledgement {
+  caseId: string;
+  reasonForRemainingOpen: string;
+  nextFollowUp: string;
+}
+
+export interface AcknowledgementRecord {
+  caseId: string;
+  acknowledgingActorId: string;
+  acknowledgedAt: string;
+  reasonForRemainingOpen: string;
+  nextFollowUp: string;
+  clearsHold: false;
+  resolvesCase: false;
+  marksCollected: false;
+}
+
+export interface ClosureReport {
+  closureReportId: string;
+  sessionId: string;
+  schoolId: string;
+  closedByActorId: string;
+  closedAt: string;
+  sessionVersionClosed: number;
+  reconciliationReportId: string;
+  studentDispositionCounts: Array<{ disposition: string; count: number }>;
+  acknowledgements: AcknowledgementRecord[];
+  immutable: true;
+  unresolvedCasesRemainOpen: true;
+  clearsHolds: false;
+  marksCollected: false;
+}
+
+/**
+ * Named responsible staff for a held student. Stored on student_dismissal by
+ * POST /v1/dismissals/{id}/hold (responsibleStaffId). The person must still hold an
+ * active staff membership at this school when the session closes.
+ */
+async function namedHoldStaff(
+  db: DbClient,
+  actor: ActorContext,
+  staffId: string | null,
+): Promise<string | null> {
+  if (!staffId) return null;
+  const member = await db.get<{ roles_json: unknown }>(
+    `SELECT m.roles_json AS roles_json FROM membership m
+     WHERE m.user_id = ? AND m.school_id = ? AND m.tenant_id = ? AND m.deactivated_at IS NULL`,
+    [staffId, actor.schoolId, actor.tenantId],
+  );
+  if (!member) return null;
+  return hasStaffRole(member.roles_json) ? staffId : null;
+}
+
+const STAFF_ROLE_SET = new Set([
+  'school_admin',
+  'rcc_operator',
+  'classroom_staff',
+  'pickup_staff',
+  'enhanced_verifier',
+  'exception_operator',
+]);
+
+export function hasStaffRole(raw: unknown): boolean {
+  let roles: string[] = [];
+  if (Array.isArray(raw)) roles = raw.map(String);
+  else if (typeof raw === 'string') {
+    const text = raw.trim();
+    if (text.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(text);
+        if (Array.isArray(parsed)) roles = parsed.map(String);
+      } catch {
+        roles = [];
+      }
+    } else if (text.startsWith('{') && text.endsWith('}')) {
+      roles = text.slice(1, -1).split(',').map((x) => x.replace(/^"|"$/g, '').trim());
+    }
+  }
+  return roles.some((role) => STAFF_ROLE_SET.has(role));
+}
+
+function parseAcknowledgements(value: unknown): UnresolvedCaseAcknowledgement[] {
+  if (!Array.isArray(value)) {
+    throw new ApiError(422, 'VALIDATION', 'unresolvedCaseAcknowledgements must be an array');
+  }
+  const out: UnresolvedCaseAcknowledgement[] = [];
+  for (const item of value) {
+    const row = asObject(item, 'acknowledgement');
+    rejectCustodyAndEffects(row, ACK_KEYS);
+    const caseId = row.caseId;
+    const reasonForRemainingOpen = row.reasonForRemainingOpen;
+    const nextFollowUp = row.nextFollowUp;
+    if (typeof caseId !== 'string' || !caseId) {
+      throw new ApiError(422, 'VALIDATION', 'acknowledgement caseId is required');
+    }
+    if (typeof reasonForRemainingOpen !== 'string' || !reasonForRemainingOpen.trim()) {
+      throw new ApiError(422, 'VALIDATION', 'acknowledgement reasonForRemainingOpen is required');
+    }
+    if (typeof nextFollowUp !== 'string' || !nextFollowUp.trim()) {
+      throw new ApiError(422, 'VALIDATION', 'acknowledgement nextFollowUp is required');
+    }
+    out.push({ caseId, reasonForRemainingOpen, nextFollowUp });
+  }
+  return out;
+}
+
+/**
+ * Close a session. school_admin only (enforced here and on the route).
+ * Contract: docs/architecture/RG016_SESSION_CLOSE_AND_RESOLUTIONS.md (P2-041 on main).
+ * reconciliationReportId is stored and is not proof of reconciliation.
+ * Does not resolve cases, clear holds, mark collected, replay commands,
+ * restore consumed authorizations, or change handoff status.
+ */
 export async function closeSession(
   db: DbClient,
   actor: ActorContext,
   sessionId: string,
-  expectedVersion: number,
+  raw: unknown,
 ) {
+  requireSchoolAdmin(actor);
+  const body = asObject(raw, 'close');
+  rejectCustodyAndEffects(body, CLOSE_KEYS);
+  const expectedVersion = requireExpectedVersion(body.expectedVersion);
+  if (typeof body.reconciliationReportId !== 'string' || !UUID_RE.test(body.reconciliationReportId)) {
+    throw new ApiError(422, 'VALIDATION', 'reconciliationReportId must be a uuid');
+  }
+  const reconciliationReportId = body.reconciliationReportId;
+  const acknowledgements = parseAcknowledgements(body.unresolvedCaseAcknowledgements);
+
   const row = await db.get<SessionRow>(
     `SELECT * FROM dismissal_session WHERE id = ? AND school_id = ? AND tenant_id = ?`,
     [sessionId, actor.schoolId, actor.tenantId],
@@ -154,29 +369,524 @@ export async function closeSession(
   if (Number(row.version) !== expectedVersion) {
     throw new ApiError(
       409,
-      'VERSION_CONFLICT',
+      'STALE_VERSION',
       `expected version ${expectedVersion} but aggregate is at ${row.version}`,
     );
   }
   if (row.status === 'closed') {
-    throw new ApiError(409, 'INVALID_STATE', 'Session already closed');
+    throw new ApiError(409, 'ALREADY_CLOSED', 'Session already closed');
   }
-  if (row.status !== 'active' && row.status !== 'ready' && row.status !== 'draft') {
+  if (
+    row.status !== 'active' &&
+    row.status !== 'ready' &&
+    row.status !== 'draft' &&
+    row.status !== 'reopened'
+  ) {
     throw new ApiError(409, 'INVALID_STATE', `Cannot close session from status ${row.status}`);
   }
 
+  const dismissals = await db.all<DispositionRow>(
+    `SELECT id, student_id, state, held_responsible_staff_id FROM student_dismissal
+     WHERE session_id = ? AND school_id = ? AND tenant_id = ?`,
+    [sessionId, actor.schoolId, actor.tenantId],
+  );
+  const dispositionReport: Array<{
+    dismissalId: string;
+    studentId: string;
+    state: string;
+    responsibleStaffId: string | null;
+  }> = [];
+  for (const dismissal of dismissals) {
+    const state = String(dismissal.state);
+    if (!TERMINAL_DISPOSITIONS.has(state)) {
+      throw new ApiError(
+        409,
+        'DISPOSITION_INCOMPLETE',
+        `Dismissal ${dismissal.id} is ${state} and has no terminal disposition`,
+      );
+    }
+    let responsibleStaffId: string | null = null;
+    if (state === 'held') {
+      responsibleStaffId = await namedHoldStaff(
+        db,
+        actor,
+        dismissal.held_responsible_staff_id == null ? null : String(dismissal.held_responsible_staff_id),
+      );
+      if (!responsibleStaffId) {
+        throw new ApiError(
+          409,
+          'HELD_STAFF_REQUIRED',
+          `Held dismissal ${dismissal.id} needs named responsible staff`,
+        );
+      }
+    }
+    dispositionReport.push({
+      dismissalId: String(dismissal.id),
+      studentId: String(dismissal.student_id),
+      state,
+      responsibleStaffId,
+    });
+  }
+
+  const visits = await db.all<VisitStateRow>(
+    `SELECT id, state FROM vehicle_visit
+     WHERE session_id = ? AND school_id = ? AND tenant_id = ?`,
+    [sessionId, actor.schoolId, actor.tenantId],
+  );
+  for (const visit of visits) {
+    if (!RECONCILED_VISIT_STATES.has(String(visit.state))) {
+      throw new ApiError(
+        409,
+        'RECONCILIATION_INCOMPLETE',
+        `Visit ${visit.id} is ${visit.state} and is not reconciled`,
+      );
+    }
+  }
+  const batches = await db.all<BatchStateRow>(
+    `SELECT id, state FROM batch
+     WHERE session_id = ? AND school_id = ? AND tenant_id = ?`,
+    [sessionId, actor.schoolId, actor.tenantId],
+  );
+  for (const batch of batches) {
+    if (String(batch.state) !== 'closed') {
+      throw new ApiError(
+        409,
+        'RECONCILIATION_INCOMPLETE',
+        `Batch ${batch.id} is ${batch.state} and is not reconciled`,
+      );
+    }
+  }
+
+  const cases = await db.all<OpenCaseRow>(
+    `SELECT id, state, owner_user_id FROM exception_case
+     WHERE session_id = ? AND school_id = ? AND tenant_id = ?`,
+    [sessionId, actor.schoolId, actor.tenantId],
+  );
+  const unresolved = cases.filter((item) => String(item.state) !== 'resolved');
+  for (const item of unresolved) {
+    if (!item.owner_user_id) {
+      throw new ApiError(
+        409,
+        'ACKNOWLEDGEMENT_INCOMPLETE',
+        `Unresolved case ${item.id} needs a named owner`,
+      );
+    }
+    const owner = await db.get<{ id: string }>(
+      `SELECT u.id AS id FROM app_user u
+       JOIN membership m ON m.user_id = u.id
+       WHERE u.id = ? AND m.school_id = ? AND m.tenant_id = ? AND m.deactivated_at IS NULL`,
+      [item.owner_user_id, actor.schoolId, actor.tenantId],
+    );
+    if (!owner) {
+      throw new ApiError(
+        409,
+        'ACKNOWLEDGEMENT_INCOMPLETE',
+        `Unresolved case ${item.id} owner is not active staff at this school`,
+      );
+    }
+  }
+  const ackByCase = new Map<string, UnresolvedCaseAcknowledgement>();
+  for (const ack of acknowledgements) {
+    if (ackByCase.has(ack.caseId)) {
+      throw new ApiError(422, 'VALIDATION', `Duplicate acknowledgement for ${ack.caseId}`);
+    }
+    ackByCase.set(ack.caseId, ack);
+  }
+  if (ackByCase.size !== unresolved.length) {
+    throw new ApiError(
+      409,
+      'ACKNOWLEDGEMENT_INCOMPLETE',
+      'Each unresolved case needs one acknowledgement and resolved cases must not be acknowledged here',
+    );
+  }
+  for (const item of unresolved) {
+    const ack = ackByCase.get(String(item.id));
+    if (!ack) {
+      throw new ApiError(
+        409,
+        'ACKNOWLEDGEMENT_INCOMPLETE',
+        `Unresolved case ${item.id} needs an acknowledgement`,
+      );
+    }
+  }
+
   const nextVersion = Number(row.version) + 1;
-  await db.run(
-    `UPDATE dismissal_session SET status = 'closed', version = ? WHERE id = ? AND school_id = ? AND version = ?`,
-    [nextVersion, sessionId, actor.schoolId, expectedVersion],
+  const closedAt = new Date().toISOString();
+  const reportId = uuidv4();
+  const counts = new Map<string, number>();
+  for (const item of dispositionReport) {
+    counts.set(item.state, (counts.get(item.state) ?? 0) + 1);
+  }
+  const acknowledgedAt = closedAt;
+  const acknowledgementRecords: AcknowledgementRecord[] = acknowledgements.map((ack) => ({
+    caseId: ack.caseId,
+    acknowledgingActorId: actor.actorId,
+    acknowledgedAt,
+    reasonForRemainingOpen: ack.reasonForRemainingOpen,
+    nextFollowUp: ack.nextFollowUp,
+    clearsHold: false,
+    resolvesCase: false,
+    marksCollected: false,
+  }));
+  const closureReport: ClosureReport = {
+    closureReportId: reportId,
+    sessionId,
+    schoolId: actor.schoolId,
+    closedByActorId: actor.actorId,
+    closedAt,
+    sessionVersionClosed: nextVersion,
+    reconciliationReportId,
+    studentDispositionCounts: [...counts.entries()].map(([disposition, count]) => ({ disposition, count })),
+    acknowledgements: acknowledgementRecords,
+    immutable: true,
+    unresolvedCasesRemainOpen: true,
+    clearsHolds: false,
+    marksCollected: false,
+  };
+  const auditId = uuidv4();
+
+  const beforeStates = {
+    dismissals: dismissals.map((item) => ({ id: String(item.id), state: String(item.state) })),
+    cases: cases.map((item) => ({ id: String(item.id), state: String(item.state) })),
+  };
+
+  await db.transaction(async () => {
+    await db.run(
+      `UPDATE dismissal_session SET status = 'closed', version = ? WHERE id = ? AND school_id = ? AND version = ?`,
+      [nextVersion, sessionId, actor.schoolId, expectedVersion],
+    );
+    const updated = await db.get<{ version: number; status: string }>(
+      `SELECT version, status FROM dismissal_session WHERE id = ? AND school_id = ?`,
+      [sessionId, actor.schoolId],
+    );
+    if (!updated || Number(updated.version) !== nextVersion || String(updated.status) !== 'closed') {
+      throw new ApiError(409, 'STALE_VERSION', 'Session version changed before close');
+    }
+    await db.run(
+      `INSERT INTO audit_event
+        (id, tenant_id, school_id, actor_id, action, entity_type, entity_id, outcome, state_version, session_id, recorded_at)
+       VALUES (?, ?, ?, ?, 'session_close', 'dismissal_session', ?, 'success', ?, ?, ?)`,
+      [auditId, actor.tenantId, actor.schoolId, actor.actorId, sessionId, nextVersion, sessionId, closedAt],
+    );
+    await db.run(
+      `INSERT INTO session_closure_report
+        (id, tenant_id, school_id, session_id, closed_by, session_version, report_json, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        reportId,
+        actor.tenantId,
+        actor.schoolId,
+        sessionId,
+        actor.actorId,
+        nextVersion,
+        JSON.stringify(closureReport),
+        closedAt,
+      ],
+    );
+  });
+
+  const afterDismissals = await db.all<DispositionRow>(
+    `SELECT id, student_id, state FROM student_dismissal
+     WHERE session_id = ? AND school_id = ? AND tenant_id = ?`,
+    [sessionId, actor.schoolId, actor.tenantId],
   );
-  await db.run(
-    `INSERT INTO audit_event
-      (id, tenant_id, school_id, actor_id, action, entity_type, entity_id, outcome, state_version)
-     VALUES (?, ?, ?, ?, 'close_session', 'dismissal_session', ?, 'success', ?)`,
-    [uuidv4(), actor.tenantId, actor.schoolId, actor.actorId, sessionId, nextVersion],
+  const afterCases = await db.all<OpenCaseRow>(
+    `SELECT id, state, owner_user_id FROM exception_case
+     WHERE session_id = ? AND school_id = ? AND tenant_id = ?`,
+    [sessionId, actor.schoolId, actor.tenantId],
   );
+  const sameDismissals =
+    JSON.stringify(beforeStates.dismissals) ===
+    JSON.stringify(afterDismissals.map((item) => ({ id: String(item.id), state: String(item.state) })));
+  const sameCases =
+    JSON.stringify(beforeStates.cases) ===
+    JSON.stringify(afterCases.map((item) => ({ id: String(item.id), state: String(item.state) })));
+  if (!sameDismissals || !sameCases) {
+    throw new ApiError(500, 'INTERNAL', 'Close changed a disposition or exception state');
+  }
 
   const updated = (await db.get<SessionRow>(`SELECT * FROM dismissal_session WHERE id = ?`, [sessionId]))!;
-  return toSessionDto(updated);
+  await insertSessionOutbox(db, {
+    eventId: uuidv4(),
+    tenantId: actor.tenantId,
+    schoolId: actor.schoolId,
+    sessionId,
+    aggregateId: sessionId,
+    aggregateVersion: nextVersion,
+    eventType: 'session.closed',
+    payload: {
+      sessionId,
+      schoolId: actor.schoolId,
+      tenantId: actor.tenantId,
+      closureReportId: reportId,
+      reconciliationReportId,
+      actorId: actor.actorId,
+      actorRole: 'school_admin',
+      delegatedRccClose: false,
+      closedAt,
+      expectedVersion,
+      version: nextVersion,
+      acknowledgementCount: acknowledgementRecords.length,
+      auditId,
+      immutable: true,
+      clearsHolds: false,
+      resolvesCases: false,
+      marksCollected: false,
+      writesSignalState: false,
+    },
+  });
+  return {
+    session: { ...toSessionDto(updated), closureReportId: reportId },
+    closureReport,
+    audit: {
+      auditId,
+      actorId: actor.actorId,
+      occurredAt: closedAt,
+      action: 'session_close',
+      entityType: 'dismissal_session',
+      entityId: sessionId,
+      reason: null,
+      outcome: 'success' as const,
+      beforeState: String(row.status),
+      afterState: 'closed',
+    },
+  };
+}
+
+/**
+ * Reopen is a new audited action. It does not rewrite the closure report,
+ * replay signal commands, restore consumed authorizations, or change handoff status.
+ */
+export async function reopenSession(
+  db: DbClient,
+  actor: ActorContext,
+  sessionId: string,
+  raw: unknown,
+) {
+  requireSchoolAdmin(actor);
+  const body = asObject(raw, 'reopen');
+  rejectCustodyAndEffects(body, REOPEN_KEYS);
+  const expectedVersion = requireExpectedVersion(body.expectedVersion);
+  if (typeof body.reason !== 'string' || !body.reason.trim()) {
+    throw new ApiError(422, 'REASON_REQUIRED', 'reason is required to reopen a session');
+  }
+  const reason = body.reason;
+
+  const row = await db.get<SessionRow>(
+    `SELECT * FROM dismissal_session WHERE id = ? AND school_id = ? AND tenant_id = ?`,
+    [sessionId, actor.schoolId, actor.tenantId],
+  );
+  if (!row) {
+    throw new ApiError(404, 'SESSION_NOT_FOUND', 'Session not found in school scope');
+  }
+  if (Number(row.version) !== expectedVersion) {
+    throw new ApiError(
+      409,
+      'STALE_VERSION',
+      `expected version ${expectedVersion} but aggregate is at ${row.version}`,
+    );
+  }
+  if (row.status !== 'closed') {
+    throw new ApiError(409, 'NOT_CLOSED', `Cannot reopen session from status ${row.status}`);
+  }
+
+  const reportsBefore = await db.get<{ c: number; id: string; report_json: string }>(
+    `SELECT COUNT(*) AS c FROM session_closure_report WHERE session_id = ? AND school_id = ?`,
+    [sessionId, actor.schoolId],
+  );
+  const priorReport = await db.get<{ id: string; report_json: string }>(
+    `SELECT id, report_json FROM session_closure_report
+     WHERE session_id = ? AND school_id = ?
+     ORDER BY created_at DESC, id DESC`,
+    [sessionId, actor.schoolId],
+  );
+  if (!priorReport) {
+    throw new ApiError(409, 'NOT_CLOSED', 'Closed session has no immutable closure report');
+  }
+  const closureReportId = String(priorReport.id);
+  const reportJsonBefore = String(priorReport.report_json);
+  const effectsBefore = await reopenEffectSnapshot(db, actor, sessionId);
+  const nextVersion = Number(row.version) + 1;
+  const reopenedAt = new Date().toISOString();
+  const auditId = uuidv4();
+
+  await db.transaction(async () => {
+    await db.run(
+      `UPDATE dismissal_session SET status = 'reopened', version = ? WHERE id = ? AND school_id = ? AND version = ? AND status = 'closed'`,
+      [nextVersion, sessionId, actor.schoolId, expectedVersion],
+    );
+    const updated = await db.get<{ version: number; status: string }>(
+      `SELECT version, status FROM dismissal_session WHERE id = ? AND school_id = ?`,
+      [sessionId, actor.schoolId],
+    );
+    if (!updated || Number(updated.version) !== nextVersion || String(updated.status) !== 'reopened') {
+      throw new ApiError(409, 'STALE_VERSION', 'Session version changed before reopen');
+    }
+    await db.run(
+      `INSERT INTO audit_event
+        (id, tenant_id, school_id, actor_id, action, entity_type, entity_id, reason, outcome, state_version, before_state, after_state, session_id, recorded_at)
+       VALUES (?, ?, ?, ?, 'session_reopen', 'dismissal_session', ?, ?, 'success', ?, 'closed', 'reopened', ?, ?)`,
+      [
+        auditId,
+        actor.tenantId,
+        actor.schoolId,
+        actor.actorId,
+        sessionId,
+        reason,
+        nextVersion,
+        sessionId,
+        reopenedAt,
+      ],
+    );
+  });
+
+  const reportsAfter = await db.get<{ c: number }>(
+    `SELECT COUNT(*) AS c FROM session_closure_report WHERE session_id = ? AND school_id = ?`,
+    [sessionId, actor.schoolId],
+  );
+  if (Number(reportsBefore?.c ?? 0) !== Number(reportsAfter?.c ?? 0)) {
+    throw new ApiError(500, 'INTERNAL', 'Reopen changed closure report history');
+  }
+  const priorAfter = await db.get<{ report_json: string }>(
+    `SELECT report_json FROM session_closure_report WHERE id = ?`,
+    [closureReportId],
+  );
+  if (!priorAfter || String(priorAfter.report_json) !== reportJsonBefore) {
+    throw new ApiError(500, 'INTERNAL', 'Reopen rewrote the closure report');
+  }
+  const effectsAfter = await reopenEffectSnapshot(db, actor, sessionId);
+  if (effectsAfter !== effectsBefore) {
+    throw new ApiError(
+      500,
+      'INTERNAL',
+      'Reopen changed handoff status, an authorization, or replayed a command',
+    );
+  }
+
+  const updated = (await db.get<SessionRow>(`SELECT * FROM dismissal_session WHERE id = ?`, [sessionId]))!;
+  await insertSessionOutbox(db, {
+    eventId: uuidv4(),
+    tenantId: actor.tenantId,
+    schoolId: actor.schoolId,
+    sessionId,
+    aggregateId: sessionId,
+    aggregateVersion: nextVersion,
+    eventType: 'session.reopened',
+    payload: {
+      sessionId,
+      schoolId: actor.schoolId,
+      tenantId: actor.tenantId,
+      closureReportId,
+      closureReportUnchanged: true,
+      actorId: actor.actorId,
+      actorRole: 'school_admin',
+      reason,
+      auditId,
+      expectedVersion,
+      version: nextVersion,
+      reopenedAt,
+      replaysCommands: false,
+      restoresConsumedAuthorizations: false,
+      changesHandoffStatus: false,
+      writesSignalState: false,
+    },
+  });
+  return {
+    session: { ...toSessionDto(updated), closureReportId },
+    closureReportId,
+    closureReportUnchanged: true as const,
+    replaysCommands: false as const,
+    restoresConsumedAuthorizations: false as const,
+    changesHandoffStatus: false as const,
+    audit: {
+      auditId,
+      actorId: actor.actorId,
+      occurredAt: reopenedAt,
+      action: 'session_reopen',
+      entityType: 'dismissal_session',
+      entityId: sessionId,
+      reason,
+      outcome: 'success' as const,
+      beforeState: 'closed',
+      afterState: 'reopened',
+    },
+  };
+}
+
+/**
+ * Reopen must not replay commands, restore consumed authorizations, or change handoff status.
+ * Snapshot of the rows those effects would touch, compared before and after reopen.
+ */
+async function reopenEffectSnapshot(db: DbClient, actor: ActorContext, sessionId: string): Promise<string> {
+  const dismissals = await db.all<{ id: string; state: string; version: number; release_commit_id: string | null }>(
+    `SELECT id, state, version, release_commit_id FROM student_dismissal
+     WHERE session_id = ? AND school_id = ? ORDER BY id`,
+    [sessionId, actor.schoolId],
+  );
+  const delegations = await db.all<{ id: string; state: string; version: number }>(
+    `SELECT id, state, version FROM delegation WHERE school_id = ? ORDER BY id`,
+    [actor.schoolId],
+  );
+  const reservations = await db.all<{ id: string; release_commit_id: string | null }>(
+    `SELECT id, release_commit_id FROM release_reservation WHERE session_id = ? AND school_id = ? ORDER BY id`,
+    [sessionId, actor.schoolId],
+  );
+  const signals = await db.get<{ c: number }>(`SELECT COUNT(*) AS c FROM signal_command`);
+  return JSON.stringify({
+    dismissals: dismissals.map((r) => [String(r.id), String(r.state), Number(r.version), r.release_commit_id == null ? null : String(r.release_commit_id)]),
+    delegations: delegations.map((r) => [String(r.id), String(r.state), Number(r.version)]),
+    reservations: reservations.map((r) => [String(r.id), r.release_commit_id == null ? null : String(r.release_commit_id)]),
+    signals: Number(signals?.c ?? 0),
+  });
+}
+
+async function insertSessionOutbox(
+  db: DbClient,
+  input: {
+    eventId: string;
+    tenantId: string;
+    schoolId: string;
+    sessionId: string;
+    aggregateId: string;
+    aggregateVersion: number;
+    eventType: string;
+    payload: Record<string, unknown>;
+  },
+): Promise<void> {
+  const payloadJson = JSON.stringify(input.payload);
+  if (db.driver === 'sqljs') {
+    await db.run(
+      `INSERT INTO outbox_event
+        (id, event_id, tenant_id, school_id, session_id, aggregate_id, aggregate_version, event_type, payload_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        input.eventId,
+        input.eventId,
+        input.tenantId,
+        input.schoolId,
+        input.sessionId,
+        input.aggregateId,
+        input.aggregateVersion,
+        input.eventType,
+        payloadJson,
+      ],
+    );
+    return;
+  }
+  await db.run(
+    `INSERT INTO outbox_event
+      (id, event_id, tenant_id, school_id, session_id, aggregate_id, aggregate_version, event_type, payload)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      input.eventId,
+      input.eventId,
+      input.tenantId,
+      input.schoolId,
+      input.sessionId,
+      input.aggregateId,
+      input.aggregateVersion,
+      input.eventType,
+      payloadJson,
+    ],
+  );
 }

@@ -15,6 +15,23 @@ import { randomUUID } from 'node:crypto';
 import type { ActorContext } from '../auth/actor.js';
 import type { DbClient } from '../db/types.js';
 import { ApiError } from '../util/errors.js';
+
+/**
+ * P2-042 (P2-040 cancel defect, Postgres): DATE columns come back from pg/PGlite as JS Date
+ * objects, and String(Date) is not a YYYY-MM-DD key (cancel then failed with a 500 on the
+ * plan_date lookup). Normalize to the calendar date. node-postgres parses DATE at local
+ * midnight; PGlite at UTC midnight; sqlite returns the string unchanged.
+ */
+export function planDateOnly(value: unknown): string {
+  if (value instanceof Date) {
+    const utcMidnight = value.getUTCHours() === 0 && value.getUTCMinutes() === 0 && value.getUTCSeconds() === 0;
+    const y = utcMidnight ? value.getUTCFullYear() : value.getFullYear();
+    const m = (utcMidnight ? value.getUTCMonth() : value.getMonth()) + 1;
+    const d = utcMidnight ? value.getUTCDate() : value.getDate();
+    return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  }
+  return String(value ?? '').slice(0, 10);
+}
 import { requireActiveRelationship } from './guardianService.js';
 
 export const DEMO_SAFE_APPLY_METHODS = new Set(['car', 'walker']);
@@ -83,7 +100,7 @@ function toPlanDto(row: PlanRow) {
     planId: String(row.id),
     studentId: String(row.student_id),
     schoolId: String(row.school_id),
-    planDate: String(row.plan_date).slice(0, 10),
+    planDate: planDateOnly(row.plan_date),
     method: String(row.method),
     windowStart: row.window_start == null ? null : String(row.window_start),
     windowEnd: row.window_end == null ? null : String(row.window_end),
@@ -96,7 +113,7 @@ function toChangeDto(row: ChangeRow) {
     changeRequestId: String(row.id),
     studentId: String(row.student_id),
     schoolId: String(row.school_id),
-    planDate: String(row.plan_date).slice(0, 10),
+    planDate: planDateOnly(row.plan_date),
     requestedByUserId: String(row.requested_by_user_id),
     fromMethod: row.from_method == null ? null : String(row.from_method),
     toMethod: String(row.to_method),
@@ -259,7 +276,7 @@ async function insertCancelledOutbox(
     studentId: String(input.row.student_id),
     schoolId: String(input.row.school_id),
     tenantId: String(input.row.tenant_id),
-    planDate: String(input.row.plan_date).slice(0, 10),
+    planDate: planDateOnly(input.row.plan_date),
     schoolTimezone: input.schoolTimezone,
     actorId: input.actor.actorId,
     actorRole: input.actorRole,
@@ -547,7 +564,7 @@ export async function createChangeRequest(
 }
 
 async function applyToMethod(db: DbClient, actor: ActorContext, row: ChangeRow): Promise<void> {
-  const existing = await loadPlan(db, actor.schoolId, String(row.student_id), String(row.plan_date));
+  const existing = await loadPlan(db, actor.schoolId, String(row.student_id), planDateOnly(row.plan_date));
   if (existing) {
     await db.run(`UPDATE pickup_plan SET method = ?, version = version + 1 WHERE id = ?`, [
       row.to_method,
@@ -682,7 +699,7 @@ export async function cancelChangeRequest(
       db,
       actor.schoolId,
       String(row.student_id),
-      String(row.plan_date),
+      planDateOnly(row.plan_date),
     );
     const planVersionBefore = planBefore ? Number(planBefore.version) : null;
     const planMethodBefore = planBefore ? String(planBefore.method) : null;
@@ -718,7 +735,7 @@ export async function cancelChangeRequest(
       db,
       actor.schoolId,
       String(row.student_id),
-      String(row.plan_date),
+      planDateOnly(row.plan_date),
     );
     if ((planAfter ? Number(planAfter.version) : null) !== planVersionBefore) {
       throw new ApiError(500, 'INTERNAL', 'Cancel mutated pickup_plan version');
