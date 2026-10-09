@@ -1,0 +1,430 @@
+TAP version 13
+# Subtest: P2-056 Security fixes (sqljs)
+    # Subtest: NEW-3 repro: guardian and device_adapter GET /v1/dismissals → 403 ROLE_DENIED, same as snapshot and SSE
+    not ok 1 - NEW-3 repro: guardian and device_adapter GET /v1/dismissals → 403 ROLE_DENIED, same as snapshot and SSE
+      ---
+      duration_ms: 26.20475
+      location: '/workspace/rideguard-wt-backend-p2056/services/cloud-api/test/security-fixes-p2-056.test.ts:3:3268'
+      failureType: 'testCodeFailure'
+      error: |-
+        list 33333333-3333-4333-8333-333333505606: {"dismissals":[{"dismissalId":"4cd7f775-94f0-40c4-b34e-b5de6c80b369","sessionId":"24f35f8e-3c95-46b1-b3ab-2d8a61ccb68e","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444401","visitId":null,"state":"held","releaseCommitId":null,"version":2,"classroomId":"room-101","disposition":"held","reason":"P2-056 staff-only hold reason","responsibleStaffId":"33333333-3333-4333-8333-333333505603"}]}
+        
+        200 !== 403
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 403
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2056/services/cloud-api/test/security-fixes-p2-056.test.ts:251:18)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Promise.all (index 0)
+        async Suite.run (node:internal/test_runner/test:1135:7)
+        async Test.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: NEW-3: every LIVE_SESSION_READ_ROLES staff role still reads list, snapshot and SSE (200) with identical rows
+    ok 2 - NEW-3: every LIVE_SESSION_READ_ROLES staff role still reads list, snapshot and SSE (200) with identical rows
+      ---
+      duration_ms: 666.720697
+      ...
+    # Subtest: 4a repro: custody keys on POST hold → 422 RESTRICTION_DETAIL_FORBIDDEN, nothing written
+    not ok 3 - 4a repro: custody keys on POST hold → 422 RESTRICTION_DETAIL_FORBIDDEN, nothing written
+      ---
+      duration_ms: 15.469601
+      location: '/workspace/rideguard-wt-backend-p2056/services/cloud-api/test/security-fixes-p2-056.test.ts:3:5569'
+      failureType: 'testCodeFailure'
+      error: |-
+        hold restrictionDetail: {"dismissalId":"62302681-1684-448d-8162-a046d22f48f8","sessionId":"a528faed-14ed-4445-a221-39f1177f7d53","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444403","visitId":null,"state":"held","releaseCommitId":null,"version":2,"classroomId":null,"disposition":"held","reason":"synthetic","responsibleStaffId":"33333333-3333-4333-8333-333333505603"}
+        
+        200 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2056/services/cloud-api/test/security-fixes-p2-056.test.ts:310:18)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: 4a repro: custody keys on POST retain → 422 RESTRICTION_DETAIL_FORBIDDEN, nothing written
+    not ok 4 - 4a repro: custody keys on POST retain → 422 RESTRICTION_DETAIL_FORBIDDEN, nothing written
+      ---
+      duration_ms: 8.879284
+      location: '/workspace/rideguard-wt-backend-p2056/services/cloud-api/test/security-fixes-p2-056.test.ts:3:5569'
+      failureType: 'testCodeFailure'
+      error: |-
+        retain restrictionDetail: {"dismissalId":"757477ca-0fe4-4d12-8269-6bc958351c4a","sessionId":"3812c10a-dd6d-45b3-a684-69778b6e2cb8","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444403","visitId":null,"state":"dismissed_other_method","releaseCommitId":null,"version":2,"classroomId":null,"disposition":"retained","reason":"synthetic","safeDisposition":"office_supervised","responsibleStaffId":"33333333-3333-4333-8333-333333505602"}
+        
+        200 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2056/services/cloud-api/test/security-fixes-p2-056.test.ts:310:18)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: NEW-2 repro (approval): owner change lands between pre-check and write → 409 STALE_VERSION, nothing written
+    not ok 5 - NEW-2 repro (approval): owner change lands between pre-check and write → 409 STALE_VERSION, nothing written
+      ---
+      duration_ms: 29.504869
+      location: '/workspace/rideguard-wt-backend-p2056/services/cloud-api/test/security-fixes-p2-056.test.ts:3:6821'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"approval":{"approvalId":"9bcda5ae-cf66-4245-9e20-6063a9202752","exceptionId":"0801ea75-f663-4e22-99a5-735c5c5eba76","exceptionType":"custody_restriction","reviewerUserId":"33333333-3333-4333-8333-33333350560c","reviewerRole":"exception_operator","proposerUserId":"33333333-3333-4333-8333-333333505609","proposalId":"9ceb3f00-8fb9-40b3-8486-a85d12fc1ad7","proposalRevision":1,"proposedResolution":"retain_missing_student","evidenceRevision":"r1:evidence:none","proposalDigest":"64c269bdbbd15c5dc74299a4be42461ca597ae92d6e7dc1e282db9f2670c0c19","approvedAt":"2026-10-09T20:12:37.141Z","valid":true,"authorizesResolution":false,"c3Action":"unsupported","clearsHold":false,"breakGlass":false},"audit":{"auditId":"b8b14526-fe78-4654-8f3c-c4e8f10be18b","actorId":"33333333-3333-4333-8333-33333350560c","occurredAt":"2026-10-09T20:12:37.141Z","action":"exception_secondary_approval","entityType":"exception_case","entityId":"0801ea75-f663-4e22-99a5-735c5c5eba76","reason":"retain_missing_student","outcome":"success","beforeState":"in_progress","afterState":"in_progress"}}
+        
+        201 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 201
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2056/services/cloud-api/test/security-fixes-p2-056.test.ts:340:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: NEW-2 (approval): a caller who became owner in the window still gets 403 SELF_APPROVAL_FORBIDDEN first
+    ok 6 - NEW-2 (approval): a caller who became owner in the window still gets 403 SELF_APPROVAL_FORBIDDEN first
+      ---
+      duration_ms: 14.120398
+      ...
+    # Subtest: NEW-2 repro (proposal): owner change lands between pre-check and write → 409 STALE_VERSION, nothing written
+    not ok 7 - NEW-2 repro (proposal): owner change lands between pre-check and write → 409 STALE_VERSION, nothing written
+      ---
+      duration_ms: 10.11798
+      location: '/workspace/rideguard-wt-backend-p2056/services/cloud-api/test/security-fixes-p2-056.test.ts:3:8766'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"proposal":{"proposalId":"34ff1648-5a11-4b09-9c4e-2e9f43bc5d8c","exceptionId":"4b3a78f0-ee39-4a7e-95b6-6be353e5a913","proposerUserId":"33333333-3333-4333-8333-333333505609","proposedResolution":"retain_missing_student","revision":1,"evidenceRevision":"r1:evidence:none","proposalDigest":"28d977551cf22591932e58d7bc691dbaff5bb674b5b20522e7ce8548186da043","supersedesProposalId":null,"createdAt":"2026-10-09T20:12:37.173Z","authorizesResolution":false},"audit":{"auditId":"d0e4be02-6adf-4626-ada3-1328afc39506","actorId":"33333333-3333-4333-8333-333333505609","occurredAt":"2026-10-09T20:12:37.173Z","action":"exception_resolution_proposal","entityType":"exception_case","entityId":"4b3a78f0-ee39-4a7e-95b6-6be353e5a913","reason":"retain_missing_student","outcome":"success","beforeState":"in_progress","afterState":"in_progress"}}
+        
+        201 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 201
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2056/services/cloud-api/test/security-fixes-p2-056.test.ts:387:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: NEW-2 (proposal): a superseding proposal racing an existing approval does not invalidate it at a stale version
+    not ok 8 - NEW-2 (proposal): a superseding proposal racing an existing approval does not invalidate it at a stale version
+      ---
+      duration_ms: 11.729898
+      location: '/workspace/rideguard-wt-backend-p2056/services/cloud-api/test/security-fixes-p2-056.test.ts:3:10029'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"proposal":{"proposalId":"0e00dfbd-5748-46d5-a7a6-1bd329fe9c06","exceptionId":"3720d180-ef75-4932-b1cb-ea86bcd1a377","proposerUserId":"33333333-3333-4333-8333-333333505609","proposedResolution":"retain_missing_student","revision":2,"evidenceRevision":"r2:evidence:none","proposalDigest":"3d89d4db706b90e869d3cc7e50a257b44b29621915452d413644d272b607e403","supersedesProposalId":"df9b3552-c3d7-44e0-b003-93b1e2df96aa","createdAt":"2026-10-09T20:12:37.185Z","authorizesResolution":false},"audit":{"auditId":"efc46fbc-0629-4a35-a0de-4afd3dbe10b1","actorId":"33333333-3333-4333-8333-333333505609","occurredAt":"2026-10-09T20:12:37.185Z","action":"exception_resolution_proposal","entityType":"exception_case","entityId":"3720d180-ef75-4932-b1cb-ea86bcd1a377","reason":"retain_missing_student","outcome":"success","beforeState":"in_progress","afterState":"in_progress"}}
+        
+        201 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 201
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2056/services/cloud-api/test/security-fixes-p2-056.test.ts:422:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: body over 1 MiB → 413 PAYLOAD_TOO_LARGE (not 500), nothing written
+    not ok 9 - body over 1 MiB → 413 PAYLOAD_TOO_LARGE (not 500), nothing written
+      ---
+      duration_ms: 11.785861
+      location: '/workspace/rideguard-wt-backend-p2056/services/cloud-api/test/security-fixes-p2-056.test.ts:3:11028'
+      failureType: 'testCodeFailure'
+      error: |-
+        /v1/dismissals/e0e85aaf-b2c6-4852-818c-c2314a1fe59d/hold: {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mv1ejl5d_yr9ej5"}
+        
+        500 !== 413
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 413
+      actual: 500
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2056/services/cloud-api/test/security-fixes-p2-056.test.ts:445:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: malformed or empty JSON body → 400 VALIDATION (not 500), nothing written
+    not ok 10 - malformed or empty JSON body → 400 VALIDATION (not 500), nothing written
+      ---
+      duration_ms: 8.817243
+      location: '/workspace/rideguard-wt-backend-p2056/services/cloud-api/test/security-fixes-p2-056.test.ts:3:12162'
+      failureType: 'testCodeFailure'
+      error: |-
+        /v1/dismissals/0bac3b6f-cc5f-4b04-a3d2-b73ccb95d71d/hold "{bad": {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mv1ejl5m_f5tfhi"}
+        
+        500 !== 400
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 400
+      actual: 500
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2056/services/cloud-api/test/security-fixes-p2-056.test.ts:481:18)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    1..10
+not ok 1 - P2-056 Security fixes (sqljs)
+  ---
+  duration_ms: 1025.045438
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2056/services/cloud-api/test/security-fixes-p2-056.test.ts:1:2380'
+  failureType: 'subtestsFailed'
+  error: '8 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: P2-056 Security fixes (pglite)
+    # Subtest: NEW-3 repro: guardian and device_adapter GET /v1/dismissals → 403 ROLE_DENIED, same as snapshot and SSE
+    not ok 1 - NEW-3 repro: guardian and device_adapter GET /v1/dismissals → 403 ROLE_DENIED, same as snapshot and SSE
+      ---
+      duration_ms: 51.913685
+      location: '/workspace/rideguard-wt-backend-p2056/services/cloud-api/test/security-fixes-p2-056.test.ts:3:3268'
+      failureType: 'testCodeFailure'
+      error: |-
+        list 33333333-3333-4333-8333-333333505606: {"dismissals":[{"dismissalId":"85a42a06-d8c2-4793-925f-39fd817016c5","sessionId":"b4371dcd-5ef4-40c6-8ec8-43eaa4f4aceb","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444401","visitId":null,"state":"held","releaseCommitId":null,"version":2,"classroomId":"room-101","disposition":"held","reason":"P2-056 staff-only hold reason","responsibleStaffId":"33333333-3333-4333-8333-333333505603"}]}
+        
+        200 !== 403
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 403
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2056/services/cloud-api/test/security-fixes-p2-056.test.ts:251:18)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Promise.all (index 0)
+        async Suite.run (node:internal/test_runner/test:1135:7)
+        async Test.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: NEW-3: every LIVE_SESSION_READ_ROLES staff role still reads list, snapshot and SSE (200) with identical rows
+    ok 2 - NEW-3: every LIVE_SESSION_READ_ROLES staff role still reads list, snapshot and SSE (200) with identical rows
+      ---
+      duration_ms: 827.514848
+      ...
+    # Subtest: 4a repro: custody keys on POST hold → 422 RESTRICTION_DETAIL_FORBIDDEN, nothing written
+    not ok 3 - 4a repro: custody keys on POST hold → 422 RESTRICTION_DETAIL_FORBIDDEN, nothing written
+      ---
+      duration_ms: 37.25508
+      location: '/workspace/rideguard-wt-backend-p2056/services/cloud-api/test/security-fixes-p2-056.test.ts:3:5569'
+      failureType: 'testCodeFailure'
+      error: |-
+        hold restrictionDetail: {"dismissalId":"37d61bb9-2e22-4cab-8c44-39686506fb54","sessionId":"5bdfc0f5-731a-4855-aba7-177b08c76f88","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444403","visitId":null,"state":"held","releaseCommitId":null,"version":2,"classroomId":null,"disposition":"held","reason":"synthetic","responsibleStaffId":"33333333-3333-4333-8333-333333505603"}
+        
+        200 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2056/services/cloud-api/test/security-fixes-p2-056.test.ts:310:18)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: 4a repro: custody keys on POST retain → 422 RESTRICTION_DETAIL_FORBIDDEN, nothing written
+    not ok 4 - 4a repro: custody keys on POST retain → 422 RESTRICTION_DETAIL_FORBIDDEN, nothing written
+      ---
+      duration_ms: 37.335538
+      location: '/workspace/rideguard-wt-backend-p2056/services/cloud-api/test/security-fixes-p2-056.test.ts:3:5569'
+      failureType: 'testCodeFailure'
+      error: |-
+        retain restrictionDetail: {"dismissalId":"b48151ec-dc5f-4c84-beea-2a3a2d6e6343","sessionId":"b35c74bc-867a-4ba7-842c-8d02d6409e09","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444403","visitId":null,"state":"dismissed_other_method","releaseCommitId":null,"version":2,"classroomId":null,"disposition":"retained","reason":"synthetic","safeDisposition":"office_supervised","responsibleStaffId":"33333333-3333-4333-8333-333333505602"}
+        
+        200 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2056/services/cloud-api/test/security-fixes-p2-056.test.ts:310:18)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: NEW-2 repro (approval): owner change lands between pre-check and write → 409 STALE_VERSION, nothing written
+    not ok 5 - NEW-2 repro (approval): owner change lands between pre-check and write → 409 STALE_VERSION, nothing written
+      ---
+      duration_ms: 69.61335
+      location: '/workspace/rideguard-wt-backend-p2056/services/cloud-api/test/security-fixes-p2-056.test.ts:3:6821'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"approval":{"approvalId":"8bd226fa-b8be-4fca-b3df-bd9d899ea192","exceptionId":"56b9bfd1-8b79-4cd5-bf44-690e5b74dd4b","exceptionType":"custody_restriction","reviewerUserId":"33333333-3333-4333-8333-33333350560c","reviewerRole":"exception_operator","proposerUserId":"33333333-3333-4333-8333-333333505609","proposalId":"cd09b90b-a911-4fe1-b10a-027b880d7327","proposalRevision":1,"proposedResolution":"retain_missing_student","evidenceRevision":"r1:evidence:none","proposalDigest":"1c149b8f330f9a8d87878ad017224a0a55ed7336f2fecff187ecd0a3122a0604","approvedAt":"2026-10-09T20:12:41.086Z","valid":true,"authorizesResolution":false,"c3Action":"unsupported","clearsHold":false,"breakGlass":false},"audit":{"auditId":"eac0afec-d3e2-44b0-a372-1b3fa0000d9b","actorId":"33333333-3333-4333-8333-33333350560c","occurredAt":"2026-10-09T20:12:41.086Z","action":"exception_secondary_approval","entityType":"exception_case","entityId":"56b9bfd1-8b79-4cd5-bf44-690e5b74dd4b","reason":"retain_missing_student","outcome":"success","beforeState":"in_progress","afterState":"in_progress"}}
+        
+        201 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 201
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2056/services/cloud-api/test/security-fixes-p2-056.test.ts:340:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: NEW-2 (approval): a caller who became owner in the window still gets 403 SELF_APPROVAL_FORBIDDEN first
+    ok 6 - NEW-2 (approval): a caller who became owner in the window still gets 403 SELF_APPROVAL_FORBIDDEN first
+      ---
+      duration_ms: 62.60702
+      ...
+    # Subtest: NEW-2 repro (proposal): owner change lands between pre-check and write → 409 STALE_VERSION, nothing written
+    not ok 7 - NEW-2 repro (proposal): owner change lands between pre-check and write → 409 STALE_VERSION, nothing written
+      ---
+      duration_ms: 37.304996
+      location: '/workspace/rideguard-wt-backend-p2056/services/cloud-api/test/security-fixes-p2-056.test.ts:3:8766'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"proposal":{"proposalId":"af4c15c1-e4ef-461e-8a22-720ac1235762","exceptionId":"2d0b6838-be58-4940-b475-b83d3c15ed35","proposerUserId":"33333333-3333-4333-8333-333333505609","proposedResolution":"retain_missing_student","revision":1,"evidenceRevision":"r1:evidence:none","proposalDigest":"8d97d1961555deae9bf686633eddc16d0b2feb56745363635fff63c55c9253b5","supersedesProposalId":null,"createdAt":"2026-10-09T20:12:41.195Z","authorizesResolution":false},"audit":{"auditId":"717df660-1ad3-47e8-99b0-4a96b5623448","actorId":"33333333-3333-4333-8333-333333505609","occurredAt":"2026-10-09T20:12:41.195Z","action":"exception_resolution_proposal","entityType":"exception_case","entityId":"2d0b6838-be58-4940-b475-b83d3c15ed35","reason":"retain_missing_student","outcome":"success","beforeState":"in_progress","afterState":"in_progress"}}
+        
+        201 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 201
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2056/services/cloud-api/test/security-fixes-p2-056.test.ts:387:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: NEW-2 (proposal): a superseding proposal racing an existing approval does not invalidate it at a stale version
+    not ok 8 - NEW-2 (proposal): a superseding proposal racing an existing approval does not invalidate it at a stale version
+      ---
+      duration_ms: 49.603026
+      location: '/workspace/rideguard-wt-backend-p2056/services/cloud-api/test/security-fixes-p2-056.test.ts:3:10029'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"proposal":{"proposalId":"c97fe46d-3467-4106-98ba-78bd60099cf4","exceptionId":"769f209c-d538-4dd3-81e4-aac7118616e3","proposerUserId":"33333333-3333-4333-8333-333333505609","proposedResolution":"retain_missing_student","revision":2,"evidenceRevision":"r2:evidence:none","proposalDigest":"a17db55b37ce99fa72be9b3d119d22648f10c94b370c5de2b1ffbce3d3efe9c4","supersedesProposalId":"01698617-1a64-46c6-a482-91733468b403","createdAt":"2026-10-09T20:12:41.238Z","authorizesResolution":false},"audit":{"auditId":"b2ebb025-cd4d-4f93-a727-271c571ce8d7","actorId":"33333333-3333-4333-8333-333333505609","occurredAt":"2026-10-09T20:12:41.238Z","action":"exception_resolution_proposal","entityType":"exception_case","entityId":"769f209c-d538-4dd3-81e4-aac7118616e3","reason":"retain_missing_student","outcome":"success","beforeState":"in_progress","afterState":"in_progress"}}
+        
+        201 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 201
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2056/services/cloud-api/test/security-fixes-p2-056.test.ts:422:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: body over 1 MiB → 413 PAYLOAD_TOO_LARGE (not 500), nothing written
+    not ok 9 - body over 1 MiB → 413 PAYLOAD_TOO_LARGE (not 500), nothing written
+      ---
+      duration_ms: 21.910295
+      location: '/workspace/rideguard-wt-backend-p2056/services/cloud-api/test/security-fixes-p2-056.test.ts:3:11028'
+      failureType: 'testCodeFailure'
+      error: |-
+        /v1/dismissals/54b12eb2-6468-49df-ba91-1d4da1a5a851/hold: {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mv1ejoas_15yfla"}
+        
+        500 !== 413
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 413
+      actual: 500
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2056/services/cloud-api/test/security-fixes-p2-056.test.ts:445:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: malformed or empty JSON body → 400 VALIDATION (not 500), nothing written
+    not ok 10 - malformed or empty JSON body → 400 VALIDATION (not 500), nothing written
+      ---
+      duration_ms: 32.151642
+      location: '/workspace/rideguard-wt-backend-p2056/services/cloud-api/test/security-fixes-p2-056.test.ts:3:12162'
+      failureType: 'testCodeFailure'
+      error: |-
+        /v1/dismissals/1752b5fb-1454-4650-815d-7b3dc3d9928b/hold "{bad": {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mv1ejobk_ml4rff"}
+        
+        500 !== 400
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 400
+      actual: 500
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2056/services/cloud-api/test/security-fixes-p2-056.test.ts:481:18)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    1..10
+not ok 2 - P2-056 Security fixes (pglite)
+  ---
+  duration_ms: 4109.161441
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2056/services/cloud-api/test/security-fixes-p2-056.test.ts:1:2380'
+  failureType: 'subtestsFailed'
+  error: '8 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: P2-056 contract alignment (OpenAPI on main e4a0513, P2-048g)
+    # Subtest: GET /dismissals is contracted to LIVE_SESSION_READ_ROLES with guardian/device_adapter ROLE_DENIED
+    ok 1 - GET /dismissals is contracted to LIVE_SESSION_READ_ROLES with guardian/device_adapter ROLE_DENIED
+      ---
+      duration_ms: 0.337919
+      ...
+    # Subtest: 413 PayloadTooLarge (ErrorBody, 1 MiB) is referenced on hold, proposal, approval and owner routes
+    ok 2 - 413 PayloadTooLarge (ErrorBody, 1 MiB) is referenced on hold, proposal, approval and owner routes
+      ---
+      duration_ms: 0.15355
+      ...
+    # Subtest: hold contracts 422 RESTRICTION_DETAIL_FORBIDDEN for custody keys
+    ok 3 - hold contracts 422 RESTRICTION_DETAIL_FORBIDDEN for custody keys
+      ---
+      duration_ms: 0.16858
+      ...
+    1..3
+ok 3 - P2-056 contract alignment (OpenAPI on main e4a0513, P2-048g)
+  ---
+  duration_ms: 0.811664
+  type: 'suite'
+  ...
+1..3
+# tests 23
+# suites 3
+# pass 7
+# fail 16
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 5901.70637
