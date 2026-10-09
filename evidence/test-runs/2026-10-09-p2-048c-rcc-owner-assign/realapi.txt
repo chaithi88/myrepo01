@@ -1,0 +1,30 @@
+
+ RUN  v4.1.11 /workspace/rideguard-wt-rcc-p2048c/apps/rcc
+
+ ✓ realapi/p2048c.realapi.test.ts > P2-048c real cloud-api: harness > uses an ephemeral port (not 4000/5173); userOakRcc keeps its seeded roles 56ms
+ ✓ realapi/p2044.realapi.test.ts > P2-044 real cloud-api: harness > uses an ephemeral port, not 4000 or 5173, and userOakRcc keeps its seeded roles 58ms
+ ✓ realapi/p2048c.realapi.test.ts > P2-048c real cloud-api: exception owner assign / reassign (POST /v1/exceptions/{id}/owner) > school_admin assigns (self, from GET /v1/me); exception_operator reassigns; audit + assignment flags; the stale version is STALE_VERSION 80ms
+ ✓ realapi/p2048c.realapi.test.ts > P2-048c real cloud-api: exception owner assign / reassign (POST /v1/exceptions/{id}/owner) > rcc_operator is not offered the control; TEST-ONLY raw call gets 403 ROLE_DENIED and nothing changes 25ms
+ ✓ realapi/p2048c.realapi.test.ts > P2-048c real cloud-api: exception owner assign / reassign (POST /v1/exceptions/{id}/owner) > REASON_REQUIRED and VERSION_REQUIRED: the planner blocks; TEST-ONLY raw calls show the server codes 33ms
+ ✓ realapi/p2044.realapi.test.ts > P2-044 real cloud-api: session close and reopen > gates close/reopen to school_admin, shows 409 requirement codes, and keeps cases open 160ms
+ ✓ realapi/p2048c.realapi.test.ts > P2-048c real cloud-api: exception owner assign / reassign (POST /v1/exceptions/{id}/owner) > OWNER_NOT_ELIGIBLE: other-school, inactive, and guardian-only users are not offered; TEST-ONLY raw calls get 422 64ms
+ ✓ realapi/p2048c.realapi.test.ts > P2-048c real cloud-api: exception owner assign / reassign (POST /v1/exceptions/{id}/owner) > idempotency: a retry of the same attempt reuses the key and replays the stored 200 (one write); same key + different body is 409 IDEMPOTENCY_CONFLICT 28ms
+ ✓ realapi/p2048c.realapi.test.ts > P2-048c real cloud-api: VISIT_DISASSOCIATED on the RCC handoff call > handoffOrBlock (the RCC handoff path) turns 409 VISIT_DISASSOCIATED into a visit-observation disassociation; nothing changes; no re-link 25ms
+ ✓ realapi/p2048c.realapi.test.ts > P2-048c real cloud-api: VISIT_DISASSOCIATED on the RCC handoff call > a normal visit still hands off through the same helper 11ms
+ ✓ realapi/p2044.realapi.test.ts > P2-044b real cloud-api: resolution proposal and secondary approval > exception_operator proposes; a different eligible person approves with {expectedVersion, proposalId}; GET secondary-review shows it after reload 83ms
+ ✓ realapi/p2044.realapi.test.ts > P2-044b real cloud-api: resolution proposal and secondary approval > a new proposal supersedes the old one: GET secondary-review after reload shows the approval invalidated; approving the old id is PROPOSAL_SUPERSEDED 66ms
+ ✓ realapi/p2044.realapi.test.ts > P2-044b real cloud-api: resolution proposal and secondary approval > TEST-ONLY raw calls with server-owned fields return PROPOSAL_SERVER_OWNED / EVIDENCE_REVISION_SERVER_OWNED (the RCC client never sends them) 38ms
+ ✓ realapi/p2044.realapi.test.ts > P2-044b real cloud-api: resolution proposal and secondary approval > only exception_operator is offered propose; school_admin and rcc_operator are refused by the planner and by the server 20ms
+ ✓ realapi/p2044.realapi.test.ts > P2-044b real cloud-api: resolution proposal and secondary approval > the case creator and the case owner cannot approve (SELF_APPROVAL_FORBIDDEN); the proposer as the only eligible person also gets SELF_APPROVAL_FORBIDDEN 60ms
+ ✓ realapi/p2044.realapi.test.ts > P2-044b real cloud-api: resolution proposal and secondary approval > a session-less case reads sessionId null; screens show it and the visit action is blocked 10ms
+ ✓ realapi/p2044.realapi.test.ts > P2-044b real cloud-api: reconciliation computed at close > a queued visit or an open batch gives 409 RECONCILIATION_INCOMPLETE through the admin plan; the reference id does not bypass it 22ms
+ ✓ realapi/p2044.realapi.test.ts > P2-044b real cloud-api: disassociated visit cannot be batched > POST /v1/batches with a disassociated visit gives 409 VISIT_DISASSOCIATED, shown as a reason (not a refresh conflict) 15ms
+ ✓ realapi/p2044.realapi.test.ts > P2-044 real cloud-api: mismatched_tag_plate visit disassociation > disassociates the visit observation and leaves the exception unresolved 52ms
+ ✓ realapi/p2044.realapi.test.ts > P2-044 real cloud-api: mismatched_tag_plate visit disassociation > maps a server 422 WORKFLOW_TARGET_MISSING to a visible reason 15ms
+
+ Test Files  2 passed (2)
+      Tests  20 passed (20)
+   Start at  14:46:40
+   Duration  2.06s (transform 1.28s, setup 0ms, import 1.76s, tests 1.35s, environment 0ms)
+
+exit=0
