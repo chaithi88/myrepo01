@@ -4,6 +4,7 @@
  * Stage: simulated. G1 not claimed. M2 Enhanced not claimed complete.
  * Auth: re-exports inject/headers from ../helpers.ts (mint signed Bearer by default).
  */
+import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { IDS } from '../../../services/cloud-api/src/db/ids.js';
 import { SEED_SCHOOL_DATE } from '../../../services/cloud-api/src/db/seed.js';
@@ -108,6 +109,85 @@ export async function insertDelegationWithPresentation(
      VALUES (?, ?, ?, ?, ?)`,
     [opts.presentationId, opts.delegationId, sha256(opts.opaqueToken), expiresAt, 1],
   );
+}
+
+
+/**
+ * P2-059b/c / P2-062b: disposable Enhanced visit bound to a student for reserve/commit.
+ *
+ * Creates vehicle_visit + visit_student. When delegationId is set, also inserts visit_party
+ * (delegate path c2 — same shape QR validate writes). Omit delegationId to leave the visit
+ * without a party so product still returns 409 VISIT_MISMATCH (fail-closed family match).
+ *
+ * Do not reuse IDS.visitOakEnhanced for Riley: that seed visit is visit_student-linked to
+ * Jordan only. Each Enhanced reserve fixture gets its own visit so party rows do not collide.
+ */
+export async function prepareEnhancedVisitBinding(
+  h: Harness,
+  opts: {
+    studentId: string;
+    /** When set, inserts visit_party for this active delegation (c2). Mutually exclusive with guardianUserId. */
+    delegationId?: string;
+    /** When set, inserts guardian visit_party (c1). Use when reserve must still pass family match after consume (e.g. ALREADY_CONSUMED). */
+    guardianUserId?: string;
+    sessionId?: string;
+    schoolId?: string;
+    actorId?: string;
+  },
+): Promise<string> {
+  const visitId = randomUUID();
+  const sessionId = opts.sessionId ?? IDS.sessionOakEnhanced;
+  const schoolId = opts.schoolId ?? IDS.schoolOak;
+  await h.db.run(
+    `INSERT INTO vehicle_visit
+      (id, tenant_id, school_id, session_id, lane_id, vehicle_id, family_id, state, version)
+     VALUES (?, ?, ?, ?, 'L1', ?, ?, 'queued', 1)`,
+    [visitId, IDS.tenant, schoolId, sessionId, IDS.vehicleOak, IDS.familyOak],
+  );
+  await h.db.run(`INSERT INTO visit_student (visit_id, student_id) VALUES (?, ?)`, [
+    visitId,
+    opts.studentId,
+  ]);
+  if (opts.delegationId && opts.guardianUserId) {
+    throw new Error(
+      'prepareEnhancedVisitBinding: pass only one of delegationId (c2) or guardianUserId (c1)',
+    );
+  }
+  if (opts.delegationId) {
+    await h.db.run(
+      `INSERT INTO visit_party
+        (id, tenant_id, school_id, visit_id, student_id, guardian_user_id, delegation_id, recorded_at, actor_id)
+       VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?)`,
+      [
+        randomUUID(),
+        IDS.tenant,
+        schoolId,
+        visitId,
+        opts.studentId,
+        opts.delegationId,
+        new Date().toISOString(),
+        opts.actorId ?? IDS.userOakVerifier,
+      ],
+    );
+  } else if (opts.guardianUserId) {
+    // c1: guardian party — survives delegation consume so ALREADY_CONSUMED remains reachable.
+    await h.db.run(
+      `INSERT INTO visit_party
+        (id, tenant_id, school_id, visit_id, student_id, guardian_user_id, delegation_id, recorded_at, actor_id)
+       VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?)`,
+      [
+        randomUUID(),
+        IDS.tenant,
+        schoolId,
+        visitId,
+        opts.studentId,
+        opts.guardianUserId,
+        new Date().toISOString(),
+        opts.actorId ?? IDS.userOakVerifier,
+      ],
+    );
+  }
+  return visitId;
 }
 
 export async function validateQr(

@@ -12,6 +12,7 @@ import {
   commitConsumption,
   insertDelegationWithPresentation,
   openHarness,
+  prepareEnhancedVisitBinding,
   reserveRelease,
   restoreJordanSeedWindow,
   revokeDelegation,
@@ -184,9 +185,17 @@ describe('T21 concurrent / second consume denied (INV-02)', () => {
       studentId: IDS.studentRiley,
     });
 
+    // P2-062b: Riley visit_student + guardian party (c1). Guardian party survives consume so
+    // the second reserve reaches ALREADY_CONSUMED (delegation c2 would fail family match first).
+    const visitId = await prepareEnhancedVisitBinding(h, {
+      studentId: IDS.studentRiley,
+      guardianUserId: IDS.userOakGuardianAvery,
+    });
+
     const r1 = await reserveRelease(h.app, {
       delegationId: delId,
       studentId: IDS.studentRiley,
+      visitId,
       idem: 't21-res-1',
     });
     assert.equal(r1.statusCode, 200, r1.body);
@@ -202,6 +211,7 @@ describe('T21 concurrent / second consume denied (INV-02)', () => {
     const r2 = await reserveRelease(h.app, {
       delegationId: delId,
       studentId: IDS.studentRiley,
+      visitId,
       idem: 't21-res-2',
     });
     assert.ok([409, 403, 400].includes(r2.statusCode), r2.body);
@@ -219,9 +229,15 @@ describe('T22 revoke-before-commit (INV-11)', () => {
       studentId: IDS.studentRiley,
     });
 
+    const visitId = await prepareEnhancedVisitBinding(h, {
+      studentId: IDS.studentRiley,
+      delegationId: delId,
+    });
+
     const r = await reserveRelease(h.app, {
       delegationId: delId,
       studentId: IDS.studentRiley,
+      visitId,
       idem: 't22-res',
     });
     assert.equal(r.statusCode, 200, r.body);
@@ -252,9 +268,15 @@ describe('T23 commit-before-revoke (INV-11)', () => {
       studentId: IDS.studentRiley,
     });
 
+    const visitId = await prepareEnhancedVisitBinding(h, {
+      studentId: IDS.studentRiley,
+      delegationId: delId,
+    });
+
     const r = await reserveRelease(h.app, {
       delegationId: delId,
       studentId: IDS.studentRiley,
+      visitId,
       idem: 't23-res',
     });
     assert.equal(r.statusCode, 200, r.body);
