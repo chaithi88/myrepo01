@@ -19,7 +19,9 @@ import {
 import { FreshnessBanner, VersionConflictBanner } from '@/components/FreshnessBanner';
 import { useLiveBoard } from '@/hooks/useLiveBoard';
 import { isRetainedDismissal } from '@/lib/eligibility';
+import { canUseHoldRetainControls } from '@/lib/holdRetainRoles';
 import { applyActionDismissal, supervisionSummary } from '@/lib/holdDisplay';
+import { decideWorkspaceRoute } from '@/lib/sessionRestore';
 import {
   markPendingResolved,
   newIdempotencyKey,
@@ -49,7 +51,9 @@ export default function PickupPage() {
     signOut,
     setActiveSessionId,
     sessions,
+    loading: sessionLoading,
   } = useStaff();
+  const allowHoldRetain = canUseHoldRetainControls(actor?.roles ?? []);
 
   const online = connection === 'online';
 
@@ -84,18 +88,21 @@ export default function PickupPage() {
   const [enhancedReleaseCommitId, setEnhancedReleaseCommitId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!actor) {
-      router.replace('/');
-      return;
-    }
-    if (workspace === 'classroom') {
-      router.replace('/classroom');
+    const decision = decideWorkspaceRoute({
+      loading: sessionLoading,
+      hasActor: Boolean(actor),
+      workspace,
+      page: 'pickup',
+    });
+    if (decision.kind === 'wait') return;
+    if (decision.kind === 'redirect') {
+      router.replace(decision.to);
       return;
     }
     if (!workspaces.includes('pickup')) {
       setBoardError('This actor has no pickup_staff role.');
     }
-  }, [actor, workspace, workspaces, router, setBoardError]);
+  }, [actor, workspace, workspaces, router, setBoardError, sessionLoading]);
 
   useEffect(() => {
     const enhancedVisit =
@@ -234,6 +241,15 @@ export default function PickupPage() {
     }
   }
 
+  if (sessionLoading) {
+    return (
+      <main className="app-shell">
+        <div className="banner loading">Restoring session…</div>
+        <div className="skeleton" />
+      </main>
+    );
+  }
+
   if (!actor) return null;
 
   const readyList = dismissals.filter((d) =>
@@ -353,8 +369,9 @@ export default function PickupPage() {
               online={online}
               busy={busyId === d.dismissalId}
               error={cardErrors[d.dismissalId]}
+              allowHoldRetain={allowHoldRetain}
               onHandoff={() => setConfirmFor(d)}
-              onRetain={() => setRetainFor(d)}
+              onRetain={allowHoldRetain ? () => setRetainFor(d) : undefined}
             />
           ))}
         </div>
@@ -469,7 +486,7 @@ export default function PickupPage() {
         />
       ) : null}
 
-      {retainFor ? (
+      {allowHoldRetain && retainFor ? (
         <RetainDialog
           studentName={studentDisplay(retainFor.studentId).displayName}
           defaultStaffId={actor.actorId}

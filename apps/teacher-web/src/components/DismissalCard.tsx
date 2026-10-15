@@ -11,6 +11,7 @@ export function DismissalCard({
   online,
   busy,
   error,
+  allowHoldRetain = false,
   onAcknowledge,
   onReady,
   onHold,
@@ -22,6 +23,8 @@ export function DismissalCard({
   online: boolean;
   busy: boolean;
   error?: string | null;
+  /** From /v1/me roles via canUseHoldRetainControls (pickup_staff | rcc_operator). */
+  allowHoldRetain?: boolean;
   onAcknowledge?: () => void;
   onReady?: () => void;
   onHold?: () => void;
@@ -42,9 +45,11 @@ export function DismissalCard({
   const canReady = workspace === 'classroom' && dismissal.state === 'staging_acknowledged';
   const holdElig = dismissalCanHold(dismissal);
   const retainElig = dismissalCanRetain(dismissal);
-  const canHold = workspace === 'classroom' && holdElig.ok;
+  const canHold = allowHoldRetain && workspace === 'classroom' && holdElig.ok;
   const canRetain =
-    (workspace === 'classroom' || workspace === 'pickup') && retainElig.ok;
+    allowHoldRetain &&
+    (workspace === 'classroom' || workspace === 'pickup') &&
+    retainElig.ok;
   const canHandoff =
     workspace === 'pickup' &&
     (dismissal.state === 'ready_for_pickup' || dismissal.state === 'release_authorized');
@@ -123,34 +128,40 @@ export function DismissalCard({
             >
               Mark ready
             </button>
-            <button
-              type="button"
-              className="btn danger"
-              disabled={!canHold || !online || busy}
-              onClick={onHold}
-              title={
-                !holdElig.ok
-                  ? holdElig.reason
-                  : !online
-                    ? 'Offline — mutations blocked'
-                    : 'POST /v1/dismissals/:id/hold'
-              }
-            >
-              Mark held
-            </button>
-            <button
-              type="button"
-              className="btn"
-              disabled={!canRetain || !online || busy}
-              onClick={onRetain}
-              title={
-                !retainElig.ok
-                  ? retainElig.reason
-                  : 'POST /v1/dismissals/:id/retain — supervised leftover, not collected'
-              }
-            >
-              Retain (not collected)
-            </button>
+            {allowHoldRetain ? (
+              <button
+                type="button"
+                className="btn danger"
+                disabled={!canHold || !online || busy}
+                onClick={onHold}
+                data-testid="hold-control"
+                title={
+                  !holdElig.ok
+                    ? holdElig.reason
+                    : !online
+                      ? 'Offline — mutations blocked'
+                      : 'POST /v1/dismissals/:id/hold'
+                }
+              >
+                Mark held
+              </button>
+            ) : null}
+            {allowHoldRetain ? (
+              <button
+                type="button"
+                className="btn"
+                disabled={!canRetain || !online || busy}
+                onClick={onRetain}
+                data-testid="retain-control"
+                title={
+                  !retainElig.ok
+                    ? retainElig.reason
+                    : 'POST /v1/dismissals/:id/retain — supervised leftover, not collected'
+                }
+              >
+                Retain (not collected)
+              </button>
+            ) : null}
           </>
         ) : null}
         {workspace === 'pickup' ? (
@@ -165,19 +176,22 @@ export function DismissalCard({
                 ? 'Confirm physical handoff'
                 : 'Authorize + confirm handoff'}
             </button>
-            <button
-              type="button"
-              className="btn"
-              disabled={!canRetain || !online || busy}
-              onClick={onRetain}
-              title={
-                !retainElig.ok
-                  ? retainElig.reason
-                  : 'Retain supervised leftover — never marks collected'
-              }
-            >
-              Retain (not collected)
-            </button>
+            {allowHoldRetain ? (
+              <button
+                type="button"
+                className="btn"
+                disabled={!canRetain || !online || busy}
+                onClick={onRetain}
+                data-testid="retain-control"
+                title={
+                  !retainElig.ok
+                    ? retainElig.reason
+                    : 'Retain supervised leftover — never marks collected'
+                }
+              >
+                Retain (not collected)
+              </button>
+            ) : null}
           </>
         ) : null}
       </div>
