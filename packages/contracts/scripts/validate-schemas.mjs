@@ -1141,7 +1141,7 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     if (!/invalidates pending secondary approvals/.test(owner.description) || !/not deleted/.test(owner.description)) throw new Error('owner must state invalidation and no deletion');
     if (!/SECONDARY_APPROVAL_STALE/.test(owner.description)) throw new Error('owner must name SECONDARY_APPROVAL_STALE');
     const sr = doc.paths['/exceptions/{exceptionId}/secondary-review'].get.description;
-    if (!/Owner reassignment \(P2-059a/.test(sr) || !/never deleted/.test(sr) || !/No extra field is added/.test(sr)) throw new Error('secondary-review must document reassignment invalidation with existing fields');
+    if (!/Ownership change \(P2-059a/.test(sr) || !/never deleted/.test(sr) || !/No extra field is added/.test(sr)) throw new Error('secondary-review must document reassignment invalidation with existing fields');
     const resolve = doc.paths['/exceptions/{exceptionId}/resolve'].post;
     if (!/owner\s+reassignment/.test(where(resolve, '409'))) throw new Error('resolve 409 must tie SECONDARY_APPROVAL_STALE to reassignment');
     const S = doc.components.schemas;
@@ -1181,7 +1181,7 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     }
     if (!where(commit, '409').includes('RESERVATION_VISIT_MISSING')) throw new Error('commit 409 must list RESERVATION_VISIT_MISSING');
     const d = reserve.description;
-    for (const k of ['visit_student', 'student_dismissal', 'Family match is not provable', 'VISIT_SESSION_MISMATCH']) if (!d.includes(k)) throw new Error(`reserve must document ${k}`);
+    for (const k of ['visit_student', 'student_dismissal', 'Family match (P2-059c', 'VISIT_SESSION_MISMATCH']) if (!d.includes(k)) throw new Error(`reserve must document ${k}`);
     if (!/re-checks[\s\S]{0,200}VISIT_DISASSOCIATED[\s\S]{0,120}VISIT_MISMATCH/.test(commit.description)) throw new Error('commit must re-check VISIT_DISASSOCIATED and VISIT_MISMATCH');
     for (const f of ['visit-mismatch.error.json', 'reservation-visit-missing.error.json']) {
       if (!v('ErrorBody')(loadJson(join(responsesDir, f)))) throw new Error(`${f} must be ErrorBody`);
@@ -1215,6 +1215,111 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     }
     if (/\bbay(Id|Number|Label)?\b/.test(JSON.stringify(doc.components.schemas.ReserveReleaseRequest))) throw new Error('no bay fields');
     return 'resolve, owner callers, PAYLOAD_TOO_LARGE, retain + C3 blocked, X-School-Id';
+  });
+}
+
+// P2-059c: family match, delegation date, eligible-owners empty, any-ownership-change
+// invalidation, 500-char caps, past owners, VERSION_* on transitions (Chandra-approved).
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const responsesDir = join(root, 'fixtures', 'responses');
+  const where = (op, status) => op?.responses?.[status]?.description ?? '';
+  const flat = (t) => t.replace(/\s+/g, ' ');
+  const run = (label, fn) => {
+    try {
+      const detail = fn();
+      console.log(`PASS P2-059c ${label}${detail ? `: ${detail}` : ''}`);
+      passed += 1;
+    } catch (err) {
+      console.error(`FAIL P2-059c ${label}: ${err.message}`);
+      failed += 1;
+    }
+  };
+  const v = (name) => {
+    const fn = ajv.getSchema(`rideguard-openapi#/components/schemas/${name}`);
+    if (!fn) throw new Error(`schema ${name} not found`);
+    return fn;
+  };
+  const P = doc.paths;
+  const reserve = P['/delegations/{delegationId}/reserve-release'].post;
+  const commit = P['/delegations/{delegationId}/commit-consumption'].post;
+
+  run('family match: guardians + active delegates, no vehicle, fails closed', () => {
+    const d = flat(reserve.description);
+    for (const k of ['guardian_student_relationship', 'active delegates', 'No vehicle', 'creator_user_id', 'are **not** used', 'fails closed', 'Backend additive schema']) {
+      if (!d.includes(k)) throw new Error(`reserve must document ${k}`);
+    }
+    if (!/\(a\) \+ \(b\) \+ \(c\) family match/.test(flat(commit.description))) throw new Error('commit must re-check (a)+(b)+(c)');
+    if (/visitFamily|familyId/.test(JSON.stringify(doc.components.schemas.ReserveReleaseRequest))) throw new Error('no family request field');
+    for (const op of [reserve, commit]) if (!/family/.test(where(op, '409'))) throw new Error('409 VISIT_MISMATCH must mention family');
+  });
+
+  run('delegation date: 409 DELEGATION_DATE_MISMATCH on reserve and commit', () => {
+    for (const [n, op] of [['reserve', reserve], ['commit', commit]]) {
+      if (!where(op, '409').includes('DELEGATION_DATE_MISMATCH')) throw new Error(`${n} 409 must list DELEGATION_DATE_MISMATCH`);
+      if (where(op, '422').includes('DELEGATION_DATE_MISMATCH')) throw new Error(`${n} must not use 422`);
+    }
+    if (!v('ErrorBody')(loadJson(join(responsesDir, 'delegation-date-mismatch.error.json')))) throw new Error('fixture must be ErrorBody');
+  });
+
+  run('eligible-owners empty (200) on resolved and session-closed', () => {
+    const op = P['/exceptions/{exceptionId}/eligible-owners'].get;
+    const d = flat(op.description);
+    if (!/empty `eligibleOwners` list \(not 409\)/.test(d) || !d.includes('`reopened` session is not closed')) throw new Error('must document empty list, reopened not closed');
+    for (const f of ['eligible-owners.resolved-case.response.json', 'eligible-owners.session-closed.response.json']) {
+      const x = loadJson(join(responsesDir, f));
+      if (!v('EligibleExceptionOwnersResponse')(x) || x.eligibleOwners.length !== 0) throw new Error(`${f} must be a valid empty list`);
+    }
+  });
+
+  run('any ownership change incl. first assignment invalidates approvals', () => {
+    const o = flat(P['/exceptions/{exceptionId}/owner'].post.description);
+    if (!o.includes('including the first assignment') || !o.includes('SECONDARY_APPROVAL_STALE')) throw new Error('owner route must state first-assignment invalidation');
+    if (!flat(P['/exceptions/{exceptionId}/secondary-review'].get.description).includes('including the first assignment')) throw new Error('secondary-review must state it');
+  });
+
+  run('reason / safeDisposition maxLength 500 on every request', () => {
+    const S = doc.components.schemas;
+    const names = ['ResolveVisitRequest', 'CreatePickupPlanChangeRequest', 'DecidePickupPlanChangeRequest', 'CancelPickupPlanChangeRequest', 'RevokeDelegationRequest', 'DecideInvitationRequest', 'HoldDismissalRequest', 'RetainDismissalRequest', 'CreateExceptionRequest', 'ResolveExceptionRequest', 'AssignMembershipRequest', 'ReopenSessionRequest', 'AssignExceptionOwnerRequest'];
+    for (const n of names) {
+      const props = S[n].properties ?? S[n].allOf?.find((x) => x.properties)?.properties;
+      if (props.reason?.maxLength !== 500) throw new Error(`${n}.reason maxLength must be 500`);
+    }
+    if (S.RetainDismissalRequest.properties.safeDisposition.maxLength !== 500) throw new Error('safeDisposition maxLength 500');
+    for (const [schema, f, ok] of [
+      ['HoldDismissalRequest', 'hold-dismissal-request.reason-500.json', true],
+      ['HoldDismissalRequest', 'hold-dismissal-request.reason-501.invalid.json', false],
+      ['RetainDismissalRequest', 'retain-dismissal-request.safe-disposition-500.json', true],
+      ['RetainDismissalRequest', 'retain-dismissal-request.safe-disposition-501.invalid.json', false],
+      ['RetainDismissalRequest', 'retain-dismissal-request.reason-501.invalid.json', false],
+      ['AssignExceptionOwnerRequest', 'assign-owner-request.reason-500.json', true],
+      ['AssignExceptionOwnerRequest', 'assign-owner-request.reason-501.invalid.json', false],
+    ]) {
+      if (v(schema)(loadJson(join(responsesDir, f))) !== ok) throw new Error(`${f} must be ${ok ? 'accepted' : 'rejected'}`);
+    }
+    return `${names.length} request schemas; 500 accepted, 501 rejected`;
+  });
+
+  run('past owners named in separation text', () => {
+    const a = flat(P['/exceptions/{exceptionId}/secondary-approvals'].post.description);
+    if (!/Past owners/.test(a) || !a.includes('only the **current** owner is conflicted')) throw new Error('secondary-approvals must name past owners');
+    if (!flat(P['/exceptions/{exceptionId}/secondary-review'].get.description).includes('Past owners')) throw new Error('secondary-review must name past owners');
+  });
+
+  run('VERSION_CONFLICT + STALE_VERSION + INVALID_TRANSITION on transitions', () => {
+    const routes = ['/dismissals/{dismissalId}/acknowledge-staging', '/dismissals/{dismissalId}/ready', '/dismissals/{dismissalId}/hold', '/dismissals/{dismissalId}/retain', '/dismissals/{dismissalId}/handoff', '/dismissals/{dismissalId}/confirm-physical-handoff', '/batches/{batchId}/lock', '/batches/{batchId}/stage', '/batches/{batchId}/authorize-exit'];
+    for (const r of routes) {
+      const t = where(P[r].post, '409');
+      for (const c of ['VERSION_CONFLICT', 'STALE_VERSION', 'INVALID_TRANSITION']) if (!t.includes(c)) throw new Error(`${r} 409 must list ${c}`);
+    }
+    return `${routes.length} routes`;
+  });
+
+  run('retain bad staff is RESPONSIBLE_STAFF_INVALID, not CROSS_SCHOOL_DENIED', () => {
+    const doc16 = readFileSync(join(root, '..', '..', 'docs', 'architecture', 'RG016_SESSION_CLOSE_AND_RESOLUTIONS.md'), 'utf8');
+    if (!/is \*\*not\*\* a `CROSS_SCHOOL_DENIED` case/.test(doc16)) throw new Error('RG016 P2-048g §1 must state retain staff is not CROSS_SCHOOL_DENIED');
+    if (!where(P['/dismissals/{dismissalId}/retain'].post, '422').includes('RESPONSIBLE_STAFF_INVALID')) throw new Error('retain 422');
   });
 }
 

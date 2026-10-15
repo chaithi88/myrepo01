@@ -71,7 +71,7 @@ The approval is tied to a **specific server-owned proposal** and its evidence re
 
 **Resolve gate** (not reachable this wave; see above). Requires the current proposal for the same `resolution` and a still-valid approval bound to that `proposalId`, revision, and digest, by a reviewer who is independent (not proposer, creator, or owner) and still eligible. Approvals that exist but no longer match the current proposal are 409 `SECONDARY_APPROVAL_STALE`. No proposal or no approval is 409 `SECONDARY_APPROVAL_REQUIRED`. A different resolution, a tampered stored proposal, or no independent eligible approval is 409 `SECONDARY_APPROVAL_INVALID`. If the only independent approver is the resolver, 403 `RESOLVER_IS_APPROVER`. If the approver later becomes the case owner, the approval stops counting.
 
-Owner assignment on an existing case is contracted in **P2-048a** (`POST /exceptions/{exceptionId}/owner`; see below). Ownership grants no ability to approve one's own secondary review: the separation rule above still applies to whoever is the current owner, and reassignment does not change it. **P2-059a (Chandra, 3:28 PM CT 2026-10-09):** a reassignment (case already had an owner, new owner differs) invalidates every still-valid approval on the case (`valid` false, `invalidatedAt` = assignment time; rows kept, never deleted); a fresh approval is needed and resolve without one is 409 `SECONDARY_APPROVAL_STALE`. See the P2-059a section.
+Owner assignment on an existing case is contracted in **P2-048a** (`POST /exceptions/{exceptionId}/owner`; see below). Ownership grants no ability to approve one's own secondary review: the separation rule above still applies to whoever is the current owner, and reassignment does not change it. **P2-059a (Chandra, 3:28 PM CT 2026-10-09):** a reassignment (case already had an owner, new owner differs) invalidates (**P2-059c widens this to any ownership change, including the first assignment**) every still-valid approval on the case (`valid` false, `invalidatedAt` = assignment time; rows kept, never deleted); a fresh approval is needed and resolve without one is 409 `SECONDARY_APPROVAL_STALE`. See the P2-059a section.
 
 Event: `exception.secondary_approved`.
 
@@ -313,7 +313,7 @@ Docs/contracts only, against main `0fbfd3a`. No product code changed. RG-016 and
 
 ### 1. `CROSS_SCHOOL_DENIED` (QA O2)
 
-As built in cloud-api `auth/actor.ts` `resolveActor`: after the bearer is verified, a missing `X-School-Id` is 400 `SCHOOL_SCOPE_REQUIRED`. If the caller has no `membership` row at that school, or it is deactivated, the server returns **403 `CROSS_SCHOOL_DENIED`**. Every route handler calls `resolveActor` before `requireRole`, so this fires **before** `ROLE_DENIED`. It applies to every `/v1` route except `/health` and the public `/claims/*` routes. A caller who has a membership at `X-School-Id` but names an exception from another school gets that route's 404 `NOT_FOUND`, not `CROSS_SCHOOL_DENIED`. (Some services also return `CROSS_SCHOOL_DENIED` for school mismatches in a body field, e.g. `POST /sessions` `schoolId`; those are unchanged. Retain's `responsibleStaffId` moved to 422 `RESPONSIBLE_STAFF_INVALID` in Backend P2-050d.)
+As built in cloud-api `auth/actor.ts` `resolveActor`: after the bearer is verified, a missing `X-School-Id` is 400 `SCHOOL_SCOPE_REQUIRED`. If the caller has no `membership` row at that school, or it is deactivated, the server returns **403 `CROSS_SCHOOL_DENIED`**. Every route handler calls `resolveActor` before `requireRole`, so this fires **before** `ROLE_DENIED`. It applies to every `/v1` route except `/health` and the public `/claims/*` routes. A caller who has a membership at `X-School-Id` but names an exception from another school gets that route's 404 `NOT_FOUND`, not `CROSS_SCHOOL_DENIED`. (Some services also return `CROSS_SCHOOL_DENIED` for school mismatches in a body field, e.g. `POST /sessions` `schoolId`; those are unchanged. Retain's `responsibleStaffId` is **not** a `CROSS_SCHOOL_DENIED` case: a bad, inactive or other-school responsible staff id on retain (and hold) is 422 `RESPONSIBLE_STAFF_INVALID`, as built since Backend P2-050d. QA drift fix P2-059c.)
 
 Contract: the rule is stated once on the shared `components/parameters/SchoolIdHeader` and `components/responses/Forbidden`, so it covers every school-scoped route. It is also named explicitly on the 403 of: `POST /exceptions/{id}/owner`, `GET /exceptions/{id}/eligible-owners`, `GET /exceptions`, `POST /exceptions`, `GET /exceptions/{id}`, `POST /exceptions/{id}/resolve`, `POST /exceptions/{id}/resolution-proposals`, `GET /exceptions/{id}/secondary-review`, `POST /exceptions/{id}/secondary-approvals`, `GET /dismissals`, `POST /dismissals/{id}/hold`, `GET /sessions/{id}/snapshot`, `GET /sessions/{id}/events`.
 
@@ -396,7 +396,7 @@ When the case already had an owner and the owner changes, every still-valid seco
 **Match rule, existing relationships only:**
 - (a) same school and session: `vehicle_visit.school_id` = caller school (= `delegation.school_id`, the delegation is loaded in that scope) → else 404 `NOT_FOUND`; `vehicle_visit.session_id` = `sessionId` → else 409 `VISIT_SESSION_MISMATCH` (both already built). `studentId` = `delegation.student_id` → else 409 `STUDENT_MISMATCH` (built).
 - (b) visit linked to the delegation's student: a `visit_student(visit_id = visitId, student_id = delegation.student_id)` row exists, and if `student_dismissal(session_id, student_id).visit_id` is non-null it equals `visitId`. Both links are written by `POST /visits` (`createAndQueueVisit`) and the seed.
-- (c) **family match: not provable.** `student` has no `family_id`; `guardian_student_relationship` has none; `family_id` exists only on `vehicle`, `vehicle_visit` (copied from the vehicle, cleared by disassociation), nullable per-invitation `guardian_invitation`, and `visit_disassociation.prior_family_id`. Family is "never an authorization grant", and a delegate's vehicle is usually not the family's, so a vehicle-family test would reject legitimate delegate pickups. Narrowest check available: (a) + (b) + the existing disassociation check. A real family check needs a decision (e.g. a student→family link) and is an open question.
+- (c) **Superseded by P2-059c** (family match = guardians plus their active delegates; see the P2-059c section). Original P2-059a note: **family match: not provable.** `student` has no `family_id`; `guardian_student_relationship` has none; `family_id` exists only on `vehicle`, `vehicle_visit` (copied from the vehicle, cleared by disassociation), nullable per-invitation `guardian_invitation`, and `visit_disassociation.prior_family_id`. Family is "never an authorization grant", and a delegate's vehicle is usually not the family's, so a vehicle-family test would reject legitimate delegate pickups. Narrowest check available: (a) + (b) + the existing disassociation check. A real family check needs a decision (e.g. a student→family link) and is an open question.
 
 Mismatch → **409 `VISIT_MISMATCH`** (reuses the code/status the electronic handoff already returns when a dismissal names a different visit; 409 because the links are mutable state).
 
@@ -429,10 +429,78 @@ Owner eligibility / refusals / invalidation:
 ### Open questions (not encoded)
 
 1. Eligible-owners on a resolved case or closed session: `[]` or 409 (unchanged for now).
-2. Does a *first* assignment (case had no owner) also invalidate pending approvals? Encoded only for reassignment.
-3. Family match for reserve-release: not provable from existing data; needs a student→family decision.
+2. ~~Does a *first* assignment also invalidate pending approvals?~~ Resolved in P2-059c: yes.
+3. ~~Family match for reserve-release~~ Resolved in P2-059c (guardians + active delegates, no vehicle; needs Backend additive arriving-party link).
 4. Delegation date vs session date (`delegation.school_date` vs `dismissal_session.school_date`) is an existing relationship but not part of the approved match rule; not added.
 
 ### Server drift after this commit (contract ahead of server)
 
 cloud-api does not yet: narrow owner eligibility (route, eligible-owners, create); return `ALREADY_RESOLVED` / `SESSION_CLOSED` / `OWNER_UNCHANGED` on the owner route; invalidate approvals on reassignment; require `visitId` (`VISIT_REQUIRED`), check `VISIT_MISMATCH` at reserve/commit, or refuse `RESERVATION_VISIT_MISSING`; reject `VISIT_DISASSOCIATED` on confirm-physical-handoff. The P2-048i C3 `blockReason` text drift in cloud-api / RCC remains.
+
+
+## P2-059c (Chandra-approved six answers, local synthetic build only)
+
+Contracts/docs only, branched from main `3b391d8`. No product code. RG-016 and SEC-004 stay open. G1 unchanged. Code list for Backend: `evidence/handoffs/TASK-P2-059c-CODES.md`.
+
+### 1. Family match on Enhanced reserve-release and commit-consumption
+
+Chandra: the family is **the guardians linked to the student plus their active delegates. No vehicle.** A visit matches the delegation being reserved (or committed) when all of these hold, in addition to P2-059a (a) same school and session and (b) the `visit_student` row and the dismissal's named visit:
+
+- **(c1) guardian path:** a guardian `G` with an active `guardian_student_relationship` for the delegation's student (same school, `effective_from <= now`, `effective_to` null or later than now) is recorded as the arriving party of the visit; or
+- **(c2) delegate path:** an `active` delegation for the same student and school (the one being reserved, or another active one for that student) is recorded as the arriving party of the visit, and its `creator_user_id` passes the (c1) relationship test.
+
+Otherwise 409 `VISIT_MISMATCH` (unchanged code and status). Commit re-runs (a)+(b)+(c) inside the commit transaction, before any write, against the reservation's visit and student.
+
+**Not used:** `vehicle_visit.family_id`, `vehicle.family_id`, `guardian_invitation.family_id`, `visit_disassociation.prior_family_id`. The visit's `family_id` is copied from the vehicle in `visitService.ts` (both create paths), so keying on it would be a vehicle match, which Chandra excluded. `family_id` is no longer a key into guardian membership for this check.
+
+**Backend additive schema (contracts note).** Grounded in `database/schema.sql`: no existing column records who arrived in a visit. `vehicle_visit` has only `vehicle_id`/`family_id`; `qr_presentation` has no `visit_id`; `POST /qr-presentations/validate` takes `visitId` but persists nothing. The narrowest additive change is an arriving-party link, e.g. table `visit_party(visit_id, student_id, guardian_user_id NULL, delegation_id NULL, recorded_at, actor_id)` with exactly one of the two party columns. A successful existing `POST /qr-presentations/validate` writes the (c2) row. No client request field is added; the server derives the match. Until such a row exists for a visit, (c) **fails closed** (409 `VISIT_MISMATCH`). How a guardian arrival (c1) gets recorded has no route today. That is an open decision, so it isn't invented here.
+
+### 2. Delegation date
+
+The delegation's `school_date` must equal the session's `dismissal_session.school_date`; otherwise **409 `DELEGATION_DATE_MISMATCH`** (new code; no existing date code in cloud-api or OpenAPI). The status is 409, not 422, because it compares two stored records, the same way `VISIT_SESSION_MISMATCH` does. It applies on reserve-release and again on commit-consumption, and a rejection writes nothing. Reserve order: `VISIT_REQUIRED`, `STUDENT_MISMATCH`, `NOT_FOUND`, `VISIT_SESSION_MISMATCH`, `DELEGATION_DATE_MISMATCH`, `VISIT_DISASSOCIATED`, `VISIT_MISMATCH`, then protocol decisions.
+
+### 3. eligible-owners on resolved / closed cases
+
+`GET /exceptions/{id}/eligible-owners` returns 200 with `eligibleOwners: []` when the case is resolved or its session status is `closed`. A `reopened` session is not closed, and a case with no session is never session-closed. It never returns 409.
+
+### 4. Approval invalidation scope
+
+**Any** successful ownership change, including the first assignment on a case with no owner, invalidates every still-valid secondary approval in the same transaction (`valid` false, `invalidatedAt` = assignment time, rows kept). Resolve without a fresh approval is 409 `SECONDARY_APPROVAL_STALE`. Refused owner calls (`OWNER_UNCHANGED`, `ALREADY_RESOLVED`, `SESSION_CLOSED`, `OWNER_NOT_ELIGIBLE`, `STALE_VERSION`) invalidate nothing.
+
+### 5. 500-character cap
+
+`maxLength: 500` applies to every request `reason` that a write stores: owner assign, hold, retain (also `safeDisposition`), create exception, resolve exception, reopen session, memberships, delegation revoke, invitation decide, pickup-plan change create, decide and cancel, and visit resolve. Over the cap is 422 `VALIDATION` (no named code exists), and exactly 500 is accepted. Secondary approvals and resolution proposals take no `reason`. Close-session acknowledgement fields (`reasonForRemainingOpen`, `nextFollowUp`) are a different field and aren't capped here (open question).
+
+### 6. Past owners (unchanged policy, doc drift fixed)
+
+Only the **current** owner is conflicted. A past owner, someone who stopped owning before the current proposal, may approve if they currently hold `exception_operator` or `school_admin` and are not the proposer or case creator. This is now stated on `POST .../secondary-approvals` ("Past owners") and on `GET .../secondary-review` (QA P2-057 NEW-1 / P2-048d).
+
+### A. VERSION_CONFLICT / STALE_VERSION / INVALID_TRANSITION (as built after P2-058)
+
+| Route | Pre-check stale | In-tx race, state still allows | In-tx race, state moved |
+|---|---|---|---|
+| dismissals acknowledge-staging, ready, hold, retain, handoff, confirm-physical-handoff | 409 `VERSION_CONFLICT` (domain `transitionStudentDismissal`) | 409 `STALE_VERSION` (`dismissalRaceConflict`) | 409 `INVALID_TRANSITION` |
+| batches lock, stage, authorize-exit | 409 `VERSION_CONFLICT` | 409 `STALE_VERSION` (`batchRaceConflict`) | 409 `INVALID_TRANSITION` |
+
+Recommendation (no server change here): clients treat `VERSION_CONFLICT` and `STALE_VERSION` identically (refetch, then retry). A future Backend task should fold `VERSION_CONFLICT` into `STALE_VERSION` on these routes and keep `INVALID_TRANSITION` separate, because retrying won't help there.
+
+### B. QA drift fixes
+
+- (a) Past-owner separation text now appears in OpenAPI (see 6).
+- (b) P2-048g §1 now says a bad retain `responsibleStaffId` is 422 `RESPONSIBLE_STAFF_INVALID`, not `CROSS_SCHOOL_DENIED`. A sweep of OpenAPI and this doc found no other wrong wording.
+
+### Server drift (cloud-api on `3b391d8`)
+
+cloud-api does not yet do any of the following:
+- check the family match, which also needs the additive arriving-party link
+- check the delegation date
+- return an empty eligible-owners list on resolved or closed cases
+- invalidate approvals on the first assignment
+- enforce the 500-character caps
+- run the P2-059a reserve and commit checks still listed above
+
+### Open questions
+
+1. How a guardian arrival is recorded against a visit (c1). There's no route today.
+2. Whether staff can attest a delegate arrival without a QR validation.
+3. Whether caps also apply to close acknowledgements and other free-text fields.
