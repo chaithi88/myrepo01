@@ -32,7 +32,7 @@ New `services/cloud-api/test/exception-rowcount-p2-061.test.ts` (12 per driver �
 | Pre-fix new test on `013d469` | 10 fail / 12 | 10 fail / 12 | — |
 | Full cloud-api `npm test` (rebased, post-fix) | 520/520 | 520/520 | not run (suite has no pg isolation; same as P2-058s) |
 | Security probe item3 (x12 rounds per pair) | | | pre-fix violations 4/5/8 + 500s; post-fix 0/0/0/0, no 500 |
-| NEW-6 cause probe (x12) | | | pre-fix 13 × 500 (23505); post-fix 0 |
+| NEW-6 cause probe (x12) | | | pre-fix 12 × 500 (all 23505); post-fix 0 |
 | `tsc --noEmit` cloud-api | exit 0 | | |
 
 pg race detail (Security probe `probe-p2057s-regress-dbg.test.mts`, DBG=1, 12 rounds per pair; "violations" = rounds with ≠1 winner, lost bump or duplicate audit `state_version`):
