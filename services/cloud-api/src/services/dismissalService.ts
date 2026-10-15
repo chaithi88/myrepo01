@@ -541,6 +541,10 @@ export async function holdDismissal(
     await assertResponsibleStaff(db, actor, staffId);
     responsibleStaffId = staffId;
   }
+  // P2-061 (NEW-5): hold reason must be a string when present (was unchecked).
+  if (body.reason != null && typeof body.reason !== 'string') {
+    throw new ApiError(422, 'VALIDATION', 'reason must be a string');
+  }
   if (body.reason != null && body.reason !== '') {
     assertRequestTextMaxLength(body.reason, 'reason');
   }
@@ -601,6 +605,19 @@ export async function retainDismissal(
   },
   idempotencyKey: string,
 ) {
+  // P2-061 (NEW-5 / D-4): type-check before any .trim(). A non-string responsibleStaffId
+  // (number, object, array, boolean) is 422 RESPONSIBLE_STAFF_INVALID, a non-string reason or
+  // safeDisposition is 422 VALIDATION; both before any read or write (was 500 INTERNAL).
+  const b = body as unknown as Record<string, unknown>;
+  if (b.responsibleStaffId != null && typeof b.responsibleStaffId !== 'string') {
+    throw responsibleStaffInvalid();
+  }
+  if (b.reason != null && typeof b.reason !== 'string') {
+    throw new ApiError(422, 'VALIDATION', 'reason must be a string');
+  }
+  if (b.safeDisposition != null && typeof b.safeDisposition !== 'string') {
+    throw new ApiError(422, 'VALIDATION', 'safeDisposition must be a string');
+  }
   if (!body.reason?.trim()) {
     throw new ApiError(400, 'REASON_REQUIRED', 'reason is required to retain a student');
   }
