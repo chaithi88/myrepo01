@@ -1067,12 +1067,17 @@ export async function resolveException(
       await assertSecondaryApprovalGate(db, actor, exceptionId, resolution);
     }
     await applyExecutableWorkflow(db, actor, current, resolution, reason, exceptionId, expectedVersion);
-    await db.run(
+    // P2-061 (NEW-4): row-count guard (P2-058 D-1 pattern). 0 rows means another write won the
+    // version; the throw rolls back the whole transaction (no audit, no outbox).
+    const resolveRun = await db.run(
       `UPDATE exception_case
        SET state = 'resolved', version = ?, resolution = ?, resolved_at = ?
        WHERE id = ? AND school_id = ? AND version = ? AND state <> 'resolved'`,
       [nextVersion, resolution, resolvedAt, exceptionId, actor.schoolId, expectedVersion],
     );
+    if (resolveRun.changes !== 1) {
+      throw new ApiError(409, 'STALE_VERSION', 'Exception version changed before resolve');
+    }
     const updated = await db.get<{ version: number; state: string; restriction_detail: string | null }>(
       `SELECT version, state, restriction_detail FROM exception_case WHERE id = ? AND school_id = ?`,
       [exceptionId, actor.schoolId],
@@ -1562,6 +1567,19 @@ export async function proposeExceptionResolution(
     if (Number(caseNow.version) !== expectedVersion) {
       throw new ApiError(409, 'STALE_VERSION', `expectedVersion ${expectedVersion} does not match version ${caseNow.version}`);
     }
+    // P2-061 (NEW-4/NEW-6): compare-and-swap the case version FIRST and require exactly one row
+    // (P2-058 D-1 pattern). On Postgres this takes the row lock before any dependent read or write,
+    // so a concurrent write at the same version blocks, then sees 0 rows and gets 409 here instead
+    // of passing a version read-back or colliding on the proposal revision index. The throw rolls
+    // back the whole transaction: no proposal/approval row, no audit, no outbox.
+    const casRun = await db.run(
+      `UPDATE exception_case SET version = ?
+       WHERE id = ? AND school_id = ? AND version = ? AND state <> 'resolved'`,
+      [nextVersion, exceptionId, actor.schoolId, expectedVersion],
+    );
+    if (casRun.changes !== 1) {
+      throw new ApiError(409, 'STALE_VERSION', 'Exception version changed before proposal');
+    }
     const prior = await currentProposal(db, actor.schoolId, exceptionId);
     supersedesProposalId = prior ? String(prior.id) : null;
     const max = await db.get<{ m: number | null }>(
@@ -1605,11 +1623,6 @@ export async function proposeExceptionResolution(
         createdAt,
         auditId,
       ],
-    );
-    await db.run(
-      `UPDATE exception_case SET version = ?
-       WHERE id = ? AND school_id = ? AND version = ? AND state <> 'resolved'`,
-      [nextVersion, exceptionId, actor.schoolId, expectedVersion],
     );
     const updated = await db.get<{ version: number; state: string }>(
       `SELECT version, state FROM exception_case WHERE id = ? AND school_id = ?`,
@@ -1811,6 +1824,19 @@ export async function approveExceptionSecondary(
     if (Number(caseNow.version) !== expectedVersion) {
       throw new ApiError(409, 'STALE_VERSION', `expectedVersion ${expectedVersion} does not match version ${caseNow.version}`);
     }
+    // P2-061 (NEW-4/NEW-6): compare-and-swap the case version FIRST and require exactly one row
+    // (P2-058 D-1 pattern). On Postgres this takes the row lock before any dependent read or write,
+    // so a concurrent write at the same version blocks, then sees 0 rows and gets 409 here instead
+    // of passing a version read-back or colliding on the proposal revision index. The throw rolls
+    // back the whole transaction: no proposal/approval row, no audit, no outbox.
+    const casRun = await db.run(
+      `UPDATE exception_case SET version = ?
+       WHERE id = ? AND school_id = ? AND version = ? AND state <> 'resolved'`,
+      [nextVersion, exceptionId, actor.schoolId, expectedVersion],
+    );
+    if (casRun.changes !== 1) {
+      throw new ApiError(409, 'STALE_VERSION', 'Exception version changed before secondary approval');
+    }
     await db.run(
       `UPDATE exception_secondary_approval SET valid = 0, invalidated_at = ?
        WHERE exception_id = ? AND school_id = ? AND valid = 1 AND (proposal_id IS NULL OR proposal_id <> ?)`,
@@ -1838,11 +1864,6 @@ export async function approveExceptionSecondary(
         proposalId,
         proposalRevision,
       ],
-    );
-    await db.run(
-      `UPDATE exception_case SET version = ?
-       WHERE id = ? AND school_id = ? AND version = ? AND state <> 'resolved'`,
-      [nextVersion, exceptionId, actor.schoolId, expectedVersion],
     );
     const updated = await db.get<{ version: number; state: string; restriction_detail: string | null }>(
       `SELECT version, state, restriction_detail FROM exception_case WHERE id = ? AND school_id = ?`,
@@ -2043,11 +2064,15 @@ export async function assignExceptionOwner(
     await assertOwnerRouteGates(current);
     previousOwnerUserId = current.owner_user_id == null ? null : String(current.owner_user_id);
     const restrictionBefore = current.restriction_detail == null ? null : String(current.restriction_detail);
-    await db.run(
+    // P2-061 (NEW-4): row-count guard (P2-058 D-1 pattern); 0 rows → 409 and full rollback.
+    const ownerRun = await db.run(
       `UPDATE exception_case SET owner_user_id = ?, version = ?
        WHERE id = ? AND school_id = ? AND tenant_id = ? AND version = ?`,
       [ownerUserId, nextVersion, exceptionId, actor.schoolId, actor.tenantId, expectedVersion],
     );
+    if (ownerRun.changes !== 1) {
+      throw new ApiError(409, 'STALE_VERSION', 'Exception version changed before owner assignment');
+    }
     const updated = await db.get<{ version: number; owner_user_id: string | null; restriction_detail: string | null }>(
       `SELECT version, owner_user_id, restriction_detail FROM exception_case WHERE id = ? AND school_id = ?`,
       [exceptionId, actor.schoolId],
@@ -2510,11 +2535,15 @@ export async function assignMembership(
   const occurredAt = new Date().toISOString();
 
   await db.transaction(async () => {
-    await db.run(
+    // P2-061: row-count guard (P2-058 D-1 pattern); 0 rows → 409 and full rollback.
+    const membershipRun = await db.run(
       `UPDATE membership SET roles_json = ?, version = ?
        WHERE id = ? AND school_id = ? AND version = ? AND deactivated_at IS NULL`,
       [JSON.stringify(nextRoles), nextVersion, existing.id, actor.schoolId, expectedVersion],
     );
+    if (membershipRun.changes !== 1) {
+      throw new ApiError(409, 'STALE_VERSION', 'Membership version changed before update');
+    }
     const check = await db.get<{ version: number; roles_json: unknown }>(
       `SELECT version, roles_json FROM membership WHERE id = ? AND school_id = ?`,
       [existing.id, actor.schoolId],
