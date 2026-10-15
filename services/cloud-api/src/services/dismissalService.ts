@@ -8,6 +8,7 @@ import {
 import type { DbClient } from '../db/client.js';
 import type { ActorContext } from '../auth/actor.js';
 import { ApiError } from '../util/errors.js';
+import { assertRequestTextMaxLength } from '../util/textLimits.js';
 import { requireRole } from '../auth/actor.js';
 import { LIVE_SESSION_READ_ROLES } from '../auth/roles.js';
 import { getSessionScoped, hasStaffRole } from './sessionService.js';
@@ -475,6 +476,12 @@ export async function confirmPhysicalHandoff(
     );
   }
 
+  // P2-059a: reject a disassociated visit; writes nothing (no auto-hold).
+  const visitId = row.visit_id == null ? null : String(row.visit_id);
+  if (visitId) {
+    await assertVisitNotDisassociated(db, actor.schoolId, visitId);
+  }
+
   return await applyTransition(
     db,
     actor,
@@ -483,6 +490,11 @@ export async function confirmPhysicalHandoff(
     body.expectedVersion,
     idempotencyKey,
     { associatedWithVisit: Boolean(row.visit_id) },
+    undefined,
+    async (inTx) => {
+      const vid = inTx.visit_id == null ? null : String(inTx.visit_id);
+      if (vid) await assertVisitNotDisassociated(db, actor.schoolId, vid);
+    },
   );
 }
 
@@ -528,6 +540,9 @@ export async function holdDismissal(
     const staffId = body.responsibleStaffId.trim();
     await assertResponsibleStaff(db, actor, staffId);
     responsibleStaffId = staffId;
+  }
+  if (body.reason != null && body.reason !== '') {
+    assertRequestTextMaxLength(body.reason, 'reason');
   }
   const auditReason = body.reason ?? null;
   const dto: WrittenDetail = await applyTransition(
@@ -603,6 +618,8 @@ export async function retainDismissal(
       'safeDisposition is required to retain a student',
     );
   }
+  assertRequestTextMaxLength(body.reason, 'reason');
+  assertRequestTextMaxLength(body.safeDisposition, 'safeDisposition');
 
   // P2-050d: hold's exact responsible-staff check. Inactive, other-school, unknown or non-staff
   // → 422 RESPONSIBLE_STAFF_INVALID (was 403 CROSS_SCHOOL_DENIED for no active membership).

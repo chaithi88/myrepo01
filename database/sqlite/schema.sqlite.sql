@@ -205,6 +205,25 @@ CREATE TABLE IF NOT EXISTS visit_student (
   PRIMARY KEY (visit_id, student_id)
 );
 
+-- P2-059c: arriving party for Enhanced family match (no vehicle). Exactly one party column.
+CREATE TABLE IF NOT EXISTS visit_party (
+  id                TEXT PRIMARY KEY,
+  tenant_id         TEXT NOT NULL REFERENCES tenant(id),
+  school_id         TEXT NOT NULL REFERENCES school(id),
+  visit_id          TEXT NOT NULL REFERENCES vehicle_visit(id),
+  student_id        TEXT NOT NULL REFERENCES student(id),
+  guardian_user_id  TEXT REFERENCES app_user(id),
+  delegation_id     TEXT REFERENCES delegation(id),
+  recorded_at       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  actor_id          TEXT NOT NULL REFERENCES app_user(id),
+  CHECK (
+    (guardian_user_id IS NOT NULL AND delegation_id IS NULL)
+    OR (guardian_user_id IS NULL AND delegation_id IS NOT NULL)
+  )
+);
+CREATE UNIQUE INDEX IF NOT EXISTS visit_party_visit_student ON visit_party (visit_id, student_id);
+CREATE INDEX IF NOT EXISTS visit_party_school_visit ON visit_party (school_id, visit_id);
+
 CREATE TABLE IF NOT EXISTS student_dismissal (
   id            TEXT PRIMARY KEY,
   tenant_id     TEXT NOT NULL REFERENCES tenant(id),

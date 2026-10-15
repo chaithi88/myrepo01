@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { DbClient } from '../db/client.js';
 import type { ActorContext } from '../auth/actor.js';
 import { ApiError } from '../util/errors.js';
+import { assertRequestTextMaxLength } from '../util/textLimits.js';
 import { latestVisitDisassociation, resolveVisit } from './visitService.js';
 
 /**
@@ -61,6 +62,8 @@ const STAFF_ROLES = [
 ] as const;
 
 const STAFF_SET = new Set<string>(STAFF_ROLES);
+/** P2-059a: owner assign / eligible-owners / owner-at-create — school_admin or exception_operator only. */
+const OWNER_ELIGIBLE_ROLES = new Set<string>(['school_admin', 'exception_operator']);
 const TYPE_SET = new Set<string>(EXCEPTION_TYPES);
 const SEVERITY_SET = new Set<string>(SEVERITIES);
 const STATUS_SET = new Set<string>(CASE_STATUSES);
@@ -397,6 +400,7 @@ function requireReason(value: unknown): string {
   if (typeof value !== 'string' || value.trim().length === 0) {
     throw new ApiError(422, 'REASON_REQUIRED', 'reason is required');
   }
+  assertRequestTextMaxLength(value, 'reason');
   return value;
 }
 
@@ -677,8 +681,12 @@ async function assertCreateParticipants(
 ): Promise<void> {
   if (ownerUserId) {
     const roles = await staffRolesAtSchool(db, actor, ownerUserId);
-    if (!roles || roles.length === 0) {
-      throw new ApiError(422, 'OWNER_NOT_STAFF', 'ownerUserId must be active staff at this school');
+    if (!roles || !roles.some((role) => OWNER_ELIGIBLE_ROLES.has(role))) {
+      throw new ApiError(
+        422,
+        'OWNER_NOT_STAFF',
+        'ownerUserId must hold school_admin or exception_operator at this school',
+      );
     }
   }
   if (reviewerId) {
@@ -738,7 +746,8 @@ async function eligibleOwnersAtSchool(
   const out: EligibleOwnerDto[] = [];
   for (const row of rows) {
     const roles = [...new Set(parseRoles(row.roles_json).filter((role) => STAFF_SET.has(role)))];
-    if (roles.length === 0) continue;
+    // P2-059a: only school_admin / exception_operator are eligible owners.
+    if (!roles.some((role) => OWNER_ELIGIBLE_ROLES.has(role))) continue;
     out.push({
       userId: String(row.user_id),
       displayName: row.display_name == null ? null : String(row.display_name),
@@ -1945,24 +1954,16 @@ export interface ExceptionOwnerAssignmentDto {
 }
 
 /**
- * P2-048b (RG-016, approved Oct 9 2026 for the local synthetic build): assign or reassign the
- * named owner of an exception case. POST /v1/exceptions/:id/owner (assignExceptionOwner).
+ * P2-059a/c (RG-016): assign or reassign the case owner.
+ * POST /v1/exceptions/:id/owner (assignExceptionOwner).
  *
- * - Caller: school_admin or exception_operator at the case's school (403 ROLE_DENIED otherwise;
- *   other-school/unknown case 404 like the other exception routes).
- * - New owner: an active membership at this school holding at least one existing staff role
- *   (same staff set create uses for ownerUserId), else 422 OWNER_NOT_ELIGIBLE.
- * - expectedVersion required (409 VERSION_REQUIRED / 409 STALE_VERSION); reason required
- *   (422 REASON_REQUIRED). Bumps the case version. Only owner_user_id and version change:
- *   status is not changed, and a resolved case is not special-cased (P2-048a open questions
- *   1 and 2 are not encoded, so no behavior is added for them).
- * - Audit row exception_owner_assign: actor, reason, timestamp, before_state = previous owner
- *   user id (null when none), after_state = new owner user id.
- * - Ownership grants no roles, no release authority, and no secondary-approval rights: the
- *   approve and resolve gates exclude the current owner and (P2-048d, NEW-1) anyone who owned the
- *   case at or after the current proposal's creation, from this audit history (separationIds), so
- *   an owner can never become the independent approver of their own case by reassigning it. Pending approvals are not invalidated here
- *   (P2-048a open question 5, not encoded). No notifications (open question 3).
+ * - Caller: school_admin or exception_operator (403 ROLE_DENIED).
+ * - New owner: active school_admin or exception_operator at this school (422 OWNER_NOT_ELIGIBLE).
+ * - Order after version check: ALREADY_RESOLVED, SESSION_CLOSED, OWNER_NOT_ELIGIBLE, OWNER_UNCHANGED.
+ * - Refusals write nothing. No notifications.
+ * - P2-059c: ANY successful ownership change (including first assignment) invalidates still-valid
+ *   secondary approvals (valid=false, invalidatedAt). Resolve then gets SECONDARY_APPROVAL_STALE.
+ * - Ownership grants no roles / release authority / self-approval (P2-048d former-owner unchanged).
  */
 export async function assignExceptionOwner(
   db: DbClient,
@@ -1995,17 +1996,33 @@ export async function assignExceptionOwner(
   if (Number(existing.version) !== expectedVersion) {
     throw new ApiError(409, 'STALE_VERSION', `expectedVersion ${expectedVersion} does not match version ${existing.version}`);
   }
-  const assertEligible = async () => {
-    // P2-048f: same function as GET .../eligible-owners (excludes deactivated app_user too).
+
+  const assertOwnerRouteGates = async (row: CaseRow) => {
+    if (String(row.state) === 'resolved') {
+      throw new ApiError(409, 'ALREADY_RESOLVED', 'Exception is already resolved');
+    }
+    if (row.session_id != null && String(row.session_id) !== '') {
+      const session = await db.get<{ status: string }>(
+        `SELECT status FROM dismissal_session WHERE id = ? AND school_id = ?`,
+        [String(row.session_id), actor.schoolId],
+      );
+      if (session && String(session.status) === 'closed') {
+        throw new ApiError(409, 'SESSION_CLOSED', 'Cannot assign an owner while the case session is closed');
+      }
+    }
     if (!(await isEligibleOwner(db, actor, ownerUserId))) {
       throw new ApiError(
         422,
         'OWNER_NOT_ELIGIBLE',
-        'ownerUserId must have an active staff membership at this school',
+        'ownerUserId must hold school_admin or exception_operator through an active membership at this school',
       );
     }
+    const previous = row.owner_user_id == null ? null : String(row.owner_user_id);
+    if (previous === ownerUserId) {
+      throw new ApiError(409, 'OWNER_UNCHANGED', 'ownerUserId is already the case owner');
+    }
   };
-  await assertEligible();
+  await assertOwnerRouteGates(existing);
 
   const assignedAt = new Date().toISOString();
   const auditId = randomUUID();
@@ -2023,7 +2040,7 @@ export async function assignExceptionOwner(
     if (Number(current.version) !== expectedVersion) {
       throw new ApiError(409, 'STALE_VERSION', `expectedVersion ${expectedVersion} does not match version ${current.version}`);
     }
-    await assertEligible();
+    await assertOwnerRouteGates(current);
     previousOwnerUserId = current.owner_user_id == null ? null : String(current.owner_user_id);
     const restrictionBefore = current.restriction_detail == null ? null : String(current.restriction_detail);
     await db.run(
@@ -2042,6 +2059,12 @@ export async function assignExceptionOwner(
     if (restrictionAfter !== restrictionBefore) {
       throw new ApiError(500, 'INTERNAL', 'Owner assignment changed restriction_detail');
     }
+    // P2-059c: any ownership change invalidates still-valid secondary approvals.
+    await db.run(
+      `UPDATE exception_secondary_approval SET valid = 0, invalidated_at = ?
+       WHERE exception_id = ? AND school_id = ? AND valid = 1`,
+      [assignedAt, exceptionId, actor.schoolId],
+    );
     const sessionId = sessionIdOrNull(current.session_id);
     await db.run(
       `INSERT INTO audit_event
@@ -2070,7 +2093,6 @@ export async function assignExceptionOwner(
       aggregateId: exceptionId,
       aggregateVersion: nextVersion,
       eventType: 'exception.owner_assigned',
-      // Exactly the P2-048a exception-owner-assigned.payload.schema.json fields.
       payload: {
         exceptionId,
         schoolId: actor.schoolId,
@@ -2118,11 +2140,10 @@ export async function assignExceptionOwner(
 }
 
 /**
- * P2-048f: GET /v1/exceptions/:id/eligible-owners (listEligibleExceptionOwners, P2-048e contract).
- * Read-only: no writes, no audit, no event. Role gate (school_admin | exception_operator) is
- * enforced by the route with EXCEPTION_OWNER_ASSIGN_ROLES, the same constant as POST .../owner;
- * it is re-checked here. Unknown or other-school/tenant case is 404 NOT_FOUND (same as the owner
- * route). The list is exactly eligibleOwnersAtSchool, the function the owner route uses.
+ * P2-048f / P2-059a/c: GET /v1/exceptions/:id/eligible-owners.
+ * Same eligibility function as the owner route (school_admin | exception_operator).
+ * P2-059c: resolved cases and closed sessions return 200 with an empty list (not 409).
+ * Reopened is not closed; a case with no session is never session-closed.
  */
 export async function listEligibleExceptionOwners(
   db: DbClient,
@@ -2132,22 +2153,27 @@ export async function listEligibleExceptionOwners(
   if (!actor.roles.includes('exception_operator') && !actor.roles.includes('school_admin')) {
     throw new ApiError(403, 'ROLE_DENIED', 'Only school_admin or exception_operator may list eligible exception owners');
   }
-  // Any 8-4-4-4-12 hex id is looked up; anything else is 404 without a query (PG uuid cast safety).
   const existing = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(exceptionId)
     ? await loadCase(db, actor.schoolId, exceptionId)
     : undefined;
   if (!existing || String(existing.tenant_id) !== actor.tenantId) {
     throw new ApiError(404, 'NOT_FOUND', 'Exception not found');
   }
+  if (String(existing.state) === 'resolved') {
+    return { eligibleOwners: [] };
+  }
+  if (existing.session_id != null && String(existing.session_id) !== '') {
+    const session = await db.get<{ status: string }>(
+      `SELECT status FROM dismissal_session WHERE id = ? AND school_id = ?`,
+      [String(existing.session_id), actor.schoolId],
+    );
+    if (session && String(session.status) === 'closed') {
+      return { eligibleOwners: [] };
+    }
+  }
   return { eligibleOwners: await eligibleOwnersAtSchool(db, actor) };
 }
 
-/**
- * P2-042d item 6: read-only B1 approval state for one case, so RCC can show invalidation after
- * reload. A separate read because ExceptionCase is additionalProperties:false in the frozen
- * contract (Architect follow-up: add these fields to the contract or adopt this route).
- * Field names are additive (no contract names exist yet).
- */
 export async function getExceptionSecondaryReview(db: DbClient, actor: ActorContext, exceptionId: string) {
   const existing = await loadCase(db, actor.schoolId, exceptionId);
   if (!existing) throw new ApiError(404, 'NOT_FOUND', 'Exception not found');

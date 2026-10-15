@@ -4,6 +4,7 @@
  */
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { openCloudDb, type DbClient } from '../src/db/client.js';
 import { seedSyntheticFixture, SEED_SCHOOL_DATE } from '../src/db/seed.js';
 import { IDS } from '../src/db/ids.js';
@@ -371,6 +372,34 @@ describe('P2-020a expired fail-closed (lazy expire)', () => {
     const claim = await app.inject({ method: 'GET', url: `/v1/claims/${claimToken}` });
     assert.equal(claim.json().outcome, 'expired');
 
+    // P2-059c: record arriving guardian so visit binding passes and GRANT_EXPIRED is reachable.
+    const partyId = randomUUID();
+    const existingParty = await db.get<{ id: string }>(
+      `SELECT id FROM visit_party WHERE visit_id = ? AND student_id = ?`,
+      [IDS.visitOakEnhanced, IDS.studentJordan],
+    );
+    if (existingParty) {
+      await db.run(
+        `UPDATE visit_party SET guardian_user_id = ?, delegation_id = NULL, recorded_at = ?, actor_id = ? WHERE id = ?`,
+        [IDS.userOakGuardianAvery, new Date().toISOString(), IDS.userOakVerifier, String(existingParty.id)],
+      );
+    } else {
+      await db.run(
+        `INSERT INTO visit_party
+          (id, tenant_id, school_id, visit_id, student_id, guardian_user_id, delegation_id, recorded_at, actor_id)
+         VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?)`,
+        [
+          partyId,
+          IDS.tenant,
+          IDS.schoolOak,
+          IDS.visitOakEnhanced,
+          IDS.studentJordan,
+          IDS.userOakGuardianAvery,
+          new Date().toISOString(),
+          IDS.userOakVerifier,
+        ],
+      );
+    }
     const reserve = await inject('POST', `/v1/delegations/${delegationId}/reserve-release`, {
       actorId: IDS.userOakRcc,
       schoolId: IDS.schoolOak,

@@ -3,6 +3,7 @@ import type { OperatingMode } from '@rideguard/domain';
 import type { DbClient } from '../db/client.js';
 import type { ActorContext } from '../auth/actor.js';
 import { ApiError } from '../util/errors.js';
+import { assertRequestTextMaxLength } from '../util/textLimits.js';
 
 export interface SessionRow {
   id: string;
@@ -693,6 +694,7 @@ async function reopenSessionInTransaction(
   if (typeof body.reason !== 'string' || !body.reason.trim()) {
     throw new ApiError(422, 'REASON_REQUIRED', 'reason is required to reopen a session');
   }
+  assertRequestTextMaxLength(body.reason, 'reason');
   const reason = body.reason;
 
   const row = await db.get<SessionRow>(

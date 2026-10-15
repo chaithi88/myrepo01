@@ -8,6 +8,7 @@ import {
 import type { DbClient } from '../db/client.js';
 import type { ActorContext } from '../auth/actor.js';
 import { ApiError } from '../util/errors.js';
+import { assertRequestTextMaxLength } from '../util/textLimits.js';
 import { getSessionScoped } from './sessionService.js';
 
 export interface VisitRow {
@@ -608,9 +609,18 @@ export async function resolveVisit(
   db: DbClient,
   actor: ActorContext,
   visitId: string,
-  body: { expectedVersion: number; selectedVehicleId?: string | null; unknown?: boolean },
+  body: {
+    expectedVersion: number;
+    selectedVehicleId?: string | null;
+    unknown?: boolean;
+    reason?: string;
+  },
   idempotencyKey: string,
 ) {
+  // P2-059c: optional reason capped at 500 code points (422 VALIDATION over the cap).
+  if (body.reason != null && body.reason !== '') {
+    assertRequestTextMaxLength(body.reason, 'reason');
+  }
   // P2-042f (Security P2-045s obs e): every read that decides the outcome and every write runs
   // in one transaction, and no write happens until the state and version checks pass. A rejected
   // resolve (VERSION_CONFLICT, INVALID_TRANSITION, CROSS_SCHOOL_DENIED) changes nothing: no

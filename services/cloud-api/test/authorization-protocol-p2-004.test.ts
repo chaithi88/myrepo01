@@ -4,6 +4,7 @@
  */
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { openCloudDb, type DbClient } from '../src/db/client.js';
 import { seedSyntheticFixture } from '../src/db/seed.js';
 import { IDS } from '../src/db/ids.js';
@@ -43,6 +44,92 @@ async function inject(
   });
 }
 
+/**
+ * P2-059a/c test helper: ensure visit_student + visit_party (delegate path) so reserves that
+ * previously skipped family/student binding still exercise the protocol under test.
+ * Does not invent a guardian-arrival path. skipVisitBinding: true leaves the DB unchanged
+ * (for intentional VISIT_MISMATCH / VISIT_REQUIRED cases).
+ */
+async function ensureVisitBinding(opts: {
+  visitId: string;
+  studentId: string;
+  delegationId: string;
+  sessionId: string;
+  schoolId: string;
+}) {
+  const visit = await db.get<{ id: string }>(
+    `SELECT id FROM vehicle_visit WHERE id = ? AND school_id = ?`,
+    [opts.visitId, opts.schoolId],
+  );
+  // Do not invent visits for other schools/sessions — leave NOT_FOUND to the API.
+  if (!visit) return;
+  const vs = await db.get<{ visit_id: string }>(
+    `SELECT visit_id FROM visit_student WHERE visit_id = ? AND student_id = ?`,
+    [opts.visitId, opts.studentId],
+  );
+  if (!vs) {
+    await db.run(`INSERT INTO visit_student (visit_id, student_id) VALUES (?, ?)`, [
+      opts.visitId,
+      opts.studentId,
+    ]);
+  }
+  // P2-059c (c2): creator must have an active GSR for the student (Avery is not linked to Bob/Alice in seed).
+  const del = await db.get<{ creator_user_id: string }>(
+    `SELECT creator_user_id FROM delegation WHERE id = ?`,
+    [opts.delegationId],
+  );
+  if (del?.creator_user_id) {
+    const rel = await db.get<{ id: string }>(
+      `SELECT id FROM guardian_student_relationship
+       WHERE school_id = ? AND guardian_user_id = ? AND student_id = ?`,
+      [opts.schoolId, String(del.creator_user_id), opts.studentId],
+    );
+    if (!rel) {
+      await db.run(
+        `INSERT INTO guardian_student_relationship
+          (id, tenant_id, school_id, guardian_user_id, student_id, source, permissions_json, effective_from)
+         VALUES (?, ?, ?, ?, ?, 'synthetic_p2059', ?, ?)`,
+        [
+          randomUUID(),
+          IDS.tenant,
+          opts.schoolId,
+          String(del.creator_user_id),
+          opts.studentId,
+          JSON.stringify(['view_today', 'create_delegation']),
+          '2026-01-01T00:00:00.000Z',
+        ],
+      );
+    }
+  }
+  const party = await db.get<{ id: string }>(
+    `SELECT id FROM visit_party WHERE visit_id = ? AND student_id = ?`,
+    [opts.visitId, opts.studentId],
+  );
+  if (!party) {
+    await db.run(
+      `INSERT INTO visit_party
+        (id, tenant_id, school_id, visit_id, student_id, guardian_user_id, delegation_id, recorded_at, actor_id)
+       VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?)`,
+      [
+        randomUUID(),
+        IDS.tenant,
+        opts.schoolId,
+        opts.visitId,
+        opts.studentId,
+        opts.delegationId,
+        new Date().toISOString(),
+        IDS.userOakVerifier,
+      ],
+    );
+  } else {
+    await db.run(
+      `UPDATE visit_party SET delegation_id = ?, guardian_user_id = NULL, actor_id = ?, recorded_at = ?
+       WHERE id = ?`,
+      [opts.delegationId, IDS.userOakVerifier, new Date().toISOString(), String(party.id)],
+    );
+  }
+}
+
 async function reserve(opts: {
   actorId?: string;
   schoolId?: string;
@@ -54,18 +141,34 @@ async function reserve(opts: {
   visitId?: string | null;
   sessionId?: string;
   studentId?: string;
+  /** When true, do not auto-link visit_student/visit_party (P2-059 mismatch cases). */
+  skipVisitBinding?: boolean;
 }) {
+  const delegationId = opts.delegationId ?? IDS.delegationJordanActive;
+  const studentId = opts.studentId ?? IDS.studentJordan;
+  const sessionId = opts.sessionId ?? IDS.sessionOakEnhanced;
+  const schoolId = opts.schoolId ?? IDS.schoolOak;
+  const visitId = opts.visitId === undefined ? IDS.visitOakEnhanced : opts.visitId;
+  if (visitId != null && visitId !== '' && !opts.skipVisitBinding) {
+    await ensureVisitBinding({
+      visitId,
+      studentId,
+      delegationId,
+      sessionId,
+      schoolId,
+    });
+  }
   return inject(
     'POST',
-    `/v1/delegations/${opts.delegationId ?? IDS.delegationJordanActive}/reserve-release`,
+    `/v1/delegations/${delegationId}/reserve-release`,
     {
       actorId: opts.actorId ?? IDS.userOakRcc,
-      schoolId: opts.schoolId ?? IDS.schoolOak,
+      schoolId,
       idem: opts.idem,
       body: {
-        studentId: opts.studentId ?? IDS.studentJordan,
-        sessionId: opts.sessionId ?? IDS.sessionOakEnhanced,
-        visitId: opts.visitId === undefined ? IDS.visitOakEnhanced : opts.visitId,
+        studentId,
+        sessionId,
+        visitId,
         authorizationRevision: opts.authorizationRevision ?? 1,
         edgeEpoch: opts.edgeEpoch ?? 1,
         ttlMs: opts.ttlMs,
@@ -566,14 +669,16 @@ describe('P2-004 stale revision/epoch and role/school denial', () => {
         1,
       ],
     );
+    // P2-059a: missing visitId is 422 VISIT_REQUIRED (before MODE_NOT_ENHANCED).
     const r = await reserve({
       delegationId: delId,
       studentId: IDS.studentBob,
       sessionId: stdSession,
       visitId: null,
       idem: 'p2-004-standard-deny',
+      skipVisitBinding: true,
     });
-    assert.equal(r.statusCode, 409, r.body);
-    assert.equal(r.json().code, 'MODE_NOT_ENHANCED');
+    assert.equal(r.statusCode, 422, r.body);
+    assert.equal(r.json().code, 'VISIT_REQUIRED');
   });
 });

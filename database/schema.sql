@@ -319,6 +319,26 @@ CREATE TABLE visit_student (
   PRIMARY KEY (visit_id, student_id)
 );
 
+-- P2-059c: arriving party for Enhanced family match (guardians + active delegates; no vehicle).
+-- Exactly one of guardian_user_id / delegation_id. Written by POST /qr-presentations/validate (c2).
+CREATE TABLE visit_party (
+  id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id         UUID NOT NULL REFERENCES tenant(id),
+  school_id         UUID NOT NULL REFERENCES school(id),
+  visit_id          UUID NOT NULL REFERENCES vehicle_visit(id),
+  student_id        UUID NOT NULL REFERENCES student(id),
+  guardian_user_id  UUID REFERENCES app_user(id),
+  delegation_id     UUID REFERENCES delegation(id),
+  recorded_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+  actor_id          UUID NOT NULL REFERENCES app_user(id),
+  CONSTRAINT visit_party_exactly_one_party CHECK (
+    (guardian_user_id IS NOT NULL AND delegation_id IS NULL)
+    OR (guardian_user_id IS NULL AND delegation_id IS NOT NULL)
+  )
+);
+CREATE UNIQUE INDEX visit_party_visit_student ON visit_party (visit_id, student_id);
+CREATE INDEX visit_party_school_visit ON visit_party (school_id, visit_id);
+
 -- Enhanced release reservation (ADR-008 / RG-011). Reservation ≠ consumption.
 CREATE TABLE release_reservation (
   id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),

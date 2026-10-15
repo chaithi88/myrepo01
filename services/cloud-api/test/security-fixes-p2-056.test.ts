@@ -8,7 +8,7 @@
  *  4) A request body over Fastify's 1 MiB bodyLimit returns 413 PAYLOAD_TOO_LARGE, not 500.
  *  5) (rebase onto e4a0513) Malformed or empty JSON returns 400 VALIDATION, not 500, nothing written.
  *  Contract alignment with Architect's P2-048g OpenAPI on main e4a0513 is asserted at the end.
- * No reason length cap is added (pending Chandra). Synthetic, test-local identities only; the Oak
+ * P2-059c: reason surfaces are capped at 500 Unicode code points (422 VALIDATION). Synthetic, test-local identities only; the Oak
  * seed and userOakRcc are untouched. RG-016 open, SEC-004 open.
  */
 import { describe, it, before, after } from 'node:test';
@@ -453,9 +453,14 @@ for (const driver of ['sqljs', 'pglite'] as const) {
       for (const res of [await inject('POST', `/v1/dismissals/${dis}/hold`, PICKUP, JSON.stringify({ expectedVersion: 1, reason: big }))]) {
         assertErrorBody(res.json());
       }
-      // No reason length cap was added: a large reason under the body limit is still accepted (pending Chandra).
-      const under = await inject('POST', `/v1/dismissals/${dis}/hold`, PICKUP, { expectedVersion: 1, reason: 'y'.repeat(900_000) });
-      assert.equal(under.statusCode, 200, under.body.slice(0, 200));
+      // P2-059c: reason capped at 500 code points → 422 VALIDATION (under the 1 MiB body limit).
+      const overReason = await inject('POST', `/v1/dismissals/${dis}/hold`, PICKUP, {
+        expectedVersion: 1,
+        reason: 'y'.repeat(501),
+      });
+      assert.equal(overReason.statusCode, 422, overReason.body.slice(0, 200));
+      assert.equal(overReason.json().code, 'VALIDATION');
+      assert.match(String(overReason.json().message), /500/);
     });
 
     // ------------------------------------------------------------------ 5) malformed JSON

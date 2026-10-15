@@ -26,7 +26,7 @@ import { approveExceptionSecondary, assertSecondaryApprovalGate } from '../src/s
 import { ApiError } from '../src/util/errors.js';
 
 const CREATOR = '33333333-3333-4333-8333-333333500e01'; // exception_operator, creates cases
-const OWNER_ACTIVE = '33333333-3333-4333-8333-333333500e02'; // staff (pickup_staff)
+const OWNER_ACTIVE = '33333333-3333-4333-8333-333333500e02'; // exception_operator (P2-059a eligible)
 const OWNER_DEACT = '33333333-3333-4333-8333-333333500e03'; // staff, app_user deactivated
 const PROPOSER = '33333333-3333-4333-8333-333333500e04'; // exception_operator
 const REVIEWER_DEACT = '33333333-3333-4333-8333-333333500e05'; // exception_operator, app_user deactivated
@@ -156,8 +156,8 @@ for (const driver of ['sqljs', 'pglite'] as const) {
           ? await openCloudDb({ driver: 'sqljs', filePath: null, seed: seedSyntheticFixture })
           : await openCloudDb({ driver: 'pglite', pgliteMemory: true, seed: seedSyntheticFixture });
       for (const id of [CREATOR, PROPOSER, REVIEWER_LATER, REVIEWER_OK, RESOLVER]) await insertUser(id, ['exception_operator']);
-      await insertUser(OWNER_ACTIVE, ['pickup_staff']);
-      await insertUser(OWNER_DEACT, ['pickup_staff'], DEACTIVATED_AT);
+      await insertUser(OWNER_ACTIVE, ['exception_operator']);
+      await insertUser(OWNER_DEACT, ['exception_operator'], DEACTIVATED_AT);
       await insertUser(REVIEWER_DEACT, ['exception_operator'], DEACTIVATED_AT);
       await insertUser(REVIEWER_DEACT_ADMIN, ['school_admin'], DEACTIVATED_AT);
       await insertUser(ADMIN, ['school_admin']);
@@ -212,7 +212,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
 
     it('owner deactivated after a successful create: a new create naming them is refused (eligibility is live)', async () => {
       const temp = '33333333-3333-4333-8333-333333500e0b';
-      await insertUser(temp, ['pickup_staff']);
+      await insertUser(temp, ['exception_operator']);
       const ok = await newCase({ ownerUserId: temp });
       assert.equal(ok.statusCode, 201, ok.body);
       await setUserDeactivated(temp, DEACTIVATED_AT);

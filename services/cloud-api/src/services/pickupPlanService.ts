@@ -15,6 +15,7 @@ import { randomUUID } from 'node:crypto';
 import type { ActorContext } from '../auth/actor.js';
 import type { DbClient } from '../db/types.js';
 import { ApiError } from '../util/errors.js';
+import { assertRequestTextMaxLength } from '../util/textLimits.js';
 
 /**
  * P2-042 (P2-040 cancel defect, Postgres): DATE columns come back from pg/PGlite as JS Date
@@ -468,6 +469,9 @@ export async function createChangeRequest(
   },
   now = new Date(),
 ) {
+  if (body.reason != null && String(body.reason) !== '') {
+    assertRequestTextMaxLength(String(body.reason), 'reason');
+  }
   await requirePlanChangePerm(db, actor, studentId);
   const toMethod = String(body.toMethod ?? '').trim();
   if (!ALLOWED_METHODS.has(toMethod)) {
@@ -594,6 +598,9 @@ export async function decideChangeRequest(
   changeRequestId: string,
   body: { decision: 'approve' | 'reject'; reason?: string; expectedVersion?: number },
 ) {
+  if (body.reason != null && String(body.reason) !== '') {
+    assertRequestTextMaxLength(String(body.reason), 'reason');
+  }
   const expectedVersion = requireExpectedVersion(body?.expectedVersion);
   if (body?.decision !== 'approve' && body?.decision !== 'reject') {
     throw new ApiError(422, 'VALIDATION', 'decision must be approve or reject');
@@ -655,6 +662,9 @@ export async function cancelChangeRequest(
   changeRequestId: string,
   body: { expectedVersion?: number; reason?: string },
 ) {
+  if (body.reason != null && String(body.reason) !== '') {
+    assertRequestTextMaxLength(String(body.reason), 'reason');
+  }
   const expectedVersion = requireExpectedVersion(body?.expectedVersion);
   const isAdmin = actor.roles.includes('school_admin');
   const isGuardian = actor.roles.includes('guardian');

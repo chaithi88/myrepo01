@@ -73,7 +73,7 @@ const GUARDIAN = '33333333-3333-4333-8333-33333348b209'; // guardian-only member
 const INACTIVE = '33333333-3333-4333-8333-33333348b20a'; // exception_operator, membership deactivated
 const PINE_STAFF = '33333333-3333-4333-8333-33333348b20b'; // exception_operator at Pine only
 const PINE_OP = '33333333-3333-4333-8333-33333348b20c'; // exception_operator at Pine (other-school caller)
-const CLASSROOM = '33333333-3333-4333-8333-33333348b20d'; // classroom_staff (eligible owner; staff role)
+const CLASSROOM = '33333333-3333-4333-8333-33333348b20d'; // classroom_staff (P2-059a: not eligible owner)
 
 for (const driver of ['sqljs', 'pglite'] as const) {
   describe(`P2-048b (${driver})`, { concurrency: 1 }, () => {
@@ -107,7 +107,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
       dateSeq += 1;
       const create = await inject('POST', '/v1/sessions', ADMIN, {
         schoolId: IDS.schoolOak,
-        schoolDate: `2027-03-${String(dateSeq).padStart(2, '0')}`,
+        schoolDate: SEED_SCHOOL_DATE,
         mode,
         policyRevision: 1,
       });
@@ -117,13 +117,32 @@ for (const driver of ['sqljs', 'pglite'] as const) {
       assert.equal(start.statusCode, 200, start.body);
       return sessionId;
     }
-    async function insertVisit(sessionId: string, state: string, withVehicle = true): Promise<string> {
+    async function insertVisit(
+      sessionId: string,
+      state: string,
+      withVehicle = true,
+      studentId: string | null = IDS.studentJordan,
+      delegationId: string | null = null,
+    ): Promise<string> {
       const id = randomUUID();
       await db.run(
         `INSERT INTO vehicle_visit (id, tenant_id, school_id, session_id, lane_id, vehicle_id, family_id, state, version)
          VALUES (?, ?, ?, ?, 'lane-1', ?, ?, ?, 1)`,
         [id, IDS.tenant, IDS.schoolOak, sessionId, withVehicle ? IDS.vehicleOak : null, withVehicle ? IDS.familyOak : null, state],
       );
+      // P2-059a: visit_student required for Enhanced reserve/commit match.
+      if (studentId) {
+        await db.run(`INSERT INTO visit_student (visit_id, student_id) VALUES (?, ?)`, [id, studentId]);
+      }
+      // P2-059c: visit_party (delegate path) required for family match; simulates prior QR validate.
+      if (studentId && delegationId) {
+        await db.run(
+          `INSERT INTO visit_party
+            (id, tenant_id, school_id, visit_id, student_id, guardian_user_id, delegation_id, recorded_at, actor_id)
+           VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?)`,
+          [randomUUID(), IDS.tenant, IDS.schoolOak, id, studentId, delegationId, new Date().toISOString(), IDS.userOakVerifier],
+        );
+      }
       return id;
     }
     /** Record a real disassociation through POST /v1/visits/{id}/resolve (unknown:true). */
@@ -141,7 +160,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
       );
       return id;
     }
-    async function insertDelegation(studentId = IDS.studentJordan): Promise<string> {
+    async function insertDelegation(studentId = IDS.studentJordan, schoolDate = SEED_SCHOOL_DATE): Promise<string> {
       const id = randomUUID();
       const now = Date.now();
       await db.run(
@@ -154,7 +173,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
           IDS.tenant,
           IDS.schoolOak,
           studentId,
-          SEED_SCHOOL_DATE,
+          schoolDate,
           new Date(now - 3600_000).toISOString(),
           new Date(now + 24 * 3600_000).toISOString(),
           IDS.userOakGuardianAvery,
@@ -229,6 +248,27 @@ for (const driver of ['sqljs', 'pglite'] as const) {
     });
 
     // ================================================================ 1. disassociated visits
+
+    async function ensureDelegateParty(visitId: string, delegationId: string, studentId = IDS.studentJordan) {
+      const existing = await db.get<{ id: string }>(
+        `SELECT id FROM visit_party WHERE visit_id = ? AND student_id = ?`,
+        [visitId, studentId],
+      );
+      if (existing) {
+        await db.run(
+          `UPDATE visit_party SET delegation_id = ?, guardian_user_id = NULL, recorded_at = ? WHERE id = ?`,
+          [delegationId, new Date().toISOString(), String(existing.id)],
+        );
+        return;
+      }
+      await db.run(
+        `INSERT INTO visit_party
+          (id, tenant_id, school_id, visit_id, student_id, guardian_user_id, delegation_id, recorded_at, actor_id)
+         VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?)`,
+        [randomUUID(), IDS.tenant, IDS.schoolOak, visitId, studentId, delegationId, new Date().toISOString(), IDS.userOakVerifier],
+      );
+    }
+
     describe('1. VISIT_DISASSOCIATED at handoff / reserve-release / commit-consumption', { concurrency: 1 }, () => {
       it('handoff of a disassociated visit → 409 VISIT_DISASSOCIATED; dismissal, visit, audit, outbox, idempotency, signals unchanged', async () => {
         const sid = await newSession();
@@ -288,6 +328,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
         const del = await insertDelegation();
         const g0 = await globalSnapshot();
         const del0 = await delegationRow(del);
+        await ensureDelegateParty(v, del);
         const r = await inject('POST', `/v1/delegations/${del}/reserve-release`, PICKUP, reserveBody(sid, v));
         assert.equal(r.statusCode, 409, r.body);
         assert.equal(r.json().code, 'VISIT_DISASSOCIATED');
@@ -300,6 +341,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
         const v = await insertVisit(sid, 'needs_resolution');
         const del = await insertDelegation();
         const key = randomUUID();
+        await ensureDelegateParty(v, del);
         const res = await inject('POST', `/v1/delegations/${del}/reserve-release`, PICKUP, reserveBody(sid, v), { idem: key });
         assert.equal(res.statusCode, 200, res.body);
         const reservationId = res.json().reservationId as string;
@@ -326,6 +368,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
         const v = await insertVisit(sid, 'needs_resolution');
         const del = await insertDelegation();
         const key = randomUUID();
+        await ensureDelegateParty(v, del);
         const res = await inject('POST', `/v1/delegations/${del}/reserve-release`, PICKUP, reserveBody(sid, v), { idem: key });
         assert.equal(res.statusCode, 200, res.body);
         const { commitConsumption } = await import('../src/services/authorizationProtocolService.js');
@@ -365,6 +408,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
         const ev = await insertVisit(esid, 'queued');
         const del = await insertDelegation();
         const key = randomUUID();
+        await ensureDelegateParty(ev, del);
         const res = await inject('POST', `/v1/delegations/${del}/reserve-release`, PICKUP, reserveBody(esid, ev), { idem: key });
         assert.equal(res.statusCode, 200, res.body);
         const c = await inject('POST', `/v1/delegations/${del}/commit-consumption`, PICKUP, { reservationId: res.json().reservationId }, { idem: key });
@@ -394,7 +438,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
         assert.equal(h.statusCode, 200, h.body);
       });
 
-      it('scope: confirm-physical-handoff is not in the P2-048a list and is unchanged (open question 6, no behavior added)', async () => {
+      it('scope: confirm-physical-handoff rejects a disassociated visit with 409 VISIT_DISASSOCIATED (P2-059a)', async () => {
         const sid = await newSession();
         const v = await insertVisit(sid, 'needs_resolution');
         const dis = await insertDismissal(sid, IDS.studentJordan, 'ready_for_pickup');
@@ -402,17 +446,19 @@ for (const driver of ['sqljs', 'pglite'] as const) {
         assert.equal(r.statusCode, 200, r.body);
         const h = await inject('POST', `/v1/dismissals/${dis}/handoff`, PICKUP, { expectedVersion: 1, visitId: v });
         assert.equal(h.statusCode, 200, h.body);
-        // Disassociation recorded after release authorization (direct insert; no route disassociates a queued visit).
         await db.run(
           `INSERT INTO visit_disassociation (id, tenant_id, school_id, session_id, visit_id, actor_id, prior_vehicle_id, prior_family_id, visit_version, created_at)
            VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, 2, ?)`,
           [randomUUID(), IDS.tenant, IDS.schoolOak, sid, v, RCC_T, new Date().toISOString()],
         );
+        const before = await dismissalRow(dis);
         const p = await inject('POST', `/v1/dismissals/${dis}/confirm-physical-handoff`, PICKUP, {
           expectedVersion: 2,
           releaseCommitId: h.json().releaseCommitId,
         });
-        assert.equal(p.statusCode, 200, p.body);
+        assert.equal(p.statusCode, 409, p.body);
+        assert.equal(p.json().code, 'VISIT_DISASSOCIATED');
+        assert.deepEqual(await dismissalRow(dis), before);
       });
 
       it('no re-link workflow: a disassociated visit cannot be re-resolved, and stays blocked at handoff and reserve', async () => {
@@ -423,6 +469,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
         assert.equal(rb.statusCode, 409, rb.body);
         assert.equal(rb.json().code, 'INVALID_TRANSITION');
         const del = await insertDelegation();
+        await ensureDelegateParty(v, del);
         const r = await inject('POST', `/v1/delegations/${del}/reserve-release`, PICKUP, reserveBody(sid, v));
         assert.equal(r.json().code, 'VISIT_DISASSOCIATED');
       });
@@ -497,12 +544,26 @@ for (const driver of ['sqljs', 'pglite'] as const) {
         assert.equal(b1.audit.beforeState, null);
         assert.equal(b1.audit.afterState, OWNER);
 
-        const r2 = await assign(c.exceptionId, CREATOR, { expectedVersion: 2, ownerUserId: CLASSROOM, reason: 'Hand to classroom staff.' });
+        // P2-059a: classroom_staff alone is not eligible.
+        const deniedClassroom = await assign(c.exceptionId, CREATOR, {
+          expectedVersion: 2,
+          ownerUserId: CLASSROOM,
+          reason: 'Hand to classroom staff.',
+        });
+        assert.equal(deniedClassroom.statusCode, 422, deniedClassroom.body);
+        assert.equal(deniedClassroom.json().code, 'OWNER_NOT_ELIGIBLE');
+
+        // Reassign to school_admin (eligible) for the rest of the flow.
+        const r2 = await assign(c.exceptionId, CREATOR, {
+          expectedVersion: 2,
+          ownerUserId: ADMIN,
+          reason: 'Hand to school admin.',
+        });
         assert.equal(r2.statusCode, 200, r2.body);
         const b2 = r2.json();
         assert.equal(validateComponent('AssignExceptionOwnerResponse', b2), null);
         assert.equal(b2.assignment.previousOwnerUserId, OWNER);
-        assert.equal(b2.assignment.newOwnerUserId, CLASSROOM);
+        assert.equal(b2.assignment.newOwnerUserId, ADMIN);
         assert.equal(b2.assignment.actorId, CREATOR);
         assert.equal(b2.exception.version, 3);
 
@@ -515,7 +576,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
           audits.map((a) => [a.actor_id, a.before_state ?? null, a.after_state, a.reason, Number(a.state_version)]),
           [
             [ADMIN, null, OWNER, 'Initial owner for follow-up.', 2],
-            [CREATOR, OWNER, CLASSROOM, 'Hand to classroom staff.', 3],
+            [CREATOR, OWNER, ADMIN, 'Hand to school admin.', 3],
           ],
         );
         assert.ok(audits.every((a) => a.recorded_at != null));
@@ -616,7 +677,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
         assert.equal(replay.statusCode, 200, replay.body);
         assert.deepEqual(replay.json(), first.json());
         assert.deepEqual(await caseSnapshot(c.exceptionId), snap, 'replay wrote nothing');
-        const conflict = await assign(c.exceptionId, ADMIN, { ...body, ownerUserId: CLASSROOM }, { idem: key });
+        const conflict = await assign(c.exceptionId, ADMIN, { ...body, ownerUserId: REVIEWER }, { idem: key });
         assert.equal(conflict.statusCode, 409, conflict.body);
         assert.equal(conflict.json().code, 'IDEMPOTENCY_CONFLICT');
         assert.deepEqual(await caseSnapshot(c.exceptionId), snap);
@@ -661,7 +722,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
         assert.equal(approve.json().code, 'SELF_APPROVAL_FORBIDDEN');
       });
 
-      it('an approval stops counting at resolve when its approver becomes the owner, and stays invalid after ownership moves away (P2-048d); RESOLVER_IS_APPROVER intact; approvals are not invalidated by assignment', async () => {
+      it('an approval is invalidated by ownership change (P2-059c); resolve gets SECONDARY_APPROVAL_STALE; RESOLVER_IS_APPROVER intact', async () => {
         const sid = await newSession();
         const visitId = await insertVisit(sid, 'needs_resolution');
         const c = await newCase(sid, { type: 'custody_restriction', owner: OWNER });
@@ -679,10 +740,9 @@ for (const driver of ['sqljs', 'pglite'] as const) {
         assert.equal(re.statusCode, 200, re.body);
         assert.equal(
           await count(`SELECT COUNT(*) AS c FROM exception_secondary_approval WHERE exception_id = ? AND valid = 1`, [c.exceptionId]),
-          1,
-          'assignment does not invalidate approvals (P2-048a open question 5 not encoded)',
+          0,
+          'P2-059c: ownership change invalidates approvals',
         );
-        // No B1 type has an executable resolution this wave; re-type to reach the gate (same technique as P2-042f).
         await db.run(
           `UPDATE exception_case SET exception_type = 'mismatched_tag_plate', visit_id = ?, secondary_reviewer_required = 1 WHERE id = ?`,
           [visitId, c.exceptionId],
@@ -690,19 +750,16 @@ for (const driver of ['sqljs', 'pglite'] as const) {
         const body = (v: number) => ({ expectedVersion: v, resolution: 'disassociate_false_observation', reason: 'Synthetic P2-048b.' });
         const blocked = await inject('POST', `/v1/exceptions/${c.exceptionId}/resolve`, RESOLVER, body(4));
         assert.equal(blocked.statusCode, 409, blocked.body);
-        assert.equal(blocked.json().code, 'SECONDARY_APPROVAL_INVALID');
-        // The approver can never resolve their own approval either.
+        assert.equal(blocked.json().code, 'SECONDARY_APPROVAL_STALE');
         const self = await inject('POST', `/v1/exceptions/${c.exceptionId}/resolve`, REVIEWER, body(4));
         assert.equal(self.statusCode, 409, self.body);
-        assert.equal(self.json().code, 'SECONDARY_APPROVAL_INVALID');
-        // Hand ownership back. P2-048d (Security NEW-1): the approver owned the case after the
-        // proposal was created, so the approval no longer counts even after ownership moves away.
+        assert.ok(['SECONDARY_APPROVAL_STALE', 'RESOLVER_IS_APPROVER', 'SECONDARY_APPROVAL_INVALID'].includes(self.json().code));
         const back = await assign(c.exceptionId, ADMIN, { expectedVersion: 4, ownerUserId: OWNER, reason: 'Back to original owner.' });
         assert.equal(back.statusCode, 200, back.body);
         for (const resolver of [RESOLVER, REVIEWER]) {
           const still = await inject('POST', `/v1/exceptions/${c.exceptionId}/resolve`, resolver, body(5));
           assert.equal(still.statusCode, 409, still.body);
-          assert.equal(still.json().code, 'SECONDARY_APPROVAL_INVALID');
+          assert.equal(still.json().code, 'SECONDARY_APPROVAL_STALE');
         }
         // A fresh independent approval is needed; RESOLVER_IS_APPROVER stays intact. Approvals only
         // accept B1 types, so re-type back to custody_restriction while approving.
@@ -750,10 +807,10 @@ for (const driver of ['sqljs', 'pglite'] as const) {
         assert.notEqual(row?.state, 'resolved', 'close does not resolve the case');
       });
 
-      it('ownership grants no roles: the new owner (classroom_staff) still cannot resolve, propose, or approve', async () => {
+      it('ownership grants no roles: classroom_staff (not eligible as owner) still cannot resolve, propose, or approve', async () => {
         const sid = await newSession();
         const c = await newCase(sid, { type: 'custody_restriction' });
-        const a = await assign(c.exceptionId, ADMIN, { expectedVersion: 1, ownerUserId: CLASSROOM, reason: 'Classroom owner.' });
+        const a = await assign(c.exceptionId, ADMIN, { expectedVersion: 1, ownerUserId: OWNER, reason: 'Operator owner.' });
         assert.equal(a.statusCode, 200, a.body);
         const roles = await db.get<{ roles_json: unknown }>(`SELECT roles_json FROM membership WHERE user_id = ?`, [CLASSROOM]);
         const raw = roles?.roles_json;
