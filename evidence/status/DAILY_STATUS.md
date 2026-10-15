@@ -115,3 +115,4 @@ Deferred (do not block local work): D02 remote, D04 pilot school, D05 hardware, 
 
 Next demo target (wave acceptance): same student/school/session/authorization throughout — Jordan Oakridge Enhanced seed preferred — Parent creates delegation → delegate no-app QR → Teacher validates → backend authorizes release → staff confirms physical handoff → ParentView **and** RCC show same outcome. Mint signed tokens (`npm run mint-token -w @rideguard/cloud-api`). `SIGNAL_ACTUATION_ENABLED=false`.
 - **2026-10-15 CT:** merged P2-059c contracts (tip 9ee8cb4) to main at eb251be (local synthetic, contracts/docs only, 133/133). Open Chandra Qs: guardian arrival recording; delegate arrival without QR; 500 cap on close acknowledgements.
+- **2026-10-15 CT:** merged P2-060 teacher hold gate (tip f5ff830) to main at be3adc5 (teacher-web only; unit 72/72, integration 6/6). Open follow-up: Hold on /pickup for pickup_staff/rcc_operator (Chandra decision).
