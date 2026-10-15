@@ -40,7 +40,7 @@ npm run mint-demo-tokens -w @rideguard/teacher-web
 npm run mint-token -w @rideguard/cloud-api -- --sub 33333333-3333-4333-8333-333333333302
 ```
 
-Sign in with **Oak Classroom Staff** for staging / hold / retain, **Oak RCC / Pickup** for handoff (and retain leftovers).
+Sign in with **Oak Classroom Staff** for staging (ack / ready). Hold/Retain controls require `/v1/me` roles `pickup_staff` or `rcc_operator` (DISMISSAL_HOLD_RETAIN) — **Oak RCC / Pickup** sees Retain on pickup; classroom_staff alone does not. Use **Oak RCC / Pickup** for handoff too.
 
 **Readiness:** simulated local only. Does **not** close SEC-003; no G1 / production OIDC.
 

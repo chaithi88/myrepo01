@@ -19,7 +19,9 @@ import {
 import { FreshnessBanner, VersionConflictBanner } from '@/components/FreshnessBanner';
 import { useLiveBoard } from '@/hooks/useLiveBoard';
 import { isHeldDismissal, isRetainedDismissal } from '@/lib/eligibility';
+import { canUseHoldRetainControls } from '@/lib/holdRetainRoles';
 import { supervisionSummary } from '@/lib/holdDisplay';
+import { decideWorkspaceRoute } from '@/lib/sessionRestore';
 import {
   markPendingResolved,
   newIdempotencyKey,
@@ -61,7 +63,9 @@ export default function ClassroomPage() {
     signOut,
     setActiveSessionId,
     sessions,
+    loading: sessionLoading,
   } = useStaff();
+  const allowHoldRetain = canUseHoldRetainControls(actor?.roles ?? []);
 
   const online = connection === 'online';
 
@@ -126,18 +130,21 @@ export default function ClassroomPage() {
   );
 
   useEffect(() => {
-    if (!actor) {
-      router.replace('/');
-      return;
-    }
-    if (workspace === 'pickup') {
-      router.replace('/pickup');
+    const decision = decideWorkspaceRoute({
+      loading: sessionLoading,
+      hasActor: Boolean(actor),
+      workspace,
+      page: 'classroom',
+    });
+    if (decision.kind === 'wait') return;
+    if (decision.kind === 'redirect') {
+      router.replace(decision.to);
       return;
     }
     if (!workspaces.includes('classroom')) {
       setBoardError('This actor has no classroom_staff role.');
     }
-  }, [actor, workspace, workspaces, router, setBoardError]);
+  }, [actor, workspace, workspaces, router, setBoardError, sessionLoading]);
 
 
   async function runMutation(
@@ -260,6 +267,15 @@ export default function ClassroomPage() {
     } finally {
       setBusyId(null);
     }
+  }
+
+  if (sessionLoading) {
+    return (
+      <main className="app-shell">
+        <div className="banner loading">Restoring session…</div>
+        <div className="skeleton" />
+      </main>
+    );
   }
 
   if (!actor) return null;
@@ -443,10 +459,11 @@ export default function ClassroomPage() {
               online={online}
               busy={busyId === d.dismissalId}
               error={cardErrors[d.dismissalId]}
+              allowHoldRetain={allowHoldRetain}
               onAcknowledge={() => void runMutation(d, 'ack')}
               onReady={() => void runMutation(d, 'ready')}
-              onHold={() => setHoldFor(d)}
-              onRetain={() => setRetainFor(d)}
+              onHold={allowHoldRetain ? () => setHoldFor(d) : undefined}
+              onRetain={allowHoldRetain ? () => setRetainFor(d) : undefined}
             />
             </div>
           ))}
@@ -479,7 +496,7 @@ export default function ClassroomPage() {
         ))}
       </ul>
 
-      {holdFor ? (
+      {allowHoldRetain && holdFor ? (
         <HoldReasonDialog
           studentName={studentDisplay(holdFor.studentId).displayName}
           busy={busyId === holdFor.dismissalId}
@@ -488,7 +505,7 @@ export default function ClassroomPage() {
         />
       ) : null}
 
-      {retainFor ? (
+      {allowHoldRetain && retainFor ? (
         <RetainDialog
           studentName={studentDisplay(retainFor.studentId).displayName}
           defaultStaffId={actor.actorId}
