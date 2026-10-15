@@ -534,7 +534,12 @@ export async function holdDismissal(
   // Naming staff does not change who may hold, and does not release or collect.
   let responsibleStaffId: string | null = null;
   if (body.responsibleStaffId != null) {
-    if (typeof body.responsibleStaffId !== 'string' || !body.responsibleStaffId.trim()) {
+    // P2-061b: a non-string id (number, object, array, boolean) is 422 RESPONSIBLE_STAFF_INVALID,
+    // same as retain, before any read or write. An empty/blank string stays 422 VALIDATION.
+    if (typeof body.responsibleStaffId !== 'string') {
+      throw responsibleStaffInvalid();
+    }
+    if (!body.responsibleStaffId.trim()) {
       throw new ApiError(422, 'VALIDATION', 'responsibleStaffId must be a non-empty string');
     }
     const staffId = body.responsibleStaffId.trim();
