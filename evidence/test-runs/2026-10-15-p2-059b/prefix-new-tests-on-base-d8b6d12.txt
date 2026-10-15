@@ -1,0 +1,467 @@
+TAP version 13
+# Subtest: P2-059b/c owner-reserve-rules (sqljs)
+    # Subtest: owner route refusals and eligibility
+        # Subtest: ALREADY_RESOLVED / SESSION_CLOSED / OWNER_UNCHANGED / OWNER_NOT_ELIGIBLE; refusals write nothing
+        not ok 1 - ALREADY_RESOLVED / SESSION_CLOSED / OWNER_UNCHANGED / OWNER_NOT_ELIGIBLE; refusals write nothing
+          ---
+          duration_ms: 27.767837
+          location: '/tmp/p2059b-base-wt/services/cloud-api/test/owner-reserve-rules-p2-059b.test.ts:15:341'
+          failureType: 'testCodeFailure'
+          error: |-
+            Expected values to be strictly equal:
+            
+            200 !== 409
+            
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: 409
+          actual: 200
+          operator: 'strictEqual'
+          stack: |-
+            TestContext.<anonymous> (/tmp/p2059b-base-wt/services/cloud-api/test/owner-reserve-rules-p2-059b.test.ts:173:14)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Promise.all (index 0)
+            async Suite.run (node:internal/test_runner/test:1135:7)
+            async Promise.all (index 0)
+            async Suite.run (node:internal/test_runner/test:1135:7)
+            async Test.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: owner-at-create uses OWNER_NOT_STAFF for pickup_staff
+        not ok 2 - owner-at-create uses OWNER_NOT_STAFF for pickup_staff
+          ---
+          duration_ms: 6.066869
+          location: '/tmp/p2059b-base-wt/services/cloud-api/test/owner-reserve-rules-p2-059b.test.ts:15:1871'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"exceptionId":"e787f69a-bbfe-4e85-aba9-fe6294f6bb0d","schoolId":"22222222-2222-4222-8222-222222222201","sessionId":"16055c79-3533-4c95-8070-3461ad57e895","studentId":null,"dismissalId":null,"visitId":null,"laneId":null,"delegationId":null,"visitDisassociation":null,"familyLabel":null,"type":"stalled_vehicle","severity":"low","status":"in_progress","reason":"create with bad owner","restrictionDetail":null,"ownerUserId":"33333333-3333-4333-8333-333333059b04","ownerName":"P2059 9b04","evidenceSummary":null,"policySummary":null,"priorActions":[],"allowedResolutions":[],"resolutionActions":[{"exceptionType":"stalled_vehicle","resolution":null,"status":"unsupported","underlyingWorkflow":null,"blockCode":null,"blockReason":null,"evidenceRequired":false,"grantsGuardianAuthority":false,"clearsCustodyRestriction":false,"confirmsPhysicalHandoff":false,"authorizesExit":false,"marksCollected":false,"writesSignalState":false}],"secondaryReviewerRequired":false,"secondaryReviewerUserId":null,"secondaryReviewerName":null,"openedAt":"2026-10-15T23:29:59.020Z","version":1}
+            
+            201 !== 422
+            
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: 422
+          actual: 201
+          operator: 'strictEqual'
+          stack: |-
+            TestContext.<anonymous> (/tmp/p2059b-base-wt/services/cloud-api/test/owner-reserve-rules-p2-059b.test.ts:225:14)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        1..2
+    not ok 1 - owner route refusals and eligibility
+      ---
+      duration_ms: 34.737918
+      type: 'suite'
+      location: '/tmp/p2059b-base-wt/services/cloud-api/test/owner-reserve-rules-p2-059b.test.ts:15:288'
+      failureType: 'subtestsFailed'
+      error: '2 subtests failed'
+      code: 'ERR_TEST_FAILURE'
+      stack: |-
+        async Promise.all (index 0)
+      ...
+    # Subtest: eligible-owners empty on resolved/closed
+        # Subtest: returns [] on resolved and closed; lists eligible on reopened
+        not ok 1 - returns [] on resolved and closed; lists eligible on reopened
+          ---
+          duration_ms: 4.848551
+          location: '/tmp/p2059b-base-wt/services/cloud-api/test/owner-reserve-rules-p2-059b.test.ts:15:2269'
+          failureType: 'testCodeFailure'
+          error: |-
+            Expected values to be strictly deep-equal:
+            + actual - expected ... Lines skipped
+            
+            + [
+            +   {
+            +     displayName: 'P2059 9b01',
+            +     roles: [
+            +       'school_admin'
+            +     ],
+            +     userId: '33333333-3333-4333-8333-333333059b01'
+            +   },
+            +   {
+            +     displayName: 'P2059 9b02',
+            +     roles: [
+            +       'exception_operator'
+            +     ],
+            +     userId: '33333333-3333-4333-8333-333333059b02'
+            +   },
+            +   {
+            +     displayName: 'P2059 9b03',
+            +     roles: [
+            +       'exception_operator'
+            +     ],
+            +     userId: '33333333-3333-4333-8333-333333059b03'
+            +   },
+            +   {
+            +     displayName: 'P2059 9b04',
+            +     roles: [
+            +       'pickup_staff'
+            +     ],
+            +     userId: '33333333-3333-4333-8333-333333059b04'
+            +   },
+            +   {
+            +     displayName: 'Oak RCC Operator',
+            +     roles: [
+            +       'rcc_operator',
+            +       'pickup_staff'
+            +     ],
+            +     userId: '33333333-3333-4333-8333-333333333301'
+            +   },
+            +   {
+            +     displayName: 'Oak Classroom Staff',
+            +     roles: [
+            +       'classroom_staff'
+            +     ],
+            +     userId: '33333333-3333-4333-8333-333333333302'
+            +   },
+            +   {
+            +     displayName: 'Oak School Admin',
+            +     roles: [
+            +       'school_admin'
+            +     ],
+            +     userId: '33333333-3333-4333-8333-333333333304'
+            ...
+            - []
+            ...
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected:
+          actual:
+            0:
+              userId: '33333333-3333-4333-8333-333333059b01'
+              displayName: 'P2059 9b01'
+              roles:
+                0: 'school_admin'
+            1:
+              userId: '33333333-3333-4333-8333-333333059b02'
+              displayName: 'P2059 9b02'
+              roles:
+                0: 'exception_operator'
+            2:
+              userId: '33333333-3333-4333-8333-333333059b03'
+              displayName: 'P2059 9b03'
+              roles:
+                0: 'exception_operator'
+            3:
+              userId: '33333333-3333-4333-8333-333333059b04'
+              displayName: 'P2059 9b04'
+              roles:
+                0: 'pickup_staff'
+            4:
+              userId: '33333333-3333-4333-8333-333333333301'
+              displayName: 'Oak RCC Operator'
+              roles:
+                0: 'rcc_operator'
+                1: 'pickup_staff'
+            5:
+              userId: '33333333-3333-4333-8333-333333333302'
+              displayName: 'Oak Classroom Staff'
+              roles:
+                0: 'classroom_staff'
+            6:
+              userId: '33333333-3333-4333-8333-333333333304'
+              displayName: 'Oak School Admin'
+              roles:
+                0: 'school_admin'
+            7:
+              userId: '33333333-3333-4333-8333-333333333305'
+              displayName: 'Oak Enhanced Verifier'
+              roles:
+                0: 'enhanced_verifier'
+            8:
+              userId: '33333333-3333-4333-8333-3333333333a6'
+              displayName: 'Oak Pickup Staff (exception cover)'
+              roles:
+                0: 'pickup_staff'
+          operator: 'deepStrictEqual'
+          stack: |-
+            TestContext.<anonymous> (/tmp/p2059b-base-wt/services/cloud-api/test/owner-reserve-rules-p2-059b.test.ts:236:14)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Promise.all (index 0)
+            async Suite.run (node:internal/test_runner/test:1135:7)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        1..1
+    not ok 2 - eligible-owners empty on resolved/closed
+      ---
+      duration_ms: 4.963334
+      type: 'suite'
+      location: '/tmp/p2059b-base-wt/services/cloud-api/test/owner-reserve-rules-p2-059b.test.ts:15:2212'
+      failureType: 'subtestsFailed'
+      error: '1 subtest failed'
+      code: 'ERR_TEST_FAILURE'
+      ...
+    # Subtest: ownership invalidates approvals (including first assign)
+        # Subtest: first assignment and reassignment set valid=false; resolve → SECONDARY_APPROVAL_STALE
+        not ok 1 - first assignment and reassignment set valid=false; resolve → SECONDARY_APPROVAL_STALE
+          ---
+          duration_ms: 6.349814
+          location: '/tmp/p2059b-base-wt/services/cloud-api/test/owner-reserve-rules-p2-059b.test.ts:15:3241'
+          failureType: 'testCodeFailure'
+          error: |-
+            Expected values to be strictly equal:
+            
+            true !== false
+            
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: false
+          actual: true
+          operator: 'strictEqual'
+          stack: |-
+            TestContext.<anonymous> (/tmp/p2059b-base-wt/services/cloud-api/test/owner-reserve-rules-p2-059b.test.ts:293:14)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Promise.all (index 0)
+            async Suite.run (node:internal/test_runner/test:1135:7)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        1..1
+    not ok 3 - ownership invalidates approvals (including first assign)
+      ---
+      duration_ms: 6.629076
+      type: 'suite'
+      location: '/tmp/p2059b-base-wt/services/cloud-api/test/owner-reserve-rules-p2-059b.test.ts:15:3168'
+      failureType: 'subtestsFailed'
+      error: '1 subtest failed'
+      code: 'ERR_TEST_FAILURE'
+      ...
+    # Subtest: Enhanced reserve/commit visit binding
+        # Subtest: VISIT_REQUIRED when visitId missing/null
+        not ok 1 - VISIT_REQUIRED when visitId missing/null
+          ---
+          duration_ms: 5.078771
+          location: '/tmp/p2059b-base-wt/services/cloud-api/test/owner-reserve-rules-p2-059b.test.ts:22:917'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"reservationId":"de99cec8-24c7-47b1-a304-6ac24837b35c","delegationId":"6613e2cc-9c51-4c8e-bf71-b214c77b8ace","studentId":"44444444-4444-4444-8444-444444444404","visitId":null,"sessionId":"bbbb2222-2222-4222-8222-222222222201","authorizationRevision":1,"edgeEpoch":1,"expiresAt":"2026-10-15T23:30:29.038Z","releaseCommitId":null,"replay":false}
+            
+            200 !== 422
+            
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: 422
+          actual: 200
+          operator: 'strictEqual'
+          stack: |-
+            TestContext.<anonymous> (/tmp/p2059b-base-wt/services/cloud-api/test/owner-reserve-rules-p2-059b.test.ts:318:16)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Promise.all (index 0)
+            async Suite.run (node:internal/test_runner/test:1135:7)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: VISIT_MISMATCH without visit_student or without visit_party (fail-closed family)
+        not ok 2 - VISIT_MISMATCH without visit_student or without visit_party (fail-closed family)
+          ---
+          duration_ms: 3.776884
+          location: '/tmp/p2059b-base-wt/services/cloud-api/test/owner-reserve-rules-p2-059b.test.ts:22:1402'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"reservationId":"ef61b7aa-7589-41a1-a01d-bc2f372b25b0","delegationId":"dc8c67bd-fb02-45f1-bbe7-4191f3afbedd","studentId":"44444444-4444-4444-8444-444444444404","visitId":"726d58cf-c942-4353-b900-c615c6541d9f","sessionId":"bbbb2222-2222-4222-8222-222222222201","authorizationRevision":1,"edgeEpoch":1,"expiresAt":"2026-10-15T23:30:29.042Z","releaseCommitId":null,"replay":false}
+            
+            200 !== 409
+            
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: 409
+          actual: 200
+          operator: 'strictEqual'
+          stack: |-
+            TestContext.<anonymous> (/tmp/p2059b-base-wt/services/cloud-api/test/owner-reserve-rules-p2-059b.test.ts:347:14)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: family match: active delegate party OK; inactive/expired/unrelated refused
+        not ok 3 - family match: active delegate party OK; inactive/expired/unrelated refused
+          ---
+          duration_ms: 2.028996
+          location: '/tmp/p2059b-base-wt/services/cloud-api/test/owner-reserve-rules-p2-059b.test.ts:24:760'
+          failureType: 'testCodeFailure'
+          error: 'no such table: visit_party'
+          code: 'ERR_TEST_FAILURE'
+          stack: |-
+            e.handleError (/workspace/rideguard-wt-security-p2058s/node_modules/sql.js/dist/sql-wasm.js:90:226)
+            e.tb (/workspace/rideguard-wt-security-p2058s/node_modules/sql.js/dist/sql-wasm.js:88:472)
+            e.run (/workspace/rideguard-wt-security-p2058s/node_modules/sql.js/dist/sql-wasm.js:87:209)
+            <anonymous> (/tmp/p2059b-base-wt/services/cloud-api/src/db/client.ts:90:15)
+            <anonymous> (/tmp/p2059b-base-wt/services/cloud-api/src/db/client.ts:78:45)
+            TxScope.exclusive (/tmp/p2059b-base-wt/services/cloud-api/src/db/txScope.ts:53:20)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+          ...
+        # Subtest: DELEGATION_DATE_MISMATCH when delegation school_date ≠ session date
+        not ok 4 - DELEGATION_DATE_MISMATCH when delegation school_date ≠ session date
+          ---
+          duration_ms: 1.104227
+          location: '/tmp/p2059b-base-wt/services/cloud-api/test/owner-reserve-rules-p2-059b.test.ts:28:543'
+          failureType: 'testCodeFailure'
+          error: 'no such table: visit_party'
+          code: 'ERR_TEST_FAILURE'
+          stack: |-
+            e.handleError (/workspace/rideguard-wt-security-p2058s/node_modules/sql.js/dist/sql-wasm.js:90:226)
+            e.tb (/workspace/rideguard-wt-security-p2058s/node_modules/sql.js/dist/sql-wasm.js:88:472)
+            e.run (/workspace/rideguard-wt-security-p2058s/node_modules/sql.js/dist/sql-wasm.js:87:209)
+            <anonymous> (/tmp/p2059b-base-wt/services/cloud-api/src/db/client.ts:90:15)
+            <anonymous> (/tmp/p2059b-base-wt/services/cloud-api/src/db/client.ts:78:45)
+            TxScope.exclusive (/tmp/p2059b-base-wt/services/cloud-api/src/db/txScope.ts:53:20)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+          ...
+        # Subtest: QR validate writes visit_party (c2); reserve then succeeds
+        not ok 5 - QR validate writes visit_party (c2); reserve then succeeds
+          ---
+          duration_ms: 3.6921
+          location: '/tmp/p2059b-base-wt/services/cloud-api/test/owner-reserve-rules-p2-059b.test.ts:28:1085'
+          failureType: 'testCodeFailure'
+          error: 'no such table: visit_party'
+          code: 'ERR_TEST_FAILURE'
+          stack: |-
+            e.handleError (/workspace/rideguard-wt-security-p2058s/node_modules/sql.js/dist/sql-wasm.js:90:226)
+            e.tb (/workspace/rideguard-wt-security-p2058s/node_modules/sql.js/dist/sql-wasm.js:88:472)
+            <anonymous> (/tmp/p2059b-base-wt/services/cloud-api/src/db/client.ts:100:28)
+            <anonymous> (/tmp/p2059b-base-wt/services/cloud-api/src/db/client.ts:78:45)
+            TxScope.exclusive (/tmp/p2059b-base-wt/services/cloud-api/src/db/txScope.ts:53:20)
+          ...
+        # Subtest: RESERVATION_VISIT_MISSING on commit when reservation has no visit
+        not ok 6 - RESERVATION_VISIT_MISSING on commit when reservation has no visit
+          ---
+          duration_ms: 1.522347
+          location: '/tmp/p2059b-base-wt/services/cloud-api/test/owner-reserve-rules-p2-059b.test.ts:29:878'
+          failureType: 'testCodeFailure'
+          error: 'no such table: visit_party'
+          code: 'ERR_TEST_FAILURE'
+          stack: |-
+            e.handleError (/workspace/rideguard-wt-security-p2058s/node_modules/sql.js/dist/sql-wasm.js:90:226)
+            e.tb (/workspace/rideguard-wt-security-p2058s/node_modules/sql.js/dist/sql-wasm.js:88:472)
+            e.run (/workspace/rideguard-wt-security-p2058s/node_modules/sql.js/dist/sql-wasm.js:87:209)
+            <anonymous> (/tmp/p2059b-base-wt/services/cloud-api/src/db/client.ts:90:15)
+            <anonymous> (/tmp/p2059b-base-wt/services/cloud-api/src/db/client.ts:78:45)
+            TxScope.exclusive (/tmp/p2059b-base-wt/services/cloud-api/src/db/txScope.ts:53:20)
+          ...
+        1..6
+    not ok 4 - Enhanced reserve/commit visit binding
+      ---
+      duration_ms: 17.641191
+      type: 'suite'
+      location: '/tmp/p2059b-base-wt/services/cloud-api/test/owner-reserve-rules-p2-059b.test.ts:22:863'
+      failureType: 'subtestsFailed'
+      error: '6 subtests failed'
+      code: 'ERR_TEST_FAILURE'
+      ...
+    # Subtest: confirm-physical-handoff VISIT_DISASSOCIATED
+        # Subtest: rejects disassociated visit and writes nothing
+        not ok 1 - rejects disassociated visit and writes nothing
+          ---
+          duration_ms: 5.480666
+          location: '/tmp/p2059b-base-wt/services/cloud-api/test/owner-reserve-rules-p2-059b.test.ts:29:1991'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"dismissalId":"93d31122-535d-4f76-be76-9e689278c441","sessionId":"9018f80e-2d57-4908-899a-10a85581fe46","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444404","visitId":"e7d01aaa-5706-4465-9583-80a8a9c6b7c0","state":"handed_over","releaseCommitId":"3ca5f4c1-09f9-4677-a8de-af280655cbe6","version":2,"classroomId":"room-101"}
+            
+            200 !== 409
+            
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: 409
+          actual: 200
+          operator: 'strictEqual'
+          stack: |-
+            TestContext.<anonymous> (/tmp/p2059b-base-wt/services/cloud-api/test/owner-reserve-rules-p2-059b.test.ts:593:14)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Promise.all (index 0)
+            async Suite.run (node:internal/test_runner/test:1135:7)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        1..1
+    not ok 5 - confirm-physical-handoff VISIT_DISASSOCIATED
+      ---
+      duration_ms: 5.7689
+      type: 'suite'
+      location: '/tmp/p2059b-base-wt/services/cloud-api/test/owner-reserve-rules-p2-059b.test.ts:29:1930'
+      failureType: 'subtestsFailed'
+      error: '1 subtest failed'
+      code: 'ERR_TEST_FAILURE'
+      ...
+    # Subtest: 500-character reason / safeDisposition caps (Unicode code points)
+        # Subtest: codePointLength treats emoji as one
+        ok 1 - codePointLength treats emoji as one
+          ---
+          duration_ms: 0.313807
+          ...
+        # Subtest: owner assign: 500 accepted, 501 → 422 VALIDATION, nothing written
+        not ok 2 - owner assign: 500 accepted, 501 → 422 VALIDATION, nothing written
+          ---
+          duration_ms: 8.601203
+          location: '/tmp/p2059b-base-wt/services/cloud-api/test/owner-reserve-rules-p2-059b.test.ts:33:1028'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"exception":{"exceptionId":"11e8f9f4-9cb2-4d48-9500-c202421e1d33","schoolId":"22222222-2222-4222-8222-222222222201","sessionId":"cef032fc-f52c-467f-ab13-ac09ac9a504a","studentId":null,"dismissalId":null,"visitId":null,"laneId":null,"delegationId":null,"visitDisassociation":null,"familyLabel":null,"type":"stalled_vehicle","severity":"low","status":"open","reason":"Synthetic.","restrictionDetail":null,"ownerUserId":"33333333-3333-4333-8333-333333059b02","ownerName":"P2059 9b02","evidenceSummary":null,"policySummary":null,"priorActions":[],"allowedResolutions":[],"resolutionActions":[{"exceptionType":"stalled_vehicle","resolution":null,"status":"unsupported","underlyingWorkflow":null,"blockCode":null,"blockReason":null,"evidenceRequired":false,"grantsGuardianAuthority":false,"clearsCustodyRestriction":false,"confirmsPhysicalHandoff":false,"authorizesExit":false,"marksCollected":false,"writesSignalState":false}],"secondaryReviewerRequired":false,"secondaryReviewerUserId":null,"secondaryReviewerName":null,"openedAt":"2026-10-15T23:29:59.063Z","version":2},"audit":{"auditId":"a50ab719-c402-4f67-a2e1-db53f763daa6","actorId":"33333333-3333-4333-8333-333333059b01","occurredAt":"2026-10-15T23:29:59.064Z","action":"exception_owner_assign","entityType":"exception_case","entityId":"11e8f9f4-9cb2-4d48-9500-c202421e1d33","reason":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","outcome":"success","beforeState":null,"afterState":"33333333-3333-4333-8333-333333059b02"},"assignment":{"previousOwnerUserId":null,"newOwnerUserId":"33333333-3333-4333-8333-333333059b02","actorId":"33333333-3333-4333-8333-333333059b01","assignedAt":"2026-10-15T23:29:59.064Z","reason":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","grantsRoles":false,"grantsReleaseAuthority":false,"permitsSelfSecondaryApproval":false}}
+            
+            200 !== 422
+            
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: 422
+          actual: 200
+          operator: 'strictEqual'
+          stack: |-
+            TestContext.<anonymous> (/tmp/p2059b-base-wt/services/cloud-api/test/owner-reserve-rules-p2-059b.test.ts:633:14)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: hold reason and retain reason/safeDisposition caps
+        not ok 3 - hold reason and retain reason/safeDisposition caps
+          ---
+          duration_ms: 5.429514
+          location: '/tmp/p2059b-base-wt/services/cloud-api/test/owner-reserve-rules-p2-059b.test.ts:33:2199'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"dismissalId":"d056e26d-6257-4df7-b8cf-3e09bfd1514a","sessionId":"5171e71c-d95b-4916-b0de-78ec53d84cf8","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444404","visitId":null,"state":"held","releaseCommitId":null,"version":2,"classroomId":"room-101","disposition":"held","reason":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","responsibleStaffId":null}
+            
+            200 !== 422
+            
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: 422
+          actual: 200
+          operator: 'strictEqual'
+          stack: |-
+            TestContext.<anonymous> (/tmp/p2059b-base-wt/services/cloud-api/test/owner-reserve-rules-p2-059b.test.ts:671:14)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        1..3
+    not ok 6 - 500-character reason / safeDisposition caps (Unicode code points)
+      ---
+      duration_ms: 14.815881
+      type: 'suite'
+      location: '/tmp/p2059b-base-wt/services/cloud-api/test/owner-reserve-rules-p2-059b.test.ts:33:647'
+      failureType: 'subtestsFailed'
+      error: '2 subtests failed'
+      code: 'ERR_TEST_FAILURE'
+      ...
+    1..6
+not ok 1 - P2-059b/c owner-reserve-rules (sqljs)
+  ---
+  duration_ms: 227.831771
+  type: 'suite'
+  location: '/tmp/p2059b-base-wt/services/cloud-api/test/owner-reserve-rules-p2-059b.test.ts:1:914'
+  failureType: 'subtestsFailed'
+  error: '6 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..1
+# tests 14
+# suites 7
+# pass 1
+# fail 13
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 718.04002
