@@ -1,0 +1,64 @@
+▶ P2-058 dismissal/batch row-count + responsible staff (sqljs)
+  ▶ D-1 hold/retain guarded update
+    ✔ 5d repro: handoff commits between hold pre-check and its tx → hold 409, state stays release_authorized, nothing written (43.281318ms)
+    ✔ 5d reverse: hold commits between handoff pre-check and its tx → handoff 409, no release commit/visit written (9.511903ms)
+    ✔ 5c hold vs hold: winner kept, loser 409/INVALID_TRANSITION, one audit, no duplicate state_version, no overwrite (9.211709ms)
+    ✔ 5c retain vs hold: winner kept, loser 409/STALE_VERSION, one audit, no duplicate state_version, no overwrite (9.484527ms)
+    ✔ 5c hold vs retain: winner kept, loser 409/INVALID_TRANSITION, one audit, no duplicate state_version, no overwrite (8.613112ms)
+    ✔ retain vs retain: winner kept, loser 409/INVALID_TRANSITION, one audit, no duplicate state_version, no overwrite (7.383998ms)
+    ✔ parallel holds/retains on one row: exactly one 200, others 409, one audit (47.917592ms)
+    ✔ success response is the row as written (matches the list) (9.356967ms)
+  ✔ D-1 hold/retain guarded update (145.805466ms)
+  ▶ D-1 batch lock/stage/exit guarded update
+    ✔ lock: competing lock commits first → 409 INVALID_TRANSITION, one version bump, no idempotency success (9.804545ms)
+    ✔ lock: version moved, same state → 409 STALE_VERSION, state unchanged (4.789865ms)
+    ✔ stage: competing stage commits first → 409, student staged once, no signal command (7.318337ms)
+    ✔ stage: version moved → 409 STALE_VERSION, no student staged (rollback) (5.277431ms)
+    ✔ authorize-exit: control succeeds with one signal command; version moved in window → 409, no signal command, visit unchanged (8.692055ms)
+    ✔ parallel locks: exactly one 200 (40.236307ms)
+  ✔ D-1 batch lock/stage/exit guarded update (76.569721ms)
+  ▶ D-2 listDismissals service-level role gate
+    ✔ guardian / device_adapter / no-role actor called directly → 403 ROLE_DENIED; staff ok; snapshot still works (7.578175ms)
+  ✔ D-2 listDismissals service-level role gate (7.800702ms)
+  ▶ D-3/D-4 responsible staff
+    ✔ deactivated app_user (membership active) → 422 on hold and retain, nothing written (4.854536ms)
+    ✔ responsible staff deactivated between pre-check and tx → 422, nothing written (in-tx re-check) (9.566146ms)
+    ✔ non-uuid responsibleStaffId → 422 RESPONSIBLE_STAFF_INVALID (not 500) on hold and retain, nothing written (12.147925ms)
+  ✔ D-3/D-4 responsible staff (26.814675ms)
+✔ P2-058 dismissal/batch row-count + responsible staff (sqljs) (389.919687ms)
+▶ P2-058 dismissal/batch row-count + responsible staff (pglite)
+  ▶ D-1 hold/retain guarded update
+    ✔ 5d repro: handoff commits between hold pre-check and its tx → hold 409, state stays release_authorized, nothing written (50.755224ms)
+    ✔ 5d reverse: hold commits between handoff pre-check and its tx → handoff 409, no release commit/visit written (29.806687ms)
+    ✔ 5c hold vs hold: winner kept, loser 409/INVALID_TRANSITION, one audit, no duplicate state_version, no overwrite (30.770201ms)
+    ✔ 5c retain vs hold: winner kept, loser 409/STALE_VERSION, one audit, no duplicate state_version, no overwrite (27.829425ms)
+    ✔ 5c hold vs retain: winner kept, loser 409/INVALID_TRANSITION, one audit, no duplicate state_version, no overwrite (26.539082ms)
+    ✔ retain vs retain: winner kept, loser 409/INVALID_TRANSITION, one audit, no duplicate state_version, no overwrite (29.686002ms)
+    ✔ parallel holds/retains on one row: exactly one 200, others 409, one audit (181.913699ms)
+    ✔ success response is the row as written (matches the list) (38.70917ms)
+  ✔ D-1 hold/retain guarded update (416.648991ms)
+  ▶ D-1 batch lock/stage/exit guarded update
+    ✔ lock: competing lock commits first → 409 INVALID_TRANSITION, one version bump, no idempotency success (24.380912ms)
+    ✔ lock: version moved, same state → 409 STALE_VERSION, state unchanged (19.911515ms)
+    ✔ stage: competing stage commits first → 409, student staged once, no signal command (31.528914ms)
+    ✔ stage: version moved → 409 STALE_VERSION, no student staged (rollback) (22.724604ms)
+    ✔ authorize-exit: control succeeds with one signal command; version moved in window → 409, no signal command, visit unchanged (40.429286ms)
+    ✔ parallel locks: exactly one 200 (153.022948ms)
+  ✔ D-1 batch lock/stage/exit guarded update (292.487201ms)
+  ▶ D-2 listDismissals service-level role gate
+    ✔ guardian / device_adapter / no-role actor called directly → 403 ROLE_DENIED; staff ok; snapshot still works (32.759804ms)
+  ✔ D-2 listDismissals service-level role gate (32.920103ms)
+  ▶ D-3/D-4 responsible staff
+    ✔ deactivated app_user (membership active) → 422 on hold and retain, nothing written (18.902502ms)
+    ✔ responsible staff deactivated between pre-check and tx → 422, nothing written (in-tx re-check) (38.038967ms)
+    ✔ non-uuid responsibleStaffId → 422 RESPONSIBLE_STAFF_INVALID (not 500) on hold and retain, nothing written (43.792512ms)
+  ✔ D-3/D-4 responsible staff (100.985548ms)
+✔ P2-058 dismissal/batch row-count + responsible staff (pglite) (3071.074501ms)
+ℹ tests 36
+ℹ suites 10
+ℹ pass 36
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3963.22197
