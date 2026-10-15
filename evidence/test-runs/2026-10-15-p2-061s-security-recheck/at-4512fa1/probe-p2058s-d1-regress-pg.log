@@ -1,0 +1,194 @@
+# reviewed=4512fa1c178fe1894ffc8fcc0dfb37e3620a908e driver=pg started=2026-10-15T18:37:33-05:00
+PRECONNECT-GUARD host=127.0.0.1 port=55872 db=postgres not5432=true notRideguardCloud=true => OK
+TAP version 13
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-061s","file":"/workspace/rideguard-wt-security-p2061s/evidence/test-runs/2026-10-15-p2-061s-security-recheck/probe-p2058s-d1-regress.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55872,"urlHost":"127.0.0.1","urlPort":55872,"url":"postgresql://rgsec:***@127.0.0.1:55872/rg_sec_p2061s_c131d1acae524e73","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55872,"current_database":"rg_sec_p2061s_c131d1acae524e73","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql"],"at":"2026-10-15T23:37:34.984Z"}
+# PROBE[pg] driver=pg store=PgStore
+# PROBE[pg] 1a: fired=true handoff(mid)=200/ok hold(outer)=409/STALE_VERSION bodyKeys=code,message,requestId bodyDisposition=undefined; row={"state":"release_authorized","version":2,"visit_id":"1961fefe-6940-4a15-bbf9-6ac92427aa63","release_commit_id":"a440f552-6c37-4c40-9f22-fff9cddcfa95","hold_disposition":null,"hold_reason":null,"held_responsible_staff_id":null,"retain_safe_disposition":null,"retain_responsible_staff_id":null}; audit=; globals after handoff == after hold: true ({"audit_event":1,"outbox_event":0,"idempotency_record":3,"signal_command":0,"student_dismissal":2,"vehicle_visit":2,"batch":0}); idem(hold key)=0
+# PROBE[pg] 1a: same key retry with expectedVersion=2 => 200/ok disposition=held (key not burned by the 409)
+# Subtest: item1 D-1 hold/retain
+    # Subtest: 1a handoff commits between hold pre-check and write: hold 409, full rollback
+    ok 1 - 1a handoff commits between hold pre-check and write: hold 409, full rollback
+      ---
+      duration_ms: 211.713899
+      ...
+# PROBE[pg] 1b: fired=true hold(mid)=200/ok handoff(outer)=409/INVALID_TRANSITION row={"state":"held","version":2,"visit_id":null,"release_commit_id":null,"hold_disposition":"held","hold_reason":"MID-HOLD","held_responsible_staff_id":null,"retain_safe_disposition":null,"retain_responsible_staff_id":null} nothingElseWritten=true visit=queued@1 idem=0
+    # Subtest: 1b hold commits between handoff pre-check and write: handoff 409, no release commit
+    ok 2 - 1b hold commits between handoff pre-check and write: handoff 409, no release commit
+      ---
+      duration_ms: 161.95319
+      ...
+# PROBE[pg] 1c: hold vs hold: mid 200/ok outer 409/INVALID_TRANSITION; row state=held v=2 disp=held reason=MID-WIN safe=null; audits=hold_dismissal@2; loser wrote nothing=true; winner response disp/reason == row: true
+# PROBE[pg] 1c: retain vs retain: mid 200/ok outer 409/INVALID_TRANSITION; row state=dismissed_other_method v=2 disp=retained reason=MID-WIN safe=office; audits=retain_dismissal@2; loser wrote nothing=true; winner response disp/reason == row: true
+# PROBE[pg] 1c: hold(outer) vs retain(mid): mid 200/ok outer 409/INVALID_TRANSITION; row state=dismissed_other_method v=2 disp=retained reason=MID-WIN safe=office; audits=retain_dismissal@2; loser wrote nothing=true; winner response disp/reason == row: true
+# PROBE[pg] 1c: retain(outer) vs hold(mid): mid 200/ok outer 409/STALE_VERSION; row state=held v=2 disp=held reason=MID-WIN safe=null; audits=hold_dismissal@2; loser wrote nothing=true; winner response disp/reason == row: true
+    # Subtest: 1c pairwise in-window races: one winner, loser 409, unique audit versions, winner detail kept
+    ok 3 - 1c pairwise in-window races: one winner, loser 409, unique audit versions, winner detail kept
+      ---
+      duration_ms: 365.286106
+      ...
+# PROBE[pg] 1d: 2 holds + 2 retains: 409/INVALID_TRANSITION|200/ok|409/VERSION_CONFLICT|409/VERSION_CONFLICT x1; 200/ok|409/INVALID_TRANSITION|409/STALE_VERSION|409/STALE_VERSION x7; 200/ok|409/VERSION_CONFLICT|409/STALE_VERSION|409/STALE_VERSION x1; 409/INVALID_TRANSITION|200/ok|409/STALE_VERSION|409/STALE_VERSION x1; 409/INVALID_TRANSITION|409/INVALID_TRANSITION|409/INVALID_TRANSITION|200/ok x1; 200/ok|409/INVALID_TRANSITION|409/VERSION_CONFLICT|409/VERSION_CONFLICT x1; violations=0
+# PROBE[pg] 1d: hold|hold: 409/INVALID_TRANSITION|200/ok x6; 200/ok|409/INVALID_TRANSITION x6; violations=0
+# PROBE[pg] 1d: retain|retain: 409/INVALID_TRANSITION|200/ok x4; 200/ok|409/INVALID_TRANSITION x7; 200/ok|409/VERSION_CONFLICT x1; violations=0
+# PROBE[pg] 1d: hold|retain: 200/ok|409/STALE_VERSION x7; 409/INVALID_TRANSITION|200/ok x5; violations=0
+# PROBE[pg] 1d: handoff|hold: 200/ok|409/STALE_VERSION x2; 409/INVALID_TRANSITION|200/ok x4; 409/VERSION_CONFLICT|200/ok x6; violations=0
+    # Subtest: 1d parallel rounds (x12 each): exactly one winner, loser(s) 409, audit versions unique
+    ok 4 - 1d parallel rounds (x12 each): exactly one winner, loser(s) 409, audit versions unique
+      ---
+      duration_ms: 2675.774126
+      ...
+# PROBE[pg] 1e: hold 200/ok == list true; retain-from-held 200/ok == list true disp=retained safe=office; reasonless hold response reason=null stored=null staff=null
+    # Subtest: 1e response comes from the written row (no forced disposition)
+    ok 5 - 1e response comes from the written row (no forced disposition)
+      ---
+      duration_ms: 109.038225
+      ...
+    1..5
+ok 1 - item1 D-1 hold/retain
+  ---
+  duration_ms: 4412.675769
+  type: 'suite'
+  ...
+# PROBE[pg] 2: handoff: control 200/ok | committed-bump fired=true 409/STALE_VERSION row {"state":"ready_for_pickup","version":1,"visit_id":null,"release_commit_id":null,"hold_disposition":null,"hold_reason":null,"held_responsible_staff_id":null,"retain_safe_disposition":null,"retain_responsible_staff_id":null}->{"state":"ready_for_pickup","version":2,"visit_id":null,"release_commit_id":null,"hold_disposition":null,"hold_reason":null,"held_responsible_staff_id":null,"retain_safe_disposition":null,"retain_responsible_staff_id":null} other queued@1->queued@1 globals unchanged=true idem=0 ok=true | in-tx bump fired=true casChanges=0 409/STALE_VERSION row unchanged=true other unchanged=true (queued@1) globals unchanged=true idem=0 ok=true
+# PROBE[pg] 2: acknowledge-staging: control 200/ok | committed-bump fired=true 409/STALE_VERSION row {"state":"staging_requested","version":1,"visit_id":null,"release_commit_id":null,"hold_disposition":null,"hold_reason":null,"held_responsible_staff_id":null,"retain_safe_disposition":null,"retain_responsible_staff_id":null}->{"state":"staging_requested","version":2,"visit_id":null,"release_commit_id":null,"hold_disposition":null,"hold_reason":null,"held_responsible_staff_id":null,"retain_safe_disposition":null,"retain_responsible_staff_id":null} other -->- globals unchanged=true idem=0 ok=true | in-tx bump fired=true casChanges=0 409/STALE_VERSION row unchanged=true other unchanged=true (-) globals unchanged=true idem=0 ok=true
+# PROBE[pg] 2: ready: control 200/ok | committed-bump fired=true 409/STALE_VERSION row {"state":"staging_acknowledged","version":1,"visit_id":null,"release_commit_id":null,"hold_disposition":null,"hold_reason":null,"held_responsible_staff_id":null,"retain_safe_disposition":null,"retain_responsible_staff_id":null}->{"state":"staging_acknowledged","version":2,"visit_id":null,"release_commit_id":null,"hold_disposition":null,"hold_reason":null,"held_responsible_staff_id":null,"retain_safe_disposition":null,"retain_responsible_staff_id":null} other -->- globals unchanged=true idem=0 ok=true | in-tx bump fired=true casChanges=0 409/STALE_VERSION row unchanged=true other unchanged=true (-) globals unchanged=true idem=0 ok=true
+# PROBE[pg] 2: confirm-physical-handoff: control 200/ok | committed-bump fired=true 409/STALE_VERSION row {"state":"release_authorized","version":1,"visit_id":"a36931c4-44e7-4ce7-8130-3b2ec0e03f3f","release_commit_id":"c9e70018-1f5d-403b-8816-c384aee1a49b","hold_disposition":null,"hold_reason":null,"held_responsible_staff_id":null,"retain_safe_disposition":null,"retain_responsible_staff_id":null}->{"state":"release_authorized","version":2,"visit_id":"a36931c4-44e7-4ce7-8130-3b2ec0e03f3f","release_commit_id":"c9e70018-1f5d-403b-8816-c384aee1a49b","hold_disposition":null,"hold_reason":null,"held_responsible_staff_id":null,"retain_safe_disposition":null,"retain_responsible_staff_id":null} other -->- globals unchanged=true idem=0 ok=true | in-tx bump fired=true casChanges=0 409/STALE_VERSION row unchanged=true other unchanged=true (-) globals unchanged=true idem=0 ok=true
+# PROBE[pg] 2: batch lock: control 200/ok | committed-bump fired=true 409/STALE_VERSION row forming@1->forming@2 other -->- globals unchanged=true idem=0 ok=true | in-tx bump fired=true casChanges=0 409/STALE_VERSION row unchanged=true other unchanged=true (-) globals unchanged=true idem=0 ok=true
+# PROBE[pg] 2: batch stage: control 200/ok | committed-bump fired=true 409/STALE_VERSION row locked@2->locked@3 other {"state":"expected","version":1,"visit_id":"3c6f4f0d-f87f-407c-bbcc-7c515fd1631a","release_commit_id":null,"hold_disposition":null,"hold_reason":null,"held_responsible_staff_id":null,"retain_safe_disposition":null,"retain_responsible_staff_id":null}->{"state":"expected","version":1,"visit_id":"3c6f4f0d-f87f-407c-bbcc-7c515fd1631a","release_commit_id":null,"hold_disposition":null,"hold_reason":null,"held_responsible_staff_id":null,"retain_safe_disposition":null,"retain_responsible_staff_id":null} globals unchanged=true idem=0 ok=true | in-tx bump fired=true casChanges=0 409/STALE_VERSION row unchanged=true other unchanged=true ({"state":"expected","version":1,"visit_id":"70e8c8b5-f7d9-4555-af8f-1d11a7043658","release_commit_id":null,"hold_disposition":null,"hold_reason":null,"held_responsible_staff_id":null,"retain_safe_disposition":null,"retain_responsible_staff_id":null}) globals unchanged=true idem=0 ok=true
+# PROBE[pg] 2: batch stage (per-student CAS): control 200/ok | committed-bump fired=true 200/ok row {"state":"expected","version":1,"visit_id":"bc535ddd-639c-47ef-9d95-9b2e1d84dcc2","release_commit_id":null,"hold_disposition":null,"hold_reason":null,"held_responsible_staff_id":null,"retain_safe_disposition":null,"retain_responsible_staff_id":null}->{"state":"staging_requested","version":3,"visit_id":"bc535ddd-639c-47ef-9d95-9b2e1d84dcc2","release_commit_id":null,"hold_disposition":null,"hold_reason":null,"held_responsible_staff_id":null,"retain_safe_disposition":null,"retain_responsible_staff_id":null} other locked@2->staging@3 globals unchanged=false idem=1 ok=true | in-tx bump fired=true casChanges=0 409/STALE_VERSION row unchanged=true other unchanged=true (locked@2) globals unchanged=true idem=0 ok=true
+# PROBE[pg] 2: batch authorize-exit: control 200/ok | committed-bump fired=true 409/STALE_VERSION row staging@3->staging@4 other assigned_to_batch@1->assigned_to_batch@1 globals unchanged=true idem=0 ok=true | in-tx bump fired=true casChanges=0 409/STALE_VERSION row unchanged=true other unchanged=true (assigned_to_batch@1) globals unchanged=true idem=0 ok=true
+# PROBE[pg] 2: batch hold: control 200/ok | committed-bump fired=true 409/STALE_VERSION row locked@2->locked@3 other -->- globals unchanged=true idem=0 ok=true | in-tx bump fired=true casChanges=0 409/STALE_VERSION row unchanged=true other unchanged=true (-) globals unchanged=true idem=0 ok=true
+# PROBE[pg] 2: signal_command rows total=1 (controls only: 1 expected from the authorize-exit control)
+# Subtest: item2 D-1 other transitions
+    # Subtest: control, committed-bump race and in-transaction bump per transition
+    ok 1 - control, committed-bump race and in-transaction bump per transition
+      ---
+      duration_ms: 1132.458504
+      ...
+# PROBE[pg] 2b: exit|exit|batch-hold x12: 409/INVALID_TRANSITION|409/VERSION_CONFLICT|200/ok x2; 409/INVALID_TRANSITION|409/INVALID_TRANSITION|200/ok x10; violations=0
+    # Subtest: 2b parallel competing batch ops: exactly one winner, no duplicate signal command
+    ok 2 - 2b parallel competing batch ops: exactly one winner, no duplicate signal command
+      ---
+      duration_ms: 500.732564
+      ...
+    1..2
+ok 2 - item2 D-1 other transitions
+  ---
+  duration_ms: 1633.609529
+  type: 'suite'
+  ...
+# PROBE[pg] 3: guardian: 403/ROLE_DENIED
+# PROBE[pg] 3: device_adapter: 403/ROLE_DENIED
+# PROBE[pg] 3: guardian+device: 403/ROLE_DENIED
+# PROBE[pg] 3: no roles: 403/ROLE_DENIED
+# PROBE[pg] 3: unknown role: 403/ROLE_DENIED
+# PROBE[pg] 3: case variant PICKUP_STAFF: 403/ROLE_DENIED
+# PROBE[pg] 3: school_admin: ok rows=1 reasonVisible=true
+# PROBE[pg] 3: rcc_operator: ok rows=1 reasonVisible=true
+# PROBE[pg] 3: pickup_staff: ok rows=1 reasonVisible=true
+# PROBE[pg] 3: exception_operator: ok rows=1 reasonVisible=true
+# PROBE[pg] 3: enhanced_verifier: ok rows=1 reasonVisible=true
+# PROBE[pg] 3: classroom_staff assigned: ok rows=1 reasonVisible=true
+# PROBE[pg] 3: classroom_staff unassigned: ok rows=0 reasonVisible=false
+# PROBE[pg] 3: guardian+pickup_staff: ok rows=1 reasonVisible=true
+# PROBE[pg] 3: pine school_admin on Oak session: 404/SESSION_NOT_FOUND
+# PROBE[pg] 3: route guardian=403/ROLE_DENIED device=403/ROLE_DENIED
+# Subtest: item3 D-2 listDismissals service gate
+    # Subtest: direct service call
+    ok 1 - direct service call
+      ---
+      duration_ms: 79.660224
+      ...
+    1..1
+ok 3 - item3 D-2 listDismissals service gate
+  ---
+  duration_ms: 79.897414
+  type: 'suite'
+  ...
+# PROBE[pg] 4a: app_user deactivated, membership.deactivated_at=null: hold 422/RESPONSIBLE_STAFF_INVALID retain 422/RESPONSIBLE_STAFF_INVALID globals unchanged=true rows unchanged=true idem=0
+# PROBE[pg] 4b: after reactivation, same keys: hold 200/ok staff=true retain 200/ok staff=true
+# PROBE[pg] 4c: membership deactivated (app_user active): hold 422/RESPONSIBLE_STAFF_INVALID
+# PROBE[pg] 4d: hold: app_user deactivated inside the window: fired=true 422/RESPONSIBLE_STAFF_INVALID nothing written=true
+# PROBE[pg] 4d: retain: app_user deactivated inside the window: fired=true 422/RESPONSIBLE_STAFF_INVALID nothing written=true
+# Subtest: item4 D-3 deactivated responsible staff
+    # Subtest: deactivated app_user, active membership: 422, nothing written; reactivation; in-tx deactivation
+    ok 1 - deactivated app_user, active membership: 422, nothing written; reactivation; in-tx deactivation
+      ---
+      duration_ms: 117.834614
+      ...
+    1..1
+ok 4 - item4 D-3 deactivated responsible staff
+  ---
+  duration_ms: 118.042023
+  type: 'suite'
+  ...
+# PROBE[pg] 5: not-a-uuid: hold 422/RESPONSIBLE_STAFF_INVALID retain 422/RESPONSIBLE_STAFF_INVALID nothingWritten=true
+# PROBE[pg] 5: empty: hold 422/VALIDATION retain 400/RESPONSIBLE_STAFF_REQUIRED nothingWritten=true
+# PROBE[pg] 5: space: hold 422/VALIDATION retain 400/RESPONSIBLE_STAFF_REQUIRED nothingWritten=true
+# PROBE[pg] 5: sqli: hold 422/RESPONSIBLE_STAFF_INVALID retain 422/RESPONSIBLE_STAFF_INVALID nothingWritten=true
+# PROBE[pg] 5: braces: hold 422/RESPONSIBLE_STAFF_INVALID retain 422/RESPONSIBLE_STAFF_INVALID nothingWritten=true
+# PROBE[pg] 5: trailingSpace: hold 200/ok retain 422/RESPONSIBLE_STAFF_INVALID nothingWritten=false storedStaff=33333333-3333-4333-8333-333333580006
+# PROBE[pg] 5: nonHex36: hold 422/RESPONSIBLE_STAFF_INVALID retain 422/RESPONSIBLE_STAFF_INVALID nothingWritten=true
+# PROBE[pg] 5: noHyphens: hold 422/RESPONSIBLE_STAFF_INVALID retain 422/RESPONSIBLE_STAFF_INVALID nothingWritten=true
+# PROBE[pg] 5: long: hold 422/RESPONSIBLE_STAFF_INVALID retain 422/RESPONSIBLE_STAFF_INVALID nothingWritten=true
+# PROBE[pg] 5: unicode: hold 422/RESPONSIBLE_STAFF_INVALID retain 422/RESPONSIBLE_STAFF_INVALID nothingWritten=true
+# PROBE[pg] 5: number: hold 422/VALIDATION retain 422/RESPONSIBLE_STAFF_INVALID nothingWritten=true
+# PROBE[pg] 5: object: hold 422/VALIDATION retain 422/RESPONSIBLE_STAFF_INVALID nothingWritten=true
+# PROBE[pg] 5: upperCaseOfValidStaff: hold 200/ok retain 200/ok nothingWritten=false storedStaff=33333333-3333-4333-8333-333333580006
+# Subtest: item5 D-4 non-uuid staff id
+    # Subtest: 422 on every value, nothing written
+    not ok 1 - 422 on every value, nothing written
+      ---
+      duration_ms: 190.838219
+      location: '/workspace/rideguard-wt-security-p2061s/evidence/test-runs/2026-10-15-p2-061s-security-recheck/probe-p2058s-d1-regress.test.mts:1:27469'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly equal:
+        
+        1 !== 0
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 0
+      actual: 1
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-security-p2061s/evidence/test-runs/2026-10-15-p2-061s-security-recheck/probe-p2058s-d1-regress.test.mts:294:12)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Promise.all (index 0)
+        async Suite.run (node:internal/test_runner/test:1135:7)
+        async Test.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    1..1
+not ok 5 - item5 D-4 non-uuid staff id
+  ---
+  duration_ms: 191.736605
+  type: 'suite'
+  location: '/workspace/rideguard-wt-security-p2061s/evidence/test-runs/2026-10-15-p2-061s-security-recheck/probe-p2058s-d1-regress.test.mts:1:27409'
+  failureType: 'subtestsFailed'
+  error: '1 subtest failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# PROBE[pg] 6: [{"u":"3301","roles":["rcc_operator","pickup_staff"],"deact":null},{"u":"33a6","roles":["pickup_staff"],"deact":null}]
+# Subtest: item6 roles/seed
+    # Subtest: userOakRcc and cover
+    ok 1 - userOakRcc and cover
+      ---
+      duration_ms: 8.50222
+      ...
+    1..1
+ok 6 - item6 roles/seed
+  ---
+  duration_ms: 8.661727
+  type: 'suite'
+  ...
+1..6
+# tests 11
+# suites 6
+# pass 10
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 7498.166373
+exit=1
