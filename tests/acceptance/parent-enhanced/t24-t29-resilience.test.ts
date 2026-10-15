@@ -31,6 +31,7 @@ import {
   commitConsumption,
   insertDelegationWithPresentation,
   openHarness,
+  prepareEnhancedVisitBinding,
   reserveRelease,
   validateQr,
   type Harness,
@@ -227,11 +228,17 @@ describe('T25 Edge restart during reservation (SIMULATED)', () => {
       opaqueToken: token,
       studentId: IDS.studentRiley,
     });
+    // P2-062b: bind Riley visit_student + visit_party so STALE_EPOCH is reachable (not VISIT_MISMATCH).
+    const visitId = await prepareEnhancedVisitBinding(h, {
+      studentId: IDS.studentRiley,
+      delegationId: delId,
+    });
     await h.db.run(`UPDATE edge_controller_epoch SET epoch = 2 WHERE school_id = ?`, [IDS.schoolOak]);
 
     const r = await reserveRelease(h.app, {
       delegationId: delId,
       studentId: IDS.studentRiley,
+      visitId,
       idem: 't25-stale-epoch',
       edgeEpoch: 1,
     });

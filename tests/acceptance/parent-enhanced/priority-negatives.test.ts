@@ -14,6 +14,7 @@ import {
   insertDelegationWithPresentation,
   inject,
   openHarness,
+  prepareEnhancedVisitBinding,
   restoreJordanSeedWindow,
   validateQr,
   type Harness,
@@ -173,10 +174,14 @@ describe('Happy path: validate → reserve → commit + approve-before-mint (P2-
       studentId: IDS.studentRiley,
     });
 
-    const v1 = await validateQr(h.app, { opaqueToken: token, idem: 'happy-val-1' });
+    // P2-062b: Riley needs a visit_student link; QR validate then writes visit_party (c2).
+    // Do not use seed visitOakEnhanced (Jordan-only visit_student).
+    const visitId = await prepareEnhancedVisitBinding(h, { studentId: IDS.studentRiley });
+
+    const v1 = await validateQr(h.app, { opaqueToken: token, visitId, idem: 'happy-val-1' });
     assert.equal(v1.json().valid, true);
     assert.equal(v1.json().consumed, false);
-    const v2 = await validateQr(h.app, { opaqueToken: token, idem: 'happy-val-2' });
+    const v2 = await validateQr(h.app, { opaqueToken: token, visitId, idem: 'happy-val-2' });
     assert.equal(v2.json().valid, true);
     assert.equal(v2.json().consumed, false);
 
@@ -187,7 +192,7 @@ describe('Happy path: validate → reserve → commit + approve-before-mint (P2-
       body: {
         studentId: IDS.studentRiley,
         sessionId: IDS.sessionOakEnhanced,
-        visitId: IDS.visitOakEnhanced,
+        visitId,
         authorizationRevision: 1,
         edgeEpoch: 1,
       },
