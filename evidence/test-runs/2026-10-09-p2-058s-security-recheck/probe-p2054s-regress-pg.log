@@ -1,0 +1,176 @@
+# reviewed=9d518a9536a2a6a44b51a104374074a557c1c2d8 driver=pg(tcp 127.0.0.1:55871) started=2026-10-15T18:16:13-05:00
+PRECONNECT-GUARD host=127.0.0.1 port=55871 db=postgres not5432=true notRideguardCloud=true => OK
+TAP version 13
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-058s","file":"/workspace/scratch-p2058s/probe-p2054s-regress.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55871,"urlHost":"127.0.0.1","urlPort":55871,"url":"postgresql://rgsec:***@127.0.0.1:55871/rg_sec_p2058s_f1a787e5afff4e66","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55871,"current_database":"rg_sec_p2058s_f1a787e5afff4e66","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql"],"at":"2026-10-15T23:16:14.454Z"}
+# PROBE[pg] 1: STANDARD/unlinked: 409/VISIT_DISASSOCIATED retrySameKey=409/VISIT_DISASSOCIATED userOakRcc=409/VISIT_DISASSOCIATED unchanged=true | STANDARD/prelinked: 409/VISIT_DISASSOCIATED retrySameKey=409/VISIT_DISASSOCIATED userOakRcc=409/VISIT_DISASSOCIATED unchanged=true | ENHANCED_SECURITY/unlinked: 409/VISIT_DISASSOCIATED retrySameKey=409/VISIT_DISASSOCIATED userOakRcc=409/VISIT_DISASSOCIATED unchanged=true | ENHANCED_SECURITY/prelinked: 409/VISIT_DISASSOCIATED retrySameKey=409/VISIT_DISASSOCIATED userOakRcc=409/VISIT_DISASSOCIATED unchanged=true
+# PROBE[pg] 1: control clean visit handoff => 200 state=release_authorized
+# PROBE[pg] 1: race (disassociated between fail-fast and tx) fired=true => 409/VISIT_DISASSOCIATED; dismissal unchanged=true; audit/outbox/idem deltas (excluding the disassociation's own writes) disassoc+1 relAuth+0
+# Subtest: item1 handoff
+    # Subtest: disassociated visit on ready_for_pickup dismissal: 409, nothing written (STANDARD + ENHANCED, linked + unlinked, same-key retry, in-tx race)
+    ok 1 - disassociated visit on ready_for_pickup dismissal: 409, nothing written (STANDARD + ENHANCED, linked + unlinked, same-key retry, in-tx race)
+      ---
+      duration_ms: 150.931514
+      ...
+    1..1
+ok 1 - item1 handoff
+  ---
+  duration_ms: 500.944856
+  type: 'suite'
+  ...
+# PROBE[pg] 2: reserve(disassociated visitId) => 409/VISIT_DISASSOCIATED; same-key retry => 409/VISIT_DISASSOCIATED; unchanged=true
+# PROBE[pg] 2: reserve race fired=true => 409/VISIT_DISASSOCIATED; reservations +0; delegation unchanged=true
+# Subtest: item2 reserve-release / commit-consumption
+    # Subtest: reserve with disassociated visitId: 409, nothing written; in-tx race
+    ok 1 - reserve with disassociated visitId: 409, nothing written; in-tx race
+      ---
+      duration_ms: 39.97594
+      ...
+# PROBE[pg] 2: commit after post-reserve disassociation => 409/VISIT_DISASSOCIATED; same-key retry=409/VISIT_DISASSOCIATED; other actor=409/VISIT_DISASSOCIATED; unchanged=true del={"state":"active","version":1,"consumption_release_commit_id":null} res.commit=null
+# PROBE[pg] 2: control: clean visit reserve+commit path exercised above reserve=200
+    # Subtest: reserve OK -> disassociate -> commit refused; nothing written; grant not consumed, same version; retries
+    ok 2 - reserve OK -> disassociate -> commit refused; nothing written; grant not consumed, same version; retries
+      ---
+      duration_ms: 27.390428
+      ...
+# PROBE[pg] 2: reserve same-key replay after disassociation => 200 replayOfStored=true writes=false; commit => 409/VISIT_DISASSOCIATED
+    # Subtest: reserve idempotency replay after disassociation returns the stored reservation (no new write); commit still refused
+    ok 3 - reserve idempotency replay after disassociation returns the stored reservation (no new write); commit still refused
+      ---
+      duration_ms: 21.469442
+      ...
+    1..3
+ok 2 - item2 reserve-release / commit-consumption
+  ---
+  duration_ms: 89.144568
+  type: 'suite'
+  ...
+# PROBE[pg] 3: visit={"state":"queued","version":2,"vehicle_id":null,"family_id":null} unchanged=true; re-link resolve => 409/INVALID_TRANSITION; batch create => 409/VISIT_DISASSOCIATED; disassociation rows=1
+# Subtest: item3 no re-link
+    # Subtest: after handoff/reserve/commit refusals the visit stays disassociated; resolve re-link refused; batch refused; P2-048b diff has no re-link writes
+    ok 1 - after handoff/reserve/commit refusals the visit stays disassociated; resolve re-link refused; batch refused; P2-048b diff has no re-link writes
+      ---
+      duration_ms: 23.00867
+      ...
+    1..1
+ok 3 - item3 no re-link
+  ---
+  duration_ms: 23.18205
+  type: 'suite'
+  ...
+# PROBE[pg] 4a: denied callers userOakRcc=403/ROLE_DENIED rccT=403/ROLE_DENIED pickup=403/ROLE_DENIED cover=403/ROLE_DENIED teacher=403/ROLE_DENIED verifier=403/ROLE_DENIED guardian=403/ROLE_DENIED guardT=403/ROLE_DENIED classroom=403/ROLE_DENIED deactExop=403/CROSS_SCHOOL_DENIED; Pine exop on Oak case (Pine header)=404/NOT_FOUND; Pine exop with Oak header (spoof)=403/CROSS_SCHOOL_DENIED; Pine-exop+Oak-guardian user at Oak=403/ROLE_DENIED at Pine=404/NOT_FOUND; unknown case=404/NOT_FOUND; nothing written=true
+# PROBE[pg] 4a: school_admin=200/ok exception_operator=200/ok
+# Subtest: item4 owner route
+    # Subtest: caller roles, cross-school 404, header spoof 403; nothing written on rejection
+    ok 1 - caller roles, cross-school 404, header spoof 403; nothing written on rejection
+      ---
+      duration_ms: 53.750915
+      ...
+# PROBE[pg] 4b: owner eligibility: guardian=422/OWNER_NOT_ELIGIBLE guardT=422/OWNER_NOT_ELIGIBLE deactivated=422/OWNER_NOT_ELIGIBLE unknown=422/OWNER_NOT_ELIGIBLE pineStaff=422/OWNER_NOT_ELIGIBLE pineExopOakGuardian=422/OWNER_NOT_ELIGIBLE pineRcc=422/OWNER_NOT_ELIGIBLE coverPickupOnly=200/ok classroom=200/ok rccOperator=200/ok verifier=200/ok exop=200/ok admin=200/ok
+    # Subtest: owner eligibility
+    ok 2 - owner eligibility
+      ---
+      duration_ms: 67.887782
+      ...
+# PROBE[pg] 4c: missing=409/VERSION_REQUIRED null=409/VERSION_REQUIRED stale0=422/VALIDATION stale9=409/STALE_VERSION string=422/VALIDATION noReason=422/REASON_REQUIRED blankReason=422/REASON_REQUIRED extraKey=422/VALIDATION restrictionDetail=422/RESTRICTION_DETAIL_FORBIDDEN bay=400/BAY_FORBIDDEN noKey=400/IDEMPOTENCY_KEY_MISSING; case after={"state":"in_progress","version":1,"owner_user_id":"33333333-3333-4333-8333-333333540004","resolution":null,"restriction_detail":null}
+    # Subtest: versions, validation
+    ok 3 - versions, validation
+      ---
+      duration_ms: 23.936656
+      ...
+# PROBE[pg] 4d: assign=200; audit non-null cols=id,tenant_id,school_id,actor_id,action,entity_type,entity_id,reason,state_version,outcome,recorded_at,before_state,after_state,session_id; actor=true before=true after=true school=true ts=true outcome=success state_version=2
+# PROBE[pg] 4d: sentinel in audit=false outbox=false response.restrictionDetail="RESTRICT-SENTINEL-54S" (caller exop; same canSeeRestriction gate as other exception reads); outbox payload keys=reason,actorId,schoolId,actorRole,sessionId,assignedAt,exceptionId,grantsRoles,newOwnerUserId,previousOwnerUserId,grantsReleaseAuthority,permitsSelfSecondaryApproval
+# PROBE[pg] 4d: idem replay=200 sameBody=false audits 1->1; same key diff body=409/IDEMPOTENCY_CONFLICT; same key other actor (admin, stale v1)=409/STALE_VERSION
+    # Subtest: audit + outbox fields; no custody text leak; idempotency
+    ok 4 - audit + outbox fields; no custody text leak; idempotency
+      ---
+      duration_ms: 19.311897
+      ...
+    1..4
+ok 4 - item4 owner route
+  ---
+  duration_ms: 165.38407
+  type: 'suite'
+  ...
+# PROBE[pg] 5a: /v1/me roles before=[["classroom_staff"]] after=[["classroom_staff"]] membership table unchanged=true; owner(classroom_staff) actions: handoff=403/ROLE_DENIED reserve=403/ROLE_DENIED commit=403/ROLE_DENIED batchCreate=403/ROLE_DENIED authorizeExit=403/ROLE_DENIED resolve=403/ROLE_DENIED propose=403/ROLE_DENIED approve=403/ROLE_DENIED reassignOwner=403/ROLE_DENIED grantMembership=403/ROLE_DENIED closeSession=403/ROLE_DENIED; assignment flags=[false,false,false]
+# Subtest: item5 ownership grants nothing
+    # Subtest: no membership/role change; no release/handoff/exit/resolve authority for a non-exop owner
+    ok 1 - no membership/role change; no release/handoff/exit/resolve authority for a non-exop owner
+      ---
+      duration_ms: 36.170835
+      ...
+# PROBE[pg] 5b: new owner approves own case => 403/SELF_APPROVAL_FORBIDDEN
+# PROBE[pg] 5c: approver made owner => resolve 409/SECONDARY_APPROVAL_INVALID; secondary-review authorizesResolution=false; stored valid approvals=1 (not invalidated, gate excludes current owner)
+# PROBE[pg] 5d: ownership stays away: owner self-reassigns away => 200/ok; ex-owner approves => 403/SELF_APPROVAL_FORBIDDEN; independent RESOLVER resolve => 409/STALE_VERSION (approval by the owner-at-proposal-time counts)
+# PROBE[pg] 5d: laundering: owner approves while owner => 403/SELF_APPROVAL_FORBIDDEN; owner reassigns away (self as actor) => 200/ok; ex-owner then approves => 403/SELF_APPROVAL_FORBIDDEN; ex-owner reassigns back to self => n/a; resolve by RESOLVER after taking ownership back => n/a; exop self-assign as owner => 200/ok
+    # Subtest: SELF_APPROVAL_FORBIDDEN for the new owner; approval stops counting when approver becomes owner; laundering probe
+    ok 2 - SELF_APPROVAL_FORBIDDEN for the new owner; approval stops counting when approver becomes owner; laundering probe
+      ---
+      duration_ms: 95.396632
+      ...
+# PROBE[pg] 5e: 36 owner-resolver attempts on six types => RESOLUTION_NOT_ALLOWED,EVIDENCE_REQUIRED; none resolved
+    # Subtest: six blocked types stay RESOLUTION_NOT_ALLOWED with the resolver as assigned owner (+ gate-passing approval for B1 types)
+    ok 3 - six blocked types stay RESOLUTION_NOT_ALLOWED with the resolver as assigned owner (+ gate-passing approval for B1 types)
+      ---
+      duration_ms: 255.248407
+      ...
+    1..3
+ok 5 - item5 ownership grants nothing
+  ---
+  duration_ms: 387.118915
+  type: 'suite'
+  ...
+# PROBE[pg] 6: userOakRcc roles=[["rcc_operator","pickup_staff"]] rows=1; cover roles=[["pickup_staff"]] rows=1
+# PROBE[pg] 6: userOakRcc on owner route => 403/ROLE_DENIED
+# Subtest: item6 roles/seed
+    # Subtest: userOakRcc and cover user roles
+    ok 1 - userOakRcc and cover user roles
+      ---
+      duration_ms: 4.059827
+      ...
+    1..1
+ok 6 - item6 roles/seed
+  ---
+  duration_ms: 4.314876
+  type: 'suite'
+  ...
+# PROBE[pg] 7: non-pickup_staff reserve (no visitId): guardianAvery=403/ROLE_DENIED guardT=403/ROLE_DENIED classroom=403/ROLE_DENIED verifier=403/ROLE_DENIED
+# PROBE[pg] 7: reserve WITH disassociated visitId=409/VISIT_DISASSOCIATED; reserve WITHOUT visitId=200/ok; visitId:null=200/ok; commit=200/consumed; reservation.visit_id=null committed=true; delegation={"s":"consumed","v":2,"commit":true}
+# PROBE[pg] 7: Jordan dismissal handoff with disassociated visit => 409/VISIT_DISASSOCIATED; with a clean queued visit in same session => 403/DRIVER_VERIFICATION_REQUIRED (Enhanced: driver verification/authorized driver gates); dismissal={"s":"ready_for_pickup","linked":null,"commit":false}; confirm-physical-handoff using the delegation releaseCommitId => 409/RELEASE_COMMIT_MISMATCH
+# PROBE[pg] 7: reserve with an unrelated clean visit (no vehicle/family) => 200/ok; commit => 200/consumed (visitId not bound to student/family/vehicle)
+# Subtest: item7 gap (a): reserve without visitId
+    # Subtest: disassociate the visit, reserve without visitId, commit; then dismissal handoff
+    ok 1 - disassociate the visit, reserve without visitId, commit; then dismissal handoff
+      ---
+      duration_ms: 37.084143
+      ...
+    1..1
+ok 7 - item7 gap (a): reserve without visitId
+  ---
+  duration_ms: 37.278075
+  type: 'suite'
+  ...
+# PROBE[pg] 8: resolved case: assign => 200/ok; before={"state":"resolved","resolution":"disassociate_false_observation","owner_user_id":"33333333-3333-4333-8333-333333540004","version":2} after={"state":"resolved","resolution":"disassociate_false_observation","owner_user_id":"33333333-3333-4333-8333-33333354000e","version":3}; visit unchanged=true disassociation rows 1->1; re-resolve by new owner => 409/ALREADY_RESOLVED; propose on resolved => 409/ALREADY_RESOLVED; new owner roles=[["exception_operator"]]
+# PROBE[pg] 8: B1 resolved case: assign approver as owner => 200/ok; state=resolved resolution=disassociate_false_observation; approval rows unchanged=true; secondary-review authorizesResolution false->false approvedForCurrentRevision true->false
+# PROBE[pg] 8: closed session: close=200; assign owner on its open case => 200/ok; closure report unchanged=true (report names owner n/a); session={"status":"closed","version":3}
+# Subtest: item8 gap (b): owner assignment on a resolved case
+    # Subtest: assign owner after resolve: state/resolution/approvals; resolve/propose/approve afterwards; closed session
+    ok 1 - assign owner after resolve: state/resolution/approvals; resolve/propose/approve afterwards; closed session
+      ---
+      duration_ms: 112.758972
+      ...
+    1..1
+ok 8 - item8 gap (b): owner assignment on a resolved case
+  ---
+  duration_ms: 112.96448
+  type: 'suite'
+  ...
+1..8
+# tests 15
+# suites 8
+# pass 15
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1777.749873
+exit=0

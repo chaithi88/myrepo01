@@ -1,0 +1,221 @@
+# reviewed=9d518a9536a2a6a44b51a104374074a557c1c2d8 driver=pg(tcp 127.0.0.1:55871) started=2026-10-15T18:16:20-05:00
+PRECONNECT-GUARD host=127.0.0.1 port=55871 db=postgres not5432=true notRideguardCloud=true => OK
+TAP version 13
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-058s","file":"/workspace/scratch-p2058s/probe-p2057s-regress.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55871,"urlHost":"127.0.0.1","urlPort":55871,"url":"postgresql://rgsec:***@127.0.0.1:55871/rg_sec_p2058s_1d001a4f751d47ea","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55871,"current_database":"rg_sec_p2058s_1d001a4f751d47ea","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql"],"at":"2026-10-15T23:16:20.852Z"}
+# PROBE[pg] 1a: school_admin: list=200+LEAK listNoSid=400/SESSION_REQUIRED snap=200+LEAK sse=200+LEAK audit=200+LEAK
+# PROBE[pg] 1a: userOakRcc: list=200+LEAK listNoSid=400/SESSION_REQUIRED snap=200+LEAK sse=200+LEAK audit=200+LEAK
+# PROBE[pg] 1a: rcc_only: list=200+LEAK listNoSid=400/SESSION_REQUIRED snap=200+LEAK sse=200+LEAK audit=200+LEAK
+# PROBE[pg] 1a: pickup_staff: list=200+LEAK listNoSid=400/SESSION_REQUIRED snap=200+LEAK sse=200+LEAK audit=403/ROLE_DENIED
+# PROBE[pg] 1a: classroom_staff_unassigned: list=200-clean listNoSid=400/SESSION_REQUIRED snap=200-clean sse=200-clean audit=403/ROLE_DENIED
+# PROBE[pg] 1a: enhanced_verifier: list=200+LEAK listNoSid=400/SESSION_REQUIRED snap=200+LEAK sse=200+LEAK audit=403/ROLE_DENIED
+# PROBE[pg] 1a: exception_operator: list=200+LEAK listNoSid=400/SESSION_REQUIRED snap=200+LEAK sse=200+LEAK audit=200+LEAK
+# PROBE[pg] 1a: cover_pickup_only: list=200+LEAK listNoSid=400/SESSION_REQUIRED snap=200+LEAK sse=200+LEAK audit=403/ROLE_DENIED
+# PROBE[pg] 1a: guardian_plus_pickup: list=200+LEAK listNoSid=400/SESSION_REQUIRED snap=200+LEAK sse=200+LEAK audit=403/ROLE_DENIED
+# PROBE[pg] 1a: guardian_seed_Avery: list=403/ROLE_DENIED listNoSid=403/ROLE_DENIED snap=403/ROLE_DENIED sse=403/ROLE_DENIED audit=403/ROLE_DENIED
+# PROBE[pg] 1a: guardian_synthetic: list=403/ROLE_DENIED listNoSid=403/ROLE_DENIED snap=403/ROLE_DENIED sse=403/ROLE_DENIED audit=403/ROLE_DENIED
+# PROBE[pg] 1a: device_adapter: list=403/ROLE_DENIED listNoSid=403/ROLE_DENIED snap=403/ROLE_DENIED sse=403/ROLE_DENIED audit=403/ROLE_DENIED
+# PROBE[pg] 1a: pine_exop_pineHeader: list=404/SESSION_NOT_FOUND listNoSid=400/SESSION_REQUIRED snap=404/SESSION_NOT_FOUND sse=404/SESSION_NOT_FOUND audit=200-clean
+# PROBE[pg] 1a: pine_exop_oakHeader: list=403/CROSS_SCHOOL_DENIED listNoSid=403/CROSS_SCHOOL_DENIED snap=403/CROSS_SCHOOL_DENIED sse=403/CROSS_SCHOOL_DENIED audit=403/CROSS_SCHOOL_DENIED
+# PROBE[pg] 1a: pine_guardian_pineHeader: list=403/ROLE_DENIED listNoSid=403/ROLE_DENIED snap=403/ROLE_DENIED sse=403/ROLE_DENIED audit=403/ROLE_DENIED
+# PROBE[pg] 1b: HEAD list guardian=403 bodyLen=0; hold(K) 200/ok; same actor replay 200/ok leak=true; guardian same key 403/ROLE_DENIED leak=false; device same key 403/ROLE_DENIED; other staff (userOakRcc) same key 409/VERSION_CONFLICT leak=false (replay is actor-bound; other actor gets a fresh evaluation)
+# PROBE[pg] 1c: guardian surfaces: Avery/v1/parent/today=200 Avery/v1/relationships=200 Avery/v1/delegations=200 GUARD/v1/parent/today=200 GUARD/v1/relationships=200 GUARD/v1/delegations=200 GUARD_STAFF/v1/parent/today=200 GUARD_STAFF/v1/relationships=200 GUARD_STAFF/v1/delegations=200
+# PROBE[pg] 1d: exception list/get/eligible-owners leak dismissal reason/staff=200:0,200:0,200:0 (staff id excluded from this count: eligible-owners lists staff by design)
+# PROBE[pg] 1e: GET routes containing dismissal|eligible: ["├── /v1/dismissals (GET, HEAD)","│   ├── /:dismissalId/acknowledge-staging (POST)","│   ├── /:dismissalId/ready (POST)","│   ├── /:dismissalId/retain (POST)","│   ├── /:dismissalId/handoff (POST)","│   ├── /:dismissalId/hold (POST)","│   └── /:dismissalId/confirm-physical-handoff (POST)","│       ├── /eligible-owners (GET, HEAD)"]
+# Subtest: item1 NEW-3 reason readers
+    # Subtest: GET /v1/dismissals gate + every other surface
+    ok 1 - GET /v1/dismissals gate + every other surface
+      ---
+      duration_ms: 1181.152655
+      ...
+    1..1
+ok 1 - item1 NEW-3 reason readers
+  ---
+  duration_ms: 1542.211013
+  type: 'suite'
+  ...
+# PROBE[pg] 2: restrictionDetail="CUSTODY-KEY: hold 422/RESTRICTION_DETAIL_FORBIDDEN retain 422/RESTRICTION_DETAIL_FORBIDDEN counts-unchanged=true rows-unchanged=true idemRows=0 sameKeyCleanRetry=200/ok
+# PROBE[pg] 2: restrictionDetail=null: hold 422/RESTRICTION_DETAIL_FORBIDDEN retain 422/RESTRICTION_DETAIL_FORBIDDEN counts-unchanged=true rows-unchanged=true idemRows=0 sameKeyCleanRetry=200/ok
+# PROBE[pg] 2: restrictionDetail="": hold 422/RESTRICTION_DETAIL_FORBIDDEN retain 422/RESTRICTION_DETAIL_FORBIDDEN counts-unchanged=true rows-unchanged=true idemRows=0 sameKeyCleanRetry=200/ok
+# PROBE[pg] 2: restrictionDetail={"nested":"C: hold 422/RESTRICTION_DETAIL_FORBIDDEN retain 422/RESTRICTION_DETAIL_FORBIDDEN counts-unchanged=true rows-unchanged=true idemRows=0 sameKeyCleanRetry=200/ok
+# PROBE[pg] 2: custodyNarrative="CUSTODY-KEY: hold 422/RESTRICTION_DETAIL_FORBIDDEN retain 422/RESTRICTION_DETAIL_FORBIDDEN counts-unchanged=true rows-unchanged=true idemRows=0 sameKeyCleanRetry=200/ok
+# PROBE[pg] 2: custodyNarrative=null: hold 422/RESTRICTION_DETAIL_FORBIDDEN retain 422/RESTRICTION_DETAIL_FORBIDDEN counts-unchanged=true rows-unchanged=true idemRows=0 sameKeyCleanRetry=200/ok
+# PROBE[pg] 2: custodyNarrative="": hold 422/RESTRICTION_DETAIL_FORBIDDEN retain 422/RESTRICTION_DETAIL_FORBIDDEN counts-unchanged=true rows-unchanged=true idemRows=0 sameKeyCleanRetry=200/ok
+# PROBE[pg] 2: custodyNarrative={"nested":"C: hold 422/RESTRICTION_DETAIL_FORBIDDEN retain 422/RESTRICTION_DETAIL_FORBIDDEN counts-unchanged=true rows-unchanged=true idemRows=0 sameKeyCleanRetry=200/ok
+# PROBE[pg] 2: custodyText="CUSTODY-KEY: hold 422/RESTRICTION_DETAIL_FORBIDDEN retain 422/RESTRICTION_DETAIL_FORBIDDEN counts-unchanged=true rows-unchanged=true idemRows=0 sameKeyCleanRetry=200/ok
+# PROBE[pg] 2: custodyText=null: hold 422/RESTRICTION_DETAIL_FORBIDDEN retain 422/RESTRICTION_DETAIL_FORBIDDEN counts-unchanged=true rows-unchanged=true idemRows=0 sameKeyCleanRetry=200/ok
+# PROBE[pg] 2: custodyText="": hold 422/RESTRICTION_DETAIL_FORBIDDEN retain 422/RESTRICTION_DETAIL_FORBIDDEN counts-unchanged=true rows-unchanged=true idemRows=0 sameKeyCleanRetry=200/ok
+# PROBE[pg] 2: custodyText={"nested":"C: hold 422/RESTRICTION_DETAIL_FORBIDDEN retain 422/RESTRICTION_DETAIL_FORBIDDEN counts-unchanged=true rows-unchanged=true idemRows=0 sameKeyCleanRetry=200/ok
+# PROBE[pg] 2: custodyDetail="CUSTODY-KEY: hold 422/RESTRICTION_DETAIL_FORBIDDEN retain 422/RESTRICTION_DETAIL_FORBIDDEN counts-unchanged=true rows-unchanged=true idemRows=0 sameKeyCleanRetry=200/ok
+# PROBE[pg] 2: custodyDetail=null: hold 422/RESTRICTION_DETAIL_FORBIDDEN retain 422/RESTRICTION_DETAIL_FORBIDDEN counts-unchanged=true rows-unchanged=true idemRows=0 sameKeyCleanRetry=200/ok
+# PROBE[pg] 2: custodyDetail="": hold 422/RESTRICTION_DETAIL_FORBIDDEN retain 422/RESTRICTION_DETAIL_FORBIDDEN counts-unchanged=true rows-unchanged=true idemRows=0 sameKeyCleanRetry=200/ok
+# PROBE[pg] 2: custodyDetail={"nested":"C: hold 422/RESTRICTION_DETAIL_FORBIDDEN retain 422/RESTRICTION_DETAIL_FORBIDDEN counts-unchanged=true rows-unchanged=true idemRows=0 sameKeyCleanRetry=200/ok
+# PROBE[pg] 2: narrative="CUSTODY-KEY: hold 422/RESTRICTION_DETAIL_FORBIDDEN retain 422/RESTRICTION_DETAIL_FORBIDDEN counts-unchanged=true rows-unchanged=true idemRows=0 sameKeyCleanRetry=200/ok
+# PROBE[pg] 2: narrative=null: hold 422/RESTRICTION_DETAIL_FORBIDDEN retain 422/RESTRICTION_DETAIL_FORBIDDEN counts-unchanged=true rows-unchanged=true idemRows=0 sameKeyCleanRetry=200/ok
+# PROBE[pg] 2: narrative="": hold 422/RESTRICTION_DETAIL_FORBIDDEN retain 422/RESTRICTION_DETAIL_FORBIDDEN counts-unchanged=true rows-unchanged=true idemRows=0 sameKeyCleanRetry=200/ok
+# PROBE[pg] 2: narrative={"nested":"C: hold 422/RESTRICTION_DETAIL_FORBIDDEN retain 422/RESTRICTION_DETAIL_FORBIDDEN counts-unchanged=true rows-unchanged=true idemRows=0 sameKeyCleanRetry=200/ok
+# PROBE[pg] 2: not-in-set variants: RestrictionDetail(case) 200/ok; nested meta.restrictionDetail 200/ok; custody wording in reason 200/ok stored=1 (obs d free text residual); extra unknown keys are ignored, not stored
+# PROBE[pg] 2: order: guardian+custody 403/ROLE_DENIED; no Idempotency-Key + custody 422/RESTRICTION_DETAIL_FORBIDDEN
+# Subtest: item2 4a custody keys
+    # Subtest: 422 RESTRICTION_DETAIL_FORBIDDEN, nothing written
+    ok 1 - 422 RESTRICTION_DETAIL_FORBIDDEN, nothing written
+      ---
+      duration_ms: 279.407864
+      ...
+    1..1
+ok 2 - item2 4a custody keys
+  ---
+  duration_ms: 279.649392
+  type: 'suite'
+  ...
+# PROBE[pg] 3a: proposal vs owner: fired=true mid=200/ok proposal=409/STALE_VERSION version 1->2 proposals+0 audit=owner_assign@2 dupSV=0
+# PROBE[pg] 3a: proposal vs proposal: mid=201/ok outer=409/STALE_VERSION version 1->2 audit=resolution_proposal@2 dupSV=0
+# PROBE[pg] 3a: approval vs owner: mid=200/ok approval=409/STALE_VERSION rows=0 version 2->3 audit=resolution_proposal@2,owner_assign@3 dupSV=0
+# PROBE[pg] 3a: approval vs approval: mid=201/ok outer=409/STALE_VERSION version 2->3 audit=resolution_proposal@2,secondary_approval@3 dupSV=0
+# PROBE[pg] 3a: approval vs new proposal: mid=201/ok approval=409/PROPOSAL_SUPERSEDED valid approvals=0
+# PROBE[pg] 3a: sequential stale v2 after owner bump: approval 409/STALE_VERSION proposal 409/STALE_VERSION
+# PROBE[pg] 3b: parallel proposal|owner x12: 201/ok|409/STALE_VERSION x4; 201/ok|200/ok x8; rounds with !=1 winner, lost bump or duplicate audit state_version=8
+# Subtest: item3 NEW-2
+    # Subtest: single write between pre-check and tx; parallel rounds
+    not ok 1 - single write between pre-check and tx; parallel rounds
+      ---
+      duration_ms: 310.478916
+      location: '/workspace/scratch-p2058s/probe-p2057s-regress.test.mts:1:15855'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly equal:
+        
+        8 !== 0
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 0
+      actual: 8
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/scratch-p2058s/probe-p2057s-regress.test.mts:236:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Promise.all (index 0)
+        async Suite.run (node:internal/test_runner/test:1135:7)
+        async Test.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    1..1
+not ok 3 - item3 NEW-2
+  ---
+  duration_ms: 311.228343
+  type: 'suite'
+  location: '/workspace/scratch-p2058s/probe-p2057s-regress.test.mts:1:15811'
+  failureType: 'subtestsFailed'
+  error: '1 subtest failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# PROBE[pg] 4: hold: >1MiB 413/PAYLOAD_TOO_LARGE malformed 400/VALIDATION empty 400/VALIDATION __proto__ 400/VALIDATION nothingWritten=true
+# PROBE[pg] 4: retain: >1MiB 413/PAYLOAD_TOO_LARGE malformed 400/VALIDATION empty 400/VALIDATION __proto__ 400/VALIDATION nothingWritten=true
+# PROBE[pg] 4: proposal: >1MiB 413/PAYLOAD_TOO_LARGE malformed 400/VALIDATION empty 400/VALIDATION __proto__ 400/VALIDATION nothingWritten=true
+# PROBE[pg] 4: approval: >1MiB 413/PAYLOAD_TOO_LARGE malformed 400/VALIDATION empty 400/VALIDATION __proto__ 400/VALIDATION nothingWritten=true
+# PROBE[pg] 4: owner: >1MiB 413/PAYLOAD_TOO_LARGE malformed 400/VALIDATION empty 400/VALIDATION __proto__ 400/VALIDATION nothingWritten=true
+# PROBE[pg] 4: createException: >1MiB 413/PAYLOAD_TOO_LARGE malformed 400/VALIDATION empty 400/VALIDATION __proto__ 400/VALIDATION nothingWritten=true
+# PROBE[pg] 4: resolve: >1MiB 413/PAYLOAD_TOO_LARGE malformed 400/VALIDATION empty 400/VALIDATION __proto__ 400/VALIDATION nothingWritten=true
+# PROBE[pg] 4: sessionClose: >1MiB 413/PAYLOAD_TOO_LARGE malformed 400/VALIDATION empty 400/VALIDATION __proto__ 400/VALIDATION nothingWritten=true
+# PROBE[pg] 4: membership: >1MiB 413/PAYLOAD_TOO_LARGE malformed 400/VALIDATION empty 400/VALIDATION __proto__ 400/VALIDATION nothingWritten=true
+# PROBE[pg] 4: just under 1 MiB body (1,048,000-char reason) => 200/ok; 1,000,000-char reason => 200/ok (no reason length cap; transport limit only)
+# Subtest: item4 413/400
+    # Subtest: oversized and malformed bodies write nothing
+    ok 1 - oversized and malformed bodies write nothing
+      ---
+      duration_ms: 201.349174
+      ...
+    1..1
+ok 4 - item4 413/400
+  ---
+  duration_ms: 201.586828
+  type: 'suite'
+  ...
+# PROBE[pg] 5a: guardian: hold 422/RESPONSIBLE_STAFF_INVALID retain 422/RESPONSIBLE_STAFF_INVALID nothingWritten=true | guardianAvery: hold 422/RESPONSIBLE_STAFF_INVALID retain 422/RESPONSIBLE_STAFF_INVALID nothingWritten=true | device: hold 422/RESPONSIBLE_STAFF_INVALID retain 422/RESPONSIBLE_STAFF_INVALID nothingWritten=true | pineStaff: hold 422/RESPONSIBLE_STAFF_INVALID retain 422/RESPONSIBLE_STAFF_INVALID nothingWritten=true | pineExop: hold 422/RESPONSIBLE_STAFF_INVALID retain 422/RESPONSIBLE_STAFF_INVALID nothingWritten=true | deactivatedMembership: hold 422/RESPONSIBLE_STAFF_INVALID retain 422/RESPONSIBLE_STAFF_INVALID nothingWritten=true | deactivatedAppUser: hold 422/RESPONSIBLE_STAFF_INVALID retain 422/RESPONSIBLE_STAFF_INVALID nothingWritten=true | unknown: hold 422/RESPONSIBLE_STAFF_INVALID retain 422/RESPONSIBLE_STAFF_INVALID nothingWritten=true | notUuid: hold 422/RESPONSIBLE_STAFF_INVALID retain 422/RESPONSIBLE_STAFF_INVALID nothingWritten=true | guardianPlusPickup: hold 200/ok retain 200/ok | oakPickup: hold 200/ok retain 200/ok | oakClassroom: hold 200/ok retain 200/ok | oakAdmin: hold 200/ok retain 200/ok | oakExop: hold 200/ok retain 200/ok | oakRcc: hold 200/ok retain 200/ok | oakVerifier: hold 200/ok retain 200/ok | cover: hold 200/ok retain 200/ok
+# PROBE[pg] 5a: non-uuid responsibleStaffId => hold 422/RESPONSIBLE_STAFF_INVALID retain 422/RESPONSIBLE_STAFF_INVALID (driver-specific if 500: PG uuid cast; nothing written)
+# PROBE[pg] 5a: parity hold==retain for every candidate: true; deactivated app_user (membership active) => hold 422/RESPONSIBLE_STAFF_INVALID retain 422/RESPONSIBLE_STAFF_INVALID
+# Subtest: item5 P2-050d
+    # Subtest: retain/hold responsible-staff parity
+    ok 1 - retain/hold responsible-staff parity
+      ---
+      duration_ms: 150.468868
+      ...
+# PROBE[pg] 5b: audit trigger forces failure: hold 500/INTERNAL retain 500/INTERNAL retain-from-held 500/INTERNAL; global counts unchanged=true ([94,32,120,1,20,31,18,34,7]); rows unchanged=true; after dropping trigger same key => 200/ok audit rows for row=1
+    # Subtest: audit inside the transaction: forced audit failure rolls back
+    ok 2 - audit inside the transaction: forced audit failure rolls back
+      ---
+      duration_ms: 33.760839
+      ...
+# PROBE[pg] 5c: hold vs hold: mid 200/ok stale outer (expectedVersion=1) 409/INVALID_TRANSITION; row state=held v=2 disposition=held reason=MID-WINNER; audit=hold_dismissal@2:MID-WINNER
+# PROBE[pg] 5c: retain vs hold: mid 200/ok stale outer (expectedVersion=1) 409/STALE_VERSION; row state=held v=2 disposition=held reason=MID-WINNER; audit=hold_dismissal@2:MID-WINNER
+# PROBE[pg] 5c: hold vs retain: mid 200/ok stale outer (expectedVersion=1) 409/INVALID_TRANSITION; row state=dismissed_other_method v=2 disposition=retained reason=MID-WINNER; audit=retain_dismissal@2:MID-WINNER |
+# PROBE[pg] 5d: handoff mid, hold outer: fired=true mid 200/ok outer 409/STALE_VERSION outer response state=undefined disposition=undefined; stored row state=release_authorized v=2 hold_disposition=null; audit=
+# PROBE[pg] 5d: hold mid, handoff outer: fired=true mid 200/ok outer 409/INVALID_TRANSITION outer response state=undefined disposition=undefined; stored row state=held v=2 hold_disposition=held; audit=hold_dismissal@2
+    # Subtest: latent: stale concurrent hold/retain (UPDATE row count not checked)
+    ok 3 - latent: stale concurrent hold/retain (UPDATE row count not checked)
+      ---
+      duration_ms: 51.00551
+      ...
+    1..3
+ok 5 - item5 P2-050d
+  ---
+  duration_ms: 235.605929
+  type: 'suite'
+  ...
+# PROBE[pg] 6: app_user: create owner=deactivated 422/OWNER_NOT_STAFF; create reviewer=deactivated 422/REVIEWER_NOT_QUALIFIED; nothingWritten=true; reassign owner->deactivated 422/OWNER_NOT_ELIGIBLE; deactivated reviewer approves over HTTP 401/UNAUTHENTICATED
+# PROBE[pg] 6: app_user: approval by REV then REV deactivated => review reviewerStillEligible=[false] authorizesResolution=false; resolve 409/SECONDARY_APPROVAL_INVALID nothingWritten=true; REV reactivated => resolve 200/ok
+# PROBE[pg] 6: app_user: in-tx deactivation races: create(owner) fired=true 422/OWNER_NOT_STAFF; approval fired=true 403/ROLE_DENIED rows 0->0; owner-assign fired=true 422/OWNER_NOT_ELIGIBLE
+# PROBE[pg] 6: membership: create owner=deactivated 422/OWNER_NOT_STAFF; create reviewer=deactivated 422/REVIEWER_NOT_QUALIFIED; nothingWritten=true; reassign owner->deactivated 422/OWNER_NOT_ELIGIBLE; deactivated reviewer approves over HTTP 403/CROSS_SCHOOL_DENIED
+# PROBE[pg] 6: membership: approval by REV then REV deactivated => review reviewerStillEligible=[false] authorizesResolution=false; resolve 409/SECONDARY_APPROVAL_INVALID nothingWritten=true; REV reactivated => resolve 200/ok
+# PROBE[pg] 6: membership: in-tx deactivation races: create(owner) fired=true 422/OWNER_NOT_STAFF; approval fired=true 403/ROLE_DENIED rows 0->0; owner-assign fired=true 422/OWNER_NOT_ELIGIBLE
+# PROBE[pg] 6: deactivated app_user as HTTP actor (resolve) => 401/UNAUTHENTICATED
+# Subtest: item6 P2-050e
+    # Subtest: deactivated owner-at-create, reviewer, approval, resolve, reassign
+    ok 1 - deactivated owner-at-create, reviewer, approval, resolve, reassign
+      ---
+      duration_ms: 274.612731
+      ...
+    1..1
+ok 6 - item6 P2-050e
+  ---
+  duration_ms: 274.816136
+  type: 'suite'
+  ...
+# PROBE[pg] 7a: callers: school_admin=200/ok exception_operator=200/ok userOakRcc=403/ROLE_DENIED rcc_only=403/ROLE_DENIED pickup=403/ROLE_DENIED classroom=403/ROLE_DENIED verifier=403/ROLE_DENIED cover=403/ROLE_DENIED guardian=403/ROLE_DENIED guardianAvery=403/ROLE_DENIED guardianPlusPickup=403/ROLE_DENIED device=403/ROLE_DENIED pineExop_pineHeader=404/NOT_FOUND pineExop_oakHeader=403/CROSS_SCHOOL_DENIED pineAdmin_pineHeader=404/NOT_FOUND; HEAD guardian=403; unknown=404/NOT_FOUND malformed=404/NOT_FOUND
+# PROBE[pg] 7b: 200 list n=23 topKeys=eligibleOwners entryKeys=displayName,roles,userId; rolesSeen=classroom_staff,enhanced_verifier,exception_operator,pickup_staff,rcc_operator,school_admin; equals oracle(active Oak staff)=true; contains guardian=false guardian+pickup=true device=false pine=false deactivatedUser=false deactivatedMembership=false userOakRcc=true cover=true emailOrPhoneInBody=false; read wrote nothing=true version 1->1
+# PROBE[pg] 7c: userOakRcc assigned owner 200/ok; roles after=[["rcc_operator","pickup_staff"]]; as owner: approve 403/ROLE_DENIED resolve 403/ROLE_DENIED reassign 403/ROLE_DENIED eligible-owners 403/ROLE_DENIED
+# Subtest: item7 eligible-owners (P2-048f/h server side)
+    # Subtest: gate, scope, shape, no writes, grants nothing
+    ok 1 - gate, scope, shape, no writes, grants nothing
+      ---
+      duration_ms: 57.532258
+      ...
+    1..1
+ok 7 - item7 eligible-owners (P2-048f/h server side)
+  ---
+  duration_ms: 57.716857
+  type: 'suite'
+  ...
+# PROBE[pg] 9: userOakRcc roles=[["rcc_operator","pickup_staff"]] rows=1; cover roles=[["pickup_staff"]] rows=1
+# Subtest: item9 roles/seed
+    # Subtest: userOakRcc and cover
+    ok 1 - userOakRcc and cover
+      ---
+      duration_ms: 4.079597
+      ...
+    1..1
+ok 8 - item9 roles/seed
+  ---
+  duration_ms: 4.344585
+  type: 'suite'
+  ...
+1..8
+# tests 10
+# suites 8
+# pass 9
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3374.173845
+exit=1
