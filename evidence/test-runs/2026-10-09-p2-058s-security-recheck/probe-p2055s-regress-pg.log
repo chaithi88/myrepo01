@@ -1,0 +1,175 @@
+# reviewed=9d518a9536a2a6a44b51a104374074a557c1c2d8 driver=pg(tcp 127.0.0.1:55871) started=2026-10-15T18:16:15-05:00
+PRECONNECT-GUARD host=127.0.0.1 port=55871 db=postgres not5432=true notRideguardCloud=true => OK
+TAP version 13
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-058s","file":"/workspace/scratch-p2058s/probe-p2055s-regress.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55871,"urlHost":"127.0.0.1","urlPort":55871,"url":"postgresql://rgsec:***@127.0.0.1:55871/rg_sec_p2058s_cacdb02747d4431e","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55871,"current_database":"rg_sec_p2058s_cacdb02747d4431e","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql"],"at":"2026-10-15T23:16:16.389Z"}
+# PROBE[pg] 1: reassigner=self(A): A (owner at proposal) approves after reassign => 403/SELF_APPROVAL_FORBIDDEN msg="The approver cannot be a case owner at or after the time the proposal was created"; approval rows=0; version 3->3; audit/outbox/idem/approval counts unchanged=true
+# PROBE[pg] 1: reassigner=self(A): independent RESOLVER resolve => 409/SECONDARY_APPROVAL_REQUIRED state=in_progress
+# PROBE[pg] 1: reassigner=ADMIN: A (owner at proposal) approves after reassign => 403/SELF_APPROVAL_FORBIDDEN msg="The approver cannot be a case owner at or after the time the proposal was created"; approval rows=0; version 3->3; audit/outbox/idem/approval counts unchanged=true
+# PROBE[pg] 1: reassigner=ADMIN: independent RESOLVER resolve => 409/SECONDARY_APPROVAL_REQUIRED state=in_progress
+# PROBE[pg] 1: forged pre-fix-style approval row by past owner A => resolve 409/SECONDARY_APPROVAL_INVALID; secondary-review reviewerStillEligible=[false] authorizesResolution=false
+# Subtest: item1 NEW-1 exact repro
+    # Subtest: owner A at proposal reassigns away, then approves => 403, nothing written; resolve refused
+    ok 1 - owner A at proposal reassigns away, then approves => 403, nothing written; resolve refused
+      ---
+      duration_ms: 119.336578
+      ...
+    1..1
+ok 1 - item1 NEW-1 exact repro
+  ---
+  duration_ms: 474.280294
+  type: 'suite'
+  ...
+# PROBE[pg] EC1: owner-at-proposal reassigns then approves => 403/SELF_APPROVAL_FORBIDDEN
+# PROBE[pg] EC2: REV approves, becomes owner, moves to C => resolve 409/SECONDARY_APPROVAL_INVALID; review reviewerStillEligible(REV)=false; REV re-approve => 403/SELF_APPROVAL_FORBIDDEN; fresh approval by D => 201/ok; resolve => 200/ok
+# PROBE[pg] EC3/EC6: A owned only before proposal => approve 201/ok; resolve 200/ok
+# PROBE[pg] EC4: A on P1 after reassign => 403/SELF_APPROVAL_FORBIDDEN; D on superseded P1 => 409/PROPOSAL_SUPERSEDED; A on new P2 => 201/ok; current owner B on P2 => 403/SELF_APPROVAL_FORBIDDEN
+# PROBE[pg] EC5a: create-time owner A, no assignment audit => 403/SELF_APPROVAL_FORBIDDEN
+# PROBE[pg] EC5b: legacy (state_version NULL) A->B recorded after proposal => A approve 403/SELF_APPROVAL_FORBIDDEN
+# PROBE[pg] EC5b: legacy (state_version NULL) A->B recorded tie proposal => A approve 403/SELF_APPROVAL_FORBIDDEN
+# PROBE[pg] EC5b: legacy (state_version NULL) A->B recorded before proposal => A approve 201/ok
+# PROBE[pg] EC7: past owner A resolves with REV approval => 200/ok (approve 201/ok)
+# Subtest: item2 Backend edge cases 1-7
+    # Subtest: EC1-EC7
+    ok 1 - EC1-EC7
+      ---
+      duration_ms: 320.96923
+      ...
+    1..1
+ok 2 - item2 Backend edge cases 1-7
+  ---
+  duration_ms: 321.18931
+  type: 'suite'
+  ...
+# PROBE[pg] 3a: A left after P1 => A on P1 403/SELF_APPROVAL_FORBIDDEN; new P2 created after A left => A on P2 201/ok
+# Subtest: item3 own edge cases
+    # Subtest: (a) owner leaves before proposal; new proposal after => former owner allowed (policy: at/after proposal only)
+    ok 1 - (a) owner leaves before proposal; new proposal after => former owner allowed (policy: at/after proposal only)
+      ---
+      duration_ms: 35.687921
+      ...
+# PROBE[pg] 3b: P1: A 403/SELF_APPROVAL_FORBIDDEN B 403/SELF_APPROVAL_FORBIDDEN C 201/ok; P2 (B owner at creation): A 201/ok B 403/SELF_APPROVAL_FORBIDDEN; then B->A->B; resolve with only A's P2 approval 409/SECONDARY_APPROVAL_INVALID; C approves P2 201/ok; resolve 200/ok
+    # Subtest: (b) bounce A->B->A->B across proposals
+    ok 2 - (b) bounce A->B->A->B across proposals
+      ---
+      duration_ms: 106.339893
+      ...
+# PROBE[pg] 3c: C approved, became owner, gave up => resolve 409/SECONDARY_APPROVAL_INVALID; stored valid rows=1 (not invalidated; excluded at gate)
+    # Subtest: (c) approval before becoming owner, then gives up ownership => does not count
+    ok 3 - (c) approval before becoming owner, then gives up ownership => does not count
+      ---
+      duration_ms: 31.63545
+      ...
+# PROBE[pg] 3d: approval body spoof keys by past owner A: ownerHistory=422/VALIDATION pastOwners=422/VALIDATION ownerUserId=422/VALIDATION owner=422/VALIDATION previousOwnerUserId=422/VALIDATION; owner route extra previousOwnerUserId => 422/VALIDATION
+# PROBE[pg] 3d: replay: C approve(K) 201/ok rows=1; owner->C 200/ok; owner-assign same-key replay 200/ok owner audits 1->1; approval K replay 201/ok rows=1; after C gives up => resolve 409/SECONDARY_APPROVAL_INVALID; fresh approval by C (new key) 403/SELF_APPROVAL_FORBIDDEN
+# PROBE[pg] 3d: cross-school: Pine case churn MULTI 200/ok/200/ok; MULTI approves Oak case => 201/ok; forged Pine-scoped owner audit naming D on Oak case => D approves 201/ok; Pine exop owner-assign on Oak case => 404/NOT_FOUND
+    # Subtest: (d) owner history source: client fields, idempotency replays, cross-school
+    ok 4 - (d) owner history source: client fields, idempotency replays, cross-school
+      ---
+      duration_ms: 120.222856
+      ...
+# PROBE[pg] 3e: in-tx race C made owner mid-approval: fired=true owner=200/ok approval=403/SELF_APPROVAL_FORBIDDEN rows=0; D made owner mid-approval: owner=200/ok approval=409/STALE_VERSION rows=0
+# PROBE[pg] 3e: control (sequential, no race) stale write: owner->D bumps v2->v3; approval by C with expectedVersion=v2 => 409/STALE_VERSION; second approval by REV with same stale v2 => 409/STALE_VERSION; case version now 3; audit state_versions=exception_resolution_proposal@2,exception_owner_assign@3
+# PROBE[pg] 3e: control (sequential) proposal with stale expectedVersion after owner A->D => 409/STALE_VERSION; audit state_versions=exception_owner_assign@2 ; separation: D (owner at tie) approve n/a, A (prior owner) approve n/a
+# PROBE[pg] 3e: NEW-2 approval TOCTOU: pre-check at v2 passes, owner A->D commits (v2->v3) => 200/ok; approval with expectedVersion=v2 => 409/STALE_VERSION; case version after=3 (approval bump lost); audit state_versions=resolution_proposal@2,owner_assign@3
+# PROBE[pg] 3e: NEW-2 proposal TOCTOU: owner A->D commits mid-proposal => 200/ok; proposal with expectedVersion=v1 => 409/STALE_VERSION; case version after=2; audit state_versions=owner_assign@2; separation on the tie is conservative: A (owner before, assign really preceded proposal) approve n/a, D approve n/a
+# PROBE[pg] 3e: NEW-2 controls with in-tx version re-check: resolve vs owner change => mid 200/ok, resolve 409/STALE_VERSION; owner-assign vs proposal => mid 201/ok, assign 409/STALE_VERSION
+# PROBE[pg] 3e: parallel approve(C)|owner->C x10: 201/ok|409/STALE_VERSIONx1 201/ok|200/okx4 403/SELF_APPROVAL_FORBIDDEN|200/okx5; resolves counting a C approval while C owned=0
+    # Subtest: (e) concurrency: owner change vs approval
+    ok 5 - (e) concurrency: owner change vs approval
+      ---
+      duration_ms: 364.185647
+      ...
+# PROBE[pg] 3f: proposer 403/SELF_APPROVAL_FORBIDDEN creator 403/SELF_APPROVAL_FORBIDDEN owner 403/SELF_APPROVAL_FORBIDDEN breakGlass 422/BREAK_GLASS_FORBIDDEN emergencyOverride 422/BREAK_GLASS_FORBIDDEN evidenceRevision 422/EVIDENCE_REVISION_SERVER_OWNED proposedResolution 422/PROPOSAL_SERVER_OWNED independent 201/ok; approver-as-resolver 403/RESOLVER_IS_APPROVER; resolve+breakGlass 422/VALIDATION; approval 201/ok then new proposal => valid rows 0, resolve 409/SECONDARY_APPROVAL_STALE
+    # Subtest: (f) original separation rules
+    ok 6 - (f) original separation rules
+      ---
+      duration_ms: 71.312381
+      ...
+    1..6
+ok 3 - item3 own edge cases
+  ---
+  duration_ms: 730.037135
+  type: 'suite'
+  ...
+# PROBE[pg] 4a: custody keys: restrictionDetail: hold=422/RESTRICTION_DETAIL_FORBIDDEN retain=422/RESTRICTION_DETAIL_FORBIDDEN stored(idem,audit,outbox,row)=0,0,0,0 echoed=false | custodyNarrative: hold=422/RESTRICTION_DETAIL_FORBIDDEN retain=422/RESTRICTION_DETAIL_FORBIDDEN stored(idem,audit,outbox,row)=0,0,0,0 echoed=false | custodyText: hold=422/RESTRICTION_DETAIL_FORBIDDEN retain=422/RESTRICTION_DETAIL_FORBIDDEN stored(idem,audit,outbox,row)=0,0,0,0 echoed=false | custodyDetail: hold=422/RESTRICTION_DETAIL_FORBIDDEN retain=422/RESTRICTION_DETAIL_FORBIDDEN stored(idem,audit,outbox,row)=0,0,0,0 echoed=false | narrative: hold=422/RESTRICTION_DETAIL_FORBIDDEN retain=422/RESTRICTION_DETAIL_FORBIDDEN stored(idem,audit,outbox,row)=0,0,0,0 echoed=false
+# Subtest: item4 E1 P2-050b
+    # Subtest: custody keys on hold and retain
+    ok 1 - custody keys on hold and retain
+      ---
+      duration_ms: 47.549849
+      ...
+# PROBE[pg] 4b: school_admin: list=200+REASON snap=200+REASON sse=200+REASON
+# PROBE[pg] 4b: userOakRcc: list=200+REASON snap=200+REASON sse=200+REASON
+# PROBE[pg] 4b: pickup_staff: list=200+REASON snap=200+REASON sse=200+REASON
+# PROBE[pg] 4b: classroom_staff_unassigned: list=200-noReason snap=200-noReason sse=200-noReason
+# PROBE[pg] 4b: enhanced_verifier: list=200+REASON snap=200+REASON sse=200+REASON
+# PROBE[pg] 4b: exception_operator: list=200+REASON snap=200+REASON sse=200+REASON
+# PROBE[pg] 4b: guardian_synthetic: list=403/ROLE_DENIED snap=403/ROLE_DENIED sse=403/ROLE_DENIED
+# PROBE[pg] 4b: guardian_seed_Avery: list=403/ROLE_DENIED snap=403/ROLE_DENIED sse=403/ROLE_DENIED
+# PROBE[pg] 4b: device_adapter: list=403/ROLE_DENIED snap=403/ROLE_DENIED sse=403/ROLE_DENIED
+# PROBE[pg] 4b: cover_pickup_only: list=200+REASON snap=200+REASON sse=200+REASON
+# PROBE[pg] 4b: pine_exop_pineHeader: list=404/SESSION_NOT_FOUND snap=404/SESSION_NOT_FOUND sse=404/SESSION_NOT_FOUND
+# PROBE[pg] 4b: pine_exop_oakHeader: list=403/CROSS_SCHOOL_DENIED snap=403/CROSS_SCHOOL_DENIED sse=403/CROSS_SCHOOL_DENIED
+# PROBE[pg] 4b: pine_guardian_pineHeader: list=403/ROLE_DENIED snap=403/ROLE_DENIED sse=403/ROLE_DENIED
+# PROBE[pg] 4b: pre-existing reader of the same reason text (GET /v1/audit-events, entity=dismissal): school_admin=200+REASON userOakRcc=200+REASON exception_operator=200+REASON pickup_staff=403 classroom_staff=403 guardian=403 device_adapter=403
+# PROBE[pg] 4b: guardian Parent Today => 200 containsReason=false containsRestrict=false
+# PROBE[pg] 4b: VERDICT guardian list exposes reason=false; any surface leaks restriction_detail=false
+    # Subtest: who can read reasons on list / snapshot / SSE; restriction_detail; cross-school
+    ok 2 - who can read reasons on list / snapshot / SSE; restriction_detail; cross-school
+      ---
+      duration_ms: 839.52802
+      ...
+# PROBE[pg] 4c: 1,000,000-char hold reason => 200/ok in 55ms; response 1000355B; stored hold_reason=1000000 audit.reason=1000000 idempotency response_body=1000355 outbox row JSON (max for this dismissal)=0
+# PROBE[pg] 4c: GET /v1/dismissals 200 1000372B 14ms; snapshot 200 1000930B 12ms; SSE 600ms window 200 1002180B 612ms snapshotEvents=1 (no state change: re-sent only on etag change)
+# PROBE[pg] 4c: 5 held rows x 1,000,000 chars: snapshot 200 5002512B 53ms; SSE 200 5002729B 341ms (per connected client, per change)
+# PROBE[pg] 4c: 1,048,576-char reason (body > Fastify 1 MiB default) => 413/PAYLOAD_TOO_LARGE; retain with 1,000,000-char safeDisposition => 200/ok
+# PROBE[pg] 4c: server still responsive after large writes: /v1/me 200
+# PROBE[pg] mig: 0015 statements=4 ADD COLUMN IF NOT EXISTS=4 forbidden keywords=[]
+# PROBE[pg] mig: sqljs uses schema.sqlite.sql + sqlite-additive-columns (no migration runner); apply-twice covered on PGlite
+    # Subtest: no length cap: ~1 MB reason; storage, response, SSE
+    ok 3 - no length cap: ~1 MB reason; storage, response, SSE
+      ---
+      duration_ms: 1380.890116
+      ...
+    1..3
+ok 4 - item4 E1 P2-050b
+  ---
+  duration_ms: 2268.548621
+  type: 'suite'
+  ...
+# Subtest: item5 migration 0015
+    # Subtest: static scan and apply twice on populated PGlite
+    ok 1 - static scan and apply twice on populated PGlite
+      ---
+      duration_ms: 1.563363
+      ...
+    1..1
+ok 5 - item5 migration 0015
+  ---
+  duration_ms: 1.719033
+  type: 'suite'
+  ...
+# PROBE[pg] 7: userOakRcc roles=[["rcc_operator","pickup_staff"]]; cover roles=[["pickup_staff"]]
+# PROBE[pg] 7: userOakRcc approve 403/ROLE_DENIED owner-assign 403/ROLE_DENIED
+# Subtest: item7 roles/seed
+    # Subtest: userOakRcc and cover user
+    ok 1 - userOakRcc and cover user
+      ---
+      duration_ms: 14.934629
+      ...
+    1..1
+ok 6 - item7 roles/seed
+  ---
+  duration_ms: 15.074274
+  type: 'suite'
+  ...
+1..6
+# tests 13
+# suites 6
+# pass 13
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 4256.522185
+exit=0
