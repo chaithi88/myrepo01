@@ -4,6 +4,7 @@
  */
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { openCloudDb, type DbClient } from '../src/db/client.js';
 import { seedSyntheticFixture } from '../src/db/seed.js';
 import { IDS } from '../src/db/ids.js';
@@ -103,6 +104,22 @@ describe('P2-015 Enhanced seed post-consume / pre-physical readiness', () => {
   });
 
   it('reserve→commit then handoff → confirm-physical reaches handed_over', async () => {
+    // P2-059c: visit_party required (fail-closed without prior QR validate).
+    await db.run(
+      `INSERT INTO visit_party
+        (id, tenant_id, school_id, visit_id, student_id, guardian_user_id, delegation_id, recorded_at, actor_id)
+       VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?)`,
+      [
+        randomUUID(),
+        IDS.tenant,
+        IDS.schoolOak,
+        IDS.visitOakEnhanced,
+        IDS.studentJordan,
+        IDS.delegationJordanActive,
+        new Date().toISOString(),
+        IDS.userOakVerifier,
+      ],
+    );
     const reserve = await inject(
       'POST',
       `/v1/delegations/${IDS.delegationJordanActive}/reserve-release`,

@@ -206,22 +206,20 @@ for (const driver of ['sqljs', 'pglite'] as const) {
       assert.equal(res.json().code, 'SELF_APPROVAL_FORBIDDEN');
     });
 
-    it('approve, then become owner, then ownership moves away → resolve gate SECONDARY_APPROVAL_INVALID', async () => {
+    it('approve, then become owner, then ownership moves away → resolve gate SECONDARY_APPROVAL_STALE (P2-059c invalidation)', async () => {
       const caseId = await newCase(O1);
       const proposalId = await propose(caseId);
       const ok = await approve(caseId, proposalId, REVIEWER);
       assert.equal(ok.statusCode, 201, ok.body);
       await gate(caseId);
+      // P2-059c: any ownership change invalidates still-valid approvals.
       await assignOwner(caseId, ADMIN, REVIEWER);
-      await expectGate(caseId, 'SECONDARY_APPROVAL_INVALID'); // current-owner rule (pre-existing)
-      await assignOwner(caseId, ADMIN, O2);
-      await expectGate(caseId, 'SECONDARY_APPROVAL_INVALID'); // past ownership after the proposal still counts
-      // The read reports the reviewer as no longer eligible; the approval row itself is untouched.
+      await expectGate(caseId, 'SECONDARY_APPROVAL_STALE');
       const read = await inject('GET', `/v1/exceptions/${caseId}/secondary-review`, RESOLVER);
       assert.equal(read.statusCode, 200, read.body);
       const a = read.json().approvals.find((x: { reviewerUserId: string }) => x.reviewerUserId === REVIEWER);
-      assert.equal(a.valid, true);
-      assert.equal(a.reviewerStillEligible, false);
+      assert.equal(a.valid, false);
+      assert.ok(a.invalidatedAt != null);
       assert.equal(read.json().approvedForCurrentRevision, false);
       // A different independent reviewer can still approve and the gate then passes.
       const other = await approve(caseId, proposalId, O3);

@@ -10,6 +10,7 @@ import { decideRevoke, transitionAuthorization } from '@rideguard/domain';
 import type { ActorContext } from '../auth/actor.js';
 import type { DbClient, DbParam } from '../db/types.js';
 import { ApiError } from '../util/errors.js';
+import { assertRequestTextMaxLength } from '../util/textLimits.js';
 import { sha256 } from '../util/hash.js';
 import { parseStringArray, toInstantMs } from './guardianService.js';
 
@@ -339,6 +340,7 @@ export async function revokeDelegation(
   if (!body.reason?.trim()) {
     throw new ApiError(422, 'VALIDATION', 'reason required');
   }
+  assertRequestTextMaxLength(body.reason, 'reason');
 
   return await db.transaction(async () => {
     const raw = await db.get<DelegationRow>(

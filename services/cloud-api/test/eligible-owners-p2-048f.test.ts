@@ -56,10 +56,10 @@ const STAFF_ROLES = new Set<string>(openapi.components.schemas.StaffRole.enum as
 // Separate synthetic identities for this file (suffix 48f2xx).
 const ADMIN = '33333333-3333-4333-8333-33333348f201'; // school_admin (caller, eligible)
 const OPER = '33333333-3333-4333-8333-33333348f202'; // exception_operator (caller, eligible)
-const RCC_T = '33333333-3333-4333-8333-33333348f203'; // rcc_operator (403 caller, eligible owner)
-const PICKUP = '33333333-3333-4333-8333-33333348f204'; // pickup_staff (403 caller, eligible owner)
-const CLASSROOM = '33333333-3333-4333-8333-33333348f205'; // classroom_staff (403 caller, eligible owner)
-const VERIFIER = '33333333-3333-4333-8333-33333348f206'; // enhanced_verifier (403 caller, eligible owner)
+const RCC_T = '33333333-3333-4333-8333-33333348f203'; // rcc_operator (403 caller; not eligible owner per P2-059a)
+const PICKUP = '33333333-3333-4333-8333-33333348f204'; // pickup_staff (403 caller; not eligible owner per P2-059a)
+const CLASSROOM = '33333333-3333-4333-8333-33333348f205'; // classroom_staff (403 caller; not eligible owner per P2-059a)
+const VERIFIER = '33333333-3333-4333-8333-33333348f206'; // enhanced_verifier (403 caller; not eligible owner per P2-059a)
 const MULTI = '33333333-3333-4333-8333-33333348f207'; // exception_operator + rcc_operator
 const GUARDIAN = '33333333-3333-4333-8333-33333348f208'; // guardian-only membership at Oak (excluded)
 const GUARD_STAFF = '33333333-3333-4333-8333-33333348f209'; // guardian + pickup_staff: listed with [pickup_staff] only
@@ -159,7 +159,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
         const staffRoles = roles.filter((x) => STAFF_ROLES.has(x));
         return {
           userId: String(r.user_id),
-          eligible: r.m_deact == null && r.u_deact == null && staffRoles.length > 0,
+          eligible: r.m_deact == null && r.u_deact == null && staffRoles.some((role) => role === 'school_admin' || role === 'exception_operator'),
           staffRoles,
         };
       });
@@ -183,7 +183,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
       await insertUser(DEACT_USER, ['exception_operator'], { userDeactivated: true });
       await insertUser(PINE_STAFF, ['exception_operator'], { school: IDS.schoolPine });
       await insertUser(PINE_OP, ['exception_operator'], { school: IDS.schoolPine });
-      await insertUser(LATER_DEACT, ['pickup_staff']);
+      await insertUser(LATER_DEACT, ['exception_operator']);
       await insertUser(NO_ROLES, []);
       app = await buildApp(db);
       await app.ready();
@@ -247,20 +247,25 @@ for (const driver of ['sqljs', 'pglite'] as const) {
       }
     });
 
-    it('list is exactly the active staff at this school: excludes inactive membership, other-school, guardian-only, no-role, deactivated app_user', async () => {
+    it('list is exactly the eligible owners (school_admin/exception_operator) at this school: excludes inactive membership, other-school, guardian-only, no-role, deactivated app_user', async () => {
       const id = await newCase();
       const r = await list(id, ADMIN);
       assert.equal(r.statusCode, 200, r.body);
       const owners = r.json().eligibleOwners as { userId: string; displayName: string | null; roles: string[] }[];
       const byId = new Map(owners.map((o) => [o.userId, o]));
       assert.equal(byId.size, owners.length, 'no duplicate users');
-      for (const u of [ADMIN, OPER, RCC_T, PICKUP, CLASSROOM, VERIFIER, MULTI, GUARD_STAFF, LATER_DEACT]) {
+      // P2-059a: only school_admin / exception_operator are listed.
+      for (const u of [ADMIN, OPER]) {
         assert.ok(byId.has(u), `${u} should be listed`);
       }
-      for (const u of [GUARDIAN, INACTIVE_MEM, DEACT_USER, PINE_STAFF, PINE_OP, NO_ROLES]) {
+      for (const u of [RCC_T, PICKUP, CLASSROOM, VERIFIER, GUARD_STAFF]) {
+        assert.equal(byId.has(u), false, `${u} must not be listed under P2-059a`);
+      }
+      for (const u of [GUARDIAN, INACTIVE_MEM, DEACT_USER, PINE_STAFF, PINE_OP, NO_ROLES, PICKUP]) {
         assert.ok(!byId.has(u), `${u} must not be listed`);
       }
-      assert.deepEqual(byId.get(GUARD_STAFF)!.roles, ['pickup_staff'], 'guardian role never returned');
+      assert.ok(byId.has(MULTI), 'MULTI (exception_operator) should be listed');
+      assert.ok(byId.has(LATER_DEACT), 'LATER_DEACT (exception_operator) should be listed before deactivation');
       assert.deepEqual([...byId.get(MULTI)!.roles].sort(), ['exception_operator', 'rcc_operator']);
       assert.equal(byId.get(ADMIN)!.displayName, 'P2-048f school_admin', 'displayName from app_user.display_name');
       // Oracle: same set as an independent read of Oak memberships, roles = staff roles at Oak.
@@ -330,16 +335,24 @@ for (const driver of ['sqljs', 'pglite'] as const) {
 
     it('current owner is listed iff eligible; listing grants nothing (membership roles unchanged)', async () => {
       const id = await newCase();
-      const a = await assign(id, ADMIN, { expectedVersion: await caseVersion(id), ownerUserId: PICKUP, reason: 'Owner for listing.' });
+      // P2-059a: pickup_staff is not eligible; assign OPER (exception_operator) instead.
+      const deniedPickup = await assign(id, ADMIN, {
+        expectedVersion: await caseVersion(id),
+        ownerUserId: PICKUP,
+        reason: 'Pickup not eligible.',
+      });
+      assert.equal(deniedPickup.statusCode, 422, deniedPickup.body);
+      assert.equal(deniedPickup.json().code, 'OWNER_NOT_ELIGIBLE');
+      const a = await assign(id, ADMIN, { expectedVersion: await caseVersion(id), ownerUserId: OPER, reason: 'Owner for listing.' });
       assert.equal(a.statusCode, 200, a.body);
-      const r = await list(id, OPER);
-      assert.ok((r.json().eligibleOwners as { userId: string }[]).some((o) => o.userId === PICKUP));
-      const roles = await db.get<{ roles_json: unknown }>(`SELECT roles_json FROM membership WHERE user_id = ?`, [PICKUP]);
+      const r = await list(id, ADMIN);
+      assert.ok((r.json().eligibleOwners as { userId: string }[]).some((o) => o.userId === OPER));
+      const roles = await db.get<{ roles_json: unknown }>(`SELECT roles_json FROM membership WHERE user_id = ?`, [OPER]);
       const raw = roles?.roles_json;
       const parsed = Array.isArray(raw) ? raw.map(String) : String(raw).replace(/[[\]{}"\s]/g, '').split(',');
-      assert.deepEqual(parsed, ['pickup_staff']);
+      assert.deepEqual(parsed, ['exception_operator']);
       const denied = await list(id, PICKUP);
-      assert.equal(denied.statusCode, 403, 'owning a case grants no access to the list');
+      assert.equal(denied.statusCode, 403, 'pickup_staff cannot list eligible owners');
     });
   });
 }

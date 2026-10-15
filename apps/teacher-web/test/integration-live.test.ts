@@ -350,16 +350,16 @@ describe('teacher-web live Enhanced path (requires cloud-api + P2-004 seed)', ()
           sessionId: standard.sessionId,
           authorizationRevision: 1,
           edgeEpoch: 1,
-          // omit visitId so MODE_NOT_ENHANCED is evaluated (visit is Enhanced-session-scoped)
+          // P2-059a: omit visitId → 422 VISIT_REQUIRED (before MODE_NOT_ENHANCED).
         },
         newIdempotencyKey('enh-denial-reserve'),
       );
     } catch (e) {
       denied = true;
       assert.ok(e instanceof ApiClientError);
-      assert.equal((e as ApiClientError).code, 'MODE_NOT_ENHANCED');
+      assert.equal((e as ApiClientError).code, 'VISIT_REQUIRED');
     }
-    assert.equal(denied, true, 'expected MODE_NOT_ENHANCED when reserving on Standard session');
+    assert.equal(denied, true, 'expected VISIT_REQUIRED when reserving without visitId');
 
     // --- Happy path: validate ≠ consume ---
     const v1 = await validateQrPresentation(

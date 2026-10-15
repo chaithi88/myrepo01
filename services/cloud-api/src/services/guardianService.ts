@@ -7,6 +7,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import type { ActorContext } from '../auth/actor.js';
 import type { DbClient } from '../db/types.js';
 import { ApiError } from '../util/errors.js';
+import { assertRequestTextMaxLength } from '../util/textLimits.js';
 import { sha256 } from '../util/hash.js';
 
 /** Default invitation accept-token TTL (7 days). Override via INVITATION_TTL_MS. */
@@ -544,6 +545,9 @@ export async function decideInvitation(
   body: { expectedVersion: number; reason?: string },
 ): Promise<InvitationDto> {
   await expireOpenInvitations(db, actor.schoolId);
+  if (body.reason != null && body.reason !== '') {
+    assertRequestTextMaxLength(body.reason, 'reason');
+  }
 
   const invite = await db.get<{
     id: string;
