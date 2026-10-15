@@ -114,3 +114,4 @@ RG-016 is **PARTIALLY COMPLETE**, not closed. Full record: `evidence/handoffs/RG
 Deferred (do not block local work): D02 remote, D04 pilot school, D05 hardware, D06/D07 live policy, D08 custody (M3), D09 SMS/SIS, store signing.
 
 Next demo target (wave acceptance): same student/school/session/authorization throughout — Jordan Oakridge Enhanced seed preferred — Parent creates delegation → delegate no-app QR → Teacher validates → backend authorizes release → staff confirms physical handoff → ParentView **and** RCC show same outcome. Mint signed tokens (`npm run mint-token -w @rideguard/cloud-api`). `SIGNAL_ACTUATION_ENABLED=false`.
+- **2026-10-15 CT:** merged P2-059c contracts (tip 9ee8cb4) to main at eb251be (local synthetic, contracts/docs only, 133/133). Open Chandra Qs: guardian arrival recording; delegate arrival without QR; 500 cap on close acknowledgements.
