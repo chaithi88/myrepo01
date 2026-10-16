@@ -1637,5 +1637,80 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
   });
 }
 
+// P2-088c: party-neutral Enhanced reserve/commit (P2-087 D1-D9). Contract only.
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const dir = join(root, 'fixtures', 'responses');
+  const v = (n) => ajv.getSchema(`rideguard-openapi#/components/schemas/${n}`);
+  const run = (name, fn) => { try { const r = fn(); console.log(`PASS P2-088c ${name}${r ? `: ${r}` : ''}`); passed += 1; } catch (err) { console.error(`FAIL P2-088c ${name}: ${err.message}`); failed += 1; } };
+  const flat = (x) => (x ?? '').replace(/\s+/g, ' ');
+  const res = doc.paths['/visits/{visitId}/students/{studentId}/reserve-release'];
+  const com = doc.paths['/release-reservations/{reservationId}/commit-consumption'];
+  run('routes present, POST only, no /v1, operationIds, pickup_staff only', () => {
+    if (!res || !com) throw new Error('missing route');
+    for (const it of [res, com]) if (Object.keys(it).join() !== 'post') throw new Error('POST only');
+    if (doc.paths['/v1/visits/{visitId}/students/{studentId}/reserve-release'] || doc.paths['/v1/release-reservations/{reservationId}/commit-consumption']) throw new Error('no /v1');
+    if (res.post.operationId !== 'reserveVisitRelease' || com.post.operationId !== 'commitReservation') throw new Error('operationId');
+    for (const op of [res.post, com.post]) {
+      if (!flat(op.description).includes('`pickup_staff` only')) throw new Error('role');
+      if (!op.parameters.some((p) => p.$ref === '#/components/parameters/IdempotencyKey')) throw new Error('idempotency');
+    }
+  });
+  run('party from visit_party, never client; D7 partyType only', () => {
+    const d = flat(res.post.description);
+    if (!d.includes('recorded `visit_party` row') || !d.includes('never chosen by the client')) throw new Error('party source');
+    if (!d.includes('Arrival alone never authorizes release')) throw new Error('arrival not authority');
+    const q = doc.components.schemas.ReserveVisitReleaseRequest;
+    if (q.additionalProperties !== false || /guardian|delegation|party/i.test(Object.keys(q.properties).join())) throw new Error('request party field');
+    for (const n of ['ReserveVisitReleaseResponse', 'CommitReservationResponse']) {
+      const sc = doc.components.schemas[n];
+      if (sc.additionalProperties !== false || 'guardianUserId' in sc.properties) throw new Error(`${n} identity`);
+      if (JSON.stringify(sc.properties.partyType.enum) !== '["guardian","delegate"]') throw new Error(`${n} partyType`);
+    }
+    if (!flat(q.properties.authorizationRevision.description).includes('Ignored for a guardian party (stored 0)')) throw new Error('revision');
+  });
+  run('codes: reuse existing; DELEGATION_DATE_MISMATCH after VISIT_MISMATCH; replay true', () => {
+    const r409 = flat(res.post.responses['409'].description), c409 = flat(com.post.responses['409'].description);
+    for (const c of ['VISIT_MISMATCH', 'ALREADY_CONSUMED', 'DELEGATION_DATE_MISMATCH', 'IDEMPOTENCY_KEY_REUSE', 'MODE_NOT_ENHANCED', 'STALE_EPOCH', 'VISIT_DISASSOCIATED']) if (!r409.includes(c)) throw new Error(`reserve 409 ${c}`);
+    for (const c of ['ALREADY_CONSUMED', 'RESERVATION_EXPIRED', 'RESERVATION_VISIT_MISSING', 'VISIT_MISMATCH', 'GRANT_REVOKED', 'VERSION_CONFLICT', 'IDEMPOTENCY_KEY_REUSE']) if (!c409.includes(c)) throw new Error(`commit 409 ${c}`);
+    if (!flat(com.post.responses['404'].description).includes('RESERVATION_UNKNOWN')) throw new Error('404');
+    const d = flat(res.post.description);
+    if (!(d.indexOf('`VISIT_MISMATCH`') < d.indexOf('`DELEGATION_DATE_MISMATCH`'))) throw new Error('order');
+    for (const op of [res.post, com.post]) if (!flat(op.description).includes('`replay: true`')) throw new Error('replay');
+    if (!flat(com.post.description).includes('`AUTHORIZATION_INVALID`')) throw new Error('NF-2 handoff ref');
+  });
+  run('NF-1 on delegation routes, NF-2 at handoff; neutral on refusal auditing', () => {
+    const t = (p) => flat(JSON.stringify(doc.paths[p].post));
+    for (const p of ['/delegations/{delegationId}/reserve-release', '/delegations/{delegationId}/commit-consumption']) if (!t(p).includes('D4/NF-1')) throw new Error(p);
+    if (!flat(doc.paths['/dismissals/{dismissalId}/handoff'].post.description).includes('D3/NF-2')) throw new Error('handoff NF-2');
+    for (const op of [res.post, com.post, doc.paths['/dismissals/{dismissalId}/handoff'].post]) if (/audit/i.test(JSON.stringify(op))) throw new Error('must be neutral on auditing');
+  });
+  run('fixtures', () => {
+    const cases = [
+      ['reserve-visit-release-request.guardian.valid.json', 'ReserveVisitReleaseRequest', true],
+      ['reserve-visit-release-request.delegate-revision.valid.json', 'ReserveVisitReleaseRequest', true],
+      ['reserve-visit-release-request.client-party.invalid.json', 'ReserveVisitReleaseRequest', false],
+      ['reserve-visit-release-request.client-delegation.invalid.json', 'ReserveVisitReleaseRequest', false],
+      ['reserve-visit-release.guardian.response.json', 'ReserveVisitReleaseResponse', true],
+      ['reserve-visit-release.delegate-replay.response.json', 'ReserveVisitReleaseResponse', true],
+      ['reserve-visit-release.guardian-id-echo.invalid.json', 'ReserveVisitReleaseResponse', false],
+      ['reserve-visit-release.bad-party-type.invalid.json', 'ReserveVisitReleaseResponse', false],
+      ['commit-reservation-request.empty.valid.json', 'CommitReservationRequest', true],
+      ['commit-reservation-request.body-field.invalid.json', 'CommitReservationRequest', false],
+      ['commit-reservation.guardian.response.json', 'CommitReservationResponse', true],
+      ['commit-reservation.delegate-replay.response.json', 'CommitReservationResponse', true],
+      ['commit-reservation.guardian-id-echo.invalid.json', 'CommitReservationResponse', false],
+      ['guardian-reserve-commit.reserve.no-eligible-party.error.json', 'ErrorBody', true],
+      ['guardian-reserve-commit.commit.already-consumed.error.json', 'ErrorBody', true],
+      ['guardian-reserve-commit.commit.reservation-unknown.error.json', 'ErrorBody', true],
+      ['guardian-reserve-commit.reserve.delegation-date-mismatch.error.json', 'ErrorBody', true],
+    ];
+    for (const [f, sc, ok] of cases) if (v(sc)(loadJson(join(dir, f))) !== ok) throw new Error(`${f} must be ${ok ? 'accepted' : 'rejected'}`);
+    if (loadJson(join(dir, 'reserve-visit-release.delegate-replay.response.json')).replay !== true) throw new Error('replay fixture');
+    return `${cases.length} fixtures`;
+  });
+}
+
 console.log(`---\npassed=${passed} failed=${failed}`);
 process.exit(failed === 0 ? 0 : 1);
