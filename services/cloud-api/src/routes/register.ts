@@ -1392,7 +1392,13 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       key,
       requestBody: req.body,
     });
-    if (replay) return reply.status(replay.status).send(replay.body);
+    // P2-088 round 4: same-key replay returns the stored body with replay:true (convention, idempotency.ts:43).
+    if (replay) {
+      const b = replay.body && typeof replay.body === 'object' && !Array.isArray(replay.body) && replay.status === 200
+        ? { ...(replay.body as Record<string, unknown>), replay: true }
+        : replay.body;
+      return reply.status(replay.status).send(b);
+    }
 
     const body = await authzProtocol.reserveRelease(
       db,
@@ -1431,7 +1437,13 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       key,
       requestBody: req.body,
     });
-    if (replay) return reply.status(replay.status).send(replay.body);
+    // P2-088 round 4: same-key replay returns the stored body with replay:true (convention, idempotency.ts:43).
+    if (replay) {
+      const b = replay.body && typeof replay.body === 'object' && !Array.isArray(replay.body) && replay.status === 200
+        ? { ...(replay.body as Record<string, unknown>), replay: true }
+        : replay.body;
+      return reply.status(replay.status).send(b);
+    }
 
     const body = await authzProtocol.commitConsumption(
       db,
