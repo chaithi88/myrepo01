@@ -813,7 +813,7 @@ export async function getParentToday(
  * cannot disagree. Imports only isActiveInterval from this module (no cycles). */
 export type GuardianEligibility = 'ineligible' | 'restricted' | 'eligible';
 
-/** Active relationships (same interval predicate as guardianActiveForStudent) at this school. */
+/** Active relationships (isActiveInterval predicate) at this school. */
 export async function activeRelationships(
   db: DbClient,
   schoolId: string,
