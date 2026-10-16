@@ -1,0 +1,189 @@
+# pre-fix on 42c921b (src stashed)
+TAP version 13
+# Subtest: P2-073 session row-count guards (sqljs)
+    # Subtest: close: 0-row UPDATE (competing close won) → 409 STALE_VERSION, no report/audit/outbox/idempotency
+    not ok 1 - close: 0-row UPDATE (competing close won) → 409 STALE_VERSION, no report/audit/outbox/idempotency
+      ---
+      duration_ms: 31.06756
+      location: '/workspace/rideguard-wt-backend-p2073/services/cloud-api/test/session-rowcount-p2-073.test.ts:1:2717'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"session":{"sessionId":"83441dcb-aa17-4c7f-b1a3-dc812ad2d514","schoolId":"22222222-2222-4222-8222-222222222201","schoolDate":"2028-01-01","mode":"STANDARD","status":"closed","version":3,"policyRevision":1,"closureReportId":"fb62fa2e-1830-46f3-ab5f-04681fb037e9"},"closureReport":{"closureReportId":"fb62fa2e-1830-46f3-ab5f-04681fb037e9","sessionId":"83441dcb-aa17-4c7f-b1a3-dc812ad2d514","schoolId":"22222222-2222-4222-8222-222222222201","closedByActorId":"33333333-3333-4333-8333-333333333304","closedAt":"2026-10-16T02:03:46.404Z","sessionVersionClosed":3,"reconciliationReportId":"0f0f0f0f-0000-4000-8000-000000007301","studentDispositionCounts":[],"acknowledgements":[],"immutable":true,"unresolvedCasesRemainOpen":true,"clearsHolds":false,"marksCollected":false},"audit":{"auditId":"04e2ce75-4880-417e-a83c-6611e318a242","actorId":"33333333-3333-4333-8333-333333333304","occurredAt":"2026-10-16T02:03:46.404Z","action":"session_close","entityType":"dismissal_session","entityId":"83441dcb-aa17-4c7f-b1a3-dc812ad2d514","reason":null,"outcome":"success","beforeState":"active","afterState":"closed"}}
+        
+        200 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2073/services/cloud-api/test/session-rowcount-p2-073.test.ts:85:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Promise.all (index 0)
+        async Suite.run (node:internal/test_runner/test:1135:7)
+        async Test.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: reopen: 0-row UPDATE (competing reopen won) → 409 STALE_VERSION, no audit/outbox/idempotency, report untouched
+    not ok 2 - reopen: 0-row UPDATE (competing reopen won) → 409 STALE_VERSION, no audit/outbox/idempotency, report untouched
+      ---
+      duration_ms: 12.25028
+      location: '/workspace/rideguard-wt-backend-p2073/services/cloud-api/test/session-rowcount-p2-073.test.ts:1:3499'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"session":{"sessionId":"a167a11e-79b9-4a60-9956-949d67b14473","schoolId":"22222222-2222-4222-8222-222222222201","schoolDate":"2028-01-02","mode":"STANDARD","status":"reopened","version":4,"policyRevision":1,"closureReportId":"b38e4380-b67c-4529-8443-9d6fefd81c5b"},"closureReportId":"b38e4380-b67c-4529-8443-9d6fefd81c5b","closureReportUnchanged":true,"replaysCommands":false,"restoresConsumedAuthorizations":false,"changesHandoffStatus":false,"audit":{"auditId":"82ffd483-032d-4de4-a16d-cb5e478997c2","actorId":"33333333-3333-4333-8333-333333333304","occurredAt":"2026-10-16T02:03:46.421Z","action":"session_reopen","entityType":"dismissal_session","entityId":"a167a11e-79b9-4a60-9956-949d67b14473","reason":"Synthetic P2-073 reopen.","outcome":"success","beforeState":"closed","afterState":"reopened"}}
+        
+        200 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2073/services/cloud-api/test/session-rowcount-p2-073.test.ts:102:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: start: 0-row UPDATE (competing start won) → 409 STALE_VERSION, no idempotency success
+    not ok 3 - start: 0-row UPDATE (competing start won) → 409 STALE_VERSION, no idempotency success
+      ---
+      duration_ms: 4.955761
+      location: '/workspace/rideguard-wt-backend-p2073/services/cloud-api/test/session-rowcount-p2-073.test.ts:1:4659'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"sessionId":"e08aa3be-832a-4782-acda-b32689cfb9d9","schoolId":"22222222-2222-4222-8222-222222222201","schoolDate":"2028-01-03","mode":"STANDARD","status":"active","version":2,"policyRevision":1}
+        
+        200 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2073/services/cloud-api/test/session-rowcount-p2-073.test.ts:116:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: controls: start → close → reopen succeed once each; one report, unique audit versions
+    ok 4 - controls: start → close → reopen succeed once each; one report, unique audit versions
+      ---
+      duration_ms: 9.594204
+      ...
+    # Subtest: sequential stale close / reopen still 409 from the pre-check (unchanged)
+    ok 5 - sequential stale close / reopen still 409 from the pre-check (unchanged)
+      ---
+      duration_ms: 9.111986
+      ...
+    1..5
+not ok 1 - P2-073 session row-count guards (sqljs)
+  ---
+  duration_ms: 203.588115
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2073/services/cloud-api/test/session-rowcount-p2-073.test.ts:1:545'
+  failureType: 'subtestsFailed'
+  error: '3 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: P2-073 session row-count guards (pglite)
+    # Subtest: close: 0-row UPDATE (competing close won) → 409 STALE_VERSION, no report/audit/outbox/idempotency
+    not ok 1 - close: 0-row UPDATE (competing close won) → 409 STALE_VERSION, no report/audit/outbox/idempotency
+      ---
+      duration_ms: 36.168956
+      location: '/workspace/rideguard-wt-backend-p2073/services/cloud-api/test/session-rowcount-p2-073.test.ts:1:2717'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"session":{"sessionId":"278de59e-8383-463b-aba6-915f5553960e","schoolId":"22222222-2222-4222-8222-222222222201","schoolDate":"2028-01-01T00:00:00.000Z","mode":"STANDARD","status":"closed","version":3,"policyRevision":1,"closureReportId":"2ce80f27-6f1b-4a8b-8c6e-2f5198e3bb71"},"closureReport":{"closureReportId":"2ce80f27-6f1b-4a8b-8c6e-2f5198e3bb71","sessionId":"278de59e-8383-463b-aba6-915f5553960e","schoolId":"22222222-2222-4222-8222-222222222201","closedByActorId":"33333333-3333-4333-8333-333333333304","closedAt":"2026-10-16T02:03:48.440Z","sessionVersionClosed":3,"reconciliationReportId":"0f0f0f0f-0000-4000-8000-000000007301","studentDispositionCounts":[],"acknowledgements":[],"immutable":true,"unresolvedCasesRemainOpen":true,"clearsHolds":false,"marksCollected":false},"audit":{"auditId":"74d36558-62c4-48c3-8626-f7a146b8dc5e","actorId":"33333333-3333-4333-8333-333333333304","occurredAt":"2026-10-16T02:03:48.440Z","action":"session_close","entityType":"dismissal_session","entityId":"278de59e-8383-463b-aba6-915f5553960e","reason":null,"outcome":"success","beforeState":"active","afterState":"closed"}}
+        
+        200 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2073/services/cloud-api/test/session-rowcount-p2-073.test.ts:85:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Promise.all (index 0)
+        async Suite.run (node:internal/test_runner/test:1135:7)
+        async Test.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: reopen: 0-row UPDATE (competing reopen won) → 409 STALE_VERSION, no audit/outbox/idempotency, report untouched
+    not ok 2 - reopen: 0-row UPDATE (competing reopen won) → 409 STALE_VERSION, no audit/outbox/idempotency, report untouched
+      ---
+      duration_ms: 40.44088
+      location: '/workspace/rideguard-wt-backend-p2073/services/cloud-api/test/session-rowcount-p2-073.test.ts:1:3499'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"session":{"sessionId":"d28d8291-f1d8-4d58-b714-89b45c766f29","schoolId":"22222222-2222-4222-8222-222222222201","schoolDate":"2028-01-02T00:00:00.000Z","mode":"STANDARD","status":"reopened","version":4,"policyRevision":1,"closureReportId":"c7bd5296-8b20-4989-9a86-62507186f734"},"closureReportId":"c7bd5296-8b20-4989-9a86-62507186f734","closureReportUnchanged":true,"replaysCommands":false,"restoresConsumedAuthorizations":false,"changesHandoffStatus":false,"audit":{"auditId":"d5fff330-08d9-4513-9e5b-cb764c16fe8d","actorId":"33333333-3333-4333-8333-333333333304","occurredAt":"2026-10-16T02:03:48.481Z","action":"session_reopen","entityType":"dismissal_session","entityId":"d28d8291-f1d8-4d58-b714-89b45c766f29","reason":"Synthetic P2-073 reopen.","outcome":"success","beforeState":"closed","afterState":"reopened"}}
+        
+        200 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2073/services/cloud-api/test/session-rowcount-p2-073.test.ts:102:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: start: 0-row UPDATE (competing start won) → 409 STALE_VERSION, no idempotency success
+    not ok 3 - start: 0-row UPDATE (competing start won) → 409 STALE_VERSION, no idempotency success
+      ---
+      duration_ms: 16.370086
+      location: '/workspace/rideguard-wt-backend-p2073/services/cloud-api/test/session-rowcount-p2-073.test.ts:1:4659'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"sessionId":"eb1c84d0-3efa-4f6e-82f3-fefb0418ea40","schoolId":"22222222-2222-4222-8222-222222222201","schoolDate":"2028-01-03T00:00:00.000Z","mode":"STANDARD","status":"active","version":2,"policyRevision":1}
+        
+        200 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2073/services/cloud-api/test/session-rowcount-p2-073.test.ts:116:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: controls: start → close → reopen succeed once each; one report, unique audit versions
+    ok 4 - controls: start → close → reopen succeed once each; one report, unique audit versions
+      ---
+      duration_ms: 35.628402
+      ...
+    # Subtest: sequential stale close / reopen still 409 from the pre-check (unchanged)
+    ok 5 - sequential stale close / reopen still 409 from the pre-check (unchanged)
+      ---
+      duration_ms: 30.569508
+      ...
+    1..5
+not ok 2 - P2-073 session row-count guards (pglite)
+  ---
+  duration_ms: 2127.092965
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2073/services/cloud-api/test/session-rowcount-p2-073.test.ts:1:545'
+  failureType: 'subtestsFailed'
+  error: '3 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..2
+# tests 10
+# suites 2
+# pass 4
+# fail 6
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2802.26791
