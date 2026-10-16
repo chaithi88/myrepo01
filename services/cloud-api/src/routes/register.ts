@@ -1468,7 +1468,13 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     const route = 'POST /v1/visits/:visitId/students/:studentId/reserve-release';
     const target = `${req.params.visitId}/${req.params.studentId}`;
     const replay = await beginIdempotent(db, { actorId: actor.actorId, route, target, key, requestBody: req.body });
-    if (replay) return reply.status(replay.status).send(replay.body);
+    // P2-088 (Architect Q-F): same-key replay returns the stored body with replay:true.
+    if (replay) {
+      const b = replay.body && typeof replay.body === 'object' && !Array.isArray(replay.body) && replay.status === 200
+        ? { ...(replay.body as Record<string, unknown>), replay: true }
+        : replay.body;
+      return reply.status(replay.status).send(b);
+    }
     const body = await authzProtocol.reserveVisitRelease(
       db,
       actor,
@@ -1492,7 +1498,13 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     const route = 'POST /v1/release-reservations/:reservationId/commit-consumption';
     const target = req.params.reservationId;
     const replay = await beginIdempotent(db, { actorId: actor.actorId, route, target, key, requestBody: req.body });
-    if (replay) return reply.status(replay.status).send(replay.body);
+    // P2-088 (Architect Q-F): same-key replay returns the stored body with replay:true.
+    if (replay) {
+      const b = replay.body && typeof replay.body === 'object' && !Array.isArray(replay.body) && replay.status === 200
+        ? { ...(replay.body as Record<string, unknown>), replay: true }
+        : replay.body;
+      return reply.status(replay.status).send(b);
+    }
     const body = await authzProtocol.commitReservation(db, actor, req.params.reservationId, req.body, key);
     await completeIdempotent(db, { actorId: actor.actorId, route, target, key, requestBody: req.body, status: 200, body });
     return body;

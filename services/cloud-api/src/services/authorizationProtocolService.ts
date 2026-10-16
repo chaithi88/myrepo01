@@ -942,10 +942,10 @@ export async function reserveVisitRelease(
       if (!decision.ok) throwDecision(decision.code, decision.message);
       revision = Number(grant.authorization_revision);
     } else {
-      // Guardian path has no grant revision. OPEN (Architect Q-1): semantics of authorizationRevision
-      // for guardian rows are not defined by the proposal; the value is stored as sent (0 if omitted)
-      // and not validated.
-      revision = requestRevision ?? 0;
+      // P2-088 (Architect Q-B): guardian rows have no grant revision; always store 0 and ignore the
+      // request value. E (confirmed): the date check above runs only for a delegate party, after
+      // VISIT_MISMATCH (party resolution).
+      revision = 0;
     }
     await assertNoCommitForVisitStudent(db, actor.schoolId, sessionId, studentId, visitId);
     return { party, revision };
