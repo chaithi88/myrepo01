@@ -270,4 +270,38 @@ describe(`P2-088q guardian reserve/commit (${DRIVER})`, { concurrency: 1 }, () =
     assert.deepEqual(after.dismissals, b.dismissals, 'dismissal unchanged');
     assert.ok(after.reservations.some((x: any) => x.release_commit_id === cm.releaseCommitId), 'D9a: committed reservation not voided');
   });
+
+  // Q9 concurrent commit race. Source: proposal §7 "Races" (commit serialized by the partial unique index on
+  // committed (session, student, visit); "the loser gets 409 ALREADY_CONSUMED, writes nothing, and a delegate
+  // grant is not consumed"; "Also addresses the low R1-j pg mis-code (losing commit should be ALREADY_CONSUMED,
+  // not VISIT_MISMATCH)") + Security P2-088s NF-4 fix as relayed by Coordinator for Backend tip 79dcd0e.
+  for (const path of ['guardian', 'delegate'] as const) {
+    it(`Q9-${path} concurrent commit race: exactly one 200, loser 409 ALREADY_CONSUMED [§7, NF-4]`, async () => {
+      await open(); let del: string | undefined; const v = await visit();
+      if (path === 'guardian') await arrive(v);
+      else {
+        const q = await delegationWithQr(); del = q.del;
+        const val = await call('POST', '/v1/qr-presentations/validate', IDS.userOakVerifier, { opaqueToken: q.token, visitId: v });
+        assert.equal(val.json().valid, true, val.body);
+      }
+      const resv = async () => {
+        const res = path === 'guardian' ? await reserveV(v) : await delReserve(del!, v);
+        assert.equal(res.statusCode, 200, res.body); return res.json().reservationId as string;
+      };
+      const [a, b] = [await resv(), await resv()];
+      const commit = (rid: string) => path === 'guardian' ? commitR(rid)
+        : call('POST', `/v1/delegations/${del}/commit-consumption`, PICKUP, { reservationId: rid });
+      const res = await Promise.all([commit(a), commit(b)]);
+      for (const [n, x] of res.entries()) await rec(`Q9-${path} commit ${n}`, x);
+      const codes = res.map((x) => x.statusCode).sort();
+      assert.deepEqual(codes, [200, 409], res.map((x) => x.body).join(' | '));
+      assert.equal(res.find((x) => x.statusCode === 409)!.json().code, 'ALREADY_CONSUMED');
+      const winner = res.find((x) => x.statusCode === 200)!.json();
+      assert.equal(Number((await c!.db.get<{ c: number }>('SELECT COUNT(*) AS c FROM release_reservation WHERE visit_id = ? AND release_commit_id IS NOT NULL', [v]))?.c), 1);
+      if (del) {
+        const d = await c!.db.get<{ state: string; x: string }>('SELECT state, consumption_release_commit_id AS x FROM delegation WHERE id = ?', [del]);
+        assert.equal(d?.state, 'consumed'); assert.equal(d?.x, winner.releaseCommitId, 'grant consumed exactly once, by the winner');
+      }
+    });
+  }
 });
