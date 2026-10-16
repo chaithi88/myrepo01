@@ -1,0 +1,191 @@
+# reviewed=ff6dec7061aff80ea50b868fdef00fdf5c01ff9b driver=sqljs 2026-10-15T21:55:01-05:00
+TAP version 13
+# PROBE[sqljs] driver=sqljs store=SqliteDb
+# PROBE[sqljs] 1a: fired=true handoff(mid)=200/ok hold(outer)=409/STALE_VERSION bodyKeys=code,message,requestId bodyDisposition=undefined; row={"state":"release_authorized","version":2,"visit_id":"e4687574-0f19-48ab-a10e-88e31df039c3","release_commit_id":"f31b67a1-e381-4860-b67c-d9e628c70d67","hold_disposition":null,"hold_reason":null,"held_responsible_staff_id":null,"retain_safe_disposition":null,"retain_responsible_staff_id":null}; audit=; globals after handoff == after hold: true ({"audit_event":1,"outbox_event":0,"idempotency_record":3,"signal_command":0,"student_dismissal":2,"vehicle_visit":2,"batch":0}); idem(hold key)=0
+# PROBE[sqljs] 1a: same key retry with expectedVersion=2 => 200/ok disposition=held (key not burned by the 409)
+# Subtest: item1 D-1 hold/retain
+    # Subtest: 1a handoff commits between hold pre-check and write: hold 409, full rollback
+    ok 1 - 1a handoff commits between hold pre-check and write: hold 409, full rollback
+      ---
+      duration_ms: 43.309667
+      ...
+# PROBE[sqljs] 1b: fired=true hold(mid)=200/ok handoff(outer)=409/INVALID_TRANSITION row={"state":"held","version":2,"visit_id":null,"release_commit_id":null,"hold_disposition":"held","hold_reason":"MID-HOLD","held_responsible_staff_id":null,"retain_safe_disposition":null,"retain_responsible_staff_id":null} nothingElseWritten=true visit=queued@1 idem=0
+    # Subtest: 1b hold commits between handoff pre-check and write: handoff 409, no release commit
+    ok 2 - 1b hold commits between handoff pre-check and write: handoff 409, no release commit
+      ---
+      duration_ms: 10.643542
+      ...
+# PROBE[sqljs] 1c: hold vs hold: mid 200/ok outer 409/INVALID_TRANSITION; row state=held v=2 disp=held reason=MID-WIN safe=null; audits=hold_dismissal@2; loser wrote nothing=true; winner response disp/reason == row: true
+# PROBE[sqljs] 1c: retain vs retain: mid 200/ok outer 409/INVALID_TRANSITION; row state=dismissed_other_method v=2 disp=retained reason=MID-WIN safe=office; audits=retain_dismissal@2; loser wrote nothing=true; winner response disp/reason == row: true
+# PROBE[sqljs] 1c: hold(outer) vs retain(mid): mid 200/ok outer 409/INVALID_TRANSITION; row state=dismissed_other_method v=2 disp=retained reason=MID-WIN safe=office; audits=retain_dismissal@2; loser wrote nothing=true; winner response disp/reason == row: true
+# PROBE[sqljs] 1c: retain(outer) vs hold(mid): mid 200/ok outer 409/STALE_VERSION; row state=held v=2 disp=held reason=MID-WIN safe=null; audits=hold_dismissal@2; loser wrote nothing=true; winner response disp/reason == row: true
+    # Subtest: 1c pairwise in-window races: one winner, loser 409, unique audit versions, winner detail kept
+    ok 3 - 1c pairwise in-window races: one winner, loser 409, unique audit versions, winner detail kept
+      ---
+      duration_ms: 37.673734
+      ...
+# PROBE[sqljs] 1d: 2 holds + 2 retains: 200/ok|409/VERSION_CONFLICT|409/VERSION_CONFLICT|409/VERSION_CONFLICT x12; violations=0
+# PROBE[sqljs] 1d: hold|hold: 200/ok|409/VERSION_CONFLICT x12; violations=0
+# PROBE[sqljs] 1d: retain|retain: 200/ok|409/VERSION_CONFLICT x12; violations=0
+# PROBE[sqljs] 1d: hold|retain: 200/ok|409/VERSION_CONFLICT x12; violations=0
+# PROBE[sqljs] 1d: handoff|hold: 200/ok|409/VERSION_CONFLICT x12; violations=0
+    # Subtest: 1d parallel rounds (x12 each): exactly one winner, loser(s) 409, audit versions unique
+    ok 4 - 1d parallel rounds (x12 each): exactly one winner, loser(s) 409, audit versions unique
+      ---
+      duration_ms: 335.992197
+      ...
+# PROBE[sqljs] 1e: hold 200/ok == list true; retain-from-held 200/ok == list true disp=retained safe=office; reasonless hold response reason=null stored=null staff=null
+    # Subtest: 1e response comes from the written row (no forced disposition)
+    ok 5 - 1e response comes from the written row (no forced disposition)
+      ---
+      duration_ms: 10.495888
+      ...
+    1..5
+ok 1 - item1 D-1 hold/retain
+  ---
+  duration_ms: 602.355121
+  type: 'suite'
+  ...
+# PROBE[sqljs] 2: handoff: control 200/ok | committed-bump fired=true 409/STALE_VERSION row {"state":"ready_for_pickup","version":1,"visit_id":null,"release_commit_id":null,"hold_disposition":null,"hold_reason":null,"held_responsible_staff_id":null,"retain_safe_disposition":null,"retain_responsible_staff_id":null}->{"state":"ready_for_pickup","version":2,"visit_id":null,"release_commit_id":null,"hold_disposition":null,"hold_reason":null,"held_responsible_staff_id":null,"retain_safe_disposition":null,"retain_responsible_staff_id":null} other queued@1->queued@1 globals unchanged=true idem=0 ok=true | in-tx bump fired=true casChanges=0 409/STALE_VERSION row unchanged=true other unchanged=true (queued@1) globals unchanged=true idem=0 ok=true
+# PROBE[sqljs] 2: acknowledge-staging: control 200/ok | committed-bump fired=true 409/STALE_VERSION row {"state":"staging_requested","version":1,"visit_id":null,"release_commit_id":null,"hold_disposition":null,"hold_reason":null,"held_responsible_staff_id":null,"retain_safe_disposition":null,"retain_responsible_staff_id":null}->{"state":"staging_requested","version":2,"visit_id":null,"release_commit_id":null,"hold_disposition":null,"hold_reason":null,"held_responsible_staff_id":null,"retain_safe_disposition":null,"retain_responsible_staff_id":null} other -->- globals unchanged=true idem=0 ok=true | in-tx bump fired=true casChanges=0 409/STALE_VERSION row unchanged=true other unchanged=true (-) globals unchanged=true idem=0 ok=true
+# PROBE[sqljs] 2: ready: control 200/ok | committed-bump fired=true 409/STALE_VERSION row {"state":"staging_acknowledged","version":1,"visit_id":null,"release_commit_id":null,"hold_disposition":null,"hold_reason":null,"held_responsible_staff_id":null,"retain_safe_disposition":null,"retain_responsible_staff_id":null}->{"state":"staging_acknowledged","version":2,"visit_id":null,"release_commit_id":null,"hold_disposition":null,"hold_reason":null,"held_responsible_staff_id":null,"retain_safe_disposition":null,"retain_responsible_staff_id":null} other -->- globals unchanged=true idem=0 ok=true | in-tx bump fired=true casChanges=0 409/STALE_VERSION row unchanged=true other unchanged=true (-) globals unchanged=true idem=0 ok=true
+# PROBE[sqljs] 2: confirm-physical-handoff: control 200/ok | committed-bump fired=true 409/STALE_VERSION row {"state":"release_authorized","version":1,"visit_id":"33561ca4-eadb-4eef-b54d-041f620b2398","release_commit_id":"7d9e444a-832d-40b9-a310-f814469d5827","hold_disposition":null,"hold_reason":null,"held_responsible_staff_id":null,"retain_safe_disposition":null,"retain_responsible_staff_id":null}->{"state":"release_authorized","version":2,"visit_id":"33561ca4-eadb-4eef-b54d-041f620b2398","release_commit_id":"7d9e444a-832d-40b9-a310-f814469d5827","hold_disposition":null,"hold_reason":null,"held_responsible_staff_id":null,"retain_safe_disposition":null,"retain_responsible_staff_id":null} other -->- globals unchanged=true idem=0 ok=true | in-tx bump fired=true casChanges=0 409/STALE_VERSION row unchanged=true other unchanged=true (-) globals unchanged=true idem=0 ok=true
+# PROBE[sqljs] 2: batch lock: control 200/ok | committed-bump fired=true 409/STALE_VERSION row forming@1->forming@2 other -->- globals unchanged=true idem=0 ok=true | in-tx bump fired=true casChanges=0 409/STALE_VERSION row unchanged=true other unchanged=true (-) globals unchanged=true idem=0 ok=true
+# PROBE[sqljs] 2: batch stage: control 200/ok | committed-bump fired=true 409/STALE_VERSION row locked@2->locked@3 other {"state":"expected","version":1,"visit_id":"14bca9af-ad57-4359-9144-40ad545ecc36","release_commit_id":null,"hold_disposition":null,"hold_reason":null,"held_responsible_staff_id":null,"retain_safe_disposition":null,"retain_responsible_staff_id":null}->{"state":"expected","version":1,"visit_id":"14bca9af-ad57-4359-9144-40ad545ecc36","release_commit_id":null,"hold_disposition":null,"hold_reason":null,"held_responsible_staff_id":null,"retain_safe_disposition":null,"retain_responsible_staff_id":null} globals unchanged=true idem=0 ok=true | in-tx bump fired=true casChanges=0 409/STALE_VERSION row unchanged=true other unchanged=true ({"state":"expected","version":1,"visit_id":"0e2b0c41-d93b-4c78-8e63-f9088299d0c3","release_commit_id":null,"hold_disposition":null,"hold_reason":null,"held_responsible_staff_id":null,"retain_safe_disposition":null,"retain_responsible_staff_id":null}) globals unchanged=true idem=0 ok=true
+# PROBE[sqljs] 2: batch stage (per-student CAS): control 200/ok | committed-bump fired=true 200/ok row {"state":"expected","version":1,"visit_id":"788a12f4-ee4b-4aa0-b791-87dd3b2acfe2","release_commit_id":null,"hold_disposition":null,"hold_reason":null,"held_responsible_staff_id":null,"retain_safe_disposition":null,"retain_responsible_staff_id":null}->{"state":"staging_requested","version":3,"visit_id":"788a12f4-ee4b-4aa0-b791-87dd3b2acfe2","release_commit_id":null,"hold_disposition":null,"hold_reason":null,"held_responsible_staff_id":null,"retain_safe_disposition":null,"retain_responsible_staff_id":null} other locked@2->staging@3 globals unchanged=false idem=1 ok=true | in-tx bump fired=true casChanges=0 409/STALE_VERSION row unchanged=true other unchanged=true (locked@2) globals unchanged=true idem=0 ok=true
+# PROBE[sqljs] 2: batch authorize-exit: control 200/ok | committed-bump fired=true 409/STALE_VERSION row staging@3->staging@4 other assigned_to_batch@1->assigned_to_batch@1 globals unchanged=true idem=0 ok=true | in-tx bump fired=true casChanges=0 409/STALE_VERSION row unchanged=true other unchanged=true (assigned_to_batch@1) globals unchanged=true idem=0 ok=true
+# PROBE[sqljs] 2: batch hold: control 200/ok | committed-bump fired=true 409/STALE_VERSION row locked@2->locked@3 other -->- globals unchanged=true idem=0 ok=true | in-tx bump fired=true casChanges=0 409/STALE_VERSION row unchanged=true other unchanged=true (-) globals unchanged=true idem=0 ok=true
+# PROBE[sqljs] 2: signal_command rows total=1 (controls only: 1 expected from the authorize-exit control)
+# Subtest: item2 D-1 other transitions
+    # Subtest: control, committed-bump race and in-transaction bump per transition
+    ok 1 - control, committed-bump race and in-transaction bump per transition
+      ---
+      duration_ms: 125.656927
+      ...
+# PROBE[sqljs] 2b: exit|exit|batch-hold x12: 200/ok|409/VERSION_CONFLICT|409/VERSION_CONFLICT x12; violations=0
+    # Subtest: 2b parallel competing batch ops: exactly one winner, no duplicate signal command
+    ok 2 - 2b parallel competing batch ops: exactly one winner, no duplicate signal command
+      ---
+      duration_ms: 70.17225
+      ...
+    1..2
+ok 2 - item2 D-1 other transitions
+  ---
+  duration_ms: 196.177523
+  type: 'suite'
+  ...
+# PROBE[sqljs] 3: guardian: 403/ROLE_DENIED
+# PROBE[sqljs] 3: device_adapter: 403/ROLE_DENIED
+# PROBE[sqljs] 3: guardian+device: 403/ROLE_DENIED
+# PROBE[sqljs] 3: no roles: 403/ROLE_DENIED
+# PROBE[sqljs] 3: unknown role: 403/ROLE_DENIED
+# PROBE[sqljs] 3: case variant PICKUP_STAFF: 403/ROLE_DENIED
+# PROBE[sqljs] 3: school_admin: ok rows=1 reasonVisible=true
+# PROBE[sqljs] 3: rcc_operator: ok rows=1 reasonVisible=true
+# PROBE[sqljs] 3: pickup_staff: ok rows=1 reasonVisible=true
+# PROBE[sqljs] 3: exception_operator: ok rows=1 reasonVisible=true
+# PROBE[sqljs] 3: enhanced_verifier: ok rows=1 reasonVisible=true
+# PROBE[sqljs] 3: classroom_staff assigned: ok rows=1 reasonVisible=true
+# PROBE[sqljs] 3: classroom_staff unassigned: ok rows=0 reasonVisible=false
+# PROBE[sqljs] 3: guardian+pickup_staff: ok rows=1 reasonVisible=true
+# PROBE[sqljs] 3: pine school_admin on Oak session: 404/SESSION_NOT_FOUND
+# PROBE[sqljs] 3: route guardian=403/ROLE_DENIED device=403/ROLE_DENIED
+# Subtest: item3 D-2 listDismissals service gate
+    # Subtest: direct service call
+    ok 1 - direct service call
+      ---
+      duration_ms: 8.489274
+      ...
+    1..1
+ok 3 - item3 D-2 listDismissals service gate
+  ---
+  duration_ms: 8.685172
+  type: 'suite'
+  ...
+# PROBE[sqljs] 4a: app_user deactivated, membership.deactivated_at=null: hold 422/RESPONSIBLE_STAFF_INVALID retain 422/RESPONSIBLE_STAFF_INVALID globals unchanged=true rows unchanged=true idem=0
+# PROBE[sqljs] 4b: after reactivation, same keys: hold 200/ok staff=true retain 200/ok staff=true
+# PROBE[sqljs] 4c: membership deactivated (app_user active): hold 422/RESPONSIBLE_STAFF_INVALID
+# PROBE[sqljs] 4d: hold: app_user deactivated inside the window: fired=true 422/RESPONSIBLE_STAFF_INVALID nothing written=true
+# PROBE[sqljs] 4d: retain: app_user deactivated inside the window: fired=true 422/RESPONSIBLE_STAFF_INVALID nothing written=true
+# Subtest: item4 D-3 deactivated responsible staff
+    # Subtest: deactivated app_user, active membership: 422, nothing written; reactivation; in-tx deactivation
+    ok 1 - deactivated app_user, active membership: 422, nothing written; reactivation; in-tx deactivation
+      ---
+      duration_ms: 15.02459
+      ...
+    1..1
+ok 4 - item4 D-3 deactivated responsible staff
+  ---
+  duration_ms: 15.181632
+  type: 'suite'
+  ...
+# PROBE[sqljs] 5: not-a-uuid: hold 422/RESPONSIBLE_STAFF_INVALID retain 422/RESPONSIBLE_STAFF_INVALID nothingWritten=true
+# PROBE[sqljs] 5: empty: hold 422/VALIDATION retain 400/RESPONSIBLE_STAFF_REQUIRED nothingWritten=true
+# PROBE[sqljs] 5: space: hold 422/VALIDATION retain 400/RESPONSIBLE_STAFF_REQUIRED nothingWritten=true
+# PROBE[sqljs] 5: sqli: hold 422/RESPONSIBLE_STAFF_INVALID retain 422/RESPONSIBLE_STAFF_INVALID nothingWritten=true
+# PROBE[sqljs] 5: braces: hold 422/RESPONSIBLE_STAFF_INVALID retain 422/RESPONSIBLE_STAFF_INVALID nothingWritten=true
+# PROBE[sqljs] 5: trailingSpace: hold 200/ok retain 422/RESPONSIBLE_STAFF_INVALID nothingWritten=false storedStaff=33333333-3333-4333-8333-333333580006
+# PROBE[sqljs] 5: nonHex36: hold 422/RESPONSIBLE_STAFF_INVALID retain 422/RESPONSIBLE_STAFF_INVALID nothingWritten=true
+# PROBE[sqljs] 5: noHyphens: hold 422/RESPONSIBLE_STAFF_INVALID retain 422/RESPONSIBLE_STAFF_INVALID nothingWritten=true
+# PROBE[sqljs] 5: long: hold 422/RESPONSIBLE_STAFF_INVALID retain 422/RESPONSIBLE_STAFF_INVALID nothingWritten=true
+# PROBE[sqljs] 5: unicode: hold 422/RESPONSIBLE_STAFF_INVALID retain 422/RESPONSIBLE_STAFF_INVALID nothingWritten=true
+# PROBE[sqljs] 5: number: hold 422/RESPONSIBLE_STAFF_INVALID retain 422/RESPONSIBLE_STAFF_INVALID nothingWritten=true
+# PROBE[sqljs] 5: object: hold 422/RESPONSIBLE_STAFF_INVALID retain 422/RESPONSIBLE_STAFF_INVALID nothingWritten=true
+# PROBE[sqljs] 5: upperCaseOfValidStaff: hold 200/ok retain 200/ok nothingWritten=false storedStaff=33333333-3333-4333-8333-333333580006
+# PROBE[sqljs] 6: [{"u":"3301","roles":["rcc_operator","pickup_staff"],"deact":null},{"u":"33a6","roles":["pickup_staff"],"deact":null}]
+# Subtest: item5 D-4 non-uuid staff id
+    # Subtest: 422 on every value, nothing written
+    not ok 1 - 422 on every value, nothing written
+      ---
+      duration_ms: 40.73183
+      location: '/workspace/rideguard-wt-security-p2079s/evidence/test-runs/2026-10-15-p2-079s-security-review/probe-p2058s-d1-regress.test.mts:1:27469'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly equal:
+        
+        1 !== 0
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 0
+      actual: 1
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-security-p2079s/evidence/test-runs/2026-10-15-p2-079s-security-review/probe-p2058s-d1-regress.test.mts:294:12)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Promise.all (index 0)
+        async Suite.run (node:internal/test_runner/test:1135:7)
+        async Test.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    1..1
+not ok 5 - item5 D-4 non-uuid staff id
+  ---
+  duration_ms: 41.478364
+  type: 'suite'
+  location: '/workspace/rideguard-wt-security-p2079s/evidence/test-runs/2026-10-15-p2-079s-security-review/probe-p2058s-d1-regress.test.mts:1:27409'
+  failureType: 'subtestsFailed'
+  error: '1 subtest failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: item6 roles/seed
+    # Subtest: userOakRcc and cover
+    ok 1 - userOakRcc and cover
+      ---
+      duration_ms: 0.73972
+      ...
+    1..1
+ok 6 - item6 roles/seed
+  ---
+  duration_ms: 0.848705
+  type: 'suite'
+  ...
+1..6
+# tests 11
+# suites 6
+# pass 10
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1306.241702
