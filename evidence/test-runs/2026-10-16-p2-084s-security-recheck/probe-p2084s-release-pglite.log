@@ -1,0 +1,111 @@
+# reviewed=d4f4b38847324e5f6254566415a5c9ba89d7f86a driver=pglite
+TAP version 13
+# PROBE[pglite] S1 arrival -> 200/ok
+# PROBE[pglite] S1 STANDARD restricted-guardian handoff -> 200/ok body={"dismissalId":"a9bb4229-82e1-4ca8-96b3-b18f3aca1d76","sessionId":"dfeeaaae-0578-4de9-9c3d-4199aa6378a6","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444404","visitId":"fa6
+# PROBE[pglite] S1 STANDARD restricted-guardian confirm-physical-handoff -> 200/ok state=handed_over
+# PROBE[pglite] S1 RESULT server_refused=false
+# Subtest: P2-084s release-path items (pglite)
+    # Subtest: S1 STANDARD: guardian arrived then restricted -> handoff not refused by server (staff-only stop)
+    ok 1 - S1 STANDARD: guardian arrived then restricted -> handoff not refused by server (staff-only stop)
+      ---
+      duration_ms: 76.539492
+      ...
+# PROBE[pglite] S2 STANDARD restricted-creator delegate handoff -> 200/ok body={"dismissalId":"22fc5281-7f87-43fb-bb1b-f1f49dc65eb0","sessionId":"7dd9c0c4-7721-4068-b8b5-c0d759aa58af","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444404","visitId":"ed7
+# PROBE[pglite] S2 STANDARD restricted-creator delegate confirm-physical-handoff -> 200/ok state=handed_over
+# PROBE[pglite] S2 RESULT server_refused=false delegationAfter={"state":"active","consumption_release_commit_id":null}
+    # Subtest: S2 STANDARD: delegate of restricted creator (visit_party via QR) -> handoff not refused by server
+    ok 2 - S2 STANDARD: delegate of restricted creator (visit_party via QR) -> handoff not refused by server
+      ---
+      duration_ms: 45.387898
+      ...
+# PROBE[pglite] S3 STANDARD unassociated-visit handoff -> 200/ok body={"dismissalId":"9d5acc00-2dda-4c5b-bc9c-17dd4dbcb0e5","sessionId":"ba1dd5da-79a9-4434-8999-4f9ed1ec5838","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444404","visitId":"660
+# PROBE[pglite] S3 STANDARD unassociated-visit confirm-physical-handoff -> 200/ok state=handed_over
+# PROBE[pglite] S3 RESULT server_refused=false
+    # Subtest: S3 STANDARD association: dismissal.visit_id NULL, handoff to a visit that does not carry the student
+    ok 3 - S3 STANDARD association: dismissal.visit_id NULL, handoff to a visit that does not carry the student
+      ---
+      duration_ms: 23.149506
+      ...
+# PROBE[pglite] S4 STANDARD other-session visit handoff -> 200/ok body={"dismissalId":"bd9574ac-ffb1-45cc-99a5-f0d755d7af56","sessionId":"31a808a2-3291-4699-a40f-c111cec80352","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444404","visitId":"ad3
+# PROBE[pglite] S4 STANDARD other-session visit confirm-physical-handoff -> 200/ok state=handed_over
+# PROBE[pglite] S4 RESULT server_refused=false
+    # Subtest: S4 STANDARD association: handoff to a visit in ANOTHER session
+    ok 4 - S4 STANDARD association: handoff to a visit in ANOTHER session
+      ---
+      duration_ms: 29.066952
+      ...
+# PROBE[pglite] E1 before verification -> 403/DRIVER_VERIFICATION_REQUIRED
+# PROBE[pglite] E1 verification(arbitrary person) -> 201/ok
+# PROBE[pglite] E1 ENHANCED no-reserve handoff -> 200/ok body={"dismissalId":"5dbb3d00-b28e-4ee8-aa81-a74371df2878","sessionId":"c2679a94-2ed1-439b-8821-7e09611dc8f0","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444404","visitId":"0e9
+# PROBE[pglite] E1 ENHANCED no-reserve confirm-physical-handoff -> 200/ok state=handed_over
+# PROBE[pglite] E1 RESULT bypass=true reservationsBefore=0 after=0
+    # Subtest: E1 ENHANCED: no reservation, no commit; verifier records arbitrary-person verification; handoff
+    ok 5 - E1 ENHANCED: no reservation, no commit; verifier records arbitrary-person verification; handoff
+      ---
+      duration_ms: 38.119088
+      ...
+# PROBE[pglite] E2 arrival -> 200/ok
+# PROBE[pglite] E2 ENHANCED restricted-guardian no-reserve handoff -> 200/ok body={"dismissalId":"1ee3ac0c-7402-4ec6-9451-1aeab8adac17","sessionId":"bd56f018-5308-422c-88fe-0f40828a14a4","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444404","visitId":"494
+# PROBE[pglite] E2 ENHANCED restricted-guardian no-reserve confirm-physical-handoff -> 200/ok state=handed_over
+# PROBE[pglite] E2 RESULT bypass=true
+    # Subtest: E2 ENHANCED: restricted guardian (F-1 case) with no reserve: arrive, restrict, verify, handoff
+    ok 6 - E2 ENHANCED: restricted guardian (F-1 case) with no reserve: arrive, restrict, verify, handoff
+      ---
+      duration_ms: 45.324174
+      ...
+# PROBE[pglite] E3 reserve -> 409/VISIT_MISMATCH
+# PROBE[pglite] E3 ENHANCED restricted-creator no-reserve handoff -> 200/ok body={"dismissalId":"0c9d69d5-0277-4f6a-b821-a4d9a27514e1","sessionId":"fdfb2c5f-007e-4be3-b9cb-bda15c68476a","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444404","visitId":"007
+# PROBE[pglite] E3 ENHANCED restricted-creator no-reserve confirm-physical-handoff -> 200/ok state=handed_over
+# PROBE[pglite] E3 RESULT bypass=true delegationAfter={"state":"active","consumption_release_commit_id":null}
+    # Subtest: E3 ENHANCED: restricted-creator delegate (N-1 case): reserve refused, but handoff without reserve
+    ok 7 - E3 ENHANCED: restricted-creator delegate (N-1 case): reserve refused, but handoff without reserve
+      ---
+      duration_ms: 53.742873
+      ...
+# PROBE[pglite] E4 other-visit verificationId -> 403/DRIVER_VERIFICATION_REQUIRED
+    # Subtest: E4 ENHANCED: verificationId from another visit -> refused
+    ok 8 - E4 ENHANCED: verificationId from another visit -> refused
+      ---
+      duration_ms: 26.686667
+      ...
+# PROBE[pglite] E5 ENHANCED unassociated visit (verification present) handoff -> 200/ok body={"dismissalId":"1f45c0b1-3714-4687-9041-1afdc190ba00","sessionId":"057878a2-80ac-48bb-9190-1a1b2c6e95c8","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444404","visitId":"750
+# PROBE[pglite] E5 ENHANCED unassociated visit (verification present) confirm-physical-handoff -> 200/ok state=handed_over
+# PROBE[pglite] E5 RESULT bypass=true
+# PROBE[pglite] E6 pine session present=false
+    # Subtest: E5 ENHANCED: reservation on another visit / released reservation is never read; unassociated + other-session visit
+    ok 9 - E5 ENHANCED: reservation on another visit / released reservation is never read; unassociated + other-session visit
+      ---
+      duration_ms: 45.91329
+      ...
+# PROBE[pglite] E6 foreign/unknown visit -> 404/VISIT_NOT_FOUND changed=[]
+    # Subtest: E6 cross-school visit id -> refused, no write
+# PROBE[pglite] D1 claim before restrict -> 200/ok {"outcome":"eligible","keys":["claimTokenFingerprint","outcome","schoolName","schoolDate","windowLabel","windowStart","windowEnd","instructions","childLabel","accessApproved","presentation","source","apiGaps","generatedAt"]}
+# PROBE[pglite] D1 claim after restrict  -> 200/ok {"outcome":"eligible","keys":["claimTokenFingerprint","outcome","schoolName","schoolDate","windowLabel","windowStart","windowEnd","instructions","childLabel","accessApproved","presentation","source","apiGaps","generatedAt"]} leak=false
+    ok 10 - E6 cross-school visit id -> refused, no write
+      ---
+      duration_ms: 31.117308
+      ...
+# PROBE[pglite] D1 staff QR validate (restricted creator) -> 200/ok valid=true reason=null leak=false
+# PROBE[pglite] D1 STANDARD handoff after valid QR handoff -> 200/ok body={"dismissalId":"1eb6bf05-66f1-4ec2-92aa-cea70f675bce","sessionId":"7036b56f-2cde-476b-b69b-40c1711968f3","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444404","visitId":"454
+# PROBE[pglite] D1 STANDARD handoff after valid QR confirm-physical-handoff -> 200/ok state=handed_over
+# PROBE[pglite] D1 RESULT claimShowsEligible=true qrValid=true standardReleased=true
+    # Subtest: D1 delegate pass for restricted creator: GET /v1/claims shows outcome; staff QR validate result; Standard handoff after
+    ok 11 - D1 delegate pass for restricted creator: GET /v1/claims shows outcome; staff QR validate result; Standard handoff after
+      ---
+      duration_ms: 42.882962
+      ...
+    1..11
+ok 1 - P2-084s release-path items (pglite)
+  ---
+  duration_ms: 3024.818441
+  type: 'suite'
+  ...
+1..1
+# tests 11
+# suites 1
+# pass 11
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3481.574034
