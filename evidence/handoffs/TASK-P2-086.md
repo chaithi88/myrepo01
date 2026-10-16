@@ -23,6 +23,12 @@ Contract: Architect P2-086a, now on main. Coordinator confirmed the codes.
 | QR validate, creator not eligible | 200 valid:false GRANT_NOT_ACTIVE |
 | Claim/pass, creator not eligible | outcome `unavailable`, presentation null |
 
+## R-3 contract confirmation
+Architect confirmed the R-3 codes from the contract side; no contract change needed:
+- QR validate: `valid:false`, `reasonCode GRANT_NOT_ACTIVE` (existing reasonCode, already handled by Teacher).
+- Claim/pass: existing `unavailable` outcome; no presentation minted.
+- Neither response leaks the restriction (SEC finding n).
+
 ## Tests
 New `services/cloud-api/test/security-fixes-p2-086.test.ts` (17 cases × sql.js+PGlite): E1 restricted guardian no commit, E2 restricted creator's delegate, E3 commit on other visit (visit-less dismissal), E4 sibling commit same visit, E4b same student other visit, E4c wrong delegationId, E4d commit bound to another dismissal, E3b verification precedence, S3/S4/E5 NOT_ASSOCIATED, Standard control, delegate positive control (QR→reserve→commit→handoff→confirm), D1 QR validate, D1 claim/mint, OPEN-1 probes.
 Updated fixtures (relied on the defect): `disassoc-owner-p2-048b` (visits now carry the dismissal's student, :275/:291/:420/:435), `dismissal-row-count-p2-058` (insertVisit adds visit_student), `observations-w1-006` (Enhanced handoff without commit now 403 AUTHORIZATION_INVALID).
@@ -42,5 +48,6 @@ Pre-fix passes: E3b and Standard control (unchanged behaviour). Positive control
 - What "works" (test "OPEN-1 linked guardian arrival → reserve → commit"): guardian arrival satisfies family match c1 (authorizationProtocolService.ts:164), and reserve/commit then succeed **on any active delegation for that student** — consuming that delegate's grant — then handoff 200. Flag for Security: the guardian path needs a delegation to exist and consumes it. Behaviour not changed.
 
 ## Open
+- R-3 / P2-083a OPEN-2 (Chandra's decision): final delegate-facing wording, and whether delegates of a restricted creator are blocked as policy.
 - OPEN-1 nuance above (Security owns). C1, RF-5/OPEN-A, Q3 untouched. RG-016 / SEC-004 open.
 - QA test b1d9c02 is not on main; not merged by me.
