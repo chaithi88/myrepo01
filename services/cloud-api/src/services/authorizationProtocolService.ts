@@ -33,6 +33,16 @@ function schoolDateOnly(value: unknown): string {
 
 const DEFAULT_RESERVATION_TTL_MS = 30_000;
 
+/**
+ * P2-088 round 5 (QA P2-088q): timestamps in responses are ISO 8601 (toISOString) on every driver.
+ * pg / PGlite return TIMESTAMPTZ as Date (String(Date) is the locale "Fri Oct 16 …" form); sql.js
+ * returns the stored ISO text.
+ */
+function isoTs(value: unknown): string {
+  const d = value instanceof Date ? value : new Date(String(value));
+  return d.toISOString();
+}
+
 type DelegationRow = {
   id: string;
   tenant_id: string;
@@ -523,7 +533,7 @@ export async function reserveRelease(
     sessionId: String(existing.session_id),
     authorizationRevision: Number(existing.authorization_revision),
     edgeEpoch: Number(existing.edge_epoch),
-    expiresAt: String(existing.expires_at),
+    expiresAt: isoTs(existing.expires_at),
     releaseCommitId: existing.release_commit_id
       ? String(existing.release_commit_id)
       : null,
@@ -689,7 +699,7 @@ export async function commitConsumption(
 
     const expired =
       reservation != null &&
-      new Date(String(reservation.expires_at)).getTime() < Date.now();
+      new Date(isoTs(reservation.expires_at)).getTime() < Date.now();
 
     const decision = decideCommit({
       reservationFound: Boolean(reservation),
@@ -890,7 +900,7 @@ function visitReserveResponse(r: PartyReservationRow, replay: boolean) {
     visitId: r.visit_id ? String(r.visit_id) : null,
     sessionId: String(r.session_id),
     edgeEpoch: Number(r.edge_epoch),
-    expiresAt: String(r.expires_at),
+    expiresAt: isoTs(r.expires_at),
     releaseCommitId: r.release_commit_id ? String(r.release_commit_id) : null,
     replay,
   };
@@ -1071,7 +1081,7 @@ export async function commitReservation(
       if (session.mode !== 'ENHANCED_SECURITY') {
         throwDecision('MODE_NOT_ENHANCED', 'Reservation/commit protocol is Enhanced-only');
       }
-      if (new Date(String(r.expires_at)).getTime() < Date.now()) {
+      if (new Date(isoTs(r.expires_at)).getTime() < Date.now()) {
         throwDecision('RESERVATION_EXPIRED', 'Reservation expired');
       }
       if (r.release_commit_id) throwDecision('ALREADY_CONSUMED', 'Reservation already committed');
