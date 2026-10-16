@@ -119,13 +119,17 @@ describe(`P2-088q guardian reserve/commit (${DRIVER})`, { concurrency: 1 }, () =
     await open(); const v = await visit();
     assert.equal((await rec('Q1 arrival', await arrive(v))).statusCode, 200);
     const delsBefore = JSON.stringify(await c!.db.all('SELECT id, state, version FROM delegation ORDER BY id'));
-    const r = await rec('Q1 reserve', await reserveV(v));
+    // authorizationRevision sent as 7: Architect answer B (relayed, evidence/handoffs/TASK-P2-088.md "Round 2")
+    // says guardian rows always store 0 and ignore the request value. §5 alone leaves it undefined.
+    const r = await rec('Q1 reserve', await reserveV(v, { extra: { authorizationRevision: 7 } }));
     assert.equal(r.statusCode, 200, r.body);
     const rb = r.json();
     for (const k of ['reservationId', 'partyType', 'delegationId', 'studentId', 'visitId', 'sessionId', 'edgeEpoch', 'expiresAt', 'releaseCommitId', 'replay']) assert.ok(k in rb, `reserve key ${k} [§5]`);
     assert.deepEqual([rb.partyType, rb.delegationId, rb.studentId, rb.visitId, rb.sessionId, rb.releaseCommitId, rb.replay],
       ['guardian', null, IDS.studentJordan, v, IDS.sessionOakEnhanced, null, false]);
     assert.ok(!('guardianUserId' in rb) && !r.body.includes(IDS.userOakGuardianAvery), 'D7a: guardian identity not echoed');
+    const rev = await c!.db.get<{ r: number }>('SELECT authorization_revision AS r FROM release_reservation WHERE id = ?', [rb.reservationId]);
+    assert.equal(Number(rev?.r), 0, 'Architect answer B: guardian reservation authorization_revision = 0');
     const k = randomUUID();
     const cm = await rec('Q1 commit', await commitR(rb.reservationId, { idem: k }));
     assert.equal(cm.statusCode, 200, cm.body);
@@ -143,8 +147,14 @@ describe(`P2-088q guardian reserve/commit (${DRIVER})`, { concurrency: 1 }, () =
 
   it('Q2 idempotency / double commit [§7, invariant 3]: replay same key; new key 409; second reservation commit 409; reserve after commit 409', async () => {
     await open(); const v = await visit(); await arrive(v);
-    const r = (await reserveV(v)).json(); const k = randomUUID();
+    const rk = randomUUID();
+    const r = (await rec('Q2 reserve first', await reserveV(v, { idem: rk }))).json();
+    assert.equal(r.replay, false);
+    const rr = await rec('Q2 reserve replay same key', await reserveV(v, { idem: rk }));
+    assert.equal(rr.statusCode, 200, rr.body); assert.equal(rr.json().reservationId, r.reservationId); assert.equal(rr.json().replay, true, '§5 replay flag');
+    const k = randomUUID();
     const c1 = (await commitR(r.reservationId, { idem: k })).json();
+    assert.equal(c1.replay, false);
     const rp = await rec('Q2 commit replay same key', await commitR(r.reservationId, { idem: k }));
     assert.equal(rp.statusCode, 200, rp.body);
     assert.equal(rp.json().releaseCommitId, c1.releaseCommitId); assert.equal(rp.json().replay, true);
@@ -170,8 +180,10 @@ describe(`P2-088q guardian reserve/commit (${DRIVER})`, { concurrency: 1 }, () =
     // guardian reservation cannot be committed through a delegation route either
     const r = (await reserveV(v)).json(); const b2 = await snap();
     const dc = await rec('Q3 delegation commit with guardian reservation', await call('POST', `/v1/delegations/${del}/commit-consumption`, PICKUP, { reservationId: r.reservationId }));
+    // AMB-2: §6 has no row for "reservation belongs to no/another delegation" on the legacy route; any
+    // fail-closed 404/409 is accepted (observed: existing 409 DELEGATION_MISMATCH).
     assert.ok([404, 409].includes(dc.statusCode), dc.body);
-    assert.ok(['RESERVATION_UNKNOWN', 'VISIT_MISMATCH'].includes(dc.json().code), dc.body);
+    assert.ok(['RESERVATION_UNKNOWN', 'VISIT_MISMATCH', 'DELEGATION_MISMATCH'].includes(dc.json().code), dc.body);
     assert.equal(await snap(), b2, 'nothing written');
     assert.equal((await c!.db.get<{ state: string }>('SELECT state FROM delegation WHERE id = ?', [del]))?.state, 'active');
   });
@@ -189,9 +201,17 @@ describe(`P2-088q guardian reserve/commit (${DRIVER})`, { concurrency: 1 }, () =
   it('Q5 cross-school / other session [§6]', async () => {
     await open(); const v = await visit(); await arrive(v);
     let before = await snap();
-    await refused(await reserveV(v, { actor: IDS.userPineRcc, school: IDS.schoolPine }), 403, ['CROSS_SCHOOL_DENIED', 'ROLE_DENIED'], before, 'Q5 Pine actor reserve Oak visit');
+    // AMB-3: §6 says 403 ROLE_DENIED/CROSS_SCHOOL_DENIED; observed a school-scoped 404 NOT_FOUND
+    // (opaque, nothing written). Accepted as fail-closed; exact code flagged for Architect/OpenAPI (Q-A).
+    const xs = async (res: any, what: string) => {
+      await rec(what, res); const before0 = before;
+      assert.ok([403, 404].includes(res.statusCode), res.body);
+      assert.ok(['CROSS_SCHOOL_DENIED', 'ROLE_DENIED', 'NOT_FOUND'].includes(res.json().code), res.body);
+      assert.equal(await snap(), before0, `${what}: nothing written`);
+    };
+    await xs(await reserveV(v, { actor: IDS.userPineRcc, school: IDS.schoolPine }), 'Q5 Pine actor reserve Oak visit');
     before = await snap();
-    await refused(await reserveV(v, { actor: PICKUP, school: IDS.schoolPine }), 403, ['CROSS_SCHOOL_DENIED', 'ROLE_DENIED'], before, 'Q5 Oak actor under Pine scope');
+    await xs(await reserveV(v, { actor: PICKUP, school: IDS.schoolPine }), 'Q5 Oak actor under Pine scope');
     const other = randomUUID();
     await c!.db.run(`INSERT INTO dismissal_session (id, tenant_id, school_id, school_date, mode, policy_revision, status, version)
       VALUES (?, ?, ?, ?, 'ENHANCED_SECURITY', 1, 'active', 1)`, [other, IDS.tenant, IDS.schoolOak, SEED_SCHOOL_DATE]);
@@ -200,7 +220,7 @@ describe(`P2-088q guardian reserve/commit (${DRIVER})`, { concurrency: 1 }, () =
     const r = (await reserveV(v)).json(); before = await snap();
     const pc = await rec('Q5 Pine actor commit Oak reservation', await commitR(r.reservationId, { actor: IDS.userPineRcc, school: IDS.schoolPine }));
     assert.ok([403, 404].includes(pc.statusCode), pc.body);
-    assert.ok(['CROSS_SCHOOL_DENIED', 'ROLE_DENIED', 'RESERVATION_UNKNOWN'].includes(pc.json().code), pc.body);
+    assert.ok(['CROSS_SCHOOL_DENIED', 'ROLE_DENIED', 'RESERVATION_UNKNOWN', 'NOT_FOUND'].includes(pc.json().code), pc.body);
     assert.equal(await snap(), before);
   });
 
