@@ -7,6 +7,8 @@
 import type {
   ApiErrorBody,
   DismissalDto,
+  GuardianArrivalRequest,
+  GuardianArrivalResponse,
   MeResponse,
   SessionDto,
   SessionSnapshotDto,
@@ -391,6 +393,25 @@ export function recordDriverVerification(
     `/v1/visits/${visitId}/driver-verifications`,
     { auth, method: 'POST', body, idempotencyKey },
   );
+}
+
+/**
+ * P2-076 / ADR-012 — POST /v1/visits/{visitId}/guardian-arrival.
+ * Requires Idempotency-Key. Typed to OpenAPI; Backend P2-077 implements the write.
+ * Arrival grants no authority (response const-false flags).
+ */
+export function confirmGuardianArrival(
+  auth: ActorAuth,
+  visitId: string,
+  body: GuardianArrivalRequest,
+  idempotencyKey: string,
+): Promise<GuardianArrivalResponse> {
+  return apiRequest<GuardianArrivalResponse>(`/v1/visits/${visitId}/guardian-arrival`, {
+    auth,
+    method: 'POST',
+    body: { studentId: body.studentId, guardianUserId: body.guardianUserId },
+    idempotencyKey,
+  });
 }
 
 /** GET /v1/sessions/:sessionId/snapshot — poll aggregate with freshness fields (W1-017). */

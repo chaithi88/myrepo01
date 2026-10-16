@@ -109,3 +109,38 @@ export interface SessionSnapshotDto {
 
 /** Live transport used by classroom/pickup boards. */
 export type LiveTransport = 'sse' | 'poll' | 'none';
+
+/** P2-076 / ADR-012 — POST /v1/visits/{visitId}/guardian-arrival request. */
+export interface GuardianArrivalRequest {
+  studentId: string;
+  guardianUserId: string;
+}
+
+/** Guardian visit_party row returned by confirmGuardianArrival. */
+export interface GuardianVisitPartyDto {
+  id: string;
+  visitId: string;
+  studentId: string;
+  guardianUserId: string;
+  delegationId: null;
+  recordedAt: string;
+  actorId: string;
+  actorRole: 'pickup_staff' | 'enhanced_verifier';
+  /** Optional until Backend adds visit_party.source. */
+  source?: 'checkpoint_confirm';
+}
+
+/**
+ * P2-076 GuardianArrivalResponse. Const-false flags are contract guarantees:
+ * arrival grants no authority, handoff, hold clear, exit, or collection.
+ */
+export interface GuardianArrivalResponse {
+  visitParty: GuardianVisitPartyDto;
+  created: boolean;
+  grantsPickupAuthority: false;
+  confirmsHandoff: false;
+  clearsHolds: false;
+  authorizesExit: false;
+  marksCollected: false;
+}
+

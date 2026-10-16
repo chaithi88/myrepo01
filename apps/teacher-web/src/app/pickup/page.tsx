@@ -330,6 +330,14 @@ export default function PickupPage() {
           actor={actor}
           sessionId={activeSession?.sessionId ?? SYNTHETIC_IDS.sessionOakEnhanced}
           visitId={enhancedVisitId || SYNTHETIC_IDS.visitOakEnhanced}
+          studentIds={
+            (visits.find((v) => v.visitId === (enhancedVisitId || SYNTHETIC_IDS.visitOakEnhanced))
+              ?.studentIds?.length
+              ? visits.find((v) => v.visitId === (enhancedVisitId || SYNTHETIC_IDS.visitOakEnhanced))!
+                  .studentIds
+              : [SYNTHETIC_IDS.studentJordan])
+          }
+          mode={mode}
           online={online}
           connection={connection}
           physicalCompleted={enhancedPhysicalDone}
