@@ -53,6 +53,9 @@ export const SERVER_CODE_COPY: Record<string, string> = {
     'mismatched_tag_plate needs the case visit in this session, still detected or needing resolution, with its server version.',
   VISIT_DISASSOCIATED:
     'This visit observation was disassociated (a recorded visit disassociation, not an exception resolution). It cannot be batched, staged, authorized to exit, or handed off. No re-link workflow exists, so the visit stays blocked.',
+  // P2-086 (R-2): handoff association check, which the server runs before VISIT_DISASSOCIATED.
+  NOT_ASSOCIATED:
+    'This student is not associated with that visit in this session, so the handoff was refused. Nothing changed. Refresh to see the current state.',
   // Exception owner (P2-048a/b)
   OWNER_NOT_ELIGIBLE:
     'The chosen owner is not an active staff member with a staff membership at this school. Nothing changed.',
@@ -75,6 +78,7 @@ export function explainServerCode(code: string, message?: string, fallback = 'Th
  */
 export const NON_CONFLICT_409 = new Set([
   'VISIT_DISASSOCIATED',
+  'NOT_ASSOCIATED',
   'RECONCILIATION_INCOMPLETE',
   'DISPOSITION_INCOMPLETE',
   'HELD_STAFF_REQUIRED',
