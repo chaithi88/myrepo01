@@ -13,9 +13,12 @@
 ## Tests
 packages/contracts `npm test`: before 155/0; after 155/0 (no test changes).
 
-## Other stale spots found (not edited — outside the brief or other owners)
-- `packages/contracts/openapi/openapi.yaml:21-22` (info description): P2-076 / P2-076b "Not yet implemented in cloud-api." — stale since P2-077/077b.
-- `docs/architecture/ARCHITECTURE_STATUS.md:15` ADR-012 row: "Contracts only (P2-076); cloud-api pending." — stale.
+## Second commit (follow-on, same branch)
+- `openapi.yaml:21-22` info: P2-076 / P2-076b now say implemented in cloud-api by P2-077 / P2-077b (merged `fececc5`); not in the running demo.
+- `ARCHITECTURE_STATUS.md:15` ADR-012 row: same wording.
+- Contract tests rerun: 155/0.
+
+## Other stale spots found (not edited — Security-owned or historical)
 - Security-owned: `tests/security/parent-delegate-authz.mjs` (model returns/asserts DENIED at 55, 248, 268, 293, 313), `docs/security/parent-delegate-threat-slice.md:171`, `docs/security/security-test-plan.md:62` (AB-PD-01).
 - `docs/delivery/tasks.csv` rows P2-083/083a/083s mention DENIED as it was at the time (historical; not stale).
 - RG-016 and SEC-004 stay open.
