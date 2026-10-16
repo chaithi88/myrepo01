@@ -1424,6 +1424,8 @@ paths:
         Query `schoolDate=YYYY-MM-DD` optional; response always includes `generatedAt` and resolved `schoolDate`.
         No schoolwide queue, other families, or bay fields. No RG-011 QR.
         Aligned with Backend P2-002 provisional route GET /v1/parent/today (main @ f48db10).
+        **P2-083a (RF-1):** a restricted child is omitted from Today, same rule as
+        listGuardianRelationships.
       tags: [Parent]
       parameters:
         - $ref: '#/components/parameters/SchoolIdHeader'
@@ -1450,6 +1452,9 @@ paths:
       description: |
         Role: guardian. School-scoped linked children only (no cross-family).
         Aligned with Backend provisional GET /v1/relationships.
+        **P2-083a (RF-1, current behavior):** a student whose link is restricted
+        (any active row with non-empty `restriction_ref`; Q2 OPEN) is **omitted**.
+        One entry per student. `restrictionRef` is always null. No hint field.
       tags: [Parent]
       parameters:
         - $ref: '#/components/parameters/SchoolIdHeader'
@@ -1813,6 +1818,20 @@ paths:
                 $ref: '#/components/schemas/PickupPlanDetailResponse'
         '403':
           $ref: '#/components/responses/Forbidden'
+          description: |
+            **P2-083a (RF-2).** `RELATIONSHIP_DENIED` — no active relationship to
+            the student, **or** the guardian has an active `guardian_student_relationship` row with a
+            non-empty `restriction_ref` (current implementation definition, P2-083
+            shared `guardianEligibility`; which restriction values count is OPEN, Q2).
+            Same code and generic message as no link (fail closed); no restriction
+            detail. Checked after `CROSS_SCHOOL_DENIED` / `ROLE_DENIED`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              examples:
+                restricted:
+                  value: { code: RELATIONSHIP_DENIED, message: No active relationship to this student., requestId: req_synthetic_p2_083a_read }
   /pickup-plans/{studentId}/change-requests:
     get:
       operationId: listPickupPlanChangeRequests
@@ -1837,6 +1856,20 @@ paths:
                 $ref: '#/components/schemas/PickupPlanChangeRequestListResponse'
         '403':
           $ref: '#/components/responses/Forbidden'
+          description: |
+            **P2-083a (RF-2).** `RELATIONSHIP_DENIED` — no active relationship to
+            the student, **or** the guardian has an active `guardian_student_relationship` row with a
+            non-empty `restriction_ref` (current implementation definition, P2-083
+            shared `guardianEligibility`; which restriction values count is OPEN, Q2).
+            Same code and generic message as no link (fail closed); no restriction
+            detail. Checked after `CROSS_SCHOOL_DENIED` / `ROLE_DENIED`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              examples:
+                restricted:
+                  value: { code: RELATIONSHIP_DENIED, message: No active relationship to this student., requestId: req_synthetic_p2_083a_read }
     post:
       operationId: createPickupPlanChangeRequest
       summary: Request pickup method change (parent-scoped)
@@ -1869,6 +1902,23 @@ paths:
           $ref: '#/components/responses/MalformedJsonBody'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+          description: |
+            Restricted guardian.
+            `PICKUP_RESTRICTED` (**P2-083a**, RF-2/RF-3) — the guardian has an active `guardian_student_relationship` row with a
+            non-empty `restriction_ref` (current implementation definition, P2-083
+            shared `guardianEligibility`; which restriction values count is OPEN, Q2).
+            Generic message; no `restrictionDetail`, restriction ref or custody
+            text. Nothing is written. Order: 403 checks first (relationship,
+            then `PERMISSION_DENIED`), then restriction.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              examples:
+                restricted:
+                  value: { code: PICKUP_RESTRICTED, message: This action needs the school office., requestId: req_synthetic_p2_083a }
         '422':
           description: Validation
         '413':
@@ -2001,6 +2051,20 @@ paths:
             (applied, approved, rejected, or already cancelled). Message includes
             current disposition and version. Idempotency key reuse with a different
             body is `IDEMPOTENCY_CONFLICT`.
+            Guardian cancel only (school_admin cancel unaffected):
+            `PICKUP_RESTRICTED` (**P2-083a**, RF-2/RF-3) — the guardian has an active `guardian_student_relationship` row with a
+            non-empty `restriction_ref` (current implementation definition, P2-083
+            shared `guardianEligibility`; which restriction values count is OPEN, Q2).
+            Generic message; no `restrictionDetail`, restriction ref or custody
+            text. Nothing is written. Order: 403 checks first (relationship,
+            then `PERMISSION_DENIED`), then restriction.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              examples:
+                restricted:
+                  value: { code: PICKUP_RESTRICTED, message: This action needs the school office., requestId: req_synthetic_p2_083a }
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
   /pickup-plan-change-requests:
@@ -2102,8 +2166,27 @@ paths:
           $ref: '#/components/responses/MalformedJsonBody'
         '403':
           $ref: '#/components/responses/Forbidden'
+          description: |
+            `RELATIONSHIP_REQUIRED` (no eligible link) or `PERMISSION_DENIED`
+            (`create_delegation` on no active row).
         '409':
           $ref: '#/components/responses/Conflict'
+          description: |
+            Existing conflict codes unchanged. Existing delegations are **not**
+            voided or changed by this check (P2-083).
+            `PICKUP_RESTRICTED` (**P2-083a**, RF-2/RF-3) — the guardian has an active `guardian_student_relationship` row with a
+            non-empty `restriction_ref` (current implementation definition, P2-083
+            shared `guardianEligibility`; which restriction values count is OPEN, Q2).
+            Generic message; no `restrictionDetail`, restriction ref or custody
+            text. Nothing is written. Order: 403 checks first (relationship,
+            then `PERMISSION_DENIED`), then restriction.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              examples:
+                restricted:
+                  value: { code: PICKUP_RESTRICTED, message: This action needs the school office., requestId: req_synthetic_p2_083a }
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
   /delegations/{delegationId}:
@@ -4234,7 +4317,11 @@ components:
         - permissions
         - effectiveFrom
         - status
-      description: Aligned with Backend RelationshipRow (P2-002 provisional).
+      description: |
+        Aligned with Backend RelationshipRow (P2-002 provisional). Guardian-facing.
+        **P2-083a:** `restrictionRef` is null-only; restricted links are omitted
+        (current behavior). Optional 'See office' hint is PROPOSED only
+        (docs/architecture/GUARDIAN_RESTRICTED_LINK_HINT_PROPOSAL.md).
       properties:
         id: { type: string, format: uuid }
         schoolId: { type: string }
@@ -4247,7 +4334,13 @@ components:
           items: { type: string }
         effectiveFrom: { type: string, format: date-time }
         effectiveTo: { type: string, format: date-time, nullable: true }
-        restrictionRef: { type: string, nullable: true }
+        restrictionRef:
+          type: 'null'
+          description: |
+            **P2-083a.** Guardian-facing: always `null` (or omitted). A raw
+            restriction reference is never returned to a guardian; a string value
+            is a contract violation. Restricted links are omitted from this list
+            (P2-083 RF-1). Staff/event schemas are unchanged.
         status:
           type: string
           enum: [active, pending-school-approval]

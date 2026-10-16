@@ -40,3 +40,5 @@ Pickup-plan change **cancel** semantics (TASK-P2-029) are specified in `docs/arc
 Exception / audit / staff-membership routes (TASK-P2-031a, RG-016 first slice) are specified in `docs/architecture/EXCEPTIONS_CONTRACTS.md`. Resolve stays `exception_operator` only. That is a contract, not an ADR, and not a live-signal toggle.
 
 RG-016 session close, secondary approval, and the C3 resolution map (TASK-P2-041) are specified in `docs/architecture/RG016_SESSION_CLOSE_AND_RESOLUTIONS.md`. RG-016 is not closed. Resolve stays `exception_operator` only. Close/reopen stay `school_admin` only. That is a contract, not an ADR.
+
+Restricted-guardian contracts (TASK-P2-083a, after Backend P2-083 RF-1/2/3): 409 `PICKUP_RESTRICTED` on plan-change create, guardian cancel and delegation create; 403 `RELATIONSHIP_DENIED` on plan reads; `GuardianRelationship.restrictionRef` null-only; restricted links omitted. Restricted = active row with non-empty `restriction_ref` (implementation definition; Q2 open). 'See office' guardian hint is PROPOSED only (`docs/architecture/GUARDIAN_RESTRICTED_LINK_HINT_PROPOSAL.md`). Contract, not an ADR. RG-016 / SEC-004 open.
