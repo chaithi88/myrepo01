@@ -10,12 +10,14 @@ import {
   acknowledgeStaging,
   authorizeHandoff,
   commitConsumption,
+  confirmGuardianArrival,
   confirmPhysicalHandoff,
   getApiBaseUrl,
   getHealth,
   getMe,
   holdDismissal,
   listDismissals,
+  listVisitStudentGuardians,
   markReady,
   recordDriverVerification,
   reserveRelease,
@@ -23,6 +25,15 @@ import {
   validateQrPresentation,
   ApiClientError,
 } from '../src/lib/api';
+import {
+  GUARDIAN_ARRIVAL_SEE_OFFICE,
+  arrivalClearsHolds,
+  arrivalEnablesHandoff,
+  arrivalGrantsNoAuthority,
+  formatGuardianArrivalError,
+  guardianMayConfirm,
+  guardianShowsSeeOffice,
+} from '../src/lib/guardianArrival';
 import { newIdempotencyKey } from '../src/lib/idempotency';
 import { mintDemoToken } from '../src/lib/mintDemoToken';
 import type { ActorAuth } from '../src/lib/api';
@@ -448,6 +459,170 @@ describe('teacher-web live Enhanced path (requires cloud-api + P2-004 seed)', ()
       console.log(
         'NOTE: no ready Jordan dismissal on Enhanced session after consume — physical confirm skipped (consume ≠ physical; readiness=simulated).',
       );
+    }
+  });
+});
+
+
+describe('teacher-web live guardian arrival (P2-077 / P2-077b)', () => {
+  it('lists guardians on seeded Enhanced visit (names only; Casey See office)', async () => {
+    if (!apiUp) {
+      console.log(`SKIP guardian-arrival live — ${BASE}/health unreachable`);
+      return;
+    }
+    const verifier = await actorAuth(SYNTHETIC_IDS.userOakVerifier);
+    const listed = await listVisitStudentGuardians(
+      verifier,
+      SYNTHETIC_IDS.visitOakEnhanced,
+      SYNTHETIC_IDS.studentJordan,
+    );
+    assert.equal(listed.studentId, SYNTHETIC_IDS.studentJordan);
+    assert.ok(listed.guardians.length >= 2);
+    for (const g of listed.guardians) {
+      assert.ok(g.displayName.length > 0);
+      assert.equal('restrictionDetail' in g, false);
+      assert.equal('email' in g, false);
+    }
+    const casey = listed.guardians.find(
+      (g) => g.guardianUserId === SYNTHETIC_IDS.userOakGuardianCasey,
+    );
+    assert.ok(casey);
+    assert.equal(casey!.restricted, true);
+    assert.equal(casey!.confirmable, false);
+    assert.equal(casey!.displayHint, 'See office');
+    assert.equal(guardianShowsSeeOffice(casey!), true);
+    assert.equal(guardianMayConfirm(casey!), false);
+  });
+
+  it('fresh visit: list → confirm Avery → arrivalConfirmed; flags stay false', async () => {
+    if (!apiUp) return;
+    const verifier = await actorAuth(SYNTHETIC_IDS.userOakVerifier);
+    const stamp = Date.now();
+
+    const session = await apiReq(
+      'POST',
+      '/v1/sessions',
+      SYNTHETIC_IDS.userOakRcc,
+      `ga-sess-${stamp}`,
+      { schoolId, schoolDate: '2026-09-17', mode: 'STANDARD', policyRevision: 1 },
+    );
+    await apiReq(
+      'POST',
+      `/v1/sessions/${session.sessionId}/start`,
+      SYNTHETIC_IDS.userOakRcc,
+      `ga-start-${stamp}`,
+      { expectedVersion: session.version },
+    );
+    const visit = await apiReq(
+      'POST',
+      '/v1/visits',
+      SYNTHETIC_IDS.userOakRcc,
+      `ga-visit-${stamp}`,
+      {
+        sessionId: session.sessionId,
+        laneId: 'lane-ga',
+        vehicleId: SYNTHETIC_IDS.vehicleOak,
+        studentIds: [SYNTHETIC_IDS.studentJordan],
+        queueImmediately: true,
+      },
+    );
+    const batch = await apiReq(
+      'POST',
+      '/v1/batches',
+      SYNTHETIC_IDS.userOakRcc,
+      `ga-batch-${stamp}`,
+      { sessionId: session.sessionId, laneId: 'lane-ga', visitIds: [visit.visitId] },
+    );
+    const locked = await apiReq(
+      'POST',
+      `/v1/batches/${batch.batchId}/lock`,
+      SYNTHETIC_IDS.userOakRcc,
+      `ga-lock-${stamp}`,
+      { expectedVersion: batch.version, physicalOrderConfirmed: true },
+    );
+    await apiReq(
+      'POST',
+      `/v1/batches/${batch.batchId}/stage`,
+      SYNTHETIC_IDS.userOakRcc,
+      `ga-stage-${stamp}`,
+      { expectedVersion: locked.version, studentIds: [SYNTHETIC_IDS.studentJordan] },
+    );
+
+    const listed = await listVisitStudentGuardians(
+      verifier,
+      visit.visitId,
+      SYNTHETIC_IDS.studentJordan,
+    );
+    assert.equal(listed.partyRecorded, 'none');
+    const avery = listed.guardians.find(
+      (g) => g.guardianUserId === SYNTHETIC_IDS.userOakGuardianAvery,
+    );
+    assert.ok(avery);
+    assert.equal(avery!.confirmable, true);
+    assert.equal(guardianMayConfirm(avery!), true);
+
+    const confirmed = await confirmGuardianArrival(verifier, visit.visitId, {
+      studentId: SYNTHETIC_IDS.studentJordan,
+      guardianUserId: SYNTHETIC_IDS.userOakGuardianAvery,
+    });
+    assert.equal(arrivalGrantsNoAuthority(confirmed), true);
+    assert.equal(arrivalEnablesHandoff(confirmed), false);
+    assert.equal(arrivalClearsHolds(confirmed), false);
+    assert.equal(confirmed.created, true);
+    assert.equal(confirmed.confirmsHandoff, false);
+    assert.equal(confirmed.clearsHolds, false);
+    assert.equal(confirmed.visitParty.delegationId, null);
+
+    const after = await listVisitStudentGuardians(
+      verifier,
+      visit.visitId,
+      SYNTHETIC_IDS.studentJordan,
+    );
+    assert.equal(after.partyRecorded, 'guardian');
+    const averyAfter = after.guardians.find(
+      (g) => g.guardianUserId === SYNTHETIC_IDS.userOakGuardianAvery,
+    );
+    assert.ok(averyAfter);
+    assert.equal(averyAfter!.arrivalConfirmed, true);
+
+    const again = await confirmGuardianArrival(verifier, visit.visitId, {
+      studentId: SYNTHETIC_IDS.studentJordan,
+      guardianUserId: SYNTHETIC_IDS.userOakGuardianAvery,
+    });
+    assert.equal(again.created, false);
+
+    // Casey restricted → PICKUP_RESTRICTED / See office (party is Avery so may be CONFLICT first)
+    try {
+      await confirmGuardianArrival(verifier, visit.visitId, {
+        studentId: SYNTHETIC_IDS.studentJordan,
+        guardianUserId: SYNTHETIC_IDS.userOakGuardianCasey,
+      });
+      assert.fail('expected Casey confirm to fail');
+    } catch (e) {
+      assert.ok(e instanceof ApiClientError);
+      assert.ok(
+        ['PICKUP_RESTRICTED', 'VISIT_PARTY_CONFLICT'].includes(e.code),
+        e.code,
+      );
+      if (e.code === 'PICKUP_RESTRICTED') {
+        assert.equal(formatGuardianArrivalError(e.code, e.message), GUARDIAN_ARRIVAL_SEE_OFFICE);
+      }
+    }
+  });
+
+  it('classroom_staff cannot list guardians (403 ROLE_DENIED)', async () => {
+    if (!apiUp) return;
+    try {
+      await listVisitStudentGuardians(
+        teacher,
+        SYNTHETIC_IDS.visitOakEnhanced,
+        SYNTHETIC_IDS.studentJordan,
+      );
+      assert.fail('expected ROLE_DENIED');
+    } catch (e) {
+      assert.ok(e instanceof ApiClientError);
+      assert.equal(e.status, 403);
+      assert.equal(e.code, 'ROLE_DENIED');
     }
   });
 });

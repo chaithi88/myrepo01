@@ -21,7 +21,8 @@ import {
   formatEnhancedDenial,
 } from '@/lib/enhanced-verification';
 import { newIdempotencyKey } from '@/lib/idempotency';
-import type { ActorSession, ConnectionStatus } from '@/lib/types';
+import { GuardianArrivalPanel } from '@/components/GuardianArrivalPanel';
+import type { ActorSession, ConnectionStatus, OperatingMode } from '@/lib/types';
 
 /**
  * Enhanced pickup verifier panel (P2-006).
@@ -34,6 +35,8 @@ export function EnhancedVerifierPanel({
   actor,
   sessionId,
   visitId,
+  studentIds = [],
+  mode,
   online,
   connection,
   onConsumptionCommitted,
@@ -43,6 +46,9 @@ export function EnhancedVerifierPanel({
   actor: ActorSession;
   sessionId: string;
   visitId: string;
+  /** Students on the Enhanced visit — for guardian-arrival list. */
+  studentIds?: readonly string[];
+  mode?: OperatingMode | null;
   online: boolean;
   connection: ConnectionStatus;
   onConsumptionCommitted?: (releaseCommitId: string, studentId: string) => void;
@@ -373,6 +379,14 @@ export function EnhancedVerifierPanel({
           Offline — Enhanced validate/reserve/commit will not auto-queue for background replay.
         </div>
       ) : null}
+
+      <GuardianArrivalPanel
+        actor={actor}
+        visitId={visitId}
+        studentIds={studentIds.length ? studentIds : (validateResult?.studentId ? [validateResult.studentId] : [])}
+        mode={mode ?? 'ENHANCED_SECURITY'}
+        online={online}
+      />
     </section>
   );
 }

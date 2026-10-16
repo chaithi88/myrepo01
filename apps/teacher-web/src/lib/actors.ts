@@ -10,6 +10,10 @@ export const SYNTHETIC_IDS = {
   userOakTeacher: '33333333-3333-4333-8333-333333333302',
   userPineRcc: '33333333-3333-4333-8333-333333333303',
   userOakVerifier: '33333333-3333-4333-8333-333333333305',
+  /** Oak primary guardian — Quinn family (synthetic) */
+  userOakGuardianAvery: '33333333-3333-4333-8333-333333333306',
+  /** Oak secondary guardian — restricted pickup fixture (synthetic) */
+  userOakGuardianCasey: '33333333-3333-4333-8333-333333333307',
   studentAlice: '44444444-4444-4444-8444-444444444401',
   studentBob: '44444444-4444-4444-8444-444444444402',
   studentCarol: '44444444-4444-4444-8444-444444444403',
