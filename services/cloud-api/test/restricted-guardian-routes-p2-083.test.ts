@@ -4,7 +4,7 @@
  * - RF-1 GET /v1/relationships: never returns a raw restrictionRef; a restricted link is not listed
  *   (contract status enum has no restricted value) — fail closed.
  * - RF-2 pickup-plan change request by a restricted guardian → 409 PICKUP_RESTRICTED, nothing written;
- *   pickup-plan reads → 403 RELATIONSHIP_DENIED (same as no link).
+ *   pickup-plan reads → 403 RELATIONSHIP_REQUIRED (same as no link; P2-084b, was RELATIONSHIP_DENIED).
  * - RF-3 delegation create by a restricted guardian → 409 PICKUP_RESTRICTED, nothing written;
  *   expired + active rows → allowed; missing create_delegation → 403 PERMISSION_DENIED.
  * Local synthetic only. RG-016 / SEC-004 stay open.
@@ -131,12 +131,12 @@ for (const driver of ['sqljs', 'pglite'] as const) {
       const before = await snapshot();
       await denied(await changeRequest(g), 409, 'PICKUP_RESTRICTED', before);
     });
-    it('RF-2: restricted (multi-row: active unrestricted + active restricted) → 409; reads → 403 RELATIONSHIP_DENIED', async () => {
+    it('RF-2: restricted (multi-row: active unrestricted + active restricted) → 409; reads → 403 RELATIONSHIP_REQUIRED (P2-084b)', async () => {
       const g = await guardian([{}, { restriction: REF }]);
       const before = await snapshot();
       await denied(await changeRequest(g), 409, 'PICKUP_RESTRICTED', before);
-      await denied(await inject('GET', `/v1/pickup-plans/${IDS.studentJordan}`, g), 403, 'RELATIONSHIP_DENIED', before);
-      await denied(await inject('GET', `/v1/pickup-plans/${IDS.studentJordan}/change-requests`, g), 403, 'RELATIONSHIP_DENIED', before);
+      await denied(await inject('GET', `/v1/pickup-plans/${IDS.studentJordan}`, g), 403, 'RELATIONSHIP_REQUIRED', before);
+      await denied(await inject('GET', `/v1/pickup-plans/${IDS.studentJordan}/change-requests`, g), 403, 'RELATIONSHIP_REQUIRED', before);
     });
     it('RF-2: unrestricted control (expired + active rows) → 201 and plan read 200', async () => {
       const g = await guardian([{ from: '2026-01-01T00:00:00.000Z', to: '2026-02-01T00:00:00.000Z', perms: ['view_today'] }, { from: '2026-09-01T00:00:00.000Z' }]);

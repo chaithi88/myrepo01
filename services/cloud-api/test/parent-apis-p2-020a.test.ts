@@ -97,7 +97,7 @@ describe('P2-020a pickup-plan read gates', () => {
       schoolId: IDS.schoolOak,
     });
     assert.equal(res.statusCode, 403);
-    assert.equal(res.json().code, 'RELATIONSHIP_DENIED');
+    assert.equal(res.json().code, 'RELATIONSHIP_REQUIRED'); // P2-084b (P2-084a one no-link code)
   });
 });
 
