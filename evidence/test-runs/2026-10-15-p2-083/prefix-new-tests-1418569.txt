@@ -1,0 +1,427 @@
+# pre-fix: new P2-083 tests on base 1418569 (src stashed)
+TAP version 13
+# Subtest: P2-083 restricted guardian routes (sqljs)
+    # Subtest: RF-1: unrestricted active link listed as active with restrictionRef null
+    ok 1 - RF-1: unrestricted active link listed as active with restrictionRef null
+      ---
+      duration_ms: 13.659772
+      ...
+    # Subtest: RF-1: restricted link is not listed (not presented as active); raw ref never returned
+    not ok 2 - RF-1: restricted link is not listed (not presented as active); raw ref never returned
+      ---
+      duration_ms: 6.531389
+      location: '/workspace/rideguard-wt-backend-p2083/services/cloud-api/test/restricted-guardian-routes-p2-083.test.ts:2:1914'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly deep-equal:
+        + actual - expected
+        
+          [
+        +   '44444444-4444-4444-8444-444444444404',
+            '44444444-4444-4444-8444-444444444405'
+          ]
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+        0: '44444444-4444-4444-8444-444444444405'
+      actual:
+        0: '44444444-4444-4444-8444-444444444404'
+        1: '44444444-4444-4444-8444-444444444405'
+      operator: 'deepStrictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2083/services/cloud-api/test/restricted-guardian-routes-p2-083.test.ts:107:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: RF-1: expired link not listed; expired + active → one active entry; seed restricted guardian (Casey) sees no raw ref
+    not ok 3 - RF-1: expired link not listed; expired + active → one active entry; seed restricted guardian (Casey) sees no raw ref
+      ---
+      duration_ms: 5.814667
+      location: '/workspace/rideguard-wt-backend-p2083/services/cloud-api/test/restricted-guardian-routes-p2-083.test.ts:2:2349'
+      failureType: 'testCodeFailure'
+      error: |-
+        The input was expected to not match the regular expression /synthetic-restricted|restrictionRef":"/. Input:
+        
+        '{"relationships":[{"id":"99999999-9999-4999-8999-999999999903","schoolId":"22222222-2222-4222-8222-222222222201","guardianUserId":"33333333-3333-4333-8333-333333333307","studentId":"44444444-4444-4444-8444-444444444404","studentDisplayName":"Jordan Quinn","source":"school_roster","permissions":["view_today"],"effectiveFrom":"2026-09-01T00:00:00.000Z","effectiveTo":null,"restrictionRef":"synthetic-restricted-visibility","status":"active"}]}'
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+      actual: '{"relationships":[{"id":"99999999-9999-4999-8999-999999999903","schoolId":"22222222-2222-4222-8222-222222222201","guardianUserId":"33333333-3333-4333-8333-333333333307","studentId":"44444444-4444-4444-8444-444444444404","studentDisplayName":"Jordan Quinn","source":"school_roster","permissions":["view_today"],"effectiveFrom":"2026-09-01T00:00:00.000Z","effectiveTo":null,"restrictionRef":"synthetic-restricted-visibility","status":"active"}]}'
+      operator: 'doesNotMatch'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2083/services/cloud-api/test/restricted-guardian-routes-p2-083.test.ts:120:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: RF-1: staff pending view unchanged (still 200 for school_admin)
+    ok 4 - RF-1: staff pending view unchanged (still 200 for school_admin)
+      ---
+      duration_ms: 2.050364
+      ...
+    # Subtest: RF-2: restricted guardian change request → 409 PICKUP_RESTRICTED, nothing written
+    not ok 5 - RF-2: restricted guardian change request → 409 PICKUP_RESTRICTED, nothing written
+      ---
+      duration_ms: 17.49462
+      location: '/workspace/rideguard-wt-backend-p2083/services/cloud-api/test/restricted-guardian-routes-p2-083.test.ts:2:3351'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"changeRequest":{"changeRequestId":"6f052325-22ac-495e-9cfe-aedc7689592e","studentId":"44444444-4444-4444-8444-444444444404","schoolId":"22222222-2222-4222-8222-222222222201","planDate":"2026-10-15","requestedByUserId":"33333333-3333-4333-8333-333333083014","fromMethod":"car","toMethod":"bus","disposition":"pending_school_review","cutoffClass":"within-cutoff","reason":"P2-083 synthetic","decidedByUserId":null,"decidedAt":null,"cancelReason":null,"version":1,"createdAt":"2026-10-16T04:36:31.494Z"},"plan":{"planId":"aaaa1111-1111-4111-8111-111111111101","studentId":"44444444-4444-4444-8444-444444444404","schoolId":"22222222-2222-4222-8222-222222222201","planDate":"2026-10-15","method":"car","windowStart":null,"windowEnd":null,"version":1},"policyNote":"School review required (bus method and/or cutoff passed). Live plan not mutated."}
+        
+        201 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 201
+      operator: 'strictEqual'
+      stack: |-
+        denied (/workspace/rideguard-wt-backend-p2083/services/cloud-api/test/restricted-guardian-routes-p2-083.test.ts:73:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2083/services/cloud-api/test/restricted-guardian-routes-p2-083.test.ts:132:13)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: RF-2: restricted (multi-row: active unrestricted + active restricted) → 409; reads → 403 RELATIONSHIP_DENIED
+    not ok 6 - RF-2: restricted (multi-row: active unrestricted + active restricted) → 409; reads → 403 RELATIONSHIP_DENIED
+      ---
+      duration_ms: 4.980357
+      location: '/workspace/rideguard-wt-backend-p2083/services/cloud-api/test/restricted-guardian-routes-p2-083.test.ts:2:3599'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"changeRequest":{"changeRequestId":"6f51749f-2866-476a-b794-02b0e218b877","studentId":"44444444-4444-4444-8444-444444444404","schoolId":"22222222-2222-4222-8222-222222222201","planDate":"2026-10-15","requestedByUserId":"33333333-3333-4333-8333-333333083015","fromMethod":"car","toMethod":"bus","disposition":"pending_school_review","cutoffClass":"within-cutoff","reason":"P2-083 synthetic","decidedByUserId":null,"decidedAt":null,"cancelReason":null,"version":1,"createdAt":"2026-10-16T04:36:31.500Z"},"plan":{"planId":"aaaa1111-1111-4111-8111-111111111101","studentId":"44444444-4444-4444-8444-444444444404","schoolId":"22222222-2222-4222-8222-222222222201","planDate":"2026-10-15","method":"car","windowStart":null,"windowEnd":null,"version":1},"policyNote":"School review required (bus method and/or cutoff passed). Live plan not mutated."}
+        
+        201 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 201
+      operator: 'strictEqual'
+      stack: |-
+        denied (/workspace/rideguard-wt-backend-p2083/services/cloud-api/test/restricted-guardian-routes-p2-083.test.ts:73:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2083/services/cloud-api/test/restricted-guardian-routes-p2-083.test.ts:137:13)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: RF-2: unrestricted control (expired + active rows) → 201 and plan read 200
+    not ok 7 - RF-2: unrestricted control (expired + active rows) → 201 and plan read 200
+      ---
+      duration_ms: 3.802323
+      location: '/workspace/rideguard-wt-backend-p2083/services/cloud-api/test/restricted-guardian-routes-p2-083.test.ts:2:4118'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"RELATIONSHIP_DENIED","message":"No active guardian relationship for student/school","requestId":"req_mvah6q33_71gf11"}
+        
+        403 !== 201
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 201
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2083/services/cloud-api/test/restricted-guardian-routes-p2-083.test.ts:144:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: RF-3: restricted guardian delegation create → 409 PICKUP_RESTRICTED, nothing written, existing delegations untouched
+    not ok 8 - RF-3: restricted guardian delegation create → 409 PICKUP_RESTRICTED, nothing written, existing delegations untouched
+      ---
+      duration_ms: 13.956839
+      location: '/workspace/rideguard-wt-backend-p2083/services/cloud-api/test/restricted-guardian-routes-p2-083.test.ts:2:4522'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"delegationId":"e034f7bb-9f34-4576-9bdd-c5cc5166103d","studentId":"44444444-4444-4444-8444-444444444404","schoolId":"22222222-2222-4222-8222-222222222201","tenantId":"11111111-1111-4111-8111-111111111111","schoolDate":"2026-10-15","windowStart":"2026-10-16T04:35:31.510Z","windowEnd":"2026-10-16T05:36:31.510Z","delegateName":"P2-083 synthetic","state":"active","parentStatus":"completed","authorizationRevision":1,"version":1,"createdAt":"2026-10-16T04:36:31.512Z","consumptionReleaseCommitId":null,"claimToken":"claim_L-2m6sbCxFimUCzInt4Bgu-uPe5MF6fC","claimExpiresAt":"2026-10-16T05:36:31.510Z"}
+        
+        201 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 201
+      operator: 'strictEqual'
+      stack: |-
+        denied (/workspace/rideguard-wt-backend-p2083/services/cloud-api/test/restricted-guardian-routes-p2-083.test.ts:73:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2083/services/cloud-api/test/restricted-guardian-routes-p2-083.test.ts:155:13)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: RF-3: one expired + one active row → allowed (no false 403), either insertion order
+    not ok 9 - RF-3: one expired + one active row → allowed (no false 403), either insertion order
+      ---
+      duration_ms: 3.484504
+      location: '/workspace/rideguard-wt-backend-p2083/services/cloud-api/test/restricted-guardian-routes-p2-083.test.ts:2:5188'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly equal:
+        
+        403 !== 201
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 201
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2083/services/cloud-api/test/restricted-guardian-routes-p2-083.test.ts:164:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: RF-3: create_delegation only on the expired row → 403 PERMISSION_DENIED; no active row → 403 RELATIONSHIP_REQUIRED
+    not ok 10 - RF-3: create_delegation only on the expired row → 403 PERMISSION_DENIED; no active row → 403 RELATIONSHIP_REQUIRED
+      ---
+      duration_ms: 3.235652
+      location: '/workspace/rideguard-wt-backend-p2083/services/cloud-api/test/restricted-guardian-routes-p2-083.test.ts:2:5660'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly equal:
+        + actual - expected
+        
+        + 'RELATIONSHIP_REQUIRED'
+        - 'PERMISSION_DENIED'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 'PERMISSION_DENIED'
+      actual: 'RELATIONSHIP_REQUIRED'
+      operator: 'strictEqual'
+      stack: |-
+        denied (/workspace/rideguard-wt-backend-p2083/services/cloud-api/test/restricted-guardian-routes-p2-083.test.ts:74:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2083/services/cloud-api/test/restricted-guardian-routes-p2-083.test.ts:171:13)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    1..10
+not ok 1 - P2-083 restricted guardian routes (sqljs)
+  ---
+  duration_ms: 212.895385
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2083/services/cloud-api/test/restricted-guardian-routes-p2-083.test.ts:1:738'
+  failureType: 'subtestsFailed'
+  error: '8 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: P2-083 restricted guardian routes (pglite)
+    # Subtest: RF-1: unrestricted active link listed as active with restrictionRef null
+    ok 1 - RF-1: unrestricted active link listed as active with restrictionRef null
+      ---
+      duration_ms: 11.092313
+      ...
+    # Subtest: RF-1: restricted link is not listed (not presented as active); raw ref never returned
+    not ok 2 - RF-1: restricted link is not listed (not presented as active); raw ref never returned
+      ---
+      duration_ms: 7.419244
+      location: '/workspace/rideguard-wt-backend-p2083/services/cloud-api/test/restricted-guardian-routes-p2-083.test.ts:2:1914'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly deep-equal:
+        + actual - expected
+        
+          [
+        +   '44444444-4444-4444-8444-444444444404',
+            '44444444-4444-4444-8444-444444444405'
+          ]
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+        0: '44444444-4444-4444-8444-444444444405'
+      actual:
+        0: '44444444-4444-4444-8444-444444444404'
+        1: '44444444-4444-4444-8444-444444444405'
+      operator: 'deepStrictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2083/services/cloud-api/test/restricted-guardian-routes-p2-083.test.ts:107:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: RF-1: expired link not listed; expired + active → one active entry; seed restricted guardian (Casey) sees no raw ref
+    not ok 3 - RF-1: expired link not listed; expired + active → one active entry; seed restricted guardian (Casey) sees no raw ref
+      ---
+      duration_ms: 12.927224
+      location: '/workspace/rideguard-wt-backend-p2083/services/cloud-api/test/restricted-guardian-routes-p2-083.test.ts:2:2349'
+      failureType: 'testCodeFailure'
+      error: |-
+        The input was expected to not match the regular expression /synthetic-restricted|restrictionRef":"/. Input:
+        
+        '{"relationships":[{"id":"99999999-9999-4999-8999-999999999903","schoolId":"22222222-2222-4222-8222-222222222201","guardianUserId":"33333333-3333-4333-8333-333333333307","studentId":"44444444-4444-4444-8444-444444444404","studentDisplayName":"Jordan Quinn","source":"school_roster","permissions":["view_today"],"effectiveFrom":"Mon Aug 31 2026 19:00:00 GMT-0500 (Central Daylight Time)","effectiveTo":null,"restrictionRef":"synthetic-restricted-visibility","status":"active"}]}'
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+      actual: '{"relationships":[{"id":"99999999-9999-4999-8999-999999999903","schoolId":"22222222-2222-4222-8222-222222222201","guardianUserId":"33333333-3333-4333-8333-333333333307","studentId":"44444444-4444-4444-8444-444444444404","studentDisplayName":"Jordan Quinn","source":"school_roster","permissions":["view_today"],"effectiveFrom":"Mon Aug 31 2026 19:00:00 GMT-0500 (Central Daylight Time)","effectiveTo":null,"restrictionRef":"synthetic-restricted-visibility","status":"active"}]}'
+      operator: 'doesNotMatch'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2083/services/cloud-api/test/restricted-guardian-routes-p2-083.test.ts:120:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: RF-1: staff pending view unchanged (still 200 for school_admin)
+    ok 4 - RF-1: staff pending view unchanged (still 200 for school_admin)
+      ---
+      duration_ms: 4.778242
+      ...
+    # Subtest: RF-2: restricted guardian change request → 409 PICKUP_RESTRICTED, nothing written
+    not ok 5 - RF-2: restricted guardian change request → 409 PICKUP_RESTRICTED, nothing written
+      ---
+      duration_ms: 27.894741
+      location: '/workspace/rideguard-wt-backend-p2083/services/cloud-api/test/restricted-guardian-routes-p2-083.test.ts:2:3351'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"changeRequest":{"changeRequestId":"f0cdf088-5391-4c18-8cfa-ed8a3cf88c3b","studentId":"44444444-4444-4444-8444-444444444404","schoolId":"22222222-2222-4222-8222-222222222201","planDate":"2026-10-15","requestedByUserId":"33333333-3333-4333-8333-33333308301e","fromMethod":"car","toMethod":"bus","disposition":"pending_school_review","cutoffClass":"within-cutoff","reason":"P2-083 synthetic","decidedByUserId":null,"decidedAt":null,"cancelReason":null,"version":1,"createdAt":"Thu Oct 15 2026 23:36:33 GMT-0500 (Central Daylight Time)"},"plan":{"planId":"aaaa1111-1111-4111-8111-111111111101","studentId":"44444444-4444-4444-8444-444444444404","schoolId":"22222222-2222-4222-8222-222222222201","planDate":"2026-10-15","method":"car","windowStart":null,"windowEnd":null,"version":1},"policyNote":"School review required (bus method and/or cutoff passed). Live plan not mutated."}
+        
+        201 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 201
+      operator: 'strictEqual'
+      stack: |-
+        denied (/workspace/rideguard-wt-backend-p2083/services/cloud-api/test/restricted-guardian-routes-p2-083.test.ts:73:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2083/services/cloud-api/test/restricted-guardian-routes-p2-083.test.ts:132:13)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: RF-2: restricted (multi-row: active unrestricted + active restricted) → 409; reads → 403 RELATIONSHIP_DENIED
+    not ok 6 - RF-2: restricted (multi-row: active unrestricted + active restricted) → 409; reads → 403 RELATIONSHIP_DENIED
+      ---
+      duration_ms: 16.940172
+      location: '/workspace/rideguard-wt-backend-p2083/services/cloud-api/test/restricted-guardian-routes-p2-083.test.ts:2:3599'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"changeRequest":{"changeRequestId":"0389f591-0d47-4c9f-957d-49a847ba0830","studentId":"44444444-4444-4444-8444-444444444404","schoolId":"22222222-2222-4222-8222-222222222201","planDate":"2026-10-15","requestedByUserId":"33333333-3333-4333-8333-33333308301f","fromMethod":"car","toMethod":"bus","disposition":"pending_school_review","cutoffClass":"within-cutoff","reason":"P2-083 synthetic","decidedByUserId":null,"decidedAt":null,"cancelReason":null,"version":1,"createdAt":"Thu Oct 15 2026 23:36:33 GMT-0500 (Central Daylight Time)"},"plan":{"planId":"aaaa1111-1111-4111-8111-111111111101","studentId":"44444444-4444-4444-8444-444444444404","schoolId":"22222222-2222-4222-8222-222222222201","planDate":"2026-10-15","method":"car","windowStart":null,"windowEnd":null,"version":1},"policyNote":"School review required (bus method and/or cutoff passed). Live plan not mutated."}
+        
+        201 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 201
+      operator: 'strictEqual'
+      stack: |-
+        denied (/workspace/rideguard-wt-backend-p2083/services/cloud-api/test/restricted-guardian-routes-p2-083.test.ts:73:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2083/services/cloud-api/test/restricted-guardian-routes-p2-083.test.ts:137:13)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: RF-2: unrestricted control (expired + active rows) → 201 and plan read 200
+    not ok 7 - RF-2: unrestricted control (expired + active rows) → 201 and plan read 200
+      ---
+      duration_ms: 6.210005
+      location: '/workspace/rideguard-wt-backend-p2083/services/cloud-api/test/restricted-guardian-routes-p2-083.test.ts:2:4118'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"RELATIONSHIP_DENIED","message":"No active guardian relationship for student/school","requestId":"req_mvah6rq4_0w5jo3"}
+        
+        403 !== 201
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 201
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2083/services/cloud-api/test/restricted-guardian-routes-p2-083.test.ts:144:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: RF-3: restricted guardian delegation create → 409 PICKUP_RESTRICTED, nothing written, existing delegations untouched
+    not ok 8 - RF-3: restricted guardian delegation create → 409 PICKUP_RESTRICTED, nothing written, existing delegations untouched
+      ---
+      duration_ms: 19.921546
+      location: '/workspace/rideguard-wt-backend-p2083/services/cloud-api/test/restricted-guardian-routes-p2-083.test.ts:2:4522'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"delegationId":"076d9c2d-1b24-4ed4-9ab1-db7c18567029","studentId":"44444444-4444-4444-8444-444444444404","schoolId":"22222222-2222-4222-8222-222222222201","tenantId":"11111111-1111-4111-8111-111111111111","schoolDate":"Wed Oct 14","windowStart":"Thu Oct 15 2026 23:35:33 GMT-0500 (Central Daylight Time)","windowEnd":"Fri Oct 16 2026 00:36:33 GMT-0500 (Central Daylight Time)","delegateName":"P2-083 synthetic","state":"active","parentStatus":"completed","authorizationRevision":1,"version":1,"createdAt":"Thu Oct 15 2026 23:36:33 GMT-0500 (Central Daylight Time)","consumptionReleaseCommitId":null,"claimToken":"claim_t7xQ6c1yH8oGnHsi7w1VxgL9QUfJvbt0","claimExpiresAt":"2026-10-16T05:36:33.645Z"}
+        
+        201 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 201
+      operator: 'strictEqual'
+      stack: |-
+        denied (/workspace/rideguard-wt-backend-p2083/services/cloud-api/test/restricted-guardian-routes-p2-083.test.ts:73:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2083/services/cloud-api/test/restricted-guardian-routes-p2-083.test.ts:155:13)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: RF-3: one expired + one active row → allowed (no false 403), either insertion order
+    not ok 9 - RF-3: one expired + one active row → allowed (no false 403), either insertion order
+      ---
+      duration_ms: 10.016679
+      location: '/workspace/rideguard-wt-backend-p2083/services/cloud-api/test/restricted-guardian-routes-p2-083.test.ts:2:5188'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly equal:
+        
+        403 !== 201
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 201
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2083/services/cloud-api/test/restricted-guardian-routes-p2-083.test.ts:164:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: RF-3: create_delegation only on the expired row → 403 PERMISSION_DENIED; no active row → 403 RELATIONSHIP_REQUIRED
+    not ok 10 - RF-3: create_delegation only on the expired row → 403 PERMISSION_DENIED; no active row → 403 RELATIONSHIP_REQUIRED
+      ---
+      duration_ms: 8.98755
+      location: '/workspace/rideguard-wt-backend-p2083/services/cloud-api/test/restricted-guardian-routes-p2-083.test.ts:2:5660'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly equal:
+        + actual - expected
+        
+        + 'RELATIONSHIP_REQUIRED'
+        - 'PERMISSION_DENIED'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 'PERMISSION_DENIED'
+      actual: 'RELATIONSHIP_REQUIRED'
+      operator: 'strictEqual'
+      stack: |-
+        denied (/workspace/rideguard-wt-backend-p2083/services/cloud-api/test/restricted-guardian-routes-p2-083.test.ts:74:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2083/services/cloud-api/test/restricted-guardian-routes-p2-083.test.ts:171:13)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    1..10
+not ok 2 - P2-083 restricted guardian routes (pglite)
+  ---
+  duration_ms: 2147.053089
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2083/services/cloud-api/test/restricted-guardian-routes-p2-083.test.ts:1:738'
+  failureType: 'subtestsFailed'
+  error: '8 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..2
+# tests 20
+# suites 2
+# pass 4
+# fail 16
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2846.367159
