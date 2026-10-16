@@ -1,0 +1,123 @@
+# reviewed=4c8cfa655f2d5a5b1d5567f706c79de90a765db9 driver=pglite
+TAP version 13
+# PROBE[pglite] unknown guardian reserve -> 409/VISIT_MISMATCH body={"code":"VISIT_MISMATCH","message":"Visit arriving party is not a guardian or active delegate for the student","requestId":"req_mvaebp7g_2azyas"}
+# Subtest: P2-082s N-1/N-2 recheck (pglite)
+    # Subtest: baseline: unknown (never-linked) guardian visit_party row -> reserve 409 VISIT_MISMATCH (shape reference)
+    ok 1 - baseline: unknown (never-linked) guardian visit_party row -> reserve 409 VISIT_MISMATCH (shape reference)
+      ---
+      duration_ms: 40.038715
+      ...
+# PROBE[pglite] N-1 restricted reserve -> 409/VISIT_MISMATCH changed=[] sameShape=true leak=false rowsUnchanged=true
+    # Subtest: N-1 restricted creator after QR delegate visit_party -> reserve 409, no write, same shape, rows not voided
+    ok 2 - N-1 restricted creator after QR delegate visit_party -> reserve 409, no write, same shape, rows not voided
+      ---
+      duration_ms: 49.617779
+      ...
+# PROBE[pglite] N-1 restricted commit -> 409/VISIT_MISMATCH changed=[] sameShape=true leak=false rowsUnchanged=true
+    # Subtest: N-1 restricted creator between reserve and commit -> commit 409, no write, rows not voided
+    ok 3 - N-1 restricted creator between reserve and commit -> commit 409, no write, rows not voided
+      ---
+      duration_ms: 57.218243
+      ...
+# PROBE[pglite] N-1 expired reserve -> 409/VISIT_MISMATCH changed=[] sameShape=true leak=false rowsUnchanged=true
+    # Subtest: N-1 expired creator after QR delegate visit_party -> reserve 409, no write, same shape, rows not voided
+    ok 4 - N-1 expired creator after QR delegate visit_party -> reserve 409, no write, same shape, rows not voided
+      ---
+      duration_ms: 40.888068
+      ...
+# PROBE[pglite] N-1 expired commit -> 409/VISIT_MISMATCH changed=[] sameShape=true leak=false rowsUnchanged=true
+    # Subtest: N-1 expired creator between reserve and commit -> commit 409, no write, rows not voided
+    ok 5 - N-1 expired creator between reserve and commit -> commit 409, no write, rows not voided
+      ---
+      duration_ms: 57.07631
+      ...
+# PROBE[pglite] N-1 unlinked reserve -> 409/VISIT_MISMATCH changed=[] sameShape=true leak=false rowsUnchanged=true
+    # Subtest: N-1 unlinked creator after QR delegate visit_party -> reserve 409, no write, same shape, rows not voided
+    ok 6 - N-1 unlinked creator after QR delegate visit_party -> reserve 409, no write, same shape, rows not voided
+      ---
+      duration_ms: 42.712114
+      ...
+# PROBE[pglite] N-1 unlinked commit -> 409/VISIT_MISMATCH changed=[] sameShape=true leak=false rowsUnchanged=true
+    # Subtest: N-1 unlinked creator between reserve and commit -> commit 409, no write, rows not voided
+    ok 7 - N-1 unlinked creator between reserve and commit -> commit 409, no write, rows not voided
+      ---
+      duration_ms: 54.945378
+      ...
+# PROBE[pglite] eligible creator reserve 200/ok commit 200/ok
+    # Subtest: control: eligible creator QR delegate -> reserve 200 -> commit 200
+    ok 8 - control: eligible creator QR delegate -> reserve 200 -> commit 200
+      ---
+      duration_ms: 42.85493
+      ...
+# PROBE[pglite] restricted creator reserve 409/VISIT_MISMATCH; after lift 200/ok
+    # Subtest: control: creator restriction lifted -> access restored
+    ok 9 - control: creator restriction lifted -> access restored
+      ---
+      duration_ms: 39.428334
+      ...
+# PROBE[pglite] N-2 expired+active (expired first) reserve -> 200/ok
+    # Subtest: N-2 expired+active (expired first) -> 200
+    ok 10 - N-2 expired+active (expired first) -> 200
+      ---
+      duration_ms: 34.077167
+      ...
+# PROBE[pglite] N-2 active+expired (active first) reserve -> 200/ok
+    # Subtest: N-2 active+expired (active first) -> 200
+    ok 11 - N-2 active+expired (active first) -> 200
+      ---
+      duration_ms: 36.460336
+      ...
+# PROBE[pglite] N-2 active+restricted (active first) reserve -> 409/VISIT_MISMATCH changed=[]
+    # Subtest: N-2 active+restricted (active first) -> 409
+    ok 12 - N-2 active+restricted (active first) -> 409
+      ---
+      duration_ms: 42.854907
+      ...
+# PROBE[pglite] N-2 restricted+active (restricted first) reserve -> 409/VISIT_MISMATCH changed=[]
+    # Subtest: N-2 restricted+active (restricted first) -> 409
+    ok 13 - N-2 restricted+active (restricted first) -> 409
+      ---
+      duration_ms: 45.125358
+      ...
+# PROBE[pglite] restricted guardian create delegation -> 201/ok
+# PROBE[pglite]   ...that delegation's delegate reserve -> 409/VISIT_MISMATCH (c2 backstop)
+    # Subtest: NOTE requireLinkedWithCreatePerm: restricted guardian POST /v1/delegations
+    ok 14 - NOTE requireLinkedWithCreatePerm: restricted guardian POST /v1/delegations
+      ---
+      duration_ms: 26.596855
+      ...
+# PROBE[pglite] create delegation, expired first -> 403/RELATIONSHIP_REQUIRED
+# PROBE[pglite] create delegation, active first -> 403/RELATIONSHIP_REQUIRED
+    # Subtest: NOTE requireLinkedWithCreatePerm order dependence: expired+active rows
+    ok 15 - NOTE requireLinkedWithCreatePerm order dependence: expired+active rows
+      ---
+      duration_ms: 15.293253
+      ...
+# PROBE[pglite] restricted guardian change-request -> 201/ok body={"changeRequest":{"changeRequestId":"8508086b-5469-4766-ad36-c93cb885f1e5","studentId":"44444444-4444-4444-8444-444444444404","schoolId":"22222222-2222-4222-8222-222222222201","planDate":"2026-10-15",; GET plan -> 200/ok
+    # Subtest: NOTE requireActiveRelationship: restricted guardian plan change request + GET plan
+# PROBE[pglite] GET /v1/relationships -> 200/ok entries={status:active,restrictionRef:"synthetic-p2082s-restriction"}
+# PROBE[pglite] GET /v1/parent/today -> 200/ok containsRestriction=false body={"generatedAt":"2026-10-16T03:16:25.437Z","schoolId":"22222222-2222-4222-8222-222222222201","schoolName":"Oakridge Elementary (synthetic)","timezone":"America/Chicago","schoolDate":"2026-10-15","guardian":{"userId":"33333333-3333-4333-8333-333333082521","displayName":"P2-082s guardian"},"children":[
+    ok 16 - NOTE requireActiveRelationship: restricted guardian plan change request + GET plan
+      ---
+      duration_ms: 17.077785
+      ...
+    # Subtest: NOTE listGuardianRelationships: restricted guardian GET /v1/relationships + /v1/parent/today
+    ok 17 - NOTE listGuardianRelationships: restricted guardian GET /v1/relationships + /v1/parent/today
+      ---
+      duration_ms: 12.965959
+      ...
+    1..17
+ok 1 - P2-082s N-1/N-2 recheck (pglite)
+  ---
+  duration_ms: 2775.489021
+  type: 'suite'
+  ...
+1..1
+# tests 17
+# suites 1
+# pass 17
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3288.422034

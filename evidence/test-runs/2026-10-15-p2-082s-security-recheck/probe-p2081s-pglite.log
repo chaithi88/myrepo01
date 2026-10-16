@@ -1,0 +1,90 @@
+# reviewed=4c8cfa655f2d5a5b1d5567f706c79de90a765db9 driver=pglite
+TAP version 13
+# PROBE[pglite] unknown guardian reserve -> 409/VISIT_MISMATCH body={"code":"VISIT_MISMATCH","message":"Visit arriving party is not a guardian or active delegate for the student","requestId":"req_mvaec5ma_kxplac"} changed=[]
+# Subtest: P2-081s F-1 recheck (pglite)
+    # Subtest: baseline: unknown (never-linked) guardian visit_party row -> reserve 409 VISIT_MISMATCH (shape reference)
+    ok 1 - baseline: unknown (never-linked) guardian visit_party row -> reserve 409 VISIT_MISMATCH (shape reference)
+      ---
+      duration_ms: 66.6207
+      ...
+# PROBE[pglite] restricted reserve -> 409/VISIT_MISMATCH changed=[] sameShapeAsUnknown=true leak=false
+    # Subtest: restricted after arrival -> reserve 409 VISIT_MISMATCH, no write, same body shape as unknown
+    ok 2 - restricted after arrival -> reserve 409 VISIT_MISMATCH, no write, same body shape as unknown
+      ---
+      duration_ms: 44.9183
+      ...
+# PROBE[pglite] restricted commit -> 409/VISIT_MISMATCH changed=[] sameShapeAsUnknown=true leak=false
+    # Subtest: restricted between reserve and commit -> commit 409 VISIT_MISMATCH, no write
+    ok 3 - restricted between reserve and commit -> commit 409 VISIT_MISMATCH, no write
+      ---
+      duration_ms: 54.475911
+      ...
+# PROBE[pglite] expired reserve -> 409/VISIT_MISMATCH changed=[] sameShapeAsUnknown=true leak=false
+    # Subtest: expired after arrival -> reserve 409 VISIT_MISMATCH, no write, same body shape as unknown
+    ok 4 - expired after arrival -> reserve 409 VISIT_MISMATCH, no write, same body shape as unknown
+      ---
+      duration_ms: 34.409043
+      ...
+# PROBE[pglite] expired commit -> 409/VISIT_MISMATCH changed=[] sameShapeAsUnknown=true leak=false
+    # Subtest: expired between reserve and commit -> commit 409 VISIT_MISMATCH, no write
+    ok 5 - expired between reserve and commit -> commit 409 VISIT_MISMATCH, no write
+      ---
+      duration_ms: 45.848803
+      ...
+# PROBE[pglite] unlinked reserve -> 409/VISIT_MISMATCH changed=[] sameShapeAsUnknown=true leak=false
+    # Subtest: unlinked after arrival -> reserve 409 VISIT_MISMATCH, no write, same body shape as unknown
+    ok 6 - unlinked after arrival -> reserve 409 VISIT_MISMATCH, no write, same body shape as unknown
+      ---
+      duration_ms: 35.569109
+      ...
+# PROBE[pglite] unlinked commit -> 409/VISIT_MISMATCH changed=[] sameShapeAsUnknown=true leak=false
+    # Subtest: unlinked between reserve and commit -> commit 409 VISIT_MISMATCH, no write
+    ok 7 - unlinked between reserve and commit -> commit 409 VISIT_MISMATCH, no write
+      ---
+      duration_ms: 45.156419
+      ...
+# PROBE[pglite] eligible reserve 200/ok commit 200/ok
+    # Subtest: eligible control: arrival -> reserve 200 -> commit 200
+    ok 8 - eligible control: arrival -> reserve 200 -> commit 200
+      ---
+      duration_ms: 35.761188
+      ...
+# PROBE[pglite] restricted reserve 409/VISIT_MISMATCH; after lift reserve 200/ok
+    # Subtest: restriction lifted -> access restored (helper is live, no sticky state)
+    ok 9 - restriction lifted -> access restored (helper is live, no sticky state)
+      ---
+      duration_ms: 32.627173
+      ...
+# PROBE[pglite] dual-rel restricted reserve 409/VISIT_MISMATCH
+    # Subtest: two active relationships, one restricted -> restricted wins (fail closed)
+    ok 10 - two active relationships, one restricted -> restricted wins (fail closed)
+      ---
+      duration_ms: 18.675789
+      ...
+# PROBE[pglite] whitespace restriction_ref reserve 200/ok (documented, not asserted)
+    # Subtest: NOTE whitespace-only restriction_ref is treated as unrestricted (Q2 predicate)
+    ok 11 - NOTE whitespace-only restriction_ref is treated as unrestricted (Q2 predicate)
+      ---
+      duration_ms: 25.207583
+      ...
+# PROBE[pglite] c2 QR validate 200/ok; creator restricted; reserve -> 409/VISIT_MISMATCH changed=[]
+    # Subtest: NOTE c2 residual: delegate row whose delegation CREATOR is restricted still satisfies family match
+    ok 12 - NOTE c2 residual: delegate row whose delegation CREATOR is restricted still satisfies family match
+      ---
+      duration_ms: 29.675957
+      ...
+    1..12
+ok 1 - P2-081s F-1 recheck (pglite)
+  ---
+  duration_ms: 2792.854651
+  type: 'suite'
+  ...
+1..1
+# tests 12
+# suites 1
+# pass 12
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3233.932998
