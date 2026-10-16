@@ -1,5 +1,7 @@
 # P2-074 QA delta — SUMMARY
 
+> Tip tested: **549cb87** (`549cb87e42ee2dd8ae3ba02045e78b6f270bda3a`) — product tip tested *before* the Backend P2-073 merge (f3d39a9). P2-073 is not covered by this run.
+
 Tip: `549cb87e42ee2dd8ae3ba02045e78b6f270bda3a` (main; includes merge 06939da Backend P2-065/066). AUTH_MODE=signed-synthetic, synthetic data only.
 
 | Suite | Driver | Result | Status |
