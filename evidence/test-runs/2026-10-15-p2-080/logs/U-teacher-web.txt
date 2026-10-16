@@ -1,0 +1,664 @@
+
+> @rideguard/teacher-web@0.0.1 test
+> node --import tsx --test test/api-client.test.ts test/enhanced-verification.test.ts test/freshness.test.ts test/dismissal-outcome.test.ts test/classroom-filter.test.ts test/hold-reason.test.ts test/hold-retain-gate.test.ts test/pickup-hold-visibility.test.ts test/guardian-arrival.test.ts
+
+TAP version 13
+# Subtest: teacher-web api client helpers
+    # Subtest: defaults API base to cloud-api port 4000
+    ok 1 - defaults API base to cloud-api port 4000
+      ---
+      duration_ms: 1.247477
+      ...
+    # Subtest: hold and retain APIs are available (W1-012)
+    ok 2 - hold and retain APIs are available (W1-012)
+      ---
+      duration_ms: 0.162651
+      ...
+    # Subtest: holdDismissal POSTs with idempotency and body
+    ok 3 - holdDismissal POSTs with idempotency and body
+      ---
+      duration_ms: 31.984623
+      ...
+    # Subtest: retainDismissal POSTs reason staff disposition — not collected
+    ok 4 - retainDismissal POSTs reason staff disposition — not collected
+      ---
+      duration_ms: 0.693513
+      ...
+    # Subtest: maps synthetic actors and workspaces
+    ok 5 - maps synthetic actors and workspaces
+      ---
+      duration_ms: 1.139915
+      ...
+    # Subtest: resolves synthetic student display names
+    ok 6 - resolves synthetic student display names
+      ---
+      duration_ms: 0.278236
+      ...
+    # Subtest: builds unique idempotency keys
+    ok 7 - builds unique idempotency keys
+      ---
+      duration_ms: 0.324071
+      ...
+    # Subtest: ApiClientError carries code and conflict helper
+    ok 8 - ApiClientError carries code and conflict helper
+      ---
+      duration_ms: 0.336211
+      ...
+    # Subtest: eligibility: holdable/retainable; retain never collected
+    ok 9 - eligibility: holdable/retainable; retain never collected
+      ---
+      duration_ms: 0.78472
+      ...
+    # Subtest: mintDemoToken produces three-segment HS256 JWT with syn claim
+    ok 10 - mintDemoToken produces three-segment HS256 JWT with syn claim
+      ---
+      duration_ms: 19.0273
+      ...
+    # Subtest: apiRequest never sends raw actorId as Bearer
+    ok 11 - apiRequest never sends raw actorId as Bearer
+      ---
+      duration_ms: 10.506244
+      ...
+    1..11
+ok 1 - teacher-web api client helpers
+  ---
+  duration_ms: 68.873963
+  type: 'suite'
+  ...
+# Subtest: assignments from GET /v1/me
+    # Subtest: Oak classroom staff membership is room-101 only and does not invent rooms
+    ok 1 - Oak classroom staff membership is room-101 only and does not invent rooms
+      ---
+      duration_ms: 1.803684
+      ...
+    # Subtest: ignores a missing assignment list and blank ids
+    ok 2 - ignores a missing assignment list and blank ids
+      ---
+      duration_ms: 0.175434
+      ...
+    # Subtest: single assignment with no pick auto-scopes to that room
+    ok 3 - single assignment with no pick auto-scopes to that room
+      ---
+      duration_ms: 0.18183
+      ...
+    # Subtest: two or more assignments and no query is CLASSROOM_REQUIRED
+    ok 4 - two or more assignments and no query is CLASSROOM_REQUIRED
+      ---
+      duration_ms: 0.288329
+      ...
+    # Subtest: unknown or out-of-assignment classroom is CLASSROOM_DENIED
+    ok 5 - unknown or out-of-assignment classroom is CLASSROOM_DENIED
+      ---
+      duration_ms: 0.193796
+      ...
+    # Subtest: zero assignments and no pick stays empty rather than the school roster
+    ok 6 - zero assignments and no pick stays empty rather than the school roster
+      ---
+      duration_ms: 0.128612
+      ...
+    1..6
+ok 2 - assignments from GET /v1/me
+  ---
+  duration_ms: 4.477381
+  type: 'suite'
+  ...
+# Subtest: projectClassroomBoard
+    # Subtest: auto-scopes a single assignment and hides other rooms
+    ok 1 - auto-scopes a single assignment and hides other rooms
+      ---
+      duration_ms: 0.283216
+      ...
+    # Subtest: does not fill a missing dismissal.classroomId from the student name
+    ok 2 - does not fill a missing dismissal.classroomId from the student name
+      ---
+      duration_ms: 0.163161
+      ...
+    # Subtest: multi assignment without a query returns CLASSROOM_REQUIRED and no mixed list
+    ok 3 - multi assignment without a query returns CLASSROOM_REQUIRED and no mixed list
+      ---
+      duration_ms: 0.173115
+      ...
+    # Subtest: out-of-assignment selection hides every student
+    ok 4 - out-of-assignment selection hides every student
+      ---
+      duration_ms: 0.139117
+      ...
+    # Subtest: uses dismissal.classroomId, including when the same student id is in another room
+    ok 5 - uses dismissal.classroomId, including when the same student id is in another room
+      ---
+      duration_ms: 0.125259
+      ...
+    # Subtest: switching classrooms replaces the visible set and does not union
+    ok 6 - switching classrooms replaces the visible set and does not union
+      ---
+      duration_ms: 0.232297
+      ...
+    # Subtest: reconnect replaces the board and does not resurrect the previous classroom
+    ok 7 - reconnect replaces the board and does not resurrect the previous classroom
+      ---
+      duration_ms: 0.237054
+      ...
+    # Subtest: reconnect to an empty snapshot clears the previous classroom
+    ok 8 - reconnect to an empty snapshot clears the previous classroom
+      ---
+      duration_ms: 0.090475
+      ...
+    # Subtest: reconnect without a classroom choice does not union the previous room
+    ok 9 - reconnect without a classroom choice does not union the previous room
+      ---
+      duration_ms: 0.082589
+      ...
+    1..9
+ok 3 - projectClassroomBoard
+  ---
+  duration_ms: 1.906964
+  type: 'suite'
+  ...
+# Subtest: classroom query paths
+    # Subtest: scopes dismissal, snapshot, and SSE paths and leaves pickup unscoped when omitted
+    ok 1 - scopes dismissal, snapshot, and SSE paths and leaves pickup unscoped when omitted
+      ---
+      duration_ms: 0.407367
+      ...
+    1..1
+ok 4 - classroom query paths
+  ---
+  duration_ms: 0.488408
+  type: 'suite'
+  ...
+# Subtest: teacher-web dismissalOutcome (P2-023 / align P2-024)
+    # Subtest: maps release_authorized → in-progress / Authorized release
+    ok 1 - maps release_authorized → in-progress / Authorized release
+      ---
+      duration_ms: 0.692237
+      ...
+    # Subtest: maps handed_over → completed / Physical handoff confirmed
+    ok 2 - maps handed_over → completed / Physical handoff confirmed
+      ---
+      duration_ms: 0.11339
+      ...
+    # Subtest: ready_for_pickup is staging-only, not handoff
+    ok 3 - ready_for_pickup is staging-only, not handoff
+      ---
+      duration_ms: 0.145216
+      ...
+    # Subtest: formatSharedDemoOutcome keeps consume ≠ physical
+    ok 4 - formatSharedDemoOutcome keeps consume ≠ physical
+      ---
+      duration_ms: 0.166091
+      ...
+    1..4
+ok 5 - teacher-web dismissalOutcome (P2-023 / align P2-024)
+  ---
+  duration_ms: 1.981582
+  type: 'suite'
+  ...
+# Subtest: enhanced verification helpers
+    # Subtest: builds chips for validate → commit → physical without optimistic done
+    ok 1 - builds chips for validate → commit → physical without optimistic done
+      ---
+      duration_ms: 0.732855
+      ...
+    # Subtest: maps roles: verifier UI vs pickup reserve/commit vs verifier driver write
+    ok 2 - maps roles: verifier UI vs pickup reserve/commit vs verifier driver write
+      ---
+      duration_ms: 0.159542
+      ...
+    # Subtest: formats denials and classroom consequence labels
+    ok 3 - formats denials and classroom consequence labels
+      ---
+      duration_ms: 0.442549
+      ...
+    1..3
+ok 6 - enhanced verification helpers
+  ---
+  duration_ms: 2.015919
+  type: 'suite'
+  ...
+# Subtest: enhanced API client methods
+    # Subtest: validateQrPresentation POSTs opaqueToken + visitId with idempotency (no consume)
+    ok 1 - validateQrPresentation POSTs opaqueToken + visitId with idempotency (no consume)
+      ---
+      duration_ms: 32.956296
+      ...
+    # Subtest: reserveRelease and commitConsumption POST expected bodies
+    ok 2 - reserveRelease and commitConsumption POST expected bodies
+      ---
+      duration_ms: 1.545799
+      ...
+    # Subtest: recordDriverVerification POSTs driver evidence fields
+    ok 3 - recordDriverVerification POSTs driver evidence fields
+      ---
+      duration_ms: 0.648178
+      ...
+    # Subtest: ApiClientError surfaces Enhanced denial codes
+    ok 4 - ApiClientError surfaces Enhanced denial codes
+      ---
+      duration_ms: 0.253296
+      ...
+    1..4
+ok 7 - enhanced API client methods
+  ---
+  duration_ms: 35.642529
+  type: 'suite'
+  ...
+# Subtest: teacher-web freshness
+    # Subtest: isSnapshotAgeStale false within recommended window
+    ok 1 - isSnapshotAgeStale false within recommended window
+      ---
+      duration_ms: 1.17281
+      ...
+    # Subtest: isSnapshotAgeStale true when age exceeds recommendedStaleAfterMs
+    ok 2 - isSnapshotAgeStale true when age exceeds recommendedStaleAfterMs
+      ---
+      duration_ms: 0.136979
+      ...
+    # Subtest: defaults recommendedStaleAfterMs to 10000
+    ok 3 - defaults recommendedStaleAfterMs to 10000
+      ---
+      duration_ms: 0.099938
+      ...
+    # Subtest: treats missing/invalid generatedAt as stale
+    ok 4 - treats missing/invalid generatedAt as stale
+      ---
+      duration_ms: 0.133541
+      ...
+    # Subtest: isHeartbeatMissed after 2× heartbeat interval
+    ok 5 - isHeartbeatMissed after 2× heartbeat interval
+      ---
+      duration_ms: 0.132714
+      ...
+    # Subtest: shouldShowStaleBanner on disconnect even if snapshot fresh
+    ok 6 - shouldShowStaleBanner on disconnect even if snapshot fresh
+      ---
+      duration_ms: 0.122434
+      ...
+    # Subtest: shouldShowStaleBanner on missed heartbeat
+    ok 7 - shouldShowStaleBanner on missed heartbeat
+      ---
+      duration_ms: 0.097836
+      ...
+    # Subtest: shouldShowStaleBanner false when live and fresh
+    ok 8 - shouldShowStaleBanner false when live and fresh
+      ---
+      duration_ms: 0.148637
+      ...
+    1..8
+ok 8 - teacher-web freshness
+  ---
+  duration_ms: 2.945657
+  type: 'suite'
+  ...
+# Subtest: guardian arrival — role gating
+    # Subtest: allows pickup_staff and enhanced_verifier only
+    ok 1 - allows pickup_staff and enhanced_verifier only
+      ---
+      duration_ms: 0.599425
+      ...
+    # Subtest: action is Enhanced-only (Standard gets nothing)
+    ok 2 - action is Enhanced-only (Standard gets nothing)
+      ---
+      duration_ms: 0.154592
+      ...
+    1..2
+ok 9 - guardian arrival — role gating
+  ---
+  duration_ms: 1.515317
+  type: 'suite'
+  ...
+# Subtest: guardian arrival — list rows (name only, confirmable, restricted)
+    # Subtest: confirm only when confirmable:true and not restricted
+    ok 1 - confirm only when confirmable:true and not restricted
+      ---
+      duration_ms: 0.370935
+      ...
+    # Subtest: drives confirmed UI from arrivalConfirmed (and local success)
+    ok 2 - drives confirmed UI from arrivalConfirmed (and local success)
+      ---
+      duration_ms: 0.142181
+      ...
+    # Subtest: does not invent a synthetic catalog — list comes from API payload only
+    ok 3 - does not invent a synthetic catalog — list comes from API payload only
+      ---
+      duration_ms: 0.157095
+      ...
+    1..3
+ok 10 - guardian arrival — list rows (name only, confirmable, restricted)
+  ---
+  duration_ms: 0.932631
+  type: 'suite'
+  ...
+# Subtest: guardian arrival — list unavailable (no synthetic fallback)
+    # Subtest: 404 / 5xx / network → honest unavailable message
+    ok 1 - 404 / 5xx / network → honest unavailable message
+      ---
+      duration_ms: 0.345435
+      ...
+    # Subtest: 403 ROLE_DENIED still surfaces as unavailable (no invented roster)
+    ok 2 - 403 ROLE_DENIED still surfaces as unavailable (no invented roster)
+      ---
+      duration_ms: 0.255385
+      ...
+    1..2
+ok 11 - guardian arrival — list unavailable (no synthetic fallback)
+  ---
+  duration_ms: 0.908917
+  type: 'suite'
+  ...
+# Subtest: guardian arrival — post-confirm copy; holds/handoff unchanged
+    # Subtest: confirmed copy requires verification still
+    ok 1 - confirmed copy requires verification still
+      ---
+      duration_ms: 0.195205
+      ...
+    # Subtest: successful response keeps authority flags false; never enables handoff or clears holds
+    ok 2 - successful response keeps authority flags false; never enables handoff or clears holds
+      ---
+      duration_ms: 0.18045
+      ...
+    # Subtest: held dismissals stay held after a conceptual arrival
+    ok 3 - held dismissals stay held after a conceptual arrival
+      ---
+      duration_ms: 0.244646
+      ...
+    # Subtest: PICKUP_RESTRICTED maps to See office with no detail
+    ok 4 - PICKUP_RESTRICTED maps to See office with no detail
+      ---
+      duration_ms: 0.181135
+      ...
+    1..4
+ok 12 - guardian arrival — post-confirm copy; holds/handoff unchanged
+  ---
+  duration_ms: 0.970405
+  type: 'suite'
+  ...
+# Subtest: guardian arrival — API client (mocked list + POST)
+    # Subtest: listVisitStudentGuardians GETs the P2-077b path
+    ok 1 - listVisitStudentGuardians GETs the P2-077b path
+      ---
+      duration_ms: 32.201059
+      ...
+    # Subtest: list 404 → client throws; helper maps to unavailable (no synthetic list)
+    ok 2 - list 404 → client throws; helper maps to unavailable (no synthetic list)
+      ---
+      duration_ms: 1.031855
+      ...
+    # Subtest: confirmGuardianArrival POSTs studentId+guardianUserId only
+    ok 3 - confirmGuardianArrival POSTs studentId+guardianUserId only
+      ---
+      duration_ms: 1.617788
+      ...
+    1..3
+ok 13 - guardian arrival — API client (mocked list + POST)
+  ---
+  duration_ms: 35.109852
+  type: 'suite'
+  ...
+# Subtest: P2-050 hold reason / disposition across refresh
+    # Subtest: fixture list row matches cloud-api toDto keys (no hold/retain detail)
+    ok 1 - fixture list row matches cloud-api toDto keys (no hold/retain detail)
+      ---
+      duration_ms: 1.577849
+      ...
+    # Subtest: hold action response shows the server reason immediately
+    ok 2 - hold action response shows the server reason immediately
+      ---
+      duration_ms: 0.377636
+      ...
+    # Subtest: after explicit refresh (plain replace) held stays held with honest unavailable reason
+    ok 3 - after explicit refresh (plain replace) held stays held with honest unavailable reason
+      ---
+      duration_ms: 0.154998
+      ...
+    # Subtest: live snapshot replace at same version drops action-only fields (no client cache)
+    ok 4 - live snapshot replace at same version drops action-only fields (no client cache)
+      ---
+      duration_ms: 0.175981
+      ...
+    # Subtest: late snapshot built before the hold cannot regress a held row to unheld
+    ok 5 - late snapshot built before the hold cannot regress a held row to unheld
+      ---
+      duration_ms: 0.198907
+      ...
+    # Subtest: newer server version always wins (e.g. held then retained elsewhere)
+    ok 6 - newer server version always wins (e.g. held then retained elsewhere)
+      ---
+      duration_ms: 0.112778
+      ...
+    # Subtest: snapshot replace is not a union: rows absent from incoming are dropped
+    ok 7 - snapshot replace is not a union: rows absent from incoming are dropped
+      ---
+      duration_ms: 0.106269
+      ...
+    # Subtest: reconnect (board cleared then snapshot) keeps held visible with unavailable reason
+    ok 8 - reconnect (board cleared then snapshot) keeps held visible with unavailable reason
+      ---
+      duration_ms: 0.145614
+      ...
+    # Subtest: hold without a reason is shown as unavailable, never invented
+    ok 9 - hold without a reason is shown as unavailable, never invented
+      ---
+      duration_ms: 0.141176
+      ...
+    # Subtest: server-sent detail is used if Backend later adds it to list rows
+    ok 10 - server-sent detail is used if Backend later adds it to list rows
+      ---
+      duration_ms: 0.218166
+      ...
+    1..10
+ok 14 - P2-050 hold reason / disposition across refresh
+  ---
+  duration_ms: 4.47571
+  type: 'suite'
+  ...
+# Subtest: P2-050 retained stays distinct from collected
+    # Subtest: retain response shows reason + safe disposition
+    ok 1 - retain response shows reason + safe disposition
+      ---
+      duration_ms: 0.258573
+      ...
+    # Subtest: after refresh retained row stays retained with unavailable detail
+    ok 2 - after refresh retained row stays retained with unavailable detail
+      ---
+      duration_ms: 0.252781
+      ...
+    # Subtest: retained is never collected / handed_over
+    ok 3 - retained is never collected / handed_over
+      ---
+      duration_ms: 0.249115
+      ...
+    # Subtest: handed_over has no supervision view (collected ≠ retained ≠ held)
+    ok 4 - handed_over has no supervision view (collected ≠ retained ≠ held)
+      ---
+      duration_ms: 0.096968
+      ...
+    # Subtest: unheld active rows have no supervision view
+    ok 5 - unheld active rows have no supervision view
+      ---
+      duration_ms: 0.211132
+      ...
+    # Subtest: held summary is explicit about not collected
+    ok 6 - held summary is explicit about not collected
+      ---
+      duration_ms: 0.11442
+      ...
+    1..6
+ok 15 - P2-050 retained stays distinct from collected
+  ---
+  duration_ms: 1.408787
+  type: 'suite'
+  ...
+# Subtest: hold/retain role gate (DISMISSAL_HOLD_RETAIN)
+    # Subtest: matches cloud-api role strings pickup_staff | rcc_operator
+    ok 1 - matches cloud-api role strings pickup_staff | rcc_operator
+      ---
+      duration_ms: 1.219252
+      ...
+    # Subtest: allows pickup_staff and rcc_operator from /v1/me roles
+    ok 2 - allows pickup_staff and rcc_operator from /v1/me roles
+      ---
+      duration_ms: 0.159403
+      ...
+    # Subtest: hides Hold/Retain for classroom_staff alone
+    ok 3 - hides Hold/Retain for classroom_staff alone
+      ---
+      duration_ms: 0.127229
+      ...
+    # Subtest: classroom_staff does not see Hold or Retain controls even when state allows
+    ok 4 - classroom_staff does not see Hold or Retain controls even when state allows
+      ---
+      duration_ms: 0.218929
+      ...
+    # Subtest: pickup_staff / rcc_operator see Retain on pickup when state allows
+    ok 5 - pickup_staff / rcc_operator see Retain on pickup when state allows
+      ---
+      duration_ms: 0.164839
+      ...
+    # Subtest: dual-role actor with classroom workspace sees Hold and Retain
+    ok 6 - dual-role actor with classroom workspace sees Hold and Retain
+      ---
+      duration_ms: 0.084224
+      ...
+    1..6
+ok 16 - hold/retain role gate (DISMISSAL_HOLD_RETAIN)
+  ---
+  duration_ms: 2.910527
+  type: 'suite'
+  ...
+# Subtest: session restore before workspace redirect
+    # Subtest: waits while StaffProvider.loading — does not redirect to login yet
+    ok 1 - waits while StaffProvider.loading — does not redirect to login yet
+      ---
+      duration_ms: 0.245312
+      ...
+    # Subtest: redirects home only after restore completes with no actor
+    ok 2 - redirects home only after restore completes with no actor
+      ---
+      duration_ms: 0.144397
+      ...
+    # Subtest: stays on page when restore finishes with matching actor/workspace
+    ok 3 - stays on page when restore finishes with matching actor/workspace
+      ---
+      duration_ms: 0.158461
+      ...
+    # Subtest: cross-workspace redirect only after restore (not while loading)
+    ok 4 - cross-workspace redirect only after restore (not while loading)
+      ---
+      duration_ms: 0.133331
+      ...
+    1..4
+ok 17 - session restore before workspace redirect
+  ---
+  duration_ms: 0.865337
+  type: 'suite'
+  ...
+# Subtest: pickup Hold visibility — role gate
+    # Subtest: shows Hold status panel for pickup_staff and rcc_operator
+    ok 1 - shows Hold status panel for pickup_staff and rcc_operator
+      ---
+      duration_ms: 0.560441
+      ...
+    # Subtest: classroom_staff alone sees nothing new on pickup (no Hold visibility)
+    ok 2 - classroom_staff alone sees nothing new on pickup (no Hold visibility)
+      ---
+      duration_ms: 0.115096
+      ...
+    # Subtest: visibility roles match hold/retain control roles (no wider client gate)
+    ok 3 - visibility roles match hold/retain control roles (no wider client gate)
+      ---
+      duration_ms: 0.144219
+      ...
+    1..3
+ok 18 - pickup Hold visibility — role gate
+  ---
+  duration_ms: 1.627604
+  type: 'suite'
+  ...
+# Subtest: pickup Hold visibility — status from DTO (no invention)
+    # Subtest: renders held status + known operational reason/staff when DTO carries them
+    ok 1 - renders held status + known operational reason/staff when DTO carries them
+      ---
+      duration_ms: 1.004843
+      ...
+    # Subtest: shows honest unavailable when reason/staff/timing missing from server DTO
+    ok 2 - shows honest unavailable when reason/staff/timing missing from server DTO
+      ---
+      duration_ms: 0.162017
+      ...
+    # Subtest: non-held rows produce no Hold visibility view
+    ok 3 - non-held rows produce no Hold visibility view
+      ---
+      duration_ms: 0.099524
+      ...
+    # Subtest: lists only held dismissals from the live board
+    ok 4 - lists only held dismissals from the live board
+      ---
+      duration_ms: 0.191522
+      ...
+    1..4
+ok 19 - pickup Hold visibility — status from DTO (no invention)
+  ---
+  duration_ms: 1.632321
+  type: 'suite'
+  ...
+# Subtest: pickup Hold visibility — no mutation controls
+    # Subtest: documents that create/clear/override/mark-held controls are not part of visibility UI
+    ok 1 - documents that create/clear/override/mark-held controls are not part of visibility UI
+      ---
+      duration_ms: 0.329273
+      ...
+    # Subtest: blocks handoff / authorize-release while held (matches server)
+    ok 2 - blocks handoff / authorize-release while held (matches server)
+      ---
+      duration_ms: 0.139389
+      ...
+    1..2
+ok 20 - pickup Hold visibility — no mutation controls
+  ---
+  duration_ms: 0.661783
+  type: 'suite'
+  ...
+# Subtest: pickup Hold visibility — stale / disconnected indicator
+    # Subtest: marks Hold status possibly out of date when board is stale or offline
+    ok 1 - marks Hold status possibly out of date when board is stale or offline
+      ---
+      duration_ms: 0.362495
+      ...
+    # Subtest: exposes a clear stale message (no custody narrative)
+    ok 2 - exposes a clear stale message (no custody narrative)
+      ---
+      duration_ms: 0.307036
+      ...
+    1..2
+ok 21 - pickup Hold visibility — stale / disconnected indicator
+  ---
+  duration_ms: 0.775897
+  type: 'suite'
+  ...
+# Subtest: pickup Hold visibility — no custody narrative fields
+    # Subtest: rendered field keys are operational only
+    ok 1 - rendered field keys are operational only
+      ---
+      duration_ms: 0.235851
+      ...
+    # Subtest: never treats custody-narrative payload keys as hold detail
+    ok 2 - never treats custody-narrative payload keys as hold detail
+      ---
+      duration_ms: 0.161197
+      ...
+    1..2
+ok 22 - pickup Hold visibility — no custody narrative fields
+  ---
+  duration_ms: 0.479996
+  type: 'suite'
+  ...
+1..22
+# tests 99
+# suites 22
+# pass 99
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 860.41988
+exit=0
