@@ -1,0 +1,139 @@
+# P2-088 test file on throwaway TCP pg 127.0.0.1:55089 (temp cluster; not 5432; not rideguard_cloud)
+TAP version 13
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-088","file":"/workspace/rideguard-wt-backend-p2088/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55089,"urlHost":"127.0.0.1","urlPort":55089,"url":"postgresql://rgbe:***@127.0.0.1:55089/rg_be_p2088_0847a51edc1a42ff","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55089,"current_database":"rg_be_p2088_0847a51edc1a42ff","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql (idempotent skip: constraint \\"release_reservation_exactly_one_party\\" for relation \\"release_reservation\\" already exists)"],"at":"2026-10-16T16:07:12.790Z"}
+# Subtest: P2-088 guardian reserve/commit (pg)
+    # Subtest: D1/D2: guardian arrival → party-neutral reserve → commit → verified handoff 200 → confirm 200; no delegation touched
+    ok 1 - D1/D2: guardian arrival → party-neutral reserve → commit → verified handoff 200 → confirm 200; no delegation touched
+      ---
+      duration_ms: 86.589826
+      ...
+    # Subtest: D2: delegate party on the party-neutral route (QR validated) → reserve partyType delegate → commit consumes THAT delegation → handoff 200
+    ok 2 - D2: delegate party on the party-neutral route (QR validated) → reserve partyType delegate → commit consumes THAT delegation → handoff 200
+      ---
+      duration_ms: 40.396345
+      ...
+    # Subtest: D2: Idempotency-Key replay on reserve and commit returns the same ids, one row each
+    ok 3 - D2: Idempotency-Key replay on reserve and commit returns the same ids, one row each
+      ---
+      duration_ms: 34.099757
+      ...
+    # Subtest: Q-B: guardian reservation always stores authorization_revision 0, ignoring the request value
+    ok 4 - Q-B: guardian reservation always stores authorization_revision 0, ignoring the request value
+      ---
+      duration_ms: 28.581734
+      ...
+    # Subtest: Q-E: VISIT_MISMATCH precedes DELEGATION_DATE_MISMATCH; date check only for a recorded delegate party
+    ok 5 - Q-E: VISIT_MISMATCH precedes DELEGATION_DATE_MISMATCH; date check only for a recorded delegate party
+      ---
+      duration_ms: 35.880032
+      ...
+    # Subtest: D2: no recorded party → reserve 409 VISIT_MISMATCH, nothing written
+    ok 6 - D2: no recorded party → reserve 409 VISIT_MISMATCH, nothing written
+      ---
+      duration_ms: 6.289671
+      ...
+    # Subtest: D2: visit not carrying the student → 409 VISIT_MISMATCH; visit in another session → 409 VISIT_SESSION_MISMATCH; unknown/non-UUID visit → 404 NOT_FOUND
+    ok 7 - D2: visit not carrying the student → 409 VISIT_MISMATCH; visit in another session → 409 VISIT_SESSION_MISMATCH; unknown/non-UUID visit → 404 NOT_FOUND
+      ---
+      duration_ms: 32.35854
+      ...
+    # Subtest: D2: Standard session → 409 MODE_NOT_ENHANCED; stale edge epoch → 409 STALE_EPOCH; unknown field / bad sessionId → 422 VALIDATION
+    ok 8 - D2: Standard session → 409 MODE_NOT_ENHANCED; stale edge epoch → 409 STALE_EPOCH; unknown field / bad sessionId → 422 VALIDATION
+      ---
+      duration_ms: 22.375553
+      ...
+    # Subtest: D2: roles — guardian / teacher cannot reserve or commit (403), nothing written
+    ok 9 - D2: roles — guardian / teacher cannot reserve or commit (403), nothing written
+      ---
+      duration_ms: 11.537599
+      ...
+    # Subtest: D2: commit unknown / non-UUID reservation → 404 RESERVATION_UNKNOWN; body field → 422
+    ok 10 - D2: commit unknown / non-UUID reservation → 404 RESERVATION_UNKNOWN; body field → 422
+      ---
+      duration_ms: 23.537723
+      ...
+    # Subtest: D2/races: second commit (other key) → 409 ALREADY_CONSUMED; a second reservation for the same visit+student → commit 409 ALREADY_CONSUMED; reserve after commit → 409 ALREADY_CONSUMED
+    ok 11 - D2/races: second commit (other key) → 409 ALREADY_CONSUMED; a second reservation for the same visit+student → commit 409 ALREADY_CONSUMED; reserve after commit → 409 ALREADY_CONSUMED
+      ---
+      duration_ms: 29.700047
+      ...
+    # Subtest: D2: expired reservation → 409 RESERVATION_EXPIRED, nothing written
+    ok 12 - D2: expired reservation → 409 RESERVATION_EXPIRED, nothing written
+      ---
+      duration_ms: 13.324795
+      ...
+    # Subtest: D2: guardian restricted between reserve and commit → 409 VISIT_MISMATCH, nothing written
+    ok 13 - D2: guardian restricted between reserve and commit → 409 VISIT_MISMATCH, nothing written
+      ---
+      duration_ms: 20.821882
+      ...
+    # Subtest: D2/Q3: QR overwrite of the guardian row after a guardian reserve (overwrite unchanged) → commit 409 VISIT_MISMATCH; delegation not consumed
+    ok 14 - D2/Q3: QR overwrite of the guardian row after a guardian reserve (overwrite unchanged) → commit 409 VISIT_MISMATCH; delegation not consumed
+      ---
+      duration_ms: 24.428348
+      ...
+    # Subtest: D2: commit for sibling / other visit never satisfies this handoff (403 AUTHORIZATION_INVALID)
+    ok 15 - D2: commit for sibling / other visit never satisfies this handoff (403 AUTHORIZATION_INVALID)
+      ---
+      duration_ms: 26.763844
+      ...
+    # Subtest: D3/D9: guardian restricted AFTER commit → handoff 403 AUTHORIZATION_INVALID, nothing written; committed reservation kept (no auto-void)
+    ok 16 - D3/D9: guardian restricted AFTER commit → handoff 403 AUTHORIZATION_INVALID, nothing written; committed reservation kept (no auto-void)
+      ---
+      duration_ms: 22.195611
+      ...
+    # Subtest: D3/D9: delegate creator restricted AFTER commit (delegation route) → handoff 403 AUTHORIZATION_INVALID; delegation stays consumed
+    ok 17 - D3/D9: delegate creator restricted AFTER commit (delegation route) → handoff 403 AUTHORIZATION_INVALID; delegation stays consumed
+      ---
+      duration_ms: 31.33149
+      ...
+    # Subtest: D4/D5: guardian arrival + reserve on an unrelated active delegation (delegation route) → 409 VISIT_MISMATCH, nothing written; grant not consumable
+    ok 18 - D4/D5: guardian arrival + reserve on an unrelated active delegation (delegation route) → 409 VISIT_MISMATCH, nothing written; grant not consumable
+      ---
+      duration_ms: 12.786438
+      ...
+    # Subtest: D4: delegation reserved, then another delegation QR-validated onto the visit → old delegation commit 409 VISIT_MISMATCH; not consumed
+    ok 19 - D4: delegation reserved, then another delegation QR-validated onto the visit → old delegation commit 409 VISIT_MISMATCH; not consumed
+      ---
+      duration_ms: 33.716156
+      ...
+    # Subtest: D4 control: delegate QR → delegation-route reserve/commit 200 (reservation binds visit_party_id)
+    ok 20 - D4 control: delegate QR → delegation-route reserve/commit 200 (reservation binds visit_party_id)
+      ---
+      duration_ms: 13.663768
+      ...
+    # Subtest: D4: guardian reservation cannot be committed through a delegation route → 409 DELEGATION_MISMATCH, nothing written
+    ok 21 - D4: guardian reservation cannot be committed through a delegation route → 409 DELEGATION_MISMATCH, nothing written
+      ---
+      duration_ms: 17.050836
+      ...
+    # Subtest: D6: guardian reservation row is (delegation_id NULL, guardian_user_id, visit_party_id); XOR CHECK rejects both/neither; per-visit commit index exists
+    ok 22 - D6: guardian reservation row is (delegation_id NULL, guardian_user_id, visit_party_id); XOR CHECK rejects both/neither; per-visit commit index exists
+      ---
+      duration_ms: 34.664829
+      ...
+    # Subtest: D7/D8: responses carry partyType only (no guardianUserId); audit release.reserve + release.commit written; no outbox event
+    ok 23 - D7/D8: responses carry partyType only (no guardianUserId); audit release.reserve + release.commit written; no outbox event
+      ---
+      duration_ms: 19.540203
+      ...
+    # Subtest: P2-088a: cancel change request with a non-UUID id → 404 NOT_FOUND (guardian and school_admin), never 500
+    ok 24 - P2-088a: cancel change request with a non-UUID id → 404 NOT_FOUND (guardian and school_admin), never 500
+      ---
+      duration_ms: 4.846717
+      ...
+    1..24
+ok 1 - P2-088 guardian reserve/commit (pg)
+  ---
+  duration_ms: 1057.398369
+  type: 'suite'
+  ...
+1..1
+# tests 24
+# suites 1
+# pass 24
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1545.082002

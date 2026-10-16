@@ -413,8 +413,11 @@ describe('P2-020a expired fail-closed (lazy expire)', () => {
       },
     });
     assert.equal(reserve.statusCode, 409, reserve.body);
+    // P2-088 (D4 / NF-1): the guardian row is not this delegation's recorded party, so the reserve now
+    // fails closed earlier with 409 VISIT_MISMATCH (the grant-state code is no longer reachable via a
+    // guardian row). Still 409 and nothing reserved.
     assert.ok(
-      ['GRANT_NOT_ACTIVE', 'GRANT_EXPIRED', 'GRANT_REVOKED'].includes(reserve.json().code),
+      ['GRANT_NOT_ACTIVE', 'GRANT_EXPIRED', 'GRANT_REVOKED', 'VISIT_MISMATCH'].includes(reserve.json().code),
       reserve.body,
     );
   });

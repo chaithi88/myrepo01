@@ -185,11 +185,14 @@ describe('T21 concurrent / second consume denied (INV-02)', () => {
       studentId: IDS.studentRiley,
     });
 
-    // P2-062b: Riley visit_student + guardian party (c1). Guardian party survives consume so
-    // the second reserve reaches ALREADY_CONSUMED (delegation c2 would fail family match first).
+    // P2-088q: was a guardian (c1) party row, which under the approved NF-1 fix no longer unlocks the
+    // delegation route (docs/architecture/ENHANCED_GUARDIAN_RESERVE_COMMIT_PROPOSAL.md §2 invariant 2,
+    // §9 NF-1, D4(a)). The recorded party is now the delegate itself (c2, as after QR validate).
+    // Second reserve on the same (session, student, visit) after commit: §6 "already committed" and
+    // §2 invariant 3 -> 409 ALREADY_CONSUMED (INV-02 unchanged).
     const visitId = await prepareEnhancedVisitBinding(h, {
       studentId: IDS.studentRiley,
-      guardianUserId: IDS.userOakGuardianAvery,
+      delegationId: delId,
     });
 
     const r1 = await reserveRelease(h.app, {
@@ -214,8 +217,20 @@ describe('T21 concurrent / second consume denied (INV-02)', () => {
       visitId,
       idem: 't21-res-2',
     });
-    assert.ok([409, 403, 400].includes(r2.statusCode), r2.body);
-    assert.equal(r2.json().code, 'ALREADY_CONSUMED');
+    // Second reserve on the consumed grant: AMB-1 decided by Architect P2-088c (evidence/handoffs/
+    // TASK-P2-088c.md, ba2c85f): 409 VISIT_MISMATCH (visit binding/recorded party runs before the grant decision).
+    assert.equal(r2.statusCode, 409, r2.body);
+    assert.equal(r2.json().code, 'VISIT_MISMATCH', r2.body);
+    // §7 "Double commit": a different Idempotency-Key on a committed reservation -> 409 ALREADY_CONSUMED.
+    const c2 = await commitConsumption(h.app, {
+      delegationId: delId,
+      reservationId: r1.json().reservationId,
+      idem: 't21-commit-2-newkey',
+    });
+    assert.equal(c2.statusCode, 409, c2.body);
+    assert.equal(c2.json().code, 'ALREADY_CONSUMED');
+    const row = await h.db.get<{ state: string }>('SELECT state FROM delegation WHERE id = ?', [delId]);
+    assert.equal(row?.state, 'consumed');
   });
 });
 

@@ -1,0 +1,1751 @@
+# P2-088 pre-fix: new tests vs BASE src 8b69f24 (sqljs+pglite), CLOUD_DB_DRIVER=''
+▶ P2-088 guardian reserve/commit (sqljs)
+  ✖ D1/D2: guardian arrival → party-neutral reserve → commit → verified handoff 200 → confirm 200; no delegation touched (31.494827ms)
+    AssertionError [ERR_ASSERTION]: {"message":"Route POST:/v1/visits/9b9d8c8f-3bd6-477f-bf58-4bfc3cb45a2f/students/44444444-4444-4444-8444-444444444404/reserve-release not found","error":"Not Found","statusCode":404}
+    
+    404 !== 200
+    
+        at TestContext.<anonymous> (/tmp/rg-p2088-base/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:162:14)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Promise.all (index 0)
+        at async Suite.run (node:internal/test_runner/test:1135:7)
+        at async Test.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: 404,
+      expected: 200,
+      operator: 'strictEqual'
+    }
+
+  ✖ D2: delegate party on the party-neutral route (QR validated) → reserve partyType delegate → commit consumes THAT delegation → handoff 200 (7.818883ms)
+    AssertionError [ERR_ASSERTION]: {"message":"Route POST:/v1/visits/83ac508a-13ed-4a15-a208-7302eac18be3/students/44444444-4444-4444-8444-444444444404/reserve-release not found","error":"Not Found","statusCode":404}
+    
+    404 !== 200
+    
+        at TestContext.<anonymous> (/tmp/rg-p2088-base/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:188:14)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: 404,
+      expected: 200,
+      operator: 'strictEqual'
+    }
+
+  ✖ D2: Idempotency-Key replay on reserve and commit returns the same ids, one row each (6.315652ms)
+    AssertionError [ERR_ASSERTION]: {"message":"Route POST:/v1/visits/139c64de-4a77-4e58-9de1-49312f2aee99/students/44444444-4444-4444-8444-444444444404/reserve-release not found","error":"Not Found","statusCode":404}
+    
+    404 !== 200
+    
+        at TestContext.<anonymous> (/tmp/rg-p2088-base/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:208:14)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: 404,
+      expected: 200,
+      operator: 'strictEqual'
+    }
+
+  ✖ D2: no recorded party → reserve 409 VISIT_MISMATCH, nothing written (1.647184ms)
+    Error: no such column: guardian_user_id
+        at e.handleError (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:90:226)
+        at e.tb (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:88:472)
+        at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:114:28)
+        at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:78:45)
+        at TxScope.exclusive (/tmp/rg-p2088-base/services/cloud-api/src/db/txScope.ts:53:20)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+
+  ✖ D2: visit not carrying the student → 409 VISIT_MISMATCH; visit in another session → 409 VISIT_SESSION_MISMATCH; unknown/non-UUID visit → 404 NOT_FOUND (5.71627ms)
+    Error: no such column: guardian_user_id
+        at e.handleError (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:90:226)
+        at e.tb (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:88:472)
+        at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:114:28)
+        at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:78:45)
+        at TxScope.exclusive (/tmp/rg-p2088-base/services/cloud-api/src/db/txScope.ts:53:20)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+
+  ✖ D2: Standard session → 409 MODE_NOT_ENHANCED; stale edge epoch → 409 STALE_EPOCH; unknown field / bad sessionId → 422 VALIDATION (1.560638ms)
+    Error: no such column: guardian_user_id
+        at e.handleError (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:90:226)
+        at e.tb (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:88:472)
+        at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:114:28)
+        at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:78:45)
+        at TxScope.exclusive (/tmp/rg-p2088-base/services/cloud-api/src/db/txScope.ts:53:20)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+
+  ✖ D2: roles — guardian / teacher cannot reserve or commit (403), nothing written (5.483656ms)
+    Error: no such column: guardian_user_id
+        at e.handleError (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:90:226)
+        at e.tb (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:88:472)
+        at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:114:28)
+        at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:78:45)
+        at TxScope.exclusive (/tmp/rg-p2088-base/services/cloud-api/src/db/txScope.ts:53:20)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+
+  ✖ D2: commit unknown / non-UUID reservation → 404 RESERVATION_UNKNOWN; body field → 422 (0.972015ms)
+    Error: no such column: guardian_user_id
+        at e.handleError (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:90:226)
+        at e.tb (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:88:472)
+        at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:114:28)
+        at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:78:45)
+        at TxScope.exclusive (/tmp/rg-p2088-base/services/cloud-api/src/db/txScope.ts:53:20)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+
+  ✖ D2/races: second commit (other key) → 409 ALREADY_CONSUMED; a second reservation for the same visit+student → commit 409 ALREADY_CONSUMED; reserve after commit → 409 ALREADY_CONSUMED (6.477501ms)
+    AssertionError [ERR_ASSERTION]: {"message":"Route POST:/v1/visits/e17a97de-0dff-4406-9cba-56606d7a0c3c/students/44444444-4444-4444-8444-444444444404/reserve-release not found","error":"Not Found","statusCode":404}
+    
+    404 !== 200
+    
+        at TestContext.<anonymous> (/tmp/rg-p2088-base/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:271:14)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: 404,
+      expected: 200,
+      operator: 'strictEqual'
+    }
+
+  ✖ D2: expired reservation → 409 RESERVATION_EXPIRED, nothing written (5.293566ms)
+    Error: no such column: guardian_user_id
+        at e.handleError (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:90:226)
+        at e.tb (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:88:472)
+        at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:114:28)
+        at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:78:45)
+        at TxScope.exclusive (/tmp/rg-p2088-base/services/cloud-api/src/db/txScope.ts:53:20)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+
+  ✖ D2: guardian restricted between reserve and commit → 409 VISIT_MISMATCH, nothing written (5.299003ms)
+    Error: no such column: guardian_user_id
+        at e.handleError (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:90:226)
+        at e.tb (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:88:472)
+        at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:114:28)
+        at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:78:45)
+        at TxScope.exclusive (/tmp/rg-p2088-base/services/cloud-api/src/db/txScope.ts:53:20)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+
+  ✖ D2/Q3: QR overwrite of the guardian row after a guardian reserve (overwrite unchanged) → commit 409 VISIT_MISMATCH; delegation not consumed (10.991557ms)
+    Error: no such column: guardian_user_id
+        at e.handleError (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:90:226)
+        at e.tb (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:88:472)
+        at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:114:28)
+        at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:78:45)
+        at TxScope.exclusive (/tmp/rg-p2088-base/services/cloud-api/src/db/txScope.ts:53:20)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+
+  ✖ D2: commit for sibling / other visit never satisfies this handoff (403 AUTHORIZATION_INVALID) (6.995021ms)
+    AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+    
+    404 !== 200
+    
+        at TestContext.<anonymous> (/tmp/rg-p2088-base/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:307:14)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: true,
+      code: 'ERR_ASSERTION',
+      actual: 404,
+      expected: 200,
+      operator: 'strictEqual'
+    }
+
+  ✖ D3/D9: guardian restricted AFTER commit → handoff 403 AUTHORIZATION_INVALID, nothing written; committed reservation kept (no auto-void) (4.94937ms)
+    AssertionError [ERR_ASSERTION]: {"message":"Route POST:/v1/release-reservations/undefined/commit-consumption not found","error":"Not Found","statusCode":404}
+    
+    404 !== 200
+    
+        at TestContext.<anonymous> (/tmp/rg-p2088-base/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:320:14)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: 404,
+      expected: 200,
+      operator: 'strictEqual'
+    }
+
+  ✖ D3/D9: delegate creator restricted AFTER commit (delegation route) → handoff 403 AUTHORIZATION_INVALID; delegation stays consumed (10.509566ms)
+    Error: no such column: guardian_user_id
+        at e.handleError (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:90:226)
+        at e.tb (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:88:472)
+        at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:114:28)
+        at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:78:45)
+        at TxScope.exclusive (/tmp/rg-p2088-base/services/cloud-api/src/db/txScope.ts:53:20)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+
+  ✖ D4/D5: guardian arrival + reserve on an unrelated active delegation (delegation route) → 409 VISIT_MISMATCH, nothing written; grant not consumable (4.637745ms)
+    Error: no such column: guardian_user_id
+        at e.handleError (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:90:226)
+        at e.tb (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:88:472)
+        at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:114:28)
+        at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:78:45)
+        at TxScope.exclusive (/tmp/rg-p2088-base/services/cloud-api/src/db/txScope.ts:53:20)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+
+  ✖ D4: delegation reserved, then another delegation QR-validated onto the visit → old delegation commit 409 VISIT_MISMATCH; not consumed (8.203876ms)
+    Error: no such column: guardian_user_id
+        at e.handleError (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:90:226)
+        at e.tb (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:88:472)
+        at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:114:28)
+        at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:78:45)
+        at TxScope.exclusive (/tmp/rg-p2088-base/services/cloud-api/src/db/txScope.ts:53:20)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+
+  ✖ D4 control: delegate QR → delegation-route reserve/commit 200 (reservation binds visit_party_id) (7.595227ms)
+    Error: no such column: visit_party_id
+        at e.handleError (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:90:226)
+        at e.tb (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:88:472)
+        at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:100:28)
+        at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:78:45)
+        at TxScope.exclusive (/tmp/rg-p2088-base/services/cloud-api/src/db/txScope.ts:53:20)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+
+  ✖ D4: guardian reservation cannot be committed through a delegation route → 409 DELEGATION_MISMATCH, nothing written (4.784501ms)
+    Error: no such column: guardian_user_id
+        at e.handleError (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:90:226)
+        at e.tb (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:88:472)
+        at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:114:28)
+        at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:78:45)
+        at TxScope.exclusive (/tmp/rg-p2088-base/services/cloud-api/src/db/txScope.ts:53:20)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+
+  ✖ D6: guardian reservation row is (delegation_id NULL, guardian_user_id, visit_party_id); XOR CHECK rejects both/neither; per-visit commit index exists (4.048514ms)
+    Error: no such column: guardian_user_id
+        at e.handleError (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:90:226)
+        at e.tb (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:88:472)
+        at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:100:28)
+        at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:78:45)
+        at TxScope.exclusive (/tmp/rg-p2088-base/services/cloud-api/src/db/txScope.ts:53:20)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+
+  ✖ D7/D8: responses carry partyType only (no guardianUserId); audit release.reserve + release.commit written; no outbox event (9.726943ms)
+    AssertionError [ERR_ASSERTION]: {"message":"Route POST:/v1/visits/4e0486c2-4aff-4f75-b13b-8222097ed9c0/students/44444444-4444-4444-8444-444444444404/reserve-release not found","error":"Not Found","statusCode":404}
+    
+    404 !== 200
+    
+        at TestContext.<anonymous> (/tmp/rg-p2088-base/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:416:16)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: 404,
+      expected: 200,
+      operator: 'strictEqual'
+    }
+
+  ✔ P2-088a: cancel change request with a non-UUID id → 404 NOT_FOUND (guardian and school_admin), never 500 (4.618712ms)
+✖ P2-088 guardian reserve/commit (sqljs) (306.391012ms)
+▶ P2-088 guardian reserve/commit (pglite)
+  ✖ D1/D2: guardian arrival → party-neutral reserve → commit → verified handoff 200 → confirm 200; no delegation touched (27.056402ms)
+    AssertionError [ERR_ASSERTION]: {"message":"Route POST:/v1/visits/53817825-7ef7-4ee7-b8fc-e1f024c29fd7/students/44444444-4444-4444-8444-444444444404/reserve-release not found","error":"Not Found","statusCode":404}
+    
+    404 !== 200
+    
+        at TestContext.<anonymous> (/tmp/rg-p2088-base/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:162:14)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Promise.all (index 0)
+        at async Suite.run (node:internal/test_runner/test:1135:7)
+        at async Test.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: 404,
+      expected: 200,
+      operator: 'strictEqual'
+    }
+
+  ✖ D2: delegate party on the party-neutral route (QR validated) → reserve partyType delegate → commit consumes THAT delegation → handoff 200 (23.31732ms)
+    AssertionError [ERR_ASSERTION]: {"message":"Route POST:/v1/visits/65303db5-70ed-4c16-891f-6d7740b2de7f/students/44444444-4444-4444-8444-444444444404/reserve-release not found","error":"Not Found","statusCode":404}
+    
+    404 !== 200
+    
+        at TestContext.<anonymous> (/tmp/rg-p2088-base/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:188:14)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: 404,
+      expected: 200,
+      operator: 'strictEqual'
+    }
+
+  ✖ D2: Idempotency-Key replay on reserve and commit returns the same ids, one row each (17.634045ms)
+    AssertionError [ERR_ASSERTION]: {"message":"Route POST:/v1/visits/71d0e921-fe94-46a3-aca8-0977652c7655/students/44444444-4444-4444-8444-444444444404/reserve-release not found","error":"Not Found","statusCode":404}
+    
+    404 !== 200
+    
+        at TestContext.<anonymous> (/tmp/rg-p2088-base/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:208:14)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: 404,
+      expected: 200,
+      operator: 'strictEqual'
+    }
+
+  ✖ D2: no recorded party → reserve 409 VISIT_MISMATCH, nothing written (5.01354ms)
+    error: column "guardian_user_id" does not exist
+        at pe.Ue (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        at pe.tt (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        at pe.parse (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        at N.qe (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        at <anonymous> (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+      length: 116,
+      severity: 'ERROR',
+      code: '42703',
+      detail: undefined,
+      hint: undefined,
+      position: '27',
+      internalPosition: undefined,
+      internalQuery: undefined,
+      where: undefined,
+      schema: undefined,
+      table: undefined,
+      column: undefined,
+      dataType: undefined,
+      constraint: undefined,
+      file: 'parse_relation.c',
+      line: '3827',
+      routine: 'errorMissingColumn',
+      query: 'SELECT id, delegation_id, guardian_user_id, visit_party_id, visit_id, release_commit_id FROM release_reservation ORDER BY id',
+      params: [],
+      queryOptions: undefined
+    }
+
+  ✖ D2: visit not carrying the student → 409 VISIT_MISMATCH; visit in another session → 409 VISIT_SESSION_MISMATCH; unknown/non-UUID visit → 404 NOT_FOUND (64.583589ms)
+    error: column "guardian_user_id" does not exist
+        at pe.Ue (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        at pe.tt (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        at pe.parse (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        at N.qe (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        at <anonymous> (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+      length: 116,
+      severity: 'ERROR',
+      code: '42703',
+      detail: undefined,
+      hint: undefined,
+      position: '27',
+      internalPosition: undefined,
+      internalQuery: undefined,
+      where: undefined,
+      schema: undefined,
+      table: undefined,
+      column: undefined,
+      dataType: undefined,
+      constraint: undefined,
+      file: 'parse_relation.c',
+      line: '3827',
+      routine: 'errorMissingColumn',
+      query: 'SELECT id, delegation_id, guardian_user_id, visit_party_id, visit_id, release_commit_id FROM release_reservation ORDER BY id',
+      params: [],
+      queryOptions: undefined
+    }
+
+  ✖ D2: Standard session → 409 MODE_NOT_ENHANCED; stale edge epoch → 409 STALE_EPOCH; unknown field / bad sessionId → 422 VALIDATION (4.591427ms)
+    error: column "guardian_user_id" does not exist
+        at pe.Ue (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        at pe.tt (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        at pe.parse (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        at N.qe (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        at <anonymous> (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+      length: 116,
+      severity: 'ERROR',
+      code: '42703',
+      detail: undefined,
+      hint: undefined,
+      position: '27',
+      internalPosition: undefined,
+      internalQuery: undefined,
+      where: undefined,
+      schema: undefined,
+      table: undefined,
+      column: undefined,
+      dataType: undefined,
+      constraint: undefined,
+      file: 'parse_relation.c',
+      line: '3827',
+      routine: 'errorMissingColumn',
+      query: 'SELECT id, delegation_id, guardian_user_id, visit_party_id, visit_id, release_commit_id FROM release_reservation ORDER BY id',
+      params: [],
+      queryOptions: undefined
+    }
+
+  ✖ D2: roles — guardian / teacher cannot reserve or commit (403), nothing written (20.338776ms)
+    error: column "guardian_user_id" does not exist
+        at pe.Ue (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        at pe.tt (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        at pe.parse (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        at N.qe (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        at <anonymous> (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+      length: 116,
+      severity: 'ERROR',
+      code: '42703',
+      detail: undefined,
+      hint: undefined,
+      position: '27',
+      internalPosition: undefined,
+      internalQuery: undefined,
+      where: undefined,
+      schema: undefined,
+      table: undefined,
+      column: undefined,
+      dataType: undefined,
+      constraint: undefined,
+      file: 'parse_relation.c',
+      line: '3827',
+      routine: 'errorMissingColumn',
+      query: 'SELECT id, delegation_id, guardian_user_id, visit_party_id, visit_id, release_commit_id FROM release_reservation ORDER BY id',
+      params: [],
+      queryOptions: undefined
+    }
+
+  ✖ D2: commit unknown / non-UUID reservation → 404 RESERVATION_UNKNOWN; body field → 422 (3.123142ms)
+    error: column "guardian_user_id" does not exist
+        at pe.Ue (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        at pe.tt (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        at pe.parse (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        at N.qe (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        at <anonymous> (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+      length: 116,
+      severity: 'ERROR',
+      code: '42703',
+      detail: undefined,
+      hint: undefined,
+      position: '27',
+      internalPosition: undefined,
+      internalQuery: undefined,
+      where: undefined,
+      schema: undefined,
+      table: undefined,
+      column: undefined,
+      dataType: undefined,
+      constraint: undefined,
+      file: 'parse_relation.c',
+      line: '3827',
+      routine: 'errorMissingColumn',
+      query: 'SELECT id, delegation_id, guardian_user_id, visit_party_id, visit_id, release_commit_id FROM release_reservation ORDER BY id',
+      params: [],
+      queryOptions: undefined
+    }
+
+  ✖ D2/races: second commit (other key) → 409 ALREADY_CONSUMED; a second reservation for the same visit+student → commit 409 ALREADY_CONSUMED; reserve after commit → 409 ALREADY_CONSUMED (23.128563ms)
+    AssertionError [ERR_ASSERTION]: {"message":"Route POST:/v1/visits/c5f466cd-7b38-4a92-8973-552e1b2a7a85/students/44444444-4444-4444-8444-444444444404/reserve-release not found","error":"Not Found","statusCode":404}
+    
+    404 !== 200
+    
+        at TestContext.<anonymous> (/tmp/rg-p2088-base/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:271:14)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: 404,
+      expected: 200,
+      operator: 'strictEqual'
+    }
+
+  ✖ D2: expired reservation → 409 RESERVATION_EXPIRED, nothing written (15.315069ms)
+    error: invalid input syntax for type uuid: "undefined"
+        at pe.Ue (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        at pe.tt (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        at pe.parse (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        at N.qe (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        at <anonymous> (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+      length: 141,
+      severity: 'ERROR',
+      code: '22P02',
+      detail: undefined,
+      hint: undefined,
+      position: undefined,
+      internalPosition: undefined,
+      internalQuery: undefined,
+      where: "unnamed portal parameter $2 = '...'",
+      schema: undefined,
+      table: undefined,
+      column: undefined,
+      dataType: undefined,
+      constraint: undefined,
+      file: 'uuid.c',
+      line: '177',
+      routine: 'string_to_uuid',
+      query: 'UPDATE release_reservation SET expires_at = $1 WHERE id = $2',
+      params: [ '2000-01-01T00:00:00.000Z', 'undefined' ],
+      queryOptions: undefined
+    }
+
+  ✖ D2: guardian restricted between reserve and commit → 409 VISIT_MISMATCH, nothing written (17.560556ms)
+    error: column "guardian_user_id" does not exist
+        at pe.Ue (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        at pe.tt (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        at pe.parse (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        at N.qe (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        at <anonymous> (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+      length: 116,
+      severity: 'ERROR',
+      code: '42703',
+      detail: undefined,
+      hint: undefined,
+      position: '27',
+      internalPosition: undefined,
+      internalQuery: undefined,
+      where: undefined,
+      schema: undefined,
+      table: undefined,
+      column: undefined,
+      dataType: undefined,
+      constraint: undefined,
+      file: 'parse_relation.c',
+      line: '3827',
+      routine: 'errorMissingColumn',
+      query: 'SELECT id, delegation_id, guardian_user_id, visit_party_id, visit_id, release_commit_id FROM release_reservation ORDER BY id',
+      params: [],
+      queryOptions: undefined
+    }
+
+  ✖ D2/Q3: QR overwrite of the guardian row after a guardian reserve (overwrite unchanged) → commit 409 VISIT_MISMATCH; delegation not consumed (31.004126ms)
+    error: column "guardian_user_id" does not exist
+        at pe.Ue (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        at pe.tt (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        at pe.parse (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        at N.qe (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        at <anonymous> (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+      length: 116,
+      severity: 'ERROR',
+      code: '42703',
+      detail: undefined,
+      hint: undefined,
+      position: '27',
+      internalPosition: undefined,
+      internalQuery: undefined,
+      where: undefined,
+      schema: undefined,
+      table: undefined,
+      column: undefined,
+      dataType: undefined,
+      constraint: undefined,
+      file: 'parse_relation.c',
+      line: '3827',
+      routine: 'errorMissingColumn',
+      query: 'SELECT id, delegation_id, guardian_user_id, visit_party_id, visit_id, release_commit_id FROM release_reservation ORDER BY id',
+      params: [],
+      queryOptions: undefined
+    }
+
+  ✖ D2: commit for sibling / other visit never satisfies this handoff (403 AUTHORIZATION_INVALID) (16.262866ms)
+    AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+    
+    404 !== 200
+    
+        at TestContext.<anonymous> (/tmp/rg-p2088-base/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:307:14)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: true,
+      code: 'ERR_ASSERTION',
+      actual: 404,
+      expected: 200,
+      operator: 'strictEqual'
+    }
+
+  ✖ D3/D9: guardian restricted AFTER commit → handoff 403 AUTHORIZATION_INVALID, nothing written; committed reservation kept (no auto-void) (21.52882ms)
+    AssertionError [ERR_ASSERTION]: {"message":"Route POST:/v1/release-reservations/undefined/commit-consumption not found","error":"Not Found","statusCode":404}
+    
+    404 !== 200
+    
+        at TestContext.<anonymous> (/tmp/rg-p2088-base/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:320:14)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: 404,
+      expected: 200,
+      operator: 'strictEqual'
+    }
+
+  ✖ D3/D9: delegate creator restricted AFTER commit (delegation route) → handoff 403 AUTHORIZATION_INVALID; delegation stays consumed (46.022213ms)
+    error: column "guardian_user_id" does not exist
+        at pe.Ue (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        at pe.tt (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        at pe.parse (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        at N.qe (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        at <anonymous> (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+      length: 116,
+      severity: 'ERROR',
+      code: '42703',
+      detail: undefined,
+      hint: undefined,
+      position: '27',
+      internalPosition: undefined,
+      internalQuery: undefined,
+      where: undefined,
+      schema: undefined,
+      table: undefined,
+      column: undefined,
+      dataType: undefined,
+      constraint: undefined,
+      file: 'parse_relation.c',
+      line: '3827',
+      routine: 'errorMissingColumn',
+      query: 'SELECT id, delegation_id, guardian_user_id, visit_party_id, visit_id, release_commit_id FROM release_reservation ORDER BY id',
+      params: [],
+      queryOptions: undefined
+    }
+
+  ✖ D4/D5: guardian arrival + reserve on an unrelated active delegation (delegation route) → 409 VISIT_MISMATCH, nothing written; grant not consumable (21.469471ms)
+    error: column "guardian_user_id" does not exist
+        at pe.Ue (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        at pe.tt (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        at pe.parse (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        at N.qe (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        at <anonymous> (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+      length: 116,
+      severity: 'ERROR',
+      code: '42703',
+      detail: undefined,
+      hint: undefined,
+      position: '27',
+      internalPosition: undefined,
+      internalQuery: undefined,
+      where: undefined,
+      schema: undefined,
+      table: undefined,
+      column: undefined,
+      dataType: undefined,
+      constraint: undefined,
+      file: 'parse_relation.c',
+      line: '3827',
+      routine: 'errorMissingColumn',
+      query: 'SELECT id, delegation_id, guardian_user_id, visit_party_id, visit_id, release_commit_id FROM release_reservation ORDER BY id',
+      params: [],
+      queryOptions: undefined
+    }
+
+  ✖ D4: delegation reserved, then another delegation QR-validated onto the visit → old delegation commit 409 VISIT_MISMATCH; not consumed (41.316621ms)
+    error: column "guardian_user_id" does not exist
+        at pe.Ue (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        at pe.tt (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        at pe.parse (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        at N.qe (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        at <anonymous> (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+      length: 116,
+      severity: 'ERROR',
+      code: '42703',
+      detail: undefined,
+      hint: undefined,
+      position: '27',
+      internalPosition: undefined,
+      internalQuery: undefined,
+      where: undefined,
+      schema: undefined,
+      table: undefined,
+      column: undefined,
+      dataType: undefined,
+      constraint: undefined,
+      file: 'parse_relation.c',
+      line: '3827',
+      routine: 'errorMissingColumn',
+      query: 'SELECT id, delegation_id, guardian_user_id, visit_party_id, visit_id, release_commit_id FROM release_reservation ORDER BY id',
+      params: [],
+      queryOptions: undefined
+    }
+
+  ✖ D4 control: delegate QR → delegation-route reserve/commit 200 (reservation binds visit_party_id) (39.634487ms)
+    error: column "visit_party_id" does not exist
+        at pe.Ue (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        at pe.tt (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        at pe.parse (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        at N.qe (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        at <anonymous> (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+      length: 113,
+      severity: 'ERROR',
+      code: '42703',
+      detail: undefined,
+      hint: undefined,
+      position: '8',
+      internalPosition: undefined,
+      internalQuery: undefined,
+      where: undefined,
+      schema: undefined,
+      table: undefined,
+      column: undefined,
+      dataType: undefined,
+      constraint: undefined,
+      file: 'parse_relation.c',
+      line: '3827',
+      routine: 'errorMissingColumn',
+      query: 'SELECT visit_party_id FROM release_reservation WHERE id = $1',
+      params: [ 'ae035fc3-83a3-409c-994b-37a9ef3a5198' ],
+      queryOptions: undefined
+    }
+
+  ✖ D4: guardian reservation cannot be committed through a delegation route → 409 DELEGATION_MISMATCH, nothing written (20.547022ms)
+    error: column "guardian_user_id" does not exist
+        at pe.Ue (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        at pe.tt (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        at pe.parse (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        at N.qe (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        at <anonymous> (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+      length: 116,
+      severity: 'ERROR',
+      code: '42703',
+      detail: undefined,
+      hint: undefined,
+      position: '27',
+      internalPosition: undefined,
+      internalQuery: undefined,
+      where: undefined,
+      schema: undefined,
+      table: undefined,
+      column: undefined,
+      dataType: undefined,
+      constraint: undefined,
+      file: 'parse_relation.c',
+      line: '3827',
+      routine: 'errorMissingColumn',
+      query: 'SELECT id, delegation_id, guardian_user_id, visit_party_id, visit_id, release_commit_id FROM release_reservation ORDER BY id',
+      params: [],
+      queryOptions: undefined
+    }
+
+  ✖ D6: guardian reservation row is (delegation_id NULL, guardian_user_id, visit_party_id); XOR CHECK rejects both/neither; per-visit commit index exists (13.764699ms)
+    error: column "guardian_user_id" does not exist
+        at pe.Ue (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        at pe.tt (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        at pe.parse (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        at N.qe (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        at <anonymous> (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+      length: 116,
+      severity: 'ERROR',
+      code: '42703',
+      detail: undefined,
+      hint: undefined,
+      position: '23',
+      internalPosition: undefined,
+      internalQuery: undefined,
+      where: undefined,
+      schema: undefined,
+      table: undefined,
+      column: undefined,
+      dataType: undefined,
+      constraint: undefined,
+      file: 'parse_relation.c',
+      line: '3827',
+      routine: 'errorMissingColumn',
+      query: 'SELECT delegation_id, guardian_user_id, visit_party_id FROM release_reservation WHERE id = $1',
+      params: [ 'undefined' ],
+      queryOptions: undefined
+    }
+
+  ✖ D7/D8: responses carry partyType only (no guardianUserId); audit release.reserve + release.commit written; no outbox event (14.439869ms)
+    AssertionError [ERR_ASSERTION]: {"message":"Route POST:/v1/visits/89aac7ee-eb50-4953-a6d9-bac6c353af01/students/44444444-4444-4444-8444-444444444404/reserve-release not found","error":"Not Found","statusCode":404}
+    
+    404 !== 200
+    
+        at TestContext.<anonymous> (/tmp/rg-p2088-base/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:416:16)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: 404,
+      expected: 200,
+      operator: 'strictEqual'
+    }
+
+  ✖ P2-088a: cancel change request with a non-UUID id → 404 NOT_FOUND (guardian and school_admin), never 500 (4.461303ms)
+    AssertionError [ERR_ASSERTION]: 33333333-3333-4333-8333-333333333306: {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mvb5k892_ygzh1p"}
+    
+    500 !== 404
+    
+        at TestContext.<anonymous> (/tmp/rg-p2088-base/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:429:16)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: 500,
+      expected: 404,
+      operator: 'strictEqual'
+    }
+
+✖ P2-088 guardian reserve/commit (pglite) (2666.054602ms)
+ℹ tests 44
+ℹ suites 2
+ℹ pass 1
+ℹ fail 43
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3579.899542
+
+✖ failing tests:
+
+test at test/guardian-reserve-commit-p2-088.test.ts:3:2725
+✖ D1/D2: guardian arrival → party-neutral reserve → commit → verified handoff 200 → confirm 200; no delegation touched (31.494827ms)
+  AssertionError [ERR_ASSERTION]: {"message":"Route POST:/v1/visits/9b9d8c8f-3bd6-477f-bf58-4bfc3cb45a2f/students/44444444-4444-4444-8444-444444444404/reserve-release not found","error":"Not Found","statusCode":404}
+  
+  404 !== 200
+  
+      at TestContext.<anonymous> (/tmp/rg-p2088-base/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:162:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Promise.all (index 0)
+      at async Suite.run (node:internal/test_runner/test:1135:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 404,
+    expected: 200,
+    operator: 'strictEqual'
+  }
+
+test at test/guardian-reserve-commit-p2-088.test.ts:3:3978
+✖ D2: delegate party on the party-neutral route (QR validated) → reserve partyType delegate → commit consumes THAT delegation → handoff 200 (7.818883ms)
+  AssertionError [ERR_ASSERTION]: {"message":"Route POST:/v1/visits/83ac508a-13ed-4a15-a208-7302eac18be3/students/44444444-4444-4444-8444-444444444404/reserve-release not found","error":"Not Found","statusCode":404}
+  
+  404 !== 200
+  
+      at TestContext.<anonymous> (/tmp/rg-p2088-base/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:188:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 404,
+    expected: 200,
+    operator: 'strictEqual'
+  }
+
+test at test/guardian-reserve-commit-p2-088.test.ts:3:5022
+✖ D2: Idempotency-Key replay on reserve and commit returns the same ids, one row each (6.315652ms)
+  AssertionError [ERR_ASSERTION]: {"message":"Route POST:/v1/visits/139c64de-4a77-4e58-9de1-49312f2aee99/students/44444444-4444-4444-8444-444444444404/reserve-release not found","error":"Not Found","statusCode":404}
+  
+  404 !== 200
+  
+      at TestContext.<anonymous> (/tmp/rg-p2088-base/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:208:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 404,
+    expected: 200,
+    operator: 'strictEqual'
+  }
+
+test at test/guardian-reserve-commit-p2-088.test.ts:3:6092
+✖ D2: no recorded party → reserve 409 VISIT_MISMATCH, nothing written (1.647184ms)
+  Error: no such column: guardian_user_id
+      at e.handleError (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:90:226)
+      at e.tb (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:88:472)
+      at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:114:28)
+      at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:78:45)
+      at TxScope.exclusive (/tmp/rg-p2088-base/services/cloud-api/src/db/txScope.ts:53:20)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+
+test at test/guardian-reserve-commit-p2-088.test.ts:3:6320
+✖ D2: visit not carrying the student → 409 VISIT_MISMATCH; visit in another session → 409 VISIT_SESSION_MISMATCH; unknown/non-UUID visit → 404 NOT_FOUND (5.71627ms)
+  Error: no such column: guardian_user_id
+      at e.handleError (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:90:226)
+      at e.tb (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:88:472)
+      at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:114:28)
+      at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:78:45)
+      at TxScope.exclusive (/tmp/rg-p2088-base/services/cloud-api/src/db/txScope.ts:53:20)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+
+test at test/guardian-reserve-commit-p2-088.test.ts:3:7023
+✖ D2: Standard session → 409 MODE_NOT_ENHANCED; stale edge epoch → 409 STALE_EPOCH; unknown field / bad sessionId → 422 VALIDATION (1.560638ms)
+  Error: no such column: guardian_user_id
+      at e.handleError (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:90:226)
+      at e.tb (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:88:472)
+      at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:114:28)
+      at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:78:45)
+      at TxScope.exclusive (/tmp/rg-p2088-base/services/cloud-api/src/db/txScope.ts:53:20)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+
+test at test/guardian-reserve-commit-p2-088.test.ts:3:7739
+✖ D2: roles — guardian / teacher cannot reserve or commit (403), nothing written (5.483656ms)
+  Error: no such column: guardian_user_id
+      at e.handleError (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:90:226)
+      at e.tb (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:88:472)
+      at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:114:28)
+      at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:78:45)
+      at TxScope.exclusive (/tmp/rg-p2088-base/services/cloud-api/src/db/txScope.ts:53:20)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+
+test at test/guardian-reserve-commit-p2-088.test.ts:3:8266
+✖ D2: commit unknown / non-UUID reservation → 404 RESERVATION_UNKNOWN; body field → 422 (0.972015ms)
+  Error: no such column: guardian_user_id
+      at e.handleError (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:90:226)
+      at e.tb (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:88:472)
+      at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:114:28)
+      at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:78:45)
+      at TxScope.exclusive (/tmp/rg-p2088-base/services/cloud-api/src/db/txScope.ts:53:20)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+
+test at test/guardian-reserve-commit-p2-088.test.ts:3:8817
+✖ D2/races: second commit (other key) → 409 ALREADY_CONSUMED; a second reservation for the same visit+student → commit 409 ALREADY_CONSUMED; reserve after commit → 409 ALREADY_CONSUMED (6.477501ms)
+  AssertionError [ERR_ASSERTION]: {"message":"Route POST:/v1/visits/e17a97de-0dff-4406-9cba-56606d7a0c3c/students/44444444-4444-4444-8444-444444444404/reserve-release not found","error":"Not Found","statusCode":404}
+  
+  404 !== 200
+  
+      at TestContext.<anonymous> (/tmp/rg-p2088-base/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:271:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 404,
+    expected: 200,
+    operator: 'strictEqual'
+  }
+
+test at test/guardian-reserve-commit-p2-088.test.ts:3:9622
+✖ D2: expired reservation → 409 RESERVATION_EXPIRED, nothing written (5.293566ms)
+  Error: no such column: guardian_user_id
+      at e.handleError (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:90:226)
+      at e.tb (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:88:472)
+      at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:114:28)
+      at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:78:45)
+      at TxScope.exclusive (/tmp/rg-p2088-base/services/cloud-api/src/db/txScope.ts:53:20)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+
+test at test/guardian-reserve-commit-p2-088.test.ts:3:10048
+✖ D2: guardian restricted between reserve and commit → 409 VISIT_MISMATCH, nothing written (5.299003ms)
+  Error: no such column: guardian_user_id
+      at e.handleError (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:90:226)
+      at e.tb (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:88:472)
+      at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:114:28)
+      at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:78:45)
+      at TxScope.exclusive (/tmp/rg-p2088-base/services/cloud-api/src/db/txScope.ts:53:20)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+
+test at test/guardian-reserve-commit-p2-088.test.ts:3:10390
+✖ D2/Q3: QR overwrite of the guardian row after a guardian reserve (overwrite unchanged) → commit 409 VISIT_MISMATCH; delegation not consumed (10.991557ms)
+  Error: no such column: guardian_user_id
+      at e.handleError (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:90:226)
+      at e.tb (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:88:472)
+      at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:114:28)
+      at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:78:45)
+      at TxScope.exclusive (/tmp/rg-p2088-base/services/cloud-api/src/db/txScope.ts:53:20)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+
+test at test/guardian-reserve-commit-p2-088.test.ts:3:11029
+✖ D2: commit for sibling / other visit never satisfies this handoff (403 AUTHORIZATION_INVALID) (6.995021ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  404 !== 200
+  
+      at TestContext.<anonymous> (/tmp/rg-p2088-base/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:307:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 404,
+    expected: 200,
+    operator: 'strictEqual'
+  }
+
+test at test/guardian-reserve-commit-p2-088.test.ts:3:11524
+✖ D3/D9: guardian restricted AFTER commit → handoff 403 AUTHORIZATION_INVALID, nothing written; committed reservation kept (no auto-void) (4.94937ms)
+  AssertionError [ERR_ASSERTION]: {"message":"Route POST:/v1/release-reservations/undefined/commit-consumption not found","error":"Not Found","statusCode":404}
+  
+  404 !== 200
+  
+      at TestContext.<anonymous> (/tmp/rg-p2088-base/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:320:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 404,
+    expected: 200,
+    operator: 'strictEqual'
+  }
+
+test at test/guardian-reserve-commit-p2-088.test.ts:3:12181
+✖ D3/D9: delegate creator restricted AFTER commit (delegation route) → handoff 403 AUTHORIZATION_INVALID; delegation stays consumed (10.509566ms)
+  Error: no such column: guardian_user_id
+      at e.handleError (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:90:226)
+      at e.tb (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:88:472)
+      at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:114:28)
+      at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:78:45)
+      at TxScope.exclusive (/tmp/rg-p2088-base/services/cloud-api/src/db/txScope.ts:53:20)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+
+test at test/guardian-reserve-commit-p2-088.test.ts:3:12963
+✖ D4/D5: guardian arrival + reserve on an unrelated active delegation (delegation route) → 409 VISIT_MISMATCH, nothing written; grant not consumable (4.637745ms)
+  Error: no such column: guardian_user_id
+      at e.handleError (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:90:226)
+      at e.tb (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:88:472)
+      at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:114:28)
+      at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:78:45)
+      at TxScope.exclusive (/tmp/rg-p2088-base/services/cloud-api/src/db/txScope.ts:53:20)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+
+test at test/guardian-reserve-commit-p2-088.test.ts:3:13399
+✖ D4: delegation reserved, then another delegation QR-validated onto the visit → old delegation commit 409 VISIT_MISMATCH; not consumed (8.203876ms)
+  Error: no such column: guardian_user_id
+      at e.handleError (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:90:226)
+      at e.tb (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:88:472)
+      at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:114:28)
+      at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:78:45)
+      at TxScope.exclusive (/tmp/rg-p2088-base/services/cloud-api/src/db/txScope.ts:53:20)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+
+test at test/guardian-reserve-commit-p2-088.test.ts:3:14019
+✖ D4 control: delegate QR → delegation-route reserve/commit 200 (reservation binds visit_party_id) (7.595227ms)
+  Error: no such column: visit_party_id
+      at e.handleError (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:90:226)
+      at e.tb (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:88:472)
+      at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:100:28)
+      at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:78:45)
+      at TxScope.exclusive (/tmp/rg-p2088-base/services/cloud-api/src/db/txScope.ts:53:20)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+
+test at test/guardian-reserve-commit-p2-088.test.ts:3:14636
+✖ D4: guardian reservation cannot be committed through a delegation route → 409 DELEGATION_MISMATCH, nothing written (4.784501ms)
+  Error: no such column: guardian_user_id
+      at e.handleError (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:90:226)
+      at e.tb (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:88:472)
+      at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:114:28)
+      at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:78:45)
+      at TxScope.exclusive (/tmp/rg-p2088-base/services/cloud-api/src/db/txScope.ts:53:20)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+
+test at test/guardian-reserve-commit-p2-088.test.ts:3:15034
+✖ D6: guardian reservation row is (delegation_id NULL, guardian_user_id, visit_party_id); XOR CHECK rejects both/neither; per-visit commit index exists (4.048514ms)
+  Error: no such column: guardian_user_id
+      at e.handleError (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:90:226)
+      at e.tb (/workspace/rideguard/node_modules/sql.js/dist/sql-wasm.js:88:472)
+      at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:100:28)
+      at <anonymous> (/tmp/rg-p2088-base/services/cloud-api/src/db/client.ts:78:45)
+      at TxScope.exclusive (/tmp/rg-p2088-base/services/cloud-api/src/db/txScope.ts:53:20)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+
+test at test/guardian-reserve-commit-p2-088.test.ts:4:640
+✖ D7/D8: responses carry partyType only (no guardianUserId); audit release.reserve + release.commit written; no outbox event (9.726943ms)
+  AssertionError [ERR_ASSERTION]: {"message":"Route POST:/v1/visits/4e0486c2-4aff-4f75-b13b-8222097ed9c0/students/44444444-4444-4444-8444-444444444404/reserve-release not found","error":"Not Found","statusCode":404}
+  
+  404 !== 200
+  
+      at TestContext.<anonymous> (/tmp/rg-p2088-base/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:416:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 404,
+    expected: 200,
+    operator: 'strictEqual'
+  }
+
+test at test/guardian-reserve-commit-p2-088.test.ts:3:2725
+✖ D1/D2: guardian arrival → party-neutral reserve → commit → verified handoff 200 → confirm 200; no delegation touched (27.056402ms)
+  AssertionError [ERR_ASSERTION]: {"message":"Route POST:/v1/visits/53817825-7ef7-4ee7-b8fc-e1f024c29fd7/students/44444444-4444-4444-8444-444444444404/reserve-release not found","error":"Not Found","statusCode":404}
+  
+  404 !== 200
+  
+      at TestContext.<anonymous> (/tmp/rg-p2088-base/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:162:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Promise.all (index 0)
+      at async Suite.run (node:internal/test_runner/test:1135:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 404,
+    expected: 200,
+    operator: 'strictEqual'
+  }
+
+test at test/guardian-reserve-commit-p2-088.test.ts:3:3978
+✖ D2: delegate party on the party-neutral route (QR validated) → reserve partyType delegate → commit consumes THAT delegation → handoff 200 (23.31732ms)
+  AssertionError [ERR_ASSERTION]: {"message":"Route POST:/v1/visits/65303db5-70ed-4c16-891f-6d7740b2de7f/students/44444444-4444-4444-8444-444444444404/reserve-release not found","error":"Not Found","statusCode":404}
+  
+  404 !== 200
+  
+      at TestContext.<anonymous> (/tmp/rg-p2088-base/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:188:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 404,
+    expected: 200,
+    operator: 'strictEqual'
+  }
+
+test at test/guardian-reserve-commit-p2-088.test.ts:3:5022
+✖ D2: Idempotency-Key replay on reserve and commit returns the same ids, one row each (17.634045ms)
+  AssertionError [ERR_ASSERTION]: {"message":"Route POST:/v1/visits/71d0e921-fe94-46a3-aca8-0977652c7655/students/44444444-4444-4444-8444-444444444404/reserve-release not found","error":"Not Found","statusCode":404}
+  
+  404 !== 200
+  
+      at TestContext.<anonymous> (/tmp/rg-p2088-base/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:208:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 404,
+    expected: 200,
+    operator: 'strictEqual'
+  }
+
+test at test/guardian-reserve-commit-p2-088.test.ts:3:6092
+✖ D2: no recorded party → reserve 409 VISIT_MISMATCH, nothing written (5.01354ms)
+  error: column "guardian_user_id" does not exist
+      at pe.Ue (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+      at pe.tt (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+      at pe.parse (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+      at N.qe (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+      at <anonymous> (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+      at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+      at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+      at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+      at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+      at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+    length: 116,
+    severity: 'ERROR',
+    code: '42703',
+    detail: undefined,
+    hint: undefined,
+    position: '27',
+    internalPosition: undefined,
+    internalQuery: undefined,
+    where: undefined,
+    schema: undefined,
+    table: undefined,
+    column: undefined,
+    dataType: undefined,
+    constraint: undefined,
+    file: 'parse_relation.c',
+    line: '3827',
+    routine: 'errorMissingColumn',
+    query: 'SELECT id, delegation_id, guardian_user_id, visit_party_id, visit_id, release_commit_id FROM release_reservation ORDER BY id',
+    params: [],
+    queryOptions: undefined
+  }
+
+test at test/guardian-reserve-commit-p2-088.test.ts:3:6320
+✖ D2: visit not carrying the student → 409 VISIT_MISMATCH; visit in another session → 409 VISIT_SESSION_MISMATCH; unknown/non-UUID visit → 404 NOT_FOUND (64.583589ms)
+  error: column "guardian_user_id" does not exist
+      at pe.Ue (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+      at pe.tt (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+      at pe.parse (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+      at N.qe (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+      at <anonymous> (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+      at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+      at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+      at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+      at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+      at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+    length: 116,
+    severity: 'ERROR',
+    code: '42703',
+    detail: undefined,
+    hint: undefined,
+    position: '27',
+    internalPosition: undefined,
+    internalQuery: undefined,
+    where: undefined,
+    schema: undefined,
+    table: undefined,
+    column: undefined,
+    dataType: undefined,
+    constraint: undefined,
+    file: 'parse_relation.c',
+    line: '3827',
+    routine: 'errorMissingColumn',
+    query: 'SELECT id, delegation_id, guardian_user_id, visit_party_id, visit_id, release_commit_id FROM release_reservation ORDER BY id',
+    params: [],
+    queryOptions: undefined
+  }
+
+test at test/guardian-reserve-commit-p2-088.test.ts:3:7023
+✖ D2: Standard session → 409 MODE_NOT_ENHANCED; stale edge epoch → 409 STALE_EPOCH; unknown field / bad sessionId → 422 VALIDATION (4.591427ms)
+  error: column "guardian_user_id" does not exist
+      at pe.Ue (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+      at pe.tt (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+      at pe.parse (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+      at N.qe (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+      at <anonymous> (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+      at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+      at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+      at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+      at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+      at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+    length: 116,
+    severity: 'ERROR',
+    code: '42703',
+    detail: undefined,
+    hint: undefined,
+    position: '27',
+    internalPosition: undefined,
+    internalQuery: undefined,
+    where: undefined,
+    schema: undefined,
+    table: undefined,
+    column: undefined,
+    dataType: undefined,
+    constraint: undefined,
+    file: 'parse_relation.c',
+    line: '3827',
+    routine: 'errorMissingColumn',
+    query: 'SELECT id, delegation_id, guardian_user_id, visit_party_id, visit_id, release_commit_id FROM release_reservation ORDER BY id',
+    params: [],
+    queryOptions: undefined
+  }
+
+test at test/guardian-reserve-commit-p2-088.test.ts:3:7739
+✖ D2: roles — guardian / teacher cannot reserve or commit (403), nothing written (20.338776ms)
+  error: column "guardian_user_id" does not exist
+      at pe.Ue (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+      at pe.tt (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+      at pe.parse (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+      at N.qe (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+      at <anonymous> (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+      at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+      at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+      at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+      at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+      at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+    length: 116,
+    severity: 'ERROR',
+    code: '42703',
+    detail: undefined,
+    hint: undefined,
+    position: '27',
+    internalPosition: undefined,
+    internalQuery: undefined,
+    where: undefined,
+    schema: undefined,
+    table: undefined,
+    column: undefined,
+    dataType: undefined,
+    constraint: undefined,
+    file: 'parse_relation.c',
+    line: '3827',
+    routine: 'errorMissingColumn',
+    query: 'SELECT id, delegation_id, guardian_user_id, visit_party_id, visit_id, release_commit_id FROM release_reservation ORDER BY id',
+    params: [],
+    queryOptions: undefined
+  }
+
+test at test/guardian-reserve-commit-p2-088.test.ts:3:8266
+✖ D2: commit unknown / non-UUID reservation → 404 RESERVATION_UNKNOWN; body field → 422 (3.123142ms)
+  error: column "guardian_user_id" does not exist
+      at pe.Ue (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+      at pe.tt (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+      at pe.parse (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+      at N.qe (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+      at <anonymous> (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+      at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+      at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+      at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+      at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+      at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+    length: 116,
+    severity: 'ERROR',
+    code: '42703',
+    detail: undefined,
+    hint: undefined,
+    position: '27',
+    internalPosition: undefined,
+    internalQuery: undefined,
+    where: undefined,
+    schema: undefined,
+    table: undefined,
+    column: undefined,
+    dataType: undefined,
+    constraint: undefined,
+    file: 'parse_relation.c',
+    line: '3827',
+    routine: 'errorMissingColumn',
+    query: 'SELECT id, delegation_id, guardian_user_id, visit_party_id, visit_id, release_commit_id FROM release_reservation ORDER BY id',
+    params: [],
+    queryOptions: undefined
+  }
+
+test at test/guardian-reserve-commit-p2-088.test.ts:3:8817
+✖ D2/races: second commit (other key) → 409 ALREADY_CONSUMED; a second reservation for the same visit+student → commit 409 ALREADY_CONSUMED; reserve after commit → 409 ALREADY_CONSUMED (23.128563ms)
+  AssertionError [ERR_ASSERTION]: {"message":"Route POST:/v1/visits/c5f466cd-7b38-4a92-8973-552e1b2a7a85/students/44444444-4444-4444-8444-444444444404/reserve-release not found","error":"Not Found","statusCode":404}
+  
+  404 !== 200
+  
+      at TestContext.<anonymous> (/tmp/rg-p2088-base/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:271:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 404,
+    expected: 200,
+    operator: 'strictEqual'
+  }
+
+test at test/guardian-reserve-commit-p2-088.test.ts:3:9622
+✖ D2: expired reservation → 409 RESERVATION_EXPIRED, nothing written (15.315069ms)
+  error: invalid input syntax for type uuid: "undefined"
+      at pe.Ue (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+      at pe.tt (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+      at pe.parse (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+      at N.qe (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+      at <anonymous> (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+      at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+      at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+      at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+      at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+      at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+    length: 141,
+    severity: 'ERROR',
+    code: '22P02',
+    detail: undefined,
+    hint: undefined,
+    position: undefined,
+    internalPosition: undefined,
+    internalQuery: undefined,
+    where: "unnamed portal parameter $2 = '...'",
+    schema: undefined,
+    table: undefined,
+    column: undefined,
+    dataType: undefined,
+    constraint: undefined,
+    file: 'uuid.c',
+    line: '177',
+    routine: 'string_to_uuid',
+    query: 'UPDATE release_reservation SET expires_at = $1 WHERE id = $2',
+    params: [ '2000-01-01T00:00:00.000Z', 'undefined' ],
+    queryOptions: undefined
+  }
+
+test at test/guardian-reserve-commit-p2-088.test.ts:3:10048
+✖ D2: guardian restricted between reserve and commit → 409 VISIT_MISMATCH, nothing written (17.560556ms)
+  error: column "guardian_user_id" does not exist
+      at pe.Ue (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+      at pe.tt (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+      at pe.parse (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+      at N.qe (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+      at <anonymous> (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+      at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+      at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+      at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+      at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+      at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+    length: 116,
+    severity: 'ERROR',
+    code: '42703',
+    detail: undefined,
+    hint: undefined,
+    position: '27',
+    internalPosition: undefined,
+    internalQuery: undefined,
+    where: undefined,
+    schema: undefined,
+    table: undefined,
+    column: undefined,
+    dataType: undefined,
+    constraint: undefined,
+    file: 'parse_relation.c',
+    line: '3827',
+    routine: 'errorMissingColumn',
+    query: 'SELECT id, delegation_id, guardian_user_id, visit_party_id, visit_id, release_commit_id FROM release_reservation ORDER BY id',
+    params: [],
+    queryOptions: undefined
+  }
+
+test at test/guardian-reserve-commit-p2-088.test.ts:3:10390
+✖ D2/Q3: QR overwrite of the guardian row after a guardian reserve (overwrite unchanged) → commit 409 VISIT_MISMATCH; delegation not consumed (31.004126ms)
+  error: column "guardian_user_id" does not exist
+      at pe.Ue (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+      at pe.tt (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+      at pe.parse (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+      at N.qe (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+      at <anonymous> (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+      at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+      at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+      at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+      at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+      at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+    length: 116,
+    severity: 'ERROR',
+    code: '42703',
+    detail: undefined,
+    hint: undefined,
+    position: '27',
+    internalPosition: undefined,
+    internalQuery: undefined,
+    where: undefined,
+    schema: undefined,
+    table: undefined,
+    column: undefined,
+    dataType: undefined,
+    constraint: undefined,
+    file: 'parse_relation.c',
+    line: '3827',
+    routine: 'errorMissingColumn',
+    query: 'SELECT id, delegation_id, guardian_user_id, visit_party_id, visit_id, release_commit_id FROM release_reservation ORDER BY id',
+    params: [],
+    queryOptions: undefined
+  }
+
+test at test/guardian-reserve-commit-p2-088.test.ts:3:11029
+✖ D2: commit for sibling / other visit never satisfies this handoff (403 AUTHORIZATION_INVALID) (16.262866ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  404 !== 200
+  
+      at TestContext.<anonymous> (/tmp/rg-p2088-base/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:307:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 404,
+    expected: 200,
+    operator: 'strictEqual'
+  }
+
+test at test/guardian-reserve-commit-p2-088.test.ts:3:11524
+✖ D3/D9: guardian restricted AFTER commit → handoff 403 AUTHORIZATION_INVALID, nothing written; committed reservation kept (no auto-void) (21.52882ms)
+  AssertionError [ERR_ASSERTION]: {"message":"Route POST:/v1/release-reservations/undefined/commit-consumption not found","error":"Not Found","statusCode":404}
+  
+  404 !== 200
+  
+      at TestContext.<anonymous> (/tmp/rg-p2088-base/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:320:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 404,
+    expected: 200,
+    operator: 'strictEqual'
+  }
+
+test at test/guardian-reserve-commit-p2-088.test.ts:3:12181
+✖ D3/D9: delegate creator restricted AFTER commit (delegation route) → handoff 403 AUTHORIZATION_INVALID; delegation stays consumed (46.022213ms)
+  error: column "guardian_user_id" does not exist
+      at pe.Ue (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+      at pe.tt (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+      at pe.parse (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+      at N.qe (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+      at <anonymous> (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+      at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+      at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+      at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+      at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+      at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+    length: 116,
+    severity: 'ERROR',
+    code: '42703',
+    detail: undefined,
+    hint: undefined,
+    position: '27',
+    internalPosition: undefined,
+    internalQuery: undefined,
+    where: undefined,
+    schema: undefined,
+    table: undefined,
+    column: undefined,
+    dataType: undefined,
+    constraint: undefined,
+    file: 'parse_relation.c',
+    line: '3827',
+    routine: 'errorMissingColumn',
+    query: 'SELECT id, delegation_id, guardian_user_id, visit_party_id, visit_id, release_commit_id FROM release_reservation ORDER BY id',
+    params: [],
+    queryOptions: undefined
+  }
+
+test at test/guardian-reserve-commit-p2-088.test.ts:3:12963
+✖ D4/D5: guardian arrival + reserve on an unrelated active delegation (delegation route) → 409 VISIT_MISMATCH, nothing written; grant not consumable (21.469471ms)
+  error: column "guardian_user_id" does not exist
+      at pe.Ue (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+      at pe.tt (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+      at pe.parse (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+      at N.qe (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+      at <anonymous> (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+      at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+      at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+      at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+      at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+      at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+    length: 116,
+    severity: 'ERROR',
+    code: '42703',
+    detail: undefined,
+    hint: undefined,
+    position: '27',
+    internalPosition: undefined,
+    internalQuery: undefined,
+    where: undefined,
+    schema: undefined,
+    table: undefined,
+    column: undefined,
+    dataType: undefined,
+    constraint: undefined,
+    file: 'parse_relation.c',
+    line: '3827',
+    routine: 'errorMissingColumn',
+    query: 'SELECT id, delegation_id, guardian_user_id, visit_party_id, visit_id, release_commit_id FROM release_reservation ORDER BY id',
+    params: [],
+    queryOptions: undefined
+  }
+
+test at test/guardian-reserve-commit-p2-088.test.ts:3:13399
+✖ D4: delegation reserved, then another delegation QR-validated onto the visit → old delegation commit 409 VISIT_MISMATCH; not consumed (41.316621ms)
+  error: column "guardian_user_id" does not exist
+      at pe.Ue (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+      at pe.tt (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+      at pe.parse (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+      at N.qe (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+      at <anonymous> (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+      at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+      at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+      at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+      at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+      at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+    length: 116,
+    severity: 'ERROR',
+    code: '42703',
+    detail: undefined,
+    hint: undefined,
+    position: '27',
+    internalPosition: undefined,
+    internalQuery: undefined,
+    where: undefined,
+    schema: undefined,
+    table: undefined,
+    column: undefined,
+    dataType: undefined,
+    constraint: undefined,
+    file: 'parse_relation.c',
+    line: '3827',
+    routine: 'errorMissingColumn',
+    query: 'SELECT id, delegation_id, guardian_user_id, visit_party_id, visit_id, release_commit_id FROM release_reservation ORDER BY id',
+    params: [],
+    queryOptions: undefined
+  }
+
+test at test/guardian-reserve-commit-p2-088.test.ts:3:14019
+✖ D4 control: delegate QR → delegation-route reserve/commit 200 (reservation binds visit_party_id) (39.634487ms)
+  error: column "visit_party_id" does not exist
+      at pe.Ue (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+      at pe.tt (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+      at pe.parse (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+      at N.qe (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+      at <anonymous> (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+      at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+      at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+      at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+      at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+      at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+    length: 113,
+    severity: 'ERROR',
+    code: '42703',
+    detail: undefined,
+    hint: undefined,
+    position: '8',
+    internalPosition: undefined,
+    internalQuery: undefined,
+    where: undefined,
+    schema: undefined,
+    table: undefined,
+    column: undefined,
+    dataType: undefined,
+    constraint: undefined,
+    file: 'parse_relation.c',
+    line: '3827',
+    routine: 'errorMissingColumn',
+    query: 'SELECT visit_party_id FROM release_reservation WHERE id = $1',
+    params: [ 'ae035fc3-83a3-409c-994b-37a9ef3a5198' ],
+    queryOptions: undefined
+  }
+
+test at test/guardian-reserve-commit-p2-088.test.ts:3:14636
+✖ D4: guardian reservation cannot be committed through a delegation route → 409 DELEGATION_MISMATCH, nothing written (20.547022ms)
+  error: column "guardian_user_id" does not exist
+      at pe.Ue (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+      at pe.tt (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+      at pe.parse (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+      at N.qe (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+      at <anonymous> (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+      at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+      at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+      at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+      at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+      at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+    length: 116,
+    severity: 'ERROR',
+    code: '42703',
+    detail: undefined,
+    hint: undefined,
+    position: '27',
+    internalPosition: undefined,
+    internalQuery: undefined,
+    where: undefined,
+    schema: undefined,
+    table: undefined,
+    column: undefined,
+    dataType: undefined,
+    constraint: undefined,
+    file: 'parse_relation.c',
+    line: '3827',
+    routine: 'errorMissingColumn',
+    query: 'SELECT id, delegation_id, guardian_user_id, visit_party_id, visit_id, release_commit_id FROM release_reservation ORDER BY id',
+    params: [],
+    queryOptions: undefined
+  }
+
+test at test/guardian-reserve-commit-p2-088.test.ts:3:15034
+✖ D6: guardian reservation row is (delegation_id NULL, guardian_user_id, visit_party_id); XOR CHECK rejects both/neither; per-visit commit index exists (13.764699ms)
+  error: column "guardian_user_id" does not exist
+      at pe.Ue (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+      at pe.tt (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+      at pe.parse (/workspace/rideguard/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+      at N.qe (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+      at <anonymous> (/workspace/rideguard/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+      at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+      at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+      at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+      at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+      at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+    length: 116,
+    severity: 'ERROR',
+    code: '42703',
+    detail: undefined,
+    hint: undefined,
+    position: '23',
+    internalPosition: undefined,
+    internalQuery: undefined,
+    where: undefined,
+    schema: undefined,
+    table: undefined,
+    column: undefined,
+    dataType: undefined,
+    constraint: undefined,
+    file: 'parse_relation.c',
+    line: '3827',
+    routine: 'errorMissingColumn',
+    query: 'SELECT delegation_id, guardian_user_id, visit_party_id FROM release_reservation WHERE id = $1',
+    params: [ 'undefined' ],
+    queryOptions: undefined
+  }
+
+test at test/guardian-reserve-commit-p2-088.test.ts:4:640
+✖ D7/D8: responses carry partyType only (no guardianUserId); audit release.reserve + release.commit written; no outbox event (14.439869ms)
+  AssertionError [ERR_ASSERTION]: {"message":"Route POST:/v1/visits/89aac7ee-eb50-4953-a6d9-bac6c353af01/students/44444444-4444-4444-8444-444444444404/reserve-release not found","error":"Not Found","statusCode":404}
+  
+  404 !== 200
+  
+      at TestContext.<anonymous> (/tmp/rg-p2088-base/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:416:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 404,
+    expected: 200,
+    operator: 'strictEqual'
+  }
+
+test at test/guardian-reserve-commit-p2-088.test.ts:4:1484
+✖ P2-088a: cancel change request with a non-UUID id → 404 NOT_FOUND (guardian and school_admin), never 500 (4.461303ms)
+  AssertionError [ERR_ASSERTION]: 33333333-3333-4333-8333-333333333306: {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mvb5k892_ygzh1p"}
+  
+  500 !== 404
+  
+      at TestContext.<anonymous> (/tmp/rg-p2088-base/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:429:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 500,
+    expected: 404,
+    operator: 'strictEqual'
+  }

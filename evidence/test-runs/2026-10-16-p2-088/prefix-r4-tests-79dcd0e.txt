@@ -1,0 +1,213 @@
+# PRE-FIX: round-4 race file vs src 79dcd0e — sqljs+pglite (CLOUD_DB_DRIVER unset)
+[P2-088 NF-4 race sqljs guardian] rounds=25 exactlyOne200=25 outcomes={"200|409:ALREADY_CONSUMED":25} separateConnections=false
+▶ P2-088 round 3 NF-4/5/7 (sqljs)
+  ✔ NF-4: 25 rounds concurrent double commit of one GUARDIAN reservation → exactly one 200 / one commit id / one audit row (251.929742ms)
+[P2-088 NF-4 race sqljs delegate] rounds=25 exactlyOne200=25 outcomes={"200|409:ALREADY_CONSUMED":25} separateConnections=false
+  ✔ NF-4: 25 rounds concurrent double commit of one DELEGATE reservation (party-neutral route) → exactly one 200, delegation consumed once (222.928958ms)
+  ✔ NF-5: same Idempotency-Key from another actor, for another student, or another visit does not replay (17.669638ms)
+  ✖ NF-5 (delegation route): same Idempotency-Key for another visit or by another actor does not replay (12.609411ms)
+    AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+    
+    false !== true
+    
+        at TestContext.<anonymous> (/tmp/rg-p2088-79dc/services/cloud-api/test/release-commit-race-p2-088.test.ts:204:14)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: true,
+      code: 'ERR_ASSERTION',
+      actual: false,
+      expected: true,
+      operator: 'strictEqual'
+    }
+
+[P2-088 NF-8 same-key race sqljs neutral] rounds=25 outcomes={"200:false|200:true":25,"commit:200:false|200:true":25} separateConnections=false
+  ✔ NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the party-neutral route → no 5xx, exactly one reservation (223.608804ms)
+[P2-088 NF-8 same-key race sqljs delegation] rounds=25 outcomes={"200:false|200:false":25,"commit:200:false|200:false":25} separateConnections=false
+  ✔ NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the delegation route → no 5xx, exactly one reservation (171.983943ms)
+  ✔ NF-7: audit state_version reflects the row version after the write (reserve 1, commit 2; delegate commit records delegation version) (12.861166ms)
+✖ P2-088 round 3 NF-4/5/7 (sqljs) (1121.056746ms)
+[P2-088 NF-4 race pglite guardian] rounds=25 exactlyOne200=25 outcomes={"200|409:ALREADY_CONSUMED":25} separateConnections=false
+▶ P2-088 round 3 NF-4/5/7 (pglite)
+  ✔ NF-4: 25 rounds concurrent double commit of one GUARDIAN reservation → exactly one 200 / one commit id / one audit row (1066.003152ms)
+[P2-088 NF-4 race pglite delegate] rounds=25 exactlyOne200=25 outcomes={"200|409:ALREADY_CONSUMED":25} separateConnections=false
+  ✔ NF-4: 25 rounds concurrent double commit of one DELEGATE reservation (party-neutral route) → exactly one 200, delegation consumed once (1047.053382ms)
+  ✔ NF-5: same Idempotency-Key from another actor, for another student, or another visit does not replay (71.286908ms)
+  ✖ NF-5 (delegation route): same Idempotency-Key for another visit or by another actor does not replay (27.858121ms)
+    AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+    
+    false !== true
+    
+        at TestContext.<anonymous> (/tmp/rg-p2088-79dc/services/cloud-api/test/release-commit-race-p2-088.test.ts:204:14)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: true,
+      code: 'ERR_ASSERTION',
+      actual: false,
+      expected: true,
+      operator: 'strictEqual'
+    }
+
+[P2-088 NF-8 same-key race pglite neutral] rounds=25 outcomes={"200:false|200:true":25,"commit:200:false|200:true":25} separateConnections=false
+  ✔ NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the party-neutral route → no 5xx, exactly one reservation (926.787208ms)
+[P2-088 NF-8 same-key race pglite delegation] rounds=25 outcomes={"200:false|200:false":25,"commit:200:false|200:false":25} separateConnections=false
+  ✔ NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the delegation route → no 5xx, exactly one reservation (1028.501036ms)
+  ✔ NF-7: audit state_version reflects the row version after the write (reserve 1, commit 2; delegate commit records delegation version) (75.262883ms)
+✖ P2-088 round 3 NF-4/5/7 (pglite) (6446.421937ms)
+ℹ tests 14
+ℹ suites 2
+ℹ pass 12
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8178.913689
+
+✖ failing tests:
+
+test at test/release-commit-race-p2-088.test.ts:3:6191
+✖ NF-5 (delegation route): same Idempotency-Key for another visit or by another actor does not replay (12.609411ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  false !== true
+  
+      at TestContext.<anonymous> (/tmp/rg-p2088-79dc/services/cloud-api/test/release-commit-race-p2-088.test.ts:204:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual'
+  }
+
+test at test/release-commit-race-p2-088.test.ts:3:6191
+✖ NF-5 (delegation route): same Idempotency-Key for another visit or by another actor does not replay (27.858121ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  false !== true
+  
+      at TestContext.<anonymous> (/tmp/rg-p2088-79dc/services/cloud-api/test/release-commit-race-p2-088.test.ts:204:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual'
+  }
+
+# PRE-FIX: same on throwaway TCP pg 127.0.0.1:55091
+[P2-049 TCP-PG GUARD OK] {"task":"P2-088","file":"/tmp/rg-p2088-79dc/services/cloud-api/test/release-commit-race-p2-088.test.ts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55091,"urlHost":"127.0.0.1","urlPort":55091,"url":"postgresql://rgbe:***@127.0.0.1:55091/rg_be_p2088_66333550aa074fb1","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55091,"current_database":"rg_be_p2088_66333550aa074fb1","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql (idempotent skip: constraint \"release_reservation_exactly_one_party\" for relation \"release_reservation\" already exists)"],"at":"2026-10-16T17:00:03.985Z"}
+[P2-088 NF-4 race pg guardian] rounds=25 exactlyOne200=25 outcomes={"200|409:ALREADY_CONSUMED":25} separateConnections=true
+▶ P2-088 round 3 NF-4/5/7 (pg)
+  ✔ NF-4: 25 rounds concurrent double commit of one GUARDIAN reservation → exactly one 200 / one commit id / one audit row (476.401577ms)
+[P2-088 NF-4 race pg delegate] rounds=25 exactlyOne200=25 outcomes={"200|409:ALREADY_CONSUMED":25} separateConnections=true
+  ✔ NF-4: 25 rounds concurrent double commit of one DELEGATE reservation (party-neutral route) → exactly one 200, delegation consumed once (421.995174ms)
+  ✔ NF-5: same Idempotency-Key from another actor, for another student, or another visit does not replay (32.110391ms)
+  ✖ NF-5 (delegation route): same Idempotency-Key for another visit or by another actor does not replay (17.71226ms)
+    AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+    
+    false !== true
+    
+        at TestContext.<anonymous> (/tmp/rg-p2088-79dc/services/cloud-api/test/release-commit-race-p2-088.test.ts:204:14)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: true,
+      code: 'ERR_ASSERTION',
+      actual: false,
+      expected: true,
+      operator: 'strictEqual'
+    }
+
+  ✖ NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the party-neutral route → no 5xx, exactly one reservation (12.731692ms)
+    AssertionError [ERR_ASSERTION]: round 0: 500 {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mvb7qy4b_adfdg0"}
+        at sameKeyRounds (/tmp/rg-p2088-79dc/services/cloud-api/test/release-commit-race-p2-088.test.ts:230:37)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async TestContext.<anonymous> (/tmp/rg-p2088-79dc/services/cloud-api/test/release-commit-race-p2-088.test.ts:251:7)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: false,
+      expected: true,
+      operator: '=='
+    }
+
+  ✖ NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the delegation route → no 5xx, exactly one reservation (15.298218ms)
+    AssertionError [ERR_ASSERTION]: round 0: 500 {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mvb7qy4q_oyhvb7"}
+        at sameKeyRounds (/tmp/rg-p2088-79dc/services/cloud-api/test/release-commit-race-p2-088.test.ts:230:37)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async TestContext.<anonymous> (/tmp/rg-p2088-79dc/services/cloud-api/test/release-commit-race-p2-088.test.ts:254:7)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: false,
+      expected: true,
+      operator: '=='
+    }
+
+  ✔ NF-7: audit state_version reflects the row version after the write (reserve 1, commit 2; delegate commit records delegation version) (30.462618ms)
+✖ P2-088 round 3 NF-4/5/7 (pg) (1468.372606ms)
+ℹ tests 7
+ℹ suites 1
+ℹ pass 4
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1917.732093
+
+✖ failing tests:
+
+test at test/release-commit-race-p2-088.test.ts:3:6191
+✖ NF-5 (delegation route): same Idempotency-Key for another visit or by another actor does not replay (17.71226ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  false !== true
+  
+      at TestContext.<anonymous> (/tmp/rg-p2088-79dc/services/cloud-api/test/release-commit-race-p2-088.test.ts:204:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual'
+  }
+
+test at test/release-commit-race-p2-088.test.ts:3:9189
+✖ NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the party-neutral route → no 5xx, exactly one reservation (12.731692ms)
+  AssertionError [ERR_ASSERTION]: round 0: 500 {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mvb7qy4b_adfdg0"}
+      at sameKeyRounds (/tmp/rg-p2088-79dc/services/cloud-api/test/release-commit-race-p2-088.test.ts:230:37)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async TestContext.<anonymous> (/tmp/rg-p2088-79dc/services/cloud-api/test/release-commit-race-p2-088.test.ts:251:7)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '=='
+  }
+
+test at test/release-commit-race-p2-088.test.ts:3:9375
+✖ NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the delegation route → no 5xx, exactly one reservation (15.298218ms)
+  AssertionError [ERR_ASSERTION]: round 0: 500 {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mvb7qy4q_oyhvb7"}
+      at sameKeyRounds (/tmp/rg-p2088-79dc/services/cloud-api/test/release-commit-race-p2-088.test.ts:230:37)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async TestContext.<anonymous> (/tmp/rg-p2088-79dc/services/cloud-api/test/release-commit-race-p2-088.test.ts:254:7)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '=='
+  }

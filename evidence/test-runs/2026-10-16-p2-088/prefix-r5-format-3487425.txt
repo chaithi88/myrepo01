@@ -1,0 +1,155 @@
+# PRE-FIX: format test vs src 3487425 (worktree src unmodified at HEAD 3487425) — sqljs+pglite
+▶ P2-088 timestamp ISO format (sqljs)
+  ✔ party-neutral reserve + commit: ISO timestamps on first response, same-key replay and service-level replay (44.52021ms)
+  ✔ delegation reserve + commit: ISO timestamps on first response and same-key replay (17.018803ms)
+  ✔ stored idempotency bodies hold ISO timestamps (0.850115ms)
+✔ P2-088 timestamp ISO format (sqljs) (226.593774ms)
+▶ P2-088 timestamp ISO format (pglite)
+  ✖ party-neutral reserve + commit: ISO timestamps on first response, same-key replay and service-level replay (52.600694ms)
+    AssertionError [ERR_ASSERTION]: reserve.expiresAt not ISO: Fri Oct 16 2026 12:26:28 GMT-0500 (Central Daylight Time)
+        at assertIsoTimestamps (/workspace/rideguard-wt-backend-p2088/services/cloud-api/test/timestamp-iso-p2-088.test.ts:29:12)
+        at TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2088/services/cloud-api/test/timestamp-iso-p2-088.test.ts:92:17)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Promise.all (index 0)
+        at async Suite.run (node:internal/test_runner/test:1135:7)
+        at async Test.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: 'Fri Oct 16 2026 12:26:28 GMT-0500 (Central Daylight Time)',
+      expected: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$/,
+      operator: 'match'
+    }
+
+  ✔ delegation reserve + commit: ISO timestamps on first response and same-key replay (57.918339ms)
+  ✖ stored idempotency bodies hold ISO timestamps (1.625162ms)
+    AssertionError [ERR_ASSERTION]: idempotency rows
+        at TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2088/services/cloud-api/test/timestamp-iso-p2-088.test.ts:140:14)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: false,
+      expected: true,
+      operator: '=='
+    }
+
+✖ P2-088 timestamp ISO format (pglite) (2492.311253ms)
+ℹ tests 6
+ℹ suites 2
+ℹ pass 4
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3271.866052
+
+✖ failing tests:
+
+test at test/timestamp-iso-p2-088.test.ts:2:1389
+✖ party-neutral reserve + commit: ISO timestamps on first response, same-key replay and service-level replay (52.600694ms)
+  AssertionError [ERR_ASSERTION]: reserve.expiresAt not ISO: Fri Oct 16 2026 12:26:28 GMT-0500 (Central Daylight Time)
+      at assertIsoTimestamps (/workspace/rideguard-wt-backend-p2088/services/cloud-api/test/timestamp-iso-p2-088.test.ts:29:12)
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2088/services/cloud-api/test/timestamp-iso-p2-088.test.ts:92:17)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Promise.all (index 0)
+      at async Suite.run (node:internal/test_runner/test:1135:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'Fri Oct 16 2026 12:26:28 GMT-0500 (Central Daylight Time)',
+    expected: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$/,
+    operator: 'match'
+  }
+
+test at test/timestamp-iso-p2-088.test.ts:3:1495
+✖ stored idempotency bodies hold ISO timestamps (1.625162ms)
+  AssertionError [ERR_ASSERTION]: idempotency rows
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2088/services/cloud-api/test/timestamp-iso-p2-088.test.ts:140:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '=='
+  }
+
+# PRE-FIX: same on throwaway TCP pg 127.0.0.1:55092
+[P2-049 TCP-PG GUARD OK] {"task":"P2-088","file":"/workspace/rideguard-wt-backend-p2088/services/cloud-api/test/timestamp-iso-p2-088.test.ts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55092,"urlHost":"127.0.0.1","urlPort":55092,"url":"postgresql://rgbe:***@127.0.0.1:55092/rg_be_p2088_7770dea1e8b8465b","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55092,"current_database":"rg_be_p2088_7770dea1e8b8465b","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql (idempotent skip: constraint \"release_reservation_exactly_one_party\" for relation \"release_reservation\" already exists)"],"at":"2026-10-16T17:26:24.709Z"}
+▶ P2-088 timestamp ISO format (pg)
+  ✖ party-neutral reserve + commit: ISO timestamps on first response, same-key replay and service-level replay (43.908646ms)
+    AssertionError [ERR_ASSERTION]: reserve.expiresAt not ISO: Fri Oct 16 2026 12:26:54 GMT-0500 (Central Daylight Time)
+        at assertIsoTimestamps (/workspace/rideguard-wt-backend-p2088/services/cloud-api/test/timestamp-iso-p2-088.test.ts:29:12)
+        at TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2088/services/cloud-api/test/timestamp-iso-p2-088.test.ts:92:17)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Promise.all (index 0)
+        at async Suite.run (node:internal/test_runner/test:1135:7)
+        at async Test.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: 'Fri Oct 16 2026 12:26:54 GMT-0500 (Central Daylight Time)',
+      expected: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$/,
+      operator: 'match'
+    }
+
+  ✔ delegation reserve + commit: ISO timestamps on first response and same-key replay (36.810456ms)
+  ✖ stored idempotency bodies hold ISO timestamps (1.090738ms)
+    AssertionError [ERR_ASSERTION]: idempotency rows
+        at TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2088/services/cloud-api/test/timestamp-iso-p2-088.test.ts:140:14)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: false,
+      expected: true,
+      operator: '=='
+    }
+
+✖ P2-088 timestamp ISO format (pg) (629.201659ms)
+ℹ tests 3
+ℹ suites 1
+ℹ pass 1
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1051.592572
+
+✖ failing tests:
+
+test at test/timestamp-iso-p2-088.test.ts:2:1389
+✖ party-neutral reserve + commit: ISO timestamps on first response, same-key replay and service-level replay (43.908646ms)
+  AssertionError [ERR_ASSERTION]: reserve.expiresAt not ISO: Fri Oct 16 2026 12:26:54 GMT-0500 (Central Daylight Time)
+      at assertIsoTimestamps (/workspace/rideguard-wt-backend-p2088/services/cloud-api/test/timestamp-iso-p2-088.test.ts:29:12)
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2088/services/cloud-api/test/timestamp-iso-p2-088.test.ts:92:17)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Promise.all (index 0)
+      at async Suite.run (node:internal/test_runner/test:1135:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'Fri Oct 16 2026 12:26:54 GMT-0500 (Central Daylight Time)',
+    expected: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$/,
+    operator: 'match'
+  }
+
+test at test/timestamp-iso-p2-088.test.ts:3:1495
+✖ stored idempotency bodies hold ISO timestamps (1.090738ms)
+  AssertionError [ERR_ASSERTION]: idempotency rows
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2088/services/cloud-api/test/timestamp-iso-p2-088.test.ts:140:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '=='
+  }

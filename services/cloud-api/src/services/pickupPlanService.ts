@@ -677,6 +677,13 @@ export async function cancelChangeRequest(
   }
   const actorRole: 'guardian' | 'school_admin' = isAdmin ? 'school_admin' : 'guardian';
 
+  // P2-088a: the contract types changeRequestId as uuid and lists 404 for an unknown id (no 422 for
+  // the path). A non-UUID id is an unknown id → 404 NOT_FOUND, before any query (PG drivers used to
+  // raise invalid-uuid → 500). Same position as the lookup, so role/body checks keep their order.
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(changeRequestId))) {
+    throw new ApiError(404, 'NOT_FOUND', 'Change request not found');
+  }
+
   return db.transaction(async () => {
     const row = await loadChangeInSchool(db, actor.schoolId, changeRequestId);
 

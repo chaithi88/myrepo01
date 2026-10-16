@@ -1,0 +1,13 @@
+# P2-088q-recheck commands (passwords redacted). Tested: scratch/P2-088q-integrated (merges 3018c9b, ba2c85f onto QA 67e2e84).
+- git worktree add -b task/P2-088q-qa /workspace/rideguard-wt-qa-p2088q a32397a; rebased (local, unpushed) onto e4899f6 → 79dcd0e → 3487425 per Coordinator updates
+- npm ci; npm run build -w @rideguard/api-client; npm run build; (infra/tcp-postgres) npm ci --ignore-scripts (embedded PG 18.4 binaries, box restart wiped prior copies)
+- scripts/runall.sh (sequential, fresh /tmp/p2085-db, /tmp/p2085-edge, infra/pglite/data per step): drv-sqljs → browser-sqljs → drv-pglite → browser-pglite → pg (throwaway-pg.sh start 127.0.0.1:55480; api-pg) → browser-pg → all-down + throwaway-pg.sh stop
+  - drv-*: cloud-api full; handoff-r1-r2 (P2085_DRIVER); p2-088q oracle (P2088Q_DRIVER, bodies → logs/bodies-<drv>.jsonl); acceptance (sqljs: incl p2-080 sqljs; pglite: p2-080 pglite only — acceptance harness refuses pglite by design)
+  - api-pg: pg-unreachable self-test (55499), tcp-pg guard self-test, handoff-r1-r2 pg, p2-088q pg, acceptance pg (120)
+  - browser <drv> (SKIP_LIVE=1, teacher live integration not in P2-088q scope): p2-035, zz+harness-chrome, p2-085-gaps (minus XSCHOOL/RC), G-HOLD-XSCHOOL (sqljs/pg only); /health persistence checked before every API start (logs/health-all.txt)
+  - Pine RCC: VITE_CLOUD_API_URL=http://127.0.0.1:4185 VITE_ACTOR_ID=…303 VITE_SCHOOL_ID=…202 vite --port 5186; teacher NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:4185 (stack.sh apps-up)
+- Second runall (STEPS="browser-sqljs pg browser-pg") after a script fix so G-HOLD-XSCHOOL actually ran
+- Final p2-088q oracle rerun on sqljs, pglite, throwaway pg (after adding the expiresAt ISO assertion); throwaway PG stopped and removed
+- Demo ports only observed with `ss -ltnp` (logs/demo-before.txt, demo-after.txt); never connected to
+- Recheck: git checkout -b scratch/P2-088q-integrated 67e2e84; git merge --no-ff 3018c9b; git merge --no-ff ba2c85f (no conflicts); QA commit ec2b0a1 tightens AMB-1..3; npm ci + build in this worktree only (main checkout node_modules not used)
+- runall.sh adds `npm test -w @rideguard/contracts` at the start of each driver pass; single uninterrupted run 12:31–12:41 CT

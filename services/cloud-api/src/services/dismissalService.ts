@@ -13,6 +13,7 @@ import { requireRole } from '../auth/actor.js';
 import { LIVE_SESSION_READ_ROLES } from '../auth/roles.js';
 import { getSessionScoped, hasStaffRole } from './sessionService.js';
 import { assertVisitNotDisassociated, getVisitScoped } from './visitService.js';
+import { guardianEligibility } from './guardianService.js';
 import {
   assertAssignedClassroomForStaging,
   resolveClassroomReadScope,
@@ -430,18 +431,32 @@ async function findCommittedConsumption(
   visitId: string,
   delegationId: string | null | undefined,
 ): Promise<string | null> {
-  const rows = await db.all<{ release_commit_id: string; delegation_id: string }>(
-    `SELECT r.release_commit_id, r.delegation_id FROM release_reservation r
-     JOIN delegation d ON d.id = r.delegation_id
+  // P2-088: either party type (P2-087 §5). Delegate rows: delegation consumed by THIS commit (P2-086).
+  // Guardian rows (S-A): no grant; the reservation's release_commit_id is the consumption.
+  const rows = await db.all<{ release_commit_id: string; delegation_id: string | null; guardian_user_id: string | null; creator_user_id: string | null }>(
+    `SELECT r.release_commit_id, r.delegation_id, r.guardian_user_id, d.creator_user_id
+     FROM release_reservation r
+     LEFT JOIN delegation d ON d.id = r.delegation_id
      WHERE r.school_id = ? AND r.session_id = ? AND r.student_id = ? AND r.visit_id = ?
        AND r.release_commit_id IS NOT NULL
-       AND d.school_id = r.school_id AND d.student_id = r.student_id
-       AND d.state = 'consumed' AND d.consumption_release_commit_id = r.release_commit_id
+       AND (
+         (r.delegation_id IS NOT NULL AND r.guardian_user_id IS NULL
+          AND d.school_id = r.school_id AND d.student_id = r.student_id
+          AND d.state = 'consumed' AND d.consumption_release_commit_id = r.release_commit_id)
+         OR (r.delegation_id IS NULL AND r.guardian_user_id IS NOT NULL)
+       )
      ORDER BY r.created_at, r.id`,
     [schoolId, String(row.session_id), String(row.student_id), visitId],
   );
+  const now = new Date();
   for (const r of rows) {
-    if (delegationId && String(r.delegation_id) !== delegationId) continue;
+    if (delegationId && String(r.delegation_id ?? '') !== delegationId) continue;
+    // P2-088 D3 (NF-2): re-run guardianEligibility for the committed party (guardian, or delegation
+    // creator) at handoff. Not eligible → no match → 403 AUTHORIZATION_INVALID. D9: the committed
+    // reservation is left as is (no auto-void).
+    const partyUser = r.guardian_user_id ? String(r.guardian_user_id) : String(r.creator_user_id ?? '');
+    if (!partyUser) continue;
+    if ((await guardianEligibility(db, schoolId, partyUser, String(row.student_id), now)) !== 'eligible') continue;
     const commitId = String(r.release_commit_id);
     const other = await db.get<{ id: string }>(
       `SELECT id FROM student_dismissal WHERE release_commit_id = ? AND id <> ?`,

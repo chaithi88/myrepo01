@@ -38,7 +38,7 @@ import {
 } from '../auth/roles.js';
 import { ApiError, errorBody } from '../util/errors.js';
 import { claimsRateLimiter } from '../util/claimsRateLimit.js';
-import { beginIdempotent, completeIdempotent } from '../services/idempotency.js';
+import { beginIdempotent, completeIdempotent, completeIdempotentOrReplay } from '../services/idempotency.js';
 import * as sessions from '../services/sessionService.js';
 import * as visits from '../services/visitService.js';
 import * as dismissals from '../services/dismissalService.js';
@@ -1392,7 +1392,13 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       key,
       requestBody: req.body,
     });
-    if (replay) return reply.status(replay.status).send(replay.body);
+    // P2-088 round 4: same-key replay returns the stored body with replay:true (convention, idempotency.ts:43).
+    if (replay) {
+      const b = replay.body && typeof replay.body === 'object' && !Array.isArray(replay.body) && replay.status === 200
+        ? { ...(replay.body as Record<string, unknown>), replay: true }
+        : replay.body;
+      return reply.status(replay.status).send(b);
+    }
 
     const body = await authzProtocol.reserveRelease(
       db,
@@ -1401,7 +1407,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       req.body,
       key,
     );
-    await completeIdempotent(db, {
+    const done = await completeIdempotentOrReplay(db, {
       actorId: actor.actorId,
       route,
       target,
@@ -1410,7 +1416,8 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       status: 200,
       body,
     });
-    return body;
+    // P2-088 NF-8: concurrent same-key loser → stored-body replay or 409, never a 500.
+    return reply.status(done.status).send(done.body);
   });
 
   app.post<{
@@ -1430,7 +1437,13 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       key,
       requestBody: req.body,
     });
-    if (replay) return reply.status(replay.status).send(replay.body);
+    // P2-088 round 4: same-key replay returns the stored body with replay:true (convention, idempotency.ts:43).
+    if (replay) {
+      const b = replay.body && typeof replay.body === 'object' && !Array.isArray(replay.body) && replay.status === 200
+        ? { ...(replay.body as Record<string, unknown>), replay: true }
+        : replay.body;
+      return reply.status(replay.status).send(b);
+    }
 
     const body = await authzProtocol.commitConsumption(
       db,
@@ -1439,7 +1452,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       req.body,
       key,
     );
-    await completeIdempotent(db, {
+    const done = await completeIdempotentOrReplay(db, {
       actorId: actor.actorId,
       route,
       target,
@@ -1448,12 +1461,70 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       status: 200,
       body,
     });
-    return body;
+    // P2-088 NF-8: concurrent same-key loser → stored-body replay or 409, never a 500.
+    return reply.status(done.status).send(done.body);
   });
 
 
 
 
+
+  // ----- P2-088 (P2-087 D1/D2 R-A): party-neutral Enhanced reserve/commit (guardian or delegate) -----
+  // Party is the recorded visit_party row, never client-chosen. pickup_staff only (RELEASE_COMMIT_ROLES).
+  app.post<{
+    Params: { visitId: string; studentId: string };
+    Body: { sessionId?: string; authorizationRevision?: number; edgeEpoch?: number };
+  }>('/v1/visits/:visitId/students/:studentId/reserve-release', async (req, reply) => {
+    const actor = await resolveActor(db, req);
+    requireRole(actor, RELEASE_COMMIT_ROLES);
+    assertNoBayFields(req.body);
+    const key = requireIdempotencyKey(req);
+    const route = 'POST /v1/visits/:visitId/students/:studentId/reserve-release';
+    const target = `${req.params.visitId}/${req.params.studentId}`;
+    const replay = await beginIdempotent(db, { actorId: actor.actorId, route, target, key, requestBody: req.body });
+    // P2-088 (Architect Q-F): same-key replay returns the stored body with replay:true.
+    if (replay) {
+      const b = replay.body && typeof replay.body === 'object' && !Array.isArray(replay.body) && replay.status === 200
+        ? { ...(replay.body as Record<string, unknown>), replay: true }
+        : replay.body;
+      return reply.status(replay.status).send(b);
+    }
+    const body = await authzProtocol.reserveVisitRelease(
+      db,
+      actor,
+      req.params.visitId,
+      req.params.studentId,
+      req.body,
+      key,
+    );
+    const done = await completeIdempotentOrReplay(db, { actorId: actor.actorId, route, target, key, requestBody: req.body, status: 200, body });
+    // P2-088 NF-8: concurrent same-key loser → stored-body replay or 409, never a 500.
+    return reply.status(done.status).send(done.body);
+  });
+
+  app.post<{
+    Params: { reservationId: string };
+    Body: Record<string, unknown>;
+  }>('/v1/release-reservations/:reservationId/commit-consumption', async (req, reply) => {
+    const actor = await resolveActor(db, req);
+    requireRole(actor, RELEASE_COMMIT_ROLES);
+    assertNoBayFields(req.body);
+    const key = requireIdempotencyKey(req);
+    const route = 'POST /v1/release-reservations/:reservationId/commit-consumption';
+    const target = req.params.reservationId;
+    const replay = await beginIdempotent(db, { actorId: actor.actorId, route, target, key, requestBody: req.body });
+    // P2-088 (Architect Q-F): same-key replay returns the stored body with replay:true.
+    if (replay) {
+      const b = replay.body && typeof replay.body === 'object' && !Array.isArray(replay.body) && replay.status === 200
+        ? { ...(replay.body as Record<string, unknown>), replay: true }
+        : replay.body;
+      return reply.status(replay.status).send(b);
+    }
+    const body = await authzProtocol.commitReservation(db, actor, req.params.reservationId, req.body, key);
+    const done = await completeIdempotentOrReplay(db, { actorId: actor.actorId, route, target, key, requestBody: req.body, status: 200, body });
+    // P2-088 NF-8: concurrent same-key loser → stored-body replay or 409, never a 500.
+    return reply.status(done.status).send(done.body);
+  });
 
   // ----- P2-017 / SEC-005: synthetic CSV roster/guardian import -----
   // school_admin only for create/commit. Relationship diffs → pending school review.
