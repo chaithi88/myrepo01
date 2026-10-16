@@ -145,6 +145,28 @@ sql.js and PGlite (single connection): 25/25, no 5xx.
 
 **Environment note:** around 11:40 CT the shared box was restored. `/workspace/rideguard` was recreated without node_modules, and my uncommitted round-4 edits were lost. All committed work through 79dcd0e was intact. I re-applied the edits and ran `npm ci` inside this worktree (it previously symlinked the main checkout's node_modules). I built `packages/domain` etc. locally (dist is gitignored). For pg I copied the embedded-postgres binaries to /tmp and recreated their lib symlinks, read-only from QA's install; the copy is now removed.
 
+## Round 5 — QA P2-088q timestamp format (QA branch task/P2-088q-qa @ 67e2e84, read only; contract reference P2-088c @ ba2c85f)
+New commits: impl `e89f97f`, tests `52a156b`, evidence (tip = commit containing this section).
+- **Cause:** on PGlite and pg, TIMESTAMPTZ comes back as a JS Date. `visitReserveResponse` used `String(r.expires_at)`, which gives the locale form "Fri Oct 16 2026 … GMT-0500". It's stored that way in idempotency_record, so replays repeated it. Architect confirmed this source.
+- **Fix:** new `isoTs()` (toISOString for a Date or parseable text). Applied to:
+  - `expiresAt` in the party-neutral reserve response (first response and service replay);
+  - the delegation route's service-level reserve replay, which had the same latent `String(existing.expires_at)`;
+  - both expiry comparisons.
+
+  The delegation routes' first responses already used `toISOString()`. Commit responses on both routes have no timestamp fields; in ba2c85f the only date-time in ReserveVisitReleaseResponse / CommitReservationResponse is `expiresAt`. Route-level replays return the stored body, which is now ISO.
+- **Error codes unchanged.** AMB-1/2/3 keep VISIT_MISMATCH, DELEGATION_MISMATCH and 404 for another school's resource, per Architect / ba2c85f.
+- **New test** `test/timestamp-iso-p2-088.test.ts`. Every `*At` field must match ISO `…T…Z` and round-trip via `Date.parse(...).toISOString()`. Covered: first response and same-key replay for reserve and commit on both routes, plus the stored idempotency bodies.
+- **Pre-fix at 3487425** (`prefix-r5-format-3487425.txt`): on sql.js all 3 pass (sql.js stores ISO text). On PGlite 2 of 3 fail and on TCP pg 2 of 3 fail: `reserve.expiresAt not ISO: Fri Oct 16 2026 12:26:… GMT-0500` and the stored-body check. The delegation-route test passed pre-fix.
+
+| Run (sequential) | Result |
+|---|---|
+| cloud-api full, sql.js (CLOUD_DB_DRIVER unset; `env-check-r5.txt`) | **825/825** |
+| cloud-api full, PGlite | **825/825** |
+| P2-088 + race + format files on throwaway TCP pg :55092 | **34/34**. NF-4 races 25/25 ×2; NF-8 same-key 25/25 ×2, no 5xx. Torn down, port free (`tcp-pg-55092-r5.txt`, `pg-teardown-r5.txt`) |
+| tsc | exit 0 · contracts 160/160 (this branch's contracts, not touched) |
+
+Environment: the pg binaries were missing again, so I ran `npm ci` in this worktree's `infra/tcp-postgres` (gitignored) and recreated the embedded-postgres lib symlinks there. Nothing was changed outside this worktree.
+
 ## Open questions for Architect (not invented; implemented minimally or left out)
 - **Q-A (Architect to add later)** OpenAPI: §5 is a sketch "not applied to OpenAPI". Rollout §10 puts the contract task first. The new routes, schemas and codes are **not** in `packages/contracts/openapi/openapi.yaml`, and contracts weren't touched. Architect needs to publish them (including RESERVATION_EXPIRED, MODE_NOT_ENHANCED, STALE_EPOCH and 422 VALIDATION on the new routes, and 404 for non-UUID ids).
 - **Q-B (resolved round 2 → always 0)** guardian `authorizationRevision`: the sketch has it optional with no meaning for guardians. It's stored as sent (0 if omitted) and not validated. For delegates on the new route it must match the grant if sent, and is taken from the grant if omitted.
