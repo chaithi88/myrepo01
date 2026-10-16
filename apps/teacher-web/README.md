@@ -20,7 +20,9 @@ npm run seed:demo -w @rideguard/teacher-web   # optional: session→stage Alice
 npm run dev -w @rideguard/teacher-web         # http://127.0.0.1:3002
 ```
 
-Env: `NEXT_PUBLIC_API_BASE_URL` (default `http://127.0.0.1:4000`).
+Env: `NEXT_PUBLIC_API_BASE_URL`. The app runtime still defaults to `http://127.0.0.1:4000` when it is unset. Tests and scripts have **no fallback** (P2-085u/v):
+- `npm run test:integration` requires `NEXT_PUBLIC_API_BASE_URL` pointing at a temp cloud-api with an isolated DB. It refuses `:4000`/`:3002` on loopback and **fails** (no skip) if `/health` is unreachable.
+- `npm run seed:demo -- --base-url=http://127.0.0.1:<port>` (or set `NEXT_PUBLIC_API_BASE_URL`) needs an explicit target. Demo targets (`:4000`/`:3002` on loopback) are refused (exit 2, no network call) unless `RIDEGUARD_ALLOW_DEMO_SEED=1` or `--allow-demo-seed` is given.
 
 ### Auth (local) — signed synthetic JWT (TASK-P2-019 / post P2-018)
 

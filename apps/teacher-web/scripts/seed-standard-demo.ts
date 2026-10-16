@@ -1,12 +1,24 @@
 /**
  * Seeds a Standard Mode session → visit → batch stage so TeacherView can demo
  * acknowledge → ready → handoff against live cloud-api.
- * Label: SYNTHETIC. Requires cloud-api on NEXT_PUBLIC_API_BASE_URL / 127.0.0.1:4000.
+ * Label: SYNTHETIC. Requires an explicit target (P2-085v): --base-url=<url> or
+ * NEXT_PUBLIC_API_BASE_URL. No :4000 fallback. Demo targets (:4000/:3002 on loopback)
+ * are refused unless RIDEGUARD_ALLOW_DEMO_SEED=1 or --allow-demo-seed.
  */
 import { SYNTHETIC_IDS } from '../src/lib/actors';
 import { mintDemoToken } from '../src/lib/mintDemoToken';
+import { resolveSeedTarget } from '../src/lib/apiTargetGuard';
 
-const BASE = (process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://127.0.0.1:4000').replace(/\/$/, '');
+// P2-085v: resolve + guard BEFORE any network call; exit 2 on refusal.
+let BASE: string;
+try {
+  const target = resolveSeedTarget(process.env, process.argv.slice(2));
+  BASE = target.base;
+  if (target.allowDemo) console.warn(`WARNING: demo seed opt-in is set (target ${BASE}).`);
+} catch (e) {
+  console.error((e as Error).message);
+  process.exit(2);
+}
 const schoolId = SYNTHETIC_IDS.schoolOak;
 const rcc = SYNTHETIC_IDS.userOakRcc;
 
