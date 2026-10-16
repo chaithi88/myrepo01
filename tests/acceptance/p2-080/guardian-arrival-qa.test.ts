@@ -161,20 +161,39 @@ for (const driver of drivers) {
       assert.equal(await snapshot(), before);
     });
 
-    it('C4 Enhanced family-match unlock only via staff confirm (not via list GET, not self-confirm)', async () => {
+    // P2-088q: C4 updated to the approved NF-1 behaviour.
+    // Source: docs/architecture/ENHANCED_GUARDIAN_RESERVE_COMMIT_PROPOSAL.md §2 invariant 2, §3 R-A (D2a),
+    // §6 error table (no/ineligible arriving party -> 409 VISIT_MISMATCH; D5a), §9 NF-1 + D4(a): a guardian
+    // visit_party row no longer unlocks the DELEGATION route; the guardian path is the party-neutral visit route.
+    const reserveVisit = (visitId: string, actor: string = IDS.userOakRcc) =>
+      call('POST', `/v1/visits/${visitId}/students/${IDS.studentJordan}/reserve-release`, actor,
+        { sessionId: IDS.sessionOakEnhanced, edgeEpoch: 1 });
+    it('C4 Enhanced family-match unlock only via staff confirm (not via list GET, not self-confirm); guardian row unlocks the visit route only, never the delegation route (NF-1/D4)', async () => {
       const { del } = await delegationWithQr(IDS.studentJordan);
       const v = await visit();
       const r0 = await reserve(del, v);
       assert.equal(r0.statusCode, 409, r0.body);
       assert.equal(r0.json().code, 'VISIT_MISMATCH');
+      const g0 = await reserveVisit(v);
+      assert.equal(g0.statusCode, 409, g0.body);
+      assert.equal(g0.json().code, 'VISIT_MISMATCH', 'proposal §6: no arriving party');
       await list(v);
       await arrive(v, IDS.userOakGuardianAvery, IDS.userOakGuardianAvery); // guardian self-confirm -> denied
-      const r1 = await reserve(del, v);
-      assert.equal(r1.statusCode, 409, r1.body);
-      assert.equal(r1.json().code, 'VISIT_MISMATCH', 'list/self-confirm must not unlock');
+      const g1 = await reserveVisit(v);
+      assert.equal(g1.statusCode, 409, g1.body);
+      assert.equal(g1.json().code, 'VISIT_MISMATCH', 'list/self-confirm must not unlock');
       assert.equal((await arrive(v, IDS.userOakGuardianAvery)).statusCode, 200);
+      // §9 NF-1 / D4(a): delegation route now requires visit_party.delegation_id = :delegationId
+      const before = await snapshot();
       const r2 = await reserve(del, v);
-      assert.equal(r2.statusCode, 200, `staff confirm should unlock family match: ${r2.body}`);
+      await expectErr(r2, 409, ['VISIT_MISMATCH'], before);
+      assert.equal((await db.get<{ state: string }>('SELECT state FROM delegation WHERE id = ?', [del]))?.state, 'active');
+      // §3 R-A + §5: staff-confirmed guardian unlocks the party-neutral visit route; partyType guardian (D7a)
+      const g2 = await reserveVisit(v);
+      assert.equal(g2.statusCode, 200, `staff confirm should unlock visit-route reserve: ${g2.body}`);
+      assert.equal(g2.json().partyType, 'guardian');
+      assert.equal(g2.json().delegationId, null);
+      assert.ok(!('guardianUserId' in g2.json()), 'D7a: guardianUserId not echoed');
     });
 
     it('C5 QR validate overwrite unchanged: delegate QR replaces guardian-arrival row', async () => {
