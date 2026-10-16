@@ -168,7 +168,7 @@ This slice deepens TB-R4 (guardian/delegate channel) and guardian relationship a
 
 | ID | Case | Expected deny / behavior | Fixture |
 |----|------|--------------------------|---------|
-| AB-PD-01 | Guardian reads unlinked student | `RELATIONSHIP_DENIED` / non-enumerating | `tests/security/parent-delegate-authz.mjs` |
+| AB-PD-01 | Guardian reads unlinked student | 403 `RELATIONSHIP_REQUIRED` / non-enumerating (canonical since P2-084a/P2-084b; `RELATIONSHIP_DENIED` was a deprecated alias, removed from cloud-api in P2-084b) | `tests/security/parent-delegate-authz.mjs` |
 | AB-PD-02 | Sibling over-scope (linked Alice, not Bob) | Bob denied | same |
 | AB-PD-03 | Cross-school relationship | `WRONG_SCHOOL` / `CROSS_SCHOOL_DENIED` | same |
 | AB-PD-04 | Create delegation without active link | deny | same |

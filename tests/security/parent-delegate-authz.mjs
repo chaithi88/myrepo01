@@ -52,7 +52,7 @@ function putRelationship(store, rel) {
 function assertRelationship(store, q) {
   const rel = store.relationships.get(relKey(q.guardianId, q.studentId, q.schoolId));
   if (!rel || rel.state !== 'active') {
-    return { ok: false, code: 'RELATIONSHIP_DENIED', message: 'No active guardian relationship for student/school' };
+    return { ok: false, code: 'RELATIONSHIP_REQUIRED', message: 'No active guardian-student relationship' };
   }
   return { ok: true, value: rel };
 }
@@ -245,7 +245,7 @@ describe('AB-PD-01 cross-family relationship isolation', () => {
       schoolId: 'school-oak',
     });
     assert.equal(denied.ok, false);
-    if (!denied.ok) assert.equal(denied.code, 'RELATIONSHIP_DENIED');
+    if (!denied.ok) assert.equal(denied.code, 'RELATIONSHIP_REQUIRED');
   });
 });
 
@@ -265,7 +265,7 @@ describe('AB-PD-02 sibling over-scope', () => {
       schoolId: 'school-oak',
     });
     assert.equal(bob.ok, false);
-    if (!bob.ok) assert.equal(bob.code, 'RELATIONSHIP_DENIED');
+    if (!bob.ok) assert.equal(bob.code, 'RELATIONSHIP_REQUIRED');
     const alice = readLinkedStudent(store, {
       guardianId: 'g-oak-1',
       studentId: 'student-alice',
@@ -290,7 +290,7 @@ describe('AB-PD-03 wrong-school relationship', () => {
       schoolId: 'school-pine',
     });
     assert.equal(pine.ok, false);
-    if (!pine.ok) assert.equal(pine.code, 'RELATIONSHIP_DENIED');
+    if (!pine.ok) assert.equal(pine.code, 'RELATIONSHIP_REQUIRED');
   });
 });
 
@@ -310,7 +310,7 @@ describe('AB-PD-04 delegation without active link', () => {
       delegateName: 'Pat Delegate',
     });
     assert.equal(bad.ok, false);
-    if (!bad.ok) assert.equal(bad.code, 'RELATIONSHIP_DENIED');
+    if (!bad.ok) assert.equal(bad.code, 'RELATIONSHIP_REQUIRED');
     const good = createDelegation(store, {
       guardianId: 'g-oak-1',
       studentId: 'student-alice',

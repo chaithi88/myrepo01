@@ -59,7 +59,7 @@ Record outcomes in the task handoff. **A test not executed is not passed.**
 
 | ID | Abuse class | Primary assertions | Target | Status P2-007 |
 |----|-------------|--------------------|--------|---------------|
-| AB-PD-01 | Cross-family read | Unlinked student → `RELATIONSHIP_DENIED` | `tests/security/parent-delegate-authz.mjs` | **executed** (model) |
+| AB-PD-01 | Cross-family read | Unlinked student → 403 `RELATIONSHIP_REQUIRED` (canonical; `RELATIONSHIP_DENIED` deprecated alias removed from cloud-api in P2-084b; re-checked P2-084s on d4f4b38) | `tests/security/parent-delegate-authz.mjs` | **executed** (model) |
 | AB-PD-02 | Sibling over-scope | Linked Alice ≠ access Bob | same | **executed** (model) |
 | AB-PD-03 | Wrong-school relationship | Link school ≠ request school → deny | same | **executed** (model) |
 | AB-PD-04 | Delegation without link | createDelegation unlinked → deny | same | **executed** (model) |
