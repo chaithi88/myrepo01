@@ -88,12 +88,14 @@ for (const driver of ['sqljs', 'pglite'] as const) {
       );
       return id;
     }
-    async function insertVisit(sid: string, state: string): Promise<string> {
+    async function insertVisit(sid: string, state: string, studentIds: string[] = []): Promise<string> {
       const id = randomUUID();
       await db.run(
         `INSERT INTO vehicle_visit (id, tenant_id, school_id, session_id, lane_id, vehicle_id, family_id, state, version) VALUES (?, ?, ?, ?, 'lane-1', ?, ?, ?, 1)`,
         [id, IDS.tenant, IDS.schoolOak, sid, IDS.vehicleOak, IDS.familyOak, state],
       );
+      // P2-086 (R-2): handoff of a visit-less dismissal now requires the visit to carry the student.
+      for (const st of studentIds) await db.run(`INSERT INTO visit_student (visit_id, student_id) VALUES (?, ?)`, [id, st]);
       return id;
     }
     async function insertBatch(sid: string, state: string, version: number, visitIds: string[]): Promise<string> {
@@ -177,7 +179,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
     describe('D-1 hold/retain guarded update', { concurrency: 1 }, () => {
       it('5d repro: handoff commits between hold pre-check and its tx → hold 409, state stays release_authorized, nothing written', async () => {
         const sid = await newSession();
-        const v = await insertVisit(sid, 'queued');
+        const v = await insertVisit(sid, 'queued', [IDS.studentAlice]);
         const d = await insertDismissal(sid, IDS.studentAlice, 'ready_for_pickup');
         const key = randomUUID();
         const x = await inTxRace(
@@ -201,7 +203,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
 
       it('5d reverse: hold commits between handoff pre-check and its tx → handoff 409, no release commit/visit written', async () => {
         const sid = await newSession();
-        const v = await insertVisit(sid, 'queued');
+        const v = await insertVisit(sid, 'queued', [IDS.studentAlice]);
         const d = await insertDismissal(sid, IDS.studentAlice, 'ready_for_pickup');
         const key = randomUUID();
         const x = await inTxRace(

@@ -415,6 +415,29 @@ export async function validateQrPresentation(
     };
   }
 
+  // P2-086 (R-3): creator must still pass the shared guardianEligibility helper. Neutral reason so
+  // the restriction is not revealed; no visit_party write; delegation row untouched.
+  if (
+    (await guardianEligibility(
+      db,
+      actor.schoolId,
+      String(grant.creator_user_id),
+      String(grant.student_id),
+      new Date(),
+    )) !== 'eligible'
+  ) {
+    return {
+      valid: false,
+      reasonCode: 'GRANT_NOT_ACTIVE',
+      message: 'Grant is not currently valid',
+      delegationId: String(grant.id),
+      studentId: String(grant.student_id),
+      state: String(grant.state),
+      authorizationRevision: Number(grant.authorization_revision),
+      consumed: false,
+    };
+  }
+
   // Re-read to prove validate did not mutate
   const after = await db.get<{ state: string; consumption_release_commit_id: string | null }>(
     `SELECT state, consumption_release_commit_id FROM delegation WHERE id = ?`,

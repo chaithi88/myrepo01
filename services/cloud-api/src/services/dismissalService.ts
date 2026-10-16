@@ -386,6 +386,60 @@ export async function markReady(
   return await applyTransition(db, actor, dismissalId, 'mark_ready', expectedVersion, idempotencyKey);
 }
 
+/** P2-086 (R-2): real association check (replaces the forced associatedWithVisit=true). */
+async function isAssociatedWithVisit(
+  db: DbClient,
+  schoolId: string,
+  row: { visit_id?: unknown; student_id: unknown; session_id: unknown },
+  visitId: string,
+): Promise<boolean> {
+  if (row.visit_id) return String(row.visit_id) === visitId;
+  const hit = await db.get<{ visit_id: string }>(
+    `SELECT vs.visit_id FROM visit_student vs
+     JOIN vehicle_visit v ON v.id = vs.visit_id
+     WHERE vs.visit_id = ? AND vs.student_id = ? AND v.session_id = ? AND v.school_id = ?`,
+    [visitId, String(row.student_id), String(row.session_id), schoolId],
+  );
+  return Boolean(hit);
+}
+
+/**
+ * P2-086 (R-1): Enhanced handoff must follow a cloud commit for THIS visit + student + session:
+ * release_reservation with release_commit_id set, its delegation consumed by that same commit, and the
+ * commit not already bound to another dismissal. Returns the commit id (becomes the dismissal's
+ * releaseCommitId). Otherwise 409 RESERVATION_VISIT_MISSING, nothing written.
+ */
+async function requireCommittedReservation(
+  db: DbClient,
+  schoolId: string,
+  row: { id: unknown; student_id: unknown; session_id: unknown },
+  visitId: string,
+): Promise<string> {
+  const rows = await db.all<{ release_commit_id: string }>(
+    `SELECT r.release_commit_id FROM release_reservation r
+     JOIN delegation d ON d.id = r.delegation_id
+     WHERE r.school_id = ? AND r.session_id = ? AND r.student_id = ? AND r.visit_id = ?
+       AND r.release_commit_id IS NOT NULL
+       AND d.school_id = r.school_id AND d.student_id = r.student_id
+       AND d.state = 'consumed' AND d.consumption_release_commit_id = r.release_commit_id
+     ORDER BY r.created_at, r.id`,
+    [schoolId, String(row.session_id), String(row.student_id), visitId],
+  );
+  for (const r of rows) {
+    const commitId = String(r.release_commit_id);
+    const other = await db.get<{ id: string }>(
+      `SELECT id FROM student_dismissal WHERE release_commit_id = ? AND id <> ?`,
+      [commitId, String(row.id)],
+    );
+    if (!other) return commitId;
+  }
+  throw new ApiError(
+    409,
+    'RESERVATION_VISIT_MISSING',
+    'Enhanced handoff requires a committed release reservation for this visit and student',
+  );
+}
+
 export async function authorizeRelease(
   db: DbClient,
   actor: ActorContext,
@@ -434,7 +488,21 @@ export async function authorizeRelease(
     authorizationValid = Boolean(auth);
   }
 
-  const releaseCommitId = uuidv4();
+  // P2-086 (R-2): no forced association. The dismissal is associated with body.visitId only when it
+  // already carries that visit (mismatch rejected above), or — when it has no visit yet — the visit
+  // is in the dismissal's own session and carries this student (visit_student). Else NOT_ASSOCIATED.
+  const associatedWithVisit = await isAssociatedWithVisit(db, actor.schoolId, row, body.visitId);
+
+  // P2-086 (R-1): Enhanced handoff requires a committed reservation for this visit + student
+  // (spec 05:17, spec 18:23, DECISIONS ADR-008). Checked only after the SM preconditions would pass
+  // so DRIVER_VERIFICATION_REQUIRED / AUTHORIZATION_INVALID / NOT_ASSOCIATED keep precedence; always
+  // re-checked inside the write transaction. Fail closed, no write.
+  let enhancedCommitId: string | null = null;
+  if (mode === 'ENHANCED_SECURITY' && driverVerified && authorizationValid && associatedWithVisit) {
+    enhancedCommitId = await requireCommittedReservation(db, actor.schoolId, row, body.visitId);
+  }
+
+  const releaseCommitId = enhancedCommitId ?? uuidv4();
 
   return await applyTransition(
     db,
@@ -444,7 +512,7 @@ export async function authorizeRelease(
     body.expectedVersion,
     idempotencyKey,
     {
-      associatedWithVisit: true,
+      associatedWithVisit,
       driverVerified,
       authorizationValid,
     },
@@ -454,8 +522,17 @@ export async function authorizeRelease(
         [body.visitId, releaseCommitId, current.id],
       );
     },
-    async () => {
+    async (inTx) => {
       await assertVisitNotDisassociated(db, actor.schoolId, body.visitId);
+      if (!(await isAssociatedWithVisit(db, actor.schoolId, inTx, body.visitId))) {
+        throw new ApiError(403, 'NOT_ASSOCIATED', 'Student is not associated with the active visit');
+      }
+      if (mode === 'ENHANCED_SECURITY') {
+        const c = await requireCommittedReservation(db, actor.schoolId, inTx, body.visitId);
+        if (c !== releaseCommitId) {
+          throw new ApiError(409, 'RESERVATION_VISIT_MISSING', 'Committed reservation changed');
+        }
+      }
     },
   );
 }

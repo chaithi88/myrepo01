@@ -288,7 +288,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
 
       it('handoff guard runs inside the write transaction (disassociation recorded between fail-fast check and write → still 409, nothing written)', async () => {
         const sid = await newSession();
-        const v = await insertVisit(sid, 'needs_resolution');
+        const v = await insertVisit(sid, 'needs_resolution', true, IDS.studentBob) /* P2-086 R-2: visit must carry the student */;
         const dis = await insertDismissal(sid, IDS.studentBob, 'ready_for_pickup');
         // Record the disassociation the moment the transition passes its pre-transaction checks:
         // a BEFORE UPDATE trigger cannot be used for ordering, so wrap db.transaction for this call.
@@ -417,7 +417,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
         assert.ok(c.json().releaseCommitId);
 
         const sid = await newSession();
-        const v = await insertVisit(sid, 'queued');
+        const v = await insertVisit(sid, 'queued', true, IDS.studentCarol) /* P2-086 R-2 */;
         const dis = await insertDismissal(sid, IDS.studentCarol, 'ready_for_pickup');
         const h = await inject('POST', `/v1/dismissals/${dis}/handoff`, PICKUP, { expectedVersion: 1, visitId: v });
         assert.equal(h.statusCode, 200, h.body);
@@ -432,7 +432,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
 
       it('a queued visit with no vehicle/family and no disassociation record is not misclassified at handoff', async () => {
         const sid = await newSession();
-        const v = await insertVisit(sid, 'queued', false);
+        const v = await insertVisit(sid, 'queued', false, IDS.studentRiley) /* P2-086 R-2 */;
         const dis = await insertDismissal(sid, IDS.studentRiley, 'ready_for_pickup');
         const h = await inject('POST', `/v1/dismissals/${dis}/handoff`, PICKUP, { expectedVersion: 1, visitId: v });
         assert.equal(h.statusCode, 200, h.body);

@@ -1,0 +1,276 @@
+/**
+ * TASK-P2-086 — Security P2-084s R-1/R-2/R-3 regressions (E1-E3, S3/S4/E5, D1).
+ * R-1: Enhanced /handoff requires a committed reservation for THIS visit + student → else
+ *      409 RESERVATION_VISIT_MISSING, nothing written.
+ * R-2: no forced associatedWithVisit → a visit-less dismissal can only be handed off on a visit in
+ *      its own session that carries the student; else 403 NOT_ASSOCIATED, nothing written.
+ * R-3: QR validate and claim outcome fail closed (neutral codes) when the delegation creator is not
+ *      guardianEligibility === 'eligible'. Delegation rows untouched.
+ * Standard per-person checks (C1), by-id delegation read/revoke (RF-5) and QR guardian-row overwrite
+ * (F-2/Q3) unchanged. Local synthetic only. RG-016 / SEC-004 stay open.
+ */
+import { describe, it, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID, createHash } from 'node:crypto';
+import type { FastifyInstance } from 'fastify';
+import { openCloudDb, type DbClient } from '../src/db/client.js';
+import { seedSyntheticFixture, SEED_SCHOOL_DATE } from '../src/db/seed.js';
+import { IDS } from '../src/db/ids.js';
+import { buildApp } from '../src/app.js';
+import { authHeaders } from './helpers/authHeaders.js';
+
+let gSeq = 0x10;
+const newUserId = () => `33333333-3333-4333-8333-3333330860${(gSeq++).toString(16).padStart(2, '0')}`;
+const hash = (t: string) => createHash('sha256').update(t).digest('hex');
+const RESTRICTION = 'synthetic-p2086-restriction';
+
+for (const driver of ['sqljs', 'pglite'] as const) {
+  describe(`P2-086 release-path security fixes (${driver})`, { concurrency: 1 }, () => {
+    let db: DbClient;
+    let app: FastifyInstance;
+    let stdSession = '';
+    let otherSession = '';
+    const post = (url: string, actor: string, body: unknown) =>
+      app.inject({ method: 'POST', url, headers: authHeaders(actor, IDS.schoolOak, randomUUID()), payload: body as object });
+    const permsCol = () => (driver === 'sqljs' ? 'permissions_json' : 'permissions');
+    const permVal = (p: string[]) => (driver === 'sqljs' ? JSON.stringify(p) : p);
+    const count = async (sql: string, p: unknown[] = []) => Number((await db.get<{ c: number }>(sql, p as never))?.c ?? 0);
+    const snapshot = async () => JSON.stringify({
+      party: await db.all(`SELECT id, guardian_user_id, delegation_id FROM visit_party ORDER BY id`),
+      audit: await count(`SELECT COUNT(*) AS c FROM audit_event`),
+      outbox: await count(`SELECT COUNT(*) AS c FROM outbox_event`),
+      idem: await count(`SELECT COUNT(*) AS c FROM idempotency_record`),
+      reservations: await db.all(`SELECT id, delegation_id, visit_id, release_commit_id FROM release_reservation ORDER BY id`),
+      delegations: await db.all(`SELECT id, state, version, creator_user_id, consumption_release_commit_id FROM delegation ORDER BY id`),
+      dismissals: await db.all(`SELECT id, state, version, visit_id, release_commit_id FROM student_dismissal ORDER BY id`),
+      presentations: await count(`SELECT COUNT(*) AS c FROM qr_presentation`),
+    });
+
+    async function newCreator() {
+      const id = newUserId();
+      await db.run(`INSERT INTO app_user (id, display_name, email) VALUES (?, 'P2-086 guardian', ?)`, [id, `${id.slice(-8)}@synthetic.invalid`]);
+      await db.run(
+        `INSERT INTO guardian_student_relationship (id, tenant_id, school_id, guardian_user_id, student_id, source, ${permsCol()}, effective_from, effective_to, restriction_ref)
+         VALUES (?, ?, ?, ?, ?, 'school_roster', ?, '2026-09-01T00:00:00.000Z', NULL, NULL)`,
+        [randomUUID(), IDS.tenant, IDS.schoolOak, id, IDS.studentJordan, permVal(['view_today', 'create_delegation'])],
+      );
+      return id;
+    }
+    const restrict = (g: string) =>
+      db.run(`UPDATE guardian_student_relationship SET restriction_ref = ? WHERE guardian_user_id = ?`, [RESTRICTION, g]);
+    async function newSession(mode: 'STANDARD' | 'ENHANCED_SECURITY', date: string) {
+      const id = randomUUID();
+      await db.run(
+        `INSERT INTO dismissal_session (id, tenant_id, school_id, school_date, mode, policy_revision, status, version) VALUES (?, ?, ?, ?, ?, 1, 'active', 1)`,
+        [id, IDS.tenant, IDS.schoolOak, date, mode],
+      );
+      return id;
+    }
+    async function newVisit(sessionId: string, students: string[] = [IDS.studentJordan]) {
+      const id = randomUUID();
+      await db.run(`INSERT INTO vehicle_visit (id, tenant_id, school_id, session_id, lane_id, vehicle_id, family_id, state, version) VALUES (?, ?, ?, ?, 'L1', NULL, NULL, 'queued', 1)`, [id, IDS.tenant, IDS.schoolOak, sessionId]);
+      for (const s of students) await db.run(`INSERT INTO visit_student (visit_id, student_id) VALUES (?, ?)`, [id, s]);
+      return id;
+    }
+    /** Fresh ready_for_pickup dismissal for Jordan in `sessionId` (one per session+student). */
+    async function newDismissal(sessionId: string, visitId: string | null) {
+      await db.run(`DELETE FROM student_dismissal WHERE session_id = ? AND student_id = ?`, [sessionId, IDS.studentJordan]);
+      const id = randomUUID();
+      await db.run(
+        `INSERT INTO student_dismissal (id, tenant_id, school_id, session_id, student_id, visit_id, state, version) VALUES (?, ?, ?, ?, ?, ?, 'ready_for_pickup', 1)`,
+        [id, IDS.tenant, IDS.schoolOak, sessionId, IDS.studentJordan, visitId],
+      );
+      return id;
+    }
+    const verify = (visitId: string) =>
+      db.run(`INSERT INTO driver_verification (id, visit_id, verifier_user_id, method, person_ref, authorization_revision) VALUES (?, ?, ?, 'staff_visual_id', 'driver-jordan-delegate-pat', 1)`, [randomUUID(), visitId, IDS.userOakVerifier]);
+    async function newDelegation(creator: string) {
+      const id = randomUUID();
+      const now = Date.now();
+      await db.run(
+        `INSERT INTO delegation (id, tenant_id, school_id, student_id, delegate_name, delegate_contact, school_date, window_start, window_end, creator_user_id, authorization_revision, state, version)
+         VALUES (?, ?, ?, ?, 'P2086 Delegate', '+15555550860', ?, ?, ?, ?, 1, 'active', 1)`,
+        [id, IDS.tenant, IDS.schoolOak, IDS.studentJordan, SEED_SCHOOL_DATE, new Date(now - 3600_000).toISOString(), new Date(now + 86400_000).toISOString(), creator],
+      );
+      return id;
+    }
+    async function presentation(del: string) {
+      const token = `tok-${randomUUID()}`;
+      await db.run(`INSERT INTO qr_presentation (id, delegation_id, nonce_hash, expires_at, key_version) VALUES (?, ?, ?, '2099-01-01T00:00:00.000Z', 1)`, [randomUUID(), del, hash(token)]);
+      return token;
+    }
+    const validate = (token: string, visit: string) => post('/v1/qr-presentations/validate', IDS.userOakVerifier, { opaqueToken: token, visitId: visit });
+    const reserve = (del: string, visit: string) => post(`/v1/delegations/${del}/reserve-release`, IDS.userOakRcc, {
+      studentId: IDS.studentJordan, sessionId: IDS.sessionOakEnhanced, visitId: visit, authorizationRevision: 1, edgeEpoch: 1,
+    });
+    const commit = (del: string, reservationId: string) => post(`/v1/delegations/${del}/commit-consumption`, IDS.userOakRcc, { reservationId });
+    const handoff = (dis: string, visit: string) => post(`/v1/dismissals/${dis}/handoff`, IDS.userOakRcc, { expectedVersion: 1, visitId: visit });
+    async function rejected(res: Awaited<ReturnType<typeof post>>, status: number, code: string, before: string, what: string) {
+      assert.equal(res.statusCode, status, `${what}: ${res.body}`);
+      assert.equal(res.json().code, code, what);
+      assert.doesNotMatch(res.body, /restrict|synthetic-p2086/i);
+      assert.equal(await snapshot(), before, `${what} wrote something`);
+    }
+    /** Delegate arrived via a normal QR validate while the creator is eligible. */
+    async function qrArrived(creator: string) {
+      const visit = await newVisit(IDS.sessionOakEnhanced);
+      const del = await newDelegation(creator);
+      const v = await validate(await presentation(del), visit);
+      assert.equal(v.statusCode, 200, v.body);
+      assert.equal(v.json().valid, true, v.body);
+      return { visit, del };
+    }
+
+    before(async () => {
+      db = driver === 'sqljs'
+        ? await openCloudDb({ driver: 'sqljs', filePath: null, seed: seedSyntheticFixture })
+        : await openCloudDb({ driver: 'pglite', pgliteMemory: true, seed: seedSyntheticFixture });
+      app = await buildApp(db);
+      await app.ready();
+      stdSession = await newSession('STANDARD', '2026-11-02');
+      otherSession = await newSession('STANDARD', '2026-11-03');
+    });
+    after(async () => {
+      await app.close();
+      await db.close();
+    });
+
+    // ---------------------------------------------------------------- R-1 (E1-E3)
+    it('E1: Enhanced handoff by a restricted guardian (F-1 case), verified, no reserve/commit → 409 RESERVATION_VISIT_MISSING, nothing written', async () => {
+      const g = await newCreator();
+      const visit = await newVisit(IDS.sessionOakEnhanced);
+      await db.run(
+        `INSERT INTO visit_party (id, tenant_id, school_id, visit_id, student_id, guardian_user_id, delegation_id, recorded_at, actor_id) VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?)`,
+        [randomUUID(), IDS.tenant, IDS.schoolOak, visit, IDS.studentJordan, g, new Date().toISOString(), IDS.userOakVerifier],
+      );
+      await restrict(g);
+      await verify(visit);
+      const dis = await newDismissal(IDS.sessionOakEnhanced, visit);
+      const before = await snapshot();
+      await rejected(await handoff(dis, visit), 409, 'RESERVATION_VISIT_MISSING', before, 'E1');
+    });
+
+    it('E2: Enhanced handoff for a restricted creator\'s delegate (N-1 case), verified, no commit → 409 RESERVATION_VISIT_MISSING, nothing written', async () => {
+      const creator = await newCreator();
+      const { visit, del } = await qrArrived(creator);
+      await restrict(creator);
+      await verify(visit);
+      const dis = await newDismissal(IDS.sessionOakEnhanced, visit);
+      const before = await snapshot();
+      await rejected(await handoff(dis, visit), 409, 'RESERVATION_VISIT_MISSING', before, 'E2');
+      // reserve also still fails closed (P2-082) — no path to a commit.
+      const r = await reserve(del, visit);
+      assert.equal(r.statusCode, 409, r.body);
+    });
+
+    it('E3: committed reservation exists but for a DIFFERENT visit → handoff on this visit 409 RESERVATION_VISIT_MISSING, nothing written', async () => {
+      const creator = await newCreator();
+      // Visit-less dismissal: commit lands on visit A; handoff is then attempted on visit B (which
+      // carries the student, so it is associated under R-2) → no commit for B.
+      const dis = await newDismissal(IDS.sessionOakEnhanced, null);
+      const { visit: visitA, del } = await qrArrived(creator);
+      const r = await reserve(del, visitA);
+      assert.equal(r.statusCode, 200, r.body);
+      const c = await commit(del, String(r.json().reservationId));
+      assert.equal(c.statusCode, 200, c.body);
+      const visitB = await newVisit(IDS.sessionOakEnhanced);
+      await verify(visitB);
+      const before = await snapshot();
+      await rejected(await handoff(dis, visitB), 409, 'RESERVATION_VISIT_MISSING', before, 'E3');
+    });
+
+    it('control: QR validate → reserve → commit → verified handoff 200; releaseCommitId is the cloud commit id → confirm-physical-handoff 200', async () => {
+      const creator = await newCreator();
+      const { visit, del } = await qrArrived(creator);
+      const dis = await newDismissal(IDS.sessionOakEnhanced, visit);
+      const r = await reserve(del, visit);
+      assert.equal(r.statusCode, 200, r.body);
+      const c = await commit(del, String(r.json().reservationId));
+      assert.equal(c.statusCode, 200, c.body);
+      await verify(visit);
+      const h = await handoff(dis, visit);
+      assert.equal(h.statusCode, 200, h.body);
+      assert.equal(h.json().state, 'release_authorized');
+      assert.equal(h.json().releaseCommitId, c.json().releaseCommitId);
+      const p = await post(`/v1/dismissals/${dis}/confirm-physical-handoff`, IDS.userOakRcc, { expectedVersion: 2, releaseCommitId: h.json().releaseCommitId });
+      assert.equal(p.statusCode, 200, p.body);
+    });
+
+    it('E3b: the verification gate still has precedence — unverified Enhanced handoff → 403 DRIVER_VERIFICATION_REQUIRED', async () => {
+      const visit = await newVisit(IDS.sessionOakEnhanced);
+      const dis = await newDismissal(IDS.sessionOakEnhanced, visit);
+      const before = await snapshot();
+      await rejected(await handoff(dis, visit), 403, 'DRIVER_VERIFICATION_REQUIRED', before, 'E3b');
+    });
+
+    // ---------------------------------------------------------------- R-2 (S3, S4, E5)
+    it('S3 (Standard): visit-less dismissal + visit in session that does NOT carry the student → 403 NOT_ASSOCIATED, nothing written', async () => {
+      const visit = await newVisit(stdSession, [IDS.studentAlice]);
+      const dis = await newDismissal(stdSession, null);
+      const before = await snapshot();
+      await rejected(await handoff(dis, visit), 403, 'NOT_ASSOCIATED', before, 'S3');
+    });
+    it('S4 (Standard): visit-less dismissal + visit from ANOTHER session (carrying the student) → 403 NOT_ASSOCIATED, nothing written', async () => {
+      const visit = await newVisit(otherSession, [IDS.studentJordan]);
+      const dis = await newDismissal(stdSession, null);
+      const before = await snapshot();
+      await rejected(await handoff(dis, visit), 403, 'NOT_ASSOCIATED', before, 'S4');
+    });
+    it('E5 (Enhanced): visit-less dismissal + visit not carrying the student → 403 NOT_ASSOCIATED, nothing written', async () => {
+      const visit = await newVisit(IDS.sessionOakEnhanced, [IDS.studentAlice]);
+      await verify(visit);
+      const dis = await newDismissal(IDS.sessionOakEnhanced, null);
+      const before = await snapshot();
+      await rejected(await handoff(dis, visit), 403, 'NOT_ASSOCIATED', before, 'E5');
+    });
+    it('control (Standard): visit-less dismissal + visit in its session carrying the student → 200, visit bound', async () => {
+      const visit = await newVisit(stdSession, [IDS.studentJordan]);
+      const dis = await newDismissal(stdSession, null);
+      const h = await handoff(dis, visit);
+      assert.equal(h.statusCode, 200, h.body);
+      const row = await db.get<{ visit_id: string }>(`SELECT visit_id FROM student_dismissal WHERE id = ?`, [dis]);
+      assert.equal(String(row?.visit_id), visit);
+    });
+
+    // ---------------------------------------------------------------- R-3 (D1)
+    it('D1: creator restricted → staff QR validate valid:false GRANT_NOT_ACTIVE (neutral), no visit_party, delegation unchanged', async () => {
+      const creator = await newCreator();
+      const del = await newDelegation(creator);
+      const token = await presentation(del);
+      await restrict(creator);
+      const visit = await newVisit(IDS.sessionOakEnhanced);
+      const before = await snapshot();
+      const v = await validate(token, visit);
+      assert.equal(v.statusCode, 200, v.body);
+      assert.equal(v.json().valid, false);
+      assert.equal(v.json().reasonCode, 'GRANT_NOT_ACTIVE');
+      assert.doesNotMatch(v.body, /restrict|synthetic-p2086/i);
+      // The route's own idempotency record for the 200 response is not a domain write; compare the rest.
+      const noIdem = (j: string) => { const o = JSON.parse(j); delete o.idem; return JSON.stringify(o); };
+      assert.equal(noIdem(await snapshot()), noIdem(before), 'validate wrote something');
+    });
+    it('D1: creator restricted → delegate pass outcome "unavailable", no presentation minted, delegation unchanged; eligible control → "eligible"', async () => {
+      const creator = await newCreator();
+      const del = await newDelegation(creator);
+      const claimToken = `synth-claim-p2086-${randomUUID()}`;
+      await db.run(
+        `INSERT INTO delegation_claim (id, tenant_id, school_id, delegation_id, token_hash, expires_at, access_approved_at) VALUES (?, ?, ?, ?, ?, '2099-01-01T00:00:00.000Z', ?)`,
+        [randomUUID(), IDS.tenant, IDS.schoolOak, del, hash(claimToken), new Date().toISOString()],
+      );
+      const ok = await app.inject({ method: 'GET', url: `/v1/claims/${encodeURIComponent(claimToken)}` });
+      assert.equal(ok.statusCode, 200, ok.body);
+      assert.equal(ok.json().outcome, 'eligible');
+      await restrict(creator);
+      const before = await snapshot();
+      const res = await app.inject({ method: 'GET', url: `/v1/claims/${encodeURIComponent(claimToken)}` });
+      assert.equal(res.statusCode, 200, res.body);
+      assert.equal(res.json().outcome, 'unavailable');
+      assert.equal(res.json().presentation, null);
+      const mint = await app.inject({ method: 'POST', url: `/v1/claims/${encodeURIComponent(claimToken)}/presentations`, payload: {} });
+      assert.equal(mint.json().outcome, 'unavailable', mint.body);
+      assert.equal(mint.json().presentation, null);
+      for (const b of [res.body, mint.body]) assert.doesNotMatch(b, /restrict|synthetic-p2086/i);
+      assert.equal(await snapshot(), before, 'claim/mint wrote something');
+    });
+  });
+}

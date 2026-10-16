@@ -8,6 +8,7 @@ import type { DbClient } from '../db/types.js';
 import { ApiError } from '../util/errors.js';
 import { sha256 } from '../util/hash.js';
 import { lazyExpireDelegation } from './delegationService.js';
+import { guardianEligibility } from './guardianService.js';
 
 export type GrantOutcome =
   | 'eligible'
@@ -67,6 +68,7 @@ type DelegationRow = {
   window_end: string;
   state: string;
   authorization_revision: number;
+  creator_user_id: string;
 };
 
 function presentationTtlMs(): number {
@@ -169,6 +171,20 @@ async function computeOutcome(
   const t = now.getTime();
   // After lazy-expire, t > we with state still active is rare (race); treat as wrong-window.
   if (t < ws || t > we) return 'wrong-window';
+
+  // P2-086 (R-3): creator no longer eligible (restricted/unlinked/expired) → neutral 'unavailable'
+  // (no mint; restriction not revealed). Delegation row untouched.
+  if (
+    (await guardianEligibility(
+      db,
+      String(grant.school_id),
+      String(grant.creator_user_id),
+      String(grant.student_id),
+      now,
+    )) !== 'eligible'
+  ) {
+    return 'unavailable';
+  }
 
   if (await hasActiveReservation(db, grant.id, now)) {
     return 'already-in-progress';
