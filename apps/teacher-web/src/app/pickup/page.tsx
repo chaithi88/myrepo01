@@ -27,13 +27,19 @@ import {
   heldDismissalsForPickup,
 } from '@/lib/pickupHoldVisibility';
 import { decideWorkspaceRoute } from '@/lib/sessionRestore';
+import {
+  enhancedDemoDefaultsForSchool,
+  pickEnhancedVisitId,
+  qrPrefillForSchool,
+  studentIdsForVisit,
+  visitsForSchool,
+} from '@/lib/pickupSchoolScope';
 import { PickupHoldStatusList } from '@/components/PickupHoldStatusList';
 import {
   markPendingResolved,
   newIdempotencyKey,
   savePendingMutation,
 } from '@/lib/idempotency';
-import { SYNTHETIC_IDS } from '@/lib/actors';
 import { studentDisplay } from '@/lib/synthetic-roster';
 import {
   broadStatusLabel,
@@ -89,7 +95,9 @@ export default function PickupPage() {
   const [versionConflict, setVersionConflict] = useState(false);
   const [confirmFor, setConfirmFor] = useState<DismissalDto | null>(null);
   const [retainFor, setRetainFor] = useState<DismissalDto | null>(null);
-  const [enhancedVisitId, setEnhancedVisitId] = useState<string>(SYNTHETIC_IDS.visitOakEnhanced);
+  const actorSchoolId = actor?.schoolId ?? null;
+  const demo = enhancedDemoDefaultsForSchool(actorSchoolId);
+  const [enhancedVisitId, setEnhancedVisitId] = useState<string>('');
   const [enhancedPhysicalDone, setEnhancedPhysicalDone] = useState(false);
   const [enhancedConsumedStudentId, setEnhancedConsumedStudentId] = useState<string | null>(null);
   const [enhancedReleaseCommitId, setEnhancedReleaseCommitId] = useState<string | null>(null);
@@ -112,10 +120,9 @@ export default function PickupPage() {
   }, [actor, workspace, workspaces, router, setBoardError, sessionLoading]);
 
   useEffect(() => {
-    const enhancedVisit =
-      visits.find((v) => v.visitId === SYNTHETIC_IDS.visitOakEnhanced) ?? visits[0];
-    if (enhancedVisit) setEnhancedVisitId(enhancedVisit.visitId);
-  }, [visits]);
+    // P2-085t: in-school visits only; '' (empty state) when none. No Oak fallback.
+    setEnhancedVisitId(pickEnhancedVisitId(visits, actorSchoolId));
+  }, [visits, actorSchoolId]);
 
 
   async function commitHandoff(dismissal: DismissalDto): Promise<void> {
@@ -328,15 +335,11 @@ export default function PickupPage() {
             {mode === 'ENHANCED_SECURITY' && actor ? (
         <EnhancedVerifierPanel
           actor={actor}
-          sessionId={activeSession?.sessionId ?? SYNTHETIC_IDS.sessionOakEnhanced}
-          visitId={enhancedVisitId || SYNTHETIC_IDS.visitOakEnhanced}
-          studentIds={
-            (visits.find((v) => v.visitId === (enhancedVisitId || SYNTHETIC_IDS.visitOakEnhanced))
-              ?.studentIds?.length
-              ? visits.find((v) => v.visitId === (enhancedVisitId || SYNTHETIC_IDS.visitOakEnhanced))!
-                  .studentIds
-              : [SYNTHETIC_IDS.studentJordan])
-          }
+          sessionId={activeSession?.sessionId ?? ''}
+          visitId={enhancedVisitId}
+          key={`${actorSchoolId ?? 'none'}:${enhancedVisitId}`}
+          qrPrefill={qrPrefillForSchool(actorSchoolId)}
+          studentIds={studentIdsForVisit(visits, enhancedVisitId, actorSchoolId)}
           mode={mode}
           online={online}
           connection={connection}
@@ -374,7 +377,7 @@ export default function PickupPage() {
       <h2>Pickup staff — ready students</h2>
       <p className="muted">
         Physical handoff confirmation with short confirm step. No bulk mark-collected. No bay UI.
-        Retain keeps leftovers supervised — never collected. Active visits: {visits.length}
+        Retain keeps leftovers supervised — never collected. Active visits: {visitsForSchool(visits, actorSchoolId).length}
       </p>
 
       {loading ? (
@@ -420,9 +423,10 @@ export default function PickupPage() {
 
       
       {mode === 'ENHANCED_SECURITY' ? (() => {
+        if (!demo) return null; // P2-085t: Oak Jordan demo banner is Oak-only.
         const jordanDismissal =
-          dismissals.find((d) => d.studentId === SYNTHETIC_IDS.studentJordan) ??
-          dismissals.find((d) => d.dismissalId === SYNTHETIC_IDS.dismissalJordanEnhanced) ??
+          dismissals.find((d) => d.studentId === demo.studentId) ??
+          dismissals.find((d) => d.dismissalId === demo.dismissalId) ??
           null;
         const outcomeState =
           jordanDismissal?.state ??
@@ -447,12 +451,12 @@ export default function PickupPage() {
             <strong>Shared Enhanced outcome — Jordan (same session as Parent / RCC)</strong>
             <ul className="muted">
               <li>
-                sessionId: {activeSession?.sessionId ?? SYNTHETIC_IDS.sessionOakEnhanced}
+                sessionId: {activeSession?.sessionId ?? demo.sessionId}
               </li>
               <li>
-                studentId: {enhancedConsumedStudentId ?? SYNTHETIC_IDS.studentJordan}
+                studentId: {enhancedConsumedStudentId ?? demo.studentId}
                 {' '}
-                ({studentDisplay(enhancedConsumedStudentId ?? SYNTHETIC_IDS.studentJordan).displayName})
+                ({studentDisplay(enhancedConsumedStudentId ?? demo.studentId).displayName})
               </li>
               <li>
                 consume (validate→reserve→commit):{' '}

@@ -16,6 +16,8 @@ import {
   getHealth,
   getMe,
   holdDismissal,
+  listSessions,
+  listVisits,
   listDismissals,
   listVisitStudentGuardians,
   markReady,
@@ -35,6 +37,9 @@ import {
   guardianShowsSeeOffice,
 } from '../src/lib/guardianArrival';
 import { newIdempotencyKey } from '../src/lib/idempotency';
+import { formatEnhancedDenial } from '../src/lib/enhanced-verification';
+import { pickEnhancedVisitId, qrPrefillForSchool, visitsForSchool } from '../src/lib/pickupSchoolScope';
+import type { VisitDto } from '../src/lib/types';
 import { mintDemoToken } from '../src/lib/mintDemoToken';
 import type { ActorAuth } from '../src/lib/api';
 
@@ -624,5 +629,79 @@ describe('teacher-web live guardian arrival (P2-077 / P2-077b)', () => {
       assert.equal(e.status, 403);
       assert.equal(e.code, 'ROLE_DENIED');
     }
+  });
+});
+
+describe('teacher-web live pickup school scope (P2-085t, Pine actor vs Oak data)', () => {
+  const PINE = SYNTHETIC_IDS.schoolPine;
+  async function pineAuth(): Promise<ActorAuth> {
+    return { actorId: SYNTHETIC_IDS.userPineRcc, schoolId: PINE, accessToken: await tokenFor(SYNTHETIC_IDS.userPineRcc) };
+  }
+  async function codeOf(p: Promise<unknown>): Promise<{ ok: boolean; status?: number; code?: string; value?: unknown }> {
+    try {
+      return { ok: true, value: await p };
+    } catch (e) {
+      if (e instanceof ApiClientError) return { ok: false, status: e.status, code: e.code };
+      throw e;
+    }
+  }
+
+  it('Pine /v1/me is Pine; Pine sessions/visits never include Oak; helper yields no prefill', async () => {
+    if (!apiUp) return;
+    const pine = await pineAuth();
+    const me = await getMe(pine);
+    assert.equal(me.actorId, SYNTHETIC_IDS.userPineRcc);
+    assert.ok(me.memberships.some((m) => m.schoolId === PINE));
+    const { sessions } = await listSessions(pine);
+    assert.ok(sessions.every((s) => s.schoolId === PINE), 'Pine sessions list must be Pine-only');
+    assert.ok(!sessions.some((s) => s.sessionId === SYNTHETIC_IDS.sessionOakEnhanced));
+    const seen: VisitDto[] = [];
+    for (const s of sessions) seen.push(...(await listVisits(pine, s.sessionId)).visits);
+    assert.ok(!seen.some((v) => v.visitId === SYNTHETIC_IDS.visitOakEnhanced));
+    assert.notEqual(pickEnhancedVisitId(seen, PINE), SYNTHETIC_IDS.visitOakEnhanced);
+    assert.equal(qrPrefillForSchool(PINE), '');
+    console.log(`P2-085t Pine sessions=${sessions.length} visits=${seen.length} picked='${pickEnhancedVisitId(seen, PINE)}'`);
+  });
+
+  it('Pine reading Oak Enhanced session visits is denied (no Oak rows)', async () => {
+    if (!apiUp) return;
+    const r = await codeOf(listVisits(await pineAuth(), SYNTHETIC_IDS.sessionOakEnhanced));
+    console.log(`P2-085t Pine listVisits(Oak session) -> ${JSON.stringify({ ok: r.ok, status: r.status, code: r.code })}`);
+    if (r.ok) {
+      const visits = (r.value as { visits: VisitDto[] }).visits;
+      assert.deepEqual(visitsForSchool(visits, PINE).filter((v) => v.visitId === SYNTHETIC_IDS.visitOakEnhanced), []);
+    } else {
+      assert.ok(r.status === 403 || r.status === 404, `unexpected ${r.status}`);
+    }
+  });
+
+  it('Pine validating the Oak Jordan QR (X-School-Id Pine) -> valid:false WRONG_SCOPE; honest copy', async () => {
+    if (!apiUp) return;
+    const r = await codeOf(
+      validateQrPresentation(
+        await pineAuth(),
+        { opaqueToken: SYNTHETIC_IDS.qrOpaqueTokenJordan, visitId: SYNTHETIC_IDS.visitOakEnhanced },
+        newIdempotencyKey(),
+      ),
+    );
+    console.log(`P2-085t Pine validate(Oak QR) -> ${JSON.stringify({ ok: r.ok, status: r.status, code: r.code, value: r.value })}`);
+    assert.equal(r.ok, true);
+    const v = r.value as { valid: boolean; reasonCode: string; studentId: string | null; delegationId: string | null };
+    assert.equal(v.valid, false);
+    assert.equal(v.reasonCode, 'WRONG_SCOPE');
+    assert.equal(v.studentId, null);
+    assert.equal(v.delegationId, null);
+    assert.match(formatEnhancedDenial(v.reasonCode, ''), /Out of school scope/);
+  });
+
+  it('Pine token claiming X-School-Id Oak -> 403 CROSS_SCHOOL_DENIED; honest copy', async () => {
+    if (!apiUp) return;
+    const pineAsOak: ActorAuth = { ...(await pineAuth()), schoolId: SYNTHETIC_IDS.schoolOak };
+    const r = await codeOf(listVisits(pineAsOak, SYNTHETIC_IDS.sessionOakEnhanced));
+    console.log(`P2-085t Pine as Oak listVisits -> ${JSON.stringify({ ok: r.ok, status: r.status, code: r.code })}`);
+    assert.equal(r.ok, false);
+    assert.equal(r.status, 403);
+    assert.equal(r.code, 'CROSS_SCHOOL_DENIED');
+    assert.match(formatEnhancedDenial(r.code!, ''), /Cross-school denied.*Nothing was recorded/);
   });
 });
