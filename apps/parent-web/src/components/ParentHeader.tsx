@@ -1,4 +1,5 @@
 import type { GuardianMe, OperatingMode, TodaySnapshot } from '../api/types';
+import { formatSchoolDay } from '../lib/dateDisplay';
 
 function modeLabel(mode: OperatingMode): string {
   return mode === 'ENHANCED_SECURITY' ? 'Enhanced Security Mode' : 'Standard Mode';
@@ -17,9 +18,9 @@ export function ParentHeader(props: {
     props.me?.schools.find((s) => s.schoolId === props.schoolId)?.schoolName ??
     '—';
   const dateLine = props.snapshot
-    ? `${props.snapshot.schoolDate} · ${props.snapshot.timezone}`
+    ? `${formatSchoolDay(props.snapshot.schoolDate)} · ${props.snapshot.timezone}`
     : props.me?.schools[0]
-      ? props.me.schools[0].timezone
+      ? `School timezone: ${props.me.schools[0].timezone}`
       : '—';
 
   return (

@@ -11,6 +11,7 @@ import type {
 } from '../api/types';
 import { delegationChip, delegatePassPath } from '../lib/delegationChips';
 import { Panel, StatusChip } from './StatusChip';
+import { formatSchoolDateTime, resolveSchoolTimeZone } from '../lib/dateDisplay';
 
 export function DelegationPanel(props: {
   api: GuardianTodayApi | null;
@@ -209,7 +210,7 @@ export function DelegationPanel(props: {
                   </div>
                   <div className="hint">
                     state={d.state} · parentStatus={d.parentStatus ?? '—'} · ends{' '}
-                    {new Date(exp).toLocaleString()}
+                    {formatSchoolDateTime(exp, resolveSchoolTimeZone(snapshot?.timezone).timeZone)}
                   </div>
                   {claim ? (
                     <div className="hint">

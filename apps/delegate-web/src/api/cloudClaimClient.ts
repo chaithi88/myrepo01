@@ -34,6 +34,7 @@ type CloudSnapshotDto = {
   schoolName?: string;
   schoolDate?: string;
   windowLabel?: string;
+  timezone?: string | null;
   windowStart?: string;
   windowEnd?: string;
   instructions?: string;
@@ -83,6 +84,7 @@ export function mapCloudSnapshot(dto: CloudSnapshotDto): DelegatePassSnapshot {
     source: 'cloud',
     apiGaps: Array.isArray(dto.apiGaps) ? dto.apiGaps : [],
     generatedAt: dto.generatedAt ?? new Date().toISOString(),
+    timezone: dto.timezone ?? null,
   };
 }
 
