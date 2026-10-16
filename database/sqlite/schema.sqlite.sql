@@ -524,20 +524,30 @@ CREATE TABLE IF NOT EXISTS release_reservation (
   tenant_id     TEXT NOT NULL REFERENCES tenant(id),
   school_id     TEXT NOT NULL REFERENCES school(id),
   session_id    TEXT NOT NULL REFERENCES dismissal_session(id),
-  delegation_id TEXT NOT NULL REFERENCES delegation(id),
+  delegation_id TEXT REFERENCES delegation(id),          -- P2-088 (0018): nullable; XOR guardian_user_id
   student_id    TEXT NOT NULL REFERENCES student(id),
   visit_id      TEXT REFERENCES vehicle_visit(id),
+  guardian_user_id TEXT REFERENCES app_user(id),         -- P2-088 (0018)
+  visit_party_id   TEXT REFERENCES visit_party(id),      -- P2-088 (0018)
   authorization_revision INTEGER NOT NULL,
   edge_epoch    INTEGER NOT NULL,
   idempotency_key TEXT NOT NULL,
   expires_at    TEXT NOT NULL,
   release_commit_id TEXT,
   created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
-  UNIQUE (school_id, idempotency_key)
+  UNIQUE (school_id, idempotency_key),
+  CONSTRAINT release_reservation_exactly_one_party CHECK (
+    (delegation_id IS NOT NULL AND guardian_user_id IS NULL)
+    OR (delegation_id IS NULL AND guardian_user_id IS NOT NULL)
+  )
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS release_reservation_one_commit
   ON release_reservation (release_commit_id)
+  WHERE release_commit_id IS NOT NULL;
+-- P2-088 (0018): one committed consumption per (session, student, visit).
+CREATE UNIQUE INDEX IF NOT EXISTS release_reservation_one_commit_per_visit_student
+  ON release_reservation (session_id, student_id, visit_id)
   WHERE release_commit_id IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS edge_controller_epoch (

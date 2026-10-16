@@ -1455,6 +1455,49 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
 
 
 
+  // ----- P2-088 (P2-087 D1/D2 R-A): party-neutral Enhanced reserve/commit (guardian or delegate) -----
+  // Party is the recorded visit_party row, never client-chosen. pickup_staff only (RELEASE_COMMIT_ROLES).
+  app.post<{
+    Params: { visitId: string; studentId: string };
+    Body: { sessionId?: string; authorizationRevision?: number; edgeEpoch?: number };
+  }>('/v1/visits/:visitId/students/:studentId/reserve-release', async (req, reply) => {
+    const actor = await resolveActor(db, req);
+    requireRole(actor, RELEASE_COMMIT_ROLES);
+    assertNoBayFields(req.body);
+    const key = requireIdempotencyKey(req);
+    const route = 'POST /v1/visits/:visitId/students/:studentId/reserve-release';
+    const target = `${req.params.visitId}/${req.params.studentId}`;
+    const replay = await beginIdempotent(db, { actorId: actor.actorId, route, target, key, requestBody: req.body });
+    if (replay) return reply.status(replay.status).send(replay.body);
+    const body = await authzProtocol.reserveVisitRelease(
+      db,
+      actor,
+      req.params.visitId,
+      req.params.studentId,
+      req.body,
+      key,
+    );
+    await completeIdempotent(db, { actorId: actor.actorId, route, target, key, requestBody: req.body, status: 200, body });
+    return body;
+  });
+
+  app.post<{
+    Params: { reservationId: string };
+    Body: Record<string, unknown>;
+  }>('/v1/release-reservations/:reservationId/commit-consumption', async (req, reply) => {
+    const actor = await resolveActor(db, req);
+    requireRole(actor, RELEASE_COMMIT_ROLES);
+    assertNoBayFields(req.body);
+    const key = requireIdempotencyKey(req);
+    const route = 'POST /v1/release-reservations/:reservationId/commit-consumption';
+    const target = req.params.reservationId;
+    const replay = await beginIdempotent(db, { actorId: actor.actorId, route, target, key, requestBody: req.body });
+    if (replay) return reply.status(replay.status).send(replay.body);
+    const body = await authzProtocol.commitReservation(db, actor, req.params.reservationId, req.body, key);
+    await completeIdempotent(db, { actorId: actor.actorId, route, target, key, requestBody: req.body, status: 200, body });
+    return body;
+  });
+
   // ----- P2-017 / SEC-005: synthetic CSV roster/guardian import -----
   // school_admin only for create/commit. Relationship diffs → pending school review.
   // Idempotent commit by (school_id, checksum). Missing rows ≠ deletions. No privilege columns.

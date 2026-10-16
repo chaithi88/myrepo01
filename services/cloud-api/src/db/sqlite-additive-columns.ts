@@ -75,6 +75,13 @@ export const SQLITE_ADDITIVE_COLUMNS: readonly SqliteAdditiveColumn[] = [
   // 0017 P2-077 guardian arrival (visit_party actor_role / source)
   { migration: '0017', table: 'visit_party', column: 'actor_role', definition: 'TEXT' },
   { migration: '0017', table: 'visit_party', column: 'source', definition: 'TEXT' },
+  // 0018 P2-088 release_reservation party (guardian path + recorded visit_party binding).
+  // NOTE: an EXISTING pre-0018 sql.js file keeps delegation_id NOT NULL (SQLite cannot drop NOT NULL
+  // without a table rebuild, which this additive helper never does), so guardian-path reserve fails
+  // closed there (constraint error, nothing written) until the file is recreated. Fresh files use
+  // schema.sqlite.sql (nullable + XOR CHECK).
+  { migration: '0018', table: 'release_reservation', column: 'guardian_user_id', definition: 'TEXT REFERENCES app_user(id)' },
+  { migration: '0018', table: 'release_reservation', column: 'visit_party_id', definition: 'TEXT REFERENCES visit_party(id)' },
 ];
 
 const IDENT = /^[a-z_][a-z0-9_]*$/;

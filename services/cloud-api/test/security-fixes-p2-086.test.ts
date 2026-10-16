@@ -256,17 +256,20 @@ for (const driver of ['sqljs', 'pglite'] as const) {
     });
 
     // ---------------------------------------------------------------- OPEN-1 probe (behaviour recorded, not changed)
-    it('OPEN-1: linked guardian arrival → reserve → commit (on the student\'s existing active delegation) → verified handoff 200', async () => {
+    it('OPEN-1 (P2-088): guardian arrival can no longer spend another delegation (D4/NF-1 → 409 VISIT_MISMATCH); guardian reserve → commit on the party-neutral routes → verified handoff 200', async () => {
       const g = await newCreator();
       const visit = await newVisit(IDS.sessionOakEnhanced);
       const dis = await newDismissal(IDS.sessionOakEnhanced, visit);
       const a = await post(`/v1/visits/${visit}/guardian-arrival`, IDS.userOakRcc, { studentId: IDS.studentJordan, guardianUserId: g });
       assert.ok(a.statusCode === 200 || a.statusCode === 201, a.body);
-      const del = await newDelegation(await newCreator()); // reserve/commit are delegation-scoped routes
-      const r = await reserve(del, visit);
+      const del = await newDelegation(await newCreator());
+      const before = await snapshot();
+      await rejected(await reserve(del, visit), 409, 'VISIT_MISMATCH', before, 'NF-1 reserve on unrelated delegation');
+      const r = await post(`/v1/visits/${visit}/students/${IDS.studentJordan}/reserve-release`, IDS.userOakRcc, { sessionId: IDS.sessionOakEnhanced, edgeEpoch: 1 });
       assert.equal(r.statusCode, 200, r.body);
-      const c = await commit(del, String(r.json().reservationId));
+      const c = await post(`/v1/release-reservations/${String(r.json().reservationId)}/commit-consumption`, IDS.userOakRcc, {});
       assert.equal(c.statusCode, 200, c.body);
+      assert.equal(c.json().partyType, 'guardian');
       await verify(visit);
       const h = await handoff(dis, visit);
       assert.equal(h.statusCode, 200, h.body);

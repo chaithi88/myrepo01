@@ -305,8 +305,17 @@ for (const driver of ['sqljs', 'pglite'] as const) {
       assert.equal(pre.json().code, 'VISIT_MISMATCH');
       const a = await arrive(visit, jordan());
       assert.equal(a.statusCode, 200, a.body);
+      // P2-088 (D4 / NF-1): a guardian-arrival row no longer lets staff reserve on an unrelated
+      // delegation → 409 VISIT_MISMATCH. The guardian uses the party-neutral route instead (D1/D2).
       const post = await reserve(del, visit);
-      assert.equal(post.statusCode, 200, post.body);
+      assert.equal(post.statusCode, 409, post.body);
+      assert.equal(post.json().code, 'VISIT_MISMATCH');
+      const g = await inject('POST', `/v1/visits/${visit}/students/${IDS.studentJordan}/reserve-release`, IDS.userOakRcc, {
+        sessionId: IDS.sessionOakEnhanced, edgeEpoch: 1,
+      });
+      assert.equal(g.statusCode, 200, g.body);
+      assert.equal(g.json().partyType, 'guardian');
+      assert.equal(g.json().delegationId, null);
     });
 
     it('QR overwrite unchanged (Q3 open): QR validate replaces a guardian-arrival row with the delegate', async () => {

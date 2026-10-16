@@ -138,60 +138,6 @@ export async function assertVisitStudentLink(
   }
 }
 
-/**
- * P2-059c (c): fail-closed family match via visit_party (no vehicle / family_id).
- * (c1) guardian_user_id that guardianEligibility() rates 'eligible' (active, not restricted — P2-081), or (c2) active delegation whose creator passes the same guardianEligibility (P2-082).
- */
-async function assertVisitFamilyMatch(
-  db: DbClient,
-  schoolId: string,
-  visitId: string,
-  studentId: string,
-): Promise<void> {
-  const parties = await db.all<{
-    guardian_user_id: string | null;
-    delegation_id: string | null;
-  }>(
-    `SELECT guardian_user_id, delegation_id FROM visit_party
-     WHERE school_id = ? AND visit_id = ? AND student_id = ?`,
-    [schoolId, visitId, studentId],
-  );
-  if (parties.length === 0) {
-    visitMismatch('No arriving party recorded for this visit and student');
-  }
-  const now = new Date();
-  for (const party of parties) {
-    if (party.guardian_user_id) {
-      // P2-081 (F-1): same helper as guardian-arrival POST / list GET. A guardian row whose guardian is
-      // now restricted, unlinked or expired is not a match (fail closed → VISIT_MISMATCH below).
-      if ((await guardianEligibility(db, schoolId, String(party.guardian_user_id), studentId, now)) === 'eligible') {
-        return;
-      }
-      continue;
-    }
-    if (party.delegation_id) {
-      const d = await db.get<{
-        student_id: string;
-        school_id: string;
-        state: string;
-        creator_user_id: string;
-      }>(`SELECT student_id, school_id, state, creator_user_id FROM delegation WHERE id = ?`, [
-        String(party.delegation_id),
-      ]);
-      if (!d) continue;
-      if (String(d.school_id) !== schoolId || String(d.student_id) !== studentId) continue;
-      if (String(d.state) !== 'active') continue;
-      // P2-082 (N-1/N-2): creator must pass the SAME shared helper as c1 — restricted, unlinked or expired
-      // creator → not a match (fail closed → VISIT_MISMATCH). Deterministic over all active rows.
-      // The delegation row itself is not changed.
-      if ((await guardianEligibility(db, schoolId, String(d.creator_user_id), studentId, now)) === 'eligible') {
-        return;
-      }
-    }
-  }
-  visitMismatch('Visit arriving party is not a guardian or active delegate for the student');
-}
-
 /** P2-059c: delegation.school_date must equal session.school_date. */
 function assertDelegationDate(delegationSchoolDate: unknown, sessionSchoolDate: string): void {
   const dDate = schoolDateOnly(delegationSchoolDate);
@@ -204,21 +150,79 @@ function assertDelegationDate(delegationSchoolDate: unknown, sessionSchoolDate: 
   }
 }
 
+/** P2-088: the recorded visit_party row, resolved to an eligible party (fail closed → VISIT_MISMATCH). */
+export type RecordedParty =
+  | { kind: 'guardian'; visitPartyId: string; guardianUserId: string }
+  | { kind: 'delegate'; visitPartyId: string; delegationId: string };
+
 /**
- * P2-059a/c visit binding for reserve and commit. Order after VISIT_REQUIRED / student match:
- * visit NOT_FOUND, VISIT_SESSION_MISMATCH, DELEGATION_DATE_MISMATCH, VISIT_DISASSOCIATED,
- * VISIT_MISMATCH (a/b then c).
+ * P2-088 (P2-087 invariant 2 / NF-1): the party for reserve/commit is ALWAYS the recorded visit_party
+ * row for (visit, student) — never client-chosen. Guardian row: guardianEligibility === 'eligible'.
+ * Delegate row: delegation active, same school/student, creator eligible (P2-082). Anything else →
+ * 409 VISIT_MISMATCH (D5: reuse; generic, no restriction detail).
  */
-async function assertEnhancedVisitBinding(
+export async function resolveRecordedParty(
+  db: DbClient,
+  schoolId: string,
+  visitId: string,
+  studentId: string,
+): Promise<RecordedParty> {
+  const party = await db.get<{ id: string; guardian_user_id: string | null; delegation_id: string | null }>(
+    `SELECT id, guardian_user_id, delegation_id FROM visit_party
+     WHERE school_id = ? AND visit_id = ? AND student_id = ?`,
+    [schoolId, visitId, studentId],
+  );
+  if (!party) visitMismatch('No arriving party recorded for this visit and student');
+  const now = new Date();
+  if (party.guardian_user_id) {
+    const g = String(party.guardian_user_id);
+    if ((await guardianEligibility(db, schoolId, g, studentId, now)) === 'eligible') {
+      return { kind: 'guardian', visitPartyId: String(party.id), guardianUserId: g };
+    }
+    visitMismatch('Visit arriving party is not a guardian or active delegate for the student');
+  }
+  if (party.delegation_id) {
+    const d = await db.get<{ student_id: string; school_id: string; state: string; creator_user_id: string }>(
+      `SELECT student_id, school_id, state, creator_user_id FROM delegation WHERE id = ?`,
+      [String(party.delegation_id)],
+    );
+    if (
+      d &&
+      String(d.school_id) === schoolId &&
+      String(d.student_id) === studentId &&
+      String(d.state) === 'active' &&
+      (await guardianEligibility(db, schoolId, String(d.creator_user_id), studentId, now)) === 'eligible'
+    ) {
+      return { kind: 'delegate', visitPartyId: String(party.id), delegationId: String(party.delegation_id) };
+    }
+  }
+  visitMismatch('Visit arriving party is not a guardian or active delegate for the student');
+}
+
+/**
+ * P2-088 (D4 / NF-1): on the delegation routes the delegation being reserved/consumed must BE the
+ * recorded visit_party delegate (i.e. it was QR-validated onto this visit). A guardian-arrival row, or
+ * another delegation's row, no longer lets staff spend this grant → 409 VISIT_MISMATCH (D5).
+ */
+async function assertRecordedDelegate(
+  db: DbClient,
+  schoolId: string,
+  visitId: string,
+  studentId: string,
+  delegationId: string,
+): Promise<RecordedParty> {
+  const party = await resolveRecordedParty(db, schoolId, visitId, studentId);
+  if (party.kind !== 'delegate' || party.delegationId !== delegationId) {
+    visitMismatch('Delegation is not the recorded arriving party for this visit and student');
+  }
+  return party;
+}
+
+/** P2-088: visit scope checks shared by both reserve/commit routes (before the party check). */
+async function assertVisitScope(
   db: DbClient,
   actor: ActorContext,
-  args: {
-    visitId: string;
-    sessionId: string;
-    studentId: string;
-    delegationSchoolDate: unknown;
-    sessionSchoolDate: string;
-  },
+  args: { visitId: string; sessionId: string; studentId: string },
 ): Promise<void> {
   const visit = await db.get<{ id: string; session_id: string }>(
     `SELECT id, session_id FROM vehicle_visit WHERE id = ? AND school_id = ?`,
@@ -228,10 +232,30 @@ async function assertEnhancedVisitBinding(
   if (String(visit.session_id) !== args.sessionId) {
     throw new ApiError(409, 'VISIT_SESSION_MISMATCH', 'Visit does not belong to session');
   }
+}
+
+/**
+ * P2-059a/c visit binding for reserve and commit. Order after VISIT_REQUIRED / student match:
+ * visit NOT_FOUND, VISIT_SESSION_MISMATCH, DELEGATION_DATE_MISMATCH, VISIT_DISASSOCIATED,
+ * VISIT_MISMATCH (a/b then c). P2-088 (D4): (c) now requires the recorded party to be THIS delegation.
+ */
+async function assertEnhancedVisitBinding(
+  db: DbClient,
+  actor: ActorContext,
+  args: {
+    visitId: string;
+    sessionId: string;
+    studentId: string;
+    delegationId: string;
+    delegationSchoolDate: unknown;
+    sessionSchoolDate: string;
+  },
+): Promise<RecordedParty> {
+  await assertVisitScope(db, actor, args);
   assertDelegationDate(args.delegationSchoolDate, args.sessionSchoolDate);
   await assertVisitNotDisassociated(db, actor.schoolId, args.visitId);
   await assertVisitStudentLink(db, actor.schoolId, args.sessionId, args.visitId, args.studentId);
-  await assertVisitFamilyMatch(db, actor.schoolId, args.visitId, args.studentId);
+  return assertRecordedDelegate(db, actor.schoolId, args.visitId, args.studentId, args.delegationId);
 }
 
 /** P2-059c: persist delegate arriving party on successful QR validate (c2 only). */
@@ -522,6 +546,7 @@ export async function reserveRelease(
     visitId,
     sessionId: body.sessionId,
     studentId: body.studentId,
+    delegationId,
     delegationSchoolDate: grant.school_date,
     sessionSchoolDate: session.school_date,
   });
@@ -545,18 +570,19 @@ export async function reserveRelease(
 
   // P2-059a/c: re-check visit binding inside the write transaction; rejection writes nothing.
   await db.transaction(async () => {
-    await assertEnhancedVisitBinding(db, actor, {
+    const party = await assertEnhancedVisitBinding(db, actor, {
       visitId,
       sessionId: body.sessionId,
       studentId: body.studentId,
+      delegationId,
       delegationSchoolDate: grant.school_date,
       sessionSchoolDate: session.school_date,
     });
     await db.run(
       `INSERT INTO release_reservation
-        (id, tenant_id, school_id, session_id, delegation_id, student_id, visit_id,
+        (id, tenant_id, school_id, session_id, delegation_id, student_id, visit_id, visit_party_id,
          authorization_revision, edge_epoch, idempotency_key, expires_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         reservationId,
         actor.tenantId,
@@ -565,6 +591,7 @@ export async function reserveRelease(
         delegationId,
         body.studentId,
         visitId,
+        party.visitPartyId,
         Number(body.authorizationRevision),
         Number(body.edgeEpoch),
         idempotencyKey,
@@ -605,7 +632,7 @@ export async function commitConsumption(
        WHERE school_id = ? AND idempotency_key = ? AND release_commit_id IS NOT NULL`,
       [actor.schoolId, idempotencyKey],
     );
-    if (priorRes?.release_commit_id) {
+    if (priorRes?.release_commit_id && priorRes.delegation_id) {
       const g = await loadDelegation(db, actor, String(priorRes.delegation_id));
       return {
         releaseCommitId: String(priorRes.release_commit_id),
@@ -686,9 +713,12 @@ export async function commitConsumption(
       visitId: commitVisitId,
       sessionId: commitSessionId,
       studentId: commitStudentId,
+      delegationId,
       delegationSchoolDate: grant.school_date,
       sessionSchoolDate: sessionForBind.school_date,
     });
+    // P2-088: one committed consumption per (session, student, visit) — any party type.
+    await assertNoCommitForVisitStudent(db, actor.schoolId, commitSessionId, commitStudentId, commitVisitId);
 
     const sm = transitionAuthorization(grant.state as 'active', 'consume', {
       tenantId: actor.tenantId,
@@ -731,10 +761,16 @@ export async function commitConsumption(
       throw new ApiError(409, 'VERSION_CONFLICT', 'Delegation changed during commit');
     }
 
-    await db.run(
-      `UPDATE release_reservation SET release_commit_id = ? WHERE id = ?`,
-      [releaseCommitId, reservation.id],
-    );
+    try {
+      await db.run(
+        `UPDATE release_reservation SET release_commit_id = ? WHERE id = ?`,
+        [releaseCommitId, reservation.id],
+      );
+    } catch (err) {
+      // P2-088: lost the (session, student, visit) commit race → whole tx rolls back (grant not consumed).
+      if (isUniqueViolation(err)) throwDecision('ALREADY_CONSUMED', 'A release is already committed for this visit and student');
+      throw err;
+    }
 
     return {
       releaseCommitId,
@@ -747,4 +783,337 @@ export async function commitConsumption(
       staffAlertRecommended: false,
     };
   });
+}
+
+// ----------------------------------------------------------------------------------------------
+// P2-088 — party-neutral Enhanced reserve/commit (P2-087 D1-D9 as recommended; R-A routes, S-A schema)
+// ----------------------------------------------------------------------------------------------
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function isUuid(v: unknown): v is string {
+  return typeof v === 'string' && UUID_RE.test(v);
+}
+
+function isUniqueViolation(err: unknown): boolean {
+  const e = err as { code?: string; message?: string };
+  return e?.code === '23505' || /UNIQUE constraint failed/i.test(String(e?.message ?? ''));
+}
+
+/** P2-088 (invariant 3): one committed consumption per (session, student, visit), any party type. */
+async function assertNoCommitForVisitStudent(
+  db: DbClient,
+  schoolId: string,
+  sessionId: string,
+  studentId: string,
+  visitId: string,
+): Promise<void> {
+  const hit = await db.get<{ id: string }>(
+    `SELECT id FROM release_reservation
+     WHERE school_id = ? AND session_id = ? AND student_id = ? AND visit_id = ? AND release_commit_id IS NOT NULL
+     LIMIT 1`,
+    [schoolId, sessionId, studentId, visitId],
+  );
+  if (hit) throwDecision('ALREADY_CONSUMED', 'A release is already committed for this visit and student');
+}
+
+/** P2-088 (§8, D8 = audit only, no outbox): success audit rows. No restriction detail, no guardian id echoed to clients. */
+async function auditRelease(
+  db: DbClient,
+  actor: ActorContext,
+  action: 'release.reserve' | 'release.commit',
+  reservationId: string,
+  sessionId: string,
+  after: Record<string, unknown>,
+): Promise<void> {
+  await db.run(
+    `INSERT INTO audit_event
+      (id, tenant_id, school_id, actor_id, action, entity_type, entity_id, reason, outcome, state_version,
+       before_state, after_state, session_id, recorded_at)
+     VALUES (?, ?, ?, ?, ?, 'release_reservation', ?, ?, 'success', 1, NULL, ?, ?, ?)`,
+    [
+      randomUUID(),
+      actor.tenantId,
+      actor.schoolId,
+      actor.actorId,
+      action,
+      reservationId,
+      `actor_role=${actor.roles.join(',')}`,
+      JSON.stringify(after),
+      sessionId,
+      new Date().toISOString(),
+    ],
+  );
+}
+
+type PartyReservationRow = ReservationRow & {
+  delegation_id: string | null;
+  guardian_user_id: string | null;
+  visit_party_id: string | null;
+};
+
+function partyTypeOf(r: { delegation_id: string | null }): 'guardian' | 'delegate' {
+  return r.delegation_id ? 'delegate' : 'guardian';
+}
+
+/** D7: partyType only — guardianUserId is never echoed. */
+function visitReserveResponse(r: PartyReservationRow, replay: boolean) {
+  return {
+    reservationId: String(r.id),
+    partyType: partyTypeOf(r),
+    delegationId: r.delegation_id ? String(r.delegation_id) : null,
+    studentId: String(r.student_id),
+    visitId: r.visit_id ? String(r.visit_id) : null,
+    sessionId: String(r.session_id),
+    edgeEpoch: Number(r.edge_epoch),
+    expiresAt: String(r.expires_at),
+    releaseCommitId: r.release_commit_id ? String(r.release_commit_id) : null,
+    replay,
+  };
+}
+
+function validationError(message: string): never {
+  throw new ApiError(422, 'VALIDATION', message);
+}
+
+/**
+ * P2-088 / D2 (R-A): POST /v1/visits/{visitId}/students/{studentId}/reserve-release.
+ * Party comes from the recorded visit_party row (guardian or delegate), never from the client.
+ * Order: VALIDATION, session NOT_FOUND, MODE_NOT_ENHANCED, STALE_EPOCH, visit NOT_FOUND,
+ * VISIT_SESSION_MISMATCH, VISIT_DISASSOCIATED, VISIT_MISMATCH (link a/b, then recorded party c),
+ * delegate only: DELEGATION_DATE_MISMATCH / grant decision, then ALREADY_CONSUMED. All re-checked in
+ * the write tx; any refusal writes nothing.
+ */
+export async function reserveVisitRelease(
+  db: DbClient,
+  actor: ActorContext,
+  visitId: string,
+  studentId: string,
+  body: { sessionId?: unknown; authorizationRevision?: unknown; edgeEpoch?: unknown } | null | undefined,
+  idempotencyKey: string,
+) {
+  const b = (body ?? {}) as Record<string, unknown>;
+  const allowed = new Set(['sessionId', 'authorizationRevision', 'edgeEpoch']);
+  for (const k of Object.keys(b)) if (!allowed.has(k)) validationError(`Unknown field: ${k}`);
+  if (!isUuid(b.sessionId)) validationError('sessionId must be a uuid');
+  if (!Number.isInteger(b.edgeEpoch)) validationError('edgeEpoch must be an integer');
+  if (b.authorizationRevision != null && !Number.isInteger(b.authorizationRevision)) {
+    validationError('authorizationRevision must be an integer');
+  }
+  const sessionId = b.sessionId as string;
+  const edgeEpoch = Number(b.edgeEpoch);
+  const requestRevision = b.authorizationRevision == null ? null : Number(b.authorizationRevision);
+  if (!isUuid(visitId)) throw new ApiError(404, 'NOT_FOUND', 'Visit not found');
+  if (!isUuid(studentId)) visitMismatch('Visit is not linked to the student');
+
+  const existing = await db.get<PartyReservationRow>(
+    `SELECT * FROM release_reservation WHERE school_id = ? AND idempotency_key = ?`,
+    [actor.schoolId, idempotencyKey],
+  );
+  if (existing) return visitReserveResponse(existing, true);
+
+  const session = await loadSessionMode(db, actor, sessionId);
+  if (session.mode !== 'ENHANCED_SECURITY') {
+    throwDecision('MODE_NOT_ENHANCED', 'Reservation/commit protocol is Enhanced-only');
+  }
+  const epoch = await activeEdgeEpoch(db, actor.schoolId);
+  if (edgeEpoch !== epoch) throwDecision('STALE_EPOCH', 'Edge epoch mismatch');
+
+  /** Full check; returns the party and (delegate) grant revision to store. */
+  const check = async (): Promise<{ party: RecordedParty; revision: number }> => {
+    await assertVisitScope(db, actor, { visitId, sessionId, studentId });
+    await assertVisitNotDisassociated(db, actor.schoolId, visitId);
+    await assertVisitStudentLink(db, actor.schoolId, sessionId, visitId, studentId);
+    const party = await resolveRecordedParty(db, actor.schoolId, visitId, studentId);
+    let revision: number;
+    if (party.kind === 'delegate') {
+      const grant = await loadDelegation(db, actor, party.delegationId);
+      assertDelegationDate(grant.school_date, session.school_date);
+      const decision = decideReserve({
+        grantState: grant.state as ProtocolGrantState,
+        grantSchoolId: String(grant.school_id),
+        grantSessionSchoolOk: session.school_id === actor.schoolId,
+        grantAuthorizationRevision: Number(grant.authorization_revision),
+        requestSchoolId: actor.schoolId,
+        requestAuthorizationRevision: requestRevision ?? Number(grant.authorization_revision),
+        edgeEpoch,
+        activeEdgeEpoch: epoch,
+        sessionMode: session.mode,
+      });
+      if (!decision.ok) throwDecision(decision.code, decision.message);
+      revision = Number(grant.authorization_revision);
+    } else {
+      // Guardian path has no grant revision. OPEN (Architect Q-1): semantics of authorizationRevision
+      // for guardian rows are not defined by the proposal; the value is stored as sent (0 if omitted)
+      // and not validated.
+      revision = requestRevision ?? 0;
+    }
+    await assertNoCommitForVisitStudent(db, actor.schoolId, sessionId, studentId, visitId);
+    return { party, revision };
+  };
+
+  await check();
+  const ttl = DEFAULT_RESERVATION_TTL_MS;
+  const expiresAt = new Date(Date.now() + ttl).toISOString();
+  const reservationId = randomUUID();
+
+  await db.transaction(async () => {
+    const { party, revision } = await check();
+    await db.run(
+      `INSERT INTO release_reservation
+        (id, tenant_id, school_id, session_id, delegation_id, guardian_user_id, visit_party_id, student_id, visit_id,
+         authorization_revision, edge_epoch, idempotency_key, expires_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        reservationId,
+        actor.tenantId,
+        actor.schoolId,
+        sessionId,
+        party.kind === 'delegate' ? party.delegationId : null,
+        party.kind === 'guardian' ? party.guardianUserId : null,
+        party.visitPartyId,
+        studentId,
+        visitId,
+        revision,
+        edgeEpoch,
+        idempotencyKey,
+        expiresAt,
+      ],
+    );
+    await auditRelease(db, actor, 'release.reserve', reservationId, sessionId, {
+      reservationId,
+      partyType: party.kind,
+      visitPartyId: party.visitPartyId,
+      studentId,
+      visitId,
+    });
+  });
+
+  const row = await db.get<PartyReservationRow>(`SELECT * FROM release_reservation WHERE id = ?`, [reservationId]);
+  return visitReserveResponse(row!, false);
+}
+
+/**
+ * P2-088 / D2 (R-A): POST /v1/release-reservations/{reservationId}/commit-consumption.
+ * In one tx: reservation (404 RESERVATION_UNKNOWN), mode, expiry, already committed, visit binding,
+ * recorded party still the reservation's party (id AND identity — QR overwrite updates the row in
+ * place) and still eligible, one commit per (session, student, visit). Delegate party: grant consumed
+ * with the same CAS as the delegation route. Guardian party: no grant; the consumption IS the
+ * reservation's release_commit_id (S-A). Any refusal writes nothing.
+ */
+export async function commitReservation(
+  db: DbClient,
+  actor: ActorContext,
+  reservationId: string,
+  body: unknown,
+  idempotencyKey: string,
+) {
+  const b = (body ?? {}) as Record<string, unknown>;
+  if (typeof b !== 'object' || Array.isArray(b)) validationError('Body must be an object');
+  for (const k of Object.keys(b)) validationError(`Unknown field: ${k}`);
+  if (!isUuid(reservationId)) throwDecision('RESERVATION_UNKNOWN', 'Unknown reservation');
+  void idempotencyKey;
+
+  try {
+    return await db.transaction(async () => {
+      const r = await db.get<PartyReservationRow>(
+        `SELECT * FROM release_reservation WHERE id = ? AND school_id = ?`,
+        [reservationId, actor.schoolId],
+      );
+      if (!r) throwDecision('RESERVATION_UNKNOWN', 'Unknown reservation');
+      const session = await loadSessionMode(db, actor, String(r.session_id));
+      if (session.mode !== 'ENHANCED_SECURITY') {
+        throwDecision('MODE_NOT_ENHANCED', 'Reservation/commit protocol is Enhanced-only');
+      }
+      if (new Date(String(r.expires_at)).getTime() < Date.now()) {
+        throwDecision('RESERVATION_EXPIRED', 'Reservation expired');
+      }
+      if (r.release_commit_id) throwDecision('ALREADY_CONSUMED', 'Reservation already committed');
+      if (r.visit_id == null || String(r.visit_id) === '') {
+        throw new ApiError(409, 'RESERVATION_VISIT_MISSING', 'Reservation has no visit; cannot commit Enhanced consumption');
+      }
+      const visitId = String(r.visit_id);
+      const sessionId = String(r.session_id);
+      const studentId = String(r.student_id);
+
+      await assertVisitScope(db, actor, { visitId, sessionId, studentId });
+      await assertVisitNotDisassociated(db, actor.schoolId, visitId);
+      await assertVisitStudentLink(db, actor.schoolId, sessionId, visitId, studentId);
+      const party = await resolveRecordedParty(db, actor.schoolId, visitId, studentId);
+      const sameParty =
+        (r.visit_party_id == null || String(r.visit_party_id) === party.visitPartyId) &&
+        (party.kind === 'delegate'
+          ? r.delegation_id != null && String(r.delegation_id) === party.delegationId
+          : r.guardian_user_id != null && String(r.guardian_user_id) === party.guardianUserId);
+      if (!sameParty) visitMismatch('Recorded arriving party changed since the reservation');
+      await assertNoCommitForVisitStudent(db, actor.schoolId, sessionId, studentId, visitId);
+
+      const releaseCommitId = randomUUID();
+      let delegationState: 'consumed' | null = null;
+      if (party.kind === 'delegate') {
+        const grant = await loadDelegation(db, actor, party.delegationId);
+        assertDelegationDate(grant.school_date, session.school_date);
+        const decision = decideCommit({
+          reservationFound: true,
+          reservationSchoolId: String(r.school_id),
+          reservationExpired: false,
+          reservationAlreadyCommitted: false,
+          existingCommitForIdempotency: false,
+          grantState: grant.state as ProtocolGrantState,
+          grantAuthorizationRevision: Number(grant.authorization_revision),
+          reservationAuthorizationRevision: Number(r.authorization_revision),
+          requestSchoolId: actor.schoolId,
+          sessionMode: session.mode,
+        });
+        if (!decision.ok) throwDecision(decision.code, decision.message);
+        const sm = transitionAuthorization(grant.state as 'active', 'consume', {
+          tenantId: actor.tenantId,
+          schoolId: actor.schoolId,
+          sessionId,
+          actorId: actor.actorId,
+          expectedVersion: Number(grant.version),
+          currentVersion: Number(grant.version),
+          idempotencyKey,
+          mode: 'ENHANCED_SECURITY',
+        });
+        if (!sm.ok) throwDecision(sm.code, sm.message);
+        const res = await db.run(
+          `UPDATE delegation SET state = 'consumed', consumption_release_commit_id = ?, version = ?
+           WHERE id = ? AND version = ? AND state = 'active'`,
+          [releaseCommitId, sm.version, grant.id, grant.version],
+        );
+        void res;
+        const after = await db.get<DelegationRow>(`SELECT * FROM delegation WHERE id = ?`, [grant.id]);
+        if (!after || String(after.state) !== 'consumed' || String(after.consumption_release_commit_id) !== releaseCommitId) {
+          if (after && String(after.state) === 'revoked') throwDecision('GRANT_REVOKED', 'Revocation won before commit');
+          if (after && String(after.state) === 'consumed') throwDecision('ALREADY_CONSUMED', 'Grant already consumed');
+          throw new ApiError(409, 'VERSION_CONFLICT', 'Delegation changed during commit');
+        }
+        delegationState = 'consumed';
+      }
+
+      await db.run(`UPDATE release_reservation SET release_commit_id = ? WHERE id = ?`, [releaseCommitId, r.id]);
+      await auditRelease(db, actor, 'release.commit', String(r.id), sessionId, {
+        reservationId: String(r.id),
+        releaseCommitId,
+        partyType: party.kind,
+        visitPartyId: party.visitPartyId,
+        studentId,
+        visitId,
+      });
+      return {
+        releaseCommitId,
+        reservationId: String(r.id),
+        partyType: party.kind,
+        delegationId: party.kind === 'delegate' ? party.delegationId : null,
+        studentId,
+        visitId,
+        delegationState,
+        replay: false,
+        staffAlertRecommended: false,
+      };
+    });
+  } catch (err) {
+    if (isUniqueViolation(err)) throwDecision('ALREADY_CONSUMED', 'A release is already committed for this visit and student');
+    throw err;
+  }
 }

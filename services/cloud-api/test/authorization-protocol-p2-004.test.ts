@@ -425,10 +425,27 @@ describe('P2-004 revoke vs commit races', () => {
       ],
     );
 
+    // P2-088 (invariant 3): one committed consumption per (session, student, visit) — an earlier test
+    // in this file already committed Jordan on the seeded visit, so use a fresh visit here.
+    // Fresh Enhanced session (same school_date as the delegation) so no dismissal is bound to a visit yet.
+    const freshSession = randomUUID();
+    await db.run(
+      `INSERT INTO dismissal_session (id, tenant_id, school_id, school_date, mode, policy_revision, status, version)
+       VALUES (?, ?, ?, ?, 'ENHANCED_SECURITY', 1, 'active', 1)`,
+      [freshSession, IDS.tenant, IDS.schoolOak, relativeWindow().schoolDate],
+    );
+    const freshVisit = randomUUID();
+    await db.run(
+      `INSERT INTO vehicle_visit (id, tenant_id, school_id, session_id, lane_id, vehicle_id, family_id, state, version)
+       VALUES (?, ?, ?, ?, 'L1', NULL, NULL, 'queued', 1)`,
+      [freshVisit, IDS.tenant, IDS.schoolOak, freshSession],
+    );
     const r = await reserve({
       delegationId: delId,
       studentId: IDS.studentJordan,
       idem: 'p2-004-commit-first',
+      visitId: freshVisit,
+      sessionId: freshSession,
     });
     assert.equal(r.statusCode, 200, r.body);
     const c = await commit({

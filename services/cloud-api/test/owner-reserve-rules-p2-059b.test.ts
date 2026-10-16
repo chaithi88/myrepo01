@@ -403,7 +403,8 @@ describe(`P2-059b/c owner-reserve-rules (${DRIVER})`, { concurrency: 1 }, () => 
         ],
       );
       const del2 = await insertDelegation(IDS.studentJordan);
-      const gOk = await inject(
+      // P2-088 (D4 / NF-1): the guardian row no longer satisfies a reserve on an unrelated delegation.
+      const gNf1 = await inject(
         'POST',
         `/v1/delegations/${del2}/reserve-release`,
         IDS.userOakRcc,
@@ -416,7 +417,18 @@ describe(`P2-059b/c owner-reserve-rules (${DRIVER})`, { concurrency: 1 }, () => 
         },
         { idem: randomUUID() },
       );
+      assert.equal(gNf1.statusCode, 409, gNf1.body);
+      assert.equal(gNf1.json().code, 'VISIT_MISMATCH');
+      // The guardian (c1) party is reserved on the party-neutral route (P2-088 D1/D2).
+      const gOk = await inject(
+        'POST',
+        `/v1/visits/${gVisit}/students/${IDS.studentJordan}/reserve-release`,
+        IDS.userOakRcc,
+        { sessionId: IDS.sessionOakEnhanced, edgeEpoch: 1 },
+        { idem: randomUUID() },
+      );
       assert.equal(gOk.statusCode, 200, gOk.body);
+      assert.equal(gOk.json().partyType, 'guardian');
 
       // Unrelated guardian (Pine guardian) on Oak visit → VISIT_MISMATCH
       const badG = await insertVisit(IDS.sessionOakEnhanced, IDS.studentJordan);

@@ -72,10 +72,13 @@ for (const driver of ['sqljs', 'pglite'] as const) {
       return id;
     }
     const arrive = (visit: string, g: string) => inject(`/v1/visits/${visit}/guardian-arrival`, PICKUP, { studentId: IDS.studentJordan, guardianUserId: g });
-    const reserve = (del: string, visit: string) => inject(`/v1/delegations/${del}/reserve-release`, IDS.userOakRcc, {
-      studentId: IDS.studentJordan, sessionId: IDS.sessionOakEnhanced, visitId: visit, authorizationRevision: 1, edgeEpoch: 1,
+    // P2-088 (D1/D2, D4): a guardian-arrival party reserves/commits on the party-neutral routes; the
+    // delegation routes now require the delegation itself to be the recorded party (NF-1). `del` is
+    // kept in the signature (unused) so the cases below read the same as before.
+    const reserve = (_del: string, visit: string) => inject(`/v1/visits/${visit}/students/${IDS.studentJordan}/reserve-release`, IDS.userOakRcc, {
+      sessionId: IDS.sessionOakEnhanced, edgeEpoch: 1,
     });
-    const commit = (del: string, reservationId: string) => inject(`/v1/delegations/${del}/commit-consumption`, IDS.userOakRcc, { reservationId });
+    const commit = (_del: string, reservationId: string) => inject(`/v1/release-reservations/${reservationId}/commit-consumption`, IDS.userOakRcc, {});
     async function denied(res: Awaited<ReturnType<typeof inject>>, before: string, what: string) {
       assert.equal(res.statusCode, 409, `${what}: ${res.body}`);
       assert.equal(res.json().code, 'VISIT_MISMATCH', what);
