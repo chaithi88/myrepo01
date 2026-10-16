@@ -42,8 +42,11 @@ import { pickEnhancedVisitId, qrPrefillForSchool, visitsForSchool } from '../src
 import type { VisitDto } from '../src/lib/types';
 import { mintDemoToken } from '../src/lib/mintDemoToken';
 import type { ActorAuth } from '../src/lib/api';
+import { resolveLiveApiBase } from './liveTestGuard';
 
-const BASE = getApiBaseUrl();
+// P2-085u: no :4000 fallback. Fails loudly (throws at load) when unset/empty or demo port.
+const BASE = resolveLiveApiBase(process.env.NEXT_PUBLIC_API_BASE_URL);
+assert.equal(getApiBaseUrl(), BASE, 'api client must use the guarded base, not DEFAULT_API_BASE');
 const schoolId = SYNTHETIC_IDS.schoolOak;
 
 const tokenCache = new Map<string, string>();
