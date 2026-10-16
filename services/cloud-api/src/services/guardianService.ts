@@ -873,3 +873,25 @@ export async function guardianEligibility(
   return active.some((r) => isRestrictedRef(r.restriction_ref)) ? 'restricted' : 'eligible';
 }
 
+/**
+ * P2-084 (RF-4): the guardian's students at this school for which the shared guardianEligibility is
+ * 'eligible' (≥1 active row, no active row restricted). Read-only. Used to scope guardian list reads.
+ */
+export async function eligibleStudentIds(
+  db: DbClient,
+  schoolId: string,
+  guardianUserId: string,
+  now: Date = new Date(),
+): Promise<Set<string>> {
+  const rows = await db.all<{ student_id: string }>(
+    `SELECT DISTINCT student_id FROM guardian_student_relationship WHERE school_id = ? AND guardian_user_id = ?`,
+    [schoolId, guardianUserId],
+  );
+  const out = new Set<string>();
+  for (const r of rows) {
+    if ((await guardianEligibility(db, schoolId, guardianUserId, String(r.student_id), now)) === 'eligible') {
+      out.add(String(r.student_id));
+    }
+  }
+  return out;
+}

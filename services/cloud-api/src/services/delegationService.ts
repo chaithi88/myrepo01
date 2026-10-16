@@ -12,7 +12,7 @@ import type { DbClient, DbParam } from '../db/types.js';
 import { ApiError } from '../util/errors.js';
 import { assertRequestTextMaxLength } from '../util/textLimits.js';
 import { sha256 } from '../util/hash.js';
-import { guardianEligibility, isActiveInterval, parseStringArray, toInstantMs } from './guardianService.js';
+import { eligibleStudentIds, guardianEligibility, isActiveInterval, parseStringArray, toInstantMs } from './guardianService.js';
 import { assertSchoolDate } from '../util/schoolDate.js';
 
 type DelegationRow = {
@@ -200,12 +200,10 @@ export async function listDelegations(
   actor: ActorContext,
   query: { schoolDate?: string; studentId?: string },
 ) {
-  const rels = await db.all<{ student_id: string }>(
-    `SELECT student_id FROM guardian_student_relationship
-     WHERE school_id = ? AND guardian_user_id = ?`,
-    [actor.schoolId, actor.actorId],
-  );
-  const allowed = new Set(rels.map((r) => String(r.student_id)));
+  // P2-084: visibility scoped by the shared guardianEligibility (not any relationship row). Rows for a
+  // restricted / expired-only student are omitted (visibility only: nothing voided or changed, and the
+  // hidden rows are skipped before lazy expiry). GET by id and revoke stay creator-scoped (unchanged).
+  const allowed = await eligibleStudentIds(db, actor.schoolId, actor.actorId);
   if (allowed.size === 0) return { delegations: [] };
 
   let sql = `SELECT * FROM delegation WHERE school_id = ? AND creator_user_id = ?`;
