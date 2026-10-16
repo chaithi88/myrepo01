@@ -109,7 +109,7 @@ function visitMismatch(message: string): never {
 }
 
 /** P2-059a (b): visit_student row + dismissal named visit if set. */
-async function assertVisitStudentLink(
+export async function assertVisitStudentLink(
   db: DbClient,
   schoolId: string,
   sessionId: string,

@@ -51,6 +51,7 @@ import * as exceptionsApi from '../services/exceptionsService.js';
 import * as guardians from '../services/guardianService.js';
 import * as pickupPlans from '../services/pickupPlanService.js';
 import * as delegations from '../services/delegationService.js';
+import * as guardianArrival from '../services/guardianArrivalService.js';
 import * as authzProtocol from '../services/authorizationProtocolService.js';
 import * as claimPresentation from '../services/claimPresentationService.js';
 import * as rosterImport from '../services/importService.js';
@@ -370,6 +371,17 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     });
     return body;
   });
+
+  // P2-077 (ADR-012 / P2-076): staff-confirmed guardian arrival. Writes a guardian visit_party row
+  // only (family-match c1 input); grants no pickup authority, handoff, hold clearance, exit or
+  // collection. Naturally idempotent on (visit, student); no Idempotency-Key in the contract.
+  app.post<{ Params: { visitId: string }; Body: unknown }>(
+    '/v1/visits/:visitId/guardian-arrival',
+    async (req) => {
+      const actor = await resolveActor(db, req);
+      return guardianArrival.confirmGuardianArrival(db, actor, req.params.visitId, req.body);
+    },
+  );
 
   app.post<{
     Params: { visitId: string };

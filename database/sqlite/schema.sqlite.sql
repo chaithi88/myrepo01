@@ -216,6 +216,8 @@ CREATE TABLE IF NOT EXISTS visit_party (
   delegation_id     TEXT REFERENCES delegation(id),
   recorded_at       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
   actor_id          TEXT NOT NULL REFERENCES app_user(id),
+  actor_role        TEXT,             -- P2-077 (0017) role confirmed through
+  source            TEXT,             -- P2-077 (0017) 'checkpoint_confirm' | NULL (QR path unchanged)
   CHECK (
     (guardian_user_id IS NOT NULL AND delegation_id IS NULL)
     OR (guardian_user_id IS NULL AND delegation_id IS NOT NULL)
