@@ -5,7 +5,7 @@
 - **Scope:** local synthetic, Standard/Enhanced. Contract design only.
 
 ## Current behavior (unchanged, normative)
-Guardian-facing surfaces (`GET /relationships`, `GET /parent/today`) **omit** a student whose link is restricted. Current implementation definition (P2-083 `guardianEligibility`): a guardian is restricted for a student when any active `guardian_student_relationship` row has a non-empty `restriction_ref`. Which restriction values should count is OPEN (Q2). `restrictionRef` is null-only on `GuardianRelationship`. Plan reads return 403 `RELATIONSHIP_DENIED`; writes return 409 `PICKUP_RESTRICTED`.
+Guardian-facing surfaces (`GET /relationships`, `GET /parent/today`) **omit** a student whose link is restricted. Current implementation definition (P2-083 `guardianEligibility`): a guardian is restricted for a student when any active `guardian_student_relationship` row has a non-empty `restriction_ref`. Which restriction values should count is OPEN (Q2). `restrictionRef` is null-only on `GuardianRelationship`. Plan reads return 403 `RELATIONSHIP_REQUIRED` (canonical since P2-084a; `RELATIONSHIP_DENIED` deprecated alias); writes return 409 `PICKUP_RESTRICTED`.
 
 ## Problem
 Omission is fail-closed but silent: a guardian sees a child vanish with no cue to contact the school. The seed link name `synthetic-restricted-visibility` with `view_today` suggests some visibility may have been intended.

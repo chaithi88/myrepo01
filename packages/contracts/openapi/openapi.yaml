@@ -1770,6 +1770,11 @@ paths:
       description: |
         **P2-020a additive** — parent-scoped, relationship-gated.
         Reads `pickup_plan` for linked children only (no sibling expansion).
+        **P2-084 / P2-084a:** scoped by shared guardian eligibility. Children whose
+        link is restricted (any active row with non-empty `restriction_ref`; Q2
+        OPEN) or expired-only (all links expired) are **silently omitted** from the
+        unfiltered list (current behavior). `?studentId` for such a child → 403
+        `RELATIONSHIP_REQUIRED` (restricted indistinguishable from no link).
       tags: [Parent, Planning]
       parameters:
         - $ref: '#/components/parameters/SchoolIdHeader'
@@ -1792,6 +1797,16 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+          description: |
+            `RELATIONSHIP_REQUIRED` (P2-084a) — `?studentId` names a child with no
+            eligible link (none, expired-only, or restricted). Generic message.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              examples:
+                noLink:
+                  value: { code: RELATIONSHIP_REQUIRED, message: No active guardian-student relationship, requestId: req_synthetic_p2_084a_list }
   /pickup-plans/{studentId}:
     get:
       operationId: getPickupPlan
@@ -1819,19 +1834,22 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
           description: |
-            **P2-083a (RF-2).** `RELATIONSHIP_DENIED` — no active relationship to
+            **P2-083a (RF-2); code unified P2-084a.** `RELATIONSHIP_REQUIRED` — no
+            eligible relationship (no active row, all rows expired) to
             the student, **or** the guardian has an active `guardian_student_relationship` row with a
             non-empty `restriction_ref` (current implementation definition, P2-083
             shared `guardianEligibility`; which restriction values count is OPEN, Q2).
             Same code and generic message as no link (fail closed); no restriction
             detail. Checked after `CROSS_SCHOOL_DENIED` / `ROLE_DENIED`.
+            `RELATIONSHIP_DENIED` is a **deprecated alias** (P2-084a): Backend
+            emits it here until aligned; clients must treat both identically.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorBody'
               examples:
                 restricted:
-                  value: { code: RELATIONSHIP_DENIED, message: No active relationship to this student., requestId: req_synthetic_p2_083a_read }
+                  value: { code: RELATIONSHIP_REQUIRED, message: No active guardian-student relationship, requestId: req_synthetic_p2_084a_read }
   /pickup-plans/{studentId}/change-requests:
     get:
       operationId: listPickupPlanChangeRequests
@@ -1857,19 +1875,22 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
           description: |
-            **P2-083a (RF-2).** `RELATIONSHIP_DENIED` — no active relationship to
+            **P2-083a (RF-2); code unified P2-084a.** `RELATIONSHIP_REQUIRED` — no
+            eligible relationship (no active row, all rows expired) to
             the student, **or** the guardian has an active `guardian_student_relationship` row with a
             non-empty `restriction_ref` (current implementation definition, P2-083
             shared `guardianEligibility`; which restriction values count is OPEN, Q2).
             Same code and generic message as no link (fail closed); no restriction
             detail. Checked after `CROSS_SCHOOL_DENIED` / `ROLE_DENIED`.
+            `RELATIONSHIP_DENIED` is a **deprecated alias** (P2-084a): Backend
+            emits it here until aligned; clients must treat both identically.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorBody'
               examples:
                 restricted:
-                  value: { code: RELATIONSHIP_DENIED, message: No active relationship to this student., requestId: req_synthetic_p2_083a_read }
+                  value: { code: RELATIONSHIP_REQUIRED, message: No active guardian-student relationship, requestId: req_synthetic_p2_084a_read }
     post:
       operationId: createPickupPlanChangeRequest
       summary: Request pickup method change (parent-scoped)
@@ -1902,6 +1923,10 @@ paths:
           $ref: '#/components/responses/MalformedJsonBody'
         '403':
           $ref: '#/components/responses/Forbidden'
+          description: |
+            `RELATIONSHIP_REQUIRED` (P2-084a canonical; Backend currently emits the
+            deprecated alias `RELATIONSHIP_DENIED`) — no eligible link.
+            `PERMISSION_DENIED` — `request_plan_change` on no active row.
         '409':
           $ref: '#/components/responses/Conflict'
           description: |
@@ -2034,7 +2059,8 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
           description: |
-            `ROLE_DENIED` (including rcc_operator), `RELATIONSHIP_REQUIRED`,
+            `ROLE_DENIED` (including rcc_operator), `RELATIONSHIP_REQUIRED` (canonical
+            no-link code, P2-084a),
             `PERMISSION_DENIED` (missing request_plan_change), or
             `NOT_REQUEST_OWNER` (guardian cancelling someone else's request).
         '404':
@@ -2115,6 +2141,12 @@ paths:
         **Contract ahead of implementation** — not in Backend P2-002 provisional routes.
         Forward contract for later Parent/Enhanced work. Guardian-scoped list.
         Does not claim QR presentation mint or consume (RG-011 / SEC-002 still open).
+        **P2-084 / P2-084a:** visibility scoped by shared guardian eligibility.
+        Delegations for restricted or expired-only children are **omitted**
+        (visibility only — nothing voided or changed). `?studentId` for such a
+        child returns an empty list, not 403 (current behavior). A restricted
+        guardian's own delegations are therefore hidden here but still reachable
+        by id (getDelegation / revokeDelegation unchanged; OPEN, Q2/Q3).
       tags: [Parent, Planning]
       parameters:
         - $ref: '#/components/parameters/SchoolIdHeader'
@@ -2195,6 +2227,8 @@ paths:
       summary: Get a single delegation (guardian-scoped)
       description: |
         **Contract ahead of implementation** — not in Backend P2-002 provisional routes.
+        **P2-084a:** creator-scoped; not gated by restriction. A restricted creator
+        can still read their own delegation by id. Unchanged; OPEN (Q2/Q3).
       tags: [Parent, Planning]
       parameters:
         - $ref: '#/components/parameters/SchoolIdHeader'
@@ -2225,6 +2259,8 @@ paths:
         **Contract ahead of implementation** — not in Backend P2-002 provisional routes.
         Returns confirmed revocation, already_committed, or pending_unknown.
         Serializes against release commit (already_committed + staffAlertRecommended when commit won).
+        **P2-084a:** creator-scoped; not gated by restriction (revoke only reduces
+        authority). Unchanged; OPEN (Q2/Q3). Release stays refused (P2-082).
       tags: [Parent, Planning]
       parameters:
         - $ref: '#/components/parameters/SchoolIdHeader'
