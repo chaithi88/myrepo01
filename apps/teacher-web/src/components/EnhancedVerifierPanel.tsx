@@ -12,7 +12,6 @@ import {
   type QrValidateResponse,
   type ReserveReleaseResponse,
 } from '@/lib/api';
-import { SYNTHETIC_IDS } from '@/lib/actors';
 import {
   buildEnhancedChips,
   canReserveAndCommit,
@@ -35,6 +34,7 @@ export function EnhancedVerifierPanel({
   actor,
   sessionId,
   visitId,
+  qrPrefill = '',
   studentIds = [],
   mode,
   online,
@@ -46,6 +46,8 @@ export function EnhancedVerifierPanel({
   actor: ActorSession;
   sessionId: string;
   visitId: string;
+  /** School-scoped QR prefill ('' for non-Oak actors — P2-085t). */
+  qrPrefill?: string;
   /** Students on the Enhanced visit — for guardian-arrival list. */
   studentIds?: readonly string[];
   mode?: OperatingMode | null;
@@ -60,7 +62,7 @@ export function EnhancedVerifierPanel({
   const canConsume = canReserveAndCommit(roles);
   const canVerifyDriver = canWriteDriverVerification(roles);
 
-  const [token, setToken] = useState<string>(SYNTHETIC_IDS.qrOpaqueTokenJordan);
+  const [token, setToken] = useState<string>(qrPrefill);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [validateResult, setValidateResult] = useState<QrValidateResponse | null>(null);
@@ -268,13 +270,19 @@ export function EnhancedVerifierPanel({
             spellCheck={false}
           />
         </label>
-        <p className="muted">Visit: {visitId}</p>
+        {visitId ? (
+          <p className="muted">Visit: {visitId}</p>
+        ) : (
+          <p className="muted" data-testid="enhanced-no-visit">
+            No Enhanced visit for your school on this board.
+          </p>
+        )}
 
         <div className="actions">
           <button
             type="button"
             className="btn primary"
-            disabled={!!busy || !online || !token.trim()}
+            disabled={!!busy || !online || !token.trim() || !visitId}
             onClick={() => void runValidate()}
           >
             {busy === 'validate' ? 'Validating…' : 'Validate QR (does not consume)'}
@@ -380,6 +388,7 @@ export function EnhancedVerifierPanel({
         </div>
       ) : null}
 
+      {visitId ? (
       <GuardianArrivalPanel
         actor={actor}
         visitId={visitId}
@@ -387,6 +396,7 @@ export function EnhancedVerifierPanel({
         mode={mode ?? 'ENHANCED_SECURITY'}
         online={online}
       />
+      ) : null}
     </section>
   );
 }

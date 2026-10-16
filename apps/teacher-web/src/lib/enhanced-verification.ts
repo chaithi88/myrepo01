@@ -124,6 +124,10 @@ export function formatEnhancedDenial(code: string, message?: string): string {
       return `Revoked — ${base}`;
     case 'WRONG_WINDOW':
       return `Wrong window — ${base}`;
+    case 'WRONG_SCOPE':
+      return `Out of school scope — not verified, nothing recorded — ${base}`;
+    case 'CROSS_SCHOOL_DENIED':
+      return 'Cross-school denied — this visit or pass belongs to another school. Nothing was recorded.';
     case 'ROLE_DENIED':
       return `Role denied — ${base}`;
     case 'MODE_NOT_ENHANCED':
