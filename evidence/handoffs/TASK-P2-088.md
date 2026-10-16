@@ -119,6 +119,32 @@ Pre-fix at e4899f6 (`prefix-r3-tests-e4899f6.txt`): sql.js and PGlite race pass 
 | P2-088 file + race file on throwaway TCP pg :55090 | **28/28**, guard OK; torn down, port free (`tcp-pg-55090-r3.txt`, `pg-teardown-r3.txt`) |
 | tsc | exit 0 · contracts 160/160 (not touched) |
 
+## Round 4 — Security P2-088s2 low findings (passes on 79dcd0e; evidence fbcfa9e, read only)
+New commits: impl `a5e654e` (NF-5 delegation route + NF-8), impl `d37824b` (delegation-route replay:true), tests `dd30905`, evidence (tip = commit containing this section).
+- **NF-5 (delegation route) fixed.** `reserveRelease` stores the key namespaced as `p2088d:<actor>:<student>:<visit>:<key>`, and the replay lookup also matches delegation and student. The same key for another visit or by another actor doesn't replay (probe S7 case; new test). The legacy delegation-route commit lookup by reserve key no longer matches namespaced rows; route-level idempotency covers commit replays.
+- **NF-8 fixed, on all four reserve/commit routes** (both party-neutral and both delegation routes). The issue was shared: `completeIdempotent` ran after the transaction.
+  - New `completeIdempotentOrReplay` inserts with `ON CONFLICT DO NOTHING`. If another request already stored a record with the same hash, it returns that stored body with `replay:true`. A different hash gets 409 IDEMPOTENCY_KEY_REUSE. Never a 500.
+  - Both reserve services also catch a unique violation on the reservation insert and replay the winner's row.
+  - The delegation routes' route-level replay now returns `replay:true` too, the same convention as the neutral routes (Q-F, d795e9f). Before, it returned the stored `replay:false`.
+- No refusal auditing (C still OPEN for Chandra).
+
+**Same-key race (25 rounds per route, TCP pg, two separate PgStore pools):**
+| Route | Reserve outcomes | Then same-key concurrent commit |
+|---|---|---|
+| party-neutral | 24× `200:false + 200:true`, 1× `200:true + 200:true` (the loser's replay record was stored first, so the winner also returned the stored body); exactly one reservation every round; no 5xx | 25× `200 + 409 ALREADY_CONSUMED`, one commit id |
+| delegation | 25× `200:false + 200:true`; one reservation; no 5xx | 25× `200 + 409 ALREADY_CONSUMED` |
+sql.js and PGlite (single connection): 25/25, no 5xx.
+**Pre-fix at 79dcd0e** (`prefix-r4-tests-79dcd0e.txt`): TCP pg NF-8 **500 INTERNAL in round 0** on both routes. NF-5 delegation-route test fails on all drivers. NF-4, neutral NF-5 and NF-7 pass.
+
+| Run (sequential) | Result |
+|---|---|
+| cloud-api full, sql.js (CLOUD_DB_DRIVER unset; `env-check-r4.txt`) | **819/819** |
+| cloud-api full, PGlite | **819/819** |
+| P2-088 file + race file on throwaway TCP pg :55091 | **31/31**; torn down, port free (`tcp-pg-55091-r4.txt`, `pg-teardown-r4.txt`) |
+| tsc | exit 0 · contracts 160/160 (not touched) |
+
+**Environment note:** around 11:40 CT the shared box was restored. `/workspace/rideguard` was recreated without node_modules, and my uncommitted round-4 edits were lost. All committed work through 79dcd0e was intact. I re-applied the edits and ran `npm ci` inside this worktree (it previously symlinked the main checkout's node_modules). I built `packages/domain` etc. locally (dist is gitignored). For pg I copied the embedded-postgres binaries to /tmp and recreated their lib symlinks, read-only from QA's install; the copy is now removed.
+
 ## Open questions for Architect (not invented; implemented minimally or left out)
 - **Q-A (Architect to add later)** OpenAPI: §5 is a sketch "not applied to OpenAPI". Rollout §10 puts the contract task first. The new routes, schemas and codes are **not** in `packages/contracts/openapi/openapi.yaml`, and contracts weren't touched. Architect needs to publish them (including RESERVATION_EXPIRED, MODE_NOT_ENHANCED, STALE_EPOCH and 422 VALIDATION on the new routes, and 404 for non-UUID ids).
 - **Q-B (resolved round 2 → always 0)** guardian `authorizationRevision`: the sketch has it optional with no meaning for guardians. It's stored as sent (0 if omitted) and not validated. For delegates on the new route it must match the grant if sent, and is taken from the grant if omitted.
