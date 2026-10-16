@@ -213,7 +213,47 @@ for (const driver of drivers) {
       assert.equal(c1.statusCode, 200, c1.body);
       assert.equal(c2.statusCode, 200, c2.body);
       assert.equal(c2.json().releaseCommitId, c1.json().releaseCommitId);
+      // Q-F: first response replay:false, same-key replays replay:true (reserve and commit).
+      assert.equal(r1.json().replay, false);
+      assert.equal(r2.json().replay, true);
+      assert.equal(c1.json().replay, false);
+      assert.equal(c2.json().replay, true);
+      assert.equal(c2.json().reservationId, c1.json().reservationId);
       assert.equal(await count(`SELECT COUNT(*) AS c FROM release_reservation WHERE visit_id = ?`, [visit]), 1);
+    });
+
+    it('Q-B: guardian reservation always stores authorization_revision 0, ignoring the request value', async () => {
+      const { visit } = await guardianReady();
+      const r = await vReserve(visit, { authorizationRevision: 7 });
+      assert.equal(r.statusCode, 200, r.body);
+      const row = await db.get<{ authorization_revision: number }>(`SELECT authorization_revision FROM release_reservation WHERE id = ?`, [String(r.json().reservationId)]);
+      assert.equal(Number(row?.authorization_revision), 0);
+      const c = await rCommit(String(r.json().reservationId));
+      assert.equal(c.statusCode, 200, c.body);
+    });
+    it('Q-E: VISIT_MISMATCH precedes DELEGATION_DATE_MISMATCH; date check only for a recorded delegate party', async () => {
+      const creator = await newGuardian();
+      const badDate = await newDelegation(creator);
+      await db.run(`UPDATE delegation SET school_date = '2000-01-01' WHERE id = ?`, [badDate]);
+      // No recorded party (the wrong-date delegation is not on this visit) → VISIT_MISMATCH, not date.
+      const v1 = await newVisit();
+      await newDismissal(IDS.sessionOakEnhanced, v1);
+      const b1 = await snapshot();
+      await rejected(await vReserve(v1), 409, 'VISIT_MISMATCH', b1, 'no party beats date');
+      // Recorded delegate with the wrong date → DELEGATION_DATE_MISMATCH.
+      const v2 = await newVisit();
+      await newDismissal(IDS.sessionOakEnhanced, v2);
+      await db.run(`INSERT INTO visit_party (id, tenant_id, school_id, visit_id, student_id, guardian_user_id, delegation_id, recorded_at, actor_id) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?)`,
+        [randomUUID(), IDS.tenant, IDS.schoolOak, v2, IDS.studentJordan, badDate, new Date().toISOString(), IDS.userOakVerifier]);
+      const b2 = await snapshot();
+      await rejected(await vReserve(v2), 409, 'DELEGATION_DATE_MISMATCH', b2, 'delegate date');
+      // Guardian party in a session whose date differs from any delegation → no date check → 200.
+      const other = await newSession('ENHANCED_SECURITY', '2026-12-01');
+      const v3 = await newVisit(other);
+      await arrive(v3, creator);
+      const r = await vReserve(v3, { sessionId: other });
+      assert.equal(r.statusCode, 200, r.body);
+      assert.equal(r.json().partyType, 'guardian');
     });
 
     // ------------------------------------------------------------------ D2 negatives (nothing written)
