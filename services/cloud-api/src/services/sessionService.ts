@@ -120,10 +120,16 @@ export async function startSession(
   }
 
   const nextVersion = Number(row.version) + 1;
-  await db.run(
-    `UPDATE dismissal_session SET status = 'active', version = ? WHERE id = ? AND school_id = ? AND version = ?`,
+  // P2-073: row-count guard. Single statement (no other writes), so nothing else to roll back;
+  // a concurrent start that won leaves 0 rows → 409 STALE_VERSION instead of a silent 200.
+  const startRun = await db.run(
+    `UPDATE dismissal_session SET status = 'active', version = ?
+     WHERE id = ? AND school_id = ? AND version = ? AND status IN ('draft', 'ready')`,
     [nextVersion, sessionId, actor.schoolId, expectedVersion],
   );
+  if (startRun.changes !== 1) {
+    throw new ApiError(409, 'STALE_VERSION', 'Session version changed before start');
+  }
 
   const updated = (await db.get<SessionRow>(`SELECT * FROM dismissal_session WHERE id = ?`, [sessionId]))!;
   return toSessionDto(updated);
@@ -572,10 +578,18 @@ async function closeSessionInTransaction(
   };
 
   await db.transaction(async () => {
-    await db.run(
-      `UPDATE dismissal_session SET status = 'closed', version = ? WHERE id = ? AND school_id = ? AND version = ?`,
-      [nextVersion, sessionId, actor.schoolId, expectedVersion],
+    // P2-073: row-count guard (P2-058/P2-061 D-1 pattern). A concurrent close/reopen that won the
+    // version leaves 0 rows here; 409 STALE_VERSION and the throw rolls back the whole close (no
+    // closure report, audit, outbox or idempotency record). Status guard added so a stale close can
+    // never re-close a row another writer moved.
+    const closeRun = await db.run(
+      `UPDATE dismissal_session SET status = 'closed', version = ?
+       WHERE id = ? AND school_id = ? AND version = ? AND status = ?`,
+      [nextVersion, sessionId, actor.schoolId, expectedVersion, String(row.status)],
     );
+    if (closeRun.changes !== 1) {
+      throw new ApiError(409, 'STALE_VERSION', 'Session version changed before close');
+    }
     const updated = await db.get<{ version: number; status: string }>(
       `SELECT version, status FROM dismissal_session WHERE id = ? AND school_id = ?`,
       [sessionId, actor.schoolId],
@@ -743,10 +757,14 @@ async function reopenSessionInTransaction(
   const auditId = uuidv4();
 
   await db.transaction(async () => {
-    await db.run(
+    // P2-073: row-count guard (D-1 pattern); 0 rows → 409 STALE_VERSION, full rollback.
+    const reopenRun = await db.run(
       `UPDATE dismissal_session SET status = 'reopened', version = ? WHERE id = ? AND school_id = ? AND version = ? AND status = 'closed'`,
       [nextVersion, sessionId, actor.schoolId, expectedVersion],
     );
+    if (reopenRun.changes !== 1) {
+      throw new ApiError(409, 'STALE_VERSION', 'Session version changed before reopen');
+    }
     const updated = await db.get<{ version: number; status: string }>(
       `SELECT version, status FROM dismissal_session WHERE id = ? AND school_id = ?`,
       [sessionId, actor.schoolId],
