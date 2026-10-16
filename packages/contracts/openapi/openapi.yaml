@@ -924,6 +924,30 @@ paths:
         re-link workflow exists, so the visit stays blocked (known
         limitation). Not added to `/batches/{batchId}/lock`. P2-059a adds the
         same rejection to `/dismissals/{dismissalId}/confirm-physical-handoff`.
+
+        **P2-086a (contract for Backend P2-086; Security P2-084s R-1/R-2):**
+        - **Association (both modes, R-2).** The request `visitId` is
+          associated with the dismissal only when all hold: the visit is in
+          the dismissal's session; a `visit_student` row exists for (visit,
+          dismissal student); and the dismissal's stored `visit_id` is null
+          or equals `visitId`. Otherwise 409 `NOT_ASSOCIATED`, including a
+          dismissal bound to visit A handed off under visit B. Nothing is
+          written. The client value never overrides the stored association.
+        - **Committed consumption (Enhanced, R-1).** In `ENHANCED_SECURITY`
+          the handoff succeeds only when a committed consumption exists for
+          this student and visit: a `release_reservation` with non-null
+          `release_commit_id` for (student, `visitId`) produced by
+          `commitDelegationConsumption`. If `delegationId` is sent it must be
+          that reservation's delegation. Otherwise 403
+          `AUTHORIZATION_INVALID` (existing domain code). A driver
+          verification alone, or a named but unconsumed delegation, is not
+          enough. Nothing is written; no delegation is consumed here.
+        - Check order: 403 `CROSS_SCHOOL_DENIED` / `ROLE_DENIED`; 404
+          `NOT_FOUND` (visit/dismissal not in school); 409 `NOT_ASSOCIATED`;
+          409 `VISIT_DISASSOCIATED`; then the transition guards (403
+          codes below, including `AUTHORIZATION_INVALID`); then version checks.
+        - Standard mode: association only. C1 (per-person eligibility at
+          Standard handoff) is OPEN for Chandra and not changed here.
       tags: [Students]
       parameters:
         - $ref: '#/components/parameters/SchoolIdHeader'
@@ -942,9 +966,32 @@ paths:
           $ref: '#/components/responses/MalformedJsonBody'
         '403':
           $ref: '#/components/responses/Forbidden'
+          description: |
+            Transition guards (existing domain codes): `DRIVER_VERIFICATION_REQUIRED`,
+            `AUTHORIZATION_INVALID` (**P2-086a**: Enhanced with no committed
+            consumption for (student, visit), or `delegationId` not the
+            consumed delegation), `RELEASE_HOLD`, `NOT_READY`, `NOT_AUTHORIZED`.
+            Nothing is written.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              examples:
+                noCommittedConsumption:
+                  value: { code: AUTHORIZATION_INVALID, message: Enhanced Security requires current per-student authorization, requestId: req_synthetic_p2_086a_r1 }
+        '404':
+          description: '`NOT_FOUND` — dismissal or visit not in `X-School-Id`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
         '409':
           $ref: '#/components/responses/Conflict'
           description: |
+            `NOT_ASSOCIATED` (**P2-086a**, R-2) — `visitId` is not associated
+            with this dismissal: visit in another session, no `visit_student`
+            row for (visit, student), or the dismissal is bound to a different
+            visit. Nothing is written.
             `VISIT_DISASSOCIATED` (the visit has a recorded disassociation;
             P2-048a; handoff and authorization state unchanged), or another
             state conflict.
@@ -956,6 +1003,13 @@ paths:
             check or on the in-transaction re-read; P2-058). Clients
             treat `VERSION_CONFLICT` and `STALE_VERSION` the same:
             refetch and retry. Nothing is written (P2-059c).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              examples:
+                notAssociated:
+                  value: { code: NOT_ASSOCIATED, message: Student is not associated with this visit, requestId: req_synthetic_p2_086a_r2 }
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
   /dismissals/{dismissalId}/confirm-physical-handoff:
