@@ -762,10 +762,12 @@ export async function commitConsumption(
     }
 
     try {
-      await db.run(
-        `UPDATE release_reservation SET release_commit_id = ? WHERE id = ?`,
+      // P2-088 NF-4 (same guard as the party-neutral commit).
+      const guarded = await db.run(
+        `UPDATE release_reservation SET release_commit_id = ? WHERE id = ? AND release_commit_id IS NULL`,
         [releaseCommitId, reservation.id],
       );
+      if (Number(guarded.changes) !== 1) throwDecision('ALREADY_CONSUMED', 'Reservation already committed');
     } catch (err) {
       // P2-088: lost the (session, student, visit) commit race → whole tx rolls back (grant not consumed).
       if (isUniqueViolation(err)) throwDecision('ALREADY_CONSUMED', 'A release is already committed for this visit and student');
@@ -824,12 +826,16 @@ async function auditRelease(
   reservationId: string,
   sessionId: string,
   after: Record<string, unknown>,
+  stateVersion: number,
 ): Promise<void> {
+  // P2-088 NF-7: state_version is the reservation row's lifecycle version AFTER the write
+  // (release_reservation has no version column: 1 = reserved row inserted, 2 = commit written by the
+  // guarded UPDATE). Delegate commits also carry the delegation's new version in after_state.
   await db.run(
     `INSERT INTO audit_event
       (id, tenant_id, school_id, actor_id, action, entity_type, entity_id, reason, outcome, state_version,
        before_state, after_state, session_id, recorded_at)
-     VALUES (?, ?, ?, ?, ?, 'release_reservation', ?, ?, 'success', 1, NULL, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, 'release_reservation', ?, ?, 'success', ?, NULL, ?, ?, ?)`,
     [
       randomUUID(),
       actor.tenantId,
@@ -838,6 +844,7 @@ async function auditRelease(
       action,
       reservationId,
       `actor_role=${actor.roles.join(',')}`,
+      stateVersion,
       JSON.stringify(after),
       sessionId,
       new Date().toISOString(),
@@ -905,9 +912,15 @@ export async function reserveVisitRelease(
   if (!isUuid(visitId)) throw new ApiError(404, 'NOT_FOUND', 'Visit not found');
   if (!isUuid(studentId)) visitMismatch('Visit is not linked to the student');
 
+  // P2-088 NF-5: the stored key is scoped to (actor, student, visit) so the same Idempotency-Key from
+  // another actor, or for another student/visit, never replays someone else's reservation. The column
+  // keeps its UNIQUE (school_id, idempotency_key); the namespaced value cannot collide with raw keys
+  // written by the delegation route.
+  const scopedKey = `p2088:${actor.actorId}:${studentId}:${visitId}:${idempotencyKey}`;
   const existing = await db.get<PartyReservationRow>(
-    `SELECT * FROM release_reservation WHERE school_id = ? AND idempotency_key = ?`,
-    [actor.schoolId, idempotencyKey],
+    `SELECT * FROM release_reservation
+     WHERE school_id = ? AND idempotency_key = ? AND student_id = ? AND visit_id = ?`,
+    [actor.schoolId, scopedKey, studentId, visitId],
   );
   if (existing) return visitReserveResponse(existing, true);
 
@@ -975,7 +988,7 @@ export async function reserveVisitRelease(
         visitId,
         revision,
         edgeEpoch,
-        idempotencyKey,
+        scopedKey,
         expiresAt,
       ],
     );
@@ -985,7 +998,7 @@ export async function reserveVisitRelease(
       visitPartyId: party.visitPartyId,
       studentId,
       visitId,
-    });
+    }, 1);
   });
 
   const row = await db.get<PartyReservationRow>(`SELECT * FROM release_reservation WHERE id = ?`, [reservationId]);
@@ -1049,6 +1062,7 @@ export async function commitReservation(
 
       const releaseCommitId = randomUUID();
       let delegationState: 'consumed' | null = null;
+      let delegationVersion: number | null = null;
       if (party.kind === 'delegate') {
         const grant = await loadDelegation(db, actor, party.delegationId);
         assertDelegationDate(grant.school_date, session.school_date);
@@ -1089,9 +1103,19 @@ export async function commitReservation(
           throw new ApiError(409, 'VERSION_CONFLICT', 'Delegation changed during commit');
         }
         delegationState = 'consumed';
+        delegationVersion = Number(after.version);
       }
 
-      await db.run(`UPDATE release_reservation SET release_commit_id = ? WHERE id = ?`, [releaseCommitId, r.id]);
+      // P2-088 NF-4: guarded write — only the first commit of this reservation sets release_commit_id.
+      // On pg the concurrent loser blocks on the row, re-evaluates `release_commit_id IS NULL` after the
+      // winner commits, updates 0 rows and fails closed with 409 ALREADY_CONSUMED (contract d795e9f lists
+      // ALREADY_CONSUMED for commit, not STALE_VERSION); the throw rolls back the whole tx (no audit row,
+      // no consumption).
+      const guarded = await db.run(
+        `UPDATE release_reservation SET release_commit_id = ? WHERE id = ? AND release_commit_id IS NULL`,
+        [releaseCommitId, r.id],
+      );
+      if (Number(guarded.changes) !== 1) throwDecision('ALREADY_CONSUMED', 'Reservation already committed');
       await auditRelease(db, actor, 'release.commit', String(r.id), sessionId, {
         reservationId: String(r.id),
         releaseCommitId,
@@ -1099,7 +1123,8 @@ export async function commitReservation(
         visitPartyId: party.visitPartyId,
         studentId,
         visitId,
-      });
+        delegationVersion: delegationVersion,
+      }, 2);
       return {
         releaseCommitId,
         reservationId: String(r.id),
