@@ -2430,6 +2430,14 @@ paths:
         then the existing protocol decisions (mode, epoch, grant state). The
         disassociation and match checks run again inside the reservation
         write transaction. A rejection writes nothing.
+
+        **P2-088c (QA P2-088q AMB-1).** A second reserve on a grant that is
+        already consumed returns 409 `VISIT_MISMATCH`, not `ALREADY_CONSUMED`:
+        the visit binding and recorded-party match ((c), D4) run before the
+        grant-state decision, and a consumed delegation is no longer an
+        active recorded party. `ALREADY_CONSUMED` remains the code for a
+        second commit and for reserve/commit on the party-neutral routes once
+        a consumption is committed for (session, student, visit).
       tags: [Enhanced]
       parameters:
         - $ref: '#/components/parameters/SchoolIdHeader'
@@ -2550,7 +2558,11 @@ paths:
             recorded `visit_party` delegate is no longer this delegation) (the reservation's visit is no longer
             linked to its student or its family; P2-059a/P2-059c),
             `DELEGATION_DATE_MISMATCH` (delegation `school_date` is not the
-            session date; P2-059c), or another
+            session date; P2-059c), `DELEGATION_MISMATCH` (the reservation
+            does not belong to this delegation, including a guardian-party
+            reservation from `reserveVisitRelease`; existing cloud-api code
+            since P2-004, documented in P2-088c; checked before any other
+            reservation check), or another
             state/version/revocation conflict.
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
@@ -2621,11 +2633,19 @@ paths:
           $ref: '#/components/responses/Forbidden'
           description: '`CROSS_SCHOOL_DENIED`, `ROLE_DENIED` (any role other than `pickup_staff`).'
         '404':
-          description: '`NOT_FOUND` — session or visit unknown, not in `X-School-Id`, or not a uuid.'
+          description: |
+            `NOT_FOUND` — session or visit unknown, belonging to another school,
+            or not a uuid (opaque: existence in another school is not
+            confirmed; same convention as the delegation and guardian-arrival
+            routes). 403 `CROSS_SCHOOL_DENIED` is only for an actor with no
+            membership at `X-School-Id` (P2-088c, QA P2-088q AMB-3).
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorBody'
+              examples:
+                otherSchool:
+                  value: { code: NOT_FOUND, message: Session not found, requestId: req_synthetic_p2_088c_xschool }
         '409':
           $ref: '#/components/responses/Conflict'
           description: |

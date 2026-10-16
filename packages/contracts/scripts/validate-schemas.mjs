@@ -1712,5 +1712,39 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
   });
 }
 
+// P2-088c follow-up: QA P2-088q AMB-1..3 (document current fail-closed behaviour).
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const dir = join(root, 'fixtures', 'responses');
+  const v = (n) => ajv.getSchema(`rideguard-openapi#/components/schemas/${n}`);
+  const run = (name, fn) => { try { const r = fn(); console.log(`PASS P2-088q-amb ${name}${r ? `: ${r}` : ''}`); passed += 1; } catch (err) { console.error(`FAIL P2-088q-amb ${name}: ${err.message}`); failed += 1; } };
+  const flat = (x) => (x ?? '').replace(/\s+/g, ' ');
+  run('AMB-1 consumed grant reserve → VISIT_MISMATCH (binding before grant state)', () => {
+    const d = flat(doc.paths['/delegations/{delegationId}/reserve-release'].post.description);
+    if (!d.includes('AMB-1') || !d.includes('409 `VISIT_MISMATCH`, not `ALREADY_CONSUMED`')) throw new Error('AMB-1 note');
+    if (!(d.indexOf('`VISIT_MISMATCH` ((a), (b), then (c))') < d.indexOf('grant state'))) throw new Error('order');
+  });
+  run('AMB-2 DELEGATION_MISMATCH documented on commitDelegationConsumption', () => {
+    const t = flat(doc.paths['/delegations/{delegationId}/commit-consumption'].post.responses['409'].description);
+    if (!t.includes('`DELEGATION_MISMATCH`') || !t.includes('guardian-party reservation')) throw new Error('409');
+  });
+  run('AMB-3 other-school resource → opaque 404 NOT_FOUND; CROSS_SCHOOL_DENIED only for membership', () => {
+    const r = doc.paths['/visits/{visitId}/students/{studentId}/reserve-release'].post.responses['404'];
+    const t = flat(r.description);
+    if (!t.includes('another school') || !t.includes('opaque') || !t.includes('`CROSS_SCHOOL_DENIED` is only for an actor with no membership')) throw new Error('404');
+    if (r.content['application/json'].examples.otherSchool.value.code !== 'NOT_FOUND') throw new Error('example');
+  });
+  run('fixtures', () => {
+    const cases = [
+      ['delegation-reserve.consumed-grant.visit-mismatch.error.json', 'VISIT_MISMATCH'],
+      ['delegation-commit.guardian-reservation.delegation-mismatch.error.json', 'DELEGATION_MISMATCH'],
+      ['reserve-visit-release.other-school.not-found.error.json', 'NOT_FOUND'],
+    ];
+    for (const [f, c] of cases) { const x = loadJson(join(dir, f)); if (!v('ErrorBody')(x) || x.code !== c || Object.keys(x).length !== 3) throw new Error(f); }
+    return `${cases.length} fixtures`;
+  });
+}
+
 console.log(`---\npassed=${passed} failed=${failed}`);
 process.exit(failed === 0 ? 0 : 1);

@@ -55,3 +55,23 @@ Still separate and open: Q1–Q4, Q2, C1, R-3 wording / P2-083a OPEN-2, OPEN-A, 
 
 ## Tests
 packages/contracts `npm test`: before 160/0; after 165/0 (+5 P2-088c).
+
+## QA P2-088q ambiguities
+Sources: `task/P2-088q-qa` `evidence/handoffs/TASK-P2-088q.md` (QA tested Backend `3487425`); Backend latest `e4899f6` (includes Q-B revision 0 and Q-F replay:true fixes) read via `git show`. All three fail closed and write nothing. Decisions stay inside approved D1–D9; no behaviour widening. Proposal not edited.
+
+| # | Observed | Decision | Rationale (one line) | Backend change |
+|---|---|---|---|---|
+| AMB-1 | 2nd reserve on a consumed grant via `/delegations/{id}/reserve-release` → 409 `VISIT_MISMATCH` | **Keep `VISIT_MISMATCH`** | Visit binding + recorded-party match (`assertEnhancedVisitBinding`, e4899f6 `authorizationProtocolService.ts:540`) runs before the grant decision (`decideReserve`, `:549`), matching the documented order on main (`openapi.yaml` reserveDelegationRelease "…`VISIT_MISMATCH` ((a), (b), then (c)), then the existing protocol decisions (mode, epoch, grant state)") and the P2-086a pattern (association before authorization); a consumed delegation is no longer an active recorded party. | None — OpenAPI documents current behaviour. |
+| AMB-2 | Guardian reservation committed via `/delegations/{id}/commit-consumption` → 409 `DELEGATION_MISMATCH` | **Keep `DELEGATION_MISMATCH`, document it** | Not in OpenAPI or `packages/domain`, but an existing cloud-api code since P2-004 (`1c03f3c`; main `authorizationProtocolService.ts:638` "Reservation does not belong to delegation") for exactly this case (reservation's `delegation_id` ≠ path; a guardian reservation has null); switching to `VISIT_MISMATCH` would change long-standing delegate-vs-delegate behaviour and conflate it with family/visit binding. | None — OpenAPI now lists it on `commitDelegationConsumption` 409. |
+| AMB-3 | Other-school session/visit on the new reserve route → 404 `NOT_FOUND` "Session not found" | **Keep 404 `NOT_FOUND`** | Established convention: school-scoped lookups return opaque 404 for another school's resource (delegation reserve `loadDelegation` → 404 `NOT_FOUND`; guardian-arrival 404 "unknown visit or student"); 403 `CROSS_SCHOOL_DENIED` is only the membership check on `X-School-Id`, which still runs first. No change to existence-disclosure behaviour, so nothing to flag. | None — OpenAPI documents it. |
+
+### Differences from proposal §6 (not edited; for the record)
+- `ENHANCED_GUARDIAN_RESERVE_COMMIT_PROPOSAL.md:69` "already committed for (session, student, visit) | 409 `ALREADY_CONSUMED`" — still true on the party-neutral routes and for a second commit; on the delegation **reserve** route a consumed grant surfaces earlier as `VISIT_MISMATCH` (AMB-1).
+- §6 has no row for a cross-route commit; `DELEGATION_MISMATCH` (AMB-2) is an existing code, not a new one, so "Only possible new code: `PARTY_MISMATCH` (D5)" still holds.
+- `:72` "role | 403 `ROLE_DENIED` / `CROSS_SCHOOL_DENIED`" — correct for actor role/membership; a resource in another school is 404 `NOT_FOUND` (AMB-3).
+
+### Other QA finding (not an ambiguity; Backend)
+- QA Q1 fails on PGlite/TCP pg: the party-neutral reserve returns `expiresAt` as a JS `Date.toString()` instead of ISO 8601 (contract `format: date-time`); sql.js and the delegation route are ISO. Backend should normalise to ISO on the new route's response/replay builder (e4899f6 `authorizationProtocolService.ts:868` in `visitReserveResponse`, `expiresAt: String(r.expires_at)`). Not changed here.
+
+### Tests
+packages/contracts: before 165/0; after 169/0 (+4). The worktree's shared `node_modules` symlink target (`/workspace/rideguard/node_modules`) is missing after the box restart; validation was run from a temp copy at `/tmp/p2088c-val` with `node_modules` linked read-only to `/workspace/rideguard-wt-qa-p2088q/node_modules`. No worktree or shared environment changed.
