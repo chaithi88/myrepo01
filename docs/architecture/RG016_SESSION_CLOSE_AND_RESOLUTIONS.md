@@ -469,7 +469,7 @@ The delegation's `school_date` must equal the session's `dismissal_session.schoo
 
 ### 5. 500-character cap
 
-`maxLength: 500` applies to every request `reason` that a write stores: owner assign, hold, retain (also `safeDisposition`), create exception, resolve exception, reopen session, memberships, delegation revoke, invitation decide, pickup-plan change create, decide and cancel, and visit resolve. Over the cap is 422 `VALIDATION` (no named code exists), and exactly 500 is accepted. Secondary approvals and resolution proposals take no `reason`. Close-session acknowledgement fields (`reasonForRemainingOpen`, `nextFollowUp`) are a different field and aren't capped here (open question).
+`maxLength: 500` applies to every request `reason` that a write stores: owner assign, hold, retain (also `safeDisposition`), create exception, resolve exception, reopen session, memberships, delegation revoke, invitation decide, pickup-plan change create, decide and cancel, and visit resolve. Over the cap is 422 `VALIDATION` (no named code exists), and exactly 500 is accepted. Secondary approvals and resolution proposals take no `reason`. Close-session acknowledgement fields (`reasonForRemainingOpen`, `nextFollowUp`) are capped at 500 the same way (P2-065a, Chandra-approved): over 500 is 422 `VALIDATION`, exactly 500 is accepted.
 
 ### 6. Past owners (unchanged policy, doc drift fixed)
 

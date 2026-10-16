@@ -1060,7 +1060,7 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     for (const c of ['OWNER_NOT_STAFF', 'REVIEWER_NOT_QUALIFIED']) if (!d.includes(c)) throw new Error(`create 422 must document ${c}`);
     const svc = apiSrc('services/exceptionsService.ts');
     if (svc) {
-      if (!/ApiError\(422, 'OWNER_NOT_STAFF'/.test(svc) || !/422,\s*'REVIEWER_NOT_QUALIFIED'/.test(svc)) throw new Error('server drift: create codes changed');
+      if (!/ApiError\(\s*422,\s*'OWNER_NOT_STAFF'/.test(svc) || !/422,\s*'REVIEWER_NOT_QUALIFIED'/.test(svc)) throw new Error('server drift: create codes changed');
       return 'matches exceptionsService.assertCreateParticipants';
     }
     return 'cloud-api source absent; server cross-check skipped';
@@ -1321,6 +1321,31 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     if (!/is \*\*not\*\* a `CROSS_SCHOOL_DENIED` case/.test(doc16)) throw new Error('RG016 P2-048g §1 must state retain staff is not CROSS_SCHOOL_DENIED');
     if (!where(P['/dismissals/{dismissalId}/retain'].post, '422').includes('RESPONSIBLE_STAFF_INVALID')) throw new Error('retain 422');
   });
+}
+
+// P2-065a: 500-char cap on close-session acknowledgement fields (Chandra-approved).
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const responsesDir = join(root, 'fixtures', 'responses');
+  try {
+    for (const n of ['UnresolvedCaseAcknowledgement', 'UnresolvedCaseAcknowledgementRecord']) {
+      const p = doc.components.schemas[n].properties;
+      if (p.reasonForRemainingOpen.maxLength !== 500 || p.nextFollowUp.maxLength !== 500) throw new Error(`${n} maxLength 500`);
+    }
+    const v = ajv.getSchema('rideguard-openapi#/components/schemas/CloseSessionRequest');
+    for (const [f, ok] of [
+      ['close-session-request.ack-500.json', true],
+      ['close-session-request.ack-reason-501.invalid.json', false],
+      ['close-session-request.ack-follow-up-501.invalid.json', false],
+    ]) if (v(loadJson(join(responsesDir, f))) !== ok) throw new Error(`${f} must be ${ok ? 'accepted' : 'rejected'}`);
+    if (!doc.paths['/sessions/{sessionId}/close'].post.responses['422'].description.includes('over 500')) throw new Error('close 422 must document cap');
+    console.log('PASS P2-065a close-session ack fields maxLength 500: 500 accepted, 501 rejected');
+    passed += 1;
+  } catch (err) {
+    console.error(`FAIL P2-065a close-session cap: ${err.message}`);
+    failed += 1;
+  }
 }
 
 console.log(`---\npassed=${passed} failed=${failed}`);
