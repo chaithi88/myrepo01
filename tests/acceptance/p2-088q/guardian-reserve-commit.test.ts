@@ -128,6 +128,8 @@ describe(`P2-088q guardian reserve/commit (${DRIVER})`, { concurrency: 1 }, () =
     assert.deepEqual([rb.partyType, rb.delegationId, rb.studentId, rb.visitId, rb.sessionId, rb.releaseCommitId, rb.replay],
       ['guardian', null, IDS.studentJordan, v, IDS.sessionOakEnhanced, null, false]);
     assert.ok(!('guardianUserId' in rb) && !r.body.includes(IDS.userOakGuardianAvery), 'D7a: guardian identity not echoed');
+    // §5 expiresAt; repo contract convention is RFC 3339 date-time (as on the delegation-route reserve).
+    assert.match(String(rb.expiresAt), /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/, `expiresAt must be ISO 8601 UTC: ${rb.expiresAt}`);
     const rev = await c!.db.get<{ r: number }>('SELECT authorization_revision AS r FROM release_reservation WHERE id = ?', [rb.reservationId]);
     assert.equal(Number(rev?.r), 0, 'Architect answer B: guardian reservation authorization_revision = 0');
     const k = randomUUID();
