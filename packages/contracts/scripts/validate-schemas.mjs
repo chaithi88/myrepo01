@@ -1413,5 +1413,59 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
   });
 }
 
+// P2-076b: staff list of linked active guardians for (visit, student); additive read for ADR-012.
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const dir = join(root, 'fixtures', 'responses');
+  const v = (n) => ajv.getSchema(`rideguard-openapi#/components/schemas/${n}`);
+  const run = (name, fn) => { try { const r = fn(); console.log(`PASS P2-076b ${name}${r ? `: ${r}` : ''}`); passed += 1; } catch (err) { console.error(`FAIL P2-076b ${name}: ${err.message}`); failed += 1; } };
+  const item = doc.paths['/visits/{visitId}/students/{studentId}/guardians'];
+  const op = item?.get ?? {};
+  const d = (op.description ?? '').replace(/\s+/g, ' ');
+  run('route present, GET only, operationId, params, no /v1', () => {
+    if (!item) throw new Error('missing route');
+    if (Object.keys(item).some((m) => m !== 'get')) throw new Error('GET only');
+    if (op.operationId !== 'listVisitStudentGuardians') throw new Error('operationId');
+    if (doc.paths['/v1/visits/{visitId}/students/{studentId}/guardians']) throw new Error('no /v1');
+    const refs = (op.parameters ?? []).map((x) => x.$ref);
+    for (const r of ['SchoolIdHeader', 'VisitId', 'StudentId']) if (!refs.includes(`#/components/parameters/${r}`)) throw new Error(`param ${r}`);
+    if (op.requestBody) throw new Error('no body');
+    if (op.responses['200'].content['application/json'].schema.$ref !== '#/components/schemas/VisitStudentGuardiansResponse') throw new Error('200 schema');
+  });
+  run('roles pickup_staff/enhanced_verifier only', () => {
+    for (const t of ['`pickup_staff`', '`enhanced_verifier`', 'QR_VALIDATE_ROLES', '`ROLE_DENIED`', '`rcc_operator`', '`school_admin`', '`classroom_staff`']) if (!d.includes(t)) throw new Error(`description must mention ${t}`);
+  });
+  run('error codes reuse existing only', () => {
+    const txt = (c) => op.responses[c]?.description ?? '';
+    for (const c of ['ROLE_DENIED', 'CROSS_SCHOOL_DENIED']) if (!txt('403').includes(c)) throw new Error(`403 ${c}`);
+    if (!txt('404').includes('NOT_FOUND')) throw new Error('404');
+    for (const c of ['SESSION_CLOSED', 'INVALID_TRANSITION', 'VISIT_MISMATCH', 'VISIT_DISASSOCIATED']) if (!txt('409').includes(c)) throw new Error(`409 ${c}`);
+    if (!txt('409').includes('No new codes')) throw new Error('no new codes');
+  });
+  run('restricted opaque; names only; arrival semantics unchanged', () => {
+    for (const t of ['"See office"', 'No `restrictionDetail`', 'ADR-012', 'writes nothing', '(Q2)', '(Q3)']) if (!d.includes(t)) throw new Error(`description must state ${t}`);
+    const props = JSON.stringify(doc.components.schemas.EligibleGuardian.properties) + JSON.stringify(doc.components.schemas.VisitStudentGuardiansResponse.properties);
+    if (/restrictionDetail|restriction_ref|phone|email|relationship/i.test(props)) throw new Error('schema leaks restriction/contact fields');
+    if (doc.components.schemas.EligibleGuardian.additionalProperties !== false || doc.components.schemas.VisitStudentGuardiansResponse.additionalProperties !== false) throw new Error('closed schemas');
+  });
+  run('fixtures', () => {
+    const cases = [
+      ['visit-student-guardians.response.json', 'VisitStudentGuardiansResponse', true],
+      ['visit-student-guardians.confirmed.response.json', 'VisitStudentGuardiansResponse', true],
+      ['visit-student-guardians.empty.response.json', 'VisitStudentGuardiansResponse', true],
+      ['visit-student-guardians.restriction-detail.invalid.json', 'VisitStudentGuardiansResponse', false],
+      ['visit-student-guardians.restricted-confirmable.invalid.json', 'VisitStudentGuardiansResponse', false],
+      ['visit-student-guardians.restricted-no-hint.invalid.json', 'VisitStudentGuardiansResponse', false],
+      ['visit-student-guardians.hint-on-plain.invalid.json', 'VisitStudentGuardiansResponse', false],
+      ['visit-student-guardians.contact-leak.invalid.json', 'VisitStudentGuardiansResponse', false],
+      ['visit-student-guardians.role-denied.error.json', 'ErrorBody', true],
+    ];
+    for (const [f, s, ok] of cases) if (v(s)(loadJson(join(dir, f))) !== ok) throw new Error(`${f} must be ${ok ? 'accepted' : 'rejected'}`);
+    for (const f of ['visit-student-guardians.response.json', 'visit-student-guardians.confirmed.response.json']) if (/restrictionDetail|custody/i.test(readFileSync(join(dir, f), 'utf8'))) throw new Error(`${f} leaks`);
+    return `${cases.length} fixtures`;
+  });
+}
+
 console.log(`---\npassed=${passed} failed=${failed}`);
 process.exit(failed === 0 ? 0 : 1);
