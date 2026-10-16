@@ -47,4 +47,4 @@ Guardian no-link code (TASK-P2-084a): canonical 403 `RELATIONSHIP_REQUIRED` on e
 
 Handoff codes (TASK-P2-086a, for Backend P2-086 / Security R-1, R-2): authorizeHandoff returns 409 `NOT_ASSOCIATED` for any visit/dismissal association failure (both modes) and 403 `AUTHORIZATION_INVALID` in Enhanced without a committed consumption. `VISIT_MISMATCH` stays on reserve/commit/arrival. See `docs/architecture/HANDOFF_ASSOCIATION_AND_CONSUMPTION_CODES.md`. C1 open. Contract, not an ADR.
 
-PROPOSED (TASK-P2-087): Enhanced guardian reserve/commit without a delegation, bound to the recorded visit_party (NF-1) with handoff eligibility recheck (NF-2) — `docs/architecture/ENHANCED_GUARDIAN_RESERVE_COMMIT_PROPOSAL.md`; not implemented; decisions D1–D9 with Chandra.
+APPROVED D1–D9 (TASK-P2-087, Chandra Oct 16 2026 9:37 AM CT): Enhanced guardian reserve/commit without a delegation, bound to the recorded visit_party (NF-1) with handoff eligibility recheck (NF-2) — `docs/architecture/ENHANCED_GUARDIAN_RESERVE_COMMIT_PROPOSAL.md`. Implementation DEFERRED to P2-088 until QA P2-085 and the demo refresh pass.

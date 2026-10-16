@@ -1,10 +1,10 @@
 # Enhanced guardian reserve/commit path (no delegation) — proposal
 
-- **Status:** PROPOSED. Not implemented. Not accepted. No OpenAPI, product, migration or test change.
+- **Status:** APPROVED D1-D9 as recommended by Chandra, Oct 16 2026 9:37 AM CT; implementation is DEFERRED until the current wave passes QA P2-085 and the demo refresh. No OpenAPI, product, migration or test change in this docs commit.
 - **Task:** TASK-P2-087 (Architect). Writing this proposal was approved by Chandra on 2026-10-16 at 9:12 AM CT, **as reported by Coordinator**.
-- **Resolves (if accepted):** P2-086a OPEN-1 / P2-086s OPEN-1. Also addresses Security NF-1 and NF-2.
+- **Resolves (approved; implement deferred to P2-088):** P2-086a OPEN-1 / P2-086s OPEN-1. Also addresses Security NF-1 and NF-2.
 - **Scope:** local synthetic, Enhanced only. Standard mode unchanged (C1 open). RG-016 and SEC-004 stay open.
-- **Base read:** main `03c8cdc`. Backend P2-086 (`7b5e387`, branch `task/P2-086-security-fixes`) and Security P2-086s (`c057b0f`) are **not on main** (merge held on OPEN-1); read with `git show`.
+- **Base read:** authored against main `03c8cdc`; P2-086/P2-086s later merged to main (`0b689d5` board). Proposal tip `84a334e` merged docs-only.
 
 ## 1. Problem (grounded)
 - Reserve/commit exist only under a delegation: `POST /v1/delegations/:delegationId/reserve-release` and `/commit-consumption` (`register.ts` ~1381/1419), role `pickup_staff` (`RELEASE_COMMIT_ROLES`). `reserveRelease` loads the grant first → 404 without one.
