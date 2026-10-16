@@ -1,0 +1,115 @@
+# reviewed=d4f4b38847324e5f6254566415a5c9ba89d7f86a driver=sqljs
+TAP version 13
+# PROBE[sqljs] RF-1 restricted /relationships -> 200/ok body={"relationships":[]}
+# PROBE[sqljs] RF-1 restricted /parent/today -> 200/ok jordanShown=false leak=false body={"generatedAt":"2026-10-16T05:23:31.532Z","schoolId":"22222222-2222-4222-8222-222222222201","schoolName":"Oakridge Elementary (synthetic)","timezone":"America/Chicago","schoolDate":"2026-10-16","guardian":{"userId":"33333333-3333-4333-8333-333333083510","displayName":"P2-082s guardian"},"children":[
+# PROBE[sqljs] RF-1 shape relationships same=true today same=true
+# PROBE[sqljs] RF-1 active+restricted -> 0 entries [] leak=false
+# PROBE[sqljs] RF-1 restricted+active -> 0 entries [] leak=false
+# PROBE[sqljs] RF-1 expired+active -> 1 entries [{"s":"active","ref":null}] leak=false
+# PROBE[sqljs] Casey /relationships 200/ok body={"relationships":[]} ; today leak=false
+# Subtest: P2-083s RF-1/2/3 recheck (sqljs)
+    # Subtest: RF-1 restricted guardian: /v1/relationships omits link, no raw ref anywhere; /parent/today omits child
+    ok 1 - RF-1 restricted guardian: /v1/relationships omits link, no raw ref anywhere; /parent/today omits child
+      ---
+      duration_ms: 20.14725
+      ...
+    # Subtest: RF-1 shape: restricted vs never-linked vs expired guardian responses are byte-identical (modulo ids)
+    ok 2 - RF-1 shape: restricted vs never-linked vs expired guardian responses are byte-identical (modulo ids)
+      ---
+      duration_ms: 8.917019
+      ...
+    # Subtest: RF-1 multi-row: active+restricted (both orders) omitted; expired+active one entry, null ref
+    ok 3 - RF-1 multi-row: active+restricted (both orders) omitted; expired+active one entry, null ref
+      ---
+      duration_ms: 7.920217
+      ...
+    # Subtest: RF-1 seed Casey (restricted-visibility) sees no raw ref
+    ok 4 - RF-1 seed Casey (restricted-visibility) sees no raw ref
+      ---
+      duration_ms: 3.924653
+      ...
+# PROBE[sqljs] RF-2 single create -> 409/PICKUP_RESTRICTED changed=[] leak=false body={"code":"PICKUP_RESTRICTED","message":"Not available for this student; see the office","requestId":"req_mvaiv61z_0tm61l"}
+    # Subtest: RF-2 restricted (single row) plan-change create -> 409 PICKUP_RESTRICTED, nothing written
+    ok 5 - RF-2 restricted (single row) plan-change create -> 409 PICKUP_RESTRICTED, nothing written
+      ---
+      duration_ms: 14.821925
+      ...
+# PROBE[sqljs] RF-2 multi create order0 -> 409/PICKUP_RESTRICTED changed=[] leak=false body={"code":"PICKUP_RESTRICTED","message":"Not available for this student; see the office","requestId":"req_mvaiv62d_pwcbgl"}
+# PROBE[sqljs] RF-2 multi create order1 -> 409/PICKUP_RESTRICTED changed=[] leak=false body={"code":"PICKUP_RESTRICTED","message":"Not available for this student; see the office","requestId":"req_mvaiv62j_xfc5m5"}
+    # Subtest: RF-2 restricted (active + restricted rows, both orders) create -> 409, nothing written
+    ok 6 - RF-2 restricted (active + restricted rows, both orders) create -> 409, nothing written
+      ---
+      duration_ms: 10.096365
+      ...
+# PROBE[sqljs] RF-2 cancel -> 409/PICKUP_RESTRICTED changed=[] leak=false body={"code":"PICKUP_RESTRICTED","message":"Not available for this student; see the office","requestId":"req_mvaiv62r_8v91xu"}
+# PROBE[sqljs] RF-2 cancel after lift -> 200/ok
+    # Subtest: RF-2 guardian cancel by restricted owner -> 409, nothing written; after lift -> 200
+    ok 7 - RF-2 guardian cancel by restricted owner -> 409, nothing written; after lift -> 200
+      ---
+      duration_ms: 12.398328
+      ...
+# PROBE[sqljs] RF-2 eligible GET plan before restrict -> 200/ok
+# PROBE[sqljs] RF-2 restricted GET /pickup-plans/:id -> 403/RELATIONSHIP_REQUIRED body={"code":"RELATIONSHIP_REQUIRED","message":"No active guardian-student relationship","requestId":"req_mvaiv632_i93iih"}
+# PROBE[sqljs] RF-2 restricted GET /pickup-plans/:id/change-requests -> 403/RELATIONSHIP_REQUIRED
+# PROBE[sqljs] RF-2 restricted GET /pickup-plans?studentId -> 403/RELATIONSHIP_REQUIRED plans=undefined body={"code":"RELATIONSHIP_REQUIRED","message":"No active guardian-student relationship","requestId":"req_mvaiv635_8vdbc9"}
+# PROBE[sqljs] RF-2 restricted GET /pickup-plans (list) -> 200/ok plans=0 jordan=false
+# PROBE[sqljs] expired-only GET /pickup-plans?studentId -> 403/RELATIONSHIP_REQUIRED plans=undefined; never-linked -> 403/RELATIONSHIP_REQUIRED
+    # Subtest: RF-2 reads: GET plan + change-requests -> 403; also probe GET /v1/pickup-plans list (unchanged listPickupPlans)
+    ok 8 - RF-2 reads: GET plan + change-requests -> 403; also probe GET /v1/pickup-plans list (unchanged listPickupPlans)
+      ---
+      duration_ms: 9.412897
+      ...
+    # Subtest: NOTE GET /v1/pickup-plans list for expired-only and never-linked guardian (comparison)
+    ok 9 - NOTE GET /v1/pickup-plans list for expired-only and never-linked guardian (comparison)
+      ---
+      duration_ms: 2.838667
+      ...
+# PROBE[sqljs] RF-2 no-perm restricted -> 403/PERMISSION_DENIED changed=[] leak=false body={"code":"PERMISSION_DENIED","message":"Guardian lacks request_plan_change permission","requestId":"req_mvaiv63c_no17ex"}
+    # Subtest: RF-2 permission ordering: restricted guardian without request_plan_change -> 403 PERMISSION_DENIED (documented order)
+    ok 10 - RF-2 permission ordering: restricted guardian without request_plan_change -> 403 PERMISSION_DENIED (documented order)
+      ---
+      duration_ms: 4.869235
+      ...
+# PROBE[sqljs] RF-3 create -> 409/PICKUP_RESTRICTED changed=[] leak=false body={"code":"PICKUP_RESTRICTED","message":"Not available for this student; see the office","requestId":"req_mvaiv63p_advact"}
+# PROBE[sqljs] RF-3 existing delegate reserve -> 409/VISIT_MISMATCH rowsUnchanged=true
+    # Subtest: RF-3 restricted guardian POST /v1/delegations -> 409, nothing written; existing delegation + visit_party untouched; delegate still refused at reserve
+    ok 11 - RF-3 restricted guardian POST /v1/delegations -> 409, nothing written; existing delegation + visit_party untouched; delegate still refused at reserve
+      ---
+      duration_ms: 16.023824
+      ...
+# PROBE[sqljs] RF-3 expired+active -> 201/ok delegationRows 0->1
+# PROBE[sqljs] RF-3 active+expired -> 201/ok delegationRows 0->1
+# PROBE[sqljs] RF-3 active+restricted -> 409/PICKUP_RESTRICTED changed=[] leak=false body={"code":"PICKUP_RESTRICTED","message":"Not available for this student; see the office","requestId":"req_mvaiv644_qt2ubm"}
+# PROBE[sqljs] RF-3 restricted+active -> 409/PICKUP_RESTRICTED changed=[] leak=false body={"code":"PICKUP_RESTRICTED","message":"Not available for this student; see the office","requestId":"req_mvaiv648_5rbxck"}
+# PROBE[sqljs] restricted GET /v1/delegations -> 200/ok count=0 leak=false
+    # Subtest: RF-3 expired+active both orders -> 201 (inserted); active+restricted both orders -> 409
+    ok 12 - RF-3 expired+active both orders -> 201 (inserted); active+restricted both orders -> 409
+      ---
+      duration_ms: 15.484408
+      ...
+    # Subtest: NOTE listDelegations for restricted guardian (Backend item 5, unchanged)
+    ok 13 - NOTE listDelegations for restricted guardian (Backend item 5, unchanged)
+      ---
+      duration_ms: 2.254914
+      ...
+# PROBE[sqljs] eligible [relListed,plan,crs,create,deleg] = [true,200,200,201,201]; after restrict+lift = [true,200,200,201,201]
+    # Subtest: control: eligible guardian works on every route; restrict then lift restores
+    ok 14 - control: eligible guardian works on every route; restrict then lift restores
+      ---
+      duration_ms: 14.882087
+      ...
+    1..14
+ok 1 - P2-083s RF-1/2/3 recheck (sqljs)
+  ---
+  duration_ms: 357.84997
+  type: 'suite'
+  ...
+1..1
+# tests 14
+# suites 1
+# pass 14
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 818.094183

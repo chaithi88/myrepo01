@@ -1,0 +1,25 @@
+# reviewed=d4f4b38847324e5f6254566415a5c9ba89d7f86a
+## migration files changed 4c272ce..d4f4b38847324e5f6254566415a5c9ba89d7f86a:
+(none)
+## SEC-004 diff 4c272ce..d4f4b38847324e5f6254566415a5c9ba89d7f86a and vs branch HEAD:
+(empty = unchanged)
+## RELATIONSHIP_DENIED leftovers (excluding evidence/):
+./docs/security/security-test-plan.md:62:| AB-PD-01 | Cross-family read | Unlinked student → 403 `RELATIONSHIP_REQUIRED` (canonical; `RELATIONSHIP_DENIED` deprecated alias removed from cloud-api in P2-084b; re-checked P2-084s on d4f4b38) | `tests/security/parent-delegate-authz.mjs` | **executed** (model) |
+./docs/security/parent-delegate-threat-slice.md:171:| AB-PD-01 | Guardian reads unlinked student | 403 `RELATIONSHIP_REQUIRED` / non-enumerating (canonical since P2-084a/P2-084b; `RELATIONSHIP_DENIED` was a deprecated alias, removed from cloud-api in P2-084b) | `tests/security/parent-delegate-authz.mjs` |
+./packages/contracts/scripts/validate-schemas.mjs:1537:// P2-084a: one guardian no-link code (RELATIONSHIP_REQUIRED); RELATIONSHIP_DENIED deprecated alias.
+./packages/contracts/scripts/validate-schemas.mjs:1551:  run('RELATIONSHIP_DENIED only as deprecated alias; never in examples', () => {
+./packages/contracts/scripts/validate-schemas.mjs:1553:    const lines = txt.split('\n').filter((l) => l.includes('RELATIONSHIP_DENIED'));
+./packages/contracts/scripts/validate-schemas.mjs:1554:    if (lines.some((l) => /code: RELATIONSHIP_DENIED/.test(l))) throw new Error('example uses deprecated code');
+./packages/contracts/scripts/validate-schemas.mjs:1557:    if (ex.some((e) => e.includes('RELATIONSHIP_DENIED'))) throw new Error('example');
+./packages/contracts/openapi/openapi.yaml:1844:            `RELATIONSHIP_DENIED` is a **deprecated alias** (P2-084a): Backend
+./packages/contracts/openapi/openapi.yaml:1885:            `RELATIONSHIP_DENIED` is a **deprecated alias** (P2-084a): Backend
+./packages/contracts/openapi/openapi.yaml:1928:            deprecated alias `RELATIONSHIP_DENIED`) — no eligible link.
+./packages/contracts/fixtures/responses/guardian-no-link.relationship-denied-deprecated.error.json:1:{"code":"RELATIONSHIP_DENIED","message":"No active guardian relationship for student/school","requestId":"req_synthetic_p2_084a_alias"}
+./docs/architecture/GUARDIAN_RELATIONSHIP_ERROR_CODES.md:8:| `RELATIONSHIP_DENIED` | 403 | Same meaning | **Deprecated alias.** Backend still emits it on `getPickupPlan`, `listPickupPlanChangeRequests`, `createPickupPlanChangeRequest` until aligned. Clients must treat it exactly like `RELATIONSHIP_REQUIRED`. Never used in new contracts or examples. |
+./docs/architecture/GUARDIAN_RELATIONSHIP_ERROR_CODES.md:17:- `RELATIONSHIP_DENIED` entered the contract only in P2-083a and is emitted from one helper (`requireActiveRelationship`), so aligning it is a two-line Backend change; the reverse would touch three code sites, a frozen P2-029 contract and more tests.
+./docs/architecture/GUARDIAN_RESTRICTED_LINK_HINT_PROPOSAL.md:8:Guardian-facing surfaces (`GET /relationships`, `GET /parent/today`) **omit** a student whose link is restricted. Current implementation definition (P2-083 `guardianEligibility`): a guardian is restricted for a student when any active `guardian_student_relationship` row has a non-empty `restriction_ref`. Which restriction values should count is OPEN (Q2). `restrictionRef` is null-only on `GuardianRelationship`. Plan reads return 403 `RELATIONSHIP_REQUIRED` (canonical since P2-084a; `RELATIONSHIP_DENIED` deprecated alias); writes return 409 `PICKUP_RESTRICTED`.
+./docs/architecture/ARCHITECTURE_STATUS.md:46:Guardian no-link code (TASK-P2-084a): canonical 403 `RELATIONSHIP_REQUIRED` on every guardian route; `RELATIONSHIP_DENIED` is a deprecated alias until Backend aligns (`docs/architecture/GUARDIAN_RELATIONSHIP_ERROR_CODES.md`). List reads omit restricted and expired-only children (current behavior). Delegation by-id read/revoke for restricted creators unchanged; OPEN (Q2/Q3). Contract, not an ADR.
+./services/cloud-api/test/restricted-guardian-routes-p2-083.test.ts:7: *   pickup-plan reads → 403 RELATIONSHIP_REQUIRED (same as no link; P2-084b, was RELATIONSHIP_DENIED).
+./services/cloud-api/src/services/guardianService.ts:148: *   code; RELATIONSHIP_DENIED is a deprecated contract alias and is no longer emitted).
+## demo: no TCP pg used; drivers sqljs/pglite in-memory only
+LISTEN 0      200        127.0.0.1:5432       0.0.0.0:*    users:(("postgres",pid=123222,fd=8))        
