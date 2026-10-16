@@ -43,7 +43,6 @@ browser) d=$2
   api $d-p2035 $d; r E-$d-p2035-console.txt $S/e2e.sh $d-p2035 tests/e2e/specs/p2-035-delegate-journey.spec.ts
   api $d-zz $d; r E-$d-zz-console.txt $S/e2e.sh $d-zz tests/e2e/specs/zz-jordan-shared-outcome.spec.ts tests/e2e/specs/harness-chrome.spec.ts
   api $d-gaps $d; r E-$d-gaps-console.txt $S/e2e.sh $d-gaps tests/e2e/specs/p2-085-gaps.spec.ts --grep-invert "G-HOLD-XSCHOOL|G-RC"
-  [ "${SKIP_LIVE:-0}" = 1 ] && exit 0
   # G-HOLD-XSCHOOL: fixtures with the API stopped (pglite on-disk store has no external writer path; skipped for pglite)
   if [ $d != pglite ]; then
     api $d-xschool $d; $S/stack.sh api-down >/dev/null; sleep 2
@@ -53,7 +52,7 @@ browser) d=$2
     if [ $d = pg ]; then $S/stack.sh api $d-xschool pg 2>&1 | red | tee -a $L/health-all.txt | grep -q '"persistence":"pg"' || exit 9; else KEEP=1 $S/stack.sh api $d-xschool sqljs | tee -a $L/health-all.txt | grep -q '"persistence":"sqljs"' || exit 9; fi
     r E-$d-xschool-console.txt $S/e2e.sh $d-xschool tests/e2e/specs/p2-085-gaps.spec.ts --grep "G-HOLD-XSCHOOL"
   fi
-  api $d-live $d; r I-teacher-web-integration-$d.txt env NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:4185 npm run test:integration -w @rideguard/teacher-web ;;
+  [ "${SKIP_LIVE:-0}" = 1 ] || { api $d-live $d; r I-teacher-web-integration-$d.txt env NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:4185 npm run test:integration -w @rideguard/teacher-web; } ;;
 p2045) d=$2
   export E2E_P2045_API=http://127.0.0.1:4185 E2E_P2045_FIXTURE=http://127.0.0.1:4186 E2E_P2045_RCC_ADMIN=http://127.0.0.1:5187 E2E_P2045_RCC_PROPOSER=http://127.0.0.1:5188 E2E_P2045_RCC_REVIEWER=http://127.0.0.1:5189 E2E_P2045_RCC_OAKRCC=http://127.0.0.1:5190 E2E_P2057_RESULTS=$L/browser-owner-picker-$d.jsonl E2E_P2057_TEACHER_RESULTS=$L/browser-teacher-hold-$d.jsonl
   [ $d = pg ] && { eval "$(tests/acceptance/p2-085/throwaway-pg.sh env)"; export RG_QA_PG_GUARD_LOG=$L/pg-guard-p2045.jsonl; }
