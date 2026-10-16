@@ -38,7 +38,7 @@ import {
 } from '../auth/roles.js';
 import { ApiError, errorBody } from '../util/errors.js';
 import { claimsRateLimiter } from '../util/claimsRateLimit.js';
-import { beginIdempotent, completeIdempotent } from '../services/idempotency.js';
+import { beginIdempotent, completeIdempotent, completeIdempotentOrReplay } from '../services/idempotency.js';
 import * as sessions from '../services/sessionService.js';
 import * as visits from '../services/visitService.js';
 import * as dismissals from '../services/dismissalService.js';
@@ -1401,7 +1401,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       req.body,
       key,
     );
-    await completeIdempotent(db, {
+    const done = await completeIdempotentOrReplay(db, {
       actorId: actor.actorId,
       route,
       target,
@@ -1410,7 +1410,8 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       status: 200,
       body,
     });
-    return body;
+    // P2-088 NF-8: concurrent same-key loser → stored-body replay or 409, never a 500.
+    return reply.status(done.status).send(done.body);
   });
 
   app.post<{
@@ -1439,7 +1440,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       req.body,
       key,
     );
-    await completeIdempotent(db, {
+    const done = await completeIdempotentOrReplay(db, {
       actorId: actor.actorId,
       route,
       target,
@@ -1448,7 +1449,8 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       status: 200,
       body,
     });
-    return body;
+    // P2-088 NF-8: concurrent same-key loser → stored-body replay or 409, never a 500.
+    return reply.status(done.status).send(done.body);
   });
 
 
@@ -1483,8 +1485,9 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       req.body,
       key,
     );
-    await completeIdempotent(db, { actorId: actor.actorId, route, target, key, requestBody: req.body, status: 200, body });
-    return body;
+    const done = await completeIdempotentOrReplay(db, { actorId: actor.actorId, route, target, key, requestBody: req.body, status: 200, body });
+    // P2-088 NF-8: concurrent same-key loser → stored-body replay or 409, never a 500.
+    return reply.status(done.status).send(done.body);
   });
 
   app.post<{
@@ -1506,8 +1509,9 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       return reply.status(replay.status).send(b);
     }
     const body = await authzProtocol.commitReservation(db, actor, req.params.reservationId, req.body, key);
-    await completeIdempotent(db, { actorId: actor.actorId, route, target, key, requestBody: req.body, status: 200, body });
-    return body;
+    const done = await completeIdempotentOrReplay(db, { actorId: actor.actorId, route, target, key, requestBody: req.body, status: 200, body });
+    // P2-088 NF-8: concurrent same-key loser → stored-body replay or 409, never a 500.
+    return reply.status(done.status).send(done.body);
   });
 
   // ----- P2-017 / SEC-005: synthetic CSV roster/guardian import -----

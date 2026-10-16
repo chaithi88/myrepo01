@@ -506,26 +506,31 @@ export async function reserveRelease(
   },
   idempotencyKey: string,
 ) {
-  const existing = await db.get<ReservationRow>(
-    `SELECT * FROM release_reservation WHERE school_id = ? AND idempotency_key = ?`,
-    [actor.schoolId, idempotencyKey],
-  );
-  if (existing) {
-    return {
-      reservationId: String(existing.id),
-      delegationId: String(existing.delegation_id),
-      studentId: String(existing.student_id),
-      visitId: existing.visit_id ? String(existing.visit_id) : null,
-      sessionId: String(existing.session_id),
-      authorizationRevision: Number(existing.authorization_revision),
-      edgeEpoch: Number(existing.edge_epoch),
-      expiresAt: String(existing.expires_at),
-      releaseCommitId: existing.release_commit_id
-        ? String(existing.release_commit_id)
-        : null,
-      replay: true,
-    };
-  }
+  // P2-088 round 4 (NF-5 on the delegation route): stored key scoped to (actor, student, visit), same
+  // as the party-neutral route; lookup also matches delegation, student and visit.
+  const scopedKey = `p2088d:${actor.actorId}:${String(body.studentId)}:${String(body.visitId ?? '')}:${idempotencyKey}`;
+  const findExisting = () =>
+    db.get<ReservationRow>(
+      `SELECT * FROM release_reservation
+       WHERE school_id = ? AND idempotency_key = ? AND delegation_id = ? AND student_id = ?`,
+      [actor.schoolId, scopedKey, delegationId, String(body.studentId)],
+    );
+  const replayOf = (existing: ReservationRow) => ({
+    reservationId: String(existing.id),
+    delegationId: String(existing.delegation_id),
+    studentId: String(existing.student_id),
+    visitId: existing.visit_id ? String(existing.visit_id) : null,
+    sessionId: String(existing.session_id),
+    authorizationRevision: Number(existing.authorization_revision),
+    edgeEpoch: Number(existing.edge_epoch),
+    expiresAt: String(existing.expires_at),
+    releaseCommitId: existing.release_commit_id
+      ? String(existing.release_commit_id)
+      : null,
+    replay: true,
+  });
+  const existing = await findExisting();
+  if (existing) return replayOf(existing);
 
   // P2-059a: visitId required (null or missing → 422 VISIT_REQUIRED).
   if (body.visitId == null || body.visitId === '') {
@@ -569,6 +574,7 @@ export async function reserveRelease(
   const reservationId = randomUUID();
 
   // P2-059a/c: re-check visit binding inside the write transaction; rejection writes nothing.
+  try {
   await db.transaction(async () => {
     const party = await assertEnhancedVisitBinding(db, actor, {
       visitId,
@@ -594,11 +600,19 @@ export async function reserveRelease(
         party.visitPartyId,
         Number(body.authorizationRevision),
         Number(body.edgeEpoch),
-        idempotencyKey,
+        scopedKey,
         expiresAt,
       ],
     );
   });
+  } catch (err) {
+    // P2-088 NF-8: concurrent same-actor/same-key reserve — the loser replays the winner's row.
+    if (isUniqueViolation(err)) {
+      const won = await findExisting();
+      if (won) return replayOf(won);
+    }
+    throw err;
+  }
 
   return {
     reservationId,
@@ -973,6 +987,7 @@ export async function reserveVisitRelease(
   const expiresAt = new Date(Date.now() + ttl).toISOString();
   const reservationId = randomUUID();
 
+  try {
   await db.transaction(async () => {
     const { party, revision } = await check();
     await db.run(
@@ -1004,6 +1019,17 @@ export async function reserveVisitRelease(
       visitId,
     }, 1);
   });
+  } catch (err) {
+    // P2-088 NF-8: concurrent same-actor/same-key reserve — the loser replays the winner's row.
+    if (isUniqueViolation(err)) {
+      const won = await db.get<PartyReservationRow>(
+        `SELECT * FROM release_reservation WHERE school_id = ? AND idempotency_key = ? AND student_id = ? AND visit_id = ?`,
+        [actor.schoolId, scopedKey, studentId, visitId],
+      );
+      if (won) return visitReserveResponse(won, true);
+    }
+    throw err;
+  }
 
   const row = await db.get<PartyReservationRow>(`SELECT * FROM release_reservation WHERE id = ?`, [reservationId]);
   return visitReserveResponse(row!, false);

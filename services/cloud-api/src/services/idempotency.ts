@@ -78,3 +78,30 @@ export async function completeIdempotent(
     ],
   );
 }
+
+/**
+ * P2-088 NF-8: like completeIdempotent, but a concurrent request that already stored a record for the
+ * same (actor, route, target, key) never becomes a 500. Same request hash → the stored body is returned
+ * with replay:true (existing replay convention, beginIdempotent above); different hash → 409
+ * IDEMPOTENCY_KEY_REUSE. Returns { status, body } to send.
+ */
+export async function completeIdempotentOrReplay(
+  db: DbClient,
+  opts: { actorId: string; route: string; target: string; key: string; requestBody: unknown; status: number; body: unknown },
+): Promise<{ status: number; body: unknown }> {
+  const requestHash = sha256(JSON.stringify(opts.requestBody ?? null));
+  const res = await db.run(
+    `INSERT INTO idempotency_record
+      (actor_id, route, target, key, request_hash, response_status, response_body)
+     VALUES (?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (actor_id, route, target, key) DO NOTHING`,
+    [opts.actorId, opts.route, opts.target, opts.key, requestHash, opts.status, JSON.stringify(opts.body)],
+  );
+  if (Number(res.changes) === 1) return { status: opts.status, body: opts.body };
+  const stored = await beginIdempotent(db, opts); // throws IDEMPOTENCY_KEY_REUSE on a different body
+  if (!stored) return { status: opts.status, body: opts.body };
+  const b = stored.body && typeof stored.body === 'object' && !Array.isArray(stored.body) && stored.status === 200
+    ? { ...(stored.body as Record<string, unknown>), replay: true }
+    : stored.body;
+  return { status: stored.status, body: b };
+}
