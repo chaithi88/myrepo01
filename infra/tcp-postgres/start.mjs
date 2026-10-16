@@ -24,7 +24,13 @@ import {
   connectionConfig,
   bins,
 } from './paths.mjs';
-import { initCluster, startCluster, statusCluster, stopCluster } from './pgctl.mjs';
+import {
+  initCluster,
+  repairStoppedCluster,
+  startCluster,
+  statusCluster,
+  stopCluster,
+} from './pgctl.mjs';
 
 async function portFree(port, host) {
   return new Promise((resolve) => {
@@ -106,6 +112,11 @@ if (already.running) {
     );
     process.exit(1);
   }
+  // P2-071: after a box snapshot restore, empty cluster dirs are dropped, the
+  // data-dir mode may be loosened and postmaster.pid is stale. Repair (no data
+  // touched) before pg_ctl start; refuses on real damage (missing pg_wal etc).
+  const repair = repairStoppedCluster();
+  for (const a of repair.actions) console.log(`[start] snapshot-restore repair: ${a}`);
   await initCluster({ force: false });
   await startCluster();
 }
