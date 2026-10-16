@@ -6,10 +6,10 @@
  *    requires valid driver verification and valid per-student authorization ... Standard ... still enforces ... association rules."
  *  - 05:17 "At handoff, revalidate the grant and student eligibility. Serialize authorization consumption through the protocol"
  *    (reserve-release -> commit-consumption).
- *  - Security R-1: Enhanced handoff must not succeed without committed consumption. Refusal code: TBD (no P2-086 contract on
- *    main 3700cda) -> assert 4xx + no state change; code recorded in output.
- *  - Security R-2: dismissal on a visit that does not carry the student / other session / other visit -> NOT_ASSOCIATED
- *    (domain guard named in spec 03 association rule and the finding). HTTP status assumed 409 (Conflict family) — TBD in contract.
+ *  - Security R-1: Enhanced handoff must not succeed without committed consumption -> 403 AUTHORIZATION_INVALID
+ *    (contract P2-086a, openapi authorizeHandoff; final tip 0b689d5) + no state change.
+ *  - Security R-2: visit not carrying the student / other session / bound to other visit -> 409 NOT_ASSOCIATED
+ *    (contract P2-086a) + no state change.
  * Driver: P2085_DRIVER=sqljs (default) | pglite | pg (tcp-pg-harness; throwaway only). Unknown -> throw. No fallback.
  */
 import { describe, it, afterEach } from 'node:test';
@@ -96,14 +96,14 @@ describe(`P2-085 G-R1 Enhanced handoff requires committed consumption (${DRIVER}
     const c = await open();
     const before = await snapshot(c.db, IDS.dismissalJordanEnhanced);
     const res = await handoff(c, IDS.dismissalJordanEnhanced, { visitId: IDS.visitOakEnhanced, verificationId: IDS.verificationJordanEnhanced });
-    refused(res, 'R-1');
+    assert.equal(res.statusCode, 403, res.body); assert.equal(res.json().code, 'AUTHORIZATION_INVALID');
     assert.equal(await snapshot(c.db, IDS.dismissalJordanEnhanced), before, 'R-1: no state change');
   });
   it('R1-b same, naming the active (unconsumed) delegation without reserve/commit -> 4xx, delegation not consumed', async () => {
     const c = await open();
     const before = await snapshot(c.db, IDS.dismissalJordanEnhanced);
     const res = await handoff(c, IDS.dismissalJordanEnhanced, { visitId: IDS.visitOakEnhanced, verificationId: IDS.verificationJordanEnhanced, delegationId: IDS.delegationJordanActive });
-    refused(res, 'R-1 with delegation');
+    assert.equal(res.statusCode, 403, res.body); assert.equal(res.json().code, 'AUTHORIZATION_INVALID');
     assert.equal(await snapshot(c.db, IDS.dismissalJordanEnhanced), before, 'R-1: no state change');
   });
 });
@@ -112,7 +112,7 @@ describe(`P2-085 G-R2 handoff on a visit not associated with the dismissal -> NO
   const expectNotAssociated = async (c: Ctx, d: string, body: Record<string, unknown>, label: string) => {
     const before = await snapshot(c.db, d);
     const res = await handoff(c, d, body);
-    refused(res, label);
+    assert.equal(res.statusCode, 409, `${label}: ${res.body}`);
     assert.equal(res.json().code, 'NOT_ASSOCIATED', `${label}: code`);
     assert.equal(await snapshot(c.db, d), before, `${label}: no state change`);
   };

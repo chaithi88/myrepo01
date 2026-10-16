@@ -1,0 +1,116 @@
+# Page snapshot
+
+```yaml
+- generic [active] [ref=e1]:
+  - button "Open Next.js Dev Tools" [ref=e7] [cursor=pointer]:
+    - img [ref=e8] [cursor=pointer]
+  - alert [ref=e11]
+  - main [ref=e12]:
+    - generic [ref=e13]:
+      - generic [ref=e14]:
+        - img "RideGuard Kit" [ref=e15]
+        - generic [ref=e16]:
+          - generic [ref=e17]: TeacherView
+          - generic [ref=e18]:
+            - generic [ref=e19]: Synthetic
+            - text: Oak Enhanced Verifier · Oakridge Elementary (synthetic)
+          - generic [ref=e20]: Session 2026-10-16T05:00:00.000Z · active
+      - generic [ref=e21]:
+        - status "Enhanced Security Mode" [ref=e22]:
+          - generic [ref=e23]: ◆
+          - text: Enhanced Security Mode
+        - generic [ref=e24]: "Workspace: Pickup staff"
+        - link "Home" [ref=e25] [cursor=pointer]:
+          - /url: /
+        - button "Sign out" [ref=e26] [cursor=pointer]
+    - status [ref=e27]:
+      - text: Connected to cloud-api
+      - generic [ref=e28]: · last sync 9:42:17 AM
+    - status [ref=e29]:
+      - strong [ref=e30]: Live data may be out of date
+      - generic [ref=e31]:
+        - text: Snapshot age exceeded server guidance, or the live stream disconnected / missed a heartbeat. This is
+        - emphasis [ref=e32]: not
+        - text: "a VERSION_CONFLICT — refresh before high-impact actions. Transport: sse."
+      - generic [ref=e33]: "Snapshot generatedAt: 9:42:17 AM"
+      - button "Refresh board" [ref=e34] [cursor=pointer]
+    - generic [ref=e35]:
+      - generic [ref=e36]: Session
+      - combobox "Session" [ref=e37]:
+        - option "Select…"
+        - option "2026-10-16T05:00:00.000Z · ENHANCED_SECURITY · active" [selected]
+      - button "Refresh" [ref=e38] [cursor=pointer]
+    - region "Enhanced verifier panel" [ref=e39]:
+      - heading "Enhanced verifier" [level=2] [ref=e40]
+      - paragraph [ref=e41]: Session mode Enhanced (server-pinned). Validate QR ≠ consume. Reserve → commit-consumption is the consume path. Physical handoff remains a separate confirm. Vehicle match ≠ driver identity. No optimistic success — chips update only after server results. Simulated / synthetic only.
+      - list "Enhanced verification chips" [ref=e42]:
+        - listitem [ref=e43]: QR validated
+        - listitem [ref=e44]: Driver verified
+        - listitem [ref=e45]: Release commit pending
+        - listitem [ref=e46]: Physical completed
+      - generic [ref=e47]:
+        - strong [ref=e48]: "Camera path:"
+        - text: not available in this headless/simulated environment. Operator-assisted opaque token entry below calls the
+        - emphasis [ref=e49]: same
+        - code [ref=e50]: POST /v1/qr-presentations/validate
+        - text: endpoint (not a weaker bypass).
+      - generic [ref=e51]:
+        - generic [ref=e52]:
+          - text: Opaque QR token (operator-assisted)
+          - textbox "Opaque QR token (operator-assisted)" [ref=e53]: synth-qr-opaque-jordan-2026-09-17
+        - paragraph [ref=e54]: "Visit: bbbb2222-2222-4222-8222-222222222211"
+        - generic [ref=e55]:
+          - button "Validate QR (does not consume)" [ref=e56] [cursor=pointer]
+          - button "Record driver verification" [disabled] [ref=e57]
+          - generic [ref=e58]: Reserve/commit require pickup_staff (enhanced_verifier may validate only).
+          - button "Continue to physical handoff confirm…" [disabled] [ref=e59]
+      - region "Confirm guardian present" [ref=e60]:
+        - heading "Confirm guardian present" [level=3] [ref=e61]
+        - paragraph [ref=e62]:
+          - text: Checkpoint confirmation only (Option A). Guardians load from
+          - code [ref=e63]: GET /v1/visits/…/guardians
+          - text: (names only). Confirm only when
+          - code [ref=e64]: confirmable
+          - text: . Does
+          - strong [ref=e65]: not
+          - text: grant pickup authority, confirm handoff, clear holds, authorize exit, or mark collected. Enhanced mode only.
+        - paragraph [ref=e66]:
+          - text: "Student:"
+          - strong [ref=e67]: Jordan Quinn (synthetic)
+        - paragraph [ref=e68]:
+          - text: "Party recorded:"
+          - code [ref=e69]: delegate
+        - list [ref=e70]:
+          - listitem [ref=e71]:
+            - strong [ref=e73]: Avery Quinn (demo)
+            - paragraph [ref=e74]: Not confirmable — a different party is already recorded on this visit
+          - listitem [ref=e75]:
+            - strong [ref=e77]: Casey Quinn (demo)
+            - generic [ref=e78]: See office
+    - heading "Pickup staff — ready students" [level=2] [ref=e79]
+    - paragraph [ref=e80]: "Physical handoff confirmation with short confirm step. No bulk mark-collected. No bay UI. Retain keeps leftovers supervised — never collected. Active visits: 1"
+    - generic [ref=e81]: No students ready for handoff
+    - heading "Retained / supervised (not collected)" [level=3] [ref=e82]
+    - list [ref=e83]:
+      - listitem [ref=e84]: None
+    - status [ref=e85]:
+      - strong [ref=e86]: Shared Enhanced outcome — Jordan (same session as Parent / RCC)
+      - list [ref=e87]:
+        - listitem [ref=e88]: "sessionId: bbbb2222-2222-4222-8222-222222222201"
+        - listitem [ref=e89]: "studentId: 44444444-4444-4444-8444-444444444404 (Jordan Quinn (synthetic))"
+        - listitem [ref=e90]: "consume (validate→reserve→commit): pending"
+        - listitem [ref=e91]: "domain state: handed_over · Physical handoff confirmed"
+        - listitem [ref=e92]: "Parent/RCC broad label: Completed (Physical handoff confirmed)"
+        - listitem [ref=e93]: handed_over · Physical handoff confirmed · Completed · consume pending · dismissal.releaseCommitId=f2a005dc… (consume ≠ physical)
+      - generic [ref=e94]:
+        - text: "Match point for Parent/RCC: Jordan ·"
+        - code [ref=e95]: handed_over
+        - text: · Physical handoff confirmed · broad
+        - strong [ref=e96]: Completed
+        - text: . Consume releaseCommitId stays distinct from dismissal releaseCommitId.
+    - heading "Physical handoff completed" [level=3] [ref=e97]
+    - list [ref=e98]:
+      - listitem [ref=e99]:
+        - generic [ref=e100]: Jordan Quinn (synthetic)
+        - text: · handed_over
+```

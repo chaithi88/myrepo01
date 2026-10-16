@@ -102,7 +102,8 @@ test('T1 classroom staff "Mark held" with a reason: outcome recorded; no fake su
   const before = await backendRow();
   await shot(page, 'T1-1-classroom-before-hold');
   const btn = card.getByRole('button', { name: 'Mark held' });
-  const enabled = await btn.isEnabled();
+  // P2-085 drift: since P2-060 the control is not rendered for roles outside DISMISSAL_HOLD_RETAIN_ROLES (test-only fix).
+  const enabled = (await btn.count()) > 0 && (await btn.isEnabled());
   if (!enabled) {
     rec({ check: 'T1 Mark held available to classroom_staff', actual: 'button disabled', backendState: before.state });
     test.skip(true, 'Mark held is disabled for classroom_staff on this row');

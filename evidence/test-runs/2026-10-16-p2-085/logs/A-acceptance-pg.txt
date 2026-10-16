@@ -1,0 +1,489 @@
+[P2-049 TCP-PG GUARD OK] {"task":"P2-085","file":"/workspace/rideguard-wt-qa-p2085/tests/acceptance/hold-retain-snapshot.test.ts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55480,"urlHost":"127.0.0.1","urlPort":55480,"url":"postgresql://rg_qa_p2085:***@127.0.0.1:55480/rg_qa_p2085_ee92590458d24dd6","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55480,"current_database":"rg_qa_p2085_ee92590458d24dd6","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql"],"at":"2026-10-16T14:40:27.622Z"}
+▶ W1-016 hold / retain / list / snapshot (SIMULATED HTTP)
+  ✔ GET /v1/batches?sessionId= lists school-scoped batches; cross-school 404 (80.965772ms)
+  ✔ POST dismissal hold → held; Idempotency-Key replay; VERSION_CONFLICT on stale (81.687127ms)
+  ✖ POST dismissal retain → dismissed_other_method; foreign staff CROSS_SCHOOL_DENIED (64.937059ms)
+    AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+    
+    422 !== 403
+    
+        at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2085/tests/acceptance/hold-retain-snapshot.test.ts:120:12)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: true,
+      code: 'ERR_ASSERTION',
+      actual: 422,
+      expected: 403,
+      operator: 'strictEqual'
+    }
+
+  ✔ POST batch hold → held; cross-school BATCH_NOT_FOUND (41.783901ms)
+  ✔ GET session snapshot + If-None-Match 304; cross-school 404 (42.691996ms)
+✖ W1-016 hold / retain / list / snapshot (SIMULATED HTTP) (737.618069ms)
+[P2-049 TCP-PG GUARD OK] {"task":"P2-085","file":"/workspace/rideguard-wt-qa-p2085/tests/acceptance/p2-045/closure-matrix.test.ts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55480,"urlHost":"127.0.0.1","urlPort":55480,"url":"postgresql://rg_qa_p2085:***@127.0.0.1:55480/rg_qa_p2085_1ca52bc113bf4f5a","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55480,"current_database":"rg_qa_p2085_1ca52bc113bf4f5a","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql"],"at":"2026-10-16T14:40:27.655Z"}
+▶ 0 identities
+  ✔ QA identities hold the intended roles; userOakRcc unchanged (rcc_operator+pickup_staff) (57.302401ms)
+✔ 0 identities (505.44893ms)
+▶ 1 A2 server enforcement
+  ✔ 1a DISPOSITION_INCOMPLETE then HELD_STAFF_REQUIRED (RG016:31-32) (91.053715ms)
+  ✔ 1b RECONCILIATION_INCOMPLETE with a queued visit; any client recon id cannot bypass (RG016:33) (63.028086ms)
+  ✔ 1c unresolved case: no ack, and no owner even with ack -> ACKNOWLEDGEMENT_INCOMPLETE (RG016:34) (48.79532ms)
+  ✔ 1d valid close by school_admin; acknowledgement does not clear hold, resolve, or mark collected (RG016:36, 40) (52.924509ms)
+  ✔ 1e reopen is audited, no replay, no handoff change, report unchanged (RG016:40, 48) (45.446431ms)
+  ✔ 1f re-close creates a NEW report; the first report is byte-identical (RG016:48) (13.681631ms)
+  ✔ 2/3 close & reopen: rcc_operator, userOakRcc, exception_operator, pickup_staff, guardian denied; VERSION_REQUIRED; STALE_VERSION (83.813681ms)
+✔ 1 A2 server enforcement (399.534118ms)
+▶ 2/3/4 B1 proposals and approvals
+  ✔ 2 propose: only exception_operator (RG016:66); others ROLE_DENIED (61.9116ms)
+  ✔ 2 approve: proposer/creator/owner SELF_APPROVAL_FORBIDDEN; non-review roles ROLE_DENIED (RG016:70) (50.265886ms)
+  ✔ 3 approve: VERSION_REQUIRED and STALE_VERSION; 4 client-sent proposal fields rejected (23.597533ms)
+  ✔ 2 approve by a different eligible exception_operator succeeds; does not authorize resolution (36.296443ms)
+  ✔ 2 a different eligible school_admin may also approve (28.569233ms)
+  ✔ 4 B1: a new proposal invalidates approvals; approving the old proposal is PROPOSAL_SUPERSEDED (RG016:66, 135) (45.092851ms)
+  ✔ B1 applicability: non-B1 type is SECONDARY_REVIEW_NOT_APPLICABLE (RG016:56) (9.765836ms)
+✔ 2/3/4 B1 proposals and approvals (285.887524ms)
+▶ 5 C3 per-type enforcement
+  ✔ 5 blocked unreadable_plate: allowedResolutions [] ; correct_misread_plate -> EVIDENCE_REQUIRED; case stays open (14.288413ms)
+  ✔ 5 blocked duplicate_active_visit: allowedResolutions [] ; reconcile_duplicate_visit -> RESOLUTION_ACTION_BLOCKED; case stays open (13.031098ms)
+  ✔ 5 blocked missing_student: allowedResolutions [] ; retain_missing_student -> RESOLUTION_ACTION_BLOCKED; case stays open (14.622365ms)
+  ✔ 5 blocked invalid_qr: allowedResolutions [] ; reject_invalid_delegation -> RESOLUTION_ACTION_BLOCKED; case stays open (16.003697ms)
+  ✔ 5 blocked late_parent: allowedResolutions [] ; reschedule_pickup_method -> RESOLUTION_ACTION_BLOCKED; case stays open (72.827153ms)
+  ✔ 5 unsupported unknown_tag: allowedResolutions []; every non-evidence resolution -> RESOLUTION_NOT_ALLOWED (37.216217ms)
+  ✔ 5 unsupported changed_driver: allowedResolutions []; every non-evidence resolution -> RESOLUTION_NOT_ALLOWED (27.167056ms)
+  ✔ 5 unsupported custody_restriction: allowedResolutions []; every non-evidence resolution -> RESOLUTION_NOT_ALLOWED (32.719196ms)
+  ✔ 5 unsupported stalled_vehicle: allowedResolutions []; every non-evidence resolution -> RESOLUTION_NOT_ALLOWED (26.997325ms)
+  ✔ 5 unsupported overtaking: allowedResolutions []; every non-evidence resolution -> RESOLUTION_NOT_ALLOWED (32.391537ms)
+  ✔ 5 unsupported staff_disagreement: allowedResolutions []; every non-evidence resolution -> RESOLUTION_NOT_ALLOWED (27.005313ms)
+  ✔ 5 mismatched_tag_plate: disassociation executes, case stays open with visitDisassociation; VISIT_DISASSOCIATED blocks batching; separate resolve executes (51.652762ms)
+  ✔ 5 resolve: forbidden resolution value -> RESOLUTION_FORBIDDEN; missing reason -> REASON_REQUIRED; missing version -> 422 VALIDATION (RG016:124-128, 50) (12.596392ms)
+✔ 5 C3 per-type enforcement (392.502568ms)
+▶ 6 D1 evidence and E1 custody text
+  ✔ D1 non-empty evidence refs -> EVIDENCE_REGISTRY_UNAVAILABLE on create, resolve, proposal, approval (RG016:149) (25.172335ms)
+  ✔ D1 evidence-required: correct_misread_plate with omitted or empty refs -> EVIDENCE_REQUIRED (RG016:150) (10.441642ms)
+  ✔ E1 custody text rejected (422) on create, resolve, close, reopen, proposal, approval (RG016:157) (90.54014ms)
+✔ 6 D1 evidence and E1 custody text (140.240402ms)
+[P2-049 TCP-PG GUARD OK] {"task":"P2-085","file":"/workspace/rideguard-wt-qa-p2085/tests/acceptance/p2-045/disassociation-bypass.test.ts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55480,"urlHost":"127.0.0.1","urlPort":55480,"url":"postgresql://rg_qa_p2085:***@127.0.0.1:55480/rg_qa_p2085_99450096c80544b6","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55480,"current_database":"rg_qa_p2085_99450096c80544b6","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql"],"at":"2026-10-16T14:40:27.584Z"}
+▶ P2-045 Security bypass: rejected 409 resolve must not re-link a disassociated visit
+  ✔ (1) mismatched_tag_plate visit is disassociated; case stays open with visitDisassociation (77.345807ms)
+  ✔ (1b control) before any 409, POST /batches with the disassociated visit is VISIT_DISASSOCIATED (15.561526ms)
+  ✔ (2) visit resolve (re-associate) and exception resolve are rejected with 409 and change nothing (21.580387ms)
+  ✔ (3a) POST /batches with the disassociated visit is still VISIT_DISASSOCIATED (10.047977ms)
+  ✔ (3b) POST /batches/{id}/stage is still VISIT_DISASSOCIATED (11.49989ms)
+  ✔ (3c) POST /batches/{id}/authorize-exit is still VISIT_DISASSOCIATED (11.256641ms)
+  ✔ (4) no signal command was emitted for the session (1.639942ms)
+✔ P2-045 Security bypass: rejected 409 resolve must not re-link a disassociated visit (659.372041ms)
+[P2-049 TCP-PG GUARD OK] {"task":"P2-085","file":"/workspace/rideguard-wt-qa-p2085/tests/acceptance/p2-045/pg-path-cases.test.ts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55480,"urlHost":"127.0.0.1","urlPort":55480,"url":"postgresql://rg_qa_p2085:***@127.0.0.1:55480/rg_qa_p2085_d83a39396f824577","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55480,"current_database":"rg_qa_p2085_d83a39396f824577","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql"],"at":"2026-10-16T14:40:27.621Z"}
+▶ P2-045 Postgres-path cases (hold with named staff; close with named held staff)
+  ✔ hold with responsibleStaffId (valid named staff) succeeds, echoes it, and persists (109.911073ms)
+  ✔ close with a named held student succeeds (valid close), report records the held disposition, staff persists (40.630498ms)
+  ✔ control: close with an unnamed held student is 409 HELD_STAFF_REQUIRED (not 5xx) (57.457069ms)
+✔ P2-045 Postgres-path cases (hold with named staff; close with named held staff) (656.954154ms)
+[P2-049 TCP-PG GUARD OK] {"task":"P2-085","file":"/workspace/rideguard-wt-qa-p2085/tests/acceptance/p2-054/p2048b-api.test.ts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55480,"urlHost":"127.0.0.1","urlPort":55480,"url":"postgresql://rg_qa_p2085:***@127.0.0.1:55480/rg_qa_p2085_c96aba42ac2745a4","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55480,"current_database":"rg_qa_p2085_c96aba42ac2745a4","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql"],"at":"2026-10-16T14:40:27.719Z"}
+▶ 0 identities
+  ✔ QA identities resolve with intended roles; userOakRcc unchanged (rcc_operator+pickup_staff) (70.045373ms)
+✔ 0 identities (462.894718ms)
+▶ A VISIT_DISASSOCIATED at handoff / reserve-release / commit-consumption (RG016 P2-048a §1)
+  ✔ A1 handoff: disassociated visit -> 409 VISIT_DISASSOCIATED; everything unchanged; retry same key still 409 (117.644895ms)
+  ✔ A1-control handoff on a re-resolved (never disassociated) visit with the same fixture -> 200 release_authorized (49.369816ms)
+  ✖ A2 reserve-release on a disassociated visit -> 409; no reservation; grant/audit/outbox unchanged (65.460291ms)
+    AssertionError [ERR_ASSERTION]: reserve-release on disassociated visit: {"code":"DELEGATION_DATE_MISMATCH","message":"Delegation school_date 2026-10-16 does not match session school_date 2027-05-03","requestId":"req_mvb2regb_y9gef0"}
+    + actual - expected
+    
+    + 'DELEGATION_DATE_MISMATCH'
+    - 'VISIT_DISASSOCIATED'
+        at expectCode (/workspace/rideguard-wt-qa-p2085/tests/acceptance/p2-054/p2048b-api.test.ts:96:20)
+        at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2085/tests/acceptance/p2-054/p2048b-api.test.ts:311:5)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: 'DELEGATION_DATE_MISMATCH',
+      expected: 'VISIT_DISASSOCIATED',
+      operator: 'strictEqual'
+    }
+
+  ✖ A3 reserve -> disassociate -> commit-consumption -> 409; reservation, grant, version, audit, outbox unchanged (35.65605ms)
+    AssertionError [ERR_ASSERTION]: reserve on clean visit (before disassociation): {"code":"DELEGATION_DATE_MISMATCH","message":"Delegation school_date 2026-10-16 does not match session school_date 2027-05-04","requestId":"req_mvb2rehn_qtq1k7"}
+    
+    409 !== 200
+    
+        at expectCode (/workspace/rideguard-wt-qa-p2085/tests/acceptance/p2-054/p2048b-api.test.ts:95:10)
+        at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2085/tests/acceptance/p2-054/p2048b-api.test.ts:327:5)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: 409,
+      expected: 200,
+      operator: 'strictEqual'
+    }
+
+  ✖ A3-control reserve -> commit on a clean visit -> 200 consumed (proves the 409s are the disassociation rule) (53.620271ms)
+    AssertionError [ERR_ASSERTION]: reserve clean: {"code":"DELEGATION_DATE_MISMATCH","message":"Delegation school_date 2026-10-16 does not match session school_date 2027-05-05","requestId":"req_mvb2rej6_xxwe5r"}
+    
+    409 !== 200
+    
+        at expectCode (/workspace/rideguard-wt-qa-p2085/tests/acceptance/p2-054/p2048b-api.test.ts:95:10)
+        at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2085/tests/acceptance/p2-054/p2048b-api.test.ts:368:5)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: 409,
+      expected: 200,
+      operator: 'strictEqual'
+    }
+
+  ✔ A4 observation: reserve with visitId null for a student whose visit is disassociated (contract keys on the visit) (48.105818ms)
+  ✔ A5 no re-link: every disassociated visit keeps vehicle/family null; a rejected re-associate resolve changes nothing (20.979455ms)
+  ✔ A6 no signal command for any session used by the rejection cases (6.946823ms)
+✖ A VISIT_DISASSOCIATED at handoff / reserve-release / commit-consumption (RG016 P2-048a §1) (398.582577ms)
+▶ B POST /exceptions/{id}/owner (RG016 P2-048a §2; OpenAPI assignExceptionOwner)
+  ✔ B1 roles: rcc_operator, pickup_staff, guardian, userOakRcc (rcc+pickup), Pine-only operator via Oak header -> 403 ROLE_DENIED; no write (31.849201ms)
+  ✔ B2 cross-school / unknown case -> 404 NOT_FOUND (18.267186ms)
+  ✔ B3 ineligible owner -> 422 OWNER_NOT_ELIGIBLE (guardian, deactivated, other-school, no membership, unknown user) (33.592057ms)
+  ✔ B4 version: omitted/null -> 409 VERSION_REQUIRED; mismatch -> 409 STALE_VERSION; non-integer/0 -> 422 VALIDATION (20.203435ms)
+  ✔ B5 reason: missing / empty / blank / non-string -> 422 REASON_REQUIRED; malformed fields -> 422 VALIDATION; bay -> 400; no key -> 400 (51.177548ms)
+  ✔ B6 school_admin assigns first owner: 200; response/audit/event per contract; version bumped; status unchanged (47.694314ms)
+  ✔ B7 idempotency: same key + same body -> same response, no second audit/event/version; same key + different body -> 409 IDEMPOTENCY_CONFLICT (15.474399ms)
+  ✔ B8 exception_operator reassigns A -> B: 200; previous=A; audit before=A after=B; event actorRole exception_operator (17.997908ms)
+  ✖ B9 eligible staff owners beyond exception_operator (pickup_staff) accepted; observations for open questions (4.887811ms)
+    AssertionError [ERR_ASSERTION]: owner = pickup_staff (active staff membership): {"code":"OWNER_NOT_ELIGIBLE","message":"ownerUserId must hold school_admin or exception_operator through an active membership at this school","requestId":"req_mvb2resq_d9uzi8"}
+    
+    422 !== 200
+    
+        at expectCode (/workspace/rideguard-wt-qa-p2085/tests/acceptance/p2-054/p2048b-api.test.ts:95:10)
+        at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2085/tests/acceptance/p2-054/p2048b-api.test.ts:627:5)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: 422,
+      expected: 200,
+      operator: 'strictEqual'
+    }
+
+✖ B POST /exceptions/{id}/owner (RG016 P2-048a §2; OpenAPI assignExceptionOwner) (267.601067ms)
+▶ B-close ownerless case: assign owner, then A2 close succeeds (RG016 A2 "named owner" + P2-048a)
+  ✔ unowned open case blocks close (ACKNOWLEDGEMENT_INCOMPLETE); after assignment close -> 200; case stays open and owned (114.558563ms)
+✔ B-close ownerless case: assign owner, then A2 close succeeds (RG016 A2 "named owner" + P2-048a) (114.713317ms)
+▶ C ownership grants no self-approval (RG016 B1 separation + P2-048a §2)
+  ✔ C1 current owner (assigned via the new route) approving -> 403 SELF_APPROVAL_FORBIDDEN; no approval row (11.466018ms)
+  ✔ C2 owner + proposer: reassign owner to the proposer -> proposer approving -> 403 SELF_APPROVAL_FORBIDDEN (21.058393ms)
+  ✔ C3 owner who proposes a new proposal then approves it -> 403 SELF_APPROVAL_FORBIDDEN (42.255027ms)
+  ✔ C4 approver later becomes owner -> reviewerStillEligible false (approval stops counting) (31.46936ms)
+  ✖ C5 pickup_staff owner gains no review/propose role -> 403 on approve and propose (5.443428ms)
+    AssertionError [ERR_ASSERTION]: assign owner 5410: {"code":"OWNER_NOT_ELIGIBLE","message":"ownerUserId must hold school_admin or exception_operator through an active membership at this school","requestId":"req_mvb2rezz_8lrzur"}
+    
+    422 !== 200
+    
+        at expectCode (/workspace/rideguard-wt-qa-p2085/tests/acceptance/p2-054/p2048b-api.test.ts:95:10)
+        at assign (/workspace/rideguard-wt-qa-p2085/tests/acceptance/p2-054/p2048b-api.test.ts:667:5)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2085/tests/acceptance/p2-054/p2048b-api.test.ts:724:5)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: 422,
+      expected: 200,
+      operator: 'strictEqual'
+    }
+
+✖ C ownership grants no self-approval (RG016 B1 separation + P2-048a §2) (146.018168ms)
+▶ P2-057 setup
+  ✔ insert P2-057 identities (9.090829ms)
+✔ P2-057 setup (9.259325ms)
+▶ P2-057 a: GET eligible-owners <-> POST owner parity (both directions)
+  ✔ a0 read is school_admin/exception_operator only; cross-school 404; writes nothing (20.169574ms)
+  ✖ a1 every listed user is assignable (200), and the list matches the schema and the expected population (8.116358ms)
+    AssertionError [ERR_ASSERTION]: expected 33333333-3333-4333-8333-333333405409 listed
+        at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2085/tests/acceptance/p2-054/p2048b-api.test.ts:808:39)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: false,
+      expected: true,
+      operator: '=='
+    }
+
+  ✔ a2 every non-listed candidate is refused 422 OWNER_NOT_ELIGIBLE, and anyone the route accepts is listed (97.160873ms)
+  ✖ a3 list follows a membership change (deactivate) and the route agrees (606.961137ms)
+    AssertionError [ERR_ASSERTION]: false == true
+        at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2085/tests/acceptance/p2-054/p2048b-api.test.ts:853:12)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: true,
+      code: 'ERR_ASSERTION',
+      actual: false,
+      expected: true,
+      operator: '=='
+    }
+
+✖ P2-057 a: GET eligible-owners <-> POST owner parity (both directions) (750.121928ms)
+▶ P2-057 b: past owner cannot approve (Security NEW-1)
+  ✔ b1 Security repro: owner X self-reassigns to Y after the proposal, then X approves -> 403 SELF_APPROVAL_FORBIDDEN; nothing written (28.606905ms)
+  ✔ b2 X handed ownership and got it back then away again: still refused; review read shows no valid approval (22.13373ms)
+  ✔ b3 approver becomes owner later and ownership moves away: approval no longer counts (reviewerStillEligible false) (28.056991ms)
+  ✔ b4 control (P2-048d rule): owner only BEFORE the current proposal may approve -> 201 (7.830631ms)
+✔ P2-057 b: past owner cannot approve (Security NEW-1) (131.170781ms)
+▶ P2-057 c: GET /v1/dismissals gated to LIVE_SESSION_READ_ROLES
+  ✔ c1 guardian, device_adapter (and seeded guardian Avery) -> 403 ROLE_DENIED, no rows; staff -> 200 (40.506698ms)
+✔ P2-057 c: GET /v1/dismissals gated to LIVE_SESSION_READ_ROLES (40.672471ms)
+▶ P2-057 d: hold/retain with custody-text keys -> 422 RESTRICTION_DETAIL_FORBIDDEN, nothing changes
+  ✔ d1 hold: each of the five keys refused; row, audit, outbox, idempotency unchanged (34.478514ms)
+  ✔ d2 retain: each of the five keys refused; nothing changes (31.886246ms)
+✔ P2-057 d: hold/retain with custody-text keys -> 422 RESTRICTION_DETAIL_FORBIDDEN, nothing changes (66.54828ms)
+▶ P2-057 e: hold/retain detail on GET /dismissals, snapshot and live SSE (DismissalRow)
+  ✔ e1 held + retained rows carry the action detail on all three surfaces; SSE event observed live; other rows carry none (3063.241094ms)
+  ✔ e2 classroom-scoped read (classroom_staff) still sees detail only for rows in scope; no extra fields (15.744368ms)
+✔ P2-057 e: hold/retain detail on GET /dismissals, snapshot and live SSE (DismissalRow) (3079.271189ms)
+▶ P2-057 f: retain (and hold) with invalid responsible staff -> 422 RESPONSIBLE_STAFF_INVALID, nothing changes
+  ✔ f1 retain: unknown, guardian, deactivated membership, deactivated app_user, other-school, no-membership, device_adapter (62.85123ms)
+  ✔ f2 observation: responsible staff whose app_user is deactivated (membership still active) (20.645739ms)
+✔ P2-057 f: retain (and hold) with invalid responsible staff -> 422 RESPONSIBLE_STAFF_INVALID, nothing changes (83.709158ms)
+[P2-049 TCP-PG GUARD OK] {"task":"P2-085","file":"/workspace/rideguard-wt-qa-p2085/tests/acceptance/parent-enhanced/priority-negatives.test.ts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55480,"urlHost":"127.0.0.1","urlPort":55480,"url":"postgresql://rg_qa_p2085:***@127.0.0.1:55480/rg_qa_p2085_dcf15294ab8344c1","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55480,"current_database":"rg_qa_p2085_dcf15294ab8344c1","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql"],"at":"2026-10-16T14:40:27.662Z"}
+▶ AB-PD / P2-007 priority: cross-family (AB-PD-01)
+  ✔ Pine guardian cannot read Oak Parent Today (CROSS_SCHOOL_DENIED) (24.005673ms)
+  ✔ Avery relationships exclude unlinked Alice / Carol (sibling + cross-family isolation) (9.030534ms)
+✔ AB-PD / P2-007 priority: cross-family (AB-PD-01) (466.1557ms)
+▶ AB-PD / P2-007 priority: revoked grant (AB-PD-07)
+  ✔ revoked grant → validate GRANT_REVOKED; no presentation mint (16.956186ms)
+✔ AB-PD / P2-007 priority: revoked grant (AB-PD-07) (17.237082ms)
+▶ AB-PD / P2-007 priority: wrong-school (AB-PD-03 / T17)
+  ✔ Oak opaque under Pine header → WRONG_SCOPE (16.974211ms)
+✔ AB-PD / P2-007 priority: wrong-school (AB-PD-03 / T17) (17.177974ms)
+▶ AB-PD / P2-007 priority: forwarded QR ≠ identity (AB-PD-10)
+  ✔ validate success payload has no driver identity fields (QR ≠ identity) (22.871896ms)
+✔ AB-PD / P2-007 priority: forwarded QR ≠ identity (AB-PD-10) (23.244446ms)
+▶ AB-PD / P2-007 priority: screenshot-after-expiry / rotate (AB-PD-06 / T19–T20)
+  ✔ expired presentation fails; renew rotates prior opaque (52.091133ms)
+✔ AB-PD / P2-007 priority: screenshot-after-expiry / rotate (AB-PD-06 / T19–T20) (52.353964ms)
+▶ Happy path: validate → reserve → commit + approve-before-mint (P2-004/010/012/013)
+  ✔ pickup_staff validate leaves grant active; reserve→commit yields durable releaseCommitId (49.893718ms)
+  ✔ mint without approve-access → ACCESS_NOT_APPROVED (P2-012/013) (5.599432ms)
+✔ Happy path: validate → reserve → commit + approve-before-mint (P2-004/010/012/013) (55.746582ms)
+[P2-049 TCP-PG GUARD OK] {"task":"P2-085","file":"/workspace/rideguard-wt-qa-p2085/tests/acceptance/parent-enhanced/t17-t23-protocol.test.ts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55480,"urlHost":"127.0.0.1","urlPort":55480,"url":"postgresql://rg_qa_p2085:***@127.0.0.1:55480/rg_qa_p2085_784c1a8b8d0b4d57","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55480,"current_database":"rg_qa_p2085_784c1a8b8d0b4d57","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql"],"at":"2026-10-16T14:40:27.663Z"}
+▶ T17 wrong-school QR (SIMULATED)
+  ✔ Oak grant validated under Pine school scope → WRONG_SCOPE; not consumed (28.020027ms)
+✔ T17 wrong-school QR (SIMULATED) (463.637734ms)
+▶ T18 wrong date/window (SIMULATED — claim mint oracle)
+  ✔ wrong-window grant cannot mint presentation (claim path) (19.290282ms)
+✔ T18 wrong date/window (SIMULATED — claim mint oracle) (19.502891ms)
+▶ T19 expired rotating presentation (SIMULATED)
+  ✔ expired presentation → QR_EXPIRED; grant not consumed (8.240582ms)
+✔ T19 expired rotating presentation (SIMULATED) (8.424452ms)
+▶ T20 screenshot reuse after rotate (SIMULATED)
+  ✔ renew invalidates prior opaque; old screenshot token fails validate (43.117154ms)
+✔ T20 screenshot reuse after rotate (SIMULATED) (43.384938ms)
+▶ T21 concurrent / second consume denied (INV-02)
+  ✔ second commit on same grant denied after first consumption (49.270185ms)
+✔ T21 concurrent / second consume denied (INV-02) (49.575803ms)
+▶ T22 revoke-before-commit (INV-11)
+  ✔ revoke wins before commit → GRANT_REVOKED; no releaseCommitId (41.851799ms)
+✔ T22 revoke-before-commit (INV-11) (42.061601ms)
+▶ T23 commit-before-revoke (INV-11)
+  ✔ revoke after commit → already_committed + staffAlertRecommended (45.360255ms)
+✔ T23 commit-before-revoke (INV-11) (45.711729ms)
+[P2-049 TCP-PG GUARD OK] {"task":"P2-085","file":"/workspace/rideguard-wt-qa-p2085/tests/acceptance/parent-enhanced/t24-t29-resilience.test.ts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55480,"urlHost":"127.0.0.1","urlPort":55480,"url":"postgresql://rg_qa_p2085:***@127.0.0.1:55480/rg_qa_p2085_dc0e950b93654465","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55480,"current_database":"rg_qa_p2085_dc0e950b93654465","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql"],"at":"2026-10-16T14:40:28.889Z"}
+▶ T24 Timeout after commit (SIMULATED)
+  ✔ durable releaseCommit survives post-commit signal timeout; revoke cannot cancel (1.060073ms)
+  ✔ SimulatedSignalController expired command after conceptual commit does not forge cancel (0.613463ms)
+✔ T24 Timeout after commit (SIMULATED) (380.975463ms)
+▶ T25 Edge restart during reservation (SIMULATED)
+  ✔ protocol: epoch bump mid-reservation → stale denied; no dual consume (0.254542ms)
+  ✔ API inject: bump edge_controller_epoch → reserve with old epoch STALE_EPOCH (38.587279ms)
+✔ T25 Edge restart during reservation (SIMULATED) (39.130598ms)
+▶ T26 WAN failure (SIMULATED fail-closed)
+  ✔ offline SimulatedSignalController rejects dispatch — no forged success (0.897913ms)
+✔ T26 WAN failure (SIMULATED fail-closed) (1.037194ms)
+▶ T27 LAN failure (SIMULATED fail-closed)
+  ✔ disconnect/reconnect with epoch bump does not replay stale LAN-queued command (0.335894ms)
+✔ T27 LAN failure (SIMULATED fail-closed) (0.480931ms)
+▶ T28 Cloud authorization unavailable (SIMULATED)
+  ✔ Enhanced authorize_release denied when authorizationValid=false (0.247658ms)
+  ✔ API validate without Authorization → 401 (auth unavailable / missing) (2.861988ms)
+✔ T28 Cloud authorization unavailable (SIMULATED) (3.312819ms)
+▶ T29 Staff token expiry (signed-synthetic JWT TTL)
+  ✔ expired staff JWT cannot validate / reserve / commit (6.618883ms)
+✔ T29 Staff token expiry (signed-synthetic JWT TTL) (6.773735ms)
+[P2-049 TCP-PG GUARD OK] {"task":"P2-085","file":"/workspace/rideguard-wt-qa-p2085/tests/acceptance/priority-failures.test.ts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55480,"urlHost":"127.0.0.1","urlPort":55480,"url":"postgresql://rg_qa_p2085:***@127.0.0.1:55480/rg_qa_p2085_0269a37260514ae1","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55480,"current_database":"rg_qa_p2085_0269a37260514ae1","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql"],"at":"2026-10-16T14:40:28.883Z"}
+▶ INV-08 duplicate arrival / observation (SIMULATED)
+  ✔ duplicate deviceId+deviceSequence returns duplicate:true and does not create a second visit (51.055369ms)
+✔ INV-08 duplicate arrival / observation (SIMULATED) (438.498286ms)
+▶ INV-03 wrong school / tenant scope (SIMULATED)
+  ✔ Oak actor with Pine school header is denied (5.766085ms)
+  ✔ Pine actor cannot ingest into Oak session (12.936449ms)
+  ✔ cannot attach Pine student to Oak visit (18.835696ms)
+✔ INV-03 wrong school / tenant scope (SIMULATED) (37.959618ms)
+▶ Stale version / optimistic concurrency (SIMULATED)
+  ✔ stale expectedVersion is denied with VERSION_CONFLICT and no state regress (14.772306ms)
+✔ Stale version / optimistic concurrency (SIMULATED) (14.96059ms)
+▶ Blocked / held denial (SIMULATED)
+  ✔ domain RELEASE_HOLD blocks authorize_release and confirm_handoff (no regress) (0.618067ms)
+  ✔ bay fields are rejected (PRD-004) — prohibited side effect none (2.672193ms)
+✔ Blocked / held denial (SIMULATED) (3.545222ms)
+[P2-049 TCP-PG GUARD OK] {"task":"P2-085","file":"/workspace/rideguard-wt-qa-p2085/tests/acceptance/t01-standard-single-child.test.ts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55480,"urlHost":"127.0.0.1","urlPort":55480,"url":"postgresql://rg_qa_p2085:***@127.0.0.1:55480/rg_qa_p2085_b97635186f394726","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55480,"current_database":"rg_qa_p2085_b97635186f394726","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql"],"at":"2026-10-16T14:40:28.874Z"}
+▶ T01 Standard single child happy path (SIMULATED)
+  ✔ session → visit → batch stage → handoff → authorize-exit without driver verification (155.759139ms)
+✔ T01 Standard single child happy path (SIMULATED) (524.61557ms)
+[P2-049 TCP-PG GUARD OK] {"task":"P2-085","file":"/workspace/rideguard-wt-qa-p2085/tests/acceptance/t08-partial-pickup.test.ts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55480,"urlHost":"127.0.0.1","urlPort":55480,"url":"postgresql://rg_qa_p2085:***@127.0.0.1:55480/rg_qa_p2085_f01bb78454064ab7","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55480,"current_database":"rg_qa_p2085_f01bb78454064ab7","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql"],"at":"2026-10-16T14:40:28.875Z"}
+▶ T08 partial pickup disposition visibility (SIMULATED)
+  ✔ one sibling handed over + one retained — both visible in snapshot with distinct states (172.076798ms)
+  ✔ held sibling remains visible while other progresses — per-student independence (55.787616ms)
+✔ T08 partial pickup disposition visibility (SIMULATED) (597.997913ms)
+ℹ tests 120
+ℹ suites 45
+ℹ pass 112
+ℹ fail 8
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6369.159615
+
+✖ failing tests:
+
+test at tests/acceptance/hold-retain-snapshot.test.ts:2:4318
+✖ POST dismissal retain → dismissed_other_method; foreign staff CROSS_SCHOOL_DENIED (64.937059ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  422 !== 403
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2085/tests/acceptance/hold-retain-snapshot.test.ts:120:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 422,
+    expected: 403,
+    operator: 'strictEqual'
+  }
+
+test at tests/acceptance/p2-054/p2048b-api.test.ts:2:16434
+✖ A2 reserve-release on a disassociated visit -> 409; no reservation; grant/audit/outbox unchanged (65.460291ms)
+  AssertionError [ERR_ASSERTION]: reserve-release on disassociated visit: {"code":"DELEGATION_DATE_MISMATCH","message":"Delegation school_date 2026-10-16 does not match session school_date 2027-05-03","requestId":"req_mvb2regb_y9gef0"}
+  + actual - expected
+  
+  + 'DELEGATION_DATE_MISMATCH'
+  - 'VISIT_DISASSOCIATED'
+      at expectCode (/workspace/rideguard-wt-qa-p2085/tests/acceptance/p2-054/p2048b-api.test.ts:96:20)
+      at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2085/tests/acceptance/p2-054/p2048b-api.test.ts:311:5)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'DELEGATION_DATE_MISMATCH',
+    expected: 'VISIT_DISASSOCIATED',
+    operator: 'strictEqual'
+  }
+
+test at tests/acceptance/p2-054/p2048b-api.test.ts:2:17569
+✖ A3 reserve -> disassociate -> commit-consumption -> 409; reservation, grant, version, audit, outbox unchanged (35.65605ms)
+  AssertionError [ERR_ASSERTION]: reserve on clean visit (before disassociation): {"code":"DELEGATION_DATE_MISMATCH","message":"Delegation school_date 2026-10-16 does not match session school_date 2027-05-04","requestId":"req_mvb2rehn_qtq1k7"}
+  
+  409 !== 200
+  
+      at expectCode (/workspace/rideguard-wt-qa-p2085/tests/acceptance/p2-054/p2048b-api.test.ts:95:10)
+      at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2085/tests/acceptance/p2-054/p2048b-api.test.ts:327:5)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 409,
+    expected: 200,
+    operator: 'strictEqual'
+  }
+
+test at tests/acceptance/p2-054/p2048b-api.test.ts:2:20448
+✖ A3-control reserve -> commit on a clean visit -> 200 consumed (proves the 409s are the disassociation rule) (53.620271ms)
+  AssertionError [ERR_ASSERTION]: reserve clean: {"code":"DELEGATION_DATE_MISMATCH","message":"Delegation school_date 2026-10-16 does not match session school_date 2027-05-05","requestId":"req_mvb2rej6_xxwe5r"}
+  
+  409 !== 200
+  
+      at expectCode (/workspace/rideguard-wt-qa-p2085/tests/acceptance/p2-054/p2048b-api.test.ts:95:10)
+      at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2085/tests/acceptance/p2-054/p2048b-api.test.ts:368:5)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 409,
+    expected: 200,
+    operator: 'strictEqual'
+  }
+
+test at tests/acceptance/p2-054/p2048b-api.test.ts:2:38126
+✖ B9 eligible staff owners beyond exception_operator (pickup_staff) accepted; observations for open questions (4.887811ms)
+  AssertionError [ERR_ASSERTION]: owner = pickup_staff (active staff membership): {"code":"OWNER_NOT_ELIGIBLE","message":"ownerUserId must hold school_admin or exception_operator through an active membership at this school","requestId":"req_mvb2resq_d9uzi8"}
+  
+  422 !== 200
+  
+      at expectCode (/workspace/rideguard-wt-qa-p2085/tests/acceptance/p2-054/p2048b-api.test.ts:95:10)
+      at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2085/tests/acceptance/p2-054/p2048b-api.test.ts:627:5)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 422,
+    expected: 200,
+    operator: 'strictEqual'
+  }
+
+test at tests/acceptance/p2-054/p2048b-api.test.ts:2:44832
+✖ C5 pickup_staff owner gains no review/propose role -> 403 on approve and propose (5.443428ms)
+  AssertionError [ERR_ASSERTION]: assign owner 5410: {"code":"OWNER_NOT_ELIGIBLE","message":"ownerUserId must hold school_admin or exception_operator through an active membership at this school","requestId":"req_mvb2rezz_8lrzur"}
+  
+  422 !== 200
+  
+      at expectCode (/workspace/rideguard-wt-qa-p2085/tests/acceptance/p2-054/p2048b-api.test.ts:95:10)
+      at assign (/workspace/rideguard-wt-qa-p2085/tests/acceptance/p2-054/p2048b-api.test.ts:667:5)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2085/tests/acceptance/p2-054/p2048b-api.test.ts:724:5)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 422,
+    expected: 200,
+    operator: 'strictEqual'
+  }
+
+test at tests/acceptance/p2-054/p2048b-api.test.ts:2:48463
+✖ a1 every listed user is assignable (200), and the list matches the schema and the expected population (8.116358ms)
+  AssertionError [ERR_ASSERTION]: expected 33333333-3333-4333-8333-333333405409 listed
+      at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2085/tests/acceptance/p2-054/p2048b-api.test.ts:808:39)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '=='
+  }
+
+test at tests/acceptance/p2-054/p2048b-api.test.ts:2:51890
+✖ a3 list follows a membership change (deactivate) and the route agrees (606.961137ms)
+  AssertionError [ERR_ASSERTION]: false == true
+      at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2085/tests/acceptance/p2-054/p2048b-api.test.ts:853:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '=='
+  }
