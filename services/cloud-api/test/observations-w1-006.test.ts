@@ -273,7 +273,7 @@ describe('W1-006 observation ingest + Enhanced verification (SIMULATED)', () => 
     }
   });
 
-  it('Enhanced verification write enables handoff; Standard rejects verification write', async () => {
+  it('Enhanced verification write passes the verification gate (handoff then needs a commit, P2-086); Standard rejects verification write', async () => {
     // Standard session rejects verification write
     const stdSession = await startStandardSession('2026-09-30', 'w106-ver-std');
     const stdVisit = await inject('POST', '/v1/visits', {
@@ -394,8 +394,10 @@ describe('W1-006 observation ingest + Enhanced verification (SIMULATED)', () => 
         verificationId: ver.json().verificationId,
       },
     });
-    assert.equal(handoff.statusCode, 200, handoff.body);
-    assert.equal(handoff.json().state, 'release_authorized');
+    // P2-086 (R-1): verification alone no longer enables an Enhanced handoff — a committed
+    // reservation for this visit + student is required (spec 05:17 / 18:23). Fail closed, nothing written.
+    assert.equal(handoff.statusCode, 403, handoff.body);
+    assert.equal(handoff.json().code, 'AUTHORIZATION_INVALID');
   });
 
   it('sessionId required when neither body nor X-Session-Id present', async () => {
