@@ -34,6 +34,7 @@ export function planDateOnly(value: unknown): string {
   return String(value ?? '').slice(0, 10);
 }
 import { requireActiveRelationship } from './guardianService.js';
+import { isValidSchoolDate } from '../util/schoolDate.js';
 
 export const DEMO_SAFE_APPLY_METHODS = new Set(['car', 'walker']);
 export const ALLOWED_METHODS = new Set(['car', 'bus', 'walker']);
@@ -167,7 +168,7 @@ export function resolveSchoolDate(
   schoolDate: string | undefined,
   now = new Date(),
 ): string {
-  if (schoolDate && /^\d{4}-\d{2}-\d{2}$/.test(schoolDate)) return schoolDate;
+  if (schoolDate && isValidSchoolDate(schoolDate)) return schoolDate;
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: timezone,
     year: 'numeric',
@@ -427,19 +428,19 @@ export async function listSchoolChangeRequests(
   actor: ActorContext,
   query: { schoolDate?: string; studentId?: string; disposition?: string },
 ) {
-  if (query.schoolDate !== undefined && query.schoolDate !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(query.schoolDate)) {
+  if (query.schoolDate !== undefined && query.schoolDate !== '' && !isValidSchoolDate(query.schoolDate)) {
     throw new ApiError(422, 'VALIDATION', 'schoolDate must be YYYY-MM-DD');
   }
   if (query.disposition !== undefined && query.disposition !== '' && !DISPOSITIONS.has(query.disposition as ChangeDisposition)) {
     throw new ApiError(422, 'VALIDATION', 'disposition filter is not a known change-request disposition');
   }
   const tz = await schoolTimezone(db, actor.schoolId);
-  const date = query.schoolDate && /^\d{4}-\d{2}-\d{2}$/.test(query.schoolDate)
+  const date = query.schoolDate && isValidSchoolDate(query.schoolDate)
     ? query.schoolDate
     : resolveSchoolDate(tz, undefined);
   const params: Array<string | null> = [actor.schoolId];
   let sql = `SELECT * FROM pickup_plan_change_request WHERE school_id = ?`;
-  if (query.schoolDate && /^\d{4}-\d{2}-\d{2}$/.test(query.schoolDate)) {
+  if (query.schoolDate && isValidSchoolDate(query.schoolDate)) {
     sql += ` AND plan_date = ?`;
     params.push(query.schoolDate);
   }

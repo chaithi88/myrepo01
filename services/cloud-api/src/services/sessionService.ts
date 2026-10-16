@@ -4,6 +4,7 @@ import type { DbClient } from '../db/client.js';
 import type { ActorContext } from '../auth/actor.js';
 import { ApiError } from '../util/errors.js';
 import { assertRequestTextMaxLength } from '../util/textLimits.js';
+import { assertSchoolDate } from '../util/schoolDate.js';
 
 export interface SessionRow {
   id: string;
@@ -53,6 +54,8 @@ export async function createSession(
   if (body.mode !== 'STANDARD' && body.mode !== 'ENHANCED_SECURITY') {
     throw new ApiError(400, 'INVALID_MODE', 'mode must be STANDARD or ENHANCED_SECURITY');
   }
+  // P2-066: strict calendar date before the DB (pg would 500 on 2026-02-30).
+  assertSchoolDate(body.schoolDate);
 
   const school = await db.get<{ id: string; policy_revision: number }>(
     `SELECT id, policy_revision FROM school WHERE id = ? AND tenant_id = ?`,
