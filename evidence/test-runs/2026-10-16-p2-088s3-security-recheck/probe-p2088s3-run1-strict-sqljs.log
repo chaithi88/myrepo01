@@ -1,0 +1,73 @@
+# reviewed=3487425112500a59edc310b0bfae6bb6134b0be2 driver=sqljs
+TAP version 13
+# Subtest: P2-088s3 recheck (sqljs) NR=4
+    # Subtest: T0 guard: pg probe is on a throwaway port
+    ok 1 - T0 guard: pg probe is on a throwaway port
+      ---
+      duration_ms: 0.971828
+      ...
+# PROBE[sqljs] S7 first reserve -> 200/ok replay=false
+# PROBE[sqljs] S7 same actor/key/body -> 200/ok replay=true sameId=true
+# PROBE[sqljs] S7 same actor/key, different body -> 409/IDEMPOTENCY_KEY_REUSE leaksRid=false
+# PROBE[sqljs] S7 other staff, same key, other delegation/visit -> 200/ok replay=false returnsFirstReservation=false returnedDelegation=own reservationsForVisit2=1
+# PROBE[sqljs] S7 same actor+key, other delegation/visit -> 200/ok replay=false leaksRid=false
+# PROBE[sqljs] S7 other staff, same key, SAME delegation/visit -> 409/VISIT_MISMATCH replay=undefined leaksRid=false
+# PROBE[sqljs] S7 pine rcc, pine header, same key/target -> 404/NOT_FOUND leaksRid=false
+# PROBE[sqljs] S7 pine rcc, oak header, same key -> 403/CROSS_SCHOOL_DENIED leaksRid=false
+# PROBE[sqljs] S7 stored key namespaced=true containsActor=true rawOnly=false
+    # Subtest: S7 NF-5 delegation route: key scoped to actor/student/visit; replay; reuse; cross-school
+    ok 2 - S7 NF-5 delegation route: key scoped to actor/student/visit; replay; reuse; cross-school
+      ---
+      duration_ms: 71.672818
+      ...
+# PROBE[sqljs] N1 neutral x2 rounds=4 x2 histogram={"200/ok":4,"200/ok+replay":4} 5xx=0 bad=0 
+    # Subtest: N1 NF-8 neutral/guardian route same-actor same-key x2
+    ok 3 - N1 NF-8 neutral/guardian route same-actor same-key x2
+      ---
+      duration_ms: 38.641431
+      ...
+# PROBE[sqljs] N2 neutral x3 rounds=4 x3 histogram={"200/ok":4,"200/ok+replay":8} 5xx=0 bad=0 
+    # Subtest: N2 NF-8 neutral/guardian route x3
+    ok 4 - N2 NF-8 neutral/guardian route x3
+      ---
+      duration_ms: 33.791562
+      ...
+# PROBE[sqljs] N3 delegation x2 rounds=4 x2 histogram={"200/ok":4,"200/ok+replay":4} 5xx=0 bad=0 
+    # Subtest: N3 NF-8 delegation route same-actor same-key x2
+    ok 5 - N3 NF-8 delegation route same-actor same-key x2
+      ---
+      duration_ms: 24.682127
+      ...
+# PROBE[sqljs] N4 delegation x3 rounds=4 x3 histogram={"200/ok":4,"200/ok+replay":8} 5xx=0 bad=0 
+    # Subtest: N4 NF-8 delegation route x3
+    ok 6 - N4 NF-8 delegation route x3
+      ---
+      duration_ms: 31.666434
+      ...
+# PROBE[sqljs] N5 neutral diffbody x2 rounds=4 x2 histogram={"200/ok":4,"409/IDEMPOTENCY_KEY_REUSE":4} 5xx=0 bad=0 
+    # Subtest: N5 NF-8 neutral same key DIFFERENT body x2 (one 200, other 409 reuse)
+    ok 7 - N5 NF-8 neutral same key DIFFERENT body x2 (one 200, other 409 reuse)
+      ---
+      duration_ms: 22.517059
+      ...
+# PROBE[sqljs] N6 delegation diffbody x2 rounds=4 x2 histogram={"200/ok":4,"409/IDEMPOTENCY_KEY_REUSE":4} 5xx=0 bad=0 
+    # Subtest: N6 NF-8 delegation same key DIFFERENT body x2
+    ok 8 - N6 NF-8 delegation same key DIFFERENT body x2
+      ---
+      duration_ms: 30.179366
+      ...
+    1..8
+ok 1 - P2-088s3 recheck (sqljs) NR=4
+  ---
+  duration_ms: 600.704179
+  type: 'suite'
+  ...
+1..1
+# tests 8
+# suites 1
+# pass 8
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 21120.154462

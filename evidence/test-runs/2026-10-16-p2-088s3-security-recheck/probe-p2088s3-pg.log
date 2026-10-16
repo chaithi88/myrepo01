@@ -1,0 +1,81 @@
+# reviewed=3487425112500a59edc310b0bfae6bb6134b0be2 driver=pg
+TAP version 13
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-088s3","file":"/workspace/rideguard-wt-security-p2088s3/evidence/test-runs/2026-10-16-p2-088s3-security-recheck/probe-p2088s3.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55878,"urlHost":"127.0.0.1","urlPort":55878,"url":"postgresql://rgsec:***@127.0.0.1:55878/rg_sec_p2088s3_8a5d3f98010d4bdb","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55878,"current_database":"rg_sec_p2088s3_8a5d3f98010d4bdb","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql (idempotent skip: constraint \\"release_reservation_exactly_one_party\\" for relation \\"release_reservation\\" already exists)"],"at":"2026-10-16T17:13:48.731Z"}
+# PROBE[pg] T0 server port=55878 db=rg_sec_p2088s3_8a5d3f98010d4bdb
+# Subtest: P2-088s3 recheck (pg) NR=24
+    # Subtest: T0 guard: pg probe is on a throwaway port
+    ok 1 - T0 guard: pg probe is on a throwaway port
+      ---
+      duration_ms: 2.626337
+      ...
+# PROBE[pg] S7 first reserve -> 200/ok replay=false
+# PROBE[pg] S7 same actor/key/body -> 200/ok replay=true sameId=true
+# PROBE[pg] S7 same actor/key, different body -> 409/IDEMPOTENCY_KEY_REUSE leaksRid=false
+# PROBE[pg] S7 other staff, same key, other delegation/visit -> 200/ok replay=false returnsFirstReservation=false returnedDelegation=own reservationsForVisit2=1
+# PROBE[pg] S7 same actor+key, other delegation/visit -> 200/ok replay=false leaksRid=false
+# PROBE[pg] S7 other staff, same key, SAME delegation/visit -> 409/VISIT_MISMATCH replay=undefined leaksRid=false
+# PROBE[pg] S7 pine rcc, pine header, same key/target -> 404/NOT_FOUND leaksRid=false
+# PROBE[pg] S7 pine rcc, oak header, same key -> 403/CROSS_SCHOOL_DENIED leaksRid=false
+# PROBE[pg] S7 stored key namespaced=true containsActor=true rawOnly=false
+    # Subtest: S7 NF-5 delegation route: key scoped to actor/student/visit; replay; reuse; cross-school
+    ok 2 - S7 NF-5 delegation route: key scoped to actor/student/visit; replay; reuse; cross-school
+      ---
+      duration_ms: 101.05598
+      ...
+# PROBE[pg] N1 neutral x2 rounds=24 x2 histogram={"200/ok":24,"200/ok+replay":24} 5xx=0 creatorAlsoReplayRounds=0 bad=0 
+    # Subtest: N1 NF-8 neutral/guardian route same-actor same-key x2
+    ok 3 - N1 NF-8 neutral/guardian route same-actor same-key x2
+      ---
+      duration_ms: 421.030803
+      ...
+# PROBE[pg] N2 neutral x3 rounds=24 x3 histogram={"200/ok+replay":48,"200/ok":24} 5xx=0 creatorAlsoReplayRounds=0 bad=0 
+    # Subtest: N2 NF-8 neutral/guardian route x3
+    ok 4 - N2 NF-8 neutral/guardian route x3
+      ---
+      duration_ms: 365.349813
+      ...
+# PROBE[pg] N3 delegation x2 rounds=24 x2 histogram={"200/ok":24,"200/ok+replay":24} 5xx=0 creatorAlsoReplayRounds=0 bad=0 
+    # Subtest: N3 NF-8 delegation route same-actor same-key x2
+    ok 5 - N3 NF-8 delegation route same-actor same-key x2
+      ---
+      duration_ms: 286.160276
+      ...
+# PROBE[pg] N4 delegation x3 rounds=24 x3 histogram={"200/ok+replay":48,"200/ok":24} 5xx=0 creatorAlsoReplayRounds=0 bad=0 
+    # Subtest: N4 NF-8 delegation route x3
+    ok 6 - N4 NF-8 delegation route x3
+      ---
+      duration_ms: 330.68239
+      ...
+# PROBE[pg] N5 neutral diffbody x2 rounds=24 x2 histogram={"200/ok":24,"409/STALE_EPOCH":24} 5xx=0 creatorAlsoReplayRounds=0 bad=0 
+    # Subtest: N5 NF-8 neutral same key DIFFERENT body x2 (one 200, other 409 reuse)
+    ok 7 - N5 NF-8 neutral same key DIFFERENT body x2 (one 200, other 409 reuse)
+      ---
+      duration_ms: 229.850726
+      ...
+# PROBE[pg] N6 delegation diffbody x2 rounds=24 x2 histogram={"200/ok":24,"409/STALE_EPOCH":24} 5xx=0 creatorAlsoReplayRounds=0 bad=0 
+    # Subtest: N6 NF-8 delegation same key DIFFERENT body x2
+    ok 8 - N6 NF-8 delegation same key DIFFERENT body x2
+      ---
+      duration_ms: 230.478296
+      ...
+# PROBE[pg] N8 delegation diffbody-extra x2 rounds=24 x2 histogram={"200/ok":24,"409/IDEMPOTENCY_KEY_REUSE":24} 5xx=0 creatorAlsoReplayRounds=0 bad=0 
+    # Subtest: N8 NF-8 delegation same key, different body via extra field x2
+    ok 9 - N8 NF-8 delegation same key, different body via extra field x2
+      ---
+      duration_ms: 277.824627
+      ...
+    1..9
+ok 1 - P2-088s3 recheck (pg) NR=24
+  ---
+  duration_ms: 2612.343621
+  type: 'suite'
+  ...
+1..1
+# tests 9
+# suites 1
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 23057.699458

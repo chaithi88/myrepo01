@@ -1,0 +1,87 @@
+# reviewed=3487425112500a59edc310b0bfae6bb6134b0be2 driver=pglite
+TAP version 13
+# Subtest: P2-088s2 recheck (pglite) N2=6 N3=3
+    # Subtest: S0 guard: pg probe is on a throwaway port
+    ok 1 - S0 guard: pg probe is on a throwaway port
+      ---
+      duration_ms: 0.89792
+      ...
+# PROBE[pglite] S1 guardian-x2 (6): 200/ok,409/ALREADY_CONSUMED audits=1 ; 200/ok,409/ALREADY_CONSUMED audits=1 ; 200/ok,409/ALREADY_CONSUMED audits=1 ; 200/ok,409/ALREADY_CONSUMED audits=1 ; 200/ok,409/ALREADY_CONSUMED audits=1 ; 200/ok,409/ALREADY_CONSUMED audits=1
+# PROBE[pglite] S1 guardian-x3 (3): 200/ok,409/ALREADY_CONSUMED,409/ALREADY_CONSUMED audits=1 ; 200/ok,409/ALREADY_CONSUMED,409/ALREADY_CONSUMED audits=1 ; 200/ok,409/ALREADY_CONSUMED,409/ALREADY_CONSUMED audits=1
+# PROBE[pglite] S1 delegRoute-x2 (6): 200/ok,409/ALREADY_CONSUMED audits=0 ; 200/ok,409/ALREADY_CONSUMED audits=0 ; 200/ok,409/ALREADY_CONSUMED audits=0 ; 200/ok,409/ALREADY_CONSUMED audits=0 ; 200/ok,409/ALREADY_CONSUMED audits=0 ; 200/ok,409/ALREADY_CONSUMED audits=0
+# PROBE[pglite] S1 delegRoute-x3 (3): 200/ok,409/ALREADY_CONSUMED,409/ALREADY_CONSUMED audits=0 ; 200/ok,409/ALREADY_CONSUMED,409/ALREADY_CONSUMED audits=0 ; 200/ok,409/ALREADY_CONSUMED,409/ALREADY_CONSUMED audits=0
+# PROBE[pglite] S1 neutralDelegate-x2 (6): 200/ok,409/ALREADY_CONSUMED audits=1 ; 200/ok,409/ALREADY_CONSUMED audits=1 ; 200/ok,409/ALREADY_CONSUMED audits=1 ; 200/ok,409/ALREADY_CONSUMED audits=1 ; 200/ok,409/ALREADY_CONSUMED audits=1 ; 200/ok,409/ALREADY_CONSUMED audits=1
+# PROBE[pglite] S1 neutralDelegate-x3 (3): 200/ok,409/ALREADY_CONSUMED,409/ALREADY_CONSUMED audits=1 ; 200/ok,409/ALREADY_CONSUMED,409/ALREADY_CONSUMED audits=1 ; 200/ok,409/ALREADY_CONSUMED,409/ALREADY_CONSUMED audits=1
+# PROBE[pglite] S1 mixedRoutesDelegate-x2 (6): 200/ok,409/ALREADY_CONSUMED audits=1 ; 200/ok,409/ALREADY_CONSUMED audits=1 ; 200/ok,409/ALREADY_CONSUMED audits=1 ; 200/ok,409/ALREADY_CONSUMED audits=1 ; 200/ok,409/ALREADY_CONSUMED audits=1 ; 200/ok,409/ALREADY_CONSUMED audits=1
+# PROBE[pglite] S1 RESULT bad=0 5xx=0 timeouts=0 
+    # Subtest: S1 NF-4 races: guardian x2/x3, delegation route x2/x3, party-neutral delegate x2/x3
+    ok 2 - S1 NF-4 races: guardian x2/x3, delegation route x2/x3, party-neutral delegate x2/x3
+      ---
+      duration_ms: 1539.630888
+      ...
+# PROBE[pglite] S2 loser code histogram {"409/ALREADY_CONSUMED":6}
+    # Subtest: S2 delegation-route VISIT_MISMATCH low: loser codes over N2 rounds
+    ok 3 - S2 delegation-route VISIT_MISMATCH low: loser codes over N2 rounds
+      ---
+      duration_ms: 253.143005
+      ...
+# PROBE[pglite] S3 409/VISIT_MISMATCH,200/ok committed=1 ; 409/VISIT_MISMATCH,200/ok committed=1 ; 409/VISIT_MISMATCH,200/ok committed=1 ; 409/VISIT_MISMATCH,200/ok committed=1 ; 409/VISIT_MISMATCH,200/ok committed=1 ; 409/VISIT_MISMATCH,200/ok committed=1
+# PROBE[pglite] S3 RESULT bad=0 5xx=0
+    # Subtest: S3 guardian commit vs delegate commit, same student (two reservations, one visit)
+    ok 4 - S3 guardian commit vs delegate commit, same student (two reservations, one visit)
+      ---
+      duration_ms: 350.228509
+      ...
+# PROBE[pglite] S4 cvh 200/ok,200/ok ; cvr 409/VISIT_MISMATCH handoff=403/AUTHORIZATION_INVALID ; dvr 409/VISIT_MISMATCH handoff=403/AUTHORIZATION_INVALID ; cvh 200/ok,200/ok ; cvr 409/VISIT_MISMATCH handoff=403/AUTHORIZATION_INVALID ; dvr 409/VISIT_MISMATCH handoff=403/AUTHORIZATION_INVALID ; cvh 200/ok,200/ok ; cvr 409/VISIT_MISMATCH handoff=403/AUTHORIZATION_INVALID ; dvr 409/VISIT_MISMATCH handoff=403/AUTHORIZATION_INVALID ; cvh 200/ok,200/ok ; cvr 409/VISIT_MISMATCH handoff=403/AUTHORIZATION_INVALID ; dvr 409/VISIT_MISMATCH handoff=403/AUTHORIZATION_INVALID ; cvh 200/ok,200/ok ; cvr 409/VISIT_MISMATCH handoff=403/AUTHORIZATION_INVALID ; dvr 409/VISIT_MISMATCH handoff=403/AUTHORIZATION_INVALID ; cvh 200/ok,200/ok ; cvr 409/VISIT_MISMATCH handoff=403/AUTHORIZATION_INVALID ; dvr 409/VISIT_MISMATCH handoff=403/AUTHORIZATION_INVALID
+# PROBE[pglite] S4 RESULT bad=0 
+    # Subtest: S4 deadlock: commit vs handoff, commit vs restriction write (guardian + delegate creator)
+    ok 5 - S4 deadlock: commit vs handoff, commit vs restriction write (guardian + delegate creator)
+      ---
+      duration_ms: 874.144994
+      ...
+# PROBE[pglite] S5 same actor/key/body -> 200/ok replay=true sameId=true
+# PROBE[pglite] S5 same actor/key, different body -> 409/IDEMPOTENCY_KEY_REUSE leaksRid=false
+# PROBE[pglite] S5 other staff same key -> 200/ok replay=false leaksRid=false
+# PROBE[pglite] S5 same actor/key other visit -> 200/ok leaksRid=false
+# PROBE[pglite] S5 same actor/key other student -> 409/VISIT_MISMATCH leaksRid=false
+# PROBE[pglite] S5 pine rcc same key/target -> 404/NOT_FOUND leaksRid=false
+# PROBE[pglite] S5 pine rcc oak header same key -> 403/CROSS_SCHOOL_DENIED leaksRid=false
+# PROBE[pglite] S5 stored key namespaced=true rawKeyPresent=true
+# PROBE[pglite] S5 concurrent same-key reserve -> 200/ok,200/ok reservations=1 sameId=true
+    # Subtest: S5 NF-5 reserve idempotency scoping
+    ok 6 - S5 NF-5 reserve idempotency scoping
+      ---
+      duration_ms: 162.817807
+      ...
+# PROBE[pglite] S6 guardian reservation audits [{"action":"release.reserve","state_version":1},{"action":"release.commit","state_version":2}] handoff=200/ok dismissal audits []
+# PROBE[pglite] S6 delegate(neutral commit) reservation audits [{"action":"release.commit","state_version":2}]
+# PROBE[pglite] S6 delegation-route reserve+commit reservation audits [] (delegation route writes none on release_reservation)
+# PROBE[pglite] S6 reservation cancel route -> 404/ok (no cancel lifecycle step exists)
+# PROBE[pglite] S6 release_reservation dup (entity,state_version) groups across whole DB incl. earlier races=0; dismissal dup groups=0
+    # Subtest: S6 NF-7 state_version lifecycle
+    ok 7 - S6 NF-7 state_version lifecycle
+      ---
+      duration_ms: 135.164014
+      ...
+# PROBE[pglite] S7 other staff, same key, other delegation/visit -> 200/ok returnsFirstReservation=false returnedDelegation=own reservationsForDel2=1
+# PROBE[pglite] S7 same request with fresh key -> 200/ok (delegate reservation still obtainable)
+    # Subtest: S7 NF-5 residual: delegation-route reserve idempotency (authorizationProtocolService.ts:509-511) still (school_id, key) only
+    ok 8 - S7 NF-5 residual: delegation-route reserve idempotency (authorizationProtocolService.ts:509-511) still (school_id, key) only
+      ---
+      duration_ms: 83.615113
+      ...
+    1..8
+ok 1 - P2-088s2 recheck (pglite) N2=6 N3=3
+  ---
+  duration_ms: 5938.964054
+  type: 'suite'
+  ...
+1..1
+# tests 8
+# suites 1
+# pass 8
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 26158.028587
