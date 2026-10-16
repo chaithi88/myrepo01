@@ -43,6 +43,7 @@ import type { VisitDto } from '../src/lib/types';
 import { mintDemoToken } from '../src/lib/mintDemoToken';
 import type { ActorAuth } from '../src/lib/api';
 import { resolveLiveApiBase } from './liveTestGuard';
+import { assertApiReachable } from '../src/lib/apiTargetGuard';
 
 // P2-085u: no :4000 fallback. Fails loudly (throws at load) when unset/empty or demo port.
 const BASE = resolveLiveApiBase(process.env.NEXT_PUBLIC_API_BASE_URL);
@@ -94,21 +95,16 @@ async function apiReq(
 before(async () => {
   teacher = await actorAuth(SYNTHETIC_IDS.userOakTeacher);
   pickup = await actorAuth(SYNTHETIC_IDS.userOakRcc);
-  try {
-    const h = await getHealth();
-    apiUp = Boolean(h.ok);
-  } catch {
-    apiUp = false;
-  }
+  // P2-085v: unreachable / unhealthy API fails loudly (no SKIP).
+  await assertApiReachable(BASE);
+  const h = await getHealth();
+  apiUp = h.ok === true;
+  assert.equal(apiUp, true, `${BASE}/health not ok`);
 });
 
 describe('teacher-web live Standard path (requires cloud-api)', () => {
-  it('skips cleanly when API is down', async () => {
-    if (!apiUp) {
-      console.log(`SKIP live integration — ${BASE}/health unreachable`);
-      return;
-    }
-    assert.ok(apiUp);
+  it('API is reachable (P2-085v: unreachable fails, never skips)', async () => {
+    assert.equal(apiUp, true);
   });
 
   it('GET /v1/me for teacher + pickup actors', async () => {
