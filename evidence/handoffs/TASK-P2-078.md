@@ -1,63 +1,54 @@
 # Engineering handoff
 
-Task ID: **TASK-P2-078**, Teacher checkpoint UI for Option A guardian arrival (RG-016 / ADR-012 / P2-076)
+Task ID: **TASK-P2-078** (+ **P2-078b** follow-on), Teacher checkpoint UI for Option A guardian arrival
 Author and reviewer: RG Teacher (implementer). Reviewer: RG Coordinator.
-Branch: `task/P2-078-teacher-guardian-arrival`. Base `a6110a43439a2d6c7ea3ea5e7a55ffac9c74a143` (main tip ≥ a6110a4; P2-076 merged). Implementation `4a734e2d7f5b682bcc8505619ad43c51b65489c4`. The tip is the commit that adds this handoff.
+Branch: `task/P2-078-teacher-guardian-arrival`.
+- Original base (P2-078): `a6110a4` (P2-076 contracts).
+- Rebased onto: `74b73d823c67d85317eb05188f29f917e15e6b50` (main tip with P2-077 + P2-077b).
+- P2-078b impl: `33cffb59f1c7b95807ad154750ea094fa26606ba`. Tip = evidence commit after this file.
 Worktree: `/workspace/rideguard-wt-teacher-p2078`
 
-## Dependency: Backend P2-077 **not on main**
-- `docs/delivery/tasks.csv` P2-077 status: **assigned** (pending).
-- OpenAPI note: "Not implemented in cloud-api yet".
-- Probe on isolated temp cloud-api `:4178`: `POST /v1/visits/.../guardian-arrival` → **404** route not found.
-- Client is typed to P2-076 OpenAPI (`GuardianArrivalRequest` / `GuardianArrivalResponse`) and unit-tested with a **mocked** `fetch`. Live guardian-arrival path waits on P2-077.
+## Backend dependency (resolved on main)
+- **P2-077** `POST /v1/visits/{visitId}/guardian-arrival` — on main.
+- **P2-077b** `GET /v1/visits/{visitId}/students/{studentId}/guardians` (`listVisitStudentGuardians`) — on main.
+- Migration **0017** (`visit_party.actor_role` / `source`) — additive; **not** applied to the demo DB. Isolated integration DBs get it via sql.js additive columns on open.
 
 ## What changed (apps/teacher-web only)
-- `src/lib/guardianArrival.ts` — role gate (`pickup_staff` | `enhanced_verifier`), Enhanced-only visibility, synthetic linked-guardian catalog (name only; Casey→Jordan restricted → See office), post-confirm copy, authority-flag checks (arrival never enables handoff / clears holds), staff-safe error formatting.
-- `src/lib/api.ts` — `confirmGuardianArrival` → `POST /v1/visits/{visitId}/guardian-arrival` with **Idempotency-Key**; body only `{ studentId, guardianUserId }`.
-- `src/components/GuardianArrivalPanel.tsx` — checkpoint UI on the Enhanced visit card.
-- Wired into `EnhancedVerifierPanel` (shown only when pickup page is Enhanced). Standard mode does not surface the action.
-- Synthetic guardian IDs on `SYNTHETIC_IDS` (Avery / Casey).
 
-### Hard constraints honored
-- Arrival UI does **not** imply pickup authority, handoff confirmation, or hold clear.
-- Does **not** enable handoff controls from arrival.
+### P2-078b (this follow-on)
+- **Removed** the synthetic seed guardian catalog completely.
+- `listVisitStudentGuardians` client + types (`EligibleGuardian`, `VisitStudentGuardiansResponse`).
+- `GuardianArrivalPanel` loads guardians from the GET; confirms only when `confirmable:true`.
+- Restricted → `displayHint` / **See office** (no detail).
+- UI driven by `partyRecorded` + `arrivalConfirmed` (refresh list after POST).
+- **404 / 5xx / network** on the list → honest **Guardian list unavailable** — never falls back to synthetic data.
+- POST guardian-arrival unchanged (body `{studentId,guardianUserId}`; no authority granted).
+
+### Constraints (unchanged)
+- Arrival does not enable handoff or clear holds (response flags + client guards).
 - No GPS / geofence / hardware / QR bypass / Parent writes.
-- Restricted guardian → **See office** only (no restrictionDetail).
-- Holds stay visible via existing pickup Hold visibility (P2-067); arrival does not mutate them.
-
-## Files
-- `apps/teacher-web/src/lib/guardianArrival.ts` (new)
-- `apps/teacher-web/src/components/GuardianArrivalPanel.tsx` (new)
-- `apps/teacher-web/src/components/EnhancedVerifierPanel.tsx`
-- `apps/teacher-web/src/app/pickup/page.tsx`
-- `apps/teacher-web/src/lib/api.ts`, `types.ts`, `actors.ts`
-- `apps/teacher-web/test/guardian-arrival.test.ts` (new)
-- `apps/teacher-web/package.json`
-- `evidence/handoffs/TASK-P2-078.md`
-- `evidence/test-runs/2026-10-15-p2-078-teacher-guardian-arrival/`
-
-**Not edited:** `services/cloud-api`, contracts, Parent, RCC, display.
+- Enhanced checkpoint only; Standard does not show the action.
+- Roles: `pickup_staff` | `enhanced_verifier`.
 
 ## Verification
-Evidence: `evidence/test-runs/2026-10-15-p2-078-teacher-guardian-arrival/`
+Evidence (078b): `evidence/test-runs/2026-10-15-p2-078b-teacher-guardian-arrival/`
+Prior (078, pre-Backend): `evidence/test-runs/2026-10-15-p2-078-teacher-guardian-arrival/`
 
 | Check | Result |
 |-------|--------|
 | typecheck | PASS |
-| unit | **97/97** (mocked guardian-arrival client + role/list/restricted/copy/holds/handoff tests) |
+| unit | **99/99** |
 | next build | PASS |
-| integration regression | **6/6** on temp `:4178` (existing paths) |
-| guardian-arrival live | **blocked** — P2-077 absent (404) |
+| integration | **9/9** on temp `:4179` (list + fresh Avery confirm + ROLE_DENIED; migrations on isolated DB) |
 
 ## Gaps
-1. **P2-077 Backend** must land before live confirm works.
-2. **No staff list-guardians API** — UI uses a synthetic seed-mirror catalog (name + restricted flag only). Replace when Backend publishes a staff-safe linked-guardian read.
-3. OpenAPI guardian-arrival parameters do not list `Idempotency-Key`; client still sends it per task / local mutation convention — confirm with Backend when implementing P2-077.
-4. Q1–Q4 from P2-076 remain open (identity practice, restriction values, QR overwrite, corrections).
+1. Demo DB may lack migration 0017 — UI shows **guardian list unavailable** on 404/5xx rather than inventing data.
+2. No staff list outside visit/student scope (by design of P2-076b).
+3. Q1–Q4 from P2-076 still open. **RG-016** and **SEC-004** stay open.
 
 ## Non-claims
-- No merge, no push. No G1. **RG-016 and SEC-004 stay open.**
-- Ports **3002** and **4000** not called. Temp **4178** only; killed after.
-- Synthetic only.
+- No merge, no push. No G1. Synthetic only.
+- Ports **3002** and **4000** not called. Temp **4179** only; process killed and DB deleted.
+- `services/cloud-api` not edited.
 
 ## Tip stamp
