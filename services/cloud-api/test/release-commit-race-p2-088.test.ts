@@ -75,6 +75,16 @@ for (const driver of drivers) {
       assert.equal(v.json().valid, true, v.body);
       return { visit, del };
     }
+    async function newStaff() {
+      const staff2 = newUserId();
+      await db.run(`INSERT INTO app_user (id, display_name, email) VALUES (?, 'P2-088r3 staff', ?)`, [staff2, `${staff2.slice(-8)}@synthetic.invalid`]);
+      const rcc = await db.get<Record<string, unknown>>(`SELECT * FROM membership WHERE user_id = ? AND school_id = ? LIMIT 1`, [IDS.userOakRcc, IDS.schoolOak]);
+      assert.ok(rcc, 'rcc membership');
+      const cols = Object.keys(rcc!).filter((c) => c !== 'id' && c !== 'user_id');
+      await db.run(`INSERT INTO membership (id, user_id, ${cols.join(', ')}) VALUES (?, ?, ${cols.map(() => '?').join(', ')})`,
+        [randomUUID(), staff2, ...cols.map((c) => { const v = rcc![c]; return v != null && typeof v === 'object' && !(v instanceof Date) && !Array.isArray(v) ? JSON.stringify(v) : v; }) as never[]]);
+      return staff2;
+    }
     const vReserve = (visit: string, idem?: string, actor = IDS.userOakRcc, student = IDS.studentJordan) =>
       post(`/v1/visits/${visit}/students/${student}/reserve-release`, actor, { sessionId: IDS.sessionOakEnhanced, edgeEpoch: 1 }, idem);
     const auditCount = async (rid: string, action: string) =>
@@ -173,17 +183,75 @@ for (const driver of drivers) {
       assert.equal(rs.statusCode, 409, rs.body);
       assert.equal(rs.json().code, 'VISIT_MISMATCH');
       // another actor (also pickup_staff) → not a replay of the first actor's reservation
-      const staff2 = newUserId();
-      await db.run(`INSERT INTO app_user (id, display_name, email) VALUES (?, 'P2-088r3 staff', ?)`, [staff2, `${staff2.slice(-8)}@synthetic.invalid`]);
-      const rcc = await db.get<Record<string, unknown>>(`SELECT * FROM membership WHERE user_id = ? AND school_id = ? LIMIT 1`, [IDS.userOakRcc, IDS.schoolOak]);
-      assert.ok(rcc, 'rcc membership');
-      const cols = Object.keys(rcc!).filter((c) => c !== 'id' && c !== 'user_id');
-      await db.run(`INSERT INTO membership (id, user_id, ${cols.join(', ')}) VALUES (?, ?, ${cols.map(() => '?').join(', ')})`,
-        [randomUUID(), staff2, ...cols.map((c) => { const v = rcc![c]; return v != null && typeof v === 'object' && !(v instanceof Date) && !Array.isArray(v) ? JSON.stringify(v) : v; }) as never[]]);
+      const staff2 = await newStaff();
       const ra = await vReserve(visitA, key, staff2);
       assert.equal(ra.statusCode, 200, ra.body);
       assert.equal(ra.json().replay, false);
       assert.notEqual(ra.json().reservationId, r1.json().reservationId);
+    });
+
+    const dReserveOn = (a: FastifyInstance, del: string, visit: string, idem: string, actor = IDS.userOakRcc, student = IDS.studentJordan) =>
+      postOn(a, `/v1/delegations/${del}/reserve-release`, actor, {
+        studentId: student, sessionId: IDS.sessionOakEnhanced, visitId: visit, authorizationRevision: 1, edgeEpoch: 1,
+      }, idem);
+
+    it('NF-5 (delegation route): same Idempotency-Key for another visit or by another actor does not replay', async () => {
+      const key = randomUUID();
+      const { visit: vA, del: dA } = await delegateVisit();
+      const r1 = await dReserveOn(app, dA, vA, key);
+      assert.equal(r1.statusCode, 200, r1.body);
+      const same = await dReserveOn(app, dA, vA, key);
+      assert.equal(same.json().replay, true);
+      assert.equal(same.json().reservationId, r1.json().reservationId);
+      const { visit: vB, del: dB } = await delegateVisit();
+      const rb = await dReserveOn(app, dB, vB, key);
+      assert.equal(rb.statusCode, 200, rb.body);
+      assert.equal(rb.json().replay, false);
+      assert.notEqual(rb.json().reservationId, r1.json().reservationId);
+      assert.equal(rb.json().visitId, vB);
+      const staff2 = await newStaff();
+      const ra = await dReserveOn(app, dB, vB, key, staff2);
+      assert.equal(ra.statusCode, 200, ra.body);
+      assert.equal(ra.json().replay, false);
+      assert.notEqual(ra.json().reservationId, rb.json().reservationId);
+    });
+
+    async function sameKeyRounds(kind: 'neutral' | 'delegation') {
+      const outcomes = new Map<string, number>();
+      for (let i = 0; i < ROUNDS; i++) {
+        const { visit, del } = kind === 'neutral' ? { visit: await guardianVisit(), del: null } : await delegateVisit();
+        const key = randomUUID();
+        const fire = (a: FastifyInstance) => kind === 'neutral'
+          ? postOn(a, `/v1/visits/${visit}/students/${IDS.studentJordan}/reserve-release`, IDS.userOakRcc, { sessionId: IDS.sessionOakEnhanced, edgeEpoch: 1 }, key)
+          : dReserveOn(a, del!, visit, key);
+        const res = await Promise.all([fire(app), fire(app2)]);
+        const tag = res.map((x) => `${x.statusCode}${x.statusCode === 200 ? ':' + x.json().replay : ':' + x.json().code}`).sort().join('|');
+        outcomes.set(tag, (outcomes.get(tag) ?? 0) + 1);
+        for (const x of res) assert.ok(x.statusCode < 500, `round ${i}: ${x.statusCode} ${x.body}`);
+        const n = Number((await db.get<{ c: number }>(`SELECT COUNT(*) AS c FROM release_reservation WHERE visit_id = ?`, [visit]))?.c ?? 0);
+        assert.equal(n, 1, `round ${i}: reservations created`);
+        const oks = res.filter((x) => x.statusCode === 200);
+        for (const x of oks) assert.equal(x.json().reservationId, oks[0].json().reservationId, `round ${i}: same reservation`);
+        for (const x of res.filter((y) => y.statusCode !== 200)) assert.equal(x.statusCode, 409, x.body);
+        // same-key concurrent commit: no 5xx, one commit
+        const rid = String(oks[0].json().reservationId);
+        const ck = randomUUID();
+        const curl = kind === 'neutral' ? `/v1/release-reservations/${rid}/commit-consumption` : `/v1/delegations/${del}/commit-consumption`;
+        const cbody = kind === 'neutral' ? {} : { reservationId: rid };
+        const cs = await Promise.all([postOn(app, curl, IDS.userOakRcc, cbody, ck), postOn(app2, curl, IDS.userOakRcc, cbody, ck)]);
+        const ctag = 'commit:' + cs.map((x) => `${x.statusCode}${x.statusCode === 200 ? ':' + x.json().replay : ':' + x.json().code}`).sort().join('|');
+        outcomes.set(ctag, (outcomes.get(ctag) ?? 0) + 1);
+        for (const x of cs) assert.ok(x.statusCode < 500, `round ${i} commit: ${x.statusCode} ${x.body}`);
+        const commits = new Set(cs.filter((x) => x.statusCode === 200).map((x) => x.json().releaseCommitId));
+        assert.equal(commits.size, 1, `round ${i}: one commit id`);
+      }
+      console.log(`[P2-088 NF-8 same-key race ${driver} ${kind}] rounds=${ROUNDS} outcomes=${JSON.stringify(Object.fromEntries(outcomes))} separateConnections=${db2 != null}`);
+    }
+    it(`NF-8: ${ROUNDS} rounds same-actor same-key concurrent reserve (+commit) on the party-neutral route → no 5xx, exactly one reservation`, async () => {
+      await sameKeyRounds('neutral');
+    });
+    it(`NF-8: ${ROUNDS} rounds same-actor same-key concurrent reserve (+commit) on the delegation route → no 5xx, exactly one reservation`, async () => {
+      await sameKeyRounds('delegation');
     });
 
     it('NF-7: audit state_version reflects the row version after the write (reserve 1, commit 2; delegate commit records delegation version)', async () => {
