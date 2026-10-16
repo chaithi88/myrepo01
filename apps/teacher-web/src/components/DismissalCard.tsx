@@ -50,8 +50,11 @@ export function DismissalCard({
     allowHoldRetain &&
     (workspace === 'classroom' || workspace === 'pickup') &&
     retainElig.ok;
+  // Held / retained: authorize-release and physical handoff stay blocked (server domain).
   const canHandoff =
     workspace === 'pickup' &&
+    !held &&
+    !retained &&
     (dismissal.state === 'ready_for_pickup' || dismissal.state === 'release_authorized');
 
   const cardClass = [
@@ -171,6 +174,18 @@ export function DismissalCard({
               className="btn primary"
               disabled={!canHandoff || !online || busy || !dismissal.visitId}
               onClick={onHandoff}
+              data-testid="handoff-control"
+              title={
+                held
+                  ? 'Held — authorize release blocked'
+                  : retained
+                    ? 'Retained — not collected; handoff blocked'
+                    : !dismissal.visitId
+                      ? 'No visit linked'
+                      : !online
+                        ? 'Offline — mutations blocked'
+                        : undefined
+              }
             >
               {dismissal.state === 'release_authorized'
                 ? 'Confirm physical handoff'
