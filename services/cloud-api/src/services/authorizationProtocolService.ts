@@ -646,6 +646,10 @@ export async function commitConsumption(
       };
     }
 
+    // P2-088 NF-4: lock the reservation row before reading it (same as the party-neutral commit).
+    if (isUuid(body.reservationId)) {
+      await db.run(`UPDATE release_reservation SET expires_at = expires_at WHERE id = ? AND school_id = ?`, [body.reservationId, actor.schoolId]);
+    }
     const reservation = await db.get<ReservationRow>(
       `SELECT * FROM release_reservation WHERE id = ? AND school_id = ?`,
       [body.reservationId, actor.schoolId],
@@ -1028,6 +1032,10 @@ export async function commitReservation(
 
   try {
     return await db.transaction(async () => {
+      // P2-088 NF-4: take the reservation row lock first (portable no-op UPDATE; pg row lock, sql.js /
+      // PGlite are single-writer). A concurrent loser waits here, then reads the winner's commit and
+      // fails with 409 ALREADY_CONSUMED instead of a later party-check code.
+      await db.run(`UPDATE release_reservation SET expires_at = expires_at WHERE id = ? AND school_id = ?`, [reservationId, actor.schoolId]);
       const r = await db.get<PartyReservationRow>(
         `SELECT * FROM release_reservation WHERE id = ? AND school_id = ?`,
         [reservationId, actor.schoolId],
