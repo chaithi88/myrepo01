@@ -1,6 +1,6 @@
 # RG-016: Guardian arrival recording (decision proposal, P2-064)
 
-**Status:** PROPOSAL, awaiting Chandra's decision. Nothing here is implemented. No OpenAPI, schema, or product code changes. Local synthetic build only. RG-016 and SEC-004 stay open.
+**Status:** ACCEPTED, Option A as written (Chandra, ~9:30 PM CT 2026-10-15; overrides an earlier reject). **Implemented in contracts only** (TASK-P2-076, ADR-012: `POST /visits/{visitId}/guardian-arrival`); not in product code. Local synthetic build only. RG-016 and SEC-004 stay open. Q1–Q4 in §7 remain open.
 
 **Grounded in:** `docs/architecture/RG016_SESSION_CLOSE_AND_RESOLUTIONS.md` (P2-059c §1), `evidence/handoffs/TASK-P2-059c.md`, `database/migrations/0016_p2_059c_visit_party.sql`, `services/cloud-api/src/services/authorizationProtocolService.ts` (`assertVisitFamilyMatch`, `recordDelegateVisitParty`), `services/cloud-api/src/auth/roles.ts`, `services/cloud-api/src/db/seed.ts`, specs 03, 05, 07, 08, 09, 18.
 
@@ -134,8 +134,8 @@ Oakridge Elementary (synthetic), Enhanced Security, today's Chicago session. See
 
 ## 8. Decision
 
-- [ ] Approve recommended approach (Option A)
+- [x] Approve recommended approach (Option A)
 - [ ] Approve with edits: ______________________
 - [ ] Reject: ______________________
 
-Decided by: ____________ Date/time (CT): ____________
+Decided by: Chandra (relayed by RG Coordinator) Date/time (CT): ~9:30 PM 2026-10-15

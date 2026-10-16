@@ -1348,5 +1348,70 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
   }
 }
 
+// P2-076 / ADR-012: staff-confirmed checkpoint guardian arrival (Option A, Chandra-approved).
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const dir = join(root, 'fixtures', 'responses');
+  const v = (n) => ajv.getSchema(`rideguard-openapi#/components/schemas/${n}`);
+  const checks = [];
+  const run = (name, fn) => { try { const r = fn(); console.log(`PASS P2-076 ${name}${r ? `: ${r}` : ''}`); passed += 1; } catch (err) { console.error(`FAIL P2-076 ${name}: ${err.message}`); failed += 1; } };
+  const item = doc.paths['/visits/{visitId}/guardian-arrival'];
+  run('route present, POST only, operationId', () => {
+    if (!item) throw new Error('missing route');
+    if (Object.keys(item).some((m) => m !== 'post')) throw new Error('POST only');
+    if (item.post.operationId !== 'confirmGuardianArrival') throw new Error('operationId');
+    if (doc.paths['/v1/visits/{visitId}/guardian-arrival']) throw new Error('no /v1 prefix in yaml');
+  });
+  const op = item?.post ?? {};
+  const d = op.description ?? '';
+  run('roles pickup_staff/enhanced_verifier only; multi-role stamped', () => {
+    for (const t of ['`pickup_staff`', '`enhanced_verifier`', 'QR_VALIDATE_ROLES', '`ROLE_DENIED`', '`rcc_operator`', 'actorRole']) if (!d.includes(t)) throw new Error(`description must mention ${t}`);
+    const roles = doc.components.schemas.GuardianArrivalResponse.properties.visitParty.properties.actorRole.enum;
+    if (JSON.stringify(roles) !== JSON.stringify(['pickup_staff', 'enhanced_verifier'])) throw new Error('actorRole enum');
+  });
+  run('error codes per proposal table', () => {
+    const txt = (c) => op.responses[c]?.description ?? '';
+    for (const c of ['ROLE_DENIED', 'CROSS_SCHOOL_DENIED']) if (!txt('403').includes(c)) throw new Error(`403 ${c}`);
+    if (!txt('404').includes('NOT_FOUND')) throw new Error('404');
+    for (const c of ['SESSION_CLOSED', 'INVALID_TRANSITION', 'VISIT_MISMATCH', 'VISIT_DISASSOCIATED', 'PICKUP_RESTRICTED', 'VISIT_PARTY_CONFLICT']) if (!txt('409').includes(c)) throw new Error(`409 ${c}`);
+    if (!txt('422').includes('VALIDATION')) throw new Error('422');
+    if (op.responses['413']?.$ref !== '#/components/responses/PayloadTooLarge') throw new Error('413');
+    if (op.responses['400']?.$ref !== '#/components/responses/MalformedJsonBody') throw new Error('400');
+    if (!/no `restrictionDetail`/.test(txt('409'))) throw new Error('PICKUP_RESTRICTED must carry no restrictionDetail');
+  });
+  run('arrival is not authority; parent never writes; delegate QR only', () => {
+    const dn = d.replace(/\s+/g, ' ');
+    for (const t of ['does not grant pickup authority', 'confirm physical handoff', 'clear or bypass a hold', 'Parent self-reported arrival never', 'no staff-confirm or QR-less delegate path', 'Idempotent', '(c1)']) if (!dn.includes(t)) throw new Error(`description must state: ${t}`);
+    if (op.requestBody.content['application/json'].schema.$ref !== '#/components/schemas/GuardianArrivalRequest') throw new Error('request schema');
+    const req = doc.components.schemas.GuardianArrivalRequest;
+    if (req.additionalProperties !== false || JSON.stringify(Object.keys(req.properties).sort()) !== '["guardianUserId","studentId"]') throw new Error('request must be {studentId, guardianUserId} only');
+  });
+  run('fixtures', () => {
+    const cases = [
+      ['guardian-arrival.response.json', 'GuardianArrivalResponse', true],
+      ['guardian-arrival.idempotent.response.json', 'GuardianArrivalResponse', true],
+      ['guardian-arrival.grants-authority.invalid.json', 'GuardianArrivalResponse', false],
+      ['guardian-arrival.clears-holds.invalid.json', 'GuardianArrivalResponse', false],
+      ['guardian-arrival.delegation-set.invalid.json', 'GuardianArrivalResponse', false],
+      ['guardian-arrival.restriction-detail.invalid.json', 'GuardianArrivalResponse', false],
+      ['guardian-arrival-request.valid.json', 'GuardianArrivalRequest', true],
+      ['guardian-arrival-request.extra-field.invalid.json', 'GuardianArrivalRequest', false],
+      ['guardian-arrival-request.source.invalid.json', 'GuardianArrivalRequest', false],
+      ['guardian-arrival.pickup-restricted.error.json', 'ErrorBody', true],
+      ['guardian-arrival.party-conflict.error.json', 'ErrorBody', true],
+    ];
+    for (const [f, s, ok] of cases) if (v(s)(loadJson(join(dir, f))) !== ok) throw new Error(`${f} must be ${ok ? 'accepted' : 'rejected'}`);
+    for (const f of ['guardian-arrival.pickup-restricted.error.json']) { const x = loadJson(join(dir, f)); if ('restrictionDetail' in x || /custody/i.test(x.message)) throw new Error('no restriction detail'); }
+    return `${cases.length} fixtures`;
+  });
+  run('ADR-012 accepted and linked', () => {
+    const dec = readFileSync(join(root, '..', '..', 'docs', 'architecture', 'DECISIONS.md'), 'utf8');
+    const st = readFileSync(join(root, '..', '..', 'docs', 'architecture', 'ARCHITECTURE_STATUS.md'), 'utf8');
+    if (!/## ADR-012/.test(dec) || !dec.includes('RG016_GUARDIAN_ARRIVAL_PROPOSAL.md')) throw new Error('DECISIONS ADR-012');
+    if (!/\| ADR-012 \|/.test(st)) throw new Error('ARCHITECTURE_STATUS ADR-012');
+  });
+}
+
 console.log(`---\npassed=${passed} failed=${failed}`);
 process.exit(failed === 0 ? 0 : 1);

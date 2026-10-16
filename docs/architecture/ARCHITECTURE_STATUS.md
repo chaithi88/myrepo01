@@ -12,6 +12,7 @@ This list separates **accepted for this workspace** from **still proposed**. It 
 | ADR-009 | No pickup-bay entities | Accepted (PRD-004). Lane + batch only. |
 | ADR-010 | Parent-web on **Next.js** | Accepted for P2 (Chandra, 2026-09-17 CT). OpenAPI id **D16**. Not Vite. |
 | ADR-011 | `services/cloud-api` stays **Fastify** | Accepted for this workspace (TASK-P2-033, 2026-10-02). Decision only — **not** a Nest rewrite and **not** a second backend. |
+| ADR-012 | Guardian arrival = **staff-confirmed checkpoint** (RG-016 Option A) | Accepted for local synthetic (Chandra, ~9:30 PM CT 2026-10-15). Contracts only (P2-076); cloud-api pending. Arrival is not authority. RG-016 / SEC-004 open. |
 
 ## Proposed
 

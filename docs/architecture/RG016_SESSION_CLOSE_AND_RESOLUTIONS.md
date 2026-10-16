@@ -504,3 +504,8 @@ cloud-api does not yet do any of the following:
 1. How a guardian arrival is recorded against a visit (c1). There's no route today.
 2. Whether staff can attest a delegate arrival without a QR validation.
 3. Whether caps also apply to close acknowledgements and other free-text fields.
+
+## P2-076 — Guardian arrival recording (ADR-012, accepted; contracts only)
+
+Chandra approved Option A of `RG016_GUARDIAN_ARRIVAL_PROPOSAL.md` (~9:30 PM CT 2026-10-15, local synthetic). The P2-059c open item "how a guardian arrival is recorded (c1)" is now contracted as `POST /visits/{visitId}/guardian-arrival` (`pickup_staff` / `enhanced_verifier` at the visit's school). It writes a guardian `visit_party` row that satisfies only the family-match (c1) input; Enhanced reserve/commit and handoff preconditions are otherwise unchanged, and arrival grants no authority. New codes: 409 `PICKUP_RESTRICTED`, 409 `VISIT_PARTY_CONFLICT`. Status: **accepted, implemented in contracts; not in product.** RG-016 and SEC-004 stay open.
+

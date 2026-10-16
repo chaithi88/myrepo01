@@ -121,3 +121,19 @@ Versions were selected at bootstrap against currently installed Node v20; NestJS
 | Evidence | `services/cloud-api` (Fastify); specs/02 NestJS proposal; ADR-002; ADR-010 backend-policy row; OPEN_DECISIONS L03 (majors still proposed). |
 | Follow-up | Coordinator may reconcile stale board/status lines that still say cloud-api is NestJS or "stack undecided." Do not treat this ADR as approval to migrate. |
 
+## ADR-012 — Guardian arrival: staff-confirmed checkpoint (RG-016 Option A)
+
+| Field | Value |
+|-------|-------|
+| Status | **accepted** for the local synthetic build (Chandra approved Option A as written, ~9:30 PM CT 2026-10-15; overrides an earlier reject). Contracts only (TASK-P2-076); not implemented in cloud-api. RG-016 and SEC-004 stay **open**. |
+| Date | 2026-10-15 |
+| Owner | RG Architect |
+| Reviewers | RG Coordinator; RG Backend (implements the guardian `visit_party` write); RG Teacher (checkpoint UI later) |
+| Problem | Enhanced reserve/commit family match (P2-059c (c)) needs a `visit_party` row. Only QR validate writes one, and only for delegates (c2). Nothing recorded guardian arrival (c1), so in-person guardians failed closed with 409 `VISIT_MISMATCH`. |
+| Options | (A) staff-confirmed checkpoint; (B) parent self-report counts; (C) parent self-report + staff confirm. See `docs/architecture/RG016_GUARDIAN_ARRIVAL_PROPOSAL.md` §2. |
+| Decision | **Option A.** `POST /v1/visits/{visitId}/guardian-arrival` (`confirmGuardianArrival`), body `{studentId, guardianUserId}`, callable only by `pickup_staff` / `enhanced_verifier` at the visit's school (same set as `QR_VALIDATE_ROLES`). The server re-derives school, session, `visit_student`, active guardian relationship, disassociation and restriction, then writes one guardian `visit_party` row stamped with actor, role and time. Idempotent for the same guardian; a different existing party is 409 `VISIT_PARTY_CONFLICT`. Restricted relationship is 409 `PICKUP_RESTRICTED` with no detail (E1). |
+| Effect | The row satisfies **only** the family-match (c1) input. Enhanced reserve/commit and physical-handoff preconditions are otherwise unchanged. |
+| Non-goals | Arrival grants no pickup authority, confirms no handoff, clears/bypasses no hold, authorizes no exit, marks nobody collected, grants no role. No parent write (parent self-report never writes `visit_party`). No QR bypass for delegates (deferred). No GPS, geofence, hardware, bay or per-student auth expansion. Standard/Enhanced only; Standard unchanged. Synthetic data only. |
+| Security | No new trust boundary: same in-person staff roles as QR validate. School scope and synthetic bearer (SEC-003) unchanged. |
+| Open | Q1 in-person ID check practice; Q2 restriction values; Q3 QR validate overwriting a guardian row (today it overwrites; unchanged); Q4 who corrects a mistaken confirmation. Event `visit.party_recorded` deferred. Optional additive columns `source`, `actor_role` recommended to Backend. |
+| Evidence | `packages/contracts/openapi/openapi.yaml` (`/visits/{visitId}/guardian-arrival`, `GuardianArrivalRequest`, `GuardianArrivalResponse`); `evidence/handoffs/TASK-P2-076.md`. |
