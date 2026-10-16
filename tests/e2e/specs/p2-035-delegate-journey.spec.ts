@@ -119,7 +119,11 @@ async function setParentSchoolDateToday(parent: Page): Promise<void> {
   }, date);
   await expect(box).toHaveValue(date);
   await parent.getByRole('button', { name: /Apply date/i }).click();
-  await expect(parent.getByTestId('today-date-tz')).toContainText(date, { timeout: 15_000 });
+  // P2-085 selector drift: Parent now renders a human date ("Fri, Oct 16, 2026") instead of ISO (test-only fix).
+  const [y, m, d] = date.split('-').map(Number);
+  const human = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
+    .format(new Date(Date.UTC(y, m - 1, d)));
+  await expect(parent.getByTestId('today-date-tz')).toContainText(new RegExp(`${date}|${human}`), { timeout: 15_000 });
 }
 
 async function signInAvery(parent: Page): Promise<void> {

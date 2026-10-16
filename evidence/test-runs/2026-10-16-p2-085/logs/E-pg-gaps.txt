@@ -1,0 +1,64 @@
+health: {"ok":true,"service":"cloud-api","persistence":"pg"}
+
+Running 7 tests using 1 worker
+
+  ✓  1 [chrome] › tests/e2e/specs/p2-085-gaps.spec.ts:59:5 › G-CANCEL parent cancels a real eligible pending plan-change request; backend shows cancelled (1.1s)
+  ✓  2 [chrome] › tests/e2e/specs/p2-085-gaps.spec.ts:85:5 › G-RF restricted guardian (Casey→Jordan): Jordan omitted on Today; plan/delegation writes PICKUP_RESTRICTED; no ref leaked (708ms)
+  ✘  3 [chrome] › tests/e2e/specs/p2-085-gaps.spec.ts:107:5 › G-ARRIVAL teacher confirms guardian arrival; restricted shows See office; no authority granted (1.0m)
+  ✓  4 [chrome] › tests/e2e/specs/p2-085-gaps.spec.ts:122:5 › G-HOLD Hold visibility panel on /pickup (pickup staff) is present and matches backend holds (931ms)
+  ✓  5 [chrome] › tests/e2e/specs/p2-085-gaps.spec.ts:129:5 › G-ISO Pine RCC sees no Oak data in RCC; Oak routes with Pine header denied (6.0s)
+  ✓  6 [chrome] › tests/e2e/specs/p2-085-gaps.spec.ts:145:5 › G-STALE teacher shows stale/disconnected banner when the API stream drops (no fake success) (964ms)
+  ✘  7 [chrome] › tests/e2e/specs/p2-085-gaps.spec.ts:235:5 › G-R1-UI Enhanced "Authorize + confirm handoff" without reserve/commit is refused; dismissal stays ready (158ms)
+
+
+  1) [chrome] › tests/e2e/specs/p2-085-gaps.spec.ts:107:5 › G-ARRIVAL teacher confirms guardian arrival; restricted shows See office; no authority granted 
+
+    [31mTest timeout of 60000ms exceeded.[39m
+
+    Error: locator.click: Test timeout of 60000ms exceeded.
+    Call log:
+    [2m  - waiting for getByTestId('guardian-arrival-confirm').first()[22m
+
+
+      113 |   await expect(panel).toBeVisible({ timeout: 20_000 });
+      114 |   await expect(page.getByTestId('guardian-arrival-see-office')).toHaveText(/See office/);
+    > 115 |   await page.getByTestId('guardian-arrival-confirm').first().click();
+          |                                                              ^
+      116 |   await expect(page.getByTestId('guardian-arrival-confirmed')).toContainText(/verification still required/i);
+      117 |   const l = await api('GET', `/v1/visits/${VISIT_ENH}/students/${JORDAN}/guardians`, '33333333-3333-4333-8333-333333333305');
+      118 |   expect(l.body.partyRecorded).toBe('guardian');
+        at /workspace/rideguard-wt-qa-p2085/tests/e2e/specs/p2-085-gaps.spec.ts:115:62
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    evidence/test-runs/2026-10-16-p2-085/logs/pw-output/pg-gaps/p2-085-gaps-G-ARRIVAL-teac-a4868-office-no-authority-granted-chrome/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: evidence/test-runs/2026-10-16-p2-085/logs/pw-output/pg-gaps/p2-085-gaps-G-ARRIVAL-teac-a4868-office-no-authority-granted-chrome/error-context.md
+
+  2) [chrome] › tests/e2e/specs/p2-085-gaps.spec.ts:235:5 › G-R1-UI Enhanced "Authorize + confirm handoff" without reserve/commit is refused; dismissal stays ready 
+
+    Error: fresh DB: Jordan Enhanced dismissal must be ready_for_pickup
+
+    [2mexpect([22m[31mreceived[39m[2m).[22mtoBe[2m([22m[32mexpected[39m[2m) // Object.is equality[22m
+
+    Expected: [32m"ready_for_pickup"[39m
+    Received: [31m"handed_over"[39m
+
+      237 |   const before = await api('GET', `/v1/dismissals?sessionId=${OAK_SESSION_ENH}`, '33333333-3333-4333-8333-333333333301');
+      238 |   const row0 = before.body.dismissals.find((d: any) => d.dismissalId === DISMISSAL);
+    > 239 |   expect(row0?.state, 'fresh DB: Jordan Enhanced dismissal must be ready_for_pickup').toBe('ready_for_pickup');
+          |                                                                                       ^
+      240 |   await waitForTeacherShell(page);
+      241 |   await selectSyntheticActor(page, TEACHER_SELECTORS.actorPickupStaff);
+      242 |   await openPickupWorkspace(page);
+        at /workspace/rideguard-wt-qa-p2085/tests/e2e/specs/p2-085-gaps.spec.ts:239:87
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    evidence/test-runs/2026-10-16-p2-085/logs/pw-output/pg-gaps/p2-085-gaps-G-R1-UI-Enhanc-97c87-fused-dismissal-stays-ready-chrome/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2 failed
+    [chrome] › tests/e2e/specs/p2-085-gaps.spec.ts:107:5 › G-ARRIVAL teacher confirms guardian arrival; restricted shows See office; no authority granted 
+    [chrome] › tests/e2e/specs/p2-085-gaps.spec.ts:235:5 › G-R1-UI Enhanced "Authorize + confirm handoff" without reserve/commit is refused; dismissal stays ready 
+  5 passed (1.2m)
+exit=1

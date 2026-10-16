@@ -1,0 +1,50 @@
+
+> @rideguard/rcc@0.1.0 test
+> vitest run
+
+
+ RUN  v4.1.11 /workspace/rideguard-wt-qa-p2085/apps/rcc
+
+ ❯ realapi/p2048c.realapi.test.ts (9 tests | 2 failed) 780ms
+     × handoffOrBlock (the RCC handoff path) turns 409 VISIT_DISASSOCIATED into a visit-observation disassociation; nothing changes; no re-link 32ms
+     × a normal visit still hands off through the same helper 16ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  realapi/p2048c.realapi.test.ts > P2-048c real cloud-api: VISIT_DISASSOCIATED on the RCC handoff call > handoffOrBlock (the RCC handoff path) turns 409 VISIT_DISASSOCIATED into a visit-observation disassociation; nothing changes; no re-link
+AssertionError: expected CloudApiError: Student is not associated … { …(4) } to be an instance of HandoffVisitDisassociatedError
+ ❯ realapi/p2048c.realapi.test.ts:428:17
+    426|       (e: unknown) => e,
+    427|     );
+    428|     expect(err).toBeInstanceOf(HandoffVisitDisassociatedError);
+       |                 ^
+    429|     const blocked = err as HandoffVisitDisassociatedError;
+    430|     expect(blocked.code).toBe('VISIT_DISASSOCIATED');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  realapi/p2048c.realapi.test.ts > P2-048c real cloud-api: VISIT_DISASSOCIATED on the RCC handoff call > a normal visit still hands off through the same helper
+CloudApiError: Student is not associated with the active visit
+ ❯ CloudApiClient.request src/api/client.ts:194:13
+    192|
+    193|     if (!res.ok) {
+    194|       throw new CloudApiError(res.status, (json as ApiErrorBody) ?? {}…
+       |             ^
+    195|     }
+    196|     return json as T;
+ ❯ handoffOrBlock src/lib/handoffBlock.ts:57:12
+ ❯ realapi/p2048c.realapi.test.ts:467:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed | 22 passed (23)
+      Tests  2 failed | 214 passed (216)
+   Start at  09:24:03
+   Duration  3.60s (transform 2.95s, setup 0ms, import 5.52s, tests 4.17s, environment 7.63s)
+
+npm ERR! Lifecycle script `test` failed with error: 
+npm ERR! Error: command failed 
+npm ERR!   in workspace: @rideguard/rcc@0.1.0 
+npm ERR!   at location: /workspace/rideguard-wt-qa-p2085/apps/rcc 
+exit=1

@@ -1,0 +1,11 @@
+# P2-085 commands (passwords redacted; the PG password lived only in /tmp/rg-qa-p2085-pg/pw, now removed)
+- npm ci; npm run build (workspace); unit: scripts/run-unit-api.sh (cloud-api sqljs + pglite, web units, rcc unit, teacher live integration)
+- handoff: `P2085_DRIVER={sqljs|pglite|pg} node --import tsx --test tests/acceptance/p2-085/handoff-r1-r2.test.ts`
+- PG: `tests/acceptance/p2-085/throwaway-pg.sh start`; `eval "$(throwaway-pg.sh env)"`; `node --import tsx tests/acceptance/p2-085/pg-unreachable-selftest.ts 55499`; `node --import tsx --test tests/acceptance/tcp-pg-guard-selftest.ts`
+- acceptance: `node --import tsx --test tests/acceptance/*.test.ts tests/acceptance/{parent-enhanced,p2-045,p2-054}/*.test.ts` (+ p2-080 on sqljs)
+- stacks: `scripts/stack.sh apps-up | api <name> [sqljs|pg] | api-down | all-down`; `scripts/p2045-stack.sh up <tag> sqljs | down | rcc-up | rcc-down`
+- pg browser DB: `node --import tsx tests/acceptance/p2-085/make-pg-stack-db.ts rg_qa_p2085_browser`, then `CLOUD_DATABASE_URL=postgresql://rg_qa_p2085:***@127.0.0.1:55480/rg_qa_p2085_browser scripts/stack.sh api pg-* pg` (fresh DB per spec group)
+- xschool fixtures: `CLOUD_SQLITE_PATH=… node --import tsx tests/acceptance/p2-085/seed-p2085-fixtures.ts pine,oakhold` (API stopped)
+- G-RC: `rc-setup.ts api` (API up), stop the API, `CLOUD_SQLITE_PATH=/tmp/p2085-db/rc.sqlite rc-setup.ts db`, `KEEP=1 stack.sh api rc sqljs`, then `e2e.sh sqljs-rc tests/e2e/specs/p2-085-gaps.spec.ts --grep G-RC`
+- e2e: `scripts/e2e.sh <label> <specs…> [--grep …]` (channel chrome, DISPLAY=:12)
+- teardown: all-down, p2045 down/rcc-down, kill 5186, throwaway-pg.sh stop, rm -rf /tmp/p2085-db /tmp/p2085-edge, restore next-env.d.ts, remove stray p2-045/p2-054 run artifacts and Next-generated AGENTS.md/CLAUDE.md

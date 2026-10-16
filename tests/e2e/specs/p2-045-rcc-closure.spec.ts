@@ -213,8 +213,15 @@ test('7d close/reopen: non-admin blocked; server reasons shown; close -> reopen 
     for (const id of Object.values(C)) {
       const reason = admin.getByTestId(`ack-reason-${id}`);
       if (await reason.count()) {
-        await reason.selectOption({ index: 1 });
-        await admin.getByTestId(`ack-followup-${id}`).selectOption({ index: 1 });
+        // P2-085 drift: P2-065a/P2-070 made the acknowledgement fields free text (<=500 chars) (test-only fix).
+        const isSelect = await reason.evaluate((el) => el.tagName === 'SELECT');
+        if (isSelect) {
+          await reason.selectOption({ index: 1 });
+          await admin.getByTestId(`ack-followup-${id}`).selectOption({ index: 1 });
+        } else {
+          await reason.fill('P2-085 synthetic: awaiting office follow-up');
+          await admin.getByTestId(`ack-followup-${id}`).fill('P2-085 synthetic: next school day');
+        }
       }
     }
   };

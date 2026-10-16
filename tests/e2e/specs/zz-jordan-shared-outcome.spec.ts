@@ -49,7 +49,10 @@ async function setParentSchoolDateToday(parent: import('@playwright/test').Page)
   }, date);
   await expect(box).toHaveValue(date);
   await parent.getByRole('button', { name: /Apply date/i }).click();
-  await expect(parent.getByTestId('today-date-tz')).toContainText(date, { timeout: 15_000 });
+  // P2-085 selector drift: human date format (test-only fix)
+  { const [yy, mm, dd] = date.split('-').map(Number);
+    const human = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(Date.UTC(yy, mm - 1, dd)));
+    await expect(parent.getByTestId('today-date-tz')).toContainText(new RegExp(`${date}|${human}`), { timeout: 15_000 }); }
   return date;
 }
 
