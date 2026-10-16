@@ -46,3 +46,13 @@ Migrations are applied via **node-pg** (embedded binaries ship `initdb` / `pg_ct
 `migrate.mjs` is the **single** migrate path (P2-051): `database/schema.sql`, then every `database/migrations/NNNN_*.sql` from `0002` in lexical order. Additive only, no flags (`--reset` lives only in `start`/`stop`). `CLOUD_DATABASE_URL` / `EDGE_DATABASE_URL`, when set, choose the target(s); only the URLs given are migrated. `../scripts/postgres-migrate-tcp.sh` is a thin wrapper around it.
 
 See `infra/RUNBOOK-tcp-startup.md` for full cloud-api + edge + seed + mint procedure.
+
+### rideguard_edge schema policy (P2-072)
+
+`rideguard_edge` is a **parity/CI mirror of the full cloud schema**, not an Edge
+runtime store: the Edge service has no `pg` dependency and persists to the NDJSON
+journal in `EDGE_DATA_DIR`. `migrate.mjs` therefore applies the same
+`schema.sql` + every `database/migrations/NNNN_*.sql` to both DBs — never
+hand-pick a subset for edge (P2-063 applied only 0013/0014 to the demo edge, which
+left it lacking 0012/0015/0016). To bring a drifted edge to parity, back it up and
+run `EDGE_DATABASE_URL=<edge url> npm run migrate` (additive, idempotent).
