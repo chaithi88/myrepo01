@@ -1,0 +1,117 @@
+# reviewed=7b5e387fc8373c6c29d0dc66b1e6a0e32c0e5ebf driver=pglite
+TAP version 13
+# PROBE[pglite] RF-1 restricted /relationships -> 200/ok body={"relationships":[]}
+# PROBE[pglite] RF-1 restricted /parent/today -> 200/ok jordanShown=false leak=false body={"generatedAt":"2026-10-16T05:57:40.045Z","schoolId":"22222222-2222-4222-8222-222222222201","schoolName":"Oakridge Elementary (synthetic)","timezone":"America/Chicago","schoolDate":"2026-10-16","guardian":{"userId":"33333333-3333-4333-8333-333333083510","displayName":"P2-082s guardian"},"children":[
+# PROBE[pglite] RF-1 shape relationships same=true today same=false
+# PROBE[pglite]   today restricted={"generatedAt":"2026-10-16T05:57:40.079Z","schoolId":"22222222-2222-4222-8222-222222222201","schoolName":"Oakridge Elementary (synthetic)","timezone":"America/Chicago","schoolDate":"2026-10-16","guardian":{"userId":"G","displayName":"P2-082s guardian"},"children":[],"privacyNote":"Fictional — synthetic demo data"}
+#   today never={"generatedAt":"2026-10-16T05:57:40.076Z","schoolId":"22222222-2222-4222-8222-222222222201","schoolName":"Oakridge Elementary (synthetic)","timezone":"America/Chicago","schoolDate":"2026-10-16","guardian":{"userId":"G","displayName":"P2-082s guardian"},"children":[],"privacyNote":"Fictional — synthetic demo data"}
+# PROBE[pglite] RF-1 active+restricted -> 0 entries [] leak=false
+# PROBE[pglite] RF-1 restricted+active -> 0 entries [] leak=false
+# PROBE[pglite] RF-1 expired+active -> 1 entries [{"s":"active","ref":null}] leak=false
+# PROBE[pglite] Casey /relationships 200/ok body={"relationships":[]} ; today leak=false
+# Subtest: P2-083s RF-1/2/3 recheck (pglite)
+    # Subtest: RF-1 restricted guardian: /v1/relationships omits link, no raw ref anywhere; /parent/today omits child
+    ok 1 - RF-1 restricted guardian: /v1/relationships omits link, no raw ref anywhere; /parent/today omits child
+      ---
+      duration_ms: 29.352174
+      ...
+    # Subtest: RF-1 shape: restricted vs never-linked vs expired guardian responses are byte-identical (modulo ids)
+    ok 2 - RF-1 shape: restricted vs never-linked vs expired guardian responses are byte-identical (modulo ids)
+      ---
+      duration_ms: 31.667436
+      ...
+    # Subtest: RF-1 multi-row: active+restricted (both orders) omitted; expired+active one entry, null ref
+    ok 3 - RF-1 multi-row: active+restricted (both orders) omitted; expired+active one entry, null ref
+      ---
+      duration_ms: 18.01932
+      ...
+    # Subtest: RF-1 seed Casey (restricted-visibility) sees no raw ref
+    ok 4 - RF-1 seed Casey (restricted-visibility) sees no raw ref
+      ---
+      duration_ms: 12.498847
+      ...
+# PROBE[pglite] RF-2 single create -> 409/PICKUP_RESTRICTED changed=[] leak=false body={"code":"PICKUP_RESTRICTED","message":"Not available for this student; see the office","requestId":"req_mvak32qt_7x6rni"}
+    # Subtest: RF-2 restricted (single row) plan-change create -> 409 PICKUP_RESTRICTED, nothing written
+    ok 5 - RF-2 restricted (single row) plan-change create -> 409 PICKUP_RESTRICTED, nothing written
+      ---
+      duration_ms: 44.199211
+      ...
+# PROBE[pglite] RF-2 multi create order0 -> 409/PICKUP_RESTRICTED changed=[] leak=false body={"code":"PICKUP_RESTRICTED","message":"Not available for this student; see the office","requestId":"req_mvak32rq_cei33q"}
+# PROBE[pglite] RF-2 multi create order1 -> 409/PICKUP_RESTRICTED changed=[] leak=false body={"code":"PICKUP_RESTRICTED","message":"Not available for this student; see the office","requestId":"req_mvak32sf_vnb92e"}
+    # Subtest: RF-2 restricted (active + restricted rows, both orders) create -> 409, nothing written
+    ok 6 - RF-2 restricted (active + restricted rows, both orders) create -> 409, nothing written
+      ---
+      duration_ms: 48.611754
+      ...
+# PROBE[pglite] RF-2 cancel -> 409/PICKUP_RESTRICTED changed=[] leak=false body={"code":"PICKUP_RESTRICTED","message":"Not available for this student; see the office","requestId":"req_mvak32tb_cv6yey"}
+# PROBE[pglite] RF-2 cancel after lift -> 200/ok
+    # Subtest: RF-2 guardian cancel by restricted owner -> 409, nothing written; after lift -> 200
+    ok 7 - RF-2 guardian cancel by restricted owner -> 409, nothing written; after lift -> 200
+      ---
+      duration_ms: 46.106989
+      ...
+# PROBE[pglite] RF-2 eligible GET plan before restrict -> 200/ok
+# PROBE[pglite] RF-2 restricted GET /pickup-plans/:id -> 403/RELATIONSHIP_REQUIRED body={"code":"RELATIONSHIP_REQUIRED","message":"No active guardian-student relationship","requestId":"req_mvak32ub_l3576g"}
+# PROBE[pglite] RF-2 restricted GET /pickup-plans/:id/change-requests -> 403/RELATIONSHIP_REQUIRED
+# PROBE[pglite] RF-2 restricted GET /pickup-plans?studentId -> 403/RELATIONSHIP_REQUIRED plans=undefined body={"code":"RELATIONSHIP_REQUIRED","message":"No active guardian-student relationship","requestId":"req_mvak32ul_bl1b7f"}
+# PROBE[pglite] RF-2 restricted GET /pickup-plans (list) -> 200/ok plans=0 jordan=false
+# PROBE[pglite] expired-only GET /pickup-plans?studentId -> 403/RELATIONSHIP_REQUIRED plans=undefined; never-linked -> 403/RELATIONSHIP_REQUIRED
+    # Subtest: RF-2 reads: GET plan + change-requests -> 403; also probe GET /v1/pickup-plans list (unchanged listPickupPlans)
+    ok 8 - RF-2 reads: GET plan + change-requests -> 403; also probe GET /v1/pickup-plans list (unchanged listPickupPlans)
+      ---
+      duration_ms: 27.409756
+      ...
+    # Subtest: NOTE GET /v1/pickup-plans list for expired-only and never-linked guardian (comparison)
+    ok 9 - NOTE GET /v1/pickup-plans list for expired-only and never-linked guardian (comparison)
+      ---
+      duration_ms: 11.079657
+      ...
+# PROBE[pglite] RF-2 no-perm restricted -> 403/PERMISSION_DENIED changed=[] leak=false body={"code":"PERMISSION_DENIED","message":"Guardian lacks request_plan_change permission","requestId":"req_mvak32vf_enmq9l"}
+    # Subtest: RF-2 permission ordering: restricted guardian without request_plan_change -> 403 PERMISSION_DENIED (documented order)
+    ok 10 - RF-2 permission ordering: restricted guardian without request_plan_change -> 403 PERMISSION_DENIED (documented order)
+      ---
+      duration_ms: 22.225275
+      ...
+# PROBE[pglite] RF-3 create -> 409/PICKUP_RESTRICTED changed=[] leak=false body={"code":"PICKUP_RESTRICTED","message":"Not available for this student; see the office","requestId":"req_mvak32wg_d6pzqe"}
+# PROBE[pglite] RF-3 existing delegate reserve -> 409/VISIT_MISMATCH rowsUnchanged=true
+    # Subtest: RF-3 restricted guardian POST /v1/delegations -> 409, nothing written; existing delegation + visit_party untouched; delegate still refused at reserve
+    ok 11 - RF-3 restricted guardian POST /v1/delegations -> 409, nothing written; existing delegation + visit_party untouched; delegate still refused at reserve
+      ---
+      duration_ms: 49.395709
+      ...
+# PROBE[pglite] RF-3 expired+active -> 201/ok delegationRows 0->1
+# PROBE[pglite] RF-3 active+expired -> 201/ok delegationRows 0->1
+# PROBE[pglite] RF-3 active+restricted -> 409/PICKUP_RESTRICTED changed=[] leak=false body={"code":"PICKUP_RESTRICTED","message":"Not available for this student; see the office","requestId":"req_mvak32xy_x6jjwq"}
+# PROBE[pglite] RF-3 restricted+active -> 409/PICKUP_RESTRICTED changed=[] leak=false body={"code":"PICKUP_RESTRICTED","message":"Not available for this student; see the office","requestId":"req_mvak32yk_58l3n6"}
+# PROBE[pglite] restricted GET /v1/delegations -> 200/ok count=0 leak=false
+    # Subtest: RF-3 expired+active both orders -> 201 (inserted); active+restricted both orders -> 409
+    ok 12 - RF-3 expired+active both orders -> 201 (inserted); active+restricted both orders -> 409
+      ---
+      duration_ms: 63.79654
+      ...
+    # Subtest: NOTE listDelegations for restricted guardian (Backend item 5, unchanged)
+    ok 13 - NOTE listDelegations for restricted guardian (Backend item 5, unchanged)
+      ---
+      duration_ms: 9.347381
+      ...
+# PROBE[pglite] eligible [relListed,plan,crs,create,deleg] = [true,200,200,201,201]; after restrict+lift = [true,200,200,201,201]
+    # Subtest: control: eligible guardian works on every route; restrict then lift restores
+    ok 14 - control: eligible guardian works on every route; restrict then lift restores
+      ---
+      duration_ms: 54.756745
+      ...
+    1..14
+ok 1 - P2-083s RF-1/2/3 recheck (pglite)
+  ---
+  duration_ms: 2555.843239
+  type: 'suite'
+  ...
+1..1
+# tests 14
+# suites 1
+# pass 14
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2993.315504
