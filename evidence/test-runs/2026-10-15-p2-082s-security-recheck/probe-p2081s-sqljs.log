@@ -1,0 +1,90 @@
+# reviewed=4c8cfa655f2d5a5b1d5567f706c79de90a765db9 driver=sqljs
+TAP version 13
+# PROBE[sqljs] unknown guardian reserve -> 409/VISIT_MISMATCH body={"code":"VISIT_MISMATCH","message":"Visit arriving party is not a guardian or active delegate for the student","requestId":"req_mvaec3c7_7dg7tt"} changed=[]
+# Subtest: P2-081s F-1 recheck (sqljs)
+    # Subtest: baseline: unknown (never-linked) guardian visit_party row -> reserve 409 VISIT_MISMATCH (shape reference)
+    ok 1 - baseline: unknown (never-linked) guardian visit_party row -> reserve 409 VISIT_MISMATCH (shape reference)
+      ---
+      duration_ms: 28.169281
+      ...
+# PROBE[sqljs] restricted reserve -> 409/VISIT_MISMATCH changed=[] sameShapeAsUnknown=true leak=false
+    # Subtest: restricted after arrival -> reserve 409 VISIT_MISMATCH, no write, same body shape as unknown
+    ok 2 - restricted after arrival -> reserve 409 VISIT_MISMATCH, no write, same body shape as unknown
+      ---
+      duration_ms: 9.839516
+      ...
+# PROBE[sqljs] restricted commit -> 409/VISIT_MISMATCH changed=[] sameShapeAsUnknown=true leak=false
+    # Subtest: restricted between reserve and commit -> commit 409 VISIT_MISMATCH, no write
+    ok 3 - restricted between reserve and commit -> commit 409 VISIT_MISMATCH, no write
+      ---
+      duration_ms: 11.365705
+      ...
+# PROBE[sqljs] expired reserve -> 409/VISIT_MISMATCH changed=[] sameShapeAsUnknown=true leak=false
+    # Subtest: expired after arrival -> reserve 409 VISIT_MISMATCH, no write, same body shape as unknown
+    ok 4 - expired after arrival -> reserve 409 VISIT_MISMATCH, no write, same body shape as unknown
+      ---
+      duration_ms: 7.444816
+      ...
+# PROBE[sqljs] expired commit -> 409/VISIT_MISMATCH changed=[] sameShapeAsUnknown=true leak=false
+    # Subtest: expired between reserve and commit -> commit 409 VISIT_MISMATCH, no write
+    ok 5 - expired between reserve and commit -> commit 409 VISIT_MISMATCH, no write
+      ---
+      duration_ms: 12.933462
+      ...
+# PROBE[sqljs] unlinked reserve -> 409/VISIT_MISMATCH changed=[] sameShapeAsUnknown=true leak=false
+    # Subtest: unlinked after arrival -> reserve 409 VISIT_MISMATCH, no write, same body shape as unknown
+    ok 6 - unlinked after arrival -> reserve 409 VISIT_MISMATCH, no write, same body shape as unknown
+      ---
+      duration_ms: 7.345162
+      ...
+# PROBE[sqljs] unlinked commit -> 409/VISIT_MISMATCH changed=[] sameShapeAsUnknown=true leak=false
+    # Subtest: unlinked between reserve and commit -> commit 409 VISIT_MISMATCH, no write
+    ok 7 - unlinked between reserve and commit -> commit 409 VISIT_MISMATCH, no write
+      ---
+      duration_ms: 9.053963
+      ...
+# PROBE[sqljs] eligible reserve 200/ok commit 200/ok
+    # Subtest: eligible control: arrival -> reserve 200 -> commit 200
+    ok 8 - eligible control: arrival -> reserve 200 -> commit 200
+      ---
+      duration_ms: 9.66311
+      ...
+# PROBE[sqljs] restricted reserve 409/VISIT_MISMATCH; after lift reserve 200/ok
+    # Subtest: restriction lifted -> access restored (helper is live, no sticky state)
+    ok 9 - restriction lifted -> access restored (helper is live, no sticky state)
+      ---
+      duration_ms: 7.132513
+      ...
+# PROBE[sqljs] dual-rel restricted reserve 409/VISIT_MISMATCH
+    # Subtest: two active relationships, one restricted -> restricted wins (fail closed)
+    ok 10 - two active relationships, one restricted -> restricted wins (fail closed)
+      ---
+      duration_ms: 4.9506
+      ...
+# PROBE[sqljs] whitespace restriction_ref reserve 200/ok (documented, not asserted)
+    # Subtest: NOTE whitespace-only restriction_ref is treated as unrestricted (Q2 predicate)
+    ok 11 - NOTE whitespace-only restriction_ref is treated as unrestricted (Q2 predicate)
+      ---
+      duration_ms: 5.364062
+      ...
+# PROBE[sqljs] c2 QR validate 200/ok; creator restricted; reserve -> 409/VISIT_MISMATCH changed=[]
+    # Subtest: NOTE c2 residual: delegate row whose delegation CREATOR is restricted still satisfies family match
+    ok 12 - NOTE c2 residual: delegate row whose delegation CREATOR is restricted still satisfies family match
+      ---
+      duration_ms: 9.879823
+      ...
+    1..12
+ok 1 - P2-081s F-1 recheck (sqljs)
+  ---
+  duration_ms: 309.915285
+  type: 'suite'
+  ...
+1..1
+# tests 12
+# suites 1
+# pass 12
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 828.002366
