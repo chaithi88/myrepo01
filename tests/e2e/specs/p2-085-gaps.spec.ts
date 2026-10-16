@@ -210,6 +210,7 @@ for (const mode of ['STD', 'ENH'] as const) {
     const obs: Record<string, unknown> = { mode };
     const v = await api('POST', '/v1/qr-presentations/validate', '33333333-3333-4333-8333-333333333305', { opaqueToken: token, visitId: visit });
     obs.validate = [v.status, v.body?.code ?? 'ok'];
+    obs.validateHttp = v.status; obs.validateBody = v.body; // P2-085b: full verbatim body (R-3 check)
     const r = await api('POST', `/v1/delegations/${del}/reserve-release`, '33333333-3333-4333-8333-333333333301',
       { studentId: JORDAN, sessionId: session, visitId: visit, authorizationRevision: 1, edgeEpoch: 1 });
     obs.reserve = [r.status, r.body?.code ?? 'ok'];
@@ -226,6 +227,21 @@ for (const mode of ['STD', 'ENH'] as const) {
     expect(obs.leak, 'restriction ref must never leak').toBe(false); // the only hard assertion
   });
 }
+
+// ---------------- G-XSCHOOL-QR (P2-085b; contract: TASK-P2-085t.md "cross-school QR validate returns 200 valid:false
+// WRONG_SCOPE, not CROSS_SCHOOL_DENIED"; Coordinator P2-085b). Pine pickup staff validates against an Oak visit.
+test('G-XSCHOOL-QR Pine staff QR validate on an Oak visit -> 200 valid:false WRONG_SCOPE; nothing written', async () => {
+  const before = await api('GET', `/v1/visits/${VISIT_ENH}/students/${JORDAN}/guardians`, '33333333-3333-4333-8333-333333333305');
+  const v = await api('POST', '/v1/qr-presentations/validate', PINE_RCC, { opaqueToken: `p2085b-xschool-${crypto.randomUUID()}`, visitId: VISIT_ENH }, PINE);
+  console.log('[G-XSCHOOL-QR]', v.status, JSON.stringify(v.body));
+  test.info().annotations.push({ type: 'G-XSCHOOL-QR', description: JSON.stringify({ status: v.status, body: v.body }) });
+  expect(v.status).toBe(200);
+  expect(v.body?.valid).toBe(false);
+  expect(v.body?.reasonCode).toBe('WRONG_SCOPE');
+  expect(JSON.stringify(v.body)).not.toMatch(/Jordan|44444444-4444-4444-8444-444444444404/);
+  const after = await api('GET', `/v1/visits/${VISIT_ENH}/students/${JORDAN}/guardians`, '33333333-3333-4333-8333-333333333305');
+  expect(JSON.stringify(after.body)).toBe(JSON.stringify(before.body));
+});
 
 // ---------------- G-R1 browser (Security P2-084s R-1; fix in Backend P2-086) ----------------
 // UI path exists: pickup workspace "Authorize + confirm handoff" on the Enhanced Jordan card.

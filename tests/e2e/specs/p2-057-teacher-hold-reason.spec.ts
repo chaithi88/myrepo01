@@ -95,47 +95,20 @@ async function reenterAfterReload(page: Page, ws: 'classroom' | 'pickup', step: 
 test.describe.configure({ mode: 'serial' });
 let reasonInForce = '';
 
-test('T1 classroom staff "Mark held" with a reason: outcome recorded; no fake success', async ({ page }) => {
+// P2-085b (Coordinator ruling): since P2-060 (b4a72c6) hold/retain controls render only for DISMISSAL_HOLD_RETAIN_ROLES
+// (pickup_staff / rcc_operator, P2-042 hold roles). classroom_staff-only must see NO "Mark held" control; nothing changes.
+test('T1 classroom_staff-only: "Mark held" is ABSENT (P2-060 role gate); backend unchanged', async ({ page }) => {
   await openClassroom(page);
   const card = jordanCard(page);
   await expect(card).toBeVisible({ timeout: 30_000 });
   const before = await backendRow();
-  await shot(page, 'T1-1-classroom-before-hold');
-  const btn = card.getByRole('button', { name: 'Mark held' });
-  // P2-085 drift: since P2-060 the control is not rendered for roles outside DISMISSAL_HOLD_RETAIN_ROLES (test-only fix).
-  const enabled = (await btn.count()) > 0 && (await btn.isEnabled());
-  if (!enabled) {
-    rec({ check: 'T1 Mark held available to classroom_staff', actual: 'button disabled', backendState: before.state });
-    test.skip(true, 'Mark held is disabled for classroom_staff on this row');
-  }
-  const reason = `P2-057 teacher UI hold ${Date.now()}`;
-  const respP = page.waitForResponse((r) => r.url().includes(`/v1/dismissals/${JORDAN_DISMISSAL}/hold`) && r.request().method() === 'POST');
-  await btn.click();
-  await page.locator('#hold-reason').fill(reason);
-  await page.getByRole('button', { name: 'Confirm hold' }).click();
-  const resp = await respP;
-  const status = resp.status();
-  let body: any = null;
-  try { body = await resp.json(); } catch { /* ignore */ }
-  await page.waitForTimeout(1500);
-  await shot(page, 'T1-2-classroom-after-hold-attempt');
+  await shot(page, 'T1-1-classroom-no-hold-control');
+  await expect(card.getByRole('button', { name: 'Mark held' })).toHaveCount(0);
+  await expect(card.getByTestId('hold-control')).toHaveCount(0);
+  await expect(card.getByTestId('retain-control')).toHaveCount(0);
   const after = await backendRow();
-  const cardText = await jordanCard(page).innerText();
-  rec({
-    check: 'T1 classroom_staff hold via TeacherView', expected: 'per contract hold roles are pickup_staff/rcc_operator -> 403 ROLE_DENIED; UI must not show held',
-    actual: { status, code: body?.code, backendStateBefore: before.state, backendStateAfter: after.state, cardText: cardText.slice(0, 400) },
-  });
-  if (status === 200) {
-    reasonInForce = reason;
-    expect(after.state).toBe('held');
-    expect(after.reason).toBe(reason);
-  } else {
-    expect(status).toBe(403);
-    expect(body?.code).toBe('ROLE_DENIED');
-    expect(after.state).toBe(before.state);
-    expect(after.version).toBe(before.version);
-    await expect(jordanCard(page)).not.toContainText(/Reason: P2-057 teacher UI hold/);
-  }
+  rec({ check: 'T1 Mark held absent for classroom_staff-only', expected: 'absent; backend unchanged', actual: { present: false, backendStateBefore: before.state, backendStateAfter: after.state } });
+  expect(after.state).toBe(before.state);
 });
 
 test('T2 hold reason shown in TeacherView survives a full page reload and equals the backend row', async ({ page }) => {
@@ -181,8 +154,8 @@ test('T3 pickup workspace retain with a reason (TeacherView dialog) survives rel
   const card = jordanCard(page);
   if ((await card.count()) === 0 || !(await card.getByRole('button', { name: /Retain/ }).first().isEnabled().catch(() => false))) {
     await shot(page, 'T3-0-pickup-no-retain');
-    rec({ check: 'T3 retain via pickup workspace', result: 'not-run', why: 'held Jordan row not offered for retain in the pickup workspace' });
-    test.skip(true, 'held row not retainable from the pickup workspace');
+    rec({ check: 'T3 retain via pickup workspace', result: 'not-run', why: 'OPEN-RETAIN-HELD: held students are not on the /pickup ready list (open product question for Chandra)' });
+    test.skip(true, 'OPEN-RETAIN-HELD: held students are not on the /pickup ready list (open product question for Chandra)');
   }
   const reason = `P2-057 retain via teacher pickup ${Date.now()}`;
   await card.getByRole('button', { name: /Retain/ }).first().click();
