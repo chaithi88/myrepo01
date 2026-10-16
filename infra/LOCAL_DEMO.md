@@ -58,6 +58,36 @@ Mint (do not commit the JWT):
 npm run mint-token -w @rideguard/cloud-api -- --sub 33333333-3333-4333-8333-333333333301
 ```
 
+## After a box snapshot restore (P2-071)
+
+A box/VM snapshot restore can come back with: no demo processes running, every
+`node_modules` missing, the cluster's empty subdirectories dropped (pg_notify,
+pg_stat, pg_tblspc, pg_snapshots, pg_serial, pg_commit_ts, pg_dynshmem,
+pg_replslot, pg_twophase, pg_logical/{snapshots,mappings}, pg_wal/{archive_status,summaries}),
+the data dir mode loosened to 0755, and a stale `postmaster.pid` from the old box.
+Postgres refuses to start in that state.
+
+Procedure (preserves data; never `--reset`):
+
+```bash
+# 0. Back up the raw data dir FIRST (outside git), e.g.
+tar czf /workspace/<backup-dir>/tcp-postgres-data-$(date +%Y%m%dT%H%M).tgz -C infra/tcp-postgres data
+# 1. Reinstall dependencies in the SERVING worktree (lockfiles, no upgrades)
+npm ci                                    # repo root workspaces
+(cd infra/tcp-postgres && npm ci)         # embedded-postgres binaries live here
+# 2. Start. Since P2-071 start.mjs repairs a STOPPED cluster automatically:
+#    recreates missing empty dirs, chmod 0700, moves a stale postmaster.pid aside
+#    (only if its pid is not a live postgres for this data dir). It REFUSES if
+#    PG_VERSION is present but global/pg_control, pg_wal or base is missing —
+#    that is real data loss: restore the tarball instead.
+(cd infra/tcp-postgres && npm run start)  # no --reset; crash recovery runs on first start
+# 3. Then migrate (additive) and start the services as in "Startup" above.
+```
+
+Never run start/repair experiments against the live cluster; copy the data dir
+and use `RG_PG_PORT=<alt port>` in a scratch worktree (see
+`evidence/test-runs/2026-10-15-p2-071-snapshot-restore/`).
+
 ## Health checks
 
 ```bash
