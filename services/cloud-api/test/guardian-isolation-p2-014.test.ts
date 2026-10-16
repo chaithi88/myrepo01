@@ -69,7 +69,8 @@ describe('SEC-012 relationship isolation', () => {
     });
     assert.equal(rels.statusCode, 200, rels.body);
     const ids = (rels.json().relationships as Array<{ studentId: string }>).map((r) => r.studentId);
-    assert.deepEqual(ids, [IDS.studentJordan]);
+    // P2-083 (RF-1): Casey's only active link (Jordan) is restricted → not listed.
+    assert.deepEqual(ids, []);
     assert.ok(!ids.includes(IDS.studentRiley));
 
     const today = await inject('GET', `/v1/parent/today?schoolDate=${SEED_SCHOOL_DATE}`, {
@@ -85,9 +86,8 @@ describe('SEC-012 relationship isolation', () => {
       broadStatus: string | null;
       permissions: string[];
     }>;
-    const jordan = children.find((c) => c.studentId === IDS.studentJordan)!;
-    assert.equal(jordan.relationshipStatus, 'active');
-    assert.equal(jordan.accessGranted, true);
+    // P2-083 (RF-1): restricted Jordan link is not presented on Today.
+    assert.equal(children.find((c) => c.studentId === IDS.studentJordan), undefined);
 
     const riley = children.find((c) => c.studentId === IDS.studentRiley)!;
     assert.equal(riley.relationshipStatus, 'pending-school-approval');

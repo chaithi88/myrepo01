@@ -60,16 +60,17 @@ describe('P2-002 guardian relationships', () => {
     assert.ok(!ids.includes(IDS.studentCarol));
   });
 
-  it('Casey lists only Jordan (restricted) — not Riley until approved', async () => {
+  // P2-083 (RF-1): Casey's Jordan link carries a restriction_ref, so it is no longer listed (fail
+  // closed; the contract has no restricted status). Riley is still pending → Casey lists nothing.
+  it('Casey lists no children: Jordan restricted (hidden, P2-083), Riley not until approved', async () => {
     const res = await inject('GET', '/v1/relationships', {
       actorId: IDS.userOakGuardianCasey,
       schoolId: IDS.schoolOak,
     });
     assert.equal(res.statusCode, 200, res.body);
     const rels = res.json().relationships as Array<{ studentId: string; permissions: string[] }>;
-    assert.equal(rels.length, 1);
-    assert.equal(rels[0].studentId, IDS.studentJordan);
-    assert.deepEqual(rels[0].permissions, ['view_today']);
+    assert.equal(rels.length, 0);
+    assert.doesNotMatch(res.body, /synthetic-restricted/);
   });
 
   it('classroom_staff denied on guardian relationships', async () => {
@@ -188,7 +189,8 @@ describe('P2-002 invitations', () => {
     assert.ok(riley, 'Riley pending invite should appear on Today');
     assert.equal(riley!.relationshipStatus, 'pending-school-approval');
     assert.equal(riley!.broadStatus, null);
-    assert.ok(children.some((c) => c.studentId === IDS.studentJordan && c.relationshipStatus === 'active'));
+    // P2-083 (RF-1): restricted Jordan link is not presented as active on Today.
+    assert.ok(!children.some((c) => c.studentId === IDS.studentJordan));
   });
 
   it('school_admin approves Casey→Riley; relationship appears', async () => {
@@ -207,7 +209,7 @@ describe('P2-002 invitations', () => {
     });
     assert.equal(rels.statusCode, 200);
     const ids = (rels.json().relationships as Array<{ studentId: string }>).map((r) => r.studentId);
-    assert.ok(ids.includes(IDS.studentJordan));
+    assert.ok(!ids.includes(IDS.studentJordan)); // P2-083 (RF-1): restricted link hidden
     assert.ok(ids.includes(IDS.studentRiley));
   });
 });

@@ -12,7 +12,7 @@ import type { DbClient, DbParam } from '../db/types.js';
 import { ApiError } from '../util/errors.js';
 import { assertRequestTextMaxLength } from '../util/textLimits.js';
 import { sha256 } from '../util/hash.js';
-import { parseStringArray, toInstantMs } from './guardianService.js';
+import { guardianEligibility, isActiveInterval, parseStringArray, toInstantMs } from './guardianService.js';
 import { assertSchoolDate } from '../util/schoolDate.js';
 
 type DelegationRow = {
@@ -169,28 +169,29 @@ async function requireLinkedWithCreatePerm(
   actor: ActorContext,
   studentId: string,
 ): Promise<void> {
-  const row = await db.get<{ permissions_json: string; effective_from: string; effective_to: string | null }>(
+  // P2-083 (RF-3/N-2): decide with the shared guardianEligibility helper over ALL rows (no single
+  // arbitrary row → no false 403 for expired + active). Restricted → 409 PICKUP_RESTRICTED, generic,
+  // before any write. Existing delegations are not touched.
+  const now = new Date();
+  const eligibility = await guardianEligibility(db, actor.schoolId, actor.actorId, studentId, now);
+  if (eligibility === 'ineligible') {
+    throw new ApiError(403, 'RELATIONSHIP_REQUIRED', 'No active guardian-student relationship');
+  }
+  const rows = await db.all<{ permissions_json: string; effective_from: string; effective_to: string | null }>(
     `SELECT permissions_json, effective_from, effective_to
      FROM guardian_student_relationship
      WHERE school_id = ? AND guardian_user_id = ? AND student_id = ?`,
     [actor.schoolId, actor.actorId, studentId],
   );
-  if (!row) {
-    throw new ApiError(403, 'RELATIONSHIP_REQUIRED', 'No active guardian-student relationship');
-  }
-  // P2-042: compare instants (pg returns Date objects). Same rules as before.
-  const nowMs = Date.now();
-  const fromMs = toInstantMs(row.effective_from);
-  if (fromMs != null && (Number.isNaN(fromMs) || fromMs > nowMs)) {
-    throw new ApiError(403, 'RELATIONSHIP_REQUIRED', 'Relationship not yet effective');
-  }
-  const toMs = toInstantMs(row.effective_to);
-  if (toMs != null && (Number.isNaN(toMs) || toMs <= nowMs)) {
-    throw new ApiError(403, 'RELATIONSHIP_REQUIRED', 'Relationship expired');
-  }
-  const perms = parseStringArray(row.permissions_json);
-  if (!perms.includes('create_delegation')) {
+  // Order kept: relationship → permission (on an ACTIVE row) → restriction.
+  const ok = rows.some(
+    (r) => isActiveInterval(r.effective_from, r.effective_to, now) && parseStringArray(r.permissions_json).includes('create_delegation'),
+  );
+  if (!ok) {
     throw new ApiError(403, 'PERMISSION_DENIED', 'Guardian lacks create_delegation permission');
+  }
+  if (eligibility === 'restricted') {
+    throw new ApiError(409, 'PICKUP_RESTRICTED', 'Not available for this student; see the office');
   }
 }
 

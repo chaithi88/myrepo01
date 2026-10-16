@@ -308,8 +308,8 @@ describe('P2-029a scope denials', () => {
     assert.equal(casey.statusCode, 403, casey.body);
     assert.equal(casey.json().code, 'PERMISSION_DENIED');
 
-    const rel = await db.get<{ permissions_json: string }>(
-      `SELECT permissions_json FROM guardian_student_relationship WHERE id = ?`,
+    const rel = await db.get<{ permissions_json: string; restriction_ref: string | null }>(
+      `SELECT permissions_json, restriction_ref FROM guardian_student_relationship WHERE id = ?`,
       [IDS.relCaseyJordan],
     );
     assert.ok(rel);
@@ -318,6 +318,17 @@ describe('P2-029a scope denials', () => {
       [JSON.stringify(['view_today', 'request_plan_change']), IDS.relCaseyJordan],
     );
     try {
+      // P2-083 (RF-2): while the seed restriction_ref is set, a permitted Casey is refused first with
+      // 409 PICKUP_RESTRICTED (no detail). Then clear it to keep the NOT_REQUEST_OWNER coverage.
+      const restricted = await cancel(id, {
+        actorId: IDS.userOakGuardianCasey,
+        idem: 'p2029a-casey-restricted',
+        expectedVersion: 1,
+      });
+      assert.equal(restricted.statusCode, 409, restricted.body);
+      assert.equal(restricted.json().code, 'PICKUP_RESTRICTED');
+      assert.doesNotMatch(restricted.body, /synthetic-restricted/);
+      await db.run(`UPDATE guardian_student_relationship SET restriction_ref = NULL WHERE id = ?`, [IDS.relCaseyJordan]);
       const other = await cancel(id, {
         actorId: IDS.userOakGuardianCasey,
         idem: 'p2029a-casey-owner',
@@ -327,8 +338,8 @@ describe('P2-029a scope denials', () => {
       assert.equal(other.json().code, 'NOT_REQUEST_OWNER');
     } finally {
       await db.run(
-        `UPDATE guardian_student_relationship SET permissions_json = ? WHERE id = ?`,
-        [rel!.permissions_json, IDS.relCaseyJordan],
+        `UPDATE guardian_student_relationship SET permissions_json = ?, restriction_ref = ? WHERE id = ?`,
+        [rel!.permissions_json, rel!.restriction_ref, IDS.relCaseyJordan],
       );
     }
 

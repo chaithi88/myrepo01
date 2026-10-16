@@ -216,10 +216,11 @@ async function requirePlanChangePerm(
   actor: ActorContext,
   studentId: string,
 ): Promise<void> {
-  const rel = await requireActiveRelationship(db, actor, studentId);
-  if (!rel.permissions.includes('request_plan_change')) {
-    throw new ApiError(403, 'PERMISSION_DENIED', 'Guardian lacks request_plan_change permission');
-  }
+  // P2-083 (RF-2): restricted guardian → 409 PICKUP_RESTRICTED before any write.
+  await requireActiveRelationship(db, actor, studentId, {
+    onRestricted: 'pickup_restricted',
+    requirePermission: 'request_plan_change',
+  });
 }
 
 async function loadChangeInSchool(
