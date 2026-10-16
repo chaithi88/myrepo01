@@ -7,12 +7,11 @@ echo "== start $(date)"; ss -ltnp > $L/ports-start.txt
 $S/stack.sh apps-up < /dev/null > $L/stack/apps-up.txt 2>&1
 (cd apps/rcc && VITE_CLOUD_API_URL=http://127.0.0.1:4185 VITE_ACTOR_ID=33333333-3333-4333-8333-333333333303 VITE_SCHOOL_ID=22222222-2222-4222-8222-222222222202 nohup npx vite --port 5186 --host 127.0.0.1 --strictPort > $L/stack/rcc-5186.txt 2>&1 < /dev/null &)
 sleep 8; echo "5186 $(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:5186)"
-for step in "${@:-browser-sqljs drv-pglite browser-pglite pg browser-pg}"; do :; done
-for step in ${STEPS:-browser-sqljs drv-pglite browser-pglite pg browser-pg}; do
+for step in ${STEPS:-drv-sqljs browser-sqljs drv-pglite browser-pglite pg browser-pg}; do
   echo "== $step $(date +%T)"; fresh
   case $step in
     browser-*) SKIP_LIVE=1 $S/full.sh browser ${step#browser-} < /dev/null ;;
-    drv-pglite) $S/full.sh drv-pglite < /dev/null ;;
+    drv-*) $S/full.sh $step < /dev/null ;;
     pg) tests/acceptance/p2-085/throwaway-pg.sh start; $S/full.sh api-pg < /dev/null ;;
   esac
 done

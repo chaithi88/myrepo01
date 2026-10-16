@@ -304,4 +304,23 @@ describe(`P2-088q guardian reserve/commit (${DRIVER})`, { concurrency: 1 }, () =
       }
     });
   }
+
+  // Q10 delegation-route same-key replay [§5 `replay` field, §7 "Idempotency-Key replay returns the original
+  // commit"; Coordinator UPDATE 3: delegation replays return replay:true at tip 3487425].
+  it('Q10 delegation route same-key replays: reserve + commit return replay:true with the original ids', async () => {
+    await open(); const { del, token } = await delegationWithQr(); const v = await visit();
+    const val = await call('POST', '/v1/qr-presentations/validate', IDS.userOakVerifier, { opaqueToken: token, visitId: v });
+    assert.equal(val.json().valid, true, val.body);
+    const body = { studentId: IDS.studentJordan, sessionId: IDS.sessionOakEnhanced, visitId: v, authorizationRevision: 1, edgeEpoch: 1 };
+    const rk = randomUUID();
+    const r1 = await rec('Q10 delegation reserve', await call('POST', `/v1/delegations/${del}/reserve-release`, PICKUP, body, IDS.schoolOak, rk));
+    assert.equal(r1.statusCode, 200, r1.body); assert.equal(r1.json().replay ?? false, false);
+    const r2 = await rec('Q10 delegation reserve replay', await call('POST', `/v1/delegations/${del}/reserve-release`, PICKUP, body, IDS.schoolOak, rk));
+    assert.equal(r2.statusCode, 200, r2.body); assert.equal(r2.json().reservationId, r1.json().reservationId); assert.equal(r2.json().replay, true);
+    const ck = randomUUID(); const cb = { reservationId: r1.json().reservationId };
+    const c1 = await rec('Q10 delegation commit', await call('POST', `/v1/delegations/${del}/commit-consumption`, PICKUP, cb, IDS.schoolOak, ck));
+    assert.equal(c1.statusCode, 200, c1.body); assert.equal(c1.json().replay ?? false, false);
+    const c2 = await rec('Q10 delegation commit replay', await call('POST', `/v1/delegations/${del}/commit-consumption`, PICKUP, cb, IDS.schoolOak, ck));
+    assert.equal(c2.statusCode, 200, c2.body); assert.equal(c2.json().releaseCommitId, c1.json().releaseCommitId); assert.equal(c2.json().replay, true);
+  });
 });
