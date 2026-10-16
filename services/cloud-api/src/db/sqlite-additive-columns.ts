@@ -72,6 +72,9 @@ export const SQLITE_ADDITIVE_COLUMNS: readonly SqliteAdditiveColumn[] = [
   { migration: '0015', table: 'student_dismissal', column: 'hold_reason', definition: 'TEXT' },
   { migration: '0015', table: 'student_dismissal', column: 'retain_safe_disposition', definition: 'TEXT' },
   { migration: '0015', table: 'student_dismissal', column: 'retain_responsible_staff_id', definition: 'TEXT' },
+  // 0017 P2-077 guardian arrival (visit_party actor_role / source)
+  { migration: '0017', table: 'visit_party', column: 'actor_role', definition: 'TEXT' },
+  { migration: '0017', table: 'visit_party', column: 'source', definition: 'TEXT' },
 ];
 
 const IDENT = /^[a-z_][a-z0-9_]*$/;

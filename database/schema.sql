@@ -331,6 +331,8 @@ CREATE TABLE visit_party (
   delegation_id     UUID REFERENCES delegation(id),
   recorded_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
   actor_id          UUID NOT NULL REFERENCES app_user(id),
+  actor_role        TEXT,             -- P2-077 (0017) role confirmed through
+  source            TEXT,             -- P2-077 (0017) 'checkpoint_confirm' | NULL (QR path unchanged)
   CONSTRAINT visit_party_exactly_one_party CHECK (
     (guardian_user_id IS NOT NULL AND delegation_id IS NULL)
     OR (guardian_user_id IS NULL AND delegation_id IS NOT NULL)
