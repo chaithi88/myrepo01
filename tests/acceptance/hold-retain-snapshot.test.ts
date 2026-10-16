@@ -92,7 +92,7 @@ describe('W1-016 hold / retain / list / snapshot (SIMULATED HTTP)', () => {
     assert.equal(stale.json().code, 'VERSION_CONFLICT');
   });
 
-  it('POST dismissal retain → dismissed_other_method; foreign staff CROSS_SCHOOL_DENIED', async () => {
+  it('POST dismissal retain → dismissed_other_method; foreign staff 422 RESPONSIBLE_STAFF_INVALID (P2-050d/P2-059c)', async () => {
     const sessionId = await startStandardSession(h.app, '2026-11-03', 'w1016-retain');
     const locked = await queueVisitAndLockBatch(h.app, sessionId, [IDS.studentAlice], 'w1016-retain');
 
@@ -117,8 +117,10 @@ describe('W1-016 hold / retain / list / snapshot (SIMULATED HTTP)', () => {
         safeDisposition: 'office_supervised',
       },
     });
-    assert.equal(badStaff.statusCode, 403);
-    assert.equal(badStaff.json().code, 'CROSS_SCHOOL_DENIED');
+    // P2-085b CONTRACT: P2-050d Coordinator ruling (retain uses hold's check) as documented in TASK-P2-059c-CODES.md:
+    // "RESPONSIBLE_STAFF_INVALID | 422 | POST /dismissals/{id}/retain (and hold) | ... (NOT CROSS_SCHOOL_DENIED)".
+    assert.equal(badStaff.statusCode, 422);
+    assert.equal(badStaff.json().code, 'RESPONSIBLE_STAFF_INVALID');
 
     const retain = await inject(h.app, 'POST', `/v1/dismissals/${dismissalId}/retain`, {
       actorId: IDS.userOakRcc,

@@ -15,9 +15,17 @@ import { SEED_SCHOOL_DATE } from '../../../services/cloud-api/src/db/seed.js';
 async function main() {
   const which = new Set((process.argv[2] ?? 'pine,oakhold').split(','));
   const file = process.env.CLOUD_SQLITE_PATH; const url = process.env.CLOUD_DATABASE_URL;
-  if (url) { const u = new URL(url); if (u.port === '5432' || u.pathname === '/rideguard_cloud' || !/^\/rg_qa_p2085_/.test(u.pathname)) throw new Error('refused: not a P2-085 throwaway pg db'); }
+  if (url) {
+    // P2-085b pg path: refuse anything that is not a P2-085 throwaway database on a loopback, non-5432 instance.
+    const u = new URL(url);
+    if (!/^postgres(ql)?:$/.test(u.protocol)) throw new Error('refused: not a postgres url');
+    if (!['127.0.0.1', 'localhost', '::1', '[::1]'].includes(u.hostname)) throw new Error('refused: pg host must be loopback');
+    if (u.port === '' || u.port === '5432') throw new Error('refused: pg port 5432/default is the demo instance');
+    if (u.pathname === '/rideguard_cloud' || !/^\/rg_qa_p2085_[a-z0-9_]+$/.test(u.pathname)) throw new Error('refused: not a P2-085 throwaway pg db (rg_qa_p2085_* only)');
+  }
   else if (!file || !(/^\/tmp\//.test(file) || file.includes('/evidence/test-runs/2026-10-16-p2-085/'))) throw new Error('refused: CLOUD_SQLITE_PATH must be a P2-085 throwaway file');
   const db = url ? await openCloudDb({ driver: 'pg', databaseUrl: url } as any) : await openCloudDb({ driver: 'sqljs', filePath: file! } as any);
+  if (url && db.driver !== 'pg') { await db.close(); throw new Error(`expected pg, got ${db.driver} (no fallback)`); }
   const out: Record<string, string> = { driver: db.driver };
   if (which.has('pine')) {
     const s = randomUUID(); const d = randomUUID();

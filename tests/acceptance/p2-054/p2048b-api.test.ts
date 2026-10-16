@@ -24,7 +24,7 @@ import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { startHarness, makeCaller, count, record, jsonCol, IDS, type Harness, type ApiResult } from '../p2-045/harness.ts';
 import { mintSyntheticToken } from '../../../services/cloud-api/src/auth/syntheticToken.ts';
@@ -127,7 +127,7 @@ async function newSession(mode: 'STANDARD' | 'ENHANCED_SECURITY' = 'STANDARD') {
   assert.equal(c.status, 201, JSON.stringify(c.body));
   const s = await call('POST', `/v1/sessions/${c.body.sessionId}/start`, U.adminA, { expectedVersion: 1 });
   assert.equal(s.status, 200, JSON.stringify(s.body));
-  return { sessionId: c.body.sessionId as string, version: Number(s.body.version) };
+  return { sessionId: c.body.sessionId as string, version: Number(s.body.version), schoolDate };
 }
 /** Visit via API, NOT queued (needs_resolution) so it can be disassociated through the API. */
 async function unqueuedVisit(sessionId: string, studentIds: string[]) {
@@ -195,16 +195,29 @@ function assertUnchanged(item: string, check: string, before: SnapA, afterSnap: 
   assert.deepEqual(diff, [], `${check}: snapshot changed in ${diff.join(',')}`);
 }
 
-async function newDelegation(studentId = IDS.studentJordan) {
+// P2-085b FIXTURE: optional schoolDate so the delegation is dated for the session it is reserved against.
+// Contract: P2-059c rule 2 / TASK-P2-059c-CODES.md — 409 DELEGATION_DATE_MISMATCH when delegation.school_date !=
+// session.school_date (reserve + commit). A2/A3/A3-control test VISIT_DISASSOCIATED, not the date rule.
+async function newDelegation(studentId = IDS.studentJordan, schoolDate?: string) {
   const now = Date.now();
   const d = await call('POST', '/v1/delegations', IDS.userOakGuardianAvery, {
-    studentId, schoolDate: new Date(now).toISOString().slice(0, 10),
+    studentId, schoolDate: schoolDate ?? new Date(now).toISOString().slice(0, 10),
     windowStart: new Date(now - 3600_000).toISOString(), windowEnd: new Date(now + 24 * 3600_000).toISOString(),
     delegateName: 'P2-054 Synthetic Delegate', delegateContact: '+15555550254', consentAcknowledged: true,
   });
   assert.equal(d.status, 201, JSON.stringify(d.body));
   assert.equal(d.body.state, 'active');
   return d.body.delegationId as string;
+}
+/** P2-085b FIXTURE: record the delegate's arriving party the normal way (QR validate by the verifier).
+ * Contract: P2-059c rule 1 (TASK-P2-059c.md / TASK-P2-059b.md Part B) — reserve needs a visit_party family match,
+ * else 409 VISIT_MISMATCH. The QR row is a QA insert (same technique as cloud-api restricted-creator-p2-082 test). */
+async function arriveDelegate(delegationId: string, visitId: string) {
+  const token = `p2085b-${randomUUID()}`;
+  await h.db.run(`INSERT INTO qr_presentation (id, delegation_id, nonce_hash, expires_at, key_version) VALUES (?, ?, ?, '2099-01-01T00:00:00.000Z', 1)`,
+    [randomUUID(), delegationId, createHash('sha256').update(token).digest('hex')]);
+  const r = await call('POST', '/v1/qr-presentations/validate', IDS.userOakVerifier, { opaqueToken: token, visitId });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
 }
 const reserveBody = (sessionId: string, visitId: string | null, studentId = IDS.studentJordan) => ({
   studentId, sessionId, visitId, authorizationRevision: 1, edgeEpoch: 1,
@@ -298,12 +311,12 @@ describe('A VISIT_DISASSOCIATED at handoff / reserve-release / commit-consumptio
   });
 
   it('A2 reserve-release on a disassociated visit -> 409; no reservation; grant/audit/outbox unchanged', async () => {
-    const { sessionId } = await newSession('ENHANCED_SECURITY');
+    const { sessionId, schoolDate } = await newSession('ENHANCED_SECURITY');
     sessions.push(sessionId);
     const v = await unqueuedVisit(sessionId, [IDS.studentJordan]);
     await disassociate(v.visitId);
     disVisits.push(v.visitId);
-    const del = await newDelegation();
+    const del = await newDelegation(IDS.studentJordan, schoolDate); // P2-085b: date matches session (P2-059c)
     const g0 = await delegationRow(del);
     const s0 = await snapshotA();
     const key = randomUUID();
@@ -318,10 +331,11 @@ describe('A VISIT_DISASSOCIATED at handoff / reserve-release / commit-consumptio
   });
 
   it('A3 reserve -> disassociate -> commit-consumption -> 409; reservation, grant, version, audit, outbox unchanged', async () => {
-    const { sessionId } = await newSession('ENHANCED_SECURITY');
+    const { sessionId, schoolDate } = await newSession('ENHANCED_SECURITY');
     sessions.push(sessionId);
     const v = await unqueuedVisit(sessionId, [IDS.studentJordan]);
-    const del = await newDelegation();
+    const del = await newDelegation(IDS.studentJordan, schoolDate); // P2-085b: date matches session (P2-059c)
+    await arriveDelegate(del, v.visitId); // P2-085b: visit_party (P2-059c)
     const rkey = randomUUID();
     const res = await call('POST', `/v1/delegations/${del}/reserve-release`, U.pickupOnly, { ...reserveBody(sessionId, v.visitId), ttlMs: 600_000 }, { idem: rkey });
     expectCode(res, 200, null, 'A3', 'reserve on clean visit (before disassociation)');
@@ -361,9 +375,10 @@ describe('A VISIT_DISASSOCIATED at handoff / reserve-release / commit-consumptio
   });
 
   it('A3-control reserve -> commit on a clean visit -> 200 consumed (proves the 409s are the disassociation rule)', async () => {
-    const { sessionId } = await newSession('ENHANCED_SECURITY');
+    const { sessionId, schoolDate } = await newSession('ENHANCED_SECURITY');
     const v = await unqueuedVisit(sessionId, [IDS.studentJordan]);
-    const del = await newDelegation();
+    const del = await newDelegation(IDS.studentJordan, schoolDate); // P2-085b: date matches session (P2-059c)
+    await arriveDelegate(del, v.visitId); // P2-085b: visit_party (P2-059c)
     const res = await call('POST', `/v1/delegations/${del}/reserve-release`, U.pickupOnly, { ...reserveBody(sessionId, v.visitId), ttlMs: 600_000 });
     expectCode(res, 200, null, 'A3-control', 'reserve clean');
     const c = await call('POST', `/v1/delegations/${del}/commit-consumption`, U.pickupOnly, { reservationId: res.body.reservationId });
@@ -622,15 +637,22 @@ describe('B POST /exceptions/{id}/owner (RG016 P2-048a §2; OpenAPI assignExcept
     expectCode(old, 409, 'STALE_VERSION', 'B8', 'reassign with pre-reassign version');
   });
 
-  it('B9 eligible staff owners beyond exception_operator (pickup_staff) accepted; observations for open questions', async () => {
-    const r = await call('POST', ownerUrl(caseId), U.adminA, { expectedVersion: ver, ownerUserId: U.pickupOnly, reason: 'pickup_staff is active staff' });
-    expectCode(r, 200, null, 'B9', 'owner = pickup_staff (active staff membership)');
+  // P2-085b CONTRACT CHANGE: P2-059a (TASK-P2-059b.md Part A, TASK-P2-059a.md, TASK-P2-059c-CODES.md) narrowed owner
+  // eligibility to school_admin | exception_operator; pickup_staff is now 422 OWNER_NOT_ELIGIBLE (was 200 under P2-048a).
+  // Kept intent: an eligible owner beyond exception_operator (school_admin) is accepted; ownership grants no roles.
+  it('B9 owner eligibility beyond exception_operator: school_admin accepted, pickup_staff 422 (P2-059a); ownership grants no roles', async () => {
+    const c0 = await caseRow(caseId);
+    const pk = await call('POST', ownerUrl(caseId), U.adminA, { expectedVersion: ver, ownerUserId: U.pickupOnly, reason: 'pickup_staff is active staff' });
+    expectCode(pk, 422, 'OWNER_NOT_ELIGIBLE', 'B9', 'owner = pickup_staff (P2-059a: not eligible)');
+    assert.deepEqual(await caseRow(caseId), c0, 'refused assign changes nothing');
+    const r = await call('POST', ownerUrl(caseId), U.adminA, { expectedVersion: ver, ownerUserId: U.adminB, reason: 'school_admin is eligible' });
+    expectCode(r, 200, null, 'B9', 'owner = school_admin (eligible beyond exception_operator)');
     ver += 1;
-    const same = await call('POST', ownerUrl(caseId), U.adminA, { expectedVersion: ver, ownerUserId: U.pickupOnly, reason: 'reassign to current owner' });
+    const same = await call('POST', ownerUrl(caseId), U.adminA, { expectedVersion: ver, ownerUserId: U.adminB, reason: 'reassign to current owner' });
     rec('B9-obs', 'reassign to the current owner (P2-048a open question 2; not encoded)', 'unspecified', { status: same.status, code: same.code, version: same.body?.exception?.version });
     if (same.status === 200) ver = Number(same.body.exception.version);
-    // Ownership grants no roles: pickup_staff owner still cannot assign, propose or resolve.
-    expectCode(await call('POST', ownerUrl(caseId), U.pickupOnly, { expectedVersion: ver, ownerUserId: U.ownerA, reason: 'owner tries to assign' }), 403, 'ROLE_DENIED', 'B9', 'pickup_staff owner cannot assign (grantsRoles false)');
+    // pickup_staff (cannot be owner any more) still cannot assign.
+    expectCode(await call('POST', ownerUrl(caseId), U.pickupOnly, { expectedVersion: ver, ownerUserId: U.ownerA, reason: 'pickup tries to assign' }), 403, 'ROLE_DENIED', 'B9', 'pickup_staff cannot assign');
     const fin = await call('POST', ownerUrl(caseId), U.opAssign, { expectedVersion: ver, ownerUserId: U.ownerB, reason: 'back to B' });
     expectCode(fin, 200, null, 'B9', 'reassign back to B');
     ver += 1;
@@ -720,10 +742,14 @@ describe('C ownership grants no self-approval (RG016 B1 separation + P2-048a §2
     assert.equal(afterR.body.authorizesResolution, false);
   });
 
-  it('C5 pickup_staff owner gains no review/propose role -> 403 on approve and propose', async () => {
-    await assign(U.pickupOnly);
+  // P2-085b CONTRACT CHANGE: P2-059a makes pickup_staff ineligible as owner (422 OWNER_NOT_ELIGIBLE), so a
+  // "pickup_staff owner" can no longer exist. Kept intent: pickup_staff gains no review/propose/resolve role via the case.
+  it('C5 pickup_staff cannot become owner (P2-059a) and gains no review/propose role -> 403 on approve and propose', async () => {
+    const c0 = await caseRow(caseId);
+    expectCode(await call('POST', ownerUrl(caseId), U.adminA, { expectedVersion: await v(), ownerUserId: U.pickupOnly, reason: 'C5 pickup owner' }), 422, 'OWNER_NOT_ELIGIBLE', 'C5', 'assign pickup_staff owner');
+    assert.deepEqual(await caseRow(caseId), c0);
     const a = await approve(U.pickupOnly);
-    rec('C5', 'pickup_staff owner approves', '403 (SELF_APPROVAL_FORBIDDEN runs before eligibility, or ROLE_DENIED)', { status: a.status, code: a.code });
+    rec('C5', 'pickup_staff approves', '403 (SELF_APPROVAL_FORBIDDEN or ROLE_DENIED)', { status: a.status, code: a.code });
     assert.equal(a.status, 403, JSON.stringify(a.body));
     assert.ok(['SELF_APPROVAL_FORBIDDEN', 'ROLE_DENIED'].includes(String(a.code)));
     expectCode(await call('POST', `/v1/exceptions/${caseId}/resolution-proposals`, U.pickupOnly, { expectedVersion: await v(), proposedResolution: 'disassociate_false_observation' }), 403, 'ROLE_DENIED', 'C5', 'pickup_staff owner proposes');
@@ -800,8 +826,12 @@ describe('P2-057 a: GET eligible-owners <-> POST owner parity (both directions)'
     assert.equal(err, null, err ?? '');
     const listed: string[] = r.body.eligibleOwners.map((o: any) => o.userId);
     assert.equal(new Set(listed).size, listed.length, 'no duplicates');
-    const mustList = [U.adminA, U.adminB, U.creator, U.opAssign, U.ownerA, U.ownerB, U.proposer, U.reviewer, U.rccOnly, U.pickupOnly, V.classroomOnly, V.xOwner, V.holdStaff, IDS.userOakRcc, IDS.userOakAdmin];
-    const mustNot = [U.guardianOnly, U.inactiveOp, U.pineOp, U.pineAdmin, U.noMembership, IDS.userOakGuardianAvery, V.deactUser, V.deviceAdapter, V.pineStaff];
+    // P2-085b CONTRACT CHANGE: P2-059a narrowed eligibility (owner route AND eligible-owners, TASK-P2-059a.md) to
+    // school_admin | exception_operator. rcc_operator / pickup_staff / classroom_staff-only users moved from mustList to
+    // mustNot. The parity oracle (RG016 §P2-048e: listed <=> accepted) is unchanged.
+    const mustList = [U.adminA, U.adminB, U.creator, U.opAssign, U.ownerA, U.ownerB, U.proposer, U.reviewer, V.xOwner, IDS.userOakAdmin];
+    const mustNot = [U.guardianOnly, U.inactiveOp, U.pineOp, U.pineAdmin, U.noMembership, IDS.userOakGuardianAvery, V.deactUser, V.deviceAdapter, V.pineStaff,
+      U.rccOnly, U.pickupOnly, V.classroomOnly, V.holdStaff, IDS.userOakRcc];
     rec('a1', 'population', 'all active Oak staff listed; guardian/deactivated(membership or app_user)/other-school/no-membership/device_adapter absent', {
       listedCount: listed.length, missing: mustList.filter((x) => !listed.includes(x)), wronglyListed: mustNot.filter((x) => listed.includes(x)),
     });
@@ -848,7 +878,8 @@ describe('P2-057 a: GET eligible-owners <-> POST owner parity (both directions)'
 
   it('a3 list follows a membership change (deactivate) and the route agrees', async () => {
     const tmp = '33333333-3333-4333-8333-333333405709';
-    await insertUser(tmp, ['pickup_staff']);
+    // P2-085b FIXTURE: tmp must be eligible before deactivation (P2-059a: exception_operator), else the test is vacuous.
+    await insertUser(tmp, ['exception_operator']);
     let l = (await call('GET', eligUrl(), U.adminA)).body.eligibleOwners.map((o: any) => o.userId);
     assert.ok(l.includes(tmp));
     // FIXTURE: deactivate the membership (memberships route has no deactivate verb in the contract).
