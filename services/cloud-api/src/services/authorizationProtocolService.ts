@@ -14,7 +14,7 @@ import type { ActorContext } from '../auth/actor.js';
 import type { DbClient } from '../db/types.js';
 import { ApiError } from '../util/errors.js';
 import { sha256 } from '../util/hash.js';
-import { isActiveInterval } from './guardianService.js';
+import { guardianEligibility, isActiveInterval } from './guardianService.js';
 import { lazyExpireDelegation } from './delegationService.js';
 import { assertVisitNotDisassociated } from './visitService.js';
 
@@ -156,7 +156,7 @@ async function guardianActiveForStudent(
 
 /**
  * P2-059c (c): fail-closed family match via visit_party (no vehicle / family_id).
- * (c1) guardian_user_id with active GSR, or (c2) active delegation whose creator passes (c1).
+ * (c1) guardian_user_id that guardianEligibility() rates 'eligible' (active, not restricted — P2-081), or (c2) active delegation whose creator passes (c1).
  */
 async function assertVisitFamilyMatch(
   db: DbClient,
@@ -178,7 +178,9 @@ async function assertVisitFamilyMatch(
   const now = new Date();
   for (const party of parties) {
     if (party.guardian_user_id) {
-      if (await guardianActiveForStudent(db, schoolId, String(party.guardian_user_id), studentId, now)) {
+      // P2-081 (F-1): same helper as guardian-arrival POST / list GET. A guardian row whose guardian is
+      // now restricted, unlinked or expired is not a match (fail closed → VISIT_MISMATCH below).
+      if ((await guardianEligibility(db, schoolId, String(party.guardian_user_id), studentId, now)) === 'eligible') {
         return;
       }
       continue;

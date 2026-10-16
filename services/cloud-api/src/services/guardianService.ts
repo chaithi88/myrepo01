@@ -807,3 +807,46 @@ export async function getParentToday(
     privacyNote: 'Fictional — synthetic demo data',
   };
 }
+
+/* ---- P2-081: shared guardian eligibility (moved from guardianArrivalService, P2-077/077b) ----
+ * Used by POST guardian-arrival, GET .../guardians and the Enhanced family match (c1), so the three
+ * cannot disagree. Imports only isActiveInterval from this module (no cycles). */
+export type GuardianEligibility = 'ineligible' | 'restricted' | 'eligible';
+
+/** Active relationships (same interval predicate as guardianActiveForStudent) at this school. */
+export async function activeRelationships(
+  db: DbClient,
+  schoolId: string,
+  studentId: string,
+  now: Date,
+  guardianUserId?: string,
+): Promise<Array<{ guardian_user_id: string; restriction_ref: string | null }>> {
+  const rows = await db.all<{ guardian_user_id: string; effective_from: unknown; effective_to: unknown; restriction_ref: string | null }>(
+    `SELECT guardian_user_id, effective_from, effective_to, restriction_ref FROM guardian_student_relationship
+     WHERE school_id = ? AND student_id = ?${guardianUserId ? ' AND guardian_user_id = ?' : ''}`,
+    guardianUserId ? [schoolId, studentId, guardianUserId] : [schoolId, studentId],
+  );
+  return rows.filter((r) => isActiveInterval(r.effective_from, r.effective_to, now));
+}
+
+/**
+ * Restriction predicate (Q2 open): a non-empty restriction_ref on any active relationship.
+ * There is no pickup-permission value in the synthetic data model, so permissions are not used.
+ */
+function isRestrictedRef(ref: string | null): boolean {
+  return ref != null && String(ref).trim() !== '';
+}
+
+/** THE eligibility + restriction helper for both POST and GET (they cannot disagree). */
+export async function guardianEligibility(
+  db: DbClient,
+  schoolId: string,
+  guardianUserId: string,
+  studentId: string,
+  now: Date,
+): Promise<GuardianEligibility> {
+  const active = await activeRelationships(db, schoolId, studentId, now, guardianUserId);
+  if (active.length === 0) return 'ineligible';
+  return active.some((r) => isRestrictedRef(r.restriction_ref)) ? 'restricted' : 'eligible';
+}
+
