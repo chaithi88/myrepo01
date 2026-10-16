@@ -217,12 +217,10 @@ describe('T21 concurrent / second consume denied (INV-02)', () => {
       visitId,
       idem: 't21-res-2',
     });
-    // Second reserve on the consumed grant: proposal §6 lists 409 ALREADY_CONSUMED for "already committed",
-    // but does not order it against the D4 party check (the consumed delegation is no longer an eligible
-    // recorded party -> 409 VISIT_MISMATCH). Ambiguity P2-088q-AMB-1 (reported to Coordinator/Architect):
-    // either 409 code is a fail-closed denial; INV-02 asserted via state + the commit below.
+    // Second reserve on the consumed grant: AMB-1 decided by Architect P2-088c (evidence/handoffs/
+    // TASK-P2-088c.md, ba2c85f): 409 VISIT_MISMATCH (visit binding/recorded party runs before the grant decision).
     assert.equal(r2.statusCode, 409, r2.body);
-    assert.ok(['ALREADY_CONSUMED', 'VISIT_MISMATCH'].includes(r2.json().code), r2.body);
+    assert.equal(r2.json().code, 'VISIT_MISMATCH', r2.body);
     // §7 "Double commit": a different Idempotency-Key on a committed reservation -> 409 ALREADY_CONSUMED.
     const c2 = await commitConsumption(h.app, {
       delegationId: delId,

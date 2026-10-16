@@ -182,10 +182,10 @@ describe(`P2-088q guardian reserve/commit (${DRIVER})`, { concurrency: 1 }, () =
     // guardian reservation cannot be committed through a delegation route either
     const r = (await reserveV(v)).json(); const b2 = await snap();
     const dc = await rec('Q3 delegation commit with guardian reservation', await call('POST', `/v1/delegations/${del}/commit-consumption`, PICKUP, { reservationId: r.reservationId }));
-    // AMB-2: §6 has no row for "reservation belongs to no/another delegation" on the legacy route; any
-    // fail-closed 404/409 is accepted (observed: existing 409 DELEGATION_MISMATCH).
-    assert.ok([404, 409].includes(dc.statusCode), dc.body);
-    assert.ok(['RESERVATION_UNKNOWN', 'VISIT_MISMATCH', 'DELEGATION_MISMATCH'].includes(dc.json().code), dc.body);
+    // AMB-2 decided by Architect P2-088c (evidence/handoffs/TASK-P2-088c.md "QA P2-088q ambiguities", ba2c85f;
+    // openapi commitDelegationConsumption 409): 409 DELEGATION_MISMATCH.
+    assert.equal(dc.statusCode, 409, dc.body);
+    assert.equal(dc.json().code, 'DELEGATION_MISMATCH', dc.body);
     assert.equal(await snap(), b2, 'nothing written');
     assert.equal((await c!.db.get<{ state: string }>('SELECT state FROM delegation WHERE id = ?', [del]))?.state, 'active');
   });
@@ -203,17 +203,12 @@ describe(`P2-088q guardian reserve/commit (${DRIVER})`, { concurrency: 1 }, () =
   it('Q5 cross-school / other session [§6]', async () => {
     await open(); const v = await visit(); await arrive(v);
     let before = await snap();
-    // AMB-3: §6 says 403 ROLE_DENIED/CROSS_SCHOOL_DENIED; observed a school-scoped 404 NOT_FOUND
-    // (opaque, nothing written). Accepted as fail-closed; exact code flagged for Architect/OpenAPI (Q-A).
-    const xs = async (res: any, what: string) => {
-      await rec(what, res); const before0 = before;
-      assert.ok([403, 404].includes(res.statusCode), res.body);
-      assert.ok(['CROSS_SCHOOL_DENIED', 'ROLE_DENIED', 'NOT_FOUND'].includes(res.json().code), res.body);
-      assert.equal(await snap(), before0, `${what}: nothing written`);
-    };
-    await xs(await reserveV(v, { actor: IDS.userPineRcc, school: IDS.schoolPine }), 'Q5 Pine actor reserve Oak visit');
+    // AMB-3 decided by Architect P2-088c (TASK-P2-088c.md, ba2c85f; openapi reserveVisitRelease 404):
+    // another school's session/visit -> opaque 404 NOT_FOUND; 403 CROSS_SCHOOL_DENIED is only the
+    // X-School-Id membership check (runs first).
+    await refused(await reserveV(v, { actor: IDS.userPineRcc, school: IDS.schoolPine }), 404, ['NOT_FOUND'], before, 'Q5 Pine actor reserve Oak visit');
     before = await snap();
-    await xs(await reserveV(v, { actor: PICKUP, school: IDS.schoolPine }), 'Q5 Oak actor under Pine scope');
+    await refused(await reserveV(v, { actor: PICKUP, school: IDS.schoolPine }), 403, ['CROSS_SCHOOL_DENIED'], before, 'Q5 Oak actor under Pine scope');
     const other = randomUUID();
     await c!.db.run(`INSERT INTO dismissal_session (id, tenant_id, school_id, school_date, mode, policy_revision, status, version)
       VALUES (?, ?, ?, ?, 'ENHANCED_SECURITY', 1, 'active', 1)`, [other, IDS.tenant, IDS.schoolOak, SEED_SCHOOL_DATE]);
@@ -221,8 +216,9 @@ describe(`P2-088q guardian reserve/commit (${DRIVER})`, { concurrency: 1 }, () =
     await refused(await reserveV(v, { session: other }), 409, ['VISIT_SESSION_MISMATCH'], before, 'Q5 visit in another session');
     const r = (await reserveV(v)).json(); before = await snap();
     const pc = await rec('Q5 Pine actor commit Oak reservation', await commitR(r.reservationId, { actor: IDS.userPineRcc, school: IDS.schoolPine }));
-    assert.ok([403, 404].includes(pc.statusCode), pc.body);
-    assert.ok(['CROSS_SCHOOL_DENIED', 'ROLE_DENIED', 'RESERVATION_UNKNOWN', 'NOT_FOUND'].includes(pc.json().code), pc.body);
+    // Same opaque convention (AMB-3) on commitReservation: 404 RESERVATION_UNKNOWN (openapi P2-088c).
+    assert.equal(pc.statusCode, 404, pc.body);
+    assert.equal(pc.json().code, 'RESERVATION_UNKNOWN', pc.body);
     assert.equal(await snap(), before);
   });
 
