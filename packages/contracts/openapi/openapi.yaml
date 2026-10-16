@@ -196,7 +196,10 @@ paths:
             `HELD_STAFF_REQUIRED`, `RECONCILIATION_INCOMPLETE`,
             `ACKNOWLEDGEMENT_INCOMPLETE`, or `IDEMPOTENCY_CONFLICT`.
         '422':
-          description: Validation, or acknowledgement text rejected as a custody-narrative field
+          description: |
+            `VALIDATION`, including `reasonForRemainingOpen` or `nextFollowUp`
+            over 500 characters (P2-065a; exactly 500 is accepted), or
+            acknowledgement text rejected as a custody-narrative field.
           content:
             application/json:
               schema:
@@ -4877,8 +4880,8 @@ components:
           type: string
           minLength: 1
           description: Exception case id.
-        reasonForRemainingOpen: { type: string, minLength: 1 }
-        nextFollowUp: { type: string, minLength: 1 }
+        reasonForRemainingOpen: { type: string, minLength: 1, maxLength: 500 }
+        nextFollowUp: { type: string, minLength: 1, maxLength: 500 }
     UnresolvedCaseAcknowledgementRecord:
       type: object
       additionalProperties: false
@@ -4898,8 +4901,8 @@ components:
         caseId: { type: string, minLength: 1 }
         acknowledgingActorId: { type: string, minLength: 1 }
         acknowledgedAt: { type: string, format: date-time }
-        reasonForRemainingOpen: { type: string, minLength: 1 }
-        nextFollowUp: { type: string, minLength: 1 }
+        reasonForRemainingOpen: { type: string, minLength: 1, maxLength: 500 }
+        nextFollowUp: { type: string, minLength: 1, maxLength: 500 }
         clearsHold: { type: boolean, const: false }
         resolvesCase: { type: boolean, const: false }
         marksCollected: { type: boolean, const: false }
