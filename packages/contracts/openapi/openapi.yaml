@@ -937,7 +937,10 @@ paths:
           the handoff succeeds only when a committed consumption exists for
           this student and visit: a `release_reservation` with non-null
           `release_commit_id` for (student, `visitId`) produced by
-          `commitDelegationConsumption`. If `delegationId` is sent it must be
+          `commitDelegationConsumption` or, for a guardian or delegate party,
+          `commitReservation` (P2-088c). **D3/NF-2:** the committed party is
+          re-checked with shared `guardianEligibility` (guardian, or delegation
+          creator); not eligible → 403 `AUTHORIZATION_INVALID`. If `delegationId` is sent it must be
           that reservation's delegation. Otherwise 403
           `AUTHORIZATION_INVALID` (existing domain code). A driver
           verification alone, or a named but unconsumed delegation, is not
@@ -2427,6 +2430,14 @@ paths:
         then the existing protocol decisions (mode, epoch, grant state). The
         disassociation and match checks run again inside the reservation
         write transaction. A rejection writes nothing.
+
+        **P2-088c (QA P2-088q AMB-1).** A second reserve on a grant that is
+        already consumed returns 409 `VISIT_MISMATCH`, not `ALREADY_CONSUMED`:
+        the visit binding and recorded-party match ((c), D4) run before the
+        grant-state decision, and a consumed delegation is no longer an
+        active recorded party. `ALREADY_CONSUMED` remains the code for a
+        second commit and for reserve/commit on the party-neutral routes once
+        a consumption is committed for (session, student, visit).
       tags: [Enhanced]
       parameters:
         - $ref: '#/components/parameters/SchoolIdHeader'
@@ -2457,7 +2468,9 @@ paths:
           description: |
             `VISIT_DISASSOCIATED` (the visit has a recorded disassociation;
             P2-048a; handoff and authorization state unchanged),
-            `VISIT_MISMATCH` (the visit is not linked to the delegation's
+            `VISIT_MISMATCH` (**P2-088c D4/NF-1:** also when the recorded
+            `visit_party` delegate for (visit, student) is not this delegation,
+            e.g. a guardian row or another delegation's row) (the visit is not linked to the delegation's
             student or not a pickup by its family (guardian or active
             delegate, no vehicle); P2-059a/P2-059c),
             `DELEGATION_DATE_MISMATCH` (delegation `school_date` is not the
@@ -2541,13 +2554,212 @@ paths:
             including one recorded after a successful reserve; P2-048a;
             handoff and authorization state unchanged),
             `RESERVATION_VISIT_MISSING` (the reservation has no visit;
-            P2-059a), `VISIT_MISMATCH` (the reservation's visit is no longer
+            P2-059a), `VISIT_MISMATCH` (**P2-088c D4/NF-1:** also when the
+            recorded `visit_party` delegate is no longer this delegation) (the reservation's visit is no longer
             linked to its student or its family; P2-059a/P2-059c),
             `DELEGATION_DATE_MISMATCH` (delegation `school_date` is not the
-            session date; P2-059c), or another
+            session date; P2-059c), `DELEGATION_MISMATCH` (the reservation
+            does not belong to this delegation, including a guardian-party
+            reservation from `reserveVisitRelease`; existing cloud-api code
+            since P2-004, documented in P2-088c; checked before any other
+            reservation check), or another
             state/version/revocation conflict.
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+  /visits/{visitId}/students/{studentId}/reserve-release:
+    post:
+      operationId: reserveVisitRelease
+      summary: Enhanced reserve-release for the recorded visit party (guardian or delegate)
+      description: |
+        **P2-088c (P2-087 D1/D2 R-A, Chandra-approved D1-D9 as reported by
+        Coordinator, 2026-10-16 9:37 AM CT; local synthetic build only).**
+        Role: `pickup_staff` only. Enhanced only. Reservation is not
+        consumption and grants no authority by itself.
+
+        **Party.** The party is the recorded `visit_party` row for (visit,
+        student): a staff-confirmed guardian (ADR-012 Option A) or a
+        QR-validated delegate. It is never chosen by the client; a request
+        naming a party field is 422 `VALIDATION`. Arrival alone never
+        authorizes release: an Enhanced handoff still needs a committed
+        consumption (P2-086a R-1).
+
+        **Response identity (D7).** `partyType` only (`guardian` |
+        `delegate`, plus `delegationId` for a delegate). A guardian's user id
+        is never returned.
+
+        **authorizationRevision.** Optional. Ignored for a guardian party
+        (stored as 0). For a delegate party it must equal the grant's revision
+        when sent, and defaults to it when omitted.
+
+        **Check order.** 403 `CROSS_SCHOOL_DENIED` / `ROLE_DENIED`; 400
+        `IDEMPOTENCY_KEY_MISSING`; 422 `VALIDATION`; 404 `NOT_FOUND`
+        (session or visit); 409 `MODE_NOT_ENHANCED`; 409 `STALE_EPOCH`; 409
+        `VISIT_SESSION_MISMATCH`; 409 `VISIT_DISASSOCIATED`; 409
+        `VISIT_MISMATCH` (visit not linked to the student, no recorded party,
+        or recorded party not eligible per shared `guardianEligibility` —
+        guardian, or delegation creator; restricted = active row with
+        non-empty `restriction_ref`, Q2 open); delegate party only: 409
+        `DELEGATION_DATE_MISMATCH`, then grant decision codes (e.g.
+        `GRANT_REVOKED`, `ALREADY_CONSUMED`); then 409 `ALREADY_CONSUMED` if a
+        consumption is already committed for (session, student, visit). All
+        checks re-run in the write transaction.
+
+        **Idempotency.** Same `Idempotency-Key` + same body replays the
+        original reservation with `replay: true`. Same key + different body
+        is 409 `IDEMPOTENCY_KEY_REUSE`.
+      tags: [Enhanced]
+      parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
+        - $ref: '#/components/parameters/VisitId'
+        - $ref: '#/components/parameters/StudentId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReserveVisitReleaseRequest'
+      responses:
+        '200':
+          description: Reservation created or idempotent replay
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReserveVisitReleaseResponse'
+        '400':
+          $ref: '#/components/responses/MalformedJsonBody'
+          description: '400 `VALIDATION` (malformed JSON body), or `IDEMPOTENCY_KEY_MISSING`.'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+          description: '`CROSS_SCHOOL_DENIED`, `ROLE_DENIED` (any role other than `pickup_staff`).'
+        '404':
+          description: |
+            `NOT_FOUND` — session or visit unknown, belonging to another school,
+            or not a uuid (opaque: existence in another school is not
+            confirmed; same convention as the delegation and guardian-arrival
+            routes). 403 `CROSS_SCHOOL_DENIED` is only for an actor with no
+            membership at `X-School-Id` (P2-088c, QA P2-088q AMB-3).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              examples:
+                otherSchool:
+                  value: { code: NOT_FOUND, message: Session not found, requestId: req_synthetic_p2_088c_xschool }
+        '409':
+          $ref: '#/components/responses/Conflict'
+          description: |
+            `MODE_NOT_ENHANCED`, `STALE_EPOCH`, `VISIT_SESSION_MISMATCH`,
+            `VISIT_DISASSOCIATED`, `VISIT_MISMATCH`, `DELEGATION_DATE_MISMATCH`
+            (delegate party only; checked after `VISIT_MISMATCH`),
+            `GRANT_REVOKED`, `ALREADY_CONSUMED`, `IDEMPOTENCY_KEY_REUSE`.
+            Generic messages; no restriction detail.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              examples:
+                noEligibleParty:
+                  value: { code: VISIT_MISMATCH, message: Visit arriving party is not a guardian or active delegate for the student, requestId: req_synthetic_p2_088c_reserve }
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          description: '`VALIDATION` — unknown field (including any party field), `sessionId` not a uuid, `edgeEpoch` / `authorizationRevision` not integers.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+  /release-reservations/{reservationId}/commit-consumption:
+    post:
+      operationId: commitReservation
+      summary: Enhanced commit of a party-neutral reservation (guardian or delegate)
+      description: |
+        **P2-088c (P2-087 D1/D2/D3/D6/D9).** Role: `pickup_staff` only.
+        Linearization point for the reservation from `reserveVisitRelease`.
+        Body is `{}`.
+
+        In one transaction: reservation exists in school (404
+        `RESERVATION_UNKNOWN`, also for a non-uuid id); session Enhanced (409
+        `MODE_NOT_ENHANCED`); not expired (409 `RESERVATION_EXPIRED`); not
+        already committed (409 `ALREADY_CONSUMED`); has a visit (409
+        `RESERVATION_VISIT_MISSING`); visit scope/session, 409
+        `VISIT_DISASSOCIATED`, student link; the recorded `visit_party` row is
+        still this reservation's party (same row and same party identity)
+        and still eligible, else 409 `VISIT_MISMATCH`; delegate party only:
+        409 `DELEGATION_DATE_MISMATCH`, then the grant is consumed with the
+        same version-guarded consume as `commitDelegationConsumption`
+        (`GRANT_REVOKED`, `ALREADY_CONSUMED`, `VERSION_CONFLICT`). One
+        committed consumption per (session, student, visit): a losing commit
+        is 409 `ALREADY_CONSUMED` and consumes nothing.
+
+        Guardian party: there is no grant; the consumption is the
+        reservation's `releaseCommitId`, and `delegationState` is null.
+        A restriction applied after commit is not undone here (D9); the
+        Enhanced handoff re-checks eligibility (D3, 403
+        `AUTHORIZATION_INVALID`).
+
+        **Idempotency.** Same key + same body replays the original commit
+        with `replay: true`; same key + different body 409
+        `IDEMPOTENCY_KEY_REUSE`.
+      tags: [Enhanced]
+      parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
+        - name: reservationId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommitReservationRequest'
+      responses:
+        '200':
+          description: Commit created or idempotent replay
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommitReservationResponse'
+        '400':
+          $ref: '#/components/responses/MalformedJsonBody'
+          description: '400 `VALIDATION` (malformed JSON body), or `IDEMPOTENCY_KEY_MISSING`.'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+          description: '`CROSS_SCHOOL_DENIED`, `ROLE_DENIED` (any role other than `pickup_staff`).'
+        '404':
+          description: '`RESERVATION_UNKNOWN`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              examples:
+                unknown:
+                  value: { code: RESERVATION_UNKNOWN, message: Unknown reservation, requestId: req_synthetic_p2_088c_commit_unknown }
+        '409':
+          $ref: '#/components/responses/Conflict'
+          description: |
+            `MODE_NOT_ENHANCED`, `RESERVATION_EXPIRED`, `ALREADY_CONSUMED`,
+            `RESERVATION_VISIT_MISSING`, `VISIT_SESSION_MISMATCH`,
+            `VISIT_DISASSOCIATED`, `VISIT_MISMATCH`, `DELEGATION_DATE_MISMATCH`
+            (delegate party only), `GRANT_REVOKED`, `VERSION_CONFLICT`,
+            `IDEMPOTENCY_KEY_REUSE`. Generic messages; no restriction detail.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              examples:
+                alreadyCommitted:
+                  value: { code: ALREADY_CONSUMED, message: A release is already committed for this visit and student, requestId: req_synthetic_p2_088c_commit }
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          description: '`VALIDATION` — body has any field.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
   /exceptions:
     get:
       operationId: listExceptions
@@ -4342,6 +4554,54 @@ components:
         studentId: { type: string, format: uuid }
         authorizationRevision: { type: integer }
         delegationState: { type: string, enum: [consumed] }
+        replay: { type: boolean }
+        staffAlertRecommended: { type: boolean }
+
+    ReserveVisitReleaseRequest:
+      type: object
+      additionalProperties: false
+      description: P2-088c. No party field — the party is the recorded visit_party row.
+      required: [sessionId, edgeEpoch]
+      properties:
+        sessionId: { type: string, format: uuid }
+        edgeEpoch: { type: integer }
+        authorizationRevision:
+          type: integer
+          description: Optional. Ignored for a guardian party (stored 0). Delegate party must match the grant when sent.
+    ReserveVisitReleaseResponse:
+      type: object
+      additionalProperties: false
+      description: P2-088c. D7 — partyType only; never a guardian user id.
+      required: [reservationId, partyType, delegationId, studentId, visitId, sessionId, edgeEpoch, expiresAt, releaseCommitId, replay]
+      properties:
+        reservationId: { type: string, format: uuid }
+        partyType: { type: string, enum: [guardian, delegate] }
+        delegationId: { type: string, format: uuid, nullable: true }
+        studentId: { type: string, format: uuid }
+        visitId: { type: string, format: uuid, nullable: true }
+        sessionId: { type: string, format: uuid }
+        edgeEpoch: { type: integer }
+        expiresAt: { type: string, format: date-time }
+        releaseCommitId: { type: string, format: uuid, nullable: true }
+        replay: { type: boolean }
+    CommitReservationRequest:
+      type: object
+      additionalProperties: false
+      description: P2-088c. Empty body.
+      properties: {}
+    CommitReservationResponse:
+      type: object
+      additionalProperties: false
+      description: P2-088c. D7 — partyType only. delegationState null for a guardian party.
+      required: [releaseCommitId, reservationId, partyType, delegationId, studentId, visitId, delegationState, replay]
+      properties:
+        releaseCommitId: { type: string, format: uuid }
+        reservationId: { type: string, format: uuid }
+        partyType: { type: string, enum: [guardian, delegate] }
+        delegationId: { type: string, format: uuid, nullable: true }
+        studentId: { type: string, format: uuid }
+        visitId: { type: string, format: uuid }
+        delegationState: { type: string, enum: [consumed], nullable: true }
         replay: { type: boolean }
         staffAlertRecommended: { type: boolean }
 
