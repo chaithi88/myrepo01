@@ -1488,11 +1488,11 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     for (const c of ['STALE_VERSION', 'ALREADY_DECIDED', 'IDEMPOTENCY_CONFLICT']) if (!flat(ops.cancelPickupPlanChangeRequest.responses['409'].description).includes(c)) throw new Error(`cancel kept ${c}`);
     if (!flat(ops.createDelegation.responses['409'].description).includes('not** voided')) throw new Error('existing delegations unchanged');
   });
-  run('403 RELATIONSHIP_DENIED on plan reads (restricted = no link)', () => {
+  run('403 no-link code on plan reads (restricted = no link; unified P2-084a)', () => {
     for (const id of ['getPickupPlan', 'listPickupPlanChangeRequests']) {
       const r = ops[id].responses['403']; const d = flat(r.description);
-      if (!d.includes('`RELATIONSHIP_DENIED`') || !d.includes('non-empty `restriction_ref`') || !d.includes('fail closed')) throw new Error(`${id} 403`);
-      if (r.content['application/json'].examples.restricted.value.code !== 'RELATIONSHIP_DENIED') throw new Error(`${id} example`);
+      if (!d.includes('`RELATIONSHIP_REQUIRED`') || !d.includes('non-empty `restriction_ref`') || !d.includes('fail closed')) throw new Error(`${id} 403`);
+      if (r.content['application/json'].examples.restricted.value.code !== 'RELATIONSHIP_REQUIRED') throw new Error(`${id} example`);
       if (ops[id].responses['409']) throw new Error(`${id} must not use 409`);
     }
   });
@@ -1516,7 +1516,7 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
       ['pickup-plan-change-create.pickup-restricted.error.json', 'ErrorBody', true],
       ['cancel-plan-change.pickup-restricted.error.json', 'ErrorBody', true],
       ['delegation-create.pickup-restricted.error.json', 'ErrorBody', true],
-      ['pickup-plan-read.relationship-denied.error.json', 'ErrorBody', true],
+      ['pickup-plan-read.relationship-required.error.json', 'ErrorBody', true],
     ];
     for (const [f, s, ok] of cases) if (v(s)(loadJson(join(dir, f))) !== ok) throw new Error(`${f} must be ${ok ? 'accepted' : 'rejected'}`);
     for (const f of cases.filter((c) => c[1] === 'ErrorBody').map((c) => c[0])) { const x = loadJson(join(dir, f)); if (Object.keys(x).some((k) => !['code', 'message', 'requestId'].includes(k)) || /custody|restriction/i.test(x.message)) throw new Error(`${f} leaks`); }
@@ -1531,6 +1531,59 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     const h = readFileSync(join(root, '..', '..', 'evidence', 'handoffs', 'TASK-P2-083a.md'), 'utf8');
     for (const t of ['OPEN-1', 'OPEN-2', 'Q2', 'RG-016', 'SEC-004']) if (!h.includes(t)) throw new Error(`handoff ${t}`);
     if (!readFileSync(join(a, 'ARCHITECTURE_STATUS.md'), 'utf8').includes('P2-083a')) throw new Error('status');
+  });
+}
+
+// P2-084a: one guardian no-link code (RELATIONSHIP_REQUIRED); RELATIONSHIP_DENIED deprecated alias.
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const dir = join(root, 'fixtures', 'responses');
+  const v = (n) => ajv.getSchema(`rideguard-openapi#/components/schemas/${n}`);
+  const run = (name, fn) => { try { const r = fn(); console.log(`PASS P2-084a ${name}${r ? `: ${r}` : ''}`); passed += 1; } catch (err) { console.error(`FAIL P2-084a ${name}: ${err.message}`); failed += 1; } };
+  const ops = {};
+  for (const item of Object.values(doc.paths)) for (const op of Object.values(item)) if (op && op.operationId) ops[op.operationId] = op;
+  const flat = (x) => (x ?? '').replace(/\s+/g, ' ');
+  const guardianOps = ['listPickupPlans', 'getPickupPlan', 'listPickupPlanChangeRequests', 'createPickupPlanChangeRequest', 'cancelPickupPlanChangeRequest', 'createDelegation'];
+  run('canonical RELATIONSHIP_REQUIRED on every guardian no-link 403', () => {
+    for (const id of guardianOps) if (!flat(ops[id]?.responses?.['403']?.description).includes('`RELATIONSHIP_REQUIRED`')) throw new Error(`${id} 403`);
+  });
+  run('RELATIONSHIP_DENIED only as deprecated alias; never in examples', () => {
+    const txt = readFileSync(openapiPath, 'utf8');
+    const lines = txt.split('\n').filter((l) => l.includes('RELATIONSHIP_DENIED'));
+    if (lines.some((l) => /code: RELATIONSHIP_DENIED/.test(l))) throw new Error('example uses deprecated code');
+    for (const id of ['getPickupPlan', 'listPickupPlanChangeRequests']) if (!flat(ops[id].responses['403'].description).includes('**deprecated alias**')) throw new Error(`${id} alias note`);
+    const ex = []; JSON.stringify(doc, (k, val) => { if (k === 'examples' && val) ex.push(JSON.stringify(val)); return val; });
+    if (ex.some((e) => e.includes('RELATIONSHIP_DENIED'))) throw new Error('example');
+    const reg = readFileSync(join(root, '..', '..', 'docs', 'architecture', 'GUARDIAN_RELATIONSHIP_ERROR_CODES.md'), 'utf8');
+    if (!reg.includes('RELATIONSHIP_REQUIRED') || !/deprecated alias/i.test(reg)) throw new Error('registry doc');
+  });
+  run('list omission documented (restricted + expired-only); delegations by-id unchanged/OPEN', () => {
+    for (const id of ['listPickupPlans', 'listDelegations']) { const d = flat(ops[id].description); if (!d.includes('restricted') || !d.includes('expired-only') || !d.includes('omitted')) throw new Error(id); }
+    if (!flat(ops.listDelegations.description).includes('empty list, not 403')) throw new Error('listDelegations ?studentId');
+    for (const id of ['getDelegation', 'revokeDelegation']) { const d = flat(ops[id].description); if (!d.includes('not gated by restriction') || !d.includes('OPEN (Q2/Q3)')) throw new Error(id); }
+  });
+  run('fixtures', () => {
+    const cases = [
+      ['pickup-plan-read.relationship-required.error.json', 'ErrorBody', true],
+      ['pickup-plan-list.student-not-eligible.error.json', 'ErrorBody', true],
+      ['guardian-no-link.relationship-denied-deprecated.error.json', 'ErrorBody', true],
+      ['pickup-plan-list.restricted-and-expired-omitted.response.json', 'PickupPlanListResponse', true],
+      ['pickup-plan-list.all-ineligible.response.json', 'PickupPlanListResponse', true],
+      ['delegation-list.ineligible-omitted.response.json', 'DelegationListResponse', true],
+    ];
+    for (const [f, sc, ok] of cases) if (v(sc)(loadJson(join(dir, f))) !== ok) throw new Error(`${f} must be ${ok ? 'accepted' : 'rejected'}`);
+    for (const f of ['pickup-plan-read.relationship-required.error.json', 'pickup-plan-list.student-not-eligible.error.json']) if (loadJson(join(dir, f)).code !== 'RELATIONSHIP_REQUIRED') throw new Error(f);
+    const leak = loadJson(join(dir, 'guardian-no-link.restriction-ref-leak.invalid.json'));
+    const ok = (x) => Object.keys(x).every((k) => ['code', 'message', 'requestId'].includes(k)) && !/restrict|custody/i.test(x.message);
+    if (ok(leak)) throw new Error('leak fixture must be rejected by the no-detail rule');
+    for (const [f, sc] of cases) if (sc === 'ErrorBody' && !ok(loadJson(join(dir, f)))) throw new Error(`${f} leaks`);
+    return `${cases.length + 1} fixtures`;
+  });
+  run('handoff + status', () => {
+    const h = readFileSync(join(root, '..', '..', 'evidence', 'handoffs', 'TASK-P2-084a.md'), 'utf8');
+    for (const t of ['RELATIONSHIP_REQUIRED', 'Backend delta', 'OPEN', 'listDelegations', 'Q2', 'Q3', 'RG-016', 'SEC-004']) if (!h.includes(t)) throw new Error(`handoff ${t}`);
+    if (!readFileSync(join(root, '..', '..', 'docs', 'architecture', 'ARCHITECTURE_STATUS.md'), 'utf8').includes('P2-084a')) throw new Error('status');
   });
 }
 
