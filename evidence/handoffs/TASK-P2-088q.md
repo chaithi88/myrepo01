@@ -21,3 +21,10 @@ Only failure: **Q1 expiresAt on PGlite and TCP pg** — party-neutral reserve re
 
 ## Demo
 Not touched. Box restarted ~11:39 CT (not QA-caused); DevOps restored the demo. Before my final run (12:06 CT) only 5432 pid 34180 was up; after (12:16 CT): 5432 34180, 4000 36168, 5173 36143, 3002 36212, 3003 36213 (DevOps recovery). Pre-restart (10:5x CT): 5432 123222, 4000 504515, 5173 504459, 3002 504533, 3003 504566. All QA servers (4185, 3185-3187, 5185-5186) and throwaway PG 55480 torn down; /tmp/p2085-* removed.
+
+## Integrated recheck (12:31–12:41 CT) — evidence/test-runs/2026-10-16-p2-088q-recheck/
+- Scratch branch `scratch/P2-088q-integrated` = QA 67e2e84 + `--no-ff` merge Backend **3018c9b** + `--no-ff` merge Architect P2-088c **ba2c85f** (no conflicts) + QA ec2b0a1 (AMB tightening) + evidence.
+- AMB-1..3 **decided by P2-088c** (TASK-P2-088c.md "QA P2-088q ambiguities"; OpenAPI): AMB-1 → 409 VISIT_MISMATCH (T21 tightened); AMB-2 → 409 DELEGATION_MISMATCH (Q3 tightened); AMB-3 → opaque 404 NOT_FOUND for another school's session on reserveVisitRelease, 403 CROSS_SCHOOL_DENIED only for X-School-Id membership, 404 RESERVATION_UNKNOWN on commit (Q5 tightened).
+- Previous failure (Q1 expiresAt on PGlite/pg) now **passed**: ISO 8601 UTC on all drivers incl. replays and delegation reserve replay.
+- All suites passed on sqljs, PGlite, TCP pg (SUMMARY.md); contracts 169/169. No failures. Q-C (refusal audits) still open for Chandra.
+- Demo untouched; PIDs unchanged across recheck (5432 34180, 4000 36168, 5173 36143, 3002 36212, 3003 36213). All QA servers + throwaway PG torn down.
