@@ -33,7 +33,7 @@ export function planDateOnly(value: unknown): string {
   }
   return String(value ?? '').slice(0, 10);
 }
-import { requireActiveRelationship } from './guardianService.js';
+import { eligibleStudentIds, requireActiveRelationship } from './guardianService.js';
 import { isValidSchoolDate } from '../util/schoolDate.js';
 
 export const DEMO_SAFE_APPLY_METHODS = new Set(['car', 'walker']);
@@ -375,12 +375,10 @@ export async function listPickupPlans(
 ) {
   const tz = await schoolTimezone(db, actor.schoolId);
   const date = resolveSchoolDate(tz, query.schoolDate);
-  const rels = await db.all<{ student_id: string; permissions_json: string }>(
-    `SELECT student_id, permissions_json FROM guardian_student_relationship
-     WHERE school_id = ? AND guardian_user_id = ?`,
-    [actor.schoolId, actor.actorId],
-  );
-  let allowed = rels.map((r) => String(r.student_id));
+  // P2-084 (RF-4): only students the shared guardianEligibility rates 'eligible' (active, not
+  // restricted). Unfiltered list silently omits the rest; ?studentId for a non-eligible student gets
+  // this route's existing opaque 403 (restricted is indistinguishable from no link).
+  let allowed = [...(await eligibleStudentIds(db, actor.schoolId, actor.actorId))].sort();
   if (query.studentId) {
     if (!allowed.includes(query.studentId)) {
       throw new ApiError(403, 'RELATIONSHIP_REQUIRED', 'No active guardian-student relationship');

@@ -1,0 +1,311 @@
+# pre-fix: new P2-084 tests on base c221b35 (src stashed)
+TAP version 13
+# Subtest: P2-084 list reads scoped by eligibility (sqljs)
+    # Subtest: unrestricted control: both children listed; ?studentId 200
+    ok 1 - unrestricted control: both children listed; ?studentId 200
+      ---
+      duration_ms: 70.910728
+      ...
+    # Subtest: multi-student: restricted Jordan hidden, Riley still listed; ?studentId=Jordan → 403 opaque; nothing written
+    not ok 2 - multi-student: restricted Jordan hidden, Riley still listed; ?studentId=Jordan → 403 opaque; nothing written
+      ---
+      duration_ms: 50.682863
+      location: '/workspace/rideguard-wt-backend-p2084/services/cloud-api/test/list-eligibility-p2-084.test.ts:3:1049'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly deep-equal:
+        + actual - expected
+        
+          [
+        +   '44444444-4444-4444-8444-444444444404',
+            '44444444-4444-4444-8444-444444444405'
+          ]
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+        0: '44444444-4444-4444-8444-444444444405'
+      actual:
+        0: '44444444-4444-4444-8444-444444444404'
+        1: '44444444-4444-4444-8444-444444444405'
+      operator: 'deepStrictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2084/services/cloud-api/test/list-eligibility-p2-084.test.ts:100:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: restricted via a second active row (active unrestricted + active restricted) → hidden
+    not ok 3 - restricted via a second active row (active unrestricted + active restricted) → hidden
+      ---
+      duration_ms: 7.047395
+      location: '/workspace/rideguard-wt-backend-p2084/services/cloud-api/test/list-eligibility-p2-084.test.ts:3:1705'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly deep-equal:
+        + actual - expected
+        
+        + [
+        +   '44444444-4444-4444-8444-444444444404'
+        + ]
+        - []
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+      actual:
+        0: '44444444-4444-4444-8444-444444444404'
+      operator: 'deepStrictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2084/services/cloud-api/test/list-eligibility-p2-084.test.ts:111:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: expired-only → no plans; ?studentId → 403; expired + active → listed
+    not ok 4 - expired-only → no plans; ?studentId → 403; expired + active → listed
+      ---
+      duration_ms: 12.958008
+      location: '/workspace/rideguard-wt-backend-p2084/services/cloud-api/test/list-eligibility-p2-084.test.ts:3:1974'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly deep-equal:
+        + actual - expected
+        
+        + [
+        +   '44444444-4444-4444-8444-444444444404'
+        + ]
+        - []
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+      actual:
+        0: '44444444-4444-4444-8444-444444444404'
+      operator: 'deepStrictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2084/services/cloud-api/test/list-eligibility-p2-084.test.ts:117:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: delegations list: restricted child omitted, other child kept; nothing voided/changed; GET-by-id and revoke stay creator-scoped
+    not ok 5 - delegations list: restricted child omitted, other child kept; nothing voided/changed; GET-by-id and revoke stay creator-scoped
+      ---
+      duration_ms: 13.106185
+      location: '/workspace/rideguard-wt-backend-p2084/services/cloud-api/test/list-eligibility-p2-084.test.ts:3:2491'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly deep-equal:
+        + actual - expected
+        
+          [
+        +   '801a6249-5d83-4ee0-8378-c4dbbf870107',
+            'ed76f93f-eaf3-4c68-8a17-d976230a9463'
+          ]
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+        0: 'ed76f93f-eaf3-4c68-8a17-d976230a9463'
+      actual:
+        0: '801a6249-5d83-4ee0-8378-c4dbbf870107'
+        1: 'ed76f93f-eaf3-4c68-8a17-d976230a9463'
+      operator: 'deepStrictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2084/services/cloud-api/test/list-eligibility-p2-084.test.ts:133:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: delegations list: expired-only → empty; expired + active → visible
+    not ok 6 - delegations list: expired-only → empty; expired + active → visible
+      ---
+      duration_ms: 14.924495
+      location: '/workspace/rideguard-wt-backend-p2084/services/cloud-api/test/list-eligibility-p2-084.test.ts:3:3519'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly deep-equal:
+        + actual - expected
+        
+        + [
+        +   'b2ed37ec-28f1-4aa6-a47a-6b3a8cf43165'
+        + ]
+        - []
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+      actual:
+        0: 'b2ed37ec-28f1-4aa6-a47a-6b3a8cf43165'
+      operator: 'deepStrictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2084/services/cloud-api/test/list-eligibility-p2-084.test.ts:147:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    1..6
+not ok 1 - P2-084 list reads scoped by eligibility (sqljs)
+  ---
+  duration_ms: 670.619904
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2084/services/cloud-api/test/list-eligibility-p2-084.test.ts:1:816'
+  failureType: 'subtestsFailed'
+  error: '5 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: P2-084 list reads scoped by eligibility (pglite)
+    # Subtest: unrestricted control: both children listed; ?studentId 200
+    ok 1 - unrestricted control: both children listed; ?studentId 200
+      ---
+      duration_ms: 74.799883
+      ...
+    # Subtest: multi-student: restricted Jordan hidden, Riley still listed; ?studentId=Jordan → 403 opaque; nothing written
+    not ok 2 - multi-student: restricted Jordan hidden, Riley still listed; ?studentId=Jordan → 403 opaque; nothing written
+      ---
+      duration_ms: 54.311857
+      location: '/workspace/rideguard-wt-backend-p2084/services/cloud-api/test/list-eligibility-p2-084.test.ts:3:1049'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly deep-equal:
+        + actual - expected
+        
+          [
+        +   '44444444-4444-4444-8444-444444444404',
+            '44444444-4444-4444-8444-444444444405'
+          ]
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+        0: '44444444-4444-4444-8444-444444444405'
+      actual:
+        0: '44444444-4444-4444-8444-444444444404'
+        1: '44444444-4444-4444-8444-444444444405'
+      operator: 'deepStrictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2084/services/cloud-api/test/list-eligibility-p2-084.test.ts:100:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: restricted via a second active row (active unrestricted + active restricted) → hidden
+    not ok 3 - restricted via a second active row (active unrestricted + active restricted) → hidden
+      ---
+      duration_ms: 36.840887
+      location: '/workspace/rideguard-wt-backend-p2084/services/cloud-api/test/list-eligibility-p2-084.test.ts:3:1705'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly deep-equal:
+        + actual - expected
+        
+        + [
+        +   '44444444-4444-4444-8444-444444444404'
+        + ]
+        - []
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+      actual:
+        0: '44444444-4444-4444-8444-444444444404'
+      operator: 'deepStrictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2084/services/cloud-api/test/list-eligibility-p2-084.test.ts:111:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: expired-only → no plans; ?studentId → 403; expired + active → listed
+    not ok 4 - expired-only → no plans; ?studentId → 403; expired + active → listed
+      ---
+      duration_ms: 52.430569
+      location: '/workspace/rideguard-wt-backend-p2084/services/cloud-api/test/list-eligibility-p2-084.test.ts:3:1974'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly deep-equal:
+        + actual - expected
+        
+        + [
+        +   '44444444-4444-4444-8444-444444444404'
+        + ]
+        - []
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+      actual:
+        0: '44444444-4444-4444-8444-444444444404'
+      operator: 'deepStrictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2084/services/cloud-api/test/list-eligibility-p2-084.test.ts:117:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: delegations list: restricted child omitted, other child kept; nothing voided/changed; GET-by-id and revoke stay creator-scoped
+    not ok 5 - delegations list: restricted child omitted, other child kept; nothing voided/changed; GET-by-id and revoke stay creator-scoped
+      ---
+      duration_ms: 76.002858
+      location: '/workspace/rideguard-wt-backend-p2084/services/cloud-api/test/list-eligibility-p2-084.test.ts:3:2491'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly deep-equal:
+        + actual - expected
+        
+          [
+        +   '0cfcbeaa-10ad-4b3a-bc10-e96f86371a61',
+            '7cbe9c21-c8cc-4914-8c51-3cfc10c8a77a'
+          ]
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+        0: '7cbe9c21-c8cc-4914-8c51-3cfc10c8a77a'
+      actual:
+        0: '0cfcbeaa-10ad-4b3a-bc10-e96f86371a61'
+        1: '7cbe9c21-c8cc-4914-8c51-3cfc10c8a77a'
+      operator: 'deepStrictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2084/services/cloud-api/test/list-eligibility-p2-084.test.ts:133:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: delegations list: expired-only → empty; expired + active → visible
+    not ok 6 - delegations list: expired-only → empty; expired + active → visible
+      ---
+      duration_ms: 8.363455
+      location: '/workspace/rideguard-wt-backend-p2084/services/cloud-api/test/list-eligibility-p2-084.test.ts:3:3519'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly deep-equal:
+        + actual - expected
+        
+        + [
+        +   '2ed322ae-6ed4-4982-80b4-dd6638beea62'
+        + ]
+        - []
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+      actual:
+        0: '2ed322ae-6ed4-4982-80b4-dd6638beea62'
+      operator: 'deepStrictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2084/services/cloud-api/test/list-eligibility-p2-084.test.ts:147:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    1..6
+not ok 2 - P2-084 list reads scoped by eligibility (pglite)
+  ---
+  duration_ms: 9875.840543
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2084/services/cloud-api/test/list-eligibility-p2-084.test.ts:1:816'
+  failureType: 'subtestsFailed'
+  error: '5 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..2
+# tests 12
+# suites 2
+# pass 2
+# fail 10
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 11961.03061
