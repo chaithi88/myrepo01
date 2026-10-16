@@ -1,0 +1,53 @@
+# reviewed=019955acc3db1f8082febaac9cb9fcfe9df7bac2
+## diff 1418569..HEAD (non-evidence)
+ .../cloud-api/src/services/delegationService.ts    |  35 ++--
+ services/cloud-api/src/services/guardianService.ts | 163 +++++++++++--------
+ .../cloud-api/src/services/pickupPlanService.ts    |   9 +-
+ .../cloud-api/test/guardian-apis-p2-002.test.ts    |  14 +-
+ .../test/guardian-isolation-p2-014.test.ts         |   8 +-
+ .../test/pickup-plan-cancel-p2-029a.test.ts        |  19 ++-
+ .../test/restricted-guardian-routes-p2-083.test.ts | 177 +++++++++++++++++++++
+ 7 files changed, 320 insertions(+), 105 deletions(-)
+## migrations changed:
+(none above = no migration)
+## SEC-004 diff vs 1418569:
+0
+## restriction_ref grep (src):
+services/cloud-api/src/services/guardianService.ts:105:  restrictionRef: string | null;
+services/cloud-api/src/services/guardianService.ts:119:  restriction_ref: string | null;
+services/cloud-api/src/services/guardianService.ts:135:    restrictionRef: null,
+services/cloud-api/src/services/guardianService.ts:149: * - restricted (any active row has a non-empty restriction_ref):
+services/cloud-api/src/services/guardianService.ts:167:                r.source, r.permissions_json, r.effective_from, r.effective_to, r.restriction_ref
+services/cloud-api/src/services/guardianService.ts:196: * the fail-closed option; restrictionRef is always null. One row per student (most recent active).
+services/cloud-api/src/services/guardianService.ts:205:            r.source, r.permissions_json, r.effective_from, r.effective_to, r.restriction_ref
+services/cloud-api/src/services/guardianService.ts:846:): Promise<Array<{ guardian_user_id: string; restriction_ref: string | null }>> {
+services/cloud-api/src/services/guardianService.ts:847:  const rows = await db.all<{ guardian_user_id: string; effective_from: unknown; effective_to: unknown; restriction_ref: string | null }>(
+services/cloud-api/src/services/guardianService.ts:848:    `SELECT guardian_user_id, effective_from, effective_to, restriction_ref FROM guardian_student_relationship
+services/cloud-api/src/services/guardianService.ts:856: * Restriction predicate (Q2 open): a non-empty restriction_ref on any active relationship.
+services/cloud-api/src/services/guardianService.ts:873:  return active.some((r) => isRestrictedRef(r.restriction_ref)) ? 'restricted' : 'eligible';
+services/cloud-api/src/services/guardianArrivalService.ts:70:  // E1: generic message only; never restriction_ref / restrictionDetail / custody text.
+services/cloud-api/src/db/seed.ts:230:        (id, tenant_id, school_id, guardian_user_id, student_id, source, ${permsCol}, effective_from, restriction_ref)
+## listPickupPlans (unchanged, RF-2b):
+0
+371:export async function listPickupPlans(
+372-  db: DbClient,
+373-  actor: ActorContext,
+374-  query: { schoolDate?: string; studentId?: string },
+375-) {
+376-  const tz = await schoolTimezone(db, actor.schoolId);
+377-  const date = resolveSchoolDate(tz, query.schoolDate);
+378-  const rels = await db.all<{ student_id: string; permissions_json: string }>(
+379-    `SELECT student_id, permissions_json FROM guardian_student_relationship
+380-     WHERE school_id = ? AND guardian_user_id = ?`,
+381-    [actor.schoolId, actor.actorId],
+382-  );
+383-  let allowed = rels.map((r) => String(r.student_id));
+384-  if (query.studentId) {
+385-    if (!allowed.includes(query.studentId)) {
+386-      throw new ApiError(403, 'RELATIONSHIP_REQUIRED', 'No active guardian-student relationship');
+387-    }
+388-    allowed = [query.studentId];
+389-  }
+390-  if (allowed.length === 0) {
+391-    return { schoolDate: date, timezone: tz, plans: [] as ReturnType<typeof toPlanDto>[] };
+## demo: no 5432 connection; drivers sqljs/pglite in-memory only
