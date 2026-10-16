@@ -128,3 +128,66 @@ test('G-STALE teacher shows stale/disconnected banner when the API stream drops 
   await expect(page.getByText(/Live data may be out of date|offline|disconnected/i).first()).toBeVisible({ timeout: 60_000 });
   await context.setOffline(false);
 });
+
+// ---------------- P2-085 prep additions (Coordinator 00:27 CT) ----------------
+const PINE_SESSION = process.env.E2E_P2085_PINE_SESSION ?? ''; // from seed-p2085-fixtures.ts output
+const OAK_SESSION_ENH = 'bbbb2222-2222-4222-8222-222222222201';
+const OAK_RILEY_HELD = process.env.E2E_P2085_OAK_HELD ?? '';
+
+test('G-HOLD-XSCHOOL Pine staff never see Oak holds (API board + /pickup UI)', async ({ page }) => {
+  expect(PINE_SESSION && OAK_RILEY_HELD, 'fixtures: run seed-p2085-fixtures.ts pine,oakhold and export ids').toBeTruthy();
+  // API: Pine actor with Pine header asking for the Oak session -> denied or empty, never Oak rows
+  const a = await api('GET', `/v1/dismissals?sessionId=${OAK_SESSION_ENH}`, PINE_RCC, undefined, PINE);
+  expect(JSON.stringify(a.body)).not.toContain(OAK_RILEY_HELD);
+  expect(JSON.stringify(a.body)).not.toMatch(/Riley|Jordan/);
+  // API: Pine actor spoofing the Oak header -> 403
+  const b = await api('GET', `/v1/dismissals?sessionId=${OAK_SESSION_ENH}`, PINE_RCC, undefined, OAK);
+  expect(b.status, JSON.stringify(b.body)).toBe(403);
+  // API: Pine's own board shows Carol's Pine hold (positive control)
+  const c = await api('GET', `/v1/dismissals?sessionId=${PINE_SESSION}`, PINE_RCC, undefined, PINE);
+  expect(c.status).toBe(200);
+  expect(JSON.stringify(c.body)).not.toContain(OAK_RILEY_HELD);
+  // Oak control: Oak staff do see the Oak hold
+  const o = await api('GET', `/v1/dismissals?sessionId=${OAK_SESSION_ENH}`, '33333333-3333-4333-8333-333333333301');
+  expect(JSON.stringify(o.body)).toContain(OAK_RILEY_HELD);
+  // UI: Pine RCC / Pickup Staff on /pickup
+  await waitForTeacherShell(page);
+  await selectSyntheticActor(page, /Pine RCC Operator \/ Pickup Staff/i);
+  await openPickupWorkspace(page);
+  await page.waitForTimeout(4000);
+  const html = await page.content();
+  for (const n of ['Riley Quinn', 'Jordan Quinn', OAK_RILEY_HELD]) expect(html).not.toContain(n);
+  await page.screenshot({ path: `${process.env.E2E_SHOTS_DIR ?? '/tmp'}/g-hold-xschool-pine-pickup.png`, fullPage: true });
+});
+
+/**
+ * Restricted-creator (cross-ref services/cloud-api/test/restricted-creator-p2-082.test.ts, which proves Enhanced
+ * reserve/commit → 409 VISIT_MISMATCH). Here: OBSERVE end-to-end release on the live stack in both modes and record
+ * the outcome either way (test.info annotations), not assert a guessed result. Setup: Avery creates a delegation for
+ * Jordan (eligible), delegate mints QR, THEN Avery's Jordan relationship gets a restriction_ref via
+ * seed-p2085-fixtures-style DB update (stop/restart API for sql.js) — env E2E_P2085_RC_READY=1 signals it is done.
+ */
+for (const mode of ['STD', 'ENH'] as const) {
+  test(`G-RC-${mode} restricted-creator delegate release observation (${mode === 'STD' ? 'Standard' : 'Enhanced'})`, async () => {
+    const del = process.env[`E2E_P2085_RC_${mode}_DELEGATION`]; const token = process.env[`E2E_P2085_RC_${mode}_QR`];
+    const visit = process.env[`E2E_P2085_RC_${mode}_VISIT`]; const session = process.env[`E2E_P2085_RC_${mode}_SESSION`];
+    expect(del && token && visit && session && process.env.E2E_P2085_RC_READY === '1', 'RC fixtures not prepared (see PLAN.md G-RC)').toBeTruthy();
+    const obs: Record<string, unknown> = { mode };
+    const v = await api('POST', '/v1/qr-presentations/validate', '33333333-3333-4333-8333-333333333305', { opaqueToken: token, visitId: visit });
+    obs.validate = [v.status, v.body?.code ?? 'ok'];
+    const r = await api('POST', `/v1/delegations/${del}/reserve-release`, '33333333-3333-4333-8333-333333333301',
+      { studentId: JORDAN, sessionId: session, visitId: visit, authorizationRevision: 1, edgeEpoch: 1 });
+    obs.reserve = [r.status, r.body?.code ?? 'ok'];
+    if (r.status === 200) {
+      const c = await api('POST', `/v1/delegations/${del}/commit-consumption`, '33333333-3333-4333-8333-333333333301', { reservationId: r.body.reservationId });
+      obs.commit = [c.status, c.body?.code ?? 'ok'];
+    }
+    const d = await api('GET', `/v1/delegations/${del}`, AVERY);
+    obs.delegationAfter = [d.status, d.body?.state, d.body?.consumptionReleaseCommitId ?? null];
+    obs.releaseSucceeded = obs.commit ? (obs.commit as unknown[])[0] === 200 : false;
+    obs.leak = JSON.stringify([v.body, r.body]).includes('synthetic-restricted-visibility');
+    test.info().annotations.push({ type: `G-RC-${mode}`, description: JSON.stringify(obs) });
+    console.log(`[G-RC-${mode} OBSERVATION]`, JSON.stringify(obs));
+    expect(obs.leak, 'restriction ref must never leak').toBe(false); // the only hard assertion
+  });
+}
