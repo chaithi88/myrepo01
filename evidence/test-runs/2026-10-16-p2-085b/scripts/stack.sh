@@ -15,7 +15,11 @@ case "$1" in
   api)
     killport 4185; sleep 1; name=$2; drv=${3:-sqljs}
     cd $W
-    if [ "$drv" = pg ]; then
+    if [ "$drv" = pglite ]; then
+      # P2-085b: on-disk PGlite in THIS QA worktree only (infra/pglite/data, gitignored); wiped per pass.
+      rm -rf $W/infra/pglite/data
+      env -u CLOUD_DATABASE_URL -u CLOUD_SQLITE_PATH CLOUD_DB_DRIVER=pglite PORT=4185 HOST=127.0.0.1 nohup npm start -w @rideguard/cloud-api > $L/api-$name.txt 2>&1 &
+    elif [ "$drv" = pg ]; then
       : "${CLOUD_DATABASE_URL:?pg pass needs CLOUD_DATABASE_URL (throwaway)}"
       CLOUD_DB_DRIVER=pg PORT=4185 HOST=127.0.0.1 nohup npm start -w @rideguard/cloud-api > $L/api-$name.txt 2>&1 &
     else
@@ -25,5 +29,5 @@ case "$1" in
     for i in $(seq 1 40); do h=$(curl -s --max-time 2 $API/health) && [ -n "$h" ] && break; sleep 1; done
     echo "health[$name]: $h"; echo "$h" | grep -q "\"persistence\":\"$drv\"" || { echo "DRIVER MISMATCH (want $drv) — abort"; killport 4185; exit 9; };;
   api-down) killport 4185;;
-  all-down) for p in 4185 4186 3185 3186 3187 5185 5186 5187 5188 5189; do killport $p; done; sleep 2; pkill -f "next dev -H localhost -p 318[567]"; pkill -f "vite --port 518[5-9]";;
+  all-down) for p in 4185 4186 3185 3186 3187 5185 5186 5187 5188 5189 5190; do killport $p; done; sleep 2; pkill -f "next dev -H localhost -p 318[567]"; pkill -f "vite --port 518[5-9]";;
 esac

@@ -1,0 +1,11 @@
+# P2-085b commands (passwords redacted)
+- git rebase e453dc0 (local, unpushed branch); npm ci; npm run build
+- scripts/full.sh unit — cloud-api sqljs+pglite, web units, rcc, handoff-r1-r2 sqljs/pglite, acceptance sqljs (134)
+- scripts/full.sh api-pg — fail-loud selftest, guard selftest, handoff-r1-r2 pg, acceptance pg (120) on throwaway PG 55480
+- npm test -w @rideguard/rcc (runs 2 and 3, with CLOUD_DB_DRIVER/CLOUD_DATABASE_URL unset)
+- scripts/stack.sh apps-up; Pine RCC: VITE_ACTOR_ID=…303 VITE_SCHOOL_ID=…202 vite --port 5186; scripts/p2045-stack.sh rcc-up
+- scripts/full.sh browser {sqljs|pglite|pg} — a fresh DB per spec group (pg: make-pg-stack-db rg_qa_p2085_*; pglite: worktree infra/pglite/data wiped). Runs p2035, zz+harness-chrome, gaps (minus XSCHOOL/RC), XSCHOOL (seed-p2085-fixtures with the API stopped; pg path guarded to rg_qa_p2085_* on loopback, non-5432), teacher live integration with NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:4185
+- scripts/full.sh p2045 {sqljs|pg} — p2-045 closure, p2-057 owner picker, p2-057 teacher hold
+- G-RC: rc-setup.ts api, then stop the API, then rc-setup.ts db (CLOUD_SQLITE_PATH=/tmp/p2085-db/rc.sqlite), then KEEP=1 stack.sh api rc sqljs, then e2e.sh sqljs-rc … --grep G-RC
+- seed-fixtures pg guard self-check: logs/H-seed-fixtures-pg-guard.txt (5 refusals)
+- teardown: stack.sh all-down; p2045-stack.sh down/rcc-down; throwaway-pg.sh stop; rm -rf /tmp/p2085-db /tmp/p2085-edge infra/pglite/data
