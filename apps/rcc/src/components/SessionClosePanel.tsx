@@ -3,11 +3,14 @@ import type { SessionDto } from '../api/types.js';
 import { ACKNOWLEDGEMENT_COPY } from '../lib/c3Actions.js';
 import type { ExceptionCaseView } from '../lib/exceptions.js';
 import {
+  ACK_TEXT_HELP,
+  ACK_TEXT_MAX_LENGTH,
   CLOSE_DOES_NOT,
-  NEXT_FOLLOW_UPS,
   RECONCILIATION_REFERENCE_COPY,
-  REMAINING_OPEN_REASONS,
   REOPEN_DOES_NOT,
+  ackTextLength,
+  ackTextOverLimit,
+  ackTooLongMessage,
   REOPEN_REASONS,
   planSessionClose,
   planSessionReopen,
@@ -34,7 +37,9 @@ export function unresolvedServerCases(cases: readonly ExceptionCaseView[]): Exce
 }
 
 /**
- * POST /v1/sessions/{id}/close and /reopen. school_admin only. Fixed-choice reasons only.
+ * POST /v1/sessions/{id}/close and /reopen. school_admin only. Reopen reasons are fixed choices;
+ * close acknowledgements are free text per the contract, capped at 500 by the RCC (P2-070).
+ * No maxLength attribute: the user sees the overflow and a message instead of typing silently stopping.
  * expectedVersion comes from the server session row; nothing is sent without it.
  */
 export function SessionClosePanel(props: {
@@ -111,36 +116,31 @@ export function SessionClosePanel(props: {
             />
           </label>
           {unresolved.length ? (
+            <p className="hint" data-testid="ack-help">
+              {ACK_TEXT_HELP}
+            </p>
+          ) : null}
+          {unresolved.length ? (
             <ul data-testid="close-acks">
               {unresolved.map((item) => (
                 <li key={item.exceptionId}>
                   <span>
                     Case {item.exceptionId} stays open ({item.type})
                   </span>{' '}
-                  <select
-                    data-testid={`ack-reason-${item.exceptionId}`}
+                  <AckField
+                    testId={`ack-reason-${item.exceptionId}`}
+                    label="Reason it remains open"
+                    field="reasonForRemainingOpen"
                     value={acks[item.exceptionId]?.reason ?? ''}
-                    onChange={(event) => setAck(item.exceptionId, 'reason', event.target.value)}
-                  >
-                    <option value="">Reason it remains open…</option>
-                    {REMAINING_OPEN_REASONS.map((value) => (
-                      <option key={value} value={value}>
-                        {value}
-                      </option>
-                    ))}
-                  </select>{' '}
-                  <select
-                    data-testid={`ack-followup-${item.exceptionId}`}
+                    onChange={(value) => setAck(item.exceptionId, 'reason', value)}
+                  />{' '}
+                  <AckField
+                    testId={`ack-followup-${item.exceptionId}`}
+                    label="Next follow-up"
+                    field="nextFollowUp"
                     value={acks[item.exceptionId]?.followUp ?? ''}
-                    onChange={(event) => setAck(item.exceptionId, 'followUp', event.target.value)}
-                  >
-                    <option value="">Next follow-up…</option>
-                    {NEXT_FOLLOW_UPS.map((value) => (
-                      <option key={value} value={value}>
-                        {value}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(value) => setAck(item.exceptionId, 'followUp', value)}
+                  />
                 </li>
               ))}
             </ul>
@@ -198,5 +198,39 @@ export function SessionClosePanel(props: {
         </p>
       ) : null}
     </section>
+  );
+}
+
+/** One free-text acknowledgement field. Shows the live count; never truncates (no maxLength). */
+function AckField(props: {
+  testId: string;
+  label: string;
+  field: 'reasonForRemainingOpen' | 'nextFollowUp';
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const over = ackTextOverLimit(props.value);
+  return (
+    <span>
+      <label>
+        {props.label}{' '}
+        <input
+          type="text"
+          data-testid={props.testId}
+          value={props.value}
+          aria-invalid={over}
+          onChange={(event) => props.onChange(event.target.value)}
+        />
+      </label>{' '}
+      <span className="hint" data-testid={`${props.testId}-count`}>
+        {ackTextLength(props.value)} / {ACK_TEXT_MAX_LENGTH}
+      </span>
+      {over ? (
+        <span role="alert" data-testid={`${props.testId}-over`}>
+          {' '}
+          {ackTooLongMessage(props.field, props.value)}
+        </span>
+      ) : null}
+    </span>
   );
 }

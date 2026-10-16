@@ -183,7 +183,7 @@ describe('P2-044 session close/reopen (school_admin only)', () => {
     }
   });
 
-  it('needs a reconciliation report id and a fixed-choice acknowledgement for each unresolved case', () => {
+  it('needs a reconciliation report id and a non-blank acknowledgement for each unresolved case (free text since P2-070)', () => {
     const noRecon = planSessionClose({ ...ok, roles: ['school_admin'], reconciliationReportId: '' });
     expect(noRecon.send).toBe(false);
     if (!noRecon.send) expect(noRecon.code).toBe('RECONCILIATION_REFERENCE_REQUIRED');
@@ -194,9 +194,18 @@ describe('P2-044 session close/reopen (school_admin only)', () => {
       ...ok,
       roles: ['school_admin'],
       unresolvedCaseIds: ['c1'],
-      acknowledgements: [{ caseId: 'c1', reasonForRemainingOpen: 'free narrative', nextFollowUp: NEXT_FOLLOW_UPS[0] }],
+      acknowledgements: [{ caseId: 'c1', reasonForRemainingOpen: 'Waiting on the office', nextFollowUp: NEXT_FOLLOW_UPS[0] }],
     });
-    expect(freeText.send).toBe(false);
+    // P2-070: the contract fields are free text; any non-blank operational line is accepted.
+    expect(freeText.send).toBe(true);
+    const blank = planSessionClose({
+      ...ok,
+      roles: ['school_admin'],
+      unresolvedCaseIds: ['c1'],
+      acknowledgements: [{ caseId: 'c1', reasonForRemainingOpen: '   ', nextFollowUp: NEXT_FOLLOW_UPS[0] }],
+    });
+    expect(blank.send).toBe(false);
+    if (!blank.send) expect(blank.code).toBe('ACKNOWLEDGEMENT_INCOMPLETE');
     const good = planSessionClose({
       ...ok,
       roles: ['school_admin'],
@@ -254,7 +263,7 @@ describe('P2-044 session close/reopen (school_admin only)', () => {
     }
   });
 
-  it('panel: admin fills fixed choices and sends the server version; rcc_operator panel stays disabled', () => {
+  it('panel: admin fills the acknowledgement fields and sends the server version; rcc_operator panel stays disabled', () => {
     const onClose = vi.fn();
     const onReopen = vi.fn();
     const open = view('unknown_tag', { exceptionId: 'case-open' });
@@ -274,8 +283,8 @@ describe('P2-044 session close/reopen (school_admin only)', () => {
     type(admin.q('recon-id'), RECON);
     expect(admin.q('session-close-block')?.textContent).toMatch(/ACKNOWLEDGEMENT_INCOMPLETE/);
     expect(admin.q('ack-reason-case-done')).toBeNull();
-    choose(admin.q('ack-reason-case-open'), REMAINING_OPEN_REASONS[0]);
-    choose(admin.q('ack-followup-case-open'), NEXT_FOLLOW_UPS[2]);
+    type(admin.q('ack-reason-case-open'), REMAINING_OPEN_REASONS[0]);
+    type(admin.q('ack-followup-case-open'), NEXT_FOLLOW_UPS[2]);
     expect((admin.q('close-session') as HTMLButtonElement).disabled).toBe(false);
     act(() => (admin.q('close-session') as HTMLButtonElement).click());
     expect(onClose).toHaveBeenCalledWith({
