@@ -144,11 +144,12 @@ function latestFirst(a: RelRowDb, b: RelRowDb): number {
 /**
  * SEC-012 + P2-083 (RF-2/RF-3/N-2): the guardian's own active, UNRESTRICTED relationship to a student,
  * decided by the shared guardianEligibility helper over ALL rows (no single arbitrary row).
- * - ineligible (no active row) → 403 RELATIONSHIP_DENIED (unchanged code).
+ * - ineligible (no active row) → 403 RELATIONSHIP_REQUIRED (P2-084b / P2-084a: the one guardian no-link
+ *   code; RELATIONSHIP_DENIED is a deprecated contract alias and is no longer emitted).
  * - requirePermission missing on every active row → 403 PERMISSION_DENIED (checked before restriction).
  * - restricted (any active row has a non-empty restriction_ref):
  *     onRestricted 'pickup_restricted' → 409 PICKUP_RESTRICTED (generic, no detail) — write paths;
- *     onRestricted 'denied' (default, fail closed) → 403 RELATIONSHIP_DENIED, indistinguishable
+ *     onRestricted 'denied' (default, fail closed) → 403 RELATIONSHIP_REQUIRED, indistinguishable
  *     from "no relationship" — read paths (the link is also hidden from GET /v1/relationships).
  * Returns the most recent active row; permissions = union over the active (all unrestricted) rows.
  * Does not expand household / siblings.
@@ -172,7 +173,7 @@ export async function requireActiveRelationship(
       )).filter((r) => isActiveInterval(r.effective_from, r.effective_to, now))
     : [];
   if (rows.length === 0) {
-    throw new ApiError(403, 'RELATIONSHIP_DENIED', 'No active guardian relationship for student/school');
+    throw new ApiError(403, 'RELATIONSHIP_REQUIRED', 'No active guardian-student relationship');
   }
   rows.sort(latestFirst);
   const permissions = [...new Set(rows.flatMap((r) => parseStringArray(r.permissions_json)))];
@@ -184,7 +185,7 @@ export async function requireActiveRelationship(
     if (opts.onRestricted === 'pickup_restricted') {
       throw new ApiError(409, 'PICKUP_RESTRICTED', 'Not available for this student; see the office');
     }
-    throw new ApiError(403, 'RELATIONSHIP_DENIED', 'No active guardian relationship for student/school');
+    throw new ApiError(403, 'RELATIONSHIP_REQUIRED', 'No active guardian-student relationship');
   }
   return toGuardianRelationship(rows[0], permissions);
 }

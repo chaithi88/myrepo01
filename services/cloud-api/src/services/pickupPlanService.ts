@@ -681,18 +681,9 @@ export async function cancelChangeRequest(
     const row = await loadChangeInSchool(db, actor.schoolId, changeRequestId);
 
     if (actorRole === 'guardian') {
-      try {
-        await requirePlanChangePerm(db, actor, String(row.student_id));
-      } catch (err) {
-        if (err instanceof ApiError && err.code === 'RELATIONSHIP_DENIED') {
-          throw new ApiError(
-            403,
-            'RELATIONSHIP_REQUIRED',
-            'No active guardian-student relationship',
-          );
-        }
-        throw err;
-      }
+      // P2-084b: requireActiveRelationship now emits RELATIONSHIP_REQUIRED itself (DENIED→REQUIRED
+      // translation removed; behaviour identical).
+      await requirePlanChangePerm(db, actor, String(row.student_id));
       if (String(row.requested_by_user_id) !== actor.actorId) {
         throw new ApiError(
           403,
