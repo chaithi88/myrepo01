@@ -158,54 +158,24 @@ export async function confirmGuardianArrival(
   // 1) role
   const role = arrivalRole(actor);
   const { studentId, guardianUserId } = parseBody(raw);
-  if (!UUID_TEXT_RE.test(visitId)) throw new ApiError(404, 'NOT_FOUND', 'Visit not found');
 
-  // 2) school: visit, student, guardian at X-School-Id (= actor school). No detail leaked.
-  const visit = await db.get<{ id: string; school_id: string; session_id: string; state: string }>(
-    `SELECT id, school_id, session_id, state FROM vehicle_visit WHERE id = ?`,
-    [visitId],
-  );
-  if (!visit) throw new ApiError(404, 'NOT_FOUND', 'Visit not found');
-  if (String(visit.school_id) !== actor.schoolId) crossSchool();
-  const student = await db.get<{ id: string; school_id: string }>(`SELECT id, school_id FROM student WHERE id = ?`, [studentId]);
-  if (!student) throw new ApiError(404, 'NOT_FOUND', 'Student not found');
-  if (String(student.school_id) !== actor.schoolId) crossSchool();
-  const guardianSchools = await db.all<{ school_id: string }>(
-    `SELECT DISTINCT school_id FROM guardian_student_relationship WHERE guardian_user_id = ?`,
-    [guardianUserId],
-  );
-  if (guardianSchools.length > 0 && !guardianSchools.some((g) => String(g.school_id) === actor.schoolId)) crossSchool();
+  // 2)–5) school (visit, student) → visit/session → student link → disassociation (shared with GET)
+  const visit = await assertArrivalContext(db, actor, visitId, studentId, async () => {
+    // 2b) guardian at another school (still the school step; no detail leaked)
+    const guardianSchools = await db.all<{ school_id: string }>(
+      `SELECT DISTINCT school_id FROM guardian_student_relationship WHERE guardian_user_id = ?`,
+      [guardianUserId],
+    );
+    if (guardianSchools.length > 0 && !guardianSchools.some((g) => String(g.school_id) === actor.schoolId)) crossSchool();
+  });
 
-  // 3) visit / session
-  const session = await db.get<{ status: string }>(
-    `SELECT status FROM dismissal_session WHERE id = ? AND school_id = ?`,
-    [String(visit.session_id), actor.schoolId],
-  );
-  if (!session) throw new ApiError(404, 'NOT_FOUND', 'Visit not found');
-  if (String(session.status) === 'closed') throw new ApiError(409, 'SESSION_CLOSED', 'Session is closed');
-  if (TERMINAL_VISIT_STATES.has(String(visit.state))) {
-    throw new ApiError(409, 'INVALID_TRANSITION', `Visit is ${String(visit.state)}`);
-  }
-
-  // 4) student ↔ visit (visit_student; dismissal not bound to another visit)
-  await assertVisitStudentLink(db, actor.schoolId, String(visit.session_id), visitId, studentId);
-  // 5) disassociation (no re-link)
-  await assertVisitNotDisassociated(db, actor.schoolId, visitId);
-
-  // 6) guardian ↔ student: active relationship at this school
+  // 6)–7) guardian link + restriction (shared predicate with GET)
   const now = new Date();
-  const rels = await db.all<{ effective_from: unknown; effective_to: unknown; restriction_ref: string | null }>(
-    `SELECT effective_from, effective_to, restriction_ref FROM guardian_student_relationship
-     WHERE school_id = ? AND guardian_user_id = ? AND student_id = ?`,
-    [actor.schoolId, guardianUserId, studentId],
-  );
-  const active = rels.filter((r) => isActiveInterval(r.effective_from, r.effective_to, now));
-  if (active.length === 0) {
+  const eligibility = await guardianEligibility(db, actor.schoolId, guardianUserId, studentId, now);
+  if (eligibility === 'ineligible') {
     throw new ApiError(409, 'VISIT_MISMATCH', 'Guardian has no active relationship to the student');
   }
-  // 7) restriction. Q2 open: today only a non-empty restriction_ref counts (no pickup permission
-  // value exists in the synthetic data model). Generic message, no detail.
-  if (active.some((r) => r.restriction_ref != null && String(r.restriction_ref).trim() !== '')) pickupRestricted();
+  if (eligibility === 'restricted') pickupRestricted();
 
   // 8) existing row
   const existing = await loadParty(db, visitId, studentId);
@@ -257,6 +227,144 @@ export async function confirmGuardianArrival(
   }
   const written = await loadParty(db, visitId, studentId);
   return toResponse(written!, true, role);
+}
+
+/**
+ * Shared by POST guardian-arrival and GET .../guardians (P2-077b): school (visit, student) →
+ * visit/session → student link → disassociation. Returns the visit row. Read-only.
+ */
+export async function assertArrivalContext(
+  db: DbClient,
+  actor: ActorContext,
+  visitId: string,
+  studentId: string,
+  /** POST only: extra school-step check (guardian at another school) before visit/session. */
+  afterSchool?: () => Promise<void>,
+): Promise<{ id: string; school_id: string; session_id: string; state: string }> {
+  if (!UUID_TEXT_RE.test(visitId)) throw new ApiError(404, 'NOT_FOUND', 'Visit not found');
+  const visit = await db.get<{ id: string; school_id: string; session_id: string; state: string }>(
+    `SELECT id, school_id, session_id, state FROM vehicle_visit WHERE id = ?`,
+    [visitId],
+  );
+  if (!visit) throw new ApiError(404, 'NOT_FOUND', 'Visit not found');
+  if (String(visit.school_id) !== actor.schoolId) crossSchool();
+  if (!UUID_TEXT_RE.test(studentId)) throw new ApiError(404, 'NOT_FOUND', 'Student not found');
+  const student = await db.get<{ id: string; school_id: string }>(`SELECT id, school_id FROM student WHERE id = ?`, [studentId]);
+  if (!student) throw new ApiError(404, 'NOT_FOUND', 'Student not found');
+  if (String(student.school_id) !== actor.schoolId) crossSchool();
+  if (afterSchool) await afterSchool();
+  const session = await db.get<{ status: string }>(
+    `SELECT status FROM dismissal_session WHERE id = ? AND school_id = ?`,
+    [String(visit.session_id), actor.schoolId],
+  );
+  if (!session) throw new ApiError(404, 'NOT_FOUND', 'Visit not found');
+  if (String(session.status) === 'closed') throw new ApiError(409, 'SESSION_CLOSED', 'Session is closed');
+  if (TERMINAL_VISIT_STATES.has(String(visit.state))) {
+    throw new ApiError(409, 'INVALID_TRANSITION', `Visit is ${String(visit.state)}`);
+  }
+  await assertVisitStudentLink(db, actor.schoolId, String(visit.session_id), visitId, studentId);
+  await assertVisitNotDisassociated(db, actor.schoolId, visitId);
+  return visit;
+}
+
+export type GuardianEligibility = 'ineligible' | 'restricted' | 'eligible';
+
+/** Active relationships (same interval predicate as guardianActiveForStudent) at this school. */
+async function activeRelationships(
+  db: DbClient,
+  schoolId: string,
+  studentId: string,
+  now: Date,
+  guardianUserId?: string,
+): Promise<Array<{ guardian_user_id: string; restriction_ref: string | null }>> {
+  const rows = await db.all<{ guardian_user_id: string; effective_from: unknown; effective_to: unknown; restriction_ref: string | null }>(
+    `SELECT guardian_user_id, effective_from, effective_to, restriction_ref FROM guardian_student_relationship
+     WHERE school_id = ? AND student_id = ?${guardianUserId ? ' AND guardian_user_id = ?' : ''}`,
+    guardianUserId ? [schoolId, studentId, guardianUserId] : [schoolId, studentId],
+  );
+  return rows.filter((r) => isActiveInterval(r.effective_from, r.effective_to, now));
+}
+
+/**
+ * Restriction predicate (Q2 open): a non-empty restriction_ref on any active relationship.
+ * There is no pickup-permission value in the synthetic data model, so permissions are not used.
+ */
+function isRestrictedRef(ref: string | null): boolean {
+  return ref != null && String(ref).trim() !== '';
+}
+
+/** THE eligibility + restriction helper for both POST and GET (they cannot disagree). */
+export async function guardianEligibility(
+  db: DbClient,
+  schoolId: string,
+  guardianUserId: string,
+  studentId: string,
+  now: Date,
+): Promise<GuardianEligibility> {
+  const active = await activeRelationships(db, schoolId, studentId, now, guardianUserId);
+  if (active.length === 0) return 'ineligible';
+  return active.some((r) => isRestrictedRef(r.restriction_ref)) ? 'restricted' : 'eligible';
+}
+
+export type VisitStudentGuardiansResponse = {
+  visitId: string;
+  studentId: string;
+  partyRecorded: 'none' | 'guardian' | 'delegate';
+  guardians: Array<{
+    guardianUserId: string;
+    displayName: string;
+    restricted: boolean;
+    confirmable: boolean;
+    arrivalConfirmed: boolean;
+    displayHint?: 'See office';
+  }>;
+};
+
+/**
+ * P2-077b — GET /v1/visits/{visitId}/students/{studentId}/guardians (listVisitStudentGuardians,
+ * contract P2-076b). Read-only. Linked active guardians, display name only. Restricted rows are
+ * opaque ("See office"); never restrictionDetail, never PICKUP_RESTRICTED on this GET.
+ * confirmable = what the POST would accept right now: eligible (not restricted) AND (no party yet,
+ * or this guardian already holds the guardian row → idempotent 200). Another party → POST would
+ * return VISIT_PARTY_CONFLICT → confirmable false.
+ */
+export async function listVisitStudentGuardians(
+  db: DbClient,
+  actor: ActorContext,
+  visitId: string,
+  studentId: string,
+): Promise<VisitStudentGuardiansResponse> {
+  arrivalRole(actor);
+  await assertArrivalContext(db, actor, visitId, studentId);
+  const now = new Date();
+  const party = await loadParty(db, visitId, studentId);
+  const partyRecorded: VisitStudentGuardiansResponse['partyRecorded'] = !party
+    ? 'none'
+    : party.delegation_id != null
+      ? 'delegate'
+      : 'guardian';
+  const ids = [...new Set((await activeRelationships(db, actor.schoolId, studentId, now)).map((r) => String(r.guardian_user_id)))];
+  const guardians: VisitStudentGuardiansResponse['guardians'] = [];
+  for (const id of ids) {
+    const eligibility = await guardianEligibility(db, actor.schoolId, id, studentId, now);
+    if (eligibility === 'ineligible') continue;
+    const user = await db.get<{ display_name: string | null }>(`SELECT display_name FROM app_user WHERE id = ?`, [id]);
+    const displayName = String(user?.display_name ?? '').trim() || 'Guardian';
+    if (eligibility === 'restricted') {
+      guardians.push({ guardianUserId: id, displayName, restricted: true, confirmable: false, arrivalConfirmed: false, displayHint: 'See office' });
+      continue;
+    }
+    const holdsRow = partyRecorded === 'guardian' && String(party!.guardian_user_id) === id;
+    guardians.push({
+      guardianUserId: id,
+      displayName,
+      restricted: false,
+      confirmable: partyRecorded === 'none' || holdsRow,
+      arrivalConfirmed: holdsRow,
+    });
+  }
+  guardians.sort((a, b) => a.displayName.localeCompare(b.displayName) || a.guardianUserId.localeCompare(b.guardianUserId));
+  return { visitId, studentId, partyRecorded, guardians };
 }
 
 class IdempotentHit extends Error {

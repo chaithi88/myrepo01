@@ -383,6 +383,15 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     },
   );
 
+  // P2-077b (P2-076b): staff read of linked active guardians for the arrival UI. Writes nothing.
+  app.get<{ Params: { visitId: string; studentId: string } }>(
+    '/v1/visits/:visitId/students/:studentId/guardians',
+    async (req) => {
+      const actor = await resolveActor(db, req);
+      return guardianArrival.listVisitStudentGuardians(db, actor, req.params.visitId, req.params.studentId);
+    },
+  );
+
   app.post<{
     Params: { visitId: string };
     Body: {
