@@ -12,7 +12,7 @@ This list separates **accepted for this workspace** from **still proposed**. It 
 | ADR-009 | No pickup-bay entities | Accepted (PRD-004). Lane + batch only. |
 | ADR-010 | Parent-web on **Next.js** | Accepted for P2 (Chandra, 2026-09-17 CT). OpenAPI id **D16**. Not Vite. |
 | ADR-011 | `services/cloud-api` stays **Fastify** | Accepted for this workspace (TASK-P2-033, 2026-10-02). Decision only — **not** a Nest rewrite and **not** a second backend. |
-| ADR-012 | Guardian arrival = **staff-confirmed checkpoint** (RG-016 Option A) | Accepted for local synthetic (Chandra, ~9:30 PM CT 2026-10-15). Contracts only (P2-076); cloud-api pending. Arrival is not authority. RG-016 / SEC-004 open. P2-076b adds read `GET /visits/{visitId}/students/{studentId}/guardians` (names only, opaque restricted). |
+| ADR-012 | Guardian arrival = **staff-confirmed checkpoint** (RG-016 Option A) | Accepted for local synthetic (Chandra, ~9:30 PM CT 2026-10-15). Contracts P2-076/076b; implemented in cloud-api by P2-077/P2-077b (merged `fececc5`); not in the running demo. Arrival is not authority. RG-016 / SEC-004 open. P2-076b adds read `GET /visits/{visitId}/students/{studentId}/guardians` (names only, opaque restricted). |
 
 ## Proposed
 
@@ -43,4 +43,4 @@ RG-016 session close, secondary approval, and the C3 resolution map (TASK-P2-041
 
 Restricted-guardian contracts (TASK-P2-083a, after Backend P2-083 RF-1/2/3): 409 `PICKUP_RESTRICTED` on plan-change create, guardian cancel and delegation create; 403 no-link code on plan reads (see P2-084a); `GuardianRelationship.restrictionRef` null-only; restricted links omitted. Restricted = active row with non-empty `restriction_ref` (implementation definition; Q2 open). 'See office' guardian hint is PROPOSED only (`docs/architecture/GUARDIAN_RESTRICTED_LINK_HINT_PROPOSAL.md`). Contract, not an ADR. RG-016 / SEC-004 open.
 
-Guardian no-link code (TASK-P2-084a): canonical 403 `RELATIONSHIP_REQUIRED` on every guardian route; `RELATIONSHIP_DENIED` is a deprecated alias until Backend aligns (`docs/architecture/GUARDIAN_RELATIONSHIP_ERROR_CODES.md`). List reads omit restricted and expired-only children (current behavior). Delegation by-id read/revoke for restricted creators unchanged; OPEN (Q2/Q3). Contract, not an ADR.
+Guardian no-link code (TASK-P2-084a): canonical 403 `RELATIONSHIP_REQUIRED` on every guardian route; `RELATIONSHIP_DENIED` is a deprecated alias, no longer emitted by cloud-api (P2-084b) (`docs/architecture/GUARDIAN_RELATIONSHIP_ERROR_CODES.md`). List reads omit restricted and expired-only children (current behavior). Delegation by-id read/revoke for restricted creators unchanged; OPEN (Q2/Q3). Contract, not an ADR.
