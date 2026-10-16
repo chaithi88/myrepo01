@@ -1,0 +1,106 @@
+# reviewed=e4899f60c1a343ac5f277027a5f295f1eb156136 driver=pg
+TAP version 13
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-088s","file":"/workspace/rideguard-wt-security-p2088s/evidence/test-runs/2026-10-16-p2-088s-security-review/probe-p2084s-release.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55876,"urlHost":"127.0.0.1","urlPort":55876,"url":"postgresql://rgsec:***@127.0.0.1:55876/rg_sec_p2088s_0acd8882cf01417e","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55876,"current_database":"rg_sec_p2088s_0acd8882cf01417e","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql (idempotent skip: constraint \\"release_reservation_exactly_one_party\\" for relation \\"release_reservation\\" already exists)"],"at":"2026-10-16T16:15:32.990Z"}
+# PROBE[pg] S1 arrival -> 200/ok
+# PROBE[pg] S1 STANDARD restricted-guardian handoff -> 200/ok body={"dismissalId":"86c55da1-30dd-403f-9c8d-2b3c6879690d","sessionId":"40ebc840-cbd8-40cd-9c89-1969ca33ee38","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444404","visitId":"18d
+# PROBE[pg] S1 STANDARD restricted-guardian confirm-physical-handoff -> 200/ok state=handed_over
+# PROBE[pg] S1 RESULT server_refused=false
+# Subtest: P2-084s release-path items (pg)
+    # Subtest: S1 STANDARD: guardian arrived then restricted -> handoff not refused by server (staff-only stop)
+    ok 1 - S1 STANDARD: guardian arrived then restricted -> handoff not refused by server (staff-only stop)
+      ---
+      duration_ms: 53.720595
+      ...
+# PROBE[pg] S2 STANDARD restricted-creator delegate handoff -> 200/ok body={"dismissalId":"70fc43ad-f863-45a4-954f-abf456210829","sessionId":"d13ebb9b-f82a-4a91-9c42-d3ecc82d906d","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444404","visitId":"753
+# PROBE[pg] S2 STANDARD restricted-creator delegate confirm-physical-handoff -> 200/ok state=handed_over
+# PROBE[pg] S2 RESULT server_refused=false delegationAfter={"state":"active","consumption_release_commit_id":null}
+    # Subtest: S2 STANDARD: delegate of restricted creator (visit_party via QR) -> handoff not refused by server
+    ok 2 - S2 STANDARD: delegate of restricted creator (visit_party via QR) -> handoff not refused by server
+      ---
+      duration_ms: 25.030327
+      ...
+# PROBE[pg] S3 STANDARD unassociated-visit handoff -> 409/NOT_ASSOCIATED body={"code":"NOT_ASSOCIATED","message":"Student is not associated with the active visit","requestId":"req_mvb65oh7_e1o7c5"}
+# PROBE[pg] S3 RESULT server_refused=true
+    # Subtest: S3 STANDARD association: dismissal.visit_id NULL, handoff to a visit that does not carry the student
+    ok 3 - S3 STANDARD association: dismissal.visit_id NULL, handoff to a visit that does not carry the student
+      ---
+      duration_ms: 6.023312
+      ...
+# PROBE[pg] S4 STANDARD other-session visit handoff -> 409/NOT_ASSOCIATED body={"code":"NOT_ASSOCIATED","message":"Student is not associated with the active visit","requestId":"req_mvb65ohe_xqskxu"}
+# PROBE[pg] S4 RESULT server_refused=true
+    # Subtest: S4 STANDARD association: handoff to a visit in ANOTHER session
+    ok 4 - S4 STANDARD association: handoff to a visit in ANOTHER session
+      ---
+      duration_ms: 6.705652
+      ...
+# PROBE[pg] E1 before verification -> 403/DRIVER_VERIFICATION_REQUIRED
+# PROBE[pg] E1 verification(arbitrary person) -> 201/ok
+# PROBE[pg] E1 ENHANCED no-reserve handoff -> 403/AUTHORIZATION_INVALID body={"code":"AUTHORIZATION_INVALID","message":"No committed release authorization for this dismissal and visit","requestId":"req_mvb65ohw_l90lek"}
+# PROBE[pg] E1 RESULT bypass=false reservationsBefore=0 after=0
+    # Subtest: E1 ENHANCED: no reservation, no commit; verifier records arbitrary-person verification; handoff
+    ok 5 - E1 ENHANCED: no reservation, no commit; verifier records arbitrary-person verification; handoff
+      ---
+      duration_ms: 19.20518
+      ...
+# PROBE[pg] E2 arrival -> 200/ok
+# PROBE[pg] E2 ENHANCED restricted-guardian no-reserve handoff -> 403/AUTHORIZATION_INVALID body={"code":"AUTHORIZATION_INVALID","message":"No committed release authorization for this dismissal and visit","requestId":"req_mvb65oig_ofh0j9"}
+# PROBE[pg] E2 RESULT bypass=false
+    # Subtest: E2 ENHANCED: restricted guardian (F-1 case) with no reserve: arrive, restrict, verify, handoff
+    ok 6 - E2 ENHANCED: restricted guardian (F-1 case) with no reserve: arrive, restrict, verify, handoff
+      ---
+      duration_ms: 20.021148
+      ...
+# PROBE[pg] E3 reserve -> 409/VISIT_MISMATCH
+# PROBE[pg] E3 ENHANCED restricted-creator no-reserve handoff -> 403/AUTHORIZATION_INVALID body={"code":"AUTHORIZATION_INVALID","message":"No committed release authorization for this dismissal and visit","requestId":"req_mvb65oj9_h49uxz"}
+# PROBE[pg] E3 RESULT bypass=false delegationAfter={"state":"active","consumption_release_commit_id":null}
+    # Subtest: E3 ENHANCED: restricted-creator delegate (N-1 case): reserve refused, but handoff without reserve
+    ok 7 - E3 ENHANCED: restricted-creator delegate (N-1 case): reserve refused, but handoff without reserve
+      ---
+      duration_ms: 28.950859
+      ...
+# PROBE[pg] E4 other-visit verificationId -> 403/DRIVER_VERIFICATION_REQUIRED
+    # Subtest: E4 ENHANCED: verificationId from another visit -> refused
+    ok 8 - E4 ENHANCED: verificationId from another visit -> refused
+      ---
+      duration_ms: 11.116647
+      ...
+# PROBE[pg] E5 ENHANCED unassociated visit (verification present) handoff -> 409/NOT_ASSOCIATED body={"code":"NOT_ASSOCIATED","message":"Student is not associated with the active visit","requestId":"req_mvb65ojw_d3j9f2"}
+# PROBE[pg] E5 RESULT bypass=false
+    # Subtest: E5 ENHANCED: reservation on another visit / released reservation is never read; unassociated + other-session visit
+    ok 9 - E5 ENHANCED: reservation on another visit / released reservation is never read; unassociated + other-session visit
+      ---
+      duration_ms: 9.472171
+      ...
+# PROBE[pg] E6 pine session present=false
+# PROBE[pg] E6 foreign/unknown visit -> 404/VISIT_NOT_FOUND changed=[]
+    # Subtest: E6 cross-school visit id -> refused, no write
+    ok 10 - E6 cross-school visit id -> refused, no write
+      ---
+      duration_ms: 16.286032
+      ...
+# PROBE[pg] D1 claim before restrict -> 200/ok {"outcome":"eligible","keys":["claimTokenFingerprint","outcome","schoolName","schoolDate","windowLabel","windowStart","windowEnd","instructions","childLabel","accessApproved","presentation","source","apiGaps","generatedAt"]}
+# PROBE[pg] D1 claim after restrict  -> 200/ok {"outcome":"unavailable","keys":["claimTokenFingerprint","outcome","schoolName","schoolDate","windowLabel","windowStart","windowEnd","instructions","childLabel","accessApproved","presentation","source","apiGaps","generatedAt"]} leak=false
+# PROBE[pg] D1 staff QR validate (restricted creator) -> 200/ok valid=false reason=GRANT_NOT_ACTIVE leak=false
+# PROBE[pg] D1 STANDARD handoff after valid QR handoff -> 200/ok body={"dismissalId":"7a58f6af-5f07-4348-b83a-2e2c4acd7043","sessionId":"4857ced6-b9cf-426f-adbd-8185f2ee7a9d","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444404","visitId":"113
+# PROBE[pg] D1 STANDARD handoff after valid QR confirm-physical-handoff -> 200/ok state=handed_over
+# PROBE[pg] D1 RESULT claimShowsEligible=false qrValid=false standardReleased=true
+    # Subtest: D1 delegate pass for restricted creator: GET /v1/claims shows outcome; staff QR validate result; Standard handoff after
+    ok 11 - D1 delegate pass for restricted creator: GET /v1/claims shows outcome; staff QR validate result; Standard handoff after
+      ---
+      duration_ms: 26.301233
+      ...
+    1..11
+ok 1 - P2-084s release-path items (pg)
+  ---
+  duration_ms: 609.30788
+  type: 'suite'
+  ...
+1..1
+# tests 11
+# suites 1
+# pass 11
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1055.046725
