@@ -335,6 +335,10 @@ function parseAcknowledgements(value: unknown): UnresolvedCaseAcknowledgement[] 
     if (typeof nextFollowUp !== 'string' || !nextFollowUp.trim()) {
       throw new ApiError(422, 'VALIDATION', 'acknowledgement nextFollowUp is required');
     }
+    // P2-065: same 500 code-point cap and counting as P2-059c (textLimits). Over → 422 VALIDATION,
+    // never truncated; parsed before any read or write. Required-field rules above are unchanged.
+    assertRequestTextMaxLength(reasonForRemainingOpen, 'acknowledgement reasonForRemainingOpen');
+    assertRequestTextMaxLength(nextFollowUp, 'acknowledgement nextFollowUp');
     out.push({ caseId, reasonForRemainingOpen, nextFollowUp });
   }
   return out;
