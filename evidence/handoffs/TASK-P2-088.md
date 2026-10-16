@@ -74,11 +74,29 @@ Existing tests changed to the approved behaviour, each one asserting the NF-1 ho
 2. `tests/acceptance/parent-enhanced/t17-t23-protocol.test.ts` T21: the comment says the second reserve relies on a guardian row to reach ALREADY_CONSUMED. Now 409 VISIT_MISMATCH.
 Both pass at base 8b69f24 (`acceptance-p2080-t17t23-at-base-8b69f24.txt`).
 
+## Round 2 — Architect answers (Oct 16, 11:04 AM CT, relayed by RG Backend)
+New commits: impl `4392e38`, tests `b30b61a`, evidence (tip = commit containing this section).
+- **A (OpenAPI):** Architect will add it later. Contracts were not touched (160/160).
+- **B (resolved):** guardian reservation rows always store `authorization_revision = 0`, and the request value is ignored. Test "Q-B" sends 7 and checks the row holds 0.
+- **C (OPEN, for Chandra; not resolved):** Architect withdrew the answer. The proposal §8 (line 84) asks for refusal audit rows (`release.commit_refused`, refused reserve outcomes, NF-2 handoff refusals). That conflicts with the frozen rule that a refusal writes nothing (P2-086a/P2-081; enforced by snapshot tests). The code is unchanged: successes are audited (`release.reserve`, `release.commit`) and refusals write no rows.
+- **D (accepted):** a pre-0018 sql.js file keeps `delegation_id NOT NULL`, so a guardian-path reserve fails closed there (constraint error, nothing written). Architect accepted this for local synthetic work. No rebuild migration. **The demo refresh needs a freshly migrated database (fresh sql.js file / fresh pg schema with 0018 applied)** before the guardian path can work there.
+- **E (confirmed, verified):** on the party-neutral reserve route, `resolveRecordedParty` (VISIT_MISMATCH) runs before `assertDelegationDate`. The date check runs only when the recorded party is a delegate (and on commit, only on the delegate branch). Test "Q-E" covers three cases: no party plus a wrong-date delegation → VISIT_MISMATCH; recorded wrong-date delegate → DELEGATION_DATE_MISMATCH; guardian in a session with a different date → 200.
+- **F (fixed):** a same-key replay of `reserve-release` or `commit-consumption` on the party-neutral routes returns the stored body with `replay:true` (route-level `beginIdempotent` replay, idempotency.ts:43; same convention as authorizationProtocolService reserve/commit replay). The first response stays `replay:false`. The test asserts both, on reserve and on commit.
+
+| Re-run (sequential) | Result |
+|---|---|
+| cloud-api full, sql.js (CLOUD_DB_DRIVER unset; `env-check-r2.txt`) | **805/805** (`npm-test-sqljs-r2.txt`) |
+| cloud-api full, PGlite | **805/805** (`npm-test-pglite-r2.txt`) |
+| P2-088 file on throwaway TCP pg 127.0.0.1:55089 | **24/24**, guard OK; torn down, port free (`new-tests-tcp-pg-55089-r2.txt`, `pg-teardown-r2.txt`) |
+| tsc | exit 0 · contracts 160/160 |
+
+QA acceptance (C4 in p2-080, T21 in t17-t23) still fail by design under D4. They were not re-run this round and are QA-owned.
+
 ## Open questions for Architect (not invented; implemented minimally or left out)
-- **Q-A OpenAPI:** §5 is a sketch "not applied to OpenAPI". Rollout §10 puts the contract task first. The new routes, schemas and codes are **not** in `packages/contracts/openapi/openapi.yaml`, and contracts weren't touched. Architect needs to publish them (including RESERVATION_EXPIRED, MODE_NOT_ENHANCED, STALE_EPOCH and 422 VALIDATION on the new routes, and 404 for non-UUID ids).
-- **Q-B guardian `authorizationRevision`:** the sketch has it optional with no meaning for guardians. It's stored as sent (0 if omitted) and not validated. For delegates on the new route it must match the grant if sent, and is taken from the grant if omitted.
-- **Q-C refusal audits:** §8 lists `release.commit_refused`, refused reserve outcomes, and NF-2 handoff-refusal audits (D9 "audit only"). That conflicts with the P2-086a/P2-081 rule "nothing is written on any refusal", which existing snapshot tests enforce. **Not implemented**: only success audits are written. Decide whether refusals get a separate audit write.
-- **Q-D sql.js rebuild:** the doc says the NOT NULL drop goes "via rebuild-table pattern used before". No such pattern exists in the codebase. Existing sql.js files aren't rebuilt (see caveat). Decide whether a rebuild step is wanted.
-- **Q-E code order on the new reserve:** DELEGATION_DATE_MISMATCH is checked after the party is resolved (it only applies to delegates). That's after VISIT_MISMATCH, unlike the delegation route.
-- **Q-F commit replay body:** a route-level Idempotency-Key replay returns the stored original body (`replay:false`), like the other routes.
+- **Q-A (Architect to add later)** OpenAPI: §5 is a sketch "not applied to OpenAPI". Rollout §10 puts the contract task first. The new routes, schemas and codes are **not** in `packages/contracts/openapi/openapi.yaml`, and contracts weren't touched. Architect needs to publish them (including RESERVATION_EXPIRED, MODE_NOT_ENHANCED, STALE_EPOCH and 422 VALIDATION on the new routes, and 404 for non-UUID ids).
+- **Q-B (resolved round 2 → always 0)** guardian `authorizationRevision`: the sketch has it optional with no meaning for guardians. It's stored as sent (0 if omitted) and not validated. For delegates on the new route it must match the grant if sent, and is taken from the grant if omitted.
+- **Q-C (still OPEN, for Chandra; see round 2)** refusal audits: §8 lists `release.commit_refused`, refused reserve outcomes, and NF-2 handoff-refusal audits (D9 "audit only"). That conflicts with the P2-086a/P2-081 rule "nothing is written on any refusal", which existing snapshot tests enforce. **Not implemented**: only success audits are written. Decide whether refusals get a separate audit write.
+- **Q-D (accepted round 2, no rebuild)** sql.js rebuild: the doc says the NOT NULL drop goes "via rebuild-table pattern used before". No such pattern exists in the codebase. Existing sql.js files aren't rebuilt (see caveat). Decide whether a rebuild step is wanted.
+- **Q-E (confirmed round 2)** code order on the new reserve: DELEGATION_DATE_MISMATCH is checked after the party is resolved (it only applies to delegates). That's after VISIT_MISMATCH, unlike the delegation route.
+- **Q-F (fixed round 2 → replay:true)** commit replay body: a route-level Idempotency-Key replay returns the stored original body (`replay:false`), like the other routes.
 - Still open and separate: Q1–Q4, Q2 restriction values, C1, R-3 wording / P2-083a OPEN-2, OPEN-A.
