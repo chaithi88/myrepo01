@@ -6,7 +6,17 @@
  *
  * expectedVersion is always the server-provided session version. When the
  * client has no server version it does not send (VERSION_REQUIRED shown locally).
- * Reasons are fixed choices, not free text (no narrative field). RG-016 stays open.
+ * Reopen reasons are fixed choices. RG-016 stays open.
+ *
+ * P2-070: close acknowledgements bind to the contract on main (UnresolvedCaseAcknowledgement:
+ * reasonForRemainingOpen and nextFollowUp are `{ type: string, minLength: 1 }`, i.e. free text).
+ * They are short operational lines (single-line inputs, no textarea), sent exactly as typed.
+ * Cap: maxLength 500 on both fields, per the contract on main (Architect P2-065a 7ef8ff7, merged
+ * 921e917). Over 500 is 422 VALIDATION (no named code); exactly 500 is accepted.
+ * Counting rule: OpenAPI/JSON Schema maxLength counts Unicode code points, the same rule the
+ * server already uses for other 500 caps (util/textLimits.ts), so the RCC counts code points
+ * (Array.from), not String.length. Nothing is ever truncated; an over-limit field blocks the
+ * send with a plain message.
  */
 import { SERVER_CODE_COPY, explainServerCode } from './serverCodes.js';
 
@@ -21,14 +31,17 @@ export const REOPEN_REASONS = [
   'Unresolved case needs an audited follow-up in session',
 ] as const;
 
-/** Fixed reasons a case remains open at close. Not free text, not custody detail. */
+/**
+ * P2-044 example acknowledgement lines. Since P2-070 the fields are free text (contract shape);
+ * these are no longer enforced, kept only as known-good synthetic values for tests.
+ */
 export const REMAINING_OPEN_REASONS = [
   'Awaiting a workflow that is not available this wave',
   'Awaiting staff follow-up',
   'Awaiting school record review',
 ] as const;
 
-/** Fixed next follow-up choices. */
+/** P2-044 example next follow-up lines (not enforced since P2-070). */
 export const NEXT_FOLLOW_UPS = [
   'Front office reviews next school day',
   'Exception operator reviews next school day',
@@ -59,6 +72,30 @@ export function explainSessionError(code: string, message?: string): string {
 export const RECONCILIATION_REFERENCE_COPY =
   'Reconciliation is computed by the server from visits and batches at close. The reference id below is only stored on the closure report; it is not proof and does not reconcile anything.';
 
+/** P2-070 client cap per acknowledgement field. */
+export const ACK_TEXT_MAX_LENGTH = 500;
+
+export const ACK_TEXT_HELP = 'Operational note only, no custody details. Up to 500 characters.';
+
+/** Counting rule: Unicode code points (JSON Schema maxLength), so one emoji counts as one. */
+export function ackTextLength(value: string): number {
+  return Array.from(value).length;
+}
+
+export function ackTextOverLimit(value: string): boolean {
+  return ackTextLength(value) > ACK_TEXT_MAX_LENGTH;
+}
+
+const ACK_FIELD_LABEL = {
+  reasonForRemainingOpen: 'Reason it remains open',
+  nextFollowUp: 'Next follow-up',
+} as const;
+
+/** Plain-language over-limit message with the count and the limit. Never cuts the text. */
+export function ackTooLongMessage(field: keyof typeof ACK_FIELD_LABEL, value: string): string {
+  return `${ACK_FIELD_LABEL[field]} is ${ackTextLength(value)} characters; the limit is ${ACK_TEXT_MAX_LENGTH}. Shorten it to close. Nothing was cut.`;
+}
+
 export interface SessionCloseAck {
   caseId: string;
   reasonForRemainingOpen: string;
@@ -85,6 +122,7 @@ export type SessionClosePlan =
         | 'ALREADY_CLOSED'
         | 'RECONCILIATION_REFERENCE_REQUIRED'
         | 'ACKNOWLEDGEMENT_INCOMPLETE'
+        | 'ACKNOWLEDGEMENT_TOO_LONG'
         | 'OFFLINE';
       message: string;
     };
@@ -141,16 +179,21 @@ export function planSessionClose(input: {
   const acks: SessionCloseAck[] = [];
   for (const caseId of input.unresolvedCaseIds) {
     const ack = input.acknowledgements.find((row) => row.caseId === caseId);
-    if (
-      !ack ||
-      !isChoice(ack.reasonForRemainingOpen, REMAINING_OPEN_REASONS) ||
-      !isChoice(ack.nextFollowUp, NEXT_FOLLOW_UPS)
-    ) {
+    if (!ack || !ack.reasonForRemainingOpen.trim() || !ack.nextFollowUp.trim()) {
       return {
         send: false,
         code: 'ACKNOWLEDGEMENT_INCOMPLETE',
-        message: `ACKNOWLEDGEMENT_INCOMPLETE: choose a reason and a next follow-up for every unresolved case. No request will be sent.`,
+        message: `ACKNOWLEDGEMENT_INCOMPLETE: enter a reason and a next follow-up for every unresolved case. No request will be sent.`,
       };
+    }
+    for (const field of ['reasonForRemainingOpen', 'nextFollowUp'] as const) {
+      if (ackTextOverLimit(ack[field])) {
+        return {
+          send: false,
+          code: 'ACKNOWLEDGEMENT_TOO_LONG',
+          message: `ACKNOWLEDGEMENT_TOO_LONG: case ${caseId}: ${ackTooLongMessage(field, ack[field])} No request will be sent.`,
+        };
+      }
     }
     acks.push({
       caseId,

@@ -209,7 +209,7 @@ describe('P2-048c real cloud-api: exception owner assign / reassign (POST /v1/ex
     expect((await viewOf(OP_ONE, exceptionId)).ownerUserId).toBe(OP_TWO);
   });
 
-  it('free-text reason: sent and stored exactly as typed (no trimming); whitespace-only is blocked in the UI; no length limit exists', async () => {
+  it('free-text reason: sent and stored exactly as typed (no trimming); whitespace-only is blocked in the UI; server caps at 500 (P2-059c)', async () => {
     const { sessionId, exceptionId } = await newCase();
     const choices = await eligibleChoices(OP_ONE, exceptionId);
     let item = await viewOf(OP_ONE, exceptionId);
@@ -231,9 +231,21 @@ describe('P2-048c real cloud-api: exception owner assign / reassign (POST /v1/ex
     const listed = await as(IDS.userOakAdmin).listAuditEvents(sessionId);
     expect(listed.auditEvents.find((r) => r.auditId === ok.res.audit.auditId)?.reason).toBe(typed);
 
-    // No maxLength in openapi.yaml or the server validator: a long operational reason is accepted.
+    // Main now caps request reasons at 500 (P2-059c, 422 VALIDATION). The RCC owner panel has no
+    // client cap yet (OWNER_REASON_MAX_LENGTH null; follow-up), so the server enforces it.
     expect(OWNER_REASON_MAX_LENGTH).toBeNull();
-    const long = `Reassigned for coverage ${'x'.repeat(1000)}`;
+    const tooLong = 'x'.repeat(501);
+    const rejected = await apiError(
+      as(IDS.userOakAdmin).assignExceptionOwner(
+        exceptionId,
+        { expectedVersion: (await viewOf(IDS.userOakAdmin, exceptionId)).version, ownerUserId: IDS.userOakAdmin, reason: tooLong },
+        `test-only-${randomUUID()}`,
+      ),
+    );
+    expect(rejected.status).toBe(422);
+    expect(rejected.code).toBe('VALIDATION');
+    const long = `Reassigned for coverage ${'x'.repeat(476)}`;
+    expect(long.length).toBe(500);
     item = await viewOf(IDS.userOakAdmin, exceptionId);
     const plan = planOwnerAssign({
       roles: ['school_admin'],

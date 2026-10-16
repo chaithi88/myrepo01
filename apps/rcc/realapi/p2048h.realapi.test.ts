@@ -39,7 +39,7 @@ const OP_B = '33333333-3333-4333-8333-33333348a302'; // exception_operator + cla
 const INACTIVE = '33333333-3333-4333-8333-33333348a303'; // exception_operator, membership deactivated
 const PINE_OP = '33333333-3333-4333-8333-33333348a304'; // exception_operator at Pine only
 const GUARDIAN_ONLY = '33333333-3333-4333-8333-33333348a305'; // guardian-only at Oak
-const CLASSROOM = '33333333-3333-4333-8333-33333348a306'; // classroom_staff only (staff, so eligible)
+const CLASSROOM = '33333333-3333-4333-8333-33333348a306'; // classroom_staff only (not owner-eligible since P2-059a)
 const LEAVER = '33333333-3333-4333-8333-33333348a307'; // exception_operator, deactivated mid-test
 
 let db: DbClient;
@@ -135,9 +135,11 @@ describe('P2-048h real cloud-api: GET /v1/exceptions/{id}/eligible-owners', () =
       expect(ids).toContain(actor);
       expect(ids).toContain(OP_B);
       expect(res.eligibleOwners.find((o) => o.userId === OP_B)!.roles.slice().sort()).toEqual(['classroom_staff', 'exception_operator']);
-      // app_user.display_name is NOT NULL in the schema, so a null displayName is mocked-only.
-      expect(res.eligibleOwners.find((o) => o.userId === CLASSROOM)).toEqual({ userId: CLASSROOM, displayName: 'P2-048h classroom_staff', roles: ['classroom_staff'] });
-      expect(choices.find((c) => c.userId === CLASSROOM)!.label).toBe('P2-048h classroom_staff · classroom_staff');
+      // Server owner policy on main (P2-059a): only school_admin / exception_operator are eligible,
+      // so a classroom_staff-only user is absent, and the RCC does not add them.
+      expect(ids).not.toContain(CLASSROOM);
+      expect(choices.map((c) => c.userId)).not.toContain(CLASSROOM);
+      expect(choices.find((c) => c.userId === OP_B)!.label).toMatch(/^P2-048h /);
       for (const absent of [INACTIVE, PINE_OP, GUARDIAN_ONLY]) expect(ids).not.toContain(absent);
     });
   }
