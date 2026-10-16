@@ -1,0 +1,84 @@
+# TASK-P2-088 — Enhanced guardian reserve/commit path (P2-087 D1–D9) + P2-088a cancel fix
+
+- **Owner:** RG Backend. **Branch:** `task/P2-088-guardian-reserve-commit` (worktree `/workspace/rideguard-wt-backend-p2088`). Local only — no push, no merge.
+- **Base:** main `8b69f24` (verified; "Merge P2-089 demo refresh evidence").
+- **Commits:** impl `ea95b85` (P2-088) → `2e34006` (P2-088a, separate) → tests `3a89150` → this handoff/evidence (tip = commit containing this file).
+- **Scope:** local synthetic, Enhanced only. Standard unchanged (C1 open). RG-016 and SEC-004 stay open. Demo (:4000/:4100/:3002/:3003/:5173/:5432) not touched; no seed --force/--reset; no role changes.
+
+## Approval record (what I can see)
+Coordinator reports Chandra approved D1–D9 at 9:37 AM CT on Oct 16 after QA P2-085b and P2-089. In the repo:
+- `docs/architecture/ENHANCED_GUARDIAN_RESERVE_COMMIT_PROPOSAL.md` Status line: "APPROVED D1-D9 as recommended by Chandra, Oct 16 2026 9:37 AM CT; implementation is DEFERRED until the current wave passes QA P2-085 and the demo refresh."
+- `docs/delivery/tasks.csv` rows OPEN-1 / P2-087 / NF-1 / NF-2 record the same approval; the P2-088 row still reads `blocked_until_wave_complete` (not updated in this branch; Coordinator owns the board). I did not verify the QA P2-085b / P2-089 completion beyond P2-089 being merged at 8b69f24.
+
+**Numbering note:** the doc's "Decisions for Chandra" list is D1 path allowed, D2 routes, D3 NF-2 recheck, D4 NF-1, D5 code, D6 schema, D7 response identity, D8 events, D9 after-commit cleanup. Coordinator's brief labels differ (e.g. "D2 migration", "D6 partyType", "D7 audit only", "D8 no auto-void"). I implemented the doc's numbering; all nine are the recommended option (a), so the substance is the same.
+
+## What changed
+| Decision | Implementation |
+|---|---|
+| D1 (a) guardian-only Enhanced path | Guardian arrival → reserve → commit → handoff now works with no delegation. |
+| D2 (a) R-A routes | `POST /v1/visits/:visitId/students/:studentId/reserve-release` (body `{sessionId, edgeEpoch, authorizationRevision?}`, additional fields → 422 VALIDATION) and `POST /v1/release-reservations/:reservationId/commit-consumption` (body `{}`). `pickup_staff` only, Idempotency-Key required. Party = recorded `visit_party` row, never client-chosen. |
+| D3 (a) NF-2 | `findCommittedConsumption` (handoff) covers both party types and re-runs `guardianEligibility` for the committed party (guardian, or delegation creator). Not eligible → 403 AUTHORIZATION_INVALID, nothing written. |
+| D4 (a) NF-1 | Delegation routes: reserve and commit (in-tx) require `visit_party.delegation_id = :delegationId` (recorded QR delegate). A guardian row or another delegation's row → 409 VISIT_MISMATCH. Reservations made there now bind `visit_party_id`. |
+| D5 (a) | Reuses 409 VISIT_MISMATCH; no PARTY_MISMATCH. |
+| D6 (a) S-A | Migration `0018_p2_088_release_reservation_party.sql` (below). |
+| D7 (a) | Responses carry `partyType` (+ `delegationId` or null); `guardianUserId` is never echoed. |
+| D8 (a) | `audit_event` rows `release.reserve` / `release.commit` on success; no outbox event. |
+| D9 (a) | After-commit restriction: committed reservation (and consumed delegation) left as is; the handoff is refused. |
+| Invariant 3 | One committed consumption per (session, student, visit): pre-check plus partial unique index. The losing commit → 409 ALREADY_CONSUMED (also on the delegation route; this covers R1-j), and the grant is not consumed. |
+
+Commit re-checks inside the transaction: Enhanced mode, expiry (409 RESERVATION_EXPIRED), already committed (409 ALREADY_CONSUMED), RESERVATION_VISIT_MISSING, visit scope/session, VISIT_DISASSOCIATED, student link, and that the recorded party is still the reservation's party. It checks both the `visit_party_id` and the party identity, because the Q3 QR overwrite updates the row in place. Delegate party commits use the same version-guarded consume (CAS) as the delegation route. Unknown or non-UUID reservation → 404 RESERVATION_UNKNOWN; non-UUID visit → 404 NOT_FOUND.
+
+**P2-088a:** `POST /v1/pickup-plan-change-requests/{id}/cancel` with a non-UUID id → 404 NOT_FOUND. OpenAPI types the param as `format: uuid` and lists 404 "Unknown id", with no 422 for the path. It returned 500 INTERNAL on PG drivers (pglite pre-fix evidence). The check sits where the lookup was, so role and body errors keep their order.
+
+**Unchanged:** P2-086 R-1/R-2/R-3 fail-closed (on main; the P2-086 tests pass, and OPEN-1 test 9 was updated to the D4 behaviour). Standard per-person checks (C1). By-id delegation read and revoke (OPEN-A; D4 doesn't cover it). QR overwrite of a guardian row (Q3; a test asserts it still overwrites). No voiding of existing delegations. No bypass, no delegate-without-QR: delegates still need a QR validate to become the recorded party.
+
+## Migration 0018 (additive, no data rewrite)
+- `release_reservation.delegation_id` DROP NOT NULL; ADD `guardian_user_id UUID NULL → app_user`, ADD `visit_party_id UUID NULL → visit_party`.
+- Partial unique index `release_reservation_one_commit_per_visit_student (session_id, student_id, visit_id) WHERE release_commit_id IS NOT NULL`.
+- `CHECK release_reservation_exactly_one_party` (XOR), added `NOT VALID` then `VALIDATE`, and placed last so the "already exists" re-apply rule is safe. Legacy rows satisfy it.
+- Parity: `database/schema.sql` and `database/sqlite/schema.sqlite.sql` have the final shape. `sqlite-additive-columns.ts` has entries for both new columns. `pglite-store.ts` migration list includes 0018. The TCP harness auto-lists migrations.
+- **Caveat:** an existing pre-0018 sql.js file keeps `delegation_id NOT NULL` (SQLite can't drop NOT NULL without a table rebuild, which the additive helper never does). On such a file a guardian-path reserve fails closed with a constraint error and writes nothing. The demo file was not touched.
+
+## Tests (evidence/test-runs/2026-10-16-p2-088/)
+| Run | Result |
+|---|---|
+| cloud-api full, sql.js (CLOUD_DB_DRIVER unset) | **801/801** (`npm-test-sqljs.txt`) |
+| cloud-api full, PGlite (CLOUD_DB_DRIVER=pglite) | **801/801** (`npm-test-pglite.txt`) |
+| New P2-088 tests on throwaway TCP pg 127.0.0.1:55088 | **22/22**, guard OK (`new-tests-tcp-pg-55088.txt`) |
+| tsc cloud-api | exit 0 |
+| contracts | 160/160 |
+| Pre-fix: new tests vs base src 8b69f24 | **43/44 fail** (routes/columns missing). P2-088a passes on sql.js pre-fix but **fails on PGlite with 500 INTERNAL** (`prefix-new-tests-base-8b69f24.txt`) |
+| tests/acceptance (QA-owned), sql.js and TCP pg | 138/141; the 3 failures are below |
+
+Throwaway pg: embedded binaries, temp cluster `/tmp/pg-p2088`, random password file, port 55088 (never 5432, never rideguard_cloud). Stopped and removed afterwards; port free (`pg-teardown.txt`). The rest of the cloud-api suite pins sql.js/PGlite per file, so only the new P2-088 file and the acceptance suites ran on TCP pg.
+
+New file `services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts` (22 cases × driver) covers:
+- D1/D2 guardian and delegate positives, idempotent replay
+- no party, other student, other session, unknown or non-UUID visit, Standard mode, stale epoch, client-chosen party field and bad body → 422, roles
+- unknown reservation, double commit, second reservation, reserve after commit, expiry
+- restricted before commit, Q3 overwrite before commit, other visit
+- D3/D9 guardian and creator after commit
+- D4 NF-1 reserve, NF-1 commit after re-QR, D4 control, cross-route commit
+- D6 schema XOR and index, D7/D8, P2-088a
+
+Existing tests changed to the approved behaviour, each one asserting the NF-1 hole or a second commit on one visit:
+- `authorization-protocol-p2-004` (fresh session and visit for commit-before-revoke)
+- `guardian-arrival-p2-077` #20
+- `owner-reserve-rules-p2-059b` c1 case
+- `parent-apis-p2-020a` expired (now also accepts VISIT_MISMATCH)
+- `restricted-family-match-p2-081` (guardian cases use the new routes)
+- `security-fixes-p2-086` OPEN-1 #9
+
+**QA-owned acceptance tests that now fail by design (D4). Not edited; for QA:**
+1. `tests/acceptance/p2-080/guardian-arrival-qa.test.ts` C4 (sqljs + pglite): expects a delegation-route reserve to return 200 after guardian arrival. That is NF-1, and now returns 409 VISIT_MISMATCH. The guardian should use the visit route.
+2. `tests/acceptance/parent-enhanced/t17-t23-protocol.test.ts` T21: the comment says the second reserve relies on a guardian row to reach ALREADY_CONSUMED. Now 409 VISIT_MISMATCH.
+Both pass at base 8b69f24 (`acceptance-p2080-t17t23-at-base-8b69f24.txt`).
+
+## Open questions for Architect (not invented; implemented minimally or left out)
+- **Q-A OpenAPI:** §5 is a sketch "not applied to OpenAPI". Rollout §10 puts the contract task first. The new routes, schemas and codes are **not** in `packages/contracts/openapi/openapi.yaml`, and contracts weren't touched. Architect needs to publish them (including RESERVATION_EXPIRED, MODE_NOT_ENHANCED, STALE_EPOCH and 422 VALIDATION on the new routes, and 404 for non-UUID ids).
+- **Q-B guardian `authorizationRevision`:** the sketch has it optional with no meaning for guardians. It's stored as sent (0 if omitted) and not validated. For delegates on the new route it must match the grant if sent, and is taken from the grant if omitted.
+- **Q-C refusal audits:** §8 lists `release.commit_refused`, refused reserve outcomes, and NF-2 handoff-refusal audits (D9 "audit only"). That conflicts with the P2-086a/P2-081 rule "nothing is written on any refusal", which existing snapshot tests enforce. **Not implemented**: only success audits are written. Decide whether refusals get a separate audit write.
+- **Q-D sql.js rebuild:** the doc says the NOT NULL drop goes "via rebuild-table pattern used before". No such pattern exists in the codebase. Existing sql.js files aren't rebuilt (see caveat). Decide whether a rebuild step is wanted.
+- **Q-E code order on the new reserve:** DELEGATION_DATE_MISMATCH is checked after the party is resolved (it only applies to delegates). That's after VISIT_MISMATCH, unlike the delegation route.
+- **Q-F commit replay body:** a route-level Idempotency-Key replay returns the stored original body (`replay:false`), like the other routes.
+- Still open and separate: Q1–Q4, Q2 restriction values, C1, R-3 wording / P2-083a OPEN-2, OPEN-A.

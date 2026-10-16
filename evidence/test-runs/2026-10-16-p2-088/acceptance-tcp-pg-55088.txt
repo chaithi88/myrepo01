@@ -1,0 +1,1142 @@
+# acceptance suites on throwaway TCP pg 127.0.0.1:55088
+TAP version 13
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-088","file":"/workspace/rideguard-wt-backend-p2088/tests/acceptance/hold-retain-snapshot.test.ts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55088,"urlHost":"127.0.0.1","urlPort":55088,"url":"postgresql://rgbe:***@127.0.0.1:55088/rg_be_p2088_567a00208ea94f67","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55088,"current_database":"rg_be_p2088_567a00208ea94f67","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql (idempotent skip: constraint \\"release_reservation_exactly_one_party\\" for relation \\"release_reservation\\" already exists)"],"at":"2026-10-16T16:01:12.480Z"}
+# Subtest: W1-016 hold / retain / list / snapshot (SIMULATED HTTP)
+    # Subtest: GET /v1/batches?sessionId= lists school-scoped batches; cross-school 404
+    ok 1 - GET /v1/batches?sessionId= lists school-scoped batches; cross-school 404
+      ---
+      duration_ms: 103.319756
+      ...
+    # Subtest: POST dismissal hold → held; Idempotency-Key replay; VERSION_CONFLICT on stale
+    ok 2 - POST dismissal hold → held; Idempotency-Key replay; VERSION_CONFLICT on stale
+      ---
+      duration_ms: 41.111029
+      ...
+    # Subtest: POST dismissal retain → dismissed_other_method; foreign staff 422 RESPONSIBLE_STAFF_INVALID (P2-050d/P2-059c)
+    ok 3 - POST dismissal retain → dismissed_other_method; foreign staff 422 RESPONSIBLE_STAFF_INVALID (P2-050d/P2-059c)
+      ---
+      duration_ms: 46.366513
+      ...
+    # Subtest: POST batch hold → held; cross-school BATCH_NOT_FOUND
+    ok 4 - POST batch hold → held; cross-school BATCH_NOT_FOUND
+      ---
+      duration_ms: 32.476167
+      ...
+    # Subtest: GET session snapshot + If-None-Match 304; cross-school 404
+    ok 5 - GET session snapshot + If-None-Match 304; cross-school 404
+      ---
+      duration_ms: 36.313147
+      ...
+    1..5
+ok 1 - W1-016 hold / retain / list / snapshot (SIMULATED HTTP)
+  ---
+  duration_ms: 604.002358
+  type: 'suite'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-088","file":"/workspace/rideguard-wt-backend-p2088/tests/acceptance/p2-045/closure-matrix.test.ts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55088,"urlHost":"127.0.0.1","urlPort":55088,"url":"postgresql://rgbe:***@127.0.0.1:55088/rg_be_p2088_a056b28c9c5a4f3c","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55088,"current_database":"rg_be_p2088_a056b28c9c5a4f3c","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql (idempotent skip: constraint \\"release_reservation_exactly_one_party\\" for relation \\"release_reservation\\" already exists)"],"at":"2026-10-16T16:01:13.615Z"}
+# Subtest: 0 identities
+    # Subtest: QA identities hold the intended roles; userOakRcc unchanged (rcc_operator+pickup_staff)
+    ok 1 - QA identities hold the intended roles; userOakRcc unchanged (rcc_operator+pickup_staff)
+      ---
+      duration_ms: 44.398277
+      ...
+    1..1
+ok 2 - 0 identities
+  ---
+  duration_ms: 350.639838
+  type: 'suite'
+  ...
+# Subtest: 1 A2 server enforcement
+    # Subtest: 1a DISPOSITION_INCOMPLETE then HELD_STAFF_REQUIRED (RG016:31-32)
+    ok 1 - 1a DISPOSITION_INCOMPLETE then HELD_STAFF_REQUIRED (RG016:31-32)
+      ---
+      duration_ms: 56.037807
+      ...
+    # Subtest: 1b RECONCILIATION_INCOMPLETE with a queued visit; any client recon id cannot bypass (RG016:33)
+    ok 2 - 1b RECONCILIATION_INCOMPLETE with a queued visit; any client recon id cannot bypass (RG016:33)
+      ---
+      duration_ms: 47.168147
+      ...
+    # Subtest: 1c unresolved case: no ack, and no owner even with ack -> ACKNOWLEDGEMENT_INCOMPLETE (RG016:34)
+    ok 3 - 1c unresolved case: no ack, and no owner even with ack -> ACKNOWLEDGEMENT_INCOMPLETE (RG016:34)
+      ---
+      duration_ms: 51.074097
+      ...
+    # Subtest: 1d valid close by school_admin; acknowledgement does not clear hold, resolve, or mark collected (RG016:36, 40)
+    ok 4 - 1d valid close by school_admin; acknowledgement does not clear hold, resolve, or mark collected (RG016:36, 40)
+      ---
+      duration_ms: 50.20355
+      ...
+    # Subtest: 1e reopen is audited, no replay, no handoff change, report unchanged (RG016:40, 48)
+    ok 5 - 1e reopen is audited, no replay, no handoff change, report unchanged (RG016:40, 48)
+      ---
+      duration_ms: 48.173356
+      ...
+    # Subtest: 1f re-close creates a NEW report; the first report is byte-identical (RG016:48)
+    ok 6 - 1f re-close creates a NEW report; the first report is byte-identical (RG016:48)
+      ---
+      duration_ms: 10.943998
+      ...
+    # Subtest: 2/3 close & reopen: rcc_operator, userOakRcc, exception_operator, pickup_staff, guardian denied; VERSION_REQUIRED; STALE_VERSION
+    ok 7 - 2/3 close & reopen: rcc_operator, userOakRcc, exception_operator, pickup_staff, guardian denied; VERSION_REQUIRED; STALE_VERSION
+      ---
+      duration_ms: 54.053509
+      ...
+    1..7
+ok 3 - 1 A2 server enforcement
+  ---
+  duration_ms: 318.415572
+  type: 'suite'
+  ...
+# Subtest: 2/3/4 B1 proposals and approvals
+    # Subtest: 2 propose: only exception_operator (RG016:66); others ROLE_DENIED
+    ok 1 - 2 propose: only exception_operator (RG016:66); others ROLE_DENIED
+      ---
+      duration_ms: 44.705833
+      ...
+    # Subtest: 2 approve: proposer/creator/owner SELF_APPROVAL_FORBIDDEN; non-review roles ROLE_DENIED (RG016:70)
+    ok 2 - 2 approve: proposer/creator/owner SELF_APPROVAL_FORBIDDEN; non-review roles ROLE_DENIED (RG016:70)
+      ---
+      duration_ms: 23.491547
+      ...
+    # Subtest: 3 approve: VERSION_REQUIRED and STALE_VERSION; 4 client-sent proposal fields rejected
+    ok 3 - 3 approve: VERSION_REQUIRED and STALE_VERSION; 4 client-sent proposal fields rejected
+      ---
+      duration_ms: 21.716778
+      ...
+    # Subtest: 2 approve by a different eligible exception_operator succeeds; does not authorize resolution
+    ok 4 - 2 approve by a different eligible exception_operator succeeds; does not authorize resolution
+      ---
+      duration_ms: 21.710425
+      ...
+    # Subtest: 2 a different eligible school_admin may also approve
+    ok 5 - 2 a different eligible school_admin may also approve
+      ---
+      duration_ms: 15.506074
+      ...
+    # Subtest: 4 B1: a new proposal invalidates approvals; approving the old proposal is PROPOSAL_SUPERSEDED (RG016:66, 135)
+    ok 6 - 4 B1: a new proposal invalidates approvals; approving the old proposal is PROPOSAL_SUPERSEDED (RG016:66, 135)
+      ---
+      duration_ms: 24.574023
+      ...
+    # Subtest: B1 applicability: non-B1 type is SECONDARY_REVIEW_NOT_APPLICABLE (RG016:56)
+    ok 7 - B1 applicability: non-B1 type is SECONDARY_REVIEW_NOT_APPLICABLE (RG016:56)
+      ---
+      duration_ms: 9.931579
+      ...
+    1..7
+ok 4 - 2/3/4 B1 proposals and approvals
+  ---
+  duration_ms: 182.240868
+  type: 'suite'
+  ...
+# Subtest: 5 C3 per-type enforcement
+    # Subtest: 5 blocked unreadable_plate: allowedResolutions [] ; correct_misread_plate -> EVIDENCE_REQUIRED; case stays open
+    ok 1 - 5 blocked unreadable_plate: allowedResolutions [] ; correct_misread_plate -> EVIDENCE_REQUIRED; case stays open
+      ---
+      duration_ms: 9.495556
+      ...
+    # Subtest: 5 blocked duplicate_active_visit: allowedResolutions [] ; reconcile_duplicate_visit -> RESOLUTION_ACTION_BLOCKED; case stays open
+    ok 2 - 5 blocked duplicate_active_visit: allowedResolutions [] ; reconcile_duplicate_visit -> RESOLUTION_ACTION_BLOCKED; case stays open
+      ---
+      duration_ms: 11.007634
+      ...
+    # Subtest: 5 blocked missing_student: allowedResolutions [] ; retain_missing_student -> RESOLUTION_ACTION_BLOCKED; case stays open
+    ok 3 - 5 blocked missing_student: allowedResolutions [] ; retain_missing_student -> RESOLUTION_ACTION_BLOCKED; case stays open
+      ---
+      duration_ms: 11.835459
+      ...
+    # Subtest: 5 blocked invalid_qr: allowedResolutions [] ; reject_invalid_delegation -> RESOLUTION_ACTION_BLOCKED; case stays open
+    ok 4 - 5 blocked invalid_qr: allowedResolutions [] ; reject_invalid_delegation -> RESOLUTION_ACTION_BLOCKED; case stays open
+      ---
+      duration_ms: 12.410364
+      ...
+    # Subtest: 5 blocked late_parent: allowedResolutions [] ; reschedule_pickup_method -> RESOLUTION_ACTION_BLOCKED; case stays open
+    ok 5 - 5 blocked late_parent: allowedResolutions [] ; reschedule_pickup_method -> RESOLUTION_ACTION_BLOCKED; case stays open
+      ---
+      duration_ms: 11.543493
+      ...
+    # Subtest: 5 unsupported unknown_tag: allowedResolutions []; every non-evidence resolution -> RESOLUTION_NOT_ALLOWED
+    ok 6 - 5 unsupported unknown_tag: allowedResolutions []; every non-evidence resolution -> RESOLUTION_NOT_ALLOWED
+      ---
+      duration_ms: 25.481279
+      ...
+    # Subtest: 5 unsupported changed_driver: allowedResolutions []; every non-evidence resolution -> RESOLUTION_NOT_ALLOWED
+    ok 7 - 5 unsupported changed_driver: allowedResolutions []; every non-evidence resolution -> RESOLUTION_NOT_ALLOWED
+      ---
+      duration_ms: 25.231496
+      ...
+    # Subtest: 5 unsupported custody_restriction: allowedResolutions []; every non-evidence resolution -> RESOLUTION_NOT_ALLOWED
+    ok 8 - 5 unsupported custody_restriction: allowedResolutions []; every non-evidence resolution -> RESOLUTION_NOT_ALLOWED
+      ---
+      duration_ms: 27.462996
+      ...
+    # Subtest: 5 unsupported stalled_vehicle: allowedResolutions []; every non-evidence resolution -> RESOLUTION_NOT_ALLOWED
+    ok 9 - 5 unsupported stalled_vehicle: allowedResolutions []; every non-evidence resolution -> RESOLUTION_NOT_ALLOWED
+      ---
+      duration_ms: 27.641502
+      ...
+    # Subtest: 5 unsupported overtaking: allowedResolutions []; every non-evidence resolution -> RESOLUTION_NOT_ALLOWED
+    ok 10 - 5 unsupported overtaking: allowedResolutions []; every non-evidence resolution -> RESOLUTION_NOT_ALLOWED
+      ---
+      duration_ms: 28.365732
+      ...
+    # Subtest: 5 unsupported staff_disagreement: allowedResolutions []; every non-evidence resolution -> RESOLUTION_NOT_ALLOWED
+    ok 11 - 5 unsupported staff_disagreement: allowedResolutions []; every non-evidence resolution -> RESOLUTION_NOT_ALLOWED
+      ---
+      duration_ms: 37.605193
+      ...
+    # Subtest: 5 mismatched_tag_plate: disassociation executes, case stays open with visitDisassociation; VISIT_DISASSOCIATED blocks batching; separate resolve executes
+    ok 12 - 5 mismatched_tag_plate: disassociation executes, case stays open with visitDisassociation; VISIT_DISASSOCIATED blocks batching; separate resolve executes
+      ---
+      duration_ms: 41.134362
+      ...
+    # Subtest: 5 resolve: forbidden resolution value -> RESOLUTION_FORBIDDEN; missing reason -> REASON_REQUIRED; missing version -> 422 VALIDATION (RG016:124-128, 50)
+    ok 13 - 5 resolve: forbidden resolution value -> RESOLUTION_FORBIDDEN; missing reason -> REASON_REQUIRED; missing version -> 422 VALIDATION (RG016:124-128, 50)
+      ---
+      duration_ms: 12.413653
+      ...
+    1..13
+ok 5 - 5 C3 per-type enforcement
+  ---
+  duration_ms: 291.6332
+  type: 'suite'
+  ...
+# Subtest: 6 D1 evidence and E1 custody text
+    # Subtest: D1 non-empty evidence refs -> EVIDENCE_REGISTRY_UNAVAILABLE on create, resolve, proposal, approval (RG016:149)
+    ok 1 - D1 non-empty evidence refs -> EVIDENCE_REGISTRY_UNAVAILABLE on create, resolve, proposal, approval (RG016:149)
+      ---
+      duration_ms: 24.000965
+      ...
+    # Subtest: D1 evidence-required: correct_misread_plate with omitted or empty refs -> EVIDENCE_REQUIRED (RG016:150)
+    ok 2 - D1 evidence-required: correct_misread_plate with omitted or empty refs -> EVIDENCE_REQUIRED (RG016:150)
+      ---
+      duration_ms: 11.372208
+      ...
+    # Subtest: E1 custody text rejected (422) on create, resolve, close, reopen, proposal, approval (RG016:157)
+    ok 3 - E1 custody text rejected (422) on create, resolve, close, reopen, proposal, approval (RG016:157)
+      ---
+      duration_ms: 69.975734
+      ...
+    1..3
+ok 6 - 6 D1 evidence and E1 custody text
+  ---
+  duration_ms: 118.449788
+  type: 'suite'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-088","file":"/workspace/rideguard-wt-backend-p2088/tests/acceptance/p2-045/disassociation-bypass.test.ts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55088,"urlHost":"127.0.0.1","urlPort":55088,"url":"postgresql://rgbe:***@127.0.0.1:55088/rg_be_p2088_239bbe778c7e4d10","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55088,"current_database":"rg_be_p2088_239bbe778c7e4d10","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql (idempotent skip: constraint \\"release_reservation_exactly_one_party\\" for relation \\"release_reservation\\" already exists)"],"at":"2026-10-16T16:01:15.460Z"}
+# Subtest: P2-045 Security bypass: rejected 409 resolve must not re-link a disassociated visit
+    # Subtest: (1) mismatched_tag_plate visit is disassociated; case stays open with visitDisassociation
+    ok 1 - (1) mismatched_tag_plate visit is disassociated; case stays open with visitDisassociation
+      ---
+      duration_ms: 40.041075
+      ...
+    # Subtest: (1b control) before any 409, POST /batches with the disassociated visit is VISIT_DISASSOCIATED
+    ok 2 - (1b control) before any 409, POST /batches with the disassociated visit is VISIT_DISASSOCIATED
+      ---
+      duration_ms: 10.319778
+      ...
+    # Subtest: (2) visit resolve (re-associate) and exception resolve are rejected with 409 and change nothing
+    ok 3 - (2) visit resolve (re-associate) and exception resolve are rejected with 409 and change nothing
+      ---
+      duration_ms: 15.096535
+      ...
+    # Subtest: (3a) POST /batches with the disassociated visit is still VISIT_DISASSOCIATED
+    ok 4 - (3a) POST /batches with the disassociated visit is still VISIT_DISASSOCIATED
+      ---
+      duration_ms: 6.934303
+      ...
+    # Subtest: (3b) POST /batches/{id}/stage is still VISIT_DISASSOCIATED
+    ok 5 - (3b) POST /batches/{id}/stage is still VISIT_DISASSOCIATED
+      ---
+      duration_ms: 7.622709
+      ...
+    # Subtest: (3c) POST /batches/{id}/authorize-exit is still VISIT_DISASSOCIATED
+    ok 6 - (3c) POST /batches/{id}/authorize-exit is still VISIT_DISASSOCIATED
+      ---
+      duration_ms: 6.615555
+      ...
+    # Subtest: (4) no signal command was emitted for the session
+    ok 7 - (4) no signal command was emitted for the session
+      ---
+      duration_ms: 1.379118
+      ...
+    1..7
+ok 7 - P2-045 Security bypass: rejected 409 resolve must not re-link a disassociated visit
+  ---
+  duration_ms: 454.978974
+  type: 'suite'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-088","file":"/workspace/rideguard-wt-backend-p2088/tests/acceptance/p2-045/pg-path-cases.test.ts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55088,"urlHost":"127.0.0.1","urlPort":55088,"url":"postgresql://rgbe:***@127.0.0.1:55088/rg_be_p2088_6687b9c16f944922","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55088,"current_database":"rg_be_p2088_6687b9c16f944922","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql (idempotent skip: constraint \\"release_reservation_exactly_one_party\\" for relation \\"release_reservation\\" already exists)"],"at":"2026-10-16T16:01:16.507Z"}
+# Subtest: P2-045 Postgres-path cases (hold with named staff; close with named held staff)
+    # Subtest: hold with responsibleStaffId (valid named staff) succeeds, echoes it, and persists
+    ok 1 - hold with responsibleStaffId (valid named staff) succeeds, echoes it, and persists
+      ---
+      duration_ms: 79.468891
+      ...
+    # Subtest: close with a named held student succeeds (valid close), report records the held disposition, staff persists
+    ok 2 - close with a named held student succeeds (valid close), report records the held disposition, staff persists
+      ---
+      duration_ms: 19.246446
+      ...
+    # Subtest: control: close with an unnamed held student is 409 HELD_STAFF_REQUIRED (not 5xx)
+    ok 3 - control: close with an unnamed held student is 409 HELD_STAFF_REQUIRED (not 5xx)
+      ---
+      duration_ms: 40.52582
+      ...
+    1..3
+ok 8 - P2-045 Postgres-path cases (hold with named staff; close with named held staff)
+  ---
+  duration_ms: 445.990956
+  type: 'suite'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-088","file":"/workspace/rideguard-wt-backend-p2088/tests/acceptance/p2-054/p2048b-api.test.ts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55088,"urlHost":"127.0.0.1","urlPort":55088,"url":"postgresql://rgbe:***@127.0.0.1:55088/rg_be_p2088_e54b91e446b24e51","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55088,"current_database":"rg_be_p2088_e54b91e446b24e51","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql (idempotent skip: constraint \\"release_reservation_exactly_one_party\\" for relation \\"release_reservation\\" already exists)"],"at":"2026-10-16T16:01:17.709Z"}
+# Subtest: 0 identities
+    # Subtest: QA identities resolve with intended roles; userOakRcc unchanged (rcc_operator+pickup_staff)
+    ok 1 - QA identities resolve with intended roles; userOakRcc unchanged (rcc_operator+pickup_staff)
+      ---
+      duration_ms: 35.020009
+      ...
+    1..1
+ok 9 - 0 identities
+  ---
+  duration_ms: 297.085036
+  type: 'suite'
+  ...
+# Subtest: A VISIT_DISASSOCIATED at handoff / reserve-release / commit-consumption (RG016 P2-048a §1)
+    # Subtest: A1 handoff: disassociated visit -> 409 VISIT_DISASSOCIATED; everything unchanged; retry same key still 409
+    ok 1 - A1 handoff: disassociated visit -> 409 VISIT_DISASSOCIATED; everything unchanged; retry same key still 409
+      ---
+      duration_ms: 77.762421
+      ...
+    # Subtest: A1-control handoff on a re-resolved (never disassociated) visit with the same fixture -> 200 release_authorized
+    ok 2 - A1-control handoff on a re-resolved (never disassociated) visit with the same fixture -> 200 release_authorized
+      ---
+      duration_ms: 33.008335
+      ...
+    # Subtest: A2 reserve-release on a disassociated visit -> 409; no reservation; grant/audit/outbox unchanged
+    ok 3 - A2 reserve-release on a disassociated visit -> 409; no reservation; grant/audit/outbox unchanged
+      ---
+      duration_ms: 54.592513
+      ...
+    # Subtest: A3 reserve -> disassociate -> commit-consumption -> 409; reservation, grant, version, audit, outbox unchanged
+    ok 4 - A3 reserve -> disassociate -> commit-consumption -> 409; reservation, grant, version, audit, outbox unchanged
+      ---
+      duration_ms: 81.864982
+      ...
+    # Subtest: A3-control reserve -> commit on a clean visit -> 200 consumed (proves the 409s are the disassociation rule)
+    ok 5 - A3-control reserve -> commit on a clean visit -> 200 consumed (proves the 409s are the disassociation rule)
+      ---
+      duration_ms: 40.126318
+      ...
+    # Subtest: A4 observation: reserve with visitId null for a student whose visit is disassociated (contract keys on the visit)
+    ok 6 - A4 observation: reserve with visitId null for a student whose visit is disassociated (contract keys on the visit)
+      ---
+      duration_ms: 29.545958
+      ...
+    # Subtest: A5 no re-link: every disassociated visit keeps vehicle/family null; a rejected re-associate resolve changes nothing
+    ok 7 - A5 no re-link: every disassociated visit keeps vehicle/family null; a rejected re-associate resolve changes nothing
+      ---
+      duration_ms: 19.375716
+      ...
+    # Subtest: A6 no signal command for any session used by the rejection cases
+    ok 8 - A6 no signal command for any session used by the rejection cases
+      ---
+      duration_ms: 1.658588
+      ...
+    1..8
+ok 10 - A VISIT_DISASSOCIATED at handoff / reserve-release / commit-consumption (RG016 P2-048a §1)
+  ---
+  duration_ms: 338.765953
+  type: 'suite'
+  ...
+# Subtest: B POST /exceptions/{id}/owner (RG016 P2-048a §2; OpenAPI assignExceptionOwner)
+    # Subtest: B1 roles: rcc_operator, pickup_staff, guardian, userOakRcc (rcc+pickup), Pine-only operator via Oak header -> 403 ROLE_DENIED; no write
+    ok 1 - B1 roles: rcc_operator, pickup_staff, guardian, userOakRcc (rcc+pickup), Pine-only operator via Oak header -> 403 ROLE_DENIED; no write
+      ---
+      duration_ms: 18.379701
+      ...
+    # Subtest: B2 cross-school / unknown case -> 404 NOT_FOUND
+    ok 2 - B2 cross-school / unknown case -> 404 NOT_FOUND
+      ---
+      duration_ms: 13.327696
+      ...
+    # Subtest: B3 ineligible owner -> 422 OWNER_NOT_ELIGIBLE (guardian, deactivated, other-school, no membership, unknown user)
+    ok 3 - B3 ineligible owner -> 422 OWNER_NOT_ELIGIBLE (guardian, deactivated, other-school, no membership, unknown user)
+      ---
+      duration_ms: 25.900457
+      ...
+    # Subtest: B4 version: omitted/null -> 409 VERSION_REQUIRED; mismatch -> 409 STALE_VERSION; non-integer/0 -> 422 VALIDATION
+    ok 4 - B4 version: omitted/null -> 409 VERSION_REQUIRED; mismatch -> 409 STALE_VERSION; non-integer/0 -> 422 VALIDATION
+      ---
+      duration_ms: 16.705505
+      ...
+    # Subtest: B5 reason: missing / empty / blank / non-string -> 422 REASON_REQUIRED; malformed fields -> 422 VALIDATION; bay -> 400; no key -> 400
+    ok 5 - B5 reason: missing / empty / blank / non-string -> 422 REASON_REQUIRED; malformed fields -> 422 VALIDATION; bay -> 400; no key -> 400
+      ---
+      duration_ms: 35.0265
+      ...
+    # Subtest: B6 school_admin assigns first owner: 200; response/audit/event per contract; version bumped; status unchanged
+    ok 6 - B6 school_admin assigns first owner: 200; response/audit/event per contract; version bumped; status unchanged
+      ---
+      duration_ms: 45.301122
+      ...
+    # Subtest: B7 idempotency: same key + same body -> same response, no second audit/event/version; same key + different body -> 409 IDEMPOTENCY_CONFLICT
+    ok 7 - B7 idempotency: same key + same body -> same response, no second audit/event/version; same key + different body -> 409 IDEMPOTENCY_CONFLICT
+      ---
+      duration_ms: 12.223406
+      ...
+    # Subtest: B8 exception_operator reassigns A -> B: 200; previous=A; audit before=A after=B; event actorRole exception_operator
+    ok 8 - B8 exception_operator reassigns A -> B: 200; previous=A; audit before=A after=B; event actorRole exception_operator
+      ---
+      duration_ms: 14.798019
+      ...
+    # Subtest: B9 owner eligibility beyond exception_operator: school_admin accepted, pickup_staff 422 (P2-059a); ownership grants no roles
+    ok 9 - B9 owner eligibility beyond exception_operator: school_admin accepted, pickup_staff 422 (P2-059a); ownership grants no roles
+      ---
+      duration_ms: 28.051998
+      ...
+    1..9
+ok 11 - B POST /exceptions/{id}/owner (RG016 P2-048a §2; OpenAPI assignExceptionOwner)
+  ---
+  duration_ms: 231.275148
+  type: 'suite'
+  ...
+# Subtest: B-close ownerless case: assign owner, then A2 close succeeds (RG016 A2 "named owner" + P2-048a)
+    # Subtest: unowned open case blocks close (ACKNOWLEDGEMENT_INCOMPLETE); after assignment close -> 200; case stays open and owned
+    ok 1 - unowned open case blocks close (ACKNOWLEDGEMENT_INCOMPLETE); after assignment close -> 200; case stays open and owned
+      ---
+      duration_ms: 30.794604
+      ...
+    1..1
+ok 12 - B-close ownerless case: assign owner, then A2 close succeeds (RG016 A2 "named owner" + P2-048a)
+  ---
+  duration_ms: 31.029895
+  type: 'suite'
+  ...
+# Subtest: C ownership grants no self-approval (RG016 B1 separation + P2-048a §2)
+    # Subtest: C1 current owner (assigned via the new route) approving -> 403 SELF_APPROVAL_FORBIDDEN; no approval row
+    ok 1 - C1 current owner (assigned via the new route) approving -> 403 SELF_APPROVAL_FORBIDDEN; no approval row
+      ---
+      duration_ms: 6.747398
+      ...
+    # Subtest: C2 owner + proposer: reassign owner to the proposer -> proposer approving -> 403 SELF_APPROVAL_FORBIDDEN
+    ok 2 - C2 owner + proposer: reassign owner to the proposer -> proposer approving -> 403 SELF_APPROVAL_FORBIDDEN
+      ---
+      duration_ms: 14.719864
+      ...
+    # Subtest: C3 owner who proposes a new proposal then approves it -> 403 SELF_APPROVAL_FORBIDDEN
+    ok 3 - C3 owner who proposes a new proposal then approves it -> 403 SELF_APPROVAL_FORBIDDEN
+      ---
+      duration_ms: 27.234476
+      ...
+    # Subtest: C4 approver later becomes owner -> reviewerStillEligible false (approval stops counting)
+    ok 4 - C4 approver later becomes owner -> reviewerStillEligible false (approval stops counting)
+      ---
+      duration_ms: 32.203183
+      ...
+    # Subtest: C5 pickup_staff cannot become owner (P2-059a) and gains no review/propose role -> 403 on approve and propose
+    ok 5 - C5 pickup_staff cannot become owner (P2-059a) and gains no review/propose role -> 403 on approve and propose
+      ---
+      duration_ms: 11.837863
+      ...
+    1..5
+ok 13 - C ownership grants no self-approval (RG016 B1 separation + P2-048a §2)
+  ---
+  duration_ms: 125.019378
+  type: 'suite'
+  ...
+# Subtest: P2-057 setup
+    # Subtest: insert P2-057 identities
+    ok 1 - insert P2-057 identities
+      ---
+      duration_ms: 4.483397
+      ...
+    1..1
+ok 14 - P2-057 setup
+  ---
+  duration_ms: 4.64793
+  type: 'suite'
+  ...
+# Subtest: P2-057 a: GET eligible-owners <-> POST owner parity (both directions)
+    # Subtest: a0 read is school_admin/exception_operator only; cross-school 404; writes nothing
+    ok 1 - a0 read is school_admin/exception_operator only; cross-school 404; writes nothing
+      ---
+      duration_ms: 22.198722
+      ...
+    # Subtest: a1 every listed user is assignable (200), and the list matches the schema and the expected population
+    ok 2 - a1 every listed user is assignable (200), and the list matches the schema and the expected population
+      ---
+      duration_ms: 159.22469
+      ...
+    # Subtest: a2 every non-listed candidate is refused 422 OWNER_NOT_ELIGIBLE, and anyone the route accepts is listed
+    ok 3 - a2 every non-listed candidate is refused 422 OWNER_NOT_ELIGIBLE, and anyone the route accepts is listed
+      ---
+      duration_ms: 93.35572
+      ...
+    # Subtest: a3 list follows a membership change (deactivate) and the route agrees
+    ok 4 - a3 list follows a membership change (deactivate) and the route agrees
+      ---
+      duration_ms: 10.547085
+      ...
+    1..4
+ok 15 - P2-057 a: GET eligible-owners <-> POST owner parity (both directions)
+  ---
+  duration_ms: 299.381669
+  type: 'suite'
+  ...
+# Subtest: P2-057 b: past owner cannot approve (Security NEW-1)
+    # Subtest: b1 Security repro: owner X self-reassigns to Y after the proposal, then X approves -> 403 SELF_APPROVAL_FORBIDDEN; nothing written
+    ok 1 - b1 Security repro: owner X self-reassigns to Y after the proposal, then X approves -> 403 SELF_APPROVAL_FORBIDDEN; nothing written
+      ---
+      duration_ms: 35.127035
+      ...
+    # Subtest: b2 X handed ownership and got it back then away again: still refused; review read shows no valid approval
+    ok 2 - b2 X handed ownership and got it back then away again: still refused; review read shows no valid approval
+      ---
+      duration_ms: 26.616859
+      ...
+    # Subtest: b3 approver becomes owner later and ownership moves away: approval no longer counts (reviewerStillEligible false)
+    ok 3 - b3 approver becomes owner later and ownership moves away: approval no longer counts (reviewerStillEligible false)
+      ---
+      duration_ms: 30.22418
+      ...
+    # Subtest: b4 control (P2-048d rule): owner only BEFORE the current proposal may approve -> 201
+    ok 4 - b4 control (P2-048d rule): owner only BEFORE the current proposal may approve -> 201
+      ---
+      duration_ms: 9.377923
+      ...
+    1..4
+ok 16 - P2-057 b: past owner cannot approve (Security NEW-1)
+  ---
+  duration_ms: 136.865366
+  type: 'suite'
+  ...
+# Subtest: P2-057 c: GET /v1/dismissals gated to LIVE_SESSION_READ_ROLES
+    # Subtest: c1 guardian, device_adapter (and seeded guardian Avery) -> 403 ROLE_DENIED, no rows; staff -> 200
+    ok 1 - c1 guardian, device_adapter (and seeded guardian Avery) -> 403 ROLE_DENIED, no rows; staff -> 200
+      ---
+      duration_ms: 41.771915
+      ...
+    1..1
+ok 17 - P2-057 c: GET /v1/dismissals gated to LIVE_SESSION_READ_ROLES
+  ---
+  duration_ms: 41.954599
+  type: 'suite'
+  ...
+# Subtest: P2-057 d: hold/retain with custody-text keys -> 422 RESTRICTION_DETAIL_FORBIDDEN, nothing changes
+    # Subtest: d1 hold: each of the five keys refused; row, audit, outbox, idempotency unchanged
+    ok 1 - d1 hold: each of the five keys refused; row, audit, outbox, idempotency unchanged
+      ---
+      duration_ms: 37.674294
+      ...
+    # Subtest: d2 retain: each of the five keys refused; nothing changes
+    ok 2 - d2 retain: each of the five keys refused; nothing changes
+      ---
+      duration_ms: 38.169373
+      ...
+    1..2
+ok 18 - P2-057 d: hold/retain with custody-text keys -> 422 RESTRICTION_DETAIL_FORBIDDEN, nothing changes
+  ---
+  duration_ms: 76.112918
+  type: 'suite'
+  ...
+# Subtest: P2-057 e: hold/retain detail on GET /dismissals, snapshot and live SSE (DismissalRow)
+    # Subtest: e1 held + retained rows carry the action detail on all three surfaces; SSE event observed live; other rows carry none
+    ok 1 - e1 held + retained rows carry the action detail on all three surfaces; SSE event observed live; other rows carry none
+      ---
+      duration_ms: 3075.435376
+      ...
+    # Subtest: e2 classroom-scoped read (classroom_staff) still sees detail only for rows in scope; no extra fields
+    ok 2 - e2 classroom-scoped read (classroom_staff) still sees detail only for rows in scope; no extra fields
+      ---
+      duration_ms: 19.453291
+      ...
+    1..2
+ok 19 - P2-057 e: hold/retain detail on GET /dismissals, snapshot and live SSE (DismissalRow)
+  ---
+  duration_ms: 3095.254195
+  type: 'suite'
+  ...
+# Subtest: P2-057 f: retain (and hold) with invalid responsible staff -> 422 RESPONSIBLE_STAFF_INVALID, nothing changes
+    # Subtest: f1 retain: unknown, guardian, deactivated membership, deactivated app_user, other-school, no-membership, device_adapter
+    ok 1 - f1 retain: unknown, guardian, deactivated membership, deactivated app_user, other-school, no-membership, device_adapter
+      ---
+      duration_ms: 63.513136
+      ...
+    # Subtest: f2 observation: responsible staff whose app_user is deactivated (membership still active)
+    ok 2 - f2 observation: responsible staff whose app_user is deactivated (membership still active)
+      ---
+      duration_ms: 19.05323
+      ...
+    1..2
+ok 20 - P2-057 f: retain (and hold) with invalid responsible staff -> 422 RESPONSIBLE_STAFF_INVALID, nothing changes
+  ---
+  duration_ms: 82.793721
+  type: 'suite'
+  ...
+# Subtest: P2-080 QA guardian arrival (sqljs)
+    # Subtest: C1 ROLE_DENIED: classroom_staff, school_admin, guardian, Pine RCC — POST and GET, nothing written
+    ok 1 - C1 ROLE_DENIED: classroom_staff, school_admin, guardian, Pine RCC — POST and GET, nothing written
+      ---
+      duration_ms: 47.501294
+      ...
+    # Subtest: C2 restricted guardian is opaque in list and POST
+    ok 2 - C2 restricted guardian is opaque in list and POST
+      ---
+      duration_ms: 7.425377
+      ...
+    # Subtest: C3 authority flags false after confirm; holds/dismissals/visit state untouched; idempotent repeat
+    ok 3 - C3 authority flags false after confirm; holds/dismissals/visit state untouched; idempotent repeat
+      ---
+      duration_ms: 11.877274
+      ...
+    # Subtest: C4 Enhanced family-match unlock only via staff confirm (not via list GET, not self-confirm)
+    not ok 4 - C4 Enhanced family-match unlock only via staff confirm (not via list GET, not self-confirm)
+      ---
+      duration_ms: 16.435226
+      location: '/workspace/rideguard-wt-backend-p2088/tests/acceptance/p2-080/guardian-arrival-qa.test.ts:5:6282'
+      failureType: 'testCodeFailure'
+      error: |-
+        staff confirm should unlock family match: {"code":"VISIT_MISMATCH","message":"Delegation is not the recorded arriving party for this visit and student","requestId":"req_mvb5ngki_1omt93"}
+        
+        409 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 409
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2088/tests/acceptance/p2-080/guardian-arrival-qa.test.ts:177:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: C5 QR validate overwrite unchanged: delegate QR replaces guardian-arrival row
+    ok 5 - C5 QR validate overwrite unchanged: delegate QR replaces guardian-arrival row
+      ---
+      duration_ms: 11.918851
+      ...
+    # Subtest: C6 wrong-school scope: Oak staff on a Pine visit; Pine student on Oak visit
+    ok 6 - C6 wrong-school scope: Oak staff on a Pine visit; Pine student on Oak visit
+      ---
+      duration_ms: 10.168199
+      ...
+    # Subtest: C7 stale/terminal visit, unknown visit, bad body
+    ok 7 - C7 stale/terminal visit, unknown visit, bad body
+      ---
+      duration_ms: 14.015183
+      ...
+    1..7
+not ok 21 - P2-080 QA guardian arrival (sqljs)
+  ---
+  duration_ms: 278.261418
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2088/tests/acceptance/p2-080/guardian-arrival-qa.test.ts:2:1654'
+  failureType: 'subtestsFailed'
+  error: '1 subtest failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: P2-080 QA guardian arrival (pglite)
+    # Subtest: C1 ROLE_DENIED: classroom_staff, school_admin, guardian, Pine RCC — POST and GET, nothing written
+    ok 1 - C1 ROLE_DENIED: classroom_staff, school_admin, guardian, Pine RCC — POST and GET, nothing written
+      ---
+      duration_ms: 103.315027
+      ...
+    # Subtest: C2 restricted guardian is opaque in list and POST
+    ok 2 - C2 restricted guardian is opaque in list and POST
+      ---
+      duration_ms: 24.058749
+      ...
+    # Subtest: C3 authority flags false after confirm; holds/dismissals/visit state untouched; idempotent repeat
+    ok 3 - C3 authority flags false after confirm; holds/dismissals/visit state untouched; idempotent repeat
+      ---
+      duration_ms: 59.880916
+      ...
+    # Subtest: C4 Enhanced family-match unlock only via staff confirm (not via list GET, not self-confirm)
+    not ok 4 - C4 Enhanced family-match unlock only via staff confirm (not via list GET, not self-confirm)
+      ---
+      duration_ms: 52.669069
+      location: '/workspace/rideguard-wt-backend-p2088/tests/acceptance/p2-080/guardian-arrival-qa.test.ts:5:6282'
+      failureType: 'testCodeFailure'
+      error: |-
+        staff confirm should unlock family match: {"code":"VISIT_MISMATCH","message":"Delegation is not the recorded arriving party for this visit and student","requestId":"req_mvb5nis8_rru2vh"}
+        
+        409 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 409
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2088/tests/acceptance/p2-080/guardian-arrival-qa.test.ts:177:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: C5 QR validate overwrite unchanged: delegate QR replaces guardian-arrival row
+    ok 5 - C5 QR validate overwrite unchanged: delegate QR replaces guardian-arrival row
+      ---
+      duration_ms: 47.460749
+      ...
+    # Subtest: C6 wrong-school scope: Oak staff on a Pine visit; Pine student on Oak visit
+    ok 6 - C6 wrong-school scope: Oak staff on a Pine visit; Pine student on Oak visit
+      ---
+      duration_ms: 39.334111
+      ...
+    # Subtest: C7 stale/terminal visit, unknown visit, bad body
+    ok 7 - C7 stale/terminal visit, unknown visit, bad body
+      ---
+      duration_ms: 51.768648
+      ...
+    1..7
+not ok 22 - P2-080 QA guardian arrival (pglite)
+  ---
+  duration_ms: 2980.284177
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2088/tests/acceptance/p2-080/guardian-arrival-qa.test.ts:2:1654'
+  failureType: 'subtestsFailed'
+  error: '1 subtest failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# [sqljs] handoff -> 403 {"code":"AUTHORIZATION_INVALID","message":"No committed release authorization for this dismissal and visit","requestId":"req_mvb5njgy_q38mvt"}
+# Subtest: P2-085 G-R1 Enhanced handoff requires committed consumption (sqljs)
+    # Subtest: R1-a seeded Enhanced dismissal + valid verification, NO reserve/commit -> 4xx, nothing changes (code TBD)
+    ok 1 - R1-a seeded Enhanced dismissal + valid verification, NO reserve/commit -> 4xx, nothing changes (code TBD)
+      ---
+      duration_ms: 169.910441
+      ...
+# [sqljs] handoff -> 403 {"code":"AUTHORIZATION_INVALID","message":"No committed release authorization for this dismissal and visit","requestId":"req_mvb5nji5_hullsf"}
+    # Subtest: R1-b same, naming the active (unconsumed) delegation without reserve/commit -> 4xx, delegation not consumed
+    ok 2 - R1-b same, naming the active (unconsumed) delegation without reserve/commit -> 4xx, delegation not consumed
+      ---
+      duration_ms: 34.390962
+      ...
+    1..2
+ok 23 - P2-085 G-R1 Enhanced handoff requires committed consumption (sqljs)
+  ---
+  duration_ms: 205.287336
+  type: 'suite'
+  ...
+# [sqljs] handoff -> 409 {"code":"NOT_ASSOCIATED","message":"Student is not associated with the active visit","requestId":"req_mvb5njj1_qg4zq6"}
+# Subtest: P2-085 G-R2 handoff on a visit not associated with the dismissal -> NOT_ASSOCIATED (sqljs)
+    # Subtest: R2-a Enhanced: dismissal bound to visit A, handoff under visit B (same session, verified, not carrying student)
+    ok 1 - R2-a Enhanced: dismissal bound to visit A, handoff under visit B (same session, verified, not carrying student)
+      ---
+      duration_ms: 30.238046
+      ...
+# [sqljs] handoff -> 409 {"code":"NOT_ASSOCIATED","message":"Student is not associated with the active visit","requestId":"req_mvb5njjx_s0ti1b"}
+    # Subtest: R2-b Enhanced: dismissal with no visit yet, handoff under visit B not carrying student (Security E5)
+    ok 2 - R2-b Enhanced: dismissal with no visit yet, handoff under visit B not carrying student (Security E5)
+      ---
+      duration_ms: 32.388192
+      ...
+# [sqljs] handoff -> 409 {"code":"NOT_ASSOCIATED","message":"Student is not associated with the active visit","requestId":"req_mvb5njkn_xqra90"}
+    # Subtest: R2-c Standard: dismissal bound to visit A, handoff under visit B
+    ok 3 - R2-c Standard: dismissal bound to visit A, handoff under visit B
+      ---
+      duration_ms: 25.686828
+      ...
+# [sqljs] handoff -> 409 {"code":"NOT_ASSOCIATED","message":"Student is not associated with the active visit","requestId":"req_mvb5njld_m8qcut"}
+    # Subtest: R2-d Standard: dismissal with no visit, handoff under visit B not carrying student (Security S3)
+    ok 4 - R2-d Standard: dismissal with no visit, handoff under visit B not carrying student (Security S3)
+      ---
+      duration_ms: 26.394211
+      ...
+# [sqljs] handoff -> 409 {"code":"NOT_ASSOCIATED","message":"Student is not associated with the active visit","requestId":"req_mvb5njm7_tvzrbb"}
+    # Subtest: R2-e Standard: dismissal with no visit, handoff under a visit from ANOTHER session (Security S4)
+    ok 5 - R2-e Standard: dismissal with no visit, handoff under a visit from ANOTHER session (Security S4)
+      ---
+      duration_ms: 28.847549
+      ...
+    1..5
+ok 24 - P2-085 G-R2 handoff on a visit not associated with the dismissal -> NOT_ASSOCIATED (sqljs)
+  ---
+  duration_ms: 144.169813
+  type: 'suite'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-088","file":"/workspace/rideguard-wt-backend-p2088/tests/acceptance/parent-enhanced/priority-negatives.test.ts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55088,"urlHost":"127.0.0.1","urlPort":55088,"url":"postgresql://rgbe:***@127.0.0.1:55088/rg_be_p2088_daeb36ff83304b45","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55088,"current_database":"rg_be_p2088_daeb36ff83304b45","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql (idempotent skip: constraint \\"release_reservation_exactly_one_party\\" for relation \\"release_reservation\\" already exists)"],"at":"2026-10-16T16:01:27.801Z"}
+# Subtest: AB-PD / P2-007 priority: cross-family (AB-PD-01)
+    # Subtest: Pine guardian cannot read Oak Parent Today (CROSS_SCHOOL_DENIED)
+    ok 1 - Pine guardian cannot read Oak Parent Today (CROSS_SCHOOL_DENIED)
+      ---
+      duration_ms: 13.878861
+      ...
+    # Subtest: Avery relationships exclude unlinked Alice / Carol (sibling + cross-family isolation)
+    ok 2 - Avery relationships exclude unlinked Alice / Carol (sibling + cross-family isolation)
+      ---
+      duration_ms: 7.452459
+      ...
+    1..2
+ok 25 - AB-PD / P2-007 priority: cross-family (AB-PD-01)
+  ---
+  duration_ms: 308.646867
+  type: 'suite'
+  ...
+# Subtest: AB-PD / P2-007 priority: revoked grant (AB-PD-07)
+    # Subtest: revoked grant → validate GRANT_REVOKED; no presentation mint
+    ok 1 - revoked grant → validate GRANT_REVOKED; no presentation mint
+      ---
+      duration_ms: 10.18005
+      ...
+    1..1
+ok 26 - AB-PD / P2-007 priority: revoked grant (AB-PD-07)
+  ---
+  duration_ms: 10.332984
+  type: 'suite'
+  ...
+# Subtest: AB-PD / P2-007 priority: wrong-school (AB-PD-03 / T17)
+    # Subtest: Oak opaque under Pine header → WRONG_SCOPE
+    ok 1 - Oak opaque under Pine header → WRONG_SCOPE
+      ---
+      duration_ms: 5.520561
+      ...
+    1..1
+ok 27 - AB-PD / P2-007 priority: wrong-school (AB-PD-03 / T17)
+  ---
+  duration_ms: 5.681942
+  type: 'suite'
+  ...
+# Subtest: AB-PD / P2-007 priority: forwarded QR ≠ identity (AB-PD-10)
+    # Subtest: validate success payload has no driver identity fields (QR ≠ identity)
+    ok 1 - validate success payload has no driver identity fields (QR ≠ identity)
+      ---
+      duration_ms: 7.1391
+      ...
+    1..1
+ok 28 - AB-PD / P2-007 priority: forwarded QR ≠ identity (AB-PD-10)
+  ---
+  duration_ms: 7.49455
+  type: 'suite'
+  ...
+# Subtest: AB-PD / P2-007 priority: screenshot-after-expiry / rotate (AB-PD-06 / T19–T20)
+    # Subtest: expired presentation fails; renew rotates prior opaque
+    ok 1 - expired presentation fails; renew rotates prior opaque
+      ---
+      duration_ms: 20.757065
+      ...
+    1..1
+ok 29 - AB-PD / P2-007 priority: screenshot-after-expiry / rotate (AB-PD-06 / T19–T20)
+  ---
+  duration_ms: 20.961356
+  type: 'suite'
+  ...
+# Subtest: Happy path: validate → reserve → commit + approve-before-mint (P2-004/010/012/013)
+    # Subtest: pickup_staff validate leaves grant active; reserve→commit yields durable releaseCommitId
+    ok 1 - pickup_staff validate leaves grant active; reserve→commit yields durable releaseCommitId
+      ---
+      duration_ms: 30.180138
+      ...
+    # Subtest: mint without approve-access → ACCESS_NOT_APPROVED (P2-012/013)
+    ok 2 - mint without approve-access → ACCESS_NOT_APPROVED (P2-012/013)
+      ---
+      duration_ms: 3.378073
+      ...
+    1..2
+ok 30 - Happy path: validate → reserve → commit + approve-before-mint (P2-004/010/012/013)
+  ---
+  duration_ms: 33.806078
+  type: 'suite'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-088","file":"/workspace/rideguard-wt-backend-p2088/tests/acceptance/parent-enhanced/t17-t23-protocol.test.ts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55088,"urlHost":"127.0.0.1","urlPort":55088,"url":"postgresql://rgbe:***@127.0.0.1:55088/rg_be_p2088_056f9f5f75774a70","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55088,"current_database":"rg_be_p2088_056f9f5f75774a70","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql (idempotent skip: constraint \\"release_reservation_exactly_one_party\\" for relation \\"release_reservation\\" already exists)"],"at":"2026-10-16T16:01:28.768Z"}
+# Subtest: T17 wrong-school QR (SIMULATED)
+    # Subtest: Oak grant validated under Pine school scope → WRONG_SCOPE; not consumed
+    ok 1 - Oak grant validated under Pine school scope → WRONG_SCOPE; not consumed
+      ---
+      duration_ms: 21.317733
+      ...
+    1..1
+ok 31 - T17 wrong-school QR (SIMULATED)
+  ---
+  duration_ms: 333.813882
+  type: 'suite'
+  ...
+# Subtest: T18 wrong date/window (SIMULATED — claim mint oracle)
+    # Subtest: wrong-window grant cannot mint presentation (claim path)
+    ok 1 - wrong-window grant cannot mint presentation (claim path)
+      ---
+      duration_ms: 12.087639
+      ...
+    1..1
+ok 32 - T18 wrong date/window (SIMULATED — claim mint oracle)
+  ---
+  duration_ms: 12.311445
+  type: 'suite'
+  ...
+# Subtest: T19 expired rotating presentation (SIMULATED)
+    # Subtest: expired presentation → QR_EXPIRED; grant not consumed
+    ok 1 - expired presentation → QR_EXPIRED; grant not consumed
+      ---
+      duration_ms: 6.03848
+      ...
+    1..1
+ok 33 - T19 expired rotating presentation (SIMULATED)
+  ---
+  duration_ms: 6.222012
+  type: 'suite'
+  ...
+# Subtest: T20 screenshot reuse after rotate (SIMULATED)
+    # Subtest: renew invalidates prior opaque; old screenshot token fails validate
+    ok 1 - renew invalidates prior opaque; old screenshot token fails validate
+      ---
+      duration_ms: 25.896467
+      ...
+    1..1
+ok 34 - T20 screenshot reuse after rotate (SIMULATED)
+  ---
+  duration_ms: 26.169442
+  type: 'suite'
+  ...
+# Subtest: T21 concurrent / second consume denied (INV-02)
+    # Subtest: second commit on same grant denied after first consumption
+    not ok 1 - second commit on same grant denied after first consumption
+      ---
+      duration_ms: 18.992219
+      location: '/workspace/rideguard-wt-backend-p2088/tests/acceptance/parent-enhanced/t17-t23-protocol.test.ts:3:3675'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"VISIT_MISMATCH","message":"Delegation is not the recorded arriving party for this visit and student","requestId":"req_mvb5nl25_5f2e3w"}
+        
+        409 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 409
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2088/tests/acceptance/parent-enhanced/t17-t23-protocol.test.ts:201:12)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Promise.all (index 0)
+        async Suite.run (node:internal/test_runner/test:1135:7)
+        async Test.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    1..1
+not ok 35 - T21 concurrent / second consume denied (INV-02)
+  ---
+  duration_ms: 20.290196
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2088/tests/acceptance/parent-enhanced/t17-t23-protocol.test.ts:3:3596'
+  failureType: 'subtestsFailed'
+  error: '1 subtest failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: T22 revoke-before-commit (INV-11)
+    # Subtest: revoke wins before commit → GRANT_REVOKED; no releaseCommitId
+    ok 1 - revoke wins before commit → GRANT_REVOKED; no releaseCommitId
+      ---
+      duration_ms: 25.36699
+      ...
+    1..1
+ok 36 - T22 revoke-before-commit (INV-11)
+  ---
+  duration_ms: 25.674243
+  type: 'suite'
+  ...
+# Subtest: T23 commit-before-revoke (INV-11)
+    # Subtest: revoke after commit → already_committed + staffAlertRecommended
+    ok 1 - revoke after commit → already_committed + staffAlertRecommended
+      ---
+      duration_ms: 21.63445
+      ...
+    1..1
+ok 37 - T23 commit-before-revoke (INV-11)
+  ---
+  duration_ms: 22.012616
+  type: 'suite'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-088","file":"/workspace/rideguard-wt-backend-p2088/tests/acceptance/parent-enhanced/t24-t29-resilience.test.ts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55088,"urlHost":"127.0.0.1","urlPort":55088,"url":"postgresql://rgbe:***@127.0.0.1:55088/rg_be_p2088_aab5c8cd4afb4c72","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55088,"current_database":"rg_be_p2088_aab5c8cd4afb4c72","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql (idempotent skip: constraint \\"release_reservation_exactly_one_party\\" for relation \\"release_reservation\\" already exists)"],"at":"2026-10-16T16:01:29.787Z"}
+# Subtest: T24 Timeout after commit (SIMULATED)
+    # Subtest: durable releaseCommit survives post-commit signal timeout; revoke cannot cancel
+    ok 1 - durable releaseCommit survives post-commit signal timeout; revoke cannot cancel
+      ---
+      duration_ms: 1.149896
+      ...
+    # Subtest: SimulatedSignalController expired command after conceptual commit does not forge cancel
+    ok 2 - SimulatedSignalController expired command after conceptual commit does not forge cancel
+      ---
+      duration_ms: 0.516819
+      ...
+    1..2
+ok 38 - T24 Timeout after commit (SIMULATED)
+  ---
+  duration_ms: 286.70296
+  type: 'suite'
+  ...
+# Subtest: T25 Edge restart during reservation (SIMULATED)
+    # Subtest: protocol: epoch bump mid-reservation → stale denied; no dual consume
+    ok 1 - protocol: epoch bump mid-reservation → stale denied; no dual consume
+      ---
+      duration_ms: 0.306896
+      ...
+    # Subtest: API inject: bump edge_controller_epoch → reserve with old epoch STALE_EPOCH
+    ok 2 - API inject: bump edge_controller_epoch → reserve with old epoch STALE_EPOCH
+      ---
+      duration_ms: 34.96593
+      ...
+    1..2
+ok 39 - T25 Edge restart during reservation (SIMULATED)
+  ---
+  duration_ms: 35.530416
+  type: 'suite'
+  ...
+# Subtest: T26 WAN failure (SIMULATED fail-closed)
+    # Subtest: offline SimulatedSignalController rejects dispatch — no forged success
+    ok 1 - offline SimulatedSignalController rejects dispatch — no forged success
+      ---
+      duration_ms: 0.681866
+      ...
+    1..1
+ok 40 - T26 WAN failure (SIMULATED fail-closed)
+  ---
+  duration_ms: 0.807389
+  type: 'suite'
+  ...
+# Subtest: T27 LAN failure (SIMULATED fail-closed)
+    # Subtest: disconnect/reconnect with epoch bump does not replay stale LAN-queued command
+    ok 1 - disconnect/reconnect with epoch bump does not replay stale LAN-queued command
+      ---
+      duration_ms: 0.425035
+      ...
+    1..1
+ok 41 - T27 LAN failure (SIMULATED fail-closed)
+  ---
+  duration_ms: 0.722747
+  type: 'suite'
+  ...
+# Subtest: T28 Cloud authorization unavailable (SIMULATED)
+    # Subtest: Enhanced authorize_release denied when authorizationValid=false
+    ok 1 - Enhanced authorize_release denied when authorizationValid=false
+      ---
+      duration_ms: 0.275738
+      ...
+    # Subtest: API validate without Authorization → 401 (auth unavailable / missing)
+    ok 2 - API validate without Authorization → 401 (auth unavailable / missing)
+      ---
+      duration_ms: 2.778703
+      ...
+    1..2
+ok 42 - T28 Cloud authorization unavailable (SIMULATED)
+  ---
+  duration_ms: 3.250852
+  type: 'suite'
+  ...
+# Subtest: T29 Staff token expiry (signed-synthetic JWT TTL)
+    # Subtest: expired staff JWT cannot validate / reserve / commit
+    ok 1 - expired staff JWT cannot validate / reserve / commit
+      ---
+      duration_ms: 5.180833
+      ...
+    1..1
+ok 43 - T29 Staff token expiry (signed-synthetic JWT TTL)
+  ---
+  duration_ms: 5.330555
+  type: 'suite'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-088","file":"/workspace/rideguard-wt-backend-p2088/tests/acceptance/priority-failures.test.ts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55088,"urlHost":"127.0.0.1","urlPort":55088,"url":"postgresql://rgbe:***@127.0.0.1:55088/rg_be_p2088_ac7fdf581c9440ce","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55088,"current_database":"rg_be_p2088_ac7fdf581c9440ce","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql (idempotent skip: constraint \\"release_reservation_exactly_one_party\\" for relation \\"release_reservation\\" already exists)"],"at":"2026-10-16T16:01:30.771Z"}
+# Subtest: INV-08 duplicate arrival / observation (SIMULATED)
+    # Subtest: duplicate deviceId+deviceSequence returns duplicate:true and does not create a second visit
+    ok 1 - duplicate deviceId+deviceSequence returns duplicate:true and does not create a second visit
+      ---
+      duration_ms: 46.296101
+      ...
+    1..1
+ok 44 - INV-08 duplicate arrival / observation (SIMULATED)
+  ---
+  duration_ms: 358.194812
+  type: 'suite'
+  ...
+# Subtest: INV-03 wrong school / tenant scope (SIMULATED)
+    # Subtest: Oak actor with Pine school header is denied
+    ok 1 - Oak actor with Pine school header is denied
+      ---
+      duration_ms: 3.256207
+      ...
+    # Subtest: Pine actor cannot ingest into Oak session
+    ok 2 - Pine actor cannot ingest into Oak session
+      ---
+      duration_ms: 11.201091
+      ...
+    # Subtest: cannot attach Pine student to Oak visit
+    ok 3 - cannot attach Pine student to Oak visit
+      ---
+      duration_ms: 11.003755
+      ...
+    1..3
+ok 45 - INV-03 wrong school / tenant scope (SIMULATED)
+  ---
+  duration_ms: 25.767316
+  type: 'suite'
+  ...
+# Subtest: Stale version / optimistic concurrency (SIMULATED)
+    # Subtest: stale expectedVersion is denied with VERSION_CONFLICT and no state regress
+    ok 1 - stale expectedVersion is denied with VERSION_CONFLICT and no state regress
+      ---
+      duration_ms: 11.539175
+      ...
+    1..1
+ok 46 - Stale version / optimistic concurrency (SIMULATED)
+  ---
+  duration_ms: 11.705644
+  type: 'suite'
+  ...
+# Subtest: Blocked / held denial (SIMULATED)
+    # Subtest: domain RELEASE_HOLD blocks authorize_release and confirm_handoff (no regress)
+    ok 1 - domain RELEASE_HOLD blocks authorize_release and confirm_handoff (no regress)
+      ---
+      duration_ms: 0.522579
+      ...
+    # Subtest: bay fields are rejected (PRD-004) — prohibited side effect none
+    ok 2 - bay fields are rejected (PRD-004) — prohibited side effect none
+      ---
+      duration_ms: 3.281818
+      ...
+    1..2
+ok 47 - Blocked / held denial (SIMULATED)
+  ---
+  duration_ms: 4.053434
+  type: 'suite'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-088","file":"/workspace/rideguard-wt-backend-p2088/tests/acceptance/t01-standard-single-child.test.ts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55088,"urlHost":"127.0.0.1","urlPort":55088,"url":"postgresql://rgbe:***@127.0.0.1:55088/rg_be_p2088_0502f10c4e414397","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55088,"current_database":"rg_be_p2088_0502f10c4e414397","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql (idempotent skip: constraint \\"release_reservation_exactly_one_party\\" for relation \\"release_reservation\\" already exists)"],"at":"2026-10-16T16:01:31.712Z"}
+# Subtest: T01 Standard single child happy path (SIMULATED)
+    # Subtest: session → visit → batch stage → handoff → authorize-exit without driver verification
+    ok 1 - session → visit → batch stage → handoff → authorize-exit without driver verification
+      ---
+      duration_ms: 113.544527
+      ...
+    1..1
+ok 48 - T01 Standard single child happy path (SIMULATED)
+  ---
+  duration_ms: 419.244134
+  type: 'suite'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-088","file":"/workspace/rideguard-wt-backend-p2088/tests/acceptance/t08-partial-pickup.test.ts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55088,"urlHost":"127.0.0.1","urlPort":55088,"url":"postgresql://rgbe:***@127.0.0.1:55088/rg_be_p2088_180ede9c884f4c30","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55088,"current_database":"rg_be_p2088_180ede9c884f4c30","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql (idempotent skip: constraint \\"release_reservation_exactly_one_party\\" for relation \\"release_reservation\\" already exists)"],"at":"2026-10-16T16:01:32.677Z"}
+# Subtest: T08 partial pickup disposition visibility (SIMULATED)
+    # Subtest: one sibling handed over + one retained — both visible in snapshot with distinct states
+    ok 1 - one sibling handed over + one retained — both visible in snapshot with distinct states
+      ---
+      duration_ms: 145.614645
+      ...
+    # Subtest: held sibling remains visible while other progresses — per-student independence
+    ok 2 - held sibling remains visible while other progresses — per-student independence
+      ---
+      duration_ms: 61.85682
+      ...
+    1..2
+ok 49 - T08 partial pickup disposition visibility (SIMULATED)
+  ---
+  duration_ms: 525.271247
+  type: 'suite'
+  ...
+1..49
+# tests 141
+# suites 49
+# pass 138
+# fail 3
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 21563.772777
