@@ -1,9 +1,9 @@
 # TASK-P2-086 — Security P2-084s R-1 / R-2 / R-3 fixes (RG Backend)
 
 Local synthetic only. Nothing pushed or merged. RG-016 / SEC-004 stay **open**.
-Branch `task/P2-086-security-fixes`, base **main 52b2d14** (rebased from d4f4b38 before any push; branch is local only).
-Commits: impl `f2add6c` (first pass) + `4ba9c0b` (P2-086a codes + binding) ; tip = handoff commit.
-Contract: Architect P2-086a (`task/P2-086a-handoff-codes` @ f614057, read only; not merged by me). Coordinator confirmed the codes.
+Branch `task/P2-086-security-fixes`, base **main 03c8cdc** (contains P2-086a f614057; rebased d4f4b38 → 52b2d14 → 03c8cdc, no conflicts; local only).
+Commits: impl `9a5ae87` (first pass) + `93ce546` (P2-086a codes + binding); tip = handoff commit.
+Contract: Architect P2-086a, now on main. Coordinator confirmed the codes.
 
 ## Changes
 - `dismissalService.ts`
@@ -30,9 +30,9 @@ Updated fixtures (relied on the defect): `disassoc-owner-p2-048b` (visits now ca
 | Run | sql.js (CLOUD_DB_DRIVER unset) | PGlite |
 |---|---|---|
 | New tests on base 52b2d14 src (`prefix-new-tests-base-52b2d14.txt`) | 15/17 unique fail (both drivers; 30 fail, 4 pass) | (same file runs both) |
-| Full cloud-api `npm test` | 757/757 | 757/757 |
+| Full cloud-api `npm test` (base 03c8cdc) | 757/757 | 757/757 |
 | QA `tests/acceptance/p2-085/handoff-r1-r2.test.ts` (b1d9c02, as written, temp copy not committed) | 7/7 | 7/7 |
-Throwaway TCP pg (embedded binaries, 127.0.0.1:55086, temp cluster /tmp/pg-p2086, torn down, port free): QA test 7/7. tsc exit 0. contracts 155/155.
+Throwaway TCP pg (embedded binaries, 127.0.0.1:55086, temp cluster /tmp/pg-p2086, torn down, port free): QA test 7/7. QA test runs are from the 52b2d14 base (b1d9c02 is not on main 03c8cdc, so not re-run; cloud-api src is identical after the rebase). tsc exit 0. contracts 160/160 (base 03c8cdc, includes P2-086a validators).
 Pre-fix passes: E3b and Standard control (unchanged behaviour). Positive controls fail pre-fix only on `releaseCommitId == commit id`.
 
 ## OPEN-1 (guardian, no delegation, Enhanced)
@@ -43,4 +43,4 @@ Pre-fix passes: E3b and Standard control (unchanged behaviour). Positive control
 
 ## Open
 - OPEN-1 nuance above (Security owns). C1, RF-5/OPEN-A, Q3 untouched. RG-016 / SEC-004 open.
-- P2-086a contract and QA test b1d9c02 are not on main; not merged by me.
+- QA test b1d9c02 is not on main; not merged by me.
