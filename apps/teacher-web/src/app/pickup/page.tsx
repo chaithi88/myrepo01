@@ -18,10 +18,16 @@ import {
 } from '@/lib/api';
 import { FreshnessBanner, VersionConflictBanner } from '@/components/FreshnessBanner';
 import { useLiveBoard } from '@/hooks/useLiveBoard';
-import { isRetainedDismissal } from '@/lib/eligibility';
+import { isHeldDismissal, isRetainedDismissal } from '@/lib/eligibility';
 import { canUseHoldRetainControls } from '@/lib/holdRetainRoles';
 import { applyActionDismissal, supervisionSummary } from '@/lib/holdDisplay';
+import {
+  canViewPickupHoldStatus,
+  handoffBlockedByActiveHold,
+  heldDismissalsForPickup,
+} from '@/lib/pickupHoldVisibility';
 import { decideWorkspaceRoute } from '@/lib/sessionRestore';
+import { PickupHoldStatusList } from '@/components/PickupHoldStatusList';
 import {
   markPendingResolved,
   newIdempotencyKey,
@@ -54,6 +60,7 @@ export default function PickupPage() {
     loading: sessionLoading,
   } = useStaff();
   const allowHoldRetain = canUseHoldRetainControls(actor?.roles ?? []);
+  const canViewHolds = canViewPickupHoldStatus(actor?.roles ?? []);
 
   const online = connection === 'online';
 
@@ -113,6 +120,13 @@ export default function PickupPage() {
 
   async function commitHandoff(dismissal: DismissalDto): Promise<void> {
     if (!actor || !online || !dismissal.visitId) return;
+    if (handoffBlockedByActiveHold(dismissal)) {
+      setCardErrors((m) => ({
+        ...m,
+        [dismissal.dismissalId]: 'Held — authorize release blocked (server)',
+      }));
+      return;
+    }
     const visitId = dismissal.visitId;
     setBusyId(dismissal.dismissalId);
     setCardErrors((m) => ({ ...m, [dismissal.dismissalId]: '' }));
@@ -253,9 +267,11 @@ export default function PickupPage() {
   if (!actor) return null;
 
   const readyList = dismissals.filter((d) =>
-    ['ready_for_pickup', 'release_authorized'].includes(d.state),
+    ['ready_for_pickup', 'release_authorized'].includes(d.state) &&
+    !isHeldDismissal(d),
   );
   const retainedList = dismissals.filter(isRetainedDismissal);
+  const heldList = heldDismissalsForPickup(dismissals);
   const completed = dismissals.filter((d) => d.state === 'handed_over');
 
   return (
@@ -376,6 +392,12 @@ export default function PickupPage() {
           ))}
         </div>
       )}
+
+      {canViewHolds ? (
+        <div style={{ marginTop: '2rem' }}>
+          <PickupHoldStatusList held={heldList} dataStale={dataStale} online={online} />
+        </div>
+      ) : null}
 
       <h3 style={{ marginTop: '2rem' }}>Retained / supervised (not collected)</h3>
       <ul>
