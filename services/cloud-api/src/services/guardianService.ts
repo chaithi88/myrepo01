@@ -106,75 +106,101 @@ export type RelationshipRow = {
   status: 'active' | 'pending-school-approval';
 };
 
+type RelRowDb = {
+  id: string;
+  school_id: string;
+  guardian_user_id: string;
+  student_id: string;
+  display_name: string;
+  source: string;
+  permissions_json: string;
+  effective_from: string;
+  effective_to: string | null;
+  restriction_ref: string | null;
+};
+
+function toGuardianRelationship(r: RelRowDb, permissions: string[]): RelationshipRow {
+  return {
+    id: String(r.id),
+    schoolId: String(r.school_id),
+    guardianUserId: String(r.guardian_user_id),
+    studentId: String(r.student_id),
+    studentDisplayName: String(r.display_name),
+    source: String(r.source),
+    permissions,
+    effectiveFrom: String(r.effective_from),
+    effectiveTo: r.effective_to == null ? null : String(r.effective_to),
+    // P2-083 (RF-1): never return the raw restriction reference to the guardian. Only links that
+    // pass guardianEligibility === 'eligible' are ever returned, so this is always null.
+    restrictionRef: null,
+    status: 'active',
+  };
+}
+
+function latestFirst(a: RelRowDb, b: RelRowDb): number {
+  return (toInstantMs(b.effective_from) ?? 0) - (toInstantMs(a.effective_from) ?? 0) || String(a.id).localeCompare(String(b.id));
+}
+
 /**
- * SEC-012: active per-(guardian, student, school) relationship — fail closed.
+ * SEC-012 + P2-083 (RF-2/RF-3/N-2): the guardian's own active, UNRESTRICTED relationship to a student,
+ * decided by the shared guardianEligibility helper over ALL rows (no single arbitrary row).
+ * - ineligible (no active row) → 403 RELATIONSHIP_DENIED (unchanged code).
+ * - requirePermission missing on every active row → 403 PERMISSION_DENIED (checked before restriction).
+ * - restricted (any active row has a non-empty restriction_ref):
+ *     onRestricted 'pickup_restricted' → 409 PICKUP_RESTRICTED (generic, no detail) — write paths;
+ *     onRestricted 'denied' (default, fail closed) → 403 RELATIONSHIP_DENIED, indistinguishable
+ *     from "no relationship" — read paths (the link is also hidden from GET /v1/relationships).
+ * Returns the most recent active row; permissions = union over the active (all unrestricted) rows.
  * Does not expand household / siblings.
  */
 export async function requireActiveRelationship(
   db: DbClient,
   actor: ActorContext,
   studentId: string,
+  opts: { onRestricted?: 'pickup_restricted' | 'denied'; requirePermission?: string } = {},
 ): Promise<RelationshipRow> {
-  const nowIso = new Date().toISOString();
-  const row = await db.get<{
-    id: string;
-    school_id: string;
-    guardian_user_id: string;
-    student_id: string;
-    display_name: string;
-    source: string;
-    permissions_json: string;
-    effective_from: string;
-    effective_to: string | null;
-    restriction_ref: string | null;
-  }>(
-    `SELECT r.id, r.school_id, r.guardian_user_id, r.student_id, s.display_name,
-            r.source, r.permissions_json, r.effective_from, r.effective_to, r.restriction_ref
-     FROM guardian_student_relationship r
-     JOIN student s ON s.id = r.student_id
-     WHERE r.school_id = ? AND r.guardian_user_id = ? AND r.student_id = ?`,
-    [actor.schoolId, actor.actorId, studentId],
-  );
-  if (!row || !isActiveInterval(row.effective_from, row.effective_to, nowIso)) {
-    throw new ApiError(
-      403,
-      'RELATIONSHIP_DENIED',
-      'No active guardian relationship for student/school',
-    );
+  const now = new Date();
+  const eligibility = await guardianEligibility(db, actor.schoolId, actor.actorId, studentId, now);
+  const rows = eligibility !== 'ineligible'
+    ? (await db.all<RelRowDb>(
+        `SELECT r.id, r.school_id, r.guardian_user_id, r.student_id, s.display_name,
+                r.source, r.permissions_json, r.effective_from, r.effective_to, r.restriction_ref
+         FROM guardian_student_relationship r
+         JOIN student s ON s.id = r.student_id
+         WHERE r.school_id = ? AND r.guardian_user_id = ? AND r.student_id = ?`,
+        [actor.schoolId, actor.actorId, studentId],
+      )).filter((r) => isActiveInterval(r.effective_from, r.effective_to, now))
+    : [];
+  if (rows.length === 0) {
+    throw new ApiError(403, 'RELATIONSHIP_DENIED', 'No active guardian relationship for student/school');
   }
-  return {
-    id: String(row.id),
-    schoolId: String(row.school_id),
-    guardianUserId: String(row.guardian_user_id),
-    studentId: String(row.student_id),
-    studentDisplayName: String(row.display_name),
-    source: String(row.source),
-    permissions: parseStringArray(row.permissions_json),
-    effectiveFrom: String(row.effective_from),
-    effectiveTo: row.effective_to == null ? null : String(row.effective_to),
-    restrictionRef: row.restriction_ref == null ? null : String(row.restriction_ref),
-    status: 'active',
-  };
+  rows.sort(latestFirst);
+  const permissions = [...new Set(rows.flatMap((r) => parseStringArray(r.permissions_json)))];
+  // Existing order kept: relationship → permission (403 PERMISSION_DENIED, unchanged) → restriction.
+  if (opts.requirePermission && !permissions.includes(opts.requirePermission)) {
+    throw new ApiError(403, 'PERMISSION_DENIED', `Guardian lacks ${opts.requirePermission} permission`);
+  }
+  if (eligibility === 'restricted') {
+    if (opts.onRestricted === 'pickup_restricted') {
+      throw new ApiError(409, 'PICKUP_RESTRICTED', 'Not available for this student; see the office');
+    }
+    throw new ApiError(403, 'RELATIONSHIP_DENIED', 'No active guardian relationship for student/school');
+  }
+  return toGuardianRelationship(rows[0], permissions);
 }
 
-/** Guardian: list own linked children (active relationships) for school scope. */
+/**
+ * Guardian: list own linked children (active relationships) for school scope.
+ * P2-083 (RF-1): a student whose link is restricted (shared guardianEligibility) is omitted — the
+ * contract's status enum has no restricted value and additionalProperties is false, so omission is
+ * the fail-closed option; restrictionRef is always null. One row per student (most recent active).
+ */
 export async function listGuardianRelationships(
   db: DbClient,
   actor: ActorContext,
 ): Promise<{ relationships: RelationshipRow[] }> {
-  const nowIso = new Date().toISOString();
-  const rows = await db.all<{
-    id: string;
-    school_id: string;
-    guardian_user_id: string;
-    student_id: string;
-    display_name: string;
-    source: string;
-    permissions_json: string;
-    effective_from: string;
-    effective_to: string | null;
-    restriction_ref: string | null;
-  }>(
+  const now = new Date();
+  const rows = await db.all<RelRowDb>(
     `SELECT r.id, r.school_id, r.guardian_user_id, r.student_id, s.display_name,
             r.source, r.permissions_json, r.effective_from, r.effective_to, r.restriction_ref
      FROM guardian_student_relationship r
@@ -184,22 +210,19 @@ export async function listGuardianRelationships(
   );
 
   // Per-student rows only — never expand household siblings without an explicit link.
-  const relationships: RelationshipRow[] = rows
-    .filter((r) => isActiveInterval(r.effective_from, r.effective_to, nowIso))
-    .map((r) => ({
-      id: String(r.id),
-      schoolId: String(r.school_id),
-      guardianUserId: String(r.guardian_user_id),
-      studentId: String(r.student_id),
-      studentDisplayName: String(r.display_name),
-      source: String(r.source),
-      permissions: parseStringArray(r.permissions_json),
-      effectiveFrom: String(r.effective_from),
-      effectiveTo: r.effective_to == null ? null : String(r.effective_to),
-      restrictionRef: r.restriction_ref == null ? null : String(r.restriction_ref),
-      status: 'active' as const,
-    }));
-
+  const byStudent = new Map<string, RelRowDb[]>();
+  for (const r of rows) {
+    if (!isActiveInterval(r.effective_from, r.effective_to, now)) continue;
+    const k = String(r.student_id);
+    byStudent.set(k, [...(byStudent.get(k) ?? []), r]);
+  }
+  const relationships: RelationshipRow[] = [];
+  for (const [studentId, active] of byStudent) {
+    if ((await guardianEligibility(db, actor.schoolId, actor.actorId, studentId, now)) !== 'eligible') continue;
+    active.sort(latestFirst);
+    relationships.push(toGuardianRelationship(active[0], [...new Set(active.flatMap((r) => parseStringArray(r.permissions_json)))]));
+  }
+  relationships.sort((a, b) => a.studentDisplayName.localeCompare(b.studentDisplayName) || a.studentId.localeCompare(b.studentId));
   return { relationships };
 }
 
