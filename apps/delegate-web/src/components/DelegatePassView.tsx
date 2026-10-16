@@ -1,6 +1,7 @@
 'use client';
 
 import { useDelegatePass } from '../hooks/useDelegatePass';
+import { formatSchoolTime, resolveSchoolTimeZone } from '../lib/dateDisplay';
 import { isTerminalNoQr, outcomeCopy } from '../lib/outcomes';
 import { NoServiceWorker } from './NoServiceWorker';
 import { OutcomePanel } from './OutcomePanel';
@@ -119,7 +120,10 @@ export function DelegatePassView(props: { claimToken: string }) {
             {snapshot.presentation.mockMint
               ? ' (labeled SYNTHETIC mock mint)'
               : ' (live cloud mint)'}
-            {' · '}expires {new Date(snapshot.presentation.expiresAt).toLocaleTimeString()}
+            {' · '}expires {formatSchoolTime(
+              snapshot.presentation.expiresAt,
+              resolveSchoolTimeZone(snapshot.timezone).timeZone,
+            )}
           </p>
           {snapshot.accessApproved ? (
             <p className="child-label" data-testid="child-label">

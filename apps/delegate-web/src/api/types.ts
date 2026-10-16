@@ -44,6 +44,8 @@ export type DelegatePassSnapshot = {
   /** Human-readable gap notes for UI banner. */
   apiGaps: string[];
   generatedAt: string;
+  /** Optional school IANA timezone (not yet in OpenAPI DelegatePassSnapshot; used when present). */
+  timezone?: string | null;
 };
 
 export type DelegateApiConfig = {

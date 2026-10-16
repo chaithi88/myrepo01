@@ -10,6 +10,7 @@ import type {
 } from '../api/types';
 import { guardianCanCancelPlanChange } from '../lib/planChangeCancel';
 import { PickupPlanLoadGate } from '../lib/pickupPlanLoadGate';
+import { formatSchoolDateTime, formatSchoolDay, resolveSchoolTimeZone } from '../lib/dateDisplay';
 import { summarizePlanChangeHistory, sortPlanChangeHistory } from '../lib/planChangeHistory';
 import { Panel, StatusChip } from './StatusChip';
 
@@ -51,6 +52,7 @@ export function PickupPlanPanel(props: {
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [apiTimeZone, setApiTimeZone] = useState<string | undefined>(undefined);
 
   useEffect(() => {
     if (props.focusStudentId) setSelectedStudentId(props.focusStudentId);
@@ -77,6 +79,7 @@ export function PickupPlanPanel(props: {
     try {
       const res = await api.listPickupPlans({ schoolDate });
       setPlans(res.plans);
+      if (res.timezone) setApiTimeZone(res.timezone);
       const fallback =
         focusRef.current || res.plans[0]?.studentId || childrenRef.current[0]?.studentId || '';
       if (fallback) {
@@ -96,6 +99,7 @@ export function PickupPlanPanel(props: {
       try {
         const res = await api.listPlanChangeRequests(studentId, { schoolDate });
         setRequests(res.changeRequests);
+        if (res.timezone) setApiTimeZone(res.timezone);
       } catch (err) {
         setError(err instanceof GuardianApiError ? err.message : 'Failed to load change requests');
       }
@@ -162,6 +166,7 @@ export function PickupPlanPanel(props: {
     }
   }
 
+  const tz = resolveSchoolTimeZone(snapshot?.timezone, apiTimeZone);
   const history = sortPlanChangeHistory(requests);
   const historySummary = summarizePlanChangeHistory(history);
 
@@ -213,7 +218,7 @@ export function PickupPlanPanel(props: {
             <span>
               Current method: <strong>{selectedPlan.method}</strong>
             </span>
-            <span className="hint">{selectedPlan.planDate}</span>
+            <span className="hint">{formatSchoolDay(selectedPlan.planDate)}</span>
           </div>
           <StatusChip tone="ok" label="Current plan (authoritative)" />
         </div>
@@ -254,6 +259,11 @@ export function PickupPlanPanel(props: {
 
       <div className="card">
         <div className="card__title">Change request history</div>
+        {!tz.fromSchool && requests.length > 0 ? (
+          <p className="hint" data-testid="plan-tz-fallback">
+            School timezone unavailable — times shown in this device&apos;s timezone.
+          </p>
+        ) : null}
         {requests.length === 0 ? (
           <p className="hint">No change requests yet.</p>
         ) : (
@@ -278,8 +288,9 @@ export function PickupPlanPanel(props: {
                       <StatusChip tone={chip.tone} label={chip.label} />
                     </div>
                     <div className="hint">
-                      {r.planDate} · cutoff={r.cutoffClass} · requested {r.createdAt}
-                      {r.decidedAt ? ` · decided ${r.decidedAt}` : ''}
+                      {formatSchoolDay(r.planDate)} · cutoff={r.cutoffClass} · requested{' '}
+                      {formatSchoolDateTime(r.createdAt, tz.timeZone)}
+                      {r.decidedAt ? ` · decided ${formatSchoolDateTime(r.decidedAt, tz.timeZone)}` : ''}
                     </div>
                     {r.reason ? <div className="hint">Reason: {r.reason}</div> : null}
                     {r.cancelReason ? <div className="hint">Cancel note: {r.cancelReason}</div> : null}

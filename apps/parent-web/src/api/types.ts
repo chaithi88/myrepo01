@@ -353,7 +353,7 @@ export interface GuardianTodayApi {
   ): Promise<unknown>;
   listPickupPlans?(
     opts?: { schoolDate?: string; signal?: AbortSignal },
-  ): Promise<{ plans: PickupPlanDto[] }>;
+  ): Promise<{ plans: PickupPlanDto[]; timezone?: string }>;
   getPickupPlan?(
     studentId: string,
     opts?: { schoolDate?: string; signal?: AbortSignal },
@@ -361,7 +361,7 @@ export interface GuardianTodayApi {
   listPlanChangeRequests?(
     studentId: string,
     opts?: { schoolDate?: string; signal?: AbortSignal },
-  ): Promise<{ changeRequests: PickupPlanChangeRequestDto[] }>;
+  ): Promise<{ changeRequests: PickupPlanChangeRequestDto[]; timezone?: string }>;
   createPlanChangeRequest?(
     studentId: string,
     input: CreatePlanChangeInput,
