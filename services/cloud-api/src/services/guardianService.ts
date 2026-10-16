@@ -9,6 +9,7 @@ import type { DbClient } from '../db/types.js';
 import { ApiError } from '../util/errors.js';
 import { assertRequestTextMaxLength } from '../util/textLimits.js';
 import { sha256 } from '../util/hash.js';
+import { isValidSchoolDate } from '../util/schoolDate.js';
 
 /** Default invitation accept-token TTL (7 days). Override via INVITATION_TTL_MS. */
 const DEFAULT_INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -730,7 +731,7 @@ export async function getParentToday(
   }
 
   const date =
-    schoolDate && /^\d{4}-\d{2}-\d{2}$/.test(schoolDate)
+    schoolDate && isValidSchoolDate(schoolDate)
       ? schoolDate
       : new Intl.DateTimeFormat('en-CA', {
           timeZone: String(school.timezone),

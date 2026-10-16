@@ -13,6 +13,7 @@ import { ApiError } from '../util/errors.js';
 import { assertRequestTextMaxLength } from '../util/textLimits.js';
 import { sha256 } from '../util/hash.js';
 import { parseStringArray, toInstantMs } from './guardianService.js';
+import { assertSchoolDate } from '../util/schoolDate.js';
 
 type DelegationRow = {
   id: string;
@@ -209,6 +210,7 @@ export async function listDelegations(
   let sql = `SELECT * FROM delegation WHERE school_id = ? AND creator_user_id = ?`;
   const params: DbParam[] = [actor.schoolId, actor.actorId];
   if (query.schoolDate) {
+    assertSchoolDate(query.schoolDate); // P2-066
     sql += ` AND school_date = ?`;
     params.push(query.schoolDate);
   }
@@ -268,6 +270,8 @@ export async function createDelegation(
   }
   // Authz first — never leak validation details for unrelated students.
   await requireLinkedWithCreatePerm(db, actor, body.studentId);
+  // P2-066: strict calendar date before the DB (pg would 500 on 2026-02-30).
+  assertSchoolDate(body.schoolDate);
 
   const windowStart = new Date(body.windowStart);
   const windowEnd = new Date(body.windowEnd);

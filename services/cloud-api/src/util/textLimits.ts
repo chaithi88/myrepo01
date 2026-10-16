@@ -1,8 +1,8 @@
 /**
  * P2-059c: request reason / retain safeDisposition max length (OpenAPI maxLength: 500).
  * Count Unicode code points (not UTF-16 code units), so a single emoji counts as one.
- * Over the cap → 422 VALIDATION. Exactly 500 is accepted. Close-session acknowledgement
- * fields (reasonForRemainingOpen, nextFollowUp) are intentionally not capped here.
+ * Over the cap → 422 VALIDATION. Exactly 500 is accepted. P2-065: close-session acknowledgement
+ * fields (reasonForRemainingOpen, nextFollowUp) use the same cap (sessionService.parseAcknowledgements).
  */
 import { ApiError } from './errors.js';
 
