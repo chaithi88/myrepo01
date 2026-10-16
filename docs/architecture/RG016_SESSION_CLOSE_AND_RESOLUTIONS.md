@@ -509,3 +509,7 @@ cloud-api does not yet do any of the following:
 
 Chandra approved Option A of `RG016_GUARDIAN_ARRIVAL_PROPOSAL.md` (~9:30 PM CT 2026-10-15, local synthetic). The P2-059c open item "how a guardian arrival is recorded (c1)" is now contracted as `POST /visits/{visitId}/guardian-arrival` (`pickup_staff` / `enhanced_verifier` at the visit's school). It writes a guardian `visit_party` row that satisfies only the family-match (c1) input; Enhanced reserve/commit and handoff preconditions are otherwise unchanged, and arrival grants no authority. New codes: 409 `PICKUP_RESTRICTED`, 409 `VISIT_PARTY_CONFLICT`. Status: **accepted, implemented in contracts; not in product.** RG-016 and SEC-004 stay open.
 
+## P2-076b — Staff list of eligible guardians (additive read; contracts only)
+
+Teacher P2-078 had no staff API to list a student's guardians and used a synthetic seed-mirrored catalog. Contracted `GET /visits/{visitId}/students/{studentId}/guardians` (`listVisitStudentGuardians`; `pickup_staff` / `enhanced_verifier` at the visit's school): linked active guardians, names only; restricted guardians listed with opaque `restricted: true` and "See office", never `restrictionDetail`. No new error codes. ADR-012 and the guardian-arrival POST still govern arrival semantics. Q1–Q4 stay open. Not in product.
+

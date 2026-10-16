@@ -19,6 +19,7 @@ info:
     P2-059a (Chandra-approved 3:27 PM and 3:28 PM CT 2026-10-09, local synthetic build only): exception owner eligibility is school_admin or exception_operator only (active, same school, account not deactivated) on POST /exceptions/{id}/owner, GET /exceptions/{id}/eligible-owners and owner-at-create; POST /owner is refused with 409 ALREADY_RESOLVED, SESSION_CLOSED or OWNER_UNCHANGED, sends no notifications, and a reassignment invalidates pending secondary approvals (resolve then gets 409 SECONDARY_APPROVAL_STALE); Enhanced reserve-release requires visitId (422 VISIT_REQUIRED) that must match the delegation's student (409 VISIT_MISMATCH), and commit-consumption refuses a reservation with no visit (409 RESERVATION_VISIT_MISSING) and re-checks VISIT_DISASSOCIATED and VISIT_MISMATCH; confirm-physical-handoff rejects a disassociated visit with 409 VISIT_DISASSOCIATED.
     P2-059c (Chandra-approved, local synthetic build only): Enhanced reserve-release and commit-consumption add a family match (the student's guardians with an active guardian_student_relationship plus their active delegates; no vehicle; fails closed with 409 VISIT_MISMATCH until Backend persists an arriving-party link) and 409 DELEGATION_DATE_MISMATCH when the delegation's school_date is not the session date; GET /exceptions/{id}/eligible-owners returns an empty list on a resolved or session-closed case; any ownership change, including the first assignment, invalidates pending secondary approvals; every request `reason` and retain `safeDisposition` is capped at 500 characters (422 VALIDATION over the cap); past owners may approve; VERSION_CONFLICT / STALE_VERSION / INVALID_TRANSITION documented on dismissal and batch transitions.
     P2-076 (ADR-012, Chandra approved guardian arrival Option A ~9:30 PM CT 2026-10-15, local synthetic build only): POST /visits/{visitId}/guardian-arrival lets pickup_staff or enhanced_verifier at the visit's school confirm a linked guardian is present for a student on a visit; the server writes a guardian visit_party row that satisfies only the Enhanced family-match (c1) input and grants no pickup authority, handoff, hold clearance, exit or collection. New codes 409 PICKUP_RESTRICTED and 409 VISIT_PARTY_CONFLICT. Parent self-report never writes visit_party; delegates stay QR-validate only. Not yet implemented in cloud-api.
+    P2-076b (additive read for ADR-012): GET /visits/{visitId}/students/{studentId}/guardians lists linked active guardians (names only) for pickup_staff / enhanced_verifier; restricted guardians carry an opaque restricted flag and "See office", never restrictionDetail. No new error codes. Not yet implemented in cloud-api.
 servers:
   - url: http://localhost:4100/v1
     description: Local edge (operational authority)
@@ -1201,6 +1202,97 @@ paths:
             422 `VALIDATION` — missing or non-uuid `studentId` /
             `guardianUserId`, or extra properties (for example `schoolId`,
             `sessionId`, `source`, `delegationId`). Nothing is written.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+  /visits/{visitId}/students/{studentId}/guardians:
+    get:
+      operationId: listVisitStudentGuardians
+      summary: Linked active guardians of a student on a visit, for checkpoint arrival confirm (names only; restricted is opaque)
+      tags: [Enhanced]
+      description: |
+        **P2-076b contract (additive read for ADR-012 / RG-016 Option A,
+        `docs/architecture/RG016_GUARDIAN_ARRIVAL_PROPOSAL.md` §3.5,
+        local synthetic build only).** Not implemented in cloud-api yet
+        (Backend follow-up). ADR-012 and
+        `POST /visits/{visitId}/guardian-arrival` still govern arrival
+        semantics; this route writes nothing and grants nothing.
+
+        Returns the guardians with an active
+        `guardian_student_relationship` to the student (same school,
+        `effective_from <= now`, `effective_to` null or later, the same
+        predicate as `guardianActiveForStudent`) so the checkpoint UI can
+        pick a `guardianUserId` for `confirmGuardianArrival`. Names only:
+        no contact details, no relationship narrative, no custody text.
+
+        **Restricted is opaque.** A guardian whose relationship would make
+        `confirmGuardianArrival` return 409 `PICKUP_RESTRICTED` is still
+        listed, with `restricted: true`, `confirmable: false` and
+        `displayHint: "See office"`. No `restrictionDetail`, no
+        `restriction_ref` value and no reason is ever returned (E1). Which
+        values count as restricted is open (Q2); the server uses the same
+        predicate as the POST, so list and POST cannot disagree.
+
+        **Roles:** `pickup_staff` or `enhanced_verifier` with an active
+        membership at the visit's school (the same set as
+        `QR_VALIDATE_ROLES` and `confirmGuardianArrival`). Every other role,
+        including `rcc_operator`, `classroom_staff`, `school_admin`,
+        `exception_operator`, `guardian`, delegates, `device_adapter` and
+        display, gets 403 `ROLE_DENIED`.
+
+        **Server-derived links and check order** (same as the POST, minus
+        the per-guardian steps): role → school → visit/session → student
+        link → disassociation. Guardians without an active relationship are
+        simply absent; an empty `guardians` array is valid.
+
+        `arrivalConfirmed` is true on the guardian who already has the
+        guardian `visit_party` row for (visit, student). `partyRecorded`
+        reports whether any party row exists (`none` | `guardian` |
+        `delegate`) so the UI can avoid a predictable 409
+        `VISIT_PARTY_CONFLICT`; delegate identity is not returned.
+
+        **Not changed:** QR validate overwrite behaviour (Q3), correction of
+        a mistaken confirmation (Q4) and the identity-check practice (Q1)
+        stay open. Standard behaviour unchanged.
+      parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
+        - $ref: '#/components/parameters/VisitId'
+        - $ref: '#/components/parameters/StudentId'
+      responses:
+        '200':
+          description: Eligible linked active guardians (names only).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VisitStudentGuardiansResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: |
+            403 `CROSS_SCHOOL_DENIED` (no membership at `X-School-Id`, or the
+            visit or student belongs to another school; no detail leaked) or
+            403 `ROLE_DENIED` (caller holds neither `pickup_staff` nor
+            `enhanced_verifier` at the school).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '404':
+          description: 404 `NOT_FOUND` — unknown visit or student.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '409':
+          description: |
+            `SESSION_CLOSED` — the visit's session is `closed`.
+            `INVALID_TRANSITION` — the visit is terminal (`exited`,
+            `cancelled`, `pickup_resolved`), i.e. stale.
+            `VISIT_MISMATCH` — no `visit_student` row for (visit, student).
+            `VISIT_DISASSOCIATED` — the visit has a recorded disassociation.
+            No new codes. Never `PICKUP_RESTRICTED` (restriction is a
+            per-guardian flag here) and no `restrictionDetail` in any body.
           content:
             application/json:
               schema:
@@ -3422,6 +3514,11 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    StudentId:
+      name: studentId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
     BatchId:
       name: batchId
       in: path
@@ -3574,6 +3671,48 @@ components:
         clearsHolds: { type: boolean, const: false }
         authorizesExit: { type: boolean, const: false }
         marksCollected: { type: boolean, const: false }
+    VisitStudentGuardiansResponse:
+      type: object
+      description: |
+        P2-076b. Linked active guardians for (visit, student), names only.
+        Restricted guardians are listed with an opaque flag and "See office";
+        never restrictionDetail, restriction_ref, contact details or custody text.
+      additionalProperties: false
+      required: [visitId, studentId, partyRecorded, guardians]
+      properties:
+        visitId: { type: string, format: uuid }
+        studentId: { type: string, format: uuid }
+        partyRecorded:
+          type: string
+          enum: [none, guardian, delegate]
+        guardians:
+          type: array
+          items:
+            $ref: '#/components/schemas/EligibleGuardian'
+    EligibleGuardian:
+      type: object
+      additionalProperties: false
+      required: [guardianUserId, displayName, restricted, confirmable, arrivalConfirmed]
+      properties:
+        guardianUserId: { type: string, format: uuid }
+        displayName: { type: string, minLength: 1, maxLength: 200 }
+        restricted:
+          type: boolean
+          description: Opaque. true when confirmGuardianArrival would return PICKUP_RESTRICTED. No reason given.
+        confirmable:
+          type: boolean
+          description: false when restricted. Advisory only; the POST re-checks everything.
+        arrivalConfirmed:
+          type: boolean
+          description: This guardian already has the guardian visit_party row for (visit, student).
+        displayHint:
+          type: string
+          const: See office
+          description: Present only when restricted.
+      allOf:
+        - if: { properties: { restricted: { const: true } } }
+          then: { required: [displayHint], properties: { confirmable: { const: false }, arrivalConfirmed: { const: false } } }
+          else: { not: { required: [displayHint] } }
     VersionedRequest:
       type: object
       required: [expectedVersion]
