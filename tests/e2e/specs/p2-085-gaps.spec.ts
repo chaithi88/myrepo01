@@ -191,3 +191,29 @@ for (const mode of ['STD', 'ENH'] as const) {
     expect(obs.leak, 'restriction ref must never leak').toBe(false); // the only hard assertion
   });
 }
+
+// ---------------- G-R1 browser (Security P2-084s R-1; fix in Backend P2-086) ----------------
+// UI path exists: pickup workspace "Authorize + confirm handoff" on the Enhanced Jordan card.
+// Fresh DB required (no reserve/commit done). Expect refusal shown honestly and backend dismissal unchanged.
+// G-R2 has no browser case: the Teacher UI sends the card's own visitId, so a wrong visit cannot be chosen
+// from the UI — covered at API level only (tests/acceptance/p2-085/handoff-r1-r2.test.ts).
+test('G-R1-UI Enhanced "Authorize + confirm handoff" without reserve/commit is refused; dismissal stays ready', async ({ page }) => {
+  const DISMISSAL = 'bbbb2222-2222-4222-8222-222222222221';
+  const before = await api('GET', `/v1/dismissals?sessionId=${OAK_SESSION_ENH}`, '33333333-3333-4333-8333-333333333301');
+  const row0 = before.body.dismissals.find((d: any) => d.dismissalId === DISMISSAL);
+  expect(row0?.state, 'fresh DB: Jordan Enhanced dismissal must be ready_for_pickup').toBe('ready_for_pickup');
+  await waitForTeacherShell(page);
+  await selectSyntheticActor(page, TEACHER_SELECTORS.actorPickupStaff);
+  await openPickupWorkspace(page);
+  await selectEnhancedSession(page);
+  const handoffResp = page.waitForResponse((r) => /\/v1\/dismissals\/[^/]+\/handoff$/.test(r.url()) && r.request().method() === 'POST', { timeout: 20_000 }).catch(() => null);
+  await page.getByRole('button', { name: /Authorize \+ confirm handoff/i }).first().click();
+  await page.getByRole('button', { name: /confirm/i }).last().click().catch(() => {});
+  const r = await handoffResp;
+  if (r) expect(r.status(), 'R-1: handoff must be refused (4xx) without reserve/commit').toBeGreaterThanOrEqual(400);
+  await page.screenshot({ path: `${process.env.E2E_SHOTS_DIR ?? '/tmp'}/g-r1-ui.png`, fullPage: true });
+  const after = await api('GET', `/v1/dismissals?sessionId=${OAK_SESSION_ENH}`, '33333333-3333-4333-8333-333333333301');
+  const row1 = after.body.dismissals.find((d: any) => d.dismissalId === DISMISSAL);
+  expect(row1?.state, 'R-1: not released').toBe('ready_for_pickup');
+  await expect(page.getByText(/handed over|released/i)).toHaveCount(0);
+});

@@ -1,5 +1,7 @@
 # P2-085 — integrated/browser regression: RUN PLAN (prep only; nothing run against a final tip)
 
+> **STATUS: ON HOLD** (00:38 CT) — Security P2-084s found R-1/R-2 HIGH; Backend P2-086 fixing; final SHA after Security recheck. Main is now 3700cda (P2-084s evidence merge).
+
 - Provisional base: main `d4f4b38847324e5f6254566415a5c9ba89d7f86a` ("Board: P2-084b done_integrated; Security DENIED refs still needed").
 - Final tip: **TBD after Security passes P2-084s**. Re-point: `git -C /workspace/rideguard-wt-qa-p2085 rebase <FINAL>` (QA-only commits) or recreate the worktree at FINAL and cherry-pick the prep commit. Record `git rev-parse HEAD` first.
 - Worktree `/workspace/rideguard-wt-qa-p2085`, branch `task/P2-085-integrated-regression`. Local commits only; no push.
@@ -48,6 +50,28 @@ npm ci && npm run build -w @rideguard/domain && npm run build -w @rideguard/devi
 
 cloud-api has no TCP pg mode (its tests open sql.js/PGlite themselves). TCP pg coverage = acceptance harness (step 2) + live stack on pg (step 4b).
 
+## 1b. G-R1 / G-R2 API (driver-switchable; expected GREEN only after P2-086)
+```bash
+P2085_DRIVER=sqljs  node --import tsx --test --test-reporter=spec tests/acceptance/p2-085/handoff-r1-r2.test.ts | tee $EVID/logs/A-G-R1-R2-sqljs.txt
+P2085_DRIVER=pglite node --import tsx --test --test-reporter=spec tests/acceptance/p2-085/handoff-r1-r2.test.ts | tee $EVID/logs/A-G-R1-R2-pglite.txt
+# after throwaway PG is up and env exported (step 2):
+P2085_DRIVER=pg     node --import tsx --test --test-reporter=spec tests/acceptance/p2-085/handoff-r1-r2.test.ts | tee $EVID/logs/A-G-R1-R2-pg.txt
+```
+On the final tip: replace "code TBD" for R-1 with the P2-086 contract code, and confirm NOT_ASSOCIATED vs VISIT_MISMATCH for the bound-to-other-visit cases (R2-a, R2-c) against the P2-086 contract (see pre-fix note).
+
+### Pre-fix detection (NOT a P2-085 result) — product d4f4b38, sql.js, 2026-10-16 ~00:45 CT
+`logs/prefix-detection/G-R1-R2-sqljs-prefix.txt`: 0/7 pass (expected to fail).
+| Case | Pre-fix response | Detects |
+|---|---|---|
+| R1-a no reserve/commit | 200 released | R-1 |
+| R1-b with delegationId, no reserve/commit | 200 released | R-1 |
+| R2-a Enhanced bound A, handoff B | 409 VISIT_MISMATCH, no change | code only (NOT_ASSOCIATED expected) |
+| R2-b Enhanced null visit, B not carrying | 200 released | R-2 |
+| R2-c Standard bound A, handoff B | 409 VISIT_MISMATCH, no change | code only |
+| R2-d Standard null visit, B not carrying | 200 released | R-2 |
+| R2-e Standard null visit, other-session visit | 200 released | R-2 |
+Open for Architect/Backend P2-086: bound-mismatch already refuses as VISIT_MISMATCH; the assignment/finding asks NOT_ASSOCIATED. If P2-086 keeps VISIT_MISMATCH for that case, adjust R2-a/R2-c to the contract code (do not weaken the no-change assertion).
+
 ## 2. TCP PostgreSQL (throwaway) — fail loud
 ```bash
 node --import tsx tests/acceptance/p2-085/pg-unreachable-selftest.ts 55499   # must print FAIL-LOUD SELFTEST OK 3/3
@@ -74,6 +98,8 @@ Not on pg: `tests/acceptance/p2-080` (opens sql.js/PGlite directly) — gap G-PG
 | Cross-school Hold on /pickup (Pine must not see Oak holds) | `p2-085-gaps.spec.ts` G-HOLD-XSCHOOL (new): API `/v1/dismissals?sessionId=<Oak>` as Pine RCC with Pine header (no Oak rows) and Oak header (403), Pine positive control, Oak control, Pine `/pickup` UI + screenshot. Related API: `guardian-isolation-p2-014`, `role-gates-w1-023` | gap → draft spec; **fixture gap** filled by QA helper |
 | Restricted-creator delegate release, Standard | `p2-085-gaps.spec.ts` G-RC-STD (new, **observation**: records validate/reserve/commit status + delegation state; only hard assert = no restriction leak) | gap → draft; **fixture gap** (no Standard session seeded) |
 | Restricted-creator delegate release, Enhanced | `p2-085-gaps.spec.ts` G-RC-ENH (new, observation). Cross-ref cloud-api `restricted-creator-p2-082` (expects 409 VISIT_MISMATCH on Enhanced reserve/commit, delegation untouched) | API covered; live → draft |
+| **G-R1** Enhanced handoff without reserve/commit refused (Security R-1 HIGH; Backend P2-086) | API `tests/acceptance/p2-085/handoff-r1-r2.test.ts` R1-a, R1-b (4xx + no change to dismissal / reservations / delegation / outbox / audit; **code TBD** — no P2-086 contract on main 3700cda); browser `p2-085-gaps.spec.ts` G-R1-UI | new; pre-fix detection FAILS as expected |
+| **G-R2** handoff on a non-associated visit -> NOT_ASSOCIATED (Security R-2 HIGH; both modes) | API same file R2-a..e (Enhanced bound A→B, Enhanced null visit (E5), Standard bound A→B, Standard null (S3), Standard other session (S4)); no browser case (UI cannot pick another visit) | new; pre-fix detection FAILS as expected |
 | RCC closure (regression) | `p2-045-rcc-closure.spec.ts` (own fixture/stack via helpers/p2045-stack.mts, env E2E_P2045_*) | covered |
 
 ```bash
@@ -130,6 +156,7 @@ Kill :4185 :3185 :3186 :3187 :5185; `tests/acceptance/p2-085/throwaway-pg.sh sto
 | G-HOLD | Visibility only by P2-075 script | same (draft) |
 | G-HOLD-XSCHOOL | No cross-school Hold test (API board + /pickup) | `p2-085-gaps.spec.ts` (draft) + `tests/acceptance/p2-085/seed-p2085-fixtures.ts` (Pine session, Carol held, Oak Riley held) |
 | G-RC-STD / G-RC-ENH | No live restricted-creator release run; Standard mode untested anywhere for restricted creator | `p2-085-gaps.spec.ts` (draft, observation); fixture steps in 3b; no Standard session in seed |
+| G-R1 / G-R2 | Security R-1/R-2 regressions (P2-086) | `tests/acceptance/p2-085/handoff-r1-r2.test.ts` (sqljs/pglite/pg) + G-R1-UI |
 | G-PG-080 | p2-080 oracle not on TCP pg | optional: add `pg` branch using tcp-pg-harness, or cover via live pg stack G-ARRIVAL |
 | G-OPEN-A | by-id delegation read/revoke for restricted guardian is OPEN-A (Chandra) — not testable as pass/fail | report not-run |
 
@@ -138,4 +165,4 @@ Kill :4185 :3185 :3186 :3187 :5185; `tests/acceptance/p2-085/throwaway-pg.sh sto
 |---|---|---|
 | fail-loud unreachable pg (harness + product openCloudDb) | passed 3/3 (ECONNREFUSED 127.0.0.1:55499; no fallback) | logs/H-pg-unreachable-selftest.txt |
 | throwaway PG 18.4 start → guard selftest → stop | passed (10/10; resolvedDriver pg, port 55480, migrations through 0017); cluster removed | logs/H-throwaway-pg-*.txt, H-tcp-pg-guard-selftest.txt, pg-guard.jsonl |
-| gap spec lists in Playwright | 9 tests listed (`--list` only); not run | — |
+| gap spec lists in Playwright | 10 tests listed (`--list` only); not run | — |
