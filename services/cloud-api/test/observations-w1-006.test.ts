@@ -396,8 +396,8 @@ describe('W1-006 observation ingest + Enhanced verification (SIMULATED)', () => 
     });
     // P2-086 (R-1): verification alone no longer enables an Enhanced handoff — a committed
     // reservation for this visit + student is required (spec 05:17 / 18:23). Fail closed, nothing written.
-    assert.equal(handoff.statusCode, 409, handoff.body);
-    assert.equal(handoff.json().code, 'RESERVATION_VISIT_MISSING');
+    assert.equal(handoff.statusCode, 403, handoff.body);
+    assert.equal(handoff.json().code, 'AUTHORIZATION_INVALID');
   });
 
   it('sessionId required when neither body nor X-Session-Id present', async () => {

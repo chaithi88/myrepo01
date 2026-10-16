@@ -272,7 +272,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
     describe('1. VISIT_DISASSOCIATED at handoff / reserve-release / commit-consumption', { concurrency: 1 }, () => {
       it('handoff of a disassociated visit → 409 VISIT_DISASSOCIATED; dismissal, visit, audit, outbox, idempotency, signals unchanged', async () => {
         const sid = await newSession();
-        const v = await insertVisit(sid, 'needs_resolution');
+        const v = await insertVisit(sid, 'needs_resolution', true, IDS.studentAlice) /* P2-086 R-2: carry the student so the disassociation guard is what refuses */;
         await disassociate(v);
         const dis = await insertDismissal(sid, IDS.studentAlice, 'ready_for_pickup');
         const g0 = await globalSnapshot();

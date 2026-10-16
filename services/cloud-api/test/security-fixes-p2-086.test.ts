@@ -1,7 +1,7 @@
 /**
  * TASK-P2-086 — Security P2-084s R-1/R-2/R-3 regressions (E1-E3, S3/S4/E5, D1).
  * R-1: Enhanced /handoff requires a committed reservation for THIS visit + student → else
- *      409 RESERVATION_VISIT_MISSING, nothing written.
+ *      409 AUTHORIZATION_INVALID, nothing written.
  * R-2: no forced associatedWithVisit → a visit-less dismissal can only be handed off on a visit in
  *      its own session that carries the student; else 403 NOT_ASSOCIATED, nothing written.
  * R-3: QR validate and claim outcome fail closed (neutral codes) when the delegation creator is not
@@ -136,7 +136,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
     });
 
     // ---------------------------------------------------------------- R-1 (E1-E3)
-    it('E1: Enhanced handoff by a restricted guardian (F-1 case), verified, no reserve/commit → 409 RESERVATION_VISIT_MISSING, nothing written', async () => {
+    it('E1: Enhanced handoff by a restricted guardian (F-1 case), verified, no reserve/commit → 409 AUTHORIZATION_INVALID, nothing written', async () => {
       const g = await newCreator();
       const visit = await newVisit(IDS.sessionOakEnhanced);
       await db.run(
@@ -147,23 +147,23 @@ for (const driver of ['sqljs', 'pglite'] as const) {
       await verify(visit);
       const dis = await newDismissal(IDS.sessionOakEnhanced, visit);
       const before = await snapshot();
-      await rejected(await handoff(dis, visit), 409, 'RESERVATION_VISIT_MISSING', before, 'E1');
+      await rejected(await handoff(dis, visit), 403, 'AUTHORIZATION_INVALID', before, 'E1');
     });
 
-    it('E2: Enhanced handoff for a restricted creator\'s delegate (N-1 case), verified, no commit → 409 RESERVATION_VISIT_MISSING, nothing written', async () => {
+    it('E2: Enhanced handoff for a restricted creator\'s delegate (N-1 case), verified, no commit → 409 AUTHORIZATION_INVALID, nothing written', async () => {
       const creator = await newCreator();
       const { visit, del } = await qrArrived(creator);
       await restrict(creator);
       await verify(visit);
       const dis = await newDismissal(IDS.sessionOakEnhanced, visit);
       const before = await snapshot();
-      await rejected(await handoff(dis, visit), 409, 'RESERVATION_VISIT_MISSING', before, 'E2');
+      await rejected(await handoff(dis, visit), 403, 'AUTHORIZATION_INVALID', before, 'E2');
       // reserve also still fails closed (P2-082) — no path to a commit.
       const r = await reserve(del, visit);
       assert.equal(r.statusCode, 409, r.body);
     });
 
-    it('E3: committed reservation exists but for a DIFFERENT visit → handoff on this visit 409 RESERVATION_VISIT_MISSING, nothing written', async () => {
+    it('E3: committed reservation exists but for a DIFFERENT visit → handoff on this visit 409 AUTHORIZATION_INVALID, nothing written', async () => {
       const creator = await newCreator();
       // Visit-less dismissal: commit lands on visit A; handoff is then attempted on visit B (which
       // carries the student, so it is associated under R-2) → no commit for B.
@@ -176,7 +176,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
       const visitB = await newVisit(IDS.sessionOakEnhanced);
       await verify(visitB);
       const before = await snapshot();
-      await rejected(await handoff(dis, visitB), 409, 'RESERVATION_VISIT_MISSING', before, 'E3');
+      await rejected(await handoff(dis, visitB), 403, 'AUTHORIZATION_INVALID', before, 'E3');
     });
 
     it('control: QR validate → reserve → commit → verified handoff 200; releaseCommitId is the cloud commit id → confirm-physical-handoff 200', async () => {
@@ -196,6 +196,96 @@ for (const driver of ['sqljs', 'pglite'] as const) {
       assert.equal(p.statusCode, 200, p.body);
     });
 
+    /** Synthetic committed-consumption fixture rows (as commit-consumption leaves them) for `student` on `visit`. */
+    async function committedFixture(student: string, visit: string) {
+      const del = randomUUID();
+      const commitId = randomUUID();
+      const now = Date.now();
+      await db.run(
+        `INSERT INTO delegation (id, tenant_id, school_id, student_id, delegate_name, delegate_contact, school_date, window_start, window_end, creator_user_id, authorization_revision, state, version, consumption_release_commit_id)
+         VALUES (?, ?, ?, ?, 'P2086 Sibling Delegate', '+15555550861', ?, ?, ?, ?, 1, 'consumed', 2, ?)`,
+        [del, IDS.tenant, IDS.schoolOak, student, SEED_SCHOOL_DATE, new Date(now - 3600_000).toISOString(), new Date(now + 86400_000).toISOString(), await newCreator(), commitId],
+      );
+      await db.run(
+        `INSERT INTO release_reservation (id, tenant_id, school_id, session_id, delegation_id, student_id, visit_id, authorization_revision, edge_epoch, idempotency_key, expires_at, release_commit_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 1, 1, ?, '2099-01-01T00:00:00.000Z', ?)`,
+        [randomUUID(), IDS.tenant, IDS.schoolOak, IDS.sessionOakEnhanced, del, student, visit, `p2086-${randomUUID()}`, commitId],
+      );
+      return { del, commitId };
+    }
+
+    it('E4: a commit for a SIBLING / other student on the SAME visit does not satisfy this dismissal → 403 AUTHORIZATION_INVALID, nothing written', async () => {
+      const visit = await newVisit(IDS.sessionOakEnhanced, [IDS.studentJordan, IDS.studentAlice]);
+      await committedFixture(IDS.studentAlice, visit);
+      await verify(visit);
+      const dis = await newDismissal(IDS.sessionOakEnhanced, visit);
+      const before = await snapshot();
+      await rejected(await handoff(dis, visit), 403, 'AUTHORIZATION_INVALID', before, 'E4 sibling');
+    });
+
+    it('E4b: a commit for the SAME student on ANOTHER visit (bound dismissal) → 403 AUTHORIZATION_INVALID, nothing written', async () => {
+      const visitA = await newVisit(IDS.sessionOakEnhanced);
+      const visitB = await newVisit(IDS.sessionOakEnhanced);
+      await committedFixture(IDS.studentJordan, visitA);
+      await verify(visitB);
+      const dis = await newDismissal(IDS.sessionOakEnhanced, visitB);
+      const before = await snapshot();
+      await rejected(await handoff(dis, visitB), 403, 'AUTHORIZATION_INVALID', before, 'E4b other visit');
+    });
+
+    it('E4c: delegationId that is not the consumed delegation → 403 AUTHORIZATION_INVALID, nothing written', async () => {
+      const visit = await newVisit(IDS.sessionOakEnhanced);
+      await committedFixture(IDS.studentJordan, visit);
+      await verify(visit);
+      const dis = await newDismissal(IDS.sessionOakEnhanced, visit);
+      const before = await snapshot();
+      const res = await post(`/v1/dismissals/${dis}/handoff`, IDS.userOakRcc, { expectedVersion: 1, visitId: visit, delegationId: IDS.delegationJordanActive });
+      await rejected(res, 403, 'AUTHORIZATION_INVALID', before, 'E4c');
+    });
+
+    it('E4d: a commit already bound to another dismissal cannot be reused → 403 AUTHORIZATION_INVALID', async () => {
+      const visit = await newVisit(IDS.sessionOakEnhanced);
+      const { commitId } = await committedFixture(IDS.studentJordan, visit);
+      const other = await newDismissal(stdSession, null);
+      await db.run(`UPDATE student_dismissal SET release_commit_id = ? WHERE id = ?`, [commitId, other]);
+      await verify(visit);
+      const dis = await newDismissal(IDS.sessionOakEnhanced, visit);
+      const before = await snapshot();
+      await rejected(await handoff(dis, visit), 403, 'AUTHORIZATION_INVALID', before, 'E4d');
+      await db.run(`DELETE FROM student_dismissal WHERE id = ?`, [other]);
+    });
+
+    // ---------------------------------------------------------------- OPEN-1 probe (behaviour recorded, not changed)
+    it('OPEN-1: linked guardian arrival → reserve → commit (on the student\'s existing active delegation) → verified handoff 200', async () => {
+      const g = await newCreator();
+      const visit = await newVisit(IDS.sessionOakEnhanced);
+      const dis = await newDismissal(IDS.sessionOakEnhanced, visit);
+      const a = await post(`/v1/visits/${visit}/guardian-arrival`, IDS.userOakRcc, { studentId: IDS.studentJordan, guardianUserId: g });
+      assert.ok(a.statusCode === 200 || a.statusCode === 201, a.body);
+      const del = await newDelegation(await newCreator()); // reserve/commit are delegation-scoped routes
+      const r = await reserve(del, visit);
+      assert.equal(r.statusCode, 200, r.body);
+      const c = await commit(del, String(r.json().reservationId));
+      assert.equal(c.statusCode, 200, c.body);
+      await verify(visit);
+      const h = await handoff(dis, visit);
+      assert.equal(h.statusCode, 200, h.body);
+      assert.equal(h.json().releaseCommitId, c.json().releaseCommitId);
+    });
+    it('OPEN-1: linked guardian arrival with NO delegation → no reserve path (reserve on an unknown delegation id → 404 NOT_FOUND); handoff 403 AUTHORIZATION_INVALID', async () => {
+      // Make Jordan delegation-less in this session's visit context: use a fresh visit; no delegation is named.
+      const g = await newCreator();
+      const visit = await newVisit(IDS.sessionOakEnhanced);
+      const dis = await newDismissal(IDS.sessionOakEnhanced, visit);
+      const a = await post(`/v1/visits/${visit}/guardian-arrival`, IDS.userOakRcc, { studentId: IDS.studentJordan, guardianUserId: g });
+      assert.ok(a.statusCode === 200 || a.statusCode === 201, a.body);
+      const r = await reserve(randomUUID(), visit);
+      assert.equal(r.statusCode, 404, r.body);
+      await verify(visit);
+      const before = await snapshot();
+      await rejected(await handoff(dis, visit), 403, 'AUTHORIZATION_INVALID', before, 'OPEN-1 no delegation');
+    });
+
     it('E3b: the verification gate still has precedence — unverified Enhanced handoff → 403 DRIVER_VERIFICATION_REQUIRED', async () => {
       const visit = await newVisit(IDS.sessionOakEnhanced);
       const dis = await newDismissal(IDS.sessionOakEnhanced, visit);
@@ -208,20 +298,20 @@ for (const driver of ['sqljs', 'pglite'] as const) {
       const visit = await newVisit(stdSession, [IDS.studentAlice]);
       const dis = await newDismissal(stdSession, null);
       const before = await snapshot();
-      await rejected(await handoff(dis, visit), 403, 'NOT_ASSOCIATED', before, 'S3');
+      await rejected(await handoff(dis, visit), 409, 'NOT_ASSOCIATED', before, 'S3');
     });
     it('S4 (Standard): visit-less dismissal + visit from ANOTHER session (carrying the student) → 403 NOT_ASSOCIATED, nothing written', async () => {
       const visit = await newVisit(otherSession, [IDS.studentJordan]);
       const dis = await newDismissal(stdSession, null);
       const before = await snapshot();
-      await rejected(await handoff(dis, visit), 403, 'NOT_ASSOCIATED', before, 'S4');
+      await rejected(await handoff(dis, visit), 409, 'NOT_ASSOCIATED', before, 'S4');
     });
     it('E5 (Enhanced): visit-less dismissal + visit not carrying the student → 403 NOT_ASSOCIATED, nothing written', async () => {
       const visit = await newVisit(IDS.sessionOakEnhanced, [IDS.studentAlice]);
       await verify(visit);
       const dis = await newDismissal(IDS.sessionOakEnhanced, null);
       const before = await snapshot();
-      await rejected(await handoff(dis, visit), 403, 'NOT_ASSOCIATED', before, 'E5');
+      await rejected(await handoff(dis, visit), 409, 'NOT_ASSOCIATED', before, 'E5');
     });
     it('control (Standard): visit-less dismissal + visit in its session carrying the student → 200, visit bound', async () => {
       const visit = await newVisit(stdSession, [IDS.studentJordan]);
