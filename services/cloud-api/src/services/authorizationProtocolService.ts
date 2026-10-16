@@ -14,7 +14,7 @@ import type { ActorContext } from '../auth/actor.js';
 import type { DbClient } from '../db/types.js';
 import { ApiError } from '../util/errors.js';
 import { sha256 } from '../util/hash.js';
-import { guardianEligibility, isActiveInterval } from './guardianService.js';
+import { guardianEligibility } from './guardianService.js';
 import { lazyExpireDelegation } from './delegationService.js';
 import { assertVisitNotDisassociated } from './visitService.js';
 
@@ -138,25 +138,9 @@ export async function assertVisitStudentLink(
   }
 }
 
-async function guardianActiveForStudent(
-  db: DbClient,
-  schoolId: string,
-  guardianUserId: string,
-  studentId: string,
-  now: Date,
-): Promise<boolean> {
-  const rel = await db.get<{ effective_from: unknown; effective_to: unknown }>(
-    `SELECT effective_from, effective_to FROM guardian_student_relationship
-     WHERE school_id = ? AND guardian_user_id = ? AND student_id = ?`,
-    [schoolId, guardianUserId, studentId],
-  );
-  if (!rel) return false;
-  return isActiveInterval(rel.effective_from, rel.effective_to, now);
-}
-
 /**
  * P2-059c (c): fail-closed family match via visit_party (no vehicle / family_id).
- * (c1) guardian_user_id that guardianEligibility() rates 'eligible' (active, not restricted — P2-081), or (c2) active delegation whose creator passes (c1).
+ * (c1) guardian_user_id that guardianEligibility() rates 'eligible' (active, not restricted — P2-081), or (c2) active delegation whose creator passes the same guardianEligibility (P2-082).
  */
 async function assertVisitFamilyMatch(
   db: DbClient,
@@ -197,7 +181,10 @@ async function assertVisitFamilyMatch(
       if (!d) continue;
       if (String(d.school_id) !== schoolId || String(d.student_id) !== studentId) continue;
       if (String(d.state) !== 'active') continue;
-      if (await guardianActiveForStudent(db, schoolId, String(d.creator_user_id), studentId, now)) {
+      // P2-082 (N-1/N-2): creator must pass the SAME shared helper as c1 — restricted, unlinked or expired
+      // creator → not a match (fail closed → VISIT_MISMATCH). Deterministic over all active rows.
+      // The delegation row itself is not changed.
+      if ((await guardianEligibility(db, schoolId, String(d.creator_user_id), studentId, now)) === 'eligible') {
         return;
       }
     }
