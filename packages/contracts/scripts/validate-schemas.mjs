@@ -1587,5 +1587,55 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
   });
 }
 
+// P2-086a: authorizeHandoff codes for Backend P2-086 (Security R-1/R-2). Contract only.
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const dir = join(root, 'fixtures', 'responses');
+  const v = (n) => ajv.getSchema(`rideguard-openapi#/components/schemas/${n}`);
+  const run = (name, fn) => { try { const r = fn(); console.log(`PASS P2-086a ${name}${r ? `: ${r}` : ''}`); passed += 1; } catch (err) { console.error(`FAIL P2-086a ${name}: ${err.message}`); failed += 1; } };
+  const op = doc.paths['/dismissals/{dismissalId}/handoff'].post;
+  const flat = (x) => (x ?? '').replace(/\s+/g, ' ');
+  const d = flat(op.description);
+  run('R-2: 409 NOT_ASSOCIATED defined (session, visit_student, bound visit); distinct from VISIT_DISASSOCIATED', () => {
+    const r = op.responses['409']; const t = flat(r.description);
+    if (!t.includes('`NOT_ASSOCIATED`') || !t.includes('`VISIT_DISASSOCIATED`')) throw new Error('409 codes');
+    for (const k of ['another session', '`visit_student`', 'bound to a different visit']) if (!t.includes(k)) throw new Error(`409 must cover ${k}`);
+    if (r.content['application/json'].examples.notAssociated.value.code !== 'NOT_ASSOCIATED') throw new Error('example');
+    if (/VISIT_MISMATCH/.test(t)) throw new Error('authorizeHandoff must not use VISIT_MISMATCH');
+    if (op.responses['403']?.description?.includes('NOT_ASSOCIATED')) throw new Error('NOT_ASSOCIATED is 409, not 403');
+  });
+  run('R-1: Enhanced needs committed consumption -> 403 AUTHORIZATION_INVALID', () => {
+    for (const k of ['`ENHANCED_SECURITY`', 'non-null `release_commit_id`', '`commitDelegationConsumption`', 'unconsumed delegation', 'Nothing is written']) if (!d.includes(k)) throw new Error(`description ${k}`);
+    const r = op.responses['403'];
+    if (!flat(r.description).includes('`AUTHORIZATION_INVALID`')) throw new Error('403');
+    if (r.content['application/json'].examples.noCommittedConsumption.value.code !== 'AUTHORIZATION_INVALID') throw new Error('example');
+    if (!op.responses['404']) throw new Error('404 NOT_FOUND');
+  });
+  run('check order and C1 left open', () => {
+    const o = d.slice(d.indexOf('Check order:')); const i = (k) => o.indexOf(k);
+    if (!(i('`ROLE_DENIED`') >= 0 && i('`ROLE_DENIED`') < i('`NOT_FOUND`') && i('`NOT_FOUND`') < i('409 `NOT_ASSOCIATED`') && i('409 `NOT_ASSOCIATED`') < i('409 `VISIT_DISASSOCIATED`'))) throw new Error('order');
+    if (!d.includes('C1') || !d.includes('OPEN')) throw new Error('C1 open');
+  });
+  run('reserve/commit/arrival keep VISIT_MISMATCH (unchanged)', () => {
+    const txt = (p, m) => flat(JSON.stringify(doc.paths[p][m]));
+    for (const p of ['/delegations/{delegationId}/reserve-release', '/delegations/{delegationId}/commit-consumption']) if (!txt(p, 'post').includes('VISIT_MISMATCH') || txt(p, 'post').includes('NOT_ASSOCIATED')) throw new Error(p);
+  });
+  run('fixtures + design note + handoff', () => {
+    const ok = [['authorize-handoff.not-associated.error.json', 'NOT_ASSOCIATED'], ['authorize-handoff.no-committed-consumption.error.json', 'AUTHORIZATION_INVALID']];
+    const clean = (x) => Object.keys(x).every((k) => ['code', 'message', 'requestId'].includes(k));
+    for (const [f, c] of ok) { const x = loadJson(join(dir, f)); if (!v('ErrorBody')(x) || x.code !== c || !clean(x)) throw new Error(f); }
+    const old = loadJson(join(dir, 'authorize-handoff.visit-mismatch-superseded.invalid.json'));
+    const allowed = ['NOT_ASSOCIATED', 'VISIT_DISASSOCIATED', 'VERSION_CONFLICT', 'STALE_VERSION', 'INVALID_TRANSITION', 'RELEASE_HOLD'];
+    if (allowed.includes(old.code)) throw new Error('superseded VISIT_MISMATCH fixture must be outside the handoff 409 set');
+    if (clean(loadJson(join(dir, 'authorize-handoff.not-associated-leak.invalid.json')))) throw new Error('leak fixture must fail no-detail rule');
+    const note = readFileSync(join(root, '..', '..', 'docs', 'architecture', 'HANDOFF_ASSOCIATION_AND_CONSUMPTION_CODES.md'), 'utf8');
+    for (const k of ['NOT_ASSOCIATED', 'VISIT_MISMATCH', 'VISIT_DISASSOCIATED', 'AUTHORIZATION_INVALID']) if (!note.includes(k)) throw new Error(`note ${k}`);
+    const h = readFileSync(join(root, '..', '..', 'evidence', 'handoffs', 'TASK-P2-086a.md'), 'utf8');
+    for (const k of ['Backend', 'QA', 'OPEN', 'RG-016', 'SEC-004', '9490a10']) if (!h.includes(k)) throw new Error(`handoff ${k}`);
+    return '4 fixtures';
+  });
+}
+
 console.log(`---\npassed=${passed} failed=${failed}`);
 process.exit(failed === 0 ? 0 : 1);
