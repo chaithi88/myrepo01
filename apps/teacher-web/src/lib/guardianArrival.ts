@@ -1,16 +1,18 @@
 /**
- * TASK-P2-078 — Teacher checkpoint guardian arrival (Option A / P2-076 ADR-012).
+ * TASK-P2-078 / P2-078b — Teacher checkpoint guardian arrival (Option A).
  *
- * Roles: pickup_staff | enhanced_verifier (QR_VALIDATE_ROLES). Standard mode
- * does not surface this action. Arrival grants no pickup authority, handoff,
- * hold clear, exit, or collection — response const-false flags must stay false.
- *
- * Linked guardians for the demo come from a synthetic catalog mirroring seed
- * relationships (name only). No staff list-guardians API yet; report as gap.
- * Restricted relationships show "See office" with no detail (E1).
+ * Roles: pickup_staff | enhanced_verifier. Enhanced mode only.
+ * Guardians come from GET /v1/visits/{visitId}/students/{studentId}/guardians
+ * (listVisitStudentGuardians). No synthetic catalog. Confirm only when
+ * confirmable:true. Restricted → displayHint "See office" (no detail).
+ * Drive UI from partyRecorded + arrivalConfirmed. Arrival grants no authority.
  */
-import { SYNTHETIC_IDS } from './actors';
-import type { GuardianArrivalResponse, OperatingMode } from './types';
+import type {
+  EligibleGuardian,
+  GuardianArrivalResponse,
+  OperatingMode,
+  VisitStudentGuardiansResponse,
+} from './types';
 
 /** Same role set as OpenAPI QR_VALIDATE_ROLES / confirmGuardianArrival. */
 export const GUARDIAN_ARRIVAL_ROLES: readonly string[] = [
@@ -23,46 +25,8 @@ export const GUARDIAN_ARRIVAL_CONFIRMED_COPY =
 
 export const GUARDIAN_ARRIVAL_SEE_OFFICE = 'See office';
 
-export type LinkedGuardianOption = {
-  guardianUserId: string;
-  /** Display name only — no permission / restriction narrative. */
-  displayName: string;
-  studentId: string;
-  active: boolean;
-  /**
-   * When true the checkpoint shows See office and offers no confirm control.
-   * Mirrors seed restriction_ref / missing pickup permission (Casey→Jordan).
-   */
-  pickupRestricted: boolean;
-};
-
-/**
- * Synthetic active guardian↔student links (seed mirror). Name only.
- * Inactive / other-school / non-linked guardians are omitted.
- */
-export const SYNTHETIC_LINKED_GUARDIANS: readonly LinkedGuardianOption[] = [
-  {
-    guardianUserId: SYNTHETIC_IDS.userOakGuardianAvery,
-    displayName: 'Avery Quinn',
-    studentId: SYNTHETIC_IDS.studentJordan,
-    active: true,
-    pickupRestricted: false,
-  },
-  {
-    guardianUserId: SYNTHETIC_IDS.userOakGuardianCasey,
-    displayName: 'Casey Quinn',
-    studentId: SYNTHETIC_IDS.studentJordan,
-    active: true,
-    pickupRestricted: true,
-  },
-  {
-    guardianUserId: SYNTHETIC_IDS.userOakGuardianAvery,
-    displayName: 'Avery Quinn',
-    studentId: SYNTHETIC_IDS.studentRiley,
-    active: true,
-    pickupRestricted: false,
-  },
-];
+export const GUARDIAN_LIST_UNAVAILABLE =
+  'Guardian list unavailable — server could not load linked guardians for this visit/student.';
 
 export function canConfirmGuardianArrival(roles: readonly string[]): boolean {
   return roles.some((r) => GUARDIAN_ARRIVAL_ROLES.includes(r));
@@ -77,17 +41,56 @@ export function guardianArrivalActionVisible(opts: {
   return canConfirmGuardianArrival(opts.roles);
 }
 
-/** Active linked guardians for a student — name-only options for the checkpoint. */
-export function linkedActiveGuardiansForStudent(
-  studentId: string,
-  catalog: readonly LinkedGuardianOption[] = SYNTHETIC_LINKED_GUARDIANS,
-): LinkedGuardianOption[] {
-  return catalog.filter((g) => g.studentId === studentId && g.active);
+/** Restricted row → See office (prefer server displayHint; never invent detail). */
+export function guardianShowsSeeOffice(g: EligibleGuardian): boolean {
+  return g.restricted === true;
 }
 
-/** True when the UI must show See office and must not offer confirm. */
-export function guardianShowsSeeOffice(g: LinkedGuardianOption): boolean {
-  return g.pickupRestricted;
+export function guardianSeeOfficeLabel(g: EligibleGuardian): string {
+  if (!g.restricted) return GUARDIAN_ARRIVAL_SEE_OFFICE;
+  const hint = typeof g.displayHint === 'string' ? g.displayHint.trim() : '';
+  return hint || GUARDIAN_ARRIVAL_SEE_OFFICE;
+}
+
+/** Only confirmable rows may offer the POST (advisory; still handle POST errors). */
+export function guardianMayConfirm(g: EligibleGuardian): boolean {
+  return g.confirmable === true && g.restricted !== true;
+}
+
+/** Show post-confirm copy from server arrivalConfirmed (or local success). */
+export function guardianArrivalConfirmed(g: EligibleGuardian, locallyConfirmedId?: string | null): boolean {
+  if (g.arrivalConfirmed) return true;
+  return Boolean(locallyConfirmedId && locallyConfirmedId === g.guardianUserId);
+}
+
+export type GuardianListLoadState =
+  | { kind: 'idle' }
+  | { kind: 'loading' }
+  | { kind: 'ready'; data: VisitStudentGuardiansResponse }
+  | { kind: 'unavailable'; reason: string };
+
+/**
+ * Map listVisitStudentGuardians failures to an honest unavailable state.
+ * 404 / 5xx / network → unavailable. Never invent a synthetic guardian list.
+ */
+export function guardianListLoadFromError(opts: {
+  status: number;
+  code?: string;
+  message?: string;
+}): GuardianListLoadState {
+  const status = opts.status;
+  if (status === 404 || status >= 500 || status === 0) {
+    return { kind: 'unavailable', reason: GUARDIAN_LIST_UNAVAILABLE };
+  }
+  const code = opts.code ?? 'HTTP_ERROR';
+  const msg = (opts.message ?? '').replace(
+    /\b(restrictionDetail|custodyNarrative|custodyText)\b[:\s]*\S*/gi,
+    '',
+  ).trim();
+  return {
+    kind: 'unavailable',
+    reason: `${GUARDIAN_LIST_UNAVAILABLE} (${code}${msg ? `: ${msg}` : ''})`,
+  };
 }
 
 /**
@@ -114,7 +117,7 @@ export function arrivalClearsHolds(_res: GuardianArrivalResponse | null): boolea
   return false;
 }
 
-/** Map server errors to staff-safe copy (no restrictionDetail / custody text). */
+/** Map POST errors to staff-safe copy (no restrictionDetail / custody text). */
 export function formatGuardianArrivalError(code: string, message: string): string {
   if (code === 'PICKUP_RESTRICTED') return GUARDIAN_ARRIVAL_SEE_OFFICE;
   if (code === 'VISIT_PARTY_CONFLICT') {
@@ -126,7 +129,8 @@ export function formatGuardianArrivalError(code: string, message: string): strin
   if (code === 'NETWORK_ERROR' || code === 'HTTP_ERROR') {
     return message || 'Guardian arrival request failed';
   }
-  // Strip accidental custody / restriction detail keys from free text.
-  const safe = message.replace(/\b(restrictionDetail|custodyNarrative|custodyText)\b[:\s]*\S*/gi, '').trim();
+  const safe = message
+    .replace(/\b(restrictionDetail|custodyNarrative|custodyText)\b[:\s]*\S*/gi, '')
+    .trim();
   return `${code}: ${safe || 'Guardian arrival failed'}`;
 }

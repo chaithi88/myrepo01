@@ -110,6 +110,26 @@ export interface SessionSnapshotDto {
 /** Live transport used by classroom/pickup boards. */
 export type LiveTransport = 'sse' | 'poll' | 'none';
 
+
+/** P2-076b / P2-077b — one linked active guardian on a visit/student (names only). */
+export interface EligibleGuardian {
+  guardianUserId: string;
+  displayName: string;
+  restricted: boolean;
+  confirmable: boolean;
+  arrivalConfirmed: boolean;
+  /** Present only when restricted — opaque "See office". */
+  displayHint?: 'See office' | string;
+}
+
+/** GET /v1/visits/{visitId}/students/{studentId}/guardians */
+export interface VisitStudentGuardiansResponse {
+  visitId: string;
+  studentId: string;
+  partyRecorded: 'none' | 'guardian' | 'delegate';
+  guardians: EligibleGuardian[];
+}
+
 /** P2-076 / ADR-012 — POST /v1/visits/{visitId}/guardian-arrival request. */
 export interface GuardianArrivalRequest {
   studentId: string;

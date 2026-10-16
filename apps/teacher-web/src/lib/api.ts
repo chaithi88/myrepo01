@@ -13,6 +13,7 @@ import type {
   SessionDto,
   SessionSnapshotDto,
   VisitDto,
+  VisitStudentGuardiansResponse,
 } from './types';
 
 export const DEFAULT_API_BASE = 'http://127.0.0.1:4000';
@@ -400,11 +401,29 @@ export function recordDriverVerification(
  * Requires Idempotency-Key. Typed to OpenAPI; Backend P2-077 implements the write.
  * Arrival grants no authority (response const-false flags).
  */
+/** GET /v1/visits/{visitId}/students/{studentId}/guardians (P2-076b / P2-077b). */
+export function listVisitStudentGuardians(
+  auth: ActorAuth,
+  visitId: string,
+  studentId: string,
+  signal?: AbortSignal,
+): Promise<VisitStudentGuardiansResponse> {
+  return apiRequest<VisitStudentGuardiansResponse>(
+    `/v1/visits/${visitId}/students/${studentId}/guardians`,
+    { auth, method: 'GET', signal },
+  );
+}
+
+/**
+ * P2-076 / ADR-012 — POST /v1/visits/{visitId}/guardian-arrival.
+ * Contract has no Idempotency-Key; optional header accepted when provided.
+ * Arrival grants no authority (response const-false flags).
+ */
 export function confirmGuardianArrival(
   auth: ActorAuth,
   visitId: string,
   body: GuardianArrivalRequest,
-  idempotencyKey: string,
+  idempotencyKey?: string,
 ): Promise<GuardianArrivalResponse> {
   return apiRequest<GuardianArrivalResponse>(`/v1/visits/${visitId}/guardian-arrival`, {
     auth,

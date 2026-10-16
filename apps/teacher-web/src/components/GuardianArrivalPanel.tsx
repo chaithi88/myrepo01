@@ -1,32 +1,40 @@
 /**
- * TASK-P2-078 — Confirm guardian present (Enhanced pickup checkpoint).
+ * TASK-P2-078b — Confirm guardian present (Enhanced pickup checkpoint).
+ * Loads guardians from listVisitStudentGuardians. No synthetic catalog.
  * Visibility/action for pickup_staff | enhanced_verifier only.
- * Does not imply pickup authority, handoff, or hold clear.
  */
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   ApiClientError,
   authFromSession,
   confirmGuardianArrival,
+  listVisitStudentGuardians,
 } from '@/lib/api';
 import {
   GUARDIAN_ARRIVAL_CONFIRMED_COPY,
-  GUARDIAN_ARRIVAL_SEE_OFFICE,
+  GUARDIAN_LIST_UNAVAILABLE,
   arrivalClearsHolds,
   arrivalEnablesHandoff,
   arrivalGrantsNoAuthority,
   canConfirmGuardianArrival,
   formatGuardianArrivalError,
   guardianArrivalActionVisible,
+  guardianArrivalConfirmed,
+  guardianListLoadFromError,
+  guardianMayConfirm,
+  guardianSeeOfficeLabel,
   guardianShowsSeeOffice,
-  linkedActiveGuardiansForStudent,
-  type LinkedGuardianOption,
+  type GuardianListLoadState,
 } from '@/lib/guardianArrival';
-import { newIdempotencyKey } from '@/lib/idempotency';
 import { studentDisplay } from '@/lib/synthetic-roster';
-import type { ActorSession, OperatingMode } from '@/lib/types';
+import type {
+  ActorSession,
+  EligibleGuardian,
+  OperatingMode,
+  VisitStudentGuardiansResponse,
+} from '@/lib/types';
 
 export function GuardianArrivalPanel({
   actor,
@@ -46,16 +54,61 @@ export function GuardianArrivalPanel({
   const visible = guardianArrivalActionVisible({ roles: actor.roles, mode });
 
   const [studentId, setStudentId] = useState<string>(studentIds[0] ?? '');
+  const [listState, setListState] = useState<GuardianListLoadState>({ kind: 'idle' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [confirmedFor, setConfirmedFor] = useState<string | null>(null);
+  const [locallyConfirmedId, setLocallyConfirmedId] = useState<string | null>(null);
   const [handoffEnabledByArrival, setHandoffEnabledByArrival] = useState(false);
   const [holdsClearedByArrival, setHoldsClearedByArrival] = useState(false);
 
-  const guardians = useMemo(
-    () => (studentId ? linkedActiveGuardiansForStudent(studentId) : []),
-    [studentId],
+  const loadGuardians = useCallback(
+    async (opts?: { signal?: AbortSignal }) => {
+      if (!studentId || !visitId) {
+        setListState({ kind: 'idle' });
+        return;
+      }
+      setListState({ kind: 'loading' });
+      try {
+        const auth = authFromSession(actor);
+        const data = await listVisitStudentGuardians(auth, visitId, studentId, opts?.signal);
+        if (opts?.signal?.aborted) return;
+        setListState({ kind: 'ready', data });
+      } catch (e) {
+        if (opts?.signal?.aborted) return;
+        if (e instanceof ApiClientError) {
+          setListState(
+            guardianListLoadFromError({
+              status: e.status,
+              code: e.code,
+              message: e.message,
+            }),
+          );
+        } else {
+          setListState({ kind: 'unavailable', reason: GUARDIAN_LIST_UNAVAILABLE });
+        }
+      }
+    },
+    [actor, visitId, studentId],
   );
+
+  useEffect(() => {
+    if (!visible || !canAct || !online) return;
+    const ac = new AbortController();
+    void loadGuardians({ signal: ac.signal });
+    return () => ac.abort();
+  }, [visible, canAct, online, loadGuardians]);
+
+  // Keep studentId in sync when visit students change.
+  useEffect(() => {
+    if (studentIds.length === 0) {
+      setStudentId('');
+      return;
+    }
+    if (!studentIds.includes(studentId)) {
+      setStudentId(studentIds[0]);
+      setLocallyConfirmedId(null);
+    }
+  }, [studentIds, studentId]);
 
   if (!visible) return null;
 
@@ -67,26 +120,25 @@ export function GuardianArrivalPanel({
     );
   }
 
-  async function confirm(g: LinkedGuardianOption) {
-    if (!online || busy || guardianShowsSeeOffice(g) || !studentId) return;
+  async function confirm(g: EligibleGuardian) {
+    if (!online || busy || !guardianMayConfirm(g) || !studentId) return;
     setBusy(true);
     setError(null);
     try {
       const auth = authFromSession(actor);
-      const res = await confirmGuardianArrival(
-        auth,
-        visitId,
-        { studentId, guardianUserId: g.guardianUserId },
-        newIdempotencyKey('guardian-arrival'),
-      );
+      const res = await confirmGuardianArrival(auth, visitId, {
+        studentId,
+        guardianUserId: g.guardianUserId,
+      });
       if (!arrivalGrantsNoAuthority(res)) {
         setError('Server response claimed authority — treating as invalid (arrival grants none).');
         return;
       }
-      // Hard constraints: never treat arrival as handoff enable or hold clear.
       setHandoffEnabledByArrival(arrivalEnablesHandoff(res));
       setHoldsClearedByArrival(arrivalClearsHolds(res));
-      setConfirmedFor(`${g.guardianUserId}:${studentId}`);
+      setLocallyConfirmedId(g.guardianUserId);
+      // Refresh list so partyRecorded / arrivalConfirmed come from the server.
+      await loadGuardians();
     } catch (e) {
       if (e instanceof ApiClientError) {
         setError(formatGuardianArrivalError(e.code, e.message));
@@ -98,6 +150,9 @@ export function GuardianArrivalPanel({
     }
   }
 
+  const ready: VisitStudentGuardiansResponse | null =
+    listState.kind === 'ready' ? listState.data : null;
+
   return (
     <section
       className="panel"
@@ -105,13 +160,15 @@ export function GuardianArrivalPanel({
       data-arrival-grants-authority="false"
       data-handoff-enabled-by-arrival={handoffEnabledByArrival ? 'true' : 'false'}
       data-holds-cleared-by-arrival={holdsClearedByArrival ? 'true' : 'false'}
+      data-party-recorded={ready?.partyRecorded ?? ''}
       aria-label="Confirm guardian present"
     >
       <h3 style={{ marginTop: 0 }}>Confirm guardian present</h3>
       <p className="muted">
-        Checkpoint confirmation only (Option A). Lists linked active guardians by name. Does{' '}
-        <strong>not</strong> grant pickup authority, confirm handoff, clear holds, authorize exit,
-        or mark collected. No QR bypass. Enhanced mode only.
+        Checkpoint confirmation only (Option A). Guardians load from{' '}
+        <code>GET /v1/visits/…/guardians</code> (names only). Confirm only when{' '}
+        <code>confirmable</code>. Does <strong>not</strong> grant pickup authority, confirm handoff,
+        clear holds, authorize exit, or mark collected. Enhanced mode only.
       </p>
 
       {studentIds.length > 1 ? (
@@ -123,7 +180,7 @@ export function GuardianArrivalPanel({
             value={studentId}
             onChange={(e) => {
               setStudentId(e.target.value);
-              setConfirmedFor(null);
+              setLocallyConfirmedId(null);
               setError(null);
             }}
           >
@@ -142,51 +199,86 @@ export function GuardianArrivalPanel({
         <p className="muted">No students on this visit</p>
       )}
 
-      <ul data-testid="guardian-arrival-list" className="actor-list">
-        {guardians.length === 0 ? (
-          <li className="muted" data-testid="guardian-arrival-empty">
-            No linked active guardians for this student
-          </li>
-        ) : (
-          guardians.map((g) => {
-            const seeOffice = guardianShowsSeeOffice(g);
-            const confirmed = confirmedFor === `${g.guardianUserId}:${studentId}`;
-            return (
-              <li
-                key={g.guardianUserId}
-                data-testid="guardian-arrival-option"
-                data-guardian-id={g.guardianUserId}
-                data-restricted={seeOffice ? 'true' : 'false'}
-              >
-                <div>
-                  <strong data-testid="guardian-arrival-name">{g.displayName}</strong>{' '}
-                  <span className="sim-label">Synthetic</span>
-                </div>
-                {seeOffice ? (
-                  <div className="banner denied" data-testid="guardian-arrival-see-office">
-                    {GUARDIAN_ARRIVAL_SEE_OFFICE}
+      {ready ? (
+        <p className="muted" data-testid="guardian-arrival-party-recorded">
+          Party recorded: <code>{ready.partyRecorded}</code>
+        </p>
+      ) : null}
+
+      {listState.kind === 'loading' || listState.kind === 'idle' ? (
+        <div className="banner loading" data-testid="guardian-arrival-loading">
+          Loading guardians…
+        </div>
+      ) : null}
+
+      {listState.kind === 'unavailable' ? (
+        <div className="banner error" role="status" data-testid="guardian-arrival-unavailable">
+          {listState.reason}
+        </div>
+      ) : null}
+
+      {ready ? (
+        <ul data-testid="guardian-arrival-list" className="actor-list">
+          {ready.guardians.length === 0 ? (
+            <li className="muted" data-testid="guardian-arrival-empty">
+              No linked active guardians for this student
+            </li>
+          ) : (
+            ready.guardians.map((g) => {
+              const seeOffice = guardianShowsSeeOffice(g);
+              const confirmed = guardianArrivalConfirmed(g, locallyConfirmedId);
+              const mayConfirm = guardianMayConfirm(g);
+              return (
+                <li
+                  key={g.guardianUserId}
+                  data-testid="guardian-arrival-option"
+                  data-guardian-id={g.guardianUserId}
+                  data-restricted={g.restricted ? 'true' : 'false'}
+                  data-confirmable={g.confirmable ? 'true' : 'false'}
+                  data-arrival-confirmed={g.arrivalConfirmed ? 'true' : 'false'}
+                >
+                  <div>
+                    <strong data-testid="guardian-arrival-name">{g.displayName}</strong>
                   </div>
-                ) : confirmed ? (
-                  <div className="banner normal" data-testid="guardian-arrival-confirmed" role="status">
-                    {GUARDIAN_ARRIVAL_CONFIRMED_COPY}
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    className="btn primary"
-                    data-testid="guardian-arrival-confirm"
-                    disabled={!online || busy}
-                    onClick={() => void confirm(g)}
-                    title="POST /v1/visits/{visitId}/guardian-arrival — grants no authority"
-                  >
-                    {busy ? 'Confirming…' : 'Confirm guardian present'}
-                  </button>
-                )}
-              </li>
-            );
-          })
-        )}
-      </ul>
+                  {seeOffice ? (
+                    <div className="banner denied" data-testid="guardian-arrival-see-office">
+                      {guardianSeeOfficeLabel(g)}
+                    </div>
+                  ) : confirmed ? (
+                    <div
+                      className="banner normal"
+                      data-testid="guardian-arrival-confirmed"
+                      role="status"
+                    >
+                      {GUARDIAN_ARRIVAL_CONFIRMED_COPY}
+                    </div>
+                  ) : mayConfirm ? (
+                    <button
+                      type="button"
+                      className="btn primary"
+                      data-testid="guardian-arrival-confirm"
+                      disabled={!online || busy}
+                      onClick={() => void confirm(g)}
+                      title="POST /v1/visits/{visitId}/guardian-arrival — grants no authority"
+                    >
+                      {busy ? 'Confirming…' : 'Confirm guardian present'}
+                    </button>
+                  ) : (
+                    <p className="muted" data-testid="guardian-arrival-not-confirmable">
+                      Not confirmable
+                      {ready.partyRecorded === 'delegate'
+                        ? ' — a different party is already recorded on this visit'
+                        : ready.partyRecorded === 'guardian'
+                          ? ' — another guardian already confirmed'
+                          : ''}
+                    </p>
+                  )}
+                </li>
+              );
+            })
+          )}
+        </ul>
+      ) : null}
 
       {error ? (
         <div className="banner error" role="alert" data-testid="guardian-arrival-error">
