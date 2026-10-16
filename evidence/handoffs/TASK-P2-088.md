@@ -92,6 +92,33 @@ New commits: impl `4392e38`, tests `b30b61a`, evidence (tip = commit containing 
 
 QA acceptance (C4 in p2-080, T21 in t17-t23) still fail by design under D4. They were not re-run this round and are QA-owned.
 
+## Round 3 — Security P2-088s fixes (review of e4899f6; evidence c955877 on task/P2-088s-security-recheck, read only)
+New commits: impl `fb239bc` (NF-4/5/7), impl `bedaa07` (NF-4 row lock), tests `8fc4c8a`, evidence (tip = commit containing this section).
+- **NF-4 (medium) fixed.** Both commit paths (`commitReservation` and the delegation-route `commitConsumption`):
+  - First lock the reservation row with a portable no-op `UPDATE ... SET expires_at = expires_at`. On pg this is a row lock; sql.js and PGlite are single-writer.
+  - Then write the commit with `UPDATE ... SET release_commit_id = ? WHERE id = ? AND release_commit_id IS NULL` and require exactly one changed row.
+  - The loser gets **409 ALREADY_CONSUMED**. I chose it because contract d795e9f lists ALREADY_CONSUMED (not STALE_VERSION) for commit-consumption, and it's the existing code for an already-committed reservation. The throw rolls back the whole transaction: no audit row, no delegation consumption.
+  - Without the lock, a concurrent delegate-party loser got 409 VISIT_MISMATCH: it read the delegation after it was consumed (the prior R1-j low). With the lock the loser always reads the committed row first.
+- **NF-5 (low) fixed.** The reserve idempotency key on the party-neutral route is stored namespaced as `p2088:<actor>:<student>:<visit>:<key>`, and the replay lookup also matches student and visit. The same key from another actor, or for another student or visit, doesn't replay. The unique (school_id, idempotency_key) constraint stays, and namespaced values can't collide with raw delegation-route keys. Route-level `beginIdempotent` was already actor+route+target scoped.
+- **NF-7 (low) fixed.** `release_reservation` has no version column, so `state_version` is the reservation's lifecycle version after the write: 1 for `release.reserve` (row inserted) and 2 for `release.commit` (the guarded commit UPDATE). Delegate commits also record the delegation's new version (`delegationVersion`) in after_state. Adding a real version column would be a schema change; I didn't make one.
+- **NF-6 (low) documented only.** On a pre-0018 sql.js file (built from 8b69f24), a guardian-path reserve returns **500 INTERNAL**: the NOT NULL constraint error is not mapped. It fails closed (0 rows written), and such a file has no XOR CHECK. Accepted for local synthetic (Q-D). The demo refresh needs a freshly migrated database.
+- **C (refusal audits): still OPEN for Chandra.** No refusal auditing was added.
+
+**Race results** (new `test/release-commit-race-p2-088.test.ts`, 25 rounds each; two concurrent commits of one reservation per round):
+| Driver | Guardian reservation | Delegate reservation (party-neutral route) |
+|---|---|---|
+| TCP pg 127.0.0.1:55090, two separate PgStore pools | 25/25 exactly one 200 + one 409 ALREADY_CONSUMED, one commit id, one release.commit audit row | 25/25 same; delegation consumed once with the winner's id |
+| PGlite / sql.js (single connection, concurrent injects) | 25/25 | 25/25 |
+| **Pre-fix at e4899f6, TCP pg** | **FAIL**: round 2 had two 200s with different commit ids | **FAIL**: loser 409 VISIT_MISMATCH |
+Pre-fix at e4899f6 (`prefix-r3-tests-e4899f6.txt`): sql.js and PGlite race pass (single connection), while NF-5 and NF-7 fail on all drivers. On pg all 4 tests fail.
+
+| Run (sequential) | Result |
+|---|---|
+| cloud-api full, sql.js (CLOUD_DB_DRIVER unset; `env-check-r3.txt`) | **813/813** |
+| cloud-api full, PGlite | **813/813** |
+| P2-088 file + race file on throwaway TCP pg :55090 | **28/28**, guard OK; torn down, port free (`tcp-pg-55090-r3.txt`, `pg-teardown-r3.txt`) |
+| tsc | exit 0 · contracts 160/160 (not touched) |
+
 ## Open questions for Architect (not invented; implemented minimally or left out)
 - **Q-A (Architect to add later)** OpenAPI: §5 is a sketch "not applied to OpenAPI". Rollout §10 puts the contract task first. The new routes, schemas and codes are **not** in `packages/contracts/openapi/openapi.yaml`, and contracts weren't touched. Architect needs to publish them (including RESERVATION_EXPIRED, MODE_NOT_ENHANCED, STALE_EPOCH and 422 VALIDATION on the new routes, and 404 for non-UUID ids).
 - **Q-B (resolved round 2 → always 0)** guardian `authorizationRevision`: the sketch has it optional with no meaning for guardians. It's stored as sent (0 if omitted) and not validated. For delegates on the new route it must match the grant if sent, and is taken from the grant if omitted.

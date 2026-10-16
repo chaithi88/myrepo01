@@ -1,0 +1,360 @@
+# PRE-FIX: round-3 tests vs src e4899f6 — sqljs+pglite (CLOUD_DB_DRIVER unset)
+[P2-088 NF-4 race sqljs guardian] rounds=25 exactlyOne200=25 outcomes={"200|409:ALREADY_CONSUMED":25} separateConnections=false
+▶ P2-088 round 3 NF-4/5/7 (sqljs)
+  ✔ NF-4: 25 rounds concurrent double commit of one GUARDIAN reservation → exactly one 200 / one commit id / one audit row (239.319666ms)
+[P2-088 NF-4 race sqljs delegate] rounds=25 exactlyOne200=25 outcomes={"200|409:ALREADY_CONSUMED":25} separateConnections=false
+  ✔ NF-4: 25 rounds concurrent double commit of one DELEGATE reservation (party-neutral route) → exactly one 200, delegation consumed once (197.431754ms)
+  ✖ NF-5: same Idempotency-Key from another actor, for another student, or another visit does not replay (11.421893ms)
+    AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+    
+    true !== false
+    
+        at TestContext.<anonymous> (/tmp/rg-p2088-e489/services/cloud-api/test/release-commit-race-p2-088.test.ts:167:14)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: true,
+      code: 'ERR_ASSERTION',
+      actual: true,
+      expected: false,
+      operator: 'strictEqual'
+    }
+
+  ✖ NF-7: audit state_version reflects the row version after the write (reserve 1, commit 2; delegate commit records delegation version) (9.883881ms)
+    AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+    + actual - expected ... Lines skipped
+    
+      [
+        [
+    ...
+        [
+          'release.commit',
+    +     1
+    -     2
+        ]
+      ]
+        at TestContext.<anonymous> (/tmp/rg-p2088-e489/services/cloud-api/test/release-commit-race-p2-088.test.ts:196:14)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: true,
+      code: 'ERR_ASSERTION',
+      actual: [ [ 'release.reserve', 1 ], [ 'release.commit', 1 ] ],
+      expected: [ [ 'release.reserve', 1 ], [ 'release.commit', 2 ] ],
+      operator: 'deepStrictEqual'
+    }
+
+✖ P2-088 round 3 NF-4/5/7 (sqljs) (628.996697ms)
+[P2-088 NF-4 race pglite guardian] rounds=25 exactlyOne200=25 outcomes={"200|409:ALREADY_CONSUMED":25} separateConnections=false
+▶ P2-088 round 3 NF-4/5/7 (pglite)
+  ✔ NF-4: 25 rounds concurrent double commit of one GUARDIAN reservation → exactly one 200 / one commit id / one audit row (1049.693535ms)
+[P2-088 NF-4 race pglite delegate] rounds=25 exactlyOne200=25 outcomes={"200|409:ALREADY_CONSUMED":25} separateConnections=false
+  ✔ NF-4: 25 rounds concurrent double commit of one DELEGATE reservation (party-neutral route) → exactly one 200, delegation consumed once (1017.329417ms)
+  ✖ NF-5: same Idempotency-Key from another actor, for another student, or another visit does not replay (40.853744ms)
+    AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+    
+    true !== false
+    
+        at TestContext.<anonymous> (/tmp/rg-p2088-e489/services/cloud-api/test/release-commit-race-p2-088.test.ts:167:14)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: true,
+      code: 'ERR_ASSERTION',
+      actual: true,
+      expected: false,
+      operator: 'strictEqual'
+    }
+
+  ✖ NF-7: audit state_version reflects the row version after the write (reserve 1, commit 2; delegate commit records delegation version) (35.066309ms)
+    AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+    + actual - expected ... Lines skipped
+    
+      [
+        [
+    ...
+        [
+          'release.commit',
+    +     1
+    -     2
+        ]
+      ]
+        at TestContext.<anonymous> (/tmp/rg-p2088-e489/services/cloud-api/test/release-commit-race-p2-088.test.ts:196:14)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: true,
+      code: 'ERR_ASSERTION',
+      actual: [ [ 'release.reserve', 1 ], [ 'release.commit', 1 ] ],
+      expected: [ [ 'release.reserve', 1 ], [ 'release.commit', 2 ] ],
+      operator: 'deepStrictEqual'
+    }
+
+✖ P2-088 round 3 NF-4/5/7 (pglite) (4417.488446ms)
+ℹ tests 8
+ℹ suites 2
+ℹ pass 4
+ℹ fail 4
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5638.734226
+
+✖ failing tests:
+
+test at test/release-commit-race-p2-088.test.ts:3:4073
+✖ NF-5: same Idempotency-Key from another actor, for another student, or another visit does not replay (11.421893ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  true !== false
+  
+      at TestContext.<anonymous> (/tmp/rg-p2088-e489/services/cloud-api/test/release-commit-race-p2-088.test.ts:167:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual'
+  }
+
+test at test/release-commit-race-p2-088.test.ts:3:5823
+✖ NF-7: audit state_version reflects the row version after the write (reserve 1, commit 2; delegate commit records delegation version) (9.883881ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected ... Lines skipped
+  
+    [
+      [
+  ...
+      [
+        'release.commit',
+  +     1
+  -     2
+      ]
+    ]
+      at TestContext.<anonymous> (/tmp/rg-p2088-e489/services/cloud-api/test/release-commit-race-p2-088.test.ts:196:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ [ 'release.reserve', 1 ], [ 'release.commit', 1 ] ],
+    expected: [ [ 'release.reserve', 1 ], [ 'release.commit', 2 ] ],
+    operator: 'deepStrictEqual'
+  }
+
+test at test/release-commit-race-p2-088.test.ts:3:4073
+✖ NF-5: same Idempotency-Key from another actor, for another student, or another visit does not replay (40.853744ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  true !== false
+  
+      at TestContext.<anonymous> (/tmp/rg-p2088-e489/services/cloud-api/test/release-commit-race-p2-088.test.ts:167:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual'
+  }
+
+test at test/release-commit-race-p2-088.test.ts:3:5823
+✖ NF-7: audit state_version reflects the row version after the write (reserve 1, commit 2; delegate commit records delegation version) (35.066309ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected ... Lines skipped
+  
+    [
+      [
+  ...
+      [
+        'release.commit',
+  +     1
+  -     2
+      ]
+    ]
+      at TestContext.<anonymous> (/tmp/rg-p2088-e489/services/cloud-api/test/release-commit-race-p2-088.test.ts:196:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ [ 'release.reserve', 1 ], [ 'release.commit', 1 ] ],
+    expected: [ [ 'release.reserve', 1 ], [ 'release.commit', 2 ] ],
+    operator: 'deepStrictEqual'
+  }
+
+# PRE-FIX: same on throwaway TCP pg 127.0.0.1:55090
+[P2-049 TCP-PG GUARD OK] {"task":"P2-088","file":"/tmp/rg-p2088-e489/services/cloud-api/test/release-commit-race-p2-088.test.ts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55090,"urlHost":"127.0.0.1","urlPort":55090,"url":"postgresql://rgbe:***@127.0.0.1:55090/rg_be_p2088_c1a928d47a7042cc","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55090,"current_database":"rg_be_p2088_c1a928d47a7042cc","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql (idempotent skip: constraint \"release_reservation_exactly_one_party\" for relation \"release_reservation\" already exists)"],"at":"2026-10-16T16:21:53.594Z"}
+▶ P2-088 round 3 NF-4/5/7 (pg)
+  ✖ NF-4: 25 rounds concurrent double commit of one GUARDIAN reservation → exactly one 200 / one commit id / one audit row (107.764191ms)
+    AssertionError [ERR_ASSERTION]: round 2: 200 {"releaseCommitId":"034d7b02-7d41-4dea-8462-77e7d3a69ab1","reservationId":"3df700e1-93a9-4840-92b6-3b38e1dd2b10","partyType":"guardian","delegationId":null,"studentId":"44444444-4444-4444-8444-444444444404","visitId":"112dfc37-eed4-4da4-912c-e94018dfe32a","delegationState":null,"replay":false,"staffAlertRecommended":false} / 200 {"releaseCommitId":"941a372d-48eb-4983-81e7-df8aeaed0027","reservationId":"3df700e1-93a9-4840-92b6-3b38e1dd2b10","partyType":"guardian","delegationId":null,"studentId":"44444444-4444-4444-8444-444444444404","visitId":"112dfc37-eed4-4da4-912c-e94018dfe32a","delegationState":null,"replay":false,"staffAlertRecommended":false}
+    
+    2 !== 1
+    
+        at raceRounds (/tmp/rg-p2088-e489/services/cloud-api/test/release-commit-race-p2-088.test.ts:129:16)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async TestContext.<anonymous> (/tmp/rg-p2088-e489/services/cloud-api/test/release-commit-race-p2-088.test.ts:148:7)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Promise.all (index 0)
+        at async Suite.run (node:internal/test_runner/test:1135:7)
+        at async Test.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: 2,
+      expected: 1,
+      operator: 'strictEqual'
+    }
+
+  ✖ NF-4: 25 rounds concurrent double commit of one DELEGATE reservation (party-neutral route) → exactly one 200, delegation consumed once (385.166208ms)
+    AssertionError [ERR_ASSERTION]: {"code":"VISIT_MISMATCH","message":"Visit arriving party is not a guardian or active delegate for the student","requestId":"req_mvb6duhc_zs5mkm"}
+    + actual - expected
+    
+    + 'VISIT_MISMATCH'
+    - 'ALREADY_CONSUMED'
+        at raceRounds (/tmp/rg-p2088-e489/services/cloud-api/test/release-commit-race-p2-088.test.ts:132:16)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async TestContext.<anonymous> (/tmp/rg-p2088-e489/services/cloud-api/test/release-commit-race-p2-088.test.ts:151:7)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: 'VISIT_MISMATCH',
+      expected: 'ALREADY_CONSUMED',
+      operator: 'strictEqual'
+    }
+
+  ✖ NF-5: same Idempotency-Key from another actor, for another student, or another visit does not replay (16.839856ms)
+    AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+    
+    true !== false
+    
+        at TestContext.<anonymous> (/tmp/rg-p2088-e489/services/cloud-api/test/release-commit-race-p2-088.test.ts:167:14)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: true,
+      code: 'ERR_ASSERTION',
+      actual: true,
+      expected: false,
+      operator: 'strictEqual'
+    }
+
+  ✖ NF-7: audit state_version reflects the row version after the write (reserve 1, commit 2; delegate commit records delegation version) (19.478877ms)
+    AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+    + actual - expected ... Lines skipped
+    
+      [
+        [
+    ...
+        [
+          'release.commit',
+    +     1
+    -     2
+        ]
+      ]
+        at TestContext.<anonymous> (/tmp/rg-p2088-e489/services/cloud-api/test/release-commit-race-p2-088.test.ts:196:14)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: true,
+      code: 'ERR_ASSERTION',
+      actual: [ [ 'release.reserve', 1 ], [ 'release.commit', 1 ] ],
+      expected: [ [ 'release.reserve', 1 ], [ 'release.commit', 2 ] ],
+      operator: 'deepStrictEqual'
+    }
+
+✖ P2-088 round 3 NF-4/5/7 (pg) (1082.410464ms)
+ℹ tests 4
+ℹ suites 1
+ℹ pass 0
+ℹ fail 4
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1545.708749
+
+✖ failing tests:
+
+test at test/release-commit-race-p2-088.test.ts:3:3703
+✖ NF-4: 25 rounds concurrent double commit of one GUARDIAN reservation → exactly one 200 / one commit id / one audit row (107.764191ms)
+  AssertionError [ERR_ASSERTION]: round 2: 200 {"releaseCommitId":"034d7b02-7d41-4dea-8462-77e7d3a69ab1","reservationId":"3df700e1-93a9-4840-92b6-3b38e1dd2b10","partyType":"guardian","delegationId":null,"studentId":"44444444-4444-4444-8444-444444444404","visitId":"112dfc37-eed4-4da4-912c-e94018dfe32a","delegationState":null,"replay":false,"staffAlertRecommended":false} / 200 {"releaseCommitId":"941a372d-48eb-4983-81e7-df8aeaed0027","reservationId":"3df700e1-93a9-4840-92b6-3b38e1dd2b10","partyType":"guardian","delegationId":null,"studentId":"44444444-4444-4444-8444-444444444404","visitId":"112dfc37-eed4-4da4-912c-e94018dfe32a","delegationState":null,"replay":false,"staffAlertRecommended":false}
+  
+  2 !== 1
+  
+      at raceRounds (/tmp/rg-p2088-e489/services/cloud-api/test/release-commit-race-p2-088.test.ts:129:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async TestContext.<anonymous> (/tmp/rg-p2088-e489/services/cloud-api/test/release-commit-race-p2-088.test.ts:148:7)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Promise.all (index 0)
+      at async Suite.run (node:internal/test_runner/test:1135:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 1,
+    operator: 'strictEqual'
+  }
+
+test at test/release-commit-race-p2-088.test.ts:3:3880
+✖ NF-4: 25 rounds concurrent double commit of one DELEGATE reservation (party-neutral route) → exactly one 200, delegation consumed once (385.166208ms)
+  AssertionError [ERR_ASSERTION]: {"code":"VISIT_MISMATCH","message":"Visit arriving party is not a guardian or active delegate for the student","requestId":"req_mvb6duhc_zs5mkm"}
+  + actual - expected
+  
+  + 'VISIT_MISMATCH'
+  - 'ALREADY_CONSUMED'
+      at raceRounds (/tmp/rg-p2088-e489/services/cloud-api/test/release-commit-race-p2-088.test.ts:132:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async TestContext.<anonymous> (/tmp/rg-p2088-e489/services/cloud-api/test/release-commit-race-p2-088.test.ts:151:7)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'VISIT_MISMATCH',
+    expected: 'ALREADY_CONSUMED',
+    operator: 'strictEqual'
+  }
+
+test at test/release-commit-race-p2-088.test.ts:3:4073
+✖ NF-5: same Idempotency-Key from another actor, for another student, or another visit does not replay (16.839856ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  true !== false
+  
+      at TestContext.<anonymous> (/tmp/rg-p2088-e489/services/cloud-api/test/release-commit-race-p2-088.test.ts:167:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual'
+  }
+
+test at test/release-commit-race-p2-088.test.ts:3:5823
+✖ NF-7: audit state_version reflects the row version after the write (reserve 1, commit 2; delegate commit records delegation version) (19.478877ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected ... Lines skipped
+  
+    [
+      [
+  ...
+      [
+        'release.commit',
+  +     1
+  -     2
+      ]
+    ]
+      at TestContext.<anonymous> (/tmp/rg-p2088-e489/services/cloud-api/test/release-commit-race-p2-088.test.ts:196:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ [ 'release.reserve', 1 ], [ 'release.commit', 1 ] ],
+    expected: [ [ 'release.reserve', 1 ], [ 'release.commit', 2 ] ],
+    operator: 'deepStrictEqual'
+  }
