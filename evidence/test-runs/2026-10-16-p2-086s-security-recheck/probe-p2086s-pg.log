@@ -1,0 +1,212 @@
+# reviewed=7b5e387fc8373c6c29d0dc66b1e6a0e32c0e5ebf driver=pg port=55875
+TAP version 13
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-086s","file":"/workspace/rideguard-wt-security-p2086s/evidence/test-runs/2026-10-16-p2-086s-security-recheck/probe-p2086s.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55875,"urlHost":"127.0.0.1","urlPort":55875,"url":"postgresql://rgsec:***@127.0.0.1:55875/rg_sec_p2086s_beaddf3301ca4fe6","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55875,"current_database":"rg_sec_p2086s_beaddf3301ca4fe6","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql"],"at":"2026-10-16T05:59:44.860Z"}
+# PROBE[pg] PG-GUARD port=55875 db=rg_sec_p2086s_beaddf3301ca4fe6
+# PROBE[pg] R1-a no reservation -> 403/AUTHORIZATION_INVALID changed=[] leak=false
+# Subtest: P2-086s R-1/R-2/R-3/OPEN-1 (pg)
+    # Subtest: R1-a Enhanced, verified, NO reservation -> 403 AUTHORIZATION_INVALID, no write
+    ok 1 - R1-a Enhanced, verified, NO reservation -> 403 AUTHORIZATION_INVALID, no write
+      ---
+      duration_ms: 43.104475
+      ...
+# PROBE[pg] R1-b reserve -> 200/ok
+# PROBE[pg] R1-b unconsumed reservation -> 403/AUTHORIZATION_INVALID changed=[] leak=false
+    # Subtest: R1-b reservation reserved but NOT committed -> 403, no write
+    ok 2 - R1-b reservation reserved but NOT committed -> 403, no write
+      ---
+      duration_ms: 30.964671
+      ...
+# PROBE[pg] R1-c expired uncommitted reservation -> 403/AUTHORIZATION_INVALID changed=[] leak=false
+# PROBE[pg] R1-c reservation with commit id but delegation not consumed (released/revoked) -> 403/AUTHORIZATION_INVALID changed=[] leak=false
+    # Subtest: R1-c expired (uncommitted) reservation and released/un-consumed (delegation active) -> 403, no write
+    ok 3 - R1-c expired (uncommitted) reservation and released/un-consumed (delegation active) -> 403, no write
+      ---
+      duration_ms: 39.744158
+      ...
+# PROBE[pg] R1-d other student same visit -> 403/AUTHORIZATION_INVALID changed=[] leak=false
+# PROBE[pg] R1-d same student other visit -> 403/AUTHORIZATION_INVALID changed=[] leak=false
+# PROBE[pg] R1-d commit recorded under other session -> 403/AUTHORIZATION_INVALID changed=[] leak=false
+# PROBE[pg] R1-d commit recorded under other school -> 403/AUTHORIZATION_INVALID changed=[] leak=false
+# PROBE[pg] R1-d valid commit but wrong delegationId in body -> 403/AUTHORIZATION_INVALID changed=[] leak=false
+# PROBE[pg] R1-d (control) real commit=present
+    # Subtest: R1-d commit for DIFFERENT student / visit / session / school does not satisfy -> 403, no write
+    ok 4 - R1-d commit for DIFFERENT student / visit / session / school does not satisfy -> 403, no write
+      ---
+      duration_ms: 91.612887
+      ...
+# PROBE[pg] R1-e arrival -> 200/ok
+# PROBE[pg] R1-e reserve via any active delegation -> 409/VISIT_MISMATCH
+# PROBE[pg] R1-e F-1 restricted -> 403/AUTHORIZATION_INVALID changed=[] leak=false
+    # Subtest: R1-e F-1 (restricted guardian after arrival): arrive, restricted, verify, handoff -> 403, no write
+    ok 5 - R1-e F-1 (restricted guardian after arrival): arrive, restricted, verify, handoff -> 403, no write
+      ---
+      duration_ms: 27.048277
+      ...
+# PROBE[pg] R1-f reserve -> 409/VISIT_MISMATCH
+# PROBE[pg] R1-f N-1 restricted -> 403/AUTHORIZATION_INVALID changed=[] leak=false
+    # Subtest: R1-f N-1 (restricted delegation creator after QR): reserve refused AND handoff -> 403, no write
+    ok 6 - R1-f N-1 (restricted delegation creator after QR): reserve refused AND handoff -> 403, no write
+      ---
+      duration_ms: 23.073103
+      ...
+# PROBE[pg] R1-e arrival -> 200/ok
+# PROBE[pg] R1-e reserve via any active delegation -> 409/VISIT_MISMATCH
+# PROBE[pg] R1-e F-1 expired -> 403/AUTHORIZATION_INVALID changed=[] leak=false
+    # Subtest: R1-e F-1 (expired guardian after arrival): arrive, expired, verify, handoff -> 403, no write
+    ok 7 - R1-e F-1 (expired guardian after arrival): arrive, expired, verify, handoff -> 403, no write
+      ---
+      duration_ms: 22.630689
+      ...
+# PROBE[pg] R1-f reserve -> 409/VISIT_MISMATCH
+# PROBE[pg] R1-f N-1 expired -> 403/AUTHORIZATION_INVALID changed=[] leak=false
+    # Subtest: R1-f N-1 (expired delegation creator after QR): reserve refused AND handoff -> 403, no write
+    ok 8 - R1-f N-1 (expired delegation creator after QR): reserve refused AND handoff -> 403, no write
+      ---
+      duration_ms: 24.710286
+      ...
+# PROBE[pg] R1-e arrival -> 200/ok
+# PROBE[pg] R1-e reserve via any active delegation -> 409/VISIT_MISMATCH
+# PROBE[pg] R1-e F-1 unlinked -> 403/AUTHORIZATION_INVALID changed=[] leak=false
+    # Subtest: R1-e F-1 (unlinked guardian after arrival): arrive, unlinked, verify, handoff -> 403, no write
+    ok 9 - R1-e F-1 (unlinked guardian after arrival): arrive, unlinked, verify, handoff -> 403, no write
+      ---
+      duration_ms: 25.628798
+      ...
+# PROBE[pg] R1-f reserve -> 409/VISIT_MISMATCH
+# PROBE[pg] R1-f N-1 unlinked -> 403/AUTHORIZATION_INVALID changed=[] leak=false
+    # Subtest: R1-f N-1 (unlinked delegation creator after QR): reserve refused AND handoff -> 403, no write
+    ok 10 - R1-f N-1 (unlinked delegation creator after QR): reserve refused AND handoff -> 403, no write
+      ---
+      duration_ms: 22.364123
+      ...
+# PROBE[pg] R1-g handoff -> 200/ok releaseCommitIdMatches=true
+# PROBE[pg] R1-g confirm -> 200/ok
+# PROBE[pg] R1-h replay same dismissal (stale version) -> 409/VERSION_CONFLICT changed=[] leak=false
+# PROBE[pg] R1-h replay consumed commit for a second dismissal -> 403/AUTHORIZATION_INVALID changed=[] leak=false
+    # Subtest: R1-g valid delegate QR -> reserve -> commit -> verify -> handoff 200 (releaseCommitId = commit) -> confirm 200
+    ok 11 - R1-g valid delegate QR -> reserve -> commit -> verify -> handoff 200 (releaseCommitId = commit) -> confirm 200
+      ---
+      duration_ms: 61.753306
+      ...
+# PROBE[pg] R1-i round 0 codes=200/ok,409/VERSION_CONFLICT,409/VERSION_CONFLICT wins=1 5xx=0 state=release_authorized v=2 audits=0
+# PROBE[pg] R1-i round 1 codes=409/INVALID_TRANSITION,409/INVALID_TRANSITION,200/ok wins=1 5xx=0 state=release_authorized v=2 audits=0
+# PROBE[pg] R1-i round 2 codes=409/INVALID_TRANSITION,409/INVALID_TRANSITION,200/ok wins=1 5xx=0 state=release_authorized v=2 audits=0
+# PROBE[pg] R1-i round 3 codes=409/INVALID_TRANSITION,409/INVALID_TRANSITION,200/ok wins=1 5xx=0 state=release_authorized v=2 audits=0
+# PROBE[pg] R1-i round 4 codes=409/INVALID_TRANSITION,409/INVALID_TRANSITION,200/ok wins=1 5xx=0 state=release_authorized v=2 audits=0
+# PROBE[pg] R1-i round 5 codes=200/ok,409/INVALID_TRANSITION,409/INVALID_TRANSITION wins=1 5xx=0 state=release_authorized v=2 audits=0
+# PROBE[pg] R1-i round 6 codes=200/ok,409/INVALID_TRANSITION,409/INVALID_TRANSITION wins=1 5xx=0 state=release_authorized v=2 audits=0
+# PROBE[pg] R1-i round 7 codes=409/INVALID_TRANSITION,200/ok,409/INVALID_TRANSITION wins=1 5xx=0 state=release_authorized v=2 audits=0
+    # Subtest: R1-i concurrent double handoff (same dismissal, same commit) x8: exactly one 200
+    ok 12 - R1-i concurrent double handoff (same dismissal, same commit) x8: exactly one 200
+      ---
+      duration_ms: 222.267271
+      ...
+# PROBE[pg] R1-j round 0 commit codes=200/ok,409/ALREADY_CONSUMED replayFlags=false, distinctCommitIds=1 5xx=0
+# PROBE[pg] R1-j round 1 commit codes=200/ok,409/ALREADY_CONSUMED replayFlags=false, distinctCommitIds=1 5xx=0
+# PROBE[pg] R1-j round 2 commit codes=200/ok,409/VISIT_MISMATCH replayFlags=false, distinctCommitIds=1 5xx=0
+# PROBE[pg] R1-j round 3 commit codes=409/VISIT_MISMATCH,200/ok replayFlags=,false distinctCommitIds=1 5xx=0
+# PROBE[pg] R1-j round 4 commit codes=200/ok,409/ALREADY_CONSUMED replayFlags=false, distinctCommitIds=1 5xx=0
+# PROBE[pg] R1-j round 5 commit codes=200/ok,409/ALREADY_CONSUMED replayFlags=false, distinctCommitIds=1 5xx=0
+# PROBE[pg] R1-j round 6 commit codes=200/ok,409/ALREADY_CONSUMED replayFlags=false, distinctCommitIds=1 5xx=0
+# PROBE[pg] R1-j round 7 commit codes=200/ok,409/ALREADY_CONSUMED replayFlags=false, distinctCommitIds=1 5xx=0
+    # Subtest: R1-j concurrent replay race: two dismissals racing for one commit x8 — structurally single (UNIQUE(session,student)); also concurrent commit-consumption x2 -> one winner
+    ok 13 - R1-j concurrent replay race: two dismissals racing for one commit x8 — structurally single (UNIQUE(session,student)); also concurrent commit-consumption x2 -> one winner
+      ---
+      duration_ms: 111.177076
+      ...
+# PROBE[pg] R2 STANDARD visit-less dismissal, visit does not carry child -> 409/NOT_ASSOCIATED changed=[] leak=false
+# PROBE[pg] R2 STANDARD visit-less dismissal, visit in another session -> 409/NOT_ASSOCIATED changed=[] leak=false
+# PROBE[pg] R2 STANDARD dismissal bound to V1, handoff on V2 carrying child -> 409/NOT_ASSOCIATED changed=[] leak=false
+# PROBE[pg] R2 STANDARD correct bound visit -> 200/ok
+# PROBE[pg] R2 STANDARD visit-less dismissal on a same-session visit that carries child -> 200/ok (allowed by P2-086a contract)
+    # Subtest: R2 STANDARD: visit without child / other-session visit / dismissal bound to other visit -> 409 NOT_ASSOCIATED, no write; correct visit works
+    ok 14 - R2 STANDARD: visit without child / other-session visit / dismissal bound to other visit -> 409 NOT_ASSOCIATED, no write; correct visit works
+      ---
+      duration_ms: 53.456967
+      ...
+# PROBE[pg] R2 ENHANCED_SECURITY visit-less dismissal, visit does not carry child -> 409/NOT_ASSOCIATED changed=[] leak=false
+# PROBE[pg] R2 ENHANCED_SECURITY visit-less dismissal, visit in another session -> 409/NOT_ASSOCIATED changed=[] leak=false
+# PROBE[pg] R2 ENHANCED_SECURITY dismissal bound to V1, handoff on V2 carrying child -> 409/NOT_ASSOCIATED changed=[] leak=false
+# PROBE[pg] R2 ENHANCED_SECURITY correct bound visit -> 200/ok
+    # Subtest: R2 ENHANCED_SECURITY: visit without child / other-session visit / dismissal bound to other visit -> 409 NOT_ASSOCIATED, no write; correct visit works
+    ok 15 - R2 ENHANCED_SECURITY: visit without child / other-session visit / dismissal bound to other visit -> 409 NOT_ASSOCIATED, no write; correct visit works
+      ---
+      duration_ms: 65.974551
+      ...
+# PROBE[pg] R3 restricted pass before -> 200/ok outcome=eligible
+# PROBE[pg] R3 restricted pass after -> 200/ok outcome=unavailable leak=false
+# PROBE[pg] R3 restricted mint -> 200/ok outcome=unavailable presentation=null
+# PROBE[pg] R3 restricted staff QR validate -> 200/ok valid=false reason=GRANT_NOT_ACTIVE msg=Grant is not currently valid leak=false visit_party=0
+# PROBE[pg] R3 restricted pass/mint changed=[]
+# PROBE[pg] R3 restricted validate changed=[] (qr_presentation = probe fixture; idempotency_record = request replay cache, excluded)
+# PROBE[pg] R3 lift control -> outcome=eligible
+    # Subtest: R3 creator restricted: delegate pass outcome + mint + staff QR validate fail closed, neutral, no write; lift control
+    ok 16 - R3 creator restricted: delegate pass outcome + mint + staff QR validate fail closed, neutral, no write; lift control
+      ---
+      duration_ms: 29.937857
+      ...
+# PROBE[pg] R3 expired pass before -> 200/ok outcome=eligible
+# PROBE[pg] R3 expired pass after -> 200/ok outcome=unavailable leak=false
+# PROBE[pg] R3 expired mint -> 200/ok outcome=unavailable presentation=null
+# PROBE[pg] R3 expired staff QR validate -> 200/ok valid=false reason=GRANT_NOT_ACTIVE msg=Grant is not currently valid leak=false visit_party=0
+# PROBE[pg] R3 expired pass/mint changed=[]
+# PROBE[pg] R3 expired validate changed=[] (qr_presentation = probe fixture; idempotency_record = request replay cache, excluded)
+    # Subtest: R3 creator expired: delegate pass outcome + mint + staff QR validate fail closed, neutral, no write; lift control
+    ok 17 - R3 creator expired: delegate pass outcome + mint + staff QR validate fail closed, neutral, no write; lift control
+      ---
+      duration_ms: 26.414573
+      ...
+# PROBE[pg] R3 unlinked pass before -> 200/ok outcome=eligible
+# PROBE[pg] R3 unlinked pass after -> 200/ok outcome=unavailable leak=false
+# PROBE[pg] R3 unlinked mint -> 200/ok outcome=unavailable presentation=null
+# PROBE[pg] R3 unlinked staff QR validate -> 200/ok valid=false reason=GRANT_NOT_ACTIVE msg=Grant is not currently valid leak=false visit_party=0
+# PROBE[pg] R3 unlinked pass/mint changed=[]
+# PROBE[pg] R3 unlinked validate changed=[] (qr_presentation = probe fixture; idempotency_record = request replay cache, excluded)
+    # Subtest: R3 creator unlinked: delegate pass outcome + mint + staff QR validate fail closed, neutral, no write; lift control
+    ok 18 - R3 creator unlinked: delegate pass outcome + mint + staff QR validate fail closed, neutral, no write; lift control
+      ---
+      duration_ms: 23.577033
+      ...
+# PROBE[pg] R3-x restricted-after-commit handoff -> 200/ok
+# PROBE[pg] R3-x RESULT handoffAllowed=true
+    # Subtest: R3-x creator restricted AFTER commit, BEFORE handoff (observation)
+    ok 19 - R3-x creator restricted AFTER commit, BEFORE handoff (observation)
+      ---
+      duration_ms: 22.12735
+      ...
+# PROBE[pg] OPEN-1 arrival (pickup_staff) -> 200/ok
+# PROBE[pg] OPEN-1 guardian-owned delegations=0
+# PROBE[pg] OPEN-1 reserve (no delegation id exists; nearest route /v1/delegations/:id/reserve-release with random id) -> 404/NOT_FOUND
+# PROBE[pg] OPEN-1 commit (no delegation) -> 404/RESERVATION_UNKNOWN
+# PROBE[pg] OPEN-1 reserve with guardian user id as :delegationId -> 404/NOT_FOUND
+# PROBE[pg] OPEN-1 handoff (verified, no commit) -> 403/AUTHORIZATION_INVALID changed=[] leak=false
+    # Subtest: OPEN-1 linked guardian, NO delegation, Enhanced: arrival -> reserve -> commit -> handoff (codes recorded)
+    ok 20 - OPEN-1 linked guardian, NO delegation, Enhanced: arrival -> reserve -> commit -> handoff (codes recorded)
+      ---
+      duration_ms: 23.017768
+      ...
+# PROBE[pg] OPEN-1b arrival -> 200/ok
+# PROBE[pg] OPEN-1b reserve on unrelated delegation (no delegate visit_party) -> 200/ok
+# PROBE[pg] OPEN-1b commit -> 200/ok
+# PROBE[pg] OPEN-1b handoff -> 200/ok
+# PROBE[pg] OPEN-1b RESULT delegateGrantConsumedWithoutDelegate=true handoff=200
+    # Subtest: OPEN-1b observation: guardian arrival lets staff reserve+commit an UNRELATED active delegation for the student (no QR by that delegate) and release
+    ok 21 - OPEN-1b observation: guardian arrival lets staff reserve+commit an UNRELATED active delegation for the student (no QR by that delegate) and release
+      ---
+      duration_ms: 27.105651
+      ...
+    1..21
+ok 1 - P2-086s R-1/R-2/R-3/OPEN-1 (pg)
+  ---
+  duration_ms: 1509.251007
+  type: 'suite'
+  ...
+1..1
+# tests 21
+# suites 1
+# pass 21
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1927.080805
