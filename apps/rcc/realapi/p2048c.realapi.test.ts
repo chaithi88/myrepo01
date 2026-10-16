@@ -33,7 +33,7 @@ import {
   handoffBlockText,
   handoffOrBlock,
 } from '../src/lib/handoffBlock.js';
-import { isRefusalNotConflict } from '../src/lib/serverCodes.js';
+import { explainServerCode, isRefusalNotConflict } from '../src/lib/serverCodes.js';
 
 const OP_ONE = '33333333-3333-4333-8333-33333348c201'; // exception_operator (test-local)
 const OP_TWO = '33333333-3333-4333-8333-33333348c202'; // exception_operator (test-local)
@@ -412,6 +412,9 @@ describe('P2-048c real cloud-api: VISIT_DISASSOCIATED on the RCC handoff call', 
        VALUES (?, ?, ?, ?, 'lane-1', ?, ?, 'needs_resolution', 1)`,
       [visitId, IDS.tenant, IDS.schoolOak, sessionId, IDS.vehicleOak, IDS.familyOak],
     );
+    // P2-086 (R-2): the server checks association first, so the visit must carry the student
+    // for VISIT_DISASSOCIATED to be reached.
+    await db.run(`INSERT INTO visit_student (visit_id, student_id) VALUES (?, ?)`, [visitId, IDS.studentAlice]);
     const dis = await rcc.resolveVisitUnknown(visitId, 1);
     expect(dis.disassociated).toBe(true);
     const dismissalId = randomUUID();
@@ -464,7 +467,42 @@ describe('P2-048c real cloud-api: VISIT_DISASSOCIATED on the RCC handoff call', 
        VALUES (?, ?, ?, ?, ?, NULL, 'ready_for_pickup', 1)`,
       [dismissalId, IDS.tenant, IDS.schoolOak, sessionId, IDS.studentCarol],
     );
+    await db.run(`INSERT INTO visit_student (visit_id, student_id) VALUES (?, ?)`, [visitId, IDS.studentCarol]);
     const d = await handoffOrBlock(rcc, { dismissalId, version: 1 }, visitId);
     expect(d.state).toBe('release_authorized');
+  });
+
+  it('P2-085r: a visit that does not carry the student gives 409 NOT_ASSOCIATED (checked before VISIT_DISASSOCIATED); nothing changes', async () => {
+    const sessionId = await newSession();
+    const rcc = as(IDS.userOakRcc);
+    const visitId = randomUUID();
+    await db.run(
+      `INSERT INTO vehicle_visit (id, tenant_id, school_id, session_id, lane_id, vehicle_id, family_id, state, version)
+       VALUES (?, ?, ?, ?, 'lane-1', ?, ?, 'needs_resolution', 1)`,
+      [visitId, IDS.tenant, IDS.schoolOak, sessionId, IDS.vehicleOak, IDS.familyOak],
+    );
+    const dis = await rcc.resolveVisitUnknown(visitId, 1);
+    expect(dis.disassociated).toBe(true);
+    const dismissalId = randomUUID();
+    await db.run(
+      `INSERT INTO student_dismissal (id, tenant_id, school_id, session_id, student_id, visit_id, state, version)
+       VALUES (?, ?, ?, ?, ?, NULL, 'ready_for_pickup', 1)`,
+      [dismissalId, IDS.tenant, IDS.schoolOak, sessionId, IDS.studentAlice],
+    );
+    const err = await handoffOrBlock(rcc, { dismissalId, version: 1 }, visitId).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(err).toBeInstanceOf(CloudApiError);
+    expect(err).not.toBeInstanceOf(HandoffVisitDisassociatedError);
+    const api = err as CloudApiError;
+    expect(api.status).toBe(409);
+    expect(api.code).toBe('NOT_ASSOCIATED');
+    expect(isRefusalNotConflict(api.status, api.code)).toBe(true);
+    expect(explainServerCode(api.code, api.message)).toMatch(/^NOT_ASSOCIATED: This student is not associated with that visit/);
+    const row = (await rcc.listDismissals(sessionId)).dismissals.find((x) => x.dismissalId === dismissalId)!;
+    expect(row.state).toBe('ready_for_pickup');
+    expect(row.version).toBe(1);
+    expect(row.releaseCommitId ?? null).toBeNull();
   });
 });
