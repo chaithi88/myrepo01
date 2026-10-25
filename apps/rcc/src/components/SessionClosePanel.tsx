@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { remainingStateWords, remainingSummaryText, type RemainingStudents } from '../lib/remainingStudents.js';
 import type { SessionDto } from '../api/types.js';
 import { ACKNOWLEDGEMENT_COPY } from '../lib/c3Actions.js';
 import type { ExceptionCaseView } from '../lib/exceptions.js';
@@ -49,6 +50,8 @@ export function SessionClosePanel(props: {
   disabled?: boolean;
   offline?: boolean;
   result?: string | null;
+  /** PRD-009.2: remaining students from a 409 DISPOSITION_INCOMPLETE `details` (server order). */
+  remaining?: RemainingStudents | null;
   onClose?: (request: SessionCloseRequest) => void;
   onReopen?: (request: SessionReopenRequest) => void;
 }) {
@@ -192,6 +195,18 @@ export function SessionClosePanel(props: {
       >
         Reopen session
       </button>
+      {isAdmin && props.remaining ? (
+        <div data-testid="remaining-students" role="status">
+          <p data-testid="remaining-count">{remainingSummaryText(props.remaining)}</p>
+          <ol>
+            {props.remaining.remainingStudents.map((r) => (
+              <li key={r.dismissalId} data-testid="remaining-student" data-state={r.state}>
+                {r.displayName}: {remainingStateWords(r.state)}
+              </li>
+            ))}
+          </ol>
+        </div>
+      ) : null}
       {props.result ? (
         <p data-testid="session-result" role="status">
           {props.result}

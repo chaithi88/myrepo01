@@ -16,6 +16,7 @@ import {
 import { explainTargetMissing, planMismatchedVisitResolve } from '../lib/c3Actions.js';
 import { explainSessionError, SESSION_CLOSE_ROLE } from '../lib/sessionClose.js';
 import { isRefusalNotConflict } from '../lib/serverCodes.js';
+import { remainingStudentsFromError, type RemainingStudents } from '../lib/remainingStudents.js';
 import {
   explainOwnerError,
   nextOwnerAttempt,
@@ -77,6 +78,7 @@ export function useOpsWorkspace() {
     Record<string, { review: SecondaryReviewDto | null; error: string | null }>
   >({});
   const [sessionResult, setSessionResult] = useState<string | null>(null);
+  const [sessionRemaining, setSessionRemaining] = useState<RemainingStudents | null>(null);
   const [ownerResults, setOwnerResults] = useState<Record<string, string>>({});
   const ownerAttemptRef = useRef<OwnerAttempt | null>(null);
   /** exceptionId → server eligible-owners list (null = not loaded) or a plain-words read error. */
@@ -372,6 +374,7 @@ export function useOpsWorkspace() {
         return;
       }
       setAction({ phase: 'pending', label: 'session close', detail: 'Close pending' });
+      setSessionRemaining(null);
       try {
         const res = await client.closeSession(request.sessionId, request.body);
         setSessionResult(
@@ -383,6 +386,8 @@ export function useOpsWorkspace() {
         const code = err instanceof CloudApiError ? err.code : 'UNKNOWN';
         const message = err instanceof Error ? err.message : undefined;
         if (err instanceof CloudApiError && err.isConflict && !isRefusalNotConflict(err.status, err.code)) setConflict(err.message);
+        // PRD-009.2: name who remains from the structured details only (never the message).
+        setSessionRemaining(err instanceof CloudApiError ? remainingStudentsFromError(err.code, err.details) : null);
         setSessionResult(explainSessionError(code, message));
         setAction({ phase: 'failed', label: 'session close', detail: code });
       }
@@ -698,6 +703,7 @@ export function useOpsWorkspace() {
     proposeResolution,
     approveSecondary,
     sessionResult,
+    sessionRemaining,
     closeSession,
     reopenSession,
     eligibleOwners,

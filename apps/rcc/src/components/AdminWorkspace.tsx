@@ -96,6 +96,7 @@ export function AdminWorkspace(props: { ops: Ops }) {
             offline={ops.offline}
             disabled={ops.action.phase === 'pending' || ops.screenState === 'denied'}
             result={ops.sessionResult}
+            remaining={ops.sessionRemaining}
             onClose={(request) => void ops.closeSession(request)}
             onReopen={(request) => void ops.reopenSession(request)}
           />

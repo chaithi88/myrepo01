@@ -7,6 +7,7 @@ import {
   dismissalCanRetain,
   isHeldDismissal,
 } from '../lib/eligibility.js';
+import { holdView } from '../lib/holdVisibility.js';
 import { dismissalOutcomeView } from '../lib/dismissalOutcome.js';
 import { ActionChip } from './ActionChip.js';
 import { STUDENT_LABELS } from '../api/oakridge.js';
@@ -68,8 +69,8 @@ export function BatchCard(props: {
       {held.length || retained.length ? (
         <div className="card__row">
           {held.map((d) => (
-            <span key={d.dismissalId} className="tag-held">
-              Hold: {STUDENT_LABELS[d.studentId] ?? d.studentId.slice(0, 8)}
+            <span key={d.dismissalId} className="tag-held" data-testid={`batch-hold-${d.dismissalId}`}>
+              Hold: {STUDENT_LABELS[d.studentId] ?? d.studentId.slice(0, 8)} · {holdView(d)?.text}
             </span>
           ))}
           {retained.map((d) => (
