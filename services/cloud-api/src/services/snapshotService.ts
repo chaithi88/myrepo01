@@ -6,6 +6,7 @@ import { getSessionScoped } from './sessionService.js';
 import { listVisits } from './visitService.js';
 import { listDismissals } from './dismissalService.js';
 import { listBatches } from './batchService.js';
+import { schoolDateOnly } from '../util/dbTime.js';
 import {
   resolveClassroomReadScope,
   scopeVisitsToClassroom,
@@ -73,7 +74,8 @@ export async function getSessionSnapshot(
   const session = {
     sessionId: row.id,
     schoolId: row.school_id,
-    schoolDate: row.school_date,
+    // P2-104 (QA O-3): contract `format: date` → YYYY-MM-DD on every driver (pg/PGlite DATE is a Date).
+    schoolDate: schoolDateOnly(row.school_date),
     mode: row.mode,
     status: row.status,
     version: Number(row.version),
