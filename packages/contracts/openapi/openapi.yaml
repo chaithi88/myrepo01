@@ -599,7 +599,9 @@ paths:
         **P2-097g (PF-3; agreed with Backend, target Backend P2-103):** `studentIds`
         is required, a non-empty array of unique uuid strings. A body where it is
         missing, `null`, not an array, empty, has duplicates, or has a non-uuid
-        element is 422 `VALIDATION`.
+        element is 422 `VALIDATION`. Duplicates are compared case-insensitively
+        (UUIDs are case-insensitive), so two ids that differ only in letter case are
+        duplicates and get 422 `VALIDATION`, which is stricter than `uniqueItems` (P2-097i).
 
         **Order of refusals** (a refusal writes nothing: no batch or dismissal change,
         audit, signal, outbox or idempotency completion):
@@ -619,12 +621,8 @@ paths:
            student's dismissal can't move to `staging_requested`. Either one rolls back
            the whole request, including the batch transition.
 
-        **Server gap until Backend P2-103 lands (as built at `8b22595`):** there is no
-        body validation. A missing or `null` `studentIds` is 500 `INTERNAL` (nothing
-        written); `[]` is 200 and **writes** (batch `locked → staging`, `dismissals: []`);
-        a string is iterated character by character and returns 403 `CROSS_SCHOOL_DENIED`
-        (nothing written). Duplicates and non-uuid elements are not rejected by a
-        body check today.
+        **Server conformance:** Backend P2-103 (merged to main `75b8c78`) implements this
+        validation and order; the pre-P2-103 gap (500 / 200-with-write / misleading 403) is closed.
       tags: [Operations]
       parameters:
         - $ref: '#/components/parameters/SchoolIdHeader'
@@ -4568,6 +4566,10 @@ components:
               description: |
                 P2-097g (PF-3): required, non-empty, unique, uuid strings. Anything else
                 is 422 `VALIDATION` before any lookup; nothing is written.
+                **Duplicates are detected case-insensitively (P2-097i)**, because UUIDs are
+                case-insensitive. Two ids that differ only in letter case are duplicates
+                and get 422 `VALIDATION`. This is stricter than JSON Schema `uniqueItems`,
+                which compares strings exactly and would accept them.
               items: { type: string, format: uuid }
     AuthorizeHandoffRequest:
       allOf:

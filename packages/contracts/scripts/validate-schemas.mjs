@@ -2066,7 +2066,7 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     for (const [f, ok] of cases) if (val(loadJson(join(dir, f))) !== ok) throw new Error(`${f} must be ${ok ? 'accepted' : 'rejected'}`);
     return `${cases.length} fixtures`;
   });
-  run('stageBatch declares 401/403/404/422 with server codes, order, no-write and P2-103 gap', () => {
+  run('stageBatch declares 401/403/404/422 with server codes, order, no-write and P2-103 conformance', () => {
     const desc = (c) => flat(op.responses[c]?.description);
     if (!desc('401').includes('UNAUTHENTICATED')) throw new Error('401');
     for (const k of ['CROSS_SCHOOL_DENIED', 'ROLE_DENIED']) if (!desc('403').includes(k)) throw new Error(`403 ${k}`);
@@ -2075,7 +2075,7 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     const d = flat(op.description);
     const order = ['401 `UNAUTHENTICATED`', '403 `ROLE_DENIED`', '422 `VALIDATION` on the body', '404 `BATCH_NOT_FOUND`', '409 `VERSION_CONFLICT`'];
     let at = -1; for (const k of order) { const i = d.indexOf(k); if (i <= at) throw new Error(`order: ${k}`); at = i; }
-    for (const k of ['writes nothing', 'P2-103', '500 `INTERNAL`', '`[]` is 200', 'CROSS_SCHOOL_DENIED` (nothing written)']) if (!d.includes(k)) throw new Error(`description: ${k}`);
+    for (const k of ['writes nothing', 'P2-103', 'Server conformance', 'gap (500 / 200-with-write / misleading 403) is closed']) if (!d.includes(k)) throw new Error(`description: ${k}`);
     if (!v('ErrorBody')(loadJson(join(dir, 'stage-batch.validation.error.json')))) throw new Error('error fixture');
   });
 }
@@ -2114,6 +2114,25 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     for (const k of ['names the committed party', 'at or after', 'authorizationRevision', 'DRIVER_VERIFICATION_REQUIRED', 'Check order is unchanged', 'inside the write transaction']) if (!d.includes(k)) throw new Error(`description: ${k}`);
     const rv = Object.values(doc.paths).map((p) => p.post).find((o) => o?.operationId === 'recordDriverVerification');
     if (!flat(rv.description).includes('OPEN (Architect + Chandra): person binding')) throw new Error('OPEN person binding');
+  });
+}
+
+// P2-097i: stageBatch studentIds duplicates are case-insensitive (stricter than uniqueItems).
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const run = (name, fn) => { try { const r = fn(); console.log(`PASS P2-097i ${name}${r ? `: ${r}` : ''}`); passed += 1; } catch (err) { console.error(`FAIL P2-097i ${name}: ${err.message}`); failed += 1; } };
+  const flat = (x) => (x ?? '').replace(/\s+/g, ' ');
+  run('case-only duplicate fixture: schema accepts (uniqueItems is exact), documented rule rejects', () => {
+    const body = loadJson(join(root, 'fixtures', 'responses', 'stage-batch-request.case-duplicate-student-ids.invalid.json'));
+    const [a, b] = body.studentIds;
+    if (a === b || a.toLowerCase() !== b.toLowerCase()) throw new Error('fixture must differ only in case');
+    if (!ajv.getSchema('rideguard-openapi#/components/schemas/StageBatchRequest')(body)) throw new Error('expected JSON Schema to accept (gap is the point of this test)');
+    const lower = body.studentIds.map((x) => x.toLowerCase());
+    if (new Set(lower).size === lower.length) throw new Error('case-insensitive rule must reject');
+    const t = doc.components.schemas.StageBatchRequest.allOf[1].properties.studentIds;
+    const d = flat(t.description) + ' ' + flat(doc.paths['/batches/{batchId}/stage'].post.description);
+    for (const k of ['case-insensitive', 'differ only in letter case', 'stricter than']) if (!d.includes(k)) throw new Error(`description: ${k}`);
   });
 }
 
