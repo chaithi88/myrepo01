@@ -16,14 +16,14 @@ function setup(prefix: string, st: Record<string, any>): StepDef[] {
   return [
     { id: `${prefix}.01`, title: 'ARRIVAL (guardian Avery) -> 200', oracle: 'Proposal §2',
       fn: async (c) => { const r = c.note('arrival', await post(`/v1/visits/${V}/guardian-arrival`, ACT.pickup, { studentId: ST, guardianUserId: ACT.avery })); expectStatus(r, 200); } },
-    { id: `${prefix}.02`, title: 'Verification -> 201', oracle: 'specs/05',
-      fn: async (c) => { const r = c.note('verify', await verify(V, S)); expectStatus(r, 201); st.verificationId = r.body.verificationId ?? r.body.id; } },
-    { id: `${prefix}.03`, title: 'AUTHORIZATION: reserve (guardian) -> 200', oracle: 'Proposal §5',
+    { id: `${prefix}.02`, title: 'AUTHORIZATION: reserve (guardian) -> 200', oracle: 'Proposal §5',
       fn: async (c) => { const r = c.note('reserve', await post(`/v1/visits/${V}/students/${ST}/reserve-release`, ACT.pickup, { sessionId: S, edgeEpoch: 1 })); expectStatus(r, 200);
         check(r.body.partyType === 'guardian', `partyType ${r.body.partyType}`); st.reservationId = r.body.reservationId; } },
-    { id: `${prefix}.04`, title: 'COMMIT -> 200 releaseCommitId', oracle: 'Proposal §6',
+    { id: `${prefix}.03`, title: 'COMMIT -> 200 releaseCommitId', oracle: 'Proposal §6',
       fn: async (c) => { const r = c.note('commit', await post(`/v1/release-reservations/${st.reservationId}/commit-consumption`, ACT.pickup, {})); expectStatus(r, 200); st.releaseCommitId = r.body.releaseCommitId;
         st.d0 = await rccDismissalRow(S, D); } },
+    { id: `${prefix}.04`, title: 'Driver verification AFTER the commit (product endpoint) -> 201', oracle: 'specs/05; TASK-P2-101 NF-10 order (commit party, then verify, then handoff)',
+      fn: async (c) => { const r = c.note('verify', await verify(V, S)); expectStatus(r, 201); st.verificationId = r.body.verificationId ?? r.body.id; } },
   ];
 }
 

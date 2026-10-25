@@ -19,6 +19,7 @@ import { J1 } from './journeys/j1-guardian-enhanced.ts';
 import { J1B } from './journeys/j1b-teacher-ui.ts';
 import { J2B } from './journeys/j2b-delegate-teacher-ui.ts';
 import { J7 } from './journeys/j7-stage-validation.ts';
+import { J8 } from './journeys/j8-p2101-contract.ts';
 import { startTeacherWeb, TEACHER_BASE, TEACHER_PORT, type WebHandle } from './lib/teacher-web.ts';
 import { J2, J2S } from './journeys/j2-delegate-enhanced.ts';
 import { J3 } from './journeys/j3-cancel-pending.ts';
@@ -27,7 +28,7 @@ import { J4D } from './journeys/j4d-disassociated-lock.ts';
 import { J5, J5R } from './journeys/j5-restriction.ts';
 import { J6 } from './journeys/j6-standard.ts';
 
-const ALL: JourneyModule[] = [J1, J1B, J2, J2B, J2S, J3, J4, J4D, J5, J5R, J6, J7];
+const ALL: JourneyModule[] = [J1, J1B, J2, J2B, J2S, J3, J4, J4D, J5, J5R, J6, J7, J8];
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '../../..');
 const arg = (k: string) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : undefined; };

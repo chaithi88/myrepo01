@@ -7,8 +7,12 @@
  * are distinct states), specs/08 + specs/09 (TeacherView / ParentView read the same dismissal truth).
  * P2-097b (OpenAPI authorizeHandoff, 909bdee): "Driver verification (Enhanced, both party types)" and
  * "Authorized-driver row (Enhanced, as built)" preconditions + their negative outcomes (J1.05, J1.07).
+ * P2-101 (NF-10; evidence/handoffs/TASK-P2-101.md, TASK-P2-091s NF-10): a verification counts only if it is on this
+ * visit, the current visit_party names the committed party, and it was recorded at/after that party; otherwise 403
+ * DRIVER_VERIFICATION_REQUIRED. Fixture order is therefore: arrival -> reserve -> COMMIT -> record verification (J1.06,
+ * product endpoint) -> handoff. The seeded verification (recorded before any party) is KEPT and must be refused (J1.05/J1.05S).
  */
-import { ACT, IDS, OAK, activeAuthorizedDrivers, ensureAuthorizedDriver, setAuthorizedDriverStatus, findAll, get, handoff, parentChild, physical, post, rccDismissal, rccDismissalRow, teacherDismissal, verify, auditActions, visitRow } from '../lib/common.ts';
+import { ACT, IDS, OAK, activeAuthorizedDrivers, ensureAuthorizedDriver, setAuthorizedDriverStatus, findAll, get, handoff, parentChild, physical, post, rccDismissal, rccDismissalRow, teacherDismissal, verify, seededVerifications, auditActions, visitRow } from '../lib/common.ts';
 import { check, expectStatus, ISO_DT } from '../lib/runner.ts';
 import type { JourneyModule } from './types.ts';
 
@@ -19,19 +23,15 @@ export const J1: JourneyModule = {
   steps: (ctx) => {
     const st: Record<string, any> = {};
     return [
-      { id: 'J1.00', title: 'Precondition: Enhanced session, Jordan ready_for_pickup on the seeded visit; fixture: ACTIVE authorized_driver row for Jordan; NO driver verification on the visit (seed row removed)', oracle: 'specs/03 dismissal states; seed fixture; OpenAPI authorizeHandoff P2-097b "Authorized-driver row (Enhanced, as built)" (seed-only row)',
+      { id: 'J1.00', title: 'Precondition: Enhanced session, Jordan ready_for_pickup on the seeded visit; fixture: ACTIVE authorized_driver row for Jordan; the SEEDED driver verification is kept (recorded at seed time, before any party; P2-101 makes it stale)', oracle: 'specs/03 dismissal states; seed fixture; OpenAPI authorizeHandoff P2-097b "Authorized-driver row (Enhanced, as built)" (seed-only row); TASK-P2-101 open item 4 (seeded verification predates any party)',
         fn: async (c) => { const d = await rccDismissalRow(S, D); st.d0 = d; check(d.state === 'ready_for_pickup', `state ${d.state}`);
           const s = c.note('session', await get(`/v1/sessions`, ACT.rcc)); check(s.status === 200, `GET /v1/sessions ${s.status}`);
           const ses = findAll(s.body, (o) => o.sessionId === S)[0]; check(ses?.mode === 'ENHANCED_SECURITY', `session mode ${ses?.mode}`);
           st.adId = await ensureAuthorizedDriver(ctx.db, ST, 'p2091-j1-authorized-driver');
           const n = await activeAuthorizedDrivers(ctx.db, ST); check(n >= 1, `active authorized_driver rows ${n}`);
-          // The product seed records a driver verification on the seeded visit; J1 must start WITHOUT one so the
-          // P2-097b "no driver verification" negative (J1.05) is meaningful and J1.06 records it through the API.
-          const seeded = await ctx.db.all<{ id: string }>(`SELECT id FROM driver_verification WHERE visit_id = ?`, [V]);
-          await ctx.db.run(`DELETE FROM driver_verification WHERE visit_id = ?`, [V]);
-          const left = await ctx.db.all(`SELECT id FROM driver_verification WHERE visit_id = ?`, [V]);
-          c.note('fixture', { status: 0, body: { authorizedDriverActive: n, removedSeedVerifications: seeded.length } } as any);
-          check(left.length === 0, `driver_verification rows remain on visit: ${left.length}`); } },
+          st.seeded = await seededVerifications(ctx.db, V); // read-only: no DB fixture on driver_verification any more
+          c.note('fixture', { status: 0, body: { authorizedDriverActive: n, seededVerificationsKept: st.seeded.length } } as any);
+          check(st.seeded.length >= 1, 'seed no longer records a driver verification on the visit (J1.05S needs one)'); } },
       { id: 'J1.01', title: 'ARRIVAL: pickup_staff confirms guardian arrival -> 200 visitParty, grants no authority', oracle: 'Proposal §2; OpenAPI confirmGuardianArrival (grantsPickupAuthority/confirmsHandoff/marksCollected false)',
         fn: async (c) => { const r = c.note('arrival', await post(`/v1/visits/${V}/guardian-arrival`, ACT.pickup, { studentId: ST, guardianUserId: ACT.avery }, { label: 'guardian arrival' }));
           expectStatus(r, 200, undefined, 'guardian-arrival');
@@ -63,11 +63,15 @@ export const J1: JourneyModule = {
           check(r1.body.replay === true, `replay flag ${r1.body.replay}`);
           const r2 = c.note('commit new key', await post(`/v1/release-reservations/${st.reservationId}/commit-consumption`, ACT.pickup, {}, { label: 'commit second key' }));
           expectStatus(r2, 409, 'ALREADY_CONSUMED', 'second commit'); } },
-      { id: 'J1.05', title: 'NEGATIVE (no driver verification): committed guardian, NO verification on the visit, handoff w/o verificationId -> 403 DRIVER_VERIFICATION_REQUIRED, nothing written', oracle: 'OpenAPI authorizeHandoff P2-097b "Driver verification (Enhanced, both party types)": "Before the AUTHORIZATION_INVALID checks, Enhanced requires a recorded driver verification on visitId ... Otherwise 403 DRIVER_VERIFICATION_REQUIRED ... This applies to the guardian path too"',
+      { id: 'J1.05', title: 'NEGATIVE (no current driver verification): committed guardian; the only verification on the visit is the seeded one recorded BEFORE the party; handoff w/o verificationId -> 403 DRIVER_VERIFICATION_REQUIRED, nothing written', oracle: 'OpenAPI authorizeHandoff P2-097b "Driver verification (Enhanced, both party types)" (403 DRIVER_VERIFICATION_REQUIRED, guardian path too); TASK-P2-101 NF-10 (only a verification recorded at/after the committed party counts); specs/03:41, specs/13 INV-04',
         fn: async (c) => { const r = c.note('handoff no verification', await handoff(S, D, { visitId: V }));
           expectStatus(r, 403, 'DRIVER_VERIFICATION_REQUIRED', 'handoff without driver verification');
           const d = await rccDismissalRow(S, D); check(d.state === 'ready_for_pickup' && d.version === st.d0.version && !d.releaseCommitId, `dismissal changed: ${d.state} v${d.version}`); } },
-      { id: 'J1.06', title: 'Staff driver verification on the visit (enhanced_verifier) -> 201', oracle: 'specs/05 Enhanced staff verification; OpenAPI recordDriverVerification ("Only enhanced_verifier can record one", P2-097b)',
+      { id: 'J1.05S', title: 'NEGATIVE (stale verification named): handoff with verificationId = the SEEDED verification (on this visit, recorded before the committed party) -> 403 DRIVER_VERIFICATION_REQUIRED, nothing written', oracle: 'TASK-P2-101 NF-10 ("verification.recorded_at >= visit_party.recorded_at ... Otherwise 403 DRIVER_VERIFICATION_REQUIRED"); TASK-P2-091s NF-10 (c); specs/03:41 (changed authorization invalidates the old verification context), specs/13 INV-04',
+        fn: async (c) => { const r = c.note('handoff stale verification', await handoff(S, D, { visitId: V, verificationId: st.seeded[0] }));
+          expectStatus(r, 403, 'DRIVER_VERIFICATION_REQUIRED', 'handoff naming the pre-party (seeded) verification');
+          const d = await rccDismissalRow(S, D); check(d.state === 'ready_for_pickup' && d.version === st.d0.version && !d.releaseCommitId, `dismissal changed: ${d.state} v${d.version}`); } },
+      { id: 'J1.06', title: 'Staff driver verification on the visit AFTER the commit (enhanced_verifier, product endpoint) -> 201', oracle: 'specs/05 Enhanced staff verification; OpenAPI recordDriverVerification ("Only enhanced_verifier can record one", P2-097b)',
         fn: async (c) => { const r = c.note('verify', await verify(V, S)); expectStatus(r, 201, undefined, 'driver-verifications'); st.verificationId = r.body.verificationId ?? r.body.id; check(st.verificationId, 'verificationId'); } },
       { id: 'J1.07', title: 'NEGATIVE (no active authorized_driver row): fixture sets Jordan\'s rows inactive; verified+committed handoff -> 403 AUTHORIZATION_INVALID, nothing written; row restored', oracle: 'OpenAPI authorizeHandoff P2-097b "Authorized-driver row (Enhanced, as built)": "requires an active authorized_driver row for the dismissal\'s student at this school ... Missing -> 403 AUTHORIZATION_INVALID"',
         fn: async (c) => { await setAuthorizedDriverStatus(ctx.db, ST, 'inactive');

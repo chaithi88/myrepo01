@@ -33,18 +33,24 @@ export function delegateFlow(prefix: string, student: () => { visitId: string; d
         check(r.body.outcome === 'eligible', `outcome ${r.body.outcome}`); } },
     { id: `${prefix}.04`, title: 'Teacher-side QR validate (enhanced_verifier) -> 200 valid, NOT consumed', oracle: 'specs/05 validate is read-only; OpenAPI validateQrPresentation',
       fn: async (c) => { const r = c.note('validate', await post('/v1/qr-presentations/validate', ACT.verifier, { opaqueToken: st.opaqueToken, visitId: X().visitId }, { label: 'QR validate' }));
-        expectStatus(r, 200); check(r.body.valid === true, `valid ${r.body.valid} ${r.body.reason ?? ''}`); check(r.body.consumed === false, 'consumed must be false');
+        expectStatus(r, 200); check(r.body.valid === true, `valid ${r.body.valid} ${r.body.reason ?? ''}`); check(r.body.consumed === false, 'consumed must be false'); st.authRev = Number(r.body.authorizationRevision ?? 1);
         if (r.body.delegationId) check(r.body.delegationId === st.delegationId, 'validate delegationId');
         const d = await get(`/v1/delegations/${st.delegationId}`, ACT.avery); check(d.body?.state === 'active', `delegation state after validate ${d.body?.state}`); } },
-    { id: `${prefix}.05`, title: 'Teacher verification (enhanced_verifier) -> 201', oracle: 'specs/05; OpenAPI recordDriverVerification',
-      fn: async (c) => { const r = c.note('verify', await verify(X().visitId, S, opts.personRef)); expectStatus(r, 201); st.verificationId = r.body.verificationId ?? r.body.id; } },
-    { id: `${prefix}.06`, title: 'AUTHORIZATION: reserve on visit route -> 200 partyType delegate with this delegationId', oracle: 'TASK-P2-088c party-neutral reserve; Proposal §5',
+    { id: `${prefix}.05`, title: 'AUTHORIZATION: reserve on visit route -> 200 partyType delegate with this delegationId', oracle: 'TASK-P2-088c party-neutral reserve; Proposal §5',
       fn: async (c) => { const r = c.note('reserve', await post(`/v1/visits/${X().visitId}/students/${X().studentId}/reserve-release`, ACT.pickup, { sessionId: S, edgeEpoch: 1 }, { label: 'reserve (delegate)' }));
         expectStatus(r, 200); check(r.body.partyType === 'delegate', `partyType ${r.body.partyType}`); check(r.body.delegationId === st.delegationId, `delegationId ${r.body.delegationId}`);
         st.reservationId = r.body.reservationId; } },
-    { id: `${prefix}.07`, title: 'COMMIT: -> 200 delegationState consumed; delegation now consumed', oracle: 'specs/05 consumption at commit; Proposal §6',
+    { id: `${prefix}.06`, title: 'COMMIT: -> 200 delegationState consumed; delegation now consumed', oracle: 'specs/05 consumption at commit; Proposal §6',
       fn: async (c) => { const r = c.note('commit', await post(`/v1/release-reservations/${st.reservationId}/commit-consumption`, ACT.pickup, {}, { label: 'commit (delegate)' }));
         expectStatus(r, 200); check(r.body.delegationState === 'consumed', `delegationState ${r.body.delegationState}`); st.releaseCommitId = r.body.releaseCommitId; } },
+    { id: `${prefix}.06R`, title: 'NEGATIVE (verification for the wrong authorization context): after commit, a verification on this visit with authorizationRevision != the committed delegate reservation revision; handoff naming it -> 403 DRIVER_VERIFICATION_REQUIRED, nothing written', oracle: 'TASK-P2-101 NF-10 ("for a delegate party verification.authorization_revision = the committed reservation\'s revision ... Otherwise 403 DRIVER_VERIFICATION_REQUIRED"); TASK-P2-091s NF-10 (a); specs/03:41; specs/13 INV-04',
+      fn: async (c) => { const v = c.note('verify wrong revision', await verify(X().visitId, S, opts.personRef, (st.authRev ?? 1) + 97)); expectStatus(v, 201, undefined, 'driver-verifications (wrong revision)');
+        const before = await rccDismissalRow(S, X().dismissalId);
+        const r = c.note('handoff wrong-revision verification', await handoff(S, X().dismissalId, { visitId: X().visitId, verificationId: v.body.verificationId ?? v.body.id, delegationId: st.delegationId }));
+        expectStatus(r, 403, 'DRIVER_VERIFICATION_REQUIRED', 'handoff naming a verification for another authorization revision');
+        const d = await rccDismissalRow(S, X().dismissalId); check(d.state === before.state && d.version === before.version && !d.releaseCommitId, `dismissal changed: ${d.state} v${d.version}`); } },
+    { id: `${prefix}.07`, title: 'Teacher verification AFTER the commit (enhanced_verifier, product endpoint, authorizationRevision from validate) -> 201', oracle: 'specs/05; OpenAPI recordDriverVerification; TASK-P2-101 NF-10 order (commit party, then verify, then handoff)',
+      fn: async (c) => { const r = c.note('verify', await verify(X().visitId, S, opts.personRef, st.authRev ?? 1)); expectStatus(r, 201); st.verificationId = r.body.verificationId ?? r.body.id; } },
     { id: `${prefix}.08`, title: 'HANDOFF (electronic) with delegationId -> 200 release_authorized', oracle: 'OpenAPI authorizeHandoff P2-086a R-1 (committed delegate consumption for student+visit is sufficient)',
       fn: async (c) => { const r = c.note('handoff', await handoff(S, X().dismissalId, { visitId: X().visitId, verificationId: st.verificationId, delegationId: st.delegationId }));
         expectStatus(r, 200); const d = r.body.dismissal ?? r.body; check(d.state === 'release_authorized', `state ${d.state}`);

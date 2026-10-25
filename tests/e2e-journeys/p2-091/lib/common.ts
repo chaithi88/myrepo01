@@ -124,10 +124,14 @@ export async function setAuthorizedDriverStatus(db: DbClient, studentId: string,
 }
 
 // ---------------- reusable product-API flows ----------------
-export async function verify(visitId: string, sessionId: string, person = 'p2091-synthetic-driver'): Promise<Res> {
+/** The seeded driver verification(s) on a visit (read-only; P2-101: recorded at seed time, i.e. BEFORE any party). */
+export async function seededVerifications(db: { all: (sql: string, args: unknown[]) => Promise<any[]> }, visitId: string): Promise<string[]> {
+  return (await db.all(`SELECT id FROM driver_verification WHERE visit_id = ?`, [visitId])).map((r: any) => String(r.id));
+}
+export async function verify(visitId: string, sessionId: string, person = 'p2091-synthetic-driver', authorizationRevision = 1): Promise<Res> {
   const v = await visitRow(sessionId, visitId);
   return post(`/v1/visits/${visitId}/driver-verifications`, ACT.verifier,
-    { expectedVersion: Number(v.version), driverPersonId: person, approvedMethod: 'staff_visual_id_check', authorizationRevision: 1 }, { label: 'driver verification' });
+    { expectedVersion: Number(v.version), driverPersonId: person, approvedMethod: 'staff_visual_id_check', authorizationRevision }, { label: 'driver verification' });
 }
 export async function handoff(sessionId: string, dismissalId: string, body: Record<string, unknown>, actor = ACT.pickup): Promise<Res> {
   const d = await rccDismissalRow(sessionId, dismissalId);

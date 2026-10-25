@@ -358,6 +358,14 @@ test.describe('P2-035 Parent → Delegate → Teacher → RCC @p2035', () => {
     expect(afterDup.state).toBe('consumed');
     expect(afterDup.consumptionReleaseCommitId).toBe(releaseCommitId);
 
+    // P2-101 (NF-10): a driver verification counts only if recorded on this visit for the committed party at/after
+    // its commit (the seeded one predates the party). The enhanced_verifier records it in the verifier panel, as an
+    // operator would, after the commit and before Authorize.
+    const recordBtn = verifierPanel(verifier).getByRole('button', { name: /^Record driver verification$/ });
+    await expect(recordBtn).toBeEnabled();
+    await recordBtn.click();
+    await expect(verifierPanel(verifier).getByRole('button', { name: /^Driver verified$/ })).toBeVisible({ timeout: 15_000 });
+
     // Staff: P2-093b split Enhanced ready-card. Authorize release, then (separately) confirm physical handoff.
     await staff.getByRole('button', { name: TEACHER_SELECTORS.continuePhysical }).click();
     const card = staff.getByTestId('enhanced-ready-card');
