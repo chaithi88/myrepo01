@@ -45,9 +45,12 @@ export class CloudApiError extends Error {
   readonly retryable: boolean;
   /** Structured `details` from the error body, untouched (validated by the consumer). */
   readonly details?: unknown;
+  /** The server's own `message`, when the body carried one (P2-096f); undefined otherwise. */
+  readonly serverMessage?: string;
 
   constructor(status: number, body: ApiErrorBody, fallback: string) {
     super(body.message ?? fallback);
+    this.serverMessage = typeof body.message === 'string' && body.message.trim() ? body.message : undefined;
     this.name = 'CloudApiError';
     this.status = status;
     this.code = body.code ?? 'UNKNOWN';

@@ -160,12 +160,7 @@ function LiveWorkspace() {
                 handoffBlocks={live.handoffBlocks}
                 actionPhase={live.action.phase}
                 highImpactDisabled={live.highImpactDisabled}
-                onStage={() => {
-                  const students = live.visits
-                    .filter((v) => b.visitIds.includes(v.visitId))
-                    .flatMap((v) => v.studentIds);
-                  void live.stageBatch(b, students);
-                }}
+                onStage={() => void live.stageBatch(b)}
                 onAuthorizeExit={() => void live.authorizeExit(b)}
                 onHoldBatch={() => void live.holdBatch(b)}
                 onHoldDismissal={(d) => void live.holdDismissal(d)}

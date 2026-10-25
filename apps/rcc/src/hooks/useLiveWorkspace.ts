@@ -3,6 +3,7 @@ import { buildDismissalHoldBody } from '../lib/holdBody.js';
 import { explainServerCode } from '../lib/serverCodes.js';
 import { classifyLiveError } from '../lib/liveErrorClass.js';
 import { resolveSchoolDate, schoolTimezoneFromServer } from '../lib/schoolDate.js';
+import { explainStageError, isStageValidationError, planStageBatch } from '../lib/stageBatch.js';
 import { HandoffVisitDisassociatedError, handoffOrBlock } from '../lib/handoffBlock.js';
 import { CloudApiClient, CloudApiError, defaultConfigFromEnv } from '../api/client.js';
 import { OAKRIDGE } from '../api/oakridge.js';
@@ -516,17 +517,33 @@ export function useLiveWorkspace() {
   );
 
   const stageBatch = useCallback(
-    async (batch: BatchDto, studentIds: string[]) => {
+    async (batch: BatchDto) => {
       if (!session || highImpactDisabled) return;
-      await runAction('stage batch', async () => {
-        await client.stageBatch(batch.batchId, {
-          expectedVersion: batch.version,
-          studentIds,
-        });
+      // P2-096f: students from the batch's visits, de-duplicated; an empty list is never sent.
+      const plan = planStageBatch(batch, visits);
+      if (!plan.send) {
+        setError(`${plan.code}: ${plan.message}`);
+        setAction({ phase: 'failed', label: 'stage batch', detail: plan.message });
+        return;
+      }
+      setAction({ phase: 'pending', label: 'stage batch' });
+      setError(null);
+      try {
+        await client.stageBatch(batch.batchId, plan.body);
         await reloadSessionLists(session.sessionId);
-      });
+        setAction({ phase: 'committed', label: 'stage batch' });
+      } catch (err) {
+        if (err instanceof CloudApiError && isStageValidationError(err)) {
+          // 422 VALIDATION (P2-103): a body refusal, not a role denial or a version conflict.
+          const text = explainStageError(err);
+          setError(text);
+          setAction({ phase: 'failed', label: 'VALIDATION', detail: text });
+          return;
+        }
+        applyError(err);
+      }
     },
-    [client, highImpactDisabled, reloadSessionLists, runAction, session],
+    [applyError, client, highImpactDisabled, reloadSessionLists, session, visits],
   );
 
   const holdBatch = useCallback(
