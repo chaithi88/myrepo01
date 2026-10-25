@@ -595,6 +595,36 @@ paths:
         **P2-041e (as built, defense in depth):** a batch holding a visit
         that has a recorded disassociation is 409 `VISIT_DISASSOCIATED`; no
         staging or signal command is written.
+
+        **P2-097g (PF-3; agreed with Backend, target Backend P2-103):** `studentIds`
+        is required, a non-empty array of unique uuid strings. A body where it is
+        missing, `null`, not an array, empty, has duplicates, or has a non-uuid
+        element is 422 `VALIDATION`.
+
+        **Order of refusals** (a refusal writes nothing: no batch or dismissal change,
+        audit, signal, outbox or idempotency completion):
+        1. 401 `UNAUTHENTICATED` (missing, empty or invalid Bearer; unknown actor).
+        2. Caller checks, as on every school-scoped route: 400 `SCHOOL_SCOPE_REQUIRED`
+           (no `X-School-Id`), 403 `CROSS_SCHOOL_DENIED` (no active membership at
+           `X-School-Id`), 403 `ROLE_DENIED` (not `rcc_operator`), 400
+           `IDEMPOTENCY_KEY_MISSING`.
+        3. 422 `VALIDATION` on the body, before any batch, session or dismissal lookup.
+        4. Batch lookup: 404 `BATCH_NOT_FOUND` (unknown id, or another school's batch;
+           never 403 for a resource), then 409 `VISIT_DISASSOCIATED`, then 404
+           `SESSION_NOT_FOUND`.
+        5. State and version: 409 `VERSION_CONFLICT` / `INVALID_TRANSITION` (pre-check),
+           then inside the write transaction 409 `STALE_VERSION` / `INVALID_TRANSITION`.
+        6. Per student, inside the same transaction: 403 `CROSS_SCHOOL_DENIED` when a
+           listed student has no dismissal in this school and session, or 409 when that
+           student's dismissal can't move to `staging_requested`. Either one rolls back
+           the whole request, including the batch transition.
+
+        **Server gap until Backend P2-103 lands (as built at `8b22595`):** there is no
+        body validation. A missing or `null` `studentIds` is 500 `INTERNAL` (nothing
+        written); `[]` is 200 and **writes** (batch `locked → staging`, `dismissals: []`);
+        a string is iterated character by character and returns 403 `CROSS_SCHOOL_DENIED`
+        (nothing written). Duplicates and non-uuid elements are not rejected by a
+        body check today.
       tags: [Operations]
       parameters:
         - $ref: '#/components/parameters/SchoolIdHeader'
@@ -611,6 +641,28 @@ paths:
           description: Staging requested for eligible students
         '400':
           $ref: '#/components/responses/MalformedJsonBody'
+          description: |
+            `VALIDATION` (body is not parseable JSON; see
+            components/responses/MalformedJsonBody), `SCHOOL_SCOPE_REQUIRED`
+            (no `X-School-Id`), or `IDEMPOTENCY_KEY_MISSING`.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+          description: '`UNAUTHENTICATED` (missing, empty or invalid Bearer, or unknown/deactivated actor). Checked first.'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+          description: |
+            `CROSS_SCHOOL_DENIED` (no active membership at `X-School-Id`; checked
+            before roles), `ROLE_DENIED` (actor lacks `rcc_operator`), or, inside
+            the write transaction, `CROSS_SCHOOL_DENIED` when a listed student has
+            no dismissal in this school and session (whole request rolled back).
+        '404':
+          description: |
+            `BATCH_NOT_FOUND` (unknown batch, or a batch of another school; the
+            lookup is school- and tenant-scoped), or `SESSION_NOT_FOUND`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
         '409':
           $ref: '#/components/responses/Conflict'
           description: |
@@ -625,6 +677,22 @@ paths:
             refetch and retry. Nothing is written (P2-059c).
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          description: |
+            422 `VALIDATION` (P2-097g): `studentIds` missing, `null`, not an
+            array, empty, with duplicate entries, or with a non-uuid element.
+            Checked after the caller checks (401/403/400) and before any batch
+            lookup. Nothing is written. Until Backend P2-103 the server returns
+            500, 200 (with a write) or 403 for these bodies instead (see the
+            route description).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              example:
+                code: VALIDATION
+                message: studentIds must be a non-empty array of unique uuids
+                requestId: req-synthetic-p2097g-1
   /dismissals:
     get:
       operationId: listDismissals
@@ -4378,6 +4446,11 @@ components:
           properties:
             studentIds:
               type: array
+              minItems: 1
+              uniqueItems: true
+              description: |
+                P2-097g (PF-3): required, non-empty, unique, uuid strings. Anything else
+                is 422 `VALIDATION` before any lookup; nothing is written.
               items: { type: string, format: uuid }
     AuthorizeHandoffRequest:
       allOf:

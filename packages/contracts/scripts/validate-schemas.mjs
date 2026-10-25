@@ -2038,5 +2038,47 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
   });
 }
 
+// P2-097g: stageBatch studentIds validation (PF-3; Backend P2-103 to implement).
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const dir = join(root, 'fixtures', 'responses');
+  const v = (n) => ajv.getSchema(`rideguard-openapi#/components/schemas/${n}`);
+  const run = (name, fn) => { try { const r = fn(); console.log(`PASS P2-097g ${name}${r ? `: ${r}` : ''}`); passed += 1; } catch (err) { console.error(`FAIL P2-097g ${name}: ${err.message}`); failed += 1; } };
+  const flat = (x) => (x ?? '').replace(/\s+/g, ' ');
+  const op = doc.paths['/batches/{batchId}/stage'].post;
+  run('StageBatchRequest.studentIds required, minItems 1, uniqueItems, uuid items', () => {
+    const inner = doc.components.schemas.StageBatchRequest.allOf[1];
+    const t = inner.properties.studentIds;
+    if (!inner.required.includes('studentIds') || t.type !== 'array' || t.minItems !== 1 || t.uniqueItems !== true || t.items.format !== 'uuid' || t.nullable) throw new Error('shape');
+  });
+  run('request fixtures (1 valid, 6 invalid)', () => {
+    const val = v('StageBatchRequest');
+    const cases = [
+      ['stage-batch-request.valid.json', true],
+      ['stage-batch-request.missing-student-ids.invalid.json', false],
+      ['stage-batch-request.null-student-ids.invalid.json', false],
+      ['stage-batch-request.empty-student-ids.invalid.json', false],
+      ['stage-batch-request.duplicate-student-ids.invalid.json', false],
+      ['stage-batch-request.string-student-ids.invalid.json', false],
+      ['stage-batch-request.non-uuid-element.invalid.json', false],
+    ];
+    for (const [f, ok] of cases) if (val(loadJson(join(dir, f))) !== ok) throw new Error(`${f} must be ${ok ? 'accepted' : 'rejected'}`);
+    return `${cases.length} fixtures`;
+  });
+  run('stageBatch declares 401/403/404/422 with server codes, order, no-write and P2-103 gap', () => {
+    const desc = (c) => flat(op.responses[c]?.description);
+    if (!desc('401').includes('UNAUTHENTICATED')) throw new Error('401');
+    for (const k of ['CROSS_SCHOOL_DENIED', 'ROLE_DENIED']) if (!desc('403').includes(k)) throw new Error(`403 ${k}`);
+    for (const k of ['BATCH_NOT_FOUND', 'SESSION_NOT_FOUND']) if (!desc('404').includes(k)) throw new Error(`404 ${k}`);
+    if (!desc('422').includes('VALIDATION') || op.responses['422'].content['application/json'].example.code !== 'VALIDATION') throw new Error('422');
+    const d = flat(op.description);
+    const order = ['401 `UNAUTHENTICATED`', '403 `ROLE_DENIED`', '422 `VALIDATION` on the body', '404 `BATCH_NOT_FOUND`', '409 `VERSION_CONFLICT`'];
+    let at = -1; for (const k of order) { const i = d.indexOf(k); if (i <= at) throw new Error(`order: ${k}`); at = i; }
+    for (const k of ['writes nothing', 'P2-103', '500 `INTERNAL`', '`[]` is 200', 'CROSS_SCHOOL_DENIED` (nothing written)']) if (!d.includes(k)) throw new Error(`description: ${k}`);
+    if (!v('ErrorBody')(loadJson(join(dir, 'stage-batch.validation.error.json')))) throw new Error('error fixture');
+  });
+}
+
 console.log(`---\npassed=${passed} failed=${failed}`);
 process.exit(failed === 0 ? 0 : 1);

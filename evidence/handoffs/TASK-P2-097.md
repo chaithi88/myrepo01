@@ -302,3 +302,35 @@ Route `POST /batches/{batchId}/stage` (`stageBatch`): `register.ts:507-536` → 
 - What a declared fix would look like: the contract convention is in `components/responses/MalformedJsonBody` ("`VALIDATION` has two statuses"). **400 `VALIDATION` means the body can't be parsed; 422 `VALIDATION` means a field in a parsed body is invalid.** A missing, null, non-array, empty or non-uuid `studentIds` is field-level, so the convention points to **422 `VALIDATION`**, checked before any lookup or write, with nothing written. If Backend prefers 400, that departs from the convention and needs a ruling. Alternatively a specific code (for example `STUDENTS_REQUIRED`, following the existing `*_REQUIRED` family) could be used.
 - The contract change that would follow: `StageBatchRequest.studentIds` gets `minItems: 1` (and possibly `uniqueItems`), plus a declared 422 `VALIDATION` and the existing 401/403/404 on stage.
 - **OPEN (Coordinator with Backend):** whether an empty list is a client error at all (the specs don't say). If it is, use 400 or 422. Not decided here.
+
+## Part 9: stageBatch `studentIds` validation contract (P2-097g, Architect, Oct 25 2026 ~3:55 PM CT)
+Backend agreed to the PF-3 contract (as reported by Coordinator). Branch `task/P2-097g-stage-validation` was cut from main `8b22595`, which already includes P2-097f (`91affd4`).
+
+- `StageBatchRequest.studentIds`: required, `minItems: 1`, `uniqueItems: true`, items `string`/`uuid`.
+- stageBatch responses now declare:
+  - 401 `UNAUTHENTICATED`.
+  - 403 `CROSS_SCHOOL_DENIED` / `ROLE_DENIED`, plus a per-student `CROSS_SCHOOL_DENIED` inside the transaction.
+  - 404 `BATCH_NOT_FOUND` / `SESSION_NOT_FOUND`.
+  - 422 `VALIDATION`, inline with ErrorBody and an example, following the per-route 422 convention. The repo has no shared 422 component.
+  - The 400 description now also lists `SCHOOL_SCOPE_REQUIRED` and `IDEMPOTENCY_KEY_MISSING`.
+- Server codes checked read-only:
+  - `auth/actor.ts`: 401 `UNAUTHENTICATED` at :32, :36 and :52; 400 `SCHOOL_SCOPE_REQUIRED` at :44; 403 `CROSS_SCHOOL_DENIED` at :66-71; 403 `ROLE_DENIED` in `requireRole` at :152-159; 400 `IDEMPOTENCY_KEY_MISSING` at :115.
+  - `batchService.ts:154`: 404 `BATCH_NOT_FOUND`, scoped to school and tenant.
+  - `sessionService.ts:145`: 404 `SESSION_NOT_FOUND`.
+- Order documented in the route description:
+  1. 401.
+  2. Caller checks (400 school scope, 403 membership, 403 role, 400 idempotency key).
+  3. 422 body.
+  4. 404 batch, then 409 `VISIT_DISASSOCIATED`, then 404 session.
+  5. 409 version/state, at pre-check and then in the transaction.
+  6. Per-student 403/409 inside the transaction, which rolls back everything.
+- A refusal writes nothing.
+- **Deviation from the brief's order:** the brief put 422 before all 403/404. The caller-level 403s (`CROSS_SCHOOL_DENIED` membership, `ROLE_DENIED`) come from `resolveActor`/`requireRole`, which run before the handler on every school-scoped route (`register.ts:512`). So I placed them before 422, and 422 comes before any batch, session or dismissal lookup. If Coordinator wants 422 ahead of the role gate, that's a one-line change. **OPEN for Coordinator/Backend.**
+- **Server gap until Backend P2-103:** missing or null studentIds gives 500 `INTERNAL` (no write); `[]` gives 200 **with a write**; a string gives 403 `CROSS_SCHOOL_DENIED` (no write). Duplicates and non-uuid elements aren't body-checked. This is noted in the route and in the 422 description.
+- Related precedent, not changed: `createBatch` returns 400 `VISITS_REQUIRED` for an empty `visitIds` (`batchService.ts:165-166`). This differs from the 422 convention. **OPEN** if Coordinator wants it aligned.
+- Fixtures:
+  - `stage-batch-request.valid.json`
+  - `stage-batch-request.{missing,null,empty,duplicate,string}-student-ids.invalid.json`
+  - `stage-batch-request.non-uuid-element.invalid.json`
+  - `stage-batch.validation.error.json`
+- Validator block `P2-097g` (3 tests). ajv-formats enforces uuid. `npm test`: **passed=194 failed=0** (191 on main before).
