@@ -1,0 +1,55 @@
+health: {"ok":true,"service":"cloud-api","persistence":"pglite"}
+
+Running 3 tests using 1 worker
+
+  ✓  1 [chrome] › tests/e2e/specs/p2-035-delegate-journey.spec.ts:202:7 › P2-035 Parent → Delegate → Teacher → RCC @p2035 › journey: parent create → delegate QR → teacher verify → staff physical → parent+RCC (11.5s)
+  ✘  2 [chrome] › tests/e2e/specs/p2-035-delegate-journey.spec.ts:361:7 › P2-035 Parent → Delegate → Teacher → RCC @p2035 › rejects a revoked delegation (no QR, teacher denial) (3.0m)
+  ✓  3 [chrome] › tests/e2e/specs/p2-035-delegate-journey.spec.ts:420:7 › P2-035 Parent → Delegate → Teacher → RCC @p2035 › rejects an expired delegation (short window the API accepts) (17.8s)
+
+
+  1) [chrome] › tests/e2e/specs/p2-035-delegate-journey.spec.ts:361:7 › P2-035 Parent → Delegate → Teacher → RCC @p2035 › rejects a revoked delegation (no QR, teacher denial) 
+
+    [31mTest timeout of 180000ms exceeded.[39m
+
+    Error: locator.click: Test timeout of 180000ms exceeded.
+    Call log:
+    [2m  - waiting for getByTestId('deleg-list').locator('.list__item').filter({ hasText: 'Pat Revoke P2035 1792186013001' }).getByRole('button', { name: 'Revoke' })[22m
+    [2m    - locator resolved to <button disabled class="chip" type="button">Revoke</button>[22m
+    [2m  - attempting click action[22m
+    [2m    2 × waiting for element to be visible, enabled and stable[22m
+    [2m      - element is not enabled[22m
+    [2m    - retrying click action[22m
+    [2m    - waiting 20ms[22m
+    [2m    2 × waiting for element to be visible, enabled and stable[22m
+    [2m      - element is not enabled[22m
+    [2m    - retrying click action[22m
+    [2m      - waiting 100ms[22m
+    [2m    324 × waiting for element to be visible, enabled and stable[22m
+    [2m        - element is not enabled[22m
+    [2m      - retrying click action[22m
+    [2m        - waiting 500ms[22m
+
+
+      396 |     const row = parent.getByTestId('deleg-list').locator('.list__item', { hasText: revokeName });
+      397 |     parent.once('dialog', (d) => d.accept());
+    > 398 |     await row.getByRole('button', { name: 'Revoke' }).click();
+          |                                                       ^
+      399 |     await expect(row.getByTestId('deleg-chip-revoked')).toBeVisible({ timeout: 15_000 });
+      400 |     const revoked = await delegationState(created.delegationId);
+      401 |     expect(revoked.state).toBe('revoked');
+        at /workspace/rideguard-wt-qa-p2088pm/tests/e2e/specs/p2-035-delegate-journey.spec.ts:398:55
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    evidence/test-runs/2026-10-16-p2-088-postmerge/logs/pw-output/pglite-p2035/p2-035-delegate-journey-P2-1fcb4-ation-no-QR-teacher-denial--chrome/test-failed-2.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: screenshot (image/png) ──────────────────────────────────────────────────────────
+    evidence/test-runs/2026-10-16-p2-088-postmerge/logs/pw-output/pglite-p2035/p2-035-delegate-journey-P2-1fcb4-ation-no-QR-teacher-denial--chrome/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: evidence/test-runs/2026-10-16-p2-088-postmerge/logs/pw-output/pglite-p2035/p2-035-delegate-journey-P2-1fcb4-ation-no-QR-teacher-denial--chrome/error-context.md
+
+  1 failed
+    [chrome] › tests/e2e/specs/p2-035-delegate-journey.spec.ts:361:7 › P2-035 Parent → Delegate → Teacher → RCC @p2035 › rejects a revoked delegation (no QR, teacher denial) 
+  2 passed (3.5m)
+exit=1

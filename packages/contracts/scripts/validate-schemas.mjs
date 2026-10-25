@@ -1746,5 +1746,57 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
   });
 }
 
+// P2-097 Part 1: delegate-pass school timezone (additive, display only).
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const dir = join(root, 'fixtures', 'responses');
+  const v = (n) => ajv.getSchema(`rideguard-openapi#/components/schemas/${n}`);
+  const run = (name, fn) => { try { const r = fn(); console.log(`PASS P2-097 ${name}${r ? `: ${r}` : ''}`); passed += 1; } catch (err) { console.error(`FAIL P2-097 ${name}: ${err.message}`); failed += 1; } };
+  const flat = (x) => (x ?? '').replace(/\s+/g, ' ');
+  run('DelegatePassSnapshot.timezone is optional, nullable IANA string', () => {
+    const s = doc.components.schemas.DelegatePassSnapshot;
+    const t = s.properties.timezone;
+    if (!t || t.type !== 'string' || t.nullable !== true) throw new Error('shape');
+    if (s.required.includes('timezone')) throw new Error('must stay optional (additive)');
+    const d = flat(t.description);
+    for (const k of ['school.timezone', 'no migration', 'time zone unavailable', 'do NOT substitute device time', 'sole authority', 'Display only']) if (!d.includes(k)) throw new Error(`description missing: ${k}`);
+  });
+  run('all four claim routes return DelegatePassSnapshot', () => {
+    const ops = [['/claims/{claimToken}', 'get'], ['/claims/{claimToken}/approve-access', 'post'], ['/claims/{claimToken}/presentations', 'post'], ['/claims/{claimToken}/presentations/renew', 'post']];
+    for (const [p, m] of ops) { const r = doc.paths[p][m].responses['200'].content['application/json'].schema.$ref; if (r !== '#/components/schemas/DelegatePassSnapshot') throw new Error(`${m} ${p}`); }
+    return `${ops.length} routes`;
+  });
+  run('fixtures', () => {
+    const cases = [
+      ['delegate-pass-snapshot.with-timezone.response.json', true],
+      ['delegate-pass-snapshot.school-unknown.null-timezone.response.json', true],
+      ['delegate-pass-snapshot.legacy-no-timezone.response.json', true],
+      ['delegate-pass-snapshot.empty-timezone.invalid.json', false],
+      // Amendment: null dates only on the invalid-token snapshot; "" never.
+      ['delegate-pass-snapshot.invalid-token.null-dates.response.json', true],
+      ['delegate-pass-snapshot.invalid-token.empty-string-dates.invalid.json', false],
+      ['delegate-pass-snapshot.eligible.null-dates.invalid.json', false],
+      ['delegate-pass-snapshot.eligible.empty-string-dates.invalid.json', false],
+    ];
+    for (const [f, ok] of cases) { const val = v('DelegatePassSnapshot'); if (val(loadJson(join(dir, f))) !== ok) throw new Error(`${f} must be ${ok ? 'accepted' : 'rejected'}: ${JSON.stringify(val.errors)}`); }
+    const tz = loadJson(join(dir, cases[0][0])).timezone;
+    new Intl.DateTimeFormat('en-US', { timeZone: tz });
+    return `${cases.length} fixtures`;
+  });
+  run('amendment: schoolDate/windowStart/windowEnd nullable only for outcome invalid', () => {
+    const s = doc.components.schemas.DelegatePassSnapshot;
+    for (const k of ['schoolDate', 'windowStart', 'windowEnd']) { if (s.properties[k].nullable !== true || !s.required.includes(k)) throw new Error(k); }
+    const rule = (s.allOf ?? []).find((x) => x.if?.properties?.outcome?.not?.const === 'invalid');
+    if (!rule || rule.then.properties.schoolDate.type !== 'string') throw new Error('non-invalid outcomes must forbid null');
+    const val = v('DelegatePassSnapshot');
+    const base = loadJson(join(dir, 'delegate-pass-snapshot.with-timezone.response.json'));
+    for (const o of ['eligible', 'expired', 'revoked', 'consumed', 'wrong-window', 'unavailable', 'already-in-progress', 'denied']) {
+      if (val({ ...base, outcome: o, presentation: null, windowStart: null })) throw new Error(`${o} accepted null windowStart`);
+    }
+    return '8 non-invalid outcomes reject null';
+  });
+}
+
 console.log(`---\npassed=${passed} failed=${failed}`);
 process.exit(failed === 0 ? 0 : 1);
