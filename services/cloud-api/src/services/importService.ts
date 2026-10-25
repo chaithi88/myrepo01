@@ -9,6 +9,7 @@ import type { ActorContext } from '../auth/actor.js';
 import type { DbClient } from '../db/types.js';
 import { ApiError } from '../util/errors.js';
 import { sha256 } from '../util/hash.js';
+import { isoTs, isoTsOrNull } from '../util/dbTime.js';
 
 export const IMPORTER_VERSION = 'synth-csv-v1';
 
@@ -503,9 +504,10 @@ function mapJob(
     commitResult: parseJsonField(row.commit_result_json) as CommitResultDto | null,
     errorCode: row.error_code == null ? null : String(row.error_code),
     errorMessage: row.error_message == null ? null : String(row.error_message),
-    createdAt: String(row.created_at),
-    validatedAt: row.validated_at == null ? null : String(row.validated_at),
-    committedAt: row.committed_at == null ? null : String(row.committed_at),
+    // P2-104: driver-neutral ISO 8601 (pg/PGlite return Date; String(Date) was server-local text).
+    createdAt: isoTs(row.created_at),
+    validatedAt: isoTsOrNull(row.validated_at),
+    committedAt: isoTsOrNull(row.committed_at),
     version: Number(row.version),
     ...(extra?.idempotentReplay ? { idempotentReplay: true } : {}),
   };
