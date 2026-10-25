@@ -44,7 +44,10 @@ Mode is **server-pinned** on the dismissal session. Staff cannot toggle school s
 | `33333333-3333-4333-8333-333333333301` | Oak RCC Operator | `rcc_operator`, `pickup_staff` |
 | `33333333-3333-4333-8333-333333333305` | Oak Enhanced Verifier | `enhanced_verifier` |
 | School | Oakridge | `22222222-2222-4222-8222-222222222201` |
-| Enhanced fixtures | session / visit / delegation / QR token | `bbbb2222-…2201` / `bbbb2222-…2211` / `cccc3333-…3301` / `synth-qr-opaque-jordan-2026-09-17` |
+| Enhanced fixtures | session / visit / delegation | `bbbb2222-…2201` / `bbbb2222-…2211` / `cccc3333-…3301` |
+| QR token | not a teacher-web fixture | Operator types or scans the opaque token from the delegate's pass (ParentView / delegate mobile web). Never prefilled. Survives board reload; clears on a visit or school change |
+
+**Dev-only demo helpers (OFF by default, P2-093c).** The "Fill demo token" button and the Jordan shared-outcome banner render only with `NODE_ENV=development` (`next dev`) **and** `NEXT_PUBLIC_RIDEGUARD_DEMO_HELPERS=1`. The button's token comes from `NEXT_PUBLIC_RIDEGUARD_DEMO_QR_TOKEN` in the operator's environment. Get the value from the pass or your local seed output (`qrOpaqueTokenJordan`); it is not written in these docs.
 
 
 ## Enhanced notes (P2-006)
