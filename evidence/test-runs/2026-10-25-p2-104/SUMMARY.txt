@@ -1,0 +1,26 @@
+TASK P2-104: invitation expiry check across drivers + ISO-8601 DTO timestamps (backend)
+Branch task/P2-104-invitation-expiry-iso; base main 75b8c78; local only, nothing pushed or merged.
+Commits: d6c089d (a) expiry fix | 6cd9ab1 (b) invitation/import ISO | 43ce5e5 (c) session schoolDate + ISO tests | tip = evidence commit (see handoff)
+Throwaway pg: 127.0.0.1:55304, /tmp/pg-p2104 (scram, random pw, redacted). Torn down; see teardown.txt. Demo ports, rideguard_cloud, contracts, migrations, seeds, auth and clients were not touched.
+Concurrency: --test-concurrency=2, files run sequentially.
+
+PRE-FIX (75b8c78 src, new tests only): prefix-new-tests-3drivers-75b8c78.txt, 54 tests, 30 pass / 24 fail
+  invitation-expiry-p2-104 (15 per driver): sqljs 15/15 | PGlite 6/15 | pg 6/15
+     PGlite and pg, on accept, approve and deny:
+       expired 1 h before the request      -> 409 INVITATION_NOT_OPEN (refused by SEC-013 lazy expire; wrong code)
+       expires between lazy expire & check -> 200, EXPIRED TOKEN ACCEPTED (accept sets accepted_at; approve -> active + relationship; deny -> denied)
+       boundary expires_at == now          -> 200, EXPIRED TOKEN ACCEPTED (same writes)
+       controls (+1 h, T+1 ms)             -> 200 (correct)
+  invitation-import-iso-p2-104 (3 per driver): sqljs 3/3 | PGlite 0/3 | pg 0/3
+       createdAt was "Sun Oct 25 2026 16:00:17 GMT-0500 (Central Daylight Time)"; schoolDate was "2027-05-17T00:00:00.000Z"
+
+POST-FIX (tip 43ce5e5 src)
+  new tests, 3 drivers          postfix-new-tests-3drivers.txt  54/54 pass (sqljs 18, PGlite 18, pg 18)
+  focused pg p2-066 schoolDate  postfix-focused-pg-p2066.txt    70/70 (sqljs, PGlite, pg)
+  focused pg p2-088 x2 (pg)     postfix-focused-pg-p2088.txt    27/27
+  full sql.js                   postfix-full-sqljs.txt          1046 tests: 1045 pass / 0 fail / 1 skip
+  full PGlite                   postfix-full-pglite.txt         1046 tests: 1045 pass / 0 fail / 1 skip
+  tsc (cloud-api)               postfix-tsc.txt                 exit 0
+  contracts                     postfix-contracts.txt           passed=197 failed=0
+  These guardian/invitation/import files run on sql.js only, so they ran in both full suites but not on pg:
+  guardian-apis-p2-002, guardian-isolation-p2-014, guardian-arrival-p2-077, restricted-guardian-routes-p2-083, synthetic-csv-import-p2-017.
