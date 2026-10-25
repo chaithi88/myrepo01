@@ -216,3 +216,15 @@ npm test -w @rideguard/teacher-web
 ---
 
 *End of verified snapshot. Not a production-readiness claim. Gate remains G0→G1 in progress.*
+
+## P2-100 board refresh — verified 2026-10-25 2:26 PM CT (America/Chicago)
+
+- **main HEAD at refresh base:** `6e5d500` (only evidence merges since `1fe6030`: `1a6d0f5` QA post-merge, `6e5d500` Security P2-088s). No code changes since `1fe6030`.
+- **Last tested product commit (P2-088 integrated):** `b638854` (merged 2026-10-16 4:20 PM CT, approved by Chandra); Security P2-088s4 PASS `8d4c5e4`; QA P2-088q PASS `fad7256`.
+- **Running demo:** `e453dc0` from `/workspace/rideguard-wt-devops-p2089` on 127.0.0.1 (P2-089, evidence `ead2c20`); cloud 0017 applied, **0018 NOT applied**. Demo predates P2-088.
+- **Coordinator re-verification on 1a6d0f5 (2:19–2:26 PM CT, `/workspace/coord-verify-1025/SUMMARY.txt`):** build/typecheck/contracts pass; cloud-api 825/825 sql.js; **PGlite 820/821 (1 fail: media-url-sec010-p2-027; isolated rerun passed)**; teacher 137, parent 33, delegate 31, RCC 219 pass; handoff-r1-r2 7/7 and p2-088q 11/11 on sql.js, PGlite and TCP pg; acceptance 127/127 sql.js, 120/120 TCP pg; TCP pg guard self-test pass. **Migration re-run FAILED:** `0018_p2_088_release_reservation_party.sql` — constraint `release_reservation_exactly_one_party` already exists (not idempotent) → P2-099.
+- **Security findings:** NF-1, NF-2, OPEN-1 fixed in P2-088. Open: **NF-4 (medium)**, NF-5/NF-6/NF-7 (low), P2-086s low (VISIT_MISMATCH vs ALREADY_CONSUMED on delegation route). **SEC-004 OPEN (high, blocks live actuation).** G1 simulated only.
+- **RG-016: partially_complete** — Architect matrix (branch `ffa0f88`, not on main): 3 met, 2 not met (PRD-009.1 bus/walker, T41), 5 unverified.
+- **In progress (assigned Oct 25):** P2-091 QA, P2-091s Security, P2-092 DevOps, P2-093 Teacher, P2-094 Backend, P2-095 Parent, P2-096 RCC, P2-097 Architect, P2-098 Teacher, P2-099 Backend, P2-100 Coordinator.
+- **Open known issues:** QA P2-088 post-merge run partial (a428efc); p2-035 browser journey flaky on PGlite (2/3 fail, untriaged).
+- **Awaiting Chandra:** see `docs/delivery/OPEN_DECISIONS.md` § P2-100.
