@@ -1,0 +1,135 @@
+422,423c422
+<     created_at timestamp with time zone DEFAULT now() NOT NULL,
+<     response_status integer DEFAULT 0 NOT NULL
+---
+>     created_at timestamp with time zone DEFAULT now() NOT NULL
+652,661d650
+< -- Name: rg_lock_probe; Type: TABLE; Schema: public; Owner: -
+< --
+< 
+< CREATE TABLE public.rg_lock_probe (
+<     id integer NOT NULL,
+<     val text NOT NULL
+< );
+< 
+< 
+< --
+770,774c759
+<     held_responsible_staff_id uuid,
+<     hold_disposition text,
+<     hold_reason text,
+<     retain_safe_disposition text,
+<     retain_responsible_staff_id uuid
+---
+>     held_responsible_staff_id uuid
+852,871d836
+< -- Name: visit_party; Type: TABLE; Schema: public; Owner: -
+< --
+< 
+< CREATE TABLE public.visit_party (
+<     id uuid DEFAULT gen_random_uuid() NOT NULL,
+<     tenant_id uuid NOT NULL,
+<     school_id uuid NOT NULL,
+<     visit_id uuid NOT NULL,
+<     student_id uuid NOT NULL,
+<     guardian_user_id uuid,
+<     delegation_id uuid,
+<     recorded_at timestamp with time zone DEFAULT now() NOT NULL,
+<     actor_id uuid NOT NULL,
+<     actor_role text,
+<     source text,
+<     CONSTRAINT visit_party_exactly_one_party CHECK ((((guardian_user_id IS NOT NULL) AND (delegation_id IS NULL)) OR ((guardian_user_id IS NULL) AND (delegation_id IS NOT NULL))))
+< );
+< 
+< 
+< --
+1242,1249d1206
+< -- Name: rg_lock_probe rg_lock_probe_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+< --
+< 
+< ALTER TABLE ONLY public.rg_lock_probe
+<     ADD CONSTRAINT rg_lock_probe_pkey PRIMARY KEY (id);
+< 
+< 
+< --
+1386,1393d1342
+< -- Name: visit_party visit_party_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+< --
+< 
+< ALTER TABLE ONLY public.visit_party
+<     ADD CONSTRAINT visit_party_pkey PRIMARY KEY (id);
+< 
+< 
+< --
+1493,1506d1441
+< -- Name: visit_party_school_visit; Type: INDEX; Schema: public; Owner: -
+< --
+< 
+< CREATE INDEX visit_party_school_visit ON public.visit_party USING btree (school_id, visit_id);
+< 
+< 
+< --
+< -- Name: visit_party_visit_student; Type: INDEX; Schema: public; Owner: -
+< --
+< 
+< CREATE UNIQUE INDEX visit_party_visit_student ON public.visit_party USING btree (visit_id, student_id);
+< 
+< 
+< --
+2416,2471d2350
+< 
+< 
+< --
+< -- Name: visit_party visit_party_actor_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+< --
+< 
+< ALTER TABLE ONLY public.visit_party
+<     ADD CONSTRAINT visit_party_actor_id_fkey FOREIGN KEY (actor_id) REFERENCES public.app_user(id);
+< 
+< 
+< --
+< -- Name: visit_party visit_party_delegation_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+< --
+< 
+< ALTER TABLE ONLY public.visit_party
+<     ADD CONSTRAINT visit_party_delegation_id_fkey FOREIGN KEY (delegation_id) REFERENCES public.delegation(id);
+< 
+< 
+< --
+< -- Name: visit_party visit_party_guardian_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+< --
+< 
+< ALTER TABLE ONLY public.visit_party
+<     ADD CONSTRAINT visit_party_guardian_user_id_fkey FOREIGN KEY (guardian_user_id) REFERENCES public.app_user(id);
+< 
+< 
+< --
+< -- Name: visit_party visit_party_school_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+< --
+< 
+< ALTER TABLE ONLY public.visit_party
+<     ADD CONSTRAINT visit_party_school_id_fkey FOREIGN KEY (school_id) REFERENCES public.school(id);
+< 
+< 
+< --
+< -- Name: visit_party visit_party_student_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+< --
+< 
+< ALTER TABLE ONLY public.visit_party
+<     ADD CONSTRAINT visit_party_student_id_fkey FOREIGN KEY (student_id) REFERENCES public.student(id);
+< 
+< 
+< --
+< -- Name: visit_party visit_party_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+< --
+< 
+< ALTER TABLE ONLY public.visit_party
+<     ADD CONSTRAINT visit_party_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenant(id);
+< 
+< 
+< --
+< -- Name: visit_party visit_party_visit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+< --
+< 
+< ALTER TABLE ONLY public.visit_party
+<     ADD CONSTRAINT visit_party_visit_id_fkey FOREIGN KEY (visit_id) REFERENCES public.vehicle_visit(id);

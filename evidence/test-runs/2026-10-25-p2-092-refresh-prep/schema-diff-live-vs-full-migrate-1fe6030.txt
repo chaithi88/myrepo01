@@ -1,0 +1,37 @@
+623c623
+<     delegation_id uuid NOT NULL,
+---
+>     delegation_id uuid,
+631c631,634
+<     created_at timestamp with time zone DEFAULT now() NOT NULL
+---
+>     created_at timestamp with time zone DEFAULT now() NOT NULL,
+>     guardian_user_id uuid,
+>     visit_party_id uuid,
+>     CONSTRAINT release_reservation_exactly_one_party CHECK ((((delegation_id IS NOT NULL) AND (guardian_user_id IS NULL)) OR ((delegation_id IS NULL) AND (guardian_user_id IS NOT NULL))))
+1471a1475,1481
+> -- Name: release_reservation_one_commit_per_visit_student; Type: INDEX; Schema: public; Owner: -
+> --
+> 
+> CREATE UNIQUE INDEX release_reservation_one_commit_per_visit_student ON public.release_reservation USING btree (session_id, student_id, visit_id) WHERE (release_commit_id IS NOT NULL);
+> 
+> 
+> --
+2106a2117,2124
+> -- Name: release_reservation release_reservation_guardian_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+> --
+> 
+> ALTER TABLE ONLY public.release_reservation
+>     ADD CONSTRAINT release_reservation_guardian_user_id_fkey FOREIGN KEY (guardian_user_id) REFERENCES public.app_user(id);
+> 
+> 
+> --
+2143a2162,2169
+> 
+> 
+> --
+> -- Name: release_reservation release_reservation_visit_party_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+> --
+> 
+> ALTER TABLE ONLY public.release_reservation
+>     ADD CONSTRAINT release_reservation_visit_party_id_fkey FOREIGN KEY (visit_party_id) REFERENCES public.visit_party(id);

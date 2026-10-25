@@ -1,0 +1,39 @@
+7c7
+<  delegation_id          | uuid                     | NO          | 
+---
+>  delegation_id          | uuid                     | YES         | 
+16c16,18
+< (13 rows)
+---
+>  guardian_user_id       | uuid                     | YES         | 
+>  visit_party_id         | uuid                     | YES         | 
+> (15 rows)
+18,19c20,21
+<                        conname                       | contype | convalidated |                   pg_get_constraintdef                    
+< -----------------------------------------------------+---------+--------------+-----------------------------------------------------------
+---
+>                        conname                       | contype | convalidated |                                                          pg_get_constraintdef                                                          
+> -----------------------------------------------------+---------+--------------+----------------------------------------------------------------------------------------------------------------------------------------
+23d24
+<  release_reservation_delegation_id_not_null          | n       | t            | NOT NULL delegation_id
+24a26
+>  release_reservation_exactly_one_party               | c       | t            | CHECK ((((delegation_id IS NOT NULL) AND (guardian_user_id IS NULL)) OR ((delegation_id IS NULL) AND (guardian_user_id IS NOT NULL))))
+25a28
+>  release_reservation_guardian_user_id_fkey           | f       | t            | FOREIGN KEY (guardian_user_id) REFERENCES app_user(id)
+39c42,43
+< (19 rows)
+---
+>  release_reservation_visit_party_id_fkey             | f       | t            | FOREIGN KEY (visit_party_id) REFERENCES visit_party(id)
+> (21 rows)
+41,42c45,46
+<                      indexname                     |                                                                        indexdef                                                                        
+< ---------------------------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------
+---
+>                      indexname                     |                                                                                        indexdef                                                                                         
+> ---------------------------------------------------+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+43a48
+>  release_reservation_one_commit_per_visit_student  | CREATE UNIQUE INDEX release_reservation_one_commit_per_visit_student ON public.release_reservation USING btree (session_id, student_id, visit_id) WHERE (release_commit_id IS NOT NULL)
+46c51
+< (3 rows)
+---
+> (4 rows)

@@ -1,0 +1,85 @@
+## read-only actor inventory (rideguard_cloud) 2026-10-25T14:23:43-05:00
+                  id                  |              tenant_id               |               name               |    timezone     | policy_revision |          created_at           
+--------------------------------------+--------------------------------------+----------------------------------+-----------------+-----------------+-------------------------------
+ 22222222-2222-4222-8222-222222222201 | 11111111-1111-4111-8111-111111111111 | Oakridge Elementary (synthetic)  | America/Chicago |               1 | 2026-09-25 16:23:41.831739-05
+ 22222222-2222-4222-8222-222222222202 | 11111111-1111-4111-8111-111111111111 | Pinecrest Elementary (synthetic) | America/Chicago |               1 | 2026-09-25 16:23:41.831739-05
+(2 rows)
+
+ERROR:  column m.role does not exist
+LINE 1: select u.id, u.display_name, u.email, m.role, s.name school,...
+                                              ^
+HINT:  Perhaps you meant to reference the column "m.roles".
+                  id                  |  display_name   | external_id |              school              | classroom_id 
+--------------------------------------+-----------------+-------------+----------------------------------+--------------
+ 44444444-4444-4444-8444-444444444401 | Alice Synthetic | SYN-OAK-A1  | Oakridge Elementary (synthetic)  | room-101
+ 44444444-4444-4444-8444-444444444402 | Bob Synthetic   | SYN-OAK-B2  | Oakridge Elementary (synthetic)  | room-101
+ 44444444-4444-4444-8444-444444444403 | Carol Synthetic | SYN-PINE-C1 | Pinecrest Elementary (synthetic) | room-202
+ 44444444-4444-4444-8444-444444444404 | Jordan Quinn    | SYN-OAK-J1  | Oakridge Elementary (synthetic)  | room-101
+ 44444444-4444-4444-8444-444444444405 | Riley Quinn     | SYN-OAK-R1  | Oakridge Elementary (synthetic)  | room-101
+(5 rows)
+
+ERROR:  column g.status does not exist
+LINE 1: ...play_name, g.student_id, st.display_name student, g.status, ...
+                                                             ^
+ERROR:  column "status" does not exist
+LINE 1: select id, school_id, student_id, status, school_date, creat...
+                                          ^
+HINT:  Perhaps you meant to reference the column "delegation.state".
+                  id                  |              school_id               | school_date | status |       mode        
+--------------------------------------+--------------------------------------+-------------+--------+-------------------
+ bbbb2222-2222-4222-8222-222222222201 | 22222222-2222-4222-8222-222222222201 | 2026-09-25  | active | ENHANCED_SECURITY
+ 54860825-d5bf-4a22-871d-52903884630d | 22222222-2222-4222-8222-222222222201 | 2026-10-09  | closed | STANDARD
+(2 rows)
+
+                  id                  |              session_id              | state  |          created_at           
+--------------------------------------+--------------------------------------+--------+-------------------------------
+ bbbb2222-2222-4222-8222-222222222211 | bbbb2222-2222-4222-8222-222222222201 | queued | 2026-09-25 16:23:41.831739-05
+(1 row)
+
+                  id                  |               visit_id               |              student_id              |           guardian_user_id           | delegation_id |  actor_role  |       source       |        recorded_at         
+--------------------------------------+--------------------------------------+--------------------------------------+--------------------------------------+---------------+--------------+--------------------+----------------------------
+ 0234023d-d18b-42f0-a41d-d2689396ec13 | bbbb2222-2222-4222-8222-222222222211 | 44444444-4444-4444-8444-444444444404 | 33333333-3333-4333-8333-333333333306 |               | pickup_staff | checkpoint_confirm | 2026-10-16 10:46:15.556-05
+(1 row)
+
+                  id                  |            display_name            |                 email                 |            roles            |              school              | deactivated_at 
+--------------------------------------+------------------------------------+---------------------------------------+-----------------------------+----------------------------------+----------------
+ 33333333-3333-4333-8333-333333333301 | Oak RCC Operator                   | oak-rcc@synthetic.invalid             | {rcc_operator,pickup_staff} | Oakridge Elementary (synthetic)  | 
+ 33333333-3333-4333-8333-333333333302 | Oak Classroom Staff                | oak-teacher@synthetic.invalid         | {classroom_staff}           | Oakridge Elementary (synthetic)  | 
+ 33333333-3333-4333-8333-333333333303 | Pine RCC Operator                  | pine-rcc@synthetic.invalid            | {rcc_operator,pickup_staff} | Pinecrest Elementary (synthetic) | 
+ 33333333-3333-4333-8333-333333333304 | Oak School Admin                   | oak-admin@synthetic.invalid           | {school_admin}              | Oakridge Elementary (synthetic)  | 
+ 33333333-3333-4333-8333-333333333305 | Oak Enhanced Verifier              | oak-verifier@synthetic.invalid        | {enhanced_verifier}         | Oakridge Elementary (synthetic)  | 
+ 33333333-3333-4333-8333-333333333306 | Avery Quinn (demo)                 | avery.quinn@synthetic.invalid         | {guardian}                  | Oakridge Elementary (synthetic)  | 
+ 33333333-3333-4333-8333-333333333307 | Casey Quinn (demo)                 | casey.quinn@synthetic.invalid         | {guardian}                  | Oakridge Elementary (synthetic)  | 
+ 33333333-3333-4333-8333-333333333308 | Pine Guardian (demo)               | pine.guardian@synthetic.invalid       | {guardian}                  | Pinecrest Elementary (synthetic) | 
+ 33333333-3333-4333-8333-3333333333a6 | Oak Pickup Staff (exception cover) | oak-exception-cover@synthetic.invalid | {pickup_staff}              | Oakridge Elementary (synthetic)  | 
+(9 rows)
+
+       guardian       |           guardian_user_id           |     student     |              student_id              |                    permissions                     | effective_to |         restriction_ref         
+----------------------+--------------------------------------+-----------------+--------------------------------------+----------------------------------------------------+--------------+---------------------------------
+ Avery Quinn (demo)   | 33333333-3333-4333-8333-333333333306 | Jordan Quinn    | 44444444-4444-4444-8444-444444444404 | {view_today,request_plan_change,create_delegation} |              | 
+ Avery Quinn (demo)   | 33333333-3333-4333-8333-333333333306 | Riley Quinn     | 44444444-4444-4444-8444-444444444405 | {view_today,request_plan_change,create_delegation} |              | 
+ Casey Quinn (demo)   | 33333333-3333-4333-8333-333333333307 | Jordan Quinn    | 44444444-4444-4444-8444-444444444404 | {view_today}                                       |              | synthetic-restricted-visibility
+ Pine Guardian (demo) | 33333333-3333-4333-8333-333333333308 | Carol Synthetic | 44444444-4444-4444-8444-444444444403 | {view_today,request_plan_change,create_delegation} |              | 
+(4 rows)
+
+                  id                  |   student    |      delegate_name       | school_date | state  |      creator       | version | consumed 
+--------------------------------------+--------------+--------------------------+-------------+--------+--------------------+---------+----------
+ cccc3333-3333-4333-8333-333333333301 | Jordan Quinn | Pat Delegate (synthetic) | 2026-09-25  | active | Avery Quinn (demo) |       1 | f
+(1 row)
+
+ qr_presentations |     newest_expiry      
+------------------+------------------------
+                1 | 2098-12-31 18:00:00-06
+(1 row)
+
+                  id                  |            delegation_id             |         expires_at         | access_approved_at 
+--------------------------------------+--------------------------------------+----------------------------+--------------------
+ dddd4444-4444-4444-8444-444444444401 | cccc3333-3333-4333-8333-333333333301 | 2026-10-02 16:23:41.854-05 | 
+(1 row)
+
+              student_id              | version | crs 
+--------------------------------------+---------+-----
+ 44444444-4444-4444-8444-444444444404 |       1 |   4
+ 44444444-4444-4444-8444-444444444405 |       1 |   0
+(2 rows)
+

@@ -1,0 +1,52 @@
+      column_name       |        data_type         | is_nullable |  column_default   
+------------------------+--------------------------+-------------+-------------------
+ id                     | uuid                     | NO          | gen_random_uuid()
+ tenant_id              | uuid                     | NO          | 
+ school_id              | uuid                     | NO          | 
+ session_id             | uuid                     | NO          | 
+ delegation_id          | uuid                     | YES         | 
+ student_id             | uuid                     | NO          | 
+ visit_id               | uuid                     | YES         | 
+ authorization_revision | integer                  | NO          | 
+ edge_epoch             | integer                  | NO          | 
+ idempotency_key        | text                     | NO          | 
+ expires_at             | timestamp with time zone | NO          | 
+ release_commit_id      | uuid                     | YES         | 
+ created_at             | timestamp with time zone | NO          | now()
+ guardian_user_id       | uuid                     | YES         | 
+ visit_party_id         | uuid                     | YES         | 
+(15 rows)
+
+                       conname                       | contype | convalidated |                                                          pg_get_constraintdef                                                          
+-----------------------------------------------------+---------+--------------+----------------------------------------------------------------------------------------------------------------------------------------
+ release_reservation_authorization_revision_not_null | n       | t            | NOT NULL authorization_revision
+ release_reservation_created_at_not_null             | n       | t            | NOT NULL created_at
+ release_reservation_delegation_id_fkey              | f       | t            | FOREIGN KEY (delegation_id) REFERENCES delegation(id)
+ release_reservation_edge_epoch_not_null             | n       | t            | NOT NULL edge_epoch
+ release_reservation_exactly_one_party               | c       | t            | CHECK ((((delegation_id IS NOT NULL) AND (guardian_user_id IS NULL)) OR ((delegation_id IS NULL) AND (guardian_user_id IS NOT NULL))))
+ release_reservation_expires_at_not_null             | n       | t            | NOT NULL expires_at
+ release_reservation_guardian_user_id_fkey           | f       | t            | FOREIGN KEY (guardian_user_id) REFERENCES app_user(id)
+ release_reservation_id_not_null                     | n       | t            | NOT NULL id
+ release_reservation_idempotency_key_not_null        | n       | t            | NOT NULL idempotency_key
+ release_reservation_pkey                            | p       | t            | PRIMARY KEY (id)
+ release_reservation_school_id_fkey                  | f       | t            | FOREIGN KEY (school_id) REFERENCES school(id)
+ release_reservation_school_id_idempotency_key_key   | u       | t            | UNIQUE (school_id, idempotency_key)
+ release_reservation_school_id_not_null              | n       | t            | NOT NULL school_id
+ release_reservation_session_id_fkey                 | f       | t            | FOREIGN KEY (session_id) REFERENCES dismissal_session(id)
+ release_reservation_session_id_not_null             | n       | t            | NOT NULL session_id
+ release_reservation_student_id_fkey                 | f       | t            | FOREIGN KEY (student_id) REFERENCES student(id)
+ release_reservation_student_id_not_null             | n       | t            | NOT NULL student_id
+ release_reservation_tenant_id_fkey                  | f       | t            | FOREIGN KEY (tenant_id) REFERENCES tenant(id)
+ release_reservation_tenant_id_not_null              | n       | t            | NOT NULL tenant_id
+ release_reservation_visit_id_fkey                   | f       | t            | FOREIGN KEY (visit_id) REFERENCES vehicle_visit(id)
+ release_reservation_visit_party_id_fkey             | f       | t            | FOREIGN KEY (visit_party_id) REFERENCES visit_party(id)
+(21 rows)
+
+                     indexname                     |                                                                                        indexdef                                                                                         
+---------------------------------------------------+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ release_reservation_one_commit                    | CREATE UNIQUE INDEX release_reservation_one_commit ON public.release_reservation USING btree (release_commit_id) WHERE (release_commit_id IS NOT NULL)
+ release_reservation_one_commit_per_visit_student  | CREATE UNIQUE INDEX release_reservation_one_commit_per_visit_student ON public.release_reservation USING btree (session_id, student_id, visit_id) WHERE (release_commit_id IS NOT NULL)
+ release_reservation_pkey                          | CREATE UNIQUE INDEX release_reservation_pkey ON public.release_reservation USING btree (id)
+ release_reservation_school_id_idempotency_key_key | CREATE UNIQUE INDEX release_reservation_school_id_idempotency_key_key ON public.release_reservation USING btree (school_id, idempotency_key)
+(4 rows)
+
