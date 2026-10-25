@@ -1746,5 +1746,40 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
   });
 }
 
+// P2-097 Part 1: delegate-pass school timezone (additive, display only).
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const dir = join(root, 'fixtures', 'responses');
+  const v = (n) => ajv.getSchema(`rideguard-openapi#/components/schemas/${n}`);
+  const run = (name, fn) => { try { const r = fn(); console.log(`PASS P2-097 ${name}${r ? `: ${r}` : ''}`); passed += 1; } catch (err) { console.error(`FAIL P2-097 ${name}: ${err.message}`); failed += 1; } };
+  const flat = (x) => (x ?? '').replace(/\s+/g, ' ');
+  run('DelegatePassSnapshot.timezone is optional, nullable IANA string', () => {
+    const s = doc.components.schemas.DelegatePassSnapshot;
+    const t = s.properties.timezone;
+    if (!t || t.type !== 'string' || t.nullable !== true) throw new Error('shape');
+    if (s.required.includes('timezone')) throw new Error('must stay optional (additive)');
+    const d = flat(t.description);
+    for (const k of ['school.timezone', 'no migration', 'device timezone', 'sole authority', 'Display only']) if (!d.includes(k)) throw new Error(`description missing: ${k}`);
+  });
+  run('all four claim routes return DelegatePassSnapshot', () => {
+    const ops = [['/claims/{claimToken}', 'get'], ['/claims/{claimToken}/approve-access', 'post'], ['/claims/{claimToken}/presentations', 'post'], ['/claims/{claimToken}/presentations/renew', 'post']];
+    for (const [p, m] of ops) { const r = doc.paths[p][m].responses['200'].content['application/json'].schema.$ref; if (r !== '#/components/schemas/DelegatePassSnapshot') throw new Error(`${m} ${p}`); }
+    return `${ops.length} routes`;
+  });
+  run('fixtures', () => {
+    const cases = [
+      ['delegate-pass-snapshot.with-timezone.response.json', true],
+      ['delegate-pass-snapshot.school-unknown.null-timezone.response.json', true],
+      ['delegate-pass-snapshot.legacy-no-timezone.response.json', true],
+      ['delegate-pass-snapshot.empty-timezone.invalid.json', false],
+    ];
+    for (const [f, ok] of cases) { const val = v('DelegatePassSnapshot'); if (val(loadJson(join(dir, f))) !== ok) throw new Error(`${f} must be ${ok ? 'accepted' : 'rejected'}: ${JSON.stringify(val.errors)}`); }
+    const tz = loadJson(join(dir, cases[0][0])).timezone;
+    new Intl.DateTimeFormat('en-US', { timeZone: tz });
+    return `${cases.length} fixtures`;
+  });
+}
+
 console.log(`---\npassed=${passed} failed=${failed}`);
 process.exit(failed === 0 ? 0 : 1);

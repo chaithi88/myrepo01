@@ -1361,6 +1361,7 @@ paths:
       description: |
         Public / lightly gated. Path credential is the opaque claim token only — no student PII.
         Returns DelegatePassSnapshot-shaped payload. presentation is always null here; mint via POST .../presentations.
+        P2-097: snapshot carries `timezone` (school IANA tz, display only; server remains authority on expiry).
         Does not require staff Bearer. Synthetic local auth only for sibling staff routes.
       tags: [Delegate]
       security: []
@@ -4863,6 +4864,23 @@ components:
             - denied
         schoolName: { type: string }
         schoolDate: { type: string, format: date }
+        timezone:
+          type: string
+          nullable: true
+          minLength: 1
+          description: |
+            P2-097 (additive). IANA name of the granting school's timezone (e.g. `America/Chicago`), read
+            from the existing `school.timezone` column (NOT NULL, IANA; no migration). Same field name and
+            meaning as `timezone` on ParentTodayResponse and the pickup-plan list responses.
+            Backend SHOULD send it on every snapshot built from a grant (resolve, approve-access, mint,
+            renew). It is `null` only when the school cannot be determined (e.g. outcome `invalid` for an
+            unknown/empty claim token). Optional in the schema so older servers stay conformant.
+            Display only: clients use it to render `windowStart`, `windowEnd`, `schoolDate` context and
+            `presentation.expiresAt` in school time. If absent, `null`, or not a valid IANA zone, clients
+            fall back to the device timezone and always show a zone abbreviation (P2-069 rule,
+            apps/*/src/lib/dateDisplay.ts). All instants stay UTC ISO-8601; this field never changes them.
+            The server stays the sole authority on presentation validity/expiry: staff validate checks
+            `expiresAt` server-side; the device clock and this field never extend or shorten a pass.
         windowLabel: { type: string }
         windowStart: { type: string, format: date-time }
         windowEnd: { type: string, format: date-time }
