@@ -1,0 +1,87 @@
+# reviewed=1fe6030 driver=sqljs
+TAP version 13
+# Subtest: P2-091s item 9 / NF-9 (sqljs) N2=4 N3=2
+    # Subtest: T0 guard: pg probe is on a throwaway port
+    ok 1 - T0 guard: pg probe is on a throwaway port
+      ---
+      duration_ms: 3.382449
+      ...
+# PROBE[sqljs] S1 before={"id":"97e4e01e","g":"7ecfc3b0","del":null,"actor":"…3301","role":"pickup_staff","source":"checkpoint_confirm","at":"2026-10-25T20:01:02.751Z"}
+# PROBE[sqljs] S1 QR validate -> 200/ok valid=true; after={"id":"97e4e01e","g":null,"del":"4531df12","actor":"…3305","role":"pickup_staff","source":"checkpoint_confirm","at":"2026-10-25T20:01:02.785Z"} sameRowId=true rows=1
+# PROBE[sqljs] S1 audits before=["guardian_arrival_confirm:visit_party"] after=["guardian_arrival_confirm:visit_party"]
+# PROBE[sqljs] S1 guardian re-arrival after overwrite -> 409/VISIT_PARTY_CONFLICT
+# PROBE[sqljs] S1 guardian/neutral reserve after overwrite -> 200/ok reservations=[{"src":"delegate","vp":"97e4e01e","committed":false}]
+# PROBE[sqljs] S1 neutral reserve partyType=delegate neutralCommit=200/ok; delegation-route reserve -> 409/VISIT_MISMATCH commit -> 409/VISIT_MISMATCH; handoff -> 200/ok; reservations=[{"src":"delegate","vp":"97e4e01e","committed":true}] delegation=consumed mixed=0 xorBad=0
+    # Subtest: S1 guardian arrival first, then delegate QR validate (no reservation yet)
+    ok 2 - S1 guardian arrival first, then delegate QR validate (no reservation yet)
+      ---
+      duration_ms: 181.587285
+      ...
+# PROBE[sqljs] S2 before={"id":"42eac759","g":null,"del":"e273c4af","actor":"…3305","role":null,"source":null,"at":"2026-10-25T20:01:02.871Z"} guardian arrival -> 409/VISIT_PARTY_CONFLICT writes=[] after={"id":"42eac759","g":null,"del":"e273c4af","actor":"…3305","role":null,"source":null,"at":"2026-10-25T20:01:02.871Z"} unchanged=true
+    # Subtest: S2 delegate QR first, then guardian arrival (expect 409 VISIT_PARTY_CONFLICT, row unchanged)
+    ok 3 - S2 delegate QR first, then guardian arrival (expect 409 VISIT_PARTY_CONFLICT, row unchanged)
+      ---
+      duration_ms: 43.585784
+      ...
+# PROBE[sqljs] S3 before vp={"id":"a14f77fe","g":"b532616f","del":null,"actor":"…3301","role":"pickup_staff","source":"checkpoint_confirm","at":"2026-10-25T20:01:02.902Z"} res=[{"src":"guardian","vp":"a14f77fe","committed":false}]
+# PROBE[sqljs] S3 QR -> 200/ok valid=true; after vp={"id":"a14f77fe","g":null,"del":"71bb8b6a","actor":"…3305","role":"pickup_staff","source":"checkpoint_confirm","at":"2026-10-25T20:01:02.915Z"} res=[{"src":"guardian","vp":"a14f77fe","committed":false}] mixed=1 xorBad=0
+# PROBE[sqljs] S3 guardian commit of pre-QR reservation -> 409/VISIT_MISMATCH (resolveRecordedParty now delegate; sameParty authorizationProtocolService.ts:1099-1104)
+# PROBE[sqljs] S3 then delegate reserve -> 200/ok commit -> 200/ok; handoff -> 200/ok handoffCommit=731d1f31 delegation=consumed/731d1f31; reservations=[{"src":"delegate","vp":"a14f77fe","committed":true},{"src":"guardian","vp":"a14f77fe","committed":false}] mixed=1 audits=["release.reserve:release_reservation"]
+    # Subtest: S3 guardian arrival + guardian reservation (pending), then delegate QR validate
+    ok 4 - S3 guardian arrival + guardian reservation (pending), then delegate QR validate
+      ---
+      duration_ms: 49.572269
+      ...
+# PROBE[sqljs] S4 before vp={"id":"b9a277ed","g":"a6249c85","del":null,"actor":"…3301","role":"pickup_staff","source":"checkpoint_confirm","at":"2026-10-25T20:01:02.952Z"} res=[{"src":"guardian","vp":"b9a277ed","committed":true}] mixed=0
+# PROBE[sqljs] S4 QR after guardian commit -> 200/ok valid=true reason=-; after vp={"id":"b9a277ed","g":null,"del":"33cdb0b5","actor":"…3305","role":"pickup_staff","source":"checkpoint_confirm","at":"2026-10-25T20:01:02.974Z"} res=[{"src":"guardian","vp":"b9a277ed","committed":true}] mixed=1 xorBad=0
+# PROBE[sqljs] S4 delegate reserve -> 200/ok; handoff -> 200/ok usesGuardianCommit=true; vp at handoff names=delegate; delegation=active; audits=["guardian_arrival_confirm:visit_party","release.reserve:release_reservation","release.commit:release_reservation"]
+    # Subtest: S4 guardian arrival + reserve + COMMIT, then delegate QR validate; guardian handoff afterwards
+    ok 5 - S4 guardian arrival + reserve + COMMIT, then delegate QR validate; guardian handoff afterwards
+      ---
+      duration_ms: 39.980685
+      ...
+# PROBE[sqljs] S4b QR -> 200/ok valid=true; original guardian restricted; handoff -> 403/AUTHORIZATION_INVALID
+    # Subtest: S4b S4 variant: original guardian restricted after the overwrite -> handoff
+    ok 6 - S4b S4 variant: original guardian restricted after the overwrite -> handoff
+      ---
+      duration_ms: 24.670175
+      ...
+# PROBE[sqljs] R1 qr-vs-guardian rounds=4 x2 histogram={"200/ok":16,"409/VISIT_MISMATCH":4} 5xx=0 commits guardian=0 delegate=4 none=0 handoffsOk=4 guardianRowOverwrittenRounds=4 mixedBindingRounds=4 5xxAt=[] bad=0 
+    # Subtest: R1 QR validate+delegate reserve/commit vs guardian reserve/commit (guardian already arrived) x2
+    ok 7 - R1 QR validate+delegate reserve/commit vs guardian reserve/commit (guardian already arrived) x2
+      ---
+      duration_ms: 113.778333
+      ...
+# PROBE[sqljs] R2 qr-vs-guardian rounds=2 x3 histogram={"200/ok":10,"409/VISIT_MISMATCH":4} 5xx=0 commits guardian=0 delegate=2 none=0 handoffsOk=2 guardianRowOverwrittenRounds=2 mixedBindingRounds=2 5xxAt=[] bad=0 
+    # Subtest: R2 same, with two delegates x3
+    ok 8 - R2 same, with two delegates x3
+      ---
+      duration_ms: 71.551031
+      ...
+# PROBE[sqljs] R3 arrival-vs-qr rounds=4 x2 histogram={"200/ok":8} 5xx=0 5xxAt=[] finalParty guardian=0 delegate=4 none=0 bad=0 
+    # Subtest: R3 fresh visit: guardian arrival vs delegate QR validate x2
+    ok 9 - R3 fresh visit: guardian arrival vs delegate QR validate x2
+      ---
+      duration_ms: 31.328848
+      ...
+# PROBE[sqljs] R4 arrival-vs-qr rounds=2 x3 histogram={"200/ok":6} 5xx=0 5xxAt=[] finalParty guardian=0 delegate=2 none=0 bad=0 
+    # Subtest: R4 fresh visit: guardian arrival vs two delegate QR validates x3
+    ok 10 - R4 fresh visit: guardian arrival vs two delegate QR validates x3
+      ---
+      duration_ms: 20.842582
+      ...
+    1..10
+ok 1 - P2-091s item 9 / NF-9 (sqljs) N2=4 N3=2
+  ---
+  duration_ms: 1215.034538
+  type: 'suite'
+  ...
+1..1
+# tests 10
+# suites 1
+# pass 10
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 22691.836446
