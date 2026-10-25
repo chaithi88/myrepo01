@@ -137,7 +137,7 @@ export function guardianPickupBlock(opts: {
 export function guardianStepEnabled(
   step: GuardianPickupStepId,
   p: GuardianPickupProgress,
-  ctx: { blocked: string | null; dismissal: DismissalDto | null; busy: boolean; nowMs: number },
+  ctx: { blocked: string | null; dismissal: DismissalDto | null; busy: boolean; nowMs: number; visitId?: string },
 ): boolean {
   if (ctx.blocked || ctx.busy || !ctx.dismissal) return false;
   const d = ctx.dismissal;
@@ -156,16 +156,43 @@ export function guardianStepEnabled(
     case 'authorize':
       return Boolean(p.commit) && d.state === 'ready_for_pickup';
     case 'physical':
-      return (
-        d.state === 'release_authorized' &&
-        Boolean(d.releaseCommitId) &&
-        Boolean(p.commit) &&
-        p.commit!.releaseCommitId === d.releaseCommitId
-      );
+      // N2: derived from server state so it survives a reload (see recoverGuardianStep).
+      return recoverGuardianStep(d, ctx.visitId ?? d.visitId ?? '', p.commit) === 'physical';
     default:
       return false;
   }
 }
+
+function serverPastCommit(d: DismissalDto | null): boolean {
+  return (d?.state === 'release_authorized' && Boolean(d.releaseCommitId)) || d?.state === 'handed_over';
+}
+
+export type RecoveredGuardianStep = 'physical' | 'done' | null;
+
+/**
+ * N2 (P2-097 Part 2): recover the physical-handoff step from SERVER state after a reload.
+ * - release_authorized + releaseCommitId on THIS visit → physical is next. The server only
+ *   sets that releaseCommitId on authorize after matching a committed reservation for this
+ *   student + visit (dismissalService authorize), so no local commit is needed.
+ * - handed_over on this visit → done.
+ * - If a local commit IS held and its releaseCommitId differs from the server's → null
+ *   (do not hand over; the release belongs to a different commit).
+ * Local state alone never yields a step.
+ */
+export function recoverGuardianStep(
+  d: DismissalDto | null,
+  visitId: string,
+  localCommit: GuardianCommit | null = null,
+): RecoveredGuardianStep {
+  if (!d || !visitId || d.visitId !== visitId) return null;
+  if (d.state === 'handed_over') return 'done';
+  if (d.state !== 'release_authorized' || !d.releaseCommitId) return null;
+  if (localCommit && localCommit.releaseCommitId !== d.releaseCommitId) return null;
+  return 'physical';
+}
+
+export const GUARDIAN_PICKUP_RECOVERED_NOTICE =
+  'Recovered from server: release is authorized, physical handoff is next. The student is NOT handed over yet.';
 
 export function guardianStepDone(
   step: GuardianPickupStepId,
@@ -175,10 +202,12 @@ export function guardianStepDone(
   switch (step) {
     case 'arrival':
       return p.partyRecorded === 'guardian';
+    // Server-derived too: Enhanced authorize requires a committed consumption, so a
+    // release_authorized / handed_over row proves reserve + commit happened (N2).
     case 'reserve':
-      return Boolean(p.reservation);
+      return Boolean(p.reservation) || serverPastCommit(d);
     case 'commit':
-      return Boolean(p.commit);
+      return Boolean(p.commit) || serverPastCommit(d);
     case 'authorize':
       return d?.state === 'release_authorized' || d?.state === 'handed_over';
     case 'physical':
@@ -190,6 +219,13 @@ export function guardianStepDone(
 
 export const NOTHING_RECORDED = 'Nothing was recorded.';
 export const GUARDIAN_PICKUP_NOT_FOUND = 'Not found or unavailable for this school.';
+/**
+ * N1 (P2-097 Part 2): CROSS_SCHOOL_DENIED is the X-School-Id membership check — the signed-in
+ * user is not a member of the selected school. Another school's records are an opaque 404
+ * (GUARDIAN_PICKUP_NOT_FOUND), never this code.
+ */
+export const GUARDIAN_PICKUP_NOT_MEMBER =
+  'Not a member of this school — you are not a member of the selected school (X-School-Id). Switch to a school you belong to.';
 
 /**
  * Plain refusal copy. 4xx refusals write nothing (contract); the copy says so.
@@ -217,7 +253,7 @@ export function formatGuardianPickupRefusal(status: number, code: string): strin
       'Driver verification required — an enhanced_verifier must record a verification on this visit first.',
     RELEASE_HOLD: 'Held — an active hold blocks release.',
     ROLE_DENIED: 'Role denied — guardian pickup requires pickup_staff.',
-    CROSS_SCHOOL_DENIED: 'Cross-school denied — this visit belongs to another school.',
+    CROSS_SCHOOL_DENIED: GUARDIAN_PICKUP_NOT_MEMBER,
     MODE_NOT_ENHANCED: 'Mode not Enhanced — guardian reserve/commit is Enhanced Security only.',
     STALE_EPOCH: 'Stale edge epoch — refresh and retry.',
     VISIT_SESSION_MISMATCH: 'Visit is not in this session.',

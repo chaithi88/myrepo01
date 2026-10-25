@@ -20,6 +20,7 @@ import {
   confirmPhysicalHandoff,
   getApiBaseUrl,
   getMe,
+  getSessionSnapshot,
   listDismissals,
   listVisitStudentGuardians,
   listVisits,
@@ -30,8 +31,11 @@ import { formatGuardianArrivalError } from '../src/lib/guardianArrival';
 import {
   EMPTY_GUARDIAN_PICKUP,
   GUARDIAN_PICKUP_NOT_FOUND,
+  GUARDIAN_PICKUP_NOT_MEMBER,
   NOTHING_RECORDED,
   applyCommitResult,
+  guardianStepEnabled,
+  recoverGuardianStep,
   applyReserveResult,
   formatGuardianPickupRefusal,
   partyDisplayFields,
@@ -41,6 +45,13 @@ import {
 import { newIdempotencyKey } from '../src/lib/idempotency';
 import { mintDemoToken } from '../src/lib/mintDemoToken';
 import type { DismissalDto } from '../src/lib/types';
+import {
+  enhancedReadyCardButtons,
+  enhancedReadyCardStep,
+  runEnhancedAuthorize,
+  runEnhancedPhysical,
+  type HandoffDeps,
+} from '../src/lib/readyCardHandoff';
 import { resolveLiveApiBase } from './liveTestGuard';
 import { assertApiReachable } from '../src/lib/apiTargetGuard';
 
@@ -328,28 +339,111 @@ describe('P2-093 live Enhanced guardian pickup (pickup_staff only, no delegation
     assert.equal((await jordan()).state, 'ready_for_pickup');
   });
 
-  it('step 4 authorize release — release_authorized bound to our commit; NOT handed over', async () => {
+  // ---- P2-093b: Enhanced ready-card split (authorize ≠ physical) + N2 reload recovery ----
+  function countingDeps(calls: string[]): HandoffDeps {
+    return {
+      authorize: (id, body, key) => (calls.push('authorize'), authorizeHandoff(staff, id, body, key)),
+      confirmPhysical: (id, body, key) => (calls.push('confirmPhysical'), confirmPhysicalHandoff(staff, id, body, key)),
+      newKey: newIdempotencyKey,
+      savePending: () => undefined,
+      markResolved: () => undefined,
+      isNetworkError: (e) => e instanceof ApiClientError && e.status === 0,
+    };
+  }
+
+  it('P2-093b ready-card: physical is disabled before authorize; pressing it sends nothing', async () => {
     const d = await jordan();
-    const res = await authorizeHandoff(staff, d.dismissalId, { expectedVersion: d.version, visitId: VISIT }, newIdempotencyKey('it-auth'));
+    assert.equal(d.state, 'ready_for_pickup');
+    const b = enhancedReadyCardButtons({ dismissal: d, online: true, dataStale: false, busy: false });
+    assert.deepEqual([b.step, b.authorizeEnabled, b.physicalEnabled], ['authorize', true, false]);
+    const calls: string[] = [];
+    const out = await runEnhancedPhysical(countingDeps(calls), d);
+    assert.equal(out.ok, false);
+    assert.deepEqual(calls, []);
+    assert.equal((await jordan()).version, d.version);
+    log.push({ step: 'ready-card physical before authorize', sent: calls.length, ui: out.ok ? null : out.message });
+  });
+
+  it('P2-093b ready-card: server refuses physical before authorize (raw call) — nothing recorded', async () => {
+    const d = await jordan();
+    try {
+      await confirmPhysicalHandoff(staff, d.dismissalId, { expectedVersion: d.version, releaseCommitId }, newIdempotencyKey('it93b-phys-early'));
+      assert.fail('physical before authorize must be refused');
+    } catch (e) {
+      assert.ok(e instanceof ApiClientError, String(e));
+      assert.ok(e.status >= 400 && e.status < 500, `${e.status} ${e.code}`);
+      const ui = formatGuardianPickupRefusal(e.status, e.code);
+      assert.ok(ui.endsWith(NOTHING_RECORDED));
+      log.push({ step: 'server physical before authorize', status: e.status, code: e.code, ui });
+    }
+    const after = await jordan();
+    assert.equal(after.state, 'ready_for_pickup');
+    assert.equal(after.version, d.version);
+  });
+
+  it('step 4 (ready-card "Authorize release") — ONE call; release_authorized bound to our commit; NOT handed over', async () => {
+    const d = await jordan();
+    const calls: string[] = [];
+    const out = await runEnhancedAuthorize(countingDeps(calls), d);
+    assert.equal(out.ok, true, out.ok ? '' : out.message);
+    assert.deepEqual(calls, ['authorize'], 'no chaining into physical');
+    if (!out.ok) return;
+    const res = out.dismissal;
     assert.equal(res.state, 'release_authorized');
     assert.equal(res.releaseCommitId, releaseCommitId);
     assert.doesNotMatch(JSON.stringify(res), new RegExp(SYNTHETIC_IDS.userOakGuardianAvery));
-    assert.equal((await jordan()).state, 'release_authorized');
-    log.push({ step: 'authorize', ok: true, state: res.state, releaseCommitMatches: res.releaseCommitId === releaseCommitId });
+    assert.equal((await jordan()).state, 'release_authorized', 'server row stays authorized (not handed over)');
+    log.push({ step: 'authorize (ready-card step 1)', ok: true, calls, state: res.state, releaseCommitMatches: res.releaseCommitId === releaseCommitId });
   });
 
-  it('step 5 physical handoff — handed_over', async () => {
+  it('N1 live: Pine user with X-School-Id Oak → 403 CROSS_SCHOOL_DENIED → "not a member of the selected school"', async () => {
+    const pineAsOak = { actorId: USER_PINE_RCC, schoolId, accessToken: await mintDemoToken(USER_PINE_RCC) };
     const d = await jordan();
-    const res = await confirmPhysicalHandoff(
-      staff,
-      d.dismissalId,
-      { expectedVersion: d.version, releaseCommitId },
-      newIdempotencyKey('it-physical'),
+    const ui = await refusal(
+      confirmPhysicalHandoff(pineAsOak, d.dismissalId, { expectedVersion: d.version, releaseCommitId }, newIdempotencyKey('it93b-n1')),
+      403,
+      'CROSS_SCHOOL_DENIED',
+      'N1 physical as Pine with Oak X-School-Id',
     );
-    assert.equal(res.state, 'handed_over');
-    assert.doesNotMatch(JSON.stringify(res), new RegExp(SYNTHETIC_IDS.userOakGuardianAvery));
-    assert.equal((await jordan()).state, 'handed_over');
-    log.push({ step: 'physical', ok: true, state: res.state });
+    assert.equal(ui, `${GUARDIAN_PICKUP_NOT_MEMBER} ${NOTHING_RECORDED}`);
+    assert.equal((await jordan()).state, 'release_authorized');
+  });
+
+  it('N2 live: simulated reload during release_authorized recovers the physical step from server state only', async () => {
+    // Reload = fresh panel state: no reservation, no commit, nothing remembered locally.
+    const reloaded = { ...EMPTY_GUARDIAN_PICKUP, partyRecorded: 'guardian' as const };
+    const fromList = await jordan();
+    const snap = await getSessionSnapshot(staff, SESSION);
+    assert.ok(snap, "snapshot returned");
+    const fromSnap = snap.dismissals.find((x) => x.dismissalId === fromList.dismissalId) ?? null;
+    for (const [src, d] of [['list', fromList], ['snapshot', fromSnap]] as const) {
+      assert.ok(d, src);
+      assert.equal(d.state, 'release_authorized', src);
+      assert.equal(d.releaseCommitId, releaseCommitId, `${src}: server releaseCommitId is the committed one`);
+      assert.equal(recoverGuardianStep(d, VISIT, null), 'physical', src);
+      const enabled = (['reserve', 'commit', 'authorize', 'physical'] as const).filter((st) =>
+        guardianStepEnabled(st, reloaded, { blocked: null, dismissal: d, busy: false, nowMs: Date.now(), visitId: VISIT }),
+      );
+      assert.deepEqual(enabled, ['physical'], src);
+      assert.equal(enhancedReadyCardStep(d), 'physical', src);
+    }
+    log.push({ step: 'N2 reload recovery', list: recoverGuardianStep(fromList, VISIT, null), snapshot: fromSnap ? recoverGuardianStep(fromSnap, VISIT, null) : null });
+  });
+
+  it('step 5 (ready-card "Confirm physical handoff", after reload) — ONE call using the SERVER releaseCommitId → handed_over', async () => {
+    const d = await jordan(); // server row only; no local commit used
+    const calls: string[] = [];
+    const out = await runEnhancedPhysical(countingDeps(calls), d);
+    assert.equal(out.ok, true, out.ok ? '' : out.message);
+    assert.deepEqual(calls, ['confirmPhysical']);
+    if (!out.ok) return;
+    assert.equal(out.dismissal.state, 'handed_over');
+    assert.doesNotMatch(JSON.stringify(out.dismissal), new RegExp(SYNTHETIC_IDS.userOakGuardianAvery));
+    const after = await jordan();
+    assert.equal(after.state, 'handed_over');
+    assert.equal(recoverGuardianStep(after, VISIT, null), 'done');
+    assert.equal(enhancedReadyCardStep(after), 'done');
+    log.push({ step: 'physical (ready-card step 2, after reload)', ok: true, calls, state: out.dismissal.state });
   });
 
   it('prints the step/refusal log', () => {

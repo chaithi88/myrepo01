@@ -18,7 +18,9 @@ import {
 } from '@/lib/api';
 import {
   EMPTY_GUARDIAN_PICKUP,
+  GUARDIAN_PICKUP_RECOVERED_NOTICE,
   GUARDIAN_PICKUP_REPLAY_NOTE,
+  recoverGuardianStep,
   applyCommitResult,
   applyReserveResult,
   GUARDIAN_PICKUP_STEPS,
@@ -207,6 +209,8 @@ export function GuardianPickupPanel({
     physical: onPhysical,
   };
   const party = progress.commit ?? progress.reservation;
+  /** N2: physical step recovered from server state (e.g. after a reload, no local commit). */
+  const recovered = !progress.commit && recoverGuardianStep(dismissal, visitId, null) === 'physical';
 
   return (
     <section className="panel" data-testid="guardian-pickup-panel" data-auto-chain="false">
@@ -253,7 +257,7 @@ export function GuardianPickupPanel({
       <ol className="actor-list" data-testid="guardian-pickup-steps">
         {GUARDIAN_PICKUP_STEPS.map((step) => {
           const done = guardianStepDone(step, progress, dismissal);
-          const enabled = guardianStepEnabled(step, progress, { blocked, dismissal, busy, nowMs });
+          const enabled = guardianStepEnabled(step, progress, { blocked, dismissal, busy, nowMs, visitId });
           return (
             <li key={step} data-step={step} data-done={done ? 'true' : 'false'}>
               {step === 'arrival' ? (
@@ -284,6 +288,11 @@ export function GuardianPickupPanel({
           );
         })}
       </ol>
+      {recovered && !notice ? (
+        <div className="banner info" role="status" data-testid="guardian-pickup-recovered">
+          {GUARDIAN_PICKUP_RECOVERED_NOTICE}
+        </div>
+      ) : null}
       {notice ? (
         <div className="banner info" role="status" data-testid="guardian-pickup-notice">
           {notice}

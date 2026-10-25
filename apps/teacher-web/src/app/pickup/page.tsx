@@ -1,11 +1,12 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppHeader } from '@/components/AppHeader';
 import { ConnectionBanner } from '@/components/ConnectionBanner';
 import { DismissalCard } from '@/components/DismissalCard';
 import { HandoffConfirmDialog } from '@/components/HandoffConfirmDialog';
+import { EnhancedReadyCardDialog } from '@/components/EnhancedReadyCardDialog';
 import { RetainDialog } from '@/components/RetainDialog';
 import { EnhancedVerifierPanel } from '@/components/EnhancedVerifierPanel';
 import { GuardianPickupPanel } from '@/components/GuardianPickupPanel';
@@ -42,6 +43,14 @@ import {
   savePendingMutation,
 } from '@/lib/idempotency';
 import { studentDisplay } from '@/lib/synthetic-roster';
+import {
+  enhancedReadyCardButtons,
+  readyCardFlow,
+  runEnhancedAuthorize,
+  runEnhancedPhysical,
+  runStandardReadyCardHandoff,
+  type HandoffDeps,
+} from '@/lib/readyCardHandoff';
 import {
   broadStatusLabel,
   domainOutcomeLabel,
@@ -104,6 +113,10 @@ export default function PickupPage() {
   const [enhancedPhysicalDone, setEnhancedPhysicalDone] = useState(false);
   const [enhancedConsumedStudentId, setEnhancedConsumedStudentId] = useState<string | null>(null);
   const [enhancedReleaseCommitId, setEnhancedReleaseCommitId] = useState<string | null>(null);
+  /** P2-093b Enhanced two-step ready-card: per-step notice/error + retry key on unknown outcome. */
+  const [enhancedNotice, setEnhancedNotice] = useState<string | null>(null);
+  const [enhancedError, setEnhancedError] = useState<string | null>(null);
+  const enhancedRetryKey = useRef<Record<string, string>>({});
 
   useEffect(() => {
     const decision = decideWorkspaceRoute({
@@ -128,6 +141,20 @@ export default function PickupPage() {
   }, [visits, actorSchoolId]);
 
 
+  /** P2-093b: real API wiring for the ready-card handoff helpers. */
+  function handoffDeps(): HandoffDeps {
+    const auth = authFromSession(actor!);
+    return {
+      authorize: (id, body, key) => authorizeHandoff(auth, id, body, key),
+      confirmPhysical: (id, body, key) => confirmPhysicalHandoff(auth, id, body, key),
+      newKey: newIdempotencyKey,
+      savePending: savePendingMutation,
+      markResolved: markPendingResolved,
+      isNetworkError: (e) => e instanceof ApiClientError && e.status === 0,
+    };
+  }
+
+  /** STANDARD mode ready-card: unchanged single confirm (authorize then physical). */
   async function commitHandoff(dismissal: DismissalDto): Promise<void> {
     if (!actor || !online || !dismissal.visitId) return;
     if (handoffBlockedByActiveHold(dismissal)) {
@@ -142,63 +169,7 @@ export default function PickupPage() {
     setCardErrors((m) => ({ ...m, [dismissal.dismissalId]: '' }));
 
     try {
-      const auth = authFromSession(actor);
-      let current = dismissal;
-
-      if (current.state === 'ready_for_pickup') {
-        const keyAuth = newIdempotencyKey('handoff-auth');
-        savePendingMutation({
-          requestId: keyAuth,
-          route: 'handoff',
-          dismissalId: current.dismissalId,
-          startedAt: new Date().toISOString(),
-          status: 'pending',
-        });
-        try {
-          current = await authorizeHandoff(
-            auth,
-            current.dismissalId,
-            { expectedVersion: current.version, visitId },
-            keyAuth,
-          );
-          markPendingResolved(keyAuth, 'resolved');
-        } catch (e) {
-          markPendingResolved(keyAuth, 'failed');
-          if (e instanceof ApiClientError && e.status === 0) {
-            throw new Error(`Unknown outcome — recover with Idempotency-Key ${keyAuth}`);
-          }
-          throw e;
-        }
-      }
-
-      if (current.state === 'release_authorized' && current.releaseCommitId) {
-        const keyPhys = newIdempotencyKey('handoff-phys');
-        savePendingMutation({
-          requestId: keyPhys,
-          route: 'confirm-physical-handoff',
-          dismissalId: current.dismissalId,
-          startedAt: new Date().toISOString(),
-          status: 'pending',
-        });
-        try {
-          current = await confirmPhysicalHandoff(
-            auth,
-            current.dismissalId,
-            {
-              expectedVersion: current.version,
-              releaseCommitId: current.releaseCommitId,
-            },
-            keyPhys,
-          );
-          markPendingResolved(keyPhys, 'resolved');
-        } catch (e) {
-          markPendingResolved(keyPhys, 'failed');
-          if (e instanceof ApiClientError && e.status === 0) {
-            throw new Error(`Unknown outcome — recover with Idempotency-Key ${keyPhys}`);
-          }
-          throw e;
-        }
-      }
+      const current = await runStandardReadyCardHandoff(handoffDeps(), dismissal, visitId);
 
       setDismissals((list) =>
         list.map((d) => (d.dismissalId === current.dismissalId ? current : d)),
@@ -214,6 +185,42 @@ export default function PickupPage() {
             : 'Handoff failed';
       setCardErrors((m) => ({ ...m, [dismissal.dismissalId]: msg }));
       await refresh();
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  /**
+   * ENHANCED mode ready-card (P2-093b): two separate user actions. Each runs exactly one
+   * server call; the physical step reads the live server row (release_authorized), never a
+   * locally remembered authorize.
+   */
+  async function runEnhancedStep(step: 'authorize' | 'physical', dismissalId: string): Promise<void> {
+    if (!actor || busyId) return;
+    const live = dismissals.find((d) => d.dismissalId === dismissalId) ?? null;
+    if (!live) return;
+    const gate = enhancedReadyCardButtons({ dismissal: live, online, dataStale, busy: false });
+    if (step === 'authorize' ? !gate.authorizeEnabled : !gate.physicalEnabled) return;
+    setBusyId(dismissalId);
+    setEnhancedNotice(null);
+    setEnhancedError(null);
+    try {
+      const reuse = enhancedRetryKey.current[`${step}:${dismissalId}`] ?? null;
+      const out =
+        step === 'authorize'
+          ? await runEnhancedAuthorize(handoffDeps(), live, reuse)
+          : await runEnhancedPhysical(handoffDeps(), live, reuse);
+      if (out.ok) {
+        delete enhancedRetryKey.current[`${step}:${dismissalId}`];
+        setDismissals((list) => applyActionDismissal(list, out.dismissal));
+        setEnhancedNotice(out.message);
+        if (step === 'physical') setEnhancedPhysicalDone(true);
+      } else {
+        if (out.key) enhancedRetryKey.current[`${step}:${dismissalId}`] = out.key;
+        else delete enhancedRetryKey.current[`${step}:${dismissalId}`];
+        setEnhancedError(out.message);
+        await refresh();
+      }
     } finally {
       setBusyId(null);
     }
@@ -531,7 +538,26 @@ export default function PickupPage() {
         {completed.length === 0 ? <li className="muted">None yet</li> : null}
       </ul>
 
-      {confirmFor && mode ? (
+      {confirmFor && mode && readyCardFlow(mode as OperatingMode) === 'enhanced-two-step' ? (
+        <EnhancedReadyCardDialog
+          studentName={studentDisplay(confirmFor.studentId).displayName}
+          dismissal={dismissals.find((d) => d.dismissalId === confirmFor.dismissalId) ?? null}
+          online={online}
+          dataStale={dataStale}
+          busy={busyId === confirmFor.dismissalId}
+          notice={enhancedNotice}
+          error={enhancedError}
+          onAuthorize={() => void runEnhancedStep('authorize', confirmFor.dismissalId)}
+          onConfirmPhysical={() => void runEnhancedStep('physical', confirmFor.dismissalId)}
+          onClose={() => {
+            setConfirmFor(null);
+            setEnhancedNotice(null);
+            setEnhancedError(null);
+          }}
+        />
+      ) : null}
+
+      {confirmFor && mode && readyCardFlow(mode as OperatingMode) === 'standard-single-confirm' ? (
         <HandoffConfirmDialog
           studentName={studentDisplay(confirmFor.studentId).displayName}
           visitId={confirmFor.visitId ?? '—'}
