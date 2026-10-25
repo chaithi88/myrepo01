@@ -1,0 +1,97 @@
+FOCUSED TCP pg (127.0.0.1:55303, prefix rg_p2103): tip 7d440cd base f5e33e1 :: RG_P2099_DRIVERS=pg node --import tsx --test --test-concurrency=2 test/lock-batch-disassociated-p2-099.test.ts test/migration-0018-idempotent-p2-099.test.ts start Sun Oct 25 15:52:15 CDT 2026
+TAP version 13
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-103","file":"/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/lock-batch-disassociated-p2-099.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55303,"urlHost":"127.0.0.1","urlPort":55303,"url":"postgres://rg_p2103:***@127.0.0.1:55303/rg_p2103_f7d3604d8c18457e","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55303,"current_database":"rg_p2103_f7d3604d8c18457e","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-25T20:52:16.107Z"}
+# Subtest: P2-099 lockBatch disassociated-visit block (pg)
+    # Subtest: control: a forming batch without a disassociated visit locks (200, version +1)
+    ok 1 - control: a forming batch without a disassociated visit locks (200, version +1)
+      ---
+      duration_ms: 44.55863
+      ...
+    # Subtest: forming batch holding a disassociated visit → 409 VISIT_DISASSOCIATED, nothing written; same-key retry still refused
+    ok 2 - forming batch holding a disassociated visit → 409 VISIT_DISASSOCIATED, nothing written; same-key retry still refused
+      ---
+      duration_ms: 28.421135
+      ...
+    # Subtest: same code and order as stageBatch: disassociation is reported before a stale version or wrong state
+    ok 3 - same code and order as stageBatch: disassociation is reported before a stale version or wrong state
+      ---
+      duration_ms: 34.933056
+      ...
+    # Subtest: scope first: another school's actor gets 404 BATCH_NOT_FOUND, not the disassociation detail
+    ok 4 - scope first: another school's actor gets 404 BATCH_NOT_FOUND, not the disassociation detail
+      ---
+      duration_ms: 18.082963
+      ...
+    # Subtest: re-checked inside the write transaction: a disassociation recorded after the pre-check still refuses, nothing written
+    ok 5 - re-checked inside the write transaction: a disassociation recorded after the pre-check still refuses, nothing written
+      ---
+      duration_ms: 21.723201
+      ...
+    1..5
+ok 1 - P2-099 lockBatch disassociated-visit block (pg)
+  ---
+  duration_ms: 517.798442
+  type: 'suite'
+  ...
+# Subtest: P2-099 0018 source shape
+    # Subtest: ADD CONSTRAINT only inside a pg_constraint-guarded DO block; index IF NOT EXISTS; no destructive DDL
+    ok 1 - ADD CONSTRAINT only inside a pg_constraint-guarded DO block; index IF NOT EXISTS; no destructive DDL
+      ---
+      duration_ms: 1.459967
+      ...
+    # Subtest: no migration 0002+ has a bare ADD CONSTRAINT / CREATE TABLE / CREATE INDEX without a guard
+    ok 2 - no migration 0002+ has a bare ADD CONSTRAINT / CREATE TABLE / CREATE INDEX without a guard
+      ---
+      duration_ms: 1.433705
+      ...
+    1..2
+ok 2 - P2-099 0018 source shape
+  ---
+  duration_ms: 3.835009
+  type: 'suite'
+  ...
+# Subtest: P2-099 sqljs parity: schema.sqlite.sql carries the 0018 shape
+    # Subtest: XOR party CHECK enforced and partial unique index present
+    ok 1 - XOR party CHECK enforced and partial unique index present
+      ---
+      duration_ms: 63.222304
+      ...
+    1..1
+ok 3 - P2-099 sqljs parity: schema.sqlite.sql carries the 0018 shape
+  ---
+  duration_ms: 63.476337
+  type: 'suite'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-103","file":"/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/migration-0018-idempotent-p2-099.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55303,"urlHost":"127.0.0.1","urlPort":55303,"url":"postgres://rg_p2103:***@127.0.0.1:55303/rg_p2103_2b888ecadf09417f","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55303,"current_database":"rg_p2103_2b888ecadf09417f","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-25T20:52:16.089Z"}
+# Subtest: P2-099 migration 0018 re-run safety (pg)
+    # Subtest: fresh schema.sql DB: every migration 0002+ applies without error, twice (no "already exists")
+    ok 1 - fresh schema.sql DB: every migration 0002+ applies without error, twice (no "already exists")
+      ---
+      duration_ms: 32.901699
+      ...
+    # Subtest: TCP harness applyProductSchema re-run: no migration falls back to "idempotent skip"
+    ok 2 - TCP harness applyProductSchema re-run: no migration falls back to "idempotent skip"
+      ---
+      duration_ms: 18.181679
+      ...
+    # Subtest: pre-0018 shaped table with a legacy delegation reservation: 0018 applies twice, rows preserved, constraint validated
+    ok 3 - pre-0018 shaped table with a legacy delegation reservation: 0018 applies twice, rows preserved, constraint validated
+      ---
+      duration_ms: 41.663675
+      ...
+    1..3
+ok 4 - P2-099 migration 0018 re-run safety (pg)
+  ---
+  duration_ms: 468.59611
+  type: 'suite'
+  ...
+1..4
+# tests 11
+# suites 4
+# pass 11
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1003.002198
+exit 0 end Sun Oct 25 15:52:16 CDT 2026

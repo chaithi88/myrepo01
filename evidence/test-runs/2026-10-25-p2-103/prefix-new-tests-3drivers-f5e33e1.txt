@@ -1,0 +1,1441 @@
+PRE-FIX: base f5e33e1 src (git checkout main -- services/cloud-api/src), new tests from tip 7d440cd, drivers sqljs+pglite+pg(127.0.0.1:55303), --test-concurrency=2 Sun Oct 25 15:47:53 CDT 2026
+TAP version 13
+# Subtest: P2-103 PF-1 ISO-8601 date/time on delegation + pickup-plan DTOs (sqljs)
+    # Subtest: delegations: create, list, by-id and revoke
+    ok 1 - delegations: create, list, by-id and revoke
+      ---
+      duration_ms: 33.151324
+      ...
+    # Subtest: pickup plans: list and detail carry ISO windowStart/windowEnd and YYYY-MM-DD planDate
+    ok 2 - pickup plans: list and detail carry ISO windowStart/windowEnd and YYYY-MM-DD planDate
+      ---
+      duration_ms: 14.88324
+      ...
+    # Subtest: change requests: create (pending + applied), guardian list, school list, decide and cancel
+    ok 3 - change requests: create (pending + applied), guardian list, school list, decide and cancel
+      ---
+      duration_ms: 26.708921
+      ...
+    # Subtest: every recorded body (all routes above) is ISO-8601 throughout
+    ok 4 - every recorded body (all routes above) is ISO-8601 throughout
+      ---
+      duration_ms: 0.428928
+      ...
+    1..4
+ok 1 - P2-103 PF-1 ISO-8601 date/time on delegation + pickup-plan DTOs (sqljs)
+  ---
+  duration_ms: 196.469364
+  type: 'suite'
+  ...
+# Subtest: P2-103 PF-1 ISO-8601 date/time on delegation + pickup-plan DTOs (pglite)
+    # Subtest: delegations: create, list, by-id and revoke
+    ok 1 - delegations: create, list, by-id and revoke
+      ---
+      duration_ms: 41.915695
+      ...
+    # Subtest: pickup plans: list and detail carry ISO windowStart/windowEnd and YYYY-MM-DD planDate
+    not ok 2 - pickup plans: list and detail carry ISO windowStart/windowEnd and YYYY-MM-DD planDate
+      ---
+      duration_ms: 11.168965
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/pg-iso-dto-p2-103.test.ts:1:3267'
+      failureType: 'testCodeFailure'
+      error: |-
+        plans list: non-ISO fields
+        + actual - expected
+        
+        + [
+        +   '$.plans[0].windowStart=Sun Oct 25 2026 15:00:00 GMT-0500 (Central Daylight Time)',
+        +   '$.plans[0].windowEnd=Sun Oct 25 2026 16:15:00 GMT-0500 (Central Daylight Time)',
+        +   '$.plans[1].windowStart=Sun Oct 25 2026 15:00:00 GMT-0500 (Central Daylight Time)',
+        +   '$.plans[1].windowEnd=Sun Oct 25 2026 16:15:00 GMT-0500 (Central Daylight Time)'
+        + ]
+        - []
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+      actual:
+        0: '$.plans[0].windowStart=Sun Oct 25 2026 15:00:00 GMT-0500 (Central Daylight Time)'
+        1: '$.plans[0].windowEnd=Sun Oct 25 2026 16:15:00 GMT-0500 (Central Daylight Time)'
+        2: '$.plans[1].windowStart=Sun Oct 25 2026 15:00:00 GMT-0500 (Central Daylight Time)'
+        3: '$.plans[1].windowEnd=Sun Oct 25 2026 16:15:00 GMT-0500 (Central Daylight Time)'
+      operator: 'deepStrictEqual'
+      stack: |-
+        assertIso (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/pg-iso-dto-p2-103.test.ts:60:63)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/pg-iso-dto-p2-103.test.ts:105:7)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: change requests: create (pending + applied), guardian list, school list, decide and cancel
+    not ok 3 - change requests: create (pending + applied), guardian list, school list, decide and cancel
+      ---
+      duration_ms: 60.212458
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/pg-iso-dto-p2-103.test.ts:1:4037'
+      failureType: 'testCodeFailure'
+      error: |-
+        create pending: non-ISO fields
+        + actual - expected
+        
+        + [
+        +   '$.changeRequest.createdAt=Sun Oct 25 2026 15:47:56 GMT-0500 (Central Daylight Time)',
+        +   '$.plan.windowStart=Sun Oct 25 2026 15:00:00 GMT-0500 (Central Daylight Time)',
+        +   '$.plan.windowEnd=Sun Oct 25 2026 16:15:00 GMT-0500 (Central Daylight Time)'
+        + ]
+        - []
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+      actual:
+        0: '$.changeRequest.createdAt=Sun Oct 25 2026 15:47:56 GMT-0500 (Central Daylight Time)'
+        1: '$.plan.windowStart=Sun Oct 25 2026 15:00:00 GMT-0500 (Central Daylight Time)'
+        2: '$.plan.windowEnd=Sun Oct 25 2026 16:15:00 GMT-0500 (Central Daylight Time)'
+      operator: 'deepStrictEqual'
+      stack: |-
+        assertIso (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/pg-iso-dto-p2-103.test.ts:60:63)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/pg-iso-dto-p2-103.test.ts:148:9)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: every recorded body (all routes above) is ISO-8601 throughout
+    not ok 4 - every recorded body (all routes above) is ISO-8601 throughout
+      ---
+      duration_ms: 0.955115
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/pg-iso-dto-p2-103.test.ts:1:6381'
+      failureType: 'testCodeFailure'
+      error: |-
+        GET /v1/pickup-plans?schoolDate=2026-10-25: non-ISO fields
+        + actual - expected
+        
+        + [
+        +   '$.plans[0].windowStart=Sun Oct 25 2026 15:00:00 GMT-0500 (Central Daylight Time)',
+        +   '$.plans[0].windowEnd=Sun Oct 25 2026 16:15:00 GMT-0500 (Central Daylight Time)',
+        +   '$.plans[1].windowStart=Sun Oct 25 2026 15:00:00 GMT-0500 (Central Daylight Time)',
+        +   '$.plans[1].windowEnd=Sun Oct 25 2026 16:15:00 GMT-0500 (Central Daylight Time)'
+        + ]
+        - []
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+      actual:
+        0: '$.plans[0].windowStart=Sun Oct 25 2026 15:00:00 GMT-0500 (Central Daylight Time)'
+        1: '$.plans[0].windowEnd=Sun Oct 25 2026 16:15:00 GMT-0500 (Central Daylight Time)'
+        2: '$.plans[1].windowStart=Sun Oct 25 2026 15:00:00 GMT-0500 (Central Daylight Time)'
+        3: '$.plans[1].windowEnd=Sun Oct 25 2026 16:15:00 GMT-0500 (Central Daylight Time)'
+      operator: 'deepStrictEqual'
+      stack: |-
+        assertIso (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/pg-iso-dto-p2-103.test.ts:60:63)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/pg-iso-dto-p2-103.test.ts:158:40)
+        Test.runInAsyncScope (node:async_hooks:206:9)
+        Test.run (node:internal/test_runner/test:796:25)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    1..4
+not ok 2 - P2-103 PF-1 ISO-8601 date/time on delegation + pickup-plan DTOs (pglite)
+  ---
+  duration_ms: 2221.895126
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/pg-iso-dto-p2-103.test.ts:1:1194'
+  failureType: 'subtestsFailed'
+  error: '3 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-103","file":"/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/pg-iso-dto-p2-103.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55303,"urlHost":"127.0.0.1","urlPort":55303,"url":"postgres://rg_p2103:***@127.0.0.1:55303/rg_p2103_3690cd1dcf744ff0","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55303,"current_database":"rg_p2103_3690cd1dcf744ff0","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-25T20:47:56.549Z"}
+# Subtest: P2-103 PF-1 ISO-8601 date/time on delegation + pickup-plan DTOs (pg)
+    # Subtest: delegations: create, list, by-id and revoke
+    ok 1 - delegations: create, list, by-id and revoke
+      ---
+      duration_ms: 19.775288
+      ...
+    # Subtest: pickup plans: list and detail carry ISO windowStart/windowEnd and YYYY-MM-DD planDate
+    not ok 2 - pickup plans: list and detail carry ISO windowStart/windowEnd and YYYY-MM-DD planDate
+      ---
+      duration_ms: 4.290824
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/pg-iso-dto-p2-103.test.ts:1:3267'
+      failureType: 'testCodeFailure'
+      error: |-
+        plans list: non-ISO fields
+        + actual - expected
+        
+        + [
+        +   '$.plans[0].windowStart=Sun Oct 25 2026 15:00:00 GMT-0500 (Central Daylight Time)',
+        +   '$.plans[0].windowEnd=Sun Oct 25 2026 16:15:00 GMT-0500 (Central Daylight Time)',
+        +   '$.plans[1].windowStart=Sun Oct 25 2026 15:00:00 GMT-0500 (Central Daylight Time)',
+        +   '$.plans[1].windowEnd=Sun Oct 25 2026 16:15:00 GMT-0500 (Central Daylight Time)'
+        + ]
+        - []
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+      actual:
+        0: '$.plans[0].windowStart=Sun Oct 25 2026 15:00:00 GMT-0500 (Central Daylight Time)'
+        1: '$.plans[0].windowEnd=Sun Oct 25 2026 16:15:00 GMT-0500 (Central Daylight Time)'
+        2: '$.plans[1].windowStart=Sun Oct 25 2026 15:00:00 GMT-0500 (Central Daylight Time)'
+        3: '$.plans[1].windowEnd=Sun Oct 25 2026 16:15:00 GMT-0500 (Central Daylight Time)'
+      operator: 'deepStrictEqual'
+      stack: |-
+        assertIso (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/pg-iso-dto-p2-103.test.ts:60:63)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/pg-iso-dto-p2-103.test.ts:105:7)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: change requests: create (pending + applied), guardian list, school list, decide and cancel
+    not ok 3 - change requests: create (pending + applied), guardian list, school list, decide and cancel
+      ---
+      duration_ms: 31.848999
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/pg-iso-dto-p2-103.test.ts:1:4037'
+      failureType: 'testCodeFailure'
+      error: |-
+        create pending: non-ISO fields
+        + actual - expected
+        
+        + [
+        +   '$.changeRequest.createdAt=Sun Oct 25 2026 15:47:56 GMT-0500 (Central Daylight Time)',
+        +   '$.plan.windowStart=Sun Oct 25 2026 15:00:00 GMT-0500 (Central Daylight Time)',
+        +   '$.plan.windowEnd=Sun Oct 25 2026 16:15:00 GMT-0500 (Central Daylight Time)'
+        + ]
+        - []
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+      actual:
+        0: '$.changeRequest.createdAt=Sun Oct 25 2026 15:47:56 GMT-0500 (Central Daylight Time)'
+        1: '$.plan.windowStart=Sun Oct 25 2026 15:00:00 GMT-0500 (Central Daylight Time)'
+        2: '$.plan.windowEnd=Sun Oct 25 2026 16:15:00 GMT-0500 (Central Daylight Time)'
+      operator: 'deepStrictEqual'
+      stack: |-
+        assertIso (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/pg-iso-dto-p2-103.test.ts:60:63)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/pg-iso-dto-p2-103.test.ts:148:9)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: every recorded body (all routes above) is ISO-8601 throughout
+    not ok 4 - every recorded body (all routes above) is ISO-8601 throughout
+      ---
+      duration_ms: 0.851438
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/pg-iso-dto-p2-103.test.ts:1:6381'
+      failureType: 'testCodeFailure'
+      error: |-
+        GET /v1/pickup-plans?schoolDate=2026-10-25: non-ISO fields
+        + actual - expected
+        
+        + [
+        +   '$.plans[0].windowStart=Sun Oct 25 2026 15:00:00 GMT-0500 (Central Daylight Time)',
+        +   '$.plans[0].windowEnd=Sun Oct 25 2026 16:15:00 GMT-0500 (Central Daylight Time)',
+        +   '$.plans[1].windowStart=Sun Oct 25 2026 15:00:00 GMT-0500 (Central Daylight Time)',
+        +   '$.plans[1].windowEnd=Sun Oct 25 2026 16:15:00 GMT-0500 (Central Daylight Time)'
+        + ]
+        - []
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+      actual:
+        0: '$.plans[0].windowStart=Sun Oct 25 2026 15:00:00 GMT-0500 (Central Daylight Time)'
+        1: '$.plans[0].windowEnd=Sun Oct 25 2026 16:15:00 GMT-0500 (Central Daylight Time)'
+        2: '$.plans[1].windowStart=Sun Oct 25 2026 15:00:00 GMT-0500 (Central Daylight Time)'
+        3: '$.plans[1].windowEnd=Sun Oct 25 2026 16:15:00 GMT-0500 (Central Daylight Time)'
+      operator: 'deepStrictEqual'
+      stack: |-
+        assertIso (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/pg-iso-dto-p2-103.test.ts:60:63)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/pg-iso-dto-p2-103.test.ts:158:40)
+        Test.runInAsyncScope (node:async_hooks:206:9)
+        Test.run (node:internal/test_runner/test:796:25)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    1..4
+not ok 3 - P2-103 PF-1 ISO-8601 date/time on delegation + pickup-plan DTOs (pg)
+  ---
+  duration_ms: 335.882791
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/pg-iso-dto-p2-103.test.ts:1:1194'
+  failureType: 'subtestsFailed'
+  error: '3 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: P2-103 PF-3 stageBatch studentIds validation (sqljs)
+    # Subtest: control: a valid studentIds stages the batch (200) and requests staging for that student
+    ok 1 - control: a valid studentIds stages the batch (200) and requests staging for that student
+      ---
+      duration_ms: 51.588917
+      ...
+    # Subtest: studentIds missing → 422 VALIDATION, nothing written; same-key retry also 422
+    not ok 2 - studentIds missing → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 13.182107
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:4:2538'
+      failureType: 'testCodeFailure'
+      error: |-
+        missing attempt 1: {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mvoaul6o_ypm81n"}
+        
+        500 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 500
+      operator: 'strictEqual'
+      stack: |-
+        assert422 (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:109:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:149:11)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: studentIds null → 422 VALIDATION, nothing written; same-key retry also 422
+    not ok 3 - studentIds null → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 9.440761
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:4:2538'
+      failureType: 'testCodeFailure'
+      error: |-
+        null attempt 1: {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mvoaul71_ilm7qz"}
+        
+        500 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 500
+      operator: 'strictEqual'
+      stack: |-
+        assert422 (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:109:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:149:11)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: studentIds string "ab" → 422 VALIDATION, nothing written; same-key retry also 422
+    not ok 4 - studentIds string "ab" → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 8.744917
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:4:2538'
+      failureType: 'testCodeFailure'
+      error: |-
+        string "ab" attempt 1: {"code":"CROSS_SCHOOL_DENIED","message":"Student a has no dismissal in this school/session","requestId":"req_mvoaul7a_yxz3hb"}
+        
+        403 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        assert422 (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:109:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:149:11)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: studentIds number → 422 VALIDATION, nothing written; same-key retry also 422
+    not ok 5 - studentIds number → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 7.969021
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:4:2538'
+      failureType: 'testCodeFailure'
+      error: |-
+        number attempt 1: {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mvoaul7i_yvlytl"}
+        
+        500 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 500
+      operator: 'strictEqual'
+      stack: |-
+        assert422 (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:109:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:149:11)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: studentIds object → 422 VALIDATION, nothing written; same-key retry also 422
+    not ok 6 - studentIds object → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 6.951203
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:4:2538'
+      failureType: 'testCodeFailure'
+      error: |-
+        object attempt 1: {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mvoaul7q_y4w2da"}
+        
+        500 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 500
+      operator: 'strictEqual'
+      stack: |-
+        assert422 (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:109:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:149:11)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: studentIds empty [] → 422 VALIDATION, nothing written; same-key retry also 422
+    not ok 7 - studentIds empty [] → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 6.343919
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:4:2538'
+      failureType: 'testCodeFailure'
+      error: |-
+        empty [] attempt 1: {"batch":{"batchId":"2577da24-088c-4264-9e9b-d9066ab4f57d","sessionId":"d30da5a8-33d8-4ea6-97b3-144eeaeda02f","schoolId":"22222222-2222-4222-8222-222222222201","laneId":"lane-1","state":"staging","version":3,"visitIds":["ce6d0cfb-f7e9-4086-9ec9-a63c0a76ef75"]},"dismissals":[]}
+        
+        200 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        assert422 (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:109:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:149:11)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: studentIds non-uuid element → 422 VALIDATION, nothing written; same-key retry also 422
+    not ok 8 - studentIds non-uuid element → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 6.649701
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:4:2538'
+      failureType: 'testCodeFailure'
+      error: |-
+        non-uuid element attempt 1: {"code":"CROSS_SCHOOL_DENIED","message":"Student not-a-uuid has no dismissal in this school/session","requestId":"req_mvoaul83_a6ubfa"}
+        
+        403 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        assert422 (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:109:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:149:11)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: studentIds non-string element → 422 VALIDATION, nothing written; same-key retry also 422
+    not ok 9 - studentIds non-string element → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 5.88242
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:4:2538'
+      failureType: 'testCodeFailure'
+      error: |-
+        non-string element attempt 1: {"code":"CROSS_SCHOOL_DENIED","message":"Student 123 has no dismissal in this school/session","requestId":"req_mvoaul89_d69o8j"}
+        
+        403 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        assert422 (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:109:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:149:11)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: studentIds null element → 422 VALIDATION, nothing written; same-key retry also 422
+    not ok 10 - studentIds null element → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 5.841615
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:4:2538'
+      failureType: 'testCodeFailure'
+      error: |-
+        null element attempt 1: {"code":"CROSS_SCHOOL_DENIED","message":"Student null has no dismissal in this school/session","requestId":"req_mvoaul8f_36wcqb"}
+        
+        403 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        assert422 (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:109:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:149:11)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: studentIds valid + non-uuid element → 422 VALIDATION, nothing written; same-key retry also 422
+    not ok 11 - studentIds valid + non-uuid element → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 7.248639
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:4:2538'
+      failureType: 'testCodeFailure'
+      error: |-
+        valid + non-uuid element attempt 1: {"code":"CROSS_SCHOOL_DENIED","message":"Student x has no dismissal in this school/session","requestId":"req_mvoaul8m_mtmyc5"}
+        
+        403 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        assert422 (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:109:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:149:11)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: studentIds duplicates → 422 VALIDATION, nothing written; same-key retry also 422
+    not ok 12 - studentIds duplicates → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 6.174192
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:4:2538'
+      failureType: 'testCodeFailure'
+      error: |-
+        duplicates attempt 1: {"code":"INVALID_TRANSITION","message":"StudentDismissal cannot 'request_staging' from 'staging_requested'","requestId":"req_mvoaul8s_o69hf8"}
+        
+        409 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 409
+      operator: 'strictEqual'
+      stack: |-
+        assert422 (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:109:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:149:11)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: studentIds duplicates differing only in case → 422 VALIDATION, nothing written; same-key retry also 422
+    not ok 13 - studentIds duplicates differing only in case → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 5.916709
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:4:2538'
+      failureType: 'testCodeFailure'
+      error: |-
+        duplicates differing only in case attempt 1: {"code":"CROSS_SCHOOL_DENIED","message":"Student abcdef01-2345-4678-9abc-def01234f103 has no dismissal in this school/session","requestId":"req_mvoaul8z_zfxik8"}
+        
+        403 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        assert422 (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:109:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:149:11)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: order: 401 (no bearer) comes before 422
+    ok 14 - order: 401 (no bearer) comes before 422
+      ---
+      duration_ms: 5.880966
+      ...
+    # Subtest: contract (StageBatchRequest, 11e0899): the valid body passes; every refused body except case-only duplicates fails the schema
+    ok 15 - contract (StageBatchRequest, 11e0899): the valid body passes; every refused body except case-only duplicates fails the schema
+      ---
+      duration_ms: 4.310022
+      ...
+    # Subtest: order: caller checks first: no X-School-Id 400 SCHOOL_SCOPE_REQUIRED and no membership 403 CROSS_SCHOOL_DENIED, valid or invalid body
+    ok 16 - order: caller checks first: no X-School-Id 400 SCHOOL_SCOPE_REQUIRED and no membership 403 CROSS_SCHOOL_DENIED, valid or invalid body
+      ---
+      duration_ms: 7.022503
+      ...
+    # Subtest: order: role 403 ROLE_DENIED before 422 (route-level gate unchanged), valid or invalid body
+    ok 17 - order: role 403 ROLE_DENIED before 422 (route-level gate unchanged), valid or invalid body
+      ---
+      duration_ms: 6.94928
+      ...
+    # Subtest: order: 400 IDEMPOTENCY_KEY_MISSING before 422, valid or invalid body
+    ok 18 - order: 400 IDEMPOTENCY_KEY_MISSING before 422, valid or invalid body
+      ---
+      duration_ms: 5.94727
+      ...
+    # Subtest: order: 422 before the batch lookup; a valid body then gets 404 BATCH_NOT_FOUND (another school's / unknown batch)
+    not ok 19 - order: 422 before the batch lookup; a valid body then gets 404 BATCH_NOT_FOUND (another school's / unknown batch)
+      ---
+      duration_ms: 5.586203
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:4:5358'
+      failureType: 'testCodeFailure'
+      error: |-
+        pine invalid: {"code":"BATCH_NOT_FOUND","message":"Batch not found in school scope","requestId":"req_mvoaul9z_rxse0k"}
+        
+        404 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 404
+      operator: 'strictEqual'
+      stack: |-
+        assert422 (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:109:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:206:9)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: order: 422 before disassociation 409; a valid body (even a foreign student) gets 409 VISIT_DISASSOCIATED
+    not ok 20 - order: 422 before disassociation 409; a valid body (even a foreign student) gets 409 VISIT_DISASSOCIATED
+      ---
+      duration_ms: 5.598554
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:4:6095'
+      failureType: 'testCodeFailure'
+      error: |-
+        disassociated invalid: {"code":"VISIT_DISASSOCIATED","message":"Visit 1f3740ad-7615-4295-83db-456331e24fda has a recorded disassociation; it cannot be batched or released","requestId":"req_mvoaula4_j82b2i"}
+        
+        409 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 409
+      operator: 'strictEqual'
+      stack: |-
+        assert422 (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:109:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:218:7)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: order: 422 before version/state 409s; batch version/state 409 before the per-student 403
+    not ok 21 - order: 422 before version/state 409s; batch version/state 409 before the per-student 403
+      ---
+      duration_ms: 5.905216
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:4:6597'
+      failureType: 'testCodeFailure'
+      error: |-
+        stale invalid: {"code":"VERSION_CONFLICT","message":"expected version 1 but aggregate is at 2","requestId":"req_mvoaulab_z0ma0f"}
+        
+        409 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 409
+      operator: 'strictEqual'
+      stack: |-
+        assert422 (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:109:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:228:7)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: per-student 403 CROSS_SCHOOL_DENIED last (inside the transaction): whole request rolled back, nothing written
+    ok 22 - per-student 403 CROSS_SCHOOL_DENIED last (inside the transaction): whole request rolled back, nothing written
+      ---
+      duration_ms: 20.402979
+      ...
+    1..22
+not ok 4 - P2-103 PF-3 stageBatch studentIds validation (sqljs)
+  ---
+  duration_ms: 312.775944
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:1:1213'
+  failureType: 'subtestsFailed'
+  error: '15 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: P2-103 PF-3 stageBatch studentIds validation (pglite)
+    # Subtest: control: a valid studentIds stages the batch (200) and requests staging for that student
+    ok 1 - control: a valid studentIds stages the batch (200) and requests staging for that student
+      ---
+      duration_ms: 37.173406
+      ...
+    # Subtest: studentIds missing → 422 VALIDATION, nothing written; same-key retry also 422
+    not ok 2 - studentIds missing → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 28.066626
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:4:2538'
+      failureType: 'testCodeFailure'
+      error: |-
+        missing attempt 1: {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mvoaun07_5pijqv"}
+        
+        500 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 500
+      operator: 'strictEqual'
+      stack: |-
+        assert422 (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:109:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:149:11)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: studentIds null → 422 VALIDATION, nothing written; same-key retry also 422
+    not ok 3 - studentIds null → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 23.460575
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:4:2538'
+      failureType: 'testCodeFailure'
+      error: |-
+        null attempt 1: {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mvoaun0v_udc3er"}
+        
+        500 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 500
+      operator: 'strictEqual'
+      stack: |-
+        assert422 (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:109:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:149:11)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: studentIds string "ab" → 422 VALIDATION, nothing written; same-key retry also 422
+    not ok 4 - studentIds string "ab" → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 29.899251
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:4:2538'
+      failureType: 'testCodeFailure'
+      error: |-
+        string "ab" attempt 1: {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mvoaun1o_9k1pqo"}
+        
+        500 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 500
+      operator: 'strictEqual'
+      stack: |-
+        assert422 (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:109:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:149:11)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: studentIds number → 422 VALIDATION, nothing written; same-key retry also 422
+    not ok 5 - studentIds number → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 21.71166
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:4:2538'
+      failureType: 'testCodeFailure'
+      error: |-
+        number attempt 1: {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mvoaun2b_8xwx2u"}
+        
+        500 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 500
+      operator: 'strictEqual'
+      stack: |-
+        assert422 (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:109:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:149:11)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: studentIds object → 422 VALIDATION, nothing written; same-key retry also 422
+    not ok 6 - studentIds object → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 23.97355
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:4:2538'
+      failureType: 'testCodeFailure'
+      error: |-
+        object attempt 1: {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mvoaun30_0vttie"}
+        
+        500 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 500
+      operator: 'strictEqual'
+      stack: |-
+        assert422 (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:109:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:149:11)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: studentIds empty [] → 422 VALIDATION, nothing written; same-key retry also 422
+    not ok 7 - studentIds empty [] → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 23.186231
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:4:2538'
+      failureType: 'testCodeFailure'
+      error: |-
+        empty [] attempt 1: {"batch":{"batchId":"739c1bee-7b5e-44ba-b8ef-3fe7d758e51e","sessionId":"86d1d0ae-a383-41d2-aedc-fe70c1b53eb9","schoolId":"22222222-2222-4222-8222-222222222201","laneId":"lane-1","state":"staging","version":3,"visitIds":["b4d91062-db3b-4112-b37d-d356227f3cc8"]},"dismissals":[]}
+        
+        200 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        assert422 (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:109:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:149:11)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: studentIds non-uuid element → 422 VALIDATION, nothing written; same-key retry also 422
+    not ok 8 - studentIds non-uuid element → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 24.47551
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:4:2538'
+      failureType: 'testCodeFailure'
+      error: |-
+        non-uuid element attempt 1: {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mvoaun4b_99w926"}
+        
+        500 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 500
+      operator: 'strictEqual'
+      stack: |-
+        assert422 (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:109:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:149:11)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: studentIds non-string element → 422 VALIDATION, nothing written; same-key retry also 422
+    not ok 9 - studentIds non-string element → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 21.140508
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:4:2538'
+      failureType: 'testCodeFailure'
+      error: |-
+        non-string element attempt 1: {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mvoaun4w_74xkbj"}
+        
+        500 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 500
+      operator: 'strictEqual'
+      stack: |-
+        assert422 (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:109:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:149:11)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: studentIds null element → 422 VALIDATION, nothing written; same-key retry also 422
+    not ok 10 - studentIds null element → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 26.735255
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:4:2538'
+      failureType: 'testCodeFailure'
+      error: |-
+        null element attempt 1: {"code":"CROSS_SCHOOL_DENIED","message":"Student null has no dismissal in this school/session","requestId":"req_mvoaun5n_3g5mkt"}
+        
+        403 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        assert422 (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:109:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:149:11)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: studentIds valid + non-uuid element → 422 VALIDATION, nothing written; same-key retry also 422
+    not ok 11 - studentIds valid + non-uuid element → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 22.631282
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:4:2538'
+      failureType: 'testCodeFailure'
+      error: |-
+        valid + non-uuid element attempt 1: {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mvoaun69_x37sv8"}
+        
+        500 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 500
+      operator: 'strictEqual'
+      stack: |-
+        assert422 (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:109:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:149:11)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: studentIds duplicates → 422 VALIDATION, nothing written; same-key retry also 422
+    not ok 12 - studentIds duplicates → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 29.111538
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:4:2538'
+      failureType: 'testCodeFailure'
+      error: |-
+        duplicates attempt 1: {"code":"INVALID_TRANSITION","message":"StudentDismissal cannot 'request_staging' from 'staging_requested'","requestId":"req_mvoaun6z_9son54"}
+        
+        409 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 409
+      operator: 'strictEqual'
+      stack: |-
+        assert422 (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:109:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:149:11)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: studentIds duplicates differing only in case → 422 VALIDATION, nothing written; same-key retry also 422
+    not ok 13 - studentIds duplicates differing only in case → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 26.435091
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:4:2538'
+      failureType: 'testCodeFailure'
+      error: |-
+        duplicates differing only in case attempt 1: {"code":"CROSS_SCHOOL_DENIED","message":"Student abcdef01-2345-4678-9abc-def01234f103 has no dismissal in this school/session","requestId":"req_mvoaun7r_ufqggk"}
+        
+        403 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        assert422 (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:109:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:149:11)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: order: 401 (no bearer) comes before 422
+    ok 14 - order: 401 (no bearer) comes before 422
+      ---
+      duration_ms: 21.330353
+      ...
+    # Subtest: contract (StageBatchRequest, 11e0899): the valid body passes; every refused body except case-only duplicates fails the schema
+    ok 15 - contract (StageBatchRequest, 11e0899): the valid body passes; every refused body except case-only duplicates fails the schema
+      ---
+      duration_ms: 0.722521
+      ...
+    # Subtest: order: caller checks first: no X-School-Id 400 SCHOOL_SCOPE_REQUIRED and no membership 403 CROSS_SCHOOL_DENIED, valid or invalid body
+    ok 16 - order: caller checks first: no X-School-Id 400 SCHOOL_SCOPE_REQUIRED and no membership 403 CROSS_SCHOOL_DENIED, valid or invalid body
+      ---
+      duration_ms: 23.098838
+      ...
+    # Subtest: order: role 403 ROLE_DENIED before 422 (route-level gate unchanged), valid or invalid body
+    ok 17 - order: role 403 ROLE_DENIED before 422 (route-level gate unchanged), valid or invalid body
+      ---
+      duration_ms: 27.099265
+      ...
+    # Subtest: order: 400 IDEMPOTENCY_KEY_MISSING before 422, valid or invalid body
+    ok 18 - order: 400 IDEMPOTENCY_KEY_MISSING before 422, valid or invalid body
+      ---
+      duration_ms: 20.675593
+      ...
+    # Subtest: order: 422 before the batch lookup; a valid body then gets 404 BATCH_NOT_FOUND (another school's / unknown batch)
+    not ok 19 - order: 422 before the batch lookup; a valid body then gets 404 BATCH_NOT_FOUND (another school's / unknown batch)
+      ---
+      duration_ms: 23.203136
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:4:5358'
+      failureType: 'testCodeFailure'
+      error: |-
+        pine invalid: {"code":"BATCH_NOT_FOUND","message":"Batch not found in school scope","requestId":"req_mvoaunb5_vbpnyq"}
+        
+        404 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 404
+      operator: 'strictEqual'
+      stack: |-
+        assert422 (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:109:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:206:9)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: order: 422 before disassociation 409; a valid body (even a foreign student) gets 409 VISIT_DISASSOCIATED
+    not ok 20 - order: 422 before disassociation 409; a valid body (even a foreign student) gets 409 VISIT_DISASSOCIATED
+      ---
+      duration_ms: 18.689657
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:4:6095'
+      failureType: 'testCodeFailure'
+      error: |-
+        disassociated invalid: {"code":"VISIT_DISASSOCIATED","message":"Visit 1564ddbc-5ce5-4c9a-bab5-42ca95987e62 has a recorded disassociation; it cannot be batched or released","requestId":"req_mvoaunbn_17rb2a"}
+        
+        409 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 409
+      operator: 'strictEqual'
+      stack: |-
+        assert422 (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:109:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:218:7)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: order: 422 before version/state 409s; batch version/state 409 before the per-student 403
+    not ok 21 - order: 422 before version/state 409s; batch version/state 409 before the per-student 403
+      ---
+      duration_ms: 22.197004
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:4:6597'
+      failureType: 'testCodeFailure'
+      error: |-
+        stale invalid: {"code":"VERSION_CONFLICT","message":"expected version 1 but aggregate is at 2","requestId":"req_mvoaunc5_wdt1i1"}
+        
+        409 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 409
+      operator: 'strictEqual'
+      stack: |-
+        assert422 (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:109:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:228:7)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: per-student 403 CROSS_SCHOOL_DENIED last (inside the transaction): whole request rolled back, nothing written
+    ok 22 - per-student 403 CROSS_SCHOOL_DENIED last (inside the transaction): whole request rolled back, nothing written
+      ---
+      duration_ms: 59.210983
+      ...
+    1..22
+not ok 5 - P2-103 PF-3 stageBatch studentIds validation (pglite)
+  ---
+  duration_ms: 2706.936661
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:1:1213'
+  failureType: 'subtestsFailed'
+  error: '15 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-103","file":"/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55303,"urlHost":"127.0.0.1","urlPort":55303,"url":"postgres://rg_p2103:***@127.0.0.1:55303/rg_p2103_136220877da64ca6","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55303,"current_database":"rg_p2103_136220877da64ca6","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-25T20:47:57.162Z"}
+# Subtest: P2-103 PF-3 stageBatch studentIds validation (pg)
+    # Subtest: control: a valid studentIds stages the batch (200) and requests staging for that student
+    ok 1 - control: a valid studentIds stages the batch (200) and requests staging for that student
+      ---
+      duration_ms: 24.998873
+      ...
+    # Subtest: studentIds missing → 422 VALIDATION, nothing written; same-key retry also 422
+    not ok 2 - studentIds missing → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 15.516503
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:4:2538'
+      failureType: 'testCodeFailure'
+      error: |-
+        missing attempt 1: {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mvoaunmk_hvk99z"}
+        
+        500 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 500
+      operator: 'strictEqual'
+      stack: |-
+        assert422 (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:109:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:149:11)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: studentIds null → 422 VALIDATION, nothing written; same-key retry also 422
+    not ok 3 - studentIds null → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 12.291822
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:4:2538'
+      failureType: 'testCodeFailure'
+      error: |-
+        null attempt 1: {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mvoaunmx_uj9gxf"}
+        
+        500 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 500
+      operator: 'strictEqual'
+      stack: |-
+        assert422 (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:109:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:149:11)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: studentIds string "ab" → 422 VALIDATION, nothing written; same-key retry also 422
+    not ok 4 - studentIds string "ab" → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 10.592864
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:4:2538'
+      failureType: 'testCodeFailure'
+      error: |-
+        string "ab" attempt 1: {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mvoaunn8_gf7b6h"}
+        
+        500 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 500
+      operator: 'strictEqual'
+      stack: |-
+        assert422 (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:109:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:149:11)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: studentIds number → 422 VALIDATION, nothing written; same-key retry also 422
+    not ok 5 - studentIds number → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 10.95535
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:4:2538'
+      failureType: 'testCodeFailure'
+      error: |-
+        number attempt 1: {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mvoaunnj_u6ohba"}
+        
+        500 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 500
+      operator: 'strictEqual'
+      stack: |-
+        assert422 (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:109:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:149:11)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: studentIds object → 422 VALIDATION, nothing written; same-key retry also 422
+    not ok 6 - studentIds object → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 12.828015
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:4:2538'
+      failureType: 'testCodeFailure'
+      error: |-
+        object attempt 1: {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mvoaunnv_z1ovwx"}
+        
+        500 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 500
+      operator: 'strictEqual'
+      stack: |-
+        assert422 (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:109:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:149:11)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: studentIds empty [] → 422 VALIDATION, nothing written; same-key retry also 422
+    not ok 7 - studentIds empty [] → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 11.611422
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:4:2538'
+      failureType: 'testCodeFailure'
+      error: |-
+        empty [] attempt 1: {"batch":{"batchId":"8b1f021f-465c-42c8-948a-fad8aa0daed8","sessionId":"f363d7bf-b34d-49fe-8935-e2545d744fea","schoolId":"22222222-2222-4222-8222-222222222201","laneId":"lane-1","state":"staging","version":3,"visitIds":["eb6b42cf-c99b-4c3a-9ee8-b4987991ca3d"]},"dismissals":[]}
+        
+        200 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        assert422 (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:109:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:149:11)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: studentIds non-uuid element → 422 VALIDATION, nothing written; same-key retry also 422
+    not ok 8 - studentIds non-uuid element → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 10.928514
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:4:2538'
+      failureType: 'testCodeFailure'
+      error: |-
+        non-uuid element attempt 1: {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mvoaunoi_kqiepz"}
+        
+        500 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 500
+      operator: 'strictEqual'
+      stack: |-
+        assert422 (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:109:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:149:11)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: studentIds non-string element → 422 VALIDATION, nothing written; same-key retry also 422
+    not ok 9 - studentIds non-string element → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 9.581314
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:4:2538'
+      failureType: 'testCodeFailure'
+      error: |-
+        non-string element attempt 1: {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mvoaunos_2n3294"}
+        
+        500 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 500
+      operator: 'strictEqual'
+      stack: |-
+        assert422 (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:109:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:149:11)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: studentIds null element → 422 VALIDATION, nothing written; same-key retry also 422
+    not ok 10 - studentIds null element → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 11.28594
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:4:2538'
+      failureType: 'testCodeFailure'
+      error: |-
+        null element attempt 1: {"code":"CROSS_SCHOOL_DENIED","message":"Student null has no dismissal in this school/session","requestId":"req_mvoaunp3_8dbjer"}
+        
+        403 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        assert422 (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:109:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:149:11)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: studentIds valid + non-uuid element → 422 VALIDATION, nothing written; same-key retry also 422
+    not ok 11 - studentIds valid + non-uuid element → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 11.048164
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:4:2538'
+      failureType: 'testCodeFailure'
+      error: |-
+        valid + non-uuid element attempt 1: {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mvoaunpe_gcn2q9"}
+        
+        500 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 500
+      operator: 'strictEqual'
+      stack: |-
+        assert422 (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:109:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:149:11)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: studentIds duplicates → 422 VALIDATION, nothing written; same-key retry also 422
+    not ok 12 - studentIds duplicates → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 10.733327
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:4:2538'
+      failureType: 'testCodeFailure'
+      error: |-
+        duplicates attempt 1: {"code":"INVALID_TRANSITION","message":"StudentDismissal cannot 'request_staging' from 'staging_requested'","requestId":"req_mvoaunpp_a5d9te"}
+        
+        409 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 409
+      operator: 'strictEqual'
+      stack: |-
+        assert422 (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:109:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:149:11)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: studentIds duplicates differing only in case → 422 VALIDATION, nothing written; same-key retry also 422
+    not ok 13 - studentIds duplicates differing only in case → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 10.365456
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:4:2538'
+      failureType: 'testCodeFailure'
+      error: |-
+        duplicates differing only in case attempt 1: {"code":"CROSS_SCHOOL_DENIED","message":"Student abcdef01-2345-4678-9abc-def01234f103 has no dismissal in this school/session","requestId":"req_mvoaunq0_hmtnbw"}
+        
+        403 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        assert422 (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:109:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:149:11)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: order: 401 (no bearer) comes before 422
+    ok 14 - order: 401 (no bearer) comes before 422
+      ---
+      duration_ms: 7.919882
+      ...
+    # Subtest: contract (StageBatchRequest, 11e0899): the valid body passes; every refused body except case-only duplicates fails the schema
+    ok 15 - contract (StageBatchRequest, 11e0899): the valid body passes; every refused body except case-only duplicates fails the schema
+      ---
+      duration_ms: 4.29566
+      ...
+    # Subtest: order: caller checks first: no X-School-Id 400 SCHOOL_SCOPE_REQUIRED and no membership 403 CROSS_SCHOOL_DENIED, valid or invalid body
+    ok 16 - order: caller checks first: no X-School-Id 400 SCHOOL_SCOPE_REQUIRED and no membership 403 CROSS_SCHOOL_DENIED, valid or invalid body
+      ---
+      duration_ms: 12.22013
+      ...
+    # Subtest: order: role 403 ROLE_DENIED before 422 (route-level gate unchanged), valid or invalid body
+    ok 17 - order: role 403 ROLE_DENIED before 422 (route-level gate unchanged), valid or invalid body
+      ---
+      duration_ms: 10.057725
+      ...
+    # Subtest: order: 400 IDEMPOTENCY_KEY_MISSING before 422, valid or invalid body
+    ok 18 - order: 400 IDEMPOTENCY_KEY_MISSING before 422, valid or invalid body
+      ---
+      duration_ms: 9.905288
+      ...
+    # Subtest: order: 422 before the batch lookup; a valid body then gets 404 BATCH_NOT_FOUND (another school's / unknown batch)
+    not ok 19 - order: 422 before the batch lookup; a valid body then gets 404 BATCH_NOT_FOUND (another school's / unknown batch)
+      ---
+      duration_ms: 8.522834
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:4:5358'
+      failureType: 'testCodeFailure'
+      error: |-
+        pine invalid: {"code":"BATCH_NOT_FOUND","message":"Batch not found in school scope","requestId":"req_mvoaunri_dtwqm4"}
+        
+        404 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 404
+      operator: 'strictEqual'
+      stack: |-
+        assert422 (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:109:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:206:9)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: order: 422 before disassociation 409; a valid body (even a foreign student) gets 409 VISIT_DISASSOCIATED
+    not ok 20 - order: 422 before disassociation 409; a valid body (even a foreign student) gets 409 VISIT_DISASSOCIATED
+      ---
+      duration_ms: 11.461268
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:4:6095'
+      failureType: 'testCodeFailure'
+      error: |-
+        disassociated invalid: {"code":"VISIT_DISASSOCIATED","message":"Visit 0a681aae-28a1-4043-89f3-dc5c8b806b20 has a recorded disassociation; it cannot be batched or released","requestId":"req_mvoaunrt_2m4k77"}
+        
+        409 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 409
+      operator: 'strictEqual'
+      stack: |-
+        assert422 (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:109:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:218:7)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: order: 422 before version/state 409s; batch version/state 409 before the per-student 403
+    not ok 21 - order: 422 before version/state 409s; batch version/state 409 before the per-student 403
+      ---
+      duration_ms: 8.34356
+      location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:4:6597'
+      failureType: 'testCodeFailure'
+      error: |-
+        stale invalid: {"code":"VERSION_CONFLICT","message":"expected version 1 but aggregate is at 2","requestId":"req_mvoauns2_0dlu1i"}
+        
+        409 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 409
+      operator: 'strictEqual'
+      stack: |-
+        assert422 (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:109:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:228:7)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: per-student 403 CROSS_SCHOOL_DENIED last (inside the transaction): whole request rolled back, nothing written
+    ok 22 - per-student 403 CROSS_SCHOOL_DENIED last (inside the transaction): whole request rolled back, nothing written
+      ---
+      duration_ms: 23.608718
+      ...
+    1..22
+not ok 6 - P2-103 PF-3 stageBatch studentIds validation (pg)
+  ---
+  duration_ms: 543.551069
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/stage-batch-validation-p2-103.test.ts:1:1213'
+  failureType: 'subtestsFailed'
+  error: '15 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..6
+# tests 78
+# suites 6
+# pass 27
+# fail 51
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 4129.781505

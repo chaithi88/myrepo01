@@ -1,0 +1,58 @@
+FOCUSED TCP pg (127.0.0.1:55303, prefix rg_p2103): tip 7d440cd base f5e33e1 :: RG_P2094_DRIVERS=pg node --import tsx --test --test-concurrency=2 test/delegation-dto-time-p2-094.test.ts test/delegation-parent-status-p2-094.test.ts start Sun Oct 25 15:52:13 CDT 2026
+TAP version 13
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-103","file":"/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/delegation-dto-time-p2-094.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55303,"urlHost":"127.0.0.1","urlPort":55303,"url":"postgres://rg_p2103:***@127.0.0.1:55303/rg_p2103_4c0786ebe76f4c57","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55303,"current_database":"rg_p2103_4c0786ebe76f4c57","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-25T20:52:13.984Z"}
+# Subtest: P2-094 delegation DTO times (pg)
+    # Subtest: create, list and by-id read return schoolDate YYYY-MM-DD (same day as sent) and ISO windowStart/windowEnd/createdAt
+    ok 1 - create, list and by-id read return schoolDate YYYY-MM-DD (same day as sent) and ISO windowStart/windowEnd/createdAt
+      ---
+      duration_ms: 36.164977
+      ...
+    # Subtest: seeded delegations list: every time field is ISO / YYYY-MM-DD
+    ok 2 - seeded delegations list: every time field is ISO / YYYY-MM-DD
+      ---
+      duration_ms: 4.060549
+      ...
+    1..2
+ok 1 - P2-094 delegation DTO times (pg)
+  ---
+  duration_ms: 385.070767
+  type: 'suite'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-103","file":"/workspace/rideguard-wt-backend-p2103/services/cloud-api/test/delegation-parent-status-p2-094.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55303,"urlHost":"127.0.0.1","urlPort":55303,"url":"postgres://rg_p2103:***@127.0.0.1:55303/rg_p2103_7f576205ca4b445d","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55303,"current_database":"rg_p2103_7f576205ca4b445d","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-25T20:52:13.965Z"}
+# Subtest: P2-094 delegation parentStatus vs guardian pickup (pg)
+    # Subtest: contract text: Delegation.parentStatus enum has no "active" and maps "active / consumed → completed" (P2-020a)
+    ok 1 - contract text: Delegation.parentStatus enum has no "active" and maps "active / consumed → completed" (P2-020a)
+      ---
+      duration_ms: 2.371221
+      ...
+    # Subtest: guardian Enhanced pickup with no delegation: active grant still reads state active (parentStatus unchanged = contract value for active); grant row unchanged (D9)
+    ok 2 - guardian Enhanced pickup with no delegation: active grant still reads state active (parentStatus unchanged = contract value for active); grant row unchanged (D9)
+      ---
+      duration_ms: 81.367503
+      ...
+    # Subtest: the delegate's own consumed grant reads state consumed, parentStatus completed, with its release commit id
+    ok 3 - the delegate's own consumed grant reads state consumed, parentStatus completed, with its release commit id
+      ---
+      duration_ms: 34.04337
+      ...
+    # Subtest: every listed grant: parentStatus is a function of its own state only
+    ok 4 - every listed grant: parentStatus is a function of its own state only
+      ---
+      duration_ms: 2.886965
+      ...
+    1..4
+ok 2 - P2-094 delegation parentStatus vs guardian pickup (pg)
+  ---
+  duration_ms: 454.948332
+  type: 'suite'
+  ...
+1..2
+# tests 6
+# suites 2
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 877.320391
+exit 0 end Sun Oct 25 15:52:14 CDT 2026
