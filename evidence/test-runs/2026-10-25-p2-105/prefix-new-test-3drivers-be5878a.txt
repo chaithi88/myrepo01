@@ -1,0 +1,198 @@
+PRE-FIX: base be5878a (src unchanged), new test only, drivers sqljs+pglite+pg(127.0.0.1:55305), --test-concurrency=2 Sun Oct 25 16:23:29 CDT 2026
+TAP version 13
+# Subtest: P2-105 invitation acceptToken not stored or replayed via idempotency (sqljs)
+    # Subtest: (3)+(1) first 201 returns a working acceptToken; the stored idempotency row has no acceptToken and no token substring
+    not ok 1 - (3)+(1) first 201 returns a working acceptToken; the stored idempotency row has no acceptToken and no token substring
+      ---
+      duration_ms: 75.257021
+      location: '/workspace/rideguard-wt-backend-p2105/services/cloud-api/test/invitation-token-idempotency-p2-105.test.ts:1:1894'
+      failureType: 'testCodeFailure'
+      error: |-
+        stored body has acceptToken: {"invitationId":"66de17bd-24e8-4769-b03c-e6ef79cde5a8","schoolId":"22222222-2222-4222-8222-222222222201","familyId":null,"guardianUserId":"53692530-ea0f-407c-abcc-aba64915d7bf","guardianDisplayName":"P2-105 guardian","studentId":"44444444-4444-4444-8444-444444444401","studentDisplayName":"Alice Synt
+        
+        true !== false
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: false
+      actual: true
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2105/services/cloud-api/test/invitation-token-idempotency-p2-105.test.ts:72:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Promise.all (index 0)
+        async Suite.run (node:internal/test_runner/test:1135:7)
+        async Test.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: (2) same-key replay returns the same invitation (201, no new row) without acceptToken, before and after the token is used
+    not ok 2 - (2) same-key replay returns the same invitation (201, no new row) without acceptToken, before and after the token is used
+      ---
+      duration_ms: 10.63118
+      location: '/workspace/rideguard-wt-backend-p2105/services/cloud-api/test/invitation-token-idempotency-p2-105.test.ts:1:3444'
+      failureType: 'testCodeFailure'
+      error: |-
+        replay before use returned acceptToken: {"invitationId":"bcc3de91-a9ad-4c56-a398-4a4cb0f819d5","schoolId":"22222222-2222-4222-8222-222222222201","familyId":null,"guardianUserId":"df47d2d5-63a0-4f9f-a4f3-9d23c2a9ae47","guardianDisplayName":"P2-105 guardian","studentId":"44444444-4444-4444-8444-444444444401","studentDisplayName":"Alice Synthetic","state":"pending_school_approval","permissions":["view_today"],"note":"P2-105 replay","issuedByUserId":"33333333-3333-4333-8333-333333333304","createdAt":"2026-10-25T21:23:31.416Z","expiresAt":"2026-11-01T21:23:31.416Z","acceptedAt":null,"version":1,"acceptToken":"inv_FVhJPYIu91nruUYXRqEjh1AT-W_FWAaY"}
+        
+        true !== false
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: false
+      actual: true
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2105/services/cloud-api/test/invitation-token-idempotency-p2-105.test.ts:91:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: (4) same key with a different body → 409 IDEMPOTENCY_KEY_REUSE; stored request_hash and body unchanged
+    ok 3 - (4) same key with a different body → 409 IDEMPOTENCY_KEY_REUSE; stored request_hash and body unchanged
+      ---
+      duration_ms: 22.19558
+      ...
+    1..3
+not ok 1 - P2-105 invitation acceptToken not stored or replayed via idempotency (sqljs)
+  ---
+  duration_ms: 592.397419
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2105/services/cloud-api/test/invitation-token-idempotency-p2-105.test.ts:1:697'
+  failureType: 'subtestsFailed'
+  error: '2 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: P2-105 invitation acceptToken not stored or replayed via idempotency (pglite)
+    # Subtest: (3)+(1) first 201 returns a working acceptToken; the stored idempotency row has no acceptToken and no token substring
+    not ok 1 - (3)+(1) first 201 returns a working acceptToken; the stored idempotency row has no acceptToken and no token substring
+      ---
+      duration_ms: 74.752379
+      location: '/workspace/rideguard-wt-backend-p2105/services/cloud-api/test/invitation-token-idempotency-p2-105.test.ts:1:1894'
+      failureType: 'testCodeFailure'
+      error: |-
+        stored body has acceptToken: {"note":null,"state":"pending_school_approval","version":1,"familyId":null,"schoolId":"22222222-2222-4222-8222-222222222201","createdAt":"2026-10-25T21:23:36.165Z","expiresAt":"2026-11-01T21:23:36.165Z","studentId":"44444444-4444-4444-8444-444444444401","acceptedAt":null,"acceptToken":"inv_7g7r75lZ5
+        
+        true !== false
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: false
+      actual: true
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2105/services/cloud-api/test/invitation-token-idempotency-p2-105.test.ts:72:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Promise.all (index 0)
+        async Suite.run (node:internal/test_runner/test:1135:7)
+        async Test.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: (2) same-key replay returns the same invitation (201, no new row) without acceptToken, before and after the token is used
+    not ok 2 - (2) same-key replay returns the same invitation (201, no new row) without acceptToken, before and after the token is used
+      ---
+      duration_ms: 35.470554
+      location: '/workspace/rideguard-wt-backend-p2105/services/cloud-api/test/invitation-token-idempotency-p2-105.test.ts:1:3444'
+      failureType: 'testCodeFailure'
+      error: |-
+        replay before use returned acceptToken: {"note":"P2-105 replay","state":"pending_school_approval","version":1,"familyId":null,"schoolId":"22222222-2222-4222-8222-222222222201","createdAt":"2026-10-25T21:23:36.207Z","expiresAt":"2026-11-01T21:23:36.206Z","studentId":"44444444-4444-4444-8444-444444444401","acceptedAt":null,"acceptToken":"inv_Ae7T7kl0u702la_RdXknAuxQ86VcoT7I","permissions":["view_today"],"invitationId":"44833e88-1714-4a27-a946-4d4dfbe9f7ce","guardianUserId":"9badff0c-1975-42e1-b829-cf9d6a7a3928","issuedByUserId":"33333333-3333-4333-8333-333333333304","studentDisplayName":"Alice Synthetic","guardianDisplayName":"P2-105 guardian"}
+        
+        true !== false
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: false
+      actual: true
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2105/services/cloud-api/test/invitation-token-idempotency-p2-105.test.ts:91:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: (4) same key with a different body → 409 IDEMPOTENCY_KEY_REUSE; stored request_hash and body unchanged
+    ok 3 - (4) same key with a different body → 409 IDEMPOTENCY_KEY_REUSE; stored request_hash and body unchanged
+      ---
+      duration_ms: 107.443129
+      ...
+    1..3
+not ok 2 - P2-105 invitation acceptToken not stored or replayed via idempotency (pglite)
+  ---
+  duration_ms: 4903.747511
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2105/services/cloud-api/test/invitation-token-idempotency-p2-105.test.ts:1:697'
+  failureType: 'subtestsFailed'
+  error: '2 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-105","file":"/workspace/rideguard-wt-backend-p2105/services/cloud-api/test/invitation-token-idempotency-p2-105.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55305,"urlHost":"127.0.0.1","urlPort":55305,"url":"postgres://rg_p2105:***@127.0.0.1:55305/rg_p2105_8b01ba8cde694552","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55305,"current_database":"rg_p2105_8b01ba8cde694552","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-25T21:23:37.421Z"}
+# Subtest: P2-105 invitation acceptToken not stored or replayed via idempotency (pg)
+    # Subtest: (3)+(1) first 201 returns a working acceptToken; the stored idempotency row has no acceptToken and no token substring
+    not ok 1 - (3)+(1) first 201 returns a working acceptToken; the stored idempotency row has no acceptToken and no token substring
+      ---
+      duration_ms: 25.287599
+      location: '/workspace/rideguard-wt-backend-p2105/services/cloud-api/test/invitation-token-idempotency-p2-105.test.ts:1:1894'
+      failureType: 'testCodeFailure'
+      error: |-
+        stored body has acceptToken: {"note":null,"state":"pending_school_approval","version":1,"familyId":null,"schoolId":"22222222-2222-4222-8222-222222222201","createdAt":"2026-10-25T21:23:37.461Z","expiresAt":"2026-11-01T21:23:37.461Z","studentId":"44444444-4444-4444-8444-444444444401","acceptedAt":null,"acceptToken":"inv_zKeuV5N2M
+        
+        true !== false
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: false
+      actual: true
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2105/services/cloud-api/test/invitation-token-idempotency-p2-105.test.ts:72:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Promise.all (index 0)
+        async Suite.run (node:internal/test_runner/test:1135:7)
+        async Test.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: (2) same-key replay returns the same invitation (201, no new row) without acceptToken, before and after the token is used
+    not ok 2 - (2) same-key replay returns the same invitation (201, no new row) without acceptToken, before and after the token is used
+      ---
+      duration_ms: 26.597574
+      location: '/workspace/rideguard-wt-backend-p2105/services/cloud-api/test/invitation-token-idempotency-p2-105.test.ts:1:3444'
+      failureType: 'testCodeFailure'
+      error: |-
+        replay before use returned acceptToken: {"note":"P2-105 replay","state":"pending_school_approval","version":1,"familyId":null,"schoolId":"22222222-2222-4222-8222-222222222201","createdAt":"2026-10-25T21:23:37.484Z","expiresAt":"2026-11-01T21:23:37.483Z","studentId":"44444444-4444-4444-8444-444444444401","acceptedAt":null,"acceptToken":"inv_xCFw9aPwv2F83uWp2HwCKB-hTPWaFaoB","permissions":["view_today"],"invitationId":"62e83f63-6ffd-4bef-a8d5-385902d452f8","guardianUserId":"e77611c4-c3c8-44a3-a588-55bc394249cc","issuedByUserId":"33333333-3333-4333-8333-333333333304","studentDisplayName":"Alice Synthetic","guardianDisplayName":"P2-105 guardian"}
+        
+        true !== false
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: false
+      actual: true
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2105/services/cloud-api/test/invitation-token-idempotency-p2-105.test.ts:91:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: (4) same key with a different body → 409 IDEMPOTENCY_KEY_REUSE; stored request_hash and body unchanged
+    ok 3 - (4) same key with a different body → 409 IDEMPOTENCY_KEY_REUSE; stored request_hash and body unchanged
+      ---
+      duration_ms: 28.641635
+      ...
+    1..3
+not ok 3 - P2-105 invitation acceptToken not stored or replayed via idempotency (pg)
+  ---
+  duration_ms: 1246.429427
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2105/services/cloud-api/test/invitation-token-idempotency-p2-105.test.ts:1:697'
+  failureType: 'subtestsFailed'
+  error: '2 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..3
+# tests 9
+# suites 3
+# pass 3
+# fail 6
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 8153.826598
