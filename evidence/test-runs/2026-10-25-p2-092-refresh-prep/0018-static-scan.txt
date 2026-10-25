@@ -1,0 +1,11 @@
+## 0018 static scan (grep -inE 'DROP|DELETE|TRUNCATE|RENAME|ALTER .*TYPE|NOT NULL|CONSTRAINT|NOT VALID|UNIQUE|REFERENCES|UPDATE')
+1:ALTER TABLE release_reservation ALTER COLUMN delegation_id DROP NOT NULL;
+2:ALTER TABLE release_reservation ADD COLUMN IF NOT EXISTS guardian_user_id UUID REFERENCES app_user(id);
+3:ALTER TABLE release_reservation ADD COLUMN IF NOT EXISTS visit_party_id UUID REFERENCES visit_party(id);
+4:CREATE UNIQUE INDEX IF NOT EXISTS release_reservation_one_commit_per_visit_student
+6:  WHERE release_commit_id IS NOT NULL;
+7:ALTER TABLE release_reservation ADD CONSTRAINT release_reservation_exactly_one_party CHECK (
+8:  (delegation_id IS NOT NULL AND guardian_user_id IS NULL)
+9:  OR (delegation_id IS NULL AND guardian_user_id IS NOT NULL)
+10:) NOT VALID;
+11:ALTER TABLE release_reservation VALIDATE CONSTRAINT release_reservation_exactly_one_party;
