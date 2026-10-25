@@ -8,6 +8,7 @@ import {
   validateQrPresentation,
 } from '../src/lib/api';
 import { SYNTHETIC_IDS } from '../src/lib/actors';
+import { SEED_QR_OPAQUE_TOKEN_JORDAN } from './fixtures/seedQr';
 import {
   authzConsequenceLabel,
   buildEnhancedChips,
@@ -101,7 +102,7 @@ describe('enhanced API client methods', () => {
     const auth = { actorId: SYNTHETIC_IDS.userOakRcc, schoolId: SYNTHETIC_IDS.schoolOak, accessToken: 'eyJ.test.enh' };
     const res = await validateQrPresentation(
       auth,
-      { opaqueToken: SYNTHETIC_IDS.qrOpaqueTokenJordan, visitId: SYNTHETIC_IDS.visitOakEnhanced },
+      { opaqueToken: SEED_QR_OPAQUE_TOKEN_JORDAN, visitId: SYNTHETIC_IDS.visitOakEnhanced },
       'val-key-1',
     );
     assert.equal(res.valid, true);
@@ -109,7 +110,7 @@ describe('enhanced API client methods', () => {
     assert.ok(calls[0].url.includes('/v1/qr-presentations/validate'));
     const headers = calls[0].init?.headers as Record<string, string>;
     assert.equal(headers['idempotency-key'], 'val-key-1');
-    assert.equal(JSON.parse(String(calls[0].init?.body)).opaqueToken, SYNTHETIC_IDS.qrOpaqueTokenJordan);
+    assert.equal(JSON.parse(String(calls[0].init?.body)).opaqueToken, SEED_QR_OPAQUE_TOKEN_JORDAN);
   });
 
   it('reserveRelease and commitConsumption POST expected bodies', async () => {

@@ -32,10 +32,16 @@ import { decideWorkspaceRoute } from '@/lib/sessionRestore';
 import {
   enhancedDemoDefaultsForSchool,
   pickEnhancedVisitId,
-  qrPrefillForSchool,
   studentIdsForVisit,
   visitsForSchool,
 } from '@/lib/pickupSchoolScope';
+import { demoHelpersEnabled, devDemoQrToken } from '@/lib/demoHelpers';
+import {
+  EMPTY_QR_TOKEN_FIELD,
+  reconcileQrTokenField,
+  typeQrToken,
+  type QrTokenFieldState,
+} from '@/lib/qrTokenField';
 import { PickupHoldStatusList } from '@/components/PickupHoldStatusList';
 import {
   markPendingResolved,
@@ -106,8 +112,14 @@ export default function PickupPage() {
   const [confirmFor, setConfirmFor] = useState<DismissalDto | null>(null);
   const [retainFor, setRetainFor] = useState<DismissalDto | null>(null);
   const actorSchoolId = actor?.schoolId ?? null;
-  const demo = enhancedDemoDefaultsForSchool(actorSchoolId);
+  // P2-093c: Oak/Jordan shared-outcome banner only with the explicit dev flag.
+  const demo = demoHelpersEnabled() ? enhancedDemoDefaultsForSchool(actorSchoolId) : null;
   const [enhancedVisitId, setEnhancedVisitId] = useState<string>('');
+  /** P2-093c: operator QR token lives here so a verifier-panel remount cannot wipe/replace it. */
+  const [qrField, setQrField] = useState<QrTokenFieldState>(EMPTY_QR_TOKEN_FIELD);
+  useEffect(() => {
+    setQrField((s) => reconcileQrTokenField(s, { schoolId: actorSchoolId, visitId: enhancedVisitId }));
+  }, [actorSchoolId, enhancedVisitId]);
   /** P2-093: bumped when guardian arrival is recorded so the guardian pickup panel re-reads partyRecorded. */
   const [guardianArrivalNonce, setGuardianArrivalNonce] = useState(0);
   const [enhancedPhysicalDone, setEnhancedPhysicalDone] = useState(false);
@@ -348,7 +360,9 @@ export default function PickupPage() {
           sessionId={activeSession?.sessionId ?? ''}
           visitId={enhancedVisitId}
           key={`${actorSchoolId ?? 'none'}:${enhancedVisitId}`}
-          qrPrefill={qrPrefillForSchool(actorSchoolId)}
+          token={qrField.token}
+          onTokenChange={(t) => setQrField((s) => typeQrToken(s, t))}
+          demoToken={devDemoQrToken(actorSchoolId)}
           studentIds={studentIdsForVisit(visits, enhancedVisitId, actorSchoolId)}
           mode={mode}
           online={online}
@@ -452,7 +466,7 @@ export default function PickupPage() {
 
       
       {mode === 'ENHANCED_SECURITY' ? (() => {
-        if (!demo) return null; // P2-085t: Oak Jordan demo banner is Oak-only.
+        if (!demo) return null; // P2-085t Oak-only; P2-093c dev flag only (demoHelpersEnabled).
         const jordanDismissal =
           dismissals.find((d) => d.studentId === demo.studentId) ??
           dismissals.find((d) => d.dismissalId === demo.dismissalId) ??

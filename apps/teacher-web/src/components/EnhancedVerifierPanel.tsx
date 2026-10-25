@@ -34,7 +34,9 @@ export function EnhancedVerifierPanel({
   actor,
   sessionId,
   visitId,
-  qrPrefill = '',
+  token,
+  onTokenChange,
+  demoToken = '',
   studentIds = [],
   mode,
   online,
@@ -47,8 +49,14 @@ export function EnhancedVerifierPanel({
   actor: ActorSession;
   sessionId: string;
   visitId: string;
-  /** School-scoped QR prefill ('' for non-Oak actors — P2-085t). */
-  qrPrefill?: string;
+  /**
+   * P2-093c: operator-typed opaque token, owned by the page (lib/qrTokenField.ts) so a panel
+   * remount on board load / re-snapshot never wipes or replaces it. Never seed-prefilled.
+   */
+  token: string;
+  onTokenChange: (token: string) => void;
+  /** Dev-only (NODE_ENV=development + NEXT_PUBLIC_RIDEGUARD_DEMO_HELPERS=1): explicit fill button. '' hides it. */
+  demoToken?: string;
   /** Students on the Enhanced visit — for guardian-arrival list. */
   studentIds?: readonly string[];
   mode?: OperatingMode | null;
@@ -65,7 +73,6 @@ export function EnhancedVerifierPanel({
   const canConsume = canReserveAndCommit(roles);
   const canVerifyDriver = canWriteDriverVerification(roles);
 
-  const [token, setToken] = useState<string>(qrPrefill);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [validateResult, setValidateResult] = useState<QrValidateResponse | null>(null);
@@ -267,12 +274,23 @@ export function EnhancedVerifierPanel({
             id="qr-token"
             className="reason-input"
             value={token}
-            onChange={(e) => setToken(e.target.value)}
+            onChange={(e) => onTokenChange(e.target.value)}
             disabled={!!busy || !online}
             autoComplete="off"
             spellCheck={false}
           />
         </label>
+        {demoToken ? (
+          <button
+            type="button"
+            className="btn"
+            data-testid="fill-demo-token"
+            disabled={!!busy || !online}
+            onClick={() => onTokenChange(demoToken)}
+          >
+            Fill demo token (dev only)
+          </button>
+        ) : null}
         {visitId ? (
           <p className="muted">Visit: {visitId}</p>
         ) : (
