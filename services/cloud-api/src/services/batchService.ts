@@ -72,7 +72,8 @@ function buildCtx(
  * no vehicle yet (no disassociation record) is not misclassified. There is no route that ends a
  * disassociation, so every recorded disassociation is active. This only narrows eligibility; it
  * does not move the visit to another state or cancel it. P2-048b applies the same record-keyed
- * block to handoff and Enhanced reserve/commit (visitService.assertVisitNotDisassociated).
+ * block to handoff and Enhanced reserve/commit (visitService.assertVisitNotDisassociated). P2-099
+ * adds it to lockBatch (create already refused; lock was the one batching step without it).
  */
 async function disassociatedVisitIds(db: DbClient, schoolId: string, visitIds: string[]): Promise<string[]> {
   const out: string[] = [];
@@ -245,6 +246,9 @@ export async function lockBatch(
     throw new ApiError(400, 'ORDER_NOT_CONFIRMED', 'physicalOrderConfirmed must be true');
   }
   const row = await getBatchScoped(db, actor, batchId);
+  // P2-099: same record-keyed disassociation block, code and order as stageBatch (scoped batch
+  // lookup → disassociation → transition). Only narrows eligibility; roles unchanged.
+  await assertBatchHasNoDisassociatedVisit(db, actor, batchId);
   const session = await getSessionScoped(db, actor, String(row.session_id));
   const mode = session.mode as OperatingMode;
 
@@ -267,6 +271,9 @@ export async function lockBatch(
   // P2-058: one transaction; the guarded UPDATE must write exactly one row, and the response is
   // the row it wrote (re-read inside the transaction).
   return await db.transaction(async () => {
+    // P2-099: re-check inside the write transaction, as stageBatch does (P2-042f); a refusal here
+    // rolls back with nothing written.
+    await assertBatchHasNoDisassociatedVisit(db, actor, batchId);
     const { changes } = await db.run(
       `UPDATE batch SET state = ?, version = ? WHERE id = ? AND school_id = ? AND version = ? AND state = ?`,
       [result.to, result.version, batchId, actor.schoolId, body.expectedVersion, String(row.state)],
