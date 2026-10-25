@@ -7,6 +7,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import type { DbClient } from '../db/types.js';
 import { ApiError } from '../util/errors.js';
 import { sha256 } from '../util/hash.js';
+import { isoTs, schoolDateOnly } from '../util/dbTime.js';
 import { lazyExpireDelegation } from './delegationService.js';
 import { guardianEligibility } from './guardianService.js';
 
@@ -32,10 +33,17 @@ export type DelegatePassSnapshot = {
   claimTokenFingerprint: string;
   outcome: GrantOutcome;
   schoolName: string;
-  schoolDate: string;
+  /** null only on invalid/denied snapshots (no resolvable grant); always set when built from a grant. */
+  schoolDate: string | null;
   windowLabel: string;
-  windowStart: string;
-  windowEnd: string;
+  windowStart: string | null;
+  windowEnd: string | null;
+  /**
+   * P2-094 / contract P2-097: IANA timezone of the grant's school (`school.timezone`). Display
+   * only; instants stay UTC and the server stays the authority on expiry. null when the school
+   * cannot be determined or its stored zone is not a valid IANA name.
+   */
+  timezone: string | null;
   instructions: string;
   childLabel: string | null;
   accessApproved: boolean;
@@ -95,12 +103,39 @@ function minimizeChildLabel(displayName: string): string {
   return `${parts[0]} ${last.charAt(0)}.`;
 }
 
-function formatWindowLabel(startIso: string, endIso: string): string {
+/** P2-094: a stored school.timezone is used only when Intl accepts it as an IANA zone. */
+export function validIanaZone(tz: unknown): string | null {
+  if (typeof tz !== 'string' || !tz.trim()) return null;
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: tz }).format(0);
+    return tz;
+  } catch {
+    return null;
+  }
+}
+
+function zoneName(d: Date, timeZone: string, style: 'short' | 'shortGeneric'): string {
+  const part = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: style })
+    .formatToParts(d)
+    .find((p) => p.type === 'timeZoneName');
+  return part?.value ?? timeZone;
+}
+
+/**
+ * P2-094: window label in the school's own timezone (was hard-coded America/Chicago + "CT").
+ * Zone suffix comes from Intl for that zone and those instants, so DST is handled:
+ * - same offset at both ends → one suffix, the generic short name when Intl has one ("CT",
+ *   "PT", "HST"), else the specific short name ("GMT", "GMT+5:30");
+ * - window crosses a DST change → specific name on each end ("1:30 AM PDT – 1:30 AM PST").
+ * Invalid/unknown zone → UTC with a "UTC" suffix (never silently Chicago).
+ */
+export function formatWindowLabel(startIso: string, endIso: string, timeZone: string | null): string {
+  const tz = timeZone ?? 'UTC';
   const start = new Date(startIso);
   const end = new Date(endIso);
   const fmt = (d: Date) =>
     d.toLocaleString('en-US', {
-      timeZone: 'America/Chicago',
+      timeZone: tz,
       weekday: 'short',
       month: 'short',
       day: 'numeric',
@@ -109,7 +144,15 @@ function formatWindowLabel(startIso: string, endIso: string): string {
       minute: '2-digit',
       hour12: true,
     });
-  return `${fmt(start)} – ${fmt(end)} CT`;
+  if (!timeZone) return `${fmt(start)} – ${fmt(end)} UTC`;
+  const startSpecific = zoneName(start, tz, 'short');
+  const endSpecific = zoneName(end, tz, 'short');
+  if (startSpecific !== endSpecific) {
+    return `${fmt(start)} ${startSpecific} – ${fmt(end)} ${endSpecific}`;
+  }
+  const generic = zoneName(start, tz, 'shortGeneric');
+  const suffix = /^[A-Z]{2,5}$/.test(generic) ? generic : startSpecific;
+  return `${fmt(start)} – ${fmt(end)} ${suffix}`;
 }
 
 async function loadClaimByToken(
@@ -200,9 +243,13 @@ async function buildSnapshot(
   outcome: GrantOutcome,
   presentation: PresentationPayload | null,
 ): Promise<DelegatePassSnapshot> {
-  const school = await db.get<{ name: string }>(`SELECT name FROM school WHERE id = ?`, [
-    grant.school_id,
-  ]);
+  const school = await db.get<{ name: string; timezone: string }>(
+    `SELECT name, timezone FROM school WHERE id = ?`,
+    [grant.school_id],
+  );
+  const timezone = school ? validIanaZone(school.timezone) : null;
+  const windowStart = isoTs(grant.window_start);
+  const windowEnd = isoTs(grant.window_end);
   const student = await db.get<{ display_name: string }>(
     `SELECT display_name FROM student WHERE id = ?`,
     [grant.student_id],
@@ -217,10 +264,11 @@ async function buildSnapshot(
     claimTokenFingerprint: fingerprintClaimToken(claimToken),
     outcome,
     schoolName: school ? String(school.name) : 'School',
-    schoolDate: String(grant.school_date).slice(0, 10),
-    windowLabel: formatWindowLabel(String(grant.window_start), String(grant.window_end)),
-    windowStart: String(grant.window_start),
-    windowEnd: String(grant.window_end),
+    schoolDate: schoolDateOnly(grant.school_date),
+    windowLabel: formatWindowLabel(windowStart, windowEnd, timezone),
+    windowStart,
+    windowEnd,
+    timezone,
     instructions: INSTRUCTIONS,
     childLabel,
     accessApproved,
@@ -240,10 +288,12 @@ function emptyInvalidSnapshot(claimToken: string): DelegatePassSnapshot {
     claimTokenFingerprint: fingerprintClaimToken(claimToken || '__empty__'),
     outcome: 'invalid',
     schoolName: '',
-    schoolDate: '',
+    // P2-094: null, never "" (Coordinator's decision via Architect, Oct 25; amended contract pending).
+    schoolDate: null,
     windowLabel: '',
-    windowStart: '',
-    windowEnd: '',
+    windowStart: null,
+    windowEnd: null,
+    timezone: null,
     instructions: INSTRUCTIONS,
     childLabel: null,
     accessApproved: false,

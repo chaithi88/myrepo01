@@ -14,6 +14,7 @@ import { assertRequestTextMaxLength } from '../util/textLimits.js';
 import { sha256 } from '../util/hash.js';
 import { eligibleStudentIds, guardianEligibility, isActiveInterval, parseStringArray, toInstantMs } from './guardianService.js';
 import { assertSchoolDate } from '../util/schoolDate.js';
+import { isoTs, schoolDateOnly } from '../util/dbTime.js';
 
 type DelegationRow = {
   id: string;
@@ -82,16 +83,17 @@ function toDto(row: DelegationRow, extras?: { claimToken?: string; claimExpiresA
     studentId: String(row.student_id),
     schoolId: String(row.school_id),
     tenantId: String(row.tenant_id),
-    schoolDate: String(row.school_date).slice(0, 10),
-    windowStart: String(row.window_start),
-    windowEnd: String(row.window_end),
+    // P2-094: driver-neutral (pg/PGlite return Date; String(Date) was server-local text).
+    schoolDate: schoolDateOnly(row.school_date),
+    windowStart: isoTs(row.window_start),
+    windowEnd: isoTs(row.window_end),
     delegateName: String(row.delegate_name),
     state,
     /** Parent chip — see mapParentDelegationStatus docs. */
     parentStatus: mapParentDelegationStatus(state),
     authorizationRevision: Number(row.authorization_revision),
     version: Number(row.version),
-    createdAt: String(row.created_at),
+    createdAt: isoTs(row.created_at),
     consumptionReleaseCommitId:
       row.consumption_release_commit_id == null
         ? null

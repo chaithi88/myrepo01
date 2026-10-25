@@ -13,6 +13,7 @@ import { seedSyntheticFixture, SEED_SCHOOL_DATE } from '../src/db/seed.js';
 import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import { authHeaders } from './helpers/authHeaders.js';
+import { TEST_DRIVERS, openTestDb } from './helpers/testDrivers.js';
 import { isValidSchoolDate } from '../src/util/schoolDate.js';
 
 const BAD_DATES = ['2026-02-30', '2026-13-01', '2026-00-10', '2026-04-31', '2027-09-32', '2025-02-29', 'not-a-date', '2026-2-3', '2026-02-03T00:00:00Z', '', '20260203'];
@@ -95,6 +96,5 @@ describe('P2-066 isValidSchoolDate unit', () => {
 });
 
 if (!process.env.P2066_PG_ONLY) {
-  dateCases(() => openCloudDb({ driver: 'sqljs', filePath: null, seed: seedSyntheticFixture }), 'sqljs');
-  dateCases(() => openCloudDb({ driver: 'pglite', pgliteMemory: true, seed: seedSyntheticFixture }), 'pglite');
+  for (const driver of TEST_DRIVERS) dateCases(() => openTestDb(driver), driver);
 }

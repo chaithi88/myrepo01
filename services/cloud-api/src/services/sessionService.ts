@@ -153,6 +153,14 @@ const TERMINAL_DISPOSITIONS = new Set([
   'absent',
   'held',
 ]);
+/** The contract's non-terminal dismissal states (DispositionIncompleteError.remainingStudents[].state). */
+const NON_TERMINAL_DISPOSITIONS = new Set([
+  'expected',
+  'staging_requested',
+  'staging_acknowledged',
+  'ready_for_pickup',
+  'release_authorized',
+]);
 const RECONCILED_VISIT_STATES = new Set(['exited', 'cancelled']);
 const CLOSE_KEYS = new Set(['expectedVersion', 'reconciliationReportId', 'unresolvedCaseAcknowledgements']);
 const REOPEN_KEYS = new Set(['expectedVersion', 'reason']);
@@ -370,6 +378,33 @@ export async function closeSession(
   return db.transaction(() => closeSessionInTransaction(db, actor, sessionId, raw));
 }
 
+/** PRD-009.2: one entry per non-terminal dismissal, ordered by lower-cased displayName (UTF-16 code units), then studentId. */
+async function remainingStudentsFor(
+  db: DbClient,
+  actor: ActorContext,
+  incomplete: DispositionRow[],
+): Promise<Array<{ studentId: string; displayName: string; dismissalId: string; state: string }>> {
+  const out: Array<{ studentId: string; displayName: string; dismissalId: string; state: string }> = [];
+  for (const d of incomplete) {
+    const student = await db.get<{ display_name: string }>(
+      `SELECT display_name FROM student WHERE id = ? AND school_id = ? AND tenant_id = ?`,
+      [d.student_id, actor.schoolId, actor.tenantId],
+    );
+    out.push({
+      studentId: String(d.student_id),
+      // Dismissal rows are already school+tenant scoped; a missing student row stays generic.
+      displayName: student ? String(student.display_name) : 'Student',
+      dismissalId: String(d.id),
+      state: String(d.state),
+    });
+  }
+  // Architect ruling R2 (P2-094): displayName.toLowerCase() compared by UTF-16 code units (plain < / >),
+  // then studentId the same way. No localeCompare / Intl.Collator, so the order is locale-independent.
+  const cu = (x: string, y: string) => (x < y ? -1 : x > y ? 1 : 0);
+  out.sort((a, b) => cu(a.displayName.toLowerCase(), b.displayName.toLowerCase()) || cu(a.studentId, b.studentId));
+  return out;
+}
+
 async function closeSessionInTransaction(
   db: DbClient,
   actor: ActorContext,
@@ -423,15 +458,36 @@ async function closeSessionInTransaction(
     state: string;
     responsibleStaffId: string | null;
   }> = [];
+  // RG-016 PRD-009.2 (Architect frozen shape, Oct 25): collect EVERY non-terminal dismissal before
+  // refusing, and name them in details. Actor school + tenant scope only; names only (no guardian,
+  // contact, restriction or custody data); generic message. Refusal writes nothing (txn rolls back).
+  // HELD_STAFF_REQUIRED is checked only after this completeness check.
+  // Architect ruling R4 (P2-094): a state outside the 5 non-terminal + 4 terminal values is an internal
+  // error, never filtered or relabelled. student_dismissal.state has no DB CHECK (schema.sql), so guard
+  // here: plain Error → 500 INTERNAL (generic body) and the error is logged by the route error handler;
+  // throwing inside the transaction means the session is not closed and nothing is written.
+  const unknown = dismissals.filter(
+    (d) => !TERMINAL_DISPOSITIONS.has(String(d.state)) && !NON_TERMINAL_DISPOSITIONS.has(String(d.state)),
+  );
+  if (unknown.length > 0) {
+    throw new Error(
+      `close refused: student_dismissal has unknown state(s) in session ${sessionId}: ` +
+        unknown.map((d) => `${String(d.id)}=${JSON.stringify(String(d.state))}`).join(', '),
+    );
+  }
+  const incomplete = dismissals.filter((d) => !TERMINAL_DISPOSITIONS.has(String(d.state)));
+  if (incomplete.length > 0) {
+    const remainingStudents = await remainingStudentsFor(db, actor, incomplete);
+    throw new ApiError(
+      409,
+      'DISPOSITION_INCOMPLETE',
+      'Session has students without a terminal disposition',
+      undefined,
+      { remainingCount: remainingStudents.length, remainingStudents },
+    );
+  }
   for (const dismissal of dismissals) {
     const state = String(dismissal.state);
-    if (!TERMINAL_DISPOSITIONS.has(state)) {
-      throw new ApiError(
-        409,
-        'DISPOSITION_INCOMPLETE',
-        `Dismissal ${dismissal.id} is ${state} and has no terminal disposition`,
-      );
-    }
     let responsibleStaffId: string | null = null;
     if (state === 'held') {
       responsibleStaffId = await namedHoldStaff(

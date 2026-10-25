@@ -21,6 +21,7 @@ import { seedSyntheticFixture } from '../src/db/seed.js';
 import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import { authHeaders } from './helpers/authHeaders.js';
+import { TEST_DRIVERS, openTestDb } from './helpers/testDrivers.js';
 import type { ActorContext } from '../src/auth/actor.js';
 import { approveExceptionSecondary, assertSecondaryApprovalGate } from '../src/services/exceptionsService.js';
 import { ApiError } from '../src/util/errors.js';
@@ -42,7 +43,7 @@ function ctx(actorId: string, roles = ['exception_operator']): ActorContext {
   return { actorId, tenantId: IDS.tenant, schoolId: IDS.schoolOak, roles, displayName: 'synthetic', membershipVersion: 1 };
 }
 
-for (const driver of ['sqljs', 'pglite'] as const) {
+for (const driver of TEST_DRIVERS) {
   describe(`P2-050e deactivated owner-at-create and secondary reviewer (${driver})`, { concurrency: 1 }, () => {
     let db: DbClient;
     let app: FastifyInstance;
@@ -152,9 +153,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
 
     before(async () => {
       db =
-        driver === 'sqljs'
-          ? await openCloudDb({ driver: 'sqljs', filePath: null, seed: seedSyntheticFixture })
-          : await openCloudDb({ driver: 'pglite', pgliteMemory: true, seed: seedSyntheticFixture });
+        await openTestDb(driver);
       for (const id of [CREATOR, PROPOSER, REVIEWER_LATER, REVIEWER_OK, RESOLVER]) await insertUser(id, ['exception_operator']);
       await insertUser(OWNER_ACTIVE, ['exception_operator']);
       await insertUser(OWNER_DEACT, ['exception_operator'], DEACTIVATED_AT);

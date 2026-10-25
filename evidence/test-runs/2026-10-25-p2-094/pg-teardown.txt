@@ -1,0 +1,19 @@
+P2-094 throwaway TCP pg teardown Sun Oct 25 15:04:27 CDT 2026
+leftover rg_p2094_* databases before stop: rg_p2094_migr_fresh (dropped); after: 0
+$ pg_ctl -D /tmp/pg-p2094/data -m fast stop
+waiting for server to shut down.... done
+server stopped
+$ ss -ltn | grep :55094
+(none) port 55094 free
+$ pgrep -af 'postgres.*pg-p2094'
+(no process)
+$ ls /tmp/pg-p2094
+ls: cannot access '/tmp/pg-p2094': No such file or directory
+$ ss -ltn | grep -E ':(5432|4000|4100|3002|3003|5173)\b' (listed only, untouched)
+LISTEN 0      511        127.0.0.1:4000       0.0.0.0:*   
+LISTEN 0      511        127.0.0.1:3002       0.0.0.0:*   
+LISTEN 0      511        127.0.0.1:3003       0.0.0.0:*   
+LISTEN 0      200        127.0.0.1:5432       0.0.0.0:*   
+LISTEN 0      511        127.0.0.1:5173       0.0.0.0:*   
+LISTEN 0      511        127.0.0.1:4100       0.0.0.0:*   
+note: teardown ran 'rm -rf /tmp/pg-p2094 /tmp/pg-p2095'; /tmp/pg-p2095 was included by mistake. Afterwards no postgres process referenced it and no worktree evidence mentions it, so it most likely did not exist.

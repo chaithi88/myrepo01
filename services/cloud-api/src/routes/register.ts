@@ -96,7 +96,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       }
       return reply
         .status(err.statusCode)
-        .send(errorBody(err.code, err.message, requestId(req)));
+        .send(errorBody(err.code, err.message, requestId(req), err.details));
     }
     // P2-056 (Security 4d): a body over Fastify's bodyLimit (default 1 MiB) is a client error, not 500.
     const fstCode = (err as { code?: unknown }).code;
