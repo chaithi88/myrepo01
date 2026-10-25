@@ -254,6 +254,21 @@ Rule: validate ≠ consume. No reserve-release / commit-consumption in the demo,
 | delegate-web :3004 | not running | Approval needed to add a sixth port, or use the API. |
 | Active session for the delegation's school date (reserve checks `delegationSchoolDate == sessionSchoolDate`) | only active session is 2026-09-25 | Only matters for reserve/commit (out of scope); validate needs only a visit in the school. |
 
+
+### 7d. Refresh-plan additions (Coordinator decisions, Oct 25)
+These run only during an authorized refresh, after QA P2-091 and Security P2-091s pass on the final integrated tip.
+- **Fresh synthetic delegation, created through the normal API.** As guardian Avery (Parent UI, or `POST /v1/delegations`
+  with Avery's actor headers and an `Idempotency-Key`; body per `createDelegation` in `services/cloud-api/src/services/`
+  and the OpenAPI `POST /delegations` schema), create a delegation whose window covers today's school date. Record the id in evidence.
+  Never edit the DB directly. Never revive or re-read the expired seeded delegation (reading it flips it to `expired`).
+- **delegate-web on :3004, loopback only.** `npm run dev -w @rideguard/delegate-web -- -H 127.0.0.1` (the package script is
+  `next dev -p 3004`, which binds all interfaces unless `-H 127.0.0.1` is passed). Verify with
+  `ss -ltnp | grep ':3004'` that it shows `127.0.0.1:3004`, not `0.0.0.0` or `*`. Record the PID.
+- **No QR bypass.** The demo script uses real QR validation only (§7b). There's no bypass or delegate-without-QR switch.
+- **Party overwrite.** A valid QR validate replaces an existing guardian `visit_party` row (see
+  `evidence/test-runs/2026-10-25-p2-092-refresh-prep/party-overwrite-observation.md`). Run the delegate demo on a fresh
+  visit, or after the guardian demo. This is with Backend/Security as a possible defect.
+
 ## 8. Final checks after any refresh
 - `ss -ltnp` shows the six listeners on 127.0.0.1 only; `/proc/<pid>/environ` has `SIGNAL_ACTUATION_ENABLED=false`.
 - Edge health: `actuationEnabled:false`, `signalActuationEnabled:false`.
