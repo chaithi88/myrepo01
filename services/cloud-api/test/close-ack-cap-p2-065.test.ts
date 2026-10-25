@@ -13,12 +13,13 @@ import { seedSyntheticFixture } from '../src/db/seed.js';
 import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import { authHeaders } from './helpers/authHeaders.js';
+import { TEST_DRIVERS, openTestDb } from './helpers/testDrivers.js';
 
 const OP = '33333333-3333-4333-8333-333333506501';
 const RECON = '0f0f0f0f-0000-4000-8000-000000006501';
 const EMOJI = '\u{1F697}'; // 1 code point, 2 UTF-16 units
 
-for (const driver of ['sqljs', 'pglite'] as const) {
+for (const driver of TEST_DRIVERS) {
   describe(`P2-065 close acknowledgement 500 cap (${driver})`, { concurrency: 1 }, () => {
     let db: DbClient;
     let app: FastifyInstance;
@@ -51,9 +52,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
       });
 
     before(async () => {
-      db = driver === 'sqljs'
-        ? await openCloudDb({ driver: 'sqljs', filePath: null, seed: seedSyntheticFixture })
-        : await openCloudDb({ driver: 'pglite', pgliteMemory: true, seed: seedSyntheticFixture });
+      db = await openTestDb(driver);
       await db.run(`INSERT INTO app_user (id, display_name, email) VALUES (?, 'P2-065 op', 'p2065op@synthetic.invalid')`, [OP]);
       await db.run(`INSERT INTO membership (id, tenant_id, school_id, user_id, roles_json, version) VALUES (?, ?, ?, ?, ?, 1)`, [randomUUID(), IDS.tenant, IDS.schoolOak, OP, JSON.stringify(['exception_operator'])]);
       app = await buildApp(db);
