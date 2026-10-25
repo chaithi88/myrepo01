@@ -1,0 +1,27 @@
+# Gap check at base 1fe6030 (before any P2-093 edit)
+## reserve-release / commit-consumption client paths in apps/teacher-web/src
+1fe6030:apps/teacher-web/src/components/EnhancedVerifierPanel.tsx:168:        newIdempotencyKey('reserve-release'),
+1fe6030:apps/teacher-web/src/components/EnhancedVerifierPanel.tsx:202:        newIdempotencyKey('commit-consumption'),
+1fe6030:apps/teacher-web/src/components/EnhancedVerifierPanel.tsx:240:        Session mode Enhanced (server-pinned). Validate QR ≠ consume. Reserve → commit-consumption
+1fe6030:apps/teacher-web/src/components/HandoffConfirmDialog.tsx:43:            Enhanced Security Mode: confirm only after QR validate → reserve → commit-consumption
+1fe6030:apps/teacher-web/src/lib/api.ts:344:/** POST /v1/delegations/:id/reserve-release — short-lived reservation (Enhanced only). */
+1fe6030:apps/teacher-web/src/lib/api.ts:359:    `/v1/delegations/${delegationId}/reserve-release`,
+1fe6030:apps/teacher-web/src/lib/api.ts:364:/** POST /v1/delegations/:id/commit-consumption — linearize consume; separate from physical handoff. */
+1fe6030:apps/teacher-web/src/lib/api.ts:372:    `/v1/delegations/${delegationId}/commit-consumption`,
+## reserveVisitRelease / commitReservation symbols in teacher-web (expect none)
+(none)
+## guardian arrival + handoff clients that did exist
+1fe6030:apps/teacher-web/src/lib/api.ts:215:export function authorizeHandoff(
+1fe6030:apps/teacher-web/src/lib/api.ts:229:export function confirmPhysicalHandoff(
+1fe6030:apps/teacher-web/src/lib/api.ts:345:export function reserveRelease(
+1fe6030:apps/teacher-web/src/lib/api.ts:365:export function commitConsumption(
+1fe6030:apps/teacher-web/src/lib/api.ts:405:export function listVisitStudentGuardians(
+1fe6030:apps/teacher-web/src/lib/api.ts:422:export function confirmGuardianArrival(
+## server: delegation routes refuse a guardian-party visit (P2-088c D4) / DELEGATION_MISMATCH
+1fe6030:evidence/handoffs/TASK-P2-088c.md:14:| `reserveDelegationRelease`, `commitDelegationConsumption` (existing) | — | unchanged | 409 `VISIT_MISMATCH` now also covers D4/NF-1 (recorded visit_party delegate ≠ this delegation) |
+1fe6030:evidence/handoffs/TASK-P2-088c.md:45:2. **D4 changes existing delegation-route behaviour:** two QA acceptance tests now fail by design (`tests/acceptance/p2-080/guardian-arrival-qa.test.ts` C4; `tests/acceptance/parent-enhanced/t17-t23-protocol.test.ts` T21) because a guardian arrival no longer lets staff reserve on a delegation (that was NF-1). QA owns the update; confirm D4 intent.
+## pickup page commitHandoff chains authorize -> physical (pre-existing, unchanged)
+1fe6030:apps/teacher-web/src/app/pickup/page.tsx:15:  authorizeHandoff,
+1fe6030:apps/teacher-web/src/app/pickup/page.tsx:16:  confirmPhysicalHandoff,
+1fe6030:apps/teacher-web/src/app/pickup/page.tsx:155:          current = await authorizeHandoff(
+1fe6030:apps/teacher-web/src/app/pickup/page.tsx:181:          current = await confirmPhysicalHandoff(

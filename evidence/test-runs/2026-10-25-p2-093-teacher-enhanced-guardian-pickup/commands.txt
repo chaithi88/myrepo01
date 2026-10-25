@@ -1,0 +1,14 @@
+# All run from /workspace/rideguard-wt-teacher-p2093 (worktree, base 1fe6030; impl 10a052b)
+npm install                                   # package-lock.json change reverted; not committed
+npm run typecheck -w @rideguard/teacher-web   # typecheck.log
+npm test -w @rideguard/teacher-web            # unit.log (189/189)
+npm run build -w @rideguard/teacher-web       # build.log
+npm run build -w @rideguard/domain
+# Throwaway APIs from this worktree (cloud-api at 1fe6030, unedited), fresh isolated DBs, temp ports:
+PORT=4293 HOST=127.0.0.1 AUTH_MODE=signed-synthetic CLOUD_SQLITE_PATH=/tmp/p2093-a/teacher-it.sqlite npm start -w @rideguard/cloud-api &
+PORT=4294 HOST=127.0.0.1 AUTH_MODE=signed-synthetic CLOUD_SQLITE_PATH=/tmp/p2093-b/teacher-it.sqlite npm start -w @rideguard/cloud-api &
+NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:4293 npm run test:integration:guardian -w @rideguard/teacher-web   # live-guardian.log 17/17
+NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:4294 npm run test:integration -w @rideguard/teacher-web            # live-regression.log 13/13
+fuser -k 4293/tcp 4294/tcp; rm -rf /tmp/p2093-a /tmp/p2093-b                                            # cleanup.txt
+# Demo ports 3002/4000 never targeted (liveTestGuard refuses them). No seed script run.
+# Pre-run exploratory refusal probes (curl-equivalent, tsx) were made against an earlier :4293 DB which was then deleted; the evidence run used fresh DBs.
