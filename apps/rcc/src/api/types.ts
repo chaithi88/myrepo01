@@ -19,6 +19,13 @@ export interface MeResponse {
     tenantId: string;
     /** Present when the server includes membership version. Do not invent one. */
     version?: number;
+    /**
+     * P2-097 Part 5 contract (frozen at 1dd6c52, task/P2-097c-me-timezone): optional, nullable
+     * IANA name of this membership's school timezone (minLength 1). Display only, never an
+     * authorization input. Absent on older servers (including main 1fe6030). If absent, null,
+     * empty or not a valid IANA zone, the RCC shows "time zone unavailable" with no fallback.
+     */
+    timezone?: string | null;
   }>;
 }
 
