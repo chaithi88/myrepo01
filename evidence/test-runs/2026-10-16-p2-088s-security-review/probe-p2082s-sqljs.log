@@ -1,0 +1,124 @@
+# reviewed=e4899f60c1a343ac5f277027a5f295f1eb156136 driver=sqljs
+TAP version 13
+# PROBE[sqljs] unknown guardian reserve -> 409/VISIT_MISMATCH body={"code":"VISIT_MISMATCH","message":"Visit arriving party is not a guardian or active delegate for the student","requestId":"req_mvb6253s_q8x09r"}
+# Subtest: P2-082s N-1/N-2 recheck (sqljs)
+    # Subtest: baseline: unknown (never-linked) guardian visit_party row -> reserve 409 VISIT_MISMATCH (shape reference)
+    ok 1 - baseline: unknown (never-linked) guardian visit_party row -> reserve 409 VISIT_MISMATCH (shape reference)
+      ---
+      duration_ms: 27.940266
+      ...
+# PROBE[sqljs] N-1 restricted reserve -> 409/VISIT_MISMATCH changed=[] sameShape=true leak=false rowsUnchanged=true
+    # Subtest: N-1 restricted creator after QR delegate visit_party -> reserve 409, no write, same shape, rows not voided
+    ok 2 - N-1 restricted creator after QR delegate visit_party -> reserve 409, no write, same shape, rows not voided
+      ---
+      duration_ms: 15.148283
+      ...
+# PROBE[sqljs] N-1 restricted commit -> 409/VISIT_MISMATCH changed=[] sameShape=true leak=false rowsUnchanged=true
+    # Subtest: N-1 restricted creator between reserve and commit -> commit 409, no write, rows not voided
+    ok 3 - N-1 restricted creator between reserve and commit -> commit 409, no write, rows not voided
+      ---
+      duration_ms: 15.295302
+      ...
+# PROBE[sqljs] N-1 expired reserve -> 409/VISIT_MISMATCH changed=[] sameShape=true leak=false rowsUnchanged=true
+    # Subtest: N-1 expired creator after QR delegate visit_party -> reserve 409, no write, same shape, rows not voided
+    ok 4 - N-1 expired creator after QR delegate visit_party -> reserve 409, no write, same shape, rows not voided
+      ---
+      duration_ms: 12.995989
+      ...
+# PROBE[sqljs] N-1 expired commit -> 409/VISIT_MISMATCH changed=[] sameShape=true leak=false rowsUnchanged=true
+    # Subtest: N-1 expired creator between reserve and commit -> commit 409, no write, rows not voided
+    ok 5 - N-1 expired creator between reserve and commit -> commit 409, no write, rows not voided
+      ---
+      duration_ms: 11.645703
+      ...
+# PROBE[sqljs] N-1 unlinked reserve -> 409/VISIT_MISMATCH changed=[] sameShape=true leak=false rowsUnchanged=true
+    # Subtest: N-1 unlinked creator after QR delegate visit_party -> reserve 409, no write, same shape, rows not voided
+    ok 6 - N-1 unlinked creator after QR delegate visit_party -> reserve 409, no write, same shape, rows not voided
+      ---
+      duration_ms: 8.840904
+      ...
+# PROBE[sqljs] N-1 unlinked commit -> 409/VISIT_MISMATCH changed=[] sameShape=true leak=false rowsUnchanged=true
+    # Subtest: N-1 unlinked creator between reserve and commit -> commit 409, no write, rows not voided
+    ok 7 - N-1 unlinked creator between reserve and commit -> commit 409, no write, rows not voided
+      ---
+      duration_ms: 10.872544
+      ...
+# PROBE[sqljs] eligible creator reserve 200/ok commit 200/ok
+    # Subtest: control: eligible creator QR delegate -> reserve 200 -> commit 200
+    ok 8 - control: eligible creator QR delegate -> reserve 200 -> commit 200
+      ---
+      duration_ms: 8.523295
+      ...
+# PROBE[sqljs] restricted creator reserve 409/VISIT_MISMATCH; after lift 200/ok
+    # Subtest: control: creator restriction lifted -> access restored
+    ok 9 - control: creator restriction lifted -> access restored
+      ---
+      duration_ms: 15.019286
+      ...
+# PROBE[sqljs] N-2 expired+active (expired first) reserve -> 200/ok
+    # Subtest: N-2 expired+active (expired first) -> 200
+    ok 10 - N-2 expired+active (expired first) -> 200
+      ---
+      duration_ms: 7.67453
+      ...
+# PROBE[sqljs] N-2 active+expired (active first) reserve -> 200/ok
+    # Subtest: N-2 active+expired (active first) -> 200
+    ok 11 - N-2 active+expired (active first) -> 200
+      ---
+      duration_ms: 5.938911
+      ...
+# PROBE[sqljs] N-2 active+restricted (active first) QR validate -> 200/ok valid=false reason=GRANT_NOT_ACTIVE
+# PROBE[sqljs] N-2 active+restricted (active first) reserve -> 409/VISIT_MISMATCH changed=[]
+    # Subtest: N-2 active+restricted (active first) -> 409
+    ok 12 - N-2 active+restricted (active first) -> 409
+      ---
+      duration_ms: 8.040831
+      ...
+# PROBE[sqljs] N-2 restricted+active (restricted first) QR validate -> 200/ok valid=false reason=GRANT_NOT_ACTIVE
+# PROBE[sqljs] N-2 restricted+active (restricted first) reserve -> 409/VISIT_MISMATCH changed=[]
+    # Subtest: N-2 restricted+active (restricted first) -> 409
+    ok 13 - N-2 restricted+active (restricted first) -> 409
+      ---
+      duration_ms: 9.899865
+      ...
+# PROBE[sqljs] restricted guardian create delegation -> 409/PICKUP_RESTRICTED
+    # Subtest: NOTE requireLinkedWithCreatePerm: restricted guardian POST /v1/delegations
+    ok 14 - NOTE requireLinkedWithCreatePerm: restricted guardian POST /v1/delegations
+      ---
+      duration_ms: 3.710389
+      ...
+# PROBE[sqljs] create delegation, expired first -> 201/ok
+# PROBE[sqljs] create delegation, active first -> 201/ok
+    # Subtest: NOTE requireLinkedWithCreatePerm order dependence: expired+active rows
+    ok 15 - NOTE requireLinkedWithCreatePerm order dependence: expired+active rows
+      ---
+      duration_ms: 7.374113
+      ...
+# PROBE[sqljs] restricted guardian change-request -> 409/PICKUP_RESTRICTED body={"code":"PICKUP_RESTRICTED","message":"Not available for this student; see the office","requestId":"req_mvb62588_jf3jfe"}; GET plan -> 403/RELATIONSHIP_REQUIRED
+    # Subtest: NOTE requireActiveRelationship: restricted guardian plan change request + GET plan
+# PROBE[sqljs] GET /v1/relationships -> 200/ok entries=
+# PROBE[sqljs] GET /v1/parent/today -> 200/ok containsRestriction=false body={"generatedAt":"2026-10-16T16:12:48.257Z","schoolId":"22222222-2222-4222-8222-222222222201","schoolName":"Oakridge Elementary (synthetic)","timezone":"America/Chicago","schoolDate":"2026-10-16","guardian":{"userId":"33333333-3333-4333-8333-333333082521","displayName":"P2-082s guardian"},"children":[
+    ok 16 - NOTE requireActiveRelationship: restricted guardian plan change request + GET plan
+      ---
+      duration_ms: 5.193075
+      ...
+    # Subtest: NOTE listGuardianRelationships: restricted guardian GET /v1/relationships + /v1/parent/today
+    ok 17 - NOTE listGuardianRelationships: restricted guardian GET /v1/relationships + /v1/parent/today
+      ---
+      duration_ms: 5.696643
+      ...
+    1..17
+ok 1 - P2-082s N-1/N-2 recheck (sqljs)
+  ---
+  duration_ms: 364.721437
+  type: 'suite'
+  ...
+1..1
+# tests 17
+# suites 1
+# pass 17
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 792.25002
