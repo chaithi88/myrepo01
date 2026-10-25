@@ -29,3 +29,9 @@
 
 ## Note on the P2-093c evidence
 The repo `.gitignore` has `*.log`. My P2-093c evidence commit `6f52436` therefore committed only README.md, cleanup.txt, demo-ports-before.txt and next-output-seed-grep.txt. The 17 `*.log` files its README lists did not land in git. They still exist on disk in `/workspace/rideguard-wt-teacher-p2093c/evidence/test-runs/2026-10-25-p2-093c-teacher-cross-school-copy/`. They can be force-added in a follow-up, as P2-091s did; I have not done that here. This task's `rg-seed-token.log` was force-added.
+
+## Evidence log backfill (follow-up commit)
+- 62 `*.log` files that the root `.gitignore` (`*.log`) had kept out of git were backfilled across 7 folders: P2-085t, P2-085u, P2-085v, P2-093, P2-093b, P2-093c and display P2-098.
+- They were scanned for secrets and redacted to `<redacted>` (12 redactions in 6 files), then force-added. See `evidence/test-runs/2026-10-25-p2-093d-teacher-docs/LOG-BACKFILL.md` for per-file counts.
+- `.gitignore` was **not** changed. That rule is repo-wide and not mine to change.
+- **Rule for future evidence:** run logs must be force-added (`git add -f <file>.log`) after a secret scan, or saved as `.txt`. Otherwise a plain `git add` silently drops them. After committing, check `git ls-files <folder> | grep -c '\.log$'` against the count on disk.

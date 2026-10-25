@@ -1,0 +1,108 @@
+
+> @rideguard/teacher-web@0.0.1 test:integration:guardian
+> node --import tsx --test test/integration-guardian-pickup.test.ts
+
+TAP version 13
+# Subtest: P2-093 live Enhanced guardian pickup (pickup_staff only, no delegation)
+    # Subtest: actor is pickup_staff ONLY; Enhanced visit + ready Jordan dismissal present
+    ok 1 - actor is pickup_staff ONLY; Enhanced visit + ready Jordan dismissal present
+      ---
+      duration_ms: 15.21701
+      ...
+    # Subtest: role gate: enhanced_verifier and classroom_staff cannot reserve (403 ROLE_DENIED)
+    ok 2 - role gate: enhanced_verifier and classroom_staff cannot reserve (403 ROLE_DENIED)
+      ---
+      duration_ms: 11.219741
+      ...
+    # Subtest: 409 VISIT_MISMATCH: reserve before any party is recorded — nothing recorded
+    ok 3 - 409 VISIT_MISMATCH: reserve before any party is recorded — nothing recorded
+      ---
+      duration_ms: 14.212041
+      ...
+    # Subtest: 409 PICKUP_RESTRICTED: restricted guardian arrival — nothing recorded
+    ok 4 - 409 PICKUP_RESTRICTED: restricted guardian arrival — nothing recorded
+      ---
+      duration_ms: 10.320892
+      ...
+    # Subtest: step 1 arrival (eligible guardian) — records party only; dismissal unchanged
+    ok 5 - step 1 arrival (eligible guardian) — records party only; dismissal unchanged
+      ---
+      duration_ms: 18.730034
+      ...
+    # Subtest: 403 AUTHORIZATION_INVALID: authorize release before commit — nothing recorded
+    ok 6 - 403 AUTHORIZATION_INVALID: authorize release before commit — nothing recorded
+      ---
+      duration_ms: 10.693879
+      ...
+    # Subtest: 409 NOT_ASSOCIATED: authorize Jordan against a visit that does not carry Jordan — nothing recorded
+    ok 7 - 409 NOT_ASSOCIATED: authorize Jordan against a visit that does not carry Jordan — nothing recorded
+      ---
+      duration_ms: 19.621167
+      ...
+    # Subtest: 404 cross-school: Pine actor on Oak visit / dismissal → not found or unavailable, no detail
+    ok 8 - 404 cross-school: Pine actor on Oak visit / dismissal → not found or unavailable, no detail
+      ---
+      duration_ms: 11.027328
+      ...
+    # Subtest: step 2 reserve — partyType guardian only; not consumed; dismissal unchanged
+    ok 9 - step 2 reserve — partyType guardian only; not consumed; dismissal unchanged
+      ---
+      duration_ms: 13.033777
+      ...
+    # Subtest: reserve replay with the same Idempotency-Key returns replay:true, same reservation
+    ok 10 - reserve replay with the same Idempotency-Key returns replay:true, same reservation
+      ---
+      duration_ms: 2.866275
+      ...
+    # Subtest: 409 DELEGATION_MISMATCH: guardian reservation sent to the delegation commit route — nothing recorded
+    ok 11 - 409 DELEGATION_MISMATCH: guardian reservation sent to the delegation commit route — nothing recorded
+      ---
+      duration_ms: 3.383196
+      ...
+    # Subtest: step 3 commit — partyType guardian; release NOT authorized by commit
+    ok 12 - step 3 commit — partyType guardian; release NOT authorized by commit
+      ---
+      duration_ms: 11.756563
+      ...
+    # Subtest: commit replay with the same Idempotency-Key returns replay:true, same commit, no double-advance
+    ok 13 - commit replay with the same Idempotency-Key returns replay:true, same commit, no double-advance
+      ---
+      duration_ms: 4.17276
+      ...
+    # Subtest: 409 ALREADY_CONSUMED: second commit (new key) and second reserve (new key) — nothing recorded
+    ok 14 - 409 ALREADY_CONSUMED: second commit (new key) and second reserve (new key) — nothing recorded
+      ---
+      duration_ms: 7.903276
+      ...
+    # Subtest: step 4 authorize release — release_authorized bound to our commit; NOT handed over
+    ok 15 - step 4 authorize release — release_authorized bound to our commit; NOT handed over
+      ---
+      duration_ms: 11.772951
+      ...
+# P2093_LIVE_LOG [{"step":"precondition","roles":["pickup_staff"],"dismissalState":"ready_for_pickup","version":1},{"step":"reserve as enhanced_verifier","status":403,"code":"ROLE_DENIED","ui":"Role denied — guardian pickup requires pickup_staff. Nothing was recorded."},{"step":"reserve as classroom_staff","status":403,"code":"ROLE_DENIED","ui":"Role denied — guardian pickup requires pickup_staff. Nothing was recorded."},{"step":"reserve (no party)","status":409,"code":"VISIT_MISMATCH","ui":"Visit mismatch — no eligible guardian is recorded on this visit for this student, or the recorded party changed. Nothing was recorded."},{"step":"arrival (restricted guardian)","status":409,"code":"PICKUP_RESTRICTED","ui":"See office — pickup restricted for this guardian. Nothing was recorded.","panelUi":"Pickup restricted — see the school office. Nothing was recorded."},{"step":"arrival","ok":true,"partyRecorded":"guardian","dismissalState":"ready_for_pickup"},{"step":"authorize (before commit)","status":403,"code":"AUTHORIZATION_INVALID","ui":"Authorization invalid — there is no current committed guardian release for this student and visit. Nothing was recorded."},{"step":"authorize (visit without Jordan)","status":409,"code":"NOT_ASSOCIATED","ui":"Student is not associated with this visit. Nothing was recorded."},{"step":"reserve as Pine on Oak visit","status":404,"code":"NOT_FOUND","ui":"Not found or unavailable for this school. Nothing was recorded."},{"step":"authorize as Pine on Oak dismissal","status":404,"code":"DISMISSAL_NOT_FOUND","ui":"Not found or unavailable for this school. Nothing was recorded."},{"step":"reserve","ok":true,"responseKeys":["delegationId","edgeEpoch","expiresAt","partyType","releaseCommitId","replay","reservationId","sessionId","studentId","visitId"],"shown":{"partyType":"guardian"}},{"step":"reserve replay (same key)","replay":true,"progressUnchanged":true},{"step":"delegation commit with guardian reservation","status":409,"code":"DELEGATION_MISMATCH","ui":"Delegation mismatch — this reservation does not belong to a delegation (a guardian reservation is committed only on the guardian commit step). Nothing was recorded."},{"step":"commit","ok":true,"responseKeys":["delegationId","delegationState","partyType","releaseCommitId","replay","reservationId","staffAlertRecommended","studentId","visitId"],"shown":{"partyType":"guardian"}},{"step":"commit replay (same key)","replay":true,"progressUnchanged":true},{"step":"commit again (new key)","status":409,"code":"ALREADY_CONSUMED","ui":"Already consumed — a release is already committed for this student on this visit. Nothing was recorded."},{"step":"reserve again (new key)","status":409,"code":"ALREADY_CONSUMED","ui":"Already consumed — a release is already committed for this student on this visit. Nothing was recorded."},{"step":"authorize","ok":true,"state":"release_authorized","releaseCommitMatches":true},{"step":"physical","ok":true,"state":"handed_over"}]
+    # Subtest: step 5 physical handoff — handed_over
+    ok 16 - step 5 physical handoff — handed_over
+      ---
+      duration_ms: 10.65883
+      ...
+    # Subtest: prints the step/refusal log
+    ok 17 - prints the step/refusal log
+      ---
+      duration_ms: 0.646742
+      ...
+    1..17
+ok 1 - P2-093 live Enhanced guardian pickup (pickup_staff only, no delegation)
+  ---
+  duration_ms: 199.07954
+  type: 'suite'
+  ...
+1..1
+# tests 17
+# suites 1
+# pass 17
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 577.00761
+exit=0

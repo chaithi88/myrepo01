@@ -1,0 +1,111 @@
+
+> @rideguard/teacher-web@0.0.1 test:integration
+> node --import tsx --test test/integration-live.test.ts
+
+TAP version 13
+# Subtest: teacher-web live Standard path (requires cloud-api)
+    # Subtest: skips cleanly when API is down
+    ok 1 - skips cleanly when API is down
+      ---
+      duration_ms: 0.895441
+      ...
+    # Subtest: GET /v1/me for teacher + pickup actors
+    ok 2 - GET /v1/me for teacher + pickup actors
+      ---
+      duration_ms: 13.953133
+      ...
+    # Subtest: raw Bearer app_user.id is rejected (UNSIGNED_TOKEN_REJECTED)
+    ok 3 - raw Bearer app_user.id is rejected (UNSIGNED_TOKEN_REJECTED)
+      ---
+      duration_ms: 2.944876
+      ...
+    # Subtest: acknowledge → ready → handoff → physical for Standard session
+    ok 4 - acknowledge → ready → handoff → physical for Standard session
+      ---
+      duration_ms: 104.120432
+      ...
+    # Subtest: hold then retain against real cloud-api (never collected)
+    ok 5 - hold then retain against real cloud-api (never collected)
+      ---
+      duration_ms: 80.996883
+      ...
+    1..5
+ok 1 - teacher-web live Standard path (requires cloud-api)
+  ---
+  duration_ms: 272.235648
+  type: 'suite'
+  ...
+# Subtest: teacher-web live Enhanced path (requires cloud-api + P2-004 seed)
+    # Subtest: denial MODE_NOT_ENHANCED on Standard session; validate×2 active; reserve→commit; physical if ready
+    ok 1 - denial MODE_NOT_ENHANCED on Standard session; validate×2 active; reserve→commit; physical if ready
+      ---
+      duration_ms: 91.320309
+      ...
+    1..1
+ok 2 - teacher-web live Enhanced path (requires cloud-api + P2-004 seed)
+  ---
+  duration_ms: 91.505501
+  type: 'suite'
+  ...
+# Subtest: teacher-web live guardian arrival (P2-077 / P2-077b)
+    # Subtest: lists guardians on seeded Enhanced visit (names only; Casey See office)
+    ok 1 - lists guardians on seeded Enhanced visit (names only; Casey See office)
+      ---
+      duration_ms: 4.779222
+      ...
+    # Subtest: fresh visit: list → confirm Avery → arrivalConfirmed; flags stay false
+    ok 2 - fresh visit: list → confirm Avery → arrivalConfirmed; flags stay false
+      ---
+      duration_ms: 64.215066
+      ...
+    # Subtest: classroom_staff cannot list guardians (403 ROLE_DENIED)
+    ok 3 - classroom_staff cannot list guardians (403 ROLE_DENIED)
+      ---
+      duration_ms: 1.645187
+      ...
+    1..3
+ok 3 - teacher-web live guardian arrival (P2-077 / P2-077b)
+  ---
+  duration_ms: 71.079727
+  type: 'suite'
+  ...
+# P2-085t Pine sessions=0 visits=0 picked=''
+# Subtest: teacher-web live pickup school scope (P2-085t, Pine actor vs Oak data)
+    # Subtest: Pine /v1/me is Pine; Pine sessions/visits never include Oak; helper yields no prefill
+    ok 1 - Pine /v1/me is Pine; Pine sessions/visits never include Oak; helper yields no prefill
+      ---
+      duration_ms: 5.489065
+      ...
+# P2-085t Pine listVisits(Oak session) -> {"ok":false,"status":404,"code":"SESSION_NOT_FOUND"}
+    # Subtest: Pine reading Oak Enhanced session visits is denied (no Oak rows)
+    ok 2 - Pine reading Oak Enhanced session visits is denied (no Oak rows)
+      ---
+      duration_ms: 2.160209
+      ...
+# P2-085t Pine validate(Oak QR) -> {"ok":true,"value":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}}
+    # Subtest: Pine validating the Oak Jordan QR (X-School-Id Pine) -> valid:false WRONG_SCOPE; honest copy
+    ok 3 - Pine validating the Oak Jordan QR (X-School-Id Pine) -> valid:false WRONG_SCOPE; honest copy
+      ---
+      duration_ms: 4.424254
+      ...
+# P2-085t Pine as Oak listVisits -> {"ok":false,"status":403,"code":"CROSS_SCHOOL_DENIED"}
+    # Subtest: Pine token claiming X-School-Id Oak -> 403 CROSS_SCHOOL_DENIED; honest copy
+    ok 4 - Pine token claiming X-School-Id Oak -> 403 CROSS_SCHOOL_DENIED; honest copy
+      ---
+      duration_ms: 2.566925
+      ...
+    1..4
+ok 4 - teacher-web live pickup school scope (P2-085t, Pine actor vs Oak data)
+  ---
+  duration_ms: 15.121715
+  type: 'suite'
+  ...
+1..4
+# tests 13
+# suites 4
+# pass 13
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 843.699626
