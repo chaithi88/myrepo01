@@ -1940,7 +1940,11 @@ paths:
                 token: { type: string, minLength: 28 }
       responses:
         '200':
-          description: Invitation accepted (still pending school approval)
+          description: Invitation accepted (still pending school approval). Never includes `acceptToken`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invitation'
         '400':
           $ref: '#/components/responses/MalformedJsonBody'
         '403':
@@ -2001,6 +2005,10 @@ paths:
       responses:
         '201':
           description: Import job validated (or rejected with 400 before persistence of validated status)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportJob'
         '400':
           description: 'IMPORT_PRIVILEGE_COLUMN_REJECTED | IMPORT_UNKNOWN_COLUMN | IMPORT_PERMISSION_INVALID | VALIDATION (body is not valid JSON, is empty, or carries a `__proto__` key; see components/responses/MalformedJsonBody).'
         '403':
@@ -2020,7 +2028,11 @@ paths:
           schema: { type: string, format: uuid }
       responses:
         '200':
-          description: Import job
+          description: Import job (any status, including `rejected` with `errorCode`/`errorMessage`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportJob'
         '404':
           description: IMPORT_NOT_FOUND
   /imports/{importId}/preview:
@@ -2039,7 +2051,11 @@ paths:
           schema: { type: string, format: uuid }
       responses:
         '200':
-          description: Preview counts
+          description: The import job, now `previewed` (or still `committed`), with `preview` counts. The same ImportJob body as GET.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportJob'
   /imports/{importId}/commit:
     post:
       tags: [Integrations]
@@ -2058,7 +2074,14 @@ paths:
           schema: { type: string, format: uuid }
       responses:
         '200':
-          description: Commit result (or idempotent replay)
+          description: |
+            The committed import job with `commitResult`. An idempotent replay has
+            `idempotentReplay: true`: either the same job re-committed, or (same school +
+            checksum) **the earlier committed job, whose `importId` differs from the path**.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportJob'
         '409':
           description: IMPORT_NOT_READY | IMPORT_REJECTED
 
@@ -4491,6 +4514,14 @@ components:
         status:
           $ref: '#/components/schemas/SessionStatus'
         policyRevision: { type: integer }
+        schoolDate:
+          type: string
+          format: date
+          description: |
+            P2-097j. Session school date, always `YYYY-MM-DD` on every driver since P2-104
+            (`sessionService.ts` `toSessionDto` :21-32, `schoolDateOnly`), matching
+            `CreateSessionRequest.schoolDate` `format: date`. Before P2-104, pg/PGlite could
+            send a server-local Date string.
         closureReportId:
           type: string
           format: uuid
@@ -5072,8 +5103,16 @@ components:
         - permissions
         - issuedByUserId
         - createdAt
+        - expiresAt
+        - acceptedAt
         - version
-      description: Aligned with Backend InvitationDto (P2-002 provisional).
+      description: |
+        Aligned with Backend InvitationDto (P2-002 provisional; P2-097j as built at
+        `b474535`, `guardianService.ts:240-258`, `mapInvitationRows` :260-297). Returned by
+        createInvitation (201, the only response with `acceptToken`), acceptInvitation,
+        approveInvitation, denyInvitation, GET /invitations (`InvitationListResponse`) and
+        listPendingRelationships (`PendingRelationshipListResponse`). `guardianDisplayName`,
+        `studentDisplayName` and `note` are PII-bearing (synthetic only in this build).
       properties:
         invitationId: { type: string, format: uuid }
         schoolId: { type: string }
@@ -5101,7 +5140,108 @@ components:
         note: { type: string, nullable: true }
         issuedByUserId: { type: string }
         createdAt: { type: string, format: date-time }
+        expiresAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: |
+            P2-097j (as built). Invitation expiry instant, ISO-8601 UTC on every driver
+            since P2-104. The server always sends the key. It is set at create (create time
+            + TTL) and is null only on a legacy row with no stored expiry.
+        acceptedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: |
+            P2-097j (as built). When the guardian accepted the token (`acceptInvitation`),
+            ISO-8601 UTC since P2-104. The server always sends the key; it is null until accepted.
         version: { type: integer, minimum: 1 }
+        acceptToken:
+          type: string
+          minLength: 28
+          description: |
+            **Secret.** P2-097j (as built). A one-time plaintext invitation accept token.
+            It is returned **only** in the 201 body of `createInvitation` (POST /invitations),
+            including an `Idempotency-Key` replay of that create. It is never in GET /invitations
+            (school or guardian list), `listPendingRelationships`, `acceptInvitation`,
+            `approveInvitation` or `denyInvitation`. Roster-import invitations never expose
+            theirs. The server stores only a SHA-256 hash (`guardian_invitation.accept_token_hash`);
+            the token must never be logged. Clients must not persist, cache or display it beyond
+            the invite hand-off flow, and must send it only to `acceptInvitation`. See the
+            Security/Backend finding in TASK-P2-097 Part 12: the create response body,
+            token included, is currently also kept in plaintext in the idempotency record.
+    ImportJob:
+      type: object
+      additionalProperties: false
+      description: |
+        P2-097j, as built at `b474535` (`importService.ts` `ImportJobDto` :66-82, `mapJob`
+        :492-514). Returned by createRosterImport (201), getRosterImport, previewRosterImport
+        and commitRosterImport. The shape is fixed by `mapJob` and fully known, so it is
+        closed (`additionalProperties: false`), and so are `preview` and `commitResult`, which
+        only the server writes. Timestamps are ISO-8601 UTC on every driver since P2-104.
+        **No secrets:** the CSV text (`csv_text`) is never returned, and roster-import
+        invitation tokens are never exposed. **PII:** `sourceFilename` is client-supplied free
+        text, and `errorMessage` may quote a CSV column name. `commitResult.invitationIds`
+        are ids only. Synthetic only.
+      required: [importId, schoolId, status, checksumSha256, importerVersion, sourceFilename, preview, commitResult, errorCode, errorMessage, createdAt, validatedAt, committedAt, version]
+      properties:
+        importId: { type: string, format: uuid }
+        schoolId: { type: string, format: uuid }
+        status:
+          type: string
+          enum: [uploaded, validated, rejected, previewed, committed, failed]
+          description: As built, create writes `validated` (or a `rejected` row, then returns 400); preview gives `previewed`; commit gives `committed`. `uploaded`/`failed` are in the server type but not written today.
+        checksumSha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+        importerVersion: { type: string }
+        sourceFilename: { type: string, nullable: true }
+        preview:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/ImportPreviewCounts'
+        commitResult:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/ImportCommitResult'
+        errorCode: { type: string, nullable: true }
+        errorMessage: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        validatedAt: { type: string, format: date-time, nullable: true }
+        committedAt: { type: string, format: date-time, nullable: true }
+        version: { type: integer, minimum: 1 }
+        idempotentReplay:
+          type: boolean
+          const: true
+          description: Present (true) only on a commit replay; absent otherwise.
+    ImportPreviewCounts:
+      type: object
+      additionalProperties: false
+      required: [studentCreates, studentUpdates, relationshipReviews, noops, conflicts, errors, skips, missingRowsAreNotDeletions]
+      properties:
+        studentCreates: { type: integer, minimum: 0 }
+        studentUpdates: { type: integer, minimum: 0 }
+        relationshipReviews: { type: integer, minimum: 0 }
+        noops: { type: integer, minimum: 0 }
+        conflicts: { type: integer, minimum: 0 }
+        errors: { type: integer, minimum: 0 }
+        skips: { type: integer, minimum: 0 }
+        missingRowsAreNotDeletions: { type: boolean, const: true }
+    ImportCommitResult:
+      type: object
+      additionalProperties: false
+      required: [studentCreates, studentUpdates, relationshipReviewsCreated, noops, conflicts, invitationIds, checksumSha256, importerVersion, missingRowsAreNotDeletions]
+      properties:
+        studentCreates: { type: integer, minimum: 0 }
+        studentUpdates: { type: integer, minimum: 0 }
+        relationshipReviewsCreated: { type: integer, minimum: 0 }
+        noops: { type: integer, minimum: 0 }
+        conflicts: { type: integer, minimum: 0 }
+        invitationIds:
+          type: array
+          items: { type: string, format: uuid }
+          description: Pending-school-approval invitations created by the commit (ids only; no tokens).
+        checksumSha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+        importerVersion: { type: string }
+        missingRowsAreNotDeletions: { type: boolean, const: true }
     InvitationListResponse:
       type: object
       required: [invitations]

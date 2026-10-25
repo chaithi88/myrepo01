@@ -382,3 +382,54 @@ Backend agreed to the PF-3 contract (as reported by Coordinator). Branch `task/P
 - `docs/delivery/BACKLOG.md`: I added one consistency bullet (createBatch 400 `VISITS_REQUIRED` vs stage 422 `VALIDATION`; kept this wave per Coordinator, Oct 25, as reported by Coordinator) at the end of the "P2-100 refresh (2026-10-25 2:26 PM CT)" list, matching its bullet format. No other entries were edited. Editing this file is outside my usual path scope; it was done on explicit instruction.
 - Not changed (stale): the stageBatch paragraph "Server gap until Backend P2-103 lands (as built at `8b22595`)" is now out of date, since P2-103 is merged at `75b8c78`. It should be rewritten or removed in a follow-up.
 - `npm test`: **passed=198 failed=0** (197 on main).
+
+## Part 12: Invitation fields, ImportJob schema, Session schoolDate (P2-097j, Architect, Oct 25 2026 ~4:35 PM CT)
+- Branch `task/P2-097j-invitation-importjob`, cut from main `b474535` (Backend P2-104 merged). Main's baseline is 198/0.
+- **How I checked.** Read-only server reads at `b474535`, plus a throwaway in-memory sql.js probe (`/tmp/p97j/probe.mts`; nothing persisted, no demo ports or DBs). The probe ran create, replay, accept, guardian list, school list and approve on invitations; create, get, preview, commit and replay on imports, plus a rejected CSV; and a session create. Fixtures are copied from those bodies. The plaintext token is replaced with a synthetic placeholder.
+
+### (1) Invitation (as built: `guardianService.ts:240-258` `InvitationDto`, `mapInvitationRows` :260-297)
+- **Fields added:**
+  - `expiresAt`: date-time, nullable. Set at create (`:444`) and null only on a legacy row with no expiry.
+  - `acceptedAt`: date-time, nullable. Null until accepted.
+  - Both keys are always sent, so both are now in `required`.
+  - `acceptToken`: optional, `minLength: 28`. Its secret description says: one-time plaintext token; returned only in the 201 body of `createInvitation`, including an Idempotency-Key replay of it; stored only as a SHA-256 hash; never logged; clients must not persist, cache or display it beyond the invite hand-off.
+- **Routes covered:**
+  - `createInvitation` 201 (has the token).
+  - `acceptInvitation` 200: newly typed as Invitation; no token.
+  - `approveInvitation` and `denyInvitation`: no token.
+  - GET `/invitations`, both the school and the guardian branch (`InvitationListResponse`): no token.
+  - `listPendingRelationships` (`PendingRelationshipListResponse`): no token.
+- **List/GET exposure: none.** The token is added only at `guardianService.ts:479` (`createInvitation`). List and GET routes go through `mapInvitationRows`, which has no token, and the probe confirmed this. Roster-import invitations hash a random token and discard it (`importService.ts` `createPendingInvitation`, ~:617); it is never returned.
+- **FINDING (for Security and Backend): plaintext accept token at rest in the idempotency store.**
+  - `POST /v1/invitations` passes the full 201 body, token included, to `completeIdempotent` (`register.ts:947-955`). That function stores it as `JSON.stringify(opts.body)` in `idempotency_record.response_body` (`idempotency.ts:67-77`).
+  - Probe: the stored row contains the plaintext token. A same-key, same-body replay returns it again, even after the token has been used. There's no retention or cleanup in `idempotency.ts`.
+  - This contradicts "stored hashed / never stored" (the DTO comment at `guardianService.ts:256`). The contract documents the replay behaviour as built and does **not** legitimise at-rest storage.
+  - Not a policy call. Options for the owners: strip or redact the token before `completeIdempotent`, or keep a hash and re-mint on replay. **OPEN for Security and Backend.**
+  - Accept is clean: the token is only in the request, and `beginIdempotent` stores just a hash of the request body (`idempotency.ts:21`). The probe confirmed this.
+
+### (2) ImportJob (as built: `importService.ts` `ImportJobDto` :66-82, `mapJob` :492-514)
+- **New schemas:** `ImportJob`, `ImportPreviewCounts`, `ImportCommitResult`. All are `additionalProperties: false`, because `mapJob` fixes the shape and only the server writes the preview and commit JSON.
+- **Fields:**
+  - All 14 keys are required.
+  - `idempotentReplay` is optional and `const: true`.
+  - `createdAt` is date-time; `validatedAt` and `committedAt` are date-time, nullable.
+  - `status` enum matches the server type. `uploaded` and `failed` are not written today.
+- **Routes now referencing `ImportJob`:**
+  - `createRosterImport` 201
+  - `getRosterImport` 200
+  - `previewRosterImport` 200: it returns the full job, not just counts.
+  - `commitRosterImport` 200
+- **Commit replay by school and checksum** can return an **earlier job, whose `importId` differs from the path**. This is documented on the commit route.
+- **Secrets / PII:**
+  - No secrets: `csv_text` is never returned, and there are no tokens.
+  - PII: `sourceFilename` is client-supplied free text, and `errorMessage` can quote a column name.
+
+### (3) Session.schoolDate
+- `Session` (an open schema) didn't declare `schoolDate`, though the server returns it from `toSessionDto` (`sessionService.ts:21-32`, `schoolDateOnly`).
+- I added it, optional, as `format: date`, with the P2-104 note: `YYYY-MM-DD` on every driver, matching `CreateSessionRequest.schoolDate`. `schoolId` is also returned but still undeclared; it's allowed because the schema is open.
+
+### Fixtures and tests
+- **Invitation:** `invitation.created.json`, `invitation.accepted.json`, `invitation-list.school.json`, plus the invalid `invitation.token-hash-field.invalid.json`.
+- **ImportJob:** `import-job.{validated,committed,committed-replay,rejected}.json`, plus the invalid `import-job.csv-text.invalid.json`.
+- **Session:** `session.school-date.json`, plus the invalid `session.school-date-datetime.invalid.json` (a pre-P2-104 Date string).
+- Validator block `P2-097j` (6 tests). `npm test`: **passed=204 failed=0** (198 on main).

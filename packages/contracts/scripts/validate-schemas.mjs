@@ -2136,5 +2136,57 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
   });
 }
 
+// P2-097j: Invitation expiresAt/acceptedAt/acceptToken, ImportJob schema, Session schoolDate (as built, P2-104).
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const dir = join(root, 'fixtures', 'responses');
+  const v = (n) => ajv.getSchema(`rideguard-openapi#/components/schemas/${n}`);
+  const run = (name, fn) => { try { const r = fn(); console.log(`PASS P2-097j ${name}${r ? `: ${r}` : ''}`); passed += 1; } catch (err) { console.error(`FAIL P2-097j ${name}: ${err.message}`); failed += 1; } };
+  const flat = (x) => (x ?? '').replace(/\s+/g, ' ');
+  const check = (schema, cases) => { const val = v(schema); for (const [f, ok] of cases) { if (val(loadJson(join(dir, f))) !== ok) throw new Error(`${f} must be ${ok ? 'accepted' : 'rejected'} by ${schema}`); } return `${cases.length} fixtures`; };
+  const ops = Object.fromEntries(Object.values(doc.paths).flatMap((p) => Object.values(p)).filter((o) => o?.operationId).map((o) => [o.operationId, o]));
+  const ref = (op, code) => ops[op].responses[code]?.content?.['application/json']?.schema?.$ref ?? '';
+  run('Invitation declares expiresAt/acceptedAt (date-time, nullable, required) and acceptToken (secret)', () => {
+    const inv = doc.components.schemas.Invitation;
+    for (const k of ['expiresAt', 'acceptedAt']) {
+      const p = inv.properties[k];
+      if (p?.format !== 'date-time' || p.nullable !== true || !inv.required.includes(k)) throw new Error(k);
+    }
+    const t = inv.properties.acceptToken;
+    if (!t || inv.required.includes('acceptToken')) throw new Error('acceptToken must be declared and optional');
+    const d = flat(t.description);
+    for (const k of ['Secret', 'one-time plaintext', 'only', 'createInvitation', 'hash', 'never be logged', 'must not persist']) if (!d.includes(k)) throw new Error(`acceptToken description: ${k}`);
+  });
+  run('Invitation fixtures (create with token, accept, school list; unknown field rejected)', () => {
+    check('Invitation', [['invitation.created.json', true], ['invitation.accepted.json', true], ['invitation.token-hash-field.invalid.json', false]]);
+    return check('InvitationListResponse', [['invitation-list.school.json', true]]);
+  });
+  run('acceptToken appears only on the createInvitation fixture, never on accept/list bodies', () => {
+    if (!('acceptToken' in loadJson(join(dir, 'invitation.created.json')))) throw new Error('create fixture lacks token');
+    if ('acceptToken' in loadJson(join(dir, 'invitation.accepted.json'))) throw new Error('accept leaks token');
+    if (loadJson(join(dir, 'invitation-list.school.json')).invitations.some((i) => 'acceptToken' in i)) throw new Error('list leaks token');
+    if (ref('createInvitation', '201') !== '#/components/schemas/Invitation' || ref('acceptInvitation', '200') !== '#/components/schemas/Invitation') throw new Error('route refs');
+  });
+  run('ImportJob schema closed, ISO timestamps, referenced by all four import routes', () => {
+    const j = doc.components.schemas.ImportJob;
+    if (j.additionalProperties !== false) throw new Error('closed');
+    if (j.properties.createdAt.format !== 'date-time' || j.properties.validatedAt.format !== 'date-time' || j.properties.committedAt.format !== 'date-time') throw new Error('formats');
+    for (const [op, code] of [['createRosterImport', '201'], ['getRosterImport', '200'], ['previewRosterImport', '200'], ['commitRosterImport', '200']]) {
+      if (ref(op, code) !== '#/components/schemas/ImportJob') throw new Error(`${op} ${code}`);
+    }
+    if (!flat(j.description).includes('PII') || !flat(j.description).includes('No secrets')) throw new Error('PII/secret note');
+  });
+  run('ImportJob fixtures (validated, committed, replay, rejected; csvText rejected)', () => check('ImportJob', [
+    ['import-job.validated.json', true], ['import-job.committed.json', true], ['import-job.committed-replay.json', true],
+    ['import-job.rejected.json', true], ['import-job.csv-text.invalid.json', false],
+  ]));
+  run('Session.schoolDate is format date (YYYY-MM-DD since P2-104)', () => {
+    const p = doc.components.schemas.Session.properties.schoolDate;
+    if (p?.format !== 'date' || !flat(p.description).includes('P2-104')) throw new Error('schoolDate');
+    return check('Session', [['session.school-date.json', true], ['session.school-date-datetime.invalid.json', false]]);
+  });
+}
+
 console.log(`---\npassed=${passed} failed=${failed}`);
 process.exit(failed === 0 ? 0 : 1);
