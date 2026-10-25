@@ -1,0 +1,70 @@
+// @vitest-environment node
+// THROWAWAY verification probe (not committed): session.schoolDate shape the RCC receives, per driver.
+import { describe, expect, it } from 'vitest';
+import { appendFileSync } from 'node:fs';
+import type { AddressInfo } from 'node:net';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { openCloudDb } from '../../../services/cloud-api/src/db/client.js';
+import { seedSyntheticFixture } from '../../../services/cloud-api/src/db/seed.js';
+import { IDS } from '../../../services/cloud-api/src/db/ids.js';
+import { buildApp } from '../../../services/cloud-api/src/app.js';
+import { CloudApiClient } from '../src/api/client.js';
+import type { SessionSnapshotDto } from '../src/api/types.js';
+import { LiveHeader } from '../src/components/LiveHeader.js';
+import { planSessionClose, REOPEN_REASONS } from '../src/lib/sessionClose.js';
+
+const OUT = process.env.PROBE_OUT!;
+const RE = /^\d{4}-\d{2}-\d{2}$/;
+const log = (s: string) => appendFileSync(OUT, s + '\n');
+
+for (const driver of ['sqljs', 'pglite'] as const) {
+  describe(`schoolDate probe ${driver} TZ=${process.env.TZ}`, () => {
+    it('create/start/list/snapshot/close/reopen all return a plain YYYY-MM-DD equal to what was sent', async () => {
+      const db = driver === 'sqljs'
+        ? await openCloudDb({ driver: 'sqljs', filePath: null, seed: seedSyntheticFixture })
+        : await openCloudDb({ driver: 'pglite', pgliteMemory: true, seed: seedSyntheticFixture } as never);
+      const app = await buildApp(db);
+      await app.listen({ host: '127.0.0.1', port: 0 });
+      const port = (app.server.address() as AddressInfo).port;
+      expect([4000, 5173]).not.toContain(port);
+      const admin = new CloudApiClient({ baseUrl: `http://127.0.0.1:${port}`, actorId: IDS.userOakAdmin, schoolId: IDS.schoolOak });
+      try {
+        // Year-edge and month-edge dates catch any timezone shift.
+        for (const sent of ['2027-01-01', '2027-12-31', '2027-03-14']) {
+          const seen: Record<string, unknown> = {};
+          const created = await admin.createSession({ schoolId: IDS.schoolOak, schoolDate: sent, mode: 'STANDARD', policyRevision: 1 });
+          seen.create = created.schoolDate;
+          const started = await admin.startSession(created.sessionId, created.version);
+          seen.start = started.schoolDate;
+          const listed = (await admin.listSessions()).sessions.find((s) => s.sessionId === created.sessionId)!;
+          seen.list = listed.schoolDate;
+          const snap = (await admin.getSessionSnapshot(created.sessionId, null)) as SessionSnapshotDto;
+          seen.snapshot = (snap as unknown as { session: { schoolDate: unknown } }).session?.schoolDate;
+          seen.header = /Session (\S+) ·/.exec(renderToStaticMarkup(createElement(LiveHeader as never, { session: listed } as never)))?.[1];
+          // close + reopen (school_admin): make every dismissal final test-locally, then close via the RCC planner.
+          await db.run(`UPDATE student_dismissal SET state = 'absent' WHERE session_id = ?`, [created.sessionId]);
+          const cur = (await admin.listSessions()).sessions.find((s) => s.sessionId === created.sessionId)!;
+          const plan = planSessionClose({ roles: ['school_admin'], sessionId: cur.sessionId, sessionStatus: cur.status, serverVersion: cur.version,
+            reconciliationReportId: '0f0f0f0f-0000-4000-8000-00000000b474', unresolvedCaseIds: [], acknowledgements: [] });
+          if (plan.send) {
+            try {
+              const closed = await admin.closeSession(cur.sessionId, plan.body);
+              seen.close = closed.session.schoolDate;
+              const reopened = await admin.reopenSession(cur.sessionId, { expectedVersion: closed.session.version, reason: REOPEN_REASONS[0]! });
+              seen.reopen = (reopened as unknown as { session?: { schoolDate?: unknown }; schoolDate?: unknown }).session?.schoolDate ?? (reopened as { schoolDate?: unknown }).schoolDate;
+            } catch (e) { seen.close = `ERR ${(e as Error).message}`; }
+          } else seen.close = `plan refused ${plan.code}`;
+          log(`${driver} TZ=${process.env.TZ} sent=${sent} ${JSON.stringify(seen)}`);
+          for (const k of ['create', 'start', 'list', 'snapshot', 'header', 'close', 'reopen']) {
+            expect(seen[k], `${driver} ${k}`).toBe(sent);
+            expect(String(seen[k])).toMatch(RE);
+          }
+        }
+      } finally {
+        await app.close();
+        await db.close();
+      }
+    }, 60_000);
+  });
+}
