@@ -1,0 +1,250 @@
+0018 sha256: 26cf404d28c4410dcb4439e1b95bfde7817aeec37e1461335232828ba7be0383  database/migrations/0018_p2_088_release_reservation_party.sql
+migrate.mjs vs base 6e5d500: UNCHANGED
+== (a) fresh DB: schema.sql + migrate.mjs, twice
+created p2099_prefix_fresh
+### 2026-10-25 14:31:00 CDT migrate.mjs -> p2099_prefix_fresh (run1)
+[migrate] Backend-owned schema → TCP Postgres (additive; no drop/reset)
+  target: postgresql://rg_p2099:***@127.0.0.1:55991/p2099_prefix_fresh
+file:///workspace/rideguard-wt-backend-p2099/infra/tcp-postgres/migrate.mjs:93
+        throw new Error(
+              ^
+
+Error: [migrate:p2099_prefix_fresh] 0018_p2_088_release_reservation_party.sql failed (whole file rolled back): constraint "release_reservation_exactly_one_party" for relation "release_reservation" already exists
+    at applyTo (file:///workspace/rideguard-wt-backend-p2099/infra/tcp-postgres/migrate.mjs:93:15)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async file:///workspace/rideguard-wt-backend-p2099/infra/tcp-postgres/migrate.mjs:152:39
+
+Node.js v20.19.2
+exit=1
+### 2026-10-25 14:31:01 CDT migrate.mjs -> p2099_prefix_fresh (run2)
+[migrate] Backend-owned schema → TCP Postgres (additive; no drop/reset)
+  target: postgresql://rg_p2099:***@127.0.0.1:55991/p2099_prefix_fresh
+[migrate:p2099_prefix_fresh] idempotent skip database/schema.sql: relation "tenant" already exists
+file:///workspace/rideguard-wt-backend-p2099/infra/tcp-postgres/migrate.mjs:93
+        throw new Error(
+              ^
+
+Error: [migrate:p2099_prefix_fresh] 0018_p2_088_release_reservation_party.sql failed (whole file rolled back): constraint "release_reservation_exactly_one_party" for relation "release_reservation" already exists
+    at applyTo (file:///workspace/rideguard-wt-backend-p2099/infra/tcp-postgres/migrate.mjs:93:15)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async file:///workspace/rideguard-wt-backend-p2099/infra/tcp-postgres/migrate.mjs:152:39
+
+Node.js v20.19.2
+exit=1
+{
+ "constraint": [
+  {
+   "conname": "release_reservation_exactly_one_party",
+   "convalidated": true
+  }
+ ],
+ "index": [
+  {
+   "indexname": "release_reservation_one_commit_per_visit_student",
+   "indexdef": "CREATE UNIQUE INDEX release_reservation_one_commit_per_visit_student ON public.release_reservation USING btree (session_id, student_id, visit_id) WHERE (release_commit_id IS NOT NULL)"
+  }
+ ],
+ "columns": [
+  {
+   "column_name": "delegation_id",
+   "is_nullable": "YES"
+  },
+  {
+   "column_name": "guardian_user_id",
+   "is_nullable": "YES"
+  },
+  {
+   "column_name": "visit_party_id",
+   "is_nullable": "YES"
+  }
+ ],
+ "foreignKeys": [
+  {
+   "conname": "release_reservation_delegation_id_fkey",
+   "def": "FOREIGN KEY (delegation_id) REFERENCES delegation(id)"
+  },
+  {
+   "conname": "release_reservation_guardian_user_id_fkey",
+   "def": "FOREIGN KEY (guardian_user_id) REFERENCES app_user(id)"
+  },
+  {
+   "conname": "release_reservation_school_id_fkey",
+   "def": "FOREIGN KEY (school_id) REFERENCES school(id)"
+  },
+  {
+   "conname": "release_reservation_session_id_fkey",
+   "def": "FOREIGN KEY (session_id) REFERENCES dismissal_session(id)"
+  },
+  {
+   "conname": "release_reservation_student_id_fkey",
+   "def": "FOREIGN KEY (student_id) REFERENCES student(id)"
+  },
+  {
+   "conname": "release_reservation_tenant_id_fkey",
+   "def": "FOREIGN KEY (tenant_id) REFERENCES tenant(id)"
+  },
+  {
+   "conname": "release_reservation_visit_id_fkey",
+   "def": "FOREIGN KEY (visit_id) REFERENCES vehicle_visit(id)"
+  },
+  {
+   "conname": "release_reservation_visit_party_id_fkey",
+   "def": "FOREIGN KEY (visit_party_id) REFERENCES visit_party(id)"
+  }
+ ]
+}
+== (b) demo-state DB (ea95b85^ schema.sql + 0002..0017, no 0018) + synthetic rows
+created p2099_prefix_demo
+applied ea95b85^:database/schema.sql
+applied ea95b85^:database/migrations/0002_w1_006_observation_metadata.sql
+applied ea95b85^:database/migrations/0003_p2_002_guardian_invitations.sql
+applied ea95b85^:database/migrations/0004_p2_004_release_reservation.sql
+applied ea95b85^:database/migrations/0005_p2_010_delegation_claim.sql
+applied ea95b85^:database/migrations/0006_p2_014_invitation_accept_token.sql
+applied ea95b85^:database/migrations/0007_p2_017_import_jobs.sql
+applied ea95b85^:database/migrations/0008_p2_020a_pickup_plan_change.sql
+applied ea95b85^:database/migrations/0009_p2_029a_pickup_plan_cancel_reason.sql
+applied ea95b85^:database/migrations/0010_p2_030a_staff_classroom_assignment.sql
+applied ea95b85^:database/migrations/0011_p2_031b_exceptions_api.sql
+applied ea95b85^:database/migrations/0012_p2_039_idempotency_response_status.sql
+applied ea95b85^:database/migrations/0013_p2_042_session_close.sql
+applied ea95b85^:database/migrations/0014_p2_042d_b1_resolution_proposal.sql
+applied ea95b85^:database/migrations/0015_p2_050b_dismissal_hold_detail.sql
+applied ea95b85^:database/migrations/0016_p2_059c_visit_party.sql
+applied ea95b85^:database/migrations/0017_p2_077_visit_party_source.sql
+inserted synthetic rows
+{
+ "constraint": [],
+ "index": [],
+ "columns": [
+  {
+   "column_name": "delegation_id",
+   "is_nullable": "NO"
+  }
+ ],
+ "foreignKeys": [
+  {
+   "conname": "release_reservation_delegation_id_fkey",
+   "def": "FOREIGN KEY (delegation_id) REFERENCES delegation(id)"
+  },
+  {
+   "conname": "release_reservation_school_id_fkey",
+   "def": "FOREIGN KEY (school_id) REFERENCES school(id)"
+  },
+  {
+   "conname": "release_reservation_session_id_fkey",
+   "def": "FOREIGN KEY (session_id) REFERENCES dismissal_session(id)"
+  },
+  {
+   "conname": "release_reservation_student_id_fkey",
+   "def": "FOREIGN KEY (student_id) REFERENCES student(id)"
+  },
+  {
+   "conname": "release_reservation_tenant_id_fkey",
+   "def": "FOREIGN KEY (tenant_id) REFERENCES tenant(id)"
+  },
+  {
+   "conname": "release_reservation_visit_id_fkey",
+   "def": "FOREIGN KEY (visit_id) REFERENCES vehicle_visit(id)"
+  }
+ ]
+}
+-- counts BEFORE
+{"tables":48,"totalRows":15,"nonzero":{"app_user":2,"delegation":2,"dismissal_session":1,"release_reservation":2,"school":1,"student":2,"student_dismissal":2,"tenant":1,"vehicle_visit":1,"visit_party":1},"release_reservation":[{"id":"99000000-0000-4000-8000-00000000000c","delegation_id":"99000000-0000-4000-8000-000000000009","student_id":"99000000-0000-4000-8000-000000000005","release_commit_id":"99000000-0000-4000-8000-00000000000e"},{"id":"99000000-0000-4000-8000-00000000000d","delegation_id":"99000000-0000-4000-8000-00000000000a","student_id":"99000000-0000-4000-8000-000000000006","release_commit_id":null}]}
+### 2026-10-25 14:31:02 CDT migrate.mjs -> p2099_prefix_demo (demo-run1)
+[migrate] Backend-owned schema → TCP Postgres (additive; no drop/reset)
+  target: postgresql://rg_p2099:***@127.0.0.1:55991/p2099_prefix_demo
+[migrate:p2099_prefix_demo] idempotent skip database/schema.sql: relation "tenant" already exists
+[migrate:p2099_prefix_demo] tables=48
+[migrate:p2099_prefix_demo] applied: database/schema.sql (idempotent skip), 0002_w1_006_observation_metadata.sql, 0003_p2_002_guardian_invitations.sql, 0004_p2_004_release_reservation.sql, 0005_p2_010_delegation_claim.sql, 0006_p2_014_invitation_accept_token.sql, 0007_p2_017_import_jobs.sql, 0008_p2_020a_pickup_plan_change.sql, 0009_p2_029a_pickup_plan_cancel_reason.sql, 0010_p2_030a_staff_classroom_assignment.sql, 0011_p2_031b_exceptions_api.sql, 0012_p2_039_idempotency_response_status.sql, 0013_p2_042_session_close.sql, 0014_p2_042d_b1_resolution_proposal.sql, 0015_p2_050b_dismissal_hold_detail.sql, 0016_p2_059c_visit_party.sql, 0017_p2_077_visit_party_source.sql, 0018_p2_088_release_reservation_party.sql
+[migrate:p2099_prefix_demo] tenant_rows_before_seed: 1
+[migrate] done
+exit=0
+-- counts AFTER run1
+{"tables":48,"totalRows":15,"nonzero":{"app_user":2,"delegation":2,"dismissal_session":1,"release_reservation":2,"school":1,"student":2,"student_dismissal":2,"tenant":1,"vehicle_visit":1,"visit_party":1},"release_reservation":[{"id":"99000000-0000-4000-8000-00000000000c","delegation_id":"99000000-0000-4000-8000-000000000009","student_id":"99000000-0000-4000-8000-000000000005","release_commit_id":"99000000-0000-4000-8000-00000000000e"},{"id":"99000000-0000-4000-8000-00000000000d","delegation_id":"99000000-0000-4000-8000-00000000000a","student_id":"99000000-0000-4000-8000-000000000006","release_commit_id":null}]}
+### 2026-10-25 14:31:02 CDT migrate.mjs -> p2099_prefix_demo (demo-run2)
+[migrate] Backend-owned schema → TCP Postgres (additive; no drop/reset)
+  target: postgresql://rg_p2099:***@127.0.0.1:55991/p2099_prefix_demo
+[migrate:p2099_prefix_demo] idempotent skip database/schema.sql: relation "tenant" already exists
+file:///workspace/rideguard-wt-backend-p2099/infra/tcp-postgres/migrate.mjs:93
+        throw new Error(
+              ^
+
+Error: [migrate:p2099_prefix_demo] 0018_p2_088_release_reservation_party.sql failed (whole file rolled back): constraint "release_reservation_exactly_one_party" for relation "release_reservation" already exists
+    at applyTo (file:///workspace/rideguard-wt-backend-p2099/infra/tcp-postgres/migrate.mjs:93:15)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async file:///workspace/rideguard-wt-backend-p2099/infra/tcp-postgres/migrate.mjs:152:39
+
+Node.js v20.19.2
+exit=1
+-- counts AFTER run2
+{"tables":48,"totalRows":15,"nonzero":{"app_user":2,"delegation":2,"dismissal_session":1,"release_reservation":2,"school":1,"student":2,"student_dismissal":2,"tenant":1,"vehicle_visit":1,"visit_party":1},"release_reservation":[{"id":"99000000-0000-4000-8000-00000000000c","delegation_id":"99000000-0000-4000-8000-000000000009","student_id":"99000000-0000-4000-8000-000000000005","release_commit_id":"99000000-0000-4000-8000-00000000000e"},{"id":"99000000-0000-4000-8000-00000000000d","delegation_id":"99000000-0000-4000-8000-00000000000a","student_id":"99000000-0000-4000-8000-000000000006","release_commit_id":null}]}
+row counts before == after1: IDENTICAL
+row counts before == after2: IDENTICAL
+{
+ "constraint": [
+  {
+   "conname": "release_reservation_exactly_one_party",
+   "convalidated": true
+  }
+ ],
+ "index": [
+  {
+   "indexname": "release_reservation_one_commit_per_visit_student",
+   "indexdef": "CREATE UNIQUE INDEX release_reservation_one_commit_per_visit_student ON public.release_reservation USING btree (session_id, student_id, visit_id) WHERE (release_commit_id IS NOT NULL)"
+  }
+ ],
+ "columns": [
+  {
+   "column_name": "delegation_id",
+   "is_nullable": "YES"
+  },
+  {
+   "column_name": "guardian_user_id",
+   "is_nullable": "YES"
+  },
+  {
+   "column_name": "visit_party_id",
+   "is_nullable": "YES"
+  }
+ ],
+ "foreignKeys": [
+  {
+   "conname": "release_reservation_delegation_id_fkey",
+   "def": "FOREIGN KEY (delegation_id) REFERENCES delegation(id)"
+  },
+  {
+   "conname": "release_reservation_guardian_user_id_fkey",
+   "def": "FOREIGN KEY (guardian_user_id) REFERENCES app_user(id)"
+  },
+  {
+   "conname": "release_reservation_school_id_fkey",
+   "def": "FOREIGN KEY (school_id) REFERENCES school(id)"
+  },
+  {
+   "conname": "release_reservation_session_id_fkey",
+   "def": "FOREIGN KEY (session_id) REFERENCES dismissal_session(id)"
+  },
+  {
+   "conname": "release_reservation_student_id_fkey",
+   "def": "FOREIGN KEY (student_id) REFERENCES student(id)"
+  },
+  {
+   "conname": "release_reservation_tenant_id_fkey",
+   "def": "FOREIGN KEY (tenant_id) REFERENCES tenant(id)"
+  },
+  {
+   "conname": "release_reservation_visit_id_fkey",
+   "def": "FOREIGN KEY (visit_id) REFERENCES vehicle_visit(id)"
+  },
+  {
+   "conname": "release_reservation_visit_party_id_fkey",
+   "def": "FOREIGN KEY (visit_party_id) REFERENCES visit_party(id)"
+  }
+ ]
+}
+== exit codes
+run1 p2099_prefix_fresh exit=1
+run2 p2099_prefix_fresh exit=1
+demo-run1 p2099_prefix_demo exit=0
+demo-run2 p2099_prefix_demo exit=1

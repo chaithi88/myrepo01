@@ -1,0 +1,220 @@
+▶ P2-099 0018 source shape
+  ✖ ADD CONSTRAINT only inside a pg_constraint-guarded DO block; index IF NOT EXISTS; no destructive DDL (3.357253ms)
+    AssertionError [ERR_ASSERTION]: has a DO $$ block
+        at TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2099/services/cloud-api/test/migration-0018-idempotent-p2-099.test.ts:35:12)
+        at Test.runInAsyncScope (node:async_hooks:206:9)
+        at Test.run (node:internal/test_runner/test:796:25)
+        at Test.start (node:internal/test_runner/test:702:17)
+        at node:internal/test_runner/test:1133:71
+        at node:internal/per_context/primordials:482:82
+        at new Promise (<anonymous>)
+        at new SafePromise (node:internal/per_context/primordials:450:29)
+        at node:internal/per_context/primordials:482:9
+        at Array.map (<anonymous>) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: null,
+      expected: true,
+      operator: '=='
+    }
+
+  ✖ no migration 0002+ has a bare ADD CONSTRAINT / CREATE TABLE / CREATE INDEX without a guard (2.202615ms)
+    AssertionError [ERR_ASSERTION]: 0018_p2_088_release_reservation_party.sql: unguarded ADD CONSTRAINT
+    
+    true !== false
+    
+        at TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2099/services/cloud-api/test/migration-0018-idempotent-p2-099.test.ts:49:14)
+        at Test.runInAsyncScope (node:async_hooks:206:9)
+        at Test.run (node:internal/test_runner/test:796:25)
+        at Suite.processPendingSubtests (node:internal/test_runner/test:526:18)
+        at Test.postRun (node:internal/test_runner/test:889:19)
+        at Test.run (node:internal/test_runner/test:835:12)
+        at async Promise.all (index 0)
+        at async Suite.run (node:internal/test_runner/test:1135:7)
+        at async Test.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: true,
+      expected: false,
+      operator: 'strictEqual'
+    }
+
+✖ P2-099 0018 source shape (6.38987ms)
+▶ P2-099 sqljs parity: schema.sqlite.sql carries the 0018 shape
+  ✔ XOR party CHECK enforced and partial unique index present (69.543394ms)
+✔ P2-099 sqljs parity: schema.sqlite.sql carries the 0018 shape (69.815062ms)
+▶ P2-099 migration 0018 re-run safety (pglite)
+  ✖ fresh schema.sql DB: every migration 0002+ applies without error, twice (no "already exists") (13.631944ms)
+    AssertionError [ERR_ASSERTION]: Got unwanted rejection: pass 1: 0018_p2_088_release_reservation_party.sql
+    Actual message: "constraint "release_reservation_exactly_one_party" for relation "release_reservation" already exists"
+        at async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2099/services/cloud-api/test/migration-0018-idempotent-p2-099.test.ts:134:11)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Promise.all (index 0)
+        at async Suite.run (node:internal/test_runner/test:1135:7)
+        at async Test.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: error: constraint "release_reservation_exactly_one_party" for relation "release_reservation" already exists
+          at pe.Ue (/workspace/rideguard-wt-backend-p2099/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+          at pe.tt (/workspace/rideguard-wt-backend-p2099/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+          at pe.parse (/workspace/rideguard-wt-backend-p2099/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+          at N.qe (/workspace/rideguard-wt-backend-p2099/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+          at <anonymous> (/workspace/rideguard-wt-backend-p2099/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+          at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+          at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+          at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+          at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+          at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d,
+      expected: undefined,
+      operator: 'doesNotReject'
+    }
+
+  ✖ pre-0018 shaped table with a legacy delegation reservation: 0018 applies twice, rows preserved, constraint validated (67.610659ms)
+    error: constraint "release_reservation_exactly_one_party" for relation "release_reservation" already exists
+        at pe.Ue (/workspace/rideguard-wt-backend-p2099/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        at pe.tt (/workspace/rideguard-wt-backend-p2099/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        at pe.parse (/workspace/rideguard-wt-backend-p2099/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        at N.qe (/workspace/rideguard-wt-backend-p2099/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        at <anonymous> (/workspace/rideguard-wt-backend-p2099/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+      length: 171,
+      severity: 'ERROR',
+      code: '42710',
+      detail: undefined,
+      hint: undefined,
+      position: undefined,
+      internalPosition: undefined,
+      internalQuery: undefined,
+      where: undefined,
+      schema: undefined,
+      table: undefined,
+      column: undefined,
+      dataType: undefined,
+      constraint: undefined,
+      file: 'heap.c',
+      line: '2781',
+      routine: 'MergeWithExistingConstraint',
+      query: '-- P2-088 (P2-087 decision D6 = S-A, approved by Chandra Oct 16 2026 9:37 AM CT per the proposal\n-- Status line and docs/delivery/tasks.csv; local synthetic). Additive only: no data rewrite.\n-- release_reservation gains a party: exactly one of delegation_id (delegate path) or\n-- guardian_user_id (Enhanced in-person guardian path, no delegation), plus the recorded\n-- visit_party row it was bound to (NF-1). Legacy rows keep delegation_id set and\n-- guardian_user_id NULL, so they satisfy the XOR check; visit_party_id stays NULL for them.\n-- One committed consumption per (session, student, visit) via a partial unique index.\n-- Statement order matters for the idempotent re-apply rule ("already exists" stops the file):\n-- the CHECK constraint is last. Safe to apply twice. Not applied to the live demo.\nALTER TABLE release_reservation ALTER COLUMN delegation_id DROP NOT NULL;\nALTER TABLE release_reservation ADD COLUMN IF NOT EXISTS guardian_user_id UUID REFERENCES app_user(id);\nALTER TABLE release_reservation ADD COLUMN IF NOT EXISTS visit_party_id UUID REFERENCES visit_party(id);\nCREATE UNIQUE INDEX IF NOT EXISTS release_reservation_one_commit_per_visit_student\n  ON release_reservation (session_id, student_id, visit_id)\n  WHERE release_commit_id IS NOT NULL;\nALTER TABLE release_reservation ADD CONSTRAINT release_reservation_exactly_one_party CHECK (\n  (delegation_id IS NOT NULL AND guardian_user_id IS NULL)\n  OR (delegation_id IS NULL AND guardian_user_id IS NOT NULL)\n) NOT VALID;\nALTER TABLE release_reservation VALIDATE CONSTRAINT release_reservation_exactly_one_party;\n',
+      params: undefined,
+      queryOptions: undefined
+    }
+
+✖ P2-099 migration 0018 re-run safety (pglite) (2221.980186ms)
+ℹ tests 5
+ℹ suites 3
+ℹ pass 1
+ℹ fail 4
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2752.87348
+
+✖ failing tests:
+
+test at test/migration-0018-idempotent-p2-099.test.ts:1:1087
+✖ ADD CONSTRAINT only inside a pg_constraint-guarded DO block; index IF NOT EXISTS; no destructive DDL (3.357253ms)
+  AssertionError [ERR_ASSERTION]: has a DO $$ block
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2099/services/cloud-api/test/migration-0018-idempotent-p2-099.test.ts:35:12)
+      at Test.runInAsyncScope (node:async_hooks:206:9)
+      at Test.run (node:internal/test_runner/test:796:25)
+      at Test.start (node:internal/test_runner/test:702:17)
+      at node:internal/test_runner/test:1133:71
+      at node:internal/per_context/primordials:482:82
+      at new Promise (<anonymous>)
+      at new SafePromise (node:internal/per_context/primordials:450:29)
+      at node:internal/per_context/primordials:482:9
+      at Array.map (<anonymous>) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '=='
+  }
+
+test at test/migration-0018-idempotent-p2-099.test.ts:1:2147
+✖ no migration 0002+ has a bare ADD CONSTRAINT / CREATE TABLE / CREATE INDEX without a guard (2.202615ms)
+  AssertionError [ERR_ASSERTION]: 0018_p2_088_release_reservation_party.sql: unguarded ADD CONSTRAINT
+  
+  true !== false
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2099/services/cloud-api/test/migration-0018-idempotent-p2-099.test.ts:49:14)
+      at Test.runInAsyncScope (node:async_hooks:206:9)
+      at Test.run (node:internal/test_runner/test:796:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:526:18)
+      at Test.postRun (node:internal/test_runner/test:889:19)
+      at Test.run (node:internal/test_runner/test:835:12)
+      at async Promise.all (index 0)
+      at async Suite.run (node:internal/test_runner/test:1135:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual'
+  }
+
+test at test/migration-0018-idempotent-p2-099.test.ts:2:2287
+✖ fresh schema.sql DB: every migration 0002+ applies without error, twice (no "already exists") (13.631944ms)
+  AssertionError [ERR_ASSERTION]: Got unwanted rejection: pass 1: 0018_p2_088_release_reservation_party.sql
+  Actual message: "constraint "release_reservation_exactly_one_party" for relation "release_reservation" already exists"
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2099/services/cloud-api/test/migration-0018-idempotent-p2-099.test.ts:134:11)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Promise.all (index 0)
+      at async Suite.run (node:internal/test_runner/test:1135:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: error: constraint "release_reservation_exactly_one_party" for relation "release_reservation" already exists
+        at pe.Ue (/workspace/rideguard-wt-backend-p2099/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        at pe.tt (/workspace/rideguard-wt-backend-p2099/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        at pe.parse (/workspace/rideguard-wt-backend-p2099/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        at N.qe (/workspace/rideguard-wt-backend-p2099/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        at <anonymous> (/workspace/rideguard-wt-backend-p2099/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d,
+    expected: undefined,
+    operator: 'doesNotReject'
+  }
+
+test at test/migration-0018-idempotent-p2-099.test.ts:2:2931
+✖ pre-0018 shaped table with a legacy delegation reservation: 0018 applies twice, rows preserved, constraint validated (67.610659ms)
+  error: constraint "release_reservation_exactly_one_party" for relation "release_reservation" already exists
+      at pe.Ue (/workspace/rideguard-wt-backend-p2099/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+      at pe.tt (/workspace/rideguard-wt-backend-p2099/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+      at pe.parse (/workspace/rideguard-wt-backend-p2099/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+      at N.qe (/workspace/rideguard-wt-backend-p2099/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+      at <anonymous> (/workspace/rideguard-wt-backend-p2099/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+      at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+      at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+      at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+      at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+      at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+    length: 171,
+    severity: 'ERROR',
+    code: '42710',
+    detail: undefined,
+    hint: undefined,
+    position: undefined,
+    internalPosition: undefined,
+    internalQuery: undefined,
+    where: undefined,
+    schema: undefined,
+    table: undefined,
+    column: undefined,
+    dataType: undefined,
+    constraint: undefined,
+    file: 'heap.c',
+    line: '2781',
+    routine: 'MergeWithExistingConstraint',
+    query: '-- P2-088 (P2-087 decision D6 = S-A, approved by Chandra Oct 16 2026 9:37 AM CT per the proposal\n-- Status line and docs/delivery/tasks.csv; local synthetic). Additive only: no data rewrite.\n-- release_reservation gains a party: exactly one of delegation_id (delegate path) or\n-- guardian_user_id (Enhanced in-person guardian path, no delegation), plus the recorded\n-- visit_party row it was bound to (NF-1). Legacy rows keep delegation_id set and\n-- guardian_user_id NULL, so they satisfy the XOR check; visit_party_id stays NULL for them.\n-- One committed consumption per (session, student, visit) via a partial unique index.\n-- Statement order matters for the idempotent re-apply rule ("already exists" stops the file):\n-- the CHECK constraint is last. Safe to apply twice. Not applied to the live demo.\nALTER TABLE release_reservation ALTER COLUMN delegation_id DROP NOT NULL;\nALTER TABLE release_reservation ADD COLUMN IF NOT EXISTS guardian_user_id UUID REFERENCES app_user(id);\nALTER TABLE release_reservation ADD COLUMN IF NOT EXISTS visit_party_id UUID REFERENCES visit_party(id);\nCREATE UNIQUE INDEX IF NOT EXISTS release_reservation_one_commit_per_visit_student\n  ON release_reservation (session_id, student_id, visit_id)\n  WHERE release_commit_id IS NOT NULL;\nALTER TABLE release_reservation ADD CONSTRAINT release_reservation_exactly_one_party CHECK (\n  (delegation_id IS NOT NULL AND guardian_user_id IS NULL)\n  OR (delegation_id IS NULL AND guardian_user_id IS NOT NULL)\n) NOT VALID;\nALTER TABLE release_reservation VALIDATE CONSTRAINT release_reservation_exactly_one_party;\n',
+    params: undefined,
+    queryOptions: undefined
+  }
+exit=1
