@@ -83,3 +83,37 @@ test('P2-095: both dateDisplay copies have no device-time fallback and stay in s
   // runtime proof
   assert.equal(withTz('Asia/Tokyo', () => formatSchoolDateTime(ISO, undefined)), TIME_ZONE_UNAVAILABLE);
 });
+
+test('P2-095: /v1/me binds the SELECTED membership timezone (New York formats in NY; tz-less membership → unavailable)', () => {
+  const PINE = '22222222-2222-4222-8222-222222222202';
+  const raw = {
+    actorId: 'a',
+    displayName: 'A',
+    memberships: [
+      { schoolId: OAK, roles: ['guardian'] },
+      { schoolId: PINE, roles: ['guardian'], timezone: 'America/New_York' },
+    ],
+  };
+  withTz('Asia/Tokyo', () => {
+    const pine = mapMeResponse(raw, PINE);
+    assert.equal(pine.schools[0]!.schoolId, PINE);
+    assert.equal(pine.schools[0]!.timezone, 'America/New_York');
+    assert.equal(formatSchoolDateTime(ISO, pine.schools[0]!.timezone), 'Oct 15, 2026, 4:05 PM EDT');
+
+    const oak = mapMeResponse(raw, OAK);
+    assert.equal(oak.schools[0]!.schoolId, OAK);
+    assert.equal(oak.schools[0]!.timezone, null);
+    assert.equal(formatSchoolDateTime(ISO, oak.schools[0]!.timezone), TIME_ZONE_UNAVAILABLE);
+    // the other membership keeps its own zone
+    assert.equal(oak.schools.find((s) => s.schoolId === PINE)!.timezone, 'America/New_York');
+  });
+  for (const tz of [null, '', 'Not/AZone']) {
+    const m = mapMeResponse({ actorId: 'a', displayName: 'A', memberships: [{ schoolId: OAK, roles: [], timezone: tz }] }, OAK);
+    assert.equal(m.schools[0]!.timezone, null, String(tz));
+  }
+});
+
+test('P2-095: cloudClient /v1/me source has no hard-coded America/Chicago', () => {
+  const src = readFileSync(new URL('../src/api/cloudClient.ts', import.meta.url), 'utf8');
+  assert.equal(src.includes("'America/Chicago'"), false);
+});

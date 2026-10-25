@@ -37,12 +37,13 @@ export interface MeResponse {
     schoolId: string;
     roles: string[];
     tenantId?: string;
-    /** School IANA timezone if the server adds it (not on main 1fe6030); consumed when present. */
+    /**
+     * P2-095: school IANA timezone for this membership — optional contract addition
+     * (Architect; Backend implementing; NOT on main 1fe6030). Display only.
+     * Missing / null / invalid ⇒ "Time zone unavailable" (no Chicago, no device fallback).
+     */
     timezone?: string | null;
-    schoolTimezone?: string | null;
   }>;
-  /** Optional school list with timezone, if a future /v1/me returns one. */
-  schools?: Array<{ schoolId: string; timezone?: string | null }>;
 }
 
 /** Live GET /v1/relationships */

@@ -360,31 +360,32 @@ export class CloudGuardianApi implements GuardianTodayApi {
  * hard-coded America/Chicago. (On main 1fe6030 /v1/me carries no timezone, so Today /
  * plan-list `timezone` is the effective source.)
  */
-export function mapMeResponse(me: MeResponse, fallbackSchoolId: string): GuardianMe {
-  const membership = me.memberships[0];
-  const schoolId = membership?.schoolId ?? fallbackSchoolId;
-  const schoolName =
-    schoolId === SEED_IDS.schoolPine
-      ? 'Pinecrest Elementary (synthetic)'
-      : 'Oakridge Elementary (synthetic)';
-  const tzCandidate =
-    membership?.timezone ??
-    membership?.schoolTimezone ??
-    me.schools?.find((s) => s.schoolId === schoolId)?.timezone ??
-    null;
+/**
+ * P2-095: map GET /v1/me. Each school's timezone is bound to *that membership's* optional
+ * `timezone` (IANA; Architect contract addition, Backend implementing — not on main 1fe6030).
+ * Missing / null / invalid → null, which the UI renders as TIME_ZONE_UNAVAILABLE.
+ * No America/Chicago fallback and no device-zone fallback. The selected school is listed first.
+ */
+export function mapMeResponse(me: MeResponse, selectedSchoolId: string): GuardianMe {
+  const memberships = [...(me.memberships ?? [])].sort(
+    (x, y) => Number(y.schoolId === selectedSchoolId) - Number(x.schoolId === selectedSchoolId),
+  );
+  const selected = memberships[0];
+  const schoolName = (id: string) =>
+    id === SEED_IDS.schoolPine ? 'Pinecrest Elementary (synthetic)' : 'Oakridge Elementary (synthetic)';
+  const schools = (memberships.length ? memberships : [{ schoolId: selectedSchoolId, roles: [] as string[], timezone: null }])
+    .map((m) => ({
+      schoolId: m.schoolId,
+      schoolName: schoolName(m.schoolId),
+      timezone: m.timezone && isValidTimeZone(m.timezone) ? m.timezone : null,
+      // Mode is refined from Today dismissal states (Enhanced Jordan path).
+      operatingMode: 'STANDARD' as const,
+    }));
   return {
     actorId: me.actorId,
     displayName: me.displayName,
-    roles: membership?.roles ?? [],
-    schools: [
-      {
-        schoolId,
-        schoolName,
-        timezone: tzCandidate && isValidTimeZone(tzCandidate) ? tzCandidate : null,
-        // Mode is refined from Today dismissal states (Enhanced Jordan path).
-        operatingMode: 'STANDARD',
-      },
-    ],
+    roles: selected?.roles ?? [],
+    schools,
     synthetic: false,
   };
 }
