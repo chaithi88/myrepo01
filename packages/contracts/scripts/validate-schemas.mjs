@@ -1830,6 +1830,8 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
   run('DispositionIncompleteError shape frozen (state enum = non-terminal only)', () => {
     const s = doc.components.schemas.DispositionIncompleteError;
     const det = s.allOf[1].properties.details;
+    if (det.additionalProperties !== false) throw new Error('details must be closed');
+    if (s.additionalProperties !== undefined || s.allOf[1].additionalProperties !== undefined) throw new Error('top level must stay open like ErrorBody');
     if (det.properties.remainingCount.minimum !== 1 || det.properties.remainingCount.type !== 'integer') throw new Error('remainingCount');
     const it = det.properties.remainingStudents.items;
     if (it.additionalProperties !== false || JSON.stringify(it.required) !== JSON.stringify(['studentId', 'displayName', 'dismissalId', 'state'])) throw new Error('items');
@@ -1839,6 +1841,12 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     if (!nonTerminal.every((x) => all.includes(x))) throw new Error('enum not subset of StudentDismissalState');
     const d = flat(s.description);
     for (const k of ['never truncated', 'remainingCount == remainingStudents.length', 'versioned contract change', '`school_admin` only', 'school-scoped', 'Names only', 'generic']) if (!d.includes(k)) throw new Error(`description: ${k}`);
+  });
+  run('details closed (extra key rejected); top-level body stays open like ErrorBody', () => {
+    const val = v('DispositionIncompleteError');
+    const good = loadJson(join(dir, 'close-session.disposition-incomplete.error.json'));
+    if (val(loadJson(join(dir, 'close-session.disposition-incomplete.details-extra-key.invalid.json')))) throw new Error('extra key under details accepted');
+    if (!val({ ...good, traceHint: 'synthetic' })) throw new Error('top-level extra key must stay allowed (ErrorBody is open)');
   });
   run('fixtures (schema + count/order/message rules)', () => {
     const val = v('DispositionIncompleteError');
@@ -1852,6 +1860,7 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
       ['close-session.disposition-incomplete.guardian-contact-leak.invalid.json', 'schema'],
       ['close-session.disposition-incomplete.empty-list.invalid.json', 'schema'],
       ['close-session.disposition-incomplete.terminal-state.invalid.json', 'schema'],
+      ['close-session.disposition-incomplete.details-extra-key.invalid.json', 'schema'],
     ];
     for (const [f, how] of bad) {
       const x = loadJson(join(dir, f));

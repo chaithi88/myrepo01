@@ -90,7 +90,7 @@ Shape frozen by Coordinator (already sent to Backend P2-094 and RCC), plus two t
   - `…empty-list`;
   - `…terminal-state` (`state: handed_over`).
 - Validator: new block `P2-097p4` (3 tests). Count, order and generic-message are checked in code because JSON Schema can't express them. I also checked ad hoc that the 409 `oneOf` accepts a plain `STALE_VERSION` or `HELD_STAFF_REQUIRED` body and rejects `DISPOSITION_INCOMPLETE` without `details`.
-- `npm test`: **passed=176 failed=0** (173 before).
+- `npm test`: **passed=176 failed=0** (173 before); **177/0** after the `details` follow-up.
 
 ### Notes for Backend P2-094 (not edited by me)
 - `sessionService.ts:415-447` throws on the **first** non-terminal row, with message `Dismissal <id> is <state> …`, and checks held staff in the same loop. To conform it must:
@@ -99,8 +99,11 @@ Shape frozen by Coordinator (already sent to Backend P2-094 and RCC), plus two t
   - run the `HELD_STAFF_REQUIRED` check only after completeness passes;
   - read `displayName` from `student.display_name`.
 
-### Flag (no action taken)
-- The frozen shape sets `additionalProperties: false` on the **items** only, not on `details` or the top-level body. I kept it exactly as frozen. Coordinator may want `details` closed too, to block leaks one level up.
+### Follow-up: `details` closed (Architect technical call, Oct 25 2026 ~2:29 PM CT)
+- `DispositionIncompleteError.details` now has `additionalProperties: false`, so its only keys are `remainingCount` and `remainingStudents`. Items were already closed. The **top-level body stays open**, like every `ErrorBody`.
+- New invalid fixture: `close-session.disposition-incomplete.details-extra-key.invalid.json` (`details.guardianPhone`).
+- New test: an extra key under `details` is rejected, while an extra top-level key is still accepted.
+- This resolves the earlier flag.
 
 ### Matrix
 - PRD-009.2 row updated: contract defined (P2-097 Part 4), Backend P2-094 pending. It stays **UNVERIFIED**.
