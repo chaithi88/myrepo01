@@ -430,6 +430,7 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
       ['VISIT_DISASSOCIATED', doc.paths['/batches'].post, '409'],
       ['VISIT_ALREADY_BATCHED', doc.paths['/batches'].post, '409'],
       ['VISIT_DISASSOCIATED', doc.paths['/batches/{batchId}/stage'].post, '409'],
+      ['VISIT_DISASSOCIATED', doc.paths['/batches/{batchId}/lock'].post, '409'],
       ['VISIT_DISASSOCIATED', doc.paths['/batches/{batchId}/authorize-exit'].post, '409'],
       ['RECONCILIATION_INCOMPLETE', doc.paths['/sessions/{sessionId}/close'].post, '409'],
     ];
@@ -491,14 +492,15 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     }
     checks.push('VISIT_DISASSOCIATED 409 on handoff/reserve-release/commit-consumption, re-checked at commit');
     // P2-059a (Chandra 3:28 PM CT): confirm-physical-handoff now rejects a disassociated
-    // visit; lock stays without the check.
-    if (JSON.stringify(doc.paths['/batches/{batchId}/lock']?.post?.responses ?? {}).includes('VISIT_DISASSOCIATED')) {
-      throw new Error('POST /batches/{batchId}/lock must not document VISIT_DISASSOCIATED');
+    // visit. P2-097f: lock now has the check too (Backend P2-099, c1ff2c8), superseding the
+    // earlier "lock stays without it" Coordinator ruling.
+    if (!where(doc.paths['/batches/{batchId}/lock']?.post, '409').includes('VISIT_DISASSOCIATED')) {
+      throw new Error('POST /batches/{batchId}/lock 409 must document VISIT_DISASSOCIATED (P2-099)');
     }
     if (!where(doc.paths['/dismissals/{dismissalId}/confirm-physical-handoff']?.post, '409').includes('VISIT_DISASSOCIATED')) {
       throw new Error('POST /dismissals/{dismissalId}/confirm-physical-handoff 409 must document VISIT_DISASSOCIATED (P2-059a)');
     }
-    checks.push('not on lock; on confirm-physical-handoff since P2-059a');
+    checks.push('on confirm-physical-handoff since P2-059a; on lock since P2-099');
 
     const owner = doc.paths['/exceptions/{exceptionId}/owner']?.post;
     if (!owner || owner.operationId !== 'assignExceptionOwner') throw new Error('missing POST /exceptions/{exceptionId}/owner (assignExceptionOwner)');
@@ -1194,9 +1196,10 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     const d = cph.description ?? '';
     for (const re of [/writes nothing/, /no automatic hold/, /remains\s+under staff supervision until staff act/]) if (!re.test(d)) throw new Error(`description must match ${re}`);
     if (!/the visit has a recorded disassociation/.test(where(cph, '409'))) throw new Error('409 must say the visit has a recorded disassociation');
-    if (JSON.stringify(doc.paths['/batches/{batchId}/lock'].post.responses).includes('VISIT_DISASSOCIATED')) throw new Error('lock must stay without VISIT_DISASSOCIATED');
+    // P2-097f: superseded by Backend P2-099 (lock now refuses a disassociated visit too).
+    if (!JSON.stringify(doc.paths['/batches/{batchId}/lock'].post.responses).includes('VISIT_DISASSOCIATED')) throw new Error('lock must document VISIT_DISASSOCIATED since P2-099');
     if (!v('ErrorBody')(loadJson(join(responsesDir, 'confirm-physical-handoff.visit-disassociated.error.json')))) throw new Error('fixture must be ErrorBody');
-    return 'lock unchanged';
+    return 'lock also documents it (P2-099)';
   });
 
   run('unchanged invariants', () => {
@@ -2012,6 +2015,26 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     for (const f of legacy) { const x = loadJson(join(dir, f)); if (x.authMode !== 'synthetic' || !val(x)) throw new Error(`${f} must stay valid`); }
     if (val(loadJson(join(dir, 'me.empty-timezone.invalid.json')))) throw new Error('empty timezone must stay rejected');
     return `${legacy.length + 2} fixtures`;
+  });
+}
+
+// P2-097f: lockBatch 409 VISIT_DISASSOCIATED (Backend P2-099 as built).
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const dir = join(root, 'fixtures', 'responses');
+  const run = (name, fn) => { try { const r = fn(); console.log(`PASS P2-097f ${name}${r ? `: ${r}` : ''}`); passed += 1; } catch (err) { console.error(`FAIL P2-097f ${name}: ${err.message}`); failed += 1; } };
+  run('lockBatch documents VISIT_DISASSOCIATED with order, no-write and example; fixture is ErrorBody', () => {
+    const op = doc.paths['/batches/{batchId}/lock'].post;
+    const r409 = op.responses['409'];
+    for (const k of ['VISIT_DISASSOCIATED', 'VERSION_CONFLICT', 'STALE_VERSION', 'INVALID_TRANSITION']) if (!r409.description.includes(k)) throw new Error(`409 lacks ${k}`);
+    if (r409.content['application/json'].example.code !== 'VISIT_DISASSOCIATED') throw new Error('example');
+    const d = (op.description ?? '').replace(/\s+/g, ' ');
+    for (const k of ['P2-099', 'writes nothing', 'inside the write transaction', 'roles unchanged']) if (!d.includes(k)) throw new Error(`description: ${k}`);
+    const val = ajv.getSchema('rideguard-openapi#/components/schemas/ErrorBody');
+    const fx = loadJson(join(dir, 'lock-batch.visit-disassociated.error.json'));
+    if (!val(fx) || fx.code !== 'VISIT_DISASSOCIATED') throw new Error('fixture');
+    if (!val(r409.content['application/json'].example)) throw new Error('example must be ErrorBody');
   });
 }
 

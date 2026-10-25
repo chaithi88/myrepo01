@@ -136,7 +136,7 @@ Disassociation is not exception resolution. The case stays unresolved until a se
 | `SECONDARY_APPROVAL_STALE` | 409 | resolve B1 gate (approvals exist but none is bound to the current proposal revision; not reachable this wave) |
 | `RESOLVER_IS_APPROVER` | 403 | resolve B1 gate (only independent approver is the resolver; not reachable this wave) |
 | `SECONDARY_APPROVAL_REQUIRED` / `SECONDARY_APPROVAL_INVALID` | 409 | resolve B1 gate (not reachable this wave); `SECONDARY_APPROVAL_INVALID` also on secondary-approvals when the stored proposal digest no longer matches |
-| `VISIT_DISASSOCIATED` | 409 | `POST /batches`, `POST /batches/{batchId}/stage`, `POST /batches/{batchId}/authorize-exit` (the visit has a recorded disassociation; eligibility only, visit state unchanged; P2-041e). P2-048a adds `POST /dismissals/{dismissalId}/handoff`, `POST /delegations/{delegationId}/reserve-release`, and `POST /delegations/{delegationId}/commit-consumption` (handoff and authorization state unchanged). P2-059a adds `POST /dismissals/{dismissalId}/confirm-physical-handoff` (writes nothing; no automatic hold). Not on lock. |
+| `VISIT_DISASSOCIATED` | 409 | `POST /batches`, `POST /batches/{batchId}/stage`, `POST /batches/{batchId}/authorize-exit` (the visit has a recorded disassociation; eligibility only, visit state unchanged; P2-041e). P2-048a adds `POST /dismissals/{dismissalId}/handoff`, `POST /delegations/{delegationId}/reserve-release`, and `POST /delegations/{delegationId}/commit-consumption` (handoff and authorization state unchanged). P2-059a adds `POST /dismissals/{dismissalId}/confirm-physical-handoff` (writes nothing; no automatic hold). P2-099 adds `POST /batches/{batchId}/lock` (same check and order as stage; contracted P2-097f). |
 | `OWNER_NOT_ELIGIBLE` | 422 | `POST /exceptions/{exceptionId}/owner` (owner does not hold `school_admin` or `exception_operator` through an active membership at the exception's school, or the account is deactivated; P2-048a, narrowed by P2-059a) |
 | `OWNER_UNCHANGED` | 409 | `POST /exceptions/{exceptionId}/owner` (`ownerUserId` is already the owner; nothing written; P2-059a) |
 | `SESSION_CLOSED` | 409 | `POST /exceptions/{exceptionId}/owner` (case session is `closed`; `reopened` is not closed; P2-059a) |
@@ -147,7 +147,7 @@ Disassociation is not exception resolution. The case stays unresolved until a se
 | `RECONCILIATION_INCOMPLETE` | 409 | close (a session visit not `exited`/`cancelled` or a batch not `closed`; a client id cannot bypass it) |
 | `RESOLUTION_FORBIDDEN` | 422 | resolution-proposals (forbidden or non-string `proposedResolution`; a non-enum string there is 422 `VALIDATION`) |
 
-P2-048a supersedes the earlier note that handoff and Enhanced reserve/commit were an open decision: they now reject a disassociated visit (see the P2-048a section). `POST /batches/{batchId}/lock` stays without it (Coordinator ruling).
+P2-048a supersedes the earlier note that handoff and Enhanced reserve/commit were an open decision: they now reject a disassociated visit (see the P2-048a section). `POST /batches/{batchId}/lock` stayed without it (Coordinator ruling) until Backend P2-099 added the check (`c1ff2c8`; contracted P2-097f).
 
 ## D1 — Evidence refs
 
@@ -406,7 +406,7 @@ Reserve order: `VISIT_REQUIRED`, `STUDENT_MISMATCH`, `NOT_FOUND`, `VISIT_SESSION
 
 ### 5. confirm-physical-handoff
 
-`POST /dismissals/{dismissalId}/confirm-physical-handoff` rejects with **409 `VISIT_DISASSOCIATED`** when the dismissal's visit has a recorded disassociation. Writes nothing: no state transition, no automatic hold, no change to dismissal, handoff, release-commit or authorization state. The student remains under staff supervision until staff act. `POST /batches/{batchId}/lock` stays without the check. The validation script now requires the code on confirm-physical-handoff and still forbids it on lock.
+`POST /dismissals/{dismissalId}/confirm-physical-handoff` rejects with **409 `VISIT_DISASSOCIATED`** when the dismissal's visit has a recorded disassociation. Writes nothing: no state transition, no automatic hold, no change to dismissal, handoff, release-commit or authorization state. The student remains under staff supervision until staff act. `POST /batches/{batchId}/lock` stayed without the check until Backend P2-099 (contracted P2-097f); the validation script now requires the code on both confirm-physical-handoff and lock.
 
 ### 6. Tests and journeys affected by required `visitId` (and the owner rules)
 
