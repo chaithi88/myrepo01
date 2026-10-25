@@ -6,7 +6,7 @@ info:
     OpenAPI grounded in specs/04, specs/09, specs/18.
     Operational mutations are authoritative at the edge; cloud proxies when online.
     Parent/guardian surfaces (P2): Today, relationships, invitations, delegations.
-    Local auth is synthetic Bearer app_user.id (labeled synthetic; no production OIDC).
+    Local auth is synthetic: default AUTH_MODE=signed-synthetic Bearer is an HS256 JWT with sub=app_user.id (see bearerAuth; no production OIDC).
     School scope via X-School-Id. PRD-004 forbids bayId/pickupBay/bayAssignment.
     Enhanced reservation→commit→consume paths added (RG-011/P2-004); Security re-check still required to close SEC-002.
     Public claim resolve + presentation mint/renew (P2-010/SEC-014) additive. Synthetic CSV import (P2-017/SEC-005) additive. Synthetic data only. Not production-ready. Does not close SEC-005. Security re-check required to close SEC-014.
@@ -33,7 +33,7 @@ paths:
       operationId: getMe
       summary: Current authenticated subject and memberships
       description: |
-        Synthetic auth: Bearer app_user.id. Cloud-api currently also requires X-School-Id
+        Synthetic auth: Bearer is a signed-synthetic HS256 JWT (sub=app_user.id; see bearerAuth). Cloud-api currently also requires X-School-Id
         for actor resolution; memberships returned are school-scoped for that header.
       tags: [Identity]
       parameters:
@@ -4218,14 +4218,18 @@ components:
         Identity and memberships only. No custody narrative, restrictionDetail,
         or client-supplied custody text. Not authoritative for release. D08
         stays open (E1).
-      required: [actorId, authMode, memberships]
+      required: [actorId, memberships]
       properties:
         actorId: { type: string }
         displayName: { type: string }
         authMode:
           type: string
-          const: synthetic
-          description: LOCAL DEMO ONLY — Bearer is app_user.id (SEC-003); not OIDC
+          deprecated: true
+          description: |
+            Deprecated, optional. Not returned by cloud-api. The server's local auth is AUTH_MODE
+            signed-synthetic (an HS256 JWT, sub=app_user.id) with a legacy-user-id debug mode
+            (syntheticToken.ts:23); the mode is not advertised in responses. Clients must not rely on
+            this field. (P2-097 Part 7: removed from `required`, `const: synthetic` dropped.)
         memberships:
           type: array
           items:
