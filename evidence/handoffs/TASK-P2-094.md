@@ -8,28 +8,32 @@ Task ID and requirement IDs: **TASK-P2-094**.
 
 Author: RG Backend. Reviewers: RG Architect, RG Coordinator, RG QA, RG DevOps.
 Branch: `task/P2-094-delegate-pass-tz` (local only; not pushed or merged).
-- **Base: `main` @ `489bd1c`** (includes P2-099 and Architect P2-097d; contracts 188/188).
-- Last code commit: `2704ae0`. Tip: the commit that adds this revision (branch HEAD).
-- Earlier bases: `1fe6030` (original), then `2220ad7`, then `489bd1c` (Coordinator). Pre-rebase tips are kept as local branches `backup/P2-094-pre-rebase-bb555b8` and `backup/P2-094-pre-rebase2-ea74187`.
+- **Base: `main` @ `f720621`** (includes P2-094b `/v1/me` memberships[].timezone, the 0b03ebd lockfile fix, P2-099, and Architect P2-097d; contracts 188/188).
+- Last code commit: `0a775c8`. Tip: the commit that adds this revision (branch HEAD).
+- Earlier bases: `1fe6030` (original), then `2220ad7`, then `489bd1c` (that rebase finished at tip `ca5a465`), then `f720621` (Coordinator).
+- Pre-rebase tips are kept as local branches `backup/P2-094-pre-rebase-bb555b8`, `backup/P2-094-pre-rebase2-ea74187` and `backup/P2-094-pre-rebase3-ca5a465`.
+- **Rebase onto f720621:** no conflicts. `register.ts` keeps P2-094b's `readMembershipSchoolTimezone` and `/v1/me` `memberships[0].timezone` unchanged; my only register.ts change is passing `err.details` to `errorBody` (PRD-009.2). `meTimezone.ts` is identical to main.
+- **authMode:** not added server-side. Architect ruled it is dropped from MeResponse `required`; that contract change is the Architect's and is not in this branch.
+- Plain `npm ci` at the root: exit 0 (`npm-ci-f720621.txt`).
 
 Contracts read: P2-097 `4d01ad4` / `ffa0f88` / `3e45faa`, and P2-097d `1cb1ea7`, all now in main; `openapi.yaml` Delegation / DelegatePassSnapshot / DispositionIncompleteError / ErrorBody; D9 (no auto-void).
 
-## Commits on 489bd1c (oldest first)
+## Commits on f720621 (oldest first)
 | SHA | What |
 |---|---|
-| b095899 | Part 1: windowLabel/timezone from school.timezone (Intl, DST-aware abbreviation; invalid zone → null and a UTC label); `DelegatePassSnapshot.timezone` on resolve/approve-access/mint/renew; ISO times (util/dbTime.ts) |
-| 2c95b63 | Invalid/denied snapshots send null schoolDate/windowStart/windowEnd/timezone (**Coordinator decision via Architect, not Chandra**) |
-| 5877e99 | Defect: Delegation DTO schoolDate/windowStart/windowEnd/createdAt were driver-dependent (on PGlite/pg, a wrong-day schoolDate and non-ISO times) |
-| 0bd9399 | RG-016 PRD-009.2: the 409 DISPOSITION_INCOMPLETE `details` lists every non-terminal row. The message is generic. HELD_STAFF_REQUIRED is checked only after completeness. Nothing is written |
-| f6d8647 | Part 2: automated disposable test for the P2-071 snapshot-restore hardening |
-| 07e14b3 | Defect: PgliteStore can reopen an existing on-disk store (schema.sql "already exists" skipped), plus the migrations discovery/execution test |
-| fba9748 | Test flake fix (whole-time match) |
-| 7a1ef17 | Test-only: `test/helpers/testDrivers.ts`. With RG_TEST_TCP_PG=1, the verification files also run on TCP pg |
-| ae64d71 | Parent P2-095 parentStatus item: tests only, no code change |
-| 520f521 | First handoff and evidence |
-| 855ada4 | **Architect R2**: code-unit ordering |
-| f4ee8dc | **Architect R1**: denied/invalid nulls validated against the schema (test only) |
-| 2704ae0 | **Architect R4**: unknown dismissal state on close → 500 |
+| cb8fcd7 | Part 1: windowLabel/timezone from school.timezone (Intl, DST-aware abbreviation; invalid zone → null and a UTC label); `DelegatePassSnapshot.timezone` on resolve/approve-access/mint/renew; ISO times (util/dbTime.ts) |
+| 0f847ac | Invalid/denied snapshots send null schoolDate/windowStart/windowEnd/timezone (**Coordinator decision via Architect, not Chandra**) |
+| 28bb8ef | Defect: Delegation DTO schoolDate/windowStart/windowEnd/createdAt were driver-dependent (on PGlite/pg, a wrong-day schoolDate and non-ISO times) |
+| 121504b | RG-016 PRD-009.2: the 409 DISPOSITION_INCOMPLETE `details` lists every non-terminal row. The message is generic. HELD_STAFF_REQUIRED is checked only after completeness. Nothing is written |
+| 89a27ec | Part 2: automated disposable test for the P2-071 snapshot-restore hardening |
+| 6318cf9 | Defect: PgliteStore can reopen an existing on-disk store (schema.sql "already exists" skipped), plus the migrations discovery/execution test |
+| f76d496 | Test flake fix (whole-time match) |
+| 41ea6da | Test-only: `test/helpers/testDrivers.ts`. With RG_TEST_TCP_PG=1, the verification files also run on TCP pg |
+| d65c8bc | Parent P2-095 parentStatus item: tests only, no code change |
+| 9685657 | First handoff and evidence |
+| 11fdf70 | **Architect R2**: code-unit ordering |
+| a2ce06a | **Architect R1**: denied/invalid nulls validated against the schema (test only) |
+| 0a775c8 | **Architect R4**: unknown dismissal state on close → 500 |
 
 - **Dropped in the rebase:** my 0018 edit (old d108c53). P2-099's 0018 (`c8def5f`, on main) is the single change; it added no test.
 - **Merge commits dropped:** 5fea3d7, ec48200 and 1cb1ea7, all of which are in main.
@@ -47,8 +51,8 @@ Contracts read: P2-097 `4d01ad4` / `ffa0f88` / `3e45faa`, and P2-097d `1cb1ea7`,
 | VISIT_DISASSOCIATED | PASS (3) | disassoc-owner-p2-048b, owner-reserve-rules-p2-059b (+ p2-042d/042f/077/077b on sql.js/PGlite) |
 | NOT_ASSOCIATED | PASS (3) | security-fixes-p2-086 |
 | Snapshot backup/restore hardening (P2-071) | PASS 8/8; this check was manual before | infra/tcp-postgres/snapshot-restore-test.mjs (`npm run snapshot-restore-test`, disposable port 55095) |
-| Migration discovery + execution incl. 0018 | **FAIL on 1fe6030**: 0018 is now fixed on main by P2-099; the PGlite reopen is fixed here (07e14b3). Now PASS on all 3 | test/migrations-discovery-p2-094.test.ts |
-| Delegation DTO times (found while verifying) | **FAIL on PGlite/pg → fixed** (5877e99) | test/delegation-dto-time-p2-094.test.ts |
+| Migration discovery + execution incl. 0018 | **FAIL on 1fe6030**: 0018 is now fixed on main by P2-099; the PGlite reopen is fixed here (6318cf9). Now PASS on all 3 | test/migrations-discovery-p2-094.test.ts |
+| Delegation DTO times (found while verifying) | **FAIL on PGlite/pg → fixed** (28bb8ef) | test/delegation-dto-time-p2-094.test.ts |
 | parentStatus after a guardian pickup (P2-095) | Matches contract; no defect | test/delegation-parent-status-p2-094.test.ts |
 
 ## Architect rulings (P2-097d @1cb1ea7, in main)
@@ -96,19 +100,24 @@ Contracts read: P2-097 `4d01ad4` / `ffa0f88` / `3e45faa`, and P2-097d `1cb1ea7`,
 - `prefix-r2-order-sqljs-pglite.txt`: R2 1 fail per driver. `prefix-r4-unknown-state-sqljs-pglite.txt`: R4 2 fail per driver.
 - `prefix-migrate-mjs-fresh-55094.txt`: the original 0018 failure on main 1fe6030, which P2-099 has now fixed on main.
 
-## Per-driver counts at the code tip 2704ae0 (base 489bd1c; low concurrency, `--test-concurrency=2`)
-| Run | Tests | Pass | Fail | Evidence |
-|---|---|---|---|---|
-| Full sql.js (CLOUD_DB_DRIVER unset) | 906 | 906 | 0 | full-sqljs-2704ae0.txt |
-| Full PGlite | 906 | 906 | 0 | full-pglite-2704ae0.txt |
-| Focused TCP pg on 127.0.0.1:55194 (15 files: 8 P2-094 + 7 verification) | 302 | 302 | 0 | tcp-pg-55194-focused-2704ae0.txt, tcp-pg-55194-guard.jsonl (15 guarded opens, none on 5432) |
-- tsc (cloud-api, src only): exit 0 (`tsc-cloud-api-2704ae0.txt`). Contracts `npm test`: **188 passed / 0 failed** (`contracts-test-2704ae0.txt`).
+## Per-driver counts at the code tip 0a775c8 (base f720621; low concurrency, `--test-concurrency=2`)
+| Run | Tests | Pass | Fail | Skipped | Evidence |
+|---|---|---|---|---|---|
+| Full sql.js (CLOUD_DB_DRIVER unset) | 922 | 921 | 0 | 1 | full-sqljs-f720621-5d3e184.txt |
+| Full PGlite | 922 | 921 | 0 | 1 | full-pglite-f720621-5d3e184.txt |
+| Focused TCP pg on 127.0.0.1:55294 (16 files: 8 P2-094 + 7 verification + P2-094b me-timezone on its default sqljs/pglite) | 318 | 317 | 0 | 1 | tcp-pg-55294-focused-f720621-5d3e184.txt |
+| P2-094b `me-timezone-p2-094b.test.ts` on TCP pg (RG_P2094B_DRIVERS=pg) | 9 | 9 | 0 | 0 | tcp-pg-55294-me-timezone-094b-f720621-5d3e184.txt |
+- The 1 skip is P2-094b's own `NULL school.timezone -> null` case on sql.js (sql.js schema keeps NOT NULL); P2-094b's evidence shows the same skip. It is not a P2-094 test.
+- Guard log `tcp-pg-55294-guard.jsonl`: 16 guarded opens, all `PgStore` on 127.0.0.1:55294, none on 5432 or rideguard_cloud.
+- tsc (cloud-api): exit 0 (`tsc-cloud-api-f720621-5d3e184.txt`). Contracts `npm test`: **188 passed / 0 failed** (`contracts-test-f720621-5d3e184.txt`).
+- Previous base 489bd1c at code tip 2704ae0: sql.js 906/906, PGlite 906/906, focused pg 302/302 (`*-2704ae0.txt`, port 55194).
 - Earlier (pre-rebase, base 1fe6030) counts and files are kept for history: 62b880e had 883/883 on each driver and 995/995 with the pg legs; see SUMMARY.txt.
 - Acceptance suite (tests/acceptance) on TCP pg: not run (QA-owned).
 
 ## TCP pg (throwaway)
 - First run: embedded postgres 18.4 on 127.0.0.1:55094 (`/tmp/pg-p2094`), torn down 15:04 CDT (`pg-teardown.txt`). The teardown `rm` also named `/tmp/pg-p2095` by mistake; no process or evidence referenced it, so it most likely did not exist.
 - Re-run: same binaries on **127.0.0.1:55194** (`/tmp/pg-p2094r`). It never used 5432 or rideguard_cloud. A fresh `rg_p2094_*` DB was created per open and dropped on close, and passwords are redacted. Torn down afterwards, deleting only `/tmp/pg-p2094r` (`pg-teardown-55194.txt`).
+- f720621 re-run: same binaries on **127.0.0.1:55294** (`/tmp/pg-p2094s`). Torn down 15:22 CDT: no `rg_p2094*` DBs left, server stopped, only `/tmp/pg-p2094s` removed, port free (`pg-teardown-55294.txt`).
 
 ## Architect questions
 - All answered by the P2-097d rulings above (R1, R2, R4, R5) and Coordinator's R3.
@@ -130,7 +139,7 @@ Contracts read: P2-097 `4d01ad4` / `ffa0f88` / `3e45faa`, and P2-097d `1cb1ea7`,
 
 ## Unchanged by design
 - Close role stays school_admin. No role widening.
-- C (refusal audit) and OPEN-A by-id delegation read authorization are untouched; 5877e99 is serialization only.
+- C (refusal audit) and OPEN-A by-id delegation read authorization are untouched; 28bb8ef is serialization only.
 - No seed --force/--reset. Synthetic data only. Migrations are additive with schema.sql/sqlite parity (no new columns).
 - Demo and ports 4000/4100/3002/3003/5173/5432 untouched.
 
