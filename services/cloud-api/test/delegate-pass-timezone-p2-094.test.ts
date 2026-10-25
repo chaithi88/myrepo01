@@ -184,8 +184,9 @@ for (const [driverIdx, driver] of drivers.entries()) {
           const label = String(b.windowLabel);
           assert.ok(label.endsWith(` ${zoneAbbr}`), `${name}.windowLabel "${label}" must end with ${zoneAbbr}`);
           assert.ok(!label.endsWith(' CT'), `${name}.windowLabel still Chicago: ${label}`);
-          assert.ok(label.includes(startHour), `${name}.windowLabel "${label}" must show ${startHour} (school-local start)`);
-          assert.ok(!label.includes(`${chicagoHour} `) || chicagoHour === startHour, `${name}.windowLabel shows the Chicago hour ${chicagoHour}`);
+          assert.ok(new RegExp(`(^|[^0-9])${startHour.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(label), `${name}.windowLabel "${label}" must show ${startHour} (school-local start)`);
+          // Whole-time match: "12:03 PM" contains "2:03 PM" as a substring (flake seen at 14:33 CDT).
+          assert.ok(!new RegExp(`(^|[^0-9])${chicagoHour.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(label) || chicagoHour === startHour, `${name}.windowLabel shows the Chicago hour ${chicagoHour}`);
           assert.equal(b.windowStart, start, `${name}.windowStart`);
           assert.equal(b.windowEnd, end, `${name}.windowEnd`);
           assertValidSnapshotTimes(b, name);
