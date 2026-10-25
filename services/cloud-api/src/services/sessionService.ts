@@ -5,6 +5,7 @@ import type { ActorContext } from '../auth/actor.js';
 import { ApiError } from '../util/errors.js';
 import { assertRequestTextMaxLength } from '../util/textLimits.js';
 import { assertSchoolDate } from '../util/schoolDate.js';
+import { schoolDateOnly } from '../util/dbTime.js';
 
 export interface SessionRow {
   id: string;
@@ -21,7 +22,8 @@ function toSessionDto(row: SessionRow) {
   return {
     sessionId: row.id,
     schoolId: row.school_id,
-    schoolDate: row.school_date,
+    // P2-104 (QA O-3): contract `format: date` → YYYY-MM-DD on every driver (pg/PGlite DATE is a Date).
+    schoolDate: schoolDateOnly(row.school_date),
     mode: row.mode,
     status: row.status,
     version: Number(row.version),

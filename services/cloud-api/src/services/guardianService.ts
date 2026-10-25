@@ -10,6 +10,7 @@ import { ApiError } from '../util/errors.js';
 import { assertRequestTextMaxLength } from '../util/textLimits.js';
 import { sha256 } from '../util/hash.js';
 import { isValidSchoolDate } from '../util/schoolDate.js';
+import { isAtOrPast, isoTs, isoTsOrNull } from '../util/dbTime.js';
 
 /** Default invitation accept-token TTL (7 days). Override via INVITATION_TTL_MS. */
 const DEFAULT_INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -287,9 +288,10 @@ async function mapInvitationRows(
     permissions: parseStringArray(r.permissions_json),
     note: r.note == null ? null : String(r.note),
     issuedByUserId: String(r.issued_by_user_id),
-    createdAt: String(r.created_at),
-    expiresAt: r.expires_at == null ? null : String(r.expires_at),
-    acceptedAt: r.accepted_at == null ? null : String(r.accepted_at),
+    // P2-104: driver-neutral ISO 8601 (pg/PGlite return Date; String(Date) was server-local text).
+    createdAt: isoTs(r.created_at),
+    expiresAt: isoTsOrNull(r.expires_at),
+    acceptedAt: isoTsOrNull(r.accepted_at),
     version: Number(r.version),
   }));
 }
@@ -522,7 +524,8 @@ export async function acceptInvitation(
   if (invite.accepted_at) {
     throw new ApiError(409, 'INVITATION_TOKEN_CONSUMED', 'Invitation accept token already used');
   }
-  if (invite.expires_at && String(invite.expires_at) <= new Date().toISOString()) {
+  // P2-104: compare instants (pg/PGlite return a Date; String(Date) <= ISO text was always false).
+  if (invite.expires_at && isAtOrPast(invite.expires_at)) {
     throw new ApiError(409, 'INVITATION_EXPIRED', 'Invitation accept token expired');
   }
   if (
@@ -605,7 +608,8 @@ export async function decideInvitation(
     );
   }
   // Prefer semantic expiry/open denials over version conflict after lazy-expire bumps version.
-  if (invite.expires_at && String(invite.expires_at) <= new Date().toISOString()) {
+  // P2-104: compare instants (pg/PGlite return a Date; String(Date) <= ISO text was always false).
+  if (invite.expires_at && isAtOrPast(invite.expires_at)) {
     throw new ApiError(409, 'INVITATION_EXPIRED', 'Invitation expired');
   }
   if (

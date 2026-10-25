@@ -1,0 +1,759 @@
+PRE-FIX: base 75b8c78 (src unchanged), new tests only, drivers sqljs+pglite+pg(127.0.0.1:55304), --test-concurrency=2 Sun Oct 25 16:00:23 CDT 2026
+TAP version 13
+# Subtest: P2-104 invitation expiry (sqljs)
+    # Subtest: accept: control (expires in 1 h) succeeds
+    ok 1 - accept: control (expires in 1 h) succeeds
+      ---
+      duration_ms: 22.459972
+      ...
+    # Subtest: accept: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes
+    ok 2 - accept: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes
+      ---
+      duration_ms: 5.934171
+      ...
+# (node:504708) ExperimentalWarning: The MockTimers API is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+    # Subtest: accept: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written
+    ok 3 - accept: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written
+      ---
+      duration_ms: 3.884868
+      ...
+    # Subtest: accept: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED
+    ok 4 - accept: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED
+      ---
+      duration_ms: 7.314862
+      ...
+    # Subtest: accept: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200
+    ok 5 - accept: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200
+      ---
+      duration_ms: 4.310848
+      ...
+    # Subtest: approve: control (expires in 1 h) succeeds
+    ok 6 - approve: control (expires in 1 h) succeeds
+      ---
+      duration_ms: 5.305348
+      ...
+    # Subtest: approve: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes
+    ok 7 - approve: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes
+      ---
+      duration_ms: 3.41263
+      ...
+    # Subtest: approve: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written
+    ok 8 - approve: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written
+      ---
+      duration_ms: 3.394609
+      ...
+    # Subtest: approve: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED
+    ok 9 - approve: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED
+      ---
+      duration_ms: 4.321683
+      ...
+    # Subtest: approve: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200
+    ok 10 - approve: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200
+      ---
+      duration_ms: 4.64231
+      ...
+    # Subtest: deny: control (expires in 1 h) succeeds
+    ok 11 - deny: control (expires in 1 h) succeeds
+      ---
+      duration_ms: 4.078416
+      ...
+    # Subtest: deny: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes
+    ok 12 - deny: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes
+      ---
+      duration_ms: 3.264268
+      ...
+    # Subtest: deny: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written
+    ok 13 - deny: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written
+      ---
+      duration_ms: 3.382532
+      ...
+    # Subtest: deny: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED
+    ok 14 - deny: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED
+      ---
+      duration_ms: 3.41186
+      ...
+    # Subtest: deny: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200
+    ok 15 - deny: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200
+      ---
+      duration_ms: 4.625529
+      ...
+    1..15
+ok 1 - P2-104 invitation expiry (sqljs)
+  ---
+  duration_ms: 246.970954
+  type: 'suite'
+  ...
+# Subtest: P2-104 invitation expiry (pglite)
+    # Subtest: accept: control (expires in 1 h) succeeds
+    ok 1 - accept: control (expires in 1 h) succeeds
+      ---
+      duration_ms: 22.543614
+      ...
+    # Subtest: accept: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes
+    not ok 2 - accept: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes
+      ---
+      duration_ms: 12.322057
+      location: '/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-expiry-p2-104.test.ts:3:1685'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"INVITATION_NOT_OPEN","message":"Invitation state is expired","requestId":"req_mvobapxs_7zpgka"}
+        + actual - expected
+        
+        + 'INVITATION_NOT_OPEN'
+        - 'INVITATION_EXPIRED'
+                      ^
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 'INVITATION_EXPIRED'
+      actual: 'INVITATION_NOT_OPEN'
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-expiry-p2-104.test.ts:129:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: accept: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written
+    not ok 3 - accept: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written
+      ---
+      duration_ms: 15.958897
+      location: '/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-expiry-p2-104.test.ts:3:2260'
+      failureType: 'testCodeFailure'
+      error: |-
+        EXPIRED TOKEN NOT REFUSED (accept): 200 {"invitationId":"f13b7fca-be08-4be1-a2f2-65cd55e27175","schoolId":"22222222-2222-4222-8222-222222222201","familyId":null,"guardianUserId":"cfb309ce-6a03-481b-93d3-420a8a7e3167","guardianDisplayName":"P2-104 guardian","studentId":"44444444-4444-4444-8444-444444444401","studentDisplayName":"Alice Synthetic","state":"pending_school_approval","permissions":["view_today"],"note":"P2-104 synthetic","issuedByUserId":"33333333-3333-4333-8333-333333333304","createdAt":"Sun Oct 25 2026 16:00:26 GMT-0500 (Central Daylight Time)","expiresAt":"Sun Oct 25 2026 15:00:26 GMT-0500 (Central Daylight Time)","acceptedAt":"Sun Oct 25 2026 16:00:26 GMT-0500 (Central Daylight Time)","version":2}
+        
+        200 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-expiry-p2-104.test.ts:143:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: accept: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED
+    not ok 4 - accept: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED
+      ---
+      duration_ms: 14.116005
+      location: '/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-expiry-p2-104.test.ts:3:3184'
+      failureType: 'testCodeFailure'
+      error: |-
+        EXPIRED TOKEN NOT REFUSED at boundary (accept): 200 {"invitationId":"a61dcdfd-6ede-4665-9c52-78673a68896c","schoolId":"22222222-2222-4222-8222-222222222201","familyId":null,"guardianUserId":"f355012f-4393-44e0-9ed0-f52e58c3c005","guardianDisplayName":"P2-104 guardian","studentId":"44444444-4444-4444-8444-444444444401","studentDisplayName":"Alice Synthetic","state":"pending_school_approval","permissions":["view_today"],"note":"P2-104 synthetic","issuedByUserId":"33333333-3333-4333-8333-333333333304","createdAt":"Sun Oct 25 2026 16:00:26 GMT-0500 (Central Daylight Time)","expiresAt":"Mon Oct 26 2026 02:00:26 GMT-0500 (Central Daylight Time)","acceptedAt":"Mon Oct 26 2026 02:00:26 GMT-0500 (Central Daylight Time)","version":2}
+        
+        200 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-expiry-p2-104.test.ts:167:20)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: accept: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200
+    ok 5 - accept: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200
+      ---
+      duration_ms: 13.091898
+      ...
+    # Subtest: approve: control (expires in 1 h) succeeds
+    ok 6 - approve: control (expires in 1 h) succeeds
+      ---
+      duration_ms: 10.460466
+      ...
+    # Subtest: approve: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes
+    not ok 7 - approve: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes
+      ---
+      duration_ms: 7.367949
+      location: '/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-expiry-p2-104.test.ts:3:1685'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"INVITATION_NOT_OPEN","message":"Invitation state is expired","requestId":"req_mvobapzl_812f6b"}
+        + actual - expected
+        
+        + 'INVITATION_NOT_OPEN'
+        - 'INVITATION_EXPIRED'
+                      ^
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 'INVITATION_EXPIRED'
+      actual: 'INVITATION_NOT_OPEN'
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-expiry-p2-104.test.ts:129:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: approve: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written
+    not ok 8 - approve: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written
+      ---
+      duration_ms: 16.406336
+      location: '/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-expiry-p2-104.test.ts:3:2260'
+      failureType: 'testCodeFailure'
+      error: |-
+        EXPIRED TOKEN NOT REFUSED (approve): 200 {"invitationId":"acec653f-4bd4-4127-a898-dcf53052b2b0","schoolId":"22222222-2222-4222-8222-222222222201","familyId":null,"guardianUserId":"c22fa276-7c0b-4d10-8f4c-654e525320c3","guardianDisplayName":"P2-104 guardian","studentId":"44444444-4444-4444-8444-444444444401","studentDisplayName":"Alice Synthetic","state":"active","permissions":["view_today"],"note":"P2-104 synthetic","issuedByUserId":"33333333-3333-4333-8333-333333333304","createdAt":"Sun Oct 25 2026 16:00:26 GMT-0500 (Central Daylight Time)","expiresAt":"Sun Oct 25 2026 15:00:26 GMT-0500 (Central Daylight Time)","acceptedAt":null,"version":2}
+        
+        200 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-expiry-p2-104.test.ts:143:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: approve: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED
+    not ok 9 - approve: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED
+      ---
+      duration_ms: 13.074305
+      location: '/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-expiry-p2-104.test.ts:3:3184'
+      failureType: 'testCodeFailure'
+      error: |-
+        EXPIRED TOKEN NOT REFUSED at boundary (approve): 200 {"invitationId":"5b0a64bc-609c-4068-82c0-3e0197489467","schoolId":"22222222-2222-4222-8222-222222222201","familyId":null,"guardianUserId":"23ac7dc3-6efa-4c9a-81a8-9c819123439c","guardianDisplayName":"P2-104 guardian","studentId":"44444444-4444-4444-8444-444444444401","studentDisplayName":"Alice Synthetic","state":"active","permissions":["view_today"],"note":"P2-104 synthetic","issuedByUserId":"33333333-3333-4333-8333-333333333304","createdAt":"Sun Oct 25 2026 16:00:26 GMT-0500 (Central Daylight Time)","expiresAt":"Mon Oct 26 2026 02:00:26 GMT-0500 (Central Daylight Time)","acceptedAt":null,"version":2}
+        
+        200 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-expiry-p2-104.test.ts:167:20)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: approve: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200
+    ok 10 - approve: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200
+      ---
+      duration_ms: 19.877671
+      ...
+    # Subtest: deny: control (expires in 1 h) succeeds
+    ok 11 - deny: control (expires in 1 h) succeeds
+      ---
+      duration_ms: 9.825817
+      ...
+    # Subtest: deny: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes
+    not ok 12 - deny: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes
+      ---
+      duration_ms: 7.009201
+      location: '/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-expiry-p2-104.test.ts:3:1685'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"INVITATION_NOT_OPEN","message":"Invitation state is expired","requestId":"req_mvobaq1g_p2uym7"}
+        + actual - expected
+        
+        + 'INVITATION_NOT_OPEN'
+        - 'INVITATION_EXPIRED'
+                      ^
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 'INVITATION_EXPIRED'
+      actual: 'INVITATION_NOT_OPEN'
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-expiry-p2-104.test.ts:129:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: deny: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written
+    not ok 13 - deny: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written
+      ---
+      duration_ms: 14.716642
+      location: '/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-expiry-p2-104.test.ts:3:2260'
+      failureType: 'testCodeFailure'
+      error: |-
+        EXPIRED TOKEN NOT REFUSED (deny): 200 {"invitationId":"29bdda68-58e2-40ac-bfa8-f830423fd22a","schoolId":"22222222-2222-4222-8222-222222222201","familyId":null,"guardianUserId":"2ad92a43-9723-427e-a118-0f45b08ce482","guardianDisplayName":"P2-104 guardian","studentId":"44444444-4444-4444-8444-444444444401","studentDisplayName":"Alice Synthetic","state":"denied","permissions":["view_today"],"note":"P2-104 synthetic","issuedByUserId":"33333333-3333-4333-8333-333333333304","createdAt":"Sun Oct 25 2026 16:00:26 GMT-0500 (Central Daylight Time)","expiresAt":"Sun Oct 25 2026 15:00:26 GMT-0500 (Central Daylight Time)","acceptedAt":null,"version":2}
+        
+        200 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-expiry-p2-104.test.ts:143:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: deny: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED
+    not ok 14 - deny: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED
+      ---
+      duration_ms: 12.647417
+      location: '/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-expiry-p2-104.test.ts:3:3184'
+      failureType: 'testCodeFailure'
+      error: |-
+        EXPIRED TOKEN NOT REFUSED at boundary (deny): 200 {"invitationId":"7d51fdf6-049b-4c1f-b2d6-f21afadf9e28","schoolId":"22222222-2222-4222-8222-222222222201","familyId":null,"guardianUserId":"f688fb7b-f40c-44f3-a8f2-06e141fcdef6","guardianDisplayName":"P2-104 guardian","studentId":"44444444-4444-4444-8444-444444444401","studentDisplayName":"Alice Synthetic","state":"denied","permissions":["view_today"],"note":"P2-104 synthetic","issuedByUserId":"33333333-3333-4333-8333-333333333304","createdAt":"Sun Oct 25 2026 16:00:26 GMT-0500 (Central Daylight Time)","expiresAt":"Mon Oct 26 2026 02:00:26 GMT-0500 (Central Daylight Time)","acceptedAt":null,"version":2}
+        
+        200 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-expiry-p2-104.test.ts:167:20)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: deny: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200
+    ok 15 - deny: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200
+      ---
+      duration_ms: 12.128399
+      ...
+    1..15
+not ok 2 - P2-104 invitation expiry (pglite)
+  ---
+  duration_ms: 2439.058469
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-expiry-p2-104.test.ts:1:564'
+  failureType: 'subtestsFailed'
+  error: '9 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-104","file":"/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-expiry-p2-104.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55304,"urlHost":"127.0.0.1","urlPort":55304,"url":"postgres://rg_p2104:***@127.0.0.1:55304/rg_p2104_3d20fba2c5f148b0","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55304,"current_database":"rg_p2104_3d20fba2c5f148b0","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-25T21:00:27.113Z"}
+# Subtest: P2-104 invitation expiry (pg)
+    # Subtest: accept: control (expires in 1 h) succeeds
+    ok 1 - accept: control (expires in 1 h) succeeds
+      ---
+      duration_ms: 10.892812
+      ...
+    # Subtest: accept: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes
+    not ok 2 - accept: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes
+      ---
+      duration_ms: 4.661957
+      location: '/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-expiry-p2-104.test.ts:3:1685'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"INVITATION_NOT_OPEN","message":"Invitation state is expired","requestId":"req_mvobaq9x_ie3qb5"}
+        + actual - expected
+        
+        + 'INVITATION_NOT_OPEN'
+        - 'INVITATION_EXPIRED'
+                      ^
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 'INVITATION_EXPIRED'
+      actual: 'INVITATION_NOT_OPEN'
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-expiry-p2-104.test.ts:129:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: accept: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written
+    not ok 3 - accept: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written
+      ---
+      duration_ms: 7.043098
+      location: '/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-expiry-p2-104.test.ts:3:2260'
+      failureType: 'testCodeFailure'
+      error: |-
+        EXPIRED TOKEN NOT REFUSED (accept): 200 {"invitationId":"9af4707b-8173-4b13-820f-7b0d99766e31","schoolId":"22222222-2222-4222-8222-222222222201","familyId":null,"guardianUserId":"cf8a1e29-b256-4526-be66-a03b3dd261ae","guardianDisplayName":"P2-104 guardian","studentId":"44444444-4444-4444-8444-444444444401","studentDisplayName":"Alice Synthetic","state":"pending_school_approval","permissions":["view_today"],"note":"P2-104 synthetic","issuedByUserId":"33333333-3333-4333-8333-333333333304","createdAt":"Sun Oct 25 2026 16:00:27 GMT-0500 (Central Daylight Time)","expiresAt":"Sun Oct 25 2026 15:00:27 GMT-0500 (Central Daylight Time)","acceptedAt":"Sun Oct 25 2026 16:00:27 GMT-0500 (Central Daylight Time)","version":2}
+        
+        200 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-expiry-p2-104.test.ts:143:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: accept: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED
+    not ok 4 - accept: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED
+      ---
+      duration_ms: 6.847095
+      location: '/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-expiry-p2-104.test.ts:3:3184'
+      failureType: 'testCodeFailure'
+      error: |-
+        EXPIRED TOKEN NOT REFUSED at boundary (accept): 200 {"invitationId":"03862c84-7e9f-41d8-88ff-8186ed08b67e","schoolId":"22222222-2222-4222-8222-222222222201","familyId":null,"guardianUserId":"b73b8818-c0bf-40c7-a833-bafd3507df31","guardianDisplayName":"P2-104 guardian","studentId":"44444444-4444-4444-8444-444444444401","studentDisplayName":"Alice Synthetic","state":"pending_school_approval","permissions":["view_today"],"note":"P2-104 synthetic","issuedByUserId":"33333333-3333-4333-8333-333333333304","createdAt":"Sun Oct 25 2026 16:00:27 GMT-0500 (Central Daylight Time)","expiresAt":"Mon Oct 26 2026 02:00:27 GMT-0500 (Central Daylight Time)","acceptedAt":"Mon Oct 26 2026 02:00:27 GMT-0500 (Central Daylight Time)","version":2}
+        
+        200 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-expiry-p2-104.test.ts:167:20)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: accept: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200
+    ok 5 - accept: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200
+      ---
+      duration_ms: 5.619675
+      ...
+    # Subtest: approve: control (expires in 1 h) succeeds
+    ok 6 - approve: control (expires in 1 h) succeeds
+      ---
+      duration_ms: 6.140529
+      ...
+    # Subtest: approve: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes
+    not ok 7 - approve: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes
+      ---
+      duration_ms: 4.698473
+      location: '/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-expiry-p2-104.test.ts:3:1685'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"INVITATION_NOT_OPEN","message":"Invitation state is expired","requestId":"req_mvobaqas_v6uqaw"}
+        + actual - expected
+        
+        + 'INVITATION_NOT_OPEN'
+        - 'INVITATION_EXPIRED'
+                      ^
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 'INVITATION_EXPIRED'
+      actual: 'INVITATION_NOT_OPEN'
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-expiry-p2-104.test.ts:129:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: approve: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written
+    not ok 8 - approve: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written
+      ---
+      duration_ms: 8.505514
+      location: '/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-expiry-p2-104.test.ts:3:2260'
+      failureType: 'testCodeFailure'
+      error: |-
+        EXPIRED TOKEN NOT REFUSED (approve): 200 {"invitationId":"45ee0061-8c1c-4cb0-bbf9-1fc8878b90c8","schoolId":"22222222-2222-4222-8222-222222222201","familyId":null,"guardianUserId":"5a98d12e-86b2-413f-b5ea-99f87465605e","guardianDisplayName":"P2-104 guardian","studentId":"44444444-4444-4444-8444-444444444401","studentDisplayName":"Alice Synthetic","state":"active","permissions":["view_today"],"note":"P2-104 synthetic","issuedByUserId":"33333333-3333-4333-8333-333333333304","createdAt":"Sun Oct 25 2026 16:00:27 GMT-0500 (Central Daylight Time)","expiresAt":"Sun Oct 25 2026 15:00:27 GMT-0500 (Central Daylight Time)","acceptedAt":null,"version":2}
+        
+        200 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-expiry-p2-104.test.ts:143:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: approve: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED
+    not ok 9 - approve: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED
+      ---
+      duration_ms: 8.501795
+      location: '/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-expiry-p2-104.test.ts:3:3184'
+      failureType: 'testCodeFailure'
+      error: |-
+        EXPIRED TOKEN NOT REFUSED at boundary (approve): 200 {"invitationId":"f4892c53-5548-4b8f-9d20-4b15d10afe79","schoolId":"22222222-2222-4222-8222-222222222201","familyId":null,"guardianUserId":"d1f6eab9-47af-4909-bcf9-d7db2a93b867","guardianDisplayName":"P2-104 guardian","studentId":"44444444-4444-4444-8444-444444444401","studentDisplayName":"Alice Synthetic","state":"active","permissions":["view_today"],"note":"P2-104 synthetic","issuedByUserId":"33333333-3333-4333-8333-333333333304","createdAt":"Sun Oct 25 2026 16:00:27 GMT-0500 (Central Daylight Time)","expiresAt":"Mon Oct 26 2026 02:00:27 GMT-0500 (Central Daylight Time)","acceptedAt":null,"version":2}
+        
+        200 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-expiry-p2-104.test.ts:167:20)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: approve: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200
+    ok 10 - approve: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200
+      ---
+      duration_ms: 7.399025
+      ...
+    # Subtest: deny: control (expires in 1 h) succeeds
+    ok 11 - deny: control (expires in 1 h) succeeds
+      ---
+      duration_ms: 7.32784
+      ...
+    # Subtest: deny: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes
+    not ok 12 - deny: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes
+      ---
+      duration_ms: 4.5481
+      location: '/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-expiry-p2-104.test.ts:3:1685'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"INVITATION_NOT_OPEN","message":"Invitation state is expired","requestId":"req_mvobaqbs_ft8fa9"}
+        + actual - expected
+        
+        + 'INVITATION_NOT_OPEN'
+        - 'INVITATION_EXPIRED'
+                      ^
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 'INVITATION_EXPIRED'
+      actual: 'INVITATION_NOT_OPEN'
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-expiry-p2-104.test.ts:129:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: deny: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written
+    not ok 13 - deny: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written
+      ---
+      duration_ms: 6.301514
+      location: '/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-expiry-p2-104.test.ts:3:2260'
+      failureType: 'testCodeFailure'
+      error: |-
+        EXPIRED TOKEN NOT REFUSED (deny): 200 {"invitationId":"36da8e3e-92e3-4e92-8bcf-53350e40bc88","schoolId":"22222222-2222-4222-8222-222222222201","familyId":null,"guardianUserId":"90180219-be92-4e65-a1bc-5337979732fc","guardianDisplayName":"P2-104 guardian","studentId":"44444444-4444-4444-8444-444444444401","studentDisplayName":"Alice Synthetic","state":"denied","permissions":["view_today"],"note":"P2-104 synthetic","issuedByUserId":"33333333-3333-4333-8333-333333333304","createdAt":"Sun Oct 25 2026 16:00:27 GMT-0500 (Central Daylight Time)","expiresAt":"Sun Oct 25 2026 15:00:27 GMT-0500 (Central Daylight Time)","acceptedAt":null,"version":2}
+        
+        200 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-expiry-p2-104.test.ts:143:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: deny: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED
+    not ok 14 - deny: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED
+      ---
+      duration_ms: 6.086587
+      location: '/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-expiry-p2-104.test.ts:3:3184'
+      failureType: 'testCodeFailure'
+      error: |-
+        EXPIRED TOKEN NOT REFUSED at boundary (deny): 200 {"invitationId":"97b7e417-f562-484a-a48a-73026ba7dca0","schoolId":"22222222-2222-4222-8222-222222222201","familyId":null,"guardianUserId":"5d065c58-99d0-41d6-9b09-00a022df038a","guardianDisplayName":"P2-104 guardian","studentId":"44444444-4444-4444-8444-444444444401","studentDisplayName":"Alice Synthetic","state":"denied","permissions":["view_today"],"note":"P2-104 synthetic","issuedByUserId":"33333333-3333-4333-8333-333333333304","createdAt":"Sun Oct 25 2026 16:00:27 GMT-0500 (Central Daylight Time)","expiresAt":"Mon Oct 26 2026 02:00:27 GMT-0500 (Central Daylight Time)","acceptedAt":null,"version":2}
+        
+        200 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-expiry-p2-104.test.ts:167:20)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: deny: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200
+    ok 15 - deny: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200
+      ---
+      duration_ms: 6.558142
+      ...
+    1..15
+not ok 3 - P2-104 invitation expiry (pg)
+  ---
+  duration_ms: 360.257801
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-expiry-p2-104.test.ts:1:564'
+  failureType: 'subtestsFailed'
+  error: '9 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: P2-104 invitation + import-job ISO timestamps, session schoolDate (sqljs)
+    # Subtest: invitation: create, accept, guardian list, school list and approve carry ISO createdAt / expiresAt / acceptedAt
+    ok 1 - invitation: create, accept, guardian list, school list and approve carry ISO createdAt / expiresAt / acceptedAt
+      ---
+      duration_ms: 35.793176
+      ...
+    # Subtest: import job: create (validated), get, commit carry ISO createdAt / validatedAt / committedAt
+    ok 2 - import job: create (validated), get, commit carry ISO createdAt / validatedAt / committedAt
+      ---
+      duration_ms: 13.944315
+      ...
+    # Subtest: session schoolDate is YYYY-MM-DD on create, list and snapshot (no day shift)
+    ok 3 - session schoolDate is YYYY-MM-DD on create, list and snapshot (no day shift)
+      ---
+      duration_ms: 8.414749
+      ...
+    1..3
+ok 4 - P2-104 invitation + import-job ISO timestamps, session schoolDate (sqljs)
+  ---
+  duration_ms: 211.637112
+  type: 'suite'
+  ...
+# Subtest: P2-104 invitation + import-job ISO timestamps, session schoolDate (pglite)
+    # Subtest: invitation: create, accept, guardian list, school list and approve carry ISO createdAt / expiresAt / acceptedAt
+    not ok 1 - invitation: create, accept, guardian list, school list and approve carry ISO createdAt / expiresAt / acceptedAt
+      ---
+      duration_ms: 23.916321
+      location: '/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-import-iso-p2-104.test.ts:1:1546'
+      failureType: 'testCodeFailure'
+      error: 'create.createdAt not ISO-8601: Sun Oct 25 2026 16:00:26 GMT-0500 (Central Daylight Time)'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+      actual: 'Sun Oct 25 2026 16:00:26 GMT-0500 (Central Daylight Time)'
+      operator: 'match'
+      stack: |-
+        assertIso (/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-import-iso-p2-104.test.ts:31:12)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-import-iso-p2-104.test.ts:60:7)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Promise.all (index 0)
+        async Suite.run (node:internal/test_runner/test:1135:7)
+        async Test.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: import job: create (validated), get, commit carry ISO createdAt / validatedAt / committedAt
+    not ok 2 - import job: create (validated), get, commit carry ISO createdAt / validatedAt / committedAt
+      ---
+      duration_ms: 18.314636
+      location: '/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-import-iso-p2-104.test.ts:1:3337'
+      failureType: 'testCodeFailure'
+      error: 'import create.createdAt not ISO-8601: Sun Oct 25 2026 16:00:26 GMT-0500 (Central Daylight Time)'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+      actual: 'Sun Oct 25 2026 16:00:26 GMT-0500 (Central Daylight Time)'
+      operator: 'match'
+      stack: |-
+        assertIso (/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-import-iso-p2-104.test.ts:31:12)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-import-iso-p2-104.test.ts:85:7)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: session schoolDate is YYYY-MM-DD on create, list and snapshot (no day shift)
+    not ok 3 - session schoolDate is YYYY-MM-DD on create, list and snapshot (no day shift)
+      ---
+      duration_ms: 13.445522
+      location: '/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-import-iso-p2-104.test.ts:1:4313'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"sessionId":"9a4208cb-76e4-4639-ab12-b8310535643b","schoolId":"22222222-2222-4222-8222-222222222201","schoolDate":"2027-05-17T00:00:00.000Z","mode":"STANDARD","status":"draft","version":1,"policyRevision":1}
+        + actual - expected
+        
+        + '2027-05-17T00:00:00.000Z'
+        - '2027-05-17'
+                     ^
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: '2027-05-17'
+      actual: '2027-05-17T00:00:00.000Z'
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-import-iso-p2-104.test.ts:104:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    1..3
+not ok 5 - P2-104 invitation + import-job ISO timestamps, session schoolDate (pglite)
+  ---
+  duration_ms: 2324.810117
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-import-iso-p2-104.test.ts:1:1028'
+  failureType: 'subtestsFailed'
+  error: '3 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-104","file":"/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-import-iso-p2-104.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55304,"urlHost":"127.0.0.1","urlPort":55304,"url":"postgres://rg_p2104:***@127.0.0.1:55304/rg_p2104_8275effc12e24b16","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55304,"current_database":"rg_p2104_8275effc12e24b16","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-25T21:00:27.079Z"}
+# Subtest: P2-104 invitation + import-job ISO timestamps, session schoolDate (pg)
+    # Subtest: invitation: create, accept, guardian list, school list and approve carry ISO createdAt / expiresAt / acceptedAt
+    not ok 1 - invitation: create, accept, guardian list, school list and approve carry ISO createdAt / expiresAt / acceptedAt
+      ---
+      duration_ms: 10.670767
+      location: '/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-import-iso-p2-104.test.ts:1:1546'
+      failureType: 'testCodeFailure'
+      error: 'create.createdAt not ISO-8601: Sun Oct 25 2026 16:00:27 GMT-0500 (Central Daylight Time)'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+      actual: 'Sun Oct 25 2026 16:00:27 GMT-0500 (Central Daylight Time)'
+      operator: 'match'
+      stack: |-
+        assertIso (/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-import-iso-p2-104.test.ts:31:12)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-import-iso-p2-104.test.ts:60:7)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Promise.all (index 0)
+        async Suite.run (node:internal/test_runner/test:1135:7)
+        async Test.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: import job: create (validated), get, commit carry ISO createdAt / validatedAt / committedAt
+    not ok 2 - import job: create (validated), get, commit carry ISO createdAt / validatedAt / committedAt
+      ---
+      duration_ms: 7.964685
+      location: '/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-import-iso-p2-104.test.ts:1:3337'
+      failureType: 'testCodeFailure'
+      error: 'import create.createdAt not ISO-8601: Sun Oct 25 2026 16:00:27 GMT-0500 (Central Daylight Time)'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+      actual: 'Sun Oct 25 2026 16:00:27 GMT-0500 (Central Daylight Time)'
+      operator: 'match'
+      stack: |-
+        assertIso (/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-import-iso-p2-104.test.ts:31:12)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-import-iso-p2-104.test.ts:85:7)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: session schoolDate is YYYY-MM-DD on create, list and snapshot (no day shift)
+    not ok 3 - session schoolDate is YYYY-MM-DD on create, list and snapshot (no day shift)
+      ---
+      duration_ms: 6.155745
+      location: '/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-import-iso-p2-104.test.ts:1:4313'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"sessionId":"3a553c86-5c82-446c-b698-4d45e763746b","schoolId":"22222222-2222-4222-8222-222222222201","schoolDate":"2027-05-17T05:00:00.000Z","mode":"STANDARD","status":"draft","version":1,"policyRevision":1}
+        + actual - expected
+        
+        + '2027-05-17T05:00:00.000Z'
+        - '2027-05-17'
+                     ^
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: '2027-05-17'
+      actual: '2027-05-17T05:00:00.000Z'
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-import-iso-p2-104.test.ts:104:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    1..3
+not ok 6 - P2-104 invitation + import-job ISO timestamps, session schoolDate (pg)
+  ---
+  duration_ms: 394.956602
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2104/services/cloud-api/test/invitation-import-iso-p2-104.test.ts:1:1028'
+  failureType: 'subtestsFailed'
+  error: '3 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..6
+# tests 54
+# suites 6
+# pass 30
+# fail 24
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3500.724638
