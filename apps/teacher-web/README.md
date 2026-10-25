@@ -81,4 +81,25 @@ When the selected dismissal session is **Enhanced Security Mode**, the pickup wo
 
 Standard Mode leaves this panel hidden; existing Standard handoff path unchanged.
 
-Synthetic Oakridge fixtures: `sessionOakEnhanced`, `visitOakEnhanced`, `delegationJordanActive`, `qrOpaqueTokenJordan=synth-qr-opaque-jordan-2026-09-17`.
+Synthetic Oakridge fixtures: `sessionOakEnhanced`, `visitOakEnhanced`, `delegationJordanActive`. The QR token is **not** a teacher-web fixture (see below).
+
+### QR token entry (P2-093c)
+
+- The pickup operator types or scans the **opaque token shown on the delegate's pass**, from ParentView or the delegate mobile web, into the Enhanced verifier field (`#qr-token`).
+- **Nothing is prefilled.** Teacher-web never fills or resets the field to a seed token.
+- The typed token survives board reloads, re-snapshots and panel remounts. It clears only when the operator changes the visit or the school (X-School-Id).
+
+### Dev-only demo helpers (OFF by default)
+
+- The "Fill demo token (dev only)" button and the Oak/Jordan shared-outcome banner are **off** by default, and are always off in `next build` / `next start`.
+- They render only when **both** of these hold:
+  - `NODE_ENV=development` (i.e. `next dev`);
+  - `NEXT_PUBLIC_RIDEGUARD_DEMO_HELPERS=1`.
+- The button's token comes from `NEXT_PUBLIC_RIDEGUARD_DEMO_QR_TOKEN`, supplied by the operator's own environment. With it unset, no button is shown. Even when shown, the button fills the field only when clicked.
+- The token value is deliberately not written here. Take it from the delegate's pass, or from the cloud-api seed output (`qrOpaqueTokenJordan`) of your own local/throwaway seed.
+
+```bash
+NEXT_PUBLIC_RIDEGUARD_DEMO_HELPERS=1 \
+NEXT_PUBLIC_RIDEGUARD_DEMO_QR_TOKEN="<opaque token from the pass or your seed output>" \
+npx next dev -p <temp port>
+```

@@ -1,0 +1,51 @@
+2026-10-25 14:58:00.669 CDT [344424] LOG:  starting PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
+2026-10-25 14:58:00.669 CDT [344424] LOG:  listening on IPv4 address "127.0.0.1", port 55093
+2026-10-25 14:58:00.689 CDT [344424] LOG:  listening on Unix socket "/tmp/p2093b-pg/sock/.s.PGSQL.55093"
+2026-10-25 14:58:00.697 CDT [344469] LOG:  database system was shut down at 2026-10-25 14:58:00 CDT
+2026-10-25 14:58:00.707 CDT [344424] LOG:  database system is ready to accept connections
+2026-10-25 14:58:01.052 CDT [344525] ERROR:  CREATE DATABASE cannot run inside a transaction block
+2026-10-25 14:58:01.052 CDT [344525] STATEMENT:  select version(); create database rideguard_cloud;
+2026-10-25 14:58:13.601 CDT [345191] ERROR:  constraint "release_reservation_exactly_one_party" for relation "release_reservation" already exists
+2026-10-25 14:58:13.601 CDT [345191] STATEMENT:  -- P2-088 (P2-087 decision D6 = S-A, approved by Chandra Oct 16 2026 9:37 AM CT per the proposal
+	-- Status line and docs/delivery/tasks.csv; local synthetic). Additive only: no data rewrite.
+	-- release_reservation gains a party: exactly one of delegation_id (delegate path) or
+	-- guardian_user_id (Enhanced in-person guardian path, no delegation), plus the recorded
+	-- visit_party row it was bound to (NF-1). Legacy rows keep delegation_id set and
+	-- guardian_user_id NULL, so they satisfy the XOR check; visit_party_id stays NULL for them.
+	-- One committed consumption per (session, student, visit) via a partial unique index.
+	-- Statement order matters for the idempotent re-apply rule ("already exists" stops the file):
+	-- the CHECK constraint is last. Safe to apply twice. Not applied to the live demo.
+	ALTER TABLE release_reservation ALTER COLUMN delegation_id DROP NOT NULL;
+	ALTER TABLE release_reservation ADD COLUMN IF NOT EXISTS guardian_user_id UUID REFERENCES app_user(id);
+	ALTER TABLE release_reservation ADD COLUMN IF NOT EXISTS visit_party_id UUID REFERENCES visit_party(id);
+	CREATE UNIQUE INDEX IF NOT EXISTS release_reservation_one_commit_per_visit_student
+	  ON release_reservation (session_id, student_id, visit_id)
+	  WHERE release_commit_id IS NOT NULL;
+	ALTER TABLE release_reservation ADD CONSTRAINT release_reservation_exactly_one_party CHECK (
+	  (delegation_id IS NOT NULL AND guardian_user_id IS NULL)
+	  OR (delegation_id IS NULL AND guardian_user_id IS NOT NULL)
+	) NOT VALID;
+	ALTER TABLE release_reservation VALIDATE CONSTRAINT release_reservation_exactly_one_party;
+	
+2026-10-25 15:01:32.958 CDT [355632] ERROR:  constraint "release_reservation_exactly_one_party" for relation "release_reservation" already exists
+2026-10-25 15:01:32.958 CDT [355632] STATEMENT:  -- P2-088 (P2-087 decision D6 = S-A, approved by Chandra Oct 16 2026 9:37 AM CT per the proposal
+	-- Status line and docs/delivery/tasks.csv; local synthetic). Additive only: no data rewrite.
+	-- release_reservation gains a party: exactly one of delegation_id (delegate path) or
+	-- guardian_user_id (Enhanced in-person guardian path, no delegation), plus the recorded
+	-- visit_party row it was bound to (NF-1). Legacy rows keep delegation_id set and
+	-- guardian_user_id NULL, so they satisfy the XOR check; visit_party_id stays NULL for them.
+	-- One committed consumption per (session, student, visit) via a partial unique index.
+	-- Statement order matters for the idempotent re-apply rule ("already exists" stops the file):
+	-- the CHECK constraint is last. Safe to apply twice. Not applied to the live demo.
+	ALTER TABLE release_reservation ALTER COLUMN delegation_id DROP NOT NULL;
+	ALTER TABLE release_reservation ADD COLUMN IF NOT EXISTS guardian_user_id UUID REFERENCES app_user(id);
+	ALTER TABLE release_reservation ADD COLUMN IF NOT EXISTS visit_party_id UUID REFERENCES visit_party(id);
+	CREATE UNIQUE INDEX IF NOT EXISTS release_reservation_one_commit_per_visit_student
+	  ON release_reservation (session_id, student_id, visit_id)
+	  WHERE release_commit_id IS NOT NULL;
+	ALTER TABLE release_reservation ADD CONSTRAINT release_reservation_exactly_one_party CHECK (
+	  (delegation_id IS NOT NULL AND guardian_user_id IS NULL)
+	  OR (delegation_id IS NULL AND guardian_user_id IS NOT NULL)
+	) NOT VALID;
+	ALTER TABLE release_reservation VALIDATE CONSTRAINT release_reservation_exactly_one_party;
+	

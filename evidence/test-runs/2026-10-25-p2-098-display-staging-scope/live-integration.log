@@ -1,0 +1,77 @@
+
+> @rideguard/display@0.0.0 test:integration
+> node --import tsx --test test/integration-display-scope.test.ts
+
+TAP version 13
+# Subtest: P2-098 live — staging data scoped to school + session
+    # Subtest: Oak session A snapshot holds only A (Alice); nothing from Oak B (Bob) or Pine (Carol)
+    ok 1 - Oak session A snapshot holds only A (Alice); nothing from Oak B (Bob) or Pine (Carol)
+      ---
+      duration_ms: 6.654841
+      ...
+    # Subtest: Oak session B snapshot holds only B (Bob)
+    ok 2 - Oak session B snapshot holds only B (Bob)
+      ---
+      duration_ms: 3.415594
+      ...
+    # Subtest: list endpoints (/v1/dismissals, /v1/visits) for A are scoped to A
+    ok 3 - list endpoints (/v1/dismissals, /v1/visits) for A are scoped to A
+      ---
+      duration_ms: 5.168242
+      ...
+    # Subtest: Pine cannot read Oak A: own-school header → 404, Oak header → 403 CROSS_SCHOOL_DENIED
+    ok 4 - Pine cannot read Oak A: own-school header → 404, Oak header → 403 CROSS_SCHOOL_DENIED
+      ---
+      duration_ms: 9.093767
+      ...
+    # Subtest: SSE /events for A: hello + snapshot scoped to A + ping heartbeat
+    ok 5 - SSE /events for A: hello + snapshot scoped to A + ping heartbeat
+      ---
+      duration_ms: 906.782196
+      ...
+    # Subtest: freshness contract present (stale detection basis); ETag 304 when unchanged
+    ok 6 - freshness contract present (stale detection basis); ETag 304 when unchanged
+      ---
+      duration_ms: 7.820619
+      ...
+    # Subtest: disconnected: an unreachable API classifies as disconnected (never fresh)
+    ok 7 - disconnected: an unreachable API classifies as disconnected (never fresh)
+      ---
+      duration_ms: 1.756377
+      ...
+    # Subtest: no forbidden PII keys in snapshot A; record what a display would over-receive
+    ok 8 - no forbidden PII keys in snapshot A; record what a display would over-receive
+      ---
+      duration_ms: 3.674151
+      ...
+    # Subtest: classroom-scoped read (Oak classroom_staff stand-in) stays within A
+    ok 9 - classroom-scoped read (Oak classroom_staff stand-in) stays within A
+      ---
+      duration_ms: 3.939735
+      ...
+# P2098_LIVE_LOG [{"step":"fixtures","oakSessionA":"67b56589-84bd-4c34-aecf-24140086da6b","oakSessionB":"d4a2c089-c78e-4eef-bdae-78fb87422d57","pineSession":"d6c45d84-4da0-4efd-87e1-8c270a8cad11","staged":{"A":"Alice","B":"Bob","P":"Carol"}},{"step":"snapshot A (Oak RCC stand-in)","students":["44444444-4444-4444-8444-444444444401"],"violations":0},{"step":"snapshot B","students":["44444444-4444-4444-8444-444444444402"]},{"step":"cross-school","pineOnOakA":[404,"SESSION_NOT_FOUND"],"pineWithOakHeader":[403,"CROSS_SCHOOL_DENIED"],"oakOnPine":[404,"SESSION_NOT_FOUND"]},{"step":"SSE A","events":["hello","snapshot","ping","ping","ping","ping"]},{"step":"freshness","recommendedStaleAfterMs":10000,"cacheControl":"no-store","etag304":true},{"step":"fields (snapshot A)","topLevel":["batches","classroomAssignments","classroomScope","dismissals","etag","generatedAt","recommendedStaleAfterMs","serverTime","session","visits"],"dismissalKeys":["classroomId","dismissalId","releaseCommitId","schoolId","sessionId","state","studentId","version","visitId"],"visitKeys":["disassociated","disassociation","familyId","laneId","schoolId","sessionId","state","studentIds","vehicleId","version","visitId"],"batchKeys":["batchId","laneId","schoolId","sessionId","state","version","visitIds"],"classroomAssignmentKeys":[]},{"step":"teacher snapshot A","classroomScope":{"mode":"assigned","classroomId":"room-101"},"students":["44444444-4444-4444-8444-444444444401"]},{"step":"display credential","unseededSignedSubject":[401,"UNAUTHENTICATED"],"guardian":[403,"ROLE_DENIED"],"rawUserIdBearer":[401,"UNSIGNED_TOKEN_REJECTED"]}]
+    # Subtest: no display credential exists: unseeded signed subject, guardian and raw id are all refused
+    ok 10 - no display credential exists: unseeded signed subject, guardian and raw id are all refused
+      ---
+      duration_ms: 4.740895
+      ...
+    # Subtest: prints the run log
+    ok 11 - prints the run log
+      ---
+      duration_ms: 0.476183
+      ...
+    1..11
+ok 1 - P2-098 live — staging data scoped to school + session
+  ---
+  duration_ms: 1169.840778
+  type: 'suite'
+  ...
+1..1
+# tests 11
+# suites 1
+# pass 11
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1587.014568
