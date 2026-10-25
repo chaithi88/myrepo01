@@ -1,0 +1,63 @@
+[P2-049 TCP-PG GUARD OK] {"task":"P2-101","file":"/workspace/rideguard-wt-backend-p2101/services/cloud-api/test/security-nf9-11-p2-101.test.ts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55101,"urlHost":"127.0.0.1","urlPort":55101,"url":"postgresql://rg_p2101:***@127.0.0.1:55101/rg_p2101_78ff9113bef94238","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55101,"current_database":"rg_p2101_78ff9113bef94238","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-25T20:33:19.328Z"}
+▶ P2-101 NF-9/10/11 (pg)
+  ﹣ NF-9c: first QR recording stamps actor_role=enhanced_verifier, source=qr_validate and writes one visit_party audit row (0.890002ms) # test name does not match pattern
+  ﹣ NF-9c: re-validating the SAME delegation on the visit is idempotent (200, row and attribution unchanged, no new audit row) (0.141533ms) # test name does not match pattern
+  ﹣ NF-9d/Q3 unchanged + c: guardian arrived with NO reservation → QR still replaces the row (200), now with QR attribution and a replace audit row (before = guardian) (0.08522ms) # test name does not match pattern
+  ﹣ NF-9b (S3): guardian reservation PENDING → QR 409 VISIT_PARTY_CONFLICT, nothing written; guardian then commits and hands off under the guardian party (0.066836ms) # test name does not match pattern
+  ﹣ NF-9b (S4): guardian reservation COMMITTED → QR 409 VISIT_PARTY_CONFLICT, nothing written; delegate cannot reserve on the visit (0.059586ms) # test name does not match pattern
+  ﹣ NF-9b: delegation A reserved (pending) → delegation B QR 409 VISIT_PARTY_CONFLICT, nothing written; A then commits 200 (0.049858ms) # test name does not match pattern
+  ﹣ NF-9b: the reserved delegation itself re-validating is not a conflict (200, nothing written) (0.129734ms) # test name does not match pattern
+  ﹣ NF-9b/Q3 boundary: an EXPIRED, uncommitted guardian reservation is not pending → bare Q3 direction applies (QR replaces, audited) (0.138497ms) # test name does not match pattern
+[P2-101 NF-9a race pg] rounds=30 {"r2":{"arrival":0,"qr":30},"r3":{"arrival":0,"qr":30},"ok":108,"conflicts":42,"fiveXX":0,"otherStatus":0,"rowCountBad":0,"attributionBad":0,"auditBad":0}
+  ✔ NF-9a race: fresh visit, guardian arrival vs QR (x2) and arrival vs 2 QRs (x3), 30 rounds each — no 5xx, one row, attribution matches party (601.535739ms)
+[P2-101 NF-9b race pg] rounds=30 {"neutralRouteCommits":30,"delegationRouteCommits":0,"qrConflict":20,"qrOverwrite":10,"mixed":0,"fiveXX":0}
+  ✔ NF-9b race: guardian arrived; party-neutral reserve→commit vs QR→delegation-route reserve→commit, 30 rounds — no 5xx, 0 mixed bindings, ≤1 commit (506.147897ms)
+  ﹣ NF-10 (A4a): verification of an unrelated authorization revision (999) → handoff 403 DRIVER_VERIFICATION_REQUIRED, nothing written (named and unnamed) (0.180918ms) # test name does not match pattern
+  ﹣ NF-10 (A4c): verification recorded BEFORE the party arrived → 403 DRIVER_VERIFICATION_REQUIRED; a verification after arrival → 200 (0.128549ms) # test name does not match pattern
+  ﹣ NF-10 (A4b): verification taken while the guardian was the party does not authorize the delegate after a (bare Q3) QR replace → 403; fresh verification → 200 (0.066426ms) # test name does not match pattern
+  ﹣ NF-10 order kept: no verification → DRIVER_VERIFICATION_REQUIRED before AUTHORIZATION_INVALID; verified but no commit → AUTHORIZATION_INVALID (0.053467ms) # test name does not match pattern
+  ﹣ NF-10: verification on another visit never counts (named → 403 DRIVER_VERIFICATION_REQUIRED) (0.154268ms) # test name does not match pattern
+  ﹣ NF-11 (R8): commit delegation C with delegation A's stored scoped key → 409 IDEMPOTENCY_KEY_REUSE, nothing written, A's ids not disclosed (0.065557ms) # test name does not match pattern
+  ﹣ NF-11 (R8 legacy raw key): a committed legacy reservation stored under a raw key never replays for another delegation → 409 IDEMPOTENCY_KEY_REUSE (0.041439ms) # test name does not match pattern
+  ﹣ NF-11 positive: same delegation, same Idempotency-Key, same body → 200 replay with the same commit (0.036846ms) # test name does not match pattern
+✔ P2-101 NF-9/10/11 (pg) (1459.912547ms)
+ℹ tests 18
+ℹ suites 1
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 16
+ℹ todo 0
+ℹ duration_ms 1897.312099
+[P2-049 TCP-PG GUARD OK] {"task":"P2-101","file":"/workspace/rideguard-wt-backend-p2101/services/cloud-api/test/security-nf9-11-p2-101.test.ts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55101,"urlHost":"127.0.0.1","urlPort":55101,"url":"postgresql://rg_p2101:***@127.0.0.1:55101/rg_p2101_271e68c89b6043e7","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55101,"current_database":"rg_p2101_271e68c89b6043e7","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-25T20:33:21.286Z"}
+▶ P2-101 NF-9/10/11 (pg)
+  ﹣ NF-9c: first QR recording stamps actor_role=enhanced_verifier, source=qr_validate and writes one visit_party audit row (0.799772ms) # test name does not match pattern
+  ﹣ NF-9c: re-validating the SAME delegation on the visit is idempotent (200, row and attribution unchanged, no new audit row) (0.128543ms) # test name does not match pattern
+  ﹣ NF-9d/Q3 unchanged + c: guardian arrived with NO reservation → QR still replaces the row (200), now with QR attribution and a replace audit row (before = guardian) (0.09647ms) # test name does not match pattern
+  ﹣ NF-9b (S3): guardian reservation PENDING → QR 409 VISIT_PARTY_CONFLICT, nothing written; guardian then commits and hands off under the guardian party (0.089081ms) # test name does not match pattern
+  ﹣ NF-9b (S4): guardian reservation COMMITTED → QR 409 VISIT_PARTY_CONFLICT, nothing written; delegate cannot reserve on the visit (0.059686ms) # test name does not match pattern
+  ﹣ NF-9b: delegation A reserved (pending) → delegation B QR 409 VISIT_PARTY_CONFLICT, nothing written; A then commits 200 (0.062565ms) # test name does not match pattern
+  ﹣ NF-9b: the reserved delegation itself re-validating is not a conflict (200, nothing written) (0.183801ms) # test name does not match pattern
+  ﹣ NF-9b/Q3 boundary: an EXPIRED, uncommitted guardian reservation is not pending → bare Q3 direction applies (QR replaces, audited) (0.126627ms) # test name does not match pattern
+[P2-101 NF-9a race pg] rounds=30 {"r2":{"arrival":0,"qr":30},"r3":{"arrival":0,"qr":30},"ok":105,"conflicts":45,"fiveXX":0,"otherStatus":0,"rowCountBad":0,"attributionBad":0,"auditBad":0}
+  ✔ NF-9a race: fresh visit, guardian arrival vs QR (x2) and arrival vs 2 QRs (x3), 30 rounds each — no 5xx, one row, attribution matches party (703.820503ms)
+[P2-101 NF-9b race pg] rounds=30 {"neutralRouteCommits":30,"delegationRouteCommits":0,"qrConflict":19,"qrOverwrite":11,"mixed":0,"fiveXX":0}
+  ✔ NF-9b race: guardian arrived; party-neutral reserve→commit vs QR→delegation-route reserve→commit, 30 rounds — no 5xx, 0 mixed bindings, ≤1 commit (642.835003ms)
+  ﹣ NF-10 (A4a): verification of an unrelated authorization revision (999) → handoff 403 DRIVER_VERIFICATION_REQUIRED, nothing written (named and unnamed) (0.673379ms) # test name does not match pattern
+  ﹣ NF-10 (A4c): verification recorded BEFORE the party arrived → 403 DRIVER_VERIFICATION_REQUIRED; a verification after arrival → 200 (0.941955ms) # test name does not match pattern
+  ﹣ NF-10 (A4b): verification taken while the guardian was the party does not authorize the delegate after a (bare Q3) QR replace → 403; fresh verification → 200 (0.09189ms) # test name does not match pattern
+  ﹣ NF-10 order kept: no verification → DRIVER_VERIFICATION_REQUIRED before AUTHORIZATION_INVALID; verified but no commit → AUTHORIZATION_INVALID (0.070596ms) # test name does not match pattern
+  ﹣ NF-10: verification on another visit never counts (named → 403 DRIVER_VERIFICATION_REQUIRED) (0.213135ms) # test name does not match pattern
+  ﹣ NF-11 (R8): commit delegation C with delegation A's stored scoped key → 409 IDEMPOTENCY_KEY_REUSE, nothing written, A's ids not disclosed (0.081061ms) # test name does not match pattern
+  ﹣ NF-11 (R8 legacy raw key): a committed legacy reservation stored under a raw key never replays for another delegation → 409 IDEMPOTENCY_KEY_REUSE (0.052777ms) # test name does not match pattern
+  ﹣ NF-11 positive: same delegation, same Idempotency-Key, same body → 200 replay with the same commit (0.066958ms) # test name does not match pattern
+✔ P2-101 NF-9/10/11 (pg) (1690.360308ms)
+ℹ tests 18
+ℹ suites 1
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 16
+ℹ todo 0
+ℹ duration_ms 2109.707298
+exit=0
