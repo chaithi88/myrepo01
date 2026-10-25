@@ -8,6 +8,7 @@ import {
   isHeldDismissal,
 } from '../lib/eligibility.js';
 import { holdView } from '../lib/holdVisibility.js';
+import { planStageBatch } from '../lib/stageBatch.js';
 import { dismissalOutcomeView } from '../lib/dismissalOutcome.js';
 import { ActionChip } from './ActionChip.js';
 import { STUDENT_LABELS } from '../api/oakridge.js';
@@ -46,6 +47,9 @@ export function BatchCard(props: {
 }) {
   const { batch } = props;
   const stageElig = batchCanStage(batch);
+  // P2-096f: never send an empty studentIds; the reason is shown, not hidden.
+  const stagePlan = planStageBatch(batch, props.visits);
+  const stageNoStudents = stageElig.ok && !stagePlan.send;
   const exitElig = batchCanAuthorizeExit(batch, props.dismissals);
   const holdElig = batchCanHold(batch);
   const relatedDismissals = props.dismissals.filter(
@@ -84,12 +88,17 @@ export function BatchCard(props: {
         <p className="hint">No held/retained students. Use Hold / Retain actions below (server-authoritative).</p>
       )}
 
+      {stageNoStudents && !stagePlan.send ? (
+        <p className="hint" data-testid={`stage-blocked-${batch.batchId}`}>
+          {stagePlan.code}: {stagePlan.message}
+        </p>
+      ) : null}
       <div className="actions">
         <ActionChip
           label="Request staging"
           phase={props.actionPhase === 'pending' ? 'pending' : 'idle'}
-          disabled={props.highImpactDisabled || !stageElig.ok}
-          title={stageElig.reason}
+          disabled={props.highImpactDisabled || !stageElig.ok || !stagePlan.send}
+          title={stageElig.reason ?? (stagePlan.send ? undefined : stagePlan.message)}
           onClick={props.onStage}
         />
         <ActionChip
