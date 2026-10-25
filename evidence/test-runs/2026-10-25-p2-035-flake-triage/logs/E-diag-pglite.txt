@@ -1,0 +1,55 @@
+health: {"ok":true,"service":"cloud-api","persistence":"pglite"}
+
+Running 2 tests using 1 worker
+
+  ✓  1 [chrome] › tests/e2e/specs/zz-p2035-triage-diag.spec.ts:61:7 › P2-035 triage diagnostics › D1 parent goes stale after 45 s and soft-disables Revoke until Refresh (3.7s)
+  ✘  2 [chrome] › tests/e2e/specs/zz-p2035-triage-diag.spec.ts:81:7 › P2-035 triage diagnostics › D2 teacher token filled before the board lands is replaced by the seeded token (1.0m)
+
+
+  1) [chrome] › tests/e2e/specs/zz-p2035-triage-diag.spec.ts:81:7 › P2-035 triage diagnostics › D2 teacher token filled before the board lands is replaced by the seeded token 
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoHaveValue[2m([22m[32mexpected[39m[2m)[22m failed
+
+    Locator: locator('#qr-token')
+    Expected string: [32m"synth-qr-opaque-jordan-2026-09-17"[39m
+    Received string: [31m"pres_yP56nFOgvwXkFDRr4W8YI5TtDq7UUfPN"[39m
+    Timeout: 15000ms
+
+    Call log:
+    [2m  - Expect "toHaveValue" with timeout 15000ms[22m
+    [2m  - waiting for locator('#qr-token')[22m
+    [2m    16 × locator resolved to <input id="qr-token" autocomplete="off" spellcheck="false" class="reason-input" value="pres_yP56nFOgvwXkFDRr4W8YI5TtDq7UUfPN"/>[22m
+    [2m       - unexpected value "pres_yP56nFOgvwXkFDRr4W8YI5TtDq7UUfPN"[22m
+
+
+      106 |     await old.getByRole('button', { name: TEACHER_SELECTORS.validateQr }).click();
+      107 |     await expect(old.getByText(/valid:\s*true/i)).toBeVisible({ timeout: 15_000 });
+    > 108 |     await expect(old.locator('#qr-token')).toHaveValue(SEED_TOKEN); // our token was wiped by the remount
+          |                                            ^
+      109 |     await expect(old.getByText(new RegExp(`delegationId:\\s*${SEED_DELEGATION}`))).toBeVisible(); // seed validated, not ours
+      110 |     await expect(old.getByText(new RegExp(`delegationId:\\s*${created.delegationId}`))).toHaveCount(0); // == Oct 16 rerun failure
+      111 |
+        at /workspace/rideguard-wt-qa-p2088pm/tests/e2e/specs/zz-p2035-triage-diag.spec.ts:108:44
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../tmp/p2035-triage/pw-output/diag-pglite/zz-p2035-triage-diag-P2-03-05a35-eplaced-by-the-seeded-token-chrome/test-failed-2.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../tmp/p2035-triage/pw-output/diag-pglite/zz-p2035-triage-diag-P2-03-05a35-eplaced-by-the-seeded-token-chrome/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../tmp/p2035-triage/pw-output/diag-pglite/zz-p2035-triage-diag-P2-03-05a35-eplaced-by-the-seeded-token-chrome/error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../tmp/p2035-triage/pw-output/diag-pglite/zz-p2035-triage-diag-P2-03-05a35-eplaced-by-the-seeded-token-chrome/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../tmp/p2035-triage/pw-output/diag-pglite/zz-p2035-triage-diag-P2-03-05a35-eplaced-by-the-seeded-token-chrome/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    [chrome] › tests/e2e/specs/zz-p2035-triage-diag.spec.ts:81:7 › P2-035 triage diagnostics › D2 teacher token filled before the board lands is replaced by the seeded token 
+  1 passed (1.2m)
+exit=1

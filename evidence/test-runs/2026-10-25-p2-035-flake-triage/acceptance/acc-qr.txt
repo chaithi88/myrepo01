@@ -1,0 +1,219 @@
+▶ W1-016 hold / retain / list / snapshot (SIMULATED HTTP)
+  ✔ GET /v1/batches?sessionId= lists school-scoped batches; cross-school 404
+  ✔ POST dismissal hold → held; Idempotency-Key replay; VERSION_CONFLICT on stale
+  ✔ POST dismissal retain → dismissed_other_method; foreign staff 422 RESPONSIBLE_STAFF_INVALID (P2-050d/P2-059c)
+  ✔ POST batch hold → held; cross-school BATCH_NOT_FOUND
+  ✔ GET session snapshot + If-None-Match 304; cross-school 404
+✔ W1-016 hold / retain / list / snapshot (SIMULATED HTTP)
+▶ 0 identities
+  ✔ QA identities hold the intended roles; userOakRcc unchanged (rcc_operator+pickup_staff)
+✔ 0 identities
+▶ 1 A2 server enforcement
+  ✔ 1a DISPOSITION_INCOMPLETE then HELD_STAFF_REQUIRED (RG016:31-32)
+  ✔ 1b RECONCILIATION_INCOMPLETE with a queued visit; any client recon id cannot bypass (RG016:33)
+  ✔ 1c unresolved case: no ack, and no owner even with ack -> ACKNOWLEDGEMENT_INCOMPLETE (RG016:34)
+  ✔ 1d valid close by school_admin; acknowledgement does not clear hold, resolve, or mark collected (RG016:36, 40)
+  ✔ 1e reopen is audited, no replay, no handoff change, report unchanged (RG016:40, 48)
+  ✔ 1f re-close creates a NEW report; the first report is byte-identical (RG016:48)
+  ✔ 2/3 close & reopen: rcc_operator, userOakRcc, exception_operator, pickup_staff, guardian denied; VERSION_REQUIRED; STALE_VERSION
+✔ 1 A2 server enforcement
+▶ 2/3/4 B1 proposals and approvals
+  ✔ 2 propose: only exception_operator (RG016:66); others ROLE_DENIED
+  ✔ 2 approve: proposer/creator/owner SELF_APPROVAL_FORBIDDEN; non-review roles ROLE_DENIED (RG016:70)
+  ✔ 3 approve: VERSION_REQUIRED and STALE_VERSION; 4 client-sent proposal fields rejected
+  ✔ 2 approve by a different eligible exception_operator succeeds; does not authorize resolution
+  ✔ 2 a different eligible school_admin may also approve
+  ✔ 4 B1: a new proposal invalidates approvals; approving the old proposal is PROPOSAL_SUPERSEDED (RG016:66, 135)
+  ✔ B1 applicability: non-B1 type is SECONDARY_REVIEW_NOT_APPLICABLE (RG016:56)
+✔ 2/3/4 B1 proposals and approvals
+▶ 5 C3 per-type enforcement
+  ✔ 5 blocked unreadable_plate: allowedResolutions [] ; correct_misread_plate -> EVIDENCE_REQUIRED; case stays open
+  ✔ 5 blocked duplicate_active_visit: allowedResolutions [] ; reconcile_duplicate_visit -> RESOLUTION_ACTION_BLOCKED; case stays open
+  ✔ 5 blocked missing_student: allowedResolutions [] ; retain_missing_student -> RESOLUTION_ACTION_BLOCKED; case stays open
+  ✔ 5 blocked invalid_qr: allowedResolutions [] ; reject_invalid_delegation -> RESOLUTION_ACTION_BLOCKED; case stays open
+  ✔ 5 blocked late_parent: allowedResolutions [] ; reschedule_pickup_method -> RESOLUTION_ACTION_BLOCKED; case stays open
+  ✔ 5 unsupported unknown_tag: allowedResolutions []; every non-evidence resolution -> RESOLUTION_NOT_ALLOWED
+  ✔ 5 unsupported changed_driver: allowedResolutions []; every non-evidence resolution -> RESOLUTION_NOT_ALLOWED
+  ✔ 5 unsupported custody_restriction: allowedResolutions []; every non-evidence resolution -> RESOLUTION_NOT_ALLOWED
+  ✔ 5 unsupported stalled_vehicle: allowedResolutions []; every non-evidence resolution -> RESOLUTION_NOT_ALLOWED
+  ✔ 5 unsupported overtaking: allowedResolutions []; every non-evidence resolution -> RESOLUTION_NOT_ALLOWED
+  ✔ 5 unsupported staff_disagreement: allowedResolutions []; every non-evidence resolution -> RESOLUTION_NOT_ALLOWED
+  ✔ 5 mismatched_tag_plate: disassociation executes, case stays open with visitDisassociation; VISIT_DISASSOCIATED blocks batching; separate resolve executes
+  ✔ 5 resolve: forbidden resolution value -> RESOLUTION_FORBIDDEN; missing reason -> REASON_REQUIRED; missing version -> 422 VALIDATION (RG016:124-128, 50)
+✔ 5 C3 per-type enforcement
+▶ 6 D1 evidence and E1 custody text
+  ✔ D1 non-empty evidence refs -> EVIDENCE_REGISTRY_UNAVAILABLE on create, resolve, proposal, approval (RG016:149)
+  ✔ D1 evidence-required: correct_misread_plate with omitted or empty refs -> EVIDENCE_REQUIRED (RG016:150)
+  ✔ E1 custody text rejected (422) on create, resolve, close, reopen, proposal, approval (RG016:157)
+✔ 6 D1 evidence and E1 custody text
+▶ P2-045 Security bypass: rejected 409 resolve must not re-link a disassociated visit
+  ✔ (1) mismatched_tag_plate visit is disassociated; case stays open with visitDisassociation
+  ✔ (1b control) before any 409, POST /batches with the disassociated visit is VISIT_DISASSOCIATED
+  ✔ (2) visit resolve (re-associate) and exception resolve are rejected with 409 and change nothing
+  ✔ (3a) POST /batches with the disassociated visit is still VISIT_DISASSOCIATED
+  ✔ (3b) POST /batches/{id}/stage is still VISIT_DISASSOCIATED
+  ✔ (3c) POST /batches/{id}/authorize-exit is still VISIT_DISASSOCIATED
+  ✔ (4) no signal command was emitted for the session
+✔ P2-045 Security bypass: rejected 409 resolve must not re-link a disassociated visit
+▶ P2-045 Postgres-path cases (hold with named staff; close with named held staff)
+  ✔ hold with responsibleStaffId (valid named staff) succeeds, echoes it, and persists
+  ✔ close with a named held student succeeds (valid close), report records the held disposition, staff persists
+  ✔ control: close with an unnamed held student is 409 HELD_STAFF_REQUIRED (not 5xx)
+✔ P2-045 Postgres-path cases (hold with named staff; close with named held staff)
+▶ 0 identities
+  ✔ QA identities resolve with intended roles; userOakRcc unchanged (rcc_operator+pickup_staff)
+✔ 0 identities
+▶ A VISIT_DISASSOCIATED at handoff / reserve-release / commit-consumption (RG016 P2-048a §1)
+  ✔ A1 handoff: disassociated visit -> 409 VISIT_DISASSOCIATED; everything unchanged; retry same key still 409
+  ✔ A1-control handoff on a re-resolved (never disassociated) visit with the same fixture -> 200 release_authorized
+  ✔ A2 reserve-release on a disassociated visit -> 409; no reservation; grant/audit/outbox unchanged
+  ✔ A3 reserve -> disassociate -> commit-consumption -> 409; reservation, grant, version, audit, outbox unchanged
+  ✔ A3-control reserve -> commit on a clean visit -> 200 consumed (proves the 409s are the disassociation rule)
+  ✔ A4 observation: reserve with visitId null for a student whose visit is disassociated (contract keys on the visit)
+  ✔ A5 no re-link: every disassociated visit keeps vehicle/family null; a rejected re-associate resolve changes nothing
+  ✔ A6 no signal command for any session used by the rejection cases
+✔ A VISIT_DISASSOCIATED at handoff / reserve-release / commit-consumption (RG016 P2-048a §1)
+▶ B POST /exceptions/{id}/owner (RG016 P2-048a §2; OpenAPI assignExceptionOwner)
+  ✔ B1 roles: rcc_operator, pickup_staff, guardian, userOakRcc (rcc+pickup), Pine-only operator via Oak header -> 403 ROLE_DENIED; no write
+  ✔ B2 cross-school / unknown case -> 404 NOT_FOUND
+  ✔ B3 ineligible owner -> 422 OWNER_NOT_ELIGIBLE (guardian, deactivated, other-school, no membership, unknown user)
+  ✔ B4 version: omitted/null -> 409 VERSION_REQUIRED; mismatch -> 409 STALE_VERSION; non-integer/0 -> 422 VALIDATION
+  ✔ B5 reason: missing / empty / blank / non-string -> 422 REASON_REQUIRED; malformed fields -> 422 VALIDATION; bay -> 400; no key -> 400
+  ✔ B6 school_admin assigns first owner: 200; response/audit/event per contract; version bumped; status unchanged
+  ✔ B7 idempotency: same key + same body -> same response, no second audit/event/version; same key + different body -> 409 IDEMPOTENCY_CONFLICT
+  ✔ B8 exception_operator reassigns A -> B: 200; previous=A; audit before=A after=B; event actorRole exception_operator
+  ✔ B9 owner eligibility beyond exception_operator: school_admin accepted, pickup_staff 422 (P2-059a); ownership grants no roles
+✔ B POST /exceptions/{id}/owner (RG016 P2-048a §2; OpenAPI assignExceptionOwner)
+▶ B-close ownerless case: assign owner, then A2 close succeeds (RG016 A2 "named owner" + P2-048a)
+  ✔ unowned open case blocks close (ACKNOWLEDGEMENT_INCOMPLETE); after assignment close -> 200; case stays open and owned
+✔ B-close ownerless case: assign owner, then A2 close succeeds (RG016 A2 "named owner" + P2-048a)
+▶ C ownership grants no self-approval (RG016 B1 separation + P2-048a §2)
+  ✔ C1 current owner (assigned via the new route) approving -> 403 SELF_APPROVAL_FORBIDDEN; no approval row
+  ✔ C2 owner + proposer: reassign owner to the proposer -> proposer approving -> 403 SELF_APPROVAL_FORBIDDEN
+  ✔ C3 owner who proposes a new proposal then approves it -> 403 SELF_APPROVAL_FORBIDDEN
+  ✔ C4 approver later becomes owner -> reviewerStillEligible false (approval stops counting)
+  ✔ C5 pickup_staff cannot become owner (P2-059a) and gains no review/propose role -> 403 on approve and propose
+✔ C ownership grants no self-approval (RG016 B1 separation + P2-048a §2)
+▶ P2-057 setup
+  ✔ insert P2-057 identities
+✔ P2-057 setup
+▶ P2-057 a: GET eligible-owners <-> POST owner parity (both directions)
+  ✔ a0 read is school_admin/exception_operator only; cross-school 404; writes nothing
+  ✔ a1 every listed user is assignable (200), and the list matches the schema and the expected population
+  ✔ a2 every non-listed candidate is refused 422 OWNER_NOT_ELIGIBLE, and anyone the route accepts is listed
+  ✔ a3 list follows a membership change (deactivate) and the route agrees
+✔ P2-057 a: GET eligible-owners <-> POST owner parity (both directions)
+▶ P2-057 b: past owner cannot approve (Security NEW-1)
+  ✔ b1 Security repro: owner X self-reassigns to Y after the proposal, then X approves -> 403 SELF_APPROVAL_FORBIDDEN; nothing written
+  ✔ b2 X handed ownership and got it back then away again: still refused; review read shows no valid approval
+  ✔ b3 approver becomes owner later and ownership moves away: approval no longer counts (reviewerStillEligible false)
+  ✔ b4 control (P2-048d rule): owner only BEFORE the current proposal may approve -> 201
+✔ P2-057 b: past owner cannot approve (Security NEW-1)
+▶ P2-057 c: GET /v1/dismissals gated to LIVE_SESSION_READ_ROLES
+  ✔ c1 guardian, device_adapter (and seeded guardian Avery) -> 403 ROLE_DENIED, no rows; staff -> 200
+✔ P2-057 c: GET /v1/dismissals gated to LIVE_SESSION_READ_ROLES
+▶ P2-057 d: hold/retain with custody-text keys -> 422 RESTRICTION_DETAIL_FORBIDDEN, nothing changes
+  ✔ d1 hold: each of the five keys refused; row, audit, outbox, idempotency unchanged
+  ✔ d2 retain: each of the five keys refused; nothing changes
+✔ P2-057 d: hold/retain with custody-text keys -> 422 RESTRICTION_DETAIL_FORBIDDEN, nothing changes
+▶ P2-057 e: hold/retain detail on GET /dismissals, snapshot and live SSE (DismissalRow)
+  ✔ e1 held + retained rows carry the action detail on all three surfaces; SSE event observed live; other rows carry none
+  ✔ e2 classroom-scoped read (classroom_staff) still sees detail only for rows in scope; no extra fields
+✔ P2-057 e: hold/retain detail on GET /dismissals, snapshot and live SSE (DismissalRow)
+▶ P2-057 f: retain (and hold) with invalid responsible staff -> 422 RESPONSIBLE_STAFF_INVALID, nothing changes
+  ✔ f1 retain: unknown, guardian, deactivated membership, deactivated app_user, other-school, no-membership, device_adapter
+  ✔ f2 observation: responsible staff whose app_user is deactivated (membership still active)
+✔ P2-057 f: retain (and hold) with invalid responsible staff -> 422 RESPONSIBLE_STAFF_INVALID, nothing changes
+▶ P2-080 QA guardian arrival (sqljs)
+  ✔ C1 ROLE_DENIED: classroom_staff, school_admin, guardian, Pine RCC — POST and GET, nothing written
+  ✔ C2 restricted guardian is opaque in list and POST
+  ✔ C3 authority flags false after confirm; holds/dismissals/visit state untouched; idempotent repeat
+  ✔ C4 Enhanced family-match unlock only via staff confirm (not via list GET, not self-confirm); guardian row unlocks the visit route only, never the delegation route (NF-1/D4)
+  ✔ C5 QR validate overwrite unchanged: delegate QR replaces guardian-arrival row
+  ✔ C6 wrong-school scope: Oak staff on a Pine visit; Pine student on Oak visit
+  ✔ C7 stale/terminal visit, unknown visit, bad body
+✔ P2-080 QA guardian arrival (sqljs)
+▶ AB-PD / P2-007 priority: cross-family (AB-PD-01)
+  ✔ Pine guardian cannot read Oak Parent Today (CROSS_SCHOOL_DENIED)
+  ✔ Avery relationships exclude unlinked Alice / Carol (sibling + cross-family isolation)
+✔ AB-PD / P2-007 priority: cross-family (AB-PD-01)
+▶ AB-PD / P2-007 priority: revoked grant (AB-PD-07)
+  ✔ revoked grant → validate GRANT_REVOKED; no presentation mint
+✔ AB-PD / P2-007 priority: revoked grant (AB-PD-07)
+▶ AB-PD / P2-007 priority: wrong-school (AB-PD-03 / T17)
+  ✔ Oak opaque under Pine header → WRONG_SCOPE
+✔ AB-PD / P2-007 priority: wrong-school (AB-PD-03 / T17)
+▶ AB-PD / P2-007 priority: forwarded QR ≠ identity (AB-PD-10)
+  ✔ validate success payload has no driver identity fields (QR ≠ identity)
+✔ AB-PD / P2-007 priority: forwarded QR ≠ identity (AB-PD-10)
+▶ AB-PD / P2-007 priority: screenshot-after-expiry / rotate (AB-PD-06 / T19–T20)
+  ✔ expired presentation fails; renew rotates prior opaque
+✔ AB-PD / P2-007 priority: screenshot-after-expiry / rotate (AB-PD-06 / T19–T20)
+▶ Happy path: validate → reserve → commit + approve-before-mint (P2-004/010/012/013)
+  ✔ pickup_staff validate leaves grant active; reserve→commit yields durable releaseCommitId
+  ✔ mint without approve-access → ACCESS_NOT_APPROVED (P2-012/013)
+✔ Happy path: validate → reserve → commit + approve-before-mint (P2-004/010/012/013)
+▶ T17 wrong-school QR (SIMULATED)
+  ✔ Oak grant validated under Pine school scope → WRONG_SCOPE; not consumed
+✔ T17 wrong-school QR (SIMULATED)
+▶ T18 wrong date/window (SIMULATED — claim mint oracle)
+  ✔ wrong-window grant cannot mint presentation (claim path)
+✔ T18 wrong date/window (SIMULATED — claim mint oracle)
+▶ T19 expired rotating presentation (SIMULATED)
+  ✔ expired presentation → QR_EXPIRED; grant not consumed
+✔ T19 expired rotating presentation (SIMULATED)
+▶ T20 screenshot reuse after rotate (SIMULATED)
+  ✔ renew invalidates prior opaque; old screenshot token fails validate
+✔ T20 screenshot reuse after rotate (SIMULATED)
+▶ T21 concurrent / second consume denied (INV-02)
+  ✔ second commit on same grant denied after first consumption
+✔ T21 concurrent / second consume denied (INV-02)
+▶ T22 revoke-before-commit (INV-11)
+  ✔ revoke wins before commit → GRANT_REVOKED; no releaseCommitId
+✔ T22 revoke-before-commit (INV-11)
+▶ T23 commit-before-revoke (INV-11)
+  ✔ revoke after commit → already_committed + staffAlertRecommended
+✔ T23 commit-before-revoke (INV-11)
+▶ T24 Timeout after commit (SIMULATED)
+  ✔ durable releaseCommit survives post-commit signal timeout; revoke cannot cancel
+  ✔ SimulatedSignalController expired command after conceptual commit does not forge cancel
+✔ T24 Timeout after commit (SIMULATED)
+▶ T25 Edge restart during reservation (SIMULATED)
+  ✔ protocol: epoch bump mid-reservation → stale denied; no dual consume
+  ✔ API inject: bump edge_controller_epoch → reserve with old epoch STALE_EPOCH
+✔ T25 Edge restart during reservation (SIMULATED)
+▶ T26 WAN failure (SIMULATED fail-closed)
+  ✔ offline SimulatedSignalController rejects dispatch — no forged success
+✔ T26 WAN failure (SIMULATED fail-closed)
+▶ T27 LAN failure (SIMULATED fail-closed)
+  ✔ disconnect/reconnect with epoch bump does not replay stale LAN-queued command
+✔ T27 LAN failure (SIMULATED fail-closed)
+▶ T28 Cloud authorization unavailable (SIMULATED)
+  ✔ Enhanced authorize_release denied when authorizationValid=false
+  ✔ API validate without Authorization → 401 (auth unavailable / missing)
+✔ T28 Cloud authorization unavailable (SIMULATED)
+▶ T29 Staff token expiry (signed-synthetic JWT TTL)
+  ✔ expired staff JWT cannot validate / reserve / commit
+✔ T29 Staff token expiry (signed-synthetic JWT TTL)
+▶ INV-08 duplicate arrival / observation (SIMULATED)
+  ✔ duplicate deviceId+deviceSequence returns duplicate:true and does not create a second visit
+✔ INV-08 duplicate arrival / observation (SIMULATED)
+▶ INV-03 wrong school / tenant scope (SIMULATED)
+  ✔ Oak actor with Pine school header is denied
+  ✔ Pine actor cannot ingest into Oak session
+  ✔ cannot attach Pine student to Oak visit
+✔ INV-03 wrong school / tenant scope (SIMULATED)
+▶ Stale version / optimistic concurrency (SIMULATED)
+  ✔ stale expectedVersion is denied with VERSION_CONFLICT and no state regress
+✔ Stale version / optimistic concurrency (SIMULATED)
+▶ Blocked / held denial (SIMULATED)
+  ✔ domain RELEASE_HOLD blocks authorize_release and confirm_handoff (no regress)
+  ✔ bay fields are rejected (PRD-004) — prohibited side effect none
+✔ Blocked / held denial (SIMULATED)
+▶ T01 Standard single child happy path (SIMULATED)
+  ✔ session → visit → batch stage → handoff → authorize-exit without driver verification
+✔ T01 Standard single child happy path (SIMULATED)
+▶ T08 partial pickup disposition visibility (SIMULATED)
+  ✔ one sibling handed over + one retained — both visible in snapshot with distinct states
+  ✔ held sibling remains visible while other progresses — per-student independence
+✔ T08 partial pickup disposition visibility (SIMULATED)

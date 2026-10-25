@@ -1,0 +1,127 @@
+health: {"ok":true,"service":"cloud-api","persistence":"pglite"}
+
+Running 3 tests using 1 worker
+
+  ✘  1 [chrome] › tests/e2e/specs/p2-035-delegate-journey.spec.ts:202:7 › P2-035 Parent → Delegate → Teacher → RCC @p2035 › journey: parent create → delegate QR → teacher verify → staff physical → parent+RCC (14.4s)
+  ✘  2 [chrome] › tests/e2e/specs/p2-035-delegate-journey.spec.ts:361:7 › P2-035 Parent → Delegate → Teacher → RCC @p2035 › rejects a revoked delegation (no QR, teacher denial) (47.6s)
+  ✘  3 [chrome] › tests/e2e/specs/p2-035-delegate-journey.spec.ts:420:7 › P2-035 Parent → Delegate → Teacher → RCC @p2035 › rejects an expired delegation (short window the API accepts) (21.8s)
+
+
+  1) [chrome] › tests/e2e/specs/p2-035-delegate-journey.spec.ts:202:7 › P2-035 Parent → Delegate → Teacher → RCC @p2035 › journey: parent create → delegate QR → teacher verify → staff physical → parent+RCC 
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoBeVisible[2m()[22m failed
+
+    Locator:  getByTestId('delegation-panel')
+    Expected: visible
+    Received: undefined
+
+    Call log:
+    [2m  - Expect "toBeVisible" with timeout 15000ms[22m
+    [2m  - waiting for getByTestId('delegation-panel')[22m
+
+
+      156 | async function createDelegation(parent: Page, delegateName: string): Promise<DelegationDto> {
+      157 |   await parent.getByTestId('tab-delegations').click();
+    > 158 |   await expect(parent.getByTestId('delegation-panel')).toBeVisible({ timeout: 15_000 });
+          |                                                        ^
+      159 |   const student = parent.getByTestId('deleg-student');
+      160 |   await expect(student).toBeVisible();
+      161 |   const jordanOpt = student.locator('option').filter({ hasText: /Jordan/i });
+        at createDelegation (/workspace/rideguard-wt-qa-p2088pm/tests/e2e/specs/p2-035-delegate-journey.spec.ts:158:56)
+        at /workspace/rideguard-wt-qa-p2088pm/tests/e2e/specs/p2-035-delegate-journey.spec.ts:209:21
+
+    attachment #1: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../tmp/p2035-triage/pw-output/baseline-pglite-2/p2-035-delegate-journey-P2-f7c46-staff-physical-→-parent-RCC-chrome/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../tmp/p2035-triage/pw-output/baseline-pglite-2/p2-035-delegate-journey-P2-f7c46-staff-physical-→-parent-RCC-chrome/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [chrome] › tests/e2e/specs/p2-035-delegate-journey.spec.ts:361:7 › P2-035 Parent → Delegate → Teacher → RCC @p2035 › rejects a revoked delegation (no QR, teacher denial) 
+
+    Error: page.waitForResponse: Page crashed
+
+      367 |
+      368 |     const delegate = await context.newPage();
+    > 369 |     const minted = delegate.waitForResponse(
+          |                             ^
+      370 |       (r) =>
+      371 |         r.url().includes('/presentations') &&
+      372 |         !r.url().includes('/renew') &&
+        at /workspace/rideguard-wt-qa-p2088pm/tests/e2e/specs/p2-035-delegate-journey.spec.ts:369:29
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoBeVisible[2m()[22m failed
+
+    Locator:  getByTestId('approve-access')
+    Expected: visible
+    Received: undefined
+
+    Call log:
+    [2m  - Expect "toBeVisible" with timeout 20000ms[22m
+    [2m  - waiting for getByTestId('approve-access')[22m
+
+
+      376 |       waitUntil: 'domcontentloaded',
+      377 |     });
+    > 378 |     await expect(delegate.getByTestId('approve-access')).toBeVisible({ timeout: 20_000 });
+          |                                                          ^
+      379 |     await delegate.getByTestId('approve-access').click();
+      380 |     const mintRes = await minted;
+      381 |     expect(mintRes.ok()).toBeTruthy();
+        at /workspace/rideguard-wt-qa-p2088pm/tests/e2e/specs/p2-035-delegate-journey.spec.ts:378:58
+
+    attachment #1: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../tmp/p2035-triage/pw-output/baseline-pglite-2/p2-035-delegate-journey-P2-1fcb4-ation-no-QR-teacher-denial--chrome/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../tmp/p2035-triage/pw-output/baseline-pglite-2/p2-035-delegate-journey-P2-1fcb4-ation-no-QR-teacher-denial--chrome/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3) [chrome] › tests/e2e/specs/p2-035-delegate-journey.spec.ts:420:7 › P2-035 Parent → Delegate → Teacher → RCC @p2035 › rejects an expired delegation (short window the API accepts) 
+
+    Error: page.waitForResponse: Page crashed
+
+      440 |
+      441 |     const delegate = await context.newPage();
+    > 442 |     const minted = delegate.waitForResponse(
+          |                             ^
+      443 |       (r) =>
+      444 |         r.url().includes('/presentations') &&
+      445 |         !r.url().includes('/renew') &&
+        at /workspace/rideguard-wt-qa-p2088pm/tests/e2e/specs/p2-035-delegate-journey.spec.ts:442:29
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoBeVisible[2m()[22m failed
+
+    Locator:  getByTestId('approve-access')
+    Expected: visible
+    Received: <element(s) not found>
+
+    Call log:
+    [2m  - Expect "toBeVisible" with timeout 20000ms[22m
+    [2m  - waiting for getByTestId('approve-access')[22m
+
+
+      449 |       waitUntil: 'domcontentloaded',
+      450 |     });
+    > 451 |     await expect(delegate.getByTestId('approve-access')).toBeVisible({ timeout: 20_000 });
+          |                                                          ^
+      452 |     await delegate.getByTestId('approve-access').click();
+      453 |     const mintRes = await minted;
+      454 |     expect(mintRes.ok()).toBeTruthy();
+        at /workspace/rideguard-wt-qa-p2088pm/tests/e2e/specs/p2-035-delegate-journey.spec.ts:451:58
+
+    attachment #1: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../tmp/p2035-triage/pw-output/baseline-pglite-2/p2-035-delegate-journey-P2-2e78a-ort-window-the-API-accepts--chrome/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../tmp/p2035-triage/pw-output/baseline-pglite-2/p2-035-delegate-journey-P2-2e78a-ort-window-the-API-accepts--chrome/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3 failed
+    [chrome] › tests/e2e/specs/p2-035-delegate-journey.spec.ts:202:7 › P2-035 Parent → Delegate → Teacher → RCC @p2035 › journey: parent create → delegate QR → teacher verify → staff physical → parent+RCC 
+    [chrome] › tests/e2e/specs/p2-035-delegate-journey.spec.ts:361:7 › P2-035 Parent → Delegate → Teacher → RCC @p2035 › rejects a revoked delegation (no QR, teacher denial) 
+    [chrome] › tests/e2e/specs/p2-035-delegate-journey.spec.ts:420:7 › P2-035 Parent → Delegate → Teacher → RCC @p2035 › rejects an expired delegation (short window the API accepts) 
+exit=1

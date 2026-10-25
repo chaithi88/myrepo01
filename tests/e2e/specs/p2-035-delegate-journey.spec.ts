@@ -182,6 +182,42 @@ async function createDelegation(parent: Page, delegateName: string): Promise<Del
   return dto;
 }
 
+/**
+ * P2-035 flake triage (Oct 25, QA-only): Teacher's EnhancedVerifierPanel is keyed on the
+ * resolved Enhanced visitId (`key={school:visitId}` in apps/teacher-web/src/app/pickup/page.tsx)
+ * and holds the token in local state seeded from the demo prefill. Until the board snapshot
+ * lands, visitId is '' and Validate is disabled; when it lands the panel remounts and #qr-token
+ * reverts to the seeded Jordan token. Filling before that point let Validate (which waits to be
+ * enabled) check the seeded token instead of ours. Fill only after the visit has resolved and
+ * prove the value stuck; re-check it immediately before every Validate click.
+ */
+async function fillQrTokenWhenBoardReady(page: Page, token: string): Promise<void> {
+  await expect(page.locator('p.muted').filter({ hasText: /^Visit: \S/ }).first()).toBeVisible({
+    timeout: 30_000,
+  });
+  const input = page.locator('#qr-token');
+  await expect(input).toBeEnabled();
+  await input.fill(token);
+  await expect(input).toHaveValue(token);
+}
+
+async function validateQrToken(page: Page, token: string): Promise<void> {
+  await expect(page.locator('#qr-token'), 'operator token was replaced before Validate').toHaveValue(token);
+  await page.getByRole('button', { name: TEACHER_SELECTORS.validateQr }).click();
+}
+
+/**
+ * Parent soft-disables high-impact actions (Revoke, Create) once its Today snapshot is older than
+ * STALE_AFTER_MS = 45 s (apps/parent-web/src/hooks/useTodayView.ts) and does not auto-refresh.
+ * A slow teacher setup between sign-in and Revoke can cross that line, leaving Revoke disabled
+ * forever (Oct 16 PGlite run 1: 180 s click timeout). Refresh as the stale banner instructs,
+ * then require a normal screen state and an enabled control before acting.
+ */
+async function refreshParentBeforeHighImpact(parent: Page): Promise<void> {
+  await parent.locator('.toolbar').getByRole('button', { name: 'Refresh', exact: true }).click();
+  await expect(parent.getByTestId('screen-state-banner')).toHaveCount(0, { timeout: 15_000 });
+}
+
 test.describe('P2-035 Parent → Delegate → Teacher → RCC @p2035', () => {
   test.beforeEach(async () => {
     test.skip(
@@ -241,8 +277,8 @@ test.describe('P2-035 Parent → Delegate → Teacher → RCC @p2035', () => {
     await selectSyntheticActor(verifier, TEACHER_SELECTORS.actorEnhancedVerifier);
     await openPickupWorkspace(verifier);
     await selectEnhancedSession(verifier);
-    await verifier.locator('#qr-token').fill(opaqueToken!);
-    await verifier.getByRole('button', { name: TEACHER_SELECTORS.validateQr }).click();
+    await fillQrTokenWhenBoardReady(verifier, opaqueToken!);
+    await validateQrToken(verifier, opaqueToken!);
     await expect(verifier.getByText(/valid:\s*true/i)).toBeVisible({ timeout: 15_000 });
     await expect(verifier.getByText(/consumed:\s*false/i)).toBeVisible();
     await expect(verifier.getByText(new RegExp(`delegationId:\\s*${created.delegationId}`))).toBeVisible();
@@ -258,8 +294,8 @@ test.describe('P2-035 Parent → Delegate → Teacher → RCC @p2035', () => {
     await selectSyntheticActor(staff, TEACHER_SELECTORS.actorPickupStaff);
     await openPickupWorkspace(staff);
     await selectEnhancedSession(staff);
-    await staff.locator('#qr-token').fill(opaqueToken!);
-    await staff.getByRole('button', { name: TEACHER_SELECTORS.validateQr }).click();
+    await fillQrTokenWhenBoardReady(staff, opaqueToken!);
+    await validateQrToken(staff, opaqueToken!);
     await expect(staff.getByText(/valid:\s*true/i)).toBeVisible({ timeout: 15_000 });
     await expect(staff.getByText(/consumed:\s*false/i)).toBeVisible();
     await staff.getByRole('button', { name: /Reserve release/i }).click();
@@ -294,8 +330,8 @@ test.describe('P2-035 Parent → Delegate → Teacher → RCC @p2035', () => {
     await selectSyntheticActor(dup, TEACHER_SELECTORS.actorPickupStaff);
     await openPickupWorkspace(dup);
     await selectEnhancedSession(dup);
-    await dup.locator('#qr-token').fill(opaqueToken!);
-    await dup.getByRole('button', { name: TEACHER_SELECTORS.validateQr }).click();
+    await fillQrTokenWhenBoardReady(dup, opaqueToken!);
+    await validateQrToken(dup, opaqueToken!);
     await expect(dup.locator('.banner.error')).toContainText(/Already consumed/i, { timeout: 15_000 });
     await expect(dup.getByText(/valid:\s*false/i)).toBeVisible();
     await expect(dup.getByText(/reasonCode:\s*ALREADY_CONSUMED/i)).toBeVisible();
@@ -390,12 +426,15 @@ test.describe('P2-035 Parent → Delegate → Teacher → RCC @p2035', () => {
     await selectSyntheticActor(teacher, TEACHER_SELECTORS.actorEnhancedVerifier);
     await openPickupWorkspace(teacher);
     await selectEnhancedSession(teacher);
-    await teacher.locator('#qr-token').fill(opaqueToken);
+    await fillQrTokenWhenBoardReady(teacher, opaqueToken);
 
     await parent.getByTestId('tab-delegations').click();
+    await refreshParentBeforeHighImpact(parent);
     const row = parent.getByTestId('deleg-list').locator('.list__item', { hasText: revokeName });
+    const revokeBtn = row.getByRole('button', { name: 'Revoke' });
+    await expect(revokeBtn).toBeEnabled({ timeout: 15_000 });
     parent.once('dialog', (d) => d.accept());
-    await row.getByRole('button', { name: 'Revoke' }).click();
+    await revokeBtn.click();
     await expect(row.getByTestId('deleg-chip-revoked')).toBeVisible({ timeout: 15_000 });
     const revoked = await delegationState(created.delegationId);
     expect(revoked.state).toBe('revoked');
@@ -411,7 +450,7 @@ test.describe('P2-035 Parent → Delegate → Teacher → RCC @p2035', () => {
     await expect(again.getByRole('heading', { name: /pickup pass was revoked/i })).toBeVisible();
     await expect(again.getByTestId('qr-display')).toHaveCount(0);
 
-    await teacher.getByRole('button', { name: TEACHER_SELECTORS.validateQr }).click();
+    await validateQrToken(teacher, opaqueToken);
     await expect(teacher.locator('.banner.error')).toContainText(/Revoked —/i, { timeout: 15_000 });
     await expect(teacher.getByText(/valid:\s*false/i)).toBeVisible();
     await expect(teacher.getByText(/reasonCode:\s*GRANT_REVOKED/i)).toBeVisible();
@@ -462,7 +501,7 @@ test.describe('P2-035 Parent → Delegate → Teacher → RCC @p2035', () => {
     await selectSyntheticActor(teacher, TEACHER_SELECTORS.actorPickupStaff);
     await openPickupWorkspace(teacher);
     await selectEnhancedSession(teacher);
-    await teacher.locator('#qr-token').fill(opaqueToken);
+    await fillQrTokenWhenBoardReady(teacher, opaqueToken);
 
     const waitMs = Math.max(0, windowEndMs - Date.now()) + 1500;
     await page.waitForTimeout(waitMs);
@@ -481,7 +520,7 @@ test.describe('P2-035 Parent → Delegate → Teacher → RCC @p2035', () => {
     expect(expired.state).toBe('expired');
     expect(expired.consumptionReleaseCommitId).toBeNull();
 
-    await teacher.getByRole('button', { name: TEACHER_SELECTORS.validateQr }).click();
+    await validateQrToken(teacher, opaqueToken);
     await expect(teacher.locator('.banner.error')).toContainText(/Expired —/i, { timeout: 15_000 });
     await expect(teacher.getByText(/valid:\s*false/i)).toBeVisible();
     await expect(teacher.getByText(/reasonCode:\s*GRANT_EXPIRED/i)).toBeVisible();
