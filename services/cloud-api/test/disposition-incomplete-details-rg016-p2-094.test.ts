@@ -49,14 +49,15 @@ const fixtureFiles = readdirSync(fixturesDir).filter((f) => f.startsWith('close-
 const NON_TERMINAL = ['expected', 'staging_requested', 'staging_acknowledged', 'ready_for_pickup', 'release_authorized'];
 
 type Item = { studentId: string; displayName: string; dismissalId: string; state: string };
-/** The contract's non-schema rules, identical to validate-schemas.mjs P2-097p4 `rules`. */
+/** Code-unit compare (Architect R2): plain < / >, no localeCompare / Intl.Collator. */
+const cu = (x: string, y: string) => (x < y ? -1 : x > y ? 1 : 0);
+/** The contract's non-schema rules (validate-schemas.mjs P2-097p4 `rules`), with the order per Architect R2. */
 function contractRules(b: { message: string; details: { remainingCount: number; remainingStudents: Item[] } }) {
   const list = b.details.remainingStudents;
   if (b.details.remainingCount !== list.length) throw new Error('remainingCount must equal remainingStudents.length');
   for (let i = 1; i < list.length; i += 1) {
     const a = list[i - 1]!; const c = list[i]!;
-    const k = a.displayName.toLowerCase().localeCompare(c.displayName.toLowerCase());
-    if (k > 0 || (k === 0 && a.studentId > c.studentId)) throw new Error(`order at ${i}`);
+    if ((cu(a.displayName.toLowerCase(), c.displayName.toLowerCase()) || cu(a.studentId, c.studentId)) > 0) throw new Error(`order at ${i}`);
   }
   for (const x of list) for (const t of [x.displayName, x.studentId, x.dismissalId]) if (b.message.includes(t)) throw new Error('message must be generic');
 }
@@ -183,7 +184,7 @@ for (const driver of drivers) {
         { studentId: S.caseyTieUpper, displayName: 'Casey Tie', dismissalId: dismissal[S.caseyTieUpper]!, state: 'ready_for_pickup' },
         { studentId: S.caseyTieLower, displayName: 'casey tie', dismissalId: dismissal[S.caseyTieLower]!, state: 'expected' },
         { studentId: IDS.studentJordan, displayName: String(jordan!.display_name), dismissalId: dismissal[IDS.studentJordan]!, state: 'staging_acknowledged' },
-      ].sort((x, y) => x.displayName.toLowerCase().localeCompare(y.displayName.toLowerCase()) || (x.studentId < y.studentId ? -1 : 1));
+      ].sort((x, y) => cu(x.displayName.toLowerCase(), y.displayName.toLowerCase()) || cu(x.studentId, y.studentId));
       assert.deepEqual(b.details.remainingStudents, expected);
       assert.equal(b.details.remainingCount, 5);
       const ids = b.details.remainingStudents.map((x: Item) => x.studentId);
