@@ -138,3 +138,72 @@ Logs are `b1-timezone-*.log` in the same test-runs folder.
 | Real-API | **50 pass**: p2044 12, p2048c 10, p2048h 11, p2070b 7, p2096 10 |
 
 The same rules held: no server change, no role widening, no push, and ports 4000/5173 and the demo were untouched.
+
+## Follow-up (Oct 25 2026, ~3:00 PM CT): pending real-API tests and runner script
+These are for the ~6:15 PM CT integration. The contracts were read with `git show` only (1dd6c52 and 3e45faa); no branch was checked out or merged in this worktree.
+
+### `apps/rcc/realapi/p2096pending.realapi.test.ts`
+The file uses an in-process cloud-api on 127.0.0.1 with port 0 and runs a capability probe at the top level before any test is registered.
+
+- **(A) /me timezone (contract 1dd6c52; Backend P2-094b; force with `RCC_EXPECT_P2094B=1`).**
+  - **Probe:** GET /v1/me as userOakRcc; the feature is present when the membership for X-School-Id has a `timezone` key.
+  - **Test:**
+    - the membership is matched by `client.schoolId`, and its roles are unchanged
+    - `timezone` is a non-empty string that `Intl.DateTimeFormat` accepts
+    - it equals the seeded `school.timezone` (`database/schema.sql:19`, seeded in `services/cloud-api/src/db/seed.ts:72`, currently `America/Chicago`), read from the DB rather than hard-coded
+    - `resolveSchoolDate(schoolTimezoneFromServer(me, client.schoolId))` gives that zone's date, and `canOpenSession` is true
+- **(B) PRD-009.2 (contract 3e45faa; Backend P2-094; force with `RCC_EXPECT_P2094=1`).**
+  - **Probe:** a throwaway session with one `expected` dismissal; the feature is present when the close returns 409 DISPOSITION_INCOMPLETE with `details`.
+  - **Setup:** as school_admin, a session with 5 non-terminal dismissals and 2 terminal ones (`absent`, `dismissed_other_method`), plus 2 other-school (Pine) rows on the same session id.
+  - **Names:** a lowercase-first name and two students with the same name, to check the sort.
+  - **Assertions:**
+    - 409 DISPOSITION_INCOMPLETE
+    - `details` keys are exactly `remainingCount` and `remainingStudents`, and count == length (≥2)
+    - each entry has exactly `studentId`, `displayName`, `dismissalId` and `state`, and every state is non-terminal
+    - the list equals the DB truth for this session and school, sorted by displayName case-insensitively and then studentId
+    - no Pine or terminal students appear
+    - the message contains no names or ids
+    - `SessionClosePanel` (school_admin) renders every displayName in order, with the count
+- **Pending reporting:** without the feature and without the flag, the run prints `[p2096pending] PENDING Backend P2-094b: …` and `PENDING Backend P2-094: …`, and registers an `it.todo` with the same text. Vitest counts these as todo or skipped, never passed. With a flag set, the test runs and fails hard.
+- `realapi/p2096.realapi.test.ts` (the PRD-009.2 case) is now forward-compatible. It expects the generic message when `details` is absent, and the list when P2-094 sends it. Before, it asserted `details` was undefined and would have failed after integration.
+
+### Probe on the current server (this branch's cloud-api, 1fe6030 base)
+```
+[p2096pending] probe port=<os-assigned> P2-094b(me.timezone)=absent P2-094(disposition details)=absent (probe close: 409 DISPOSITION_INCOMPLETE)
+[p2096pending] PENDING Backend P2-094b: GET /v1/me memberships[].timezone (contract 1dd6c52) not sent by this server; set RCC_EXPECT_P2094B=1 to force
+[p2096pending] PENDING Backend P2-094: 409 DISPOSITION_INCOMPLETE details (DispositionIncompleteError, contract 3e45faa) not sent by this server; set RCC_EXPECT_P2094=1 to force
+Tests  2 skipped | 2 todo (4)
+```
+Run with the flags forced on the current server, both tests fail, and only because the feature is missing:
+- (A): `memberships[].timezone must be a string (P2-094b): expected 'undefined'`
+- (B): `details (Backend P2-094): expected undefined to be defined`
+
+No other failure was seen (`pending-forced-current-server.log`).
+
+### `apps/rcc/scripts/run-pending-realapi.sh <backend-sha> [rcc-ref]`
+1. `git worktree add --detach /tmp/rcc-pending-XXXX <backend-sha>`, then `git merge --no-ff <rcc-ref>` into that detached HEAD. The default rcc-ref is this branch. No branch is created or moved, and main and the backend branch are untouched. A merge conflict stops the run with exit 3, and the conflicting files are logged.
+2. `npm ci`, then build domain, api-client, device-adapters and ui.
+3. Runs `RCC_EXPECT_P2094B=1 RCC_EXPECT_P2094=1 vitest run realapi/p2096pending.realapi.test.ts`. With `RUN_ALL_REALAPI=1`, it also runs the whole realapi folder.
+4. Writes logs to this folder as `pending-realapi-<sha7>-{summary,worktree,npm-ci,build,vitest[,vitest-realapi-all]}.log`, and removes the temp worktree unless `KEEP_WORKTREE=1`. The exit code is the vitest exit code.
+
+The script opens no ports; the tests use port 0, so ports 4000 and 5173 are never used. A run takes about **50 s** end to end: about 40 s for install and build, then about 10 s for the tests.
+
+Runs done today:
+- **`0c4d1d9`** (task/P2-094-delegate-pass-tz tip, which has `remainingStudentsFor`), with `RUN_ALL_REALAPI=1`, took 51.8 s:
+  - **(B) PASSED against the real Backend P2-094 implementation.**
+  - (A) failed: the timezone is absent, because P2-094b is not on that tip.
+  - All existing real-API tests pass on that tip: p2044 12, p2048c 10, p2048h 11, p2070b 7, p2096 10.
+- **`1fe6030`** took 49.2 s: both tests fail hard on the missing features, as expected.
+- `eb15169` (task/P2-094b-me-timezone tip) was not run separately. It currently has only the contract merge and no server change in `register.ts`, so (A) would fail the same way until Backend P2-094b lands.
+
+### Results (this worktree)
+Logs are `pending-*.log`.
+
+| Check | Result |
+|---|---|
+| tsc | 0 errors |
+| RCC build | green |
+| Full vitest | 28 files (27 passed, 1 pending) / **245 passed, 2 skipped, 2 todo (249)** |
+| Real-API | 6 files / **50 passed, 2 skipped, 2 todo (54)**: p2044 12, p2048c 10, p2048h 11, p2070b 7, p2096 10, p2096pending 0 passed (2 pending) |
+
+The status line is unchanged: (B) is verified against the P2-094 tip, and (A) is pending until Backend P2-094b lands. To check at integration, run `apps/rcc/scripts/run-pending-realapi.sh <integrated-tip>`.
