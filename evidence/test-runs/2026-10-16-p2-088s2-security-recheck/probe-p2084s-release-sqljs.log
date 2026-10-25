@@ -1,0 +1,105 @@
+# reviewed=79dcd0e356c317e997aa64833cd9e1094f28a96d driver=sqljs
+TAP version 13
+# PROBE[sqljs] S1 arrival -> 200/ok
+# PROBE[sqljs] S1 STANDARD restricted-guardian handoff -> 200/ok body={"dismissalId":"f303ec16-ac16-4cdd-90d2-6d088afce274","sessionId":"154dffb7-7b2d-47c6-bd6c-cfc5db306f0c","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444404","visitId":"fc1
+# PROBE[sqljs] S1 STANDARD restricted-guardian confirm-physical-handoff -> 200/ok state=handed_over
+# PROBE[sqljs] S1 RESULT server_refused=false
+# Subtest: P2-084s release-path items (sqljs)
+    # Subtest: S1 STANDARD: guardian arrived then restricted -> handoff not refused by server (staff-only stop)
+    ok 1 - S1 STANDARD: guardian arrived then restricted -> handoff not refused by server (staff-only stop)
+      ---
+      duration_ms: 36.433628
+      ...
+# PROBE[sqljs] S2 STANDARD restricted-creator delegate handoff -> 200/ok body={"dismissalId":"b07633d8-4fd6-4828-8133-4f1b0e45fd97","sessionId":"990489fe-1159-4ef1-948c-a02290c60450","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444404","visitId":"a63
+# PROBE[sqljs] S2 STANDARD restricted-creator delegate confirm-physical-handoff -> 200/ok state=handed_over
+# PROBE[sqljs] S2 RESULT server_refused=false delegationAfter={"state":"active","consumption_release_commit_id":null}
+    # Subtest: S2 STANDARD: delegate of restricted creator (visit_party via QR) -> handoff not refused by server
+    ok 2 - S2 STANDARD: delegate of restricted creator (visit_party via QR) -> handoff not refused by server
+      ---
+      duration_ms: 11.608747
+      ...
+# PROBE[sqljs] S3 STANDARD unassociated-visit handoff -> 409/NOT_ASSOCIATED body={"code":"NOT_ASSOCIATED","message":"Student is not associated with the active visit","requestId":"req_mvb6sdrq_b0hqhs"}
+# PROBE[sqljs] S3 RESULT server_refused=true
+    # Subtest: S3 STANDARD association: dismissal.visit_id NULL, handoff to a visit that does not carry the student
+    ok 3 - S3 STANDARD association: dismissal.visit_id NULL, handoff to a visit that does not carry the student
+      ---
+      duration_ms: 2.831034
+      ...
+# PROBE[sqljs] S4 STANDARD other-session visit handoff -> 409/NOT_ASSOCIATED body={"code":"NOT_ASSOCIATED","message":"Student is not associated with the active visit","requestId":"req_mvb6sdrt_s71mcm"}
+# PROBE[sqljs] S4 RESULT server_refused=true
+    # Subtest: S4 STANDARD association: handoff to a visit in ANOTHER session
+    ok 4 - S4 STANDARD association: handoff to a visit in ANOTHER session
+      ---
+      duration_ms: 2.83113
+      ...
+# PROBE[sqljs] E1 before verification -> 403/DRIVER_VERIFICATION_REQUIRED
+# PROBE[sqljs] E1 verification(arbitrary person) -> 201/ok
+# PROBE[sqljs] E1 ENHANCED no-reserve handoff -> 403/AUTHORIZATION_INVALID body={"code":"AUTHORIZATION_INVALID","message":"No committed release authorization for this dismissal and visit","requestId":"req_mvb6sds1_5gfrvj"}
+# PROBE[sqljs] E1 RESULT bypass=false reservationsBefore=0 after=0
+    # Subtest: E1 ENHANCED: no reservation, no commit; verifier records arbitrary-person verification; handoff
+    ok 5 - E1 ENHANCED: no reservation, no commit; verifier records arbitrary-person verification; handoff
+      ---
+      duration_ms: 8.848142
+      ...
+# PROBE[sqljs] E2 arrival -> 200/ok
+# PROBE[sqljs] E2 ENHANCED restricted-guardian no-reserve handoff -> 403/AUTHORIZATION_INVALID body={"code":"AUTHORIZATION_INVALID","message":"No committed release authorization for this dismissal and visit","requestId":"req_mvb6sdsa_8e17i8"}
+# PROBE[sqljs] E2 RESULT bypass=false
+    # Subtest: E2 ENHANCED: restricted guardian (F-1 case) with no reserve: arrive, restrict, verify, handoff
+    ok 6 - E2 ENHANCED: restricted guardian (F-1 case) with no reserve: arrive, restrict, verify, handoff
+      ---
+      duration_ms: 8.203879
+      ...
+# PROBE[sqljs] E3 reserve -> 409/VISIT_MISMATCH
+# PROBE[sqljs] E3 ENHANCED restricted-creator no-reserve handoff -> 403/AUTHORIZATION_INVALID body={"code":"AUTHORIZATION_INVALID","message":"No committed release authorization for this dismissal and visit","requestId":"req_mvb6sdsl_npuas6"}
+# PROBE[sqljs] E3 RESULT bypass=false delegationAfter={"state":"active","consumption_release_commit_id":null}
+    # Subtest: E3 ENHANCED: restricted-creator delegate (N-1 case): reserve refused, but handoff without reserve
+    ok 7 - E3 ENHANCED: restricted-creator delegate (N-1 case): reserve refused, but handoff without reserve
+      ---
+      duration_ms: 11.081441
+      ...
+# PROBE[sqljs] E4 other-visit verificationId -> 403/DRIVER_VERIFICATION_REQUIRED
+    # Subtest: E4 ENHANCED: verificationId from another visit -> refused
+    ok 8 - E4 ENHANCED: verificationId from another visit -> refused
+      ---
+      duration_ms: 5.157526
+      ...
+# PROBE[sqljs] E5 ENHANCED unassociated visit (verification present) handoff -> 409/NOT_ASSOCIATED body={"code":"NOT_ASSOCIATED","message":"Student is not associated with the active visit","requestId":"req_mvb6sdsu_jcimaq"}
+# PROBE[sqljs] E5 RESULT bypass=false
+# PROBE[sqljs] E6 pine session present=false
+    # Subtest: E5 ENHANCED: reservation on another visit / released reservation is never read; unassociated + other-session visit
+    ok 9 - E5 ENHANCED: reservation on another visit / released reservation is never read; unassociated + other-session visit
+      ---
+      duration_ms: 3.913009
+      ...
+# PROBE[sqljs] E6 foreign/unknown visit -> 404/VISIT_NOT_FOUND changed=[]
+    # Subtest: E6 cross-school visit id -> refused, no write
+# PROBE[sqljs] D1 claim before restrict -> 200/ok {"outcome":"eligible","keys":["claimTokenFingerprint","outcome","schoolName","schoolDate","windowLabel","windowStart","windowEnd","instructions","childLabel","accessApproved","presentation","source","apiGaps","generatedAt"]}
+# PROBE[sqljs] D1 claim after restrict  -> 200/ok {"outcome":"unavailable","keys":["claimTokenFingerprint","outcome","schoolName","schoolDate","windowLabel","windowStart","windowEnd","instructions","childLabel","accessApproved","presentation","source","apiGaps","generatedAt"]} leak=false
+    ok 10 - E6 cross-school visit id -> refused, no write
+      ---
+      duration_ms: 8.495958
+      ...
+# PROBE[sqljs] D1 staff QR validate (restricted creator) -> 200/ok valid=false reason=GRANT_NOT_ACTIVE leak=false
+# PROBE[sqljs] D1 STANDARD handoff after valid QR handoff -> 200/ok body={"dismissalId":"2b2e8380-e202-45c6-a092-e93d28bfd6f1","sessionId":"7c68039d-b2ff-4e55-8c48-5ea91cf1e174","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444404","visitId":"f94
+# PROBE[sqljs] D1 STANDARD handoff after valid QR confirm-physical-handoff -> 200/ok state=handed_over
+# PROBE[sqljs] D1 RESULT claimShowsEligible=false qrValid=false standardReleased=true
+    # Subtest: D1 delegate pass for restricted creator: GET /v1/claims shows outcome; staff QR validate result; Standard handoff after
+    ok 11 - D1 delegate pass for restricted creator: GET /v1/claims shows outcome; staff QR validate result; Standard handoff after
+      ---
+      duration_ms: 10.522139
+      ...
+    1..11
+ok 1 - P2-084s release-path items (sqljs)
+  ---
+  duration_ms: 291.89142
+  type: 'suite'
+  ...
+1..1
+# tests 11
+# suites 1
+# pass 11
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 758.644539
