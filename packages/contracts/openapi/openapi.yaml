@@ -621,12 +621,8 @@ paths:
            student's dismissal can't move to `staging_requested`. Either one rolls back
            the whole request, including the batch transition.
 
-        **Server gap until Backend P2-103 lands (as built at `8b22595`):** there is no
-        body validation. A missing or `null` `studentIds` is 500 `INTERNAL` (nothing
-        written); `[]` is 200 and **writes** (batch `locked → staging`, `dismissals: []`);
-        a string is iterated character by character and returns 403 `CROSS_SCHOOL_DENIED`
-        (nothing written). Duplicates and non-uuid elements are not rejected by a
-        body check today.
+        **Server conformance:** Backend P2-103 (merged to main `75b8c78`) implements this
+        validation and order; the pre-P2-103 gap (500 / 200-with-write / misleading 403) is closed.
       tags: [Operations]
       parameters:
         - $ref: '#/components/parameters/SchoolIdHeader'

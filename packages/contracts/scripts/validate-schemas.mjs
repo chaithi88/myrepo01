@@ -2066,7 +2066,7 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     for (const [f, ok] of cases) if (val(loadJson(join(dir, f))) !== ok) throw new Error(`${f} must be ${ok ? 'accepted' : 'rejected'}`);
     return `${cases.length} fixtures`;
   });
-  run('stageBatch declares 401/403/404/422 with server codes, order, no-write and P2-103 gap', () => {
+  run('stageBatch declares 401/403/404/422 with server codes, order, no-write and P2-103 conformance', () => {
     const desc = (c) => flat(op.responses[c]?.description);
     if (!desc('401').includes('UNAUTHENTICATED')) throw new Error('401');
     for (const k of ['CROSS_SCHOOL_DENIED', 'ROLE_DENIED']) if (!desc('403').includes(k)) throw new Error(`403 ${k}`);
@@ -2075,7 +2075,7 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     const d = flat(op.description);
     const order = ['401 `UNAUTHENTICATED`', '403 `ROLE_DENIED`', '422 `VALIDATION` on the body', '404 `BATCH_NOT_FOUND`', '409 `VERSION_CONFLICT`'];
     let at = -1; for (const k of order) { const i = d.indexOf(k); if (i <= at) throw new Error(`order: ${k}`); at = i; }
-    for (const k of ['writes nothing', 'P2-103', '500 `INTERNAL`', '`[]` is 200', 'CROSS_SCHOOL_DENIED` (nothing written)']) if (!d.includes(k)) throw new Error(`description: ${k}`);
+    for (const k of ['writes nothing', 'P2-103', 'Server conformance', 'gap (500 / 200-with-write / misleading 403) is closed']) if (!d.includes(k)) throw new Error(`description: ${k}`);
     if (!v('ErrorBody')(loadJson(join(dir, 'stage-batch.validation.error.json')))) throw new Error('error fixture');
   });
 }
