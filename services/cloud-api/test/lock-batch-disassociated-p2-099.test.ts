@@ -143,7 +143,7 @@ for (const driver of drivers) {
       const locked = await insertBatch(sid, 'locked', 2, [await insertVisit(sid), dv2]);
       const before = await snapshot(locked);
       const lockLocked = await post(`/v1/batches/${locked}/lock`, RCC, { expectedVersion: 2, physicalOrderConfirmed: true });
-      const stageLocked = await post(`/v1/batches/${locked}/stage`, RCC, { expectedVersion: 2, studentIds: [] });
+      const stageLocked = await post(`/v1/batches/${locked}/stage`, RCC, { expectedVersion: 2, studentIds: [IDS.studentAlice] });
       assert.equal(lockLocked.statusCode, 409, lockLocked.body);
       assert.equal(lockLocked.json().code, 'VISIT_DISASSOCIATED', 'disassociation before INVALID_TRANSITION');
       assert.equal(stageLocked.statusCode, lockLocked.statusCode);

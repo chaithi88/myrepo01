@@ -503,7 +503,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
         });
         assert.equal(exit.statusCode, 409, exit.body);
         assert.equal(exit.json().code, 'VISIT_DISASSOCIATED');
-        const stage = await inject('POST', `/v1/batches/${batchId}/stage`, IDS.userOakRcc, { expectedVersion: 3, studentIds: [] });
+        const stage = await inject('POST', `/v1/batches/${batchId}/stage`, IDS.userOakRcc, { expectedVersion: 3, studentIds: [IDS.studentAlice] });
         assert.equal(stage.statusCode, 409, stage.body);
         assert.equal(stage.json().code, 'VISIT_DISASSOCIATED');
         assert.equal(await count(`SELECT COUNT(*) AS c FROM signal_command`), signalsBefore);
