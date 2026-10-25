@@ -1879,7 +1879,34 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '409':
-          $ref: '#/components/responses/Conflict'
+          description: |
+            **P2-097k (as built at `3186fb1`, `guardianService.ts` `decideInvitation`).**
+            Body is ErrorBody. Checked in this order, after 404 `INVITATION_NOT_FOUND`
+            (:597), 403 `CROSS_TENANT_DENIED` (:600) and 403 `SELF_APPROVE_FORBIDDEN`
+            (:603-609):
+            - `INVITATION_EXPIRED` (:612-614): `expiresAt` is at or before the server's
+              current instant (`isAtOrPast`, `util/dbTime.ts:28-31`; the boundary
+              `expiresAt == now` counts as expired). Same on every driver since P2-104
+              (TASK-P2-104.md:24; TASK-P2-014.md:70).
+            - `INVITATION_NOT_OPEN` (:615-619): state is not `proposed` /
+              `pending_guardian_approval` / `pending_school_approval` (e.g. `active`,
+              `denied`, `revoked`).
+            - `VERSION_CONFLICT` (:620-626): `expectedVersion` is not the current version.
+              Expiry and not-open are reported first because the lazy expiry sweep bumps
+              the version.
+            - `IDEMPOTENCY_KEY_REUSE` (`idempotency.ts:34-40`): same `Idempotency-Key`
+              with a different body.
+            A 409 leaves the invitation undecided and creates no relationship. The
+            decision's lazy sweep (`expireOpenInvitations`, :338-349) runs before these
+            checks, marks every overdue open invitation in the school `expired`
+            (version +1), and is not rolled back on a 409.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              examples:
+                expired:
+                  value: { code: INVITATION_EXPIRED, message: Invitation expired, requestId: req-synthetic-p2097k-approve }
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
   /invitations/{invitationId}/deny:
@@ -1915,7 +1942,34 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '409':
-          $ref: '#/components/responses/Conflict'
+          description: |
+            **P2-097k (as built at `3186fb1`, `guardianService.ts` `decideInvitation`).**
+            Body is ErrorBody. Checked in this order, after 404 `INVITATION_NOT_FOUND`
+            (:597), 403 `CROSS_TENANT_DENIED` (:600) and 403 `SELF_APPROVE_FORBIDDEN`
+            (:603-609):
+            - `INVITATION_EXPIRED` (:612-614): `expiresAt` is at or before the server's
+              current instant (`isAtOrPast`, `util/dbTime.ts:28-31`; the boundary
+              `expiresAt == now` counts as expired). Same on every driver since P2-104
+              (TASK-P2-104.md:24; TASK-P2-014.md:70).
+            - `INVITATION_NOT_OPEN` (:615-619): state is not `proposed` /
+              `pending_guardian_approval` / `pending_school_approval` (e.g. `active`,
+              `denied`, `revoked`).
+            - `VERSION_CONFLICT` (:620-626): `expectedVersion` is not the current version.
+              Expiry and not-open are reported first because the lazy expiry sweep bumps
+              the version.
+            - `IDEMPOTENCY_KEY_REUSE` (`idempotency.ts:34-40`): same `Idempotency-Key`
+              with a different body.
+            A 409 leaves the invitation undecided and creates no relationship. The
+            decision's lazy sweep (`expireOpenInvitations`, :338-349) runs before these
+            checks, marks every overdue open invitation in the school `expired`
+            (version +1), and is not rolled back on a 409.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              examples:
+                expired:
+                  value: { code: INVITATION_EXPIRED, message: Invitation expired, requestId: req-synthetic-p2097k-deny }
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
   /invitations/accept:
@@ -1950,7 +2004,31 @@ paths:
         '403':
           description: Cross-school/tenant or not invitation owner
         '409':
-          description: Token consumed, expired, or invitation not open
+          description: |
+            **P2-097k (as built at `3186fb1`, `guardianService.ts` `acceptInvitation`).**
+            Body is ErrorBody. Checked in this order, after 400 `INVITE_TOKEN_INVALID`
+            (:84-87), 404 `INVITATION_NOT_FOUND` (:513) and 403 `CROSS_TENANT_DENIED` /
+            `CROSS_SCHOOL_DENIED` / `INVITATION_NOT_YOURS` (:516-522):
+            - `INVITATION_TOKEN_CONSUMED` (:524-526): the token was already accepted
+              (`acceptedAt` set). Reported before expiry.
+            - `INVITATION_EXPIRED` (:528-530): `expiresAt` is at or before the server's
+              current instant (`isAtOrPast`, `util/dbTime.ts:28-31`; the boundary
+              `expiresAt == now` counts as expired). Same on every driver since P2-104
+              (TASK-P2-104.md:24; TASK-P2-014.md:70).
+            - `INVITATION_NOT_OPEN` (:531-535): state is not `proposed` /
+              `pending_guardian_approval` / `pending_school_approval`.
+            - `IDEMPOTENCY_KEY_REUSE` (`idempotency.ts:34-40`): same `Idempotency-Key`
+              with a different body.
+            A 409 does not accept (no `acceptedAt`, no state change from this check). The
+            lazy sweep (`expireOpenInvitations`, :338-349) still runs first and is not
+            rolled back.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              examples:
+                expired:
+                  value: { code: INVITATION_EXPIRED, message: Invitation accept token expired, requestId: req-synthetic-p2097k-accept }
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
   /relationships/self-link:
