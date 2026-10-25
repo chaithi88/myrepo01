@@ -66,12 +66,12 @@ Remotes: none configured; nothing pushed.
 | Area | Teacher | Contract | Result |
 |---|---|---|---|
 | Paths | `api.ts:391` `/v1/visits/{v}/students/{s}/reserve-release`; `:406` `/v1/release-reservations/{r}/commit-consumption`; `:223` handoff; `:237` confirm-physical | spec paths have no `/v1`; `/v1` is the runtime prefix (convention) | conform |
-| Headers | `api.ts:88` `authorization: Bearer`, `:89` `x-school-id`, `:96` `idempotency-key` (per-step key, `GuardianPickupPanel.tsx:125`) | `SchoolIdHeader`, `IdempotencyKey` required (base :3884-3893) | conform |
+| Headers | `api.ts:88` `authorization: Bearer`, `:89` `x-school-id`, `:96` `idempotency-key` (per-step key, `GuardianPickupPanel.tsx:126`) | `SchoolIdHeader`, `IdempotencyKey` required (base :3884-3893) | conform |
 | Reserve body | `GuardianPickupPanel.tsx:152` `{sessionId, edgeEpoch}` | `ReserveVisitReleaseRequest` closed; required `sessionId`, `edgeEpoch`; `authorizationRevision` optional and ignored for a guardian | conform (edgeEpoch source: gap b) |
 | Commit body | `api.ts:397-409` `{}` | `CommitReservationRequest` empty, closed | conform |
 | Authorize / physical bodies | `GuardianPickupPanel.tsx:176-181` `{expectedVersion, visitId}`; `:193-198` `{expectedVersion, releaseCommitId}` | `AuthorizeHandoffRequest` (`verificationId` and `delegationId` optional), `ConfirmPhysicalHandoffRequest` | conform. With no `verificationId`, the server accepts any verification on the visit (`dismissalService.ts:506-511`). |
 | Response identity (D7) | `types.ts:169-193` mirrors schemas; kept: `guardianPickup.ts:75-97` (ids + `partyType`), shown: `:100-102` (`partyType` only) | `partyType` only; no guardian id | conform |
-| `replay:true` | `guardianPickup.ts:252-271` treats a replay as the same success, with no double-advance; note shown at `GuardianPickupPanel.tsx:157,170` | reserve/commit `replay` (base :2622, :2716) | conform |
+| `replay:true` | `guardianPickup.ts:252-271` treats a replay as the same success, with no double-advance; note shown at `GuardianPickupPanel.tsx:158,169` | reserve/commit `replay` (base :2622, :2716) | conform |
 | Error codes | `guardianPickup.ts:199-233`: VISIT_MISMATCH :207, ALREADY_CONSUMED :209, PICKUP_RESTRICTED :210, AUTHORIZATION_INVALID :211, DELEGATION_MISMATCH :214, NOT_ASSOCIATED :225; any 404 → generic "Not found or unavailable for this school." :205 | reserve/commit/handoff code lists | conform |
 | 404 for another school | live run: reserve 404 `NOT_FOUND`, authorize 404 `DISMISSAL_NOT_FOUND` (Teacher handoff) | authorize 404 said `NOT_FOUND` (base :1000), but the server emits `DISMISSAL_NOT_FOUND` (`dismissalService.ts:214`) / `VISIT_NOT_FOUND` (`visitService.ts:807`) | **contract drift (ours), fixed** below. Teacher was unaffected because it handles any 404 generically. |
 
@@ -86,7 +86,7 @@ The client has no mismatch against the contract. The only drift is contract vs s
 | D4 | delegation routes refuse a non-recorded party (:97) | Copy `DELEGATION_MISMATCH` at `guardianPickup.ts:214-215`; live-tested | conform |
 | D5 | reuse 409 `VISIT_MISMATCH` (:98, table :70) | Generic copy at `guardianPickup.ts:207-208`, with no `PARTY_MISMATCH` handling | conform |
 | D6 | schema S-A (:99) | Server only. Client types allow `delegationId: null` (`types.ts:172,187`). | n/a / conform |
-| D7 | `partyType` only (:100) | `guardianPickup.ts:75-102`; `GuardianPickupPanel.tsx:242-250` | conform |
+| D7 | `partyType` only (:100) | `guardianPickup.ts:75-102`; `GuardianPickupPanel.tsx:244-250` | conform |
 | D8 | audit only (:101) | No event consumption added | conform |
 | D9 | no auto-void (:102) | No void/cancel call; an expired reservation re-enables reserve (`guardianPickup.ts:151`) | conform |
 
@@ -137,7 +137,7 @@ The client has no mismatch against the contract. The only drift is contract vs s
 - **Teacher code:**
   - `apps/teacher-web/src/app/pickup/page.tsx:131-207` (`commitHandoff`) calls `authorizeHandoff` at `:157`, then `confirmPhysicalHandoff` at `:184` after one confirm in `HandoffConfirmDialog` (`:535-541`).
   - It is reachable in Enhanced from the ready list (`:422`) and from `EnhancedVerifierPanel` `onRequestPhysicalHandoff` (`:355-368`).
-  - The code predates P2-093 (same chain at `1fe6030`). The P2-093 panel itself is compliant: each step is its own click (`GuardianPickupPanel.tsx:224-226`, `data-auto-chain="false"`).
+  - The code predates P2-093 (same chain at `1fe6030`). The P2-093 panel itself is compliant: each step is its own click (`GuardianPickupPanel.tsx:212-216`, `data-auto-chain="false"`).
 - **Owner: Teacher change** (follow-up task).
 - **Standard: OPEN for Chandra.**
   - specs/08 :18 describes one "confirms the actual handoff … and commits the action".
