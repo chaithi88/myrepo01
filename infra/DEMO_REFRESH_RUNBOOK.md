@@ -83,7 +83,11 @@ diff /tmp/c.txt evidence/test-runs/2026-10-25-p2-092-refresh-prep/counts-live-af
 
 # 1h. App deps + build in the serving worktree (lockfile, no upgrades; never symlink another checkout)
 cd $W && npm ci && npm run build -w @rideguard/domain -w @rideguard/api-client -w @rideguard/device-adapters
-# NOTE: a fresh worktree must run `npm run build -w @rideguard/domain` (included above) BEFORE starting cloud-api.
+# REQUIRED prebuilds in a fresh worktree (all three, in this order, BEFORE starting any service):
+#   npm run build -w @rideguard/domain           # cloud-api imports it
+#   npm run build -w @rideguard/api-client       # services/edge imports it (TS2307 without it)
+#   npm run build -w @rideguard/device-adapters  # services/edge imports it (TS2307 without it)
+# The one-line build above does all three. Don't skip any, and check each has a dist/ before starting services.
 # then start services (§5). No migrations, no seed.
 ```
 
@@ -145,6 +149,7 @@ $B/psql -h 127.0.0.1 -U rideguard -d rideguard_cloud -c "select conname, convali
 cd /workspace/rideguard && git worktree add -b task/<id>-demo-refresh /workspace/rideguard-wt-devops-<id> <commit>
 W=/workspace/rideguard-wt-devops-<id>; cd $W
 npm ci && npm run build -w @rideguard/domain -w @rideguard/api-client -w @rideguard/device-adapters
+# The three prebuilds are required (see §1h): domain for cloud-api, api-client and device-adapters for edge (TS2307 otherwise).
 # Postgres keeps running from the old worktree's binaries; do not restart it unless needed.
 # Stop the OLD app processes only (record PIDs first): ss -ltnp | grep -E ':(4000|4100|5173|3002|3003)\b'
 kill <old pids>    # cloud-api, edge, rcc, teacher, parent (their sh/npm parents too)
