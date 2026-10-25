@@ -79,7 +79,16 @@ export class PgliteStore implements DbClient {
   private async applyMigrations(): Promise<void> {
     const schemaRaw = fs.readFileSync(SCHEMA_SQL, 'utf8');
     const schemaPrep = prepareSqlForPglite(schemaRaw, { sourceLabel: 'database/schema.sql' });
-    await this.db.exec(schemaPrep.sql);
+    try {
+      await this.db.exec(schemaPrep.sql);
+    } catch (e) {
+      // P2-094: reopening an existing on-disk store. schema.sql is not re-runnable (CREATE TABLE
+      // without IF NOT EXISTS); the multi-statement exec is one implicit transaction, so nothing of
+      // it applied. Same rule as infra/tcp-postgres/migrate.mjs for schema.sql; the additive
+      // migrations below then bring an older store forward.
+      const msg = String((e as Error).message || e);
+      if (!/already exists/i.test(msg)) throw e;
+    }
 
     for (const migPath of MIGRATION_FILES) {
       if (!fs.existsSync(migPath)) continue;

@@ -1,0 +1,133 @@
+TAP version 13
+# Subtest: P2-094 migration discovery (driver-independent)
+    # Subtest: PGlite MIGRATION_FILES lists exactly database/migrations 0002+ in order (incl. 0018)
+    ok 1 - PGlite MIGRATION_FILES lists exactly database/migrations 0002+ in order (incl. 0018)
+      ---
+      duration_ms: 1.861393
+      ...
+    # Subtest: infra/tcp-postgres listAdditiveMigrations() (product + QA harness runner) == database/migrations 0002+
+    ok 2 - infra/tcp-postgres listAdditiveMigrations() (product + QA harness runner) == database/migrations 0002+
+      ---
+      duration_ms: 11.386981
+      ...
+    # Subtest: every ALTER TABLE … ADD COLUMN in 0002+ is in SQLITE_ADDITIVE_COLUMNS (old sql.js files)
+    ok 3 - every ALTER TABLE … ADD COLUMN in 0002+ is in SQLITE_ADDITIVE_COLUMNS (old sql.js files)
+      ---
+      duration_ms: 2.363218
+      ...
+    1..3
+ok 1 - P2-094 migration discovery (driver-independent)
+  ---
+  duration_ms: 16.537876
+  type: 'suite'
+  ...
+# Subtest: P2-094 migrations execute (sqljs)
+    # Subtest: fresh open: 0018 columns exist (PG: delegation_id nullable, XOR CHECK validated, partial unique index)
+    ok 1 - fresh open: 0018 columns exist (PG: delegation_id nullable, XOR CHECK validated, partial unique index)
+      ---
+      duration_ms: 67.068513
+      ...
+    1..1
+ok 2 - P2-094 migrations execute (sqljs)
+  ---
+  duration_ms: 67.309969
+  type: 'suite'
+  ...
+# Subtest: P2-094 migrations execute (pglite)
+    # Subtest: fresh open: 0018 columns exist (PG: delegation_id nullable, XOR CHECK validated, partial unique index)
+    ok 1 - fresh open: 0018 columns exist (PG: delegation_id nullable, XOR CHECK validated, partial unique index)
+      ---
+      duration_ms: 2401.691725
+      ...
+    # Subtest: on-disk PGlite store downgraded to pre-0018 → reopen applies 0018; seeded rows kept
+    not ok 2 - on-disk PGlite store downgraded to pre-0018 → reopen applies 0018; seeded rows kept
+      ---
+      duration_ms: 3182.482745
+      location: '/workspace/rideguard-wt-backend-p2094/services/cloud-api/test/migrations-discovery-p2-094.test.ts:6:3617'
+      failureType: 'testCodeFailure'
+      error: 'relation "tenant" already exists'
+      code: '42P07'
+      name: 'error'
+      stack: |-
+        pe.Ue (/workspace/rideguard-wt-backend-p2094/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        pe.tt (/workspace/rideguard-wt-backend-p2094/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        pe.parse (/workspace/rideguard-wt-backend-p2094/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        N.qe (/workspace/rideguard-wt-backend-p2094/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        <anonymous> (/workspace/rideguard-wt-backend-p2094/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d
+      ...
+    1..2
+not ok 3 - P2-094 migrations execute (pglite)
+  ---
+  duration_ms: 5680.911097
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2094/services/cloud-api/test/migrations-discovery-p2-094.test.ts:6:2470'
+  failureType: 'subtestsFailed'
+  error: '1 subtest failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-094","file":"/workspace/rideguard-wt-backend-p2094/services/cloud-api/test/migrations-discovery-p2-094.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55094,"urlHost":"127.0.0.1","urlPort":55094,"url":"postgresql://rg_p2094:***@127.0.0.1:55094/rg_p2094_b80860f8b9f1477c","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55094,"current_database":"rg_p2094_b80860f8b9f1477c","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql (idempotent skip: constraint \\"release_reservation_exactly_one_party\\" for relation \\"release_reservation\\" already exists)"],"at":"2026-10-25T19:37:23.620Z"}
+# Subtest: P2-094 migrations execute (pg)
+    # Subtest: fresh open: 0018 columns exist (PG: delegation_id nullable, XOR CHECK validated, partial unique index)
+    ok 1 - fresh open: 0018 columns exist (PG: delegation_id nullable, XOR CHECK validated, partial unique index)
+      ---
+      duration_ms: 1451.396382
+      ...
+    # Subtest: product runner infra/tcp-postgres/migrate.mjs: fresh DB, re-run, and pre-0018 DB all exit 0 with 0018 applied
+    not ok 2 - product runner infra/tcp-postgres/migrate.mjs: fresh DB, re-run, and pre-0018 DB all exit 0 with 0018 applied
+      ---
+      duration_ms: 1415.053551
+      location: '/workspace/rideguard-wt-backend-p2094/services/cloud-api/test/migrations-discovery-p2-094.test.ts:6:4464'
+      failureType: 'testCodeFailure'
+      error: |-
+        fresh: file:///workspace/rideguard-wt-backend-p2094/infra/tcp-postgres/migrate.mjs:93
+                throw new Error(
+                      ^
+        
+        Error: [migrate:rg_p2094_mig_430b643093bc] 0018_p2_088_release_reservation_party.sql failed (whole file rolled back): constraint "release_reservation_exactly_one_party" for relation "release_reservation" already exists
+            at applyTo (file:///workspace/rideguard-wt-backend-p2094/infra/tcp-postgres/migrate.mjs:93:15)
+            at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            at async file:///workspace/rideguard-wt-backend-p2094/infra/tcp-postgres/migrate.mjs:152:39
+        
+        Node.js v20.19.2
+        
+        
+        1 !== 0
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 0
+      actual: 1
+      operator: 'strictEqual'
+      stack: |-
+        applyTo (file:///workspace/rideguard-wt-backend-p2094/infra/tcp-postgres/migrate.mjs:93:15)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async file:///workspace/rideguard-wt-backend-p2094/infra/tcp-postgres/migrate.mjs:152:39
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2094/services/cloud-api/test/migrations-discovery-p2-094.test.ts:138:18)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    1..2
+not ok 4 - P2-094 migrations execute (pg)
+  ---
+  duration_ms: 2867.380128
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2094/services/cloud-api/test/migrations-discovery-p2-094.test.ts:6:2470'
+  failureType: 'subtestsFailed'
+  error: '1 subtest failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..4
+# tests 8
+# suites 4
+# pass 6
+# fail 2
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 30121.600407
