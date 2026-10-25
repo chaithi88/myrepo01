@@ -48,9 +48,11 @@ export type DelegatePassSnapshot = {
   apiGaps: string[];
   generatedAt: string;
   /**
-   * School IANA timezone — mirrors Architect P2-097 Part 1 `DelegatePassSnapshot.timezone`
-   * (optional, nullable, display only; branch task/P2-097-architect-completion 4d01ad4, not yet
-   * on main). Backend P2-094 emits it. Missing / null / invalid → "Time zone unavailable";
+   * School IANA timezone — contract `DelegatePassSnapshot.timezone` in
+   * packages/contracts/openapi/openapi.yaml (P2-097 Part 1 + amendment 9b2f228; on main at
+   * eb15169). Optional, nullable, display only. TS mirror of the OpenAPI schema (contracts ship
+   * no TS types); pinned by test/contractFixtures.test.ts against main's fixtures. Backend P2-094
+   * emits it (not on main yet). Missing / null / invalid → "Time zone unavailable";
    * never device time (P2-095). Never used to decide validity or expiry.
    */
   timezone?: string | null;

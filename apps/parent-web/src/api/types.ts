@@ -37,10 +37,13 @@ export interface MeResponse {
     schoolId: string;
     roles: string[];
     tenantId?: string;
+    version?: number;
     /**
-     * P2-095: school IANA timezone for this membership — optional contract addition
-     * (Architect; Backend implementing; NOT on main 1fe6030). Display only.
-     * Missing / null / invalid ⇒ "Time zone unavailable" (no Chicago, no device fallback).
+     * Contract: packages/contracts/openapi/openapi.yaml MeResponse.memberships[].timezone
+     * (P2-097 Part 5, on main at eb15169; optional, nullable, IANA; same meaning as
+     * DelegatePassSnapshot.timezone). TS mirror of the OpenAPI schema — contracts ship no TS
+     * types; conformance is pinned by test/contractFixtures.test.ts against main's fixtures.
+     * Server side (P2-094b) not on main yet. Missing / null / invalid ⇒ "Time zone unavailable".
      */
     timezone?: string | null;
   }>;
