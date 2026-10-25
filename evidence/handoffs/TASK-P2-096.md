@@ -234,3 +234,25 @@ Logs use the prefix `rebase-f720621-`.
   - Result: `timezone=America/Chicago`, `schoolDate=2026-10-25`, `openSessionEnabled=true`.
   - **Open/start session is enabled again with a valid zone.** B1 is closed on main.
 - **Status:** B1 is done on main. PRD-009.2 is UI-ready and verified against the P2-094 tip, and is waiting for P2-094 to merge. After that merge, re-run `apps/rcc/scripts/run-pending-realapi.sh <main-tip>`.
+
+## Verified on main 51f7956 (Oct 25 2026, ~3:25 PM CT): Backend P2-094 merged. PRD-009.2 is VERIFIED on main
+- `git merge-base --is-ancestor 65f6c09 51f7956` returned exit 0, so **51f7956 already contains P2-096r (65f6c09)**. This evidence-only commit is on the new branch `task/P2-096e-rcc-evidence`, created from `51f7956`, in worktree `/workspace/rideguard-wt-rcc-p2096e`.
+- Command, run from `/workspace/rideguard-wt-rcc-p2096r`:
+  ```
+  RUN_ALL_REALAPI=1 RCC_EXPECT_P2094=1 RCC_EXPECT_P2094B=1 apps/rcc/scripts/run-pending-realapi.sh 51f7956 task/P2-096r-rcc-completion-verify
+  ```
+  - The merge step reported "Already up to date", so the tested tree is exactly `51f7956`.
+  - It took 24.0 s wall time: 18 s for install and build, then the tests. The temp worktree was removed.
+  - Ports were OS-assigned (the probe used 36183); 4000 and 5173 were not used.
+- Probe: `P2-094b(me.timezone)=present FORCED P2-094(disposition details)=present FORCED (probe close: 409 DISPOSITION_INCOMPLETE)`.
+- **(A) /me timezone (P2-094b): PASSED.**
+- **(B) PRD-009.2 remaining students (P2-094): PASSED on main.** The test checked:
+  - closed `details` with count == length
+  - the complete list, sorted by displayName case-insensitively and then studentId
+  - school-scoped results with non-terminal states only, and exactly the 4 agreed fields per entry
+  - a generic message
+  - the RCC close panel names every student
+- **Full real-API suite with both flags forced: 6 files / 52 passed, 0 failed, 0 skipped, 0 todo.** By file: p2044 12, p2048c 10, p2048h 11, p2070b 7, p2096 10, p2096pending 2.
+- There was no code change, and no server or role change. No push.
+- Logs are the `main-51f7956-*.log` files: ancestry, summary, worktree, npm-ci, build, vitest (the two tests), and vitest-realapi-all.
+- **Status:** P2-096 is complete on main. B1 (timezone) and PRD-009.2 are both verified on main with real-API tests. RG-016 and SEC-004 remain open; this task does not change their status.
