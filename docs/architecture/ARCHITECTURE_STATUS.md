@@ -27,6 +27,14 @@ This list separates **accepted for this workspace** from **still proposed**. It 
 | L03 | NestJS / Next.js exact majors | Proposed. Lockfile pins what is installed. NestJS is **not** the cloud-api framework (see ADR-011). |
 | L04 | Realtime transport (WS vs SSE) | Proposed. M1 RCC choice still open (ADR-005). |
 
+## Future ADR items
+
+Not decisions. Recorded so a later ADR can pick them up; nothing here is accepted or proposed policy.
+
+| Item | Status | Notes |
+|------|--------|-------|
+| Migration ledger / forward-only migrations | **Future item (not a decision)** — recorded TASK-P2-097d, Oct 25 2026 | Today migrate.mjs re-runs every file and requires idempotency; there's no ledger or checksum runner. Coordinator decided Oct 25 to keep the in-place 0018 idempotency edit, because 0018 was never applied to a persistent DB (demo at 0017). If a migration ledger is introduced, migrations become forward-only from then on (no in-place edits of applied files). Runners: `infra/pglite/migrate.mjs`, `infra/tcp-postgres/migrate.mjs`. Owner for any ADR: Coordinator / DevOps. |
+
 ## Explicitly not accepted
 
 - Rewriting `services/cloud-api` from Fastify to NestJS.
