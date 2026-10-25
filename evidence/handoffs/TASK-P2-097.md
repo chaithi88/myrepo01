@@ -271,3 +271,34 @@ Branch `task/P2-097e-me-authmode` (worktree `/workspace/rideguard-wt-architect-p
   - The existing `me.*` fixtures carrying `authMode: "synthetic"` stay valid, and `me.empty-timezone.invalid.json` is still rejected.
 - Not changed: the server also sends `memberships[].classroomAssignments`, which isn't declared on the `MeResponse` membership item. The item is open, so it validates. Declaring it would be a separate additive change.
 - Validator block `P2-097p7` (2 tests). `npm test`: **passed=190 failed=0** (188 on main before).
+
+## Part 8: lockBatch 409 `VISIT_DISASSOCIATED`, plus PF-3 findings (P2-097f, Architect, Oct 25 2026 ~3:45 PM CT)
+Branch `task/P2-097f-lockbatch-409` (worktree `/workspace/rideguard-wt-architect-p5`), base main `0be3c8d`. Local only, not pushed.
+
+### CD-1 (QA P2-091 dry run): lockBatch now documents `VISIT_DISASSOCIATED`
+- Server, as built by Backend P2-099 `525aa9b` (merged `c1ff2c8`):
+  - `services/cloud-api/src/services/batchService.ts:251` calls `assertBatchHasNoDisassociatedVisit` (defined at `:91-104`), and `:276` repeats the call as the first statement inside the write transaction.
+  - The check refuses when any `batch_visit` visit has a `visit_disassociation` row at the actor's school (`:78-89`). It returns 409 `VISIT_DISASSOCIATED` with the message "Visit <id> has a recorded disassociation; it cannot be batched or released".
+  - Order: 400 `ORDER_NOT_CONFIRMED` → scoped batch 404/403 → disassociation → session, version and transition. So it wins over a stale version or an already-locked batch.
+  - A refusal writes nothing.
+  - Tests: `services/cloud-api/test/lock-batch-disassociated-p2-099.test.ts`.
+- Contract:
+  - `lockBatch` gains a description with that order, the no-write rule and the in-transaction re-check.
+  - `VISIT_DISASSOCIATED` is listed first in the 409 description, next to `VERSION_CONFLICT`, `STALE_VERSION` and `INVALID_TRANSITION`.
+  - The 409 has an ErrorBody `example`, and there's a new fixture `lock-batch.visit-disassociated.error.json` (synthetic).
+- This supersedes the earlier "lock stays without the check" Coordinator ruling (`RG016_SESSION_CLOSE_AND_RESOLUTIONS.md:139/:150/:409`, now updated). The old validator guards that forbade the code on lock (P2-048a and P2-059a blocks) now require it, and lock was added to the P2-041d placement table.
+- New validator block `P2-097f` (1 test). `npm test`: **passed=191 failed=0** (190 on main before).
+
+### PF-3 (findings only; contract NOT changed, so Coordinator can align with Backend)
+Route `POST /batches/{batchId}/stage` (`stageBatch`): `register.ts:507-536` → `batchService.ts:289-385`. There's no body validation for `studentIds`. Probed read-only with in-memory sql.js against a throwaway app, on a locked batch as rcc_operator:
+
+| body `studentIds` | today | writes? | declared in contract? |
+|---|---|---|---|
+| missing | **500 `INTERNAL`** (TypeError in `for (const studentId of body.studentIds)`, `batchService.ts:335`) | no (the batch UPDATE rolls back) | **No.** stageBatch declares only 200/400 (malformed JSON)/409/413. |
+| `null` | **500 `INTERNAL`** | no | **No** |
+| `[]` | **200**: batch `locked → staging` (version +1), `dismissals: []` | **yes** (batch staged with nobody requested) | 200 is declared, but `StageBatchRequest.studentIds` has no `minItems`, so the contract allows it |
+| non-array string (e.g. `"ab"`) | **403 `CROSS_SCHOOL_DENIED`** ("Student a has no dismissal…"; it iterates characters) | no | 403 isn't declared on stage either, and the code is misleading |
+
+- What a declared fix would look like: the contract convention is in `components/responses/MalformedJsonBody` ("`VALIDATION` has two statuses"). **400 `VALIDATION` means the body can't be parsed; 422 `VALIDATION` means a field in a parsed body is invalid.** A missing, null, non-array, empty or non-uuid `studentIds` is field-level, so the convention points to **422 `VALIDATION`**, checked before any lookup or write, with nothing written. If Backend prefers 400, that departs from the convention and needs a ruling. Alternatively a specific code (for example `STUDENTS_REQUIRED`, following the existing `*_REQUIRED` family) could be used.
+- The contract change that would follow: `StageBatchRequest.studentIds` gets `minItems: 1` (and possibly `uniqueItems`), plus a declared 422 `VALIDATION` and the existing 401/403/404 on stage.
+- **OPEN (Coordinator with Backend):** whether an empty list is a client error at all (the specs don't say). If it is, use 400 or 422. Not decided here.

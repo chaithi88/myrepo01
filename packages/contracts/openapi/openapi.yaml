@@ -537,6 +537,17 @@ paths:
   /batches/{batchId}/lock:
     post:
       operationId: lockBatch
+      description: |
+        **P2-099 (as built, `c1ff2c8`; contracted P2-097f):** a batch holding a visit that
+        has a recorded disassociation (a `visit_disassociation` row for that visit at this
+        school) is 409 `VISIT_DISASSOCIATED`, the same code, check and order as stageBatch.
+        Order: body check (400 `ORDER_NOT_CONFIRMED` when `physicalOrderConfirmed` is not
+        true) → scoped batch lookup (404/403) → disassociation check → session, version and
+        transition (409 `VERSION_CONFLICT` / `INVALID_TRANSITION`). The check is repeated as
+        the first statement inside the write transaction (race re-check). A refusal writes
+        nothing (batch row, audit, signal, outbox, idempotency record); a same-key retry is
+        refused again. Eligibility only: visit state unchanged, roles unchanged.
+        Supersedes the earlier "lock stays without the check" Coordinator ruling (P2-059a).
       tags: [Operations]
       parameters:
         - $ref: '#/components/parameters/SchoolIdHeader'
@@ -552,6 +563,9 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
           description: |
+            `VISIT_DISASSOCIATED` (the batch holds a visit with a recorded
+            disassociation; checked before version and transition, so it
+            wins over a stale version or an already-locked batch; P2-099),
             `VERSION_CONFLICT` (stale `expectedVersion` caught by the
             pre-check, before the write transaction), `STALE_VERSION`
             (in-transaction compare-and-swap lost a race; the state
@@ -560,6 +574,14 @@ paths:
             check or on the in-transaction re-read; P2-058). Clients
             treat `VERSION_CONFLICT` and `STALE_VERSION` the same:
             refetch and retry. Nothing is written (P2-059c).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              example:
+                code: VISIT_DISASSOCIATED
+                message: Visit 00000000-0000-4000-8000-0000000000f1 has a recorded disassociation; it cannot be batched or released
+                requestId: req-synthetic-p2097f-1
         '200':
           description: Batch locked
         '400':
