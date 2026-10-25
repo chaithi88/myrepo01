@@ -1908,5 +1908,42 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
   });
 }
 
+// P2-097b: Architect review of Teacher P2-093 — as-built documentation only (no schema change).
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const run = (name, fn) => { try { const r = fn(); console.log(`PASS P2-097b ${name}${r ? `: ${r}` : ''}`); passed += 1; } catch (err) { console.error(`FAIL P2-097b ${name}: ${err.message}`); failed += 1; } };
+  const flat = (x) => (x ?? '').replace(/\s+/g, ' ');
+  const auth = doc.paths['/dismissals/{dismissalId}/handoff'].post;
+  const phys = doc.paths['/dismissals/{dismissalId}/confirm-physical-handoff'].post;
+  const reserve = doc.paths['/visits/{visitId}/students/{studentId}/reserve-release'].post;
+  run('authorizeHandoff documents driver verification + authorized_driver gates as built, both OPEN for Chandra', () => {
+    const d = flat(auth.description);
+    for (const k of ['403 `DRIVER_VERIFICATION_REQUIRED`', 'Only `enhanced_verifier` can record', 'walk-up guardian needs a driver verification is OPEN for Chandra', 'active `authorized_driver` row', 'not matched to the committed party', 'is OPEN for Chandra']) if (!d.includes(k)) throw new Error(`missing: ${k}`);
+    if (!flat(auth.responses['403'].description).includes('DRIVER_VERIFICATION_REQUIRED')) throw new Error('403 list lost DRIVER_VERIFICATION_REQUIRED');
+  });
+  run('authorizeHandoff documents as-built 404 codes and no replay flag', () => {
+    const d = flat(auth.description);
+    for (const k of ['`DISMISSAL_NOT_FOUND`', '`VISIT_NOT_FOUND`', 'replays the original status and body verbatim', 'There is **no** `replay` flag', '`IDEMPOTENCY_KEY_REUSE`']) if (!d.includes(k)) throw new Error(`missing: ${k}`);
+    if (auth.responses['200'].content) throw new Error('200 schema must stay unchanged (no schema added)');
+  });
+  run('confirmPhysicalHandoff documents replay as built and a separate staff action', () => {
+    const d = flat(phys.description);
+    for (const k of ['**no** `replay` flag', 'separate staff action', 'specs/05 :24', 'ADR-008']) if (!d.includes(k)) throw new Error(`missing: ${k}`);
+    if (phys.responses['200'].content) throw new Error('200 schema must stay unchanged');
+  });
+  run('reserveVisitRelease documents edgeEpoch source + known gap; request schema unchanged', () => {
+    const d = flat(reserve.description);
+    for (const k of ['server-managed edge controller epoch', 'the server uses `1`', '409 `STALE_EPOCH`', 'no read route exposes the current epoch', 'future versioned contract change']) if (!d.includes(k)) throw new Error(`missing: ${k}`);
+    const r = doc.components.schemas.ReserveVisitReleaseRequest;
+    if (r.additionalProperties !== false || JSON.stringify(r.required) !== JSON.stringify(['sessionId', 'edgeEpoch'])) throw new Error('ReserveVisitReleaseRequest changed');
+  });
+  run('reserve keeps restricted party → VISIT_MISMATCH (P2-087 §6) and never PICKUP_RESTRICTED', () => {
+    const d = flat(reserve.description);
+    if (!d.includes('recorded party not eligible per shared `guardianEligibility`')) throw new Error('restricted → VISIT_MISMATCH text');
+    if (d.includes('PICKUP_RESTRICTED') || flat(reserve.responses['409']?.description).includes('PICKUP_RESTRICTED')) throw new Error('PICKUP_RESTRICTED must not be a reserve code');
+  });
+}
+
 console.log(`---\npassed=${passed} failed=${failed}`);
 process.exit(failed === 0 ? 0 : 1);
