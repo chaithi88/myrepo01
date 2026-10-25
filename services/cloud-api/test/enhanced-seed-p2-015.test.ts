@@ -166,6 +166,29 @@ describe('P2-015 Enhanced seed post-consume / pre-physical readiness', () => {
     assert.equal(ready.state, 'ready_for_pickup');
     assert.equal(ready.version, 1);
 
+    // P2-101 NF-10: the seeded verification predates the recorded party → no longer accepted.
+    const stale = await inject('POST', `/v1/dismissals/${IDS.dismissalJordanEnhanced}/handoff`, {
+      actorId: IDS.userOakRcc,
+      schoolId: IDS.schoolOak,
+      idem: 'p2-015-handoff-stale-verification',
+      body: {
+        expectedVersion: ready.version,
+        visitId: IDS.visitOakEnhanced,
+        verificationId: IDS.verificationJordanEnhanced,
+      },
+    });
+    assert.equal(stale.statusCode, 403, stale.body);
+    assert.equal(stale.json().code, 'DRIVER_VERIFICATION_REQUIRED');
+
+    // Verifier re-verifies the driver for the committed party (as teacher-web does after QR validate).
+    const ver = await inject('POST', `/v1/visits/${IDS.visitOakEnhanced}/driver-verifications`, {
+      actorId: IDS.userOakVerifier,
+      schoolId: IDS.schoolOak,
+      idem: 'p2-015-verify-after-party',
+      body: { driverPersonId: 'delegate-pat-synthetic', approvedMethod: 'staff_visual_id', authorizationRevision: 1 },
+    });
+    assert.equal(ver.statusCode, 201, ver.body);
+
     const handoff = await inject('POST', `/v1/dismissals/${IDS.dismissalJordanEnhanced}/handoff`, {
       actorId: IDS.userOakRcc,
       schoolId: IDS.schoolOak,
@@ -173,7 +196,7 @@ describe('P2-015 Enhanced seed post-consume / pre-physical readiness', () => {
       body: {
         expectedVersion: ready.version,
         visitId: IDS.visitOakEnhanced,
-        verificationId: IDS.verificationJordanEnhanced,
+        verificationId: ver.json().verificationId,
       },
     });
     assert.equal(handoff.statusCode, 200, handoff.body);

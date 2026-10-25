@@ -268,42 +268,179 @@ async function assertEnhancedVisitBinding(
   return assertRecordedDelegate(db, actor.schoolId, args.visitId, args.studentId, args.delegationId);
 }
 
-/** P2-059c: persist delegate arriving party on successful QR validate (c2 only). */
+/** P2-101 NF-9(c): same role set and preference order as QR_VALIDATE_ROLES / guardian arrival. */
+const QR_PARTY_ROLE_PREFERENCE = ['pickup_staff', 'enhanced_verifier'] as const;
+function qrPartyRole(actor: ActorContext): string {
+  const have = new Set(actor.roles.map(String));
+  return QR_PARTY_ROLE_PREFERENCE.find((r) => have.has(r)) ?? 'enhanced_verifier';
+}
+
+type QrPartyRow = {
+  id: string;
+  guardian_user_id: string | null;
+  delegation_id: string | null;
+  actor_id: string;
+  actor_role: string | null;
+  source: string | null;
+};
+
+function visitPartyConflict(): never {
+  // Same frozen code/message as guardian arrival (P2-077). No party identifiers echoed.
+  throw new ApiError(409, 'VISIT_PARTY_CONFLICT', 'A different party is already recorded for this student on this visit');
+}
+
+function partyState(row: { guardian_user_id: string | null; delegation_id: string | null; actor_id: string; actor_role: string | null; source: string | null }, visitId: string, studentId: string) {
+  return {
+    visitId,
+    studentId,
+    guardianUserId: row.guardian_user_id ? String(row.guardian_user_id) : null,
+    delegationId: row.delegation_id ? String(row.delegation_id) : null,
+    actorId: String(row.actor_id),
+    actorRole: row.actor_role == null ? null : String(row.actor_role),
+    source: row.source == null ? null : String(row.source),
+  };
+}
+
+/**
+ * P2-101 NF-9: a reservation that still binds the recorded party for (visit, student): committed,
+ * or uncommitted and not yet expired. Legacy rows without visit_party_id count by visit+student.
+ */
+async function partyHasLiveReservation(
+  db: DbClient,
+  schoolId: string,
+  visitId: string,
+  studentId: string,
+  visitPartyId: string,
+): Promise<boolean> {
+  const rows = await db.all<{ release_commit_id: string | null; expires_at: unknown }>(
+    `SELECT release_commit_id, expires_at FROM release_reservation
+     WHERE school_id = ? AND visit_id = ? AND student_id = ?
+       AND (visit_party_id = ? OR visit_party_id IS NULL)`,
+    [schoolId, visitId, studentId, visitPartyId],
+  );
+  const now = Date.now();
+  return rows.some(
+    (r) => r.release_commit_id != null || new Date(isoTs(r.expires_at)).getTime() > now,
+  );
+}
+
+/**
+ * P2-101 NF-9: serialize writers of one (visit, student) party. pg: row lock on the visit_party row
+ * (no-op UPDATE, same idiom as the reservation lock); sql.js / PGlite: transactions are serialized.
+ */
+async function lockVisitParty(db: DbClient, visitId: string, studentId: string): Promise<void> {
+  await db.run(
+    `UPDATE visit_party SET recorded_at = recorded_at WHERE visit_id = ? AND student_id = ?`,
+    [visitId, studentId],
+  );
+}
+
+/**
+ * P2-059c: persist delegate arriving party on successful QR validate (c2 only).
+ * P2-101 NF-9: one transaction with a row lock + INSERT … ON CONFLICT DO NOTHING (no 5xx under races);
+ * (b) a row bound to a pending/committed reservation is never re-pointed → 409 VISIT_PARTY_CONFLICT,
+ *     nothing written; (c) every party write stamps actor_role / source='qr_validate' and writes one
+ *     audit row; (d) Q3 unchanged: an unbound row (guardian arrived, no live reservation) is still
+ *     replaced, now attributed and audited with the before state.
+ */
 async function recordDelegateVisitParty(
   db: DbClient,
   actor: ActorContext,
   visitId: string,
   studentId: string,
   delegationId: string,
+  sessionId: string,
 ): Promise<void> {
-  const now = new Date().toISOString();
-  const existing = await db.get<{ id: string }>(
-    `SELECT id FROM visit_party WHERE visit_id = ? AND student_id = ?`,
-    [visitId, studentId],
-  );
-  if (existing) {
-    await db.run(
-      `UPDATE visit_party
-       SET delegation_id = ?, guardian_user_id = NULL, actor_id = ?, recorded_at = ?,
-           tenant_id = ?, school_id = ?
-       WHERE id = ?`,
-      [delegationId, actor.actorId, now, actor.tenantId, actor.schoolId, String(existing.id)],
-    );
-    return;
+  const role = qrPartyRole(actor);
+  const attempt = async (): Promise<void> => {
+    await db.transaction(async () => {
+      await lockVisitParty(db, visitId, studentId);
+      const now = new Date().toISOString();
+      const newId = randomUUID();
+      const ins = await db.run(
+        `INSERT INTO visit_party
+          (id, tenant_id, school_id, visit_id, student_id, guardian_user_id, delegation_id, recorded_at, actor_id, actor_role, source)
+         VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, 'qr_validate')
+         ON CONFLICT (visit_id, student_id) DO NOTHING`,
+        [newId, actor.tenantId, actor.schoolId, visitId, studentId, delegationId, now, actor.actorId, role],
+      );
+      const after = { visitId, studentId, guardianUserId: null, delegationId, actorId: actor.actorId, actorRole: role, source: 'qr_validate' };
+      if (ins.changes === 1) {
+        await auditVisitParty(db, actor, 'visit_party.qr_validate_record', newId, role, null, after, sessionId, now);
+        return;
+      }
+      // Row exists. If it did not exist at the first lock (a concurrent first writer committed while
+      // our INSERT waited), lock it now so the read below is the latest committed state (pg READ
+      // COMMITTED: each statement takes a fresh snapshot after the lock is granted).
+      await lockVisitParty(db, visitId, studentId);
+      const row = await db.get<QrPartyRow>(
+        `SELECT id, guardian_user_id, delegation_id, actor_id, actor_role, source
+         FROM visit_party WHERE visit_id = ? AND student_id = ?`,
+        [visitId, studentId],
+      );
+      if (!row) throw new Error('visit_party row vanished after ON CONFLICT');
+      if (row.guardian_user_id == null && String(row.delegation_id) === delegationId) {
+        return; // same delegation re-validated: idempotent, nothing written
+      }
+      if (await partyHasLiveReservation(db, actor.schoolId, visitId, studentId, String(row.id))) {
+        visitPartyConflict();
+      }
+      // Q3 (unchanged direction): bare unbound row is replaced; now attributed + audited. Fresh clock
+      // read: on pg the INSERT above may have waited on a concurrent first writer.
+      const replacedAt = new Date().toISOString();
+      await db.run(
+        `UPDATE visit_party
+         SET delegation_id = ?, guardian_user_id = NULL, actor_id = ?, actor_role = ?, source = 'qr_validate',
+             recorded_at = ?, tenant_id = ?, school_id = ?
+         WHERE id = ?`,
+        [delegationId, actor.actorId, role, replacedAt, actor.tenantId, actor.schoolId, String(row.id)],
+      );
+      await auditVisitParty(
+        db, actor, 'visit_party.qr_validate_replace', String(row.id), role,
+        partyState(row, visitId, studentId), after, sessionId, replacedAt,
+      );
+    });
+  };
+  try {
+    await attempt();
+  } catch (err) {
+    // pg: two first writers raced past ON CONFLICT on different snapshots — retry once, now locked.
+    if (isUniqueViolation(err)) {
+      await attempt();
+      return;
+    }
+    throw err;
   }
+}
+
+async function auditVisitParty(
+  db: DbClient,
+  actor: ActorContext,
+  action: 'visit_party.qr_validate_record' | 'visit_party.qr_validate_replace',
+  visitPartyId: string,
+  role: string,
+  before: Record<string, unknown> | null,
+  after: Record<string, unknown>,
+  sessionId: string,
+  at: string,
+): Promise<void> {
   await db.run(
-    `INSERT INTO visit_party
-      (id, tenant_id, school_id, visit_id, student_id, guardian_user_id, delegation_id, recorded_at, actor_id)
-     VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?)`,
+    `INSERT INTO audit_event
+      (id, tenant_id, school_id, actor_id, action, entity_type, entity_id, reason, outcome, state_version,
+       before_state, after_state, session_id, recorded_at)
+     VALUES (?, ?, ?, ?, ?, 'visit_party', ?, ?, 'success', 1, ?, ?, ?, ?)`,
     [
       randomUUID(),
       actor.tenantId,
       actor.schoolId,
-      visitId,
-      studentId,
-      delegationId,
-      now,
       actor.actorId,
+      action,
+      visitPartyId,
+      `actor_role=${role}`,
+      before ? JSON.stringify(before) : null,
+      JSON.stringify(after),
+      sessionId,
+      at,
     ],
   );
 }
@@ -485,6 +622,7 @@ export async function validateQrPresentation(
     String(visit.id),
     String(grant.student_id),
     String(grant.id),
+    String(visit.session_id),
   );
 
   return {
@@ -586,6 +724,8 @@ export async function reserveRelease(
   // P2-059a/c: re-check visit binding inside the write transaction; rejection writes nothing.
   try {
   await db.transaction(async () => {
+    // P2-101 NF-9: serialize with QR validate / guardian arrival on this (visit, student) party.
+    await lockVisitParty(db, visitId, body.studentId);
     const party = await assertEnhancedVisitBinding(db, actor, {
       visitId,
       sessionId: body.sessionId,
@@ -656,6 +796,17 @@ export async function commitConsumption(
        WHERE school_id = ? AND idempotency_key = ? AND release_commit_id IS NOT NULL`,
       [actor.schoolId, idempotencyKey],
     );
+    // P2-101 NF-11: a key-only match is not a replay. The prior commit must belong to THIS route's
+    // delegation and the requested reservation; otherwise 409 IDEMPOTENCY_KEY_REUSE, nothing written,
+    // no foreign identifiers echoed.
+    if (
+      priorRes?.release_commit_id &&
+      (priorRes.delegation_id == null ||
+        String(priorRes.delegation_id) !== delegationId ||
+        String(priorRes.id) !== String(body.reservationId))
+    ) {
+      throw new ApiError(409, 'IDEMPOTENCY_KEY_REUSE', 'Idempotency-Key was already used for a different request');
+    }
     if (priorRes?.release_commit_id && priorRes.delegation_id) {
       const g = await loadDelegation(db, actor, String(priorRes.delegation_id));
       return {
@@ -999,6 +1150,8 @@ export async function reserveVisitRelease(
 
   try {
   await db.transaction(async () => {
+    // P2-101 NF-9: serialize with QR validate / guardian arrival on this (visit, student) party.
+    await lockVisitParty(db, visitId, studentId);
     const { party, revision } = await check();
     await db.run(
       `INSERT INTO release_reservation
