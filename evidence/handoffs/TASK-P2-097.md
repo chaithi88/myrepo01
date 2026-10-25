@@ -258,3 +258,16 @@ Branch `task/P2-097d-backend-clarifications` (worktree `/workspace/rideguard-wt-
 
 ### Tests
 - New validator block `P2-097d` (3 tests). `npm test`: **passed=188 failed=0** (185 on main before).
+
+## Part 7: `MeResponse.authMode` deprecated and optional (P2-097e, Architect, Oct 25 2026 ~3:25 PM CT)
+Branch `task/P2-097e-me-authmode` (worktree `/workspace/rideguard-wt-architect-p5`), base main `f720621`. Local only, not pushed.
+
+- `authMode` was removed from `MeResponse.required`, which is now `[actorId, memberships]`. The property stays, as `type: string` with `deprecated: true`; `const: synthetic` was dropped.
+- New description: "Deprecated, optional. Not returned by cloud-api. The server's local auth is AUTH_MODE signed-synthetic (an HS256 JWT, sub=app_user.id) with a legacy-user-id debug mode (syntheticToken.ts:23); the mode is not advertised in responses. Clients must not rely on this field."
+- Why: cloud-api `GET /v1/me` (`services/cloud-api/src/routes/register.ts:123-140`) returns `actorId`, `displayName` and `memberships` and has no `authMode`, so the real body failed the old schema.
+- Stale wording fixed: the `info.description` line and the `/me` operation description said "Bearer app_user.id". Both now say the Bearer is a signed-synthetic HS256 JWT with sub=app_user.id (see `bearerAuth`, which was already correct).
+- Fixtures:
+  - New `me.server-shape.no-auth-mode.response.json` (valid), modelled on the real server body: `actorId`, `displayName`, and `memberships[{schoolId, tenantId, roles, version, timezone}]`.
+  - The existing `me.*` fixtures carrying `authMode: "synthetic"` stay valid, and `me.empty-timezone.invalid.json` is still rejected.
+- Not changed: the server also sends `memberships[].classroomAssignments`, which isn't declared on the `MeResponse` membership item. The item is open, so it validates. Declaring it would be a separate additive change.
+- Validator block `P2-097p7` (2 tests). `npm test`: **passed=190 failed=0** (188 on main before).

@@ -1986,5 +1986,34 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
   });
 }
 
+// P2-097 Part 7: MeResponse.authMode deprecated and optional (cloud-api never sends it).
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const dir = join(root, 'fixtures', 'responses');
+  const v = (n) => ajv.getSchema(`rideguard-openapi#/components/schemas/${n}`);
+  const run = (name, fn) => { try { const r = fn(); console.log(`PASS P2-097p7 ${name}${r ? `: ${r}` : ''}`); passed += 1; } catch (err) { console.error(`FAIL P2-097p7 ${name}: ${err.message}`); failed += 1; } };
+  const flat = (x) => (x ?? '').replace(/\s+/g, ' ');
+  run('MeResponse.authMode optional, deprecated, plain string (no const)', () => {
+    const s = doc.components.schemas.MeResponse;
+    if (s.required.includes('authMode')) throw new Error('authMode must not be required');
+    const a = s.properties.authMode;
+    if (!a || a.type !== 'string' || a.deprecated !== true || 'const' in a || 'enum' in a) throw new Error('shape');
+    const d = flat(a.description);
+    for (const k of ['Deprecated, optional', 'Not returned by cloud-api', 'signed-synthetic', 'legacy-user-id', 'syntheticToken.ts:23', 'must not rely']) if (!d.includes(k)) throw new Error(`description missing: ${k}`);
+    if (/Bearer (is )?app_user\.id/.test(readFileSync(openapiPath, 'utf8'))) throw new Error('stale "Bearer is app_user.id" wording remains');
+  });
+  run('fixtures (server shape without authMode valid; legacy authMode synthetic still valid)', () => {
+    const val = v('MeResponse');
+    const srv = loadJson(join(dir, 'me.server-shape.no-auth-mode.response.json'));
+    if ('authMode' in srv) throw new Error('server-shape fixture must omit authMode');
+    if (!val(srv)) throw new Error(`server shape: ${JSON.stringify(val.errors)}`);
+    const legacy = ['me.with-timezone.response.json', 'me.legacy-no-timezone.response.json', 'me.null-timezone.response.json'];
+    for (const f of legacy) { const x = loadJson(join(dir, f)); if (x.authMode !== 'synthetic' || !val(x)) throw new Error(`${f} must stay valid`); }
+    if (val(loadJson(join(dir, 'me.empty-timezone.invalid.json')))) throw new Error('empty timezone must stay rejected');
+    return `${legacy.length + 2} fixtures`;
+  });
+}
+
 console.log(`---\npassed=${passed} failed=${failed}`);
 process.exit(failed === 0 ? 0 : 1);
