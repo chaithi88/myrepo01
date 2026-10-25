@@ -140,11 +140,24 @@ describe('P2-045 Security bypass: rejected 409 resolve must not re-link a disass
       rec('3b-pre-lock (bypass path, lock is not a VISIT_DISASSOCIATED route)', 'n/a', { status: lock.status, code: lock.code, state: lock.body?.state });
       if (lock.status === 200) batchVersion = Number(lock.body.version);
     }
-    const r = await call('POST', `/v1/batches/${batchId}/stage`, QA.rccOnly, { expectedVersion: batchVersion, studentIds: [] });
+    // P2-103 / contract 11e0899 (P2-097g): an empty studentIds is now 422 VALIDATION before any batch
+    // lookup, so the disassociation guard must be exercised with a well-formed, real student id.
+    // The assertion is unchanged: stage on a batch holding a disassociated visit is 409 VISIT_DISASSOCIATED.
+    const r = await call('POST', `/v1/batches/${batchId}/stage`, QA.rccOnly, { expectedVersion: batchVersion, studentIds: [IDS.studentAlice] });
     rec('3b-stage', '409 VISIT_DISASSOCIATED', { batchFromApi, status: r.status, code: r.code, state: r.body?.state ?? r.body?.batch?.state });
     if (r.status === 200) batchVersion = Number(r.body.version ?? r.body.batch?.version ?? batchVersion);
     assert.equal(r.status, 409, JSON.stringify(r.body));
     assert.equal(r.code, 'VISIT_DISASSOCIATED');
+  });
+
+  it('(3b-422) POST /batches/{id}/stage with studentIds [] is 422 VALIDATION and writes nothing (contract 11e0899, P2-097g)', async () => {
+    const before = await h.db.get<{ version: number; state: string }>(`SELECT version, state FROM batch WHERE id = ?`, [batchId]);
+    const r = await call('POST', `/v1/batches/${batchId}/stage`, QA.rccOnly, { expectedVersion: Number(before?.version ?? batchVersion), studentIds: [] });
+    const afterRow = await h.db.get<{ version: number; state: string }>(`SELECT version, state FROM batch WHERE id = ?`, [batchId]);
+    rec('3b-422-stage-empty', '422 VALIDATION; batch row unchanged', { status: r.status, code: r.code, before, after: afterRow });
+    assert.equal(r.status, 422, JSON.stringify(r.body));
+    assert.equal(r.code, 'VALIDATION');
+    assert.deepEqual(afterRow, before, 'a 422-rejected stage must not write the batch');
   });
 
   it('(3c) POST /batches/{id}/authorize-exit is still VISIT_DISASSOCIATED', async () => {
