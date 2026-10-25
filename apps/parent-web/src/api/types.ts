@@ -33,7 +33,16 @@ export interface ApiErrorBody {
 export interface MeResponse {
   actorId: string;
   displayName: string;
-  memberships: Array<{ schoolId: string; roles: string[]; tenantId?: string }>;
+  memberships: Array<{
+    schoolId: string;
+    roles: string[];
+    tenantId?: string;
+    /** School IANA timezone if the server adds it (not on main 1fe6030); consumed when present. */
+    timezone?: string | null;
+    schoolTimezone?: string | null;
+  }>;
+  /** Optional school list with timezone, if a future /v1/me returns one. */
+  schools?: Array<{ schoolId: string; timezone?: string | null }>;
 }
 
 /** Live GET /v1/relationships */

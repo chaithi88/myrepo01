@@ -35,6 +35,7 @@ import type {
   CancelPlanChangeInput,
   CancelPlanChangeResult,
 } from './types';
+import { isValidTimeZone } from '../lib/dateDisplay';
 // pickup-plan types used below
 
 function newIdempotencyKey(prefix: string): string {
@@ -131,29 +132,7 @@ export class CloudGuardianApi implements GuardianTodayApi {
 
   async getMe(signal?: AbortSignal): Promise<GuardianMe> {
     const me = await this.request<MeResponse>('GET', '/v1/me', { signal });
-    const membership = me.memberships[0];
-    const schoolId = membership?.schoolId ?? this.config.schoolId;
-    const schoolName =
-      schoolId === SEED_IDS.schoolPine
-        ? 'Pinecrest Elementary (synthetic)'
-        : 'Oakridge Elementary (synthetic)';
-    return {
-      actorId: me.actorId,
-      displayName: me.displayName,
-      roles: membership?.roles ?? [],
-      schools: [
-        {
-          schoolId,
-          schoolName,
-          // P2-095: /v1/me carries no school timezone; never guess one. Today / plan-list
-          // responses supply the school IANA timezone.
-          timezone: null,
-          // Mode is refined from Today dismissal states (Enhanced Jordan path).
-          operatingMode: 'STANDARD',
-        },
-      ],
-      synthetic: false,
-    };
+    return mapMeResponse(me, this.config.schoolId);
   }
 
   async getRelationships(
@@ -371,6 +350,42 @@ export class CloudGuardianApi implements GuardianTodayApi {
     return { changeRequest, plan, policyNote };
   }
 
+}
+
+/**
+ * P2-095: map GET /v1/me → GuardianMe. The school timezone comes from the server only
+ * (membership `timezone` / `schoolTimezone` or `schools[].timezone`); when the server sends
+ * none or an invalid zone it is null and screens show "Time zone unavailable". Never a
+ * hard-coded America/Chicago. (On main 1fe6030 /v1/me carries no timezone, so Today /
+ * plan-list `timezone` is the effective source.)
+ */
+export function mapMeResponse(me: MeResponse, fallbackSchoolId: string): GuardianMe {
+  const membership = me.memberships[0];
+  const schoolId = membership?.schoolId ?? fallbackSchoolId;
+  const schoolName =
+    schoolId === SEED_IDS.schoolPine
+      ? 'Pinecrest Elementary (synthetic)'
+      : 'Oakridge Elementary (synthetic)';
+  const tzCandidate =
+    membership?.timezone ??
+    membership?.schoolTimezone ??
+    me.schools?.find((s) => s.schoolId === schoolId)?.timezone ??
+    null;
+  return {
+    actorId: me.actorId,
+    displayName: me.displayName,
+    roles: membership?.roles ?? [],
+    schools: [
+      {
+        schoolId,
+        schoolName,
+        timezone: tzCandidate && isValidTimeZone(tzCandidate) ? tzCandidate : null,
+        // Mode is refined from Today dismissal states (Enhanced Jordan path).
+        operatingMode: 'STANDARD',
+      },
+    ],
+    synthetic: false,
+  };
 }
 
 export function defaultCloudConfigFromEnv(): GuardianApiConfig {
