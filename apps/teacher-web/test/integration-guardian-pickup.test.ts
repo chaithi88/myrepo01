@@ -36,6 +36,7 @@ import {
   applyCommitResult,
   guardianStepEnabled,
   recoverGuardianStep,
+  guardianPanelView,
   applyReserveResult,
   formatGuardianPickupRefusal,
   partyDisplayFields,
@@ -411,7 +412,10 @@ describe('P2-093 live Enhanced guardian pickup (pickup_staff only, no delegation
 
   it('N2 live: simulated reload during release_authorized recovers the physical step from server state only', async () => {
     // Reload = fresh panel state: no reservation, no commit, nothing remembered locally.
-    const reloaded = { ...EMPTY_GUARDIAN_PICKUP, partyRecorded: 'guardian' as const };
+    // P2-093e: the recorded party comes from the server (the same GET the panel makes on mount).
+    const serverParty = (await listVisitStudentGuardians(staff, VISIT, STUDENT)).partyRecorded;
+    assert.equal(serverParty, 'guardian');
+    const reloaded = { ...EMPTY_GUARDIAN_PICKUP, partyRecorded: serverParty };
     const fromList = await jordan();
     const snap = await getSessionSnapshot(staff, SESSION);
     assert.ok(snap, "snapshot returned");
@@ -420,14 +424,20 @@ describe('P2-093 live Enhanced guardian pickup (pickup_staff only, no delegation
       assert.ok(d, src);
       assert.equal(d.state, 'release_authorized', src);
       assert.equal(d.releaseCommitId, releaseCommitId, `${src}: server releaseCommitId is the committed one`);
-      assert.equal(recoverGuardianStep(d, VISIT, null), 'physical', src);
+      assert.equal(recoverGuardianStep(d, VISIT, null, serverParty), 'physical', src);
       const enabled = (['reserve', 'commit', 'authorize', 'physical'] as const).filter((st) =>
         guardianStepEnabled(st, reloaded, { blocked: null, dismissal: d, busy: false, nowMs: Date.now(), visitId: VISIT }),
       );
       assert.deepEqual(enabled, ['physical'], src);
       assert.equal(enhancedReadyCardStep(d), 'physical', src);
+      const view = guardianPanelView(reloaded, { blocked: null, dismissal: d, busy: false, nowMs: Date.now(), visitId: VISIT });
+      assert.equal(view.kind, 'steps', src);
+      if (view.kind === 'steps') {
+        assert.equal(view.recovered, true, src);
+        assert.deepEqual(view.steps.filter((x) => x.done).map((x) => x.step), ['arrival', 'reserve', 'commit', 'authorize'], src);
+      }
     }
-    log.push({ step: 'N2 reload recovery', list: recoverGuardianStep(fromList, VISIT, null), snapshot: fromSnap ? recoverGuardianStep(fromSnap, VISIT, null) : null });
+    log.push({ step: 'N2 reload recovery', list: recoverGuardianStep(fromList, VISIT, null, serverParty), snapshot: fromSnap ? recoverGuardianStep(fromSnap, VISIT, null, serverParty) : null });
   });
 
   it('step 5 (ready-card "Confirm physical handoff", after reload) — ONE call using the SERVER releaseCommitId → handed_over', async () => {
@@ -441,8 +451,18 @@ describe('P2-093 live Enhanced guardian pickup (pickup_staff only, no delegation
     assert.doesNotMatch(JSON.stringify(out.dismissal), new RegExp(SYNTHETIC_IDS.userOakGuardianAvery));
     const after = await jordan();
     assert.equal(after.state, 'handed_over');
-    assert.equal(recoverGuardianStep(after, VISIT, null), 'done');
+    const party = (await listVisitStudentGuardians(staff, VISIT, STUDENT)).partyRecorded;
+    assert.equal(party, 'guardian');
+    assert.equal(recoverGuardianStep(after, VISIT, null, party), 'done');
     assert.equal(enhancedReadyCardStep(after), 'done');
+    // P2-093e: guardian-path completion still shows every step done (server data only).
+    const view = guardianPanelView({ ...EMPTY_GUARDIAN_PICKUP, partyRecorded: party }, { blocked: null, dismissal: after, busy: false, nowMs: Date.now(), visitId: VISIT });
+    assert.equal(view.kind, 'steps');
+    if (view.kind === 'steps') {
+      assert.deepEqual(view.steps.filter((x) => x.done).map((x) => x.step), ['arrival', 'reserve', 'commit', 'authorize', 'physical']);
+      assert.deepEqual(view.steps.filter((x) => x.enabled).map((x) => x.step), []);
+      log.push({ step: 'P2-093e guardian panel view after handed_over', party, kind: view.kind, done: view.steps.filter((x) => x.done).map((x) => x.step) });
+    }
     log.push({ step: 'physical (ready-card step 2, after reload)', ok: true, calls, state: out.dismissal.state });
   });
 
