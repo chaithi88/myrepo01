@@ -25,6 +25,10 @@ export const GUARDIAN_ARRIVAL_CONFIRMED_COPY =
 
 export const GUARDIAN_ARRIVAL_SEE_OFFICE = 'See office';
 
+/** P2-093: plain arrival refusal copy for 409 PICKUP_RESTRICTED (no restriction detail). */
+export const GUARDIAN_ARRIVAL_RESTRICTED_REFUSAL =
+  'See office — pickup restricted for this guardian. Nothing was recorded.';
+
 export const GUARDIAN_LIST_UNAVAILABLE =
   'Guardian list unavailable — server could not load linked guardians for this visit/student.';
 
@@ -119,9 +123,9 @@ export function arrivalClearsHolds(_res: GuardianArrivalResponse | null): boolea
 
 /** Map POST errors to staff-safe copy (no restrictionDetail / custody text). */
 export function formatGuardianArrivalError(code: string, message: string): string {
-  if (code === 'PICKUP_RESTRICTED') return GUARDIAN_ARRIVAL_SEE_OFFICE;
+  if (code === 'PICKUP_RESTRICTED') return GUARDIAN_ARRIVAL_RESTRICTED_REFUSAL;
   if (code === 'VISIT_PARTY_CONFLICT') {
-    return 'A different party is already recorded for this student on the visit.';
+    return 'A different party is already recorded for this student on the visit. Nothing was recorded.';
   }
   if (code === 'ROLE_DENIED') {
     return 'Guardian arrival requires pickup_staff or enhanced_verifier.';

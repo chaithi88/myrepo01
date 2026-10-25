@@ -6,6 +6,8 @@
  */
 import type {
   ApiErrorBody,
+  CommitReservationResponse,
+  ReserveVisitReleaseResponse,
   DismissalDto,
   GuardianArrivalRequest,
   GuardianArrivalResponse,
@@ -371,6 +373,38 @@ export function commitConsumption(
   return apiRequest<CommitConsumptionResponse>(
     `/v1/delegations/${delegationId}/commit-consumption`,
     { auth, method: 'POST', body, idempotencyKey },
+  );
+}
+
+/**
+ * P2-093 / P2-088c reserveVisitRelease — POST /v1/visits/{visitId}/students/{studentId}/reserve-release.
+ * pickup_staff only. No party field (the recorded visit_party row is the party). Reservation ≠ consumption.
+ */
+export function reserveVisitRelease(
+  auth: ActorAuth,
+  visitId: string,
+  studentId: string,
+  body: { sessionId: string; edgeEpoch: number },
+  idempotencyKey: string,
+): Promise<ReserveVisitReleaseResponse> {
+  return apiRequest<ReserveVisitReleaseResponse>(
+    `/v1/visits/${encodeURIComponent(visitId)}/students/${encodeURIComponent(studentId)}/reserve-release`,
+    { auth, method: 'POST', body, idempotencyKey },
+  );
+}
+
+/**
+ * P2-093 / P2-088c commitReservation — POST /v1/release-reservations/{reservationId}/commit-consumption.
+ * pickup_staff only. Body is `{}`. Commit ≠ authorize-release ≠ physical handoff.
+ */
+export function commitReservation(
+  auth: ActorAuth,
+  reservationId: string,
+  idempotencyKey: string,
+): Promise<CommitReservationResponse> {
+  return apiRequest<CommitReservationResponse>(
+    `/v1/release-reservations/${encodeURIComponent(reservationId)}/commit-consumption`,
+    { auth, method: 'POST', body: {}, idempotencyKey },
   );
 }
 
