@@ -1,0 +1,83 @@
+# reviewed=79dcd0e356c317e997aa64833cd9e1094f28a96d driver=pg
+TAP version 13
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-088s2","file":"/workspace/rideguard-wt-security-p2088s2/evidence/test-runs/2026-10-16-p2-088s2-security-recheck/probe-p2084s.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55877,"urlHost":"127.0.0.1","urlPort":55877,"url":"postgresql://rgsec:***@127.0.0.1:55877/rg_sec_p2088s2_a83272fef5684735","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55877,"current_database":"rg_sec_p2088s2_a83272fef5684735","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql (idempotent skip: constraint \\"release_reservation_exactly_one_party\\" for relation \\"release_reservation\\" already exists)"],"at":"2026-10-16T16:34:59.299Z"}
+# PROBE[pg] [restricted] plans GET /v1/pickup-plans?schoolDate=D -> 200/ok changed=[] jordan=0 leak=false body={"schoolDate":"2026-10-16","timezone":"America/Chicago","plans":[]}
+# PROBE[pg] [restricted] plans?sid GET /v1/pickup-plans?schoolDate=D&studentId=44444444-4444-4444-8444-444444444404 -> 403/RELATIONSHIP_REQUIRED changed=[] jordan=- leak=false body={"code":"RELATIONSHIP_REQUIRED","message":"No active guardian-student relationship","requestId":"req_mvb6uodk_r9lt9z"}
+# PROBE[pg] [restricted] deleg GET /v1/delegations -> 200/ok changed=[] jordan=0 leak=false body={"delegations":[]}
+# PROBE[pg] [restricted] deleg?sid GET /v1/delegations?studentId=44444444-4444-4444-8444-444444444404 -> 200/ok changed=[] jordan=0 leak=false body={"delegations":[]}
+# PROBE[pg] [expired-only] plans GET /v1/pickup-plans?schoolDate=D -> 200/ok changed=[] jordan=0 leak=false body={"schoolDate":"2026-10-16","timezone":"America/Chicago","plans":[]}
+# PROBE[pg] [expired-only] plans?sid GET /v1/pickup-plans?schoolDate=D&studentId=44444444-4444-4444-8444-444444444404 -> 403/RELATIONSHIP_REQUIRED changed=[] jordan=- leak=false body={"code":"RELATIONSHIP_REQUIRED","message":"No active guardian-student relationship","requestId":"req_mvb6uoew_dst9l3"}
+# PROBE[pg] [expired-only] deleg GET /v1/delegations -> 200/ok changed=[] jordan=0 leak=false body={"delegations":[]}
+# PROBE[pg] [expired-only] deleg?sid GET /v1/delegations?studentId=44444444-4444-4444-8444-444444444404 -> 200/ok changed=[] jordan=0 leak=false body={"delegations":[]}
+# PROBE[pg] [active+restricted] plans GET /v1/pickup-plans?schoolDate=D -> 200/ok changed=[] jordan=0 leak=false body={"schoolDate":"2026-10-16","timezone":"America/Chicago","plans":[]}
+# PROBE[pg] [active+restricted] plans?sid GET /v1/pickup-plans?schoolDate=D&studentId=44444444-4444-4444-8444-444444444404 -> 403/RELATIONSHIP_REQUIRED changed=[] jordan=- leak=false body={"code":"RELATIONSHIP_REQUIRED","message":"No active guardian-student relationship","requestId":"req_mvb6uog9_jref0h"}
+# PROBE[pg] [active+restricted] deleg GET /v1/delegations -> 200/ok changed=[] jordan=0 leak=false body={"delegations":[]}
+# PROBE[pg] [active+restricted] deleg?sid GET /v1/delegations?studentId=44444444-4444-4444-8444-444444444404 -> 200/ok changed=[] jordan=0 leak=false body={"delegations":[]}
+# PROBE[pg] [restricted+active] plans GET /v1/pickup-plans?schoolDate=D -> 200/ok changed=[] jordan=0 leak=false body={"schoolDate":"2026-10-16","timezone":"America/Chicago","plans":[]}
+# PROBE[pg] [restricted+active] plans?sid GET /v1/pickup-plans?schoolDate=D&studentId=44444444-4444-4444-8444-444444444404 -> 403/RELATIONSHIP_REQUIRED changed=[] jordan=- leak=false body={"code":"RELATIONSHIP_REQUIRED","message":"No active guardian-student relationship","requestId":"req_mvb6uoh6_rx56qg"}
+# PROBE[pg] [restricted+active] deleg GET /v1/delegations -> 200/ok changed=[] jordan=0 leak=false body={"delegations":[]}
+# PROBE[pg] [restricted+active] deleg?sid GET /v1/delegations?studentId=44444444-4444-4444-8444-444444444404 -> 200/ok changed=[] jordan=0 leak=false body={"delegations":[]}
+# Subtest: P2-084s RF-4 recheck (pg)
+    # Subtest: 1 hidden: restricted / expired-only / active+restricted (both orders) -> lists omit child; ?studentId plans 403, delegations empty; no writes
+    ok 1 - 1 hidden: restricted / expired-only / active+restricted (both orders) -> lists omit child; ?studentId plans 403, delegations empty; no writes
+      ---
+      duration_ms: 196.386734
+      ...
+# PROBE[pg] [expired+active] plans GET /v1/pickup-plans?schoolDate=D -> 200/ok changed=[] jordan=yes leak=false body={"schoolDate":"2026-10-16","timezone":"America/Chicago","cutoffHhmm":"13:30","cutoffClass":"within-cutoff","plans":[{"planId":"aaaa1111-1111-4111-8111-111111111101","studentId":"44444444-4444-4444-844
+# PROBE[pg] [expired+active] plans?sid GET /v1/pickup-plans?schoolDate=D&studentId=44444444-4444-4444-8444-444444444404 -> 200/ok changed=[] jordan=1 leak=false body={"schoolDate":"2026-10-16","timezone":"America/Chicago","cutoffHhmm":"13:30","cutoffClass":"within-cutoff","plans":[{"planId":"aaaa1111-1111-4111-8111-111111111101","studentId":"44444444-4444-4444-844
+# PROBE[pg] [expired+active] deleg GET /v1/delegations -> 200/ok changed=[] jordan=yes leak=false body={"delegations":[{"delegationId":"cdb3ccef-437f-41d0-b517-1b430a760d3b","studentId":"44444444-4444-4444-8444-444444444404","schoolId":"22222222-2222-4222-8222-222222222201","tenantId":"11111111-1111-41
+# PROBE[pg] [expired+active] deleg?sid GET /v1/delegations?studentId=44444444-4444-4444-8444-444444444404 -> 200/ok changed=[] jordan=1 leak=false body={"delegations":[{"delegationId":"cdb3ccef-437f-41d0-b517-1b430a760d3b","studentId":"44444444-4444-4444-8444-444444444404","schoolId":"22222222-2222-4222-8222-222222222201","tenantId":"11111111-1111-41
+# PROBE[pg] [expired+active] plans=1 plansQ=1 deleg=1 delegQ=1
+# PROBE[pg] [active+expired] plans GET /v1/pickup-plans?schoolDate=D -> 200/ok changed=[] jordan=yes leak=false body={"schoolDate":"2026-10-16","timezone":"America/Chicago","cutoffHhmm":"13:30","cutoffClass":"within-cutoff","plans":[{"planId":"aaaa1111-1111-4111-8111-111111111101","studentId":"44444444-4444-4444-844
+# PROBE[pg] [active+expired] plans?sid GET /v1/pickup-plans?schoolDate=D&studentId=44444444-4444-4444-8444-444444444404 -> 200/ok changed=[] jordan=1 leak=false body={"schoolDate":"2026-10-16","timezone":"America/Chicago","cutoffHhmm":"13:30","cutoffClass":"within-cutoff","plans":[{"planId":"aaaa1111-1111-4111-8111-111111111101","studentId":"44444444-4444-4444-844
+# PROBE[pg] [active+expired] deleg GET /v1/delegations -> 200/ok changed=[] jordan=yes leak=false body={"delegations":[{"delegationId":"25db3ae5-bbe1-44d8-85e3-4ab012220185","studentId":"44444444-4444-4444-8444-444444444404","schoolId":"22222222-2222-4222-8222-222222222201","tenantId":"11111111-1111-41
+# PROBE[pg] [active+expired] deleg?sid GET /v1/delegations?studentId=44444444-4444-4444-8444-444444444404 -> 200/ok changed=[] jordan=1 leak=false body={"delegations":[{"delegationId":"25db3ae5-bbe1-44d8-85e3-4ab012220185","studentId":"44444444-4444-4444-8444-444444444404","schoolId":"22222222-2222-4222-8222-222222222201","tenantId":"11111111-1111-41
+# PROBE[pg] [active+expired] plans=1 plansQ=1 deleg=1 delegQ=1
+    # Subtest: 1 visible: expired+active and active+expired -> child shown on both lists
+    ok 2 - 1 visible: expired+active and active+expired -> child shown on both lists
+      ---
+      duration_ms: 74.357788
+      ...
+# PROBE[pg] shape /v1/pickup-plans?schoolDate=D same=true never=200|{"schoolDate":"2026-10-16","timezone":"America/Chicago","plans":[]}
+# PROBE[pg] shape /v1/pickup-plans?schoolDate=D&studentId=44444444-4444-4444-8444-444444444404 same=true never=403|{"code":"RELATIONSHIP_REQUIRED","message":"No active guardian-student relationship","requestId":"R"}
+# PROBE[pg] shape /v1/delegations same=true never=200|{"delegations":[]}
+# PROBE[pg] shape /v1/delegations?studentId=44444444-4444-4444-8444-444444444404 same=true never=200|{"delegations":[]}
+    # Subtest: 1 shape: restricted vs expired-only vs never-linked responses byte-identical (modulo guardian id)
+    ok 3 - 1 shape: restricted vs expired-only vs never-linked responses byte-identical (modulo guardian id)
+      ---
+      duration_ms: 25.021496
+      ...
+# PROBE[pg] 403 restricted=["code","message","requestId"]|RELATIONSHIP_REQUIRED|No active guardian-student relationship never=["code","message","requestId"]|RELATIONSHIP_REQUIRED|No active guardian-student relationship
+    # Subtest: 2 ?studentId restricted error body: keys/code/message identical to never-linked
+    ok 4 - 2 ?studentId restricted error body: keys/code/message identical to never-linked
+      ---
+      duration_ms: 5.795463
+      ...
+# PROBE[pg] eligible [1,200,1,1] restricted [0,403,0,0] lifted [1,200,1,1] delegRowsUnchanged=true
+    # Subtest: 5 control: eligible sees plans+delegations; restrict hides; lift restores; delegation rows untouched throughout
+    ok 5 - 5 control: eligible sees plans+delegations; restrict hides; lift restores; delegation rows untouched throughout
+      ---
+      duration_ms: 28.049474
+      ...
+# PROBE[pg] NOTE [restricted] GET /v1/delegations/:id -> 200/ok changed=[] jordan=true leak=false
+# PROBE[pg] NOTE [expired-only] GET /v1/delegations/:id -> 200/ok changed=[] jordan=true leak=false
+    # Subtest: NOTE 4: GET /v1/delegations/:id by restricted / expired-only creator (getDelegation creator-scoped, no eligibility)
+    ok 6 - NOTE 4: GET /v1/delegations/:id by restricted / expired-only creator (getDelegation creator-scoped, no eligibility)
+      ---
+      duration_ms: 16.955685
+      ...
+    1..6
+ok 1 - P2-084s RF-4 recheck (pg)
+  ---
+  duration_ms: 738.257984
+  type: 'suite'
+  ...
+1..1
+# tests 6
+# suites 1
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1200.072302
