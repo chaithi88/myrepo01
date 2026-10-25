@@ -40,3 +40,17 @@ Record decisions with `docs/source-package/templates/DECISION.md`. Product-estab
 | Owner | RG Architect; Chandra (accepted) |
 | Evidence | `docs/architecture/DECISIONS.md` ADR-010; TASK-P2-000; Chandra confirmation 2026-09-17 |
 | ID history | **D08 previously also labeled this stack decision** (section title collided with table row D08 Guardian/carpool custody). History preserved; **accepted stack decision ID is now D16**; **custody authority remains D08** (unresolved, M3). |
+
+## P2-100 — decisions awaiting Chandra (as of 2026-10-25 2:26 PM CT)
+
+| ID | Question | Blocks |
+|---|---|---|
+| C1 | Should Standard mode add a server-side per-person restriction check (today staff-reliant, dismissalService.ts:496)? | Standard restriction hardening |
+| AUD-R / Q-C | Write audit rows for refused reserve/commit/handoff (proposal §8)? | Refusal audit trail; QA skips Q-C steps |
+| OPEN-RETAIN-HELD | May pickup staff retain held students? | Related QA steps skipped |
+| RF-5 / OPEN-A + R-3 / OPEN-2 | What happens to delegations created by a since-restricted creator? | By-id delegation read/revoke behavior |
+| Edge parity 0012/0015/0016 | Apply parity migrations to the edge DB (unused by demo)? | Nothing in current target; deferred |
+| Bus/walker dismissal | Build bus/walker dismissal flows (RG-016 PRD-009.1, T41 not met)? | RG-016 closure |
+| Visit-exited / batch-close / absent routes | Add product routes so a valid session close is reachable end-to-end? | RG-016 achievability |
+
+**Deferred, not approved:** Q1–Q4, custody policy (D08), QR bypass, delegate-without-QR.

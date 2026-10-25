@@ -197,3 +197,10 @@ Plan: `evidence/status/WAVE_P2-020_PLAN.md`. Integrator: **RG Coordinator**.
 ## Definition of done (reminder)
 
 Runnable implementation, meaningful tests with observed results, no fabricated evidence, simulated vs verified labeled, no production-ready claim without gate evidence.
+
+## P2-100 refresh (2026-10-25 2:26 PM CT)
+
+- Unassigned: NF-4 concurrent guardian commit (medium), NF-5, NF-6, NF-7 (low) — see tasks.csv / TASK-P2-088s-findings-update.md.
+- Untriaged: p2-035 browser journey PGlite flake; one PGlite cloud-api flake (media-url-sec010-p2-027) on 2026-10-25.
+- RG-016 not met: PRD-009.1/T41 bus & walker dismissal (decision pending); no absent/visit-exit/batch-close routes.
+- Wider roadmap NOT started/complete: native apps, displays (beyond scoping test), website, integrations, analytics, deployment tooling; SEC-004 open; G1 simulated only.
