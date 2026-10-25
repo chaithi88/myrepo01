@@ -18,13 +18,14 @@ import { seedSyntheticFixture, SEED_SCHOOL_DATE } from '../src/db/seed.js';
 import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import { authHeaders } from './helpers/authHeaders.js';
+import { TEST_DRIVERS, openTestDb } from './helpers/testDrivers.js';
 
 let gSeq = 0x10;
 const newUserId = () => `33333333-3333-4333-8333-3333330860${(gSeq++).toString(16).padStart(2, '0')}`;
 const hash = (t: string) => createHash('sha256').update(t).digest('hex');
 const RESTRICTION = 'synthetic-p2086-restriction';
 
-for (const driver of ['sqljs', 'pglite'] as const) {
+for (const driver of TEST_DRIVERS) {
   describe(`P2-086 release-path security fixes (${driver})`, { concurrency: 1 }, () => {
     let db: DbClient;
     let app: FastifyInstance;
@@ -122,9 +123,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
     }
 
     before(async () => {
-      db = driver === 'sqljs'
-        ? await openCloudDb({ driver: 'sqljs', filePath: null, seed: seedSyntheticFixture })
-        : await openCloudDb({ driver: 'pglite', pgliteMemory: true, seed: seedSyntheticFixture });
+      db = await openTestDb(driver);
       app = await buildApp(db);
       await app.ready();
       stdSession = await newSession('STANDARD', '2026-11-02');

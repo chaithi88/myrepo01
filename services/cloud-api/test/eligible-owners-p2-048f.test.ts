@@ -17,6 +17,7 @@ import { seedSyntheticFixture } from '../src/db/seed.js';
 import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import { authHeaders } from './helpers/authHeaders.js';
+import { TEST_DRIVERS, openTestDb } from './helpers/testDrivers.js';
 
 const require = createRequire(import.meta.url);
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -70,7 +71,7 @@ const PINE_OP = '33333333-3333-4333-8333-33333348f20d'; // exception_operator at
 const LATER_DEACT = '33333333-3333-4333-8333-33333348f20e'; // pickup_staff, deactivated mid-test
 const NO_ROLES = '33333333-3333-4333-8333-33333348f20f'; // Oak membership with no roles at all
 
-for (const driver of ['sqljs', 'pglite'] as const) {
+for (const driver of TEST_DRIVERS) {
   describe(`P2-048f eligible owners (${driver})`, { concurrency: 1 }, () => {
     let db: DbClient;
     let app: FastifyInstance;
@@ -167,9 +168,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
 
     before(async () => {
       db =
-        driver === 'sqljs'
-          ? await openCloudDb({ driver: 'sqljs', filePath: null, seed: seedSyntheticFixture })
-          : await openCloudDb({ driver: 'pglite', pgliteMemory: true, seed: seedSyntheticFixture });
+        await openTestDb(driver);
       await insertUser(ADMIN, ['school_admin']);
       await insertUser(OPER, ['exception_operator']);
       await insertUser(RCC_T, ['rcc_operator']);
