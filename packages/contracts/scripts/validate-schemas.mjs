@@ -2188,5 +2188,43 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
   });
 }
 
+// P2-097k: 409 INVITATION_EXPIRED named on accept/approve/deny (as built at 3186fb1, P2-104).
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const dir = join(root, 'fixtures', 'responses');
+  const run = (name, fn) => { try { const r = fn(); console.log(`PASS P2-097k ${name}${r ? `: ${r}` : ''}`); passed += 1; } catch (err) { console.error(`FAIL P2-097k ${name}: ${err.message}`); failed += 1; } };
+  const flat = (x) => (x ?? '').replace(/\s+/g, ' ');
+  const ops = Object.fromEntries(Object.values(doc.paths).flatMap((p) => Object.values(p)).filter((o) => o?.operationId).map((o) => [o.operationId, o]));
+  const err = ajv.getSchema('rideguard-openapi#/components/schemas/ErrorBody');
+  const want = {
+    acceptInvitation: ['INVITATION_TOKEN_CONSUMED', 'INVITATION_EXPIRED', 'INVITATION_NOT_OPEN', 'IDEMPOTENCY_KEY_REUSE'],
+    approveInvitation: ['INVITATION_EXPIRED', 'INVITATION_NOT_OPEN', 'VERSION_CONFLICT', 'IDEMPOTENCY_KEY_REUSE'],
+    denyInvitation: ['INVITATION_EXPIRED', 'INVITATION_NOT_OPEN', 'VERSION_CONFLICT', 'IDEMPOTENCY_KEY_REUSE'],
+  };
+  run('accept/approve/deny 409 list the built codes in server order, with an ErrorBody INVITATION_EXPIRED example', () => {
+    for (const [op, codes] of Object.entries(want)) {
+      const r = ops[op].responses['409'];
+      const d = flat(r.description);
+      let at = -1;
+      for (const c of codes) { const i = d.indexOf('`' + c + '`'); if (i < 0) throw new Error(`${op} 409 missing ${c}`); if (i < at) throw new Error(`${op} 409 ${c} out of order`); at = i; }
+      if (!/isAtOrPast/.test(d) || !/expiresAt == now/.test(d)) throw new Error(`${op} 409 must state the at-or-past boundary`);
+      const mt = r.content?.['application/json'];
+      if (mt?.schema?.$ref !== '#/components/schemas/ErrorBody') throw new Error(`${op} 409 must use ErrorBody`);
+      const ex = mt.examples?.expired?.value;
+      if (ex?.code !== 'INVITATION_EXPIRED' || !err(ex)) throw new Error(`${op} 409 expired example must be a valid ErrorBody`);
+    }
+    return `${Object.keys(want).length} routes`;
+  });
+  run('INVITATION_EXPIRED fixtures validate as ErrorBody; a code-less body is rejected', () => {
+    for (const f of ['invitation-accept.expired.error.json', 'invitation-decide.expired.error.json']) {
+      const b = loadJson(join(dir, f));
+      if (b.code !== 'INVITATION_EXPIRED' || !err(b)) throw new Error(`${f} must be a valid INVITATION_EXPIRED ErrorBody`);
+      const { code, ...rest } = b; if (err(rest)) throw new Error('ErrorBody without code must be rejected');
+    }
+    return '2 fixtures';
+  });
+}
+
 console.log(`---\npassed=${passed} failed=${failed}`);
 process.exit(failed === 0 ? 0 : 1);

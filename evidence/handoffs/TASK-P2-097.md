@@ -433,3 +433,52 @@ Backend agreed to the PF-3 contract (as reported by Coordinator). Branch `task/P
 - **ImportJob:** `import-job.{validated,committed,committed-replay,rejected}.json`, plus the invalid `import-job.csv-text.invalid.json`.
 - **Session:** `session.school-date.json`, plus the invalid `session.school-date-datetime.invalid.json` (a pre-P2-104 Date string).
 - Validator block `P2-097j` (6 tests). `npm test`: **passed=204 failed=0** (198 on main).
+
+## Part 13: P2-097k, 409 `INVITATION_EXPIRED` named on accept/approve/deny (2026-10-25, CT)
+
+Branch `task/P2-097k-invitation-expired` from main `3186fb1`. Contract-only. Server read-only (`git show`, grep). Synthetic data only. Local commit, nothing pushed or sent.
+
+### Sources
+- `evidence/handoffs/TASK-P2-014.md:70`: expired → `INVITATION_EXPIRED` (P2-014 tightened in QA P2-091 `aa9725b`).
+- `evidence/handoffs/TASK-P2-104.md:24`: the boundary `expires_at == now` is 409 `INVITATION_EXPIRED` on every driver after P2-104, with no writes.
+
+### 409s as built at `3186fb1` (`services/cloud-api/src/services/guardianService.ts`)
+`services/cloud-api/src` is byte-identical between `b474535` and `3186fb1`. Only `test/guardian-isolation-p2-014.test.ts` changed.
+
+- **acceptInvitation** (:486). These checks run after `expireOpenInvitations` (:338-349), 400 `INVITE_TOKEN_INVALID` (:84-87), 404 `INVITATION_NOT_FOUND` (:513) and the 403s `CROSS_TENANT_DENIED`, `CROSS_SCHOOL_DENIED` and `INVITATION_NOT_YOURS` (:516-522):
+  1. `INVITATION_TOKEN_CONSUMED` (:524-526): `accepted_at` is set. This is checked before expiry.
+  2. `INVITATION_EXPIRED` (:528-530): `isAtOrPast(expires_at)`, `util/dbTime.ts:28-31` (`ms <= now`; an unparseable value counts as expired).
+  3. `INVITATION_NOT_OPEN` (:531-535).
+- **decideInvitation** (:568, used by both approve and deny). These checks run after the lazy sweep, 404 `INVITATION_NOT_FOUND` (:597), 403 `CROSS_TENANT_DENIED` (:600) and 403 `SELF_APPROVE_FORBIDDEN` (:603-609):
+  1. `INVITATION_EXPIRED` (:612-614).
+  2. `INVITATION_NOT_OPEN` (:615-619).
+  3. `VERSION_CONFLICT` (:620-626). The code comment at :610 says semantic expiry and not-open errors are reported before the version check, because the sweep bumps the version.
+- **All three routes:** `IDEMPOTENCY_KEY_REUSE` (`idempotency.ts:34-40`).
+- No other 409 is reachable on these routes. The guarded UPDATEs do not check the affected row count, so they produce no 409.
+- **Note:** the lazy sweep runs before the checks and is not rolled back on a 409. It marks overdue open invitations `expired` and bumps their version. "No writes" in TASK-P2-104 refers to accept/decide writes.
+
+### Contract changes (`openapi.yaml`)
+- **acceptInvitation 409:** the bare description is replaced by the ordered code list with file:line, the at-or-past boundary, ErrorBody content and the example `expired`.
+- **approveInvitation / denyInvitation 409:** the `$ref: Conflict` is replaced inline with the same structure, so the example has somewhere to live. It still uses ErrorBody.
+- **Fixtures:** `invitation-accept.expired.error.json` and `invitation-decide.expired.error.json`.
+- **Validator block `P2-097k`** (2 tests):
+  - the codes are present and in server order on all 3 routes;
+  - the boundary wording is present;
+  - the ErrorBody examples and fixtures are valid;
+  - a body with no code is rejected.
+- `npm test`: **passed=206 failed=0** (204 at `3186fb1`).
+
+### P2-105 (acceptToken stripped from idempotency storage): NOT on `3186fb1`
+- `4fa255d` "P2-105 (NF-13) …" (2026-10-25 4:24 PM CT) exists only on `task/P2-105-invitation-token-idempotency`, and `git merge-base --is-ancestor 4fa255d 3186fb1` is false.
+- At `3186fb1`, `register.ts:947-955` still passes the full 201 body (including `acceptToken`) to `completeIdempotent`. A same-key replay therefore still returns the original plaintext token, as described in Part 12.
+- **Per the brief, nothing about the replay was changed.** The `acceptToken` and createInvitation replay wording and the `invitation.created.json` fixture are untouched.
+- **Part 12 finding status: still OPEN** for Security and Backend. A fix exists on a branch but has not been merged.
+- **Read-only preview of the unmerged branch, not contracted yet:**
+  - The route stores `guardians.invitationIdempotencyBody(body)`, the DTO without `acceptToken`.
+  - The first 201 is unchanged.
+  - A same-key replay returns the stored 201 for the same invitation with no token, not a fresh token.
+  - `IDEMPOTENCY_KEY_REUSE` and the request hash are unchanged.
+- **Follow-up when it merges:**
+  - Re-word the `acceptToken` and createInvitation replay text to "first 201 only; a replay omits it".
+  - Add a replay fixture without the token.
+  - Re-cite the guardianService lines: P2-105 adds 10 lines at about :260, which moves the :338+ citations above by 10.
