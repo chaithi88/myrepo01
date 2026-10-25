@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { readMembershipSchoolTimezone } from '../services/meTimezone.js';
 import type { DbClient } from '../db/client.js';
 import {
   assertNoBayFields,
@@ -122,6 +123,8 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
   app.get('/v1/me', async (req) => {
     const actor = await resolveActor(db, req);
     const classroomAssignments = await listClassroomAssignments(db, actor);
+    // P2-094b: school-local display zone for this membership (contract P2-097 Part 5).
+    const timezone = await readMembershipSchoolTimezone(db, actor.schoolId, actor.tenantId);
     return {
       actorId: actor.actorId,
       displayName: actor.displayName,
@@ -131,6 +134,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
         tenantId: actor.tenantId,
         classroomAssignments,
         version: actor.membershipVersion,
+        timezone,
       }],
     };
   });
