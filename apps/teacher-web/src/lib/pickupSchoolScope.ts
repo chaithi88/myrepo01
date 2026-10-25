@@ -10,6 +10,7 @@
  */
 import { SYNTHETIC_IDS } from './actors';
 import type { VisitDto } from './types';
+import { CROSS_SCHOOL_DENIED_NOT_MEMBER_COPY } from './enhanced-verification';
 
 export interface EnhancedDemoDefaults {
   sessionId: string;
@@ -72,5 +73,5 @@ export function studentIdsForVisit(
  * token (see lib/qrTokenField.ts); a dev-only explicit button lives in lib/demoHelpers.ts.
  */
 
-export const CROSS_SCHOOL_DENIED_COPY =
-  'Cross-school denied — this visit or pass belongs to another school. Nothing was recorded.';
+/** P2-093c: N1 wording — CROSS_SCHOOL_DENIED is the X-School-Id membership check, not "another school's record" (that is a 404). */
+export const CROSS_SCHOOL_DENIED_COPY = CROSS_SCHOOL_DENIED_NOT_MEMBER_COPY;

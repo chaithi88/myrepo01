@@ -45,7 +45,9 @@ describe('P2-085t pickup school scope — Pine actor', () => {
   });
   it('CROSS_SCHOOL_DENIED copy is honest (no success wording)', () => {
     const s = formatEnhancedDenial('CROSS_SCHOOL_DENIED', 'x');
-    assert.match(s, /Cross-school denied/);
+    // P2-093c: N1 wording (was "Cross-school denied — this visit or pass belongs to another school").
+    assert.match(s, /not a member of the selected school \(X-School-Id\)/);
+    assert.doesNotMatch(s, /another school/);
     assert.match(s, /Nothing was recorded/);
     assert.doesNotMatch(s, /success|verified|released/i);
     const w = formatEnhancedDenial('WRONG_SCOPE', 'Visit not found in school scope');

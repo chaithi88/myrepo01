@@ -760,6 +760,6 @@ describe('teacher-web live pickup school scope (P2-085t, Pine actor vs Oak data)
     assert.equal(r.ok, false);
     assert.equal(r.status, 403);
     assert.equal(r.code, 'CROSS_SCHOOL_DENIED');
-    assert.match(formatEnhancedDenial(r.code!, ''), /Cross-school denied.*Nothing was recorded/);
+    assert.match(formatEnhancedDenial(r.code!, ''), /not a member of the selected school \(X-School-Id\).*Nothing was recorded/);
   });
 });
