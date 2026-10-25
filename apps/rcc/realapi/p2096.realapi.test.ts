@@ -340,7 +340,7 @@ describe('P2-096 area 2: session close and reopen (school_admin only)', () => {
     if (!rccPlan.send) expect(rccPlan.code).toBe('ROLE_DENIED');
   });
 
-  it('PRD-009.2 on 1fe6030: 409 DISPOSITION_INCOMPLETE carries no details, so the RCC shows the generic message (UI-ready for DispositionIncompleteError)', async () => {
+  it('PRD-009.2: 409 DISPOSITION_INCOMPLETE — generic message when details are absent (1fe6030); the list when Backend P2-094 sends them', async () => {
     const admin = as(IDS.userOakAdmin);
     const sessionId = await newStandardSession();
     await insertDismissal(sessionId, IDS.studentAlice, null, 'expected');
@@ -349,9 +349,14 @@ describe('P2-096 area 2: session close and reopen (school_admin only)', () => {
     if (!plan.send) throw new Error(plan.message);
     const err = await apiError(admin.closeSession(sessionId, plan.body));
     expect([err.status, err.code]).toEqual([409, 'DISPOSITION_INCOMPLETE']);
-    expect(err.details).toBeUndefined(); // Backend P2-094 not built on 1fe6030.
-    expect(remainingStudentsFromError(err.code, err.details)).toBeNull();
     expect(explainSessionError(err.code)).toBe('DISPOSITION_INCOMPLETE: A student has no terminal disposition yet.');
+    if (err.details === undefined) {
+      // Backend P2-094 not built (main 1fe6030): generic message only, no list.
+      expect(remainingStudentsFromError(err.code, err.details)).toBeNull();
+    } else {
+      // Backend P2-094 present: the full contract check lives in p2096pending.realapi.test.ts (B).
+      expect(remainingStudentsFromError(err.code, err.details)?.remainingStudents.map((r) => r.studentId)).toEqual([IDS.studentAlice]);
+    }
   });
 });
 
