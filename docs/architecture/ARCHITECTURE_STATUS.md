@@ -27,6 +27,14 @@ This list separates **accepted for this workspace** from **still proposed**. It 
 | L03 | NestJS / Next.js exact majors | Proposed. Lockfile pins what is installed. NestJS is **not** the cloud-api framework (see ADR-011). |
 | L04 | Realtime transport (WS vs SSE) | Proposed. M1 RCC choice still open (ADR-005). |
 
+## Future ADR items
+
+Not decisions. Recorded so a later ADR can pick them up; nothing here is accepted or proposed policy.
+
+| Item | Status | Notes |
+|------|--------|-------|
+| Migration ledger / forward-only migrations | **Future item (not a decision)** — recorded TASK-P2-097d, Oct 25 2026 | Today migrate.mjs re-runs every file and requires idempotency; there's no ledger or checksum runner. Coordinator decided Oct 25 to keep the in-place 0018 idempotency edit, because 0018 was never applied to a persistent DB (demo at 0017). If a migration ledger is introduced, migrations become forward-only from then on (no in-place edits of applied files). Runners: `infra/pglite/migrate.mjs`, `infra/tcp-postgres/migrate.mjs`. Owner for any ADR: Coordinator / DevOps. |
+
 ## Explicitly not accepted
 
 - Rewriting `services/cloud-api` from Fastify to NestJS.
@@ -51,6 +59,6 @@ APPROVED D1–D9 (TASK-P2-087, Chandra Oct 16 2026 9:37 AM CT): Enhanced guardia
 
 Contracts (TASK-P2-088c, P2-087 D1–D9 approved as reported by Coordinator): `POST /visits/{visitId}/students/{studentId}/reserve-release` and `POST /release-reservations/{reservationId}/commit-consumption` (pickup_staff; party from visit_party; partyType only), D4/NF-1 on delegation routes, D3/NF-2 at handoff. Backend P2-088 not merged. Refusal-audit wording (§8 vs nothing-written) with Chandra. Contract, not an ADR.
 
-Delegate-pass timezone (TASK-P2-097 Part 1, authorized by Chandra Oct 25 2026 2:15 PM CT as reported by Coordinator; for Backend P2-094 / Parent P2-095): `DelegatePassSnapshot.timezone` (optional, nullable IANA string) on all four `/claims/{claimToken}…` responses, sourced from the existing `school.timezone` column (no migration). Display only; the server remains the authority on presentation expiry. Fallback (amended per Coordinator decision): explicit "time zone unavailable" state, no device-time substitution. `schoolDate`/`windowStart`/`windowEnd` are null only on the invalid-token snapshot (outcome `invalid`), never "". Contract, not an ADR.
+Delegate-pass timezone (TASK-P2-097 Part 1, authorized by Chandra Oct 25 2026 2:15 PM CT as reported by Coordinator; for Backend P2-094 / Parent P2-095): `DelegatePassSnapshot.timezone` (optional, nullable IANA string) on all four `/claims/{claimToken}…` responses, sourced from the existing `school.timezone` column (no migration). Display only; the server remains the authority on presentation expiry. Fallback (amended per Coordinator decision): explicit "time zone unavailable" state, no device-time substitution. `schoolDate`/`windowStart`/`windowEnd` are null only when outcome is `invalid` or `denied` (no trustworthy grant; widened in P2-097d `1cb1ea7`), never "". Contract, not an ADR.
 
 Session-close remaining students (TASK-P2-097 Part 4, RG-016 PRD-009.2): 409 `DISPOSITION_INCOMPLETE` uses `DispositionIncompleteError` (ErrorBody plus `details.remainingCount` / `remainingStudents`, a complete, ordered, names-only list with non-terminal states only). Other 409 codes keep the plain ErrorBody. Backend P2-094 pending. Contract, not an ADR. RG-016 / SEC-004 open.

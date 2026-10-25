@@ -233,3 +233,28 @@ Branch `task/P2-097c-me-timezone` (separate worktree `/workspace/rideguard-wt-ar
 ### Backend source (read-only pointer, not edited)
 - cloud-api `GET /v1/me` handler: `services/cloud-api/src/routes/register.ts:122-136`. It builds the single membership from `resolveActor` (`services/cloud-api/src/auth/actor.ts:62`, which selects from `membership` only). Backend should select `school.timezone` for `actor.schoolId` (e.g. join `school` in the actor query or a separate lookup) and emit it as `memberships[0].timezone`.
 - Consumers: RCC (P2-096) and Parent `cloudClient.ts:148`, so neither hard-codes Chicago.
+
+## Part 6: Backend clarifications (P2-097d, Architect, Oct 25 2026 ~3:10 PM CT)
+Branch `task/P2-097d-backend-clarifications` (worktree `/workspace/rideguard-wt-architect-p5`), base main `909bdee`. Local only, not pushed.
+
+### (1) DelegatePassSnapshot: null dates also for `denied`
+- `schoolDate`, `windowStart` and `windowEnd` may now be `null` when outcome is `invalid` **or `denied`** (no trustworthy grant); never `""`. The `allOf` guard is now `if outcome not in enum [invalid, denied] then the three are strings`.
+- Why: cloud-api returns `denied` when a claim's grant is missing or belongs to another school (`services/cloud-api/src/services/claimPresentationService.ts:266-286`, built from `emptyInvalidSnapshot`). Returning the other school's values would leak data.
+- Updated the descriptions of the three fields, the block, and `timezone` (`null` for `invalid` or `denied`, and the other school's timezone is never returned).
+- Fixtures: `delegate-pass-snapshot.denied.null-dates.response.json` (valid) and `delegate-pass-snapshot.denied.empty-string-dates.invalid.json` (rejected). The existing `delegate-pass-snapshot.eligible.null-dates.invalid.json` is still rejected.
+- The existing amendment test now checks that the 7 grant-backed outcomes reject null (`denied` is no longer one of them).
+
+### (2) DispositionIncompleteError ordering pinned
+- Sort by `displayName` lowercased with JS `String.prototype.toLowerCase` (no locale), compared by UTF-16 code units (plain `<` and `>`, with no `localeCompare`, Intl or collation). Ties go by `studentId` ascending using the same plain comparison. Example: `zoe` sorts before `Ébert`.
+- `validate-schemas.mjs` P2-097p4 `rules()` used `localeCompare`. It now uses the plain code-unit comparison.
+- Fixtures: `close-session.disposition-incomplete.code-unit-order.error.json` (valid order) and `…locale-order.invalid.json`. Both are schema-valid, and the second fails the pinned order (the locale order puts `Ébert` before `zoe`).
+- Backend: if you sort in JS, use `a < b` on `toLowerCase()` keys, not `localeCompare`. SQL `ORDER BY` is collation-dependent, so sort in code or use an explicit binary/`C` collation.
+
+### Rulings
+- **(Q4)** Only the 5 non-terminal states (`expected`, `staging_requested`, `staging_acknowledged`, `ready_for_pickup`, `release_authorized`) can appear in `remainingStudents`. Backend must not filter or map states. A state that is neither terminal nor one of the 5 is an internal error: fail with **500** and **don't close** the session.
+  - **Correction to the premise (Architect check, read-only):** at `909bdee` there is **no** DB CHECK on `student_dismissal.state`. In `database/schema.sql:376-393` and the SQLite schema it is plain `TEXT NOT NULL`, and no migration adds a CHECK. The 5-state guarantee therefore rests on the application state machine, not the database, which makes the 500 guard required rather than defensive. Adding a CHECK would need a new migration; that's for Coordinator and DevOps/Backend to decide, and it's out of Architect scope.
+- **(Q3)** Decided by Coordinator (Oct 25 2026, as reported by Coordinator): **keep the in-place idempotency edit** to merged migration `0018_p2_088_release_reservation_party.sql`, because 0018 was never applied to a persistent DB (demo at 0017). Today `migrate.mjs` re-runs every file and requires idempotency; there's no ledger or checksum runner. If a migration ledger is introduced, migrations become forward-only from then on (no in-place edits of applied files). Recorded as a future ADR item in `docs/architecture/ARCHITECTURE_STATUS.md` ("Future ADR items"); not a decision. (Supersedes the earlier Architect recommendation of a new 0019.)
+- **(Q5)** `GuardianDelegation.parentStatus` maps `active` to `completed` (`openapi.yaml` ~4592). That's a parent-facing wording and policy question: **OPEN for Chandra via Coordinator**, and the contract is unchanged. Adding a new enum value (e.g. `active`) would break clients that switch exhaustively on `parentStatus`, so any change needs a coordinated, versioned client update.
+
+### Tests
+- New validator block `P2-097d` (3 tests). `npm test`: **passed=188 failed=0** (185 on main before).
