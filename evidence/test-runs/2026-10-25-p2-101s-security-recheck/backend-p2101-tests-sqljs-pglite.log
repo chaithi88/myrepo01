@@ -1,0 +1,480 @@
+# reviewed=050d7192bd964cebdbfabaf831e46e14d5fb4017 drivers=sqljs,pglite
+TAP version 13
+# Subtest: P2-015 Enhanced seed post-consume / pre-physical readiness
+    # Subtest: seed has Jordan ready_for_pickup on Enhanced visit with authz + verification
+    ok 1 - seed has Jordan ready_for_pickup on Enhanced visit with authz + verification
+      ---
+      duration_ms: 21.308369
+      ...
+    # Subtest: reserve→commit then handoff → confirm-physical reaches handed_over
+    ok 2 - reserve→commit then handoff → confirm-physical reaches handed_over
+      ---
+      duration_ms: 34.363388
+      ...
+    1..2
+ok 1 - P2-015 Enhanced seed post-consume / pre-physical readiness
+  ---
+  duration_ms: 199.047502
+  type: 'suite'
+  ...
+# Subtest: P2-088 guardian reserve/commit (sqljs)
+    # Subtest: D1/D2: guardian arrival → party-neutral reserve → commit → verified handoff 200 → confirm 200; no delegation touched
+    ok 1 - D1/D2: guardian arrival → party-neutral reserve → commit → verified handoff 200 → confirm 200; no delegation touched
+      ---
+      duration_ms: 45.503746
+      ...
+    # Subtest: D2: delegate party on the party-neutral route (QR validated) → reserve partyType delegate → commit consumes THAT delegation → handoff 200
+    ok 2 - D2: delegate party on the party-neutral route (QR validated) → reserve partyType delegate → commit consumes THAT delegation → handoff 200
+      ---
+      duration_ms: 14.502987
+      ...
+    # Subtest: D2: Idempotency-Key replay on reserve and commit returns the same ids, one row each
+    ok 3 - D2: Idempotency-Key replay on reserve and commit returns the same ids, one row each
+      ---
+      duration_ms: 11.884367
+      ...
+    # Subtest: Q-B: guardian reservation always stores authorization_revision 0, ignoring the request value
+    ok 4 - Q-B: guardian reservation always stores authorization_revision 0, ignoring the request value
+      ---
+      duration_ms: 7.6841
+      ...
+    # Subtest: Q-E: VISIT_MISMATCH precedes DELEGATION_DATE_MISMATCH; date check only for a recorded delegate party
+    ok 5 - Q-E: VISIT_MISMATCH precedes DELEGATION_DATE_MISMATCH; date check only for a recorded delegate party
+      ---
+      duration_ms: 12.923596
+      ...
+    # Subtest: D2: no recorded party → reserve 409 VISIT_MISMATCH, nothing written
+    ok 6 - D2: no recorded party → reserve 409 VISIT_MISMATCH, nothing written
+      ---
+      duration_ms: 2.9123
+      ...
+    # Subtest: D2: visit not carrying the student → 409 VISIT_MISMATCH; visit in another session → 409 VISIT_SESSION_MISMATCH; unknown/non-UUID visit → 404 NOT_FOUND
+    ok 7 - D2: visit not carrying the student → 409 VISIT_MISMATCH; visit in another session → 409 VISIT_SESSION_MISMATCH; unknown/non-UUID visit → 404 NOT_FOUND
+      ---
+      duration_ms: 12.63628
+      ...
+    # Subtest: D2: Standard session → 409 MODE_NOT_ENHANCED; stale edge epoch → 409 STALE_EPOCH; unknown field / bad sessionId → 422 VALIDATION
+    ok 8 - D2: Standard session → 409 MODE_NOT_ENHANCED; stale edge epoch → 409 STALE_EPOCH; unknown field / bad sessionId → 422 VALIDATION
+      ---
+      duration_ms: 8.862108
+      ...
+    # Subtest: D2: roles — guardian / teacher cannot reserve or commit (403), nothing written
+    ok 9 - D2: roles — guardian / teacher cannot reserve or commit (403), nothing written
+      ---
+      duration_ms: 5.638246
+      ...
+    # Subtest: D2: commit unknown / non-UUID reservation → 404 RESERVATION_UNKNOWN; body field → 422
+    ok 10 - D2: commit unknown / non-UUID reservation → 404 RESERVATION_UNKNOWN; body field → 422
+      ---
+      duration_ms: 9.210223
+      ...
+    # Subtest: D2/races: second commit (other key) → 409 ALREADY_CONSUMED; a second reservation for the same visit+student → commit 409 ALREADY_CONSUMED; reserve after commit → 409 ALREADY_CONSUMED
+    ok 11 - D2/races: second commit (other key) → 409 ALREADY_CONSUMED; a second reservation for the same visit+student → commit 409 ALREADY_CONSUMED; reserve after commit → 409 ALREADY_CONSUMED
+      ---
+      duration_ms: 19.164202
+      ...
+    # Subtest: D2: expired reservation → 409 RESERVATION_EXPIRED, nothing written
+    ok 12 - D2: expired reservation → 409 RESERVATION_EXPIRED, nothing written
+      ---
+      duration_ms: 6.832488
+      ...
+    # Subtest: D2: guardian restricted between reserve and commit → 409 VISIT_MISMATCH, nothing written
+    ok 13 - D2: guardian restricted between reserve and commit → 409 VISIT_MISMATCH, nothing written
+      ---
+      duration_ms: 7.449248
+      ...
+    # Subtest: D2 + P2-101 NF-9b: QR after a guardian reserve → 409 VISIT_PARTY_CONFLICT, nothing written; (legacy overwritten row) → commit 409 VISIT_MISMATCH; delegation not consumed
+    ok 14 - D2 + P2-101 NF-9b: QR after a guardian reserve → 409 VISIT_PARTY_CONFLICT, nothing written; (legacy overwritten row) → commit 409 VISIT_MISMATCH; delegation not consumed
+      ---
+      duration_ms: 9.586185
+      ...
+    # Subtest: D2: commit for sibling / other visit never satisfies this handoff (403 AUTHORIZATION_INVALID)
+    ok 15 - D2: commit for sibling / other visit never satisfies this handoff (403 AUTHORIZATION_INVALID)
+      ---
+      duration_ms: 8.993577
+      ...
+    # Subtest: D3/D9: guardian restricted AFTER commit → handoff 403 AUTHORIZATION_INVALID, nothing written; committed reservation kept (no auto-void)
+    ok 16 - D3/D9: guardian restricted AFTER commit → handoff 403 AUTHORIZATION_INVALID, nothing written; committed reservation kept (no auto-void)
+      ---
+      duration_ms: 9.371256
+      ...
+    # Subtest: D3/D9: delegate creator restricted AFTER commit (delegation route) → handoff 403 AUTHORIZATION_INVALID; delegation stays consumed
+    ok 17 - D3/D9: delegate creator restricted AFTER commit (delegation route) → handoff 403 AUTHORIZATION_INVALID; delegation stays consumed
+      ---
+      duration_ms: 12.412339
+      ...
+    # Subtest: D4/D5: guardian arrival + reserve on an unrelated active delegation (delegation route) → 409 VISIT_MISMATCH, nothing written; grant not consumable
+    ok 18 - D4/D5: guardian arrival + reserve on an unrelated active delegation (delegation route) → 409 VISIT_MISMATCH, nothing written; grant not consumable
+      ---
+      duration_ms: 6.646955
+      ...
+    # Subtest: D4 + P2-101 NF-9b: delegation reserved, then another delegation QR → 409 VISIT_PARTY_CONFLICT, nothing written; (legacy re-pointed row) → old delegation commit 409 VISIT_MISMATCH; not consumed
+    ok 19 - D4 + P2-101 NF-9b: delegation reserved, then another delegation QR → 409 VISIT_PARTY_CONFLICT, nothing written; (legacy re-pointed row) → old delegation commit 409 VISIT_MISMATCH; not consumed
+      ---
+      duration_ms: 12.138362
+      ...
+    # Subtest: D4 control: delegate QR → delegation-route reserve/commit 200 (reservation binds visit_party_id)
+    ok 20 - D4 control: delegate QR → delegation-route reserve/commit 200 (reservation binds visit_party_id)
+      ---
+      duration_ms: 11.01811
+      ...
+    # Subtest: D4: guardian reservation cannot be committed through a delegation route → 409 DELEGATION_MISMATCH, nothing written
+    ok 21 - D4: guardian reservation cannot be committed through a delegation route → 409 DELEGATION_MISMATCH, nothing written
+      ---
+      duration_ms: 6.376833
+      ...
+    # Subtest: D6: guardian reservation row is (delegation_id NULL, guardian_user_id, visit_party_id); XOR CHECK rejects both/neither; per-visit commit index exists
+    ok 22 - D6: guardian reservation row is (delegation_id NULL, guardian_user_id, visit_party_id); XOR CHECK rejects both/neither; per-visit commit index exists
+      ---
+      duration_ms: 5.950536
+      ...
+    # Subtest: D7/D8: responses carry partyType only (no guardianUserId); audit release.reserve + release.commit written; no outbox event
+    ok 23 - D7/D8: responses carry partyType only (no guardianUserId); audit release.reserve + release.commit written; no outbox event
+      ---
+      duration_ms: 7.260261
+      ...
+    # Subtest: P2-088a: cancel change request with a non-UUID id → 404 NOT_FOUND (guardian and school_admin), never 500
+    ok 24 - P2-088a: cancel change request with a non-UUID id → 404 NOT_FOUND (guardian and school_admin), never 500
+      ---
+      duration_ms: 3.609648
+      ...
+    1..24
+ok 2 - P2-088 guardian reserve/commit (sqljs)
+  ---
+  duration_ms: 417.078101
+  type: 'suite'
+  ...
+# Subtest: P2-088 guardian reserve/commit (pglite)
+    # Subtest: D1/D2: guardian arrival → party-neutral reserve → commit → verified handoff 200 → confirm 200; no delegation touched
+    ok 1 - D1/D2: guardian arrival → party-neutral reserve → commit → verified handoff 200 → confirm 200; no delegation touched
+      ---
+      duration_ms: 82.193649
+      ...
+    # Subtest: D2: delegate party on the party-neutral route (QR validated) → reserve partyType delegate → commit consumes THAT delegation → handoff 200
+    ok 2 - D2: delegate party on the party-neutral route (QR validated) → reserve partyType delegate → commit consumes THAT delegation → handoff 200
+      ---
+      duration_ms: 66.183241
+      ...
+    # Subtest: D2: Idempotency-Key replay on reserve and commit returns the same ids, one row each
+    ok 3 - D2: Idempotency-Key replay on reserve and commit returns the same ids, one row each
+      ---
+      duration_ms: 47.408499
+      ...
+    # Subtest: Q-B: guardian reservation always stores authorization_revision 0, ignoring the request value
+    ok 4 - Q-B: guardian reservation always stores authorization_revision 0, ignoring the request value
+      ---
+      duration_ms: 37.529129
+      ...
+    # Subtest: Q-E: VISIT_MISMATCH precedes DELEGATION_DATE_MISMATCH; date check only for a recorded delegate party
+    ok 5 - Q-E: VISIT_MISMATCH precedes DELEGATION_DATE_MISMATCH; date check only for a recorded delegate party
+      ---
+      duration_ms: 67.055149
+      ...
+    # Subtest: D2: no recorded party → reserve 409 VISIT_MISMATCH, nothing written
+    ok 6 - D2: no recorded party → reserve 409 VISIT_MISMATCH, nothing written
+      ---
+      duration_ms: 14.791169
+      ...
+    # Subtest: D2: visit not carrying the student → 409 VISIT_MISMATCH; visit in another session → 409 VISIT_SESSION_MISMATCH; unknown/non-UUID visit → 404 NOT_FOUND
+    ok 7 - D2: visit not carrying the student → 409 VISIT_MISMATCH; visit in another session → 409 VISIT_SESSION_MISMATCH; unknown/non-UUID visit → 404 NOT_FOUND
+      ---
+      duration_ms: 53.909612
+      ...
+    # Subtest: D2: Standard session → 409 MODE_NOT_ENHANCED; stale edge epoch → 409 STALE_EPOCH; unknown field / bad sessionId → 422 VALIDATION
+    ok 8 - D2: Standard session → 409 MODE_NOT_ENHANCED; stale edge epoch → 409 STALE_EPOCH; unknown field / bad sessionId → 422 VALIDATION
+      ---
+      duration_ms: 47.358936
+      ...
+    # Subtest: D2: roles — guardian / teacher cannot reserve or commit (403), nothing written
+    ok 9 - D2: roles — guardian / teacher cannot reserve or commit (403), nothing written
+      ---
+      duration_ms: 22.735037
+      ...
+    # Subtest: D2: commit unknown / non-UUID reservation → 404 RESERVATION_UNKNOWN; body field → 422
+    ok 10 - D2: commit unknown / non-UUID reservation → 404 RESERVATION_UNKNOWN; body field → 422
+      ---
+      duration_ms: 55.955175
+      ...
+    # Subtest: D2/races: second commit (other key) → 409 ALREADY_CONSUMED; a second reservation for the same visit+student → commit 409 ALREADY_CONSUMED; reserve after commit → 409 ALREADY_CONSUMED
+    ok 11 - D2/races: second commit (other key) → 409 ALREADY_CONSUMED; a second reservation for the same visit+student → commit 409 ALREADY_CONSUMED; reserve after commit → 409 ALREADY_CONSUMED
+      ---
+      duration_ms: 81.81194
+      ...
+    # Subtest: D2: expired reservation → 409 RESERVATION_EXPIRED, nothing written
+    ok 12 - D2: expired reservation → 409 RESERVATION_EXPIRED, nothing written
+      ---
+      duration_ms: 48.972618
+      ...
+    # Subtest: D2: guardian restricted between reserve and commit → 409 VISIT_MISMATCH, nothing written
+    ok 13 - D2: guardian restricted between reserve and commit → 409 VISIT_MISMATCH, nothing written
+      ---
+      duration_ms: 43.003526
+      ...
+    # Subtest: D2 + P2-101 NF-9b: QR after a guardian reserve → 409 VISIT_PARTY_CONFLICT, nothing written; (legacy overwritten row) → commit 409 VISIT_MISMATCH; delegation not consumed
+    ok 14 - D2 + P2-101 NF-9b: QR after a guardian reserve → 409 VISIT_PARTY_CONFLICT, nothing written; (legacy overwritten row) → commit 409 VISIT_MISMATCH; delegation not consumed
+      ---
+      duration_ms: 61.051059
+      ...
+    # Subtest: D2: commit for sibling / other visit never satisfies this handoff (403 AUTHORIZATION_INVALID)
+    ok 15 - D2: commit for sibling / other visit never satisfies this handoff (403 AUTHORIZATION_INVALID)
+      ---
+      duration_ms: 58.319801
+      ...
+    # Subtest: D3/D9: guardian restricted AFTER commit → handoff 403 AUTHORIZATION_INVALID, nothing written; committed reservation kept (no auto-void)
+    ok 16 - D3/D9: guardian restricted AFTER commit → handoff 403 AUTHORIZATION_INVALID, nothing written; committed reservation kept (no auto-void)
+      ---
+      duration_ms: 70.463969
+      ...
+    # Subtest: D3/D9: delegate creator restricted AFTER commit (delegation route) → handoff 403 AUTHORIZATION_INVALID; delegation stays consumed
+    ok 17 - D3/D9: delegate creator restricted AFTER commit (delegation route) → handoff 403 AUTHORIZATION_INVALID; delegation stays consumed
+      ---
+      duration_ms: 64.444945
+      ...
+    # Subtest: D4/D5: guardian arrival + reserve on an unrelated active delegation (delegation route) → 409 VISIT_MISMATCH, nothing written; grant not consumable
+    ok 18 - D4/D5: guardian arrival + reserve on an unrelated active delegation (delegation route) → 409 VISIT_MISMATCH, nothing written; grant not consumable
+      ---
+      duration_ms: 30.314822
+      ...
+    # Subtest: D4 + P2-101 NF-9b: delegation reserved, then another delegation QR → 409 VISIT_PARTY_CONFLICT, nothing written; (legacy re-pointed row) → old delegation commit 409 VISIT_MISMATCH; not consumed
+    ok 19 - D4 + P2-101 NF-9b: delegation reserved, then another delegation QR → 409 VISIT_PARTY_CONFLICT, nothing written; (legacy re-pointed row) → old delegation commit 409 VISIT_MISMATCH; not consumed
+      ---
+      duration_ms: 58.593497
+      ...
+    # Subtest: D4 control: delegate QR → delegation-route reserve/commit 200 (reservation binds visit_party_id)
+    ok 20 - D4 control: delegate QR → delegation-route reserve/commit 200 (reservation binds visit_party_id)
+      ---
+      duration_ms: 36.932827
+      ...
+    # Subtest: D4: guardian reservation cannot be committed through a delegation route → 409 DELEGATION_MISMATCH, nothing written
+    ok 21 - D4: guardian reservation cannot be committed through a delegation route → 409 DELEGATION_MISMATCH, nothing written
+      ---
+      duration_ms: 36.862464
+      ...
+    # Subtest: D6: guardian reservation row is (delegation_id NULL, guardian_user_id, visit_party_id); XOR CHECK rejects both/neither; per-visit commit index exists
+    ok 22 - D6: guardian reservation row is (delegation_id NULL, guardian_user_id, visit_party_id); XOR CHECK rejects both/neither; per-visit commit index exists
+      ---
+      duration_ms: 33.311534
+      ...
+    # Subtest: D7/D8: responses carry partyType only (no guardianUserId); audit release.reserve + release.commit written; no outbox event
+    ok 23 - D7/D8: responses carry partyType only (no guardianUserId); audit release.reserve + release.commit written; no outbox event
+      ---
+      duration_ms: 41.702317
+      ...
+    # Subtest: P2-088a: cancel change request with a non-UUID id → 404 NOT_FOUND (guardian and school_admin), never 500
+    ok 24 - P2-088a: cancel change request with a non-UUID id → 404 NOT_FOUND (guardian and school_admin), never 500
+      ---
+      duration_ms: 8.451274
+      ...
+    1..24
+ok 3 - P2-088 guardian reserve/commit (pglite)
+  ---
+  duration_ms: 3541.12417
+  type: 'suite'
+  ...
+# Subtest: P2-101 NF-9/10/11 (sqljs)
+    # Subtest: NF-9c: first QR recording stamps actor_role=enhanced_verifier, source=qr_validate and writes one visit_party audit row
+    ok 1 - NF-9c: first QR recording stamps actor_role=enhanced_verifier, source=qr_validate and writes one visit_party audit row
+      ---
+      duration_ms: 24.352886
+      ...
+    # Subtest: NF-9c: re-validating the SAME delegation on the visit is idempotent (200, row and attribution unchanged, no new audit row)
+    ok 2 - NF-9c: re-validating the SAME delegation on the visit is idempotent (200, row and attribution unchanged, no new audit row)
+      ---
+      duration_ms: 9.119674
+      ...
+    # Subtest: NF-9d/Q3 unchanged + c: guardian arrived with NO reservation → QR still replaces the row (200), now with QR attribution and a replace audit row (before = guardian)
+    ok 3 - NF-9d/Q3 unchanged + c: guardian arrived with NO reservation → QR still replaces the row (200), now with QR attribution and a replace audit row (before = guardian)
+      ---
+      duration_ms: 13.197104
+      ...
+    # Subtest: NF-9b (S3): guardian reservation PENDING → QR 409 VISIT_PARTY_CONFLICT, nothing written; guardian then commits and hands off under the guardian party
+    ok 4 - NF-9b (S3): guardian reservation PENDING → QR 409 VISIT_PARTY_CONFLICT, nothing written; guardian then commits and hands off under the guardian party
+      ---
+      duration_ms: 23.289994
+      ...
+    # Subtest: NF-9b (S4): guardian reservation COMMITTED → QR 409 VISIT_PARTY_CONFLICT, nothing written; delegate cannot reserve on the visit
+    ok 5 - NF-9b (S4): guardian reservation COMMITTED → QR 409 VISIT_PARTY_CONFLICT, nothing written; delegate cannot reserve on the visit
+      ---
+      duration_ms: 18.755135
+      ...
+    # Subtest: NF-9b: delegation A reserved (pending) → delegation B QR 409 VISIT_PARTY_CONFLICT, nothing written; A then commits 200
+    ok 6 - NF-9b: delegation A reserved (pending) → delegation B QR 409 VISIT_PARTY_CONFLICT, nothing written; A then commits 200
+      ---
+      duration_ms: 12.408108
+      ...
+    # Subtest: NF-9b: the reserved delegation itself re-validating is not a conflict (200, nothing written)
+    ok 7 - NF-9b: the reserved delegation itself re-validating is not a conflict (200, nothing written)
+      ---
+      duration_ms: 8.511094
+      ...
+    # Subtest: NF-9b/Q3 boundary: an EXPIRED, uncommitted guardian reservation is not pending → bare Q3 direction applies (QR replaces, audited)
+    ok 8 - NF-9b/Q3 boundary: an EXPIRED, uncommitted guardian reservation is not pending → bare Q3 direction applies (QR replaces, audited)
+      ---
+      duration_ms: 7.765978
+      ...
+# [P2-101 NF-9a race sqljs] rounds=4 {"r2":{"arrival":0,"qr":4},"r3":{"arrival":0,"qr":4},"ok":20,"conflicts":0,"fiveXX":0,"otherStatus":0,"rowCountBad":0,"attributionBad":0,"auditBad":0}
+    # Subtest: NF-9a race: fresh visit, guardian arrival vs QR (x2) and arrival vs 2 QRs (x3), 4 rounds each — no 5xx, one row, attribution matches party
+    ok 9 - NF-9a race: fresh visit, guardian arrival vs QR (x2) and arrival vs 2 QRs (x3), 4 rounds each — no 5xx, one row, attribution matches party
+      ---
+      duration_ms: 46.77839
+      ...
+# [P2-101 NF-9b race sqljs] rounds=4 {"neutralRouteCommits":4,"delegationRouteCommits":0,"qrConflict":4,"qrOverwrite":0,"mixed":0,"fiveXX":0}
+    # Subtest: NF-9b race: guardian arrived; party-neutral reserve→commit vs QR→delegation-route reserve→commit, 4 rounds — no 5xx, 0 mixed bindings, ≤1 commit
+    ok 10 - NF-9b race: guardian arrived; party-neutral reserve→commit vs QR→delegation-route reserve→commit, 4 rounds — no 5xx, 0 mixed bindings, ≤1 commit
+      ---
+      duration_ms: 35.49203
+      ...
+    # Subtest: NF-10 (A4a): verification of an unrelated authorization revision (999) → handoff 403 DRIVER_VERIFICATION_REQUIRED, nothing written (named and unnamed)
+    ok 11 - NF-10 (A4a): verification of an unrelated authorization revision (999) → handoff 403 DRIVER_VERIFICATION_REQUIRED, nothing written (named and unnamed)
+      ---
+      duration_ms: 14.000782
+      ...
+    # Subtest: NF-10 (A4c): verification recorded BEFORE the party arrived → 403 DRIVER_VERIFICATION_REQUIRED; a verification after arrival → 200
+    ok 12 - NF-10 (A4c): verification recorded BEFORE the party arrived → 403 DRIVER_VERIFICATION_REQUIRED; a verification after arrival → 200
+      ---
+      duration_ms: 16.851154
+      ...
+    # Subtest: NF-10 (A4b): verification taken while the guardian was the party does not authorize the delegate after a (bare Q3) QR replace → 403; fresh verification → 200
+    ok 13 - NF-10 (A4b): verification taken while the guardian was the party does not authorize the delegate after a (bare Q3) QR replace → 403; fresh verification → 200
+      ---
+      duration_ms: 16.252596
+      ...
+    # Subtest: NF-10 order kept: no verification → DRIVER_VERIFICATION_REQUIRED before AUTHORIZATION_INVALID; verified but no commit → AUTHORIZATION_INVALID
+    ok 14 - NF-10 order kept: no verification → DRIVER_VERIFICATION_REQUIRED before AUTHORIZATION_INVALID; verified but no commit → AUTHORIZATION_INVALID
+      ---
+      duration_ms: 6.990873
+      ...
+    # Subtest: NF-10: verification on another visit never counts (named → 403 DRIVER_VERIFICATION_REQUIRED)
+    ok 15 - NF-10: verification on another visit never counts (named → 403 DRIVER_VERIFICATION_REQUIRED)
+      ---
+      duration_ms: 9.974631
+      ...
+    # Subtest: NF-11 (R8): commit delegation C with delegation A's stored scoped key → 409 IDEMPOTENCY_KEY_REUSE, nothing written, A's ids not disclosed
+    ok 16 - NF-11 (R8): commit delegation C with delegation A's stored scoped key → 409 IDEMPOTENCY_KEY_REUSE, nothing written, A's ids not disclosed
+      ---
+      duration_ms: 16.172406
+      ...
+    # Subtest: NF-11 (R8 legacy raw key): a committed legacy reservation stored under a raw key never replays for another delegation → 409 IDEMPOTENCY_KEY_REUSE
+    ok 17 - NF-11 (R8 legacy raw key): a committed legacy reservation stored under a raw key never replays for another delegation → 409 IDEMPOTENCY_KEY_REUSE
+      ---
+      duration_ms: 16.426936
+      ...
+    # Subtest: NF-11 positive: same delegation, same Idempotency-Key, same body → 200 replay with the same commit
+    ok 18 - NF-11 positive: same delegation, same Idempotency-Key, same body → 200 replay with the same commit
+      ---
+      duration_ms: 7.299467
+      ...
+    1..18
+ok 4 - P2-101 NF-9/10/11 (sqljs)
+  ---
+  duration_ms: 448.079647
+  type: 'suite'
+  ...
+# Subtest: P2-101 NF-9/10/11 (pglite)
+    # Subtest: NF-9c: first QR recording stamps actor_role=enhanced_verifier, source=qr_validate and writes one visit_party audit row
+    ok 1 - NF-9c: first QR recording stamps actor_role=enhanced_verifier, source=qr_validate and writes one visit_party audit row
+      ---
+      duration_ms: 23.964587
+      ...
+    # Subtest: NF-9c: re-validating the SAME delegation on the visit is idempotent (200, row and attribution unchanged, no new audit row)
+    ok 2 - NF-9c: re-validating the SAME delegation on the visit is idempotent (200, row and attribution unchanged, no new audit row)
+      ---
+      duration_ms: 33.350803
+      ...
+    # Subtest: NF-9d/Q3 unchanged + c: guardian arrived with NO reservation → QR still replaces the row (200), now with QR attribution and a replace audit row (before = guardian)
+    ok 3 - NF-9d/Q3 unchanged + c: guardian arrived with NO reservation → QR still replaces the row (200), now with QR attribution and a replace audit row (before = guardian)
+      ---
+      duration_ms: 40.682271
+      ...
+    # Subtest: NF-9b (S3): guardian reservation PENDING → QR 409 VISIT_PARTY_CONFLICT, nothing written; guardian then commits and hands off under the guardian party
+    ok 4 - NF-9b (S3): guardian reservation PENDING → QR 409 VISIT_PARTY_CONFLICT, nothing written; guardian then commits and hands off under the guardian party
+      ---
+      duration_ms: 76.323795
+      ...
+    # Subtest: NF-9b (S4): guardian reservation COMMITTED → QR 409 VISIT_PARTY_CONFLICT, nothing written; delegate cannot reserve on the visit
+    ok 5 - NF-9b (S4): guardian reservation COMMITTED → QR 409 VISIT_PARTY_CONFLICT, nothing written; delegate cannot reserve on the visit
+      ---
+      duration_ms: 106.630461
+      ...
+    # Subtest: NF-9b: delegation A reserved (pending) → delegation B QR 409 VISIT_PARTY_CONFLICT, nothing written; A then commits 200
+    ok 6 - NF-9b: delegation A reserved (pending) → delegation B QR 409 VISIT_PARTY_CONFLICT, nothing written; A then commits 200
+      ---
+      duration_ms: 53.707339
+      ...
+    # Subtest: NF-9b: the reserved delegation itself re-validating is not a conflict (200, nothing written)
+    ok 7 - NF-9b: the reserved delegation itself re-validating is not a conflict (200, nothing written)
+      ---
+      duration_ms: 40.033942
+      ...
+    # Subtest: NF-9b/Q3 boundary: an EXPIRED, uncommitted guardian reservation is not pending → bare Q3 direction applies (QR replaces, audited)
+    ok 8 - NF-9b/Q3 boundary: an EXPIRED, uncommitted guardian reservation is not pending → bare Q3 direction applies (QR replaces, audited)
+      ---
+      duration_ms: 38.256836
+      ...
+# [P2-101 NF-9a race pglite] rounds=4 {"r2":{"arrival":0,"qr":4},"r3":{"arrival":0,"qr":4},"ok":20,"conflicts":0,"fiveXX":0,"otherStatus":0,"rowCountBad":0,"attributionBad":0,"auditBad":0}
+    # Subtest: NF-9a race: fresh visit, guardian arrival vs QR (x2) and arrival vs 2 QRs (x3), 4 rounds each — no 5xx, one row, attribution matches party
+    ok 9 - NF-9a race: fresh visit, guardian arrival vs QR (x2) and arrival vs 2 QRs (x3), 4 rounds each — no 5xx, one row, attribution matches party
+      ---
+      duration_ms: 229.697644
+      ...
+# [P2-101 NF-9b race pglite] rounds=4 {"neutralRouteCommits":4,"delegationRouteCommits":0,"qrConflict":4,"qrOverwrite":0,"mixed":0,"fiveXX":0}
+    # Subtest: NF-9b race: guardian arrived; party-neutral reserve→commit vs QR→delegation-route reserve→commit, 4 rounds — no 5xx, 0 mixed bindings, ≤1 commit
+    ok 10 - NF-9b race: guardian arrived; party-neutral reserve→commit vs QR→delegation-route reserve→commit, 4 rounds — no 5xx, 0 mixed bindings, ≤1 commit
+      ---
+      duration_ms: 190.022874
+      ...
+    # Subtest: NF-10 (A4a): verification of an unrelated authorization revision (999) → handoff 403 DRIVER_VERIFICATION_REQUIRED, nothing written (named and unnamed)
+    ok 11 - NF-10 (A4a): verification of an unrelated authorization revision (999) → handoff 403 DRIVER_VERIFICATION_REQUIRED, nothing written (named and unnamed)
+      ---
+      duration_ms: 79.667098
+      ...
+    # Subtest: NF-10 (A4c): verification recorded BEFORE the party arrived → 403 DRIVER_VERIFICATION_REQUIRED; a verification after arrival → 200
+    ok 12 - NF-10 (A4c): verification recorded BEFORE the party arrived → 403 DRIVER_VERIFICATION_REQUIRED; a verification after arrival → 200
+      ---
+      duration_ms: 75.486999
+      ...
+    # Subtest: NF-10 (A4b): verification taken while the guardian was the party does not authorize the delegate after a (bare Q3) QR replace → 403; fresh verification → 200
+    ok 13 - NF-10 (A4b): verification taken while the guardian was the party does not authorize the delegate after a (bare Q3) QR replace → 403; fresh verification → 200
+      ---
+      duration_ms: 88.547148
+      ...
+    # Subtest: NF-10 order kept: no verification → DRIVER_VERIFICATION_REQUIRED before AUTHORIZATION_INVALID; verified but no commit → AUTHORIZATION_INVALID
+    ok 14 - NF-10 order kept: no verification → DRIVER_VERIFICATION_REQUIRED before AUTHORIZATION_INVALID; verified but no commit → AUTHORIZATION_INVALID
+      ---
+      duration_ms: 30.273572
+      ...
+    # Subtest: NF-10: verification on another visit never counts (named → 403 DRIVER_VERIFICATION_REQUIRED)
+    ok 15 - NF-10: verification on another visit never counts (named → 403 DRIVER_VERIFICATION_REQUIRED)
+      ---
+      duration_ms: 48.900374
+      ...
+    # Subtest: NF-11 (R8): commit delegation C with delegation A's stored scoped key → 409 IDEMPOTENCY_KEY_REUSE, nothing written, A's ids not disclosed
+    ok 16 - NF-11 (R8): commit delegation C with delegation A's stored scoped key → 409 IDEMPOTENCY_KEY_REUSE, nothing written, A's ids not disclosed
+      ---
+      duration_ms: 80.469201
+      ...
+    # Subtest: NF-11 (R8 legacy raw key): a committed legacy reservation stored under a raw key never replays for another delegation → 409 IDEMPOTENCY_KEY_REUSE
+    ok 17 - NF-11 (R8 legacy raw key): a committed legacy reservation stored under a raw key never replays for another delegation → 409 IDEMPOTENCY_KEY_REUSE
+      ---
+      duration_ms: 75.37334
+      ...
+    # Subtest: NF-11 positive: same delegation, same Idempotency-Key, same body → 200 replay with the same commit
+    ok 18 - NF-11 positive: same delegation, same Idempotency-Key, same body → 200 replay with the same commit
+      ---
+      duration_ms: 37.301376
+      ...
+    1..18
+ok 5 - P2-101 NF-9/10/11 (pglite)
+  ---
+  duration_ms: 3446.411123
+  type: 'suite'
+  ...
+1..5
+# tests 86
+# suites 5
+# pass 86
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 9460.694621

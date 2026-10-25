@@ -1,0 +1,65 @@
+# reviewed=050d7192bd964cebdbfabaf831e46e14d5fb4017 driver=sqljs PROBE_ROUNDS=default PROBE_N2=default PROBE_N3=default
+TAP version 13
+# Subtest: P2-099 recheck at c1ff2c8 (sqljs) N2=4 N3=2
+    # Subtest: T0 guard
+    ok 1 - T0 guard
+      ---
+      duration_ms: 1.107929
+      ...
+# PROBE[sqljs] L1 resolve(unknown) -> 200/ok; lock -> 409/VISIT_DISASSOCIATED, same-key -> 409/VISIT_DISASSOCIATED, new-key -> 409/VISIT_DISASSOCIATED; unchanged=true {"s":"forming","v":1,"audits":0,"signals":0,"outbox":0,"idem":0}
+    # Subtest: L1 disassociation via the API (resolve unknown:true), then lock -> 409 VISIT_DISASSOCIATED, nothing written; same-key retry and fresh-key retry refused
+    ok 2 - L1 disassociation via the API (resolve unknown:true), then lock -> 409 VISIT_DISASSOCIATED, nothing written; same-key retry and fresh-key retry refused
+      ---
+      duration_ms: 35.100545
+      ...
+# PROBE[sqljs] L2 lock -> 200/ok; resolve(unknown) after lock -> 200/ok; stage -> 409/VISIT_DISASSOCIATED
+    # Subtest: L2 control: forming batch without disassociation locks 200; after lock, a later disassociation blocks stage (409)
+    ok 3 - L2 control: forming batch without disassociation locks 200; after lock, a later disassociation blocks stage (409)
+      ---
+      duration_ms: 12.601269
+      ...
+# PROBE[sqljs] L3 rounds=4 lock-after-disassociation histogram={"409/VISIT_DISASSOCIATED":4}
+    # Subtest: L3 sequential: disassociation committed (200 returned) then lock, 4 rounds -> never 200
+    ok 4 - L3 sequential: disassociation committed (200 returned) then lock, 4 rounds -> never 200
+      ---
+      duration_ms: 31.660846
+      ...
+# PROBE[sqljs] L4 disassociate-vs-lock rounds=4 x2 histogram={"200/ok":4,"409/VISIT_DISASSOCIATED":4,"post:409/VISIT_DISASSOCIATED":4} 5xx=0 lockBeforeDisassociation(both 200)=0 lockRefused=4 bad=0 
+    # Subtest: L4 race: resolve(unknown) vs lock x2
+    ok 5 - L4 race: resolve(unknown) vs lock x2
+      ---
+      duration_ms: 34.868783
+      ...
+# PROBE[sqljs] L5 disassociate-vs-2locks rounds=2 x3 histogram={"200/ok":2,"409/VISIT_DISASSOCIATED":4,"post:409/VISIT_DISASSOCIATED":2} 5xx=0 lockBeforeDisassociation(both 200)=0 lockRefused=2 bad=0 
+# PROBE[sqljs] M1 sqljs: 0018 is a pg migration (N/A); sqlite schema has XOR CHECK=true commit index=true
+# PROBE[sqljs] M2 sqljs N/A (pg migration)
+    # Subtest: L5 race: resolve(unknown) vs two locks x3
+    ok 6 - L5 race: resolve(unknown) vs two locks x3
+      ---
+      duration_ms: 15.655582
+      ...
+    # Subtest: M1 0018 re-run: applied 3x on the current schema (pg drivers), shape unchanged, XOR + one-commit index enforced
+    ok 7 - M1 0018 re-run: applied 3x on the current schema (pg drivers), shape unchanged, XOR + one-commit index enforced
+      ---
+      duration_ms: 0.961795
+      ...
+    # Subtest: M2 pre-0018 shaped table (rewound, throwaway DB) with a legacy delegation row: 0018 applied twice, then XOR + unique enforced, legacy row kept
+    ok 8 - M2 pre-0018 shaped table (rewound, throwaway DB) with a legacy delegation row: 0018 applied twice, then XOR + unique enforced, legacy row kept
+      ---
+      duration_ms: 0.368805
+      ...
+    1..8
+ok 1 - P2-099 recheck at c1ff2c8 (sqljs) N2=4 N3=2
+  ---
+  duration_ms: 318.973362
+  type: 'suite'
+  ...
+1..1
+# tests 8
+# suites 1
+# pass 8
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 744.232964

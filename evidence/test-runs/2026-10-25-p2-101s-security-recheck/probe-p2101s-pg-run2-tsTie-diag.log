@@ -1,0 +1,138 @@
+# reviewed=050d7192bd964cebdbfabaf831e46e14d5fb4017 driver=pg PROBE_ROUNDS=default PROBE_N2=default PROBE_N3=36
+TAP version 13
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-101s","file":"/workspace/rideguard-wt-security-p2101s/evidence/test-runs/2026-10-25-p2-101s-security-recheck/probe-p2101s.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55881,"urlHost":"127.0.0.1","urlPort":55881,"url":"postgresql://rgsec:***@127.0.0.1:55881/rg_sec_p2101s_2181c479b6b54401","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55881,"current_database":"rg_sec_p2101s_2181c479b6b54401","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-25T21:19:38.040Z"}
+# PROBE[pg] T0 server port=55881 db=rg_sec_p2101s_2181c479b6b54401
+# Subtest: P2-101s NF-9 recheck (pg) N2=24 N3=36
+    # Subtest: T0 guard: pg probe is on a throwaway port
+    ok 1 - T0 guard: pg probe is on a throwaway port
+      ---
+      duration_ms: 4.830371
+      ...
+# PROBE[pg] B1 QR on pending guardian row -> 409/VISIT_PARTY_CONFLICT body={"s":409,"code":"VISIT_PARTY_CONFLICT","msg":"A different party is already recorded for this student on this visit","keys":["code","message","requestId"]} writes=[] rowUnchanged=true reservationUnchanged=true leaksGuardian=false
+# PROBE[pg] B1 guardian commit -> 200/ok; fresh verify -> 201/ok; handoff -> 200/ok sameCommit=true; mixed=0
+# PROBE[pg] B1 confirm -> 200/ok state=handed_over
+    # Subtest: B1 guardian reservation PENDING, then delegate QR -> 409, nothing written; guardian commit + fresh verify + handoff 200
+    ok 2 - B1 guardian reservation PENDING, then delegate QR -> 409, nothing written; guardian commit + fresh verify + handoff 200
+      ---
+      duration_ms: 115.196877
+      ...
+# PROBE[pg] B2 QR on committed guardian row -> 409/VISIT_PARTY_CONFLICT writes=[] rowUnchanged=true reservationsUnchanged=true; delegate reserve -> 409/VISIT_MISMATCH; verify 201/ok; handoff -> 200/ok guardianCommit=true; delegation=active; attribution=pickup_staff/checkpoint_confirm
+    # Subtest: B2 guardian reservation COMMITTED, then delegate QR -> 409, nothing written; guardian handoff 200; delegation untouched
+    ok 3 - B2 guardian reservation COMMITTED, then delegate QR -> 409, nothing written; guardian handoff 200; delegation untouched
+      ---
+      duration_ms: 71.613485
+      ...
+# PROBE[pg] B3 A pending, B QR -> 409/VISIT_PARTY_CONFLICT writes=[] rowUnchanged=true; A commit 200/ok; handoff 200/ok usesA=true
+# PROBE[pg] B3 A committed, B QR -> 409/VISIT_PARTY_CONFLICT writes=[] rowUnchanged=true; A commit 200/ok; handoff 200/ok usesA=true
+    # Subtest: B3 delegate A reservation PENDING / COMMITTED, then delegate B QR -> 409 nothing written; A completes
+    ok 4 - B3 delegate A reservation PENDING / COMMITTED, then delegate B QR -> 409 nothing written; A completes
+      ---
+      duration_ms: 110.863819
+      ...
+# PROBE[pg] B4 own-delegation re-validate -> 200/ok valid=true changedTables=[idempotency_record] rowUnchanged=true vpAudits 1->1
+    # Subtest: B4 same delegation re-validates its own bound row -> 200 valid, no visit_party/audit write
+    ok 5 - B4 same delegation re-validates its own bound row -> 200 valid, no visit_party/audit write
+      ---
+      duration_ms: 26.765271
+      ...
+# PROBE[pg] C1 QR by verifier -> 200/ok row role=enhanced_verifier source=qr_validate actor=…3305 audits=[["visit_party.qr_validate_record","actor_role=enhanced_verifier",null,"d:0a1c2922-4d77-40b3-b904-b32ba3c049ec","enhanced_verifier","qr_validate"]]
+# PROBE[pg] C1 QR by pickup_staff -> 200/ok row role=pickup_staff source=qr_validate actor=…6f6e audits=[["visit_party.qr_validate_record","actor_role=pickup_staff",null,"d:dc69dc1b-17f3-4491-b95d-4f4befe2f16c","pickup_staff","qr_validate"]]
+# PROBE[pg] C1 QR by both -> 200/ok row role=pickup_staff source=qr_validate actor=…fc41 audits=[["visit_party.qr_validate_record","actor_role=pickup_staff",null,"d:e89c1fe6-4398-4a5a-8584-9dc091944c9b","pickup_staff","qr_validate"]]
+# PROBE[pg] C1 guardian arrival row role=pickup_staff source=checkpoint_confirm audits=[["guardian_arrival_confirm",null,"g:d7ee2095-87ef-4405-8420-0ab7608ee295","pickup_staff","checkpoint_confirm"]] attribution=ok
+    # Subtest: C1 first recording attribution: QR by verifier / pickup_staff / both roles; guardian arrival
+    ok 6 - C1 first recording attribution: QR by verifier / pickup_staff / both roles; guardian arrival
+      ---
+      duration_ms: 35.20811
+      ...
+# PROBE[pg] Q3-i QR after bare arrival -> 200/ok valid=true sameRowId=true rows=1 row=d:cb36198f-08d6-425e-bf87-1c392e47b0ec role=enhanced_verifier source=qr_validate recordedAt 2026-10-25T21:19:38.509Z -> 2026-10-25T21:19:38.515Z
+# PROBE[pg] Q3-i audits=["guardian_arrival_confirm","visit_party.qr_validate_replace"] replace.before={"visitId":"93410928-5230-4e3a-8cdd-9a1b0715e591","studentId":"44444444-4444-4444-8444-444444444404","guardianUserId":"0029bd00-91a4-4d90-a0c8-f699e551b2b0","delegationId":null,"actorId":"33333333-3333-4333-8333-333333333301","actorRole":"pickup_staff","source":"checkpoint_confirm"} replace.after={"visitId":"93410928-5230-4e3a-8cdd-9a1b0715e591","studentId":"44444444-4444-4444-8444-444444444404","guardianUserId":null,"delegationId":"cb36198f-08d6-425e-bf87-1c392e47b0ec","actorId":"33333333-3333-4333-8333-333333333305","actorRole":"enhanced_verifier","source":"qr_validate"} chain=ok attribution=ok
+# PROBE[pg] Q3-i guardian re-arrival after overwrite -> 409/VISIT_PARTY_CONFLICT (reverse direction unchanged)
+    # Subtest: Q3-i DEFERRED bare guardian arrival then QR: overwrite in place, attributed + audited with before/after
+    ok 7 - Q3-i DEFERRED bare guardian arrival then QR: overwrite in place, attributed + audited with before/after
+      ---
+      duration_ms: 20.731279
+      ...
+# PROBE[pg] Q3-ii QR after expired guardian reservation -> 200/ok valid=true row g:76c845d7-60a4-4e4e-809b-e868f994aac1 -> d:7bc9f2b1-acb7-4f45-81c3-0522f196ecfc audits=["guardian_arrival_confirm","visit_party.qr_validate_replace"] chain=ok attribution=ok; expired reservation visit_party_id==row=true (stale link) mixed=1
+# PROBE[pg] Q3-ii stale guardian reservation: neutral commit -> 409/RESERVATION_EXPIRED retry -> 409/RESERVATION_EXPIRED; delegation-route commit with that reservationId -> 409/DELEGATION_MISMATCH; writes by these refusals=[idempotency_record]; handoff (verified, no live commit) -> 403/AUTHORIZATION_INVALID writes=[]
+# PROBE[pg] Q3-ii delegate reserve -> 200/ok commit -> 200/ok verify 201/ok handoff -> 200/ok usesDelegateCommit=true; guardianReservationCommitted=false
+    # Subtest: Q3-ii DEFERRED expired uncommitted guardian reservation then QR: overwrite audited; expired reservation cannot be committed; stale link cannot release
+    ok 8 - Q3-ii DEFERRED expired uncommitted guardian reservation then QR: overwrite audited; expired reservation cannot be committed; stale link cannot release
+      ---
+      duration_ms: 77.516813
+      ...
+# PROBE[pg] Q3-iii QR B over unbound A -> 200/ok valid=true d:a473f5b1-e166-4c62-9ce7-a4fc6d7747f5 -> d:1cd4394a-f375-411f-bb64-6960810a0d57 audits=["visit_party.qr_validate_record","visit_party.qr_validate_replace"] chain=ok attribution=ok
+    # Subtest: Q3-iii OBS delegate A recorded (no reservation), then delegate B QR: unbound delegate row replaced, audited
+    ok 9 - Q3-iii OBS delegate A recorded (no reservation), then delegate B QR: unbound delegate row replaced, audited
+      ---
+      duration_ms: 24.733311
+      ...
+# PROBE[pg] A1 arrival-vs-qr rounds=24 x2 [arrive,qr] histogram={"409/VISIT_PARTY_CONFLICT":24,"200/ok":24} 5xx=0 finalParty={"delegate":24} bad=0 
+    # Subtest: A1 NF-9a fresh visit: guardian arrival vs delegate QR x2
+    ok 10 - A1 NF-9a fresh visit: guardian arrival vs delegate QR x2
+      ---
+      duration_ms: 262.064143
+      ...
+# PROBE[pg] A2 qr-vs-qr rounds=24 x2 [qr,qr] histogram={"200/ok":48} 5xx=0 finalParty={"delegate":24} bad=0 
+    # Subtest: A2 NF-9a fresh visit: QR vs QR x2
+    ok 11 - A2 NF-9a fresh visit: QR vs QR x2
+      ---
+      duration_ms: 213.988575
+      ...
+# PROBE[pg] A3 arrival-vs-qr-vs-qr rounds=36 x3 [arrive,qr,qr] histogram={"409/VISIT_PARTY_CONFLICT":34,"200/ok":74} 5xx=0 finalParty={"delegate":36} bad=0 
+    # Subtest: A3 NF-9a fresh visit: arrival vs QR vs QR x3
+    ok 12 - A3 NF-9a fresh visit: arrival vs QR vs QR x3
+      ---
+      duration_ms: 314.783219
+      ...
+# PROBE[pg] A4 qr-vs-qr-vs-qr rounds=36 x3 [qr,qr,qr] histogram={"200/ok":108} 5xx=0 finalParty={"delegate":36} bad=1 \#33 attribution: last audit after=d:f365cff4-1569-4819-9005-58e420e23257 row=d:2ca23e7f-a275-4eb3-8be4-778af8e74b7d audits(by recorded_at,id)=[["qr_validate_record","2026-10-25T21:19:39.706Z","none","d:196b7deb-d67c-4149-a089-8b4c8ef654e2"],["qr_validate_replace","2026-10-25T21:19:39.707Z","d:f365cff4-1569-4819-9005-58e420e23257","d:2ca23e7f-a275-4eb3-8be4-778af8e74b7d"],["qr_validate_replace","2026-10-25T21:19:39.707Z","d:196b7deb-d67c-4149-a089-8b4c8ef654e2","d:f365cff4-1569-4819-9005-58e420e23257"]] row.recorded_at=2026-10-25T21:19:39.707Z
+    # Subtest: A4 NF-9a fresh visit: QR x3
+    not ok 13 - A4 NF-9a fresh visit: QR x3
+      ---
+      duration_ms: 329.294951
+      location: '/workspace/rideguard-wt-security-p2101s/evidence/test-runs/2026-10-25-p2-101s-security-recheck/probe-p2101s.test.mts:6:18995'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly deep-equal:
+        + actual - expected
+        
+        + [
+        +   '#33 attribution: last audit after=d:f365cff4-1569-4819-9005-58e420e23257 row=d:2ca23e7f-a275-4eb3-8be4-778af8e74b7d audits(by recorded_at,id)=[["qr_validate_record","2026-10-25T21:19:39.706Z","none","d:196b7deb-d67c-4149-a089-8b4c8ef654e2"],["qr_validate_replace","2026-10-25T21:19:39.707Z","d:f365cff4-1569-4819-9005-58e420e23257","d:2ca23e7f-a275-4eb3-8be4-778af8e74b7d"],["qr_validate_replace","2026-10-25T21:19:39.707Z","d:196b7deb-d67c-4149-a089-8b4c8ef654e2","d:f365cff4-1569-4819-9005-58e420e23257"]] row.recorded_at=2026-10-25T21:19:39.707Z'
+        + ]
+        - []
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+      actual:
+        0: '#33 attribution: last audit after=d:f365cff4-1569-4819-9005-58e420e23257 row=d:2ca23e7f-a275-4eb3-8be4-778af8e74b7d audits(by recorded_at,id)=[["qr_validate_record","2026-10-25T21:19:39.706Z","none","d:196b7deb-d67c-4149-a089-8b4c8ef654e2"],["qr_validate_replace","2026-10-25T21:19:39.707Z","d:f365cff4-1569-4819-9005-58e420e23257","d:2ca23e7f-a275-4eb3-8be4-778af8e74b7d"],["qr_validate_replace","2026-10-25T21:19:39.707Z","d:196b7deb-d67c-4149-a089-8b4c8ef654e2","d:f365cff4-1569-4819-9005-58e420e23257"]] row.recorded_at=2026-10-25T21:19:39.707Z'
+      operator: 'deepStrictEqual'
+      stack: |-
+        fresh (/workspace/rideguard-wt-security-p2101s/evidence/test-runs/2026-10-25-p2-101s-security-recheck/probe-p2101s.test.mts:342:33)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+# PROBE[pg] A5 reserve-vs-qr rounds=24 x2 histogram={"200/ok":46,"409/VISIT_PARTY_CONFLICT":2} 5xx=0 qrRefused(bound)=2 qrReplaced(unbound, Q3)=22 bad=0 
+    # Subtest: A5 NF-9b race: guardian reserve vs delegate QR on an arrived visit x2 (no mixed binding, QR 409 iff bound)
+    ok 14 - A5 NF-9b race: guardian reserve vs delegate QR on an arrived visit x2 (no mixed binding, QR 409 iff bound)
+      ---
+      duration_ms: 319.114607
+      ...
+    1..14
+not ok 1 - P2-101s NF-9 recheck (pg) N2=24 N3=36
+  ---
+  duration_ms: 2308.860805
+  type: 'suite'
+  location: '/workspace/rideguard-wt-security-p2101s/evidence/test-runs/2026-10-25-p2-101s-security-recheck/probe-p2101s.test.mts:6:2309'
+  failureType: 'subtestsFailed'
+  error: '1 subtest failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..1
+# tests 14
+# suites 1
+# pass 13
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 22858.713368

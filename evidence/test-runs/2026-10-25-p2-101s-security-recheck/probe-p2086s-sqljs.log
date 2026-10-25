@@ -1,0 +1,200 @@
+# reviewed=050d7192bd964cebdbfabaf831e46e14d5fb4017 driver=sqljs PROBE_ROUNDS=default PROBE_N2=default PROBE_N3=default
+TAP version 13
+# PROBE[sqljs] R1-a no reservation -> 403/AUTHORIZATION_INVALID changed=[] leak=false
+# Subtest: P2-086s R-1/R-2/R-3/OPEN-1 (sqljs)
+    # Subtest: R1-a Enhanced, verified, NO reservation -> 403 AUTHORIZATION_INVALID, no write
+    ok 1 - R1-a Enhanced, verified, NO reservation -> 403 AUTHORIZATION_INVALID, no write
+      ---
+      duration_ms: 31.899712
+      ...
+# PROBE[sqljs] R1-b reserve -> 200/ok
+# PROBE[sqljs] R1-b unconsumed reservation -> 403/AUTHORIZATION_INVALID changed=[] leak=false
+    # Subtest: R1-b reservation reserved but NOT committed -> 403, no write
+    ok 2 - R1-b reservation reserved but NOT committed -> 403, no write
+      ---
+      duration_ms: 17.756806
+      ...
+# PROBE[sqljs] R1-c expired uncommitted reservation -> 403/AUTHORIZATION_INVALID changed=[] leak=false
+# PROBE[sqljs] R1-c reservation with commit id but delegation not consumed (released/revoked) -> 403/AUTHORIZATION_INVALID changed=[] leak=false
+    # Subtest: R1-c expired (uncommitted) reservation and released/un-consumed (delegation active) -> 403, no write
+    ok 3 - R1-c expired (uncommitted) reservation and released/un-consumed (delegation active) -> 403, no write
+      ---
+      duration_ms: 21.871235
+      ...
+# PROBE[sqljs] R1-d other student same visit -> 403/AUTHORIZATION_INVALID changed=[] leak=false
+# PROBE[sqljs] R1-d same student other visit -> 403/AUTHORIZATION_INVALID changed=[] leak=false
+# PROBE[sqljs] R1-d commit recorded under other session -> 403/AUTHORIZATION_INVALID changed=[] leak=false
+# PROBE[sqljs] R1-d commit recorded under other school -> 403/AUTHORIZATION_INVALID changed=[] leak=false
+# PROBE[sqljs] R1-d valid commit but wrong delegationId in body -> 403/AUTHORIZATION_INVALID changed=[] leak=false
+# PROBE[sqljs] R1-d (control) real commit=present
+    # Subtest: R1-d commit for DIFFERENT student / visit / session / school does not satisfy -> 403, no write
+    ok 4 - R1-d commit for DIFFERENT student / visit / session / school does not satisfy -> 403, no write
+      ---
+      duration_ms: 51.526441
+      ...
+# PROBE[sqljs] R1-e arrival -> 200/ok
+# PROBE[sqljs] R1-e reserve via any active delegation -> 409/VISIT_MISMATCH
+# PROBE[sqljs] R1-e F-1 restricted -> 403/AUTHORIZATION_INVALID changed=[] leak=false
+    # Subtest: R1-e F-1 (restricted guardian after arrival): arrive, restricted, verify, handoff -> 403, no write
+    ok 5 - R1-e F-1 (restricted guardian after arrival): arrive, restricted, verify, handoff -> 403, no write
+      ---
+      duration_ms: 13.643926
+      ...
+# PROBE[sqljs] R1-f reserve -> 409/VISIT_MISMATCH
+# PROBE[sqljs] R1-f N-1 restricted -> 403/AUTHORIZATION_INVALID changed=[] leak=false
+    # Subtest: R1-f N-1 (restricted delegation creator after QR): reserve refused AND handoff -> 403, no write
+    ok 6 - R1-f N-1 (restricted delegation creator after QR): reserve refused AND handoff -> 403, no write
+      ---
+      duration_ms: 9.963208
+      ...
+# PROBE[sqljs] R1-e arrival -> 200/ok
+# PROBE[sqljs] R1-e reserve via any active delegation -> 409/VISIT_MISMATCH
+# PROBE[sqljs] R1-e F-1 expired -> 403/AUTHORIZATION_INVALID changed=[] leak=false
+    # Subtest: R1-e F-1 (expired guardian after arrival): arrive, expired, verify, handoff -> 403, no write
+    ok 7 - R1-e F-1 (expired guardian after arrival): arrive, expired, verify, handoff -> 403, no write
+      ---
+      duration_ms: 12.413988
+      ...
+# PROBE[sqljs] R1-f reserve -> 409/VISIT_MISMATCH
+# PROBE[sqljs] R1-f N-1 expired -> 403/AUTHORIZATION_INVALID changed=[] leak=false
+    # Subtest: R1-f N-1 (expired delegation creator after QR): reserve refused AND handoff -> 403, no write
+    ok 8 - R1-f N-1 (expired delegation creator after QR): reserve refused AND handoff -> 403, no write
+      ---
+      duration_ms: 10.684522
+      ...
+# PROBE[sqljs] R1-e arrival -> 200/ok
+# PROBE[sqljs] R1-e reserve via any active delegation -> 409/VISIT_MISMATCH
+# PROBE[sqljs] R1-e F-1 unlinked -> 403/AUTHORIZATION_INVALID changed=[] leak=false
+    # Subtest: R1-e F-1 (unlinked guardian after arrival): arrive, unlinked, verify, handoff -> 403, no write
+    ok 9 - R1-e F-1 (unlinked guardian after arrival): arrive, unlinked, verify, handoff -> 403, no write
+      ---
+      duration_ms: 14.488496
+      ...
+# PROBE[sqljs] R1-f reserve -> 409/VISIT_MISMATCH
+# PROBE[sqljs] R1-f N-1 unlinked -> 403/AUTHORIZATION_INVALID changed=[] leak=false
+    # Subtest: R1-f N-1 (unlinked delegation creator after QR): reserve refused AND handoff -> 403, no write
+    ok 10 - R1-f N-1 (unlinked delegation creator after QR): reserve refused AND handoff -> 403, no write
+      ---
+      duration_ms: 12.750831
+      ...
+# PROBE[sqljs] R1-g handoff -> 200/ok releaseCommitIdMatches=true
+# PROBE[sqljs] R1-g confirm -> 200/ok
+# PROBE[sqljs] R1-h replay same dismissal (stale version) -> 409/VERSION_CONFLICT changed=[] leak=false
+# PROBE[sqljs] R1-h replay consumed commit for a second dismissal -> 403/AUTHORIZATION_INVALID changed=[] leak=false
+    # Subtest: R1-g valid delegate QR -> reserve -> commit -> verify -> handoff 200 (releaseCommitId = commit) -> confirm 200
+    ok 11 - R1-g valid delegate QR -> reserve -> commit -> verify -> handoff 200 (releaseCommitId = commit) -> confirm 200
+      ---
+      duration_ms: 29.093668
+      ...
+# PROBE[sqljs] R1-i round 0 codes=200/ok,409/VERSION_CONFLICT,409/VERSION_CONFLICT wins=1 5xx=0 state=release_authorized v=2 audits=0
+# PROBE[sqljs] R1-i round 1 codes=200/ok,409/VERSION_CONFLICT,409/VERSION_CONFLICT wins=1 5xx=0 state=release_authorized v=2 audits=0
+# PROBE[sqljs] R1-i round 2 codes=200/ok,409/VERSION_CONFLICT,409/VERSION_CONFLICT wins=1 5xx=0 state=release_authorized v=2 audits=0
+    # Subtest: R1-i concurrent double handoff (same dismissal, same commit) x3: exactly one 200
+    ok 12 - R1-i concurrent double handoff (same dismissal, same commit) x3: exactly one 200
+      ---
+      duration_ms: 41.508251
+      ...
+# PROBE[sqljs] R1-j round 0 commit codes=200/ok,409/ALREADY_CONSUMED replayFlags=false, distinctCommitIds=1 5xx=0
+# PROBE[sqljs] R1-j round 1 commit codes=200/ok,409/ALREADY_CONSUMED replayFlags=false, distinctCommitIds=1 5xx=0
+# PROBE[sqljs] R1-j round 2 commit codes=200/ok,409/ALREADY_CONSUMED replayFlags=false, distinctCommitIds=1 5xx=0
+    # Subtest: R1-j concurrent replay race: two dismissals racing for one commit x3 — structurally single (UNIQUE(session,student)); also concurrent commit-consumption x2 -> one winner
+    ok 13 - R1-j concurrent replay race: two dismissals racing for one commit x3 — structurally single (UNIQUE(session,student)); also concurrent commit-consumption x2 -> one winner
+      ---
+      duration_ms: 26.122507
+      ...
+# PROBE[sqljs] R2 STANDARD visit-less dismissal, visit does not carry child -> 409/NOT_ASSOCIATED changed=[] leak=false
+# PROBE[sqljs] R2 STANDARD visit-less dismissal, visit in another session -> 409/NOT_ASSOCIATED changed=[] leak=false
+# PROBE[sqljs] R2 STANDARD dismissal bound to V1, handoff on V2 carrying child -> 409/NOT_ASSOCIATED changed=[] leak=false
+# PROBE[sqljs] R2 STANDARD correct bound visit -> 200/ok
+# PROBE[sqljs] R2 STANDARD visit-less dismissal on a same-session visit that carries child -> 200/ok (allowed by P2-086a contract)
+    # Subtest: R2 STANDARD: visit without child / other-session visit / dismissal bound to other visit -> 409 NOT_ASSOCIATED, no write; correct visit works
+    ok 14 - R2 STANDARD: visit without child / other-session visit / dismissal bound to other visit -> 409 NOT_ASSOCIATED, no write; correct visit works
+      ---
+      duration_ms: 35.073417
+      ...
+# PROBE[sqljs] R2 ENHANCED_SECURITY visit-less dismissal, visit does not carry child -> 409/NOT_ASSOCIATED changed=[] leak=false
+# PROBE[sqljs] R2 ENHANCED_SECURITY visit-less dismissal, visit in another session -> 409/NOT_ASSOCIATED changed=[] leak=false
+# PROBE[sqljs] R2 ENHANCED_SECURITY dismissal bound to V1, handoff on V2 carrying child -> 409/NOT_ASSOCIATED changed=[] leak=false
+# PROBE[sqljs] R2 ENHANCED_SECURITY correct bound visit -> 200/ok
+# PROBE[sqljs] R3 restricted pass before -> 200/ok outcome=eligible
+    # Subtest: R2 ENHANCED_SECURITY: visit without child / other-session visit / dismissal bound to other visit -> 409 NOT_ASSOCIATED, no write; correct visit works
+    ok 15 - R2 ENHANCED_SECURITY: visit without child / other-session visit / dismissal bound to other visit -> 409 NOT_ASSOCIATED, no write; correct visit works
+      ---
+      duration_ms: 40.863584
+      ...
+# PROBE[sqljs] R3 restricted pass after -> 200/ok outcome=unavailable leak=false
+# PROBE[sqljs] R3 restricted mint -> 200/ok outcome=unavailable presentation=null
+# PROBE[sqljs] R3 restricted staff QR validate -> 200/ok valid=false reason=GRANT_NOT_ACTIVE msg=Grant is not currently valid leak=false visit_party=0
+# PROBE[sqljs] R3 restricted pass/mint changed=[]
+# PROBE[sqljs] R3 restricted validate changed=[] (qr_presentation = probe fixture; idempotency_record = request replay cache, excluded)
+# PROBE[sqljs] R3 lift control -> outcome=eligible
+# PROBE[sqljs] R3 expired pass before -> 200/ok outcome=eligible
+    # Subtest: R3 creator restricted: delegate pass outcome + mint + staff QR validate fail closed, neutral, no write; lift control
+    ok 16 - R3 creator restricted: delegate pass outcome + mint + staff QR validate fail closed, neutral, no write; lift control
+      ---
+      duration_ms: 24.937112
+      ...
+# PROBE[sqljs] R3 expired pass after -> 200/ok outcome=unavailable leak=false
+# PROBE[sqljs] R3 expired mint -> 200/ok outcome=unavailable presentation=null
+# PROBE[sqljs] R3 expired staff QR validate -> 200/ok valid=false reason=GRANT_NOT_ACTIVE msg=Grant is not currently valid leak=false visit_party=0
+# PROBE[sqljs] R3 expired pass/mint changed=[]
+# PROBE[sqljs] R3 expired validate changed=[] (qr_presentation = probe fixture; idempotency_record = request replay cache, excluded)
+# PROBE[sqljs] R3 unlinked pass before -> 200/ok outcome=eligible
+    # Subtest: R3 creator expired: delegate pass outcome + mint + staff QR validate fail closed, neutral, no write; lift control
+    ok 17 - R3 creator expired: delegate pass outcome + mint + staff QR validate fail closed, neutral, no write; lift control
+      ---
+      duration_ms: 16.289478
+      ...
+# PROBE[sqljs] R3 unlinked pass after -> 200/ok outcome=unavailable leak=false
+# PROBE[sqljs] R3 unlinked mint -> 200/ok outcome=unavailable presentation=null
+# PROBE[sqljs] R3 unlinked staff QR validate -> 200/ok valid=false reason=GRANT_NOT_ACTIVE msg=Grant is not currently valid leak=false visit_party=0
+# PROBE[sqljs] R3 unlinked pass/mint changed=[]
+# PROBE[sqljs] R3 unlinked validate changed=[] (qr_presentation = probe fixture; idempotency_record = request replay cache, excluded)
+    # Subtest: R3 creator unlinked: delegate pass outcome + mint + staff QR validate fail closed, neutral, no write; lift control
+    ok 18 - R3 creator unlinked: delegate pass outcome + mint + staff QR validate fail closed, neutral, no write; lift control
+      ---
+      duration_ms: 15.815009
+      ...
+# PROBE[sqljs] R3-x restricted-after-commit handoff -> 403/AUTHORIZATION_INVALID
+# PROBE[sqljs] R3-x RESULT handoffAllowed=false
+    # Subtest: R3-x creator restricted AFTER commit, BEFORE handoff (observation)
+    ok 19 - R3-x creator restricted AFTER commit, BEFORE handoff (observation)
+      ---
+      duration_ms: 10.073312
+      ...
+# PROBE[sqljs] OPEN-1 arrival (pickup_staff) -> 200/ok
+# PROBE[sqljs] OPEN-1 guardian-owned delegations=0
+# PROBE[sqljs] OPEN-1 reserve (no delegation id exists; nearest route /v1/delegations/:id/reserve-release with random id) -> 404/NOT_FOUND
+# PROBE[sqljs] OPEN-1 commit (no delegation) -> 404/RESERVATION_UNKNOWN
+# PROBE[sqljs] OPEN-1 reserve with guardian user id as :delegationId -> 404/NOT_FOUND
+# PROBE[sqljs] OPEN-1 handoff (verified, no commit) -> 403/AUTHORIZATION_INVALID changed=[] leak=false
+    # Subtest: OPEN-1 linked guardian, NO delegation, Enhanced: arrival -> reserve -> commit -> handoff (codes recorded)
+    ok 20 - OPEN-1 linked guardian, NO delegation, Enhanced: arrival -> reserve -> commit -> handoff (codes recorded)
+      ---
+      duration_ms: 14.162595
+      ...
+# PROBE[sqljs] OPEN-1b arrival -> 200/ok
+# PROBE[sqljs] OPEN-1b reserve on unrelated delegation (no delegate visit_party) -> 409/VISIT_MISMATCH
+# PROBE[sqljs] OPEN-1b commit -> skipped
+# PROBE[sqljs] OPEN-1b handoff -> 403/AUTHORIZATION_INVALID
+# PROBE[sqljs] OPEN-1b RESULT delegateGrantConsumedWithoutDelegate=false handoff=403
+    # Subtest: OPEN-1b observation: guardian arrival lets staff reserve+commit an UNRELATED active delegation for the student (no QR by that delegate) and release
+    ok 21 - OPEN-1b observation: guardian arrival lets staff reserve+commit an UNRELATED active delegation for the student (no QR by that delegate) and release
+      ---
+      duration_ms: 6.615154
+      ...
+    1..21
+ok 1 - P2-086s R-1/R-2/R-3/OPEN-1 (sqljs)
+  ---
+  duration_ms: 660.021773
+  type: 'suite'
+  ...
+1..1
+# tests 21
+# suites 1
+# pass 21
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1099.654306

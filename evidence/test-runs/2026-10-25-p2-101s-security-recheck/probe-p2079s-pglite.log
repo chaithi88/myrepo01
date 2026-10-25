@@ -1,0 +1,153 @@
+# reviewed=050d7192bd964cebdbfabaf831e46e14d5fb4017 driver=pglite PROBE_ROUNDS=default PROBE_N2=default PROBE_N3=default
+TAP version 13
+# PROBE[pglite] C1 arrival on held visit -> 200/ok flags=false,false,false,false,false changed=[visit_party,audit_event]
+# PROBE[pglite] C1 dismissal after arrival = held@3 hold_reason kept=true
+# PROBE[pglite] C1 handoff on held after arrival -> pickup 403/NOT_READY, verifier 403/ROLE_DENIED; changed=[]
+# PROBE[pglite] C1 enhanced arrival -> 200/ok changed=[visit_party,audit_event] signal_command 0->0 outbox 0->0
+# Subtest: P2-079s guardian arrival (pglite)
+    # Subtest: C1 arrival grants no authority (held dismissal, handoff, reserve w/o QR, signals)
+    ok 1 - C1 arrival grants no authority (held dismissal, handoff, reserve w/o QR, signals)
+      ---
+      duration_ms: 115.944489
+      ...
+# PROBE[pglite] C1b reserve before arrival 409/VISIT_MISMATCH; arrival 200/ok; restriction added; GET shows restricted=true confirmable=false arrivalConfirmed=false partyRecorded=guardian; re-POST 409/PICKUP_RESTRICTED; reserve now 409/VISIT_MISMATCH
+    # Subtest: C1b NOTE: guardian restricted AFTER arrival — family match (c1) still accepts the stale guardian row
+    ok 2 - C1b NOTE: guardian restricted AFTER arrival — family match (c1) still accepts the stale guardian row
+      ---
+      duration_ms: 52.102883
+      ...
+# PROBE[pglite] C2 guardian: POST 403/ROLE_DENIED GET 403/ROLE_DENIED changed=[]
+    # Subtest: C2 role guardian
+    ok 3 - C2 role guardian
+      ---
+      duration_ms: 22.471193
+      ...
+# PROBE[pglite] C2 device_adapter: POST 403/ROLE_DENIED GET 403/ROLE_DENIED changed=[]
+    # Subtest: C2 role device_adapter
+    ok 4 - C2 role device_adapter
+      ---
+      duration_ms: 19.236436
+      ...
+# PROBE[pglite] C2 rcc_operator-only: POST 403/ROLE_DENIED GET 403/ROLE_DENIED changed=[]
+    # Subtest: C2 role rcc_operator-only
+    ok 5 - C2 role rcc_operator-only
+      ---
+      duration_ms: 18.331525
+      ...
+# PROBE[pglite] C2 school_admin-only: POST 403/ROLE_DENIED GET 403/ROLE_DENIED changed=[]
+    # Subtest: C2 role school_admin-only
+    ok 6 - C2 role school_admin-only
+      ---
+      duration_ms: 17.532746
+      ...
+# PROBE[pglite] C2 classroom_staff: POST 403/ROLE_DENIED GET 403/ROLE_DENIED changed=[]
+    # Subtest: C2 role classroom_staff
+    ok 7 - C2 role classroom_staff
+      ---
+      duration_ms: 16.415325
+      ...
+# PROBE[pglite] C2 exception_operator: POST 403/ROLE_DENIED GET 403/ROLE_DENIED changed=[]
+    # Subtest: C2 role exception_operator
+    ok 8 - C2 role exception_operator
+      ---
+      duration_ms: 20.313237
+      ...
+# PROBE[pglite] C2 linked guardian w/ guardian role (self-report): POST 403/ROLE_DENIED GET 403/ROLE_DENIED changed=[]
+    # Subtest: C2 role linked guardian w/ guardian role (self-report)
+    ok 9 - C2 role linked guardian w/ guardian role (self-report)
+      ---
+      duration_ms: 16.137601
+      ...
+# PROBE[pglite] C2 seed guardian Avery (self): POST 403/ROLE_DENIED GET 403/ROLE_DENIED changed=[]
+    # Subtest: C2 role seed guardian Avery (self)
+    ok 10 - C2 role seed guardian Avery (self)
+      ---
+      duration_ms: 16.512906
+      ...
+# PROBE[pglite] C2 deactivated user: POST 401/UNAUTHENTICATED GET 401/UNAUTHENTICATED changed=[]
+    # Subtest: C2 role deactivated user
+    ok 11 - C2 role deactivated user
+      ---
+      duration_ms: 18.531219
+      ...
+# PROBE[pglite] C2 deactivated membership: POST 403/CROSS_SCHOOL_DENIED GET 403/CROSS_SCHOOL_DENIED changed=[]
+    # Subtest: C2 role deactivated membership
+    ok 12 - C2 role deactivated membership
+      ---
+      duration_ms: 14.881898
+      ...
+# PROBE[pglite] C2 unauthenticated: POST 401/UNAUTHENTICATED GET 401/UNAUTHENTICATED changed=[]
+    # Subtest: C2 role unauthenticated
+    ok 13 - C2 role unauthenticated
+      ---
+      duration_ms: 12.424697
+      ...
+# PROBE[pglite] C2 Pine pickup on Oak visit: POST 403/CROSS_SCHOOL_DENIED GET 403/CROSS_SCHOOL_DENIED changed=[]
+    # Subtest: C2 cross-school actor (Pine pickup_staff on Oak visit)
+    ok 14 - C2 cross-school actor (Pine pickup_staff on Oak visit)
+      ---
+      duration_ms: 25.919678
+      ...
+# PROBE[pglite] C3 restricted POST -> 409/PICKUP_RESTRICTED body={"code":"PICKUP_RESTRICTED","message":"Pickup is restricted for this guardian; see the office","requestId":"req_mvobaej1_yfmehu"} changed=[]
+# PROBE[pglite] C3 GET -> 200/ok casey={"guardianUserId":"33333333-3333-4333-8333-333333333307","displayName":"Casey Quinn (demo)","restricted":true,"confirmable":false,"arrivalConfirmed":false,"displayHint":"See office"} keys=guardianUserId,displayName,restricted,confirmable,arrivalConfirmed,displayHint
+# PROBE[pglite] C3 GET codes across student states: 409/VISIT_MISMATCH,404/NOT_FOUND,200/ok
+# PROBE[pglite] C3 guardian_arrival_confirm audit rows=3 leak=false restrictedAttemptAudited=false
+# PROBE[pglite] C3 enum unknown uuid: 409/VISIT_MISMATCH msg="Guardian has no active relationship to the student" keys=code,message,requestId median_ms=5.03
+# PROBE[pglite] C3 enum expired: 409/VISIT_MISMATCH msg="Guardian has no active relationship to the student" keys=code,message,requestId median_ms=5.24
+# PROBE[pglite] C3 enum pine-only guardian: 403/CROSS_SCHOOL_DENIED msg="Not available at this school" keys=code,message,requestId median_ms=2.70
+# PROBE[pglite] C3 enum oak guardian of other student: 409/VISIT_MISMATCH msg="Guardian has no active relationship to the student" keys=code,message,requestId median_ms=4.61
+# PROBE[pglite] C3 enum restricted: 409/PICKUP_RESTRICTED msg="Pickup is restricted for this guardian; see the office" keys=code,message,requestId median_ms=4.51
+    # Subtest: C3 restricted opaque: POST, GET, audit; GET never PICKUP_RESTRICTED; enumeration shape/timing
+    ok 15 - C3 restricted opaque: POST, GET, audit; GET never PICKUP_RESTRICTED; enumeration shape/timing
+      ---
+      duration_ms: 660.486813
+      ...
+# PROBE[pglite] C4 06 /v1/visits/:v/guardian-arrival 403/ROLE_DENIED | 06 /v1/visits/:v/party 404/ok | 06 /v1/visits/:v/visit-party 404/ok | 06 /v1/guardian/arrival 404/ok | 06 /v1/me/arrival 404/ok | 06 /v1/visits/:v/arrive 404/ok | 07 /v1/visits/:v/guardian-arrival 403/ROLE_DENIED | 07 /v1/visits/:v/party 404/ok | 07 /v1/visits/:v/visit-party 404/ok | 07 /v1/guardian/arrival 404/ok | 07 /v1/me/arrival 404/ok | 07 /v1/visits/:v/arrive 404/ok | 08 /v1/visits/:v/guardian-arrival 403/ROLE_DENIED | 08 /v1/visits/:v/party 404/ok | 08 /v1/visits/:v/visit-party 404/ok | 08 /v1/guardian/arrival 404/ok | 08 /v1/me/arrival 404/ok | 08 /v1/visits/:v/arrive 404/ok changed=[]
+    # Subtest: C4 no parent/device writes to visit_party via any guardian-reachable route
+    ok 16 - C4 no parent/device writes to visit_party via any guardian-reachable route
+      ---
+      duration_ms: 28.944097
+      ...
+# PROBE[pglite] C5 arrival 200/ok row={"id":"643bbe6e-f5fe-4dd4-89eb-208d08fc8b87","guardian_user_id":"33333333-3333-4333-8333-333333333306","delegation_id":null,"actor_role":"pickup_staff","source":"checkpoint_confirm"} -> QR validate 200/ok -> rows=[{"id":"643bbe6e-f5fe-4dd4-89eb-208d08fc8b87","guardian_user_id":null,"delegation_id":"66a0da01-c4c6-4b53-983f-2a07cb4cd744","actor_role":"enhanced_verifier","source":"qr_validate"}]; GET partyRecorded=delegate; re-arrival 409/VISIT_PARTY_CONFLICT
+    # Subtest: C5 QR overwrite of guardian row unchanged (Q3 open): documented
+    ok 17 - C5 QR overwrite of guardian row unchanged (Q3 open): documented
+      ---
+      duration_ms: 41.72945
+      ...
+# PROBE[pglite] C6 idem: 200/ok created=true | 200/ok created=false sameRow=true | verifier 200/ok actorRole=pickup_staff changed=[]
+# PROBE[pglite] C6 Idempotency-Key reuse w/ different body: 200/ok then 409/VISIT_PARTY_CONFLICT (contract has no Idempotency-Key; natural key (visit,student))
+# PROBE[pglite] C6 conflict different guardian -> 409/VISIT_PARTY_CONFLICT changed=[]
+# PROBE[pglite] C6 cross-school: pine visit 403/CROSS_SCHOOL_DENIED, pine student 403/CROSS_SCHOOL_DENIED, pine guardian 403/CROSS_SCHOOL_DENIED, GET pine visit 403/CROSS_SCHOOL_DENIED, GET pine student 403/CROSS_SCHOOL_DENIED changed=[]
+    # Subtest: C6 idempotent, conflict, cross-school, no-IdemKey semantics
+    ok 18 - C6 idempotent, conflict, cross-school, no-IdemKey semantics
+      ---
+      duration_ms: 100.399433
+      ...
+    # Subtest: C6 concurrent confirms: one winner (pg only)
+    ok 19 - C6 concurrent confirms: one winner (pg only) # SKIP
+      ---
+      duration_ms: 0.252144
+      ...
+# PROBE[pglite] C7 injection: grantsPickupAuthority:422/VALIDATION | confirmsHandoff+clearsHolds:422/VALIDATION | authorizesExit+marksCollected:422/VALIDATION | source:422/VALIDATION | actorRole:422/VALIDATION | delegationId:422/VALIDATION | schoolId:422/VALIDATION | restrictionDetail:422/VALIDATION | __proto__(literal):200/ok[false,false,false,false,false] | __proto__:400/VALIDATION | constructor:400/VALIDATION
+# PROBE[pglite] C7 clean confirm 200/ok flags=grantsPickupAuthority=false,confirmsHandoff=false,clearsHolds=false,authorizesExit=false,marksCollected=false
+# PROBE[pglite] C7 after reserve 409/VISIT_MISMATCH: re-confirm 200/ok flags=false,false,false,false,false
+    # Subtest: C7 authority flags constant false; injection / mass-assignment refused
+    ok 20 - C7 authority flags constant false; injection / mass-assignment refused
+      ---
+      duration_ms: 50.775253
+      ...
+    1..20
+ok 1 - P2-079s guardian arrival (pglite)
+  ---
+  duration_ms: 3496.199797
+  type: 'suite'
+  ...
+1..1
+# tests 20
+# suites 1
+# pass 19
+# fail 0
+# cancelled 0
+# skipped 1
+# todo 0
+# duration_ms 3995.750193
