@@ -4,12 +4,19 @@
  * "Thu Oct 15 2026 15:00:00 GMT-0500 (Central Daylight Time)" form, so it depends on the server's
  * own TZ (the box runs America/Chicago). sql.js returns the stored text. Same rules as the P2-088 r5
  * `isoTs` and P2-042/P2-059c `schoolDateOnly` in authorizationProtocolService.
+ * P2-103 (PF-1): the one helper for every Delegation, PickupPlan and PickupPlanChangeRequest
+ * date/time field (`isoTs` / `isoTsOrNull` for date-time, `schoolDateOnly` for date).
  */
 
 /** TIMESTAMPTZ → ISO 8601 UTC (toISOString form). Unparseable text is returned unchanged. */
 export function isoTs(value: unknown): string {
   const d = value instanceof Date ? value : new Date(String(value));
   return Number.isNaN(d.getTime()) ? String(value) : d.toISOString();
+}
+
+/** Nullable TIMESTAMPTZ → ISO 8601 UTC, or null when the column is NULL. */
+export function isoTsOrNull(value: unknown): string | null {
+  return value == null ? null : isoTs(value);
 }
 
 /** DATE → YYYY-MM-DD on every driver (pg Date at local or UTC midnight; sqlite text). */
