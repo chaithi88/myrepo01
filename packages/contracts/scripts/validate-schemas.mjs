@@ -1746,5 +1746,204 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
   });
 }
 
+// P2-097 Part 1: delegate-pass school timezone (additive, display only).
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const dir = join(root, 'fixtures', 'responses');
+  const v = (n) => ajv.getSchema(`rideguard-openapi#/components/schemas/${n}`);
+  const run = (name, fn) => { try { const r = fn(); console.log(`PASS P2-097 ${name}${r ? `: ${r}` : ''}`); passed += 1; } catch (err) { console.error(`FAIL P2-097 ${name}: ${err.message}`); failed += 1; } };
+  const flat = (x) => (x ?? '').replace(/\s+/g, ' ');
+  run('DelegatePassSnapshot.timezone is optional, nullable IANA string', () => {
+    const s = doc.components.schemas.DelegatePassSnapshot;
+    const t = s.properties.timezone;
+    if (!t || t.type !== 'string' || t.nullable !== true) throw new Error('shape');
+    if (s.required.includes('timezone')) throw new Error('must stay optional (additive)');
+    const d = flat(t.description);
+    for (const k of ['school.timezone', 'no migration', 'time zone unavailable', 'do NOT substitute device time', 'sole authority', 'Display only']) if (!d.includes(k)) throw new Error(`description missing: ${k}`);
+  });
+  run('all four claim routes return DelegatePassSnapshot', () => {
+    const ops = [['/claims/{claimToken}', 'get'], ['/claims/{claimToken}/approve-access', 'post'], ['/claims/{claimToken}/presentations', 'post'], ['/claims/{claimToken}/presentations/renew', 'post']];
+    for (const [p, m] of ops) { const r = doc.paths[p][m].responses['200'].content['application/json'].schema.$ref; if (r !== '#/components/schemas/DelegatePassSnapshot') throw new Error(`${m} ${p}`); }
+    return `${ops.length} routes`;
+  });
+  run('fixtures', () => {
+    const cases = [
+      ['delegate-pass-snapshot.with-timezone.response.json', true],
+      ['delegate-pass-snapshot.school-unknown.null-timezone.response.json', true],
+      ['delegate-pass-snapshot.legacy-no-timezone.response.json', true],
+      ['delegate-pass-snapshot.empty-timezone.invalid.json', false],
+      // Amendment: null dates only on the invalid-token snapshot; "" never.
+      ['delegate-pass-snapshot.invalid-token.null-dates.response.json', true],
+      ['delegate-pass-snapshot.invalid-token.empty-string-dates.invalid.json', false],
+      ['delegate-pass-snapshot.eligible.null-dates.invalid.json', false],
+      ['delegate-pass-snapshot.eligible.empty-string-dates.invalid.json', false],
+    ];
+    for (const [f, ok] of cases) { const val = v('DelegatePassSnapshot'); if (val(loadJson(join(dir, f))) !== ok) throw new Error(`${f} must be ${ok ? 'accepted' : 'rejected'}: ${JSON.stringify(val.errors)}`); }
+    const tz = loadJson(join(dir, cases[0][0])).timezone;
+    new Intl.DateTimeFormat('en-US', { timeZone: tz });
+    return `${cases.length} fixtures`;
+  });
+  run('amendment: schoolDate/windowStart/windowEnd nullable only for outcome invalid', () => {
+    const s = doc.components.schemas.DelegatePassSnapshot;
+    for (const k of ['schoolDate', 'windowStart', 'windowEnd']) { if (s.properties[k].nullable !== true || !s.required.includes(k)) throw new Error(k); }
+    const rule = (s.allOf ?? []).find((x) => x.if?.properties?.outcome?.not?.const === 'invalid');
+    if (!rule || rule.then.properties.schoolDate.type !== 'string') throw new Error('non-invalid outcomes must forbid null');
+    const val = v('DelegatePassSnapshot');
+    const base = loadJson(join(dir, 'delegate-pass-snapshot.with-timezone.response.json'));
+    for (const o of ['eligible', 'expired', 'revoked', 'consumed', 'wrong-window', 'unavailable', 'already-in-progress', 'denied']) {
+      if (val({ ...base, outcome: o, presentation: null, windowStart: null })) throw new Error(`${o} accepted null windowStart`);
+    }
+    return '8 non-invalid outcomes reject null';
+  });
+}
+
+// P2-097 Part 4: RG-016 PRD-009.2 — session-close 409 DISPOSITION_INCOMPLETE lists remaining students.
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const dir = join(root, 'fixtures', 'responses');
+  const v = (n) => ajv.getSchema(`rideguard-openapi#/components/schemas/${n}`);
+  const run = (name, fn) => { try { const r = fn(); console.log(`PASS P2-097p4 ${name}${r ? `: ${r}` : ''}`); passed += 1; } catch (err) { console.error(`FAIL P2-097p4 ${name}: ${err.message}`); failed += 1; } };
+  const flat = (x) => (x ?? '').replace(/\s+/g, ' ');
+  // Rules JSON Schema cannot express: count == length, order, generic message.
+  const rules = (b) => {
+    const d = b.details; const list = d.remainingStudents;
+    if (d.remainingCount !== list.length) throw new Error('remainingCount must equal remainingStudents.length');
+    for (let i = 1; i < list.length; i += 1) {
+      const a = list[i - 1]; const c = list[i];
+      const k = a.displayName.toLowerCase().localeCompare(c.displayName.toLowerCase());
+      if (k > 0 || (k === 0 && a.studentId > c.studentId)) throw new Error(`order at ${i}`);
+    }
+    for (const x of list) for (const t of [x.displayName, x.studentId, x.dismissalId]) if (b.message.includes(t)) throw new Error('message must be generic');
+  };
+  run('close 409: oneOf DispositionIncompleteError | plain ErrorBody (other codes)', () => {
+    const r = doc.paths['/sessions/{sessionId}/close'].post.responses['409'];
+    const one = r.content['application/json'].schema.oneOf;
+    if (one?.[0]?.$ref !== '#/components/schemas/DispositionIncompleteError') throw new Error('branch 1');
+    if (one[1].allOf[0].$ref !== '#/components/schemas/ErrorBody' || one[1].allOf[1].properties.code.not.const !== 'DISPOSITION_INCOMPLETE') throw new Error('branch 2');
+    const d = flat(r.description);
+    if (!d.includes('`HELD_STAFF_REQUIRED` is unchanged') || !d.includes('only after completeness')) throw new Error('HELD_STAFF_REQUIRED order');
+    const eb = doc.components.schemas.ErrorBody;
+    if (JSON.stringify(eb.required) !== JSON.stringify(['code', 'message', 'requestId']) || eb.properties.details) throw new Error('ErrorBody must stay unchanged');
+  });
+  run('DispositionIncompleteError shape frozen (state enum = non-terminal only)', () => {
+    const s = doc.components.schemas.DispositionIncompleteError;
+    const det = s.allOf[1].properties.details;
+    if (det.additionalProperties !== false) throw new Error('details must be closed');
+    if (s.additionalProperties !== undefined || s.allOf[1].additionalProperties !== undefined) throw new Error('top level must stay open like ErrorBody');
+    if (det.properties.remainingCount.minimum !== 1 || det.properties.remainingCount.type !== 'integer') throw new Error('remainingCount');
+    const it = det.properties.remainingStudents.items;
+    if (it.additionalProperties !== false || JSON.stringify(it.required) !== JSON.stringify(['studentId', 'displayName', 'dismissalId', 'state'])) throw new Error('items');
+    const nonTerminal = ['expected', 'staging_requested', 'staging_acknowledged', 'ready_for_pickup', 'release_authorized'];
+    if (JSON.stringify(it.properties.state.enum) !== JSON.stringify(nonTerminal)) throw new Error('state enum');
+    const all = doc.components.schemas.StudentDismissalState.enum;
+    if (!nonTerminal.every((x) => all.includes(x))) throw new Error('enum not subset of StudentDismissalState');
+    const d = flat(s.description);
+    for (const k of ['never truncated', 'remainingCount == remainingStudents.length', 'versioned contract change', '`school_admin` only', 'school-scoped', 'Names only', 'generic']) if (!d.includes(k)) throw new Error(`description: ${k}`);
+  });
+  run('details closed (extra key rejected); top-level body stays open like ErrorBody', () => {
+    const val = v('DispositionIncompleteError');
+    const good = loadJson(join(dir, 'close-session.disposition-incomplete.error.json'));
+    if (val(loadJson(join(dir, 'close-session.disposition-incomplete.details-extra-key.invalid.json')))) throw new Error('extra key under details accepted');
+    if (!val({ ...good, traceHint: 'synthetic' })) throw new Error('top-level extra key must stay allowed (ErrorBody is open)');
+  });
+  run('fixtures (schema + count/order/message rules)', () => {
+    const val = v('DispositionIncompleteError');
+    const good = loadJson(join(dir, 'close-session.disposition-incomplete.error.json'));
+    if (!val(good)) throw new Error(`valid: ${JSON.stringify(val.errors)}`);
+    rules(good);
+    if (!v('ErrorBody')(good)) throw new Error('must still satisfy ErrorBody');
+    const bad = [
+      ['close-session.disposition-incomplete.count-mismatch.invalid.json', 'rules'],
+      ['close-session.disposition-incomplete.missing-display-name.invalid.json', 'schema'],
+      ['close-session.disposition-incomplete.guardian-contact-leak.invalid.json', 'schema'],
+      ['close-session.disposition-incomplete.empty-list.invalid.json', 'schema'],
+      ['close-session.disposition-incomplete.terminal-state.invalid.json', 'schema'],
+      ['close-session.disposition-incomplete.details-extra-key.invalid.json', 'schema'],
+    ];
+    for (const [f, how] of bad) {
+      const x = loadJson(join(dir, f));
+      const schemaOk = val(x);
+      let rulesOk = true; try { rules(x); } catch { rulesOk = false; }
+      if (how === 'schema' && schemaOk) throw new Error(`${f} must fail schema`);
+      if (how === 'rules' && (!schemaOk || rulesOk)) throw new Error(`${f} must pass schema but fail count rule`);
+    }
+    return `${bad.length + 1} fixtures`;
+  });
+}
+
+// P2-097 Part 5: GET /me membership school timezone (additive, display only).
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const dir = join(root, 'fixtures', 'responses');
+  const v = (n) => ajv.getSchema(`rideguard-openapi#/components/schemas/${n}`);
+  const run = (name, fn) => { try { const r = fn(); console.log(`PASS P2-097p5 ${name}${r ? `: ${r}` : ''}`); passed += 1; } catch (err) { console.error(`FAIL P2-097p5 ${name}: ${err.message}`); failed += 1; } };
+  const flat = (x) => (x ?? '').replace(/\s+/g, ' ');
+  run('MeResponse.memberships[].timezone is optional, nullable IANA string (minLength 1), same meaning as DelegatePassSnapshot.timezone', () => {
+    if (doc.paths['/me'].get.responses['200'].content['application/json'].schema.$ref !== '#/components/schemas/MeResponse') throw new Error('/me must return MeResponse');
+    const item = doc.components.schemas.MeResponse.properties.memberships.items;
+    const t = item.properties.timezone;
+    if (!t || t.type !== 'string' || t.nullable !== true || t.minLength !== 1) throw new Error('shape');
+    if ((item.required ?? []).includes('timezone')) throw new Error('must stay optional (additive)');
+    const d = flat(t.description);
+    for (const k of ['school.timezone', 'no migration', 'DelegatePassSnapshot.timezone', 'Display only', 'time zone unavailable', 'do NOT substitute device time']) if (!d.includes(k)) throw new Error(`description missing: ${k}`);
+    const snap = doc.components.schemas.DelegatePassSnapshot.properties.timezone;
+    if (snap.type !== t.type || snap.nullable !== t.nullable || snap.minLength !== t.minLength) throw new Error('must match DelegatePassSnapshot.timezone shape');
+  });
+  run('admin Membership component unchanged (no timezone)', () => {
+    if (doc.components.schemas.Membership.properties?.timezone) throw new Error('Membership (assign shape) must not gain timezone');
+  });
+  run('fixtures', () => {
+    const cases = [
+      ['me.with-timezone.response.json', true],
+      ['me.legacy-no-timezone.response.json', true],
+      ['me.null-timezone.response.json', true],
+      ['me.empty-timezone.invalid.json', false],
+    ];
+    for (const [f, ok] of cases) { const val = v('MeResponse'); if (val(loadJson(join(dir, f))) !== ok) throw new Error(`${f} must be ${ok ? 'accepted' : 'rejected'}: ${JSON.stringify(val.errors)}`); }
+    new Intl.DateTimeFormat('en-US', { timeZone: loadJson(join(dir, cases[0][0])).memberships[0].timezone });
+    return `${cases.length} fixtures`;
+  });
+}
+
+// P2-097b: Architect review of Teacher P2-093 — as-built documentation only (no schema change).
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const run = (name, fn) => { try { const r = fn(); console.log(`PASS P2-097b ${name}${r ? `: ${r}` : ''}`); passed += 1; } catch (err) { console.error(`FAIL P2-097b ${name}: ${err.message}`); failed += 1; } };
+  const flat = (x) => (x ?? '').replace(/\s+/g, ' ');
+  const auth = doc.paths['/dismissals/{dismissalId}/handoff'].post;
+  const phys = doc.paths['/dismissals/{dismissalId}/confirm-physical-handoff'].post;
+  const reserve = doc.paths['/visits/{visitId}/students/{studentId}/reserve-release'].post;
+  run('authorizeHandoff documents driver verification + authorized_driver gates as built, both OPEN for Chandra', () => {
+    const d = flat(auth.description);
+    for (const k of ['403 `DRIVER_VERIFICATION_REQUIRED`', 'Only `enhanced_verifier` can record', 'walk-up guardian needs a driver verification is OPEN for Chandra', 'active `authorized_driver` row', 'not matched to the committed party', 'is OPEN for Chandra']) if (!d.includes(k)) throw new Error(`missing: ${k}`);
+    if (!flat(auth.responses['403'].description).includes('DRIVER_VERIFICATION_REQUIRED')) throw new Error('403 list lost DRIVER_VERIFICATION_REQUIRED');
+  });
+  run('authorizeHandoff documents as-built 404 codes and no replay flag', () => {
+    const d = flat(auth.description);
+    for (const k of ['`DISMISSAL_NOT_FOUND`', '`VISIT_NOT_FOUND`', 'replays the original status and body verbatim', 'There is **no** `replay` flag', '`IDEMPOTENCY_KEY_REUSE`']) if (!d.includes(k)) throw new Error(`missing: ${k}`);
+    if (auth.responses['200'].content) throw new Error('200 schema must stay unchanged (no schema added)');
+  });
+  run('confirmPhysicalHandoff documents replay as built and a separate staff action', () => {
+    const d = flat(phys.description);
+    for (const k of ['**no** `replay` flag', 'separate staff action', 'specs/05 :24', 'ADR-008']) if (!d.includes(k)) throw new Error(`missing: ${k}`);
+    if (phys.responses['200'].content) throw new Error('200 schema must stay unchanged');
+  });
+  run('reserveVisitRelease documents edgeEpoch source + known gap; request schema unchanged', () => {
+    const d = flat(reserve.description);
+    for (const k of ['server-managed edge controller epoch', 'the server uses `1`', '409 `STALE_EPOCH`', 'no read route exposes the current epoch', 'future versioned contract change']) if (!d.includes(k)) throw new Error(`missing: ${k}`);
+    const r = doc.components.schemas.ReserveVisitReleaseRequest;
+    if (r.additionalProperties !== false || JSON.stringify(r.required) !== JSON.stringify(['sessionId', 'edgeEpoch'])) throw new Error('ReserveVisitReleaseRequest changed');
+  });
+  run('reserve keeps restricted party → VISIT_MISMATCH (P2-087 §6) and never PICKUP_RESTRICTED', () => {
+    const d = flat(reserve.description);
+    if (!d.includes('recorded party not eligible per shared `guardianEligibility`')) throw new Error('restricted → VISIT_MISMATCH text');
+    if (d.includes('PICKUP_RESTRICTED') || flat(reserve.responses['409']?.description).includes('PICKUP_RESTRICTED')) throw new Error('PICKUP_RESTRICTED must not be a reserve code');
+  });
+}
+
 console.log(`---\npassed=${passed} failed=${failed}`);
 process.exit(failed === 0 ? 0 : 1);

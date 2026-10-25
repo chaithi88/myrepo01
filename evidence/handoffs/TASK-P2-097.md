@@ -1,0 +1,235 @@
+# TASK-P2-097 — Architect completion wave (Oct 25)
+
+Authorization: Chandra, Oct 25 2026 2:15 PM CT, as reported by Coordinator.
+Rules: local only, no remotes, no push, synthetic data; contracts/docs/handoffs only, no product code.
+Branch: `task/P2-097-architect-completion` from main `1a6d0f5` (expected 1a6d0f5 — matched; no intervening commits).
+
+## Part 1 — Delegate-pass timezone contract (for Backend P2-094, Parent P2-095)
+
+### What I read
+- `task/P2-095-parent-school-tz` and `task/P2-094-delegate-pass-tz`: both at `1fe6030` (an ancestor of main), with **no commits beyond main** and clean worktrees. Parent had no work to read yet, so the contract is derived from main.
+- `database/schema.sql:19`: `school.timezone TEXT NOT NULL -- IANA` (already exists).
+- `services/cloud-api/src/db/seed.ts:73,77`: both synthetic schools use `America/Chicago`.
+- `openapi.yaml`: `resolveClaim`, `approveClaimAccess`, `mintClaimPresentation` and `renewClaimPresentation` all return `DelegatePassSnapshot` (additionalProperties false; no timezone before this change).
+- Existing convention: the field is named `timezone` (IANA) on ParentTodayResponse, the pickup-plan list/detail responses and PickupPlanChangeRequestListResponse. `apps/delegate-web/src/lib/dateDisplay.ts` (P2-069, a copy of the parent-web file) already reads a field called `timezone` and falls back to the device zone with a zone abbreviation.
+- `claimPresentationService.ts:98-112`: `formatWindowLabel` hard-codes `America/Chicago` and a "CT" suffix.
+
+### Contract (additive)
+| Item | Decision |
+|---|---|
+| Source | Existing `school.timezone` column of the grant's school (`delegation.school_id`). **No migration.** |
+| Field | `DelegatePassSnapshot.timezone`. I used the existing name rather than `schoolTimeZone` because the same field is already called `timezone` on four responses and the shared `dateDisplay` helper expects that name. |
+| Routes | All four claim routes (resolve, approve-access, mint, renew). No other delegate-facing response returns times. |
+| Required / nullable | Optional in the schema, so older servers stay conformant. Nullable. Backend SHOULD always send it for snapshots built from a grant. It is `null` only when the school cannot be determined (for example, outcome `invalid` or an unknown school). Empty string is rejected (`minLength: 1`). |
+| Fallback | **Amended (see below).** If the field is absent, `null` or not a valid IANA zone, the client shows an explicit "time zone unavailable" state and does **not** substitute device time. |
+| Authority | Display only. Instants stay UTC. The server stays the sole authority on presentation validity and expiry (validated server-side against `expiresAt`). The device clock and this field never extend or shorten a pass. |
+
+### Files
+- `packages/contracts/openapi/openapi.yaml`: the `DelegatePassSnapshot.timezone` property, plus a note on `resolveClaim`.
+- `packages/contracts/fixtures/responses/delegate-pass-snapshot.*.json` (4 files): with-timezone, school-unknown/null, legacy without the field (accepted), and empty string (rejected).
+- `packages/contracts/scripts/validate-schemas.mjs`: P2-097 block with 3 tests.
+- `docs/architecture/ARCHITECTURE_STATUS.md`: note appended.
+- Validator (`npm test` in packages/contracts, normal node_modules): **passed=172 failed=0** (169 before).
+
+### Notes for Backend P2-094 (not edited by me)
+- Select `school.timezone` along with `school.name` in `buildSnapshot` and emit it as `timezone`. Emit `null` in `emptyInvalidSnapshot`.
+- `formatWindowLabel` should format in the school's timezone instead of the hard-coded `America/Chicago` / "CT". The output is the same for both seeded schools.
+
+### Flags for Chandra
+1. **Pre-existing contract drift (not caused by this change):** `emptyInvalidSnapshot` (`claimPresentationService.ts:238-255`) emits `""` for `schoolDate`, `windowStart` and `windowEnd`. These fields are declared `format: date` / `date-time` and required, so the current invalid-token response does not validate against the OpenAPI. Options are to make those fields nullable in the contract or have Backend emit placeholders. This is a contract and product decision, so I have not resolved it.
+2. **Field name:** I chose `timezone` over the brief's example `schoolTimeZone` for consistency with the existing responses. If you prefer `schoolTimeZone`, it is a rename before Backend and Parent implement.
+3. **Should the field become required later?** I recommend making it required once P2-094 ships. That would be a follow-up contract change.
+
+Remotes: none configured; nothing pushed.
+
+### Part 1 amendment (Coordinator decisions relayed Oct 25 2026 ~2:22 PM CT)
+- **Null dates on the invalid-token snapshot only.** `schoolDate`, `windowStart` and `windowEnd` are now `nullable` but still required. The schema-level `allOf` `if outcome ≠ invalid then type: string` rule makes null legal **only** for outcome `invalid`, the same if/then style already used by GuardianArrival and the dismissal schemas. Backend sends `null` there, never `""` and never placeholder values. Valid snapshots keep non-null, well-formed values. Empty strings already fail `format: date` / `date-time`. This resolves Part 1 flag 1.
+- **New fixtures:** `delegate-pass-snapshot.invalid-token.null-dates.response.json` (passes); `…invalid-token.empty-string-dates.invalid.json`, `…eligible.null-dates.invalid.json` and `…eligible.empty-string-dates.invalid.json` (all fail). A new test checks that all 8 non-invalid outcomes reject a null `windowStart`.
+- **Name:** stays `timezone`. Making it required is a separate later step. This resolves flags 2 and 3.
+- **Fallback reversed:** missing, null or invalid `timezone` means the client shows an explicit "time zone unavailable" state and does not use device time. The field is still display only, and the server's `expiresAt` is still the authority.
+- **Impact (not edited by me):** `emptyInvalidSnapshot` in `claimPresentationService.ts` (Backend P2-094) must send `null` instead of `""` for the three fields. The P2-069 helper on main (`apps/delegate-web/src/lib/dateDisplay.ts:1-17` and its parent-web copy) still falls back to the device zone. Under this decision, that fallback is wrong for the delegate pass, so Parent P2-095 needs to change it.
+- Validator: **passed=173 failed=0**.
+
+## Part 2 — Teacher P2-093 conformance review (Architect, read-only on Teacher code)
+- **Reviewed:** Teacher branch `task/P2-093-teacher-enhanced-guardian-pickup` at tip `ab7828b` (base `1fe6030`, impl `10a052b`). The worktree was clean, and I read it only; no Teacher file was edited. I read the Backend code on main without editing it.
+- **My branch:** `task/P2-097b-architect-teacher-review` from main `25dd4a0`, as briefed.
+  - Main has since moved to `ab75ae7`. I checked the commits in between: they are P2-092 and P2-100 evidence, `infra/DEMO_REFRESH_RUNBOOK.md` and `docs/delivery`. None touches contracts or code.
+- **Approvals:** P2-087 D1-D9 were approved by Chandra on Oct 16 2026 at 9:37 AM CT, as reported by Coordinator (proposal :3). Chandra's Oct 25 mandate is that arrival, authorization, commit and handoff stay distinct, as reported by Coordinator.
+- **Line numbers:** OpenAPI lines marked "base" refer to `25dd4a0`. Teacher lines refer to `ab7828b`.
+
+### Verdict: **PASS** for the P2-093 diff
+- **Blocking:** none in the P2-093 diff.
+- **Required Teacher follow-up:** (e). This is the older ready-card on `/pickup`, which predates P2-093, so it is not in the P2-093 diff. Coordinator should decide whether (e) gates RG-016 Enhanced guardian acceptance. My recommendation is that it does gate it.
+- **Non-blocking:** N1–N4 below. Gaps (a) and (b) also carry OPEN items for Chandra.
+
+### Contract conformance (client vs main `openapi.yaml`)
+| Area | Teacher | Contract | Result |
+|---|---|---|---|
+| Paths | `api.ts:391` `/v1/visits/{v}/students/{s}/reserve-release`; `:406` `/v1/release-reservations/{r}/commit-consumption`; `:223` handoff; `:237` confirm-physical | spec paths have no `/v1`; `/v1` is the runtime prefix (convention) | conform |
+| Headers | `api.ts:88` `authorization: Bearer`, `:89` `x-school-id`, `:96` `idempotency-key` (per-step key, `GuardianPickupPanel.tsx:126`) | `SchoolIdHeader`, `IdempotencyKey` required (base :3884-3893) | conform |
+| Reserve body | `GuardianPickupPanel.tsx:152` `{sessionId, edgeEpoch}` | `ReserveVisitReleaseRequest` closed; required `sessionId`, `edgeEpoch`; `authorizationRevision` optional and ignored for a guardian | conform (edgeEpoch source: gap b) |
+| Commit body | `api.ts:397-409` `{}` | `CommitReservationRequest` empty, closed | conform |
+| Authorize / physical bodies | `GuardianPickupPanel.tsx:176-181` `{expectedVersion, visitId}`; `:193-198` `{expectedVersion, releaseCommitId}` | `AuthorizeHandoffRequest` (`verificationId` and `delegationId` optional), `ConfirmPhysicalHandoffRequest` | conform. With no `verificationId`, the server accepts any verification on the visit (`dismissalService.ts:506-511`). |
+| Response identity (D7) | `types.ts:169-193` mirrors schemas; kept: `guardianPickup.ts:75-97` (ids + `partyType`), shown: `:100-102` (`partyType` only) | `partyType` only; no guardian id | conform |
+| `replay:true` | `guardianPickup.ts:252-271` treats a replay as the same success, with no double-advance; note shown at `GuardianPickupPanel.tsx:158,169` | reserve/commit `replay` (base :2622, :2716) | conform |
+| Error codes | `guardianPickup.ts:199-233`: VISIT_MISMATCH :207, ALREADY_CONSUMED :209, PICKUP_RESTRICTED :210, AUTHORIZATION_INVALID :211, DELEGATION_MISMATCH :214, NOT_ASSOCIATED :225; any 404 → generic "Not found or unavailable for this school." :205 | reserve/commit/handoff code lists | conform |
+| 404 for another school | live run: reserve 404 `NOT_FOUND`, authorize 404 `DISMISSAL_NOT_FOUND` (Teacher handoff) | authorize 404 said `NOT_FOUND` (base :1000), but the server emits `DISMISSAL_NOT_FOUND` (`dismissalService.ts:214`) / `VISIT_NOT_FOUND` (`visitService.ts:807`) | **contract drift (ours), fixed** below. Teacher was unaffected because it handles any 404 generically. |
+
+The client has no mismatch against the contract. The only drift is contract vs server on the authorize 404 code, now documented as built.
+
+### P2-087 D1–D9, item by item (`docs/architecture/ENHANCED_GUARDIAN_RESERVE_COMMIT_PROPOSAL.md`)
+| D | Decision (line) | Teacher evidence | Result |
+|---|---|---|---|
+| D1 | guardian-only Enhanced path (a) (:94) | Enhanced + `pickup_staff` only (`guardianPickup.ts:59-68`). Reserve needs a recorded guardian party (`:149`), and arrival itself is never treated as authority. | conform |
+| D2 | R-A party-neutral routes (:95) | `api.ts:380-409` | conform. The panel drives only guardian parties (`guardianPickup.ts:149`); delegates stay on the existing delegate flow. This is acceptable. |
+| D3 | recheck eligibility at handoff (:96) | Server-side. The 403 `AUTHORIZATION_INVALID` copy is at `guardianPickup.ts:211-212`, and a refusal after commit is live-tested. | conform |
+| D4 | delegation routes refuse a non-recorded party (:97) | Copy `DELEGATION_MISMATCH` at `guardianPickup.ts:214-215`; live-tested | conform |
+| D5 | reuse 409 `VISIT_MISMATCH` (:98, table :70) | Generic copy at `guardianPickup.ts:207-208`, with no `PARTY_MISMATCH` handling | conform |
+| D6 | schema S-A (:99) | Server only. Client types allow `delegationId: null` (`types.ts:172,187`). | n/a / conform |
+| D7 | `partyType` only (:100) | `guardianPickup.ts:75-102`; `GuardianPickupPanel.tsx:244-250` | conform |
+| D8 | audit only (:101) | No event consumption added | conform |
+| D9 | no auto-void (:102) | No void/cancel call; an expired reservation re-enables reserve (`guardianPickup.ts:151`) | conform |
+
+### Gap rulings
+**(a)/(1) Driver verification and an active `authorized_driver` row at authorize (guardian path)**
+- **Driver verification is by design.**
+  - specs/03 :17 says Enhanced "additionally requires valid driver verification".
+  - specs/05 :7 says "Only authorized Enhanced verifiers can record driver verification".
+  - The OpenAPI authorize 403 guard list includes `DRIVER_VERIFICATION_REQUIRED` (base :987), and the text says "A driver verification alone … is not enough" (base :959-960), which implies verification is also required.
+  - Server: `dismissalService.ts:499-522`. Owner: none.
+  - **OPEN for Chandra:** whether a walk-up guardian with no vehicle needs a *driver* verification. specs/05 :16 leaves the ID check to school policy.
+- **The `authorized_driver` row is an undocumented gate as built.**
+  - `dismissalService.ts:513-517, 519` requires any active `authorized_driver` row for the student at the school. The row is not bound to the committed party, and only the seed writes it (`seed.ts:313-317`; no API).
+  - The contract listed only committed consumption, the D3 recheck and `delegationId` as `AUTHORIZATION_INVALID` causes. Leaving the gate out was our omission, so I documented it in the contract as built (below).
+  - **OPEN for Chandra:** keep the gate for a guardian party, or rely on D3 `guardianEligibility` alone. If Chandra drops it, the owner is a Backend fix.
+  - Not ruled a Backend defect today, because no approved document excludes it.
+
+**(b)/(2) No API exposes edgeEpoch; the client hardcodes 1**
+- **This is a contract gap and the owner is us.**
+  - The server compares the value with the school's `edge_controller_epoch`, defaulting to 1 (`authorizationProtocolService.ts:311-316, 959-960`). The seed sets 1 for Oak and Pine (`seed.ts:321-322`).
+  - specs/05 :24 assumes the *edge* supplies the epoch. specs/18 :49 makes it server-managed.
+  - A cloud-direct browser client therefore has no contracted source.
+- **Done now:** I documented the source and the known gap (below).
+- **Not done:** exposing the epoch (or retiring it for cloud-direct clients) is a future versioned contract change that needs an Architect proposal. It is not decided here.
+- **Teacher:** `GuardianPickupPanel.tsx:38-39` (`= 1`) is acceptable for local synthetic only (N3). It is not a Backend defect.
+
+**(c)/(3) Restricted party at reserve → `VISIT_MISMATCH`, not `PICKUP_RESTRICTED`**
+- **By design.** Primary citation: proposal §6, row :64, "no/ineligible arriving party, party not linked, **restricted guardian** → 409 `VISIT_MISMATCH` (existing family-match code)". It was approved with D1-D9 (:3).
+- It is also in the OpenAPI reserve check order (base :2612-2616), and the server implements it at `authorizationProtocolService.ts:186-193`.
+- `PICKUP_RESTRICTED` is an arrival-only code: ADR-012 (`DECISIONS.md:134`) and the RG-016 proposal :69.
+- **Coordinator's "D5 reuse" is partly refuted.**
+  - D5 (:98; table :70) decides the *party-mismatch* code, i.e. a delegation that is not the recorded party.
+  - The restricted case is settled by §6 :64, not by D5.
+  - Both reuse `VISIT_MISMATCH`, so the outcome is the same, and the server comment (`authorizationProtocolService.ts:171-172`) labels it D5 too.
+- **Owner:** none.
+
+**(d)/(4) Authorize and physical responses carry no `replay` flag**
+- **By design / as built.** On a replay the server returns the stored status and body verbatim (`register.ts:706` handoff, `:737` physical).
+- The `replay` field is defined only on the P2-088c/delegation protocol schemas. The contract was silent here, and that gap is ours; I documented it (below).
+- **Backend:** no change. **Teacher:** fine as is, because it applies the returned `DismissalDto` state either way.
+
+**(e) Ready-card runs authorize then physical in one dialog**
+- **Enhanced: it must be split into two separate user actions**, which may share one guided screen. The docs settle this:
+  - specs/05 :24: "Staff separately confirms actual physical handoff … Both actions may share one guided screen; electronic authorization alone never means collected".
+  - ADR-008 (`DECISIONS.md:80`, status *proposed*): "staff confirms physical handoff separately".
+  - specs/08 :27 says the screen distinguishes "release commit pending, and physical handoff completed".
+  - specs/18 :23 requires the response to distinguish electronic from physical.
+- **Teacher code:**
+  - `apps/teacher-web/src/app/pickup/page.tsx:131-207` (`commitHandoff`) calls `authorizeHandoff` at `:157`, then `confirmPhysicalHandoff` at `:184` after one confirm in `HandoffConfirmDialog` (`:535-541`).
+  - It is reachable in Enhanced from the ready list (`:422`) and from `EnhancedVerifierPanel` `onRequestPhysicalHandoff` (`:355-368`).
+  - The code predates P2-093 (same chain at `1fe6030`). The P2-093 panel itself is compliant: each step is its own click (`GuardianPickupPanel.tsx:212-216`, `data-auto-chain="false"`).
+- **Owner: Teacher change** (follow-up task).
+- **Standard: OPEN for Chandra.**
+  - specs/08 :18 describes one "confirms the actual handoff … and commits the action".
+  - specs/18 :23 requires only that the response distinguish the two, and C1 is open.
+  - The documents do not require two user actions in Standard. Whether the Oct 25 mandate extends to Standard is Chandra's call.
+
+### Non-blocking items (Teacher unless noted)
+- **N1:** `guardianPickup.ts:220` says `CROSS_SCHOOL_DENIED` means "this visit belongs to another school". That code is the `X-School-Id` membership check; another school's resource is an opaque 404. Suggested copy: "Not a member of this school."
+- **N2:** the physical step requires the in-memory commit (`guardianPickup.ts:159-164`). After a reload the panel cannot confirm physical handoff, so staff fall back to the ready-card, which is item (e). Recommend deriving it from `dismissal.releaseCommitId`/state.
+- **N3:** the `edgeEpoch` hardcode (`GuardianPickupPanel.tsx:39`) is synthetic only, pending the gap (b) contract follow-up (owner: us).
+- **N4 (us, done):** the authorize 404 code drift is documented as built.
+
+### Contract change on this branch (documentation only; no schema, fixture or behaviour change)
+- **`authorizeHandoff`:** new P2-097b block covering:
+  - the driver-verification gate (OPEN item noted);
+  - the `authorized_driver` gate as built (OPEN for Chandra);
+  - 404 codes as built (`DISMISSAL_NOT_FOUND`, `VISIT_NOT_FOUND`);
+  - replay verbatim with no `replay` flag.
+- **`confirmPhysicalHandoff`:** replay as built, with a note that it is a separate staff action (specs/05 :24, ADR-008).
+- **`reserveVisitRelease`:** the edgeEpoch source (server-managed, default 1, `STALE_EPOCH`) and the known gap. The future change is not decided.
+- **Validator:** 5 new `P2-097b` tests, including guards that the 200 responses and `ReserveVisitReleaseRequest` stay unchanged and that reserve never lists `PICKUP_RESTRICTED`. Result: **passed=182 failed=0** (was 177).
+
+RG-016 and SEC-004 stay open. Local only, no remotes, no push.
+
+## Part 3 — RG-016 acceptance matrix
+Written to `docs/architecture/RG016_ACCEPTANCE_MATRIX.md`, as of main `1a6d0f5`.
+
+Criteria source: `docs/delivery/tasks.csv:17` (RG-016 acceptance), linked requirements PRD-006 and PRD-009 (`docs/source-package/specs/01_Product_Requirements.md:14,17`), and T41/T42 (`13_Test_Strategy_and_Acceptance.md:26`, mapped to PRD-009 by `docs/product/REQUIREMENTS_TRACEABILITY.md:18`). All quoted verbatim. Multi-sentence PRDs are split into rows without changing the text.
+
+Counts: **Met 3** (RG-016 disposition-at-close, PRD-006.1 RCC workspaces, T42 held at close). **Not met 2** (PRD-009.1 bus/walker dismissal, T41). **Unverified 5** (PRD-006.2–.4, PRD-009.2–.3).
+
+RG-016 and SEC-004 stay open; no closure is claimed.
+
+## Part 4 — RG-016 PRD-009.2: remaining students on session-close 409
+
+Shape frozen by Coordinator (already sent to Backend P2-094 and RCC), plus two tightenings at 2:28 PM CT. Contracts, fixtures and tests only.
+
+### Contract
+- `POST /sessions/{sessionId}/close` 409 now has explicit content: `oneOf` [`DispositionIncompleteError`, `ErrorBody` with `code ≠ DISPOSITION_INCOMPLETE`]. Every other 409 code keeps the plain `ErrorBody`. `ErrorBody` itself is unchanged.
+- `DispositionIncompleteError` = `allOf` [`ErrorBody`, { `code: DISPOSITION_INCOMPLETE`, required `details` }]:
+  - `details.remainingCount`: integer, at least 1.
+  - `details.remainingStudents`: at least 1 item. Each item is `{ studentId: uuid, displayName: string (minLength 1), dismissalId: uuid, state }` with `additionalProperties: false`.
+  - `state`: an enum of exactly the non-terminal `StudentDismissalState` values (`expected`, `staging_requested`, `staging_acknowledged`, `ready_for_pickup`, `release_authorized`). Terminal values are invalid.
+- Rules in the description:
+  - one entry per non-terminal dismissal;
+  - the list is **never truncated**, and `remainingCount == remainingStudents.length`; any future cap is a new versioned contract change;
+  - order is `displayName` ascending (case-insensitive), then `studentId`;
+  - `school_admin` only, matching the close route, and school-scoped (403/404 unchanged, with no list);
+  - names only (no guardian, contact, restriction or custody data);
+  - `message` is generic (no names or ids);
+  - `HELD_STAFF_REQUIRED` is unchanged and evaluated only after completeness passes.
+
+### Fixtures and tests
+- Valid: `close-session.disposition-incomplete.error.json` (3 synthetic students; one pair shares a displayName and is tie-broken by studentId; mixed-case ordering).
+- Invalid:
+  - `…count-mismatch` (schema-valid, fails the count rule);
+  - `…missing-display-name`;
+  - `…guardian-contact-leak` (an extra `guardianPhone` on an item);
+  - `…empty-list`;
+  - `…terminal-state` (`state: handed_over`).
+- Validator: new block `P2-097p4` (3 tests). Count, order and generic-message are checked in code because JSON Schema can't express them. I also checked ad hoc that the 409 `oneOf` accepts a plain `STALE_VERSION` or `HELD_STAFF_REQUIRED` body and rejects `DISPOSITION_INCOMPLETE` without `details`.
+- `npm test`: **passed=176 failed=0** (173 before); **177/0** after the `details` follow-up.
+
+### Notes for Backend P2-094 (not edited by me)
+- `sessionService.ts:415-447` throws on the **first** non-terminal row, with message `Dismissal <id> is <state> …`, and checks held staff in the same loop. To conform it must:
+  - collect all non-terminal rows first and return the full sorted list;
+  - use a generic message;
+  - run the `HELD_STAFF_REQUIRED` check only after completeness passes;
+  - read `displayName` from `student.display_name`.
+
+### Follow-up: `details` closed (Architect technical call, Oct 25 2026 ~2:29 PM CT)
+- `DispositionIncompleteError.details` now has `additionalProperties: false`, so its only keys are `remainingCount` and `remainingStudents`. Items were already closed. The **top-level body stays open**, like every `ErrorBody`.
+- New invalid fixture: `close-session.disposition-incomplete.details-extra-key.invalid.json` (`details.guardianPhone`).
+- New test: an extra key under `details` is rejected, while an extra top-level key is still accepted.
+- This resolves the earlier flag.
+
+### Matrix
+- PRD-009.2 row updated: contract defined (P2-097 Part 4), Backend P2-094 pending. It stays **UNVERIFIED**.
+
+## Part 5: school timezone on GET /me (Architect, Oct 25 2026 ~2:40 PM CT)
+Branch `task/P2-097c-me-timezone` (separate worktree `/workspace/rideguard-wt-architect-p5`), base main `25dd4a0`. Local only, not pushed.
+
+### Contract (additive)
+- `MeResponse.memberships[].timezone`: `type: string`, `nullable: true`, `minLength: 1`, **optional** (not in `required`). Inline on the membership item, since `MeResponse` has no nested school object (location decided by Architect and already sent to Backend).
+- Same name and meaning as `DelegatePassSnapshot.timezone` (P2-097 Part 1): IANA name from the existing `school.timezone` column (`database/schema.sql:19`, NOT NULL, IANA), so **no migration**. Display only; never an authorization input; instants stay UTC. `null` only when the school row can't be read. If absent, `null` or not a valid IANA zone, clients show an explicit "time zone unavailable" state with **no device fallback**. Empty string is rejected.
+- The separate admin `Membership` component (assign shape) is unchanged.
+
+### Fixtures and tests
+- `fixtures/responses/me.with-timezone.response.json` (valid, `America/Chicago`), `me.legacy-no-timezone.response.json` (valid), `me.null-timezone.response.json` (valid), `me.empty-timezone.invalid.json` (rejected).
+- Validator block `P2-097p5` (3 tests): shape/optionality/description wording and parity with `DelegatePassSnapshot.timezone`; admin `Membership` has no `timezone`; the 4 fixtures.
+- `npm test`: **passed=180 failed=0** (177 before).
+
+### Backend source (read-only pointer, not edited)
+- cloud-api `GET /v1/me` handler: `services/cloud-api/src/routes/register.ts:122-136`. It builds the single membership from `resolveActor` (`services/cloud-api/src/auth/actor.ts:62`, which selects from `membership` only). Backend should select `school.timezone` for `actor.schoolId` (e.g. join `school` in the actor query or a separate lookup) and emit it as `memberships[0].timezone`.
+- Consumers: RCC (P2-096) and Parent `cloudClient.ts:148`, so neither hard-codes Chicago.

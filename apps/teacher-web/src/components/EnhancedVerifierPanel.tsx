@@ -41,6 +41,7 @@ export function EnhancedVerifierPanel({
   connection,
   onConsumptionCommitted,
   onRequestPhysicalHandoff,
+  onGuardianArrivalRecorded,
   physicalCompleted,
 }: {
   actor: ActorSession;
@@ -55,6 +56,8 @@ export function EnhancedVerifierPanel({
   connection: ConnectionStatus;
   onConsumptionCommitted?: (releaseCommitId: string, studentId: string) => void;
   onRequestPhysicalHandoff?: (studentId: string) => void;
+  /** P2-093: forwarded to GuardianArrivalPanel. */
+  onGuardianArrivalRecorded?: (studentId: string) => void;
   physicalCompleted?: boolean;
 }) {
   const roles = actor.roles;
@@ -395,6 +398,7 @@ export function EnhancedVerifierPanel({
         studentIds={studentIds.length ? studentIds : (validateResult?.studentId ? [validateResult.studentId] : [])}
         mode={mode ?? 'ENHANCED_SECURITY'}
         online={online}
+        onArrivalRecorded={onGuardianArrivalRecorded}
       />
       ) : null}
     </section>

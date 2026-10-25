@@ -1,0 +1,282 @@
+▶ P2-099 0018 source shape
+  ✖ ADD CONSTRAINT only inside a pg_constraint-guarded DO block; index IF NOT EXISTS; no destructive DDL (3.416878ms)
+    AssertionError [ERR_ASSERTION]: has a DO $$ block
+        at TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2099/services/cloud-api/test/migration-0018-idempotent-p2-099.test.ts:35:12)
+        at Test.runInAsyncScope (node:async_hooks:206:9)
+        at Test.run (node:internal/test_runner/test:796:25)
+        at Test.start (node:internal/test_runner/test:702:17)
+        at node:internal/test_runner/test:1133:71
+        at node:internal/per_context/primordials:482:82
+        at new Promise (<anonymous>)
+        at new SafePromise (node:internal/per_context/primordials:450:29)
+        at node:internal/per_context/primordials:482:9
+        at Array.map (<anonymous>) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: null,
+      expected: true,
+      operator: '=='
+    }
+
+  ✖ no migration 0002+ has a bare ADD CONSTRAINT / CREATE TABLE / CREATE INDEX without a guard (2.156286ms)
+    AssertionError [ERR_ASSERTION]: 0018_p2_088_release_reservation_party.sql: unguarded ADD CONSTRAINT
+    
+    true !== false
+    
+        at TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2099/services/cloud-api/test/migration-0018-idempotent-p2-099.test.ts:49:14)
+        at Test.runInAsyncScope (node:async_hooks:206:9)
+        at Test.run (node:internal/test_runner/test:796:25)
+        at Suite.processPendingSubtests (node:internal/test_runner/test:526:18)
+        at Test.postRun (node:internal/test_runner/test:889:19)
+        at Test.run (node:internal/test_runner/test:835:12)
+        at async Promise.all (index 0)
+        at async Suite.run (node:internal/test_runner/test:1135:7)
+        at async Test.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: true,
+      expected: false,
+      operator: 'strictEqual'
+    }
+
+✖ P2-099 0018 source shape (6.409139ms)
+▶ P2-099 sqljs parity: schema.sqlite.sql carries the 0018 shape
+  ✔ XOR party CHECK enforced and partial unique index present (61.712715ms)
+✔ P2-099 sqljs parity: schema.sqlite.sql carries the 0018 shape (62.113637ms)
+[P2-049 TCP-PG GUARD OK] {"task":"P2-099","file":"/workspace/rideguard-wt-backend-p2099/services/cloud-api/test/migration-0018-idempotent-p2-099.test.ts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55991,"urlHost":"127.0.0.1","urlPort":55991,"url":"postgresql://rg_p2099:***@127.0.0.1:55991/rg_p2099_906e4641f7204e10","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55991,"current_database":"rg_p2099_906e4641f7204e10","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql (idempotent skip: constraint \"release_reservation_exactly_one_party\" for relation \"release_reservation\" already exists)"],"at":"2026-10-25T19:32:46.240Z"}
+▶ P2-099 migration 0018 re-run safety (pg)
+  ✖ fresh schema.sql DB: every migration 0002+ applies without error, twice (no "already exists") (11.015129ms)
+    AssertionError [ERR_ASSERTION]: Got unwanted rejection: pass 1: 0018_p2_088_release_reservation_party.sql
+    Actual message: "constraint "release_reservation_exactly_one_party" for relation "release_reservation" already exists"
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2099/services/cloud-api/test/migration-0018-idempotent-p2-099.test.ts:134:11)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Promise.all (index 0)
+        at async Suite.run (node:internal/test_runner/test:1135:7)
+        at async Test.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: error: constraint "release_reservation_exactly_one_party" for relation "release_reservation" already exists
+          at /workspace/rideguard-wt-backend-p2099/node_modules/pg-pool/index.js:45:11
+          at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+          at async PgStore.exec (/workspace/rideguard-wt-backend-p2099/services/cloud-api/src/db/pg-store.ts:67:5)
+          at async waitForActual (node:assert:533:5)
+          at async Function.doesNotReject (node:assert:674:33)
+          at async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2099/services/cloud-api/test/migration-0018-idempotent-p2-099.test.ts:134:11)
+          at async Test.run (node:internal/test_runner/test:797:9)
+          at async Promise.all (index 0)
+          at async Suite.run (node:internal/test_runner/test:1135:7)
+          at async Test.processPendingSubtests (node:internal/test_runner/test:526:7),
+      expected: undefined,
+      operator: 'doesNotReject'
+    }
+
+  ✖ TCP harness applyProductSchema re-run: no migration falls back to "idempotent skip" (19.796712ms)
+    AssertionError [ERR_ASSERTION]: database/schema.sql (idempotent skip: relation "tenant" already exists)
+    0002_w1_006_observation_metadata.sql
+    0003_p2_002_guardian_invitations.sql
+    0004_p2_004_release_reservation.sql
+    0005_p2_010_delegation_claim.sql
+    0006_p2_014_invitation_accept_token.sql
+    0007_p2_017_import_jobs.sql
+    0008_p2_020a_pickup_plan_change.sql
+    0009_p2_029a_pickup_plan_cancel_reason.sql
+    0010_p2_030a_staff_classroom_assignment.sql
+    0011_p2_031b_exceptions_api.sql
+    0012_p2_039_idempotency_response_status.sql
+    0013_p2_042_session_close.sql
+    0014_p2_042d_b1_resolution_proposal.sql
+    0015_p2_050b_dismissal_hold_detail.sql
+    0016_p2_059c_visit_party.sql
+    0017_p2_077_visit_party_source.sql
+    0018_p2_088_release_reservation_party.sql (idempotent skip: constraint "release_reservation_exactly_one_party" for relation "release_reservation" already exists)
+    + actual - expected
+    
+    + [
+    +   '0018_p2_088_release_reservation_party.sql (idempotent skip: constraint "release_reservation_exactly_one_party" for relation "release_reservation" already exists)'
+    + ]
+    - []
+        at TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2099/services/cloud-api/test/migration-0018-idempotent-p2-099.test.ts:144:16)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: [ '0018_p2_088_release_reservation_party.sql (idempotent skip: constraint "release_reservation_exactly_one_party" for relation "release_reservation" already exists)' ],
+      expected: [],
+      operator: 'deepStrictEqual'
+    }
+
+  ✖ pre-0018 shaped table with a legacy delegation reservation: 0018 applies twice, rows preserved, constraint validated (37.818289ms)
+    error: constraint "release_reservation_exactly_one_party" for relation "release_reservation" already exists
+        at /workspace/rideguard-wt-backend-p2099/node_modules/pg-pool/index.js:45:11
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async PgStore.exec (/workspace/rideguard-wt-backend-p2099/services/cloud-api/src/db/pg-store.ts:67:5)
+        at async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2099/services/cloud-api/test/migration-0018-idempotent-p2-099.test.ts:175:7)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      length: 171,
+      severity: 'ERROR',
+      code: '42710',
+      detail: undefined,
+      hint: undefined,
+      position: undefined,
+      internalPosition: undefined,
+      internalQuery: undefined,
+      where: undefined,
+      schema: undefined,
+      table: undefined,
+      column: undefined,
+      dataType: undefined,
+      constraint: undefined,
+      file: 'heap.c',
+      line: '2795',
+      routine: 'MergeWithExistingConstraint'
+    }
+
+✖ P2-099 migration 0018 re-run safety (pg) (598.202504ms)
+ℹ tests 6
+ℹ suites 3
+ℹ pass 1
+ℹ fail 5
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 978.179524
+
+✖ failing tests:
+
+test at test/migration-0018-idempotent-p2-099.test.ts:1:1087
+✖ ADD CONSTRAINT only inside a pg_constraint-guarded DO block; index IF NOT EXISTS; no destructive DDL (3.416878ms)
+  AssertionError [ERR_ASSERTION]: has a DO $$ block
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2099/services/cloud-api/test/migration-0018-idempotent-p2-099.test.ts:35:12)
+      at Test.runInAsyncScope (node:async_hooks:206:9)
+      at Test.run (node:internal/test_runner/test:796:25)
+      at Test.start (node:internal/test_runner/test:702:17)
+      at node:internal/test_runner/test:1133:71
+      at node:internal/per_context/primordials:482:82
+      at new Promise (<anonymous>)
+      at new SafePromise (node:internal/per_context/primordials:450:29)
+      at node:internal/per_context/primordials:482:9
+      at Array.map (<anonymous>) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '=='
+  }
+
+test at test/migration-0018-idempotent-p2-099.test.ts:1:2147
+✖ no migration 0002+ has a bare ADD CONSTRAINT / CREATE TABLE / CREATE INDEX without a guard (2.156286ms)
+  AssertionError [ERR_ASSERTION]: 0018_p2_088_release_reservation_party.sql: unguarded ADD CONSTRAINT
+  
+  true !== false
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2099/services/cloud-api/test/migration-0018-idempotent-p2-099.test.ts:49:14)
+      at Test.runInAsyncScope (node:async_hooks:206:9)
+      at Test.run (node:internal/test_runner/test:796:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:526:18)
+      at Test.postRun (node:internal/test_runner/test:889:19)
+      at Test.run (node:internal/test_runner/test:835:12)
+      at async Promise.all (index 0)
+      at async Suite.run (node:internal/test_runner/test:1135:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual'
+  }
+
+test at test/migration-0018-idempotent-p2-099.test.ts:2:2287
+✖ fresh schema.sql DB: every migration 0002+ applies without error, twice (no "already exists") (11.015129ms)
+  AssertionError [ERR_ASSERTION]: Got unwanted rejection: pass 1: 0018_p2_088_release_reservation_party.sql
+  Actual message: "constraint "release_reservation_exactly_one_party" for relation "release_reservation" already exists"
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2099/services/cloud-api/test/migration-0018-idempotent-p2-099.test.ts:134:11)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Promise.all (index 0)
+      at async Suite.run (node:internal/test_runner/test:1135:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: error: constraint "release_reservation_exactly_one_party" for relation "release_reservation" already exists
+        at /workspace/rideguard-wt-backend-p2099/node_modules/pg-pool/index.js:45:11
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async PgStore.exec (/workspace/rideguard-wt-backend-p2099/services/cloud-api/src/db/pg-store.ts:67:5)
+        at async waitForActual (node:assert:533:5)
+        at async Function.doesNotReject (node:assert:674:33)
+        at async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2099/services/cloud-api/test/migration-0018-idempotent-p2-099.test.ts:134:11)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Promise.all (index 0)
+        at async Suite.run (node:internal/test_runner/test:1135:7)
+        at async Test.processPendingSubtests (node:internal/test_runner/test:526:7),
+    expected: undefined,
+    operator: 'doesNotReject'
+  }
+
+test at test/migration-0018-idempotent-p2-099.test.ts:2:2581
+✖ TCP harness applyProductSchema re-run: no migration falls back to "idempotent skip" (19.796712ms)
+  AssertionError [ERR_ASSERTION]: database/schema.sql (idempotent skip: relation "tenant" already exists)
+  0002_w1_006_observation_metadata.sql
+  0003_p2_002_guardian_invitations.sql
+  0004_p2_004_release_reservation.sql
+  0005_p2_010_delegation_claim.sql
+  0006_p2_014_invitation_accept_token.sql
+  0007_p2_017_import_jobs.sql
+  0008_p2_020a_pickup_plan_change.sql
+  0009_p2_029a_pickup_plan_cancel_reason.sql
+  0010_p2_030a_staff_classroom_assignment.sql
+  0011_p2_031b_exceptions_api.sql
+  0012_p2_039_idempotency_response_status.sql
+  0013_p2_042_session_close.sql
+  0014_p2_042d_b1_resolution_proposal.sql
+  0015_p2_050b_dismissal_hold_detail.sql
+  0016_p2_059c_visit_party.sql
+  0017_p2_077_visit_party_source.sql
+  0018_p2_088_release_reservation_party.sql (idempotent skip: constraint "release_reservation_exactly_one_party" for relation "release_reservation" already exists)
+  + actual - expected
+  
+  + [
+  +   '0018_p2_088_release_reservation_party.sql (idempotent skip: constraint "release_reservation_exactly_one_party" for relation "release_reservation" already exists)'
+  + ]
+  - []
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2099/services/cloud-api/test/migration-0018-idempotent-p2-099.test.ts:144:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ '0018_p2_088_release_reservation_party.sql (idempotent skip: constraint "release_reservation_exactly_one_party" for relation "release_reservation" already exists)' ],
+    expected: [],
+    operator: 'deepStrictEqual'
+  }
+
+test at test/migration-0018-idempotent-p2-099.test.ts:2:2931
+✖ pre-0018 shaped table with a legacy delegation reservation: 0018 applies twice, rows preserved, constraint validated (37.818289ms)
+  error: constraint "release_reservation_exactly_one_party" for relation "release_reservation" already exists
+      at /workspace/rideguard-wt-backend-p2099/node_modules/pg-pool/index.js:45:11
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async PgStore.exec (/workspace/rideguard-wt-backend-p2099/services/cloud-api/src/db/pg-store.ts:67:5)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2099/services/cloud-api/test/migration-0018-idempotent-p2-099.test.ts:175:7)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    length: 171,
+    severity: 'ERROR',
+    code: '42710',
+    detail: undefined,
+    hint: undefined,
+    position: undefined,
+    internalPosition: undefined,
+    internalQuery: undefined,
+    where: undefined,
+    schema: undefined,
+    table: undefined,
+    column: undefined,
+    dataType: undefined,
+    constraint: undefined,
+    file: 'heap.c',
+    line: '2795',
+    routine: 'MergeWithExistingConstraint'
+  }
+exit=1

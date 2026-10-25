@@ -164,3 +164,30 @@ export interface GuardianArrivalResponse {
   marksCollected: false;
 }
 
+
+/** P2-088c ReserveVisitReleaseResponse (D7: partyType only; never a guardian user id). */
+export interface ReserveVisitReleaseResponse {
+  reservationId: string;
+  partyType: 'guardian' | 'delegate';
+  delegationId: string | null;
+  studentId: string;
+  visitId: string | null;
+  sessionId: string;
+  edgeEpoch: number;
+  expiresAt: string;
+  releaseCommitId: string | null;
+  replay: boolean;
+}
+
+/** P2-088c CommitReservationResponse (D7). delegationState null for a guardian party. */
+export interface CommitReservationResponse {
+  releaseCommitId: string;
+  reservationId: string;
+  partyType: 'guardian' | 'delegate';
+  delegationId: string | null;
+  studentId: string;
+  visitId: string;
+  delegationState: 'consumed' | null;
+  replay: boolean;
+  staffAlertRecommended?: boolean;
+}

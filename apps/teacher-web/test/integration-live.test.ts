@@ -609,7 +609,9 @@ describe('teacher-web live guardian arrival (P2-077 / P2-077b)', () => {
         e.code,
       );
       if (e.code === 'PICKUP_RESTRICTED') {
-        assert.equal(formatGuardianArrivalError(e.code, e.message), GUARDIAN_ARRIVAL_SEE_OFFICE);
+        const msg = formatGuardianArrivalError(e.code, e.message);
+        assert.ok(msg.startsWith(GUARDIAN_ARRIVAL_SEE_OFFICE), msg);
+        assert.match(msg, /Nothing was recorded\./);
       }
     }
   });
