@@ -1,0 +1,157 @@
+# P2-094b new tests on throwaway TCP pg 127.0.0.1:55494 (embedded-postgres initdb in /tmp/p2094b-pg; fresh rg_qa_p2049_<uuid> db per open, dropped after); plus sqljs,pglite
+Sun Oct 25 14:55:59 CDT 2026
+TAP version 13
+# Subtest: P2-094b normalizeSchoolTimezone (pure)
+    # Subtest: null/undefined/"" -> null; IANA passes through verbatim (no validation, no rewrite)
+    ok 1 - null/undefined/"" -> null; IANA passes through verbatim (no validation, no rewrite)
+      ---
+      duration_ms: 1.091218
+      ...
+    # Subtest: contract fixtures load and validate with this test's schema conversion
+    ok 2 - contract fixtures load and validate with this test's schema conversion
+      ---
+      duration_ms: 0.851815
+      ...
+    1..2
+ok 1 - P2-094b normalizeSchoolTimezone (pure)
+  ---
+  duration_ms: 2.817807
+  type: 'suite'
+  ...
+# Subtest: P2-094b GET /v1/me memberships[].timezone (sqljs)
+    # Subtest: Chicago school: Oak admin gets America/Chicago, other fields unchanged
+    ok 1 - Chicago school: Oak admin gets America/Chicago, other fields unchanged
+      ---
+      duration_ms: 38.847184
+      ...
+    # Subtest: non-Chicago school: Pine RCC gets America/Los_Angeles
+    ok 2 - non-Chicago school: Pine RCC gets America/Los_Angeles
+      ---
+      duration_ms: 4.344938
+      ...
+    # Subtest: same user in two schools: X-School-Id picks each school's own zone
+    ok 3 - same user in two schools: X-School-Id picks each school's own zone
+      ---
+      duration_ms: 14.301228
+      ...
+    # Subtest: empty school.timezone -> null (never "")
+    ok 4 - empty school.timezone -> null (never "")
+      ---
+      duration_ms: 7.029337
+      ...
+    # Subtest: NULL school.timezone -> null
+    ok 5 - NULL school.timezone -> null # SKIP sql.js schema keeps NOT NULL (no ALTER ... DROP NOT NULL); covered by normalizeSchoolTimezone(null) + empty-string case
+      ---
+      duration_ms: 0.237615
+      ...
+    # Subtest: no cross-tenant leak: other-tenant school zone never returned
+    ok 6 - no cross-tenant leak: other-tenant school zone never returned
+      ---
+      duration_ms: 3.656537
+      ...
+    # Subtest: real responses validate against MeResponse membership items + fixtures shape
+    ok 7 - real responses validate against MeResponse membership items + fixtures shape
+      ---
+      duration_ms: 22.996476
+      ...
+    1..7
+ok 2 - P2-094b GET /v1/me memberships[].timezone (sqljs)
+  ---
+  duration_ms: 661.572586
+  type: 'suite'
+  ...
+# Subtest: P2-094b GET /v1/me memberships[].timezone (pglite)
+    # Subtest: Chicago school: Oak admin gets America/Chicago, other fields unchanged
+    ok 1 - Chicago school: Oak admin gets America/Chicago, other fields unchanged
+      ---
+      duration_ms: 65.356255
+      ...
+    # Subtest: non-Chicago school: Pine RCC gets America/Los_Angeles
+    ok 2 - non-Chicago school: Pine RCC gets America/Los_Angeles
+      ---
+      duration_ms: 45.673001
+      ...
+    # Subtest: same user in two schools: X-School-Id picks each school's own zone
+    ok 3 - same user in two schools: X-School-Id picks each school's own zone
+      ---
+      duration_ms: 48.832197
+      ...
+    # Subtest: empty school.timezone -> null (never "")
+    ok 4 - empty school.timezone -> null (never "")
+      ---
+      duration_ms: 24.324598
+      ...
+    # Subtest: NULL school.timezone -> null
+    ok 5 - NULL school.timezone -> null
+      ---
+      duration_ms: 69.792951
+      ...
+    # Subtest: no cross-tenant leak: other-tenant school zone never returned
+    ok 6 - no cross-tenant leak: other-tenant school zone never returned
+      ---
+      duration_ms: 25.719377
+      ...
+    # Subtest: real responses validate against MeResponse membership items + fixtures shape
+    ok 7 - real responses validate against MeResponse membership items + fixtures shape
+      ---
+      duration_ms: 25.263994
+      ...
+    1..7
+ok 3 - P2-094b GET /v1/me memberships[].timezone (pglite)
+  ---
+  duration_ms: 48347.413205
+  type: 'suite'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-049","file":"/workspace/rideguard-wt-backend-p2094b/services/cloud-api/test/me-timezone-p2-094b.test.ts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55494,"urlHost":"127.0.0.1","urlPort":55494,"url":"postgresql://rgtmp:***@127.0.0.1:55494/rg_qa_p2049_b98af09373aa4ffb","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55494,"current_database":"rg_qa_p2049_b98af09373aa4ffb","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql (idempotent skip: constraint \\"release_reservation_exactly_one_party\\" for relation \\"release_reservation\\" already exists)"],"at":"2026-10-25T19:56:52.366Z"}
+# Subtest: P2-094b GET /v1/me memberships[].timezone (pg)
+    # Subtest: Chicago school: Oak admin gets America/Chicago, other fields unchanged
+    ok 1 - Chicago school: Oak admin gets America/Chicago, other fields unchanged
+      ---
+      duration_ms: 49.412699
+      ...
+    # Subtest: non-Chicago school: Pine RCC gets America/Los_Angeles
+    ok 2 - non-Chicago school: Pine RCC gets America/Los_Angeles
+      ---
+      duration_ms: 48.402597
+      ...
+    # Subtest: same user in two schools: X-School-Id picks each school's own zone
+    ok 3 - same user in two schools: X-School-Id picks each school's own zone
+      ---
+      duration_ms: 24.79087
+      ...
+    # Subtest: empty school.timezone -> null (never "")
+    ok 4 - empty school.timezone -> null (never "")
+      ---
+      duration_ms: 28.392411
+      ...
+    # Subtest: NULL school.timezone -> null
+    ok 5 - NULL school.timezone -> null
+      ---
+      duration_ms: 24.717429
+      ...
+    # Subtest: no cross-tenant leak: other-tenant school zone never returned
+    ok 6 - no cross-tenant leak: other-tenant school zone never returned
+      ---
+      duration_ms: 41.961456
+      ...
+    # Subtest: real responses validate against MeResponse membership items + fixtures shape
+    ok 7 - real responses validate against MeResponse membership items + fixtures shape
+      ---
+      duration_ms: 47.755424
+      ...
+    1..7
+ok 4 - P2-094b GET /v1/me memberships[].timezone (pg)
+  ---
+  duration_ms: 2800.822969
+  type: 'suite'
+  ...
+1..4
+# tests 23
+# suites 4
+# pass 22
+# fail 0
+# cancelled 0
+# skipped 1
+# todo 0
+# duration_ms 53746.454723
+EXIT 0
