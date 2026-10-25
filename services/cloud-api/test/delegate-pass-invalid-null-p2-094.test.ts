@@ -25,6 +25,7 @@ import { seedSyntheticFixture, SEED_SCHOOL_DATE } from '../src/db/seed.js';
 import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import { sha256 } from '../src/util/hash.js';
+import { contractErrors } from './helpers/contractSchema.js';
 
 type Driver = 'sqljs' | 'pglite' | 'pg';
 const drivers: Driver[] = (process.env.RG_P2094_DRIVERS ?? 'sqljs,pglite')
@@ -114,6 +115,7 @@ for (const [driverIdx, driver] of drivers.entries()) {
             assert.equal(b[k], null, `${method} ${url} ${k} must be null, got ${JSON.stringify(b[k])}`);
           }
           assert.equal(b.presentation, null);
+          assert.equal(contractErrors('DelegatePassSnapshot', b), null, `${method} ${url} vs DelegatePassSnapshot`);
         }
       }
     });
@@ -125,6 +127,9 @@ for (const [driverIdx, driver] of drivers.entries()) {
       const b = (await claim('GET', `/v1/claims/${encodeURIComponent(token)}`, ip())).json() as Record<string, unknown>;
       assert.equal(b.outcome, 'denied');
       for (const k of ['schoolDate', 'windowStart', 'windowEnd', 'timezone']) assert.equal(b[k], null, `denied ${k}`);
+      // Architect R1 (P2-097d @1cb1ea7): the schema allows null on denied (empty strings still rejected).
+      assert.equal(contractErrors('DelegatePassSnapshot', b), null, 'denied vs DelegatePassSnapshot');
+      assert.notEqual(contractErrors('DelegatePassSnapshot', { ...b, schoolDate: '', windowStart: '', windowEnd: '' }), null, 'denied with "" must be rejected');
       await setTz(IDS.schoolOak, 'America/Chicago');
     });
 
