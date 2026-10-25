@@ -107,3 +107,20 @@ Shape frozen by Coordinator (already sent to Backend P2-094 and RCC), plus two t
 
 ### Matrix
 - PRD-009.2 row updated: contract defined (P2-097 Part 4), Backend P2-094 pending. It stays **UNVERIFIED**.
+
+## Part 5: school timezone on GET /me (Architect, Oct 25 2026 ~2:40 PM CT)
+Branch `task/P2-097c-me-timezone` (separate worktree `/workspace/rideguard-wt-architect-p5`), base main `25dd4a0`. Local only, not pushed.
+
+### Contract (additive)
+- `MeResponse.memberships[].timezone`: `type: string`, `nullable: true`, `minLength: 1`, **optional** (not in `required`). Inline on the membership item, since `MeResponse` has no nested school object (location decided by Architect and already sent to Backend).
+- Same name and meaning as `DelegatePassSnapshot.timezone` (P2-097 Part 1): IANA name from the existing `school.timezone` column (`database/schema.sql:19`, NOT NULL, IANA), so **no migration**. Display only; never an authorization input; instants stay UTC. `null` only when the school row can't be read. If absent, `null` or not a valid IANA zone, clients show an explicit "time zone unavailable" state with **no device fallback**. Empty string is rejected.
+- The separate admin `Membership` component (assign shape) is unchanged.
+
+### Fixtures and tests
+- `fixtures/responses/me.with-timezone.response.json` (valid, `America/Chicago`), `me.legacy-no-timezone.response.json` (valid), `me.null-timezone.response.json` (valid), `me.empty-timezone.invalid.json` (rejected).
+- Validator block `P2-097p5` (3 tests): shape/optionality/description wording and parity with `DelegatePassSnapshot.timezone`; admin `Membership` has no `timezone`; the 4 fixtures.
+- `npm test`: **passed=180 failed=0** (177 before).
+
+### Backend source (read-only pointer, not edited)
+- cloud-api `GET /v1/me` handler: `services/cloud-api/src/routes/register.ts:122-136`. It builds the single membership from `resolveActor` (`services/cloud-api/src/auth/actor.ts:62`, which selects from `membership` only). Backend should select `school.timezone` for `actor.schoolId` (e.g. join `school` in the actor query or a separate lookup) and emit it as `memberships[0].timezone`.
+- Consumers: RCC (P2-096) and Parent `cloudClient.ts:148`, so neither hard-codes Chicago.

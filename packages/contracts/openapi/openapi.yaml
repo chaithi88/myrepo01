@@ -4193,6 +4193,24 @@ components:
                 description: |
                   Membership row version. Use as expectedVersion on membership
                   writes (POST /v1/memberships).
+              timezone:
+                type: string
+                nullable: true
+                minLength: 1
+                description: |
+                  P2-097 Part 5 (additive). IANA name of this membership's school timezone
+                  (e.g. `America/Chicago`), read from the existing `school.timezone` column
+                  (NOT NULL, IANA; no migration). Same name and meaning as
+                  `DelegatePassSnapshot.timezone`, ParentTodayResponse.timezone and the
+                  pickup-plan list responses. Backend SHOULD send it on every membership;
+                  `null` only when the school row cannot be read. Optional in the schema so
+                  older servers stay conformant. Placed inline on the membership item
+                  (MeResponse has no nested school object). Display only: clients use it to
+                  render school-local dates and times. If absent, `null`, or not a valid IANA
+                  zone, clients show an explicit "time zone unavailable" state and do NOT
+                  substitute device time (Coordinator decision, Oct 25 2026). All instants
+                  stay UTC ISO-8601; this field never changes them and is never an
+                  authorization input.
     CreateSessionRequest:
       type: object
       required: [schoolId, schoolDate, mode, policyRevision]
