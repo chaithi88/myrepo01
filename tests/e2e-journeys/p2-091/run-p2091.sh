@@ -4,7 +4,7 @@
 # 1. scratch DETACHED worktree of <sha> (from the main repo's object store) + this harness copied in
 # 2. npm ci (fallback recorded if the lockfile is out of sync; lockfile churn reverted in the scratch tree)
 # 3. infra/tcp-postgres: npm ci --ignore-scripts + embedded-postgres hydrate-symlinks (FAIL LOUD if missing / exit 127)
-# 4. build @rideguard/domain; throwaway PG (tests/acceptance/p2-085/throwaway-pg.sh) on 127.0.0.1:55480
+# 4. build domain, api-client, device-adapters, ui, edge, cloud-api; throwaway PG (tests/acceptance/p2-085/throwaway-pg.sh) on 127.0.0.1:55480
 # 5. demo PIDs before; harness self-tests (selftest.ts); journeys (main.ts); demo PIDs after (must be identical)
 # 6. copy evidence; ALWAYS tear down servers, PG and the scratch worktree (trap)
 # Never touches 5432/4000/3002/3003/5173 or rideguard_cloud. Local only (no push). Exit: 0 ok, 1 failed steps, 2 setup.
@@ -65,7 +65,12 @@ PGV="$("$EPKG/native/bin/postgres" --version 2>&1)"; PRC=$?
 [ $PRC = 0 ] || fail "embedded postgres --version exit $PRC (127 = hydrate-symlinks not applied): $PGV"
 log "embedded postgres ok: $PGV"
 # 4. builds + throwaway PG
-(cd "$WT" && npm run build -w @rideguard/domain >"$EVID/logs/build-domain.txt" 2>&1) || fail "build @rideguard/domain"
+# prebuild workspace packages in dependency order, then the services; any build error is SETUP FAILED (no fallback)
+for W_PKG in @rideguard/domain @rideguard/api-client @rideguard/device-adapters @rideguard/ui @rideguard/edge @rideguard/cloud-api; do
+  BL="$EVID/logs/build-${W_PKG#@rideguard/}.txt"
+  (cd "$WT" && npm run build -w "$W_PKG" >"$BL" 2>&1) || fail "build $W_PKG (see logs/build-${W_PKG#@rideguard/}.txt)"
+  log "build $W_PKG ok"
+done
 if ss -ltnH "sport = :55480" | grep -q .; then fail "127.0.0.1:55480 already in use (stale throwaway PG? stop it first)"; fi
 RG_QA_PG_NATIVE="$EPKG/native" bash "$QA_TREE/tests/acceptance/p2-085/throwaway-pg.sh" start >>"$RUNLOG" 2>&1 || fail "throwaway PG start"
 PG_STARTED=1

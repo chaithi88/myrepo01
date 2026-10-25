@@ -1,6 +1,13 @@
-# TASK-P2-091 handoff: end-to-end journey harness (RG QA). DRY RUN
+# TASK-P2-091 handoff: end-to-end journey harness (RG QA). OFFICIAL RUN DONE at b474535
 
-- **Status:** harness updated for Backend P2-101 (NF-9/10/11); dry run done at `050d719` (main after 03a4ba3 merge + P2-101). The official run waits for the Coordinator's tip (after P2-103, ~6 PM CT).
+- **Status (4:22 PM CT): OFFICIAL RUN done at `b4745357d3f097466acc0b833583da4bff1670b9`.** Results:
+  - journeys: 138 passed / 0 failed / 5 skipped / 0 not-run;
+  - p2-035: 3/3 on sqljs, PGlite and pg;
+  - canonical acceptance: sqljs 128/128, pg 121/121;
+  - handoff-r1-r2: 7/7 on sqljs and pg; p2-088q: 11/11 on sqljs and pg;
+  - P2-014 (tightened to INVITATION_EXPIRED): 15/15 on sqljs, PGlite and pg.
+  - Zero product failures. CD-2 resolved. See "Official run (b474535)" below. Earlier text describes the dry runs.
+- **Previous status:** harness updated for Backend P2-101 (NF-9/10/11); dry run done at `050d719` (main after 03a4ba3 merge + P2-101).
 - **Authorized:** Chandra, 2026-10-25 2:15 PM CT. Steerings at 2:28, 2:47, 2:57, 3:04, 3:14, 3:19 and 3:40 PM CT are all folded in.
 - **Branch:** `task/P2-091-e2e-journeys` (worktree `/workspace/rideguard-wt-qa-p2091`). Local commits only; no push, no merge.
   - p2-035 spec commit: `0d15de1`. It is a separate commit: spec + `evidence/test-runs/2026-10-25-p2-091-p2035/`.
@@ -94,12 +101,12 @@ Per-step detail (title, oracle, status, error) is in `SUMMARY.md` and `results.j
 ## Findings
 | id | owner | sev | status | evidence |
 |---|---|---|---|---|
-| PF-1 | Backend (P2-103) | medium | open, partly fixed at 050d719 | Delegation dates now pass (J2.02, J2S.02). Still failing: J3.10 PickupPlanChangeRequest `createdAt/decidedAt`. Originally: on pg, Delegation `schoolDate/windowStart/windowEnd/createdAt` and PickupPlanChangeRequest `createdAt/decidedAt` serialize as JS `Date.toString()` ("Sun Oct 25 2026 14:43:29 GMT-0500 …") rather than ISO-8601 (OpenAPI date/date-time; spec 13). Steps J2.02, J2S.02, J3.10. |
+| PF-1 | Backend (P2-103) | medium | **resolved at b474535** (J2.02, J2S.02 and J3.10 pass); was: open, partly fixed at 050d719 | Delegation dates now pass (J2.02, J2S.02). Still failing: J3.10 PickupPlanChangeRequest `createdAt/decidedAt`. Originally: on pg, Delegation `schoolDate/windowStart/windowEnd/createdAt` and PickupPlanChangeRequest `createdAt/decidedAt` serialize as JS `Date.toString()` ("Sun Oct 25 2026 14:43:29 GMT-0500 …") rather than ISO-8601 (OpenAPI date/date-time; spec 13). Steps J2.02, J2S.02, J3.10. |
 | PF-2 | Chandra (decision batch item 5) | — | OPEN; skipped, never a failure | The authorized_driver precondition on guardian-party Enhanced authorize is contracted as built (P2-097b). Whether it should apply to the guardian party is OPEN for Chandra. |
-| PF-3 | Backend (P2-103) | low | open at 050d719 | Contract P2-097g `11e0899`: studentIds required, minItems 1 -> 422 `VALIDATION`. At 050d719: missing studentIds -> 500 INTERNAL, no write (J7.02); `[]` -> 200 and the batch moves locked v2 -> staging v3 (J7.03). J7.02/J7.03 assert exactly 422 VALIDATION + nothing written. | `POST /v1/batches/{id}/stage` with no `studentIds` returns 500 INTERNAL instead of a 4xx (StageBatchRequest requires `studentIds`). Nothing is written. Step J7.02. |
+| PF-3 | Backend (P2-103) | low | **resolved at b474535** (J7.02, J7.03 pass with exact 422 VALIDATION); was: open at 050d719 | Contract P2-097g `11e0899`: studentIds required, minItems 1 -> 422 `VALIDATION`. At 050d719: missing studentIds -> 500 INTERNAL, no write (J7.02); `[]` -> 200 and the batch moves locked v2 -> staging v3 (J7.03). J7.02/J7.03 assert exactly 422 VALIDATION + nothing written. | `POST /v1/batches/{id}/stage` with no `studentIds` returns 500 INTERNAL instead of a 4xx (StageBatchRequest requires `studentIds`). Nothing is written. Step J7.02. |
 | PF-4 | RG Coordinator (P2-098) | — | **resolved** in 0b03ebd | package-lock was out of sync, so `npm ci` gave EUSAGE. `npm ci` is clean at 0b03ebd, 584e84b and bb8cf15. |
 | CD-1 | Architect | low | routed to Architect | Contract drift: the lockBatch 409 description does not list `VISIT_DISASSOCIATED`, but the server returns it (P2-099; J4D.03–05 pass on it). |
-| CD-2 | Architect | low | appears resolved on main `f5e33e1` (P2-097h, after 050d719) | At 050d719 the OpenAPI validateQrPresentation lacked 409 `VISIT_PARTY_CONFLICT`, the handoff text still said "any verification on that visit", and the commit 409 `IDEMPOTENCY_KEY_REUSE` was undocumented. P2-097h documents all three; re-check at the official tip. |
+| CD-2 | Architect | low | **resolved: verified at b474535** (openapi.yaml validateQrPresentation 409 VISIT_PARTY_CONFLICT :1293/:1343; commitDelegationConsumption/commitReservation 409 IDEMPOTENCY_KEY_REUSE :2808/:2969; authorizeHandoff P2-097h binding wording :1058–1115) | At 050d719 the OpenAPI validateQrPresentation lacked 409 `VISIT_PARTY_CONFLICT`, the handoff text still said "any verification on that visit", and the commit 409 `IDEMPOTENCY_KEY_REUSE` was undocumented. P2-097h documents all three; re-check at the official tip. |
 | HF-1 | QA | low | open (left alone, per steering) | Old harnesses swallow "already exists": the PGlite store, `infra/pglite/migrate.mjs` and `tcp-pg-harness`. `infra/tcp-postgres/migrate.mjs` also swallows it on schema.sql. The P2-091 harness rejects any such skip on a fresh DB (self-test M5). |
 
 Observations (no step fails on them):
@@ -127,7 +134,28 @@ Both checks used `tests/e2e-journeys/p2-091/evidence-check.sh`. Output is in eac
 ## Demo
 Demo PIDs were the same before and after every run: 5432=34180, 4000=36168, 5173=36143, 3002=36212, 3003=36213. The `rideguard_cloud` DB was never touched. No seed `--force`/`--reset`. QA ports were 4185/3185/3186/3187/5185/55480; ports 3285–3287/4285/5285 were not touched.
 
-## Official run
+## Official run (b474535): `evidence/test-runs/2026-10-25-p2-091-official/`
+The full tables, commands and CT times are in that dir's SUMMARY.md (bottom section). Throwaway PG 18.4 was on 127.0.0.1:55480 with a fresh DB per journey and per suite. Migrations used the real `infra/tcp-postgres/migrate.mjs`.
+
+- **Journeys:** 138/0/5/0 across 143 steps, J1–J8, with 13 unique DBs.
+  - Change from the 050d719 dry run: J3.10, J7.02 and J7.03 now pass (P2-103).
+  - The 5 skips are Q-C, OPEN-RETAIN-HELD, OPEN-A and Q3 (all for Chandra).
+- **p2-035:** sqljs 3/3, PGlite 3/3, pg 3/3.
+  - Harness issue: the first pg attempt was missing the PG env because the journey harness teardown had stopped the throwaway PG. Fixed and rerun; the first-attempt log is kept.
+- **Canonical acceptance:** sqljs 128/128 (12 files), pg 121/121 ($ACC, 11 files).
+  - The 7-test delta is p2-080 guardian-arrival-qa, which is sqljs/PGlite-parameterised with no TCP-pg mode (the same as earlier api-pg baselines).
+  - Against earlier baselines: pg was about 120 + 3b-422 (9ee93e2) = 121; sqljs matches the P2-103q baseline.
+- **Extra suites:** handoff-r1-r2 7/7 on sqljs and pg; p2-088q 11/11 on sqljs and pg.
+- **P2-014:** `services/cloud-api/test/guardian-isolation-p2-014.test.ts` (test-only) now requires 409 `INVITATION_EXPIRED` on both accept and approve; it previously also allowed INVITATION_NOT_OPEN.
+  - Contract: OpenAPI acceptInvitation `'409': Token consumed, expired, or invitation not open`, approveInvitation 409 Conflict. The code comes from TASK-P2-014.md:70 and TASK-P2-104.md:24.
+  - Results: sqljs 15/15, PGlite 15/15, pg 15/15.
+  - Harness issue: the first pg attempt used a DB name that `make-pg-stack-db.ts` refused (no DB was created). Rerun; the log is kept.
+- **Harness change:** run-p2091.sh now prebuilds domain, api-client, device-adapters, ui, edge and cloud-api, and fails loudly on any error.
+  - The official run had every prebuild except `@rideguard/ui`. That one was added afterwards at the Coordinator's 4:20 PM CT note, because RCC builds fail with TS2307 without it.
+  - The journey harness only starts teacher-web, so that run did not need it.
+  - `npm run build -w @rideguard/ui` exits 0.
+
+## Official run command
 ```
 cd /workspace/rideguard-wt-qa-p2091
 bash tests/e2e-journeys/p2-091/run-p2091.sh <tip-sha> "" /workspace/rideguard-wt-qa-p2091/evidence/test-runs/<YYYY-MM-DD>-p2-091-official
