@@ -4074,7 +4074,11 @@ components:
           `handed_over`, `dismissed_other_method`, `absent`, `held`). The list is **never truncated**
           and `remainingCount == remainingStudents.length` always. Any future cap would be a new,
           versioned contract change.
-        - Order: `displayName` ascending, case-insensitive, then `studentId` ascending.
+        - Order (pinned, P2-097d): sort key 1 is `displayName` lowercased with the locale-independent
+          simple lowercase (JS `String.prototype.toLowerCase`, no locale argument), compared by UTF-16
+          code units (plain `<` / `>` on strings; no locale, no collation, no `localeCompare`, no Intl);
+          ties are broken by `studentId` ascending using the same plain code-unit comparison.
+          Example: `zoe` sorts before `Ébert` (`z` U+007A < `é` U+00E9).
         - Scope: `school_admin` only, matching the close route, and school-scoped (the session's
           school per X-School-Id). Other roles get the unchanged 403 `ROLE_DENIED`; another school's
           session gets the unchanged 404. Neither body carries the list.
@@ -4989,7 +4993,7 @@ components:
           type: string
           format: date
           nullable: true
-          description: P2-097 amendment — null only when outcome is `invalid` (see allOf); never "".
+          description: P2-097 amendment (P2-097d) — null only when outcome is `invalid` or `denied` (no trustworthy grant; see allOf); never "".
         timezone:
           type: string
           nullable: true
@@ -4999,8 +5003,9 @@ components:
             from the existing `school.timezone` column (NOT NULL, IANA; no migration). Same field name and
             meaning as `timezone` on ParentTodayResponse and the pickup-plan list responses.
             Backend SHOULD send it on every snapshot built from a grant (resolve, approve-access, mint,
-            renew). It is `null` only when the school cannot be determined (e.g. outcome `invalid` for an
-            unknown/empty claim token). Optional in the schema so older servers stay conformant.
+            renew). It is `null` only when there is no trustworthy grant: outcome `invalid` (unknown/empty
+            claim token) or `denied` (claim bound to a missing grant or to another school's grant; the
+            other school's timezone is never returned) (P2-097d); never "". Optional in the schema so older servers stay conformant.
             Display only: clients use it to render `windowStart`, `windowEnd`, `schoolDate` context and
             `presentation.expiresAt` in school time. If absent, `null`, or not a valid IANA zone, clients
             show an explicit "time zone unavailable" state and do NOT substitute device time
@@ -5012,12 +5017,12 @@ components:
           type: string
           format: date-time
           nullable: true
-          description: P2-097 amendment — null only when outcome is `invalid`; never "".
+          description: P2-097 amendment (P2-097d) — null only when outcome is `invalid` or `denied` (no trustworthy grant); never "".
         windowEnd:
           type: string
           format: date-time
           nullable: true
-          description: P2-097 amendment — null only when outcome is `invalid`; never "".
+          description: P2-097 amendment (P2-097d) — null only when outcome is `invalid` or `denied` (no trustworthy grant); never "".
         instructions: { type: string }
         childLabel: { type: string, nullable: true }
         accessApproved: { type: boolean }
@@ -5031,14 +5036,16 @@ components:
           items: { type: string }
         generatedAt: { type: string, format: date-time }
       description: |
-        P2-097 amendment (Coordinator decision, Oct 25 2026): `schoolDate`, `windowStart` and `windowEnd`
-        are null ONLY on the invalid-token snapshot (outcome `invalid`; no grant resolved). Backend sends
-        null there — never "" and never placeholder values. Every other outcome is built from a grant and
-        MUST carry non-null, well-formed values.
+        P2-097 amendment (Coordinator decision, Oct 25 2026; extended by P2-097d): `schoolDate`,
+        `windowStart` and `windowEnd` are null ONLY when outcome is `invalid` or `denied` (no trustworthy
+        grant). `invalid` = unknown/empty claim token; `denied` = the claim's grant is missing or belongs
+        to another school (cloud-api claimPresentationService.ts:266-286), where returning the other
+        school's values would leak data. Backend sends null there — never "" and never placeholder values.
+        Every other outcome is built from a trustworthy grant and MUST carry non-null, well-formed values.
       allOf:
         - if:
             required: [outcome]
-            properties: { outcome: { not: { const: invalid } } }
+            properties: { outcome: { not: { enum: [invalid, denied] } } }
           then:
             properties:
               schoolDate: { type: string }

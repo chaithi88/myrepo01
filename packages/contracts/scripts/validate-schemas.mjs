@@ -1784,17 +1784,17 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     new Intl.DateTimeFormat('en-US', { timeZone: tz });
     return `${cases.length} fixtures`;
   });
-  run('amendment: schoolDate/windowStart/windowEnd nullable only for outcome invalid', () => {
+  run('amendment: schoolDate/windowStart/windowEnd nullable only for outcome invalid or denied (P2-097d)', () => {
     const s = doc.components.schemas.DelegatePassSnapshot;
     for (const k of ['schoolDate', 'windowStart', 'windowEnd']) { if (s.properties[k].nullable !== true || !s.required.includes(k)) throw new Error(k); }
-    const rule = (s.allOf ?? []).find((x) => x.if?.properties?.outcome?.not?.const === 'invalid');
-    if (!rule || rule.then.properties.schoolDate.type !== 'string') throw new Error('non-invalid outcomes must forbid null');
+    const rule = (s.allOf ?? []).find((x) => JSON.stringify(x.if?.properties?.outcome?.not?.enum) === JSON.stringify(['invalid', 'denied']));
+    if (!rule || rule.then.properties.schoolDate.type !== 'string') throw new Error('outcomes other than invalid/denied must forbid null');
     const val = v('DelegatePassSnapshot');
     const base = loadJson(join(dir, 'delegate-pass-snapshot.with-timezone.response.json'));
-    for (const o of ['eligible', 'expired', 'revoked', 'consumed', 'wrong-window', 'unavailable', 'already-in-progress', 'denied']) {
+    for (const o of ['eligible', 'expired', 'revoked', 'consumed', 'wrong-window', 'unavailable', 'already-in-progress']) {
       if (val({ ...base, outcome: o, presentation: null, windowStart: null })) throw new Error(`${o} accepted null windowStart`);
     }
-    return '8 non-invalid outcomes reject null';
+    return '7 grant-backed outcomes reject null';
   });
 }
 
@@ -1812,8 +1812,9 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     if (d.remainingCount !== list.length) throw new Error('remainingCount must equal remainingStudents.length');
     for (let i = 1; i < list.length; i += 1) {
       const a = list[i - 1]; const c = list[i];
-      const k = a.displayName.toLowerCase().localeCompare(c.displayName.toLowerCase());
-      if (k > 0 || (k === 0 && a.studentId > c.studentId)) throw new Error(`order at ${i}`);
+      // P2-097d: plain UTF-16 code-unit comparison; no locale/collation.
+      const x = a.displayName.toLowerCase(); const y = c.displayName.toLowerCase();
+      if (x > y || (x === y && a.studentId > c.studentId)) throw new Error(`order at ${i}`);
     }
     for (const x of list) for (const t of [x.displayName, x.studentId, x.dismissalId]) if (b.message.includes(t)) throw new Error('message must be generic');
   };
@@ -1942,6 +1943,46 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     const d = flat(reserve.description);
     if (!d.includes('recorded party not eligible per shared `guardianEligibility`')) throw new Error('restricted → VISIT_MISMATCH text');
     if (d.includes('PICKUP_RESTRICTED') || flat(reserve.responses['409']?.description).includes('PICKUP_RESTRICTED')) throw new Error('PICKUP_RESTRICTED must not be a reserve code');
+  });
+}
+
+// P2-097d: backend clarifications (denied snapshot nulls; pinned close-409 ordering).
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const dir = join(root, 'fixtures', 'responses');
+  const v = (n) => ajv.getSchema(`rideguard-openapi#/components/schemas/${n}`);
+  const run = (name, fn) => { try { const r = fn(); console.log(`PASS P2-097d ${name}${r ? `: ${r}` : ''}`); passed += 1; } catch (err) { console.error(`FAIL P2-097d ${name}: ${err.message}`); failed += 1; } };
+  const flat = (x) => (x ?? '').replace(/\s+/g, ' ');
+  run('DelegatePassSnapshot: null dates allowed for invalid and denied only; descriptions say so', () => {
+    const s = doc.components.schemas.DelegatePassSnapshot;
+    for (const k of ['schoolDate', 'windowStart', 'windowEnd']) if (!flat(s.properties[k].description).includes('`invalid` or `denied`')) throw new Error(`${k} description`);
+    if (!flat(s.description).includes('`invalid` or `denied`')) throw new Error('block description');
+    if (!flat(s.properties.timezone.description).includes('`denied`')) throw new Error('timezone description');
+  });
+  run('DelegatePassSnapshot fixtures (denied nulls valid; eligible nulls / denied "" rejected)', () => {
+    const val = v('DelegatePassSnapshot');
+    const cases = [
+      ['delegate-pass-snapshot.denied.null-dates.response.json', true],
+      ['delegate-pass-snapshot.invalid-token.null-dates.response.json', true],
+      ['delegate-pass-snapshot.eligible.null-dates.invalid.json', false],
+      ['delegate-pass-snapshot.denied.empty-string-dates.invalid.json', false],
+    ];
+    for (const [f, ok] of cases) if (val(loadJson(join(dir, f))) !== ok) throw new Error(`${f} must be ${ok ? 'accepted' : 'rejected'}: ${JSON.stringify(val.errors)}`);
+    return `${cases.length} fixtures`;
+  });
+  run('DispositionIncompleteError ordering pinned to toLowerCase + UTF-16 code units', () => {
+    const d = flat(doc.components.schemas.DispositionIncompleteError.description);
+    for (const k of ['String.prototype.toLowerCase', 'UTF-16 code units', 'no collation', 'same plain code-unit comparison']) if (!d.includes(k)) throw new Error(`description: ${k}`);
+    if (d.includes('case-insensitive, then')) throw new Error('old loose wording remains');
+    const sorted = (list) => list.every((c, i) => { if (i === 0) return true; const a = list[i - 1]; const x = a.displayName.toLowerCase(); const y = c.displayName.toLowerCase(); return x < y || (x === y && a.studentId <= c.studentId); });
+    const val = v('DispositionIncompleteError');
+    const good = loadJson(join(dir, 'close-session.disposition-incomplete.code-unit-order.error.json'));
+    const bad = loadJson(join(dir, 'close-session.disposition-incomplete.locale-order.invalid.json'));
+    if (!val(good) || !val(bad)) throw new Error('both ordering fixtures must be schema-valid');
+    if (!sorted(good.details.remainingStudents)) throw new Error('code-unit fixture must be in order');
+    if (sorted(bad.details.remainingStudents)) throw new Error('locale-order fixture must fail the code-unit order');
+    return '2 fixtures';
   });
 }
 
