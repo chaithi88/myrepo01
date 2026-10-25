@@ -57,10 +57,12 @@ export async function recordDriverVerification(
   }
 
   const id = uuidv4();
+  // P2-101 NF-10: recorded_at from the same app clock as visit_party.recorded_at (handoff binds a
+  // verification to the committed party by "recorded at/after the party was recorded").
   await db.run(
     `INSERT INTO driver_verification
-      (id, visit_id, verifier_user_id, method, person_ref, authorization_revision)
-     VALUES (?, ?, ?, ?, ?, ?)`,
+      (id, visit_id, verifier_user_id, method, person_ref, authorization_revision, recorded_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       visitId,
@@ -68,6 +70,7 @@ export async function recordDriverVerification(
       body.approvedMethod,
       body.driverPersonId,
       Number(body.authorizationRevision),
+      new Date().toISOString(),
     ],
   );
 

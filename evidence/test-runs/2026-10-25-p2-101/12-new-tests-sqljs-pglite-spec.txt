@@ -1,0 +1,53 @@
+▶ P2-101 NF-9/10/11 (sqljs)
+  ✔ NF-9c: first QR recording stamps actor_role=enhanced_verifier, source=qr_validate and writes one visit_party audit row (26.481595ms)
+  ✔ NF-9c: re-validating the SAME delegation on the visit is idempotent (200, row and attribution unchanged, no new audit row) (8.227857ms)
+  ✔ NF-9d/Q3 unchanged + c: guardian arrived with NO reservation → QR still replaces the row (200), now with QR attribution and a replace audit row (before = guardian) (12.403307ms)
+  ✔ NF-9b (S3): guardian reservation PENDING → QR 409 VISIT_PARTY_CONFLICT, nothing written; guardian then commits and hands off under the guardian party (21.830113ms)
+  ✔ NF-9b (S4): guardian reservation COMMITTED → QR 409 VISIT_PARTY_CONFLICT, nothing written; delegate cannot reserve on the visit (18.921236ms)
+  ✔ NF-9b: delegation A reserved (pending) → delegation B QR 409 VISIT_PARTY_CONFLICT, nothing written; A then commits 200 (17.292258ms)
+  ✔ NF-9b: the reserved delegation itself re-validating is not a conflict (200, nothing written) (8.614055ms)
+  ✔ NF-9b/Q3 boundary: an EXPIRED, uncommitted guardian reservation is not pending → bare Q3 direction applies (QR replaces, audited) (8.135785ms)
+[P2-101 NF-9a race sqljs] rounds=4 {"r2":{"arrival":0,"qr":4},"r3":{"arrival":0,"qr":4},"ok":20,"conflicts":0,"fiveXX":0,"otherStatus":0,"rowCountBad":0,"attributionBad":0,"auditBad":0}
+  ✔ NF-9a race: fresh visit, guardian arrival vs QR (x2) and arrival vs 2 QRs (x3), 4 rounds each — no 5xx, one row, attribution matches party (45.220036ms)
+[P2-101 NF-9b race sqljs] rounds=4 {"neutralRouteCommits":4,"delegationRouteCommits":0,"qrConflict":4,"qrOverwrite":0,"mixed":0,"fiveXX":0}
+  ✔ NF-9b race: guardian arrived; party-neutral reserve→commit vs QR→delegation-route reserve→commit, 4 rounds — no 5xx, 0 mixed bindings, ≤1 commit (31.638937ms)
+  ✔ NF-10 (A4a): verification of an unrelated authorization revision (999) → handoff 403 DRIVER_VERIFICATION_REQUIRED, nothing written (named and unnamed) (16.161863ms)
+  ✔ NF-10 (A4c): verification recorded BEFORE the party arrived → 403 DRIVER_VERIFICATION_REQUIRED; a verification after arrival → 200 (29.965506ms)
+  ✔ NF-10 (A4b): verification taken while the guardian was the party does not authorize the delegate after a (bare Q3) QR replace → 403; fresh verification → 200 (16.588133ms)
+  ✔ NF-10 order kept: no verification → DRIVER_VERIFICATION_REQUIRED before AUTHORIZATION_INVALID; verified but no commit → AUTHORIZATION_INVALID (7.85423ms)
+  ✔ NF-10: verification on another visit never counts (named → 403 DRIVER_VERIFICATION_REQUIRED) (9.818328ms)
+  ✔ NF-11 (R8): commit delegation C with delegation A's stored scoped key → 409 IDEMPOTENCY_KEY_REUSE, nothing written, A's ids not disclosed (16.703692ms)
+  ✔ NF-11 (R8 legacy raw key): a committed legacy reservation stored under a raw key never replays for another delegation → 409 IDEMPOTENCY_KEY_REUSE (19.897465ms)
+  ✔ NF-11 positive: same delegation, same Idempotency-Key, same body → 200 replay with the same commit (7.240008ms)
+✔ P2-101 NF-9/10/11 (sqljs) (475.4229ms)
+▶ P2-101 NF-9/10/11 (pglite)
+  ✔ NF-9c: first QR recording stamps actor_role=enhanced_verifier, source=qr_validate and writes one visit_party audit row (23.74055ms)
+  ✔ NF-9c: re-validating the SAME delegation on the visit is idempotent (200, row and attribution unchanged, no new audit row) (32.976128ms)
+  ✔ NF-9d/Q3 unchanged + c: guardian arrived with NO reservation → QR still replaces the row (200), now with QR attribution and a replace audit row (before = guardian) (39.382814ms)
+  ✔ NF-9b (S3): guardian reservation PENDING → QR 409 VISIT_PARTY_CONFLICT, nothing written; guardian then commits and hands off under the guardian party (78.481815ms)
+  ✔ NF-9b (S4): guardian reservation COMMITTED → QR 409 VISIT_PARTY_CONFLICT, nothing written; delegate cannot reserve on the visit (64.595684ms)
+  ✔ NF-9b: delegation A reserved (pending) → delegation B QR 409 VISIT_PARTY_CONFLICT, nothing written; A then commits 200 (51.741837ms)
+  ✔ NF-9b: the reserved delegation itself re-validating is not a conflict (200, nothing written) (41.457282ms)
+  ✔ NF-9b/Q3 boundary: an EXPIRED, uncommitted guardian reservation is not pending → bare Q3 direction applies (QR replaces, audited) (38.870582ms)
+[P2-101 NF-9a race pglite] rounds=4 {"r2":{"arrival":0,"qr":4},"r3":{"arrival":0,"qr":4},"ok":20,"conflicts":0,"fiveXX":0,"otherStatus":0,"rowCountBad":0,"attributionBad":0,"auditBad":0}
+  ✔ NF-9a race: fresh visit, guardian arrival vs QR (x2) and arrival vs 2 QRs (x3), 4 rounds each — no 5xx, one row, attribution matches party (241.792182ms)
+[P2-101 NF-9b race pglite] rounds=4 {"neutralRouteCommits":4,"delegationRouteCommits":0,"qrConflict":4,"qrOverwrite":0,"mixed":0,"fiveXX":0}
+  ✔ NF-9b race: guardian arrived; party-neutral reserve→commit vs QR→delegation-route reserve→commit, 4 rounds — no 5xx, 0 mixed bindings, ≤1 commit (183.253762ms)
+  ✔ NF-10 (A4a): verification of an unrelated authorization revision (999) → handoff 403 DRIVER_VERIFICATION_REQUIRED, nothing written (named and unnamed) (80.168016ms)
+  ✔ NF-10 (A4c): verification recorded BEFORE the party arrived → 403 DRIVER_VERIFICATION_REQUIRED; a verification after arrival → 200 (80.402613ms)
+  ✔ NF-10 (A4b): verification taken while the guardian was the party does not authorize the delegate after a (bare Q3) QR replace → 403; fresh verification → 200 (90.046014ms)
+  ✔ NF-10 order kept: no verification → DRIVER_VERIFICATION_REQUIRED before AUTHORIZATION_INVALID; verified but no commit → AUTHORIZATION_INVALID (34.195334ms)
+  ✔ NF-10: verification on another visit never counts (named → 403 DRIVER_VERIFICATION_REQUIRED) (51.970801ms)
+  ✔ NF-11 (R8): commit delegation C with delegation A's stored scoped key → 409 IDEMPOTENCY_KEY_REUSE, nothing written, A's ids not disclosed (82.945743ms)
+  ✔ NF-11 (R8 legacy raw key): a committed legacy reservation stored under a raw key never replays for another delegation → 409 IDEMPOTENCY_KEY_REUSE (73.63212ms)
+  ✔ NF-11 positive: same delegation, same Idempotency-Key, same body → 200 replay with the same commit (39.307434ms)
+✔ P2-101 NF-9/10/11 (pglite) (3399.545527ms)
+ℹ tests 36
+ℹ suites 2
+ℹ pass 36
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4320.145908
+exit=0

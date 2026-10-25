@@ -101,12 +101,19 @@ for (const driver of drivers) {
       );
       return id;
     }
-    async function qrValidate(del: string, visit: string) {
+    async function qrValidateRaw(del: string, visit: string) {
       const token = `tok-${randomUUID()}`;
       await db.run(`INSERT INTO qr_presentation (id, delegation_id, nonce_hash, expires_at, key_version) VALUES (?, ?, ?, '2099-01-01T00:00:00.000Z', 1)`, [randomUUID(), del, hash(token)]);
-      const v = await post('/v1/qr-presentations/validate', IDS.userOakVerifier, { opaqueToken: token, visitId: visit });
+      return post('/v1/qr-presentations/validate', IDS.userOakVerifier, { opaqueToken: token, visitId: visit });
+    }
+    async function qrValidate(del: string, visit: string) {
+      const v = await qrValidateRaw(del, visit);
       assert.equal(v.statusCode, 200, v.body);
       assert.equal(v.json().valid, true, v.body);
+    }
+    /** P2-101: synthetic stand-in for a pre-P2-101 QR overwrite of a reserved row (QR now refuses it). */
+    async function forceDelegateParty(del: string, visit: string) {
+      await db.run(`UPDATE visit_party SET delegation_id = ?, guardian_user_id = NULL WHERE visit_id = ? AND student_id = ?`, [del, visit, IDS.studentJordan]);
     }
     const arrive = async (visit: string, g: string) => {
       const a = await post(`/v1/visits/${visit}/guardian-arrival`, IDS.userOakRcc, { studentId: IDS.studentJordan, guardianUserId: g });
@@ -330,11 +337,13 @@ for (const driver of drivers) {
       const before = await snapshot();
       await rejected(await rCommit(String(r.json().reservationId)), 409, 'VISIT_MISMATCH', before, 'restricted pre-commit');
     });
-    it('D2/Q3: QR overwrite of the guardian row after a guardian reserve (overwrite unchanged) → commit 409 VISIT_MISMATCH; delegation not consumed', async () => {
+    it('D2 + P2-101 NF-9b: QR after a guardian reserve → 409 VISIT_PARTY_CONFLICT, nothing written; (legacy overwritten row) → commit 409 VISIT_MISMATCH; delegation not consumed', async () => {
       const { visit } = await guardianReady();
       const r = await vReserve(visit);
       const del = await newDelegation(await newGuardian());
-      await qrValidate(del, visit); // Q3: still overwrites the guardian row in place
+      const pre = await snapshot();
+      await rejected(await qrValidateRaw(del, visit), 409, 'VISIT_PARTY_CONFLICT', pre, 'P2-101 NF-9b: QR over a pending guardian reservation');
+      await forceDelegateParty(del, visit); // NF-1 defence still holds if the row was re-pointed anyway
       const row = await db.get<{ guardian_user_id: string | null; delegation_id: string | null }>(`SELECT guardian_user_id, delegation_id FROM visit_party WHERE visit_id = ?`, [visit]);
       assert.equal(row?.guardian_user_id, null);
       assert.equal(String(row?.delegation_id), del);
@@ -391,7 +400,7 @@ for (const driver of drivers) {
       await rejected(res, 409, 'VISIT_MISMATCH', before, 'NF-1 reserve');
       assert.notEqual(res.json().code, 'PARTY_MISMATCH');
     });
-    it('D4: delegation reserved, then another delegation QR-validated onto the visit → old delegation commit 409 VISIT_MISMATCH; not consumed', async () => {
+    it('D4 + P2-101 NF-9b: delegation reserved, then another delegation QR → 409 VISIT_PARTY_CONFLICT, nothing written; (legacy re-pointed row) → old delegation commit 409 VISIT_MISMATCH; not consumed', async () => {
       const creator = await newGuardian();
       const visit = await newVisit();
       await newDismissal(IDS.sessionOakEnhanced, visit);
@@ -400,7 +409,9 @@ for (const driver of drivers) {
       const r = await dReserve(delA, visit);
       assert.equal(r.statusCode, 200, r.body);
       const delB = await newDelegation(creator);
-      await qrValidate(delB, visit);
+      const pre = await snapshot();
+      await rejected(await qrValidateRaw(delB, visit), 409, 'VISIT_PARTY_CONFLICT', pre, 'P2-101 NF-9b: QR over a pending delegate reservation');
+      await forceDelegateParty(delB, visit);
       const before = await snapshot();
       await rejected(await dCommit(delA, String(r.json().reservationId)), 409, 'VISIT_MISMATCH', before, 'NF-1 commit');
     });

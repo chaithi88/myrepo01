@@ -1,0 +1,32 @@
+[P2-049 TCP-PG GUARD OK] {"task":"P2-101","file":"/workspace/rideguard-wt-backend-p2101/services/cloud-api/test/security-nf9-11-p2-101.test.ts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55101,"urlHost":"127.0.0.1","urlPort":55101,"url":"postgresql://rg_p2101:***@127.0.0.1:55101/rg_p2101_1fef5d41f9a746e1","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55101,"current_database":"rg_p2101_1fef5d41f9a746e1","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-25T20:33:15.684Z"}
+▶ P2-101 NF-9/10/11 (pg)
+  ✔ NF-9c: first QR recording stamps actor_role=enhanced_verifier, source=qr_validate and writes one visit_party audit row (34.012359ms)
+  ✔ NF-9c: re-validating the SAME delegation on the visit is idempotent (200, row and attribution unchanged, no new audit row) (21.077711ms)
+  ✔ NF-9d/Q3 unchanged + c: guardian arrived with NO reservation → QR still replaces the row (200), now with QR attribution and a replace audit row (before = guardian) (23.353595ms)
+  ✔ NF-9b (S3): guardian reservation PENDING → QR 409 VISIT_PARTY_CONFLICT, nothing written; guardian then commits and hands off under the guardian party (50.989797ms)
+  ✔ NF-9b (S4): guardian reservation COMMITTED → QR 409 VISIT_PARTY_CONFLICT, nothing written; delegate cannot reserve on the visit (34.764568ms)
+  ✔ NF-9b: delegation A reserved (pending) → delegation B QR 409 VISIT_PARTY_CONFLICT, nothing written; A then commits 200 (31.080719ms)
+  ✔ NF-9b: the reserved delegation itself re-validating is not a conflict (200, nothing written) (22.66392ms)
+  ✔ NF-9b/Q3 boundary: an EXPIRED, uncommitted guardian reservation is not pending → bare Q3 direction applies (QR replaces, audited) (20.970194ms)
+[P2-101 NF-9a race pg] rounds=24 {"r2":{"arrival":0,"qr":24},"r3":{"arrival":0,"qr":24},"ok":78,"conflicts":42,"fiveXX":0,"otherStatus":0,"rowCountBad":0,"attributionBad":0,"auditBad":0}
+  ✔ NF-9a race: fresh visit, guardian arrival vs QR (x2) and arrival vs 2 QRs (x3), 24 rounds each — no 5xx, one row, attribution matches party (471.358443ms)
+[P2-101 NF-9b race pg] rounds=24 {"neutralRouteCommits":24,"delegationRouteCommits":0,"qrConflict":14,"qrOverwrite":10,"mixed":0,"fiveXX":0}
+  ✔ NF-9b race: guardian arrived; party-neutral reserve→commit vs QR→delegation-route reserve→commit, 24 rounds — no 5xx, 0 mixed bindings, ≤1 commit (412.298129ms)
+  ✔ NF-10 (A4a): verification of an unrelated authorization revision (999) → handoff 403 DRIVER_VERIFICATION_REQUIRED, nothing written (named and unnamed) (29.875842ms)
+  ✔ NF-10 (A4c): verification recorded BEFORE the party arrived → 403 DRIVER_VERIFICATION_REQUIRED; a verification after arrival → 200 (37.66603ms)
+  ✔ NF-10 (A4b): verification taken while the guardian was the party does not authorize the delegate after a (bare Q3) QR replace → 403; fresh verification → 200 (38.558374ms)
+  ✔ NF-10 order kept: no verification → DRIVER_VERIFICATION_REQUIRED before AUTHORIZATION_INVALID; verified but no commit → AUTHORIZATION_INVALID (13.192326ms)
+  ✔ NF-10: verification on another visit never counts (named → 403 DRIVER_VERIFICATION_REQUIRED) (18.545183ms)
+  ✔ NF-11 (R8): commit delegation C with delegation A's stored scoped key → 409 IDEMPOTENCY_KEY_REUSE, nothing written, A's ids not disclosed (31.540516ms)
+  ✔ NF-11 (R8 legacy raw key): a committed legacy reservation stored under a raw key never replays for another delegation → 409 IDEMPOTENCY_KEY_REUSE (27.742414ms)
+  ✔ NF-11 positive: same delegation, same Idempotency-Key, same body → 200 replay with the same commit (19.384263ms)
+✔ P2-101 NF-9/10/11 (pg) (1716.02918ms)
+ℹ tests 18
+ℹ suites 1
+ℹ pass 18
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2118.651204
+exit=0

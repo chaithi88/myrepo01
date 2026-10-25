@@ -430,11 +430,11 @@ async function findCommittedConsumption(
   row: { id: unknown; student_id: unknown; session_id: unknown },
   visitId: string,
   delegationId: string | null | undefined,
-): Promise<string | null> {
+): Promise<CommittedConsumption | null> {
   // P2-088: either party type (P2-087 §5). Delegate rows: delegation consumed by THIS commit (P2-086).
   // Guardian rows (S-A): no grant; the reservation's release_commit_id is the consumption.
-  const rows = await db.all<{ release_commit_id: string; delegation_id: string | null; guardian_user_id: string | null; creator_user_id: string | null }>(
-    `SELECT r.release_commit_id, r.delegation_id, r.guardian_user_id, d.creator_user_id
+  const rows = await db.all<{ release_commit_id: string; delegation_id: string | null; guardian_user_id: string | null; creator_user_id: string | null; visit_party_id: string | null; authorization_revision: number }>(
+    `SELECT r.release_commit_id, r.delegation_id, r.guardian_user_id, d.creator_user_id, r.visit_party_id, r.authorization_revision
      FROM release_reservation r
      LEFT JOIN delegation d ON d.id = r.delegation_id
      WHERE r.school_id = ? AND r.session_id = ? AND r.student_id = ? AND r.visit_id = ?
@@ -462,9 +462,82 @@ async function findCommittedConsumption(
       `SELECT id FROM student_dismissal WHERE release_commit_id = ? AND id <> ?`,
       [commitId, String(row.id)],
     );
-    if (!other) return commitId;
+    if (!other) {
+      return {
+        commitId,
+        visitPartyId: r.visit_party_id == null ? null : String(r.visit_party_id),
+        delegationId: r.delegation_id == null ? null : String(r.delegation_id),
+        guardianUserId: r.guardian_user_id == null ? null : String(r.guardian_user_id),
+        authorizationRevision: Number(r.authorization_revision),
+      };
+    }
   }
   return null;
+}
+
+/** P2-101 NF-10: the committed consumption a handoff is evaluated against. */
+type CommittedConsumption = {
+  commitId: string;
+  visitPartyId: string | null;
+  delegationId: string | null;
+  guardianUserId: string | null;
+  authorizationRevision: number;
+};
+
+function tsMs(value: unknown): number {
+  const d = value instanceof Date ? value : new Date(String(value));
+  return d.getTime();
+}
+
+/**
+ * P2-101 NF-10 (spec 03:41 "changed driver, vehicle, or authorization invalidates the old verification
+ * context"; INV-04): with a committed consumption, only a driver verification bound to THAT committed
+ * party counts — recorded on this visit, at/after the committed party was recorded on the visit (the
+ * current visit_party row must name the committed party), and for a delegate party under the committed
+ * reservation's authorization revision (guardian path: no grant revision, Q-B). Without a committed
+ * consumption the visit-level check is unchanged (the handoff then fails AUTHORIZATION_INVALID in the
+ * same order as before). person_ref is free text with no contracted mapping to the party, so person
+ * identity is not compared (open contract item).
+ */
+async function boundDriverVerification(
+  db: DbClient,
+  row: { student_id: unknown },
+  visitId: string,
+  verificationId: string | null | undefined,
+  commit: CommittedConsumption | null,
+): Promise<boolean> {
+  const vers = verificationId
+    ? await db.all<{ id: string; authorization_revision: number; recorded_at: unknown }>(
+        `SELECT id, authorization_revision, recorded_at FROM driver_verification WHERE id = ? AND visit_id = ?`,
+        [verificationId, visitId],
+      )
+    : await db.all<{ id: string; authorization_revision: number; recorded_at: unknown }>(
+        `SELECT id, authorization_revision, recorded_at FROM driver_verification WHERE visit_id = ?`,
+        [visitId],
+      );
+  if (vers.length === 0) return false;
+  if (!commit) return true;
+
+  const party = await db.get<{ id: string; guardian_user_id: string | null; delegation_id: string | null; recorded_at: unknown }>(
+    `SELECT id, guardian_user_id, delegation_id, recorded_at FROM visit_party WHERE visit_id = ? AND student_id = ?`,
+    [visitId, String(row.student_id)],
+  );
+  let partySince: number | null = null;
+  if (party) {
+    const names = commit.guardianUserId
+      ? String(party.guardian_user_id ?? '') === commit.guardianUserId
+      : String(party.delegation_id ?? '') === String(commit.delegationId ?? '');
+    if (!names) return false;
+    if (commit.visitPartyId && String(party.id) !== commit.visitPartyId) return false;
+    partySince = tsMs(party.recorded_at);
+  } else if (commit.guardianUserId || commit.visitPartyId) {
+    return false; // guardian commits and bound commits always have their recorded party
+  }
+  return vers.some((v) => {
+    if (partySince != null && !(tsMs(v.recorded_at) >= partySince)) return false;
+    if (commit.delegationId && Number(v.authorization_revision) !== commit.authorizationRevision) return false;
+    return true;
+  });
 }
 
 export async function authorizeRelease(
@@ -497,27 +570,18 @@ export async function authorizeRelease(
   let enhancedCommitId: string | null = null;
 
   if (mode === 'ENHANCED_SECURITY') {
-    if (body.verificationId) {
-      const ver = await db.get<{ id: string }>(
-        `SELECT id FROM driver_verification WHERE id = ? AND visit_id = ?`,
-        [body.verificationId, body.visitId],
-      );
-      driverVerified = Boolean(ver);
-    } else {
-      const any = await db.get<{ id: string }>(
-        `SELECT id FROM driver_verification WHERE visit_id = ? LIMIT 1`,
-        [body.visitId],
-      );
-      driverVerified = Boolean(any);
-    }
     const auth = await db.get<{ id: string }>(
       `SELECT id FROM authorized_driver
        WHERE student_id = ? AND school_id = ? AND status = 'active' LIMIT 1`,
       [row.student_id, actor.schoolId],
     );
     // P2-086 (R-1): committed consumption for this dismissal/student/visit (spec 05:17, 18:23, ADR-008).
-    enhancedCommitId = await findCommittedConsumption(db, actor.schoolId, row, body.visitId, body.delegationId);
+    const commit = await findCommittedConsumption(db, actor.schoolId, row, body.visitId, body.delegationId);
+    enhancedCommitId = commit?.commitId ?? null;
+    // P2-101 NF-10: the verification must be bound to the committed party context.
+    driverVerified = await boundDriverVerification(db, row, body.visitId, body.verificationId, commit);
     authorizationValid = Boolean(auth) && enhancedCommitId != null;
+    // Order unchanged (P2-086a / P2-097b): DRIVER_VERIFICATION_REQUIRED before AUTHORIZATION_INVALID.
     if (!driverVerified) {
       throw new ApiError(403, 'DRIVER_VERIFICATION_REQUIRED', 'Enhanced Security requires driver verification');
     }
@@ -549,7 +613,11 @@ export async function authorizeRelease(
       await assertVisitNotDisassociated(db, actor.schoolId, body.visitId);
       if (mode === 'ENHANCED_SECURITY') {
         const c = await findCommittedConsumption(db, actor.schoolId, inTx, body.visitId, body.delegationId);
-        if (c == null || c !== releaseCommitId) authorizationInvalid();
+        // P2-101 NF-10: re-prove the bound verification in the write transaction (same order).
+        if (!(await boundDriverVerification(db, inTx, body.visitId, body.verificationId, c))) {
+          throw new ApiError(403, 'DRIVER_VERIFICATION_REQUIRED', 'Enhanced Security requires driver verification');
+        }
+        if (c == null || c.commitId !== releaseCommitId) authorizationInvalid();
       }
     },
   );
