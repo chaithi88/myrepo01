@@ -1,0 +1,188 @@
+--- evidence/test-runs/2026-10-25-p2-091s-security-assessment/probe-db.mts	2026-10-25 15:40:25.037853624 -0500
++++ evidence/test-runs/2026-10-25-p2-101s-security-recheck/probe-db.mts	2026-10-25 15:42:44.285853624 -0500
+@@ -1,6 +1,6 @@
+ /** P2-079s: open the probe store for PROBE_DRIVER=sqljs|pglite|pg. pg goes through QA's tcp-pg-harness
+  * (guardAdminUrl refuses port 5432 / rideguard_cloud / non-loopback BEFORE connecting; post-open guard
+- * checks PgStore, inet_server_port, current_database). Fresh rg_sec_p2091s_<rand> DB per probe file, dropped after. */
++ * checks PgStore, inet_server_port, current_database). Fresh rg_sec_p2101s_<rand> DB per probe file, dropped after. */
+ let dropFn: null | (() => Promise<void>) = null;
+ export async function openProbeDb(R: string, driver: string, seed: unknown) {
+   const { openCloudDb } = await import(`${R}/src/db/client.ts`);
+@@ -10,12 +10,12 @@
+     const raw = process.env.RG_QA_PG_ADMIN_URL ?? '';
+     const u = new URL(raw);
+     // Belt and braces before the harness: never the demo.
+-    if (u.port === '' || Number(u.port) === 5432 || /rideguard_cloud/.test(u.pathname)) throw new Error('P2-091s guard: demo port/db refused');
+-    process.env.RG_QA_PG_DB_PREFIX = process.env.RG_QA_PG_DB_PREFIX ?? 'rg_sec_p2091s';
+-    process.env.RG_QA_TASK = 'P2-091s';
++    if (u.port === '' || Number(u.port) === 5432 || /rideguard_cloud/.test(u.pathname)) throw new Error('P2-101s guard: demo port/db refused');
++    process.env.RG_QA_PG_DB_PREFIX = process.env.RG_QA_PG_DB_PREFIX ?? 'rg_sec_p2101s';
++    process.env.RG_QA_TASK = 'P2-101s';
+     const { openTcpPgStore } = await import(`${R}/../../tests/acceptance/tcp-pg-harness.ts`);
+     const { db, info } = await openTcpPgStore();
+-    if (!String(info.database).startsWith('rg_sec_p2091s_')) throw new Error('unexpected db name');
++    if (!String(info.database).startsWith('rg_sec_p2101s_')) throw new Error('unexpected db name');
+     dropFn = info.dropDatabase;
+     return db;
+   }
+--- evidence/test-runs/2026-10-25-p2-091s-security-assessment/probe-p2091s.test.mts	2026-10-25 15:40:25.041853624 -0500
++++ evidence/test-runs/2026-10-25-p2-101s-security-recheck/probe-p2091s.test.mts	2026-10-25 16:21:56.869853624 -0500
+@@ -3,7 +3,7 @@
+ import { describe, it, before, after } from 'node:test';
+ import assert from 'node:assert/strict';
+ import { randomUUID, createHash } from 'node:crypto';
+-const R = process.env.PROBE_ROOT ?? '/workspace/rideguard-wt-security-p2091s/services/cloud-api';
++const R = process.env.PROBE_ROOT ?? '/workspace/rideguard-wt-security-p2101s/services/cloud-api';
+ const { seedSyntheticFixture, SEED_SCHOOL_DATE } = await import(`${R}/src/db/seed.ts`);
+ const { IDS } = await import(`${R}/src/db/ids.ts`);
+ const { buildApp } = await import(`${R}/src/app.ts`);
+@@ -12,6 +12,7 @@
+ const DRIVER = process.env.PROBE_DRIVER ?? 'sqljs';
+ const ROUNDS = Number(process.env.PROBE_ROUNDS ?? (DRIVER === 'pg' ? 8 : 3));
+ const gid = () => randomUUID();
++// P2-101s: ported from P2-091s (500f0c6); every change is marked 'P2-101s port' and listed in PORTING.md.
+ const LEAK = /synthetic-p2091s|synthetic-p2088s|restriction|restricted|custody/i;
+ const H = (t: string) => createHash('sha256').update(t).digest('hex');
+ let db: any, app: any;
+@@ -182,9 +183,10 @@
+ /** One Enhanced flow (guardian or delegate party) with a state change injected just before `stage`. */
+ async function flow(path: 'guardian' | 'delegate', mut: string, stage: 'reserve' | 'commit' | 'handoff') {
+   const v = await visit(); const d = await dismissal(ENH(), v); const g = await guardian(); let del: string | null = null;
+-  const vr = await verifyP(v, 'p2091s-person'); assert.equal(vr.statusCode, 201, vr.body);
+   if (path === 'guardian') { const a = await arrive(v, g); assert.equal(a.statusCode, 200, a.body); }
+   else { del = await delegation(g); const q = await qr(v, del); assert.equal(q.json().valid, true, q.body); }
++  // P2-101s port: verification moved after the party is recorded (NF-10: pre-party verifications no longer count).
++  const vr = await verifyP(v, 'p2091s-person'); assert.equal(vr.statusCode, 201, vr.body);
+   const c: Ctx = { v, d, g, del }; const steps: string[] = []; let refusedAt = 'none'; let writesOnRefusal: string[] = []; let fives = 0;
+   const step = async (name: string, fn: () => Promise<any>) => {
+     if (stage === name) await MUT[mut](c);
+@@ -236,9 +238,10 @@
+ 
+   it('A2 item 6 NF-2: restriction after commit blocks handoff; history preserved (no rows deleted/rewritten); lifting it restores (D9 no auto-void)', async () => {
+     for (const path of ['guardian', 'delegate'] as const) {
+-      const v = await visit(); const d = await dismissal(ENH(), v); const g = await guardian(); await verifyP(v, 'p2091s-person'); let del: string | null = null; let rid: string; let c: any;
++      const v = await visit(); const d = await dismissal(ENH(), v); const g = await guardian(); let del: string | null = null; let rid: string; let c: any;
+       if (path === 'guardian') { await arrive(v, g); const r = await gReserve(v); rid = String(r.json().reservationId); c = await gCommit(rid); }
+       else { del = await delegation(g); await qr(v, del); const r = await reserve(del, v); rid = String(r.json().reservationId); c = await commit(del, rid); }
++      await verifyP(v, 'p2091s-person'); // P2-101s port: after the party (NF-10)
+       assert.equal(c.statusCode, 200, c.body);
+       const before1 = await histSnap(); const cnt1 = await rowCounts(); const ra1 = await relAudits(rid);
+       await mutate.restricted(g);
+@@ -258,9 +261,10 @@
+ 
+   it('A3 OBS restriction after authorize_release (handoff), before confirm-physical-handoff', async () => {
+     for (const path of ['guardian', 'delegate'] as const) {
+-      const v = await visit(); const d = await dismissal(ENH(), v); const g = await guardian(); await verifyP(v, 'p2091s-person'); let c: any;
++      const v = await visit(); const d = await dismissal(ENH(), v); const g = await guardian(); let c: any;
+       if (path === 'guardian') { await arrive(v, g); const r = await gReserve(v); c = await gCommit(String(r.json().reservationId)); }
+       else { const del = await delegation(g); await qr(v, del); const r = await reserve(del, v); c = await commit(del, String(r.json().reservationId)); }
++      await verifyP(v, 'p2091s-person'); // P2-101s port: after the party (NF-10)
+       const h = await handoffV(d, v); assert.equal(h.statusCode, 200, h.body);
+       await mutate.restricted(g);
+       const cf = await confirmV(d, String(h.json().releaseCommitId));
+@@ -272,7 +276,7 @@
+   it('A4 OBS verification context binding (spec 03:41 / INV-04): any verification row on the visit satisfies handoff?', async () => {
+     { const v = await visit(); const d = await dismissal(ENH(), v); const g = await guardian(); await arrive(v, g);
+       const vr = await verifyP(v, 'p2091s-unrelated-person', 999); const r = await gReserve(v); const c = await gCommit(String(r.json().reservationId)); assert.equal(c.statusCode, 200, c.body);
+-      const h = await handoffV(d, v); note(`A4a OBS verification(person=unrelated, authorizationRevision=999; reservation rev=${r.json().authorizationRevision ?? '-'}) recorded=${code(vr)} -> handoff ${code(h)}`); assert.ok(h.statusCode < 500); }
++      const h = await handoffV(d, v); note(`A4a OBS verification(person=unrelated, authorizationRevision=999; reservation rev=${r.json().authorizationRevision ?? '-'}) recorded=${code(vr)} -> handoff ${code(h)} (P2-101s: guardian path compares no revision and no person; see NF-14 (id per Coordinator allocation))`); assert.ok(h.statusCode < 500); }
+     { const v = await visit(); const d = await dismissal(ENH(), v); const g = await guardian(); await arrive(v, g);
+       const vr = await verifyP(v, 'p2091s-guardian-person'); const verId = String(vr.json().verificationId);
+       const g2 = await guardian(); const del = await delegation(g2); const q = await qr(v, del);
+@@ -280,10 +284,10 @@
+       const r = await reserve(del, v); const c = ok(r) ? await commit(del, String(r.json().reservationId)) : r;
+       const h = await handoffV(d, v, RCC, randomUUID(), { verificationId: verId });
+       note(`A4b OBS guardian arrived+verified first; delegate QR -> valid=${q.json().valid}; visit_party now=${JSON.stringify(party.map((p: any) => p.party_type))}; delegate reserve=${code(r)} commit=${code(c)}; handoff with the guardian-era verificationId -> ${code(h)}`);
+-      assert.ok(h.statusCode < 500); }
++      assert.ok(h.statusCode < 500); assert.equal(code(h), '403/DRIVER_VERIFICATION_REQUIRED'); /* P2-101s port: NF-10 approved expectation */ }
+     { const v = await visit(); const d = await dismissal(ENH(), v); const vr = await verifyP(v, 'p2091s-early'); const g = await guardian(); await arrive(v, g);
+       const r = await gReserve(v); const c = await gCommit(String(r.json().reservationId)); const h = await handoffV(d, v);
+-      note(`A4c OBS verification recorded before any party arrived (${code(vr)}) -> commit ${code(c)} handoff ${code(h)}`); assert.ok(h.statusCode < 500); }
++      note(`A4c OBS verification recorded before any party arrived (${code(vr)}) -> commit ${code(c)} handoff ${code(h)}`); assert.ok(h.statusCode < 500); assert.equal(code(h), '403/DRIVER_VERIFICATION_REQUIRED'); /* P2-101s port: NF-10 */ }
+   });
+ 
+   it('A5 OBS/NF-1 two visits, one student: delegate commit on a visit that is not the dismissal visit', async () => {
+@@ -405,6 +409,9 @@
+     const e = await dSetup(); const raw2 = await dCommitK(e.del, e.rid, staff2, legacyKey);
+     note(`R8 OBS legacy raw-key row: staff2 commits own delegation E with that key -> ${code(raw2)} returnsLegacyCommit=${raw2.body.includes(String(f.c))} returnedDelegation=${raw2.statusCode === 200 ? (raw2.json().delegationId === f.del ? 'LEGACY(FOREIGN)' : raw2.json().delegationId === e.del ? 'own' : '?') : '-'} eCommitted=${(await commitsFor(e.v)).length}`);
+     assert.ok(raw1.statusCode < 500 && raw2.statusCode < 500);
++    // P2-101s port: NF-11 approved expectation (was OBS): 409 IDEMPOTENCY_KEY_REUSE, no foreign ids, caller not committed.
++    for (const [rr, foreign] of [[raw1, [cid, a.del, a.rid]], [raw2, [String(f.c), f.del]]] as const) { assert.equal(code(rr), '409/IDEMPOTENCY_KEY_REUSE'); for (const x of foreign) assert.ok(!rr.body.includes(String(x))); }
++    assert.equal((await commitsFor(c.v)).length, 0); assert.equal((await commitsFor(e.v)).length, 0);
+   });
+ 
+   it('A7 item 8 regression: Standard Mode handoff without reserve/commit/verification; delegate QR full flow to handed_over', async () => {
+--- evidence/test-runs/2026-10-25-p2-091s-security-assessment/probe-p2091s-nf9.test.mts	2026-10-25 15:40:25.041853624 -0500
++++ evidence/test-runs/2026-10-25-p2-101s-security-recheck/probe-p2091s-nf9.test.mts	2026-10-25 15:48:13.913853624 -0500
+@@ -3,7 +3,7 @@
+ import { describe, it, before, after } from 'node:test';
+ import assert from 'node:assert/strict';
+ import { randomUUID, createHash } from 'node:crypto';
+-const R = process.env.PROBE_ROOT ?? '/workspace/rideguard-wt-security-p2091s/services/cloud-api';
++const R = process.env.PROBE_ROOT ?? '/workspace/rideguard-wt-security-p2101s/services/cloud-api';
+ const { seedSyntheticFixture, SEED_SCHOOL_DATE } = await import(`${R}/src/db/seed.ts`);
+ const { IDS } = await import(`${R}/src/db/ids.ts`);
+ const { buildApp } = await import(`${R}/src/app.ts`);
+@@ -12,6 +12,7 @@
+ const DRIVER = process.env.PROBE_DRIVER ?? 'sqljs';
+ const ROUNDS = Number(process.env.PROBE_ROUNDS ?? (DRIVER === 'pg' ? 8 : 3));
+ const gid = () => randomUUID();
++// P2-101s: ported from P2-091s (500f0c6); every change is marked 'P2-101s port' and listed in PORTING.md.
+ const LEAK = /synthetic-p2091s|synthetic-p2088s|restriction|restricted|custody/i;
+ const H = (t: string) => createHash('sha256').update(t).digest('hex');
+ let db: any, app: any;
+@@ -189,6 +190,9 @@
+     const delRow = await db.get(`SELECT state FROM delegation WHERE id = ?`, [del]);
+     note(`S1 neutral reserve partyType=${ok(gr) ? gr.json().partyType ?? '-' : '-'} neutralCommit=${dc ? code(dc) : '-'}; delegation-route reserve -> ${code(dr)} commit -> ${code(dcm)}; handoff -> ${code(h)}; reservations=${resShort(await resRows(v))} delegation=${delRow.state} mixed=${await mixed(v)} xorBad=${await xorBad()}`);
+     assert.equal(five([q, ga, gr, dr, dcm, h]), 0); assert.equal(await xorBad(), 0);
++    // P2-101s port: DEFERRED (Q3) bare overwrite still happens, now attributed (NF-9c) and audited.
++    assert.equal(q.json().valid, true); assert.equal(String(after1.id), String(before1.id)); assert.equal(after1.source, 'qr_validate'); assert.equal(after1.actor_role, 'enhanced_verifier');
++    assert.ok(auditShort(auditsAfter).includes('visit_party.qr_validate_replace:visit_party'));
+   });
+ 
+   it('S2 delegate QR first, then guardian arrival (expect 409 VISIT_PARTY_CONFLICT, row unchanged)', async () => {
+@@ -207,7 +211,10 @@
+     const dr = await reserve(del, v); const dcm = ok(dr) ? await dCommitK(del, String(dr.json().reservationId)) : dr;
+     await verifyP(v); const h = await handoffV(d, v); const delRow = await db.get(`SELECT state, consumption_release_commit_id FROM delegation WHERE id = ?`, [del]);
+     note(`S3 then delegate reserve -> ${code(dr)} commit -> ${code(dcm)}; handoff -> ${code(h)} handoffCommit=${ok(h) ? String(h.json().releaseCommitId).slice(0, 8) : '-'} delegation=${delRow.state}/${String(delRow.consumption_release_commit_id ?? '').slice(0, 8)}; reservations=${resShort(await resRows(v))} mixed=${await mixed(v)} audits=${auditShort(await auditsFor([rid, ...((await resRows(v)).map((r: any) => String(r.id)))]))}`);
+-    assert.notEqual(gc.statusCode, 200); assert.equal(five([q, gc, dr, dcm, h]), 0); assert.equal(await xorBad(), 0);
++    // P2-101s port (NF-9b approved): QR on a row bound to a pending guardian reservation is 409 VISIT_PARTY_CONFLICT, row + reservation unchanged,
++    // so the guardian's own commit now succeeds (was: QR 200 overwrite, guardian commit 409 VISIT_MISMATCH).
++    assert.equal(code(q), '409/VISIT_PARTY_CONFLICT'); assert.equal(short(af), short(b)); assert.equal(resShort(resA), resShort(resB)); assert.equal(gc.statusCode, 200, gc.body);
++    assert.equal(five([q, gc, dr, dcm, h]), 0); assert.equal(await xorBad(), 0); assert.equal(await mixed(v), 0);
+   });
+ 
+   it('S4 guardian arrival + reserve + COMMIT, then delegate QR validate; guardian handoff afterwards', async () => {
+@@ -219,6 +226,9 @@
+     note(`S4 delegate reserve -> ${code(dr)}; handoff -> ${code(h)} usesGuardianCommit=${ok(h) && h.json().releaseCommitId === gc.json().releaseCommitId}; vp at handoff names=${af?.delegation_id ? 'delegate' : 'guardian'}; delegation=${delRow.state}; audits=${auditShort(await auditsFor([rid, String(b.id), v]))}`);
+     // restriction of the ORIGINAL guardian still blocks (D3 recheck keys on reservation.guardian_user_id, not the overwritten row)
+     assert.equal(five([q, dr, h]), 0); assert.equal(await xorBad(), 0);
++    // P2-101s port (NF-9b approved): QR after a guardian COMMIT is 409, row/reservation unchanged, guardian handoff uses the guardian commit.
++    assert.equal(code(q), '409/VISIT_PARTY_CONFLICT'); assert.equal(short(af), short(b)); assert.equal(resShort(resA), resShort(resB)); assert.equal(await mixed(v), 0);
++    assert.ok(ok(h) && h.json().releaseCommitId === gc.json().releaseCommitId, h.body); assert.equal(delRow.state, 'active');
+   });
+ 
+   it('S4b S4 variant: original guardian restricted after the overwrite -> handoff', async () => {
+@@ -248,6 +258,7 @@
+     }
+     note(`${label} rounds=${n} x${k} histogram=${JSON.stringify(hist)} 5xx=${fv} commits guardian=${gWins} delegate=${dWins} none=${none} handoffsOk=${handoffsOk} guardianRowOverwrittenRounds=${overwritten} mixedBindingRounds=${mixedRounds} 5xxAt=${JSON.stringify(fiveAt)} bad=${bad.length} ${bad.slice(0, 6).join(' | ')}`);
+     assert.equal(fv, 0); assert.deepEqual(bad, []);
++    assert.equal(mixedRounds, 0, 'P2-101s port: NF-9b requires 0 mixed bindings');
+   }
+   it('R1 QR validate+delegate reserve/commit vs guardian reserve/commit (guardian already arrived) x2', () => rounds('R1 qr-vs-guardian', N2R, 2));
+   it('R2 same, with two delegates x3', () => rounds('R2 qr-vs-guardian', N3R, 3));
+--- evidence/test-runs/2026-10-25-p2-091s-security-assessment/probe-p2099-recheck.test.mts	2026-10-25 15:40:25.041853624 -0500
++++ evidence/test-runs/2026-10-25-p2-101s-security-recheck/probe-p2099-recheck.test.mts	2026-10-25 15:45:05.401853624 -0500
+@@ -1,10 +1,10 @@
+ /** P2-091s item 11: independent recheck of Backend P2-099 at main c1ff2c8 (lockBatch disassociation block; 0018 re-run safety).
+- * PROBE_ROOT must point at the c1ff2c8 worktree's services/cloud-api. PROBE_DRIVER=sqljs|pglite|pg (pg = 127.0.0.1:55880 throwaway via probe-db). Synthetic only. */
++ * PROBE_ROOT defaults to the P2-101s worktree's services/cloud-api. PROBE_DRIVER=sqljs|pglite|pg (pg = 127.0.0.1:55880 throwaway via probe-db). Synthetic only. */
+ import { describe, it, before, after } from 'node:test';
+ import assert from 'node:assert/strict';
+ import { randomUUID } from 'node:crypto';
+ import fs from 'node:fs';
+-const R = process.env.PROBE_ROOT ?? '/workspace/rideguard-wt-security-p2091s-c1ff2c8/services/cloud-api';
++const R = process.env.PROBE_ROOT ?? '/workspace/rideguard-wt-security-p2101s/services/cloud-api';
+ const { seedSyntheticFixture } = await import(`${R}/src/db/seed.ts`);
+ const { IDS } = await import(`${R}/src/db/ids.ts`);
+ const { buildApp } = await import(`${R}/src/app.ts`);
