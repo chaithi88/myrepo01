@@ -16,6 +16,7 @@ import type { ActorContext } from '../auth/actor.js';
 import type { DbClient } from '../db/types.js';
 import { ApiError } from '../util/errors.js';
 import { assertRequestTextMaxLength } from '../util/textLimits.js';
+import { isoTs, isoTsOrNull, schoolDateOnly } from '../util/dbTime.js';
 
 /**
  * P2-042 (P2-040 cancel defect, Postgres): DATE columns come back from pg/PGlite as JS Date
@@ -24,14 +25,8 @@ import { assertRequestTextMaxLength } from '../util/textLimits.js';
  * midnight; PGlite at UTC midnight; sqlite returns the string unchanged.
  */
 export function planDateOnly(value: unknown): string {
-  if (value instanceof Date) {
-    const utcMidnight = value.getUTCHours() === 0 && value.getUTCMinutes() === 0 && value.getUTCSeconds() === 0;
-    const y = utcMidnight ? value.getUTCFullYear() : value.getFullYear();
-    const m = (utcMidnight ? value.getUTCMonth() : value.getMonth()) + 1;
-    const d = utcMidnight ? value.getUTCDate() : value.getDate();
-    return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-  }
-  return String(value ?? '').slice(0, 10);
+  // P2-103: same rule as every other DATE field (util/dbTime.ts).
+  return schoolDateOnly(value);
 }
 import { eligibleStudentIds, requireActiveRelationship } from './guardianService.js';
 import { isValidSchoolDate } from '../util/schoolDate.js';
@@ -104,8 +99,9 @@ function toPlanDto(row: PlanRow) {
     schoolId: String(row.school_id),
     planDate: planDateOnly(row.plan_date),
     method: String(row.method),
-    windowStart: row.window_start == null ? null : String(row.window_start),
-    windowEnd: row.window_end == null ? null : String(row.window_end),
+    // P2-103 (PF-1): driver-neutral ISO 8601 (pg/PGlite return Date; String(Date) was server-local text).
+    windowStart: isoTsOrNull(row.window_start),
+    windowEnd: isoTsOrNull(row.window_end),
     version: Number(row.version),
   };
 }
@@ -124,10 +120,10 @@ function toChangeDto(row: ChangeRow) {
     reason: row.reason == null ? null : String(row.reason),
     decidedByUserId:
       row.decided_by_user_id == null ? null : String(row.decided_by_user_id),
-    decidedAt: row.decided_at == null ? null : String(row.decided_at),
+    decidedAt: isoTsOrNull(row.decided_at),
     cancelReason: row.cancel_reason == null ? null : String(row.cancel_reason),
     version: Number(row.version),
-    createdAt: String(row.created_at),
+    createdAt: isoTs(row.created_at),
   };
 }
 

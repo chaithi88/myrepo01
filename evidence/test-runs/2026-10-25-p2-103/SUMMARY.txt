@@ -1,0 +1,30 @@
+TASK-P2-103 (Backend) PF-1 ISO date/time on pg + PF-3 stageBatch studentIds 422. Sun Oct 25 2026, ~3:55 PM CT. Local only.
+branch task/P2-103-pg-iso-batch-validation
+base   f5e33e1d2a901918ab7b333a96636d954b570e08 (main; contains 050d719 P2-101, 11e0899 P2-097g stage contract, a6b0082 P2-097h)
+PF-1   f71de58a88a08a38c44a537cd91dfcccd72679e2
+PF-3   7d440cdcb048ed1dfad20e4838e931310e51b45e
+tip    = the evidence commit that adds this file (child of 7d440cd)
+contract validated against: 11e0899 (on main f5e33e1); packages/contracts unchanged by this branch
+runner: node --import tsx --test --test-concurrency=2 (max 2 files at a time; no OOM)
+
+PRE-FIX (new tests; product src = base)
+  prefix-new-tests-3drivers-f5e33e1.txt  78 tests: 27 pass / 51 fail
+    PF-1 sqljs 4/4 pass | pglite 1/3 fail | pg 1/3 fail
+    PF-3 sqljs 7 pass/15 fail | pglite 7/15 | pg 7/15
+  prefix-new-tests-3drivers-8b22595.txt  72 tests: 15 pass / 57 fail (earlier base, earlier PF-3 test revision)
+POST-FIX
+  postfix-new-tests-3drivers.txt     78/78 pass (sqljs, pglite, pg)
+  10-cloud-api-sqljs.txt             1010 tests: 1009 pass / 0 fail / 1 skip (P2-094b sql.js NULL tz)
+  11-cloud-api-pglite.txt            1010 tests: 1009 pass / 0 fail / 1 skip
+  20-pg-new-tests.txt                78/78   (RG_TEST_TCP_PG=1)
+  21-pg-delegation-p2094-a.txt       6/6     (RG_P2094_DRIVERS=pg)
+  22-pg-delegation-p2094-b.txt       13/13   (RG_P2094_DRIVERS=pg)
+  23-pg-batch-p2099.txt              11/11   (RG_P2099_DRIVERS=pg)
+  24-pg-timestamp-iso-p2088.txt      3/3     (RG_P2088_DRIVERS=pg)
+  30-tsc-cloud-api.txt               exit 0
+  31-contracts.txt                   passed=197 failed=0
+  40-acceptance-p2045-info.txt       INFO: QA disassociation-bypass (3b) sends studentIds [] -> now 422 (37/38); QA-owned, not edited
+  41-acceptance-stage-callers-info.txt INFO: t01/t08/hold-retain 8/8 pass
+  90-pg-teardown.txt                 throwaway pg 127.0.0.1:55303 /tmp/pg-p2103: dbs dropped, stopped, own dir removed, port free
+  91-pg-guard-log.jsonl.txt          harness guard log (passwords redacted / none present)
+Callers sending studentIds [] to stage: see evidence/handoffs/TASK-P2-103.md

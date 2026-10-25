@@ -286,6 +286,39 @@ export async function lockBatch(
 }
 
 /** Stage batch + request_staging for listed students (per-student). */
+/** Any RFC 4122-shaped id (8-4-4-4-12 hex); seeded synthetic ids are not all v4. */
+const STAGE_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * P2-103 (PF-3; QA P2-091 J7.02; Architect P2-097 Part 8, Coordinator: defect fix).
+ * StageBatchRequest.studentIds must be a non-empty array of unique uuid strings. Anything else is
+ * 422 VALIDATION (field-level validation of a parsed body, per components/responses/MalformedJsonBody).
+ * Before: missing/null → 500 TypeError in the for..of below; [] → 200 staging nobody; a string such as
+ * "ab" iterated its characters → 403 CROSS_SCHOOL_DENIED. Called by the route after the caller checks
+ * (401, 400 scope, 403 membership/role, 400 Idempotency-Key) and before the idempotency lookup and any
+ * batch/session/dismissal lookup, so a refusal writes nothing (order: contract P2-097g, 11e0899).
+ * Duplicates are compared case-insensitively (pg compares uuid values, so "A…" and "a…" are one student).
+ */
+export function assertStageStudentIds(body: unknown): string[] {
+  const ids = (body as { studentIds?: unknown } | null | undefined)?.studentIds;
+  if (!Array.isArray(ids)) {
+    throw new ApiError(422, 'VALIDATION', 'studentIds is required (a non-empty array of student uuids)');
+  }
+  if (ids.length === 0) {
+    throw new ApiError(422, 'VALIDATION', 'studentIds must name at least one student');
+  }
+  const seen = new Set<string>();
+  for (const id of ids) {
+    if (typeof id !== 'string' || !STAGE_UUID_RE.test(id)) {
+      throw new ApiError(422, 'VALIDATION', 'studentIds must contain only student uuids');
+    }
+    const k = id.toLowerCase();
+    if (seen.has(k)) throw new ApiError(422, 'VALIDATION', 'studentIds must not contain duplicates');
+    seen.add(k);
+  }
+  return ids as string[];
+}
+
 export async function stageBatch(
   db: DbClient,
   actor: ActorContext,

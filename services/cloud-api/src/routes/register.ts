@@ -511,6 +511,10 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     const actor = await resolveActor(db, req);
     requireRole(actor, RCC_OPS_ROLES);
     const key = requireIdempotencyKey(req);
+    // P2-103 (PF-3; contract P2-097g 11e0899): caller checks (401, 400 scope, 403 membership/role,
+    // 400 key) → 422 body → 404 batch / 409 disassociated / 404 session → 409 state+version →
+    // per-student 403/409 in the transaction. Before the idempotency lookup, so a refusal writes nothing.
+    batches.assertStageStudentIds(req.body);
     const route = 'POST /v1/batches/:batchId/stage';
     const target = req.params.batchId;
     const replay = await beginIdempotent(db, {
