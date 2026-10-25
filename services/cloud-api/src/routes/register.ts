@@ -951,7 +951,8 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       key,
       requestBody: req.body,
       status: 201,
-      body,
+      // P2-105 (NF-13): never persist the plaintext acceptToken; a replay returns the invitation without it.
+      body: guardians.invitationIdempotencyBody(body),
     });
     return reply.status(201).send(body);
   });
