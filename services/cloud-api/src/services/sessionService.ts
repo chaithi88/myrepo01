@@ -370,7 +370,7 @@ export async function closeSession(
   return db.transaction(() => closeSessionInTransaction(db, actor, sessionId, raw));
 }
 
-/** PRD-009.2: one entry per non-terminal dismissal, ordered by displayName (case-insensitive), then studentId. */
+/** PRD-009.2: one entry per non-terminal dismissal, ordered by lower-cased displayName (UTF-16 code units), then studentId. */
 async function remainingStudentsFor(
   db: DbClient,
   actor: ActorContext,
@@ -390,12 +390,10 @@ async function remainingStudentsFor(
       state: String(d.state),
     });
   }
-  out.sort((a, b) => {
-    // Same comparison as the contract validator (P2-097 Part 4): lower-cased localeCompare, then studentId.
-    const k = a.displayName.toLowerCase().localeCompare(b.displayName.toLowerCase());
-    if (k !== 0) return k;
-    return a.studentId < b.studentId ? -1 : a.studentId > b.studentId ? 1 : 0;
-  });
+  // Architect ruling R2 (P2-094): displayName.toLowerCase() compared by UTF-16 code units (plain < / >),
+  // then studentId the same way. No localeCompare / Intl.Collator, so the order is locale-independent.
+  const cu = (x: string, y: string) => (x < y ? -1 : x > y ? 1 : 0);
+  out.sort((a, b) => cu(a.displayName.toLowerCase(), b.displayName.toLowerCase()) || cu(a.studentId, b.studentId));
   return out;
 }
 
