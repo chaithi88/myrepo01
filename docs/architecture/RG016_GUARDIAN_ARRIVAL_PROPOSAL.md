@@ -52,6 +52,8 @@ One guardian row: `visit_party(tenant_id, school_id, visit_id, student_id, guard
 
 **Proposed additive columns (optional, not implemented):** `source TEXT CHECK (source IN ('qr_validate','checkpoint_confirm'))` and `actor_role TEXT`. `actor_id`/`recorded_at` already cover who and when. Without `source`, audit can't tell a QR-written row from a staff-confirmed one except by party type. Recommended, but not essential.
 
+> **Update P2-097h (Oct 25 2026, as built by Backend P2-101 NF-9 at `25e89fa`):** QR validate now stamps `actor_id`, `actor_role` (`pickup_staff` preferred, else `enhanced_verifier`) and `source = 'qr_validate'` on every party write. It also writes one `audit_event` (`entity_type = visit_party`): `visit_party.qr_validate_record` for a new row, or `visit_party.qr_validate_replace` when an unbound row is replaced (`before_state` = the replaced party, including its old `actor_role`/`source`). A row bound to a pending or committed reservation is never re-pointed: QR gets 409 `VISIT_PARTY_CONFLICT` and nothing is written. Q3 (QR over an unbound guardian row) is unchanged and stays OPEN for Chandra. See `validateQrPresentation` in openapi.yaml.
+
 ### 3.4 Error handling (proposed)
 
 Order: role → school → visit/session → student link → disassociation → guardian link → restriction → existing row.

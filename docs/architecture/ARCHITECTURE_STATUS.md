@@ -34,6 +34,7 @@ Not decisions. Recorded so a later ADR can pick them up; nothing here is accepte
 | Item | Status | Notes |
 |------|--------|-------|
 | Migration ledger / forward-only migrations | **Future item (not a decision)** — recorded TASK-P2-097d, Oct 25 2026 | Today migrate.mjs re-runs every file and requires idempotency; there's no ledger or checksum runner. Coordinator decided Oct 25 to keep the in-place 0018 idempotency edit, because 0018 was never applied to a persistent DB (demo at 0017). If a migration ledger is introduced, migrations become forward-only from then on (no in-place edits of applied files). Runners: `infra/pglite/migrate.mjs`, `infra/tcp-postgres/migrate.mjs`. Owner for any ADR: Coordinator / DevOps. |
+| Driver verification person binding | **OPEN for Architect + Chandra (not a decision)**, recorded TASK-P2-097h, Oct 25 2026 | `driver_verification.person_ref` (API `driverPersonId`) is free text with no contracted link to the committed party (`authorized_driver` refs differ from verification refs). Backend P2-101 NF-10 binds the Enhanced handoff verification by party, time and revision only, not by person identity. No fix designed here. |
 
 ## Explicitly not accepted
 

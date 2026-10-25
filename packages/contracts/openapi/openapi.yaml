@@ -1060,9 +1060,9 @@ paths:
         change; Architect review of Teacher P2-093):**
         - **Driver verification (Enhanced, both party types).** Before the
           `AUTHORIZATION_INVALID` checks, Enhanced requires a recorded driver
-          verification on `visitId`: the named `verificationId` on that visit,
-          or, when omitted, any verification on that visit. Otherwise 403
-          `DRIVER_VERIFICATION_REQUIRED`. Only `enhanced_verifier` can record
+          verification on `visitId` (the named `verificationId` if sent,
+          otherwise any of the visit's verifications), bound as in P2-097h
+          below. Otherwise 403 `DRIVER_VERIFICATION_REQUIRED`. Only `enhanced_verifier` can record
           one (`recordDriverVerification`), so a `pickup_staff`-only
           checkpoint needs an `enhanced_verifier` step first. This applies to
           the guardian path too (specs/03 Enhanced handoff requires driver
@@ -1084,6 +1084,43 @@ paths:
           `reserveVisitRelease` / `commitReservation` and the delegation
           protocol routes). Same key + different body is 409
           `IDEMPOTENCY_KEY_REUSE`.
+
+        **P2-097h (Backend P2-101 NF-10, as built; documentation only).**
+        Replaces "any verification on that visit" from P2-097b. Applies to
+        this route only (`authorizeHandoff`; server `authorizeRelease`); `confirmPhysicalHandoff` does not re-check
+        driver verification (it checks `releaseCommitId` and disassociation).
+        - **With a committed consumption** (the one this handoff is evaluated
+          against), a driver verification counts only if **all** hold:
+          1. it is on `visitId` (and is the named `verificationId`, if sent);
+          2. the current `visit_party` row for (visit, student) names the
+             committed party (guardian: `guardian_user_id` = the reservation's
+             guardian; delegate: `delegation_id` = the reservation's
+             delegation) and, when the reservation is bound to a
+             `visit_party` row, is that same row;
+          3. the verification's `recordedAt` is at or after that
+             `visit_party` row's `recordedAt` (both stamped from the server
+             clock), so a verification recorded before the party (or before a
+             QR replaced it) does not count;
+          4. for a delegate party, the verification's `authorizationRevision`
+             equals the committed reservation's revision. A guardian party has
+             no grant revision, so no revision is compared.
+          If no `visit_party` row exists, a guardian commit or a bound commit
+          fails (no verification counts); an unbound delegate commit is then
+          checked on (1) and (4) only.
+        - **Without a committed consumption** the visit-level check is
+          unchanged (any verification on the visit, or the named one), so
+          "verified, not committed" still ends at 403 `AUTHORIZATION_INVALID`.
+        - Failure is 403 `DRIVER_VERIFICATION_REQUIRED` (existing code). Check
+          order is unchanged: `NOT_ASSOCIATED`, `VISIT_DISASSOCIATED`,
+          `DRIVER_VERIFICATION_REQUIRED`, `AUTHORIZATION_INVALID`. The binding
+          is proved again inside the write transaction. Nothing is written on
+          a refusal.
+        - The verification's person reference (`driverPersonId`, stored as
+          free-text `person_ref`) is **not** compared to the party; see the
+          OPEN item on `recordDriverVerification`.
+        - Server: `dismissalService.ts` `boundDriverVerification` :502-541,
+          `authorizeRelease` :582-587 and in-tx :616-619 (Backend tip
+          `25e89fa`).
       tags: [Students]
       parameters:
         - $ref: '#/components/parameters/SchoolIdHeader'
@@ -1212,6 +1249,20 @@ paths:
     post:
       operationId: recordDriverVerification
       summary: Enhanced Security only
+      description: |
+        **P2-097h (Backend P2-101 NF-10, as built).** The server stamps
+        `recordedAt` from its own clock (the same clock as
+        `visit_party.recordedAt`). `authorizeHandoff` counts a verification
+        only when it is bound to the committed party (see `authorizeHandoff`
+        P2-097h). Server: `verificationService.ts:60-74`, Backend tip `25e89fa`.
+
+        **OPEN (Architect + Chandra): person binding.** `driverPersonId` is
+        stored as free text (`driver_verification.person_ref`). The contract
+        has no link from it to the committed party (`authorized_driver`
+        references and verification references differ), so the handoff
+        cannot check that the verified person is the actual guardian or
+        delegate. The handoff binds by party, time and revision only. Not
+        designed here.
       tags: [Enhanced]
       parameters:
         - $ref: '#/components/parameters/SchoolIdHeader'
@@ -1236,6 +1287,44 @@ paths:
     post:
       operationId: validateQrPresentation
       summary: Validate opaque QR; does not consume
+      description: |
+        **P2-097h (Backend P2-101 NF-9, as built; documentation only).** A
+        successful validate (`valid: true`) records the delegate as the
+        arriving party for (visit, student) (P2-059c c2). It still does not
+        consume.
+        - **409 `VISIT_PARTY_CONFLICT`** (the existing frozen code and message
+          from guardian arrival) when a `visit_party` row already exists for
+          (visit, student) naming a different party **and** that row is bound
+          to a live reservation: a `release_reservation` for the same school,
+          visit and student, with `visit_party_id` = that row (or a legacy
+          null `visit_party_id`), that is committed (`release_commit_id` set)
+          or uncommitted and not yet expired. Nothing is written: no row
+          change, no audit, no outbox, no idempotency record. No party
+          identifiers are echoed.
+        - The same delegation re-validating its own row is 200 with no write.
+        - **Q3 unchanged and still OPEN for Chandra.** Apart from this 409,
+          QR overwrite of a guardian `visit_party` row is unchanged: a
+          guardian row with no live reservation (never reserved, or its
+          reservation expired uncommitted) is still replaced in place by the
+          delegate. This 409 protects only rows bound to a reservation. It
+          does not decide Q3. Guardian arrival over a delegate row is still
+          409, as before.
+        - **Attribution and audit.** Every QR party write stamps `actor_id`,
+          `actor_role` (`pickup_staff` if held, else `enhanced_verifier`) and
+          `source = qr_validate`, and writes one `audit_event` with
+          `entity_type = visit_party`, `outcome = success`, `reason =
+          actor_role=<role>`:
+          - `visit_party.qr_validate_record`: a new row; `before_state` null.
+          - `visit_party.qr_validate_replace`: an existing unbound row
+            replaced (the Q3 direction); `before_state` = the replaced party
+            (visit, student, guardian or delegation, actor, `actor_role`,
+            `source`), `after_state` = the delegate party.
+        - Concurrency: one transaction with a `visit_party` row lock and
+          insert-on-conflict; races resolve to 200 or 409, never 5xx.
+        - Server: `authorizationProtocolService.ts` `partyHasLiveReservation`
+          :308-325, `recordDelegateVisitParty` :346-414 (409 at :385-386,
+          via `visitPartyConflict` :287-289), `auditVisitParty` :416-446
+          (Backend tip `25e89fa`).
       tags: [Enhanced]
       parameters:
         - $ref: '#/components/parameters/SchoolIdHeader'
@@ -1251,6 +1340,21 @@ paths:
           description: Validation result with reason codes
         '400':
           $ref: '#/components/responses/MalformedJsonBody'
+        '409':
+          description: |
+            `VISIT_PARTY_CONFLICT` (P2-097h / Backend P2-101 NF-9): the
+            (visit, student) `visit_party` row names a different party and is
+            bound to a pending (uncommitted, unexpired) or committed
+            reservation. Nothing is written. An unbound guardian row is still
+            replaced (Q3 OPEN for Chandra).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              example:
+                code: VISIT_PARTY_CONFLICT
+                message: A different party is already recorded for this student on this visit
+                requestId: req-synthetic-p2097h-qr
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
   /visits/{visitId}/guardian-arrival:
@@ -2703,8 +2807,21 @@ paths:
             does not belong to this delegation, including a guardian-party
             reservation from `reserveVisitRelease`; existing cloud-api code
             since P2-004, documented in P2-088c; checked before any other
-            reservation check), or another
-            state/version/revocation conflict.
+            reservation check), `IDEMPOTENCY_KEY_REUSE` (**P2-097h / Backend
+            P2-101 NF-11:** the `Idempotency-Key` already committed a
+            consumption for a different delegation or a different reservation;
+            only the same key + same delegation + same reservation replays,
+            with `replay: true`. Nothing is written and no foreign ids are
+            echoed. Server: `authorizationProtocolService.ts:800-809`, Backend
+            tip `25e89fa`), or another state/version/revocation conflict.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              example:
+                code: IDEMPOTENCY_KEY_REUSE
+                message: Idempotency-Key was already used for a different request
+                requestId: req-synthetic-p2097h-commit
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
   /visits/{visitId}/students/{studentId}/reserve-release:
@@ -4474,7 +4591,9 @@ components:
         - type: object
           required: [driverPersonId, approvedMethod, authorizationRevision]
           properties:
-            driverPersonId: { type: string }
+            driverPersonId:
+              type: string
+              description: Free-text person reference, stored as `person_ref`. Not linked to the visit party by contract; OPEN for Architect + Chandra (P2-097h).
             approvedMethod: { type: string }
             evidenceReference: { type: string }
             authorizationRevision: { type: integer }
