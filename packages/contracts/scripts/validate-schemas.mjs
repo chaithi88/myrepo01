@@ -1798,5 +1798,71 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
   });
 }
 
+// P2-097 Part 4: RG-016 PRD-009.2 — session-close 409 DISPOSITION_INCOMPLETE lists remaining students.
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const dir = join(root, 'fixtures', 'responses');
+  const v = (n) => ajv.getSchema(`rideguard-openapi#/components/schemas/${n}`);
+  const run = (name, fn) => { try { const r = fn(); console.log(`PASS P2-097p4 ${name}${r ? `: ${r}` : ''}`); passed += 1; } catch (err) { console.error(`FAIL P2-097p4 ${name}: ${err.message}`); failed += 1; } };
+  const flat = (x) => (x ?? '').replace(/\s+/g, ' ');
+  // Rules JSON Schema cannot express: count == length, order, generic message.
+  const rules = (b) => {
+    const d = b.details; const list = d.remainingStudents;
+    if (d.remainingCount !== list.length) throw new Error('remainingCount must equal remainingStudents.length');
+    for (let i = 1; i < list.length; i += 1) {
+      const a = list[i - 1]; const c = list[i];
+      const k = a.displayName.toLowerCase().localeCompare(c.displayName.toLowerCase());
+      if (k > 0 || (k === 0 && a.studentId > c.studentId)) throw new Error(`order at ${i}`);
+    }
+    for (const x of list) for (const t of [x.displayName, x.studentId, x.dismissalId]) if (b.message.includes(t)) throw new Error('message must be generic');
+  };
+  run('close 409: oneOf DispositionIncompleteError | plain ErrorBody (other codes)', () => {
+    const r = doc.paths['/sessions/{sessionId}/close'].post.responses['409'];
+    const one = r.content['application/json'].schema.oneOf;
+    if (one?.[0]?.$ref !== '#/components/schemas/DispositionIncompleteError') throw new Error('branch 1');
+    if (one[1].allOf[0].$ref !== '#/components/schemas/ErrorBody' || one[1].allOf[1].properties.code.not.const !== 'DISPOSITION_INCOMPLETE') throw new Error('branch 2');
+    const d = flat(r.description);
+    if (!d.includes('`HELD_STAFF_REQUIRED` is unchanged') || !d.includes('only after completeness')) throw new Error('HELD_STAFF_REQUIRED order');
+    const eb = doc.components.schemas.ErrorBody;
+    if (JSON.stringify(eb.required) !== JSON.stringify(['code', 'message', 'requestId']) || eb.properties.details) throw new Error('ErrorBody must stay unchanged');
+  });
+  run('DispositionIncompleteError shape frozen (state enum = non-terminal only)', () => {
+    const s = doc.components.schemas.DispositionIncompleteError;
+    const det = s.allOf[1].properties.details;
+    if (det.properties.remainingCount.minimum !== 1 || det.properties.remainingCount.type !== 'integer') throw new Error('remainingCount');
+    const it = det.properties.remainingStudents.items;
+    if (it.additionalProperties !== false || JSON.stringify(it.required) !== JSON.stringify(['studentId', 'displayName', 'dismissalId', 'state'])) throw new Error('items');
+    const nonTerminal = ['expected', 'staging_requested', 'staging_acknowledged', 'ready_for_pickup', 'release_authorized'];
+    if (JSON.stringify(it.properties.state.enum) !== JSON.stringify(nonTerminal)) throw new Error('state enum');
+    const all = doc.components.schemas.StudentDismissalState.enum;
+    if (!nonTerminal.every((x) => all.includes(x))) throw new Error('enum not subset of StudentDismissalState');
+    const d = flat(s.description);
+    for (const k of ['never truncated', 'remainingCount == remainingStudents.length', 'versioned contract change', '`school_admin` only', 'school-scoped', 'Names only', 'generic']) if (!d.includes(k)) throw new Error(`description: ${k}`);
+  });
+  run('fixtures (schema + count/order/message rules)', () => {
+    const val = v('DispositionIncompleteError');
+    const good = loadJson(join(dir, 'close-session.disposition-incomplete.error.json'));
+    if (!val(good)) throw new Error(`valid: ${JSON.stringify(val.errors)}`);
+    rules(good);
+    if (!v('ErrorBody')(good)) throw new Error('must still satisfy ErrorBody');
+    const bad = [
+      ['close-session.disposition-incomplete.count-mismatch.invalid.json', 'rules'],
+      ['close-session.disposition-incomplete.missing-display-name.invalid.json', 'schema'],
+      ['close-session.disposition-incomplete.guardian-contact-leak.invalid.json', 'schema'],
+      ['close-session.disposition-incomplete.empty-list.invalid.json', 'schema'],
+      ['close-session.disposition-incomplete.terminal-state.invalid.json', 'schema'],
+    ];
+    for (const [f, how] of bad) {
+      const x = loadJson(join(dir, f));
+      const schemaOk = val(x);
+      let rulesOk = true; try { rules(x); } catch { rulesOk = false; }
+      if (how === 'schema' && schemaOk) throw new Error(`${f} must fail schema`);
+      if (how === 'rules' && (!schemaOk || rulesOk)) throw new Error(`${f} must pass schema but fail count rule`);
+    }
+    return `${bad.length + 1} fixtures`;
+  });
+}
+
 console.log(`---\npassed=${passed} failed=${failed}`);
 process.exit(failed === 0 ? 0 : 1);
