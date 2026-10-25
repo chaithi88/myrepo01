@@ -51,7 +51,13 @@ Remotes: none configured; nothing pushed.
 - Validator: **passed=173 failed=0**.
 
 ## Part 2 — Teacher P2-093 conformance
-_Pending (resume)._
+_Deferred by Coordinator: Teacher is building P2-093 now (ETA ~3:20 PM CT). Resume when Teacher reports a tip. Not marked unverifiable._
 
 ## Part 3 — RG-016 acceptance matrix
-_Pending (resume)._
+Written to `docs/architecture/RG016_ACCEPTANCE_MATRIX.md`, as of main `1a6d0f5`.
+
+Criteria source: `docs/delivery/tasks.csv:17` (RG-016 acceptance), linked requirements PRD-006 and PRD-009 (`docs/source-package/specs/01_Product_Requirements.md:14,17`), and T41/T42 (`13_Test_Strategy_and_Acceptance.md:26`, mapped to PRD-009 by `docs/product/REQUIREMENTS_TRACEABILITY.md:18`). All quoted verbatim. Multi-sentence PRDs are split into rows without changing the text.
+
+Counts: **Met 3** (RG-016 disposition-at-close, PRD-006.1 RCC workspaces, T42 held at close). **Not met 2** (PRD-009.1 bus/walker dismissal, T41). **Unverified 5** (PRD-006.2–.4, PRD-009.2–.3).
+
+RG-016 and SEC-004 stay open; no closure is claimed.
