@@ -207,3 +207,30 @@ Logs are `pending-*.log`.
 | Real-API | 6 files / **50 passed, 2 skipped, 2 todo (54)**: p2044 12, p2048c 10, p2048h 11, p2070b 7, p2096 10, p2096pending 0 passed (2 pending) |
 
 The status line is unchanged: (B) is verified against the P2-094 tip, and (A) is pending until Backend P2-094b lands. To check at integration, run `apps/rcc/scripts/run-pending-realapi.sh <integrated-tip>`.
+
+## Rebase onto main f720621 (Oct 25 2026, ~3:17 PM CT): Backend P2-094b on main
+- **Branch:** `task/P2-096r-rcc-completion-verify`, created from main `f720621` (which includes `bccfb23`, the Backend P2-094b merge), in worktree `/workspace/rideguard-wt-rcc-p2096r`.
+- **Commits:** `1fe6030..f320c27` were cherry-picked (4 commits), now `520d416`, `b1ae85e`, `8b73d28` and `aaa9179`. **There were no conflicts.**
+- The original branch `task/P2-096-rcc-completion-verify` is untouched at `f320c27`.
+- No push, and no change to server code or roles.
+
+### Results on the rebased tree
+Logs use the prefix `rebase-f720621-`.
+
+| Check | Result |
+|---|---|
+| npm ci and package builds (domain, api-client, device-adapters, ui) | ok |
+| tsc | 0 errors |
+| RCC build | green |
+| Full vitest | 28 files / **246 passed, 1 skipped, 1 todo (248)** |
+| Real-API | 6 files / **51 passed, 1 skipped, 1 todo (53)**: p2044 12, p2048c 10, p2048h 11, p2070b 7, p2096 10, p2096pending 1 passed + 1 pending |
+
+- **(A) /me timezone (P2-094b): PASSES**, both with `RCC_EXPECT_P2094B=1` (`rebase-f720621-pending-A-forced.log`) and without the flag, because the probe now finds the field.
+  - The membership for X-School-Id gives `timezone: "America/Chicago"`, which equals the seeded `school.timezone`.
+  - `resolveSchoolDate` gives that zone's date, and `canOpenSession` is true.
+- **(B) PRD-009.2 (P2-094): PENDING** without the flag, as expected. The run prints `PENDING Backend P2-094: …`, because P2-094 is not on main yet. It passed earlier against the P2-094 tip `0c4d1d9`.
+- **UI open session:** `rebase-f720621-ui-open-session-check.log` comes from a temporary check that was deleted after the run and not committed.
+  - It fed the real f720621 /v1/me into the same helpers App.tsx uses for the button: `schoolTimezoneFromServer`, then `resolveSchoolDate`, then `canOpenSession`.
+  - Result: `timezone=America/Chicago`, `schoolDate=2026-10-25`, `openSessionEnabled=true`.
+  - **Open/start session is enabled again with a valid zone.** B1 is closed on main.
+- **Status:** B1 is done on main. PRD-009.2 is UI-ready and verified against the P2-094 tip, and is waiting for P2-094 to merge. After that merge, re-run `apps/rcc/scripts/run-pending-realapi.sh <main-tip>`.
