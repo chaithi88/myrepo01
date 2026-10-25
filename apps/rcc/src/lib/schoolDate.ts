@@ -1,15 +1,15 @@
 /**
  * TASK-P2-096: today's school date comes from the school's own IANA timezone as the server
- * reports it. The RCC never guesses (no hard-coded America/Chicago, no browser timezone).
+ * reports it. The RCC never guesses (no hard-coded America/Chicago, no browser/device timezone).
  *
- * As of main 1fe6030 neither GET /v1/me (actorId, displayName, memberships[{schoolId, roles,
- * tenantId, classroomAssignments, version}]) nor the Session DTO (sessionId, schoolId,
- * schoolDate, mode, status, version, policyRevision) carries a school timezone. The school
- * table has one, but no RCC-facing field exposes it. Backend finding recorded in
- * evidence/handoffs/TASK-P2-096.md. Until Backend adds a field, the timezone is unknown and the
- * RCC shows that instead of opening a session for a guessed date.
+ * Source (Coordinator option (a) for Backend finding B1): the P2-097 Part 5 contract frozen at
+ * 1dd6c52 (task/P2-097c-me-timezone): `MeResponse.memberships[].timezone`, optional, nullable,
+ * IANA, display only. The RCC reads the membership whose schoolId matches the X-School-Id the
+ * client sends. Absent / null / empty / invalid IANA ⇒ explicit "time zone unavailable" state
+ * and Open/start session stays disabled. Backend P2-094b (populating it) is not built yet; a
+ * server without the field (e.g. main 1fe6030) therefore yields the unavailable state.
  */
-import type { MeResponse, SessionDto } from '../api/types.js';
+import type { MeResponse } from '../api/types.js';
 
 export const SCHOOL_TIMEZONE_UNKNOWN_COPY =
   'School timezone unknown: the server did not report this school’s timezone, so today’s school date cannot be worked out. The RCC does not guess a timezone (not Chicago, not this browser’s), so no session is opened for a guessed date.';
@@ -19,15 +19,16 @@ export type SchoolDateResult =
   | { ok: false; code: 'SCHOOL_TIMEZONE_UNKNOWN' | 'SCHOOL_TIMEZONE_INVALID'; message: string };
 
 /**
- * The school timezone from what the server returned. On 1fe6030 no /v1/me or session field
- * carries it, so this returns null. TODO(P2-096 Backend finding): read the field once Backend
- * adds and documents it; do not invent a field name here.
+ * The raw `timezone` of the membership for the selected school (the one matching the
+ * X-School-Id in use), exactly as the server sent it, or null when there is no /me yet, no
+ * matching membership, or the field is absent/null. No other membership, field or default is
+ * consulted. Validity is checked by resolveSchoolDate.
  */
-export function schoolTimezoneFromServer(
-  _me: MeResponse | null,
-  _session: SessionDto | null,
-): string | null {
-  return null;
+export function schoolTimezoneFromServer(me: MeResponse | null, selectedSchoolId: string): string | null {
+  if (!me || !Array.isArray(me.memberships)) return null;
+  const membership = me.memberships.find((m) => m.schoolId === selectedSchoolId);
+  const tz = membership?.timezone;
+  return typeof tz === 'string' ? tz : null;
 }
 
 /** YYYY-MM-DD for `now` in the given IANA timezone, or an explicit unknown/invalid state. */
@@ -47,4 +48,9 @@ export function resolveSchoolDate(timeZone: string | null | undefined, now: Date
   }
   const parts = Object.fromEntries(fmt.formatToParts(now).map((p) => [p.type, p.value]));
   return { ok: true, timeZone, schoolDate: `${parts.year}-${parts.month}-${parts.day}` };
+}
+
+/** Open/start session is enabled only with a valid server school timezone, online, not loading. */
+export function canOpenSession(input: { offline: boolean; screenState: string; schoolDate: SchoolDateResult }): boolean {
+  return !input.offline && input.screenState !== 'loading' && input.schoolDate.ok;
 }

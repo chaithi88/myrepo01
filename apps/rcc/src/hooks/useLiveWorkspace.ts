@@ -454,7 +454,7 @@ export function useLiveWorkspace() {
   const openAndStartSession = useCallback(async () => {
     // P2-096: the school date comes from the server-reported school timezone only. Unknown
     // timezone ⇒ explicit unavailable state and nothing is sent (no guessed date).
-    const today = resolveSchoolDate(schoolTimezoneFromServer(me, session));
+    const today = resolveSchoolDate(schoolTimezoneFromServer(me, client.schoolId));
     if (!today.ok) {
       setError(`${today.code}: ${today.message}`);
       setAction({ phase: 'failed', label: 'open session', detail: today.message });
@@ -462,7 +462,8 @@ export function useLiveWorkspace() {
     }
     await runAction('open session', async () => {
       const created = await client.createSession({
-        schoolId: OAKRIDGE.schoolId,
+        // Same school as the X-School-Id whose membership timezone produced schoolDate.
+        schoolId: client.schoolId,
         schoolDate: today.schoolDate,
         mode: modeChoice,
         policyRevision: 1,
@@ -694,7 +695,7 @@ export function useLiveWorkspace() {
     refresh,
     pollSnapshot,
     openAndStartSession,
-    schoolDate: resolveSchoolDate(schoolTimezoneFromServer(me, session)),
+    schoolDate: resolveSchoolDate(schoolTimezoneFromServer(me, client.schoolId)),
     queueSyntheticVisit,
     createAndLockBatch,
     stageBatch,

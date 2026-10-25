@@ -7,7 +7,7 @@
 
 ## Status / ETA
 **DONE for the six areas, verified locally.** PRD-009.2 is **UI-ready, blocked on Backend P2-094**: when it lands, add a real-API test (~0.5 day).
-School-date / Open-start session is **blocked on a Backend timezone field** (finding B1). When that field exists, the RCC change is a one-function edit plus a real-API test (~0.5 day).
+School date / Open-start session: **B1 is now bound to the frozen 1dd6c52 contract** (`MeResponse.memberships[].timezone`; see the follow-up section). It is UI-ready. A real-API timezone test is **pending until Backend P2-094b** populates the field (~0.5 day after it lands).
 
 ## Results
 | Check | Baseline 1fe6030 | P2-096 tip |
@@ -73,7 +73,7 @@ Guardrail test (p2096):
   - Unit tests: server order, count, absent details, unknown state, admin-only.
 
 ## Backend findings (no server change made)
-- **B1 — No school timezone on /v1/me or the Session DTO (1fe6030).**
+- **B1 — No school timezone on /v1/me or the Session DTO (1fe6030).** *Update: resolved on the RCC side by binding to the 1dd6c52 contract (Coordinator option (a)); see the follow-up section. The impact below now applies only to servers that do not send the field, which today means every server until Backend P2-094b lands.*
   - The `school.timezone` column exists but is exposed only on pickup-plan responses. The RCC did not use those (outside the brief) and did not invent a field.
   - Request: a documented timezone field on the /v1/me membership or on the session.
   - Impact until then: RCC **Open/start session is disabled**, with an explicit "unavailable" notice. Loading an existing active session still works, because the session is picked from the server.
@@ -100,3 +100,41 @@ At first, the 409 had no list (case: no details on 1fe6030), so the generic mess
 - No custody narrative, evidence registry or re-link action.
 - RG-016 and SEC-004 remain open.
 - No server code changed. Synthetic data only.
+
+## Follow-up (Oct 25 2026, ~2:50 PM CT): B1 bound to the 1dd6c52 contract
+Coordinator chose option (a). The Architect froze `MeResponse.memberships[].timezone` at `1dd6c52` on `task/P2-097c-me-timezone`. It was read with `git show` only; the branch was not checked out or merged.
+
+The field is an optional, nullable IANA string with minLength 1, used for display only.
+
+### RCC changes (apps/rcc only)
+- `src/api/types.ts`: `MeResponse.memberships[]` gains `timezone?: string | null`, matching the frozen schema.
+- `src/lib/schoolDate.ts`:
+  - `schoolTimezoneFromServer(me, selectedSchoolId)` returns the raw `timezone` of the membership whose `schoolId` matches the X-School-Id in use (`client.schoolId`).
+  - It never borrows another membership's zone. It returns null when there is no /me, no matching membership, or the field is absent or null.
+  - Validity is checked by `resolveSchoolDate` using `Intl.DateTimeFormat` in a try/catch.
+  - The new `canOpenSession({offline, screenState, schoolDate})` is the single gate for the button.
+- `src/hooks/useLiveWorkspace.ts`:
+  - Binds to `client.schoolId`.
+  - `createSession` now uses `client.schoolId`, the same school whose timezone gave the date. It previously used `OAKRIDGE.schoolId`, which is the same value by default.
+- `src/App.tsx`: Open/start session is `disabled={!canOpenSession(...)}`. It is enabled again when the timezone is valid, and still disabled when offline or loading.
+- Absent, null, empty or invalid timezone shows the explicit unavailable notice (SCHOOL_TIMEZONE_UNKNOWN or SCHOOL_TIMEZONE_INVALID) and keeps the button disabled. There is no Chicago or device fallback.
+
+### Tests
+`src/lib/p2096CompletionVerify.test.tsx` now has 11 tests. The old "no field on 1fe6030" test was replaced by three:
+- **Membership selection by school id:** the matching membership is picked; another school's zone is never borrowed; no match or no /me gives null; the hook binds to `client.schoolId`.
+- **Non-Chicago near a date boundary:** Honolulu at 2026-10-26T09:30Z gives 2026-10-25, and LA at 05:30Z gives 2026-10-25, while Chicago would give 10-26. Open session is enabled, and still gated on offline and loading.
+- **Unavailable cases:** missing, null, empty, invalid IANA and garbage values all show the unavailable notice with the open session disabled. The rendered notice never contains Chicago, and the hook has no Chicago or `resolvedOptions().timeZone` path.
+
+**Real-API timezone test: PENDING until Backend P2-094b** populates `memberships[].timezone`. None was added. The existing real-API suites run against a server without the field. They call the API client directly and do not depend on the hook's open-session gate, so they are unaffected. In the UI, such a server correctly shows "time zone unavailable".
+
+### Results
+Logs are `b1-timezone-*.log` in the same test-runs folder.
+
+| Check | Result |
+|---|---|
+| tsc | 0 errors |
+| RCC build | green |
+| Full vitest | 27 files / **245 pass** |
+| Real-API | **50 pass**: p2044 12, p2048c 10, p2048h 11, p2070b 7, p2096 10 |
+
+The same rules held: no server change, no role widening, no push, and ports 4000/5173 and the demo were untouched.
