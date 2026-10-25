@@ -1,5 +1,5 @@
 import type { GuardianMe, OperatingMode, TodaySnapshot } from '../api/types';
-import { formatSchoolDay } from '../lib/dateDisplay';
+import { formatSchoolDay, isValidTimeZone, TIME_ZONE_UNAVAILABLE } from '../lib/dateDisplay';
 
 function modeLabel(mode: OperatingMode): string {
   return mode === 'ENHANCED_SECURITY' ? 'Enhanced Security Mode' : 'Standard Mode';
@@ -17,10 +17,16 @@ export function ParentHeader(props: {
     props.snapshot?.schoolName ??
     props.me?.schools.find((s) => s.schoolId === props.schoolId)?.schoolName ??
     '—';
+  const snapTz = props.snapshot?.timezone;
+  const meTz = props.me?.schools[0]?.timezone;
   const dateLine = props.snapshot
-    ? `${formatSchoolDay(props.snapshot.schoolDate)} · ${props.snapshot.timezone}`
+    ? `${formatSchoolDay(props.snapshot.schoolDate)} · ${
+        snapTz && isValidTimeZone(snapTz) ? snapTz : TIME_ZONE_UNAVAILABLE
+      }`
     : props.me?.schools[0]
-      ? `School timezone: ${props.me.schools[0].timezone}`
+      ? meTz && isValidTimeZone(meTz)
+        ? `School timezone: ${meTz}`
+        : TIME_ZONE_UNAVAILABLE
       : '—';
 
   return (

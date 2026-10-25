@@ -12,6 +12,7 @@ import type {
 import { delegationChip, delegatePassPath } from '../lib/delegationChips';
 import { Panel, StatusChip } from './StatusChip';
 import { formatSchoolDateTime, resolveSchoolTimeZone } from '../lib/dateDisplay';
+import { delegationOutcomeNote } from '../lib/pickupOutcome';
 
 export function DelegationPanel(props: {
   api: GuardianTodayApi | null;
@@ -202,6 +203,7 @@ export function DelegationPanel(props: {
               const chip = delegationChip(d);
               const claim = d.claimToken ?? d.demoClaimToken;
               const exp = d.claimExpiresAt ?? d.expiresAt ?? d.windowEnd;
+              const note = delegationOutcomeNote(d, children, schoolDate);
               return (
                 <li key={d.delegationId} className="list__item">
                   <div className="card__row">
@@ -212,6 +214,11 @@ export function DelegationPanel(props: {
                     state={d.state} · parentStatus={d.parentStatus ?? '—'} · ends{' '}
                     {formatSchoolDateTime(exp, resolveSchoolTimeZone(snapshot?.timezone).timeZone)}
                   </div>
+                  {note ? (
+                    <div className="hint" data-testid="deleg-outcome-note">
+                      {note}
+                    </div>
+                  ) : null}
                   {claim ? (
                     <div className="hint">
                       Pass path: <code>{delegatePassPath(claim)}</code>

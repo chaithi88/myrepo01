@@ -11,6 +11,7 @@ import { ScreenStateBanner } from '@/components/ScreenStateBanner';
 import { SignInPanel } from '@/components/SignInPanel';
 import { TodayContent } from '@/components/TodayContent';
 import { useTodayView } from '@/hooks/useTodayView';
+import { TIME_ZONE_UNAVAILABLE } from '@/lib/dateDisplay';
 
 type ParentTab = 'today' | 'pickup-plan' | 'delegations' | 'onboarding';
 
@@ -86,12 +87,17 @@ export default function ParentTodayPage() {
               School date:{' '}
               <input
                 type="date"
-                value={view.schoolDate}
+                value={view.selectedDate ?? view.schoolDate ?? ''}
                 onChange={(e) => view.setSchoolDate(e.target.value)}
                 aria-label="School-local date for Today"
                 data-testid="school-date"
               />
             </label>
+            {view.schoolDateSource === 'unavailable' ? (
+              <span className="hint" role="status" data-testid="school-date-unavailable">
+                {TIME_ZONE_UNAVAILABLE} — school date not determined; pick a date
+              </span>
+            ) : null}
             <button type="button" className="chip" onClick={() => void view.refresh()}>
               Apply date
             </button>
@@ -160,7 +166,12 @@ export default function ParentTodayPage() {
                 }}
               />
             ) : null}
-            {tab === 'pickup-plan' ? (
+            {(tab === 'pickup-plan' || tab === 'delegations') && !view.schoolDate ? (
+              <p className="hint" role="status" data-testid="panel-date-unavailable">
+                {TIME_ZONE_UNAVAILABLE} — pick a school date to load this section.
+              </p>
+            ) : null}
+            {tab === 'pickup-plan' && view.schoolDate ? (
               <PickupPlanPanel
                 api={view.api}
                 snapshot={view.snapshot}
@@ -171,7 +182,7 @@ export default function ParentTodayPage() {
                 onRefreshToday={() => void view.refresh()}
               />
             ) : null}
-            {tab === 'delegations' ? (
+            {tab === 'delegations' && view.schoolDate ? (
               <DelegationPanel
                 api={view.api}
                 snapshot={view.snapshot}

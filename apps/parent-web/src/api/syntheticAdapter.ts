@@ -5,7 +5,7 @@
  */
 
 import { GuardianApiError } from './errors';
-import { SEED_IDS } from './demoActors';
+import { SEED_IDS, syntheticFixtureSchoolDate } from './demoActors';
 import type { GuardianApiConfig, GuardianMe, GuardianTodayApi, TodaySnapshot } from './types';
 
 export class SyntheticGuardianApi implements GuardianTodayApi {
@@ -15,6 +15,11 @@ export class SyntheticGuardianApi implements GuardianTodayApi {
     private readonly config: GuardianApiConfig,
     private readonly latencyMs = 40,
   ) {}
+
+  /** Mock server "today" in its synthetic school zone (injectable clock). */
+  private fixtureDate(): string {
+    return syntheticFixtureSchoolDate((this.config.clock ?? (() => new Date()))());
+  }
 
   private async delay(signal?: AbortSignal): Promise<void> {
     if (this.latencyMs <= 0) return;
@@ -126,8 +131,9 @@ export class SyntheticGuardianApi implements GuardianTodayApi {
     }
 
     const generatedAt = new Date().toISOString();
-    const schoolDate = opts?.schoolDate ?? this.config.schoolDate ?? SEED_IDS.seedSchoolDate;
-    const emptyByDate = schoolDate !== SEED_IDS.seedSchoolDate;
+    const fixtureDate = this.fixtureDate();
+    const schoolDate = opts?.schoolDate ?? this.config.schoolDate ?? fixtureDate;
+    const emptyByDate = schoolDate !== fixtureDate;
 
     if (actorId === SEED_IDS.guardianCasey) {
       const snap: TodaySnapshot = {
@@ -273,7 +279,7 @@ export class SyntheticGuardianApi implements GuardianTodayApi {
     signal?: AbortSignal;
   }): Promise<{ delegations: import('./types').DelegationDto[] }> {
     await this.delay(opts?.signal);
-    const schoolDate = opts?.schoolDate ?? SEED_IDS.seedSchoolDate;
+    const schoolDate = opts?.schoolDate ?? this.fixtureDate();
     return {
       delegations: [
         {
@@ -385,7 +391,7 @@ export class SyntheticGuardianApi implements GuardianTodayApi {
     signal?: AbortSignal;
   }): Promise<{ plans: import('./types').PickupPlanDto[] }> {
     await this.delay(opts?.signal);
-    const planDate = opts?.schoolDate ?? SEED_IDS.seedSchoolDate;
+    const planDate = opts?.schoolDate ?? this.fixtureDate();
     return {
       plans: [
         {
@@ -430,7 +436,7 @@ export class SyntheticGuardianApi implements GuardianTodayApi {
     await this.delay(opts?.signal);
     const disposition =
       input.toMethod === 'bus' ? 'pending_school_review' : 'applied';
-    const planDate = input.schoolDate ?? SEED_IDS.seedSchoolDate;
+    const planDate = input.schoolDate ?? this.fixtureDate();
     return {
       changeRequest: {
         changeRequestId: 'synth-pcr-1',

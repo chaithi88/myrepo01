@@ -17,10 +17,14 @@ import {
   type ParentScreenState,
 } from '../lib/screenState';
 import { resolveTodayContent } from '../lib/todayViewModel';
+import { systemClock, type Clock, type SchoolDateSource } from '../lib/schoolDate';
+import { loadTodayForSchoolDate } from '../lib/todayLoad';
 
 const STALE_AFTER_MS = 45_000;
 
-export function useTodayView() {
+export function useTodayView(opts?: { clock?: Clock }) {
+  // P2-095: injectable clock (tests); production uses the system clock.
+  const clockRef = useRef<Clock>(opts?.clock ?? systemClock);
   const [apiMode, setApiMode] = useState<ApiMode>(() => {
     const raw = process.env.NEXT_PUBLIC_API_MODE;
     if (raw === 'cloud' || raw === 'synthetic') return raw;
@@ -32,9 +36,11 @@ export function useTodayView() {
   const [schoolId, setSchoolId] = useState(
     () => process.env.NEXT_PUBLIC_SCHOOL_ID ?? SEED_IDS.schoolOak,
   );
-  const [schoolDate, setSchoolDate] = useState(
-    () => process.env.NEXT_PUBLIC_SCHOOL_DATE ?? SEED_IDS.seedSchoolDate,
-  );
+  // P2-095: no seeded / env / fixed default. `selectedDate` is only what the guardian picks;
+  // `schoolDate` is resolved per load (today in the school time zone) or null = unavailable.
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [schoolDate, setResolvedSchoolDate] = useState<string | null>(null);
+  const [schoolDateSource, setSchoolDateSource] = useState<SchoolDateSource>('unavailable');
   const [signedIn, setSignedIn] = useState(false);
   const [me, setMe] = useState<GuardianMe | null>(null);
   const [snapshot, setSnapshot] = useState<TodaySnapshot | null>(null);
@@ -64,14 +70,14 @@ export function useTodayView() {
   const rebuildApi = useCallback(async () => {
     const { api, resolvedMode: rm, autoFellBack: fb } = await createGuardianApi({
       mode: apiMode,
-      config: { actorId, schoolId, schoolDate },
+      config: { actorId, schoolId, schoolDate: null, clock: clockRef.current },
     });
     apiRef.current = api;
     setApi(api);
     setResolvedMode(rm);
     setAutoFellBack(fb);
     return api;
-  }, [apiMode, actorId, schoolId, schoolDate]);
+  }, [apiMode, actorId, schoolId]);
 
   const hydrate = useCallback(
     async (opts?: { force?: boolean }) => {
@@ -103,10 +109,21 @@ export function useTodayView() {
           setSchoolId(preferredSchool);
         }
 
-        const snap = await api.getToday(preferredSchool, {
+        const meTz =
+          nextMe.schools.find((s) => s.schoolId === preferredSchool)?.timezone ?? null;
+        const loaded = await loadTodayForSchoolDate({
+          api,
+          schoolId: preferredSchool,
+          meTimeZone: meTz,
+          selectedDate,
           etag: opts?.force ? null : etag,
-          schoolDate,
+          clock: clockRef.current,
         });
+        const snap = loaded.snapshot;
+        if (snap || loaded.source !== 'unavailable') {
+          setResolvedSchoolDate(loaded.schoolDate);
+          setSchoolDateSource(loaded.source);
+        }
         if (snap) {
           setSnapshot(snap);
           setEtag(snap.etag);
@@ -136,7 +153,7 @@ export function useTodayView() {
         setLoading(false);
       }
     },
-    [actorId, etag, rebuildApi, schoolDate, schoolId],
+    [actorId, etag, rebuildApi, selectedDate, schoolId],
   );
 
   const signIn = useCallback(async () => {
@@ -202,7 +219,9 @@ export function useTodayView() {
     schoolId,
     setSchoolId,
     schoolDate,
-    setSchoolDate,
+    schoolDateSource,
+    selectedDate,
+    setSchoolDate: (d: string) => setSelectedDate(d || null),
     signedIn,
     me,
     snapshot,

@@ -38,12 +38,12 @@ async function main() {
     baseUrl,
     actorId,
     schoolId,
-    schoolDate: SEED_IDS.seedSchoolDate,
+    schoolDate: null,
   });
   if (!(await api.health())) throw new Error('health failed');
   const me = await api.getMe();
   if (me.actorId !== actorId) throw new Error(`actor mismatch ${me.actorId}`);
-  const snap = await api.getToday(schoolId, { schoolDate: SEED_IDS.seedSchoolDate });
+  const snap = await api.getToday(schoolId, { schoolDate: null });
   if (!snap) throw new Error('today null');
   console.log('cloud_client_ok', {
     displayName: me.displayName,

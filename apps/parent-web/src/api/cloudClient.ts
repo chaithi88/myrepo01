@@ -35,6 +35,7 @@ import type {
   CancelPlanChangeInput,
   CancelPlanChangeResult,
 } from './types';
+import { isValidTimeZone } from '../lib/dateDisplay';
 // pickup-plan types used below
 
 function newIdempotencyKey(prefix: string): string {
@@ -131,27 +132,7 @@ export class CloudGuardianApi implements GuardianTodayApi {
 
   async getMe(signal?: AbortSignal): Promise<GuardianMe> {
     const me = await this.request<MeResponse>('GET', '/v1/me', { signal });
-    const membership = me.memberships[0];
-    const schoolId = membership?.schoolId ?? this.config.schoolId;
-    const schoolName =
-      schoolId === SEED_IDS.schoolPine
-        ? 'Pinecrest Elementary (synthetic)'
-        : 'Oakridge Elementary (synthetic)';
-    return {
-      actorId: me.actorId,
-      displayName: me.displayName,
-      roles: membership?.roles ?? [],
-      schools: [
-        {
-          schoolId,
-          schoolName,
-          timezone: 'America/Chicago',
-          // Mode is refined from Today dismissal states (Enhanced Jordan path).
-          operatingMode: 'STANDARD',
-        },
-      ],
-      synthetic: false,
-    };
+    return mapMeResponse(me, this.config.schoolId);
   }
 
   async getRelationships(
@@ -165,8 +146,9 @@ export class CloudGuardianApi implements GuardianTodayApi {
     opts?: { etag?: string | null; signal?: AbortSignal; schoolDate?: string | null },
   ): Promise<TodaySnapshot | null> {
     void schoolId;
-    const date =
-      opts?.schoolDate ?? this.config.schoolDate ?? SEED_IDS.seedSchoolDate;
+    // P2-095: no seeded/fixed fallback. Without a date the server resolves "today" in the
+    // school's own time zone (guardianService.getParentToday).
+    const date = opts?.schoolDate ?? this.config.schoolDate ?? null;
     const q = date ? `?schoolDate=${encodeURIComponent(date)}` : '';
     const dto = await this.request<ParentTodayResponse>('GET', `/v1/parent/today${q}`, {
       signal: opts?.signal,
@@ -371,6 +353,43 @@ export class CloudGuardianApi implements GuardianTodayApi {
 
 }
 
+/**
+ * P2-095: map GET /v1/me → GuardianMe. The school timezone comes from the server only
+ * (membership `timezone` / `schoolTimezone` or `schools[].timezone`); when the server sends
+ * none or an invalid zone it is null and screens show "Time zone unavailable". Never a
+ * hard-coded America/Chicago. (On main 1fe6030 /v1/me carries no timezone, so Today /
+ * plan-list `timezone` is the effective source.)
+ */
+/**
+ * P2-095: map GET /v1/me. Each school's timezone is bound to *that membership's* optional
+ * `timezone` (IANA; Architect contract addition, Backend implementing — not on main 1fe6030).
+ * Missing / null / invalid → null, which the UI renders as TIME_ZONE_UNAVAILABLE.
+ * No America/Chicago fallback and no device-zone fallback. The selected school is listed first.
+ */
+export function mapMeResponse(me: MeResponse, selectedSchoolId: string): GuardianMe {
+  const memberships = [...(me.memberships ?? [])].sort(
+    (x, y) => Number(y.schoolId === selectedSchoolId) - Number(x.schoolId === selectedSchoolId),
+  );
+  const selected = memberships[0];
+  const schoolName = (id: string) =>
+    id === SEED_IDS.schoolPine ? 'Pinecrest Elementary (synthetic)' : 'Oakridge Elementary (synthetic)';
+  const schools = (memberships.length ? memberships : [{ schoolId: selectedSchoolId, roles: [] as string[], timezone: null }])
+    .map((m) => ({
+      schoolId: m.schoolId,
+      schoolName: schoolName(m.schoolId),
+      timezone: m.timezone && isValidTimeZone(m.timezone) ? m.timezone : null,
+      // Mode is refined from Today dismissal states (Enhanced Jordan path).
+      operatingMode: 'STANDARD' as const,
+    }));
+  return {
+    actorId: me.actorId,
+    displayName: me.displayName,
+    roles: selected?.roles ?? [],
+    schools,
+    synthetic: false,
+  };
+}
+
 export function defaultCloudConfigFromEnv(): GuardianApiConfig {
   return {
     baseUrl:
@@ -380,7 +399,8 @@ export function defaultCloudConfigFromEnv(): GuardianApiConfig {
       process.env.NEXT_PUBLIC_ACTOR_ID ?? SEED_IDS.guardianAvery,
     schoolId:
       process.env.NEXT_PUBLIC_SCHOOL_ID ?? SEED_IDS.schoolOak,
-    schoolDate: process.env.NEXT_PUBLIC_SCHOOL_DATE ?? SEED_IDS.seedSchoolDate,
+    // P2-095: no env/seeded default date — Parent resolves today in the school time zone.
+    schoolDate: null,
     bearerToken: process.env.NEXT_PUBLIC_SYNTHETIC_BEARER ?? null,
   };
 }

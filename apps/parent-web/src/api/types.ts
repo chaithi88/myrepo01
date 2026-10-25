@@ -33,7 +33,20 @@ export interface ApiErrorBody {
 export interface MeResponse {
   actorId: string;
   displayName: string;
-  memberships: Array<{ schoolId: string; roles: string[]; tenantId?: string }>;
+  memberships: Array<{
+    schoolId: string;
+    roles: string[];
+    tenantId?: string;
+    version?: number;
+    /**
+     * Contract: packages/contracts/openapi/openapi.yaml MeResponse.memberships[].timezone
+     * (P2-097 Part 5, on main at eb15169; optional, nullable, IANA; same meaning as
+     * DelegatePassSnapshot.timezone). TS mirror of the OpenAPI schema — contracts ship no TS
+     * types; conformance is pinned by test/contractFixtures.test.ts against main's fixtures.
+     * Server side (P2-094b) not on main yet. Missing / null / invalid ⇒ "Time zone unavailable".
+     */
+    timezone?: string | null;
+  }>;
 }
 
 /** Live GET /v1/relationships */
@@ -82,7 +95,8 @@ export interface GuardianMe {
   schools: Array<{
     schoolId: string;
     schoolName: string;
-    timezone: string;
+    /** School IANA timezone when the API provides one; null = unavailable (never guessed). */
+    timezone: string | null;
     operatingMode: OperatingMode;
   }>;
   roles: string[];
@@ -130,6 +144,8 @@ export interface GuardianApiConfig {
   actorId: string;
   schoolId: string;
   schoolDate?: string | null;
+  /** P2-095: injectable clock (tests). Synthetic mock uses it for its fixture "today". */
+  clock?: () => Date;
   /**
    * Optional pre-minted signed synthetic Bearer (CLI/env).
    * When null/omit, client mints via @rideguard/api-client (local demo only).
