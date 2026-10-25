@@ -191,12 +191,26 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorBody'
         '409':
-          $ref: '#/components/responses/Conflict'
           description: |
             `VERSION_REQUIRED` (expectedVersion omitted), `STALE_VERSION`,
             `ALREADY_CLOSED`, `INVALID_STATE`, `DISPOSITION_INCOMPLETE`,
             `HELD_STAFF_REQUIRED`, `RECONCILIATION_INCOMPLETE`,
             `ACKNOWLEDGEMENT_INCOMPLETE`, or `IDEMPOTENCY_CONFLICT`.
+
+            **P2-097 Part 4 (RG-016 PRD-009.2, additive):** `DISPOSITION_INCOMPLETE`
+            uses `DispositionIncompleteError` (ErrorBody plus required `details`
+            listing every remaining student). Every other 409 code uses the plain
+            `ErrorBody`, unchanged. `HELD_STAFF_REQUIRED` is unchanged and is
+            evaluated only after completeness passes (no non-terminal dismissal left).
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/DispositionIncompleteError'
+                  - allOf:
+                      - $ref: '#/components/schemas/ErrorBody'
+                      - properties:
+                          code: { not: { const: DISPOSITION_INCOMPLETE } }
         '422':
           description: |
             `VALIDATION`, including `reasonForRemainingOpen` or `nextFollowUp`
@@ -4006,6 +4020,50 @@ components:
         code: { type: string }
         message: { type: string }
         requestId: { type: string }
+    DispositionIncompleteError:
+      description: |
+        P2-097 Part 4 (RG-016 PRD-009.2; frozen shape, sent to Backend P2-094 and RCC). Body of
+        `POST /sessions/{sessionId}/close` 409 `DISPOSITION_INCOMPLETE`: ErrorBody plus required `details`.
+        - Complete list: one entry per non-terminal dismissal in the session (state not in
+          `handed_over`, `dismissed_other_method`, `absent`, `held`). The list is **never truncated**
+          and `remainingCount == remainingStudents.length` always. Any future cap would be a new,
+          versioned contract change.
+        - Order: `displayName` ascending, case-insensitive, then `studentId` ascending.
+        - Scope: `school_admin` only, matching the close route, and school-scoped (the session's
+          school per X-School-Id). Other roles get the unchanged 403 `ROLE_DENIED`; another school's
+          session gets the unchanged 404. Neither body carries the list.
+        - Names only: no guardian, contact, restriction or custody data.
+        - `message` is generic: it contains no student names and no ids.
+      allOf:
+        - $ref: '#/components/schemas/ErrorBody'
+        - type: object
+          required: [code, details]
+          properties:
+            code: { const: DISPOSITION_INCOMPLETE }
+            details:
+              type: object
+              additionalProperties: false
+              description: Closed — only remainingCount and remainingStudents. The top-level body stays open like every ErrorBody.
+              required: [remainingCount, remainingStudents]
+              properties:
+                remainingCount: { type: integer, minimum: 1 }
+                remainingStudents:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [studentId, displayName, dismissalId, state]
+                    properties:
+                      studentId: { type: string, format: uuid }
+                      displayName: { type: string, minLength: 1 }
+                      dismissalId: { type: string, format: uuid }
+                      state:
+                        type: string
+                        description: |
+                          Current dismissal state. Exactly the non-terminal StudentDismissalState values;
+                          terminal values (handed_over, absent, held, dismissed_other_method) are invalid here.
+                        enum: [expected, staging_requested, staging_acknowledged, ready_for_pickup, release_authorized]
     GuardianArrivalRequest:
       type: object
       description: P2-076 / ADR-012. Client sends only the student and guardian; the server derives school, session and party type.

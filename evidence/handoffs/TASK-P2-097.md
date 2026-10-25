@@ -61,3 +61,49 @@ Criteria source: `docs/delivery/tasks.csv:17` (RG-016 acceptance), linked requir
 Counts: **Met 3** (RG-016 disposition-at-close, PRD-006.1 RCC workspaces, T42 held at close). **Not met 2** (PRD-009.1 bus/walker dismissal, T41). **Unverified 5** (PRD-006.2–.4, PRD-009.2–.3).
 
 RG-016 and SEC-004 stay open; no closure is claimed.
+
+## Part 4 — RG-016 PRD-009.2: remaining students on session-close 409
+
+Shape frozen by Coordinator (already sent to Backend P2-094 and RCC), plus two tightenings at 2:28 PM CT. Contracts, fixtures and tests only.
+
+### Contract
+- `POST /sessions/{sessionId}/close` 409 now has explicit content: `oneOf` [`DispositionIncompleteError`, `ErrorBody` with `code ≠ DISPOSITION_INCOMPLETE`]. Every other 409 code keeps the plain `ErrorBody`. `ErrorBody` itself is unchanged.
+- `DispositionIncompleteError` = `allOf` [`ErrorBody`, { `code: DISPOSITION_INCOMPLETE`, required `details` }]:
+  - `details.remainingCount`: integer, at least 1.
+  - `details.remainingStudents`: at least 1 item. Each item is `{ studentId: uuid, displayName: string (minLength 1), dismissalId: uuid, state }` with `additionalProperties: false`.
+  - `state`: an enum of exactly the non-terminal `StudentDismissalState` values (`expected`, `staging_requested`, `staging_acknowledged`, `ready_for_pickup`, `release_authorized`). Terminal values are invalid.
+- Rules in the description:
+  - one entry per non-terminal dismissal;
+  - the list is **never truncated**, and `remainingCount == remainingStudents.length`; any future cap is a new versioned contract change;
+  - order is `displayName` ascending (case-insensitive), then `studentId`;
+  - `school_admin` only, matching the close route, and school-scoped (403/404 unchanged, with no list);
+  - names only (no guardian, contact, restriction or custody data);
+  - `message` is generic (no names or ids);
+  - `HELD_STAFF_REQUIRED` is unchanged and evaluated only after completeness passes.
+
+### Fixtures and tests
+- Valid: `close-session.disposition-incomplete.error.json` (3 synthetic students; one pair shares a displayName and is tie-broken by studentId; mixed-case ordering).
+- Invalid:
+  - `…count-mismatch` (schema-valid, fails the count rule);
+  - `…missing-display-name`;
+  - `…guardian-contact-leak` (an extra `guardianPhone` on an item);
+  - `…empty-list`;
+  - `…terminal-state` (`state: handed_over`).
+- Validator: new block `P2-097p4` (3 tests). Count, order and generic-message are checked in code because JSON Schema can't express them. I also checked ad hoc that the 409 `oneOf` accepts a plain `STALE_VERSION` or `HELD_STAFF_REQUIRED` body and rejects `DISPOSITION_INCOMPLETE` without `details`.
+- `npm test`: **passed=176 failed=0** (173 before); **177/0** after the `details` follow-up.
+
+### Notes for Backend P2-094 (not edited by me)
+- `sessionService.ts:415-447` throws on the **first** non-terminal row, with message `Dismissal <id> is <state> …`, and checks held staff in the same loop. To conform it must:
+  - collect all non-terminal rows first and return the full sorted list;
+  - use a generic message;
+  - run the `HELD_STAFF_REQUIRED` check only after completeness passes;
+  - read `displayName` from `student.display_name`.
+
+### Follow-up: `details` closed (Architect technical call, Oct 25 2026 ~2:29 PM CT)
+- `DispositionIncompleteError.details` now has `additionalProperties: false`, so its only keys are `remainingCount` and `remainingStudents`. Items were already closed. The **top-level body stays open**, like every `ErrorBody`.
+- New invalid fixture: `close-session.disposition-incomplete.details-extra-key.invalid.json` (`details.guardianPhone`).
+- New test: an extra key under `details` is rejected, while an extra top-level key is still accepted.
+- This resolves the earlier flag.
+
+### Matrix
+- PRD-009.2 row updated: contract defined (P2-097 Part 4), Backend P2-094 pending. It stays **UNVERIFIED**.
