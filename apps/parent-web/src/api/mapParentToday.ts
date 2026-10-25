@@ -6,6 +6,7 @@ import type {
   TodaySnapshot,
 } from './types';
 import { parentViewDismissalLabel, suggestsEnhancedMode } from '../lib/dismissalLabels';
+import { broadFromDismissal } from '../lib/pickupOutcome';
 
 function mapMethod(raw: string | null): PickupMethod {
   if (!raw) return 'none';
@@ -14,8 +15,13 @@ function mapMethod(raw: string | null): PickupMethod {
   return 'other';
 }
 
-function mapBroad(raw: string | null, hasPlan: boolean): BroadPickupStatus {
-  if (!raw) return hasPlan ? 'expected' : 'no_plan';
+function mapBroad(
+  raw: string | null,
+  hasPlan: boolean,
+  dismissalState: string | null = null,
+): BroadPickupStatus {
+  // P2-095(3): a dismissal state (e.g. guardian Enhanced handed_over) wins over "no plan".
+  if (!raw) return broadFromDismissal(dismissalState) ?? (hasPlan ? 'expected' : 'no_plan');
   if (raw === 'in-progress') return 'in_progress';
   if (raw === 'other') return 'other_method';
   if (
@@ -44,7 +50,7 @@ export function mapParentTodayToSnapshot(
       displayName: c.displayName,
       relationshipStatus: c.relationshipStatus,
       pickupMethod: method,
-      broadStatus: mapBroad(c.broadStatus, hasPlan),
+      broadStatus: mapBroad(c.broadStatus, hasPlan, dismissalState),
       planChangeStatus: 'none',
       permissions: c.permissions,
       dismissalState,
@@ -59,7 +65,10 @@ export function mapParentTodayToSnapshot(
   const emptyDay =
     active.length > 0 &&
     active.every(
-      (c) => c.broadStatus === 'no_plan' || !c.pickupMethod || c.pickupMethod === 'none',
+      (c) =>
+        // P2-095(3): a child with a dismissal outcome today is never an "empty day".
+        !c.dismissalState &&
+        (c.broadStatus === 'no_plan' || !c.pickupMethod || c.pickupMethod === 'none'),
     );
 
   const operatingMode =
