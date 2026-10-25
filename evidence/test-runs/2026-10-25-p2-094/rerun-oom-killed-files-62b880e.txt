@@ -1,0 +1,635 @@
+tip 62b880e rerun of OOM-SIGKILLed files (box OOM killer, dmesg) sql.js then PGlite, concurrency 1 Sun Oct 25 15:01:41 CDT 2026
+TAP version 13
+# Subtest: P2-010 / SEC-014 claim resolve + mint/renew
+    # Subtest: resolves synth-claim-jordan as eligible with presentation null; no PII in claim
+    ok 1 - resolves synth-claim-jordan as eligible with presentation null; no PII in claim
+      ---
+      duration_ms: 16.851508
+      ...
+    # Subtest: approve-access reveals minimized childLabel only
+    ok 2 - approve-access reveals minimized childLabel only
+      ---
+      duration_ms: 3.327339
+      ...
+    # Subtest: mints presentation (mockMint:false); renew invalidates prior; validate old fails
+    ok 3 - mints presentation (mockMint:false); renew invalidates prior; validate old fails
+      ---
+      duration_ms: 39.64282
+      ...
+    # Subtest: mint without approve-access → 403 ACCESS_NOT_APPROVED
+    ok 4 - mint without approve-access → 403 ACCESS_NOT_APPROVED
+      ---
+      duration_ms: 6.311643
+      ...
+    # Subtest: unknown claim → invalid
+    ok 5 - unknown claim → invalid
+      ---
+      duration_ms: 1.209721
+      ...
+    # Subtest: revoked grant cannot mint
+    ok 6 - revoked grant cannot mint
+      ---
+      duration_ms: 5.275143
+      ...
+    # Subtest: consumed grant cannot mint
+    ok 7 - consumed grant cannot mint
+      ---
+      duration_ms: 4.46135
+      ...
+    # Subtest: staff validate requires auth; public claim resolve does not
+    ok 8 - staff validate requires auth; public claim resolve does not
+      ---
+      duration_ms: 3.047976
+      ...
+    # Subtest: P2-021e: before window_start → wrong-window; mint presentation null
+    ok 9 - P2-021e: before window_start → wrong-window; mint presentation null
+      ---
+      duration_ms: 11.089788
+      ...
+    # Subtest: P2-021e: past window_end → expired (lazy-expire), not wrong-window
+    ok 10 - P2-021e: past window_end → expired (lazy-expire), not wrong-window
+      ---
+      duration_ms: 7.660895
+      ...
+    1..10
+ok 1 - P2-010 / SEC-014 claim resolve + mint/renew
+  ---
+  duration_ms: 243.478353
+  type: 'suite'
+  ...
+# Subtest: TASK-P2-030a classroom assignment
+    # Subtest: GET /v1/me publishes only the actor school assignments (Oak teacher → room-101)
+    ok 1 - GET /v1/me publishes only the actor school assignments (Oak teacher → room-101)
+      ---
+      duration_ms: 21.380655
+      ...
+    # Subtest: classroom staff dismissal list and snapshot stay on the one assigned room
+    ok 2 - classroom staff dismissal list and snapshot stay on the one assigned room
+      ---
+      duration_ms: 20.408597
+      ...
+    # Subtest: switch and reconnect do not union rooms
+    ok 3 - switch and reconnect do not union rooms
+      ---
+      duration_ms: 225.607144
+      ...
+    # Subtest: unauthorized classroom and cross-school fail closed
+    ok 4 - unauthorized classroom and cross-school fail closed
+      ---
+      duration_ms: 22.492335
+      ...
+    # Subtest: broader role still receives school dismissals, each with classroomId
+    ok 5 - broader role still receives school dismissals, each with classroomId
+      ---
+      duration_ms: 17.974968
+      ...
+    1..5
+ok 2 - TASK-P2-030a classroom assignment
+  ---
+  duration_ms: 470.687905
+  type: 'suite'
+  ...
+# Subtest: P2-048f eligible owners (sqljs)
+    # Subtest: contract on this base: GET path, operationId, schemas present
+    ok 1 - contract on this base: GET path, operationId, schemas present
+      ---
+      duration_ms: 1.739488
+      ...
+    # Subtest: school_admin and exception_operator get the list; 200 validates EligibleExceptionOwnersResponse; read-only
+    ok 2 - school_admin and exception_operator get the list; 200 validates EligibleExceptionOwnersResponse; read-only
+      ---
+      duration_ms: 40.584408
+      ...
+    # Subtest: rcc_operator, pickup_staff, classroom_staff, enhanced_verifier, guardian → 403 ROLE_DENIED (ErrorBody); unauthenticated → 401
+    ok 3 - rcc_operator, pickup_staff, classroom_staff, enhanced_verifier, guardian → 403 ROLE_DENIED (ErrorBody); unauthenticated → 401
+      ---
+      duration_ms: 17.166247
+      ...
+    # Subtest: unknown, malformed, and other-school exception → 404 NOT_FOUND
+    ok 4 - unknown, malformed, and other-school exception → 404 NOT_FOUND
+      ---
+      duration_ms: 11.178864
+      ...
+    # Subtest: list is exactly the eligible owners (school_admin/exception_operator) at this school: excludes inactive membership, other-school, guardian-only, no-role, deactivated app_user
+    ok 5 - list is exactly the eligible owners (school_admin/exception_operator) at this school: excludes inactive membership, other-school, guardian-only, no-role, deactivated app_user
+      ---
+      duration_ms: 9.21822
+      ...
+    # Subtest: no contact fields: each item has exactly userId, displayName, roles; no email or phone anywhere in the body
+    ok 6 - no contact fields: each item has exactly userId, displayName, roles; no email or phone anywhere in the body
+      ---
+      duration_ms: 12.735464
+      ...
+    # Subtest: parity: every listed user is accepted by POST .../owner; every unlisted Oak member and sampled outsiders get 422 OWNER_NOT_ELIGIBLE
+    ok 7 - parity: every listed user is accepted by POST .../owner; every unlisted Oak member and sampled outsiders get 422 OWNER_NOT_ELIGIBLE
+      ---
+      duration_ms: 69.510299
+      ...
+    # Subtest: deactivated app_user (active staff membership) → POST .../owner 422 OWNER_NOT_ELIGIBLE; deactivating a listed user removes them from both routes
+    ok 8 - deactivated app_user (active staff membership) → POST .../owner 422 OWNER_NOT_ELIGIBLE; deactivating a listed user removes them from both routes
+      ---
+      duration_ms: 10.698407
+      ...
+    # Subtest: current owner is listed iff eligible; listing grants nothing (membership roles unchanged)
+    ok 9 - current owner is listed iff eligible; listing grants nothing (membership roles unchanged)
+      ---
+      duration_ms: 15.034905
+      ...
+    1..9
+ok 3 - P2-048f eligible owners (sqljs)
+  ---
+  duration_ms: 316.703027
+  type: 'suite'
+  ...
+# Subtest: P2-048f eligible owners (pglite)
+    # Subtest: contract on this base: GET path, operationId, schemas present
+    ok 1 - contract on this base: GET path, operationId, schemas present
+      ---
+      duration_ms: 1.052682
+      ...
+    # Subtest: school_admin and exception_operator get the list; 200 validates EligibleExceptionOwnersResponse; read-only
+    ok 2 - school_admin and exception_operator get the list; 200 validates EligibleExceptionOwnersResponse; read-only
+      ---
+      duration_ms: 57.647699
+      ...
+    # Subtest: rcc_operator, pickup_staff, classroom_staff, enhanced_verifier, guardian → 403 ROLE_DENIED (ErrorBody); unauthenticated → 401
+    ok 3 - rcc_operator, pickup_staff, classroom_staff, enhanced_verifier, guardian → 403 ROLE_DENIED (ErrorBody); unauthenticated → 401
+      ---
+      duration_ms: 35.453446
+      ...
+    # Subtest: unknown, malformed, and other-school exception → 404 NOT_FOUND
+    ok 4 - unknown, malformed, and other-school exception → 404 NOT_FOUND
+      ---
+      duration_ms: 25.415097
+      ...
+    # Subtest: list is exactly the eligible owners (school_admin/exception_operator) at this school: excludes inactive membership, other-school, guardian-only, no-role, deactivated app_user
+    ok 5 - list is exactly the eligible owners (school_admin/exception_operator) at this school: excludes inactive membership, other-school, guardian-only, no-role, deactivated app_user
+      ---
+      duration_ms: 28.3083
+      ...
+    # Subtest: no contact fields: each item has exactly userId, displayName, roles; no email or phone anywhere in the body
+    ok 6 - no contact fields: each item has exactly userId, displayName, roles; no email or phone anywhere in the body
+      ---
+      duration_ms: 21.963194
+      ...
+    # Subtest: parity: every listed user is accepted by POST .../owner; every unlisted Oak member and sampled outsiders get 422 OWNER_NOT_ELIGIBLE
+    ok 7 - parity: every listed user is accepted by POST .../owner; every unlisted Oak member and sampled outsiders get 422 OWNER_NOT_ELIGIBLE
+      ---
+      duration_ms: 254.301713
+      ...
+    # Subtest: deactivated app_user (active staff membership) → POST .../owner 422 OWNER_NOT_ELIGIBLE; deactivating a listed user removes them from both routes
+    ok 8 - deactivated app_user (active staff membership) → POST .../owner 422 OWNER_NOT_ELIGIBLE; deactivating a listed user removes them from both routes
+      ---
+      duration_ms: 36.239362
+      ...
+    # Subtest: current owner is listed iff eligible; listing grants nothing (membership roles unchanged)
+    ok 9 - current owner is listed iff eligible; listing grants nothing (membership roles unchanged)
+      ---
+      duration_ms: 46.86386
+      ...
+    1..9
+ok 4 - P2-048f eligible owners (pglite)
+  ---
+  duration_ms: 3121.390705
+  type: 'suite'
+  ...
+# Subtest: P2-082 restricted/expired/unlinked delegation creator fails family match (sqljs)
+    # Subtest: creator restricted after QR validate → reserve-release 409 VISIT_MISMATCH, nothing written, delegation unchanged
+    ok 1 - creator restricted after QR validate → reserve-release 409 VISIT_MISMATCH, nothing written, delegation unchanged
+      ---
+      duration_ms: 33.032731
+      ...
+    # Subtest: creator restricted between reserve and commit → commit-consumption 409 VISIT_MISMATCH (in-tx), lock untouched
+    ok 2 - creator restricted between reserve and commit → commit-consumption 409 VISIT_MISMATCH (in-tx), lock untouched
+      ---
+      duration_ms: 19.658433
+      ...
+    # Subtest: creator expired after QR validate → reserve-release 409 VISIT_MISMATCH, nothing written, delegation unchanged
+    ok 3 - creator expired after QR validate → reserve-release 409 VISIT_MISMATCH, nothing written, delegation unchanged
+      ---
+      duration_ms: 12.111143
+      ...
+    # Subtest: creator expired between reserve and commit → commit-consumption 409 VISIT_MISMATCH (in-tx), lock untouched
+    ok 4 - creator expired between reserve and commit → commit-consumption 409 VISIT_MISMATCH (in-tx), lock untouched
+      ---
+      duration_ms: 28.071368
+      ...
+    # Subtest: creator unlinked after QR validate → reserve-release 409 VISIT_MISMATCH, nothing written, delegation unchanged
+    ok 5 - creator unlinked after QR validate → reserve-release 409 VISIT_MISMATCH, nothing written, delegation unchanged
+      ---
+      duration_ms: 17.235578
+      ...
+    # Subtest: creator unlinked between reserve and commit → commit-consumption 409 VISIT_MISMATCH (in-tx), lock untouched
+    ok 6 - creator unlinked between reserve and commit → commit-consumption 409 VISIT_MISMATCH (in-tx), lock untouched
+      ---
+      duration_ms: 16.725387
+      ...
+    # Subtest: N-2 multi-row creator (active unrestricted + active restricted, unrestricted-first) → reserve 409 VISIT_MISMATCH
+    ok 7 - N-2 multi-row creator (active unrestricted + active restricted, unrestricted-first) → reserve 409 VISIT_MISMATCH
+      ---
+      duration_ms: 10.463931
+      ...
+    # Subtest: N-2 multi-row creator (active unrestricted + active restricted, restricted-first) → reserve 409 VISIT_MISMATCH
+    ok 8 - N-2 multi-row creator (active unrestricted + active restricted, restricted-first) → reserve 409 VISIT_MISMATCH
+      ---
+      duration_ms: 10.3927
+      ...
+    # Subtest: N-2 multi-row creator (expired restricted row + active unrestricted row) → eligible, reserve 200
+    ok 9 - N-2 multi-row creator (expired restricted row + active unrestricted row) → eligible, reserve 200
+      ---
+      duration_ms: 10.107518
+      ...
+    # Subtest: unrestricted creator control: QR validate → reserve 200 → commit 200
+    ok 10 - unrestricted creator control: QR validate → reserve 200 → commit 200
+      ---
+      duration_ms: 17.776756
+      ...
+    1..10
+ok 5 - P2-082 restricted/expired/unlinked delegation creator fails family match (sqljs)
+  ---
+  duration_ms: 349.42629
+  type: 'suite'
+  ...
+# Subtest: P2-082 restricted/expired/unlinked delegation creator fails family match (pglite)
+    # Subtest: creator restricted after QR validate → reserve-release 409 VISIT_MISMATCH, nothing written, delegation unchanged
+    ok 1 - creator restricted after QR validate → reserve-release 409 VISIT_MISMATCH, nothing written, delegation unchanged
+      ---
+      duration_ms: 115.235948
+      ...
+    # Subtest: creator restricted between reserve and commit → commit-consumption 409 VISIT_MISMATCH (in-tx), lock untouched
+    ok 2 - creator restricted between reserve and commit → commit-consumption 409 VISIT_MISMATCH (in-tx), lock untouched
+      ---
+      duration_ms: 105.380093
+      ...
+    # Subtest: creator expired after QR validate → reserve-release 409 VISIT_MISMATCH, nothing written, delegation unchanged
+    ok 3 - creator expired after QR validate → reserve-release 409 VISIT_MISMATCH, nothing written, delegation unchanged
+      ---
+      duration_ms: 32.515561
+      ...
+    # Subtest: creator expired between reserve and commit → commit-consumption 409 VISIT_MISMATCH (in-tx), lock untouched
+    ok 4 - creator expired between reserve and commit → commit-consumption 409 VISIT_MISMATCH (in-tx), lock untouched
+      ---
+      duration_ms: 52.377377
+      ...
+    # Subtest: creator unlinked after QR validate → reserve-release 409 VISIT_MISMATCH, nothing written, delegation unchanged
+    ok 5 - creator unlinked after QR validate → reserve-release 409 VISIT_MISMATCH, nothing written, delegation unchanged
+      ---
+      duration_ms: 30.023604
+      ...
+    # Subtest: creator unlinked between reserve and commit → commit-consumption 409 VISIT_MISMATCH (in-tx), lock untouched
+    ok 6 - creator unlinked between reserve and commit → commit-consumption 409 VISIT_MISMATCH (in-tx), lock untouched
+      ---
+      duration_ms: 45.934621
+      ...
+    # Subtest: N-2 multi-row creator (active unrestricted + active restricted, unrestricted-first) → reserve 409 VISIT_MISMATCH
+    ok 7 - N-2 multi-row creator (active unrestricted + active restricted, unrestricted-first) → reserve 409 VISIT_MISMATCH
+      ---
+      duration_ms: 33.325531
+      ...
+    # Subtest: N-2 multi-row creator (active unrestricted + active restricted, restricted-first) → reserve 409 VISIT_MISMATCH
+    ok 8 - N-2 multi-row creator (active unrestricted + active restricted, restricted-first) → reserve 409 VISIT_MISMATCH
+      ---
+      duration_ms: 29.706852
+      ...
+    # Subtest: N-2 multi-row creator (expired restricted row + active unrestricted row) → eligible, reserve 200
+    ok 9 - N-2 multi-row creator (expired restricted row + active unrestricted row) → eligible, reserve 200
+      ---
+      duration_ms: 25.914178
+      ...
+    # Subtest: unrestricted creator control: QR validate → reserve 200 → commit 200
+    ok 10 - unrestricted creator control: QR validate → reserve 200 → commit 200
+      ---
+      duration_ms: 58.185098
+      ...
+    1..10
+ok 6 - P2-082 restricted/expired/unlinked delegation creator fails family match (pglite)
+  ---
+  duration_ms: 4219.609932
+  type: 'suite'
+  ...
+1..6
+# tests 53
+# suites 6
+# pass 53
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 10903.622444
+TAP version 13
+# Subtest: P2-010 / SEC-014 claim resolve + mint/renew
+    # Subtest: resolves synth-claim-jordan as eligible with presentation null; no PII in claim
+    ok 1 - resolves synth-claim-jordan as eligible with presentation null; no PII in claim
+      ---
+      duration_ms: 22.345414
+      ...
+    # Subtest: approve-access reveals minimized childLabel only
+    ok 2 - approve-access reveals minimized childLabel only
+      ---
+      duration_ms: 12.262448
+      ...
+    # Subtest: mints presentation (mockMint:false); renew invalidates prior; validate old fails
+    ok 3 - mints presentation (mockMint:false); renew invalidates prior; validate old fails
+      ---
+      duration_ms: 57.091937
+      ...
+    # Subtest: mint without approve-access → 403 ACCESS_NOT_APPROVED
+    ok 4 - mint without approve-access → 403 ACCESS_NOT_APPROVED
+      ---
+      duration_ms: 15.736243
+      ...
+    # Subtest: unknown claim → invalid
+    ok 5 - unknown claim → invalid
+      ---
+      duration_ms: 7.184076
+      ...
+    # Subtest: revoked grant cannot mint
+    ok 6 - revoked grant cannot mint
+      ---
+      duration_ms: 11.999904
+      ...
+    # Subtest: consumed grant cannot mint
+    ok 7 - consumed grant cannot mint
+      ---
+      duration_ms: 11.149431
+      ...
+    # Subtest: staff validate requires auth; public claim resolve does not
+    ok 8 - staff validate requires auth; public claim resolve does not
+      ---
+      duration_ms: 7.272975
+      ...
+    # Subtest: P2-021e: before window_start → wrong-window; mint presentation null
+    ok 9 - P2-021e: before window_start → wrong-window; mint presentation null
+      ---
+      duration_ms: 14.53513
+      ...
+    # Subtest: P2-021e: past window_end → expired (lazy-expire), not wrong-window
+    ok 10 - P2-021e: past window_end → expired (lazy-expire), not wrong-window
+      ---
+      duration_ms: 14.308052
+      ...
+    1..10
+ok 1 - P2-010 / SEC-014 claim resolve + mint/renew
+  ---
+  duration_ms: 2640.714877
+  type: 'suite'
+  ...
+# Subtest: TASK-P2-030a classroom assignment
+    # Subtest: GET /v1/me publishes only the actor school assignments (Oak teacher → room-101)
+    ok 1 - GET /v1/me publishes only the actor school assignments (Oak teacher → room-101)
+      ---
+      duration_ms: 29.330912
+      ...
+    # Subtest: classroom staff dismissal list and snapshot stay on the one assigned room
+    ok 2 - classroom staff dismissal list and snapshot stay on the one assigned room
+      ---
+      duration_ms: 63.764304
+      ...
+    # Subtest: switch and reconnect do not union rooms
+    ok 3 - switch and reconnect do not union rooms
+      ---
+      duration_ms: 303.146373
+      ...
+    # Subtest: unauthorized classroom and cross-school fail closed
+    ok 4 - unauthorized classroom and cross-school fail closed
+      ---
+      duration_ms: 80.707989
+      ...
+    # Subtest: broader role still receives school dismissals, each with classroomId
+    ok 5 - broader role still receives school dismissals, each with classroomId
+      ---
+      duration_ms: 44.706712
+      ...
+    1..5
+ok 2 - TASK-P2-030a classroom assignment
+  ---
+  duration_ms: 2783.079193
+  type: 'suite'
+  ...
+# Subtest: P2-048f eligible owners (sqljs)
+    # Subtest: contract on this base: GET path, operationId, schemas present
+    ok 1 - contract on this base: GET path, operationId, schemas present
+      ---
+      duration_ms: 1.69441
+      ...
+    # Subtest: school_admin and exception_operator get the list; 200 validates EligibleExceptionOwnersResponse; read-only
+    ok 2 - school_admin and exception_operator get the list; 200 validates EligibleExceptionOwnersResponse; read-only
+      ---
+      duration_ms: 41.40704
+      ...
+    # Subtest: rcc_operator, pickup_staff, classroom_staff, enhanced_verifier, guardian → 403 ROLE_DENIED (ErrorBody); unauthenticated → 401
+    ok 3 - rcc_operator, pickup_staff, classroom_staff, enhanced_verifier, guardian → 403 ROLE_DENIED (ErrorBody); unauthenticated → 401
+      ---
+      duration_ms: 17.464692
+      ...
+    # Subtest: unknown, malformed, and other-school exception → 404 NOT_FOUND
+    ok 4 - unknown, malformed, and other-school exception → 404 NOT_FOUND
+      ---
+      duration_ms: 10.062203
+      ...
+    # Subtest: list is exactly the eligible owners (school_admin/exception_operator) at this school: excludes inactive membership, other-school, guardian-only, no-role, deactivated app_user
+    ok 5 - list is exactly the eligible owners (school_admin/exception_operator) at this school: excludes inactive membership, other-school, guardian-only, no-role, deactivated app_user
+      ---
+      duration_ms: 8.778112
+      ...
+    # Subtest: no contact fields: each item has exactly userId, displayName, roles; no email or phone anywhere in the body
+    ok 6 - no contact fields: each item has exactly userId, displayName, roles; no email or phone anywhere in the body
+      ---
+      duration_ms: 8.029341
+      ...
+    # Subtest: parity: every listed user is accepted by POST .../owner; every unlisted Oak member and sampled outsiders get 422 OWNER_NOT_ELIGIBLE
+    ok 7 - parity: every listed user is accepted by POST .../owner; every unlisted Oak member and sampled outsiders get 422 OWNER_NOT_ELIGIBLE
+      ---
+      duration_ms: 56.074958
+      ...
+    # Subtest: deactivated app_user (active staff membership) → POST .../owner 422 OWNER_NOT_ELIGIBLE; deactivating a listed user removes them from both routes
+    ok 8 - deactivated app_user (active staff membership) → POST .../owner 422 OWNER_NOT_ELIGIBLE; deactivating a listed user removes them from both routes
+      ---
+      duration_ms: 10.316535
+      ...
+    # Subtest: current owner is listed iff eligible; listing grants nothing (membership roles unchanged)
+    ok 9 - current owner is listed iff eligible; listing grants nothing (membership roles unchanged)
+      ---
+      duration_ms: 11.052721
+      ...
+    1..9
+ok 3 - P2-048f eligible owners (sqljs)
+  ---
+  duration_ms: 276.506279
+  type: 'suite'
+  ...
+# Subtest: P2-048f eligible owners (pglite)
+    # Subtest: contract on this base: GET path, operationId, schemas present
+    ok 1 - contract on this base: GET path, operationId, schemas present
+      ---
+      duration_ms: 0.898547
+      ...
+    # Subtest: school_admin and exception_operator get the list; 200 validates EligibleExceptionOwnersResponse; read-only
+    ok 2 - school_admin and exception_operator get the list; 200 validates EligibleExceptionOwnersResponse; read-only
+      ---
+      duration_ms: 54.17554
+      ...
+    # Subtest: rcc_operator, pickup_staff, classroom_staff, enhanced_verifier, guardian → 403 ROLE_DENIED (ErrorBody); unauthenticated → 401
+    ok 3 - rcc_operator, pickup_staff, classroom_staff, enhanced_verifier, guardian → 403 ROLE_DENIED (ErrorBody); unauthenticated → 401
+      ---
+      duration_ms: 31.741319
+      ...
+    # Subtest: unknown, malformed, and other-school exception → 404 NOT_FOUND
+    ok 4 - unknown, malformed, and other-school exception → 404 NOT_FOUND
+      ---
+      duration_ms: 25.515625
+      ...
+    # Subtest: list is exactly the eligible owners (school_admin/exception_operator) at this school: excludes inactive membership, other-school, guardian-only, no-role, deactivated app_user
+    ok 5 - list is exactly the eligible owners (school_admin/exception_operator) at this school: excludes inactive membership, other-school, guardian-only, no-role, deactivated app_user
+      ---
+      duration_ms: 27.580646
+      ...
+    # Subtest: no contact fields: each item has exactly userId, displayName, roles; no email or phone anywhere in the body
+    ok 6 - no contact fields: each item has exactly userId, displayName, roles; no email or phone anywhere in the body
+      ---
+      duration_ms: 20.991333
+      ...
+    # Subtest: parity: every listed user is accepted by POST .../owner; every unlisted Oak member and sampled outsiders get 422 OWNER_NOT_ELIGIBLE
+    ok 7 - parity: every listed user is accepted by POST .../owner; every unlisted Oak member and sampled outsiders get 422 OWNER_NOT_ELIGIBLE
+      ---
+      duration_ms: 242.477293
+      ...
+    # Subtest: deactivated app_user (active staff membership) → POST .../owner 422 OWNER_NOT_ELIGIBLE; deactivating a listed user removes them from both routes
+    ok 8 - deactivated app_user (active staff membership) → POST .../owner 422 OWNER_NOT_ELIGIBLE; deactivating a listed user removes them from both routes
+      ---
+      duration_ms: 39.040475
+      ...
+    # Subtest: current owner is listed iff eligible; listing grants nothing (membership roles unchanged)
+    ok 9 - current owner is listed iff eligible; listing grants nothing (membership roles unchanged)
+      ---
+      duration_ms: 44.593854
+      ...
+    1..9
+ok 4 - P2-048f eligible owners (pglite)
+  ---
+  duration_ms: 2626.473597
+  type: 'suite'
+  ...
+# Subtest: P2-082 restricted/expired/unlinked delegation creator fails family match (sqljs)
+    # Subtest: creator restricted after QR validate → reserve-release 409 VISIT_MISMATCH, nothing written, delegation unchanged
+    ok 1 - creator restricted after QR validate → reserve-release 409 VISIT_MISMATCH, nothing written, delegation unchanged
+      ---
+      duration_ms: 29.471947
+      ...
+    # Subtest: creator restricted between reserve and commit → commit-consumption 409 VISIT_MISMATCH (in-tx), lock untouched
+    ok 2 - creator restricted between reserve and commit → commit-consumption 409 VISIT_MISMATCH (in-tx), lock untouched
+      ---
+      duration_ms: 11.921758
+      ...
+    # Subtest: creator expired after QR validate → reserve-release 409 VISIT_MISMATCH, nothing written, delegation unchanged
+    ok 3 - creator expired after QR validate → reserve-release 409 VISIT_MISMATCH, nothing written, delegation unchanged
+      ---
+      duration_ms: 6.919429
+      ...
+    # Subtest: creator expired between reserve and commit → commit-consumption 409 VISIT_MISMATCH (in-tx), lock untouched
+    ok 4 - creator expired between reserve and commit → commit-consumption 409 VISIT_MISMATCH (in-tx), lock untouched
+      ---
+      duration_ms: 9.822974
+      ...
+    # Subtest: creator unlinked after QR validate → reserve-release 409 VISIT_MISMATCH, nothing written, delegation unchanged
+    ok 5 - creator unlinked after QR validate → reserve-release 409 VISIT_MISMATCH, nothing written, delegation unchanged
+      ---
+      duration_ms: 6.797668
+      ...
+    # Subtest: creator unlinked between reserve and commit → commit-consumption 409 VISIT_MISMATCH (in-tx), lock untouched
+    ok 6 - creator unlinked between reserve and commit → commit-consumption 409 VISIT_MISMATCH (in-tx), lock untouched
+      ---
+      duration_ms: 12.445021
+      ...
+    # Subtest: N-2 multi-row creator (active unrestricted + active restricted, unrestricted-first) → reserve 409 VISIT_MISMATCH
+    ok 7 - N-2 multi-row creator (active unrestricted + active restricted, unrestricted-first) → reserve 409 VISIT_MISMATCH
+      ---
+      duration_ms: 5.91495
+      ...
+    # Subtest: N-2 multi-row creator (active unrestricted + active restricted, restricted-first) → reserve 409 VISIT_MISMATCH
+    ok 8 - N-2 multi-row creator (active unrestricted + active restricted, restricted-first) → reserve 409 VISIT_MISMATCH
+      ---
+      duration_ms: 6.304774
+      ...
+    # Subtest: N-2 multi-row creator (expired restricted row + active unrestricted row) → eligible, reserve 200
+    ok 9 - N-2 multi-row creator (expired restricted row + active unrestricted row) → eligible, reserve 200
+      ---
+      duration_ms: 5.678094
+      ...
+    # Subtest: unrestricted creator control: QR validate → reserve 200 → commit 200
+    ok 10 - unrestricted creator control: QR validate → reserve 200 → commit 200
+      ---
+      duration_ms: 7.464841
+      ...
+    1..10
+ok 5 - P2-082 restricted/expired/unlinked delegation creator fails family match (sqljs)
+  ---
+  duration_ms: 249.812062
+  type: 'suite'
+  ...
+# Subtest: P2-082 restricted/expired/unlinked delegation creator fails family match (pglite)
+    # Subtest: creator restricted after QR validate → reserve-release 409 VISIT_MISMATCH, nothing written, delegation unchanged
+    ok 1 - creator restricted after QR validate → reserve-release 409 VISIT_MISMATCH, nothing written, delegation unchanged
+      ---
+      duration_ms: 44.825166
+      ...
+    # Subtest: creator restricted between reserve and commit → commit-consumption 409 VISIT_MISMATCH (in-tx), lock untouched
+    ok 2 - creator restricted between reserve and commit → commit-consumption 409 VISIT_MISMATCH (in-tx), lock untouched
+      ---
+      duration_ms: 50.953272
+      ...
+    # Subtest: creator expired after QR validate → reserve-release 409 VISIT_MISMATCH, nothing written, delegation unchanged
+    ok 3 - creator expired after QR validate → reserve-release 409 VISIT_MISMATCH, nothing written, delegation unchanged
+      ---
+      duration_ms: 27.120622
+      ...
+    # Subtest: creator expired between reserve and commit → commit-consumption 409 VISIT_MISMATCH (in-tx), lock untouched
+    ok 4 - creator expired between reserve and commit → commit-consumption 409 VISIT_MISMATCH (in-tx), lock untouched
+      ---
+      duration_ms: 44.071939
+      ...
+    # Subtest: creator unlinked after QR validate → reserve-release 409 VISIT_MISMATCH, nothing written, delegation unchanged
+    ok 5 - creator unlinked after QR validate → reserve-release 409 VISIT_MISMATCH, nothing written, delegation unchanged
+      ---
+      duration_ms: 29.291938
+      ...
+    # Subtest: creator unlinked between reserve and commit → commit-consumption 409 VISIT_MISMATCH (in-tx), lock untouched
+    ok 6 - creator unlinked between reserve and commit → commit-consumption 409 VISIT_MISMATCH (in-tx), lock untouched
+      ---
+      duration_ms: 41.203366
+      ...
+    # Subtest: N-2 multi-row creator (active unrestricted + active restricted, unrestricted-first) → reserve 409 VISIT_MISMATCH
+    ok 7 - N-2 multi-row creator (active unrestricted + active restricted, unrestricted-first) → reserve 409 VISIT_MISMATCH
+      ---
+      duration_ms: 35.464947
+      ...
+    # Subtest: N-2 multi-row creator (active unrestricted + active restricted, restricted-first) → reserve 409 VISIT_MISMATCH
+    ok 8 - N-2 multi-row creator (active unrestricted + active restricted, restricted-first) → reserve 409 VISIT_MISMATCH
+      ---
+      duration_ms: 31.510549
+      ...
+    # Subtest: N-2 multi-row creator (expired restricted row + active unrestricted row) → eligible, reserve 200
+    ok 9 - N-2 multi-row creator (expired restricted row + active unrestricted row) → eligible, reserve 200
+      ---
+      duration_ms: 23.508269
+      ...
+    # Subtest: unrestricted creator control: QR validate → reserve 200 → commit 200
+    ok 10 - unrestricted creator control: QR validate → reserve 200 → commit 200
+      ---
+      duration_ms: 38.380478
+      ...
+    1..10
+ok 6 - P2-082 restricted/expired/unlinked delegation creator fails family match (pglite)
+  ---
+  duration_ms: 2590.285588
+  type: 'suite'
+  ...
+1..6
+# tests 53
+# suites 6
+# pass 53
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 13392.558952

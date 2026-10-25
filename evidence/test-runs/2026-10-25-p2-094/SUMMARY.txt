@@ -1,0 +1,31 @@
+TASK-P2-094 test-run summary (America/Chicago, 2026-10-25). Base main 1fe6030. Tip 62b880e (+ handoff commit).
+
+Final full cloud-api suite at 62b880e
+  sql.js   --test-concurrency=4      883/883  full-sqljs-62b880e-c4.txt
+  PGlite   --test-concurrency=4      883/883  full-pglite-62b880e-c4.txt
+  sql.js + PGlite + TCP pg legs      995/995  full-with-tcp-pg-55094-62b880e.txt  (RG_TEST_TCP_PG=1, RG_P2094_DRIVERS=sqljs,pglite,pg)
+  First runs at default concurrency: full-sqljs-62b880e.txt 864/866 and full-pglite-62b880e.txt 868/870.
+    The 2 file-level SIGKILLs in each came from the box OOM killer (dmesg "Out of memory: Killed process ... node"; ~85 node processes on the shared box).
+    The killed files reran 53/53 on both drivers: rerun-oom-killed-files-62b880e.txt.
+  Earlier tip 0c4d1d9: sql.js 875/875, PGlite 875/875, + pg legs 983/983.
+  Earlier tip f2fcc4e: 867/869 on each driver (the tz substring flake, fixed in 50eeac3).
+
+Focused TCP pg runs (127.0.0.1:55094)
+  tcp-pg-55094-new-and-verification.txt       294/294  (12 files incl. the Part 2 verification files)
+  delegation-parent-status-3drivers.txt       12/12
+
+Other checks
+  tsc cloud-api (src)                         exit 0   tsc-cloud-api-tip.txt
+  contracts npm test                          177/0    contracts-test-tip.txt
+  snapshot-restore-test (port 55095)          8/8      snapshot-restore-test-55095.txt
+
+Pre-fix runs
+  prefix-*.txt
+  TCP pg against the 1fe6030 src: 20/27 fail
+  parentStatus tests against the 1fe6030 src: 12/12 pass (no defect)
+
+Baseline main 1fe6030
+  sql.js 825/825
+  PGlite 794/797, UNRELIABLE (ran under load while the tree was changing)
+
+Teardown: pg-teardown.txt
