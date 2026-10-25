@@ -52,7 +52,7 @@ describe('empty / pending-link', () => {
         baseUrl: 'synthetic://local',
         actorId: SEED_IDS.guardianCasey,
         schoolId: SEED_IDS.schoolOak,
-        schoolDate: SEED_IDS.seedSchoolDate,
+        schoolDate: null,
       },
       0,
     );
@@ -89,7 +89,7 @@ describe('mapParentTodayToSnapshot (live DTO)', () => {
       schoolId: SEED_IDS.schoolOak,
       schoolName: 'Oakridge Elementary (synthetic)',
       timezone: 'America/Chicago',
-      schoolDate: SEED_IDS.seedSchoolDate,
+      schoolDate: '2026-10-25',
       guardian: { userId: SEED_IDS.guardianAvery, displayName: 'Avery Quinn (demo)' },
       children: [
         {
@@ -128,7 +128,7 @@ describe('mapParentTodayToSnapshot (live DTO)', () => {
       schoolId: SEED_IDS.schoolOak,
       schoolName: 'Oakridge Elementary (synthetic)',
       timezone: 'America/Chicago',
-      schoolDate: SEED_IDS.seedSchoolDate,
+      schoolDate: '2026-10-25',
       guardian: { userId: SEED_IDS.guardianAvery, displayName: 'Avery Quinn (demo)' },
       children: [],
       privacyNote: 'Fictional — synthetic demo data',

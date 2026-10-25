@@ -3,13 +3,13 @@
  * Run: CLOUD_API_URL=http://127.0.0.1:4000 node --import tsx apps/parent-web/test/live-smoke-p2-020.ts
  */
 import { CloudGuardianApi } from '../src/api/cloudClient.ts';
-import { SEED_IDS, chicagoSchoolDate } from '../src/api/demoActors.ts';
+import { SEED_IDS, syntheticFixtureSchoolDate } from '../src/api/demoActors.ts';
 
 async function main() {
   const baseUrl = process.env.CLOUD_API_URL ?? 'http://127.0.0.1:4000';
   const schoolId = SEED_IDS.schoolOak;
   const actorId = SEED_IDS.guardianAvery;
-  const schoolDate = process.env.SCHOOL_DATE ?? chicagoSchoolDate();
+  const schoolDate = process.env.SCHOOL_DATE ?? syntheticFixtureSchoolDate();
 
   const api = new CloudGuardianApi({ baseUrl, actorId, schoolId, schoolDate });
   if (!(await api.health())) throw new Error('health failed');

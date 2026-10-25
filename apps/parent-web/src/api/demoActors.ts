@@ -19,17 +19,17 @@ export const SEED_IDS = {
   claimTokenJordanLive: 'synth-claim-jordan',
   /** Casey→Riley school-issued invite accept plaintext (SEC-013 hash-at-rest) */
   inviteAcceptTokenCaseyRiley: 'inv_synth_casey_riley_accept_7f3a9c2e1b0d4e5f',
-  /**
-   * Fallback school-local date. Prefer cloud-api SEED_SCHOOL_DATE (America/Chicago "today")
-   * from GET /v1/parent/today — do not invent a second seeded demo calendar.
-   */
-  seedSchoolDate: '2026-09-17',
 } as const;
 
-/** Chicago calendar date helper — mirrors cloud-api computeSeedSchoolDate for local smoke. */
-export function chicagoSchoolDate(now = new Date()): string {
+/**
+ * P2-095: the SYNTHETIC mock school (Oakridge, synthetic) lives in America/Chicago, mirroring the
+ * cloud-api seed school. This is the mock *server's* "today" for its fixtures — it is NOT a Parent
+ * default (Parent never assumes a zone; see lib/schoolDate.ts). No fixed calendar date.
+ */
+export const SYNTHETIC_SCHOOL_TIME_ZONE = 'America/Chicago';
+export function syntheticFixtureSchoolDate(now: Date = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/Chicago',
+    timeZone: SYNTHETIC_SCHOOL_TIME_ZONE,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',

@@ -146,8 +146,9 @@ export class CloudGuardianApi implements GuardianTodayApi {
     opts?: { etag?: string | null; signal?: AbortSignal; schoolDate?: string | null },
   ): Promise<TodaySnapshot | null> {
     void schoolId;
-    const date =
-      opts?.schoolDate ?? this.config.schoolDate ?? SEED_IDS.seedSchoolDate;
+    // P2-095: no seeded/fixed fallback. Without a date the server resolves "today" in the
+    // school's own time zone (guardianService.getParentToday).
+    const date = opts?.schoolDate ?? this.config.schoolDate ?? null;
     const q = date ? `?schoolDate=${encodeURIComponent(date)}` : '';
     const dto = await this.request<ParentTodayResponse>('GET', `/v1/parent/today${q}`, {
       signal: opts?.signal,
@@ -397,7 +398,8 @@ export function defaultCloudConfigFromEnv(): GuardianApiConfig {
       process.env.NEXT_PUBLIC_ACTOR_ID ?? SEED_IDS.guardianAvery,
     schoolId:
       process.env.NEXT_PUBLIC_SCHOOL_ID ?? SEED_IDS.schoolOak,
-    schoolDate: process.env.NEXT_PUBLIC_SCHOOL_DATE ?? SEED_IDS.seedSchoolDate,
+    // P2-095: no env/seeded default date — Parent resolves today in the school time zone.
+    schoolDate: null,
     bearerToken: process.env.NEXT_PUBLIC_SYNTHETIC_BEARER ?? null,
   };
 }

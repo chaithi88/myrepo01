@@ -28,7 +28,8 @@ export function defaultConfig(overrides?: Partial<GuardianApiConfig>): GuardianA
     baseUrl: env('EXPO_PUBLIC_CLOUD_API_URL', 'http://127.0.0.1:4000').replace(/\/$/, ''),
     actorId: env('EXPO_PUBLIC_ACTOR_ID', SEED_IDS.guardianAvery),
     schoolId: env('EXPO_PUBLIC_SCHOOL_ID', SEED_IDS.schoolOak),
-    schoolDate: env('EXPO_PUBLIC_SCHOOL_DATE', SEED_IDS.seedSchoolDate),
+    // P2-095: no env/seeded default date; the server resolves today in the school time zone.
+    schoolDate: undefined,
     ...overrides,
   };
 }
@@ -50,11 +51,11 @@ interface ParentTodayResponseLoose {
   pendingInvitations?: unknown[];
 }
 
-function mapCloudToday(json: ParentTodayResponseLoose, schoolDate: string): TodaySnapshot {
+function mapCloudToday(json: ParentTodayResponseLoose, schoolDate: string | null): TodaySnapshot {
   const modeRaw = (json.operatingMode ?? 'Standard').toLowerCase();
   const operatingModeLabel = modeRaw.includes('enhanced') ? 'Enhanced' : 'Standard';
   return {
-    schoolDate: json.schoolDate ?? schoolDate,
+    schoolDate: json.schoolDate ?? schoolDate ?? '—',
     schoolName: json.schoolName ?? 'School',
     operatingModeLabel,
     guardianLabel: json.guardianDisplayName ?? 'Guardian',
@@ -98,8 +99,11 @@ export async function fetchParentToday(
     });
   }
 
-  const date = config.schoolDate ?? SEED_IDS.seedSchoolDate;
-  const url = `${config.baseUrl}/v1/parent/today?schoolDate=${encodeURIComponent(date)}`;
+  // P2-095: omit schoolDate unless one was chosen — cloud-api defaults to today in the school tz.
+  const date = config.schoolDate ?? null;
+  const url = date
+    ? `${config.baseUrl}/v1/parent/today?schoolDate=${encodeURIComponent(date)}`
+    : `${config.baseUrl}/v1/parent/today`;
 
   try {
     // Mint (or resolve) a signed synthetic JWT for THIS request only.
@@ -137,7 +141,7 @@ export async function fetchParentToday(
       throw err instanceof Error ? err : new Error(String(err));
     }
     // auto → labeled synthetic fallback
-    const snap = buildSyntheticToday({ schoolDate: date });
+    const snap = buildSyntheticToday({ schoolDate: date ?? undefined });
     return {
       ...snap,
       privacyNote: `${snap.privacyNote} (auto-fallback: cloud unreachable)`,

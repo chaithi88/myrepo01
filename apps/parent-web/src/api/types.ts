@@ -140,6 +140,8 @@ export interface GuardianApiConfig {
   actorId: string;
   schoolId: string;
   schoolDate?: string | null;
+  /** P2-095: injectable clock (tests). Synthetic mock uses it for its fixture "today". */
+  clock?: () => Date;
   /**
    * Optional pre-minted signed synthetic Bearer (CLI/env).
    * When null/omit, client mints via @rideguard/api-client (local demo only).
