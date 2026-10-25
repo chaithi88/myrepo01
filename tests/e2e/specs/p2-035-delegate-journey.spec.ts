@@ -73,6 +73,16 @@ async function delegationState(id: string): Promise<DelegationDto> {
   return body as DelegationDto;
 }
 
+async function jordanDismissalRow(): Promise<{ state: string; releaseCommitId: string | null }> {
+  const { status, body } = await apiGet(`/v1/dismissals?sessionId=${SESSION_ENHANCED}`, PICKUP_STAFF);
+  expect(status, JSON.stringify(body)).toBe(200);
+  const row = (body.dismissals as Array<{ dismissalId: string; state: string; releaseCommitId?: string | null }>).find(
+    (d) => d.dismissalId === DISMISSAL_JORDAN,
+  );
+  expect(row, 'Jordan enhanced dismissal missing').toBeTruthy();
+  return { state: row!.state, releaseCommitId: row!.releaseCommitId ?? null };
+}
+
 async function jordanDismissalState(): Promise<string> {
   const { status, body } = await apiGet(
     `/v1/dismissals?sessionId=${SESSION_ENHANCED}`,
@@ -185,11 +195,10 @@ async function createDelegation(parent: Page, delegateName: string): Promise<Del
 /**
  * P2-035 flake triage (Oct 25, QA-only): Teacher's EnhancedVerifierPanel is keyed on the
  * resolved Enhanced visitId (`key={school:visitId}` in apps/teacher-web/src/app/pickup/page.tsx)
- * and holds the token in local state seeded from the demo prefill. Until the board snapshot
- * lands, visitId is '' and Validate is disabled; when it lands the panel remounts and #qr-token
- * reverts to the seeded Jordan token. Filling before that point let Validate (which waits to be
- * enabled) check the seeded token instead of ours. Fill only after the visit has resolved and
- * prove the value stuck; re-check it immediately before every Validate click.
+ * and (before P2-093c) held the token in local state seeded from the demo prefill, so a remount
+ * reverted #qr-token to the seeded Jordan token. P2-093c removed the prefill (field starts empty,
+ * typed value survives remount). Still: type only after the visit has resolved, prove the field
+ * holds exactly the delegate's token, and re-check it immediately before every Validate click.
  */
 async function fillQrTokenWhenBoardReady(page: Page, token: string): Promise<void> {
   await expect(page.locator('p.muted').filter({ hasText: /^Visit: \S/ }).first()).toBeVisible({
@@ -197,8 +206,16 @@ async function fillQrTokenWhenBoardReady(page: Page, token: string): Promise<voi
   });
   const input = page.locator('#qr-token');
   await expect(input).toBeEnabled();
-  await input.fill(token);
+  // P2-093c: no seed-token prefill. The operator types the token read from the delegate's pass
+  // (the minted presentation.opaqueToken); demo helpers (NEXT_PUBLIC_RIDEGUARD_DEMO_HELPERS) stay OFF.
+  await expect(input, 'verifier field was pre-filled (seed token prefill must be gone)').toHaveValue('');
+  await input.pressSequentially(token, { delay: 2 });
   await expect(input).toHaveValue(token);
+}
+
+/** Enhanced verifier panel only (P2-093 added a guardian panel with its own "2. Reserve release"). */
+function verifierPanel(page: Page) {
+  return page.getByRole('region', { name: 'Enhanced verifier panel' });
 }
 
 async function validateQrToken(page: Page, token: string): Promise<void> {
@@ -298,9 +315,9 @@ test.describe('P2-035 Parent → Delegate → Teacher → RCC @p2035', () => {
     await validateQrToken(staff, opaqueToken!);
     await expect(staff.getByText(/valid:\s*true/i)).toBeVisible({ timeout: 15_000 });
     await expect(staff.getByText(/consumed:\s*false/i)).toBeVisible();
-    await staff.getByRole('button', { name: /Reserve release/i }).click();
+    await verifierPanel(staff).getByRole('button', { name: /Reserve release/i }).click();
     await expect(staff.getByText(/Reservation /i)).toBeVisible({ timeout: 15_000 });
-    await staff.getByRole('button', { name: /Commit consumption/i }).click();
+    await verifierPanel(staff).getByRole('button', { name: /Commit consumption/i }).click();
     await expect(staff.getByText(/Consumed releaseCommitId=/i)).toBeVisible({ timeout: 15_000 });
     await expect(staff.getByText(/physical handoff still separate/i)).toBeVisible();
     const commitLine = staff.getByText(/Consumed releaseCommitId=/i);
@@ -319,10 +336,11 @@ test.describe('P2-035 Parent → Delegate → Teacher → RCC @p2035', () => {
     const parentBefore = await parentJordanToday();
     expect(parentBefore.dismissalState).not.toBe('handed_over');
     expect(parentBefore.broadStatus).not.toBe('completed');
-    const shared = staff.locator('[data-shared-outcome="jordan-enhanced"]');
-    await expect(shared).toBeVisible({ timeout: 15_000 });
-    await expect(shared).not.toHaveAttribute('data-domain-state', 'handed_over');
-    await expect(shared).toContainText(/consume ≠ physical|physical not yet confirmed|confirm physical/i);
+    // P2-093c: the Jordan shared-outcome banner is dev-flag only, so assert on product UI instead:
+    // Jordan is still on the pickup staff ready list (not handed over) after the electronic consume.
+    const jordanReady = staff.locator('article').filter({ hasText: /Jordan/i }).filter({ has: staff.getByTestId('handoff-control') });
+    await expect(jordanReady.first()).toBeVisible({ timeout: 15_000 });
+    await expect(staff.locator('[data-shared-outcome="jordan-enhanced"]'), 'demo banner must be off').toHaveCount(0);
 
     // Duplicate consumption rejection — same opaque, fresh staff page, no second commit.
     const dup = await context.newPage();
@@ -335,24 +353,31 @@ test.describe('P2-035 Parent → Delegate → Teacher → RCC @p2035', () => {
     await expect(dup.locator('.banner.error')).toContainText(/Already consumed/i, { timeout: 15_000 });
     await expect(dup.getByText(/valid:\s*false/i)).toBeVisible();
     await expect(dup.getByText(/reasonCode:\s*ALREADY_CONSUMED/i)).toBeVisible();
-    await expect(dup.getByRole('button', { name: /Reserve release/i })).toBeDisabled();
+    await expect(verifierPanel(dup).getByRole('button', { name: /Reserve release/i })).toBeDisabled();
     const afterDup = await delegationState(created.delegationId);
     expect(afterDup.state).toBe('consumed');
     expect(afterDup.consumptionReleaseCommitId).toBe(releaseCommitId);
 
-    // Staff confirms physical handoff (separate from the consume above).
+    // Staff: P2-093b split Enhanced ready-card. Authorize release, then (separately) confirm physical handoff.
     await staff.getByRole('button', { name: TEACHER_SELECTORS.continuePhysical }).click();
-    const dialog = staff.getByRole('dialog');
-    await expect(dialog.getByRole('heading', { name: TEACHER_SELECTORS.dialogTitle })).toBeVisible({
-      timeout: 15_000,
-    });
-    await expect(dialog.getByText(/Jordan/i)).toBeVisible();
-    await expect(dialog.getByText(TEACHER_SELECTORS.separateFromConsume)).toBeVisible();
-    await dialog.getByRole('button', { name: /Confirm handoff/i }).click();
-    await expect(dialog).toBeHidden({ timeout: 20_000 });
+    const card = staff.getByTestId('enhanced-ready-card');
+    await expect(card).toBeVisible({ timeout: 15_000 });
+    await expect(card.getByText(/Jordan/i).first()).toBeVisible();
+    const authorizeBtn = card.getByTestId('enhanced-ready-authorize');
+    const physicalBtn = card.getByTestId('enhanced-ready-physical');
+    await expect(authorizeBtn).toBeEnabled();
+    await expect(physicalBtn, 'physical enabled before authorize').toBeDisabled();
+    await authorizeBtn.click();
+    await expect(physicalBtn).toBeEnabled({ timeout: 20_000 });
+    const authorized = await jordanDismissalRow();
+    expect(authorized.state).toBe('release_authorized');
+    expect(authorized.releaseCommitId).toBe(releaseCommitId);
+    await physicalBtn.click();
+    await expect
+      .poll(async () => (await card.count()) === 0 || (await card.getAttribute('data-step')) === 'done', { timeout: 20_000 })
+      .toBe(true);
+    if (await card.count()) await card.getByRole('button', { name: 'Close', exact: true }).click();
     await expect(staff.getByRole('heading', { name: TEACHER_SELECTORS.physicalCompletedSection })).toBeVisible();
-    await expect(shared).toHaveAttribute('data-domain-state', 'handed_over', { timeout: 20_000 });
-    await expect(shared).toContainText(/Physical handoff confirmed/i);
 
     const dismissalAfter = await jordanDismissalState();
     expect(dismissalAfter).toBe('handed_over');
@@ -524,6 +549,6 @@ test.describe('P2-035 Parent → Delegate → Teacher → RCC @p2035', () => {
     await expect(teacher.locator('.banner.error')).toContainText(/Expired —/i, { timeout: 15_000 });
     await expect(teacher.getByText(/valid:\s*false/i)).toBeVisible();
     await expect(teacher.getByText(/reasonCode:\s*GRANT_EXPIRED/i)).toBeVisible();
-    await expect(teacher.getByRole('button', { name: /Reserve release/i })).toBeDisabled();
+    await expect(verifierPanel(teacher).getByRole('button', { name: /Reserve release/i })).toBeDisabled();
   });
 });
