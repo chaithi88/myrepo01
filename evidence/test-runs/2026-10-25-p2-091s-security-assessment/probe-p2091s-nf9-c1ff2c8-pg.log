@@ -1,0 +1,127 @@
+# reviewed=c1ff2c8 driver=pg (item 9 unchanged check)
+TAP version 13
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-091s","file":"/workspace/rideguard-wt-security-p2091s/evidence/test-runs/2026-10-25-p2-091s-security-assessment/probe-p2091s-nf9.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55880,"urlHost":"127.0.0.1","urlPort":55880,"url":"postgresql://rgsec:***@127.0.0.1:55880/rg_sec_p2091s_16f02a404fe547bd","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55880,"current_database":"rg_sec_p2091s_16f02a404fe547bd","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-25T20:06:55.313Z"}
+# PROBE[pg] T0 server port=55880 db=rg_sec_p2091s_16f02a404fe547bd
+# Subtest: P2-091s item 9 / NF-9 (pg) N2=24 N3=12
+    # Subtest: T0 guard: pg probe is on a throwaway port
+    ok 1 - T0 guard: pg probe is on a throwaway port
+      ---
+      duration_ms: 4.869978
+      ...
+# PROBE[pg] S1 before={"id":"975c115b","g":"76403633","del":null,"actor":"…3301","role":"pickup_staff","source":"checkpoint_confirm","at":"2026-10-25T20:06:55.500Z"}
+# PROBE[pg] S1 QR validate -> 200/ok valid=true; after={"id":"975c115b","g":null,"del":"7fdc15e0","actor":"…3305","role":"pickup_staff","source":"checkpoint_confirm","at":"2026-10-25T20:06:55.526Z"} sameRowId=true rows=1
+# PROBE[pg] S1 audits before=["guardian_arrival_confirm:visit_party"] after=["guardian_arrival_confirm:visit_party"]
+# PROBE[pg] S1 guardian re-arrival after overwrite -> 409/VISIT_PARTY_CONFLICT
+# PROBE[pg] S1 guardian/neutral reserve after overwrite -> 200/ok reservations=[{"src":"delegate","vp":"975c115b","committed":false}]
+# PROBE[pg] S1 neutral reserve partyType=delegate neutralCommit=200/ok; delegation-route reserve -> 409/VISIT_MISMATCH commit -> 409/VISIT_MISMATCH; handoff -> 200/ok; reservations=[{"src":"delegate","vp":"975c115b","committed":true}] delegation=consumed mixed=0 xorBad=0
+    # Subtest: S1 guardian arrival first, then delegate QR validate (no reservation yet)
+    ok 2 - S1 guardian arrival first, then delegate QR validate (no reservation yet)
+      ---
+      duration_ms: 148.858997
+      ...
+# PROBE[pg] S2 before={"id":"038845d9","g":null,"del":"9072aa91","actor":"…3305","role":null,"source":null,"at":"2026-10-25T20:06:55.627Z"} guardian arrival -> 409/VISIT_PARTY_CONFLICT writes=[] after={"id":"038845d9","g":null,"del":"9072aa91","actor":"…3305","role":null,"source":null,"at":"2026-10-25T20:06:55.627Z"} unchanged=true
+    # Subtest: S2 delegate QR first, then guardian arrival (expect 409 VISIT_PARTY_CONFLICT, row unchanged)
+    ok 3 - S2 delegate QR first, then guardian arrival (expect 409 VISIT_PARTY_CONFLICT, row unchanged)
+      ---
+      duration_ms: 39.019996
+      ...
+# PROBE[pg] S3 before vp={"id":"03d31f3f","g":"f3a7c740","del":null,"actor":"…3301","role":"pickup_staff","source":"checkpoint_confirm","at":"2026-10-25T20:06:55.660Z"} res=[{"src":"guardian","vp":"03d31f3f","committed":false}]
+# PROBE[pg] S3 QR -> 200/ok valid=true; after vp={"id":"03d31f3f","g":null,"del":"10188891","actor":"…3305","role":"pickup_staff","source":"checkpoint_confirm","at":"2026-10-25T20:06:55.683Z"} res=[{"src":"guardian","vp":"03d31f3f","committed":false}] mixed=1 xorBad=0
+# PROBE[pg] S3 guardian commit of pre-QR reservation -> 409/VISIT_MISMATCH (resolveRecordedParty now delegate; sameParty authorizationProtocolService.ts:1099-1104)
+# PROBE[pg] S3 then delegate reserve -> 200/ok commit -> 200/ok; handoff -> 200/ok handoffCommit=4082ec03 delegation=consumed/4082ec03; reservations=[{"src":"delegate","vp":"03d31f3f","committed":true},{"src":"guardian","vp":"03d31f3f","committed":false}] mixed=1 audits=["release.reserve:release_reservation"]
+    # Subtest: S3 guardian arrival + guardian reservation (pending), then delegate QR validate
+    ok 4 - S3 guardian arrival + guardian reservation (pending), then delegate QR validate
+      ---
+      duration_ms: 65.782958
+      ...
+# PROBE[pg] S4 before vp={"id":"24aa5eb5","g":"92176060","del":null,"actor":"…3301","role":"pickup_staff","source":"checkpoint_confirm","at":"2026-10-25T20:06:55.728Z"} res=[{"src":"guardian","vp":"24aa5eb5","committed":true}] mixed=0
+# PROBE[pg] S4 QR after guardian commit -> 200/ok valid=true reason=-; after vp={"id":"24aa5eb5","g":null,"del":"ec5852e7","actor":"…3305","role":"pickup_staff","source":"checkpoint_confirm","at":"2026-10-25T20:06:55.760Z"} res=[{"src":"guardian","vp":"24aa5eb5","committed":true}] mixed=1 xorBad=0
+# PROBE[pg] S4 delegate reserve -> 200/ok; handoff -> 200/ok usesGuardianCommit=true; vp at handoff names=delegate; delegation=active; audits=["guardian_arrival_confirm:visit_party","release.reserve:release_reservation","release.commit:release_reservation"]
+    # Subtest: S4 guardian arrival + reserve + COMMIT, then delegate QR validate; guardian handoff afterwards
+    ok 5 - S4 guardian arrival + reserve + COMMIT, then delegate QR validate; guardian handoff afterwards
+      ---
+      duration_ms: 62.164896
+      ...
+# PROBE[pg] S4b QR -> 200/ok valid=true; original guardian restricted; handoff -> 403/AUTHORIZATION_INVALID
+    # Subtest: S4b S4 variant: original guardian restricted after the overwrite -> handoff
+    ok 6 - S4b S4 variant: original guardian restricted after the overwrite -> handoff
+      ---
+      duration_ms: 46.5634
+      ...
+# PROBE[pg] R1 qr-vs-guardian rounds=24 x2 histogram={"409/ALREADY_CONSUMED":17,"200/ok":95,"409/VISIT_MISMATCH":7} 5xx=0 commits guardian=0 delegate=24 none=0 handoffsOk=24 guardianRowOverwrittenRounds=24 mixedBindingRounds=2 5xxAt=[] bad=0 
+    # Subtest: R1 QR validate+delegate reserve/commit vs guardian reserve/commit (guardian already arrived) x2
+    ok 7 - R1 QR validate+delegate reserve/commit vs guardian reserve/commit (guardian already arrived) x2
+      ---
+      duration_ms: 941.41306
+      ...
+# PROBE[pg] R2 qr-vs-guardian rounds=12 x3 histogram={"200/ok":61,"409/VISIT_MISMATCH":18,"409/ALREADY_CONSUMED":6} 5xx=0 commits guardian=0 delegate=12 none=0 handoffsOk=12 guardianRowOverwrittenRounds=12 mixedBindingRounds=3 5xxAt=[] bad=0 
+    # Subtest: R2 same, with two delegates x3
+    ok 8 - R2 same, with two delegates x3
+      ---
+      duration_ms: 503.136454
+      ...
+# PROBE[pg] R3 arrival-vs-qr rounds=24 x2 histogram={"409/VISIT_PARTY_CONFLICT":18,"200/ok":28,"500/INTERNAL":2} 5xx=2 5xxAt=["/v1/qr-presentations/validate","/v1/qr-presentations/validate"] finalParty guardian=2 delegate=22 none=0 bad=0 
+    # Subtest: R3 fresh visit: guardian arrival vs delegate QR validate x2
+    not ok 9 - R3 fresh visit: guardian arrival vs delegate QR validate x2
+      ---
+      duration_ms: 316.36256
+      location: '/workspace/rideguard-wt-security-p2091s/evidence/test-runs/2026-10-25-p2-091s-security-assessment/probe-p2091s-nf9.test.mts:6:10686'
+      failureType: 'testCodeFailure'
+      error: |-
+        5xx on concurrent first-party recording: ["/v1/qr-presentations/validate","/v1/qr-presentations/validate"]
+        
+        2 !== 0
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 0
+      actual: 2
+      operator: 'strictEqual'
+      stack: |-
+        freshRounds (/workspace/rideguard-wt-security-p2091s/evidence/test-runs/2026-10-25-p2-091s-security-assessment/probe-p2091s-nf9.test.mts:266:39)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+# PROBE[pg] R4 arrival-vs-qr rounds=12 x3 histogram={"409/VISIT_PARTY_CONFLICT":12,"200/ok":20,"500/INTERNAL":4} 5xx=4 5xxAt=["/v1/qr-presentations/validate","/v1/qr-presentations/validate","/v1/qr-presentations/validate","/v1/qr-presentations/validate"] finalParty guardian=0 delegate=12 none=0 bad=0 
+    # Subtest: R4 fresh visit: guardian arrival vs two delegate QR validates x3
+    not ok 10 - R4 fresh visit: guardian arrival vs two delegate QR validates x3
+      ---
+      duration_ms: 308.922804
+      location: '/workspace/rideguard-wt-security-p2091s/evidence/test-runs/2026-10-25-p2-091s-security-assessment/probe-p2091s-nf9.test.mts:6:10794'
+      failureType: 'testCodeFailure'
+      error: |-
+        5xx on concurrent first-party recording: ["/v1/qr-presentations/validate","/v1/qr-presentations/validate","/v1/qr-presentations/validate","/v1/qr-presentations/validate"]
+        
+        4 !== 0
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 0
+      actual: 4
+      operator: 'strictEqual'
+      stack: |-
+        freshRounds (/workspace/rideguard-wt-security-p2091s/evidence/test-runs/2026-10-25-p2-091s-security-assessment/probe-p2091s-nf9.test.mts:266:39)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    1..10
+not ok 1 - P2-091s item 9 / NF-9 (pg) N2=24 N3=12
+  ---
+  duration_ms: 2880.396617
+  type: 'suite'
+  location: '/workspace/rideguard-wt-security-p2091s/evidence/test-runs/2026-10-25-p2-091s-security-assessment/probe-p2091s-nf9.test.mts:6:432'
+  failureType: 'subtestsFailed'
+  error: '2 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..1
+# tests 10
+# suites 1
+# pass 8
+# fail 2
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 23354.758084
