@@ -67,7 +67,7 @@ Every refusal copy ends with "Nothing was recorded." and never echoes the server
 | Check | Result |
 |---|---|
 | typecheck | exit 0 (`typecheck.log`) |
-| unit | **189/189** pass (21 more than before the fold-ins; 168 baseline → +21 in `guardian-pickup.test.ts`) (`unit.log`) |
+| unit | **189/189** pass = 137 pre-existing (count unchanged; `guardian-arrival` assertion updated in place) + **52** new in `guardian-pickup.test.ts` (`unit.log`) |
 | build (Next 16) | exit 0 (`build.log`) |
 | live guardian (`:4293`, fresh DB) | **17/17** (`live-guardian.log`; the step/refusal JSON is on the `P2093_LIVE_LOG` line) |
 | live regression `integration-live` (`:4294`, separate fresh DB) | **13/13** (`live-regression.log`) |
