@@ -404,7 +404,7 @@ Backend agreed to the PF-3 contract (as reported by Coordinator). Branch `task/P
   - `POST /v1/invitations` passes the full 201 body, token included, to `completeIdempotent` (`register.ts:947-955`). That function stores it as `JSON.stringify(opts.body)` in `idempotency_record.response_body` (`idempotency.ts:67-77`).
   - Probe: the stored row contains the plaintext token. A same-key, same-body replay returns it again, even after the token has been used. There's no retention or cleanup in `idempotency.ts`.
   - This contradicts "stored hashed / never stored" (the DTO comment at `guardianService.ts:256`). The contract documents the replay behaviour as built and does **not** legitimise at-rest storage.
-  - Not a policy call. Options for the owners: strip or redact the token before `completeIdempotent`, or keep a hash and re-mint on replay. **OPEN for Security and Backend.**
+  - Not a policy call. Options for the owners: strip or redact the token before `completeIdempotent`, or keep a hash and re-mint on replay. ~~OPEN for Security and Backend.~~ **Status (P2-097l, 2026-10-25 ~4:45 PM CT): fixed by P2-105 once merged** (Backend branch `task/P2-105-invitation-token-idempotency`, provisional tip `aa0a49e`; see Part 14).
   - Accept is clean: the token is only in the request, and `beginIdempotent` stores just a hash of the request body (`idempotency.ts:21`). The probe confirmed this.
 
 ### (2) ImportJob (as built: `importService.ts` `ImportJobDto` :66-82, `mapJob` :492-514)
@@ -482,3 +482,96 @@ Branch `task/P2-097k-invitation-expired` from main `3186fb1`. Contract-only. Ser
   - Re-word the `acceptToken` and createInvitation replay text to "first 201 only; a replay omits it".
   - Add a replay fixture without the token.
   - Re-cite the guardianService lines: P2-105 adds 10 lines at about :260, which moves the :338+ citations above by 10.
+
+## Part 14: P2-097l, createInvitation replay without `acceptToken`, paired with P2-105 (2026-10-25 ~4:45 PM CT)
+
+Branch `task/P2-097l-invite-replay`. P2-097k had already been merged into main (`366b657`), so per the brief I branched from main `6e95e91`, not from `0412174`. Contract-only work. The server was read only with `git show aa0a49e:...` and grep. Synthetic data only. Committed locally; nothing was pushed or sent.
+
+### Merge gate
+**This contract must merge together with Backend P2-105 or after it, never before.**
+- On main `6e95e91`, `register.ts` still stores the full 201 body, token included.
+- Merged alone, this contract would describe behaviour that main does not have.
+
+**Provisional basis.** Every line reference and claim below was checked against Backend's provisional tip `aa0a49e`, as reported by Coordinator. P2-105 is being rebased and the final tip may differ. **Recheck all references against the rebased tip before merging.**
+
+### Server facts at `aa0a49e`
+P2-105 is commits `31c8bf7` (fix), `82ef7cb` (cleanup) and `aa0a49e` (evidence), on top of `6e95e91`.
+
+**createInvitation**, `routes/register.ts`:
+- **:937-944:** `beginIdempotent`. On a stored record it sends the stored status and body unchanged.
+- **:947-956:** `completeIdempotent`, which stores `guardians.invitationIdempotencyBody(body)`.
+- **:957:** the first response sends the full `body`, token included.
+
+**Supporting functions:**
+- **`guardianService.ts:265-268`:** `invitationIdempotencyBody` drops only `acceptToken`.
+- **`idempotency.ts:42-50`:** a replay returns the parsed `response_body`. The `replay: true` flag stays internal and never reaches the HTTP body. There is no replay header: grep for a replay header in `src` finds nothing.
+- **`idempotency.ts:34-40`:** same key with a different body returns 409 `IDEMPOTENCY_KEY_REUSE`.
+
+**Other createInvitation 409s:**
+- `RELATIONSHIP_EXISTS` (`guardianService.ts:435`)
+- `INVITATION_OPEN` (`guardianService.ts:445`)
+
+**Legacy rows:** `db/cleanup/stripInvitationAcceptTokens.ts` is a one-off UPDATE that removes `acceptToken` from existing `POST /v1/invitations` idempotency rows. Running it twice is safe, and it deletes nothing. The script is `src/scripts/strip-invitation-accept-token.ts`.
+
+**Line shift.** `guardianService.ts` is +10 lines from line 338 onward, because of the inserted helper. Lines :84-87 and `util/dbTime.ts` / `idempotency.ts` are unchanged.
+
+### Contract changes
+**`Invitation.acceptToken` description, rewritten:**
+- Returned only in the first 201.
+- A same-key, same-body replay returns 201 with the same invitation and no token.
+- The token can't be recovered from the API; if it is lost, issue a new invitation.
+- The server keeps only `accept_token_hash`.
+- Kept from before: never log it, and clients must not persist or display it beyond the invite flow.
+- Removed: the "including an `Idempotency-Key` replay" wording and the plaintext-in-idempotency-record note.
+
+**Invitation schema description:** "first 201 only carries `acceptToken`".
+
+**createInvitation responses:**
+- **201:** describes the first response and the replay as built (no token, no replay flag), cites file:line, and notes that the same key with a different body is 409.
+- **409:** the old `$ref: Conflict` is replaced inline with `IDEMPOTENCY_KEY_REUSE`, `RELATIONSHIP_EXISTS` and `INVITATION_OPEN` (ErrorBody), plus a `keyReuse` example.
+
+**Line references:** the P2-097k accept/approve/deny 409 descriptions are re-cited to `aa0a49e` line numbers:
+
+| Route | Code or step | Lines at `aa0a49e` |
+|---|---|---|
+| accept | `acceptInvitation` (function) | :496 |
+| accept | `INVITATION_NOT_FOUND` | :523 |
+| accept | the three 403s | :526-532 |
+| accept | `INVITATION_TOKEN_CONSUMED` | :534-536 |
+| accept | `INVITATION_EXPIRED` | :538-540 |
+| accept | `INVITATION_NOT_OPEN` | :541-545 |
+| approve/deny | `decideInvitation` (function) | :578 |
+| approve/deny | `INVITATION_NOT_FOUND` | :607 |
+| approve/deny | `CROSS_TENANT_DENIED` | :610 |
+| approve/deny | `SELF_APPROVE_FORBIDDEN` | :613-619 |
+| approve/deny | `INVITATION_EXPIRED` | :622-624 |
+| approve/deny | `INVITATION_NOT_OPEN` | :625-629 |
+| approve/deny | `VERSION_CONFLICT` | :630-636 |
+| both | lazy sweep `expireOpenInvitations` | :348-359 |
+
+**Fixture:** new `invitation.created-replay.response.json`, which is the first 201 minus `acceptToken`. No existing fixture or test asserted the old replay behaviour; the P2-097j keyword test still passes as written.
+
+**Validator block `P2-097l` (3 tests):** new wording and stale-wording guard; 201 replay text and 409 `IDEMPOTENCY_KEY_REUSE` example; replay fixture equals the first 201 minus the token.
+
+**`npm test`: passed=209 failed=0** (206 on main `6e95e91`).
+
+### Delegation `claimToken` (read-only, P2-097l item 6)
+The same pattern exists, on main `6e95e91` and at `aa0a49e` alike.
+
+**Create path:**
+- `delegationService.ts:253`: `createDelegation`.
+- :325: mints `claimToken`.
+- :331: stores only `sha256(claimToken)`.
+- :337: returns `toDto(row, { claimToken, claimExpiresAt })`, which adds the token at :101-102.
+
+**Route, POST `/v1/delegations`** (`register.ts`, line numbers at `aa0a49e`, main is 1 lower):
+- **:1274:** the route.
+- **:1281-1288:** `beginIdempotent`, which replays the stored body.
+- **:1291-1298:** `completeIdempotent` stores the full `body`, so the plaintext `claimToken` ends up in `idempotency_record.response_body`.
+- **Consequence:** a same-key, same-body replay returns the same `claimToken` again.
+
+This is from reading the code; I did not run a live probe.
+
+**Contract wording unchanged**, per the brief: `GuardianDelegation.claimToken` still reads "returned only on create (hash stored)".
+
+**Status:** in progress (Backend P2-105b). claimToken wording pairs with it once the gate result is known. As reported by Coordinator, P2-105b is assigned to Backend, gated on no client relying on replay to recover the token. It is not recorded as OPEN.
