@@ -82,12 +82,18 @@ evidence/test-runs/2026-10-25-p2-092-refresh-prep/scripts/counts.sh rideguard_cl
 diff /tmp/c.txt evidence/test-runs/2026-10-25-p2-092-refresh-prep/counts-live-after-rideguard_cloud.txt
 
 # 1h. App deps + build in the serving worktree (lockfile, no upgrades; never symlink another checkout)
-cd $W && npm ci && npm run build -w @rideguard/domain -w @rideguard/api-client -w @rideguard/device-adapters
-# REQUIRED prebuilds in a fresh worktree (all three, in this order, BEFORE starting any service):
-#   npm run build -w @rideguard/domain           # cloud-api imports it
-#   npm run build -w @rideguard/api-client       # services/edge imports it (TS2307 without it)
-#   npm run build -w @rideguard/device-adapters  # services/edge imports it (TS2307 without it)
-# The one-line build above does all three. Don't skip any, and check each has a dist/ before starting services.
+cd $W && npm ci && npm run build -w @rideguard/domain -w @rideguard/api-client -w @rideguard/device-adapters -w @rideguard/ui
+# REQUIRED prebuilds in a fresh worktree (all four, BEFORE any typecheck, build or service start).
+# Each package's main/types/exports point at dist/, so it must be built. Audited from a fresh worktree in P2-092e
+# (evidence/test-runs/2026-10-25-p2-092e-prebuild-audit/):
+#   npm run build -w @rideguard/domain           # services/cloud-api (TS2307 without it)
+#   npm run build -w @rideguard/api-client       # services/edge, apps/parent-web, apps/delegate-web
+#                                                #   (TS2307 in tsc; "Module not found" in next build)
+#   npm run build -w @rideguard/device-adapters  # services/edge (TS2307 without it)
+#   npm run build -w @rideguard/ui               # apps/rcc, apps/parent-web, apps/delegate-web (TS2307 without it)
+# The four packages don't depend on each other, so any order works; the one-line build above does all four.
+# apps/teacher-web needs none of them: it uses only @rideguard/ui/tokens.css, which maps to src/, not dist/.
+# Don't skip any, and check each has a dist/ (ls -d packages/{domain,api-client,device-adapters,ui}/dist) first.
 # then start services (§5). No migrations, no seed.
 ```
 
@@ -148,8 +154,9 @@ $B/psql -h 127.0.0.1 -U rideguard -d rideguard_cloud -c "select conname, convali
 ```bash
 cd /workspace/rideguard && git worktree add -b task/<id>-demo-refresh /workspace/rideguard-wt-devops-<id> <commit>
 W=/workspace/rideguard-wt-devops-<id>; cd $W
-npm ci && npm run build -w @rideguard/domain -w @rideguard/api-client -w @rideguard/device-adapters
-# The three prebuilds are required (see §1h): domain for cloud-api, api-client and device-adapters for edge (TS2307 otherwise).
+npm ci && npm run build -w @rideguard/domain -w @rideguard/api-client -w @rideguard/device-adapters -w @rideguard/ui
+# The four prebuilds are required (see §1h): domain for cloud-api; api-client for edge, parent-web and delegate-web;
+# device-adapters for edge; ui for rcc, parent-web and delegate-web (TS2307 otherwise). teacher-web needs none.
 # Postgres keeps running from the old worktree's binaries; do not restart it unless needed.
 # Stop the OLD app processes only (record PIDs first): ss -ltnp | grep -E ':(4000|4100|5173|3002|3003)\b'
 kill <old pids>    # cloud-api, edge, rcc, teacher, parent (their sh/npm parents too)
