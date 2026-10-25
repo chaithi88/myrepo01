@@ -47,7 +47,7 @@ Never run bare `npm run migrate`: it targets both DBs.
 - NF-1: delegation reserve requires a QR-validated `visit_party` delegate. After a guardian arrival it returns 409 VISIT_MISMATCH.
 - The seeded grant is past its window. Reading or validating it lazily writes `expired`, so create a fresh delegation for the demo.
 - delegate-web :3004 is not running.
-- A QR validate overwrites Avery's guardian `visit_party` row on visit …11.
+- A QR validate overwrites Avery's guardian `visit_party` row on visit …11. Static code read, no live probe: see `evidence/test-runs/2026-10-25-p2-092-refresh-prep/party-overwrite-observation.md` (code: `services/cloud-api/src/services/authorizationProtocolService.ts` recordDelegateVisitParty ≈L271–305).
 - There is no QR-bypass or delegate-without-QR flag.
 - The Parent default date is still 2026-09-17.
 
