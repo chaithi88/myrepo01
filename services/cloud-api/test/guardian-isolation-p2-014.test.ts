@@ -449,11 +449,10 @@ describe('SEC-013 invitation / linking abuse', () => {
       idem: 'p2-014-accept-expired',
       body: { token },
     });
-    assert.ok([409].includes(accept.statusCode), accept.body);
-    assert.ok(
-      ['INVITATION_EXPIRED', 'INVITATION_NOT_OPEN'].includes(accept.json().code),
-      accept.body,
-    );
+    // P2-091/P2-104: an expired invitation must be refused as expired specifically
+    // (OpenAPI acceptInvitation/approveInvitation 409; code per TASK-P2-014 + TASK-P2-104), not just "not open".
+    assert.equal(accept.statusCode, 409, accept.body);
+    assert.equal(accept.json().code, 'INVITATION_EXPIRED', accept.body);
 
     const approve = await inject('POST', `/v1/invitations/${invitationId}/approve`, {
       actorId: IDS.userOakAdmin,
@@ -461,10 +460,9 @@ describe('SEC-013 invitation / linking abuse', () => {
       idem: 'p2-014-approve-expired',
       body: { expectedVersion: version },
     });
-    assert.ok([409].includes(approve.statusCode), approve.body);
-    assert.ok(
-      ['INVITATION_EXPIRED', 'INVITATION_NOT_OPEN'].includes(approve.json().code),
-      approve.body,
-    );
+    // P2-091/P2-104: an expired invitation must be refused as expired specifically
+    // (OpenAPI acceptInvitation/approveInvitation 409; code per TASK-P2-014 + TASK-P2-104), not just "not open".
+    assert.equal(approve.statusCode, 409, approve.body);
+    assert.equal(approve.json().code, 'INVITATION_EXPIRED', approve.body);
   });
 });
