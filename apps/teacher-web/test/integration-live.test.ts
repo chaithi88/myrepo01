@@ -42,6 +42,7 @@ import { pickEnhancedVisitId, qrPrefillForSchool, visitsForSchool } from '../src
 import type { VisitDto } from '../src/lib/types';
 import { mintDemoToken } from '../src/lib/mintDemoToken';
 import type { ActorAuth } from '../src/lib/api';
+import { readyCardFlow, runStandardReadyCardHandoff, type HandoffDeps } from '../src/lib/readyCardHandoff';
 import { resolveLiveApiBase } from './liveTestGuard';
 import { assertApiReachable } from '../src/lib/apiTargetGuard';
 
@@ -214,6 +215,59 @@ describe('teacher-web live Standard path (requires cloud-api)', () => {
       newIdempotencyKey('it-phys'),
     );
     assert.equal(dismissal.state, 'handed_over');
+  });
+
+  it('P2-093b: Standard ready-card one confirm still runs authorize + physical in one action (unchanged)', async () => {
+    const stamp = Date.now();
+    const session = await apiReq('POST', '/v1/sessions', SYNTHETIC_IDS.userOakRcc, `it93b-sess-${stamp}`, {
+      schoolId,
+      schoolDate: '2026-09-18',
+      mode: 'STANDARD',
+      policyRevision: 1,
+    });
+    await apiReq('POST', `/v1/sessions/${session.sessionId}/start`, SYNTHETIC_IDS.userOakRcc, `it93b-start-${stamp}`, {
+      expectedVersion: session.version,
+    });
+    const visit = await apiReq('POST', '/v1/visits', SYNTHETIC_IDS.userOakRcc, `it93b-visit-${stamp}`, {
+      sessionId: session.sessionId,
+      laneId: 'lane-it93b',
+      vehicleId: SYNTHETIC_IDS.vehicleOak,
+      studentIds: [SYNTHETIC_IDS.studentBob],
+      queueImmediately: true,
+    });
+    const batch = await apiReq('POST', '/v1/batches', SYNTHETIC_IDS.userOakRcc, `it93b-batch-${stamp}`, {
+      sessionId: session.sessionId,
+      laneId: 'lane-it93b',
+      visitIds: [visit.visitId],
+    });
+    const locked = await apiReq('POST', `/v1/batches/${batch.batchId}/lock`, SYNTHETIC_IDS.userOakRcc, `it93b-lock-${stamp}`, {
+      expectedVersion: batch.version,
+      physicalOrderConfirmed: true,
+    });
+    const staged = await apiReq('POST', `/v1/batches/${batch.batchId}/stage`, SYNTHETIC_IDS.userOakRcc, `it93b-stage-${stamp}`, {
+      expectedVersion: locked.version,
+      studentIds: [SYNTHETIC_IDS.studentBob],
+    });
+    let d = staged.dismissals[0];
+    d = await acknowledgeStaging(teacher, d.dismissalId, d.version, newIdempotencyKey('it93b-ack'));
+    d = await markReady(teacher, d.dismissalId, d.version, newIdempotencyKey('it93b-ready'));
+    assert.equal(d.state, 'ready_for_pickup');
+    assert.equal(readyCardFlow('STANDARD'), 'standard-single-confirm');
+    const calls: string[] = [];
+    const deps: HandoffDeps = {
+      authorize: (id, body, key) => (calls.push('authorize'), authorizeHandoff(pickup, id, body, key)),
+      confirmPhysical: (id, body, key) => (calls.push('confirmPhysical'), confirmPhysicalHandoff(pickup, id, body, key)),
+      newKey: newIdempotencyKey,
+      savePending: () => undefined,
+      markResolved: () => undefined,
+      isNetworkError: (e) => e instanceof ApiClientError && e.status === 0,
+    };
+    const out = await runStandardReadyCardHandoff(deps, d, visit.visitId);
+    assert.deepEqual(calls, ['authorize', 'confirmPhysical']);
+    assert.equal(out.state, 'handed_over');
+    const listed = await listDismissals(pickup, session.sessionId);
+    assert.equal(listed.dismissals.find((x) => x.dismissalId === d.dismissalId)?.state, 'handed_over');
+    console.log(`P2093B_STANDARD_LIVE ${JSON.stringify({ session: session.sessionId, calls, finalState: out.state })}`);
   });
 
   it('hold then retain against real cloud-api (never collected)', async () => {
