@@ -73,7 +73,11 @@ export function formatSchoolTime(iso: string | null | undefined, timeZone?: stri
 }
 
 /**
- * Window "3:00 PM – 3:30 PM CDT" in the school timezone (day shown separately).
+ * Window in the school timezone (day shown separately):
+ * - same school day, same zone abbreviation → "3:00 PM – 3:30 PM CDT"
+ * - same school day across a DST change → "1:00 AM CDT – 3:00 AM CST"
+ * - ends on a later school day (P2-095b) → "2:24 PM CDT – Sun, Nov 1, 2026, 2:24 PM CST"
+ *   (never collapse a multi-day window into "2:24 PM – 2:24 PM", which reads as zero-length).
  * Either instant missing/null/invalid → "—"; timezone unavailable → TIME_ZONE_UNAVAILABLE.
  */
 export function formatSchoolWindow(
@@ -85,12 +89,23 @@ export function formatSchoolWindow(
   const e = parseInstant(endIso);
   if (!s || !e) return '—';
   if (!timeZone || !isValidTimeZone(timeZone)) return TIME_ZONE_UNAVAILABLE;
+  const ymd = (d: Date) =>
+    new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+  const abbr = (d: Date) =>
+    new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'short' })
+      .formatToParts(d)
+      .find((p) => p.type === 'timeZoneName')?.value ?? '';
+  const endFull = formatSchoolTime(endIso, timeZone);
+  if (ymd(s) !== ymd(e)) {
+    return `${formatSchoolTime(startIso, timeZone)} – ${formatSchoolDay(ymd(e))}, ${endFull}`;
+  }
+  if (abbr(s) !== abbr(e)) return `${formatSchoolTime(startIso, timeZone)} – ${endFull}`;
   const start = new Intl.DateTimeFormat('en-US', {
     timeZone,
     hour: 'numeric',
     minute: '2-digit',
   }).format(s);
-  return `${start} – ${formatSchoolTime(endIso, timeZone)}`;
+  return `${start} – ${endFull}`;
 }
 
 /** Calendar school date "2026-10-15" → "Thu, Oct 15, 2026" (no tz shift). Null/empty/malformed → "—". */
