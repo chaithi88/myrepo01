@@ -333,7 +333,8 @@ export async function createDelegation(
 
   const row = await db.get<DelegationRow>(`SELECT * FROM delegation WHERE id = ?`, [id]);
   if (!row) throw new ApiError(500, 'INTERNAL', 'Delegation insert failed');
-  return toDto(row, { claimToken, claimExpiresAt: body.windowEnd });
+  // P2-103 (PF-1): same normalization as windowEnd (the request value echoed in its own form before).
+  return toDto(row, { claimToken, claimExpiresAt: isoTs(body.windowEnd) });
 }
 
 export async function revokeDelegation(
