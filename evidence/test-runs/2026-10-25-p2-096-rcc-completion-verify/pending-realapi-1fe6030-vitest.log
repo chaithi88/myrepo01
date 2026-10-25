@@ -1,0 +1,47 @@
+
+ RUN  v4.1.11 /tmp/rcc-pending-dwVF9D/apps/rcc
+
+stdout | realapi/p2096pending.realapi.test.ts
+[p2096pending] probe port=46193 P2-094b(me.timezone)=absent FORCED P2-094(disposition details)=absent FORCED (probe close: 409 DISPOSITION_INCOMPLETE)
+
+ × realapi/p2096pending.realapi.test.ts > P2-096 (A) GET /v1/me memberships[].timezone (1dd6c52) — Backend P2-094b > userOakRcc: membership for X-School-Id has a valid IANA timezone equal to the seeded school.timezone; RCC school date uses it and enables open session 34ms
+   → memberships[].timezone must be a string (P2-094b): expected 'undefined' to be 'string' // Object.is equality
+ × realapi/p2096pending.realapi.test.ts > P2-096 (B) PRD-009.2 close 409 DISPOSITION_INCOMPLETE details (3e45faa) — Backend P2-094 > school_admin close with ≥2 non-terminal dismissals: closed details, complete sorted school-scoped list, RCC panel names everyone 94ms
+   → details (Backend P2-094): expected undefined to be defined
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  realapi/p2096pending.realapi.test.ts > P2-096 (A) GET /v1/me memberships[].timezone (1dd6c52) — Backend P2-094b > userOakRcc: membership for X-School-Id has a valid IANA timezone equal to the seeded school.timezone; RCC school date uses it and enables open session
+AssertionError: memberships[].timezone must be a string (P2-094b): expected 'undefined' to be 'string' // Object.is equality
+
+Expected: "string"
+Received: "undefined"
+
+ ❯ realapi/p2096pending.realapi.test.ts:146:76
+    144|     expect(membership!.roles.slice().sort()).toEqual(['pickup_staff', …
+    145|     const tz = membership!.timezone;
+    146|     expect(typeof tz, 'memberships[].timezone must be a string (P2-094…
+       |                                                                            ^
+    147|     expect((tz as string).length).toBeGreaterThan(0);
+    148|     expect(() => new Intl.DateTimeFormat('en-US', { timeZone: tz as st…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  realapi/p2096pending.realapi.test.ts > P2-096 (B) PRD-009.2 close 409 DISPOSITION_INCOMPLETE details (3e45faa) — Backend P2-094 > school_admin close with ≥2 non-terminal dismissals: closed details, complete sorted school-scoped list, RCC panel names everyone
+AssertionError: details (Backend P2-094): expected undefined to be defined
+ ❯ realapi/p2096pending.realapi.test.ts:196:54
+    194|     expect(err, 'close must be refused').not.toBeNull();
+    195|     expect([err!.status, err!.code]).toEqual([409, 'DISPOSITION_INCOMP…
+    196|     expect(err!.details, 'details (Backend P2-094)').toBeDefined();
+       |                                                      ^
+    197|     const details = err!.details as Record<string, unknown>;
+    198|     expect(Object.keys(details).sort()).toEqual(['remainingCount', 're…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed (2)
+   Start at  14:56:01
+   Duration  4.71s (transform 1.89s, setup 0ms, import 3.85s, tests 142ms, environment 0ms)
+

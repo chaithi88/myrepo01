@@ -34,3 +34,15 @@ export function forcedStateFromSearch(search: string): LiveScreenState | null {
   if (raw && (allowed as string[]).includes(raw)) return raw as LiveScreenState;
   return null;
 }
+
+/**
+ * P2-096: Live soft-disables every high-impact action on stale data, a lost connection, or a
+ * denied screen. Shared by useLiveWorkspace so the rule is tested directly.
+ */
+export function liveHighImpactDisabled(opts: {
+  stale: boolean;
+  offline: boolean;
+  screenState: LiveScreenState;
+}): boolean {
+  return opts.stale || opts.offline || opts.screenState === 'denied';
+}

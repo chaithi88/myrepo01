@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
+import { SchoolDateNotice } from './components/SchoolDateNotice.js';
+import { canOpenSession } from './lib/schoolDate.js';
 import { AdminWorkspace } from './components/AdminWorkspace.js';
 import { ExceptionsWorkspace } from './components/ExceptionsWorkspace.js';
 import { WorkspaceNav } from './components/WorkspaceNav.js';
@@ -52,8 +54,10 @@ function LiveWorkspace() {
           primary
           phase={live.action.label === 'open session' ? live.action.phase : 'idle'}
           onClick={() => void live.openAndStartSession()}
-          disabled={live.offline || live.screenState === 'loading'}
+          disabled={!canOpenSession({ offline: live.offline, screenState: live.screenState, schoolDate: live.schoolDate })}
+          title={live.schoolDate.ok ? `School date ${live.schoolDate.schoolDate} (${live.schoolDate.timeZone})` : live.schoolDate.message}
         />
+        <SchoolDateNotice result={live.schoolDate} />
         <ActionChip
           label="Queue Oak Family A visit"
           phase={live.action.label === 'queue visit' ? live.action.phase : 'idle'}
