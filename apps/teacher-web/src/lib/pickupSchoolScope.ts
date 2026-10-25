@@ -3,19 +3,20 @@
  * Enhanced demo / QR prefill to the actor's school (ActorSession.schoolId,
  * from GET /v1/me membership; sent as X-School-Id).
  *
- * The Oak Enhanced demo IDs (visit, session, Jordan, QR token) are Oak seed
+ * The Oak Enhanced demo IDs (visit, session, Jordan) are Oak seed
  * fixtures. They are offered only to an Oak actor. Any other school gets no
- * prefill and no Oak fallback visit — an empty state instead.
+ * Oak fallback visit — an empty state instead. P2-093c: no QR token prefill for
+ * anyone; the Jordan shared-outcome banner is dev-flag only (lib/demoHelpers.ts).
  */
 import { SYNTHETIC_IDS } from './actors';
 import type { VisitDto } from './types';
+import { CROSS_SCHOOL_DENIED_NOT_MEMBER_COPY } from './enhanced-verification';
 
 export interface EnhancedDemoDefaults {
   sessionId: string;
   visitId: string;
   studentId: string;
   dismissalId: string;
-  qrOpaqueToken: string;
 }
 
 /** Oak seed Enhanced demo fixture — only valid for the Oak school. */
@@ -24,7 +25,6 @@ const OAK_ENHANCED_DEMO: EnhancedDemoDefaults = {
   visitId: SYNTHETIC_IDS.visitOakEnhanced,
   studentId: SYNTHETIC_IDS.studentJordan,
   dismissalId: SYNTHETIC_IDS.dismissalJordanEnhanced,
-  qrOpaqueToken: SYNTHETIC_IDS.qrOpaqueTokenJordan,
 };
 
 /** Demo defaults for this school, or null (no cross-school prefill). */
@@ -68,10 +68,10 @@ export function studentIdsForVisit(
   return v ? [...v.studentIds] : [];
 }
 
-/** QR field prefill: Oak demo token for Oak actors only, otherwise blank. */
-export function qrPrefillForSchool(schoolId: string | null | undefined): string {
-  return enhancedDemoDefaultsForSchool(schoolId)?.qrOpaqueToken ?? '';
-}
+/*
+ * P2-093c: qrPrefillForSchool was removed. The product QR field is never prefilled from a seed
+ * token (see lib/qrTokenField.ts); a dev-only explicit button lives in lib/demoHelpers.ts.
+ */
 
-export const CROSS_SCHOOL_DENIED_COPY =
-  'Cross-school denied — this visit or pass belongs to another school. Nothing was recorded.';
+/** P2-093c: N1 wording — CROSS_SCHOOL_DENIED is the X-School-Id membership check, not "another school's record" (that is a 404). */
+export const CROSS_SCHOOL_DENIED_COPY = CROSS_SCHOOL_DENIED_NOT_MEMBER_COPY;

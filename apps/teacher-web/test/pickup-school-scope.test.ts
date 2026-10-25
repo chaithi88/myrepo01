@@ -5,11 +5,13 @@ import { formatEnhancedDenial } from '../src/lib/enhanced-verification';
 import {
   enhancedDemoDefaultsForSchool,
   pickEnhancedVisitId,
-  qrPrefillForSchool,
   studentIdsForVisit,
   visitsForSchool,
 } from '../src/lib/pickupSchoolScope';
 import type { VisitDto } from '../src/lib/types';
+import * as scope from '../src/lib/pickupSchoolScope';
+import { devDemoQrToken } from '../src/lib/demoHelpers';
+import { SEED_QR_OPAQUE_TOKEN_JORDAN } from './fixtures/seedQr';
 
 const OAK = SYNTHETIC_IDS.schoolOak;
 const PINE = SYNTHETIC_IDS.schoolPine;
@@ -21,10 +23,11 @@ const oakOther = v('oak-other', OAK, ['s-oak']);
 const pineVisit = v('pine-1', PINE, ['s-pine']);
 
 describe('P2-085t pickup school scope — Pine actor', () => {
-  it('no Oak demo defaults / QR prefill', () => {
+  it('no Oak demo defaults / QR prefill (P2-093c: no prefill API at all)', () => {
     assert.equal(enhancedDemoDefaultsForSchool(PINE), null);
-    assert.equal(qrPrefillForSchool(PINE), '');
-    assert.notEqual(qrPrefillForSchool(PINE), SYNTHETIC_IDS.qrOpaqueTokenJordan);
+    assert.equal('qrPrefillForSchool' in scope, false);
+    assert.equal(devDemoQrToken(PINE), '');
+    assert.notEqual(devDemoQrToken(PINE), SEED_QR_OPAQUE_TOKEN_JORDAN);
   });
   it('empty state when only Oak visits are present (no Oak fallback)', () => {
     assert.equal(pickEnhancedVisitId([oakJordan, oakOther], PINE), '');
@@ -38,11 +41,13 @@ describe('P2-085t pickup school scope — Pine actor', () => {
   });
   it('no school → nothing', () => {
     assert.equal(pickEnhancedVisitId([oakJordan], null), '');
-    assert.equal(qrPrefillForSchool(undefined), '');
+    assert.equal(devDemoQrToken(undefined), '');
   });
   it('CROSS_SCHOOL_DENIED copy is honest (no success wording)', () => {
     const s = formatEnhancedDenial('CROSS_SCHOOL_DENIED', 'x');
-    assert.match(s, /Cross-school denied/);
+    // P2-093c: N1 wording (was "Cross-school denied — this visit or pass belongs to another school").
+    assert.match(s, /not a member of the selected school \(X-School-Id\)/);
+    assert.doesNotMatch(s, /another school/);
     assert.match(s, /Nothing was recorded/);
     assert.doesNotMatch(s, /success|verified|released/i);
     const w = formatEnhancedDenial('WRONG_SCOPE', 'Visit not found in school scope');
@@ -51,8 +56,9 @@ describe('P2-085t pickup school scope — Pine actor', () => {
 });
 
 describe('P2-085t pickup school scope — Oak actor unchanged', () => {
-  it('Oak keeps Jordan demo visit + QR prefill', () => {
-    assert.equal(qrPrefillForSchool(OAK), SYNTHETIC_IDS.qrOpaqueTokenJordan);
+  it('Oak keeps Jordan demo visit preference; P2-093c: NO QR prefill (product path)', () => {
+    assert.equal(devDemoQrToken(OAK), ''); // test env: no NODE_ENV=development + flag
+    assert.equal(JSON.stringify(enhancedDemoDefaultsForSchool(OAK)).includes(SEED_QR_OPAQUE_TOKEN_JORDAN), false);
     assert.equal(pickEnhancedVisitId([oakOther, oakJordan], OAK), SYNTHETIC_IDS.visitOakEnhanced);
     assert.deepEqual(studentIdsForVisit([oakJordan], SYNTHETIC_IDS.visitOakEnhanced, OAK), [SYNTHETIC_IDS.studentJordan]);
     assert.equal(enhancedDemoDefaultsForSchool(OAK)?.sessionId, SYNTHETIC_IDS.sessionOakEnhanced);

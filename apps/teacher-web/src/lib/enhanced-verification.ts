@@ -5,6 +5,11 @@
  * Vehicle match ≠ driver identity.
  */
 
+import { GUARDIAN_PICKUP_NOT_MEMBER, NOTHING_RECORDED } from './guardianPickup';
+
+/** P2-093c: CROSS_SCHOOL_DENIED = not a member of the selected school (X-School-Id). */
+export const CROSS_SCHOOL_DENIED_NOT_MEMBER_COPY = `${GUARDIAN_PICKUP_NOT_MEMBER} ${NOTHING_RECORDED}`;
+
 export type EnhancedChipId =
   | 'qr_validated'
   | 'driver_verified'
@@ -127,7 +132,8 @@ export function formatEnhancedDenial(code: string, message?: string): string {
     case 'WRONG_SCOPE':
       return `Out of school scope — not verified, nothing recorded — ${base}`;
     case 'CROSS_SCHOOL_DENIED':
-      return 'Cross-school denied — this visit or pass belongs to another school. Nothing was recorded.';
+      // P2-093c: X-School-Id membership check (same N1 copy as guardianPickup); another school's records are a 404.
+      return CROSS_SCHOOL_DENIED_NOT_MEMBER_COPY;
     case 'ROLE_DENIED':
       return `Role denied — ${base}`;
     case 'MODE_NOT_ENHANCED':

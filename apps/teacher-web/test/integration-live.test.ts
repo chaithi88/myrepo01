@@ -38,7 +38,9 @@ import {
 } from '../src/lib/guardianArrival';
 import { newIdempotencyKey } from '../src/lib/idempotency';
 import { formatEnhancedDenial } from '../src/lib/enhanced-verification';
-import { pickEnhancedVisitId, qrPrefillForSchool, visitsForSchool } from '../src/lib/pickupSchoolScope';
+import { pickEnhancedVisitId, visitsForSchool } from '../src/lib/pickupSchoolScope';
+import { devDemoQrToken } from '../src/lib/demoHelpers';
+import { SEED_QR_OPAQUE_TOKEN_JORDAN } from './fixtures/seedQr';
 import type { VisitDto } from '../src/lib/types';
 import { mintDemoToken } from '../src/lib/mintDemoToken';
 import type { ActorAuth } from '../src/lib/api';
@@ -379,7 +381,8 @@ describe('teacher-web live Enhanced path (requires cloud-api + P2-004 seed)', ()
   const enhancedSessionId = SYNTHETIC_IDS.sessionOakEnhanced;
   const enhancedVisitId = SYNTHETIC_IDS.visitOakEnhanced;
   const delegationId = SYNTHETIC_IDS.delegationJordanActive;
-  const opaqueToken = SYNTHETIC_IDS.qrOpaqueTokenJordan;
+  // P2-093c: token typed explicitly by the test (no product prefill).
+  const opaqueToken = SEED_QR_OPAQUE_TOKEN_JORDAN;
 
   it('denial MODE_NOT_ENHANCED on Standard session; validate×2 active; reserve→commit; physical if ready', async () => {
     if (!apiUp) {
@@ -714,7 +717,7 @@ describe('teacher-web live pickup school scope (P2-085t, Pine actor vs Oak data)
     for (const s of sessions) seen.push(...(await listVisits(pine, s.sessionId)).visits);
     assert.ok(!seen.some((v) => v.visitId === SYNTHETIC_IDS.visitOakEnhanced));
     assert.notEqual(pickEnhancedVisitId(seen, PINE), SYNTHETIC_IDS.visitOakEnhanced);
-    assert.equal(qrPrefillForSchool(PINE), '');
+    assert.equal(devDemoQrToken(PINE), '');
     console.log(`P2-085t Pine sessions=${sessions.length} visits=${seen.length} picked='${pickEnhancedVisitId(seen, PINE)}'`);
   });
 
@@ -735,7 +738,7 @@ describe('teacher-web live pickup school scope (P2-085t, Pine actor vs Oak data)
     const r = await codeOf(
       validateQrPresentation(
         await pineAuth(),
-        { opaqueToken: SYNTHETIC_IDS.qrOpaqueTokenJordan, visitId: SYNTHETIC_IDS.visitOakEnhanced },
+        { opaqueToken: SEED_QR_OPAQUE_TOKEN_JORDAN, visitId: SYNTHETIC_IDS.visitOakEnhanced },
         newIdempotencyKey(),
       ),
     );
@@ -757,6 +760,6 @@ describe('teacher-web live pickup school scope (P2-085t, Pine actor vs Oak data)
     assert.equal(r.ok, false);
     assert.equal(r.status, 403);
     assert.equal(r.code, 'CROSS_SCHOOL_DENIED');
-    assert.match(formatEnhancedDenial(r.code!, ''), /Cross-school denied.*Nothing was recorded/);
+    assert.match(formatEnhancedDenial(r.code!, ''), /not a member of the selected school \(X-School-Id\).*Nothing was recorded/);
   });
 });
