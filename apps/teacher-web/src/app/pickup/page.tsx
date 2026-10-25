@@ -8,6 +8,7 @@ import { DismissalCard } from '@/components/DismissalCard';
 import { HandoffConfirmDialog } from '@/components/HandoffConfirmDialog';
 import { RetainDialog } from '@/components/RetainDialog';
 import { EnhancedVerifierPanel } from '@/components/EnhancedVerifierPanel';
+import { GuardianPickupPanel } from '@/components/GuardianPickupPanel';
 import { useStaff } from '@/components/StaffProvider';
 import {
   authFromSession,
@@ -98,6 +99,8 @@ export default function PickupPage() {
   const actorSchoolId = actor?.schoolId ?? null;
   const demo = enhancedDemoDefaultsForSchool(actorSchoolId);
   const [enhancedVisitId, setEnhancedVisitId] = useState<string>('');
+  /** P2-093: bumped when guardian arrival is recorded so the guardian pickup panel re-reads partyRecorded. */
+  const [guardianArrivalNonce, setGuardianArrivalNonce] = useState(0);
   const [enhancedPhysicalDone, setEnhancedPhysicalDone] = useState(false);
   const [enhancedConsumedStudentId, setEnhancedConsumedStudentId] = useState<string | null>(null);
   const [enhancedReleaseCommitId, setEnhancedReleaseCommitId] = useState<string | null>(null);
@@ -364,6 +367,25 @@ export default function PickupPage() {
               );
             }
           }}
+          onGuardianArrivalRecorded={() => setGuardianArrivalNonce((n) => n + 1)}
+        />
+      ) : null}
+
+      {mode === 'ENHANCED_SECURITY' && actor && enhancedVisitId ? (
+        <GuardianPickupPanel
+          key={`guardian:${actorSchoolId ?? 'none'}:${enhancedVisitId}`}
+          actor={actor}
+          sessionId={activeSession?.sessionId ?? ''}
+          visitId={enhancedVisitId}
+          studentIds={studentIdsForVisit(visits, enhancedVisitId, actorSchoolId)}
+          mode={mode}
+          online={online}
+          dataStale={dataStale}
+          dismissals={dismissals}
+          arrivalNonce={guardianArrivalNonce}
+          onDismissalUpdated={(updated) =>
+            setDismissals((list) => applyActionDismissal(list, updated))
+          }
         />
       ) : null}
 

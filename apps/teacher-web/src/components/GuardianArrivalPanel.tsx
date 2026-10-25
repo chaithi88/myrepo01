@@ -28,6 +28,7 @@ import {
   guardianShowsSeeOffice,
   type GuardianListLoadState,
 } from '@/lib/guardianArrival';
+import { newIdempotencyKey } from '@/lib/idempotency';
 import { studentDisplay } from '@/lib/synthetic-roster';
 import type {
   ActorSession,
@@ -42,6 +43,7 @@ export function GuardianArrivalPanel({
   studentIds,
   mode,
   online,
+  onArrivalRecorded,
 }: {
   actor: ActorSession;
   visitId: string;
@@ -49,6 +51,8 @@ export function GuardianArrivalPanel({
   studentIds: readonly string[];
   mode: OperatingMode | null | undefined;
   online: boolean;
+  /** P2-093: notify the page so the guardian pickup panel re-reads partyRecorded. No chaining. */
+  onArrivalRecorded?: (studentId: string) => void;
 }) {
   const canAct = canConfirmGuardianArrival(actor.roles);
   const visible = guardianArrivalActionVisible({ roles: actor.roles, mode });
@@ -126,10 +130,13 @@ export function GuardianArrivalPanel({
     setError(null);
     try {
       const auth = authFromSession(actor);
-      const res = await confirmGuardianArrival(auth, visitId, {
-        studentId,
-        guardianUserId: g.guardianUserId,
-      });
+      // P2-093: Idempotency-Key on every mutation (arrival included).
+      const res = await confirmGuardianArrival(
+        auth,
+        visitId,
+        { studentId, guardianUserId: g.guardianUserId },
+        newIdempotencyKey('guardian-arrival'),
+      );
       if (!arrivalGrantsNoAuthority(res)) {
         setError('Server response claimed authority — treating as invalid (arrival grants none).');
         return;
@@ -139,6 +146,7 @@ export function GuardianArrivalPanel({
       setLocallyConfirmedId(g.guardianUserId);
       // Refresh list so partyRecorded / arrivalConfirmed come from the server.
       await loadGuardians();
+      onArrivalRecorded?.(studentId);
     } catch (e) {
       if (e instanceof ApiClientError) {
         setError(formatGuardianArrivalError(e.code, e.message));

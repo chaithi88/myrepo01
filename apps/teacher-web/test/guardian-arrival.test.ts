@@ -236,11 +236,11 @@ describe('guardian arrival — post-confirm copy; holds/handoff unchanged', () =
     assert.equal(held.state, 'held');
   });
 
-  it('PICKUP_RESTRICTED maps to See office with no detail', () => {
-    assert.equal(
-      formatGuardianArrivalError('PICKUP_RESTRICTED', 'restrictionDetail: secret'),
-      GUARDIAN_ARRIVAL_SEE_OFFICE,
-    );
+  it('PICKUP_RESTRICTED maps to See office with no detail (P2-093: says nothing was recorded)', () => {
+    const msg = formatGuardianArrivalError('PICKUP_RESTRICTED', 'restrictionDetail: secret');
+    assert.ok(msg.startsWith(GUARDIAN_ARRIVAL_SEE_OFFICE), msg);
+    assert.match(msg, /Nothing was recorded\./);
+    assert.doesNotMatch(msg, /secret|restrictionDetail/);
   });
 });
 
