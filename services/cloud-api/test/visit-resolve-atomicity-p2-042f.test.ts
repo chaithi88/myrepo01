@@ -184,7 +184,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
         // Defense in depth for a batch that already holds it (Security inserted one directly).
         const bid = await insertBatch(sid, 'locked', 2, [dv]);
         const signals0 = await count(`SELECT COUNT(*) AS c FROM signal_command`);
-        const stage = await inject('POST', `/v1/batches/${bid}/stage`, RCC, { expectedVersion: 2, studentIds: [] });
+        const stage = await inject('POST', `/v1/batches/${bid}/stage`, RCC, { expectedVersion: 2, studentIds: [IDS.studentAlice] });
         assert.equal(stage.statusCode, 409, stage.body);
         assert.equal(stage.json().code, 'VISIT_DISASSOCIATED');
         await db.run(`UPDATE batch SET state = 'staging', version = 3 WHERE id = ?`, [bid]);
@@ -254,7 +254,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
         assert.equal(create.statusCode, 409, create.body);
         assert.equal(create.json().code, 'VISIT_DISASSOCIATED');
         const bid = await insertBatch(sid, 'locked', 2, [dv]);
-        const stage = await inject('POST', `/v1/batches/${bid}/stage`, RCC, { expectedVersion: 2, studentIds: [] });
+        const stage = await inject('POST', `/v1/batches/${bid}/stage`, RCC, { expectedVersion: 2, studentIds: [IDS.studentAlice] });
         assert.equal(stage.json().code, 'VISIT_DISASSOCIATED');
         await db.run(`UPDATE batch SET state = 'staging', version = 3 WHERE id = ?`, [bid]);
         const signals0 = await count(`SELECT COUNT(*) AS c FROM signal_command`);
