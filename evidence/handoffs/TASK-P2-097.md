@@ -21,7 +21,7 @@ Branch: `task/P2-097-architect-completion` from main `1a6d0f5` (expected 1a6d0f5
 | Field | `DelegatePassSnapshot.timezone`. I used the existing name rather than `schoolTimeZone` because the same field is already called `timezone` on four responses and the shared `dateDisplay` helper expects that name. |
 | Routes | All four claim routes (resolve, approve-access, mint, renew). No other delegate-facing response returns times. |
 | Required / nullable | Optional in the schema, so older servers stay conformant. Nullable. Backend SHOULD always send it for snapshots built from a grant. It is `null` only when the school cannot be determined (for example, outcome `invalid` or an unknown school). Empty string is rejected (`minLength: 1`). |
-| Fallback | If the field is absent, `null` or not a valid IANA zone, use the device timezone and always show a zone abbreviation. This is the existing P2-069 rule, not new policy. |
+| Fallback | **Amended (see below).** If the field is absent, `null` or not a valid IANA zone, the client shows an explicit "time zone unavailable" state and does **not** substitute device time. |
 | Authority | Display only. Instants stay UTC. The server stays the sole authority on presentation validity and expiry (validated server-side against `expiresAt`). The device clock and this field never extend or shorten a pass. |
 
 ### Files
@@ -41,6 +41,14 @@ Branch: `task/P2-097-architect-completion` from main `1a6d0f5` (expected 1a6d0f5
 3. **Should the field become required later?** I recommend making it required once P2-094 ships. That would be a follow-up contract change.
 
 Remotes: none configured; nothing pushed.
+
+### Part 1 amendment (Coordinator decisions relayed Oct 25 2026 ~2:22 PM CT)
+- **Null dates on the invalid-token snapshot only.** `schoolDate`, `windowStart` and `windowEnd` are now `nullable` but still required. The schema-level `allOf` `if outcome ≠ invalid then type: string` rule makes null legal **only** for outcome `invalid`, the same if/then style already used by GuardianArrival and the dismissal schemas. Backend sends `null` there, never `""` and never placeholder values. Valid snapshots keep non-null, well-formed values. Empty strings already fail `format: date` / `date-time`. This resolves Part 1 flag 1.
+- **New fixtures:** `delegate-pass-snapshot.invalid-token.null-dates.response.json` (passes); `…invalid-token.empty-string-dates.invalid.json`, `…eligible.null-dates.invalid.json` and `…eligible.empty-string-dates.invalid.json` (all fail). A new test checks that all 8 non-invalid outcomes reject a null `windowStart`.
+- **Name:** stays `timezone`. Making it required is a separate later step. This resolves flags 2 and 3.
+- **Fallback reversed:** missing, null or invalid `timezone` means the client shows an explicit "time zone unavailable" state and does not use device time. The field is still display only, and the server's `expiresAt` is still the authority.
+- **Impact (not edited by me):** `emptyInvalidSnapshot` in `claimPresentationService.ts` (Backend P2-094) must send `null` instead of `""` for the three fields. The P2-069 helper on main (`apps/delegate-web/src/lib/dateDisplay.ts:1-17` and its parent-web copy) still falls back to the device zone. Under this decision, that fallback is wrong for the delegate pass, so Parent P2-095 needs to change it.
+- Validator: **passed=173 failed=0**.
 
 ## Part 2 — Teacher P2-093 conformance
 _Pending (resume)._
