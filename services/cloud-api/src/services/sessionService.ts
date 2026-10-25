@@ -153,6 +153,14 @@ const TERMINAL_DISPOSITIONS = new Set([
   'absent',
   'held',
 ]);
+/** The contract's non-terminal dismissal states (DispositionIncompleteError.remainingStudents[].state). */
+const NON_TERMINAL_DISPOSITIONS = new Set([
+  'expected',
+  'staging_requested',
+  'staging_acknowledged',
+  'ready_for_pickup',
+  'release_authorized',
+]);
 const RECONCILED_VISIT_STATES = new Set(['exited', 'cancelled']);
 const CLOSE_KEYS = new Set(['expectedVersion', 'reconciliationReportId', 'unresolvedCaseAcknowledgements']);
 const REOPEN_KEYS = new Set(['expectedVersion', 'reason']);
@@ -454,6 +462,19 @@ async function closeSessionInTransaction(
   // refusing, and name them in details. Actor school + tenant scope only; names only (no guardian,
   // contact, restriction or custody data); generic message. Refusal writes nothing (txn rolls back).
   // HELD_STAFF_REQUIRED is checked only after this completeness check.
+  // Architect ruling R4 (P2-094): a state outside the 5 non-terminal + 4 terminal values is an internal
+  // error, never filtered or relabelled. student_dismissal.state has no DB CHECK (schema.sql), so guard
+  // here: plain Error → 500 INTERNAL (generic body) and the error is logged by the route error handler;
+  // throwing inside the transaction means the session is not closed and nothing is written.
+  const unknown = dismissals.filter(
+    (d) => !TERMINAL_DISPOSITIONS.has(String(d.state)) && !NON_TERMINAL_DISPOSITIONS.has(String(d.state)),
+  );
+  if (unknown.length > 0) {
+    throw new Error(
+      `close refused: student_dismissal has unknown state(s) in session ${sessionId}: ` +
+        unknown.map((d) => `${String(d.id)}=${JSON.stringify(String(d.state))}`).join(', '),
+    );
+  }
   const incomplete = dismissals.filter((d) => !TERMINAL_DISPOSITIONS.has(String(d.state)));
   if (incomplete.length > 0) {
     const remainingStudents = await remainingStudentsFor(db, actor, incomplete);
