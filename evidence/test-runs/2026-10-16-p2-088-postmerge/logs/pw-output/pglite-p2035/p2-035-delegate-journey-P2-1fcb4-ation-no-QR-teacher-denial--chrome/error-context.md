@@ -1,0 +1,106 @@
+# Page snapshot
+
+```yaml
+- generic [ref=e1]:
+  - generic [ref=e2]:
+    - banner [ref=e3]:
+      - link "RideGuard Kit home" [ref=e4] [cursor=pointer]:
+        - /url: /
+        - img "RideGuard Kit" [ref=e5] [cursor=pointer]
+      - generic [ref=e6]:
+        - strong [ref=e7]: Oakridge Elementary (synthetic)
+        - generic [ref=e8]: Today · Fri, Oct 16, 2026 · America/Chicago
+        - generic "School/session policy context only — not a parent toggle" [ref=e9]: Enhanced Security Mode
+        - generic [ref=e10]: "Guardian: Avery Quinn (demo)"
+        - generic [ref=e11]: cloud-api
+    - status [ref=e12]:
+      - generic [ref=e13]:
+        - strong [ref=e14]: Today's plan may be out of date
+        - generic [ref=e15]: Refresh to reconstruct the committed server state. Soft-disabling plan-change submits until refresh.
+      - button "Refresh" [ref=e16] [cursor=pointer]
+    - generic [ref=e17]:
+      - button "Refresh" [ref=e18] [cursor=pointer]
+      - 'button "Demo: mark stale" [ref=e19] [cursor=pointer]'
+      - generic [ref=e20]:
+        - text: "School date:"
+        - textbox "School-local date for Today" [ref=e21]: 2026-10-16
+      - button "Apply date" [ref=e22] [cursor=pointer]
+      - button "Sign out" [ref=e23] [cursor=pointer]
+      - generic [ref=e24]:
+        - text: "Force UI state:"
+        - combobox "Force screen state for demo" [ref=e25]:
+          - option "(auto)" [selected]
+          - option "normal"
+          - option "stale"
+          - option "error"
+          - option "denied"
+          - option "offline"
+          - option "loading"
+      - generic [ref=e26]: "Data: cloud-api"
+    - navigation "Parent sections" [ref=e27]:
+      - button "Today" [ref=e28] [cursor=pointer]
+      - button "Pickup plan" [ref=e29] [cursor=pointer]
+      - button "Delegations" [active] [ref=e30] [cursor=pointer]
+      - button "Onboarding" [ref=e31] [cursor=pointer]
+    - main [ref=e32]:
+      - generic [ref=e33]:
+        - heading "Delegations (Enhanced)" [level=2] [ref=e34]
+        - paragraph [ref=e35]: "P2-020b lifecycle: pending / failed / expired / revoked / completed(=consumed) + active. Create returns claimToken (P2-020a). No live SMS. No bay UI."
+        - status [ref=e36]:
+          - generic [ref=e37]: ✓
+          - generic [ref=e38]: Enhanced Security Mode
+        - status [ref=e39]: Delegation created with claimToken for delegate-web (opaque path; no student PII).
+        - generic [ref=e40]:
+          - generic [ref=e41]: Create temporary delegation
+          - generic [ref=e42]:
+            - text: Child
+            - combobox "Child" [ref=e43]:
+              - option "Jordan Quinn" [selected]
+              - option "Riley Quinn"
+          - generic [ref=e44]:
+            - text: Delegate name
+            - textbox "Delegate name" [ref=e45]: Pat Revoke P2035 1792186013001
+          - generic [ref=e46]:
+            - text: Delegate contact
+            - textbox "Delegate contact" [ref=e47]: "+15555550135"
+          - generic [ref=e48]:
+            - button "Create delegation" [disabled] [ref=e49]
+            - button "Refresh list" [ref=e50] [cursor=pointer]
+          - paragraph [ref=e51]:
+            - text: "Delegate pass (opaque):"
+            - code [ref=e52]: /d/claim_MJqjusqCdXJxBFL4-GRwcH0Oeol9Cvt0
+        - generic [ref=e53]:
+          - generic [ref=e54]: Track / revoke
+          - list [ref=e55]:
+            - listitem [ref=e56]:
+              - generic [ref=e57]:
+                - strong [ref=e58]: Pat Delegate (synthetic)
+                - status [ref=e59]:
+                  - generic [ref=e60]: ●
+                  - generic [ref=e61]: Active
+              - generic [ref=e62]: state=active · parentStatus=completed · ends Oct 23, 2026, 4:26 PM CDT
+              - generic [ref=e63]:
+                - text: "Pass path:"
+                - code [ref=e64]: /d/synth-claim-jordan
+              - button "Revoke" [disabled] [ref=e66]
+            - listitem [ref=e67]:
+              - generic [ref=e68]:
+                - strong [ref=e69]: Pat Journey P2035 1792186001846
+                - status [ref=e70]:
+                  - generic [ref=e71]: ✓
+                  - generic [ref=e72]: Completed (used)
+              - generic [ref=e73]: state=consumed · parentStatus=completed · ends Oct 16, 2026, 8:26 PM CDT
+              - button "Revoke" [disabled] [ref=e75]
+            - listitem [ref=e76]:
+              - generic [ref=e77]:
+                - strong [ref=e78]: Pat Revoke P2035 1792186013001
+                - status [ref=e79]:
+                  - generic [ref=e80]: ●
+                  - generic [ref=e81]: Active
+              - generic [ref=e82]: state=active · parentStatus=completed · ends Oct 16, 2026, 8:26 PM CDT
+              - button "Revoke" [disabled] [ref=e84]
+    - contentinfo [ref=e85]: Fictional — synthetic demo data
+  - button "Open Next.js Dev Tools" [ref=e91] [cursor=pointer]:
+    - img [ref=e92] [cursor=pointer]
+  - alert [ref=e95]
+```
