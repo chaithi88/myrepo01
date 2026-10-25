@@ -32,11 +32,13 @@ type CloudSnapshotDto = {
   claimTokenFingerprint?: string;
   outcome?: string;
   schoolName?: string;
-  schoolDate?: string;
-  windowLabel?: string;
+  /** null on the invalid-token snapshot (Architect P2-097 flag 1 / Backend emptyInvalidSnapshot). */
+  schoolDate?: string | null;
+  windowLabel?: string | null;
+  /** P2-097: DelegatePassSnapshot.timezone — school IANA zone, optional + nullable, display only. */
   timezone?: string | null;
-  windowStart?: string;
-  windowEnd?: string;
+  windowStart?: string | null;
+  windowEnd?: string | null;
   instructions?: string;
   childLabel?: string | null;
   accessApproved?: boolean;
@@ -71,10 +73,11 @@ export function mapCloudSnapshot(dto: CloudSnapshotDto): DelegatePassSnapshot {
     claimTokenFingerprint: dto.claimTokenFingerprint ?? 'unknown',
     outcome,
     schoolName: dto.schoolName ?? '',
-    schoolDate: dto.schoolDate ?? '',
+    // P2-095: keep null / empty as null (no "" → Invalid Date downstream).
+    schoolDate: dto.schoolDate || null,
     windowLabel: dto.windowLabel ?? '',
-    windowStart: dto.windowStart ?? '',
-    windowEnd: dto.windowEnd ?? '',
+    windowStart: dto.windowStart || null,
+    windowEnd: dto.windowEnd || null,
     instructions:
       dto.instructions ??
       'Show this QR to pickup staff. Do not forward or screenshot the live pass.',

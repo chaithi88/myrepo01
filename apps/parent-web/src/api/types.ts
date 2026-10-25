@@ -82,7 +82,8 @@ export interface GuardianMe {
   schools: Array<{
     schoolId: string;
     schoolName: string;
-    timezone: string;
+    /** School IANA timezone when the API provides one; null = unavailable (never guessed). */
+    timezone: string | null;
     operatingMode: OperatingMode;
   }>;
   roles: string[];

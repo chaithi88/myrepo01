@@ -145,7 +145,9 @@ export class CloudGuardianApi implements GuardianTodayApi {
         {
           schoolId,
           schoolName,
-          timezone: 'America/Chicago',
+          // P2-095: /v1/me carries no school timezone; never guess one. Today / plan-list
+          // responses supply the school IANA timezone.
+          timezone: null,
           // Mode is refined from Today dismissal states (Enhanced Jordan path).
           operatingMode: 'STANDARD',
         },

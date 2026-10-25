@@ -188,6 +188,8 @@ function snapshotFor(
     source: 'synthetic-mock',
     apiGaps: gaps,
     generatedAt: new Date().toISOString(),
+    // Synthetic Oakridge school timezone (mirrors the P2-094 pass field once live).
+    timezone: 'America/Chicago',
   };
 }
 

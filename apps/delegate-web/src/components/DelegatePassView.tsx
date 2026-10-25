@@ -1,7 +1,7 @@
 'use client';
 
 import { useDelegatePass } from '../hooks/useDelegatePass';
-import { formatSchoolTime, resolveSchoolTimeZone } from '../lib/dateDisplay';
+import { passTimes, TIME_ZONE_UNAVAILABLE } from '../lib/passTimes';
 import { isTerminalNoQr, outcomeCopy } from '../lib/outcomes';
 import { NoServiceWorker } from './NoServiceWorker';
 import { OutcomePanel } from './OutcomePanel';
@@ -23,6 +23,8 @@ export function DelegatePassView(props: { claimToken: string }) {
   } = useDelegatePass(props.claimToken);
 
   const outcome = snapshot?.outcome ?? null;
+  // P2-095: all pass times in the school timezone, or an explicit unavailable state.
+  const times = snapshot ? passTimes(snapshot) : null;
   const showQr =
     outcome === 'eligible' &&
     Boolean(snapshot?.presentation) &&
@@ -80,13 +82,26 @@ export function DelegatePassView(props: { claimToken: string }) {
         </div>
       ) : null}
 
-      {outcome ? <OutcomePanel outcome={outcome} windowLabel={snapshot?.windowLabel} /> : null}
+      {outcome ? (
+        <OutcomePanel
+          outcome={outcome}
+          windowLabel={times ? `${times.dayLabel} · ${times.windowLabel}` : undefined}
+        />
+      ) : null}
 
       {snapshot && outcome === 'eligible' ? (
         <section className="pass__meta" aria-label="Pickup window">
           <div>
             <span className="label">Permitted window</span>
-            <div>{snapshot.windowLabel}</div>
+            <div data-testid="pass-window">
+              {times?.dayLabel} · {times?.windowLabel}
+            </div>
+            {times && !times.timeZoneAvailable ? (
+              <p className="hint" data-testid="pass-tz-unavailable">
+                {TIME_ZONE_UNAVAILABLE} — the school timezone was not provided with this pass, so
+                pickup times are not shown. Ask the guardian for the pickup window.
+              </p>
+            ) : null}
           </div>
           <p className="instructions">{snapshot.instructions}</p>
         </section>
@@ -120,10 +135,7 @@ export function DelegatePassView(props: { claimToken: string }) {
             {snapshot.presentation.mockMint
               ? ' (labeled SYNTHETIC mock mint)'
               : ' (live cloud mint)'}
-            {' · '}expires {formatSchoolTime(
-              snapshot.presentation.expiresAt,
-              resolveSchoolTimeZone(snapshot.timezone).timeZone,
-            )}
+            {' · '}expires {times?.expiresLabel}
           </p>
           {snapshot.accessApproved ? (
             <p className="child-label" data-testid="child-label">

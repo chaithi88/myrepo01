@@ -30,10 +30,13 @@ export type DelegatePassSnapshot = {
   claimTokenFingerprint: string;
   outcome: GrantOutcome;
   schoolName: string;
-  schoolDate: string;
+  /** null on the invalid-token snapshot. */
+  schoolDate: string | null;
+  /** Server-preformatted window (currently hard-coded CT server-side). Not displayed (P2-095). */
   windowLabel: string;
-  windowStart: string;
-  windowEnd: string;
+  /** null on the invalid-token snapshot. */
+  windowStart: string | null;
+  windowEnd: string | null;
   instructions: string;
   /** Minimal child label only after approved access step. */
   childLabel: string | null;
@@ -44,7 +47,12 @@ export type DelegatePassSnapshot = {
   /** Human-readable gap notes for UI banner. */
   apiGaps: string[];
   generatedAt: string;
-  /** Optional school IANA timezone (not yet in OpenAPI DelegatePassSnapshot; used when present). */
+  /**
+   * School IANA timezone — mirrors Architect P2-097 Part 1 `DelegatePassSnapshot.timezone`
+   * (optional, nullable, display only; branch task/P2-097-architect-completion 4d01ad4, not yet
+   * on main). Backend P2-094 emits it. Missing / null / invalid → "Time zone unavailable";
+   * never device time (P2-095). Never used to decide validity or expiry.
+   */
   timezone?: string | null;
 };
 

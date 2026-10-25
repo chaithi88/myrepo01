@@ -10,7 +10,12 @@ import type {
 } from '../api/types';
 import { guardianCanCancelPlanChange } from '../lib/planChangeCancel';
 import { PickupPlanLoadGate } from '../lib/pickupPlanLoadGate';
-import { formatSchoolDateTime, formatSchoolDay, resolveSchoolTimeZone } from '../lib/dateDisplay';
+import {
+  formatSchoolDateTime,
+  formatSchoolDay,
+  resolveSchoolTimeZone,
+  TIME_ZONE_UNAVAILABLE,
+} from '../lib/dateDisplay';
 import { summarizePlanChangeHistory, sortPlanChangeHistory } from '../lib/planChangeHistory';
 import { Panel, StatusChip } from './StatusChip';
 
@@ -260,8 +265,9 @@ export function PickupPlanPanel(props: {
       <div className="card">
         <div className="card__title">Change request history</div>
         {!tz.fromSchool && requests.length > 0 ? (
-          <p className="hint" data-testid="plan-tz-fallback">
-            School timezone unavailable — times shown in this device&apos;s timezone.
+          <p className="hint" data-testid="plan-tz-unavailable">
+            {TIME_ZONE_UNAVAILABLE} — the school timezone was not provided, so request times are not
+            shown.
           </p>
         ) : null}
         {requests.length === 0 ? (
