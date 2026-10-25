@@ -965,6 +965,35 @@ paths:
           codes below, including `AUTHORIZATION_INVALID`); then version checks.
         - Standard mode: association only. C1 (per-person eligibility at
           Standard handoff) is OPEN for Chandra and not changed here.
+
+        **P2-097b (documentation of as-built behaviour only; no behaviour
+        change; Architect review of Teacher P2-093):**
+        - **Driver verification (Enhanced, both party types).** Before the
+          `AUTHORIZATION_INVALID` checks, Enhanced requires a recorded driver
+          verification on `visitId`: the named `verificationId` on that visit,
+          or, when omitted, any verification on that visit. Otherwise 403
+          `DRIVER_VERIFICATION_REQUIRED`. Only `enhanced_verifier` can record
+          one (`recordDriverVerification`), so a `pickup_staff`-only
+          checkpoint needs an `enhanced_verifier` step first. This applies to
+          the guardian path too (specs/03 Enhanced handoff requires driver
+          verification). Whether a walk-up guardian needs a driver
+          verification is OPEN for Chandra.
+        - **Authorized-driver row (Enhanced, as built).** The handoff also
+          requires an active `authorized_driver` row for the dismissal's
+          student at this school. The row is not matched to the committed
+          party, and no API writes it (seed only). Missing → 403
+          `AUTHORIZATION_INVALID`. Whether this gate applies to a guardian
+          party (beyond the D3 `guardianEligibility` recheck) is OPEN for
+          Chandra; until decided it is contracted as built.
+        - **404 codes as built:** `DISMISSAL_NOT_FOUND` (dismissal not in
+          `X-School-Id`) and `VISIT_NOT_FOUND` (visit not in `X-School-Id`).
+          Both are opaque. Clients treat any 404 the same.
+        - **Idempotency as built:** same `Idempotency-Key` + same body replays
+          the original status and body verbatim. There is **no** `replay`
+          flag on this route (the `replay` field exists only on
+          `reserveVisitRelease` / `commitReservation` and the delegation
+          protocol routes). Same key + different body is 409
+          `IDEMPOTENCY_KEY_REUSE`.
       tags: [Students]
       parameters:
         - $ref: '#/components/parameters/SchoolIdHeader'
@@ -1047,6 +1076,13 @@ paths:
         authorization; no approved re-link workflow exists, so the visit
         stays blocked (known limitation). `POST /batches/{batchId}/lock`
         stays without this check.
+
+        **P2-097b (documentation of as-built behaviour only):** same
+        `Idempotency-Key` + same body replays the original status and body
+        verbatim, with **no** `replay` flag; same key + different body is 409
+        `IDEMPOTENCY_KEY_REUSE`. This is a separate staff action from
+        `authorizeHandoff` (specs/05 :24, ADR-008: staff confirm physical
+        handoff separately; both may share one guided screen).
       tags: [Students]
       parameters:
         - $ref: '#/components/parameters/SchoolIdHeader'
@@ -2622,6 +2658,16 @@ paths:
         **Idempotency.** Same `Idempotency-Key` + same body replays the
         original reservation with `replay: true`. Same key + different body
         is 409 `IDEMPOTENCY_KEY_REUSE`.
+
+        **edgeEpoch source (P2-097b; as built, documentation only).**
+        `edgeEpoch` must equal the school's server-managed edge controller
+        epoch (specs/18: monotonic, server-managed, never user-editable). If
+        no epoch row exists the server uses `1`. Otherwise 409 `STALE_EPOCH`.
+        **Known gap:** no read route exposes the current epoch, so a
+        cloud-direct staff client (no edge writer) has no contracted source
+        and sends the synthetic seed value `1`. Exposing or retiring this
+        field for cloud-direct clients is a future versioned contract change
+        and is not decided here.
       tags: [Enhanced]
       parameters:
         - $ref: '#/components/parameters/SchoolIdHeader'
