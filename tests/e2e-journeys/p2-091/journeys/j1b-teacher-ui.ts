@@ -64,11 +64,11 @@ export const J1B: JourneyModule = {
       await unchanged(label); return err;
     };
     const steps: StepDef[] = [
-      { id: 'J1B.00', title: 'Fixtures: Jordan ready_for_pickup; ACTIVE authorized_driver row; NO driver verification on the visit (seeded rows removed, recorded later via API)', oracle: 'OpenAPI authorizeHandoff P2-097b preconditions ("Driver verification (Enhanced, both party types)", "Authorized-driver row (Enhanced, as built)")',
+      { id: 'J1B.00', title: 'Fixtures: Jordan ready_for_pickup; ACTIVE authorized_driver row; seeded driver verification KEPT (recorded before any party -> not current under P2-101; a current one is recorded via the API after commit in J1B.08)', oracle: 'OpenAPI authorizeHandoff P2-097b preconditions; TASK-P2-101 NF-10 + open item 4',
         fn: async () => { const d = await rccDismissalRow(S, D); st.d0 = d; check(d.state === 'ready_for_pickup', `state ${d.state}`);
           await ensureAuthorizedDriver(ctx.db, ST, 'p2091-j1b-authorized-driver'); check(await activeAuthorizedDrivers(ctx.db, ST) >= 1, 'no active authorized_driver');
-          await ctx.db.run(`DELETE FROM driver_verification WHERE visit_id = ?`, [V]);
-          check((await ctx.db.all(`SELECT id FROM driver_verification WHERE visit_id = ?`, [V])).length === 0, 'driver_verification rows remain'); } },
+          st.seeded = (await ctx.db.all<{ id: string }>(`SELECT id FROM driver_verification WHERE visit_id = ?`, [V])).length; // read-only
+          check(st.seeded >= 1, 'seed no longer records a driver verification on the visit'); } },
       { id: 'J1B.01', title: 'UI: sign in as seeded Oak pickup_staff actor -> /pickup, select the Enhanced session; guardian arrival + guardian pickup panels shown, no denial banners', oracle: 'TASK-P2-093 handoff (panels on /pickup in ENHANCED_SECURITY for pickup_staff; others see a denial banner); specs/08',
         fn: async () => { const p = page(); listen(); await p.goto(`${ctx.teacherBase}/`, { waitUntil: 'domcontentloaded' });
           await signIn.pickupActor(p).click(); await p.waitForURL(/\/pickup/, { timeout: 30000 });
@@ -119,7 +119,7 @@ export const J1B: JourneyModule = {
           await RC.open(card.first()).click(); await RC.root(p).waitFor({ timeout: 15000 });
           const e = await rcEnabled(); await shot('06-ready-card-before-authorize');
           check(e.authorize && !e.physical, `ready-card enabled=${JSON.stringify(e)} blocked=${(await RC.blocked(p).count()) ? await RC.blocked(p).innerText() : ''}`); } },
-      { id: 'J1B.07', title: 'UI NEGATIVE: Authorize with NO driver verification on the visit -> refused in the ready-card; Physical STAYS disabled; API: dismissal unchanged (server 403 DRIVER_VERIFICATION_REQUIRED, nothing written)', oracle: 'OpenAPI authorizeHandoff P2-097b "Driver verification (Enhanced, both party types)"; TASK-P2-093b (refusals show copy; physical gated on server state)',
+      { id: 'J1B.07', title: 'UI NEGATIVE: Authorize with NO CURRENT driver verification (only the seeded pre-party one) -> refused in the ready-card; Physical STAYS disabled; API: dismissal unchanged (server 403 DRIVER_VERIFICATION_REQUIRED, nothing written)', oracle: 'OpenAPI authorizeHandoff P2-097b "Driver verification (Enhanced, both party types)"; TASK-P2-101 NF-10; TASK-P2-093b (refusals show copy; physical gated on server state)',
         fn: async () => { st.err1 = await refusedAuthorize('no driver verification'); await shot('07-refused-no-verification');
           const http = await lastHandoff(); check(http?.status === 403 && http?.code === 'DRIVER_VERIFICATION_REQUIRED', `server response ${JSON.stringify(http)}`); } },
       { id: 'J1B.08', title: 'UI NEGATIVE: driver verification recorded (API) but authorized_driver row INACTIVE -> Authorize refused; Physical STAYS disabled; dismissal unchanged (403 AUTHORIZATION_INVALID); row restored', oracle: 'OpenAPI authorizeHandoff P2-097b "Authorized-driver row (Enhanced, as built)"; recordDriverVerification',

@@ -39,9 +39,19 @@ then re-checks demo PIDs. Exit: 0 all passed, 1 failed steps or failed self-test
 | `lib/stack.ts`, `lib/teacher-web.ts` | cloud-api on :4185; Teacher web on :3185 |
 | `lib/teacher-ui-selectors.ts` | the ONLY module that knows Teacher UI structure |
 | `lib/common.ts`, `lib/runner.ts`, `lib/http.ts` | synthetic actors and IDs, HTTP + JSONL body log, step runner |
-| `journeys/j1*.ts … j7*.ts` | J1 (API), J1B (browser: guardian panel + split ready-card), J2/J2S, J2B (browser: delegate token typed by operator, field empty then exactly the token, validate/reserve/commit, split ready-card), J3, J4, J4D (lockBatch on disassociated visit), J5/J5R, J6, J7 (stageBatch without studentIds must be 4xx) |
+| `journeys/j1*.ts … j8*.ts` | J1 (API), J1B (browser: guardian panel + split ready-card), J2/J2S, J2B (browser: delegate token typed by operator, field empty then exactly the token, validate/reserve/commit, split ready-card), J3, J4, J4D (lockBatch on disassociated visit), J5/J5R, J6, J7 (stageBatch without / with empty studentIds must be 422 VALIDATION per P2-097g 11e0899), J8 (P2-101: delegation-route IDEMPOTENCY_KEY_REUSE on reserve + commit, cross-reservation commit-key invariant, VISIT_PARTY_CONFLICT with pending and committed guardian reservation) |
 | `evidence-check.sh scan\|git <dir>` | secret scan (JWT/Bearer/conn-string password/password=/PG pw/pres_ tokens/claim+opaque token values/*.log) and, after `git add`, no ignored/untracked entries + disk list == `git ls-files` |
 | `p2035/` | `run-p2035.sh apps-up\|run <sqljs\|pglite\|pg>\|apps-down`: runs `tests/e2e/specs/p2-035-delegate-journey.spec.ts` on a fresh store per driver (ports 4185/3185/3186/3187/5185) |
+
+## P2-101 (NF-9/10/11) fixture order
+A driver verification counts only if it is on the visit, names the committed party and was recorded at/after that party
+(TASK-P2-101 NF-10; documented in the contract by P2-097h). Seeded verifications predate any party, so every journey that
+hands off records the verification through the product endpoint (API `POST /v1/visits/{v}/driver-verifications`, or the
+Teacher verifier panel's "Record driver verification" in J2B / p2-035) **after** the commit: commit -> verify -> handoff.
+No DB fixture touches `driver_verification` any more (J1/J1B only READ the seeded row id). Refusals asserted:
+J1.05 / J1.05S / J1B.07 / J2B.05 (only the pre-party seeded verification -> 403 DRIVER_VERIFICATION_REQUIRED),
+J2.06R / J2S.06R (verification for another authorization revision -> 403 DRIVER_VERIFICATION_REQUIRED), J8 (NF-9, NF-11).
+J8.09 (wrong-party verification) is skipped: only reachable through the Q3 replace path (OPEN for Chandra).
 
 ## Oracles
 Specs 01–09, 13 and 14; `packages/contracts/openapi/openapi.yaml`; proposals and decisions; P2-097 contract docs;
