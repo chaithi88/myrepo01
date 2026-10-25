@@ -378,7 +378,9 @@ describe('P2-093b N1: CROSS_SCHOOL_DENIED copy', () => {
 
 // ------------------------------------------------------------------ N2
 describe('P2-093b N2: physical-handoff step recovered from server state after reload', () => {
-  const RELOADED: GuardianPickupProgress = { ...EMPTY_GUARDIAN_PICKUP }; // fresh mount: no local reservation/commit
+  // Fresh mount: no local reservation/commit. P2-093e: the panel's GET (listVisitStudentGuardians)
+  // reports the recorded party; N2 recovery applies only when that party is a guardian.
+  const RELOADED: GuardianPickupProgress = { ...EMPTY_GUARDIAN_PICKUP, partyRecorded: 'guardian' };
   const ctx = (dismissal: DismissalDto | null, extra: Partial<{ blocked: string | null }> = {}) => ({
     blocked: null,
     dismissal,
@@ -392,14 +394,14 @@ describe('P2-093b N2: physical-handoff step recovered from server state after re
 
   it('release_authorized + releaseCommitId on this visit → physical is next (no local commit needed)', () => {
     const dis = d({ state: 'release_authorized', releaseCommitId: 'rc-1', version: 3 });
-    assert.equal(recoverGuardianStep(dis, 'visit-1'), 'physical');
+    assert.equal(recoverGuardianStep(dis, 'visit-1', null, 'guardian'), 'physical');
     assert.deepEqual(enabled(RELOADED, dis), ['physical']);
     for (const s of ['reserve', 'commit', 'authorize'] as const) assert.equal(guardianStepDone(s, RELOADED, dis), true);
     assert.equal(guardianStepDone('physical', RELOADED, dis), false);
   });
   it('handed_over → done; nothing enabled', () => {
     const dis = d({ state: 'handed_over', releaseCommitId: 'rc-1' });
-    assert.equal(recoverGuardianStep(dis, 'visit-1'), 'done');
+    assert.equal(recoverGuardianStep(dis, 'visit-1', null, 'guardian'), 'done');
     assert.deepEqual(enabled(RELOADED, dis), []);
     assert.equal(guardianStepDone('physical', RELOADED, dis), true);
   });
@@ -407,16 +409,16 @@ describe('P2-093b N2: physical-handoff step recovered from server state after re
     const localCommit = { reservationId: 'res-1', releaseCommitId: 'rc-1', partyType: 'guardian' as const };
     const p: GuardianPickupProgress = { partyRecorded: 'guardian', reservation: null, commit: localCommit };
     // Server still ready_for_pickup: local commit does not make physical available.
-    assert.equal(recoverGuardianStep(d(), 'visit-1', localCommit), null);
+    assert.equal(recoverGuardianStep(d(), 'visit-1', localCommit, 'guardian'), null);
     assert.equal(enabled(p, d()).includes('physical'), false);
     assert.equal(guardianStepDone('authorize', p, d()), false);
   });
   it('mismatches never enable physical: other visit, missing releaseCommitId, different local commit', () => {
-    assert.equal(recoverGuardianStep(d({ state: 'release_authorized', releaseCommitId: 'rc-1', visitId: 'visit-OTHER' }), 'visit-1'), null);
-    assert.equal(recoverGuardianStep(d({ state: 'release_authorized' }), 'visit-1'), null);
+    assert.equal(recoverGuardianStep(d({ state: 'release_authorized', releaseCommitId: 'rc-1', visitId: 'visit-OTHER' }), 'visit-1', null, 'guardian'), null);
+    assert.equal(recoverGuardianStep(d({ state: 'release_authorized' }), 'visit-1', null, 'guardian'), null);
     const other = { reservationId: 'res-2', releaseCommitId: 'rc-OTHER', partyType: 'guardian' as const };
-    assert.equal(recoverGuardianStep(d({ state: 'release_authorized', releaseCommitId: 'rc-1' }), 'visit-1', other), null);
-    assert.equal(recoverGuardianStep(null, 'visit-1'), null);
+    assert.equal(recoverGuardianStep(d({ state: 'release_authorized', releaseCommitId: 'rc-1' }), 'visit-1', other, 'guardian'), null);
+    assert.equal(recoverGuardianStep(null, 'visit-1', null, 'guardian'), null);
   });
   it('recovered physical step is still blocked by stale / held boards', () => {
     const dis = d({ state: 'release_authorized', releaseCommitId: 'rc-1' });
@@ -431,8 +433,9 @@ describe('P2-093b N2: physical-handoff step recovered from server state after re
   });
   it('panel passes visitId and shows a recovered notice (source pin)', () => {
     const panel = read('components/GuardianPickupPanel.tsx');
-    assert.match(panel, /guardianStepEnabled\(step, progress, \{ blocked, dismissal, busy, nowMs, visitId \}\)/);
-    assert.match(panel, /recoverGuardianStep\(dismissal, visitId, null\) === 'physical'/);
+    // P2-093e: done/enabled/recovered now come from the pure guardianPanelView model (same ctx).
+    assert.match(panel, /guardianPanelView\(progress, \{ blocked, dismissal, busy, nowMs, visitId \}\)/);
+    assert.match(panel, /const recovered = view\.kind === 'steps' && view\.recovered;/);
     assert.match(panel, /data-testid="guardian-pickup-recovered"/);
   });
 });

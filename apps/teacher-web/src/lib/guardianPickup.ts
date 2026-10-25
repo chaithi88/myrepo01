@@ -157,7 +157,10 @@ export function guardianStepEnabled(
       return Boolean(p.commit) && d.state === 'ready_for_pickup';
     case 'physical':
       // N2: derived from server state so it survives a reload (see recoverGuardianStep).
-      return recoverGuardianStep(d, ctx.visitId ?? d.visitId ?? '', p.commit) === 'physical';
+      // P2-093e: recovery requires the server-recorded party to be a guardian.
+      return (
+        recoverGuardianStep(d, ctx.visitId ?? d.visitId ?? '', p.commit, guardianPanelParty(p)) === 'physical'
+      );
     default:
       return false;
   }
@@ -170,6 +173,21 @@ function serverPastCommit(d: DismissalDto | null): boolean {
 export type RecoveredGuardianStep = 'physical' | 'done' | null;
 
 /**
+ * P2-093e (QA P2-091 O-5): which party the SERVER has recorded for this visit + student.
+ * Source: GET /v1/visits/{visitId}/students/{studentId}/guardians `partyRecorded`
+ * ('delegate' when the visit_party row carries a delegation_id, else 'guardian'), plus the
+ * partyType the server returned on a reserve/commit made from this panel. A delegate on either
+ * wins (fail closed). 'unknown' = not loaded yet or the GET failed.
+ */
+export type GuardianPanelParty = 'guardian' | 'delegate' | 'none' | 'unknown';
+export function guardianPanelParty(p: GuardianPickupProgress): GuardianPanelParty {
+  if (p.partyRecorded === 'delegate' || p.reservation?.partyType === 'delegate' || p.commit?.partyType === 'delegate') {
+    return 'delegate';
+  }
+  return p.partyRecorded;
+}
+
+/**
  * N2 (P2-097 Part 2): recover the physical-handoff step from SERVER state after a reload.
  * - release_authorized + releaseCommitId on THIS visit → physical is next. The server only
  *   sets that releaseCommitId on authorize after matching a committed reservation for this
@@ -177,13 +195,19 @@ export type RecoveredGuardianStep = 'physical' | 'done' | null;
  * - handed_over on this visit → done.
  * - If a local commit IS held and its releaseCommitId differs from the server's → null
  *   (do not hand over; the release belongs to a different commit).
+ * - P2-093e: only when the server-recorded party is a GUARDIAN. A delegate (QR) handoff also
+ *   reaches release_authorized / handed_over, so dismissal state alone never proves the
+ *   guardian path. 'delegate' / 'none' / 'unknown' → null (fail closed).
  * Local state alone never yields a step.
  */
 export function recoverGuardianStep(
   d: DismissalDto | null,
   visitId: string,
-  localCommit: GuardianCommit | null = null,
+  localCommit: GuardianCommit | null,
+  party: GuardianPanelParty,
 ): RecoveredGuardianStep {
+  if (party !== 'guardian') return null;
+  if (localCommit && localCommit.partyType !== 'guardian') return null;
   if (!d || !visitId || d.visitId !== visitId) return null;
   if (d.state === 'handed_over') return 'done';
   if (d.state !== 'release_authorized' || !d.releaseCommitId) return null;
@@ -199,22 +223,62 @@ export function guardianStepDone(
   p: GuardianPickupProgress,
   d: DismissalDto | null,
 ): boolean {
+  // P2-093e: a step is shown done only on the GUARDIAN path. Dismissal state is party-agnostic
+  // (a delegate handoff reaches the same states), so server-derived completion needs the
+  // server-recorded party to be a guardian; a local reserve/commit counts only when the server
+  // returned partyType guardian for it.
+  const guardian = guardianPanelParty(p) === 'guardian';
   switch (step) {
     case 'arrival':
-      return p.partyRecorded === 'guardian';
+      return guardian;
     // Server-derived too: Enhanced authorize requires a committed consumption, so a
-    // release_authorized / handed_over row proves reserve + commit happened (N2).
+    // release_authorized / handed_over row with a guardian party proves reserve + commit (N2).
     case 'reserve':
-      return Boolean(p.reservation) || serverPastCommit(d);
+      return guardian && (p.reservation?.partyType === 'guardian' || serverPastCommit(d));
     case 'commit':
-      return Boolean(p.commit) || serverPastCommit(d);
+      return guardian && (p.commit?.partyType === 'guardian' || serverPastCommit(d));
     case 'authorize':
-      return d?.state === 'release_authorized' || d?.state === 'handed_over';
+      return guardian && (d?.state === 'release_authorized' || d?.state === 'handed_over');
     case 'physical':
-      return d?.state === 'handed_over';
+      return guardian && d?.state === 'handed_over';
     default:
       return false;
   }
+}
+
+export const GUARDIAN_PICKUP_DELEGATE_NOTE =
+  'Pickup handled via delegation; guardian steps not used.';
+
+export interface GuardianPanelStepView {
+  step: GuardianPickupStepId;
+  done: boolean;
+  enabled: boolean;
+}
+export type GuardianPanelView =
+  | { kind: 'delegate'; note: string }
+  | { kind: 'steps'; party: GuardianPanelParty; steps: GuardianPanelStepView[]; recovered: boolean };
+
+/**
+ * P2-093e: display model for GuardianPickupPanel (pure; makes no requests).
+ * - Server-recorded party is a delegate → neutral note, no steps, no checkmarks, no buttons.
+ * - Otherwise the five steps; done/enabled exactly as guardianStepDone / guardianStepEnabled.
+ */
+export function guardianPanelView(
+  p: GuardianPickupProgress,
+  ctx: { blocked: string | null; dismissal: DismissalDto | null; busy: boolean; nowMs: number; visitId: string },
+): GuardianPanelView {
+  const party = guardianPanelParty(p);
+  if (party === 'delegate') return { kind: 'delegate', note: GUARDIAN_PICKUP_DELEGATE_NOTE };
+  return {
+    kind: 'steps',
+    party,
+    steps: GUARDIAN_PICKUP_STEPS.map((step) => ({
+      step,
+      done: guardianStepDone(step, p, ctx.dismissal),
+      enabled: guardianStepEnabled(step, p, ctx),
+    })),
+    recovered: !p.commit && recoverGuardianStep(ctx.dismissal, ctx.visitId, null, party) === 'physical',
+  };
 }
 
 export const NOTHING_RECORDED = 'Nothing was recorded.';

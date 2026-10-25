@@ -5,6 +5,14 @@
  */
 import { describe, it, before } from 'node:test';
 import assert from 'node:assert/strict';
+import {
+  EMPTY_GUARDIAN_PICKUP,
+  GUARDIAN_PICKUP_DELEGATE_NOTE,
+  GUARDIAN_PICKUP_STEPS,
+  guardianPanelView,
+  guardianStepDone,
+  recoverGuardianStep,
+} from '../src/lib/guardianPickup';
 import { SYNTHETIC_IDS } from '../src/lib/actors';
 import {
   acknowledgeStaging,
@@ -521,6 +529,39 @@ describe('teacher-web live Enhanced path (requires cloud-api + P2-004 seed)', ()
         'NOTE: no ready Jordan dismissal on Enhanced session after consume — physical confirm skipped (consume ≠ physical; readiness=simulated).',
       );
     }
+  });
+
+  it('P2-093e: after the delegate handoff, the guardian panel view from SERVER data is the neutral delegate note', async () => {
+    if (!apiUp) return;
+    const listed = await listDismissals(pickup, enhancedSessionId);
+    const dis =
+      listed.dismissals.find((x) => x.studentId === SYNTHETIC_IDS.studentJordan && x.visitId === enhancedVisitId) ?? null;
+    assert.ok(dis, 'Jordan dismissal on the Enhanced visit');
+    // Same GET the panel makes on mount; only partyRecorded is used.
+    const g = await listVisitStudentGuardians(pickup, enhancedVisitId, SYNTHETIC_IDS.studentJordan);
+    const progress = { ...EMPTY_GUARDIAN_PICKUP, partyRecorded: g.partyRecorded };
+    const ctx = { blocked: null, dismissal: dis, busy: false, nowMs: Date.now(), visitId: enhancedVisitId };
+    const view = guardianPanelView(progress, ctx);
+    // Pre-fix inference (state only, no party check) — shown for contrast in the evidence log.
+    const stateOnlyWouldMarkDone =
+      dis!.state === 'handed_over' || (dis!.state === 'release_authorized' && Boolean(dis!.releaseCommitId));
+    console.log(
+      `P2093E_LIVE ${JSON.stringify({
+        dismissalState: dis!.state,
+        hasReleaseCommitId: Boolean(dis!.releaseCommitId),
+        partyRecorded: g.partyRecorded,
+        viewKind: view.kind,
+        doneSteps: GUARDIAN_PICKUP_STEPS.filter((s) => guardianStepDone(s, progress, dis)),
+        recover: recoverGuardianStep(dis, enhancedVisitId, null, g.partyRecorded),
+        stateOnlyWouldMarkDone,
+      })}`,
+    );
+    assert.ok(['release_authorized', 'handed_over'].includes(dis!.state), `state ${dis!.state}`);
+    assert.equal(stateOnlyWouldMarkDone, true, 'this is the O-5 scenario');
+    assert.equal(g.partyRecorded, 'delegate');
+    assert.deepEqual(view, { kind: 'delegate', note: GUARDIAN_PICKUP_DELEGATE_NOTE });
+    assert.deepEqual(GUARDIAN_PICKUP_STEPS.filter((s) => guardianStepDone(s, progress, dis)), []);
+    assert.equal(recoverGuardianStep(dis, enhancedVisitId, null, g.partyRecorded), null);
   });
 });
 

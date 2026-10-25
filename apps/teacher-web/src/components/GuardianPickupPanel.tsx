@@ -20,15 +20,12 @@ import {
   EMPTY_GUARDIAN_PICKUP,
   GUARDIAN_PICKUP_RECOVERED_NOTICE,
   GUARDIAN_PICKUP_REPLAY_NOTE,
-  recoverGuardianStep,
   applyCommitResult,
   applyReserveResult,
-  GUARDIAN_PICKUP_STEPS,
   formatGuardianPickupRefusal,
   guardianPickupBlock,
+  guardianPanelView,
   guardianPickupVisible,
-  guardianStepDone,
-  guardianStepEnabled,
   partyDisplayFields,
   type GuardianPickupProgress,
   type GuardianPickupStepId,
@@ -209,11 +206,21 @@ export function GuardianPickupPanel({
     physical: onPhysical,
   };
   const party = progress.commit ?? progress.reservation;
-  /** N2: physical step recovered from server state (e.g. after a reload, no local commit). */
-  const recovered = !progress.commit && recoverGuardianStep(dismissal, visitId, null) === 'physical';
+  /**
+   * P2-093e: display model. Delegate party (server partyRecorded / partyType) → neutral note, no
+   * checkmarks. N2 recovery (physical from server state after reload) only on the guardian path.
+   */
+  const view = guardianPanelView(progress, { blocked, dismissal, busy, nowMs, visitId });
+
+  const recovered = view.kind === 'steps' && view.recovered;
 
   return (
-    <section className="panel" data-testid="guardian-pickup-panel" data-auto-chain="false">
+    <section
+      className="panel"
+      data-testid="guardian-pickup-panel"
+      data-auto-chain="false"
+      data-party={view.kind === 'delegate' ? 'delegate' : undefined}
+    >
       <h2>Guardian pickup (no delegation)</h2>
       <p className="muted">
         Arrival, reserve, commit, authorize and physical handoff are separate steps. Each needs its
@@ -254,40 +261,49 @@ export function GuardianPickupPanel({
           ))}
         </p>
       ) : null}
-      <ol className="actor-list" data-testid="guardian-pickup-steps">
-        {GUARDIAN_PICKUP_STEPS.map((step) => {
-          const done = guardianStepDone(step, progress, dismissal);
-          const enabled = guardianStepEnabled(step, progress, { blocked, dismissal, busy, nowMs, visitId });
-          return (
-            <li key={step} data-step={step} data-done={done ? 'true' : 'false'}>
-              {step === 'arrival' ? (
-                <span data-testid="guardian-pickup-step-arrival">
-                  {STEP_LABEL.arrival} —{' '}
-                  {progress.partyRecorded === 'guardian'
-                    ? 'guardian recorded'
-                    : progress.partyRecorded === 'unknown'
-                      ? 'status unknown'
-                      : 'not recorded'}{' '}
-                  <button type="button" className="btn" disabled={busy} onClick={() => void loadParty()}>
-                    Recheck
+      {view.kind === 'delegate' ? (
+        // P2-093e: delegate (QR) handoff on this visit + student — neutral note, no steps, no
+        // checkmarks, no step buttons. Student picker, Recheck and banners are unchanged.
+        <p className="muted" role="status" data-testid="guardian-pickup-delegate-note">
+          {view.note}{' '}
+          <button type="button" className="btn" disabled={busy} onClick={() => void loadParty()}>
+            Recheck
+          </button>
+        </p>
+      ) : (
+        <ol className="actor-list" data-testid="guardian-pickup-steps">
+          {view.steps.map(({ step, done, enabled }) => {
+            return (
+              <li key={step} data-step={step} data-done={done ? 'true' : 'false'}>
+                {step === 'arrival' ? (
+                  <span data-testid="guardian-pickup-step-arrival">
+                    {STEP_LABEL.arrival} —{' '}
+                    {progress.partyRecorded === 'guardian'
+                      ? 'guardian recorded'
+                      : progress.partyRecorded === 'unknown'
+                        ? 'status unknown'
+                        : 'not recorded'}{' '}
+                    <button type="button" className="btn" disabled={busy} onClick={() => void loadParty()}>
+                      Recheck
+                    </button>
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn primary"
+                    data-testid={`guardian-pickup-step-${step}`}
+                    disabled={!enabled}
+                    onClick={() => void handlers[step]?.()}
+                  >
+                    {STEP_LABEL[step]}
+                    {done ? ' ✓' : ''}
                   </button>
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  className="btn primary"
-                  data-testid={`guardian-pickup-step-${step}`}
-                  disabled={!enabled}
-                  onClick={() => void handlers[step]?.()}
-                >
-                  {STEP_LABEL[step]}
-                  {done ? ' ✓' : ''}
-                </button>
-              )}
-            </li>
-          );
-        })}
-      </ol>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      )}
       {recovered && !notice ? (
         <div className="banner info" role="status" data-testid="guardian-pickup-recovered">
           {GUARDIAN_PICKUP_RECOVERED_NOTICE}
