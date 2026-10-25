@@ -1,6 +1,7 @@
 import { OAKRIDGE, STUDENT_LABELS } from '../api/oakridge.js';
 import type { DismissalDto, VisitDto } from '../api/types.js';
 import { dismissalOutcomeView } from '../lib/dismissalOutcome.js';
+import { holdView } from '../lib/holdVisibility.js';
 
 function toneClass(tone: ReturnType<typeof dismissalOutcomeView>['tone']): string {
   switch (tone) {
@@ -69,9 +70,11 @@ export function VisitCard(props: {
             verification may exist for visit)
           </span>
           <span className="hint">
+            {/* P2-096: party-neutral. A guardian or a delegate can be the recorded party; the
+                snapshot carries no party, so the RCC names neither and assumes no delegation. */}
             {isEnhancedJordanVisit || related.length > 0
-              ? 'Delegation: integrated Enhanced path — student outcome below (consume ≠ handoff ≠ physical)'
-              : 'Delegation: no linked dismissal on this visit yet'}
+              ? 'Enhanced release: handoff needs a committed release for the recorded arriving party (guardian or delegate; not shown here). Student outcome below (commit ≠ handoff ≠ physical).'
+              : 'Enhanced release: no linked dismissal on this visit yet'}
           </span>
         </div>
       ) : null}
@@ -96,6 +99,11 @@ export function VisitCard(props: {
                 </span>
                 <span className="hint">{outcome.domainLabel}</span>
                 <span className="badge badge--ok">{outcome.broadLabel}</span>
+                {holdView(d) ? (
+                  <span className="tag-held" data-testid={`hold-detail-${d.dismissalId}`}>
+                    {holdView(d)!.text}
+                  </span>
+                ) : null}
                 {d.state === 'release_authorized' && d.releaseCommitId ? (
                   <span className="hint" title={d.releaseCommitId}>
                     releaseCommitId set (handoff mint)

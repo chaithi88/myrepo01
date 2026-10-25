@@ -30,6 +30,10 @@ export const SERVER_CODE_COPY: Record<string, string> = {
   RESOLUTION_FORBIDDEN: 'That resolution is never allowed.',
   RESTRICTION_DETAIL_FORBIDDEN: 'Custody text is not accepted.',
   // A2 close / reopen
+  // PRD-009.2: the remaining students are rendered from details (src/lib/remainingStudents.ts,
+  // contract DispositionIncompleteError, frozen at 3e45faa). On 1fe6030 the server sends no details
+  // (sessionService.ts:428-433), so this generic copy shows until Backend P2-094 lands. The
+  // message string is never parsed.
   DISPOSITION_INCOMPLETE: 'A student has no terminal disposition yet.',
   HELD_STAFF_REQUIRED: 'A held student needs named responsible staff (set on the hold).',
   RECONCILIATION_INCOMPLETE:
@@ -56,6 +60,12 @@ export const SERVER_CODE_COPY: Record<string, string> = {
   // P2-086 (R-2): handoff association check, which the server runs before VISIT_DISASSOCIATED.
   NOT_ASSOCIATED:
     'This student is not associated with that visit in this session, so the handoff was refused. Nothing changed. Refresh to see the current state.',
+  // P2-086 (R-1) / P2-088 (D3): Enhanced handoff refusals (403). Party-neutral: the committed
+  // release can belong to a guardian or a delegate party. These are refusals, not role denials.
+  AUTHORIZATION_INVALID:
+    'Handoff refused: the server found no committed Enhanced release for this student at this visit (guardian or delegate party), or the party is no longer eligible. This is not a role problem. Nothing changed. The RCC does not reserve or commit a release.',
+  DRIVER_VERIFICATION_REQUIRED:
+    'Handoff refused: Enhanced Security needs a driver verification recorded on this visit first. This is not a role problem. Nothing changed.',
   // Exception owner (P2-048a/b)
   OWNER_NOT_ELIGIBLE:
     'The chosen owner is not an active staff member with a staff membership at this school. Nothing changed.',
@@ -90,6 +100,22 @@ export const NON_CONFLICT_409 = new Set([
 
 export function isRefusalNotConflict(status: number, code: string): boolean {
   return status === 409 && NON_CONFLICT_409.has(code);
+}
+
+/**
+ * P2-096: 403 codes that are business refusals on the Enhanced handoff, not role or school
+ * denials. The signed-in role is allowed; the server refused this one request. Screens show the
+ * reason and stay usable instead of switching to the "denied" screen state.
+ */
+export const NON_DENIAL_403 = new Set(['AUTHORIZATION_INVALID', 'DRIVER_VERIFICATION_REQUIRED']);
+
+export function isRefusalNotDenial(status: number, code: string): boolean {
+  return status === 403 && NON_DENIAL_403.has(code);
+}
+
+/** Either kind of business refusal (409 not-a-conflict, or 403 not-a-denial). */
+export function isBusinessRefusal(status: number, code: string): boolean {
+  return isRefusalNotConflict(status, code) || isRefusalNotDenial(status, code);
 }
 
 /**

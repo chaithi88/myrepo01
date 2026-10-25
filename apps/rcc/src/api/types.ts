@@ -6,6 +6,8 @@ export interface ApiErrorBody {
   code?: string;
   message?: string;
   requestId?: string;
+  /** Code-specific structured detail, when the contract defines one (e.g. DispositionIncompleteError). */
+  details?: unknown;
 }
 
 export interface MeResponse {
@@ -83,6 +85,8 @@ export interface DismissalDto {
   safeDisposition?: string;
   /** P2-042 hold response: named responsible staff, when the hold carried one. */
   responsibleStaffId?: string | null;
+  /** P2-050b hold/retain detail: the reason exactly as the server stored it (null when none). */
+  reason?: string | null;
 }
 
 export interface SignalCommandDto {

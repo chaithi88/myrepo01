@@ -43,6 +43,8 @@ export class CloudApiError extends Error {
   readonly code: string;
   readonly requestId?: string;
   readonly retryable: boolean;
+  /** Structured `details` from the error body, untouched (validated by the consumer). */
+  readonly details?: unknown;
 
   constructor(status: number, body: ApiErrorBody, fallback: string) {
     super(body.message ?? fallback);
@@ -50,6 +52,7 @@ export class CloudApiError extends Error {
     this.status = status;
     this.code = body.code ?? 'UNKNOWN';
     this.requestId = body.requestId;
+    this.details = body.details;
     this.retryable = status >= 500 || status === 408 || status === 429;
   }
 

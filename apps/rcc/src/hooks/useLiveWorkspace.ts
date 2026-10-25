@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { buildDismissalHoldBody } from '../lib/holdBody.js';
-import { explainServerCode, isRefusalNotConflict } from '../lib/serverCodes.js';
+import { explainServerCode } from '../lib/serverCodes.js';
+import { classifyLiveError } from '../lib/liveErrorClass.js';
+import { resolveSchoolDate, schoolTimezoneFromServer } from '../lib/schoolDate.js';
 import { HandoffVisitDisassociatedError, handoffOrBlock } from '../lib/handoffBlock.js';
 import { CloudApiClient, CloudApiError, defaultConfigFromEnv } from '../api/client.js';
 import { OAKRIDGE } from '../api/oakridge.js';
@@ -19,17 +21,7 @@ import {
   DEFAULT_RECOMMENDED_STALE_AFTER_MS,
   shouldShowStaleBanner,
 } from '../lib/freshness.js';
-import { forcedStateFromSearch, resolveScreenState, type LiveScreenState } from '../lib/screenState.js';
-
-function todaySchoolDate(): string {
-  const fmt = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/Chicago',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  });
-  return fmt.format(new Date());
-}
+import { forcedStateFromSearch, liveHighImpactDisabled, resolveScreenState, type LiveScreenState } from '../lib/screenState.js';
 
 export type LiveTransport = 'sse' | 'poll' | 'none';
 
@@ -94,10 +86,12 @@ export function useLiveWorkspace() {
     forced,
   });
 
-  const highImpactDisabled = stale || offline || screenState === 'denied';
+  const highImpactDisabled = liveHighImpactDisabled({ stale, offline, screenState });
 
   const applyError = useCallback((err: unknown) => {
-    if (err instanceof HandoffVisitDisassociatedError) {
+    // P2-096: one shared, tested classification (src/lib/liveErrorClass.ts).
+    const kind = classifyLiveError(err);
+    if (kind === 'handoff_disassociated' && err instanceof HandoffVisitDisassociatedError) {
       // Visit-observation disassociation at handoff (P2-048b). Not an exception resolution and
       // not a version conflict; no re-link workflow exists, so nothing is retried or offered.
       setError(err.message);
@@ -105,23 +99,25 @@ export function useLiveWorkspace() {
       return;
     }
     if (err instanceof CloudApiError) {
-      if (err.code === 'OFFLINE' || err.status === 0) {
+      if (kind === 'offline') {
         setOffline(true);
         setError(err.message);
         return;
       }
-      if (err.isDenied) {
-        setDenied(true);
-        setError(`${err.code}: ${err.message}`);
-        return;
-      }
-      if (isRefusalNotConflict(err.status, err.code)) {
-        // e.g. 409 VISIT_DISASSOCIATED from POST /v1/batches, /stage, /authorize-exit (P2-042d).
+      if (kind === 'refusal') {
+        // e.g. 409 VISIT_DISASSOCIATED from POST /v1/batches, /stage, /authorize-exit (P2-042d), or
+        // P2-096: 403 AUTHORIZATION_INVALID / DRIVER_VERIFICATION_REQUIRED from the Enhanced handoff.
+        // A refusal of one request, not a role denial: the screen does not switch to "denied".
         setError(explainServerCode(err.code, err.message));
         setAction({ phase: 'failed', label: err.code, detail: explainServerCode(err.code) });
         return;
       }
-      if (err.isConflict) {
+      if (kind === 'denied') {
+        setDenied(true);
+        setError(`${err.code}: ${err.message}`);
+        return;
+      }
+      if (kind === 'conflict') {
         setStale(true);
         setError(
           `Conflict ${err.code}: ${err.message}. Refresh before retrying.`,
@@ -456,10 +452,18 @@ export function useLiveWorkspace() {
   );
 
   const openAndStartSession = useCallback(async () => {
+    // P2-096: the school date comes from the server-reported school timezone only. Unknown
+    // timezone ⇒ explicit unavailable state and nothing is sent (no guessed date).
+    const today = resolveSchoolDate(schoolTimezoneFromServer(me, session));
+    if (!today.ok) {
+      setError(`${today.code}: ${today.message}`);
+      setAction({ phase: 'failed', label: 'open session', detail: today.message });
+      return;
+    }
     await runAction('open session', async () => {
       const created = await client.createSession({
         schoolId: OAKRIDGE.schoolId,
-        schoolDate: todaySchoolDate(),
+        schoolDate: today.schoolDate,
         mode: modeChoice,
         policyRevision: 1,
       });
@@ -474,10 +478,11 @@ export function useLiveWorkspace() {
       generatedAtRef.current = null;
       await refresh();
     });
-  }, [client, modeChoice, refresh, runAction]);
+  }, [client, me, modeChoice, refresh, runAction, session]);
 
   const queueSyntheticVisit = useCallback(async () => {
-    if (!session) return;
+    // P2-096: no write on stale/offline/denied data (the button is also disabled).
+    if (!session || highImpactDisabled) return;
     await runAction('queue visit', async () => {
       await client.createVisit({
         sessionId: session.sessionId,
@@ -488,7 +493,7 @@ export function useLiveWorkspace() {
       });
       await reloadSessionLists(session.sessionId);
     });
-  }, [client, reloadSessionLists, runAction, session]);
+  }, [client, highImpactDisabled, reloadSessionLists, runAction, session]);
 
   const createAndLockBatch = useCallback(
     async (visitIds: string[]) => {
@@ -632,6 +637,8 @@ export function useLiveWorkspace() {
   /** Demo: force stale by attempting mutation with wrong expectedVersion */
   const demoStaleConflict = useCallback(
     async (batch: BatchDto) => {
+      // P2-096: no write on stale/offline/denied data (the button is also disabled).
+      if (highImpactDisabled) return;
       await runAction('stale conflict demo', async () => {
         await client.lockBatch(batch.batchId, {
           expectedVersion: 0,
@@ -639,7 +646,7 @@ export function useLiveWorkspace() {
         });
       });
     },
-    [client, runAction],
+    [client, highImpactDisabled, runAction],
   );
 
   const demoDenied = useCallback(async () => {
@@ -687,6 +694,7 @@ export function useLiveWorkspace() {
     refresh,
     pollSnapshot,
     openAndStartSession,
+    schoolDate: resolveSchoolDate(schoolTimezoneFromServer(me, session)),
     queueSyntheticVisit,
     createAndLockBatch,
     stageBatch,
