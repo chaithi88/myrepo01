@@ -2038,5 +2038,84 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
   });
 }
 
+// P2-097g: stageBatch studentIds validation (PF-3; Backend P2-103 to implement).
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const dir = join(root, 'fixtures', 'responses');
+  const v = (n) => ajv.getSchema(`rideguard-openapi#/components/schemas/${n}`);
+  const run = (name, fn) => { try { const r = fn(); console.log(`PASS P2-097g ${name}${r ? `: ${r}` : ''}`); passed += 1; } catch (err) { console.error(`FAIL P2-097g ${name}: ${err.message}`); failed += 1; } };
+  const flat = (x) => (x ?? '').replace(/\s+/g, ' ');
+  const op = doc.paths['/batches/{batchId}/stage'].post;
+  run('StageBatchRequest.studentIds required, minItems 1, uniqueItems, uuid items', () => {
+    const inner = doc.components.schemas.StageBatchRequest.allOf[1];
+    const t = inner.properties.studentIds;
+    if (!inner.required.includes('studentIds') || t.type !== 'array' || t.minItems !== 1 || t.uniqueItems !== true || t.items.format !== 'uuid' || t.nullable) throw new Error('shape');
+  });
+  run('request fixtures (1 valid, 6 invalid)', () => {
+    const val = v('StageBatchRequest');
+    const cases = [
+      ['stage-batch-request.valid.json', true],
+      ['stage-batch-request.missing-student-ids.invalid.json', false],
+      ['stage-batch-request.null-student-ids.invalid.json', false],
+      ['stage-batch-request.empty-student-ids.invalid.json', false],
+      ['stage-batch-request.duplicate-student-ids.invalid.json', false],
+      ['stage-batch-request.string-student-ids.invalid.json', false],
+      ['stage-batch-request.non-uuid-element.invalid.json', false],
+    ];
+    for (const [f, ok] of cases) if (val(loadJson(join(dir, f))) !== ok) throw new Error(`${f} must be ${ok ? 'accepted' : 'rejected'}`);
+    return `${cases.length} fixtures`;
+  });
+  run('stageBatch declares 401/403/404/422 with server codes, order, no-write and P2-103 gap', () => {
+    const desc = (c) => flat(op.responses[c]?.description);
+    if (!desc('401').includes('UNAUTHENTICATED')) throw new Error('401');
+    for (const k of ['CROSS_SCHOOL_DENIED', 'ROLE_DENIED']) if (!desc('403').includes(k)) throw new Error(`403 ${k}`);
+    for (const k of ['BATCH_NOT_FOUND', 'SESSION_NOT_FOUND']) if (!desc('404').includes(k)) throw new Error(`404 ${k}`);
+    if (!desc('422').includes('VALIDATION') || op.responses['422'].content['application/json'].example.code !== 'VALIDATION') throw new Error('422');
+    const d = flat(op.description);
+    const order = ['401 `UNAUTHENTICATED`', '403 `ROLE_DENIED`', '422 `VALIDATION` on the body', '404 `BATCH_NOT_FOUND`', '409 `VERSION_CONFLICT`'];
+    let at = -1; for (const k of order) { const i = d.indexOf(k); if (i <= at) throw new Error(`order: ${k}`); at = i; }
+    for (const k of ['writes nothing', 'P2-103', '500 `INTERNAL`', '`[]` is 200', 'CROSS_SCHOOL_DENIED` (nothing written)']) if (!d.includes(k)) throw new Error(`description: ${k}`);
+    if (!v('ErrorBody')(loadJson(join(dir, 'stage-batch.validation.error.json')))) throw new Error('error fixture');
+  });
+}
+
+// P2-097h: Backend P2-101 (NF-9/10/11) as built, documented.
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const dir = join(root, 'fixtures', 'responses');
+  const run = (name, fn) => { try { const r = fn(); console.log(`PASS P2-097h ${name}${r ? `: ${r}` : ''}`); passed += 1; } catch (err) { console.error(`FAIL P2-097h ${name}: ${err.message}`); failed += 1; } };
+  const flat = (x) => (x ?? '').replace(/\s+/g, ' ');
+  const errBody = ajv.getSchema('rideguard-openapi#/components/schemas/ErrorBody');
+  run('validateQrPresentation 409 VISIT_PARTY_CONFLICT (bound rows only; Q3 OPEN) + audit actions', () => {
+    const op = doc.paths['/enhanced/qr/validate']?.post ?? Object.values(doc.paths).map((p) => p.post).find((o) => o?.operationId === 'validateQrPresentation');
+    const r = op.responses['409'];
+    if (!r || !flat(r.description).includes('VISIT_PARTY_CONFLICT')) throw new Error('409 not declared');
+    const fx = loadJson(join(dir, 'validate-qr.visit-party-conflict.error.json'));
+    if (!errBody(fx) || fx.code !== 'VISIT_PARTY_CONFLICT' || r.content['application/json'].example.code !== fx.code) throw new Error('fixture/example');
+    const d = flat(op.description);
+    for (const k of ['pending', 'committed', 'Nothing is written', 'still OPEN for Chandra', 'protects only rows bound to a reservation', 'visit_party.qr_validate_record', 'visit_party.qr_validate_replace', '`before_state` = the replaced party', 'source = qr_validate']) {
+      if (!d.includes(k) && !(k === 'pending' && d.includes('not yet expired'))) throw new Error(`description: ${k}`);
+    }
+  });
+  run('commitDelegationConsumption 409 lists IDEMPOTENCY_KEY_REUSE (different delegation or reservation)', () => {
+    const op = doc.paths['/delegations/{delegationId}/commit-consumption'].post;
+    const r = op.responses['409'];
+    const d = flat(r.description);
+    if (!d.includes('IDEMPOTENCY_KEY_REUSE') || !d.includes('different delegation or a different reservation')) throw new Error('409 text');
+    const fx = loadJson(join(dir, 'commit-consumption.idempotency-key-reuse.error.json'));
+    if (!errBody(fx) || r.content['application/json'].example.code !== fx.code) throw new Error('fixture/example');
+  });
+  run('authorizeHandoff NF-10 binding replaces "any verification on that visit"; person binding OPEN', () => {
+    const op = Object.values(doc.paths).map((p) => p.post).find((o) => o?.operationId === 'authorizeHandoff');
+    const d = flat(op.description);
+    if (d.includes('or, when omitted, any verification on that visit')) throw new Error('stale P2-097b text');
+    for (const k of ['names the committed party', 'at or after', 'authorizationRevision', 'DRIVER_VERIFICATION_REQUIRED', 'Check order is unchanged', 'inside the write transaction']) if (!d.includes(k)) throw new Error(`description: ${k}`);
+    const rv = Object.values(doc.paths).map((p) => p.post).find((o) => o?.operationId === 'recordDriverVerification');
+    if (!flat(rv.description).includes('OPEN (Architect + Chandra): person binding')) throw new Error('OPEN person binding');
+  });
+}
+
 console.log(`---\npassed=${passed} failed=${failed}`);
 process.exit(failed === 0 ? 0 : 1);

@@ -302,3 +302,73 @@ Route `POST /batches/{batchId}/stage` (`stageBatch`): `register.ts:507-536` → 
 - What a declared fix would look like: the contract convention is in `components/responses/MalformedJsonBody` ("`VALIDATION` has two statuses"). **400 `VALIDATION` means the body can't be parsed; 422 `VALIDATION` means a field in a parsed body is invalid.** A missing, null, non-array, empty or non-uuid `studentIds` is field-level, so the convention points to **422 `VALIDATION`**, checked before any lookup or write, with nothing written. If Backend prefers 400, that departs from the convention and needs a ruling. Alternatively a specific code (for example `STUDENTS_REQUIRED`, following the existing `*_REQUIRED` family) could be used.
 - The contract change that would follow: `StageBatchRequest.studentIds` gets `minItems: 1` (and possibly `uniqueItems`), plus a declared 422 `VALIDATION` and the existing 401/403/404 on stage.
 - **OPEN (Coordinator with Backend):** whether an empty list is a client error at all (the specs don't say). If it is, use 400 or 422. Not decided here.
+
+## Part 9: stageBatch `studentIds` validation contract (P2-097g, Architect, Oct 25 2026 ~3:55 PM CT)
+Backend agreed to the PF-3 contract (as reported by Coordinator). Branch `task/P2-097g-stage-validation` was cut from main `8b22595`, which already includes P2-097f (`91affd4`).
+
+- `StageBatchRequest.studentIds`: required, `minItems: 1`, `uniqueItems: true`, items `string`/`uuid`.
+- stageBatch responses now declare:
+  - 401 `UNAUTHENTICATED`.
+  - 403 `CROSS_SCHOOL_DENIED` / `ROLE_DENIED`, plus a per-student `CROSS_SCHOOL_DENIED` inside the transaction.
+  - 404 `BATCH_NOT_FOUND` / `SESSION_NOT_FOUND`.
+  - 422 `VALIDATION`, inline with ErrorBody and an example, following the per-route 422 convention. The repo has no shared 422 component.
+  - The 400 description now also lists `SCHOOL_SCOPE_REQUIRED` and `IDEMPOTENCY_KEY_MISSING`.
+- Server codes checked read-only:
+  - `auth/actor.ts`: 401 `UNAUTHENTICATED` at :32, :36 and :52; 400 `SCHOOL_SCOPE_REQUIRED` at :44; 403 `CROSS_SCHOOL_DENIED` at :66-71; 403 `ROLE_DENIED` in `requireRole` at :152-159; 400 `IDEMPOTENCY_KEY_MISSING` at :115.
+  - `batchService.ts:154`: 404 `BATCH_NOT_FOUND`, scoped to school and tenant.
+  - `sessionService.ts:145`: 404 `SESSION_NOT_FOUND`.
+- Order documented in the route description:
+  1. 401.
+  2. Caller checks (400 school scope, 403 membership, 403 role, 400 idempotency key).
+  3. 422 body.
+  4. 404 batch, then 409 `VISIT_DISASSOCIATED`, then 404 session.
+  5. 409 version/state, at pre-check and then in the transaction.
+  6. Per-student 403/409 inside the transaction, which rolls back everything.
+- A refusal writes nothing.
+- **Deviation from the brief's order:** the brief put 422 before all 403/404. The caller-level 403s (`CROSS_SCHOOL_DENIED` membership, `ROLE_DENIED`) come from `resolveActor`/`requireRole`, which run before the handler on every school-scoped route (`register.ts:512`). So I placed them before 422, and 422 comes before any batch, session or dismissal lookup. If Coordinator wants 422 ahead of the role gate, that's a one-line change. **OPEN for Coordinator/Backend.**
+- **Server gap until Backend P2-103:** missing or null studentIds gives 500 `INTERNAL` (no write); `[]` gives 200 **with a write**; a string gives 403 `CROSS_SCHOOL_DENIED` (no write). Duplicates and non-uuid elements aren't body-checked. This is noted in the route and in the 422 description.
+- Related precedent, not changed: `createBatch` returns 400 `VISITS_REQUIRED` for an empty `visitIds` (`batchService.ts:165-166`). This differs from the 422 convention. **OPEN** if Coordinator wants it aligned.
+- Fixtures:
+  - `stage-batch-request.valid.json`
+  - `stage-batch-request.{missing,null,empty,duplicate,string}-student-ids.invalid.json`
+  - `stage-batch-request.non-uuid-element.invalid.json`
+  - `stage-batch.validation.error.json`
+- Validator block `P2-097g` (3 tests). ajv-formats enforces uuid. `npm test`: **passed=194 failed=0** (191 on main before).
+
+## Part 10: Backend P2-101 (NF-9/10/11) as built, documented (P2-097h, Architect, Oct 25 2026 ~4:10 PM CT)
+- Branch `task/P2-097h-p2101-contract`, cut from the P2-097g tip `11e0899` because P2-097g isn't merged into main yet (main is `8b22595`).
+- Backend P2-101 is already on main (merge `050d719`); `services/cloud-api/src` is identical at `25e89fa` and main. Everything below was read only, with `git show 25e89fa:…`. Documentation only; no behaviour decided.
+
+### What changed and where
+1. **QR validate 409 `VISIT_PARTY_CONFLICT`**
+   - Server, `authorizationProtocolService.ts` at `25e89fa`: `partyHasLiveReservation` :308-325, `recordDelegateVisitParty` :346-414, the 409 at :385-386 via `visitPartyConflict` :287-289.
+   - The 409 fires when the existing (visit, student) row names a different party and a reservation for that row (or a legacy null `visit_party_id`) is committed, or is uncommitted and unexpired. Nothing is written. The same delegation re-validating gets 200 with no write.
+   - Contract: `validateQrPresentation` now has a description and a declared 409 with an example.
+   - The note states that QR overwrite of an unbound guardian row is unchanged. That includes a row whose reservation expired uncommitted. **Q3 stays OPEN for Chandra**; this 409 only protects bound rows.
+2. **Delegation commit-consumption `IDEMPOTENCY_KEY_REUSE`**
+   - Server: `authorizationProtocolService.ts:800-809`. A prior commit for the key that belongs to a different delegation or reservation (or a guardian-party commit) gets 409 and nothing is written.
+   - Contract: the `commitDelegationConsumption` 409 lists it explicitly and has an example.
+3. **Enhanced handoff binding (NF-10)**
+   - Applies to **`authorizeHandoff`** only (server `authorizeRelease`). `confirmPhysicalHandoff` doesn't check verification.
+   - Server, `dismissalService.ts`: `boundDriverVerification` :502-541; the pre-check at :582-587; the in-transaction re-check at :616-619. `recordedAt` comes from the app clock (`verificationService.ts:60-74`).
+   - Contract: the P2-097b "any verification on that visit" text is replaced. With a committed consumption, a verification counts only if all of these hold:
+     - it's on the visit (and is the named one);
+     - the current `visit_party` row names the committed party, and is the same row when the reservation is bound;
+     - `recordedAt` is at or after the party's `recordedAt`;
+     - for a delegate, it matches the reservation's revision.
+   - Exact semantics for a missing row: a guardian or bound commit fails; an unbound delegate commit is checked on visit and revision only.
+   - Without a commit, the old visit-level check stays, so the outcome is `AUTHORIZATION_INVALID` as before. Failure is 403 `DRIVER_VERIFICATION_REQUIRED`, and the order is unchanged.
+   - `recordDriverVerification` got a description.
+4. **Audit actions**
+   - `visit_party.qr_validate_record` (no before state) and `visit_party.qr_validate_replace` (`before_state` = the replaced party, including the old `actor_role`/`source`).
+   - Both use `entity_type=visit_party`, `source=qr_validate` and `reason=actor_role=<role>` (`auditVisitParty` :416-446).
+   - The contract and docs have no central list of audit actions. I documented them in the `validateQrPresentation` description and added an update note to `docs/architecture/RG016_GUARDIAN_ARRIVAL_PROPOSAL.md` §3.3, which covers the `source`/`actor_role` columns.
+5. **OPEN (Architect + Chandra): person binding**
+   - `driverPersonId` is stored as free-text `person_ref` and has no contracted link to the party, so the server can't check it against the actual person.
+   - Recorded in `recordDriverVerification`, on the `DriverVerificationRequest.driverPersonId` description, and as a row in `ARCHITECTURE_STATUS.md` "Future ADR items". No fix designed.
+
+### Files, tests and notes
+- Fixtures: `validate-qr.visit-party-conflict.error.json`, `commit-consumption.idempotency-key-reuse.error.json`.
+- Validator block `P2-097h` (3 tests). `npm test`: **passed=197 failed=0** (194 at P2-097g).
+- Not changed: Part 3's row at line 72 above ("any verification on the visit") is a historical P2-097b finding. The contract text it described has now been superseded.
+- Backend's demo note (P2-101 follow-up 4: the seeded verification predates the party, so the demo needs a fresh verification) applies to apps and seed, which are outside my scope. Listed only.
