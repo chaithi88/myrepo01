@@ -245,7 +245,15 @@ Rule: validate ≠ consume. No reserve-release / commit-consumption in the demo,
    **Side effect:** a valid validate records the delegate as the visit's arriving party for that student
    (`visit_party` upsert). On visit `…11`/Jordan this **overwrites Avery's guardian row** (Q3 behaviour), changing
    the guardian-arrival demo state. Run the delegate demo after the guardian demo, or on a fresh visit.
-4. Negative: an unknown token → `valid:false, QR_UNKNOWN`; a revoked grant → `GRANT_REVOKED`. Stop. No reserve/commit.
+4. **Record a fresh driver verification (required since P2-101, main 050d719).** After the QR validate (step 3), or
+   after a guardian arrival confirm (§7a), and **before any Enhanced handoff**, the Oak Enhanced Verifier records a
+   new driver verification on the same visit in Teacher `/pickup` → **EnhancedVerifierPanel**.
+   API: `POST /v1/visits/bbbb2222-2222-4222-8222-222222222211/driver-verifications` + Idempotency-Key, body
+   `{driverPersonId, approvedMethod, authorizationRevision, evidenceReference?, expectedVersion?}`.
+   Why: the **seeded** Oak verification predates the newly recorded party, so P2-101 no longer accepts it. Without the
+   fresh record, the Enhanced handoff returns 403 `DRIVER_VERIFICATION_REQUIRED`. This is a real write (verification row,
+   audit, idempotency). Count it in the before/after row-count delta. Never edit the DB directly, and never backdate it.
+5. Negative: an unknown token → `valid:false, QR_UNKNOWN`; a revoked grant → `GRANT_REVOKED`. Stop. No reserve/commit.
 
 ### 7c. Delegate-flow gaps: 1fe6030 vs the e453dc0 demo
 | Needed by 1fe6030 | e453dc0 demo today | Impact |
