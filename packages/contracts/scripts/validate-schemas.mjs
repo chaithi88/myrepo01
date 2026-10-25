@@ -2117,5 +2117,24 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
   });
 }
 
+// P2-097i: stageBatch studentIds duplicates are case-insensitive (stricter than uniqueItems).
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const run = (name, fn) => { try { const r = fn(); console.log(`PASS P2-097i ${name}${r ? `: ${r}` : ''}`); passed += 1; } catch (err) { console.error(`FAIL P2-097i ${name}: ${err.message}`); failed += 1; } };
+  const flat = (x) => (x ?? '').replace(/\s+/g, ' ');
+  run('case-only duplicate fixture: schema accepts (uniqueItems is exact), documented rule rejects', () => {
+    const body = loadJson(join(root, 'fixtures', 'responses', 'stage-batch-request.case-duplicate-student-ids.invalid.json'));
+    const [a, b] = body.studentIds;
+    if (a === b || a.toLowerCase() !== b.toLowerCase()) throw new Error('fixture must differ only in case');
+    if (!ajv.getSchema('rideguard-openapi#/components/schemas/StageBatchRequest')(body)) throw new Error('expected JSON Schema to accept (gap is the point of this test)');
+    const lower = body.studentIds.map((x) => x.toLowerCase());
+    if (new Set(lower).size === lower.length) throw new Error('case-insensitive rule must reject');
+    const t = doc.components.schemas.StageBatchRequest.allOf[1].properties.studentIds;
+    const d = flat(t.description) + ' ' + flat(doc.paths['/batches/{batchId}/stage'].post.description);
+    for (const k of ['case-insensitive', 'differ only in letter case', 'stricter than']) if (!d.includes(k)) throw new Error(`description: ${k}`);
+  });
+}
+
 console.log(`---\npassed=${passed} failed=${failed}`);
 process.exit(failed === 0 ? 0 : 1);

@@ -599,7 +599,9 @@ paths:
         **P2-097g (PF-3; agreed with Backend, target Backend P2-103):** `studentIds`
         is required, a non-empty array of unique uuid strings. A body where it is
         missing, `null`, not an array, empty, has duplicates, or has a non-uuid
-        element is 422 `VALIDATION`.
+        element is 422 `VALIDATION`. Duplicates are compared case-insensitively
+        (UUIDs are case-insensitive), so two ids that differ only in letter case are
+        duplicates and get 422 `VALIDATION`, which is stricter than `uniqueItems` (P2-097i).
 
         **Order of refusals** (a refusal writes nothing: no batch or dismissal change,
         audit, signal, outbox or idempotency completion):
@@ -4568,6 +4570,10 @@ components:
               description: |
                 P2-097g (PF-3): required, non-empty, unique, uuid strings. Anything else
                 is 422 `VALIDATION` before any lookup; nothing is written.
+                **Duplicates are detected case-insensitively (P2-097i)**, because UUIDs are
+                case-insensitive. Two ids that differ only in letter case are duplicates
+                and get 422 `VALIDATION`. This is stricter than JSON Schema `uniqueItems`,
+                which compares strings exactly and would accept them.
               items: { type: string, format: uuid }
     AuthorizeHandoffRequest:
       allOf:

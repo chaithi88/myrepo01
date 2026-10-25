@@ -204,3 +204,4 @@ Runnable implementation, meaningful tests with observed results, no fabricated e
 - Untriaged: p2-035 browser journey PGlite flake; one PGlite cloud-api flake (media-url-sec010-p2-027) on 2026-10-25.
 - RG-016 not met: PRD-009.1/T41 bus & walker dismissal (decision pending); no absent/visit-exit/batch-close routes.
 - Wider roadmap NOT started/complete: native apps, displays (beyond scoping test), website, integrations, analytics, deployment tooling; SEC-004 open; G1 simulated only.
+- Consistency: createBatch returns 400 `VISITS_REQUIRED` for empty `visitIds`, while stageBatch (P2-097g) uses 422 `VALIDATION` for field errors. The code is frozen; kept this wave per Coordinator, Oct 25. Revisit with a versioned change if aligning.
