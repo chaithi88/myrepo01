@@ -12,13 +12,15 @@ import { seedSyntheticFixture, SEED_SCHOOL_DATE } from '../src/db/seed.js';
 import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import { authHeaders } from './helpers/authHeaders.js';
+import { openTestDb } from './helpers/testDrivers.js';
 import { codePointLength } from '../src/util/textLimits.js';
 
 const ADMIN = '33333333-3333-4333-8333-333333059b01';
 const OPER = '33333333-3333-4333-8333-333333059b02';
 const OPER2 = '33333333-3333-4333-8333-333333059b03';
 const PICKUP = '33333333-3333-4333-8333-333333059b04';
-const DRIVER = process.env.CLOUD_DB_DRIVER === 'pglite' ? 'pglite' : 'sqljs';
+// P2-094: RG_TEST_TCP_PG=1 runs this file on the throwaway TCP pg (helpers/testDrivers.ts).
+const DRIVER = process.env.RG_TEST_TCP_PG === '1' ? 'pg' : process.env.CLOUD_DB_DRIVER === 'pglite' ? 'pglite' : 'sqljs';
 
 function headers(actor: string, school = IDS.schoolOak, idem?: string) {
   return authHeaders(actor, school, idem);
@@ -57,7 +59,7 @@ describe(`P2-059b/c owner-reserve-rules (${DRIVER})`, { concurrency: 1 }, () => 
   }
 
   before(async () => {
-    db = await openCloudDb({ filePath: null, seed: seedSyntheticFixture });
+    db = DRIVER === 'pg' ? await openTestDb('pg') : await openCloudDb({ filePath: null, seed: seedSyntheticFixture });
     app = await buildApp(db);
     await app.ready();
     await insertUser(ADMIN, ['school_admin']);
