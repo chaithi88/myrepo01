@@ -33,10 +33,11 @@ export type DelegatePassSnapshot = {
   claimTokenFingerprint: string;
   outcome: GrantOutcome;
   schoolName: string;
-  schoolDate: string;
+  /** null only on invalid/denied snapshots (no resolvable grant); always set when built from a grant. */
+  schoolDate: string | null;
   windowLabel: string;
-  windowStart: string;
-  windowEnd: string;
+  windowStart: string | null;
+  windowEnd: string | null;
   /**
    * P2-094 / contract P2-097: IANA timezone of the grant's school (`school.timezone`). Display
    * only; instants stay UTC and the server stays the authority on expiry. null when the school
@@ -287,10 +288,11 @@ function emptyInvalidSnapshot(claimToken: string): DelegatePassSnapshot {
     claimTokenFingerprint: fingerprintClaimToken(claimToken || '__empty__'),
     outcome: 'invalid',
     schoolName: '',
-    schoolDate: '',
+    // P2-094: null, never "" (Coordinator's decision via Architect, Oct 25; amended contract pending).
+    schoolDate: null,
     windowLabel: '',
-    windowStart: '',
-    windowEnd: '',
+    windowStart: null,
+    windowEnd: null,
     timezone: null,
     instructions: INSTRUCTIONS,
     childLabel: null,
