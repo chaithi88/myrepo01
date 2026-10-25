@@ -370,6 +370,35 @@ export async function closeSession(
   return db.transaction(() => closeSessionInTransaction(db, actor, sessionId, raw));
 }
 
+/** PRD-009.2: one entry per non-terminal dismissal, ordered by displayName (case-insensitive), then studentId. */
+async function remainingStudentsFor(
+  db: DbClient,
+  actor: ActorContext,
+  incomplete: DispositionRow[],
+): Promise<Array<{ studentId: string; displayName: string; dismissalId: string; state: string }>> {
+  const out: Array<{ studentId: string; displayName: string; dismissalId: string; state: string }> = [];
+  for (const d of incomplete) {
+    const student = await db.get<{ display_name: string }>(
+      `SELECT display_name FROM student WHERE id = ? AND school_id = ? AND tenant_id = ?`,
+      [d.student_id, actor.schoolId, actor.tenantId],
+    );
+    out.push({
+      studentId: String(d.student_id),
+      // Dismissal rows are already school+tenant scoped; a missing student row stays generic.
+      displayName: student ? String(student.display_name) : 'Student',
+      dismissalId: String(d.id),
+      state: String(d.state),
+    });
+  }
+  out.sort((a, b) => {
+    // Same comparison as the contract validator (P2-097 Part 4): lower-cased localeCompare, then studentId.
+    const k = a.displayName.toLowerCase().localeCompare(b.displayName.toLowerCase());
+    if (k !== 0) return k;
+    return a.studentId < b.studentId ? -1 : a.studentId > b.studentId ? 1 : 0;
+  });
+  return out;
+}
+
 async function closeSessionInTransaction(
   db: DbClient,
   actor: ActorContext,
@@ -423,15 +452,23 @@ async function closeSessionInTransaction(
     state: string;
     responsibleStaffId: string | null;
   }> = [];
+  // RG-016 PRD-009.2 (Architect frozen shape, Oct 25): collect EVERY non-terminal dismissal before
+  // refusing, and name them in details. Actor school + tenant scope only; names only (no guardian,
+  // contact, restriction or custody data); generic message. Refusal writes nothing (txn rolls back).
+  // HELD_STAFF_REQUIRED is checked only after this completeness check.
+  const incomplete = dismissals.filter((d) => !TERMINAL_DISPOSITIONS.has(String(d.state)));
+  if (incomplete.length > 0) {
+    const remainingStudents = await remainingStudentsFor(db, actor, incomplete);
+    throw new ApiError(
+      409,
+      'DISPOSITION_INCOMPLETE',
+      'Session has students without a terminal disposition',
+      undefined,
+      { remainingCount: remainingStudents.length, remainingStudents },
+    );
+  }
   for (const dismissal of dismissals) {
     const state = String(dismissal.state);
-    if (!TERMINAL_DISPOSITIONS.has(state)) {
-      throw new ApiError(
-        409,
-        'DISPOSITION_INCOMPLETE',
-        `Dismissal ${dismissal.id} is ${state} and has no terminal disposition`,
-      );
-    }
     let responsibleStaffId: string | null = null;
     if (state === 'held') {
       responsibleStaffId = await namedHoldStaff(
