@@ -83,6 +83,7 @@ diff /tmp/c.txt evidence/test-runs/2026-10-25-p2-092-refresh-prep/counts-live-af
 
 # 1h. App deps + build in the serving worktree (lockfile, no upgrades; never symlink another checkout)
 cd $W && npm ci && npm run build -w @rideguard/domain -w @rideguard/api-client -w @rideguard/device-adapters
+# NOTE: a fresh worktree must run `npm run build -w @rideguard/domain` (included above) BEFORE starting cloud-api.
 # then start services (§5). No migrations, no seed.
 ```
 
@@ -236,7 +237,9 @@ Rule: validate ≠ consume. No reserve-release / commit-consumption in the demo,
    either get approval to start it (`npm run dev -w @rideguard/delegate-web`, loopback) or drive those three public
    endpoints by API.
 3. **Staff validates**: Teacher `/pickup` as **Oak Enhanced Verifier** (or pickup staff) → Enhanced verifier panel →
-   paste/scan the opaque token for visit `bbbb2222-…11`.
+   the operator copies or types the opaque token shown on the **fresh delegate pass** (delegate-web :3004) into the
+   verifier for visit `bbbb2222-…11`. Since Teacher P2-093c there's no seed QR token prefill and no Jordan banner.
+   Do **not** set `NEXT_PUBLIC_RIDEGUARD_DEMO_HELPERS`.
    API: `POST /v1/qr-presentations/validate` `{"opaqueToken":"…","visitId":"bbbb2222-2222-4222-8222-222222222211"}`
    + Idempotency-Key → `valid:true, consumed:false`.
    **Side effect:** a valid validate records the delegate as the visit's arriving party for that student
@@ -256,6 +259,8 @@ Rule: validate ≠ consume. No reserve-release / commit-consumption in the demo,
 
 
 ### 7d. Refresh-plan additions (Coordinator decisions, Oct 25)
+- **Timing (Oct 25):** the final tip is expected at about 6:15 PM CT, after Backend's P2-101 fix for Security findings NF-9/10/11. The refresh is around 7:30 PM CT, gated on QA P2-091 and Security P2-091s passing on that tip.
+- **Teacher verifier (P2-093c):** no token prefill or Jordan banner. The operator copies or types the token from the fresh delegate pass. `NEXT_PUBLIC_RIDEGUARD_DEMO_HELPERS` stays unset.
 These run only during an authorized refresh, after QA P2-091 and Security P2-091s pass on the final integrated tip.
 - **Fresh synthetic delegation, created through the normal API.** As guardian Avery (Parent UI, or `POST /v1/delegations`
   with Avery's actor headers and an `Idempotency-Key`; body per `createDelegation` in `services/cloud-api/src/services/`
