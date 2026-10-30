@@ -20,8 +20,17 @@ type Driver = 'sqljs' | 'pglite' | 'pg';
 const drivers: Driver[] = (process.env.RG_P2088_DRIVERS ?? 'sqljs,pglite')
   .split(',').map((d) => d.trim()).filter((d): d is Driver => d === 'sqljs' || d === 'pglite' || d === 'pg');
 const ROUNDS = Number(process.env.RG_P2088_RACE_ROUNDS ?? 25);
+// P2-117b (QA P2-108g F2): the counter is shared by every driver leg, so it must not run out of digits. The old
+// 2-hex-digit form reached 0x100 on the 3rd leg and produced a 13-char last group (not a uuid). Keep the file tag
+// '0881' and give the counter 8 hex digits, so the last group stays 12 lower-case hex chars and ids stay unique
+// across legs (one shared counter). Fail loud rather than ever emit a non-canonical id.
 let gSeq = 0x10;
-const newUserId = () => `33333333-3333-4333-8333-3333330881${(gSeq++).toString(16).padStart(2, '0')}`;
+const CANONICAL_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const newUserId = () => {
+  const id = `33333333-3333-4333-8333-0881${(gSeq++).toString(16).padStart(8, '0')}`;
+  if (!CANONICAL_UUID.test(id)) throw new Error(`P2-117b: test id generator produced a non-canonical uuid: ${id}`);
+  return id;
+};
 
 for (const driver of drivers) {
   describe(`P2-088 round 3 NF-4/5/7 (${driver})`, { concurrency: 1 }, () => {

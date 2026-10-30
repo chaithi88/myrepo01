@@ -1,0 +1,45 @@
+P2-117b — QA P2-108g F2: P2-088 race test, gSeq overflow on the 3rd matrix leg (test-only fix). All times CDT.
+Base: local main d30e6713 = d30e6713 "Merge QA P2-108g (f5a52e12 PASS; NF-18 journey cases)"; branch task/P2-117b-race-test-gseq.
+npm ci exit 0. Inodes on /: 82% before, 85% after npm ci (df -i). Disk 34%.
+TCP pg: throwaway 127.0.0.1:55318 (embedded PostgreSQL 18.4), creds masked. RG_P2088_RACE_ROUNDS default 25.
+
+Root cause (QA ROOT-CAUSE.txt, confirmed): the module-level gSeq is shared by all driver legs and was padded to 2 hex digits.
+  The 3rd leg's first id is 0x100, giving "...-3333330881100" (a 13-char group). pg and PGlite reject it at INSERT app_user;
+  sql.js stores it as TEXT.
+Fix (test only, services/cloud-api/test/release-commit-race-p2-088.test.ts:23-33):
+  ids are now 33333333-3333-4333-8333-0881<8-hex counter>. That keeps the file tag 0881 and keeps one shared counter, so ids are
+  unique across legs, with 4.29e9 of headroom. The last group is always 12 lower-case hex chars. A canonical lower-case uuid regex
+  guard throws if the generator ever emits a non-canonical id. Emails use id.slice(-8), which is the counter itself, so they stay unique.
+  No assertion, round count or race logic changed. No product code changed.
+
+BEFORE (commit 5e705fab, test at d30e6713)
+  sqljs,pglite,pg : 21 tests, 14 pass, 7 fail | sqljs 7/7, pglite 7/7, pg 0/7  (invalid input syntax for type uuid: "33333333-3333-4333-8333-3333330881100")
+  pg,sqljs,pglite : 21 tests, 14 pass, 7 fail | pg 7/7, sqljs 7/7, pglite 0/7
+AFTER (fix commit, all 6 leg orders + default)
+  sqljs,pglite,pg : 21/21 | sqljs 7/7, pglite 7/7, pg 7/7
+  pg,sqljs,pglite : 21/21 | pg 7/7, sqljs 7/7, pglite 7/7
+  sqljs,pg,pglite : 21/21
+  pglite,sqljs,pg : 21/21
+  pglite,pg,sqljs : 21/21
+  pg,pglite,sqljs : 21/21
+  default sqljs,pglite : 14/14
+  cloud-api tsc --noEmit: 0 errors.
+Run times (start / rc+end per file):
+# P2-117b after-default RG_P2088_DRIVERS=sqljs,pglite @5e705fab+uncommitted-test-edit start 2026-10-30 16:59:49 CDT
+# rc=0 end 2026-10-30 16:59:57 CDT
+# P2-117b after RG_P2088_DRIVERS=pg,pglite,sqljs @5e705fab+uncommitted-test-edit start 2026-10-30 16:59:38 CDT
+# rc=0 end 2026-10-30 16:59:49 CDT
+# P2-117b after RG_P2088_DRIVERS=pg,sqljs,pglite @5e705fab+uncommitted-test-edit start 2026-10-30 16:58:56 CDT
+# rc=0 end 2026-10-30 16:59:07 CDT
+# P2-117b after RG_P2088_DRIVERS=pglite,pg,sqljs @5e705fab+uncommitted-test-edit start 2026-10-30 16:59:29 CDT
+# rc=0 end 2026-10-30 16:59:38 CDT
+# P2-117b after RG_P2088_DRIVERS=pglite,sqljs,pg @5e705fab+uncommitted-test-edit start 2026-10-30 16:59:19 CDT
+# rc=0 end 2026-10-30 16:59:29 CDT
+# P2-117b after RG_P2088_DRIVERS=sqljs,pg,pglite @5e705fab+uncommitted-test-edit start 2026-10-30 16:59:07 CDT
+# rc=0 end 2026-10-30 16:59:19 CDT
+# P2-117b after RG_P2088_DRIVERS=sqljs,pglite,pg @5e705fab+uncommitted-test-edit start 2026-10-30 16:58:46 CDT
+# rc=0 end 2026-10-30 16:58:56 CDT
+# P2-117b before RG_P2088_DRIVERS=pg,sqljs,pglite @d30e6713 start 2026-10-30 16:58:26 CDT
+# rc=1 end 2026-10-30 16:58:33 CDT
+# P2-117b before RG_P2088_DRIVERS=sqljs,pglite,pg @d30e6713 start 2026-10-30 16:58:18 CDT
+# rc=1 end 2026-10-30 16:58:26 CDT
