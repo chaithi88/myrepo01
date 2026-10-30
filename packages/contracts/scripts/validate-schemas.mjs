@@ -2226,5 +2226,41 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
   });
 }
 
+// P2-097l: createInvitation same-key replay omits acceptToken (pairs with Backend P2-105; provisional aa0a49e).
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const dir = join(root, 'fixtures', 'responses');
+  const run = (name, fn) => { try { const r = fn(); console.log(`PASS P2-097l ${name}${r ? `: ${r}` : ''}`); passed += 1; } catch (err) { console.error(`FAIL P2-097l ${name}: ${err.message}`); failed += 1; } };
+  const flat = (x) => (x ?? '').replace(/\s+/g, ' ');
+  const ops = Object.fromEntries(Object.values(doc.paths).flatMap((p) => Object.values(p)).filter((o) => o?.operationId).map((o) => [o.operationId, o]));
+  const inv = ajv.getSchema('rideguard-openapi#/components/schemas/Invitation');
+  const err = ajv.getSchema('rideguard-openapi#/components/schemas/ErrorBody');
+  run('acceptToken description: first 201 only, replay omits it, unrecoverable, hash only; no replay-exposure wording', () => {
+    const d = flat(doc.components.schemas.Invitation.properties.acceptToken.description);
+    for (const k of ['Returned only in the first 201', 'same-key, same-body replay returns 201 with the same invitation, without `acceptToken`', "can't be recovered from the API", 'issue a new invitation', 'accept_token_hash', 'never be logged', 'must not persist']) if (!d.includes(k)) throw new Error(`missing: ${k}`);
+    for (const k of ['including an `Idempotency-Key` replay', 'idempotency record', 'Part 12']) if (d.includes(k)) throw new Error(`stale wording: ${k}`);
+  });
+  run('createInvitation 201 documents the replay; 409 declares IDEMPOTENCY_KEY_REUSE with an ErrorBody example', () => {
+    const op = ops.createInvitation;
+    const d = flat(op.responses['201'].description);
+    for (const k of ['The first response includes `acceptToken`', 'without `acceptToken` and with no replay flag', '409 `IDEMPOTENCY_KEY_REUSE`']) if (!d.includes(k)) throw new Error(`201 missing: ${k}`);
+    const c = op.responses['409'];
+    if (!flat(c.description).includes('`IDEMPOTENCY_KEY_REUSE`')) throw new Error('409 must name IDEMPOTENCY_KEY_REUSE');
+    const ex = c.content?.['application/json']?.examples?.keyReuse?.value;
+    if (ex?.code !== 'IDEMPOTENCY_KEY_REUSE' || !err(ex)) throw new Error('409 keyReuse example must be a valid ErrorBody');
+  });
+  run('replay fixture is a valid Invitation without acceptToken and otherwise equals the first 201', () => {
+    const first = loadJson(join(dir, 'invitation.created.json'));
+    const replay = loadJson(join(dir, 'invitation.created-replay.response.json'));
+    if (!inv(replay)) throw new Error(JSON.stringify(inv.errors));
+    if ('acceptToken' in replay || 'replay' in replay) throw new Error('replay must carry no token and no replay flag');
+    const { acceptToken, ...rest } = first;
+    if (!acceptToken) throw new Error('first 201 fixture must carry the token');
+    if (JSON.stringify(rest) !== JSON.stringify(replay)) throw new Error('replay must equal first 201 minus acceptToken');
+    return '2 fixtures';
+  });
+}
+
 console.log(`---\npassed=${passed} failed=${failed}`);
 process.exit(failed === 0 ? 0 : 1);
