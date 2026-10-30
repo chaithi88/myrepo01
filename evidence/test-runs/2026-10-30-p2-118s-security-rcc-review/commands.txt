@@ -1,0 +1,30 @@
+2026-10-30 18:07:59 CDT git worktree add /workspace/rideguard-wt-security-p2118s -b task/P2-118s-security-rcc-review ff0554ab
+2026-10-30 18:07:59 CDT git diff --stat f5a52e12..ff0554ab
+2026-10-30 18:09:21 CDT git diff (full) f5a52e12..ff0554ab -- runtime files -> diff-rcc-runtime.patch; git diff -w useLiveWorkspace; grep authz terms
+2026-10-30 18:09:21 CDT npm ci (worktree root)
+npm ci rc=0
+2026-10-30 18:09:30 CDT npm run build -w @rideguard/domain
+build @rideguard/domain rc=0
+2026-10-30 18:09:31 CDT npm run build -w @rideguard/api-client
+build @rideguard/api-client rc=0
+2026-10-30 18:09:33 CDT npm run build -w @rideguard/device-adapters
+build @rideguard/device-adapters rc=0
+2026-10-30 18:09:34 CDT npm run build -w @rideguard/ui
+build @rideguard/ui rc=0
+2026-10-30 18:09:39 CDT npm run typecheck -w @rideguard/rcc
+rcc typecheck rc=0 end 18:09:42
+2026-10-30 18:09:42 CDT npm test -w @rideguard/rcc (vitest run)
+rcc unit rc=0 end 18:09:48
+2026-10-30 18:09:58 CDT secret-scan.sh evidence/test-runs/2026-10-30-p2-118s-security-rcc-review rc=0; git add -f evidence/test-runs/2026-10-30-p2-118s-security-rcc-review; commit
+2026-10-30 18:10:11 CDT git archive f5a52e12 apps/rcc | tar -x -C /tmp/p2118s-base; ln -s worktree node_modules
+2026-10-30 18:10:47 CDT cd apps/rcc && npx tsx rcc-action-dump.mts $PWD/src > dump-ff0554ab.json
+2026-10-30 18:10:48 CDT cd /tmp/p2118s-base/apps/rcc && npx tsx rcc-action-dump.mts $PWD/src > dump-f5a52e12.json
+2026-10-30 18:11:10 CDT python3 compare dumps -> dump-compare.md
+2026-10-30 18:11:58 CDT npm run build -w @rideguard/edge (typecheck dep)
+build edge rc=0
+2026-10-30 18:12:00 CDT npm run typecheck (repo root: domain, device-adapters, edge, cloud-api)
+repo typecheck rc=0 end 18:12:05
+2026-10-30 18:12:10 CDT cd services/cloud-api && env -u RG_TEST_TCP_PG -u RG_QA_PG_ADMIN_URL -u DATABASE_URL CLOUD_DB_DRIVER=sqljs RG_P2088_DRIVERS=sqljs RG_P2094_DRIVERS=sqljs RG_P2094B_DRIVERS=sqljs RG_P2099_DRIVERS=sqljs RG_P2101_DRIVERS=sqljs node --import tsx --test --test-concurrency=1 test/*.test.ts
+cloud-api sqljs rc=0 end 2026-10-30 18:15:05 CDT
+2026-10-30 18:15:20 CDT secret-scan.sh evidence/test-runs/2026-10-30-p2-118s-security-rcc-review rc=0; git add -f; commit
+2026-10-30 18:16:23 CDT wrote README.md + handoff; secret-scan; commit

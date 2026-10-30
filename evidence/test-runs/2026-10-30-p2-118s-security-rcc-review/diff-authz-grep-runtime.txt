@@ -1,0 +1,19 @@
+3:--- a/apps/rcc/src/api/oakridge.ts
+4:+++ b/apps/rcc/src/api/oakridge.ts
+15:+          // P2-118r2 (F1): an ALREADY_CONSUMED refusal blocks Advance on this row in ANY state
+18:+          const advanceBlocked = Boolean(
+23:+                  disabled={props.highImpactDisabled || advanceBlocked}
+26:+                  title={advanceBlocked && handoffBlocked ? handoffBlocked : 'Ack → ready → handoff → physical (same school actor for M1 demo)'}
+37:+   * (offline banner, refusal, conflict, …); a network failure or aborted fetch (status 0 / OFFLINE),
+59:-          d = await client.acknowledgeStaging(d.dismissalId, d.version);
+62:-          d = await client.markReady(d.dismissalId, d.version);
+65:-          // Enhanced Jordan seed: pass seeded verificationId when known; API also
+78:+            d = await client.acknowledgeStaging(d.dismissalId, d.version);
+81:+            d = await client.markReady(d.dismissalId, d.version);
+84:+            // Enhanced Jordan seed: pass seeded verificationId when known; API also
+102:-          d = await client.confirmPhysicalHandoff(d.dismissalId, {
+107:+            d = await client.confirmPhysicalHandoff(d.dismissalId, {
+115:+          if (err instanceof CloudApiError && isAlreadyConsumed(err)) {
+137:+ * version conflict, never as "denied". No override, retry, or new action is offered.
+150:+ * Advance disabled whatever its state (ready_for_pickup or release_authorized), because a retry
+159:+ * aborted fetch). The server did not confirm the action, so its outcome is unknown until a refresh.

@@ -1,0 +1,926 @@
+ apps/rcc/realapi/p2118r.realapi.test.ts            |  219 +
+ apps/rcc/realapi/p2118r2.realapi.test.ts           |  196 +
+ apps/rcc/src/api/oakridge.ts                       |    2 +
+ apps/rcc/src/components/BatchCard.tsx              |   11 +-
+ apps/rcc/src/hooks/useLiveWorkspace.ts             |   79 +-
+ apps/rcc/src/lib/p2118r2Followup.test.tsx          |  205 +
+ apps/rcc/src/lib/p2118rAlreadyConsumed.test.tsx    |  263 +
+ apps/rcc/src/lib/serverCodes.ts                    |   39 +
+ docs/architecture/ARCHITECTURE_STATUS.md           |    3 +-
+ docs/architecture/RG016_ACCEPTANCE_MATRIX.md       |    2 +-
+ docs/delivery/BACKLOG.md                           |    2 +-
+ docs/delivery/tasks.csv                            |   53 +-
+ .../specs/13_Test_Strategy_and_Acceptance.md       |    9 +
+ evidence/handoffs/TASK-P2-097.md                   |   55 +
+ evidence/handoffs/TASK-P2-108g.md                  |   20 +
+ evidence/handoffs/TASK-P2-108h.md                  |   25 +
+ evidence/handoffs/TASK-P2-108i.md                  |   39 +
+ .../handoffs/TASK-P2-115s-security-nf18-recheck.md |   42 +
+ evidence/handoffs/TASK-P2-117b.md                  |    9 +
+ evidence/handoffs/TASK-P2-118r.md                  |   64 +
+ evidence/handoffs/TASK-P2-118r2.md                 |   57 +
+ evidence/status/DAILY_STATUS.md                    |   27 +-
+ evidence/status/VERIFIED_STATUS_SNAPSHOT.md        |   25 +
+ evidence/test-runs/2026-10-30-P2-117b/SUMMARY.txt  |   45 +
+ evidence/test-runs/2026-10-30-P2-117b/TEARDOWN.txt |    6 +
+ .../after-default-sqljs-pglite.txt                 |  104 +
+ .../after-matrix-pg-pglite-sqljs.txt               |  151 +
+ .../after-matrix-pg-sqljs-pglite.txt               |  151 +
+ .../after-matrix-pglite-pg-sqljs.txt               |  151 +
+ .../after-matrix-pglite-sqljs-pg.txt               |  151 +
+ .../after-matrix-sqljs-pg-pglite.txt               |  151 +
+ .../after-matrix-sqljs-pglite-pg.txt               |  151 +
+ .../before-matrix-pg-sqljs-pglite.txt              |  263 +
+ .../before-matrix-sqljs-pglite-pg.txt              |  254 +
+ evidence/test-runs/2026-10-30-p2-108g/SUMMARY.md   |   60 +
+ .../2026-10-30-p2-108g/demo-pids-after.txt         |    6 +
+ .../2026-10-30-p2-108g/demo-pids-before-NOTE.txt   |    7 +
+ .../2026-10-30-p2-108g/demo-pids-before.txt        |    6 +
+ .../2026-10-30-p2-108g/item1-journey/api.txt       |    5 +
+ .../item1-journey/http-bodies.jsonl                |   19 +
+ .../item1-journey/item1-test.txt                   |   20 +
+ .../2026-10-30-p2-108g/item1-journey/migrate.txt   |    6 +
+ .../2026-10-30-p2-108g/item1-journey/stack.json    |   12 +
+ .../2026-10-30-p2-108g/item1-journey/times.txt     |    1 +
+ ...tocol-p2-004-CLOUD_DB_DRIVER-pg-without-URL.txt |  193 +
+ .../NOTE-p2-004-harness-error.txt                  |    5 +
+ .../authorization-protocol-p2-004-pg.txt           |   30 +
+ .../authorization-protocol-p2-004-pglite.txt       |   30 +
+ .../authorization-protocol-p2-004-sqljs.txt        |   30 +
+ .../disassoc-owner-p2-048b.test.ts.txt             |   87 +
+ .../item2-backend-p2115b/p004-pg-db-proof.txt      |    1 +
+ .../item2-backend-p2115b/p004-pg-migrate.txt       |    7 +
+ .../student-once-per-date-p2-115b.test.ts.txt      |   87 +
+ .../item2-backend-p2115b/times.txt                 |    6 +
+ .../item2-nf18-negative-control-27c4e6de/api.txt   |    5 +
+ .../http-bodies.jsonl                              |  227 +
+ .../item2-nc-test.txt                              |  196 +
+ .../migrate.txt                                    |    6 +
+ .../nc-setup.txt                                   |   55 +
+ .../observations.txt                               |   11 +
+ .../results.json                                   |  172 +
+ .../stack.json                                     |   15 +
+ .../item2-nf18-negative-control-27c4e6de/times.txt |    1 +
+ .../item2-nf18/api-after-legacy.txt                |    5 +
+ .../2026-10-30-p2-108g/item2-nf18/api-legacy.txt   |    5 +
+ .../2026-10-30-p2-108g/item2-nf18/api.txt          |    5 +
+ .../item2-nf18/http-bodies.jsonl                   |  252 +
+ .../2026-10-30-p2-108g/item2-nf18/item2-test.txt   |   18 +
+ .../2026-10-30-p2-108g/item2-nf18/migrate.txt      |    6 +
+ .../2026-10-30-p2-108g/item2-nf18/observations.txt |   16 +
+ .../2026-10-30-p2-108g/item2-nf18/results.json     |  205 +
+ .../2026-10-30-p2-108g/item2-nf18/stack.json       |   15 +
+ .../2026-10-30-p2-108g/item2-nf18/times.txt        |    1 +
+ .../item3-journeys-attempt2-ENOSPC/NOTE.txt        |    3 +
+ .../demo-pids-after.txt                            |    5 +
+ .../demo-pids-before.txt                           |    5 +
+ .../item3-journeys-attempt2-ENOSPC/logs/npm-ci.txt | 1830 +++++
+ .../logs/run-p2091.txt                             |   14 +
+ .../2026-10-30-p2-108g/item3-journeys/SUMMARY.md   |  109 +
+ .../2026-10-30-p2-108g/item3-journeys/console.txt  |   90 +
+ .../item3-journeys/demo-pids-after.txt             |    5 +
+ .../item3-journeys/demo-pids-before.txt            |    5 +
+ .../item3-journeys/http-bodies.jsonl               |  147 +
+ .../item3-journeys/logs/api-J2.txt                 |    5 +
+ .../item3-journeys/logs/api-J2S.txt                |    5 +
+ .../item3-journeys/logs/api-J3.txt                 |    5 +
+ .../item3-journeys/logs/api-J4.txt                 |    5 +
+ .../item3-journeys/logs/build-api-client.txt       |    4 +
+ .../item3-journeys/logs/build-cloud-api.txt        |    4 +
+ .../item3-journeys/logs/build-device-adapters.txt  |    4 +
+ .../item3-journeys/logs/build-domain.txt           |    4 +
+ .../item3-journeys/logs/build-edge.txt             |    4 +
+ .../item3-journeys/logs/build-ui.txt               |    4 +
+ .../item3-journeys/logs/main.txt                   |   72 +
+ .../item3-journeys/logs/migrate.txt                |   32 +
+ .../item3-journeys/logs/npm-ci.txt                 |   26 +
+ .../item3-journeys/logs/run-p2091.txt              |   29 +
+ .../item3-journeys/logs/scratch-tree-status.txt    |    0
+ .../item3-journeys/logs/selftest.txt               |   18 +
+ .../item3-journeys/logs/tcp-pg-npm-ci.txt          |    2 +
+ .../2026-10-30-p2-108g/item3-journeys/results.json | 1355 ++++
+ .../item3-journeys/selftest/SELFTEST.md            |   16 +
+ .../selftest/f1b-main-unreachable/SUMMARY.md       |   71 +
+ .../f1b-main-unreachable/http-bodies.jsonl         |    0
+ .../selftest/f1b-main-unreachable/results.json     |  346 +
+ .../selftest/logs/f1b-main-unreachable.txt         |    7 +
+ .../item3-journeys/selftest/logs/f2-api.txt        |   11 +
+ .../selftest/logs/selftest-migrate.txt             |   46 +
+ .../item3-journeys/selftest/selftest-results.json  |   57 +
+ .../2026-10-30-p2-108g/item3-journeys/start-rc.txt |    2 +
+ .../item4-acceptance/A-acceptance-pg.txt           |  230 +
+ .../item4-acceptance/A-acceptance-sqljs.txt        |  228 +
+ .../item4-acceptance/delta-proof-p2-080-sqljs.txt  |   19 +
+ .../item4-acceptance/file-list.txt                 |   12 +
+ .../item4-acceptance/inproc-console.txt            |    2 +
+ .../item4-acceptance/pg-guard-acceptance.jsonl.txt |   11 +
+ .../2026-10-30-p2-108g/item4-acceptance/times.txt  |    2 +
+ .../item5-p2014-p2088q-r1r2/P2014-pg-db-proof.txt  |    1 +
+ .../item5-p2014-p2088q-r1r2/P2014-pg.txt           |   27 +
+ .../item5-p2014-p2088q-r1r2/P2014-pglite.txt       |   27 +
+ .../item5-p2014-p2088q-r1r2/P2014-sqljs.txt        |   27 +
+ .../item5-p2014-p2088q-r1r2/P2085-pg.txt           |   33 +
+ .../item5-p2014-p2088q-r1r2/P2085-pglite.txt       |   26 +
+ .../item5-p2014-p2088q-r1r2/P2085-sqljs.txt        |   26 +
+ .../item5-p2014-p2088q-r1r2/P2088Q-pg.txt          |   68 +
+ .../item5-p2014-p2088q-r1r2/P2088Q-pglite.txt      |   57 +
+ .../item5-p2014-p2088q-r1r2/P2088Q-sqljs.txt       |   57 +
+ .../item5-p2014-p2088q-r1r2/p2014-migrate.txt      |    7 +
+ .../pg-guard-P2085-pg.jsonl.txt                    |    7 +
+ .../pg-guard-P2088Q-pg.jsonl.txt                   |   11 +
+ .../item5-p2014-p2088q-r1r2/times.txt              |    9 +
+ .../item5-race-file/ROOT-CAUSE.txt                 |   19 +
+ .../item5-race-file/race-alone-pg.txt              |   22 +
+ .../item5-race-file/race-matrix-pg-first.txt       |  522 ++
+ .../item5-race-file/race-matrix-pg-third.txt       |  462 ++
+ .../2026-10-30-p2-108g/item5-race-file/times.txt   |    3 +
+ .../2026-10-30-p2-108g/item6-qr-validate/NOTE.txt  |    8 +
+ .../2026-10-30-p2-108g/item6-qr-validate/api.txt   |    5 +
+ .../item6-qr-validate/http-bodies.jsonl            |   63 +
+ .../item6-qr-validate/migrate.txt                  |    6 +
+ .../item6-qr-validate/observations.txt             |   13 +
+ .../item6-qr-validate/results.json                 |  232 +
+ .../item6-qr-validate/run-meta.txt                 |    2 +
+ .../item6-qr-validate/stack.json                   |   45 +
+ .../item6-qr-validate/test-output.txt              |   20 +
+ .../item7-web-contracts/contracts-test.txt         |  236 +
+ .../item7-web-contracts/contracts-validate.txt     |  236 +
+ .../item7-web-contracts/parent-web.txt             |  542 ++
+ .../item7-web-contracts/teacher-web.txt            | 1796 +++++
+ .../item7-web-contracts/times.txt                  |    4 +
+ .../secret-scan/evidence-check-git.txt             |    7 +
+ .../secret-scan/pg-pw-scan-acc.txt                 |   14 +
+ .../secret-scan/pg-pw-scan-main.txt                |   14 +
+ .../secret-scan/positive-controls.txt              |    2 +
+ .../2026-10-30-p2-108g/setup/build-api-client.txt  |    4 +
+ .../2026-10-30-p2-108g/setup/build-cloud-api.txt   |    4 +
+ .../setup/build-device-adapters.txt                |    4 +
+ .../2026-10-30-p2-108g/setup/build-domain.txt      |    4 +
+ .../2026-10-30-p2-108g/setup/build-ui.txt          |    4 +
+ .../test-runs/2026-10-30-p2-108g/setup/builds.txt  |    6 +
+ .../2026-10-30-p2-108g/setup/git-verify.txt        |   25 +
+ evidence/test-runs/2026-10-30-p2-108g/teardown.txt |   13 +
+ evidence/test-runs/2026-10-30-p2-108h/SUMMARY.md   |   74 +
+ .../test-runs/2026-10-30-p2-108h/churn-revert.txt  |    1 +
+ .../2026-10-30-p2-108h/demo-pids-before.txt        |    6 +
+ .../item3-roles/browser-roles-compare.txt          |   14 +
+ .../item3-roles/code-diff-review.txt               |  138 +
+ .../item4-browser/api-main-10fd8210.txt            |    5 +
+ .../item4-browser/api-nc-d30e6713.txt              |    5 +
+ .../item4-browser/http-bodies-main-10fd8210.jsonl  |  123 +
+ .../item4-browser/http-bodies-nc-d30e6713.jsonl    |  123 +
+ .../item4-browser/migrate-main-10fd8210.txt        |    6 +
+ .../item4-browser/migrate-nc-d30e6713.txt          |    6 +
+ .../item4-browser/observations-main-10fd8210.txt   |   32 +
+ .../item4-browser/observations-nc-d30e6713.txt     |   32 +
+ .../item4-browser/p5-copy-compare.txt              |    9 +
+ .../item4-browser/results-main-10fd8210.json       |  927 +++
+ .../item4-browser/results-nc-d30e6713.json         |  927 +++
+ .../item4-browser/roles-compare.txt                |   14 +
+ .../roles-main-10fd8210-admin-school_admin.json    |  262 +
+ ...les-main-10fd8210-pickup-pickup_staff_only.json |  264 +
+ .../roles-main-10fd8210-rcc-rcc_operator.json      |  258 +
+ ...oles-main-10fd8210-teacher-classroom_staff.json |  264 +
+ .../roles-nc-d30e6713-admin-school_admin.json      |  262 +
+ ...roles-nc-d30e6713-pickup-pickup_staff_only.json |  264 +
+ .../roles-nc-d30e6713-rcc-rcc_operator.json        |  258 +
+ .../roles-nc-d30e6713-teacher-classroom_staff.json |  264 +
+ .../item4-browser/run-main-10fd8210.txt            |   71 +
+ .../item4-browser/run-nc-d30e6713.txt              |   71 +
+ .../screenshots/main-10fd8210-P1-0-before.png      |  Bin 0 -> 232362 bytes
+ .../main-10fd8210-P1-1-riley-refused.png           |  Bin 0 -> 268353 bytes
+ ...0-P1-2-alice-refused-jordan-done-riley-held.png |  Bin 0 -> 283055 bytes
+ .../screenshots/main-10fd8210-P2-after-reload.png  |  Bin 0 -> 234622 bytes
+ .../screenshots/main-10fd8210-P3-date-switch.png   |  Bin 0 -> 199620 bytes
+ .../main-10fd8210-P4-confirm-refused.png           |  Bin 0 -> 232241 bytes
+ .../screenshots/main-10fd8210-P5-500-mock.png      |  Bin 0 -> 325462 bytes
+ .../screenshots/main-10fd8210-P5-abort-mock.png    |  Bin 0 -> 303892 bytes
+ .../screenshots/main-10fd8210-P5-dvr-real.png      |  Bin 0 -> 321529 bytes
+ .../screenshots/main-10fd8210-P5-vd-mock.png       |  Bin 0 -> 355171 bytes
+ ...ain-10fd8210-roles-admin-school_admin-admin.png |  Bin 0 -> 222650 bytes
+ ...0fd8210-roles-admin-school_admin-exceptions.png |  Bin 0 -> 59547 bytes
+ ...main-10fd8210-roles-admin-school_admin-live.png |  Bin 0 -> 232356 bytes
+ ...fd8210-roles-pickup-pickup_staff_only-admin.png |  Bin 0 -> 219433 bytes
+ ...0-roles-pickup-pickup_staff_only-exceptions.png |  Bin 0 -> 75737 bytes
+ ...0fd8210-roles-pickup-pickup_staff_only-live.png |  Bin 0 -> 233474 bytes
+ .../main-10fd8210-roles-rcc-rcc_operator-admin.png |  Bin 0 -> 201589 bytes
+ ...-10fd8210-roles-rcc-rcc_operator-exceptions.png |  Bin 0 -> 59517 bytes
+ .../main-10fd8210-roles-rcc-rcc_operator-live.png  |  Bin 0 -> 232376 bytes
+ ...0fd8210-roles-teacher-classroom_staff-admin.png |  Bin 0 -> 218646 bytes
+ ...10-roles-teacher-classroom_staff-exceptions.png |  Bin 0 -> 74138 bytes
+ ...10fd8210-roles-teacher-classroom_staff-live.png |  Bin 0 -> 232394 bytes
+ .../screenshots/nc-d30e6713-P1-0-before.png        |  Bin 0 -> 232535 bytes
+ .../screenshots/nc-d30e6713-P1-1-riley-refused.png |  Bin 0 -> 253199 bytes
+ ...3-P1-2-alice-refused-jordan-done-riley-held.png |  Bin 0 -> 255742 bytes
+ .../screenshots/nc-d30e6713-P2-after-reload.png    |  Bin 0 -> 234788 bytes
+ .../screenshots/nc-d30e6713-P3-date-switch.png     |  Bin 0 -> 195319 bytes
+ .../screenshots/nc-d30e6713-P4-confirm-refused.png |  Bin 0 -> 212022 bytes
+ .../screenshots/nc-d30e6713-P5-500-mock.png        |  Bin 0 -> 325642 bytes
+ .../screenshots/nc-d30e6713-P5-abort-mock.png      |  Bin 0 -> 303960 bytes
+ .../screenshots/nc-d30e6713-P5-dvr-real.png        |  Bin 0 -> 321698 bytes
+ .../screenshots/nc-d30e6713-P5-vd-mock.png         |  Bin 0 -> 355313 bytes
+ .../nc-d30e6713-roles-admin-school_admin-admin.png |  Bin 0 -> 222650 bytes
+ ...30e6713-roles-admin-school_admin-exceptions.png |  Bin 0 -> 59547 bytes
+ .../nc-d30e6713-roles-admin-school_admin-live.png  |  Bin 0 -> 232528 bytes
+ ...0e6713-roles-pickup-pickup_staff_only-admin.png |  Bin 0 -> 219433 bytes
+ ...3-roles-pickup-pickup_staff_only-exceptions.png |  Bin 0 -> 75737 bytes
+ ...30e6713-roles-pickup-pickup_staff_only-live.png |  Bin 0 -> 233642 bytes
+ .../nc-d30e6713-roles-rcc-rcc_operator-admin.png   |  Bin 0 -> 201589 bytes
+ ...-d30e6713-roles-rcc-rcc_operator-exceptions.png |  Bin 0 -> 59517 bytes
+ .../nc-d30e6713-roles-rcc-rcc_operator-live.png    |  Bin 0 -> 232548 bytes
+ ...30e6713-roles-teacher-classroom_staff-admin.png |  Bin 0 -> 218646 bytes
+ ...13-roles-teacher-classroom_staff-exceptions.png |  Bin 0 -> 74138 bytes
+ ...d30e6713-roles-teacher-classroom_staff-live.png |  Bin 0 -> 232567 bytes
+ .../item4-browser/stack-main-10fd8210.json         |   15 +
+ .../item4-browser/stack-nc-d30e6713.json           |   15 +
+ .../item4-browser/vite-admin-school_admin.txt      |    4 +
+ .../vite-pickup-pickup_staff_only.txt              |    4 +
+ .../item4-browser/vite-rcc-rcc_operator.txt        |    4 +
+ .../item4-browser/vite-teacher-classroom_staff.txt |    4 +
+ .../item5-rcc-suites/realapi-pg-leftover-drop.txt  |    8 +
+ .../item5-rcc-suites/realapi-pg-p2044.txt          |   21 +
+ .../item5-rcc-suites/realapi-pg-p2048c.txt         |   19 +
+ .../item5-rcc-suites/realapi-pg-p2048h.txt         |   20 +
+ .../item5-rcc-suites/realapi-pg-p2070b.txt         |   16 +
+ .../item5-rcc-suites/realapi-pg-p2096.txt          |   19 +
+ .../item5-rcc-suites/realapi-pg-p2096f.txt         |   15 +
+ .../item5-rcc-suites/realapi-pg-p2096pending.txt   |   14 +
+ .../item5-rcc-suites/realapi-pg-p2118r.txt         |   14 +
+ .../realapi-pg-run2/realapi-pg-p2044.txt           |   21 +
+ .../realapi-pg-run2/realapi-pg-p2048c.txt          |   19 +
+ .../realapi-pg-run2/realapi-pg-p2048h.txt          |   20 +
+ .../realapi-pg-run2/realapi-pg-p2070b.txt          |   16 +
+ .../realapi-pg-run2/realapi-pg-p2096.txt           |   19 +
+ .../realapi-pg-run2/realapi-pg-p2096f.txt          |   15 +
+ .../realapi-pg-run2/realapi-pg-p2096pending.txt    |   14 +
+ .../realapi-pg-run2/realapi-pg-p2118r.txt          |   14 +
+ .../realapi-pg-run2/realapi-pg-summary.txt         |   25 +
+ .../item5-rcc-suites/realapi-pg-summary.txt        |   17 +
+ .../item5-rcc-suites/realapi-sqljs.txt             |   77 +
+ .../item5-rcc-suites/typecheck.txt                 |    2 +
+ .../item5-rcc-suites/unit-vitest.txt               |   11 +
+ .../item6-sanity/acceptance-pg.txt                 |  230 +
+ .../2026-10-30-p2-108h/item6-sanity/file-list.txt  |   12 +
+ .../item6-sanity/nf18-journey-pg.txt               |   18 +
+ .../2026-10-30-p2-108h/item6-sanity/nf18/api.txt   |    5 +
+ .../item6-sanity/nf18/http-bodies.jsonl            |  250 +
+ .../item6-sanity/nf18/migrate.txt                  |    6 +
+ .../item6-sanity/nf18/observations.txt             |   16 +
+ .../item6-sanity/nf18/results.json                 |  203 +
+ .../item6-sanity/nf18/stack.json                   |   15 +
+ .../item6-sanity/pg-guard-acceptance.jsonl.txt     |   11 +
+ .../2026-10-30-p2-108h/item6-sanity/times.txt      |    2 +
+ .../2026-10-30-p2-108h/setup/build-api-client.txt  |    4 +
+ .../2026-10-30-p2-108h/setup/build-cloud-api.txt   |    4 +
+ .../setup/build-device-adapters.txt                |    4 +
+ .../2026-10-30-p2-108h/setup/build-domain.txt      |    4 +
+ .../2026-10-30-p2-108h/setup/build-ui.txt          |    4 +
+ .../test-runs/2026-10-30-p2-108h/setup/builds.txt  |    7 +
+ .../2026-10-30-p2-108h/setup/git-verify.txt        |   27 +
+ .../setup/nc-worktree-d30e6713-npmci-builds.txt    |   60 +
+ .../test-runs/2026-10-30-p2-108h/setup/npm-ci.txt  |   39 +
+ .../2026-10-30-p2-108h/step0-inodes/inodes.txt     |   35 +
+ .../teardown/pg-password-scan.txt                  |   48 +
+ .../2026-10-30-p2-108h/teardown/teardown.txt       |   18 +
+ evidence/test-runs/2026-10-30-p2-108i/SUMMARY.md   |   70 +
+ .../test-runs/2026-10-30-p2-108i/churn-revert.txt  |    7 +
+ .../2026-10-30-p2-108i/demo-pids-after.txt         |    6 +
+ .../2026-10-30-p2-108i/demo-pids-before.txt        |    6 +
+ .../item1-browser/api-main-25eea934.txt            |    5 +
+ .../item1-browser/http-bodies-main-25eea934.jsonl  |  138 +
+ .../live-after-refusal-main-25eea934.json          |  116 +
+ .../item1-browser/migrate-main-25eea934.txt        |    6 +
+ .../item1-browser/observations-main-25eea934.txt   |   34 +
+ .../item1-browser/results-main-25eea934.json       | 1046 +++
+ .../roles-main-25eea934-admin-school_admin.json    |  262 +
+ ...les-main-25eea934-pickup-pickup_staff_only.json |  264 +
+ .../roles-main-25eea934-rcc-rcc_operator.json      |  258 +
+ ...oles-main-25eea934-teacher-classroom_staff.json |  264 +
+ .../item1-browser/run-main-25eea934.txt            |   80 +
+ .../screenshots/main-25eea934-P1-0-before.png      |  Bin 0 -> 235031 bytes
+ .../main-25eea934-P1-1-riley-refused.png           |  Bin 0 -> 270839 bytes
+ ...4-P1-2-alice-refused-jordan-done-riley-held.png |  Bin 0 -> 286491 bytes
+ .../screenshots/main-25eea934-P2-after-reload.png  |  Bin 0 -> 237704 bytes
+ .../screenshots/main-25eea934-P3-date-switch.png   |  Bin 0 -> 201532 bytes
+ .../screenshots/main-25eea934-P4-after-hold.png    |  Bin 0 -> 213926 bytes
+ .../main-25eea934-P4-confirm-refused.png           |  Bin 0 -> 234675 bytes
+ .../screenshots/main-25eea934-P5-500-mock.png      |  Bin 0 -> 328029 bytes
+ .../screenshots/main-25eea934-P5-abort-mock.png    |  Bin 0 -> 312269 bytes
+ .../screenshots/main-25eea934-P5-dvr-real.png      |  Bin 0 -> 324344 bytes
+ .../screenshots/main-25eea934-P5-vd-mock.png       |  Bin 0 -> 357874 bytes
+ .../screenshots/main-25eea934-P6-confirm-abort.png |  Bin 0 -> 165509 bytes
+ ...ain-25eea934-roles-admin-school_admin-admin.png |  Bin 0 -> 222650 bytes
+ ...5eea934-roles-admin-school_admin-exceptions.png |  Bin 0 -> 59547 bytes
+ ...main-25eea934-roles-admin-school_admin-live.png |  Bin 0 -> 235013 bytes
+ ...eea934-roles-pickup-pickup_staff_only-admin.png |  Bin 0 -> 219433 bytes
+ ...4-roles-pickup-pickup_staff_only-exceptions.png |  Bin 0 -> 75737 bytes
+ ...5eea934-roles-pickup-pickup_staff_only-live.png |  Bin 0 -> 236099 bytes
+ .../main-25eea934-roles-rcc-rcc_operator-admin.png |  Bin 0 -> 201589 bytes
+ ...-25eea934-roles-rcc-rcc_operator-exceptions.png |  Bin 0 -> 59517 bytes
+ .../main-25eea934-roles-rcc-rcc_operator-live.png  |  Bin 0 -> 235031 bytes
+ ...5eea934-roles-teacher-classroom_staff-admin.png |  Bin 0 -> 218646 bytes
+ ...34-roles-teacher-classroom_staff-exceptions.png |  Bin 0 -> 74138 bytes
+ ...25eea934-roles-teacher-classroom_staff-live.png |  Bin 0 -> 235049 bytes
+ .../item1-browser/stack-main-25eea934.json         |   15 +
+ .../item1-browser/vite-admin-school_admin.txt      |    4 +
+ .../vite-pickup-pickup_staff_only.txt              |    4 +
+ .../item1-browser/vite-rcc-rcc_operator.txt        |    4 +
+ .../item1-browser/vite-teacher-classroom_staff.txt |    4 +
+ .../item4-roles-d30/api-base-d30e6713.txt          |    5 +
+ .../http-bodies-base-d30e6713.jsonl                |  138 +
+ .../live-after-refusal-base-d30e6713.json          |  116 +
+ .../item4-roles-d30/migrate-base-d30e6713.txt      |    6 +
+ .../item4-roles-d30/observations-base-d30e6713.txt |   34 +
+ .../item4-roles-d30/results-base-d30e6713.json     | 1076 +++
+ .../roles-base-d30e6713-admin-school_admin.json    |  262 +
+ ...les-base-d30e6713-pickup-pickup_staff_only.json |  264 +
+ .../roles-base-d30e6713-rcc-rcc_operator.json      |  258 +
+ ...oles-base-d30e6713-teacher-classroom_staff.json |  264 +
+ .../item4-roles-d30/roles-compare.txt              |   31 +
+ .../item4-roles-d30/run-base-d30e6713.txt          |   80 +
+ .../screenshots/base-d30e6713-P1-0-before.png      |  Bin 0 -> 232327 bytes
+ .../base-d30e6713-P1-1-riley-refused.png           |  Bin 0 -> 252986 bytes
+ ...3-P1-2-alice-refused-jordan-done-riley-held.png |  Bin 0 -> 255514 bytes
+ .../screenshots/base-d30e6713-P2-after-reload.png  |  Bin 0 -> 234580 bytes
+ .../screenshots/base-d30e6713-P3-date-switch.png   |  Bin 0 -> 195865 bytes
+ .../screenshots/base-d30e6713-P4-after-hold.png    |  Bin 0 -> 198522 bytes
+ .../base-d30e6713-P4-confirm-refused.png           |  Bin 0 -> 212296 bytes
+ .../screenshots/base-d30e6713-P5-500-mock.png      |  Bin 0 -> 316021 bytes
+ .../screenshots/base-d30e6713-P5-abort-mock.png    |  Bin 0 -> 295503 bytes
+ .../screenshots/base-d30e6713-P5-dvr-real.png      |  Bin 0 -> 321578 bytes
+ .../screenshots/base-d30e6713-P5-vd-mock.png       |  Bin 0 -> 352913 bytes
+ .../screenshots/base-d30e6713-P6-confirm-abort.png |  Bin 0 -> 159713 bytes
+ ...ase-d30e6713-roles-admin-school_admin-admin.png |  Bin 0 -> 222650 bytes
+ ...30e6713-roles-admin-school_admin-exceptions.png |  Bin 0 -> 59547 bytes
+ ...base-d30e6713-roles-admin-school_admin-live.png |  Bin 0 -> 232307 bytes
+ ...0e6713-roles-pickup-pickup_staff_only-admin.png |  Bin 0 -> 219433 bytes
+ ...3-roles-pickup-pickup_staff_only-exceptions.png |  Bin 0 -> 75737 bytes
+ ...30e6713-roles-pickup-pickup_staff_only-live.png |  Bin 0 -> 233433 bytes
+ .../base-d30e6713-roles-rcc-rcc_operator-admin.png |  Bin 0 -> 201589 bytes
+ ...-d30e6713-roles-rcc-rcc_operator-exceptions.png |  Bin 0 -> 59517 bytes
+ .../base-d30e6713-roles-rcc-rcc_operator-live.png  |  Bin 0 -> 232327 bytes
+ ...30e6713-roles-teacher-classroom_staff-admin.png |  Bin 0 -> 218646 bytes
+ ...13-roles-teacher-classroom_staff-exceptions.png |  Bin 0 -> 74138 bytes
+ ...d30e6713-roles-teacher-classroom_staff-live.png |  Bin 0 -> 232344 bytes
+ .../item4-roles-d30/stack-base-d30e6713.json       |   15 +
+ .../item4-roles-d30/vite-admin-school_admin.txt    |    4 +
+ .../vite-pickup-pickup_staff_only.txt              |    4 +
+ .../item4-roles-d30/vite-rcc-rcc_operator.txt      |    4 +
+ .../vite-teacher-classroom_staff.txt               |    4 +
+ .../2026-10-30-p2-108i/item5-rcc-suites/delta.txt  |    5 +
+ .../item5-rcc-suites/realapi-pg-p2044.txt          |   21 +
+ .../item5-rcc-suites/realapi-pg-p2048c.txt         |   19 +
+ .../item5-rcc-suites/realapi-pg-p2048h.txt         |   20 +
+ .../item5-rcc-suites/realapi-pg-p2070b.txt         |   16 +
+ .../item5-rcc-suites/realapi-pg-p2096.txt          |   19 +
+ .../item5-rcc-suites/realapi-pg-p2096f.txt         |   15 +
+ .../item5-rcc-suites/realapi-pg-p2096pending.txt   |   14 +
+ .../item5-rcc-suites/realapi-pg-p2118r.txt         |   14 +
+ .../item5-rcc-suites/realapi-pg-p2118r2.txt        |   13 +
+ .../item5-rcc-suites/realapi-pg-run.txt            |    0
+ .../item5-rcc-suites/realapi-pg-summary.txt        |   28 +
+ .../item5-rcc-suites/realapi-sqljs.txt             |   81 +
+ .../item5-rcc-suites/typecheck.txt                 |    1 +
+ .../item5-rcc-suites/unit-vitest-default.txt       |   11 +
+ .../item6-sanity/acceptance-pg.txt                 |  230 +
+ .../2026-10-30-p2-108i/item6-sanity/file-list.txt  |   12 +
+ .../item6-sanity/nf18-journey-pg.txt               |   18 +
+ .../2026-10-30-p2-108i/item6-sanity/nf18/api.txt   |    5 +
+ .../item6-sanity/nf18/http-bodies.jsonl            |  250 +
+ .../item6-sanity/nf18/migrate.txt                  |    6 +
+ .../item6-sanity/nf18/observations.txt             |   16 +
+ .../item6-sanity/nf18/results.json                 |  203 +
+ .../item6-sanity/nf18/stack.json                   |   15 +
+ .../item6-sanity/pg-guard-acceptance.jsonl.txt     |   11 +
+ .../2026-10-30-p2-108i/item6-sanity/times.txt      |    2 +
+ .../item7-negative-control/api-nc-48adb790.txt     |    5 +
+ .../http-bodies-nc-48adb790.jsonl                  |  138 +
+ .../live-after-refusal-nc-48adb790.json            |  116 +
+ .../item7-negative-control/migrate-nc-48adb790.txt |    6 +
+ .../observations-nc-48adb790.txt                   |   34 +
+ .../results-nc-48adb790.json                       | 1061 +++
+ .../roles-nc-48adb790-admin-school_admin.json      |  262 +
+ ...roles-nc-48adb790-pickup-pickup_staff_only.json |  264 +
+ .../roles-nc-48adb790-rcc-rcc_operator.json        |  258 +
+ .../roles-nc-48adb790-teacher-classroom_staff.json |  264 +
+ .../item7-negative-control/run-nc-48adb790.txt     |   80 +
+ .../screenshots/nc-48adb790-P1-0-before.png        |  Bin 0 -> 232242 bytes
+ .../screenshots/nc-48adb790-P1-1-riley-refused.png |  Bin 0 -> 268236 bytes
+ ...0-P1-2-alice-refused-jordan-done-riley-held.png |  Bin 0 -> 282939 bytes
+ .../screenshots/nc-48adb790-P2-after-reload.png    |  Bin 0 -> 234509 bytes
+ .../screenshots/nc-48adb790-P3-date-switch.png     |  Bin 0 -> 199105 bytes
+ .../screenshots/nc-48adb790-P4-after-hold.png      |  Bin 0 -> 210462 bytes
+ .../screenshots/nc-48adb790-P4-confirm-refused.png |  Bin 0 -> 232296 bytes
+ .../screenshots/nc-48adb790-P5-500-mock.png        |  Bin 0 -> 325212 bytes
+ .../screenshots/nc-48adb790-P5-abort-mock.png      |  Bin 0 -> 303654 bytes
+ .../screenshots/nc-48adb790-P5-dvr-real.png        |  Bin 0 -> 321306 bytes
+ .../screenshots/nc-48adb790-P5-vd-mock.png         |  Bin 0 -> 354972 bytes
+ .../screenshots/nc-48adb790-P6-confirm-abort.png   |  Bin 0 -> 159331 bytes
+ .../nc-48adb790-roles-admin-school_admin-admin.png |  Bin 0 -> 222650 bytes
+ ...8adb790-roles-admin-school_admin-exceptions.png |  Bin 0 -> 59547 bytes
+ .../nc-48adb790-roles-admin-school_admin-live.png  |  Bin 0 -> 232234 bytes
+ ...adb790-roles-pickup-pickup_staff_only-admin.png |  Bin 0 -> 219433 bytes
+ ...0-roles-pickup-pickup_staff_only-exceptions.png |  Bin 0 -> 75737 bytes
+ ...8adb790-roles-pickup-pickup_staff_only-live.png |  Bin 0 -> 233355 bytes
+ .../nc-48adb790-roles-rcc-rcc_operator-admin.png   |  Bin 0 -> 201589 bytes
+ ...-48adb790-roles-rcc-rcc_operator-exceptions.png |  Bin 0 -> 59517 bytes
+ .../nc-48adb790-roles-rcc-rcc_operator-live.png    |  Bin 0 -> 232219 bytes
+ ...8adb790-roles-teacher-classroom_staff-admin.png |  Bin 0 -> 218646 bytes
+ ...90-roles-teacher-classroom_staff-exceptions.png |  Bin 0 -> 74138 bytes
+ ...48adb790-roles-teacher-classroom_staff-live.png |  Bin 0 -> 232273 bytes
+ .../item7-negative-control/stack-nc-48adb790.json  |   15 +
+ .../vite-admin-school_admin.txt                    |    4 +
+ .../vite-pickup-pickup_staff_only.txt              |    4 +
+ .../vite-rcc-rcc_operator.txt                      |    4 +
+ .../vite-teacher-classroom_staff.txt               |    4 +
+ .../test-runs/2026-10-30-p2-108i/leftover-dbs.txt  |    1 +
+ .../2026-10-30-p2-108i/setup/build-api-client.txt  |    4 +
+ .../2026-10-30-p2-108i/setup/build-cloud-api.txt   |    4 +
+ .../setup/build-device-adapters.txt                |    4 +
+ .../2026-10-30-p2-108i/setup/build-domain.txt      |    4 +
+ .../2026-10-30-p2-108i/setup/build-ui.txt          |    4 +
+ .../test-runs/2026-10-30-p2-108i/setup/builds.txt  |   15 +
+ .../2026-10-30-p2-108i/setup/git-verify.txt        |   85 +
+ .../setup/nc-worktrees-setup.txt                   |   11 +
+ .../test-runs/2026-10-30-p2-108i/setup/npm-ci.txt  |   39 +
+ .../2026-10-30-p2-108i/setup/pg-start.txt          |    2 +
+ .../test-runs/2026-10-30-p2-108i/step0/inodes.txt  |    3 +
+ .../2026-10-30-p2-108i/teardown/evidence-check.txt |    8 +
+ .../teardown/pg-password-scan.txt                  |   36 +
+ .../2026-10-30-p2-108i/teardown/teardown.txt       |   12 +
+ .../10-root-npm-ci.log                             |   39 +
+ .../11-prebuilds.log                               |   20 +
+ .../2026-10-30-p2-109e-code-restart/DEMO_SCRIPT.md |  124 +
+ .../2026-10-30-p2-109e-code-restart/README.md      |   42 +
+ .../2026-10-30-p2-109e-code-restart/commands.sh    |    4 +
+ .../2026-10-30-p2-109e-code-restart/commands.tsv   |    2 +
+ .../cutover-run-attempt1-s2-not-ready/cv-LABEL.txt |    1 +
+ .../cv-copy-counts.txt                             |   49 +
+ .../cv-dump-sha.txt                                |    1 +
+ .../cv-results.txt                                 |   11 +
+ .../cv-source-counts.txt                           |   49 +
+ .../cv-step-g.out                                  |    5 +
+ .../cv-step-h.out                                  |    6 +
+ .../cv-step-i.out                                  |    6 +
+ .../cv-step-j.out                                  |    4 +
+ .../cv-step-k-dv.out                               |    4 +
+ .../cv-step-k-handoff.out                          |    4 +
+ .../cv-step-k-release.out                          |    4 +
+ .../cv-step-k.out                                  |   11 +
+ .../cv-step-l.out                                  |   19 +
+ .../cv-step-s2.out                                 |   26 +
+ .../cv-step-v.out                                  |    5 +
+ .../logs/cv-cloud-api-4910.log                     |    9 +
+ .../cutover-run-attempt1-s2-not-ready/step-cv.log  |   17 +
+ .../cv-LABEL.txt                                   |    1 +
+ .../cv-copy-counts.txt                             |   49 +
+ .../cv-dump-sha.txt                                |    1 +
+ .../cv-results.txt                                 |   11 +
+ .../cv-source-counts.txt                           |   49 +
+ .../cv-step-g.out                                  |    5 +
+ .../cv-step-h.out                                  |    6 +
+ .../cv-step-i.out                                  |    6 +
+ .../cv-step-j.out                                  |    4 +
+ .../cv-step-k-dv.out                               |    4 +
+ .../cv-step-k-handoff.out                          |    4 +
+ .../cv-step-k-release.out                          |    4 +
+ .../cv-step-k.out                                  |   11 +
+ .../cv-step-l.out                                  |   19 +
+ .../cv-step-s2.out                                 |    9 +
+ .../cv-step-v.out                                  |    5 +
+ .../logs/cv-cloud-api-4910.log                     |    9 +
+ .../step-cv.log                                    |   17 +
+ .../cv/cutover-run/cv-LABEL.txt                    |    1 +
+ .../cv/cutover-run/cv-copy-counts.txt              |   49 +
+ .../cv/cutover-run/cv-dump-sha.txt                 |    1 +
+ .../cv/cutover-run/cv-results.txt                  |   11 +
+ .../cv/cutover-run/cv-source-counts.txt            |   49 +
+ .../cv/cutover-run/cv-step-g.out                   |    5 +
+ .../cv/cutover-run/cv-step-h.out                   |    6 +
+ .../cv/cutover-run/cv-step-i.out                   |    6 +
+ .../cv/cutover-run/cv-step-j.out                   |    4 +
+ .../cv/cutover-run/cv-step-k-dv.out                |    4 +
+ .../cv/cutover-run/cv-step-k-handoff.out           |    4 +
+ .../cv/cutover-run/cv-step-k-release.out           |    4 +
+ .../cv/cutover-run/cv-step-k.out                   |   11 +
+ .../cv/cutover-run/cv-step-l.out                   |   19 +
+ .../cv/cutover-run/cv-step-s2.out                  |   34 +
+ .../cv/cutover-run/cv-step-v.out                   |    5 +
+ .../cv/cutover-run/logs/cv-cloud-api-4910.log      |    9 +
+ .../cv/cutover-run/step-cv.log                     |   17 +
+ .../2026-10-30-p2-109e-code-restart/cv/cutover.sh  |  568 ++
+ .../rehearsal-cv-live-20261030172727-run/LABEL.txt |    1 +
+ .../base-counts-cloud.txt                          |   49 +
+ .../base-counts-edge.txt                           |   47 +
+ .../g-delegation-id.txt                            |    1 +
+ .../g-idempotency-key.txt                          |    1 +
+ .../i-party-after.txt                              |    1 +
+ .../j-dv-check.txt                                 |    1 +
+ .../k-dv-check.txt                                 |    1 +
+ .../k-party-11-after.txt                           |    1 +
+ .../k-party-before.txt                             |    1 +
+ .../l-counts-after-cloud.txt                       |   49 +
+ .../l-counts-after-edge.txt                        |   47 +
+ .../l-deltas-cloud.txt                             |   13 +
+ .../l-deltas-edge.txt                              |    0
+ .../p-pair.txt                                     |    1 +
+ .../p-second-pair.txt                              |   11 +
+ .../probes/g-create-delegation.json                |   43 +
+ .../probes/h-approve-access.json                   |   35 +
+ .../probes/h-claim-get.json                        |   35 +
+ .../probes/h-present.json                          |   41 +
+ .../probes/i-present-fresh.json                    |   41 +
+ .../probes/i-validate.json                         |   32 +
+ .../probes/j-driver-verification.json              |   32 +
+ .../probes/k-arrival-staff.json                    |   38 +
+ .../probes/k-cancel-replay.json                    |   41 +
+ .../probes/k-cancel.json                           |   41 +
+ .../probes/k-change-request-bus.json               |   42 +
+ .../probes/k-commit.json                           |   28 +
+ .../probes/k-dv-guardian.json                      |   32 +
+ .../probes/k-guardians-staff.json                  |   37 +
+ .../probes/k-handoff.json                          |   31 +
+ .../probes/k-reserve.json                          |   32 +
+ .../probes/k-today-avery.json                      |   59 +
+ .../probes/s2-enh-arrival.json                     |   38 +
+ .../probes/s2-enh-commit.json                      |   22 +
+ .../probes/s2-enh-create.json                      |   31 +
+ .../probes/s2-enh-dv.json                          |   32 +
+ .../probes/s2-enh-handoff.json                     |   25 +
+ .../probes/s2-enh-reserve.json                     |   32 +
+ .../probes/s2-enh-snapshot.json                    |   66 +
+ .../probes/s2-enh-start.json                       |   28 +
+ .../probes/s2-enh-visit.json                       |   40 +
+ .../probes/s2-std-create.json                      |   31 +
+ .../probes/s2-std-handoff.json                     |   25 +
+ .../probes/s2-std-start.json                       |   28 +
+ .../probes/s2-std-visit.json                       |   40 +
+ .../probes/v-create-visit.json                     |   40 +
+ .../s2-enh-dismissal-state.txt                     |    1 +
+ .../step-g.log                                     |    5 +
+ .../step-h.log                                     |    6 +
+ .../step-i.log                                     |    6 +
+ .../step-j.log                                     |    4 +
+ .../step-k-dv.log                                  |    4 +
+ .../step-k-handoff.log                             |    4 +
+ .../step-k-release.log                             |    4 +
+ .../step-k.log                                     |   11 +
+ .../step-l.log                                     |   19 +
+ .../step-s2.log                                    |   26 +
+ .../step-v.log                                     |    5 +
+ .../rehearsal-cv-live-20261030172853-run/LABEL.txt |    1 +
+ .../base-counts-cloud.txt                          |   49 +
+ .../base-counts-edge.txt                           |   47 +
+ .../g-delegation-id.txt                            |    1 +
+ .../g-idempotency-key.txt                          |    1 +
+ .../i-party-after.txt                              |    1 +
+ .../j-dv-check.txt                                 |    1 +
+ .../k-dv-check.txt                                 |    1 +
+ .../k-party-11-after.txt                           |    1 +
+ .../k-party-before.txt                             |    1 +
+ .../l-counts-after-cloud.txt                       |   49 +
+ .../l-counts-after-edge.txt                        |   47 +
+ .../l-deltas-cloud.txt                             |   13 +
+ .../l-deltas-edge.txt                              |    0
+ .../p-pair.txt                                     |    1 +
+ .../p-second-pair.txt                              |   11 +
+ .../probes/g-create-delegation.json                |   43 +
+ .../probes/h-approve-access.json                   |   35 +
+ .../probes/h-claim-get.json                        |   35 +
+ .../probes/h-present.json                          |   41 +
+ .../probes/i-present-fresh.json                    |   41 +
+ .../probes/i-validate.json                         |   32 +
+ .../probes/j-driver-verification.json              |   32 +
+ .../probes/k-arrival-staff.json                    |   38 +
+ .../probes/k-cancel-replay.json                    |   41 +
+ .../probes/k-cancel.json                           |   41 +
+ .../probes/k-change-request-bus.json               |   42 +
+ .../probes/k-commit.json                           |   28 +
+ .../probes/k-dv-guardian.json                      |   32 +
+ .../probes/k-guardians-staff.json                  |   37 +
+ .../probes/k-handoff.json                          |   31 +
+ .../probes/k-reserve.json                          |   32 +
+ .../probes/k-today-avery.json                      |   59 +
+ .../probes/s2-enh-ack.json                         |   24 +
+ .../probes/s2-enh-batch.json                       |   34 +
+ .../probes/s2-enh-create.json                      |   31 +
+ .../probes/s2-enh-lock.json                        |   31 +
+ .../probes/s2-enh-stage.json                       |   43 +
+ .../probes/s2-enh-start.json                       |   28 +
+ .../probes/s2-enh-visit.json                       |   40 +
+ .../probes/v-create-visit.json                     |   40 +
+ .../step-g.log                                     |    5 +
+ .../step-h.log                                     |    6 +
+ .../step-i.log                                     |    6 +
+ .../step-j.log                                     |    4 +
+ .../step-k-dv.log                                  |    4 +
+ .../step-k-handoff.log                             |    4 +
+ .../step-k-release.log                             |    4 +
+ .../step-k.log                                     |   11 +
+ .../step-l.log                                     |   19 +
+ .../step-s2.log                                    |    9 +
+ .../step-v.log                                     |    5 +
+ .../rehearsal-cv-live-20261030172946-run/LABEL.txt |    1 +
+ .../base-counts-cloud.txt                          |   49 +
+ .../base-counts-edge.txt                           |   47 +
+ .../g-delegation-id.txt                            |    1 +
+ .../g-idempotency-key.txt                          |    1 +
+ .../i-party-after.txt                              |    1 +
+ .../j-dv-check.txt                                 |    1 +
+ .../k-dv-check.txt                                 |    1 +
+ .../k-party-11-after.txt                           |    1 +
+ .../k-party-before.txt                             |    1 +
+ .../l-counts-after-cloud.txt                       |   49 +
+ .../l-counts-after-edge.txt                        |   47 +
+ .../l-deltas-cloud.txt                             |   13 +
+ .../l-deltas-edge.txt                              |    0
+ .../p-pair.txt                                     |    1 +
+ .../p-second-pair.txt                              |   11 +
+ .../probes/g-create-delegation.json                |   43 +
+ .../probes/h-approve-access.json                   |   35 +
+ .../probes/h-claim-get.json                        |   35 +
+ .../probes/h-present.json                          |   41 +
+ .../probes/i-present-fresh.json                    |   41 +
+ .../probes/i-validate.json                         |   32 +
+ .../probes/j-driver-verification.json              |   32 +
+ .../probes/k-arrival-staff.json                    |   38 +
+ .../probes/k-cancel-replay.json                    |   41 +
+ .../probes/k-cancel.json                           |   41 +
+ .../probes/k-change-request-bus.json               |   42 +
+ .../probes/k-commit.json                           |   28 +
+ .../probes/k-dv-guardian.json                      |   32 +
+ .../probes/k-guardians-staff.json                  |   37 +
+ .../probes/k-handoff.json                          |   31 +
+ .../probes/k-reserve.json                          |   32 +
+ .../probes/k-today-avery.json                      |   59 +
+ .../probes/s2-enh-ack.json                         |   24 +
+ .../probes/s2-enh-arrival.json                     |   38 +
+ .../probes/s2-enh-batch.json                       |   34 +
+ .../probes/s2-enh-commit.json                      |   22 +
+ .../probes/s2-enh-create.json                      |   31 +
+ .../probes/s2-enh-dv.json                          |   32 +
+ .../probes/s2-enh-handoff.json                     |   25 +
+ .../probes/s2-enh-lock.json                        |   31 +
+ .../probes/s2-enh-reserve.json                     |   32 +
+ .../probes/s2-enh-snapshot.json                    |   78 +
+ .../probes/s2-enh-stage.json                       |   43 +
+ .../probes/s2-enh-start.json                       |   28 +
+ .../probes/s2-enh-visit.json                       |   40 +
+ .../probes/s2-std-ack.json                         |   24 +
+ .../probes/s2-std-batch.json                       |   34 +
+ .../probes/s2-std-create.json                      |   31 +
+ .../probes/s2-std-handoff.json                     |   25 +
+ .../probes/s2-std-lock.json                        |   31 +
+ .../probes/s2-std-stage.json                       |   43 +
+ .../probes/s2-std-start.json                       |   28 +
+ .../probes/s2-std-visit.json                       |   40 +
+ .../probes/v-create-visit.json                     |   40 +
+ .../s2-enh-dismissal-state.txt                     |    1 +
+ .../s2-jordan-dismissals.txt                       |    3 +
+ .../step-g.log                                     |    5 +
+ .../step-h.log                                     |    6 +
+ .../step-i.log                                     |    6 +
+ .../step-j.log                                     |    4 +
+ .../step-k-dv.log                                  |    4 +
+ .../step-k-handoff.log                             |    4 +
+ .../step-k-release.log                             |    4 +
+ .../step-k.log                                     |   11 +
+ .../step-l.log                                     |   19 +
+ .../step-s2.log                                    |   34 +
+ .../step-v.log                                     |    5 +
+ .../cv/scripts/l-expected-deltas-guardian-only.txt |   11 +
+ .../cv/scripts/l-expected-deltas.txt               |   20 +
+ .../cv/scripts/rgreq.mjs                           |   49 +
+ .../cv/scripts/second-pair.sql                     |   26 +
+ .../cv/scripts/throwaway-env.sh                    |    4 +
+ .../cv/scripts/url-guard-throwaway.mjs             |   21 +
+ .../post/df-after.txt                              |    4 +
+ .../post/final-check.txt                           |   34 +
+ .../post/final-counts-rideguard_cloud.txt          |   49 +
+ .../post/final-counts-rideguard_edge.txt           |   47 +
+ .../post/final-deltas.txt                          |    5 +
+ .../post/final-schema-rideguard_cloud.txt          | 1056 +++
+ .../post/final-schema-rideguard_edge.txt           | 1009 +++
+ .../post/release-inventory-after.txt               |   24 +
+ .../post/release-inventory-diff.txt                |    0
+ .../pre/cleanup.log                                |   11 +
+ .../pre/df-before.txt                              |    9 +
+ .../pre/diff-e87e7be9-f5a52e12.txt                 |  457 ++
+ .../pre/release-inventory-before.txt               |   24 +
+ .../pre/release-inventory.sql                      |   23 +
+ .../2026-10-30-p2-109e-code-restart/restart.sh     |   97 +
+ .../run/base-SHA256SUMS                            |    2 +
+ .../run/base-counts-rideguard_cloud.txt            |   49 +
+ .../run/base-counts-rideguard_edge.txt             |   47 +
+ .../run/base-jordan.txt                            |    1 +
+ .../run/base-schema-rideguard_cloud.txt            | 1056 +++
+ .../run/base-schema-rideguard_edge.txt             | 1009 +++
+ .../run/logs/cloud-api.log                         |    9 +
+ .../run/logs/delegate-web.log                      |   12 +
+ .../run/logs/delegate-web.npm.pid                  |    1 +
+ .../run/logs/delegate-web.pid                      |    1 +
+ .../run/logs/edge.log                              |    5 +
+ .../run/logs/parent.log                            |   12 +
+ .../run/logs/rcc.log                               |    8 +
+ .../run/logs/teacher.log                           |   12 +
+ .../run/plan-pids.txt                              |   33 +
+ .../run/probes/me-01.json                          |   32 +
+ .../run/probes/me-02.json                          |   31 +
+ .../run/probes/me-04.json                          |   31 +
+ .../run/probes/me-05.json                          |   31 +
+ .../run/probes/me-06.json                          |   31 +
+ .../run/probes/me-07.json                          |   31 +
+ .../run/probes/me-a6.json                          |   31 +
+ .../run/restart-new-pids.txt                       |    6 +
+ .../run/restart-old-pids.txt                       |   33 +
+ .../run/step-base.log                              |    7 +
+ .../run/step-plan.log                              |    9 +
+ .../run/step-restart.log                           |   18 +
+ .../run/step-verify.log                            |   31 +
+ .../run/verify-counts-rideguard_cloud.txt          |   49 +
+ .../run/verify-counts-rideguard_edge.txt           |   47 +
+ .../run/verify-schema-rideguard_cloud.txt          | 1056 +++
+ .../run/verify-schema-rideguard_edge.txt           | 1009 +++
+ .../2026-10-30-p2-109e-code-restart/scripts/rec.sh |   11 +
+ .../scripts/rgreq.mjs                              |   49 +
+ .../scripts/start-delegate-web.sh                  |   27 +
+ .../README.md                                      |  108 +
+ .../commit.sh                                      |    9 +
+ .../contracts-test.log                             |  237 +
+ .../diff-review.md                                 |   87 +
+ .../npm-test-pglite.log                            | 7760 ++++++++++++++++++++
+ .../npm-test-sqljs.log                             | 7760 ++++++++++++++++++++
+ .../parent-web-test.log                            |  543 ++
+ .../pg-admin.mjs                                   |    9 +
+ .../pg-env.sh                                      |    7 +
+ .../pg-guard-1.jsonl                               |    2 +
+ .../pg-guard-2.jsonl                               |   21 +
+ .../pg-initdb.log                                  |   24 +
+ .../pg-leg1-crash-ENOSPC-excerpt.log               |    8 +
+ .../pg-setup-leg2.log                              |    5 +
+ .../pg-setup.log                                   |    5 +
+ .../pg-setup.sh                                    |   17 +
+ .../pg-teardown-leg1.log                           |   26 +
+ .../pg-teardown-leg2.log                           |   14 +
+ .../pg-teardown.sh                                 |   20 +
+ .../probe-db.mts                                   |   24 +
+ .../probe-p2115s-mspy-27c4e6de-mustfail-pglite.log |   53 +
+ .../probe-p2115s-mspy-27c4e6de-mustfail-sqljs.log  |   53 +
+ .../probe-p2115s-mspy-f5a52e12-pglite.log          |   46 +
+ .../probe-p2115s-mspy-f5a52e12-sqljs.log           |   46 +
+ .../probe-p2115s-mspy.test.mts                     |   31 +
+ ...obe-p2115s-mspy.v1-27c4e6de-mustfail-pglite.log |   46 +
+ ...robe-p2115s-mspy.v1-27c4e6de-mustfail-sqljs.log |   46 +
+ .../probe-p2115s-mspy.v1-f5a52e12-pglite.log       |   48 +
+ .../probe-p2115s-mspy.v1-f5a52e12-sqljs.log        |   48 +
+ ...e-27c4e6de-baseline-pg.leg1-INVALID-pg-down.log |  241 +
+ .../probe-p2115s-oracle-27c4e6de-baseline-pg.log   |  163 +
+ ...robe-p2115s-oracle-27c4e6de-baseline-pglite.log |  162 +
+ ...probe-p2115s-oracle-27c4e6de-baseline-sqljs.log |  162 +
+ ...e6de-fixed-mustfail-pg.leg1-INVALID-pg-down.log |  241 +
+ ...be-p2115s-oracle-27c4e6de-fixed-mustfail-pg.log | 1033 +++
+ ...2115s-oracle-27c4e6de-fixed-mustfail-pglite.log |  541 ++
+ ...p2115s-oracle-27c4e6de-fixed-mustfail-sqljs.log |  535 ++
+ .../probe-p2115s-oracle-f5a52e12-fixed-pg.leg1.log |  163 +
+ .../probe-p2115s-oracle-f5a52e12-fixed-pg.log      |  163 +
+ .../probe-p2115s-oracle-f5a52e12-fixed-pglite.log  |  162 +
+ .../probe-p2115s-oracle-f5a52e12-fixed-sqljs.log   |  162 +
+ ...2115s-oracle-f5a52e12-lockstress150-pg.leg1.log |  156 +
+ ...obe-p2115s-oracle-f5a52e12-lockstress150-pg.log |  141 +
+ .../probe-p2115s-oracle.test.mts                   |  348 +
+ .../regr-probe-p2091s-f5a52e12-pg.log              |  235 +
+ .../regr-probe-p2091s-f5a52e12-pglite.log          |  233 +
+ .../regr-probe-p2091s-f5a52e12-sqljs.log           |  233 +
+ .../regr-probe-p2091s-nf9-f5a52e12-pg.log          |   89 +
+ .../regr-probe-p2091s-nf9-f5a52e12-pglite.log      |   87 +
+ .../regr-probe-p2091s-nf9-f5a52e12-sqljs.log       |   87 +
+ .../regr-probe-p2091s-nf9.test.mts                 |  282 +
+ .../regr-probe-p2091s.test.mts                     |  429 ++
+ .../regr-probe-p2101s-f5a52e12-pg.log              |  113 +
+ .../regr-probe-p2101s-f5a52e12-pglite.log          |  111 +
+ .../regr-probe-p2101s-f5a52e12-sqljs.log           |  111 +
+ .../regr-probe-p2101s-nf10-f5a52e12-pg.log         |   94 +
+ .../regr-probe-p2101s-nf10-f5a52e12-pglite.log     |   93 +
+ .../regr-probe-p2101s-nf10-f5a52e12-sqljs.log      |   93 +
+ .../regr-probe-p2101s-nf10.test.mts                |  286 +
+ .../regr-probe-p2101s-nf11-27c4e6de-control-pg.log |   53 +
+ ...egr-probe-p2101s-nf11-f5a52e12-pg.UNADAPTED.log |  188 +
+ .../regr-probe-p2101s-nf11-f5a52e12-pg.log         |   53 +
+ .../regr-probe-p2101s-nf11-f5a52e12-pglite.log     |   52 +
+ .../regr-probe-p2101s-nf11-f5a52e12-sqljs.log      |   52 +
+ .../regr-probe-p2101s-nf11.P2-115s-adaptation.diff |   13 +
+ .../regr-probe-p2101s-nf11.test.mts                |  255 +
+ .../regr-probe-p2101s.test.mts                     |  369 +
+ .../regr-probe-p2106s-inv-f5a52e12-pg.log          |  216 +
+ .../regr-probe-p2106s-inv-f5a52e12-pglite.log      |  214 +
+ .../regr-probe-p2106s-inv-f5a52e12-sqljs.log       |  214 +
+ .../regr-probe-p2106s-inv.test.mts                 |  287 +
+ .../regr-probe-p2106s-tokens-f5a52e12-pg.log       |   52 +
+ .../regr-probe-p2106s-tokens-f5a52e12-pglite.log   |   50 +
+ .../regr-probe-p2106s-tokens-f5a52e12-sqljs.log    |   50 +
+ .../regr-probe-p2106s-tokens.test.mts              |   91 +
+ .../regr-probe-p2108s-nf16-f5a52e12-pg.log         |   68 +
+ .../regr-probe-p2108s-nf16-f5a52e12-pglite.log     |   66 +
+ .../regr-probe-p2108s-nf16-f5a52e12-sqljs.log      |   66 +
+ .../regr-probe-p2108s-nf16.test.mts                |   85 +
+ ...regr-probe-p2108s-qr-wrongchild-f5a52e12-pg.log |   72 +
+ ...-probe-p2108s-qr-wrongchild-f5a52e12-pglite.log |   71 +
+ ...r-probe-p2108s-qr-wrongchild-f5a52e12-sqljs.log |   71 +
+ .../regr-probe-p2108s-qr-wrongchild.test.mts       |  206 +
+ .../regr-probe-p2108s-tokens-f5a52e12-pg.log       |   64 +
+ .../regr-probe-p2108s-tokens-f5a52e12-pglite.log   |   62 +
+ .../regr-probe-p2108s-tokens-f5a52e12-sqljs.log    |   62 +
+ .../regr-probe-p2108s-tokens.test.mts              |  136 +
+ .../regr-probe-p2110s-deleg-f5a52e12-pg.log        |   70 +
+ .../regr-probe-p2110s-deleg-f5a52e12-pglite.log    |   68 +
+ .../regr-probe-p2110s-deleg-f5a52e12-sqljs.log     |   68 +
+ .../regr-probe-p2110s-deleg.test.mts               |  141 +
+ .../regr-probe-p2111s-nf17-f5a52e12-pg.log         |   98 +
+ .../regr-probe-p2111s-nf17-f5a52e12-pglite.log     |   97 +
+ .../regr-probe-p2111s-nf17-f5a52e12-sqljs.log      |   97 +
+ .../regr-probe-p2111s-nf17.test.mts                |  224 +
+ .../regr-probe-p2112s-case-f5a52e12-pg.log         |  250 +
+ .../regr-probe-p2112s-case-f5a52e12-pglite.log     |  249 +
+ .../regr-probe-p2112s-case-f5a52e12-sqljs.log      |  249 +
+ .../regr-probe-p2112s-case.test.mts                |  237 +
+ .../regr-probe-p2112s-f5a52e12-pg.log              |  145 +
+ .../regr-probe-p2112s-f5a52e12-pglite.log          |  144 +
+ .../regr-probe-p2112s-f5a52e12-sqljs.log           |  144 +
+ .../regr-probe-p2112s.test.mts                     |  319 +
+ .../regr-probe-p2113s-uuidcase-f5a52e12-pg.log     |  138 +
+ .../regr-probe-p2113s-uuidcase-f5a52e12-pglite.log |  137 +
+ .../regr-probe-p2113s-uuidcase-f5a52e12-sqljs.log  |  137 +
+ .../regr-probe-p2113s-uuidcase.test.mts            |  220 +
+ .../run-regression-f5a.sh                          |   17 +
+ .../run.sh                                         |   11 +
+ .../runner-regression-f5a.out                      |   37 +
+ .../secret-scan.log                                |    9 +
+ .../secret-scan.sh                                 |    7 +
+ .../source-manifest-after.sha256                   | 1037 +++
+ .../source-manifest-before.sha256                  | 1037 +++
+ .../suites-product-identity.log                    |    1 +
+ .../teacher-web-test.log                           | 1797 +++++
+ .../tsc-cloud-api.log                              |    1 +
+ .../build.log                                      |   15 +
+ .../commands-timestamps.log                        |    6 +
+ .../p2118r-realapi-messages.log                    |    2 +
+ .../setup-npm-ci.log                               |   41 +
+ .../setup-package-builds.log                       |   18 +
+ .../tsc.log                                        |    2 +
+ .../vitest-full.log                                |   11 +
+ .../vitest-realapi-all.log                         |   77 +
+ .../build-attempt1.log                             |   15 +
+ .../build.log                                      |   15 +
+ .../commands-timestamps.log                        |   21 +
+ .../demo-ports-after.log                           |    4 +
+ .../fail-first-realapi-sqljs.log                   |   52 +
+ .../fail-first-unit.log                            |  257 +
+ .../p2118r2-realapi-pg-messages.log                |    3 +
+ ...2118r2-realapi-sqljs-full-messages-attempt1.log |    3 +
+ .../p2118r2-realapi-sqljs-full-messages.log        |    3 +
+ .../p2118r2-realapi-sqljs-messages-attempt1.log    |    3 +
+ .../p2118r2-realapi-sqljs-messages.log             |    3 +
+ .../pass-after-fix-realapi-sqljs-attempt1.log      |   15 +
+ .../pass-after-fix-realapi-sqljs.log               |   15 +
+ .../pass-after-fix-unit-attempt1.log               |   27 +
+ .../pass-after-fix-unit.log                        |   27 +
+ .../realapi-default-sqljs-attempt1.log             |   81 +
+ .../realapi-default-sqljs.log                      |   81 +
+ .../realapi-tcp-pg-runner.log                      |    0
+ .../realapi-tcp-pg/realapi-pg-p2044.txt            |   21 +
+ .../realapi-tcp-pg/realapi-pg-p2048c.txt           |   19 +
+ .../realapi-tcp-pg/realapi-pg-p2048h.txt           |   20 +
+ .../realapi-tcp-pg/realapi-pg-p2070b.txt           |   16 +
+ .../realapi-tcp-pg/realapi-pg-p2096.txt            |   19 +
+ .../realapi-tcp-pg/realapi-pg-p2096f.txt           |   15 +
+ .../realapi-tcp-pg/realapi-pg-p2096pending.txt     |   14 +
+ .../realapi-tcp-pg/realapi-pg-p2118r.txt           |   14 +
+ .../realapi-tcp-pg/realapi-pg-p2118r2.txt          |   13 +
+ .../realapi-tcp-pg/realapi-pg-summary.txt          |   28 +
+ .../setup-npm-ci.log                               |   41 +
+ .../setup-package-builds.log                       |   18 +
+ .../setup-tcp-pg-start.log                         |    3 +
+ .../setup-tcp-postgres-npm-ci.log                  |   10 +
+ .../teardown-tcp-pg.log                            |    4 +
+ .../tsc-attempt1.log                               |    2 +
+ .../tsc.log                                        |    2 +
+ .../vitest-full-attempt1.log                       |   83 +
+ .../vitest-full.log                                |   11 +
+ infra/DEMO_REFRESH_RUNBOOK.md                      |   25 +-
+ ...equest.reservation-id-upper-case.synthetic.json |    3 +
+ ...-consumption.reservation-id-not-uuid.error.json |    5 +
+ ...se-per-date.confirm.already-consumed.error.json |    5 +
+ ...e.delegation-commit.already-consumed.error.json |    5 +
+ ...se-per-date.handoff.already-consumed.error.json |    5 +
+ ...arty-neutral-commit.already-consumed.error.json |    5 +
+ packages/contracts/openapi/openapi.yaml            |  186 +-
+ packages/contracts/scripts/validate-schemas.mjs    |   80 +-
+ .../test/release-commit-race-p2-088.test.ts        |   11 +-
+ .../p2-108g/nf18-two-session-journey.test.ts       |  397 +
+ tests/acceptance/p2-108g/run-inproc.sh             |   33 +
+ .../p2-108h/rcc-already-consumed.browser.ts        |  525 ++
+ tests/acceptance/p2-108h/rcc-realapi-pg.sh         |   34 +
+ tests/acceptance/p2-108h/run-item6.sh              |   17 +
+ tests/acceptance/p2-108i/rcc-realapi-pg.sh         |   34 +
+ tests/acceptance/p2-108i/run-item6.sh              |   17 +
+ 925 files changed, 80170 insertions(+), 56 deletions(-)
