@@ -2,12 +2,25 @@
 
 Owner: Backend. Branch `task/P2-105-invitation-token-idempotency`, base `main` be5878a, which already contains Architect c395484 (P2-097j). This is prep only: local, not pushed or merged.
 
-| | SHA |
-|---|---|
-| base | be5878a |
-| impl: fix + failing-first test | 4fa255d |
-| impl: cleanup script + test | 7e1774a |
-| tip | evidence commit on top of 7e1774a |
+| | SHA (final, on main 6e95e91) | pre-rebase (be5878a) |
+|---|---|---|
+| base | **6e95e91** | be5878a |
+| impl: fix + failing-first test | **31c8bf7** | 4fa255d |
+| impl: cleanup script + test | **82ef7cb** | 7e1774a |
+| evidence (pre-rebase runs) | aa0a49e | |
+| evidence (rebased runs + corrected P2-014 pg) | commit on top of aa0a49e | |
+| tip | named in `evidence/test-runs/2026-10-25-p2-105/REBASE-READY.txt` | |
+
+## Final, rebased onto main 6e95e91
+Main had not moved past 6e95e91 in `services/cloud-api` (checked Fri Oct 30 13:28 CT), so no further rebase was needed. Runs on 6e95e91 (`evidence/test-runs/2026-10-25-p2-105/rebased-6e95e91/`):
+
+| | sql.js | PGlite | TCP pg |
+|---|---|---|---|
+| P2-105 new tests (fix 3 + cleanup 1) | 4/4 | 4/4 | 4/4 |
+| main P2-014 guardian isolation | 15/15 | 15/15 | 15/15 |
+| full suite | 1053 pass / 0 fail / 1 skip (1054) | 1053 pass / 0 fail / 1 skip (1054) | n/a (focused) |
+
+tsc 0. Contracts 206/0. The first P2-014 pg attempt (`p2014-pg-attempt1-unmigrated-harness-error.txt`) failed in setup with `relation "tenant" does not exist` because the throwaway DB was never migrated: a harness issue, not a product result. The corrected run (`p2014-pg.txt`) uses a fresh per-file DB created by `tests/acceptance/p2-054/pg-file-db.ts` (schema.sql + migrations 0001-0018), seeded by the test itself; `verify` proves the file used that DB, and it was dropped afterwards.
 
 ## Finding (confirmed on all 3 drivers)
 `POST /v1/invitations` handed its full 201 body to `completeIdempotent`, including the plaintext `acceptToken` (`register.ts:947-955`). That body was stored as `idempotency_record.response_body` (`idempotency.ts:67-77`). A same-key, same-body replay by the same school_admin returned the token again, including after the token had been used. This contradicted `InvitationDto` ("never stored").
