@@ -91,6 +91,9 @@ const NAMES = /Jordan|Bob|Carol|Riley|Alice|Synthetic|SYN-|room-/i;
 const WTABLES = ['visit_party', 'audit_event', 'outbox_event', 'delegation', 'qr_presentation', 'release_reservation', 'driver_verification', 'student_dismissal'];
 async function wsnap() { const o: Record<string, string> = {}; for (const t of WTABLES) o[t] = JSON.stringify(await db.all(`SELECT * FROM ${t} ORDER BY 1`)); return o; }
 const wdiff = (a: any, b: any) => Object.keys(a).filter((k) => a[k] !== b[k]);
+const canon = (b: string) => { try { const f = (x: any): any => Array.isArray(x) ? x.map(f) : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, f(x[k])])) : x; return JSON.stringify(f(JSON.parse(b))); } catch { return b; } };
+/** replay compare: byte-identical, or semantically identical JSON (PGlite/pg idempotent replay re-serialises stored JSONB with different key order) */
+const same = (a: any, b: any) => a.statusCode === b.statusCode && (a.body === b.body ? 'same' : canon(a.body) === canon(b.body) ? 'same(json-keyorder)' : 'DIFF');
 const RESULTS: { c: string; verdict: string; detail: string }[] = [];
 /** Validate a pass that must be REFUSED; returns judged detail. Also replays the same Idempotency-Key. */
 async function refusedValidate(c: string, token: string, v: string, actor = VER, school = IDS.schoolOak) {
@@ -104,8 +107,8 @@ async function refusedValidate(c: string, token: string, v: string, actor = VER,
   const echo = [j.studentId, j.delegationId, j.visitId, j.sessionId, j.authorizationRevision, j.state].filter((x) => x != null);
   const leakBody = UUIDRE.test(r.body) || NAMES.test(r.body);
   const leakIdem = idem.some((x: any) => NAMES.test(JSON.stringify(x)) || [A, B, C].some((s) => JSON.stringify(x).includes(s)));
-  const ok = r.statusCode === 200 && j.valid === false && echo.length === 0 && !leakBody && ch.length === 0 && ch2.length === 0 && rep.body === r.body && !leakIdem;
-  const detail = `${code(r)} valid=${j.valid} reason=${j.reasonCode} msg="${j.message}" echo=[${echo.length}] leakBody=${leakBody} writes=[${ch}] replay=${rep.body === r.body ? 'same' : 'DIFF'} replayAddedWrites=[${ch2}] idemRows=${idem.length} idemLeak=${leakIdem}`;
+  const ok = r.statusCode === 200 && j.valid === false && echo.length === 0 && !leakBody && ch.length === 0 && ch2.length === 0 && same(r, rep) !== 'DIFF' && !leakIdem;
+  const detail = `${code(r)} valid=${j.valid} reason=${j.reasonCode} msg="${j.message}" echo=[${echo.length}] leakBody=${leakBody} writes=[${ch}] replay=${same(r, rep)} replayAddedWrites=[${ch2}] idemRows=${idem.length} idemLeak=${leakIdem}`;
   return { ok, detail, valid: j.valid, reason: j.reasonCode, msg: j.message };
 }
 function record(c: string, ok: boolean, detail: string) { RESULTS.push({ c, verdict: ok ? 'PASS' : 'FAIL', detail }); note(`${c} ${ok ? 'PASS' : 'FAIL'} :: ${detail}`); }
@@ -130,8 +133,8 @@ describe(`P2-111s NF-17 recheck (${DRIVER}, mode=${MODE})`, { concurrency: 1 }, 
     const rep = await app.inject({ method: 'POST', url: '/v1/qr-presentations/validate', headers: authHeaders(VER, IDS.schoolOak, key), payload: { opaqueToken: t, visitId: vA } });
     const q2 = await validate(t, vA); const n2 = (await partyRows(vA)).length; const a2 = Number((await db.get(`SELECT COUNT(*) AS n FROM audit_event WHERE action LIKE 'visit_party.qr_validate%'`)).n);
     const r = await reserve(del, A, vA); const c = await commit(del, String(r.json().reservationId)); const vr = await verify(vA, 'p2111s-delegate-A'); const h = await handoff(dA, vA, { verificationId: vid(vr) });
-    const ok = q.json().valid === true && n1 === 1 && n2 === 1 && a2 === a1 && rep.body === q.body && q2.json().valid === true && ok_(r) && ok_(c) && ok_(h);
-    record('P0-control', ok, `validate ${vj(q)} partyRows=${n1} replay=${rep.body === q.body ? 'same' : 'DIFF'} revalidate ${vj(q2)} partyRows=${n2} qrAuditDelta=${a2 - a1} reserve ${code(r)} commit ${code(c)} handoff ${code(h)}`);
+    const ok = q.json().valid === true && n1 === 1 && n2 === 1 && a2 === a1 && same(q, rep) !== 'DIFF' && q2.json().valid === true && ok_(r) && ok_(c) && ok_(h);
+    record('P0-control', ok, `validate ${vj(q)} partyRows=${n1} replay=${same(q, rep)} revalidate ${vj(q2)} partyRows=${n2} qrAuditDelta=${a2 - a1} reserve ${code(r)} commit ${code(c)} handoff ${code(h)}`);
     assert.ok(ok);
   });
 

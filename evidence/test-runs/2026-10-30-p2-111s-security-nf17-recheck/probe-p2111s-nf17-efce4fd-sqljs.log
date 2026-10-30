@@ -1,71 +1,71 @@
-# product=efce4fda0360ae7eba115fecbe20a2b29f496468 tree=/workspace/rideguard-wt-security-p2111s driver=sqljs mode=post probe=probe-p2111s-nf17.test.mts PROBE_N2=default PROBE_N3=default
+# product=ce2d83c694afeff7673c22f57342d52e6210d0cd tree=/workspace/rideguard-wt-security-p2111s driver=sqljs mode=post probe=probe-p2111s-nf17.test.mts PROBE_N2=default PROBE_N3=default
 TAP version 13
 # PROBE[sqljs] P0-control PASS :: validate 200/ok valid=true reason=null studentId=A visitEcho=yes partyRows=1 replay=same revalidate 200/ok valid=true reason=null studentId=A visitEcho=yes partyRows=1 qrAuditDelta=0 reserve 200/ok commit 200/ok handoff 200/ok
 # Subtest: P2-111s NF-17 recheck (sqljs, mode=post)
     # Subtest: P0 positive control: right student + visit -> valid:true, exactly one visit_party row; re-validate (new key) no new row; same-key replay identical; full release 200
     ok 1 - P0 positive control: right student + visit -> valid:true, exactly one visit_party row; re-validate (new key) no new row; same-key replay identical; full release 200
       ---
-      duration_ms: 46.039089
+      duration_ms: 55.370294
       ...
 # PROBE[sqljs] i-other-student PASS :: 200/ok valid=false reason=WRONG_SCOPE msg="Pass is not for a student on this visit" echo=[0] leakBody=false writes=[] replay=same replayAddedWrites=[] idemRows=1 idemLeak=false; reserve 409/VISIT_MISMATCH gReserve(B) 409/VISIT_MISMATCH handoff(dB) 403/AUTHORIZATION_INVALID
     # Subtest: i pass A vs visit carrying only B (same school)
     ok 2 - i pass A vs visit carrying only B (same school)
       ---
-      duration_ms: 20.760833
+      duration_ms: 18.270354
       ...
 # PROBE[sqljs] i-b-sibling PASS :: pass A on A+B visit 200/ok valid=true reason=null studentId=A visitEcho=yes (expected valid); pass B on A-only visit: 200/ok valid=false reason=WRONG_SCOPE msg="Pass is not for a student on this visit" echo=[0] leakBody=false writes=[] replay=same replayAddedWrites=[] idemRows=1 idemLeak=false
     # Subtest: i-b shared car: pass A vs visit carrying B and C? (siblings A+B, control: A on it -> valid) and B-only sibling visit
     ok 3 - i-b shared car: pass A vs visit carrying B and C? (siblings A+B, control: A on it -> valid) and B-only sibling visit
       ---
-      duration_ms: 11.527987
+      duration_ms: 11.83322
       ...
 # PROBE[sqljs] ii-a-dismissal-elsewhere-still-on-visit FAIL :: 200/ok valid=true reason=null msg="Presentation valid; not consumed" echo=[6] leakBody=true writes=[visit_party,audit_event] replay=same replayAddedWrites=[] idemRows=1 idemLeak=true; reserve 409/VISIT_MISMATCH handoff 409/NOT_ASSOCIATED
     # Subtest: ii-a A dismissal re-bound to vC while A STILL in visit_student of vA
     ok 4 - ii-a A dismissal re-bound to vC while A STILL in visit_student of vA
       ---
-      duration_ms: 10.88865
+      duration_ms: 13.336752
       ...
 # PROBE[sqljs] ii-b-dismissal-elsewhere-and-removed PASS :: 200/ok valid=false reason=WRONG_SCOPE msg="Pass is not for a student on this visit" echo=[0] leakBody=false writes=[] replay=same replayAddedWrites=[] idemRows=1 idemLeak=false; reserve 409/VISIT_MISMATCH handoff 409/NOT_ASSOCIATED
     # Subtest: ii-b A dismissal re-bound to vC AND A removed from vA
     ok 5 - ii-b A dismissal re-bound to vC AND A removed from vA
       ---
-      duration_ms: 9.815753
+      duration_ms: 15.498057
       ...
 # PROBE[sqljs] iii-removed-from-visit PASS :: 200/ok valid=false reason=WRONG_SCOPE msg="Pass is not for a student on this visit" echo=[0] leakBody=false writes=[] replay=same replayAddedWrites=[] idemRows=1 idemLeak=false; reserve 409/VISIT_MISMATCH handoff 409/NOT_ASSOCIATED
     # Subtest: iii A removed from vA (dismissal unbound)
     ok 6 - iii A removed from vA (dismissal unbound)
       ---
-      duration_ms: 11.628233
+      duration_ms: 9.003355
       ...
 # PROBE[sqljs] iv-other-date-not-on-visit PASS :: 200/ok valid=false reason=WRONG_SCOPE msg="Pass is not for a student on this visit" echo=[0] leakBody=false writes=[] replay=same replayAddedWrites=[] idemRows=1 idemLeak=false
     # Subtest: iv other-date session, visit does NOT carry A
     ok 7 - iv other-date session, visit does NOT carry A
       ---
-      duration_ms: 6.596282
+      duration_ms: 8.719869
       ...
 # PROBE[sqljs] v-disassociated-visit FAIL :: 200/ok valid=true reason=null msg="Presentation valid; not consumed" echo=[6] leakBody=true writes=[visit_party,audit_event] replay=same replayAddedWrites=[] idemRows=1 idemLeak=true; reserve 409/VISIT_DISASSOCIATED handoff 409/VISIT_DISASSOCIATED
     # Subtest: v disassociated visit that carries A
     ok 8 - v disassociated visit that carries A
       ---
-      duration_ms: 10.814992
+      duration_ms: 11.416985
       ...
 # PROBE[sqljs] vi-date-only FAIL :: 200/ok valid=true reason=null msg="Presentation valid; not consumed" echo=[6] leakBody=true writes=[visit_party,audit_event] replay=same replayAddedWrites=[] idemRows=1 idemLeak=true; reserve 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-10-30 does not match session school_date 2027-03-04) handoff 403/AUTHORIZATION_INVALID
     # Subtest: vi session-date mismatch with A STILL in visit_student (date-only)
     ok 9 - vi session-date mismatch with A STILL in visit_student (date-only)
       ---
-      duration_ms: 12.57505
+      duration_ms: 14.256095
       ...
 # PROBE[sqljs] vi-b-date-and-dismissal-elsewhere FAIL :: 200/ok valid=true reason=null msg="Presentation valid; not consumed" echo=[6] leakBody=true writes=[visit_party,audit_event] replay=same replayAddedWrites=[] idemRows=1 idemLeak=true; reserve 409/DELEGATION_DATE_MISMATCH
     # Subtest: vi-b date mismatch + dismissal bound elsewhere, A still in visit_student
     ok 10 - vi-b date mismatch + dismissal bound elsewhere, A still in visit_student
       ---
-      duration_ms: 10.538972
+      duration_ms: 9.140464
       ...
 # PROBE[sqljs] X-cross-school PASS :: X1 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same replayAddedWrites=[] idemRows=1 idemLeak=false | X2 200/ok valid=false reason=WRONG_SCOPE msg="Grant school/session mismatch" echo=[0] leakBody=false writes=[] replay=same replayAddedWrites=[] idemRows=1 idemLeak=false | X3 200/ok valid=false reason=WRONG_SCOPE msg="Grant school/session mismatch" echo=[0] leakBody=false writes=[] replay=same replayAddedWrites=[] idemRows=1 idemLeak=false
     # Subtest: X cross-school: Oak pass vs Pine visit (Oak and Pine verifier); Pine pass vs Oak visit
     ok 11 - X cross-school: Oak pass vs Pine visit (Oak and Pine verifier); Pine pass vs Oak visit
       ---
-      duration_ms: 27.540837
+      duration_ms: 21.364739
       ...
 # PROBE[sqljs] O-revoked-wrong-visit-echo FAIL :: 200/ok valid=false reason=GRANT_REVOKED msg="Grant revoked" echo=[4] leakBody=true writes=[] replay=same replayAddedWrites=[] idemRows=1 idemLeak=true
 # PROBE[sqljs] VERDICT mode=post fails=[ii-a-dismissal-elsewhere-still-on-visit,v-disassociated-visit,vi-date-only,vi-b-date-and-dismissal-elsewhere]
@@ -73,13 +73,13 @@ TAP version 13
     # Subtest: O ordering: revoked pass for A on a visit NOT carrying A -> what is echoed?
     ok 12 - O ordering: revoked pass for A on a visit NOT carrying A -> what is echoed?
       ---
-      duration_ms: 8.991341
+      duration_ms: 8.592801
       ...
     # Subtest: VERDICT
     not ok 13 - VERDICT
       ---
-      duration_ms: 5.933204
-      location: '/workspace/rideguard-wt-security-p2111s/evidence/test-runs/2026-10-30-p2-111s-security-nf17-recheck/probe-p2111s-nf17.test.mts:3:12906'
+      duration_ms: 5.467042
+      location: '/workspace/rideguard-wt-security-p2111s/evidence/test-runs/2026-10-30-p2-111s-security-nf17-recheck/probe-p2111s-nf17.test.mts:3:13247'
       failureType: 'testCodeFailure'
       error: |-
         NF-17 recheck: refused cases not all held
@@ -102,7 +102,7 @@ TAP version 13
         3: 'vi-b-date-and-dismissal-elsewhere'
       operator: 'deepStrictEqual'
       stack: |-
-        TestContext.<anonymous> (/workspace/rideguard-wt-security-p2111s/evidence/test-runs/2026-10-30-p2-111s-security-nf17-recheck/probe-p2111s-nf17.test.mts:219:17)
+        TestContext.<anonymous> (/workspace/rideguard-wt-security-p2111s/evidence/test-runs/2026-10-30-p2-111s-security-nf17-recheck/probe-p2111s-nf17.test.mts:222:17)
         Test.runInAsyncScope (node:async_hooks:206:9)
         Test.run (node:internal/test_runner/test:796:25)
         process.processTicksAndRejections (node:internal/process/task_queues:95:5)
@@ -111,9 +111,9 @@ TAP version 13
     1..13
 not ok 1 - P2-111s NF-17 recheck (sqljs, mode=post)
   ---
-  duration_ms: 402.785971
+  duration_ms: 410.336067
   type: 'suite'
-  location: '/workspace/rideguard-wt-security-p2111s/evidence/test-runs/2026-10-30-p2-111s-security-nf17-recheck/probe-p2111s-nf17.test.mts:3:5104'
+  location: '/workspace/rideguard-wt-security-p2111s/evidence/test-runs/2026-10-30-p2-111s-security-nf17-recheck/probe-p2111s-nf17.test.mts:3:5462'
   failureType: 'subtestsFailed'
   error: '1 subtest failed'
   code: 'ERR_TEST_FAILURE'
@@ -126,4 +126,4 @@ not ok 1 - P2-111s NF-17 recheck (sqljs, mode=post)
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 856.437481
+# duration_ms 855.709686

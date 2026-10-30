@@ -1,0 +1,1 @@
+PORTING: pglite replay bodies are byte-different but JSON-identical (key order from stored JSONB); probe compares canonical JSON and labels same(json-keyorder). sqljs re-run with the same probe version after this change.
