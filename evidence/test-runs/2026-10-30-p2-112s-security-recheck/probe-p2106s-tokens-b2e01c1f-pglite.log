@@ -1,0 +1,50 @@
+# product=b2e01c1f (worktree HEAD=ce61cca8dc7f4b0aafe4ebffeb9b79569f1a8f35, non-evidence diff vs b2e01c1f: 0 files) tree=/workspace/rideguard-wt-security-p2112s driver=pglite mode=post probe=probe-p2106s-tokens.test.mts PROBE_CASE_EXPECT=claim
+TAP version 13
+# Subtest: P2-106s NF-15 delegation claimToken at rest (pglite)
+    # Subtest: T0 guard
+    ok 1 - T0 guard
+      ---
+      duration_ms: 0.740283
+      ...
+# PROBE[pglite/fixed] D1 create -> 201/ok claimToken present=true len=38 claimExpiresAt=2026-10-30T23:35:02.907Z
+# PROBE[pglite/fixed] D1 idempotency_record found=true actor=Avery:true target=school:true status=201 plaintextClaimTokenInResponseBody=false inAnyIdempotencyRow=false; delegation_claim stores sha256=true plaintext=false
+# PROBE[pglite/fixed] D1 same-key replay -> 201/ok sameDelegationId=true claimToken-returned-again=false keys=authorizationRevision,claimExpiresAt,consumptionReleaseCommitId,createdAt,delegateName,delegationId,parentStatus,schoolDate,schoolId,state,studentId,tenantId,version,windowEnd,windowStart
+# PROBE[pglite/fixed] D1 same key + body by another guardian (Casey) -> 403/PERMISSION_DENIED token-leaked=false
+    # Subtest: D1 create -> raw idempotency row, claim-table hash, same-key replay, other-actor same key
+    ok 2 - D1 create -> raw idempotency row, claim-table hash, same-key replay, other-actor same key
+      ---
+      duration_ms: 44.784905
+      ...
+# PROBE[pglite/fixed] D2 token source=create response (fixed: not in DB); GET claim -> 200/eligible; approve-access -> 200/eligible; presentations -> 200/eligible hasPresentation=true (no Authorization header on any)
+    # Subtest: D2 impact: the stored token is a bearer credential for the public claim routes (resolve, approve-access, QR presentation)
+    ok 3 - D2 impact: the stored token is a bearer credential for the public claim routes (resolve, approve-access, QR presentation)
+      ---
+      duration_ms: 31.66417
+      ...
+# PROBE[pglite/fixed] D3 resolve -> 200/eligible; approve-access -> 200/eligible; presentation -> 200/eligible keys=accessApproved,apiGaps,childLabel,claimTokenFingerprint,generatedAt,instructions,outcome,presentation,schoolDate,schoolName,source,timezone,windowEnd,windowLabel,windowStart; renew -> 200/eligible; unknown token -> 200/invalid hasPresentation=false
+    # Subtest: D3 regression: create -> claim -> approve-access -> QR presentation -> renew works with the token from the create response
+    ok 4 - D3 regression: create -> claim -> approve-access -> QR presentation -> renew works with the token from the create response
+      ---
+      duration_ms: 36.658976
+      ...
+# PROBE[pglite/fixed] D4 rows=5 acceptToken-in-rows=false claimToken-in-rows=false 'inv_'-prefix-in-rows=false; invite replay -> 201/ok hasAcceptToken=false; delegation replay -> 201/ok hasClaimToken=false
+    # Subtest: D4 NF-13 cross-check: no invitation acceptToken / claimToken anywhere in idempotency_record after create+replay of both
+    ok 5 - D4 NF-13 cross-check: no invitation acceptToken / claimToken anywhere in idempotency_record after create+replay of both
+      ---
+      duration_ms: 26.179956
+      ...
+    1..5
+ok 1 - P2-106s NF-15 delegation claimToken at rest (pglite)
+  ---
+  duration_ms: 2238.995063
+  type: 'suite'
+  ...
+1..1
+# tests 5
+# suites 1
+# pass 5
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2690.203399
