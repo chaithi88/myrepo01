@@ -1,0 +1,263 @@
+# P2-117b before RG_P2088_DRIVERS=pg,sqljs,pglite @d30e6713 TCP pg 127.0.0.1:<throwaway 55318, masked> start 2026-10-30 16:58:26 CDT
+TAP version 13
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-117b","file":"/workspace/rideguard-wt-backend-p2117b/services/cloud-api/test/release-commit-race-p2-088.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55318,"urlHost":"127.0.0.1","urlPort":55318,"url":"postgresql://rg_p2117b:***@127.0.0.1:55318/rg_p2117b_d592c11ed40b4ea1","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55318,"current_database":"rg_p2117b_d592c11ed40b4ea1","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-30T21:58:27.618Z"}
+# [P2-088 NF-4 race pg guardian] rounds=25 exactlyOne200=25 outcomes={"200|409:ALREADY_CONSUMED":25} separateConnections=true
+# Subtest: P2-088 round 3 NF-4/5/7 (pg)
+    # Subtest: NF-4: 25 rounds concurrent double commit of one GUARDIAN reservation → exactly one 200 / one commit id / one audit row
+    ok 1 - NF-4: 25 rounds concurrent double commit of one GUARDIAN reservation → exactly one 200 / one commit id / one audit row
+      ---
+      duration_ms: 453.990059
+      ...
+# [P2-088 NF-4 race pg delegate] rounds=25 exactlyOne200=25 outcomes={"200|409:ALREADY_CONSUMED":25} separateConnections=true
+    # Subtest: NF-4: 25 rounds concurrent double commit of one DELEGATE reservation (party-neutral route) → exactly one 200, delegation consumed once
+    ok 2 - NF-4: 25 rounds concurrent double commit of one DELEGATE reservation (party-neutral route) → exactly one 200, delegation consumed once
+      ---
+      duration_ms: 408.829986
+      ...
+    # Subtest: NF-5: same Idempotency-Key from another actor, for another student, or another visit does not replay
+    ok 3 - NF-5: same Idempotency-Key from another actor, for another student, or another visit does not replay
+      ---
+      duration_ms: 26.353306
+      ...
+    # Subtest: NF-5 (delegation route): same Idempotency-Key for another visit or by another actor does not replay
+    ok 4 - NF-5 (delegation route): same Idempotency-Key for another visit or by another actor does not replay
+      ---
+      duration_ms: 27.325712
+      ...
+# [P2-088 NF-8 same-key race pg neutral] rounds=25 outcomes={"200:false|200:true":25,"commit:200:false|409:ALREADY_CONSUMED":25} separateConnections=true
+    # Subtest: NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the party-neutral route → no 5xx, exactly one reservation
+    ok 5 - NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the party-neutral route → no 5xx, exactly one reservation
+      ---
+      duration_ms: 437.294961
+      ...
+# [P2-088 NF-8 same-key race pg delegation] rounds=25 outcomes={"200:false|200:true":25,"commit:200:false|409:ALREADY_CONSUMED":25} separateConnections=true
+    # Subtest: NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the delegation route → no 5xx, exactly one reservation
+    ok 6 - NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the delegation route → no 5xx, exactly one reservation
+      ---
+      duration_ms: 448.532057
+      ...
+    # Subtest: NF-7: audit state_version reflects the row version after the write (reserve 1, commit 2; delegate commit records delegation version)
+    ok 7 - NF-7: audit state_version reflects the row version after the write (reserve 1, commit 2; delegate commit records delegation version)
+      ---
+      duration_ms: 22.661526
+      ...
+    1..7
+ok 1 - P2-088 round 3 NF-4/5/7 (pg)
+  ---
+  duration_ms: 2159.402585
+  type: 'suite'
+  ...
+# [P2-088 NF-4 race sqljs guardian] rounds=25 exactlyOne200=25 outcomes={"200|409:ALREADY_CONSUMED":25} separateConnections=false
+# Subtest: P2-088 round 3 NF-4/5/7 (sqljs)
+    # Subtest: NF-4: 25 rounds concurrent double commit of one GUARDIAN reservation → exactly one 200 / one commit id / one audit row
+    ok 1 - NF-4: 25 rounds concurrent double commit of one GUARDIAN reservation → exactly one 200 / one commit id / one audit row
+      ---
+      duration_ms: 257.214103
+      ...
+# [P2-088 NF-4 race sqljs delegate] rounds=25 exactlyOne200=25 outcomes={"200|409:ALREADY_CONSUMED":25} separateConnections=false
+    # Subtest: NF-4: 25 rounds concurrent double commit of one DELEGATE reservation (party-neutral route) → exactly one 200, delegation consumed once
+    ok 2 - NF-4: 25 rounds concurrent double commit of one DELEGATE reservation (party-neutral route) → exactly one 200, delegation consumed once
+      ---
+      duration_ms: 177.606746
+      ...
+    # Subtest: NF-5: same Idempotency-Key from another actor, for another student, or another visit does not replay
+    ok 3 - NF-5: same Idempotency-Key from another actor, for another student, or another visit does not replay
+      ---
+      duration_ms: 10.941858
+      ...
+    # Subtest: NF-5 (delegation route): same Idempotency-Key for another visit or by another actor does not replay
+    ok 4 - NF-5 (delegation route): same Idempotency-Key for another visit or by another actor does not replay
+      ---
+      duration_ms: 10.408498
+      ...
+# [P2-088 NF-8 same-key race sqljs neutral] rounds=25 outcomes={"200:false|200:true":25,"commit:200:false|200:true":25} separateConnections=false
+    # Subtest: NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the party-neutral route → no 5xx, exactly one reservation
+    ok 5 - NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the party-neutral route → no 5xx, exactly one reservation
+      ---
+      duration_ms: 145.479084
+      ...
+# [P2-088 NF-8 same-key race sqljs delegation] rounds=25 outcomes={"200:false|200:true":25,"commit:200:false|200:true":25} separateConnections=false
+    # Subtest: NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the delegation route → no 5xx, exactly one reservation
+    ok 6 - NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the delegation route → no 5xx, exactly one reservation
+      ---
+      duration_ms: 158.935923
+      ...
+    # Subtest: NF-7: audit state_version reflects the row version after the write (reserve 1, commit 2; delegate commit records delegation version)
+    ok 7 - NF-7: audit state_version reflects the row version after the write (reserve 1, commit 2; delegate commit records delegation version)
+      ---
+      duration_ms: 10.472423
+      ...
+    1..7
+ok 2 - P2-088 round 3 NF-4/5/7 (sqljs)
+  ---
+  duration_ms: 835.736911
+  type: 'suite'
+  ...
+# Subtest: P2-088 round 3 NF-4/5/7 (pglite)
+    # Subtest: NF-4: 25 rounds concurrent double commit of one GUARDIAN reservation → exactly one 200 / one commit id / one audit row
+    not ok 1 - NF-4: 25 rounds concurrent double commit of one GUARDIAN reservation → exactly one 200 / one commit id / one audit row
+      ---
+      duration_ms: 976.811364
+      location: '/workspace/rideguard-wt-backend-p2117b/services/cloud-api/test/release-commit-race-p2-088.test.ts:3:4433'
+      failureType: 'testCodeFailure'
+      error: 'invalid input syntax for type uuid: "33333333-3333-4333-8333-3333330881100"'
+      code: '22P02'
+      name: 'error'
+      stack: |-
+        pe.Ue (/workspace/rideguard-wt-backend-p2117b/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        pe.tt (/workspace/rideguard-wt-backend-p2117b/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        pe.parse (/workspace/rideguard-wt-backend-p2117b/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        N.qe (/workspace/rideguard-wt-backend-p2117b/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        <anonymous> (/workspace/rideguard-wt-backend-p2117b/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d
+      ...
+    # Subtest: NF-4: 25 rounds concurrent double commit of one DELEGATE reservation (party-neutral route) → exactly one 200, delegation consumed once
+    not ok 2 - NF-4: 25 rounds concurrent double commit of one DELEGATE reservation (party-neutral route) → exactly one 200, delegation consumed once
+      ---
+      duration_ms: 41.319736
+      location: '/workspace/rideguard-wt-backend-p2117b/services/cloud-api/test/release-commit-race-p2-088.test.ts:3:4610'
+      failureType: 'testCodeFailure'
+      error: 'invalid input syntax for type uuid: "33333333-3333-4333-8333-3333330881101"'
+      code: '22P02'
+      name: 'error'
+      stack: |-
+        pe.Ue (/workspace/rideguard-wt-backend-p2117b/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        pe.tt (/workspace/rideguard-wt-backend-p2117b/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        pe.parse (/workspace/rideguard-wt-backend-p2117b/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        N.qe (/workspace/rideguard-wt-backend-p2117b/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        <anonymous> (/workspace/rideguard-wt-backend-p2117b/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d
+      ...
+    # Subtest: NF-5: same Idempotency-Key from another actor, for another student, or another visit does not replay
+    not ok 3 - NF-5: same Idempotency-Key from another actor, for another student, or another visit does not replay
+      ---
+      duration_ms: 0.550056
+      location: '/workspace/rideguard-wt-backend-p2117b/services/cloud-api/test/release-commit-race-p2-088.test.ts:3:4803'
+      failureType: 'testCodeFailure'
+      error: 'invalid input syntax for type uuid: "33333333-3333-4333-8333-3333330881102"'
+      code: '22P02'
+      name: 'error'
+      stack: |-
+        pe.Ue (/workspace/rideguard-wt-backend-p2117b/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        pe.tt (/workspace/rideguard-wt-backend-p2117b/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        pe.parse (/workspace/rideguard-wt-backend-p2117b/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        N.qe (/workspace/rideguard-wt-backend-p2117b/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        <anonymous> (/workspace/rideguard-wt-backend-p2117b/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d
+      ...
+    # Subtest: NF-5 (delegation route): same Idempotency-Key for another visit or by another actor does not replay
+    not ok 4 - NF-5 (delegation route): same Idempotency-Key for another visit or by another actor does not replay
+      ---
+      duration_ms: 0.474404
+      location: '/workspace/rideguard-wt-backend-p2117b/services/cloud-api/test/release-commit-race-p2-088.test.ts:3:6191'
+      failureType: 'testCodeFailure'
+      error: 'invalid input syntax for type uuid: "33333333-3333-4333-8333-3333330881103"'
+      code: '22P02'
+      name: 'error'
+      stack: |-
+        pe.Ue (/workspace/rideguard-wt-backend-p2117b/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        pe.tt (/workspace/rideguard-wt-backend-p2117b/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        pe.parse (/workspace/rideguard-wt-backend-p2117b/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        N.qe (/workspace/rideguard-wt-backend-p2117b/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        <anonymous> (/workspace/rideguard-wt-backend-p2117b/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d
+      ...
+    # Subtest: NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the party-neutral route → no 5xx, exactly one reservation
+    not ok 5 - NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the party-neutral route → no 5xx, exactly one reservation
+      ---
+      duration_ms: 0.494523
+      location: '/workspace/rideguard-wt-backend-p2117b/services/cloud-api/test/release-commit-race-p2-088.test.ts:3:9189'
+      failureType: 'testCodeFailure'
+      error: 'invalid input syntax for type uuid: "33333333-3333-4333-8333-3333330881104"'
+      code: '22P02'
+      name: 'error'
+      stack: |-
+        pe.Ue (/workspace/rideguard-wt-backend-p2117b/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        pe.tt (/workspace/rideguard-wt-backend-p2117b/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        pe.parse (/workspace/rideguard-wt-backend-p2117b/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        N.qe (/workspace/rideguard-wt-backend-p2117b/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        <anonymous> (/workspace/rideguard-wt-backend-p2117b/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d
+      ...
+    # Subtest: NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the delegation route → no 5xx, exactly one reservation
+    not ok 6 - NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the delegation route → no 5xx, exactly one reservation
+      ---
+      duration_ms: 0.515466
+      location: '/workspace/rideguard-wt-backend-p2117b/services/cloud-api/test/release-commit-race-p2-088.test.ts:3:9375'
+      failureType: 'testCodeFailure'
+      error: 'invalid input syntax for type uuid: "33333333-3333-4333-8333-3333330881105"'
+      code: '22P02'
+      name: 'error'
+      stack: |-
+        pe.Ue (/workspace/rideguard-wt-backend-p2117b/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        pe.tt (/workspace/rideguard-wt-backend-p2117b/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        pe.parse (/workspace/rideguard-wt-backend-p2117b/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        N.qe (/workspace/rideguard-wt-backend-p2117b/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        <anonymous> (/workspace/rideguard-wt-backend-p2117b/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d
+      ...
+    # Subtest: NF-7: audit state_version reflects the row version after the write (reserve 1, commit 2; delegate commit records delegation version)
+    not ok 7 - NF-7: audit state_version reflects the row version after the write (reserve 1, commit 2; delegate commit records delegation version)
+      ---
+      duration_ms: 0.467419
+      location: '/workspace/rideguard-wt-backend-p2117b/services/cloud-api/test/release-commit-race-p2-088.test.ts:3:9561'
+      failureType: 'testCodeFailure'
+      error: 'invalid input syntax for type uuid: "33333333-3333-4333-8333-3333330881106"'
+      code: '22P02'
+      name: 'error'
+      stack: |-
+        pe.Ue (/workspace/rideguard-wt-backend-p2117b/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        pe.tt (/workspace/rideguard-wt-backend-p2117b/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        pe.parse (/workspace/rideguard-wt-backend-p2117b/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        N.qe (/workspace/rideguard-wt-backend-p2117b/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        <anonymous> (/workspace/rideguard-wt-backend-p2117b/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d
+      ...
+    1..7
+not ok 3 - P2-088 round 3 NF-4/5/7 (pglite)
+  ---
+  duration_ms: 2935.296817
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2117b/services/cloud-api/test/release-commit-race-p2-088.test.ts:1:835'
+  failureType: 'subtestsFailed'
+  error: '7 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..3
+# tests 21
+# suites 3
+# pass 14
+# fail 7
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 6349.258382
+# rc=1 end 2026-10-30 16:58:33 CDT
