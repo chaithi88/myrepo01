@@ -1,0 +1,37 @@
+cmd: (cd apps/rcc && CLOUD_API_URL=http://127.0.0.1:4185 node scripts/smoke-live.mjs)
+smoke-live (W1-021/P2-019 signed-synthetic) against http://127.0.0.1:4185
+PASS GET /health — {"ok":true,"service":"cloud-api","persistence":"pg"}
+PASS GET /v1/me Oak RCC — Oak RCC Operator
+PASS raw Bearer UUID → UNSIGNED_TOKEN_REJECTED — status=401 code=UNSIGNED_TOKEN_REJECTED
+PASS cross-school denial — status=403
+PASS POST /v1/sessions — status=201
+PASS POST start session
+PASS POST visit queued — 7499ecab-af8d-4fa6-be79-39b44dbe3a16
+PASS POST batch create
+PASS POST batch lock
+PASS GET /v1/batches?sessionId= — count=1
+PASS GET snapshot — etag="scope:broader_role|s:74…
+PASS snapshot If-None-Match → 304 — status=304
+PASS stale version conflict — VERSION_CONFLICT
+PASS POST stage
+PASS POST dismissal hold — held
+PASS POST visit2 (Bob) — 4caf3bb6-1678-4678-98d4-34683bc063b0
+PASS batch2 lock
+PASS POST batch hold — held
+PASS POST exit-path session — status=201
+PASS start exit-path session
+PASS exit-path stage — staging
+PASS ack staging (teacher) — staging_acknowledged
+PASS mark ready — ready_for_pickup
+PASS handoff authorize
+PASS physical handoff
+PASS authorize-exit (simulated signal proposed) — 32a1a421-97ff-4ddd-82fa-ae22da8a83c9
+PASS SSE open — status=200 ct=text/event-stream; charset=utf-8
+PASS SSE hello+snapshot — events=hello,snapshot
+PASS snapshot freshness fields — generatedAt=2026-10-30T19:03:56.275Z staleAfter=10000
+PASS snapshot after holds includes batches — batches=2 dismissals=2
+
+SMOKE PASSED
+
+
+exit=0
