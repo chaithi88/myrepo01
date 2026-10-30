@@ -1,5 +1,20 @@
 # P2-109 / P2-109b / P2-109c demo script — for Chandra to perform on the live demo (product **e87e7be9**)
 
+> ## ⚠️ STOP — NF-18 OPEN (High): do NOT open or start a dismissal session during the demo
+>
+> **Added P2-109d (Coordinator, 4:10 PM CT Oct 30).** NF-18 is open (High) from Security P2-114s, and the Backend fix **P2-115b is pending**.
+> On e87e7be9, two ACTIVE sessions on the same school date let the same student be **released twice**, including to a different party.
+> RCC's button doesn't check for an existing active session, and the API accepts any `schoolDate`. Oak RCC, Oak Admin and Pine RCC can all
+> trigger it (rcc_operator / school_admin).
+>
+> - **Do NOT click RCC "Open / start session".** This is the exact label in `apps/rcc/src/App.tsx:53`. It calls `openAndStartSession`,
+>   which runs `POST /v1/sessions` and then `POST /v1/sessions/:sessionId/start` (`apps/rcc/src/hooks/useLiveWorkspace.ts:455-472`).
+> - **Do NOT create or start a session through the API** while the demo session **bbbb2222-2222-4222-8222-222222222201** (Oak,
+>   ENHANCED_SECURITY, school date 2026-09-25) is active. The create route is **`POST /v1/sessions`** and the start route is
+>   **`POST /v1/sessions/:sessionId/start`** (`services/cloud-api/src/routes/register.ts:157`, `:188`). Don't reopen a closed one either
+>   (`POST /v1/sessions/:sessionId/reopen`, `:250`).
+> - Every scripted step uses the existing session bbbb…201 only. None creates or starts a session (P2-109d audit).
+
 > **Rev P2-109c (Oct 30, after the 3:58 PM CT GO):** the demo runs **e87e7be9** from the detached worktree `/workspace/rideguard-wt-devops-p2109c-serve`.
 > This was a code-only restart over P2-109b's efce4fd: no migration, no database/ or seed change, schema unchanged and 0 row deltas.
 > The product delta from efce4fd is P2-112b/c/t: cloud-api validate binding and visitId format, plus the Teacher WRONG_SCOPE copy.

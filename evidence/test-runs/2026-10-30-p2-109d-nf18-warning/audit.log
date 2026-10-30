@@ -1,0 +1,38 @@
+# P2-109d NF-18 session-create audit  2026-10-30 16:11:54 CDT  base main 62a14fdf
+## A. Session create/start/reopen routes and the RCC button label: all files (scripts, DEMO_SCRIPTs, CUTOVER.md, logs, run dirs)
+$ rg -n -i "/v1/sessions([\x27\" ]|$)|/v1/sessions/[^/ \"]+/(start|reopen)|insert into (public\.)?dismissal_session|createSession|startSession|Open / start session" <3 dirs> --glob !DEMO_SCRIPT.md
+rc=1 (1 = no matches)
+## B. Every /v1/sessions reference in scripts (*.sh, *.mjs, *.sql) and CUTOVER.md
+evidence/test-runs/2026-10-30-p2-109-cutover-prep/cutover.sh:313:  req f-snapshot-rcc $RCC GET /v1/sessions/$SESSION/snapshot || stop "snapshot"
+evidence/test-runs/2026-10-30-p2-109-cutover-prep/CUTOVER.md:216:  `GET /v1/me` (RCC), `GET /v1/parent/today?schoolDate=<today CT>` (Avery), `GET /v1/sessions/bbbb…201/snapshot` (RCC);
+## C. Every session reference in scripts: only the existing SESSION=bbbb…201 (reads, and bodies of POST /v1/visits and reserve-release)
+evidence/test-runs/2026-10-30-p2-109-cutover-prep/scripts/second-pair.sql:8:join dismissal_session s on s.id = v.session_id and s.status = 'active' and s.school_id = v.school_id
+evidence/test-runs/2026-10-30-p2-109-cutover-prep/scripts/second-pair.sql:20:select 'visits_in_active_sessions' as k, count(*) from vehicle_visit v join dismissal_session s on s.id=v.session_id and s.
+evidence/test-runs/2026-10-30-p2-109-cutover-prep/scripts/second-pair.sql:22:  exists(select 1 from student_dismissal sd join dismissal_session s on s.id=sd.session_id and s.status='active' where sd.s
+evidence/test-runs/2026-10-30-p2-109-cutover-prep/scripts/second-pair.sql:26:  and not exists (select 1 from visit_student vs join vehicle_visit v on v.id=vs.visit_id join dismissal_session s on s.id=
+evidence/test-runs/2026-10-30-p2-109-cutover-prep/scripts/demo-ro.sql:6:select v.id as visit_id, v.school_id, v.session_id, s.mode, s.school_date, s.status, v.state, v.version from vehicle_visit v joi
+evidence/test-runs/2026-10-30-p2-109-cutover-prep/scripts/arrangement.sh:17:SESSION=bbbb2222-2222-4222-8222-222222222201 VISIT=bbbb2222-2222-4222-8222-222222222211 SDATE=2026-09-25 VEH=66666666-6666-4
+evidence/test-runs/2026-10-30-p2-109-cutover-prep/cutover.sh:31:SESSION=bbbb2222-2222-4222-8222-222222222201  # ENHANCED_SECURITY
+## D. Live state (read-only psql :5432, PGOPTIONS default_transaction_read_only=on)
+bbbb2222-2222-4222-8222-222222222201|22222222-2222-4222-8222-222222222201|2026-09-25|active|ENHANCED_SECURITY
+54860825-d5bf-4a22-871d-52903884630d|22222222-2222-4222-8222-222222222201|2026-10-09|closed|STANDARD
+## E. Source of label and routes (e87e7be9 == 62a14fdf for these files)
+apps/rcc, services/cloud-api: no diff e87e7be9..62a14fdf
+53:          label="Open / start session"
+465:      const created = await client.createSession({
+472:      const started = await client.startSession(created.sessionId, created.version);
+157:    const route = 'POST /v1/sessions';
+188:    const route = 'POST /v1/sessions/:sessionId/start';
+219:    const route = 'POST /v1/sessions/:sessionId/close';
+250:    const route = 'POST /v1/sessions/:sessionId/reopen';
+## F. DEMO_SCRIPT bodies: session/RCC-action references outside the P2-109d warning block
+evidence/test-runs/2026-10-30-p2-109-cutover-prep/DEMO_SCRIPT.md:28: **Fixtures.** School Oakridge 22222222-…201, session bbbb2222-…201 (ENHANCED_SECURITY), visit **…11** = bbbb2222-2222-4222-8222-222222222211,
+evidence/test-runs/2026-10-30-p2-109-cutover-prep/DEMO_SCRIPT.md:30: **schoolDate is 2026-09-25**: the demo session is dated 2026-09-25 (Coordinator decision 2, 2:30 PM CT Oct 30), so today's date is not used.
+evidence/test-runs/2026-10-30-p2-109-cutover-prep/DEMO_SCRIPT.md:65:      '{"sessionId":"bbbb2222-2222-4222-8222-222222222201","laneId":"L1","vehicleId":"66666666-6666-4666-8666-666666666601","studentIds":["44444444-4444-4444-8444-444444444405"],"queueImmediately":true
+evidence/test-runs/2026-10-30-p2-109b-code-restart/DEMO_SCRIPT.md:39: **Fixtures.** School Oakridge 22222222-…201, session bbbb2222-…201 (ENHANCED_SECURITY), visit **…11** = bbbb2222-2222-4222-8222-222222222211,
+evidence/test-runs/2026-10-30-p2-109b-code-restart/DEMO_SCRIPT.md:41: **schoolDate is 2026-09-25**: the demo session is dated 2026-09-25 (Coordinator decision 2, 2:30 PM CT Oct 30), so today's date is not used.
+evidence/test-runs/2026-10-30-p2-109b-code-restart/DEMO_SCRIPT.md:76:      '{"sessionId":"bbbb2222-2222-4222-8222-222222222201","laneId":"L1","vehicleId":"66666666-6666-4666-8666-666666666601","studentIds":["44444444-4444-4444-8444-444444444405"],"queueImmediately":true
+evidence/test-runs/2026-10-30-p2-109c-code-restart/DEMO_SCRIPT.md:26: > - a **wrong-day** scan (delegation school_date ≠ the visit's session school_date);
+evidence/test-runs/2026-10-30-p2-109c-code-restart/DEMO_SCRIPT.md:49: **Fixtures.** School Oakridge 22222222-…201, session bbbb2222-…201 (ENHANCED_SECURITY), visit **…11** = bbbb2222-2222-4222-8222-222222222211,
+evidence/test-runs/2026-10-30-p2-109c-code-restart/DEMO_SCRIPT.md:51: **schoolDate is 2026-09-25**: the demo session is dated 2026-09-25 (Coordinator decision 2, 2:30 PM CT Oct 30), so today's date is not used.
+evidence/test-runs/2026-10-30-p2-109c-code-restart/DEMO_SCRIPT.md:86:      '{"sessionId":"bbbb2222-2222-4222-8222-222222222201","laneId":"L1","vehicleId":"66666666-6666-4666-8666-666666666601","studentIds":["44444444-4444-4444-8444-444444444405"],"queueImmediately":true
