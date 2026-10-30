@@ -47,6 +47,7 @@ for (const driver of TEST_DRIVERS) {
     let raw: DbClient;
     let app: FastifyInstance;
     let afterInviteGet: null | (() => Promise<void>) = null;
+    let afterInviteGetByToken: null | (() => Promise<void>) = null;
     const ADMIN = IDS.userOakAdmin;
     const ADMIN2 = randomUUID();
     const RCC = IDS.userOakRcc;
@@ -72,6 +73,11 @@ for (const driver of TEST_DRIVERS) {
               if (afterInviteGet && /FROM guardian_invitation WHERE id = \?/.test(sql)) {
                 const h = afterInviteGet;
                 afterInviteGet = null;
+                await h();
+              }
+              if (afterInviteGetByToken && /FROM guardian_invitation WHERE accept_token_hash = \?/.test(sql)) {
+                const h = afterInviteGetByToken;
+                afterInviteGetByToken = null;
                 await h();
               }
               return r;
@@ -205,6 +211,21 @@ for (const driver of TEST_DRIVERS) {
       assert.ok(LOSER_CODES.has(code(r)), `outer approve must lose with a frozen 409: ${code(r)} ${r.body}`);
       assert.equal(s.state, 'active');
       assert.equal(s.rels, 1, 'exactly one relationship');
+    });
+
+    it('X3 accept: invite lazy-expired between accept\'s check and its write -> 409 INVITATION_EXPIRED, not a 200 with an expired body', async () => {
+      const inv = await create();
+      afterInviteGetByToken = async () => {
+        await setExp(inv.id, new Date(Date.now() - 1).toISOString());
+        await pendingList();
+      };
+      const r = await accept(inv);
+      const s = await state(inv);
+      const accepted = (await raw.get<{ a: unknown }>(`SELECT accepted_at AS a FROM guardian_invitation WHERE id = ?`, [inv.id]))!.a != null;
+      stats.X3 = `${code(r)} state=${s.state} accepted=${accepted}`;
+      assert.equal(s.state, 'expired');
+      assert.equal(accepted, false);
+      assert.equal(code(r), '409/INVITATION_EXPIRED', r.body);
     });
 
     it('L1 lazy expire never flips an approved or denied invitation, even after expires_at passes', async () => {
