@@ -451,11 +451,25 @@ s2) # P2-109e COPY ONLY: second SAME-DATE (2026-09-25) session after Jordan's ha
   newvisit() { # <label> <session> -> visit id
     req s2-$1-visit $RCC POST /v1/visits "{\"sessionId\":\"$2\",\"laneId\":\"L1\",\"vehicleId\":\"$QUINN_VEHICLE\",\"studentIds\":[\"$JORDAN\"],\"queueImmediately\":true}" p2109e-s2-$1-v-$(date +%s%N) 201 >&2 || stop "visit $1"
     jq -r '.body.visitId // .body.id' "$RUN/probes/s2-$1-visit.json"; }
+  CLASSROOM=33333333-3333-4333-8333-333333333302
+  dis() { ro "$CDB" "select id||'|'||version||'|'||state from student_dismissal where session_id='$1' and student_id='$JORDAN'"; }
+  toready() { # <label> <session> <visit>: normal staging API chain expected -> ready_for_pickup (RCC batch, classroom ack + ready)
+    req s2-$1-batch $RCC POST /v1/batches "{\"sessionId\":\"$2\",\"laneId\":\"L1\",\"visitIds\":[\"$3\"]}" p2109e-s2-$1-b-$(date +%s%N) >/dev/null || stop "$1 batch"
+    local b bv; b=$(jq -r '.body.batchId // .body.id' "$RUN/probes/s2-$1-batch.json"); bv=$(jq -r '.body.version // 1' "$RUN/probes/s2-$1-batch.json")
+    req s2-$1-lock $RCC POST "/v1/batches/$b/lock" "{\"expectedVersion\":$bv,\"physicalOrderConfirmed\":true}" p2109e-s2-$1-l-$(date +%s%N) >/dev/null || stop "$1 lock"
+    bv=$(jq -r '.body.version // .body.batch.version' "$RUN/probes/s2-$1-lock.json")
+    req s2-$1-stage $RCC POST "/v1/batches/$b/stage" "{\"expectedVersion\":$bv,\"studentIds\":[\"$JORDAN\"]}" p2109e-s2-$1-s-$(date +%s%N) >/dev/null || stop "$1 stage"
+    local d v st; IFS='|' read -r d v st <<< "$(dis $2)"
+    req s2-$1-ack $CLASSROOM POST "/v1/dismissals/$d/acknowledge-staging" "{\"expectedVersion\":$v}" p2109e-s2-$1-a-$(date +%s%N) >/dev/null || stop "$1 ack"
+    IFS='|' read -r d v st <<< "$(dis $2)"
+    req s2-$1-ready $CLASSROOM POST "/v1/dismissals/$d/ready" "{\"expectedVersion\":$v}" p2109e-s2-$1-r-$(date +%s%N) >/dev/null || stop "$1 ready"
+    IFS='|' read -r d v st <<< "$(dis $2)"; [ "$st" = ready_for_pickup ] || stop "$1: dismissal $d is $st after the staging chain"; }
   S2=$(newsess enh ENHANCED_SECURITY); V2=$(newvisit enh $S2); echo "  S2=$S2 (ENHANCED_SECURITY, $SD) V2=$V2"
   ro "$CDB" "select count(*) from dismissal_session where school_date='$SD' and status='active'" | sed 's/^/  active sessions on that date: /'
-  IFS='|' read -r D2 D2V D2S <<< "$(ro "$CDB" "select id||'|'||version||'|'||state from student_dismissal where session_id='$S2' and student_id='$JORDAN'")"
-  echo "  S2 dismissal $D2 v$D2V state=$D2S (read model)"; echo "$D2S" > "$RUN/s2-enh-dismissal-state.txt"
-  req s2-enh-snapshot $RCC GET "/v1/sessions/$S2/snapshot" || stop "S2 snapshot"
+  toready enh $S2 $V2; IFS='|' read -r D2 D2V D2S <<< "$(dis $S2)"
+  [ "$D2S" = ready_for_pickup ] || stop "S2 not ready"; echo "  S2 dismissal $D2 v$D2V state=$D2S (read model; snapshot below)"; echo "$D2S" > "$RUN/s2-enh-dismissal-state.txt"
+  req s2-enh-snapshot $RCC GET "/v1/sessions/$S2/snapshot" >/dev/null || stop "S2 snapshot"
+  jq -r --arg j "$JORDAN" '[.. | objects | select(.studentId? == $j) | .state? // empty] | unique | "  S2 snapshot Jordan state(s): \(join(","))"' "$RUN/probes/s2-enh-snapshot.json"
   req s2-enh-arrival $STAFF POST "/v1/visits/$V2/guardian-arrival" "{\"studentId\":\"$JORDAN\",\"guardianUserId\":\"$AVERY\"}" - 200 || stop "S2 arrival"
   req s2-enh-dv $VERIFIER POST "/v1/visits/$V2/driver-verifications" '{"driverPersonId":"guardian-avery-synthetic","approvedMethod":"staff_visual_id_check","authorizationRevision":1,"evidenceReference":"p2109e-s2"}' p2109e-s2-dv-$(date +%s%N) 201 || stop "S2 dv"
   req s2-enh-reserve $STAFF POST "/v1/visits/$V2/students/$JORDAN/reserve-release" "{\"sessionId\":\"$S2\",\"edgeEpoch\":1}" p2109e-s2-res-$(date +%s%N) || true
@@ -469,7 +483,7 @@ s2) # P2-109e COPY ONLY: second SAME-DATE (2026-09-25) session after Jordan's ha
   echo "  S2 (Enhanced) handoff -> $(jq -r '.status' "$RUN/probes/s2-enh-handoff.json") $(jq -r '.body.code // .body.state' "$RUN/probes/s2-enh-handoff.json") (expected 403 AUTHORIZATION_INVALID: no commit in S2)"
   jq -e '.status==403 or (.status==409 and .body.code=="ALREADY_CONSUMED")' "$RUN/probes/s2-enh-handoff.json" >/dev/null || stop "S2 enhanced handoff unexpected"
   S3=$(newsess std STANDARD); V3=$(newvisit std $S3); echo "  S3=$S3 (STANDARD, $SD) V3=$V3"
-  IFS='|' read -r D3 D3V D3S <<< "$(ro "$CDB" "select id||'|'||version||'|'||state from student_dismissal where session_id='$S3' and student_id='$JORDAN'")"
+  toready std $S3 $V3; IFS='|' read -r D3 D3V D3S <<< "$(dis $S3)"
   echo "  S3 dismissal $D3 v$D3V state=$D3S"
   req s2-std-handoff $STAFF POST "/v1/dismissals/$D3/handoff" "{\"expectedVersion\":$D3V,\"visitId\":\"$V3\"}" p2109e-s3-hand-$(date +%s%N) 409 || stop "S3 handoff not 409"
   jq -e '.body.code=="ALREADY_CONSUMED"' "$RUN/probes/s2-std-handoff.json" >/dev/null || stop "S3 handoff 409 but not ALREADY_CONSUMED"
