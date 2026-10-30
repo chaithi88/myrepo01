@@ -633,3 +633,11 @@ P2-105 (`31c8bf7`, NF-13 acceptToken), P2-105b (`f84f90e`, NF-15 claimToken) and
 - **(Security, Info) Approve does not require prior guardian accept.** `decideInvitation` never checks `accepted_at`, so a school admin can approve an invitation whose token was never accepted. Not a contract change; flagged so the SEC-013 possession-step intent can be confirmed (policy, not decided here).
 - **(Backend, Info) createDelegation writes `delegation` and `delegation_claim` outside a transaction** (`delegationService.ts:310-342`); a failure between them leaves a grant without a claim.
 - createDelegation/getDelegation/listDelegations descriptions still say "Contract ahead of implementation — not in Backend P2-002 provisional routes", which is stale (the routes are built). Not changed here (out of this brief); candidate for a later Architect pass.
+
+## Part 16: P2-097n, RG-016 acceptance matrix status refresh (Coordinator P2-097n, docs-only, 2026-10-30 ~2:10 PM CT)
+
+Same branch, second commit. Only status/evidence cells (and the derived Counts) in `docs/architecture/RG016_ACCEPTANCE_MATRIX.md`; criteria text, Rules and Notes unchanged. Pre-check: before the edit the matrix had PRD-009.2 **Unverified** (pending P2-094), PRD-006.4 **Unverified**, PRD-009.1 and T41 already **Not met**, so only 009.2 and 006.4 change status; 009.1/T41 get re-verified evidence.
+- **PRD-009.2 → Met.** P2-096e at main `51f7956` (`evidence/test-runs/2026-10-25-p2-096-rcc-completion-verify/main-51f7956-*.log`, 52/52 real-API) and P2-096v at main `b474535` (`evidence/test-runs/2026-10-25-verify-b474535/SUMMARY.md`, 58/58 real-API, 266/266 vitest); test `apps/rcc/realapi/p2096pending.realapi.test.ts` (B). Caveat kept: sql.js-only harness.
+- **PRD-006.4 → Blocked**, per P2-098 (`evidence/handoffs/TASK-P2-098.md`, `evidence/test-runs/2026-10-25-p2-098-display-staging-scope/`). "Blocked" is not one of the matrix's three defined statuses (Rules section unchanged, per the brief); flagged to Coordinator.
+- **PRD-009.1 / T41 → Not met** (unchanged), re-verified at main `9077a89`: no bus/walker dismissal route; no route writes `absent`, visit `exited` or batch `closed` (refs in the cells).
+- Counts now Met 4 / Not met 2 / Blocked 1 / Unverified 3. Header "as of main `1a6d0f5`" left as is (not a status cell); refreshed cells carry their own SHA.
