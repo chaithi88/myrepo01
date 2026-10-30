@@ -374,6 +374,136 @@ for (const driver of TEST_DRIVERS) {
       assert.equal((await db.get<{ state: string }>(`SELECT state FROM student_dismissal WHERE id = ?`, [VR.dis]))?.state, 'held');
     });
 
+    it('G2 different guardians: guardian #1 full release at VR (S1); guardian #2 at VS (S2) commit refused 409 ALREADY_CONSUMED, nothing written', async () => {
+      await resetJordan();
+      const S2 = await newSession('ENHANCED_SECURITY');
+      const VR = await guardianAt(IDS.sessionOakEnhanced);
+      const VS = await guardianAt(S2);
+      const rR = await vReserve(VR); const rS = await vReserve(VS);
+      assert.equal(rS.statusCode, 200, rS.body);
+      const cR = await rCommit(rR.json().reservationId);
+      assert.equal(cR.statusCode, 200, cR.body);
+      assert.equal((await handoff(VR)).statusCode, 200);
+      assert.equal((await confirm(VR, cR.json().releaseCommitId)).statusCode, 200);
+      const b = await snapshot();
+      const cS = await rCommit(rS.json().reservationId);
+      stats.g2DifferentGuardians = `${cS.statusCode} ${cS.json().code ?? ''}`;
+      await refused(cS, b, 'guardian #2 commit at VS');
+      assert.equal(await handedOverToday(), 1);
+    });
+
+    it('G3 delegate then guardian: delegate full release at VR (S1); guardian at VS (S2) commit refused 409 ALREADY_CONSUMED', async () => {
+      await resetJordan();
+      const S2 = await newSession('ENHANCED_SECURITY');
+      const VR = await visitWithDismissal(IDS.sessionOakEnhanced);
+      const del = await newDelegation();
+      await qrValidate(del, VR.visit);
+      const dr = await post(`/v1/delegations/${del}/reserve-release`, IDS.userOakRcc, { studentId: J, sessionId: IDS.sessionOakEnhanced, visitId: VR.visit, authorizationRevision: 1, edgeEpoch: 1 });
+      assert.equal(dr.statusCode, 200, dr.body);
+      const dc = await post(`/v1/delegations/${del}/commit-consumption`, IDS.userOakRcc, { reservationId: dr.json().reservationId });
+      assert.equal(dc.statusCode, 200, dc.body);
+      await verify(VR.visit); // verification after the QR validation / commit (as P2-088 D2)
+      const h = await handoff(VR, { delegationId: del });
+      assert.equal(h.statusCode, 200, h.body);
+      assert.equal((await confirm(VR, dc.json().releaseCommitId)).statusCode, 200);
+      const VS = await guardianAt(S2);
+      const rS = await vReserve(VS);
+      assert.equal(rS.statusCode, 200, rS.body);
+      const b = await snapshot();
+      const cS = await rCommit(rS.json().reservationId);
+      stats.g3DelegateThenGuardian = `${cS.statusCode} ${cS.json().code ?? ''}`;
+      await refused(cS, b, 'guardian commit at VS after delegate release at VR');
+      assert.equal(await handedOverToday(), 1);
+    });
+
+    it('OBS-13: malformed / non-canonical reservationId on delegation commit-consumption -> 422 VALIDATION before any DB read, no writes, no idempotency record', async () => {
+      await resetJordan();
+      const del = await newDelegation();
+      const bad: unknown[] = ['not-a-uuid', '', 'ABCDEF01-2345-4678-89AB-CDEF01234567', randomUUID().toUpperCase(), `${randomUUID()} `, 42, null, "x' OR '1'='1"];
+      const out: string[] = [];
+      for (const reservationId of bad) {
+        const b = await snapshot();
+        const r = await post(`/v1/delegations/${del}/commit-consumption`, IDS.userOakRcc, { reservationId });
+        out.push(`${JSON.stringify(reservationId)} -> ${r.statusCode} ${(() => { try { return r.json().code; } catch { return 'non-json'; } })()}`);
+        assert.equal(r.statusCode, 422, `${JSON.stringify(reservationId)}: ${r.body}`);
+        const j = r.json();
+        assert.deepEqual(Object.keys(j).sort(), ['code', 'message', 'requestId']);
+        assert.equal(j.code, 'VALIDATION');
+        assert.equal(j.message, 'reservationId must be a uuid');
+        assert.equal(await snapshot(), b, `${JSON.stringify(reservationId)} wrote something`);
+      }
+      // canonical but unknown id: unchanged behaviour (not 5xx, not 422)
+      const u = await post(`/v1/delegations/${del}/commit-consumption`, IDS.userOakRcc, { reservationId: randomUUID() });
+      out.push(`unknown canonical -> ${u.statusCode} ${u.json().code ?? ''}`);
+      stats.obs13 = out;
+      assert.ok(u.statusCode >= 400 && u.statusCode < 500 && u.statusCode !== 422, u.body);
+    });
+
+    for (const [n, iters] of [[2, RACE2], [3, RACE3]] as const) {
+      it(`OBS-12 race: ${iters} x ${n}-way one delegation reserved in ${n} same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED`, async () => {
+        const hist: Record<string, number> = {};
+        let bad = 0;
+        for (let i = 0; i < iters; i++) {
+          await resetJordan();
+          const del = await newDelegation();
+          const rs: string[] = [];
+          for (let k = 0; k < n; k++) {
+            const v = await visitWithDismissal(await newSession('ENHANCED_SECURITY'));
+            await qrValidate(del, v.visit);
+            const r = await post(`/v1/delegations/${del}/reserve-release`, IDS.userOakRcc, { studentId: J, sessionId: v.session, visitId: v.visit, authorizationRevision: 1, edgeEpoch: 1 });
+            assert.equal(r.statusCode, 200, r.body);
+            rs.push(r.json().reservationId);
+          }
+          const cs = await Promise.all(rs.map((id) => post(`/v1/delegations/${del}/commit-consumption`, IDS.userOakRcc, { reservationId: id })));
+          const codes = cs.map((c) => `${c.statusCode}${c.statusCode === 200 ? '' : ' ' + c.json().code}`).sort();
+          hist[codes.join(',')] = (hist[codes.join(',')] ?? 0) + 1;
+          if (cs.filter((c) => c.statusCode === 200).length !== 1 || cs.filter((c) => c.statusCode === 409 && c.json().code === 'ALREADY_CONSUMED').length !== n - 1) bad++;
+          assert.equal(await committedToday(), 1);
+        }
+        stats[`obs12Delegate${n}way`] = { iters, badRounds: bad, hist };
+        assert.equal(bad, 0, JSON.stringify(hist));
+      });
+
+      for (const kind of ['G2-different-guardians', 'G3-delegate+guardian'] as const) {
+        it(`race ${kind}: ${iters} x ${n}-way concurrent commits in ${n} same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once`, async () => {
+          const perIter: number[] = []; const handed: number[] = []; const codes: Record<string, number> = {};
+          for (let i = 0; i < iters; i++) {
+            await resetJordan();
+            const legs: { v: { session: string; visit: string; dis: string }; commit: () => ReturnType<typeof post>; handExtra: Record<string, unknown> }[] = [];
+            for (let k = 0; k < n; k++) {
+              const S = await newSession('ENHANCED_SECURITY');
+              if (kind === 'G3-delegate+guardian' && k === 0) {
+                const v = await visitWithDismissal(S);
+                const del = await newDelegation(); await qrValidate(del, v.visit);
+                const r = await post(`/v1/delegations/${del}/reserve-release`, IDS.userOakRcc, { studentId: J, sessionId: S, visitId: v.visit, authorizationRevision: 1, edgeEpoch: 1 });
+                assert.equal(r.statusCode, 200, r.body);
+                legs.push({ v, commit: () => post(`/v1/delegations/${del}/commit-consumption`, IDS.userOakRcc, { reservationId: r.json().reservationId }), handExtra: { delegationId: del } });
+              } else {
+                const v = await guardianAt(S);
+                const r = await vReserve(v); assert.equal(r.statusCode, 200, r.body);
+                legs.push({ v, commit: () => rCommit(r.json().reservationId), handExtra: {} });
+              }
+            }
+            const out = await Promise.all(legs.map((l) => l.commit()));
+            for (const o of out) { const key = `${o.statusCode} ${o.statusCode === 200 ? '' : o.json().code}`.trim(); codes[key] = (codes[key] ?? 0) + 1; }
+            perIter.push(out.filter((o) => o.statusCode === 200).length);
+            await Promise.all(legs.map(async (l, k) => {
+              if (out[k].statusCode !== 200) return;
+              if (l.handExtra.delegationId) await verify(l.v.visit);
+              const h = await handoff(l.v, l.handExtra);
+              if (h.statusCode === 200) await confirm(l.v, out[k].json().releaseCommitId);
+            }));
+            handed.push(await handedOverToday());
+          }
+          stats[`race_${kind}_${n}way`] = { iters, successesPerIter: perIter, handedOverPerIter: handed, codes };
+          assert.ok(!Object.keys(codes).some((c) => c.startsWith('5')), JSON.stringify(codes));
+          assert.deepEqual(perIter, Array(iters).fill(1), `successes per iteration ${JSON.stringify(perIter)}`);
+          assert.equal(codes['409 ALREADY_CONSUMED'] ?? 0, iters * (n - 1), JSON.stringify(codes));
+          assert.deepEqual(handed, Array(iters).fill(1), `handed_over per iteration ${JSON.stringify(handed)}`);
+        });
+      }
+    }
+
     for (const [n, iters] of [[2, RACE2], [3, RACE3]] as const) {
       it(`race: ${iters} x ${n}-way concurrent guardian commits for Jordan in ${n} same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once`, async () => {
         const perIter: number[] = [];

@@ -1,0 +1,3182 @@
+P2-115b PRE-FIX repro v2 (NF-18 scope: + G2, G3, OBS-12 delegate race, OBS-13, G2/G3 races) src=62a14fdf (src identical to a062fb96) sqljs+PGlite+TCP pg 127.0.0.1:55316 | start 2026-10-30 16:13:44 CDT
+TAP version 13
+# Subtest: P2-115b student once per school date (sqljs)
+    # Subtest: scenario D sequential: guardian at VR (S1) and VS (S2, same date): second commit refused 409 ALREADY_CONSUMED, nothing written; handed_over once
+    not ok 1 - scenario D sequential: guardian at VR (S1) and VS (S2, same date): second commit refused 409 ALREADY_CONSUMED, nothing written; handed_over once
+      ---
+      duration_ms: 70.124026
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:1834'
+      failureType: 'testCodeFailure'
+      error: |-
+        commit VS must be refused: {"releaseCommitId":"b2cc201e-fe64-4148-9168-d25f1d10cc41","reservationId":"4bf9da12-da7b-4e3c-8239-9149b5dfce6b","partyType":"guardian","delegationId":null,"studentId":"44444444-4444-4444-8444-444444444404","visitId":"fdebd5ee-2aab-44a1-a145-7e6abb6bd968","delegationState":null,"replay":false,"staffAlertRecommended":false}
+        
+        200 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:182:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Promise.all (index 0)
+        async Suite.run (node:internal/test_runner/test:1135:7)
+        async Test.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: commit guard order: VS committed first, then VR commit refused (either order)
+    not ok 2 - commit guard order: VS committed first, then VR commit refused (either order)
+      ---
+      duration_ms: 20.714013
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:3536'
+      failureType: 'testCodeFailure'
+      error: |-
+        commit VR after VS: {"releaseCommitId":"7a0f87c8-255f-43e7-9e8e-fdc021ec3a9e","reservationId":"ff4434c3-be74-4943-bc73-ee212ab14e15","partyType":"guardian","delegationId":null,"studentId":"44444444-4444-4444-8444-444444444404","visitId":"52e7ff86-61e1-4cc6-b802-c755cf540a37","delegationState":null,"replay":false,"staffAlertRecommended":false}
+        
+        200 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        refused (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:61:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:209:13)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: delegate cross-session: guardian committed at VR (S1); delegate at VS (S2) validate+reserve ok, commit refused 409 ALREADY_CONSUMED; grant stays active
+    not ok 3 - delegate cross-session: guardian committed at VR (S1); delegate at VS (S2) validate+reserve ok, commit refused 409 ALREADY_CONSUMED; grant stays active
+      ---
+      duration_ms: 26.407585
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:4166'
+      failureType: 'testCodeFailure'
+      error: |-
+        delegation-route commit at VS: {"releaseCommitId":"edd4c0fd-cd09-4779-8cda-3846c13282c6","reservationId":"4bc9391b-552c-4dad-8002-7e413776342a","delegationId":"c620f835-b15f-4d98-8798-3d728d77a3e6","studentId":"44444444-4444-4444-8444-444444444404","authorizationRevision":1,"delegationState":"consumed","replay":false,"staffAlertRecommended":false}
+        
+        200 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        refused (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:61:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:232:13)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: delegate same delegation at VR and VS (one session): unchanged, second commit 409 ALREADY_CONSUMED "Grant already consumed"
+    ok 4 - delegate same delegation at VR and VS (one session): unchanged, second commit 409 ALREADY_CONSUMED "Grant already consumed"
+      ---
+      duration_ms: 13.845304
+      ...
+    # Subtest: handoff guard: Enhanced release in S1 (handed_over), STANDARD session S2 same date: handoff refused 409 ALREADY_CONSUMED, nothing written
+    not ok 5 - handoff guard: Enhanced release in S1 (handed_over), STANDARD session S2 same date: handoff refused 409 ALREADY_CONSUMED, nothing written
+      ---
+      duration_ms: 16.04895
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:7249'
+      failureType: 'testCodeFailure'
+      error: |-
+        Standard handoff after Enhanced release: {"dismissalId":"eb9299e2-4f93-4e7b-8751-962fbe3b43b9","sessionId":"76782780-fea0-4db2-976a-e21c6c313005","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444404","visitId":"f2d52ae6-651c-4212-ac54-2d9cfd7c5bb7","state":"release_authorized","releaseCommitId":"e543e3b8-dc40-455f-9351-a230cb72a59e","version":2,"classroomId":"room-101"}
+        
+        200 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        refused (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:61:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:276:13)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: handoff guard: committed (not yet handed over) in S1, STANDARD S2 handoff refused
+    not ok 6 - handoff guard: committed (not yet handed over) in S1, STANDARD S2 handoff refused
+      ---
+      duration_ms: 15.801939
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:8165'
+      failureType: 'testCodeFailure'
+      error: |-
+        Standard handoff after Enhanced commit: {"dismissalId":"57910996-eade-46f3-8c47-5d495654b5a3","sessionId":"914e9c89-21cf-4f73-ab9b-28a60fa460c0","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444404","visitId":"c70edb10-6d22-45bf-ac38-2a970772a522","state":"release_authorized","releaseCommitId":"04550c91-6a45-4021-a23d-b55742511e32","version":2,"classroomId":"room-101"}
+        
+        200 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        refused (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:61:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:290:13)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: two STANDARD sessions same date: second handoff refused; confirm guard refuses a legacy second release_authorized
+    not ok 7 - two STANDARD sessions same date: second handoff refused; confirm guard refuses a legacy second release_authorized
+      ---
+      duration_ms: 6.940813
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:8688'
+      failureType: 'testCodeFailure'
+      error: |-
+        second Standard handoff: {"dismissalId":"6ff39bd5-9364-4aba-a2bf-568ceebceaa1","sessionId":"62ce781d-3dfc-48d9-ba25-146e738ef7ea","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444404","visitId":"47d8a2bd-db0d-4f3c-b406-53d11f6867d0","state":"release_authorized","releaseCommitId":"b1dbd43c-12fa-40f4-8da4-ef41c3513f89","version":2,"classroomId":"room-101"}
+        
+        200 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        refused (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:61:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:304:13)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: handoff guard (independent of the commit guard): legacy committed reservation in S1 blocks an Enhanced handoff in S2 that has its own commit
+    not ok 8 - handoff guard (independent of the commit guard): legacy committed reservation in S1 blocks an Enhanced handoff in S2 that has its own commit
+      ---
+      duration_ms: 16.486785
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:9734'
+      failureType: 'testCodeFailure'
+      error: |-
+        Enhanced handoff with a second committed release today: {"dismissalId":"2d95c802-c4cb-4f70-a994-ac87c70e29e2","sessionId":"cd40e732-b721-4814-82ff-ba96eb51a1e2","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444404","visitId":"f05929e6-d4d2-4a2d-8fd3-a3781f99085d","state":"release_authorized","releaseCommitId":"8d513180-99cc-48a1-beb4-6a5141af6673","version":2,"classroomId":"room-101"}
+        
+        200 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        refused (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:61:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:331:13)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: legit: an uncommitted (live or expired) reservation in S1 does not block S2; re-reserve the same day commits once
+    not ok 9 - legit: an uncommitted (live or expired) reservation in S1 does not block S2; re-reserve the same day commits once
+      ---
+      duration_ms: 23.858678
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:10528'
+      failureType: 'testCodeFailure'
+      error: |-
+        S1 live reservation commit after S2 release: {"releaseCommitId":"7a20a434-efd5-4825-af30-5a27629a95c9","reservationId":"53a16f06-e305-4bec-be11-a90a73a6df7a","partyType":"guardian","delegationId":null,"studentId":"44444444-4444-4444-8444-444444444404","visitId":"826cd64f-c418-4bbb-a1b8-6e476c214580","delegationState":null,"replay":false,"staffAlertRecommended":false}
+        
+        200 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        refused (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:61:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:355:13)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: legit single session: guardian commit + same-key replay + handoff unaffected; hold after authorize still 200
+    ok 10 - legit single session: guardian commit + same-key replay + handoff unaffected; hold after authorize still 200
+      ---
+      duration_ms: 14.185208
+      ...
+    # Subtest: G2 different guardians: guardian \#1 full release at VR (S1); guardian \#2 at VS (S2) commit refused 409 ALREADY_CONSUMED, nothing written
+    not ok 11 - G2 different guardians: guardian \#1 full release at VR (S1); guardian \#2 at VS (S2) commit refused 409 ALREADY_CONSUMED, nothing written
+      ---
+      duration_ms: 20.333585
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:12770'
+      failureType: 'testCodeFailure'
+      error: |-
+        guardian #2 commit at VS: {"releaseCommitId":"8f75fcc3-ac6e-4278-8f61-2fcc2fb81895","reservationId":"ea73018a-e1e5-4f18-9656-98eb4a69bb59","partyType":"guardian","delegationId":null,"studentId":"44444444-4444-4444-8444-444444444404","visitId":"9c6ae161-304b-455c-b078-20270d0b0a3c","delegationState":null,"replay":false,"staffAlertRecommended":false}
+        
+        200 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        refused (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:61:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:391:13)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: G3 delegate then guardian: delegate full release at VR (S1); guardian at VS (S2) commit refused 409 ALREADY_CONSUMED
+    not ok 12 - G3 delegate then guardian: delegate full release at VR (S1); guardian at VS (S2) commit refused 409 ALREADY_CONSUMED
+      ---
+      duration_ms: 21.793098
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:13607'
+      failureType: 'testCodeFailure'
+      error: |-
+        guardian commit at VS after delegate release at VR: {"releaseCommitId":"4db958ae-fe3f-4ba9-82e7-bd6872c13b7e","reservationId":"af805610-0f10-4991-996d-f05f1fffc595","partyType":"guardian","delegationId":null,"studentId":"44444444-4444-4444-8444-444444444404","visitId":"010b8032-9da9-4d2a-b12a-3fd4586b0836","delegationState":null,"replay":false,"staffAlertRecommended":false}
+        
+        200 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        refused (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:61:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:415:13)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: OBS-13: malformed / non-canonical reservationId on delegation commit-consumption -> 422 VALIDATION before any DB read, no writes, no idempotency record
+    not ok 13 - OBS-13: malformed / non-canonical reservationId on delegation commit-consumption -> 422 VALIDATION before any DB read, no writes, no idempotency record
+      ---
+      duration_ms: 3.848453
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:14841'
+      failureType: 'testCodeFailure'
+      error: |-
+        "not-a-uuid": {"code":"RESERVATION_UNKNOWN","message":"Unknown reservation","requestId":"req_mvvgz3gg_rz7sxl"}
+        
+        404 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 404
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:428:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: OBS-12 race: 24 x 2-way one delegation reserved in 2 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+    ok 14 - OBS-12 race: 24 x 2-way one delegation reserved in 2 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+      ---
+      duration_ms: 288.082681
+      ...
+    # Subtest: race G2-different-guardians: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    not ok 15 - race G2-different-guardians: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 420.651365
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:17386'
+      failureType: 'testCodeFailure'
+      error: |-
+        successes per iteration [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]
+        + actual - expected
+        
+          [
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1
+          ]
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+        0: 1
+        1: 1
+        2: 1
+        3: 1
+        4: 1
+        5: 1
+        6: 1
+        7: 1
+        8: 1
+        9: 1
+        10: 1
+        11: 1
+        12: 1
+        13: 1
+        14: 1
+        15: 1
+        16: 1
+        17: 1
+        18: 1
+        19: 1
+        20: 1
+        21: 1
+        22: 1
+        23: 1
+      actual:
+        0: 2
+        1: 2
+        2: 2
+        3: 2
+        4: 2
+        5: 2
+        6: 2
+        7: 2
+        8: 2
+        9: 2
+        10: 2
+        11: 2
+        12: 2
+        13: 2
+        14: 2
+        15: 2
+        16: 2
+        17: 2
+        18: 2
+        19: 2
+        20: 2
+        21: 2
+        22: 2
+        23: 2
+      operator: 'deepStrictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:500:18)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: race G3-delegate+guardian: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    not ok 16 - race G3-delegate+guardian: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 395.040391
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:17386'
+      failureType: 'testCodeFailure'
+      error: |-
+        successes per iteration [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]
+        + actual - expected
+        
+          [
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1
+          ]
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+        0: 1
+        1: 1
+        2: 1
+        3: 1
+        4: 1
+        5: 1
+        6: 1
+        7: 1
+        8: 1
+        9: 1
+        10: 1
+        11: 1
+        12: 1
+        13: 1
+        14: 1
+        15: 1
+        16: 1
+        17: 1
+        18: 1
+        19: 1
+        20: 1
+        21: 1
+        22: 1
+        23: 1
+      actual:
+        0: 2
+        1: 2
+        2: 2
+        3: 2
+        4: 2
+        5: 2
+        6: 2
+        7: 2
+        8: 2
+        9: 2
+        10: 2
+        11: 2
+        12: 2
+        13: 2
+        14: 2
+        15: 2
+        16: 2
+        17: 2
+        18: 2
+        19: 2
+        20: 2
+        21: 2
+        22: 2
+        23: 2
+      operator: 'deepStrictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:500:18)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: OBS-12 race: 12 x 3-way one delegation reserved in 3 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+    ok 17 - OBS-12 race: 12 x 3-way one delegation reserved in 3 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+      ---
+      duration_ms: 168.044214
+      ...
+    # Subtest: race G2-different-guardians: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    not ok 18 - race G2-different-guardians: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 271.54483
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:17386'
+      failureType: 'testCodeFailure'
+      error: |-
+        successes per iteration [3,3,3,3,3,3,3,3,3,3,3,3]
+        + actual - expected
+        
+          [
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1
+          ]
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+        0: 1
+        1: 1
+        2: 1
+        3: 1
+        4: 1
+        5: 1
+        6: 1
+        7: 1
+        8: 1
+        9: 1
+        10: 1
+        11: 1
+      actual:
+        0: 3
+        1: 3
+        2: 3
+        3: 3
+        4: 3
+        5: 3
+        6: 3
+        7: 3
+        8: 3
+        9: 3
+        10: 3
+        11: 3
+      operator: 'deepStrictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:500:18)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: race G3-delegate+guardian: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    not ok 19 - race G3-delegate+guardian: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 280.580066
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:17386'
+      failureType: 'testCodeFailure'
+      error: |-
+        successes per iteration [3,3,3,3,3,3,3,3,3,3,3,3]
+        + actual - expected
+        
+          [
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1
+          ]
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+        0: 1
+        1: 1
+        2: 1
+        3: 1
+        4: 1
+        5: 1
+        6: 1
+        7: 1
+        8: 1
+        9: 1
+        10: 1
+        11: 1
+      actual:
+        0: 3
+        1: 3
+        2: 3
+        3: 3
+        4: 3
+        5: 3
+        6: 3
+        7: 3
+        8: 3
+        9: 3
+        10: 3
+        11: 3
+      operator: 'deepStrictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:500:18)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: race: 24 x 2-way concurrent guardian commits for Jordan in 2 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+    not ok 20 - race: 24 x 2-way concurrent guardian commits for Jordan in 2 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+      ---
+      duration_ms: 370.805156
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:19454'
+      failureType: 'testCodeFailure'
+      error: |-
+        successes per iteration [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]
+        + actual - expected
+        
+          [
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1
+          ]
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+        0: 1
+        1: 1
+        2: 1
+        3: 1
+        4: 1
+        5: 1
+        6: 1
+        7: 1
+        8: 1
+        9: 1
+        10: 1
+        11: 1
+        12: 1
+        13: 1
+        14: 1
+        15: 1
+        16: 1
+        17: 1
+        18: 1
+        19: 1
+        20: 1
+        21: 1
+        22: 1
+        23: 1
+      actual:
+        0: 2
+        1: 2
+        2: 2
+        3: 2
+        4: 2
+        5: 2
+        6: 2
+        7: 2
+        8: 2
+        9: 2
+        10: 2
+        11: 2
+        12: 2
+        13: 2
+        14: 2
+        15: 2
+        16: 2
+        17: 2
+        18: 2
+        19: 2
+        20: 2
+        21: 2
+        22: 2
+        23: 2
+      operator: 'deepStrictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:531:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: race: 24 x 2-way concurrent STANDARD handoffs for Jordan in 2 same-date sessions -> exactly one 200; confirm -> handed_over once
+    not ok 21 - race: 24 x 2-way concurrent STANDARD handoffs for Jordan in 2 same-date sessions -> exactly one 200; confirm -> handed_over once
+      ---
+      duration_ms: 128.817814
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:20857'
+      failureType: 'testCodeFailure'
+      error: |-
+        successes per iteration [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]
+        + actual - expected
+        
+          [
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1
+          ]
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+        0: 1
+        1: 1
+        2: 1
+        3: 1
+        4: 1
+        5: 1
+        6: 1
+        7: 1
+        8: 1
+        9: 1
+        10: 1
+        11: 1
+        12: 1
+        13: 1
+        14: 1
+        15: 1
+        16: 1
+        17: 1
+        18: 1
+        19: 1
+        20: 1
+        21: 1
+        22: 1
+        23: 1
+      actual:
+        0: 2
+        1: 2
+        2: 2
+        3: 2
+        4: 2
+        5: 2
+        6: 2
+        7: 2
+        8: 2
+        9: 2
+        10: 2
+        11: 2
+        12: 2
+        13: 2
+        14: 2
+        15: 2
+        16: 2
+        17: 2
+        18: 2
+        19: 2
+        20: 2
+        21: 2
+        22: 2
+        23: 2
+      operator: 'deepStrictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:551:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: race: 12 x 3-way concurrent guardian commits for Jordan in 3 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+    not ok 22 - race: 12 x 3-way concurrent guardian commits for Jordan in 3 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+      ---
+      duration_ms: 243.541556
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:19454'
+      failureType: 'testCodeFailure'
+      error: |-
+        successes per iteration [3,3,3,3,3,3,3,3,3,3,3,3]
+        + actual - expected
+        
+          [
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1
+          ]
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+        0: 1
+        1: 1
+        2: 1
+        3: 1
+        4: 1
+        5: 1
+        6: 1
+        7: 1
+        8: 1
+        9: 1
+        10: 1
+        11: 1
+      actual:
+        0: 3
+        1: 3
+        2: 3
+        3: 3
+        4: 3
+        5: 3
+        6: 3
+        7: 3
+        8: 3
+        9: 3
+        10: 3
+        11: 3
+      operator: 'deepStrictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:531:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+# P2-115b[sqljs] STATS {"sequentialGuardian":{"steps":["arrival bbbb -> 200","arrival 8548 -> 200","reserve VR -> 200","reserve VS -> 200","commit VR -> 200","commit VS -> 200","handoff VR -> 200","confirm VR -> 200","handoff VS -> 200","confirm VS -> 200"],"committedToday":2,"handedOverToday":2},"reverseOrder":"commit VS 200, commit VR 200 ","delegateCrossSession":{"delegationRouteCommit":"200 ","partyNeutralReserve":409,"partyNeutralCommit":"409 VISIT_MISMATCH"},"delegateSameDelegation":"409 ALREADY_CONSUMED Grant already consumed","standardAfterEnhanced":{"handoff":"200 ","confirm":200,"handedOverToday":2},"standardAfterCommitOnly":"200 ","twoStandard":"handoff A 200, handoff B 200 ","handoffLegacyCommit":"200 ","holdAfterAuthorize":200,"g2DifferentGuardians":"200 ","g3DelegateThenGuardian":"200 ","obs12Delegate2way":{"iters":24,"badRounds":0,"hist":{"200,409 ALREADY_CONSUMED":24}},"race_G2-different-guardians_2way":{"iters":24,"successesPerIter":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],"handedOverPerIter":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],"codes":{"200":48}},"race_G3-delegate+guardian_2way":{"iters":24,"successesPerIter":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],"handedOverPerIter":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],"codes":{"200":48}},"obs12Delegate3way":{"iters":12,"badRounds":0,"hist":{"200,409 ALREADY_CONSUMED,409 ALREADY_CONSUMED":12}},"race_G2-different-guardians_3way":{"iters":12,"successesPerIter":[3,3,3,3,3,3,3,3,3,3,3,3],"handedOverPerIter":[3,3,3,3,3,3,3,3,3,3,3,3],"codes":{"200":36}},"race_G3-delegate+guardian_3way":{"iters":12,"successesPerIter":[3,3,3,3,3,3,3,3,3,3,3,3],"handedOverPerIter":[3,3,3,3,3,3,3,3,3,3,3,3],"codes":{"200":36}},"race2way":{"iters":24,"successesPerIter":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],"handedOverPerIter":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],"codes":{"200":48},"no5xx":true},"raceStandard2way":{"iters":24,"successesPerIter":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],"handedOverPerIter":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],"codes":{"200":48}},"race3way":{"iters":12,"successesPerIter":[3,3,3,3,3,3,3,3,3,3,3,3],"handedOverPerIter":[3,3,3,3,3,3,3,3,3,3,3,3],"codes":{"200":36},"no5xx":true},"raceStandard3way":{"iters":12,"successesPerIter":[3,3,3,3,3,3,3,3,3,3,3,3],"handedOverPerIter":[3,3,3,3,3,3,3,3,3,3,3,3],"codes":{"200":36}}}
+    # Subtest: race: 12 x 3-way concurrent STANDARD handoffs for Jordan in 3 same-date sessions -> exactly one 200; confirm -> handed_over once
+    not ok 23 - race: 12 x 3-way concurrent STANDARD handoffs for Jordan in 3 same-date sessions -> exactly one 200; confirm -> handed_over once
+      ---
+      duration_ms: 89.505495
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:20857'
+      failureType: 'testCodeFailure'
+      error: |-
+        successes per iteration [3,3,3,3,3,3,3,3,3,3,3,3]
+        + actual - expected
+        
+          [
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1
+          ]
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+        0: 1
+        1: 1
+        2: 1
+        3: 1
+        4: 1
+        5: 1
+        6: 1
+        7: 1
+        8: 1
+        9: 1
+        10: 1
+        11: 1
+      actual:
+        0: 3
+        1: 3
+        2: 3
+        3: 3
+        4: 3
+        5: 3
+        6: 3
+        7: 3
+        8: 3
+        9: 3
+        10: 3
+        11: 3
+      operator: 'deepStrictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:551:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    1..23
+not ok 1 - P2-115b student once per school date (sqljs)
+  ---
+  duration_ms: 3092.517978
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:1:846'
+  failureType: 'subtestsFailed'
+  error: '19 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: P2-115b student once per school date (pglite)
+    # Subtest: scenario D sequential: guardian at VR (S1) and VS (S2, same date): second commit refused 409 ALREADY_CONSUMED, nothing written; handed_over once
+    not ok 1 - scenario D sequential: guardian at VR (S1) and VS (S2, same date): second commit refused 409 ALREADY_CONSUMED, nothing written; handed_over once
+      ---
+      duration_ms: 164.461297
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:1834'
+      failureType: 'testCodeFailure'
+      error: |-
+        commit VS must be refused: {"releaseCommitId":"298240ee-9814-4fba-84ce-14efd98902ff","reservationId":"67586678-5586-446b-8fa4-5d79c6f5fa56","partyType":"guardian","delegationId":null,"studentId":"44444444-4444-4444-8444-444444444404","visitId":"cdae23ff-b573-4dfa-a400-ad63860049d0","delegationState":null,"replay":false,"staffAlertRecommended":false}
+        
+        200 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:182:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Promise.all (index 0)
+        async Suite.run (node:internal/test_runner/test:1135:7)
+        async Test.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: commit guard order: VS committed first, then VR commit refused (either order)
+    not ok 2 - commit guard order: VS committed first, then VR commit refused (either order)
+      ---
+      duration_ms: 78.04627
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:3536'
+      failureType: 'testCodeFailure'
+      error: |-
+        commit VR after VS: {"releaseCommitId":"7474a2a1-62bc-436e-b622-c6e22d62a43e","reservationId":"42fee984-3b95-4b1b-812d-1b6a50a76c7f","partyType":"guardian","delegationId":null,"studentId":"44444444-4444-4444-8444-444444444404","visitId":"7eef1361-82f6-485e-a41e-62de93fa05c6","delegationState":null,"replay":false,"staffAlertRecommended":false}
+        
+        200 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        refused (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:61:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:209:13)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: delegate cross-session: guardian committed at VR (S1); delegate at VS (S2) validate+reserve ok, commit refused 409 ALREADY_CONSUMED; grant stays active
+    not ok 3 - delegate cross-session: guardian committed at VR (S1); delegate at VS (S2) validate+reserve ok, commit refused 409 ALREADY_CONSUMED; grant stays active
+      ---
+      duration_ms: 86.450307
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:4166'
+      failureType: 'testCodeFailure'
+      error: |-
+        delegation-route commit at VS: {"releaseCommitId":"3fdc72d1-288c-4cfc-b474-97436ae1b0e1","reservationId":"8271bdc5-32f9-45d0-9866-275dd3150962","delegationId":"41931dda-c6a8-4851-b7eb-a30b258bb695","studentId":"44444444-4444-4444-8444-444444444404","authorizationRevision":1,"delegationState":"consumed","replay":false,"staffAlertRecommended":false}
+        
+        200 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        refused (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:61:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:232:13)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: delegate same delegation at VR and VS (one session): unchanged, second commit 409 ALREADY_CONSUMED "Grant already consumed"
+    ok 4 - delegate same delegation at VR and VS (one session): unchanged, second commit 409 ALREADY_CONSUMED "Grant already consumed"
+      ---
+      duration_ms: 62.191235
+      ...
+    # Subtest: handoff guard: Enhanced release in S1 (handed_over), STANDARD session S2 same date: handoff refused 409 ALREADY_CONSUMED, nothing written
+    not ok 5 - handoff guard: Enhanced release in S1 (handed_over), STANDARD session S2 same date: handoff refused 409 ALREADY_CONSUMED, nothing written
+      ---
+      duration_ms: 83.538128
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:7249'
+      failureType: 'testCodeFailure'
+      error: |-
+        Standard handoff after Enhanced release: {"dismissalId":"5062ba2e-ca14-4126-819c-287ba3e559b4","sessionId":"fc98a6e2-b70a-47cd-a2f8-61c87aebd0b5","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444404","visitId":"ab20f8a3-f642-4221-944d-9225b9a91ee9","state":"release_authorized","releaseCommitId":"4ee3dd19-34b9-45db-bc5b-29b41e802c20","version":2,"classroomId":"room-101"}
+        
+        200 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        refused (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:61:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:276:13)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: handoff guard: committed (not yet handed over) in S1, STANDARD S2 handoff refused
+    not ok 6 - handoff guard: committed (not yet handed over) in S1, STANDARD S2 handoff refused
+      ---
+      duration_ms: 56.883
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:8165'
+      failureType: 'testCodeFailure'
+      error: |-
+        Standard handoff after Enhanced commit: {"dismissalId":"59c06596-aa9f-4f80-bcd9-73bf755ea4ca","sessionId":"0ad2cb4e-f4df-4f4a-a7a3-0bed66a1c881","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444404","visitId":"1dac4d8f-6370-441a-b2d5-920096e3c7c5","state":"release_authorized","releaseCommitId":"c9de65fa-4042-41f9-9eae-86249719618b","version":2,"classroomId":"room-101"}
+        
+        200 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        refused (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:61:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:290:13)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: two STANDARD sessions same date: second handoff refused; confirm guard refuses a legacy second release_authorized
+    not ok 7 - two STANDARD sessions same date: second handoff refused; confirm guard refuses a legacy second release_authorized
+      ---
+      duration_ms: 29.319789
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:8688'
+      failureType: 'testCodeFailure'
+      error: |-
+        second Standard handoff: {"dismissalId":"b6a0c3ab-cc8c-401c-9cb8-3099684d7fc6","sessionId":"491bf19f-a5a5-4c34-b171-d0a08075057c","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444404","visitId":"c49b0c44-df7d-43fa-bf60-4588e3a79a43","state":"release_authorized","releaseCommitId":"ab96941f-78ad-480b-b7db-b1d883448d11","version":2,"classroomId":"room-101"}
+        
+        200 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        refused (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:61:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:304:13)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: handoff guard (independent of the commit guard): legacy committed reservation in S1 blocks an Enhanced handoff in S2 that has its own commit
+    not ok 8 - handoff guard (independent of the commit guard): legacy committed reservation in S1 blocks an Enhanced handoff in S2 that has its own commit
+      ---
+      duration_ms: 78.292427
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:9734'
+      failureType: 'testCodeFailure'
+      error: |-
+        Enhanced handoff with a second committed release today: {"dismissalId":"2c40e813-03ea-4559-a26a-316303d6ec04","sessionId":"13753c9a-08f6-4a11-8045-aea51bc3eaf1","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444404","visitId":"f8d8d823-e984-46e3-b2e5-7a86bd22d65e","state":"release_authorized","releaseCommitId":"54212149-5459-42c5-9f74-2fa94a051ef3","version":2,"classroomId":"room-101"}
+        
+        200 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        refused (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:61:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:331:13)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: legit: an uncommitted (live or expired) reservation in S1 does not block S2; re-reserve the same day commits once
+    not ok 9 - legit: an uncommitted (live or expired) reservation in S1 does not block S2; re-reserve the same day commits once
+      ---
+      duration_ms: 109.197464
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:10528'
+      failureType: 'testCodeFailure'
+      error: |-
+        S1 live reservation commit after S2 release: {"releaseCommitId":"61912573-90f8-482a-bb46-8b2bd47844ae","reservationId":"fc42fa3b-226e-4d9f-b1be-0205328e7956","partyType":"guardian","delegationId":null,"studentId":"44444444-4444-4444-8444-444444444404","visitId":"873b6572-9593-4e42-bbf7-8489acdd4c02","delegationState":null,"replay":false,"staffAlertRecommended":false}
+        
+        200 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        refused (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:61:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:355:13)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: legit single session: guardian commit + same-key replay + handoff unaffected; hold after authorize still 200
+    ok 10 - legit single session: guardian commit + same-key replay + handoff unaffected; hold after authorize still 200
+      ---
+      duration_ms: 61.833431
+      ...
+    # Subtest: G2 different guardians: guardian \#1 full release at VR (S1); guardian \#2 at VS (S2) commit refused 409 ALREADY_CONSUMED, nothing written
+    not ok 11 - G2 different guardians: guardian \#1 full release at VR (S1); guardian \#2 at VS (S2) commit refused 409 ALREADY_CONSUMED, nothing written
+      ---
+      duration_ms: 91.276989
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:12770'
+      failureType: 'testCodeFailure'
+      error: |-
+        guardian #2 commit at VS: {"releaseCommitId":"0ad19f02-8cea-4f72-a3d8-681318c6b0ed","reservationId":"728246ab-65f9-42c4-aee2-c50b5aaac296","partyType":"guardian","delegationId":null,"studentId":"44444444-4444-4444-8444-444444444404","visitId":"332da980-8223-4d52-89c4-07c90dbe8a6a","delegationState":null,"replay":false,"staffAlertRecommended":false}
+        
+        200 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        refused (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:61:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:391:13)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: G3 delegate then guardian: delegate full release at VR (S1); guardian at VS (S2) commit refused 409 ALREADY_CONSUMED
+    not ok 12 - G3 delegate then guardian: delegate full release at VR (S1); guardian at VS (S2) commit refused 409 ALREADY_CONSUMED
+      ---
+      duration_ms: 93.095304
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:13607'
+      failureType: 'testCodeFailure'
+      error: |-
+        guardian commit at VS after delegate release at VR: {"releaseCommitId":"96ee074b-e20f-4a9a-8381-3ad558d5d6f1","reservationId":"23377807-ad15-4134-8bf9-560be8bb777c","partyType":"guardian","delegationId":null,"studentId":"44444444-4444-4444-8444-444444444404","visitId":"9827faac-9eb2-4a57-92da-270bb69779ce","delegationState":null,"replay":false,"staffAlertRecommended":false}
+        
+        200 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        refused (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:61:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:415:13)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: OBS-13: malformed / non-canonical reservationId on delegation commit-consumption -> 422 VALIDATION before any DB read, no writes, no idempotency record
+    not ok 13 - OBS-13: malformed / non-canonical reservationId on delegation commit-consumption -> 422 VALIDATION before any DB read, no writes, no idempotency record
+      ---
+      duration_ms: 13.463814
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:14841'
+      failureType: 'testCodeFailure'
+      error: |-
+        "not-a-uuid": {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mvvgz7xa_9db341"}
+        
+        500 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 500
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:428:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: OBS-12 race: 24 x 2-way one delegation reserved in 2 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+    ok 14 - OBS-12 race: 24 x 2-way one delegation reserved in 2 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+      ---
+      duration_ms: 1551.084123
+      ...
+    # Subtest: race G2-different-guardians: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    not ok 15 - race G2-different-guardians: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 2677.477652
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:17386'
+      failureType: 'testCodeFailure'
+      error: |-
+        successes per iteration [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]
+        + actual - expected
+        
+          [
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1
+          ]
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+        0: 1
+        1: 1
+        2: 1
+        3: 1
+        4: 1
+        5: 1
+        6: 1
+        7: 1
+        8: 1
+        9: 1
+        10: 1
+        11: 1
+        12: 1
+        13: 1
+        14: 1
+        15: 1
+        16: 1
+        17: 1
+        18: 1
+        19: 1
+        20: 1
+        21: 1
+        22: 1
+        23: 1
+      actual:
+        0: 2
+        1: 2
+        2: 2
+        3: 2
+        4: 2
+        5: 2
+        6: 2
+        7: 2
+        8: 2
+        9: 2
+        10: 2
+        11: 2
+        12: 2
+        13: 2
+        14: 2
+        15: 2
+        16: 2
+        17: 2
+        18: 2
+        19: 2
+        20: 2
+        21: 2
+        22: 2
+        23: 2
+      operator: 'deepStrictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:500:18)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: race G3-delegate+guardian: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    not ok 16 - race G3-delegate+guardian: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 2945.061266
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:17386'
+      failureType: 'testCodeFailure'
+      error: |-
+        successes per iteration [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]
+        + actual - expected
+        
+          [
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1
+          ]
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+        0: 1
+        1: 1
+        2: 1
+        3: 1
+        4: 1
+        5: 1
+        6: 1
+        7: 1
+        8: 1
+        9: 1
+        10: 1
+        11: 1
+        12: 1
+        13: 1
+        14: 1
+        15: 1
+        16: 1
+        17: 1
+        18: 1
+        19: 1
+        20: 1
+        21: 1
+        22: 1
+        23: 1
+      actual:
+        0: 2
+        1: 2
+        2: 2
+        3: 2
+        4: 2
+        5: 2
+        6: 2
+        7: 2
+        8: 2
+        9: 2
+        10: 2
+        11: 2
+        12: 2
+        13: 2
+        14: 2
+        15: 2
+        16: 2
+        17: 2
+        18: 2
+        19: 2
+        20: 2
+        21: 2
+        22: 2
+        23: 2
+      operator: 'deepStrictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:500:18)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: OBS-12 race: 12 x 3-way one delegation reserved in 3 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+    ok 17 - OBS-12 race: 12 x 3-way one delegation reserved in 3 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+      ---
+      duration_ms: 1173.803518
+      ...
+    # Subtest: race G2-different-guardians: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    not ok 18 - race G2-different-guardians: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 2086.719639
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:17386'
+      failureType: 'testCodeFailure'
+      error: |-
+        successes per iteration [3,3,3,3,3,3,3,3,3,3,3,3]
+        + actual - expected
+        
+          [
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1
+          ]
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+        0: 1
+        1: 1
+        2: 1
+        3: 1
+        4: 1
+        5: 1
+        6: 1
+        7: 1
+        8: 1
+        9: 1
+        10: 1
+        11: 1
+      actual:
+        0: 3
+        1: 3
+        2: 3
+        3: 3
+        4: 3
+        5: 3
+        6: 3
+        7: 3
+        8: 3
+        9: 3
+        10: 3
+        11: 3
+      operator: 'deepStrictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:500:18)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: race G3-delegate+guardian: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    not ok 19 - race G3-delegate+guardian: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 2171.991643
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:17386'
+      failureType: 'testCodeFailure'
+      error: |-
+        successes per iteration [3,3,3,3,3,3,3,3,3,3,3,3]
+        + actual - expected
+        
+          [
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1
+          ]
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+        0: 1
+        1: 1
+        2: 1
+        3: 1
+        4: 1
+        5: 1
+        6: 1
+        7: 1
+        8: 1
+        9: 1
+        10: 1
+        11: 1
+      actual:
+        0: 3
+        1: 3
+        2: 3
+        3: 3
+        4: 3
+        5: 3
+        6: 3
+        7: 3
+        8: 3
+        9: 3
+        10: 3
+        11: 3
+      operator: 'deepStrictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:500:18)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: race: 24 x 2-way concurrent guardian commits for Jordan in 2 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+    not ok 20 - race: 24 x 2-way concurrent guardian commits for Jordan in 2 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+      ---
+      duration_ms: 2707.527846
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:19454'
+      failureType: 'testCodeFailure'
+      error: |-
+        successes per iteration [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]
+        + actual - expected
+        
+          [
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1
+          ]
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+        0: 1
+        1: 1
+        2: 1
+        3: 1
+        4: 1
+        5: 1
+        6: 1
+        7: 1
+        8: 1
+        9: 1
+        10: 1
+        11: 1
+        12: 1
+        13: 1
+        14: 1
+        15: 1
+        16: 1
+        17: 1
+        18: 1
+        19: 1
+        20: 1
+        21: 1
+        22: 1
+        23: 1
+      actual:
+        0: 2
+        1: 2
+        2: 2
+        3: 2
+        4: 2
+        5: 2
+        6: 2
+        7: 2
+        8: 2
+        9: 2
+        10: 2
+        11: 2
+        12: 2
+        13: 2
+        14: 2
+        15: 2
+        16: 2
+        17: 2
+        18: 2
+        19: 2
+        20: 2
+        21: 2
+        22: 2
+        23: 2
+      operator: 'deepStrictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:531:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: race: 24 x 2-way concurrent STANDARD handoffs for Jordan in 2 same-date sessions -> exactly one 200; confirm -> handed_over once
+    not ok 21 - race: 24 x 2-way concurrent STANDARD handoffs for Jordan in 2 same-date sessions -> exactly one 200; confirm -> handed_over once
+      ---
+      duration_ms: 1015.145954
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:20857'
+      failureType: 'testCodeFailure'
+      error: |-
+        successes per iteration [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]
+        + actual - expected
+        
+          [
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1
+          ]
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+        0: 1
+        1: 1
+        2: 1
+        3: 1
+        4: 1
+        5: 1
+        6: 1
+        7: 1
+        8: 1
+        9: 1
+        10: 1
+        11: 1
+        12: 1
+        13: 1
+        14: 1
+        15: 1
+        16: 1
+        17: 1
+        18: 1
+        19: 1
+        20: 1
+        21: 1
+        22: 1
+        23: 1
+      actual:
+        0: 2
+        1: 2
+        2: 2
+        3: 2
+        4: 2
+        5: 2
+        6: 2
+        7: 2
+        8: 2
+        9: 2
+        10: 2
+        11: 2
+        12: 2
+        13: 2
+        14: 2
+        15: 2
+        16: 2
+        17: 2
+        18: 2
+        19: 2
+        20: 2
+        21: 2
+        22: 2
+        23: 2
+      operator: 'deepStrictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:551:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: race: 12 x 3-way concurrent guardian commits for Jordan in 3 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+    not ok 22 - race: 12 x 3-way concurrent guardian commits for Jordan in 3 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+      ---
+      duration_ms: 1965.446363
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:19454'
+      failureType: 'testCodeFailure'
+      error: |-
+        successes per iteration [3,3,3,3,3,3,3,3,3,3,3,3]
+        + actual - expected
+        
+          [
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1
+          ]
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+        0: 1
+        1: 1
+        2: 1
+        3: 1
+        4: 1
+        5: 1
+        6: 1
+        7: 1
+        8: 1
+        9: 1
+        10: 1
+        11: 1
+      actual:
+        0: 3
+        1: 3
+        2: 3
+        3: 3
+        4: 3
+        5: 3
+        6: 3
+        7: 3
+        8: 3
+        9: 3
+        10: 3
+        11: 3
+      operator: 'deepStrictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:531:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+# P2-115b[pglite] STATS {"sequentialGuardian":{"steps":["arrival bbbb -> 200","arrival f08a -> 200","reserve VR -> 200","reserve VS -> 200","commit VR -> 200","commit VS -> 200","handoff VR -> 200","confirm VR -> 200","handoff VS -> 200","confirm VS -> 200"],"committedToday":2,"handedOverToday":2},"reverseOrder":"commit VS 200, commit VR 200 ","delegateCrossSession":{"delegationRouteCommit":"200 ","partyNeutralReserve":409,"partyNeutralCommit":"409 VISIT_MISMATCH"},"delegateSameDelegation":"409 ALREADY_CONSUMED Grant already consumed","standardAfterEnhanced":{"handoff":"200 ","confirm":200,"handedOverToday":2},"standardAfterCommitOnly":"200 ","twoStandard":"handoff A 200, handoff B 200 ","handoffLegacyCommit":"200 ","holdAfterAuthorize":200,"g2DifferentGuardians":"200 ","g3DelegateThenGuardian":"200 ","obs12Delegate2way":{"iters":24,"badRounds":0,"hist":{"200,409 ALREADY_CONSUMED":24}},"race_G2-different-guardians_2way":{"iters":24,"successesPerIter":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],"handedOverPerIter":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],"codes":{"200":48}},"race_G3-delegate+guardian_2way":{"iters":24,"successesPerIter":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],"handedOverPerIter":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],"codes":{"200":48}},"obs12Delegate3way":{"iters":12,"badRounds":0,"hist":{"200,409 ALREADY_CONSUMED,409 ALREADY_CONSUMED":12}},"race_G2-different-guardians_3way":{"iters":12,"successesPerIter":[3,3,3,3,3,3,3,3,3,3,3,3],"handedOverPerIter":[3,3,3,3,3,3,3,3,3,3,3,3],"codes":{"200":36}},"race_G3-delegate+guardian_3way":{"iters":12,"successesPerIter":[3,3,3,3,3,3,3,3,3,3,3,3],"handedOverPerIter":[3,3,3,3,3,3,3,3,3,3,3,3],"codes":{"200":36}},"race2way":{"iters":24,"successesPerIter":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],"handedOverPerIter":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],"codes":{"200":48},"no5xx":true},"raceStandard2way":{"iters":24,"successesPerIter":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],"handedOverPerIter":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],"codes":{"200":48}},"race3way":{"iters":12,"successesPerIter":[3,3,3,3,3,3,3,3,3,3,3,3],"handedOverPerIter":[3,3,3,3,3,3,3,3,3,3,3,3],"codes":{"200":36},"no5xx":true},"raceStandard3way":{"iters":12,"successesPerIter":[3,3,3,3,3,3,3,3,3,3,3,3],"handedOverPerIter":[3,3,3,3,3,3,3,3,3,3,3,3],"codes":{"200":36}}}
+    # Subtest: race: 12 x 3-way concurrent STANDARD handoffs for Jordan in 3 same-date sessions -> exactly one 200; confirm -> handed_over once
+    not ok 23 - race: 12 x 3-way concurrent STANDARD handoffs for Jordan in 3 same-date sessions -> exactly one 200; confirm -> handed_over once
+      ---
+      duration_ms: 702.322345
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:20857'
+      failureType: 'testCodeFailure'
+      error: |-
+        successes per iteration [3,3,3,3,3,3,3,3,3,3,3,3]
+        + actual - expected
+        
+          [
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1
+          ]
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+        0: 1
+        1: 1
+        2: 1
+        3: 1
+        4: 1
+        5: 1
+        6: 1
+        7: 1
+        8: 1
+        9: 1
+        10: 1
+        11: 1
+      actual:
+        0: 3
+        1: 3
+        2: 3
+        3: 3
+        4: 3
+        5: 3
+        6: 3
+        7: 3
+        8: 3
+        9: 3
+        10: 3
+        11: 3
+      operator: 'deepStrictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:551:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    1..23
+not ok 2 - P2-115b student once per school date (pglite)
+  ---
+  duration_ms: 22143.215911
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:1:846'
+  failureType: 'subtestsFailed'
+  error: '19 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-049","file":"/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55316,"urlHost":"127.0.0.1","urlPort":55316,"url":"postgresql://rg_p2115b:***@127.0.0.1:55316/rg_qa_p2049_94abd5eb1a9c4ac2","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55316,"current_database":"rg_qa_p2049_94abd5eb1a9c4ac2","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-30T21:14:10.346Z"}
+# Subtest: P2-115b student once per school date (pg)
+    # Subtest: scenario D sequential: guardian at VR (S1) and VS (S2, same date): second commit refused 409 ALREADY_CONSUMED, nothing written; handed_over once
+    not ok 1 - scenario D sequential: guardian at VR (S1) and VS (S2, same date): second commit refused 409 ALREADY_CONSUMED, nothing written; handed_over once
+      ---
+      duration_ms: 73.651894
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:1834'
+      failureType: 'testCodeFailure'
+      error: |-
+        commit VS must be refused: {"releaseCommitId":"5013b11a-9811-440e-96ef-6577a18d2628","reservationId":"fadd5cad-cfba-4db2-9ef7-a82039866fda","partyType":"guardian","delegationId":null,"studentId":"44444444-4444-4444-8444-444444444404","visitId":"fce0f215-1d41-417c-9575-3a177a9b7cdb","delegationState":null,"replay":false,"staffAlertRecommended":false}
+        
+        200 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:182:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Promise.all (index 0)
+        async Suite.run (node:internal/test_runner/test:1135:7)
+        async Test.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: commit guard order: VS committed first, then VR commit refused (either order)
+    not ok 2 - commit guard order: VS committed first, then VR commit refused (either order)
+      ---
+      duration_ms: 38.048019
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:3536'
+      failureType: 'testCodeFailure'
+      error: |-
+        commit VR after VS: {"releaseCommitId":"bdaab52c-0ea9-4c30-83f4-e8e34f33ea28","reservationId":"0d9d297b-afa0-4296-9dbe-03cac4770973","partyType":"guardian","delegationId":null,"studentId":"44444444-4444-4444-8444-444444444404","visitId":"958147dd-40a8-43d7-850e-f65042794fa5","delegationState":null,"replay":false,"staffAlertRecommended":false}
+        
+        200 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        refused (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:61:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:209:13)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: delegate cross-session: guardian committed at VR (S1); delegate at VS (S2) validate+reserve ok, commit refused 409 ALREADY_CONSUMED; grant stays active
+    not ok 3 - delegate cross-session: guardian committed at VR (S1); delegate at VS (S2) validate+reserve ok, commit refused 409 ALREADY_CONSUMED; grant stays active
+      ---
+      duration_ms: 40.83623
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:4166'
+      failureType: 'testCodeFailure'
+      error: |-
+        delegation-route commit at VS: {"releaseCommitId":"9eda0b75-8f53-41db-be34-37ee22435691","reservationId":"8a07d248-94e7-4ec5-a8d2-bce401068601","delegationId":"8343a6ea-db29-46c4-802f-ff9b1a14dbc3","studentId":"44444444-4444-4444-8444-444444444404","authorizationRevision":1,"delegationState":"consumed","replay":false,"staffAlertRecommended":false}
+        
+        200 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        refused (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:61:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:232:13)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: delegate same delegation at VR and VS (one session): unchanged, second commit 409 ALREADY_CONSUMED "Grant already consumed"
+    ok 4 - delegate same delegation at VR and VS (one session): unchanged, second commit 409 ALREADY_CONSUMED "Grant already consumed"
+      ---
+      duration_ms: 35.650499
+      ...
+    # Subtest: handoff guard: Enhanced release in S1 (handed_over), STANDARD session S2 same date: handoff refused 409 ALREADY_CONSUMED, nothing written
+    not ok 5 - handoff guard: Enhanced release in S1 (handed_over), STANDARD session S2 same date: handoff refused 409 ALREADY_CONSUMED, nothing written
+      ---
+      duration_ms: 40.467842
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:7249'
+      failureType: 'testCodeFailure'
+      error: |-
+        Standard handoff after Enhanced release: {"dismissalId":"7c6da4a5-36ca-43d0-8f4a-32cbbada26e0","sessionId":"5b0f3ff8-57eb-48ac-aeb8-10f9014c2976","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444404","visitId":"77391e28-65de-43cf-8339-17fed0074e0a","state":"release_authorized","releaseCommitId":"71976969-0eda-463d-9d81-ee26300e5246","version":2,"classroomId":"room-101"}
+        
+        200 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        refused (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:61:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:276:13)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: handoff guard: committed (not yet handed over) in S1, STANDARD S2 handoff refused
+    not ok 6 - handoff guard: committed (not yet handed over) in S1, STANDARD S2 handoff refused
+      ---
+      duration_ms: 21.702517
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:8165'
+      failureType: 'testCodeFailure'
+      error: |-
+        Standard handoff after Enhanced commit: {"dismissalId":"78986e9a-e952-466d-ac67-021bd6ece7f8","sessionId":"ae35fa08-4ba4-4c32-9e36-53cfdb76c1bf","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444404","visitId":"806502c0-dc4e-4569-9ab3-2bcaa8e7dc5b","state":"release_authorized","releaseCommitId":"4ab11795-2e46-42e6-8030-80a80a036dbb","version":2,"classroomId":"room-101"}
+        
+        200 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        refused (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:61:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:290:13)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: two STANDARD sessions same date: second handoff refused; confirm guard refuses a legacy second release_authorized
+    not ok 7 - two STANDARD sessions same date: second handoff refused; confirm guard refuses a legacy second release_authorized
+      ---
+      duration_ms: 12.913546
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:8688'
+      failureType: 'testCodeFailure'
+      error: |-
+        second Standard handoff: {"dismissalId":"87210c50-c285-4394-a41f-375cc176031f","sessionId":"d9fc894a-d3e6-4f91-8fc8-23f578e3812c","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444404","visitId":"9588f122-2fdc-4b53-a9e7-64b56c1d15fa","state":"release_authorized","releaseCommitId":"06c73a1b-5b57-4485-a41e-ad15e9908edc","version":2,"classroomId":"room-101"}
+        
+        200 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        refused (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:61:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:304:13)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: handoff guard (independent of the commit guard): legacy committed reservation in S1 blocks an Enhanced handoff in S2 that has its own commit
+    not ok 8 - handoff guard (independent of the commit guard): legacy committed reservation in S1 blocks an Enhanced handoff in S2 that has its own commit
+      ---
+      duration_ms: 31.390589
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:9734'
+      failureType: 'testCodeFailure'
+      error: |-
+        Enhanced handoff with a second committed release today: {"dismissalId":"4bbaf34d-21d6-45e8-8c0a-216486978162","sessionId":"6846c3bc-8766-4b27-ae4f-01947807580e","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444404","visitId":"86e0e6a0-8092-48f0-9a9f-afa6924853dd","state":"release_authorized","releaseCommitId":"a629ce25-b177-405e-ba50-e2d4eef23d75","version":2,"classroomId":"room-101"}
+        
+        200 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        refused (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:61:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:331:13)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: legit: an uncommitted (live or expired) reservation in S1 does not block S2; re-reserve the same day commits once
+    not ok 9 - legit: an uncommitted (live or expired) reservation in S1 does not block S2; re-reserve the same day commits once
+      ---
+      duration_ms: 46.280395
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:10528'
+      failureType: 'testCodeFailure'
+      error: |-
+        S1 live reservation commit after S2 release: {"releaseCommitId":"edbb9e32-6af8-45bb-82a8-b800f13e6771","reservationId":"9868e13d-c4c1-40a3-9903-e0509fa2f6e9","partyType":"guardian","delegationId":null,"studentId":"44444444-4444-4444-8444-444444444404","visitId":"8f1c9eb7-2604-44ef-b79e-1c41bb757442","delegationState":null,"replay":false,"staffAlertRecommended":false}
+        
+        200 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        refused (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:61:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:355:13)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: legit single session: guardian commit + same-key replay + handoff unaffected; hold after authorize still 200
+    ok 10 - legit single session: guardian commit + same-key replay + handoff unaffected; hold after authorize still 200
+      ---
+      duration_ms: 25.067852
+      ...
+    # Subtest: G2 different guardians: guardian \#1 full release at VR (S1); guardian \#2 at VS (S2) commit refused 409 ALREADY_CONSUMED, nothing written
+    not ok 11 - G2 different guardians: guardian \#1 full release at VR (S1); guardian \#2 at VS (S2) commit refused 409 ALREADY_CONSUMED, nothing written
+      ---
+      duration_ms: 148.781169
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:12770'
+      failureType: 'testCodeFailure'
+      error: |-
+        guardian #2 commit at VS: {"releaseCommitId":"240b88a3-9fb9-4292-92a9-d18825d3ba7b","reservationId":"db915043-96fa-452a-b045-7f63179bef36","partyType":"guardian","delegationId":null,"studentId":"44444444-4444-4444-8444-444444444404","visitId":"91144f55-828c-4b86-a66c-42228a9f74fd","delegationState":null,"replay":false,"staffAlertRecommended":false}
+        
+        200 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        refused (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:61:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:391:13)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: G3 delegate then guardian: delegate full release at VR (S1); guardian at VS (S2) commit refused 409 ALREADY_CONSUMED
+    not ok 12 - G3 delegate then guardian: delegate full release at VR (S1); guardian at VS (S2) commit refused 409 ALREADY_CONSUMED
+      ---
+      duration_ms: 47.278968
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:13607'
+      failureType: 'testCodeFailure'
+      error: |-
+        guardian commit at VS after delegate release at VR: {"releaseCommitId":"ecb3486b-80a4-4484-b243-3cede0a8bc0a","reservationId":"5de4e9b3-abfa-4105-8bb8-ecd77d3e6a87","partyType":"guardian","delegationId":null,"studentId":"44444444-4444-4444-8444-444444444404","visitId":"ae9f61d3-ced8-424f-aa22-f590f08d6034","delegationState":null,"replay":false,"staffAlertRecommended":false}
+        
+        200 !== 409
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 409
+      actual: 200
+      operator: 'strictEqual'
+      stack: |-
+        refused (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:61:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:415:13)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: OBS-13: malformed / non-canonical reservationId on delegation commit-consumption -> 422 VALIDATION before any DB read, no writes, no idempotency record
+    not ok 13 - OBS-13: malformed / non-canonical reservationId on delegation commit-consumption -> 422 VALIDATION before any DB read, no writes, no idempotency record
+      ---
+      duration_ms: 7.630365
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:14841'
+      failureType: 'testCodeFailure'
+      error: |-
+        "not-a-uuid": {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mvvgzn8w_9yf9o7"}
+        
+        500 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 500
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:428:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: OBS-12 race: 24 x 2-way one delegation reserved in 2 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+    not ok 14 - OBS-12 race: 24 x 2-way one delegation reserved in 2 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+      ---
+      duration_ms: 683.963098
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:16138'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"200,409 ALREADY_CONSUMED":23,"200,409 VISIT_MISMATCH":1}
+        
+        1 !== 0
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 0
+      actual: 1
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:464:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: race G2-different-guardians: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    not ok 15 - race G2-different-guardians: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 838.374603
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:17386'
+      failureType: 'testCodeFailure'
+      error: |-
+        successes per iteration [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]
+        + actual - expected
+        
+          [
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1
+          ]
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+        0: 1
+        1: 1
+        2: 1
+        3: 1
+        4: 1
+        5: 1
+        6: 1
+        7: 1
+        8: 1
+        9: 1
+        10: 1
+        11: 1
+        12: 1
+        13: 1
+        14: 1
+        15: 1
+        16: 1
+        17: 1
+        18: 1
+        19: 1
+        20: 1
+        21: 1
+        22: 1
+        23: 1
+      actual:
+        0: 2
+        1: 2
+        2: 2
+        3: 2
+        4: 2
+        5: 2
+        6: 2
+        7: 2
+        8: 2
+        9: 2
+        10: 2
+        11: 2
+        12: 2
+        13: 2
+        14: 2
+        15: 2
+        16: 2
+        17: 2
+        18: 2
+        19: 2
+        20: 2
+        21: 2
+        22: 2
+        23: 2
+      operator: 'deepStrictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:500:18)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: race G3-delegate+guardian: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    not ok 16 - race G3-delegate+guardian: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 938.351483
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:17386'
+      failureType: 'testCodeFailure'
+      error: |-
+        successes per iteration [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]
+        + actual - expected
+        
+          [
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1
+          ]
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+        0: 1
+        1: 1
+        2: 1
+        3: 1
+        4: 1
+        5: 1
+        6: 1
+        7: 1
+        8: 1
+        9: 1
+        10: 1
+        11: 1
+        12: 1
+        13: 1
+        14: 1
+        15: 1
+        16: 1
+        17: 1
+        18: 1
+        19: 1
+        20: 1
+        21: 1
+        22: 1
+        23: 1
+      actual:
+        0: 2
+        1: 2
+        2: 2
+        3: 2
+        4: 2
+        5: 2
+        6: 2
+        7: 2
+        8: 2
+        9: 2
+        10: 2
+        11: 2
+        12: 2
+        13: 2
+        14: 2
+        15: 2
+        16: 2
+        17: 2
+        18: 2
+        19: 2
+        20: 2
+        21: 2
+        22: 2
+        23: 2
+      operator: 'deepStrictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:500:18)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: OBS-12 race: 12 x 3-way one delegation reserved in 3 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+    not ok 17 - OBS-12 race: 12 x 3-way one delegation reserved in 3 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+      ---
+      duration_ms: 448.353427
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:16138'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"200,409 ALREADY_CONSUMED,409 ALREADY_CONSUMED":10,"200,409 ALREADY_CONSUMED,409 VISIT_MISMATCH":2}
+        
+        2 !== 0
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 0
+      actual: 2
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:464:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: race G2-different-guardians: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    not ok 18 - race G2-different-guardians: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 545.09
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:17386'
+      failureType: 'testCodeFailure'
+      error: |-
+        successes per iteration [3,3,3,3,3,3,3,3,3,3,3,3]
+        + actual - expected
+        
+          [
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1
+          ]
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+        0: 1
+        1: 1
+        2: 1
+        3: 1
+        4: 1
+        5: 1
+        6: 1
+        7: 1
+        8: 1
+        9: 1
+        10: 1
+        11: 1
+      actual:
+        0: 3
+        1: 3
+        2: 3
+        3: 3
+        4: 3
+        5: 3
+        6: 3
+        7: 3
+        8: 3
+        9: 3
+        10: 3
+        11: 3
+      operator: 'deepStrictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:500:18)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: race G3-delegate+guardian: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    not ok 19 - race G3-delegate+guardian: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 589.844732
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:17386'
+      failureType: 'testCodeFailure'
+      error: |-
+        successes per iteration [3,3,3,3,3,3,3,3,3,3,3,3]
+        + actual - expected
+        
+          [
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1
+          ]
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+        0: 1
+        1: 1
+        2: 1
+        3: 1
+        4: 1
+        5: 1
+        6: 1
+        7: 1
+        8: 1
+        9: 1
+        10: 1
+        11: 1
+      actual:
+        0: 3
+        1: 3
+        2: 3
+        3: 3
+        4: 3
+        5: 3
+        6: 3
+        7: 3
+        8: 3
+        9: 3
+        10: 3
+        11: 3
+      operator: 'deepStrictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:500:18)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: race: 24 x 2-way concurrent guardian commits for Jordan in 2 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+    not ok 20 - race: 24 x 2-way concurrent guardian commits for Jordan in 2 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+      ---
+      duration_ms: 878.485091
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:19454'
+      failureType: 'testCodeFailure'
+      error: |-
+        successes per iteration [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]
+        + actual - expected
+        
+          [
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1
+          ]
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+        0: 1
+        1: 1
+        2: 1
+        3: 1
+        4: 1
+        5: 1
+        6: 1
+        7: 1
+        8: 1
+        9: 1
+        10: 1
+        11: 1
+        12: 1
+        13: 1
+        14: 1
+        15: 1
+        16: 1
+        17: 1
+        18: 1
+        19: 1
+        20: 1
+        21: 1
+        22: 1
+        23: 1
+      actual:
+        0: 2
+        1: 2
+        2: 2
+        3: 2
+        4: 2
+        5: 2
+        6: 2
+        7: 2
+        8: 2
+        9: 2
+        10: 2
+        11: 2
+        12: 2
+        13: 2
+        14: 2
+        15: 2
+        16: 2
+        17: 2
+        18: 2
+        19: 2
+        20: 2
+        21: 2
+        22: 2
+        23: 2
+      operator: 'deepStrictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:531:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: race: 24 x 2-way concurrent STANDARD handoffs for Jordan in 2 same-date sessions -> exactly one 200; confirm -> handed_over once
+    not ok 21 - race: 24 x 2-way concurrent STANDARD handoffs for Jordan in 2 same-date sessions -> exactly one 200; confirm -> handed_over once
+      ---
+      duration_ms: 259.171177
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:20857'
+      failureType: 'testCodeFailure'
+      error: |-
+        successes per iteration [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]
+        + actual - expected
+        
+          [
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2,
+        +   2
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1
+          ]
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+        0: 1
+        1: 1
+        2: 1
+        3: 1
+        4: 1
+        5: 1
+        6: 1
+        7: 1
+        8: 1
+        9: 1
+        10: 1
+        11: 1
+        12: 1
+        13: 1
+        14: 1
+        15: 1
+        16: 1
+        17: 1
+        18: 1
+        19: 1
+        20: 1
+        21: 1
+        22: 1
+        23: 1
+      actual:
+        0: 2
+        1: 2
+        2: 2
+        3: 2
+        4: 2
+        5: 2
+        6: 2
+        7: 2
+        8: 2
+        9: 2
+        10: 2
+        11: 2
+        12: 2
+        13: 2
+        14: 2
+        15: 2
+        16: 2
+        17: 2
+        18: 2
+        19: 2
+        20: 2
+        21: 2
+        22: 2
+        23: 2
+      operator: 'deepStrictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:551:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: race: 12 x 3-way concurrent guardian commits for Jordan in 3 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+    not ok 22 - race: 12 x 3-way concurrent guardian commits for Jordan in 3 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+      ---
+      duration_ms: 497.265126
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:19454'
+      failureType: 'testCodeFailure'
+      error: |-
+        successes per iteration [3,3,3,3,3,3,3,3,3,3,3,3]
+        + actual - expected
+        
+          [
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1
+          ]
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+        0: 1
+        1: 1
+        2: 1
+        3: 1
+        4: 1
+        5: 1
+        6: 1
+        7: 1
+        8: 1
+        9: 1
+        10: 1
+        11: 1
+      actual:
+        0: 3
+        1: 3
+        2: 3
+        3: 3
+        4: 3
+        5: 3
+        6: 3
+        7: 3
+        8: 3
+        9: 3
+        10: 3
+        11: 3
+      operator: 'deepStrictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:531:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+# P2-115b[pg] STATS {"sequentialGuardian":{"steps":["arrival bbbb -> 200","arrival 7ef7 -> 200","reserve VR -> 200","reserve VS -> 200","commit VR -> 200","commit VS -> 200","handoff VR -> 200","confirm VR -> 200","handoff VS -> 200","confirm VS -> 200"],"committedToday":2,"handedOverToday":2},"reverseOrder":"commit VS 200, commit VR 200 ","delegateCrossSession":{"delegationRouteCommit":"200 ","partyNeutralReserve":409,"partyNeutralCommit":"409 VISIT_MISMATCH"},"delegateSameDelegation":"409 ALREADY_CONSUMED Grant already consumed","standardAfterEnhanced":{"handoff":"200 ","confirm":200,"handedOverToday":2},"standardAfterCommitOnly":"200 ","twoStandard":"handoff A 200, handoff B 200 ","handoffLegacyCommit":"200 ","holdAfterAuthorize":200,"g2DifferentGuardians":"200 ","g3DelegateThenGuardian":"200 ","obs12Delegate2way":{"iters":24,"badRounds":1,"hist":{"200,409 ALREADY_CONSUMED":23,"200,409 VISIT_MISMATCH":1}},"race_G2-different-guardians_2way":{"iters":24,"successesPerIter":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],"handedOverPerIter":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],"codes":{"200":48}},"race_G3-delegate+guardian_2way":{"iters":24,"successesPerIter":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],"handedOverPerIter":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],"codes":{"200":48}},"obs12Delegate3way":{"iters":12,"badRounds":2,"hist":{"200,409 ALREADY_CONSUMED,409 ALREADY_CONSUMED":10,"200,409 ALREADY_CONSUMED,409 VISIT_MISMATCH":2}},"race_G2-different-guardians_3way":{"iters":12,"successesPerIter":[3,3,3,3,3,3,3,3,3,3,3,3],"handedOverPerIter":[3,3,3,3,3,3,3,3,3,3,3,3],"codes":{"200":36}},"race_G3-delegate+guardian_3way":{"iters":12,"successesPerIter":[3,3,3,3,3,3,3,3,3,3,3,3],"handedOverPerIter":[3,3,3,3,3,3,3,3,3,3,3,3],"codes":{"200":36}},"race2way":{"iters":24,"successesPerIter":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],"handedOverPerIter":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],"codes":{"200":48},"no5xx":true},"raceStandard2way":{"iters":24,"successesPerIter":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],"handedOverPerIter":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],"codes":{"200":48}},"race3way":{"iters":12,"successesPerIter":[3,3,3,3,3,3,3,3,3,3,3,3],"handedOverPerIter":[3,3,3,3,3,3,3,3,3,3,3,3],"codes":{"200":36},"no5xx":true},"raceStandard3way":{"iters":12,"successesPerIter":[3,3,3,3,3,3,3,3,3,3,3,3],"handedOverPerIter":[3,3,3,3,3,3,3,3,3,3,3,3],"codes":{"200":36}}}
+    # Subtest: race: 12 x 3-way concurrent STANDARD handoffs for Jordan in 3 same-date sessions -> exactly one 200; confirm -> handed_over once
+    not ok 23 - race: 12 x 3-way concurrent STANDARD handoffs for Jordan in 3 same-date sessions -> exactly one 200; confirm -> handed_over once
+      ---
+      duration_ms: 127.61588
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:20857'
+      failureType: 'testCodeFailure'
+      error: |-
+        successes per iteration [3,3,3,3,3,3,3,3,3,3,3,3]
+        + actual - expected
+        
+          [
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3,
+        +   3
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1,
+        -   1
+          ]
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+        0: 1
+        1: 1
+        2: 1
+        3: 1
+        4: 1
+        5: 1
+        6: 1
+        7: 1
+        8: 1
+        9: 1
+        10: 1
+        11: 1
+      actual:
+        0: 3
+        1: 3
+        2: 3
+        3: 3
+        4: 3
+        5: 3
+        6: 3
+        7: 3
+        8: 3
+        9: 3
+        10: 3
+        11: 3
+      operator: 'deepStrictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:551:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    1..23
+not ok 3 - P2-115b student once per school date (pg)
+  ---
+  duration_ms: 6672.25612
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:1:846'
+  failureType: 'subtestsFailed'
+  error: '21 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..3
+# tests 69
+# suites 3
+# pass 10
+# fail 59
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 32451.658266
+exit=1 end 2026-10-30 16:14:16 CDT
