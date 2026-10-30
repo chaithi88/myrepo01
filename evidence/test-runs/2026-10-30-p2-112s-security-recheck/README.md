@@ -12,3 +12,9 @@
   - `PORTING.md`: probe fixes.
 - Regression: 12 earlier probe files, all passing on sqljs, PGlite and pg (runner-regression.out). NF-14 V7 still reproduces, so it stays open.
 - Full suites: runner-suites.out.
+
+## Retarget e87e7be9 (P2-112c) + 44cab34b carry-over
+- e87e7be9/ — RESULTS.md, diff-b2e01c1f-e87e7be9.md, p2113-regex-classification.md, all probe logs (sqljs/PGlite/pg), b2e01c1f control twin logs (`*-b2e01c1f-control*`), suites logs, pg-teardown.log, run-pg.sh, run-regression-e87e7be9.sh, run-suites-chain.sh, runner-*.out.
+- 44cab34b/ — CARRYOVER.md, npm ci/build/tsc/cloud-api sql.js/teacher-web/contracts logs, run-suites-44cab34b.sh.
+- probe-p2113s-uuidcase.test.mts — P2-113 /i regex twin probe (guardian-arrival, hold responsibleStaffId, plan-change cancel).
+- Final: NF-17 CLOSED, OBS-7/8 CLOSED, OBS-9 new obs, GO-with-notes for a code-only demo restart to e87e7be9/44cab34b.

@@ -63,3 +63,6 @@ Other ids in UPPER case (P0 and ii-a):
 - From then on, validate uses `String(visit.id)`, the DB canonical value: in binding (validateVisitBindingOk, :482-504, then assertVisitStudentLink :122-148), at recordDelegateVisitParty :661 and in the response at :679. So the binding is evaluated against the real visit, and all refused cases stay refused.
 - Reserve, by contrast, compares `String(dismissal.visit_id) !== visitId` (:145) against the *body* visitId. A non-lower id is therefore refused (fail closed) there, while validate accepted it. That is an inconsistency, but not a bypass.
 - Fix direction: P2-112c, which rejects non-lower-case with 422 before the DB is read. `probe-p2112s-case.test.mts` with `PROBE_CASE_EXPECT=reject422` is the acceptance test.
+
+## e87e7be9 (P2-112c) — reject422
+All 12 setups (P0, i, ii-a, ii-c, iii, v, vi, vi-b, v+vi, P0-unbound, X1, seeded) × UPPER/mixed → 422 VALIDATION, domainSql=0, writes=[], idem=0 on sql.js, PGlite, pg (38/38 each). Lower-case rows identical to b2e01c1f. b2e01c1f control twins: UPPER/mixed SAME as lower on every setup on PGlite and pg (bypass=[]).

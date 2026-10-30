@@ -1,8 +1,21 @@
-# TASK P2-112s — Security independent recheck of b2e01c1f (Backend P2-112b) — synthetic/local only
+# TASK P2-112s — Security independent recheck: final target e87e7be9 (P2-112c), carry-over 44cab34b; pre-fix controls b2e01c1f / efce4fd — synthetic/local only
 
 Reviewed: b2e01c1f (worktree /workspace/rideguard-wt-security-p2112s, branch task/P2-112s-security-recheck; non-evidence diff vs b2e01c1f = 0 files). Control: efce4fd (P2-111s worktree, product == efce4fd).
 Evidence: evidence/test-runs/2026-10-30-p2-112s-security-recheck/ (README.md, case-table.md, diff-efce4fd-b2e01c1f.md, probe logs per tree×driver).
 No product code changed. No push. No git config. Commits authored RG Security.
+
+## FINAL (retarget 15:40 CDT) — e87e7be9, carry-over 44cab34b
+Details: test-runs/2026-10-30-p2-112s-security-recheck/e87e7be9/{RESULTS.md, diff-b2e01c1f-e87e7be9.md, p2113-regex-classification.md}, 44cab34b/CARRYOVER.md.
+- Diff b2e01c1f..e87e7be9: product = authorizationProtocolService.ts :518-521 (gate → isCanonicalLowerUuid) + :1020-1023 (CANONICAL_LOWER_UUID_RE), teacher-web WRONG_SCOPE copy; tests strengthened; **no migration / schema change**.
+- e87e7be9, all 3 drivers: probe-p2112s 16/16; case matrix reject422 **38/38** (UPPER/mixed → 422 VALIDATION, 0 domain SQL, 0 writes, 0 idem, same key then lower = normal lower outcome; lower unchanged); P2-113 probe 19/19; 12 regression probes pass. Suites: tsc 0; npm sql.js 1210/1209/0/1 skip; PGlite same; teacher-web 285; parent-web 79; contracts 225.
+- Root cause (Backend) **confirmed** on b2e01c1f PGlite+pg incl. seeded Jordan + bound dismissal and P0-unbound: every UPPER/mixed outcome SAME as its lower twin, bypass=[], stored visit_party.visit_id lower. Not a binding bypass.
+- P2-113 /i regexes (guardianArrivalService:24, dismissalService:85, pickupPlanService:679, exceptionsService:2181): **no security-relevant finding** — no variant more permissive than its lower twin on any driver, stored uuid values canonical. Consistency only → **OBS-9 (obs)**: PGlite/pg accept non-lower, sql.js refuses; raw-case JS compares fail closed (guardian-arrival UPPER visitId on bound dismissal 409 vs 200; UPPER existing guardian 409 vs 200); audit after_state and idempotency target keep raw case (cross-case same-key retry → 409, no double execution). exceptionsService:2181 harmless (read-only). Extra /i sites for P2-113 scope: exceptionsService:72, authorizationProtocolService:1018 (other ids — case-fold on pg, fail closed, no bypass), batchService:290, sessionService:170.
+- 44cab34b: only docs + packages/contracts (openapi, 5 fixtures, validator); no runtime consumer; contracts 228/0, cloud-api sql.js 1210/1209/0/1, teacher-web 285, tsc 0 → **disposition carries over**.
+- **Dispositions: NF-17 CLOSED (e87e7be9 / 44cab34b, 3 drivers). OBS-7 CLOSED. OBS-8 CLOSED. OBS-9 NEW obs (P2-113, Architect/Backend). No new NF.**
+- **Code-only demo restart to e87e7be9 (or 44cab34b): GO-with-notes** — notes: no migration; local synthetic demo only, no production claims; NF-14 (Medium) and RG-016 / SEC-004 remain open; OBS-9 consistency backlog (P2-113). An Architect merge that is docs/tests/contracts only keeps this disposition.
+- pg teardown (e87e7be9 leg): 0 leftover DBs, guard log 34/34 on 55883, 0×5432, 0×rideguard_cloud, all masked, server stopped, 55883 free, /tmp/pg-p2112s* removed, manifest 5a7749a46df632d6 unchanged.
+
+## Earlier (b2e01c1f, superseded by FINAL above)
 
 ## Step 0 — diff efce4fd..b2e01c1f
 Product: only services/cloud-api/src/services/authorizationProtocolService.ts (validate binding: validateWrongScope :456-470, VALIDATE_BINDING_CODES :475, validateVisitBindingOk :482-504, isUuid gate :518, binding before grant-state checks). Plus teacher-web neutral copy + fail-closed unknown reason, contracts (openapi + fixtures + validator), runbook. **No migration / DB schema change → code-only restart applicable.** Changed tests reviewed: fixture adaptations (bindJordan, stale-binding clear, Riley visit) with assertions unchanged; copy assertions updated to the neutral copy; nothing weakened (diff-efce4fd-b2e01c1f.md).
@@ -23,15 +36,16 @@ Full suites on b2e01c1f: tsc 0 errors; npm sql.js 1154 / 1153 pass / 0 fail / 1 
 - Malformed visitId (~27 values): 422 VALIDATION, 0 domain SQL (spy), 0 writes, 0 idem rows, no echo on all 3 drivers (control sql.js: 200 WRONG_SCOPE + idem record).
 - NF-14 V7 still reproduces (open).
 
-## Disposition
+## Disposition (b2e01c1f — superseded)
 - NF-17: **PARTIAL** on b2e01c1f — all lower-case cases closed on 3 drivers; the case-variant inconsistency (PGlite/pg accept non-lower visitId) is part of NF-17 and open until P2-112c passes `PROBE_CASE_EXPECT=reject422` on all 3 drivers. Low.
 - OBS-7: **CLOSED**. OBS-8: **CLOSED** (wrong visit); right-visit echo is documented behaviour.
 - Code-only demo restart (local synthetic demo only): **GO-with-notes** for b2e01c1f (no migration; no release bypass; all suites green); preferred target is P2-112c once it passes the reject422 matrix. No production claims.
 
-## Open findings (after P2-112s)
+## Open findings (after P2-112s FINAL, e87e7be9/44cab34b)
 | id | sev | status | owner | note |
 |---|---|---|---|---|
-| NF-17 | Low | **PARTIAL** | Backend (P2-112c) | lower-case closed on 3 drivers; non-lower visitId accepted on PGlite/pg (correct visit only), 200-neutral+idem on sql.js; P2-112c must 422 before DB read |
+| NF-17 | Low | **Closed** (e87e7be9) | — | lower-case closed on 3 drivers; non-lower visitId → 422 before any DB read, no rows, no idem (3 drivers); was PARTIAL on b2e01c1f |
+| OBS-9 | obs | **New / Open** | Architect/Backend (P2-113) | non-lower UUIDs outside validate: accepted on PGlite/pg, refused on sql.js; raw-case JS compares fail closed; audit after_state/idem target raw case; no bypass |
 | OBS-7 | obs | **Closed** | — | single neutral body on wrong visit |
 | OBS-8 | obs | **Closed** | — | binding before grant-state checks; no echo / no lazy-expiry write on wrong visit |
 | OBS-6 | obs | Open | Parent/Backend/DevOps | synth-claim-jordan aid not behind a flag |
@@ -40,7 +54,7 @@ Full suites on b2e01c1f: tsc 0 errors; npm sql.js 1154 / 1153 pass / 0 fail / 1 
 | RF-5, NF-6, OBS-1..5, C1, AUD-R, Q1-Q4 | — | unchanged | — | as in P2-108s |
 | RG-016, SEC-004 | — | Open | — | not closed by Security |
 Closed and staying closed: NF-9a/b/c, NF-10, NF-11, NF-12, NF-13, NF-15, NF-16, P2-110.
-Note for Architect: Backend flagged contract staleness (openapi ValidateQrResult) — contract should state lower-case-only visitId once P2-112c lands.
+Note for Architect: contract now states lower-case-only visitId (44cab34b openapi + fixtures, contracts 228/0).
 
 ## pg teardown
 0 leftover rg_sec_p2112s DBs; guard log 17/17 on 55883, 0×5432, 0×rideguard_cloud, 17/17 masked, 0 literal pw; server stopped, 55883 free; /tmp/pg-p2112s* removed; binaries manifest before=after 5a7749a46df632d6 (1037 entries). 5432 never connected.

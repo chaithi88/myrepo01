@@ -1,0 +1,543 @@
+# reviewed=e87e7be9 (HEAD=e87e7be9439b89222704980325a25f9153f1e855)
+
+> @rideguard/parent-web@0.1.0 test
+> node --import tsx --test test/*.test.ts
+
+TAP version 13
+# Subtest: contract me.with-timezone → membership timezone used
+ok 1 - contract me.with-timezone → membership timezone used
+  ---
+  duration_ms: 14.043873
+  ...
+# Subtest: contract me.with-timezone with a non-Chicago zone (America/New_York) formats in NY
+ok 2 - contract me.with-timezone with a non-Chicago zone (America/New_York) formats in NY
+  ---
+  duration_ms: 0.625328
+  ...
+# Subtest: contract me.null-timezone.response.json → Time zone unavailable (no Chicago / device fallback)
+ok 3 - contract me.null-timezone.response.json → Time zone unavailable (no Chicago / device fallback)
+  ---
+  duration_ms: 0.356389
+  ...
+# Subtest: contract me.legacy-no-timezone.response.json → Time zone unavailable (no Chicago / device fallback)
+ok 4 - contract me.legacy-no-timezone.response.json → Time zone unavailable (no Chicago / device fallback)
+  ---
+  duration_ms: 0.256546
+  ...
+# Subtest: contract me.empty-timezone.invalid.json → Time zone unavailable (no Chicago / device fallback)
+ok 5 - contract me.empty-timezone.invalid.json → Time zone unavailable (no Chicago / device fallback)
+  ---
+  duration_ms: 0.189545
+  ...
+# Subtest: formats UTC instant in school timezone (America/Chicago, CDT)
+ok 6 - formats UTC instant in school timezone (America/Chicago, CDT)
+  ---
+  duration_ms: 12.817215
+  ...
+# Subtest: different school tz gives different wall clock (not browser guess)
+ok 7 - different school tz gives different wall clock (not browser guess)
+  ---
+  duration_ms: 0.602618
+  ...
+# Subtest: never emits raw Date.toString / ISO dumps
+ok 8 - never emits raw Date.toString / ISO dumps
+  ---
+  duration_ms: 0.458485
+  ...
+# Subtest: invalid/missing instants render an em dash
+ok 9 - invalid/missing instants render an em dash
+  ---
+  duration_ms: 0.211439
+  ...
+# Subtest: school day is calendar-only, no tz shift
+ok 10 - school day is calendar-only, no tz shift
+  ---
+  duration_ms: 0.546357
+  ...
+# Subtest: resolveSchoolTimeZone prefers first valid API tz, flags unavailable
+ok 11 - resolveSchoolTimeZone prefers first valid API tz, flags unavailable
+  ---
+  duration_ms: 1.1107
+  ...
+# Subtest: P2-095: no device-time fallback — missing/invalid tz renders explicit unavailable state
+ok 12 - P2-095: no device-time fallback — missing/invalid tz renders explicit unavailable state
+  ---
+  duration_ms: 1.603241
+  ...
+# Subtest: P2-095: invalid instant still wins over tz state (em dash)
+ok 13 - P2-095: invalid instant still wins over tz state (em dash)
+  ---
+  duration_ms: 0.154622
+  ...
+# Subtest: P2-095: window formats in school tz, independent of process TZ
+ok 14 - P2-095: window formats in school tz, independent of process TZ
+  ---
+  duration_ms: 3.450702
+  ...
+# Subtest: P2-095: null / empty / malformed school day and instants never yield Invalid Date
+ok 15 - P2-095: null / empty / malformed school day and instants never yield Invalid Date
+  ---
+  duration_ms: 0.485443
+  ...
+# Subtest: delegationChip (parentStatus vs state)
+    # Subtest: shows Active when state=active even if parentStatus=completed
+    ok 1 - shows Active when state=active even if parentStatus=completed
+      ---
+      duration_ms: 0.724113
+      ...
+    # Subtest: shows Completed (used) when state=consumed
+    ok 2 - shows Completed (used) when state=consumed
+      ---
+      duration_ms: 0.133074
+      ...
+    # Subtest: maps revoked/expired/pending
+    ok 3 - maps revoked/expired/pending
+      ---
+      duration_ms: 0.107536
+      ...
+    # Subtest: builds opaque delegate path
+    ok 4 - builds opaque delegate path
+      ---
+      duration_ms: 0.147921
+      ...
+    1..4
+ok 16 - delegationChip (parentStatus vs state)
+  ---
+  duration_ms: 1.978916
+  type: 'suite'
+  ...
+# Subtest: claimLinkFromCreate
+    # Subtest: first 201 with claimToken → issued opaque /d/ path
+    ok 1 - first 201 with claimToken → issued opaque /d/ path
+      ---
+      duration_ms: 3.878993
+      ...
+    # Subtest: replay without claimToken (absent / null / "" / whitespace) → not-returned, never an empty /d/ path
+    ok 2 - replay without claimToken (absent / null / "" / whitespace) → not-returned, never an empty /d/ path
+      ---
+      duration_ms: 0.281477
+      ...
+    # Subtest: not-returned guidance is honest: no seeded-claim suggestion, tells the guardian to revoke + recreate
+    ok 3 - not-returned guidance is honest: no seeded-claim suggestion, tells the guardian to revoke + recreate
+      ---
+      duration_ms: 0.276783
+      ...
+    1..3
+ok 17 - claimLinkFromCreate
+  ---
+  duration_ms: 5.461357
+  type: 'suite'
+  ...
+# Subtest: CloudGuardianApi.createDelegation first 201 vs replay
+    # Subtest: takes claimToken only from the first 201; the replay (same key) has none and nothing is fabricated
+    ok 1 - takes claimToken only from the first 201; the replay (same key) has none and nothing is fabricated
+      ---
+      duration_ms: 34.398889
+      ...
+    # Subtest: an empty-string claimToken is not turned into a token
+    ok 2 - an empty-string claimToken is not turned into a token
+      ---
+      duration_ms: 0.487117
+      ...
+    1..2
+ok 18 - CloudGuardianApi.createDelegation first 201 vs replay
+  ---
+  duration_ms: 35.135895
+  type: 'suite'
+  ...
+# Subtest: DelegationPanel source wiring
+    # Subtest: create path uses claimLinkFromCreate only — no demoClaimToken/seed fallback, explicit unavailable state
+    ok 1 - create path uses claimLinkFromCreate only — no demoClaimToken/seed fallback, explicit unavailable state
+      ---
+      duration_ms: 0.203477
+      ...
+    1..1
+ok 19 - DelegationPanel source wiring
+  ---
+  duration_ms: 0.354068
+  type: 'suite'
+  ...
+# Subtest: denied (wrong guardian / no relationship)
+    # Subtest: Pine→Oak throws CROSS_SCHOOL_DENIED in synthetic fallback
+    ok 1 - Pine→Oak throws CROSS_SCHOOL_DENIED in synthetic fallback
+      ---
+      duration_ms: 1.368105
+      ...
+    # Subtest: wrong role ROLE_DENIED
+    ok 2 - wrong role ROLE_DENIED
+      ---
+      duration_ms: 0.427465
+      ...
+    1..2
+ok 20 - denied (wrong guardian / no relationship)
+  ---
+  duration_ms: 2.704517
+  type: 'suite'
+  ...
+# Subtest: empty / pending-link
+    # Subtest: Casey synthetic shows Riley pending-school-approval
+    ok 1 - Casey synthetic shows Riley pending-school-approval
+      ---
+      duration_ms: 12.418396
+      ...
+    # Subtest: non-seed schoolDate yields empty-day for Avery
+    ok 2 - non-seed schoolDate yields empty-day for Avery
+      ---
+      duration_ms: 0.443723
+      ...
+    1..2
+ok 21 - empty / pending-link
+  ---
+  duration_ms: 13.029091
+  type: 'suite'
+  ...
+# Subtest: mapParentTodayToSnapshot (live DTO)
+    # Subtest: maps Avery-shaped cloud payload
+    ok 1 - maps Avery-shaped cloud payload
+      ---
+      duration_ms: 0.565251
+      ...
+    # Subtest: maps empty children to pending-link
+    ok 2 - maps empty children to pending-link
+      ---
+      duration_ms: 0.17399
+      ...
+    1..2
+ok 22 - mapParentTodayToSnapshot (live DTO)
+  ---
+  duration_ms: 1.0174
+  type: 'suite'
+  ...
+# Subtest: parentViewDismissalLabel
+    # Subtest: maps Enhanced chain labels for Parent/RCC parity
+    ok 1 - maps Enhanced chain labels for Parent/RCC parity
+      ---
+      duration_ms: 0.631178
+      ...
+    # Subtest: flags Enhanced-relevant states
+    ok 2 - flags Enhanced-relevant states
+      ---
+      duration_ms: 0.186729
+      ...
+    1..2
+ok 23 - parentViewDismissalLabel
+  ---
+  duration_ms: 1.494814
+  type: 'suite'
+  ...
+# Subtest: guardian Enhanced pickup: Today status, dismissal label and content agree
+ok 24 - guardian Enhanced pickup: Today status, dismissal label and content agree
+  ---
+  duration_ms: 1.21805
+  ...
+# Subtest: guardian pickup with no pickup plan row is not shown as "No pickup planned"
+ok 25 - guardian pickup with no pickup plan row is not shown as "No pickup planned"
+  ---
+  duration_ms: 0.24362
+  ...
+# Subtest: no delegation: party is not-delegate and no delegate/pass outcome anywhere
+ok 26 - no delegation: party is not-delegate and no delegate/pass outcome anywhere
+  ---
+  duration_ms: 0.379511
+  ...
+# Subtest: active same-day delegation left unused: chip stays Active, note explains it was not used
+ok 27 - active same-day delegation left unused: chip stays Active, note explains it was not used
+  ---
+  duration_ms: 0.389534
+  ...
+# Subtest: contrast: delegate pickup (consumed) is the only case attributed to a delegate
+ok 28 - contrast: delegate pickup (consumed) is the only case attributed to a delegate
+  ---
+  duration_ms: 0.167295
+  ...
+# Subtest: in-progress Enhanced states map consistently (Ready for pickup / Release authorized)
+ok 29 - in-progress Enhanced states map consistently (Ready for pickup / Release authorized)
+  ---
+  duration_ms: 0.232096
+  ...
+# Subtest: multi-day window shows the end day and both zone abbreviations (Chicago, across DST end)
+ok 30 - multi-day window shows the end day and both zone abbreviations (Chicago, across DST end)
+  ---
+  duration_ms: 17.046233
+  ...
+# Subtest: multi-day window follows a non-Chicago school zone (Pacific/Kiritimati)
+ok 31 - multi-day window follows a non-Chicago school zone (Pacific/Kiritimati)
+  ---
+  duration_ms: 1.182597
+  ...
+# Subtest: window that crosses school-zone midnight is multi-day even if < 24h
+ok 32 - window that crosses school-zone midnight is multi-day even if < 24h
+  ---
+  duration_ms: 1.104511
+  ...
+# Subtest: same-day DST transition shows both abbreviations
+ok 33 - same-day DST transition shows both abbreviations
+  ---
+  duration_ms: 1.06068
+  ...
+# Subtest: same-day window unchanged: "3:00 PM – 3:30 PM CDT"
+ok 34 - same-day window unchanged: "3:00 PM – 3:30 PM CDT"
+  ---
+  duration_ms: 1.071486
+  ...
+# Subtest: legacy deps reproduce unbounded GET loop (documents the bug)
+ok 35 - legacy deps reproduce unbounded GET loop (documents the bug)
+  ---
+  duration_ms: 2.569508
+  ...
+# Subtest: fixed PickupPlanPanel load does exactly 1 plans GET + 1 requests GET
+ok 36 - fixed PickupPlanPanel load does exactly 1 plans GET + 1 requests GET
+  ---
+  duration_ms: 0.226644
+  ...
+# Subtest: gate: same key is not refetched; force and key change do refetch
+ok 37 - gate: same key is not refetched; force and key change do refetch
+  ---
+  duration_ms: 0.125491
+  ...
+# Subtest: source guard: loadPlans deps stay stable; cancel path forces API reload, no client plan mutation
+ok 38 - source guard: loadPlans deps stay stable; cancel path forces API reload, no client plan mutation
+  ---
+  duration_ms: 0.409918
+  ...
+# Subtest: guardian cancel eligibility
+    # Subtest: offers cancel only for the guardian own pending_school_review request
+    ok 1 - offers cancel only for the guardian own pending_school_review request
+      ---
+      duration_ms: 1.140576
+      ...
+    # Subtest: builds a cancel body with no pickup-plan fields
+    ok 2 - builds a cancel body with no pickup-plan fields
+      ---
+      duration_ms: 2.179666
+      ...
+    1..2
+ok 39 - guardian cancel eligibility
+  ---
+  duration_ms: 4.212167
+  type: 'suite'
+  ...
+# Subtest: CloudGuardianApi.cancelPlanChangeRequest
+    # Subtest: posts to the cancel route and does not write plan fields locally
+    ok 1 - posts to the cancel route and does not write plan fields locally
+      ---
+      duration_ms: 33.519122
+      ...
+    # Subtest: redacts bearer secrets in cancel errors
+    ok 2 - redacts bearer secrets in cancel errors
+      ---
+      duration_ms: 1.332013
+      ...
+    1..2
+ok 40 - CloudGuardianApi.cancelPlanChangeRequest
+  ---
+  duration_ms: 35.013063
+  type: 'suite'
+  ...
+# Subtest: plan change history
+    # Subtest: sorts newest createdAt first
+    ok 1 - sorts newest createdAt first
+      ---
+      duration_ms: 2.20074
+      ...
+    # Subtest: summarizes dispositions without dropping rows
+    ok 2 - summarizes dispositions without dropping rows
+      ---
+      duration_ms: 0.397039
+      ...
+    1..2
+ok 41 - plan change history
+  ---
+  duration_ms: 3.632875
+  type: 'suite'
+  ...
+# Subtest: SEC-015 sanitizeErrorMessage
+    # Subtest: redacts Bearer tokens from error text
+    ok 1 - redacts Bearer tokens from error text
+      ---
+      duration_ms: 2.358685
+      ...
+    1..1
+ok 42 - SEC-015 sanitizeErrorMessage
+  ---
+  duration_ms: 2.95277
+  type: 'suite'
+  ...
+# Subtest: schoolDateInTimeZone (fixed clock 2026-10-25T04:30Z)
+    # Subtest: Chicago → 2026-10-24, New York → 2026-10-25, Los Angeles → 2026-10-24
+    ok 1 - Chicago → 2026-10-24, New York → 2026-10-25, Los Angeles → 2026-10-24
+      ---
+      duration_ms: 13.520427
+      ...
+    # Subtest: missing / invalid zone → null (no device-zone guess)
+    ok 2 - missing / invalid zone → null (no device-zone guess)
+      ---
+      duration_ms: 0.332044
+      ...
+    # Subtest: isValidSchoolDate
+    ok 3 - isValidSchoolDate
+      ---
+      duration_ms: 0.165372
+      ...
+    1..3
+ok 43 - schoolDateInTimeZone (fixed clock 2026-10-25T04:30Z)
+  ---
+  duration_ms: 14.841466
+  type: 'suite'
+  ...
+# Subtest: resolveSchoolDate
+    # Subtest: guardian-picked date wins
+    ok 1 - guardian-picked date wins
+      ---
+      duration_ms: 0.88062
+      ...
+    # Subtest: first valid school zone, else unavailable — never 2026-09-17
+    ok 2 - first valid school zone, else unavailable — never 2026-09-17
+      ---
+      duration_ms: 0.600596
+      ...
+    1..2
+ok 44 - resolveSchoolDate
+  ---
+  duration_ms: 1.608364
+  type: 'suite'
+  ...
+# Subtest: loadTodayForSchoolDate
+    # Subtest: /v1/me tz known (New York): requests today in NY directly, 1 request
+    ok 1 - /v1/me tz known (New York): requests today in NY directly, 1 request
+      ---
+      duration_ms: 0.801058
+      ...
+    # Subtest: /v1/me has no tz (main today): asks server without a date, confirms with Today tz (Chicago → Oct 24)
+    ok 2 - /v1/me has no tz (main today): asks server without a date, confirms with Today tz (Chicago → Oct 24)
+      ---
+      duration_ms: 0.468793
+      ...
+    # Subtest: server answered a different day than the client clock in the school tz → one corrective request
+    ok 3 - server answered a different day than the client clock in the school tz → one corrective request
+      ---
+      duration_ms: 0.507812
+      ...
+    # Subtest: no tz anywhere → schoolDate null / unavailable (no guess, no seed date)
+    ok 4 - no tz anywhere → schoolDate null / unavailable (no guess, no seed date)
+      ---
+      duration_ms: 0.193107
+      ...
+    # Subtest: picked date is sent as-is
+    ok 5 - picked date is sent as-is
+      ---
+      duration_ms: 0.2239
+      ...
+    1..5
+ok 45 - loadTodayForSchoolDate
+  ---
+  duration_ms: 2.459262
+  type: 'suite'
+  ...
+# Subtest: no fixed default date in Parent-owned code
+    # Subtest: SEED_IDS has no seedSchoolDate; cloud env config has schoolDate null
+    ok 1 - SEED_IDS has no seedSchoolDate; cloud env config has schoolDate null
+      ---
+      duration_ms: 0.302003
+      ...
+    # Subtest: src contains no 2026-09-17 literal and the hook does not read NEXT_PUBLIC_SCHOOL_DATE
+    ok 2 - src contains no 2026-09-17 literal and the hook does not read NEXT_PUBLIC_SCHOOL_DATE
+      ---
+      duration_ms: 0.566369
+      ...
+    # Subtest: cloud getToday without a date omits ?schoolDate (server resolves school-tz today)
+    ok 3 - cloud getToday without a date omits ?schoolDate (server resolves school-tz today)
+      ---
+      duration_ms: 31.24272
+      ...
+    # Subtest: synthetic mock "today" follows its injectable clock (Chicago school), not a fixed date
+    ok 4 - synthetic mock "today" follows its injectable clock (Chicago school), not a fixed date
+      ---
+      duration_ms: 0.561934
+      ...
+    1..4
+ok 46 - no fixed default date in Parent-owned code
+  ---
+  duration_ms: 32.888335
+  type: 'suite'
+  ...
+# Subtest: P2-095: /v1/me without a timezone → null (no hard-coded America/Chicago)
+ok 47 - P2-095: /v1/me without a timezone → null (no hard-coded America/Chicago)
+  ---
+  duration_ms: 2.29681
+  ...
+# Subtest: P2-095: /v1/me server timezone is used when present; invalid → null
+ok 48 - P2-095: /v1/me server timezone is used when present; invalid → null
+  ---
+  duration_ms: 11.288089
+  ...
+# Subtest: P2-095: non-Chicago school (America/Los_Angeles, America/New_York) formats in that zone
+ok 49 - P2-095: non-Chicago school (America/Los_Angeles, America/New_York) formats in that zone
+  ---
+  duration_ms: 1.753885
+  ...
+# Subtest: P2-095: both dateDisplay copies have no device-time fallback and stay in sync
+ok 50 - P2-095: both dateDisplay copies have no device-time fallback and stay in sync
+  ---
+  duration_ms: 0.94389
+  ...
+# Subtest: P2-095: /v1/me binds the SELECTED membership timezone (New York formats in NY; tz-less membership → unavailable)
+ok 51 - P2-095: /v1/me binds the SELECTED membership timezone (New York formats in NY; tz-less membership → unavailable)
+  ---
+  duration_ms: 1.417664
+  ...
+# Subtest: P2-095: cloudClient /v1/me source has no hard-coded America/Chicago
+ok 52 - P2-095: cloudClient /v1/me source has no hard-coded America/Chicago
+  ---
+  duration_ms: 0.311264
+  ...
+# Subtest: resolveScreenState
+    # Subtest: prefers forced state
+    ok 1 - prefers forced state
+      ---
+      duration_ms: 0.559962
+      ...
+    # Subtest: orders loading > offline > denied > error > stale > normal
+    ok 2 - orders loading > offline > denied > error > stale > normal
+      ---
+      duration_ms: 0.124945
+      ...
+    1..2
+ok 53 - resolveScreenState
+  ---
+  duration_ms: 1.288894
+  type: 'suite'
+  ...
+# Subtest: stale banner behavior
+    # Subtest: matches design-doc stale copy and soft-disables actions
+    ok 1 - matches design-doc stale copy and soft-disables actions
+      ---
+      duration_ms: 0.227591
+      ...
+    1..1
+ok 54 - stale banner behavior
+  ---
+  duration_ms: 0.307863
+  type: 'suite'
+  ...
+# Subtest: forcedStateFromSearch
+    # Subtest: parses forceState
+    ok 1 - parses forceState
+      ---
+      duration_ms: 0.221144
+      ...
+    1..1
+ok 55 - forcedStateFromSearch
+  ---
+  duration_ms: 0.372022
+  type: 'suite'
+  ...
+1..55
+# tests 79
+# suites 19
+# pass 79
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1389.303976
