@@ -1,0 +1,259 @@
+# reviewed=b4745357d3f097466acc0b833583da4bff1670b9 driver=pg mode=post
+TAP version 13
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-106s","file":"/workspace/rideguard-wt-security-final/evidence/test-runs/2026-10-25-p2-106s-security-final-recheck/probe-p2106s-inv.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55882,"urlHost":"127.0.0.1","urlPort":55882,"url":"postgresql://rgsec:***@127.0.0.1:55882/rg_sec_p2106s_54d1e559a3c44810","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55882,"current_database":"rg_sec_p2106s_54d1e559a3c44810","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-25T21:36:58.979Z"}
+# PROBE[pg/post/TZ=box] T0 port=55882 db=rg_sec_p2106s_54d1e559a3c44810 server TimeZone=America/Chicago
+# PROBE[pg/post/TZ=box] T0 expires_at JS type=Date String()="Sun Nov 01 2026 15:36:59 GMT-0600 (Central Stan text-compare-vs-ISO-now=false
+# Subtest: P2-106s invitations NF-12/NF-13 (pg, post) N2=24 N3=12
+    # Subtest: T0 guard + clock/TZ facts
+    ok 1 - T0 guard + clock/TZ facts
+      ---
+      duration_ms: 27.678163
+      ...
+# PROBE[pg/post/TZ=box] E1 accept control -> 200/ok state=pending_school_approval rels=0
+    # Subtest: E1 accept: control expires in 1 h -> 200
+    ok 2 - E1 accept: control expires in 1 h -> 200
+      ---
+      duration_ms: 13.292067
+      ...
+# PROBE[pg/post/TZ=box] E2 accept expired-1h -> 409/INVITATION_EXPIRED state=expired v=2 accepted=false decided=false rels=0
+    # Subtest: E2 accept: expires_at < now (1 h ago, lazy-expire path) -> refused, nothing written
+    ok 3 - E2 accept: expires_at < now (1 h ago, lazy-expire path) -> refused, nothing written
+      ---
+      duration_ms: 11.257172
+      ...
+# PROBE[pg/post/TZ=box] E3 accept backstop-1h -> 409/INVITATION_EXPIRED state=pending_school_approval accepted=false decided=false rels=0 
+    # Subtest: E3 accept: backstop expires 1 h ago AFTER the lazy expire, before the check
+    ok 4 - E3 accept: backstop expires 1 h ago AFTER the lazy expire, before the check
+      ---
+      duration_ms: 8.606337
+      ...
+# (node:562932) ExperimentalWarning: The MockTimers API is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# PROBE[pg/post/TZ=box] E4 accept expires==T (pre-set) -> 409/INVITATION_EXPIRED state=expired rels=0
+    # Subtest: E4 accept: frozen clock T, expires_at == T (set before the request; lazy-expire path)
+    ok 5 - E4 accept: frozen clock T, expires_at == T (set before the request; lazy-expire path)
+      ---
+      duration_ms: 12.154146
+      ...
+# PROBE[pg/post/TZ=box] E5 accept expires==T (check only) -> 409/INVITATION_EXPIRED state=pending_school_approval accepted=false decided=false rels=0
+    # Subtest: E5 accept: frozen clock T, expires_at set to == T after the lazy expire (check-only boundary)
+    ok 6 - E5 accept: frozen clock T, expires_at set to == T after the lazy expire (check-only boundary)
+      ---
+      duration_ms: 10.593492
+      ...
+# PROBE[pg/post/TZ=box] E6 accept expires=T+1ms -> 200/ok state=pending_school_approval rels=0
+    # Subtest: E6 accept: frozen clock T, expires_at = T + 1 ms (just before expiry) -> accepted 200
+    ok 7 - E6 accept: frozen clock T, expires_at = T + 1 ms (just before expiry) -> accepted 200
+      ---
+      duration_ms: 11.731537
+      ...
+# PROBE[pg/post/TZ=box] E1 approve control -> 200/ok state=active rels=1
+    # Subtest: E1 approve: control expires in 1 h -> 200
+    ok 8 - E1 approve: control expires in 1 h -> 200
+      ---
+      duration_ms: 12.790195
+      ...
+# PROBE[pg/post/TZ=box] E2 approve expired-1h -> 409/INVITATION_EXPIRED state=expired v=2 accepted=false decided=false rels=0
+    # Subtest: E2 approve: expires_at < now (1 h ago, lazy-expire path) -> refused, nothing written
+    ok 9 - E2 approve: expires_at < now (1 h ago, lazy-expire path) -> refused, nothing written
+      ---
+      duration_ms: 13.108361
+      ...
+# PROBE[pg/post/TZ=box] E3 approve backstop-1h -> 409/INVITATION_EXPIRED state=pending_school_approval accepted=false decided=false rels=0 
+    # Subtest: E3 approve: backstop expires 1 h ago AFTER the lazy expire, before the check
+    ok 10 - E3 approve: backstop expires 1 h ago AFTER the lazy expire, before the check
+      ---
+      duration_ms: 11.350065
+      ...
+# PROBE[pg/post/TZ=box] E4 approve expires==T (pre-set) -> 409/INVITATION_EXPIRED state=expired rels=0
+    # Subtest: E4 approve: frozen clock T, expires_at == T (set before the request; lazy-expire path)
+    ok 11 - E4 approve: frozen clock T, expires_at == T (set before the request; lazy-expire path)
+      ---
+      duration_ms: 9.561601
+      ...
+# PROBE[pg/post/TZ=box] E5 approve expires==T (check only) -> 409/INVITATION_EXPIRED state=pending_school_approval accepted=false decided=false rels=0
+    # Subtest: E5 approve: frozen clock T, expires_at set to == T after the lazy expire (check-only boundary)
+    ok 12 - E5 approve: frozen clock T, expires_at set to == T after the lazy expire (check-only boundary)
+      ---
+      duration_ms: 9.058302
+      ...
+# PROBE[pg/post/TZ=box] E6 approve expires=T+1ms -> 200/ok state=active rels=1
+    # Subtest: E6 approve: frozen clock T, expires_at = T + 1 ms (just before expiry) -> accepted 200
+    ok 13 - E6 approve: frozen clock T, expires_at = T + 1 ms (just before expiry) -> accepted 200
+      ---
+      duration_ms: 11.168455
+      ...
+# PROBE[pg/post/TZ=box] E1 deny control -> 200/ok state=denied rels=0
+    # Subtest: E1 deny: control expires in 1 h -> 200
+    ok 14 - E1 deny: control expires in 1 h -> 200
+      ---
+      duration_ms: 10.782686
+      ...
+# PROBE[pg/post/TZ=box] E2 deny expired-1h -> 409/INVITATION_EXPIRED state=expired v=2 accepted=false decided=false rels=0
+    # Subtest: E2 deny: expires_at < now (1 h ago, lazy-expire path) -> refused, nothing written
+    ok 15 - E2 deny: expires_at < now (1 h ago, lazy-expire path) -> refused, nothing written
+      ---
+      duration_ms: 10.548581
+      ...
+# PROBE[pg/post/TZ=box] E3 deny backstop-1h -> 409/INVITATION_EXPIRED state=pending_school_approval accepted=false decided=false rels=0 
+    # Subtest: E3 deny: backstop expires 1 h ago AFTER the lazy expire, before the check
+    ok 16 - E3 deny: backstop expires 1 h ago AFTER the lazy expire, before the check
+      ---
+      duration_ms: 10.359907
+      ...
+# PROBE[pg/post/TZ=box] E4 deny expires==T (pre-set) -> 409/INVITATION_EXPIRED state=expired rels=0
+    # Subtest: E4 deny: frozen clock T, expires_at == T (set before the request; lazy-expire path)
+    ok 17 - E4 deny: frozen clock T, expires_at == T (set before the request; lazy-expire path)
+      ---
+      duration_ms: 11.558986
+      ...
+# PROBE[pg/post/TZ=box] E5 deny expires==T (check only) -> 409/INVITATION_EXPIRED state=pending_school_approval accepted=false decided=false rels=0
+    # Subtest: E5 deny: frozen clock T, expires_at set to == T after the lazy expire (check-only boundary)
+    ok 18 - E5 deny: frozen clock T, expires_at set to == T after the lazy expire (check-only boundary)
+      ---
+      duration_ms: 9.873348
+      ...
+# PROBE[pg/post/TZ=box] E6 deny expires=T+1ms -> 200/ok state=denied rels=0
+    # Subtest: E6 deny: frozen clock T, expires_at = T + 1 ms (just before expiry) -> accepted 200
+    ok 19 - E6 deny: frozen clock T, expires_at = T + 1 ms (just before expiry) -> accepted 200
+      ---
+      duration_ms: 14.845436
+      ...
+# PROBE[pg/post/TZ=box] E7 dtos=9 (lists pending=200 guardian=200) non-ISO=[] create.expiresAt=2026-11-01T21:36:59.292Z db-instant-equal=true
+    # Subtest: E7 PF-1: invitation DTO timestamps are ISO 8601 UTC on create / accept / approve / deny / lists
+    ok 20 - E7 PF-1: invitation DTO timestamps are ISO 8601 UTC on create / accept / approve / deny / lists
+      ---
+      duration_ms: 39.839044
+      ...
+# PROBE[pg/post/TZ=box] X1 concurrent pending-list (lazy expire) -> 200
+# PROBE[pg/post/TZ=box] X1 approve -> 200/ok body.state=expired db.state=expired v=2 decided=false rels=1 ACTIVE RELATIONSHIP WITH EXPIRED INVITATION guardian GET /v1/relationships=200 listsAlice=true
+    # Subtest: X1 approve: invite expires and is lazy-expired by another request between approve's check and its write
+    not ok 21 - X1 approve: invite expires and is lazy-expired by another request between approve's check and its write
+      ---
+      duration_ms: 24.481453
+      location: '/workspace/rideguard-wt-security-final/evidence/test-runs/2026-10-25-p2-106s-security-final-recheck/probe-p2106s-inv.test.mts:1:11444'
+      failureType: 'testCodeFailure'
+      error: 'relationship created although the invitation ended expired'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: true
+      actual: false
+      operator: '=='
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-security-final/evidence/test-runs/2026-10-25-p2-106s-security-final-recheck/probe-p2106s-inv.test.mts:160:22)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+# PROBE[pg/post/TZ=box] X2 concurrent deny -> 200/ok
+# PROBE[pg/post/TZ=box] X2 approve -> 200/ok body.state=denied db.state=denied rels=1 ACTIVE RELATIONSHIP WITH DENIED INVITATION guardian GET /v1/relationships=200 listsAlice=true
+    # Subtest: X2 approve vs deny: a deny lands between approve's check and its write
+    not ok 22 - X2 approve vs deny: a deny lands between approve's check and its write
+      ---
+      duration_ms: 19.192352
+      location: '/workspace/rideguard-wt-security-final/evidence/test-runs/2026-10-25-p2-106s-security-final-recheck/probe-p2106s-inv.test.mts:1:12342'
+      failureType: 'testCodeFailure'
+      error: 'relationship created although the invitation ended denied'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: true
+      actual: false
+      operator: '=='
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-security-final/evidence/test-runs/2026-10-25-p2-106s-security-final-recheck/probe-p2106s-inv.test.mts:168:22)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+# PROBE[pg/post/TZ=box] X3 accept -> 200/ok body.state=expired body.acceptedAt=null db.state=expired accepted=false
+    # Subtest: X3 accept: invite expires and is lazy-expired between accept's check and its write
+    ok 23 - X3 accept: invite expires and is lazy-expired between accept's check and its write
+      ---
+      duration_ms: 15.826144
+      ...
+# PROBE[pg/post/TZ=box] C1 rounds=24 histogram={"409/INVITATION_EXPIRED":38,"200/ok":45,"500/INTERNAL":11,"409/INVITATION_NOT_OPEN":2} 5xx=11 approved=17 refused=7 relWithExpiredInvite=0 relWithNonActiveInvite=0 decidedAfterExpiresAt=0 bad=["\#14 duplicate relationships 2","\#16 duplicate relationships 2","\#22 duplicate relationships 2","\#23 duplicate relationships 2"]
+    # Subtest: C1 lazy-expire race near expiry: 24 rounds of approve + accept + lazy-expiring read fired across the expiry instant
+    not ok 24 - C1 lazy-expire race near expiry: 24 rounds of approve + accept + lazy-expiring read fired across the expiry instant
+      ---
+      duration_ms: 1449.511499
+      location: '/workspace/rideguard-wt-security-final/evidence/test-runs/2026-10-25-p2-106s-security-final-recheck/probe-p2106s-inv.test.mts:1:13690'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly equal:
+        
+        11 !== 0
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 0
+      actual: 11
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-security-final/evidence/test-runs/2026-10-25-p2-106s-security-final-recheck/probe-p2106s-inv.test.mts:197:24)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+# PROBE[pg/post/TZ=box] C2 rounds=24 histogram={"200/ok":48} 5xx=0 both200=24 relationshipWithDeniedInvite=12
+    # Subtest: C2 approve vs deny race (two admins, same expectedVersion): 24 rounds
+    ok 25 - C2 approve vs deny race (two admins, same expectedVersion): 24 rounds
+      ---
+      duration_ms: 299.566565
+      ...
+# PROBE[pg/post/TZ=box] C3 rounds=12 histogram={"200/ok":14,"500/INTERNAL":20,"409/INVITATION_NOT_OPEN":2} 5xx=20 rounds-with->1x200=2 rounds-with-duplicate-relationships=2
+    # Subtest: C3 triple approve race (distinct keys): 12 rounds x3
+    not ok 26 - C3 triple approve race (distinct keys): 12 rounds x3
+      ---
+      duration_ms: 116.629167
+      location: '/workspace/rideguard-wt-security-final/evidence/test-runs/2026-10-25-p2-106s-security-final-recheck/probe-p2106s-inv.test.mts:1:16051'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly equal:
+        
+        20 !== 0
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 0
+      actual: 20
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-security-final/evidence/test-runs/2026-10-25-p2-106s-security-final-recheck/probe-p2106s-inv.test.mts:221:22)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+# PROBE[pg/post/TZ=box] N1 record found=true actor=true target=school:true status=201 plaintextTokenInResponseBody=true tokenInGuardianInvitationRow=false accept_token_hash=sha256(token):true
+# PROBE[pg/post/TZ=box] N1 accept -> 200/ok; same-key same-admin replay -> 201/ok acceptToken-returned-again=true replay-marker=none state=pending_school_approval acceptedAt=null; re-accept with replayed token -> 409/INVITATION_TOKEN_CONSUMED; same key by another admin -> 409/INVITATION_OPEN token-leaked-to-other=false; DELETE/purge in idempotency.ts=false
+    # Subtest: N1 NF-13: idempotency_record.response_body holds the plaintext acceptToken; same-key replay returns it after use
+    ok 27 - N1 NF-13: idempotency_record.response_body holds the plaintext acceptToken; same-key replay returns it after use
+      ---
+      duration_ms: 14.999584
+      ...
+# PROBE[pg/post/TZ=box] N2 token used by a different guardian -> 403/INVITATION_NOT_YOURS (accepted=false); invited guardian accept -> 200/ok rels after accept=0 state=pending_school_approval; approve without any accept -> 200/ok rels=1
+    # Subtest: N2 NF-13 exposure bound: the token alone does not let another guardian accept; accept grants no relationship; approve does not need accept
+    ok 28 - N2 NF-13 exposure bound: the token alone does not let another guardian accept; accept grants no relationship; approve does not need accept
+      ---
+      duration_ms: 19.485543
+      ...
+# PROBE[pg/post/TZ=box] SUMMARY {"E1-accept":"200/ok","E2-accept":"409/INVITATION_EXPIRED","E3-accept":"409/INVITATION_EXPIRED rels=0 state=pending_school_approval","E4-accept":"409/INVITATION_EXPIRED","E5-accept":"409/INVITATION_EXPIRED rels=0 state=pending_school_approval","E6-accept":"200/ok","E1-approve":"200/ok","E2-approve":"409/INVITATION_EXPIRED","E3-approve":"409/INVITATION_EXPIRED rels=0 state=pending_school_approval","E4-approve":"409/INVITATION_EXPIRED","E5-approve":"409/INVITATION_EXPIRED rels=0 state=pending_school_approval","E6-approve":"200/ok","E1-deny":"200/ok","E2-deny":"409/INVITATION_EXPIRED","E3-deny":"409/INVITATION_EXPIRED rels=0 state=pending_school_approval","E4-deny":"409/INVITATION_EXPIRED","E5-deny":"409/INVITATION_EXPIRED rels=0 state=pending_school_approval","E6-deny":"200/ok","E7":"dtos=9 bad=0","X1":"200/ok state=expired rels=1","X2":"200/ok state=denied rels=1","X3":"200/ok state=expired accepted=false","C1":"5xx=11 relExpired=0 relNotActive=0 approved=17 refused=7","C2":"5xx=0 both200=24 relDenied=12","C3":"5xx=20 multi200=2 dupRel=2","N1":"atRest=true replayToken=true reuse=409/INVITATION_TOKEN_CONSUMED other=409/INVITATION_OPEN","N2":"stolen=403/INVITATION_NOT_YOURS relsAfterAccept=0 approveNoAccept=200/ok"}
+# PROBE[pg/post/TZ=box] 5xx bodies (first 3): ["{\\"code\\":\\"INTERNAL\\",\\"message\\":\\"Unexpected server error\\",\\"requestId\\":\\"req_mvoclpzl_x667cp\\"}","{\\"code\\":\\"INTERNAL\\",\\"message\\":\\"Unexpected server error\\",\\"requestId\\":\\"req_mvoclq4b_zb03xd\\"}","{\\"code\\":\\"INTERNAL\\",\\"message\\":\\"Unexpected server error\\",\\"requestId\\":\\"req_mvoclq64_6dmahp\\"}"]
+    1..28
+not ok 1 - P2-106s invitations NF-12/NF-13 (pg, post) N2=24 N3=12
+  ---
+  duration_ms: 2570.656241
+  type: 'suite'
+  location: '/workspace/rideguard-wt-security-final/evidence/test-runs/2026-10-25-p2-106s-security-final-recheck/probe-p2106s-inv.test.mts:1:4641'
+  failureType: 'subtestsFailed'
+  error: '4 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..1
+# tests 28
+# suites 1
+# pass 24
+# fail 4
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3127.382253

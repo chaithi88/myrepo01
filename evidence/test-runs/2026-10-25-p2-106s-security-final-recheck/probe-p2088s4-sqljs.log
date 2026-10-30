@@ -1,0 +1,86 @@
+# reviewed=b4745357d3f097466acc0b833583da4bff1670b9 driver=sqljs PROBE_ROUNDS=default PROBE_N2=default PROBE_N3=default
+TAP version 13
+# Subtest: P2-088s4 recheck (sqljs) NR=4
+    # Subtest: T0 guard: pg probe is on a throwaway port
+    ok 1 - T0 guard: pg probe is on a throwaway port
+      ---
+      duration_ms: 1.064175
+      ...
+# PROBE[sqljs] S7 first reserve -> 200/ok replay=false
+# PROBE[sqljs] S7 same actor/key/body -> 200/ok replay=true sameId=true
+# PROBE[sqljs] S7 expiresAt first=2026-10-25T21:42:32.505Z replay=2026-10-25T21:42:32.505Z iso=true identical=true
+# PROBE[sqljs] S7 same actor/key, different body -> 409/IDEMPOTENCY_KEY_REUSE leaksRid=false
+# PROBE[sqljs] S7 other staff, same key, other delegation/visit -> 200/ok replay=false returnsFirstReservation=false returnedDelegation=own reservationsForVisit2=1
+# PROBE[sqljs] S7 same actor+key, other delegation/visit -> 200/ok replay=false leaksRid=false
+# PROBE[sqljs] S7 other staff, same key, SAME delegation/visit -> 409/VISIT_MISMATCH replay=undefined leaksRid=false
+# PROBE[sqljs] S7 pine rcc, pine header, same key/target -> 404/NOT_FOUND leaksRid=false
+# PROBE[sqljs] S7 pine rcc, oak header, same key -> 403/CROSS_SCHOOL_DENIED leaksRid=false
+# PROBE[sqljs] S7 stored key namespaced=true containsActor=true rawOnly=false
+    # Subtest: S7 NF-5 delegation route: key scoped to actor/student/visit; replay; reuse; cross-school
+    ok 2 - S7 NF-5 delegation route: key scoped to actor/student/visit; replay; reuse; cross-school
+      ---
+      duration_ms: 64.494522
+      ...
+# PROBE[sqljs] S8 first=200/ok exp=2026-10-25T21:42:32.546Z replay=200/ok replayFlag=true sameId=true exp=2026-10-25T21:42:32.546Z identical=true diffBody=409/IDEMPOTENCY_KEY_REUSE
+    # Subtest: S8 guardian route sequential replay: replay:true, same id, ISO expiresAt identical; diff body 409
+    ok 3 - S8 guardian route sequential replay: replay:true, same id, ISO expiresAt identical; diff body 409
+      ---
+      duration_ms: 13.217065
+      ...
+# PROBE[sqljs] N1 neutral x2 rounds=4 x2 histogram={"200/ok":4,"200/ok+replay":4} 5xx=0 creatorAlsoReplayRounds=0 nonIsoRounds=0 expiresAtMismatchRounds=0 bad=0 
+    # Subtest: N1 NF-8 neutral/guardian route same-actor same-key x2
+    ok 4 - N1 NF-8 neutral/guardian route same-actor same-key x2
+      ---
+      duration_ms: 35.024834
+      ...
+# PROBE[sqljs] N2 neutral x3 rounds=4 x3 histogram={"200/ok":4,"200/ok+replay":8} 5xx=0 creatorAlsoReplayRounds=0 nonIsoRounds=0 expiresAtMismatchRounds=0 bad=0 
+    # Subtest: N2 NF-8 neutral/guardian route x3
+    ok 5 - N2 NF-8 neutral/guardian route x3
+      ---
+      duration_ms: 26.717835
+      ...
+# PROBE[sqljs] N3 delegation x2 rounds=4 x2 histogram={"200/ok":4,"200/ok+replay":4} 5xx=0 creatorAlsoReplayRounds=0 nonIsoRounds=0 expiresAtMismatchRounds=0 bad=0 
+    # Subtest: N3 NF-8 delegation route same-actor same-key x2
+    ok 6 - N3 NF-8 delegation route same-actor same-key x2
+      ---
+      duration_ms: 28.034826
+      ...
+# PROBE[sqljs] N4 delegation x3 rounds=4 x3 histogram={"200/ok":4,"200/ok+replay":8} 5xx=0 creatorAlsoReplayRounds=0 nonIsoRounds=0 expiresAtMismatchRounds=0 bad=0 
+    # Subtest: N4 NF-8 delegation route x3
+    ok 7 - N4 NF-8 delegation route x3
+      ---
+      duration_ms: 28.553427
+      ...
+# PROBE[sqljs] N5 neutral diffbody x2 rounds=4 x2 histogram={"200/ok":4,"409/IDEMPOTENCY_KEY_REUSE":4} 5xx=0 creatorAlsoReplayRounds=0 nonIsoRounds=0 expiresAtMismatchRounds=0 bad=0 
+    # Subtest: N5 NF-8 neutral same key DIFFERENT body x2 (one 200, other 409 reuse)
+    ok 8 - N5 NF-8 neutral same key DIFFERENT body x2 (one 200, other 409 reuse)
+      ---
+      duration_ms: 24.650333
+      ...
+# PROBE[sqljs] N6 delegation diffbody x2 rounds=4 x2 histogram={"200/ok":4,"409/IDEMPOTENCY_KEY_REUSE":4} 5xx=0 creatorAlsoReplayRounds=0 nonIsoRounds=0 expiresAtMismatchRounds=0 bad=0 
+    # Subtest: N6 NF-8 delegation same key DIFFERENT body x2
+    ok 9 - N6 NF-8 delegation same key DIFFERENT body x2
+      ---
+      duration_ms: 30.423859
+      ...
+# PROBE[sqljs] N8 delegation diffbody-extra x2 rounds=4 x2 histogram={"200/ok":4,"409/IDEMPOTENCY_KEY_REUSE":4} 5xx=0 creatorAlsoReplayRounds=0 nonIsoRounds=0 expiresAtMismatchRounds=0 bad=0 
+    # Subtest: N8 NF-8 delegation same key, different body via extra field x2
+    ok 10 - N8 NF-8 delegation same key, different body via extra field x2
+      ---
+      duration_ms: 22.606272
+      ...
+    1..10
+ok 1 - P2-088s4 recheck (sqljs) NR=4
+  ---
+  duration_ms: 478.771816
+  type: 'suite'
+  ...
+1..1
+# tests 10
+# suites 1
+# pass 10
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 20995.937062
