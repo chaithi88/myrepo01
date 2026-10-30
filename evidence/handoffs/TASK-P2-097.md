@@ -645,3 +645,45 @@ Same branch, second commit. Only status/evidence cells (and the derived Counts) 
 ## Part 17: P2-097o (Blocked status rule in the RG-016 matrix)
 
 Docs-only, branched from `3d90f9a`. Adds **Blocked** to the matrix "Rules used" section, defined as "not met, because it cannot be verified while a required component is not built", using the definition Coordinator approved as integrator, as reported by Coordinator. A Blocked row counts as not met for closure and must never loosen any criterion. The PRD-006.4 cell now points to this rule instead of noting that the status was undefined. No criteria text, other status, or count changed. The delegation routes' "Contract ahead of implementation" text stays as it is; Coordinator is tracking it as a backlog item.
+
+## Part 18: P2-097p, QR validate student-not-on-visit refusal (Backend P2-111 NF-17) + `ValidateQrResult`; `authorized_driver` seed-only (2026-10-30 ~3:15 PM CT)
+
+Branch `task/P2-097p-qr-validate-student-visit` from main `efce4fd` (contains Backend P2-111 `349b14d` and P2-097o `94d3a07`, so Part 17 is already on main). Contracts, docs and this handoff only; no product code.
+
+### Decision (contract owner)
+For `POST /qr-presentations/validate`, a valid active pass whose delegation's student has no `visit_student` row for the target visit is **200 `valid: false`, `reasonCode` `WRONG_SCOPE`**, message "Pass is not for a student on this visit". No `visit_party`, audit or outbox write; pass not consumed; `delegationId`/`studentId`/`state`/`authorizationRevision` null, `consumed` false. **Not `VISIT_MISMATCH`**: validate refusals are 200 reason codes; `VISIT_MISMATCH` stays the 409 `ErrorBody` code on reserve/commit, which still enforce the link (`assertVisitStudentLink`). A new code would fail open in teacher-web (`enhanced-verification.ts:113-117` maps `WRONG_SCOPE` to blocked, unknown codes to pending). Backend code needs no change.
+
+### Verified check order at main `efce4fd` (`authorizationProtocolService.ts` `validateQrPresentation` :457-661; route `register.ts` :1349-1378)
+1. Route: 401 / 403 `ROLE_DENIED` (`QR_VALIDATE_ROLES` = enhanced_verifier, pickup_staff, `roles.ts:107-110`) / 400 `BAY_FORBIDDEN` / 400 `IDEMPOTENCY_KEY_MISSING` / idempotency replay or 409 `IDEMPOTENCY_KEY_REUSE`; then 422 `VALIDATION` (missing opaqueToken or visitId, :462-464).
+2. `WRONG_SCOPE` "Visit not found in school scope" (:466-481).
+3. `QR_UNKNOWN` (:492-503).
+4. `QR_EXPIRED`, echoes `delegationId` only (:505-516).
+5. `WRONG_SCOPE` "Grant school/session mismatch" (grant missing or other school; no session check despite the message) (:518-533).
+6. Lazy expiry (:535-538), then `GRANT_REVOKED` (:540-551).
+7. `GRANT_EXPIRED` (:552-563).
+8. `ALREADY_CONSUMED`, `consumed: true` (:564-575).
+9. `GRANT_NOT_ACTIVE` other state (:576-587); `GRANT_NOT_ACTIVE` "Grant is not currently valid" (creator ineligible, P2-086 R-3) (:589-610).
+10. **P2-111** `WRONG_SCOPE` "Pass is not for a student on this visit" (:612-631).
+11. `recordDelegateVisitParty` (:640-647): 409 `VISIT_PARTY_CONFLICT`, else 200 `valid: true` with `visitId`, `sessionId` (:649-660).
+
+### Contract changes (`packages/contracts/openapi/openapi.yaml`)
+- validate description: P2-097p bullet (decision, not-VISIT_MISMATCH rationale, shared `WRONG_SCOPE` distinguished only by message, clients must not parse message, full check order with line refs, Q3 unchanged and OPEN).
+- 200 now `$ref: ValidateQrResult` with two examples; new 422 `VALIDATION` response.
+- New `ValidateQrResult`: closed (`additionalProperties: false`, like `ReserveVisitReleaseResponse` / `CommitReservationResponse`), 8 required fields, optional `visitId`/`sessionId`; `reasonCode` open nullable string (known codes listed). Conditionals: `valid: true` → reasonCode null, ids set, visitId+sessionId required; `valid: false` → no visitId/sessionId; `reasonCode: WRONG_SCOPE` → valid false, ids/state/revision null, consumed false. (A blanket "all ids null when valid:false" was not used: QR_EXPIRED echoes delegationId and checks 6-9 echo ids, ALREADY_CONSUMED has consumed true.)
+- authorizeHandoff authorized_driver bullet: write path seed-only (below).
+
+### authorized_driver seed-only (Coordinator extra scope; PF-2, decision 5, as reported by Coordinator)
+`rg -i authorized_driver` across `services/cloud-api/src`, `database/` and the repo at `efce4fd`: only writers are `services/cloud-api/src/db/seed.ts:312-319` (two `active` rows) and the e2e harness fixture `tests/e2e-journeys/p2-091/lib/common.ts:113` (INSERT) and `:123` (UPDATE status), direct DB, not an API. No migration, route or service writes it; the only read is `dismissalService.ts:573-577`. Recorded in the authorizeHandoff description and `docs/architecture/ARCHITECTURE_STATUS.md`. Note: `docs/delivery/OPEN_DECISIONS.md` row 5 (PF-2) is still listed as unanswered by Chandra (Rec "Keep both"); the text records the as-built fact only. The guardian gate and walk-up driver verification stay OPEN for Chandra.
+
+### Fixtures and tests
+- Positive: `qr-validate.valid.response.json`, `qr-validate.wrong-scope-student-not-on-visit.response.json`, `qr-validate.wrong-scope-visit-not-in-school.response.json`, `qr-validate.qr-expired.response.json`, `qr-validate.already-consumed.response.json`; ErrorBody `qr-validate.validation.error.json`.
+- Negative: `qr-validate.wrong-scope-student-echo.invalid.json`, `qr-validate.refusal-visit-echo.invalid.json`, `qr-validate.valid-with-reason.invalid.json` (+ inline extra-property check).
+- Validator block `P2-097p` (6 tests). `npm test` (packages/contracts): **passed=219 failed=0** (213 on main). Mutation: removing the WRONG_SCOPE conditional → the echo negative FAILs (218/1), restored.
+- Read-only server confirmation: `qr-validate-student-visit-p2-111`, `restricted-creator-p2-082`: **36 pass / 0 fail**.
+
+### Findings (reported, not edited)
+- **(Teacher, Low) Copy.** `formatEnhancedDenial` shows `WRONG_SCOPE` as "Out of school scope — not verified, nothing recorded — <message>" (`enhanced-verification.ts:132-133`). For the P2-111 case the student is in the school but not on this visit, so "Out of school scope" misleads; the appended server message clarifies only because the UI displays it. Suggest neutral copy (e.g. "Not valid for this visit — not verified, nothing recorded"), without parsing the message.
+- **(Teacher, Info)** Unknown reason codes map to `pending`, not blocked (`enhanced-verification.ts:116-117`); fail-closed would be safer for future codes.
+- **(Backend, Info)** Message "Grant school/session mismatch" (check 5) mentions session but no session check is made; check 5 also covers a missing grant.
+- **(Backend, Info, unverified)** `visitId` is not format-checked before the `vehicle_visit` lookup; on pg a non-UUID value may surface as 5xx rather than 422. Read from code only; not probed.
+- **(Info)** "Nothing written" for refusals excludes the idempotency record: every 200 (including refusals) stores one, so a same-key replay returns the same refusal. Stated in the contract.

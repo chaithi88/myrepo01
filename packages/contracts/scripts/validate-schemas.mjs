@@ -2324,5 +2324,64 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
   });
 }
 
+// P2-097p: POST /qr-presentations/validate 200 body (ValidateQrResult) and the Backend P2-111 NF-17
+// refusal (student not on the visit -> 200 valid:false WRONG_SCOPE, nothing echoed), as built on main efce4fd.
+// Also the authorized_driver seed-only write path (PF-2, decision 5, as reported by Coordinator).
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const dir = join(root, 'fixtures', 'responses');
+  const run = (name, fn) => { try { const r = fn(); console.log(`PASS P2-097p ${name}${r ? `: ${r}` : ''}`); passed += 1; } catch (err) { console.error(`FAIL P2-097p ${name}: ${err.message}`); failed += 1; } };
+  const flat = (x) => (x ?? '').replace(/\s+/g, ' ');
+  const op = Object.values(doc.paths['/qr-presentations/validate'] ?? {}).find((o) => o?.operationId === 'validateQrPresentation');
+  const res = ajv.getSchema('rideguard-openapi#/components/schemas/ValidateQrResult');
+  const errBody = ajv.getSchema('rideguard-openapi#/components/schemas/ErrorBody');
+  run('validateQrPresentation 200 references ValidateQrResult (closed; reasonCode an open nullable string)', () => {
+    if (!op) throw new Error('validateQrPresentation missing');
+    const c = op.responses['200'].content?.['application/json'];
+    if (c?.schema?.$ref !== '#/components/schemas/ValidateQrResult') throw new Error('200 schema ref');
+    const sch = doc.components.schemas.ValidateQrResult;
+    if (sch.additionalProperties !== false) throw new Error('ValidateQrResult must be closed');
+    if (sch.properties.reasonCode.enum) throw new Error('reasonCode must stay an open string');
+    for (const k of ['valid', 'reasonCode', 'message', 'delegationId', 'studentId', 'state', 'authorizationRevision', 'consumed']) if (!sch.required.includes(k)) throw new Error(`required: ${k}`);
+    for (const [name, ex] of Object.entries(c.examples ?? {})) if (!res(ex.value)) throw new Error(`example ${name}: ${JSON.stringify(res.errors)}`);
+    return `${Object.keys(c.examples ?? {}).length} examples`;
+  });
+  run('ValidateQrResult positive fixtures (valid, both WRONG_SCOPE causes, QR_EXPIRED, ALREADY_CONSUMED)', () => {
+    const files = ['qr-validate.valid.response.json', 'qr-validate.wrong-scope-student-not-on-visit.response.json', 'qr-validate.wrong-scope-visit-not-in-school.response.json', 'qr-validate.qr-expired.response.json', 'qr-validate.already-consumed.response.json'];
+    for (const f of files) { const fx = loadJson(join(dir, f)); assertNoBayFields(fx, f); if (!res(fx)) throw new Error(`${f}: ${JSON.stringify(res.errors)}`); }
+    const s = loadJson(join(dir, 'qr-validate.wrong-scope-student-not-on-visit.response.json'));
+    if (s.valid !== false || s.reasonCode !== 'WRONG_SCOPE' || s.message !== 'Pass is not for a student on this visit' || s.consumed !== false) throw new Error('P2-111 fixture shape');
+    return `${files.length} fixtures`;
+  });
+  run('ValidateQrResult negatives: echoed ids on WRONG_SCOPE, visitId on a refusal, reasonCode on valid:true', () => {
+    const files = ['qr-validate.wrong-scope-student-echo.invalid.json', 'qr-validate.refusal-visit-echo.invalid.json', 'qr-validate.valid-with-reason.invalid.json'];
+    for (const f of files) if (res(loadJson(join(dir, f)))) throw new Error(`${f} must fail`);
+    const extra = { ...loadJson(join(dir, 'qr-validate.wrong-scope-student-not-on-visit.response.json')), visitPartyId: 'x' };
+    if (res(extra)) throw new Error('extra property must fail (closed)');
+    return `${files.length + 1} rejected`;
+  });
+  run('validate description: P2-111 WRONG_SCOPE decision, not VISIT_MISMATCH, nothing written, check order cited at efce4fd', () => {
+    const d = flat(op.description);
+    for (const k of ['P2-097p (Backend P2-111 NF-17, as built', '**200 `valid: false`, `reasonCode` `WRONG_SCOPE`**', 'Pass is not for a student on this visit', 'no `visit_party` row, no audit, no outbox, and the pass is not consumed', 'No student or delegation identifiers are echoed', '**Not `VISIT_MISMATCH`.**', 'a new code would fail open', 'Clients must not parse `message`', 'Visit not found in school scope', '`efce4fd`', ':612-631', ':466-481', 'still OPEN for Chandra']) if (!d.includes(k)) throw new Error(`missing: ${k}`);
+    const order = ['422 `VALIDATION`', '`WRONG_SCOPE`, "Visit not found', '`QR_UNKNOWN`', '`QR_EXPIRED`', '`WRONG_SCOPE`, "Grant school/session mismatch"', '`GRANT_REVOKED`', '`GRANT_EXPIRED`', '`ALREADY_CONSUMED`', '`GRANT_NOT_ACTIVE`', '`WRONG_SCOPE`, "Pass is not for a student', '`VISIT_PARTY_CONFLICT`'];
+    const sub = d.slice(d.indexOf('**Check order, as built**'));
+    let at = -1;
+    for (const k of order) { const i = sub.indexOf(k, at + 1); if (i <= at) throw new Error(`order: ${k}`); at = i; }
+    if (op.responses['409'].content['application/json'].example.code !== 'VISIT_PARTY_CONFLICT') throw new Error('409 still VISIT_PARTY_CONFLICT only');
+    return `${order.length} steps in order`;
+  });
+  run('validate 422 VALIDATION declared with an ErrorBody example matching the fixture', () => {
+    const r = op.responses['422'];
+    const fx = loadJson(join(dir, 'qr-validate.validation.error.json'));
+    if (!r || !errBody(fx) || r.content['application/json'].example.code !== 'VALIDATION' || r.content['application/json'].example.message !== fx.message) throw new Error('422');
+  });
+  run('authorizeHandoff: authorized_driver write path seed-only (PF-2 decision 5, as reported by Coordinator); guardian gate stays OPEN', () => {
+    const h = Object.values(doc.paths).flatMap((p) => Object.values(p)).find((o) => o?.operationId === 'authorizeHandoff');
+    const d = flat(h.description);
+    for (const k of ['the write path is seed-only', 'services/cloud-api/src/db/seed.ts:312-319', 'PF-2, decision 5 (as reported by Coordinator)', 'stay OPEN for Chandra', 'not through an API']) if (!d.includes(k)) throw new Error(`missing: ${k}`);
+  });
+}
+
 console.log(`---\npassed=${passed} failed=${failed}`);
 process.exit(failed === 0 ? 0 : 1);
