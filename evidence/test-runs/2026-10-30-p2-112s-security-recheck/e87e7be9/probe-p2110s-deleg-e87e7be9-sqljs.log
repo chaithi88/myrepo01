@@ -1,0 +1,68 @@
+# product=e87e7be9 (worktree HEAD=e87e7be9439b89222704980325a25f9153f1e855, non-evidence diff vs e87e7be9: 0 files) tree=/workspace/rideguard-wt-security-p2112s-e87 driver=sqljs mode=post probe=probe-p2110s-deleg.test.mts PROBE_CASE_EXPECT=claim
+TAP version 13
+# Subtest: P2-108s P2-110 same-key createDelegation (sqljs) N2=6 N3=4
+    # Subtest: T0 guard
+    ok 1 - T0 guard
+      ---
+      duration_ms: 1.07273
+      ...
+# PROBE[sqljs/post] S2 rounds=6 histogram={"201/token":6,"201/replay":6} 5xx=0 rounds>1tokened201=0 rounds0tokened201=0 badLosers=0 dupDelegations=0 claim!=delegation=0 idemRecordBad=0 tokenInLoser=0 tokenInRecord=0 winnerToken200=4/4 bad=[] orphanClaims=0 delegationsWithoutClaim=0
+    # Subtest: S2 same key + same body x2, 6 rounds: one tokened 201, losers tokenless replay or 409 REUSE, one delegation + one claim + one record
+    ok 2 - S2 same key + same body x2, 6 rounds: one tokened 201, losers tokenless replay or 409 REUSE, one delegation + one claim + one record
+      ---
+      duration_ms: 56.364904
+      ...
+# PROBE[sqljs/post] S3 rounds=4 histogram={"201/token":4,"201/replay":8} 5xx=0 rounds>1tokened201=0 rounds0tokened201=0 badLosers=0 dupDelegations=0 claim!=delegation=0 idemRecordBad=0 tokenInLoser=0 tokenInRecord=0 winnerToken200=4/4 bad=[] orphanClaims=0 delegationsWithoutClaim=0
+    # Subtest: S3 same key + same body x3, 4 rounds: one tokened 201, losers tokenless replay or 409 REUSE, one delegation + one claim + one record
+    ok 3 - S3 same key + same body x3, 4 rounds: one tokened 201, losers tokenless replay or 409 REUSE, one delegation + one claim + one record
+      ---
+      duration_ms: 24.321617
+      ...
+# PROBE[sqljs/post] K 6 rounds histogram={"201/token":12} 5xx=0 bad=0
+    # Subtest: K different keys, same content x2, 6 rounds: two 201s each with its own token, two delegations, two claims, no 5xx
+    ok 4 - K different keys, same content x2, 6 rounds: two 201s each with its own token, two delegations, two claims, no 5xx
+      ---
+      duration_ms: 28.471398
+      ...
+# PROBE[sqljs/post] B sequential first 201/token second(different body) 409/IDEMPOTENCY_KEY_REUSE leak=false
+# PROBE[sqljs/post] B concurrent 6 rounds histogram={"201/token":6,"409/IDEMPOTENCY_KEY_REUSE":6} 5xx=0 bad=0
+    # Subtest: B same key, different body: sequential -> 409 IDEMPOTENCY_KEY_REUSE; concurrent A||B 6 rounds -> one 201, other 409 REUSE, one delegation
+    ok 5 - B same key, different body: sequential -> 409 IDEMPOTENCY_KEY_REUSE; concurrent A||B 6 rounds -> one 201, other 409 REUSE, one delegation
+      ---
+      duration_ms: 23.727474
+      ...
+# PROBE[sqljs/post] F1 claim insert forced=true -> 500/INTERNAL; after failure dels=0 claims=0 recs=0; retry same key -> 201/token tokened=true dels=1 claims=1 recs=1
+    # Subtest: F1 claim insert fails mid-transaction -> nothing persists; same-key retry -> one tokened 201
+    ok 6 - F1 claim insert fails mid-transaction -> nothing persists; same-key retry -> one tokened 201
+      ---
+      duration_ms: 4.65395
+      ...
+# PROBE[sqljs/post] F2 idempotency insert forced=true -> 500/INTERNAL; after failure dels=0 claims=0 recs=0; retry same key -> 201/token tokened=true dels=1 claims=1 recs=1
+    # Subtest: F2 idempotency insert fails mid-transaction -> nothing persists; same-key retry -> one tokened 201
+    ok 7 - F2 idempotency insert fails mid-transaction -> nothing persists; same-key retry -> one tokened 201
+      ---
+      duration_ms: 3.861574
+      ...
+# PROBE[sqljs/post] D race 201/token|201/replay|201/replay; tables containing plaintext=[]; DB-derived candidates=15 usable=0 [] outcomes={"200/ok/invalid":42,"414/FST_ERR_MAX_PARAM_LENGTH/-":3} realTokenInCandidates=false; winner token resolve 200/ok outcome=eligible approve-access 200/ok presentation 200/ok hasQR=true
+# PROBE[sqljs/post] SUMMARY {"S2":"5xx=0 dup=0 badLosers=0 tokLeak=0 orphan=0/0 clean=true","S3":"5xx=0 dup=0 badLosers=0 tokLeak=0 orphan=0/0 clean=true","K":"5xx=0 bad=0","B":"seq=409/IDEMPOTENCY_KEY_REUSE concurrent5xx=0 bad=0","F1 claim insert":"fail=500/INTERNAL leftover=0/0/0 retry=201/token after=1/1/1","F2 idempotency insert":"fail=500/INTERNAL leftover=0/0/0 retry=201/token after=1/1/1","D":"plaintextTables=0 dbBearersUsable=0/15 winner=200/ok,200/ok,200/ok"}
+# PROBE[sqljs/post] 5xx bodies (first 3): []
+    # Subtest: D token hygiene: no plaintext token anywhere in DB after races; DB-derived strings are not bearers; winner token full flow works
+    ok 8 - D token hygiene: no plaintext token anywhere in DB after races; DB-derived strings are not bearers; winner token full flow works
+      ---
+      duration_ms: 38.845785
+      ...
+    1..8
+ok 1 - P2-108s P2-110 same-key createDelegation (sqljs) N2=6 N3=4
+  ---
+  duration_ms: 355.201945
+  type: 'suite'
+  ...
+1..1
+# tests 8
+# suites 1
+# pass 8
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 754.517557

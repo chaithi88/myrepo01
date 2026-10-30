@@ -132,9 +132,13 @@ const SETUPS: Record<string, () => Promise<Setup>> = {
   vi: async () => { const S2 = await session(IDS.schoolOak, '2027-04-01'); const v = await visit([A], S2); const d = await dismissal(A, v, S2); const del = await delegation(A); return { token: await pass(del), v, del, d, sess: S2, student: A, refused: true }; },
   'vi-b': async () => { const S2 = await session(IDS.schoolOak, '2027-04-02'); const v = await visit([A], S2); const vO = await visit([A], S2); const d = await dismissal(A, vO, S2); const del = await delegation(A); return { token: await pass(del), v, del, d, sess: S2, student: A, refused: true }; },
   'v+vi': async () => { const S2 = await session(IDS.schoolOak, '2027-04-03'); const v = await visit([A], S2); const d = await dismissal(A, v, S2); const del = await delegation(A); await db.run(`INSERT INTO visit_disassociation (id, tenant_id, school_id, session_id, visit_id, actor_id, visit_version) VALUES (?, ?, ?, ?, ?, ?, 1)`, [randomUUID(), IDS.tenant, IDS.schoolOak, S2, v, RCC]); return { token: await pass(del), v, del, d, sess: S2, student: A, refused: true }; },
+  'P0-unbound': async () => { const v = await visit([A]); const d = await dismissal(A, null); const del = await delegation(A); return { token: await pass(del), v, del, d, sess: ENH(), student: A, refused: false }; },
   X1: async () => { const pS = await session(IDS.schoolPine); const v = await visit([C], pS, IDS.schoolPine); await dismissal(C, v, pS, IDS.schoolPine); const del = await delegation(A); return { token: await pass(del), v, del, d: null, sess: ENH(), student: A, refused: true }; },
 };
+// seeded visitOakEnhanced + Jordan dismissal bound to it (Architect's reproduction); validate-only (no downstream) so every variant sees identical state
+(SETUPS as any)['seeded'] = async () => { const v = IDS.visitOakEnhanced; const d = await dismissal(A, v); const del = await delegation(A); return { token: await pass(del), v, del, d, sess: ENH(), student: A, refused: false, noDown: true }; };
 const SUMMARY: string[] = [];
+const OUTCOME: Record<string, Record<string, { status: number; code: string; valid: boolean; domainWrites: string[] }>> = {};
 /** handoff with the path id as given (any case), version read via the canonical lower-case id */
 const handoffAs = async (pathId: string, d: string, v: string, extra: object = {}) => post(`/v1/dismissals/${pathId}/handoff`, RCC, { expectedVersion: Number((await dRow(d)).version), visitId: v, ...extra });
 
@@ -150,6 +154,7 @@ describe(`P2-112s case-variant matrix (${DRIVER}, expect=${EXPECT})`, { concurre
     it(`${c} x ${vn}`, async () => {
       const s = await SETUPS[c](); const vv = VARIANTS[vn](s.v); const key = randomUUID();
       if (vn !== 'lower') { assert.notEqual(vv, s.v, `${c} x ${vn}: generated visit id has no a-f letters, variant would be a no-op (rerun)`); if (vn === 'mixed' && (s.v.match(/[a-f]/g) ?? []).length > 1) assert.ok(vv !== vv.toUpperCase(), 'mixed must contain both cases'); }
+      const prBefore = (await partyRowsCI(s.v)).length;
       const s0 = await snap(); const { r, sqls } = await spiedValidate(key, { opaqueToken: s.token, visitId: vv }); const s1 = await snap(); const ch = changed(s0, s1);
       const idem = await db.all(`SELECT key FROM idempotency_record WHERE key = ?`, [key]);
       const pr = await partyRowsCI(s.v); const stored = pr.map((x: any) => (String(x.visit_id) === s.v ? 'lower' : String(x.visit_id) === s.v.toUpperCase() ? 'UPPER' : 'other')).join(',') || 'none';
@@ -159,19 +164,20 @@ describe(`P2-112s case-variant matrix (${DRIVER}, expect=${EXPECT})`, { concurre
       let down = '';
       const domainSql = sqls.filter((q) => DOMAIN.test(q)).length; let j: any = {}; try { j = r.json(); } catch {}
       const line = `${c} x ${vn}: ${r.statusCode} ${j.code ?? j.reasonCode ?? (j.valid ? 'valid' : '?')} valid=${j.valid} neutral=${r.body === NEUTRAL_S} domainSql=${domainSql} writes=[${ch}] idem=${idem.length} visit_party(stored)=${stored}` + (again ? ` | sameKey->lower ${again.statusCode}/${again.json().code ?? (again.json().valid ? 'valid' : again.json().reasonCode)}${again.json().replay ? '(replay)' : ''}` : '');
-      if (!s.refused) {
+      if (!s.refused && !(s as any).noDown) {
         const rv = await reserve(s.del, A, s.v, s.sess); const cc = rv.statusCode === 200 ? await commit(s.del, String(rv.json().reservationId)) : rv; const vr = await verify(s.v, `p2112s-case-${vn}`); const h = await handoff(s.d!, s.v, { verificationId: vid(vr) });
         down = ` | lower-case downstream reserve ${cm(rv)} commit ${cm(cc)} handoff ${cm(h)}`;
-      } else {
+      } else if (s.refused) {
         const rv = await reserve(s.del, s.student, vv, s.sess); const rl = await reserve(s.del, s.student, s.v, s.sess); const h = s.d ? await handoff(s.d, vv) : null;
         down = ` | downstream reserve(${vn}) ${cm(rv)} reserve(lower) ${cm(rl)}${h ? ` handoff(${vn}) ${cm(h)}` : ''}`;
         for (const x of [rv, rl, h].filter(Boolean)) assert.ok(x.statusCode >= 400 && x.statusCode < 500, `${c} x ${vn}: downstream not refused: ${down}`);
       }
+      (OUTCOME[c] ??= {})[vn] = { status: r.statusCode, code: String(j.code ?? j.reasonCode ?? (j.valid ? 'valid' : '?')), valid: j.valid === true, domainWrites: ch.filter((t) => t !== 'idempotency_record') };
       note(mask(line + down)); SUMMARY.push(`${c}/${vn}=${r.statusCode}/${j.code ?? j.reasonCode ?? (j.valid ? 'valid' : '?')}${pr.length ? `/party:${stored}` : ''}`);
       assert.ok(r.statusCode < 500, '5xx');
       if (vn === 'lower') {
         if (s.refused) { assert.equal(r.body, NEUTRAL_S, `${c} lower: not neutral`); assert.deepEqual(ch, ['idempotency_record'], `${c} lower: writes`); }
-        else { assert.equal(j.valid, true); assert.equal(pr.length, 1); assert.ok(down.includes('handoff 200'), `P0 lower downstream: ${down}`); }
+        else { assert.equal(j.valid, true); assert.equal(pr.length - prBefore, 1, 'exactly one new party row'); if (!(s as any).noDown) assert.ok(down.includes('handoff 200'), `P0 lower downstream: ${down}`); }
       } else if (EXPECT === 'reject422') {
         assert.equal(r.statusCode, 422, `${c} x ${vn}: expected 422`); assert.equal(j.code, 'VALIDATION');
         assert.equal(domainSql, 0, `${c} x ${vn}: domain SQL before 422`); assert.deepEqual(ch, [], `${c} x ${vn}: writes`); assert.equal(idem.length, 0, 'idempotency record for 422');
@@ -182,6 +188,18 @@ describe(`P2-112s case-variant matrix (${DRIVER}, expect=${EXPECT})`, { concurre
       }
     });
   }
+
+  it('twin compare: each UPPER/mixed outcome vs its lower-case twin (binding bypass = lower refuses/no-write but variant valid or writes)', () => {
+    const rows: string[] = []; const bypass: string[] = [];
+    for (const [c, o] of Object.entries(OUTCOME)) for (const vn of ['upper', 'mixed']) {
+      const lo = o.lower, x = o[vn]; if (!lo || !x) continue;
+      const same = lo.status === x.status && lo.code === x.code && lo.valid === x.valid && lo.domainWrites.join() === x.domainWrites.join();
+      rows.push(`${c}/${vn}: lower=${lo.status}/${lo.code}/w[${lo.domainWrites}] ${vn}=${x.status}/${x.code}/w[${x.domainWrites}] ${same ? 'SAME' : 'DIFF'}`);
+      if ((x.valid && !lo.valid) || (x.domainWrites.length > lo.domainWrites.length)) bypass.push(`${c}/${vn}`);
+    }
+    note(`TWINS ${rows.join(' | ')}`); note(`TWINS bypass=[${bypass}]`);
+    assert.deepEqual(bypass, [], 'BINDING BYPASS: a case variant validated or wrote where its lower-case twin did not');
+  });
 
   it('other ids in case variants on reserve/commit/handoff (delegation path, studentId, sessionId, reservationId path/body, dismissal path, visitId): never 5xx, never a release on a refused case, P0 recorded', async () => {
     const out: string[] = [];
@@ -198,17 +216,19 @@ describe(`P2-112s case-variant matrix (${DRIVER}, expect=${EXPECT})`, { concurre
     const cDel = await commit(U(del), rid); out.push(`commit path delegationId UPPER ${cm(cDel)}`);
     const cRid = cDel.statusCode === 200 ? cDel : await commit(del, U(rid)); if (cRid !== cDel) out.push(`commit reservationId UPPER ${cm(cRid)}`);
     const cFin = [cDel, cRid].find((x) => x.statusCode === 200) ?? (await commit(del, rid)); out.push(`commit final ${cm(cFin)}`);
+    const vU = await verify(U(v), 'p2112s-case-other-U'); out.push(`driver-verifications path visitId UPPER ${cm(vU)}`);
     const vr = await verify(v, 'p2112s-case-other');
-    const hP = await handoffAs(U(d), d, v, { verificationId: vid(vr) }); out.push(`handoff path dismissalId UPPER ${cm(hP)}`);
+    const hVid = await handoffAs(d, d, v, { verificationId: U(vid(vr)) }); out.push(`handoff verificationId UPPER ${cm(hVid)}`);
+    const hP = hVid.statusCode === 200 ? hVid : await handoffAs(U(d), d, v, { verificationId: vid(vr) }); out.push(hP === hVid ? 'handoff path dismissalId UPPER skipped (released via UPPER verificationId)' : `handoff path dismissalId UPPER ${cm(hP)}`);
     const hV = hP.statusCode === 200 ? hP : await handoff(d, U(v), { verificationId: vid(vr) }); if (hV !== hP) out.push(`handoff body visitId UPPER ${cm(hV)}`);
     const hF = [hP, hV].find((x) => x.statusCode === 200) ?? (await handoff(d, v, { verificationId: vid(vr) })); out.push(`handoff final ${cm(hF)}`);
     const rr = await db.all(`SELECT * FROM release_reservation`); const mine = rr.filter((x: any) => String(x.id).toLowerCase() === rid.toLowerCase());
     out.push(`release_reservation stored student_id=${mine.map((x: any) => (String(x.student_id) === A ? 'lower' : String(x.student_id) === A.toUpperCase() ? 'UPPER' : 'other')).join(',')} visit_id=${mine.map((x: any) => (String(x.visit_id) === v ? 'lower' : 'other')).join(',')}`);
     const dd = await dRow(d); out.push(`dismissal final state=${dd.state} release_commit_id=${dd.release_commit_id ? 'set' : 'null'}`);
     const pr = await partyRowsCI(v); out.push(`visit_party rows for P0 visit=${pr.length} stored=${pr.map((x: any) => (String(x.visit_id) === v ? 'lower' : 'NONLOWER')).join(',')}`);
-    for (const x of [rDel, rStu, rSes, rVis, cDel, cRid, hP, hV].filter(Boolean) as any[]) assert.ok(x.statusCode < 500, `5xx in other-id variants: ${out.join(' | ')}`);
+    for (const x of [rDel, rStu, rSes, rVis, cDel, cRid, vU, hVid, hP, hV].filter(Boolean) as any[]) assert.ok(x.statusCode < 500, `5xx in other-id variants: ${out.join(' | ')}`);
     // refused case ii-a: every downstream id-case combo must refuse
-    const s = await SETUPS['ii-a'](); const refusals = [await reserve(U(s.del), A, s.v), await reserve(s.del, A, U(s.v)), await reserve(s.del, A, s.v, U(ENH())), await handoff(s.d!, U(s.v)), await handoffAs(U(s.d!), s.d!, s.v)];
+    const s = await SETUPS['ii-a'](); const refusals = [await gReserve(U(s.v), A), await gReserve(s.v, A), await reserve(U(s.del), A, s.v), await reserve(s.del, A, U(s.v)), await reserve(s.del, A, s.v, U(ENH())), await handoff(s.d!, U(s.v)), await handoffAs(U(s.d!), s.d!, s.v)];
     out.push(`ii-a downstream case combos: ${refusals.map(cm).join(', ')}`);
     note(mask(`OTHER-IDS ${out.join(' | ')}`));
     for (const x of refusals) assert.ok(x.statusCode >= 400 && x.statusCode < 500, 'ii-a downstream not refused');
