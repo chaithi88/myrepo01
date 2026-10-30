@@ -1,0 +1,382 @@
+P2-115b POST-FIX (working tree on 62a14fdf + fix) sqljs+PGlite+TCP pg 127.0.0.1:55316 | start 2026-10-30 16:15:22 CDT
+TAP version 13
+# Subtest: P2-115b student once per school date (sqljs)
+    # Subtest: scenario D sequential: guardian at VR (S1) and VS (S2, same date): second commit refused 409 ALREADY_CONSUMED, nothing written; handed_over once
+    ok 1 - scenario D sequential: guardian at VR (S1) and VS (S2, same date): second commit refused 409 ALREADY_CONSUMED, nothing written; handed_over once
+      ---
+      duration_ms: 60.053041
+      ...
+    # Subtest: commit guard order: VS committed first, then VR commit refused (either order)
+    ok 2 - commit guard order: VS committed first, then VR commit refused (either order)
+      ---
+      duration_ms: 22.145516
+      ...
+    # Subtest: delegate cross-session: guardian committed at VR (S1); delegate at VS (S2) validate+reserve ok, commit refused 409 ALREADY_CONSUMED; grant stays active
+    ok 3 - delegate cross-session: guardian committed at VR (S1); delegate at VS (S2) validate+reserve ok, commit refused 409 ALREADY_CONSUMED; grant stays active
+      ---
+      duration_ms: 26.313483
+      ...
+    # Subtest: delegate same delegation at VR and VS (one session): unchanged, second commit 409 ALREADY_CONSUMED "Grant already consumed"
+    ok 4 - delegate same delegation at VR and VS (one session): unchanged, second commit 409 ALREADY_CONSUMED "Grant already consumed"
+      ---
+      duration_ms: 11.781006
+      ...
+    # Subtest: handoff guard: Enhanced release in S1 (handed_over), STANDARD session S2 same date: handoff refused 409 ALREADY_CONSUMED, nothing written
+    ok 5 - handoff guard: Enhanced release in S1 (handed_over), STANDARD session S2 same date: handoff refused 409 ALREADY_CONSUMED, nothing written
+      ---
+      duration_ms: 14.932536
+      ...
+    # Subtest: handoff guard: committed (not yet handed over) in S1, STANDARD S2 handoff refused
+    ok 6 - handoff guard: committed (not yet handed over) in S1, STANDARD S2 handoff refused
+      ---
+      duration_ms: 15.799459
+      ...
+    # Subtest: two STANDARD sessions same date: second handoff refused; confirm guard refuses a legacy second release_authorized
+    ok 7 - two STANDARD sessions same date: second handoff refused; confirm guard refuses a legacy second release_authorized
+      ---
+      duration_ms: 10.660355
+      ...
+    # Subtest: handoff guard (independent of the commit guard): legacy committed reservation in S1 blocks an Enhanced handoff in S2 that has its own commit
+    ok 8 - handoff guard (independent of the commit guard): legacy committed reservation in S1 blocks an Enhanced handoff in S2 that has its own commit
+      ---
+      duration_ms: 15.02649
+      ...
+    # Subtest: legit: an uncommitted (live or expired) reservation in S1 does not block S2; re-reserve the same day commits once
+    ok 9 - legit: an uncommitted (live or expired) reservation in S1 does not block S2; re-reserve the same day commits once
+      ---
+      duration_ms: 23.975855
+      ...
+    # Subtest: legit single session: guardian commit + same-key replay + handoff unaffected; hold after authorize still 200
+    ok 10 - legit single session: guardian commit + same-key replay + handoff unaffected; hold after authorize still 200
+      ---
+      duration_ms: 13.876732
+      ...
+    # Subtest: G2 different guardians: guardian \#1 full release at VR (S1); guardian \#2 at VS (S2) commit refused 409 ALREADY_CONSUMED, nothing written
+    ok 11 - G2 different guardians: guardian \#1 full release at VR (S1); guardian \#2 at VS (S2) commit refused 409 ALREADY_CONSUMED, nothing written
+      ---
+      duration_ms: 18.88093
+      ...
+    # Subtest: G3 delegate then guardian: delegate full release at VR (S1); guardian at VS (S2) commit refused 409 ALREADY_CONSUMED
+    ok 12 - G3 delegate then guardian: delegate full release at VR (S1); guardian at VS (S2) commit refused 409 ALREADY_CONSUMED
+      ---
+      duration_ms: 21.101908
+      ...
+    # Subtest: OBS-13: malformed / non-canonical reservationId on delegation commit-consumption -> 422 VALIDATION before any DB read, no writes, no idempotency record
+    ok 13 - OBS-13: malformed / non-canonical reservationId on delegation commit-consumption -> 422 VALIDATION before any DB read, no writes, no idempotency record
+      ---
+      duration_ms: 20.793975
+      ...
+    # Subtest: OBS-12 race: 24 x 2-way one delegation reserved in 2 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+    ok 14 - OBS-12 race: 24 x 2-way one delegation reserved in 2 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+      ---
+      duration_ms: 279.982635
+      ...
+    # Subtest: race G2-different-guardians: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    ok 15 - race G2-different-guardians: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 365.093188
+      ...
+    # Subtest: race G3-delegate+guardian: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    ok 16 - race G3-delegate+guardian: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 363.70838
+      ...
+    # Subtest: OBS-12 race: 12 x 3-way one delegation reserved in 3 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+    ok 17 - OBS-12 race: 12 x 3-way one delegation reserved in 3 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+      ---
+      duration_ms: 182.404407
+      ...
+    # Subtest: race G2-different-guardians: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    ok 18 - race G2-different-guardians: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 223.68663
+      ...
+    # Subtest: race G3-delegate+guardian: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    ok 19 - race G3-delegate+guardian: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 215.883938
+      ...
+    # Subtest: race: 24 x 2-way concurrent guardian commits for Jordan in 2 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+    ok 20 - race: 24 x 2-way concurrent guardian commits for Jordan in 2 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+      ---
+      duration_ms: 311.240478
+      ...
+    # Subtest: race: 24 x 2-way concurrent STANDARD handoffs for Jordan in 2 same-date sessions -> exactly one 200; confirm -> handed_over once
+    ok 21 - race: 24 x 2-way concurrent STANDARD handoffs for Jordan in 2 same-date sessions -> exactly one 200; confirm -> handed_over once
+      ---
+      duration_ms: 118.559943
+      ...
+    # Subtest: race: 12 x 3-way concurrent guardian commits for Jordan in 3 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+    ok 22 - race: 12 x 3-way concurrent guardian commits for Jordan in 3 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+      ---
+      duration_ms: 197.983574
+      ...
+# P2-115b[sqljs] STATS {"sequentialGuardian":{"steps":["arrival bbbb -> 200","arrival a292 -> 200","reserve VR -> 200","reserve VS -> 200","commit VR -> 200","commit VS -> 409 ALREADY_CONSUMED","handoff VR -> 200","confirm VR -> 200"],"committedToday":1,"handedOverToday":1},"reverseOrder":"commit VS 200, commit VR 409 ALREADY_CONSUMED","delegateCrossSession":{"delegationRouteCommit":"409 ALREADY_CONSUMED","partyNeutralReserve":200,"partyNeutralCommit":"409 ALREADY_CONSUMED"},"delegateSameDelegation":"409 ALREADY_CONSUMED Grant already consumed","standardAfterEnhanced":{"handoff":"409 ALREADY_CONSUMED","confirm":null,"handedOverToday":1},"standardAfterCommitOnly":"409 ALREADY_CONSUMED","twoStandard":"handoff A 200, handoff B 409 ALREADY_CONSUMED","confirmLegacy":"409 ALREADY_CONSUMED","handoffLegacyCommit":"409 ALREADY_CONSUMED","legitReReserve":{"expiredCommit":"RESERVATION_EXPIRED","handedOverToday":1},"holdAfterAuthorize":200,"g2DifferentGuardians":"409 ALREADY_CONSUMED","g3DelegateThenGuardian":"409 ALREADY_CONSUMED","obs13":["\\"not-a-uuid\\" -> 422 VALIDATION","\\"\\" -> 422 VALIDATION","\\"ABCDEF01-2345-4678-89AB-CDEF01234567\\" -> 422 VALIDATION","\\"134F4261-740F-43AC-ADC4-0A1608A2F3F3\\" -> 422 VALIDATION","\\"903315d5-10b7-4281-ba00-d2edb94239d7 \\" -> 422 VALIDATION","42 -> 422 VALIDATION","null -> 422 VALIDATION","\\"x' OR '1'='1\\" -> 422 VALIDATION","unknown canonical -> 404 RESERVATION_UNKNOWN"],"obs12Delegate2way":{"iters":24,"badRounds":0,"hist":{"200,409 ALREADY_CONSUMED":24}},"race_G2-different-guardians_2way":{"iters":24,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":24,"409 ALREADY_CONSUMED":24}},"race_G3-delegate+guardian_2way":{"iters":24,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":24,"409 ALREADY_CONSUMED":24}},"obs12Delegate3way":{"iters":12,"badRounds":0,"hist":{"200,409 ALREADY_CONSUMED,409 ALREADY_CONSUMED":12}},"race_G2-different-guardians_3way":{"iters":12,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":12,"409 ALREADY_CONSUMED":24}},"race_G3-delegate+guardian_3way":{"iters":12,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":12,"409 ALREADY_CONSUMED":24}},"race2way":{"iters":24,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":24,"409 ALREADY_CONSUMED":24},"no5xx":true},"raceStandard2way":{"iters":24,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":24,"409 ALREADY_CONSUMED":24}},"race3way":{"iters":12,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":12,"409 ALREADY_CONSUMED":24},"no5xx":true},"raceStandard3way":{"iters":12,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":12,"409 ALREADY_CONSUMED":24}}}
+    # Subtest: race: 12 x 3-way concurrent STANDARD handoffs for Jordan in 3 same-date sessions -> exactly one 200; confirm -> handed_over once
+    ok 23 - race: 12 x 3-way concurrent STANDARD handoffs for Jordan in 3 same-date sessions -> exactly one 200; confirm -> handed_over once
+      ---
+      duration_ms: 72.522959
+      ...
+    1..23
+ok 1 - P2-115b student once per school date (sqljs)
+  ---
+  duration_ms: 2764.882176
+  type: 'suite'
+  ...
+# Subtest: P2-115b student once per school date (pglite)
+    # Subtest: scenario D sequential: guardian at VR (S1) and VS (S2, same date): second commit refused 409 ALREADY_CONSUMED, nothing written; handed_over once
+    ok 1 - scenario D sequential: guardian at VR (S1) and VS (S2, same date): second commit refused 409 ALREADY_CONSUMED, nothing written; handed_over once
+      ---
+      duration_ms: 202.220814
+      ...
+    # Subtest: commit guard order: VS committed first, then VR commit refused (either order)
+    ok 2 - commit guard order: VS committed first, then VR commit refused (either order)
+      ---
+      duration_ms: 95.680021
+      ...
+    # Subtest: delegate cross-session: guardian committed at VR (S1); delegate at VS (S2) validate+reserve ok, commit refused 409 ALREADY_CONSUMED; grant stays active
+    ok 3 - delegate cross-session: guardian committed at VR (S1); delegate at VS (S2) validate+reserve ok, commit refused 409 ALREADY_CONSUMED; grant stays active
+      ---
+      duration_ms: 123.534376
+      ...
+    # Subtest: delegate same delegation at VR and VS (one session): unchanged, second commit 409 ALREADY_CONSUMED "Grant already consumed"
+    ok 4 - delegate same delegation at VR and VS (one session): unchanged, second commit 409 ALREADY_CONSUMED "Grant already consumed"
+      ---
+      duration_ms: 73.062906
+      ...
+    # Subtest: handoff guard: Enhanced release in S1 (handed_over), STANDARD session S2 same date: handoff refused 409 ALREADY_CONSUMED, nothing written
+    ok 5 - handoff guard: Enhanced release in S1 (handed_over), STANDARD session S2 same date: handoff refused 409 ALREADY_CONSUMED, nothing written
+      ---
+      duration_ms: 89.842381
+      ...
+    # Subtest: handoff guard: committed (not yet handed over) in S1, STANDARD S2 handoff refused
+    ok 6 - handoff guard: committed (not yet handed over) in S1, STANDARD S2 handoff refused
+      ---
+      duration_ms: 57.789529
+      ...
+    # Subtest: two STANDARD sessions same date: second handoff refused; confirm guard refuses a legacy second release_authorized
+    ok 7 - two STANDARD sessions same date: second handoff refused; confirm guard refuses a legacy second release_authorized
+      ---
+      duration_ms: 64.293253
+      ...
+    # Subtest: handoff guard (independent of the commit guard): legacy committed reservation in S1 blocks an Enhanced handoff in S2 that has its own commit
+    ok 8 - handoff guard (independent of the commit guard): legacy committed reservation in S1 blocks an Enhanced handoff in S2 that has its own commit
+      ---
+      duration_ms: 82.914913
+      ...
+    # Subtest: legit: an uncommitted (live or expired) reservation in S1 does not block S2; re-reserve the same day commits once
+    ok 9 - legit: an uncommitted (live or expired) reservation in S1 does not block S2; re-reserve the same day commits once
+      ---
+      duration_ms: 120.4687
+      ...
+    # Subtest: legit single session: guardian commit + same-key replay + handoff unaffected; hold after authorize still 200
+    ok 10 - legit single session: guardian commit + same-key replay + handoff unaffected; hold after authorize still 200
+      ---
+      duration_ms: 61.334553
+      ...
+    # Subtest: G2 different guardians: guardian \#1 full release at VR (S1); guardian \#2 at VS (S2) commit refused 409 ALREADY_CONSUMED, nothing written
+    ok 11 - G2 different guardians: guardian \#1 full release at VR (S1); guardian \#2 at VS (S2) commit refused 409 ALREADY_CONSUMED, nothing written
+      ---
+      duration_ms: 107.082304
+      ...
+    # Subtest: G3 delegate then guardian: delegate full release at VR (S1); guardian at VS (S2) commit refused 409 ALREADY_CONSUMED
+    ok 12 - G3 delegate then guardian: delegate full release at VR (S1); guardian at VS (S2) commit refused 409 ALREADY_CONSUMED
+      ---
+      duration_ms: 102.048772
+      ...
+    # Subtest: OBS-13: malformed / non-canonical reservationId on delegation commit-consumption -> 422 VALIDATION before any DB read, no writes, no idempotency record
+    ok 13 - OBS-13: malformed / non-canonical reservationId on delegation commit-consumption -> 422 VALIDATION before any DB read, no writes, no idempotency record
+      ---
+      duration_ms: 69.902347
+      ...
+    # Subtest: OBS-12 race: 24 x 2-way one delegation reserved in 2 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+    ok 14 - OBS-12 race: 24 x 2-way one delegation reserved in 2 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+      ---
+      duration_ms: 1743.856882
+      ...
+    # Subtest: race G2-different-guardians: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    ok 15 - race G2-different-guardians: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 2238.152115
+      ...
+    # Subtest: race G3-delegate+guardian: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    ok 16 - race G3-delegate+guardian: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 2189.223928
+      ...
+    # Subtest: OBS-12 race: 12 x 3-way one delegation reserved in 3 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+    ok 17 - OBS-12 race: 12 x 3-way one delegation reserved in 3 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+      ---
+      duration_ms: 1153.078373
+      ...
+    # Subtest: race G2-different-guardians: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    ok 18 - race G2-different-guardians: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 1491.576628
+      ...
+    # Subtest: race G3-delegate+guardian: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    ok 19 - race G3-delegate+guardian: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 1510.655085
+      ...
+    # Subtest: race: 24 x 2-way concurrent guardian commits for Jordan in 2 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+    ok 20 - race: 24 x 2-way concurrent guardian commits for Jordan in 2 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+      ---
+      duration_ms: 2263.949882
+      ...
+    # Subtest: race: 24 x 2-way concurrent STANDARD handoffs for Jordan in 2 same-date sessions -> exactly one 200; confirm -> handed_over once
+    ok 21 - race: 24 x 2-way concurrent STANDARD handoffs for Jordan in 2 same-date sessions -> exactly one 200; confirm -> handed_over once
+      ---
+      duration_ms: 957.092753
+      ...
+    # Subtest: race: 12 x 3-way concurrent guardian commits for Jordan in 3 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+    ok 22 - race: 12 x 3-way concurrent guardian commits for Jordan in 3 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+      ---
+      duration_ms: 1580.950091
+      ...
+# P2-115b[pglite] STATS {"sequentialGuardian":{"steps":["arrival bbbb -> 200","arrival d5da -> 200","reserve VR -> 200","reserve VS -> 200","commit VR -> 200","commit VS -> 409 ALREADY_CONSUMED","handoff VR -> 200","confirm VR -> 200"],"committedToday":1,"handedOverToday":1},"reverseOrder":"commit VS 200, commit VR 409 ALREADY_CONSUMED","delegateCrossSession":{"delegationRouteCommit":"409 ALREADY_CONSUMED","partyNeutralReserve":200,"partyNeutralCommit":"409 ALREADY_CONSUMED"},"delegateSameDelegation":"409 ALREADY_CONSUMED Grant already consumed","standardAfterEnhanced":{"handoff":"409 ALREADY_CONSUMED","confirm":null,"handedOverToday":1},"standardAfterCommitOnly":"409 ALREADY_CONSUMED","twoStandard":"handoff A 200, handoff B 409 ALREADY_CONSUMED","confirmLegacy":"409 ALREADY_CONSUMED","handoffLegacyCommit":"409 ALREADY_CONSUMED","legitReReserve":{"expiredCommit":"RESERVATION_EXPIRED","handedOverToday":1},"holdAfterAuthorize":200,"g2DifferentGuardians":"409 ALREADY_CONSUMED","g3DelegateThenGuardian":"409 ALREADY_CONSUMED","obs13":["\\"not-a-uuid\\" -> 422 VALIDATION","\\"\\" -> 422 VALIDATION","\\"ABCDEF01-2345-4678-89AB-CDEF01234567\\" -> 422 VALIDATION","\\"118D1BB0-4DE6-4ED9-BC2C-492D35E57D65\\" -> 422 VALIDATION","\\"517e0c1e-a3fa-4103-a6c1-af8dbe7f717c \\" -> 422 VALIDATION","42 -> 422 VALIDATION","null -> 422 VALIDATION","\\"x' OR '1'='1\\" -> 422 VALIDATION","unknown canonical -> 404 RESERVATION_UNKNOWN"],"obs12Delegate2way":{"iters":24,"badRounds":0,"hist":{"200,409 ALREADY_CONSUMED":24}},"race_G2-different-guardians_2way":{"iters":24,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":24,"409 ALREADY_CONSUMED":24}},"race_G3-delegate+guardian_2way":{"iters":24,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":24,"409 ALREADY_CONSUMED":24}},"obs12Delegate3way":{"iters":12,"badRounds":0,"hist":{"200,409 ALREADY_CONSUMED,409 ALREADY_CONSUMED":12}},"race_G2-different-guardians_3way":{"iters":12,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":12,"409 ALREADY_CONSUMED":24}},"race_G3-delegate+guardian_3way":{"iters":12,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":12,"409 ALREADY_CONSUMED":24}},"race2way":{"iters":24,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":24,"409 ALREADY_CONSUMED":24},"no5xx":true},"raceStandard2way":{"iters":24,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":24,"409 ALREADY_CONSUMED":24}},"race3way":{"iters":12,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":12,"409 ALREADY_CONSUMED":24},"no5xx":true},"raceStandard3way":{"iters":12,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":12,"409 ALREADY_CONSUMED":24}}}
+    # Subtest: race: 12 x 3-way concurrent STANDARD handoffs for Jordan in 3 same-date sessions -> exactly one 200; confirm -> handed_over once
+    ok 23 - race: 12 x 3-way concurrent STANDARD handoffs for Jordan in 3 same-date sessions -> exactly one 200; confirm -> handed_over once
+      ---
+      duration_ms: 635.862648
+      ...
+    1..23
+ok 2 - P2-115b student once per school date (pglite)
+  ---
+  duration_ms: 19008.996948
+  type: 'suite'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-049","file":"/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55316,"urlHost":"127.0.0.1","urlPort":55316,"url":"postgresql://rg_p2115b:***@127.0.0.1:55316/rg_qa_p2049_291d17f55e76460a","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55316,"current_database":"rg_qa_p2049_291d17f55e76460a","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-30T21:15:45.109Z"}
+# Subtest: P2-115b student once per school date (pg)
+    # Subtest: scenario D sequential: guardian at VR (S1) and VS (S2, same date): second commit refused 409 ALREADY_CONSUMED, nothing written; handed_over once
+    ok 1 - scenario D sequential: guardian at VR (S1) and VS (S2, same date): second commit refused 409 ALREADY_CONSUMED, nothing written; handed_over once
+      ---
+      duration_ms: 69.577469
+      ...
+    # Subtest: commit guard order: VS committed first, then VR commit refused (either order)
+    ok 2 - commit guard order: VS committed first, then VR commit refused (either order)
+      ---
+      duration_ms: 58.620004
+      ...
+    # Subtest: delegate cross-session: guardian committed at VR (S1); delegate at VS (S2) validate+reserve ok, commit refused 409 ALREADY_CONSUMED; grant stays active
+    ok 3 - delegate cross-session: guardian committed at VR (S1); delegate at VS (S2) validate+reserve ok, commit refused 409 ALREADY_CONSUMED; grant stays active
+      ---
+      duration_ms: 43.082067
+      ...
+    # Subtest: delegate same delegation at VR and VS (one session): unchanged, second commit 409 ALREADY_CONSUMED "Grant already consumed"
+    ok 4 - delegate same delegation at VR and VS (one session): unchanged, second commit 409 ALREADY_CONSUMED "Grant already consumed"
+      ---
+      duration_ms: 26.571692
+      ...
+    # Subtest: handoff guard: Enhanced release in S1 (handed_over), STANDARD session S2 same date: handoff refused 409 ALREADY_CONSUMED, nothing written
+    ok 5 - handoff guard: Enhanced release in S1 (handed_over), STANDARD session S2 same date: handoff refused 409 ALREADY_CONSUMED, nothing written
+      ---
+      duration_ms: 35.212306
+      ...
+    # Subtest: handoff guard: committed (not yet handed over) in S1, STANDARD S2 handoff refused
+    ok 6 - handoff guard: committed (not yet handed over) in S1, STANDARD S2 handoff refused
+      ---
+      duration_ms: 21.979642
+      ...
+    # Subtest: two STANDARD sessions same date: second handoff refused; confirm guard refuses a legacy second release_authorized
+    ok 7 - two STANDARD sessions same date: second handoff refused; confirm guard refuses a legacy second release_authorized
+      ---
+      duration_ms: 20.811082
+      ...
+    # Subtest: handoff guard (independent of the commit guard): legacy committed reservation in S1 blocks an Enhanced handoff in S2 that has its own commit
+    ok 8 - handoff guard (independent of the commit guard): legacy committed reservation in S1 blocks an Enhanced handoff in S2 that has its own commit
+      ---
+      duration_ms: 37.797387
+      ...
+    # Subtest: legit: an uncommitted (live or expired) reservation in S1 does not block S2; re-reserve the same day commits once
+    ok 9 - legit: an uncommitted (live or expired) reservation in S1 does not block S2; re-reserve the same day commits once
+      ---
+      duration_ms: 44.416717
+      ...
+    # Subtest: legit single session: guardian commit + same-key replay + handoff unaffected; hold after authorize still 200
+    ok 10 - legit single session: guardian commit + same-key replay + handoff unaffected; hold after authorize still 200
+      ---
+      duration_ms: 30.552448
+      ...
+    # Subtest: G2 different guardians: guardian \#1 full release at VR (S1); guardian \#2 at VS (S2) commit refused 409 ALREADY_CONSUMED, nothing written
+    ok 11 - G2 different guardians: guardian \#1 full release at VR (S1); guardian \#2 at VS (S2) commit refused 409 ALREADY_CONSUMED, nothing written
+      ---
+      duration_ms: 37.623487
+      ...
+    # Subtest: G3 delegate then guardian: delegate full release at VR (S1); guardian at VS (S2) commit refused 409 ALREADY_CONSUMED
+    ok 12 - G3 delegate then guardian: delegate full release at VR (S1); guardian at VS (S2) commit refused 409 ALREADY_CONSUMED
+      ---
+      duration_ms: 40.733016
+      ...
+    # Subtest: OBS-13: malformed / non-canonical reservationId on delegation commit-consumption -> 422 VALIDATION before any DB read, no writes, no idempotency record
+    ok 13 - OBS-13: malformed / non-canonical reservationId on delegation commit-consumption -> 422 VALIDATION before any DB read, no writes, no idempotency record
+      ---
+      duration_ms: 24.864637
+      ...
+    # Subtest: OBS-12 race: 24 x 2-way one delegation reserved in 2 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+    ok 14 - OBS-12 race: 24 x 2-way one delegation reserved in 2 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+      ---
+      duration_ms: 778.790671
+      ...
+    # Subtest: race G2-different-guardians: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    ok 15 - race G2-different-guardians: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 885.973652
+      ...
+    # Subtest: race G3-delegate+guardian: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    ok 16 - race G3-delegate+guardian: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 1030.129998
+      ...
+    # Subtest: OBS-12 race: 12 x 3-way one delegation reserved in 3 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+    ok 17 - OBS-12 race: 12 x 3-way one delegation reserved in 3 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+      ---
+      duration_ms: 410.725688
+      ...
+    # Subtest: race G2-different-guardians: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    ok 18 - race G2-different-guardians: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 600.042786
+      ...
+    # Subtest: race G3-delegate+guardian: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    ok 19 - race G3-delegate+guardian: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 606.937716
+      ...
+    # Subtest: race: 24 x 2-way concurrent guardian commits for Jordan in 2 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+    ok 20 - race: 24 x 2-way concurrent guardian commits for Jordan in 2 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+      ---
+      duration_ms: 873.218662
+      ...
+    # Subtest: race: 24 x 2-way concurrent STANDARD handoffs for Jordan in 2 same-date sessions -> exactly one 200; confirm -> handed_over once
+    ok 21 - race: 24 x 2-way concurrent STANDARD handoffs for Jordan in 2 same-date sessions -> exactly one 200; confirm -> handed_over once
+      ---
+      duration_ms: 330.668875
+      ...
+    # Subtest: race: 12 x 3-way concurrent guardian commits for Jordan in 3 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+    ok 22 - race: 12 x 3-way concurrent guardian commits for Jordan in 3 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+      ---
+      duration_ms: 570.791993
+      ...
+# P2-115b[pg] STATS {"sequentialGuardian":{"steps":["arrival bbbb -> 200","arrival e70e -> 200","reserve VR -> 200","reserve VS -> 200","commit VR -> 200","commit VS -> 409 ALREADY_CONSUMED","handoff VR -> 200","confirm VR -> 200"],"committedToday":1,"handedOverToday":1},"reverseOrder":"commit VS 200, commit VR 409 ALREADY_CONSUMED","delegateCrossSession":{"delegationRouteCommit":"409 ALREADY_CONSUMED","partyNeutralReserve":200,"partyNeutralCommit":"409 ALREADY_CONSUMED"},"delegateSameDelegation":"409 ALREADY_CONSUMED Grant already consumed","standardAfterEnhanced":{"handoff":"409 ALREADY_CONSUMED","confirm":null,"handedOverToday":1},"standardAfterCommitOnly":"409 ALREADY_CONSUMED","twoStandard":"handoff A 200, handoff B 409 ALREADY_CONSUMED","confirmLegacy":"409 ALREADY_CONSUMED","handoffLegacyCommit":"409 ALREADY_CONSUMED","legitReReserve":{"expiredCommit":"RESERVATION_EXPIRED","handedOverToday":1},"holdAfterAuthorize":200,"g2DifferentGuardians":"409 ALREADY_CONSUMED","g3DelegateThenGuardian":"409 ALREADY_CONSUMED","obs13":["\\"not-a-uuid\\" -> 422 VALIDATION","\\"\\" -> 422 VALIDATION","\\"ABCDEF01-2345-4678-89AB-CDEF01234567\\" -> 422 VALIDATION","\\"2A2F752F-DADC-4F21-89F7-02C6151DF390\\" -> 422 VALIDATION","\\"5b9ecc3c-f859-40ad-9512-9e24a433edd8 \\" -> 422 VALIDATION","42 -> 422 VALIDATION","null -> 422 VALIDATION","\\"x' OR '1'='1\\" -> 422 VALIDATION","unknown canonical -> 404 RESERVATION_UNKNOWN"],"obs12Delegate2way":{"iters":24,"badRounds":0,"hist":{"200,409 ALREADY_CONSUMED":24}},"race_G2-different-guardians_2way":{"iters":24,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":24,"409 ALREADY_CONSUMED":24}},"race_G3-delegate+guardian_2way":{"iters":24,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":24,"409 ALREADY_CONSUMED":24}},"obs12Delegate3way":{"iters":12,"badRounds":0,"hist":{"200,409 ALREADY_CONSUMED,409 ALREADY_CONSUMED":12}},"race_G2-different-guardians_3way":{"iters":12,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":12,"409 ALREADY_CONSUMED":24}},"race_G3-delegate+guardian_3way":{"iters":12,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":12,"409 ALREADY_CONSUMED":24}},"race2way":{"iters":24,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":24,"409 ALREADY_CONSUMED":24},"no5xx":true},"raceStandard2way":{"iters":24,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":24,"409 ALREADY_CONSUMED":24}},"race3way":{"iters":12,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":12,"409 ALREADY_CONSUMED":24},"no5xx":true},"raceStandard3way":{"iters":12,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":12,"409 ALREADY_CONSUMED":24}}}
+    # Subtest: race: 12 x 3-way concurrent STANDARD handoffs for Jordan in 3 same-date sessions -> exactly one 200; confirm -> handed_over once
+    ok 23 - race: 12 x 3-way concurrent STANDARD handoffs for Jordan in 3 same-date sessions -> exactly one 200; confirm -> handed_over once
+      ---
+      duration_ms: 286.362397
+      ...
+    1..23
+ok 3 - P2-115b student once per school date (pg)
+  ---
+  duration_ms: 7136.215341
+  type: 'suite'
+  ...
+1..3
+# tests 69
+# suites 3
+# pass 69
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 29353.664742
+exit=0 end 2026-10-30 16:15:52 CDT

@@ -14,6 +14,7 @@ import { LIVE_SESSION_READ_ROLES } from '../auth/roles.js';
 import { getSessionScoped, hasStaffRole } from './sessionService.js';
 import { assertVisitNotDisassociated, getVisitScoped } from './visitService.js';
 import { guardianEligibility } from './guardianService.js';
+import { lockStudentRelease, assertNoReleaseElsewhereToday } from './studentDateRelease.js';
 import {
   assertAssignedClassroomForStaging,
   resolveClassroomReadScope,
@@ -609,6 +610,8 @@ export async function authorizeRelease(
       );
     },
     async (inTx) => {
+      // P2-115b: serialize this student's release writes before any guard read.
+      await lockStudentRelease(db, actor.schoolId, String(inTx.student_id));
       if (!(await isAssociatedWithVisit(db, actor.schoolId, inTx, body.visitId))) notAssociated();
       await assertVisitNotDisassociated(db, actor.schoolId, body.visitId);
       if (mode === 'ENHANCED_SECURITY') {
@@ -619,6 +622,8 @@ export async function authorizeRelease(
         }
         if (c == null || c.commitId !== releaseCommitId) authorizationInvalid();
       }
+      // P2-115b: no second release for this student on this school date in another session (any mode).
+      await assertNoReleaseElsewhereToday(db, 'handoff', actor.schoolId, String(inTx.session_id), String(inTx.student_id));
     },
   );
 }
@@ -657,6 +662,9 @@ export async function confirmPhysicalHandoff(
     async (inTx) => {
       const vid = inTx.visit_id == null ? null : String(inTx.visit_id);
       if (vid) await assertVisitNotDisassociated(db, actor.schoolId, vid);
+      // P2-115b: confirm-physical writes handed_over; refuse a second handed_over for this student and date.
+      await lockStudentRelease(db, actor.schoolId, String(inTx.student_id));
+      await assertNoReleaseElsewhereToday(db, 'confirm', actor.schoolId, String(inTx.session_id), String(inTx.student_id));
     },
   );
 }

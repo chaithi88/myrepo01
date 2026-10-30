@@ -1,0 +1,17 @@
+contracts @ 2026-10-30 16:20:07 CDT
+PASS P2-097p ValidateQrResult negatives: echoed ids on WRONG_SCOPE, visitId on a refusal, reasonCode on valid:true: 4 rejected
+PASS P2-097p validate description: P2-111 WRONG_SCOPE decision (rationale kept; message superseded by P2-097q), not VISIT_MISMATCH, nothing written
+PASS P2-097p validate 422 VALIDATION declared with an ErrorBody example matching the fixture
+PASS P2-097p authorizeHandoff: authorized_driver write path seed-only (PF-2 decision 5, as reported by Coordinator); guardian gate stays OPEN
+PASS P2-097q every WRONG_SCOPE fixture (one per cause) is byte-identical: neutral message, no ids, consumed false, no visitId/sessionId: 7 fixtures
+PASS P2-097q schema rejects any WRONG_SCOPE that is not the neutral body (specific message, echoed ids, consumed true, valid true): 8 rejected
+PASS P2-097q non-WRONG_SCOPE refusals keep their as-built shape (QR_EXPIRED echoes delegationId only; ALREADY_CONSUMED consumed true)
+PASS P2-097q 422 visitId-not-uuid: ErrorBody fixture, example present, canonical lower-case rule documented (P2-097r)
+PASS P2-097q 200 examples validate; wrongScope example is the neutral body; no stale P2-111 message anywhere in the spec
+PASS P2-097q check order re-verified at e87e7be9: 422s, visit, QR_UNKNOWN, grant, binding, QR_EXPIRED, lazy expiry + grant states, eligibility, party: 15 steps in order
+PASS P2-097r ValidateQrRequest.visitId accepts lower-case and rejects upper/mixed case (request fixtures; pattern equals the server regex): 3 request fixtures
+PASS P2-097r upper- and mixed-case 422 fixtures exist, are ErrorBody VALIDATION "visitId must be a uuid", and match the 422 examples: 2 fixtures
+PASS P2-097r case rule documented on validate (canonical lower-case, before any DB read, no idempotency record) and scoped to validate only
+---
+passed=228 failed=0
+exit=0

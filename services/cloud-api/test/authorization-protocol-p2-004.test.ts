@@ -443,6 +443,10 @@ describe('P2-004 revoke vs commit races', () => {
        VALUES (?, ?, ?, ?, 'ENHANCED_SECURITY', 1, 'active', 1)`,
       [freshSession, IDS.tenant, IDS.schoolOak, relativeWindow().schoolDate],
     );
+    // P2-115b: a student is released at most once per school date across sessions; the earlier commit of Jordan
+    // in this file is on the same date, so clear that test-local release artefact first (product rule unchanged).
+    await db.run(`DELETE FROM release_reservation WHERE student_id = ? AND release_commit_id IS NOT NULL`, [IDS.studentJordan]);
+    await db.run(`UPDATE student_dismissal SET state = 'expected', release_commit_id = NULL WHERE student_id = ? AND state IN ('release_authorized', 'handed_over')`, [IDS.studentJordan]);
     const freshVisit = randomUUID();
     await db.run(
       `INSERT INTO vehicle_visit (id, tenant_id, school_id, session_id, lane_id, vehicle_id, family_id, state, version)

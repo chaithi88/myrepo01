@@ -12,6 +12,7 @@ import {
 } from '@rideguard/domain';
 import type { ActorContext } from '../auth/actor.js';
 import type { DbClient } from '../db/types.js';
+import { lockStudentRelease, assertNoReleaseElsewhereToday } from './studentDateRelease.js';
 import { ApiError } from '../util/errors.js';
 import { sha256 } from '../util/hash.js';
 import { guardianEligibility } from './guardianService.js';
@@ -834,6 +835,13 @@ export async function commitConsumption(
   body: { reservationId: string },
   idempotencyKey: string,
 ) {
+  // P2-115b OBS-13: CommitConsumptionRequest.reservationId is `format: uuid`. Refuse anything but the canonical
+  // lower-case form here, before any DB read (P2-112b/112c pattern): 422 VALIDATION, nothing written, no
+  // idempotency record (the route stores only 200s). On pg/PGlite a non-UUID literal against the uuid column was a
+  // SQL error (500); sql.js answered 404. Input not echoed.
+  if (!isCanonicalLowerUuid((body as { reservationId?: unknown } | null | undefined)?.reservationId)) {
+    throw new ApiError(422, 'VALIDATION', 'reservationId must be a uuid');
+  }
   return await db.transaction(async () => {
     // Protocol-level idempotency: prior commit for this key
     const priorRes = await db.get<ReservationRow>(
@@ -874,6 +882,10 @@ export async function commitConsumption(
       `SELECT * FROM release_reservation WHERE id = ? AND school_id = ?`,
       [body.reservationId, actor.schoolId],
     );
+    // P2-115b: serialize every release write for this student (advisory lock on pg; no-op on the single-connection
+    // stores) BEFORE the grant / visit / party reads. A concurrent loser (other reservation, other session) then
+    // reads the winner's committed state and gets 409 ALREADY_CONSUMED, not a later party-check code (OBS-12).
+    if (reservation) await lockStudentRelease(db, actor.schoolId, String(reservation.student_id));
 
     const grantRaw = reservation
       ? await db.get<DelegationRow>(`SELECT * FROM delegation WHERE id = ? AND school_id = ?`, [
@@ -943,6 +955,8 @@ export async function commitConsumption(
     });
     // P2-088: one committed consumption per (session, student, visit) — any party type.
     await assertNoCommitForVisitStudent(db, actor.schoolId, commitSessionId, commitStudentId, commitVisitId);
+    // P2-115b: at most one release per student per school date (any session); lock taken above.
+    await assertNoReleaseElsewhereToday(db, 'commit', actor.schoolId, commitSessionId, commitStudentId);
 
     const sm = transitionAuthorization(grant.state as 'active', 'consume', {
       tenantId: actor.tenantId,
@@ -1280,6 +1294,8 @@ export async function commitReservation(
         [reservationId, actor.schoolId],
       );
       if (!r) throwDecision('RESERVATION_UNKNOWN', 'Unknown reservation');
+      // P2-115b: per-student release lock before any further read (see commitConsumption).
+      await lockStudentRelease(db, actor.schoolId, String(r.student_id));
       const session = await loadSessionMode(db, actor, String(r.session_id));
       if (session.mode !== 'ENHANCED_SECURITY') {
         throwDecision('MODE_NOT_ENHANCED', 'Reservation/commit protocol is Enhanced-only');
@@ -1306,6 +1322,8 @@ export async function commitReservation(
           : r.guardian_user_id != null && String(r.guardian_user_id) === party.guardianUserId);
       if (!sameParty) visitMismatch('Recorded arriving party changed since the reservation');
       await assertNoCommitForVisitStudent(db, actor.schoolId, sessionId, studentId, visitId);
+      // P2-115b: at most one release per student per school date (any session); lock taken above.
+      await assertNoReleaseElsewhereToday(db, 'commit', actor.schoolId, sessionId, studentId);
 
       const releaseCommitId = randomUUID();
       let delegationState: 'consumed' | null = null;

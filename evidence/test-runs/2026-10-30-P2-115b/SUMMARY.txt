@@ -1,0 +1,105 @@
+P2-115b / NF-18 (High): a student is committed / handed over at most once per school date, across sessions
+Backend, local only, synthetic data. Branch task/P2-115b-student-once-per-date. Base re-branched from a062fb96 onto main
+62a14fdf (Security P2-114s merge; src identical to a062fb96, only evidence added). All times America/Chicago (CDT).
+
+Commits
+  cf5691ab  failing-first v1 (scenario D, delegate cross-session, Standard handoff, legacy rows, races)        ~16:09
+  57338175  failing-first v2 (NF-18 scope: G2, G3, OBS-12 delegate race, OBS-13, G2/G3 races) + oracle pre-fix  ~16:14
+  85689a33  fix + post-fix evidence                                                                          ~16:20
+  efd6e262  existing test fixtures (P2-004, P2-048b): test-local reset of earlier same-date releases          ~16:31
+  (evidence + handoff commit and TEARDOWN commit follow)
+
+Pg: throwaway embedded PostgreSQL 18.4 on 127.0.0.1:55316, root /tmp/pg-p2115b, user rg_p2115b; URLs masked; DBs
+dropped by the harness. Demo ports 4000/4100/3002/3003/5173/5432 and rideguard_cloud never touched.
+
+1) PRE-FIX repro (src = a062fb96 == 62a14fdf)            prefix-repro-3drivers.txt, prefix-repro-v2-NF18-3drivers.txt (+ tables)
+   New test file test/student-once-per-date-p2-115b.test.ts, 23 cases x 3 drivers = 69.  Pre-fix: 59/69 FAIL (v2).
+   Reproduced on ALL THREE drivers (sqljs, PGlite, TCP pg), identically:
+     G1 same guardian VR(S1)+VS(S2): commit 200/200, handoff 200/200, confirm 200/200 -> committedToday=2, handed_over=2
+     G2 different guardians: second commit 200;  G3 delegate@VR then guardian@VS: second commit 200
+     guardian@VR then delegate@VS: delegation-route commit 200 (grant consumed)
+     STANDARD after Enhanced release: handoff 200 + confirm 200 -> handed_over=2; two STANDARD sessions: 200/200
+     races (successes per iteration / handed_over per iteration):
+        guardian G1 24x2: 2 every iter / 2 every iter;  12x3: 3 / 3
+        G2 24x2: 2/2; 12x3: 3/3     G3 24x2: 2/2; 12x3: 3/3     STANDARD 24x2: 2/2; 12x3: 3/3
+     OBS-12 delegate race (one delegation, n sessions): pg 6/24 (2-way) + 3/12 (3-way) losers got 409 VISIT_MISMATCH;
+        sqljs/PGlite 0 (single connection serializes).
+     OBS-13 malformed reservationId on delegation commit: sqljs 409 RESERVATION_UNKNOWN; PGlite and pg 500 INTERNAL.
+   Security oracle probe (unedited, PROBE_EXPECT=fixed) pre-fix: oracle-prefix-{sqljs,pglite,pg}.log
+     each 9 pass / 1 fail (verdict). G1/G2/G3/STD released=2 handed_over=2; GR all rounds double; pg D loser
+     VISIT_MISMATCH 7/24 and 3/12.
+
+2) FIX (no migration, no startSession / role / auth-scope / contract change)
+   src/services/studentDateRelease.ts (new):
+     lockStudentRelease(): pg -> SELECT pg_advisory_xact_lock(hashtext('rg:p2-115b:student-release:<school>:<student>'))
+       inside the existing tx (released at COMMIT/ROLLBACK). sql.js / PGlite: no-op, because their transaction()
+       holds the single connection for the whole tx (client.ts:125, pglite-store.ts:155), so check-then-write is atomic.
+     assertNoReleaseElsewhereToday(stage): same school, same school_date (via dismissal_session), OTHER session:
+       commit/handoff: a committed release_reservation OR a dismissal in release_authorized/handed_over -> refuse
+       confirm: a dismissal handed_over -> refuse
+       -> 409 ALREADY_CONSUMED 'This student already has a release on this school date' (frozen ErrorBody
+          {code,message,requestId}); thrown inside the tx, so nothing is written (no rows, audit, outbox; routes
+          store only 200s as idempotency records).  Uncommitted (live/expired/abandoned) reservations never count.
+   Wiring:
+     delegation commit-consumption (aps commitConsumption): lock right after the reservation read (before the grant,
+       visit and party reads, which fixes OBS-12); guard after the existing visit/binding/per-visit checks, before the
+       grant CAS, so a same-session second commit of one delegation still answers 'Grant already consumed'.
+     party-neutral commit (aps commitReservation): same (lock after reservation read, guard before the delegate CAS).
+     handoff (ds authorizeRelease guardInTx): lock first, guard after the existing checks; ALL modes, so STANDARD
+       (authorizes on mode alone, ds:569) is guarded at the release write without changing its authorization.
+     confirm-physical (ds confirmPhysicalHandoff guardInTx): lock + 'confirm' guard. Justification: it is the actual
+       handed_over write; it stops a second handed_over from legacy / pre-fix release_authorized rows (tested); cost is
+       one indexed lookup.
+     OBS-13: commitConsumption rejects anything but a canonical lower-case uuid reservationId before any DB read:
+       422 VALIDATION 'reservationId must be a uuid' (P2-112b/112c pattern; no idempotency record, nothing written).
+   Scope choice: guard is CROSS-SESSION (other sessions on the same date). Within one session a second handover is
+     already impossible (one (session, student) dismissal row, handed_over terminal; per-(session,student,visit)
+     commit uniqueness). Existing P2-088 tests that commit the same student on several visits in ONE session stay green.
+   Lock order: commit = reservation row lock -> advisory lock; handoff/confirm = advisory lock -> dismissal CAS.
+     No path takes a reservation row lock after the advisory lock, so no cycle. No deadlocks seen in any race.
+
+3) POST-FIX                                              postfix-3drivers.txt, postfix-table.txt
+   student-once-per-date-p2-115b: 69/69 pass (sqljs, PGlite, TCP pg). Every refused case: exact 409 ALREADY_CONSUMED,
+   keys [code,message,requestId], DB snapshot (reservations, delegations, dismissals, visit_party, audit, outbox,
+   idempotency) unchanged.
+   Races, all 3 drivers (successes per iteration / handed_over per iteration / codes):
+     guardian G1  24x2: 1 every iter / 1 every iter / {200:24, 409 ALREADY_CONSUMED:24};  12x3: 1/1 {200:12, 409 AC:24}
+     G2           24x2: 1/1 {200:24, 409 AC:24};  12x3: 1/1 {200:12, 409 AC:24}
+     G3 (delegate + guardians) 24x2: 1/1 {200:24, 409 AC:24}; 12x3: 1/1 {200:12, 409 AC:24}
+     STANDARD     24x2: 1/1 {200:24, 409 AC:24};  12x3: 1/1 {200:12, 409 AC:24}
+     OBS-12 delegate 24x2: 24/24 rounds 200 + 409 ALREADY_CONSUMED; 12x3: 12/12 200 + 2x 409 ALREADY_CONSUMED (pg incl.)
+   OBS-13: 'not-a-uuid', '', upper-case x2, trailing space, 42, null, SQL-ish -> 422 VALIDATION exact body, nothing
+     written, on all 3; canonical unknown id -> unchanged 4xx (not 422, not 5xx).
+   Legit flows unaffected (tested): same-delegation same-session second commit still 'Grant already consumed';
+     uncommitted live / expired (RESERVATION_EXPIRED) reservation in S1 does not block S2, re-reserve commits once;
+     single-session guardian commit + same-key replay + handoff + hold-after-authorize 200.
+
+4) SECURITY ORACLE (probe-p2114s-guardian.test.mts, unedited, PROBE_EXPECT=fixed)
+   As one process per driver (oracle-postfix-*.log): 9 pass / 1 fail on each driver. Cause is the probe, not the fix:
+     the probe reuses Riley on SEED_SCHOOL_DATE for every case and every race round with no reset. After G1 releases
+     Riley, every later release that day is correctly refused, so I7 ('exactly one 200 per D round') and the S case
+     (expects VS commit to consume the grant) cannot hold. BAD list = only D rounds 'I7 commits 409 AC,409 AC[,409 AC]'
+     and 'S: validateVR/delegReserveVR/neutralReserveVR returned 200'. No I1-I5 violation, no 5xx.
+   Isolated (oracle-isolated.sh: one case per process = fresh DB; races 1 round per process, repeated pg 24/12,
+   sqljs/PGlite 6/4 = probe defaults): oracle-isolated-{sqljs,pglite,pg}.txt
+     sqljs 25 processes 0 failing; PGlite 25/0; pg 77/0. G1/G2/G3: VR 200 chain, VS commit 409 ALREADY_CONSUMED,
+     released=1 handed_over=1. STD: VS handoff 409 ALREADY_CONSUMED. GR: 0 doubles. D: every round 200 + 409
+     ALREADY_CONSUMED (pg 24/24 + 12/12; OBS-12 gone). S: unchanged P2-114s behaviour.
+
+5) REGRESSION
+   tsc (cloud-api) 0 (tsc.txt).  contracts 228/0 (contracts.txt). No contract file touched.
+   Full sql.js / PGlite chunked 3 files, --test-concurrency=2:
+     run 1 (before fixture edits): sqljs 1256/1250/5 fail/1 skip; PGlite same - the 5 = P2-004 commit-before-revoke and
+       P2-048b normal-flow + confirm-physical-scope (x2 inner drivers), all re-releasing a student already released
+       earlier in the same file on the same date (exactly the NF-18 behaviour). Fixed test-locally (efd6e262).
+     run 2 (after): see full-sqljs-after.txt / full-pglite-after.txt TOTAL lines (appended below).
+   Focused, incl. TCP pg (focused-pg.txt): new test + P2-048b 129/129; P2-112b binding + P2-112c case + route audit
+     114/114; P2-088 guardian + P2-086 + P2-088 race (3 drivers) 137/144 - the 7 = P2-088 race file's own pg leg when
+     run 3rd: its 2-hex-digit user-id counter overflows (…0881100) -> 'invalid input syntax for type uuid'; file
+     unchanged vs 62a14fdf; pre-existing harness issue. Same file pg-only: 7/7 (focused-pg-p2088-race-pgonly.txt).
+   P2-108d delegate journey on TCP pg (API :4185): 10/10 (acceptance-p2-108d-pg.txt).
+
+== Full suite run 2 (after fixture edits efd6e262; source = 85689a33), chunked 3 files ==
+TOTAL sqljs:  tests 1256 pass 1255 fail 0 skipped 1 | end 2026-10-30 16:32:38 CDT
+TOTAL pglite: tests 1256 pass 1255 fail 0 skipped 1 | end 2026-10-30 16:36:33 CDT
+(run 1, before fixture edits: 1256/1250/5 fail/1 skip per driver; all 5 = existing tests re-releasing the same student on the same date in another session; see handoff "Decisions" #5)
