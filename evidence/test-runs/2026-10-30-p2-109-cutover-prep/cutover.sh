@@ -1,0 +1,324 @@
+#!/bin/bash
+# P2-109 RideGuard demo cutover: e453dc0 (p2089 worktree) -> 66775d3 (p2109 worktree, + P2-109 evidence).
+# Runs exactly ONE step per invocation, and only the step you name. There is NO default step.
+#   ./cutover.sh a|b|b-verify|c|d-plan|d|e|f|g|h|i|j|k|l|m|m-db|n
+# Read CUTOVER.md first. Every step prints PASS or "STOP: ..." (non-zero exit). On STOP do not continue.
+# Coordinator go is required before b..m. Item 13 apply and any DB restore require Chandra's approval
+# and are NOT implemented here (m-db and n only print / dry-run).
+set -uo pipefail
+STEP=${1:-}
+case "$STEP" in a|b|b-verify|c|d-plan|d|e|f|g|h|i|j|k|l|m|m-db|n) ;; *)
+  echo "usage: $0 <a|b|b-verify|c|d-plan|d|e|f|g|h|i|j|k|l|m|m-db|n>   (no default; one step per run; see CUTOVER.md)"; exit 64;; esac
+[ $# -eq 1 ] || { echo "STOP: exactly one argument (the step) is accepted"; exit 64; }
+
+# ---------- fixed targets ----------
+W=/workspace/rideguard-wt-devops-p2109           # new serving worktree (66775d3 + evidence)
+OLD=/workspace/rideguard-wt-devops-p2089         # current serving worktree (e453dc0)
+EV=$W/evidence/test-runs/2026-10-30-p2-109-cutover-prep
+SEC=/workspace/rideguard-rehearsal/p2109-secrets # claimToken/opaqueToken plaintext, 0600, outside git
+BK=/workspace/rideguard-backups/2026-10-30-p2-109-cutover
+DEMO_DATADIR=/workspace/rideguard-wt-devops/infra/tcp-postgres/data/cluster
+PG_PID_EXPECTED=38233
+EDGE_DATA=/workspace/rideguard-wt-devops-p2038/services/edge/data
+SCHOOL=22222222-2222-4222-8222-222222222201
+# actors / fixtures (runbook §6, verified read-only on the live DB)
+RCC=33333333-3333-4333-8333-333333333301   # Oak RCC Operator {rcc_operator,pickup_staff}
+VERIFIER=33333333-3333-4333-8333-333333333305 # Oak Enhanced Verifier {enhanced_verifier}
+AVERY=33333333-3333-4333-8333-333333333306 # guardian of Jordan
+STAFF=33333333-3333-4333-8333-3333333333a6 # Oak Pickup Staff {pickup_staff}
+JORDAN=44444444-4444-4444-8444-444444444404
+SESSION=bbbb2222-2222-4222-8222-222222222201  # ENHANCED_SECURITY
+VISIT=bbbb2222-2222-4222-8222-222222222211
+# Rehearsal mode (only g..l and n, against a throwaway cloud-api + DB): RG_CUTOVER_REHEARSAL=1 API=... CPORT=... CDB=...
+if [ "${RG_CUTOVER_REHEARSAL:-}" = 1 ]; then
+  case "$STEP" in g|h|i|j|k|l|n) ;; *) echo "STOP: rehearsal mode allows only g..l, n"; exit 65;; esac
+  [ "${CPORT:-}" != 5432 ] && [ -n "${API:-}" ] && [ "${API}" != http://127.0.0.1:4000 ] || { echo "STOP: rehearsal must not target :5432/:4000"; exit 65; }
+  RUN=$EV/rehearsal-run; SEC=$SEC-rehearsal
+else
+  API=http://127.0.0.1:4000; CPORT=5432; CDB=rideguard_cloud; RUN=$EV/cutover-run
+fi
+LOGS=$RUN/logs   # app logs for the new processes; step evidence in $RUN (commit with git add -f)
+EPORT=$CPORT; EDB=${EDB:-rideguard_edge}
+export W API SCHOOL SEC PROBES=$RUN/probes
+mkdir -p "$RUN" "$LOGS" "$RUN/probes"
+OUT=$RUN/step-$STEP.log
+exec > >(tee -a "$OUT") 2>&1
+echo "=== cutover step $STEP  $(date '+%F %T %Z')  W=$W @ $(git -C $W rev-parse --short HEAD)  API=$API db=:$CPORT/$CDB ==="
+unset PGOPTIONS PGHOST PGHOSTADDR PGPORT PGSERVICE RG_PG_PORT RG_PG_HOST PGDATABASE
+export PGPASSWORD=rideguard
+stop() { echo "STOP: $*"; exit 1; }
+pass() { echo "PASS: step $STEP — $*"; exit 0; }
+# read-only psql (session forced read-only) and read-write psql (only steps b/c use rw, via pg_dump/migrate)
+ro()  { PGOPTIONS='-c default_transaction_read_only=on' psql -h 127.0.0.1 -p "$CPORT" -U rideguard -X -At -v ON_ERROR_STOP=1 -d "$1" -c "$2"; }
+req() { node "$EV/scripts/rgreq.mjs" "$@"; }
+today() { TZ=America/Chicago date +%F; }
+APP_PORTS='4000 4100 5173 3002 3003'
+listener_pid() { ss -ltnpH "sport = :$1" | grep -o 'pid=[0-9]*' | head -1 | cut -d= -f2; }
+counts() { # <db> <file> : read-only count(*) per public table
+  local db=$1 f=$2; : > "$f"
+  for t in $(ro "$db" "select tablename from pg_tables where schemaname='public' order by 1"); do
+    echo "$t=$(ro "$db" "select count(*) from \"$t\"")" >> "$f"; done; }
+guard_demo_pg() { # the server on :5432 must be the demo cluster (pid + data dir)
+  local dd pidf; dd=$(ro rideguard_cloud "show data_directory") || stop "cannot reach :5432"
+  [ "$dd" = "$DEMO_DATADIR" ] || stop ":5432 data_directory is $dd, expected $DEMO_DATADIR"
+  pidf=$(head -1 "$DEMO_DATADIR/postmaster.pid"); [ "$pidf" = "$PG_PID_EXPECTED" ] || stop "postmaster pid $pidf != $PG_PID_EXPECTED"
+  kill -0 "$PG_PID_EXPECTED" || stop "postgres $PG_PID_EXPECTED not alive"; }
+health_all() { local bad=0
+  for u in http://127.0.0.1:4000/health http://127.0.0.1:4100/health http://127.0.0.1:5173/ http://127.0.0.1:3002/ http://127.0.0.1:3003/ ${1:-}; do
+    c=$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 "$u"); echo "  $c $u"; [ "$c" = 200 ] || bad=1; done; return $bad; }
+binds_ok() { # every listener on the app ports (+3004 when given) bound to 127.0.0.1 only
+  local bad=0; for p in $APP_PORTS ${1:-}; do
+    local l; l=$(ss -ltnH "sport = :$p" | awk '{print $4}'); echo "  :$p -> ${l:-NOT LISTENING}"
+    [ -n "$l" ] || bad=1; echo "$l" | grep -qvE "^127\.0\.0\.1:$p$" && bad=1; done; return $bad; }
+killset() { # <must-be-under-dir> <outfile> <ports...> : sets KILL=(listener + npm/sh/tsx/next ancestors + descendants)
+  local under=$1 out=$2; shift 2; KILL=(); : > "$out"
+  descend() { local p=$1; echo $p; for c in $(ps -o pid= --ppid $p); do descend $c; done; }
+  for p in "$@"; do local pid root pp pc tree; pid=$(listener_pid $p); [ -n "$pid" ] || stop ":$p not listening"
+    root=$pid; while :; do pp=$(ps -o ppid= -p $root | tr -d ' '); [ -n "$pp" ] && [ "$pp" -gt 1 ] || break
+      pc=$(ps -o args= -p $pp); case "$pc" in npm\ *|sh\ -c\ *|*/node_modules/.bin/*) root=$pp;; *) break;; esac; done
+    tree=$(descend $root | tr '\n' ' '); echo ":$p listener=$pid root=$root tree=$tree" | tee -a "$out"
+    for t in $tree; do [ "$t" = "$PG_PID_EXPECTED" ] && stop "postgres in kill set"
+      case "$(readlink /proc/$t/cwd)" in $under*) KILL+=($t);; *) stop "pid $t cwd $(readlink /proc/$t/cwd) not under $under";; esac; done; done
+  ps -o pid,ppid,args -p "$(IFS=,; echo "${KILL[*]}")" | cut -c1-160 >> "$out"; }
+o18() { ro "$1" "select (select count(*) from pg_constraint where conname='release_reservation_exactly_one_party' and convalidated)
+  + (select count(*) from pg_indexes where indexname='release_reservation_one_commit_per_visit_student')
+  + (select count(*) from information_schema.columns where table_schema='public' and table_name='release_reservation' and column_name in ('guardian_user_id','visit_party_id'))"; }
+
+case "$STEP" in
+# ------------------------------------------------------------------------------------------------
+a) # PRE-FLIGHT (read-only)
+  guard_demo_pg
+  ss -ltnp | grep -E ':(5432|4000|4100|5173|3002|3003|3004|55432)\b' | tee "$RUN/a-listeners.txt"
+  for p in $APP_PORTS; do pid=$(listener_pid $p); [ -n "$pid" ] || stop ":$p not listening"
+    cwd=$(readlink /proc/$pid/cwd); echo "  :$p pid=$pid cwd=$cwd"
+    case "$cwd" in $OLD*) ;; *) stop ":$p pid $pid cwd $cwd is not under $OLD (already cut over?)";; esac
+    if tr '\0' '\n' < /proc/$pid/environ | grep -q '^NEXT_PUBLIC_RIDEGUARD_DEMO_HELPERS='; then stop ":$p has demo helpers env"; fi
+  done | tee "$RUN/a-pids.txt"; [ ${PIPESTATUS[0]} = 0 ] || exit 1
+  ss -ltn | grep -qE ':3004\b' && stop ":3004 already in use"
+  binds_ok || stop "a listener is not 127.0.0.1-only"
+  health_all || stop "health not 200 on all five"
+  counts rideguard_cloud "$RUN/counts-pre-rideguard_cloud.txt"; counts rideguard_edge "$RUN/counts-pre-rideguard_edge.txt"
+  nc=$(wc -l < "$RUN/counts-pre-rideguard_cloud.txt"); ne=$(wc -l < "$RUN/counts-pre-rideguard_edge.txt"); echo "  tables cloud=$nc edge=$ne"
+  [ "$nc" = 49 ] && [ "$ne" = 47 ] || stop "table counts $nc/$ne, expected 49/47"
+  for d in cloud edge; do diff "$EV/counts-demo-before-rideguard_$d.txt" "$RUN/counts-pre-rideguard_$d.txt" \
+    && echo "  rideguard_$d rows identical to the prep baseline" || stop "rideguard_$d rows changed since prep (see diff); Coordinator must accept before continuing"; done
+  [ "$(o18 rideguard_cloud)" = 0 ] || stop "0018 objects already present on rideguard_cloud"
+  echo "  0018 absent on rideguard_cloud (expected)"
+  pass "old apps from $OLD, 127.0.0.1-only, 5/5 health 200, 49/47 tables, rows = baseline, 0018 absent" ;;
+# ------------------------------------------------------------------------------------------------
+b) # BACKUP both DBs (pg_dump -Fc, PGDG 18.6 client) + SHA256SUMS + pg_restore --list
+  guard_demo_pg
+  pg_dump --version | grep -q ' 18\.' || stop "pg_dump is not 18.x"
+  if [ -e "$BK" ] && [ -n "$(ls -A "$BK")" ]; then stop "$BK exists and is not empty (never overwrite a backup)"; fi
+  mkdir -p "$BK" && chmod 700 "$BK"
+  for db in rideguard_cloud rideguard_edge; do
+    pg_dump -h 127.0.0.1 -p 5432 -U rideguard -Fc -f "$BK/$db.dump" "$db" || stop "pg_dump $db failed"; done
+  ( cd "$BK" && sha256sum rideguard_cloud.dump rideguard_edge.dump > SHA256SUMS && sha256sum -c SHA256SUMS ) || stop "sha256 check failed"
+  for db in rideguard_cloud rideguard_edge; do
+    pg_restore --list "$BK/$db.dump" > "$BK/$db.list" || stop "pg_restore --list $db failed"
+    n=$(grep -c ' TABLE DATA public ' "$BK/$db.list"); echo "  $db: $(stat -c %s "$BK/$db.dump") bytes, TABLE DATA entries=$n"
+    exp=$([ $db = rideguard_cloud ] && echo 49 || echo 47); [ "$n" = "$exp" ] || stop "$db TABLE DATA $n != $exp"; done
+  cp "$BK/SHA256SUMS" "$RUN/b-SHA256SUMS"; ls -l "$BK" | tee "$RUN/b-backup-ls.txt"
+  pass "dumps + SHA256SUMS in $BK" ;;
+b-verify) # OPTIONAL: restore both dumps into NEW DBs on the :55432 throwaway (never :5432), compare counts, stop it
+  . "$EV/scripts/throwaway-env.sh"
+  [ -s "$BK/SHA256SUMS" ] || stop "run step b first"; ( cd "$BK" && sha256sum -c SHA256SUMS ) || stop "sha mismatch"
+  ss -ltn | grep -qE ':55432\b' && stop ":55432 busy"; [ -e "$TD/postmaster.pid" ] && stop "throwaway postmaster.pid present"
+  "$TB/pg_ctl" -D "$TD" -l "$TLOG" -o "-p $TPORT -h 127.0.0.1 -k $TSOCK" -w start || stop "throwaway start failed"
+  trap '"$TB/pg_ctl" -D "$TD" -m fast -w stop' EXIT
+  [ "$(psql -h 127.0.0.1 -p 55432 -U rideguard -X -At -d postgres -c 'show data_directory')" = "$TD" ] || stop "55432 is not the throwaway"
+  for db in cloud edge; do t=p2109_verify_$db
+    psql -h 127.0.0.1 -p 55432 -U rideguard -X -At -d postgres -c "select 1 from pg_database where datname='$t'" | grep -q 1 && stop "$t already exists on throwaway"
+    psql -h 127.0.0.1 -p 55432 -U rideguard -X -d postgres -c "create database $t" || stop "createdb $t"
+    pg_restore -h 127.0.0.1 -p 55432 -U rideguard --no-owner -d $t "$BK/rideguard_$db.dump" || stop "pg_restore into $t failed"
+    CPORT=55432 counts $t "$RUN/b-verify-counts-$t.txt"
+    diff "$RUN/counts-pre-rideguard_$db.txt" "$RUN/b-verify-counts-$t.txt" && echo "  $t == pre-cutover counts" || stop "$t counts differ"; done
+  pass "both dumps restore cleanly into new DBs on the throwaway (left there for inspection; throwaway stopped)" ;;
+# ------------------------------------------------------------------------------------------------
+c) # MIGRATE 0018 on rideguard_cloud ONLY (migrate.mjs, explicit CLOUD_DATABASE_URL; never `npm run migrate`)
+  guard_demo_pg; [ -s "$BK/SHA256SUMS" ] || stop "no backup in $BK (step b first)"
+  [ "$(o18 rideguard_cloud)" = 0 ] || stop "0018 already present"
+  counts rideguard_cloud "$RUN/c-counts-before-cloud.txt"; counts rideguard_edge "$RUN/c-counts-before-edge.txt"
+  ( unset EDGE_DATABASE_URL PGOPTIONS PGPORT RG_PG_PORT PGHOST RG_PG_HOST PGHOSTADDR PGSERVICE
+    export CLOUD_DATABASE_URL=postgresql://rideguard:rideguard@127.0.0.1:5432/rideguard_cloud
+    cd "$W/infra/tcp-postgres" && node migrate.mjs ) | tee "$RUN/c-migrate.log"; rc=${PIPESTATUS[0]}
+  [ "$rc" = 0 ] || stop "migrate.mjs exit $rc (0018 runs in one transaction: DB stays at 0017; old apps still serving; do NOT retry blindly)"
+  grep -q 'target: postgresql://rideguard:\*\*\*@127.0.0.1:5432/rideguard_cloud' "$RUN/c-migrate.log" || stop "unexpected target line"
+  [ "$(grep -c 'target:' "$RUN/c-migrate.log")" = 1 ] || stop "migrate targeted more than one DB"
+  [ "$(o18 rideguard_cloud)" = 4 ] || stop "0018 objects not all present/validated on rideguard_cloud"
+  [ "$(o18 rideguard_edge)" = 0 ] || stop "0018 objects appeared on rideguard_edge"
+  counts rideguard_cloud "$RUN/c-counts-after-cloud.txt"; counts rideguard_edge "$RUN/c-counts-after-edge.txt"
+  diff "$RUN/c-counts-before-cloud.txt" "$RUN/c-counts-after-cloud.txt" || stop "cloud row counts changed"
+  diff "$RUN/c-counts-before-edge.txt" "$RUN/c-counts-after-edge.txt" || stop "edge row counts changed"
+  ro rideguard_cloud "select count(*), count(delegation_id) from release_reservation" | tee -a "$RUN/c-0018-objects.txt"
+  pass "0018 on rideguard_cloud only; 4/4 objects; 49/47 counts unchanged" ;;
+# ------------------------------------------------------------------------------------------------
+d-plan) # READ-ONLY: show exactly which PIDs step d would stop (nothing is killed)
+  guard_demo_pg; killset "$OLD" "$RUN/d-plan-pids.txt" $APP_PORTS
+  echo "  would stop ${#KILL[@]} pids: ${KILL[*]}"; echo "  postgres $PG_PID_EXPECTED not in set"
+  pass "kill plan recorded in $RUN/d-plan-pids.txt (no process touched)" ;;
+d) # RESTART: stop ONLY the old app process trees (Postgres keeps running), start the five from $W
+  guard_demo_pg
+  [ "$(o18 rideguard_cloud)" = 4 ] || stop "step c not done (0018 absent)"
+  killset "$OLD" "$RUN/d-old-pids.txt" $APP_PORTS
+  kill -TERM "${KILL[@]}" 2>/dev/null; for i in $(seq 1 20); do alive=0; for t in "${KILL[@]}"; do kill -0 $t 2>/dev/null && alive=1; done; [ $alive = 0 ] && break; sleep 1; done
+  for t in "${KILL[@]}"; do kill -0 $t 2>/dev/null && { echo "  SIGKILL $t"; kill -KILL $t; }; done; sleep 1
+  for p in $APP_PORTS; do ss -ltn | grep -qE ":$p\b" && stop ":$p still listening after stop"; done
+  guard_demo_pg; echo "  old apps stopped; postgres $PG_PID_EXPECTED still running"
+  cd "$W"; export SIGNAL_ACTUATION_ENABLED=false
+  unset NEXT_PUBLIC_RIDEGUARD_DEMO_HELPERS NEXT_PUBLIC_SYNTHETIC_BEARER RIDEGUARD_ALLOW_DEMO_SEED CLAIMS_RATE_LIMIT_DISABLED AUTH_MODE EDGE_DATABASE_URL
+  ( export HOST=127.0.0.1 PORT=4000 CLOUD_DB_DRIVER=pg CLOUD_DATABASE_URL=postgresql://rideguard:rideguard@127.0.0.1:5432/rideguard_cloud
+    setsid nohup npm start -w @rideguard/cloud-api > $LOGS/cloud-api.log 2>&1 & )
+  for i in $(seq 1 60); do curl -sf -o /dev/null http://127.0.0.1:4000/health && break; sleep 1; done
+  ( export EDGE_HOST=127.0.0.1 EDGE_PORT=4100 CLOUD_API_BASE_URL=http://127.0.0.1:4000 EDGE_SCHOOL_ID=$SCHOOL EDGE_DATA_DIR=$EDGE_DATA
+    setsid nohup npm start -w @rideguard/edge > $LOGS/edge.log 2>&1 & )
+  ( setsid nohup npm run dev -w @rideguard/rcc -- --host 127.0.0.1 --port 5173 --strictPort > $LOGS/rcc.log 2>&1 & )
+  ( setsid nohup npm run dev -w @rideguard/teacher-web -- --hostname 127.0.0.1 --port 3002 > $LOGS/teacher.log 2>&1 & )
+  ( export NEXT_PUBLIC_CLOUD_API_URL=http://127.0.0.1:4000 NEXT_PUBLIC_API_MODE=cloud
+    setsid nohup npm run dev -w @rideguard/parent-web -- --hostname 127.0.0.1 > $LOGS/parent.log 2>&1 & )
+  for i in $(seq 1 90); do n=0; for p in $APP_PORTS; do ss -ltn | grep -qE "127\.0\.0\.1:$p\b" && n=$((n+1)); done; [ $n = 5 ] && break; sleep 1; done
+  [ $n = 5 ] || stop "only $n/5 new listeners after 90s (see $LOGS)"
+  for p in $APP_PORTS; do pid=$(listener_pid $p); echo "  :$p pid=$pid cwd=$(readlink /proc/$pid/cwd)"; done | tee "$RUN/d-new-pids.txt"
+  pass "new processes listening (run f next)" ;;
+# ------------------------------------------------------------------------------------------------
+e) # delegate-web on 127.0.0.1:3004 via the start script
+  curl -sf -o /dev/null http://127.0.0.1:4000/health || stop "cloud-api not healthy"
+  LOGS=$LOGS "$EV/scripts/start-delegate-web.sh" "$W" || stop "start-delegate-web.sh failed"
+  for i in $(seq 1 90); do c=$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 http://127.0.0.1:3004/); [ "$c" = 200 ] && break; sleep 1; done
+  echo "  GET :3004/ -> $c"; [ "$c" = 200 ] || stop "delegate-web / not 200"
+  pid=$(listener_pid 3004); tr '\0' '\n' < /proc/$pid/environ | grep -E '^(SIGNAL_ACTUATION_ENABLED|NEXT_PUBLIC_API_MODE|NEXT_PUBLIC_CLOUD_API_URL|NEXT_PUBLIC_RIDEGUARD_DEMO_HELPERS|NEXT_PUBLIC_SYNTHETIC_BEARER)=' | tee "$RUN/e-delegate-env.txt"
+  grep -q '^SIGNAL_ACTUATION_ENABLED=false$' "$RUN/e-delegate-env.txt" || stop "actuation env not false"
+  grep -qE 'DEMO_HELPERS|SYNTHETIC_BEARER' "$RUN/e-delegate-env.txt" && stop "demo helper env present"
+  pass "delegate-web 127.0.0.1:3004" ;;
+# ------------------------------------------------------------------------------------------------
+f) # HEALTH + BIND + ENV checks on all six
+  guard_demo_pg
+  binds_ok 3004 || stop "not 127.0.0.1-only on all six ports"
+  health_all http://127.0.0.1:3004/ || stop "health/200 failed"
+  curl -s http://127.0.0.1:4000/health | tee "$RUN/f-cloud-health.json"; echo; grep -q '"persistence":"pg"' "$RUN/f-cloud-health.json" || stop "cloud-api not on pg"
+  curl -s http://127.0.0.1:4100/health | tee "$RUN/f-edge-health.json"; echo
+  for p in $APP_PORTS 3004; do pid=$(listener_pid $p); cwd=$(readlink /proc/$pid/cwd)
+    env=$(tr '\0' '\n' < /proc/$pid/environ); act=$(echo "$env" | grep '^SIGNAL_ACTUATION_ENABLED=' || echo 'SIGNAL_ACTUATION_ENABLED=<unset>')
+    echo "  :$p pid=$pid cwd=$cwd $act $(echo "$env" | grep -E '^(EDGE_DATA_DIR|CLOUD_DATABASE_URL)=' | sed 's#rideguard:rideguard@#rideguard:***@#' | tr '\n' ' ')"
+    case "$cwd" in $W*) ;; *) stop ":$p cwd $cwd not under $W";; esac
+    [ "$act" = SIGNAL_ACTUATION_ENABLED=false ] || stop ":$p $act"
+    if echo "$env" | grep -qE '^NEXT_PUBLIC_(RIDEGUARD_DEMO_HELPERS|SYNTHETIC_BEARER)='; then stop ":$p demo helper env present"; fi
+    if [ $p = 4100 ]; then echo "$env" | grep -q "^EDGE_DATA_DIR=$EDGE_DATA$" || stop "edge data dir wrong"; fi
+    true
+  done | tee "$RUN/f-serving.txt"; [ ${PIPESTATUS[0]} = 0 ] || exit 1
+  ss -ltnp | grep -E ':(5432|4000|4100|5173|3002|3003|3004)\b' >> "$RUN/f-serving.txt"
+  req f-me-rcc $RCC GET /v1/me || stop "/v1/me"
+  req f-today-avery $AVERY GET "/v1/parent/today?schoolDate=$(today)" || stop "parent today"
+  req f-snapshot-rcc $RCC GET /v1/sessions/$SESSION/snapshot || stop "snapshot"
+  counts rideguard_cloud "$RUN/f-counts-cloud.txt"; counts rideguard_edge "$RUN/f-counts-edge.txt"
+  diff "$RUN/c-counts-after-cloud.txt" "$RUN/f-counts-cloud.txt"; diff "$RUN/c-counts-after-edge.txt" "$RUN/f-counts-edge.txt"
+  echo "  (row deltas above, if any, come from app startup or the read probes; see CUTOVER.md §f)"
+  pass "six listeners 127.0.0.1-only, health 200, actuation false, cwd under $W" ;;
+# ------------------------------------------------------------------------------------------------
+k) # GUARDIAN JOURNEY SMOKE + ARRIVAL (run BEFORE g..j: a delegate validate overwrites Avery's visit_party row)
+  ro "$CDB" "select coalesce(guardian_user_id::text,'-')||'|'||coalesce(delegation_id::text,'-') from visit_party where visit_id='$VISIT' and student_id='$JORDAN'" | tee "$RUN/k-party-before.txt"
+  req k-today-avery $AVERY GET "/v1/parent/today?schoolDate=$(today)" || stop "parent today"
+  FD=$(TZ=America/Chicago date -d "$( [ $(TZ=America/Chicago date +%u) -ge 5 ] && echo 'next monday' || echo tomorrow )" +%F)
+  K1=p2109-k-plan-$(date +%s); K2=p2109-k-cancel-$(date +%s)
+  req k-change-request-bus $AVERY POST "/v1/pickup-plans/$JORDAN/change-requests" "{\"schoolDate\":\"$FD\",\"toMethod\":\"bus\",\"reason\":\"P2-109 cutover smoke (cancel probe)\"}" "$K1" 201 || stop "change request"
+  CR=$(jq -r '.body.changeRequest.changeRequestId' "$RUN/probes/k-change-request-bus.json"); [ -n "$CR" ] && [ "$CR" != null ] || stop "no change request id"
+  jq -r '.body.changeRequest | "  disposition=\(.disposition) version=\(.version) planDate=\(.planDate)"' "$RUN/probes/k-change-request-bus.json"
+  req k-cancel $AVERY POST "/v1/pickup-plan-change-requests/$CR/cancel" '{"expectedVersion":1,"reason":"P2-109 cutover smoke: cancel probe"}' "$K2" 200 || stop "cancel"
+  req k-cancel-replay $AVERY POST "/v1/pickup-plan-change-requests/$CR/cancel" '{"expectedVersion":1,"reason":"P2-109 cutover smoke: cancel probe"}' "$K2" 200 || stop "cancel replay"
+  req k-guardians-staff $STAFF GET "/v1/visits/$VISIT/students/$JORDAN/guardians" || stop "guardians list"
+  if grep -q "^$AVERY|-$" "$RUN/k-party-before.txt"; then exp=200; else exp=409; fi
+  req k-arrival-staff $STAFF POST "/v1/visits/$VISIT/guardian-arrival" "{\"studentId\":\"$JORDAN\",\"guardianUserId\":\"$AVERY\"}" - $exp || stop "arrival (expected $exp)"
+  [ $exp = 200 ] && { jq -e '.body.created == false' "$RUN/probes/k-arrival-staff.json" >/dev/null || stop "arrival created a second row"; }
+  pass "guardian today, bus change-request $CR created+cancelled (+replay), arrival $exp" ;;
+# ------------------------------------------------------------------------------------------------
+g) # FRESH DELEGATION as Avery (POST /v1/delegations; claimToken is returned ONCE -> $SEC/claimToken)
+  [ -e "$SEC/claimToken" ] && stop "$SEC/claimToken exists from an earlier run: move it aside deliberately first"
+  WS=$(date -u -d '-5 min' +%FT%T.000Z); WE=$(date -u -d '+6 hours' +%FT%T.000Z); KG=p2109-g-deleg-$(date +%s)
+  echo "$KG" > "$RUN/g-idempotency-key.txt"
+  req g-create-delegation $AVERY POST /v1/delegations "{\"studentId\":\"$JORDAN\",\"schoolDate\":\"$(today)\",\"windowStart\":\"$WS\",\"windowEnd\":\"$WE\",\"delegateName\":\"Pat Synthetic\",\"delegateContact\":\"pat.synthetic@example.invalid\",\"consentAcknowledged\":true}" "$KG" 201 || stop "create delegation"
+  jq -e '.body.state=="active" and .body.authorizationRevision==1 and (.body.claimToken|startswith("<redacted"))' "$RUN/probes/g-create-delegation.json" >/dev/null || stop "unexpected delegation body"
+  [ -s "$SEC/claimToken" ] || stop "claimToken not captured (do NOT replay the same key: replays omit it)"
+  jq -r .body.delegationId "$RUN/probes/g-create-delegation.json" > "$RUN/g-delegation-id.txt"
+  echo "  delegate link (secret, do not paste into evidence): http://127.0.0.1:3004/d/\$(cat $SEC/claimToken)"
+  pass "delegation $(cat "$RUN/g-delegation-id.txt") active rev 1" ;;
+h) # DELEGATE PASS (API path; or open the link in delegate-web, which does approve + mint + auto-renew)
+  [ -s "$SEC/claimToken" ] || stop "no claimToken (step g)"
+  req h-claim-get public GET '/v1/claims/{claimToken}' || stop "claim get"
+  req h-approve-access public POST '/v1/claims/{claimToken}/approve-access' || stop "approve-access"
+  req h-present public POST '/v1/claims/{claimToken}/presentations' '{}' || stop "presentation"
+  jq -e '.body.presentation.opaqueToken|startswith("<redacted")' "$RUN/probes/h-present.json" >/dev/null || stop "no opaqueToken in snapshot"
+  jq -r '.body | "  outcome=\(.outcome) expiresAt=\(.presentation.expiresAt) keyVersion=\(.presentation.keyVersion)"' "$RUN/probes/h-present.json"
+  pass "access approved, pass minted (TTL 60 s: step i re-mints immediately before validating)" ;;
+i) # QR VALIDATE as Oak Enhanced Verifier (UI: Teacher :3002 -> Enhanced verifier panel, manual token entry)
+  [ -s "$SEC/claimToken" ] || stop "no claimToken"
+  req i-present-fresh public POST '/v1/claims/{claimToken}/presentations' '{}' || stop "re-mint"
+  req i-validate $VERIFIER POST /v1/qr-presentations/validate "{\"opaqueToken\":\"{opaqueToken}\",\"visitId\":\"$VISIT\"}" p2109-i-validate-$(date +%s) 200 || stop "validate"
+  DID=$(cat "$RUN/g-delegation-id.txt")
+  jq -e --arg d "$DID" '.body.valid==true and .body.consumed==false and .body.delegationId==$d and .body.authorizationRevision==1' "$RUN/probes/i-validate.json" >/dev/null || stop "validate body not valid/rev1/this delegation"
+  ro "$CDB" "select coalesce(guardian_user_id::text,'-')||'|'||coalesce(delegation_id::text,'-') from visit_party where visit_id='$VISIT' and student_id='$JORDAN'" | tee "$RUN/i-party-after.txt"
+  grep -q "^-|$DID$" "$RUN/i-party-after.txt" || stop "visit_party is not the delegate"
+  pass "valid:true rev 1, visit_party -> delegate $DID" ;;
+j) # FRESH DRIVER VERIFICATION (the exact values Teacher EnhancedVerifierPanel sends after a valid validate)
+  jq -e '.body.valid==true' "$RUN/probes/i-validate.json" >/dev/null 2>&1 || stop "step i not passed"
+  REV=$(jq -r '.body.authorizationRevision // 1' "$RUN/probes/i-validate.json")
+  req j-driver-verification $VERIFIER POST "/v1/visits/$VISIT/driver-verifications" "{\"driverPersonId\":\"delegate-pat-synthetic\",\"approvedMethod\":\"staff_visual_id_check\",\"authorizationRevision\":$REV,\"evidenceReference\":\"synth-enhanced-verifier-panel\"}" p2109-j-dv-$(date +%s) 201 || stop "driver verification"
+  ro "$CDB" "select dv.id, dv.recorded_at >= vp.recorded_at as after_party from driver_verification dv join visit_party vp on vp.visit_id=dv.visit_id and vp.student_id='$JORDAN' where dv.visit_id='$VISIT' order by dv.recorded_at desc limit 1" | tee "$RUN/j-dv-check.txt"
+  grep -q '|t$' "$RUN/j-dv-check.txt" || stop "newest verification not at/after the delegate party"
+  pass "driver_verification recorded at/after delegate party, rev $REV" ;;
+# ------------------------------------------------------------------------------------------------
+l) # BEFORE/AFTER COUNTS
+  BASE_C=${BASE_C:-$RUN/f-counts-cloud.txt}; BASE_E=${BASE_E:-$RUN/f-counts-edge.txt}
+  counts "$CDB" "$RUN/l-counts-after-cloud.txt"; counts "$EDB" "$RUN/l-counts-after-edge.txt"
+  echo "--- cloud deltas vs $(basename $BASE_C):"; join -t= "$BASE_C" "$RUN/l-counts-after-cloud.txt" | awk -F= '$2!=$3{print "  "$1": "$2" -> "$3}' | tee "$RUN/l-deltas-cloud.txt"
+  echo "--- edge deltas:"; join -t= "$BASE_E" "$RUN/l-counts-after-edge.txt" | awk -F= '$2!=$3{print "  "$1": "$2" -> "$3}' | tee "$RUN/l-deltas-edge.txt"
+  ALLOWED='delegation|delegation_claim|qr_presentation|idempotency_record|audit_event|driver_verification|pickup_plan_change_request|visit_party|outbox_event|device_health|sync_checkpoint|inbox_receipt|edge_controller_epoch'
+  bad=$(awk '{print $1}' "$RUN/l-deltas-cloud.txt" | tr -d ':' | grep -vxE "$ALLOWED")
+  [ -z "$bad" ] || stop "unexpected cloud tables changed: $bad"
+  for t in release_reservation student_dismissal pickup_plan signal_command vehicle_visit; do
+    grep -q "^  $t:" "$RUN/l-deltas-cloud.txt" && stop "$t changed (must not)"; done
+  pass "only expected tables changed" ;;
+# ------------------------------------------------------------------------------------------------
+m) # ROLLBACK (services only): stop the new trees, restart the five from $OLD (e453dc0). DB stays at 0018.
+  guard_demo_pg; live=(); for p in $APP_PORTS 3004; do [ -n "$(listener_pid $p)" ] && live+=($p); done
+  KILL=(); [ ${#live[@]} -gt 0 ] && killset "$W" "$RUN/m-new-pids.txt" "${live[@]}"
+  echo "  stopping: ${KILL[*]:-none}" | tee "$RUN/m-killed.txt"; [ ${#KILL[@]} -gt 0 ] && kill -TERM "${KILL[@]}"; sleep 10
+  for t in "${KILL[@]}"; do kill -0 $t 2>/dev/null && kill -KILL $t; done; sleep 1
+  for p in $APP_PORTS 3004; do ss -ltn | grep -qE ":$p\b" && stop ":$p still listening"; done
+  cd "$OLD"; LOGS=$RUN/rollback-logs; mkdir -p $LOGS; export SIGNAL_ACTUATION_ENABLED=false
+  unset NEXT_PUBLIC_RIDEGUARD_DEMO_HELPERS NEXT_PUBLIC_SYNTHETIC_BEARER EDGE_DATABASE_URL
+  ( export HOST=127.0.0.1 PORT=4000 CLOUD_DB_DRIVER=pg CLOUD_DATABASE_URL=postgresql://rideguard:rideguard@127.0.0.1:5432/rideguard_cloud
+    setsid nohup npm start -w @rideguard/cloud-api > $LOGS/cloud-api.log 2>&1 & )
+  for i in $(seq 1 60); do curl -sf -o /dev/null http://127.0.0.1:4000/health && break; sleep 1; done
+  ( export EDGE_HOST=127.0.0.1 EDGE_PORT=4100 CLOUD_API_BASE_URL=http://127.0.0.1:4000 EDGE_SCHOOL_ID=$SCHOOL EDGE_DATA_DIR=$EDGE_DATA
+    setsid nohup npm start -w @rideguard/edge > $LOGS/edge.log 2>&1 & )
+  ( setsid nohup npm run dev -w @rideguard/rcc -- --host 127.0.0.1 --port 5173 --strictPort > $LOGS/rcc.log 2>&1 & )
+  ( setsid nohup npm run dev -w @rideguard/teacher-web -- --hostname 127.0.0.1 --port 3002 > $LOGS/teacher.log 2>&1 & )
+  ( export NEXT_PUBLIC_CLOUD_API_URL=http://127.0.0.1:4000 NEXT_PUBLIC_API_MODE=cloud
+    setsid nohup npm run dev -w @rideguard/parent-web -- --hostname 127.0.0.1 > $LOGS/parent.log 2>&1 & )
+  for i in $(seq 1 90); do n=0; for p in $APP_PORTS; do ss -ltn | grep -qE "127\.0\.0\.1:$p\b" && n=$((n+1)); done; [ $n = 5 ] && break; sleep 1; done
+  [ $n = 5 ] || stop "rollback: only $n/5 listeners"
+  binds_ok || stop "rollback bind"; health_all || stop "rollback health"
+  pass "old e453dc0 apps serving again (0018 stays applied; e453dc0 tolerates it, P2-099). DB restore = m-db, Chandra only" ;;
+m-db) # DB ROLLBACK — PRINT ONLY. Requires Chandra's approval. Restores into NEW DBs; never initdb/--clean/DROP the demo.
+  cat <<TXT
+# Only after Chandra approves a DB rollback. Restores the step-b dumps into NEW databases on :5432, then repoints cloud-api/edge.
+cd $BK && sha256sum -c SHA256SUMS
+psql -h 127.0.0.1 -p 5432 -U rideguard -d postgres -c 'create database rideguard_cloud_restore_p2109'
+psql -h 127.0.0.1 -p 5432 -U rideguard -d postgres -c 'create database rideguard_edge_restore_p2109'
+pg_restore -h 127.0.0.1 -p 5432 -U rideguard --no-owner -d rideguard_cloud_restore_p2109 $BK/rideguard_cloud.dump
+pg_restore -h 127.0.0.1 -p 5432 -U rideguard --no-owner -d rideguard_edge_restore_p2109  $BK/rideguard_edge.dump
+# verify: counts vs $RUN/counts-pre-*.txt (scripts/demo-counts-readonly.sh-style), 0018 absent on the restored cloud DB
+# then restart the old apps (step m) with CLOUD_DATABASE_URL=...:5432/rideguard_cloud_restore_p2109
+#   (edge reads its own EDGE_DATA_DIR file store; rideguard_edge is not on edge's runtime path at e453dc0 — confirm before repointing)
+# The original rideguard_cloud / rideguard_edge stay untouched for forensics. No DROP, no initdb, no pg_restore --clean.
+TXT
+  exit 0 ;;
+# ------------------------------------------------------------------------------------------------
+n) # ITEM 13 token cleanup — DRY RUN ONLY. Apply requires Chandra approval of item 13 (OPEN_DECISIONS row 13).
+  echo "  apply requires Chandra approval of item 13 — this step never passes --apply"
+  ( cd "$W/services/cloud-api" && env -u EDGE_DATABASE_URL PGOPTIONS='-c default_transaction_read_only=on' CLOUD_DB_DRIVER=pg \
+      CLOUD_DATABASE_URL=postgresql://rideguard:rideguard@127.0.0.1:$CPORT/$CDB npx tsx src/scripts/strip-invitation-accept-token.ts ) | tee "$RUN/n-item13-dryrun.json"
+  rc=${PIPESTATUS[0]}; [ "$rc" = 0 ] || stop "dry run exit $rc"
+  grep -q '"dryRun":true' "$RUN/n-item13-dryrun.json" && ! grep -q '"updated":[1-9]' "$RUN/n-item13-dryrun.json" || stop "not a dry run?"
+  pass "dry run recorded (no writes: read-only session + no --apply)" ;;
+esac

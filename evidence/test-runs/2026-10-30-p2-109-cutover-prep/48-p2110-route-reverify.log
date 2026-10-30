@@ -1,0 +1,94 @@
+383e3e4 P2-110 (c): decideInvitation unique violation on the winner's own relationship insert with an unchanged invitation -> same 409 VERSION_CONFLICT with an accurate message (was 'expected N but invitation is at N')
+f432823 P2-110 (a)+(b): createDelegation writes delegation, claim and idempotency record in one transaction (ON CONFLICT DO NOTHING); same-key loser rolls back and gets the replay (no claimToken) or 409 IDEMPOTENCY_KEY_REUSE
+50ce607 P2-110 failing-first tests: same-key createDelegation (forced + real concurrency), delegation/claim partial write, P2-107 winner relationship unique violation, accept version-only bump (info) on sqljs/PGlite/TCP pg + pre-fix runs
+--- POST /v1/delegations at 66775d3 (path/body/headers):
+  app.post<{
+    Body: {
+      studentId: string;
+      schoolDate: string;
+      windowStart: string;
+      windowEnd: string;
+      delegateName: string;
+      delegateContact: string;
+      consentAcknowledged: boolean;
+    };
+  }>('/v1/delegations', async (req, reply) => {
+    const actor = await resolveActor(db, req);
+    requireRole(actor, DELEGATION_MUTATION_ROLES);
+    assertNoBayFields(req.body);
+    const key = requireIdempotencyKey(req);
+    const route = 'POST /v1/delegations';
+    const target = actor.schoolId;
+    const replay = await beginIdempotent(db, {
+      actorId: actor.actorId,
+      route,
+      target,
+      key,
+      requestBody: req.body,
+    });
+    if (replay) return reply.status(replay.status).send(replay.body);
+
+    // P2-110: the delegation, its claim and the idempotency record are written in ONE transaction. A concurrent
+    // same-key create that stored its record first wins; this one rolls back and gets that record's replay
+    // (201, same delegation, no claimToken) or 409 IDEMPOTENCY_KEY_REUSE. Never a 5xx, never a second delegation.
+    const done = await createIdempotentInTx(
+      db,
+      { actorId: actor.actorId, route, target, key, requestBody: req.body, status: 201 },
+      () => delegations.createDelegation(db, actor, req.body),
+      // P2-105b (NF-15): never persist the plaintext claimToken; a replay returns the delegation without it.
+      (body) => delegations.delegationIdempotencyBody(body),
+    );
+    return reply.status(done.status).send(done.body);
+  });
+--- diff of that route d8a7a17..66775d3:
+diff --git a/services/cloud-api/src/routes/register.ts b/services/cloud-api/src/routes/register.ts
+index cac4c07..47c91af 100644
+--- a/services/cloud-api/src/routes/register.ts
++++ b/services/cloud-api/src/routes/register.ts
+@@ -39,7 +39,7 @@ import {
+ } from '../auth/roles.js';
+ import { ApiError, errorBody } from '../util/errors.js';
+ import { claimsRateLimiter } from '../util/claimsRateLimit.js';
+-import { beginIdempotent, completeIdempotent, completeIdempotentOrReplay } from '../services/idempotency.js';
++import { beginIdempotent, completeIdempotent, completeIdempotentOrReplay, createIdempotentInTx } from '../services/idempotency.js';
+ import * as sessions from '../services/sessionService.js';
+ import * as visits from '../services/visitService.js';
+ import * as dismissals from '../services/dismissalService.js';
+@@ -1287,18 +1287,17 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
+     });
+     if (replay) return reply.status(replay.status).send(replay.body);
+ 
+-    const body = await delegations.createDelegation(db, actor, req.body);
+-    await completeIdempotent(db, {
+-      actorId: actor.actorId,
+-      route,
+-      target,
+-      key,
+-      requestBody: req.body,
+-      status: 201,
++    // P2-110: the delegation, its claim and the idempotency record are written in ONE transaction. A concurrent
++    // same-key create that stored its record first wins; this one rolls back and gets that record's replay
++    // (201, same delegation, no claimToken) or 409 IDEMPOTENCY_KEY_REUSE. Never a 5xx, never a second delegation.
++    const done = await createIdempotentInTx(
++      db,
++      { actorId: actor.actorId, route, target, key, requestBody: req.body, status: 201 },
++      () => delegations.createDelegation(db, actor, req.body),
+       // P2-105b (NF-15): never persist the plaintext claimToken; a replay returns the delegation without it.
+-      body: delegations.delegationIdempotencyBody(body),
+-    });
+-    return reply.status(201).send(body);
++      (body) => delegations.delegationIdempotencyBody(body),
++    );
++    return reply.status(done.status).send(done.body);
+   });
+ 
+   app.get<{ Params: { delegationId: string } }>(
+--- other cutover routes unchanged in register.ts? (hunks above are the only changes)
+ services/cloud-api/src/routes/register.ts          |  23 +-
+ .../cloud-api/src/services/delegationService.ts    |  82 ++---
+ services/cloud-api/src/services/guardianService.ts |   9 +
+ services/cloud-api/src/services/idempotency.ts     |  43 +++
+ .../test/delegation-create-atomic-p2-110.test.ts   | 352 +++++++++++++++++++++
+ 5 files changed, 458 insertions(+), 51 deletions(-)
+--- rehearsal result (cloud-api built from this worktree = 66775d3 code):
+{"label":"g-create-delegation","method":"POST","path":"/v1/delegations","headersSent":["X-School-Id","Accept","Content-Type","Idempotency-Key","Authorization"],"status":201,"state":"active","rev":1,"claimToken":"<redacted len=38>"}

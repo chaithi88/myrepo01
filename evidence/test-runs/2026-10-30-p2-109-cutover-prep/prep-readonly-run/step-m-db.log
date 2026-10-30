@@ -1,0 +1,11 @@
+=== cutover step m-db  2026-10-30 14:19:18 CDT  W=/workspace/rideguard-wt-devops-p2109 @ b59201e  API=http://127.0.0.1:4000 db=:5432/rideguard_cloud ===
+# Only after Chandra approves a DB rollback. Restores the step-b dumps into NEW databases on :5432, then repoints cloud-api/edge.
+cd /workspace/rideguard-backups/2026-10-30-p2-109-cutover && sha256sum -c SHA256SUMS
+psql -h 127.0.0.1 -p 5432 -U rideguard -d postgres -c 'create database rideguard_cloud_restore_p2109'
+psql -h 127.0.0.1 -p 5432 -U rideguard -d postgres -c 'create database rideguard_edge_restore_p2109'
+pg_restore -h 127.0.0.1 -p 5432 -U rideguard --no-owner -d rideguard_cloud_restore_p2109 /workspace/rideguard-backups/2026-10-30-p2-109-cutover/rideguard_cloud.dump
+pg_restore -h 127.0.0.1 -p 5432 -U rideguard --no-owner -d rideguard_edge_restore_p2109  /workspace/rideguard-backups/2026-10-30-p2-109-cutover/rideguard_edge.dump
+# verify: counts vs /workspace/rideguard-wt-devops-p2109/evidence/test-runs/2026-10-30-p2-109-cutover-prep/cutover-run/counts-pre-*.txt (scripts/demo-counts-readonly.sh-style), 0018 absent on the restored cloud DB
+# then restart the old apps (step m) with CLOUD_DATABASE_URL=...:5432/rideguard_cloud_restore_p2109
+#   (edge reads its own EDGE_DATA_DIR file store; rideguard_edge is not on edge's runtime path at e453dc0 — confirm before repointing)
+# The original rideguard_cloud / rideguard_edge stay untouched for forensics. No DROP, no initdb, no pg_restore --clean.
