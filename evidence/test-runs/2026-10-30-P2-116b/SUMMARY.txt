@@ -1,0 +1,32 @@
+P2-116b stale delegate visit_party vs guardian arrival — Backend — 2026-10-30 (all times CDT)
+Base: main 51ceca76 (contains P2-115b 45566bac: yes, merge f5a52e12; Architect P2-097s d1e97e8c also in). Worktree created 16:48:38 CDT; npm ci exit 0; packages/domain built.
+OUTCOME: STOPPED before implementing. The current 409 is the contracted, Chandra-approved P2-076/ADR-012 behaviour, and the mirror image of Q3 (OPEN). The options are in evidence/handoffs/TASK-P2-116b.md.
+
+1) Repro-first (commit 08362f62), test/stale-party-arrival-p2-116b.test.ts, drivers sqljs + PGlite + TCP pg (throwaway 127.0.0.1:55317, credentials masked)
+   prefix-repro-fixed-3drivers.txt     EXPECT=fixed:    18 tests, 12 pass, 6 FAIL (A1, A2 on each driver)
+   prefix-repro-baseline-3drivers.txt  EXPECT=baseline: 18/18 pass
+   per driver (identical on sqljs / pglite / pg):
+     A1 validated, never reserved                -> 409 VISIT_PARTY_CONFLICT (liveness expectation 200/201: FAIL)
+     A2 reserved, reservation expired            -> 409 VISIT_PARTY_CONFLICT (FAIL)
+     A3 reserved, delegation revoked (observed)  -> 409 VISIT_PARTY_CONFLICT
+     C1 live reservation (control)               -> 409, nothing written, row kept (pass)
+     C2 committed (control)                      -> 409, nothing written, row kept (pass)
+     C2b committed + past expires_at (control)   -> 409, nothing written, row kept (pass)
+   After: not applicable (no fix implemented; policy STOP).
+
+2) D1/D2 verification (commit 1315a084): probe-d1d2.test.mts, d1d2-probe-3drivers.txt, 12/12 on sqljs/PGlite/pg (16:52:00 CDT)
+   D1: delegation-commit 422 VALIDATION after exactly 3 reads: app_user, membership (resolveActor) and idempotency_record (beginIdempotent).
+       No transaction and nothing stored. Same key + same malformed body -> 422 again.
+       Stored-200 key: same body -> 200 replay:true; malformed body -> 409 IDEMPOTENCY_KEY_REUSE (before the 422).
+   D2: party-neutral non-uuid id -> 404 RESERVATION_UNKNOWN "Unknown reservation"; same 3 reads; nothing stored.
+   The correction section is appended to evidence/handoffs/TASK-P2-115b.md. It also corrects P2-115b SUMMARY:27 (the pre-fix sqljs result was 404, not 409).
+
+3) Verification at 08362f62 / 1315a084 (no product code changed vs 51ceca76)
+   tsc.txt: 0 errors. contracts.txt: passed=237 failed=0.
+   full-suite.txt (sqljs + PGlite, chunks of 3): tests 1268, pass 1263, fail 4, skipped 1 | end 16:54:53 CDT.
+     The 4 failures are ONLY the new repro's A1/A2 x 2 drivers (EXPECT=fixed, failing by design). Without the file: 1256/1255/0/1, the same as P2-115b run 2.
+   focused-pg.txt (sqljs + PGlite + TCP pg), 16:55:09-16:55:48 CDT:
+     student-once-per-date-p2-115b: 69/69
+     guardian-arrival-p2-077 + security-nf9-11-p2-101 + visit-student-guardians-p2-077b: 90/90
+     stale-party-arrival-p2-116b (EXPECT=baseline): 18/18 (EXPECT=fixed on pg is in prefix-repro-fixed: A1/A2 fail)
+   acceptance-p2-108d-pg.txt: P2-108d delegate journey on TCP pg (API :4185, persistence pg): 10/10. Stack: acceptance-p2-108d-stack.json.
