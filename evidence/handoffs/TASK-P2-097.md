@@ -641,3 +641,7 @@ Same branch, second commit. Only status/evidence cells (and the derived Counts) 
 - **PRD-006.4 → Blocked**, per P2-098 (`evidence/handoffs/TASK-P2-098.md`, `evidence/test-runs/2026-10-25-p2-098-display-staging-scope/`). "Blocked" is not one of the matrix's three defined statuses (Rules section unchanged, per the brief); flagged to Coordinator.
 - **PRD-009.1 / T41 → Not met** (unchanged), re-verified at main `9077a89`: no bus/walker dismissal route; no route writes `absent`, visit `exited` or batch `closed` (refs in the cells).
 - Counts now Met 4 / Not met 2 / Blocked 1 / Unverified 3. Header "as of main `1a6d0f5`" left as is (not a status cell); refreshed cells carry their own SHA.
+
+## Part 17: P2-097o (Blocked status rule in the RG-016 matrix)
+
+Docs-only, branched from `3d90f9a`. Adds **Blocked** to the matrix "Rules used" section, defined as "not met, because it cannot be verified while a required component is not built", using the definition Coordinator approved as integrator, as reported by Coordinator. A Blocked row counts as not met for closure and must never loosen any criterion. The PRD-006.4 cell now points to this rule instead of noting that the status was undefined. No criteria text, other status, or count changed. The delegation routes' "Contract ahead of implementation" text stays as it is; Coordinator is tracking it as a backlog item.
