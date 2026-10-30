@@ -105,3 +105,46 @@ export async function completeIdempotentOrReplay(
     : stored.body;
   return { status: stored.status, body: b };
 }
+
+/** P2-110: internal signal that another request already stored a record for this key (rolls the create back). */
+class IdempotencyKeyTaken extends Error {}
+
+/**
+ * P2-110: run a create and store its idempotency record in ONE transaction. The record is inserted with
+ * ON CONFLICT DO NOTHING after the create's writes; if another request with the same (actor, route, target, key)
+ * stored a record first (pg: this insert waits for that transaction and then matches 0 rows; sqlite/PGlite:
+ * transactions are serialized), this request's writes are rolled back and it returns what that record says:
+ * same request body -> the stored status/body (the existing replay convention, beginIdempotent); different body
+ * -> 409 IDEMPOTENCY_KEY_REUSE. So same-key concurrency creates exactly one row set and never surfaces the
+ * primary-key violation as a 5xx. `toStored` maps the response to what may be persisted (e.g. strip secrets).
+ */
+export async function createIdempotentInTx<T>(
+  db: DbClient,
+  opts: { actorId: string; route: string; target: string; key: string; requestBody: unknown; status: number },
+  create: () => Promise<T>,
+  toStored: (created: T) => unknown,
+): Promise<{ status: number; body: unknown; replay: boolean }> {
+  const requestHash = sha256(JSON.stringify(opts.requestBody ?? null));
+  try {
+    const created = await db.transaction(async () => {
+      const result = await create();
+      const res = await db.run(
+        `INSERT INTO idempotency_record
+          (actor_id, route, target, key, request_hash, response_status, response_body)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (actor_id, route, target, key) DO NOTHING`,
+        [opts.actorId, opts.route, opts.target, opts.key, requestHash, opts.status, JSON.stringify(toStored(result))],
+      );
+      if (Number(res.changes) !== 1) throw new IdempotencyKeyTaken();
+      return result;
+    });
+    return { status: opts.status, body: created, replay: false };
+  } catch (err) {
+    if (!(err instanceof IdempotencyKeyTaken)) throw err;
+    const prior = await beginIdempotent(db, opts); // throws 409 IDEMPOTENCY_KEY_REUSE on a different body
+    if (!prior) {
+      throw new ApiError(409, 'IDEMPOTENCY_CONFLICT', 'A concurrent request with this Idempotency-Key did not complete; retry');
+    }
+    return { status: prior.status, body: prior.body, replay: true };
+  }
+}
