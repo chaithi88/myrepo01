@@ -1,0 +1,97 @@
+# product=f5a52e12 (worktree HEAD=52ee94cf, product diff vs f5a52e12: 0 files, dirty product files: 0) tree=/workspace/rideguard-wt-security-p2115s-f5a driver=sqljs probe=regr-probe-p2111s-nf17.test.mts PROBE_EXPECT= PATTERN= STRESS= R2= R3=
+TAP version 13
+# PROBE[sqljs] P0-control PASS :: validate 200/ok valid=true reason=null studentId=A visitEcho=yes partyRows=1 replay=same revalidate 200/ok valid=true reason=null studentId=A visitEcho=yes partyRows=1 qrAuditDelta=0 reserve 200/ok commit 200/ok handoff 200/ok
+# Subtest: P2-111s NF-17 recheck (sqljs, mode=post)
+    # Subtest: P0 positive control: right student + visit -> valid:true, exactly one visit_party row; re-validate (new key) no new row; same-key replay identical; full release 200
+    ok 1 - P0 positive control: right student + visit -> valid:true, exactly one visit_party row; re-validate (new key) no new row; same-key replay identical; full release 200
+      ---
+      duration_ms: 52.87909
+      ...
+# PROBE[sqljs] i-other-student PASS :: 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same replayAddedWrites=[] idemRows=1 idemLeak=false; reserve 409/VISIT_MISMATCH gReserve(B) 409/VISIT_MISMATCH handoff(dB) 403/AUTHORIZATION_INVALID
+    # Subtest: i pass A vs visit carrying only B (same school)
+    ok 2 - i pass A vs visit carrying only B (same school)
+      ---
+      duration_ms: 17.921709
+      ...
+# PROBE[sqljs] i-b-sibling PASS :: pass A on A+B visit 200/ok valid=true reason=null studentId=A visitEcho=yes (expected valid); pass B on A-only visit: 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same replayAddedWrites=[] idemRows=1 idemLeak=false
+    # Subtest: i-b shared car: pass A vs visit carrying B and C? (siblings A+B, control: A on it -> valid) and B-only sibling visit
+    ok 3 - i-b shared car: pass A vs visit carrying B and C? (siblings A+B, control: A on it -> valid) and B-only sibling visit
+      ---
+      duration_ms: 12.261311
+      ...
+# PROBE[sqljs] ii-a-dismissal-elsewhere-still-on-visit PASS :: 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same replayAddedWrites=[] idemRows=1 idemLeak=false; reserve 409/VISIT_MISMATCH handoff 409/NOT_ASSOCIATED
+    # Subtest: ii-a A dismissal re-bound to vC while A STILL in visit_student of vA
+    ok 4 - ii-a A dismissal re-bound to vC while A STILL in visit_student of vA
+      ---
+      duration_ms: 12.045929
+      ...
+# PROBE[sqljs] ii-b-dismissal-elsewhere-and-removed PASS :: 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same replayAddedWrites=[] idemRows=1 idemLeak=false; reserve 409/VISIT_MISMATCH handoff 409/NOT_ASSOCIATED
+    # Subtest: ii-b A dismissal re-bound to vC AND A removed from vA
+    ok 5 - ii-b A dismissal re-bound to vC AND A removed from vA
+      ---
+      duration_ms: 9.694735
+      ...
+# PROBE[sqljs] iii-removed-from-visit PASS :: 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same replayAddedWrites=[] idemRows=1 idemLeak=false; reserve 409/VISIT_MISMATCH handoff 409/NOT_ASSOCIATED
+    # Subtest: iii A removed from vA (dismissal unbound)
+    ok 6 - iii A removed from vA (dismissal unbound)
+      ---
+      duration_ms: 8.369584
+      ...
+# PROBE[sqljs] iv-other-date-not-on-visit PASS :: 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same replayAddedWrites=[] idemRows=1 idemLeak=false
+    # Subtest: iv other-date session, visit does NOT carry A
+    ok 7 - iv other-date session, visit does NOT carry A
+      ---
+      duration_ms: 7.306817
+      ...
+# PROBE[sqljs] v-disassociated-visit PASS :: 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same replayAddedWrites=[] idemRows=1 idemLeak=false; reserve 409/VISIT_DISASSOCIATED handoff 409/VISIT_DISASSOCIATED
+    # Subtest: v disassociated visit that carries A
+    ok 8 - v disassociated visit that carries A
+      ---
+      duration_ms: 12.591323
+      ...
+# PROBE[sqljs] vi-date-only PASS :: 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same replayAddedWrites=[] idemRows=1 idemLeak=false; reserve 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-10-30 does not match session school_date 2027-03-04) handoff 403/AUTHORIZATION_INVALID
+    # Subtest: vi session-date mismatch with A STILL in visit_student (date-only)
+    ok 9 - vi session-date mismatch with A STILL in visit_student (date-only)
+      ---
+      duration_ms: 10.297216
+      ...
+# PROBE[sqljs] vi-b-date-and-dismissal-elsewhere PASS :: 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same replayAddedWrites=[] idemRows=1 idemLeak=false; reserve 409/DELEGATION_DATE_MISMATCH
+    # Subtest: vi-b date mismatch + dismissal bound elsewhere, A still in visit_student
+    ok 10 - vi-b date mismatch + dismissal bound elsewhere, A still in visit_student
+      ---
+      duration_ms: 10.210628
+      ...
+# PROBE[sqljs] X-cross-school PASS :: X1 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same replayAddedWrites=[] idemRows=1 idemLeak=false | X2 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same replayAddedWrites=[] idemRows=1 idemLeak=false | X3 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same replayAddedWrites=[] idemRows=1 idemLeak=false
+    # Subtest: X cross-school: Oak pass vs Pine visit (Oak and Pine verifier); Pine pass vs Oak visit
+    ok 11 - X cross-school: Oak pass vs Pine visit (Oak and Pine verifier); Pine pass vs Oak visit
+      ---
+      duration_ms: 17.673864
+      ...
+# PROBE[sqljs] O-revoked-wrong-visit-echo PASS :: 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same replayAddedWrites=[] idemRows=1 idemLeak=false
+# PROBE[sqljs] VERDICT mode=post fails=[]
+# PROBE[sqljs] SUMMARY P0-control=PASS i-other-student=PASS i-b-sibling=PASS ii-a-dismissal-elsewhere-still-on-visit=PASS ii-b-dismissal-elsewhere-and-removed=PASS iii-removed-from-visit=PASS iv-other-date-not-on-visit=PASS v-disassociated-visit=PASS vi-date-only=PASS vi-b-date-and-dismissal-elsewhere=PASS X-cross-school=PASS O-revoked-wrong-visit-echo=PASS
+    # Subtest: O ordering: revoked pass for A on a visit NOT carrying A -> what is echoed?
+    ok 12 - O ordering: revoked pass for A on a visit NOT carrying A -> what is echoed?
+      ---
+      duration_ms: 8.135832
+      ...
+    # Subtest: VERDICT
+    ok 13 - VERDICT
+      ---
+      duration_ms: 1.151676
+      ...
+    1..13
+ok 1 - P2-111s NF-17 recheck (sqljs, mode=post)
+  ---
+  duration_ms: 463.331998
+  type: 'suite'
+  ...
+1..1
+# tests 13
+# suites 1
+# pass 13
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 862.652635

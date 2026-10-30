@@ -1,0 +1,53 @@
+# product=27c4e6de (worktree HEAD=27c4e6de, product diff vs 27c4e6de: 0 files, dirty product files: 0) tree=/workspace/rideguard-wt-security-p2115s-ctl27c driver=sqljs probe=probe-p2115s-mspy.test.mts PROBE_EXPECT= PATTERN= STRESS= R2= R3=
+TAP version 13
+# PROBE[sqljs] MSPY partial ::
+# '': 404/RESERVATION_UNKNOWN idemRows=0 statements=5 idemReads=1 idemWrites=0
+#    1. get: SELECT id, display_name, deactivated_at FROM app_user WHERE id = ?
+#    2. get: SELECT tenant_id, school_id, roles_json, deactivated_at, version FROM membership WHERE user_id = ? AND school_
+#    3. get: SELECT request_hash, response_status, response_body FROM idempotency_record WHERE actor_id = ? AND route = ? A
+#    4. get: SELECT * FROM release_reservation WHERE school_id = ? AND idempotency_key = ? AND release_commit_id IS NOT NUL
+#    5. get: SELECT * FROM release_reservation WHERE id = ? AND school_id = ?
+# Subtest: P2-115s OBS-13 spy (sqljs)
+    # Subtest: statements before the 422
+    not ok 1 - statements before the 422
+      ---
+      duration_ms: 33.198188
+      location: '/workspace/rideguard-wt-security-p2115s-f5a/evidence/test-runs/2026-10-30-p2-115s-security-nf18-recheck/probe-p2115s-mspy.test.mts:1:1191'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly equal:
+        
+        404 !== 422
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 422
+      actual: 404
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-security-p2115s-f5a/evidence/test-runs/2026-10-30-p2-115s-security-nf18-recheck/probe-p2115s-mspy.test.mts:27:82)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Promise.all (index 0)
+        async Suite.run (node:internal/test_runner/test:1135:7)
+        async Test.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    1..1
+not ok 1 - P2-115s OBS-13 spy (sqljs)
+  ---
+  duration_ms: 253.470237
+  type: 'suite'
+  location: '/workspace/rideguard-wt-security-p2115s-f5a/evidence/test-runs/2026-10-30-p2-115s-security-nf18-recheck/probe-p2115s-mspy.test.mts:1:959'
+  failureType: 'subtestsFailed'
+  error: '1 subtest failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..1
+# tests 1
+# suites 1
+# pass 0
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 703.239661
