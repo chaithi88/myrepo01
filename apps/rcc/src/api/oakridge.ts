@@ -38,4 +38,6 @@ export const STUDENT_LABELS: Record<string, string> = {
   [OAKRIDGE.studentAlice]: 'Alice Synthetic',
   [OAKRIDGE.studentBob]: 'Bob Synthetic',
   [OAKRIDGE.studentJordan]: 'Jordan Synthetic',
+  // P2-118r2 F4 (QA P2-108h): seed IDS.studentRiley (synthetic; seed name 'Riley Quinn').
+  '44444444-4444-4444-8444-444444444405': 'Riley Synthetic',
 };

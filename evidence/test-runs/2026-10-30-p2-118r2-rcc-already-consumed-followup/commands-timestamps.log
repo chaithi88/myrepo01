@@ -1,0 +1,21 @@
+setup-npm-ci | npm ci | start 2026-10-30 17:47:50 CDT | end 2026-10-30 17:48:01 CDT | exit 0
+setup-package-builds | npm run build -w @rideguard/domain -w @rideguard/api-client -w @rideguard/device-adapters -w @rideguard/ui | start 2026-10-30 17:48:01 CDT | end 2026-10-30 17:48:05 CDT | exit 0
+setup-tcp-postgres-npm-ci | npm ci | start 2026-10-30 17:48:20 CDT | end 2026-10-30 17:48:21 CDT | exit 0
+fail-first-unit | npx vitest run src/lib/p2118r2Followup.test.tsx --reporter=verbose | start 2026-10-30 17:50:05 CDT | end 2026-10-30 17:50:08 CDT | exit 1
+fail-first-realapi-sqljs | env RUN_ALL_REALAPI=1 RCC_EXPECT_P2094=1 RCC_EXPECT_P2094B=1 npx vitest run realapi/p2118r2.realapi.test.ts --reporter=verbose | start 2026-10-30 17:50:37 CDT | end 2026-10-30 17:50:39 CDT | exit 1
+setup-tcp-pg-start | initdb + pg_ctl start (embedded-postgres, 127.0.0.1:40377, data /tmp/rg-rcc-p2118r2-pg/data) | start 2026-10-30 17:51:31 CDT | end 2026-10-30 17:51:32 CDT | exit 0
+pass-after-fix-unit | npx vitest run src/lib/p2118r2Followup.test.tsx --reporter=verbose | start 2026-10-30 17:51:41 CDT | end 2026-10-30 17:51:45 CDT | exit 0
+pass-after-fix-realapi-sqljs | env RUN_ALL_REALAPI=1 RCC_EXPECT_P2094=1 RCC_EXPECT_P2094B=1 npx vitest run realapi/p2118r2.realapi.test.ts --reporter=verbose | start 2026-10-30 17:51:45 CDT | end 2026-10-30 17:51:46 CDT | exit 0
+tsc | npx tsc -p tsconfig.json --noEmit | start 2026-10-30 17:51:46 CDT | end 2026-10-30 17:51:49 CDT | exit 0
+build | npm run build | start 2026-10-30 17:51:49 CDT | end 2026-10-30 17:51:53 CDT | exit 0
+vitest-full | npx vitest run | start 2026-10-30 17:51:53 CDT | end 2026-10-30 17:51:59 CDT | exit 1
+realapi-default-sqljs | env RUN_ALL_REALAPI=1 RCC_EXPECT_P2094=1 RCC_EXPECT_P2094B=1 npx vitest run realapi --reporter=verbose | start 2026-10-30 17:51:59 CDT | end 2026-10-30 17:52:02 CDT | exit 0
+# attempt1 above (logs *-attempt1.log): vitest-full had 1 failure — p2096fStageValidation source check expects stageBatch to call applyError(err); the F2 helper replaced that call. Fixed by keeping applyError(err) and adding closeActionOnNetworkFailure after it. attempt2 below.
+pass-after-fix-unit | npx vitest run src/lib/p2118r2Followup.test.tsx --reporter=verbose | start 2026-10-30 17:52:28 CDT | end 2026-10-30 17:52:32 CDT | exit 0
+pass-after-fix-realapi-sqljs | env RUN_ALL_REALAPI=1 RCC_EXPECT_P2094=1 RCC_EXPECT_P2094B=1 npx vitest run realapi/p2118r2.realapi.test.ts --reporter=verbose | start 2026-10-30 17:52:32 CDT | end 2026-10-30 17:52:33 CDT | exit 0
+tsc | npx tsc -p tsconfig.json --noEmit | start 2026-10-30 17:52:33 CDT | end 2026-10-30 17:52:37 CDT | exit 0
+build | npm run build | start 2026-10-30 17:52:37 CDT | end 2026-10-30 17:52:40 CDT | exit 0
+vitest-full | npx vitest run | start 2026-10-30 17:52:40 CDT | end 2026-10-30 17:52:46 CDT | exit 0
+realapi-default-sqljs | env RUN_ALL_REALAPI=1 RCC_EXPECT_P2094=1 RCC_EXPECT_P2094B=1 npx vitest run realapi --reporter=verbose | start 2026-10-30 17:52:46 CDT | end 2026-10-30 17:52:48 CDT | exit 0
+realapi-tcp-pg | RG_QA_PG_ADMIN_URL=postgresql://rg_rcc_p2118r2:***@127.0.0.1:40377/postgres bash tests/acceptance/p2-108h/rcc-realapi-pg.sh <evidence>/realapi-tcp-pg (QA runner, unmodified: per realapi file a fresh migrated DB; CLOUD_DB_DRIVER=pg CLOUD_DATABASE_URL=<db> RUN_ALL_REALAPI=1 RCC_EXPECT_P2094=1 RCC_EXPECT_P2094B=1 npx vitest run realapi/<file> --reporter=verbose) | start 2026-10-30 17:52:56 CDT | end 2026-10-30 17:53:23 CDT | exit 0
+teardown-tcp-pg | pg_ctl stop -m fast + rm -rf /tmp/rg-rcc-p2118r2-pg (port 40377) | start 2026-10-30 17:53:29 CDT | end 2026-10-30 17:53:29 CDT | exit 0

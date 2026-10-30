@@ -1,0 +1,83 @@
+# (cwd apps/rcc; FIXED working tree on 48adb790) npx vitest run (start 2026-10-30 17:51:53 CDT)
+
+ RUN  v4.1.11 /workspace/rideguard-wt-rcc-p2118r2/apps/rcc
+
+ ❯ src/lib/p2096fStageValidation.test.tsx (13 tests | 1 failed) 34ms
+     × the hook shows the readable text for 422 VALIDATION and leaves every other error to applyError 12ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/lib/p2096fStageValidation.test.tsx > P2-096f: 422 VALIDATION from stageBatch renders readably > the hook shows the readable text for 422 VALIDATION and leaves every other error to applyError
+AssertionError: expected 'const stageBatch = useCallback(\n    …' to contain 'applyError(err)'
+
+- Expected
++ Received
+
+- applyError(err)
++ const stageBatch = useCallback(
++     async (batch: BatchDto) => {
++       if (!session || highImpactDisabled) return;
++       // P2-096f: students from the batch's visits, de-duplicated; an empty list is never sent.
++       const plan = planStageBatch(batch, visits);
++       if (!plan.send) {
++         setError(`${plan.code}: ${plan.message}`);
++         setAction({ phase: 'failed', label: 'stage batch', detail: plan.message });
++         return;
++       }
++       setAction({ phase: 'pending', label: 'stage batch' });
++       setError(null);
++       try {
++         await client.stageBatch(batch.batchId, plan.body);
++         await reloadSessionLists(session.sessionId);
++         setAction({ phase: 'committed', label: 'stage batch' });
++       } catch (err) {
++         if (err instanceof CloudApiError && isStageValidationError(err)) {
++           // 422 VALIDATION (P2-103): a body refusal, not a role denial or a version conflict.
++           const text = explainStageError(err);
++           setError(text);
++           setAction({ phase: 'failed', label: 'VALIDATION', detail: text });
++           return;
++         }
++         failAction('stage batch', err);
++       }
++     },
++     [applyError, client, failAction, highImpactDisabled, reloadSessionLists, session, visits],
++   );
++
++   const holdBatch = useCallback(
++     async (batch: BatchDto, reason?: string) => {
++       if (!session || highImpactDisabled) return;
++       await runAction('hold batch', async () => {
++         await client.holdBatch(batch.batchId, {
++           expectedVersion: batch.version,
++           reason: reason ?? 'RCC operator hold',
++         });
++         await reloadSessionLists(session.sessionId);
++       });
++     },
++     [client, highImpactDisabled, reloadSessionLists, runAction, session],
++   );
++
++   const holdDismissal = useCallback(
++     async (dismissal: DismissalDto, reason?: string, responsibleStaffId?: string | null) => {
++       if (!session || highImpactDisabled) return;
++       await runAction('hold student', async () => {
++         const built = buildDismissalHoldB
+
+ ❯ src/lib/p2096fStageValidation.test.tsx:163:18
+    161|     expect(body).toContain('isStageValidationError(err)');
+    162|     expect(body).toContain('explainStageError(err)');
+    163|     expect(body).toContain('applyError(err)');
+       |                  ^
+    164|   });
+    165| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 33 passed (34)
+      Tests  1 failed | 304 passed (305)
+   Start at  17:51:54
+   Duration  4.96s (transform 3.38s, setup 0ms, import 7.60s, tests 8.56s, environment 9.13s)
+
+exit=1

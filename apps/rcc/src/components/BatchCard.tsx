@@ -12,6 +12,7 @@ import { planStageBatch } from '../lib/stageBatch.js';
 import { dismissalOutcomeView } from '../lib/dismissalOutcome.js';
 import { ActionChip } from './ActionChip.js';
 import { STUDENT_LABELS } from '../api/oakridge.js';
+import { isAlreadyConsumedBlock } from '../lib/serverCodes.js';
 import { handoffBlockText } from '../lib/handoffBlock.js';
 
 function toneClass(tone: ReturnType<typeof dismissalOutcomeView>['tone']): string {
@@ -138,6 +139,12 @@ export function BatchCard(props: {
           const handoffBlocked = handoffBlockText(visit, props.handoffBlocks?.[d.dismissalId]);
           // Next step is the handoff itself: do not offer it for a known-disassociated visit.
           const handoffNext = d.state === 'ready_for_pickup';
+          // P2-118r2 (F1): an ALREADY_CONSUMED refusal blocks Advance on this row in ANY state
+          // (also release_authorized → confirm-physical), since a retry gets the same 409. F3: the
+          // disabled control carries the refusal text as its tooltip.
+          const advanceBlocked = Boolean(
+            handoffBlocked && (handoffNext || isAlreadyConsumedBlock(props.handoffBlocks?.[d.dismissalId])),
+          );
           return (
             <div
               key={d.dismissalId}
@@ -160,9 +167,9 @@ export function BatchCard(props: {
               d.state !== 'dismissed_other_method' ? (
                 <ActionChip
                   label="Advance handoff (sim)"
-                  disabled={props.highImpactDisabled || Boolean(handoffBlocked && handoffNext)}
+                  disabled={props.highImpactDisabled || advanceBlocked}
                   onClick={() => props.onAdvanceDismissal(d, d.visitId!)}
-                  title="Ack → ready → handoff → physical (same school actor for M1 demo)"
+                  title={advanceBlocked && handoffBlocked ? handoffBlocked : 'Ack → ready → handoff → physical (same school actor for M1 demo)'}
                 />
               ) : null}
               {handoffBlocked ? (
