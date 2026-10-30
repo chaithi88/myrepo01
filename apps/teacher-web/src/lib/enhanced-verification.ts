@@ -10,6 +10,12 @@ import { GUARDIAN_PICKUP_NOT_MEMBER, NOTHING_RECORDED } from './guardianPickup';
 /** P2-093c: CROSS_SCHOOL_DENIED = not a member of the selected school (X-School-Id). */
 export const CROSS_SCHOOL_DENIED_NOT_MEMBER_COPY = `${GUARDIAN_PICKUP_NOT_MEMBER} ${NOTHING_RECORDED}`;
 
+/**
+ * P2-112t2: the only WRONG_SCOPE copy. Backend P2-112b sends one neutral server message
+ * ("Visit not found in school scope") for every wrong-visit refusal; it is never shown.
+ */
+export const WRONG_SCOPE_COPY = 'Not valid for this visit — not verified, nothing recorded';
+
 export type EnhancedChipId =
   | 'qr_validated'
   | 'driver_verified'
@@ -133,8 +139,9 @@ export function formatEnhancedDenial(code: string, message?: string): string {
     case 'WRONG_WINDOW':
       return `Wrong window — ${base}`;
     case 'WRONG_SCOPE':
-      // P2-112t: neutral copy. Since P2-111 WRONG_SCOPE also covers "pass student not on this visit".
-      return `Not valid for this visit — not verified, nothing recorded — ${base}`;
+      // P2-112t: neutral copy (since P2-111 also covers "pass student not on this visit").
+      // P2-112t2: fixed copy only; the server message is never appended.
+      return WRONG_SCOPE_COPY;
     case 'CROSS_SCHOOL_DENIED':
       // P2-093c: X-School-Id membership check (same N1 copy as guardianPickup); another school's records are a 404.
       return CROSS_SCHOOL_DENIED_NOT_MEMBER_COPY;

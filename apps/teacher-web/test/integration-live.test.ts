@@ -790,7 +790,8 @@ describe('teacher-web live pickup school scope (P2-085t, Pine actor vs Oak data)
     assert.equal(v.reasonCode, 'WRONG_SCOPE');
     assert.equal(v.studentId, null);
     assert.equal(v.delegationId, null);
-    assert.match(formatEnhancedDenial(v.reasonCode, ''), /^Not valid for this visit/);
+    // P2-112t2: exact neutral copy, server message never shown.
+    assert.match(formatEnhancedDenial(v.reasonCode, (v as { message?: string }).message), /^Not valid for this visit — not verified, nothing recorded$/);
   });
 
   it('Pine token claiming X-School-Id Oak -> 403 CROSS_SCHOOL_DENIED; honest copy', async () => {
