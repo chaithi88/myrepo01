@@ -1,0 +1,214 @@
+contracts | src tip 7e1774a | Sun Oct 25 16:34:45 CDT 2026 | --test-concurrency=2
+
+> @rideguard/contracts@0.0.2 test
+> node ./scripts/validate-schemas.mjs
+
+=== RideGuard contracts schema validation ===
+Payload schemas: 18
+PASS compile authorization-revoked.payload.schema.json
+PASS compile batch-exit-authorized.payload.schema.json
+PASS compile delegation-created.payload.schema.json
+PASS compile delegation-revoked.payload.schema.json
+PASS compile exception-created.payload.schema.json
+PASS compile exception-owner-assigned.payload.schema.json
+PASS compile exception-resolved.payload.schema.json
+PASS compile exception-secondary-approved.payload.schema.json
+PASS compile guardian-linked.payload.schema.json
+PASS compile handoff-committed.payload.schema.json
+PASS compile invitation-approved.payload.schema.json
+PASS compile invitation-created.payload.schema.json
+PASS compile invitation-denied.payload.schema.json
+PASS compile pickup-plan-change-cancelled.payload.schema.json
+PASS compile session-closed.payload.schema.json
+PASS compile session-reopened.payload.schema.json
+PASS compile staging-requested.payload.schema.json
+PASS compile visit-created.payload.schema.json
+PASS fixture guardian-linked.event.json
+PASS fixture invitation-created.event.json
+PASS fixture invitation-approved.event.json
+PASS fixture invitation-denied.event.json
+PASS fixture delegation-created.event.json
+PASS fixture delegation-revoked.event.json
+PASS fixture pickup-plan-change-cancelled.event.json
+PASS fixture exception-created.event.json
+PASS fixture exception-resolved.event.json
+PASS fixture session-closed.event.json
+PASS fixture session-reopened.event.json
+PASS fixture exception-secondary-approved.event.json
+PASS fixture exception-owner-assigned.event.json
+PASS negative bay-forbidden payload rejected
+PASS openapi has no bay property definitions
+PASS response exception-case.mismatched-disassociated.json (ExceptionCase)
+PASS response exception-case.invalid-qr-blocked.json (ExceptionCase)
+PASS response exception-case.late-parent-blocked.json (ExceptionCase)
+PASS response visit.disassociated.json (Visit)
+PASS response visit.associated.json (Visit)
+PASS response hold-dismissal.named-staff.json (HoldDismissalResponse)
+PASS response hold-dismissal.unnamed.json (HoldDismissalResponse)
+PASS response exception-case.no-session.json (ExceptionCase)
+PASS response session.reopened.json (Session)
+PASS response resolution-proposal.response.json (ResolutionProposalResponse)
+PASS response secondary-approval.response.json (SecondaryApprovalResponse)
+PASS response secondary-approval-request.proposal-id.json (SecondaryApprovalRequest)
+PASS response secondary-review.custody-approved.json (SecondaryReviewState)
+PASS response secondary-review.no-proposal.json (SecondaryReviewState)
+PASS response exception-owner-assign.response.json (AssignExceptionOwnerResponse)
+PASS response exception-owner-assign.first-owner.response.json (AssignExceptionOwnerResponse)
+PASS response assign-owner-request.valid.json (AssignExceptionOwnerRequest)
+PASS response hold-dismissal-request.valid.json (HoldDismissalRequest)
+PASS negative response exception-case.disassociation-resolves.invalid.json rejected (ExceptionCase)
+PASS negative response exception-case.forbidden-resolution.invalid.json rejected (ExceptionCase)
+PASS negative response visit.disassociation-marks-collected.invalid.json rejected (Visit)
+PASS negative response exception-case.empty-session-id.invalid.json rejected (ExceptionCase)
+PASS negative response session.unknown-status.invalid.json rejected (Session)
+PASS negative response secondary-approval-request.client-proposal.invalid.json rejected (SecondaryApprovalRequest)
+PASS negative response resolution-proposal-request.client-revision.invalid.json rejected (ResolutionProposalRequest)
+PASS negative response resolution-proposal-request.forbidden-resolution.invalid.json rejected (ResolutionProposalRequest)
+PASS negative response secondary-review.authorizes-resolution.invalid.json rejected (SecondaryReviewState)
+PASS negative response exception-owner-assign.grants-release.invalid.json rejected (AssignExceptionOwnerResponse)
+PASS negative response exception-owner-assign.no-reason.invalid.json rejected (AssignExceptionOwnerResponse)
+PASS negative response assign-owner-request.blank-reason.invalid.json rejected (AssignExceptionOwnerRequest)
+PASS negative response assign-owner-request.extra-field.invalid.json rejected (AssignExceptionOwnerRequest)
+PASS negative response hold-dismissal-request.restriction-detail.invalid.json rejected (HoldDismissalRequest)
+PASS C3 map: only mismatched_tag_plate executable; invalid_qr/late_parent blocked WORKFLOW_MISSING
+PASS P2-041c freezes: VERSION_REQUIRED 409 on close/reopen/secondary-approvals/memberships; SessionStatus includes closed and reopened; ExceptionCase.sessionId uuid|null and required; create still requires sessionId; retain path contracted (pickup_staff/rcc_operator, no exception_operator); C3 retain_missing_student blocked WORKFLOW_MISSING
+PASS exception-secondary-approved payload: sessionId null accepted, '' rejected
+PASS exception-resolved payload: sessionId null accepted, '' rejected
+PASS P2-041d freezes: approval takes {expectedVersion, proposalId}; proposal/revision server-owned; proposals and resolve exception_operator only; review read route present; error codes placed on the routes and statuses Backend returns; no proposal event, only the P2-048a owner route/event, retain contracted but C3 retain blocked, envelope unchanged
+PASS P2-048a contract: VISIT_DISASSOCIATED 409 on handoff/reserve-release/commit-consumption, re-checked at commit; on confirm-physical-handoff since P2-059a; on lock since P2-099; owner route: roles, Idempotency-Key, 403/404/409/422 codes, request and const-false flags; resolve unchanged
+PASS exception-owner-assigned payload: null session accepted; '' and grantsReleaseAuthority true rejected
+PASS P2-050c response dismissal-row.held-detail.json (DismissalRow)
+PASS P2-050c response dismissal-row.retained-detail.json (DismissalRow)
+PASS P2-050c response dismissal-row.plain.json (DismissalRow)
+PASS P2-050c response dismissal-row.held-no-detail.json (DismissalRow)
+PASS P2-050c response dismissal-row.held-null-detail.json (DismissalRow)
+PASS P2-050c response hold-dismissal.named-staff.json (DismissalRow)
+PASS P2-050c response hold-dismissal.unnamed.json (DismissalRow)
+PASS P2-050c response dismissal-list.response.json (DismissalListResponse)
+PASS P2-050c response session-snapshot.response.json (SessionSnapshot)
+PASS P2-050c response session-events.hello.json (SessionEventsHello)
+PASS P2-050c response session-events.ping.json (SessionPing)
+PASS P2-050c negative dismissal-row.collected-disposition.invalid.json rejected (DismissalRow)
+PASS P2-050c negative dismissal-row.held-safe-disposition.invalid.json rejected (DismissalRow)
+PASS P2-050c negative dismissal-row.disposition-state-mismatch.invalid.json rejected (DismissalRow)
+PASS P2-050c negative dismissal-row.detail-on-plain.invalid.json rejected (DismissalRow)
+PASS P2-050c negative dismissal-row.reason-without-disposition.invalid.json rejected (DismissalRow)
+PASS P2-050c negative dismissal-row.custody-narrative.invalid.json rejected (DismissalRow)
+PASS P2-050c negative session-snapshot.collected-row.invalid.json rejected (SessionSnapshot)
+PASS P2-050c negative dismissal-list.retained-handed-over.invalid.json rejected (DismissalListResponse)
+PASS P2-050c contract: all three surfaces share DismissalRow; optional fields, disposition enum, no reason list, E1 + retain notes, retain contracted but C3 retain blocked; field names match cloud-api toDto (9) and hold/retain responses
+PASS P2-048e response eligible-owners.response.json (EligibleExceptionOwnersResponse)
+PASS P2-048e response eligible-owners.empty.response.json (EligibleExceptionOwnersResponse)
+PASS P2-048e negative eligible-owners.email.invalid.json rejected (EligibleExceptionOwnersResponse)
+PASS P2-048e negative eligible-owners.guardian-role.invalid.json rejected (EligibleExceptionOwnersResponse)
+PASS P2-048e contract: GET only, listEligibleExceptionOwners, X-School-Id + exceptionId, no Idempotency-Key, 401/403 ROLE_DENIED/404 NOT_FOUND; roles, same-function, P2-059a policy, current-owner and grants-nothing notes; schema: userId/displayName/roles only, StaffRole[], empty allowed; owner route and resolve unchanged; C3 retain still blocked
+PASS P2-048g CROSS_SCHOOL_DENIED: owner + eligible-owners + 11 routes; shared SchoolIdHeader/Forbidden notes
+PASS P2-048g GET /dismissals live-session roles: school_admin, rcc_operator, classroom_staff, pickup_staff, enhanced_verifier, exception_operator
+PASS P2-048g 413 PayloadTooLarge: 42 operations with a request body reference it
+PASS P2-048g hold RESTRICTION_DETAIL_FORBIDDEN: restrictionDetail, custodyNarrative, custodyText, custodyDetail, narrative
+PASS P2-048g retain contracted, C3 retain blocked: retain path present, C3 retain blocked; owner and eligible-owners unchanged
+PASS P2-048i 413 PAYLOAD_TOO_LARGE frozen: matches cloud-api register.ts
+PASS P2-048i 400 VALIDATION for unparseable/empty/__proto__ bodies: 42 operations with a request body
+PASS P2-048i X-School-Id on every school-scoped operation: 63 operations (all but public /claims/*)
+PASS P2-048i response retain-dismissal-request.valid.json (RetainDismissalRequest)
+PASS P2-048i response retain-dismissal.response.json (RetainDismissalResponse)
+PASS P2-048i response retain-dismissal.response.json (DismissalRow)
+PASS P2-048i negative retain-dismissal-request.custody-narrative.invalid.json (RetainDismissalRequest)
+PASS P2-048i negative retain-dismissal-request.no-safe-disposition.invalid.json (RetainDismissalRequest)
+PASS P2-048i negative retain-dismissal.not-dismissed-other.invalid.json (RetainDismissalResponse)
+PASS P2-048i negative retain-dismissal.no-safe-disposition.invalid.json (RetainDismissalResponse)
+PASS P2-048i retain route as built: retain path contracted (pickup_staff/rcc_operator, no exception_operator); C3 retain_missing_student blocked WORKFLOW_MISSING; server body keys, roles and custody check match
+PASS P2-048i no pre-P2-056 drift notes; server has the P2-056 fixes: GET /dismissals LIVE_SESSION_READ_ROLES, hold/retain custody keys, 413/400 mapping
+PASS P2-048i POST /exceptions create owner/reviewer codes: matches exceptionsService.assertCreateParticipants
+PASS P2-059a owner eligibility names only school_admin and exception_operator: owner route, request, eligible-owners, create
+PASS P2-059a owner route 409 refusals and no notifications: ALREADY_RESOLVED, SESSION_CLOSED, OWNER_UNCHANGED (409, nothing written); no notifications
+PASS P2-059a reassignment invalidates pending secondary approvals: kept as invalidated (valid false, invalidatedAt), resolve 409 SECONDARY_APPROVAL_STALE, no new field
+PASS P2-059a owner_assigned event unchanged in shape
+PASS P2-059a request reserve-release-request.valid.json (ReserveReleaseRequest)
+PASS P2-059a negative reserve-release-request.no-visit.invalid.json (ReserveReleaseRequest)
+PASS P2-059a negative reserve-release-request.null-visit.invalid.json (ReserveReleaseRequest)
+PASS P2-059a reserve-release requires visitId; reserve and commit list VISIT_MISMATCH: VISIT_REQUIRED 422; VISIT_MISMATCH 409 on both; RESERVATION_VISIT_MISSING 409 on commit
+PASS P2-059a confirm-physical-handoff rejects a disassociated visit, writes nothing: lock also documents it (P2-099)
+PASS P2-059a unchanged invariants: resolve, owner callers, PAYLOAD_TOO_LARGE, retain + C3 blocked, X-School-Id
+PASS P2-059c family match: guardians + active delegates, no vehicle, fails closed
+PASS P2-059c delegation date: 409 DELEGATION_DATE_MISMATCH on reserve and commit
+PASS P2-059c eligible-owners empty (200) on resolved and session-closed
+PASS P2-059c any ownership change incl. first assignment invalidates approvals
+PASS P2-059c reason / safeDisposition maxLength 500 on every request: 13 request schemas; 500 accepted, 501 rejected
+PASS P2-059c past owners named in separation text
+PASS P2-059c VERSION_CONFLICT + STALE_VERSION + INVALID_TRANSITION on transitions: 9 routes
+PASS P2-059c retain bad staff is RESPONSIBLE_STAFF_INVALID, not CROSS_SCHOOL_DENIED
+PASS P2-065a close-session ack fields maxLength 500: 500 accepted, 501 rejected
+PASS P2-076 route present, POST only, operationId
+PASS P2-076 roles pickup_staff/enhanced_verifier only; multi-role stamped
+PASS P2-076 error codes per proposal table
+PASS P2-076 arrival is not authority; parent never writes; delegate QR only
+PASS P2-076 fixtures: 11 fixtures
+PASS P2-076 ADR-012 accepted and linked
+PASS P2-076b route present, GET only, operationId, params, no /v1
+PASS P2-076b roles pickup_staff/enhanced_verifier only
+PASS P2-076b error codes reuse existing only
+PASS P2-076b restricted opaque; names only; arrival semantics unchanged
+PASS P2-076b fixtures: 9 fixtures
+PASS P2-083a 409 PICKUP_RESTRICTED on plan-change create, guardian cancel, delegation create
+PASS P2-083a 403 no-link code on plan reads (restricted = no link; unified P2-084a)
+PASS P2-083a GuardianRelationship.restrictionRef null-only; restricted omitted; no hint field
+PASS P2-083a fixtures: 11 fixtures
+PASS P2-083a proposal PROPOSED, handoff OPEN items, status row
+PASS P2-084a canonical RELATIONSHIP_REQUIRED on every guardian no-link 403
+PASS P2-084a RELATIONSHIP_DENIED only as deprecated alias; never in examples
+PASS P2-084a list omission documented (restricted + expired-only); delegations by-id unchanged/OPEN
+PASS P2-084a fixtures: 7 fixtures
+PASS P2-084a handoff + status
+PASS P2-086a R-2: 409 NOT_ASSOCIATED defined (session, visit_student, bound visit); distinct from VISIT_DISASSOCIATED
+PASS P2-086a R-1: Enhanced needs committed consumption -> 403 AUTHORIZATION_INVALID
+PASS P2-086a check order and C1 left open
+PASS P2-086a reserve/commit/arrival keep VISIT_MISMATCH (unchanged)
+PASS P2-086a fixtures + design note + handoff: 4 fixtures
+PASS P2-088c routes present, POST only, no /v1, operationIds, pickup_staff only
+PASS P2-088c party from visit_party, never client; D7 partyType only
+PASS P2-088c codes: reuse existing; DELEGATION_DATE_MISMATCH after VISIT_MISMATCH; replay true
+PASS P2-088c NF-1 on delegation routes, NF-2 at handoff; neutral on refusal auditing
+PASS P2-088c fixtures: 17 fixtures
+PASS P2-088q-amb AMB-1 consumed grant reserve → VISIT_MISMATCH (binding before grant state)
+PASS P2-088q-amb AMB-2 DELEGATION_MISMATCH documented on commitDelegationConsumption
+PASS P2-088q-amb AMB-3 other-school resource → opaque 404 NOT_FOUND; CROSS_SCHOOL_DENIED only for membership
+PASS P2-088q-amb fixtures: 3 fixtures
+PASS P2-097 DelegatePassSnapshot.timezone is optional, nullable IANA string
+PASS P2-097 all four claim routes return DelegatePassSnapshot: 4 routes
+PASS P2-097 fixtures: 8 fixtures
+PASS P2-097 amendment: schoolDate/windowStart/windowEnd nullable only for outcome invalid or denied (P2-097d): 7 grant-backed outcomes reject null
+PASS P2-097p4 close 409: oneOf DispositionIncompleteError | plain ErrorBody (other codes)
+PASS P2-097p4 DispositionIncompleteError shape frozen (state enum = non-terminal only)
+PASS P2-097p4 details closed (extra key rejected); top-level body stays open like ErrorBody
+PASS P2-097p4 fixtures (schema + count/order/message rules): 7 fixtures
+PASS P2-097p5 MeResponse.memberships[].timezone is optional, nullable IANA string (minLength 1), same meaning as DelegatePassSnapshot.timezone
+PASS P2-097p5 admin Membership component unchanged (no timezone)
+PASS P2-097p5 fixtures: 4 fixtures
+PASS P2-097b authorizeHandoff documents driver verification + authorized_driver gates as built, both OPEN for Chandra
+PASS P2-097b authorizeHandoff documents as-built 404 codes and no replay flag
+PASS P2-097b confirmPhysicalHandoff documents replay as built and a separate staff action
+PASS P2-097b reserveVisitRelease documents edgeEpoch source + known gap; request schema unchanged
+PASS P2-097b reserve keeps restricted party → VISIT_MISMATCH (P2-087 §6) and never PICKUP_RESTRICTED
+PASS P2-097d DelegatePassSnapshot: null dates allowed for invalid and denied only; descriptions say so
+PASS P2-097d DelegatePassSnapshot fixtures (denied nulls valid; eligible nulls / denied "" rejected): 4 fixtures
+PASS P2-097d DispositionIncompleteError ordering pinned to toLowerCase + UTF-16 code units: 2 fixtures
+PASS P2-097p7 MeResponse.authMode optional, deprecated, plain string (no const)
+PASS P2-097p7 fixtures (server shape without authMode valid; legacy authMode synthetic still valid): 5 fixtures
+PASS P2-097f lockBatch documents VISIT_DISASSOCIATED with order, no-write and example; fixture is ErrorBody
+PASS P2-097g StageBatchRequest.studentIds required, minItems 1, uniqueItems, uuid items
+PASS P2-097g request fixtures (1 valid, 6 invalid): 7 fixtures
+PASS P2-097g stageBatch declares 401/403/404/422 with server codes, order, no-write and P2-103 conformance
+PASS P2-097h validateQrPresentation 409 VISIT_PARTY_CONFLICT (bound rows only; Q3 OPEN) + audit actions
+PASS P2-097h commitDelegationConsumption 409 lists IDEMPOTENCY_KEY_REUSE (different delegation or reservation)
+PASS P2-097h authorizeHandoff NF-10 binding replaces "any verification on that visit"; person binding OPEN
+PASS P2-097i case-only duplicate fixture: schema accepts (uniqueItems is exact), documented rule rejects
+PASS P2-097j Invitation declares expiresAt/acceptedAt (date-time, nullable, required) and acceptToken (secret)
+PASS P2-097j Invitation fixtures (create with token, accept, school list; unknown field rejected): 1 fixtures
+PASS P2-097j acceptToken appears only on the createInvitation fixture, never on accept/list bodies
+PASS P2-097j ImportJob schema closed, ISO timestamps, referenced by all four import routes
+PASS P2-097j ImportJob fixtures (validated, committed, replay, rejected; csvText rejected): 5 fixtures
+PASS P2-097j Session.schoolDate is format date (YYYY-MM-DD since P2-104): 2 fixtures
+---
+passed=204 failed=0
+exit=0

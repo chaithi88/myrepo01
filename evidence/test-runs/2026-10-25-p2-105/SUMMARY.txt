@@ -1,0 +1,43 @@
+TASK P2-105 (Security NF-13, MEDIUM): createInvitation acceptToken must not be stored or replayed via idempotency_record
+Branch task/P2-105-invitation-token-idempotency; base main be5878a (contains Architect c395484). Prep only: local, not pushed or merged.
+Commits: 4fa255d fix + failing-first test | 7e1774a standalone cleanup script + test | tip = evidence commit (see handoff)
+Throwaway pg: 127.0.0.1:55305, /tmp/pg-p2105 (scram, random pw, redacted). Torn down; see teardown.txt.
+Untouched: demo ports, rideguard_cloud, contracts, migrations, seeds, auth. Concurrency: --test-concurrency=2, files run sequentially.
+
+PRE-FIX (be5878a src): prefix-new-test-3drivers-be5878a.txt, 9 tests, 3 pass / 6 fail
+  invitation-token-idempotency-p2-105 (3 per driver): sqljs 1/3 | PGlite 1/3 | pg 1/3
+    (1) stored response_body has acceptToken (plaintext)            FAIL on all 3 drivers
+    (2) same-key replay returns acceptToken (fails on the before-use check; the after-use replay reads the same stored body)  FAIL on all 3
+    (3) first 201 returns a working token                           (inside test 1; held until the failing assertion)
+    (4) different body -> 409 IDEMPOTENCY_KEY_REUSE, hash unchanged PASS on all 3
+
+POST-FIX
+  interim at 4fa255d (fix only): interim-full-sqljs-4fa255d.txt 1051/0/1skip, interim-full-pglite-4fa255d.txt 1053/0/1skip
+    (the cleanup test file appeared during the PGlite run; superseded by final-*)
+  final at 7e1774a (fix + cleanup):
+    new tests, 3 drivers          final-new-tests-3drivers.txt  12/12 (fix 3 + cleanup 1, per driver)
+    focused pg: P2-104 invitation expiry + ISO, 3 drivers  final-focused-pg-p2104.txt  54/54
+    focused pg: P2-088 guardian-reserve-commit + release-commit-race (pg)  final-focused-pg-p2088.txt  31/31
+    full sql.js                   final-full-sqljs.txt          1054 tests: 1053 pass / 0 fail / 1 skip
+    full PGlite                   final-full-pglite.txt         1054 tests: 1053 pass / 0 fail / 1 skip
+    tsc (cloud-api)               final-tsc.txt                 exit 0
+    contracts                     final-contracts.txt           passed=204 failed=0
+
+REBASED ONTO main 6e95e91 (final base; main had not moved past 6e95e91 for services/cloud-api at Fri Oct 30 13:28 CDT)
+Rebased SHAs: 31c8bf7 fix + failing-first test (was 4fa255d) | 82ef7cb cleanup script + test (was 7e1774a) | aa0a49e evidence (pre-rebase runs)
+  | final evidence commit = this commit (rebased-6e95e91/ runs + corrected P2-014 pg) | REBASE-READY.txt names the tip.
+Runs at aa0a49e on 6e95e91 (code identical to 82ef7cb): rebased-6e95e91/
+  full sql.js                         full-sqljs.txt                      1054 tests: 1053 pass / 0 fail / 1 skip
+  full PGlite                         full-pglite.txt                     1054 tests: 1053 pass / 0 fail / 1 skip
+  P2-105 new tests sqljs+PGlite+pg    new-tests-3drivers.txt              12/12 (4 per driver)
+  P2-105 new tests, pg re-run Oct 30  new-tests-3drivers-pg-rerun.txt     12/12 (sqljs 4, PGlite 4, pg 4)  throwaway pg 127.0.0.1:55307
+  main P2-014 sql.js                  p2014-sqljs.txt                     15/15
+  main P2-014 PGlite                  p2014-pglite.txt                    15/15
+  main P2-014 TCP pg (corrected)      p2014-pg.txt                        15/15  fresh per-file db, schema.sql + migrations 0001-0018 applied
+                                                                          by tests/acceptance/p2-054/pg-file-db.ts (same P2-049/P2-054 harness), seeded by the test,
+                                                                          verify: usedByTestFile=true tenants=2 users=10; db dropped
+  P2-014 TCP pg attempt 1 (Oct 25)    p2014-pg-attempt1-unmigrated-harness-error.txt  0 pass / 1 fail / 15 cancelled: 'relation "tenant" does not exist'
+                                                                          (DB never migrated; harness issue, not a product result; superseded)
+  tsc (cloud-api)                     tsc.txt                             exit 0
+  contracts                           contracts.txt                       passed=206 failed=0
+Throwaway pg for the Oct 30 re-runs: 127.0.0.1:55307, /tmp/pg-p2105x (scram, random pw, redacted); teardown recorded in the P2-107/P2-105b evidence.

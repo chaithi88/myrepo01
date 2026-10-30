@@ -250,6 +250,16 @@ export async function getDelegation(
   return toDto(expired);
 }
 
+/**
+ * P2-105b (Security NF-15): the create response minus its plaintext claimToken, for persisting in
+ * idempotency_record.response_body. The token is only on the first 201 (delegation_claim keeps its hash);
+ * a same-key replay returns the delegation without it.
+ */
+export function delegationIdempotencyBody<T extends { claimToken?: string }>(dto: T): Omit<T, 'claimToken'> {
+  const { claimToken: _secret, ...rest } = dto;
+  return rest;
+}
+
 export async function createDelegation(
   db: DbClient,
   actor: ActorContext,

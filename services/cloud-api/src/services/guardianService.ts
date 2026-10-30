@@ -257,6 +257,16 @@ export type InvitationDto = {
   acceptToken?: string;
 };
 
+/**
+ * P2-105 (Security NF-13): the create response minus its plaintext acceptToken, for persisting in
+ * idempotency_record.response_body. A same-key replay then returns the stored body without the token
+ * (the token is shown once, on the first 201; only accept_token_hash is kept).
+ */
+export function invitationIdempotencyBody(dto: InvitationDto): Omit<InvitationDto, 'acceptToken'> {
+  const { acceptToken: _secret, ...rest } = dto;
+  return rest;
+}
+
 async function mapInvitationRows(
   rows: Array<{
     id: string;

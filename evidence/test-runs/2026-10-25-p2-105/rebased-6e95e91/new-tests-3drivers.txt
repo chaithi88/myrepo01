@@ -1,0 +1,116 @@
+new P2-105 tests sqljs+pglite+pg | tip aa0a49e (rebased on main 6e95e91) | Sun Oct 25 16:38:15 CDT 2026 | --test-concurrency=2
+TAP version 13
+# Subtest: P2-105 cleanup strips legacy acceptToken from idempotency rows (sqljs)
+    # Subtest: dry run counts, apply strips only acceptToken, re-run changes 0, replay and accept still work
+    ok 1 - dry run counts, apply strips only acceptToken, re-run changes 0, replay and accept still work
+      ---
+      duration_ms: 39.098306
+      ...
+    1..1
+ok 1 - P2-105 cleanup strips legacy acceptToken from idempotency rows (sqljs)
+  ---
+  duration_ms: 196.191965
+  type: 'suite'
+  ...
+# Subtest: P2-105 cleanup strips legacy acceptToken from idempotency rows (pglite)
+    # Subtest: dry run counts, apply strips only acceptToken, re-run changes 0, replay and accept still work
+    ok 1 - dry run counts, apply strips only acceptToken, re-run changes 0, replay and accept still work
+      ---
+      duration_ms: 51.611881
+      ...
+    1..1
+ok 2 - P2-105 cleanup strips legacy acceptToken from idempotency rows (pglite)
+  ---
+  duration_ms: 2676.232031
+  type: 'suite'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-105","file":"/workspace/rideguard-wt-backend-p2105/services/cloud-api/test/invitation-token-cleanup-p2-105.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55305,"urlHost":"127.0.0.1","urlPort":55305,"url":"postgres://rg_p2105:***@127.0.0.1:55305/rg_p2105_94a4d34df3f34f0c","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55305,"current_database":"rg_p2105_94a4d34df3f34f0c","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-25T21:38:18.801Z"}
+# Subtest: P2-105 cleanup strips legacy acceptToken from idempotency rows (pg)
+    # Subtest: dry run counts, apply strips only acceptToken, re-run changes 0, replay and accept still work
+    ok 1 - dry run counts, apply strips only acceptToken, re-run changes 0, replay and accept still work
+      ---
+      duration_ms: 32.655191
+      ...
+    1..1
+ok 3 - P2-105 cleanup strips legacy acceptToken from idempotency rows (pg)
+  ---
+  duration_ms: 375.232535
+  type: 'suite'
+  ...
+# Subtest: P2-105 invitation acceptToken not stored or replayed via idempotency (sqljs)
+    # Subtest: (3)+(1) first 201 returns a working acceptToken; the stored idempotency row has no acceptToken and no token substring
+    ok 1 - (3)+(1) first 201 returns a working acceptToken; the stored idempotency row has no acceptToken and no token substring
+      ---
+      duration_ms: 23.246495
+      ...
+    # Subtest: (2) same-key replay returns the same invitation (201, no new row) without acceptToken, before and after the token is used
+    ok 2 - (2) same-key replay returns the same invitation (201, no new row) without acceptToken, before and after the token is used
+      ---
+      duration_ms: 9.678241
+      ...
+    # Subtest: (4) same key with a different body → 409 IDEMPOTENCY_KEY_REUSE; stored request_hash and body unchanged
+    ok 3 - (4) same key with a different body → 409 IDEMPOTENCY_KEY_REUSE; stored request_hash and body unchanged
+      ---
+      duration_ms: 9.16311
+      ...
+    1..3
+ok 4 - P2-105 invitation acceptToken not stored or replayed via idempotency (sqljs)
+  ---
+  duration_ms: 201.248182
+  type: 'suite'
+  ...
+# Subtest: P2-105 invitation acceptToken not stored or replayed via idempotency (pglite)
+    # Subtest: (3)+(1) first 201 returns a working acceptToken; the stored idempotency row has no acceptToken and no token substring
+    ok 1 - (3)+(1) first 201 returns a working acceptToken; the stored idempotency row has no acceptToken and no token substring
+      ---
+      duration_ms: 32.692377
+      ...
+    # Subtest: (2) same-key replay returns the same invitation (201, no new row) without acceptToken, before and after the token is used
+    ok 2 - (2) same-key replay returns the same invitation (201, no new row) without acceptToken, before and after the token is used
+      ---
+      duration_ms: 25.73729
+      ...
+    # Subtest: (4) same key with a different body → 409 IDEMPOTENCY_KEY_REUSE; stored request_hash and body unchanged
+    ok 3 - (4) same key with a different body → 409 IDEMPOTENCY_KEY_REUSE; stored request_hash and body unchanged
+      ---
+      duration_ms: 17.279846
+      ...
+    1..3
+ok 5 - P2-105 invitation acceptToken not stored or replayed via idempotency (pglite)
+  ---
+  duration_ms: 2713.549708
+  type: 'suite'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-105","file":"/workspace/rideguard-wt-backend-p2105/services/cloud-api/test/invitation-token-idempotency-p2-105.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55305,"urlHost":"127.0.0.1","urlPort":55305,"url":"postgres://rg_p2105:***@127.0.0.1:55305/rg_p2105_31645d749b094cc9","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55305,"current_database":"rg_p2105_31645d749b094cc9","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-25T21:38:18.845Z"}
+# Subtest: P2-105 invitation acceptToken not stored or replayed via idempotency (pg)
+    # Subtest: (3)+(1) first 201 returns a working acceptToken; the stored idempotency row has no acceptToken and no token substring
+    ok 1 - (3)+(1) first 201 returns a working acceptToken; the stored idempotency row has no acceptToken and no token substring
+      ---
+      duration_ms: 18.303574
+      ...
+    # Subtest: (2) same-key replay returns the same invitation (201, no new row) without acceptToken, before and after the token is used
+    ok 2 - (2) same-key replay returns the same invitation (201, no new row) without acceptToken, before and after the token is used
+      ---
+      duration_ms: 15.925645
+      ...
+    # Subtest: (4) same key with a different body → 409 IDEMPOTENCY_KEY_REUSE; stored request_hash and body unchanged
+    ok 3 - (4) same key with a different body → 409 IDEMPOTENCY_KEY_REUSE; stored request_hash and body unchanged
+      ---
+      duration_ms: 9.76832
+      ...
+    1..3
+ok 6 - P2-105 invitation acceptToken not stored or replayed via idempotency (pg)
+  ---
+  duration_ms: 363.134676
+  type: 'suite'
+  ...
+1..6
+# tests 12
+# suites 6
+# pass 12
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3732.415021
+exit=0
