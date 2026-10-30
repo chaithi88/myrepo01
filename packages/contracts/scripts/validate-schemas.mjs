@@ -2198,9 +2198,10 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
   const ops = Object.fromEntries(Object.values(doc.paths).flatMap((p) => Object.values(p)).filter((o) => o?.operationId).map((o) => [o.operationId, o]));
   const err = ajv.getSchema('rideguard-openapi#/components/schemas/ErrorBody');
   const want = {
-    acceptInvitation: ['INVITATION_TOKEN_CONSUMED', 'INVITATION_EXPIRED', 'INVITATION_NOT_OPEN', 'IDEMPOTENCY_KEY_REUSE'],
-    approveInvitation: ['INVITATION_EXPIRED', 'INVITATION_NOT_OPEN', 'VERSION_CONFLICT', 'IDEMPOTENCY_KEY_REUSE'],
-    denyInvitation: ['INVITATION_EXPIRED', 'INVITATION_NOT_OPEN', 'VERSION_CONFLICT', 'IDEMPOTENCY_KEY_REUSE'],
+    // P2-097m: IDEMPOTENCY_KEY_REUSE is checked by the route (beginIdempotent) before the service, so it is listed first.
+    acceptInvitation: ['IDEMPOTENCY_KEY_REUSE', 'INVITATION_TOKEN_CONSUMED', 'INVITATION_EXPIRED', 'INVITATION_NOT_OPEN'],
+    approveInvitation: ['IDEMPOTENCY_KEY_REUSE', 'INVITATION_EXPIRED', 'INVITATION_NOT_OPEN', 'VERSION_CONFLICT'],
+    denyInvitation: ['IDEMPOTENCY_KEY_REUSE', 'INVITATION_EXPIRED', 'INVITATION_NOT_OPEN', 'VERSION_CONFLICT'],
   };
   run('accept/approve/deny 409 list the built codes in server order, with an ErrorBody INVITATION_EXPIRED example', () => {
     for (const [op, codes] of Object.entries(want)) {
@@ -2226,7 +2227,7 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
   });
 }
 
-// P2-097l: createInvitation same-key replay omits acceptToken (pairs with Backend P2-105; provisional aa0a49e).
+// P2-097l: createInvitation same-key replay omits acceptToken (Backend P2-105 31c8bf7, on main; re-verified P2-097m at e1ca55d).
 {
   const yaml = require('js-yaml');
   const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
@@ -2259,6 +2260,67 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     if (!acceptToken) throw new Error('first 201 fixture must carry the token');
     if (JSON.stringify(rest) !== JSON.stringify(replay)) throw new Error('replay must equal first 201 minus acceptToken');
     return '2 fixtures';
+  });
+}
+
+// P2-097m: Delegation.claimToken first-201-only (Backend P2-105b f84f90e) and invitation approve/deny/accept
+// lost-race 409s (Backend P2-107 c1a2614 + 25f4509), as built on main e1ca55d.
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const dir = join(root, 'fixtures', 'responses');
+  const run = (name, fn) => { try { const r = fn(); console.log(`PASS P2-097m ${name}${r ? `: ${r}` : ''}`); passed += 1; } catch (err) { console.error(`FAIL P2-097m ${name}: ${err.message}`); failed += 1; } };
+  const flat = (x) => (x ?? '').replace(/\s+/g, ' ');
+  const ops = Object.fromEntries(Object.values(doc.paths).flatMap((p) => Object.values(p)).filter((o) => o?.operationId).map((o) => [o.operationId, o]));
+  const del = ajv.getSchema('rideguard-openapi#/components/schemas/Delegation');
+  const err = ajv.getSchema('rideguard-openapi#/components/schemas/ErrorBody');
+  const sortKeys = (o) => JSON.stringify(Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b))));
+  run('Delegation.claimToken is optional and described as first-201-only secret, replay omits it, hash only', () => {
+    const sch = doc.components.schemas.Delegation;
+    if (sch.required.includes('claimToken') || sch.required.includes('claimExpiresAt')) throw new Error('claimToken/claimExpiresAt must be optional');
+    const want = 'Secret. Returned only in the first 201 of createDelegation. An Idempotency-Key replay returns the same delegation without claimToken (claimExpiresAt still present). Never in GET responses; only the hash is stored. Clients must keep it from the first response.';
+    if (flat(sch.properties.claimToken.description).trim() !== want) throw new Error('claimToken description');
+  });
+  run('createDelegation 201 documents the replay; 409 declares IDEMPOTENCY_KEY_REUSE with an ErrorBody example', () => {
+    const op = ops.createDelegation;
+    const d = flat(op.responses['201'].description);
+    for (const k of ['The first response includes `claimToken`', 'without `claimToken` (`claimExpiresAt` still present) and with no replay flag', '409 `IDEMPOTENCY_KEY_REUSE`', 'delegationIdempotencyBody']) if (!d.includes(k)) throw new Error(`201 missing: ${k}`);
+    const c = op.responses['409'];
+    if (!flat(c.description).includes('`IDEMPOTENCY_KEY_REUSE`')) throw new Error('409 must name IDEMPOTENCY_KEY_REUSE');
+    const ex = c.content?.['application/json']?.examples?.keyReuse?.value;
+    if (ex?.code !== 'IDEMPOTENCY_KEY_REUSE' || !err(ex)) throw new Error('409 keyReuse example must be a valid ErrorBody');
+  });
+  run('delegation replay fixture is a valid Delegation without claimToken (claimExpiresAt kept) and otherwise equals the first 201', () => {
+    const first = loadJson(join(dir, 'delegation.created.response.json'));
+    const replay = loadJson(join(dir, 'delegation.created-replay.response.json'));
+    if (!del(first)) throw new Error(`first: ${JSON.stringify(del.errors)}`);
+    if (!del(replay)) throw new Error(`replay: ${JSON.stringify(del.errors)}`);
+    if ('claimToken' in replay || 'replay' in replay) throw new Error('replay must carry no token and no replay flag');
+    if (!replay.claimExpiresAt) throw new Error('replay keeps claimExpiresAt');
+    const { claimToken, ...rest } = first;
+    if (!claimToken || !/SYNTHETIC/.test(claimToken)) throw new Error('first 201 fixture must carry an obvious synthetic placeholder token');
+    if (sortKeys(rest) !== sortKeys(replay)) throw new Error('replay must equal first 201 minus claimToken');
+    if (ops.listDelegations.responses['200'].content['application/json'].schema.$ref !== '#/components/schemas/DelegationListResponse') throw new Error('list ref');
+    return '2 fixtures';
+  });
+  run('approve/deny/accept 409s state the lost-race codes as built, cite main, and carry no stale provisional refs', () => {
+    const race = {
+      approveInvitation: 'The same 409s (`INVITATION_EXPIRED`, `INVITATION_NOT_OPEN`, `VERSION_CONFLICT`) are returned when a concurrent request changes the invitation after the checks; exactly one transition succeeds; never 5xx.',
+      denyInvitation: 'The same 409s (`INVITATION_EXPIRED`, `INVITATION_NOT_OPEN`, `VERSION_CONFLICT`) are returned when a concurrent request changes the invitation after the checks; exactly one transition succeeds; never 5xx.',
+      acceptInvitation: 'The same 409s (`INVITATION_TOKEN_CONSUMED`, `INVITATION_EXPIRED`, `INVITATION_NOT_OPEN`) are returned when a concurrent request changes the invitation after the checks; exactly one accept succeeds; never 5xx.',
+    };
+    for (const [op, sentence] of Object.entries(race)) {
+      const d = flat(ops[op].responses['409'].description);
+      if (!d.includes(sentence)) throw new Error(`${op} lost-race sentence`);
+      if (!d.includes('`e1ca55d`')) throw new Error(`${op} must cite main e1ca55d`);
+      if (!d.includes('throwLostInvitationTransition') && op !== 'acceptInvitation') throw new Error(`${op} must cite the re-read`);
+    }
+    const acc = flat(ops.acceptInvitation.responses['409'].description);
+    if (!acc.includes('A lost race is a 409, not a 200') || !acc.includes('no `VERSION_CONFLICT` on this route')) throw new Error('accept: 409 not 200, no VERSION_CONFLICT');
+    if (!flat(ops.acceptInvitation.responses['200'].description).includes('Never includes `acceptToken`')) throw new Error('accept 200');
+    const all = readFileSync(openapiPath, 'utf8');
+    for (const k of ['aa0a49e', 'provisional P2-105', 'as built at `3186fb1`']) if (all.includes(k)) throw new Error(`stale wording: ${k}`);
+    return '3 routes';
   });
 }
 
