@@ -241,6 +241,13 @@ visit `bbbb2222-…11`, lane L1, Jordan), Pinecrest `…202`.
 > **P2-109 live cutover (rev 4):** the live run writes no journey data (k\*, v, g–j and x are refused on :5432/:4000). Journeys are verified only by
 > `cutover.sh cv` on an identical post-0018 copy (:55432/:4910). Chandra performs the live journeys per
 > [DEMO_SCRIPT.md](../evidence/test-runs/2026-10-30-p2-109-cutover-prep/DEMO_SCRIPT.md).
+>
+> **P2-109b (efce4fd, code-only restart 2026-10-30 3:05 PM CT):** the live demo now runs efce4fd; follow the updated demo script at
+> [DEMO_SCRIPT.md](../evidence/test-runs/2026-10-30-p2-109b-code-restart/DEMO_SCRIPT.md). The P2-109 rev-4 script above still documents the
+> arrangement and cv copy verification on 66775d3. On efce4fd, validate returns `200 valid:false WRONG_SCOPE` when the pass's student is not
+> on the visit (P2-111 / NF-17). **Security P2-111s:** a scan on a disassociated or wrong-day visit still shows **green** at validate
+> (NF-17 partial), so don't script it as a red case.
+
 Rule: validate ≠ consume. No **delegate** reserve-release / commit-consumption in the demo, no QR-bypass, no delegate-without-QR.
 **P2-109 demo arrangement (RG Coordinator 2:32 PM CT 2026-10-30, under Chandra's mandate to verify the principal journeys):**
 - Guardian journey first, end to end, on visit `bbbb…211` / Jordan (party Avery): arrival (§7a) → fresh driver
