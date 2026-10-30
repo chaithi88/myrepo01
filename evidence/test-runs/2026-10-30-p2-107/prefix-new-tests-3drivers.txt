@@ -1,0 +1,616 @@
+P2-107 PRE-FIX: new test invitation-decide-atomic-p2-107 on sqljs+PGlite+TCP pg (RG_TEST_TCP_PG=1, throwaway 127.0.0.1:55307) | src = 42594c7 (P2-105 final tip on main 6e95e91) + test only | Fri Oct 30 13:32:23 CDT 2026 | --test-concurrency=2
+TAP version 13
+# Subtest: P2-107 invitation approve/deny/expire are atomic conditional transitions (sqljs)
+    # Subtest: X1 approve: invite lazy-expired between approve's check and its write -> 409 INVITATION_EXPIRED, expired, no relationship
+    not ok 1 - X1 approve: invite lazy-expired between approve's check and its write -> 409 INVITATION_EXPIRED, expired, no relationship
+      ---
+      duration_ms: 34.878582
+      location: '/workspace/rideguard-wt-backend-p2107/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:1:4511'
+      failureType: 'testCodeFailure'
+      error: |-
+        active relationship from an expired invitation: {"state":"expired","version":2,"decided":false,"rels":1}
+        
+        1 !== 0
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 0
+      actual: 1
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2107/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:142:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Promise.all (index 0)
+        async Suite.run (node:internal/test_runner/test:1135:7)
+        async Test.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: X1 deny: invite lazy-expired between deny's check and its write -> 409 INVITATION_EXPIRED, stays expired
+    not ok 2 - X1 deny: invite lazy-expired between deny's check and its write -> 409 INVITATION_EXPIRED, stays expired
+      ---
+      duration_ms: 8.738813
+      location: '/workspace/rideguard-wt-backend-p2107/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:1:5376'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"invitationId":"ca9d13ee-2e9b-4a7a-aefb-602e0ec48a05","schoolId":"22222222-2222-4222-8222-222222222201","familyId":null,"guardianUserId":"af7ca1b5-90b5-4472-83c0-93521c725c47","guardianDisplayName":"P2-107 guardian","studentId":"44444444-4444-4444-8444-444444444401","studentDisplayName":"Alice Synthetic","state":"expired","permissions":["view_today"],"note":"P2-107 synthetic","issuedByUserId":"33333333-3333-4333-8333-333333333304","createdAt":"2026-10-30T18:32:23.811Z","expiresAt":"2026-10-30T18:32:23.812Z","acceptedAt":null,"version":2}
+        + actual - expected
+        
+        + '200/ok'
+        - '409/INVITATION_EXPIRED'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: '409/INVITATION_EXPIRED'
+      actual: '200/ok'
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2107/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:160:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: X2 approve vs deny: a deny lands between approve's check and its write -> approve 409 INVITATION_NOT_OPEN, denied, no relationship
+    not ok 3 - X2 approve vs deny: a deny lands between approve's check and its write -> approve 409 INVITATION_NOT_OPEN, denied, no relationship
+      ---
+      duration_ms: 8.823499
+      location: '/workspace/rideguard-wt-backend-p2107/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:1:5877'
+      failureType: 'testCodeFailure'
+      error: |-
+        active relationship with a denied invitation: {"state":"denied","version":2,"decided":true,"rels":1}
+        
+        1 !== 0
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 0
+      actual: 1
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2107/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:175:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: X2 deny vs approve: an approve lands between deny's check and its write -> deny 409 INVITATION_NOT_OPEN, active with one relationship
+    not ok 4 - X2 deny vs approve: an approve lands between deny's check and its write -> deny 409 INVITATION_NOT_OPEN, active with one relationship
+      ---
+      duration_ms: 8.460506
+      location: '/workspace/rideguard-wt-backend-p2107/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:1:6620'
+      failureType: 'testCodeFailure'
+      error: |-
+        deny must not report success on an approved invitation: {"invitationId":"e93c8e59-b907-45ed-a011-2d4d7bd70ddf","schoolId":"22222222-2222-4222-8222-222222222201","familyId":null,"guardianUserId":"c25b45ce-ee47-42ad-8337-c43832e872e0","guardianDisplayName":"P2-107 guardian","studentId":"44444444-4444-4444-8444-444444444401","studentDisplayName":"Alice Synthetic","state":"active","permissions":["view_today"],"note":"P2-107 synthetic","issuedByUserId":"33333333-3333-4333-8333-333333333304","createdAt":"2026-10-30T18:32:23.828Z","expiresAt":"2026-11-06T18:32:23.828Z","acceptedAt":null,"version":2}
+        + actual - expected
+        
+        + '200/ok'
+        - '409/INVITATION_NOT_OPEN'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: '409/INVITATION_NOT_OPEN'
+      actual: '200/ok'
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2107/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:192:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: X4 approve vs approve: a second approve lands between the first approve's check and its write -> one 200, one 409, exactly one relationship
+    not ok 5 - X4 approve vs approve: a second approve lands between the first approve's check and its write -> one 200, one 409, exactly one relationship
+      ---
+      duration_ms: 11.778363
+      location: '/workspace/rideguard-wt-backend-p2107/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:1:7268'
+      failureType: 'testCodeFailure'
+      error: 'outer approve must lose with a frozen 409: 200/ok {"invitationId":"9ce84722-c546-43b2-9ced-c269e1695b2a","schoolId":"22222222-2222-4222-8222-222222222201","familyId":null,"guardianUserId":"243f918a-4e0f-466f-878f-08301f4da781","guardianDisplayName":"P2-107 guardian","studentId":"44444444-4444-4444-8444-444444444401","studentDisplayName":"Alice Synthetic","state":"active","permissions":["view_today"],"note":"P2-107 synthetic","issuedByUserId":"33333333-3333-4333-8333-333333333304","createdAt":"2026-10-30T18:32:23.837Z","expiresAt":"2026-11-06T18:32:23.837Z","acceptedAt":null,"version":2}'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: true
+      actual: false
+      operator: '=='
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2107/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:205:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: L1 lazy expire never flips an approved or denied invitation, even after expires_at passes
+    ok 6 - L1 lazy expire never flips an approved or denied invitation, even after expires_at passes
+      ---
+      duration_ms: 17.031906
+      ...
+    # Subtest: C1 lazy-expire race across the expiry instant: 6 rounds of approve + accept + lazy-expiring read + approve
+    ok 7 - C1 lazy-expire race across the expiry instant: 6 rounds of approve + accept + lazy-expiring read + approve
+      ---
+      duration_ms: 303.821008
+      ...
+    # Subtest: C2 approve vs deny race (two admins, same expectedVersion): 6 rounds
+    ok 8 - C2 approve vs deny race (two admins, same expectedVersion): 6 rounds
+      ---
+      duration_ms: 35.201593
+      ...
+    # Subtest: C3 triple approve race (distinct keys, two admins): 4 rounds x3
+    ok 9 - C3 triple approve race (distinct keys, two admins): 4 rounds x3
+      ---
+      duration_ms: 26.292198
+      ...
+# P2-107[sqljs] STATS {"X1":"200/ok state=expired rels=1","X1deny":"200/ok state=expired rels=0","X2":"deny=200/ok approve=200/ok state=denied rels=1","X2deny":"approve=200/ok deny=200/ok state=active rels=1","X4":"inner=200/ok outer=200/ok state=active rels=2","C1":{"rounds":6,"histogram":{"409/INVITATION_EXPIRED":10,"200/ok":11,"409/INVITATION_NOT_OPEN":3},"fiveXX":0,"approvedRounds":4,"bad":[]},"C2":{"rounds":6,"histogram":{"200/ok":6,"409/INVITATION_NOT_OPEN":6},"fiveXX":0,"bad":[]},"C3":{"rounds":4,"histogram":{"200/ok":4,"409/INVITATION_NOT_OPEN":8},"fiveXX":0,"bad":[]},"C4":{"rounds":6,"histogram":{"200/ok":11,"409/INVITATION_NOT_OPEN":3,"409/INVITATION_EXPIRED":4},"fiveXX":0,"bad":[]}}
+    # Subtest: C4 approve vs deny vs expire race (expiry instant inside the window): 6 rounds
+    ok 10 - C4 approve vs deny vs expire race (expiry instant inside the window): 6 rounds
+      ---
+      duration_ms: 203.796197
+      ...
+    1..10
+not ok 1 - P2-107 invitation approve/deny/expire are atomic conditional transitions (sqljs)
+  ---
+  duration_ms: 805.07609
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2107/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:1:1114'
+  failureType: 'subtestsFailed'
+  error: '5 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: P2-107 invitation approve/deny/expire are atomic conditional transitions (pglite)
+    # Subtest: X1 approve: invite lazy-expired between approve's check and its write -> 409 INVITATION_EXPIRED, expired, no relationship
+    not ok 1 - X1 approve: invite lazy-expired between approve's check and its write -> 409 INVITATION_EXPIRED, expired, no relationship
+      ---
+      duration_ms: 33.534065
+      location: '/workspace/rideguard-wt-backend-p2107/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:1:4511'
+      failureType: 'testCodeFailure'
+      error: |-
+        active relationship from an expired invitation: {"state":"expired","version":2,"decided":false,"rels":1}
+        
+        1 !== 0
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 0
+      actual: 1
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2107/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:142:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Promise.all (index 0)
+        async Suite.run (node:internal/test_runner/test:1135:7)
+        async Test.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: X1 deny: invite lazy-expired between deny's check and its write -> 409 INVITATION_EXPIRED, stays expired
+    not ok 2 - X1 deny: invite lazy-expired between deny's check and its write -> 409 INVITATION_EXPIRED, stays expired
+      ---
+      duration_ms: 24.416088
+      location: '/workspace/rideguard-wt-backend-p2107/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:1:5376'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"invitationId":"2f339100-4493-4ee4-b269-cf7513ae6d50","schoolId":"22222222-2222-4222-8222-222222222201","familyId":null,"guardianUserId":"4620b35a-005f-4728-8c89-50d203e0c788","guardianDisplayName":"P2-107 guardian","studentId":"44444444-4444-4444-8444-444444444401","studentDisplayName":"Alice Synthetic","state":"expired","permissions":["view_today"],"note":"P2-107 synthetic","issuedByUserId":"33333333-3333-4333-8333-333333333304","createdAt":"2026-10-30T18:32:26.849Z","expiresAt":"2026-10-30T18:32:26.854Z","acceptedAt":null,"version":2}
+        + actual - expected
+        
+        + '200/ok'
+        - '409/INVITATION_EXPIRED'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: '409/INVITATION_EXPIRED'
+      actual: '200/ok'
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2107/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:160:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: X2 approve vs deny: a deny lands between approve's check and its write -> approve 409 INVITATION_NOT_OPEN, denied, no relationship
+    not ok 3 - X2 approve vs deny: a deny lands between approve's check and its write -> approve 409 INVITATION_NOT_OPEN, denied, no relationship
+      ---
+      duration_ms: 22.884897
+      location: '/workspace/rideguard-wt-backend-p2107/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:1:5877'
+      failureType: 'testCodeFailure'
+      error: |-
+        active relationship with a denied invitation: {"state":"denied","version":2,"decided":true,"rels":1}
+        
+        1 !== 0
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 0
+      actual: 1
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2107/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:175:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: X2 deny vs approve: an approve lands between deny's check and its write -> deny 409 INVITATION_NOT_OPEN, active with one relationship
+    not ok 4 - X2 deny vs approve: an approve lands between deny's check and its write -> deny 409 INVITATION_NOT_OPEN, active with one relationship
+      ---
+      duration_ms: 26.821864
+      location: '/workspace/rideguard-wt-backend-p2107/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:1:6620'
+      failureType: 'testCodeFailure'
+      error: |-
+        deny must not report success on an approved invitation: {"invitationId":"d522f366-4f59-4b45-9432-5c5fa655b028","schoolId":"22222222-2222-4222-8222-222222222201","familyId":null,"guardianUserId":"4853d3b2-2aa4-4f37-a16d-f1697899445f","guardianDisplayName":"P2-107 guardian","studentId":"44444444-4444-4444-8444-444444444401","studentDisplayName":"Alice Synthetic","state":"active","permissions":["view_today"],"note":"P2-107 synthetic","issuedByUserId":"33333333-3333-4333-8333-333333333304","createdAt":"2026-10-30T18:32:26.893Z","expiresAt":"2026-11-06T18:32:26.893Z","acceptedAt":null,"version":2}
+        + actual - expected
+        
+        + '200/ok'
+        - '409/INVITATION_NOT_OPEN'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: '409/INVITATION_NOT_OPEN'
+      actual: '200/ok'
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2107/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:192:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: X4 approve vs approve: a second approve lands between the first approve's check and its write -> one 200, one 409, exactly one relationship
+    not ok 5 - X4 approve vs approve: a second approve lands between the first approve's check and its write -> one 200, one 409, exactly one relationship
+      ---
+      duration_ms: 23.822777
+      location: '/workspace/rideguard-wt-backend-p2107/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:1:7268'
+      failureType: 'testCodeFailure'
+      error: 'outer approve must lose with a frozen 409: 200/ok {"invitationId":"c30f5de6-717e-4428-b9ac-1001890c43e4","schoolId":"22222222-2222-4222-8222-222222222201","familyId":null,"guardianUserId":"632ad070-57ef-47b1-9183-6367d4c7cf2c","guardianDisplayName":"P2-107 guardian","studentId":"44444444-4444-4444-8444-444444444401","studentDisplayName":"Alice Synthetic","state":"active","permissions":["view_today"],"note":"P2-107 synthetic","issuedByUserId":"33333333-3333-4333-8333-333333333304","createdAt":"2026-10-30T18:32:26.920Z","expiresAt":"2026-11-06T18:32:26.920Z","acceptedAt":null,"version":2}'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: true
+      actual: false
+      operator: '=='
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2107/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:205:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: L1 lazy expire never flips an approved or denied invitation, even after expires_at passes
+    ok 6 - L1 lazy expire never flips an approved or denied invitation, even after expires_at passes
+      ---
+      duration_ms: 37.678389
+      ...
+    # Subtest: C1 lazy-expire race across the expiry instant: 6 rounds of approve + accept + lazy-expiring read + approve
+    ok 7 - C1 lazy-expire race across the expiry instant: 6 rounds of approve + accept + lazy-expiring read + approve
+      ---
+      duration_ms: 363.96542
+      ...
+    # Subtest: C2 approve vs deny race (two admins, same expectedVersion): 6 rounds
+    ok 8 - C2 approve vs deny race (two admins, same expectedVersion): 6 rounds
+      ---
+      duration_ms: 109.05133
+      ...
+    # Subtest: C3 triple approve race (distinct keys, two admins): 4 rounds x3
+    ok 9 - C3 triple approve race (distinct keys, two admins): 4 rounds x3
+      ---
+      duration_ms: 89.085886
+      ...
+# P2-107[pglite] STATS {"X1":"200/ok state=expired rels=1","X1deny":"200/ok state=expired rels=0","X2":"deny=200/ok approve=200/ok state=denied rels=1","X2deny":"approve=200/ok deny=200/ok state=active rels=1","X4":"inner=200/ok outer=200/ok state=active rels=2","C1":{"rounds":6,"histogram":{"409/INVITATION_EXPIRED":14,"200/ok":9,"409/INVITATION_NOT_OPEN":1},"fiveXX":0,"approvedRounds":3,"bad":[]},"C2":{"rounds":6,"histogram":{"200/ok":6,"409/INVITATION_NOT_OPEN":6},"fiveXX":0,"bad":[]},"C3":{"rounds":4,"histogram":{"200/ok":4,"409/INVITATION_NOT_OPEN":8},"fiveXX":0,"bad":[]},"C4":{"rounds":6,"histogram":{"200/ok":9,"409/INVITATION_EXPIRED":9},"fiveXX":0,"bad":[]}}
+    # Subtest: C4 approve vs deny vs expire race (expiry instant inside the window): 6 rounds
+    ok 10 - C4 approve vs deny vs expire race (expiry instant inside the window): 6 rounds
+      ---
+      duration_ms: 286.375937
+      ...
+    1..10
+not ok 2 - P2-107 invitation approve/deny/expire are atomic conditional transitions (pglite)
+  ---
+  duration_ms: 3395.088499
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2107/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:1:1114'
+  failureType: 'subtestsFailed'
+  error: '5 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-049","file":"/workspace/rideguard-wt-backend-p2107/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55307,"urlHost":"127.0.0.1","urlPort":55307,"url":"postgresql://rg_p2105:***@127.0.0.1:55307/rg_p2107_8861010e6ca54a04","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55307,"current_database":"rg_p2107_8861010e6ca54a04","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-30T18:32:28.171Z"}
+# Subtest: P2-107 invitation approve/deny/expire are atomic conditional transitions (pg)
+    # Subtest: X1 approve: invite lazy-expired between approve's check and its write -> 409 INVITATION_EXPIRED, expired, no relationship
+    not ok 1 - X1 approve: invite lazy-expired between approve's check and its write -> 409 INVITATION_EXPIRED, expired, no relationship
+      ---
+      duration_ms: 19.177961
+      location: '/workspace/rideguard-wt-backend-p2107/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:1:4511'
+      failureType: 'testCodeFailure'
+      error: |-
+        active relationship from an expired invitation: {"state":"expired","version":2,"decided":false,"rels":1}
+        
+        1 !== 0
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 0
+      actual: 1
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2107/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:142:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Promise.all (index 0)
+        async Suite.run (node:internal/test_runner/test:1135:7)
+        async Test.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: X1 deny: invite lazy-expired between deny's check and its write -> 409 INVITATION_EXPIRED, stays expired
+    not ok 2 - X1 deny: invite lazy-expired between deny's check and its write -> 409 INVITATION_EXPIRED, stays expired
+      ---
+      duration_ms: 18.592179
+      location: '/workspace/rideguard-wt-backend-p2107/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:1:5376'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"invitationId":"44ed0f74-faff-49dc-bbb7-527a80f661e6","schoolId":"22222222-2222-4222-8222-222222222201","familyId":null,"guardianUserId":"7a09c996-58fe-4e98-8eea-39b26e6b51ec","guardianDisplayName":"P2-107 guardian","studentId":"44444444-4444-4444-8444-444444444401","studentDisplayName":"Alice Synthetic","state":"expired","permissions":["view_today"],"note":"P2-107 synthetic","issuedByUserId":"33333333-3333-4333-8333-333333333304","createdAt":"2026-10-30T18:32:28.209Z","expiresAt":"2026-10-30T18:32:28.213Z","acceptedAt":null,"version":2}
+        + actual - expected
+        
+        + '200/ok'
+        - '409/INVITATION_EXPIRED'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: '409/INVITATION_EXPIRED'
+      actual: '200/ok'
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2107/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:160:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: X2 approve vs deny: a deny lands between approve's check and its write -> approve 409 INVITATION_NOT_OPEN, denied, no relationship
+    not ok 3 - X2 approve vs deny: a deny lands between approve's check and its write -> approve 409 INVITATION_NOT_OPEN, denied, no relationship
+      ---
+      duration_ms: 15.319715
+      location: '/workspace/rideguard-wt-backend-p2107/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:1:5877'
+      failureType: 'testCodeFailure'
+      error: |-
+        active relationship with a denied invitation: {"state":"denied","version":2,"decided":true,"rels":1}
+        
+        1 !== 0
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 0
+      actual: 1
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2107/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:175:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: X2 deny vs approve: an approve lands between deny's check and its write -> deny 409 INVITATION_NOT_OPEN, active with one relationship
+    not ok 4 - X2 deny vs approve: an approve lands between deny's check and its write -> deny 409 INVITATION_NOT_OPEN, active with one relationship
+      ---
+      duration_ms: 18.295422
+      location: '/workspace/rideguard-wt-backend-p2107/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:1:6620'
+      failureType: 'testCodeFailure'
+      error: |-
+        deny must not report success on an approved invitation: {"invitationId":"352e4502-6141-4f5b-b808-fbebdd25ecb7","schoolId":"22222222-2222-4222-8222-222222222201","familyId":null,"guardianUserId":"98f523cc-31cf-4030-9164-dca85b348ce1","guardianDisplayName":"P2-107 guardian","studentId":"44444444-4444-4444-8444-444444444401","studentDisplayName":"Alice Synthetic","state":"active","permissions":["view_today"],"note":"P2-107 synthetic","issuedByUserId":"33333333-3333-4333-8333-333333333304","createdAt":"2026-10-30T18:32:28.240Z","expiresAt":"2026-11-06T18:32:28.240Z","acceptedAt":null,"version":2}
+        + actual - expected
+        
+        + '200/ok'
+        - '409/INVITATION_NOT_OPEN'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: '409/INVITATION_NOT_OPEN'
+      actual: '200/ok'
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2107/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:192:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: X4 approve vs approve: a second approve lands between the first approve's check and its write -> one 200, one 409, exactly one relationship
+    not ok 5 - X4 approve vs approve: a second approve lands between the first approve's check and its write -> one 200, one 409, exactly one relationship
+      ---
+      duration_ms: 23.118871
+      location: '/workspace/rideguard-wt-backend-p2107/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:1:7268'
+      failureType: 'testCodeFailure'
+      error: 'outer approve must lose with a frozen 409: 200/ok {"invitationId":"945fe8fa-8e19-4acc-b74b-caf537fdeb78","schoolId":"22222222-2222-4222-8222-222222222201","familyId":null,"guardianUserId":"a6b9e04e-c9c9-4b14-8aef-670d8b256e57","guardianDisplayName":"P2-107 guardian","studentId":"44444444-4444-4444-8444-444444444401","studentDisplayName":"Alice Synthetic","state":"active","permissions":["view_today"],"note":"P2-107 synthetic","issuedByUserId":"33333333-3333-4333-8333-333333333304","createdAt":"2026-10-30T18:32:28.266Z","expiresAt":"2026-11-06T18:32:28.265Z","acceptedAt":null,"version":2}'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: true
+      actual: false
+      operator: '=='
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2107/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:205:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: L1 lazy expire never flips an approved or denied invitation, even after expires_at passes
+    ok 6 - L1 lazy expire never flips an approved or denied invitation, even after expires_at passes
+      ---
+      duration_ms: 21.042403
+      ...
+    # Subtest: C1 lazy-expire race across the expiry instant: 24 rounds of approve + accept + lazy-expiring read + approve
+    not ok 7 - C1 lazy-expire race across the expiry instant: 24 rounds of approve + accept + lazy-expiring read + approve
+      ---
+      duration_ms: 1425.713829
+      location: '/workspace/rideguard-wt-backend-p2107/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:1:8482'
+      failureType: 'testCodeFailure'
+      error: |-
+        5xx: {"409/INVITATION_EXPIRED":39,"200/ok":51,"500/INTERNAL":6}
+        
+        6 !== 0
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 0
+      actual: 6
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2107/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:253:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: C2 approve vs deny race (two admins, same expectedVersion): 24 rounds
+    not ok 8 - C2 approve vs deny race (two admins, same expectedVersion): 24 rounds
+      ---
+      duration_ms: 283.560795
+      location: '/workspace/rideguard-wt-backend-p2107/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:1:9667'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly deep-equal:
+        + actual - expected
+        
+        + [
+        +   '#0 2 x 200 (200/ok,200/ok)',
+        +   '#0 state=denied rels=1',
+        +   '#1 2 x 200 (200/ok,200/ok)',
+        +   '#2 2 x 200 (200/ok,200/ok)',
+        +   '#2 state=denied rels=1',
+        +   '#3 2 x 200 (200/ok,200/ok)',
+        +   '#3 state=denied rels=1',
+        +   '#4 2 x 200 (200/ok,200/ok)',
+        +   '#4 state=denied rels=1',
+        +   '#5 2 x 200 (200/ok,200/ok)',
+        +   '#6 2 x 200 (200/ok,200/ok)',
+        +   '#6 state=denied rels=1',
+        +   '#7 2 x 200 (200/ok,200/ok)',
+        +   '#8 2 x 200 (200/ok,200/ok)',
+        +   '#8 state=denied rels=1',
+        +   '#9 2 x 200 (200/ok,200/ok)',
+        +   '#9 state=denied rels=1',
+        +   '#10 2 x 200 (200/ok,200/ok)',
+        +   '#11 2 x 200 (200/ok,200/ok)',
+        +   '#12 2 x 200 (200/ok,200/ok)',
+        +   '#12 state=denied rels=1',
+        +   '#13 2 x 200 (200/ok,200/ok)',
+        +   '#15 2 x 200 (200/ok,200/ok)',
+        +   '#19 2 x 200 (200/ok,200/ok)',
+        +   '#19 state=denied rels=1',
+        +   '#22 2 x 200 (200/ok,200/ok)',
+        +   '#22 state=denied rels=1',
+        +   '#23 2 x 200 (200/ok,200/ok)'
+        + ]
+        - []
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+      actual:
+        0: '#0 2 x 200 (200/ok,200/ok)'
+        1: '#0 state=denied rels=1'
+        2: '#1 2 x 200 (200/ok,200/ok)'
+        3: '#2 2 x 200 (200/ok,200/ok)'
+        4: '#2 state=denied rels=1'
+        5: '#3 2 x 200 (200/ok,200/ok)'
+        6: '#3 state=denied rels=1'
+        7: '#4 2 x 200 (200/ok,200/ok)'
+        8: '#4 state=denied rels=1'
+        9: '#5 2 x 200 (200/ok,200/ok)'
+        10: '#6 2 x 200 (200/ok,200/ok)'
+        11: '#6 state=denied rels=1'
+        12: '#7 2 x 200 (200/ok,200/ok)'
+        13: '#8 2 x 200 (200/ok,200/ok)'
+        14: '#8 state=denied rels=1'
+        15: '#9 2 x 200 (200/ok,200/ok)'
+        16: '#9 state=denied rels=1'
+        17: '#10 2 x 200 (200/ok,200/ok)'
+        18: '#11 2 x 200 (200/ok,200/ok)'
+        19: '#12 2 x 200 (200/ok,200/ok)'
+        20: '#12 state=denied rels=1'
+        21: '#13 2 x 200 (200/ok,200/ok)'
+        22: '#15 2 x 200 (200/ok,200/ok)'
+        23: '#19 2 x 200 (200/ok,200/ok)'
+        24: '#19 state=denied rels=1'
+        25: '#22 2 x 200 (200/ok,200/ok)'
+        26: '#22 state=denied rels=1'
+        27: '#23 2 x 200 (200/ok,200/ok)'
+      operator: 'deepStrictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2107/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:279:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: C3 triple approve race (distinct keys, two admins): 12 rounds x3
+    not ok 9 - C3 triple approve race (distinct keys, two admins): 12 rounds x3
+      ---
+      duration_ms: 109.782048
+      location: '/workspace/rideguard-wt-backend-p2107/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:1:10571'
+      failureType: 'testCodeFailure'
+      error: |-
+        5xx: {"500/INTERNAL":17,"200/ok":16,"409/INVITATION_NOT_OPEN":3}
+        
+        17 !== 0
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 0
+      actual: 17
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2107/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:300:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+# P2-107[pg] STATS {"X1":"200/ok state=expired rels=1","X1deny":"200/ok state=expired rels=0","X2":"deny=200/ok approve=200/ok state=denied rels=1","X2deny":"approve=200/ok deny=200/ok state=active rels=1","X4":"inner=200/ok outer=200/ok state=active rels=2","C1":{"rounds":24,"histogram":{"409/INVITATION_EXPIRED":39,"200/ok":51,"500/INTERNAL":6},"fiveXX":6,"approvedRounds":17,"bad":["\#3 approve 500/INTERNAL","\#4 state=active rels=2","\#4 two approves returned 200","\#5 state=active rels=2","\#5 two approves returned 200","\#6 state=active rels=2","\#6 two approves returned 200","\#7 approve 500/INTERNAL","\#8 state=active rels=2","\#8 two approves returned 200","\#12 state=active rels=2","\#12 two approves returned 200","\#13 state=active rels=2","\#13 two approves returned 200","\#14 approve 500/INTERNAL","\#15 state=active rels=2","\#15 two approves returned 200","\#16 approve 500/INTERNAL","\#19 approve 500/INTERNAL","\#20 state=active rels=2","\#20 two approves returned 200","\#21 state=active rels=2","\#21 two approves returned 200","\#22 approve 500/INTERNAL","\#23 state=active rels=2","\#23 two approves returned 200"]},"C2":{"rounds":24,"histogram":{"200/ok":42,"409/INVITATION_NOT_OPEN":6},"fiveXX":0,"bad":["\#0 2 x 200 (200/ok,200/ok)","\#0 state=denied rels=1","\#1 2 x 200 (200/ok,200/ok)","\#2 2 x 200 (200/ok,200/ok)","\#2 state=denied rels=1","\#3 2 x 200 (200/ok,200/ok)","\#3 state=denied rels=1","\#4 2 x 200 (200/ok,200/ok)","\#4 state=denied rels=1","\#5 2 x 200 (200/ok,200/ok)","\#6 2 x 200 (200/ok,200/ok)","\#6 state=denied rels=1","\#7 2 x 200 (200/ok,200/ok)","\#8 2 x 200 (200/ok,200/ok)","\#8 state=denied rels=1","\#9 2 x 200 (200/ok,200/ok)","\#9 state=denied rels=1","\#10 2 x 200 (200/ok,200/ok)","\#11 2 x 200 (200/ok,200/ok)","\#12 2 x 200 (200/ok,200/ok)","\#12 state=denied rels=1","\#13 2 x 200 (200/ok,200/ok)","\#15 2 x 200 (200/ok,200/ok)","\#19 2 x 200 (200/ok,200/ok)","\#19 state=denied rels=1","\#22 2 x 200 (200/ok,200/ok)","\#22 state=denied rels=1","\#23 2 x 200 (200/ok,200/ok)"]},"C3":{"rounds":12,"histogram":{"500/INTERNAL":17,"200/ok":16,"409/INVITATION_NOT_OPEN":3},"fiveXX":17,"bad":["\#0 500/INTERNAL","\#0 500/INTERNAL","\#2 2 x 200","\#2 state=active rels=2","\#2 500/INTERNAL","\#3 500/INTERNAL","\#3 500/INTERNAL","\#4 500/INTERNAL","\#4 500/INTERNAL","\#5 2 x 200","\#5 state=active rels=2","\#5 500/INTERNAL","\#6 500/INTERNAL","\#6 500/INTERNAL","\#7 2 x 200","\#7 state=active rels=2","\#8 500/INTERNAL","\#8 500/INTERNAL","\#9 2 x 200","\#9 state=active rels=2","\#9 500/INTERNAL","\#10 500/INTERNAL","\#10 500/INTERNAL","\#11 500/INTERNAL","\#11 500/INTERNAL"]},"C4":{"rounds":24,"histogram":{"200/ok":47,"409/INVITATION_EXPIRED":25},"fiveXX":0,"bad":["\#0 approve and deny both 200","\#0 state=denied rels=1","\#1 approve and deny both 200","\#2 approve and deny both 200","\#2 state=denied rels=1","\#3 approve and deny both 200","\#9 approve and deny both 200","\#9 state=denied rels=1","\#10 approve and deny both 200","\#11 approve and deny both 200","\#18 approve and deny both 200","\#18 state=denied rels=1","\#19 approve and deny both 200","\#19 state=denied rels=1","\#20 approve and deny both 200","\#21 approve and deny both 200","\#21 state=denied rels=1"]}}
+    # Subtest: C4 approve vs deny vs expire race (expiry instant inside the window): 24 rounds
+    not ok 10 - C4 approve vs deny vs expire race (expiry instant inside the window): 24 rounds
+      ---
+      duration_ms: 961.576118
+      location: '/workspace/rideguard-wt-backend-p2107/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:1:11334'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly deep-equal:
+        + actual - expected
+        
+        + [
+        +   '#0 approve and deny both 200',
+        +   '#0 state=denied rels=1',
+        +   '#1 approve and deny both 200',
+        +   '#2 approve and deny both 200',
+        +   '#2 state=denied rels=1',
+        +   '#3 approve and deny both 200',
+        +   '#9 approve and deny both 200',
+        +   '#9 state=denied rels=1',
+        +   '#10 approve and deny both 200',
+        +   '#11 approve and deny both 200',
+        +   '#18 approve and deny both 200',
+        +   '#18 state=denied rels=1',
+        +   '#19 approve and deny both 200',
+        +   '#19 state=denied rels=1',
+        +   '#20 approve and deny both 200',
+        +   '#21 approve and deny both 200',
+        +   '#21 state=denied rels=1'
+        + ]
+        - []
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+      actual:
+        0: '#0 approve and deny both 200'
+        1: '#0 state=denied rels=1'
+        2: '#1 approve and deny both 200'
+        3: '#2 approve and deny both 200'
+        4: '#2 state=denied rels=1'
+        5: '#3 approve and deny both 200'
+        6: '#9 approve and deny both 200'
+        7: '#9 state=denied rels=1'
+        8: '#10 approve and deny both 200'
+        9: '#11 approve and deny both 200'
+        10: '#18 approve and deny both 200'
+        11: '#18 state=denied rels=1'
+        12: '#19 approve and deny both 200'
+        13: '#19 state=denied rels=1'
+        14: '#20 approve and deny both 200'
+        15: '#21 approve and deny both 200'
+        16: '#21 state=denied rels=1'
+      operator: 'deepStrictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2107/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:333:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    1..10
+not ok 3 - P2-107 invitation approve/deny/expire are atomic conditional transitions (pg)
+  ---
+  duration_ms: 3274.938562
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2107/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:1:1114'
+  failureType: 'subtestsFailed'
+  error: '9 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..3
+# tests 30
+# suites 3
+# pass 11
+# fail 19
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 7948.800355
+exit=1
