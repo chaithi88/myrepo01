@@ -1,0 +1,188 @@
+P2-112b POST-FIX new test, drivers sqljs+pglite+TCP pg 127.0.0.1:55312 | src=45cf5d9+fix (working tree) | 2026-10-30 14:55:04 CDT
+cmd: cd services/cloud-api && RG_TEST_TCP_PG=1 RG_QA_PG_ADMIN_URL=postgresql://rgqa:***@127.0.0.1:55312/postgres node --import tsx --test --test-concurrency=2 test/qr-validate-visitid-format-p2-112b.test.ts
+TAP version 13
+# Subtest: P2-112b QR validate visitId format (sqljs)
+    # Subtest: not-a-uuid: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+    ok 1 - not-a-uuid: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+      ---
+      duration_ms: 20.569171
+      ...
+    # Subtest: digits: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+    ok 2 - digits: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+      ---
+      duration_ms: 3.454638
+      ...
+    # Subtest: empty: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+    ok 3 - empty: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+      ---
+      duration_ms: 2.825097
+      ...
+    # Subtest: over-long: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+    ok 4 - over-long: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+      ---
+      duration_ms: 2.675863
+      ...
+    # Subtest: uuid+junk: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+    ok 5 - uuid+junk: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+      ---
+      duration_ms: 4.15253
+      ...
+    # Subtest: number: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+    ok 6 - number: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+      ---
+      duration_ms: 3.161694
+      ...
+    # Subtest: control: well-formed unknown UUID -> 200 valid:false WRONG_SCOPE "Visit not found in school scope" (unchanged)
+    ok 7 - control: well-formed unknown UUID -> 200 valid:false WRONG_SCOPE "Visit not found in school scope" (unchanged)
+      ---
+      duration_ms: 3.414534
+      ...
+    # Subtest: control: uppercase form of the real visit UUID is accepted by the format check (case-insensitive)
+    ok 8 - control: uppercase form of the real visit UUID is accepted by the format check (case-insensitive)
+      ---
+      duration_ms: 3.745083
+      ...
+    # Subtest: control: real visit carrying the student -> 200 valid, not consumed
+    ok 9 - control: real visit carrying the student -> 200 valid, not consumed
+      ---
+      duration_ms: 5.674905
+      ...
+# P2-112b[sqljs] STATS {"not-a-uuid":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvve5xt9_8borjw"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"digits":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvve5xtj_8kztho"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"empty":{"status":422,"body":{"code":"VALIDATION","message":"opaqueToken and visitId required","requestId":"req_mvve5xtn_wju8vy"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"over-long":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvve5xtp_1nq42d"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"uuid+junk":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvve5xtt_klc7xp"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"number":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvve5xtx_cyewxb"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"unknown-uuid":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"upper-uuid":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"valid":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"b5d065f3-8387-44f2-a782-7e655ee47dca","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"324f2948-5c89-4f5f-9b75-67650dc38cd4","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"partyWritten":1,"reservationWritten":0,"auditWritten":1,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"check5":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Grant not found or not for this school","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"}}
+    # Subtest: (2) check 5: grant in another school -> 200 WRONG_SCOPE "Grant not found or not for this school", no ids echoed
+    ok 10 - (2) check 5: grant in another school -> 200 WRONG_SCOPE "Grant not found or not for this school", no ids echoed
+      ---
+      duration_ms: 3.870782
+      ...
+    1..10
+ok 1 - P2-112b QR validate visitId format (sqljs)
+  ---
+  duration_ms: 202.980883
+  type: 'suite'
+  ...
+# Subtest: P2-112b QR validate visitId format (pglite)
+    # Subtest: not-a-uuid: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+    ok 1 - not-a-uuid: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+      ---
+      duration_ms: 20.089718
+      ...
+    # Subtest: digits: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+    ok 2 - digits: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+      ---
+      duration_ms: 10.965494
+      ...
+    # Subtest: empty: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+    ok 3 - empty: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+      ---
+      duration_ms: 15.163369
+      ...
+    # Subtest: over-long: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+    ok 4 - over-long: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+      ---
+      duration_ms: 12.826192
+      ...
+    # Subtest: uuid+junk: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+    ok 5 - uuid+junk: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+      ---
+      duration_ms: 9.761153
+      ...
+    # Subtest: number: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+    ok 6 - number: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+      ---
+      duration_ms: 10.501545
+      ...
+    # Subtest: control: well-formed unknown UUID -> 200 valid:false WRONG_SCOPE "Visit not found in school scope" (unchanged)
+    ok 7 - control: well-formed unknown UUID -> 200 valid:false WRONG_SCOPE "Visit not found in school scope" (unchanged)
+      ---
+      duration_ms: 15.189146
+      ...
+    # Subtest: control: uppercase form of the real visit UUID is accepted by the format check (case-insensitive)
+    ok 8 - control: uppercase form of the real visit UUID is accepted by the format check (case-insensitive)
+      ---
+      duration_ms: 22.487948
+      ...
+    # Subtest: control: real visit carrying the student -> 200 valid, not consumed
+    ok 9 - control: real visit carrying the student -> 200 valid, not consumed
+      ---
+      duration_ms: 17.617683
+      ...
+# P2-112b[pglite] STATS {"not-a-uuid":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvve5zpa_ieyojf"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"digits":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvve5zpq_tk4ty2"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"empty":{"status":422,"body":{"code":"VALIDATION","message":"opaqueToken and visitId required","requestId":"req_mvve5zq3_qc6hkd"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"over-long":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvve5zqg_2gw389"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"uuid+junk":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvve5zqt_3kzkop"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"number":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvve5zr3_88p2bu"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"unknown-uuid":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"upper-uuid":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"f3471357-1b35-4e9e-af9f-9598c684b506","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"9b3b4e41-3397-4543-b3b1-6a8fb14a3640","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"partyWritten":1,"reservationWritten":0,"auditWritten":1,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"valid":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"f3dda0a6-a358-43d0-b45b-4e994d16aa41","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"ff3793d6-97b0-4354-9a30-e012eaf2d4b3","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"partyWritten":1,"reservationWritten":0,"auditWritten":1,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"check5":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Grant not found or not for this school","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"}}
+    # Subtest: (2) check 5: grant in another school -> 200 WRONG_SCOPE "Grant not found or not for this school", no ids echoed
+    ok 10 - (2) check 5: grant in another school -> 200 WRONG_SCOPE "Grant not found or not for this school", no ids echoed
+      ---
+      duration_ms: 17.068132
+      ...
+    1..10
+ok 2 - P2-112b QR validate visitId format (pglite)
+  ---
+  duration_ms: 2552.604064
+  type: 'suite'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-049","file":"/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visitid-format-p2-112b.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55312,"urlHost":"127.0.0.1","urlPort":55312,"url":"postgresql://rgqa:***@127.0.0.1:55312/rg_p2111_4748e52c0a2041af","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55312,"current_database":"rg_p2111_4748e52c0a2041af","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-30T19:55:08.534Z"}
+# Subtest: P2-112b QR validate visitId format (pg)
+    # Subtest: not-a-uuid: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+    ok 1 - not-a-uuid: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+      ---
+      duration_ms: 15.058313
+      ...
+    # Subtest: digits: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+    ok 2 - digits: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+      ---
+      duration_ms: 9.313278
+      ...
+    # Subtest: empty: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+    ok 3 - empty: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+      ---
+      duration_ms: 8.65256
+      ...
+    # Subtest: over-long: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+    ok 4 - over-long: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+      ---
+      duration_ms: 8.684694
+      ...
+    # Subtest: uuid+junk: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+    ok 5 - uuid+junk: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+      ---
+      duration_ms: 9.403116
+      ...
+    # Subtest: number: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+    ok 6 - number: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+      ---
+      duration_ms: 7.852185
+      ...
+    # Subtest: control: well-formed unknown UUID -> 200 valid:false WRONG_SCOPE "Visit not found in school scope" (unchanged)
+    ok 7 - control: well-formed unknown UUID -> 200 valid:false WRONG_SCOPE "Visit not found in school scope" (unchanged)
+      ---
+      duration_ms: 8.696254
+      ...
+    # Subtest: control: uppercase form of the real visit UUID is accepted by the format check (case-insensitive)
+    ok 8 - control: uppercase form of the real visit UUID is accepted by the format check (case-insensitive)
+      ---
+      duration_ms: 14.708289
+      ...
+    # Subtest: control: real visit carrying the student -> 200 valid, not consumed
+    ok 9 - control: real visit carrying the student -> 200 valid, not consumed
+      ---
+      duration_ms: 22.881055
+      ...
+# P2-112b[pg] STATS {"not-a-uuid":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvve600e_rj5coy"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"digits":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvve600r_9t38ct"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"empty":{"status":422,"body":{"code":"VALIDATION","message":"opaqueToken and visitId required","requestId":"req_mvve6010_0va6ml"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"over-long":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvve6018_8pjk7p"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"uuid+junk":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvve601i_cvte8y"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"number":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvve601q_cw3cfc"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"unknown-uuid":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"upper-uuid":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"d913bffd-fd49-4d5f-92a9-808bc24bfb31","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"6e2c19d0-90ec-4f50-9750-24e1742b906c","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"partyWritten":1,"reservationWritten":0,"auditWritten":1,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"valid":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"a37781ea-5f96-480a-a616-f6a0acd6ebac","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"d0d3c7ca-bd1b-4859-89b3-604beb080424","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"partyWritten":1,"reservationWritten":0,"auditWritten":1,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"check5":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Grant not found or not for this school","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"}}
+    # Subtest: (2) check 5: grant in another school -> 200 WRONG_SCOPE "Grant not found or not for this school", no ids echoed
+    ok 10 - (2) check 5: grant in another school -> 200 WRONG_SCOPE "Grant not found or not for this school", no ids echoed
+      ---
+      duration_ms: 8.192889
+      ...
+    1..10
+ok 3 - P2-112b QR validate visitId format (pg)
+  ---
+  duration_ms: 386.544034
+  type: 'suite'
+  ...
+1..3
+# tests 30
+# suites 3
+# pass 30
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3689.565799
+exit=0

@@ -462,6 +462,12 @@ export async function validateQrPresentation(
   if (!body.opaqueToken || !body.visitId) {
     throw new ApiError(422, 'VALIDATION', 'opaqueToken and visitId required');
   }
+  // P2-112b: ValidateQrRequest.visitId is `format: uuid`. Reject anything else here, before any DB read, with
+  // the contracted 422 VALIDATION ErrorBody (no idempotency record: the route stores only 200s). On Postgres a
+  // non-UUID literal against the uuid column was a SQL error (500). Same isUuid as reserve/commit; input not echoed.
+  if (!isUuid(body.visitId)) {
+    throw new ApiError(422, 'VALIDATION', 'visitId must be a uuid');
+  }
 
   const visit = await db.get<{ id: string; school_id: string; session_id: string }>(
     `SELECT id, school_id, session_id FROM vehicle_visit WHERE id = ? AND school_id = ?`,
@@ -523,7 +529,7 @@ export async function validateQrPresentation(
     return {
       valid: false,
       reasonCode: 'WRONG_SCOPE',
-      message: 'Grant school/session mismatch',
+      message: 'Grant not found or not for this school',
       delegationId: null,
       studentId: null,
       state: null,
