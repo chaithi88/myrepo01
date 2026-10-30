@@ -237,6 +237,11 @@ visit `bbbb2222-…11`, lane L1, Jordan), Pinecrest `…202`.
 5. Stop there. Don't press dismissal handoff or consume buttons; those change dismissal state.
 
 ### 7b. Delegate journey (QR validation only)
+
+> **P2-109b (efce4fd, code-only restart 2026-10-30 3:05 PM CT):** follow the live demo script at
+> [DEMO_SCRIPT.md](../evidence/test-runs/2026-10-30-p2-109b-code-restart/DEMO_SCRIPT.md). On efce4fd, validate returns `200 valid:false WRONG_SCOPE`
+> when the pass's student is not on the visit (P2-111 / NF-17). **Security P2-111s:** a scan on a disassociated or wrong-day visit still
+> shows **green** at validate (NF-17 partial), so don't script it as a red case.
 Rule: validate ≠ consume. No reserve-release / commit-consumption in the demo, no QR-bypass, no delegate-without-QR.
 1. **Avery creates a fresh delegation** (Parent → Delegation panel, or `POST /v1/delegations` with
    `studentId`, `delegateName`, `delegateContact`, `schoolDate`, `windowStart`, `windowEnd` in the future,

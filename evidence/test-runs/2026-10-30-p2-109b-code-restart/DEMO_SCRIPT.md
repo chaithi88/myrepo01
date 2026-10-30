@@ -1,0 +1,77 @@
+# P2-109 / P2-109b demo script — for Chandra to perform on the live demo (product **efce4fd**)
+
+> **Rev P2-109b (3:06 PM CT Oct 30):** the demo runs **efce4fd** from `/workspace/rideguard-wt-devops-p2109b`. It was a code-only
+> restart over P2-109's 66775d3: no migration, schema unchanged, 0 row deltas. The only product change is P2-111 (NF-17): QR validate now
+> refuses a pass whose student is not on the target visit (`200 valid:false WRONG_SCOPE`, "Pass is not for a student on this visit",
+> with no party/audit write and nothing consumed).
+>
+> **Security P2-111s note (NF-17 partial):** a scan on a **disassociated** visit or a **wrong-day** visit **still shows green
+> (valid:true) at validate**. **Do not script either of those as a red case.** The only new red case is "the pass's student isn't on this visit".
+
+The live cutover writes **no journey data**. Steps k\*, v, g–j and x are refused on :5432/:4000 by `cutover.sh`
+guards. They ran only by `cv` on an identical post-0018 copy (:55432/:4910); those results are labelled
+"verified on an identical post-migration copy, not live". You perform the journeys below yourself. Note that cv ran on **66775d3**
+(P2-109, branch task/P2-109-cutover-prep, evidence `/workspace/rideguard-wt-devops-p2109/evidence/test-runs/2026-10-30-p2-109-cutover-prep/`).
+P2-109b did **not** re-run the copy journeys on efce4fd. The P2-111 suite covers the efce4fd validate change, and its valid-pass path is
+unchanged (TASK-P2-111 control row C).
+
+**Access.** Everything binds 127.0.0.1 on the RideGuard box, so use the **box desktop browser**. RCC http://127.0.0.1:5173,
+Teacher http://127.0.0.1:3002 (pickup page `/pickup`), Parent http://127.0.0.1:3003 and delegate-web http://127.0.0.1:3004.
+From your own device it works only with a tunnel (for example `ssh -L`), and none is set up.
+
+**Fixtures.** School Oakridge 22222222-…201, session bbbb2222-…201 (ENHANCED_SECURITY), visit **…11** = bbbb2222-2222-4222-8222-222222222211,
+Jordan 44444444-…404 (dismissal …221 is `ready_for_pickup` v1 after cutover, checked by `probe`), Riley 44444444-…405.
+**schoolDate is 2026-09-25**: the demo session is dated 2026-09-25 (Coordinator decision 2, 2:30 PM CT Oct 30), so today's date is not used.
+
+**API helper (for the steps the UI does not offer).** It mints the synthetic bearer in-process and redacts tokens:
+```bash
+cd /workspace/rideguard-wt-devops-p2109b/evidence/test-runs/2026-10-30-p2-109b-code-restart
+export W=/workspace/rideguard-wt-devops-p2109b API=http://127.0.0.1:4000 SEC=/workspace/rideguard-rehearsal/p2109-secrets-demo PROBES=$PWD/demo-run/probes
+mkdir -p "$PROBES"; install -d -m 700 "$SEC"
+R() { node scripts/rgreq.mjs "$@"; }   # R <label> <actorUserId> <METHOD> <path> [json|-] [idempotencyKey|-] [expect]
+```
+
+## A. Guardian journey on …11 (Jordan, guardian Avery)
+1. **Arrival.** Teacher :3002 → actor picker → *Oak RCC Operator / Pickup Staff* → `/pickup`, visit …11 →
+   *Guardian pickup (no delegation)* panel → student Jordan → confirm Avery → **1. Guardian arrival**.
+   (API equivalent: `POST /v1/visits/…11/guardian-arrival {"studentId":Jordan,"guardianUserId":Avery}`, without an Idempotency-Key.)
+2. **Driver verification: API only today.** The Teacher *EnhancedVerifierPanel* "Record driver verification" button is
+   enabled only after a valid **QR validate** (`disabled={… || !validateResult?.valid || …}`), and it sends the delegate
+   constant `driverPersonId: 'delegate-pat-synthetic'`. The guardian path has no QR, so no UI offers this step. Run it in the box terminal as the Enhanced Verifier (3305):
+   ```bash
+   R demo-dv-guardian 33333333-3333-4333-8333-333333333305 POST /v1/visits/bbbb2222-2222-4222-8222-222222222211/driver-verifications \
+     '{"driverPersonId":"guardian-avery-synthetic","approvedMethod":"staff_visual_id_check","authorizationRevision":1,"evidenceReference":"p2109-demo-guardian"}' demo-dv-$(date +%s) 201
+   ```
+   **NF-14:** `guardian-avery-synthetic` is a placeholder driverPersonId. The cutover used it **only on the copy** (k-dv in cv).
+   Running it live is your call. Without a fresh verification the handoff is 403 DRIVER_VERIFICATION_REQUIRED, because the seeded
+   verification eeee5555-…01 (2026-09-25) predates Avery's party row (2026-10-16).
+3. **Enhanced reserve and commit.** In the same panel click **2. Reserve release** and then, straight away, **3. Commit consumption**
+   (the reservation TTL is short, and partyType shows `guardian`).
+4. **Handoff.** **4. Authorize release** (Jordan → `release_authorized` v2), then optionally **5. Confirm physical handoff**.
+   (On the copy, cv covered up to authorize, which is k-handoff.)
+
+## B. RCC create-visit for Riley, then the delegate journey
+Option v is approved: RG Coordinator, 2:32 PM CT Oct 30 2026, under Chandra's mandate to verify the principal journeys.
+1. **Create the visit (API).** The RCC UI's "queue synthetic visit" button always queues **Alice** (`studentIds: [OAKRIDGE.studentAlice]`),
+   so Riley's visit goes through the normal RCC route as the RCC operator (3301):
+   ```bash
+   R demo-visit-riley 33333333-3333-4333-8333-333333333301 POST /v1/visits \
+     '{"sessionId":"bbbb2222-2222-4222-8222-222222222201","laneId":"L1","vehicleId":"66666666-6666-4666-8666-666666666601","studentIds":["44444444-4444-4444-8444-444444444405"],"queueImmediately":true}' demo-visit-$(date +%s) 201
+   ```
+   Note the new visitId and validate Riley's pass **on that visit**. On efce4fd, a Riley pass validated on …11 (Jordan-only) is refused:
+   200 valid:false **WRONG_SCOPE**, and the panel shows blocked / "nothing recorded". Avery's …11 party row is **not** replaced; before P2-111 it
+   was, via Q3 `qr_validate_replace`. That refusal is an honest red case if you want one, but it still stores one `idempotency_record`
+   row. Don't use a disassociated or wrong-day visit as a red case (they still validate green, NF-17 partial).
+2. **Delegation.** Parent :3003 (Avery) → Delegation panel → create a delegation for **Riley** → copy the claim link.
+3. **Delegate.** Open the link on delegate-web :3004 → approve access → generate the pass/presentation token.
+   **The token lives 60 s**, so generate it just before step 4.
+4. **Validate.** Teacher :3002 → *Oak Enhanced Verifier* → `/pickup`, the **new Riley visit** → EnhancedVerifierPanel → paste the token →
+   **Validate QR (does not consume)**. The result should be valid:true (Riley is on this visit, so it passes the P2-111 check).
+5. **Driver verification.** Click **Record driver verification** (the panel's constant `delegate-pat-synthetic`, NF-14 / decision 12).
+6. **The delegate path ends here.** Riley has **no authorized_driver** row (only Alice …401 and Jordan …404 do, and only `db/seed.ts` writes
+   that table: PF-2 / decision 5). Reserve and commit would succeed, but the handoff returns **403 AUTHORIZATION_INVALID**. Stop after driver
+   verification. On the copy, j passed and x (403) is not part of the run.
+
+## What changes in the live DBs when you do this
+The rows written by A+B match the cv allow-list `/workspace/rideguard-wt-devops-p2109/evidence/test-runs/2026-10-30-p2-109-cutover-prep/scripts/l-expected-deltas.txt` (measured on the 66775d3 copy). Each run is a one-shot:
+Jordan can't be re-released on …11 without a demo refresh (§7b of infra/DEMO_REFRESH_RUNBOOK.md).
