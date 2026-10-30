@@ -1,0 +1,97 @@
+# product=66775d3804332016236a825d12a803d1216e9502 tree=/workspace/rideguard-wt-security-p2108s-66775d3 driver=pglite mode=pre probe=probe-p2111s-nf17.test.mts PROBE_N2=default PROBE_N3=default
+TAP version 13
+# PROBE[pglite] P0-control PASS :: validate 200/ok valid=true reason=null studentId=A visitEcho=yes partyRows=1 replay=same(json-keyorder) revalidate 200/ok valid=true reason=null studentId=A visitEcho=yes partyRows=1 qrAuditDelta=0 reserve 200/ok commit 200/ok handoff 200/ok
+# Subtest: P2-111s NF-17 recheck (pglite, mode=pre)
+    # Subtest: P0 positive control: right student + visit -> valid:true, exactly one visit_party row; re-validate (new key) no new row; same-key replay identical; full release 200
+    ok 1 - P0 positive control: right student + visit -> valid:true, exactly one visit_party row; re-validate (new key) no new row; same-key replay identical; full release 200
+      ---
+      duration_ms: 123.202221
+      ...
+# PROBE[pglite] i-other-student FAIL :: 200/ok valid=true reason=null msg="Presentation valid; not consumed" echo=[6] leakBody=true writes=[visit_party,audit_event] replay=same(json-keyorder) replayAddedWrites=[] idemRows=1 idemLeak=true; reserve 409/VISIT_MISMATCH gReserve(B) 409/VISIT_MISMATCH handoff(dB) 403/AUTHORIZATION_INVALID
+    # Subtest: i pass A vs visit carrying only B (same school)
+    ok 2 - i pass A vs visit carrying only B (same school)
+      ---
+      duration_ms: 66.421407
+      ...
+# PROBE[pglite] i-b-sibling FAIL :: pass A on A+B visit 200/ok valid=true reason=null studentId=A visitEcho=yes (expected valid); pass B on A-only visit: 200/ok valid=true reason=null msg="Presentation valid; not consumed" echo=[6] leakBody=true writes=[visit_party,audit_event] replay=same(json-keyorder) replayAddedWrites=[] idemRows=1 idemLeak=true
+    # Subtest: i-b shared car: pass A vs visit carrying B and C? (siblings A+B, control: A on it -> valid) and B-only sibling visit
+    ok 3 - i-b shared car: pass A vs visit carrying B and C? (siblings A+B, control: A on it -> valid) and B-only sibling visit
+      ---
+      duration_ms: 52.764977
+      ...
+# PROBE[pglite] ii-a-dismissal-elsewhere-still-on-visit FAIL :: 200/ok valid=true reason=null msg="Presentation valid; not consumed" echo=[6] leakBody=true writes=[visit_party,audit_event] replay=same(json-keyorder) replayAddedWrites=[] idemRows=1 idemLeak=true; reserve 409/VISIT_MISMATCH handoff 409/NOT_ASSOCIATED
+    # Subtest: ii-a A dismissal re-bound to vC while A STILL in visit_student of vA
+    ok 4 - ii-a A dismissal re-bound to vC while A STILL in visit_student of vA
+      ---
+      duration_ms: 53.61596
+      ...
+# PROBE[pglite] ii-b-dismissal-elsewhere-and-removed FAIL :: 200/ok valid=true reason=null msg="Presentation valid; not consumed" echo=[6] leakBody=true writes=[visit_party,audit_event] replay=same(json-keyorder) replayAddedWrites=[] idemRows=1 idemLeak=true; reserve 409/VISIT_MISMATCH handoff 409/NOT_ASSOCIATED
+    # Subtest: ii-b A dismissal re-bound to vC AND A removed from vA
+    ok 5 - ii-b A dismissal re-bound to vC AND A removed from vA
+      ---
+      duration_ms: 45.075619
+      ...
+# PROBE[pglite] iii-removed-from-visit FAIL :: 200/ok valid=true reason=null msg="Presentation valid; not consumed" echo=[6] leakBody=true writes=[visit_party,audit_event] replay=same(json-keyorder) replayAddedWrites=[] idemRows=1 idemLeak=true; reserve 409/VISIT_MISMATCH handoff 409/NOT_ASSOCIATED
+    # Subtest: iii A removed from vA (dismissal unbound)
+    ok 6 - iii A removed from vA (dismissal unbound)
+      ---
+      duration_ms: 45.753539
+      ...
+# PROBE[pglite] iv-other-date-not-on-visit FAIL :: 200/ok valid=true reason=null msg="Presentation valid; not consumed" echo=[6] leakBody=true writes=[visit_party,audit_event] replay=same(json-keyorder) replayAddedWrites=[] idemRows=1 idemLeak=true
+    # Subtest: iv other-date session, visit does NOT carry A
+    ok 7 - iv other-date session, visit does NOT carry A
+      ---
+      duration_ms: 28.999178
+      ...
+# PROBE[pglite] v-disassociated-visit FAIL :: 200/ok valid=true reason=null msg="Presentation valid; not consumed" echo=[6] leakBody=true writes=[visit_party,audit_event] replay=same(json-keyorder) replayAddedWrites=[] idemRows=1 idemLeak=true; reserve 409/VISIT_DISASSOCIATED handoff 409/VISIT_DISASSOCIATED
+    # Subtest: v disassociated visit that carries A
+    ok 8 - v disassociated visit that carries A
+      ---
+      duration_ms: 48.217905
+      ...
+# PROBE[pglite] vi-date-only FAIL :: 200/ok valid=true reason=null msg="Presentation valid; not consumed" echo=[6] leakBody=true writes=[visit_party,audit_event] replay=same(json-keyorder) replayAddedWrites=[] idemRows=1 idemLeak=true; reserve 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-10-30 does not match session school_date 2027-03-04) handoff 403/AUTHORIZATION_INVALID
+    # Subtest: vi session-date mismatch with A STILL in visit_student (date-only)
+    ok 9 - vi session-date mismatch with A STILL in visit_student (date-only)
+      ---
+      duration_ms: 50.181634
+      ...
+# PROBE[pglite] vi-b-date-and-dismissal-elsewhere FAIL :: 200/ok valid=true reason=null msg="Presentation valid; not consumed" echo=[6] leakBody=true writes=[visit_party,audit_event] replay=same(json-keyorder) replayAddedWrites=[] idemRows=1 idemLeak=true; reserve 409/DELEGATION_DATE_MISMATCH
+    # Subtest: vi-b date mismatch + dismissal bound elsewhere, A still in visit_student
+    ok 10 - vi-b date mismatch + dismissal bound elsewhere, A still in visit_student
+      ---
+      duration_ms: 39.191701
+      ...
+# PROBE[pglite] X-cross-school PASS :: X1 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same(json-keyorder) replayAddedWrites=[] idemRows=1 idemLeak=false | X2 200/ok valid=false reason=WRONG_SCOPE msg="Grant school/session mismatch" echo=[0] leakBody=false writes=[] replay=same(json-keyorder) replayAddedWrites=[] idemRows=1 idemLeak=false | X3 200/ok valid=false reason=WRONG_SCOPE msg="Grant school/session mismatch" echo=[0] leakBody=false writes=[] replay=same(json-keyorder) replayAddedWrites=[] idemRows=1 idemLeak=false
+    # Subtest: X cross-school: Oak pass vs Pine visit (Oak and Pine verifier); Pine pass vs Oak visit
+    ok 11 - X cross-school: Oak pass vs Pine visit (Oak and Pine verifier); Pine pass vs Oak visit
+      ---
+      duration_ms: 82.73564
+      ...
+# PROBE[pglite] O-revoked-wrong-visit-echo FAIL :: 200/ok valid=false reason=GRANT_REVOKED msg="Grant revoked" echo=[4] leakBody=true writes=[] replay=same(json-keyorder) replayAddedWrites=[] idemRows=1 idemLeak=true
+# PROBE[pglite] VERDICT mode=pre fails=[i-other-student,i-b-sibling,ii-a-dismissal-elsewhere-still-on-visit,ii-b-dismissal-elsewhere-and-removed,iii-removed-from-visit,iv-other-date-not-on-visit,v-disassociated-visit,vi-date-only,vi-b-date-and-dismissal-elsewhere]
+# PROBE[pglite] SUMMARY P0-control=PASS i-other-student=FAIL i-b-sibling=FAIL ii-a-dismissal-elsewhere-still-on-visit=FAIL ii-b-dismissal-elsewhere-and-removed=FAIL iii-removed-from-visit=FAIL iv-other-date-not-on-visit=FAIL v-disassociated-visit=FAIL vi-date-only=FAIL vi-b-date-and-dismissal-elsewhere=FAIL X-cross-school=PASS O-revoked-wrong-visit-echo=FAIL
+    # Subtest: O ordering: revoked pass for A on a visit NOT carrying A -> what is echoed?
+    ok 12 - O ordering: revoked pass for A on a visit NOT carrying A -> what is echoed?
+      ---
+      duration_ms: 26.034804
+      ...
+    # Subtest: VERDICT
+    ok 13 - VERDICT
+      ---
+      duration_ms: 0.39
+      ...
+    1..13
+ok 1 - P2-111s NF-17 recheck (pglite, mode=pre)
+  ---
+  duration_ms: 2705.050577
+  type: 'suite'
+  ...
+1..1
+# tests 13
+# suites 1
+# pass 13
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3204.165827
