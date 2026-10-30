@@ -43,7 +43,7 @@ None of D1-D9 or invariants 1-5 says that a **reservation** is exclusive, or tha
 ### Other rules
 - **P2-059c family match and D4/NF-1 recorded party:**
   - `assertEnhancedVisitBinding` checks, in order: scope, date, disassociation, student link, then the recorded delegate (`aps:252-269`);
-  - `resolveRecordedParty` is at `aps:175-…`;
+  - `resolveRecordedParty` is at `aps:174-…`;
   - the contract text is at `docs/architecture/RG016_GUARDIAN_ARRIVAL_PROPOSAL.md:9`.
 - **P2-097h `VISIT_PARTY_CONFLICT`:**
   - The contract is at `packages/contracts/openapi/openapi.yaml:1300-1320`. It applies only when a **different party** row exists for **the same (visit, student)** and is bound to a live reservation.
@@ -84,10 +84,10 @@ Legend: **P** = probed; **R** = read from code.
 | Reserve VR (delegation route) | P: 200 | `aps:688-815` |
 | **Validate VS while VR is live** | P: **200 valid**; inserts a **new** party (VS, del); VR's row is **untouched** (parties are VR:del, VS:del). On a repeat it is idempotent with no write (QA c3) | R: the party write is keyed on (visit, student) (`aps:357-367`); the same delegation is a no-op (`aps:381-383`); `partyHasLiveReservation` only looks at the same visit (`aps:316-319`) |
 | Reserve VS (delegation route) while VR is live | P: **200** | R: no per-delegation or per-student cross-visit reservation check exists. `decideReserve` checks only mode, epoch, scope, revision and grant state (`releaseCommit.ts:74-113`). No unique index on `release_reservation` covers live reservations (`schema:345-374`) |
-| Reserve VS (party-neutral route) | P: **200**; 3 live uncommitted reservations now exist for one delegation | R: `aps:1150-1245`; same checks |
-| **Commit VS** | P: **200**; delegation `consumed` | `aps:830-1010`; CAS at `aps:961-967` |
-| **Commit VR after VS committed** | P: **409 `ALREADY_CONSUMED`** "Grant already consumed"; nothing consumed | R: `decideCommit` on a consumed grant (`releaseCommit.ts:146`) |
-| Commit of the VS party-neutral reservation | P: 409 `VISIT_MISMATCH` (recorded delegate no longer active) | `aps:1302-1309` |
+| Reserve VS (party-neutral route) | P: **200**; 3 live uncommitted reservations now exist for one delegation | R: `reserveVisitRelease` `aps:1122-1245`; same checks |
+| **Commit VS** | P: **200**; delegation `consumed` | `commitConsumption` `aps:830-1011`; CAS at `aps:961-967` |
+| **Commit VR after VS committed** | P: **409 `ALREADY_CONSUMED`** "Grant already consumed"; nothing consumed | R: `decideCommit` on a consumed grant (`releaseCommit.ts:161`) |
+| Commit of the VS party-neutral reservation | P: 409 `VISIT_MISMATCH` (recorded delegate no longer active) | `resolveRecordedParty` at `aps:1301` |
 | Commits for this delegation | P: **1**. **No double release** (INV-02 holds) | |
 | Validate VR after the VS commit | P: 200 `valid: false` `ALREADY_CONSUMED` | `aps:609-620` |
 | Handoff (authorize-release) at VS, then confirm-physical | P: 200 / 200 | `ds:543-625`, `findCommittedConsumption` `ds:427-…`, `ds:626-…` |
@@ -105,7 +105,7 @@ Legend: **P** = probed; **R** = read from code.
 - Reserve with `ttlMs: 1`, then commit: P: **409 `RESERVATION_EXPIRED`**; the grant stays `active`.
 - Re-validate VR: P: 200 valid.
 - Re-reserve and commit: P: 200.
-- An expired reservation is simply dead. Per spec 05:26 it "may expire safely", and nothing needs cleaning up. R: `aps:887-890`, `decideCommit`.
+- An expired reservation is simply dead. Per spec 05:26 it "may expire safely", and nothing needs cleaning up. R: `aps:896-898` → `decideCommit` `releaseCommit.ts:140-141`.
 
 ### Scenario D (Architect extension): guardian party, no grant, two same-date sessions
 - Guardian arrival at VR (S) and at VS (S2): P: 200 / 200.
