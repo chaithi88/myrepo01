@@ -1,0 +1,24 @@
+[passed] B1.a first create -> 201 with claimToken (network) :: status=201
+[passed] B1.b first create shows the claim link (deleg-claim-link visible with /d/<first token>) :: text=Delegate pass (opaque): /d/<redacted>
+[passed] B1.c first create info says the link is shown only once :: info=✓
+Enhanced Security Mode | Delegation created. Claim link issued for delegate-web (opaque path; no student PII). It is shown only once — copy it now. | ●
+Active | ●
+Active
+[passed] B2.a replay request reused the first Idempotency-Key and body (route override applied) :: idem=deleg-cr…
+[passed] B2.b replay -> 2xx, same delegationId, no claimToken (network) :: status=201 sameId=true hasToken=false
+[passed] B2.c replay: NO claim link element (deleg-claim-link absent) :: count=0
+[passed] B2.d replay: no /claims/ href or text anywhere in the delegation panel
+[passed] B2.e replay: create result shows no /d/<token> and not the FIRST token
+[passed] B2.f replay: create result + banner do not show the seeded Jordan link
+[passed] B2.g replay: the replayed delegation row (P2-108d UI Delegate) shows no pass path / seeded link / first token :: rows=1
+[passed] B2.h replay: 'shown only once' message visible (semantic: /not shown again|shown only once|issued only once/i) :: text=Claim link not shown again — issued only on the first create response. | ✓
+Enhanced Security Mode | Delegation saved, but this response did not include a claim link. The link is issued only once, on the first create response (a retried request does not return it). It cannot be shown again; if the delegate did not receive it, revoke this delegation and create a new one. | ●
+Active | ●
+Active
+[FINDING] B2.i replay: literal brief text 'link shown only once' visible :: literal absent; UI says: Claim link not shown again — issued only on the first create response. | ✓
+Enhanced Security Mode | Delegation saved, but this response did not include a claim link. The link is issued only once, on the first create response (a retried request does not return it). It cannot be shown again; if the delegate did not receive it, revoke this delegation and create a new one. | ●
+Active | ●
+Active
+[passed] B2.j info: seeded Jordan list row presence (not part of the create result) :: rows in list for 2026-10-30: 2; rows showing the seeded Jordan pass path: 0 [] (cloudClient.listDelegations attaches the seeded demo token to the SEEDED delegation row only; outside the create result and not on the replayed row)
+[passed] B2.k DB: exactly one delegation row for the UI delegate after create + replay :: rows=1
+{"passed":13,"failed":0,"finding":1}
