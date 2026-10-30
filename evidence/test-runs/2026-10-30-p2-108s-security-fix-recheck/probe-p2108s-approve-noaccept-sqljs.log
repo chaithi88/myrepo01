@@ -1,0 +1,49 @@
+# product=1db6e61f5b77ec9e59fb00044ec397bf0c068eea (tree HEAD=ebe792aad8e585035486116cfb510a116d40d6de, evidence-only commits on top) driver=sqljs PROBE_N2=default PROBE_N3=default NF16=fixed NF13=fixed FIXED=1
+TAP version 13
+# PROBE[sqljs] A default(pending_school_approval): created state=pending_school_approval accepted=false guardianSees=200/listsAlice=false; approve(no accept) -> 200/ok state=active accepted=false rels=1 guardianSees=200/listsAlice=true; later accept with original token -> 409/INVITATION_NOT_OPEN rels=1 state=active
+# Subtest: P2-108s approve-without-accept (sqljs)
+    # Subtest: A default(pending_school_approval): approve with NO accept -> record outcome; token dead afterwards; <=1 rel; no 5xx
+    ok 1 - A default(pending_school_approval): approve with NO accept -> record outcome; token dead afterwards; <=1 rel; no 5xx
+      ---
+      duration_ms: 31.833416
+      ...
+# PROBE[sqljs] A pending_guardian_approval: created state=pending_guardian_approval accepted=false guardianSees=200/listsAlice=false; approve(no accept) -> 200/ok state=active accepted=false rels=1 guardianSees=200/listsAlice=true; later accept with original token -> 409/INVITATION_NOT_OPEN rels=1 state=active
+    # Subtest: A pending_guardian_approval: approve with NO accept -> record outcome; token dead afterwards; <=1 rel; no 5xx
+    ok 2 - A pending_guardian_approval: approve with NO accept -> record outcome; token dead afterwards; <=1 rel; no 5xx
+      ---
+      duration_ms: 10.058738
+      ...
+# PROBE[sqljs] A proposed: created state=proposed accepted=false guardianSees=200/listsAlice=false; approve(no accept) -> 200/ok state=active accepted=false rels=1 guardianSees=200/listsAlice=true; later accept with original token -> 409/INVITATION_NOT_OPEN rels=1 state=active
+    # Subtest: A proposed: approve with NO accept -> record outcome; token dead afterwards; <=1 rel; no 5xx
+    ok 3 - A proposed: approve with NO accept -> record outcome; token dead afterwards; <=1 rel; no 5xx
+      ---
+      duration_ms: 10.690804
+      ...
+# PROBE[sqljs] B accept -> 200/ok state=pending_school_approval v=2; approve -> 200/ok state=active rels=1
+    # Subtest: B control: accept then approve -> 200, rel 1
+    ok 4 - B control: accept then approve -> 200, rel 1
+      ---
+      duration_ms: 7.425257
+      ...
+# PROBE[sqljs] C deny(no accept) -> 200/ok; later accept -> 409/INVITATION_NOT_OPEN state=denied rels=0
+# PROBE[sqljs] SUMMARY {"A-default(pending_school_approval)":"approveNoAccept=200/ok state=active accepted=false rels=1 sees=200/listsAlice=true laterAccept=409/INVITATION_NOT_OPEN","A-pending_guardian_approval":"approveNoAccept=200/ok state=active accepted=false rels=1 sees=200/listsAlice=true laterAccept=409/INVITATION_NOT_OPEN","A-proposed":"approveNoAccept=200/ok state=active accepted=false rels=1 sees=200/listsAlice=true laterAccept=409/INVITATION_NOT_OPEN","B":"accept=200/ok approve=200/ok rels=1","C":"deny=200/ok laterAccept=409/INVITATION_NOT_OPEN rels=0"}
+    # Subtest: C deny with NO accept -> record; token dead afterwards
+    ok 5 - C deny with NO accept -> record; token dead afterwards
+      ---
+      duration_ms: 6.678606
+      ...
+    1..5
+ok 1 - P2-108s approve-without-accept (sqljs)
+  ---
+  duration_ms: 250.012028
+  type: 'suite'
+  ...
+1..1
+# tests 5
+# suites 1
+# pass 5
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 720.535419
