@@ -1,0 +1,457 @@
+# ATTEMPT 1 (superseded): the P-C probe hook itself threw (its own INSERT omitted the permissions column), so P-C 500 here is the probe, not the server. Fixed probe re-run in prefix-new-tests-3drivers.txt.
+P2-110 PRE-FIX new tests sqljs+PGlite+TCP pg (RG_TEST_TCP_PG=1, 127.0.0.1:55310) | src=3d90f9a (main 3d90f9a) | Fri Oct 30 14:03:26 CDT 2026 | --test-concurrency=2
+TAP version 13
+# Subtest: P2-110 createDelegation same-key atomicity + P2-107 follow-ups (sqljs)
+    # Subtest: X1 same key, same body: a second create runs between the first create's idempotency check and its write -> one delegation + claim, replay or clean 409, never 5xx
+    not ok 1 - X1 same key, same body: a second create runs between the first create's idempotency check and its write -> one delegation + claim, replay or clean 409, never 5xx
+      ---
+      duration_ms: 38.106493
+      location: '/workspace/rideguard-wt-backend-p2110/services/cloud-api/test/delegation-create-atomic-p2-110.test.ts:1:5659'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"inner":"201/ok","innerToken":true,"outer":"500/INTERNAL","outerToken":false,"outerBody":"{\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\",\"requestId\":\"req_mvvcbitn_a1obqg\"}","delegations":2,"claims":2,"orphans":0,"idem":1,"bad":["5xx 201/ok,500/INTERNAL","delegations=2","claims=2","unexpected 500/INTERNAL"]}
+        + actual - expected
+        
+        + [
+        +   '5xx 201/ok,500/INTERNAL',
+        +   'delegations=2',
+        +   'claims=2',
+        +   'unexpected 500/INTERNAL'
+        + ]
+        - []
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+      actual:
+        0: '5xx 201/ok,500/INTERNAL'
+        1: 'delegations=2'
+        2: 'claims=2'
+        3: 'unexpected 500/INTERNAL'
+      operator: 'deepStrictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2110/services/cloud-api/test/delegation-create-atomic-p2-110.test.ts:191:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Promise.all (index 0)
+        async Suite.run (node:internal/test_runner/test:1135:7)
+        async Test.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: X2 same key, different body: a second create with another body runs inside the first create's window -> exactly one delegation, other 409 IDEMPOTENCY_KEY_REUSE
+    not ok 2 - X2 same key, different body: a second create with another body runs inside the first create's window -> exactly one delegation, other 409 IDEMPOTENCY_KEY_REUSE
+      ---
+      duration_ms: 8.425364
+      location: '/workspace/rideguard-wt-backend-p2110/services/cloud-api/test/delegation-create-atomic-p2-110.test.ts:1:6321'
+      failureType: 'testCodeFailure'
+      error: '{"inner":"201/ok","outer":"500/INTERNAL","outerBody":"{\\"code\\":\\"INTERNAL\\",\\"message\\":\\"Unexpected server error\\",\\"requestId\\":\\"req_mvvcbiuh_v5r83g\\"}","d1":1,"d2":1,"claims":2,"idem":1}'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: true
+      actual: false
+      operator: '=='
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2110/services/cloud-api/test/delegation-create-atomic-p2-110.test.ts:206:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: C1 real concurrency: 12 rounds of two same-key, same-body creates
+    ok 3 - C1 real concurrency: 12 rounds of two same-key, same-body creates
+      ---
+      duration_ms: 72.267574
+      ...
+    # Subtest: C2 real concurrency: 6 rounds of three same-key creates (two same body, one different)
+    ok 4 - C2 real concurrency: 6 rounds of three same-key creates (two same body, one different)
+      ---
+      duration_ms: 28.177373
+      ...
+    # Subtest: B1 injected failure between the delegation insert and the claim insert -> no orphan delegation, no idempotency record; a same-key retry then creates exactly one
+    not ok 5 - B1 injected failure between the delegation insert and the claim insert -> no orphan delegation, no idempotency record; a same-key retry then creates exactly one
+      ---
+      duration_ms: 4.600509
+      location: '/workspace/rideguard-wt-backend-p2110/services/cloud-api/test/delegation-create-atomic-p2-110.test.ts:1:9271'
+      failureType: 'testCodeFailure'
+      error: |-
+        orphan delegation left by the failed create: {"first":"500/INTERNAL","afterFail":{"delegations":1,"claims":0,"orphans":1,"idem":0},"retry":"201/ok","retryToken":true,"afterRetry":{"delegations":2,"claims":1,"orphans":1,"idem":1}}
+        
+        1 !== 0
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 0
+      actual: 1
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2110/services/cloud-api/test/delegation-create-atomic-p2-110.test.ts:271:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: P-C (P2-107 follow-up) a unique violation on the approve winner's own relationship insert -> clean 409, not 5xx and not "expected N ... at N"
+    not ok 6 - P-C (P2-107 follow-up) a unique violation on the approve winner's own relationship insert -> clean 409, not 5xx and not "expected N ... at N"
+      ---
+      duration_ms: 8.244067
+      location: '/workspace/rideguard-wt-backend-p2110/services/cloud-api/test/delegation-create-atomic-p2-110.test.ts:1:10231'
+      failureType: 'testCodeFailure'
+      error: '5xx: {"injected":"none","result":"500/INTERNAL","message":"Unexpected server error","state":"pending_school_approval","version":1,"rels":0}'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: true
+      actual: false
+      operator: '=='
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2110/services/cloud-api/test/delegation-create-atomic-p2-110.test.ts:319:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+# P2-110[sqljs] STATS {"X1":{"inner":"201/ok","innerToken":true,"outer":"500/INTERNAL","outerToken":false,"outerBody":"{\\"code\\":\\"INTERNAL\\",\\"message\\":\\"Unexpected server error\\",\\"requestId\\":\\"req_mvvcbitn_a1obqg\\"}","delegations":2,"claims":2,"orphans":0,"idem":1,"bad":["5xx 201/ok,500/INTERNAL","delegations=2","claims=2","unexpected 500/INTERNAL"]},"X2":{"inner":"201/ok","outer":"500/INTERNAL","outerBody":"{\\"code\\":\\"INTERNAL\\",\\"message\\":\\"Unexpected server error\\",\\"requestId\\":\\"req_mvvcbiuh_v5r83g\\"}","d1":1,"d2":1,"claims":2,"idem":1},"C1":{"rounds":12,"histogram":{"201/ok":24},"fiveXX":0,"multiDelegationRounds":0,"orphanRows":0,"roundsWithTwoTokens":0,"bad":[],"badRounds":0},"C2":{"rounds":6,"histogram":{"201/ok":12,"409/IDEMPOTENCY_KEY_REUSE":6},"bad":[],"badRounds":0},"B1":{"first":"500/INTERNAL","afterFail":{"delegations":1,"claims":0,"orphans":1,"idem":0},"retry":"201/ok","retryToken":true,"afterRetry":{"delegations":2,"claims":1,"orphans":1,"idem":1}},"PC":{"injected":"none","result":"500/INTERNAL","message":"Unexpected server error","state":"pending_school_approval","version":1,"rels":0},"PD":{"result":"409/INVITATION_NOT_OPEN","message":"Invitation state is pending_school_approval","state":"pending_school_approval","version":2,"accepted":false}}
+    # Subtest: P-D (INFO, report only) accept after a version-only bump (roster import refresh) between its check and its write
+    ok 7 - P-D (INFO, report only) accept after a version-only bump (roster import refresh) between its check and its write
+      ---
+      duration_ms: 5.688567
+      ...
+    1..7
+not ok 1 - P2-110 createDelegation same-key atomicity + P2-107 follow-ups (sqljs)
+  ---
+  duration_ms: 342.222242
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2110/services/cloud-api/test/delegation-create-atomic-p2-110.test.ts:1:1238'
+  failureType: 'subtestsFailed'
+  error: '4 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: P2-110 createDelegation same-key atomicity + P2-107 follow-ups (pglite)
+    # Subtest: X1 same key, same body: a second create runs between the first create's idempotency check and its write -> one delegation + claim, replay or clean 409, never 5xx
+    not ok 1 - X1 same key, same body: a second create runs between the first create's idempotency check and its write -> one delegation + claim, replay or clean 409, never 5xx
+      ---
+      duration_ms: 60.134713
+      location: '/workspace/rideguard-wt-backend-p2110/services/cloud-api/test/delegation-create-atomic-p2-110.test.ts:1:5659'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"inner":"201/ok","innerToken":true,"outer":"500/INTERNAL","outerToken":false,"outerBody":"{\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\",\"requestId\":\"req_mvvcbkoo_kffys2\"}","delegations":2,"claims":2,"orphans":0,"idem":1,"bad":["5xx 201/ok,500/INTERNAL","delegations=2","claims=2","unexpected 500/INTERNAL"]}
+        + actual - expected
+        
+        + [
+        +   '5xx 201/ok,500/INTERNAL',
+        +   'delegations=2',
+        +   'claims=2',
+        +   'unexpected 500/INTERNAL'
+        + ]
+        - []
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+      actual:
+        0: '5xx 201/ok,500/INTERNAL'
+        1: 'delegations=2'
+        2: 'claims=2'
+        3: 'unexpected 500/INTERNAL'
+      operator: 'deepStrictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2110/services/cloud-api/test/delegation-create-atomic-p2-110.test.ts:191:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Promise.all (index 0)
+        async Suite.run (node:internal/test_runner/test:1135:7)
+        async Test.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: X2 same key, different body: a second create with another body runs inside the first create's window -> exactly one delegation, other 409 IDEMPOTENCY_KEY_REUSE
+    not ok 2 - X2 same key, different body: a second create with another body runs inside the first create's window -> exactly one delegation, other 409 IDEMPOTENCY_KEY_REUSE
+      ---
+      duration_ms: 24.23573
+      location: '/workspace/rideguard-wt-backend-p2110/services/cloud-api/test/delegation-create-atomic-p2-110.test.ts:1:6321'
+      failureType: 'testCodeFailure'
+      error: '{"inner":"201/ok","outer":"500/INTERNAL","outerBody":"{\\"code\\":\\"INTERNAL\\",\\"message\\":\\"Unexpected server error\\",\\"requestId\\":\\"req_mvvcbkqc_m9dcc1\\"}","d1":1,"d2":1,"claims":2,"idem":1}'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: true
+      actual: false
+      operator: '=='
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2110/services/cloud-api/test/delegation-create-atomic-p2-110.test.ts:206:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: C1 real concurrency: 12 rounds of two same-key, same-body creates
+    ok 3 - C1 real concurrency: 12 rounds of two same-key, same-body creates
+      ---
+      duration_ms: 207.420955
+      ...
+    # Subtest: C2 real concurrency: 6 rounds of three same-key creates (two same body, one different)
+    ok 4 - C2 real concurrency: 6 rounds of three same-key creates (two same body, one different)
+      ---
+      duration_ms: 99.036912
+      ...
+    # Subtest: B1 injected failure between the delegation insert and the claim insert -> no orphan delegation, no idempotency record; a same-key retry then creates exactly one
+    not ok 5 - B1 injected failure between the delegation insert and the claim insert -> no orphan delegation, no idempotency record; a same-key retry then creates exactly one
+      ---
+      duration_ms: 16.166227
+      location: '/workspace/rideguard-wt-backend-p2110/services/cloud-api/test/delegation-create-atomic-p2-110.test.ts:1:9271'
+      failureType: 'testCodeFailure'
+      error: |-
+        orphan delegation left by the failed create: {"first":"500/INTERNAL","afterFail":{"delegations":1,"claims":0,"orphans":1,"idem":0},"retry":"201/ok","retryToken":true,"afterRetry":{"delegations":2,"claims":1,"orphans":1,"idem":1}}
+        
+        1 !== 0
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 0
+      actual: 1
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2110/services/cloud-api/test/delegation-create-atomic-p2-110.test.ts:271:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: P-C (P2-107 follow-up) a unique violation on the approve winner's own relationship insert -> clean 409, not 5xx and not "expected N ... at N"
+    not ok 6 - P-C (P2-107 follow-up) a unique violation on the approve winner's own relationship insert -> clean 409, not 5xx and not "expected N ... at N"
+      ---
+      duration_ms: 22.469996
+      location: '/workspace/rideguard-wt-backend-p2110/services/cloud-api/test/delegation-create-atomic-p2-110.test.ts:1:10231'
+      failureType: 'testCodeFailure'
+      error: '5xx: {"injected":"none","result":"500/INTERNAL","message":"Unexpected server error","state":"pending_school_approval","version":1,"rels":0}'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: true
+      actual: false
+      operator: '=='
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2110/services/cloud-api/test/delegation-create-atomic-p2-110.test.ts:319:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+# P2-110[pglite] STATS {"X1":{"inner":"201/ok","innerToken":true,"outer":"500/INTERNAL","outerToken":false,"outerBody":"{\\"code\\":\\"INTERNAL\\",\\"message\\":\\"Unexpected server error\\",\\"requestId\\":\\"req_mvvcbkoo_kffys2\\"}","delegations":2,"claims":2,"orphans":0,"idem":1,"bad":["5xx 201/ok,500/INTERNAL","delegations=2","claims=2","unexpected 500/INTERNAL"]},"X2":{"inner":"201/ok","outer":"500/INTERNAL","outerBody":"{\\"code\\":\\"INTERNAL\\",\\"message\\":\\"Unexpected server error\\",\\"requestId\\":\\"req_mvvcbkqc_m9dcc1\\"}","d1":1,"d2":1,"claims":2,"idem":1},"C1":{"rounds":12,"histogram":{"201/ok":24},"fiveXX":0,"multiDelegationRounds":0,"orphanRows":0,"roundsWithTwoTokens":0,"bad":[],"badRounds":0},"C2":{"rounds":6,"histogram":{"201/ok":12,"409/IDEMPOTENCY_KEY_REUSE":6},"bad":[],"badRounds":0},"B1":{"first":"500/INTERNAL","afterFail":{"delegations":1,"claims":0,"orphans":1,"idem":0},"retry":"201/ok","retryToken":true,"afterRetry":{"delegations":2,"claims":1,"orphans":1,"idem":1}},"PC":{"injected":"none","result":"500/INTERNAL","message":"Unexpected server error","state":"pending_school_approval","version":1,"rels":0},"PD":{"result":"409/INVITATION_NOT_OPEN","message":"Invitation state is pending_school_approval","state":"pending_school_approval","version":2,"accepted":false}}
+    # Subtest: P-D (INFO, report only) accept after a version-only bump (roster import refresh) between its check and its write
+    ok 7 - P-D (INFO, report only) accept after a version-only bump (roster import refresh) between its check and its write
+      ---
+      duration_ms: 13.931807
+      ...
+    1..7
+not ok 2 - P2-110 createDelegation same-key atomicity + P2-107 follow-ups (pglite)
+  ---
+  duration_ms: 2701.83802
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2110/services/cloud-api/test/delegation-create-atomic-p2-110.test.ts:1:1238'
+  failureType: 'subtestsFailed'
+  error: '4 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-049","file":"/workspace/rideguard-wt-backend-p2110/services/cloud-api/test/delegation-create-atomic-p2-110.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55310,"urlHost":"127.0.0.1","urlPort":55310,"url":"postgresql://rg_p2110:***@127.0.0.1:55310/rg_p2110_39339d8fed574d5b","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55310,"current_database":"rg_p2110_39339d8fed574d5b","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-30T19:03:30.225Z"}
+# Subtest: P2-110 createDelegation same-key atomicity + P2-107 follow-ups (pg)
+    # Subtest: X1 same key, same body: a second create runs between the first create's idempotency check and its write -> one delegation + claim, replay or clean 409, never 5xx
+    not ok 1 - X1 same key, same body: a second create runs between the first create's idempotency check and its write -> one delegation + claim, replay or clean 409, never 5xx
+      ---
+      duration_ms: 29.219488
+      location: '/workspace/rideguard-wt-backend-p2110/services/cloud-api/test/delegation-create-atomic-p2-110.test.ts:1:5659'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"inner":"201/ok","innerToken":true,"outer":"500/INTERNAL","outerToken":false,"outerBody":"{\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\",\"requestId\":\"req_mvvcblbx_gceq68\"}","delegations":2,"claims":2,"orphans":0,"idem":1,"bad":["5xx 201/ok,500/INTERNAL","delegations=2","claims=2","unexpected 500/INTERNAL"]}
+        + actual - expected
+        
+        + [
+        +   '5xx 201/ok,500/INTERNAL',
+        +   'delegations=2',
+        +   'claims=2',
+        +   'unexpected 500/INTERNAL'
+        + ]
+        - []
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+      actual:
+        0: '5xx 201/ok,500/INTERNAL'
+        1: 'delegations=2'
+        2: 'claims=2'
+        3: 'unexpected 500/INTERNAL'
+      operator: 'deepStrictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2110/services/cloud-api/test/delegation-create-atomic-p2-110.test.ts:191:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Promise.all (index 0)
+        async Suite.run (node:internal/test_runner/test:1135:7)
+        async Test.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: X2 same key, different body: a second create with another body runs inside the first create's window -> exactly one delegation, other 409 IDEMPOTENCY_KEY_REUSE
+    not ok 2 - X2 same key, different body: a second create with another body runs inside the first create's window -> exactly one delegation, other 409 IDEMPOTENCY_KEY_REUSE
+      ---
+      duration_ms: 19.739089
+      location: '/workspace/rideguard-wt-backend-p2110/services/cloud-api/test/delegation-create-atomic-p2-110.test.ts:1:6321'
+      failureType: 'testCodeFailure'
+      error: '{"inner":"201/ok","outer":"500/INTERNAL","outerBody":"{\\"code\\":\\"INTERNAL\\",\\"message\\":\\"Unexpected server error\\",\\"requestId\\":\\"req_mvvcblcq_1533zk\\"}","d1":1,"d2":1,"claims":2,"idem":1}'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: true
+      actual: false
+      operator: '=='
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2110/services/cloud-api/test/delegation-create-atomic-p2-110.test.ts:206:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: C1 real concurrency: 24 rounds of two same-key, same-body creates
+    not ok 3 - C1 real concurrency: 24 rounds of two same-key, same-body creates
+      ---
+      duration_ms: 296.934467
+      location: '/workspace/rideguard-wt-backend-p2110/services/cloud-api/test/delegation-create-atomic-p2-110.test.ts:1:7292'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"rounds":24,"histogram":{"201/ok":36,"500/INTERNAL":12},"fiveXX":12,"multiDelegationRounds":12,"orphanRows":0,"roundsWithTwoTokens":0,"bad":["#1 5xx 500/INTERNAL,201/ok; delegations=2; claims=2; unexpected 500/INTERNAL","#3 5xx 500/INTERNAL,201/ok; delegations=2; claims=2; unexpected 500/INTERNAL","#5 5xx 201/ok,500/INTERNAL; delegations=2; claims=2; unexpected 500/INTERNAL","#7 5xx 500/INTERNAL,201/ok; delegations=2; claims=2; unexpected 500/INTERNAL","#9 5xx 500/INTERNAL,201/ok; delegations=2; claims=2; unexpected 500/INTERNAL","#11 5xx 500/INTERNAL,201/ok; delegations=2; claims=2; unexpected 500/INTERNAL","#13 5xx 201/ok,500/INTERNAL; delegations=2; claims=2; unexpected 500/INTERNAL","#15 5xx 500/INTERNAL,201/ok; delegations=2; claims=2; unexpected 500/INTERNAL","#17 5xx 201/ok,500/INTERNAL; delegations=2; claims=2; unexpected 500/INTERNAL","#19 5xx 500/INTERNAL,201/ok; delegations=2; claims=2; unexpected 500/INTERNAL","#21 5xx 500/INTERNAL,201/ok; delegations=2; claims=2; unexpected 500/INTERNAL","#22 5xx 201/ok,500/INTERNAL; delegations=2; claims=2; unexpected 500/INTERNAL"],"badRounds":12}
+        + actual - expected
+        
+        + [
+        +   '#1 5xx 500/INTERNAL,201/ok; delegations=2; claims=2; unexpected 500/INTERNAL',
+        +   '#3 5xx 500/INTERNAL,201/ok; delegations=2; claims=2; unexpected 500/INTERNAL',
+        +   '#5 5xx 201/ok,500/INTERNAL; delegations=2; claims=2; unexpected 500/INTERNAL',
+        +   '#7 5xx 500/INTERNAL,201/ok; delegations=2; claims=2; unexpected 500/INTERNAL',
+        +   '#9 5xx 500/INTERNAL,201/ok; delegations=2; claims=2; unexpected 500/INTERNAL',
+        +   '#11 5xx 500/INTERNAL,201/ok; delegations=2; claims=2; unexpected 500/INTERNAL',
+        +   '#13 5xx 201/ok,500/INTERNAL; delegations=2; claims=2; unexpected 500/INTERNAL',
+        +   '#15 5xx 500/INTERNAL,201/ok; delegations=2; claims=2; unexpected 500/INTERNAL',
+        +   '#17 5xx 201/ok,500/INTERNAL; delegations=2; claims=2; unexpected 500/INTERNAL',
+        +   '#19 5xx 500/INTERNAL,201/ok; delegations=2; claims=2; unexpected 500/INTERNAL',
+        +   '#21 5xx 500/INTERNAL,201/ok; delegations=2; claims=2; unexpected 500/INTERNAL',
+        +   '#22 5xx 201/ok,500/INTERNAL; delegations=2; claims=2; unexpected 500/INTERNAL'
+        + ]
+        - []
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+      actual:
+        0: '#1 5xx 500/INTERNAL,201/ok; delegations=2; claims=2; unexpected 500/INTERNAL'
+        1: '#3 5xx 500/INTERNAL,201/ok; delegations=2; claims=2; unexpected 500/INTERNAL'
+        2: '#5 5xx 201/ok,500/INTERNAL; delegations=2; claims=2; unexpected 500/INTERNAL'
+        3: '#7 5xx 500/INTERNAL,201/ok; delegations=2; claims=2; unexpected 500/INTERNAL'
+        4: '#9 5xx 500/INTERNAL,201/ok; delegations=2; claims=2; unexpected 500/INTERNAL'
+        5: '#11 5xx 500/INTERNAL,201/ok; delegations=2; claims=2; unexpected 500/INTERNAL'
+        6: '#13 5xx 201/ok,500/INTERNAL; delegations=2; claims=2; unexpected 500/INTERNAL'
+        7: '#15 5xx 500/INTERNAL,201/ok; delegations=2; claims=2; unexpected 500/INTERNAL'
+        8: '#17 5xx 201/ok,500/INTERNAL; delegations=2; claims=2; unexpected 500/INTERNAL'
+        9: '#19 5xx 500/INTERNAL,201/ok; delegations=2; claims=2; unexpected 500/INTERNAL'
+        10: '#21 5xx 500/INTERNAL,201/ok; delegations=2; claims=2; unexpected 500/INTERNAL'
+        11: '#22 5xx 201/ok,500/INTERNAL; delegations=2; claims=2; unexpected 500/INTERNAL'
+      operator: 'deepStrictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2110/services/cloud-api/test/delegation-create-atomic-p2-110.test.ts:233:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: C2 real concurrency: 12 rounds of three same-key creates (two same body, one different)
+    not ok 4 - C2 real concurrency: 12 rounds of three same-key creates (two same body, one different)
+      ---
+      duration_ms: 135.275882
+      location: '/workspace/rideguard-wt-backend-p2110/services/cloud-api/test/delegation-create-atomic-p2-110.test.ts:1:8128'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"rounds":12,"histogram":{"201/ok":12,"500/INTERNAL":12,"409/IDEMPOTENCY_KEY_REUSE":12},"bad":["#0 5xx 201/ok,500/INTERNAL,409/IDEMPOTENCY_KEY_REUSE; delegations=2+0; claims=2; unexpected 500/INTERNAL","#1 5xx 500/INTERNAL,201/ok,409/IDEMPOTENCY_KEY_REUSE; delegations=2+0; claims=2; unexpected 500/INTERNAL","#2 5xx 201/ok,500/INTERNAL,409/IDEMPOTENCY_KEY_REUSE; delegations=2+0; claims=2; unexpected 500/INTERNAL","#3 5xx 500/INTERNAL,201/ok,409/IDEMPOTENCY_KEY_REUSE; delegations=2+0; claims=2; unexpected 500/INTERNAL","#4 5xx 500/INTERNAL,201/ok,409/IDEMPOTENCY_KEY_REUSE; delegations=2+0; claims=2; unexpected 500/INTERNAL","#5 5xx 500/INTERNAL,201/ok,409/IDEMPOTENCY_KEY_REUSE; delegations=2+0; claims=2; unexpected 500/INTERNAL","#6 5xx 500/INTERNAL,201/ok,409/IDEMPOTENCY_KEY_REUSE; delegations=2+0; claims=2; unexpected 500/INTERNAL","#7 5xx 500/INTERNAL,201/ok,409/IDEMPOTENCY_KEY_REUSE; delegations=2+0; claims=2; unexpected 500/INTERNAL","#8 5xx 500/INTERNAL,201/ok,409/IDEMPOTENCY_KEY_REUSE; delegations=2+0; claims=2; unexpected 500/INTERNAL","#9 5xx 500/INTERNAL,201/ok,409/IDEMPOTENCY_KEY_REUSE; delegations=2+0; claims=2; unexpected 500/INTERNAL","#10 5xx 500/INTERNAL,201/ok,409/IDEMPOTENCY_KEY_REUSE; delegations=2+0; claims=2; unexpected 500/INTERNAL","#11 5xx 201/ok,500/INTERNAL,409/IDEMPOTENCY_KEY_REUSE; delegations=2+0; claims=2; unexpected 500/INTERNAL"],"badRounds":12}
+        + actual - expected
+        
+        + [
+        +   '#0 5xx 201/ok,500/INTERNAL,409/IDEMPOTENCY_KEY_REUSE; delegations=2+0; claims=2; unexpected 500/INTERNAL',
+        +   '#1 5xx 500/INTERNAL,201/ok,409/IDEMPOTENCY_KEY_REUSE; delegations=2+0; claims=2; unexpected 500/INTERNAL',
+        +   '#2 5xx 201/ok,500/INTERNAL,409/IDEMPOTENCY_KEY_REUSE; delegations=2+0; claims=2; unexpected 500/INTERNAL',
+        +   '#3 5xx 500/INTERNAL,201/ok,409/IDEMPOTENCY_KEY_REUSE; delegations=2+0; claims=2; unexpected 500/INTERNAL',
+        +   '#4 5xx 500/INTERNAL,201/ok,409/IDEMPOTENCY_KEY_REUSE; delegations=2+0; claims=2; unexpected 500/INTERNAL',
+        +   '#5 5xx 500/INTERNAL,201/ok,409/IDEMPOTENCY_KEY_REUSE; delegations=2+0; claims=2; unexpected 500/INTERNAL',
+        +   '#6 5xx 500/INTERNAL,201/ok,409/IDEMPOTENCY_KEY_REUSE; delegations=2+0; claims=2; unexpected 500/INTERNAL',
+        +   '#7 5xx 500/INTERNAL,201/ok,409/IDEMPOTENCY_KEY_REUSE; delegations=2+0; claims=2; unexpected 500/INTERNAL',
+        +   '#8 5xx 500/INTERNAL,201/ok,409/IDEMPOTENCY_KEY_REUSE; delegations=2+0; claims=2; unexpected 500/INTERNAL',
+        +   '#9 5xx 500/INTERNAL,201/ok,409/IDEMPOTENCY_KEY_REUSE; delegations=2+0; claims=2; unexpected 500/INTERNAL',
+        +   '#10 5xx 500/INTERNAL,201/ok,409/IDEMPOTENCY_KEY_REUSE; delegations=2+0; claims=2; unexpected 500/INTERNAL',
+        +   '#11 5xx 201/ok,500/INTERNAL,409/IDEMPOTENCY_KEY_REUSE; delegations=2+0; claims=2; unexpected 500/INTERNAL'
+        + ]
+        - []
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+      actual:
+        0: '#0 5xx 201/ok,500/INTERNAL,409/IDEMPOTENCY_KEY_REUSE; delegations=2+0; claims=2; unexpected 500/INTERNAL'
+        1: '#1 5xx 500/INTERNAL,201/ok,409/IDEMPOTENCY_KEY_REUSE; delegations=2+0; claims=2; unexpected 500/INTERNAL'
+        2: '#2 5xx 201/ok,500/INTERNAL,409/IDEMPOTENCY_KEY_REUSE; delegations=2+0; claims=2; unexpected 500/INTERNAL'
+        3: '#3 5xx 500/INTERNAL,201/ok,409/IDEMPOTENCY_KEY_REUSE; delegations=2+0; claims=2; unexpected 500/INTERNAL'
+        4: '#4 5xx 500/INTERNAL,201/ok,409/IDEMPOTENCY_KEY_REUSE; delegations=2+0; claims=2; unexpected 500/INTERNAL'
+        5: '#5 5xx 500/INTERNAL,201/ok,409/IDEMPOTENCY_KEY_REUSE; delegations=2+0; claims=2; unexpected 500/INTERNAL'
+        6: '#6 5xx 500/INTERNAL,201/ok,409/IDEMPOTENCY_KEY_REUSE; delegations=2+0; claims=2; unexpected 500/INTERNAL'
+        7: '#7 5xx 500/INTERNAL,201/ok,409/IDEMPOTENCY_KEY_REUSE; delegations=2+0; claims=2; unexpected 500/INTERNAL'
+        8: '#8 5xx 500/INTERNAL,201/ok,409/IDEMPOTENCY_KEY_REUSE; delegations=2+0; claims=2; unexpected 500/INTERNAL'
+        9: '#9 5xx 500/INTERNAL,201/ok,409/IDEMPOTENCY_KEY_REUSE; delegations=2+0; claims=2; unexpected 500/INTERNAL'
+        10: '#10 5xx 500/INTERNAL,201/ok,409/IDEMPOTENCY_KEY_REUSE; delegations=2+0; claims=2; unexpected 500/INTERNAL'
+        11: '#11 5xx 201/ok,500/INTERNAL,409/IDEMPOTENCY_KEY_REUSE; delegations=2+0; claims=2; unexpected 500/INTERNAL'
+      operator: 'deepStrictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2110/services/cloud-api/test/delegation-create-atomic-p2-110.test.ts:258:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: B1 injected failure between the delegation insert and the claim insert -> no orphan delegation, no idempotency record; a same-key retry then creates exactly one
+    not ok 5 - B1 injected failure between the delegation insert and the claim insert -> no orphan delegation, no idempotency record; a same-key retry then creates exactly one
+      ---
+      duration_ms: 9.453204
+      location: '/workspace/rideguard-wt-backend-p2110/services/cloud-api/test/delegation-create-atomic-p2-110.test.ts:1:9271'
+      failureType: 'testCodeFailure'
+      error: |-
+        orphan delegation left by the failed create: {"first":"500/INTERNAL","afterFail":{"delegations":1,"claims":0,"orphans":1,"idem":0},"retry":"201/ok","retryToken":true,"afterRetry":{"delegations":2,"claims":1,"orphans":1,"idem":1}}
+        
+        1 !== 0
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 0
+      actual: 1
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2110/services/cloud-api/test/delegation-create-atomic-p2-110.test.ts:271:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: P-C (P2-107 follow-up) a unique violation on the approve winner's own relationship insert -> clean 409, not 5xx and not "expected N ... at N"
+    not ok 6 - P-C (P2-107 follow-up) a unique violation on the approve winner's own relationship insert -> clean 409, not 5xx and not "expected N ... at N"
+      ---
+      duration_ms: 20.170314
+      location: '/workspace/rideguard-wt-backend-p2110/services/cloud-api/test/delegation-create-atomic-p2-110.test.ts:1:10231'
+      failureType: 'testCodeFailure'
+      error: '5xx: {"injected":"none","result":"500/INTERNAL","message":"Unexpected server error","state":"pending_school_approval","version":1,"rels":0}'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: true
+      actual: false
+      operator: '=='
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2110/services/cloud-api/test/delegation-create-atomic-p2-110.test.ts:319:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+# P2-110[pg] STATS {"X1":{"inner":"201/ok","innerToken":true,"outer":"500/INTERNAL","outerToken":false,"outerBody":"{\\"code\\":\\"INTERNAL\\",\\"message\\":\\"Unexpected server error\\",\\"requestId\\":\\"req_mvvcblbx_gceq68\\"}","delegations":2,"claims":2,"orphans":0,"idem":1,"bad":["5xx 201/ok,500/INTERNAL","delegations=2","claims=2","unexpected 500/INTERNAL"]},"X2":{"inner":"201/ok","outer":"500/INTERNAL","outerBody":"{\\"code\\":\\"INTERNAL\\",\\"message\\":\\"Unexpected server error\\",\\"requestId\\":\\"req_mvvcblcq_1533zk\\"}","d1":1,"d2":1,"claims":2,"idem":1},"C1":{"rounds":24,"histogram":{"201/ok":36,"500/INTERNAL":12},"fiveXX":12,"multiDelegationRounds":12,"orphanRows":0,"roundsWithTwoTokens":0,"bad":["\#1 5xx 500/INTERNAL,201/ok; delegations=2; claims=2; unexpected 500/INTERNAL","\#3 5xx 500/INTERNAL,201/ok; delegations=2; claims=2; unexpected 500/INTERNAL","\#5 5xx 201/ok,500/INTERNAL; delegations=2; claims=2; unexpected 500/INTERNAL","\#7 5xx 500/INTERNAL,201/ok; delegations=2; claims=2; unexpected 500/INTERNAL","\#9 5xx 500/INTERNAL,201/ok; delegations=2; claims=2; unexpected 500/INTERNAL","\#11 5xx 500/INTERNAL,201/ok; delegations=2; claims=2; unexpected 500/INTERNAL","\#13 5xx 201/ok,500/INTERNAL; delegations=2; claims=2; unexpected 500/INTERNAL","\#15 5xx 500/INTERNAL,201/ok; delegations=2; claims=2; unexpected 500/INTERNAL","\#17 5xx 201/ok,500/INTERNAL; delegations=2; claims=2; unexpected 500/INTERNAL","\#19 5xx 500/INTERNAL,201/ok; delegations=2; claims=2; unexpected 500/INTERNAL","\#21 5xx 500/INTERNAL,201/ok; delegations=2; claims=2; unexpected 500/INTERNAL","\#22 5xx 201/ok,500/INTERNAL; delegations=2; claims=2; unexpected 500/INTERNAL"],"badRounds":12},"C2":{"rounds":12,"histogram":{"201/ok":12,"500/INTERNAL":12,"409/IDEMPOTENCY_KEY_REUSE":12},"bad":["\#0 5xx 201/ok,500/INTERNAL,409/IDEMPOTENCY_KEY_REUSE; delegations=2+0; claims=2; unexpected 500/INTERNAL","\#1 5xx 500/INTERNAL,201/ok,409/IDEMPOTENCY_KEY_REUSE; delegations=2+0; claims=2; unexpected 500/INTERNAL","\#2 5xx 201/ok,500/INTERNAL,409/IDEMPOTENCY_KEY_REUSE; delegations=2+0; claims=2; unexpected 500/INTERNAL","\#3 5xx 500/INTERNAL,201/ok,409/IDEMPOTENCY_KEY_REUSE; delegations=2+0; claims=2; unexpected 500/INTERNAL","\#4 5xx 500/INTERNAL,201/ok,409/IDEMPOTENCY_KEY_REUSE; delegations=2+0; claims=2; unexpected 500/INTERNAL","\#5 5xx 500/INTERNAL,201/ok,409/IDEMPOTENCY_KEY_REUSE; delegations=2+0; claims=2; unexpected 500/INTERNAL","\#6 5xx 500/INTERNAL,201/ok,409/IDEMPOTENCY_KEY_REUSE; delegations=2+0; claims=2; unexpected 500/INTERNAL","\#7 5xx 500/INTERNAL,201/ok,409/IDEMPOTENCY_KEY_REUSE; delegations=2+0; claims=2; unexpected 500/INTERNAL","\#8 5xx 500/INTERNAL,201/ok,409/IDEMPOTENCY_KEY_REUSE; delegations=2+0; claims=2; unexpected 500/INTERNAL","\#9 5xx 500/INTERNAL,201/ok,409/IDEMPOTENCY_KEY_REUSE; delegations=2+0; claims=2; unexpected 500/INTERNAL","\#10 5xx 500/INTERNAL,201/ok,409/IDEMPOTENCY_KEY_REUSE; delegations=2+0; claims=2; unexpected 500/INTERNAL","\#11 5xx 201/ok,500/INTERNAL,409/IDEMPOTENCY_KEY_REUSE; delegations=2+0; claims=2; unexpected 500/INTERNAL"],"badRounds":12},"B1":{"first":"500/INTERNAL","afterFail":{"delegations":1,"claims":0,"orphans":1,"idem":0},"retry":"201/ok","retryToken":true,"afterRetry":{"delegations":2,"claims":1,"orphans":1,"idem":1}},"PC":{"injected":"none","result":"500/INTERNAL","message":"Unexpected server error","state":"pending_school_approval","version":1,"rels":0},"PD":{"result":"409/INVITATION_NOT_OPEN","message":"Invitation state is pending_school_approval","state":"pending_school_approval","version":2,"accepted":false}}
+    # Subtest: P-D (INFO, report only) accept after a version-only bump (roster import refresh) between its check and its write
+    ok 7 - P-D (INFO, report only) accept after a version-only bump (roster import refresh) between its check and its write
+      ---
+      duration_ms: 7.363019
+      ...
+    1..7
+not ok 3 - P2-110 createDelegation same-key atomicity + P2-107 follow-ups (pg)
+  ---
+  duration_ms: 956.728904
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2110/services/cloud-api/test/delegation-create-atomic-p2-110.test.ts:1:1238'
+  failureType: 'subtestsFailed'
+  error: '6 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..3
+# tests 21
+# suites 3
+# pass 7
+# fail 14
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 4586.929686
+exit=1
