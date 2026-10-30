@@ -1,0 +1,36 @@
+# reviewed=e41cd827b795a526b19a700314ced3e3f11288ef driver=sqljs PROBE_ROUNDS=default PROBE_N2=default PROBE_N3=default
+TAP version 13
+# Subtest: P2-106s NF-16 anatomy (sqljs) N2=6 N3=4
+    # Subtest: T0 guard
+    ok 1 - T0 guard
+      ---
+      duration_ms: 0.556422
+      ...
+# PROBE[sqljs] A rounds=6 histogram={"200/ok":6,"409/INVITATION_NOT_OPEN":6} 5xx=0 both200=0 deniedInvitationWithActiveRelationship=0
+    # Subtest: A approve || deny, no hooks, 6 rounds: denied invitation with an active relationship
+    ok 2 - A approve || deny, no hooks, 6 rounds: denied invitation with an active relationship
+      ---
+      duration_ms: 65.740965
+      ...
+# PROBE[sqljs] B rounds=4 histogram={"200/ok":4,"409/INVITATION_NOT_OPEN":8} 5xx=0 roundsWithExtraRows=0
+# PROBE[sqljs] B reading: an UPDATE ... WHERE version=? that matched 0 rows still INSERTs; the unique key (school,guardian,student,effective_from) only blocks same-millisecond inserts (=> 23505 => 500); different-millisecond inserts become additional ACTIVE rows (no reactivation path exists: no product UPDATE of guardian_student_relationship).
+    # Subtest: B approve x3 (distinct keys), no hooks, 4 rounds: anatomy of extra relationship rows
+    ok 3 - B approve x3 (distinct keys), no hooks, 4 rounds: anatomy of extra relationship rows
+      ---
+      duration_ms: 28.039773
+      ...
+    1..3
+ok 1 - P2-106s NF-16 anatomy (sqljs) N2=6 N3=4
+  ---
+  duration_ms: 278.323152
+  type: 'suite'
+  ...
+1..1
+# tests 3
+# suites 1
+# pass 3
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 697.90161
