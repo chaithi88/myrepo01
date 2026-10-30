@@ -9,6 +9,15 @@ Use synthetic identities and reproducible seeds. Store test version, commit SHA,
 ## Required invariants
 
 INV-01: At most one handoff commit for a student in a session.
+
+> **INV-01 amendment (P2-097s, Architect, Oct 30 2026; requested by Coordinator as integrator; annotated, original sentence above kept unchanged).**
+> At most one handoff commit per student per school date, across sessions (as built P2-115b, main f5a52e12).
+> Fail-closed cases that still count as "the student's release on this school date":
+> - an earlier closed session still counts;
+> - a session-1 commit followed by a hold still blocks other sessions (the commit is never voided).
+>
+> This rule holds under either answer to the open same-date-sessions question (whether two active sessions may exist on one school date). Any further reword of the session policy waits on Chandra. Contract: `packages/contracts/openapi/openapi.yaml` (P2-097s notes on handoff, confirm-physical-handoff and both commit routes); status note in `docs/architecture/ARCHITECTURE_STATUS.md`.
+
 INV-02: At most one consumption of a delegation.
 INV-03: No tenant or school leakage through APIs, events, media, exports, or jobs.
 INV-04: Enhanced handoff cannot succeed without current required verification and authorization.

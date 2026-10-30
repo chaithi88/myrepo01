@@ -8,7 +8,7 @@ RG-016 has no criteria file of its own: there is no `specs/` directory at the re
 
 1. The RG-016 task row's `acceptance` column: `docs/delivery/tasks.csv:17` (same text in `docs/source-package/templates/initial_backlog.csv:17`).
 2. The requirements that row links (`"PRD-006,009"`): `docs/source-package/specs/01_Product_Requirements.md:14` and `:17`.
-3. The acceptance scenarios that `docs/product/REQUIREMENTS_TRACEABILITY.md:18` maps to PRD-009 ("T41–T42"). Their text is in `docs/source-package/specs/13_Test_Strategy_and_Acceptance.md:26`.
+3. The acceptance scenarios that `docs/product/REQUIREMENTS_TRACEABILITY.md:18` maps to PRD-009 ("T41–T42"). Their text is in `docs/source-package/specs/13_Test_Strategy_and_Acceptance.md:35` (was :26 before the P2-097s INV-01 amendment).
 
 PRD-006 and PRD-009 each have several sentences. To assess them, I gave each sentence its own row (suffix `.1`, `.2`, …). The text is unchanged. Each suffix is only a row label, not a new criterion.
 

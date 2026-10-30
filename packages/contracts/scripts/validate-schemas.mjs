@@ -2105,7 +2105,7 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     const d = flat(r.description);
     if (!d.includes('IDEMPOTENCY_KEY_REUSE') || !d.includes('different delegation or a different reservation')) throw new Error('409 text');
     const fx = loadJson(join(dir, 'commit-consumption.idempotency-key-reuse.error.json'));
-    if (!errBody(fx) || r.content['application/json'].example.code !== fx.code) throw new Error('fixture/example');
+    if (!errBody(fx) || r.content['application/json'].examples.idempotencyKeyReuse.value.code !== fx.code) throw new Error('fixture/example');
   });
   run('authorizeHandoff NF-10 binding replaces "any verification on that visit"; person binding OPEN', () => {
     const op = Object.values(doc.paths).map((p) => p.post).find((o) => o?.operationId === 'authorizeHandoff');
@@ -2486,6 +2486,84 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     if (doc.info?.description && /canonical lower-case/i.test(doc.info.description)) throw new Error('no contract-wide rule in info (backlog only)');
     const n = (all.match(/\^\[0-9a-f\]\{8\}-\[0-9a-f\]\{4\}/g) ?? []).length;
     if (n !== 1) throw new Error(`lower-case uuid pattern must appear only on ValidateQrRequest.visitId (found ${n})`);
+  });
+}
+
+// P2-097s: per-student-per-school-date release guard (Backend P2-115b / NF-18, OBS-12, OBS-13), as built at main f5a52e12.
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const dir = join(root, 'fixtures', 'responses');
+  const run = (name, fn) => { try { const r = fn(); console.log(`PASS P2-097s ${name}${r ? `: ${r}` : ''}`); passed += 1; } catch (err) { console.error(`FAIL P2-097s ${name}: ${err.message}`); failed += 1; } };
+  const flat = (x) => (x ?? '').replace(/\s+/g, ' ');
+  const errBody = ajv.getSchema('rideguard-openapi#/components/schemas/ErrorBody');
+  const PER_DATE = 'This student already has a release on this school date';
+  const routes = [
+    ['/dismissals/{dismissalId}/handoff', 'authorizeHandoff', 'release-per-date.handoff.already-consumed.error.json'],
+    ['/dismissals/{dismissalId}/confirm-physical-handoff', 'confirmPhysicalHandoff', 'release-per-date.confirm.already-consumed.error.json'],
+    ['/delegations/{delegationId}/commit-consumption', 'commitDelegationConsumption', 'release-per-date.delegation-commit.already-consumed.error.json'],
+    ['/release-reservations/{reservationId}/commit-consumption', 'commitReservation', 'release-per-date.party-neutral-commit.already-consumed.error.json'],
+  ];
+  for (const [path, opId, fxName] of routes) {
+    run(`${opId}: 409 lists per-date ALREADY_CONSUMED; example equals ErrorBody fixture; as-built note at f5a52e12`, () => {
+      const op = doc.paths[path]?.post;
+      if (op?.operationId !== opId) throw new Error('operationId');
+      const r = op.responses['409'];
+      const t = flat(r.description);
+      if (!t.includes('`ALREADY_CONSUMED`') || !t.includes('P2-097s') || !/same school date/.test(t)) throw new Error('409 text');
+      const fx = loadJson(join(dir, fxName));
+      if (!errBody(fx) || fx.code !== 'ALREADY_CONSUMED' || fx.message !== PER_DATE) throw new Error(`fixture ${JSON.stringify(errBody.errors)}`);
+      const ex = Object.values(r.content['application/json'].examples ?? {}).map((e) => JSON.stringify(e.value));
+      if (!ex.includes(JSON.stringify(fx))) throw new Error('no example equals the fixture');
+      const d = flat(op.description);
+      for (const k of ['P2-097s (as built P2-115b / NF-18', '`f5a52e12`', '`ALREADY_CONSUMED`', 'Nothing is written']) if (!d.includes(k)) throw new Error(`description missing ${k}`);
+      if (/provisional|paired/i.test(d.slice(d.indexOf('P2-097s')))) throw new Error('no provisional/paired wording');
+    });
+  }
+  run('fail-closed cases documented on handoff and both commits (closed session; commit then hold); confirm counts handed_over only', () => {
+    for (const [path] of [routes[0], routes[2], routes[3]]) {
+      const d = flat(doc.paths[path].post.description);
+      if (!d.includes('an earlier closed session still counts') && !d.includes('an earlier **closed** session still counts')) throw new Error(`${path} closed session`);
+      if (!d.includes('a session-1 commit followed by a hold still blocks other sessions')) throw new Error(`${path} hold`);
+    }
+    const c = flat(doc.paths[routes[1][0]].post.description);
+    if (!c.includes('Only `handed_over` counts')) throw new Error('confirm scope');
+  });
+  run('handoff per-date guard applies in every mode and sits after the Enhanced 403s and VERSION_CONFLICT', () => {
+    const d = flat(doc.paths[routes[0][0]].post.description);
+    if (!d.includes('**every mode** (Standard included)')) throw new Error('mode');
+    const i403 = d.indexOf('403 `AUTHORIZATION_INVALID`; then'); const iVer = d.indexOf('409 `VERSION_CONFLICT`; then, in the'); const i409 = d.indexOf('**409 `ALREADY_CONSUMED` (per date)**');
+    if (!(i403 > 0 && iVer > i403 && i409 > iVer)) throw new Error('order');
+  });
+  run('commitDelegationConsumption: 422 VALIDATION "reservationId must be a uuid" listed, example equals fixture, after idempotent replay, before any reservation read; OBS-12 loser is ALREADY_CONSUMED', () => {
+    const op = doc.paths[routes[2][0]].post;
+    const r = op.responses['422'];
+    if (!r) throw new Error('422 missing');
+    const fx = loadJson(join(dir, 'commit-consumption.reservation-id-not-uuid.error.json'));
+    if (!errBody(fx) || fx.code !== 'VALIDATION' || fx.message !== 'reservationId must be a uuid') throw new Error('fixture');
+    if (JSON.stringify(r.content['application/json'].examples.reservationIdNotUuid.value) !== JSON.stringify(fx)) throw new Error('example');
+    const d = flat(op.description);
+    const iReplay = d.indexOf('stored idempotent replay; 422 `VALIDATION`'); const iLock = d.indexOf('per-student release lock (:888)'); const iGrant = d.indexOf('grant decision');
+    if (!(iReplay > 0 && iLock > iReplay && iGrant > iLock)) throw new Error('order replay < 422 < lock < grant');
+    for (const k of ['before any reservation, delegation or grant read', 'no idempotency record is stored', 'never `VISIT_MISMATCH`', 'unspecified; tracked in backlog P2-113']) if (!d.includes(k)) throw new Error(`missing ${k}`);
+  });
+  run('synthetic upper-case reservationId passes the schema but fails the server lower-case regex (422 as built)', () => {
+    // Same regex as the server's CANONICAL_LOWER_UUID_RE (authorizationProtocolService.ts:1034 at f5a52e12).
+    const SERVER_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+    const req = ajv.getSchema('rideguard-openapi#/components/schemas/CommitConsumptionRequest');
+    const fx = loadJson(join(dir, 'commit-consumption-request.reservation-id-upper-case.synthetic.json'));
+    if (!req(fx)) throw new Error('schema has no case pattern (backlog P2-113); fixture must pass the schema');
+    if (SERVER_RE.test(fx.reservationId) || !SERVER_RE.test(fx.reservationId.toLowerCase())) throw new Error('fixture must be an upper-case variant of a canonical uuid');
+    if (SERVER_RE.test('not-a-uuid')) throw new Error('non-uuid');
+  });
+  run('commitReservation: non-uuid path id 404 RESERVATION_UNKNOWN as built; upper-case and delegate-loser code unspecified; no c3/session-policy wording', () => {
+    const d = flat(doc.paths[routes[3][0]].post.description);
+    for (const k of ['404 `RESERVATION_UNKNOWN` (:1283, before any reservation read)', '**unspecified** (untested; tracked in backlog P2-113', 'OBS-12 guarantee (always `ALREADY_CONSUMED`) is contracted only for `commitDelegationConsumption`']) if (!d.includes(k)) throw new Error(`missing ${k}`);
+    for (const [path] of routes) {
+      const all = flat(doc.paths[path].post.description);
+      const s = all.slice(all.indexOf('P2-097s'));
+      if (/one session per (school )?date|sessions? must not overlap|\bc3\b/i.test(s)) throw new Error(`${path}: no session-policy or c3 wording`);
+    }
   });
 }
 

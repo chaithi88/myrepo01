@@ -766,3 +766,58 @@ Branch `task/P2-097q-qr-validate-binding-order` from main `b2e01c1f` (`b2e01c1fd
   - UPPER (422, not stored) then lower gives a fresh 200.
   - Both are acceptable as built. Commit's raw-id keying (UPPER then lower gives 409 `ALREADY_CONSUMED`) is in the backlog row.
 - Q3 and PF-2 unchanged and OPEN.
+
+## Part 21 — TASK-P2-097s: per-student per-school-date release guard (Backend P2-115b / NF-18, OBS-12, OBS-13) (Architect, Oct 30 2026 ~4:45 PM CT)
+
+**Base:** main `f5a52e12`. P2-115b is merged there (commits `cf5691ab`, `57338175`, `85689a33`, `efd6e262`, `8fae57f5`, `45566bac`; Security `3ecf0257` also in main). Branch `task/P2-097s-per-date-release-guard`, local only, not pushed. This documents merged as-built behaviour; it is not provisional or paired. Inputs: `evidence/handoffs/TASK-P2-115b.md`, `evidence/handoffs/TASK-P2-114s-security-cross-visit-reservation.md`. Instructions as reported by Coordinator: INV-01 annotated amendment; invariant 3 unedited; residuals appended to BACKLOG P2-113 only; c3 and session-policy wording on hold.
+
+### Ownership check (before editing specs/13)
+No `CODEOWNERS` file exists. `AGENTS.md` names no owner for specs ("Architect owns contracts; backend owner serializes migrations; coordinator integrates"). `docs/delivery/ownership.md` (from ROSTER.json) lists no owner for `docs/source-package`. No different owner is listed, so the amendment was made as Coordinator (integrator) asked. `docs/delivery/BACKLOG.md` is Coordinator's file; only the P2-113 row was edited, at Coordinator's explicit request.
+
+### Verified check orders at `f5a52e12`
+`studentDateRelease.ts`: `lockStudentRelease` :18 (pg `pg_advisory_xact_lock`; no-op on single-connection sql.js/PGlite). `assertNoReleaseElsewhereToday` :35: stages `commit`/`handoff` refuse when another session with the same school and `school_date` has (a) a committed `release_reservation` for the student, or (b) the student's dismissal in `release_authorized`/`handed_over`. Stage `confirm` checks only `handed_over`. No session-status filter. Refusal is 409 `ALREADY_CONSUMED` "This student already has a release on this school date"; the throw rolls back; routes store only 200s.
+
+1. **Handoff** (`dismissalService.ts` `authorizeRelease` :544; `applyTransition` :220): role/scope; 404; 409 `NOT_ASSOCIATED` (:562); 409 `VISIT_DISASSOCIATED`; Enhanced: 403 `DRIVER_VERIFICATION_REQUIRED`, 403 `AUTHORIZATION_INVALID` (:589); domain transition (409 `VERSION_CONFLICT`, 403 `RELEASE_HOLD`/`NOT_READY`/…); in tx: lock (:614), `NOT_ASSOCIATED` (:615), `VISIT_DISASSOCIATED`, Enhanced re-checks (:623), **per-date 409 (:626)**, CAS (409 `STALE_VERSION`/`INVALID_TRANSITION`). Every mode. **Confirmed.**
+2. **Confirm-physical** (`confirmPhysicalHandoff` :631): 409 `RELEASE_COMMIT_MISMATCH`; 409 `VISIT_DISASSOCIATED`; transition (`VERSION_CONFLICT`); in tx: `VISIT_DISASSOCIATED`, lock (:666), **per-date 409, `handed_over` only (:667)**, CAS. **Confirmed.**
+3. **Delegation commit** (`authorizationProtocolService.ts` `commitConsumption` :831; route `register.ts:1435-1470`): requireRole, bay fields, `IDEMPOTENCY_KEY_MISSING`, `beginIdempotent` replay; then **422 `VALIDATION` "reservationId must be a uuid" (:842-843, `CANONICAL_LOWER_UUID_RE` :1034, no `/i`)**; tx (:845): prior commit for key → 409 `IDEMPOTENCY_KEY_REUSE` (:861) or replay; reservation read; **lock (:888)**; 409 `DELEGATION_MISMATCH` (:901); `decideCommit` (:912: `RESERVATION_EXPIRED`, `ALREADY_CONSUMED` reservation committed, `GRANT_REVOKED`, `ALREADY_CONSUMED` "Grant already consumed", …); 404 `RESERVATION_UNKNOWN` (:929); 409 `RESERVATION_VISIT_MISSING` (:936); `assertEnhancedVisitBinding` (:948); 409 `ALREADY_CONSUMED` same (session, student, visit) (:957); **per-date 409 (:959)**; grant CAS (:994/:997/:999); guarded update (:1008); unique index (:1011). 422 writes nothing and stores no idempotency record. OBS-12: the lock precedes the grant read, so a racing loser reads the consumed grant → `ALREADY_CONSUMED` before any binding check. **Confirmed**, with discrepancy D1.
+4. **Party-neutral commit** (`commitReservation` :1273): non-uuid (`isUuid`, `/i`) → 404 `RESERVATION_UNKNOWN` (:1283); tx (:1287): reservation read; 404 (:1296); **lock (:1298)**; `MODE_NOT_ENHANCED` (:1301); `RESERVATION_EXPIRED` (:1304); `ALREADY_CONSUMED` reservation committed (:1306); `RESERVATION_VISIT_MISSING` (:1308); scope, disassoc, link (:1314-1316); recorded party → `VISIT_MISMATCH` (:1323); same (session, student, visit) (:1324); **per-date 409 (:1326)**; delegate: date, `decideCommit` (:1334), CAS (:1366-1368); guarded (:1383); unique (:1406). **Confirmed**, with discrepancy D2.
+5. **Fail-closed.** No session-status filter, and a committed reservation counts whatever the dismissal state. Backend's suite does not test these two cases directly, so I probed them (below). **Confirmed.**
+
+### Throwaway probe (`/tmp/p2097s/probe.test.mts`, not committed; sql.js + PGlite, identical except where noted)
+- F1, S1 guardian full release, then S1 `closed`: S2 Enhanced commit → 409 per-date; STANDARD S3 handoff → 409 per-date; Enhanced S2 handoff with no own commit → **403 `AUTHORIZATION_INVALID`** (precedes the 409).
+- F2, S1 commit + handoff, then `hold` (state `held`): S2 commit → 409 per-date; STANDARD S3 handoff → 409 per-date.
+- F3, S1 commit only, then hold from `ready_for_pickup`: STANDARD S3 handoff → 409 per-date.
+- L, delegate validated + reserved at VR (S1) and VS (S2), VS commit 200: guardian arrival at VR → **409 `VISIT_PARTY_CONFLICT`**; party-neutral reserve VR → 409 `VISIT_MISMATCH`. L2, delegate validated + reserved at VR only (reservation expired, nothing committed anywhere): guardian arrival at VR → **409 `VISIT_PARTY_CONFLICT`**.
+- U: delegation commit UPPER or non-uuid `reservationId` → 422 `VALIDATION`; malformed `delegationId` path (`not-a-uuid`) with a valid reservation → 409 `DELEGATION_MISMATCH`; party-neutral non-uuid → 404 `RESERVATION_UNKNOWN`; party-neutral UPPER form of a live reservation → **sql.js 404 `RESERVATION_UNKNOWN`, PGlite 200 (committed)**. Party-neutral commit of a delegate-party reservation after the delegate grant was consumed elsewhere → sql.js 409 `VISIT_MISMATCH` (PGlite run differed only because its UPPER commit had already consumed the grant).
+- Backend `test/student-once-per-date-p2-115b.test.ts`, run unchanged: **46/46 pass** (sql.js + PGlite).
+
+### Discrepancies with Backend's claims (TASK-P2-115b.md)
+- **D1 (wording, Low):** "422 … before any DB read". As built, the route's actor resolution and idempotency lookup (`beginIdempotent`) run first, so a same-key replay of a stored 200 is returned before the 422. The 422 precedes every reservation, delegation and grant read and stores no record. Contracted as such.
+- **D2 (wording, Low):** the residual note says the party-neutral non-uuid gives "409 `RESERVATION_UNKNOWN`". As built and probed, it is **404** `RESERVATION_UNKNOWN` (`throwDecision` mapping), matching the existing contract.
+- Other claims (1, 2, 3 OBS-12, 4, 5) match the code and probes.
+
+### Changes (contracts/docs/handoff only)
+- `openapi.yaml`:
+  - `authorizeHandoff`: P2-097s note (every mode, conditions, fail-closed cases, full check order with the 409 after the Enhanced 403s and `VERSION_CONFLICT`, lock, server lines); 409 text; example `releasedElsewhereToday`.
+  - `confirmPhysicalHandoff`: note (`handed_over` only, order); 409 text; new 409 `content` with example `handedOverElsewhereToday`.
+  - `commitDelegationConsumption`: note (422 rule and its place after replay, per-date guard, fail-closed, full check order, OBS-12); 409 text; 409 `example` converted to `examples` (`idempotencyKeyReuse` unchanged value, `releasedElsewhereToday`); **new 422** with example `reservationIdNotUuid`. `CommitConsumptionRequest` gets no pattern (contract-wide case rule stays backlog P2-113).
+  - `commitReservation`: invariant sentence extended; note (per-date guard, fail-closed, check order, non-uuid 404 as built, upper-case path id **unspecified**, delegate-party loser code **unspecified** — OBS-12 guarantee only on the delegation route); 409 text; example `releasedElsewhereToday`.
+- Fixtures (`fixtures/responses`): `release-per-date.{handoff,confirm,delegation-commit,party-neutral-commit}.already-consumed.error.json`, `commit-consumption.reservation-id-not-uuid.error.json`, `commit-consumption-request.reservation-id-upper-case.synthetic.json`.
+- `validate-schemas.mjs`: P2-097h check now reads `examples.idempotencyKeyReuse`; new P2-097s block (9 tests): per route 409 text + fixture is ErrorBody + an example equals it + as-built note at `f5a52e12` + no provisional/paired wording (4); fail-closed cases documented; handoff order and every-mode; delegation 422 listed/example/order/OBS-12/P2-113 ref; upper-case fixture passes the schema and fails the server regex; party-neutral as-built 404 and unspecified items, no c3/session-policy wording.
+- `docs/source-package/specs/13_Test_Strategy_and_Acceptance.md`: INV-01 annotated amendment after the unchanged original sentence (new rule as built P2-115b `f5a52e12`, two fail-closed cases, holds under either answer to the same-date-sessions question, further reword waits on Chandra). `docs/architecture/RG016_ACCEPTANCE_MATRIX.md:11` ref to specs/13 moved :26 → :35 (only line ref into specs/13 outside evidence).
+- `docs/architecture/ARCHITECTURE_STATUS.md`: new Future ADR items row "Per-student per-school-date release (NF-18) vs proposal invariant 3" (invariant 3 unedited; as built stricter; reword waits on Chandra); "Canonical lower-case UUIDs" row cross-references BACKLOG P2-113 and the residuals.
+- `docs/delivery/BACKLOG.md`: P2-113 row only; residuals appended (party-neutral non-uuid 404 `RESERVATION_UNKNOWN`; upper-case untested/unspecified with probe note; malformed `delegationId` untested/unspecified with probe note).
+- `ENHANCED_GUARDIAN_RESERVE_COMMIT_PROPOSAL.md` not edited. No c3 clarification, no session-policy wording.
+
+### Tests
+- `packages/contracts` `npm test`: **passed=237 failed=0** (baseline 228 + 9).
+- cloud-api contract-reading tests `disassoc-owner-p2-048b`, `delegation-parent-status-p2-094`: 48/48 pass.
+
+### Findings (reported, not fixed)
+- **Stale visit_party liveness (Security P2-114s item 5): still present after P2-115b.** `guardianArrivalService.ts` was not changed by P2-115b; `resolveExisting` (:145-150) returns 409 `VISIT_PARTY_CONFLICT` for any existing delegate row. After the delegate committed elsewhere the per-date guard would refuse a VR release anyway, so the remaining impact is the wrong refusal code there; but L2 shows a real guardian is also blocked at VR when the delegate never committed anywhere. Owner: Backend/Security + Chandra (ADR-012 behaviour), not a contract change here.
+- **(Low, contract gap)** `commitDelegationConsumption` lists no 404, although `RESERVATION_UNKNOWN` / `GRANT_UNKNOWN` are reachable. Not changed (outside this brief).
+- **(Low)** The PGlite UPPER-case party-neutral commit succeeded (uuid column folds case) while sql.js returned 404: same driver split as P2-113.
+- Q3, PF-2, the same-date-sessions question and c3 stay OPEN for Chandra.
+
+### Next owner
+Coordinator: review and integrate. Backend/Security: stale visit_party liveness decision; P2-113 when authorized.
