@@ -104,6 +104,13 @@ for (const driver of TEST_DRIVERS) {
     async function count(sql: string, params: string[] = []): Promise<number> {
       return Number((await db.get<{ c: number }>(sql, params))?.c ?? 0);
     }
+    /** P2-115b: a student is released at most once per school date across sessions. Every session in this file
+     * shares SEED_SCHOOL_DATE and reuses the same students, so a test that needs a fresh release first clears the
+     * release artefacts earlier tests left for that student (test-local fixture reset; product rule unchanged). */
+    async function clearStudentReleasesToday(studentId: string) {
+      await db.run(`DELETE FROM release_reservation WHERE student_id = ? AND release_commit_id IS NOT NULL`, [studentId]);
+      await db.run(`UPDATE student_dismissal SET state = 'expected', release_commit_id = NULL WHERE student_id = ? AND state IN ('release_authorized', 'handed_over')`, [studentId]);
+    }
     async function newSession(mode: 'STANDARD' | 'ENHANCED_SECURITY' = 'STANDARD'): Promise<string> {
       dateSeq += 1;
       const create = await inject('POST', '/v1/sessions', ADMIN, {
@@ -403,6 +410,8 @@ for (const driver of TEST_DRIVERS) {
       });
 
       it('normal (non-disassociated) visit still flows: reserve → commit, and handoff → confirm-physical-handoff', async () => {
+        await clearStudentReleasesToday(IDS.studentJordan); // P2-115b
+        await clearStudentReleasesToday(IDS.studentCarol); // P2-115b
         const esid = await newSession('ENHANCED_SECURITY');
         const ev = await insertVisit(esid, 'queued');
         const del = await insertDelegation();
@@ -438,6 +447,7 @@ for (const driver of TEST_DRIVERS) {
       });
 
       it('scope: confirm-physical-handoff rejects a disassociated visit with 409 VISIT_DISASSOCIATED (P2-059a)', async () => {
+        await clearStudentReleasesToday(IDS.studentJordan); // P2-115b
         const sid = await newSession();
         const v = await insertVisit(sid, 'needs_resolution');
         const dis = await insertDismissal(sid, IDS.studentJordan, 'ready_for_pickup');
