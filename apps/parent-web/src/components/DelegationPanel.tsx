@@ -13,6 +13,7 @@ import { delegationChip, delegatePassPath } from '../lib/delegationChips';
 import { Panel, StatusChip } from './StatusChip';
 import { formatSchoolDateTime, resolveSchoolTimeZone } from '../lib/dateDisplay';
 import { delegationOutcomeNote } from '../lib/pickupOutcome';
+import { claimLinkFromCreate, CLAIM_ISSUED_INFO, CLAIM_NOT_RETURNED_INFO, type CreateClaimLink } from '../lib/claimLink';
 
 export function DelegationPanel(props: {
   api: GuardianTodayApi | null;
@@ -29,7 +30,7 @@ export function DelegationPanel(props: {
   const [delegateName, setDelegateName] = useState('Pat Delegate (demo)');
   const [delegateContact, setDelegateContact] = useState('+15555550100');
   const [studentId, setStudentId] = useState<string>(SEED_IDS.studentJordan);
-  const [lastClaim, setLastClaim] = useState<string | null>(null);
+  const [lastClaim, setLastClaim] = useState<CreateClaimLink | null>(null);
 
   const children = snapshot?.children.filter((c) => c.relationshipStatus === 'active') ?? [];
 
@@ -72,13 +73,10 @@ export function DelegationPanel(props: {
         consentAcknowledged: true,
       };
       const created = await api.createDelegation(input);
-      const token = created.claimToken ?? created.demoClaimToken ?? null;
-      setLastClaim(token);
-      setInfo(
-        token
-          ? 'Delegation created with claimToken for delegate-web (opaque path; no student PII).'
-          : 'Delegation created. If claimToken missing, use seeded Jordan claim for shared E2E.',
-      );
+      // P2-105b: the claim token exists only on the first 201; a replay omits it. Never fall back.
+      const link = claimLinkFromCreate(created);
+      setLastClaim(link);
+      setInfo(link.kind === 'issued' ? CLAIM_ISSUED_INFO : CLAIM_NOT_RETURNED_INFO);
       await load();
       props.onRefreshToday();
     } catch (err) {
@@ -119,7 +117,7 @@ export function DelegationPanel(props: {
     <Panel title="Delegations (Enhanced)" testId="delegation-panel">
       <p className="hint">
         P2-020b lifecycle: pending / failed / expired / revoked / completed(=consumed) + active.
-        Create returns claimToken (P2-020a). No live SMS. No bay UI.
+        Create returns claimToken once, on the first 201 only (P2-020a / P2-105b). No live SMS. No bay UI.
       </p>
       {snapshot?.operatingMode === 'ENHANCED_SECURITY' ? (
         <StatusChip tone="ok" label="Enhanced Security Mode" />
@@ -186,9 +184,14 @@ export function DelegationPanel(props: {
             Refresh list
           </button>
         </div>
-        {lastClaim ? (
+        {lastClaim?.kind === 'issued' ? (
           <p className="hint" data-testid="deleg-claim-link">
-            Delegate pass (opaque): <code>{delegatePassPath(lastClaim)}</code>
+            Delegate pass (opaque): <code>{lastClaim.path}</code>
+          </p>
+        ) : null}
+        {lastClaim?.kind === 'not-returned' ? (
+          <p className="hint" data-testid="deleg-claim-unavailable">
+            Claim link not shown again — issued only on the first create response.
           </p>
         ) : null}
       </div>

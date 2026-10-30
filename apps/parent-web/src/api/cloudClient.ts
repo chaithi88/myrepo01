@@ -208,7 +208,8 @@ export class CloudGuardianApi implements GuardianTodayApi {
     return {
       ...body,
       expiresAt: body.claimExpiresAt ?? body.windowEnd,
-      demoClaimToken: body.claimToken ?? null,
+      // P2-105b: only the first 201 carries claimToken; a replay omits it. No fallback/fabrication.
+      demoClaimToken: typeof body.claimToken === 'string' && body.claimToken ? body.claimToken : null,
     };
   }
 
