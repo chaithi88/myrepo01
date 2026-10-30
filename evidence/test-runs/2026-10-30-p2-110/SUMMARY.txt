@@ -1,0 +1,62 @@
+TASK-P2-110 SUMMARY  (all times CT)
+Base: main 3d90f9a. Branch task/P2-110-delegation-create-atomic (local only, not pushed or merged).
+Main later moved to d8a7a17 (P2-108 QA, P2-095d parent-web, P2-097o docs). None of it touches services/cloud-api,
+packages or database. `git merge-tree` main+branch: clean. Not rebased.
+Commits: 50ce607 failing-first tests + pre-fix | f432823 fix (a)+(b) | 383e3e4 fix (c) | 9e60a2d post-fix run | evidence/handoff commit.
+Throwaway pg: /tmp/pg-p2110, 127.0.0.1:55310 (loopback; guarded != 5432, != rideguard_cloud). Synthetic data only.
+
+PRE-FIX (prefix-new-tests-3drivers.txt; attempt 1 superseded: its P-C hook had a bug of its own, see the file header)
+(a) same-key createDelegation: REPRODUCED on all three drivers.
+  X1 forced interleave, same body (sqljs/PGlite/pg): inner 201 + token; outer 500 INTERNAL; 2 delegations, 2 claims, 1 idem row.
+  X2 forced interleave, different body (all 3): inner 201; outer 500 (should be 409 IDEMPOTENCY_KEY_REUSE); 2 delegations.
+  C1 real Promise.all, same body:
+    sqljs 12 rounds / PGlite 12 rounds: 24x201, 0 5xx, 1 delegation per key. The in-process drivers serialize, so this
+    shows up only with forced interleaving.
+    pg 24 rounds: 12/24 rounds hit 500 with 2 delegations + 2 claims (histogram 36x201, 12x500); 0 orphans;
+    0 rounds where a replay carried a claimToken.
+  C2 three same-key (2 same body + 1 different):
+    sqljs/PGlite 6 rounds clean (12x201, 6x409 REUSE).
+    pg 12 rounds: 6/12 bad: 2x500, 3 delegations, 3 claims.
+(b) partial write (failure injected between the delegation INSERT and the claim INSERT): REPRODUCED on all three.
+  Result: 500, 1 orphan delegation with no claim, 0 idem rows. A same-key retry created a second delegation, so 2 delegations and 1 orphan.
+(c) P2-107 winner's own relationship insert hits a unique violation: REPRODUCED as the MISLEADING message, not as a 5xx, on all three.
+  Response: 409 VERSION_CONFLICT "expected version 1 but invitation is at 1"; invitation unchanged.
+  pg: the conflicting row was committed by a separate connection. sqljs/PGlite: it was inserted inside the request transaction.
+  The Coordinator's "can still 500" was NOT reproduced (the 500 in attempt 1 came from the probe's own INSERT).
+(d) INFO only (unchanged): accept after a version-only bump (import-style UPDATE ... version = version + 1) returns
+  409 INVITATION_NOT_OPEN "Invitation state is pending_school_approval" on all three drivers. Not fixed, per the task.
+
+FIX
+(a)+(b) f432823:
+  idempotency.ts: new createIdempotentInTx. One db.transaction runs create() and then
+    INSERT idempotency_record ... ON CONFLICT (actor_id,route,target,key) DO NOTHING.
+  If changes != 1, the transaction rolls back and the stored record decides the answer:
+    same body -> stored 201 replay (no claimToken);
+    different body -> 409 IDEMPOTENCY_KEY_REUSE;
+    record missing -> 409 IDEMPOTENCY_CONFLICT (unreachable in tests).
+  register.ts POST /v1/delegations uses it, and the stored body is still delegationIdempotencyBody (P2-105b strip).
+  delegationService.createDelegation: the delegation + claim inserts run in db.transaction (joins the route tx).
+  No new codes, contract, migration, role or auth changes, no partial unique index. claimToken is returned only by the first 201.
+(c) 383e3e4 guardianService.throwLostInvitationTransition: when the re-read shows an open invitation at the expected
+  version, it keeps the same frozen 409 VERSION_CONFLICT with an accurate message:
+  "A relationship for this guardian and student was written concurrently; re-read the invitation and retry".
+
+POST-FIX (postfix-new-tests-3drivers.txt): 21/21 pass (7 tests x sqljs/PGlite/pg)
+  X1 all: 201 + token, then 201 replay with the same delegationId and no token; 1 delegation, 1 claim, 1 idem row; token resolves 200; stored record has no token.
+  X2 all: 201 + 409 IDEMPOTENCY_KEY_REUSE; exactly 1 delegation.
+  C1 pg 24 rounds: 48x201, 0 5xx, 0 multi-delegation, 0 orphans, 0 double tokens. sqljs/PGlite 12 rounds each clean.
+  C2 pg 12 rounds: 21x201 + 15x409 REUSE, 0 bad. sqljs/PGlite 6 rounds each clean.
+  B1 all: failed create leaves 0 delegations, 0 claims, 0 idem rows; same-key retry gives 201 + token, 1 delegation + 1 claim.
+  P-C all: 409 VERSION_CONFLICT with the accurate message; invitation v1 unchanged; no relationship from the failed approve.
+  P-D: unchanged (INFO).
+
+RUNS (src 9e60a2d)
+  focused-pg.txt, 2 files per batch:
+    P2-110 + P2-107 (3 drivers): 54/54
+    P2-105b idempotency + cleanup (3 drivers): 12/12
+    P2-094 delegate-pass invalid-null + timezone (pg): 13/13
+    P2-094 delegation dto-time + parent-status (pg): 6/6
+  full-sqljs.txt: 1098 tests, 1097 pass, 0 fail, 1 skip (pre-existing sql.js NOT NULL timezone skip)
+  full-pglite.txt: 1098 tests, 1097 pass, 0 fail, 1 skip (same skip)
+  tsc.txt: exit 0
+  contracts.txt: 213 passed, 0 failed

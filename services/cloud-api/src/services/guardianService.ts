@@ -622,6 +622,15 @@ async function throwLostInvitationTransition(
     throw new ApiError(409, 'INVITATION_EXPIRED', 'Invitation expired');
   }
   if (!open) throw new ApiError(409, 'INVITATION_NOT_OPEN', `Invitation state is ${cur.state}`);
+  if (Number(cur.version) === expectedVersion) {
+    // P2-110 (c): the invitation itself is unchanged; the winner's relationship insert hit a unique violation from
+    // a concurrent relationship writer and the transaction rolled back. Same frozen code, honest message.
+    throw new ApiError(
+      409,
+      'VERSION_CONFLICT',
+      'A relationship for this guardian and student was written concurrently; re-read the invitation and retry',
+    );
+  }
   throw new ApiError(409, 'VERSION_CONFLICT', `expected version ${expectedVersion} but invitation is at ${cur.version}`);
 }
 

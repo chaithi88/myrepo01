@@ -304,47 +304,51 @@ export async function createDelegation(
     throw new ApiError(404, 'NOT_FOUND', 'Student not found in school');
   }
 
-  const id = randomUUID();
-  const now = new Date().toISOString();
-  // Synthetic default: activate immediately (school policy may require pending later).
-  await db.run(
-    `INSERT INTO delegation
-      (id, tenant_id, school_id, student_id, delegate_name, delegate_contact,
-       school_date, window_start, window_end, creator_user_id,
-       authorization_revision, state, version, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [
-      id,
-      actor.tenantId,
-      actor.schoolId,
-      body.studentId,
-      body.delegateName.trim(),
-      body.delegateContact.trim(),
-      body.schoolDate,
-      body.windowStart,
-      body.windowEnd,
-      actor.actorId,
-      1,
-      'active',
-      1,
-      now,
-    ],
-  );
+  // P2-110 (b): the delegation and its claim are written in ONE transaction (joins the caller's transaction,
+  // e.g. the idempotent create in register.ts), so a failure between them leaves neither row.
+  return db.transaction(async () => {
+    const id = randomUUID();
+    const now = new Date().toISOString();
+    // Synthetic default: activate immediately (school policy may require pending later).
+    await db.run(
+      `INSERT INTO delegation
+        (id, tenant_id, school_id, student_id, delegate_name, delegate_contact,
+         school_date, window_start, window_end, creator_user_id,
+         authorization_revision, state, version, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        id,
+        actor.tenantId,
+        actor.schoolId,
+        body.studentId,
+        body.delegateName.trim(),
+        body.delegateContact.trim(),
+        body.schoolDate,
+        body.windowStart,
+        body.windowEnd,
+        actor.actorId,
+        1,
+        'active',
+        1,
+        now,
+      ],
+    );
 
-  // One-time claim token for Parent → delegate-web deep link (hash only in DB).
-  const claimToken = mintDelegationClaimToken();
-  const claimId = randomUUID();
-  await db.run(
-    `INSERT INTO delegation_claim
-      (id, tenant_id, school_id, delegation_id, token_hash, expires_at)
-     VALUES (?, ?, ?, ?, ?, ?)`,
-    [claimId, actor.tenantId, actor.schoolId, id, sha256(claimToken), body.windowEnd],
-  );
+    // One-time claim token for Parent → delegate-web deep link (hash only in DB).
+    const claimToken = mintDelegationClaimToken();
+    const claimId = randomUUID();
+    await db.run(
+      `INSERT INTO delegation_claim
+        (id, tenant_id, school_id, delegation_id, token_hash, expires_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [claimId, actor.tenantId, actor.schoolId, id, sha256(claimToken), body.windowEnd],
+    );
 
-  const row = await db.get<DelegationRow>(`SELECT * FROM delegation WHERE id = ?`, [id]);
-  if (!row) throw new ApiError(500, 'INTERNAL', 'Delegation insert failed');
-  // P2-103 (PF-1): same normalization as windowEnd (the request value echoed in its own form before).
-  return toDto(row, { claimToken, claimExpiresAt: isoTs(body.windowEnd) });
+    const row = await db.get<DelegationRow>(`SELECT * FROM delegation WHERE id = ?`, [id]);
+    if (!row) throw new ApiError(500, 'INTERNAL', 'Delegation insert failed');
+    // P2-103 (PF-1): same normalization as windowEnd (the request value echoed in its own form before).
+    return toDto(row, { claimToken, claimExpiresAt: isoTs(body.windowEnd) });
+  });
 }
 
 export async function revokeDelegation(

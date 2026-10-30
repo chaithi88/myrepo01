@@ -39,7 +39,7 @@ import {
 } from '../auth/roles.js';
 import { ApiError, errorBody } from '../util/errors.js';
 import { claimsRateLimiter } from '../util/claimsRateLimit.js';
-import { beginIdempotent, completeIdempotent, completeIdempotentOrReplay } from '../services/idempotency.js';
+import { beginIdempotent, completeIdempotent, completeIdempotentOrReplay, createIdempotentInTx } from '../services/idempotency.js';
 import * as sessions from '../services/sessionService.js';
 import * as visits from '../services/visitService.js';
 import * as dismissals from '../services/dismissalService.js';
@@ -1287,18 +1287,17 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     });
     if (replay) return reply.status(replay.status).send(replay.body);
 
-    const body = await delegations.createDelegation(db, actor, req.body);
-    await completeIdempotent(db, {
-      actorId: actor.actorId,
-      route,
-      target,
-      key,
-      requestBody: req.body,
-      status: 201,
+    // P2-110: the delegation, its claim and the idempotency record are written in ONE transaction. A concurrent
+    // same-key create that stored its record first wins; this one rolls back and gets that record's replay
+    // (201, same delegation, no claimToken) or 409 IDEMPOTENCY_KEY_REUSE. Never a 5xx, never a second delegation.
+    const done = await createIdempotentInTx(
+      db,
+      { actorId: actor.actorId, route, target, key, requestBody: req.body, status: 201 },
+      () => delegations.createDelegation(db, actor, req.body),
       // P2-105b (NF-15): never persist the plaintext claimToken; a replay returns the delegation without it.
-      body: delegations.delegationIdempotencyBody(body),
-    });
-    return reply.status(201).send(body);
+      (body) => delegations.delegationIdempotencyBody(body),
+    );
+    return reply.status(done.status).send(done.body);
   });
 
   app.get<{ Params: { delegationId: string } }>(
