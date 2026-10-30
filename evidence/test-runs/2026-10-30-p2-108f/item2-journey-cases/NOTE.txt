@@ -1,0 +1,26 @@
+P2-108f item 2 / item 10: journey-level QR validate cases (tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts).
+Official run: e87e7be9 API (this checkout), oracle = 44cab34b contract (P2-097r; git show 44cab34b:packages/contracts/openapi/openapi.yaml),
+fresh TCP pg DB on 55581, /health persistence=pg. 10 passed / 0 failed / 0 skipped / 0 not-run.
+Cross-check run with the e87e7be9 contract as oracle source (oracle-e87e7be9-contract/): also 10/0. Difference: the e87e7be9
+ValidateQrRequest.visitId has no pattern, so it ACCEPTS upper/mixed case as a valid request and its 422 text says "an upper-case UUID is
+not a 422" (stale vs Backend P2-112c); the test asserts 422 per the brief/P2-097r either way. 44cab34b pins it (pattern + examples
+visitIdUpperCase/visitIdMixedCase + fixtures qr-validate.visitid-{upper,mixed}-case.error.json): status 422, ErrorBody, code VALIDATION,
+message "visitId must be a uuid". The e87e7be9 API agrees with 44cab34b on status, code, message, ErrorBody shape, no echo, no writes,
+and no idempotency record (same key + canonical body afterwards -> 200, not 409). No disagreement -> no finding for item 10.
+
+Cases and contract mapping:
+ a  wrong day (delegation date != session date)          -> 200 WRONG_SCOPE neutral, cause (g)
+ b  disassociated visit carrying Riley                   -> 200 WRONG_SCOPE neutral, cause (e)
+ c1 dismissal bound to another visit (fixture: 1 visit_student row, INV-01 blocks it via API) -> WRONG_SCOPE, cause (d)
+ c2 pass committed on VR, presented at VS (binding ok)   -> 200 ALREADY_CONSUMED consumed:true, check-order step 7; nothing written
+    + after consumption, wrong-scope visits still get the neutral WRONG_SCOPE (binding before grant state)
+ d  UPPER / Mixed on VR, UPPER on a wrong-scope visit    -> 422 VALIDATION "visitId must be a uuid"
+ controls: lower-case VR valid:true (one party row, pass not burned); VS valid:true (binding positive control)
+Each refusal: whole-table fingerprints of visit_party, audit_event, outbox_event, delegation, qr_presentation, release_reservation,
+student_dismissal, visit_disassociation, vehicle_visit, visit_student unchanged; visit state/version via RCC API unchanged;
+idempotency +1 for 200 refusals (contract) and 0 for 422; same-key replay identical, writes nothing; body schema-valid.
+
+REPORT-ONLY observation (not asserted; contract/spec do not pin it): c3 = pass RESERVED (uncommitted) on VR and then presented at VS
+(a Riley visit in a second same-date session) -> 200 valid:true. No row written in this run only because (VS, Riley) already had this
+delegation's party row from F9. Same result at 424f39e. Needs two active same-date sessions for one school (POST /v1/sessions allows it).
+Owner for a ruling: Architect (contract) / Security. See results.json "c3-reserved-elsewhere-report-only".
