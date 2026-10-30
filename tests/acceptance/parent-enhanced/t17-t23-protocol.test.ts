@@ -115,8 +115,13 @@ describe('T19 expired rotating presentation (SIMULATED)', () => {
       expiresAt: '2020-01-01T00:00:00.000Z',
     });
 
+    // P2-108f (QA fixture fix, assertions unchanged): since P2-112b (contract P2-097q "Binding before expiry and grant
+    // state") a pass presented at a visit that does not carry its student is neutral WRONG_SCOPE before QR_EXPIRED /
+    // GRANT_REVOKED. The default seeded visit is Jordan-only, so present this Riley pass on a Riley visit.
+    const visitId = await prepareEnhancedVisitBinding(h, { studentId: IDS.studentRiley });
     const v = await validateQr(h.app, {
       opaqueToken: token,
+      visitId,
       idem: 't19-expired',
     });
     assert.equal(v.statusCode, 200, v.body);

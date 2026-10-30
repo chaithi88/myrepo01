@@ -1,0 +1,20 @@
+Oracle = 44cab34b contract (worktree /tmp/rg-qa-p2108f-contract-44cab34b, openapi.yaml + fixtures), read-only.
+ValidateQrRequest.visitId.pattern = ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+ErrorBody required = ['code', 'message', 'requestId'] additionalProperties = None
+fixture upper = {'code': 'VALIDATION', 'message': 'visitId must be a uuid'} ; fixture mixed = {'code': 'VALIDATION', 'message': 'visitId must be a uuid'}
+  validate-qr-request.lower.valid.json -> visitId matches pattern: True
+  validate-qr-request.mixed-case.invalid.json -> visitId matches pattern: False
+  validate-qr-request.upper-case.invalid.json -> visitId matches pattern: False
+
+e87e7be9 API (QA 4185, TCP pg 55581) bodies from item2-journey-cases/http-bodies.jsonl (official run 15:47:29-31 CDT):
+  F5 [d-upper-VR validate] visitId-case=upper status=422 keys=['code', 'message', 'requestId'] code=VALIDATION -> AGREES (422, code VALIDATION, exact message, requestId string, no visitId echo)
+  F5 [d-upper-VR same key, canonical visitId] visitId-case=lower status=200 keys=['authorizationRevision', 'consumed', 'delegationId', 'message', 'reasonCode', 'sessionId', 'state', 'studentId', 'valid', 'visitId'] code=None -> canonical: 200 as contract requires
+  F6 [d-mixed-VR validate] visitId-case=mixed status=422 keys=['code', 'message', 'requestId'] code=VALIDATION -> AGREES (422, code VALIDATION, exact message, requestId string, no visitId echo)
+  F6 [d-mixed-VR same key, canonical visitId] visitId-case=lower status=200 keys=['authorizationRevision', 'consumed', 'delegationId', 'message', 'reasonCode', 'sessionId', 'state', 'studentId', 'valid', 'visitId'] code=None -> canonical: 200 as contract requires
+  F7 [d-upper-Vday validate] visitId-case=upper status=422 keys=['code', 'message', 'requestId'] code=VALIDATION -> AGREES (422, code VALIDATION, exact message, requestId string, no visitId echo)
+  F7 [d-upper-Vday same key, canonical visitId] visitId-case=lower status=200 keys=['authorizationRevision', 'consumed', 'delegationId', 'message', 'reasonCode', 'state', 'studentId', 'valid'] code=None -> canonical: 200 as contract requires
+  F8 [F8 validate VR lower-case] visitId-case=lower status=200 keys=['authorizationRevision', 'consumed', 'delegationId', 'message', 'reasonCode', 'sessionId', 'state', 'studentId', 'valid', 'visitId'] code=None -> canonical: 200 as contract requires
+
+non-canonical requests checked: 3
+No-writes / no-idempotency-record for 422: asserted by the item2 test (F5-F7 passed: table fingerprints unchanged, idempotency_record +0, same key + canonical body not 409).
+RESULT: e87e7be9 API agrees with the 44cab34b contract+fixtures -> no item-10 finding

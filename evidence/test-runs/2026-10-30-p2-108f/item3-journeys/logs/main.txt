@@ -1,0 +1,72 @@
+P2-091 e2e journeys | sha=e87e7be9439b89222704980325a25f9153f1e855 | repo HEAD=e87e7be9439b89222704980325a25f9153f1e855 | api=http://127.0.0.1:4185 | out=/workspace/rideguard-wt-qa-p2108q/evidence/test-runs/2026-10-30-p2-108f/item3-journeys | start 10/30/2026, 15:50:04 CDT
+PG ok: PostgreSQL 18.4 on x86_64-pc-linux-gnu on 127.0.0.1:55480
+
+== J2: Parent delegation -> delegate QR -> Teacher verification -> reserve/commit/handoff (Jordan, seeded visit) (db rg_qa_p2091_j2_mvvg4nj7)
+  [passed] J2.01 Parent creates delegation (guardian Avery) -> 201 active with claim link
+  [passed] J2.02 Delegation DTO date formats match OpenAPI (schoolDate=date; windowStart/windowEnd/createdAt=date-time)
+  [passed] J2.03 Delegate claim resolves (public) -> eligible; presentation issued after approve-access
+  [passed] J2.04 Teacher-side QR validate (enhanced_verifier) -> 200 valid, NOT consumed
+  [passed] J2.05 AUTHORIZATION: reserve on visit route -> 200 partyType delegate with this delegationId
+  [passed] J2.06 COMMIT: -> 200 delegationState consumed; delegation now consumed
+  [passed] J2.06R NEGATIVE (verification for the wrong authorization context): after commit, a verification on this visit with authorizationRevision != the committed delegate reservation revision; handoff naming it -> 403 DRIVER_VERIFICATION_REQUIRED, nothing written
+  [passed] J2.07 Teacher verification AFTER the commit (enhanced_verifier, product endpoint, authorizationRevision from validate) -> 201
+  [passed] J2.08 HANDOFF (electronic) with delegationId -> 200 release_authorized
+  [passed] J2.09 PHYSICAL HANDOFF -> 200 handed_over
+  [passed] J2.10 Parent reads: delegation consumed (list) + Today handed_over
+  [passed] J2.11 Delegate surface: claim outcome consumed; consumed QR no longer validates
+  [passed] J2.12 Teacher + RCC reads agree with Parent (state, version, releaseCommitId)
+
+== J2S: Delegate journey for a sibling (Riley) staged through public RCC/Teacher APIs (db rg_qa_p2091_j2s_mvvg4oe1)
+  [passed] J2S.00 Stage Riley: RCC visit -> batch lock/stage -> Teacher acknowledge -> ready_for_pickup
+  [passed] J2S.00b Teacher (classroom_staff) cannot record a driver verification -> 403 ROLE_DENIED
+  [passed] J2S.01 Parent creates delegation (guardian Avery) -> 201 active with claim link
+  [passed] J2S.02 Delegation DTO date formats match OpenAPI (schoolDate=date; windowStart/windowEnd/createdAt=date-time)
+  [passed] J2S.03 Delegate claim resolves (public) -> eligible; presentation issued after approve-access
+  [passed] J2S.04 Teacher-side QR validate (enhanced_verifier) -> 200 valid, NOT consumed
+  [passed] J2S.05 AUTHORIZATION: reserve on visit route -> 200 partyType delegate with this delegationId
+  [passed] J2S.06 COMMIT: -> 200 delegationState consumed; delegation now consumed
+  [passed] J2S.06R NEGATIVE (verification for the wrong authorization context): after commit, a verification on this visit with authorizationRevision != the committed delegate reservation revision; handoff naming it -> 403 DRIVER_VERIFICATION_REQUIRED, nothing written
+  [passed] J2S.07 Teacher verification AFTER the commit (enhanced_verifier, product endpoint, authorizationRevision from validate) -> 201
+  [passed] J2S.07b NEGATIVE (no active authorized_driver row for Riley): verified + committed delegate handoff -> 403 AUTHORIZATION_INVALID, nothing written
+  [passed] J2S.07c Fixture: create an ACTIVE authorized_driver row for Riley (no API writes it)
+  [passed] J2S.08 HANDOFF (electronic) with delegationId -> 200 release_authorized
+  [passed] J2S.09 PHYSICAL HANDOFF -> 200 handed_over
+  [passed] J2S.10 Parent reads: delegation consumed (list) + Today handed_over
+  [passed] J2S.11 Delegate surface: claim outcome consumed; consumed QR no longer validates
+  [passed] J2S.12 Teacher + RCC reads agree with Parent (state, version, releaseCommitId)
+
+== J3: Cancel a real pending plan-change request; live pickup plan unchanged (db rg_qa_p2091_j3_mvvg4p97)
+  [passed] J3.01 BEFORE reads: guardian plan detail + Parent Today pickup method + staff queue
+  [passed] J3.02 Create bus change request -> 201 pending_school_review; response plan unchanged
+  [passed] J3.03 During pending: plan detail still equals BEFORE; request listed for guardian and staff
+  [passed] J3.04 Boundaries: rcc_operator cancel 403 ROLE_DENIED; other (restricted) guardian 403 NOT_REQUEST_OWNER/RELATIONSHIP_REQUIRED/PERMISSION_DENIED or 409 PICKUP_RESTRICTED; Pine admin-school 404
+  [passed] J3.05 Stale expectedVersion -> 409 STALE_VERSION, nothing written
+  [passed] J3.06 Guardian cancels own pending request -> 200 cancelled; plan in response = BEFORE; reason kept, cancelReason stored, decidedBy = guardian
+  [passed] J3.07 Idempotency: same key + same body -> 200 replay; same key + different body -> 409 IDEMPOTENCY_CONFLICT
+  [passed] J3.08 Terminal: cancel again -> 409 ALREADY_DECIDED; admin decide(approve) after cancel -> 409 ALREADY_DECIDED, plan not applied
+  [passed] J3.09 AFTER reads: plan detail identical to BEFORE (planId, method, version, window); Parent Today method unchanged; staff history shows cancelled
+  [passed] J3.10 Change-request DTO createdAt/decidedAt are ISO date-time
+
+== J4: Session close/reopen, secondary review, exception ownership, permission boundaries (db rg_qa_p2091_j4_mvvg4pz9)
+  [passed] J4.01 school_admin creates + starts a Standard session (next CT day) -> 201 draft, then started
+  [passed] J4.02 RCC opens an exception on that session (no owner) -> 201 open, secondaryReviewerRequired
+  [passed] J4.03 eligible-owners lists only school_admin/exception_operator holders (not pickup-only, not userOakRcc)
+  [passed] J4.04 Owner -> pickup_staff user -> 422 OWNER_NOT_ELIGIBLE; userOakRcc -> 422 OWNER_NOT_ELIGIBLE; case unchanged
+  [passed] J4.05 Owner route by rcc_operator -> 403 ROLE_DENIED (owner change is admin/exception_operator only)
+  [passed] J4.06 school_admin grants exception_operator to the verifier via POST /v1/memberships (throwaway DB) -> 200; eligible-owners now lists them
+  [passed] J4.07 Admin assigns owner = exception_operator -> 200 (grants nothing); same owner again -> 409 OWNER_UNCHANGED
+  [passed] J4.08 Secondary review: proposal (owner/exception_operator) 201 authorizesResolution false; self-approval 403 SELF_APPROVAL_FORBIDDEN; classroom_staff 403 ROLE_DENIED
+  [passed] J4.09 Independent approval by school_admin -> 201 valid; secondary-review approvedForCurrentRevision true, authorizesResolution false
+  [passed] J4.10 Ownership change invalidates the approval (row kept, valid false)
+  [passed] J4.11 Close refusals: rcc_operator 403 ROLE_DENIED; no expectedVersion 409 VERSION_REQUIRED; no ack 409 ACKNOWLEDGEMENT_INCOMPLETE; session unchanged
+  [passed] J4.12 Close with acknowledgement -> 200 closed; immutable report; case stays open; holds not cleared
+  [passed] J4.13 After close: owner change 409 SESSION_CLOSED; second close 409 ALREADY_CLOSED
+  [passed] J4.14 Reopen: rcc 403 ROLE_DENIED; admin 200 reopened with consts (no replay/restore/handoff change; report unchanged)
+  [passed] J4.15 Reopen again -> 409 NOT_CLOSED; second close -> 200 with a NEW closureReportId
+  [passed] J4.16 Enhanced session with a ready student cannot close -> 409 DISPOSITION_INCOMPLETE|RECONCILIATION_INCOMPLETE; unchanged
+  [passed] J4.17 Cross-school: Pine RCC with X-School-Id Oak -> 403 CROSS_SCHOOL_DENIED; with Pine header on Oak session snapshot -> 404; Oak visit reserve -> 404 NOT_FOUND
+  [passed] J4.18 Role boundaries: guardian snapshot 403; classroom_staff reserve 403 ROLE_DENIED; guardian handoff 403; pickup_staff audit-events 403
+  [skipped] J4.19 Pickup-only actor retains a HELD student — OPEN-RETAIN-HELD (awaiting Chandra)
+
+Totals: {"passed":58,"failed":0,"skipped":1,"not-run":0,"total":59}
+Results: /workspace/rideguard-wt-qa-p2108q/evidence/test-runs/2026-10-30-p2-108f/item3-journeys/results.json

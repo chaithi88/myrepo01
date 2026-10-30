@@ -1,0 +1,15 @@
+Item 4 canonical acceptance on e87e7be9 (file-list.txt = P2-108 canonical list; pg runs 11 files without p2-080, sqljs 12 files).
+AS-IS (tests at e87e7be9, 15:51:44-15:52:04 CDT): pg 121 tests 118 passed / 3 failed; sqljs 128 tests 125 passed / 3 failed. 0 skipped, 0 not-run.
+Same 3 failures on both drivers (A-acceptance-*.txt "failing tests"):
+  - parent-enhanced/priority-negatives "revoked grant -> validate GRANT_REVOKED" (AB-PD-07): got WRONG_SCOPE
+  - parent-enhanced/priority-negatives "expired presentation fails; renew rotates" (AB-PD-06/T19-T20): got WRONG_SCOPE, expected QR_EXPIRED
+  - parent-enhanced/t17-t23-protocol "T19 expired -> QR_EXPIRED": got WRONG_SCOPE
+Delta explanation (vs P2-108e 121/0 + 128/0 at efce4fd): the three tests validate a Riley pass without visitId, i.e. on the
+default seeded visit, which is Jordan-only. Contract (e87e7be9 openapi, P2-097q "Binding before expiry and grant state"): a pass
+at a visit that does not carry its student is neutral WRONG_SCOPE even if the presentation is expired or the grant revoked.
+So the API matches the contract; the test fixtures are stale (cause (c), no visit_student). Not a product defect.
+Owner: QA (tests/acceptance is QA-owned; same class as the P2-108e AB-PD-10 fixture fix). Repro: run A-acceptance commands in times.txt at d67d273c.
+QA fixture fix b78051c0 (assertions unchanged): present the pass on a Riley visit (prepareEnhancedVisitBinding), like AB-PD-10.
+RE-RUN after fix (rerun-after-qa-fixture-fix/, 15:53:45-15:54:00 CDT): pg 121/121 passed, sqljs 128/128 passed. Counts back to 121 / 128.
+Control: the fixed files on 424f39e code (scratch worktree, sqljs) 15/15 passed -> the fix does not depend on new behaviour.
+Item 4 is reported as passed after the fixture fix (as-is 118/3 and 125/3 kept as evidence).

@@ -1,0 +1,15 @@
+P2-108f item 2 negative control. Same test file (tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts at this branch),
+same oracle (44cab34b contract), API started from a detached scratch worktree of 424f39e (= main before P2-112b/P2-112c;
+contains P2-111). Scratch worktree: /tmp/rg-qa-p2108f-pre-424f39e (HEAD 424f39ee979...), npm ci + prebuilds in setup.txt; removed at teardown.
+Result rc=1: 2 passed / 8 failed / 0 skipped / 0 not-run (15:47:34-15:47:36 CT, TCP pg 55581, fresh DB).
+ F2 (a) wrong day        -> 200 valid:true, visit_party + audit_event written            (NF-17 date binding missing)
+ F3 (b) disassociated    -> 200 valid:true, visit_party + audit_event written
+ F4 (c1) bound elsewhere -> 200 valid:true, visit_party + audit_event written
+ F5 (d) UPPER on VR      -> 200 valid:true (pg uuid column case-folds), writes; idempotency record stored (same key -> 409 IDEMPOTENCY_KEY_REUSE)
+ F6 (d) Mixed on VR      -> 200 valid:true; idempotency record stored
+ F7 (d) UPPER on V_day   -> 200 valid:true; idempotency record stored
+ F8 lower control        -> fails only as a consequence: 4 Riley party rows (writes from F2-F5 on refused visits), not 1
+ F10 (c2)                -> ALREADY_CONSUMED at VS as expected, but the post-consume wrong-scope checks return ALREADY_CONSUMED
+                            with delegationId/studentId echoed instead of the neutral WRONG_SCOPE (binding-before-grant-state missing)
+ Passing at 424f39e: F1 (setup), F9 (positive control VS valid:true).
+Conclusion: every new case detects the pre-P2-112b/c behaviour; at e87e7be9 all 10 pass.

@@ -1,0 +1,57 @@
+[pglite] Q1 arrival -> 200 {"visitParty":{"id":"921be81e-1bef-4c64-8b82-c275cff9cb64","visitId":"f399c753-e8b1-46d9-8666-e235c8634bd9","studentId":"44444444-4444-4444-8444-444444444404","guardianUserId":"33333333-3333-4333-8333-333333333306","delegationId":null,"recordedAt":"2026-10-30T20:50:54.653Z","actorId":"33333333-3333-4333-8333-3333333333a6","actorRole":"pickup_staff","source":"checkpoint_confirm"},"created":true,"grantsPickupAuthority":false,"confirmsHandoff":false,"clearsHolds":false,"authorizesExit":false,"marksCollected":false}
+[pglite] Q1 reserve -> 200 {"reservationId":"cb7140c8-f328-4db7-bb77-2cfe2e5c5f04","partyType":"guardian","delegationId":null,"studentId":"44444444-4444-4444-8444-444444444404","visitId":"f399c753-e8b1-46d9-8666-e235c8634bd9","sessionId":"bbbb2222-2222-4222-8222-222222222201","edgeEpoch":1,"expiresAt":"2026-10-30T20:51:24.675Z","releaseCommitId":null,"replay":false}
+[pglite] Q1 commit -> 200 {"releaseCommitId":"4cf52f57-bf86-46e9-8c92-e3edd71718cd","reservationId":"cb7140c8-f328-4db7-bb77-2cfe2e5c5f04","partyType":"guardian","delegationId":null,"studentId":"44444444-4444-4444-8444-444444444404","visitId":"f399c753-e8b1-46d9-8666-e235c8634bd9","delegationState":null,"replay":false,"staffAlertRecommended":false}
+[pglite] Q1 handoff -> 200 {"dismissalId":"bbbb2222-2222-4222-8222-222222222221","sessionId":"bbbb2222-2222-4222-8222-222222222201","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444404","visitId":"f399c753-e8b1-46d9-8666-e235c8634bd9","state":"release_authorized","releaseCommitId":"4cf52f57-bf86-46e9-8c92-e3edd71718cd","version":2,"classroomId":"room-101"}
+▶ P2-088q guardian reserve/commit (pglite)
+  ✔ Q1 happy path [D1a,D2a,§5,D7a,D8a]: arrival -> visit reserve -> commit -> handoff 200; no delegation consumed (2348.567201ms)
+[pglite] Q2 reserve first -> 200 {"reservationId":"98fdfa95-51c5-4198-9727-ec21f2aaefa9","partyType":"guardian","delegationId":null,"studentId":"44444444-4444-4444-8444-444444444404","visitId":"6f6a7c1e-fd9b-4d69-904d-ffa67abfd39e","sessionId":"bbbb2222-2222-4222-8222-222222222201","edgeEpoch":1,"expiresAt":"2026-10-30T20:51:26.461Z","releaseCommitId":null,"replay":false}
+[pglite] Q2 reserve replay same key -> 200 {"replay":true,"visitId":"6f6a7c1e-fd9b-4d69-904d-ffa67abfd39e","edgeEpoch":1,"expiresAt":"2026-10-30T20:51:26.461Z","partyType":"guardian","sessionId":"bbbb2222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444404","delegationId":null,"reservationId":"98fdfa95-51c5-4198-9727-ec21f2aaefa9","releaseCommitId":null}
+[pglite] Q2 commit replay same key -> 200 {"replay":true,"visitId":"6f6a7c1e-fd9b-4d69-904d-ffa67abfd39e","partyType":"guardian","studentId":"44444444-4444-4444-8444-444444444404","delegationId":null,"reservationId":"98fdfa95-51c5-4198-9727-ec21f2aaefa9","delegationState":null,"releaseCommitId":"5949e476-2f8d-43e4-a05c-0e296866bd0c","staffAlertRecommended":false}
+[pglite] Q2 commit new key -> 409 {"code":"ALREADY_CONSUMED","message":"Reservation already committed","requestId":"req_mvvg5ras_lrqfmm"}
+[pglite] Q2 reserve after commit -> 409 {"code":"ALREADY_CONSUMED","message":"A release is already committed for this visit and student","requestId":"req_mvvg5rb5_ewmm15"}
+  ✔ Q2 idempotency / double commit [§7, invariant 3]: replay same key; new key 409; second reservation commit 409; reserve after commit 409 (1788.976782ms)
+[pglite] Q3 delegation reserve on guardian visit -> 409 {"code":"VISIT_MISMATCH","message":"Delegation is not the recorded arriving party for this visit and student","requestId":"req_mvvg5sot_55mc2x"}
+[pglite] Q3 delegation commit with guardian reservation -> 409 {"code":"DELEGATION_MISMATCH","message":"Reservation does not belong to delegation","requestId":"req_mvvg5spz_4eulcx"}
+  ✔ Q3 delegation-route denial [§9 NF-1, D4a, D5a]: guardian arrival cannot spend an unrelated delegate grant (1826.252809ms)
+[pglite] Q4 reserve delegate -> 200 {"reservationId":"638642fa-37ef-4411-83ef-c71fc679ad40","partyType":"delegate","delegationId":"83e38977-5763-468c-bb5e-e6bb9a01b4c4","studentId":"44444444-4444-4444-8444-444444444404","visitId":"e4e0ed98-6d1f-495e-9211-a4823feacf24","sessionId":"bbbb2222-2222-4222-8222-222222222201","edgeEpoch":1,"expiresAt":"2026-10-30T20:51:30.079Z","releaseCommitId":null,"replay":false}
+[pglite] Q4 commit delegate -> 200 {"releaseCommitId":"b660f4bf-f7b9-4cea-8b0b-3259d3fda27c","reservationId":"638642fa-37ef-4411-83ef-c71fc679ad40","partyType":"delegate","delegationId":"83e38977-5763-468c-bb5e-e6bb9a01b4c4","studentId":"44444444-4444-4444-8444-444444444404","visitId":"e4e0ed98-6d1f-495e-9211-a4823feacf24","delegationState":"consumed","replay":false,"staffAlertRecommended":false}
+  ✔ Q4 delegate party on the party-neutral route [§3 R-A, §9]: QR-recorded delegate reserves + commits; grant consumed (1755.820847ms)
+[pglite] Q5 Pine actor reserve Oak visit -> 404 {"code":"NOT_FOUND","message":"Session not found","requestId":"req_mvvg5vbu_xuoisy"}
+[pglite] Q5 Oak actor under Pine scope -> 403 {"code":"CROSS_SCHOOL_DENIED","message":"Actor has no active membership for the requested school","requestId":"req_mvvg5vc9_z6pj7b"}
+[pglite] Q5 visit in another session -> 409 {"code":"VISIT_SESSION_MISMATCH","message":"Visit does not belong to session","requestId":"req_mvvg5vcj_mjp0t7"}
+[pglite] Q5 Pine actor commit Oak reservation -> 404 {"code":"RESERVATION_UNKNOWN","message":"Unknown reservation","requestId":"req_mvvg5vdc_4c67he"}
+  ✔ Q5 cross-school / other session [§6] (1676.859509ms)
+[pglite] Q6 no arriving party -> 409 {"code":"VISIT_MISMATCH","message":"No arriving party recorded for this visit and student","requestId":"req_mvvg5wl5_p17wdi"}
+[pglite] Q6 role 302 reserve -> 403 {"code":"ROLE_DENIED","message":"Actor roles [classroom_staff] lack required role(s): pickup_staff","requestId":"req_mvvg5wm4_srjpap"}
+[pglite] Q6 role 304 reserve -> 403 {"code":"ROLE_DENIED","message":"Actor roles [school_admin] lack required role(s): pickup_staff","requestId":"req_mvvg5wmd_jv3nbp"}
+[pglite] Q6 role 306 reserve -> 403 {"code":"ROLE_DENIED","message":"Actor roles [guardian] lack required role(s): pickup_staff","requestId":"req_mvvg5wmk_156o24"}
+[pglite] Q6 role 302 commit -> 403 {"code":"ROLE_DENIED","message":"Actor roles [classroom_staff] lack required role(s): pickup_staff","requestId":"req_mvvg5wng_r40rjm"}
+[pglite] Q6 role 306 commit -> 403 {"code":"ROLE_DENIED","message":"Actor roles [guardian] lack required role(s): pickup_staff","requestId":"req_mvvg5wnt_ov0uo0"}
+[pglite] Q6 client-chosen party -> 422 {"code":"VALIDATION","message":"Unknown field: guardianUserId","requestId":"req_mvvg5wo1_jk5ww5"}
+[pglite] Q6 unknown reservation -> 404 {"code":"RESERVATION_UNKNOWN","message":"Unknown reservation","requestId":"req_mvvg5woa_0756vz"}
+  ✔ Q6 ineligible actors and parties [§3 roles, §6, §5 additionalProperties:false] (1688.457619ms)
+[pglite] Q7a restricted party reserve -> 409 {"code":"VISIT_MISMATCH","message":"Visit arriving party is not a guardian or active delegate for the student","requestId":"req_mvvg5yda_9frkli"}
+[pglite] Q7b restricted before commit -> 409 {"code":"VISIT_MISMATCH","message":"Visit arriving party is not a guardian or active delegate for the student","requestId":"req_mvvg5yet_j0sqxl"}
+  ✔ Q7 restricted guardian [§6, §7 restriction mid-flow, D3a, D9a] (2252.972316ms)
+[pglite] Q8 handoff after restriction -> 403 {"code":"AUTHORIZATION_INVALID","message":"No committed release authorization for this dismissal and visit","requestId":"req_mvvg5zo5_nhu224"}
+  ✔ Q8 restricted after commit [D3a, D9a]: handoff 403 AUTHORIZATION_INVALID; committed reservation kept (1635.815916ms)
+[pglite] Q9-guardian commit 0 -> 200 {"releaseCommitId":"3aab2445-a7ca-4d15-9f5b-de2d852604d4","reservationId":"99f6f8f6-6c2c-4212-8d07-26866df95549","partyType":"guardian","delegationId":null,"studentId":"44444444-4444-4444-8444-444444444404","visitId":"e68964e9-0784-4617-9d1e-a452c8e53218","delegationState":null,"replay":false,"staffAlertRecommended":false}
+[pglite] Q9-guardian commit 1 -> 409 {"code":"ALREADY_CONSUMED","message":"A release is already committed for this visit and student","requestId":"req_mvvg60wo_gfjvig"}
+  ✔ Q9-guardian concurrent commit race: exactly one 200, loser 409 ALREADY_CONSUMED [§7, NF-4] (1608.021182ms)
+[pglite] Q9-delegate commit 0 -> 200 {"releaseCommitId":"b7f39bee-f839-4c68-bcbe-2e55220059e1","reservationId":"01ebaa70-cc93-439d-8f97-500ffc758614","delegationId":"7b2f2c6c-b901-41f0-8130-e89dae7544f3","studentId":"44444444-4444-4444-8444-444444444404","authorizationRevision":1,"delegationState":"consumed","replay":false,"staffAlertRecommended":false}
+[pglite] Q9-delegate commit 1 -> 409 {"code":"ALREADY_CONSUMED","message":"Grant already consumed","requestId":"req_mvvg6263_0if53d"}
+  ✔ Q9-delegate concurrent commit race: exactly one 200, loser 409 ALREADY_CONSUMED [§7, NF-4] (1636.346487ms)
+[pglite] Q10 delegation reserve -> 200 {"reservationId":"21127571-ae74-4d81-944d-2915b0cb371d","delegationId":"935b9c96-086f-4cfa-8992-46bbb1acb238","studentId":"44444444-4444-4444-8444-444444444404","visitId":"72332e8c-8c31-4a08-a777-3c90d538d7d1","sessionId":"bbbb2222-2222-4222-8222-222222222201","authorizationRevision":1,"edgeEpoch":1,"expiresAt":"2026-10-30T20:51:42.132Z","releaseCommitId":null,"replay":false}
+[pglite] Q10 delegation reserve replay -> 200 {"replay":true,"visitId":"72332e8c-8c31-4a08-a777-3c90d538d7d1","edgeEpoch":1,"expiresAt":"2026-10-30T20:51:42.132Z","sessionId":"bbbb2222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444404","delegationId":"935b9c96-086f-4cfa-8992-46bbb1acb238","reservationId":"21127571-ae74-4d81-944d-2915b0cb371d","releaseCommitId":null,"authorizationRevision":1}
+[pglite] Q10 delegation commit -> 200 {"releaseCommitId":"e0239f10-5a5a-45cb-91c0-bdd88d5e051a","reservationId":"21127571-ae74-4d81-944d-2915b0cb371d","delegationId":"935b9c96-086f-4cfa-8992-46bbb1acb238","studentId":"44444444-4444-4444-8444-444444444404","authorizationRevision":1,"delegationState":"consumed","replay":false,"staffAlertRecommended":false}
+[pglite] Q10 delegation commit replay -> 200 {"replay":true,"studentId":"44444444-4444-4444-8444-444444444404","delegationId":"935b9c96-086f-4cfa-8992-46bbb1acb238","reservationId":"21127571-ae74-4d81-944d-2915b0cb371d","delegationState":"consumed","releaseCommitId":"e0239f10-5a5a-45cb-91c0-bdd88d5e051a","authorizationRevision":1,"staffAlertRecommended":false}
+  ✔ Q10 delegation route same-key replays: reserve + commit return replay:true with the original ids (1549.377056ms)
+✔ P2-088q guardian reserve/commit (pglite) (19771.568033ms)
+ℹ tests 11
+ℹ suites 1
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 20269.123174

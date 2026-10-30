@@ -1,0 +1,20 @@
+▶ P2-108f: QR validate journey cases (real HTTP, TCP pg; contract oracle)
+  ✔ F1 setup via API: pass P (Riley); VR = Riley visit in the seeded session; S_day = session for another date with a Riley visit; S_same = second same-date session with a Riley visit VS; S_dis = same-date session with a Riley visit, then disassociated (resolve unknown:true); VB = Bob-only visit (164.161158ms)
+  ✔ F2 (a) wrong day: pass for today on a Riley visit in a session for another date -> 200 WRONG_SCOPE (neutral), nothing written (35.968738ms)
+  ✔ F3 (b) disassociated visit that carries Riley (dismissal bound to it) -> 200 WRONG_SCOPE (neutral), nothing written (28.988311ms)
+  ✔ F4 (c1) bound elsewhere: Riley added to VB (visit_student, fixture write) while her dismissal stays bound to VR -> 200 WRONG_SCOPE, nothing written (52.414948ms)
+  ✔ F5 (d) UPPER-case visitId of the correct visit VR -> 422 VALIDATION "visitId must be a uuid", nothing written, no idempotency record (27.438257ms)
+  ✔ F6 (d) Mixed-case visitId of VR -> 422 VALIDATION, nothing written, no idempotency record (24.882628ms)
+  ✔ F7 (d) UPPER-case visitId of a wrong-scope visit (V_day) -> 422 VALIDATION (format check precedes scope), nothing written (26.05053ms)
+  ✔ F8 lower-case control: the same pass on its correct visit VR -> 200 valid:true, not consumed, schema-valid; one party row (VR, Riley); refusals did not burn the pass (7.198117ms)
+  ✔ F9 positive control for the binding cases: the same pass on VS (same-date second session, Riley on it, dismissal bound to it, not disassociated) -> 200 valid:true (6.500959ms)
+  ✔ F10 (c2) committed elsewhere: reserve+commit the pass on VR, then present it at VS (passes binding) -> 200 valid:false ALREADY_CONSUMED consumed:true, nothing written; and still refused on the WRONG_SCOPE visits with the neutral body (113.354696ms)
+✔ P2-108f: QR validate journey cases (real HTTP, TCP pg; contract oracle) (1909.149284ms)
+ℹ tests 10
+ℹ suites 1
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2462.532444

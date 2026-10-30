@@ -1,0 +1,294 @@
+▶ P2-108f: QR validate journey cases (real HTTP, TCP pg; contract oracle)
+  ✔ F1 setup via API: pass P (Riley); VR = Riley visit in the seeded session; S_day = session for another date with a Riley visit; S_same = second same-date session with a Riley visit VS; S_dis = same-date session with a Riley visit, then disassociated (resolve unknown:true); VB = Bob-only visit (154.675346ms)
+  ✖ F2 (a) wrong day: pass for today on a Riley visit in a session for another date -> 200 WRONG_SCOPE (neutral), nothing written (37.835813ms)
+    AssertionError [ERR_ASSERTION]: a-wrong-day: must be refused: {"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"d80f992b-42cb-44d0-bf84-0da618c6124f","studentId":"44444444-4444-4444-8444-444444444405","state":"active","authorizationRevision":1,"consumed":false,"visitId":"c3779d1d-c63f-4e72-ab11-06d41222e9fa","sessionId":"9366464d-c1cc-4d62-b7b4-10c4fba365e3"},"tablesChanged":["visit_party","audit_event"],"apiVisitBefore":"{\"state\":\"queued\",\"version\":2}","apiVisitAfter":"{\"state\":\"queued\",\"version\":2}","idemDelta":1,"replayStatus":200,"replaySame":false,"replayTablesChanged":[]}
+    
+    true !== false
+    
+        at expectWrongScope (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts:124:10)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts:250:29)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: true,
+      expected: false,
+      operator: 'strictEqual'
+    }
+
+  ✖ F3 (b) disassociated visit that carries Riley (dismissal bound to it) -> 200 WRONG_SCOPE (neutral), nothing written (29.446669ms)
+    AssertionError [ERR_ASSERTION]: b-disassociated: must be refused: {"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"d80f992b-42cb-44d0-bf84-0da618c6124f","studentId":"44444444-4444-4444-8444-444444444405","state":"active","authorizationRevision":1,"consumed":false,"visitId":"3d74798f-013e-4500-9f84-fb0752b47146","sessionId":"08a1cda0-2649-4006-a0e3-1c63717fa36b"},"tablesChanged":["visit_party","audit_event"],"apiVisitBefore":"{\"state\":\"queued\",\"version\":2}","apiVisitAfter":"{\"state\":\"queued\",\"version\":2}","idemDelta":1,"replayStatus":200,"replaySame":false,"replayTablesChanged":[]}
+    
+    true !== false
+    
+        at expectWrongScope (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts:124:10)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts:254:29)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: true,
+      expected: false,
+      operator: 'strictEqual'
+    }
+
+  ✖ F4 (c1) bound elsewhere: Riley added to VB (visit_student, fixture write) while her dismissal stays bound to VR -> 200 WRONG_SCOPE, nothing written (47.004218ms)
+    AssertionError [ERR_ASSERTION]: c1-dismissal-bound-elsewhere: must be refused: {"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"d80f992b-42cb-44d0-bf84-0da618c6124f","studentId":"44444444-4444-4444-8444-444444444405","state":"active","authorizationRevision":1,"consumed":false,"visitId":"45629a9a-2677-4e2d-a549-9b9f1dcf841b","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"tablesChanged":["visit_party","audit_event"],"apiVisitBefore":"{\"state\":\"queued\",\"version\":2}","apiVisitAfter":"{\"state\":\"queued\",\"version\":2}","idemDelta":1,"replayStatus":200,"replaySame":false,"replayTablesChanged":[]}
+    
+    true !== false
+    
+        at expectWrongScope (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts:124:10)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts:262:5)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: true,
+      expected: false,
+      operator: 'strictEqual'
+    }
+
+  ✖ F5 (d) UPPER-case visitId of the correct visit VR -> 422 VALIDATION "visitId must be a uuid", nothing written, no idempotency record (32.455103ms)
+    AssertionError [ERR_ASSERTION]: d-upper-VR: expected 422: {"sent":"7ADB802E-6CB4-4FF4-8DB3-3C08F07D4AB3","status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"d80f992b-42cb-44d0-bf84-0da618c6124f","studentId":"44444444-4444-4444-8444-444444444405","state":"active","authorizationRevision":1,"consumed":false,"visitId":"7adb802e-6cb4-4ff4-8db3-3c08f07d4ab3","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"tablesChanged":["visit_party","audit_event"],"idemDelta":1,"apiVisitBefore":"{\"state\":\"queued\",\"version\":2}","apiVisitAfter":"{\"state\":\"queued\",\"version\":2}","followSameKeyCanonical":{"status":409,"code":"IDEMPOTENCY_KEY_REUSE"}}
+    
+    200 !== 422
+    
+        at expect422 (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts:152:10)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts:267:15)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: 200,
+      expected: 422,
+      operator: 'strictEqual'
+    }
+
+  ✖ F6 (d) Mixed-case visitId of VR -> 422 VALIDATION, nothing written, no idempotency record (25.413659ms)
+    AssertionError [ERR_ASSERTION]: d-mixed-VR: expected 422: {"sent":"7AdB802E-6cB4-4Ff4-8dB3-3C08f07D4Ab3","status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"d80f992b-42cb-44d0-bf84-0da618c6124f","studentId":"44444444-4444-4444-8444-444444444405","state":"active","authorizationRevision":1,"consumed":false,"visitId":"7adb802e-6cb4-4ff4-8db3-3c08f07d4ab3","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"tablesChanged":[],"idemDelta":1,"apiVisitBefore":"{\"state\":\"queued\",\"version\":2}","apiVisitAfter":"{\"state\":\"queued\",\"version\":2}","followSameKeyCanonical":{"status":409,"code":"IDEMPOTENCY_KEY_REUSE"}}
+    
+    200 !== 422
+    
+        at expect422 (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts:152:10)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts:275:5)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: 200,
+      expected: 422,
+      operator: 'strictEqual'
+    }
+
+  ✖ F7 (d) UPPER-case visitId of a wrong-scope visit (V_day) -> 422 VALIDATION (format check precedes scope), nothing written (26.766967ms)
+    AssertionError [ERR_ASSERTION]: d-upper-Vday: expected 422: {"sent":"C3779D1D-C63F-4E72-AB11-06D41222E9FA","status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"d80f992b-42cb-44d0-bf84-0da618c6124f","studentId":"44444444-4444-4444-8444-444444444405","state":"active","authorizationRevision":1,"consumed":false,"visitId":"c3779d1d-c63f-4e72-ab11-06d41222e9fa","sessionId":"9366464d-c1cc-4d62-b7b4-10c4fba365e3"},"tablesChanged":[],"idemDelta":1,"apiVisitBefore":"{\"state\":\"queued\",\"version\":2}","apiVisitAfter":"{\"state\":\"queued\",\"version\":2}","followSameKeyCanonical":{"status":409,"code":"IDEMPOTENCY_KEY_REUSE"}}
+    
+    200 !== 422
+    
+        at expect422 (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts:152:10)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts:279:29)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: 200,
+      expected: 422,
+      operator: 'strictEqual'
+    }
+
+  ✖ F8 lower-case control: the same pass on its correct visit VR -> 200 valid:true, not consumed, schema-valid; one party row (VR, Riley); refusals did not burn the pass (8.761122ms)
+    AssertionError [ERR_ASSERTION]: exactly one Riley party row (VR); F5 same-key canonical follow-up may have created it
+    
+    4 !== 1
+    
+        at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts:293:12)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: 4,
+      expected: 1,
+      operator: 'strictEqual'
+    }
+
+  ✔ F9 positive control for the binding cases: the same pass on VS (same-date second session, Riley on it, dismissal bound to it, not disassociated) -> 200 valid:true (7.104846ms)
+  ✖ F10 (c2) committed elsewhere: reserve+commit the pass on VR, then present it at VS (passes binding) -> 200 valid:false ALREADY_CONSUMED consumed:true, nothing written; and still refused on the WRONG_SCOPE visits with the neutral body (154.575387ms)
+    AssertionError [ERR_ASSERTION]: c2-after-consume-wrong-day: {"status":200,"body":{"valid":false,"reasonCode":"ALREADY_CONSUMED","message":"Grant already consumed","delegationId":"d80f992b-42cb-44d0-bf84-0da618c6124f","studentId":"44444444-4444-4444-8444-444444444405","state":"consumed","authorizationRevision":1,"consumed":true},"tablesChanged":[],"apiVisitBefore":"{\"state\":\"queued\",\"version\":2}","apiVisitAfter":"{\"state\":\"queued\",\"version\":2}","idemDelta":1,"replayStatus":200,"replaySame":false,"replayTablesChanged":[]}
+    + actual - expected
+    
+    + 'ALREADY_CONSUMED'
+    - 'WRONG_SCOPE'
+        at expectWrongScope (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts:125:10)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts:330:5)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: 'ALREADY_CONSUMED',
+      expected: 'WRONG_SCOPE',
+      operator: 'strictEqual'
+    }
+
+✖ P2-108f: QR validate journey cases (real HTTP, TCP pg; contract oracle) (1951.025487ms)
+ℹ tests 10
+ℹ suites 1
+ℹ pass 2
+ℹ fail 8
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2508.969341
+
+✖ failing tests:
+
+test at tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts:2:16634
+✖ F2 (a) wrong day: pass for today on a Riley visit in a session for another date -> 200 WRONG_SCOPE (neutral), nothing written (37.835813ms)
+  AssertionError [ERR_ASSERTION]: a-wrong-day: must be refused: {"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"d80f992b-42cb-44d0-bf84-0da618c6124f","studentId":"44444444-4444-4444-8444-444444444405","state":"active","authorizationRevision":1,"consumed":false,"visitId":"c3779d1d-c63f-4e72-ab11-06d41222e9fa","sessionId":"9366464d-c1cc-4d62-b7b4-10c4fba365e3"},"tablesChanged":["visit_party","audit_event"],"apiVisitBefore":"{\"state\":\"queued\",\"version\":2}","apiVisitAfter":"{\"state\":\"queued\",\"version\":2}","idemDelta":1,"replayStatus":200,"replaySame":false,"replayTablesChanged":[]}
+  
+  true !== false
+  
+      at expectWrongScope (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts:124:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts:250:29)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual'
+  }
+
+test at tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts:2:16904
+✖ F3 (b) disassociated visit that carries Riley (dismissal bound to it) -> 200 WRONG_SCOPE (neutral), nothing written (29.446669ms)
+  AssertionError [ERR_ASSERTION]: b-disassociated: must be refused: {"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"d80f992b-42cb-44d0-bf84-0da618c6124f","studentId":"44444444-4444-4444-8444-444444444405","state":"active","authorizationRevision":1,"consumed":false,"visitId":"3d74798f-013e-4500-9f84-fb0752b47146","sessionId":"08a1cda0-2649-4006-a0e3-1c63717fa36b"},"tablesChanged":["visit_party","audit_event"],"apiVisitBefore":"{\"state\":\"queued\",\"version\":2}","apiVisitAfter":"{\"state\":\"queued\",\"version\":2}","idemDelta":1,"replayStatus":200,"replaySame":false,"replayTablesChanged":[]}
+  
+  true !== false
+  
+      at expectWrongScope (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts:124:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts:254:29)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual'
+  }
+
+test at tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts:2:17168
+✖ F4 (c1) bound elsewhere: Riley added to VB (visit_student, fixture write) while her dismissal stays bound to VR -> 200 WRONG_SCOPE, nothing written (47.004218ms)
+  AssertionError [ERR_ASSERTION]: c1-dismissal-bound-elsewhere: must be refused: {"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"d80f992b-42cb-44d0-bf84-0da618c6124f","studentId":"44444444-4444-4444-8444-444444444405","state":"active","authorizationRevision":1,"consumed":false,"visitId":"45629a9a-2677-4e2d-a549-9b9f1dcf841b","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"tablesChanged":["visit_party","audit_event"],"apiVisitBefore":"{\"state\":\"queued\",\"version\":2}","apiVisitAfter":"{\"state\":\"queued\",\"version\":2}","idemDelta":1,"replayStatus":200,"replaySame":false,"replayTablesChanged":[]}
+  
+  true !== false
+  
+      at expectWrongScope (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts:124:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts:262:5)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual'
+  }
+
+test at tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts:2:17773
+✖ F5 (d) UPPER-case visitId of the correct visit VR -> 422 VALIDATION "visitId must be a uuid", nothing written, no idempotency record (32.455103ms)
+  AssertionError [ERR_ASSERTION]: d-upper-VR: expected 422: {"sent":"7ADB802E-6CB4-4FF4-8DB3-3C08F07D4AB3","status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"d80f992b-42cb-44d0-bf84-0da618c6124f","studentId":"44444444-4444-4444-8444-444444444405","state":"active","authorizationRevision":1,"consumed":false,"visitId":"7adb802e-6cb4-4ff4-8db3-3c08f07d4ab3","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"tablesChanged":["visit_party","audit_event"],"idemDelta":1,"apiVisitBefore":"{\"state\":\"queued\",\"version\":2}","apiVisitAfter":"{\"state\":\"queued\",\"version\":2}","followSameKeyCanonical":{"status":409,"code":"IDEMPOTENCY_KEY_REUSE"}}
+  
+  200 !== 422
+  
+      at expect422 (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts:152:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts:267:15)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 200,
+    expected: 422,
+    operator: 'strictEqual'
+  }
+
+test at tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts:2:18073
+✖ F6 (d) Mixed-case visitId of VR -> 422 VALIDATION, nothing written, no idempotency record (25.413659ms)
+  AssertionError [ERR_ASSERTION]: d-mixed-VR: expected 422: {"sent":"7AdB802E-6cB4-4Ff4-8dB3-3C08f07D4Ab3","status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"d80f992b-42cb-44d0-bf84-0da618c6124f","studentId":"44444444-4444-4444-8444-444444444405","state":"active","authorizationRevision":1,"consumed":false,"visitId":"7adb802e-6cb4-4ff4-8db3-3c08f07d4ab3","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"tablesChanged":[],"idemDelta":1,"apiVisitBefore":"{\"state\":\"queued\",\"version\":2}","apiVisitAfter":"{\"state\":\"queued\",\"version\":2}","followSameKeyCanonical":{"status":409,"code":"IDEMPOTENCY_KEY_REUSE"}}
+  
+  200 !== 422
+  
+      at expect422 (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts:152:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts:275:5)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 200,
+    expected: 422,
+    operator: 'strictEqual'
+  }
+
+test at tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts:2:18484
+✖ F7 (d) UPPER-case visitId of a wrong-scope visit (V_day) -> 422 VALIDATION (format check precedes scope), nothing written (26.766967ms)
+  AssertionError [ERR_ASSERTION]: d-upper-Vday: expected 422: {"sent":"C3779D1D-C63F-4E72-AB11-06D41222E9FA","status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"d80f992b-42cb-44d0-bf84-0da618c6124f","studentId":"44444444-4444-4444-8444-444444444405","state":"active","authorizationRevision":1,"consumed":false,"visitId":"c3779d1d-c63f-4e72-ab11-06d41222e9fa","sessionId":"9366464d-c1cc-4d62-b7b4-10c4fba365e3"},"tablesChanged":[],"idemDelta":1,"apiVisitBefore":"{\"state\":\"queued\",\"version\":2}","apiVisitAfter":"{\"state\":\"queued\",\"version\":2}","followSameKeyCanonical":{"status":409,"code":"IDEMPOTENCY_KEY_REUSE"}}
+  
+  200 !== 422
+  
+      at expect422 (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts:152:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts:279:29)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 200,
+    expected: 422,
+    operator: 'strictEqual'
+  }
+
+test at tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts:2:18766
+✖ F8 lower-case control: the same pass on its correct visit VR -> 200 valid:true, not consumed, schema-valid; one party row (VR, Riley); refusals did not burn the pass (8.761122ms)
+  AssertionError [ERR_ASSERTION]: exactly one Riley party row (VR); F5 same-key canonical follow-up may have created it
+  
+  4 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts:293:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 4,
+    expected: 1,
+    operator: 'strictEqual'
+  }
+
+test at tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts:2:20780
+✖ F10 (c2) committed elsewhere: reserve+commit the pass on VR, then present it at VS (passes binding) -> 200 valid:false ALREADY_CONSUMED consumed:true, nothing written; and still refused on the WRONG_SCOPE visits with the neutral body (154.575387ms)
+  AssertionError [ERR_ASSERTION]: c2-after-consume-wrong-day: {"status":200,"body":{"valid":false,"reasonCode":"ALREADY_CONSUMED","message":"Grant already consumed","delegationId":"d80f992b-42cb-44d0-bf84-0da618c6124f","studentId":"44444444-4444-4444-8444-444444444405","state":"consumed","authorizationRevision":1,"consumed":true},"tablesChanged":[],"apiVisitBefore":"{\"state\":\"queued\",\"version\":2}","apiVisitAfter":"{\"state\":\"queued\",\"version\":2}","idemDelta":1,"replayStatus":200,"replaySame":false,"replayTablesChanged":[]}
+  + actual - expected
+  
+  + 'ALREADY_CONSUMED'
+  - 'WRONG_SCOPE'
+      at expectWrongScope (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts:125:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts:330:5)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'ALREADY_CONSUMED',
+    expected: 'WRONG_SCOPE',
+    operator: 'strictEqual'
+  }

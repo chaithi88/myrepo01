@@ -66,7 +66,11 @@ describe('AB-PD / P2-007 priority: revoked grant (AB-PD-07)', () => {
       state: 'revoked',
     });
 
-    const v = await validateQr(h.app, { opaqueToken: token, idem: 'abpd07-validate' });
+    // P2-108f (QA fixture fix, assertions unchanged): since P2-112b (contract P2-097q "Binding before expiry and grant
+    // state") a pass presented at a visit that does not carry its student is neutral WRONG_SCOPE before QR_EXPIRED /
+    // GRANT_REVOKED. The default seeded visit is Jordan-only, so present this Riley pass on a Riley visit.
+    const visitId = await prepareEnhancedVisitBinding(h, { studentId: IDS.studentRiley });
+    const v = await validateQr(h.app, { opaqueToken: token, visitId, idem: 'abpd07-validate' });
     assert.equal(v.statusCode, 200, v.body);
     assert.equal(v.json().valid, false);
     assert.equal(v.json().reasonCode, 'GRANT_REVOKED');
@@ -135,7 +139,11 @@ describe('AB-PD / P2-007 priority: screenshot-after-expiry / rotate (AB-PD-06 / 
       studentId: IDS.studentRiley,
       expiresAt: '2019-06-01T00:00:00.000Z',
     });
-    const expired = await validateQr(h.app, { opaqueToken: token, idem: 'abpd06-expired' });
+    // P2-108f (QA fixture fix, assertions unchanged): since P2-112b (contract P2-097q "Binding before expiry and grant
+    // state") a pass presented at a visit that does not carry its student is neutral WRONG_SCOPE before QR_EXPIRED /
+    // GRANT_REVOKED. The default seeded visit is Jordan-only, so present this Riley pass on a Riley visit.
+    const visitId = await prepareEnhancedVisitBinding(h, { studentId: IDS.studentRiley });
+    const expired = await validateQr(h.app, { opaqueToken: token, visitId, idem: 'abpd06-expired' });
     assert.equal(expired.json().valid, false);
     assert.equal(expired.json().reasonCode, 'QR_EXPIRED');
 
