@@ -1130,6 +1130,42 @@ paths:
         - Server: `dismissalService.ts` `boundDriverVerification` :502-541,
           `authorizeRelease` :582-587 and in-tx :616-619 (Backend tip
           `25e89fa`).
+
+        **P2-097s (as built P2-115b / NF-18, main `f5a52e12`; documentation
+        only).** At most one release per student per school date, across
+        sessions, in **every mode** (Standard included). Inside the write
+        transaction, after the existing in-transaction re-checks, the handoff
+        is refused with 409 `ALREADY_CONSUMED` ("This student already has a
+        release on this school date") when, in **another** session of this
+        school with the same `school_date`:
+        - a `release_reservation` for this student is committed (non-null
+          `release_commit_id`), whatever that session's dismissal state is
+          now (a later `hold` does not clear it); or
+        - this student's dismissal is `release_authorized` or `handed_over`.
+        Fail-closed: an earlier **closed** session still counts; a session-1
+        commit followed by a hold still blocks other sessions. Uncommitted
+        (live or expired) reservations never count. Nothing is written and
+        no idempotency record is stored (only 200s are recorded).
+        - Check order as built: 403 `CROSS_SCHOOL_DENIED` / `ROLE_DENIED`;
+          404; 409 `NOT_ASSOCIATED`; 409 `VISIT_DISASSOCIATED`; Enhanced: 403
+          `DRIVER_VERIFICATION_REQUIRED`, 403 `AUTHORIZATION_INVALID`; then
+          the transition guards and 409 `VERSION_CONFLICT`; then, in the
+          transaction: per-student release lock, `NOT_ASSOCIATED`,
+          `VISIT_DISASSOCIATED`, Enhanced re-checks, **409
+          `ALREADY_CONSUMED` (per date)**, then the compare-and-swap (409
+          `STALE_VERSION` / `INVALID_TRANSITION`). So an Enhanced handoff
+          with no commit in its own session is 403 `AUTHORIZATION_INVALID`,
+          not this 409, and a stale `expectedVersion` is 409
+          `VERSION_CONFLICT` first.
+        - Concurrency: a per-(school, student) transaction lock serializes
+          release writes on PostgreSQL; the embedded single-connection
+          drivers already run one transaction at a time.
+        - Server: `dismissalService.ts` `authorizeRelease` :544, in-tx lock
+          :614, per-date check :626; `studentDateRelease.ts`
+          `assertNoReleaseElsewhereToday` :35.
+        - Not changed here: whether two active sessions may exist on one
+          school date (OPEN for Chandra), C1 (Standard per-person
+          eligibility, OPEN).
       tags: [Students]
       parameters:
         - $ref: '#/components/parameters/SchoolIdHeader'
@@ -1185,6 +1221,11 @@ paths:
             check or on the in-transaction re-read; P2-058). Clients
             treat `VERSION_CONFLICT` and `STALE_VERSION` the same:
             refetch and retry. Nothing is written (P2-059c).
+            `ALREADY_CONSUMED` (**P2-097s**, as built P2-115b, every mode):
+            this student already has a committed release or a
+            `release_authorized` / `handed_over` dismissal in another session
+            on the same school date (closed sessions and held dismissals
+            included). Nothing is written; a retry gets the same 409.
           content:
             application/json:
               schema:
@@ -1192,6 +1233,8 @@ paths:
               examples:
                 notAssociated:
                   value: { code: NOT_ASSOCIATED, message: Student is not associated with this visit, requestId: req_synthetic_p2_086a_r2 }
+                releasedElsewhereToday:
+                  value: { code: ALREADY_CONSUMED, message: This student already has a release on this school date, requestId: req_synthetic_p2_097s_handoff }
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
   /dismissals/{dismissalId}/confirm-physical-handoff:
@@ -1219,6 +1262,20 @@ paths:
         `IDEMPOTENCY_KEY_REUSE`. This is a separate staff action from
         `authorizeHandoff` (specs/05 :24, ADR-008: staff confirm physical
         handoff separately; both may share one guided screen).
+
+        **P2-097s (as built P2-115b / NF-18, main `f5a52e12`; documentation
+        only).** Inside the write transaction, after the
+        `VISIT_DISASSOCIATED` re-check and the per-student release lock, the
+        confirm is refused with 409 `ALREADY_CONSUMED` ("This student already
+        has a release on this school date") when this student's dismissal in
+        **another** session of this school with the same `school_date` is
+        `handed_over` (closed sessions included). Only `handed_over` counts
+        at this step. Nothing is written; no idempotency record is stored.
+        Check order as built: 409 `RELEASE_COMMIT_MISMATCH`; 409
+        `VISIT_DISASSOCIATED`; transition guards and 409 `VERSION_CONFLICT`;
+        then in the transaction `VISIT_DISASSOCIATED`, lock, **409
+        `ALREADY_CONSUMED` (per date)**, compare-and-swap. Server:
+        `dismissalService.ts` `confirmPhysicalHandoff` :631, :666-667.
       tags: [Students]
       parameters:
         - $ref: '#/components/parameters/SchoolIdHeader'
@@ -1252,6 +1309,16 @@ paths:
             check or on the in-transaction re-read; P2-058). Clients
             treat `VERSION_CONFLICT` and `STALE_VERSION` the same:
             refetch and retry. Nothing is written (P2-059c).
+            `ALREADY_CONSUMED` (**P2-097s**, as built P2-115b): this student
+            is already `handed_over` in another session on the same school
+            date. Nothing is written; a retry gets the same 409.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              examples:
+                handedOverElsewhereToday:
+                  value: { code: ALREADY_CONSUMED, message: This student already has a release on this school date, requestId: req_synthetic_p2_097s_confirm }
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
   /visits/{visitId}/driver-verifications:
@@ -3122,6 +3189,46 @@ paths:
         visit and student. A rejection leaves the reservation, the grant and
         handoff state unchanged. An idempotent replay of an already committed
         key still returns the original commit.
+
+        **P2-097s (as built P2-115b / NF-18 and OBS-12/OBS-13, main
+        `f5a52e12`; documentation only).**
+        - **422 `VALIDATION` "reservationId must be a uuid".** The body
+          `reservationId` must be a canonical lower-case UUID; anything else
+          (missing, non-string, non-uuid, upper- or mixed-case) is 422 before
+          any reservation, delegation or grant read, and no idempotency record
+          is stored. Only the route's actor resolution and idempotency lookup
+          run first, so a same-key replay of a stored 200 is returned before
+          this check. The path `delegationId` is not
+          validated here (behaviour for a malformed `delegationId` is
+          unspecified; tracked in backlog P2-113).
+        - **Per-date guard.** 409 `ALREADY_CONSUMED` ("This student already
+          has a release on this school date") when, in **another** session
+          of this school with the same `school_date`, this student has a
+          committed reservation (any party, whatever the dismissal state
+          now) or a `release_authorized` / `handed_over` dismissal. At most
+          one release per student per school date, across sessions,
+          fail-closed: an earlier closed session still counts; a session-1
+          commit followed by a hold still blocks other sessions. Nothing is
+          written; the grant stays active.
+        - **Check order as built** (`authorizationProtocolService.ts`
+          `commitConsumption` :831): role and bay fields; 400
+          `IDEMPOTENCY_KEY_MISSING`; stored idempotent replay; 422
+          `VALIDATION` (:842); in the transaction: prior commit for this key
+          (409 `IDEMPOTENCY_KEY_REUSE` or replay); reservation read;
+          per-student release lock (:888); 409 `DELEGATION_MISMATCH`; grant
+          decision (`RESERVATION_EXPIRED`, `ALREADY_CONSUMED` reservation
+          committed, `GRANT_REVOKED`, `ALREADY_CONSUMED` "Grant already
+          consumed", ...) (:912); 404 `RESERVATION_UNKNOWN`; 409
+          `RESERVATION_VISIT_MISSING`; visit binding (`DELEGATION_DATE_MISMATCH`,
+          `VISIT_DISASSOCIATED`, `VISIT_MISMATCH`) (:948); 409
+          `ALREADY_CONSUMED` same (session, student, visit) (:957); **409
+          `ALREADY_CONSUMED` per date (:959)**; grant consume (409
+          `GRANT_REVOKED`, `ALREADY_CONSUMED`, `VERSION_CONFLICT`); guarded
+          reservation update and unique index (409 `ALREADY_CONSUMED`).
+        - **Concurrent losers (OBS-12).** The lock is taken before the grant
+          is read, so a commit that loses a race for the same grant reads the
+          winner's consumed grant and gets 409 `ALREADY_CONSUMED`, never
+          `VISIT_MISMATCH`.
       tags: [Enhanced]
       parameters:
         - $ref: '#/components/parameters/SchoolIdHeader'
@@ -3169,16 +3276,41 @@ paths:
             with `replay: true`. Nothing is written and no foreign ids are
             echoed. Server: `authorizationProtocolService.ts:800-809`, Backend
             tip `25e89fa`), or another state/version/revocation conflict.
+            `ALREADY_CONSUMED` (**P2-097s**, as built P2-115b): the reservation
+            or grant is already committed, a release is already committed for
+            this (session, student, visit), or this student already has a
+            release in another session on the same school date (closed
+            sessions and held dismissals included). Also the code for a
+            concurrent loser (OBS-12). Nothing is written; a retry gets the same 409.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorBody'
-              example:
-                code: IDEMPOTENCY_KEY_REUSE
-                message: Idempotency-Key was already used for a different request
-                requestId: req-synthetic-p2097h-commit
+              examples:
+                idempotencyKeyReuse:
+                  value:
+                    code: IDEMPOTENCY_KEY_REUSE
+                    message: Idempotency-Key was already used for a different request
+                    requestId: req-synthetic-p2097h-commit
+                releasedElsewhereToday:
+                  value: { code: ALREADY_CONSUMED, message: This student already has a release on this school date, requestId: req_synthetic_p2_097s_delegation_commit }
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          description: |
+            `VALIDATION` "reservationId must be a uuid" (**P2-097s**, as built
+            P2-115b OBS-13): body `reservationId` missing, not a string, not a
+            uuid, or not canonical lower-case. Checked before any
+            reservation, delegation or grant read (after the route's actor and
+            idempotency lookups); nothing is written; no idempotency record. Other body shape errors
+            follow `CommitConsumptionRequest`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              examples:
+                reservationIdNotUuid:
+                  value: { code: VALIDATION, message: reservationId must be a uuid, requestId: req_synthetic_p2_097s_reservation_id }
   /visits/{visitId}/students/{studentId}/reserve-release:
     post:
       operationId: reserveVisitRelease
@@ -3313,7 +3445,45 @@ paths:
         same version-guarded consume as `commitDelegationConsumption`
         (`GRANT_REVOKED`, `ALREADY_CONSUMED`, `VERSION_CONFLICT`). One
         committed consumption per (session, student, visit): a losing commit
-        is 409 `ALREADY_CONSUMED` and consumes nothing.
+        is 409 `ALREADY_CONSUMED` and consumes nothing. **P2-097s:** also at
+        most one per student per school date across sessions (below).
+
+        **P2-097s (as built P2-115b / NF-18, main `f5a52e12`; documentation
+        only).**
+        - **Per-date guard.** After the (session, student, visit) check, 409
+          `ALREADY_CONSUMED` ("This student already has a release on this
+          school date") when, in **another** session of this school with the
+          same `school_date`, this student has a committed reservation (any
+          party, whatever the dismissal state now) or a `release_authorized`
+          / `handed_over` dismissal. Fail-closed: an earlier closed session
+          still counts; a session-1 commit followed by a hold still blocks
+          other sessions. Uncommitted reservations never count. Nothing is
+          written; a delegate grant stays active.
+        - **Check order as built** (`authorizationProtocolService.ts`
+          `commitReservation` :1273): role; 400 `IDEMPOTENCY_KEY_MISSING`;
+          stored idempotent replay; 422 body has a field; non-uuid path id
+          404 `RESERVATION_UNKNOWN` (:1283, before any reservation read); in the
+          transaction: reservation read, 404 `RESERVATION_UNKNOWN`;
+          per-student release lock (:1298); `MODE_NOT_ENHANCED`;
+          `RESERVATION_EXPIRED`; `ALREADY_CONSUMED` (reservation committed);
+          `RESERVATION_VISIT_MISSING`; visit scope, `VISIT_DISASSOCIATED`,
+          link, recorded party (`VISIT_MISMATCH`); `ALREADY_CONSUMED` same
+          (session, student, visit) (:1324); **`ALREADY_CONSUMED` per date
+          (:1326)**; delegate only: `DELEGATION_DATE_MISMATCH`, grant
+          decision and consume; guarded update and unique index
+          (`ALREADY_CONSUMED`).
+        - **Path id case (as built, not contracted).** The non-uuid check is
+          case-insensitive. Behaviour for an upper- or mixed-case form of an
+          existing reservation id is **unspecified** (untested; tracked in
+          backlog P2-113 with the contract-wide canonical lower-case item).
+          Clients must send the id exactly as returned by
+          `reserveVisitRelease`.
+        - **Delegate-party loser.** A commit for a delegate party whose grant
+          was consumed elsewhere first is re-checked on the recorded party
+          before the grant decision, so its loser code is **unspecified**
+          between 409 `VISIT_MISMATCH` and 409 `ALREADY_CONSUMED`. The OBS-12
+          guarantee (always `ALREADY_CONSUMED`) is contracted only for
+          `commitDelegationConsumption`.
 
         Guardian party: there is no grant; the consumption is the
         reservation's `releaseCommitId`, and `delegationState` is null.
@@ -3368,6 +3538,10 @@ paths:
             `VISIT_DISASSOCIATED`, `VISIT_MISMATCH`, `DELEGATION_DATE_MISMATCH`
             (delegate party only), `GRANT_REVOKED`, `VERSION_CONFLICT`,
             `IDEMPOTENCY_KEY_REUSE`. Generic messages; no restriction detail.
+            **P2-097s:** `ALREADY_CONSUMED` also when this student already has
+            a release in another session on the same school date (as built
+            P2-115b; closed sessions and held dismissals included). A retry
+            gets the same 409.
           content:
             application/json:
               schema:
@@ -3375,6 +3549,8 @@ paths:
               examples:
                 alreadyCommitted:
                   value: { code: ALREADY_CONSUMED, message: A release is already committed for this visit and student, requestId: req_synthetic_p2_088c_commit }
+                releasedElsewhereToday:
+                  value: { code: ALREADY_CONSUMED, message: This student already has a release on this school date, requestId: req_synthetic_p2_097s_party_neutral_commit }
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
         '422':
