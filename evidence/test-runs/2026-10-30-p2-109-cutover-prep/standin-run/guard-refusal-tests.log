@@ -1,0 +1,60 @@
+$ ./cutover.sh k
+STOP: step k writes journey data and is REFUSED on live (:5432/http://127.0.0.1:4000). It runs only on the copy (:55432/:4910) via step cv.
+  -> exit 65
+$ ./cutover.sh k-dv
+STOP: step k-dv writes journey data and is REFUSED on live (:5432/http://127.0.0.1:4000). It runs only on the copy (:55432/:4910) via step cv.
+  -> exit 65
+$ ./cutover.sh k-release
+STOP: step k-release writes journey data and is REFUSED on live (:5432/http://127.0.0.1:4000). It runs only on the copy (:55432/:4910) via step cv.
+  -> exit 65
+$ ./cutover.sh k-handoff
+STOP: step k-handoff writes journey data and is REFUSED on live (:5432/http://127.0.0.1:4000). It runs only on the copy (:55432/:4910) via step cv.
+  -> exit 65
+$ ./cutover.sh p
+STOP: step p writes journey data and is REFUSED on live (:5432/http://127.0.0.1:4000). It runs only on the copy (:55432/:4910) via step cv.
+  -> exit 65
+$ ./cutover.sh v
+STOP: step v writes journey data and is REFUSED on live (:5432/http://127.0.0.1:4000). It runs only on the copy (:55432/:4910) via step cv.
+  -> exit 65
+$ ./cutover.sh g
+STOP: step g writes journey data and is REFUSED on live (:5432/http://127.0.0.1:4000). It runs only on the copy (:55432/:4910) via step cv.
+  -> exit 65
+$ ./cutover.sh h
+STOP: step h writes journey data and is REFUSED on live (:5432/http://127.0.0.1:4000). It runs only on the copy (:55432/:4910) via step cv.
+  -> exit 65
+$ ./cutover.sh i
+STOP: step i writes journey data and is REFUSED on live (:5432/http://127.0.0.1:4000). It runs only on the copy (:55432/:4910) via step cv.
+  -> exit 65
+$ ./cutover.sh j
+STOP: step j writes journey data and is REFUSED on live (:5432/http://127.0.0.1:4000). It runs only on the copy (:55432/:4910) via step cv.
+  -> exit 65
+$ ./cutover.sh x
+STOP: step x writes journey data and is REFUSED on live (:5432/http://127.0.0.1:4000). It runs only on the copy (:55432/:4910) via step cv.
+  -> exit 65
+$ RG_CUTOVER_STANDIN=1 ./cutover.sh k
+STOP: step k writes journey data and is REFUSED on live (:55433/http://127.0.0.1:4911). It runs only on the copy (:55432/:4910) via step cv.
+  -> exit 65
+$ RG_CUTOVER_STANDIN=1 ./cutover.sh v
+STOP: step v writes journey data and is REFUSED on live (:55433/http://127.0.0.1:4911). It runs only on the copy (:55432/:4910) via step cv.
+  -> exit 65
+$ RG_CUTOVER_STANDIN=1 ./cutover.sh x
+STOP: step x writes journey data and is REFUSED on live (:55433/http://127.0.0.1:4911). It runs only on the copy (:55432/:4910) via step cv.
+  -> exit 65
+$ RG_CUTOVER_REHEARSAL=1 API=http://127.0.0.1:4000 CPORT=55432 CDB=p2109_x ./cutover.sh k
+STOP: copy mode requires API=http://127.0.0.1:4910 (got http://127.0.0.1:4000); never :4000
+  -> exit 65
+$ RG_CUTOVER_REHEARSAL=1 API=http://127.0.0.1:4910 CPORT=5432 CDB=p2109_x ./cutover.sh k
+STOP: copy mode requires CPORT=55432 (got 5432); never :5432
+  -> exit 65
+$ RG_CUTOVER_REHEARSAL=1 API=http://127.0.0.1:4910 CPORT=55432 CDB=rideguard_cloud ./cutover.sh k
+STOP: copy mode requires CDB=p2109_* (got rideguard_cloud)
+  -> exit 65
+$ RG_CUTOVER_REHEARSAL=1 API=http://127.0.0.1:4910 CPORT=55432 CDB=p2109_x RG_REHEARSAL_TAG=live ./cutover.sh k
+STOP: RG_REHEARSAL_TAG must start with rehearsal
+  -> exit 65
+$ RG_CUTOVER_REHEARSAL=1 API=http://127.0.0.1:4910 CPORT=55432 CDB=p2109_x RG_REHEARSAL_TAG=rehearsal-g ./cutover.sh k
+STOP: :55432 is not the throwaway cluster /workspace/rideguard-rehearsal/p2092f-cluster
+  -> exit 65
+$ RG_CUTOVER_REHEARSAL=1 API=http://127.0.0.1:4910 CPORT=55432 CDB=p2109_x ./cutover.sh d
+STOP: copy mode allows only k k-dv k-release k-handoff p v g h i j x l n
+  -> exit 65

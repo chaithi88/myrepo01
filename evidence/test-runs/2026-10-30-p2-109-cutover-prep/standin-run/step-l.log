@@ -1,0 +1,16 @@
+=== cutover step l  2026-10-30 14:44:55 CDT  W=/workspace/rideguard-wt-devops-p2109 @ 296a147  API=http://127.0.0.1:4911 db=:55433/rideguard_cloud ===
+  rideguard_cloud: 0 row deltas (49 tables)
+  rideguard_edge: 0 row deltas (47 tables)
+  rideguard_cloud schema delta vs pre-0018:
+    < col release_reservation.delegation_id uuid null=NO
+    > col release_reservation.delegation_id uuid null=YES
+    > col release_reservation.guardian_user_id uuid null=YES
+    > col release_reservation.visit_party_id uuid null=YES
+    < con release_reservation release_reservation_delegation_id_not_null n valid=true
+    > con release_reservation release_reservation_exactly_one_party c valid=true
+    > con release_reservation release_reservation_guardian_user_id_fkey f valid=true
+    > con release_reservation release_reservation_visit_party_id_fkey f valid=true
+    > idx release_reservation release_reservation_one_commit_per_visit_student
+  = exactly 0018 (scripts/l-expected-schema-0018.txt)
+  rideguard_edge schema unchanged
+PASS: step l — live: 0 row deltas cloud+edge; schema delta = 0018 only

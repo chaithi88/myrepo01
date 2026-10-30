@@ -1,5 +1,22 @@
 # P2-109 RideGuard demo cutover — e453dc0 → main 66775d3 (PREP ONLY, not executed)
 
+## Rev 4 (2:39 PM revision + 2:41 PM GO): LIVE plan
+**Live order:** `a → b → b-verify → c → cv → d-plan → d → e → f → probe → l → n`. Rollbacks: `m` for services; `m-db` is print-only.
+- **No journey writes on live.** `k k-dv k-release k-handoff p v g h i j x` exit 65 unless `RG_CUTOVER_REHEARSAL=1` with
+  CPORT=55432, API=http://127.0.0.1:4910, CDB=p2109_\*, `show data_directory` = the throwaway TD, **and** the :4910 listener's
+  CLOUD_DATABASE_URL = 127.0.0.1:55432/$CDB. The refusals are proven in `standin-run/guard-refusal-tests.log`.
+- **cv** (right after c): read-only pg_dump of post-0018 live `rideguard_cloud` → `$BK/rideguard_cloud-post0018-<ts>.dump` (+.sha256).
+  It restores into a NEW `p2109_cv_<ts>_cloud` on :55432 (row counts must equal live), runs the 66775d3 cloud-api on 127.0.0.1:4910, then
+  runs `k k-dv k-release k-handoff v g h i j l` (l = A allow-list) there. It stops :4910 (its own setsid process group, guarded by cwd
+  and DB URL, never by name pattern) and the throwaway. Label: **"verified on an identical post-migration copy, not live"**.
+- **probe** (read-only): RCC :5173, Teacher :3002, Parent :3003 and delegate-web :3004 return 200. GET /v1/me returns 200 for 3301, 3302, 3304, 3305, 3306, 3307 and 33a6.
+  Jordan …221 is `ready_for_pickup` on …11.
+- **l on live**: row counts equal step c's pre-migration counts in **both DBs** (0 deltas), the cloud schema-fingerprint delta equals
+  `scripts/l-expected-schema-0018.txt` exactly (0018 only), and the edge schema is unchanged.
+- **Demo:** Chandra performs the journeys herself, following [DEMO_SCRIPT.md](DEMO_SCRIPT.md).
+- **Dry run** (stand-in for live = fresh P2-092 restore on :55433 and API :4911; scripts/standin-*.sh): b, b-verify, c, cv, probe, l and n
+  all PASS (`standin-run/`, `rehearsal-cv-standin-*-run/`). The arrangement A sections below still describe what cv runs on the copy.
+
 Prepared 2026-10-30 (CT) by RG DevOps. **Nothing in this file has been run against the live demo except the
 read-only steps `a`, `d-plan` and `p`.** Rev 3 (2026-10-30 ~14:45 CDT, Coordinator decisions of 2:32 PM CT): the
 arrangements were compared on fresh P2-092 restores (`rehearsal3-run/`), and the chosen sequence was rehearsed with

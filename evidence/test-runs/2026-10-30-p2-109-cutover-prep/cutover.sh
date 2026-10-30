@@ -1,14 +1,15 @@
 #!/bin/bash
 # P2-109 RideGuard demo cutover: e453dc0 (p2089 worktree) -> 66775d3 (p2109 worktree, + P2-109 evidence).
 # Runs exactly ONE step per invocation, and only the step you name. There is NO default step.
-#   ./cutover.sh a|b|b-verify|c|d-plan|d|e|f|k|k-dv|k-release|k-handoff|p|v|g|h|i|j|x|l|m|m-db|n
+#   LIVE:  ./cutover.sh a | b | b-verify | c | cv | d-plan | d | e | f | probe | l | n   (m = service rollback, m-db = print only)
+#   COPY ONLY (refused on live; :55432/:4910 only, run by cv): k k-dv k-release k-handoff p v g h i j x
 # Read CUTOVER.md first. Every step prints PASS or "STOP: ..." (non-zero exit). On STOP do not continue.
 # Coordinator go is required before b..m. Item 13 apply and any DB restore require Chandra's approval
 # and are NOT implemented here (m-db and n only print / dry-run).
 set -uo pipefail
 STEP=${1:-}
-case "$STEP" in a|b|b-verify|c|d-plan|d|e|f|k|k-dv|k-release|k-handoff|p|v|g|h|i|j|x|l|m|m-db|n) ;; *)
-  echo "usage: $0 <a|b|b-verify|c|d-plan|d|e|f|k|k-dv|k-release|k-handoff|p|v|g|h|i|j|x|l|m|m-db|n>   (no default; one step per run; see CUTOVER.md)"; exit 64;; esac
+case "$STEP" in a|b|b-verify|c|cv|d-plan|d|e|f|probe|k|k-dv|k-release|k-handoff|p|v|g|h|i|j|x|l|m|m-db|n) ;; *)
+  echo "usage: $0 <a|b|b-verify|c|cv|d-plan|d|e|f|probe|k|k-dv|k-release|k-handoff|p|v|g|h|i|j|x|l|m|m-db|n>   (no default; one step per run; see CUTOVER.md)"; exit 64;; esac
 [ $# -eq 1 ] || { echo "STOP: exactly one argument (the step) is accepted"; exit 64; }
 
 # ---------- fixed targets ----------
@@ -31,14 +32,33 @@ SESSION=bbbb2222-2222-4222-8222-222222222201  # ENHANCED_SECURITY
 VISIT=bbbb2222-2222-4222-8222-222222222211    # k's visit (guardian journey). The delegate journey must NOT use it.
 RILEY=44444444-4444-4444-8444-444444444405    # only other Avery-linked, create_delegation, unrestricted Oak student (no visit today)
 QUINN_VEHICLE=66666666-6666-4666-8666-666666666601  # Quinn Family vehicle (Oak)
-# Rehearsal mode (only g..l and n, against a throwaway cloud-api + DB): RG_CUTOVER_REHEARSAL=1 API=... CPORT=... CDB=...
+JOURNEY_STEPS=" k k-dv k-release k-handoff p v g h i j x "
+LPORT=5432; LAPI=http://127.0.0.1:4000
+if [ "${RG_CUTOVER_STANDIN:-}" = 1 ]; then
+  # STAND-IN for live (dry run): a separate throwaway "live" cluster on :55433 (scripts/standin-env.sh) + an API on :4911.
+  . "$EV/scripts/standin-env.sh"; LPORT=$SPORT; LAPI=http://127.0.0.1:$SAPI_PORT; DEMO_DATADIR=$SD
+  PG_PID_EXPECTED=$(head -1 "$SD/postmaster.pid" 2>/dev/null || echo none)
+  BK=/workspace/rideguard-backups/2026-10-30-p2-109-standin
+  case "$STEP" in b|b-verify|c|cv|probe|l|n|k|k-dv|k-release|k-handoff|p|v|g|h|i|j|x) ;; *) echo "STOP: stand-in mode allows b b-verify c cv probe l n (+ journey refusal tests)"; exit 65;; esac
+fi
 if [ "${RG_CUTOVER_REHEARSAL:-}" = 1 ]; then
-  case "$STEP" in k|k-dv|k-release|k-handoff|p|v|g|h|i|j|x|l|n) ;; *) echo "STOP: rehearsal mode allows only k k-dv k-release k-handoff p v g h i j x l n"; exit 65;; esac
-  [ "${CPORT:-}" != 5432 ] && [ -n "${API:-}" ] && [ "${API}" != http://127.0.0.1:4000 ] || { echo "STOP: rehearsal must not target :5432/:4000"; exit 65; }
+  # COPY mode: journey steps against the throwaway cluster :55432 + API :4910 ONLY (enforced below), never :5432/:4000.
+  case "$STEP" in k|k-dv|k-release|k-handoff|p|v|g|h|i|j|x|l|n) ;; *) echo "STOP: copy mode allows only k k-dv k-release k-handoff p v g h i j x l n"; exit 65;; esac
+  [ "${CPORT:-}" = 55432 ] || { echo "STOP: copy mode requires CPORT=55432 (got ${CPORT:-unset}); never :5432"; exit 65; }
+  [ "${API:-}" = http://127.0.0.1:4910 ] || { echo "STOP: copy mode requires API=http://127.0.0.1:4910 (got ${API:-unset}); never :4000"; exit 65; }
+  case "${CDB:-}" in p2109_*) ;; *) echo "STOP: copy mode requires CDB=p2109_* (got ${CDB:-unset})"; exit 65;; esac
+  case "${EDB:-rideguard_edge}" in rideguard_edge|p2109_*) ;; *) echo "STOP: bad EDB"; exit 65;; esac
   T=${RG_REHEARSAL_TAG:-rehearsal}; case "$T" in rehearsal*) ;; *) echo "STOP: RG_REHEARSAL_TAG must start with rehearsal"; exit 65;; esac
+  . "$EV/scripts/throwaway-env.sh"
+  [ "$(PGPASSWORD=rideguard PGOPTIONS= psql -h 127.0.0.1 -p 55432 -U rideguard -X -At -d postgres -c 'show data_directory' 2>/dev/null)" = "$TD" ] || { echo "STOP: :55432 is not the throwaway cluster $TD"; exit 65; }
+  p4910=$(ss -ltnpH "sport = :4910" | grep -o 'pid=[0-9]*' | head -1 | cut -d= -f2)
+  [ -n "$p4910" ] || { echo "STOP: nothing listening on :4910"; exit 65; }
+  tr '\0' '\n' < /proc/$p4910/environ | grep -qx "CLOUD_DATABASE_URL=postgresql://rideguard:rideguard@127.0.0.1:55432/$CDB" || { echo "STOP: :4910 is not serving :55432/$CDB"; exit 65; }
   RUN=$EV/$T-run; SEC=$SEC-$T
 else
-  API=http://127.0.0.1:4000; CPORT=5432; CDB=rideguard_cloud; RUN=$EV/cutover-run
+  case "$JOURNEY_STEPS" in *" $STEP "*) echo "STOP: step $STEP writes journey data and is REFUSED on live (:$LPORT/$LAPI). It runs only on the copy (:55432/:4910) via step cv."; exit 65;; esac
+  API=$LAPI; CPORT=$LPORT; CDB=rideguard_cloud; RUN=$EV/cutover-run
+  [ "${RG_CUTOVER_STANDIN:-}" = 1 ] && RUN=$EV/standin-run
 fi
 LOGS=$RUN/logs   # app logs for the new processes; step evidence in $RUN (commit with git add -f)
 EPORT=$CPORT; EDB=${EDB:-rideguard_edge}
@@ -58,7 +78,7 @@ today() { TZ=America/Chicago date +%F; }
 APP_PORTS='4000 4100 5173 3002 3003'
 listener_pid() { ss -ltnpH "sport = :$1" | grep -o 'pid=[0-9]*' | head -1 | cut -d= -f2; }
 counts() { # <db> <file> : read-only count(*) per public table
-  local db=$1 f=$2; : > "$f"
+  local db=$1 f=$2 t; : > "$f"
   for t in $(ro "$db" "select tablename from pg_tables where schemaname='public' order by 1"); do
     echo "$t=$(ro "$db" "select count(*) from \"$t\"")" >> "$f"; done; }
 guard_demo_pg() { # the server on :5432 must be the demo cluster (pid + data dir)
@@ -96,6 +116,16 @@ pair_check() { # read-only; writes $RUN/p-pair.txt "visit|student|session|school
     echo "  Next: run step v (APPROVED by RG Coordinator 2:32 PM CT Oct 30): RG_P2109_VISIT_OPTION_APPROVED=1 ./cutover.sh v"
     cat "$RUN/p-second-pair.txt"; rm -f "$RUN/p-pair.txt"; return 1; fi
   echo "$row" > "$RUN/p-pair.txt"; echo "  pair: $row"; }
+schema_fp() { # <db> <file> : read-only schema fingerprint (columns, constraints, indexes) of the public schema
+  ro "$1" "select 'col '||table_name||'.'||column_name||' '||data_type||' null='||is_nullable from information_schema.columns where table_schema='public'
+    union all select 'con '||conrelid::regclass||' '||conname||' '||contype::text||' valid='||convalidated from pg_constraint where connamespace='public'::regnamespace
+    union all select 'idx '||tablename||' '||indexname from pg_indexes where schemaname='public' order by 1" > "$2"; }
+stop_4910() { # stop ONLY the throwaway cloud-api on :4910 (its setsid process group), guarded by cwd + DB URL
+  local pid pg; pid=$(listener_pid 4910); [ -z "$pid" ] && return 0
+  case "$(readlink /proc/$pid/cwd)" in $W/services/cloud-api) ;; *) stop ":4910 pid $pid cwd is not $W/services/cloud-api";; esac
+  tr '\0' '\n' < /proc/$pid/environ | grep -q '^CLOUD_DATABASE_URL=postgresql://rideguard:rideguard@127.0.0.1:55432/p2109_' || stop ":4910 pid $pid is not on the throwaway"
+  pg=$(ps -o pgid= -p $pid | tr -d ' '); [ "$pg" -gt 1 ] && [ "$pg" != "$PG_PID_EXPECTED" ] || stop "bad pgid $pg"
+  kill -TERM -- -$pg; for i in $(seq 1 20); do [ -z "$(listener_pid 4910)" ] && return 0; sleep 0.5; done; stop ":4910 did not stop"; }
 o18() { ro "$1" "select (select count(*) from pg_constraint where conname='release_reservation_exactly_one_party' and convalidated)
   + (select count(*) from pg_indexes where indexname='release_reservation_one_commit_per_visit_student')
   + (select count(*) from information_schema.columns where table_schema='public' and table_name='release_reservation' and column_name in ('guardian_user_id','visit_party_id'))"; }
@@ -128,12 +158,13 @@ b) # BACKUP both DBs (pg_dump -Fc, PGDG 18.6 client) + SHA256SUMS + pg_restore -
   if [ -e "$BK" ] && [ -n "$(ls -A "$BK")" ]; then stop "$BK exists and is not empty (never overwrite a backup)"; fi
   mkdir -p "$BK" && chmod 700 "$BK"
   for db in rideguard_cloud rideguard_edge; do
-    pg_dump -h 127.0.0.1 -p 5432 -U rideguard -Fc -f "$BK/$db.dump" "$db" || stop "pg_dump $db failed"; done
+    pg_dump -h 127.0.0.1 -p $LPORT -U rideguard -Fc -f "$BK/$db.dump" "$db" || stop "pg_dump $db failed"; done
   ( cd "$BK" && sha256sum rideguard_cloud.dump rideguard_edge.dump > SHA256SUMS && sha256sum -c SHA256SUMS ) || stop "sha256 check failed"
   for db in rideguard_cloud rideguard_edge; do
     pg_restore --list "$BK/$db.dump" > "$BK/$db.list" || stop "pg_restore --list $db failed"
     n=$(grep -c ' TABLE DATA public ' "$BK/$db.list"); echo "  $db: $(stat -c %s "$BK/$db.dump") bytes, TABLE DATA entries=$n"
     exp=$([ $db = rideguard_cloud ] && echo 49 || echo 47); [ "$n" = "$exp" ] || stop "$db TABLE DATA $n != $exp"; done
+  counts rideguard_cloud "$RUN/b-counts-rideguard_cloud.txt"; counts rideguard_edge "$RUN/b-counts-rideguard_edge.txt"
   cp "$BK/SHA256SUMS" "$RUN/b-SHA256SUMS"; ls -l "$BK" | tee "$RUN/b-backup-ls.txt"
   pass "dumps + SHA256SUMS in $BK" ;;
 b-verify) # OPTIONAL: restore both dumps into NEW DBs on the :55432 throwaway (never :5432), compare counts, stop it
@@ -143,32 +174,86 @@ b-verify) # OPTIONAL: restore both dumps into NEW DBs on the :55432 throwaway (n
   "$TB/pg_ctl" -D "$TD" -l "$TLOG" -o "-p $TPORT -h 127.0.0.1 -k $TSOCK" -w start || stop "throwaway start failed"
   trap '"$TB/pg_ctl" -D "$TD" -m fast -w stop' EXIT
   [ "$(psql -h 127.0.0.1 -p 55432 -U rideguard -X -At -d postgres -c 'show data_directory')" = "$TD" ] || stop "55432 is not the throwaway"
-  for db in cloud edge; do t=p2109_verify_$db
+  VTS=$(date +%Y%m%d%H%M%S); for db in cloud edge; do t=p2109_verify_${VTS}_$db
     psql -h 127.0.0.1 -p 55432 -U rideguard -X -At -d postgres -c "select 1 from pg_database where datname='$t'" | grep -q 1 && stop "$t already exists on throwaway"
     psql -h 127.0.0.1 -p 55432 -U rideguard -X -d postgres -c "create database $t" || stop "createdb $t"
     pg_restore -h 127.0.0.1 -p 55432 -U rideguard --no-owner -d $t "$BK/rideguard_$db.dump" || stop "pg_restore into $t failed"
     CPORT=55432 counts $t "$RUN/b-verify-counts-$t.txt"
-    diff "$RUN/counts-pre-rideguard_$db.txt" "$RUN/b-verify-counts-$t.txt" && echo "  $t == pre-cutover counts" || stop "$t counts differ"; done
+    diff "$RUN/b-counts-rideguard_$db.txt" "$RUN/b-verify-counts-$t.txt" && echo "  $t == counts at backup time" || stop "$t counts differ"; done
   pass "both dumps restore cleanly into new DBs on the throwaway (left there for inspection; throwaway stopped)" ;;
 # ------------------------------------------------------------------------------------------------
 c) # MIGRATE 0018 on rideguard_cloud ONLY (migrate.mjs, explicit CLOUD_DATABASE_URL; never `npm run migrate`)
   guard_demo_pg; [ -s "$BK/SHA256SUMS" ] || stop "no backup in $BK (step b first)"
   [ "$(o18 rideguard_cloud)" = 0 ] || stop "0018 already present"
   counts rideguard_cloud "$RUN/c-counts-before-cloud.txt"; counts rideguard_edge "$RUN/c-counts-before-edge.txt"
+  schema_fp rideguard_cloud "$RUN/c-schema-before-cloud.txt"; schema_fp rideguard_edge "$RUN/c-schema-before-edge.txt"
   ( unset EDGE_DATABASE_URL PGOPTIONS PGPORT RG_PG_PORT PGHOST RG_PG_HOST PGHOSTADDR PGSERVICE
-    export CLOUD_DATABASE_URL=postgresql://rideguard:rideguard@127.0.0.1:5432/rideguard_cloud
+    export CLOUD_DATABASE_URL=postgresql://rideguard:rideguard@127.0.0.1:$LPORT/rideguard_cloud
     cd "$W/infra/tcp-postgres" && node migrate.mjs ) | tee "$RUN/c-migrate.log"; rc=${PIPESTATUS[0]}
   [ "$rc" = 0 ] || stop "migrate.mjs exit $rc (0018 runs in one transaction: DB stays at 0017; old apps still serving; do NOT retry blindly)"
-  grep -q 'target: postgresql://rideguard:\*\*\*@127.0.0.1:5432/rideguard_cloud' "$RUN/c-migrate.log" || stop "unexpected target line"
+  grep -q "target: postgresql://rideguard:\*\*\*@127.0.0.1:$LPORT/rideguard_cloud" "$RUN/c-migrate.log" || stop "unexpected target line"
   [ "$(grep -c 'target:' "$RUN/c-migrate.log")" = 1 ] || stop "migrate targeted more than one DB"
   [ "$(o18 rideguard_cloud)" = 4 ] || stop "0018 objects not all present/validated on rideguard_cloud"
   [ "$(o18 rideguard_edge)" = 0 ] || stop "0018 objects appeared on rideguard_edge"
   counts rideguard_cloud "$RUN/c-counts-after-cloud.txt"; counts rideguard_edge "$RUN/c-counts-after-edge.txt"
   diff "$RUN/c-counts-before-cloud.txt" "$RUN/c-counts-after-cloud.txt" || stop "cloud row counts changed"
   diff "$RUN/c-counts-before-edge.txt" "$RUN/c-counts-after-edge.txt" || stop "edge row counts changed"
+  schema_fp rideguard_cloud "$RUN/c-schema-after-cloud.txt"; schema_fp rideguard_edge "$RUN/c-schema-after-edge.txt"
+  diff "$RUN/c-schema-before-cloud.txt" "$RUN/c-schema-after-cloud.txt" | grep '^[<>]' > "$RUN/c-schema-delta-cloud.txt"; cat "$RUN/c-schema-delta-cloud.txt"
+  diff -q "$RUN/c-schema-before-edge.txt" "$RUN/c-schema-after-edge.txt" >/dev/null || stop "edge schema changed"
   ro rideguard_cloud "select count(*), count(delegation_id) from release_reservation" | tee -a "$RUN/c-0018-objects.txt"
   pass "0018 on rideguard_cloud only; 4/4 objects; 49/47 counts unchanged" ;;
 # ------------------------------------------------------------------------------------------------
+cv) # COPY VERIFICATION (right after c): read-only pg_dump of the post-0018 live cloud DB -> NEW db on the :55432 throwaway
+    # -> 66775d3 cloud-api on :4910 against it -> full arrangement A there -> stop :4910 + the throwaway.
+    # Results are labelled "verified on an identical post-migration copy, not live". Nothing here writes to :$LPORT.
+  guard_demo_pg; [ "$(o18 rideguard_cloud)" = 4 ] || stop "run c first (0018 not on rideguard_cloud)"
+  . "$EV/scripts/throwaway-env.sh"
+  [ -n "$(listener_pid 4910)" ] && stop ":4910 busy"; ss -ltn | grep -qE ':55432\b' && stop ":55432 already running (stop it deliberately first)"
+  TS=$(date +%Y%m%d%H%M%S); CVDB=p2109_cv_${TS}_cloud; CVTAG=rehearsal-cv-$( [ "${RG_CUTOVER_STANDIN:-}" = 1 ] && echo standin || echo live )-$TS
+  DUMP=$BK/rideguard_cloud-post0018-$TS.dump; [ -d "$BK" ] || stop "no $BK (step b first)"
+  counts rideguard_cloud "$RUN/cv-source-counts.txt"
+  PGOPTIONS='-c default_transaction_read_only=on' pg_dump -h 127.0.0.1 -p $LPORT -U rideguard -Fc -f "$DUMP" rideguard_cloud || stop "pg_dump failed"
+  ( cd "$BK" && sha256sum "$(basename "$DUMP")" > "$(basename "$DUMP").sha256" && sha256sum -c "$(basename "$DUMP").sha256" ) | tee "$RUN/cv-dump-sha.txt" || stop "sha"
+  "$TB/pg_ctl" -D "$TD" -l "$TLOG" -o "-p $TPORT -h 127.0.0.1 -k $TSOCK" -w start >/dev/null || stop "throwaway start failed"
+  trap 'stop_4910 2>/dev/null; "$TB/pg_ctl" -D "$TD" -m fast -w stop >/dev/null 2>&1' EXIT
+  [ "$(PGOPTIONS= psql -h 127.0.0.1 -p 55432 -U rideguard -X -At -d postgres -c 'show data_directory')" = "$TD" ] || stop ":55432 is not the throwaway"
+  PGOPTIONS= psql -h 127.0.0.1 -p 55432 -U rideguard -X -q -d postgres -c "create database $CVDB" || stop "createdb $CVDB"
+  PGOPTIONS= pg_restore -h 127.0.0.1 -p 55432 -U rideguard --no-owner --exit-on-error -d $CVDB "$DUMP" || stop "pg_restore into $CVDB failed"
+  CPORT=55432 counts $CVDB "$RUN/cv-copy-counts.txt"; diff "$RUN/cv-source-counts.txt" "$RUN/cv-copy-counts.txt" && echo "  copy $CVDB row counts identical to live" || stop "copy differs"
+  [ "$(CPORT=55432 o18 $CVDB)" = 4 ] || stop "0018 not on copy"
+  ( cd "$W/services/cloud-api" && export HOST=127.0.0.1 PORT=4910 CLOUD_DB_DRIVER=pg SIGNAL_ACTUATION_ENABLED=false \
+      CLOUD_DATABASE_URL=postgresql://rideguard:rideguard@127.0.0.1:55432/$CVDB && unset EDGE_DATABASE_URL PGOPTIONS && \
+      setsid nohup npm start > "$LOGS/cv-cloud-api-4910.log" 2>&1 & )
+  for i in $(seq 1 60); do curl -sf -o /dev/null http://127.0.0.1:4910/health && break; sleep 1; done
+  curl -s http://127.0.0.1:4910/health | grep -q '"pg"' || stop ":4910 not healthy"
+  CVRUN=$EV/$CVTAG-run; mkdir -p "$CVRUN"
+  CPORT=55432 counts $CVDB "$CVRUN/base-counts-cloud.txt"; CPORT=55432 counts rideguard_edge "$CVRUN/base-counts-edge.txt"
+  echo "verified on an identical post-migration copy, not live — copy of :$LPORT/rideguard_cloud after 0018 ($DUMP), restored as :55432/$CVDB, API 66775d3 on 127.0.0.1:4910, $(date '+%F %T %Z')" | tee "$CVRUN/LABEL.txt" > "$RUN/cv-LABEL.txt"
+  : > "$RUN/cv-results.txt"; rc=0
+  for st in k k-dv k-release k-handoff v g h i j l; do
+    env RG_CUTOVER_STANDIN= RG_CUTOVER_REHEARSAL=1 RG_REHEARSAL_TAG=$CVTAG API=http://127.0.0.1:4910 CPORT=55432 CDB=$CVDB EDB=rideguard_edge \
+      RG_P2109_VISIT_OPTION_APPROVED=1 BASE_C="$CVRUN/base-counts-cloud.txt" BASE_E="$CVRUN/base-counts-edge.txt" "$EV/cutover.sh" $st > "$RUN/cv-step-$st.out" 2>&1; r=$?
+    line=$(grep -E '^(PASS|STOP)' "$RUN/cv-step-$st.out" | tail -1); echo "  [copy] $st: $line" | tee -a "$RUN/cv-results.txt"
+    [ $r = 0 ] || { rc=1; break; }; done
+  stop_4910; "$TB/pg_ctl" -D "$TD" -m fast -w stop >/dev/null; trap - EXIT
+  ss -ltn | grep -qE ':(4910|55432)\b' && stop ":4910/:55432 still listening"
+  echo "  :4910 and the :55432 throwaway stopped (copy DB $CVDB kept in the stopped cluster)"
+  [ $rc = 0 ] || stop "copy verification failed (see $RUN/cv-step-*.out) — verified on an identical post-migration copy, not live"
+  pass "arrangement A k k-dv k-release k-handoff v g h i j l all PASS — verified on an identical post-migration copy, not live" ;;
+probe) # READ-ONLY post-cutover probe: app pages, GET /v1/me per demo persona, Jordan's dismissal, delegate-web
+  guard_demo_pg; bad=0
+  if [ "${RG_CUTOVER_STANDIN:-}" = 1 ]; then echo "  app pages: N/A in stand-in (apps run only on the demo ports)"; else
+    for u in http://127.0.0.1:5173/ http://127.0.0.1:3002/ http://127.0.0.1:3003/ http://127.0.0.1:3004/; do
+      c=$(curl -s -o "$RUN/probe-page-$(echo $u | cut -d: -f3 | tr -d /).html" -w '%{http_code}' --max-time 60 "$u"); echo "  $c $u"; [ "$c" = 200 ] || bad=1; done
+  fi
+  for a in $RCC 33333333-3333-4333-8333-333333333302 33333333-3333-4333-8333-333333333304 $VERIFIER $AVERY 33333333-3333-4333-8333-333333333307 $STAFF; do
+    node "$EV/scripts/rgreq.mjs" probe-me-${a: -4} $a GET /v1/me - - 200 >/dev/null 2>&1 || bad=1
+    jq -r '"  /v1/me \(.status) \(.body.userId // .body.user.id // "?") \(.body.displayName // .body.user.displayName // "") roles=\([.body.memberships[]?.roles[]?] // [] | join(","))"' "$RUN/probes/probe-me-${a: -4}.json"; done
+  st=$(ro rideguard_cloud "select state||' v'||version||' visit='||visit_id from student_dismissal where id='bbbb2222-2222-4222-8222-222222222221'"); echo "  Jordan dismissal …221: $st"
+  case "$st" in "ready_for_pickup v"*" visit=$VISIT") ;; *) bad=1;; esac
+  [ $bad = 0 ] || stop "probe failed (see above)"
+  pass "pages 200, /v1/me 200 for 7 personas, Jordan …221 ready_for_pickup on …11 (read-only)" ;;
 d-plan) # READ-ONLY: show exactly which PIDs step d would stop (nothing is killed)
   guard_demo_pg; killset "$OLD" "$RUN/d-plan-pids.txt" $APP_PORTS
   echo "  would stop ${#KILL[@]} pids: ${KILL[*]}"; echo "  postgres $PG_PID_EXPECTED not in set"
@@ -348,7 +433,19 @@ x) # REHEARSAL ONLY (never live): delegate reserve/commit/handoff probe on the p
   [ "${X_EXPECT:-403}" = 403 ] && { jq -e '.body.code=="AUTHORIZATION_INVALID"' "$RUN/probes/x-handoff.json" >/dev/null || stop "403 but not AUTHORIZATION_INVALID"; echo "  known gap: no active authorized_driver for $DSTUDENT (only db/seed.ts writes authorized_driver; no API)"; }
   pass "handoff probe: reserve 200, commit 200 (delegation consumed), handoff ${X_EXPECT:-403} as expected" ;;
 # ------------------------------------------------------------------------------------------------
-l) # BEFORE/AFTER COUNTS: exact expected deltas for one clean k, (v), g, h, i, j run (scripts/l-expected-deltas*.txt)
+l) # COUNTS. LIVE: only 0018's schema delta, ZERO row deltas in both DBs (vs step c's pre-migration counts).
+   # COPY (cv): exact arrangement-A allow-list (scripts/l-expected-deltas*.txt).
+  if [ "${RG_CUTOVER_REHEARSAL:-}" != 1 ]; then
+    guard_demo_pg; [ -s "$RUN/c-counts-before-cloud.txt" ] || stop "no step-c baseline"
+    counts rideguard_cloud "$RUN/l-counts-cloud.txt"; counts rideguard_edge "$RUN/l-counts-edge.txt"
+    diff "$RUN/c-counts-before-cloud.txt" "$RUN/l-counts-cloud.txt" && echo "  rideguard_cloud: 0 row deltas ($(wc -l < "$RUN/l-counts-cloud.txt") tables)" || stop "rideguard_cloud row deltas (above)"
+    diff "$RUN/c-counts-before-edge.txt" "$RUN/l-counts-edge.txt" && echo "  rideguard_edge: 0 row deltas ($(wc -l < "$RUN/l-counts-edge.txt") tables)" || stop "rideguard_edge row deltas (above)"
+    schema_fp rideguard_cloud "$RUN/l-schema-cloud.txt"; schema_fp rideguard_edge "$RUN/l-schema-edge.txt"
+    diff "$RUN/c-schema-before-cloud.txt" "$RUN/l-schema-cloud.txt" | grep '^[<>]' > "$RUN/l-schema-delta-cloud.txt"
+    echo "  rideguard_cloud schema delta vs pre-0018:"; sed 's/^/    /' "$RUN/l-schema-delta-cloud.txt"
+    diff <(grep -v "^#" "$EV/scripts/l-expected-schema-0018.txt") "$RUN/l-schema-delta-cloud.txt" && echo "  = exactly 0018 (scripts/l-expected-schema-0018.txt)" || stop "cloud schema delta is not exactly 0018"
+    diff -q "$RUN/c-schema-before-edge.txt" "$RUN/l-schema-edge.txt" >/dev/null && echo "  rideguard_edge schema unchanged" || stop "edge schema changed"
+    pass "live: 0 row deltas cloud+edge; schema delta = 0018 only" ; fi
   BASE_C=${BASE_C:-$RUN/f-counts-cloud.txt}; BASE_E=${BASE_E:-$RUN/f-counts-edge.txt}
   EXP=$EV/scripts/l-expected-deltas.txt                                   # full: k k-dv k-release k-handoff v g h i j
   [ -e "$RUN/probes/v-create-visit.json" ] || EXP=$EV/scripts/l-expected-deltas-guardian-only.txt  # guardian journey only

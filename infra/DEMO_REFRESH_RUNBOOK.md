@@ -237,6 +237,10 @@ visit `bbbb2222-…11`, lane L1, Jordan), Pinecrest `…202`.
 5. Stop there. Don't press dismissal handoff or consume buttons; those change dismissal state.
 
 ### 7b. Delegate journey (QR validation only)
+
+> **P2-109 live cutover (rev 4):** the live run writes no journey data (k\*, v, g–j and x are refused on :5432/:4000). Journeys are verified only by
+> `cutover.sh cv` on an identical post-0018 copy (:55432/:4910). Chandra performs the live journeys per
+> [DEMO_SCRIPT.md](../evidence/test-runs/2026-10-30-p2-109-cutover-prep/DEMO_SCRIPT.md).
 Rule: validate ≠ consume. No **delegate** reserve-release / commit-consumption in the demo, no QR-bypass, no delegate-without-QR.
 **P2-109 demo arrangement (RG Coordinator 2:32 PM CT 2026-10-30, under Chandra's mandate to verify the principal journeys):**
 - Guardian journey first, end to end, on visit `bbbb…211` / Jordan (party Avery): arrival (§7a) → fresh driver
