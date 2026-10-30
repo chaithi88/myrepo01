@@ -34,7 +34,7 @@ killset() { local out=$1; KILL=(); : > "$out"
       pc=$(ps -o args= -p $pp); case "$pc" in npm\ *|sh\ -c\ *|*/node_modules/.bin/*) root=$pp;; *) break;; esac; done
     tree=$(descend $root | tr '\n' ' '); echo ":$p listener=$pid root=$root pgid=$(ps -o pgid= -p $root | tr -d ' ') tree=$tree" | tee -a "$out"
     for t in $tree; do [ "$t" = $PG_PID_EXPECTED ] && stop "postgres in kill set"
-      case "$(readlink /proc/$t/cwd)" in $OLD/*) KILL+=($t);; *) stop "pid $t cwd $(readlink /proc/$t/cwd) not under $OLD";; esac; done; done
+      case "$(readlink /proc/$t/cwd)" in "$OLD"|"$OLD"/*) KILL+=($t);; *) stop "pid $t cwd $(readlink /proc/$t/cwd) not under $OLD";; esac; done; done
   ps -o pid,ppid,pgid,args -p "$(IFS=,; echo "${KILL[*]}")" | cut -c1-170 >> "$out"; }
 case "$STEP" in
 base) guard_demo_pg; [ -e "$BK" ] && stop "$BK exists"; mkdir -p "$BK"
