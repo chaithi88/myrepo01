@@ -1,0 +1,232 @@
+diff --git a/apps/rcc/src/api/oakridge.ts b/apps/rcc/src/api/oakridge.ts
+index d2efb430..8d4ed44b 100644
+--- a/apps/rcc/src/api/oakridge.ts
++++ b/apps/rcc/src/api/oakridge.ts
+@@ -38,4 +38,6 @@ export const STUDENT_LABELS: Record<string, string> = {
+   [OAKRIDGE.studentAlice]: 'Alice Synthetic',
+   [OAKRIDGE.studentBob]: 'Bob Synthetic',
+   [OAKRIDGE.studentJordan]: 'Jordan Synthetic',
++  // P2-118r2 F4 (QA P2-108h): seed IDS.studentRiley (synthetic; seed name 'Riley Quinn').
++  '44444444-4444-4444-8444-444444444405': 'Riley Synthetic',
+ };
+diff --git a/apps/rcc/src/components/BatchCard.tsx b/apps/rcc/src/components/BatchCard.tsx
+index a02be7bc..7aa2ae6f 100644
+--- a/apps/rcc/src/components/BatchCard.tsx
++++ b/apps/rcc/src/components/BatchCard.tsx
+@@ -12,6 +12,7 @@ import { planStageBatch } from '../lib/stageBatch.js';
+ import { dismissalOutcomeView } from '../lib/dismissalOutcome.js';
+ import { ActionChip } from './ActionChip.js';
+ import { STUDENT_LABELS } from '../api/oakridge.js';
++import { isAlreadyConsumedBlock } from '../lib/serverCodes.js';
+ import { handoffBlockText } from '../lib/handoffBlock.js';
+ 
+ function toneClass(tone: ReturnType<typeof dismissalOutcomeView>['tone']): string {
+@@ -138,6 +139,12 @@ export function BatchCard(props: {
+           const handoffBlocked = handoffBlockText(visit, props.handoffBlocks?.[d.dismissalId]);
+           // Next step is the handoff itself: do not offer it for a known-disassociated visit.
+           const handoffNext = d.state === 'ready_for_pickup';
++          // P2-118r2 (F1): an ALREADY_CONSUMED refusal blocks Advance on this row in ANY state
++          // (also release_authorized → confirm-physical), since a retry gets the same 409. F3: the
++          // disabled control carries the refusal text as its tooltip.
++          const advanceBlocked = Boolean(
++            handoffBlocked && (handoffNext || isAlreadyConsumedBlock(props.handoffBlocks?.[d.dismissalId])),
++          );
+           return (
+             <div
+               key={d.dismissalId}
+@@ -160,9 +167,9 @@ export function BatchCard(props: {
+               d.state !== 'dismissed_other_method' ? (
+                 <ActionChip
+                   label="Advance handoff (sim)"
+-                  disabled={props.highImpactDisabled || Boolean(handoffBlocked && handoffNext)}
++                  disabled={props.highImpactDisabled || advanceBlocked}
+                   onClick={() => props.onAdvanceDismissal(d, d.visitId!)}
+-                  title="Ack → ready → handoff → physical (same school actor for M1 demo)"
++                  title={advanceBlocked && handoffBlocked ? handoffBlocked : 'Ack → ready → handoff → physical (same school actor for M1 demo)'}
+                 />
+               ) : null}
+               {handoffBlocked ? (
+diff --git a/apps/rcc/src/hooks/useLiveWorkspace.ts b/apps/rcc/src/hooks/useLiveWorkspace.ts
+index 53d8678e..56314d25 100644
+--- a/apps/rcc/src/hooks/useLiveWorkspace.ts
++++ b/apps/rcc/src/hooks/useLiveWorkspace.ts
+@@ -1,6 +1,6 @@
+ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+ import { buildDismissalHoldBody } from '../lib/holdBody.js';
+-import { explainServerCode } from '../lib/serverCodes.js';
++import { explainAlreadyConsumed, explainNetworkFailure, explainServerCode, isAlreadyConsumed } from '../lib/serverCodes.js';
+ import { classifyLiveError } from '../lib/liveErrorClass.js';
+ import { resolveSchoolDate, schoolTimezoneFromServer } from '../lib/schoolDate.js';
+ import { explainStageError, isStageValidationError, planStageBatch } from '../lib/stageBatch.js';
+@@ -430,6 +430,18 @@ export function useLiveWorkspace() {
+     session?.sessionId,
+   ]);
+ 
++  /**
++   * P2-118r2 (F2): a Live action that set "pending" always ends. applyError handles the screen
++   * (offline banner, refusal, conflict, …); a network failure or aborted fetch (status 0 / OFFLINE),
++   * which applyError reports only as "offline", also closes the action as failed with a readable
++   * reason instead of leaving it pending. Call right after applyError(err).
++   */
++  const closeActionOnNetworkFailure = useCallback((label: string, err: unknown) => {
++    if (classifyLiveError(err) === 'offline') {
++      setAction({ phase: 'failed', label, detail: explainNetworkFailure(err instanceof Error ? err.message : undefined) });
++    }
++  }, []);
++
+   const runAction = useCallback(
+     async (label: string, fn: () => Promise<void>) => {
+       setAction({ phase: 'pending', label });
+@@ -439,9 +451,10 @@ export function useLiveWorkspace() {
+         setAction({ phase: 'committed', label });
+       } catch (err) {
+         applyError(err);
++        closeActionOnNetworkFailure(label, err);
+       }
+     },
+-    [applyError],
++    [applyError, closeActionOnNetworkFailure],
+   );
+ 
+   const reloadSessionLists = useCallback(
+@@ -541,9 +554,10 @@ export function useLiveWorkspace() {
+           return;
+         }
+         applyError(err);
++        closeActionOnNetworkFailure('stage batch', err);
+       }
+     },
+-    [applyError, client, highImpactDisabled, reloadSessionLists, session, visits],
++    [applyError, client, closeActionOnNetworkFailure, highImpactDisabled, reloadSessionLists, session, visits],
+   );
+ 
+   const holdBatch = useCallback(
+@@ -598,33 +612,42 @@ export function useLiveWorkspace() {
+       if (highImpactDisabled) return;
+       await runAction('student handoff path', async () => {
+         let d = dismissal;
+-        if (d.state === 'staging_requested') {
+-          d = await client.acknowledgeStaging(d.dismissalId, d.version);
+-        }
+-        if (d.state === 'staging_acknowledged') {
+-          d = await client.markReady(d.dismissalId, d.version);
+-        }
+-        if (d.state === 'ready_for_pickup') {
+-          // Enhanced Jordan seed: pass seeded verificationId when known; API also
+-          // accepts any visit verification. Consume ≠ this handoff mint.
+-          const verificationId =
+-            visitId === OAKRIDGE.visitOakEnhanced
+-              ? OAKRIDGE.verificationJordanEnhanced
+-              : undefined;
+-          try {
+-            d = await handoffOrBlock(client, d, visitId, verificationId);
+-          } catch (err) {
+-            if (err instanceof HandoffVisitDisassociatedError) {
+-              setHandoffBlocks((prev) => ({ ...prev, [err.dismissalId]: err.message }));
++        try {
++          if (d.state === 'staging_requested') {
++            d = await client.acknowledgeStaging(d.dismissalId, d.version);
++          }
++          if (d.state === 'staging_acknowledged') {
++            d = await client.markReady(d.dismissalId, d.version);
++          }
++          if (d.state === 'ready_for_pickup') {
++            // Enhanced Jordan seed: pass seeded verificationId when known; API also
++            // accepts any visit verification. Consume ≠ this handoff mint.
++            const verificationId =
++              visitId === OAKRIDGE.visitOakEnhanced
++                ? OAKRIDGE.verificationJordanEnhanced
++                : undefined;
++            try {
++              d = await handoffOrBlock(client, d, visitId, verificationId);
++            } catch (err) {
++              if (err instanceof HandoffVisitDisassociatedError) {
++                setHandoffBlocks((prev) => ({ ...prev, [err.dismissalId]: err.message }));
++              }
++              throw err;
+             }
+-            throw err;
+           }
+-        }
+-        if (d.state === 'release_authorized' && d.releaseCommitId) {
+-          d = await client.confirmPhysicalHandoff(d.dismissalId, {
+-            expectedVersion: d.version,
+-            releaseCommitId: d.releaseCommitId,
+-          });
++          if (d.state === 'release_authorized' && d.releaseCommitId) {
++            d = await client.confirmPhysicalHandoff(d.dismissalId, {
++              expectedVersion: d.version,
++              releaseCommitId: d.releaseCommitId,
++            });
++          }
++        } catch (err) {
++          // P2-118r: 409 ALREADY_CONSUMED (handoff or confirm-physical-handoff) is shown beside this
++          // student as well as in the banner; applyError classifies it as a refusal (not a conflict).
++          if (err instanceof CloudApiError && isAlreadyConsumed(err)) {
++            setHandoffBlocks((prev) => ({ ...prev, [dismissal.dismissalId]: explainAlreadyConsumed(err.serverMessage) }));
++          }
++          throw err;
+         }
+         if (!session) return;
+         await reloadSessionLists(session.sessionId);
+diff --git a/apps/rcc/src/lib/serverCodes.ts b/apps/rcc/src/lib/serverCodes.ts
+index 6e4cc7d7..460fb5ce 100644
+--- a/apps/rcc/src/lib/serverCodes.ts
++++ b/apps/rcc/src/lib/serverCodes.ts
+@@ -58,6 +58,10 @@ export const SERVER_CODE_COPY: Record<string, string> = {
+   VISIT_DISASSOCIATED:
+     'This visit observation was disassociated (a recorded visit disassociation, not an exception resolution). It cannot be batched, staged, authorized to exit, or handed off. No re-link workflow exists, so the visit stays blocked.',
+   // P2-086 (R-2): handoff association check, which the server runs before VISIT_DISASSOCIATED.
++  // P2-118r (contract P2-097s, server P2-115b / NF-18): at most one release per student per school
++  // date. On the routes the RCC calls (handoff, confirm-physical-handoff) this code has only this
++  // meaning. A refusal, not a version conflict: a retry gets the same 409 and nothing changed.
++  ALREADY_CONSUMED: 'Already released today. This student already has a release on this school date.',
+   NOT_ASSOCIATED:
+     'This student is not associated with that visit in this session, so the handoff was refused. Nothing changed. Refresh to see the current state.',
+   // P2-086 (R-1) / P2-088 (D3): Enhanced handoff refusals (403). Party-neutral: the committed
+@@ -89,6 +93,8 @@ export function explainServerCode(code: string, message?: string, fallback = 'Th
+ export const NON_CONFLICT_409 = new Set([
+   'VISIT_DISASSOCIATED',
+   'NOT_ASSOCIATED',
++  // P2-118r: per-date release guard on handoff / confirm-physical-handoff (P2-097s).
++  'ALREADY_CONSUMED',
+   'RECONCILIATION_INCOMPLETE',
+   'DISPOSITION_INCOMPLETE',
+   'HELD_STAFF_REQUIRED',
+@@ -129,3 +135,36 @@ export const HANDOFF_VISIT_DISASSOCIATED_COPY =
+ export function explainHandoffDisassociated(message?: string): string {
+   return `VISIT_DISASSOCIATED: ${HANDOFF_VISIT_DISASSOCIATED_COPY}${message ? ` (${message})` : ''}`;
+ }
++
++/**
++ * TASK-P2-118r: 409 ALREADY_CONSUMED from POST /v1/dismissals/{id}/handoff or
++ * /confirm-physical-handoff ("This student already has a release on this school date",
++ * contract P2-097s). A business refusal: shown beside the student and in the banner, never as a
++ * version conflict, never as "denied". No override, retry, or new action is offered.
++ */
++export function isAlreadyConsumed(err: unknown): err is { status: number; code: string; message: string } {
++  const e = err as { status?: unknown; code?: unknown } | null;
++  return !!e && typeof e === 'object' && e.status === 409 && e.code === 'ALREADY_CONSUMED';
++}
++
++export function explainAlreadyConsumed(serverMessage?: string): string {
++  return explainServerCode('ALREADY_CONSUMED', serverMessage?.trim() || undefined);
++}
++
++/**
++ * P2-118r2 (F1): a per-row block that came from a 409 ALREADY_CONSUMED refusal. Such a row keeps
++ * Advance disabled whatever its state (ready_for_pickup or release_authorized), because a retry
++ * gets the same 409 per contract P2-097s.
++ */
++export function isAlreadyConsumedBlock(text: string | null | undefined): boolean {
++  return typeof text === 'string' && text.startsWith('ALREADY_CONSUMED:');
++}
++
++/**
++ * P2-118r2 (F2): readable reason for a request that never got a server answer (network failure or
++ * aborted fetch). The server did not confirm the action, so its outcome is unknown until a refresh.
++ */
++export function explainNetworkFailure(message?: string): string {
++  const m = message?.trim();
++  return `Network error${m && m !== 'Network error' ? ` (${m})` : ''}: no answer from the server, so this action was not confirmed. Refresh when the connection is back to see the current state.`;
++}

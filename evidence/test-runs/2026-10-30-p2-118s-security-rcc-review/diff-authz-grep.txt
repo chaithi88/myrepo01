@@ -1,0 +1,214 @@
+5:+++ b/apps/rcc/realapi/p2118r.realapi.test.ts
+12:+ * CloudApiClient as userOakRcc (rcc_operator + pickup_staff, seeded; no role added).
+24:+import { openCloudDb, type DbClient } from '../../../services/cloud-api/src/db/client.js';
+28:+import { CloudApiClient, CloudApiError } from '../src/api/client.js';
+39:+type Call = { method: string; url: string };
+41:+const realFetch = globalThis.fetch;
+111:+      onStage: noop, onAuthorizeExit: noop, onHoldBatch: noop, onHoldDismissal: noop, onRetainDismissal: noop, onAdvanceDismissal: noop, onDemoStale: noop,
+124:+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+126:+    calls.push({ method: (init?.method ?? 'GET').toUpperCase(), url });
+127:+    return realFetch(input, init);
+128:+  }) as typeof fetch;
+132:+  globalThis.fetch = realFetch;
+143:+    expect([...(me.memberships.find((m) => m.schoolId === IDS.schoolOak)?.roles ?? [])].sort()).toEqual(['pickup_staff', 'rcc_operator']);
+178:+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Advance handoff \(sim\)<\/button>/);
+182:+    // Real routes cannot reach this guard in sequence: session A's handed_over makes session B's
+230:+++ b/apps/rcc/realapi/p2118r2.realapi.test.ts
+237:+ * CloudApiClient as userOakRcc (rcc_operator + pickup_staff, seeded; no role added).
+249:+import { openCloudDb, type DbClient } from '../../../services/cloud-api/src/db/client.js';
+253:+import { CloudApiClient, CloudApiError } from '../src/api/client.js';
+264:+type Call = { method: string; url: string };
+266:+const realFetch = globalThis.fetch;
+335:+      onStage: noop, onAuthorizeExit: noop, onHoldBatch: noop, onHoldDismissal: noop, onRetainDismissal: noop, onAdvanceDismissal: noop, onDemoStale: noop,
+348:+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+350:+    calls.push({ method: (init?.method ?? 'GET').toUpperCase(), url });
+351:+    return realFetch(input, init);
+352:+  }) as typeof fetch;
+356:+  globalThis.fetch = realFetch;
+363:+const advanceButton = (html: string) => html.match(/<button[^>]*>Advance handoff \(sim\)<\/button>/)?.[0] ?? '';
+365:+describe('P2-118r2 F1 real cloud-api: Advance disabled on any ALREADY_CONSUMED row', () => {
+366:+  it('harness: ephemeral port, userOakRcc roles unchanged, driver recorded', async () => {
+369:+    expect([...(me.memberships.find((m) => m.schoolId === IDS.schoolOak)?.roles ?? [])].sort()).toEqual(['pickup_staff', 'rcc_operator']);
+373:+  it('confirm-physical (release_authorized row): one POST → 409, nothing changes, Advance disabled with the reason; no further call', async () => {
+394:+    const adv = advanceButton(html);
+398:+    OUT.push(`p2118r2 confirm row=release_authorized: ${err.status} ${err.code}; advance=${adv}`);
+401:+  it('handoff (ready_for_pickup row): one POST → 409, Advance disabled with the reason', async () => {
+415:+    const adv = advanceButton(renderRow(sessionB, after, visitB, text));
+418:+    OUT.push(`p2118r2 handoff row=ready_for_pickup: ${err.status} ${err.code}; advance=${adv}`);
+442:+          // P2-118r2 (F1): an ALREADY_CONSUMED refusal blocks Advance on this row in ANY state
+445:+          const advanceBlocked = Boolean(
+450:+                  disabled={props.highImpactDisabled || advanceBlocked}
+453:+                  title={advanceBlocked && handoffBlocked ? handoffBlocked : 'Ack → ready → handoff → physical (same school actor for M1 demo)'}
+464:+   * (offline banner, refusal, conflict, …); a network failure or aborted fetch (status 0 / OFFLINE),
+486:-          d = await client.acknowledgeStaging(d.dismissalId, d.version);
+489:-          d = await client.markReady(d.dismissalId, d.version);
+505:+            d = await client.acknowledgeStaging(d.dismissalId, d.version);
+508:+            d = await client.markReady(d.dismissalId, d.version);
+529:-          d = await client.confirmPhysicalHandoff(d.dismissalId, {
+534:+            d = await client.confirmPhysicalHandoff(d.dismissalId, {
+553:+ * TASK-P2-118r2 (follow-up to P2-118r; QA P2-108h F1-F4). jsdom + mocked fetch on a synthetic host
+557:+ *     confirm-physical-handoff) the row shows the message and Advance is disabled: exactly one POST,
+558:+ *     no further call after the disable. Hold is unchanged.
+559:+ * F2: a rejected / aborted fetch on a Live action never leaves "Last action" pending: it shows
+561:+ * F3: the disabled Advance carries the refusal as its tooltip (title).
+584:+type Call = { method: string; url: string };
+589:+const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
+611:+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+619:+    if (p === '/v1/me') return json(200, { actorId: '33333333-3333-4333-8333-333333333301', memberships: [{ schoolId: SCHOOL, roles: ['rcc_operator', 'pickup_staff'], timezone: 'America/Chicago' }] });
+672:+describe('P2-118r2 F1: ALREADY_CONSUMED disables Advance on the affected row, whatever its state', () => {
+676:+  ])('%s: one POST, row message, Advance disabled with the reason, Hold unchanged, no further call', async (_l, d, route) => {
+679:+    const holdBefore = button(h, 'Hold student')!.disabled;
+680:+    await click(h, 'Advance handoff (sim)');
+684:+    const adv = button(h, 'Advance handoff (sim)')!;
+688:+    expect(button(h, 'Hold student')!.disabled).toBe(holdBefore);
+698:+  it('control: before any refusal the release_authorized row offers Advance with the normal tooltip', async () => {
+701:+    const adv = button(h, 'Advance handoff (sim)')!;
+708:+  ['rejected fetch (TypeError: Failed to fetch)', () => new TypeError('Failed to fetch')],
+709:+  ['aborted fetch (AbortError)', () => new DOMException('The operation was aborted.', 'AbortError')],
+715:+    ['handoff', dis('ready_for_pickup', null), 'staging', 'Advance handoff (sim)', `/v1/dismissals/${DISMISSAL}/handoff`, 'student handoff path'],
+716:+    ['confirm-physical', dis('release_authorized', COMMIT), 'staging', 'Advance handoff (sim)', `/v1/dismissals/${DISMISSAL}/confirm-physical-handoff`, 'student handoff path'],
+717:+    ['hold student', dis('ready_for_pickup', null), 'staging', 'Hold student', `/v1/dismissals/${DISMISSAL}/hold`, 'hold student'],
+718:+    ['hold batch', dis('ready_for_pickup', null), 'staging', 'Hold batch', `/v1/batches/${BATCH}/hold`, 'hold batch'],
+732:+      if (makeErr() instanceof TypeError) expect(lastAction(h)).toContain('Failed to fetch');
+766:+ * jsdom + mocked fetch on a synthetic host (no network, never ports 4000/5173). Synthetic data only.
+771:+import clientSource from '../api/client.ts?raw';
+773:+import { CloudApiError } from '../api/client.js';
+840:+    expect(classifyLiveError(new CloudApiError(403, { code: 'ROLE_DENIED' }, 'x'))).toBe('denied');
+860:+    expect(client.handoff).toHaveBeenCalledTimes(1);
+864:+    const start = hookSource.indexOf('const advanceDismissalToHandover');
+867:+    expect(body).toContain('client.confirmPhysicalHandoff(');
+868:+    expect(body.indexOf('} catch (err) {', body.indexOf('client.confirmPhysicalHandoff('))).toBeGreaterThan(-1);
+885:+        onStage={() => undefined} onAuthorizeExit={() => undefined} onHoldBatch={() => undefined}
+886:+        onHoldDismissal={() => undefined} onRetainDismissal={() => undefined} onAdvanceDismissal={() => undefined} onDemoStale={() => undefined} />,
+895:+type Call = { method: string; url: string };
+900:+function json(status: number, body: unknown, headers: Record<string, string> = {}) {
+916:+function installServer(dismissal: DismissalDto, refuse: { route: 'handoff' | 'confirm-physical-handoff'; status: number; body: unknown }) {
+919:+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+926:+    if (p === '/v1/me') return json(200, { actorId: '33333333-3333-4333-8333-333333333301', memberships: [{ schoolId: SCHOOL, roles: ['rcc_operator', 'pickup_staff'], timezone: 'America/Chicago' }] });
+952:+async function clickAdvance(h: HTMLElement) {
+953:+  const btn = [...h.querySelectorAll('button')].find((b) => b.textContent?.includes('Advance handoff (sim)')) as HTMLButtonElement;
+978:+    installServer(dis('ready_for_pickup', null), { route: 'handoff', status: 409, body: consumedBody });
+980:+    await clickAdvance(h);
+991:+    const btn = [...h.querySelectorAll('button')].find((b) => b.textContent?.includes('Advance handoff (sim)')) as HTMLButtonElement;
+994:+    const hold = [...h.querySelectorAll('button')].find((b) => b.textContent?.includes('Hold student')) as HTMLButtonElement;
+995:+    expect(hold.disabled).toBe(false);
+999:+    installServer(dis('release_authorized', COMMIT), { route: 'confirm-physical-handoff', status: 409, body: consumedBody });
+1001:+    await clickAdvance(h);
+1012:+    installServer(dis('ready_for_pickup', null), { route: 'handoff', status: 409, body: { code: 'STALE_VERSION', message: 'stale' } });
+1014:+    await clickAdvance(h);
+1044:+ * version conflict, never as "denied". No override, retry, or new action is offered.
+1057:+ * Advance disabled whatever its state (ready_for_pickup or release_authorized), because a retry
+1066:+ * aborted fetch). The server did not confirm the action, so its outcome is unknown until a refresh.
+1102:+> ALREADY_CONSUMED, see the warning at the top of §7b) and OBS-13 (`reservationId` non-canonical → `422 VALIDATION "reservationId must be a uuid"`).
+1172:--- a/packages/contracts/openapi/openapi.yaml
+1173:+++ b/packages/contracts/openapi/openapi.yaml
+1185:+          now (a later `hold` does not clear it); or
+1188:+        commit followed by a hold still blocks other sessions. Uncommitted
+1191:+        - Check order as built: 403 `CROSS_SCHOOL_DENIED` / `ROLE_DENIED`;
+1251:+          `reservationId` must be a canonical lower-case UUID; anything else
+1266:+          commit followed by a hold still blocks other sessions. Nothing is
+1269:+          `commitConsumption` :831): role and bay fields; 400
+1312:+            uuid, or not canonical lower-case. Checked before any
+1336:+          still counts; a session-1 commit followed by a hold still blocks
+1340:+          `commitReservation` :1273): role; 400 `IDEMPOTENCY_KEY_MISSING`;
+1355:+          backlog P2-113 with the contract-wide canonical lower-case item).
+1411:+  run('fail-closed cases documented on handoff and both commits (closed session; commit then hold); confirm counts handed_over only', () => {
+1415:+      if (!d.includes('a session-1 commit followed by a hold still blocks other sessions')) throw new Error(`${path} hold`);
+1439:+    // Same regex as the server's CANONICAL_LOWER_UUID_RE (authorizationProtocolService.ts:1034 at f5a52e12).
+1444:+    if (SERVER_RE.test(fx.reservationId) || !SERVER_RE.test(fx.reservationId.toLowerCase())) throw new Error('fixture must be an upper-case variant of a canonical uuid');
+1466:+// across legs (one shared counter). Fail loud rather than ever emit a non-canonical id.
+1469:+const CANONICAL_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+1472:+  if (!CANONICAL_UUID.test(id)) throw new Error(`P2-117b: test id generator produced a non-canonical uuid: ${id}`);
+1509:+ *      P2108G_LEGACY_API_ROOT (case E legacy writer), P2108G_CONTRACT (openapi.yaml), P2108G_KEEP_DB=1.
+1519:+import { openCloudDb } from '../../../services/cloud-api/src/db/client.js';
+1532:+const CONTRACT = process.env.P2108G_CONTRACT ?? path.join(repoRoot, 'packages/contracts/openapi/openapi.yaml');
+1596:+  assert.ok(vError(r.body), `${tag}: body violates ErrorBody: ${JSON.stringify(vError.errors)}`);
+1651:+    { expectedVersion: Number(v.version), driverPersonId: 'p2108g-synthetic-driver', approvedMethod: 'staff_visual_id_check', authorizationRevision }, { label: 'driver verification' });
+1655:+async function handoffCall(sessionId: string, x: Stage, body: Record<string, unknown>) {
+1722:+  api = await startApi({ repoRoot: API_ROOT, databaseUrl: url, logFile: path.join(OUT, 'api.txt') });
+1726:+  fs.writeFileSync(path.join(OUT, 'stack.json'), JSON.stringify({ apiBase: API_BASE, apiRoot: API_ROOT, legacyApiRoot: LEGACY_ROOT || null, health: api.health, db: who.d, port: who.p, version: who.v, contract: CONTRACT, at: new Date().toISOString() }, null, 2) + '\n');
+1727:+  assert.equal(api.health.persistence, 'pg');
+1751:+    // The seed already holds an OPEN Casey->Riley invitation (pending_school_approval; a new create -> 409 INVITATION_OPEN),
+1756:+    const ap = await http('POST', `/v1/invitations/${inv.invitationId}/approve`, { actor: ACT.admin, school: OAK, body: { expectedVersion: Number(inv.version) }, label: 'approveInvitation Casey->Riley (seeded, pending_school_approval)' });
+1795:+    assert.equal((await http('POST', `/v1/claims/${ct}/approve-access`, { body: {}, label: 'approve-access' })).status, 200);
+1796:+    const pr = await http('POST', `/v1/claims/${ct}/presentations`, { body: {}, label: 'presentation' }); assert.equal(pr.status, 200, show(pr));
+1842:+      assert.equal(api.health.persistence, 'pg');
+1884:+# P2-108g items 4 (canonical acceptance pg/sqljs) and 5 (P2-014, p2-088q, handoff-r1-r2 x sqljs/pglite/pg). QA-owned.
+1937:+ *    banner, "Last action … → failed"), never stale/conflict ("Refresh before retrying") nor denied; Advance disabled on
+1938:+ *    the affected ready_for_pickup row; Hold unchanged; row state in-memory only (cleared on reload); one POST, no retry.
+1941:+ *  Advance is disabled on the affected release_authorized row and a click sends no further POST (P4-no-further-post replaces
+1943:+ *  'failed' after a network abort on handoff + confirm-physical; F3 tooltip; F4 Riley label; P4 Hold works; disabled
+1944:+ *  Advance click sends nothing on the handoff row). The 36 original ids are unchanged otherwise.
+1952:+import { openCloudDb } from '../../../services/cloud-api/src/db/client.js';
+1974:+const ADV = 'Advance handoff (sim)';
+1975:+const HOLD = 'Hold student';
+2070:+interface Net { method: string; url: string; status?: number; body?: string; phase: string }
+2076:+  page.on('request', (r) => { if (r.url().startsWith(API_BASE) && r.method() !== 'GET' && r.method() !== 'OPTIONS') net.push({ method: r.method(), url: redactText(r.url().replace(API_BASE, '')), phase }); });
+2091:+    const b = r.getByRole('button', { name: new RegExp(`^${name.replace(/[()]/g, '\\$&')}`) }).first();
+2098:+    advance: await btn(ADV), hold: await btn(HOLD),
+2125:+  const b = r.getByRole('button', { name: new RegExp(`^${name.replace(/[()]/g, '\\$&')}`) }).first();
+2135:+  await page.getByRole('button', { name: 'Refresh', exact: true }).first().click();
+2153:+    await shot(`roles-${tag}-${hash.replace(/[#/]/g, '')}`);
+2155:+  fs.writeFileSync(path.join(OUT, `roles-${BUILD}-${tag}.json`), JSON.stringify(out, null, 2) + '\n');
+2168:+  must(api.health.persistence === 'pg', `API persistence must be pg: ${JSON.stringify(api.health)}`);
+2172:+  fs.writeFileSync(path.join(OUT, `stack-${BUILD}.json`), JSON.stringify({ build: BUILD, apiBase: API_BASE, apiRoot: API_ROOT, rccRoot: RCC_ROOT, rccUrl: RCC_URL, health: api.health, db: who.d, pgPort: who.p, at: ct() }, null, 2) + '\n');
+2201:+  // ===== item 3: role/action set dumps on the identical P0 state (before any RCC click) =====
+2202:+  phase = 'ROLES';
+2207:+    note(`roles ${tag}: live buttons=${live.length} disabled=${live.filter((b) => b.disabled).length}`);
+2210:+  const rolePosts = net.filter((n) => n.phase === 'ROLES');
+2211:+  rec('ROLES-no-mutation', 'role dumps caused no POST', 'spec07 refresh reconstructs, never mutates', rolePosts.length === 0, 0, rolePosts.length);
+2220:+  rec('P1-pre', 'before click: three ready rows; Advance + Hold enabled; no block text', 'handoff P2-118r (no pre-block)',
+2221:+    [pre.R, pre.A, pre.J].every((x: any) => x.present && x.advance.exists && !x.advance.disabled && x.hold.exists && !x.hold.disabled && !x.blocked), 'all enabled', pre);
+2227:+  rec('P1-one-post', 'Advance on Riley sends exactly one POST /handoff -> 409 ALREADY_CONSUMED; no confirm; no auto-retry', 'contract (retry=same 409); spec07; handoff "one POST"',
+2235:+  rec('P1-adv-disabled', 'affected row Advance disabled', 'brief + handoff P2-118r', (afR as any).advance?.exists && (afR as any).advance.disabled === true, true, (afR as any).advance);
+2236:+  rec('P1-hold-enabled', 'affected row Hold enabled', 'brief + handoff (Hold unchanged)', (afR as any).hold?.exists && (afR as any).hold.disabled === false, false, (afR as any).hold);
+2237:+  rec('P1-disabled-explains', 'disabled Advance has an adjacent explanation (role=status text) [spec07 disabled controls explain]', 'spec07',
+2238:+    (afR as any).advance?.disabled === true && !!afR.blocked, 'block text present while disabled', { blocked: afR.blocked, title: (afR as any).advance?.title });
+2240:+  rec('P1-unaffected', 'unaffected rows on same date: Advance + Hold enabled, no block text', 'brief item 2',
+2241:+    [unA, unJ].every((x: any) => !x.advance.disabled && !x.hold.disabled && !x.blocked), 'enabled', { A: unA, J: unJ });
+2243:+  rec('I-P1-adv-tooltip', 'F3: disabled Advance tooltip on the handoff-refused row gives the refusal reason', 'RCC P2-118r2 claims F3 fixed; spec07',
+2244:+    (afR as any).advance?.title === EXPECT_AC, EXPECT_AC, (afR as any).advance?.title);
+2248:+    const n0 = net.length; const b = row(dR).getByRole('button', { name: /^Advance handoff \(sim\)/ }).first();
+2251:+    rec('I-P1-disabled-no-post', 'click on the handoff-refused row Advance sends no further POST', 'handoff P2-118r; ruling F1', mode !== 'absent' && net.length === n0, 0, { mode, posts: net.slice(n0) });
+2257:+  // Hold works on the affected row
+2258:+  const hc = await clickRow(dR, HOLD, /\/hold$|\/holds?/);
+2259:+  const rAfterHold = await rccDismissalRow(S2.id, dR);
+2260:+  rec('P1-hold-works', 'Hold on the affected row: POST 2xx, row held via API', 'brief item 2; Hold unchanged',
+2261:+    hc.clicked && hc.posts.length >= 1 && hc.posts.every((p) => (p.status ?? 0) >= 200 && (p.status ?? 0) < 300) && /held|hold/i.test(JSON.stringify(rAfterHold)), 'held', { posts: hc.posts, state: rAfterHold.state, hold: rAfterHold.hold ?? rAfterHold.holdState ?? null });
+2262:+  // Jordan (unaffected) advance works
+2266:+  rec('P1-unaffected-works', 'unaffected Jordan Advance -> committed (release_authorized/handed_over)', 'spec13 INV-01 (first release of the day)',
+2271:+  rec('P1-alice-refused', 'second affected row (Alice) refused with same copy; Advance disabled; Hold enabled', 'handoff P2-118r',
+2272:+    ca.clicked && afA.blocked === EXPECT_AC && (afA as any).advance?.disabled === true && (afA as any).hold?.disabled === false, EXPECT_AC, { clicked: ca.clicked, posts: ca.posts, row: afA });
+2281:+  rec('P2-reload-cleared', 'after reload, Alice row: no block text, Advance + Hold enabled', 'brief item 2; handoff (in-memory)',
+2282:+    !rlA.blocked && (rlA as any).advance?.disabled === false && (rlA as any).hold?.disabled === false, 'enabled, no block', rlA);
+2301:+  rec('P3-other-date-enabled', 'same students on another date: no block text, Advance + Hold enabled', 'brief item 2; spec13 per school date',
+2302:+    [swA, swR].every((x: any) => x.present && !x.blocked && !x.advance.disabled && !x.hold.disabled), 'enabled', { A: swA, R: swR });
+2307:+  rec('P3-other-date-works', 'Alice Advance on D2 -> committed (different date not blocked)', 'spec13 INV-01 per date',
+2332:+  rec('P4-one-post', 'Advance on release_authorized row -> exactly one POST confirm-physical -> 409 ALREADY_CONSUMED', 'contract; handoff',
+2338:+  rec('P4-adv-disabled', 'affected (confirm) row Advance disabled', 'Coordinator ruling (P2-108h F1 = DEFECT): disabled on the release_authorized row',
+2339:+    (afF as any).advance?.disabled === true, true, (afF as any).advance);
+2340:+  rec('P4-hold-state', 'affected (confirm) row Hold state recorded (Hold not changed by P2-118r)', 'brief item 2', JSON.stringify((afF as any).hold?.disabled) === JSON.stringify((preF as any).hold?.disabled),
+2341:+    'same as before click', { before: (preF as any).hold, after: (afF as any).hold });
+2343:+  rec('P4-unaffected', 'unaffected Jordan row on D3: enabled, no block', 'brief item 2', !unF.blocked && !(unF as any).advance?.disabled && !(unF as any).hold?.disabled, 'enabled', unF);
+2345:+  // P2-108i (ruling F1): a click on the affected row's Advance must send NO further POST (old build: enabled -> POST -> fail).
+2348:+    const b = row(fR).getByRole('button', { name: /^Advance handoff \(sim\)/ }).first();
+2356:+    rec('P4-no-further-post', 'click on the confirm-refused row Advance sends no further POST; nothing written', 'Coordinator ruling F1; contract retry = same 409',
+2359:+  rec('I-P4-adv-tooltip', 'F3: disabled Advance tooltip on the confirm-refused row gives the refusal reason', 'RCC P2-118r2 claims F3 fixed; spec07 disabled controls explain',
+2360:+    (afF as any).advance?.title === EXPECT_AC, EXPECT_AC, (afF as any).advance?.title);
+2362:+    const hcF = await clickRow(fR, HOLD, /\/hold$/);
+2364:+    rec('I-P4-hold-works', 'Hold on the confirm-refused release_authorized row: one POST 2xx, row held', 'brief item 1 (Hold enabled and working)',
+2366:+    await shot('P4-after-hold');
+2384:+    if (u.includes(gR)) return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ code: 'VISIT_DISASSOCIATED', message: 'Visit students were disassociated; handoff refused', requestId: 'qa-mock' }) });
+2385:+    if (u.includes(gA)) return route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ code: 'INTERNAL_ERROR', message: 'QA mocked server error', requestId: 'qa-mock' }) });
+2399:+  const jb = row(gJ).getByRole('button', { name: /^Advance handoff \(sim\)/ }).first();
+2424:+  const b7 = row(hJ).getByRole('button', { name: /^Advance handoff \(sim\)/ }).first();
+2457:+# CLOUD_DATABASE_URL select TCP pg (services/cloud-api/src/db/client.ts inferDriver). Fail loud: the DB is
+2465:+for f in "$ROOT"/apps/rcc/realapi/*.realapi.test.ts; do
+2466:+  b=$(basename "$f" .realapi.test.ts)
+2472:+      npx vitest run "realapi/$b.realapi.test.ts" --reporter=verbose 2>&1 ) | red > "$OUT/realapi-pg-$b.txt"
+2494:+# P2-108h item 6 (QA-owned): quick sanity on 10fd8210 over TCP pg: canonical acceptance (pg, 11 files) + P2-108g NF-18 journey.
+2520:+# CLOUD_DATABASE_URL select TCP pg (services/cloud-api/src/db/client.ts inferDriver). Fail loud: the DB is
+2528:+for f in "$ROOT"/apps/rcc/realapi/*.realapi.test.ts; do
+2529:+  b=$(basename "$f" .realapi.test.ts)
+2535:+      npx vitest run "realapi/$b.realapi.test.ts" --reporter=verbose 2>&1 ) | red > "$OUT/realapi-pg-$b.txt"
+2557:+# P2-108i item 6 (copied from p2-108h) (QA-owned): quick sanity on 25eea934 over TCP pg: canonical acceptance (pg, 11 files) + P2-108g NF-18 journey.
