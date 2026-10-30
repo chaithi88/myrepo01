@@ -3,7 +3,7 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID, createHash } from 'node:crypto';
-const R = process.env.PROBE_ROOT ?? '/workspace/rideguard-wt-security-p2108s/services/cloud-api';
+const R = process.env.PROBE_ROOT ?? '/workspace/rideguard-wt-security-p2111s/services/cloud-api';
 const { seedSyntheticFixture, SEED_SCHOOL_DATE } = await import(`${R}/src/db/seed.ts`);
 const { IDS } = await import(`${R}/src/db/ids.ts`);
 const { buildApp } = await import(`${R}/src/app.ts`);

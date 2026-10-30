@@ -1,0 +1,214 @@
+# product=b6e3609e2aa071d1aad0924d554edb33dd6b0bfd tree=/workspace/rideguard-wt-security-p2111s driver=sqljs mode=post probe=probe-p2106s-inv.test.mts PROBE_N2=default PROBE_N3=default
+TAP version 13
+# PROBE[sqljs/post/TZ=box] T0 expires_at JS type=string String()="2026-11-06T19:52:18.457Z" text-compare-vs-ISO-now=true
+# Subtest: P2-106s invitations NF-12/NF-13 (sqljs, post) N2=6 N3=4
+    # Subtest: T0 guard + clock/TZ facts
+    ok 1 - T0 guard + clock/TZ facts
+      ---
+      duration_ms: 30.113506
+      ...
+# PROBE[sqljs/post/TZ=box] E1 accept control -> 200/ok state=pending_school_approval rels=0
+    # Subtest: E1 accept: control expires in 1 h -> 200
+    ok 2 - E1 accept: control expires in 1 h -> 200
+      ---
+      duration_ms: 8.820694
+      ...
+# PROBE[sqljs/post/TZ=box] E2 accept expired-1h -> 409/INVITATION_EXPIRED state=expired v=2 accepted=false decided=false rels=0
+    # Subtest: E2 accept: expires_at < now (1 h ago, lazy-expire path) -> refused, nothing written
+    ok 3 - E2 accept: expires_at < now (1 h ago, lazy-expire path) -> refused, nothing written
+      ---
+      duration_ms: 6.872577
+      ...
+# PROBE[sqljs/post/TZ=box] E3 accept backstop-1h -> 409/INVITATION_EXPIRED state=pending_school_approval accepted=false decided=false rels=0 
+    # Subtest: E3 accept: backstop expires 1 h ago AFTER the lazy expire, before the check
+    ok 4 - E3 accept: backstop expires 1 h ago AFTER the lazy expire, before the check
+      ---
+      duration_ms: 5.376412
+      ...
+# (node:188199) ExperimentalWarning: The MockTimers API is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# PROBE[sqljs/post/TZ=box] E4 accept expires==T (pre-set) -> 409/INVITATION_EXPIRED state=expired rels=0
+    # Subtest: E4 accept: frozen clock T, expires_at == T (set before the request; lazy-expire path)
+    ok 5 - E4 accept: frozen clock T, expires_at == T (set before the request; lazy-expire path)
+      ---
+      duration_ms: 6.515808
+      ...
+# PROBE[sqljs/post/TZ=box] E5 accept expires==T (check only) -> 409/INVITATION_EXPIRED state=pending_school_approval accepted=false decided=false rels=0
+    # Subtest: E5 accept: frozen clock T, expires_at set to == T after the lazy expire (check-only boundary)
+    ok 6 - E5 accept: frozen clock T, expires_at set to == T after the lazy expire (check-only boundary)
+      ---
+      duration_ms: 5.773253
+      ...
+# PROBE[sqljs/post/TZ=box] E6 accept expires=T+1ms -> 200/ok state=pending_school_approval rels=0
+    # Subtest: E6 accept: frozen clock T, expires_at = T + 1 ms (just before expiry) -> accepted 200
+    ok 7 - E6 accept: frozen clock T, expires_at = T + 1 ms (just before expiry) -> accepted 200
+      ---
+      duration_ms: 5.968383
+      ...
+# PROBE[sqljs/post/TZ=box] E1 approve control -> 200/ok state=active rels=1
+    # Subtest: E1 approve: control expires in 1 h -> 200
+    ok 8 - E1 approve: control expires in 1 h -> 200
+      ---
+      duration_ms: 6.895791
+      ...
+# PROBE[sqljs/post/TZ=box] E2 approve expired-1h -> 409/INVITATION_EXPIRED state=expired v=2 accepted=false decided=false rels=0
+    # Subtest: E2 approve: expires_at < now (1 h ago, lazy-expire path) -> refused, nothing written
+    ok 9 - E2 approve: expires_at < now (1 h ago, lazy-expire path) -> refused, nothing written
+      ---
+      duration_ms: 5.026379
+      ...
+# PROBE[sqljs/post/TZ=box] E3 approve backstop-1h -> 409/INVITATION_EXPIRED state=pending_school_approval accepted=false decided=false rels=0 
+    # Subtest: E3 approve: backstop expires 1 h ago AFTER the lazy expire, before the check
+    ok 10 - E3 approve: backstop expires 1 h ago AFTER the lazy expire, before the check
+      ---
+      duration_ms: 5.159597
+      ...
+# PROBE[sqljs/post/TZ=box] E4 approve expires==T (pre-set) -> 409/INVITATION_EXPIRED state=expired rels=0
+    # Subtest: E4 approve: frozen clock T, expires_at == T (set before the request; lazy-expire path)
+    ok 11 - E4 approve: frozen clock T, expires_at == T (set before the request; lazy-expire path)
+      ---
+      duration_ms: 5.659766
+      ...
+# PROBE[sqljs/post/TZ=box] E5 approve expires==T (check only) -> 409/INVITATION_EXPIRED state=pending_school_approval accepted=false decided=false rels=0
+    # Subtest: E5 approve: frozen clock T, expires_at set to == T after the lazy expire (check-only boundary)
+    ok 12 - E5 approve: frozen clock T, expires_at set to == T after the lazy expire (check-only boundary)
+      ---
+      duration_ms: 4.381577
+      ...
+# PROBE[sqljs/post/TZ=box] E6 approve expires=T+1ms -> 200/ok state=active rels=1
+    # Subtest: E6 approve: frozen clock T, expires_at = T + 1 ms (just before expiry) -> accepted 200
+    ok 13 - E6 approve: frozen clock T, expires_at = T + 1 ms (just before expiry) -> accepted 200
+      ---
+      duration_ms: 7.659544
+      ...
+# PROBE[sqljs/post/TZ=box] E1 deny control -> 200/ok state=denied rels=0
+    # Subtest: E1 deny: control expires in 1 h -> 200
+    ok 14 - E1 deny: control expires in 1 h -> 200
+      ---
+      duration_ms: 4.617159
+      ...
+# PROBE[sqljs/post/TZ=box] E2 deny expired-1h -> 409/INVITATION_EXPIRED state=expired v=2 accepted=false decided=false rels=0
+    # Subtest: E2 deny: expires_at < now (1 h ago, lazy-expire path) -> refused, nothing written
+    ok 15 - E2 deny: expires_at < now (1 h ago, lazy-expire path) -> refused, nothing written
+      ---
+      duration_ms: 4.177472
+      ...
+# PROBE[sqljs/post/TZ=box] E3 deny backstop-1h -> 409/INVITATION_EXPIRED state=pending_school_approval accepted=false decided=false rels=0 
+    # Subtest: E3 deny: backstop expires 1 h ago AFTER the lazy expire, before the check
+    ok 16 - E3 deny: backstop expires 1 h ago AFTER the lazy expire, before the check
+      ---
+      duration_ms: 3.860637
+      ...
+# PROBE[sqljs/post/TZ=box] E4 deny expires==T (pre-set) -> 409/INVITATION_EXPIRED state=expired rels=0
+    # Subtest: E4 deny: frozen clock T, expires_at == T (set before the request; lazy-expire path)
+    ok 17 - E4 deny: frozen clock T, expires_at == T (set before the request; lazy-expire path)
+      ---
+      duration_ms: 4.298286
+      ...
+# PROBE[sqljs/post/TZ=box] E5 deny expires==T (check only) -> 409/INVITATION_EXPIRED state=pending_school_approval accepted=false decided=false rels=0
+    # Subtest: E5 deny: frozen clock T, expires_at set to == T after the lazy expire (check-only boundary)
+    ok 18 - E5 deny: frozen clock T, expires_at set to == T after the lazy expire (check-only boundary)
+      ---
+      duration_ms: 4.065268
+      ...
+# PROBE[sqljs/post/TZ=box] E6 deny expires=T+1ms -> 200/ok state=denied rels=0
+    # Subtest: E6 deny: frozen clock T, expires_at = T + 1 ms (just before expiry) -> accepted 200
+    ok 19 - E6 deny: frozen clock T, expires_at = T + 1 ms (just before expiry) -> accepted 200
+      ---
+      duration_ms: 5.091397
+      ...
+# PROBE[sqljs/post/TZ=box] E7 dtos=8 (lists pending=200 guardian=200) non-ISO=[] create.expiresAt=2026-11-06T19:52:18.565Z db-instant-equal=true
+    # Subtest: E7 PF-1: invitation DTO timestamps are ISO 8601 UTC on create / accept / approve / deny / lists
+    ok 20 - E7 PF-1: invitation DTO timestamps are ISO 8601 UTC on create / accept / approve / deny / lists
+      ---
+      duration_ms: 16.311158
+      ...
+# PROBE[sqljs/post/TZ=box] X1 concurrent pending-list (lazy expire) -> 200
+# PROBE[sqljs/post/TZ=box] X1 approve -> 409/INVITATION_EXPIRED body.state=- db.state=expired v=2 decided=false rels=0  guardian GET /v1/relationships=200 listsAlice=false
+    # Subtest: X1 approve: invite expires and is lazy-expired by another request between approve's check and its write
+    ok 21 - X1 approve: invite expires and is lazy-expired by another request between approve's check and its write
+      ---
+      duration_ms: 6.54962
+      ...
+# PROBE[sqljs/post/TZ=box] X2 concurrent deny -> 200/ok
+# PROBE[sqljs/post/TZ=box] X2 approve -> 409/INVITATION_NOT_OPEN body.state=- db.state=denied rels=0  guardian GET /v1/relationships=200 listsAlice=false
+    # Subtest: X2 approve vs deny: a deny lands between approve's check and its write
+    ok 22 - X2 approve vs deny: a deny lands between approve's check and its write
+      ---
+      duration_ms: 6.714031
+      ...
+# PROBE[sqljs/post/TZ=box] X3 accept -> 409/INVITATION_EXPIRED body.state=- body.acceptedAt=- db.state=expired accepted=false
+    # Subtest: X3 accept: invite expires and is lazy-expired between accept's check and its write
+    ok 23 - X3 accept: invite expires and is lazy-expired between accept's check and its write
+      ---
+      duration_ms: 5.585496
+      ...
+# PROBE[sqljs/post/TZ=box] X4 concurrent approve -> 200/ok
+# PROBE[sqljs/post/TZ=box] X4 deny -> 409/INVITATION_NOT_OPEN db.state=active rels=1
+    # Subtest: X4 deny loses: an approve lands between deny's check and its write
+    ok 24 - X4 deny loses: an approve lands between deny's check and its write
+      ---
+      duration_ms: 6.674267
+      ...
+# PROBE[sqljs/post/TZ=box] X5 concurrent deny -> 200/ok
+# PROBE[sqljs/post/TZ=box] X5 accept -> 409/INVITATION_NOT_OPEN db.state=denied accepted=false rels=0
+    # Subtest: X5 accept gate: a deny lands between accept's check and its write
+    ok 25 - X5 accept gate: a deny lands between accept's check and its write
+      ---
+      duration_ms: 6.2836
+      ...
+# PROBE[sqljs/post/TZ=box] X6 concurrent accept -> 200/ok
+# PROBE[sqljs/post/TZ=box] X6 accept -> 409/INVITATION_TOKEN_CONSUMED db.state=pending_school_approval v=2 accepted=true
+    # Subtest: X6 accept gate: the same token is accepted concurrently by another request between check and write
+    ok 26 - X6 accept gate: the same token is accepted concurrently by another request between check and write
+      ---
+      duration_ms: 6.723625
+      ...
+# PROBE[sqljs/post/TZ=box] C1 rounds=6 histogram={"409/INVITATION_EXPIRED":10,"200/ok":11,"409/INVITATION_NOT_OPEN":3} 5xx=0 approved=4 refused=2 relWithExpiredInvite=0 relWithNonActiveInvite=0 decidedAfterExpiresAt=0 bad=[]
+    # Subtest: C1 lazy-expire race near expiry: 6 rounds of approve + accept + lazy-expiring read fired across the expiry instant
+    ok 27 - C1 lazy-expire race near expiry: 6 rounds of approve + accept + lazy-expiring read fired across the expiry instant
+      ---
+      duration_ms: 308.277918
+      ...
+# PROBE[sqljs/post/TZ=box] C2 rounds=6 histogram={"200/ok":6,"409/INVITATION_NOT_OPEN":6} 5xx=0 both200=0 relationshipWithDeniedInvite=0 bad=[]
+    # Subtest: C2 approve vs deny race (two admins, same expectedVersion): 6 rounds
+    ok 28 - C2 approve vs deny race (two admins, same expectedVersion): 6 rounds
+      ---
+      duration_ms: 40.885564
+      ...
+# PROBE[sqljs/post/TZ=box] C3 rounds=4 histogram={"200/ok":4,"409/INVITATION_NOT_OPEN":8} 5xx=0 rounds-with->1x200=0 rounds-with-duplicate-relationships=0 bad=[]
+    # Subtest: C3 triple approve race (distinct keys): 4 rounds x3
+    ok 29 - C3 triple approve race (distinct keys): 4 rounds x3
+      ---
+      duration_ms: 26.429294
+      ...
+# PROBE[sqljs/post/TZ=box] N1 record found=true actor=true target=school:true status=201 plaintextTokenInResponseBody=false tokenInGuardianInvitationRow=false accept_token_hash=sha256(token):true
+# PROBE[sqljs/post/TZ=box] N1 accept -> 200/ok; same-key same-admin replay -> 201/ok acceptToken-returned-again=false replay-marker=none state=pending_school_approval acceptedAt=null; re-accept with replayed token -> 400/INVITE_TOKEN_INVALID; same key by another admin -> 409/INVITATION_OPEN token-leaked-to-other=false; DELETE/purge in idempotency.ts=false
+    # Subtest: N1 NF-13: idempotency_record.response_body holds the plaintext acceptToken; same-key replay returns it after use
+    ok 30 - N1 NF-13: idempotency_record.response_body holds the plaintext acceptToken; same-key replay returns it after use
+      ---
+      duration_ms: 10.29925
+      ...
+# PROBE[sqljs/post/TZ=box] N2 token used by a different guardian -> 403/INVITATION_NOT_YOURS (accepted=false); invited guardian accept -> 200/ok rels after accept=0 state=pending_school_approval; approve without any accept -> 200/ok rels=1
+# PROBE[sqljs/post/TZ=box] SUMMARY {"E1-accept":"200/ok","E2-accept":"409/INVITATION_EXPIRED","E3-accept":"409/INVITATION_EXPIRED rels=0 state=pending_school_approval","E4-accept":"409/INVITATION_EXPIRED","E5-accept":"409/INVITATION_EXPIRED rels=0 state=pending_school_approval","E6-accept":"200/ok","E1-approve":"200/ok","E2-approve":"409/INVITATION_EXPIRED","E3-approve":"409/INVITATION_EXPIRED rels=0 state=pending_school_approval","E4-approve":"409/INVITATION_EXPIRED","E5-approve":"409/INVITATION_EXPIRED rels=0 state=pending_school_approval","E6-approve":"200/ok","E1-deny":"200/ok","E2-deny":"409/INVITATION_EXPIRED","E3-deny":"409/INVITATION_EXPIRED rels=0 state=pending_school_approval","E4-deny":"409/INVITATION_EXPIRED","E5-deny":"409/INVITATION_EXPIRED rels=0 state=pending_school_approval","E6-deny":"200/ok","E7":"dtos=8 bad=0","X1":"409/INVITATION_EXPIRED state=expired rels=0","X2":"409/INVITATION_NOT_OPEN state=denied rels=0","X3":"409/INVITATION_EXPIRED state=expired accepted=false","X4":"409/INVITATION_NOT_OPEN state=active rels=1","X5":"409/INVITATION_NOT_OPEN state=denied accepted=false","X6":"409/INVITATION_TOKEN_CONSUMED state=pending_school_approval v=2","C1":"5xx=0 relExpired=0 relNotActive=0 approved=4 refused=2","C2":"5xx=0 both200=0 relDenied=0 bad=0","C3":"5xx=0 multi200=0 dupRel=0 bad=0","N1":"atRest=false replayToken=false reuse=400/INVITE_TOKEN_INVALID other=409/INVITATION_OPEN","N2":"stolen=403/INVITATION_NOT_YOURS relsAfterAccept=0 approveNoAccept=200/ok"}
+# PROBE[sqljs/post/TZ=box] 5xx bodies (first 3): []
+    # Subtest: N2 NF-13 exposure bound: the token alone does not let another guardian accept; accept grants no relationship; approve does not need accept
+    ok 31 - N2 NF-13 exposure bound: the token alone does not let another guardian accept; accept grants no relationship; approve does not need accept
+      ---
+      duration_ms: 10.536659
+      ...
+    1..31
+ok 1 - P2-106s invitations NF-12/NF-13 (sqljs, post) N2=6 N3=4
+  ---
+  duration_ms: 739.449817
+  type: 'suite'
+  ...
+1..1
+# tests 31
+# suites 1
+# pass 31
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1180.734304
