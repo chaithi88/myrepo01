@@ -1,0 +1,8 @@
+Item 6 - p2-108f qr-validate journey cases on pg @ f5a52e12 (product tree identical to f5a52e12; branch HEAD 267fb271 differs only in tests/evidence)
+Command: set -a; . /tmp/rg-qa-p2108g-pgenv-main.sh; unset CLOUD_DB_DRIVER; P2108F_OUT=<this dir> node --import tsx --test --test-reporter=spec tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts
+PG: throwaway 127.0.0.1:55591 (root /tmp/rg-qa-p2108g-pg-main); API 127.0.0.1:4185 AUTH_MODE=signed-synthetic
+Result: 10 passed / 0 failed / 0 skipped / 0 not-run; 16:52:06-16:52:08 CT; rc=0 (expected 10/0)
+c3 / OBS-11 (validate of a grant RESERVED in another same-date session, report-only): UNCHANGED vs P2-108f -
+  200 {valid:true, reasonCode:null, state:active, consumed:false, visitId/sessionId = the validated visit}, tablesChanged [] (read-only).
+  Architect classified OBS-11 as contract clarification, not a defect; NF-18 (P2-115b) guards commit/handoff/confirm-physical, not validate, so validate behaviour is expected to be unchanged.
+OBS-12 / OBS-13: covered by Backend's student-once-per-date-p2-115b.test.ts which QA ran on sqljs/PGlite/pg in item 2 (69/0): OBS-12 races 24x2 and 12x3 -> every loser 409 ALREADY_CONSUMED (all 3 drivers); OBS-13 malformed/non-canonical reservationId -> 422 VALIDATION, no writes, no idempotency record (all 3 drivers). See item2-backend-p2115b/student-once-per-date-p2-115b.test.ts.txt.
