@@ -1,6 +1,6 @@
 // Refuses unless CLOUD_DATABASE_URL is the THROWAWAY cluster: host 127.0.0.1, port 55432, db rideguard_cloud or p2109_*,
 // EDGE_DATABASE_URL unset, and the live server answers inet_server_port()=55432 with the rehearsal data dir.
-import pg from '/workspace/rideguard-wt-devops-p2109/infra/tcp-postgres/node_modules/pg/lib/index.js';
+import pg from '/workspace/rideguard-wt-devops-p2109f/infra/tcp-postgres/node_modules/pg/lib/index.js';
 const raw = process.env.CLOUD_DATABASE_URL;
 const fail = (m) => { console.error('[url-guard] REFUSE: ' + m); process.exit(9); };
 if (!raw) fail('CLOUD_DATABASE_URL unset (migrate.mjs would default to BOTH demo DBs on :5432)');
