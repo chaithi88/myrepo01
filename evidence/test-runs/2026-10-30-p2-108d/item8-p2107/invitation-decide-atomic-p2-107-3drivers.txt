@@ -1,0 +1,51 @@
+▶ P2-107 invitation approve/deny/expire are atomic conditional transitions (sqljs)
+  ✔ X1 approve: invite lazy-expired between approve's check and its write -> 409 INVITATION_EXPIRED, expired, no relationship (46.929965ms)
+  ✔ X1 deny: invite lazy-expired between deny's check and its write -> 409 INVITATION_EXPIRED, stays expired (12.983467ms)
+  ✔ X2 approve vs deny: a deny lands between approve's check and its write -> approve 409 INVITATION_NOT_OPEN, denied, no relationship (13.319352ms)
+  ✔ X2 deny vs approve: an approve lands between deny's check and its write -> deny 409 INVITATION_NOT_OPEN, active with one relationship (14.063504ms)
+  ✔ X4 approve vs approve: a second approve lands between the first approve's check and its write -> one 200, one 409, exactly one relationship (13.755721ms)
+  ✔ X3 accept: invite lazy-expired between accept's check and its write -> 409 INVITATION_EXPIRED, not a 200 with an expired body (11.460962ms)
+  ✔ L1 lazy expire never flips an approved or denied invitation, even after expires_at passes (24.533169ms)
+  ✔ C1 lazy-expire race across the expiry instant: 6 rounds of approve + accept + lazy-expiring read + approve (319.236815ms)
+  ✔ C2 approve vs deny race (two admins, same expectedVersion): 6 rounds (55.436647ms)
+  ✔ C3 triple approve race (distinct keys, two admins): 4 rounds x3 (53.156172ms)
+P2-107[sqljs] STATS {"X1":"409/INVITATION_EXPIRED state=expired rels=0","X1deny":"409/INVITATION_EXPIRED state=expired rels=0","X2":"deny=200/ok approve=409/INVITATION_NOT_OPEN state=denied rels=0","X2deny":"approve=200/ok deny=409/INVITATION_NOT_OPEN state=active rels=1","X4":"inner=200/ok outer=409/INVITATION_NOT_OPEN state=active rels=1","X3":"409/INVITATION_EXPIRED state=expired accepted=false","C1":{"rounds":6,"histogram":{"409/INVITATION_EXPIRED":11,"200/ok":10,"409/INVITATION_NOT_OPEN":3},"fiveXX":0,"approvedRounds":3,"bad":[]},"C2":{"rounds":6,"histogram":{"200/ok":6,"409/INVITATION_NOT_OPEN":6},"fiveXX":0,"bad":[]},"C3":{"rounds":4,"histogram":{"200/ok":4,"409/INVITATION_NOT_OPEN":8},"fiveXX":0,"bad":[]},"C4":{"rounds":6,"histogram":{"200/ok":10,"409/INVITATION_NOT_OPEN":3,"409/INVITATION_EXPIRED":5},"fiveXX":0,"bad":[]}}
+  ✔ C4 approve vs deny vs expire race (expiry instant inside the window): 6 rounds (210.37189ms)
+✔ P2-107 invitation approve/deny/expire are atomic conditional transitions (sqljs) (1020.899852ms)
+▶ P2-107 invitation approve/deny/expire are atomic conditional transitions (pglite)
+  ✔ X1 approve: invite lazy-expired between approve's check and its write -> 409 INVITATION_EXPIRED, expired, no relationship (36.707725ms)
+  ✔ X1 deny: invite lazy-expired between deny's check and its write -> 409 INVITATION_EXPIRED, stays expired (24.632229ms)
+  ✔ X2 approve vs deny: a deny lands between approve's check and its write -> approve 409 INVITATION_NOT_OPEN, denied, no relationship (24.378136ms)
+  ✔ X2 deny vs approve: an approve lands between deny's check and its write -> deny 409 INVITATION_NOT_OPEN, active with one relationship (28.775646ms)
+  ✔ X4 approve vs approve: a second approve lands between the first approve's check and its write -> one 200, one 409, exactly one relationship (24.460219ms)
+  ✔ X3 accept: invite lazy-expired between accept's check and its write -> 409 INVITATION_EXPIRED, not a 200 with an expired body (22.910948ms)
+  ✔ L1 lazy expire never flips an approved or denied invitation, even after expires_at passes (40.740842ms)
+  ✔ C1 lazy-expire race across the expiry instant: 6 rounds of approve + accept + lazy-expiring read + approve (381.513078ms)
+  ✔ C2 approve vs deny race (two admins, same expectedVersion): 6 rounds (122.181504ms)
+  ✔ C3 triple approve race (distinct keys, two admins): 4 rounds x3 (100.16592ms)
+P2-107[pglite] STATS {"X1":"409/INVITATION_EXPIRED state=expired rels=0","X1deny":"409/INVITATION_EXPIRED state=expired rels=0","X2":"deny=200/ok approve=409/INVITATION_NOT_OPEN state=denied rels=0","X2deny":"approve=200/ok deny=409/INVITATION_NOT_OPEN state=active rels=1","X4":"inner=200/ok outer=409/INVITATION_NOT_OPEN state=active rels=1","X3":"409/INVITATION_EXPIRED state=expired accepted=false","C1":{"rounds":6,"histogram":{"409/INVITATION_EXPIRED":15,"200/ok":9},"fiveXX":0,"approvedRounds":3,"bad":[]},"C2":{"rounds":6,"histogram":{"200/ok":6,"409/INVITATION_NOT_OPEN":6},"fiveXX":0,"bad":[]},"C3":{"rounds":4,"histogram":{"200/ok":4,"409/INVITATION_NOT_OPEN":8},"fiveXX":0,"bad":[]},"C4":{"rounds":6,"histogram":{"200/ok":8,"409/INVITATION_EXPIRED":10},"fiveXX":0,"bad":[]}}
+  ✔ C4 approve vs deny vs expire race (expiry instant inside the window): 6 rounds (295.781796ms)
+✔ P2-107 invitation approve/deny/expire are atomic conditional transitions (pglite) (3231.41923ms)
+[P2-049 TCP-PG GUARD OK] {"task":"P2-085","file":"/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55580,"urlHost":"127.0.0.1","urlPort":55580,"url":"postgresql://rg_qa_p2108d:***@127.0.0.1:55580/rg_qa_p2108d_effa9dde08b04eec","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55580,"current_database":"rg_qa_p2108d_effa9dde08b04eec","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-30T19:13:19.425Z"}
+▶ P2-107 invitation approve/deny/expire are atomic conditional transitions (pg)
+  ✔ X1 approve: invite lazy-expired between approve's check and its write -> 409 INVITATION_EXPIRED, expired, no relationship (36.288503ms)
+  ✔ X1 deny: invite lazy-expired between deny's check and its write -> 409 INVITATION_EXPIRED, stays expired (11.157605ms)
+  ✔ X2 approve vs deny: a deny lands between approve's check and its write -> approve 409 INVITATION_NOT_OPEN, denied, no relationship (11.206264ms)
+  ✔ X2 deny vs approve: an approve lands between deny's check and its write -> deny 409 INVITATION_NOT_OPEN, active with one relationship (12.388161ms)
+  ✔ X4 approve vs approve: a second approve lands between the first approve's check and its write -> one 200, one 409, exactly one relationship (12.356595ms)
+  ✔ X3 accept: invite lazy-expired between accept's check and its write -> 409 INVITATION_EXPIRED, not a 200 with an expired body (10.565447ms)
+  ✔ L1 lazy expire never flips an approved or denied invitation, even after expires_at passes (19.505272ms)
+  ✔ C1 lazy-expire race across the expiry instant: 24 rounds of approve + accept + lazy-expiring read + approve (1436.914223ms)
+  ✔ C2 approve vs deny race (two admins, same expectedVersion): 24 rounds (233.427614ms)
+  ✔ C3 triple approve race (distinct keys, two admins): 12 rounds x3 (118.99856ms)
+P2-107[pg] STATS {"X1":"409/INVITATION_EXPIRED state=expired rels=0","X1deny":"409/INVITATION_EXPIRED state=expired rels=0","X2":"deny=200/ok approve=409/INVITATION_NOT_OPEN state=denied rels=0","X2deny":"approve=200/ok deny=409/INVITATION_NOT_OPEN state=active rels=1","X4":"inner=200/ok outer=409/INVITATION_NOT_OPEN state=active rels=1","X3":"409/INVITATION_EXPIRED state=expired accepted=false","C1":{"rounds":24,"histogram":{"409/INVITATION_EXPIRED":37,"200/ok":42,"409/INVITATION_NOT_OPEN":17},"fiveXX":0,"approvedRounds":18,"bad":[]},"C2":{"rounds":24,"histogram":{"200/ok":24,"409/INVITATION_NOT_OPEN":24},"fiveXX":0,"bad":[]},"C3":{"rounds":12,"histogram":{"200/ok":12,"409/INVITATION_NOT_OPEN":24},"fiveXX":0,"bad":[]},"C4":{"rounds":24,"histogram":{"200/ok":35,"409/INVITATION_NOT_OPEN":11,"409/INVITATION_EXPIRED":26},"fiveXX":0,"bad":[]}}
+  ✔ C4 approve vs deny vs expire race (expiry instant inside the window): 24 rounds (993.739727ms)
+✔ P2-107 invitation approve/deny/expire are atomic conditional transitions (pg) (3237.508549ms)
+ℹ tests 33
+ℹ suites 3
+ℹ pass 33
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8053.291908
