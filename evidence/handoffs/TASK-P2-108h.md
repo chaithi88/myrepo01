@@ -1,0 +1,25 @@
+# TASK-P2-108h handoff (QA → Coordinator): RCC P2-118r independent verification
+
+- Branch `task/P2-108h-rcc` from 10fd8210. Local commits only; evidence and tests only. Full report: `evidence/test-runs/2026-10-30-p2-108h/SUMMARY.md`.
+- Verdict: P2-118r is **verified for the handoff path**.
+  - The copy is exact and identical on handoff and confirm-physical.
+  - The banner shows as a refusal, not a conflict or denied.
+  - On the affected ready row, Advance is disabled and Hold is enabled and works.
+  - Unaffected rows, other dates and reloads are unaffected.
+  - Exactly one POST and no writes.
+  - Roles, actions and Hold are unchanged.
+  - Other codes keep their copy.
+  - The NC on d30e6713 fails 10 assertions, as expected.
+- Suites:
+  - RCC unit 285/285
+  - realapi 63/63 on sql.js **and** on TCP pg
+  - acceptance pg 121/121
+  - NF-18 journey 8/8
+- **Open: F1.** Confirm-physical ALREADY_CONSUMED leaves Advance enabled on the release_authorized row. The handoff scopes disabling to ready_for_pickup rows; the brief expects it disabled.
+  - Coordinator/Chandra to decide: accept as designed, or have RCC disable it there too.
+- Low, pre-existing: F2 (Last action stays pending after a network abort), F3 (disabled-Advance title), F4 (Riley label).
+- Mocked checks (labelled): VISIT_DISASSOCIATED, 500 and network abort, via Playwright page.route. DVR is real.
+- Re-run:
+  - Browser: `P2108H_OUT=… P2108H_API_ROOT=<10fd tree> P2108H_RCC_ROOT=<tree to test> DISPLAY=:12 node --import tsx tests/acceptance/p2-108h/rcc-already-consumed.browser.ts`, with RG_QA_PG_ADMIN_URL from throwaway-pg.sh env and CLOUD_DB_DRIVER unset.
+  - realapi on pg: `bash tests/acceptance/p2-108h/rcc-realapi-pg.sh <out>`.
+  - Item 6: `bash tests/acceptance/p2-108h/run-item6.sh`.
