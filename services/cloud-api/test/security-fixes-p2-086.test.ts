@@ -115,6 +115,10 @@ for (const driver of TEST_DRIVERS) {
     /** Delegate arrived via a normal QR validate while the creator is eligible. */
     async function qrArrived(creator: string) {
       const visit = await newVisit(IDS.sessionOakEnhanced);
+      // P2-112b: validate now applies reserve's dismissal binding (assertVisitStudentLink). A dismissal left bound
+      // to an earlier test's visit (E1) would refuse this arrival as WRONG_SCOPE, so clear a stale binding first
+      // (each test then creates its own dismissal via newDismissal). Assertions unchanged.
+      await db.run(`UPDATE student_dismissal SET visit_id = NULL WHERE session_id = ? AND student_id = ? AND release_commit_id IS NULL`, [IDS.sessionOakEnhanced, IDS.studentJordan]);
       const del = await newDelegation(creator);
       const v = await validate(await presentation(del), visit);
       assert.equal(v.statusCode, 200, v.body);
