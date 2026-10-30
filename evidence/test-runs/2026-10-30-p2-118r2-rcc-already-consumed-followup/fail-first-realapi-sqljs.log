@@ -1,0 +1,52 @@
+# (cwd apps/rcc; UNFIXED code at 48adb790 + new test files only) env RUN_ALL_REALAPI=1 RCC_EXPECT_P2094=1 RCC_EXPECT_P2094B=1 npx vitest run realapi/p2118r2.realapi.test.ts --reporter=verbose (start 2026-10-30 17:50:37 CDT)
+
+ RUN  v4.1.11 /workspace/rideguard-wt-rcc-p2118r2/apps/rcc
+
+ ✓ realapi/p2118r2.realapi.test.ts > P2-118r2 F1 real cloud-api: Advance disabled on any ALREADY_CONSUMED row > harness: ephemeral port, userOakRcc roles unchanged, driver recorded 41ms
+ × realapi/p2118r2.realapi.test.ts > P2-118r2 F1 real cloud-api: Advance disabled on any ALREADY_CONSUMED row > confirm-physical (release_authorized row): one POST → 409, nothing changes, Advance disabled with the reason; no further call 67ms
+   → expected '<button type="button" class="chip" ti…' to contain 'disabled=""'
+ × realapi/p2118r2.realapi.test.ts > P2-118r2 F1 real cloud-api: Advance disabled on any ALREADY_CONSUMED row > handoff (ready_for_pickup row): one POST → 409, Advance disabled with the reason 38ms
+   → expected '<button type="button" class="chip" di…' to contain 'title="ALREADY_CONSUMED: Already rele…'
+ ✓ realapi/p2118r2.realapi.test.ts > P2-118r2 F1 real cloud-api: Advance disabled on any ALREADY_CONSUMED row > guardrails: no reserve/commit, no exception resolve, no guardian-only route, never ports 4000/5173 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  realapi/p2118r2.realapi.test.ts > P2-118r2 F1 real cloud-api: Advance disabled on any ALREADY_CONSUMED row > confirm-physical (release_authorized row): one POST → 409, nothing changes, Advance disabled with the reason; no further call
+AssertionError: expected '<button type="button" class="chip" ti…' to contain 'disabled=""'
+
+Expected: "disabled="""
+Received: "<button type="button" class="chip" title="Ack → ready → handoff → physical (same school actor for M1 demo)" aria-busy="false">Advance handoff (sim)</button>"
+
+ ❯ realapi/p2118r2.realapi.test.ts:164:17
+    162|     expect(html).toContain(`data-testid="handoff-blocked-${dB}"`);
+    163|     const adv = advanceButton(html);
+    164|     expect(adv).toContain('disabled=""');
+       |                 ^
+    165|     expect(adv).toContain(`title="${text}"`);
+    166|     expect(calls.slice(n0).filter((c) => c.method === 'POST').length).…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  realapi/p2118r2.realapi.test.ts > P2-118r2 F1 real cloud-api: Advance disabled on any ALREADY_CONSUMED row > handoff (ready_for_pickup row): one POST → 409, Advance disabled with the reason
+AssertionError: expected '<button type="button" class="chip" di…' to contain 'title="ALREADY_CONSUMED: Already rele…'
+
+Expected: "title="ALREADY_CONSUMED: Already released today. This student already has a release on this school date. (This student already has a release on this school date)""
+Received: "<button type="button" class="chip" disabled="" title="Ack → ready → handoff → physical (same school actor for M1 demo)" aria-busy="false">Advance handoff (sim)</button>"
+
+ ❯ realapi/p2118r2.realapi.test.ts:186:17
+    184|     const adv = advanceButton(renderRow(sessionB, after, visitB, text)…
+    185|     expect(adv).toContain('disabled=""');
+    186|     expect(adv).toContain(`title="${text}"`);
+       |                 ^
+    187|     OUT.push(`p2118r2 handoff row=ready_for_pickup: ${err.status} ${er…
+    188|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 2 passed (4)
+   Start at  17:50:38
+   Duration  1.04s (transform 413ms, setup 0ms, import 598ms, tests 268ms, environment 0ms)
+
+exit=1

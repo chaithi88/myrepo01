@@ -150,3 +150,21 @@ export function isAlreadyConsumed(err: unknown): err is { status: number; code: 
 export function explainAlreadyConsumed(serverMessage?: string): string {
   return explainServerCode('ALREADY_CONSUMED', serverMessage?.trim() || undefined);
 }
+
+/**
+ * P2-118r2 (F1): a per-row block that came from a 409 ALREADY_CONSUMED refusal. Such a row keeps
+ * Advance disabled whatever its state (ready_for_pickup or release_authorized), because a retry
+ * gets the same 409 per contract P2-097s.
+ */
+export function isAlreadyConsumedBlock(text: string | null | undefined): boolean {
+  return typeof text === 'string' && text.startsWith('ALREADY_CONSUMED:');
+}
+
+/**
+ * P2-118r2 (F2): readable reason for a request that never got a server answer (network failure or
+ * aborted fetch). The server did not confirm the action, so its outcome is unknown until a refresh.
+ */
+export function explainNetworkFailure(message?: string): string {
+  const m = message?.trim();
+  return `Network error${m && m !== 'Network error' ? ` (${m})` : ''}: no answer from the server, so this action was not confirmed. Refresh when the connection is back to see the current state.`;
+}

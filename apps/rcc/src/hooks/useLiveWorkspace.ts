@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { buildDismissalHoldBody } from '../lib/holdBody.js';
-import { explainAlreadyConsumed, explainServerCode, isAlreadyConsumed } from '../lib/serverCodes.js';
+import { explainAlreadyConsumed, explainNetworkFailure, explainServerCode, isAlreadyConsumed } from '../lib/serverCodes.js';
 import { classifyLiveError } from '../lib/liveErrorClass.js';
 import { resolveSchoolDate, schoolTimezoneFromServer } from '../lib/schoolDate.js';
 import { explainStageError, isStageValidationError, planStageBatch } from '../lib/stageBatch.js';
@@ -430,6 +430,18 @@ export function useLiveWorkspace() {
     session?.sessionId,
   ]);
 
+  /**
+   * P2-118r2 (F2): a Live action that set "pending" always ends. applyError handles the screen
+   * (offline banner, refusal, conflict, …); a network failure or aborted fetch (status 0 / OFFLINE),
+   * which applyError reports only as "offline", also closes the action as failed with a readable
+   * reason instead of leaving it pending. Call right after applyError(err).
+   */
+  const closeActionOnNetworkFailure = useCallback((label: string, err: unknown) => {
+    if (classifyLiveError(err) === 'offline') {
+      setAction({ phase: 'failed', label, detail: explainNetworkFailure(err instanceof Error ? err.message : undefined) });
+    }
+  }, []);
+
   const runAction = useCallback(
     async (label: string, fn: () => Promise<void>) => {
       setAction({ phase: 'pending', label });
@@ -439,9 +451,10 @@ export function useLiveWorkspace() {
         setAction({ phase: 'committed', label });
       } catch (err) {
         applyError(err);
+        closeActionOnNetworkFailure(label, err);
       }
     },
-    [applyError],
+    [applyError, closeActionOnNetworkFailure],
   );
 
   const reloadSessionLists = useCallback(
@@ -541,9 +554,10 @@ export function useLiveWorkspace() {
           return;
         }
         applyError(err);
+        closeActionOnNetworkFailure('stage batch', err);
       }
     },
-    [applyError, client, highImpactDisabled, reloadSessionLists, session, visits],
+    [applyError, client, closeActionOnNetworkFailure, highImpactDisabled, reloadSessionLists, session, visits],
   );
 
   const holdBatch = useCallback(
