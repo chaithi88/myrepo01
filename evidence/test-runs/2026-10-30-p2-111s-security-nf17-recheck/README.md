@@ -1,6 +1,6 @@
 # P2-111s: Security recheck of the NF-17 fix (Backend P2-111) on local main efce4fd
 
-Run: 2026-10-30, 14:46 to 15:10 CDT. Synthetic, local only. No product code was changed. All runs were sequential.
+Run: 2026-10-30, 14:46 to 15:02 CDT. Synthetic, local only. No product code was changed. All runs were sequential.
 Product under test: efce4fd. The worktree HEAD carries evidence-only commits on top of it; suites-product-identity.log shows 0 non-evidence files differ from efce4fd.
 Control: 66775d3, a detached worktree at /workspace/rideguard-wt-security-p2108s-66775d3.
 
