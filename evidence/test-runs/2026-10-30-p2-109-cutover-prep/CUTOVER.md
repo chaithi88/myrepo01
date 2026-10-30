@@ -1,13 +1,14 @@
 # P2-109 RideGuard demo cutover — e453dc0 → main 66775d3 (PREP ONLY, not executed)
 
 Prepared 2026-10-30 (CT) by RG DevOps. **Nothing in this file has been run against the live demo except the
-read-only steps `a`, `d-plan` and `p`.** Rev 2 (2026-10-30 ~14:30 CDT, after the Coordinator's answers): steps
-`k p v g h i j x l` were rehearsed on a throwaway cloud-api (127.0.0.1:4910, this worktree) + a fresh throwaway DB
-copy (`:55432/p2109_rehearsal2_cloud`); see `rehearsal2-run/`. (Rev 1 rehearsal on `p2109_rehearsal_cloud`, which
-ran the delegate on …11, is kept in `rehearsal-run/` for history only.)
+read-only steps `a`, `d-plan` and `p`.** Rev 3 (2026-10-30 ~14:45 CDT, Coordinator decisions of 2:32 PM CT): the
+arrangements were compared on fresh P2-092 restores (`rehearsal3-run/`), and the chosen sequence was rehearsed with
+cutover.sh itself on fresh restores (`rehearsal4-run/` full, `rehearsal5-run/` guardian-only), all on the throwaway
+cloud-api 127.0.0.1:4910 → `:55432`. Rev 1/2 rehearsals (`rehearsal-run/`, `rehearsal2-run/`) are history only.
 
-> **Live demo today: no second eligible visit exists, so the live run STOPs at `p` (before g/i).** See "Delegate
-> journey visit" below. Coordinator decides whether to use option `v`.
+> **Chosen: arrangement A.** Guardian journey for Jordan on …11 end to end (arrival → fresh driver verification →
+> reserve/commit → handoff **200**), then the delegate journey for Riley on a new visit `v` up to driver verification
+> (its handoff can only be 403: no authorized_driver for Riley, seed-only). No seed, no direct DB write, no overwrite.
 
 | | |
 |---|---|
@@ -28,16 +29,51 @@ git -C /workspace/rideguard-wt-devops-p2109 add -f evidence/test-runs/2026-10-30
   git -C /workspace/rideguard-wt-devops-p2109 commit -qm "P2-109 cutover: step <step> evidence"   # after every step
 ```
 
-**Order (Coordinator decision 2026-10-30):** `a → b → (b-verify) → c → d-plan → d → e → f → k → p → [v] → g → h → i → j → l → n`.
-- `k` (guardian journey + arrival on the Enhanced visit …11) runs **first**.
-- **No Q3 overwrite:** the delegate journey `g–j` must use a **different** visit/student than k's …11/Jordan, through
-  normal API routes only (no direct DB writes, no new seeds). `p` finds that pair read-only and pins it in
-  `cutover-run/p-pair.txt`; `g/h/i/j` refuse without it, and `i` refuses visit …11 outright and re-checks after the
-  validate that the …11/Jordan `visit_party` row is byte-identical to k's snapshot (`k-party-11-after.txt`).
-- `[v]` is an **option for Coordinator only** (see below); it refuses unless `RG_P2109_VISIT_OPTION_APPROVED=1`.
-- `x` is rehearsal-only (handoff probe); runbook §7b forbids reserve/commit/handoff in the demo.
+**Order (final, rev 3):** `a → b → (b-verify) → c → d-plan → d → e → f → k → k-dv → k-release → k-handoff → v → g → h → i → j → l → n`
+(`p` is an optional read-only pre-check; before `v` it STOPs by design, and `v` runs the same check itself and pins the pair).
+- Guardian journey first, on k's visit …11 (Jordan, party Avery): `k` (smoke + arrival) → `k-dv` → `k-release` → `k-handoff`.
+- **No Q3 overwrite:** the delegate journey `g–j` uses Riley on the new visit from `v`, never …11. `g/h/i/j` refuse
+  without the pinned pair (`p-pair.txt`); `i` refuses …11 outright; `k-*`, `i` and `j` compare the …11/Jordan
+  `visit_party` row byte for byte with k's snapshot (`k-party-11-after.txt`) and STOP on any change.
+- **`v` approved:** RG Coordinator, 2:32 PM CT Oct 30 2026, under Chandra's mandate to verify the principal journeys.
+  Run as `RG_P2109_VISIT_OPTION_APPROVED=1 ./cutover.sh v` (the flag records that approval; v refuses without it, and
+  refuses before the guardian handoff has passed).
+- The delegate journey ends at `j`. `x` (delegate reserve/commit/handoff) is rehearsal-only: the handoff is 403 and a
+  commit would leave a consumed grant + committed reservation that can never be handed off.
 
-## Delegate journey visit (second visit/student) — finding and STOP
+## Arrangement comparison (rev 3, `rehearsal3-run/arr{A,B,C,D}/results.tsv`, each on a FRESH P2-092 restore + 0018)
+Fresh restore = `scripts/restore-p2092-throwaway.sh p2109_arr<x>_cloud` (sha256 of `/workspace/rideguard-backups/2026-10-25-p2-092`
+verified; pg_restore into a NEW db on :55432; migrate.mjs 0018 via the URL guard). Fresh delegations only (the seeded
+Pat grant is never read). Delegation `schoolDate` 2026-09-25 = session date (approved). Guardian-path driver
+verification body: `{"driverPersonId":"guardian-avery-synthetic","approvedMethod":"staff_visual_id_check","authorizationRevision":1,"evidenceReference":"p2109-guardian-path"}` (API only).
+
+| arrangement | journey | statuses (in order) | full handoff? | …11 party row |
+|---|---|---|---|---|
+| **A (chosen)**: guardian Jordan on …11 + delegate Riley on v | guardian Jordan …11 | arrival 200 `created:false` → DV 201 → reserve 200 (`partyType:guardian`) → commit 200 → handoff **200** `release_authorized` | **yes** | **unchanged** |
+| | delegate Riley on v | v 201 `queued` → delegation 201 → claim 200 → approve 200 → present 200 → validate 200 `valid:true` (new row, `qr_validate_record`) → DV 201 → reserve 200 → commit 200 (`consumed`) → handoff **403 `AUTHORIZATION_INVALID`** | no | |
+| B (swap): delegate Jordan on …11 + guardian Riley on v | delegate Jordan …11 | delegation 201 → claim/approve/present 200 → validate 200 **`visit_party.qr_validate_replace`** → DV 201 → reserve 200 → commit 200 → handoff 200 | yes, but **violates no-overwrite** | **MODIFIED** (Avery → delegation, source `qr_validate`) |
+| | guardian Riley on v | v 201 → arrival 200 `created:true` → DV 201 → reserve 200 → commit 200 → handoff **403 `AUTHORIZATION_INVALID`** | no | |
+| C: second visit for Jordan | delegate Jordan | `POST /v1/visits` for Jordan → **409 `DISMISSAL_EXISTS`** (one dismissal per student per session) → delegate journey impossible | — | unchanged |
+| | guardian Jordan …11 + guardian Riley on v | as A guardian (handoff 200); Riley as B guardian (handoff 403) | 1 | unchanged |
+| D (control) | guardian Jordan …11 without fresh DV | arrival 200 → reserve 200 → commit 200 → handoff **403 `DRIVER_VERIFICATION_REQUIRED`** → DV 201 → handoff 200 | proves k-dv is required | unchanged |
+
+Findings:
+- **B fails the no-overwrite rule:** a delegate validate on …11 necessarily replaces Avery's row (Q3, `qr_validate_replace`, same row id `0234023d-…`, guardian NULL). Not acceptable.
+- **Riley can never complete an Enhanced handoff** as guardian or delegate: `authorizeRelease` requires an active
+  `authorized_driver` for the student; Riley has none and only `db/seed.ts` writes that table (no API). The 403 is
+  raised before the state check, so Riley's dismissal (`expected`) would also need staging → ready (classroom staff;
+  `staff_classroom_assignment` is empty) — not reached.
+- **The guardian handoff needs a fresh driver verification** (arr D): the seeded `eeee…01` (2026-09-25) predates
+  Avery's party (2026-10-16). The Teacher EnhancedVerifierPanel only enables "record driver verification" after a
+  valid QR validate, so on the guardian path this is an **API-only** call (`k-dv`); reserve/commit/handoff are in
+  Teacher's GuardianPickupPanel.
+- Max full handoffs with no seed + no overwrite = **1** (Jordan, guardian). So per the Coordinator's rule the guardian
+  journey runs end to end and the delegate journey stops at its last allowed step (`j`, driver verification).
+- Existing rows UPDATED by A (not added): Jordan's dismissal `bbbb…221` (`ready_for_pickup` v1 → `release_authorized`
+  v2), the k change request (cancelled v2), Riley's claim (access approved). …11 `visit_party` and `vehicle_visit` unchanged.
+
+
+## Delegate journey visit (second visit/student) — rev 2 finding (still true on the live demo before v)
 
 Read-only on the live demo (`50-second-pair-demo-readonly.log`, query `scripts/second-pair.sql`, 2026-10-30 ~14:25 CDT):
 - The only active session is `bbbb2222-…201` (ENHANCED_SECURITY, school date 2026-09-25, Oakridge = the Enhanced
@@ -52,16 +88,16 @@ Read-only on the live demo (`50-second-pair-demo-readonly.log`, query `scripts/s
 - **What is missing:** one `vehicle_visit` in session …201 whose `visit_student` includes an eligible student other
   than on …11 (today: Riley), with no `visit_party` row yet.
 
-### Option v (flagged for Coordinator, NOT chosen by DevOps)
+### Step v (APPROVED by RG Coordinator 2:32 PM CT Oct 30, under Chandra's mandate to verify the principal journeys)
 `POST /v1/visits` as Oak RCC Operator `…3301` (rcc_operator; normal RCC route, not a seed), Idempotency-Key, body
 `{"sessionId":"bbbb2222-…201","laneId":"L1","vehicleId":"66666666-6666-4666-8666-666666666601","studentIds":["44444444-…405"],"queueImmediately":true}`
 → 201, visit `queued` v2. Writes to the demo DB: `vehicle_visit +1`, `visit_student +1`, `student_dismissal +1`
 (Riley, `expected`), `idempotency_record +1` (no audit/outbox). Caveats: the RCC UI's "queue synthetic visit" button
 (`useLiveWorkspace.ts` `queueSyntheticVisit`) always creates a visit for **Alice** (no guardian), so Riley's visit is an
 API call, not the UI button; it adds a second queued visit and a Riley dismissal to the RCC/Teacher demo views.
-Run as `RG_P2109_VISIT_OPTION_APPROVED=1 ./cutover.sh v` only after Coordinator says so; then `p`'s pair is the new visit.
+Run as `RG_P2109_VISIT_OPTION_APPROVED=1 ./cutover.sh v` (after `k-handoff`); it pins the new visit as the pair.
 
-### Rehearsal2 results (`rehearsal2-run/`, 2026-10-30 14:26–14:27 CDT, :4910 → :55432/p2109_rehearsal2_cloud)
+### Rehearsal2 results — history, superseded by rev 3 (`rehearsal2-run/`, 2026-10-30 14:26–14:27 CDT, :4910 → :55432/p2109_rehearsal2_cloud)
 | step | result |
 |---|---|
 | k | PASS: today 200; bus change request 201 `pending_school_review` → cancel 200 → replay 200; guardians 200; arrival 200 `created:false`; …11 party = Avery, snapshot saved |
@@ -177,13 +213,32 @@ unset NEXT_PUBLIC_RIDEGUARD_DEMO_HELPERS NEXT_PUBLIC_SYNTHETIC_BEARER RIDEGUARD_
    …11/Jordan party is Avery (STOP otherwise) and saves `k-party-11-after.txt` for i/j to compare against.
 - **STOP** on any other status. If step 2 passed but 3 failed, the pending bus request must be cancelled by hand (Avery, step 3 body).
 
+### k-dv. Guardian-path driver verification on …11 — `./cutover.sh k-dv` (API only)
+`POST /v1/visits/bbbb…211/driver-verifications` as Oak Enhanced Verifier …3305, Idempotency-Key, body
+`{"driverPersonId":"guardian-avery-synthetic","approvedMethod":"staff_visual_id_check","authorizationRevision":1,"evidenceReference":"p2109-guardian-path"}`
+→ **201**; newest verification `recorded_at >=` Avery's party. Without it the handoff is 403 `DRIVER_VERIFICATION_REQUIRED` (arr D).
+(`guardian-avery-synthetic` is a DevOps placeholder; person mapping is NF-14 / decision 12, open.) **STOP** otherwise.
+
+### k-release. Guardian reserve + commit — `./cutover.sh k-release` (Teacher GuardianPickupPanel: reserve, commit)
+As Oak Pickup Staff …33a6, back to back (short reservation TTL):
+`POST /v1/visits/bbbb…211/students/4444…404/reserve-release` `{"sessionId":"bbbb…201","edgeEpoch":1}` → 200 `partyType:"guardian"`;
+`POST /v1/release-reservations/<reservationId>/commit-consumption` `{}` → 200 `releaseCommitId`. STOP if a reservation
+already exists for …11/Jordan, on non-200, or if the …11 party row changed.
+
+### k-handoff. Guardian Enhanced handoff — `./cutover.sh k-handoff` (Teacher GuardianPickupPanel: authorize)
+Read-only: Jordan's dismissal `bbbb…221` must be `ready_for_pickup`; then `POST /v1/dismissals/bbbb…221/handoff`
+`{"expectedVersion":<v>,"visitId":"bbbb…211"}` as …33a6 → **200** `state:"release_authorized"` (v2). STOP otherwise.
+(`confirm-physical-handoff` is not part of the cutover.)
+
 ### p. Second visit/student (read-only) — `./cutover.sh p`
+Optional. Before `v` it STOPs by design (no second pair yet); `v` runs the same check and pins the pair.
+
 Runs `scripts/second-pair.sql` read-only; pins the first eligible pair `visit|student|session|school_date` in
 `p-pair.txt`, or **STOPs** with what is missing (live demo today: STOP). g/h/i/j use only the pinned pair.
 
 ### g. Fresh delegation as Avery for the pair's student — `./cutover.sh g`
 `POST /v1/delegations` (guardian only), `Idempotency-Key`, body
-`{"studentId":"<pair student, e.g. Riley …405>","schoolDate":"<pair session school_date, 2026-09-25>","windowStart":"<now-5m UTC>","windowEnd":"<now+6h UTC>","delegateName":"Pat Synthetic","delegateContact":"pat.synthetic@example.invalid","consentAcknowledged":true}`
+`{"studentId":"<pair student = Riley …405>","schoolDate":"2026-09-25 (= the active session's date; approved by RG Coordinator 2:32 PM CT)","windowStart":"<now-5m UTC>","windowEnd":"<now+6h UTC>","delegateName":"Pat Synthetic","delegateContact":"pat.synthetic@example.invalid","consentAcknowledged":true}`
 → **201** `state:"active"`, `authorizationRevision:1`, `claimToken` (first response only) → `$SEC/claimToken`.
 P2-110 (66775d3) made this create atomic (delegation + claim + idempotency record in one transaction); path, body,
 headers and 201 are unchanged (re-verified, `48-p2110-route-reverify.log`, and rehearsed). A same-key replay returns
@@ -215,34 +270,35 @@ the API for a given run, not both. **STOP** on non-2xx.
 Teacher `EnhancedVerifierPanel.tsx` sends after a valid validate:
 `{"driverPersonId":"delegate-pat-synthetic","approvedMethod":"staff_visual_id_check","authorizationRevision":<i.authorizationRevision = 1>,"evidenceReference":"synth-enhanced-verifier-panel"}`
 → **201**. **Verify:** newest `driver_verification` on the visit has `recorded_at >= visit_party.recorded_at`; …11 unchanged.
-**STOP** otherwise.
+**STOP** otherwise. **The delegate journey ends here** (no reserve/commit/handoff live; see arrangement table).
 - **`driverPersonId: "delegate-pat-synthetic"` is the Teacher UI constant and belongs to open NF-14 / decision 12**
   (OPEN_DECISIONS row 12: verified driver must equal the committed party or a linked authorized driver). **Do not
   change it** in the UI, the script or the demo; there is no contracted person mapping yet.
 
-### l. Before/after counts — `./cutover.sh l` (allow-list = exact expected deltas)
-Diffs every table against `f-counts-*` and requires the rideguard_cloud deltas to equal one expected file **exactly**
-(any extra table, missing table or different number → STOP); rideguard_edge must not change at all.
-Derived from rehearsal2 (one clean run per step; replays add nothing; reads add nothing).
+### l. Before/after counts — `./cutover.sh l` (allow-list = exact expected deltas, measured)
+Diffs every table against `f-counts-*`; the rideguard_cloud deltas must equal the expected file **exactly** (extra,
+missing or different → STOP); rideguard_edge must not change. Full run → `scripts/l-expected-deltas.txt` (measured,
+rehearsal4); if `v` was not run → `scripts/l-expected-deltas-guardian-only.txt` (measured, rehearsal5).
 
-| table (rideguard_cloud) | k only — live today (`l-expected-deltas.txt`) | k + g..j on an existing pair (`-pair.txt`) | k + v + g..j (`-with-v.txt`, measured) | written by |
-|---|---|---|---|---|
-| pickup_plan_change_request | +1 | +1 | +1 | k change request (then cancelled, same row) |
-| outbox_event | +1 | +1 | +1 | k cancel (`pickup-plan-change.cancelled`) |
-| idempotency_record | +2 | +5 | +6 | k request, k cancel, (v), g, i, j |
-| vehicle_visit | 0 | 0 | +1 | v |
-| visit_student | 0 | 0 | +1 | v |
-| student_dismissal | 0 | 0 | +1 | v (Riley, `expected`) |
-| delegation | 0 | +1 | +1 | g |
-| delegation_claim | 0 | +1 | +1 | g (approve-access updates it) |
-| qr_presentation | 0 | +2 | +2 | h mint, i re-mint |
-| visit_party | 0 | +1 | +1 | i — NEW row on the pair visit; …11 row unchanged |
-| audit_event | 0 | +2 | +2 | i `visit_party.qr_validate_record`, j `driver_verification.recorded` |
-| driver_verification | 0 | +1 | +1 | j |
-| every other table, all of rideguard_edge | 0 | 0 | 0 | — (incl. release_reservation, pickup_plan, signal_command) |
+| table (rideguard_cloud) | full A (k…k-handoff, v, g–j) | guardian only | written by |
+|---|---|---|---|
+| pickup_plan_change_request | +1 | +1 | k change request (cancelled, same row) |
+| outbox_event | +1 | +1 | k cancel (`pickup-plan-change.cancelled`) |
+| idempotency_record | +10 | +6 | k ×2, k-dv, k-release ×2, k-handoff, v, g, i, j |
+| driver_verification | +2 | +1 | k-dv (…11), j (Riley visit) |
+| release_reservation | +1 | +1 | k-release (guardian, committed) |
+| audit_event | +5 | +3 | `driver_verification.recorded` ×2, `release.reserve`, `release.commit`, `visit_party.qr_validate_record` |
+| vehicle_visit | +1 | 0 | v |
+| visit_student | +1 | 0 | v |
+| student_dismissal | +1 | 0 | v (Riley, `expected`) |
+| delegation | +1 | 0 | g |
+| delegation_claim | +1 | 0 | g |
+| qr_presentation | +2 | 0 | h, i |
+| visit_party | +1 | 0 | i (NEW row on the Riley visit) |
+| every other table; all of rideguard_edge | 0 | 0 | incl. pickup_plan, signal_command |
 
-The `-pair` column is the measured `-with-v` run minus v's four rows (no live/rehearsal DB has a natural second pair to
-measure directly). k's arrival (200 `created:false`) and the cancel replay write nothing.
+Row updates (not visible in counts): dismissal `bbbb…221` → `release_authorized` v2; change request → cancelled v2;
+Riley's claim → access approved. Must stay unchanged: …11/Jordan `visit_party` (checked in k-*, i, j), `vehicle_visit` …11.
 
 ### m. Rollback
 - **Services (no approval needed for a failed cutover):** `./cutover.sh m` stops the p2109 trees (cwd-guarded,
@@ -264,17 +320,12 @@ Read-only session forced (node-pg honors `PGOPTIONS`; proven on the throwaway). 
 `--apply` is not in cutover.sh.
 
 ## Open questions for Coordinator / Chandra
-Answered 2026-10-30 (Coordinator): order k first then g–j; no Q3 overwrite (different visit); 60 s TTL note; NF-14 constant stays.
+Answered: k first; no Q3 overwrite; v approved (2:32 PM CT); schoolDate 2026-09-25 OK; 60 s TTL note; NF-14 constant unchanged.
 Still open:
-1. **No second eligible visit on the live demo.** Approve option `v` (POST /v1/visits as RCC operator for Riley, writes
-   vehicle_visit/visit_student/student_dismissal + idem), or skip the delegate journey (live run stops at `p`)?
-2. If v is approved: the delegation's `schoolDate` is the session date 2026-09-25 (matches the session, needed for
-   reserve); the Parent UI defaults to today. OK for the demo, or should g use today's date (validate does not check it)?
-3. A full Enhanced handoff for Riley is impossible without a seed (no `authorized_driver`, no API). The demo remains
-   validate + driver verification only (runbook §7b) — confirm.
-4. k writes a bus change request + cancel (+2 idem, +1 outbox); g–j (if run) write the rows in the l table. Accept as demo data?
-5. Coordinator's "Enhanced on visit …11" in k was implemented as the guardian arrival on the Enhanced visit …11; k does
-   **not** record a driver verification on …11 (the Teacher panel only enables it after a valid validate). Say if a
-   guardian-path driver verification on …11 is wanted.
-6. Validate does not check that the delegation's student is on the visit (only the visit's school) — possible
-   backend defect to raise with Backend/Security (it would record a party for a student not on the visit).
+1. Only **one** full handoff is possible without a seed (Jordan, guardian). Riley cannot hand off in Enhanced (no
+   `authorized_driver`; seed-only). Accept "delegate journey ends at driver verification" for the demo?
+2. `k-dv` is API-only (the Teacher panel cannot record a driver verification on the guardian path), and its
+   `driverPersonId` `guardian-avery-synthetic` is a DevOps placeholder pending NF-14 / decision 12. OK?
+3. The full run writes the rows in the l table (incl. a committed guardian reservation and Jordan →
+   `release_authorized`), i.e. Jordan's dismissal is no longer `ready_for_pickup` after the cutover. Accept as demo state?
+4. QR validate does not check that the delegation's student is on the visit (code reading) — raise with Backend/Security.

@@ -93,7 +93,7 @@ pair_check() { # read-only; writes $RUN/p-pair.txt "visit|student|session|school
     echo "  create_delegation, unrestricted, same school as the Oak Enhanced Verifier, and with no visit_party row yet."
     echo "  Found read-only on the live demo 2026-10-30 ~14:25 CDT (and on this DB :$CPORT/$CDB now, see query output below): the active session has exactly 1 visit (…11, Jordan, party = Avery)."
     echo "  Riley Quinn (…405, Avery, create_delegation, unrestricted) is eligible but has NO visit in the active session."
-    echo "  Option for Coordinator (not chosen): step v = POST /v1/visits as Oak RCC Operator for Riley (see CUTOVER.md §v)."
+    echo "  Next: run step v (APPROVED by RG Coordinator 2:32 PM CT Oct 30): RG_P2109_VISIT_OPTION_APPROVED=1 ./cutover.sh v"
     cat "$RUN/p-second-pair.txt"; rm -f "$RUN/p-pair.txt"; return 1; fi
   echo "$row" > "$RUN/p-pair.txt"; echo "  pair: $row"; }
 o18() { ro "$1" "select (select count(*) from pg_constraint where conname='release_reservation_exactly_one_party' and convalidated)

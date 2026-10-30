@@ -237,7 +237,18 @@ visit `bbbb2222-…11`, lane L1, Jordan), Pinecrest `…202`.
 5. Stop there. Don't press dismissal handoff or consume buttons; those change dismissal state.
 
 ### 7b. Delegate journey (QR validation only)
-Rule: validate ≠ consume. No reserve-release / commit-consumption in the demo, no QR-bypass, no delegate-without-QR.
+Rule: validate ≠ consume. No **delegate** reserve-release / commit-consumption in the demo, no QR-bypass, no delegate-without-QR.
+**P2-109 demo arrangement (RG Coordinator 2:32 PM CT 2026-10-30, under Chandra's mandate to verify the principal journeys):**
+- Guardian journey first, end to end, on visit `bbbb…211` / Jordan (party Avery): arrival (§7a) → fresh driver
+  verification by the Oak Enhanced Verifier (**API only** on the guardian path; the seeded one predates Avery's party,
+  so without it the handoff is 403 `DRIVER_VERIFICATION_REQUIRED`) → Teacher GuardianPickupPanel reserve → commit →
+  authorize (handoff 200, `release_authorized`).
+- Delegate journey on a **different** visit: Oak RCC Operator creates a visit for **Riley Quinn** through
+  `POST /v1/visits` (normal RCC route; no seed, no DB write; `RG_P2109_VISIT_OPTION_APPROVED=1`). Avery's delegation
+  uses `schoolDate` **2026-09-25** (the active session's date; approved). Steps 1–4 below run on Riley's visit and end
+  at the driver verification: an Enhanced handoff for Riley is 403 `AUTHORIZATION_INVALID` (no `authorized_driver`,
+  which only the seed writes). Never validate a delegate on `…11` (that overwrites Avery's row).
+- Exact commands, guards and the row-count allow-list: `evidence/test-runs/2026-10-30-p2-109-cutover-prep/CUTOVER.md`.
 1. **Avery creates a fresh delegation** (Parent → Delegation panel, or `POST /v1/delegations` with
    `studentId`, `delegateName`, `delegateContact`, `schoolDate`, `windowStart`, `windowEnd` in the future,
    `consentAcknowledged:true`). The response carries a one-time `claimToken` (shown once; not stored in clear).
