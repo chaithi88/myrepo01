@@ -687,3 +687,35 @@ For `POST /qr-presentations/validate`, a valid active pass whose delegation's st
 - **(Backend, Info)** Message "Grant school/session mismatch" (check 5) mentions session but no session check is made; check 5 also covers a missing grant.
 - **(Backend, Info, unverified)** `visitId` is not format-checked before the `vehicle_visit` lookup; on pg a non-UUID value may surface as 5xx rather than 422. Read from code only; not probed.
 - **(Info)** "Nothing written" for refusals excludes the idempotency record: every 200 (including refusals) stores one, so a same-key replay returns the same refusal. Stated in the contract.
+
+## Part 19: P2-097q, QR validate binding order, neutral `WRONG_SCOPE`, `visitId` uuid 422 (Backend P2-112b) (2026-10-30 ~3:40 PM CT)
+
+Branch `task/P2-097q-qr-validate-binding-order` from main `b2e01c1f` (`b2e01c1fdabad39f0bc8e40e95f1fda21e071615`, "Merge Backend P2-112b"). P2-112b tip `4e7ba52` **is an ancestor of `b2e01c1f`** and `services/` + `packages/` are identical between them, so this contract is **built at `b2e01c1f`**, not provisional; no pairing note needed. P2-097p (`760276b`) is also on main. Contracts, docs and this handoff only.
+
+### Backend claims vs code at `b2e01c1f` (`authorizationProtocolService.ts`)
+1. **Non-UUID `visitId` → 422 `VALIDATION` "visitId must be a uuid" before any DB read: confirmed** (:518-520, after the missing-field 422 :512-514; `UUID_RE` :1015, `isUuid` :1016-1018). The route stores no idempotency record for a 422.
+2. **Binding before expiry/grant state: confirmed.** `validateVisitBindingOk` :482-504 (`assertVisitStudentLink` :122-149 = visit_student :129-135 + dismissal bound elsewhere :136-148; `assertVisitNotDisassociated` `visitService.ts:781-797`; missing session → false :493-497; `assertDelegationDate` :152-161 at :498; only `VISIT_MISMATCH`/`VISIT_DISASSOCIATED`/`DELEGATION_DATE_MISMATCH` caught, :475 / :500-503) is called at :557-562 on the raw grant, before `QR_EXPIRED` :564-575 and lazy expiry :577-580. **`QR_UNKNOWN` sits at :528-548: after the visit-in-school check (:522-526) and before the grant-school check (:550-555) and binding**, so an unknown token on an in-scope visit is still `QR_UNKNOWN`.
+3. **Single neutral message: confirmed.** All three `WRONG_SCOPE` returns (:526, :555, :562) use `validateWrongScope()` :461-472.
+4. **New causes: confirmed** (dismissal bound to another visit, visit disassociated, delegation date mismatch), plus one not listed by Backend: **visit's session missing** (:497) → `WRONG_SCOPE`, fail closed.
+
+### Discrepancy
+- **Upper-case UUID.** Backend's handoff says an upper-case `visitId` "now returns neutral WRONG_SCOPE on every driver". The format check is case-insensitive (`/i`), so it is **not** a 422, and Backend's own test only asserts "not 422, < 500". Architect probe (throwaway in-memory DBs, script in `/tmp/p2097q/probe.test.mts`, not committed; seeded Jordan pass on seeded `visitOakEnhanced`): **sql.js 200 `WRONG_SCOPE`; PGlite 200 `valid: true` with a `visit_party` row written** (bound or unbound dismissal), lower-case control `valid: true` on both. TCP pg was not probed; it likely behaves like PGlite (uuid column). The outcome depends on the driver. Contract says clients must send lower-case and does not add an upper-case 422 fixture, because that would be inaccurate. Backend should decide whether to normalise or reject (not a contract decision).
+
+### Contract changes
+- validate description: P2-097p bullet kept as decision rationale (not `VISIT_MISMATCH`; nothing written; no echo; Q3 OPEN), its message marked superseded. New P2-097q bullet: neutral `WRONG_SCOPE`, causes (a)-(g), binding parity, **documented difference** (reserve/commit keep 409 `VISIT_MISMATCH`/`VISIT_DISASSOCIATED`/`DELEGATION_DATE_MISMATCH` via `assertEnhancedVisitBinding` :252-269; validate reports them as 200 `WRONG_SCOPE`; not a change), binding before expiry/grant state, `visitId` format incl. case, full check order with `b2e01c1f` line refs. Route `register.ts` :1349-1378 unchanged.
+- 422: both messages, case-insensitivity, two examples (`missing`, `visitIdNotUuid`).
+- 200 example renamed `wrongScope`, neutral message.
+- `ValidateQrResult`: refs now :507-682 at `b2e01c1f`; WRONG_SCOPE rule adds `message` const "Visit not found in school scope" (all ids null, consumed false, valid false were already there). Verified every as-built `WRONG_SCOPE` return satisfies it.
+- `ARCHITECTURE_STATUS.md`: P2-097q paragraph.
+
+### Fixtures and tests
+- `qr-validate.wrong-scope-student-not-on-visit.response.json` (+ the two P2-097p invalid echo fixtures) now carry the neutral message.
+- New: `qr-validate.wrong-scope-{grant-other-school,dismissal-bound-elsewhere,visit-disassociated,date-mismatch,revoked-pass-wrong-visit}.response.json`, `qr-validate.wrong-scope-specific-message.invalid.json`, `qr-validate.visitid-not-uuid.error.json`.
+- Validator: P2-097p tests 2, 4, 5 updated (message, rationale only, 422 examples); new `P2-097q` block (6 tests): all WRONG_SCOPE fixtures byte-identical to the neutral body (7 causes); schema rejects 8 non-neutral WRONG_SCOPE variants; QR_EXPIRED / ALREADY_CONSUMED shapes kept; 422 uuid fixture + example + case note; 200 examples valid, no stale messages; check order with line refs. `npm test`: **passed=225 failed=0** (219 on main).
+- Read-only server confirmation at `b2e01c1f` (sql.js + PGlite): `qr-validate-visit-binding-p2-112b`, `qr-validate-visitid-format-p2-112b`, `qr-validate-student-visit-p2-111`: **56 pass / 0 fail**.
+
+### Findings (reported, not edited)
+- **(Backend, Low)** Upper-case UUID driver divergence above (sql.js refuses, PGlite accepts and writes `visit_party`).
+- **(Teacher, Info)** Every `WRONG_SCOPE` message is now "Visit not found in school scope", so teacher-web copy that appends the server message (P2-112t) will show that text for wrong-student/wrong-date/disassociated cases too. Backend already flagged this; Teacher decides.
+- **(Info)** The binding predicate's order (link → disassociation → date) differs from reserve's (date → disassociation → link, :264-267); harmless on validate because every cause maps to the same body.
+- Q3 and PF-2 unchanged and OPEN.

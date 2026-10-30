@@ -2351,7 +2351,7 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     const files = ['qr-validate.valid.response.json', 'qr-validate.wrong-scope-student-not-on-visit.response.json', 'qr-validate.wrong-scope-visit-not-in-school.response.json', 'qr-validate.qr-expired.response.json', 'qr-validate.already-consumed.response.json'];
     for (const f of files) { const fx = loadJson(join(dir, f)); assertNoBayFields(fx, f); if (!res(fx)) throw new Error(`${f}: ${JSON.stringify(res.errors)}`); }
     const s = loadJson(join(dir, 'qr-validate.wrong-scope-student-not-on-visit.response.json'));
-    if (s.valid !== false || s.reasonCode !== 'WRONG_SCOPE' || s.message !== 'Pass is not for a student on this visit' || s.consumed !== false) throw new Error('P2-111 fixture shape');
+    if (s.valid !== false || s.reasonCode !== 'WRONG_SCOPE' || s.message !== 'Visit not found in school scope' || s.consumed !== false) throw new Error('P2-111 fixture shape');
     return `${files.length} fixtures`;
   });
   run('ValidateQrResult negatives: echoed ids on WRONG_SCOPE, visitId on a refusal, reasonCode on valid:true', () => {
@@ -2361,25 +2361,85 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     if (res(extra)) throw new Error('extra property must fail (closed)');
     return `${files.length + 1} rejected`;
   });
-  run('validate description: P2-111 WRONG_SCOPE decision, not VISIT_MISMATCH, nothing written, check order cited at efce4fd', () => {
+  run('validate description: P2-111 WRONG_SCOPE decision (rationale kept; message superseded by P2-097q), not VISIT_MISMATCH, nothing written', () => {
     const d = flat(op.description);
-    for (const k of ['P2-097p (Backend P2-111 NF-17, as built', '**200 `valid: false`, `reasonCode` `WRONG_SCOPE`**', 'Pass is not for a student on this visit', 'no `visit_party` row, no audit, no outbox, and the pass is not consumed', 'No student or delegation identifiers are echoed', '**Not `VISIT_MISMATCH`.**', 'a new code would fail open', 'Clients must not parse `message`', 'Visit not found in school scope', '`efce4fd`', ':612-631', ':466-481', 'still OPEN for Chandra']) if (!d.includes(k)) throw new Error(`missing: ${k}`);
-    const order = ['422 `VALIDATION`', '`WRONG_SCOPE`, "Visit not found', '`QR_UNKNOWN`', '`QR_EXPIRED`', '`WRONG_SCOPE`, "Grant school/session mismatch"', '`GRANT_REVOKED`', '`GRANT_EXPIRED`', '`ALREADY_CONSUMED`', '`GRANT_NOT_ACTIVE`', '`WRONG_SCOPE`, "Pass is not for a student', '`VISIT_PARTY_CONFLICT`'];
-    const sub = d.slice(d.indexOf('**Check order, as built**'));
-    let at = -1;
-    for (const k of order) { const i = sub.indexOf(k, at + 1); if (i <= at) throw new Error(`order: ${k}`); at = i; }
+    for (const k of ['P2-097p (Backend P2-111 NF-17; contract decision by the contract owner)', '**200 `valid: false`, `reasonCode` `WRONG_SCOPE`**', 'no `visit_party` row, no audit, no outbox, and the pass is not consumed', 'No student or delegation identifiers are echoed', '**Not `VISIT_MISMATCH`.**', 'a new code would fail open', 'Clients must not parse `message`', 'superseded by P2-097q', 'still OPEN for Chandra']) if (!d.includes(k)) throw new Error(`missing: ${k}`);
     if (op.responses['409'].content['application/json'].example.code !== 'VISIT_PARTY_CONFLICT') throw new Error('409 still VISIT_PARTY_CONFLICT only');
-    return `${order.length} steps in order`;
   });
   run('validate 422 VALIDATION declared with an ErrorBody example matching the fixture', () => {
     const r = op.responses['422'];
     const fx = loadJson(join(dir, 'qr-validate.validation.error.json'));
-    if (!r || !errBody(fx) || r.content['application/json'].example.code !== 'VALIDATION' || r.content['application/json'].example.message !== fx.message) throw new Error('422');
+    if (!r || !errBody(fx) || r.content['application/json'].examples?.missing?.value?.message !== fx.message) throw new Error('422');
   });
   run('authorizeHandoff: authorized_driver write path seed-only (PF-2 decision 5, as reported by Coordinator); guardian gate stays OPEN', () => {
     const h = Object.values(doc.paths).flatMap((p) => Object.values(p)).find((o) => o?.operationId === 'authorizeHandoff');
     const d = flat(h.description);
     for (const k of ['the write path is seed-only', 'services/cloud-api/src/db/seed.ts:312-319', 'PF-2, decision 5 (as reported by Coordinator)', 'stay OPEN for Chandra', 'not through an API']) if (!d.includes(k)) throw new Error(`missing: ${k}`);
+  });
+}
+
+// P2-097q: QR validate binding order + one neutral WRONG_SCOPE + visitId uuid 422 (Backend P2-112b 4e7ba52),
+// as built at main b2e01c1f (P2-112b merged there; src identical to 4e7ba52).
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const dir = join(root, 'fixtures', 'responses');
+  const run = (name, fn) => { try { const r = fn(); console.log(`PASS P2-097q ${name}${r ? `: ${r}` : ''}`); passed += 1; } catch (err) { console.error(`FAIL P2-097q ${name}: ${err.message}`); failed += 1; } };
+  const flat = (x) => (x ?? '').replace(/\s+/g, ' ');
+  const op = Object.values(doc.paths['/qr-presentations/validate'] ?? {}).find((o) => o?.operationId === 'validateQrPresentation');
+  const res = ajv.getSchema('rideguard-openapi#/components/schemas/ValidateQrResult');
+  const errBody = ajv.getSchema('rideguard-openapi#/components/schemas/ErrorBody');
+  const NEUTRAL = 'Visit not found in school scope';
+  const allFx = readdirSync(dir).filter((f) => f.startsWith('qr-validate.') && f.endsWith('.response.json'));
+  run('every WRONG_SCOPE fixture (one per cause) is byte-identical: neutral message, no ids, consumed false, no visitId/sessionId', () => {
+    const ws = allFx.filter((f) => loadJson(join(dir, f)).reasonCode === 'WRONG_SCOPE');
+    const causes = ['visit-not-in-school', 'grant-other-school', 'student-not-on-visit', 'dismissal-bound-elsewhere', 'visit-disassociated', 'date-mismatch', 'revoked-pass-wrong-visit'];
+    for (const c of causes) if (!ws.includes(`qr-validate.wrong-scope-${c}.response.json`)) throw new Error(`missing cause fixture: ${c}`);
+    const want = JSON.stringify({ valid: false, reasonCode: 'WRONG_SCOPE', message: NEUTRAL, delegationId: null, studentId: null, state: null, authorizationRevision: null, consumed: false });
+    for (const f of ws) { const fx = loadJson(join(dir, f)); if (!res(fx)) throw new Error(`${f}: ${JSON.stringify(res.errors)}`); if (JSON.stringify(fx) !== want) throw new Error(`${f} differs from the neutral body`); }
+    return `${ws.length} fixtures`;
+  });
+  run('schema rejects any WRONG_SCOPE that is not the neutral body (specific message, echoed ids, consumed true, valid true)', () => {
+    const base = loadJson(join(dir, 'qr-validate.wrong-scope-visit-not-in-school.response.json'));
+    if (res(loadJson(join(dir, 'qr-validate.wrong-scope-specific-message.invalid.json')))) throw new Error('specific message must fail');
+    const muts = [{ studentId: '00000000-0000-4000-8000-0000000097b1' }, { delegationId: '00000000-0000-4000-8000-0000000097a1' }, { state: 'revoked' }, { authorizationRevision: 1 }, { consumed: true }, { valid: true }, { message: 'Grant school/session mismatch' }];
+    for (const m of muts) if (res({ ...base, ...m })) throw new Error(`must fail: ${JSON.stringify(m)}`);
+    return `${muts.length + 1} rejected`;
+  });
+  run('non-WRONG_SCOPE refusals keep their as-built shape (QR_EXPIRED echoes delegationId only; ALREADY_CONSUMED consumed true)', () => {
+    const e = loadJson(join(dir, 'qr-validate.qr-expired.response.json'));
+    const c = loadJson(join(dir, 'qr-validate.already-consumed.response.json'));
+    if (!res(e) || !e.delegationId || e.studentId !== null) throw new Error('QR_EXPIRED');
+    if (!res(c) || c.consumed !== true || !c.studentId) throw new Error('ALREADY_CONSUMED');
+  });
+  run('422 visitId-not-uuid: ErrorBody fixture, example present, case-insensitive check documented (upper-case is not a 422)', () => {
+    const r = op.responses['422'];
+    const fx = loadJson(join(dir, 'qr-validate.visitid-not-uuid.error.json'));
+    if (!errBody(fx) || fx.code !== 'VALIDATION' || fx.message !== 'visitId must be a uuid') throw new Error('fixture');
+    const ex = r.content['application/json'].examples?.visitIdNotUuid?.value;
+    if (!ex || ex.message !== fx.message || !errBody(ex)) throw new Error('example');
+    const d = flat(r.description);
+    for (const k of ['"visitId must be a uuid"', 'before any DB read', 'case-insensitive', 'upper-case UUID is not a 422']) if (!d.includes(k)) throw new Error(`422 desc: ${k}`);
+    if (doc.components.schemas.ValidateQrRequest.properties.visitId.format !== 'uuid') throw new Error('visitId format uuid');
+  });
+  run('200 examples validate; wrongScope example is the neutral body; no stale P2-111 message anywhere in the spec', () => {
+    const ex = op.responses['200'].content['application/json'].examples;
+    for (const [n, e] of Object.entries(ex)) if (!res(e.value)) throw new Error(`${n}: ${JSON.stringify(res.errors)}`);
+    if (ex.wrongScope?.value?.message !== NEUTRAL) throw new Error('wrongScope example');
+    const all = readFileSync(openapiPath, 'utf8');
+    if (all.includes('Grant school/session mismatch')) throw new Error('stale check-5 message');
+    const n = (all.match(/Pass is not for a student on this visit/g) ?? []).length;
+    if (n !== 1 || !flat(op.description).includes('"Pass is not for a student on this visit" is superseded by P2-097q')) throw new Error('P2-111 message only as superseded history');
+  });
+  run('check order at b2e01c1f: 422s, visit, QR_UNKNOWN, grant, binding, QR_EXPIRED, lazy expiry + grant states, eligibility, party', () => {
+    const d = flat(op.description);
+    for (const k of ['P2-097q (Backend P2-112b', '`b2e01c1f`', 'Documented difference, not a change', '`DELEGATION_DATE_MISMATCH`', 'Clients must send the canonical lower-case form', 'even if the presentation is expired or the grant is revoked']) if (!d.includes(k)) throw new Error(`missing: ${k}`);
+    for (const k of ['provisional', 'merge with or after', ':612-631', '`efce4fd`):']) if (d.includes(k)) throw new Error(`stale: ${k}`);
+    const sub = d.slice(d.indexOf('**Check order, as built** (`authorizationProtocolService.ts`'));
+    const order = ['(:512-514)', '(:518-520)', '`WRONG_SCOPE` (a) (:522-526)', '`QR_UNKNOWN` (:528-548)', '`WRONG_SCOPE` (b) (:550-555)', '`WRONG_SCOPE` (c)-(g) (:557-562)', '`QR_EXPIRED`', 'Lazy expiry (:577-580)', '`GRANT_REVOKED` (:582-593)', '`GRANT_EXPIRED` (:594-605)', '`ALREADY_CONSUMED`', '`GRANT_NOT_ACTIVE` for any other state (:618-629)', '(:631-652)', '`VISIT_PARTY_CONFLICT`', '(:670-681)'];
+    let at = -1;
+    for (const k of order) { const i = sub.indexOf(k, at + 1); if (i <= at) throw new Error(`order: ${k}`); at = i; }
+    return `${order.length} steps in order`;
   });
 }
 
