@@ -271,4 +271,4 @@ Sources: `git log --merges --first-parent main`, `git diff --stat <merge>^1 <mer
   - **P2-109a**: no record of this id anywhere in git (UNVERIFIED).
 - **Security dispositions:** CLOSED: NF-13, NF-15, NF-16 (P2-108s), NF-17, OBS-7, OBS-8 (P2-112s), NF-18, OBS-12, OBS-13 on the delegation-commit route (P2-115s). OPEN: OBS-11 (Low), NF-14 (Medium, policy), OBS-6, OBS-9 (P2-113), RF-5, NF-6, OBS-1..5, Q5; OBS-13 party-neutral residual (404 RESERVATION_UNKNOWN for a non-uuid path id; Low). **RG-016 OPEN; SEC-004 OPEN; G1 simulated only.**
 - **RG-016:** not closed. Matrix (`docs/architecture/RG016_ACCEPTANCE_MATRIX.md`): Met 4, Not met 2 (PRD-009.1, T41 — no bus/walker dismissal route on HEAD), Blocked 1 (PRD-006.4, display not built), Unverified 3.
-- **Environment:** box inodes 65% at 5:47 PM CT (`df -i /`), down from 89% after P2-109e. Node_modules cleanup of idle worktrees is pending a decision.
+- **Environment:** box inodes 68% at 5:55 PM CT (coordinator `df -i /`), down from 96%; node_modules removed from idle worktrees (list: /workspace/rideguard-backups/inode-cleanup-20261030.txt). Pruning the worktrees themselves awaits Chandra.
