@@ -76,3 +76,7 @@ scripts/restore-p2092-throwaway.sh p2109_arrA_cloud
 /workspace/rideguard-wt-devops-p2109/evidence/test-runs/2026-10-30-p2-109-cutover-prep/scripts/restore-p2092-throwaway.sh p2109_arrc_cloud
 # [7d] 2026-10-30T14:34:35-0500
 /workspace/rideguard-wt-devops-p2109/evidence/test-runs/2026-10-30-p2-109-cutover-prep/scripts/restore-p2092-throwaway.sh p2109_arrd_cloud
+# [7e] 2026-10-30T14:35:37-0500
+/workspace/rideguard-wt-devops-p2109/evidence/test-runs/2026-10-30-p2-109-cutover-prep/scripts/restore-p2092-throwaway.sh p2109_arre_cloud
+# [7f] 2026-10-30T14:36:08-0500
+/workspace/rideguard-wt-devops-p2109/evidence/test-runs/2026-10-30-p2-109-cutover-prep/scripts/restore-p2092-throwaway.sh p2109_arrf_cloud

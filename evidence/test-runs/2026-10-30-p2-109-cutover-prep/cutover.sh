@@ -1,14 +1,14 @@
 #!/bin/bash
 # P2-109 RideGuard demo cutover: e453dc0 (p2089 worktree) -> 66775d3 (p2109 worktree, + P2-109 evidence).
 # Runs exactly ONE step per invocation, and only the step you name. There is NO default step.
-#   ./cutover.sh a|b|b-verify|c|d-plan|d|e|f|k|p|v|g|h|i|j|x|l|m|m-db|n
+#   ./cutover.sh a|b|b-verify|c|d-plan|d|e|f|k|k-dv|k-release|k-handoff|p|v|g|h|i|j|x|l|m|m-db|n
 # Read CUTOVER.md first. Every step prints PASS or "STOP: ..." (non-zero exit). On STOP do not continue.
 # Coordinator go is required before b..m. Item 13 apply and any DB restore require Chandra's approval
 # and are NOT implemented here (m-db and n only print / dry-run).
 set -uo pipefail
 STEP=${1:-}
-case "$STEP" in a|b|b-verify|c|d-plan|d|e|f|k|p|v|g|h|i|j|x|l|m|m-db|n) ;; *)
-  echo "usage: $0 <a|b|b-verify|c|d-plan|d|e|f|k|p|v|g|h|i|j|x|l|m|m-db|n>   (no default; one step per run; see CUTOVER.md)"; exit 64;; esac
+case "$STEP" in a|b|b-verify|c|d-plan|d|e|f|k|k-dv|k-release|k-handoff|p|v|g|h|i|j|x|l|m|m-db|n) ;; *)
+  echo "usage: $0 <a|b|b-verify|c|d-plan|d|e|f|k|k-dv|k-release|k-handoff|p|v|g|h|i|j|x|l|m|m-db|n>   (no default; one step per run; see CUTOVER.md)"; exit 64;; esac
 [ $# -eq 1 ] || { echo "STOP: exactly one argument (the step) is accepted"; exit 64; }
 
 # ---------- fixed targets ----------
@@ -33,7 +33,7 @@ RILEY=44444444-4444-4444-8444-444444444405    # only other Avery-linked, create_
 QUINN_VEHICLE=66666666-6666-4666-8666-666666666601  # Quinn Family vehicle (Oak)
 # Rehearsal mode (only g..l and n, against a throwaway cloud-api + DB): RG_CUTOVER_REHEARSAL=1 API=... CPORT=... CDB=...
 if [ "${RG_CUTOVER_REHEARSAL:-}" = 1 ]; then
-  case "$STEP" in k|p|v|g|h|i|j|x|l|n) ;; *) echo "STOP: rehearsal mode allows only k p v g h i j x l n"; exit 65;; esac
+  case "$STEP" in k|k-dv|k-release|k-handoff|p|v|g|h|i|j|x|l|n) ;; *) echo "STOP: rehearsal mode allows only k k-dv k-release k-handoff p v g h i j x l n"; exit 65;; esac
   [ "${CPORT:-}" != 5432 ] && [ -n "${API:-}" ] && [ "${API}" != http://127.0.0.1:4000 ] || { echo "STOP: rehearsal must not target :5432/:4000"; exit 65; }
   T=${RG_REHEARSAL_TAG:-rehearsal}; case "$T" in rehearsal*) ;; *) echo "STOP: RG_REHEARSAL_TAG must start with rehearsal"; exit 65;; esac
   RUN=$EV/$T-run; SEC=$SEC-$T
@@ -247,13 +247,41 @@ k) # GUARDIAN JOURNEY SMOKE + ARRIVAL on the Enhanced visit …11 / Jordan — r
   jq -e '.body.created == false' "$RUN/probes/k-arrival-staff.json" >/dev/null || stop "arrival created a second row"
   party11 > "$RUN/k-party-11-after.txt"; cat "$RUN/k-party-11-after.txt"
   pass "guardian today, bus change-request $CR created+cancelled (+replay), arrival 200 created:false; …11 party snapshot saved" ;;
+k-dv) # GUARDIAN-PATH fresh driver verification on …11 (API only: the Teacher EnhancedVerifierPanel enables its button only
+      # after a valid QR validate). Needed: the seeded verification eeee…01 (2026-09-25) predates Avery's party (2026-10-16)
+      # -> without it the handoff is 403 DRIVER_VERIFICATION_REQUIRED (rehearsal3 arrD).
+  [ -s "$RUN/k-party-11-after.txt" ] || stop "run k first"
+  party11 | diff "$RUN/k-party-11-after.txt" - >/dev/null || stop "…11 party changed since k"
+  req k-dv-guardian $VERIFIER POST "/v1/visits/$VISIT/driver-verifications" '{"driverPersonId":"guardian-avery-synthetic","approvedMethod":"staff_visual_id_check","authorizationRevision":1,"evidenceReference":"p2109-guardian-path"}' p2109-kdv-$(date +%s) 201 || stop "guardian driver verification"
+  ro "$CDB" "select dv.id, dv.recorded_at >= vp.recorded_at from driver_verification dv join visit_party vp on vp.visit_id=dv.visit_id and vp.student_id='$JORDAN' where dv.visit_id='$VISIT' order by dv.recorded_at desc limit 1" | tee "$RUN/k-dv-check.txt"
+  grep -q '|t$' "$RUN/k-dv-check.txt" || stop "newest verification not at/after Avery's party"
+  pass "guardian-path driver verification on …11 recorded after Avery's party" ;;
+k-release) # GUARDIAN reserve + commit on …11/Jordan, back to back (reservation TTL is short). Teacher GuardianPickupPanel = same calls.
+  [ -s "$RUN/probes/k-dv-guardian.json" ] || stop "run k-dv first"
+  [ "$(ro "$CDB" "select count(*) from release_reservation where visit_id='$VISIT' and student_id='$JORDAN'")" = 0 ] || stop "…11/Jordan already has a release_reservation"
+  req k-reserve $STAFF POST "/v1/visits/$VISIT/students/$JORDAN/reserve-release" "{\"sessionId\":\"$SESSION\",\"edgeEpoch\":1}" p2109-kres-$(date +%s) 200 || stop "guardian reserve"
+  jq -e '.body.partyType=="guardian"' "$RUN/probes/k-reserve.json" >/dev/null || stop "reserve partyType is not guardian"
+  RES=$(jq -r .body.reservationId "$RUN/probes/k-reserve.json")
+  req k-commit $STAFF POST "/v1/release-reservations/$RES/commit-consumption" '{}' p2109-kcom-$(date +%s) 200 || stop "guardian commit (reservation $RES left uncommitted; it expires by itself)"
+  party11 | diff "$RUN/k-party-11-after.txt" - >/dev/null || stop "…11 party changed"
+  pass "guardian reservation $RES reserved + committed; …11 party unchanged" ;;
+k-handoff) # GUARDIAN Enhanced handoff (electronic release authorization) for Jordan on …11 — the headline journey
+  [ -s "$RUN/probes/k-commit.json" ] || stop "run k-release first"
+  IFS='|' read -r DISID DISV DISS <<< "$(ro "$CDB" "select id||'|'||version||'|'||state from student_dismissal where session_id='$SESSION' and student_id='$JORDAN'")"
+  echo "  dismissal $DISID v$DISV $DISS"; [ "$DISS" = ready_for_pickup ] || stop "Jordan's dismissal is $DISS, not ready_for_pickup"
+  req k-handoff $STAFF POST "/v1/dismissals/$DISID/handoff" "{\"expectedVersion\":$DISV,\"visitId\":\"$VISIT\"}" p2109-khand-$(date +%s) 200 || stop "guardian handoff"
+  jq -e '.body.state=="release_authorized"' "$RUN/probes/k-handoff.json" >/dev/null || stop "handoff did not reach release_authorized"
+  party11 | diff "$RUN/k-party-11-after.txt" - >/dev/null || stop "…11 party changed"
+  pass "Jordan release_authorized on …11 (guardian Avery); …11 party unchanged" ;;
 # ------------------------------------------------------------------------------------------------
 p) # READ-ONLY: find the delegate journey's (visit, student) — must NOT be k's visit …11
   pair_check || exit 1
   pass "delegate pair: $(cat "$RUN/p-pair.txt")" ;;
-v) # OPTION ONLY (Coordinator decision, NOT chosen by DevOps): create a visit for an eligible student via the normal
-   # RCC route POST /v1/visits (rcc_operator). Refuses unless RG_P2109_VISIT_OPTION_APPROVED=1 is set by the operator.
-  [ "${RG_P2109_VISIT_OPTION_APPROVED:-}" = 1 ] || stop "step v is a Coordinator option and is not approved (set RG_P2109_VISIT_OPTION_APPROVED=1 only after Coordinator says so)"
+v) # SECOND VISIT for Riley via the normal RCC route POST /v1/visits (rcc_operator 3301; no seed, no direct DB write).
+   # APPROVED: RG Coordinator, 2:32 PM CT 2026-10-30, under Chandra's mandate to verify the principal journeys.
+   # Run as: RG_P2109_VISIT_OPTION_APPROVED=1 ./cutover.sh v   (the flag records that approval; v refuses without it)
+  [ "${RG_P2109_VISIT_OPTION_APPROVED:-}" = 1 ] || stop "step v needs RG_P2109_VISIT_OPTION_APPROVED=1 (approved by RG Coordinator 2:32 PM CT Oct 30 under Chandra's mandate)"
+  [ -s "$RUN/probes/k-handoff.json" ] || stop "run the guardian journey (k, k-dv, k-release, k-handoff) first"
   [ -s "$RUN/p-pair.txt" ] && stop "a pair already exists ($(cat "$RUN/p-pair.txt")); no visit needed"
   # Riley Quinn: Avery-linked, create_delegation, no restriction, Oak, no dismissal in the active session (read-only check below)
   [ "$(ro "$CDB" "select count(*) from student_dismissal where session_id='$SESSION' and student_id='$RILEY'")" = 0 ] || stop "Riley already has a dismissal in $SESSION"
@@ -266,7 +294,7 @@ g) # FRESH DELEGATION as Avery for the PAIR's student (POST /v1/delegations; cla
   [ -e "$SEC/claimToken" ] && stop "$SEC/claimToken exists from an earlier run: move it aside deliberately first"
   WS=$(date -u -d '-5 min' +%FT%T.000Z); WE=$(date -u -d '+6 hours' +%FT%T.000Z); KG=p2109-g-deleg-$(date +%s)
   echo "$KG" > "$RUN/g-idempotency-key.txt"
-  # schoolDate = the active session's date ($DDATE), so the grant matches the session it is presented in
+  # schoolDate = the active session's date ($DDATE = 2026-09-25): approved by RG Coordinator 2:32 PM CT Oct 30 (matches the session)
   req g-create-delegation $AVERY POST /v1/delegations "{\"studentId\":\"$DSTUDENT\",\"schoolDate\":\"$DDATE\",\"windowStart\":\"$WS\",\"windowEnd\":\"$WE\",\"delegateName\":\"Pat Synthetic\",\"delegateContact\":\"pat.synthetic@example.invalid\",\"consentAcknowledged\":true}" "$KG" 201 || stop "create delegation"
   jq -e --arg s "$DSTUDENT" '.body.state=="active" and .body.authorizationRevision==1 and .body.studentId==$s and (.body.claimToken|startswith("<redacted"))' "$RUN/probes/g-create-delegation.json" >/dev/null || stop "unexpected delegation body"
   [ -s "$SEC/claimToken" ] || stop "claimToken not captured (do NOT replay the same key: replays omit it)"
@@ -305,8 +333,10 @@ j) # FRESH DRIVER VERIFICATION on the PAIR's visit (exact Teacher EnhancedVerifi
   ro "$CDB" "select dv.id, dv.recorded_at >= vp.recorded_at as after_party from driver_verification dv join visit_party vp on vp.visit_id=dv.visit_id and vp.student_id='$DSTUDENT' where dv.visit_id='$DVISIT' order by dv.recorded_at desc limit 1" | tee "$RUN/j-dv-check.txt"
   grep -q '|t$' "$RUN/j-dv-check.txt" || stop "newest verification not at/after the delegate party"
   party11 | diff "$RUN/k-party-11-after.txt" - >/dev/null || stop "…11 party changed"
-  pass "driver_verification on $DVISIT at/after delegate party, rev $REV; …11 untouched" ;;
-x) # REHEARSAL ONLY: Enhanced handoff probe on the pair (reserve -> commit -> dismissal handoff). Not part of the demo.
+  pass "driver_verification on $DVISIT at/after delegate party, rev $REV; …11 untouched. Delegate journey ENDS here (no reserve/commit/handoff: see x)" ;;
+x) # REHEARSAL ONLY (never live): delegate reserve/commit/handoff probe on the pair. Live delegate journey ends at j
+   # because the handoff is 403 AUTHORIZATION_INVALID (no authorized_driver for Riley; seed-only) and committing would strand a consumed grant.
+   # Original header: Enhanced handoff probe on the pair (reserve -> commit -> dismissal handoff). Not part of the demo.
   [ "${RG_CUTOVER_REHEARSAL:-}" = 1 ] || stop "x is rehearsal-only (runbook §7b: no reserve/commit/handoff in the demo)"
   IFS='|' read -r DVISIT DSTUDENT DSESSION DDATE < "$RUN/p-pair.txt"; DID=$(cat "$RUN/g-delegation-id.txt")
   req x-reserve $STAFF POST "/v1/delegations/$DID/reserve-release" "{\"studentId\":\"$DSTUDENT\",\"sessionId\":\"$DSESSION\",\"authorizationRevision\":1,\"edgeEpoch\":${EDGE_EPOCH:-1},\"visitId\":\"$DVISIT\"}" p2109-x-res-$(date +%s) || stop "reserve"
@@ -320,9 +350,8 @@ x) # REHEARSAL ONLY: Enhanced handoff probe on the pair (reserve -> commit -> di
 # ------------------------------------------------------------------------------------------------
 l) # BEFORE/AFTER COUNTS: exact expected deltas for one clean k, (v), g, h, i, j run (scripts/l-expected-deltas*.txt)
   BASE_C=${BASE_C:-$RUN/f-counts-cloud.txt}; BASE_E=${BASE_E:-$RUN/f-counts-edge.txt}
-  EXP=$EV/scripts/l-expected-deltas.txt                                   # k only (p STOPped)
-  [ -e "$RUN/probes/g-create-delegation.json" ] && EXP=$EV/scripts/l-expected-deltas-pair.txt   # k + g..j on an existing pair
-  [ -e "$RUN/probes/v-create-visit.json" ] && EXP=$EV/scripts/l-expected-deltas-with-v.txt     # k + v + g..j
+  EXP=$EV/scripts/l-expected-deltas.txt                                   # full: k k-dv k-release k-handoff v g h i j
+  [ -e "$RUN/probes/v-create-visit.json" ] || EXP=$EV/scripts/l-expected-deltas-guardian-only.txt  # guardian journey only
   echo "  expected file: $(basename $EXP)"
   counts "$CDB" "$RUN/l-counts-after-cloud.txt"; counts "$EDB" "$RUN/l-counts-after-edge.txt"
   join -t= "$BASE_C" "$RUN/l-counts-after-cloud.txt" | awk -F= '$2!=$3{print $1" +"($3-$2)}' | sort > "$RUN/l-deltas-cloud.txt"

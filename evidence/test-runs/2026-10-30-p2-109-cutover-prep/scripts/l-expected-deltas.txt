@@ -1,6 +1,20 @@
-# Step l expected rideguard_cloud deltas: k ONLY (the live demo today: p STOPs, so g..j are not run). rideguard_edge: no change.
-# Derived from rehearsal2 (2026-10-30 14:26 CDT, :55432 copy). One clean run per step; replays add nothing.
-# k: change request (+1 row, +1 idem), cancel (+1 idem, +1 outbox 'pickup-plan-change.cancelled'), cancel replay (+0), arrival 200 created:false (+0).
-idempotency_record +2
+# Step l expected rideguard_cloud deltas: FULL chosen arrangement A (k k-dv k-release k-handoff v g h i j). rideguard_edge: no change.
+# Measured rehearsal4 (2026-10-30 ~14:38 CDT, fresh P2-092 restore + 0018, :4910, cutover.sh itself).
+# guardian part: see l-expected-deltas-guardian-only.txt. v: vehicle_visit +1, visit_student +1, student_dismissal +1 (Riley, expected), idem +1.
+# g: delegation +1, delegation_claim +1, idem +1. h: qr_presentation +1. i: qr_presentation +1, idem +1, visit_party +1 (NEW, Riley visit),
+# audit visit_party.qr_validate_record. j: driver_verification +1, idem +1, audit driver_verification.recorded.
+# Updated (not added) rows, expected: dismissal …221 (release_authorized v2), the change request (cancelled v2), the claim (access approved).
+# Must be unchanged: visit_party …11/Jordan (checked by i/j/k-*), vehicle_visit …11, pickup_plan, signal_command, all of rideguard_edge.
+audit_event +5
+delegation +1
+delegation_claim +1
+driver_verification +2
+idempotency_record +10
 outbox_event +1
 pickup_plan_change_request +1
+qr_presentation +2
+release_reservation +1
+student_dismissal +1
+vehicle_visit +1
+visit_party +1
+visit_student +1
