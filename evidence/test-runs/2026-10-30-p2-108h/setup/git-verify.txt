@@ -1,0 +1,27 @@
+git verify 2026-10-30 17:29:06 CDT
+HEAD 10fd82105b502bfc2f91f8aabdbfde55f7209492
+d30e6713 (Merge QA P2-108g (f5a52e12 PASS; NF-18 journey cases)) IS ancestor of 10fd8210
+51ceca76 (Merge Architect P2-097s (per-date release guard contract, INV-01 amendment)) IS ancestor of 10fd8210
+
+10fd8210 Merge P2-118r: RCC ALREADY_CONSUMED refusal mapping
+82e6c57a P2-118r: RCC maps 409 ALREADY_CONSUMED (per-date release) as refusal at handoff + confirm-physical; tests, real-API, evidence, handoff
+98b0ff6b Merge P2-115s: Security NF-18 recheck on f5a52e12 (NF-18/OBS-12/OBS-13 CLOSED; GO code-only restart)
+387765b8 P2-115s: handoff with dispositions (NF-18 CLOSED, OBS-12 CLOSED, OBS-13 CLOSED w/ residual), GO code-only restart, policy items
+5956f3a9 P2-115s: sqljs/PGlite regression x15 + suites on f5a52e12, OBS-13 SQL spy, README (oracle fix, per-case table), diff-review
+9c210d7f Merge P2-117b: P2-088 race test id generator fix (test-only, QA P2-108g F2)
+a9c47138 P2-117b: teardown record
+b2c93071 P2-117b: P2-088 race test ids: 8-hex shared counter with file tag 0881 + canonical-uuid guard (test only). 3-driver matrix 21/21 in all 6 leg orders (before: 3rd leg 0/7); default 14/14
+5e705fab P2-117b repro: P2-088 race file 3rd matrix leg fails (gSeq 0x100 -> 13-char uuid group). sqljs,pglite,pg 14/21 (pg leg 0/7); pg,sqljs,pglite 14/21 (PGlite leg 0/7). Test unchanged @d30e6713
+52ee94cf P2-115s: isolated NF-18 oracle (fresh date per case/round, strict I1-I7), control 27c4e6de baseline+fixed x3 drivers, f5a52e12 fixed x3 + pg lock stress
+
+--- git diff d30e6713..10fd8210 --stat (full)
+ .../vitest-realapi-all.log                         |   77 +
+ .../test/release-commit-race-p2-088.test.ts        |   11 +-
+ 144 files changed, 36889 insertions(+), 27 deletions(-)
+--- scoped apps/rcc
+ apps/rcc/realapi/p2118r.realapi.test.ts         | 219 ++++++++++++++++++++
+ apps/rcc/src/hooks/useLiveWorkspace.ts          |  61 +++---
+ apps/rcc/src/lib/p2118rAlreadyConsumed.test.tsx | 263 ++++++++++++++++++++++++
+ apps/rcc/src/lib/serverCodes.ts                 |  21 ++
+ 4 files changed, 538 insertions(+), 26 deletions(-)
+--- non-rcc, non-evidence/tests paths

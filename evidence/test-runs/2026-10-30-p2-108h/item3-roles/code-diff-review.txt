@@ -1,0 +1,138 @@
+# item 3 code-diff review 2026-10-30 17:42:57 CDT
+$ git diff --stat d30e6713..10fd8210 -- apps/rcc
+ apps/rcc/realapi/p2118r.realapi.test.ts         | 219 ++++++++++++++++++++
+ apps/rcc/src/hooks/useLiveWorkspace.ts          |  61 +++---
+ apps/rcc/src/lib/p2118rAlreadyConsumed.test.tsx | 263 ++++++++++++++++++++++++
+ apps/rcc/src/lib/serverCodes.ts                 |  21 ++
+ 4 files changed, 538 insertions(+), 26 deletions(-)
+
+$ git diff --stat d30e6713..10fd8210 -- apps/rcc/src/lib/rccRoles.ts apps/rcc/src/components apps/rcc/src/App.tsx apps/rcc/src/api apps/rcc/src/hooks/useOpsWorkspace.ts apps/rcc/src/lib/workspace.ts (expect empty)
+(end)
+
+$ git diff d30e6713..10fd8210 -- apps/rcc/src/lib/serverCodes.ts apps/rcc/src/hooks/useLiveWorkspace.ts
+diff --git a/apps/rcc/src/hooks/useLiveWorkspace.ts b/apps/rcc/src/hooks/useLiveWorkspace.ts
+index 53d8678e..ce6828c6 100644
+--- a/apps/rcc/src/hooks/useLiveWorkspace.ts
++++ b/apps/rcc/src/hooks/useLiveWorkspace.ts
+@@ -1,6 +1,6 @@
+ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+ import { buildDismissalHoldBody } from '../lib/holdBody.js';
+-import { explainServerCode } from '../lib/serverCodes.js';
++import { explainAlreadyConsumed, explainServerCode, isAlreadyConsumed } from '../lib/serverCodes.js';
+ import { classifyLiveError } from '../lib/liveErrorClass.js';
+ import { resolveSchoolDate, schoolTimezoneFromServer } from '../lib/schoolDate.js';
+ import { explainStageError, isStageValidationError, planStageBatch } from '../lib/stageBatch.js';
+@@ -598,33 +598,42 @@ export function useLiveWorkspace() {
+       if (highImpactDisabled) return;
+       await runAction('student handoff path', async () => {
+         let d = dismissal;
+-        if (d.state === 'staging_requested') {
+-          d = await client.acknowledgeStaging(d.dismissalId, d.version);
+-        }
+-        if (d.state === 'staging_acknowledged') {
+-          d = await client.markReady(d.dismissalId, d.version);
+-        }
+-        if (d.state === 'ready_for_pickup') {
+-          // Enhanced Jordan seed: pass seeded verificationId when known; API also
+-          // accepts any visit verification. Consume ≠ this handoff mint.
+-          const verificationId =
+-            visitId === OAKRIDGE.visitOakEnhanced
+-              ? OAKRIDGE.verificationJordanEnhanced
+-              : undefined;
+-          try {
+-            d = await handoffOrBlock(client, d, visitId, verificationId);
+-          } catch (err) {
+-            if (err instanceof HandoffVisitDisassociatedError) {
+-              setHandoffBlocks((prev) => ({ ...prev, [err.dismissalId]: err.message }));
++        try {
++          if (d.state === 'staging_requested') {
++            d = await client.acknowledgeStaging(d.dismissalId, d.version);
++          }
++          if (d.state === 'staging_acknowledged') {
++            d = await client.markReady(d.dismissalId, d.version);
++          }
++          if (d.state === 'ready_for_pickup') {
++            // Enhanced Jordan seed: pass seeded verificationId when known; API also
++            // accepts any visit verification. Consume ≠ this handoff mint.
++            const verificationId =
++              visitId === OAKRIDGE.visitOakEnhanced
++                ? OAKRIDGE.verificationJordanEnhanced
++                : undefined;
++            try {
++              d = await handoffOrBlock(client, d, visitId, verificationId);
++            } catch (err) {
++              if (err instanceof HandoffVisitDisassociatedError) {
++                setHandoffBlocks((prev) => ({ ...prev, [err.dismissalId]: err.message }));
++              }
++              throw err;
+             }
+-            throw err;
+           }
+-        }
+-        if (d.state === 'release_authorized' && d.releaseCommitId) {
+-          d = await client.confirmPhysicalHandoff(d.dismissalId, {
+-            expectedVersion: d.version,
+-            releaseCommitId: d.releaseCommitId,
+-          });
++          if (d.state === 'release_authorized' && d.releaseCommitId) {
++            d = await client.confirmPhysicalHandoff(d.dismissalId, {
++              expectedVersion: d.version,
++              releaseCommitId: d.releaseCommitId,
++            });
++          }
++        } catch (err) {
++          // P2-118r: 409 ALREADY_CONSUMED (handoff or confirm-physical-handoff) is shown beside this
++          // student as well as in the banner; applyError classifies it as a refusal (not a conflict).
++          if (err instanceof CloudApiError && isAlreadyConsumed(err)) {
++            setHandoffBlocks((prev) => ({ ...prev, [dismissal.dismissalId]: explainAlreadyConsumed(err.serverMessage) }));
++          }
++          throw err;
+         }
+         if (!session) return;
+         await reloadSessionLists(session.sessionId);
+diff --git a/apps/rcc/src/lib/serverCodes.ts b/apps/rcc/src/lib/serverCodes.ts
+index 6e4cc7d7..d2d0e4c7 100644
+--- a/apps/rcc/src/lib/serverCodes.ts
++++ b/apps/rcc/src/lib/serverCodes.ts
+@@ -58,6 +58,10 @@ export const SERVER_CODE_COPY: Record<string, string> = {
+   VISIT_DISASSOCIATED:
+     'This visit observation was disassociated (a recorded visit disassociation, not an exception resolution). It cannot be batched, staged, authorized to exit, or handed off. No re-link workflow exists, so the visit stays blocked.',
+   // P2-086 (R-2): handoff association check, which the server runs before VISIT_DISASSOCIATED.
++  // P2-118r (contract P2-097s, server P2-115b / NF-18): at most one release per student per school
++  // date. On the routes the RCC calls (handoff, confirm-physical-handoff) this code has only this
++  // meaning. A refusal, not a version conflict: a retry gets the same 409 and nothing changed.
++  ALREADY_CONSUMED: 'Already released today. This student already has a release on this school date.',
+   NOT_ASSOCIATED:
+     'This student is not associated with that visit in this session, so the handoff was refused. Nothing changed. Refresh to see the current state.',
+   // P2-086 (R-1) / P2-088 (D3): Enhanced handoff refusals (403). Party-neutral: the committed
+@@ -89,6 +93,8 @@ export function explainServerCode(code: string, message?: string, fallback = 'Th
+ export const NON_CONFLICT_409 = new Set([
+   'VISIT_DISASSOCIATED',
+   'NOT_ASSOCIATED',
++  // P2-118r: per-date release guard on handoff / confirm-physical-handoff (P2-097s).
++  'ALREADY_CONSUMED',
+   'RECONCILIATION_INCOMPLETE',
+   'DISPOSITION_INCOMPLETE',
+   'HELD_STAFF_REQUIRED',
+@@ -129,3 +135,18 @@ export const HANDOFF_VISIT_DISASSOCIATED_COPY =
+ export function explainHandoffDisassociated(message?: string): string {
+   return `VISIT_DISASSOCIATED: ${HANDOFF_VISIT_DISASSOCIATED_COPY}${message ? ` (${message})` : ''}`;
+ }
++
++/**
++ * TASK-P2-118r: 409 ALREADY_CONSUMED from POST /v1/dismissals/{id}/handoff or
++ * /confirm-physical-handoff ("This student already has a release on this school date",
++ * contract P2-097s). A business refusal: shown beside the student and in the banner, never as a
++ * version conflict, never as "denied". No override, retry, or new action is offered.
++ */
++export function isAlreadyConsumed(err: unknown): err is { status: number; code: string; message: string } {
++  const e = err as { status?: unknown; code?: unknown } | null;
++  return !!e && typeof e === 'object' && e.status === 409 && e.code === 'ALREADY_CONSUMED';
++}
++
++export function explainAlreadyConsumed(serverMessage?: string): string {
++  return explainServerCode('ALREADY_CONSUMED', serverMessage?.trim() || undefined);
++}
+
+$ grep -nE "role|Role|override|Override|canHold|hold" in the src diff (non-test)
+72:+ * version conflict, never as "denied". No override, retry, or new action is offered.
