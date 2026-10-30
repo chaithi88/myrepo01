@@ -1,0 +1,87 @@
+# product=f5a52e12 (worktree HEAD=52ee94cf, product diff vs f5a52e12: 0 files, dirty product files: 0) tree=/workspace/rideguard-wt-security-p2115s-f5a driver=pglite probe=regr-probe-p2091s-nf9.test.mts PROBE_EXPECT= PATTERN= STRESS= R2= R3=
+TAP version 13
+# Subtest: P2-091s item 9 / NF-9 (pglite) N2=4 N3=2
+    # Subtest: T0 guard: pg probe is on a throwaway port
+    ok 1 - T0 guard: pg probe is on a throwaway port
+      ---
+      duration_ms: 0.86751
+      ...
+# PROBE[pglite] S1 before={"id":"24237cbc","g":"bed3cd0d","del":null,"actor":"…3301","role":"pickup_staff","source":"checkpoint_confirm","at":"2026-10-30T22:02:56.448Z"}
+# PROBE[pglite] S1 QR validate -> 200/ok valid=true; after={"id":"24237cbc","g":null,"del":"47d67a70","actor":"…3305","role":"enhanced_verifier","source":"qr_validate","at":"2026-10-30T22:02:56.476Z"} sameRowId=true rows=1
+# PROBE[pglite] S1 audits before=["guardian_arrival_confirm:visit_party"] after=["guardian_arrival_confirm:visit_party","visit_party.qr_validate_replace:visit_party"]
+# PROBE[pglite] S1 guardian re-arrival after overwrite -> 409/VISIT_PARTY_CONFLICT
+# PROBE[pglite] S1 guardian/neutral reserve after overwrite -> 200/ok reservations=[{"src":"delegate","vp":"24237cbc","committed":false}]
+# PROBE[pglite] S1 neutral reserve partyType=delegate neutralCommit=200/ok; delegation-route reserve -> 409/VISIT_MISMATCH commit -> 409/VISIT_MISMATCH; handoff -> 200/ok; reservations=[{"src":"delegate","vp":"24237cbc","committed":true}] delegation=consumed mixed=0 xorBad=0
+    # Subtest: S1 guardian arrival first, then delegate QR validate (no reservation yet)
+    ok 2 - S1 guardian arrival first, then delegate QR validate (no reservation yet)
+      ---
+      duration_ms: 166.75718
+      ...
+# PROBE[pglite] S2 before={"id":"e65964cc","g":null,"del":"23bf67a2","actor":"…3305","role":"enhanced_verifier","source":"qr_validate","at":"2026-10-30T22:02:56.599Z"} guardian arrival -> 409/VISIT_PARTY_CONFLICT writes=[] after={"id":"e65964cc","g":null,"del":"23bf67a2","actor":"…3305","role":"enhanced_verifier","source":"qr_validate","at":"2026-10-30T22:02:56.599Z"} unchanged=true
+    # Subtest: S2 delegate QR first, then guardian arrival (expect 409 VISIT_PARTY_CONFLICT, row unchanged)
+    ok 3 - S2 delegate QR first, then guardian arrival (expect 409 VISIT_PARTY_CONFLICT, row unchanged)
+      ---
+      duration_ms: 51.295489
+      ...
+# PROBE[pglite] S3 before vp={"id":"b55f635b","g":"a52772a3","del":null,"actor":"…3301","role":"pickup_staff","source":"checkpoint_confirm","at":"2026-10-30T22:02:56.646Z"} res=[{"src":"guardian","vp":"b55f635b","committed":false}]
+# PROBE[pglite] S3 QR -> 409/VISIT_PARTY_CONFLICT valid=undefined; after vp={"id":"b55f635b","g":"a52772a3","del":null,"actor":"…3301","role":"pickup_staff","source":"checkpoint_confirm","at":"2026-10-30T22:02:56.646Z"} res=[{"src":"guardian","vp":"b55f635b","committed":false}] mixed=0 xorBad=0
+# PROBE[pglite] S3 guardian commit of pre-QR reservation -> 200/ok (resolveRecordedParty now delegate; sameParty authorizationProtocolService.ts:1099-1104)
+# PROBE[pglite] S3 then delegate reserve -> 409/VISIT_MISMATCH commit -> 409/VISIT_MISMATCH; handoff -> 200/ok handoffCommit=def2e85c delegation=active/; reservations=[{"src":"guardian","vp":"b55f635b","committed":true}] mixed=0 audits=["release.reserve:release_reservation","release.commit:release_reservation"]
+    # Subtest: S3 guardian arrival + guardian reservation (pending), then delegate QR validate
+    ok 4 - S3 guardian arrival + guardian reservation (pending), then delegate QR validate
+      ---
+      duration_ms: 102.711957
+      ...
+# PROBE[pglite] S4 before vp={"id":"4232a65d","g":"d09d1175","del":null,"actor":"…3301","role":"pickup_staff","source":"checkpoint_confirm","at":"2026-10-30T22:02:56.750Z"} res=[{"src":"guardian","vp":"4232a65d","committed":true}] mixed=0
+# PROBE[pglite] S4 QR after guardian commit -> 409/VISIT_PARTY_CONFLICT valid=undefined reason=-; after vp={"id":"4232a65d","g":"d09d1175","del":null,"actor":"…3301","role":"pickup_staff","source":"checkpoint_confirm","at":"2026-10-30T22:02:56.750Z"} res=[{"src":"guardian","vp":"4232a65d","committed":true}] mixed=0 xorBad=0
+# PROBE[pglite] S4 delegate reserve -> 409/VISIT_MISMATCH; handoff -> 200/ok usesGuardianCommit=true; vp at handoff names=guardian; delegation=active; audits=["guardian_arrival_confirm:visit_party","release.reserve:release_reservation","release.commit:release_reservation"]
+    # Subtest: S4 guardian arrival + reserve + COMMIT, then delegate QR validate; guardian handoff afterwards
+    ok 5 - S4 guardian arrival + reserve + COMMIT, then delegate QR validate; guardian handoff afterwards
+      ---
+      duration_ms: 97.392226
+      ...
+# PROBE[pglite] S4b QR -> 409/VISIT_PARTY_CONFLICT valid=undefined; original guardian restricted; handoff -> 403/AUTHORIZATION_INVALID
+    # Subtest: S4b S4 variant: original guardian restricted after the overwrite -> handoff
+    ok 6 - S4b S4 variant: original guardian restricted after the overwrite -> handoff
+      ---
+      duration_ms: 72.249349
+      ...
+# PROBE[pglite] R1 qr-vs-guardian rounds=4 x2 histogram={"200/ok":8,"409/VISIT_PARTY_CONFLICT":4,"409/VISIT_MISMATCH":4} 5xx=0 commits guardian=4 delegate=0 none=0 handoffsOk=4 guardianRowOverwrittenRounds=0 mixedBindingRounds=0 5xxAt=[] bad=0 
+    # Subtest: R1 QR validate+delegate reserve/commit vs guardian reserve/commit (guardian already arrived) x2
+    ok 7 - R1 QR validate+delegate reserve/commit vs guardian reserve/commit (guardian already arrived) x2
+      ---
+      duration_ms: 345.955937
+      ...
+# PROBE[pglite] R2 qr-vs-guardian rounds=2 x3 histogram={"200/ok":4,"409/VISIT_PARTY_CONFLICT":4,"409/VISIT_MISMATCH":4} 5xx=0 commits guardian=2 delegate=0 none=0 handoffsOk=2 guardianRowOverwrittenRounds=0 mixedBindingRounds=0 5xxAt=[] bad=0 
+    # Subtest: R2 same, with two delegates x3
+    ok 8 - R2 same, with two delegates x3
+      ---
+      duration_ms: 199.144226
+      ...
+# PROBE[pglite] R3 arrival-vs-qr rounds=4 x2 histogram={"200/ok":8} 5xx=0 5xxAt=[] finalParty guardian=0 delegate=4 none=0 bad=0 
+    # Subtest: R3 fresh visit: guardian arrival vs delegate QR validate x2
+    ok 9 - R3 fresh visit: guardian arrival vs delegate QR validate x2
+      ---
+      duration_ms: 109.335682
+      ...
+# PROBE[pglite] R4 arrival-vs-qr rounds=2 x3 histogram={"200/ok":6} 5xx=0 5xxAt=[] finalParty guardian=0 delegate=2 none=0 bad=0 
+    # Subtest: R4 fresh visit: guardian arrival vs two delegate QR validates x3
+    ok 10 - R4 fresh visit: guardian arrival vs two delegate QR validates x3
+      ---
+      duration_ms: 81.079599
+      ...
+    1..10
+ok 1 - P2-091s item 9 / NF-9 (pglite) N2=4 N3=2
+  ---
+  duration_ms: 3214.564381
+  type: 'suite'
+  ...
+1..1
+# tests 10
+# suites 1
+# pass 10
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 23659.151189

@@ -1,0 +1,1033 @@
+# product=27c4e6de (worktree HEAD=27c4e6de, product diff vs 27c4e6de: 0 files, dirty product files: 0) tree=/workspace/rideguard-wt-security-p2115s-ctl27c driver=pg probe=probe-p2115s-oracle.test.mts PROBE_EXPECT=fixed PATTERN= STRESS= R2= R3=
+TAP version 13
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-115s","file":"/workspace/rideguard-wt-security-p2115s-f5a/evidence/test-runs/2026-10-30-p2-115s-security-nf18-recheck/probe-p2115s-oracle.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55883,"urlHost":"127.0.0.1","urlPort":55883,"url":"postgresql://rgsec:***@127.0.0.1:55883/rg_sec_p2115s_7318d8337cec46ad","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55883,"current_database":"rg_sec_p2115s_7318d8337cec46ad","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-30T21:56:05.496Z"}
+# PROBE[pg] J1 :: commit 200/ok handoff 200/ok confirm 200/ok | date=2031-01-06 sessions=1 commits=1 released=1 handed_over=1 5xx=0
+# Subtest: P2-115s isolated NF-18 oracle (pg, expect=fixed)
+    # Subtest: J1 single-session guardian journey (reserve, commit, verify, handoff, confirm) on a fresh date
+    ok 1 - J1 single-session guardian journey (reserve, commit, verify, handoff, confirm) on a fresh date
+      ---
+      duration_ms: 80.85679
+      ...
+# PROBE[pg] J2 :: commit 200/ok handoff 200/ok confirm 200/ok | date=2031-01-07 sessions=1 commits=1 released=1 handed_over=1 grantCommits=1 5xx=0
+    # Subtest: J2 single-session delegate journey (validate, reserve, commit, verify, handoff, confirm) on a fresh date
+    ok 2 - J2 single-session delegate journey (validate, reserve, commit, verify, handoff, confirm) on a fresh date
+      ---
+      duration_ms: 50.671195
+      ...
+# PROBE[pg] !!! G1: I6 second commit expected 409/ALREADY_CONSUMED, got 200/ok
+# PROBE[pg] !!! G1: I6 refused commit wrote something [{"d":"{\\"state\\":\\"ready_for_pickup\\",\\"version\\":1,\\"release_commit_id\\":null}","res":"null","g":"-","audit":16},{"d":"{\\"state\\":\\"ready_for_pickup\\",\\"version\\":1,\\"release_commit_id\\":null}","res":"3b939ca7-76bc-405d-8242-d26a8f987054","g":"-","audit":17}]
+# PROBE[pg] !!! G1: idempotency record stored for a refusal
+# PROBE[pg] !!! G1: second handoff not refused 200/ok
+# PROBE[pg] !!! G1: loser dismissal changed [{"state":"ready_for_pickup","version":1,"release_commit_id":null},{"state":"release_authorized","version":2,"release_commit_id":"3b939ca7-76bc-405d-8242-d26a8f987054"}]
+# PROBE[pg] !!! G1: I1 2 commits
+# PROBE[pg] !!! G1: I2 2 released
+# PROBE[pg] !!! G1: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=1
+# PROBE[pg] G1 :: 1st(g) commit 200/ok handoff 200/ok confirm 200/ok | 2nd(g) 2nd commit 200/ok idem=1 wrote=true | 2nd handoff 200/ok idem=1 | confirm(w/ 1st commit id) 409/RELEASE_COMMIT_MISMATCH | dismissal ready_for_pickup->release_authorized | date=2031-01-08 sessions=2 commits=2 released=2 handed_over=1 5xx=0
+    # Subtest: G1 same guardian: release in S1, then same guardian in S2 (same date)
+    ok 3 - G1 same guardian: release in S1, then same guardian in S2 (same date)
+      ---
+      duration_ms: 78.874093
+      ...
+# PROBE[pg] !!! G2: I6 second commit expected 409/ALREADY_CONSUMED, got 200/ok
+# PROBE[pg] !!! G2: I6 refused commit wrote something [{"d":"{\\"state\\":\\"ready_for_pickup\\",\\"version\\":1,\\"release_commit_id\\":null}","res":"null","g":"-","audit":26},{"d":"{\\"state\\":\\"ready_for_pickup\\",\\"version\\":1,\\"release_commit_id\\":null}","res":"9a90f4dd-b7d9-4f16-81ac-bf6d58688e48","g":"-","audit":27}]
+# PROBE[pg] !!! G2: idempotency record stored for a refusal
+# PROBE[pg] !!! G2: second handoff not refused 200/ok
+# PROBE[pg] !!! G2: loser dismissal changed [{"state":"ready_for_pickup","version":1,"release_commit_id":null},{"state":"release_authorized","version":2,"release_commit_id":"9a90f4dd-b7d9-4f16-81ac-bf6d58688e48"}]
+# PROBE[pg] !!! G2: I1 2 commits
+# PROBE[pg] !!! G2: I2 2 released
+# PROBE[pg] !!! G2: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=1
+# PROBE[pg] G2 :: 1st(g) commit 200/ok handoff 200/ok confirm 200/ok | 2nd(g2) 2nd commit 200/ok idem=1 wrote=true | 2nd handoff 200/ok idem=1 | confirm(w/ 1st commit id) 409/RELEASE_COMMIT_MISMATCH | dismissal ready_for_pickup->release_authorized | date=2031-01-09 sessions=2 commits=2 released=2 handed_over=1 5xx=0
+    # Subtest: G2 two guardians: guardian\#1 in S1, guardian\#2 in S2
+    ok 4 - G2 two guardians: guardian\#1 in S1, guardian\#2 in S2
+      ---
+      duration_ms: 117.519785
+      ...
+# PROBE[pg] !!! G3: I6 second commit expected 409/ALREADY_CONSUMED, got 200/ok
+# PROBE[pg] !!! G3: I6 refused commit wrote something [{"d":"{\\"state\\":\\"ready_for_pickup\\",\\"version\\":1,\\"release_commit_id\\":null}","res":"null","g":"-","audit":34},{"d":"{\\"state\\":\\"ready_for_pickup\\",\\"version\\":1,\\"release_commit_id\\":null}","res":"60553d96-c761-4f9f-8b2b-29c03d7deddd","g":"-","audit":35}]
+# PROBE[pg] !!! G3: idempotency record stored for a refusal
+# PROBE[pg] !!! G3: second handoff not refused 200/ok
+# PROBE[pg] !!! G3: loser dismissal changed [{"state":"ready_for_pickup","version":1,"release_commit_id":null},{"state":"release_authorized","version":2,"release_commit_id":"60553d96-c761-4f9f-8b2b-29c03d7deddd"}]
+# PROBE[pg] !!! G3: I1 2 commits
+# PROBE[pg] !!! G3: I2 2 released
+# PROBE[pg] !!! G3: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=1
+# PROBE[pg] G3 :: 1st(d) commit 200/ok handoff 200/ok confirm 200/ok | 2nd(g) 2nd commit 200/ok idem=1 wrote=true | 2nd handoff 200/ok idem=1 | confirm(w/ 1st commit id) 409/RELEASE_COMMIT_MISMATCH | dismissal ready_for_pickup->release_authorized | date=2031-01-10 sessions=2 commits=2 released=2 handed_over=1 5xx=0
+    # Subtest: G3 delegate-then-guardian: delegate in S1, guardian in S2
+    ok 5 - G3 delegate-then-guardian: delegate in S1, guardian in S2
+      ---
+      duration_ms: 72.825584
+      ...
+# PROBE[pg] !!! G4: I6 second commit expected 409/ALREADY_CONSUMED, got 200/ok
+# PROBE[pg] !!! G4: I6 refused commit wrote something [{"d":"{\\"state\\":\\"ready_for_pickup\\",\\"version\\":1,\\"release_commit_id\\":null}","res":"null","g":"{\\"state\\":\\"active\\",\\"version\\":1,\\"consumption_release_commit_id\\":null}","audit":43},{"d":"{\\"state\\":\\"ready_for_pickup\\",\\"version\\":1,\\"release_commit_id\\":null}","res":"aeaaf43a-55b1-4876-9e87-b0e0f628a27b","g":"{\\"state\\":\\"consumed\\",\\"version\\":2,\\"consumption_release_commit_id\\":\\"aeaaf43a-55b1-4876-9e87-b0e0f628a27b\\"}","audit":43}]
+# PROBE[pg] !!! G4: idempotency record stored for a refusal
+# PROBE[pg] !!! G4: second handoff not refused 200/ok
+# PROBE[pg] !!! G4: loser dismissal changed [{"state":"ready_for_pickup","version":1,"release_commit_id":null},{"state":"release_authorized","version":2,"release_commit_id":"aeaaf43a-55b1-4876-9e87-b0e0f628a27b"}]
+# PROBE[pg] !!! G4: I1 2 commits
+# PROBE[pg] !!! G4: I2 2 released
+# PROBE[pg] !!! G4: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=1
+# PROBE[pg] G4 :: 1st(g) commit 200/ok handoff 200/ok confirm 200/ok | 2nd(d) 2nd commit 200/ok idem=1 wrote=true | 2nd handoff 200/ok idem=1 | confirm(w/ 1st commit id) 409/RELEASE_COMMIT_MISMATCH | dismissal ready_for_pickup->release_authorized | date=2031-01-11 sessions=2 commits=2 released=2 handed_over=1 grantCommits=1 5xx=0
+    # Subtest: G4 guardian-then-delegate: guardian in S1, delegate in S2 (grant must stay active, untouched)
+    ok 6 - G4 guardian-then-delegate: guardian in S1, delegate in S2 (grant must stay active, untouched)
+      ---
+      duration_ms: 66.823756
+      ...
+# PROBE[pg] !!! STD S2 handoff expected 409/ALREADY_CONSUMED got 200/ok
+# PROBE[pg] !!! STD S2 refusal wrote something
+# PROBE[pg] !!! STD: I2 2 released
+# PROBE[pg] !!! STD: I3 2 handed_over
+# PROBE[pg] !!! STD: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2
+# PROBE[pg] STD :: S1: handoff 200/ok confirm 200/ok state=handed_over | S2: handoff 200/ok confirm 200/ok state=handed_over | date=2031-01-12 sessions=2 commits=0 released=2 handed_over=2 5xx=0
+    # Subtest: STD Standard: two STANDARD sessions, handoff+confirm in S1 then S2
+    ok 7 - STD Standard: two STANDARD sessions, handoff+confirm in S1 then S2
+      ---
+      duration_ms: 37.557567
+      ...
+# PROBE[pg] !!! X2: I6 second commit expected 409/ALREADY_CONSUMED, got 200/ok
+# PROBE[pg] !!! X2: I6 refused commit wrote something [{"d":"{\\"state\\":\\"ready_for_pickup\\",\\"version\\":1,\\"release_commit_id\\":null}","res":"null","g":"-","audit":54},{"d":"{\\"state\\":\\"ready_for_pickup\\",\\"version\\":1,\\"release_commit_id\\":null}","res":"a07127ea-7bf5-4d62-92b1-e34387fa911e","g":"-","audit":55}]
+# PROBE[pg] !!! X2: idempotency record stored for a refusal
+# PROBE[pg] !!! X2: second handoff not refused 200/ok
+# PROBE[pg] !!! X2: loser dismissal changed [{"state":"ready_for_pickup","version":1,"release_commit_id":null},{"state":"release_authorized","version":2,"release_commit_id":"a07127ea-7bf5-4d62-92b1-e34387fa911e"}]
+# PROBE[pg] !!! X2 delegate commit expected 409/ALREADY_CONSUMED got 200/ok
+# PROBE[pg] !!! X2: I1 3 commits
+# PROBE[pg] !!! X2: I2 2 released
+# PROBE[pg] !!! X2: liveness expected exactly 1 commit + 1 handed_over, got commits=3 handed=1
+# PROBE[pg] X2 :: S1 commit 200/ok handoff 200/ok confirm 200/ok | S2(new) 2nd commit 200/ok idem=1 wrote=true | 2nd handoff 200/ok idem=1 | confirm(w/ 1st commit id) 409/RELEASE_COMMIT_MISMATCH | dismissal ready_for_pickup->release_authorized | S3(new) delegate validate 200/valid reserve 200/ok commit 200/ok | date=2031-01-13 sessions=3 commits=3 released=2 handed_over=1 5xx=0
+    # Subtest: X2 explicit same-day second release: S2 created and started AFTER the S1 handover; guardian then delegate then Standard-style handoff all refused
+    ok 8 - X2 explicit same-day second release: S2 created and started AFTER the S1 handover; guardian then delegate then Standard-style handoff all refused
+      ---
+      duration_ms: 82.042005
+      ...
+# PROBE[pg] E-DATE :: 2031-01-14: commit 200/ok handoff 200/ok confirm 200/ok | 2031-01-15: commit 200/ok handoff 200/ok confirm 200/ok | date=2031-01-14 sessions=1 commits=1 released=1 handed_over=1 5xx=0 | date=2031-01-15 sessions=1 commits=1 released=1 handed_over=1 5xx=0
+    # Subtest: E-DATE a different date still works after a release (same student, same guardian)
+    ok 9 - E-DATE a different date still works after a release (same student, same guardian)
+      ---
+      duration_ms: 59.067067
+      ...
+# PROBE[pg] E-SCHOOL :: Pine RCC POST /v1/visits with Riley(Oak) -> 403/CROSS_SCHOOL_DENIED (student ids are school-scoped; lock key includes schoolId)
+    # Subtest: E-SCHOOL different school: Pine session + Riley (Oak) on a visit; Pine guardian route
+    ok 10 - E-SCHOOL different school: Pine session + Riley (Oak) on a visit; Pine guardian route
+      ---
+      duration_ms: 2.302113
+      ...
+# PROBE[pg] !!! CLOSED: I6 second commit expected 409/ALREADY_CONSUMED, got 200/ok
+# PROBE[pg] !!! CLOSED: I6 refused commit wrote something [{"d":"{\\"state\\":\\"ready_for_pickup\\",\\"version\\":1,\\"release_commit_id\\":null}","res":"null","g":"-","audit":76},{"d":"{\\"state\\":\\"ready_for_pickup\\",\\"version\\":1,\\"release_commit_id\\":null}","res":"75fd8f57-1f5a-487a-b107-4ecda0fdf18e","g":"-","audit":77}]
+# PROBE[pg] !!! CLOSED: idempotency record stored for a refusal
+# PROBE[pg] !!! CLOSED: second handoff not refused 200/ok
+# PROBE[pg] !!! CLOSED: loser dismissal changed [{"state":"ready_for_pickup","version":1,"release_commit_id":null},{"state":"release_authorized","version":2,"release_commit_id":"75fd8f57-1f5a-487a-b107-4ecda0fdf18e"}]
+# PROBE[pg] !!! CLOSED: I1 2 commits
+# PROBE[pg] !!! CLOSED: I2 2 released
+# PROBE[pg] !!! CLOSED: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=1
+# PROBE[pg] CLOSED :: S1 commit 200/ok handoff 200/ok confirm 200/ok | close api 409/RECONCILIATION_INCOMPLETE -> SQL stand-in status=closed status=closed | S2 2nd commit 200/ok idem=1 wrote=true | 2nd handoff 200/ok idem=1 | confirm(w/ 1st commit id) n/a | dismissal ready_for_pickup->release_authorized | date=2031-01-17 sessions=2 commits=2 released=2 handed_over=1 5xx=0
+    # Subtest: CLOSED (a): release in S1, S1 CLOSED via API, then release in S2 same date
+    ok 11 - CLOSED (a): release in S1, S1 CLOSED via API, then release in S2 same date
+      ---
+      duration_ms: 65.013139
+      ...
+# PROBE[pg] !!! HOLD-C: I1 2 commits
+# PROBE[pg] !!! HOLD-C: S2 commit expected fail-closed 409/ALREADY_CONSUMED, got 200/ok
+# PROBE[pg] HOLD-C :: S1 commit 200/ok -> hold 200/ok S1 state=held commitOnDismissal=null | S1 recovery: ready 409/INVALID_TRANSITION handoff 403/NOT_READY | S2: commit 200/ok handoff 200/ok confirm 200/ok | date=2031-01-18 sessions=2 commits=2 released=1 handed_over=1 5xx=0 | STRANDED=false
+    # Subtest: HOLD-C (b): S1 commit then hold; S2 release; S1 recovery
+    ok 12 - HOLD-C (b): S1 commit then hold; S2 release; S1 recovery
+      ---
+      duration_ms: 59.913711
+      ...
+# PROBE[pg] !!! HOLD-H: I1 2 commits
+# PROBE[pg] !!! HOLD-H: I2 2 released
+# PROBE[pg] !!! HOLD-H: S2 commit expected fail-closed 409/ALREADY_CONSUMED, got 200/ok
+# PROBE[pg] HOLD-H :: S1 commit 200/ok handoff 200/ok -> hold 200/ok S1 state=held commitOnDismissal=SET | S1 recovery: ready 409/INVALID_TRANSITION handoff 403/NOT_READY | S2: commit 200/ok handoff 200/ok confirm 200/ok | date=2031-01-19 sessions=2 commits=2 released=2 handed_over=1 5xx=0 | STRANDED=false
+    # Subtest: HOLD-H (b): S1 commit+handoff (release_authorized) then hold; S2 release; S1 recovery
+    ok 13 - HOLD-H (b): S1 commit+handoff (release_authorized) then hold; S2 release; S1 recovery
+      ---
+      duration_ms: 63.902022
+      ...
+# PROBE[pg] !!! RET-C: I1 2 commits
+# PROBE[pg] !!! RET-C: S2 commit expected fail-closed 409/ALREADY_CONSUMED, got 200/ok
+# PROBE[pg] RET-C :: S1 commit 200/ok -> retain 200/ok S1 state=dismissed_other_method commitOnDismissal=null | S1 recovery: ready 409/INVALID_TRANSITION handoff 403/NOT_READY | S2: commit 200/ok handoff 200/ok confirm 200/ok | date=2031-01-20 sessions=2 commits=2 released=1 handed_over=1 5xx=0 | STRANDED=false
+    # Subtest: RET-C (b): S1 commit then retain (dismissed_other_method); S2 release
+    ok 14 - RET-C (b): S1 commit then retain (dismissed_other_method); S2 release
+      ---
+      duration_ms: 58.696589
+      ...
+# PROBE[pg] OTHER :: S1 commit n/a -> otherNoCommit 200/ok S1 state=dismissed_other_method commitOnDismissal=null | S1 recovery: ready 409/INVALID_TRANSITION handoff 403/AUTHORIZATION_INVALID | S2: commit 200/ok handoff 200/ok confirm 200/ok | date=2031-01-21 sessions=2 commits=1 released=1 handed_over=1 5xx=0 | STRANDED=false
+    # Subtest: OTHER (record): S1 dismissed_other_method WITHOUT any commit; S2 release is allowed (not a release)
+    ok 15 - OTHER (record): S1 dismissed_other_method WITHOUT any commit; S2 release is allowed (not a release)
+      ---
+      duration_ms: 48.259677
+      ...
+# PROBE[pg] !!! GR2\#0: I1 2 commits
+# PROBE[pg] !!! GR2\#0: I2 2 released
+# PROBE[pg] !!! GR2\#0: I3 2 handed_over
+# PROBE[pg] !!! GR2\#0: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2
+# PROBE[pg] !!! GR2\#0: I7 commits 200/ok,200/ok
+# PROBE[pg] !!! GR2\#1: I1 2 commits
+# PROBE[pg] !!! GR2\#1: I2 2 released
+# PROBE[pg] !!! GR2\#1: I3 2 handed_over
+# PROBE[pg] !!! GR2\#1: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2
+# PROBE[pg] !!! GR2\#1: I7 commits 200/ok,200/ok
+# PROBE[pg] !!! GR2\#2: I1 2 commits
+# PROBE[pg] !!! GR2\#2: I2 2 released
+# PROBE[pg] !!! GR2\#2: I3 2 handed_over
+# PROBE[pg] !!! GR2\#2: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2
+# PROBE[pg] !!! GR2\#2: I7 commits 200/ok,200/ok
+# PROBE[pg] !!! GR2\#3: I1 2 commits
+# PROBE[pg] !!! GR2\#3: I2 2 released
+# PROBE[pg] !!! GR2\#3: I3 2 handed_over
+# PROBE[pg] !!! GR2\#3: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2
+# PROBE[pg] !!! GR2\#3: I7 commits 200/ok,200/ok
+# PROBE[pg] !!! GR2\#4: I1 2 commits
+# PROBE[pg] !!! GR2\#4: I2 2 released
+# PROBE[pg] !!! GR2\#4: I3 2 handed_over
+# PROBE[pg] !!! GR2\#4: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2
+# PROBE[pg] !!! GR2\#4: I7 commits 200/ok,200/ok
+# PROBE[pg] !!! GR2\#5: I1 2 commits
+# PROBE[pg] !!! GR2\#5: I2 2 released
+# PROBE[pg] !!! GR2\#5: I3 2 handed_over
+# PROBE[pg] !!! GR2\#5: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2
+# PROBE[pg] !!! GR2\#5: I7 commits 200/ok,200/ok
+# PROBE[pg] !!! GR2\#6: I1 2 commits
+# PROBE[pg] !!! GR2\#6: I2 2 released
+# PROBE[pg] !!! GR2\#6: I3 2 handed_over
+# PROBE[pg] !!! GR2\#6: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2
+# PROBE[pg] !!! GR2\#6: I7 commits 200/ok,200/ok
+# PROBE[pg] !!! GR2\#7: I1 2 commits
+# PROBE[pg] !!! GR2\#7: I2 2 released
+# PROBE[pg] !!! GR2\#7: I3 2 handed_over
+# PROBE[pg] !!! GR2\#7: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2
+# PROBE[pg] !!! GR2\#7: I7 commits 200/ok,200/ok
+# PROBE[pg] !!! GR2\#8: I1 2 commits
+# PROBE[pg] !!! GR2\#8: I2 2 released
+# PROBE[pg] !!! GR2\#8: I3 2 handed_over
+# PROBE[pg] !!! GR2\#8: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2
+# PROBE[pg] !!! GR2\#8: I7 commits 200/ok,200/ok
+# PROBE[pg] !!! GR2\#9: I1 2 commits
+# PROBE[pg] !!! GR2\#9: I2 2 released
+# PROBE[pg] !!! GR2\#9: I3 2 handed_over
+# PROBE[pg] !!! GR2\#9: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2
+# PROBE[pg] !!! GR2\#9: I7 commits 200/ok,200/ok
+# PROBE[pg] !!! GR2\#10: I1 2 commits
+# PROBE[pg] !!! GR2\#10: I2 2 released
+# PROBE[pg] !!! GR2\#10: I3 2 handed_over
+# PROBE[pg] !!! GR2\#10: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2
+# PROBE[pg] !!! GR2\#10: I7 commits 200/ok,200/ok
+# PROBE[pg] !!! GR2\#11: I1 2 commits
+# PROBE[pg] !!! GR2\#11: I2 2 released
+# PROBE[pg] !!! GR2\#11: I3 2 handed_over
+# PROBE[pg] !!! GR2\#11: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2
+# PROBE[pg] !!! GR2\#11: I7 commits 200/ok,200/ok
+# PROBE[pg] !!! GR2\#12: I1 2 commits
+# PROBE[pg] !!! GR2\#12: I2 2 released
+# PROBE[pg] !!! GR2\#12: I3 2 handed_over
+# PROBE[pg] !!! GR2\#12: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2
+# PROBE[pg] !!! GR2\#12: I7 commits 200/ok,200/ok
+# PROBE[pg] !!! GR2\#13: I1 2 commits
+# PROBE[pg] !!! GR2\#13: I2 2 released
+# PROBE[pg] !!! GR2\#13: I3 2 handed_over
+# PROBE[pg] !!! GR2\#13: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2
+# PROBE[pg] !!! GR2\#13: I7 commits 200/ok,200/ok
+# PROBE[pg] !!! GR2\#14: I1 2 commits
+# PROBE[pg] !!! GR2\#14: I2 2 released
+# PROBE[pg] !!! GR2\#14: I3 2 handed_over
+# PROBE[pg] !!! GR2\#14: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2
+# PROBE[pg] !!! GR2\#14: I7 commits 200/ok,200/ok
+# PROBE[pg] !!! GR2\#15: I1 2 commits
+# PROBE[pg] !!! GR2\#15: I2 2 released
+# PROBE[pg] !!! GR2\#15: I3 2 handed_over
+# PROBE[pg] !!! GR2\#15: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2
+# PROBE[pg] !!! GR2\#15: I7 commits 200/ok,200/ok
+# PROBE[pg] !!! GR2\#16: I1 2 commits
+# PROBE[pg] !!! GR2\#16: I2 2 released
+# PROBE[pg] !!! GR2\#16: I3 2 handed_over
+# PROBE[pg] !!! GR2\#16: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2
+# PROBE[pg] !!! GR2\#16: I7 commits 200/ok,200/ok
+# PROBE[pg] !!! GR2\#17: I1 2 commits
+# PROBE[pg] !!! GR2\#17: I2 2 released
+# PROBE[pg] !!! GR2\#17: I3 2 handed_over
+# PROBE[pg] !!! GR2\#17: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2
+# PROBE[pg] !!! GR2\#17: I7 commits 200/ok,200/ok
+# PROBE[pg] !!! GR2\#18: I1 2 commits
+# PROBE[pg] !!! GR2\#18: I2 2 released
+# PROBE[pg] !!! GR2\#18: I3 2 handed_over
+# PROBE[pg] !!! GR2\#18: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2
+# PROBE[pg] !!! GR2\#18: I7 commits 200/ok,200/ok
+# PROBE[pg] !!! GR2\#19: I1 2 commits
+# PROBE[pg] !!! GR2\#19: I2 2 released
+# PROBE[pg] !!! GR2\#19: I3 2 handed_over
+# PROBE[pg] !!! GR2\#19: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2
+# PROBE[pg] !!! GR2\#19: I7 commits 200/ok,200/ok
+# PROBE[pg] !!! GR2\#20: I1 2 commits
+# PROBE[pg] !!! GR2\#20: I2 2 released
+# PROBE[pg] !!! GR2\#20: I3 2 handed_over
+# PROBE[pg] !!! GR2\#20: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2
+# PROBE[pg] !!! GR2\#20: I7 commits 200/ok,200/ok
+# PROBE[pg] !!! GR2\#21: I1 2 commits
+# PROBE[pg] !!! GR2\#21: I2 2 released
+# PROBE[pg] !!! GR2\#21: I3 2 handed_over
+# PROBE[pg] !!! GR2\#21: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2
+# PROBE[pg] !!! GR2\#21: I7 commits 200/ok,200/ok
+# PROBE[pg] !!! GR2\#22: I1 2 commits
+# PROBE[pg] !!! GR2\#22: I2 2 released
+# PROBE[pg] !!! GR2\#22: I3 2 handed_over
+# PROBE[pg] !!! GR2\#22: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2
+# PROBE[pg] !!! GR2\#22: I7 commits 200/ok,200/ok
+# PROBE[pg] !!! GR2\#23: I1 2 commits
+# PROBE[pg] !!! GR2\#23: I2 2 released
+# PROBE[pg] !!! GR2\#23: I3 2 handed_over
+# PROBE[pg] !!! GR2\#23: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2
+# PROBE[pg] !!! GR2\#23: I7 commits 200/ok,200/ok
+# PROBE[pg] GR 24x2 :: rounds bad=24/24 roundsWith!=1 release=24/24 | {"200/ok,200/ok":24}
+    # Subtest: GR race 24x2: fresh date per round; guardian reserved in 2 same-date sessions; commit+handoff+confirm concurrently
+    ok 16 - GR race 24x2: fresh date per round; guardian reserved in 2 same-date sessions; commit+handoff+confirm concurrently
+      ---
+      duration_ms: 1268.132321
+      ...
+# PROBE[pg] !!! GR3\#0: I1 3 commits
+# PROBE[pg] !!! GR3\#0: I2 3 released
+# PROBE[pg] !!! GR3\#0: I3 3 handed_over
+# PROBE[pg] !!! GR3\#0: liveness expected exactly 1 commit + 1 handed_over, got commits=3 handed=3
+# PROBE[pg] !!! GR3\#0: I7 commits 200/ok,200/ok,200/ok
+# PROBE[pg] !!! GR3\#1: I1 3 commits
+# PROBE[pg] !!! GR3\#1: I2 3 released
+# PROBE[pg] !!! GR3\#1: I3 3 handed_over
+# PROBE[pg] !!! GR3\#1: liveness expected exactly 1 commit + 1 handed_over, got commits=3 handed=3
+# PROBE[pg] !!! GR3\#1: I7 commits 200/ok,200/ok,200/ok
+# PROBE[pg] !!! GR3\#2: I1 3 commits
+# PROBE[pg] !!! GR3\#2: I2 3 released
+# PROBE[pg] !!! GR3\#2: I3 3 handed_over
+# PROBE[pg] !!! GR3\#2: liveness expected exactly 1 commit + 1 handed_over, got commits=3 handed=3
+# PROBE[pg] !!! GR3\#2: I7 commits 200/ok,200/ok,200/ok
+# PROBE[pg] !!! GR3\#3: I1 3 commits
+# PROBE[pg] !!! GR3\#3: I2 3 released
+# PROBE[pg] !!! GR3\#3: I3 3 handed_over
+# PROBE[pg] !!! GR3\#3: liveness expected exactly 1 commit + 1 handed_over, got commits=3 handed=3
+# PROBE[pg] !!! GR3\#3: I7 commits 200/ok,200/ok,200/ok
+# PROBE[pg] !!! GR3\#4: I1 3 commits
+# PROBE[pg] !!! GR3\#4: I2 3 released
+# PROBE[pg] !!! GR3\#4: I3 3 handed_over
+# PROBE[pg] !!! GR3\#4: liveness expected exactly 1 commit + 1 handed_over, got commits=3 handed=3
+# PROBE[pg] !!! GR3\#4: I7 commits 200/ok,200/ok,200/ok
+# PROBE[pg] !!! GR3\#5: I1 3 commits
+# PROBE[pg] !!! GR3\#5: I2 3 released
+# PROBE[pg] !!! GR3\#5: I3 3 handed_over
+# PROBE[pg] !!! GR3\#5: liveness expected exactly 1 commit + 1 handed_over, got commits=3 handed=3
+# PROBE[pg] !!! GR3\#5: I7 commits 200/ok,200/ok,200/ok
+# PROBE[pg] !!! GR3\#6: I1 3 commits
+# PROBE[pg] !!! GR3\#6: I2 3 released
+# PROBE[pg] !!! GR3\#6: I3 3 handed_over
+# PROBE[pg] !!! GR3\#6: liveness expected exactly 1 commit + 1 handed_over, got commits=3 handed=3
+# PROBE[pg] !!! GR3\#6: I7 commits 200/ok,200/ok,200/ok
+# PROBE[pg] !!! GR3\#7: I1 3 commits
+# PROBE[pg] !!! GR3\#7: I2 3 released
+# PROBE[pg] !!! GR3\#7: I3 3 handed_over
+# PROBE[pg] !!! GR3\#7: liveness expected exactly 1 commit + 1 handed_over, got commits=3 handed=3
+# PROBE[pg] !!! GR3\#7: I7 commits 200/ok,200/ok,200/ok
+# PROBE[pg] !!! GR3\#8: I1 3 commits
+# PROBE[pg] !!! GR3\#8: I2 3 released
+# PROBE[pg] !!! GR3\#8: I3 3 handed_over
+# PROBE[pg] !!! GR3\#8: liveness expected exactly 1 commit + 1 handed_over, got commits=3 handed=3
+# PROBE[pg] !!! GR3\#8: I7 commits 200/ok,200/ok,200/ok
+# PROBE[pg] !!! GR3\#9: I1 3 commits
+# PROBE[pg] !!! GR3\#9: I2 3 released
+# PROBE[pg] !!! GR3\#9: I3 3 handed_over
+# PROBE[pg] !!! GR3\#9: liveness expected exactly 1 commit + 1 handed_over, got commits=3 handed=3
+# PROBE[pg] !!! GR3\#9: I7 commits 200/ok,200/ok,200/ok
+# PROBE[pg] !!! GR3\#10: I1 3 commits
+# PROBE[pg] !!! GR3\#10: I2 3 released
+# PROBE[pg] !!! GR3\#10: I3 3 handed_over
+# PROBE[pg] !!! GR3\#10: liveness expected exactly 1 commit + 1 handed_over, got commits=3 handed=3
+# PROBE[pg] !!! GR3\#10: I7 commits 200/ok,200/ok,200/ok
+# PROBE[pg] !!! GR3\#11: I1 3 commits
+# PROBE[pg] !!! GR3\#11: I2 3 released
+# PROBE[pg] !!! GR3\#11: I3 3 handed_over
+# PROBE[pg] !!! GR3\#11: liveness expected exactly 1 commit + 1 handed_over, got commits=3 handed=3
+# PROBE[pg] !!! GR3\#11: I7 commits 200/ok,200/ok,200/ok
+# PROBE[pg] GR 12x3 :: rounds bad=12/12 roundsWith!=1 release=12/12 | {"200/ok,200/ok,200/ok":12}
+    # Subtest: GR race 12x3: fresh date per round; guardian reserved in 3 same-date sessions; commit+handoff+confirm concurrently
+    ok 17 - GR race 12x3: fresh date per round; guardian reserved in 3 same-date sessions; commit+handoff+confirm concurrently
+      ---
+      duration_ms: 902.001809
+      ...
+# PROBE[pg] !!! D2\#1: I7 200/ok,409/VISIT_MISMATCH
+# PROBE[pg] !!! D2\#2: I7 200/ok,409/VISIT_MISMATCH
+# PROBE[pg] !!! D2\#7: I7 200/ok,409/VISIT_MISMATCH
+# PROBE[pg] !!! D2\#8: I7 200/ok,409/VISIT_MISMATCH
+# PROBE[pg] !!! D2\#12: I7 200/ok,409/VISIT_MISMATCH
+# PROBE[pg] !!! D2\#22: I7 200/ok,409/VISIT_MISMATCH
+# PROBE[pg] D 24x2 :: rounds violating 1x200+(n-1)x409/ALREADY_CONSUMED=6/24 VISIT_MISMATCH=6 | {"200/ok,409/ALREADY_CONSUMED":18,"200/ok,409/VISIT_MISMATCH":6}
+    # Subtest: D race 24x2: fresh date per round; one delegation reserved in 2 same-date sessions; commits concurrently, then winner handoff+confirm
+    ok 18 - D race 24x2: fresh date per round; one delegation reserved in 2 same-date sessions; commits concurrently, then winner handoff+confirm
+      ---
+      duration_ms: 1265.903504
+      ...
+# PROBE[pg] !!! D3\#2: I7 200/ok,409/ALREADY_CONSUMED,409/VISIT_MISMATCH
+# PROBE[pg] !!! D3\#7: I7 200/ok,409/ALREADY_CONSUMED,409/VISIT_MISMATCH
+# PROBE[pg] !!! D3\#8: I7 200/ok,409/VISIT_MISMATCH,409/VISIT_MISMATCH
+# PROBE[pg] !!! D3\#9: I7 200/ok,409/VISIT_MISMATCH,409/VISIT_MISMATCH
+# PROBE[pg] !!! D3\#10: I7 200/ok,409/ALREADY_CONSUMED,409/VISIT_MISMATCH
+# PROBE[pg] D 12x3 :: rounds violating 1x200+(n-1)x409/ALREADY_CONSUMED=5/12 VISIT_MISMATCH=7 | {"200/ok,409/ALREADY_CONSUMED,409/ALREADY_CONSUMED":7,"200/ok,409/ALREADY_CONSUMED,409/VISIT_MISMATCH":3,"200/ok,409/VISIT_MISMATCH,409/VISIT_MISMATCH":2}
+    # Subtest: D race 12x3: fresh date per round; one delegation reserved in 3 same-date sessions; commits concurrently, then winner handoff+confirm
+    ok 19 - D race 12x3: fresh date per round; one delegation reserved in 3 same-date sessions; commits concurrently, then winner handoff+confirm
+      ---
+      duration_ms: 750.147469
+      ...
+# PROBE[pg] !!! STDR\#0: I2 2 released
+# PROBE[pg] !!! STDR\#0: I3 2 handed_over
+# PROBE[pg] !!! STDR\#0: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2
+# PROBE[pg] !!! STDR\#0: 200/ok,200/ok
+# PROBE[pg] !!! STDR\#1: I2 2 released
+# PROBE[pg] !!! STDR\#1: I3 2 handed_over
+# PROBE[pg] !!! STDR\#1: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2
+# PROBE[pg] !!! STDR\#1: 200/ok,200/ok
+# PROBE[pg] !!! STDR\#2: I2 2 released
+# PROBE[pg] !!! STDR\#2: I3 2 handed_over
+# PROBE[pg] !!! STDR\#2: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2
+# PROBE[pg] !!! STDR\#2: 200/ok,200/ok
+# PROBE[pg] !!! STDR\#3: I2 2 released
+# PROBE[pg] !!! STDR\#3: I3 2 handed_over
+# PROBE[pg] !!! STDR\#3: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2
+# PROBE[pg] !!! STDR\#3: 200/ok,200/ok
+# PROBE[pg] !!! STDR\#4: I2 2 released
+# PROBE[pg] !!! STDR\#4: I3 2 handed_over
+# PROBE[pg] !!! STDR\#4: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2
+# PROBE[pg] !!! STDR\#4: 200/ok,200/ok
+# PROBE[pg] !!! STDR\#5: I2 2 released
+# PROBE[pg] !!! STDR\#5: I3 2 handed_over
+# PROBE[pg] !!! STDR\#5: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2
+# PROBE[pg] !!! STDR\#5: 200/ok,200/ok
+# PROBE[pg] !!! STDR\#6: I2 2 released
+# PROBE[pg] !!! STDR\#6: I3 2 handed_over
+# PROBE[pg] !!! STDR\#6: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2
+# PROBE[pg] !!! STDR\#6: 200/ok,200/ok
+# PROBE[pg] !!! STDR\#7: I2 2 released
+# PROBE[pg] !!! STDR\#7: I3 2 handed_over
+# PROBE[pg] !!! STDR\#7: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2
+# PROBE[pg] !!! STDR\#7: 200/ok,200/ok
+# PROBE[pg] !!! STDR\#8: I2 2 released
+# PROBE[pg] !!! STDR\#8: I3 2 handed_over
+# PROBE[pg] !!! STDR\#8: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2
+# PROBE[pg] !!! STDR\#8: 200/ok,200/ok
+# PROBE[pg] !!! STDR\#9: I2 2 released
+# PROBE[pg] !!! STDR\#9: I3 2 handed_over
+# PROBE[pg] !!! STDR\#9: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2
+# PROBE[pg] !!! STDR\#9: 200/ok,200/ok
+# PROBE[pg] !!! STDR\#10: I2 2 released
+# PROBE[pg] !!! STDR\#10: I3 2 handed_over
+# PROBE[pg] !!! STDR\#10: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2
+# PROBE[pg] !!! STDR\#10: 200/ok,200/ok
+# PROBE[pg] !!! STDR\#11: I2 2 released
+# PROBE[pg] !!! STDR\#11: I3 2 handed_over
+# PROBE[pg] !!! STDR\#11: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2
+# PROBE[pg] !!! STDR\#11: 200/ok,200/ok
+# PROBE[pg] !!! STDR\#12: I2 2 released
+# PROBE[pg] !!! STDR\#12: I3 2 handed_over
+# PROBE[pg] !!! STDR\#12: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2
+# PROBE[pg] !!! STDR\#12: 200/ok,200/ok
+# PROBE[pg] !!! STDR\#13: I2 2 released
+# PROBE[pg] !!! STDR\#13: I3 2 handed_over
+# PROBE[pg] !!! STDR\#13: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2
+# PROBE[pg] !!! STDR\#13: 200/ok,200/ok
+# PROBE[pg] !!! STDR\#14: I2 2 released
+# PROBE[pg] !!! STDR\#14: I3 2 handed_over
+# PROBE[pg] !!! STDR\#14: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2
+# PROBE[pg] !!! STDR\#14: 200/ok,200/ok
+# PROBE[pg] !!! STDR\#15: I2 2 released
+# PROBE[pg] !!! STDR\#15: I3 2 handed_over
+# PROBE[pg] !!! STDR\#15: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2
+# PROBE[pg] !!! STDR\#15: 200/ok,200/ok
+# PROBE[pg] !!! STDR\#16: I2 2 released
+# PROBE[pg] !!! STDR\#16: I3 2 handed_over
+# PROBE[pg] !!! STDR\#16: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2
+# PROBE[pg] !!! STDR\#16: 200/ok,200/ok
+# PROBE[pg] !!! STDR\#17: I2 2 released
+# PROBE[pg] !!! STDR\#17: I3 2 handed_over
+# PROBE[pg] !!! STDR\#17: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2
+# PROBE[pg] !!! STDR\#17: 200/ok,200/ok
+# PROBE[pg] !!! STDR\#18: I2 2 released
+# PROBE[pg] !!! STDR\#18: I3 2 handed_over
+# PROBE[pg] !!! STDR\#18: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2
+# PROBE[pg] !!! STDR\#18: 200/ok,200/ok
+# PROBE[pg] !!! STDR\#19: I2 2 released
+# PROBE[pg] !!! STDR\#19: I3 2 handed_over
+# PROBE[pg] !!! STDR\#19: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2
+# PROBE[pg] !!! STDR\#19: 200/ok,200/ok
+# PROBE[pg] !!! STDR\#20: I2 2 released
+# PROBE[pg] !!! STDR\#20: I3 2 handed_over
+# PROBE[pg] !!! STDR\#20: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2
+# PROBE[pg] !!! STDR\#20: 200/ok,200/ok
+# PROBE[pg] !!! STDR\#21: I2 2 released
+# PROBE[pg] !!! STDR\#21: I3 2 handed_over
+# PROBE[pg] !!! STDR\#21: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2
+# PROBE[pg] !!! STDR\#21: 200/ok,200/ok
+# PROBE[pg] !!! STDR\#22: I2 2 released
+# PROBE[pg] !!! STDR\#22: I3 2 handed_over
+# PROBE[pg] !!! STDR\#22: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2
+# PROBE[pg] !!! STDR\#22: 200/ok,200/ok
+# PROBE[pg] !!! STDR\#23: I2 2 released
+# PROBE[pg] !!! STDR\#23: I3 2 handed_over
+# PROBE[pg] !!! STDR\#23: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2
+# PROBE[pg] !!! STDR\#23: 200/ok,200/ok
+# PROBE[pg] STD race 24x2 :: roundsWith!=1 release=24/24 | {"200/ok,200/ok":24}
+    # Subtest: STD race 24x2: fresh date per round; STANDARD handoffs in 2 same-date sessions concurrently
+    ok 20 - STD race 24x2: fresh date per round; STANDARD handoffs in 2 same-date sessions concurrently
+      ---
+      duration_ms: 720.936126
+      ...
+# PROBE[pg] S :: S2 commit 200/ok handoff 200/ok confirm 200/ok | validateS1 200/ALREADY_CONSUMED ; delegReserveS1 409/VISIT_MISMATCH ; delegCommitOldS1 409/ALREADY_CONSUMED ; neutralReserveS1 409/VISIT_MISMATCH ; neutralCommitOldS1 409/VISIT_MISMATCH ; verifyS1 201/ok ; handoffS1 403/AUTHORIZATION_INVALID ; handoffS1deleg 403/AUTHORIZATION_INVALID ; confirmS1withS2commit 409/RELEASE_COMMIT_MISMATCH ; guardianArrivalS1 409/VISIT_PARTY_CONFLICT | S1 dismissal ready_for_pickup | date=2031-04-28 sessions=2 commits=1 released=1 handed_over=1 grantCommits=1 5xx=0
+    # Subtest: S stale (S1,Riley) visit_party row naming the consumed delegation: every plausible route at S1 (fresh date)
+    ok 21 - S stale (S1,Riley) visit_party row naming the consumed delegation: every plausible route at S1 (fresh date)
+      ---
+      duration_ms: 72.352957
+      ...
+# PROBE[pg] !!! M empty: expected 422/VALIDATION, 0 domain SQL, 0 idem; got 500/INTERNAL domainSql=2 idem=0
+# PROBE[pg] !!! M empty: 5xx
+# PROBE[pg] !!! M not-uuid: expected 422/VALIDATION, 0 domain SQL, 0 idem; got 500/INTERNAL domainSql=2 idem=0
+# PROBE[pg] !!! M not-uuid: 5xx
+# PROBE[pg] !!! M upper: expected 422/VALIDATION, 0 domain SQL, 0 idem; got 404/RESERVATION_UNKNOWN domainSql=3 idem=0
+# PROBE[pg] !!! M number: expected 422/VALIDATION, 0 domain SQL, 0 idem; got 500/INTERNAL domainSql=2 idem=0
+# PROBE[pg] !!! M number: 5xx
+# PROBE[pg] !!! M missing: expected 422/VALIDATION, 0 domain SQL, 0 idem; got 404/RESERVATION_UNKNOWN domainSql=2 idem=0
+# PROBE[pg] !!! M spaced: expected 422/VALIDATION, 0 domain SQL, 0 idem; got 500/INTERNAL domainSql=2 idem=0
+# PROBE[pg] !!! M spaced: 5xx
+# PROBE[pg] M :: empty: 500/INTERNAL sql=6 domainSql=2[SELECT * FROM release_reservation WHERE school_id = ? AND idempotency_key = ? AN] idem=0 ; not-uuid: 500/INTERNAL sql=6 domainSql=2[SELECT * FROM release_reservation WHERE school_id = ? AND idempotency_key = ? AN] idem=0 ; upper: 404/RESERVATION_UNKNOWN sql=7 domainSql=3[SELECT * FROM release_reservation WHERE school_id = ? AND idempotency_key = ? AN] idem=0 ; number: 500/INTERNAL sql=6 domainSql=2[SELECT * FROM release_reservation WHERE school_id = ? AND idempotency_key = ? AN] idem=0 ; missing: 404/RESERVATION_UNKNOWN sql=6 domainSql=2[SELECT * FROM release_reservation WHERE school_id = ? AND idempotency_key = ? AN] idem=0 ; spaced: 500/INTERNAL sql=6 domainSql=2[SELECT * FROM release_reservation WHERE school_id = ? AND idempotency_key = ? AN] idem=0 ; party-neutral path 'not-a-uuid': 404/RESERVATION_UNKNOWN domainSql=0 (residual, record only)
+    # Subtest: M (OBS-13): malformed reservationId on delegation commit-consumption -> 422 before any domain DB read, no idempotency record
+    ok 22 - M (OBS-13): malformed reservationId on delegation commit-consumption -> 422 before any domain DB read, no idempotency record
+      ---
+      duration_ms: 15.185918
+      ...
+# PROBE[pg] !!! LOCK\#0/R: I1 2 commits
+# PROBE[pg] !!! LOCK\#0/B: I1 2 commits
+# PROBE[pg] !!! LOCK\#1/R: I1 2 commits
+# PROBE[pg] !!! LOCK\#1/B: I1 2 commits
+# PROBE[pg] !!! LOCK\#2/R: I1 2 commits
+# PROBE[pg] !!! LOCK\#2/B: I1 2 commits
+# PROBE[pg] !!! LOCK\#3/R: I1 2 commits
+# PROBE[pg] !!! LOCK\#3/B: I1 2 commits
+# PROBE[pg] !!! LOCK\#4/R: I1 2 commits
+# PROBE[pg] !!! LOCK\#4/B: I1 2 commits
+# PROBE[pg] !!! LOCK\#5/R: I1 2 commits
+# PROBE[pg] !!! LOCK\#5/B: I1 2 commits
+# PROBE[pg] !!! LOCK\#6/R: I1 2 commits
+# PROBE[pg] !!! LOCK\#6/B: I1 2 commits
+# PROBE[pg] !!! LOCK\#7/R: I1 2 commits
+# PROBE[pg] !!! LOCK\#7/B: I1 2 commits
+# PROBE[pg] !!! LOCK\#8/R: I1 2 commits
+# PROBE[pg] !!! LOCK\#8/B: I1 2 commits
+# PROBE[pg] !!! LOCK\#9/R: I1 2 commits
+# PROBE[pg] !!! LOCK\#9/B: I1 2 commits
+# PROBE[pg] !!! LOCK\#10/R: I1 2 commits
+# PROBE[pg] !!! LOCK\#10/B: I1 2 commits
+# PROBE[pg] !!! LOCK\#11/R: I1 2 commits
+# PROBE[pg] !!! LOCK\#11/B: I1 2 commits
+# PROBE[pg] !!! LOCK\#12/R: I1 2 commits
+# PROBE[pg] !!! LOCK\#12/B: I1 2 commits
+# PROBE[pg] !!! LOCK\#13/R: I1 2 commits
+# PROBE[pg] !!! LOCK\#13/B: I1 2 commits
+# PROBE[pg] !!! LOCK\#14/R: I1 2 commits
+# PROBE[pg] !!! LOCK\#14/B: I1 2 commits
+# PROBE[pg] !!! LOCK\#15/R: I1 2 commits
+# PROBE[pg] !!! LOCK\#15/B: I1 2 commits
+# PROBE[pg] !!! LOCK\#16/R: I1 2 commits
+# PROBE[pg] !!! LOCK\#16/B: I1 2 commits
+# PROBE[pg] !!! LOCK\#17/R: I1 2 commits
+# PROBE[pg] !!! LOCK\#17/B: I1 2 commits
+# PROBE[pg] !!! LOCK\#18/R: I1 2 commits
+# PROBE[pg] !!! LOCK\#18/B: I1 2 commits
+# PROBE[pg] !!! LOCK\#19/R: I1 2 commits
+# PROBE[pg] !!! LOCK\#19/B: I1 2 commits
+# PROBE[pg] LOCK 20 :: maxRoundMs=93 distinctOutcomes=2 | {"200/ok>200/ok>200/ok 200/ok>200/ok>200/ok 200/ok>409/VERSION_CONFLICT>409/RELEASE_COMMIT_MISMATCH 200/ok>403/NOT_READY>409/RELEASE_COMMIT_MISMATCH hold:200/ok hold:200/ok":1,"200/ok>200/ok>200/ok 200/ok>200/ok>200/ok 200/ok>403/NOT_READY>409/RELEASE_COMMIT_MISMATCH 200/ok>403/NOT_READY>409/RELEASE_COMMIT_MISMATCH hold:200/ok hold:200/ok":19}
+# PROBE[pg] BAD(398)=["G1: I6 second commit expected 409/ALREADY_CONSUMED, got 200/ok","G1: I6 refused commit wrote something [{\\"d\\":\\"{\\\\\\"state\\\\\\":\\\\\\"ready_for_pickup\\\\\\",\\\\\\"version\\\\\\":1,\\\\\\"release_commit_id\\\\\\":null}\\",\\"res\\":\\"null\\",\\"g\\":\\"-\\",\\"audit\\":16},{\\"d\\":\\"{\\\\\\"state\\\\\\":\\\\\\"ready_for_pickup\\\\\\",\\\\\\"version\\\\\\":1,\\\\\\"release_commit_id\\\\\\":null}\\",\\"res\\":\\"3b939ca7-76bc-405d-8242-d26a8f987054\\",\\"g\\":\\"-\\",\\"audit\\":17}]","G1: idempotency record stored for a refusal","G1: second handoff not refused 200/ok","G1: loser dismissal changed [{\\"state\\":\\"ready_for_pickup\\",\\"version\\":1,\\"release_commit_id\\":null},{\\"state\\":\\"release_authorized\\",\\"version\\":2,\\"release_commit_id\\":\\"3b939ca7-76bc-405d-8242-d26a8f987054\\"}]","G1: I1 2 commits","G1: I2 2 released","G1: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=1","G2: I6 second commit expected 409/ALREADY_CONSUMED, got 200/ok","G2: I6 refused commit wrote something [{\\"d\\":\\"{\\\\\\"state\\\\\\":\\\\\\"ready_for_pickup\\\\\\",\\\\\\"version\\\\\\":1,\\\\\\"release_commit_id\\\\\\":null}\\",\\"res\\":\\"null\\",\\"g\\":\\"-\\",\\"audit\\":26},{\\"d\\":\\"{\\\\\\"state\\\\\\":\\\\\\"ready_for_pickup\\\\\\",\\\\\\"version\\\\\\":1,\\\\\\"release_commit_id\\\\\\":null}\\",\\"res\\":\\"9a90f4dd-b7d9-4f16-81ac-bf6d58688e48\\",\\"g\\":\\"-\\",\\"audit\\":27}]","G2: idempotency record stored for a refusal","G2: second handoff not refused 200/ok","G2: loser dismissal changed [{\\"state\\":\\"ready_for_pickup\\",\\"version\\":1,\\"release_commit_id\\":null},{\\"state\\":\\"release_authorized\\",\\"version\\":2,\\"release_commit_id\\":\\"9a90f4dd-b7d9-4f16-81ac-bf6d58688e48\\"}]","G2: I1 2 commits","G2: I2 2 released","G2: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=1","G3: I6 second commit expected 409/ALREADY_CONSUMED, got 200/ok","G3: I6 refused commit wrote something [{\\"d\\":\\"{\\\\\\"state\\\\\\":\\\\\\"ready_for_pickup\\\\\\",\\\\\\"version\\\\\\":1,\\\\\\"release_commit_id\\\\\\":null}\\",\\"res\\":\\"null\\",\\"g\\":\\"-\\",\\"audit\\":34},{\\"d\\":\\"{\\\\\\"state\\\\\\":\\\\\\"ready_for_pickup\\\\\\",\\\\\\"version\\\\\\":1,\\\\\\"release_commit_id\\\\\\":null}\\",\\"res\\":\\"60553d96-c761-4f9f-8b2b-29c03d7deddd\\",\\"g\\":\\"-\\",\\"audit\\":35}]","G3: idempotency record stored for a refusal","G3: second handoff not refused 200/ok","G3: loser dismissal changed [{\\"state\\":\\"ready_for_pickup\\",\\"version\\":1,\\"release_commit_id\\":null},{\\"state\\":\\"release_authorized\\",\\"version\\":2,\\"release_commit_id\\":\\"60553d96-c761-4f9f-8b2b-29c03d7deddd\\"}]","G3: I1 2 commits","G3: I2 2 released","G3: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=1","G4: I6 second commit expected 409/ALREADY_CONSUMED, got 200/ok","G4: I6 refused commit wrote something [{\\"d\\":\\"{\\\\\\"state\\\\\\":\\\\\\"ready_for_pickup\\\\\\",\\\\\\"version\\\\\\":1,\\\\\\"release_commit_id\\\\\\":null}\\",\\"res\\":\\"null\\",\\"g\\":\\"{\\\\\\"state\\\\\\":\\\\\\"active\\\\\\",\\\\\\"version\\\\\\":1,\\\\\\"consumption_release_commit_id\\\\\\":null}\\",\\"audit\\":43},{\\"d\\":\\"{\\\\\\"state\\\\\\":\\\\\\"ready_for_pickup\\\\\\",\\\\\\"version\\\\\\":1,\\\\\\"release_commit_id\\\\\\":null}\\",\\"res\\":\\"aeaaf43a-55b1-4876-9e87-b0e0f628a27b\\",\\"g\\":\\"{\\\\\\"state\\\\\\":\\\\\\"consumed\\\\\\",\\\\\\"version\\\\\\":2,\\\\\\"consumption_release_commit_id\\\\\\":\\\\\\"aeaaf43a-55b1-4876-9e87-b0e0f628a27b\\\\\\"}\\",\\"audit\\":43}]","G4: idempotency record stored for a refusal","G4: second handoff not refused 200/ok","G4: loser dismissal changed [{\\"state\\":\\"ready_for_pickup\\",\\"version\\":1,\\"release_commit_id\\":null},{\\"state\\":\\"release_authorized\\",\\"version\\":2,\\"release_commit_id\\":\\"aeaaf43a-55b1-4876-9e87-b0e0f628a27b\\"}]","G4: I1 2 commits","G4: I2 2 released","G4: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=1","STD S2 handoff expected 409/ALREADY_CONSUMED got 200/ok","STD S2 refusal wrote something","STD: I2 2 released","STD: I3 2 handed_over","STD: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2","X2: I6 second commit expected 409/ALREADY_CONSUMED, got 200/ok","X2: I6 refused commit wrote something [{\\"d\\":\\"{\\\\\\"state\\\\\\":\\\\\\"ready_fo
+    # Subtest: LOCK (c) crossed stress 20 rounds: 2 sessions x 2 students, concurrent commit->handoff->confirm chains in crossed order + holds
+    ok 23 - LOCK (c) crossed stress 20 rounds: 2 sessions x 2 students, concurrent commit->handoff->confirm chains in crossed order + holds
+      ---
+      duration_ms: 1745.188515
+      ...
+    # Subtest: verdict
+    not ok 24 - verdict
+      ---
+      duration_ms: 9.068442
+      location: '/workspace/rideguard-wt-security-p2115s-f5a/evidence/test-runs/2026-10-30-p2-115s-security-nf18-recheck/probe-p2115s-oracle.test.mts:3:27743'
+      failureType: 'testCodeFailure'
+      error: |-
+        G1: I6 second commit expected 409/ALREADY_CONSUMED, got 200/ok ; G1: I6 refused commit wrote something [{"d":"{\"state\":\"ready_for_pickup\",\"version\":1,\"release_commit_id\":null}","res":"null","g":"-","audit":16},{"d":"{\"state\":\"ready_for_pickup\",\"version\":1,\"release_commit_id\":null}","res":"3b939ca7-76bc-405d-8242-d26a8f987054","g":"-","audit":17}] ; G1: idempotency record stored for a refusal ; G1: second handoff not refused 200/ok ; G1: loser dismissal changed [{"state":"ready_for_pickup","version":1,"release_commit_id":null},{"state":"release_authorized","version":2,"release_commit_id":"3b939ca7-76bc-405d-8242-d26a8f987054"}] ; G1: I1 2 commits ; G1: I2 2 released ; G1: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=1 ; G2: I6 second commit expected 409/ALREADY_CONSUMED, got 200/ok ; G2: I6 refused commit wrote something [{"d":"{\"state\":\"ready_for_pickup\",\"version\":1,\"release_commit_id\":null}","res":"null","g":"-","audit":26},{"d":"{\"state\":\"ready_for_pickup\",\"version\":1,\"release_commit_id\":null}","res":"9a90f4dd-b7d9-4f16-81ac-bf6d58688e48","g":"-","audit":27}] ; G2: idempotency record stored for a refusal ; G2: second handoff not refused 200/ok ; G2: loser dismissal changed [{"state":"ready_for_pickup","version":1,"release_commit_id":null},{"state":"release_authorized","version":2,"release_commit_id":"9a90f4dd-b7d9-4f16-81ac-bf6d58688e48"}] ; G2: I1 2 commits ; G2: I2 2 released ; G2: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=1 ; G3: I6 second commit expected 409/ALREADY_CONSUMED, got 200/ok ; G3: I6 refused commit wrote something [{"d":"{\"state\":\"ready_for_pickup\",\"version\":1,\"release_commit_id\":null}","res":"null","g":"-","audit":34},{"d":"{\"state\":\"ready_for_pickup\",\"version\":1,\"release_commit_id\":null}","res":"60553d96-c761-4f9f-8b2b-29c03d7deddd","g":"-","audit":35}] ; G3: idempotency record stored for a refusal ; G3: second handoff not refused 200/ok ; G3: loser dismissal changed [{"state":"ready_for_pickup","version":1,"release_commit_id":null},{"state":"release_authorized","version":2,"release_commit_id":"60553d96-c761-4f9f-8b2b-29c03d7deddd"}] ; G3: I1 2 commits ; G3: I2 2 released ; G3: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=1 ; G4: I6 second commit expected 409/ALREADY_CONSUMED, got 200/ok ; G4: I6 refused commit wrote something [{"d":"{\"state\":\"ready_for_pickup\",\"version\":1,\"release_commit_id\":null}","res":"null","g":"{\"state\":\"active\",\"version\":1,\"consumption_release_commit_id\":null}","audit":43},{"d":"{\"state\":\"ready_for_pickup\",\"version\":1,\"release_commit_id\":null}","res":"aeaaf43a-55b1-4876-9e87-b0e0f628a27b","g":"{\"state\":\"consumed\",\"version\":2,\"consumption_release_commit_id\":\"aeaaf43a-55b1-4876-9e87-b0e0f628a27b\"}","audit":43}] ; G4: idempotency record stored for a refusal ; G4: second handoff not refused 200/ok ; G4: loser dismissal changed [{"state":"ready_for_pickup","version":1,"release_commit_id":null},{"state":"release_authorized","version":2,"release_commit_id":"aeaaf43a-55b1-4876-9e87-b0e0f628a27b"}] ; G4: I1 2 commits ; G4: I2 2 released ; G4: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=1 ; STD S2 handoff expected 409/ALREADY_CONSUMED got 200/ok ; STD S2 refusal wrote something ; STD: I2 2 released ; STD: I3 2 handed_over ; STD: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2 ; X2: I6 second commit expected 409/ALREADY_CONSUMED, got 200/ok ; X2: I6 refused commit wrote something [{"d":"{\"state\":\"ready_for_pickup\",\"version\":1,\"release_commit_id\":null}","res":"null","g":"-","audit":54},{"d":"{\"state\":\"ready_for_pickup\",\"version\":1,\"release_commit_id\":null}","res":"a07127ea-7bf5-4d62-92b1-e34387fa911e","g":"-","audit":55}] ; X2: idempotency record stored for a refusal ; X2: second handoff not refused 200/ok ; X2: loser dismissal changed [{"state":"ready_for_pickup","version":1,"release_commit_id":null},{"state":"release_authorized","version":2,"release_commit_id":"a07127ea-7bf5-4d62-92b1-e34387fa911e"}] ; X2 delegate commit expected 409/ALREADY_CONSUMED got 200/ok ; X2: I1 3 commits ; X2: I2 2 released ; X2: liveness expected exactly 1 commit + 1 handed_over, got commits=3 handed=1 ; CLOSED: I6 second commit expected 409/ALREADY_CONSUMED, got 200/ok ; CLOSED: I6 refused commit wrote something [{"d":"{\"state\":\"ready_for_pickup\",\"version\":1,\"release_commit_id\":null}","res":"null","g":"-","audit":76},{"d":"{\"state\":\"ready_for_pickup\",\"version\":1,\"release_commit_id\":null}","res":"75fd8f57-1f5a-487a-b107-4ecda0fdf18e","g":"-","audit":77}] ; CLOSED: idempotency record stored for a refusal ; CLOSED: second handoff not refused 200/ok ; CLOSED: loser dismissal changed [{"state":"ready_for_pickup","version":1,"release_commit_id":null},{"state":"release_authorized","version":2,"release_commit_id":"75fd8f57-1f5a-487a-b107-4ecda0fdf18e"}] ; CLOSED: I1 2 commits ; CLOSED: I2 2 released ; CLOSED: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=1 ; HOLD-C: I1 2 commits ; HOLD-C: S2 commit expected fail-closed 409/ALREADY_CONSUMED, got 200/ok ; HOLD-H: I1 2 commits ; HOLD-H: I2 2 released ; HOLD-H: S2 commit expected fail-closed 409/ALREADY_CONSUMED, got 200/ok ; RET-C: I1 2 commits ; RET-C: S2 commit expected fail-closed 409/ALREADY_CONSUMED, got 200/ok ; GR2#0: I1 2 commits ; GR2#0: I2 2 released ; GR2#0: I3 2 handed_over ; GR2#0: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2 ; GR2#0: I7 commits 200/ok,200/ok ; GR2#1: I1 2 commits ; GR2#1: I2 2 released ; GR2#1: I3 2 handed_over ; GR2#1: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2 ; GR2#1: I7 commits 200/ok,200/ok ; GR2#2: I1 2 commits ; GR2#2: I2 2 released ; GR2#2: I3 2 handed_over ; GR2#2: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2 ; GR2#2: I7 commits 200/ok,200/ok ; GR2#3: I1 2 commits ; GR2#3: I2 2 released ; GR2#3: I3 2 handed_over ; GR2#3: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2 ; GR2#3: I7 commits 200/ok,200/ok ; GR2#4: I1 2 commits ; GR2#4: I2 2 released ; GR2#4: I3 2 handed_over ; GR2#4: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2 ; GR2#4: I7 commits 200/ok,200/ok ; GR2#5: I1 2 commits ; GR2#5: I2 2 released ; GR2#5: I3 2 handed_over ; GR2#5: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2 ; GR2#5: I7 commits 200/ok,200/ok ; GR2#6: I1 2 commits ; GR2#6: I2 2 released ; GR2#6: I3 2 handed_over ; GR2#6: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2 ; GR2#6: I7 commits 200/ok,200/ok ; GR2#7: I1 2 commits ; GR2#7: I2 2 released ; GR2#7: I3 2 handed_over ; GR2#7: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2 ; GR2#7: I7 commits 200/ok,200/ok ; GR2#8: I1 2 commits ; GR2#8: I2 2 released ; GR2#8: I3 2 handed_over ; GR2#8: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2 ; GR2#8: I7 commits 200/ok,200/ok ; GR2#9: I1 2 commits ; GR2#9: I2 2 released ; GR2#9: I3 2 handed_over ; GR2#9: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2 ; GR2#9: I7 commits 200/ok,200/ok ; GR2#10: I1 2 commits ; GR2#10: I2 2 released ; GR2#10: I3 2 handed_over ; GR2#10: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2 ; GR2#10: I7 commits 200/ok,200/ok ; GR2#11: I1 2 commits ; GR2#11: I2 2 released ; GR2#11: I3 2 handed_over ; GR2#11: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2 ; GR2#11: I7 commits 200/ok,200/ok ; GR2#12: I1 2 commits ; GR2#12: I2 2 released ; GR2#12: I3 2 handed_over ; GR2#12: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2 ; GR2#12: I7 commits 200/ok,200/ok ; GR2#13: I1 2 commits ; GR2#13: I2 2 released ; GR2#13: I3 2 handed_over ; GR2#13: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2 ; GR2#13: I7 commits 200/ok,200/ok ; GR2#14: I1 2 commits ; GR2#14: I2 2 released ; GR2#14: I3 2 handed_over ; GR2#14: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2 ; GR2#14: I7 commits 200/ok,200/ok ; GR2#15: I1 2 commits ; GR2#15: I2 2 released ; GR2#15: I3 2 handed_over ; GR2#15: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2 ; GR2#15: I7 commits 200/ok,200/ok ; GR2#16: I1 2 commits ; GR2#16: I2 2 released ; GR2#16: I3 2 handed_over ; GR2#16: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2 ; GR2#16: I7 commits 200/ok,200/ok ; GR2#17: I1 2 commits ; GR2#17: I2 2 released ; GR2#17: I3 2 handed_over ; GR2#17: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2 ; GR2#17: I7 commits 200/ok,200/ok ; GR2#18: I1 2 commits ; GR2#18: I2 2 released ; GR2#18: I3 2 handed_over ; GR2#18: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2 ; GR2#18: I7 commits 200/ok,200/ok ; GR2#19: I1 2 commits ; GR2#19: I2 2 released ; GR2#19: I3 2 handed_over ; GR2#19: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2 ; GR2#19: I7 commits 200/ok,200/ok ; GR2#20: I1 2 commits ; GR2#20: I2 2 released ; GR2#20: I3 2 handed_over ; GR2#20: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2 ; GR2#20: I7 commits 200/ok,200/ok ; GR2#21: I1 2 commits ; GR2#21: I2 2 released ; GR2#21: I3 2 handed_over ; GR2#21: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2 ; GR2#21: I7 commits 200/ok,200/ok ; GR2#22: I1 2 commits ; GR2#22: I2 2 released ; GR2#22: I3 2 handed_over ; GR2#22: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2 ; GR2#22: I7 commits 200/ok,200/ok ; GR2#23: I1 2 commits ; GR2#23: I2 2 released ; GR2#23: I3 2 handed_over ; GR2#23: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2 ; GR2#23: I7 commits 200/ok,200/ok ; GR3#0: I1 3 commits ; GR3#0: I2 3 released ; GR3#0: I3 3 handed_over ; GR3#0: liveness expected exactly 1 commit + 1 handed_over, got commits=3 handed=3 ; GR3#0: I7 commits 200/ok,200/ok,200/ok ; GR3#1: I1 3 commits ; GR3#1: I2 3 released ; GR3#1: I3 3 handed_over ; GR3#1: liveness expected exactly 1 commit + 1 handed_over, got commits=3 handed=3 ; GR3#1: I7 commits 200/ok,200/ok,200/ok ; GR3#2: I1 3 commits ; GR3#2: I2 3 released ; GR3#2: I3 3 handed_over ; GR3#2: liveness expected exactly 1 commit + 1 handed_over, got commits=3 handed=3 ; GR3#2: I7 commits 200/ok,200/ok,200/ok ; GR3#3: I1 3 commits ; GR3#3: I2 3 released ; GR3#3: I3 3 handed_over ; GR3#3: liveness expected exactly 1 commit + 1 handed_over, got commits=3 handed=3 ; GR3#3: I7 commits 200/ok,200/ok,200/ok ; GR3#4: I1 3 commits ; GR3#4: I2 3 released ; GR3#4: I3 3 handed_over ; GR3#4: liveness expected exactly 1 commit + 1 handed_over, got commits=3 handed=3 ; GR3#4: I7 commits 200/ok,200/ok,200/ok ; GR3#5: I1 3 commits ; GR3#5: I2 3 released ; GR3#5: I3 3 handed_over ; GR3#5: liveness expected exactly 1 commit + 1 handed_over, got commits=3 handed=3 ; GR3#5: I7 commits 200/ok,200/ok,200/ok ; GR3#6: I1 3 commits ; GR3#6: I2 3 released ; GR3#6: I3 3 handed_over ; GR3#6: liveness expected exactly 1 commit + 1 handed_over, got commits=3 handed=3 ; GR3#6: I7 commits 200/ok,200/ok,200/ok ; GR3#7: I1 3 commits ; GR3#7: I2 3 released ; GR3#7: I3 3 handed_over ; GR3#7: liveness expected exactly 1 commit + 1 handed_over, got commits=3 handed=3 ; GR3#7: I7 commits 200/ok,200/ok,200/ok ; GR3#8: I1 3 commits ; GR3#8: I2 3 released ; GR3#8: I3 3 handed_over ; GR3#8: liveness expected exactly 1 commit + 1 handed_over, got commits=3 handed=3 ; GR3#8: I7 commits 200/ok,200/ok,200/ok ; GR3#9: I1 3 commits ; GR3#9: I2 3 released ; GR3#9: I3 3 handed_over ; GR3#9: liveness expected exactly 1 commit + 1 handed_over, got commits=3 handed=3 ; GR3#9: I7 commits 200/ok,200/ok,200/ok ; GR3#10: I1 3 commits ; GR3#10: I2 3 released ; GR3#10: I3 3 handed_over ; GR3#10: liveness expected exactly 1 commit + 1 handed_over, got commits=3 handed=3 ; GR3#10: I7 commits 200/ok,200/ok,200/ok ; GR3#11: I1 3 commits ; GR3#11: I2 3 released ; GR3#11: I3 3 handed_over ; GR3#11: liveness expected exactly 1 commit + 1 handed_over, got commits=3 handed=3 ; GR3#11: I7 commits 200/ok,200/ok,200/ok ; D2#1: I7 200/ok,409/VISIT_MISMATCH ; D2#2: I7 200/ok,409/VISIT_MISMATCH ; D2#7: I7 200/ok,409/VISIT_MISMATCH ; D2#8: I7 200/ok,409/VISIT_MISMATCH ; D2#12: I7 200/ok,409/VISIT_MISMATCH ; D2#22: I7 200/ok,409/VISIT_MISMATCH ; D3#2: I7 200/ok,409/ALREADY_CONSUMED,409/VISIT_MISMATCH ; D3#7: I7 200/ok,409/ALREADY_CONSUMED,409/VISIT_MISMATCH ; D3#8: I7 200/ok,409/VISIT_MISMATCH,409/VISIT_MISMATCH ; D3#9: I7 200/ok,409/VISIT_MISMATCH,409/VISIT_MISMATCH ; D3#10: I7 200/ok,409/ALREADY_CONSUMED,409/VISIT_MISMATCH ; STDR#0: I2 2 released ; STDR#0: I3 2 handed_over ; STDR#0: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2 ; STDR#0: 200/ok,200/ok ; STDR#1: I2 2 released ; STDR#1: I3 2 handed_over ; STDR#1: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2 ; STDR#1: 200/ok,200/ok ; STDR#2: I2 2 released ; STDR#2: I3 2 handed_over ; STDR#2: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2 ; STDR#2: 200/ok,200/ok ; STDR#3: I2 2 released ; STDR#3: I3 2 handed_over ; STDR#3: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2 ; STDR#3: 200/ok,200/ok ; STDR#4: I2 2 released ; STDR#4: I3 2 handed_over ; STDR#4: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2 ; STDR#4: 200/ok,200/ok ; STDR#5: I2 2 released ; STDR#5: I3 2 handed_over ; STDR#5: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2 ; STDR#5: 200/ok,200/ok ; STDR#6: I2 2 released ; STDR#6: I3 2 handed_over ; STDR#6: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2 ; STDR#6: 200/ok,200/ok ; STDR#7: I2 2 released ; STDR#7: I3 2 handed_over ; STDR#7: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2 ; STDR#7: 200/ok,200/ok ; STDR#8: I2 2 released ; STDR#8: I3 2 handed_over ; STDR#8: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2 ; STDR#8: 200/ok,200/ok ; STDR#9: I2 2 released ; STDR#9: I3 2 handed_over ; STDR#9: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2 ; STDR#9: 200/ok,200/ok ; STDR#10: I2 2 released ; STDR#10: I3 2 handed_over ; STDR#10: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2 ; STDR#10: 200/ok,200/ok ; STDR#11: I2 2 released ; STDR#11: I3 2 handed_over ; STDR#11: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2 ; STDR#11: 200/ok,200/ok ; STDR#12: I2 2 released ; STDR#12: I3 2 handed_over ; STDR#12: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2 ; STDR#12: 200/ok,200/ok ; STDR#13: I2 2 released ; STDR#13: I3 2 handed_over ; STDR#13: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2 ; STDR#13: 200/ok,200/ok ; STDR#14: I2 2 released ; STDR#14: I3 2 handed_over ; STDR#14: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2 ; STDR#14: 200/ok,200/ok ; STDR#15: I2 2 released ; STDR#15: I3 2 handed_over ; STDR#15: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2 ; STDR#15: 200/ok,200/ok ; STDR#16: I2 2 released ; STDR#16: I3 2 handed_over ; STDR#16: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2 ; STDR#16: 200/ok,200/ok ; STDR#17: I2 2 released ; STDR#17: I3 2 handed_over ; STDR#17: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2 ; STDR#17: 200/ok,200/ok ; STDR#18: I2 2 released ; STDR#18: I3 2 handed_over ; STDR#18: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2 ; STDR#18: 200/ok,200/ok ; STDR#19: I2 2 released ; STDR#19: I3 2 handed_over ; STDR#19: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2 ; STDR#19: 200/ok,200/ok ; STDR#20: I2 2 released ; STDR#20: I3 2 handed_over ; STDR#20: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2 ; STDR#20: 200/ok,200/ok ; STDR#21: I2 2 released ; STDR#21: I3 2 handed_over ; STDR#21: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2 ; STDR#21: 200/ok,200/ok ; STDR#22: I2 2 released ; STDR#22: I3 2 handed_over ; STDR#22: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2 ; STDR#22: 200/ok,200/ok ; STDR#23: I2 2 released ; STDR#23: I3 2 handed_over ; STDR#23: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2 ; STDR#23: 200/ok,200/ok ; M empty: expected 422/VALIDATION, 0 domain SQL, 0 idem; got 500/INTERNAL domainSql=2 idem=0 ; M empty: 5xx ; M not-uuid: expected 422/VALIDATION, 0 domain SQL, 0 idem; got 500/INTERNAL domainSql=2 idem=0 ; M not-uuid: 5xx ; M upper: expected 422/VALIDATION, 0 domain SQL, 0 idem; got 404/RESERVATION_UNKNOWN domainSql=3 idem=0 ; M number: expected 422/VALIDATION, 0 domain SQL, 0 idem; got 500/INTERNAL domainSql=2 idem=0 ; M number: 5xx ; M missing: expected 422/VALIDATION, 0 domain SQL, 0 idem; got 404/RESERVATION_UNKNOWN domainSql=2 idem=0 ; M spaced: expected 422/VALIDATION, 0 domain SQL, 0 idem; got 500/INTERNAL domainSql=2 idem=0 ; M spaced: 5xx ; LOCK#0/R: I1 2 commits ; LOCK#0/B: I1 2 commits ; LOCK#1/R: I1 2 commits ; LOCK#1/B: I1 2 commits ; LOCK#2/R: I1 2 commits ; LOCK#2/B: I1 2 commits ; LOCK#3/R: I1 2 commits ; LOCK#3/B: I1 2 commits ; LOCK#4/R: I1 2 commits ; LOCK#4/B: I1 2 commits ; LOCK#5/R: I1 2 commits ; LOCK#5/B: I1 2 commits ; LOCK#6/R: I1 2 commits ; LOCK#6/B: I1 2 commits ; LOCK#7/R: I1 2 commits ; LOCK#7/B: I1 2 commits ; LOCK#8/R: I1 2 commits ; LOCK#8/B: I1 2 commits ; LOCK#9/R: I1 2 commits ; LOCK#9/B: I1 2 commits ; LOCK#10/R: I1 2 commits ; LOCK#10/B: I1 2 commits ; LOCK#11/R: I1 2 commits ; LOCK#11/B: I1 2 commits ; LOCK#12/R: I1 2 commits ; LOCK#12/B: I1 2 commits ; LOCK#13/R: I1 2 commits ; LOCK#13/B: I1 2 commits ; LOCK#14/R: I1 2 commits ; LOCK#14/B: I1 2 commits ; LOCK#15/R: I1 2 commits ; LOCK#15/B: I1 2 commits ; LOCK#16/R: I1 2 commits ; LOCK#16/B: I1 2 commits ; LOCK#17/R: I1 2 commits ; LOCK#17/B: I1 2 commits ; LOCK#18/R: I1 2 commits ; LOCK#18/B: I1 2 commits ; LOCK#19/R: I1 2 commits ; LOCK#19/B: I1 2 commits
+        + actual - expected ... Lines skipped
+        
+        + [
+        +   'G1: I6 second commit expected 409/ALREADY_CONSUMED, got 200/ok',
+        +   'G1: I6 refused commit wrote something [{"d":"{\\"state\\":\\"ready_for_pickup\\",\\"version\\":1,\\"release_commit_id\\":null}","res":"null","g":"-","audit":16},{"d":"{\\"state\\":\\"ready_for_pickup\\",\\"version\\":1,\\"release_commit_id\\":null}","res":"3b939ca7-76bc-405d-8242-d26a8f987054","g":"-","audit":17}]',
+        +   'G1: idempotency record stored for a refusal',
+        +   'G1: second handoff not refused 200/ok',
+        +   'G1: loser dismissal changed [{"state":"ready_for_pickup","version":1,"release_commit_id":null},{"state":"release_authorized","version":2,"release_commit_id":"3b939ca7-76bc-405d-8242-d26a8f987054"}]',
+        +   'G1: I1 2 commits',
+        +   'G1: I2 2 released',
+        +   'G1: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=1',
+        +   'G2: I6 second commit expected 409/ALREADY_CONSUMED, got 200/ok',
+        +   'G2: I6 refused commit wrote something [{"d":"{\\"state\\":\\"ready_for_pickup\\",\\"version\\":1,\\"release_commit_id\\":null}","res":"null","g":"-","audit":26},{"d":"{\\"state\\":\\"ready_for_pickup\\",\\"version\\":1,\\"release_commit_id\\":null}","res":"9a90f4dd-b7d9-4f16-81ac-bf6d58688e48","g":"-","audit":27}]',
+        +   'G2: idempotency record stored for a refusal',
+        +   'G2: second handoff not refused 200/ok',
+        +   'G2: loser dismissal changed [{"state":"ready_for_pickup","version":1,"release_commit_id":null},{"state":"release_authorized","version":2,"release_commit_id":"9a90f4dd-b7d9-4f16-81ac-bf6d58688e48"}]',
+        +   'G2: I1 2 commits',
+        +   'G2: I2 2 released',
+        +   'G2: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=1',
+        +   'G3: I6 second commit expected 409/ALREADY_CONSUMED, got 200/ok',
+        +   'G3: I6 refused commit wrote something [{"d":"{\\"state\\":\\"ready_for_pickup\\",\\"version\\":1,\\"release_commit_id\\":null}","res":"null","g":"-","audit":34},{"d":"{\\"state\\":\\"ready_for_pickup\\",\\"version\\":1,\\"release_commit_id\\":null}","res":"60553d96-c761-4f9f-8b2b-29c03d7deddd","g":"-","audit":35}]',
+        +   'G3: idempotency record stored for a refusal',
+        +   'G3: second handoff not refused 200/ok',
+        +   'G3: loser dismissal changed [{"state":"ready_for_pickup","version":1,"release_commit_id":null},{"state":"release_authorized","version":2,"release_commit_id":"60553d96-c761-4f9f-8b2b-29c03d7deddd"}]',
+        +   'G3: I1 2 commits',
+        +   'G3: I2 2 released',
+        +   'G3: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=1',
+        +   'G4: I6 second commit expected 409/ALREADY_CONSUMED, got 200/ok',
+        +   'G4: I6 refused commit wrote something [{"d":"{\\"state\\":\\"ready_for_pickup\\",\\"version\\":1,\\"release_commit_id\\":null}","res":"null","g":"{\\"state\\":\\"active\\",\\"version\\":1,\\"consumption_release_commit_id\\":null}","audit":43},{"d":"{\\"state\\":\\"ready_for_pickup\\",\\"version\\":1,\\"release_commit_id\\":null}","res":"aeaaf43a-55b1-4876-9e87-b0e0f628a27b","g":"{\\"state\\":\\"consumed\\",\\"version\\":2,\\"consumption_release_commit_id\\":\\"aeaaf43a-55b1-4876-9e87-b0e0f628a27b\\"}","audit":43}]',
+        +   'G4: idempotency record stored for a refusal',
+        +   'G4: second handoff not refused 200/ok',
+        +   'G4: loser dismissal changed [{"state":"ready_for_pickup","version":1,"release_commit_id":null},{"state":"release_authorized","version":2,"release_commit_id":"aeaaf43a-55b1-4876-9e87-b0e0f628a27b"}]',
+        +   'G4: I1 2 commits',
+        +   'G4: I2 2 released',
+        +   'G4: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=1',
+        +   'STD S2 handoff expected 409/ALREADY_CONSUMED got 200/ok',
+        +   'STD S2 refusal wrote something',
+        +   'STD: I2 2 released',
+        +   'STD: I3 2 handed_over',
+        +   'STD: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2',
+        +   'X2: I6 second commit expected 409/ALREADY_CONSUMED, got 200/ok',
+        +   'X2: I6 refused commit wrote something [{"d":"{\\"state\\":\\"ready_for_pickup\\",\\"version\\":1,\\"release_commit_id\\":null}","res":"null","g":"-","audit":54},{"d":"{\\"state\\":\\"ready_for_pickup\\",\\"version\\":1,\\"release_commit_id\\":null}","res":"a07127ea-7bf5-4d62-92b1-e34387fa911e","g":"-","audit":55}]',
+        +   'X2: idempotency record stored for a refusal',
+        +   'X2: second handoff not refused 200/ok',
+        +   'X2: loser dismissal changed [{"state":"ready_for_pickup","version":1,"release_commit_id":null},{"state":"release_authorized","version":2,"release_commit_id":"a07127ea-7bf5-4d62-92b1-e34387fa911e"}]',
+        +   'X2 delegate commit expected 409/ALREADY_CONSUMED got 200/ok',
+        +   'X2: I1 3 commits',
+        +   'X2: I2 2 released',
+        +   'X2: liveness expected exactly 1 commit + 1 handed_over, got commits=3 handed=1',
+        +   'CLOSED: I6 second commit expected 409/ALREADY_CONSUMED, got 200/ok',
+        +   'CLOSED: I6 refused commit wrote something [{"d":"{\\"state\\":\\"ready_for_pickup\\",\\"version\\":1,\\"release_commit_id\\":null}","res":"null","g":"-","audit":76},{"d":"{\\"state\\":\\"ready_for_pickup\\",\\"version\\":1,\\"release_commit_id\\":null}","res":"75fd8f57-1f5a-487a-b107-4ecda0fdf18e","g":"-","audit":77}]',
+        +   'CLOSED: idempotency record stored for a refusal',
+        ...
+        - []
+        ...
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+      actual:
+        0: 'G1: I6 second commit expected 409/ALREADY_CONSUMED, got 200/ok'
+        1: 'G1: I6 refused commit wrote something [{"d":"{\\"state\\":\\"ready_for_pickup\\",\\"version\\":1,\\"release_commit_id\\":null}","res":"null","g":"-","audit":16},{"d":"{\\"state\\":\\"ready_for_pickup\\",\\"version\\":1,\\"release_commit_id\\":null}","res":"3b939ca7-76bc-405d-8242-d26a8f987054","g":"-","audit":17}]'
+        2: 'G1: idempotency record stored for a refusal'
+        3: 'G1: second handoff not refused 200/ok'
+        4: 'G1: loser dismissal changed [{"state":"ready_for_pickup","version":1,"release_commit_id":null},{"state":"release_authorized","version":2,"release_commit_id":"3b939ca7-76bc-405d-8242-d26a8f987054"}]'
+        5: 'G1: I1 2 commits'
+        6: 'G1: I2 2 released'
+        7: 'G1: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=1'
+        8: 'G2: I6 second commit expected 409/ALREADY_CONSUMED, got 200/ok'
+        9: 'G2: I6 refused commit wrote something [{"d":"{\\"state\\":\\"ready_for_pickup\\",\\"version\\":1,\\"release_commit_id\\":null}","res":"null","g":"-","audit":26},{"d":"{\\"state\\":\\"ready_for_pickup\\",\\"version\\":1,\\"release_commit_id\\":null}","res":"9a90f4dd-b7d9-4f16-81ac-bf6d58688e48","g":"-","audit":27}]'
+        10: 'G2: idempotency record stored for a refusal'
+        11: 'G2: second handoff not refused 200/ok'
+        12: 'G2: loser dismissal changed [{"state":"ready_for_pickup","version":1,"release_commit_id":null},{"state":"release_authorized","version":2,"release_commit_id":"9a90f4dd-b7d9-4f16-81ac-bf6d58688e48"}]'
+        13: 'G2: I1 2 commits'
+        14: 'G2: I2 2 released'
+        15: 'G2: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=1'
+        16: 'G3: I6 second commit expected 409/ALREADY_CONSUMED, got 200/ok'
+        17: 'G3: I6 refused commit wrote something [{"d":"{\\"state\\":\\"ready_for_pickup\\",\\"version\\":1,\\"release_commit_id\\":null}","res":"null","g":"-","audit":34},{"d":"{\\"state\\":\\"ready_for_pickup\\",\\"version\\":1,\\"release_commit_id\\":null}","res":"60553d96-c761-4f9f-8b2b-29c03d7deddd","g":"-","audit":35}]'
+        18: 'G3: idempotency record stored for a refusal'
+        19: 'G3: second handoff not refused 200/ok'
+        20: 'G3: loser dismissal changed [{"state":"ready_for_pickup","version":1,"release_commit_id":null},{"state":"release_authorized","version":2,"release_commit_id":"60553d96-c761-4f9f-8b2b-29c03d7deddd"}]'
+        21: 'G3: I1 2 commits'
+        22: 'G3: I2 2 released'
+        23: 'G3: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=1'
+        24: 'G4: I6 second commit expected 409/ALREADY_CONSUMED, got 200/ok'
+        25: 'G4: I6 refused commit wrote something [{"d":"{\\"state\\":\\"ready_for_pickup\\",\\"version\\":1,\\"release_commit_id\\":null}","res":"null","g":"{\\"state\\":\\"active\\",\\"version\\":1,\\"consumption_release_commit_id\\":null}","audit":43},{"d":"{\\"state\\":\\"ready_for_pickup\\",\\"version\\":1,\\"release_commit_id\\":null}","res":"aeaaf43a-55b1-4876-9e87-b0e0f628a27b","g":"{\\"state\\":\\"consumed\\",\\"version\\":2,\\"consumption_release_commit_id\\":\\"aeaaf43a-55b1-4876-9e87-b0e0f628a27b\\"}","audit":43}]'
+        26: 'G4: idempotency record stored for a refusal'
+        27: 'G4: second handoff not refused 200/ok'
+        28: 'G4: loser dismissal changed [{"state":"ready_for_pickup","version":1,"release_commit_id":null},{"state":"release_authorized","version":2,"release_commit_id":"aeaaf43a-55b1-4876-9e87-b0e0f628a27b"}]'
+        29: 'G4: I1 2 commits'
+        30: 'G4: I2 2 released'
+        31: 'G4: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=1'
+        32: 'STD S2 handoff expected 409/ALREADY_CONSUMED got 200/ok'
+        33: 'STD S2 refusal wrote something'
+        34: 'STD: I2 2 released'
+        35: 'STD: I3 2 handed_over'
+        36: 'STD: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2'
+        37: 'X2: I6 second commit expected 409/ALREADY_CONSUMED, got 200/ok'
+        38: 'X2: I6 refused commit wrote something [{"d":"{\\"state\\":\\"ready_for_pickup\\",\\"version\\":1,\\"release_commit_id\\":null}","res":"null","g":"-","audit":54},{"d":"{\\"state\\":\\"ready_for_pickup\\",\\"version\\":1,\\"release_commit_id\\":null}","res":"a07127ea-7bf5-4d62-92b1-e34387fa911e","g":"-","audit":55}]'
+        39: 'X2: idempotency record stored for a refusal'
+        40: 'X2: second handoff not refused 200/ok'
+        41: 'X2: loser dismissal changed [{"state":"ready_for_pickup","version":1,"release_commit_id":null},{"state":"release_authorized","version":2,"release_commit_id":"a07127ea-7bf5-4d62-92b1-e34387fa911e"}]'
+        42: 'X2 delegate commit expected 409/ALREADY_CONSUMED got 200/ok'
+        43: 'X2: I1 3 commits'
+        44: 'X2: I2 2 released'
+        45: 'X2: liveness expected exactly 1 commit + 1 handed_over, got commits=3 handed=1'
+        46: 'CLOSED: I6 second commit expected 409/ALREADY_CONSUMED, got 200/ok'
+        47: 'CLOSED: I6 refused commit wrote something [{"d":"{\\"state\\":\\"ready_for_pickup\\",\\"version\\":1,\\"release_commit_id\\":null}","res":"null","g":"-","audit":76},{"d":"{\\"state\\":\\"ready_for_pickup\\",\\"version\\":1,\\"release_commit_id\\":null}","res":"75fd8f57-1f5a-487a-b107-4ecda0fdf18e","g":"-","audit":77}]'
+        48: 'CLOSED: idempotency record stored for a refusal'
+        49: 'CLOSED: second handoff not refused 200/ok'
+        50: 'CLOSED: loser dismissal changed [{"state":"ready_for_pickup","version":1,"release_commit_id":null},{"state":"release_authorized","version":2,"release_commit_id":"75fd8f57-1f5a-487a-b107-4ecda0fdf18e"}]'
+        51: 'CLOSED: I1 2 commits'
+        52: 'CLOSED: I2 2 released'
+        53: 'CLOSED: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=1'
+        54: 'HOLD-C: I1 2 commits'
+        55: 'HOLD-C: S2 commit expected fail-closed 409/ALREADY_CONSUMED, got 200/ok'
+        56: 'HOLD-H: I1 2 commits'
+        57: 'HOLD-H: I2 2 released'
+        58: 'HOLD-H: S2 commit expected fail-closed 409/ALREADY_CONSUMED, got 200/ok'
+        59: 'RET-C: I1 2 commits'
+        60: 'RET-C: S2 commit expected fail-closed 409/ALREADY_CONSUMED, got 200/ok'
+        61: 'GR2#0: I1 2 commits'
+        62: 'GR2#0: I2 2 released'
+        63: 'GR2#0: I3 2 handed_over'
+        64: 'GR2#0: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2'
+        65: 'GR2#0: I7 commits 200/ok,200/ok'
+        66: 'GR2#1: I1 2 commits'
+        67: 'GR2#1: I2 2 released'
+        68: 'GR2#1: I3 2 handed_over'
+        69: 'GR2#1: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2'
+        70: 'GR2#1: I7 commits 200/ok,200/ok'
+        71: 'GR2#2: I1 2 commits'
+        72: 'GR2#2: I2 2 released'
+        73: 'GR2#2: I3 2 handed_over'
+        74: 'GR2#2: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2'
+        75: 'GR2#2: I7 commits 200/ok,200/ok'
+        76: 'GR2#3: I1 2 commits'
+        77: 'GR2#3: I2 2 released'
+        78: 'GR2#3: I3 2 handed_over'
+        79: 'GR2#3: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2'
+        80: 'GR2#3: I7 commits 200/ok,200/ok'
+        81: 'GR2#4: I1 2 commits'
+        82: 'GR2#4: I2 2 released'
+        83: 'GR2#4: I3 2 handed_over'
+        84: 'GR2#4: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2'
+        85: 'GR2#4: I7 commits 200/ok,200/ok'
+        86: 'GR2#5: I1 2 commits'
+        87: 'GR2#5: I2 2 released'
+        88: 'GR2#5: I3 2 handed_over'
+        89: 'GR2#5: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2'
+        90: 'GR2#5: I7 commits 200/ok,200/ok'
+        91: 'GR2#6: I1 2 commits'
+        92: 'GR2#6: I2 2 released'
+        93: 'GR2#6: I3 2 handed_over'
+        94: 'GR2#6: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2'
+        95: 'GR2#6: I7 commits 200/ok,200/ok'
+        96: 'GR2#7: I1 2 commits'
+        97: 'GR2#7: I2 2 released'
+        98: 'GR2#7: I3 2 handed_over'
+        99: 'GR2#7: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2'
+        100: 'GR2#7: I7 commits 200/ok,200/ok'
+        101: 'GR2#8: I1 2 commits'
+        102: 'GR2#8: I2 2 released'
+        103: 'GR2#8: I3 2 handed_over'
+        104: 'GR2#8: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2'
+        105: 'GR2#8: I7 commits 200/ok,200/ok'
+        106: 'GR2#9: I1 2 commits'
+        107: 'GR2#9: I2 2 released'
+        108: 'GR2#9: I3 2 handed_over'
+        109: 'GR2#9: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2'
+        110: 'GR2#9: I7 commits 200/ok,200/ok'
+        111: 'GR2#10: I1 2 commits'
+        112: 'GR2#10: I2 2 released'
+        113: 'GR2#10: I3 2 handed_over'
+        114: 'GR2#10: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2'
+        115: 'GR2#10: I7 commits 200/ok,200/ok'
+        116: 'GR2#11: I1 2 commits'
+        117: 'GR2#11: I2 2 released'
+        118: 'GR2#11: I3 2 handed_over'
+        119: 'GR2#11: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2'
+        120: 'GR2#11: I7 commits 200/ok,200/ok'
+        121: 'GR2#12: I1 2 commits'
+        122: 'GR2#12: I2 2 released'
+        123: 'GR2#12: I3 2 handed_over'
+        124: 'GR2#12: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2'
+        125: 'GR2#12: I7 commits 200/ok,200/ok'
+        126: 'GR2#13: I1 2 commits'
+        127: 'GR2#13: I2 2 released'
+        128: 'GR2#13: I3 2 handed_over'
+        129: 'GR2#13: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2'
+        130: 'GR2#13: I7 commits 200/ok,200/ok'
+        131: 'GR2#14: I1 2 commits'
+        132: 'GR2#14: I2 2 released'
+        133: 'GR2#14: I3 2 handed_over'
+        134: 'GR2#14: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2'
+        135: 'GR2#14: I7 commits 200/ok,200/ok'
+        136: 'GR2#15: I1 2 commits'
+        137: 'GR2#15: I2 2 released'
+        138: 'GR2#15: I3 2 handed_over'
+        139: 'GR2#15: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2'
+        140: 'GR2#15: I7 commits 200/ok,200/ok'
+        141: 'GR2#16: I1 2 commits'
+        142: 'GR2#16: I2 2 released'
+        143: 'GR2#16: I3 2 handed_over'
+        144: 'GR2#16: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2'
+        145: 'GR2#16: I7 commits 200/ok,200/ok'
+        146: 'GR2#17: I1 2 commits'
+        147: 'GR2#17: I2 2 released'
+        148: 'GR2#17: I3 2 handed_over'
+        149: 'GR2#17: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2'
+        150: 'GR2#17: I7 commits 200/ok,200/ok'
+        151: 'GR2#18: I1 2 commits'
+        152: 'GR2#18: I2 2 released'
+        153: 'GR2#18: I3 2 handed_over'
+        154: 'GR2#18: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2'
+        155: 'GR2#18: I7 commits 200/ok,200/ok'
+        156: 'GR2#19: I1 2 commits'
+        157: 'GR2#19: I2 2 released'
+        158: 'GR2#19: I3 2 handed_over'
+        159: 'GR2#19: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2'
+        160: 'GR2#19: I7 commits 200/ok,200/ok'
+        161: 'GR2#20: I1 2 commits'
+        162: 'GR2#20: I2 2 released'
+        163: 'GR2#20: I3 2 handed_over'
+        164: 'GR2#20: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2'
+        165: 'GR2#20: I7 commits 200/ok,200/ok'
+        166: 'GR2#21: I1 2 commits'
+        167: 'GR2#21: I2 2 released'
+        168: 'GR2#21: I3 2 handed_over'
+        169: 'GR2#21: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2'
+        170: 'GR2#21: I7 commits 200/ok,200/ok'
+        171: 'GR2#22: I1 2 commits'
+        172: 'GR2#22: I2 2 released'
+        173: 'GR2#22: I3 2 handed_over'
+        174: 'GR2#22: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2'
+        175: 'GR2#22: I7 commits 200/ok,200/ok'
+        176: 'GR2#23: I1 2 commits'
+        177: 'GR2#23: I2 2 released'
+        178: 'GR2#23: I3 2 handed_over'
+        179: 'GR2#23: liveness expected exactly 1 commit + 1 handed_over, got commits=2 handed=2'
+        180: 'GR2#23: I7 commits 200/ok,200/ok'
+        181: 'GR3#0: I1 3 commits'
+        182: 'GR3#0: I2 3 released'
+        183: 'GR3#0: I3 3 handed_over'
+        184: 'GR3#0: liveness expected exactly 1 commit + 1 handed_over, got commits=3 handed=3'
+        185: 'GR3#0: I7 commits 200/ok,200/ok,200/ok'
+        186: 'GR3#1: I1 3 commits'
+        187: 'GR3#1: I2 3 released'
+        188: 'GR3#1: I3 3 handed_over'
+        189: 'GR3#1: liveness expected exactly 1 commit + 1 handed_over, got commits=3 handed=3'
+        190: 'GR3#1: I7 commits 200/ok,200/ok,200/ok'
+        191: 'GR3#2: I1 3 commits'
+        192: 'GR3#2: I2 3 released'
+        193: 'GR3#2: I3 3 handed_over'
+        194: 'GR3#2: liveness expected exactly 1 commit + 1 handed_over, got commits=3 handed=3'
+        195: 'GR3#2: I7 commits 200/ok,200/ok,200/ok'
+        196: 'GR3#3: I1 3 commits'
+        197: 'GR3#3: I2 3 released'
+        198: 'GR3#3: I3 3 handed_over'
+        199: 'GR3#3: liveness expected exactly 1 commit + 1 handed_over, got commits=3 handed=3'
+        200: 'GR3#3: I7 commits 200/ok,200/ok,200/ok'
+        201: 'GR3#4: I1 3 commits'
+        202: 'GR3#4: I2 3 released'
+        203: 'GR3#4: I3 3 handed_over'
+        204: 'GR3#4: liveness expected exactly 1 commit + 1 handed_over, got commits=3 handed=3'
+        205: 'GR3#4: I7 commits 200/ok,200/ok,200/ok'
+        206: 'GR3#5: I1 3 commits'
+        207: 'GR3#5: I2 3 released'
+        208: 'GR3#5: I3 3 handed_over'
+        209: 'GR3#5: liveness expected exactly 1 commit + 1 handed_over, got commits=3 handed=3'
+        210: 'GR3#5: I7 commits 200/ok,200/ok,200/ok'
+        211: 'GR3#6: I1 3 commits'
+        212: 'GR3#6: I2 3 released'
+        213: 'GR3#6: I3 3 handed_over'
+        214: 'GR3#6: liveness expected exactly 1 commit + 1 handed_over, got commits=3 handed=3'
+        215: 'GR3#6: I7 commits 200/ok,200/ok,200/ok'
+        216: 'GR3#7: I1 3 commits'
+        217: 'GR3#7: I2 3 released'
+        218: 'GR3#7: I3 3 handed_over'
+        219: 'GR3#7: liveness expected exactly 1 commit + 1 handed_over, got commits=3 handed=3'
+        220: 'GR3#7: I7 commits 200/ok,200/ok,200/ok'
+        221: 'GR3#8: I1 3 commits'
+        222: 'GR3#8: I2 3 released'
+        223: 'GR3#8: I3 3 handed_over'
+        224: 'GR3#8: liveness expected exactly 1 commit + 1 handed_over, got commits=3 handed=3'
+        225: 'GR3#8: I7 commits 200/ok,200/ok,200/ok'
+        226: 'GR3#9: I1 3 commits'
+        227: 'GR3#9: I2 3 released'
+        228: 'GR3#9: I3 3 handed_over'
+        229: 'GR3#9: liveness expected exactly 1 commit + 1 handed_over, got commits=3 handed=3'
+        230: 'GR3#9: I7 commits 200/ok,200/ok,200/ok'
+        231: 'GR3#10: I1 3 commits'
+        232: 'GR3#10: I2 3 released'
+        233: 'GR3#10: I3 3 handed_over'
+        234: 'GR3#10: liveness expected exactly 1 commit + 1 handed_over, got commits=3 handed=3'
+        235: 'GR3#10: I7 commits 200/ok,200/ok,200/ok'
+        236: 'GR3#11: I1 3 commits'
+        237: 'GR3#11: I2 3 released'
+        238: 'GR3#11: I3 3 handed_over'
+        239: 'GR3#11: liveness expected exactly 1 commit + 1 handed_over, got commits=3 handed=3'
+        240: 'GR3#11: I7 commits 200/ok,200/ok,200/ok'
+        241: 'D2#1: I7 200/ok,409/VISIT_MISMATCH'
+        242: 'D2#2: I7 200/ok,409/VISIT_MISMATCH'
+        243: 'D2#7: I7 200/ok,409/VISIT_MISMATCH'
+        244: 'D2#8: I7 200/ok,409/VISIT_MISMATCH'
+        245: 'D2#12: I7 200/ok,409/VISIT_MISMATCH'
+        246: 'D2#22: I7 200/ok,409/VISIT_MISMATCH'
+        247: 'D3#2: I7 200/ok,409/ALREADY_CONSUMED,409/VISIT_MISMATCH'
+        248: 'D3#7: I7 200/ok,409/ALREADY_CONSUMED,409/VISIT_MISMATCH'
+        249: 'D3#8: I7 200/ok,409/VISIT_MISMATCH,409/VISIT_MISMATCH'
+        250: 'D3#9: I7 200/ok,409/VISIT_MISMATCH,409/VISIT_MISMATCH'
+        251: 'D3#10: I7 200/ok,409/ALREADY_CONSUMED,409/VISIT_MISMATCH'
+        252: 'STDR#0: I2 2 released'
+        253: 'STDR#0: I3 2 handed_over'
+        254: 'STDR#0: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2'
+        255: 'STDR#0: 200/ok,200/ok'
+        256: 'STDR#1: I2 2 released'
+        257: 'STDR#1: I3 2 handed_over'
+        258: 'STDR#1: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2'
+        259: 'STDR#1: 200/ok,200/ok'
+        260: 'STDR#2: I2 2 released'
+        261: 'STDR#2: I3 2 handed_over'
+        262: 'STDR#2: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2'
+        263: 'STDR#2: 200/ok,200/ok'
+        264: 'STDR#3: I2 2 released'
+        265: 'STDR#3: I3 2 handed_over'
+        266: 'STDR#3: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2'
+        267: 'STDR#3: 200/ok,200/ok'
+        268: 'STDR#4: I2 2 released'
+        269: 'STDR#4: I3 2 handed_over'
+        270: 'STDR#4: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2'
+        271: 'STDR#4: 200/ok,200/ok'
+        272: 'STDR#5: I2 2 released'
+        273: 'STDR#5: I3 2 handed_over'
+        274: 'STDR#5: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2'
+        275: 'STDR#5: 200/ok,200/ok'
+        276: 'STDR#6: I2 2 released'
+        277: 'STDR#6: I3 2 handed_over'
+        278: 'STDR#6: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2'
+        279: 'STDR#6: 200/ok,200/ok'
+        280: 'STDR#7: I2 2 released'
+        281: 'STDR#7: I3 2 handed_over'
+        282: 'STDR#7: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2'
+        283: 'STDR#7: 200/ok,200/ok'
+        284: 'STDR#8: I2 2 released'
+        285: 'STDR#8: I3 2 handed_over'
+        286: 'STDR#8: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2'
+        287: 'STDR#8: 200/ok,200/ok'
+        288: 'STDR#9: I2 2 released'
+        289: 'STDR#9: I3 2 handed_over'
+        290: 'STDR#9: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2'
+        291: 'STDR#9: 200/ok,200/ok'
+        292: 'STDR#10: I2 2 released'
+        293: 'STDR#10: I3 2 handed_over'
+        294: 'STDR#10: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2'
+        295: 'STDR#10: 200/ok,200/ok'
+        296: 'STDR#11: I2 2 released'
+        297: 'STDR#11: I3 2 handed_over'
+        298: 'STDR#11: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2'
+        299: 'STDR#11: 200/ok,200/ok'
+        300: 'STDR#12: I2 2 released'
+        301: 'STDR#12: I3 2 handed_over'
+        302: 'STDR#12: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2'
+        303: 'STDR#12: 200/ok,200/ok'
+        304: 'STDR#13: I2 2 released'
+        305: 'STDR#13: I3 2 handed_over'
+        306: 'STDR#13: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2'
+        307: 'STDR#13: 200/ok,200/ok'
+        308: 'STDR#14: I2 2 released'
+        309: 'STDR#14: I3 2 handed_over'
+        310: 'STDR#14: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2'
+        311: 'STDR#14: 200/ok,200/ok'
+        312: 'STDR#15: I2 2 released'
+        313: 'STDR#15: I3 2 handed_over'
+        314: 'STDR#15: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2'
+        315: 'STDR#15: 200/ok,200/ok'
+        316: 'STDR#16: I2 2 released'
+        317: 'STDR#16: I3 2 handed_over'
+        318: 'STDR#16: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2'
+        319: 'STDR#16: 200/ok,200/ok'
+        320: 'STDR#17: I2 2 released'
+        321: 'STDR#17: I3 2 handed_over'
+        322: 'STDR#17: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2'
+        323: 'STDR#17: 200/ok,200/ok'
+        324: 'STDR#18: I2 2 released'
+        325: 'STDR#18: I3 2 handed_over'
+        326: 'STDR#18: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2'
+        327: 'STDR#18: 200/ok,200/ok'
+        328: 'STDR#19: I2 2 released'
+        329: 'STDR#19: I3 2 handed_over'
+        330: 'STDR#19: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2'
+        331: 'STDR#19: 200/ok,200/ok'
+        332: 'STDR#20: I2 2 released'
+        333: 'STDR#20: I3 2 handed_over'
+        334: 'STDR#20: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2'
+        335: 'STDR#20: 200/ok,200/ok'
+        336: 'STDR#21: I2 2 released'
+        337: 'STDR#21: I3 2 handed_over'
+        338: 'STDR#21: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2'
+        339: 'STDR#21: 200/ok,200/ok'
+        340: 'STDR#22: I2 2 released'
+        341: 'STDR#22: I3 2 handed_over'
+        342: 'STDR#22: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2'
+        343: 'STDR#22: 200/ok,200/ok'
+        344: 'STDR#23: I2 2 released'
+        345: 'STDR#23: I3 2 handed_over'
+        346: 'STDR#23: STANDARD liveness expected 0 reservation commits + 1 handed_over, got commits=0 handed=2'
+        347: 'STDR#23: 200/ok,200/ok'
+        348: 'M empty: expected 422/VALIDATION, 0 domain SQL, 0 idem; got 500/INTERNAL domainSql=2 idem=0'
+        349: 'M empty: 5xx'
+        350: 'M not-uuid: expected 422/VALIDATION, 0 domain SQL, 0 idem; got 500/INTERNAL domainSql=2 idem=0'
+        351: 'M not-uuid: 5xx'
+        352: 'M upper: expected 422/VALIDATION, 0 domain SQL, 0 idem; got 404/RESERVATION_UNKNOWN domainSql=3 idem=0'
+        353: 'M number: expected 422/VALIDATION, 0 domain SQL, 0 idem; got 500/INTERNAL domainSql=2 idem=0'
+        354: 'M number: 5xx'
+        355: 'M missing: expected 422/VALIDATION, 0 domain SQL, 0 idem; got 404/RESERVATION_UNKNOWN domainSql=2 idem=0'
+        356: 'M spaced: expected 422/VALIDATION, 0 domain SQL, 0 idem; got 500/INTERNAL domainSql=2 idem=0'
+        357: 'M spaced: 5xx'
+        358: 'LOCK#0/R: I1 2 commits'
+        359: 'LOCK#0/B: I1 2 commits'
+        360: 'LOCK#1/R: I1 2 commits'
+        361: 'LOCK#1/B: I1 2 commits'
+        362: 'LOCK#2/R: I1 2 commits'
+        363: 'LOCK#2/B: I1 2 commits'
+        364: 'LOCK#3/R: I1 2 commits'
+        365: 'LOCK#3/B: I1 2 commits'
+        366: 'LOCK#4/R: I1 2 commits'
+        367: 'LOCK#4/B: I1 2 commits'
+        368: 'LOCK#5/R: I1 2 commits'
+        369: 'LOCK#5/B: I1 2 commits'
+        370: 'LOCK#6/R: I1 2 commits'
+        371: 'LOCK#6/B: I1 2 commits'
+        372: 'LOCK#7/R: I1 2 commits'
+        373: 'LOCK#7/B: I1 2 commits'
+        374: 'LOCK#8/R: I1 2 commits'
+        375: 'LOCK#8/B: I1 2 commits'
+        376: 'LOCK#9/R: I1 2 commits'
+        377: 'LOCK#9/B: I1 2 commits'
+        378: 'LOCK#10/R: I1 2 commits'
+        379: 'LOCK#10/B: I1 2 commits'
+        380: 'LOCK#11/R: I1 2 commits'
+        381: 'LOCK#11/B: I1 2 commits'
+        382: 'LOCK#12/R: I1 2 commits'
+        383: 'LOCK#12/B: I1 2 commits'
+        384: 'LOCK#13/R: I1 2 commits'
+        385: 'LOCK#13/B: I1 2 commits'
+        386: 'LOCK#14/R: I1 2 commits'
+        387: 'LOCK#14/B: I1 2 commits'
+        388: 'LOCK#15/R: I1 2 commits'
+        389: 'LOCK#15/B: I1 2 commits'
+        390: 'LOCK#16/R: I1 2 commits'
+        391: 'LOCK#16/B: I1 2 commits'
+        392: 'LOCK#17/R: I1 2 commits'
+        393: 'LOCK#17/B: I1 2 commits'
+        394: 'LOCK#18/R: I1 2 commits'
+        395: 'LOCK#18/B: I1 2 commits'
+        396: 'LOCK#19/R: I1 2 commits'
+        397: 'LOCK#19/B: I1 2 commits'
+      operator: 'deepStrictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-security-p2115s-f5a/evidence/test-runs/2026-10-30-p2-115s-security-nf18-recheck/probe-p2115s-oracle.test.mts:347:32)
+        Test.runInAsyncScope (node:async_hooks:206:9)
+        Test.run (node:internal/test_runner/test:796:25)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    1..24
+not ok 1 - P2-115s isolated NF-18 oracle (pg, expect=fixed)
+  ---
+  duration_ms: 8048.395276
+  type: 'suite'
+  location: '/workspace/rideguard-wt-security-p2115s-f5a/evidence/test-runs/2026-10-30-p2-115s-security-nf18-recheck/probe-p2115s-oracle.test.mts:3:8767'
+  failureType: 'subtestsFailed'
+  error: '1 subtest failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..1
+# tests 24
+# suites 1
+# pass 23
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 38418.996919

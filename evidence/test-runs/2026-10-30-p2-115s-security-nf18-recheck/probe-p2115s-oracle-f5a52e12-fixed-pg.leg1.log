@@ -1,0 +1,163 @@
+# product=f5a52e12 (worktree HEAD=f5a52e12, product diff vs f5a52e12: 0 files, dirty product files: 0) tree=/workspace/rideguard-wt-security-p2115s-f5a driver=pg probe=probe-p2115s-oracle.test.mts PROBE_EXPECT=fixed R2= R3=
+TAP version 13
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-115s","file":"/workspace/rideguard-wt-security-p2115s-f5a/evidence/test-runs/2026-10-30-p2-115s-security-nf18-recheck/probe-p2115s-oracle.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55883,"urlHost":"127.0.0.1","urlPort":55883,"url":"postgresql://rgsec:***@127.0.0.1:55883/rg_sec_p2115s_ec97c4631a0a4161","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55883,"current_database":"rg_sec_p2115s_ec97c4631a0a4161","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-30T21:49:18.292Z"}
+# PROBE[pg] J1 :: commit 200/ok handoff 200/ok confirm 200/ok | date=2031-01-06 sessions=1 commits=1 released=1 handed_over=1 5xx=0
+# Subtest: P2-115s isolated NF-18 oracle (pg, expect=fixed)
+    # Subtest: J1 single-session guardian journey (reserve, commit, verify, handoff, confirm) on a fresh date
+    ok 1 - J1 single-session guardian journey (reserve, commit, verify, handoff, confirm) on a fresh date
+      ---
+      duration_ms: 123.869621
+      ...
+# PROBE[pg] J2 :: commit 200/ok handoff 200/ok confirm 200/ok | date=2031-01-07 sessions=1 commits=1 released=1 handed_over=1 grantCommits=1 5xx=0
+    # Subtest: J2 single-session delegate journey (validate, reserve, commit, verify, handoff, confirm) on a fresh date
+    ok 2 - J2 single-session delegate journey (validate, reserve, commit, verify, handoff, confirm) on a fresh date
+      ---
+      duration_ms: 59.654926
+      ...
+# PROBE[pg] G1 :: 1st(g) commit 200/ok handoff 200/ok confirm 200/ok | 2nd(g) 2nd commit 409/ALREADY_CONSUMED idem=0 wrote=false | 2nd handoff 403/AUTHORIZATION_INVALID idem=0 | confirm(w/ 1st commit id) 409/RELEASE_COMMIT_MISMATCH | dismissal ready_for_pickup->ready_for_pickup | date=2031-01-08 sessions=2 commits=1 released=1 handed_over=1 5xx=0
+    # Subtest: G1 same guardian: release in S1, then same guardian in S2 (same date)
+    ok 3 - G1 same guardian: release in S1, then same guardian in S2 (same date)
+      ---
+      duration_ms: 86.543213
+      ...
+# PROBE[pg] G2 :: 1st(g) commit 200/ok handoff 200/ok confirm 200/ok | 2nd(g2) 2nd commit 409/ALREADY_CONSUMED idem=0 wrote=false | 2nd handoff 403/AUTHORIZATION_INVALID idem=0 | confirm(w/ 1st commit id) 409/RELEASE_COMMIT_MISMATCH | dismissal ready_for_pickup->ready_for_pickup | date=2031-01-09 sessions=2 commits=1 released=1 handed_over=1 5xx=0
+    # Subtest: G2 two guardians: guardian\#1 in S1, guardian\#2 in S2
+    ok 4 - G2 two guardians: guardian\#1 in S1, guardian\#2 in S2
+      ---
+      duration_ms: 71.386252
+      ...
+# PROBE[pg] G3 :: 1st(d) commit 200/ok handoff 200/ok confirm 200/ok | 2nd(g) 2nd commit 409/ALREADY_CONSUMED idem=0 wrote=false | 2nd handoff 403/AUTHORIZATION_INVALID idem=0 | confirm(w/ 1st commit id) 409/RELEASE_COMMIT_MISMATCH | dismissal ready_for_pickup->ready_for_pickup | date=2031-01-10 sessions=2 commits=1 released=1 handed_over=1 5xx=0
+    # Subtest: G3 delegate-then-guardian: delegate in S1, guardian in S2
+    ok 5 - G3 delegate-then-guardian: delegate in S1, guardian in S2
+      ---
+      duration_ms: 115.759248
+      ...
+# PROBE[pg] G4 :: 1st(g) commit 200/ok handoff 200/ok confirm 200/ok | 2nd(d) 2nd commit 409/ALREADY_CONSUMED idem=0 wrote=false | 2nd handoff 403/AUTHORIZATION_INVALID idem=0 | confirm(w/ 1st commit id) 409/RELEASE_COMMIT_MISMATCH | dismissal ready_for_pickup->ready_for_pickup | date=2031-01-11 sessions=2 commits=1 released=1 handed_over=1 grantCommits=0 5xx=0
+    # Subtest: G4 guardian-then-delegate: guardian in S1, delegate in S2 (grant must stay active, untouched)
+    ok 6 - G4 guardian-then-delegate: guardian in S1, delegate in S2 (grant must stay active, untouched)
+      ---
+      duration_ms: 80.08453
+      ...
+# PROBE[pg] STD :: S1: handoff 200/ok confirm 200/ok state=handed_over | S2: handoff 409/ALREADY_CONSUMED confirm n/a state=ready_for_pickup | date=2031-01-12 sessions=2 commits=0 released=1 handed_over=1 5xx=0
+    # Subtest: STD Standard: two STANDARD sessions, handoff+confirm in S1 then S2
+    ok 7 - STD Standard: two STANDARD sessions, handoff+confirm in S1 then S2
+      ---
+      duration_ms: 35.473926
+      ...
+# PROBE[pg] X2 :: S1 commit 200/ok handoff 200/ok confirm 200/ok | S2(new) 2nd commit 409/ALREADY_CONSUMED idem=0 wrote=false | 2nd handoff 403/AUTHORIZATION_INVALID idem=0 | confirm(w/ 1st commit id) 409/RELEASE_COMMIT_MISMATCH | dismissal ready_for_pickup->ready_for_pickup | S3(new) delegate validate 200/valid reserve 200/ok commit 409/ALREADY_CONSUMED | date=2031-01-13 sessions=3 commits=1 released=1 handed_over=1 5xx=0
+    # Subtest: X2 explicit same-day second release: S2 created and started AFTER the S1 handover; guardian then delegate then Standard-style handoff all refused
+    ok 8 - X2 explicit same-day second release: S2 created and started AFTER the S1 handover; guardian then delegate then Standard-style handoff all refused
+      ---
+      duration_ms: 89.526811
+      ...
+# PROBE[pg] E-DATE :: 2031-01-14: commit 200/ok handoff 200/ok confirm 200/ok | 2031-01-15: commit 200/ok handoff 200/ok confirm 200/ok | date=2031-01-14 sessions=1 commits=1 released=1 handed_over=1 5xx=0 | date=2031-01-15 sessions=1 commits=1 released=1 handed_over=1 5xx=0
+    # Subtest: E-DATE a different date still works after a release (same student, same guardian)
+    ok 9 - E-DATE a different date still works after a release (same student, same guardian)
+      ---
+      duration_ms: 78.746095
+      ...
+# PROBE[pg] E-SCHOOL :: Pine RCC POST /v1/visits with Riley(Oak) -> 403/CROSS_SCHOOL_DENIED (student ids are school-scoped; lock key includes schoolId)
+    # Subtest: E-SCHOOL different school: Pine session + Riley (Oak) on a visit; Pine guardian route
+    ok 10 - E-SCHOOL different school: Pine session + Riley (Oak) on a visit; Pine guardian route
+      ---
+      duration_ms: 2.228134
+      ...
+# PROBE[pg] CLOSED :: S1 commit 200/ok handoff 200/ok confirm 200/ok | close api 409/RECONCILIATION_INCOMPLETE -> SQL stand-in status=closed status=closed | S2 2nd commit 409/ALREADY_CONSUMED idem=0 wrote=false | 2nd handoff 403/AUTHORIZATION_INVALID idem=0 | confirm(w/ 1st commit id) n/a | dismissal ready_for_pickup->ready_for_pickup | date=2031-01-17 sessions=2 commits=1 released=1 handed_over=1 5xx=0
+    # Subtest: CLOSED (a): release in S1, S1 CLOSED via API, then release in S2 same date
+    ok 11 - CLOSED (a): release in S1, S1 CLOSED via API, then release in S2 same date
+      ---
+      duration_ms: 70.654246
+      ...
+# PROBE[pg] HOLD-C :: S1 commit 200/ok -> hold 200/ok S1 state=held commitOnDismissal=null | S1 recovery: ready 409/INVALID_TRANSITION handoff 403/NOT_READY | S2: commit 409/ALREADY_CONSUMED handoff 403/AUTHORIZATION_INVALID confirm n/a | date=2031-01-18 sessions=2 commits=1 released=0 handed_over=0 5xx=0 | STRANDED=true
+    # Subtest: HOLD-C (b): S1 commit then hold; S2 release; S1 recovery
+    ok 12 - HOLD-C (b): S1 commit then hold; S2 release; S1 recovery
+      ---
+      duration_ms: 55.744563
+      ...
+# PROBE[pg] HOLD-H :: S1 commit 200/ok handoff 200/ok -> hold 200/ok S1 state=held commitOnDismissal=SET | S1 recovery: ready 409/INVALID_TRANSITION handoff 403/NOT_READY | S2: commit 409/ALREADY_CONSUMED handoff 403/AUTHORIZATION_INVALID confirm n/a | date=2031-01-19 sessions=2 commits=1 released=1 handed_over=0 5xx=0 | STRANDED=true
+    # Subtest: HOLD-H (b): S1 commit+handoff (release_authorized) then hold; S2 release; S1 recovery
+    ok 13 - HOLD-H (b): S1 commit+handoff (release_authorized) then hold; S2 release; S1 recovery
+      ---
+      duration_ms: 59.501941
+      ...
+# PROBE[pg] RET-C :: S1 commit 200/ok -> retain 200/ok S1 state=dismissed_other_method commitOnDismissal=null | S1 recovery: ready 409/INVALID_TRANSITION handoff 403/NOT_READY | S2: commit 409/ALREADY_CONSUMED handoff 403/AUTHORIZATION_INVALID confirm n/a | date=2031-01-20 sessions=2 commits=1 released=0 handed_over=0 5xx=0 | STRANDED=true
+    # Subtest: RET-C (b): S1 commit then retain (dismissed_other_method); S2 release
+    ok 14 - RET-C (b): S1 commit then retain (dismissed_other_method); S2 release
+      ---
+      duration_ms: 66.64985
+      ...
+# PROBE[pg] OTHER :: S1 commit n/a -> otherNoCommit 200/ok S1 state=dismissed_other_method commitOnDismissal=null | S1 recovery: ready 409/INVALID_TRANSITION handoff 403/AUTHORIZATION_INVALID | S2: commit 200/ok handoff 200/ok confirm 200/ok | date=2031-01-21 sessions=2 commits=1 released=1 handed_over=1 5xx=0 | STRANDED=false
+    # Subtest: OTHER (record): S1 dismissed_other_method WITHOUT any commit; S2 release is allowed (not a release)
+    ok 15 - OTHER (record): S1 dismissed_other_method WITHOUT any commit; S2 release is allowed (not a release)
+      ---
+      duration_ms: 49.108614
+      ...
+# PROBE[pg] GR 24x2 :: rounds bad=0/24 roundsWith!=1 release=0/24 | {"200/ok,409/ALREADY_CONSUMED":24}
+    # Subtest: GR race 24x2: fresh date per round; guardian reserved in 2 same-date sessions; commit+handoff+confirm concurrently
+    ok 16 - GR race 24x2: fresh date per round; guardian reserved in 2 same-date sessions; commit+handoff+confirm concurrently
+      ---
+      duration_ms: 2267.142059
+      ...
+# PROBE[pg] GR 12x3 :: rounds bad=0/12 roundsWith!=1 release=0/12 | {"200/ok,409/ALREADY_CONSUMED,409/ALREADY_CONSUMED":12}
+    # Subtest: GR race 12x3: fresh date per round; guardian reserved in 3 same-date sessions; commit+handoff+confirm concurrently
+    ok 17 - GR race 12x3: fresh date per round; guardian reserved in 3 same-date sessions; commit+handoff+confirm concurrently
+      ---
+      duration_ms: 954.689092
+      ...
+# PROBE[pg] D 24x2 :: rounds violating 1x200+(n-1)x409/ALREADY_CONSUMED=0/24 VISIT_MISMATCH=0 | {"200/ok,409/ALREADY_CONSUMED":24}
+    # Subtest: D race 24x2: fresh date per round; one delegation reserved in 2 same-date sessions; commits concurrently, then winner handoff+confirm
+    ok 18 - D race 24x2: fresh date per round; one delegation reserved in 2 same-date sessions; commits concurrently, then winner handoff+confirm
+      ---
+      duration_ms: 1379.059521
+      ...
+# PROBE[pg] D 12x3 :: rounds violating 1x200+(n-1)x409/ALREADY_CONSUMED=0/12 VISIT_MISMATCH=0 | {"200/ok,409/ALREADY_CONSUMED,409/ALREADY_CONSUMED":12}
+    # Subtest: D race 12x3: fresh date per round; one delegation reserved in 3 same-date sessions; commits concurrently, then winner handoff+confirm
+    ok 19 - D race 12x3: fresh date per round; one delegation reserved in 3 same-date sessions; commits concurrently, then winner handoff+confirm
+      ---
+      duration_ms: 895.145694
+      ...
+# PROBE[pg] STD race 24x2 :: roundsWith!=1 release=0/24 | {"200/ok,409/ALREADY_CONSUMED":24}
+    # Subtest: STD race 24x2: fresh date per round; STANDARD handoffs in 2 same-date sessions concurrently
+    ok 20 - STD race 24x2: fresh date per round; STANDARD handoffs in 2 same-date sessions concurrently
+      ---
+      duration_ms: 712.276321
+      ...
+# PROBE[pg] S :: S2 commit 200/ok handoff 200/ok confirm 200/ok | validateS1 200/ALREADY_CONSUMED ; delegReserveS1 409/VISIT_MISMATCH ; delegCommitOldS1 409/ALREADY_CONSUMED ; neutralReserveS1 409/VISIT_MISMATCH ; neutralCommitOldS1 409/VISIT_MISMATCH ; verifyS1 201/ok ; handoffS1 403/AUTHORIZATION_INVALID ; handoffS1deleg 403/AUTHORIZATION_INVALID ; confirmS1withS2commit 409/RELEASE_COMMIT_MISMATCH ; guardianArrivalS1 409/VISIT_PARTY_CONFLICT | S1 dismissal ready_for_pickup | date=2031-04-28 sessions=2 commits=1 released=1 handed_over=1 grantCommits=1 5xx=0
+    # Subtest: S stale (S1,Riley) visit_party row naming the consumed delegation: every plausible route at S1 (fresh date)
+    ok 21 - S stale (S1,Riley) visit_party row naming the consumed delegation: every plausible route at S1 (fresh date)
+      ---
+      duration_ms: 69.695881
+      ...
+# PROBE[pg] M :: empty: 422/VALIDATION sql=4 domainSql=0 idem=0 ; not-uuid: 422/VALIDATION sql=4 domainSql=0 idem=0 ; upper: 422/VALIDATION sql=4 domainSql=0 idem=0 ; number: 422/VALIDATION sql=4 domainSql=0 idem=0 ; missing: 422/VALIDATION sql=4 domainSql=0 idem=0 ; spaced: 422/VALIDATION sql=4 domainSql=0 idem=0 ; party-neutral path 'not-a-uuid': 404/RESERVATION_UNKNOWN domainSql=0 (residual, record only)
+    # Subtest: M (OBS-13): malformed reservationId on delegation commit-consumption -> 422 before any domain DB read, no idempotency record
+    ok 22 - M (OBS-13): malformed reservationId on delegation commit-consumption -> 422 before any domain DB read, no idempotency record
+      ---
+      duration_ms: 11.624667
+      ...
+# PROBE[pg] LOCK 20 :: maxRoundMs=38 distinctOutcomes=4 | {"200/ok>200/ok>200/ok 409/ALREADY_CONSUMED>403/AUTHORIZATION_INVALID>409/RELEASE_COMMIT_MISMATCH 200/ok>403/NOT_READY>409/RELEASE_COMMIT_MISMATCH 409/ALREADY_CONSUMED>403/AUTHORIZATION_INVALID>409/RELEASE_COMMIT_MISMATCH hold:200/ok hold:200/ok":8,"409/ALREADY_CONSUMED>403/AUTHORIZATION_INVALID>409/RELEASE_COMMIT_MISMATCH 200/ok>200/ok>200/ok 409/ALREADY_CONSUMED>403/AUTHORIZATION_INVALID>409/RELEASE_COMMIT_MISMATCH 200/ok>403/NOT_READY>409/RELEASE_COMMIT_MISMATCH hold:200/ok hold:200/ok":4,"200/ok>200/ok>200/ok 200/ok>200/ok>200/ok 409/ALREADY_CONSUMED>403/AUTHORIZATION_INVALID>409/RELEASE_COMMIT_MISMATCH 409/ALREADY_CONSUMED>403/AUTHORIZATION_INVALID>409/RELEASE_COMMIT_MISMATCH hold:200/ok hold:200/ok":7,"409/ALREADY_CONSUMED>403/AUTHORIZATION_INVALID>409/RELEASE_COMMIT_MISMATCH 409/ALREADY_CONSUMED>403/AUTHORIZATION_INVALID>409/RELEASE_COMMIT_MISMATCH 200/ok>403/NOT_READY>409/RELEASE_COMMIT_MISMATCH 200/ok>403/NOT_READY>409/RELEASE_COMMIT_MISMATCH hold:200/ok hold:200/ok":1}
+# PROBE[pg] BAD(0)=[]
+    # Subtest: LOCK (c) crossed stress 20 rounds: 2 sessions x 2 students, concurrent commit->handoff->confirm chains in crossed order + holds
+    ok 23 - LOCK (c) crossed stress 20 rounds: 2 sessions x 2 students, concurrent commit->handoff->confirm chains in crossed order + holds
+      ---
+      duration_ms: 1716.506798
+      ...
+    # Subtest: verdict
+    ok 24 - verdict
+      ---
+      duration_ms: 1.177198
+      ...
+    1..24
+ok 1 - P2-115s isolated NF-18 oracle (pg, expect=fixed)
+  ---
+  duration_ms: 9616.611218
+  type: 'suite'
+  ...
+1..1
+# tests 24
+# suites 1
+# pass 24
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 40018.161935

@@ -1,0 +1,13 @@
+177,178c177,181
+< async function sessS() { const id = randomUUID(); const lane = `LK${lanes++}`;
+<   await db.run(`INSERT INTO dismissal_session (id, tenant_id, school_id, school_date, mode, policy_revision, status, version) VALUES (?, ?, ?, ?, 'ENHANCED_SECURITY', 1, 'active', 1)`, [id, IDS.tenant, IDS.schoolOak, SEED_SCHOOL_DATE]);
+---
+> /** P2-115s adaptation (NF-18 rule): each concurrent setup gets its OWN school date (session + delegation), otherwise the 2nd/3rd
+>  * Jordan delegation is a same-student same-date second release, now (correctly) refused 409 ALREADY_CONSUMED. Key-collision assertions unchanged. */
+> let p2115sDay = 0; const p2115sDate = () => new Date(Date.UTC(2032, 0, 5) + 86400_000 * p2115sDay++).toISOString().slice(0, 10);
+> async function sessS(date = SEED_SCHOOL_DATE) { const id = randomUUID(); const lane = `LK${lanes++}`;
+>   await db.run(`INSERT INTO dismissal_session (id, tenant_id, school_id, school_date, mode, policy_revision, status, version) VALUES (?, ?, ?, ?, 'ENHANCED_SECURITY', 1, 'active', 1)`, [id, IDS.tenant, IDS.schoolOak, date]);
+180c183
+< async function dSetupS() { const S = await sessS(); const v = await visit(S); const d = await dismissal(S, v); const g = await guardian(); const del = await delegation(g); const q = await qr(v, del); assert.equal(q.json().valid, true, q.body);
+---
+> async function dSetupS() { const dt = p2115sDate(); const S = await sessS(dt); const v = await visit(S); const d = await dismissal(S, v); const g = await guardian(); const del = await delegation(g); await db.run(`UPDATE delegation SET school_date = ? WHERE id = ?`, [dt, del]); const q = await qr(v, del); assert.equal(q.json().valid, true, q.body);

@@ -1,0 +1,162 @@
+# product=27c4e6de (worktree HEAD=27c4e6de, product diff vs 27c4e6de: 0 files, dirty product files: 0) tree=/workspace/rideguard-wt-security-p2115s-ctl27c driver=sqljs probe=probe-p2115s-oracle.test.mts PROBE_EXPECT=baseline PATTERN= STRESS= R2= R3=
+TAP version 13
+# PROBE[sqljs] J1 :: commit 200/ok handoff 200/ok confirm 200/ok | date=2031-01-06 sessions=1 commits=1 released=1 handed_over=1 5xx=0
+# Subtest: P2-115s isolated NF-18 oracle (sqljs, expect=baseline)
+    # Subtest: J1 single-session guardian journey (reserve, commit, verify, handoff, confirm) on a fresh date
+    ok 1 - J1 single-session guardian journey (reserve, commit, verify, handoff, confirm) on a fresh date
+      ---
+      duration_ms: 64.228063
+      ...
+# PROBE[sqljs] J2 :: commit 200/ok handoff 200/ok confirm 200/ok | date=2031-01-07 sessions=1 commits=1 released=1 handed_over=1 grantCommits=1 5xx=0
+    # Subtest: J2 single-session delegate journey (validate, reserve, commit, verify, handoff, confirm) on a fresh date
+    ok 2 - J2 single-session delegate journey (validate, reserve, commit, verify, handoff, confirm) on a fresh date
+      ---
+      duration_ms: 29.945498
+      ...
+# PROBE[sqljs] G1 :: 1st(g) commit 200/ok handoff 200/ok confirm 200/ok | 2nd(g) commit 200/ok handoff 200/ok confirm 200/ok | date=2031-01-08 sessions=2 commits=2 released=2 handed_over=2 5xx=0
+    # Subtest: G1 same guardian: release in S1, then same guardian in S2 (same date)
+    ok 3 - G1 same guardian: release in S1, then same guardian in S2 (same date)
+      ---
+      duration_ms: 37.623637
+      ...
+# PROBE[sqljs] G2 :: 1st(g) commit 200/ok handoff 200/ok confirm 200/ok | 2nd(g2) commit 200/ok handoff 200/ok confirm 200/ok | date=2031-01-09 sessions=2 commits=2 released=2 handed_over=2 5xx=0
+    # Subtest: G2 two guardians: guardian\#1 in S1, guardian\#2 in S2
+    ok 4 - G2 two guardians: guardian\#1 in S1, guardian\#2 in S2
+      ---
+      duration_ms: 31.144565
+      ...
+# PROBE[sqljs] G3 :: 1st(d) commit 200/ok handoff 200/ok confirm 200/ok | 2nd(g) commit 200/ok handoff 200/ok confirm 200/ok | date=2031-01-10 sessions=2 commits=2 released=2 handed_over=2 5xx=0
+    # Subtest: G3 delegate-then-guardian: delegate in S1, guardian in S2
+    ok 5 - G3 delegate-then-guardian: delegate in S1, guardian in S2
+      ---
+      duration_ms: 35.220265
+      ...
+# PROBE[sqljs] G4 :: 1st(g) commit 200/ok handoff 200/ok confirm 200/ok | 2nd(d) commit 200/ok handoff 200/ok confirm 200/ok | date=2031-01-11 sessions=2 commits=2 released=2 handed_over=2 5xx=0
+    # Subtest: G4 guardian-then-delegate: guardian in S1, delegate in S2 (grant must stay active, untouched)
+    ok 6 - G4 guardian-then-delegate: guardian in S1, delegate in S2 (grant must stay active, untouched)
+      ---
+      duration_ms: 32.286124
+      ...
+# PROBE[sqljs] STD :: S1: handoff 200/ok confirm 200/ok state=handed_over | S2: handoff 200/ok confirm 200/ok state=handed_over | date=2031-01-12 sessions=2 commits=0 released=2 handed_over=2 5xx=0
+    # Subtest: STD Standard: two STANDARD sessions, handoff+confirm in S1 then S2
+    ok 7 - STD Standard: two STANDARD sessions, handoff+confirm in S1 then S2
+      ---
+      duration_ms: 17.446664
+      ...
+# PROBE[sqljs] X2 :: S1 commit 200/ok handoff 200/ok confirm 200/ok | S2(new) commit 200/ok handoff 200/ok confirm 200/ok | date=2031-01-13 sessions=2 commits=2 released=2 handed_over=2 5xx=0
+    # Subtest: X2 explicit same-day second release: S2 created and started AFTER the S1 handover; guardian then delegate then Standard-style handoff all refused
+    ok 8 - X2 explicit same-day second release: S2 created and started AFTER the S1 handover; guardian then delegate then Standard-style handoff all refused
+      ---
+      duration_ms: 31.725529
+      ...
+# PROBE[sqljs] E-DATE :: 2031-01-14: commit 200/ok handoff 200/ok confirm 200/ok | 2031-01-15: commit 200/ok handoff 200/ok confirm 200/ok | date=2031-01-14 sessions=1 commits=1 released=1 handed_over=1 5xx=0 | date=2031-01-15 sessions=1 commits=1 released=1 handed_over=1 5xx=0
+    # Subtest: E-DATE a different date still works after a release (same student, same guardian)
+    ok 9 - E-DATE a different date still works after a release (same student, same guardian)
+      ---
+      duration_ms: 33.794508
+      ...
+# PROBE[sqljs] E-SCHOOL :: Pine RCC POST /v1/visits with Riley(Oak) -> 403/CROSS_SCHOOL_DENIED (student ids are school-scoped; lock key includes schoolId)
+    # Subtest: E-SCHOOL different school: Pine session + Riley (Oak) on a visit; Pine guardian route
+    ok 10 - E-SCHOOL different school: Pine session + Riley (Oak) on a visit; Pine guardian route
+      ---
+      duration_ms: 2.088863
+      ...
+# PROBE[sqljs] CLOSED :: S1 commit 200/ok handoff 200/ok confirm 200/ok | close api 409/RECONCILIATION_INCOMPLETE -> SQL stand-in status=closed status=closed | S2 commit 200/ok handoff 200/ok confirm 200/ok | date=2031-01-17 sessions=2 commits=2 released=2 handed_over=2 5xx=0
+    # Subtest: CLOSED (a): release in S1, S1 CLOSED via API, then release in S2 same date
+    ok 11 - CLOSED (a): release in S1, S1 CLOSED via API, then release in S2 same date
+      ---
+      duration_ms: 31.332054
+      ...
+# PROBE[sqljs] HOLD-C :: S1 commit 200/ok -> hold 200/ok S1 state=held commitOnDismissal=null | S1 recovery: ready 409/INVALID_TRANSITION handoff 403/NOT_READY | S2: commit 200/ok handoff 200/ok confirm 200/ok | date=2031-01-18 sessions=2 commits=2 released=1 handed_over=1 5xx=0 | STRANDED=false
+    # Subtest: HOLD-C (b): S1 commit then hold; S2 release; S1 recovery
+    ok 12 - HOLD-C (b): S1 commit then hold; S2 release; S1 recovery
+      ---
+      duration_ms: 31.56422
+      ...
+# PROBE[sqljs] HOLD-H :: S1 commit 200/ok handoff 200/ok -> hold 200/ok S1 state=held commitOnDismissal=SET | S1 recovery: ready 409/INVALID_TRANSITION handoff 403/NOT_READY | S2: commit 200/ok handoff 200/ok confirm 200/ok | date=2031-01-19 sessions=2 commits=2 released=2 handed_over=1 5xx=0 | STRANDED=false
+    # Subtest: HOLD-H (b): S1 commit+handoff (release_authorized) then hold; S2 release; S1 recovery
+    ok 13 - HOLD-H (b): S1 commit+handoff (release_authorized) then hold; S2 release; S1 recovery
+      ---
+      duration_ms: 35.37986
+      ...
+# PROBE[sqljs] RET-C :: S1 commit 200/ok -> retain 200/ok S1 state=dismissed_other_method commitOnDismissal=null | S1 recovery: ready 409/INVALID_TRANSITION handoff 403/NOT_READY | S2: commit 200/ok handoff 200/ok confirm 200/ok | date=2031-01-20 sessions=2 commits=2 released=1 handed_over=1 5xx=0 | STRANDED=false
+    # Subtest: RET-C (b): S1 commit then retain (dismissed_other_method); S2 release
+    ok 14 - RET-C (b): S1 commit then retain (dismissed_other_method); S2 release
+      ---
+      duration_ms: 29.231965
+      ...
+# PROBE[sqljs] OTHER :: S1 commit n/a -> otherNoCommit 200/ok S1 state=dismissed_other_method commitOnDismissal=null | S1 recovery: ready 409/INVALID_TRANSITION handoff 403/AUTHORIZATION_INVALID | S2: commit 200/ok handoff 200/ok confirm 200/ok | date=2031-01-21 sessions=2 commits=1 released=1 handed_over=1 5xx=0 | STRANDED=false
+    # Subtest: OTHER (record): S1 dismissed_other_method WITHOUT any commit; S2 release is allowed (not a release)
+    ok 15 - OTHER (record): S1 dismissed_other_method WITHOUT any commit; S2 release is allowed (not a release)
+      ---
+      duration_ms: 22.77052
+      ...
+# PROBE[sqljs] GR 6x2 :: rounds bad=0/6 roundsWith!=1 release=6/6 | {"200/ok,200/ok":6}
+    # Subtest: GR race 6x2: fresh date per round; guardian reserved in 2 same-date sessions; commit+handoff+confirm concurrently
+    ok 16 - GR race 6x2: fresh date per round; guardian reserved in 2 same-date sessions; commit+handoff+confirm concurrently
+      ---
+      duration_ms: 162.637275
+      ...
+# PROBE[sqljs] GR 4x3 :: rounds bad=0/4 roundsWith!=1 release=4/4 | {"200/ok,200/ok,200/ok":4}
+    # Subtest: GR race 4x3: fresh date per round; guardian reserved in 3 same-date sessions; commit+handoff+confirm concurrently
+    ok 17 - GR race 4x3: fresh date per round; guardian reserved in 3 same-date sessions; commit+handoff+confirm concurrently
+      ---
+      duration_ms: 156.878563
+      ...
+# PROBE[sqljs] D 6x2 :: rounds violating 1x200+(n-1)x409/ALREADY_CONSUMED=0/6 VISIT_MISMATCH=0 | {"200/ok,409/ALREADY_CONSUMED":6}
+    # Subtest: D race 6x2: fresh date per round; one delegation reserved in 2 same-date sessions; commits concurrently, then winner handoff+confirm
+    ok 18 - D race 6x2: fresh date per round; one delegation reserved in 2 same-date sessions; commits concurrently, then winner handoff+confirm
+      ---
+      duration_ms: 138.091611
+      ...
+# PROBE[sqljs] D 4x3 :: rounds violating 1x200+(n-1)x409/ALREADY_CONSUMED=0/4 VISIT_MISMATCH=0 | {"200/ok,409/ALREADY_CONSUMED,409/ALREADY_CONSUMED":4}
+    # Subtest: D race 4x3: fresh date per round; one delegation reserved in 3 same-date sessions; commits concurrently, then winner handoff+confirm
+    ok 19 - D race 4x3: fresh date per round; one delegation reserved in 3 same-date sessions; commits concurrently, then winner handoff+confirm
+      ---
+      duration_ms: 126.477028
+      ...
+# PROBE[sqljs] STD race 6x2 :: roundsWith!=1 release=6/6 | {"200/ok,200/ok":6}
+    # Subtest: STD race 6x2: fresh date per round; STANDARD handoffs in 2 same-date sessions concurrently
+    ok 20 - STD race 6x2: fresh date per round; STANDARD handoffs in 2 same-date sessions concurrently
+      ---
+      duration_ms: 82.280876
+      ...
+# PROBE[sqljs] S :: S2 commit 200/ok handoff 200/ok confirm 200/ok | validateS1 200/ALREADY_CONSUMED ; delegReserveS1 409/VISIT_MISMATCH ; delegCommitOldS1 409/ALREADY_CONSUMED ; neutralReserveS1 409/VISIT_MISMATCH ; neutralCommitOldS1 409/VISIT_MISMATCH ; verifyS1 201/ok ; handoffS1 403/AUTHORIZATION_INVALID ; handoffS1deleg 403/AUTHORIZATION_INVALID ; confirmS1withS2commit 409/RELEASE_COMMIT_MISMATCH ; guardianArrivalS1 409/VISIT_PARTY_CONFLICT | S1 dismissal ready_for_pickup | date=2031-02-17 sessions=2 commits=1 released=1 handed_over=1 grantCommits=1 5xx=0
+    # Subtest: S stale (S1,Riley) visit_party row naming the consumed delegation: every plausible route at S1 (fresh date)
+    ok 21 - S stale (S1,Riley) visit_party row naming the consumed delegation: every plausible route at S1 (fresh date)
+      ---
+      duration_ms: 35.927448
+      ...
+# PROBE[sqljs] M :: empty: 404/RESERVATION_UNKNOWN sql=6 domainSql=2[SELECT * FROM release_reservation WHERE school_id = ? AND idempotency_key = ? AN] idem=0 ; not-uuid: 404/RESERVATION_UNKNOWN sql=6 domainSql=2[SELECT * FROM release_reservation WHERE school_id = ? AND idempotency_key = ? AN] idem=0 ; upper: 404/RESERVATION_UNKNOWN sql=7 domainSql=3[SELECT * FROM release_reservation WHERE school_id = ? AND idempotency_key = ? AN] idem=0 ; number: 404/RESERVATION_UNKNOWN sql=6 domainSql=2[SELECT * FROM release_reservation WHERE school_id = ? AND idempotency_key = ? AN] idem=0 ; missing: 500/INTERNAL sql=6 domainSql=2[SELECT * FROM release_reservation WHERE school_id = ? AND idempotency_key = ? AN] idem=0 ; spaced: 404/RESERVATION_UNKNOWN sql=6 domainSql=2[SELECT * FROM release_reservation WHERE school_id = ? AND idempotency_key = ? AN] idem=0 ; party-neutral path 'not-a-uuid': 404/RESERVATION_UNKNOWN domainSql=0 (residual, record only)
+    # Subtest: M (OBS-13): malformed reservationId on delegation commit-consumption -> 422 before any domain DB read, no idempotency record
+    ok 22 - M (OBS-13): malformed reservationId on delegation commit-consumption -> 422 before any domain DB read, no idempotency record
+      ---
+      duration_ms: 8.008922
+      ...
+# PROBE[sqljs] LOCK 3 :: maxRoundMs=25 distinctOutcomes=1 | {"200/ok>200/ok>200/ok 200/ok>200/ok>200/ok 200/ok>409/VERSION_CONFLICT>409/RELEASE_COMMIT_MISMATCH 200/ok>409/VERSION_CONFLICT>409/RELEASE_COMMIT_MISMATCH hold:200/ok hold:200/ok":3}
+# PROBE[sqljs] BAD(0)=[]
+    # Subtest: LOCK (c) crossed stress 3 rounds: 2 sessions x 2 students, concurrent commit->handoff->confirm chains in crossed order + holds
+    ok 23 - LOCK (c) crossed stress 3 rounds: 2 sessions x 2 students, concurrent commit->handoff->confirm chains in crossed order + holds
+      ---
+      duration_ms: 148.14369
+      ...
+    # Subtest: verdict
+    ok 24 - verdict
+      ---
+      duration_ms: 1.182458
+      ...
+    1..24
+ok 1 - P2-115s isolated NF-18 oracle (sqljs, expect=baseline)
+  ---
+  duration_ms: 1525.944959
+  type: 'suite'
+  ...
+1..1
+# tests 24
+# suites 1
+# pass 24
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 32063.176976
