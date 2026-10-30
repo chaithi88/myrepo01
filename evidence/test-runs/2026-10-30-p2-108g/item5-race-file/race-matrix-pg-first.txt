@@ -1,0 +1,522 @@
+[P2-049 TCP-PG GUARD OK] {"task":"P2-085","file":"/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55591,"urlHost":"127.0.0.1","urlPort":55591,"url":"postgresql://rg_qa_p2108g:***@127.0.0.1:55591/rg_qa_p2108g_3a243c9070d14a60","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55591,"current_database":"rg_qa_p2108g_3a243c9070d14a60","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-30T21:49:35.135Z"}
+[P2-088 NF-4 race pg guardian] rounds=25 exactlyOne200=25 outcomes={"200|409:ALREADY_CONSUMED":25} separateConnections=true
+▶ P2-088 round 3 NF-4/5/7 (pg)
+  ✔ NF-4: 25 rounds concurrent double commit of one GUARDIAN reservation → exactly one 200 / one commit id / one audit row (531.850524ms)
+[P2-088 NF-4 race pg delegate] rounds=25 exactlyOne200=25 outcomes={"200|409:ALREADY_CONSUMED":25} separateConnections=true
+  ✔ NF-4: 25 rounds concurrent double commit of one DELEGATE reservation (party-neutral route) → exactly one 200, delegation consumed once (446.647033ms)
+  ✔ NF-5: same Idempotency-Key from another actor, for another student, or another visit does not replay (27.907899ms)
+  ✔ NF-5 (delegation route): same Idempotency-Key for another visit or by another actor does not replay (28.251088ms)
+[P2-088 NF-8 same-key race pg neutral] rounds=25 outcomes={"200:false|200:true":25,"commit:200:false|409:ALREADY_CONSUMED":25} separateConnections=true
+  ✔ NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the party-neutral route → no 5xx, exactly one reservation (432.155431ms)
+[P2-088 NF-8 same-key race pg delegation] rounds=25 outcomes={"200:false|200:true":25,"commit:200:false|409:ALREADY_CONSUMED":25} separateConnections=true
+  ✔ NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the delegation route → no 5xx, exactly one reservation (472.54106ms)
+  ✔ NF-7: audit state_version reflects the row version after the write (reserve 1, commit 2; delegate commit records delegation version) (35.367937ms)
+✔ P2-088 round 3 NF-4/5/7 (pg) (2378.68017ms)
+[P2-088 NF-4 race sqljs guardian] rounds=25 exactlyOne200=25 outcomes={"200|409:ALREADY_CONSUMED":25} separateConnections=false
+▶ P2-088 round 3 NF-4/5/7 (sqljs)
+  ✔ NF-4: 25 rounds concurrent double commit of one GUARDIAN reservation → exactly one 200 / one commit id / one audit row (232.355037ms)
+[P2-088 NF-4 race sqljs delegate] rounds=25 exactlyOne200=25 outcomes={"200|409:ALREADY_CONSUMED":25} separateConnections=false
+  ✔ NF-4: 25 rounds concurrent double commit of one DELEGATE reservation (party-neutral route) → exactly one 200, delegation consumed once (170.250864ms)
+  ✔ NF-5: same Idempotency-Key from another actor, for another student, or another visit does not replay (10.72864ms)
+  ✔ NF-5 (delegation route): same Idempotency-Key for another visit or by another actor does not replay (14.35415ms)
+[P2-088 NF-8 same-key race sqljs neutral] rounds=25 outcomes={"200:false|200:true":25,"commit:200:false|200:true":25} separateConnections=false
+  ✔ NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the party-neutral route → no 5xx, exactly one reservation (160.563745ms)
+[P2-088 NF-8 same-key race sqljs delegation] rounds=25 outcomes={"200:false|200:true":25,"commit:200:false|200:true":25} separateConnections=false
+  ✔ NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the delegation route → no 5xx, exactly one reservation (160.491863ms)
+  ✔ NF-7: audit state_version reflects the row version after the write (reserve 1, commit 2; delegate commit records delegation version) (11.067935ms)
+✔ P2-088 round 3 NF-4/5/7 (sqljs) (828.520182ms)
+▶ P2-088 round 3 NF-4/5/7 (pglite)
+  ✖ NF-4: 25 rounds concurrent double commit of one GUARDIAN reservation → exactly one 200 / one commit id / one audit row (1078.438009ms)
+    error: invalid input syntax for type uuid: "33333333-3333-4333-8333-3333330881100"
+        at pe.Ue (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        at pe.tt (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        at pe.parse (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        at N.qe (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        at <anonymous> (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+      length: 169,
+      severity: 'ERROR',
+      code: '22P02',
+      detail: undefined,
+      hint: undefined,
+      position: undefined,
+      internalPosition: undefined,
+      internalQuery: undefined,
+      where: "unnamed portal parameter $1 = '...'",
+      schema: undefined,
+      table: undefined,
+      column: undefined,
+      dataType: undefined,
+      constraint: undefined,
+      file: 'uuid.c',
+      line: '177',
+      routine: 'string_to_uuid',
+      query: "INSERT INTO app_user (id, display_name, email) VALUES ($1, 'P2-088r3 guardian', $2)",
+      params: [ '33333333-3333-4333-8333-3333330881100', '30881100@synthetic.invalid' ],
+      queryOptions: undefined
+    }
+
+  ✖ NF-4: 25 rounds concurrent double commit of one DELEGATE reservation (party-neutral route) → exactly one 200, delegation consumed once (44.462269ms)
+    error: invalid input syntax for type uuid: "33333333-3333-4333-8333-3333330881101"
+        at pe.Ue (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        at pe.tt (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        at pe.parse (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        at N.qe (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        at <anonymous> (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+      length: 169,
+      severity: 'ERROR',
+      code: '22P02',
+      detail: undefined,
+      hint: undefined,
+      position: undefined,
+      internalPosition: undefined,
+      internalQuery: undefined,
+      where: "unnamed portal parameter $1 = '...'",
+      schema: undefined,
+      table: undefined,
+      column: undefined,
+      dataType: undefined,
+      constraint: undefined,
+      file: 'uuid.c',
+      line: '177',
+      routine: 'string_to_uuid',
+      query: "INSERT INTO app_user (id, display_name, email) VALUES ($1, 'P2-088r3 guardian', $2)",
+      params: [ '33333333-3333-4333-8333-3333330881101', '30881101@synthetic.invalid' ],
+      queryOptions: undefined
+    }
+
+  ✖ NF-5: same Idempotency-Key from another actor, for another student, or another visit does not replay (0.759945ms)
+    error: invalid input syntax for type uuid: "33333333-3333-4333-8333-3333330881102"
+        at pe.Ue (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        at pe.tt (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        at pe.parse (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        at N.qe (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        at <anonymous> (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+      length: 169,
+      severity: 'ERROR',
+      code: '22P02',
+      detail: undefined,
+      hint: undefined,
+      position: undefined,
+      internalPosition: undefined,
+      internalQuery: undefined,
+      where: "unnamed portal parameter $1 = '...'",
+      schema: undefined,
+      table: undefined,
+      column: undefined,
+      dataType: undefined,
+      constraint: undefined,
+      file: 'uuid.c',
+      line: '177',
+      routine: 'string_to_uuid',
+      query: "INSERT INTO app_user (id, display_name, email) VALUES ($1, 'P2-088r3 guardian', $2)",
+      params: [ '33333333-3333-4333-8333-3333330881102', '30881102@synthetic.invalid' ],
+      queryOptions: undefined
+    }
+
+  ✖ NF-5 (delegation route): same Idempotency-Key for another visit or by another actor does not replay (0.586329ms)
+    error: invalid input syntax for type uuid: "33333333-3333-4333-8333-3333330881103"
+        at pe.Ue (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        at pe.tt (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        at pe.parse (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        at N.qe (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        at <anonymous> (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+      length: 169,
+      severity: 'ERROR',
+      code: '22P02',
+      detail: undefined,
+      hint: undefined,
+      position: undefined,
+      internalPosition: undefined,
+      internalQuery: undefined,
+      where: "unnamed portal parameter $1 = '...'",
+      schema: undefined,
+      table: undefined,
+      column: undefined,
+      dataType: undefined,
+      constraint: undefined,
+      file: 'uuid.c',
+      line: '177',
+      routine: 'string_to_uuid',
+      query: "INSERT INTO app_user (id, display_name, email) VALUES ($1, 'P2-088r3 guardian', $2)",
+      params: [ '33333333-3333-4333-8333-3333330881103', '30881103@synthetic.invalid' ],
+      queryOptions: undefined
+    }
+
+  ✖ NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the party-neutral route → no 5xx, exactly one reservation (0.574243ms)
+    error: invalid input syntax for type uuid: "33333333-3333-4333-8333-3333330881104"
+        at pe.Ue (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        at pe.tt (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        at pe.parse (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        at N.qe (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        at <anonymous> (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+      length: 169,
+      severity: 'ERROR',
+      code: '22P02',
+      detail: undefined,
+      hint: undefined,
+      position: undefined,
+      internalPosition: undefined,
+      internalQuery: undefined,
+      where: "unnamed portal parameter $1 = '...'",
+      schema: undefined,
+      table: undefined,
+      column: undefined,
+      dataType: undefined,
+      constraint: undefined,
+      file: 'uuid.c',
+      line: '177',
+      routine: 'string_to_uuid',
+      query: "INSERT INTO app_user (id, display_name, email) VALUES ($1, 'P2-088r3 guardian', $2)",
+      params: [ '33333333-3333-4333-8333-3333330881104', '30881104@synthetic.invalid' ],
+      queryOptions: undefined
+    }
+
+  ✖ NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the delegation route → no 5xx, exactly one reservation (0.621022ms)
+    error: invalid input syntax for type uuid: "33333333-3333-4333-8333-3333330881105"
+        at pe.Ue (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        at pe.tt (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        at pe.parse (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        at N.qe (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        at <anonymous> (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+      length: 169,
+      severity: 'ERROR',
+      code: '22P02',
+      detail: undefined,
+      hint: undefined,
+      position: undefined,
+      internalPosition: undefined,
+      internalQuery: undefined,
+      where: "unnamed portal parameter $1 = '...'",
+      schema: undefined,
+      table: undefined,
+      column: undefined,
+      dataType: undefined,
+      constraint: undefined,
+      file: 'uuid.c',
+      line: '177',
+      routine: 'string_to_uuid',
+      query: "INSERT INTO app_user (id, display_name, email) VALUES ($1, 'P2-088r3 guardian', $2)",
+      params: [ '33333333-3333-4333-8333-3333330881105', '30881105@synthetic.invalid' ],
+      queryOptions: undefined
+    }
+
+  ✖ NF-7: audit state_version reflects the row version after the write (reserve 1, commit 2; delegate commit records delegation version) (0.508088ms)
+    error: invalid input syntax for type uuid: "33333333-3333-4333-8333-3333330881106"
+        at pe.Ue (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        at pe.tt (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        at pe.parse (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        at N.qe (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        at <anonymous> (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+      length: 169,
+      severity: 'ERROR',
+      code: '22P02',
+      detail: undefined,
+      hint: undefined,
+      position: undefined,
+      internalPosition: undefined,
+      internalQuery: undefined,
+      where: "unnamed portal parameter $1 = '...'",
+      schema: undefined,
+      table: undefined,
+      column: undefined,
+      dataType: undefined,
+      constraint: undefined,
+      file: 'uuid.c',
+      line: '177',
+      routine: 'string_to_uuid',
+      query: "INSERT INTO app_user (id, display_name, email) VALUES ($1, 'P2-088r3 guardian', $2)",
+      params: [ '33333333-3333-4333-8333-3333330881106', '30881106@synthetic.invalid' ],
+      queryOptions: undefined
+    }
+
+✖ P2-088 round 3 NF-4/5/7 (pglite) (3395.70919ms)
+ℹ tests 21
+ℹ suites 3
+ℹ pass 14
+ℹ fail 7
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7219.245249
+
+✖ failing tests:
+
+test at test/release-commit-race-p2-088.test.ts:3:4433
+✖ NF-4: 25 rounds concurrent double commit of one GUARDIAN reservation → exactly one 200 / one commit id / one audit row (1078.438009ms)
+  error: invalid input syntax for type uuid: "33333333-3333-4333-8333-3333330881100"
+      at pe.Ue (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+      at pe.tt (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+      at pe.parse (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+      at N.qe (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+      at <anonymous> (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+      at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+      at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+      at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+      at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+      at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+    length: 169,
+    severity: 'ERROR',
+    code: '22P02',
+    detail: undefined,
+    hint: undefined,
+    position: undefined,
+    internalPosition: undefined,
+    internalQuery: undefined,
+    where: "unnamed portal parameter $1 = '...'",
+    schema: undefined,
+    table: undefined,
+    column: undefined,
+    dataType: undefined,
+    constraint: undefined,
+    file: 'uuid.c',
+    line: '177',
+    routine: 'string_to_uuid',
+    query: "INSERT INTO app_user (id, display_name, email) VALUES ($1, 'P2-088r3 guardian', $2)",
+    params: [ '33333333-3333-4333-8333-3333330881100', '30881100@synthetic.invalid' ],
+    queryOptions: undefined
+  }
+
+test at test/release-commit-race-p2-088.test.ts:3:4610
+✖ NF-4: 25 rounds concurrent double commit of one DELEGATE reservation (party-neutral route) → exactly one 200, delegation consumed once (44.462269ms)
+  error: invalid input syntax for type uuid: "33333333-3333-4333-8333-3333330881101"
+      at pe.Ue (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+      at pe.tt (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+      at pe.parse (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+      at N.qe (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+      at <anonymous> (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+      at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+      at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+      at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+      at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+      at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+    length: 169,
+    severity: 'ERROR',
+    code: '22P02',
+    detail: undefined,
+    hint: undefined,
+    position: undefined,
+    internalPosition: undefined,
+    internalQuery: undefined,
+    where: "unnamed portal parameter $1 = '...'",
+    schema: undefined,
+    table: undefined,
+    column: undefined,
+    dataType: undefined,
+    constraint: undefined,
+    file: 'uuid.c',
+    line: '177',
+    routine: 'string_to_uuid',
+    query: "INSERT INTO app_user (id, display_name, email) VALUES ($1, 'P2-088r3 guardian', $2)",
+    params: [ '33333333-3333-4333-8333-3333330881101', '30881101@synthetic.invalid' ],
+    queryOptions: undefined
+  }
+
+test at test/release-commit-race-p2-088.test.ts:3:4803
+✖ NF-5: same Idempotency-Key from another actor, for another student, or another visit does not replay (0.759945ms)
+  error: invalid input syntax for type uuid: "33333333-3333-4333-8333-3333330881102"
+      at pe.Ue (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+      at pe.tt (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+      at pe.parse (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+      at N.qe (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+      at <anonymous> (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+      at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+      at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+      at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+      at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+      at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+    length: 169,
+    severity: 'ERROR',
+    code: '22P02',
+    detail: undefined,
+    hint: undefined,
+    position: undefined,
+    internalPosition: undefined,
+    internalQuery: undefined,
+    where: "unnamed portal parameter $1 = '...'",
+    schema: undefined,
+    table: undefined,
+    column: undefined,
+    dataType: undefined,
+    constraint: undefined,
+    file: 'uuid.c',
+    line: '177',
+    routine: 'string_to_uuid',
+    query: "INSERT INTO app_user (id, display_name, email) VALUES ($1, 'P2-088r3 guardian', $2)",
+    params: [ '33333333-3333-4333-8333-3333330881102', '30881102@synthetic.invalid' ],
+    queryOptions: undefined
+  }
+
+test at test/release-commit-race-p2-088.test.ts:3:6191
+✖ NF-5 (delegation route): same Idempotency-Key for another visit or by another actor does not replay (0.586329ms)
+  error: invalid input syntax for type uuid: "33333333-3333-4333-8333-3333330881103"
+      at pe.Ue (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+      at pe.tt (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+      at pe.parse (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+      at N.qe (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+      at <anonymous> (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+      at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+      at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+      at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+      at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+      at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+    length: 169,
+    severity: 'ERROR',
+    code: '22P02',
+    detail: undefined,
+    hint: undefined,
+    position: undefined,
+    internalPosition: undefined,
+    internalQuery: undefined,
+    where: "unnamed portal parameter $1 = '...'",
+    schema: undefined,
+    table: undefined,
+    column: undefined,
+    dataType: undefined,
+    constraint: undefined,
+    file: 'uuid.c',
+    line: '177',
+    routine: 'string_to_uuid',
+    query: "INSERT INTO app_user (id, display_name, email) VALUES ($1, 'P2-088r3 guardian', $2)",
+    params: [ '33333333-3333-4333-8333-3333330881103', '30881103@synthetic.invalid' ],
+    queryOptions: undefined
+  }
+
+test at test/release-commit-race-p2-088.test.ts:3:9189
+✖ NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the party-neutral route → no 5xx, exactly one reservation (0.574243ms)
+  error: invalid input syntax for type uuid: "33333333-3333-4333-8333-3333330881104"
+      at pe.Ue (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+      at pe.tt (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+      at pe.parse (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+      at N.qe (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+      at <anonymous> (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+      at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+      at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+      at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+      at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+      at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+    length: 169,
+    severity: 'ERROR',
+    code: '22P02',
+    detail: undefined,
+    hint: undefined,
+    position: undefined,
+    internalPosition: undefined,
+    internalQuery: undefined,
+    where: "unnamed portal parameter $1 = '...'",
+    schema: undefined,
+    table: undefined,
+    column: undefined,
+    dataType: undefined,
+    constraint: undefined,
+    file: 'uuid.c',
+    line: '177',
+    routine: 'string_to_uuid',
+    query: "INSERT INTO app_user (id, display_name, email) VALUES ($1, 'P2-088r3 guardian', $2)",
+    params: [ '33333333-3333-4333-8333-3333330881104', '30881104@synthetic.invalid' ],
+    queryOptions: undefined
+  }
+
+test at test/release-commit-race-p2-088.test.ts:3:9375
+✖ NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the delegation route → no 5xx, exactly one reservation (0.621022ms)
+  error: invalid input syntax for type uuid: "33333333-3333-4333-8333-3333330881105"
+      at pe.Ue (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+      at pe.tt (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+      at pe.parse (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+      at N.qe (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+      at <anonymous> (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+      at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+      at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+      at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+      at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+      at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+    length: 169,
+    severity: 'ERROR',
+    code: '22P02',
+    detail: undefined,
+    hint: undefined,
+    position: undefined,
+    internalPosition: undefined,
+    internalQuery: undefined,
+    where: "unnamed portal parameter $1 = '...'",
+    schema: undefined,
+    table: undefined,
+    column: undefined,
+    dataType: undefined,
+    constraint: undefined,
+    file: 'uuid.c',
+    line: '177',
+    routine: 'string_to_uuid',
+    query: "INSERT INTO app_user (id, display_name, email) VALUES ($1, 'P2-088r3 guardian', $2)",
+    params: [ '33333333-3333-4333-8333-3333330881105', '30881105@synthetic.invalid' ],
+    queryOptions: undefined
+  }
+
+test at test/release-commit-race-p2-088.test.ts:3:9561
+✖ NF-7: audit state_version reflects the row version after the write (reserve 1, commit 2; delegate commit records delegation version) (0.508088ms)
+  error: invalid input syntax for type uuid: "33333333-3333-4333-8333-3333330881106"
+      at pe.Ue (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+      at pe.tt (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+      at pe.parse (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+      at N.qe (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+      at <anonymous> (/workspace/rideguard-wt-qa-p2108q/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+      at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+      at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+      at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+      at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+      at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+    length: 169,
+    severity: 'ERROR',
+    code: '22P02',
+    detail: undefined,
+    hint: undefined,
+    position: undefined,
+    internalPosition: undefined,
+    internalQuery: undefined,
+    where: "unnamed portal parameter $1 = '...'",
+    schema: undefined,
+    table: undefined,
+    column: undefined,
+    dataType: undefined,
+    constraint: undefined,
+    file: 'uuid.c',
+    line: '177',
+    routine: 'string_to_uuid',
+    query: "INSERT INTO app_user (id, display_name, email) VALUES ($1, 'P2-088r3 guardian', $2)",
+    params: [ '33333333-3333-4333-8333-3333330881106', '30881106@synthetic.invalid' ],
+    queryOptions: undefined
+  }
