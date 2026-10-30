@@ -1,0 +1,70 @@
+# product=66775d3804332016236a825d12a803d1216e9502 tree=/workspace/rideguard-wt-security-p2108s-66775d3 driver=pg mode=post probe=probe-p2110s-deleg.test.mts PROBE_N2=default PROBE_N3=default NF16=fixed NF13=fixed FIXED=1
+TAP version 13
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-108s","file":"/workspace/rideguard-wt-security-p2108s/evidence/test-runs/2026-10-30-p2-108s-security-fix-recheck/66775d3/probe-p2110s-deleg.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55883,"urlHost":"127.0.0.1","urlPort":55883,"url":"postgresql://rgsec:***@127.0.0.1:55883/rg_sec_p2108s_3c31d8b0bf934d2b","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55883,"current_database":"rg_sec_p2108s_3c31d8b0bf934d2b","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-30T19:28:48.915Z"}
+# PROBE[pg/post] T0 port=55883 db=rg_sec_p2108s_3c31d8b0bf934d2b
+# Subtest: P2-108s P2-110 same-key createDelegation (pg) N2=24 N3=12
+    # Subtest: T0 guard
+    ok 1 - T0 guard
+      ---
+      duration_ms: 2.245986
+      ...
+# PROBE[pg/post] S2 rounds=24 histogram={"201/token":24,"201/replay":24} 5xx=0 rounds>1tokened201=0 rounds0tokened201=0 badLosers=0 dupDelegations=0 claim!=delegation=0 idemRecordBad=0 tokenInLoser=0 tokenInRecord=0 winnerToken200=4/4 bad=[] orphanClaims=0 delegationsWithoutClaim=0
+    # Subtest: S2 same key + same body x2, 24 rounds: one tokened 201, losers tokenless replay or 409 REUSE, one delegation + one claim + one record
+    ok 2 - S2 same key + same body x2, 24 rounds: one tokened 201, losers tokenless replay or 409 REUSE, one delegation + one claim + one record
+      ---
+      duration_ms: 178.333578
+      ...
+# PROBE[pg/post] S3 rounds=12 histogram={"201/replay":24,"201/token":12} 5xx=0 rounds>1tokened201=0 rounds0tokened201=0 badLosers=0 dupDelegations=0 claim!=delegation=0 idemRecordBad=0 tokenInLoser=0 tokenInRecord=0 winnerToken200=4/4 bad=[] orphanClaims=0 delegationsWithoutClaim=0
+    # Subtest: S3 same key + same body x3, 12 rounds: one tokened 201, losers tokenless replay or 409 REUSE, one delegation + one claim + one record
+    ok 3 - S3 same key + same body x3, 12 rounds: one tokened 201, losers tokenless replay or 409 REUSE, one delegation + one claim + one record
+      ---
+      duration_ms: 103.832223
+      ...
+# PROBE[pg/post] K 24 rounds histogram={"201/token":48} 5xx=0 bad=0
+    # Subtest: K different keys, same content x2, 24 rounds: two 201s each with its own token, two delegations, two claims, no 5xx
+    ok 4 - K different keys, same content x2, 24 rounds: two 201s each with its own token, two delegations, two claims, no 5xx
+      ---
+      duration_ms: 103.168513
+      ...
+# PROBE[pg/post] B sequential first 201/token second(different body) 409/IDEMPOTENCY_KEY_REUSE leak=false
+# PROBE[pg/post] B concurrent 24 rounds histogram={"201/token":24,"409/IDEMPOTENCY_KEY_REUSE":24} 5xx=0 bad=0
+    # Subtest: B same key, different body: sequential -> 409 IDEMPOTENCY_KEY_REUSE; concurrent A||B 24 rounds -> one 201, other 409 REUSE, one delegation
+    ok 5 - B same key, different body: sequential -> 409 IDEMPOTENCY_KEY_REUSE; concurrent A||B 24 rounds -> one 201, other 409 REUSE, one delegation
+      ---
+      duration_ms: 107.529507
+      ...
+# PROBE[pg/post] F1 claim insert forced=true -> 500/INTERNAL; after failure dels=0 claims=0 recs=0; retry same key -> 201/token tokened=true dels=1 claims=1 recs=1
+    # Subtest: F1 claim insert fails mid-transaction -> nothing persists; same-key retry -> one tokened 201
+    ok 6 - F1 claim insert fails mid-transaction -> nothing persists; same-key retry -> one tokened 201
+      ---
+      duration_ms: 5.643905
+      ...
+# PROBE[pg/post] F2 idempotency insert forced=true -> 500/INTERNAL; after failure dels=0 claims=0 recs=0; retry same key -> 201/token tokened=true dels=1 claims=1 recs=1
+    # Subtest: F2 idempotency insert fails mid-transaction -> nothing persists; same-key retry -> one tokened 201
+    ok 7 - F2 idempotency insert fails mid-transaction -> nothing persists; same-key retry -> one tokened 201
+      ---
+      duration_ms: 5.925842
+      ...
+# PROBE[pg/post] D race 201/token|201/replay|201/replay; tables containing plaintext=[]; DB-derived candidates=14 usable=0 [] outcomes={"200/ok/invalid":42} realTokenInCandidates=false; winner token resolve 200/ok outcome=eligible approve-access 200/ok presentation 200/ok hasQR=true
+    # Subtest: D token hygiene: no plaintext token anywhere in DB after races; DB-derived strings are not bearers; winner token full flow works
+    ok 8 - D token hygiene: no plaintext token anywhere in DB after races; DB-derived strings are not bearers; winner token full flow works
+      ---
+      duration_ms: 57.590226
+      ...
+# PROBE[pg/post] SUMMARY {"S2":"5xx=0 dup=0 badLosers=0 tokLeak=0 orphan=0/0 clean=true","S3":"5xx=0 dup=0 badLosers=0 tokLeak=0 orphan=0/0 clean=true","K":"5xx=0 bad=0","B":"seq=409/IDEMPOTENCY_KEY_REUSE concurrent5xx=0 bad=0","F1 claim insert":"fail=500/INTERNAL leftover=0/0/0 retry=201/token after=1/1/1","F2 idempotency insert":"fail=500/INTERNAL leftover=0/0/0 retry=201/token after=1/1/1","D":"plaintextTables=0 dbBearersUsable=0/14 winner=200/ok,200/ok,200/ok"}
+# PROBE[pg/post] 5xx bodies (first 3): []
+    1..8
+ok 1 - P2-108s P2-110 same-key createDelegation (pg) N2=24 N3=12
+  ---
+  duration_ms: 1008.628302
+  type: 'suite'
+  ...
+1..1
+# tests 8
+# suites 1
+# pass 8
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1402.9033
