@@ -609,6 +609,27 @@ export async function validateQrPresentation(
     };
   }
 
+  // P2-111: the pass's student must be on this visit (visit_student row), the same link reserve/commit
+  // require (assertVisitStudentLink). Fail closed before any write: no visit_party row, no audit, no
+  // consume. Reuses the validate route's existing scope refusal (200 valid:false WRONG_SCOPE, as for a visit
+  // outside the school); no student or delegation identifiers echoed.
+  const onVisit = await db.get<{ visit_id: string }>(
+    `SELECT visit_id FROM visit_student WHERE visit_id = ? AND student_id = ?`,
+    [String(visit.id), String(grant.student_id)],
+  );
+  if (!onVisit) {
+    return {
+      valid: false,
+      reasonCode: 'WRONG_SCOPE',
+      message: 'Pass is not for a student on this visit',
+      delegationId: null,
+      studentId: null,
+      state: null,
+      authorizationRevision: null,
+      consumed: false,
+    };
+  }
+
   // Re-read to prove validate did not mutate
   const after = await db.get<{ state: string; consumption_release_commit_id: string | null }>(
     `SELECT state, consumption_release_commit_id FROM delegation WHERE id = ?`,
