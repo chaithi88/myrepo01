@@ -247,6 +247,12 @@ visit `bbbb2222-…11`, lane L1, Jordan), Pinecrest `…202`.
 > arrangement and cv copy verification on 66775d3. On efce4fd, validate returns `200 valid:false WRONG_SCOPE` when the pass's student is not
 > on the visit (P2-111 / NF-17). **Security P2-111s:** a scan on a disassociated or wrong-day visit still shows **green** at validate
 > (NF-17 partial), so don't script it as a red case.
+>
+> **P2-109c (e87e7be9, code-only restart 2026-10-30 4:00 PM CT):** the live demo now runs e87e7be9, served from the detached worktree
+> `/workspace/rideguard-wt-devops-p2109c-serve`. Follow [DEMO_SCRIPT.md](../evidence/test-runs/2026-10-30-p2-109c-code-restart/DEMO_SCRIPT.md).
+> **NF-17 is fixed, which supersedes the P2-109b "still green" note above.** A wrong-day, disassociated or bound-elsewhere scan (or a student
+> not on the visit) returns `200 valid:false WRONG_SCOPE`, and Teacher shows "Not valid for this visit — not verified, nothing recorded".
+> An upper- or mixed-case visitId returns `422 VALIDATION "visitId must be a uuid"` (P2-112c).
 
 Rule: validate ≠ consume. No **delegate** reserve-release / commit-consumption in the demo, no QR-bypass, no delegate-without-QR.
 **P2-109 demo arrangement (RG Coordinator 2:32 PM CT 2026-10-30, under Chandra's mandate to verify the principal journeys):**
