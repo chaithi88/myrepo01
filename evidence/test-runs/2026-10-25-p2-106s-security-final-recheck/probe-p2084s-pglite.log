@@ -1,0 +1,82 @@
+# reviewed=b675e858b3ee27c2c4f6b6bca5583bf1ef47f663 driver=pglite PROBE_ROUNDS=default PROBE_N2=default PROBE_N3=default
+TAP version 13
+# PROBE[pglite] [restricted] plans GET /v1/pickup-plans?schoolDate=D -> 200/ok changed=[] jordan=0 leak=false body={"schoolDate":"2026-10-30","timezone":"America/Chicago","plans":[]}
+# PROBE[pglite] [restricted] plans?sid GET /v1/pickup-plans?schoolDate=D&studentId=44444444-4444-4444-8444-444444444404 -> 403/RELATIONSHIP_REQUIRED changed=[] jordan=- leak=false body={"code":"RELATIONSHIP_REQUIRED","message":"No active guardian-student relationship","requestId":"req_mvvbah1i_85nh3s"}
+# PROBE[pglite] [restricted] deleg GET /v1/delegations -> 200/ok changed=[] jordan=0 leak=false body={"delegations":[]}
+# PROBE[pglite] [restricted] deleg?sid GET /v1/delegations?studentId=44444444-4444-4444-8444-444444444404 -> 200/ok changed=[] jordan=0 leak=false body={"delegations":[]}
+# PROBE[pglite] [expired-only] plans GET /v1/pickup-plans?schoolDate=D -> 200/ok changed=[] jordan=0 leak=false body={"schoolDate":"2026-10-30","timezone":"America/Chicago","plans":[]}
+# PROBE[pglite] [expired-only] plans?sid GET /v1/pickup-plans?schoolDate=D&studentId=44444444-4444-4444-8444-444444444404 -> 403/RELATIONSHIP_REQUIRED changed=[] jordan=- leak=false body={"code":"RELATIONSHIP_REQUIRED","message":"No active guardian-student relationship","requestId":"req_mvvbah4k_hdnm95"}
+# PROBE[pglite] [expired-only] deleg GET /v1/delegations -> 200/ok changed=[] jordan=0 leak=false body={"delegations":[]}
+# PROBE[pglite] [expired-only] deleg?sid GET /v1/delegations?studentId=44444444-4444-4444-8444-444444444404 -> 200/ok changed=[] jordan=0 leak=false body={"delegations":[]}
+# PROBE[pglite] [active+restricted] plans GET /v1/pickup-plans?schoolDate=D -> 200/ok changed=[] jordan=0 leak=false body={"schoolDate":"2026-10-30","timezone":"America/Chicago","plans":[]}
+# PROBE[pglite] [active+restricted] plans?sid GET /v1/pickup-plans?schoolDate=D&studentId=44444444-4444-4444-8444-444444444404 -> 403/RELATIONSHIP_REQUIRED changed=[] jordan=- leak=false body={"code":"RELATIONSHIP_REQUIRED","message":"No active guardian-student relationship","requestId":"req_mvvbah6v_j18ta6"}
+# PROBE[pglite] [active+restricted] deleg GET /v1/delegations -> 200/ok changed=[] jordan=0 leak=false body={"delegations":[]}
+# PROBE[pglite] [active+restricted] deleg?sid GET /v1/delegations?studentId=44444444-4444-4444-8444-444444444404 -> 200/ok changed=[] jordan=0 leak=false body={"delegations":[]}
+# PROBE[pglite] [restricted+active] plans GET /v1/pickup-plans?schoolDate=D -> 200/ok changed=[] jordan=0 leak=false body={"schoolDate":"2026-10-30","timezone":"America/Chicago","plans":[]}
+# PROBE[pglite] [restricted+active] plans?sid GET /v1/pickup-plans?schoolDate=D&studentId=44444444-4444-4444-8444-444444444404 -> 403/RELATIONSHIP_REQUIRED changed=[] jordan=- leak=false body={"code":"RELATIONSHIP_REQUIRED","message":"No active guardian-student relationship","requestId":"req_mvvbah96_3pm803"}
+# PROBE[pglite] [restricted+active] deleg GET /v1/delegations -> 200/ok changed=[] jordan=0 leak=false body={"delegations":[]}
+# PROBE[pglite] [restricted+active] deleg?sid GET /v1/delegations?studentId=44444444-4444-4444-8444-444444444404 -> 200/ok changed=[] jordan=0 leak=false body={"delegations":[]}
+# PROBE[pglite] [expired+active] plans GET /v1/pickup-plans?schoolDate=D -> 200/ok changed=[] jordan=yes leak=false body={"schoolDate":"2026-10-30","timezone":"America/Chicago","cutoffHhmm":"13:30","cutoffClass":"cutoff-passed-school-review","plans":[{"planId":"aaaa1111-1111-4111-8111-111111111101","studentId":"44444444
+# Subtest: P2-084s RF-4 recheck (pglite)
+# PROBE[pglite] [expired+active] plans?sid GET /v1/pickup-plans?schoolDate=D&studentId=44444444-4444-4444-8444-444444444404 -> 200/ok changed=[] jordan=1 leak=false body={"schoolDate":"2026-10-30","timezone":"America/Chicago","cutoffHhmm":"13:30","cutoffClass":"cutoff-passed-school-review","plans":[{"planId":"aaaa1111-1111-4111-8111-111111111101","studentId":"44444444
+    # Subtest: 1 hidden: restricted / expired-only / active+restricted (both orders) -> lists omit child; ?studentId plans 403, delegations empty; no writes
+# PROBE[pglite] [expired+active] deleg GET /v1/delegations -> 200/ok changed=[] jordan=yes leak=false body={"delegations":[{"delegationId":"0791c01c-2b3d-4d88-8b14-e802cc9ff84c","studentId":"44444444-4444-4444-8444-444444444404","schoolId":"22222222-2222-4222-8222-222222222201","tenantId":"11111111-1111-41
+    ok 1 - 1 hidden: restricted / expired-only / active+restricted (both orders) -> lists omit child; ?studentId plans 403, delegations empty; no writes
+      ---
+      duration_ms: 404.720038
+      ...
+# PROBE[pglite] [expired+active] deleg?sid GET /v1/delegations?studentId=44444444-4444-4444-8444-444444444404 -> 200/ok changed=[] jordan=1 leak=false body={"delegations":[{"delegationId":"0791c01c-2b3d-4d88-8b14-e802cc9ff84c","studentId":"44444444-4444-4444-8444-444444444404","schoolId":"22222222-2222-4222-8222-222222222201","tenantId":"11111111-1111-41
+# PROBE[pglite] [expired+active] plans=1 plansQ=1 deleg=1 delegQ=1
+# PROBE[pglite] [active+expired] plans GET /v1/pickup-plans?schoolDate=D -> 200/ok changed=[] jordan=yes leak=false body={"schoolDate":"2026-10-30","timezone":"America/Chicago","cutoffHhmm":"13:30","cutoffClass":"cutoff-passed-school-review","plans":[{"planId":"aaaa1111-1111-4111-8111-111111111101","studentId":"44444444
+# PROBE[pglite] [active+expired] plans?sid GET /v1/pickup-plans?schoolDate=D&studentId=44444444-4444-4444-8444-444444444404 -> 200/ok changed=[] jordan=1 leak=false body={"schoolDate":"2026-10-30","timezone":"America/Chicago","cutoffHhmm":"13:30","cutoffClass":"cutoff-passed-school-review","plans":[{"planId":"aaaa1111-1111-4111-8111-111111111101","studentId":"44444444
+# PROBE[pglite] [active+expired] deleg GET /v1/delegations -> 200/ok changed=[] jordan=yes leak=false body={"delegations":[{"delegationId":"43d0401b-7e67-466e-9f76-688516363b1b","studentId":"44444444-4444-4444-8444-444444444404","schoolId":"22222222-2222-4222-8222-222222222201","tenantId":"11111111-1111-41
+# PROBE[pglite] [active+expired] deleg?sid GET /v1/delegations?studentId=44444444-4444-4444-8444-444444444404 -> 200/ok changed=[] jordan=1 leak=false body={"delegations":[{"delegationId":"43d0401b-7e67-466e-9f76-688516363b1b","studentId":"44444444-4444-4444-8444-444444444404","schoolId":"22222222-2222-4222-8222-222222222201","tenantId":"11111111-1111-41
+# PROBE[pglite] [active+expired] plans=1 plansQ=1 deleg=1 delegQ=1
+# PROBE[pglite] shape /v1/pickup-plans?schoolDate=D same=true never=200|{"schoolDate":"2026-10-30","timezone":"America/Chicago","plans":[]}
+    # Subtest: 1 visible: expired+active and active+expired -> child shown on both lists
+# PROBE[pglite] shape /v1/pickup-plans?schoolDate=D&studentId=44444444-4444-4444-8444-444444444404 same=true never=403|{"code":"RELATIONSHIP_REQUIRED","message":"No active guardian-student relationship","requestId":"R"}
+    ok 2 - 1 visible: expired+active and active+expired -> child shown on both lists
+      ---
+      duration_ms: 176.061831
+      ...
+# PROBE[pglite] shape /v1/delegations same=true never=200|{"delegations":[]}
+# PROBE[pglite] shape /v1/delegations?studentId=44444444-4444-4444-8444-444444444404 same=true never=200|{"delegations":[]}
+    # Subtest: 1 shape: restricted vs expired-only vs never-linked responses byte-identical (modulo guardian id)
+# PROBE[pglite] 403 restricted=["code","message","requestId"]|RELATIONSHIP_REQUIRED|No active guardian-student relationship never=["code","message","requestId"]|RELATIONSHIP_REQUIRED|No active guardian-student relationship
+    ok 3 - 1 shape: restricted vs expired-only vs never-linked responses byte-identical (modulo guardian id)
+      ---
+      duration_ms: 41.419138
+      ...
+    # Subtest: 2 ?studentId restricted error body: keys/code/message identical to never-linked
+    ok 4 - 2 ?studentId restricted error body: keys/code/message identical to never-linked
+      ---
+      duration_ms: 8.950308
+      ...
+# PROBE[pglite] eligible [1,200,1,1] restricted [0,403,0,0] lifted [1,200,1,1] delegRowsUnchanged=true
+# PROBE[pglite] NOTE [restricted] GET /v1/delegations/:id -> 200/ok changed=[] jordan=true leak=false
+    # Subtest: 5 control: eligible sees plans+delegations; restrict hides; lift restores; delegation rows untouched throughout
+# PROBE[pglite] NOTE [expired-only] GET /v1/delegations/:id -> 200/ok changed=[] jordan=true leak=false
+    ok 5 - 5 control: eligible sees plans+delegations; restrict hides; lift restores; delegation rows untouched throughout
+      ---
+      duration_ms: 47.023799
+      ...
+    # Subtest: NOTE 4: GET /v1/delegations/:id by restricted / expired-only creator (getDelegation creator-scoped, no eligibility)
+    ok 6 - NOTE 4: GET /v1/delegations/:id by restricted / expired-only creator (getDelegation creator-scoped, no eligibility)
+      ---
+      duration_ms: 42.677912
+      ...
+    1..6
+ok 1 - P2-084s RF-4 recheck (pglite)
+  ---
+  duration_ms: 3195.791216
+  type: 'suite'
+  ...
+1..1
+# tests 6
+# suites 1
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3727.652117

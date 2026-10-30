@@ -1,0 +1,118 @@
+# reviewed=cb9a290ef7b32b3228b15d6b19abdc59d2094086 driver=pg PROBE_ROUNDS=default PROBE_N2=default PROBE_N3=default
+TAP version 13
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-106s","file":"/workspace/rideguard-wt-security-final/evidence/test-runs/2026-10-25-p2-106s-security-final-recheck/probe-p2083s.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55882,"urlHost":"127.0.0.1","urlPort":55882,"url":"postgresql://rgsec:***@127.0.0.1:55882/rg_sec_p2106s_e93857e0f8144b9e","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55882,"current_database":"rg_sec_p2106s_e93857e0f8144b9e","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-30T18:43:22.037Z"}
+# PROBE[pg] RF-1 restricted /relationships -> 200/ok body={"relationships":[]}
+# PROBE[pg] RF-1 restricted /parent/today -> 200/ok jordanShown=false leak=false body={"generatedAt":"2026-10-30T18:43:22.139Z","schoolId":"22222222-2222-4222-8222-222222222201","schoolName":"Oakridge Elementary (synthetic)","timezone":"America/Chicago","schoolDate":"2026-10-30","guardian":{"userId":"33333333-3333-4333-8333-333333083510","displayName":"P2-082s guardian"},"children":[
+# Subtest: P2-083s RF-1/2/3 recheck (pg)
+    # Subtest: RF-1 restricted guardian: /v1/relationships omits link, no raw ref anywhere; /parent/today omits child
+    ok 1 - RF-1 restricted guardian: /v1/relationships omits link, no raw ref anywhere; /parent/today omits child
+      ---
+      duration_ms: 27.171805
+      ...
+# PROBE[pg] RF-1 shape relationships same=true today same=false
+# PROBE[pg]   today restricted={"generatedAt":"2026-10-30T18:43:22.161Z","schoolId":"22222222-2222-4222-8222-222222222201","schoolName":"Oakridge Elementary (synthetic)","timezone":"America/Chicago","schoolDate":"2026-10-30","guardian":{"userId":"G","displayName":"P2-082s guardian"},"children":[],"privacyNote":"Fictional — synthetic demo data"}
+#   today never={"generatedAt":"2026-10-30T18:43:22.170Z","schoolId":"22222222-2222-4222-8222-222222222201","schoolName":"Oakridge Elementary (synthetic)","timezone":"America/Chicago","schoolDate":"2026-10-30","guardian":{"userId":"G","displayName":"P2-082s guardian"},"children":[],"privacyNote":"Fictional — synthetic demo data"}
+    # Subtest: RF-1 shape: restricted vs never-linked vs expired guardian responses are byte-identical (modulo ids)
+    ok 2 - RF-1 shape: restricted vs never-linked vs expired guardian responses are byte-identical (modulo ids)
+      ---
+      duration_ms: 33.063244
+      ...
+# PROBE[pg] RF-1 active+restricted -> 0 entries [] leak=false
+# PROBE[pg] RF-1 restricted+active -> 0 entries [] leak=false
+# PROBE[pg] RF-1 expired+active -> 1 entries [{"s":"active","ref":null}] leak=false
+    # Subtest: RF-1 multi-row: active+restricted (both orders) omitted; expired+active one entry, null ref
+    ok 3 - RF-1 multi-row: active+restricted (both orders) omitted; expired+active one entry, null ref
+      ---
+      duration_ms: 15.909289
+      ...
+# PROBE[pg] Casey /relationships 200/ok body={"relationships":[]} ; today leak=false
+    # Subtest: RF-1 seed Casey (restricted-visibility) sees no raw ref
+    ok 4 - RF-1 seed Casey (restricted-visibility) sees no raw ref
+      ---
+      duration_ms: 7.457742
+      ...
+# PROBE[pg] RF-2 single create -> 409/PICKUP_RESTRICTED changed=[] leak=false body={"code":"PICKUP_RESTRICTED","message":"Not available for this student; see the office","requestId":"req_mvvblp7k_bsktid"}
+    # Subtest: RF-2 restricted (single row) plan-change create -> 409 PICKUP_RESTRICTED, nothing written
+    ok 5 - RF-2 restricted (single row) plan-change create -> 409 PICKUP_RESTRICTED, nothing written
+      ---
+      duration_ms: 21.337826
+      ...
+# PROBE[pg] RF-2 multi create order0 -> 409/PICKUP_RESTRICTED changed=[] leak=false body={"code":"PICKUP_RESTRICTED","message":"Not available for this student; see the office","requestId":"req_mvvblp81_qx8ah1"}
+# PROBE[pg] RF-2 multi create order1 -> 409/PICKUP_RESTRICTED changed=[] leak=false body={"code":"PICKUP_RESTRICTED","message":"Not available for this student; see the office","requestId":"req_mvvblp8f_34ejhz"}
+    # Subtest: RF-2 restricted (active + restricted rows, both orders) create -> 409, nothing written
+    ok 6 - RF-2 restricted (active + restricted rows, both orders) create -> 409, nothing written
+      ---
+      duration_ms: 32.096237
+      ...
+# PROBE[pg] RF-2 cancel -> 409/PICKUP_RESTRICTED changed=[] leak=false body={"code":"PICKUP_RESTRICTED","message":"Not available for this student; see the office","requestId":"req_mvvblp9r_8nj29i"}
+# PROBE[pg] RF-2 cancel after lift -> 200/ok
+    # Subtest: RF-2 guardian cancel by restricted owner -> 409, nothing written; after lift -> 200
+    ok 7 - RF-2 guardian cancel by restricted owner -> 409, nothing written; after lift -> 200
+      ---
+      duration_ms: 77.676202
+      ...
+# PROBE[pg] RF-2 eligible GET plan before restrict -> 200/ok
+# PROBE[pg] RF-2 restricted GET /pickup-plans/:id -> 403/RELATIONSHIP_REQUIRED body={"code":"RELATIONSHIP_REQUIRED","message":"No active guardian-student relationship","requestId":"req_mvvblpbg_h04yri"}
+# PROBE[pg] RF-2 restricted GET /pickup-plans/:id/change-requests -> 403/RELATIONSHIP_REQUIRED
+# PROBE[pg] RF-2 restricted GET /pickup-plans?studentId -> 403/RELATIONSHIP_REQUIRED plans=undefined body={"code":"RELATIONSHIP_REQUIRED","message":"No active guardian-student relationship","requestId":"req_mvvblpbj_cl7mbx"}
+# PROBE[pg] RF-2 restricted GET /pickup-plans (list) -> 200/ok plans=0 jordan=false
+    # Subtest: RF-2 reads: GET plan + change-requests -> 403; also probe GET /v1/pickup-plans list (unchanged listPickupPlans)
+    ok 8 - RF-2 reads: GET plan + change-requests -> 403; also probe GET /v1/pickup-plans list (unchanged listPickupPlans)
+      ---
+      duration_ms: 45.790251
+      ...
+# PROBE[pg] expired-only GET /pickup-plans?studentId -> 403/RELATIONSHIP_REQUIRED plans=undefined; never-linked -> 403/RELATIONSHIP_REQUIRED
+    # Subtest: NOTE GET /v1/pickup-plans list for expired-only and never-linked guardian (comparison)
+    ok 9 - NOTE GET /v1/pickup-plans list for expired-only and never-linked guardian (comparison)
+      ---
+      duration_ms: 9.175062
+      ...
+# PROBE[pg] RF-2 no-perm restricted -> 403/PERMISSION_DENIED changed=[] leak=false body={"code":"PERMISSION_DENIED","message":"Guardian lacks request_plan_change permission","requestId":"req_mvvblpcn_2o9pin"}
+    # Subtest: RF-2 permission ordering: restricted guardian without request_plan_change -> 403 PERMISSION_DENIED (documented order)
+    ok 10 - RF-2 permission ordering: restricted guardian without request_plan_change -> 403 PERMISSION_DENIED (documented order)
+      ---
+      duration_ms: 14.459087
+      ...
+# PROBE[pg] RF-3 create -> 409/PICKUP_RESTRICTED changed=[] leak=false body={"code":"PICKUP_RESTRICTED","message":"Not available for this student; see the office","requestId":"req_mvvblpdj_zlvf57"}
+# PROBE[pg] RF-3 existing delegate reserve -> 409/VISIT_MISMATCH rowsUnchanged=true
+    # Subtest: RF-3 restricted guardian POST /v1/delegations -> 409, nothing written; existing delegation + visit_party untouched; delegate still refused at reserve
+    ok 11 - RF-3 restricted guardian POST /v1/delegations -> 409, nothing written; existing delegation + visit_party untouched; delegate still refused at reserve
+      ---
+      duration_ms: 42.950741
+      ...
+# PROBE[pg] RF-3 expired+active -> 201/ok delegationRows 0->1
+# PROBE[pg] RF-3 active+expired -> 201/ok delegationRows 0->1
+# PROBE[pg] RF-3 active+restricted -> 409/PICKUP_RESTRICTED changed=[] leak=false body={"code":"PICKUP_RESTRICTED","message":"Not available for this student; see the office","requestId":"req_mvvblpev_rb9k9a"}
+# PROBE[pg] RF-3 restricted+active -> 409/PICKUP_RESTRICTED changed=[] leak=false body={"code":"PICKUP_RESTRICTED","message":"Not available for this student; see the office","requestId":"req_mvvblpf4_9klwpr"}
+    # Subtest: RF-3 expired+active both orders -> 201 (inserted); active+restricted both orders -> 409
+    ok 12 - RF-3 expired+active both orders -> 201 (inserted); active+restricted both orders -> 409
+      ---
+      duration_ms: 44.383071
+      ...
+# PROBE[pg] restricted GET /v1/delegations -> 200/ok count=0 leak=false
+    # Subtest: NOTE listDelegations for restricted guardian (Backend item 5, unchanged)
+    ok 13 - NOTE listDelegations for restricted guardian (Backend item 5, unchanged)
+      ---
+      duration_ms: 3.776721
+      ...
+# PROBE[pg] eligible [relListed,plan,crs,create,deleg] = [true,200,200,201,201]; after restrict+lift = [true,200,200,201,201]
+    # Subtest: control: eligible guardian works on every route; restrict then lift restores
+    ok 14 - control: eligible guardian works on every route; restrict then lift restores
+      ---
+      duration_ms: 39.605077
+      ...
+    1..14
+ok 1 - P2-083s RF-1/2/3 recheck (pg)
+  ---
+  duration_ms: 756.73832
+  type: 'suite'
+  ...
+1..1
+# tests 14
+# suites 1
+# pass 14
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1160.259625

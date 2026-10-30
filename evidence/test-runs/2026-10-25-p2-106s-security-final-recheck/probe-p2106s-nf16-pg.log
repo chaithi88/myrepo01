@@ -1,0 +1,84 @@
+# reviewed=e41cd827b795a526b19a700314ced3e3f11288ef driver=pg PROBE_ROUNDS=default PROBE_N2=default PROBE_N3=default
+TAP version 13
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-106s","file":"/workspace/rideguard-wt-security-final/evidence/test-runs/2026-10-25-p2-106s-security-final-recheck/probe-p2106s-nf16.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55882,"urlHost":"127.0.0.1","urlPort":55882,"url":"postgresql://rgsec:***@127.0.0.1:55882/rg_sec_p2106s_1a331db44b9e49ce","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55882,"current_database":"rg_sec_p2106s_1a331db44b9e49ce","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-30T18:43:35.150Z"}
+# PROBE[pg] T0 port=55882 db=rg_sec_p2106s_1a331db44b9e49ce
+# Subtest: P2-106s NF-16 anatomy (pg) N2=24 N3=12
+    # Subtest: T0 guard
+    ok 1 - T0 guard
+      ---
+      duration_ms: 2.201237
+      ...
+# PROBE[pg] A \#2 invitation state=denied v=2 decidedBy=ADMIN2(deny); rels=[{"eff_to":null,"restr":null,"src":"school_invitation"}]; approve body.state=?; guardian GET /v1/relationships -> 200 listsAlice=true; guardian POST /v1/delegations(Alice) -> 403/PERMISSION_DENIED; audit=[]
+# PROBE[pg] A \#4 invitation state=denied v=2 decidedBy=ADMIN2(deny); rels=[{"eff_to":null,"restr":null,"src":"school_invitation"}]; approve body.state=?; guardian GET /v1/relationships -> 200 listsAlice=true; guardian POST /v1/delegations(Alice) -> 403/PERMISSION_DENIED; audit=[]
+# PROBE[pg] A rounds=24 histogram={"200/ok":43,"409/INVITATION_NOT_OPEN":5} 5xx=0 both200=19 deniedInvitationWithActiveRelationship=10
+    # Subtest: A approve || deny, no hooks, 24 rounds: denied invitation with an active relationship
+    not ok 2 - A approve || deny, no hooks, 24 rounds: denied invitation with an active relationship
+      ---
+      duration_ms: 373.286004
+      location: '/workspace/rideguard-wt-security-final/evidence/test-runs/2026-10-25-p2-106s-security-final-recheck/probe-p2106s-nf16.test.mts:1:4234'
+      failureType: 'testCodeFailure'
+      error: |-
+        NF-16: 10/24 rounds ended 'denied' with an active guardian relationship
+        
+        10 !== 0
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 0
+      actual: 10
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-security-final/evidence/test-runs/2026-10-25-p2-106s-security-final-recheck/probe-p2106s-nf16.test.mts:61:12)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+# PROBE[pg] B rounds=12 histogram={"200/ok":17,"500/INTERNAL":16,"409/INVITATION_NOT_OPEN":3} 5xx=16 roundsWithExtraRows=5
+# PROBE[pg] B \#1 rows=2 distinctIds=2 distinctEffectiveFrom=2 activeRows(effective_to NULL)=2 invitation v=2 state=active 200s=2
+# PROBE[pg] B \#2 rows=2 distinctIds=2 distinctEffectiveFrom=2 activeRows(effective_to NULL)=2 invitation v=2 state=active 200s=2
+# PROBE[pg] B \#3 rows=2 distinctIds=2 distinctEffectiveFrom=2 activeRows(effective_to NULL)=2 invitation v=2 state=active 200s=2
+# PROBE[pg] B \#5 rows=2 distinctIds=2 distinctEffectiveFrom=2 activeRows(effective_to NULL)=2 invitation v=2 state=active 200s=2
+# PROBE[pg] B \#10 rows=2 distinctIds=2 distinctEffectiveFrom=2 activeRows(effective_to NULL)=2 invitation v=2 state=active 200s=2
+# PROBE[pg] B follow-up guardian GET /v1/relationships -> 200 entriesForAlice=1; new invitation for same guardian+student -> 409/RELATIONSHIP_EXISTS
+# PROBE[pg] B reading: an UPDATE ... WHERE version=? that matched 0 rows still INSERTs; the unique key (school,guardian,student,effective_from) only blocks same-millisecond inserts (=> 23505 => 500); different-millisecond inserts become additional ACTIVE rows (no reactivation path exists: no product UPDATE of guardian_student_relationship).
+    # Subtest: B approve x3 (distinct keys), no hooks, 12 rounds: anatomy of extra relationship rows
+    not ok 3 - B approve x3 (distinct keys), no hooks, 12 rounds: anatomy of extra relationship rows
+      ---
+      duration_ms: 186.400348
+      location: '/workspace/rideguard-wt-security-final/evidence/test-runs/2026-10-25-p2-106s-security-final-recheck/probe-p2106s-nf16.test.mts:1:5839'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly equal:
+        
+        16 !== 0
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 0
+      actual: 16
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-security-final/evidence/test-runs/2026-10-25-p2-106s-security-final-recheck/probe-p2106s-nf16.test.mts:79:12)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    1..3
+not ok 1 - P2-106s NF-16 anatomy (pg) N2=24 N3=12
+  ---
+  duration_ms: 924.863475
+  type: 'suite'
+  location: '/workspace/rideguard-wt-security-final/evidence/test-runs/2026-10-25-p2-106s-security-final-recheck/probe-p2106s-nf16.test.mts:1:3386'
+  failureType: 'subtestsFailed'
+  error: '2 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..1
+# tests 3
+# suites 1
+# pass 1
+# fail 2
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1495.769728

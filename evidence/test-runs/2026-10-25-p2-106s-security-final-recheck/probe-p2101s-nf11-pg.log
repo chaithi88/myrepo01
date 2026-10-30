@@ -1,0 +1,53 @@
+# reviewed=7ea7f3f28d5c7a2a3daa2ed3505f3e01994ca6e1 driver=pg PROBE_ROUNDS=default PROBE_N2=default PROBE_N3=default
+TAP version 13
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-106s","file":"/workspace/rideguard-wt-security-final/evidence/test-runs/2026-10-25-p2-106s-security-final-recheck/probe-p2101s-nf11.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55882,"urlHost":"127.0.0.1","urlPort":55882,"url":"postgresql://rgsec:***@127.0.0.1:55882/rg_sec_p2106s_d37597b2be4b43dd","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55882,"current_database":"rg_sec_p2106s_d37597b2be4b43dd","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-30T18:35:18.837Z"}
+# PROBE[pg] K1 first 200/ok replay 200/ok replay=true sameId=true
+# Subtest: P2-101s NF-11 recheck (pg) N2=24 N3=12
+    # Subtest: K1 genuine replay: same delegation + reservation + key -> 200 replay:true, same commit id
+    ok 1 - K1 genuine replay: same delegation + reservation + key -> 200 replay:true, same commit id
+      ---
+      duration_ms: 66.411093
+      ...
+# PROBE[pg] K2 C commits with A's stored key (p2088d:…) -> 409/IDEMPOTENCY_KEY_REUSE body={"s":409,"code":"IDEMPOTENCY_KEY_REUSE","msg":"Idempotency-Key was already used for a different request","keys":["code","message","requestId"]} leaks=0 writes=[] C.committed=false
+# PROBE[pg] K2 C fresh key -> 200/ok own=true; handoff 200/ok usesOwn=true; A state unchanged=true
+    # Subtest: K2 collision with another delegation's stored (scoped) key -> 409 IDEMPOTENCY_KEY_REUSE, no foreign ids, nothing written; caller completes with a fresh key
+    ok 2 - K2 collision with another delegation's stored (scoped) key -> 409 IDEMPOTENCY_KEY_REUSE, no foreign ids, nothing written; caller completes with a fresh key
+      ---
+      duration_ms: 118.078712
+      ...
+# PROBE[pg] K3 forged raw-key committed delegate reservation -> 409/IDEMPOTENCY_KEY_REUSE leaks=0
+# PROBE[pg] K4 guardian reservation's stored key on delegation route -> 409/IDEMPOTENCY_KEY_REUSE leaks=0 C.committed=false
+# PROBE[pg] K5 same delegation, other reservation, A's key -> 409/IDEMPOTENCY_KEY_REUSE leaksCommit=false
+    # Subtest: K3/K4/K5 forged raw key, neutral guardian key, same-delegation other reservation -> 409, no ids
+    ok 3 - K3/K4/K5 forged raw key, neutral guardian key, same-delegation other reservation -> 409, no ids
+      ---
+      duration_ms: 157.327749
+      ...
+# PROBE[pg] K6 A 200/ok own=true C 200/ok own=true distinct=true
+    # Subtest: K6 same staff + same raw header key on two delegations -> both 200 with their own ids
+    ok 4 - K6 same staff + same raw header key on two delegations -> both 200 with their own ids
+      ---
+      duration_ms: 53.953063
+      ...
+# PROBE[pg] K7a A-vs-C(A's key) rounds=24 x2 histogram={"200/ok":47,"409/IDEMPOTENCY_KEY_REUSE":1} 5xx=0 bad=0 
+# PROBE[pg] K7b 3 delegations, one raw key rounds=12 x3 histogram={"200/ok":36} 5xx=0 bad=0 
+    # Subtest: K7 race: A commits (fresh key) while C commits with A's stored key x2; and 3 delegations commit with one raw key x3
+    ok 5 - K7 race: A commits (fresh key) while C commits with A's stored key x2; and 3 delegations commit with one raw key x3
+      ---
+      duration_ms: 1214.004641
+      ...
+    1..5
+ok 1 - P2-101s NF-11 recheck (pg) N2=24 N3=12
+  ---
+  duration_ms: 2029.457416
+  type: 'suite'
+  ...
+1..1
+# tests 5
+# suites 1
+# pass 5
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 22469.626849
