@@ -47,3 +47,11 @@ evidence/test-runs/2026-10-30-p2-092f-refresh-rehearsal/scripts/migrate-throwawa
 cd evidence/test-runs/2026-10-30-p2-092f-refresh-rehearsal; for f in after-run1 after-run2; do diff -q counts-0018-before.txt counts-0018-$f.txt && echo "counts before == $f (49 tables, identical)"; done; diff -q 0018-objects-after-run1.txt 0018-objects-after-run2.txt && echo 'objects run1 == run2'; diff -q schema-cloud-after-run1.sql schema-cloud-after-run2.sql && echo 'schema run1 == run2 (run 2 is a no-op)'; echo '--- schema diff before -> after run1 (additivity: expect only + lines and the DROP NOT NULL change):'; diff schema-cloud-before.sql schema-cloud-after-run1.sql; echo '--- removed lines (-) count:'; diff schema-cloud-before.sql schema-cloud-after-run1.sql | grep -c '^<' ; diff schema-cloud-before.sql schema-cloud-after-run1.sql | grep '^<'
 # [4] 2026-10-30T13:36:47-0500
 cd evidence/test-runs/2026-10-30-p2-092f-refresh-rehearsal; diff <(grep -v '^\\\(un\)\?restrict ' schema-cloud-after-run1.sql) <(grep -v '^\\\(un\)\?restrict ' schema-cloud-after-run2.sql) && echo 'schema after run1 == after run2, ignoring the per-dump random \restrict/\unrestrict token lines (run 2 is a no-op)'
+# [5] 2026-10-30T13:36:58-0500
+npm run build -w @rideguard/domain -w @rideguard/api-client -w @rideguard/device-adapters -w @rideguard/ui 2>&1 | tail -20; ls -d packages/{domain,api-client,device-adapters,ui}/dist
+# [5] 2026-10-30T13:37:06-0500
+npm run build -w @rideguard/delegate-web
+# [5] 2026-10-30T13:37:21-0500
+npm run dev -w @rideguard/delegate-web -- -H 127.0.0.1 --help 2>&1 | grep -E '^>|hostname|--port|-H' ; ls -l node_modules/.bin/next; node -e "console.log(require('next/package.json').version)"
+# [5] 2026-10-30T13:37:49-0500
+bash -n evidence/test-runs/2026-10-30-p2-092f-refresh-rehearsal/scripts/start-delegate-web.sh && bash -n evidence/test-runs/2026-10-30-p2-092f-refresh-rehearsal/scripts/check-delegate-web.sh && echo 'syntax OK (scripts written, NOT executed)'; ss -ltn | grep -E ':3004\b' || echo ':3004 not listening (delegate-web not started, as instructed)'
