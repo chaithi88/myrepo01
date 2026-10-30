@@ -1,0 +1,31 @@
+P2-111 QR validate: pass student must be on the target visit | base main 7129761 | 2026-10-30 CT
+Branch task/P2-111-qr-validate-student-visit (local only, not pushed)
+Commits: fe32993 failing-first tests + pre-fix run | 3fc3dc8 fix | 5dea21e P2-004 fixture + evidence | (this) handoff/summary/teardown
+
+REPRO (pre-fix, identical on sqljs / PGlite / TCP pg; prefix-new-tests-3drivers.txt; 12/24 failed)
+  C   control, visit [Jordan]            200 valid:true  party+1 audit+1 resv 0  not consumed   (correct)
+  V1  same school, B's visit [Bob]        200 valid:true  party+1 audit+1 resv 0  not consumed   REPRODUCED
+  V2  no shared students [Alice,Bob]      200 valid:true  party+1 audit+1 resv 0  not consumed   REPRODUCED
+  V2b visit with no students []           200 valid:true  party+1 audit+1 resv 0  not consumed   REPRODUCED
+  V3  multi-student [Jordan,Bob]          200 valid:true  party+1 (Jordan only)   not consumed   (correct)
+  V3b other student [Riley]               200 valid:true  party+1 audit+1 resv 0  not consumed   REPRODUCED
+  X1  cross-school (Oak verifier, Pine visit)  200 valid:false WRONG_SCOPE, 0 writes (idem +1)   not reproduced
+  X2  cross-school (Pine RCC, Oak pass)        200 valid:false WRONG_SCOPE, 0 writes (idem +1)   not reproduced
+  Cross-school binding: authorizationProtocolService.ts:466-481 (visit scoped to actor.schoolId), :522-533 (grant.school_id == actor.schoolId).
+  Reserve/commit were already safe: assertVisitStudentLink -> 409 VISIT_MISMATCH.
+
+FIX (3fc3dc8) validateQrPresentation: visit_student(visit, grant.student_id) required, checked before any write.
+  Refusal = 200 valid:false WRONG_SCOPE "Pass is not for a student on this visit"; no ids echoed; no visit_party/audit/reservation/outbox; delegation stays active/v1/unconsumed.
+  Only idempotency_record +1, same as every existing valid:false refusal.
+  CONTRACT FLAG: openapi validate lists no VISIT_MISMATCH; WRONG_SCOPE reused (existing validate visit-scope reason, teacher-web = blocked/"nothing recorded"). Architect to declare it (or VISIT_MISMATCH) for validate.
+
+POST-FIX (postfix-new-tests-3drivers.txt): 24/24 sqljs, PGlite, pg. V1/V2/V2b/V3b -> WRONG_SCOPE, 0 writes.
+RUNS at 5dea21e unless noted
+  full sqljs   1114 tests 1113 pass 1 skip 0 fail   full-sqljs.txt
+  full PGlite  1114 tests 1113 pass 1 skip 0 fail   full-pglite.txt
+  (attempt 1 at 3fc3dc8: 1 fail each = P2-004 test that validated a Riley pass on the Jordan-only seed visit; fixture fixed in 5dea21e, assertions unchanged)
+  focused TCP pg (3fc3dc8): P2-111 + P2-110 45/45 | P2-101 NF-9/10/11 18/18 | P2-088 31/31 + 3/3     focused-pg.txt
+  tsc exit 0 (tsc.txt) | contracts 213 PASS exit 0 (contracts.txt)
+  extra: p2-108d delegation-replay journey on pg 10/10 (acceptance-p2-108d-pg.txt)
+
+RILEY / PF-2 (report only): known, documented, OPEN gap. See TASK-P2-111.md.

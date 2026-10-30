@@ -271,12 +271,21 @@ describe('P2-004 validate does not consume', () => {
        VALUES (?, ?, ?, ?, ?)`,
       [qrId, delId, sha256(token), '2099-01-01T00:00:00.000Z', 1],
     );
+    // P2-111: validate now requires the pass's student on the visit (visitOakEnhanced carries only Jordan),
+    // so this Riley pass is validated on a visit that carries Riley. The assertions are unchanged.
+    const rileyVisit = randomUUID();
+    await db.run(
+      `INSERT INTO vehicle_visit (id, tenant_id, school_id, session_id, lane_id, vehicle_id, family_id, state, version)
+       VALUES (?, ?, ?, ?, 'L1', NULL, NULL, 'queued', 1)`,
+      [rileyVisit, IDS.tenant, IDS.schoolOak, IDS.sessionOakEnhanced],
+    );
+    await db.run(`INSERT INTO visit_student (visit_id, student_id) VALUES (?, ?)`, [rileyVisit, IDS.studentRiley]);
 
     const v1 = await inject('POST', '/v1/qr-presentations/validate', {
       actorId: IDS.userOakVerifier,
       schoolId: IDS.schoolOak,
       idem: 'p2-004-validate-1',
-      body: { opaqueToken: token, visitId: IDS.visitOakEnhanced },
+      body: { opaqueToken: token, visitId: rileyVisit },
     });
     assert.equal(v1.statusCode, 200, v1.body);
     assert.equal(v1.json().valid, true);
@@ -286,7 +295,7 @@ describe('P2-004 validate does not consume', () => {
       actorId: IDS.userOakVerifier,
       schoolId: IDS.schoolOak,
       idem: 'p2-004-validate-2',
-      body: { opaqueToken: token, visitId: IDS.visitOakEnhanced },
+      body: { opaqueToken: token, visitId: rileyVisit },
     });
     assert.equal(v2.statusCode, 200, v2.body);
     assert.equal(v2.json().valid, true);
