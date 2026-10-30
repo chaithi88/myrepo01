@@ -58,6 +58,10 @@ export const SERVER_CODE_COPY: Record<string, string> = {
   VISIT_DISASSOCIATED:
     'This visit observation was disassociated (a recorded visit disassociation, not an exception resolution). It cannot be batched, staged, authorized to exit, or handed off. No re-link workflow exists, so the visit stays blocked.',
   // P2-086 (R-2): handoff association check, which the server runs before VISIT_DISASSOCIATED.
+  // P2-118r (contract P2-097s, server P2-115b / NF-18): at most one release per student per school
+  // date. On the routes the RCC calls (handoff, confirm-physical-handoff) this code has only this
+  // meaning. A refusal, not a version conflict: a retry gets the same 409 and nothing changed.
+  ALREADY_CONSUMED: 'Already released today. This student already has a release on this school date.',
   NOT_ASSOCIATED:
     'This student is not associated with that visit in this session, so the handoff was refused. Nothing changed. Refresh to see the current state.',
   // P2-086 (R-1) / P2-088 (D3): Enhanced handoff refusals (403). Party-neutral: the committed
@@ -89,6 +93,8 @@ export function explainServerCode(code: string, message?: string, fallback = 'Th
 export const NON_CONFLICT_409 = new Set([
   'VISIT_DISASSOCIATED',
   'NOT_ASSOCIATED',
+  // P2-118r: per-date release guard on handoff / confirm-physical-handoff (P2-097s).
+  'ALREADY_CONSUMED',
   'RECONCILIATION_INCOMPLETE',
   'DISPOSITION_INCOMPLETE',
   'HELD_STAFF_REQUIRED',
@@ -128,4 +134,19 @@ export const HANDOFF_VISIT_DISASSOCIATED_COPY =
 
 export function explainHandoffDisassociated(message?: string): string {
   return `VISIT_DISASSOCIATED: ${HANDOFF_VISIT_DISASSOCIATED_COPY}${message ? ` (${message})` : ''}`;
+}
+
+/**
+ * TASK-P2-118r: 409 ALREADY_CONSUMED from POST /v1/dismissals/{id}/handoff or
+ * /confirm-physical-handoff ("This student already has a release on this school date",
+ * contract P2-097s). A business refusal: shown beside the student and in the banner, never as a
+ * version conflict, never as "denied". No override, retry, or new action is offered.
+ */
+export function isAlreadyConsumed(err: unknown): err is { status: number; code: string; message: string } {
+  const e = err as { status?: unknown; code?: unknown } | null;
+  return !!e && typeof e === 'object' && e.status === 409 && e.code === 'ALREADY_CONSUMED';
+}
+
+export function explainAlreadyConsumed(serverMessage?: string): string {
+  return explainServerCode('ALREADY_CONSUMED', serverMessage?.trim() || undefined);
 }
