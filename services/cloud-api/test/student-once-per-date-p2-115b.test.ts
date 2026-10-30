@@ -224,12 +224,13 @@ for (const driver of TEST_DRIVERS) {
       assert.equal(dr.statusCode, 200, dr.body);
       const b = await snapshot();
       const dc = await post(`/v1/delegations/${del}/commit-consumption`, IDS.userOakRcc, { reservationId: dr.json().reservationId });
+      stats.delegateCrossSession = { delegationRouteCommit: `${dc.statusCode} ${dc.json().code ?? ''}` };
+      await refused(dc, b, 'delegation-route commit at VS'); // snapshot taken before the party-neutral reserve below
       // party-neutral route
       const pr = await vReserve(VS);
       const b2 = dc.statusCode === 409 ? await snapshot() : '';
       const pc = pr.statusCode === 200 ? await rCommit(pr.json().reservationId) : pr;
       stats.delegateCrossSession = { delegationRouteCommit: `${dc.statusCode} ${dc.json().code ?? ''}`, partyNeutralReserve: pr.statusCode, partyNeutralCommit: `${pc.statusCode} ${pc.json().code ?? ''}` };
-      await refused(dc, b, 'delegation-route commit at VS');
       assert.equal(pr.statusCode, 200, pr.body);
       await refused(pc, b2, 'party-neutral commit at VS');
       const grant = await db.get<{ state: string; version: number }>(`SELECT state, version FROM delegation WHERE id = ?`, [del]);
