@@ -1,14 +1,14 @@
 #!/bin/bash
 # P2-109 RideGuard demo cutover: e453dc0 (p2089 worktree) -> 66775d3 (p2109 worktree, + P2-109 evidence).
 # Runs exactly ONE step per invocation, and only the step you name. There is NO default step.
-#   ./cutover.sh a|b|b-verify|c|d-plan|d|e|f|g|h|i|j|k|l|m|m-db|n
+#   ./cutover.sh a|b|b-verify|c|d-plan|d|e|f|k|p|v|g|h|i|j|x|l|m|m-db|n
 # Read CUTOVER.md first. Every step prints PASS or "STOP: ..." (non-zero exit). On STOP do not continue.
 # Coordinator go is required before b..m. Item 13 apply and any DB restore require Chandra's approval
 # and are NOT implemented here (m-db and n only print / dry-run).
 set -uo pipefail
 STEP=${1:-}
-case "$STEP" in a|b|b-verify|c|d-plan|d|e|f|g|h|i|j|k|l|m|m-db|n) ;; *)
-  echo "usage: $0 <a|b|b-verify|c|d-plan|d|e|f|g|h|i|j|k|l|m|m-db|n>   (no default; one step per run; see CUTOVER.md)"; exit 64;; esac
+case "$STEP" in a|b|b-verify|c|d-plan|d|e|f|k|p|v|g|h|i|j|x|l|m|m-db|n) ;; *)
+  echo "usage: $0 <a|b|b-verify|c|d-plan|d|e|f|k|p|v|g|h|i|j|x|l|m|m-db|n>   (no default; one step per run; see CUTOVER.md)"; exit 64;; esac
 [ $# -eq 1 ] || { echo "STOP: exactly one argument (the step) is accepted"; exit 64; }
 
 # ---------- fixed targets ----------
@@ -28,12 +28,15 @@ AVERY=33333333-3333-4333-8333-333333333306 # guardian of Jordan
 STAFF=33333333-3333-4333-8333-3333333333a6 # Oak Pickup Staff {pickup_staff}
 JORDAN=44444444-4444-4444-8444-444444444404
 SESSION=bbbb2222-2222-4222-8222-222222222201  # ENHANCED_SECURITY
-VISIT=bbbb2222-2222-4222-8222-222222222211
+VISIT=bbbb2222-2222-4222-8222-222222222211    # k's visit (guardian journey). The delegate journey must NOT use it.
+RILEY=44444444-4444-4444-8444-444444444405    # only other Avery-linked, create_delegation, unrestricted Oak student (no visit today)
+QUINN_VEHICLE=66666666-6666-4666-8666-666666666601  # Quinn Family vehicle (Oak)
 # Rehearsal mode (only g..l and n, against a throwaway cloud-api + DB): RG_CUTOVER_REHEARSAL=1 API=... CPORT=... CDB=...
 if [ "${RG_CUTOVER_REHEARSAL:-}" = 1 ]; then
-  case "$STEP" in g|h|i|j|k|l|n) ;; *) echo "STOP: rehearsal mode allows only g..l, n"; exit 65;; esac
+  case "$STEP" in k|p|v|g|h|i|j|x|l|n) ;; *) echo "STOP: rehearsal mode allows only k p v g h i j x l n"; exit 65;; esac
   [ "${CPORT:-}" != 5432 ] && [ -n "${API:-}" ] && [ "${API}" != http://127.0.0.1:4000 ] || { echo "STOP: rehearsal must not target :5432/:4000"; exit 65; }
-  RUN=$EV/rehearsal-run; SEC=$SEC-rehearsal
+  T=${RG_REHEARSAL_TAG:-rehearsal}; case "$T" in rehearsal*) ;; *) echo "STOP: RG_REHEARSAL_TAG must start with rehearsal"; exit 65;; esac
+  RUN=$EV/$T-run; SEC=$SEC-$T
 else
   API=http://127.0.0.1:4000; CPORT=5432; CDB=rideguard_cloud; RUN=$EV/cutover-run
 fi
@@ -80,6 +83,19 @@ killset() { # <must-be-under-dir> <outfile> <ports...> : sets KILL=(listener + n
     for t in $tree; do [ "$t" = "$PG_PID_EXPECTED" ] && stop "postgres in kill set"
       case "$(readlink /proc/$t/cwd)" in $under*) KILL+=($t);; *) stop "pid $t cwd $(readlink /proc/$t/cwd) not under $under";; esac; done; done
   ps -o pid,ppid,args -p "$(IFS=,; echo "${KILL[*]}")" | cut -c1-160 >> "$out"; }
+party11() { ro "$CDB" "select id||'|'||coalesce(guardian_user_id::text,'-')||'|'||coalesce(delegation_id::text,'-')||'|'||recorded_at from visit_party where visit_id='$VISIT' and student_id='$JORDAN'"; }
+pair_check() { # read-only; writes $RUN/p-pair.txt "visit|student|session|school_date" or STOPs with what is missing
+  PGOPTIONS='-c default_transaction_read_only=on' psql -h 127.0.0.1 -p "$CPORT" -U rideguard -X -v ON_ERROR_STOP=1 -d "$CDB" -f "$EV/scripts/second-pair.sql" > "$RUN/p-second-pair.txt" || { echo "STOP: pair query failed"; return 1; }
+  local row; row=$(PGOPTIONS='-c default_transaction_read_only=on' psql -h 127.0.0.1 -p "$CPORT" -U rideguard -X -At -F'|' -v ON_ERROR_STOP=1 -d "$CDB" -c "$(sed -n '/^select v.id as visit_id/,/^order by v.created_at;/p' "$EV/scripts/second-pair.sql" | sed 's/^select v.id as visit_id, vs.student_id, st.display_name, g.guardian_user_id, s.id as session_id, s.school_date, s.mode, v.state, v.version/select v.id, vs.student_id, s.id, s.school_date/')" | head -1)
+  if [ -z "$row" ]; then
+    echo "STOP: no second eligible visit/student for the delegate journey (k's visit …11 is excluded to avoid the Q3 overwrite)."
+    echo "  Missing: a visit in the active session ($SESSION, ENHANCED_SECURITY) with a student who is linked to a guardian with"
+    echo "  create_delegation, unrestricted, same school as the Oak Enhanced Verifier, and with no visit_party row yet."
+    echo "  Found read-only on the live demo 2026-10-30 ~14:25 CDT (and on this DB :$CPORT/$CDB now, see query output below): the active session has exactly 1 visit (…11, Jordan, party = Avery)."
+    echo "  Riley Quinn (…405, Avery, create_delegation, unrestricted) is eligible but has NO visit in the active session."
+    echo "  Option for Coordinator (not chosen): step v = POST /v1/visits as Oak RCC Operator for Riley (see CUTOVER.md §v)."
+    cat "$RUN/p-second-pair.txt"; rm -f "$RUN/p-pair.txt"; return 1; fi
+  echo "$row" > "$RUN/p-pair.txt"; echo "  pair: $row"; }
 o18() { ro "$1" "select (select count(*) from pg_constraint where conname='release_reservation_exactly_one_party' and convalidated)
   + (select count(*) from pg_indexes where indexname='release_reservation_one_commit_per_visit_student')
   + (select count(*) from information_schema.columns where table_schema='public' and table_name='release_reservation' and column_name in ('guardian_user_id','visit_party_id'))"; }
@@ -215,7 +231,7 @@ f) # HEALTH + BIND + ENV checks on all six
   echo "  (row deltas above, if any, come from app startup or the read probes; see CUTOVER.md §f)"
   pass "six listeners 127.0.0.1-only, health 200, actuation false, cwd under $W" ;;
 # ------------------------------------------------------------------------------------------------
-k) # GUARDIAN JOURNEY SMOKE + ARRIVAL (run BEFORE g..j: a delegate validate overwrites Avery's visit_party row)
+k) # GUARDIAN JOURNEY SMOKE + ARRIVAL on the Enhanced visit …11 / Jordan — runs FIRST (before p, g..j)
   ro "$CDB" "select coalesce(guardian_user_id::text,'-')||'|'||coalesce(delegation_id::text,'-') from visit_party where visit_id='$VISIT' and student_id='$JORDAN'" | tee "$RUN/k-party-before.txt"
   req k-today-avery $AVERY GET "/v1/parent/today?schoolDate=$(today)" || stop "parent today"
   FD=$(TZ=America/Chicago date -d "$( [ $(TZ=America/Chicago date +%u) -ge 5 ] && echo 'next monday' || echo tomorrow )" +%F)
@@ -223,60 +239,98 @@ k) # GUARDIAN JOURNEY SMOKE + ARRIVAL (run BEFORE g..j: a delegate validate over
   req k-change-request-bus $AVERY POST "/v1/pickup-plans/$JORDAN/change-requests" "{\"schoolDate\":\"$FD\",\"toMethod\":\"bus\",\"reason\":\"P2-109 cutover smoke (cancel probe)\"}" "$K1" 201 || stop "change request"
   CR=$(jq -r '.body.changeRequest.changeRequestId' "$RUN/probes/k-change-request-bus.json"); [ -n "$CR" ] && [ "$CR" != null ] || stop "no change request id"
   jq -r '.body.changeRequest | "  disposition=\(.disposition) version=\(.version) planDate=\(.planDate)"' "$RUN/probes/k-change-request-bus.json"
-  req k-cancel $AVERY POST "/v1/pickup-plan-change-requests/$CR/cancel" '{"expectedVersion":1,"reason":"P2-109 cutover smoke: cancel probe"}' "$K2" 200 || stop "cancel"
+  req k-cancel $AVERY POST "/v1/pickup-plan-change-requests/$CR/cancel" '{"expectedVersion":1,"reason":"P2-109 cutover smoke: cancel probe"}' "$K2" 200 || stop "cancel (pending bus request $CR must be cancelled by hand)"
   req k-cancel-replay $AVERY POST "/v1/pickup-plan-change-requests/$CR/cancel" '{"expectedVersion":1,"reason":"P2-109 cutover smoke: cancel probe"}' "$K2" 200 || stop "cancel replay"
   req k-guardians-staff $STAFF GET "/v1/visits/$VISIT/students/$JORDAN/guardians" || stop "guardians list"
-  if grep -q "^$AVERY|-$" "$RUN/k-party-before.txt"; then exp=200; else exp=409; fi
-  req k-arrival-staff $STAFF POST "/v1/visits/$VISIT/guardian-arrival" "{\"studentId\":\"$JORDAN\",\"guardianUserId\":\"$AVERY\"}" - $exp || stop "arrival (expected $exp)"
-  [ $exp = 200 ] && { jq -e '.body.created == false' "$RUN/probes/k-arrival-staff.json" >/dev/null || stop "arrival created a second row"; }
-  pass "guardian today, bus change-request $CR created+cancelled (+replay), arrival $exp" ;;
+  grep -q "^$AVERY|-$" "$RUN/k-party-before.txt" || stop "visit …11/Jordan party is not Avery (was a delegate validated on …11?)"
+  req k-arrival-staff $STAFF POST "/v1/visits/$VISIT/guardian-arrival" "{\"studentId\":\"$JORDAN\",\"guardianUserId\":\"$AVERY\"}" - 200 || stop "arrival"
+  jq -e '.body.created == false' "$RUN/probes/k-arrival-staff.json" >/dev/null || stop "arrival created a second row"
+  party11 > "$RUN/k-party-11-after.txt"; cat "$RUN/k-party-11-after.txt"
+  pass "guardian today, bus change-request $CR created+cancelled (+replay), arrival 200 created:false; …11 party snapshot saved" ;;
 # ------------------------------------------------------------------------------------------------
-g) # FRESH DELEGATION as Avery (POST /v1/delegations; claimToken is returned ONCE -> $SEC/claimToken)
+p) # READ-ONLY: find the delegate journey's (visit, student) — must NOT be k's visit …11
+  pair_check || exit 1
+  pass "delegate pair: $(cat "$RUN/p-pair.txt")" ;;
+v) # OPTION ONLY (Coordinator decision, NOT chosen by DevOps): create a visit for an eligible student via the normal
+   # RCC route POST /v1/visits (rcc_operator). Refuses unless RG_P2109_VISIT_OPTION_APPROVED=1 is set by the operator.
+  [ "${RG_P2109_VISIT_OPTION_APPROVED:-}" = 1 ] || stop "step v is a Coordinator option and is not approved (set RG_P2109_VISIT_OPTION_APPROVED=1 only after Coordinator says so)"
+  [ -s "$RUN/p-pair.txt" ] && stop "a pair already exists ($(cat "$RUN/p-pair.txt")); no visit needed"
+  # Riley Quinn: Avery-linked, create_delegation, no restriction, Oak, no dismissal in the active session (read-only check below)
+  [ "$(ro "$CDB" "select count(*) from student_dismissal where session_id='$SESSION' and student_id='$RILEY'")" = 0 ] || stop "Riley already has a dismissal in $SESSION"
+  req v-create-visit $RCC POST /v1/visits "{\"sessionId\":\"$SESSION\",\"laneId\":\"L1\",\"vehicleId\":\"$QUINN_VEHICLE\",\"studentIds\":[\"$RILEY\"],\"queueImmediately\":true}" p2109-v-visit-$(date +%s) 201 || stop "create visit"
+  jq -r '.body | "  visitId=\(.visitId // .id) state=\(.state) version=\(.version)"' "$RUN/probes/v-create-visit.json"
+  pair_check || exit 1
+  pass "visit created through POST /v1/visits; pair $(cat "$RUN/p-pair.txt")" ;;
+g) # FRESH DELEGATION as Avery for the PAIR's student (POST /v1/delegations; claimToken returned ONCE -> $SEC/claimToken)
+  pair_check || exit 1; IFS='|' read -r DVISIT DSTUDENT DSESSION DDATE < "$RUN/p-pair.txt"
   [ -e "$SEC/claimToken" ] && stop "$SEC/claimToken exists from an earlier run: move it aside deliberately first"
   WS=$(date -u -d '-5 min' +%FT%T.000Z); WE=$(date -u -d '+6 hours' +%FT%T.000Z); KG=p2109-g-deleg-$(date +%s)
   echo "$KG" > "$RUN/g-idempotency-key.txt"
-  req g-create-delegation $AVERY POST /v1/delegations "{\"studentId\":\"$JORDAN\",\"schoolDate\":\"$(today)\",\"windowStart\":\"$WS\",\"windowEnd\":\"$WE\",\"delegateName\":\"Pat Synthetic\",\"delegateContact\":\"pat.synthetic@example.invalid\",\"consentAcknowledged\":true}" "$KG" 201 || stop "create delegation"
-  jq -e '.body.state=="active" and .body.authorizationRevision==1 and (.body.claimToken|startswith("<redacted"))' "$RUN/probes/g-create-delegation.json" >/dev/null || stop "unexpected delegation body"
+  # schoolDate = the active session's date ($DDATE), so the grant matches the session it is presented in
+  req g-create-delegation $AVERY POST /v1/delegations "{\"studentId\":\"$DSTUDENT\",\"schoolDate\":\"$DDATE\",\"windowStart\":\"$WS\",\"windowEnd\":\"$WE\",\"delegateName\":\"Pat Synthetic\",\"delegateContact\":\"pat.synthetic@example.invalid\",\"consentAcknowledged\":true}" "$KG" 201 || stop "create delegation"
+  jq -e --arg s "$DSTUDENT" '.body.state=="active" and .body.authorizationRevision==1 and .body.studentId==$s and (.body.claimToken|startswith("<redacted"))' "$RUN/probes/g-create-delegation.json" >/dev/null || stop "unexpected delegation body"
   [ -s "$SEC/claimToken" ] || stop "claimToken not captured (do NOT replay the same key: replays omit it)"
   jq -r .body.delegationId "$RUN/probes/g-create-delegation.json" > "$RUN/g-delegation-id.txt"
   echo "  delegate link (secret, do not paste into evidence): http://127.0.0.1:3004/d/\$(cat $SEC/claimToken)"
-  pass "delegation $(cat "$RUN/g-delegation-id.txt") active rev 1" ;;
+  pass "delegation $(cat "$RUN/g-delegation-id.txt") for student $DSTUDENT active rev 1" ;;
 h) # DELEGATE PASS (API path; or open the link in delegate-web, which does approve + mint + auto-renew)
+  [ -s "$RUN/p-pair.txt" ] || stop "no pinned pair (run p, then g)"; IFS='|' read -r DVISIT DSTUDENT DSESSION DDATE < "$RUN/p-pair.txt"
   [ -s "$SEC/claimToken" ] || stop "no claimToken (step g)"
   req h-claim-get public GET '/v1/claims/{claimToken}' || stop "claim get"
   req h-approve-access public POST '/v1/claims/{claimToken}/approve-access' || stop "approve-access"
   req h-present public POST '/v1/claims/{claimToken}/presentations' '{}' || stop "presentation"
   jq -e '.body.presentation.opaqueToken|startswith("<redacted")' "$RUN/probes/h-present.json" >/dev/null || stop "no opaqueToken in snapshot"
   jq -r '.body | "  outcome=\(.outcome) expiresAt=\(.presentation.expiresAt) keyVersion=\(.presentation.keyVersion)"' "$RUN/probes/h-present.json"
-  pass "access approved, pass minted (TTL 60 s: step i re-mints immediately before validating)" ;;
-i) # QR VALIDATE as Oak Enhanced Verifier (UI: Teacher :3002 -> Enhanced verifier panel, manual token entry)
+  pass "access approved, pass minted (TTL 60 s: generate the presentation right before typing the token; step i re-mints)" ;;
+i) # QR VALIDATE as Oak Enhanced Verifier on the PAIR's visit (never …11)
+  [ -s "$RUN/p-pair.txt" ] || stop "no pinned pair (run p, then g)"; IFS='|' read -r DVISIT DSTUDENT DSESSION DDATE < "$RUN/p-pair.txt"
+  [ "$(ro "$CDB" "select count(*) from visit_party where visit_id='$DVISIT' and student_id='$DSTUDENT'")" = 0 ] || stop "pair already has a visit_party row (no longer eligible)"
+  [ "$DVISIT" != "$VISIT" ] || stop "refusing to validate on k's visit …11 (Q3 overwrite)"
+  [ -s "$RUN/k-party-11-after.txt" ] || stop "run k first (…11 party snapshot missing)"
   [ -s "$SEC/claimToken" ] || stop "no claimToken"
   req i-present-fresh public POST '/v1/claims/{claimToken}/presentations' '{}' || stop "re-mint"
-  req i-validate $VERIFIER POST /v1/qr-presentations/validate "{\"opaqueToken\":\"{opaqueToken}\",\"visitId\":\"$VISIT\"}" p2109-i-validate-$(date +%s) 200 || stop "validate"
+  req i-validate $VERIFIER POST /v1/qr-presentations/validate "{\"opaqueToken\":\"{opaqueToken}\",\"visitId\":\"$DVISIT\"}" p2109-i-validate-$(date +%s) 200 || stop "validate"
   DID=$(cat "$RUN/g-delegation-id.txt")
-  jq -e --arg d "$DID" '.body.valid==true and .body.consumed==false and .body.delegationId==$d and .body.authorizationRevision==1' "$RUN/probes/i-validate.json" >/dev/null || stop "validate body not valid/rev1/this delegation"
-  ro "$CDB" "select coalesce(guardian_user_id::text,'-')||'|'||coalesce(delegation_id::text,'-') from visit_party where visit_id='$VISIT' and student_id='$JORDAN'" | tee "$RUN/i-party-after.txt"
-  grep -q "^-|$DID$" "$RUN/i-party-after.txt" || stop "visit_party is not the delegate"
-  pass "valid:true rev 1, visit_party -> delegate $DID" ;;
-j) # FRESH DRIVER VERIFICATION (the exact values Teacher EnhancedVerifierPanel sends after a valid validate)
+  jq -e --arg d "$DID" --arg s "$DSTUDENT" '.body.valid==true and .body.consumed==false and .body.delegationId==$d and .body.studentId==$s and .body.authorizationRevision==1' "$RUN/probes/i-validate.json" >/dev/null || stop "validate body not valid/rev1/this delegation+student"
+  ro "$CDB" "select coalesce(guardian_user_id::text,'-')||'|'||coalesce(delegation_id::text,'-') from visit_party where visit_id='$DVISIT' and student_id='$DSTUDENT'" | tee "$RUN/i-party-after.txt"
+  grep -q "^-|$DID$" "$RUN/i-party-after.txt" || stop "pair visit_party is not the delegate"
+  party11 | diff "$RUN/k-party-11-after.txt" - && echo "  …11/Jordan party unchanged (still Avery, same recorded_at)" || stop "…11 party changed"
+  pass "valid:true rev 1 on $DVISIT; delegate recorded there; …11 untouched" ;;
+j) # FRESH DRIVER VERIFICATION on the PAIR's visit (exact Teacher EnhancedVerifierPanel values; NF-14 / decision 12)
+  [ -s "$RUN/p-pair.txt" ] || stop "no pinned pair (run p, then g)"; IFS='|' read -r DVISIT DSTUDENT DSESSION DDATE < "$RUN/p-pair.txt"
   jq -e '.body.valid==true' "$RUN/probes/i-validate.json" >/dev/null 2>&1 || stop "step i not passed"
   REV=$(jq -r '.body.authorizationRevision // 1' "$RUN/probes/i-validate.json")
-  req j-driver-verification $VERIFIER POST "/v1/visits/$VISIT/driver-verifications" "{\"driverPersonId\":\"delegate-pat-synthetic\",\"approvedMethod\":\"staff_visual_id_check\",\"authorizationRevision\":$REV,\"evidenceReference\":\"synth-enhanced-verifier-panel\"}" p2109-j-dv-$(date +%s) 201 || stop "driver verification"
-  ro "$CDB" "select dv.id, dv.recorded_at >= vp.recorded_at as after_party from driver_verification dv join visit_party vp on vp.visit_id=dv.visit_id and vp.student_id='$JORDAN' where dv.visit_id='$VISIT' order by dv.recorded_at desc limit 1" | tee "$RUN/j-dv-check.txt"
+  # driverPersonId 'delegate-pat-synthetic' is the Teacher UI constant (open NF-14 / decision 12) — do not change it
+  req j-driver-verification $VERIFIER POST "/v1/visits/$DVISIT/driver-verifications" "{\"driverPersonId\":\"delegate-pat-synthetic\",\"approvedMethod\":\"staff_visual_id_check\",\"authorizationRevision\":$REV,\"evidenceReference\":\"synth-enhanced-verifier-panel\"}" p2109-j-dv-$(date +%s) 201 || stop "driver verification"
+  ro "$CDB" "select dv.id, dv.recorded_at >= vp.recorded_at as after_party from driver_verification dv join visit_party vp on vp.visit_id=dv.visit_id and vp.student_id='$DSTUDENT' where dv.visit_id='$DVISIT' order by dv.recorded_at desc limit 1" | tee "$RUN/j-dv-check.txt"
   grep -q '|t$' "$RUN/j-dv-check.txt" || stop "newest verification not at/after the delegate party"
-  pass "driver_verification recorded at/after delegate party, rev $REV" ;;
+  party11 | diff "$RUN/k-party-11-after.txt" - >/dev/null || stop "…11 party changed"
+  pass "driver_verification on $DVISIT at/after delegate party, rev $REV; …11 untouched" ;;
+x) # REHEARSAL ONLY: Enhanced handoff probe on the pair (reserve -> commit -> dismissal handoff). Not part of the demo.
+  [ "${RG_CUTOVER_REHEARSAL:-}" = 1 ] || stop "x is rehearsal-only (runbook §7b: no reserve/commit/handoff in the demo)"
+  IFS='|' read -r DVISIT DSTUDENT DSESSION DDATE < "$RUN/p-pair.txt"; DID=$(cat "$RUN/g-delegation-id.txt")
+  req x-reserve $STAFF POST "/v1/delegations/$DID/reserve-release" "{\"studentId\":\"$DSTUDENT\",\"sessionId\":\"$DSESSION\",\"authorizationRevision\":1,\"edgeEpoch\":${EDGE_EPOCH:-1},\"visitId\":\"$DVISIT\"}" p2109-x-res-$(date +%s) || stop "reserve"
+  RES=$(jq -r .body.reservationId "$RUN/probes/x-reserve.json")
+  req x-commit $STAFF POST "/v1/delegations/$DID/commit-consumption" "{\"reservationId\":\"$RES\"}" p2109-x-commit-$(date +%s) || stop "commit"
+  DIS=$(ro "$CDB" "select id||'|'||version||'|'||state from student_dismissal where session_id='$DSESSION' and student_id='$DSTUDENT'"); echo "  dismissal $DIS"
+  IFS='|' read -r DISID DISV DISS <<< "$DIS"
+  req x-handoff $STAFF POST "/v1/dismissals/$DISID/handoff" "{\"expectedVersion\":$DISV,\"visitId\":\"$DVISIT\"}" p2109-x-handoff-$(date +%s) "${X_EXPECT:-403}" || stop "handoff (see probe)"
+  [ "${X_EXPECT:-403}" = 403 ] && { jq -e '.body.code=="AUTHORIZATION_INVALID"' "$RUN/probes/x-handoff.json" >/dev/null || stop "403 but not AUTHORIZATION_INVALID"; echo "  known gap: no active authorized_driver for $DSTUDENT (only db/seed.ts writes authorized_driver; no API)"; }
+  pass "handoff probe: reserve 200, commit 200 (delegation consumed), handoff ${X_EXPECT:-403} as expected" ;;
 # ------------------------------------------------------------------------------------------------
-l) # BEFORE/AFTER COUNTS
+l) # BEFORE/AFTER COUNTS: exact expected deltas for one clean k, (v), g, h, i, j run (scripts/l-expected-deltas*.txt)
   BASE_C=${BASE_C:-$RUN/f-counts-cloud.txt}; BASE_E=${BASE_E:-$RUN/f-counts-edge.txt}
+  EXP=$EV/scripts/l-expected-deltas.txt                                   # k only (p STOPped)
+  [ -e "$RUN/probes/g-create-delegation.json" ] && EXP=$EV/scripts/l-expected-deltas-pair.txt   # k + g..j on an existing pair
+  [ -e "$RUN/probes/v-create-visit.json" ] && EXP=$EV/scripts/l-expected-deltas-with-v.txt     # k + v + g..j
+  echo "  expected file: $(basename $EXP)"
   counts "$CDB" "$RUN/l-counts-after-cloud.txt"; counts "$EDB" "$RUN/l-counts-after-edge.txt"
-  echo "--- cloud deltas vs $(basename $BASE_C):"; join -t= "$BASE_C" "$RUN/l-counts-after-cloud.txt" | awk -F= '$2!=$3{print "  "$1": "$2" -> "$3}' | tee "$RUN/l-deltas-cloud.txt"
-  echo "--- edge deltas:"; join -t= "$BASE_E" "$RUN/l-counts-after-edge.txt" | awk -F= '$2!=$3{print "  "$1": "$2" -> "$3}' | tee "$RUN/l-deltas-edge.txt"
-  ALLOWED='delegation|delegation_claim|qr_presentation|idempotency_record|audit_event|driver_verification|pickup_plan_change_request|visit_party|outbox_event|device_health|sync_checkpoint|inbox_receipt|edge_controller_epoch'
-  bad=$(awk '{print $1}' "$RUN/l-deltas-cloud.txt" | tr -d ':' | grep -vxE "$ALLOWED")
-  [ -z "$bad" ] || stop "unexpected cloud tables changed: $bad"
-  for t in release_reservation student_dismissal pickup_plan signal_command vehicle_visit; do
-    grep -q "^  $t:" "$RUN/l-deltas-cloud.txt" && stop "$t changed (must not)"; done
-  pass "only expected tables changed" ;;
+  join -t= "$BASE_C" "$RUN/l-counts-after-cloud.txt" | awk -F= '$2!=$3{print $1" +"($3-$2)}' | sort > "$RUN/l-deltas-cloud.txt"
+  join -t= "$BASE_E" "$RUN/l-counts-after-edge.txt" | awk -F= '$2!=$3{print $1" +"($3-$2)}' | sort > "$RUN/l-deltas-edge.txt"
+  echo "--- cloud deltas (actual):"; sed 's/^/  /' "$RUN/l-deltas-cloud.txt"; echo "--- edge deltas (actual):"; sed 's/^/  /' "$RUN/l-deltas-edge.txt"
+  [ -s "$RUN/l-deltas-edge.txt" ] && stop "rideguard_edge changed"
+  diff <(grep -v '^#' "$EXP" | sed '/^$/d' | sort) "$RUN/l-deltas-cloud.txt" && echo "  matches $(basename $EXP)" || stop "cloud deltas differ from $(basename $EXP) (left: expected, right: actual)"
+  pass "deltas exactly as expected" ;;
 # ------------------------------------------------------------------------------------------------
 m) # ROLLBACK (services only): stop the new trees, restart the five from $OLD (e453dc0). DB stays at 0018.
   guard_demo_pg; live=(); for p in $APP_PORTS 3004; do [ -n "$(listener_pid $p)" ] && live+=($p); done

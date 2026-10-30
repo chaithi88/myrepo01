@@ -1,0 +1,13 @@
+  if (mode === 'ENHANCED_SECURITY') {
+    const auth = await db.get<{ id: string }>(
+      `SELECT id FROM authorized_driver
+       WHERE student_id = ? AND school_id = ? AND status = 'active' LIMIT 1`,
+      [row.student_id, actor.schoolId],
+    );
+    // P2-086 (R-1): committed consumption for this dismissal/student/visit (spec 05:17, 18:23, ADR-008).
+    const commit = await findCommittedConsumption(db, actor.schoolId, row, body.visitId, body.delegationId);
+    enhancedCommitId = commit?.commitId ?? null;
+    // P2-101 NF-10: the verification must be bound to the committed party context.
+    driverVerified = await boundDriverVerification(db, row, body.visitId, body.verificationId, commit);
+    authorizationValid = Boolean(auth) && enhancedCommitId != null;
+    // Order unchanged (P2-086a / P2-097b): DRIVER_VERIFICATION_REQUIRED before AUTHORIZATION_INVALID.
