@@ -1,0 +1,375 @@
+ apps/parent-web/src/api/cloudClient.ts             |    3 +-
+ apps/parent-web/src/components/DelegationPanel.tsx |   25 +-
+ apps/parent-web/src/lib/claimLink.ts               |   28 +
+ .../parent-web/test/delegationCreateReplay.test.ts |  113 +
+ docs/architecture/RG016_ACCEPTANCE_MATRIX.md       |   15 +-
+ docs/delivery/BACKLOG.md                           |   15 +
+ docs/delivery/OPEN_DECISIONS.md                    |   25 +
+ docs/delivery/tasks.csv                            |   78 +-
+ evidence/handoffs/TASK-P2-095d.md                  |   39 +
+ evidence/handoffs/TASK-P2-097.md                   |   70 +
+ .../TASK-P2-106s-security-final-recheck.md         |  104 +
+ evidence/handoffs/TASK-P2-108.md                   |   32 +
+ evidence/status/DAILY_STATUS.md                    |   21 +
+ evidence/status/VERIFIED_STATUS_SNAPSHOT.md        |   19 +
+ evidence/status/p2109-verify-2026-10-30.txt        |   87 +
+ .../PORTING.md                                     |   15 +
+ .../README.md                                      |   56 +
+ .../build-all-resume.log                           |   31 +
+ .../build-all.log                                  |   31 +
+ .../build-all.sh                                   |   12 +
+ .../contracts-test.log                             |  207 +
+ .../diag-p2106s-approve-500-pg.log                 |    7 +
+ .../diag-p2106s-approve-500.mts                    |   21 +
+ .../npm-ci-resume.log                              |   28 +
+ .../npm-ci.log                                     |   41 +
+ .../npm-test-pglite.log                            | 6526 ++++++++++++++++++++
+ .../npm-test-sqljs.log                             | 6526 ++++++++++++++++++++
+ .../parent-web-test.log                            |  782 +++
+ .../pg-admin.mjs                                   |    9 +
+ .../pg-env.sh                                      |    7 +
+ .../pg-guard.jsonl                                 |   37 +
+ .../pg-preconnect-guard-resume.log                 |    1 +
+ .../pg-preconnect-guard.log                        |    1 +
+ .../pg-teardown.log                                |   20 +
+ .../pg-tz-switch.log                               |    7 +
+ .../probe-db.mts                                   |   24 +
+ .../probe-p2079s-pg.log                            |  166 +
+ .../probe-p2079s-pglite.log                        |  153 +
+ .../probe-p2079s-sqljs.log                         |  153 +
+ .../probe-p2079s.test.mts                          |  271 +
+ .../probe-p2081s-pg.log                            |   91 +
+ .../probe-p2081s-pglite.log                        |   90 +
+ .../probe-p2081s-sqljs.log                         |   90 +
+ .../probe-p2081s.test.mts                          |  146 +
+ .../probe-p2082s-pg.log                            |  125 +
+ .../probe-p2082s-pglite.log                        |  124 +
+ .../probe-p2082s-sqljs.log                         |  124 +
+ .../probe-p2082s.test.mts                          |  185 +
+ .../probe-p2083s-pg.log                            |  118 +
+ .../probe-p2083s-pglite.log                        |  117 +
+ .../probe-p2083s-sqljs.log                         |  117 +
+ .../probe-p2083s.test.mts                          |  214 +
+ .../probe-p2084s-pg.log                            |   83 +
+ .../probe-p2084s-pglite.log                        |   82 +
+ .../probe-p2084s-release-pg.log                    |  106 +
+ .../probe-p2084s-release-pglite.log                |  105 +
+ .../probe-p2084s-release-sqljs.log                 |  105 +
+ .../probe-p2084s-release.test.mts                  |  218 +
+ .../probe-p2084s-sqljs.log                         |   82 +
+ .../probe-p2084s.test.mts                          |  173 +
+ .../probe-p2086s-pg.log                            |  212 +
+ .../probe-p2086s-pglite.log                        |  200 +
+ .../probe-p2086s-sqljs.log                         |  200 +
+ .../probe-p2086s.test.mts                          |  253 +
+ .../probe-p2088s-pg.log                            |  189 +
+ .../probe-p2088s-pglite.log                        |  174 +
+ .../probe-p2088s-sqljs.log                         |  174 +
+ .../probe-p2088s.test.mts                          |  320 +
+ .../probe-p2088s2-pg.log                           |   89 +
+ .../probe-p2088s2-pglite.log                       |   87 +
+ .../probe-p2088s2-sqljs.log                        |   87 +
+ .../probe-p2088s2.test.mts                         |  265 +
+ .../probe-p2088s3-pg.log                           |   81 +
+ .../probe-p2088s3-pglite.log                       |   79 +
+ .../probe-p2088s3-sqljs.log                        |   79 +
+ .../probe-p2088s3.test.mts                         |  215 +
+ .../probe-p2088s4-pg.log                           |   88 +
+ .../probe-p2088s4-pglite.log                       |   86 +
+ .../probe-p2088s4-sqljs.log                        |   86 +
+ .../probe-p2088s4.test.mts                         |  227 +
+ .../probe-p2091s-nf9-pg.log                        |   89 +
+ .../probe-p2091s-nf9-pglite.log                    |   87 +
+ .../probe-p2091s-nf9-sqljs.log                     |   87 +
+ .../probe-p2091s-nf9.test.mts                      |  282 +
+ .../probe-p2091s-pg.log                            |  235 +
+ .../probe-p2091s-pglite.log                        |  233 +
+ .../probe-p2091s-sqljs.log                         |  233 +
+ .../probe-p2091s.test.mts                          |  429 ++
+ .../probe-p2099-recheck-pg.log                     |   69 +
+ .../probe-p2099-recheck-pglite.log                 |   67 +
+ .../probe-p2099-recheck-sqljs.log                  |   65 +
+ .../probe-p2099-recheck.test.mts                   |  127 +
+ .../probe-p2101s-nf10-pg.log                       |   94 +
+ .../probe-p2101s-nf10-pglite.log                   |   93 +
+ .../probe-p2101s-nf10-sqljs.log                    |   93 +
+ .../probe-p2101s-nf10.test.mts                     |  286 +
+ .../probe-p2101s-nf11-pg.log                       |   53 +
+ .../probe-p2101s-nf11-pglite.log                   |   52 +
+ .../probe-p2101s-nf11-sqljs.log                    |   52 +
+ .../probe-p2101s-nf11.test.mts                     |  252 +
+ .../probe-p2101s-pg.log                            |  113 +
+ .../probe-p2101s-pglite.log                        |  111 +
+ .../probe-p2101s-sqljs.log                         |  111 +
+ .../probe-p2101s.test.mts                          |  369 ++
+ .../probe-p2106s-inv-pg-run1-narrowC1.log          |  241 +
+ .../probe-p2106s-inv-pg.log                        |  259 +
+ .../probe-p2106s-inv-pglite.log                    |  223 +
+ .../probe-p2106s-inv-prefix75b8c78-pg.log          |  195 +
+ .../probe-p2106s-inv-prefix75b8c78-pglite.log      |  193 +
+ .../probe-p2106s-inv-prefix75b8c78-sqljs.log       |  193 +
+ .../probe-p2106s-inv-run2-pg.log                   |  259 +
+ .../probe-p2106s-inv-sqljs.log                     |  223 +
+ .../probe-p2106s-inv-tz-kiritimati-pglite.log      |  223 +
+ ...probe-p2106s-inv-tz-kiritimati-serverUTC-pg.log |  259 +
+ .../probe-p2106s-inv-tz-utc-pglite.log             |  223 +
+ ...probe-p2106s-inv-tz-utc-serverKiritimati-pg.log |  259 +
+ .../probe-p2106s-inv.test.mts                      |  254 +
+ .../probe-p2106s-nf16-pg.log                       |   84 +
+ .../probe-p2106s-nf16-pglite.log                   |   36 +
+ .../probe-p2106s-nf16-sqljs.log                    |   36 +
+ .../probe-p2106s-nf16.test.mts                     |   81 +
+ .../probe-p2106s-tokens-pg.log                     |   52 +
+ .../probe-p2106s-tokens-pglite.log                 |   50 +
+ .../probe-p2106s-tokens-sqljs.log                  |   50 +
+ .../probe-p2106s-tokens.test.mts                   |   91 +
+ .../probe-pre0018-sqljs.mts                        |   36 +
+ .../regression-runner.out                          |    7 +
+ .../run-all.out                                    |    0
+ .../run-all.sh                                     |    6 +
+ .../run-final.out                                  |    0
+ .../run-final.sh                                   |    7 +
+ .../run-probes.sh                                  |    9 +
+ .../run-regression.sh                              |   13 +
+ .../run-resume.out                                 |    0
+ .../run-resume.sh                                  |    9 +
+ .../runner-nf16.out                                |    4 +
+ .../runner-pg.out                                  |   34 +
+ .../runner-pglite.out                              |   19 +
+ .../runner-sqljs-resume.out                        |   11 +
+ .../runner-sqljs.out                               |    9 +
+ .../secret-scan.sh                                 |    7 +
+ .../teacher-web-test.log                           | 1708 +++++
+ .../tsc-cloud-api.log                              |    1 +
+ evidence/test-runs/2026-10-30-p2-095d/README.md    |   43 +
+ .../2026-10-30-p2-095d/db-idempotency-check.txt    |    3 +
+ .../2026-10-30-p2-095d/live-after-fix.json         |   75 +
+ .../2026-10-30-p2-095d/live-before-fix.json        |   75 +
+ .../test-runs/2026-10-30-p2-095d/live-p2095d.mjs   |   85 +
+ evidence/test-runs/2026-10-30-p2-108/SUMMARY.md    |  115 +
+ .../2026-10-30-p2-108/demo-pids-after.txt          |    6 +
+ .../2026-10-30-p2-108/demo-pids-before.txt         |    6 +
+ .../test-runs/2026-10-30-p2-108/evidence-check.txt |   16 +
+ .../P2014-pg-db-proof.txt                          |    1 +
+ .../item1-2-invitation-idempotency/P2014-pg.txt    |   27 +
+ .../P2014-pglite.txt                               |   27 +
+ .../item1-2-invitation-idempotency/P2014-sqljs.txt |   27 +
+ .../item1-2-invitation-idempotency/P2085-pg.txt    |   33 +
+ .../P2085-pglite.txt                               |   26 +
+ .../item1-2-invitation-idempotency/P2085-sqljs.txt |   26 +
+ .../item1-2-invitation-idempotency/P2088Q-pg.txt   |   68 +
+ .../P2088Q-pglite.txt                              |   57 +
+ .../P2088Q-sqljs.txt                               |   57 +
+ ...gation-claim-token-cleanup-p2-105b-3drivers.txt |   18 +
+ ...on-claim-token-idempotency-p2-105b-3drivers.txt |   24 +
+ .../invitation-decide-atomic-p2-107-3drivers.txt   |   51 +
+ .../invitation-token-cleanup-p2-105-3drivers.txt   |   18 +
+ ...nvitation-token-idempotency-p2-105-3drivers.txt |   24 +
+ .../p2014-migrate.txt                              |    7 +
+ .../pg-guard-P2085-pg.jsonl.txt                    |    7 +
+ .../pg-guard-P2088Q-pg.jsonl.txt                   |   11 +
+ ...elegation-claim-token-cleanup-p2-105b.jsonl.txt |    1 +
+ ...ation-claim-token-idempotency-p2-105b.jsonl.txt |    1 +
+ ...guard-invitation-decide-atomic-p2-107.jsonl.txt |    1 +
+ ...guard-invitation-token-cleanup-p2-105.jsonl.txt |    1 +
+ ...d-invitation-token-idempotency-p2-105.jsonl.txt |    1 +
+ .../item1-2-invitation-idempotency/times.txt       |   14 +
+ .../item2-blackbox/run1-pre-selfcheck/BB-run1.txt  |   31 +
+ .../item2-blackbox/run1-pre-selfcheck/api.txt      |    5 +
+ .../run1-pre-selfcheck/http-bodies.jsonl           |   30 +
+ .../item2-blackbox/run1-pre-selfcheck/migrate.txt  |    6 +
+ .../run1-pre-selfcheck/race-tally.txt              |    2 +
+ .../item2-blackbox/run1-pre-selfcheck/stack.json   |   12 +
+ .../item2-blackbox/run2/BB-run2.txt                |   31 +
+ .../2026-10-30-p2-108/item2-blackbox/run2/api.txt  |    5 +
+ .../item2-blackbox/run2/http-bodies.jsonl          |   30 +
+ .../item2-blackbox/run2/migrate.txt                |    6 +
+ .../item2-blackbox/run2/race-tally.txt             |    2 +
+ .../item2-blackbox/run2/stack.json                 |   12 +
+ .../item2-blackbox/run3/BB-run3.txt                |   31 +
+ .../2026-10-30-p2-108/item2-blackbox/run3/api.txt  |    5 +
+ .../item2-blackbox/run3/http-bodies.jsonl          |   30 +
+ .../item2-blackbox/run3/migrate.txt                |    6 +
+ .../item2-blackbox/run3/race-tally.txt             |    2 +
+ .../item2-blackbox/run3/stack.json                 |   12 +
+ .../item2-blackbox/run4/BB-run4.txt                |   31 +
+ .../2026-10-30-p2-108/item2-blackbox/run4/api.txt  |    5 +
+ .../item2-blackbox/run4/http-bodies.jsonl          |   30 +
+ .../item2-blackbox/run4/migrate.txt                |    6 +
+ .../item2-blackbox/run4/race-tally.txt             |    2 +
+ .../item2-blackbox/run4/stack.json                 |   12 +
+ .../2026-10-30-p2-108/item2-blackbox/times.txt     |    4 +
+ .../item3-acceptance/A-acceptance-pg.txt           |  230 +
+ .../item3-acceptance/A-acceptance-sqljs.txt        |  228 +
+ .../item3-acceptance/file-list.txt                 |   12 +
+ .../item3-acceptance/pg-guard-acceptance.jsonl.txt |   11 +
+ .../2026-10-30-p2-108/item3-acceptance/times.txt   |    2 +
+ .../item5-parent/dateDisplay-check.txt             |   47 +
+ .../item5-parent/delegate-web-test.txt             |  328 +
+ .../item5-parent/parent-mobile-test.txt            |  170 +
+ .../item5-parent/parent-web-test.txt               |  491 ++
+ .../2026-10-30-p2-108/item5-parent/times.txt       |    4 +
+ .../item6-rcc-smoke/S1-smoke-live.txt              |   37 +
+ .../item6-rcc-smoke/S2-rcc-api-calls.txt           |   18 +
+ .../2026-10-30-p2-108/item6-rcc-smoke/S2-rcc.png   |  Bin 0 -> 146368 bytes
+ .../2026-10-30-p2-108/item6-rcc-smoke/api.txt      |   10 +
+ .../attempt1-cjs-toplevel-await.txt                |   26 +
+ .../item6-rcc-smoke/attempt2-no-headless-shell.txt |   13 +
+ .../item6-rcc-smoke/cloud-api-build.txt            |    4 +
+ .../item6-rcc-smoke/logs/rcc-5185.txt              |    4 +
+ .../2026-10-30-p2-108/item6-rcc-smoke/migrate.txt  |    6 +
+ .../item6-rcc-smoke/rcc-build.txt                  |   13 +
+ .../item6-rcc-smoke/rcc-smoke-result.txt           |   11 +
+ .../2026-10-30-p2-108/item6-rcc-smoke/run.txt      |   11 +
+ .../2026-10-30-p2-108/item6-rcc-smoke/times.txt    |    8 +
+ .../2026-10-30-p2-108/journeys/SUMMARY.md          |  202 +
+ .../2026-10-30-p2-108/journeys/demo-pids-after.txt |    5 +
+ .../journeys/demo-pids-before.txt                  |    5 +
+ .../2026-10-30-p2-108/journeys/http-bodies.jsonl   |  332 +
+ .../2026-10-30-p2-108/journeys/logs/api-J1.txt     |    5 +
+ .../2026-10-30-p2-108/journeys/logs/api-J1B.txt    |    5 +
+ .../2026-10-30-p2-108/journeys/logs/api-J2.txt     |    5 +
+ .../2026-10-30-p2-108/journeys/logs/api-J2B.txt    |    5 +
+ .../2026-10-30-p2-108/journeys/logs/api-J2S.txt    |    5 +
+ .../2026-10-30-p2-108/journeys/logs/api-J3.txt     |    5 +
+ .../2026-10-30-p2-108/journeys/logs/api-J4.txt     |    5 +
+ .../2026-10-30-p2-108/journeys/logs/api-J4D.txt    |    5 +
+ .../2026-10-30-p2-108/journeys/logs/api-J5.txt     |    5 +
+ .../2026-10-30-p2-108/journeys/logs/api-J5R.txt    |    5 +
+ .../2026-10-30-p2-108/journeys/logs/api-J6.txt     |    5 +
+ .../2026-10-30-p2-108/journeys/logs/api-J7.txt     |    5 +
+ .../2026-10-30-p2-108/journeys/logs/api-J8.txt     |    5 +
+ .../journeys/logs/browser-J1B.txt                  |    7 +
+ .../journeys/logs/browser-J2B.txt                  |    2 +
+ .../journeys/logs/build-api-client.txt             |    4 +
+ .../journeys/logs/build-cloud-api.txt              |    4 +
+ .../journeys/logs/build-device-adapters.txt        |    4 +
+ .../journeys/logs/build-domain.txt                 |    4 +
+ .../2026-10-30-p2-108/journeys/logs/build-edge.txt |    4 +
+ .../2026-10-30-p2-108/journeys/logs/build-ui.txt   |    4 +
+ .../2026-10-30-p2-108/journeys/logs/main.txt       |  175 +
+ .../2026-10-30-p2-108/journeys/logs/migrate.txt    |  104 +
+ .../2026-10-30-p2-108/journeys/logs/npm-ci.txt     |   26 +
+ .../2026-10-30-p2-108/journeys/logs/run-p2091.txt  |   28 +
+ .../journeys/logs/scratch-tree-status.txt          |    1 +
+ .../2026-10-30-p2-108/journeys/logs/selftest.txt   |   18 +
+ .../journeys/logs/tcp-pg-npm-ci.txt                |    2 +
+ .../journeys/logs/teacher-web.txt                  |   14 +
+ .../2026-10-30-p2-108/journeys/results.json        | 3137 ++++++++++
+ .../2026-10-30-p2-108/journeys/run-stdout.txt      |  193 +
+ .../journeys/screens/J1B-01-signed-in.png          |  Bin 0 -> 255704 bytes
+ .../journeys/screens/J1B-02-guardian-list.png      |  Bin 0 -> 254403 bytes
+ .../journeys/screens/J1B-03-arrival-confirmed.png  |  Bin 0 -> 256426 bytes
+ .../journeys/screens/J1B-04-reserved.png           |  Bin 0 -> 264514 bytes
+ .../journeys/screens/J1B-05-committed.png          |  Bin 0 -> 265160 bytes
+ .../screens/J1B-06-ready-card-before-authorize.png |  Bin 0 -> 286916 bytes
+ .../screens/J1B-07-refused-no-verification.png     |  Bin 0 -> 294357 bytes
+ .../J1B-08-refused-no-authorized-driver.png        |  Bin 0 -> 295324 bytes
+ .../journeys/screens/J1B-09-authorized.png         |  Bin 0 -> 294444 bytes
+ .../journeys/screens/J1B-10-physical.png           |  Bin 0 -> 274959 bytes
+ .../journeys/screens/J1B-11-board-after.png        |  Bin 0 -> 250810 bytes
+ .../screens/J2B-01-verifier-token-typed.png        |  Bin 0 -> 211525 bytes
+ .../journeys/screens/J2B-02-verifier-validated.png |  Bin 0 -> 244699 bytes
+ .../journeys/screens/J2B-03-staff-consumed.png     |  Bin 0 -> 299006 bytes
+ .../journeys/screens/J2B-04-ready-card.png         |  Bin 0 -> 303368 bytes
+ .../screens/J2B-05-refused-stale-verification.png  |  Bin 0 -> 309043 bytes
+ .../journeys/screens/J2B-06-driver-verified.png    |  Bin 0 -> 242256 bytes
+ .../journeys/screens/J2B-07-authorized.png         |  Bin 0 -> 308249 bytes
+ .../journeys/screens/J2B-08-physical.png           |  Bin 0 -> 288908 bytes
+ .../journeys/selftest/SELFTEST.md                  |   16 +
+ .../selftest/f1b-main-unreachable/SUMMARY.md       |   71 +
+ .../f1b-main-unreachable/http-bodies.jsonl         |    0
+ .../selftest/f1b-main-unreachable/results.json     |  346 ++
+ .../selftest/logs/f1b-main-unreachable.txt         |    7 +
+ .../journeys/selftest/logs/f2-api.txt              |   11 +
+ .../journeys/selftest/logs/selftest-migrate.txt    |   46 +
+ .../journeys/selftest/selftest-results.json        |   57 +
+ .../test-runs/2026-10-30-p2-108/journeys/times.txt |    3 +
+ evidence/test-runs/2026-10-30-p2-108/npm-ci.txt    |   42 +
+ .../2026-10-30-p2-108/p2035/apps-down.txt          |    0
+ .../test-runs/2026-10-30-p2-108/p2035/apps-up.txt  |    4 +
+ .../2026-10-30-p2-108/p2035/logs/E-p2035-pg.json   |  197 +
+ .../2026-10-30-p2-108/p2035/logs/E-p2035-pg.txt    |   11 +
+ .../p2035/logs/E-p2035-pglite.json                 |  197 +
+ .../p2035/logs/E-p2035-pglite.txt                  |   11 +
+ .../p2035/logs/E-p2035-sqljs.json                  |  197 +
+ .../2026-10-30-p2-108/p2035/logs/E-p2035-sqljs.txt |   11 +
+ .../2026-10-30-p2-108/p2035/logs/api-p2035-pg.txt  |  578 ++
+ .../p2035/logs/api-p2035-pglite.txt                |  569 ++
+ .../p2035/logs/api-p2035-sqljs.txt                 |  578 ++
+ .../2026-10-30-p2-108/p2035/logs/delegate-3187.txt |   33 +
+ .../p2035/logs/migrate-p2035-pg.txt                |    8 +
+ .../2026-10-30-p2-108/p2035/logs/parent-3186.txt   |   30 +
+ .../2026-10-30-p2-108/p2035/logs/rcc-5185.txt      |    4 +
+ .../2026-10-30-p2-108/p2035/logs/teacher-3185.txt  |   47 +
+ .../p2035/pw-output-pg/.last-run.json              |    4 +
+ .../p2035/pw-output-pglite/.last-run.json          |    4 +
+ .../p2035/pw-output-sqljs/.last-run.json           |    4 +
+ .../test-runs/2026-10-30-p2-108/p2035/run-pg.txt   |    6 +
+ .../2026-10-30-p2-108/p2035/run-pglite.txt         |    6 +
+ .../2026-10-30-p2-108/p2035/run-sqljs.txt          |    6 +
+ .../test-runs/2026-10-30-p2-108/p2035/times.txt    |    7 +
+ .../2026-10-30-p2-108/setup/build-api-client.txt   |    4 +
+ .../2026-10-30-p2-108/setup/build-cloud-api.txt    |    4 +
+ .../setup/build-device-adapters.txt                |    4 +
+ .../2026-10-30-p2-108/setup/build-domain.txt       |    4 +
+ .../2026-10-30-p2-108/setup/build-edge.txt         |    4 +
+ .../test-runs/2026-10-30-p2-108/setup/build-ui.txt |    4 +
+ .../test-runs/2026-10-30-p2-108/setup/builds.txt   |    6 +
+ .../setup/closed-port-55499-proof.txt              |   35 +
+ .../2026-10-30-p2-108/setup/hydrate-symlinks.txt   |    0
+ .../2026-10-30-p2-108/setup/tcp-pg-npm-ci.txt      |    2 +
+ .../setup/throwaway-pg-55580-start.txt             |    2 +
+ .../setup/throwaway-pg-55580-stop.txt              |    1 +
+ .../test-runs/2026-10-30-p2-108/teardown-ports.txt |   14 +
+ .../delegation.created-replay.response.json        |   17 +
+ .../responses/delegation.created.response.json     |   18 +
+ packages/contracts/openapi/openapi.yaml            |  136 +-
+ packages/contracts/scripts/validate-schemas.mjs    |   70 +-
+ .../p2-108/invitation-delegation-blackbox.test.ts  |  299 +
+ tests/acceptance/p2-108/make-migrated-db.ts        |   48 +
+ tests/acceptance/p2-108/rcc-smoke.mts              |   80 +
+ 331 files changed, 41650 insertions(+), 75 deletions(-)
+--- non-evidence/non-docs paths:
+apps/parent-web/src/api/cloudClient.ts
+apps/parent-web/src/components/DelegationPanel.tsx
+apps/parent-web/src/lib/claimLink.ts
+apps/parent-web/test/delegationCreateReplay.test.ts
+packages/contracts/fixtures/responses/delegation.created-replay.response.json
+packages/contracts/fixtures/responses/delegation.created.response.json
+packages/contracts/openapi/openapi.yaml
+packages/contracts/scripts/validate-schemas.mjs
+tests/acceptance/p2-108/invitation-delegation-blackbox.test.ts
+tests/acceptance/p2-108/make-migrated-db.ts
+tests/acceptance/p2-108/rcc-smoke.mts
+--- commits:
+d8a7a17 Merge QA P2-108 final regression on 1db6e61 (PASS; 0 failed/0 not-run)
+4b31d8b P2-108: SUMMARY.md, handoff TASK-P2-108.md, teardown (PG stopped, QA ports free), demo PIDs unchanged, evidence-check scan CLEAN + git MATCH
+50420dd P2-108: p2-035 delegate journey 3/3 on sqljs, pglite, pg; RCC smoke on TCP pg (cloud-api+rcc built; smoke-live 30 PASS; RCC UI 8/8 checks)
+cc7100c Merge Parent P2-095d (replay claim link fix + 3 suites on 1db6e61)
+5799c2c P2-095d: evidence (fresh worktree setup, suites, throwaway pg live a-c) + handoff
+176b8ee Merge Architect P2-097o matrix Blocked rule (docs-only)
+94d3a07 P2-097o: define Blocked status in RG016 matrix Rules (counts as not met; docs-only)
+d7e55f9 P2-108: closed port 55499 fails loudly (ECONNREFUSED, exit 1; pg cases fail, no fallback)
+ae8ac65 P2-095d: parent-web takes claimToken only from the first 201; replay shows explicit 'not shown again' state
+459a4bc P2-108: Parent suites parent-web 73, parent-mobile 20, delegate-web 53 all pass; dateDisplay in sync after P2-095c
+3d90f9a Merge Architect P2-097m (claimToken replay/concurrency contract) + P2-097n (RG016 matrix status cells)
+fd8eeb8 P2-108: independent QA black box (tests/acceptance/p2-108) invitation lifecycle + NF-16 HTTP races + acceptToken/claimToken replay omission on TCP pg: 17/17 x4 runs; redact synthetic claim tokens in http-bodies paths
+d880f7a P2-097n: refresh RG016 acceptance matrix statuses
+e4a0f5f P2-097m: Delegation.claimToken first-201-only (P2-105b), createDelegation replay + 409 IDEMPOTENCY_KEY_REUSE, invitation approve/deny/accept lost-race 409s re-cited at main e1ca55d (P2-107); validator 213/0
+9077a89 Merge Coordinator P2-109 board/status sync (docs-only)
+103d01a P2-108: canonical acceptance sqljs 128/0/0/0 (12 files) and TCP pg 121/0/0/0 (11 files, PgStore 55580)
+a2df723 P2-109: board sync as of 2026-10-30 ~2:00 PM CT (docs/status only)
+2257606 P2-108: p2-088q guardian reserve-commit 11 x3 and handoff-r1-r2 7 x3 (sqljs/PGlite/TCP pg)
+96d1052 P2-108: journeys J1-J8 on TCP pg 138/0/5/0 at 1db6e61; P2-107/P2-105/P2-105b 3-driver runs; P2-014 15/15 x3 (pg via migrate.mjs)
+23fd086 P2-108: setup evidence on 1db6e61 (npm ci, tcp-pg hydrate, prebuilds, demo PIDs before)
+e1ca55d Merge Security P2-106s final recheck evidence on b474535 (NF-12 fixed; NF-16 Medium open; NF-13/15 open pending recheck)
+1353e75 P2-106s security final-tip recheck: regression, README, handoff (NF-16 Medium open; NF-12 fixed)
+eb38ee1 P2-106s resumed: pg teardown (0 leftover DBs, guard 37/37 on 55882, source sha256 identical)
+d944e53 P2-106s resumed: pg probes part 2 (p2088s2..p2079s, inv run2) + NF-16 anatomy on 3 drivers
+e41cd82 P2-106s resumed: pg probes part 1 (NF-15/NF-13 tokens, p2101s x3, p2091s x2, p2099, p2088s3/s4)
+cb9a290 P2-106s resumed: PGlite probe sweep complete (18 files), PORTING.md
+7ea7f3f P2-106s resumed: sqljs probe sweep complete (p2088s3 rerun + remaining probes), NF-16 anatomy probe, secret-scan script
+b675e85 P2-106s partial evidence (resumed run)
+--- 1db6e61 is ancestor:
+yes
