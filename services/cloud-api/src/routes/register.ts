@@ -1295,7 +1295,8 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       key,
       requestBody: req.body,
       status: 201,
-      body,
+      // P2-105b (NF-15): never persist the plaintext claimToken; a replay returns the delegation without it.
+      body: delegations.delegationIdempotencyBody(body),
     });
     return reply.status(201).send(body);
   });
