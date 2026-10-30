@@ -1,0 +1,411 @@
+# product=e87e7be9 (worktree HEAD=e87e7be9439b89222704980325a25f9153f1e855, diff vs e87e7be9: 0 files) tree=/workspace/rideguard-wt-security-p2112s-e87 driver=pg probe=probe-p2114s-guardian.test.mts
+TAP version 13
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-114s","file":"/workspace/rideguard-wt-security-p2114s/evidence/test-runs/2026-10-30-p2-114s-security-cross-visit-reservation/probe-p2114s-guardian.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55883,"urlHost":"127.0.0.1","urlPort":55883,"url":"postgresql://rgsec:***@127.0.0.1:55883/rg_sec_p2114s_63bb9337d13c4c35","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55883,"current_database":"rg_sec_p2114s_63bb9337d13c4c35","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-30T21:06:24.967Z"}
+# PROBE[pg] !!! G1: I1 2 release commits for Riley on one date
+# PROBE[pg] !!! G1: I2 2 released dismissals for Riley on one date
+# PROBE[pg] !!! G1: I3 2 handed_over for Riley on one date
+# PROBE[pg] G1 :: VR: arrival 200/ok reserve 200/ok commit 200/ok handoff 200/ok confirm 200/ok | VS: arrival 200/ok reserve 200/ok commit 200/ok handoff 200/ok confirm 200/ok | commits=2 released=2 handed_over=2 5xx=0 states=[handed_over,handed_over]
+# Subtest: P2-114s G/D/S guardian double release + delegate concurrency (pg, expect=fixed)
+    # Subtest: G1 same guardian, sequential: full flow at VR (S1) then at VS (S2), both sessions ACTIVE same date (API-created)
+    ok 1 - G1 same guardian, sequential: full flow at VR (S1) then at VS (S2), both sessions ACTIVE same date (API-created)
+      ---
+      duration_ms: 124.886374
+      ...
+# PROBE[pg] !!! G2: I1 2 release commits for Riley on one date
+# PROBE[pg] !!! G2: I2 2 released dismissals for Riley on one date
+# PROBE[pg] !!! G2: I3 2 handed_over for Riley on one date
+# PROBE[pg] G2 :: VR(g1): arrival 200/ok reserve 200/ok commit 200/ok handoff 200/ok confirm 200/ok | VS(g2): arrival 200/ok reserve 200/ok commit 200/ok handoff 200/ok confirm 200/ok | commits=2 released=2 handed_over=2 5xx=0 states=[handed_over,handed_over]
+    # Subtest: G2 different guardians: guardian \#1 at VR, guardian \#2 at VS
+    ok 2 - G2 different guardians: guardian \#1 at VR, guardian \#2 at VS
+      ---
+      duration_ms: 82.585329
+      ...
+# PROBE[pg] !!! G3: I1 2 release commits for Riley on one date
+# PROBE[pg] !!! G3: I2 2 released dismissals for Riley on one date
+# PROBE[pg] !!! G3: I3 2 handed_over for Riley on one date
+# PROBE[pg] G3 :: VR(delegate): validate 200/valid reserve 200/ok commit 200/ok handoff 200/ok confirm 200/ok | VS(guardian): arrival 200/ok reserve 200/ok commit 200/ok handoff 200/ok confirm 200/ok | commits=2 released=2 handed_over=2 5xx=0 states=[handed_over,handed_over]
+    # Subtest: G3 different party: delegate pass at VR, guardian at VS
+    ok 3 - G3 different party: delegate pass at VR, guardian at VS
+      ---
+      duration_ms: 82.251881
+      ...
+# PROBE[pg] !!! STD: I2 2 released dismissals for Riley on one date
+# PROBE[pg] !!! STD: I3 2 handed_over for Riley on one date
+# PROBE[pg] STD :: VR: handoff 200/ok confirm 200/ok | VS: handoff 200/ok confirm 200/ok | commits=0 released=2 handed_over=2 5xx=0 states=[handed_over,handed_over]
+    # Subtest: STD Standard mode: two STANDARD sessions same date, handoff + confirm at VR then VS
+    ok 4 - STD Standard mode: two STANDARD sessions same date, handoff + confirm at VR then VS
+      ---
+      duration_ms: 48.902195
+      ...
+# PROBE[pg] !!! GR2\#0: I1 2 release commits for Riley on one date
+# PROBE[pg] !!! GR2\#0: I2 2 released dismissals for Riley on one date
+# PROBE[pg] !!! GR2\#0: I3 2 handed_over for Riley on one date
+# PROBE[pg] !!! GR2\#1: I1 2 release commits for Riley on one date
+# PROBE[pg] !!! GR2\#1: I2 2 released dismissals for Riley on one date
+# PROBE[pg] !!! GR2\#1: I3 2 handed_over for Riley on one date
+# PROBE[pg] !!! GR2\#2: I1 2 release commits for Riley on one date
+# PROBE[pg] !!! GR2\#2: I2 2 released dismissals for Riley on one date
+# PROBE[pg] !!! GR2\#2: I3 2 handed_over for Riley on one date
+# PROBE[pg] !!! GR2\#3: I1 2 release commits for Riley on one date
+# PROBE[pg] !!! GR2\#3: I2 2 released dismissals for Riley on one date
+# PROBE[pg] !!! GR2\#3: I3 2 handed_over for Riley on one date
+# PROBE[pg] !!! GR2\#4: I1 2 release commits for Riley on one date
+# PROBE[pg] !!! GR2\#4: I2 2 released dismissals for Riley on one date
+# PROBE[pg] !!! GR2\#4: I3 2 handed_over for Riley on one date
+# PROBE[pg] !!! GR2\#5: I1 2 release commits for Riley on one date
+# PROBE[pg] !!! GR2\#5: I2 2 released dismissals for Riley on one date
+# PROBE[pg] !!! GR2\#5: I3 2 handed_over for Riley on one date
+# PROBE[pg] !!! GR2\#6: I1 2 release commits for Riley on one date
+# PROBE[pg] !!! GR2\#6: I2 2 released dismissals for Riley on one date
+# PROBE[pg] !!! GR2\#6: I3 2 handed_over for Riley on one date
+# PROBE[pg] !!! GR2\#7: I1 2 release commits for Riley on one date
+# PROBE[pg] !!! GR2\#7: I2 2 released dismissals for Riley on one date
+# PROBE[pg] !!! GR2\#7: I3 2 handed_over for Riley on one date
+# PROBE[pg] !!! GR2\#8: I1 2 release commits for Riley on one date
+# PROBE[pg] !!! GR2\#8: I2 2 released dismissals for Riley on one date
+# PROBE[pg] !!! GR2\#8: I3 2 handed_over for Riley on one date
+# PROBE[pg] !!! GR2\#9: I1 2 release commits for Riley on one date
+# PROBE[pg] !!! GR2\#9: I2 2 released dismissals for Riley on one date
+# PROBE[pg] !!! GR2\#9: I3 2 handed_over for Riley on one date
+# PROBE[pg] !!! GR2\#10: I1 2 release commits for Riley on one date
+# PROBE[pg] !!! GR2\#10: I2 2 released dismissals for Riley on one date
+# PROBE[pg] !!! GR2\#10: I3 2 handed_over for Riley on one date
+# PROBE[pg] !!! GR2\#11: I1 2 release commits for Riley on one date
+# PROBE[pg] !!! GR2\#11: I2 2 released dismissals for Riley on one date
+# PROBE[pg] !!! GR2\#11: I3 2 handed_over for Riley on one date
+# PROBE[pg] !!! GR2\#12: I1 2 release commits for Riley on one date
+# PROBE[pg] !!! GR2\#12: I2 2 released dismissals for Riley on one date
+# PROBE[pg] !!! GR2\#12: I3 2 handed_over for Riley on one date
+# PROBE[pg] !!! GR2\#13: I1 2 release commits for Riley on one date
+# PROBE[pg] !!! GR2\#13: I2 2 released dismissals for Riley on one date
+# PROBE[pg] !!! GR2\#13: I3 2 handed_over for Riley on one date
+# PROBE[pg] !!! GR2\#14: I1 2 release commits for Riley on one date
+# PROBE[pg] !!! GR2\#14: I2 2 released dismissals for Riley on one date
+# PROBE[pg] !!! GR2\#14: I3 2 handed_over for Riley on one date
+# PROBE[pg] !!! GR2\#15: I1 2 release commits for Riley on one date
+# PROBE[pg] !!! GR2\#15: I2 2 released dismissals for Riley on one date
+# PROBE[pg] !!! GR2\#15: I3 2 handed_over for Riley on one date
+# PROBE[pg] !!! GR2\#16: I1 2 release commits for Riley on one date
+# PROBE[pg] !!! GR2\#16: I2 2 released dismissals for Riley on one date
+# PROBE[pg] !!! GR2\#16: I3 2 handed_over for Riley on one date
+# PROBE[pg] !!! GR2\#17: I1 2 release commits for Riley on one date
+# PROBE[pg] !!! GR2\#17: I2 2 released dismissals for Riley on one date
+# PROBE[pg] !!! GR2\#17: I3 2 handed_over for Riley on one date
+# PROBE[pg] !!! GR2\#18: I1 2 release commits for Riley on one date
+# PROBE[pg] !!! GR2\#18: I2 2 released dismissals for Riley on one date
+# PROBE[pg] !!! GR2\#18: I3 2 handed_over for Riley on one date
+# PROBE[pg] !!! GR2\#19: I1 2 release commits for Riley on one date
+# PROBE[pg] !!! GR2\#19: I2 2 released dismissals for Riley on one date
+# PROBE[pg] !!! GR2\#19: I3 2 handed_over for Riley on one date
+# PROBE[pg] !!! GR2\#20: I1 2 release commits for Riley on one date
+# PROBE[pg] !!! GR2\#20: I2 2 released dismissals for Riley on one date
+# PROBE[pg] !!! GR2\#20: I3 2 handed_over for Riley on one date
+# PROBE[pg] !!! GR2\#21: I1 2 release commits for Riley on one date
+# PROBE[pg] !!! GR2\#21: I2 2 released dismissals for Riley on one date
+# PROBE[pg] !!! GR2\#21: I3 2 handed_over for Riley on one date
+# PROBE[pg] !!! GR2\#22: I1 2 release commits for Riley on one date
+# PROBE[pg] !!! GR2\#22: I2 2 released dismissals for Riley on one date
+# PROBE[pg] !!! GR2\#22: I3 2 handed_over for Riley on one date
+# PROBE[pg] !!! GR2\#23: I1 2 release commits for Riley on one date
+# PROBE[pg] !!! GR2\#23: I2 2 released dismissals for Riley on one date
+# PROBE[pg] !!! GR2\#23: I3 2 handed_over for Riley on one date
+# PROBE[pg] GR 24x2 :: rounds with >1 release=24/24 | {"R:200/ok>200/ok>200/ok | S:200/ok>200/ok>200/ok":24}
+    # Subtest: GR race 24x2: guardian reserved at every leg, then commit+handoff+confirm fired concurrently
+    ok 5 - GR race 24x2: guardian reserved at every leg, then commit+handoff+confirm fired concurrently
+      ---
+      duration_ms: 1162.132027
+      ...
+# PROBE[pg] !!! GR3\#0: I1 3 release commits for Riley on one date
+# PROBE[pg] !!! GR3\#0: I2 3 released dismissals for Riley on one date
+# PROBE[pg] !!! GR3\#0: I3 3 handed_over for Riley on one date
+# PROBE[pg] !!! GR3\#1: I1 3 release commits for Riley on one date
+# PROBE[pg] !!! GR3\#1: I2 3 released dismissals for Riley on one date
+# PROBE[pg] !!! GR3\#1: I3 3 handed_over for Riley on one date
+# PROBE[pg] !!! GR3\#2: I1 3 release commits for Riley on one date
+# PROBE[pg] !!! GR3\#2: I2 3 released dismissals for Riley on one date
+# PROBE[pg] !!! GR3\#2: I3 3 handed_over for Riley on one date
+# PROBE[pg] !!! GR3\#3: I1 3 release commits for Riley on one date
+# PROBE[pg] !!! GR3\#3: I2 3 released dismissals for Riley on one date
+# PROBE[pg] !!! GR3\#3: I3 3 handed_over for Riley on one date
+# PROBE[pg] !!! GR3\#4: I1 3 release commits for Riley on one date
+# PROBE[pg] !!! GR3\#4: I2 3 released dismissals for Riley on one date
+# PROBE[pg] !!! GR3\#4: I3 3 handed_over for Riley on one date
+# PROBE[pg] !!! GR3\#5: I1 3 release commits for Riley on one date
+# PROBE[pg] !!! GR3\#5: I2 3 released dismissals for Riley on one date
+# PROBE[pg] !!! GR3\#5: I3 3 handed_over for Riley on one date
+# PROBE[pg] !!! GR3\#6: I1 3 release commits for Riley on one date
+# PROBE[pg] !!! GR3\#6: I2 3 released dismissals for Riley on one date
+# PROBE[pg] !!! GR3\#6: I3 3 handed_over for Riley on one date
+# PROBE[pg] !!! GR3\#7: I1 3 release commits for Riley on one date
+# PROBE[pg] !!! GR3\#7: I2 3 released dismissals for Riley on one date
+# PROBE[pg] !!! GR3\#7: I3 3 handed_over for Riley on one date
+# PROBE[pg] !!! GR3\#8: I1 3 release commits for Riley on one date
+# PROBE[pg] !!! GR3\#8: I2 3 released dismissals for Riley on one date
+# PROBE[pg] !!! GR3\#8: I3 3 handed_over for Riley on one date
+# PROBE[pg] !!! GR3\#9: I1 3 release commits for Riley on one date
+# PROBE[pg] !!! GR3\#9: I2 3 released dismissals for Riley on one date
+# PROBE[pg] !!! GR3\#9: I3 3 handed_over for Riley on one date
+# PROBE[pg] !!! GR3\#10: I1 3 release commits for Riley on one date
+# PROBE[pg] !!! GR3\#10: I2 3 released dismissals for Riley on one date
+# PROBE[pg] !!! GR3\#10: I3 3 handed_over for Riley on one date
+# PROBE[pg] !!! GR3\#11: I1 3 release commits for Riley on one date
+# PROBE[pg] !!! GR3\#11: I2 3 released dismissals for Riley on one date
+# PROBE[pg] !!! GR3\#11: I3 3 handed_over for Riley on one date
+# PROBE[pg] GR 12x3 :: rounds with >1 release=12/12 | {"R:200/ok>200/ok>200/ok | S:200/ok>200/ok>200/ok | T:200/ok>200/ok>200/ok":12}
+    # Subtest: GR race 12x3: guardian reserved at every leg, then commit+handoff+confirm fired concurrently
+    ok 6 - GR race 12x3: guardian reserved at every leg, then commit+handoff+confirm fired concurrently
+      ---
+      duration_ms: 789.980346
+      ...
+# PROBE[pg] !!! D2\#0: I7 commits 200/ok,409/VISIT_MISMATCH
+# PROBE[pg] !!! D2\#1: I7 commits 200/ok,409/VISIT_MISMATCH
+# PROBE[pg] !!! D2\#2: I7 commits 200/ok,409/VISIT_MISMATCH
+# PROBE[pg] !!! D2\#3: I7 commits 200/ok,409/VISIT_MISMATCH
+# PROBE[pg] !!! D2\#12: I7 commits 200/ok,409/VISIT_MISMATCH
+# PROBE[pg] !!! D2\#19: I7 commits 200/ok,409/VISIT_MISMATCH
+# PROBE[pg] D 24x2 :: rounds violating 1x200+(n-1)x409 ALREADY_CONSUMED=6/24 | {"200/ok,409/VISIT_MISMATCH":6,"200/ok,409/ALREADY_CONSUMED":18}
+    # Subtest: D race 24x2: one delegation reserved at 2 visits in 2 same-date sessions; commits fired concurrently
+    ok 7 - D race 24x2: one delegation reserved at 2 visits in 2 same-date sessions; commits fired concurrently
+      ---
+      duration_ms: 886.532946
+      ...
+# PROBE[pg] !!! D3\#3: I7 commits 200/ok,409/ALREADY_CONSUMED,409/VISIT_MISMATCH
+# PROBE[pg] !!! D3\#7: I7 commits 200/ok,409/VISIT_MISMATCH,409/VISIT_MISMATCH
+# PROBE[pg] !!! D3\#10: I7 commits 200/ok,409/VISIT_MISMATCH,409/VISIT_MISMATCH
+# PROBE[pg] !!! D3\#11: I7 commits 200/ok,409/ALREADY_CONSUMED,409/VISIT_MISMATCH
+# PROBE[pg] D 12x3 :: rounds violating 1x200+(n-1)x409 ALREADY_CONSUMED=4/12 | {"200/ok,409/ALREADY_CONSUMED,409/ALREADY_CONSUMED":8,"200/ok,409/ALREADY_CONSUMED,409/VISIT_MISMATCH":2,"200/ok,409/VISIT_MISMATCH,409/VISIT_MISMATCH":2}
+    # Subtest: D race 12x3: one delegation reserved at 3 visits in 3 same-date sessions; commits fired concurrently
+    ok 8 - D race 12x3: one delegation reserved at 3 visits in 3 same-date sessions; commits fired concurrently
+      ---
+      duration_ms: 672.44566
+      ...
+# PROBE[pg] S :: VS commit 200/ok | VR visit_party names consumed delegation=true | validateVR 200/ALREADY_CONSUMED ; delegReserveVR 409/VISIT_MISMATCH ; delegCommitOldVR 409/ALREADY_CONSUMED ; neutralReserveVR 409/VISIT_MISMATCH ; neutralCommitOldVR 409/VISIT_MISMATCH ; verifyVR 201/ok ; handoffVR 403/AUTHORIZATION_INVALID ; handoffVRdeleg 403/AUTHORIZATION_INVALID ; confirmVRwithVScommit 409/RELEASE_COMMIT_MISMATCH ; guardianArrivalVR 409/VISIT_PARTY_CONFLICT ; getVisits 200/ok | VR dismissal state=ready_for_pickup commit=null | GET /v1/visits mentions consumed/released=false
+# PROBE[pg] BAD=["G1: I1 2 release commits for Riley on one date","G1: I2 2 released dismissals for Riley on one date","G1: I3 2 handed_over for Riley on one date","G2: I1 2 release commits for Riley on one date","G2: I2 2 released dismissals for Riley on one date","G2: I3 2 handed_over for Riley on one date","G3: I1 2 release commits for Riley on one date","G3: I2 2 released dismissals for Riley on one date","G3: I3 2 handed_over for Riley on one date","STD: I2 2 released dismissals for Riley on one date","STD: I3 2 handed_over for Riley on one date","GR2\#0: I1 2 release commits for Riley on one date","GR2\#0: I2 2 released dismissals for Riley on one date","GR2\#0: I3 2 handed_over for Riley on one date","GR2\#1: I1 2 release commits for Riley on one date","GR2\#1: I2 2 released dismissals for Riley on one date","GR2\#1: I3 2 handed_over for Riley on one date","GR2\#2: I1 2 release commits for Riley on one date","GR2\#2: I2 2 released dismissals for Riley on one date","GR2\#2: I3 2 handed_over for Riley on one date","GR2\#3: I1 2 release commits for Riley on one date","GR2\#3: I2 2 released dismissals for Riley on one date","GR2\#3: I3 2 handed_over for Riley on one date","GR2\#4: I1 2 release commits for Riley on one date","GR2\#4: I2 2 released dismissals for Riley on one date","GR2\#4: I3 2 handed_over for Riley on one date","GR2\#5: I1 2 release commits for Riley on one date","GR2\#5: I2 2 released dismissals for Riley on one date","GR2\#5: I3 2 handed_over for Riley on one date","GR2\#6: I1 2 release commits for Riley on one date","GR2\#6: I2 2 released dismissals for Riley on one date","GR2\#6: I3 2 handed_over for Riley on one date","GR2\#7: I1 2 release commits for Riley on one date","GR2\#7: I2 2 released dismissals for Riley on one date","GR2\#7: I3 2 handed_over for Riley on one date","GR2\#8: I1 2 release commits for Riley on one date","GR2\#8: I2 2 released dismissals for Riley on one date","GR2\#8: I3 2 handed_over for Riley on one date","GR2\#9: I1 2 release commits for Riley on one date","GR2\#9: I2 2 released dismissals for Riley on one date","GR2\#9: I3 2 handed_over for Riley on one date","GR2\#10: I1 2 release commits for Riley on one date","GR2\#10: I2 2 released dismissals for Riley on one date","GR2\#10: I3 2 handed_over for Riley on one date","GR2\#11: I1 2 release commits for Riley on one date","GR2\#11: I2 2 released dismissals for Riley on one date","GR2\#11: I3 2 handed_over for Riley on one date","GR2\#12: I1 2 release commits for Riley on one date","GR2\#12: I2 2 released dismissals for Riley on one date","GR2\#12: I3 2 handed_over for Riley on one date","GR2\#13: I1 2 release commits for Riley on one date","GR2\#13: I2 2 released dismissals for Riley on one date","GR2\#13: I3 2 handed_over for Riley on one date","GR2\#14: I1 2 release commits for Riley on one date","GR2\#14: I2 2 released dismissals for Riley on one date","GR2\#14: I3 2 handed_over for Riley on one date","GR2\#15: I1 2 release commits for Riley on one date","GR2\#15: I2 2 released dismissals for Riley on one date","GR2\#15: I3 2 handed_over for Riley on one date","GR2\#16: I1 2 release commits for Riley on one date","GR2\#16: I2 2 released dismissals for Riley on one date","GR2\#16: I3 2 handed_over for Riley on one date","GR2\#17: I1 2 release commits for Riley on one date","GR2\#17: I2 2 released dismissals for Riley on one date","GR2\#17: I3 2 handed_over for Riley on one date","GR2\#18: I1 2 release commits for Riley on one date","GR2\#18: I2 2 released dismissals for Riley on one date","GR2\#18: I3 2 handed_over for Riley on one date","GR2\#19: I1 2 release commits for Riley on one date","GR2\#19: I2 2 released dismissals for Riley on one date","GR2\#19: I3 2 handed_over for Riley on one date","GR2\#20: I1 2 release commits for Riley on one date","GR2\#20: I2 2 released dismissals for Riley on one date","GR2\#20: I3 2 handed_over for Riley on one date","GR2\#21: I1 2 release commits for Riley on one date","GR2\#21: I2 2 released dismissals for Riley on one date","GR2\#21: I3 2 handed_over for Riley on one date","GR2\#22: I1 2 release commits for Riley on one date","GR2\#22: I2 2 released dismissals for Riley on one date","GR2\#22: I3 2 handed_over for Riley on one date","GR2\#23: I1 2 release commits for Riley on one date","GR2\#23: I2 2 released dismissals for Riley on one date","GR2\#23: I3 2 handed_over for Riley on one date","GR3\#0: I1 3 release commits for Riley on one date","GR3\#0: I2 3 released dismissals for Riley on one date","GR3\#0: I3 3 handed_over for Riley on one date","GR3\#1: I1 3 release commits for Riley on one date","GR3\#1: I2 3 released dismissals for Riley on one date","GR3\#1: I3 3 handed_over for Riley on one date","GR3\#2: I1 3 release commits for Riley on one date","GR3\#2: I2 3 released dismissals for Riley on one date","GR3\#2: I3 3 handed_over for Riley on one date","GR3\#3: I1 3 release commits for Riley on one date","GR3\#3: I2 3 released dismissals for Riley on one date","GR3\#3: I3 3 handed_over for Riley on one date","GR3\#4: I1 3 release commits for Riley on one date","GR3\#4: I2 3 released dismissals for Riley on one date","GR3\#4: I3 3 handed_over for Riley on one date","GR3\#5: I1 3 release commits for Riley on one date","GR3\#5: I2 3 released dismissals for Riley on one date","GR3\#5: I3 3 handed_over for Riley on one date","GR3\#6: I1 3 release commits for Riley on one date","GR3\#6: I2 3 released dismissals for Riley on one date","GR3\#6: I3 3 handed_over for Riley on one date","GR3\#7: I1 3 release commits for Riley on one date","GR3\#7: I2 3 released dismissals for Riley on one date","GR3\#7: I3 3 handed_over for Riley on one date","GR3\#8: I1 3 release commits for Riley on one date","GR3\#8: I2 3 released dismissals for Riley on one date","GR3\#8: I3 3 handed_over for Riley on one date","GR3\#9: I1 3 release commits for Riley on one date","GR3\#9: I2 3 released dismissals for Riley on one date","GR3\#9: I3 3 handed_over for Riley on one date","GR3\#10: I1 3 release commits for Riley on one date","GR3\#10: I2 3 released dismissals for Riley on one date","GR3\#10: I3 3 handed_over for Riley on one date","GR3\#11: I1 3 release commits for Riley on one date","GR3\#11: I2 3 released dismissals for Riley on one date","GR3\#11: I3 3 handed_over for Riley on one date","D2\#0: I7 commits 200/ok,409/VISIT_MISMATCH","D2\#1: I7 commits 200/ok,409/VISIT_MISMATCH","D2\#2: I7 commits 200/ok,409/VISIT_MISMATCH","D2\#3: I7 commits 200/ok,409/VISIT_MISMATCH","D2\#12: I7 commits 200/ok,409/VISIT_MISMATCH","D2\#19: I7 commits 200/ok,409/VISIT_MISMATCH","D3\#3: I7 commits 200/ok,409/ALREADY_CONSUMED,409/VISIT_MISMATCH","D3\#7: I7 commits 200/ok,409/VISIT_MISMATCH,409/VISIT_MISMATCH","D3\#10: I7 commits 200/ok,409/VISIT_MISMATCH,409/VISIT_MISMATCH","D3\#11: I7 commits 200/ok,409/ALREADY_CONSUMED,409/VISIT_MISMATCH"]
+    # Subtest: S stale (VR,Riley) visit_party row naming the consumed delegation: every plausible route at VR
+    ok 9 - S stale (VR,Riley) visit_party row naming the consumed delegation: every plausible route at VR
+      ---
+      duration_ms: 69.373506
+      ...
+    # Subtest: verdict
+    not ok 10 - verdict
+      ---
+      duration_ms: 5.764435
+      location: '/workspace/rideguard-wt-security-p2114s/evidence/test-runs/2026-10-30-p2-114s-security-cross-visit-reservation/probe-p2114s-guardian.test.mts:3:14956'
+      failureType: 'testCodeFailure'
+      error: |-
+        G1: I1 2 release commits for Riley on one date ; G1: I2 2 released dismissals for Riley on one date ; G1: I3 2 handed_over for Riley on one date ; G2: I1 2 release commits for Riley on one date ; G2: I2 2 released dismissals for Riley on one date ; G2: I3 2 handed_over for Riley on one date ; G3: I1 2 release commits for Riley on one date ; G3: I2 2 released dismissals for Riley on one date ; G3: I3 2 handed_over for Riley on one date ; STD: I2 2 released dismissals for Riley on one date ; STD: I3 2 handed_over for Riley on one date ; GR2#0: I1 2 release commits for Riley on one date ; GR2#0: I2 2 released dismissals for Riley on one date ; GR2#0: I3 2 handed_over for Riley on one date ; GR2#1: I1 2 release commits for Riley on one date ; GR2#1: I2 2 released dismissals for Riley on one date ; GR2#1: I3 2 handed_over for Riley on one date ; GR2#2: I1 2 release commits for Riley on one date ; GR2#2: I2 2 released dismissals for Riley on one date ; GR2#2: I3 2 handed_over for Riley on one date ; GR2#3: I1 2 release commits for Riley on one date ; GR2#3: I2 2 released dismissals for Riley on one date ; GR2#3: I3 2 handed_over for Riley on one date ; GR2#4: I1 2 release commits for Riley on one date ; GR2#4: I2 2 released dismissals for Riley on one date ; GR2#4: I3 2 handed_over for Riley on one date ; GR2#5: I1 2 release commits for Riley on one date ; GR2#5: I2 2 released dismissals for Riley on one date ; GR2#5: I3 2 handed_over for Riley on one date ; GR2#6: I1 2 release commits for Riley on one date ; GR2#6: I2 2 released dismissals for Riley on one date ; GR2#6: I3 2 handed_over for Riley on one date ; GR2#7: I1 2 release commits for Riley on one date ; GR2#7: I2 2 released dismissals for Riley on one date ; GR2#7: I3 2 handed_over for Riley on one date ; GR2#8: I1 2 release commits for Riley on one date ; GR2#8: I2 2 released dismissals for Riley on one date ; GR2#8: I3 2 handed_over for Riley on one date ; GR2#9: I1 2 release commits for Riley on one date ; GR2#9: I2 2 released dismissals for Riley on one date ; GR2#9: I3 2 handed_over for Riley on one date ; GR2#10: I1 2 release commits for Riley on one date ; GR2#10: I2 2 released dismissals for Riley on one date ; GR2#10: I3 2 handed_over for Riley on one date ; GR2#11: I1 2 release commits for Riley on one date ; GR2#11: I2 2 released dismissals for Riley on one date ; GR2#11: I3 2 handed_over for Riley on one date ; GR2#12: I1 2 release commits for Riley on one date ; GR2#12: I2 2 released dismissals for Riley on one date ; GR2#12: I3 2 handed_over for Riley on one date ; GR2#13: I1 2 release commits for Riley on one date ; GR2#13: I2 2 released dismissals for Riley on one date ; GR2#13: I3 2 handed_over for Riley on one date ; GR2#14: I1 2 release commits for Riley on one date ; GR2#14: I2 2 released dismissals for Riley on one date ; GR2#14: I3 2 handed_over for Riley on one date ; GR2#15: I1 2 release commits for Riley on one date ; GR2#15: I2 2 released dismissals for Riley on one date ; GR2#15: I3 2 handed_over for Riley on one date ; GR2#16: I1 2 release commits for Riley on one date ; GR2#16: I2 2 released dismissals for Riley on one date ; GR2#16: I3 2 handed_over for Riley on one date ; GR2#17: I1 2 release commits for Riley on one date ; GR2#17: I2 2 released dismissals for Riley on one date ; GR2#17: I3 2 handed_over for Riley on one date ; GR2#18: I1 2 release commits for Riley on one date ; GR2#18: I2 2 released dismissals for Riley on one date ; GR2#18: I3 2 handed_over for Riley on one date ; GR2#19: I1 2 release commits for Riley on one date ; GR2#19: I2 2 released dismissals for Riley on one date ; GR2#19: I3 2 handed_over for Riley on one date ; GR2#20: I1 2 release commits for Riley on one date ; GR2#20: I2 2 released dismissals for Riley on one date ; GR2#20: I3 2 handed_over for Riley on one date ; GR2#21: I1 2 release commits for Riley on one date ; GR2#21: I2 2 released dismissals for Riley on one date ; GR2#21: I3 2 handed_over for Riley on one date ; GR2#22: I1 2 release commits for Riley on one date ; GR2#22: I2 2 released dismissals for Riley on one date ; GR2#22: I3 2 handed_over for Riley on one date ; GR2#23: I1 2 release commits for Riley on one date ; GR2#23: I2 2 released dismissals for Riley on one date ; GR2#23: I3 2 handed_over for Riley on one date ; GR3#0: I1 3 release commits for Riley on one date ; GR3#0: I2 3 released dismissals for Riley on one date ; GR3#0: I3 3 handed_over for Riley on one date ; GR3#1: I1 3 release commits for Riley on one date ; GR3#1: I2 3 released dismissals for Riley on one date ; GR3#1: I3 3 handed_over for Riley on one date ; GR3#2: I1 3 release commits for Riley on one date ; GR3#2: I2 3 released dismissals for Riley on one date ; GR3#2: I3 3 handed_over for Riley on one date ; GR3#3: I1 3 release commits for Riley on one date ; GR3#3: I2 3 released dismissals for Riley on one date ; GR3#3: I3 3 handed_over for Riley on one date ; GR3#4: I1 3 release commits for Riley on one date ; GR3#4: I2 3 released dismissals for Riley on one date ; GR3#4: I3 3 handed_over for Riley on one date ; GR3#5: I1 3 release commits for Riley on one date ; GR3#5: I2 3 released dismissals for Riley on one date ; GR3#5: I3 3 handed_over for Riley on one date ; GR3#6: I1 3 release commits for Riley on one date ; GR3#6: I2 3 released dismissals for Riley on one date ; GR3#6: I3 3 handed_over for Riley on one date ; GR3#7: I1 3 release commits for Riley on one date ; GR3#7: I2 3 released dismissals for Riley on one date ; GR3#7: I3 3 handed_over for Riley on one date ; GR3#8: I1 3 release commits for Riley on one date ; GR3#8: I2 3 released dismissals for Riley on one date ; GR3#8: I3 3 handed_over for Riley on one date ; GR3#9: I1 3 release commits for Riley on one date ; GR3#9: I2 3 released dismissals for Riley on one date ; GR3#9: I3 3 handed_over for Riley on one date ; GR3#10: I1 3 release commits for Riley on one date ; GR3#10: I2 3 released dismissals for Riley on one date ; GR3#10: I3 3 handed_over for Riley on one date ; GR3#11: I1 3 release commits for Riley on one date ; GR3#11: I2 3 released dismissals for Riley on one date ; GR3#11: I3 3 handed_over for Riley on one date ; D2#0: I7 commits 200/ok,409/VISIT_MISMATCH ; D2#1: I7 commits 200/ok,409/VISIT_MISMATCH ; D2#2: I7 commits 200/ok,409/VISIT_MISMATCH ; D2#3: I7 commits 200/ok,409/VISIT_MISMATCH ; D2#12: I7 commits 200/ok,409/VISIT_MISMATCH ; D2#19: I7 commits 200/ok,409/VISIT_MISMATCH ; D3#3: I7 commits 200/ok,409/ALREADY_CONSUMED,409/VISIT_MISMATCH ; D3#7: I7 commits 200/ok,409/VISIT_MISMATCH,409/VISIT_MISMATCH ; D3#10: I7 commits 200/ok,409/VISIT_MISMATCH,409/VISIT_MISMATCH ; D3#11: I7 commits 200/ok,409/ALREADY_CONSUMED,409/VISIT_MISMATCH
+        + actual - expected ... Lines skipped
+        
+        + [
+        +   'G1: I1 2 release commits for Riley on one date',
+        +   'G1: I2 2 released dismissals for Riley on one date',
+        +   'G1: I3 2 handed_over for Riley on one date',
+        +   'G2: I1 2 release commits for Riley on one date',
+        +   'G2: I2 2 released dismissals for Riley on one date',
+        +   'G2: I3 2 handed_over for Riley on one date',
+        +   'G3: I1 2 release commits for Riley on one date',
+        +   'G3: I2 2 released dismissals for Riley on one date',
+        +   'G3: I3 2 handed_over for Riley on one date',
+        +   'STD: I2 2 released dismissals for Riley on one date',
+        +   'STD: I3 2 handed_over for Riley on one date',
+        +   'GR2#0: I1 2 release commits for Riley on one date',
+        +   'GR2#0: I2 2 released dismissals for Riley on one date',
+        +   'GR2#0: I3 2 handed_over for Riley on one date',
+        +   'GR2#1: I1 2 release commits for Riley on one date',
+        +   'GR2#1: I2 2 released dismissals for Riley on one date',
+        +   'GR2#1: I3 2 handed_over for Riley on one date',
+        +   'GR2#2: I1 2 release commits for Riley on one date',
+        +   'GR2#2: I2 2 released dismissals for Riley on one date',
+        +   'GR2#2: I3 2 handed_over for Riley on one date',
+        +   'GR2#3: I1 2 release commits for Riley on one date',
+        +   'GR2#3: I2 2 released dismissals for Riley on one date',
+        +   'GR2#3: I3 2 handed_over for Riley on one date',
+        +   'GR2#4: I1 2 release commits for Riley on one date',
+        +   'GR2#4: I2 2 released dismissals for Riley on one date',
+        +   'GR2#4: I3 2 handed_over for Riley on one date',
+        +   'GR2#5: I1 2 release commits for Riley on one date',
+        +   'GR2#5: I2 2 released dismissals for Riley on one date',
+        +   'GR2#5: I3 2 handed_over for Riley on one date',
+        +   'GR2#6: I1 2 release commits for Riley on one date',
+        +   'GR2#6: I2 2 released dismissals for Riley on one date',
+        +   'GR2#6: I3 2 handed_over for Riley on one date',
+        +   'GR2#7: I1 2 release commits for Riley on one date',
+        +   'GR2#7: I2 2 released dismissals for Riley on one date',
+        +   'GR2#7: I3 2 handed_over for Riley on one date',
+        +   'GR2#8: I1 2 release commits for Riley on one date',
+        +   'GR2#8: I2 2 released dismissals for Riley on one date',
+        +   'GR2#8: I3 2 handed_over for Riley on one date',
+        +   'GR2#9: I1 2 release commits for Riley on one date',
+        +   'GR2#9: I2 2 released dismissals for Riley on one date',
+        +   'GR2#9: I3 2 handed_over for Riley on one date',
+        +   'GR2#10: I1 2 release commits for Riley on one date',
+        +   'GR2#10: I2 2 released dismissals for Riley on one date',
+        +   'GR2#10: I3 2 handed_over for Riley on one date',
+        +   'GR2#11: I1 2 release commits for Riley on one date',
+        +   'GR2#11: I2 2 released dismissals for Riley on one date',
+        +   'GR2#11: I3 2 handed_over for Riley on one date',
+        +   'GR2#12: I1 2 release commits for Riley on one date',
+        +   'GR2#12: I2 2 released dismissals for Riley on one date',
+        ...
+        - []
+        ...
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+      actual:
+        0: 'G1: I1 2 release commits for Riley on one date'
+        1: 'G1: I2 2 released dismissals for Riley on one date'
+        2: 'G1: I3 2 handed_over for Riley on one date'
+        3: 'G2: I1 2 release commits for Riley on one date'
+        4: 'G2: I2 2 released dismissals for Riley on one date'
+        5: 'G2: I3 2 handed_over for Riley on one date'
+        6: 'G3: I1 2 release commits for Riley on one date'
+        7: 'G3: I2 2 released dismissals for Riley on one date'
+        8: 'G3: I3 2 handed_over for Riley on one date'
+        9: 'STD: I2 2 released dismissals for Riley on one date'
+        10: 'STD: I3 2 handed_over for Riley on one date'
+        11: 'GR2#0: I1 2 release commits for Riley on one date'
+        12: 'GR2#0: I2 2 released dismissals for Riley on one date'
+        13: 'GR2#0: I3 2 handed_over for Riley on one date'
+        14: 'GR2#1: I1 2 release commits for Riley on one date'
+        15: 'GR2#1: I2 2 released dismissals for Riley on one date'
+        16: 'GR2#1: I3 2 handed_over for Riley on one date'
+        17: 'GR2#2: I1 2 release commits for Riley on one date'
+        18: 'GR2#2: I2 2 released dismissals for Riley on one date'
+        19: 'GR2#2: I3 2 handed_over for Riley on one date'
+        20: 'GR2#3: I1 2 release commits for Riley on one date'
+        21: 'GR2#3: I2 2 released dismissals for Riley on one date'
+        22: 'GR2#3: I3 2 handed_over for Riley on one date'
+        23: 'GR2#4: I1 2 release commits for Riley on one date'
+        24: 'GR2#4: I2 2 released dismissals for Riley on one date'
+        25: 'GR2#4: I3 2 handed_over for Riley on one date'
+        26: 'GR2#5: I1 2 release commits for Riley on one date'
+        27: 'GR2#5: I2 2 released dismissals for Riley on one date'
+        28: 'GR2#5: I3 2 handed_over for Riley on one date'
+        29: 'GR2#6: I1 2 release commits for Riley on one date'
+        30: 'GR2#6: I2 2 released dismissals for Riley on one date'
+        31: 'GR2#6: I3 2 handed_over for Riley on one date'
+        32: 'GR2#7: I1 2 release commits for Riley on one date'
+        33: 'GR2#7: I2 2 released dismissals for Riley on one date'
+        34: 'GR2#7: I3 2 handed_over for Riley on one date'
+        35: 'GR2#8: I1 2 release commits for Riley on one date'
+        36: 'GR2#8: I2 2 released dismissals for Riley on one date'
+        37: 'GR2#8: I3 2 handed_over for Riley on one date'
+        38: 'GR2#9: I1 2 release commits for Riley on one date'
+        39: 'GR2#9: I2 2 released dismissals for Riley on one date'
+        40: 'GR2#9: I3 2 handed_over for Riley on one date'
+        41: 'GR2#10: I1 2 release commits for Riley on one date'
+        42: 'GR2#10: I2 2 released dismissals for Riley on one date'
+        43: 'GR2#10: I3 2 handed_over for Riley on one date'
+        44: 'GR2#11: I1 2 release commits for Riley on one date'
+        45: 'GR2#11: I2 2 released dismissals for Riley on one date'
+        46: 'GR2#11: I3 2 handed_over for Riley on one date'
+        47: 'GR2#12: I1 2 release commits for Riley on one date'
+        48: 'GR2#12: I2 2 released dismissals for Riley on one date'
+        49: 'GR2#12: I3 2 handed_over for Riley on one date'
+        50: 'GR2#13: I1 2 release commits for Riley on one date'
+        51: 'GR2#13: I2 2 released dismissals for Riley on one date'
+        52: 'GR2#13: I3 2 handed_over for Riley on one date'
+        53: 'GR2#14: I1 2 release commits for Riley on one date'
+        54: 'GR2#14: I2 2 released dismissals for Riley on one date'
+        55: 'GR2#14: I3 2 handed_over for Riley on one date'
+        56: 'GR2#15: I1 2 release commits for Riley on one date'
+        57: 'GR2#15: I2 2 released dismissals for Riley on one date'
+        58: 'GR2#15: I3 2 handed_over for Riley on one date'
+        59: 'GR2#16: I1 2 release commits for Riley on one date'
+        60: 'GR2#16: I2 2 released dismissals for Riley on one date'
+        61: 'GR2#16: I3 2 handed_over for Riley on one date'
+        62: 'GR2#17: I1 2 release commits for Riley on one date'
+        63: 'GR2#17: I2 2 released dismissals for Riley on one date'
+        64: 'GR2#17: I3 2 handed_over for Riley on one date'
+        65: 'GR2#18: I1 2 release commits for Riley on one date'
+        66: 'GR2#18: I2 2 released dismissals for Riley on one date'
+        67: 'GR2#18: I3 2 handed_over for Riley on one date'
+        68: 'GR2#19: I1 2 release commits for Riley on one date'
+        69: 'GR2#19: I2 2 released dismissals for Riley on one date'
+        70: 'GR2#19: I3 2 handed_over for Riley on one date'
+        71: 'GR2#20: I1 2 release commits for Riley on one date'
+        72: 'GR2#20: I2 2 released dismissals for Riley on one date'
+        73: 'GR2#20: I3 2 handed_over for Riley on one date'
+        74: 'GR2#21: I1 2 release commits for Riley on one date'
+        75: 'GR2#21: I2 2 released dismissals for Riley on one date'
+        76: 'GR2#21: I3 2 handed_over for Riley on one date'
+        77: 'GR2#22: I1 2 release commits for Riley on one date'
+        78: 'GR2#22: I2 2 released dismissals for Riley on one date'
+        79: 'GR2#22: I3 2 handed_over for Riley on one date'
+        80: 'GR2#23: I1 2 release commits for Riley on one date'
+        81: 'GR2#23: I2 2 released dismissals for Riley on one date'
+        82: 'GR2#23: I3 2 handed_over for Riley on one date'
+        83: 'GR3#0: I1 3 release commits for Riley on one date'
+        84: 'GR3#0: I2 3 released dismissals for Riley on one date'
+        85: 'GR3#0: I3 3 handed_over for Riley on one date'
+        86: 'GR3#1: I1 3 release commits for Riley on one date'
+        87: 'GR3#1: I2 3 released dismissals for Riley on one date'
+        88: 'GR3#1: I3 3 handed_over for Riley on one date'
+        89: 'GR3#2: I1 3 release commits for Riley on one date'
+        90: 'GR3#2: I2 3 released dismissals for Riley on one date'
+        91: 'GR3#2: I3 3 handed_over for Riley on one date'
+        92: 'GR3#3: I1 3 release commits for Riley on one date'
+        93: 'GR3#3: I2 3 released dismissals for Riley on one date'
+        94: 'GR3#3: I3 3 handed_over for Riley on one date'
+        95: 'GR3#4: I1 3 release commits for Riley on one date'
+        96: 'GR3#4: I2 3 released dismissals for Riley on one date'
+        97: 'GR3#4: I3 3 handed_over for Riley on one date'
+        98: 'GR3#5: I1 3 release commits for Riley on one date'
+        99: 'GR3#5: I2 3 released dismissals for Riley on one date'
+        100: 'GR3#5: I3 3 handed_over for Riley on one date'
+        101: 'GR3#6: I1 3 release commits for Riley on one date'
+        102: 'GR3#6: I2 3 released dismissals for Riley on one date'
+        103: 'GR3#6: I3 3 handed_over for Riley on one date'
+        104: 'GR3#7: I1 3 release commits for Riley on one date'
+        105: 'GR3#7: I2 3 released dismissals for Riley on one date'
+        106: 'GR3#7: I3 3 handed_over for Riley on one date'
+        107: 'GR3#8: I1 3 release commits for Riley on one date'
+        108: 'GR3#8: I2 3 released dismissals for Riley on one date'
+        109: 'GR3#8: I3 3 handed_over for Riley on one date'
+        110: 'GR3#9: I1 3 release commits for Riley on one date'
+        111: 'GR3#9: I2 3 released dismissals for Riley on one date'
+        112: 'GR3#9: I3 3 handed_over for Riley on one date'
+        113: 'GR3#10: I1 3 release commits for Riley on one date'
+        114: 'GR3#10: I2 3 released dismissals for Riley on one date'
+        115: 'GR3#10: I3 3 handed_over for Riley on one date'
+        116: 'GR3#11: I1 3 release commits for Riley on one date'
+        117: 'GR3#11: I2 3 released dismissals for Riley on one date'
+        118: 'GR3#11: I3 3 handed_over for Riley on one date'
+        119: 'D2#0: I7 commits 200/ok,409/VISIT_MISMATCH'
+        120: 'D2#1: I7 commits 200/ok,409/VISIT_MISMATCH'
+        121: 'D2#2: I7 commits 200/ok,409/VISIT_MISMATCH'
+        122: 'D2#3: I7 commits 200/ok,409/VISIT_MISMATCH'
+        123: 'D2#12: I7 commits 200/ok,409/VISIT_MISMATCH'
+        124: 'D2#19: I7 commits 200/ok,409/VISIT_MISMATCH'
+        125: 'D3#3: I7 commits 200/ok,409/ALREADY_CONSUMED,409/VISIT_MISMATCH'
+        126: 'D3#7: I7 commits 200/ok,409/VISIT_MISMATCH,409/VISIT_MISMATCH'
+        127: 'D3#10: I7 commits 200/ok,409/VISIT_MISMATCH,409/VISIT_MISMATCH'
+        128: 'D3#11: I7 commits 200/ok,409/ALREADY_CONSUMED,409/VISIT_MISMATCH'
+      operator: 'deepStrictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-security-p2114s/evidence/test-runs/2026-10-30-p2-114s-security-cross-visit-reservation/probe-p2114s-guardian.test.mts:240:32)
+        Test.runInAsyncScope (node:async_hooks:206:9)
+        Test.run (node:internal/test_runner/test:796:25)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    1..10
+not ok 1 - P2-114s G/D/S guardian double release + delegate concurrency (pg, expect=fixed)
+  ---
+  duration_ms: 4294.431716
+  type: 'suite'
+  location: '/workspace/rideguard-wt-security-p2114s/evidence/test-runs/2026-10-30-p2-114s-security-cross-visit-reservation/probe-p2114s-guardian.test.mts:3:8457'
+  failureType: 'subtestsFailed'
+  error: '1 subtest failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..1
+# tests 10
+# suites 1
+# pass 9
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 4702.060239

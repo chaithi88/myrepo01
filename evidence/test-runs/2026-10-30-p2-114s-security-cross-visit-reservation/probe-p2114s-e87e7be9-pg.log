@@ -1,0 +1,168 @@
+# product=e87e7be9 (worktree HEAD=e87e7be9439b89222704980325a25f9153f1e855, diff vs e87e7be9: 0 files) tree=/workspace/rideguard-wt-security-p2112s-e87 driver=pg probe=probe-p2114s.test.mts
+TAP version 13
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-114s","file":"/workspace/rideguard-wt-security-p2114s/evidence/test-runs/2026-10-30-p2-114s-security-cross-visit-reservation/probe-p2114s.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55883,"urlHost":"127.0.0.1","urlPort":55883,"url":"postgresql://rgsec:***@127.0.0.1:55883/rg_sec_p2114s_dfe7b21cdde84a03","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55883,"current_database":"rg_sec_p2114s_dfe7b21cdde84a03","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-30T21:03:43.024Z"}
+# PROBE[pg] 1 reproduce :: how: visit_student(VR,Riley)+visit_student(VS,Riley) in two sessions same school_date (no unique on student across visits/sessions; student_dismissal UNIQUE(session_id,student_id) -> one dismissal per session) | dismissal SR->VR SS->VS (one row cannot bind both; one per session can) | validate VR 200/valid reserve VR 200/ok | validate VS 200/valid consumed=false sessionEcho=SS | visit_party@VS 0->1 delegation=same grant source=qr_validate actor=verifier | audit +1 [visit_party.qr_validate_record@SS]
+# PROBE[pg] 1 tally :: commits=0[] releasedDismissals=0[] grant=active commitsMatchingGrant=0 visit_party=2[VR,VS] releasingParties=0
+# Subtest: P2-114s cross-visit reservation (pg)
+    # Subtest: 1 reproduce: two active sessions same date, Riley on VR (SR) and VS (SS), dismissal bound per session; validate at VS while VR reserved
+    ok 1 - 1 reproduce: two active sessions same date, Riley on VR (SR) and VS (SS), dismissal bound per session; validate at VS while VR reserved
+      ---
+      duration_ms: 52.824781
+      ...
+# PROBE[pg] 2a :: validate VR 200/valid reserve VR 200/ok | validate VS 200/valid reserve VS 200/ok commit VS 200/ok verify VS 201/ok handoff VS 200/ok | commit VR 409/ALREADY_CONSUMED handoff VR 403/AUTHORIZATION_INVALID
+# PROBE[pg] 2a tally :: commits=1[VS] releasedDismissals=1[SS@VS:release_authorized] grant=consumed commitsMatchingGrant=1 visit_party=2[VR,VS] releasingParties=1
+    # Subtest: 2a sequential: VR reserved; VS reserve, VS commit, VS handoff; then VR commit + VR handoff
+    ok 2 - 2a sequential: VR reserved; VS reserve, VS commit, VS handoff; then VR commit + VR handoff
+      ---
+      duration_ms: 72.013053
+      ...
+# PROBE[pg] 2b :: reserve VR 200/ok | validate VS 200/valid reserve VS 200/ok | commit VR 200/ok handoff VR 200/ok | validate VS after VR commit 200/ALREADY_CONSUMED | commit VS 409/ALREADY_CONSUMED handoff VS 403/AUTHORIZATION_INVALID handoff VS (re-try) 403/AUTHORIZATION_INVALID
+# PROBE[pg] 2b tally :: commits=1[VR] releasedDismissals=1[SR@VR:release_authorized] grant=consumed commitsMatchingGrant=1 visit_party=2[VR,VS] releasingParties=1
+    # Subtest: 2b reverse: VR reserved; VS reserve; VR commit + handoff first; then VS commit + handoff
+    ok 3 - 2b reverse: VR reserved; VS reserve; VR commit + handoff first; then VS commit + handoff
+      ---
+      duration_ms: 67.20425
+      ...
+# PROBE[pg] 2c :: reserve VR 200/ok | validate VS 200/valid reserve VS 200/ok | commit VS 200/ok commit VR 409/ALREADY_CONSUMED | handoff VS 200/ok handoff VR 409/NOT_ASSOCIATED
+# PROBE[pg] 2c tally :: commits=1[VS] releasedDismissals=1[SR@VS:release_authorized] grant=consumed commitsMatchingGrant=1 visit_party=2[VR,VS] releasingParties=1
+    # Subtest: 2c same session: VR and VS in one session, dismissal unbound; both reserve; commit both; handoff both
+    ok 4 - 2c same session: VR and VS in one session, dismissal unbound; both reserve; commit both; handoff both
+      ---
+      duration_ms: 44.339661
+      ...
+# PROBE[pg] 3a :: reserve VR ttl=200ms 200/ok | validate VS (live VR res) 200/valid | after expiry: reserve VS 200/ok commit VS 200/ok handoff VS 200/ok | commit expired VR 409/RESERVATION_EXPIRED | reservation cancel route: none in e87e7be9 (only expiry)
+# PROBE[pg] 3a tally :: commits=1[VS] releasedDismissals=1[SS@VS:release_authorized] grant=consumed commitsMatchingGrant=1 visit_party=2[VR,VS] releasingParties=1
+    # Subtest: 3a expiry: VR reserved with short ttl, expires; VS proceeds; VR commit afterwards
+    ok 5 - 3a expiry: VR reserved with short ttl, expires; VS proceeds; VR commit afterwards
+      ---
+      duration_ms: 479.586018
+      ...
+# PROBE[pg] 3b :: VR commit 200/ok handoff 200/ok | validate VS after VR consumed 200/ALREADY_CONSUMED | close SS 422/VALIDATION {"code":"VALIDATION","message":"reconciliationReportId must be a uuid","requestId":"req_mvvgm7ef_5ppp38"} -> SS.status=active dS.state=ready_for_pickup
+# PROBE[pg] 3b tally :: commits=1[VR] releasedDismissals=1[SR@VR:release_authorized] grant=consumed commitsMatchingGrant=1 visit_party=1[VR] releasingParties=1
+    # Subtest: 3b second session close: after VR release, close SS (Riley dismissal still pending there)
+    ok 6 - 3b second session close: after VR release, close SS (Riley dismissal still pending there)
+      ---
+      duration_ms: 37.395128
+      ...
+# PROBE[pg] 3c :: same key reserve VR 200/ok then VS 409/IDEMPOTENCY_KEY_REUSE distinctReservation=true | same key commit VR 200/ok then VS 409/IDEMPOTENCY_KEY_REUSE | same key handoff VR 200/ok then VS 403/AUTHORIZATION_INVALID
+# PROBE[pg] 3c tally :: commits=1[VR] releasedDismissals=1[SR@VR:release_authorized] grant=consumed commitsMatchingGrant=1 visit_party=2[VS,VR] releasingParties=1
+    # Subtest: 3c cross-session replay of the same Idempotency-Key (reserve, commit, handoff)
+    ok 7 - 3c cross-session replay of the same Idempotency-Key (reserve, commit, handoff)
+      ---
+      duration_ms: 45.309277
+      ...
+# PROBE[pg] 3d :: reserve VS 200/ok | new audit rows: visit_party.qr_validate_record session=SS actor=verifier | reservation rows for grant: 2
+    # Subtest: 3d audit attribution for the VS validate / VS reserve
+    ok 8 - 3d audit attribution for the VS validate / VS reserve
+      ---
+      duration_ms: 20.825893
+      ...
+# PROBE[pg] G :: delegate @VR: commit 200/ok handoff 200/ok | guardian @VS(SS): arrival 200/ok reserve 200/ok commit 200/ok handoff 200/ok
+# PROBE[pg] !!! G(other party, 2 sessions same date): 2 release commits for Riley on one date
+# PROBE[pg] !!! G(other party, 2 sessions same date): 2 released dismissals for Riley on one date
+# PROBE[pg] !!! G(other party, 2 sessions same date): 2 visit_party rows lead to a release
+# PROBE[pg] G tally :: commits=2[VS,VR] releasedDismissals=2[SR@VR:release_authorized,SS@VS:release_authorized] grant=consumed commitsMatchingGrant=1 visit_party=2[VR,VS] releasingParties=2
+    # Subtest: G other party: after the delegate release at VR (SR), Riley guardian arrives at VS (SS) and releases there
+    ok 9 - G other party: after the delegate release at VR (SR), Riley guardian arrives at VS (SS) and releases there
+      ---
+      duration_ms: 52.389485
+      ...
+# PROBE[pg] P api :: create S1 201/ok start 200/ok | create S2 same date 201/ok start 200/ok -> statuses=active,active | POST /v1/visits Riley S1 201/ok S2 201/ok second Riley visit in S1 409/DISMISSAL_EXISTS | dismissal S1 bound VR=true state=expected, S2 bound VS=true state=expected
+# PROBE[pg] P delegate@VR :: validate VR 200/valid reserve 200/ok commit 200/ok handoff 200/ok | validate VS after consume 200/ALREADY_CONSUMED
+# PROBE[pg] P guardian@VS :: arrival 200/ok reserve 200/ok commit 200/ok handoff 200/ok
+# PROBE[pg] !!! P(api fixtures; other party at VS): 2 release commits for Riley on one date
+# PROBE[pg] !!! P(api fixtures; other party at VS): 2 released dismissals for Riley on one date
+# PROBE[pg] !!! P(api fixtures; other party at VS): 2 visit_party rows lead to a release
+# PROBE[pg] P tally :: commits=2[VS,VR] releasedDismissals=2[SR@VR:release_authorized,SS@VS:release_authorized] grant=consumed commitsMatchingGrant=1 visit_party=2[VR,VS] releasingParties=2
+    # Subtest: P API reachability: two sessions same date via POST /v1/sessions + /start; Riley visit per session via POST /v1/visits; then delegate release at VR + guardian release at VS
+    ok 10 - P API reachability: two sessions same date via POST /v1/sessions + /start; Riley visit per session via POST /v1/visits; then delegate release at VR + guardian release at VS
+      ---
+      duration_ms: 61.915501
+      ...
+# PROBE[pg] M :: empty=500/INTERNAL non-uuid=500/INTERNAL random-uuid=404/RESERVATION_UNKNOWN (src authorizationProtocolService.ts:870-876: isUuid guards the lock UPDATE but not the SELECT)
+# PROBE[pg] !!! M: malformed reservationId -> 5xx (input validation, not a release path)
+# PROBE[pg] !!! M: malformed reservationId -> 5xx (input validation, not a release path)
+    # Subtest: M malformed reservationId on the delegate commit route (seen as a 5xx in the PGlite race when a refused VS reserve fed an empty id)
+    ok 11 - M malformed reservationId on the delegate commit route (seen as a 5xx in the PGlite race when a refused VS reserve fed an empty id)
+      ---
+      duration_ms: 8.220556
+      ...
+# PROBE[pg] race 24x2 :: release winner VR=24 VS=0 none=0 | outcomes {"R:200/ok>200/ok | S:409/VISIT_MISMATCH>commit-skipped(no reservation)>403/AUTHORIZATION_INVALID":13,"R:200/ok>200/ok | S:200/ok>409/ALREADY_CONSUMED>403/AUTHORIZATION_INVALID":11}
+    # Subtest: race 24x2: VR commit+handoff concurrent with VS reserve+commit+handoff
+    ok 12 - race 24x2: VR commit+handoff concurrent with VS reserve+commit+handoff
+      ---
+      duration_ms: 749.306513
+      ...
+# PROBE[pg] race 12x3 :: release winner VR=12 VS=0 none=0 | outcomes {"R:200/ok>200/ok | S:409/VISIT_MISMATCH>commit-skipped(no reservation)>403/AUTHORIZATION_INVALID | S:409/VISIT_MISMATCH>commit-skipped(no reservation)>403/AUTHORIZATION_INVALID":9,"R:200/ok>200/ok | S:200/ok>409/ALREADY_CONSUMED>403/AUTHORIZATION_INVALID | S:409/VISIT_MISMATCH>commit-skipped(no reservation)>403/AUTHORIZATION_INVALID":3}
+    # Subtest: race 12x3: VR commit+handoff concurrent with VS reserve+commit+handoff
+    ok 13 - race 12x3: VR commit+handoff concurrent with VS reserve+commit+handoff
+      ---
+      duration_ms: 389.916982
+      ...
+# PROBE[pg] race 24x2 cc :: release winner VR=24 VS=0 none=0 | outcomes {"R:200/ok>200/ok | S:409/ALREADY_CONSUMED>403/AUTHORIZATION_INVALID":23,"R:200/ok>200/ok | S:409/VISIT_MISMATCH>403/AUTHORIZATION_INVALID":1}
+# PROBE[pg] BAD=["G(other party, 2 sessions same date): 2 release commits for Riley on one date","G(other party, 2 sessions same date): 2 released dismissals for Riley on one date","G(other party, 2 sessions same date): 2 visit_party rows lead to a release","P(api fixtures; other party at VS): 2 release commits for Riley on one date","P(api fixtures; other party at VS): 2 released dismissals for Riley on one date","P(api fixtures; other party at VS): 2 visit_party rows lead to a release","M: malformed reservationId -> 5xx (input validation, not a release path)","M: malformed reservationId -> 5xx (input validation, not a release path)"]
+    # Subtest: race 24x2 commit-vs-commit: VR and VS both reserved, then VR commit+handoff || VS commit+handoff
+    ok 14 - race 24x2 commit-vs-commit: VR and VS both reserved, then VR commit+handoff || VS commit+handoff
+      ---
+      duration_ms: 762.940942
+      ...
+    # Subtest: verdict: no double release / double commit / double consume / 5xx
+    not ok 15 - verdict: no double release / double commit / double consume / 5xx
+      ---
+      duration_ms: 7.619806
+      location: '/workspace/rideguard-wt-security-p2114s/evidence/test-runs/2026-10-30-p2-114s-security-cross-visit-reservation/probe-p2114s.test.mts:3:18740'
+      failureType: 'testCodeFailure'
+      error: |-
+        G(other party, 2 sessions same date): 2 release commits for Riley on one date ; G(other party, 2 sessions same date): 2 released dismissals for Riley on one date ; G(other party, 2 sessions same date): 2 visit_party rows lead to a release ; P(api fixtures; other party at VS): 2 release commits for Riley on one date ; P(api fixtures; other party at VS): 2 released dismissals for Riley on one date ; P(api fixtures; other party at VS): 2 visit_party rows lead to a release ; M: malformed reservationId -> 5xx (input validation, not a release path) ; M: malformed reservationId -> 5xx (input validation, not a release path)
+        + actual - expected
+        
+        + [
+        +   'G(other party, 2 sessions same date): 2 release commits for Riley on one date',
+        +   'G(other party, 2 sessions same date): 2 released dismissals for Riley on one date',
+        +   'G(other party, 2 sessions same date): 2 visit_party rows lead to a release',
+        +   'P(api fixtures; other party at VS): 2 release commits for Riley on one date',
+        +   'P(api fixtures; other party at VS): 2 released dismissals for Riley on one date',
+        +   'P(api fixtures; other party at VS): 2 visit_party rows lead to a release',
+        +   'M: malformed reservationId -> 5xx (input validation, not a release path)',
+        +   'M: malformed reservationId -> 5xx (input validation, not a release path)'
+        + ]
+        - []
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+      actual:
+        0: 'G(other party, 2 sessions same date): 2 release commits for Riley on one date'
+        1: 'G(other party, 2 sessions same date): 2 released dismissals for Riley on one date'
+        2: 'G(other party, 2 sessions same date): 2 visit_party rows lead to a release'
+        3: 'P(api fixtures; other party at VS): 2 release commits for Riley on one date'
+        4: 'P(api fixtures; other party at VS): 2 released dismissals for Riley on one date'
+        5: 'P(api fixtures; other party at VS): 2 visit_party rows lead to a release'
+        6: 'M: malformed reservationId -> 5xx (input validation, not a release path)'
+        7: 'M: malformed reservationId -> 5xx (input validation, not a release path)'
+      operator: 'deepStrictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-security-p2114s/evidence/test-runs/2026-10-30-p2-114s-security-cross-visit-reservation/probe-p2114s.test.mts:276:90)
+        Test.runInAsyncScope (node:async_hooks:206:9)
+        Test.run (node:internal/test_runner/test:796:25)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    1..15
+not ok 1 - P2-114s cross-visit reservation (pg)
+  ---
+  duration_ms: 3260.934493
+  type: 'suite'
+  location: '/workspace/rideguard-wt-security-p2114s/evidence/test-runs/2026-10-30-p2-114s-security-cross-visit-reservation/probe-p2114s.test.mts:3:4248'
+  failureType: 'subtestsFailed'
+  error: '1 subtest failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..1
+# tests 15
+# suites 1
+# pass 14
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3685.159593
