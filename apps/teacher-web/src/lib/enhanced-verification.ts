@@ -114,7 +114,10 @@ export function mapValidateReasonToConsequence(
     case 'QR_UNKNOWN':
       return 'blocked';
     default:
-      return 'pending';
+      // P2-112t: fail closed. ValidateQrResult.reasonCode is an open string
+      // (openapi.yaml, P2-097p); an unknown or missing code on an invalid
+      // result must never read as pending/progress.
+      return 'blocked';
   }
 }
 
@@ -130,7 +133,8 @@ export function formatEnhancedDenial(code: string, message?: string): string {
     case 'WRONG_WINDOW':
       return `Wrong window — ${base}`;
     case 'WRONG_SCOPE':
-      return `Out of school scope — not verified, nothing recorded — ${base}`;
+      // P2-112t: neutral copy. Since P2-111 WRONG_SCOPE also covers "pass student not on this visit".
+      return `Not valid for this visit — not verified, nothing recorded — ${base}`;
     case 'CROSS_SCHOOL_DENIED':
       // P2-093c: X-School-Id membership check (same N1 copy as guardianPickup); another school's records are a 404.
       return CROSS_SCHOOL_DENIED_NOT_MEMBER_COPY;
