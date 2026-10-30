@@ -1,0 +1,68 @@
+# product=1db6e61f5b77ec9e59fb00044ec397bf0c068eea (tree HEAD=cb69bc882d935ebbcab1665368dc0345c5955aac, evidence-only commits on top) driver=pg PROBE_N2=default PROBE_N3=default NF16=fixed NF13=fixed FIXED=1
+TAP version 13
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-108s","file":"/workspace/rideguard-wt-security-p2108s/evidence/test-runs/2026-10-30-p2-108s-security-fix-recheck/probe-p2108s-nf16.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55883,"urlHost":"127.0.0.1","urlPort":55883,"url":"postgresql://rgsec:***@127.0.0.1:55883/rg_sec_p2108s_7a3e792b3ff441ee","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55883,"current_database":"rg_sec_p2108s_7a3e792b3ff441ee","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-30T19:03:45.193Z"}
+# PROBE[pg] T0 port=55883 db=rg_sec_p2108s_7a3e792b3ff441ee
+# Subtest: P2-108s NF-16 fix recheck (pg) N2=24 N3=12
+    # Subtest: T0 guard
+    ok 1 - T0 guard
+      ---
+      duration_ms: 2.722729
+      ...
+# PROBE[pg] A approve||deny rounds=24 histogram={"200/ok":24,"409/INVITATION_NOT_OPEN":24} 5xx=0 rounds>1x200=0 rounds0x200=0 nonActiveInviteWithActiveRel=0 activeInviteWithout1Rel=0 duplicateActiveRels=0 bad=[]
+    # Subtest: A approve || deny x2, 24 rounds
+    ok 2 - A approve || deny x2, 24 rounds
+      ---
+      duration_ms: 344.301548
+      ...
+# PROBE[pg] B approve x3 rounds=12 histogram={"200/ok":12,"409/INVITATION_NOT_OPEN":24} 5xx=0 rounds>1x200=0 rounds0x200=0 nonActiveInviteWithActiveRel=0 activeInviteWithout1Rel=0 duplicateActiveRels=0 bad=[]
+    # Subtest: B approve x3 distinct keys, 12 rounds
+    ok 3 - B approve x3 distinct keys, 12 rounds
+      ---
+      duration_ms: 183.851403
+      ...
+# PROBE[pg] E approve||deny||approve rounds=12 histogram={"200/ok":12,"409/INVITATION_NOT_OPEN":24} 5xx=0 rounds>1x200=0 rounds0x200=0 nonActiveInviteWithActiveRel=0 activeInviteWithout1Rel=0 duplicateActiveRels=0 bad=[]
+    # Subtest: E approve || deny || approve x3, 12 rounds
+    ok 4 - E approve || deny || approve x3, 12 rounds
+      ---
+      duration_ms: 126.293105
+      ...
+# PROBE[pg] F accept||deny rounds=24 histogram={"200/ok":24,"409/INVITATION_NOT_OPEN":10,"409/VERSION_CONFLICT":14} 5xx=0 rounds>1x200=0 rounds0x200=0 nonActiveInviteWithActiveRel=0 activeInviteWithout1Rel=0 duplicateActiveRels=0 bad=[]
+    # Subtest: F accept || deny x2, 24 rounds (X3 accept gate under real concurrency)
+    ok 5 - F accept || deny x2, 24 rounds (X3 accept gate under real concurrency)
+      ---
+      duration_ms: 226.357425
+      ...
+# PROBE[pg] G accept||approve rounds=24 histogram={"200/ok":24,"409/INVITATION_NOT_OPEN":11,"409/VERSION_CONFLICT":13} 5xx=0 rounds>1x200=0 rounds0x200=0 nonActiveInviteWithActiveRel=0 activeInviteWithout1Rel=0 duplicateActiveRels=0 bad=[]
+    # Subtest: G accept || approve(expectedVersion 1) x2, 24 rounds
+    ok 6 - G accept || approve(expectedVersion 1) x2, 24 rounds
+      ---
+      duration_ms: 267.274216
+      ...
+# PROBE[pg] H accept||accept rounds=24 histogram={"200/ok":24,"409/INVITATION_TOKEN_CONSUMED":24} 5xx=0 rounds>1x200=0 rounds0x200=0 nonActiveInviteWithActiveRel=0 activeInviteWithout1Rel=0 duplicateActiveRels=0 bad=[]
+    # Subtest: H accept || accept same token x2, 24 rounds
+    ok 7 - H accept || accept same token x2, 24 rounds
+      ---
+      duration_ms: 226.871108
+      ...
+# PROBE[pg] I approve||deny||expire rounds=24 histogram={"409/INVITATION_EXPIRED":29,"200/ok":19} 5xx=0 rounds>1x200=0 rounds0x200=5 nonActiveInviteWithActiveRel=0 activeInviteWithout1Rel=0 duplicateActiveRels=0 bad=[]
+# PROBE[pg] SUMMARY {"A approve||deny":"5xx=0 multi200=0 nonActiveRel=0 dup=0 bad=0","B approve x3":"5xx=0 multi200=0 nonActiveRel=0 dup=0 bad=0","E approve||deny||approve":"5xx=0 multi200=0 nonActiveRel=0 dup=0 bad=0","F accept||deny":"5xx=0 multi200=0 nonActiveRel=0 dup=0 bad=0","G accept||approve":"5xx=0 multi200=0 nonActiveRel=0 dup=0 bad=0","H accept||accept":"5xx=0 multi200=0 nonActiveRel=0 dup=0 bad=0","I approve||deny||expire":"5xx=0 multi200=0 nonActiveRel=0 dup=0 bad=0"}
+    # Subtest: I approve || deny || lazy-expiring read fired across the expiry instant, 24 rounds
+    ok 8 - I approve || deny || lazy-expiring read fired across the expiry instant, 24 rounds
+      ---
+      duration_ms: 1471.466109
+      ...
+    1..8
+ok 1 - P2-108s NF-16 fix recheck (pg) N2=24 N3=12
+  ---
+  duration_ms: 3200.798261
+  type: 'suite'
+  ...
+1..1
+# tests 8
+# suites 1
+# pass 8
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3610.742274

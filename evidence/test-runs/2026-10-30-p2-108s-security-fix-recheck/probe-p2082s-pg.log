@@ -1,0 +1,125 @@
+# product=1db6e61f5b77ec9e59fb00044ec397bf0c068eea (tree HEAD=cb69bc882d935ebbcab1665368dc0345c5955aac, evidence-only commits on top) driver=pg PROBE_N2=default PROBE_N3=default NF16=fixed NF13=fixed FIXED=1
+TAP version 13
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-108s","file":"/workspace/rideguard-wt-security-p2108s/evidence/test-runs/2026-10-30-p2-108s-security-fix-recheck/probe-p2082s.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55883,"urlHost":"127.0.0.1","urlPort":55883,"url":"postgresql://rgsec:***@127.0.0.1:55883/rg_sec_p2108s_3f2a7d88588c4de7","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55883,"current_database":"rg_sec_p2108s_3f2a7d88588c4de7","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-30T19:07:01.913Z"}
+# PROBE[pg] unknown guardian reserve -> 409/VISIT_MISMATCH body={"code":"VISIT_MISMATCH","message":"Visit arriving party is not a guardian or active delegate for the student","requestId":"req_mvvcg4qy_gcxaek"}
+# Subtest: P2-082s N-1/N-2 recheck (pg)
+    # Subtest: baseline: unknown (never-linked) guardian visit_party row -> reserve 409 VISIT_MISMATCH (shape reference)
+    ok 1 - baseline: unknown (never-linked) guardian visit_party row -> reserve 409 VISIT_MISMATCH (shape reference)
+      ---
+      duration_ms: 51.829231
+      ...
+# PROBE[pg] N-1 restricted reserve -> 409/VISIT_MISMATCH changed=[] sameShape=true leak=false rowsUnchanged=true
+    # Subtest: N-1 restricted creator after QR delegate visit_party -> reserve 409, no write, same shape, rows not voided
+    ok 2 - N-1 restricted creator after QR delegate visit_party -> reserve 409, no write, same shape, rows not voided
+      ---
+      duration_ms: 41.68037
+      ...
+# PROBE[pg] N-1 restricted commit -> 409/VISIT_MISMATCH changed=[] sameShape=true leak=false rowsUnchanged=true
+    # Subtest: N-1 restricted creator between reserve and commit -> commit 409, no write, rows not voided
+    ok 3 - N-1 restricted creator between reserve and commit -> commit 409, no write, rows not voided
+      ---
+      duration_ms: 47.592918
+      ...
+# PROBE[pg] N-1 expired reserve -> 409/VISIT_MISMATCH changed=[] sameShape=true leak=false rowsUnchanged=true
+    # Subtest: N-1 expired creator after QR delegate visit_party -> reserve 409, no write, same shape, rows not voided
+    ok 4 - N-1 expired creator after QR delegate visit_party -> reserve 409, no write, same shape, rows not voided
+      ---
+      duration_ms: 29.141581
+      ...
+# PROBE[pg] N-1 expired commit -> 409/VISIT_MISMATCH changed=[] sameShape=true leak=false rowsUnchanged=true
+    # Subtest: N-1 expired creator between reserve and commit -> commit 409, no write, rows not voided
+    ok 5 - N-1 expired creator between reserve and commit -> commit 409, no write, rows not voided
+      ---
+      duration_ms: 42.396693
+      ...
+# PROBE[pg] N-1 unlinked reserve -> 409/VISIT_MISMATCH changed=[] sameShape=true leak=false rowsUnchanged=true
+    # Subtest: N-1 unlinked creator after QR delegate visit_party -> reserve 409, no write, same shape, rows not voided
+    ok 6 - N-1 unlinked creator after QR delegate visit_party -> reserve 409, no write, same shape, rows not voided
+      ---
+      duration_ms: 29.898347
+      ...
+# PROBE[pg] N-1 unlinked commit -> 409/VISIT_MISMATCH changed=[] sameShape=true leak=false rowsUnchanged=true
+    # Subtest: N-1 unlinked creator between reserve and commit -> commit 409, no write, rows not voided
+    ok 7 - N-1 unlinked creator between reserve and commit -> commit 409, no write, rows not voided
+      ---
+      duration_ms: 28.493728
+      ...
+# PROBE[pg] eligible creator reserve 200/ok commit 200/ok
+    # Subtest: control: eligible creator QR delegate -> reserve 200 -> commit 200
+    ok 8 - control: eligible creator QR delegate -> reserve 200 -> commit 200
+      ---
+      duration_ms: 27.765551
+      ...
+# PROBE[pg] restricted creator reserve 409/VISIT_MISMATCH; after lift 200/ok
+    # Subtest: control: creator restriction lifted -> access restored
+    ok 9 - control: creator restriction lifted -> access restored
+      ---
+      duration_ms: 34.798883
+      ...
+# PROBE[pg] N-2 expired+active (expired first) reserve -> 200/ok
+    # Subtest: N-2 expired+active (expired first) -> 200
+    ok 10 - N-2 expired+active (expired first) -> 200
+      ---
+      duration_ms: 23.857224
+      ...
+# PROBE[pg] N-2 active+expired (active first) reserve -> 200/ok
+    # Subtest: N-2 active+expired (active first) -> 200
+    ok 11 - N-2 active+expired (active first) -> 200
+      ---
+      duration_ms: 16.64624
+      ...
+# PROBE[pg] N-2 active+restricted (active first) QR validate -> 200/ok valid=false reason=GRANT_NOT_ACTIVE
+# PROBE[pg] N-2 active+restricted (active first) reserve -> 409/VISIT_MISMATCH changed=[]
+    # Subtest: N-2 active+restricted (active first) -> 409
+    ok 12 - N-2 active+restricted (active first) -> 409
+      ---
+      duration_ms: 31.68238
+      ...
+# PROBE[pg] N-2 restricted+active (restricted first) QR validate -> 200/ok valid=false reason=GRANT_NOT_ACTIVE
+# PROBE[pg] N-2 restricted+active (restricted first) reserve -> 409/VISIT_MISMATCH changed=[]
+    # Subtest: N-2 restricted+active (restricted first) -> 409
+    ok 13 - N-2 restricted+active (restricted first) -> 409
+      ---
+      duration_ms: 19.65965
+      ...
+# PROBE[pg] restricted guardian create delegation -> 409/PICKUP_RESTRICTED
+    # Subtest: NOTE requireLinkedWithCreatePerm: restricted guardian POST /v1/delegations
+    ok 14 - NOTE requireLinkedWithCreatePerm: restricted guardian POST /v1/delegations
+      ---
+      duration_ms: 5.996381
+      ...
+# PROBE[pg] create delegation, expired first -> 201/ok
+# PROBE[pg] create delegation, active first -> 201/ok
+    # Subtest: NOTE requireLinkedWithCreatePerm order dependence: expired+active rows
+    ok 15 - NOTE requireLinkedWithCreatePerm order dependence: expired+active rows
+      ---
+      duration_ms: 14.037795
+      ...
+# PROBE[pg] restricted guardian change-request -> 409/PICKUP_RESTRICTED body={"code":"PICKUP_RESTRICTED","message":"Not available for this student; see the office","requestId":"req_mvvcg52j_5lhbfe"}; GET plan -> 403/RELATIONSHIP_REQUIRED
+    # Subtest: NOTE requireActiveRelationship: restricted guardian plan change request + GET plan
+    ok 16 - NOTE requireActiveRelationship: restricted guardian plan change request + GET plan
+      ---
+      duration_ms: 6.463793
+      ...
+# PROBE[pg] GET /v1/relationships -> 200/ok entries=
+# PROBE[pg] GET /v1/parent/today -> 200/ok containsRestriction=false body={"generatedAt":"2026-10-30T19:07:02.458Z","schoolId":"22222222-2222-4222-8222-222222222201","schoolName":"Oakridge Elementary (synthetic)","timezone":"America/Chicago","schoolDate":"2026-10-30","guardian":{"userId":"33333333-3333-4333-8333-333333082521","displayName":"P2-082s guardian"},"children":[
+    # Subtest: NOTE listGuardianRelationships: restricted guardian GET /v1/relationships + /v1/parent/today
+    ok 17 - NOTE listGuardianRelationships: restricted guardian GET /v1/relationships + /v1/parent/today
+      ---
+      duration_ms: 11.062918
+      ...
+    1..17
+ok 1 - P2-082s N-1/N-2 recheck (pg)
+  ---
+  duration_ms: 838.653062
+  type: 'suite'
+  ...
+1..1
+# tests 17
+# suites 1
+# pass 17
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1268.018665
