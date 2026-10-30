@@ -1,0 +1,35 @@
+# P2-090b exact commands (Fri 2026-10-30 CT). W=/workspace/rideguard-wt-devops-p2089
+# D=/workspace/rideguard-wt-devops/infra/tcp-postgres/data/cluster  E=$W/evidence/test-runs/2026-10-30-p2-090b-restart-recovery
+# B=$W/infra/tcp-postgres/node_modules/@embedded-postgres/linux-x64/native/bin
+## 1. diagnose (read-only) -> diagnosis.txt
+date; uptime -s; uptime; command -v last   # last: not installed; journalctl: no journal files
+ps -eo pid,lstart,args | grep -E 'postgres|tsx|next-server|vite'; ss -ltnp | grep -E ':(5432|4000|4100|5173|3002|3003|3004)\b'
+cat $D/PG_VERSION; stat -c %a $D; ls -la $D $D/base $D/global/pg_control $D/pg_wal; find $D/base -type f | wc -l; cat $D/postmaster.pid
+ls $W/infra/tcp-postgres/node_modules /usr/bin/pg_dump /usr/bin/psql /usr/bin/pg_restore; ls -d $W/node_modules $W/packages/*/dist
+(cd /workspace/rideguard-backups/2026-10-25-p2-092 && sha256sum -c SHA256SUMS); (cd /workspace/rideguard-backups/2026-10-16-p2-089 && sha256sum -c SHA256SUMS)
+find /workspace -xdev -type f -newermt '2026-10-25 16:30' -not -path '*/node_modules/*' -not -path '*/.git/*' -printf '%TY-%Tm-%Td %TH:%TM\n' | sort | uniq -c
+## 1b. raw copy of data dir before any change (outside git)
+tar czf /workspace/rideguard-backups/raw-cluster-20261030T1328-p2090b.tgz -C $(dirname $D) cluster; sha256sum ... > ....tgz.sha256
+## 3. binaries (npm ci in p2089 infra/tcp-postgres only) -> logs/npm-ci-tcp-postgres.txt
+cd $W/infra/tcp-postgres && npm ci && node node_modules/@embedded-postgres/linux-x64/scripts/hydrate-symlinks.js
+## 3. P2-071-safe repairs -> repairs.txt
+for d in pg_commit_ts pg_dynshmem pg_logical/mappings pg_logical/snapshots pg_notify pg_replslot pg_serial pg_snapshots pg_stat pg_stat_tmp pg_tblspc pg_twophase pg_wal/archive_status pg_wal/summaries; do [ -d $D/$d ] || mkdir -p $D/$d; done
+chmod 0700 $D
+P=$(head -1 $D/postmaster.pid); ps -p $P -o args= | grep -q $D || mv $D/postmaster.pid $D/postmaster.pid.stale-$P   # 34180, not running
+## 3. start (no initdb) -> logs/postgres.log
+$B/pg_ctl -D $D -o "-p 5432 -h 127.0.0.1" -l $E/logs/postgres.log -w -t 120 start
+## 4. counts (read-only SELECT count(*) per public table)
+node scripts/counts.mjs rideguard_cloud > counts-cloud-before.txt; node scripts/counts.mjs rideguard_edge > counts-edge-before.txt
+node scripts/sqlfile.mjs rideguard_cloud scripts/last-writes.sql > last-writes-cloud.txt   # read-only session; same for edge
+#   (an earlier ad-hoc read-only probe /tmp/lw.mjs queried max(created_at) on audit_event/outbox_event, which lack that column:
+#    the two ERROR lines at 13:29:13 in logs/postgres.log are from that, not from the demo)
+diff <P2-089 counts-after-*.txt | P2-090 counts-*-after-smoke.txt | P2-092 counts-live-after-*.txt> counts-*-before.txt  -> counts-diffs.txt
+## 5. app deps + 4 prebuilds in p2089 only (node_modules and dist were missing) -> logs/npm-ci-build.txt
+cd $W && npm ci && npm run build -w @rideguard/domain -w @rideguard/api-client -w @rideguard/device-adapters -w @rideguard/ui
+setsid scripts/start-services.sh   # cloud-api(pg) :4000, edge :4100 (p2038 data dir), rcc :5173, teacher :3002, parent :3003; SIGNAL_ACTUATION_ENABLED=false; no delegate-web
+## 6. verify
+curl 127.0.0.1:{4000,4100}/health, 127.0.0.1:{5173,3002,3003}/  -> health.txt ; ss -ltnp + /proc/<pid>/environ -> serving.txt
+cd scripts && node req.mjs j01-me-rcc ...301 GET /v1/me; j02 parent/today (Avery ...306, 2026-10-30 and 2026-10-16); j03 session snapshot bbbb2222-...201; j04 sessions list (2026-10-30 and 2026-10-16)
+jq body diff vs P2-090 probes with timestamp-like keys stripped -> snapshot-diff-vs-p2090.txt
+node scripts/counts.mjs ... > counts-*-after-smoke.txt ; diff before vs after-smoke
+# NOT run: initdb, restore, migrate.mjs, seed, reset, delegate-web, any DELETE/UPDATE.
