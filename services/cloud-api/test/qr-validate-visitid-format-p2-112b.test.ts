@@ -8,8 +8,8 @@
  * Variants: 'not-a-uuid', '123', '' (empty), over-long (300 chars), UUID + trailing junk, JSON number 123.
  * Controls: a well-formed but unknown UUID (200 valid:false WRONG_SCOPE, unchanged) and the real visit (200 valid).
  * Every refusal: no visit_party, no audit, no reservation, no outbox, no idempotency record, pass not consumed.
- * Item (2): check 5 (grant missing or in another school) keeps 200 WRONG_SCOPE, message reworded to
- * "Grant not found or not for this school", with no identifiers echoed.
+ * Item (2): check 5 (grant missing or in another school) keeps 200 WRONG_SCOPE; its message is now the single
+ * neutral WRONG_SCOPE message "Visit not found in school scope" (OBS-7 scope addition), with no identifiers echoed.
  * Drivers: sqljs + PGlite; RG_TEST_TCP_PG=1 adds real TCP pg (fail loud, no fallback). Synthetic only.
  */
 import { describe, it, before, after } from 'node:test';
@@ -169,7 +169,10 @@ for (const driver of TEST_DRIVERS) {
     });
 
     it('control: real visit carrying the student -> 200 valid, not consumed', async () => {
-      const rec = await run('valid', await newVisit([IDS.studentJordan]));
+      // Bind Jordan's session dismissal to this visit: validate now applies reserve's visit binding (scope addition).
+      const v = await newVisit([IDS.studentJordan]);
+      await db.run(`UPDATE student_dismissal SET visit_id = ? WHERE session_id = ? AND student_id = ?`, [v, IDS.sessionOakEnhanced, IDS.studentJordan]);
+      const rec = await run('valid', v);
       const s = JSON.stringify(rec);
       assert.equal(rec.status, 200, s);
       assert.equal(rec.body.valid, true, s);
@@ -177,14 +180,16 @@ for (const driver of TEST_DRIVERS) {
       assert.equal(rec.delegation, 'active/v1/unconsumed', s);
     });
 
-    it('(2) check 5: grant in another school -> 200 WRONG_SCOPE "Grant not found or not for this school", no ids echoed', async () => {
+    // Scope addition (OBS-7): every WRONG_SCOPE refusal now carries the one existing neutral message, so the check-5
+    // reword folds into it ("Grant school/session mismatch" was inaccurate: no session check, and it also covers a missing grant).
+    it('(2) check 5: grant in another school -> 200 WRONG_SCOPE with the neutral message, no ids echoed', async () => {
       // Pine staff on a Pine visit with an Oak pass: visit in scope, grant school != actor school.
       const rec = await run('check5', await newVisit([IDS.studentCarol], IDS.schoolPine, pineSession), IDS.userPineRcc, IDS.schoolPine);
       const s = JSON.stringify(rec);
       assert.equal(rec.status, 200, s);
       assert.equal(rec.body.valid, false, s);
       assert.equal(rec.body.reasonCode, 'WRONG_SCOPE', s);
-      assert.equal(rec.body.message, 'Grant not found or not for this school', s);
+      assert.equal(rec.body.message, 'Visit not found in school scope', s);
       assert.ok(!UUID_ANY.test(JSON.stringify(rec.body)), `ids echoed: ${s}`);
       assert.equal(rec.body.delegationId, null, s);
       assert.equal(rec.body.studentId, null, s);
