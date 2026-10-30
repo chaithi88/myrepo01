@@ -1,0 +1,31 @@
+▶ P2-108 BB invitation lifecycle + idempotency replay (real HTTP, TCP pg)
+  ✔ BB-I1 create (Avery->Bob) with Idempotency-Key -> 201, first response carries acceptToken; DB stores only a hash (26.374564ms)
+  ✔ BB-I2 same key + same body replay -> 201, same stored invitation, NO acceptToken, no replay flag, no new row (7.482008ms)
+  ✔ BB-I3 same key + different body -> 409 IDEMPOTENCY_KEY_REUSE, nothing written (8.912615ms)
+  ✔ BB-I4 NF-13: no idempotency_record row holds the plaintext acceptToken or an acceptToken key (2.224316ms)
+  ✔ BB-I5 accept (guardian, token from the FIRST 201) -> 200, no acceptToken, acceptedAt set, still pending; NO relationship yet (12.248598ms)
+  ✔ BB-I6 reuse token -> 409 INVITATION_TOKEN_CONSUMED; replay of the create after accept still omits acceptToken (11.081347ms)
+  ✔ BB-I7 approve (school_admin, current expectedVersion) -> 200 active, exactly one relationship; second approve -> 409 INVITATION_NOT_OPEN (20.229914ms)
+  ✔ BB-I8 deny (Casey->Bob) -> 200 denied, no relationship; accept/approve after deny -> 409 INVITATION_NOT_OPEN (34.83733ms)
+  ✔ BB-I9 expire (Casey->Alice; FIXTURE: expires_at moved into the past, no API sets it) -> accept/approve/deny 409 INVITATION_EXPIRED, state expired, no relationship (22.984288ms)
+✔ P2-108 BB invitation lifecycle + idempotency replay (real HTTP, TCP pg) (1546.493768ms)
+▶ P2-108 BB NF-16 races over real HTTP on TCP pg
+  ✔ BB-R1 approve vs deny fired together (same expectedVersion), up to 6 rounds on Avery->Alice: exactly one 200, loser 409 frozen code, never 5xx, relationship iff approve won (22.173307ms)
+  ✔ BB-R2 approve vs approve (distinct keys) fired together on Casey->Alice: exactly one 200, one 409, exactly one relationship, never 5xx (23.851449ms)
+✔ P2-108 BB NF-16 races over real HTTP on TCP pg (46.262417ms)
+▶ P2-108 BB delegation claimToken idempotency (real HTTP, TCP pg)
+  ✔ BB-D1 create (Avery->Jordan) with Idempotency-Key -> 201 with claimToken (10.503405ms)
+  ✔ BB-D2 same key + same body replay -> 201, same delegationId, NO claimToken, no new delegation row (3.758685ms)
+  ✔ BB-D3 same key + different body -> 409 IDEMPOTENCY_KEY_REUSE, nothing written (3.74559ms)
+  ✔ BB-D4 NF-15: no idempotency_record row holds the plaintext claimToken or a claimToken key (0.739059ms)
+  ✔ BB-D5 after the replay, the claimToken from the FIRST 201 still claims: resolve 200, approve-access 200, mint presentation 200 (21.230363ms)
+  ✔ BB-D6 replay after the claim was used still omits claimToken; still no token at rest (3.700066ms)
+✔ P2-108 BB delegation claimToken idempotency (real HTTP, TCP pg) (44.219541ms)
+ℹ tests 17
+ℹ suites 3
+ℹ pass 17
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2066.249096
