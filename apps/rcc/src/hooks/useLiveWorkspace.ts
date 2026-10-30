@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { buildDismissalHoldBody } from '../lib/holdBody.js';
-import { explainServerCode } from '../lib/serverCodes.js';
+import { explainAlreadyConsumed, explainServerCode, isAlreadyConsumed } from '../lib/serverCodes.js';
 import { classifyLiveError } from '../lib/liveErrorClass.js';
 import { resolveSchoolDate, schoolTimezoneFromServer } from '../lib/schoolDate.js';
 import { explainStageError, isStageValidationError, planStageBatch } from '../lib/stageBatch.js';
@@ -598,33 +598,42 @@ export function useLiveWorkspace() {
       if (highImpactDisabled) return;
       await runAction('student handoff path', async () => {
         let d = dismissal;
-        if (d.state === 'staging_requested') {
-          d = await client.acknowledgeStaging(d.dismissalId, d.version);
-        }
-        if (d.state === 'staging_acknowledged') {
-          d = await client.markReady(d.dismissalId, d.version);
-        }
-        if (d.state === 'ready_for_pickup') {
-          // Enhanced Jordan seed: pass seeded verificationId when known; API also
-          // accepts any visit verification. Consume ≠ this handoff mint.
-          const verificationId =
-            visitId === OAKRIDGE.visitOakEnhanced
-              ? OAKRIDGE.verificationJordanEnhanced
-              : undefined;
-          try {
-            d = await handoffOrBlock(client, d, visitId, verificationId);
-          } catch (err) {
-            if (err instanceof HandoffVisitDisassociatedError) {
-              setHandoffBlocks((prev) => ({ ...prev, [err.dismissalId]: err.message }));
-            }
-            throw err;
+        try {
+          if (d.state === 'staging_requested') {
+            d = await client.acknowledgeStaging(d.dismissalId, d.version);
           }
-        }
-        if (d.state === 'release_authorized' && d.releaseCommitId) {
-          d = await client.confirmPhysicalHandoff(d.dismissalId, {
-            expectedVersion: d.version,
-            releaseCommitId: d.releaseCommitId,
-          });
+          if (d.state === 'staging_acknowledged') {
+            d = await client.markReady(d.dismissalId, d.version);
+          }
+          if (d.state === 'ready_for_pickup') {
+            // Enhanced Jordan seed: pass seeded verificationId when known; API also
+            // accepts any visit verification. Consume ≠ this handoff mint.
+            const verificationId =
+              visitId === OAKRIDGE.visitOakEnhanced
+                ? OAKRIDGE.verificationJordanEnhanced
+                : undefined;
+            try {
+              d = await handoffOrBlock(client, d, visitId, verificationId);
+            } catch (err) {
+              if (err instanceof HandoffVisitDisassociatedError) {
+                setHandoffBlocks((prev) => ({ ...prev, [err.dismissalId]: err.message }));
+              }
+              throw err;
+            }
+          }
+          if (d.state === 'release_authorized' && d.releaseCommitId) {
+            d = await client.confirmPhysicalHandoff(d.dismissalId, {
+              expectedVersion: d.version,
+              releaseCommitId: d.releaseCommitId,
+            });
+          }
+        } catch (err) {
+          // P2-118r: 409 ALREADY_CONSUMED (handoff or confirm-physical-handoff) is shown beside this
+          // student as well as in the banner; applyError classifies it as a refusal (not a conflict).
+          if (err instanceof CloudApiError && isAlreadyConsumed(err)) {
+            setHandoffBlocks((prev) => ({ ...prev, [dismissal.dismissalId]: explainAlreadyConsumed(err.serverMessage) }));
+          }
+          throw err;
         }
         if (!session) return;
         await reloadSessionLists(session.sessionId);
