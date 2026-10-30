@@ -1,0 +1,19 @@
+P2-108g item 5 (separate): Backend-noted issue "P2-088 race file fails 3rd in a pg matrix (user-id counter overflow), passes alone".
+File: services/cloud-api/test/release-commit-race-p2-088.test.ts (Backend/cloud-api test path; last changed dd309053 / 8fc4c8a9,
+2026-10-16, "test(cloud-api): P2-088 round 3/4"; unchanged in f5a52e12 and vs 62a14fdf). Product code under test: f5a52e12.
+Results (pg = TCP 127.0.0.1:55591, QA throwaway; times/commands in times.txt):
+  alone-pg          RG_P2088_DRIVERS=pg                -> 7/7 pass,  0 fail
+  matrix-pg-third   RG_P2088_DRIVERS=sqljs,pglite,pg   -> 21 tests, 14 pass, 7 fail (all 7 = the pg leg)
+  matrix-pg-first   RG_P2088_DRIVERS=pg,sqljs,pglite   -> 21 tests, 14 pass, 7 fail (pg passes; the 3rd leg, PGlite, fails)
+Error (both matrices, 3rd leg): invalid input syntax for type uuid: "33333333-3333-4333-8333-3333330881100" (uuid.c string_to_uuid).
+ROOT CAUSE (test-harness, not product): line 23-24
+    let gSeq = 0x10;
+    const newUserId = () => `33333333-3333-4333-8333-3333330881${(gSeq++).toString(16).padStart(2, '0')}`;
+  gSeq is module-level and shared across the driver loop; only 2 hex digits are reserved (0x10..0xff = 240 ids). Two driver legs
+  use them up; the first id of the 3rd leg is 0x100 -> a 13-char last group -> not a UUID. Postgres-family drivers (pg, PGlite)
+  reject it at INSERT INTO app_user; sql.js stores it as TEXT, so the failure only shows when pg or PGlite is the 3rd leg.
+  Not related to NF-18 / P2-115b. Same failure occurs pre-P2-115b (file unchanged).
+OWNER: Backend (services/cloud-api/test/ is the Backend test tree). Suggested fix (not applied; QA does not edit Backend tests):
+  reset gSeq per driver leg (inside the `for (const driver of drivers)` block) or use a wider counter (padStart(4) with a 2-char
+  shorter prefix, as student-once-per-date-p2-115b.test.ts does). Severity: Low (test harness; masks the pg leg in 3-driver runs).
+Repro: cd services/cloud-api && RG_QA_PG_ADMIN_URL=<throwaway pg admin url> RG_P2088_DRIVERS=sqljs,pglite,pg node --import tsx --test test/release-commit-race-p2-088.test.ts

@@ -1,0 +1,462 @@
+[P2-088 NF-4 race sqljs guardian] rounds=25 exactlyOne200=25 outcomes={"200|409:ALREADY_CONSUMED":25} separateConnections=false
+▶ P2-088 round 3 NF-4/5/7 (sqljs)
+  ✔ NF-4: 25 rounds concurrent double commit of one GUARDIAN reservation → exactly one 200 / one commit id / one audit row (227.434274ms)
+[P2-088 NF-4 race sqljs delegate] rounds=25 exactlyOne200=25 outcomes={"200|409:ALREADY_CONSUMED":25} separateConnections=false
+  ✔ NF-4: 25 rounds concurrent double commit of one DELEGATE reservation (party-neutral route) → exactly one 200, delegation consumed once (196.557312ms)
+  ✔ NF-5: same Idempotency-Key from another actor, for another student, or another visit does not replay (12.334325ms)
+  ✔ NF-5 (delegation route): same Idempotency-Key for another visit or by another actor does not replay (12.183619ms)
+[P2-088 NF-8 same-key race sqljs neutral] rounds=25 outcomes={"200:false|200:true":25,"commit:200:false|200:true":25} separateConnections=false
+  ✔ NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the party-neutral route → no 5xx, exactly one reservation (159.832432ms)
+[P2-088 NF-8 same-key race sqljs delegation] rounds=25 outcomes={"200:false|200:true":25,"commit:200:false|200:true":25} separateConnections=false
+  ✔ NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the delegation route → no 5xx, exactly one reservation (179.493467ms)
+  ✔ NF-7: audit state_version reflects the row version after the write (reserve 1, commit 2; delegate commit records delegation version) (12.892449ms)
+✔ P2-088 round 3 NF-4/5/7 (sqljs) (947.089137ms)
+[P2-088 NF-4 race pglite guardian] rounds=25 exactlyOne200=25 outcomes={"200|409:ALREADY_CONSUMED":25} separateConnections=false
+▶ P2-088 round 3 NF-4/5/7 (pglite)
+  ✔ NF-4: 25 rounds concurrent double commit of one GUARDIAN reservation → exactly one 200 / one commit id / one audit row (1102.78216ms)
+[P2-088 NF-4 race pglite delegate] rounds=25 exactlyOne200=25 outcomes={"200|409:ALREADY_CONSUMED":25} separateConnections=false
+  ✔ NF-4: 25 rounds concurrent double commit of one DELEGATE reservation (party-neutral route) → exactly one 200, delegation consumed once (1118.573819ms)
+  ✔ NF-5: same Idempotency-Key from another actor, for another student, or another visit does not replay (71.386577ms)
+  ✔ NF-5 (delegation route): same Idempotency-Key for another visit or by another actor does not replay (66.331531ms)
+[P2-088 NF-8 same-key race pglite neutral] rounds=25 outcomes={"200:false|200:true":25,"commit:200:false|200:true":25} separateConnections=false
+  ✔ NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the party-neutral route → no 5xx, exactly one reservation (935.549657ms)
+[P2-088 NF-8 same-key race pglite delegation] rounds=25 outcomes={"200:false|200:true":25,"commit:200:false|200:true":25} separateConnections=false
+  ✔ NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the delegation route → no 5xx, exactly one reservation (1082.563406ms)
+  ✔ NF-7: audit state_version reflects the row version after the write (reserve 1, commit 2; delegate commit records delegation version) (105.678142ms)
+✔ P2-088 round 3 NF-4/5/7 (pglite) (6628.218987ms)
+[P2-049 TCP-PG GUARD OK] {"task":"P2-085","file":"/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55591,"urlHost":"127.0.0.1","urlPort":55591,"url":"postgresql://rg_qa_p2108g:***@127.0.0.1:55591/rg_qa_p2108g_3a3b136d33cb4cc1","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55591,"current_database":"rg_qa_p2108g_3a3b136d33cb4cc1","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-30T21:49:33.405Z"}
+▶ P2-088 round 3 NF-4/5/7 (pg)
+  ✖ NF-4: 25 rounds concurrent double commit of one GUARDIAN reservation → exactly one 200 / one commit id / one audit row (596.300005ms)
+    error: invalid input syntax for type uuid: "33333333-3333-4333-8333-3333330881100"
+        at /workspace/rideguard-wt-qa-p2108q/node_modules/pg-pool/index.js:45:11
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async PgStore.run (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/src/db/pg-store.ts:73:17)
+        at async newGuardian (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:40:7)
+        at async guardianVisit (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:56:17)
+        at async raceRounds (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:129:42)
+        at async TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:158:7)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Promise.all (index 0)
+        at async Suite.run (node:internal/test_runner/test:1135:7) {
+      length: 169,
+      severity: 'ERROR',
+      code: '22P02',
+      detail: undefined,
+      hint: undefined,
+      position: undefined,
+      internalPosition: undefined,
+      internalQuery: undefined,
+      where: "unnamed portal parameter $1 = '...'",
+      schema: undefined,
+      table: undefined,
+      column: undefined,
+      dataType: undefined,
+      constraint: undefined,
+      file: 'uuid.c',
+      line: '177',
+      routine: 'string_to_uuid'
+    }
+
+  ✖ NF-4: 25 rounds concurrent double commit of one DELEGATE reservation (party-neutral route) → exactly one 200, delegation consumed once (12.614633ms)
+    error: invalid input syntax for type uuid: "33333333-3333-4333-8333-3333330881101"
+        at /workspace/rideguard-wt-qa-p2108q/node_modules/pg-pool/index.js:45:11
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async PgStore.run (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/src/db/pg-store.ts:73:17)
+        at async newGuardian (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:40:7)
+        at async delegateVisit (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:63:23)
+        at async raceRounds (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:130:32)
+        at async TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:161:7)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      length: 169,
+      severity: 'ERROR',
+      code: '22P02',
+      detail: undefined,
+      hint: undefined,
+      position: undefined,
+      internalPosition: undefined,
+      internalQuery: undefined,
+      where: "unnamed portal parameter $1 = '...'",
+      schema: undefined,
+      table: undefined,
+      column: undefined,
+      dataType: undefined,
+      constraint: undefined,
+      file: 'uuid.c',
+      line: '177',
+      routine: 'string_to_uuid'
+    }
+
+  ✖ NF-5: same Idempotency-Key from another actor, for another student, or another visit does not replay (8.667007ms)
+    error: invalid input syntax for type uuid: "33333333-3333-4333-8333-3333330881102"
+        at /workspace/rideguard-wt-qa-p2108q/node_modules/pg-pool/index.js:45:11
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async PgStore.run (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/src/db/pg-store.ts:73:17)
+        at async newGuardian (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:40:7)
+        at async guardianVisit (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:56:17)
+        at async TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:166:22)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      length: 169,
+      severity: 'ERROR',
+      code: '22P02',
+      detail: undefined,
+      hint: undefined,
+      position: undefined,
+      internalPosition: undefined,
+      internalQuery: undefined,
+      where: "unnamed portal parameter $1 = '...'",
+      schema: undefined,
+      table: undefined,
+      column: undefined,
+      dataType: undefined,
+      constraint: undefined,
+      file: 'uuid.c',
+      line: '177',
+      routine: 'string_to_uuid'
+    }
+
+  ✖ NF-5 (delegation route): same Idempotency-Key for another visit or by another actor does not replay (7.319591ms)
+    error: invalid input syntax for type uuid: "33333333-3333-4333-8333-3333330881103"
+        at /workspace/rideguard-wt-qa-p2108q/node_modules/pg-pool/index.js:45:11
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async PgStore.run (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/src/db/pg-store.ts:73:17)
+        at async newGuardian (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:40:7)
+        at async delegateVisit (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:63:23)
+        at async TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:200:38)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      length: 169,
+      severity: 'ERROR',
+      code: '22P02',
+      detail: undefined,
+      hint: undefined,
+      position: undefined,
+      internalPosition: undefined,
+      internalQuery: undefined,
+      where: "unnamed portal parameter $1 = '...'",
+      schema: undefined,
+      table: undefined,
+      column: undefined,
+      dataType: undefined,
+      constraint: undefined,
+      file: 'uuid.c',
+      line: '177',
+      routine: 'string_to_uuid'
+    }
+
+  ✖ NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the party-neutral route → no 5xx, exactly one reservation (7.602874ms)
+    error: invalid input syntax for type uuid: "33333333-3333-4333-8333-3333330881104"
+        at /workspace/rideguard-wt-qa-p2108q/node_modules/pg-pool/index.js:45:11
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async PgStore.run (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/src/db/pg-store.ts:73:17)
+        at async newGuardian (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:40:7)
+        at async guardianVisit (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:56:17)
+        at async sameKeyRounds (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:222:62)
+        at async TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:251:7)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      length: 169,
+      severity: 'ERROR',
+      code: '22P02',
+      detail: undefined,
+      hint: undefined,
+      position: undefined,
+      internalPosition: undefined,
+      internalQuery: undefined,
+      where: "unnamed portal parameter $1 = '...'",
+      schema: undefined,
+      table: undefined,
+      column: undefined,
+      dataType: undefined,
+      constraint: undefined,
+      file: 'uuid.c',
+      line: '177',
+      routine: 'string_to_uuid'
+    }
+
+  ✖ NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the delegation route → no 5xx, exactly one reservation (7.140707ms)
+    error: invalid input syntax for type uuid: "33333333-3333-4333-8333-3333330881105"
+        at /workspace/rideguard-wt-qa-p2108q/node_modules/pg-pool/index.js:45:11
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async PgStore.run (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/src/db/pg-store.ts:73:17)
+        at async newGuardian (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:40:7)
+        at async delegateVisit (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:63:23)
+        at async sameKeyRounds (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:222:99)
+        at async TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:254:7)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      length: 169,
+      severity: 'ERROR',
+      code: '22P02',
+      detail: undefined,
+      hint: undefined,
+      position: undefined,
+      internalPosition: undefined,
+      internalQuery: undefined,
+      where: "unnamed portal parameter $1 = '...'",
+      schema: undefined,
+      table: undefined,
+      column: undefined,
+      dataType: undefined,
+      constraint: undefined,
+      file: 'uuid.c',
+      line: '177',
+      routine: 'string_to_uuid'
+    }
+
+  ✖ NF-7: audit state_version reflects the row version after the write (reserve 1, commit 2; delegate commit records delegation version) (7.843747ms)
+    error: invalid input syntax for type uuid: "33333333-3333-4333-8333-3333330881106"
+        at /workspace/rideguard-wt-qa-p2108q/node_modules/pg-pool/index.js:45:11
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async PgStore.run (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/src/db/pg-store.ts:73:17)
+        at async newGuardian (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:40:7)
+        at async guardianVisit (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:56:17)
+        at async TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:258:21)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      length: 169,
+      severity: 'ERROR',
+      code: '22P02',
+      detail: undefined,
+      hint: undefined,
+      position: undefined,
+      internalPosition: undefined,
+      internalQuery: undefined,
+      where: "unnamed portal parameter $1 = '...'",
+      schema: undefined,
+      table: undefined,
+      column: undefined,
+      dataType: undefined,
+      constraint: undefined,
+      file: 'uuid.c',
+      line: '177',
+      routine: 'string_to_uuid'
+    }
+
+✖ P2-088 round 3 NF-4/5/7 (pg) (920.463755ms)
+ℹ tests 21
+ℹ suites 3
+ℹ pass 14
+ℹ fail 7
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 9060.320948
+
+✖ failing tests:
+
+test at test/release-commit-race-p2-088.test.ts:3:4433
+✖ NF-4: 25 rounds concurrent double commit of one GUARDIAN reservation → exactly one 200 / one commit id / one audit row (596.300005ms)
+  error: invalid input syntax for type uuid: "33333333-3333-4333-8333-3333330881100"
+      at /workspace/rideguard-wt-qa-p2108q/node_modules/pg-pool/index.js:45:11
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async PgStore.run (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/src/db/pg-store.ts:73:17)
+      at async newGuardian (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:40:7)
+      at async guardianVisit (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:56:17)
+      at async raceRounds (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:129:42)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:158:7)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Promise.all (index 0)
+      at async Suite.run (node:internal/test_runner/test:1135:7) {
+    length: 169,
+    severity: 'ERROR',
+    code: '22P02',
+    detail: undefined,
+    hint: undefined,
+    position: undefined,
+    internalPosition: undefined,
+    internalQuery: undefined,
+    where: "unnamed portal parameter $1 = '...'",
+    schema: undefined,
+    table: undefined,
+    column: undefined,
+    dataType: undefined,
+    constraint: undefined,
+    file: 'uuid.c',
+    line: '177',
+    routine: 'string_to_uuid'
+  }
+
+test at test/release-commit-race-p2-088.test.ts:3:4610
+✖ NF-4: 25 rounds concurrent double commit of one DELEGATE reservation (party-neutral route) → exactly one 200, delegation consumed once (12.614633ms)
+  error: invalid input syntax for type uuid: "33333333-3333-4333-8333-3333330881101"
+      at /workspace/rideguard-wt-qa-p2108q/node_modules/pg-pool/index.js:45:11
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async PgStore.run (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/src/db/pg-store.ts:73:17)
+      at async newGuardian (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:40:7)
+      at async delegateVisit (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:63:23)
+      at async raceRounds (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:130:32)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:161:7)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    length: 169,
+    severity: 'ERROR',
+    code: '22P02',
+    detail: undefined,
+    hint: undefined,
+    position: undefined,
+    internalPosition: undefined,
+    internalQuery: undefined,
+    where: "unnamed portal parameter $1 = '...'",
+    schema: undefined,
+    table: undefined,
+    column: undefined,
+    dataType: undefined,
+    constraint: undefined,
+    file: 'uuid.c',
+    line: '177',
+    routine: 'string_to_uuid'
+  }
+
+test at test/release-commit-race-p2-088.test.ts:3:4803
+✖ NF-5: same Idempotency-Key from another actor, for another student, or another visit does not replay (8.667007ms)
+  error: invalid input syntax for type uuid: "33333333-3333-4333-8333-3333330881102"
+      at /workspace/rideguard-wt-qa-p2108q/node_modules/pg-pool/index.js:45:11
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async PgStore.run (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/src/db/pg-store.ts:73:17)
+      at async newGuardian (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:40:7)
+      at async guardianVisit (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:56:17)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:166:22)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    length: 169,
+    severity: 'ERROR',
+    code: '22P02',
+    detail: undefined,
+    hint: undefined,
+    position: undefined,
+    internalPosition: undefined,
+    internalQuery: undefined,
+    where: "unnamed portal parameter $1 = '...'",
+    schema: undefined,
+    table: undefined,
+    column: undefined,
+    dataType: undefined,
+    constraint: undefined,
+    file: 'uuid.c',
+    line: '177',
+    routine: 'string_to_uuid'
+  }
+
+test at test/release-commit-race-p2-088.test.ts:3:6191
+✖ NF-5 (delegation route): same Idempotency-Key for another visit or by another actor does not replay (7.319591ms)
+  error: invalid input syntax for type uuid: "33333333-3333-4333-8333-3333330881103"
+      at /workspace/rideguard-wt-qa-p2108q/node_modules/pg-pool/index.js:45:11
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async PgStore.run (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/src/db/pg-store.ts:73:17)
+      at async newGuardian (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:40:7)
+      at async delegateVisit (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:63:23)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:200:38)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    length: 169,
+    severity: 'ERROR',
+    code: '22P02',
+    detail: undefined,
+    hint: undefined,
+    position: undefined,
+    internalPosition: undefined,
+    internalQuery: undefined,
+    where: "unnamed portal parameter $1 = '...'",
+    schema: undefined,
+    table: undefined,
+    column: undefined,
+    dataType: undefined,
+    constraint: undefined,
+    file: 'uuid.c',
+    line: '177',
+    routine: 'string_to_uuid'
+  }
+
+test at test/release-commit-race-p2-088.test.ts:3:9189
+✖ NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the party-neutral route → no 5xx, exactly one reservation (7.602874ms)
+  error: invalid input syntax for type uuid: "33333333-3333-4333-8333-3333330881104"
+      at /workspace/rideguard-wt-qa-p2108q/node_modules/pg-pool/index.js:45:11
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async PgStore.run (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/src/db/pg-store.ts:73:17)
+      at async newGuardian (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:40:7)
+      at async guardianVisit (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:56:17)
+      at async sameKeyRounds (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:222:62)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:251:7)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    length: 169,
+    severity: 'ERROR',
+    code: '22P02',
+    detail: undefined,
+    hint: undefined,
+    position: undefined,
+    internalPosition: undefined,
+    internalQuery: undefined,
+    where: "unnamed portal parameter $1 = '...'",
+    schema: undefined,
+    table: undefined,
+    column: undefined,
+    dataType: undefined,
+    constraint: undefined,
+    file: 'uuid.c',
+    line: '177',
+    routine: 'string_to_uuid'
+  }
+
+test at test/release-commit-race-p2-088.test.ts:3:9375
+✖ NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the delegation route → no 5xx, exactly one reservation (7.140707ms)
+  error: invalid input syntax for type uuid: "33333333-3333-4333-8333-3333330881105"
+      at /workspace/rideguard-wt-qa-p2108q/node_modules/pg-pool/index.js:45:11
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async PgStore.run (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/src/db/pg-store.ts:73:17)
+      at async newGuardian (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:40:7)
+      at async delegateVisit (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:63:23)
+      at async sameKeyRounds (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:222:99)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:254:7)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    length: 169,
+    severity: 'ERROR',
+    code: '22P02',
+    detail: undefined,
+    hint: undefined,
+    position: undefined,
+    internalPosition: undefined,
+    internalQuery: undefined,
+    where: "unnamed portal parameter $1 = '...'",
+    schema: undefined,
+    table: undefined,
+    column: undefined,
+    dataType: undefined,
+    constraint: undefined,
+    file: 'uuid.c',
+    line: '177',
+    routine: 'string_to_uuid'
+  }
+
+test at test/release-commit-race-p2-088.test.ts:3:9561
+✖ NF-7: audit state_version reflects the row version after the write (reserve 1, commit 2; delegate commit records delegation version) (7.843747ms)
+  error: invalid input syntax for type uuid: "33333333-3333-4333-8333-3333330881106"
+      at /workspace/rideguard-wt-qa-p2108q/node_modules/pg-pool/index.js:45:11
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async PgStore.run (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/src/db/pg-store.ts:73:17)
+      at async newGuardian (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:40:7)
+      at async guardianVisit (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:56:17)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2108q/services/cloud-api/test/release-commit-race-p2-088.test.ts:258:21)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    length: 169,
+    severity: 'ERROR',
+    code: '22P02',
+    detail: undefined,
+    hint: undefined,
+    position: undefined,
+    internalPosition: undefined,
+    internalQuery: undefined,
+    where: "unnamed portal parameter $1 = '...'",
+    schema: undefined,
+    table: undefined,
+    column: undefined,
+    dataType: undefined,
+    constraint: undefined,
+    file: 'uuid.c',
+    line: '177',
+    routine: 'string_to_uuid'
+  }
