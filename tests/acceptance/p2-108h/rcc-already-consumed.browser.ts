@@ -15,6 +15,11 @@
  *    banner, "Last action … → failed"), never stale/conflict ("Refresh before retrying") nor denied; Advance disabled on
  *    the affected ready_for_pickup row; Hold unchanged; row state in-memory only (cleared on reload); one POST, no retry.
  *  Assertions are recorded (not thrown) so the negative control (RCC from d30e6713) runs to the end.
+ *  P2-108i update (Coordinator rulings on QA P2-108h F1-F4): F1 is a DEFECT -> after a confirm-physical ALREADY_CONSUMED,
+ *  Advance is disabled on the affected release_authorized row and a click sends no further POST (P4-no-further-post replaces
+ *  P4-retry-same-409, which accepted the old enabled state). Added assertions are prefixed "I-" (F2 Last action ends
+ *  'failed' after a network abort on handoff + confirm-physical; F3 tooltip; F4 Riley label; P4 Hold works; disabled
+ *  Advance click sends nothing on the handoff row). The 36 original ids are unchanged otherwise.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -313,6 +318,20 @@ async function main() {
   rec('P1-unaffected', 'unaffected rows on same date: Advance + Hold enabled, no block text', 'brief item 2',
     [unA, unJ].every((x: any) => !x.advance.disabled && !x.hold.disabled && !x.blocked), 'enabled', { A: unA, J: unJ });
   await shot('P1-1-riley-refused');
+  rec('I-P1-adv-tooltip', 'F3: disabled Advance tooltip on the handoff-refused row gives the refusal reason', 'RCC P2-118r2 claims F3 fixed; spec07',
+    (afR as any).advance?.title === EXPECT_AC, EXPECT_AC, (afR as any).advance?.title);
+  rec('I-P1-riley-label', 'F4: Riley row shows a display name (not the id prefix)', 'RCC P2-118r2 claims F4 fixed',
+    /^Riley Synthetic\b/.test(afR.outcomeText ?? ''), 'Riley Synthetic · v…', (afR.outcomeText ?? '').split('\n')[0]);
+  {
+    const n0 = net.length; const b = row(dR).getByRole('button', { name: /^Advance handoff \(sim\)/ }).first();
+    let mode = 'absent';
+    if (await b.count()) { if (await b.isDisabled()) { mode = 'disabled (forced click)'; await b.click({ force: true, timeout: 3000 }).catch(() => {}); } else { mode = 'enabled (clicked)'; await b.click(); } await page.waitForTimeout(2000); }
+    rec('I-P1-disabled-no-post', 'click on the handoff-refused row Advance sends no further POST', 'handoff P2-118r; ruling F1', mode !== 'absent' && net.length === n0, 0, { mode, posts: net.slice(n0) });
+  }
+  fs.writeFileSync(path.join(OUT, `live-after-refusal-${BUILD}.json`), JSON.stringify(await page.evaluate(`(() => {
+    const norm = (s) => (s ?? '').replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, '<uuid>').replace(/\\s+/g, ' ').trim();
+    return [...document.querySelectorAll('button')].map((b) => ({ row: norm(b.closest('[data-testid^="batch-outcome-"]')?.textContent?.split('·')[0] ?? ''), label: norm(b.textContent), disabled: b.disabled, title: norm(b.getAttribute('title')) }));
+  })()`), null, 2) + '\n');
   // Hold works on the affected row
   const hc = await clickRow(dR, HOLD, /\/hold$|\/holds?/);
   const rAfterHold = await rccDismissalRow(S2.id, dR);
@@ -394,19 +413,36 @@ async function main() {
   rec('P4-row-copy-consistent', 'confirm-physical row copy == handoff copy (exact)', 'handoff P2-118r (both actions)', afF.blocked === EXPECT_AC, EXPECT_AC, afF.blocked);
   rec('P4-banner-error', 'banner error with same copy; not stale/conflict/denied', 'handoff P2-118r',
     b4.state === 'error' && (b4.text ?? '').includes(EXPECT_AC) && !b4.refreshBeforeRetrying && !b4.deniedTitle, 'error', b4);
-  rec('P4-adv-disabled', 'affected (confirm) row Advance disabled [brief: disabled on an affected row]', 'brief item 2 (handoff §: ready_for_pickup only)',
+  rec('P4-adv-disabled', 'affected (confirm) row Advance disabled', 'Coordinator ruling (P2-108h F1 = DEFECT): disabled on the release_authorized row',
     (afF as any).advance?.disabled === true, true, (afF as any).advance);
   rec('P4-hold-state', 'affected (confirm) row Hold state recorded (Hold not changed by P2-118r)', 'brief item 2', JSON.stringify((afF as any).hold?.disabled) === JSON.stringify((preF as any).hold?.disabled),
     'same as before click', { before: (preF as any).hold, after: (afF as any).hold });
   const unF = await rowInfo(fJ);
   rec('P4-unaffected', 'unaffected Jordan row on D3: enabled, no block', 'brief item 2', !unF.blocked && !(unF as any).advance?.disabled && !(unF as any).hold?.disabled, 'enabled', unF);
   await shot('P4-confirm-refused');
-  // retry (if still enabled) -> same 409, nothing written
-  if ((afF as any).advance?.exists && !(afF as any).advance.disabled) {
-    const r0 = await snap(); const cf2 = await clickRow(fR, ADV, /confirm-physical-handoff$/); const r1 = await snap();
-    rec('P4-retry-same-409', 'retry Advance on confirm-refused row: one POST, same 409, nothing written', 'contract retry = same 409',
-      cf2.posts.length === 1 && cf2.posts[0].status === 409 && changed(r0, r1).length === 0, 409, { posts: cf2.posts, changed: changed(r0, r1) });
-  } else rec('P4-retry-same-409', 'retry not possible (Advance disabled)', 'contract', null);
+  // P2-108i (ruling F1): a click on the affected row's Advance must send NO further POST (old build: enabled -> POST -> fail).
+  {
+    const r0 = await snap(); const n0 = net.length;
+    const b = row(fR).getByRole('button', { name: /^Advance handoff \(sim\)/ }).first();
+    let mode = 'absent';
+    if (await b.count()) {
+      if (await b.isDisabled()) { mode = 'disabled (forced click)'; await b.click({ force: true, timeout: 3000 }).catch(() => {}); }
+      else { mode = 'enabled (clicked)'; await b.click(); }
+      await page.waitForTimeout(2000);
+    }
+    const r1 = await snap(); const extra = net.slice(n0);
+    rec('P4-no-further-post', 'click on the confirm-refused row Advance sends no further POST; nothing written', 'Coordinator ruling F1; contract retry = same 409',
+      mode !== 'absent' && extra.length === 0 && changed(r0, r1).length === 0, { posts: 0, changed: [] }, { mode, posts: extra, changed: changed(r0, r1) });
+  }
+  rec('I-P4-adv-tooltip', 'F3: disabled Advance tooltip on the confirm-refused row gives the refusal reason', 'RCC P2-118r2 claims F3 fixed; spec07 disabled controls explain',
+    (afF as any).advance?.title === EXPECT_AC, EXPECT_AC, (afF as any).advance?.title);
+  {
+    const hcF = await clickRow(fR, HOLD, /\/hold$/);
+    const st5 = await state(S5.id, fR);
+    rec('I-P4-hold-works', 'Hold on the confirm-refused release_authorized row: one POST 2xx, row held', 'brief item 1 (Hold enabled and working)',
+      hcF.clicked && hcF.posts.length === 1 && (hcF.posts[0].status ?? 0) >= 200 && (hcF.posts[0].status ?? 0) < 300 && st5 === 'held', 'held', { clicked: hcF.clicked, posts: hcF.posts, state: st5 });
+    await shot('P4-after-hold');
+  }
 
   // ===== P5: other codes keep their existing copy =====
   phase = 'P5-other-codes'; setCtx('P2108H', 'P5');
@@ -444,7 +480,33 @@ async function main() {
   rec('P5-abort-mock', '[MOCKED network abort] offline/network copy; no ALREADY_CONSUMED copy', 'brief item 1',
     typeof abortInfo === 'object' && !JSON.stringify(abortInfo).includes('Already released today'), 'existing offline copy', abortInfo);
   await shot('P5-abort-mock');
+  {
+    const la = (abortInfo as any)?.banner?.lastAction ?? null;
+    rec('I-F2-handoff-abort', 'F2: after a network abort on handoff, Last action ends failed (not pending)', 'RCC P2-118r2 claims F2 fixed; spec07 pending/committed/failed',
+      typeof la === 'string' && /→ failed/.test(la) && !/→ pending/.test(la), 'Last action: … → failed (Network error…)', la);
+  }
   await page.unroute('**/v1/dismissals/*/handoff');
+
+  // ===== P6 (P2-108i): network abort on confirm-physical (real release_authorized row via API handoff) =====
+  phase = 'P6-confirm-abort'; setCtx('P2108H', 'P6');
+  const D5 = ctDate(DAY0 + 4);
+  const S7 = await newSession(D5, 'STANDARD', 'S7');
+  const s7 = await stageMany(S7, [J], 'S7');
+  const hJ = s7.rows[J].dismissalId;
+  const h7 = await handoff(S7.id, hJ); must(h7.status === 200, `S7 handoff ${show(h7)}`);
+  must((await state(S7.id, hJ)) === 'release_authorized', 'S7 Jordan release_authorized');
+  await page.reload(); await waitRow(hJ).catch(() => {}); await page.waitForTimeout(2000);
+  const pre7 = await rowInfo(hJ);
+  await page.route('**/v1/dismissals/*/confirm-physical-handoff', (route) => route.abort('connectionrefused'));
+  const n7 = net.length;
+  const b7 = row(hJ).getByRole('button', { name: /^Advance handoff \(sim\)/ }).first();
+  let info7: any = { pre: pre7, clicked: false };
+  if ((await b7.count()) && !(await b7.isDisabled())) { await b7.click(); await page.waitForTimeout(2500); info7 = { pre: pre7, clicked: true, banner: await bannerInfo(), posts: net.slice(n7) }; }
+  rec('I-F2-confirm-abort', 'F2: after a network abort on confirm-physical, Last action ends failed (not pending)', 'RCC P2-118r2 claims F2 fixed; spec07',
+    info7.clicked && info7.posts.some((p: any) => /confirm-physical-handoff$/.test(p.url)) && /→ failed/.test(info7.banner?.lastAction ?? '') && !/→ pending/.test(info7.banner?.lastAction ?? ''),
+    'Last action: … → failed', info7);
+  await shot('P6-confirm-abort');
+  await page.unroute('**/v1/dismissals/*/confirm-physical-handoff');
 }
 
 main().catch((e) => { rec('FATAL', String(e?.stack ?? e).slice(0, 1500), 'fail loud', false); process.exitCode = 2; })

@@ -1,0 +1,31 @@
+item 4 role/action dumps: RCC 25eea934 (main) vs d30e6713 (baseline); same API 25eea934; identical P0 fixture state on separate fresh pg DBs
+admin-school_admin           #/admin      identical=True
+admin-school_admin           #/exceptions identical=True
+admin-school_admin           #/live       identical=True
+pickup-pickup_staff_only     #/admin      identical=True
+pickup-pickup_staff_only     #/exceptions identical=True
+pickup-pickup_staff_only     #/live       identical=True
+rcc-rcc_operator             #/admin      identical=True
+rcc-rcc_operator             #/exceptions identical=True
+rcc-rcc_operator             #/live       identical=True
+teacher-classroom_staff      #/admin      identical=True
+teacher-classroom_staff      #/exceptions identical=True
+teacher-classroom_staff      #/live       identical=True
+ALL_IDENTICAL True
+
+live buttons right after the P1 handoff refusal (rcc_operator, D1, before Hold), main vs NC 48adb790 vs d30e6713:
+ main vs 48a: len 19/19, differing buttons=3
+   [16] main={'row': 'Riley Synthetic', 'label': 'Advance handoff (sim)', 'disabled': True, 'title': 'ALREADY_CONSUMED: Already released today. This student already has a release on this school date. (This student already has a release on this school date)'}
+       48a={'row': '44444444', 'label': 'Advance handoff (sim)', 'disabled': True, 'title': 'Ack → ready → handoff → physical (same school actor for M1 demo)'}
+   [17] main={'row': 'Riley Synthetic', 'label': 'Hold student', 'disabled': False, 'title': 'POST /v1/dismissals/:id/hold'}
+       48a={'row': '44444444', 'label': 'Hold student', 'disabled': False, 'title': 'POST /v1/dismissals/:id/hold'}
+   [18] main={'row': 'Riley Synthetic', 'label': 'Retain (not collected)', 'disabled': False, 'title': 'POST /v1/dismissals/:id/retain'}
+       48a={'row': '44444444', 'label': 'Retain (not collected)', 'disabled': False, 'title': 'POST /v1/dismissals/:id/retain'}
+ main vs d30: len 19/19, differing buttons=3
+   [16] main={'row': 'Riley Synthetic', 'label': 'Advance handoff (sim)', 'disabled': True, 'title': 'ALREADY_CONSUMED: Already released today. This student already has a release on this school date. (This student already has a release on this school date)'}
+       d30={'row': '44444444', 'label': 'Advance handoff (sim)', 'disabled': False, 'title': 'Ack → ready → handoff → physical (same school actor for M1 demo)'}
+   [17] main={'row': 'Riley Synthetic', 'label': 'Hold student', 'disabled': False, 'title': 'POST /v1/dismissals/:id/hold'}
+       d30={'row': '44444444', 'label': 'Hold student', 'disabled': False, 'title': 'POST /v1/dismissals/:id/hold'}
+   [18] main={'row': 'Riley Synthetic', 'label': 'Retain (not collected)', 'disabled': False, 'title': 'POST /v1/dismissals/:id/retain'}
+       d30={'row': '44444444', 'label': 'Retain (not collected)', 'disabled': False, 'title': 'POST /v1/dismissals/:id/retain'}
+note: rows [17],[18] differ only in the row key (F4 display name 'Riley Synthetic' vs '44444444'); their label/disabled/title are identical. Only intended behavioural delta: Riley (affected) Advance disabled + reason tooltip. Header/other-row buttons identical.
