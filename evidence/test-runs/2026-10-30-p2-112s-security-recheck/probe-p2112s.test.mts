@@ -91,7 +91,7 @@ const UUIDRE = /[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}
 const NAMES = /Jordan|Bob|Carol|Riley|Avery|Alice|Synthetic|P2108s|SYN-|room-/i;
 const NEUTRAL = { valid: false, reasonCode: 'WRONG_SCOPE', message: 'Visit not found in school scope', delegationId: null, studentId: null, state: null, authorizationRevision: null, consumed: false };
 const NEUTRAL_S = JSON.stringify(NEUTRAL);
-const canon = (b: string) => { try { const f = (x: any): any => Array.isArray(x) ? x.map(f) : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, f(x[k])])) : x; return JSON.stringify(f(JSON.parse(b))); } catch { return b; } };
+const canon = (b: any) => { if (b && typeof b === 'object') b = JSON.stringify(b); try { const f = (x: any): any => Array.isArray(x) ? x.map(f) : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, f(x[k])])) : x; return JSON.stringify(f(JSON.parse(b))); } catch { return b; } };
 const RES: string[] = [];
 const rec = (c: string, s: string) => { RES.push(c); note(`${c} :: ${s}`); };
 
@@ -120,7 +120,7 @@ async function mustRefuseNeutral(c: string, token: string, v: string, actor = VE
   assert.equal(r.body, NEUTRAL_S, `${c}: body not the neutral WRONG_SCOPE (byte compare) ${d}`);
   assert.ok(!UUIDRE.test(r.body) && !NAMES.test(r.body), `${c}: id/name in body`);
   assert.deepEqual(ch, ['idempotency_record'], `${c}: writes beyond the documented idempotency record ${d}`);
-  assert.equal(idem.length, 1, `${c}: idem rows`); assert.equal(canon(String(idem[0].response_body)), canon(NEUTRAL_S), `${c}: stored idem body`);
+  assert.equal(idem.length, 1, `${c}: idem rows`); assert.equal(canon(idem[0].response_body), canon(NEUTRAL_S), `${c}: stored idem body`);
   assert.equal(rep.statusCode, 200); assert.equal(canon(rep.body), canon(r.body), `${c}: replay differs`);
   assert.deepEqual(ch2, [], `${c}: replay wrote`);
   return r;
@@ -315,39 +315,5 @@ describe(`P2-112s recheck (${DRIVER}, mode=${MODE})`, { concurrency: 1 }, () => 
     if (POST) assert.equal(notOk, 0, `malformed visitId not uniformly 422-before-read: ${results.filter((x) => !/=422\/VALIDATION.*domainSql=0 .*writes=0 idem=0 dbChanged=\[\] inputEcho=false/.test(x)).join(' | ')}`);
     else assert.ok(notOk > 0, 'control: pre-fix malformed visitId must not all be 422');
   });
-  it('U upper/mixed-case UUID visitId: consistent, never bypasses binding or the idempotency key', async () => {
-    const vA = await visit([A]); await dismissal(A, vA); const del = await delegation(A); const t = await pass(del);
-    const vB = await visit([B]); const vC = await visit([A]);
-    const found = await db.get(`SELECT id FROM vehicle_visit WHERE id = ?`, [vA.toUpperCase()]);
-    note(`U raw lookup with UPPER id (${DRIVER}${DRIVER === 'sqljs' ? ' text compare' : ' uuid cast'}): ${found ? 'FOUND id=' + (String(found.id) === vA ? 'lower-canonical' : 'other') : 'not found'}`);
-    // U1 right visit, upper; U1m mixed
-    const mixed = vA.split('').map((ch, i) => (i % 2 ? ch.toUpperCase() : ch)).join('');
-    const out: Record<string, string> = {};
-    for (const [k, v] of [['U1-upper', vA.toUpperCase()], ['U1-mixed', mixed]] as const) {
-      const s0 = await snap(); const key = randomUUID(); const r = await vpost(VER, IDS.schoolOak, key, { opaqueToken: t, visitId: v }); const ch = changed(s0, await snap());
-      const rows = await db.all(`SELECT visit_id FROM visit_party WHERE student_id = ? AND visit_id = ?`, [A, vA]);
-      out[k] = `${r.statusCode} valid=${r.json().valid} reason=${r.json().reasonCode} neutral=${r.body === NEUTRAL_S} writes=[${ch}] partyRowsOnLower=${rows.length}`;
-      if (r.json().valid === true) { assert.ok(rows.length <= 1, `${k}: duplicate party rows`); assert.ok(!r.body.includes(v) || v === vA, `${k}: non-canonical id echoed`); }
-      else if (POST) { assert.equal(r.body, NEUTRAL_S, `${k}: refusal not neutral`); assert.deepEqual(ch, ['idempotency_record']); }
-    }
-    // lower-case on the same visit afterwards: exactly one party row
-    const low = await validate(t, vA); const rowsL = await db.all(`SELECT id FROM visit_party WHERE student_id = ? AND visit_id = ?`, [A, vA]);
-    out['U1-lower-after'] = `valid=${low.json().valid} partyRows=${rowsL.length}`; assert.equal(low.json().valid, true); assert.equal(rowsL.length, 1, 'duplicate visit_party via case variant');
-    // U2 same key: lower then upper -> must NOT replay valid:true for a different body nor re-evaluate silently
-    const key = randomUUID(); const l1 = await vpost(VER, IDS.schoolOak, key, { opaqueToken: t, visitId: vA }); const u1 = await vpost(VER, IDS.schoolOak, key, { opaqueToken: t, visitId: vA.toUpperCase() });
-    out['U2-samekey-lower-then-upper'] = `${l1.statusCode}/valid=${l1.json().valid} then ${cm(u1)}`;
-    assert.equal(u1.statusCode, 409, 'same Idempotency-Key with case-changed visitId must be 409 IDEMPOTENCY_KEY_REUSE'); assert.equal(u1.json().code, 'IDEMPOTENCY_KEY_REUSE');
-    // U2b same key: upper (refused or valid) then lower
-    const key2 = randomUUID(); const u2 = await vpost(VER, IDS.schoolOak, key2, { opaqueToken: t, visitId: vA.toUpperCase() }); const l2 = await vpost(VER, IDS.schoolOak, key2, { opaqueToken: t, visitId: vA });
-    out['U2b-samekey-upper-then-lower'] = `${u2.statusCode}/valid=${u2.json().valid} then ${cm(l2)}`; assert.equal(l2.statusCode, 409); assert.equal(l2.json().code, 'IDEMPOTENCY_KEY_REUSE');
-    // U3 wrong visit (B only) upper; U4 ii-a in upper case (vC carries A, dismissal bound to vA)
-    for (const [k, v] of [['U3-wrong-visit-upper', vB.toUpperCase()], ['U4-bound-elsewhere-upper', vC.toUpperCase()]] as const) {
-      const s0 = await snap(); const r = await vpost(VER, IDS.schoolOak, randomUUID(), { opaqueToken: t, visitId: v }); const ch = changed(s0, await snap());
-      out[k] = `${r.statusCode} neutral=${r.body === NEUTRAL_S} writes=[${ch}]`;
-      if (POST) { assert.equal(r.body, NEUTRAL_S, `${k}: binding bypass via case`); assert.deepEqual(ch, ['idempotency_record']); }
-    }
-    // U5 reserve with upper-case visitId after a lower-case validate (observational: must not 5xx)
-    const ru = await reserve(del, A, vA.toUpperCase()); out['U5-reserve-upper'] = cm(ru); assert.ok(ru.statusCode < 500, 'reserve upper 5xx');
-    rec('U', JSON.stringify(out));
-  });
+  // U (case variants) moved to probe-p2112s-case.test.mts (fail-loud matrix, PROBE_CASE_EXPECT).
 });

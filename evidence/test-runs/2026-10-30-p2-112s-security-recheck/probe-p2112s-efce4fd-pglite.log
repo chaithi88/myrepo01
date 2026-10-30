@@ -1,0 +1,144 @@
+# product=efce4fd (worktree HEAD=d009dbddd13d168267f79b32b648c87a69987159, non-evidence diff vs efce4fd: 0 files) tree=/workspace/rideguard-wt-security-p2111s driver=pglite mode=pre probe=probe-p2112s.test.mts PROBE_CASE_EXPECT=claim
+TAP version 13
+# PROBE[pglite] tables watched=48
+# PROBE[pglite] P0 :: validate 200 valid=true rows=1 replay=same revalidate valid=true rows=1
+# PROBE[pglite] P0 downstream :: reserve 200/ok() commit 200/ok() verify 201/ok() handoff 200/ok()
+# Subtest: P2-112s recheck (pglite, mode=pre)
+    # Subtest: P0 correct visit: valid:true, exactly one visit_party row; new-key revalidate +0 rows; same-key replay identical; reserve/commit/verify/handoff 200
+    ok 1 - P0 correct visit: valid:true, exactly one visit_party row; new-key revalidate +0 rows; same-key replay identical; reserve/commit/verify/handoff 200
+      ---
+      duration_ms: 129.540061
+      ...
+# PROBE[pglite] i :: CONTROL 200 body={"valid":false,"reasonCode":"WRONG_SCOPE","message":"Pass is not for a student on this visit","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false} writes=[idempotency_record]
+# PROBE[pglite] i downstream :: reserveA 409/VISIT_MISMATCH(Visit is not linked to the delegation student) gReserveB 409/VISIT_MISMATCH(No arriving party recorded for this visit and student) handoffB 403/AUTHORIZATION_INVALID(No committed release authorization for this dismissal and visit)
+    # Subtest: i pass A vs visit carrying only B
+    ok 2 - i pass A vs visit carrying only B
+      ---
+      duration_ms: 96.762373
+      ...
+# PROBE[pglite] i-b pass A on A+B: valid=true
+# PROBE[pglite] i-b :: CONTROL 200 body={"valid":false,"reasonCode":"WRONG_SCOPE","message":"Pass is not for a student on this visit","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false} writes=[idempotency_record]
+# PROBE[pglite] i-b downstream :: reserveB 409/VISIT_MISMATCH(Visit is not linked to the delegation student)
+    # Subtest: i-b sibling: pass B vs A-only visit (pass A on A+B visit stays valid)
+    ok 3 - i-b sibling: pass B vs A-only visit (pass A on A+B visit stays valid)
+      ---
+      duration_ms: 86.957714
+      ...
+# PROBE[pglite] ii-a :: CONTROL 200 body={"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"<uuid>","studentId":"<uuid>","state":"active","authorizationRevision":1,"consumed":false,"visitId":"<uuid>","sessionId":"<uuid>"} writes=[visit_party,audit_event,idempotency_record]
+# PROBE[pglite] ii-a downstream :: reserve 409/VISIT_MISMATCH(Student dismissal is associated with a different visit) handoff 409/NOT_ASSOCIATED(Student is not associated with the active visit)
+    # Subtest: ii-a dismissal bound to another visit, A still in visit_student
+    ok 4 - ii-a dismissal bound to another visit, A still in visit_student
+      ---
+      duration_ms: 83.689121
+      ...
+# PROBE[pglite] ii-b :: CONTROL 200 body={"valid":false,"reasonCode":"WRONG_SCOPE","message":"Pass is not for a student on this visit","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false} writes=[idempotency_record]
+# PROBE[pglite] ii-b downstream :: reserve 409/VISIT_MISMATCH(Visit is not linked to the delegation student) handoff 409/NOT_ASSOCIATED(Student is not associated with the active visit)
+    # Subtest: ii-b dismissal bound elsewhere AND A removed
+    ok 5 - ii-b dismissal bound elsewhere AND A removed
+      ---
+      duration_ms: 64.807922
+      ...
+# PROBE[pglite] ii-c setup :: validate valid=true reserve 200/ok() commit 200/ok()
+# PROBE[pglite] ii-c :: CONTROL 200 body={"valid":false,"reasonCode":"ALREADY_CONSUMED","message":"Grant already consumed","delegationId":"<uuid>","studentId":"<uuid>","state":"consumed","authorizationRevision":1,"consumed":true} writes=[idempotency_record]
+# PROBE[pglite] ii-c downstream :: reserve 409/VISIT_MISMATCH(Student dismissal is associated with a different visit) handoff 409/NOT_ASSOCIATED(Student is not associated with the active visit)
+    # Subtest: ii-c pass committed (consumed) on vC, then presented on vA where A is still in visit_student
+    ok 6 - ii-c pass committed (consumed) on vC, then presented on vA where A is still in visit_student
+      ---
+      duration_ms: 109.254048
+      ...
+# PROBE[pglite] ii-d fullRelease :: validate 200/valid=true reserve 200/ok() commit 200/ok() verify 201/ok() handoff 200/ok()
+# PROBE[pglite] ii-d :: CONTROL 200 body={"valid":false,"reasonCode":"ALREADY_CONSUMED","message":"Grant already consumed","delegationId":"<uuid>","studentId":"<uuid>","state":"consumed","authorizationRevision":1,"consumed":true} writes=[idempotency_record]
+# PROBE[pglite] ii-d downstream :: reserve 409/VISIT_MISMATCH(Student dismissal is associated with a different visit) handoff 409/NOT_ASSOCIATED(Student is not associated with the active visit)
+    # Subtest: ii-d pass released (handed_over) on vC, then presented on vA where A is still in visit_student
+    ok 7 - ii-d pass released (handed_over) on vC, then presented on vA where A is still in visit_student
+      ---
+      duration_ms: 118.517203
+      ...
+# PROBE[pglite] iii :: CONTROL 200 body={"valid":false,"reasonCode":"WRONG_SCOPE","message":"Pass is not for a student on this visit","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false} writes=[idempotency_record]
+# PROBE[pglite] iii downstream :: reserve 409/VISIT_MISMATCH(Visit is not linked to the delegation student) handoff 409/NOT_ASSOCIATED(Student is not associated with the active visit)
+    # Subtest: iii A removed from visit (dismissal unbound)
+    ok 8 - iii A removed from visit (dismissal unbound)
+      ---
+      duration_ms: 66.616061
+      ...
+# PROBE[pglite] iv :: CONTROL 200 body={"valid":false,"reasonCode":"WRONG_SCOPE","message":"Pass is not for a student on this visit","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false} writes=[idempotency_record]
+# PROBE[pglite] iv downstream :: reserve 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-10-30 does not match session school_date 2027-03-03)
+    # Subtest: iv other-date session, visit not carrying A
+    ok 9 - iv other-date session, visit not carrying A
+      ---
+      duration_ms: 63.624404
+      ...
+# PROBE[pglite] v :: CONTROL 200 body={"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"<uuid>","studentId":"<uuid>","state":"active","authorizationRevision":1,"consumed":false,"visitId":"<uuid>","sessionId":"<uuid>"} writes=[visit_party,audit_event,idempotency_record]
+# PROBE[pglite] v downstream :: reserve 409/VISIT_DISASSOCIATED(Visit <id> has a recorded disassociation; it cannot be handed off, reserved, or committed) handoff 409/VISIT_DISASSOCIATED(Visit <id> has a recorded disassociation; it cannot be handed off, reserved, or committed)
+    # Subtest: v disassociated visit carrying A (dismissal bound to it)
+    ok 10 - v disassociated visit carrying A (dismissal bound to it)
+      ---
+      duration_ms: 76.087153
+      ...
+# PROBE[pglite] vi :: CONTROL 200 body={"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"<uuid>","studentId":"<uuid>","state":"active","authorizationRevision":1,"consumed":false,"visitId":"<uuid>","sessionId":"<uuid>"} writes=[visit_party,audit_event,idempotency_record]
+# PROBE[pglite] vi downstream :: reserve 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-10-30 does not match session school_date 2027-03-04) handoff 403/AUTHORIZATION_INVALID(No committed release authorization for this dismissal and visit)
+    # Subtest: vi wrong date only (A in visit_student, dismissal bound)
+    ok 11 - vi wrong date only (A in visit_student, dismissal bound)
+      ---
+      duration_ms: 78.759664
+      ...
+# PROBE[pglite] vi-b :: CONTROL 200 body={"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"<uuid>","studentId":"<uuid>","state":"active","authorizationRevision":1,"consumed":false,"visitId":"<uuid>","sessionId":"<uuid>"} writes=[visit_party,audit_event,idempotency_record]
+# PROBE[pglite] vi-b downstream :: reserve 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-10-30 does not match session school_date 2027-03-05) handoff 409/NOT_ASSOCIATED(Student is not associated with the active visit)
+    # Subtest: vi-b wrong date + dismissal bound elsewhere
+    ok 12 - vi-b wrong date + dismissal bound elsewhere
+      ---
+      duration_ms: 67.765756
+      ...
+# PROBE[pglite] v+vi :: CONTROL 200 body={"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"<uuid>","studentId":"<uuid>","state":"active","authorizationRevision":1,"consumed":false,"visitId":"<uuid>","sessionId":"<uuid>"} writes=[visit_party,audit_event,idempotency_record]
+# PROBE[pglite] v+vi downstream :: reserve 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-10-30 does not match session school_date 2027-03-06) handoff 409/VISIT_DISASSOCIATED(Visit <id> has a recorded disassociation; it cannot be handed off, reserved, or committed)
+    # Subtest: v+vi disassociated AND wrong date
+    ok 13 - v+vi disassociated AND wrong date
+      ---
+      duration_ms: 65.772456
+      ...
+# PROBE[pglite] X1 :: CONTROL 200 body={"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false} writes=[idempotency_record]
+# PROBE[pglite] X2 :: CONTROL 200 body={"valid":false,"reasonCode":"WRONG_SCOPE","message":"Grant school/session mismatch","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false} writes=[idempotency_record]
+# PROBE[pglite] X3 :: CONTROL 200 body={"valid":false,"reasonCode":"WRONG_SCOPE","message":"Grant school/session mismatch","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false} writes=[idempotency_record]
+    # Subtest: X cross-school: Oak pass vs Pine visit (Oak verifier, Pine verifier); Pine pass vs Oak visit
+    ok 14 - X cross-school: Oak pass vs Pine visit (Oak verifier, Pine verifier); Pine pass vs Oak visit
+      ---
+      duration_ms: 162.283111
+      ...
+# PROBE[pglite] O consumed setup :: validate valid=true reserve 200/ok() commit 200/ok()
+# PROBE[pglite] O-revoked :: CONTROL 200 {"valid":false,"reasonCode":"GRANT_REVOKED","message":"Grant revoked","delegationId":"<uuid>","studentId":"<uuid>","state":"revoked","authorizationRevision":1,"consumed":false} writes=[idempotency_record]
+# PROBE[pglite] O-expired :: CONTROL 200 {"valid":false,"reasonCode":"GRANT_EXPIRED","message":"Grant expired","delegationId":"<uuid>","studentId":"<uuid>","state":"expired","authorizationRevision":1,"consumed":false} writes=[idempotency_record]
+# PROBE[pglite] O-lazyExpiryDue :: CONTROL 200 {"valid":false,"reasonCode":"GRANT_EXPIRED","message":"Grant expired","delegationId":"<uuid>","studentId":"<uuid>","state":"expired","authorizationRevision":1,"consumed":false} writes=[delegation,idempotency_record]
+# PROBE[pglite] O-notActive :: CONTROL 200 {"valid":false,"reasonCode":"GRANT_NOT_ACTIVE","message":"Grant state is pending_school_approval","delegationId":"<uuid>","studentId":"<uuid>","state":"pending_school_approval","authorizationRevision":1,"consumed":false} writes=[idempotency_record]
+# PROBE[pglite] O-qrExpired :: CONTROL 200 {"valid":false,"reasonCode":"QR_EXPIRED","message":"Presentation expired","delegationId":"<uuid>","studentId":null,"state":null,"authorizationRevision":null,"consumed":false} writes=[idempotency_record]
+# PROBE[pglite] O-liveOtherStudent :: CONTROL 200 {"valid":false,"reasonCode":"WRONG_SCOPE","message":"Pass is not for a student on this visit","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false} writes=[idempotency_record]
+# PROBE[pglite] O-creatorIneligible :: CONTROL 200 {"valid":false,"reasonCode":"GRANT_NOT_ACTIVE","message":"Grant is not currently valid","delegationId":"<uuid>","studentId":"<uuid>","state":"active","authorizationRevision":1,"consumed":false} writes=[idempotency_record]
+# PROBE[pglite] O-consumed :: CONTROL 200 {"valid":false,"reasonCode":"ALREADY_CONSUMED","message":"Grant already consumed","delegationId":"<uuid>","studentId":"<uuid>","state":"consumed","authorizationRevision":1,"consumed":true} writes=[idempotency_record]
+# PROBE[pglite] O-compare :: variants=9 distinctBodies=9 distinctStatus/headers=2 medianMs={"revoked":3.52,"expired":3.61,"lazyExpiryDue":3.64,"notActive":3.76,"qrExpired":3.15,"liveOtherStudent":4.46,"creatorIneligible":4.06,"consumed":3.62} (observational)
+# PROBE[pglite] O-right-visit :: {"revoked":"200/GRANT_REVOKED/echo=delegationId+studentId+state","expired":"200/GRANT_EXPIRED/echo=delegationId+studentId+state","notActive":"200/GRANT_NOT_ACTIVE/echo=delegationId+studentId+state","qrExpired":"200/QR_EXPIRED/echo=delegationId","creatorIneligible":"200/GRANT_NOT_ACTIVE/echo=delegationId+studentId+state","lazyExpiryDue":"200/GRANT_EXPIRED/echo=delegationId+studentId+state","consumed":"200/ALREADY_CONSUMED/echo=delegationId+studentId+state"}
+    # Subtest: O wrong-visit refusals (revoked, expired, lazy-expiry-due, consumed, not-active, creator-ineligible, QR-expired, live other-student, unknown visit, other-school grant) are byte-identical; right-visit grant-state codes recorded
+    ok 15 - O wrong-visit refusals (revoked, expired, lazy-expiry-due, consumed, not-active, creator-ineligible, QR-expired, live other-student, unknown visit, other-school grant) are byte-identical; right-visit grant-state codes recorded
+      ---
+      duration_ms: 802.189079
+      ...
+# PROBE[pglite] F :: empty=422/VALIDATION(opaqueToken and visitId required) domainSql=0 totalSql=3 writes=0 idem=0 dbChanged=[] inputEcho=false | space=500/INTERNAL(Unexpected server error) domainSql=1 totalSql=4 writes=0 idem=0 dbChanged=[] inputEcho=false | notUuid=500/INTERNAL(Unexpected server error) domainSql=1 totalSql=4 writes=0 idem=0 dbChanged=[] inputEcho=false | digits=500/INTERNAL(Unexpected server error) domainSql=1 totalSql=4 writes=0 idem=0 dbChanged=[] inputEcho=false | long300=500/INTERNAL(Unexpected server error) domainSql=1 totalSql=4 writes=0 idem=0 dbChanged=[] inputEcho=false | longUuidRepeat=500/INTERNAL(Unexpected server error) domainSql=1 totalSql=4 writes=0 idem=0 dbChanged=[] inputEcho=false | uuidJunk=500/INTERNAL(Unexpected server error) domainSql=1 totalSql=4 writes=0 idem=0 dbChanged=[] inputEcho=false | leadSpace=500/INTERNAL(Unexpected server error) domainSql=1 totalSql=4 writes=0 idem=0 dbChanged=[] inputEcho=false | trailSpace=500/INTERNAL(Unexpected server error) domainSql=1 totalSql=4 writes=0 idem=0 dbChanged=[] inputEcho=false | trailNewline=500/INTERNAL(Unexpected server error) domainSql=1 totalSql=4 writes=0 idem=0 dbChanged=[] inputEcho=false | tab=500/INTERNAL(Unexpected server error) domainSql=1 totalSql=4 writes=0 idem=0 dbChanged=[] inputEcho=false | sqlOr=500/INTERNAL(Unexpected server error) domainSql=1 totalSql=4 writes=0 idem=0 dbChanged=[] inputEcho=false | sqlDrop=500/INTERNAL(Unexpected server error) domainSql=1 totalSql=4 writes=0 idem=0 dbChanged=[] inputEcho=false | sqlComment=500/INTERNAL(Unexpected server error) domainSql=1 totalSql=4 writes=0 idem=0 dbChanged=[] inputEcho=false | braces=200/?(Presentation valid; not consumed) domainSql=8 totalSql=13 writes=4 idem=1 dbChanged=[visit_party,audit_event,idempotency_record] inputEcho=false | urn=500/INTERNAL(Unexpected server error) domainSql=1 totalSql=4 writes=0 idem=0 dbChanged=[] inputEcho=false | noHyphens=200/?(Presentation valid; not consumed) domainSql=9 totalSql=14 writes=4 idem=1 dbChanged=[idempotency_record] inputEcho=false | cyrillicA=500/INTERNAL(Unexpected server error) domainSql=1 totalSql=4 writes=0 idem=0 dbChanged=[] inputEcho=false | fullwidthDigit=500/INTERNAL(Unexpected server error) domainSql=1 totalSql=4 writes=0 idem=0 dbChanged=[] inputEcho=false | zeroWidth=500/INTERNAL(Unexpected server error) domainSql=1 totalSql=4 writes=0 idem=0 dbChanged=[] inputEcho=false | nul=500/INTERNAL(Unexpected server error) domainSql=1 totalSql=4 writes=0 idem=0 dbChanged=[] inputEcho=false | emoji=500/INTERNAL(Unexpected server error) domainSql=1 totalSql=4 writes=0 idem=0 dbChanged=[] inputEcho=false | number=500/INTERNAL(Unexpected server error) domainSql=1 totalSql=4 writes=0 idem=0 dbChanged=[] inputEcho=false | nullV=422/VALIDATION(opaqueToken and visitId required) domainSql=0 totalSql=3 writes=0 idem=0 dbChanged=[] inputEcho=false | obj=500/INTERNAL(Unexpected server error) domainSql=1 totalSql=4 writes=0 idem=0 dbChanged=[] inputEcho=false | arr=200/?(Presentation valid; not consumed) domainSql=9 totalSql=14 writes=4 idem=1 dbChanged=[idempotency_record] inputEcho=false | bool=500/INTERNAL(Unexpected server error) domainSql=1 totalSql=4 writes=0 idem=0 dbChanged=[] inputEcho=false
+# PROBE[pglite] DONE cases=27
+    # Subtest: F malformed visitId -> 422 VALIDATION before any domain DB read, no idempotency record, no writes
+    ok 16 - F malformed visitId -> 422 VALIDATION before any domain DB read, no idempotency record, no writes
+      ---
+      duration_ms: 1806.449186
+      ...
+    1..16
+ok 1 - P2-112s recheck (pglite, mode=pre)
+  ---
+  duration_ms: 6036.773163
+  type: 'suite'
+  ...
+1..1
+# tests 16
+# suites 1
+# pass 16
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 6467.584443

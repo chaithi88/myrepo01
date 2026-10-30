@@ -1,4 +1,4 @@
-# product=efce4fd (worktree HEAD=d009dbddd13d168267f79b32b648c87a69987159, non-evidence diff vs efce4fd: 0 files) tree=/workspace/rideguard-wt-security-p2111s driver=sqljs mode=pre probe=probe-p2112s.test.mts
+# product=efce4fd (worktree HEAD=d009dbddd13d168267f79b32b648c87a69987159, non-evidence diff vs efce4fd: 0 files) tree=/workspace/rideguard-wt-security-p2111s driver=sqljs mode=pre probe=probe-p2112s.test.mts PROBE_CASE_EXPECT=claim
 TAP version 13
 # PROBE[sqljs] tables watched=40
 # PROBE[sqljs] P0 :: validate 200 valid=true rows=1 replay=same revalidate valid=true rows=1
@@ -7,14 +7,14 @@ TAP version 13
     # Subtest: P0 correct visit: valid:true, exactly one visit_party row; new-key revalidate +0 rows; same-key replay identical; reserve/commit/verify/handoff 200
     ok 1 - P0 correct visit: valid:true, exactly one visit_party row; new-key revalidate +0 rows; same-key replay identical; reserve/commit/verify/handoff 200
       ---
-      duration_ms: 64.128873
+      duration_ms: 57.175968
       ...
 # PROBE[sqljs] i :: CONTROL 200 body={"valid":false,"reasonCode":"WRONG_SCOPE","message":"Pass is not for a student on this visit","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false} writes=[idempotency_record]
 # PROBE[sqljs] i downstream :: reserveA 409/VISIT_MISMATCH(Visit is not linked to the delegation student) gReserveB 409/VISIT_MISMATCH(No arriving party recorded for this visit and student) handoffB 403/AUTHORIZATION_INVALID(No committed release authorization for this dismissal and visit)
     # Subtest: i pass A vs visit carrying only B
     ok 2 - i pass A vs visit carrying only B
       ---
-      duration_ms: 28.425713
+      duration_ms: 20.659327
       ...
 # PROBE[sqljs] i-b pass A on A+B: valid=true
 # PROBE[sqljs] i-b :: CONTROL 200 body={"valid":false,"reasonCode":"WRONG_SCOPE","message":"Pass is not for a student on this visit","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false} writes=[idempotency_record]
@@ -22,21 +22,21 @@ TAP version 13
     # Subtest: i-b sibling: pass B vs A-only visit (pass A on A+B visit stays valid)
     ok 3 - i-b sibling: pass B vs A-only visit (pass A on A+B visit stays valid)
       ---
-      duration_ms: 19.688819
+      duration_ms: 15.927213
       ...
 # PROBE[sqljs] ii-a :: CONTROL 200 body={"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"<uuid>","studentId":"<uuid>","state":"active","authorizationRevision":1,"consumed":false,"visitId":"<uuid>","sessionId":"<uuid>"} writes=[visit_party,audit_event,idempotency_record]
 # PROBE[sqljs] ii-a downstream :: reserve 409/VISIT_MISMATCH(Student dismissal is associated with a different visit) handoff 409/NOT_ASSOCIATED(Student is not associated with the active visit)
     # Subtest: ii-a dismissal bound to another visit, A still in visit_student
     ok 4 - ii-a dismissal bound to another visit, A still in visit_student
       ---
-      duration_ms: 17.988495
+      duration_ms: 13.17442
       ...
 # PROBE[sqljs] ii-b :: CONTROL 200 body={"valid":false,"reasonCode":"WRONG_SCOPE","message":"Pass is not for a student on this visit","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false} writes=[idempotency_record]
 # PROBE[sqljs] ii-b downstream :: reserve 409/VISIT_MISMATCH(Visit is not linked to the delegation student) handoff 409/NOT_ASSOCIATED(Student is not associated with the active visit)
     # Subtest: ii-b dismissal bound elsewhere AND A removed
     ok 5 - ii-b dismissal bound elsewhere AND A removed
       ---
-      duration_ms: 24.548297
+      duration_ms: 13.116722
       ...
 # PROBE[sqljs] ii-c setup :: validate valid=true reserve 200/ok() commit 200/ok()
 # PROBE[sqljs] ii-c :: CONTROL 200 body={"valid":false,"reasonCode":"ALREADY_CONSUMED","message":"Grant already consumed","delegationId":"<uuid>","studentId":"<uuid>","state":"consumed","authorizationRevision":1,"consumed":true} writes=[idempotency_record]
@@ -44,7 +44,7 @@ TAP version 13
     # Subtest: ii-c pass committed (consumed) on vC, then presented on vA where A is still in visit_student
     ok 6 - ii-c pass committed (consumed) on vC, then presented on vA where A is still in visit_student
       ---
-      duration_ms: 28.50687
+      duration_ms: 18.939886
       ...
 # PROBE[sqljs] ii-d fullRelease :: validate 200/valid=true reserve 200/ok() commit 200/ok() verify 201/ok() handoff 200/ok()
 # PROBE[sqljs] ii-d :: CONTROL 200 body={"valid":false,"reasonCode":"ALREADY_CONSUMED","message":"Grant already consumed","delegationId":"<uuid>","studentId":"<uuid>","state":"consumed","authorizationRevision":1,"consumed":true} writes=[idempotency_record]
@@ -52,49 +52,49 @@ TAP version 13
     # Subtest: ii-d pass released (handed_over) on vC, then presented on vA where A is still in visit_student
     ok 7 - ii-d pass released (handed_over) on vC, then presented on vA where A is still in visit_student
       ---
-      duration_ms: 32.257549
+      duration_ms: 19.910556
       ...
 # PROBE[sqljs] iii :: CONTROL 200 body={"valid":false,"reasonCode":"WRONG_SCOPE","message":"Pass is not for a student on this visit","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false} writes=[idempotency_record]
 # PROBE[sqljs] iii downstream :: reserve 409/VISIT_MISMATCH(Visit is not linked to the delegation student) handoff 409/NOT_ASSOCIATED(Student is not associated with the active visit)
     # Subtest: iii A removed from visit (dismissal unbound)
     ok 8 - iii A removed from visit (dismissal unbound)
       ---
-      duration_ms: 19.651667
+      duration_ms: 15.529444
       ...
 # PROBE[sqljs] iv :: CONTROL 200 body={"valid":false,"reasonCode":"WRONG_SCOPE","message":"Pass is not for a student on this visit","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false} writes=[idempotency_record]
 # PROBE[sqljs] iv downstream :: reserve 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-10-30 does not match session school_date 2027-03-03)
     # Subtest: iv other-date session, visit not carrying A
     ok 9 - iv other-date session, visit not carrying A
       ---
-      duration_ms: 10.821832
+      duration_ms: 13.57839
       ...
 # PROBE[sqljs] v :: CONTROL 200 body={"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"<uuid>","studentId":"<uuid>","state":"active","authorizationRevision":1,"consumed":false,"visitId":"<uuid>","sessionId":"<uuid>"} writes=[visit_party,audit_event,idempotency_record]
 # PROBE[sqljs] v downstream :: reserve 409/VISIT_DISASSOCIATED(Visit <id> has a recorded disassociation; it cannot be handed off, reserved, or committed) handoff 409/VISIT_DISASSOCIATED(Visit <id> has a recorded disassociation; it cannot be handed off, reserved, or committed)
     # Subtest: v disassociated visit carrying A (dismissal bound to it)
     ok 10 - v disassociated visit carrying A (dismissal bound to it)
       ---
-      duration_ms: 20.317801
+      duration_ms: 15.718278
       ...
 # PROBE[sqljs] vi :: CONTROL 200 body={"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"<uuid>","studentId":"<uuid>","state":"active","authorizationRevision":1,"consumed":false,"visitId":"<uuid>","sessionId":"<uuid>"} writes=[visit_party,audit_event,idempotency_record]
 # PROBE[sqljs] vi downstream :: reserve 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-10-30 does not match session school_date 2027-03-04) handoff 403/AUTHORIZATION_INVALID(No committed release authorization for this dismissal and visit)
     # Subtest: vi wrong date only (A in visit_student, dismissal bound)
     ok 11 - vi wrong date only (A in visit_student, dismissal bound)
       ---
-      duration_ms: 18.018016
+      duration_ms: 23.755557
       ...
 # PROBE[sqljs] vi-b :: CONTROL 200 body={"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"<uuid>","studentId":"<uuid>","state":"active","authorizationRevision":1,"consumed":false,"visitId":"<uuid>","sessionId":"<uuid>"} writes=[visit_party,audit_event,idempotency_record]
 # PROBE[sqljs] vi-b downstream :: reserve 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-10-30 does not match session school_date 2027-03-05) handoff 409/NOT_ASSOCIATED(Student is not associated with the active visit)
     # Subtest: vi-b wrong date + dismissal bound elsewhere
     ok 12 - vi-b wrong date + dismissal bound elsewhere
       ---
-      duration_ms: 12.607597
+      duration_ms: 11.727291
       ...
 # PROBE[sqljs] v+vi :: CONTROL 200 body={"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"<uuid>","studentId":"<uuid>","state":"active","authorizationRevision":1,"consumed":false,"visitId":"<uuid>","sessionId":"<uuid>"} writes=[visit_party,audit_event,idempotency_record]
 # PROBE[sqljs] v+vi downstream :: reserve 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-10-30 does not match session school_date 2027-03-06) handoff 409/VISIT_DISASSOCIATED(Visit <id> has a recorded disassociation; it cannot be handed off, reserved, or committed)
     # Subtest: v+vi disassociated AND wrong date
     ok 13 - v+vi disassociated AND wrong date
       ---
-      duration_ms: 15.881563
+      duration_ms: 13.30331
       ...
 # PROBE[sqljs] X1 :: CONTROL 200 body={"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false} writes=[idempotency_record]
 # PROBE[sqljs] X2 :: CONTROL 200 body={"valid":false,"reasonCode":"WRONG_SCOPE","message":"Grant school/session mismatch","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false} writes=[idempotency_record]
@@ -102,7 +102,7 @@ TAP version 13
     # Subtest: X cross-school: Oak pass vs Pine visit (Oak verifier, Pine verifier); Pine pass vs Oak visit
     ok 14 - X cross-school: Oak pass vs Pine visit (Oak verifier, Pine verifier); Pine pass vs Oak visit
       ---
-      duration_ms: 30.950222
+      duration_ms: 31.031707
       ...
 # PROBE[sqljs] O consumed setup :: validate valid=true reserve 200/ok() commit 200/ok()
 # PROBE[sqljs] O-revoked :: CONTROL 200 {"valid":false,"reasonCode":"GRANT_REVOKED","message":"Grant revoked","delegationId":"<uuid>","studentId":"<uuid>","state":"revoked","authorizationRevision":1,"consumed":false} writes=[idempotency_record]
@@ -113,39 +113,32 @@ TAP version 13
 # PROBE[sqljs] O-liveOtherStudent :: CONTROL 200 {"valid":false,"reasonCode":"WRONG_SCOPE","message":"Pass is not for a student on this visit","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false} writes=[idempotency_record]
 # PROBE[sqljs] O-creatorIneligible :: CONTROL 200 {"valid":false,"reasonCode":"GRANT_NOT_ACTIVE","message":"Grant is not currently valid","delegationId":"<uuid>","studentId":"<uuid>","state":"active","authorizationRevision":1,"consumed":false} writes=[idempotency_record]
 # PROBE[sqljs] O-consumed :: CONTROL 200 {"valid":false,"reasonCode":"ALREADY_CONSUMED","message":"Grant already consumed","delegationId":"<uuid>","studentId":"<uuid>","state":"consumed","authorizationRevision":1,"consumed":true} writes=[idempotency_record]
-# PROBE[sqljs] O-compare :: variants=9 distinctBodies=9 distinctStatus/headers=2 medianMs={"revoked":0.93,"expired":0.99,"lazyExpiryDue":1.43,"notActive":1.32,"qrExpired":1.21,"liveOtherStudent":1.06,"creatorIneligible":1.06,"consumed":0.98} (observational)
+# PROBE[sqljs] O-compare :: variants=9 distinctBodies=9 distinctStatus/headers=2 medianMs={"revoked":0.98,"expired":1.05,"lazyExpiryDue":0.98,"notActive":1,"qrExpired":0.88,"liveOtherStudent":1.01,"creatorIneligible":0.98,"consumed":1.03} (observational)
 # PROBE[sqljs] O-right-visit :: {"revoked":"200/GRANT_REVOKED/echo=delegationId+studentId+state","expired":"200/GRANT_EXPIRED/echo=delegationId+studentId+state","notActive":"200/GRANT_NOT_ACTIVE/echo=delegationId+studentId+state","qrExpired":"200/QR_EXPIRED/echo=delegationId","creatorIneligible":"200/GRANT_NOT_ACTIVE/echo=delegationId+studentId+state","lazyExpiryDue":"200/GRANT_EXPIRED/echo=delegationId+studentId+state","consumed":"200/ALREADY_CONSUMED/echo=delegationId+studentId+state"}
     # Subtest: O wrong-visit refusals (revoked, expired, lazy-expiry-due, consumed, not-active, creator-ineligible, QR-expired, live other-student, unknown visit, other-school grant) are byte-identical; right-visit grant-state codes recorded
     ok 15 - O wrong-visit refusals (revoked, expired, lazy-expiry-due, consumed, not-active, creator-ineligible, QR-expired, live other-student, unknown visit, other-school grant) are byte-identical; right-visit grant-state codes recorded
       ---
-      duration_ms: 219.072828
+      duration_ms: 174.586958
       ...
 # PROBE[sqljs] F :: empty=422/VALIDATION(opaqueToken and visitId required) domainSql=0 totalSql=3 writes=0 idem=0 dbChanged=[] inputEcho=false | space=200/WRONG_SCOPE(Visit not found in school scope) domainSql=1 totalSql=5 writes=1 idem=1 dbChanged=[idempotency_record] inputEcho=false | notUuid=200/WRONG_SCOPE(Visit not found in school scope) domainSql=1 totalSql=5 writes=1 idem=1 dbChanged=[idempotency_record] inputEcho=false | digits=200/WRONG_SCOPE(Visit not found in school scope) domainSql=1 totalSql=5 writes=1 idem=1 dbChanged=[idempotency_record] inputEcho=false | long300=200/WRONG_SCOPE(Visit not found in school scope) domainSql=1 totalSql=5 writes=1 idem=1 dbChanged=[idempotency_record] inputEcho=false | longUuidRepeat=200/WRONG_SCOPE(Visit not found in school scope) domainSql=1 totalSql=5 writes=1 idem=1 dbChanged=[idempotency_record] inputEcho=false | uuidJunk=200/WRONG_SCOPE(Visit not found in school scope) domainSql=1 totalSql=5 writes=1 idem=1 dbChanged=[idempotency_record] inputEcho=false | leadSpace=200/WRONG_SCOPE(Visit not found in school scope) domainSql=1 totalSql=5 writes=1 idem=1 dbChanged=[idempotency_record] inputEcho=false | trailSpace=200/WRONG_SCOPE(Visit not found in school scope) domainSql=1 totalSql=5 writes=1 idem=1 dbChanged=[idempotency_record] inputEcho=false | trailNewline=200/WRONG_SCOPE(Visit not found in school scope) domainSql=1 totalSql=5 writes=1 idem=1 dbChanged=[idempotency_record] inputEcho=false | tab=200/WRONG_SCOPE(Visit not found in school scope) domainSql=1 totalSql=5 writes=1 idem=1 dbChanged=[idempotency_record] inputEcho=false | sqlOr=200/WRONG_SCOPE(Visit not found in school scope) domainSql=1 totalSql=5 writes=1 idem=1 dbChanged=[idempotency_record] inputEcho=false | sqlDrop=200/WRONG_SCOPE(Visit not found in school scope) domainSql=1 totalSql=5 writes=1 idem=1 dbChanged=[idempotency_record] inputEcho=false | sqlComment=200/WRONG_SCOPE(Visit not found in school scope) domainSql=1 totalSql=5 writes=1 idem=1 dbChanged=[idempotency_record] inputEcho=false | braces=200/WRONG_SCOPE(Visit not found in school scope) domainSql=1 totalSql=5 writes=1 idem=1 dbChanged=[idempotency_record] inputEcho=false | urn=200/WRONG_SCOPE(Visit not found in school scope) domainSql=1 totalSql=5 writes=1 idem=1 dbChanged=[idempotency_record] inputEcho=false | noHyphens=200/WRONG_SCOPE(Visit not found in school scope) domainSql=1 totalSql=5 writes=1 idem=1 dbChanged=[idempotency_record] inputEcho=false | cyrillicA=200/WRONG_SCOPE(Visit not found in school scope) domainSql=1 totalSql=5 writes=1 idem=1 dbChanged=[idempotency_record] inputEcho=false | fullwidthDigit=200/WRONG_SCOPE(Visit not found in school scope) domainSql=1 totalSql=5 writes=1 idem=1 dbChanged=[idempotency_record] inputEcho=false | zeroWidth=200/WRONG_SCOPE(Visit not found in school scope) domainSql=1 totalSql=5 writes=1 idem=1 dbChanged=[idempotency_record] inputEcho=false | nul=200/?(Presentation valid; not consumed) domainSql=8 totalSql=13 writes=4 idem=1 dbChanged=[visit_party,audit_event,idempotency_record] inputEcho=false | emoji=200/WRONG_SCOPE(Visit not found in school scope) domainSql=1 totalSql=5 writes=1 idem=1 dbChanged=[idempotency_record] inputEcho=false | number=200/WRONG_SCOPE(Visit not found in school scope) domainSql=1 totalSql=5 writes=1 idem=1 dbChanged=[idempotency_record] inputEcho=false | nullV=422/VALIDATION(opaqueToken and visitId required) domainSql=0 totalSql=3 writes=0 idem=0 dbChanged=[] inputEcho=false | obj=500/INTERNAL(Unexpected server error) domainSql=1 totalSql=4 writes=0 idem=0 dbChanged=[] inputEcho=false | arr=200/WRONG_SCOPE(Visit not found in school scope) domainSql=1 totalSql=5 writes=1 idem=1 dbChanged=[idempotency_record] inputEcho=false | bool=200/WRONG_SCOPE(Visit not found in school scope) domainSql=1 totalSql=5 writes=1 idem=1 dbChanged=[idempotency_record] inputEcho=false
-# PROBE[sqljs] U raw lookup with UPPER id (sqljs text compare): not found
+# PROBE[sqljs] DONE cases=27
     # Subtest: F malformed visitId -> 422 VALIDATION before any domain DB read, no idempotency record, no writes
     ok 16 - F malformed visitId -> 422 VALIDATION before any domain DB read, no idempotency record, no writes
       ---
-      duration_ms: 321.290573
+      duration_ms: 269.863573
       ...
-# PROBE[sqljs] U :: {"U1-upper":"200 valid=false reason=WRONG_SCOPE neutral=true writes=[idempotency_record] partyRowsOnLower=0","U1-mixed":"200 valid=false reason=WRONG_SCOPE neutral=true writes=[idempotency_record] partyRowsOnLower=0","U1-lower-after":"valid=true partyRows=1","U2-samekey-lower-then-upper":"200/valid=true then 409/IDEMPOTENCY_KEY_REUSE(Idempotency-Key was reused with a different request body)","U2b-samekey-upper-then-lower":"200/valid=false then 409/IDEMPOTENCY_KEY_REUSE(Idempotency-Key was reused with a different request body)","U3-wrong-visit-upper":"200 neutral=true writes=[idempotency_record]","U4-bound-elsewhere-upper":"200 neutral=true writes=[idempotency_record]","U5-reserve-upper":"404/NOT_FOUND(Visit not found)"}
-# PROBE[sqljs] DONE cases=28
-    # Subtest: U upper/mixed-case UUID visitId: consistent, never bypasses binding or the idempotency key
-    ok 17 - U upper/mixed-case UUID visitId: consistent, never bypasses binding or the idempotency key
-      ---
-      duration_ms: 58.627304
-      ...
-    1..17
+    1..16
 ok 1 - P2-112s recheck (sqljs, mode=pre)
   ---
-  duration_ms: 1142.149869
+  duration_ms: 911.601864
   type: 'suite'
   ...
 1..1
-# tests 17
+# tests 16
 # suites 1
-# pass 17
+# pass 16
 # fail 0
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 1565.139792
+# duration_ms 1323.913479
