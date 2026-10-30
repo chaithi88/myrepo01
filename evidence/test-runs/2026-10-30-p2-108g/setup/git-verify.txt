@@ -1,0 +1,25 @@
+# 2026-10-30 16:40:49 CDT
+HEAD f5a52e1209ecbe9b886d8a66e84c664848efec2c branch task/P2-108g-regression
+44cab34b is an ancestor of f5a52e12
+6084f016 is an ancestor of f5a52e12
+9988b283 is an ancestor of f5a52e12
+27c4e6de is an ancestor of f5a52e12
+P2-108f merge into main: 9988b283 Merge QA P2-108f (e87e7be9/44cab34b PASS; AB-PD-06/07/T19 setup fixes)
+# lockfile change 44cab34b..f5a52e12 (empty = none):
+# lockfile change 27c4e6de..f5a52e12:
+# git log 27c4e6de..f5a52e12
+f5a52e12 Merge Backend P2-115b (NF-18: one release per student per school date; OBS-12, OBS-13 fixed)
+45566bac P2-115b: teardown record
+8fae57f5 P2-115b/NF-18: evidence (full suites 0 fail on sql.js+PGlite, tsc, contracts, focused pg, P2-108d pg) + handoff
+efd6e262 P2-115b test fixtures: P2-004 commit-before-revoke and P2-048b (normal flow, confirm-physical scope) reused Jordan/Carol in further same-date sessions after earlier tests in the same file released them; clear those test-local release artefacts first (product rule unchanged). sqljs+PGlite 50/50
+85689a33 P2-115b fix (NF-18): a student is committed / handed over at most once per school date across sessions. studentDateRelease.ts: per-student pg_advisory_xact_lock (no-op on single-connection sql.js/PGlite) + in-tx guard -> 409 ALREADY_CONSUMED, nothing written; wired at delegation commit, party-neutral commit, handoff guardInTx (all modes incl. STANDARD), confirm-physical guardInTx (handed_over only). Lock taken right after the reservation read (OBS-12: losers now ALREADY_CONSUMED). OBS-13: malformed/non-canonical reservationId on delegation commit -> 422 VALIDATION before any DB read. No migration, no startSession/role/contract change. Post-fix 69/69 on sqljs/PGlite/TCP pg; Security oracle (unedited, EXPECT=fixed) 0 failing per isolated case (25/25/77 procs)
+57338175 P2-115b failing-first v2 (NF-18 scope): + G2 different guardians, G3 delegate->guardian, OBS-12 delegate loser code race, OBS-13 malformed reservationId 422, G2/G3 races 24x2/12x3. Pre-fix @62a14fdf: 59/69 fail on sqljs/PGlite/TCP pg; Security oracle probe (PROBE_EXPECT=fixed, unedited) fails on all 3 (G1/G2/G3/STD/GR; D loser VISIT_MISMATCH 7/24+3/12 on pg)
+cf5691ab P2-115b failing-first: student committed/handed over at most once per school date (scenario D two same-date sessions, delegate cross-session, Standard handoff, legacy rows, races 24x2 / 12x3). Pre-fix @ a062fb96 sqljs/PGlite/TCP pg: 36/42 fail; double handed_over reproduced on all 3, races 2/2 and 3/3 successes
+# product paths changed 27c4e6de..f5a52e12
+ .../src/services/authorizationProtocolService.ts   |  18 +
+ .../cloud-api/src/services/dismissalService.ts     |   8 +
+ .../cloud-api/src/services/studentDateRelease.ts   |  63 +++
+ .../test/authorization-protocol-p2-004.test.ts     |   4 +
+ .../cloud-api/test/disassoc-owner-p2-048b.test.ts  |  10 +
+ .../test/student-once-per-date-p2-115b.test.ts     | 557 +++++++++++++++++++++
+ 6 files changed, 660 insertions(+)
