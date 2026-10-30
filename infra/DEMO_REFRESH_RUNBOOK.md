@@ -237,7 +237,22 @@ visit `bbbb2222-…11`, lane L1, Jordan), Pinecrest `…202`.
 5. Stop there. Don't press dismissal handoff or consume buttons; those change dismissal state.
 
 ### 7b. Delegate journey (QR validation only)
-Rule: validate ≠ consume. No reserve-release / commit-consumption in the demo, no QR-bypass, no delegate-without-QR.
+
+> **P2-109 live cutover (rev 4):** the live run writes no journey data (k\*, v, g–j and x are refused on :5432/:4000). Journeys are verified only by
+> `cutover.sh cv` on an identical post-0018 copy (:55432/:4910). Chandra performs the live journeys per
+> [DEMO_SCRIPT.md](../evidence/test-runs/2026-10-30-p2-109-cutover-prep/DEMO_SCRIPT.md).
+Rule: validate ≠ consume. No **delegate** reserve-release / commit-consumption in the demo, no QR-bypass, no delegate-without-QR.
+**P2-109 demo arrangement (RG Coordinator 2:32 PM CT 2026-10-30, under Chandra's mandate to verify the principal journeys):**
+- Guardian journey first, end to end, on visit `bbbb…211` / Jordan (party Avery): arrival (§7a) → fresh driver
+  verification by the Oak Enhanced Verifier (**API only** on the guardian path; the seeded one predates Avery's party,
+  so without it the handoff is 403 `DRIVER_VERIFICATION_REQUIRED`) → Teacher GuardianPickupPanel reserve → commit →
+  authorize (handoff 200, `release_authorized`).
+- Delegate journey on a **different** visit: Oak RCC Operator creates a visit for **Riley Quinn** through
+  `POST /v1/visits` (normal RCC route; no seed, no DB write; `RG_P2109_VISIT_OPTION_APPROVED=1`). Avery's delegation
+  uses `schoolDate` **2026-09-25** (the active session's date; approved). Steps 1–4 below run on Riley's visit and end
+  at the driver verification: an Enhanced handoff for Riley is 403 `AUTHORIZATION_INVALID` (no `authorized_driver`,
+  which only the seed writes). Never validate a delegate on `…11` (that overwrites Avery's row).
+- Exact commands, guards and the row-count allow-list: `evidence/test-runs/2026-10-30-p2-109-cutover-prep/CUTOVER.md`.
 1. **Avery creates a fresh delegation** (Parent → Delegation panel, or `POST /v1/delegations` with
    `studentId`, `delegateName`, `delegateContact`, `schoolDate`, `windowStart`, `windowEnd` in the future,
    `consentAcknowledged:true`). The response carries a one-time `claimToken` (shown once; not stored in clear).
@@ -250,18 +265,25 @@ Rule: validate ≠ consume. No reserve-release / commit-consumption in the demo,
    endpoints by API.
 3. **Staff validates**: Teacher `/pickup` as **Oak Enhanced Verifier** (or pickup staff) → Enhanced verifier panel →
    the operator copies or types the opaque token shown on the **fresh delegate pass** (delegate-web :3004) into the
-   verifier for visit `bbbb2222-…11`. Since Teacher P2-093c there's no seed QR token prefill and no Jordan banner.
+   verifier for the delegate journey's visit — **not** k's guardian visit `bbbb2222-…11` (P2-109 Coordinator decision:
+   no Q3 overwrite; use a different visit/student, see `evidence/test-runs/2026-10-30-p2-109-cutover-prep/CUTOVER.md`).
+   **60 s pass TTL: generate the presentation right before typing the token in.** Each mint invalidates the previous
+   pass and a pass older than 60 s fails; refresh/open the delegate pass immediately before typing. Since Teacher P2-093c there's no seed QR token prefill and no Jordan banner.
    Do **not** set `NEXT_PUBLIC_RIDEGUARD_DEMO_HELPERS`.
    API: `POST /v1/qr-presentations/validate` `{"opaqueToken":"…","visitId":"bbbb2222-2222-4222-8222-222222222211"}`
    + Idempotency-Key → `valid:true, consumed:false`.
    **Side effect:** a valid validate records the delegate as the visit's arriving party for that student
    (`visit_party` upsert). On visit `…11`/Jordan this **overwrites Avery's guardian row** (Q3 behaviour), changing
-   the guardian-arrival demo state. Run the delegate demo after the guardian demo, or on a fresh visit.
+   the guardian-arrival demo state. Run the guardian demo first, and the delegate demo on a **different** visit/student
+   (P2-109: the live demo currently has only visit …11 in the active session, so a second visit needs a Coordinator
+   decision — see CUTOVER.md).
 4. **Record a fresh driver verification (required since P2-101, main 050d719).** After the QR validate (step 3), or
    after a guardian arrival confirm (§7a), and **before any Enhanced handoff**, the Oak Enhanced Verifier records a
    new driver verification on the same visit in Teacher `/pickup` → **EnhancedVerifierPanel**.
-   API: `POST /v1/visits/bbbb2222-2222-4222-8222-222222222211/driver-verifications` + Idempotency-Key, body
+   API: `POST /v1/visits/<visitId>/driver-verifications` + Idempotency-Key, body
    `{driverPersonId, approvedMethod, authorizationRevision, evidenceReference?, expectedVersion?}`.
+   The panel sends `driverPersonId: "delegate-pat-synthetic"`: that UI constant belongs to open NF-14 / decision 12 —
+   do not change it.
    Why: the **seeded** Oak verification predates the newly recorded party, so P2-101 no longer accepts it. Without the
    fresh record, the Enhanced handoff returns 403 `DRIVER_VERIFICATION_REQUIRED`. This is a real write (verification row,
    audit, idempotency). Count it in the before/after row-count delta. Never edit the DB directly, and never backdate it.
