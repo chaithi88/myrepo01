@@ -575,3 +575,69 @@ This is from reading the code; I did not run a live probe.
 **Contract wording unchanged**, per the brief: `GuardianDelegation.claimToken` still reads "returned only on create (hash stored)".
 
 **Status:** in progress (Backend P2-105b). claimToken wording pairs with it once the gate result is known. As reported by Coordinator, P2-105b is assigned to Backend, gated on no client relying on replay to recover the token. It is not recorded as OPEN.
+
+## Part 15: P2-097m, `claimToken` first-201-only and invitation lost-race 409s, as built on main (2026-10-30 ~1:55 PM CT)
+
+Branch `task/P2-097m-claim-token-approve-atomic` from main `e1ca55d`. Contract-only (`packages/contracts`, this handoff). Server read only on main (`/workspace/rideguard`, `nl`/grep); focused server tests run read-only. Synthetic data only. Committed locally; nothing pushed, no remotes.
+
+### Status: built, on main
+P2-105 (`31c8bf7`, NF-13 acceptToken), P2-105b (`f84f90e`, NF-15 claimToken) and P2-107 (`c1a2614` approve/deny, `25f4509` accept; NF-16) are all ancestors of `e1ca55d`. The Part 14 merge gate and "provisional `aa0a49e`" basis are superseded. **`claimToken` is no longer "in progress"**: P2-105b gate PASS (TASK-P2-105b.md:6-13), fix merged. (Security still records NF-13/15 "open pending recheck" in the `e1ca55d` merge subject; that is Security's call, not changed here.)
+
+### Verified line refs at main `e1ca55d`
+| What | Ref |
+|---|---|
+| createDelegation route: beginIdempotent / replay | `register.ts:1281-1288` |
+| createDelegation: completeIdempotent stores `delegationIdempotencyBody(body)` | `register.ts:1291-1300` |
+| createDelegation: full body (token) only on first 201 | `register.ts:1301` |
+| `delegationIdempotencyBody` drops only `claimToken` | `delegationService.ts:258-261` |
+| token mint / hash insert into `delegation_claim.token_hash` / return | `delegationService.ts:335`, `:337-342`, `:347` |
+| `toDto` adds `claimToken`+`claimExpiresAt` only with extras (GET/list never) | `delegationService.ts:79-104` (:101-103) |
+| createInvitation replay / store / first 201 (unchanged from Part 14) | `register.ts:937-944`, `:947-956`, `:957`; `guardianService.ts:265-268` |
+| approve / deny / accept route key check (`beginIdempotent`) | `register.ts:970-977` / `:1008-1015` / `:1045-1052` |
+| `IDEMPOTENCY_KEY_REUSE` | `idempotency.ts:34-40` |
+| lazy sweep `expireOpenInvitations` | `guardianService.ts:348-359` (called :502 accept, :635 decide) |
+| accept: 400 / 404 / 403s | `:84-87` / `:522-524` / `:525-533` |
+| accept: TOKEN_CONSUMED / EXPIRED / NOT_OPEN | `:534-536` / `:538-540` / `:541-545` |
+| accept: conditional UPDATE + row-count gate + re-read classification | `:558-566`, `:566-579` |
+| decide (`decideInvitation` :628): 404 / CROSS_TENANT / SELF_APPROVE | `:656-658` / `:659-661` / `:663-669` |
+| decide: EXPIRED / NOT_OPEN / VERSION_CONFLICT | `:672-674` / `:675-679` / `:680-686` |
+| decide: transaction + conditional UPDATE + gate | `:697-741` (UPDATE :699-706, gate :707-709) |
+| decide: lost-race re-read `throwLostInvitationTransition` (404 if gone :619) | `:609-626` |
+| decide: unique-violation backstop | `:742-748` (`isUniqueViolation` :598-603) |
+
+### Contract changes (`openapi.yaml`)
+- **`Delegation.claimToken`:** description set to the agreed text ("Secret. Returned only in the first 201 of createDelegation. An Idempotency-Key replay returns the same delegation without claimToken (claimExpiresAt still present). Never in GET responses; only the hash is stored. Clients must keep it from the first response."). It was already optional (not in `required`), same as `acceptToken`; no schema shape change.
+- **createDelegation 201:** first-201 vs replay wording with the refs above. **409:** `IDEMPOTENCY_KEY_REUSE` named (route-level, before the 403/restriction checks) with a `keyReuse` ErrorBody example; `PICKUP_RESTRICTED` text unchanged.
+- **approve / deny 409:** re-cited to main; `IDEMPOTENCY_KEY_REUSE` moved first (it is checked by the route before the service; the old text listed it last under "checked in this order", which was wrong); added the lost-race sentence verbatim (all three codes are reachable from `throwLostInvitationTransition`), plus how it is built, the 404-on-vanished-row case, and the unique-violation backstop. Deny text says it inserts no relationship.
+- **accept 409:** re-cited to main; key reuse first; lost-race sentence adjusted to what is built: `INVITATION_TOKEN_CONSUMED`, `INVITATION_EXPIRED`, `INVITATION_NOT_OPEN` (no `VERSION_CONFLICT` on this route). States that since `25f4509` a lost race is a 409, not a 200. No wording implying the old 200 existed in the contract (the 200 description was already "accepted, never includes acceptToken").
+- **createInvitation 201/409, `Invitation.acceptToken`:** "provisional `aa0a49e`" replaced by main `e1ca55d` / P2-105 `31c8bf7`; lines unchanged.
+- Scan: no remaining `aa0a49e`, "provisional P2-105", "merge with or after P2-105" or "as built at `3186fb1`" in `openapi.yaml` or `docs/architecture` (the validator now guards this for openapi.yaml). Historical text in earlier handoff Parts is left as history.
+
+### Fixtures
+- `delegation.created.response.json` (first 201; `claimToken` is the obvious placeholder `claim_SYNTHETIC_P2097M_PLACEHOLDER_NOT_A_TOKEN`).
+- `delegation.created-replay.response.json` (same minus `claimToken`; `claimExpiresAt` kept).
+
+### Validator / tests
+- P2-097k `want` order updated (key reuse first) to match the corrected text.
+- New block `P2-097m` (4 tests): claimToken optional + exact description; createDelegation 201/409; replay fixture equals first minus token (key order ignored, JSONB reorders); lost-race sentences per route, main SHA cited, stale-wording guard.
+- `npm test` (packages/contracts): **passed=213 failed=0** (209 on main `e1ca55d`). Mutation check: replay fixture with `claimToken` → that test FAILs (212/1), restored.
+- Read-only server confirmation (services/cloud-api, sql.js/PGlite, no product edits): `delegation-parent-status-p2-094`, `pg-iso-dto-p2-103`, `delegation-claim-token-{idempotency,cleanup}-p2-105b`, `invitation-token-{idempotency,cleanup}-p2-105`, `invitation-decide-atomic-p2-107`: **54 pass / 0 fail**.
+
+### Contradictions / caveats found in the code (documented, not papered over)
+1. **Accept misclassifies a version-only bump as `INVITATION_NOT_OPEN`.** `importService.ts:608-611` (roster import on an open invitation) bumps `version` without changing state/acceptance. An accept that loses to it re-reads an open, unaccepted, unexpired row and falls through to `INVITATION_NOT_OPEN` ("Invitation state is pending_school_approval", :578). Documented as a caveat in the accept 409. Backend: consider retrying once or a distinct code (product decision, not made here).
+2. **"Only the hash is stored" holds for new writes.** Pre-P2-105b `POST /v1/delegations` idempotency rows (and pre-P2-105 invitation rows) keep the plaintext until the cleanup runs with `--apply` (dry run by default, `src/scripts/strip-invitation-accept-token.ts`, both routes). Operator/Security decision whether the demo DB has been cleaned.
+3. **"Never 5xx" is scoped to the lost race.** Decide's backstop handles unique violations only; any other DB error still surfaces as 5xx, and "Invitation updated but not readable" (`:761-763`) is a 500. If the unique violation comes from the winner's own relationship insert (concurrent relationship from elsewhere), the rollback leaves the invitation at `expectedVersion`, so the re-read returns `VERSION_CONFLICT` with "expected N but invitation is at N" (misleading message, still 409).
+
+### New findings for Security / Backend
+- **(Backend, Low) Concurrent same-key createDelegation / createInvitation can 500 after writing.** Both routes use `completeIdempotent` (plain INSERT), not the NF-8 `completeIdempotentOrReplay` (`idempotency.ts`). Two concurrent same-key requests both miss `beginIdempotent`; for delegations both create a grant + claim, and the second INSERT into `idempotency_record` hits the unique key → 5xx with an extra live delegation and claim hash left behind (invitations: second likely 409 `INVITATION_OPEN`, but a check-then-insert race could also reach the PK). From reading code only; no probe run.
+- **(Security, Info) Approve does not require prior guardian accept.** `decideInvitation` never checks `accepted_at`, so a school admin can approve an invitation whose token was never accepted. Not a contract change; flagged so the SEC-013 possession-step intent can be confirmed (policy, not decided here).
+- **(Backend, Info) createDelegation writes `delegation` and `delegation_claim` outside a transaction** (`delegationService.ts:310-342`); a failure between them leaves a grant without a claim.
+- createDelegation/getDelegation/listDelegations descriptions still say "Contract ahead of implementation — not in Backend P2-002 provisional routes", which is stale (the routes are built). Not changed here (out of this brief); candidate for a later Architect pass.
+
+## Part 16: P2-097n, RG-016 acceptance matrix status refresh (Coordinator P2-097n, docs-only, 2026-10-30 ~2:10 PM CT)
+
+Same branch, second commit. Only status/evidence cells (and the derived Counts) in `docs/architecture/RG016_ACCEPTANCE_MATRIX.md`; criteria text, Rules and Notes unchanged. Pre-check: before the edit the matrix had PRD-009.2 **Unverified** (pending P2-094), PRD-006.4 **Unverified**, PRD-009.1 and T41 already **Not met**, so only 009.2 and 006.4 change status; 009.1/T41 get re-verified evidence.
+- **PRD-009.2 → Met.** P2-096e at main `51f7956` (`evidence/test-runs/2026-10-25-p2-096-rcc-completion-verify/main-51f7956-*.log`, 52/52 real-API) and P2-096v at main `b474535` (`evidence/test-runs/2026-10-25-verify-b474535/SUMMARY.md`, 58/58 real-API, 266/266 vitest); test `apps/rcc/realapi/p2096pending.realapi.test.ts` (B). Caveat kept: sql.js-only harness.
+- **PRD-006.4 → Blocked**, per P2-098 (`evidence/handoffs/TASK-P2-098.md`, `evidence/test-runs/2026-10-25-p2-098-display-staging-scope/`). "Blocked" is not one of the matrix's three defined statuses (Rules section unchanged, per the brief); flagged to Coordinator.
+- **PRD-009.1 / T41 → Not met** (unchanged), re-verified at main `9077a89`: no bus/walker dismissal route; no route writes `absent`, visit `exited` or batch `closed` (refs in the cells).
+- Counts now Met 4 / Not met 2 / Blocked 1 / Unverified 3. Header "as of main `1a6d0f5`" left as is (not a status cell); refreshed cells carry their own SHA.

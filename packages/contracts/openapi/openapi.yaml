@@ -1835,7 +1835,7 @@ paths:
             Invitation created. The first response includes `acceptToken`. A same-key,
             same-body replay returns 201 with the stored invitation, without `acceptToken` and
             with no replay flag. Same key with a different body is 409 `IDEMPOTENCY_KEY_REUSE`.
-            P2-097l, as built with P2-105 (provisional `aa0a49e`): `register.ts:937-944`
+            P2-097l; re-verified (P2-097m) on main `e1ca55d`, where P2-105 `31c8bf7` is merged: `register.ts:937-944`
             replays the stored status/body; `register.ts:947-956` stores
             `guardians.invitationIdempotencyBody(body)` (`guardianService.ts:265-268`, the DTO
             minus `acceptToken`) and sends the full body only on the first 201 (:957).
@@ -1851,8 +1851,9 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           description: |
-            Body is ErrorBody. As built (provisional `aa0a49e`):
+            Body is ErrorBody. As built (main `e1ca55d`, re-verified P2-097m):
             - `IDEMPOTENCY_KEY_REUSE` (`idempotency.ts:34-40`): same `Idempotency-Key`, different body.
+              Checked by the route (`register.ts:937-944`) before the service runs.
             - `RELATIONSHIP_EXISTS` (`guardianService.ts:435`): an active relationship already exists.
             - `INVITATION_OPEN` (`guardianService.ts:445`): an open invitation already exists for the pair.
           content:
@@ -1900,26 +1901,37 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           description: |
-            **P2-097k (as built at `3186fb1`; P2-097l re-cited at provisional P2-105 `aa0a49e`, `guardianService.ts` `decideInvitation`).**
-            Body is ErrorBody. Checked in this order, after 404 `INVITATION_NOT_FOUND`
-            (:607), 403 `CROSS_TENANT_DENIED` (:610) and 403 `SELF_APPROVE_FORBIDDEN`
-            (:613-619):
-            - `INVITATION_EXPIRED` (:622-624): `expiresAt` is at or before the server's
+            **P2-097k; P2-097m re-verified on main `e1ca55d` (P2-105 `31c8bf7`, P2-105b `f84f90e`, P2-107 `c1a2614` merged), `guardianService.ts` `decideInvitation` (:628).**
+            Body is ErrorBody. The route checks the key first (`register.ts:970-977`, `beginIdempotent`):
+            - `IDEMPOTENCY_KEY_REUSE` (`idempotency.ts:34-40`): same `Idempotency-Key`
+              with a different body. A same-key, same-body replay returns the stored
+              response before any check below.
+            Then, after the lazy sweep (:635), 404 `INVITATION_NOT_FOUND` (:656-658),
+            403 `CROSS_TENANT_DENIED` (:659-661) and 403 `SELF_APPROVE_FORBIDDEN` (:663-669),
+            in this order:
+            - `INVITATION_EXPIRED` (:672-674): `expiresAt` is at or before the server's
               current instant (`isAtOrPast`, `util/dbTime.ts:28-31`; the boundary
               `expiresAt == now` counts as expired). Same on every driver since P2-104
               (TASK-P2-104.md:24; TASK-P2-014.md:70).
-            - `INVITATION_NOT_OPEN` (:625-629): state is not `proposed` /
+            - `INVITATION_NOT_OPEN` (:675-679): state is not `proposed` /
               `pending_guardian_approval` / `pending_school_approval` (e.g. `active`,
               `denied`, `revoked`).
-            - `VERSION_CONFLICT` (:630-636): `expectedVersion` is not the current version.
+            - `VERSION_CONFLICT` (:680-686): `expectedVersion` is not the current version.
               Expiry and not-open are reported first because the lazy expiry sweep bumps
               the version.
-            - `IDEMPOTENCY_KEY_REUSE` (`idempotency.ts:34-40`): same `Idempotency-Key`
-              with a different body.
-            A 409 leaves the invitation undecided and creates no relationship. The
-            decision's lazy sweep (`expireOpenInvitations`, :348-359) runs before these
-            checks, marks every overdue open invitation in the school `expired`
-            (version +1), and is not rolled back on a 409.
+            The same 409s (`INVITATION_EXPIRED`, `INVITATION_NOT_OPEN`, `VERSION_CONFLICT`) are
+            returned when a concurrent request changes the invitation after the checks; exactly
+            one transition succeeds; never 5xx. As built (P2-107, NF-16): the approve transition is one
+            conditional UPDATE (still open, not expired at `now`, still at `expectedVersion`)
+            gated on its row count, in one transaction with the relationship insert
+            (:697-741). The loser re-reads the committed row and gets the code above, in the same
+            order (`throwLostInvitationTransition`, :609-626). A unique violation from a
+            concurrent writer is classified the same way (:742-748). A lost race writes nothing.
+            If the row is gone on re-read, the answer is 404 `INVITATION_NOT_FOUND` (:619).
+            A 409 from these checks leaves the invitation undecided and creates no relationship.
+            The lazy sweep (`expireOpenInvitations`, :348-359) runs before these checks, marks
+            every overdue open invitation in the school `expired` (version +1), and is not
+            rolled back on a 409.
           content:
             application/json:
               schema:
@@ -1963,26 +1975,37 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           description: |
-            **P2-097k (as built at `3186fb1`; P2-097l re-cited at provisional P2-105 `aa0a49e`, `guardianService.ts` `decideInvitation`).**
-            Body is ErrorBody. Checked in this order, after 404 `INVITATION_NOT_FOUND`
-            (:607), 403 `CROSS_TENANT_DENIED` (:610) and 403 `SELF_APPROVE_FORBIDDEN`
-            (:613-619):
-            - `INVITATION_EXPIRED` (:622-624): `expiresAt` is at or before the server's
+            **P2-097k; P2-097m re-verified on main `e1ca55d` (P2-105 `31c8bf7`, P2-105b `f84f90e`, P2-107 `c1a2614` merged), `guardianService.ts` `decideInvitation` (:628).**
+            Body is ErrorBody. The route checks the key first (`register.ts:1008-1015`, `beginIdempotent`):
+            - `IDEMPOTENCY_KEY_REUSE` (`idempotency.ts:34-40`): same `Idempotency-Key`
+              with a different body. A same-key, same-body replay returns the stored
+              response before any check below.
+            Then, after the lazy sweep (:635), 404 `INVITATION_NOT_FOUND` (:656-658),
+            403 `CROSS_TENANT_DENIED` (:659-661) and 403 `SELF_APPROVE_FORBIDDEN` (:663-669),
+            in this order:
+            - `INVITATION_EXPIRED` (:672-674): `expiresAt` is at or before the server's
               current instant (`isAtOrPast`, `util/dbTime.ts:28-31`; the boundary
               `expiresAt == now` counts as expired). Same on every driver since P2-104
               (TASK-P2-104.md:24; TASK-P2-014.md:70).
-            - `INVITATION_NOT_OPEN` (:625-629): state is not `proposed` /
+            - `INVITATION_NOT_OPEN` (:675-679): state is not `proposed` /
               `pending_guardian_approval` / `pending_school_approval` (e.g. `active`,
               `denied`, `revoked`).
-            - `VERSION_CONFLICT` (:630-636): `expectedVersion` is not the current version.
+            - `VERSION_CONFLICT` (:680-686): `expectedVersion` is not the current version.
               Expiry and not-open are reported first because the lazy expiry sweep bumps
               the version.
-            - `IDEMPOTENCY_KEY_REUSE` (`idempotency.ts:34-40`): same `Idempotency-Key`
-              with a different body.
-            A 409 leaves the invitation undecided and creates no relationship. The
-            decision's lazy sweep (`expireOpenInvitations`, :348-359) runs before these
-            checks, marks every overdue open invitation in the school `expired`
-            (version +1), and is not rolled back on a 409.
+            The same 409s (`INVITATION_EXPIRED`, `INVITATION_NOT_OPEN`, `VERSION_CONFLICT`) are
+            returned when a concurrent request changes the invitation after the checks; exactly
+            one transition succeeds; never 5xx. As built (P2-107, NF-16): the deny transition is one
+            conditional UPDATE (still open, not expired at `now`, still at `expectedVersion`)
+            gated on its row count, inside a transaction (:697-741; deny inserts no
+            relationship). The loser re-reads the committed row and gets the code above, in the same
+            order (`throwLostInvitationTransition`, :609-626). A unique violation from a
+            concurrent writer is classified the same way (:742-748). A lost race writes nothing.
+            If the row is gone on re-read, the answer is 404 `INVITATION_NOT_FOUND` (:619).
+            A 409 from these checks leaves the invitation undecided and creates no relationship.
+            The lazy sweep (`expireOpenInvitations`, :348-359) runs before these checks, marks
+            every overdue open invitation in the school `expired` (version +1), and is not
+            rolled back on a 409.
           content:
             application/json:
               schema:
@@ -2025,10 +2048,14 @@ paths:
           description: Cross-school/tenant or not invitation owner
         '409':
           description: |
-            **P2-097k (as built at `3186fb1`; P2-097l re-cited at provisional P2-105 `aa0a49e`, `guardianService.ts` `acceptInvitation`).**
-            Body is ErrorBody. Checked in this order, after 400 `INVITE_TOKEN_INVALID`
-            (:84-87), 404 `INVITATION_NOT_FOUND` (:523) and 403 `CROSS_TENANT_DENIED` /
-            `CROSS_SCHOOL_DENIED` / `INVITATION_NOT_YOURS` (:526-532):
+            **P2-097k; P2-097m re-verified on main `e1ca55d` (P2-107 `c1a2614` + `25f4509` merged), `guardianService.ts` `acceptInvitation` (:496).**
+            Body is ErrorBody. The route checks the key first (`register.ts:1045-1052`, `beginIdempotent`):
+            - `IDEMPOTENCY_KEY_REUSE` (`idempotency.ts:34-40`): same `Idempotency-Key`
+              with a different body. A same-key, same-body replay returns the stored
+              response before any check below.
+            Then, after 400 `INVITE_TOKEN_INVALID` (:84-87), the lazy sweep (:502),
+            404 `INVITATION_NOT_FOUND` (:522-524) and 403 `CROSS_TENANT_DENIED` /
+            `CROSS_SCHOOL_DENIED` / `INVITATION_NOT_YOURS` (:525-533), in this order:
             - `INVITATION_TOKEN_CONSUMED` (:534-536): the token was already accepted
               (`acceptedAt` set). Reported before expiry.
             - `INVITATION_EXPIRED` (:538-540): `expiresAt` is at or before the server's
@@ -2037,9 +2064,20 @@ paths:
               (TASK-P2-104.md:24; TASK-P2-014.md:70).
             - `INVITATION_NOT_OPEN` (:541-545): state is not `proposed` /
               `pending_guardian_approval` / `pending_school_approval`.
-            - `IDEMPOTENCY_KEY_REUSE` (`idempotency.ts:34-40`): same `Idempotency-Key`
-              with a different body.
-            A 409 does not accept (no `acceptedAt`, no state change from this check). The
+            There is no `VERSION_CONFLICT` on this route (the body has no `expectedVersion`).
+            The same 409s (`INVITATION_TOKEN_CONSUMED`, `INVITATION_EXPIRED`, `INVITATION_NOT_OPEN`)
+            are returned when a concurrent request changes the invitation after the checks;
+            exactly one accept succeeds; never 5xx. As built (P2-107 `25f4509`): the accept is one
+            conditional UPDATE (unaccepted, open, not expired at `now`, same version) gated on its
+            row count (:558-566). The loser re-reads the row and gets `INVITATION_TOKEN_CONSUMED`
+            if it is now accepted, else `INVITATION_EXPIRED` if it is expired (or the row is gone),
+            else `INVITATION_NOT_OPEN` (:566-579). A lost race is a 409, not a 200, and writes
+            nothing. Caveat, as built: a change that only bumps the version of a still-open,
+            unaccepted invitation (for example a roster import updating its permissions/note,
+            `importService.ts:608-611`) also makes the accept lose, and that case is reported as
+            `INVITATION_NOT_OPEN` although the invitation is still open. A 409 is not stored as the
+            idempotency result (`completeIdempotent` runs only on success), so a retry is processed afresh.
+            A 409 does not accept (no `acceptedAt`, no state change from this request). The
             lazy sweep (`expireOpenInvitations`, :348-359) still runs first and is not
             rolled back.
           content:
@@ -2610,7 +2648,20 @@ paths:
               $ref: '#/components/schemas/CreateDelegationRequest'
       responses:
         '201':
-          description: Delegation created
+          description: |
+            Delegation created. The first response includes `claimToken` and `claimExpiresAt`.
+            A same-key, same-body replay returns 201 with the stored delegation, without
+            `claimToken` (`claimExpiresAt` still present) and with no replay flag. Same key with
+            a different body is 409 `IDEMPOTENCY_KEY_REUSE`.
+            P2-097m, as built on main `e1ca55d` (P2-105b `f84f90e` merged): `register.ts:1281-1288`
+            replays the stored status/body; `register.ts:1291-1300` stores
+            `delegations.delegationIdempotencyBody(body)` (`delegationService.ts:258-261`, the DTO
+            minus `claimToken` only) and sends the full body only on the first 201 (:1301). The
+            token is minted at `delegationService.ts:335` and only `sha256(claimToken)` is
+            stored in `delegation_claim.token_hash` (:337-342); GET /delegations and
+            GET /delegations/{delegationId} map rows without it (`toDto`, :79-104).
+            Fixtures: `delegation.created.response.json` (first) and
+            `delegation.created-replay.response.json` (replay).
           content:
             application/json:
               schema:
@@ -2633,6 +2684,9 @@ paths:
             Generic message; no `restrictionDetail`, restriction ref or custody
             text. Nothing is written. Order: 403 checks first (relationship,
             then `PERMISSION_DENIED`), then restriction.
+            `IDEMPOTENCY_KEY_REUSE` (**P2-097m**, `idempotency.ts:34-40`): same
+            `Idempotency-Key` with a different body. Checked by the route
+            (`register.ts:1281-1288`) before any of the checks above.
           content:
             application/json:
               schema:
@@ -2640,6 +2694,8 @@ paths:
               examples:
                 restricted:
                   value: { code: PICKUP_RESTRICTED, message: This action needs the school office., requestId: req_synthetic_p2_083a }
+                keyReuse:
+                  value: { code: IDEMPOTENCY_KEY_REUSE, message: Idempotency-Key was reused with a different request body, requestId: req-synthetic-p2097m-delegation }
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
   /delegations/{delegationId}:
@@ -4956,7 +5012,11 @@ components:
         createdAt: { type: string, format: date-time }
         claimToken:
           type: string
-          description: One-time plaintext claim token returned only on create (hash stored)
+          description: |
+            Secret. Returned only in the first 201 of createDelegation. An Idempotency-Key
+            replay returns the same delegation without claimToken (claimExpiresAt still
+            present). Never in GET responses; only the hash is stored. Clients must keep it
+            from the first response.
         claimExpiresAt: { type: string, format: date-time }
         consumptionReleaseCommitId: { type: string, format: uuid, nullable: true }
     DelegationListResponse:
@@ -5258,7 +5318,7 @@ components:
           type: string
           minLength: 28
           description: |
-            **Secret.** P2-097j; P2-097l as built with P2-105 (provisional `aa0a49e`). A
+            **Secret.** P2-097j; P2-097l; as built on main since P2-105 `31c8bf7` (re-verified P2-097m at `e1ca55d`). A
             one-time plaintext invitation accept token. Returned only in the first 201 of
             `createInvitation` (POST /invitations). A same-key, same-body replay returns 201 with
             the same invitation, without `acceptToken`. The token is shown once and can't be
