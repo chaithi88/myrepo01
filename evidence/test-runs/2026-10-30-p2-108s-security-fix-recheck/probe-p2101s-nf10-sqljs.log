@@ -1,0 +1,93 @@
+# product=1db6e61f5b77ec9e59fb00044ec397bf0c068eea (tree HEAD=1db6e61f5b77ec9e59fb00044ec397bf0c068eea, evidence-only commits on top) driver=sqljs PROBE_N2=default PROBE_N3=default NF16=fixed NF13=fixed FIXED=1
+TAP version 13
+# PROBE[sqljs] V5 seeded delegation QR 200/ok valid=true reserve 200/ok commit 200/ok
+# PROBE[sqljs] V5 handoff with only the seeded verification: any -> 403/DRIVER_VERIFICATION_REQUIRED writes=[]; named seeded id -> 403/DRIVER_VERIFICATION_REQUIRED writes=[]
+# PROBE[sqljs] V5 fresh verification 201/ok -> handoff 200/ok usesCommit=true
+# Subtest: P2-101s NF-10 recheck (sqljs)
+    # Subtest: V5 seeded Oak Enhanced visit: seeded verification predates the party -> refused; fresh verification -> 200 (runs first: helpers clear seeded dismissals)
+    ok 1 - V5 seeded Oak Enhanced visit: seeded verification predates the party -> refused; fresh verification -> 200 (runs first: helpers clear seeded dismissals)
+      ---
+      duration_ms: 46.304332
+      ...
+# PROBE[sqljs] V1 guardian commit, then verify 201/ok -> handoff 200/ok sameCommit=true
+# PROBE[sqljs] V2 verification recorded BEFORE arrival: handoff any -> 403/DRIVER_VERIFICATION_REQUIRED writes=[] named -> 403/DRIVER_VERIFICATION_REQUIRED writes=[]
+    # Subtest: V1/V2 guardian party: verification after the party -> 200; verification before the party -> 403 (any and named), no writes
+    ok 2 - V1/V2 guardian party: verification after the party -> 200; verification before the party -> 403 (any and named), no writes
+      ---
+      duration_ms: 37.817147
+      ...
+# PROBE[sqljs] V3 guardian-era verification, then QR replace 200/ok + delegate commit 200/ok: handoff any -> 403/DRIVER_VERIFICATION_REQUIRED writes=[] named -> 403/DRIVER_VERIFICATION_REQUIRED writes=[]
+# PROBE[sqljs] V3 other visit's (fresh) verificationId -> 403/DRIVER_VERIFICATION_REQUIRED writes=[]
+# PROBE[sqljs] V3 fresh verification -> handoff 200/ok
+    # Subtest: V3 another party / another visit: guardian-era verification after a Q3 replace + delegate commit -> 403; other visit verificationId -> 403
+    ok 3 - V3 another party / another visit: guardian-era verification after a Q3 replace + delegate commit -> 403; other visit verificationId -> 403
+      ---
+      duration_ms: 33.916598
+      ...
+# PROBE[sqljs] V4 delegate commit rev1, verification rev2 201/ok: handoff any -> 403/DRIVER_VERIFICATION_REQUIRED writes=[] named -> 403/DRIVER_VERIFICATION_REQUIRED
+# PROBE[sqljs] V4 rev1 -> handoff 200/ok
+# PROBE[sqljs] V4 OBS guardian party, verification authorizationRevision=999 201/ok -> handoff 200/ok (no revision compared for guardian parties)
+    # Subtest: V4 delegate party revision binding: verification rev 2 vs commit rev 1 -> 403; rev 1 -> 200. Guardian party revision OBS
+    ok 4 - V4 delegate party revision binding: verification rev 2 vs commit rev 1 -> 403; rev 1 -> 200. Guardian party revision OBS
+      ---
+      duration_ms: 34.186189
+      ...
+# PROBE[sqljs] V6 6-year-old verification (after a 6-year-old party) -> handoff 200/ok (no freshness/expiry window in code or spec 03:41)
+    # Subtest: V6 freshness: no window - party and verification both backdated to 2020 (order kept) -> handoff still accepted
+    ok 5 - V6 freshness: no window - party and verification both backdated to 2020 (order kept) -> handoff still accepted
+      ---
+      duration_ms: 10.353727
+      ...
+# PROBE[sqljs] V7 a random string: verify 201/ok stored person_ref==sent true -> handoff 200/ok
+# PROBE[sqljs] V7 another student's authorized driver person_ref (driver-alice-parent): verify 201/ok stored person_ref==sent true -> handoff 200/ok
+# PROBE[sqljs] V7 another Oak guardian user id (Avery): verify 201/ok stored person_ref==sent true -> handoff 200/ok
+# PROBE[sqljs] V7 a Pine-school user id: verify 201/ok stored person_ref==sent true -> handoff 200/ok
+# PROBE[sqljs] V7 c: delegate party, rev matches, person = the delegation CREATOR (not the delegate): verify 201/ok stored person_ref==sent true -> handoff 200/ok
+# PROBE[sqljs] V7 c: delegate party, rev matches, person = a random string: verify 201/ok stored person_ref==sent true -> handoff 200/ok
+# PROBE[sqljs] V7 c: delegate party, rev matches, person = Pine user id: verify 201/ok stored person_ref==sent true -> handoff 200/ok
+# PROBE[sqljs] V7 c: guardian party, person = a DIFFERENT guardian of the student: verify 201/ok stored person_ref==sent true -> handoff 200/ok
+# PROBE[sqljs] V7 summary accepted=8/8 (person binding absent -> NF-14)
+    # Subtest: V7 steering (a)/(c): driverPersonId is not compared - forged/arbitrary/other-person/other-school ids accepted
+    ok 6 - V7 steering (a)/(c): driverPersonId is not compared - forged/arbitrary/other-person/other-school ids accepted
+      ---
+      duration_ms: 91.401151
+      ...
+# PROBE[sqljs] V7b Oak enhanced_verifier, arbitrary person -> 201/ok
+# PROBE[sqljs] V7b Oak seeded RCC (userOakRcc) -> 403/ROLE_DENIED
+# PROBE[sqljs] V7b rcc_operator only -> 403/ROLE_DENIED
+# PROBE[sqljs] V7b pickup_staff only -> 403/ROLE_DENIED
+# PROBE[sqljs] V7b school_admin only -> 403/ROLE_DENIED
+# PROBE[sqljs] V7b guardian (Avery) -> 403/ROLE_DENIED
+# PROBE[sqljs] V7b Pine enhanced_verifier on Oak visit, Pine school header -> 404/VISIT_NOT_FOUND
+# PROBE[sqljs] V7b Pine enhanced_verifier on Oak visit, Oak school header -> 403/CROSS_SCHOOL_DENIED
+# PROBE[sqljs] V7b Oak verifier on a STANDARD visit -> 403/ENHANCED_ONLY
+# PROBE[sqljs] V7b Oak verifier, empty driverPersonId -> 400/INVALID_VERIFICATION
+# PROBE[sqljs] V7b Oak verifier, authorizationRevision 999 -> 201/ok
+# PROBE[sqljs] V7b Oak verifier, person = 2KB string -> 201/ok
+# PROBE[sqljs] V7b driver_verification.recorded audits on visit=3 verifications=3
+    # Subtest: V7b steering (b): who can create a verification, and with what driverPersonId
+    ok 7 - V7b steering (b): who can create a verification, and with what driverPersonId
+      ---
+      duration_ms: 12.950705
+      ...
+# PROBE[sqljs] V8 Standard handoff -> 200/ok
+    # Subtest: V8 Standard handoff unaffected (no verification, no commit)
+    ok 8 - V8 Standard handoff unaffected (no verification, no commit)
+      ---
+      duration_ms: 4.990496
+      ...
+    1..8
+ok 1 - P2-101s NF-10 recheck (sqljs)
+  ---
+  duration_ms: 438.187466
+  type: 'suite'
+  ...
+1..1
+# tests 8
+# suites 1
+# pass 8
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 870.962735

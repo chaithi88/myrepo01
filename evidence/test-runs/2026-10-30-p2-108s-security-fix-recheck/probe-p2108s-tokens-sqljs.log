@@ -1,0 +1,62 @@
+# product=1db6e61f5b77ec9e59fb00044ec397bf0c068eea (tree HEAD=1db6e61f5b77ec9e59fb00044ec397bf0c068eea, evidence-only commits on top) driver=sqljs PROBE_N2=default PROBE_N3=default NF16=fixed NF13=fixed FIXED=1
+TAP version 13
+# PROBE[sqljs] tables scanned=40 includes idempotency_record=true audit_event=true
+# Subtest: P2-108s NF-13/NF-15 fix recheck (sqljs)
+    # Subtest: T0 guard
+    ok 1 - T0 guard
+      ---
+      duration_ms: 0.653696
+      ...
+# PROBE[sqljs] I1 create -> 201/ok tokenLen=36; tablesContainingPlaintext=[] afterAcceptAndReplay=[]; accept_token_hash=sha256:true; idempotency row status=201 bodyKeys=acceptedAt,createdAt,expiresAt,familyId,guardianDisplayName,guardianUserId,invitationId,issuedByUserId,note,permissions,schoolId,state,studentDisplayName,studentId,version
+# PROBE[sqljs] I1 replay -> 201/ok sameInvitation=true hasAcceptToken=false keys=acceptedAt,createdAt,expiresAt,familyId,guardianDisplayName,guardianUserId,invitationId,issuedByUserId,note,permissions,schoolId,state,studentDisplayName,studentId,version; same key by guardian Casey -> 403/ROLE_DENIED leak=false; accept(original token) -> 200/ok state=pending_school_approval; re-accept -> 409/INVITATION_TOKEN_CONSUMED
+    # Subtest: I1 NF-13: create -> no plaintext acceptToken in any table; same-key replay safe; accept works with the original token; re-accept refused
+    ok 2 - I1 NF-13: create -> no plaintext acceptToken in any table; same-key replay safe; accept works with the original token; re-accept refused
+      ---
+      duration_ms: 38.827705
+      ...
+# PROBE[sqljs] I2 create 201/ok accept 200/ok approve 200/ok state=active activeRels=1; re-invite 409/RELATIONSHIP_EXISTS
+    # Subtest: I2 NF-13 regression: invite -> accept -> approve -> active relationship; second invite for the pair 409
+    ok 3 - I2 NF-13 regression: invite -> accept -> approve -> active relationship; second invite for the pair 409
+      ---
+      duration_ms: 10.286817
+      ...
+# PROBE[sqljs] D1 create -> 201/ok tokenLen=38 claimExpiresAt=2026-10-30T21:56:27.709Z; tablesContainingPlaintext=[] afterReplay=[]; delegation_claim sha256=true; idempotency bodyKeys=authorizationRevision,claimExpiresAt,consumptionReleaseCommitId,createdAt,delegateName,delegationId,parentStatus,schoolDate,schoolId,state,studentId,tenantId,version,windowEnd,windowStart
+# PROBE[sqljs] D1 replay -> 201/ok sameDelegation=true hasClaimToken=false keys=authorizationRevision,claimExpiresAt,consumptionReleaseCommitId,createdAt,delegateName,delegationId,parentStatus,schoolDate,schoolId,state,studentId,tenantId,version,windowEnd,windowStart; same key by Casey -> 403/PERMISSION_DENIED leak=false
+    # Subtest: D1 NF-15: create -> no plaintext claimToken in any table; delegation_claim keeps sha256; same-key replay safe; other actor gets no token
+    ok 4 - D1 NF-15: create -> no plaintext claimToken in any table; delegation_claim keeps sha256; same-key replay safe; other actor gets no token
+      ---
+      duration_ms: 11.337151
+      ...
+# PROBE[sqljs] D2 candidates from DB (all string values >=12 chars in the idempotency row + delegation_claim, incl. token_hash)=16 usableAsBearer=0 outcomes={"200/invalid":45,"414/FST_ERR_MAX_PARAM_LENGTH":3} realTokenInCandidates=false
+    # Subtest: D2 NF-15 bearer-from-DB: no value readable from idempotency_record / delegation_claim works on resolve, approve-access, presentation
+    ok 5 - D2 NF-15 bearer-from-DB: no value readable from idempotency_record / delegation_claim works on resolve, approve-access, presentation
+      ---
+      duration_ms: 29.356721
+      ...
+# PROBE[sqljs] D3 resolve 200/eligible; presentation before approve-access 403/ACCESS_NOT_APPROVED; approve-access 200/eligible; presentation 200/eligible hasQR=true keyVersion=1; renew(presentations) 200/eligible kv=2; renew(/renew) 200/eligible kv=3; unknown token 200/invalid
+    # Subtest: D3 NF-15 regression: legitimate claim -> approve-access -> QR presentation -> renew (both renew routes) with the create-response token
+    ok 6 - D3 NF-15 regression: legitimate claim -> approve-access -> QR presentation -> renew (both renew routes) with the create-response token
+      ---
+      duration_ms: 16.387514
+      ...
+# PROBE[sqljs] L1 seededLegacyTokens=true; dry-run inv={"driver":"sqljs","dryRun":true,"matched":1,"updated":0} del={"driver":"sqljs","dryRun":true,"matched":1,"updated":0} unchanged=true; apply inv={"driver":"sqljs","dryRun":false,"matched":1,"updated":1} del={"driver":"sqljs","dryRun":false,"matched":1,"updated":1}; re-run inv=0/0 del=0/0; tokens left in DB tables=[]; inv body keeps invitationId=true del body keeps delegationId+claimExpiresAt=true; claim after cleanup 200/eligible
+    # Subtest: L1 legacy-row cleanup: dry-run changes nothing; apply removes only the token key; re-run matches 0; claim still works
+    ok 7 - L1 legacy-row cleanup: dry-run changes nothing; apply removes only the token key; re-run matches 0; claim still works
+      ---
+      duration_ms: 18.402646
+      ...
+    1..7
+ok 1 - P2-108s NF-13/NF-15 fix recheck (sqljs)
+  ---
+  duration_ms: 289.093855
+  type: 'suite'
+  ...
+1..1
+# tests 7
+# suites 1
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 699.459899

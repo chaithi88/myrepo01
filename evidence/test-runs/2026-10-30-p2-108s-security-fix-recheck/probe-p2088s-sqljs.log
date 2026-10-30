@@ -1,0 +1,174 @@
+# product=1db6e61f5b77ec9e59fb00044ec397bf0c068eea (tree HEAD=1db6e61f5b77ec9e59fb00044ec397bf0c068eea, evidence-only commits on top) driver=sqljs PROBE_N2=default PROBE_N3=default NF16=fixed NF13=fixed FIXED=1
+TAP version 13
+# PROBE[sqljs] I1 reserve=200/ok keys=delegationId,edgeEpoch,expiresAt,partyType,releaseCommitId,replay,reservationId,sessionId,studentId,visitId partyType=guardian commit=200/ok delegationState=null
+# PROBE[sqljs] I1 row guardian=true delegation_id=null student=true visit=true session=true school=true visit_party=true authz_rev=0
+# PROBE[sqljs] I1 audit actions=release.reserve,release.commit outbox_rows=0
+# PROBE[sqljs] I1 handoff -> 200/ok commitMatches=true
+# PROBE[sqljs] I1 confirm -> 200/ok
+# PROBE[sqljs] I1 handoff with random delegationId on guardian commit -> 403/AUTHORIZATION_INVALID changed=[] leak=false
+# Subtest: P2-088s guardian reserve/commit (sqljs)
+    # Subtest: I1 OPEN-1 guardian path: arrival -> reserve -> commit -> verify -> handoff -> confirm 200; binding + D7/D8
+    ok 1 - I1 OPEN-1 guardian path: arrival -> reserve -> commit -> verify -> handoff -> confirm 200; binding + D7/D8
+      ---
+      duration_ms: 73.361308
+      ...
+# PROBE[sqljs] I1b rev=999 reserve -> 200/ok stored=0
+# PROBE[sqljs] I1b rev=-5 reserve -> 200/ok stored=0
+# PROBE[sqljs] I1b rev=0 reserve -> 200/ok stored=0
+# PROBE[sqljs] I1b delegate route revision 0 (grant rev 1) -> 409/STALE_AUTHORIZATION
+# PROBE[sqljs] I1b party-neutral route on delegate party with revision 0 -> 409/STALE_AUTHORIZATION stored=-
+# PROBE[sqljs] I1b min delegation.authorization_revision=1 (0 never a delegate revision)
+    # Subtest: I1b Q-B revision: guardian row stores 0 for any sent value; stale/mismatched value grants nothing; delegate route still rejects revision mismatch
+    ok 2 - I1b Q-B revision: guardian row stores 0 for any sent value; stale/mismatched value grants nothing; delegate route still rejects revision mismatch
+      ---
+      duration_ms: 29.950344
+      ...
+# PROBE[sqljs] I2 reserve other guardian delegation after guardian arrival -> 409/VISIT_MISMATCH changed=[] leak=false
+# PROBE[sqljs] I2 reserve delegation with no visit_party (no QR) -> 409/VISIT_MISMATCH changed=[] leak=false
+# PROBE[sqljs] I2 party-neutral reserve with no visit_party -> 409/VISIT_MISMATCH changed=[] leak=false
+# PROBE[sqljs] I2 reserve delegation B when A is recorded -> 409/VISIT_MISMATCH changed=[] leak=false
+# PROBE[sqljs] I2 guardian reservation, party now delegate -> party-neutral commit -> 409/VISIT_MISMATCH changed=[] leak=false
+# PROBE[sqljs] I2 guardian reservation via delegation commit route -> 409/DELEGATION_MISMATCH changed=[] leak=false
+# PROBE[sqljs] I2 guardian rid on delegation route -> 409/DELEGATION_MISMATCH
+# PROBE[sqljs] I2 delegate reservation, party now guardian -> party-neutral commit -> 409/VISIT_MISMATCH changed=[] leak=false
+# PROBE[sqljs] I2 delegate reservation, party now guardian -> delegation commit -> 409/VISIT_MISMATCH changed=[] leak=false
+    # Subtest: I2 NF-1: guardian arrival cannot spend another guardian's delegation; delegation without QR party refused; party swaps refused; no write
+    ok 3 - I2 NF-1: guardian arrival cannot spend another guardian's delegation; delegation without QR party refused; party swaps refused; no write
+      ---
+      duration_ms: 81.251095
+      ...
+# PROBE[sqljs] I3 guardian restricted after commit -> handoff -> 403/AUTHORIZATION_INVALID changed=[] leak=false
+# PROBE[sqljs] I3 creator restricted after commit -> handoff -> 403/AUTHORIZATION_INVALID changed=[] leak=false
+# PROBE[sqljs] I3 refusal audit rows (release.*, non-success)=0
+    # Subtest: I3 NF-2 (restricted after commit): guardian + creator refused at handoff, no write, reservation kept (D9)
+    ok 4 - I3 NF-2 (restricted after commit): guardian + creator refused at handoff, no write, reservation kept (D9)
+      ---
+      duration_ms: 37.016224
+      ...
+# PROBE[sqljs] I3 guardian expired after commit -> handoff -> 403/AUTHORIZATION_INVALID changed=[] leak=false
+# PROBE[sqljs] I3 creator expired after commit -> handoff -> 403/AUTHORIZATION_INVALID changed=[] leak=false
+# PROBE[sqljs] I3 refusal audit rows (release.*, non-success)=0
+    # Subtest: I3 NF-2 (expired after commit): guardian + creator refused at handoff, no write, reservation kept (D9)
+    ok 5 - I3 NF-2 (expired after commit): guardian + creator refused at handoff, no write, reservation kept (D9)
+      ---
+      duration_ms: 38.008721
+      ...
+# PROBE[sqljs] I3 guardian unlinked after commit -> handoff -> 403/AUTHORIZATION_INVALID changed=[] leak=false
+# PROBE[sqljs] I3 creator unlinked after commit -> handoff -> 403/AUTHORIZATION_INVALID changed=[] leak=false
+# PROBE[sqljs] I3 refusal audit rows (release.*, non-success)=0
+    # Subtest: I3 NF-2 (unlinked after commit): guardian + creator refused at handoff, no write, reservation kept (D9)
+    ok 6 - I3 NF-2 (unlinked after commit): guardian + creator refused at handoff, no write, reservation kept (D9)
+      ---
+      duration_ms: 32.395416
+      ...
+# PROBE[sqljs] I4 reserve restricted -> 409/VISIT_MISMATCH changed=[] leak=false
+# PROBE[sqljs] I4 commit restricted (restricted between reserve and commit) -> 409/VISIT_MISMATCH changed=[] leak=false
+# PROBE[sqljs] I4 reserve expired -> 409/VISIT_MISMATCH changed=[] leak=false
+# PROBE[sqljs] I4 commit expired (restricted between reserve and commit) -> 409/VISIT_MISMATCH changed=[] leak=false
+# PROBE[sqljs] I4 reserve unlinked -> 409/VISIT_MISMATCH changed=[] leak=false
+# PROBE[sqljs] I4 commit unlinked (restricted between reserve and commit) -> 409/VISIT_MISMATCH changed=[] leak=false
+# PROBE[sqljs] I4 reserve no party (unknown guardian) -> 409/VISIT_MISMATCH changed=[] leak=false
+# PROBE[sqljs] I4 forge unknown-guardian party failed: NOT NULL constraint failed: visit_party.actor_id
+# PROBE[sqljs] I4 shape reserve-restricted = {"s":409,"code":"VISIT_MISMATCH","msg":"Visit arriving party is not a guardian or active delegate for the student","keys":["code","message","requestId"]}
+# PROBE[sqljs] I4 shape commit-restricted = {"s":409,"code":"VISIT_MISMATCH","msg":"Visit arriving party is not a guardian or active delegate for the student","keys":["code","message","requestId"]}
+# PROBE[sqljs] I4 shape reserve-expired = {"s":409,"code":"VISIT_MISMATCH","msg":"Visit arriving party is not a guardian or active delegate for the student","keys":["code","message","requestId"]}
+# PROBE[sqljs] I4 shape commit-expired = {"s":409,"code":"VISIT_MISMATCH","msg":"Visit arriving party is not a guardian or active delegate for the student","keys":["code","message","requestId"]}
+# PROBE[sqljs] I4 shape reserve-unlinked = {"s":409,"code":"VISIT_MISMATCH","msg":"Visit arriving party is not a guardian or active delegate for the student","keys":["code","message","requestId"]}
+# PROBE[sqljs] I4 shape commit-unlinked = {"s":409,"code":"VISIT_MISMATCH","msg":"Visit arriving party is not a guardian or active delegate for the student","keys":["code","message","requestId"]}
+# PROBE[sqljs] I4 shape reserve-noparty = {"s":409,"code":"VISIT_MISMATCH","msg":"No arriving party recorded for this visit and student","keys":["code","message","requestId"]}
+# PROBE[sqljs] I4 shape reserve-unrelated-user-party = {"s":409,"code":"VISIT_MISMATCH","msg":"No arriving party recorded for this visit and student","keys":["code","message","requestId"]}
+# PROBE[sqljs] I4 timing restricted median_ms=1.0
+# PROBE[sqljs] I4 timing unlinked median_ms=1.1
+    # Subtest: I4 restricted/expired/unlinked vs unknown/no-party: same shape at reserve and commit; no detail
+    ok 7 - I4 restricted/expired/unlinked vs unknown/no-party: same shape at reserve and commit; no detail
+      ---
+      duration_ms: 137.582783
+      ...
+# PROBE[sqljs] I4b eligible role=guardian reserve -> 403/ROLE_DENIED changed=[] leak=false
+# PROBE[sqljs] I4b eligible role=teacher reserve -> 403/ROLE_DENIED changed=[] leak=false
+# PROBE[sqljs] I4b eligible role=verifier reserve -> 403/ROLE_DENIED changed=[] leak=false
+# PROBE[sqljs] I4b eligible role=device reserve -> 403/ROLE_DENIED changed=[] leak=false
+# PROBE[sqljs] I4b eligible role=rcc_remote reserve -> 403/ROLE_DENIED changed=[] leak=false
+# PROBE[sqljs] I4b eligible Pine staff, Oak header -> 403/CROSS_SCHOOL_DENIED changed=[] leak=false
+# PROBE[sqljs] I4b eligible Pine staff on Oak visit (Pine header) -> 404/NOT_FOUND {"s":404,"code":"NOT_FOUND","msg":"Session not found","keys":["code","message","requestId"]}
+# PROBE[sqljs] I4b restricted role=guardian reserve -> 403/ROLE_DENIED changed=[] leak=false
+# PROBE[sqljs] I4b restricted role=teacher reserve -> 403/ROLE_DENIED changed=[] leak=false
+# PROBE[sqljs] I4b restricted role=verifier reserve -> 403/ROLE_DENIED changed=[] leak=false
+# PROBE[sqljs] I4b restricted role=device reserve -> 403/ROLE_DENIED changed=[] leak=false
+# PROBE[sqljs] I4b restricted role=rcc_remote reserve -> 403/ROLE_DENIED changed=[] leak=false
+# PROBE[sqljs] I4b restricted Pine staff, Oak header -> 403/CROSS_SCHOOL_DENIED changed=[] leak=false
+# PROBE[sqljs] I4b restricted Pine staff on Oak visit (Pine header) -> 404/NOT_FOUND {"s":404,"code":"NOT_FOUND","msg":"Session not found","keys":["code","message","requestId"]}
+    # Subtest: I4b check order: role/cross-school refusals precede party resolution (restricted and eligible look the same)
+    ok 8 - I4b check order: role/cross-school refusals precede party resolution (restricted and eligible look the same)
+      ---
+      duration_ms: 109.635124
+      ...
+# PROBE[sqljs] I5 Pine staff commit Oak reservation (Pine header) -> 404/RESERVATION_UNKNOWN changed=[] leak=false
+# PROBE[sqljs] I5 Pine staff commit Oak reservation (Oak header) -> 403/CROSS_SCHOOL_DENIED changed=[] leak=false
+# PROBE[sqljs] I5 Pine student on Oak visit -> 409/VISIT_MISMATCH
+# PROBE[sqljs] I5 Pine guardian arrival on Oak visit -> 403/CROSS_SCHOOL_DENIED
+# PROBE[sqljs] I5 unknown visit -> 404/NOT_FOUND
+# PROBE[sqljs] I5 non-UUID visit -> 404/NOT_FOUND
+# PROBE[sqljs] I5 non-UUID reservation commit -> 404/RESERVATION_UNKNOWN
+    # Subtest: I5 cross-school: Pine student on Oak visit, Pine guardian arrival, Pine commit of Oak reservation, no write
+    ok 9 - I5 cross-school: Pine student on Oak visit, Pine guardian arrival, Pine commit of Oak reservation, no write
+      ---
+      duration_ms: 24.619643
+      ...
+# PROBE[sqljs] I6 both-set -> REJECTED CHECK constraint failed: release_reservation_exactly_one_party
+# PROBE[sqljs] I6 neither-set -> REJECTED CHECK constraint failed: release_reservation_exactly_one_party
+# PROBE[sqljs] I6 second committed row same session/student/visit -> REJECTED UNIQUE constraint failed: release_reservation.session_id, release_reservation.student_id, 
+# PROBE[sqljs] I6 control guardian-only uncommitted -> INSERTED
+    # Subtest: I6 migration 0018: XOR + unique enforced by raw inserts
+    ok 10 - I6 migration 0018: XOR + unique enforced by raw inserts
+      ---
+      duration_ms: 7.608236
+      ...
+# PROBE[sqljs] I7 reserve replay -> 200/ok replay=true sameId=true changed=[]
+# PROBE[sqljs] I7 reserve same key different body -> 409/IDEMPOTENCY_KEY_REUSE changed=[] leak=false
+# PROBE[sqljs] I7 same key, other visit+student -> 200/ok replay=false returnedStudent=alice(own) changed=[audit_event,idempotency_record,release_reservation]
+# PROBE[sqljs] I7 same key, other pickup_staff actor, same target -> 200/ok replay=false
+# PROBE[sqljs] I7 same key from Pine school -> 404/NOT_FOUND {"s":404,"code":"NOT_FOUND","msg":"Session not found","keys":["code","message","requestId"]}
+# PROBE[sqljs] I7 commit replay -> 200/ok replay=true sameCommit=true changed=[]
+# PROBE[sqljs] I7 commit same reservation new key (consumed) -> 409/ALREADY_CONSUMED changed=[] leak=false
+# PROBE[sqljs] I7 commit replay after restriction -> 200/ok replay=true (stored body; handoff rechecks)
+# PROBE[sqljs] I7 handoff after replayed commit with restricted guardian -> 403/AUTHORIZATION_INVALID changed=[] leak=false
+# PROBE[sqljs] I7 reserve replay of expired reservation -> 200/ok replay=true expiresAt(stored)=2026-10-30T18:59:33.786Z
+# PROBE[sqljs] I7 commit expired reservation -> 409/RESERVATION_EXPIRED changed=[] leak=false
+    # Subtest: I7 Q-F replays: same key -> replay:true, nothing new written; same key different body -> refused; key reused on another visit/student
+    ok 11 - I7 Q-F replays: same key -> replay:true, nothing new written; same key different body -> refused; key reused on another visit/student
+      ---
+      duration_ms: 81.755803
+      ...
+# PROBE[sqljs] I8 non-UUID cancel (guardian) -> 404/NOT_FOUND changed=[] leak=false
+# PROBE[sqljs] I8 non-UUID cancel (admin) -> 404/NOT_FOUND changed=[] leak=false
+# PROBE[sqljs] I8 create CR -> 201/ok keys=changeRequest,plan,policyNote
+# PROBE[sqljs] I8 cr id=a0a18f8a ver=1 status=undefined
+# PROBE[sqljs] I8 cancel by rcc -> 403/ROLE_DENIED changed=[]
+# PROBE[sqljs] I8 cancel by other guardian -> 403/NOT_REQUEST_OWNER changed=[]
+# PROBE[sqljs] I8 cancel by pine guardian -> 404/NOT_FOUND changed=[]
+# PROBE[sqljs] I8 cancel by pine guardian oak hdr -> 403/CROSS_SCHOOL_DENIED changed=[]
+# PROBE[sqljs] I8 cancel by pine rcc -> 403/ROLE_DENIED changed=[]
+# PROBE[sqljs] I8 cancel by owner -> 200/ok
+# PROBE[sqljs] I8 cancel already-cancelled -> 409/ALREADY_DECIDED
+# PROBE[sqljs] I8 release-reservation cancel route -> 404/ok (no such route)
+    # Subtest: I8 cancel: non-UUID change request -> 404; wrong role/school/guardian refused; already-cancelled refused; no reservation cancel route
+    ok 12 - I8 cancel: non-UUID change request -> 404; wrong role/school/guardian refused; already-cancelled refused; no reservation cancel route
+      ---
+      duration_ms: 68.419372
+      ...
+    1..12
+ok 1 - P2-088s guardian reserve/commit (sqljs)
+  ---
+  duration_ms: 903.507821
+  type: 'suite'
+  ...
+1..1
+# tests 12
+# suites 1
+# pass 12
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1400.598745
