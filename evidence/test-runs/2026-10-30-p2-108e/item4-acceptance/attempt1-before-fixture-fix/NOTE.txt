@@ -1,0 +1,10 @@
+Attempt 1 (efce4fd, 14:52 CDT): pg 120/1/0/0 (121), sqljs 127/1/0/0 (128). The same single failure on both drivers:
+  tests/acceptance/parent-enhanced/priority-negatives.test.ts  "AB-PD-10 validate success payload has no driver identity
+  fields (QR ≠ identity)" — expects valid:true, got valid:false.
+Cause (QA fixture, not product): the test mints a Riley pass and validates it on the DEFAULT visit (IDS.visitOakEnhanced,
+seeded Jordan-only). Since P2-111 (NF-17) that is correctly refused WRONG_SCOPE, the exact behaviour under test in item 2.
+On 66775d3 (P2-108d item 9) the same test passed because pre-P2-111 the API accepted the wrong-visit pass — this is
+the same fixture pattern Backend fixed in services/cloud-api P2-004 (5dea21e) and not in QA's acceptance suite.
+Owner: RG QA (tests/acceptance is QA-owned). Fix (QA path only, assertions unchanged): validate on a visit carrying Riley
+via the suite's own prepareEnhancedVisitBinding helper (already used in the same file). Attempt 2 is the post-fix run.
+Repro: CLOUD_DB_DRIVER=pg RG_QA_PG_ADMIN_URL=<tcp pg> node --import tsx --test tests/acceptance/parent-enhanced/priority-negatives.test.ts  (at efce4fd)
