@@ -719,3 +719,50 @@ Branch `task/P2-097q-qr-validate-binding-order` from main `b2e01c1f` (`b2e01c1fd
 - **(Teacher, Info)** Every `WRONG_SCOPE` message is now "Visit not found in school scope", so teacher-web copy that appends the server message (P2-112t) will show that text for wrong-student/wrong-date/disassociated cases too. Backend already flagged this; Teacher decides.
 - **(Info)** The binding predicate's order (link → disassociation → date) differs from reserve's (date → disassociation → link, :264-267); harmless on validate because every cause maps to the same body.
 - Q3 and PF-2 unchanged and OPEN.
+
+---
+
+## Part 20 — TASK-P2-097r: QR validate `visitId` is canonical lower-case only (Architect, Oct 30 2026)
+
+**Base:** main `e87e7be9` (Backend P2-112c merged; it contains P2-097q `0ff74793`). Branch `task/P2-097r-visitid-canonical-lower`, local only, not pushed. This is merged as-built behavior, not provisional or paired. Decision: P2-112c option (b), as reported by Coordinator. Scope change, as reported by Coordinator: no new ADR and no contract-wide rule in the OpenAPI `info`; the remaining driver split is recorded as a backlog item only.
+
+### Verified at `e87e7be9` (`services/cloud-api/src/services/authorizationProtocolService.ts`)
+- `:521-523`: `if (!isCanonicalLowerUuid(body.visitId)) throw ApiError(422, 'VALIDATION', 'visitId must be a uuid')`, before the first DB read (visit lookup at :525-529). `CANONICAL_LOWER_UUID_RE` is at :1020 with no `/i`. The shared `UUID_RE` (:1018, `/i`) and `isUuid` are unchanged for all other ids.
+- Validate check-order refs moved +3 from `b2e01c1f` for every line after :515 (function :507-685). Lines before :515 are unchanged (:512-514, `validateWrongScope` :461-472, `validateVisitBindingOk` :482-504, `assertVisitStudentLink` :129-148).
+- Backend `test/qr-validate-visitid-case-p2-112c.test.ts`, run unchanged: 46/46 pass.
+
+### Root-cause reconciliation (why PGlite gave `valid: true` with the binding in place)
+- `validateVisitBindingOk` :488 uses `const visitId = String(visit.id)`. That is the **DB row's** id, not the request body value. On Postgres/PGlite, `vehicle_visit.id` is a `uuid` column, so `WHERE id = ?` with an upper-case value case-folds and returns the canonical lower-case row. The binding compare at :145 (`String(dismissal.visit_id) !== visitId`) then compared the canonical id against the seeded binding (Jordan's dismissal → `visitOakEnhanced`, `seed.ts` ~367-376), and they matched.
+- So `valid: true` on PGlite was a real match against the correct visit, not a binding bypass. On sql.js the column is `TEXT` with a byte compare, so the visit lookup missed and returned `WRONG_SCOPE` (a).
+- This is consistent with Backend's P2-112c correction that the P2-112b "WRONG_SCOPE on all drivers" claim came from an unbound or new visit.
+
+### Changes (contracts/docs only)
+- `openapi.yaml` `validateQrPresentation`:
+  - The `visitId` format bullet is rewritten as the as-built rule: canonical lower-case only; otherwise 422 `VALIDATION` "visitId must be a uuid", checked before any DB read, with no writes and no idempotency record. Earlier behavior is recorded as history.
+  - The check-order refs and SHA are refreshed to `e87e7be9`.
+  - The 422 description is updated.
+  - New examples `visitIdUpperCase` and `visitIdMixedCase` are added.
+- `ValidateQrRequest.visitId` now has a `pattern` equal to the server regex. It is on this route only, because only validate enforces the rule.
+- The `ValidateQrResult` refs are updated to :507-685 at `e87e7be9`.
+- New fixtures:
+  - `qr-validate.visitid-upper-case.error.json` and `qr-validate.visitid-mixed-case.error.json` (ErrorBody);
+  - `validate-qr-request.lower.valid.json`, `validate-qr-request.upper-case.invalid.json` and `validate-qr-request.mixed-case.invalid.json` (synthetic seed id `bbbb2222-…-222222222211` and its case variants).
+- `validate-schemas.mjs`:
+  - The P2-097q tests are updated: stale "case-insensitive" and "upper-case UUID is not a 422" text is now banned, and the order refs are checked at `e87e7be9`.
+  - New P2-097r block (3 tests):
+    - the request fixtures pass or fail the schema and the server regex, and the invalid ones are case variants of the valid id;
+    - the 422 fixtures equal the examples and do not echo the input;
+    - the rule is documented on validate, there is no `info` rule, and the lower-case pattern appears only on `ValidateQrRequest.visitId`.
+- `ARCHITECTURE_STATUS.md`: the P2-097q paragraph is updated, and a new Future ADR items row "Canonical lower-case UUIDs contract-wide" is added as **Backlog (Architect recommendation)**. `docs/delivery/BACKLOG.md` is not edited.
+- No ADR, per the scope change.
+
+### Tests
+- `packages/contracts` `npm test`: **passed=228 failed=0**. The P2-097q baseline was 225; this adds 3.
+
+### Findings (reported, not edited)
+- **(Backend, Low)** Beyond Backend's inventory, I found more `/i` UUID regexes at `exceptionsService.ts:2181`, `pickupPlanService.ts:679`, `dismissalService.ts:85` and `guardianArrivalService.ts:24`. They are added to the backlog row.
+- **(Backend, Low)** Cross-case idempotency on validate, per Backend:
+  - lower (200, stored) then UPPER with the same key gives 409 `IDEMPOTENCY_KEY_REUSE`, because the hash is over the raw body;
+  - UPPER (422, not stored) then lower gives a fresh 200.
+  - Both are acceptable as built. Commit's raw-id keying (UPPER then lower gives 409 `ALREADY_CONSUMED`) is in the backlog row.
+- Q3 and PF-2 unchanged and OPEN.

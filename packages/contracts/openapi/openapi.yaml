@@ -1393,42 +1393,46 @@ paths:
           consumed, with nothing echoed. On the correct visit,
           `QR_EXPIRED` and the grant-state codes are unchanged. Lazy expiry
           runs only after the binding check.
-        - **`visitId` format.** A non-UUID `visitId` is 422 `VALIDATION`
-          "visitId must be a uuid" before any DB read (:518-520; was a
-          500 on Postgres/PGlite and a 200 `WRONG_SCOPE` on sql.js). The
-          check is case-insensitive (`UUID_RE` :1015, `/i`), so an
-          upper-case UUID is **not** a 422; what happens next differs by
-          driver (Architect probe at `b2e01c1f`, seeded visit: sql.js 200
-          `WRONG_SCOPE`; PGlite 200 `valid: true`, party recorded under the
-          canonical id). Clients must send the canonical lower-case form.
+        - **`visitId` format: canonical lower-case UUID only (P2-097r /
+          Backend P2-112c, as built at main `e87e7be9`).** Any `visitId`
+          that is not a canonical lower-case UUID (not a UUID, or a UUID
+          with any upper-case letter) is 422 `VALIDATION` "visitId must be
+          a uuid", checked before any DB read (:521-523,
+          `CANONICAL_LOWER_UUID_RE` :1020, no `/i`). Nothing is written and
+          no idempotency record is stored. (Before P2-112b a non-UUID was a
+          500 on Postgres/PGlite; before P2-112c an upper-case UUID was
+          case-folded by the Postgres/PGlite `uuid` column and treated like
+          the lower-case id, but missed on sql.js `TEXT` and gave
+          `WRONG_SCOPE`.) Clients must send the canonical lower-case form.
         - **Check order, as built** (`authorizationProtocolService.ts`
-          `validateQrPresentation` :507-682 and route `register.ts`
-          :1349-1378, main `b2e01c1f`):
+          `validateQrPresentation` :507-685 and route `register.ts`
+          :1349-1378, re-verified at main `e87e7be9`):
           1. Route: 401; 403 `ROLE_DENIED` (`enhanced_verifier` or
              `pickup_staff`); 400 `BAY_FORBIDDEN`; 400
              `IDEMPOTENCY_KEY_MISSING`; idempotency replay or 409
              `IDEMPOTENCY_KEY_REUSE`. Then 422 `VALIDATION`
              "opaqueToken and visitId required" (:512-514), then 422
-             `VALIDATION` "visitId must be a uuid" (:518-520).
+             `VALIDATION` "visitId must be a uuid" (:521-523; canonical
+             lower-case only).
           2. Visit not in the caller's school: `WRONG_SCOPE` (a)
-             (:522-526).
-          3. Unknown token: `QR_UNKNOWN` (:528-548). It comes after the
+             (:525-529).
+          3. Unknown token: `QR_UNKNOWN` (:531-551). It comes after the
              visit check and before any grant or binding check, so an
              unknown token on a visit in scope is `QR_UNKNOWN`.
-          4. Grant missing or other school: `WRONG_SCOPE` (b) (:550-555).
-          5. Binding: `WRONG_SCOPE` (c)-(g) (:557-562).
+          4. Grant missing or other school: `WRONG_SCOPE` (b) (:553-558).
+          5. Binding: `WRONG_SCOPE` (c)-(g) (:560-565).
           6. Presentation expired: `QR_EXPIRED`; echoes `delegationId`
-             only (:564-575).
-          7. Lazy expiry (:577-580), then `GRANT_REVOKED` (:582-593),
-             `GRANT_EXPIRED` (:594-605), `ALREADY_CONSUMED` with
-             `consumed: true` (:606-617), `GRANT_NOT_ACTIVE` for any other
-             state (:618-629).
+             only (:567-578).
+          7. Lazy expiry (:580-583), then `GRANT_REVOKED` (:585-596),
+             `GRANT_EXPIRED` (:597-608), `ALREADY_CONSUMED` with
+             `consumed: true` (:609-620), `GRANT_NOT_ACTIVE` for any other
+             state (:621-632).
           8. Creator no longer eligible (P2-086 R-3):
              `GRANT_NOT_ACTIVE`, "Grant is not currently valid"
-             (:631-652).
-          9. Party write (`recordDelegateVisitParty` :661-668): 409
+             (:634-655).
+          9. Party write (`recordDelegateVisitParty` :664-671): 409
              `VISIT_PARTY_CONFLICT` (P2-097h above), else 200
-             `valid: true` (:670-681).
+             `valid: true` (:673-684).
           Steps 7-8 echo `delegationId`, `studentId`, `state` and
           `authorizationRevision`.
       tags: [Enhanced]
@@ -1499,11 +1503,11 @@ paths:
             `VALIDATION`, before any DB read: "opaqueToken and visitId
             required" when either is missing or empty
             (`authorizationProtocolService.ts:512-514`), or "visitId must
-            be a uuid" when `visitId` is not a UUID (:518-520, P2-097q /
-            Backend P2-112b). The UUID check is case-insensitive: an
-            upper-case UUID is not a 422 (send lower-case; see the
-            description). The input is not echoed. No idempotency record is
-            stored.
+            be a uuid" when `visitId` is not a canonical lower-case UUID
+            (:521-523; P2-097q / Backend P2-112b for non-UUIDs, P2-097r /
+            Backend P2-112c for upper- or mixed-case UUIDs). Clients must
+            send lower-case. The input is not echoed. Nothing is written and
+            no idempotency record is stored.
           content:
             application/json:
               schema:
@@ -1519,6 +1523,18 @@ paths:
                     code: VALIDATION
                     message: visitId must be a uuid
                     requestId: req-synthetic-p2097q-qr
+                visitIdUpperCase:
+                  summary: visitId BBBB2222-2222-4222-8222-222222222211 (upper-case)
+                  value:
+                    code: VALIDATION
+                    message: visitId must be a uuid
+                    requestId: req-synthetic-p2097r-upper
+                visitIdMixedCase:
+                  summary: visitId bBBb2222-2222-4222-8222-222222222211 (mixed case)
+                  value:
+                    code: VALIDATION
+                    message: visitId must be a uuid
+                    requestId: req-synthetic-p2097r-mixed
   /visits/{visitId}/guardian-arrival:
     post:
       operationId: confirmGuardianArrival
@@ -4953,14 +4969,22 @@ components:
       required: [opaqueToken, visitId]
       properties:
         opaqueToken: { type: string }
-        visitId: { type: string, format: uuid }
+        visitId:
+          type: string
+          format: uuid
+          pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+          description: |
+            P2-097r (Backend P2-112c, as built at main `e87e7be9`): canonical
+            lower-case UUID only; anything else is 422 `VALIDATION` "visitId
+            must be a uuid" before any DB read. This pattern is on this
+            route only, because only validate enforces it today.
     ValidateQrResult:
       type: object
       additionalProperties: false
       description: |
         P2-097p. The 200 body of `validateQrPresentation`, mirroring the
-        server's return (`authorizationProtocolService.ts` :507-682, main
-        `b2e01c1f`). Closed, like the other Enhanced protocol results.
+        server's return (`authorizationProtocolService.ts` :507-685, main
+        `e87e7be9`). Closed, like the other Enhanced protocol results.
         `reasonCode` is an open string: the as-built codes are
         `WRONG_SCOPE`, `QR_UNKNOWN`, `QR_EXPIRED`, `GRANT_REVOKED`,
         `GRANT_EXPIRED`, `ALREADY_CONSUMED` and `GRANT_NOT_ACTIVE` (order
