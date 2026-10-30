@@ -1,0 +1,139 @@
+P2-105b focused P2-094 delegation files on TCP pg only (RG_P2094_DRIVERS=pg, QA harness 127.0.0.1:55307) | src=8902cf5 | Fri Oct 30 13:43:02 CDT 2026 | --test-concurrency=2
+TAP version 13
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-049","file":"/workspace/rideguard-wt-backend-p2105/services/cloud-api/test/delegate-pass-invalid-null-p2-094.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55307,"urlHost":"127.0.0.1","urlPort":55307,"url":"postgresql://rg_p2105:***@127.0.0.1:55307/rg_p2105b_198d8655d7224e2d","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55307,"current_database":"rg_p2105b_198d8655d7224e2d","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-30T18:43:03.870Z"}
+# Subtest: P2-094 invalid/denied delegate-pass null fields (pg)
+    # Subtest: invalid-token snapshots (unknown and empty token): schoolDate, windowStart, windowEnd and timezone are null, never ""
+    ok 1 - invalid-token snapshots (unknown and empty token): schoolDate, windowStart, windowEnd and timezone are null, never ""
+      ---
+      duration_ms: 43.139045
+      ...
+    # Subtest: denied snapshot (claim school != grant school): null schoolDate/windows/timezone, no other school leaked
+    ok 2 - denied snapshot (claim school != grant school): null schoolDate/windows/timezone, no other school leaked
+      ---
+      duration_ms: 10.398343
+      ...
+    1..2
+ok 1 - P2-094 invalid/denied delegate-pass null fields (pg)
+  ---
+  duration_ms: 403.504249
+  type: 'suite'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-049","file":"/workspace/rideguard-wt-backend-p2105/services/cloud-api/test/delegate-pass-timezone-p2-094.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55307,"urlHost":"127.0.0.1","urlPort":55307,"url":"postgresql://rg_p2105:***@127.0.0.1:55307/rg_p2105b_84ec1ded79f04e65","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55307,"current_database":"rg_p2105b_84ec1ded79f04e65","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-30T18:43:03.681Z"}
+# Subtest: P2-094 delegate-pass school timezone (pg)
+    # Subtest: resolve: windowLabel + timezone in school tz — Los Angeles, PDT afternoon (Chicago would say 5:00 PM CT)
+    ok 1 - resolve: windowLabel + timezone in school tz — Los Angeles, PDT afternoon (Chicago would say 5:00 PM CT)
+      ---
+      duration_ms: 80.069938
+      ...
+    # Subtest: resolve: windowLabel + timezone in school tz — Honolulu, no DST, UTC date is the next day (Chicago would say 8:00 PM CT)
+    ok 2 - resolve: windowLabel + timezone in school tz — Honolulu, no DST, UTC date is the next day (Chicago would say 8:00 PM CT)
+      ---
+      duration_ms: 9.224038
+      ...
+    # Subtest: resolve: windowLabel + timezone in school tz — Honolulu during US standard time (offset unchanged at -10)
+    ok 3 - resolve: windowLabel + timezone in school tz — Honolulu during US standard time (offset unchanged at -10)
+      ---
+      duration_ms: 5.820738
+      ...
+    # Subtest: resolve: windowLabel + timezone in school tz — Los Angeles, day after DST ends (PST -8; a fixed -7 would say 4:00 PM)
+    ok 4 - resolve: windowLabel + timezone in school tz — Los Angeles, day after DST ends (PST -8; a fixed -7 would say 4:00 PM)
+      ---
+      duration_ms: 4.650687
+      ...
+    # Subtest: resolve: windowLabel + timezone in school tz — Los Angeles, window spans fall-back (1:30 AM PDT then 1:30 AM PST): specific names per end
+    ok 5 - resolve: windowLabel + timezone in school tz — Los Angeles, window spans fall-back (1:30 AM PDT then 1:30 AM PST): specific names per end
+      ---
+      duration_ms: 4.904838
+      ...
+    # Subtest: resolve: windowLabel + timezone in school tz — Los Angeles, window spans spring-forward (1:30 AM PST then 3:30 AM PDT)
+    ok 6 - resolve: windowLabel + timezone in school tz — Los Angeles, window spans spring-forward (1:30 AM PST then 3:30 AM PDT)
+      ---
+      duration_ms: 5.242013
+      ...
+    # Subtest: resolve: windowLabel + timezone in school tz — Chicago school unchanged (regression)
+    ok 7 - resolve: windowLabel + timezone in school tz — Chicago school unchanged (regression)
+      ---
+      duration_ms: 6.397445
+      ...
+    # Subtest: all four claim routes (resolve, approve-access, mint, renew) carry timezone America/Los_Angeles and a label in that zone
+    ok 8 - all four claim routes (resolve, approve-access, mint, renew) carry timezone America/Los_Angeles and a label in that zone
+      ---
+      duration_ms: 25.882999
+      ...
+    # Subtest: all four claim routes (resolve, approve-access, mint, renew) carry timezone Pacific/Honolulu and a label in that zone
+    ok 9 - all four claim routes (resolve, approve-access, mint, renew) carry timezone Pacific/Honolulu and a label in that zone
+      ---
+      duration_ms: 19.386547
+      ...
+    # Subtest: two schools with different zones: each pass uses its own school (Oak Pacific/Honolulu, Pine America/Chicago)
+    ok 10 - two schools with different zones: each pass uses its own school (Oak Pacific/Honolulu, Pine America/Chicago)
+      ---
+      duration_ms: 13.891424
+      ...
+    # Subtest: a stored timezone that is not a valid IANA zone: no 500; timezone null; label shown in UTC
+    ok 11 - a stored timezone that is not a valid IANA zone: no 500; timezone null; label shown in UTC
+      ---
+      duration_ms: 6.087356
+      ...
+    1..11
+ok 2 - P2-094 delegate-pass school timezone (pg)
+  ---
+  duration_ms: 532.18894
+  type: 'suite'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-049","file":"/workspace/rideguard-wt-backend-p2105/services/cloud-api/test/delegation-dto-time-p2-094.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55307,"urlHost":"127.0.0.1","urlPort":55307,"url":"postgresql://rg_p2105:***@127.0.0.1:55307/rg_p2105b_5becb981117844f1","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55307,"current_database":"rg_p2105b_5becb981117844f1","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-30T18:43:04.641Z"}
+# Subtest: P2-094 delegation DTO times (pg)
+    # Subtest: create, list and by-id read return schoolDate YYYY-MM-DD (same day as sent) and ISO windowStart/windowEnd/createdAt
+    ok 1 - create, list and by-id read return schoolDate YYYY-MM-DD (same day as sent) and ISO windowStart/windowEnd/createdAt
+      ---
+      duration_ms: 29.346948
+      ...
+    # Subtest: seeded delegations list: every time field is ISO / YYYY-MM-DD
+    ok 2 - seeded delegations list: every time field is ISO / YYYY-MM-DD
+      ---
+      duration_ms: 2.901493
+      ...
+    1..2
+ok 3 - P2-094 delegation DTO times (pg)
+  ---
+  duration_ms: 445.242665
+  type: 'suite'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-049","file":"/workspace/rideguard-wt-backend-p2105/services/cloud-api/test/delegation-parent-status-p2-094.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55307,"urlHost":"127.0.0.1","urlPort":55307,"url":"postgresql://rg_p2105:***@127.0.0.1:55307/rg_p2105b_3414942d39ae4766","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55307,"current_database":"rg_p2105b_3414942d39ae4766","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-30T18:43:04.639Z"}
+# Subtest: P2-094 delegation parentStatus vs guardian pickup (pg)
+    # Subtest: contract text: Delegation.parentStatus enum has no "active" and maps "active / consumed → completed" (P2-020a)
+    ok 1 - contract text: Delegation.parentStatus enum has no "active" and maps "active / consumed → completed" (P2-020a)
+      ---
+      duration_ms: 1.930227
+      ...
+    # Subtest: guardian Enhanced pickup with no delegation: active grant still reads state active (parentStatus unchanged = contract value for active); grant row unchanged (D9)
+    ok 2 - guardian Enhanced pickup with no delegation: active grant still reads state active (parentStatus unchanged = contract value for active); grant row unchanged (D9)
+      ---
+      duration_ms: 131.686093
+      ...
+    # Subtest: the delegate's own consumed grant reads state consumed, parentStatus completed, with its release commit id
+    ok 3 - the delegate's own consumed grant reads state consumed, parentStatus completed, with its release commit id
+      ---
+      duration_ms: 30.413439
+      ...
+    # Subtest: every listed grant: parentStatus is a function of its own state only
+    ok 4 - every listed grant: parentStatus is a function of its own state only
+      ---
+      duration_ms: 3.52274
+      ...
+    1..4
+ok 4 - P2-094 delegation parentStatus vs guardian pickup (pg)
+  ---
+  duration_ms: 498.867326
+  type: 'suite'
+  ...
+1..4
+# tests 19
+# suites 4
+# pass 19
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1845.971005
+exit=0

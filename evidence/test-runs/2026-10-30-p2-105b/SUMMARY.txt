@@ -1,0 +1,31 @@
+P2-105b (Security NF-15) delegation claimToken in idempotency_record.response_body (POST /v1/delegations) — Backend
+Branch task/P2-105-invitation-token-idempotency, on top of the Step A tip 42594c7 (4dac2df + REBASE-READY), main 6e95e91.
+Commits: e4edf1f failing-first tests + pre-fix | 11cdfd0 fix | 8902cf5 cleanup + test | evidence commit | run date Fri Oct 30 2026, ~13:40-13:50 CT | throwaway pg 18 on 127.0.0.1:55307, fresh DB per open, dropped | synthetic only | --test-concurrency=2
+
+GATE (before any code change): PASS. No consumer recovers claimToken or the pass/QR by resending POST /v1/delegations with
+the same Idempotency-Key:
+  apps/parent-web/src/api/cloudClient.ts:191-213 createDelegation uses a fresh key per call (newIdempotencyKey('deleg-create'), :41-46), no retry
+  apps/parent-web/src/components/DelegationPanel.tsx:74-75 takes claimToken from the first 201 only; :204 list re-display uses
+     d.claimToken ?? d.demoClaimToken from GET /v1/delegations (only the seeded Jordan token is attached client-side, cloudClient.ts:176-185)
+  apps/parent-mobile: no delegation create flow; apps/delegate-web: only /v1/claims/:claimToken (claim from the URL), no POST /v1/delegations
+  packages/*: no POST /v1/delegations caller
+  tests/e2e (p2-035, p2-085), tests/e2e-journeys/p2-091/lib/common.ts:176-178, tests/acceptance p2-054/p2-085: all read claimToken from the first 201; none replay the key
+
+NEW TESTS test/delegation-claim-token-idempotency-p2-105b.test.ts (3 per driver: (3)+(1) stored row has no claimToken key or
+substring + first 201 token resolves; (2) replay before/after use returns the same delegation without claimToken; (4) different
+body -> 409 IDEMPOTENCY_KEY_REUSE, stored hash/body unchanged)
+  PRE-FIX (src 42594c7): sqljs 1 pass/2 fail, PGlite 1/2, pg 1/2 -> 3/9 [prefix-new-tests-3drivers.txt]
+     stored body contains claimToken; same-key replay returns claimToken (before use) on all 3 drivers
+  POST-FIX: 9/9 (+ cleanup test 3/3) = 12/12 [postfix-new-tests-3drivers.txt]
+CLEANUP stripDelegationClaimTokens (src/db/cleanup/stripDelegationClaimTokens.ts) + script src/scripts/strip-invitation-accept-token.ts
+  now covers acceptToken (POST /v1/invitations) and claimToken (POST /v1/delegations); dry run by default; --apply = UPDATE only, idempotent.
+  Test test/delegation-claim-token-cleanup-p2-105b.test.ts 3/3 drivers (dry run writes nothing, only claimToken removed, claimExpiresAt kept,
+  controls on other routes unchanged incl. invitation acceptToken, re-run 0, replay 201 w/o token, claim still resolves).
+  Script smoke on a fresh empty throwaway pg DB: dry run / apply / re-apply all matched 0, exit 0; DB dropped [cleanup-script-smoke-pg.txt]
+  Not run on the demo or any real DB.
+FOCUSED 3 drivers incl. pg: P2-105b new + P2-105 invitation files: 62/62 incl. sqljs/PGlite P2-094 delegation files [focused-3drivers-pg.txt]
+  P2-094 delegation files on pg (RG_P2094_DRIVERS=pg): 19/19 [focused-p2094-delegation-pg.txt]
+FULL sql.js: 1062 tests, 1061 pass, 0 fail, 1 skip (1054 + 8 new) [full-sqljs.txt]
+FULL PGlite: 1062 / 1061 / 0 / 1 skip [full-pglite.txt]
+tsc 0 [tsc.txt] | contracts 206 passed / 0 failed [contracts.txt]
+No authorization, seed, migration or contract changes.
