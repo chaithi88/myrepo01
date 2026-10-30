@@ -1,0 +1,196 @@
+▶ P2-108g item 2: NF-18 one release per student per school date (real HTTP, TCP pg; 409 + no writes oracle)
+  ✔ G0 setup: seeded session (today, Enhanced); fixture: active authorized_driver for Riley; Casey becomes a second guardian of Riley: school approves the seeded pending Casey->Riley invitation (API) (56.416034ms)
+  ✔ G1 control (single session, today+4): Avery full Enhanced release in ONE session -> handed_over; exactly one release that date (168.695175ms)
+  ✖ A (today+1) guardian Avery releases in S1 (full), then Avery again in S2 (same date): S2 commit 409, nothing written; S2 handoff 403 AUTHORIZATION_INVALID; first release intact (211.785537ms)
+    AssertionError [ERR_ASSERTION]: A-commit: second same-date release must be refused with 409: 200 {"releaseCommitId":"4f2ef85f-ea3a-436e-a7b2-365d79b2a250","reservationId":"74b0fe60-0cf8-4998-b9b8-fba45963f60f","partyType":"guardian","delegationId":null,"studentId":"44444444-4444-4444-8444-444444444405","visitId":"0ba10e4c-d422-419b-94fb-3b6e2595edcd","delegationState":null,"replay":false,"staffAlertRecommended":false}
+    
+    200 !== 409
+    
+        at expectRefused (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108g/nf18-two-session-journey.test.ts:115:10)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async guardianSecond (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108g/nf18-two-session-journey.test.ts:224:5)
+        at async TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108g/nf18-two-session-journey.test.ts:297:5)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: 200,
+      expected: 409,
+      operator: 'strictEqual'
+    }
+
+  ✖ B (today+2) two different guardians: Avery releases in S1 (full), Casey in S2: S2 commit 409, nothing written; first release intact (178.209963ms)
+    AssertionError [ERR_ASSERTION]: B-commit: second same-date release must be refused with 409: 200 {"releaseCommitId":"e3e30004-2bf8-4adb-aa71-b19b5ecfb519","reservationId":"40b3593b-3c32-452b-a040-026b48d99fc1","partyType":"guardian","delegationId":null,"studentId":"44444444-4444-4444-8444-444444444405","visitId":"1d39f149-e2af-499f-9264-28a4cc251a88","delegationState":null,"replay":false,"staffAlertRecommended":false}
+    
+    200 !== 409
+    
+        at expectRefused (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108g/nf18-two-session-journey.test.ts:115:10)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async guardianSecond (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108g/nf18-two-session-journey.test.ts:224:5)
+        at async TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108g/nf18-two-session-journey.test.ts:304:5)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: 200,
+      expected: 409,
+      operator: 'strictEqual'
+    }
+
+  ✖ C (today) delegate releases first in the seeded session S1 (QR validate -> reserve -> commit -> handoff -> confirm), then guardian Avery in S2: S2 commit 409, nothing written; grant consumed once; first release intact (224.945161ms)
+    AssertionError [ERR_ASSERTION]: C-commit: second same-date release must be refused with 409: 200 {"releaseCommitId":"2e6222cd-ac65-467a-ad12-f2e729371262","reservationId":"489a6be1-302e-4a6e-8c07-900a96c2cd9d","partyType":"guardian","delegationId":null,"studentId":"44444444-4444-4444-8444-444444444405","visitId":"5558f54a-bc76-487c-af9b-79422efbee77","delegationState":null,"replay":false,"staffAlertRecommended":false}
+    
+    200 !== 409
+    
+        at expectRefused (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108g/nf18-two-session-journey.test.ts:115:10)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async guardianSecond (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108g/nf18-two-session-journey.test.ts:224:5)
+        at async TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108g/nf18-two-session-journey.test.ts:327:5)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: 200,
+      expected: 409,
+      operator: 'strictEqual'
+    }
+
+  ✖ D (today+3) STANDARD pickup in both sessions: S1 handoff + confirm (handed_over); S2 handoff 409, nothing written; S2 confirm also refused, nothing written; first release intact (140.469605ms)
+    AssertionError [ERR_ASSERTION]: D-handoff: second same-date release must be refused with 409: 200 {"dismissalId":"ad8adae7-75bb-41ad-86cb-352620a733a2","sessionId":"1f3ca3a7-b91a-4414-b99b-83ba193d663d","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444405","visitId":"f3f26dad-2838-4dba-ab1f-70ccd7b4511b","state":"release_authorized","releaseCommitId":"84f2a05f-26c6-44f3-9f9f-503510b20f1f","version":5,"classroomId":"room-101"}
+    
+    200 !== 409
+    
+        at expectRefused (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108g/nf18-two-session-journey.test.ts:115:10)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108g/nf18-two-session-journey.test.ts:341:5)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: 200,
+      expected: 409,
+      operator: 'strictEqual'
+    }
+
+  ✖ E (today+5) confirm-physical guard: STANDARD S1 release_authorized; S2 handoff 409 (S1 only authorized); legacy second release_authorized in S2 (pre-fix API or documented fixture); S1 confirm 200; S2 confirm 409, nothing written (152.847354ms)
+    AssertionError [ERR_ASSERTION]: E-handoff-while-S1-authorized: second same-date release must be refused with 409: 200 {"dismissalId":"070eba6c-4c1a-497e-a178-f9a3f347bdde","sessionId":"3de99b1d-fb6f-4b0c-ae91-1ceafee758f9","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444405","visitId":"a054b906-46fd-4196-a56f-119b674cffb5","state":"release_authorized","releaseCommitId":"f9e72aca-6458-494b-b5c6-eb07c45f4611","version":5,"classroomId":"room-101"}
+    
+    200 !== 409
+    
+        at expectRefused (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108g/nf18-two-session-journey.test.ts:115:10)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108g/nf18-two-session-journey.test.ts:356:5)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: 200,
+      expected: 409,
+      operator: 'strictEqual'
+    }
+
+  ✔ G2 control (today+6, two sessions, different students): Riley released in S1 does not block Jordan in S2 - Standard handoff+confirm for Jordan in S2 -> 200 (101.021788ms)
+✖ P2-108g item 2: NF-18 one release per student per school date (real HTTP, TCP pg; 409 + no writes oracle) (2152.706377ms)
+ℹ tests 8
+ℹ suites 1
+ℹ pass 3
+ℹ fail 5
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2677.523245
+
+✖ failing tests:
+
+test at tests/acceptance/p2-108g/nf18-two-session-journey.test.ts:2:19721
+✖ A (today+1) guardian Avery releases in S1 (full), then Avery again in S2 (same date): S2 commit 409, nothing written; S2 handoff 403 AUTHORIZATION_INVALID; first release intact (211.785537ms)
+  AssertionError [ERR_ASSERTION]: A-commit: second same-date release must be refused with 409: 200 {"releaseCommitId":"4f2ef85f-ea3a-436e-a7b2-365d79b2a250","reservationId":"74b0fe60-0cf8-4998-b9b8-fba45963f60f","partyType":"guardian","delegationId":null,"studentId":"44444444-4444-4444-8444-444444444405","visitId":"0ba10e4c-d422-419b-94fb-3b6e2595edcd","delegationState":null,"replay":false,"staffAlertRecommended":false}
+  
+  200 !== 409
+  
+      at expectRefused (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108g/nf18-two-session-journey.test.ts:115:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async guardianSecond (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108g/nf18-two-session-journey.test.ts:224:5)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108g/nf18-two-session-journey.test.ts:297:5)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 200,
+    expected: 409,
+    operator: 'strictEqual'
+  }
+
+test at tests/acceptance/p2-108g/nf18-two-session-journey.test.ts:2:20251
+✖ B (today+2) two different guardians: Avery releases in S1 (full), Casey in S2: S2 commit 409, nothing written; first release intact (178.209963ms)
+  AssertionError [ERR_ASSERTION]: B-commit: second same-date release must be refused with 409: 200 {"releaseCommitId":"e3e30004-2bf8-4adb-aa71-b19b5ecfb519","reservationId":"40b3593b-3c32-452b-a040-026b48d99fc1","partyType":"guardian","delegationId":null,"studentId":"44444444-4444-4444-8444-444444444405","visitId":"1d39f149-e2af-499f-9264-28a4cc251a88","delegationState":null,"replay":false,"staffAlertRecommended":false}
+  
+  200 !== 409
+  
+      at expectRefused (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108g/nf18-two-session-journey.test.ts:115:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async guardianSecond (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108g/nf18-two-session-journey.test.ts:224:5)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108g/nf18-two-session-journey.test.ts:304:5)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 200,
+    expected: 409,
+    operator: 'strictEqual'
+  }
+
+test at tests/acceptance/p2-108g/nf18-two-session-journey.test.ts:2:20736
+✖ C (today) delegate releases first in the seeded session S1 (QR validate -> reserve -> commit -> handoff -> confirm), then guardian Avery in S2: S2 commit 409, nothing written; grant consumed once; first release intact (224.945161ms)
+  AssertionError [ERR_ASSERTION]: C-commit: second same-date release must be refused with 409: 200 {"releaseCommitId":"2e6222cd-ac65-467a-ad12-f2e729371262","reservationId":"489a6be1-302e-4a6e-8c07-900a96c2cd9d","partyType":"guardian","delegationId":null,"studentId":"44444444-4444-4444-8444-444444444405","visitId":"5558f54a-bc76-487c-af9b-79422efbee77","delegationState":null,"replay":false,"staffAlertRecommended":false}
+  
+  200 !== 409
+  
+      at expectRefused (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108g/nf18-two-session-journey.test.ts:115:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async guardianSecond (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108g/nf18-two-session-journey.test.ts:224:5)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108g/nf18-two-session-journey.test.ts:327:5)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 200,
+    expected: 409,
+    operator: 'strictEqual'
+  }
+
+test at tests/acceptance/p2-108g/nf18-two-session-journey.test.ts:2:23273
+✖ D (today+3) STANDARD pickup in both sessions: S1 handoff + confirm (handed_over); S2 handoff 409, nothing written; S2 confirm also refused, nothing written; first release intact (140.469605ms)
+  AssertionError [ERR_ASSERTION]: D-handoff: second same-date release must be refused with 409: 200 {"dismissalId":"ad8adae7-75bb-41ad-86cb-352620a733a2","sessionId":"1f3ca3a7-b91a-4414-b99b-83ba193d663d","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444405","visitId":"f3f26dad-2838-4dba-ab1f-70ccd7b4511b","state":"release_authorized","releaseCommitId":"84f2a05f-26c6-44f3-9f9f-503510b20f1f","version":5,"classroomId":"room-101"}
+  
+  200 !== 409
+  
+      at expectRefused (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108g/nf18-two-session-journey.test.ts:115:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108g/nf18-two-session-journey.test.ts:341:5)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 200,
+    expected: 409,
+    operator: 'strictEqual'
+  }
+
+test at tests/acceptance/p2-108g/nf18-two-session-journey.test.ts:2:24708
+✖ E (today+5) confirm-physical guard: STANDARD S1 release_authorized; S2 handoff 409 (S1 only authorized); legacy second release_authorized in S2 (pre-fix API or documented fixture); S1 confirm 200; S2 confirm 409, nothing written (152.847354ms)
+  AssertionError [ERR_ASSERTION]: E-handoff-while-S1-authorized: second same-date release must be refused with 409: 200 {"dismissalId":"070eba6c-4c1a-497e-a178-f9a3f347bdde","sessionId":"3de99b1d-fb6f-4b0c-ae91-1ceafee758f9","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444405","visitId":"a054b906-46fd-4196-a56f-119b674cffb5","state":"release_authorized","releaseCommitId":"f9e72aca-6458-494b-b5c6-eb07c45f4611","version":5,"classroomId":"room-101"}
+  
+  200 !== 409
+  
+      at expectRefused (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108g/nf18-two-session-journey.test.ts:115:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108g/nf18-two-session-journey.test.ts:356:5)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 200,
+    expected: 409,
+    operator: 'strictEqual'
+  }
