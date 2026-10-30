@@ -1,0 +1,52 @@
+# product=e87e7be9 (worktree HEAD=e87e7be9439b89222704980325a25f9153f1e855, non-evidence diff vs e87e7be9: 0 files) tree=/workspace/rideguard-wt-security-p2112s-e87 driver=pg mode=post probe=probe-p2106s-tokens.test.mts PROBE_CASE_EXPECT=claim
+TAP version 13
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-112s","file":"/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2106s-tokens.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55883,"urlHost":"127.0.0.1","urlPort":55883,"url":"postgresql://rgsec:***@127.0.0.1:55883/rg_sec_p2112s_8d66dd86629f4f95","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55883,"current_database":"rg_sec_p2112s_8d66dd86629f4f95","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-30T20:50:15.970Z"}
+# PROBE[pg/fixed] T0 port=55883 db=rg_sec_p2112s_8d66dd86629f4f95
+# Subtest: P2-106s NF-15 delegation claimToken at rest (pg)
+    # Subtest: T0 guard
+    ok 1 - T0 guard
+      ---
+      duration_ms: 2.146842
+      ...
+# PROBE[pg/fixed] D1 create -> 201/ok claimToken present=true len=38 claimExpiresAt=2026-10-30T23:50:16.045Z
+# PROBE[pg/fixed] D1 idempotency_record found=true actor=Avery:true target=school:true status=201 plaintextClaimTokenInResponseBody=false inAnyIdempotencyRow=false; delegation_claim stores sha256=true plaintext=false
+# PROBE[pg/fixed] D1 same-key replay -> 201/ok sameDelegationId=true claimToken-returned-again=false keys=authorizationRevision,claimExpiresAt,consumptionReleaseCommitId,createdAt,delegateName,delegationId,parentStatus,schoolDate,schoolId,state,studentId,tenantId,version,windowEnd,windowStart
+# PROBE[pg/fixed] D1 same key + body by another guardian (Casey) -> 403/PERMISSION_DENIED token-leaked=false
+    # Subtest: D1 create -> raw idempotency row, claim-table hash, same-key replay, other-actor same key
+    ok 2 - D1 create -> raw idempotency row, claim-table hash, same-key replay, other-actor same key
+      ---
+      duration_ms: 27.816951
+      ...
+# PROBE[pg/fixed] D2 token source=create response (fixed: not in DB); GET claim -> 200/eligible; approve-access -> 200/eligible; presentations -> 200/eligible hasPresentation=true (no Authorization header on any)
+    # Subtest: D2 impact: the stored token is a bearer credential for the public claim routes (resolve, approve-access, QR presentation)
+    ok 3 - D2 impact: the stored token is a bearer credential for the public claim routes (resolve, approve-access, QR presentation)
+      ---
+      duration_ms: 20.842629
+      ...
+# PROBE[pg/fixed] D3 resolve -> 200/eligible; approve-access -> 200/eligible; presentation -> 200/eligible keys=accessApproved,apiGaps,childLabel,claimTokenFingerprint,generatedAt,instructions,outcome,presentation,schoolDate,schoolName,source,timezone,windowEnd,windowLabel,windowStart; renew -> 200/eligible; unknown token -> 200/invalid hasPresentation=false
+    # Subtest: D3 regression: create -> claim -> approve-access -> QR presentation -> renew works with the token from the create response
+    ok 4 - D3 regression: create -> claim -> approve-access -> QR presentation -> renew works with the token from the create response
+      ---
+      duration_ms: 20.764648
+      ...
+# PROBE[pg/fixed] D4 rows=5 acceptToken-in-rows=false claimToken-in-rows=false 'inv_'-prefix-in-rows=false; invite replay -> 201/ok hasAcceptToken=false; delegation replay -> 201/ok hasClaimToken=false
+    # Subtest: D4 NF-13 cross-check: no invitation acceptToken / claimToken anywhere in idempotency_record after create+replay of both
+    ok 5 - D4 NF-13 cross-check: no invitation acceptToken / claimToken anywhere in idempotency_record after create+replay of both
+      ---
+      duration_ms: 14.438809
+      ...
+    1..5
+ok 1 - P2-106s NF-15 delegation claimToken at rest (pg)
+  ---
+  duration_ms: 458.015437
+  type: 'suite'
+  ...
+1..1
+# tests 5
+# suites 1
+# pass 5
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 848.754336

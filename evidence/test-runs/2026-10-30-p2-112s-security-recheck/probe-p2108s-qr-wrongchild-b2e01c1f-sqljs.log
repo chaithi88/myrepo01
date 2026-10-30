@@ -1,0 +1,71 @@
+# product=b2e01c1f (worktree HEAD=ce61cca8dc7f4b0aafe4ebffeb9b79569f1a8f35, non-evidence diff vs b2e01c1f: 0 files) tree=/workspace/rideguard-wt-security-p2112s driver=sqljs mode=post probe=probe-p2108s-qr-wrongchild.test.mts PROBE_CASE_EXPECT=claim
+TAP version 13
+# PROBE[sqljs] Q0 validate 200/ok valid=true reason=null studentId=A visitEcho=yes reserve 200/ok commit 200/ok verify 201/ok handoff 200/ok confirm 200/ok dA={"state":"handed_over","ver":3,"commit":"b5e10cc3"}
+# Subtest: P2-108s (C) QR validate student<->visit binding (sqljs)
+    # Subtest: Q0 control: pass for A on A's own visit -> validate, reserve, commit, verify, handoff, confirm all 200
+    ok 1 - Q0 control: pass for A on A's own visit -> validate, reserve, commit, verify, handoff, confirm all 200
+      ---
+      duration_ms: 45.591139
+      ...
+# PROBE[sqljs] Q1 validate(pass A, visit B-only) -> 200/ok valid=false reason=WRONG_SCOPE studentId=null visitEcho=no; visit_party on vB=[] audits=[]
+# PROBE[sqljs] Q1 follow-through: reserve(del A, student A, vB) 409/VISIT_MISMATCH; reserve(del A, student B, vB) 409/STUDENT_MISMATCH; party-neutral reserve(vB,B) 409/VISIT_MISMATCH; party-neutral reserve(vB,A) 409/VISIT_MISMATCH; verify 201/ok; handoff(dB) named 403/AUTHORIZATION_INVALID any 403/AUTHORIZATION_INVALID; dB before={"state":"ready_for_pickup","ver":1,"commit":null} after={"state":"ready_for_pickup","ver":1,"commit":null} commitsB 0->0
+    # Subtest: Q1 same school: pass for A validated against a visit carrying ONLY B -> follow reserve/commit/handoff; B must not be released
+    ok 2 - Q1 same school: pass for A validated against a visit carrying ONLY B -> follow reserve/commit/handoff; B must not be released
+      ---
+      duration_ms: 19.128396
+      ...
+# PROBE[sqljs] Q2 validate 200/ok valid=true reason=null studentId=A visitEcho=yes reserve A 200/ok commit A 200/ok; handoff(dB) with A's verification 403/AUTHORIZATION_INVALID; confirm(dB, A's commitId) 409/RELEASE_COMMIT_MISMATCH; reserve(del A, student B) 409/STUDENT_MISMATCH; party-neutral reserve(vAB,B) 409/VISIT_MISMATCH; handoff(dA) 200/ok; dB={"state":"ready_for_pickup","ver":1,"commit":null} commitsB=0
+    # Subtest: Q2 same school, shared car: visit carries A and B; A's delegate completes A legitimately; B must not ride on A's commit
+    ok 3 - Q2 same school, shared car: visit carries A and B; A's delegate completes A legitimately; B must not ride on A's commit
+      ---
+      duration_ms: 20.168954
+      ...
+# PROBE[sqljs] Q3 Oak verifier: pass A vs Pine visit -> 200/ok valid=false reason=WRONG_SCOPE studentId=null visitEcho=no; Pine verifier: pass A vs Pine visit -> 200/ok valid=false reason=WRONG_SCOPE studentId=null visitEcho=no; Oak verifier: Pine pass C vs Oak visit -> 200/ok valid=false reason=WRONG_SCOPE studentId=null visitEcho=no; visit_party 2->2; Pine RCC reserve(del A, A, vC) 404/NOT_FOUND, (del A, C, vC) 404/NOT_FOUND; Oak RCC reserve(del C, C, vB) 404/NOT_FOUND; dC={"state":"ready_for_pickup","ver":1,"commit":null}
+    # Subtest: Q3 cross-school: Oak pass vs Pine visit (Oak verifier and Pine verifier); Pine pass vs Oak visit -> WRONG_SCOPE, no writes, no Pine/Oak release
+    ok 4 - Q3 cross-school: Oak pass vs Pine visit (Oak verifier and Pine verifier); Pine pass vs Oak visit -> WRONG_SCOPE, no writes, no Pine/Oak release
+      ---
+      duration_ms: 12.679274
+      ...
+# PROBE[sqljs] Q4a validate 200/ok valid=true reason=null studentId=A visitEcho=yes; plan changed (dismissal -> vC); re-validate on old vA 200/ok valid=false reason=WRONG_SCOPE studentId=null visitEcho=no; reserve on old vA 409/VISIT_MISMATCH; handoff(dA, vA) 409/NOT_ASSOCIATED; dA={"state":"ready_for_pickup","ver":1,"commit":null}
+# PROBE[sqljs] Q4b validate 200/ok valid=true reason=null studentId=A visitEcho=yes; A removed from vA (visit_student); re-validate 200/ok valid=false reason=WRONG_SCOPE studentId=null visitEcho=no; reserve 409/VISIT_MISMATCH; handoff(dA unbound, vA) 409/NOT_ASSOCIATED; dA={"state":"ready_for_pickup","ver":1,"commit":null}
+# PROBE[sqljs] Q4c validate 200/ok valid=true reason=null studentId=A visitEcho=yes reserve 200/ok; plan changed to vC; commit 409/VISIT_MISMATCH; handoff(dA, old vA) 409/NOT_ASSOCIATED; handoff(dA, vC, no commit there) 403/DRIVER_VERIFICATION_REQUIRED; dA={"state":"ready_for_pickup","ver":1,"commit":null}
+# PROBE[sqljs] Q4d validate 200/ok valid=true reason=null studentId=A visitEcho=yes; delegation revoked; re-validate 200/ok valid=false reason=GRANT_REVOKED studentId=A visitEcho=no; reserve 409/VISIT_MISMATCH(Visit arriving party is not a guardian or active delegate for the student)
+    # Subtest: Q4 changed plan/visit: A validated on vA, then (a) dismissal re-bound to vC, (b) A removed from vA, (c) re-bound after reserve before commit, (d) delegation revoked after validate
+    ok 5 - Q4 changed plan/visit: A validated on vA, then (a) dismissal re-bound to vC, (b) A removed from vA, (c) re-bound after reserve before commit, (d) delegation revoked after validate
+      ---
+      duration_ms: 35.649026
+      ...
+# PROBE[sqljs] Q6 validate(other-date session) 200/ok valid=false reason=WRONG_SCOPE studentId=null visitEcho=no; reserve 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-10-30 does not match session school_date 2027-03-03); handoff 403/AUTHORIZATION_INVALID(No committed release authorization for this dismissal and visit); d={"state":"ready_for_pickup","ver":1,"commit":null}
+    # Subtest: Q6 wrong-day: pass for A (delegation school_date = seed date) validated against A's visit in a session on another date -> follow reserve/handoff
+    ok 6 - Q6 wrong-day: pass for A (delegation school_date = seed date) validated against A's visit in a session on another date -> follow reserve/handoff
+      ---
+      duration_ms: 6.684195
+      ...
+# PROBE[sqljs] Q5c control B guardian arrival 200/ok() reserve 200/ok() commit 200/ok() verify 201/ok handoff(dB) 200/ok()
+    # Subtest: Q5c control (no stray validate): B guardian arrival -> reserve -> commit -> verify -> handoff
+    ok 7 - Q5c control (no stray validate): B guardian arrival -> reserve -> commit -> verify -> handoff
+      ---
+      duration_ms: 12.178751
+      ...
+# PROBE[sqljs] Q5 stray validate 200/ok valid=false reason=WRONG_SCOPE studentId=null visitEcho=no; B guardian arrival 200/ok() reserve 200/ok() commit 200/ok() verify 201/ok handoff(dB) 200/ok(); same pass on A's real visit validate 200/ok valid=true reason=null studentId=A visitEcho=yes reserve 200/ok; visit_party vB=[{"student_id":"B","delegation_id":null,"source":"checkpoint_confirm"}]
+# PROBE[sqljs] SUMMARY validate-accepts-unlinked-visit=[]
+    # Subtest: Q5 stray party row from Q1-style validate does not block or hijack the legitimate flows on that visit (B via guardian arrival; A on own visit)
+    ok 8 - Q5 stray party row from Q1-style validate does not block or hijack the legitimate flows on that visit (B via guardian arrival; A on own visit)
+      ---
+      duration_ms: 17.668935
+      ...
+    1..8
+ok 1 - P2-108s (C) QR validate student<->visit binding (sqljs)
+  ---
+  duration_ms: 349.137897
+  type: 'suite'
+  ...
+1..1
+# tests 8
+# suites 1
+# pass 8
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 796.483719

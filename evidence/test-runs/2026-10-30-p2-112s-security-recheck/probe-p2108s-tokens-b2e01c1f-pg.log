@@ -1,0 +1,64 @@
+# product=b2e01c1f (worktree HEAD=ce61cca8dc7f4b0aafe4ebffeb9b79569f1a8f35, non-evidence diff vs b2e01c1f: 0 files) tree=/workspace/rideguard-wt-security-p2112s driver=pg mode=post probe=probe-p2108s-tokens.test.mts PROBE_CASE_EXPECT=claim
+TAP version 13
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-112s","file":"/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2108s-tokens.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55883,"urlHost":"127.0.0.1","urlPort":55883,"url":"postgresql://rgsec:***@127.0.0.1:55883/rg_sec_p2112s_1c84a942a5e7478a","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55883,"current_database":"rg_sec_p2112s_1c84a942a5e7478a","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-30T20:37:10.211Z"}
+# PROBE[pg] tables scanned=48 includes idempotency_record=true audit_event=true
+# PROBE[pg] T0 port=55883 db=rg_sec_p2112s_1c84a942a5e7478a
+# Subtest: P2-108s NF-13/NF-15 fix recheck (pg)
+    # Subtest: T0 guard
+    ok 1 - T0 guard
+      ---
+      duration_ms: 1.916187
+      ...
+# PROBE[pg] I1 create -> 201/ok tokenLen=36; tablesContainingPlaintext=[] afterAcceptAndReplay=[]; accept_token_hash=sha256:true; idempotency row status=201 bodyKeys=acceptedAt,createdAt,expiresAt,familyId,guardianDisplayName,guardianUserId,invitationId,issuedByUserId,note,permissions,schoolId,state,studentDisplayName,studentId,version
+# PROBE[pg] I1 replay -> 201/ok sameInvitation=true hasAcceptToken=false keys=acceptedAt,createdAt,expiresAt,familyId,guardianDisplayName,guardianUserId,invitationId,issuedByUserId,note,permissions,schoolId,state,studentDisplayName,studentId,version; same key by guardian Casey -> 403/ROLE_DENIED leak=false; accept(original token) -> 200/ok state=pending_school_approval; re-accept -> 409/INVITATION_TOKEN_CONSUMED
+    # Subtest: I1 NF-13: create -> no plaintext acceptToken in any table; same-key replay safe; accept works with the original token; re-accept refused
+    ok 2 - I1 NF-13: create -> no plaintext acceptToken in any table; same-key replay safe; accept works with the original token; re-accept refused
+      ---
+      duration_ms: 105.675187
+      ...
+# PROBE[pg] I2 create 201/ok accept 200/ok approve 200/ok state=active activeRels=1; re-invite 409/RELATIONSHIP_EXISTS
+    # Subtest: I2 NF-13 regression: invite -> accept -> approve -> active relationship; second invite for the pair 409
+    ok 3 - I2 NF-13 regression: invite -> accept -> approve -> active relationship; second invite for the pair 409
+      ---
+      duration_ms: 27.219062
+      ...
+# PROBE[pg] D1 create -> 201/ok tokenLen=38 claimExpiresAt=2026-10-30T23:37:10.480Z; tablesContainingPlaintext=[] afterReplay=[]; delegation_claim sha256=true; idempotency bodyKeys=authorizationRevision,claimExpiresAt,consumptionReleaseCommitId,createdAt,delegateName,delegationId,parentStatus,schoolDate,schoolId,state,studentId,tenantId,version,windowEnd,windowStart
+# PROBE[pg] D1 replay -> 201/ok sameDelegation=true hasClaimToken=false keys=authorizationRevision,claimExpiresAt,consumptionReleaseCommitId,createdAt,delegateName,delegationId,parentStatus,schoolDate,schoolId,state,studentId,tenantId,version,windowEnd,windowStart; same key by Casey -> 403/PERMISSION_DENIED leak=false
+    # Subtest: D1 NF-15: create -> no plaintext claimToken in any table; delegation_claim keeps sha256; same-key replay safe; other actor gets no token
+    ok 4 - D1 NF-15: create -> no plaintext claimToken in any table; delegation_claim keeps sha256; same-key replay safe; other actor gets no token
+      ---
+      duration_ms: 54.306349
+      ...
+# PROBE[pg] D2 candidates from DB (all string values >=12 chars in the idempotency row + delegation_claim, incl. token_hash)=14 usableAsBearer=0 outcomes={"200/invalid":42} realTokenInCandidates=false
+    # Subtest: D2 NF-15 bearer-from-DB: no value readable from idempotency_record / delegation_claim works on resolve, approve-access, presentation
+    ok 5 - D2 NF-15 bearer-from-DB: no value readable from idempotency_record / delegation_claim works on resolve, approve-access, presentation
+      ---
+      duration_ms: 43.82611
+      ...
+# PROBE[pg] D3 resolve 200/eligible; presentation before approve-access 403/ACCESS_NOT_APPROVED; approve-access 200/eligible; presentation 200/eligible hasQR=true keyVersion=1; renew(presentations) 200/eligible kv=2; renew(/renew) 200/eligible kv=3; unknown token 200/invalid
+    # Subtest: D3 NF-15 regression: legitimate claim -> approve-access -> QR presentation -> renew (both renew routes) with the create-response token
+    ok 6 - D3 NF-15 regression: legitimate claim -> approve-access -> QR presentation -> renew (both renew routes) with the create-response token
+      ---
+      duration_ms: 53.26986
+      ...
+# PROBE[pg] L1 seededLegacyTokens=true; dry-run inv={"driver":"pg","dryRun":true,"matched":1,"updated":0} del={"driver":"pg","dryRun":true,"matched":1,"updated":0} unchanged=true; apply inv={"driver":"pg","dryRun":false,"matched":1,"updated":1} del={"driver":"pg","dryRun":false,"matched":1,"updated":1}; re-run inv=0/0 del=0/0; tokens left in DB tables=[]; inv body keeps invitationId=true del body keeps delegationId+claimExpiresAt=true; claim after cleanup 200/eligible
+    # Subtest: L1 legacy-row cleanup: dry-run changes nothing; apply removes only the token key; re-run matches 0; claim still works
+    ok 7 - L1 legacy-row cleanup: dry-run changes nothing; apply removes only the token key; re-run matches 0; claim still works
+      ---
+      duration_ms: 61.430117
+      ...
+    1..7
+ok 1 - P2-108s NF-13/NF-15 fix recheck (pg)
+  ---
+  duration_ms: 812.020851
+  type: 'suite'
+  ...
+1..1
+# tests 7
+# suites 1
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1323.290295

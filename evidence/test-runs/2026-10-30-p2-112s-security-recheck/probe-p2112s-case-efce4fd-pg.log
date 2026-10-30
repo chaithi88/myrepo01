@@ -1,0 +1,679 @@
+# product=efce4fd (worktree HEAD=d009dbddd13d168267f79b32b648c87a69987159, non-evidence diff vs efce4fd: 0 files) tree=/workspace/rideguard-wt-security-p2111s driver=pg mode=pre probe=probe-p2112s-case.test.mts PROBE_CASE_EXPECT=claim
+TAP version 13
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-112s","file":"/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55883,"urlHost":"127.0.0.1","urlPort":55883,"url":"postgresql://rgsec:***@127.0.0.1:55883/rg_sec_p2112s_09faac4b4de44e55","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55883,"current_database":"rg_sec_p2112s_09faac4b4de44e55","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-30T20:31:23.078Z"}
+# PROBE[pg] root-cause probe: SELECT ... FROM vehicle_visit WHERE id = <UPPER seeded visit> -> FOUND, returned id lower-case canonical (uuid column: text literal cast to uuid, case-insensitive)
+# PROBE[pg] P0 x lower: 200 valid valid=true neutral=false domainSql=8 writes=[visit_party,audit_event,idempotency_record] idem=1 visit_party(stored)=lower | lower-case downstream reserve 200/ok() commit 200/ok() handoff 200/ok()
+# Subtest: P2-112s case-variant matrix (pg, expect=claim)
+    # Subtest: P0 x lower
+    ok 1 - P0 x lower
+      ---
+      duration_ms: 97.352595
+      ...
+# PROBE[pg] P0 x upper: 200 valid valid=true neutral=false domainSql=8 writes=[visit_party,audit_event,idempotency_record] idem=1 visit_party(stored)=lower | sameKey->lower 409/IDEMPOTENCY_KEY_REUSE | lower-case downstream reserve 200/ok() commit 200/ok() handoff 200/ok()
+    # Subtest: P0 x upper
+    not ok 2 - P0 x upper
+      ---
+      duration_ms: 69.234853
+      location: '/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:3:9617'
+      failureType: 'testCodeFailure'
+      error: |-
+        P0 x upper: claim says neutral WRONG_SCOPE on every driver, got {"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"<uuid>","studentId":"<uuid>","state":"active","authorizationRevision":1,"consumed":false,"visitId":"<uuid>","sessionId":"<uuid>"} writes=[visit_party,audit_event,idempotency_record]
+        + actual - expected
+        
+        + '{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"f085d56f-8407-4cc3-a553-f1e162e368c7","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"0702e777-0429-44f8-b5ed-336d42eac0ee","sessionId":"bbbb2222-2222-4222-8222-222222222201"}'
+        - '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      actual: '{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"f085d56f-8407-4cc3-a553-f1e162e368c7","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"0702e777-0429-44f8-b5ed-336d42eac0ee","sessionId":"bbbb2222-2222-4222-8222-222222222201"}'
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:180:49)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+# PROBE[pg] P0 x mixed: 200 valid valid=true neutral=false domainSql=8 writes=[visit_party,audit_event,idempotency_record] idem=1 visit_party(stored)=lower | sameKey->lower 409/IDEMPOTENCY_KEY_REUSE | lower-case downstream reserve 200/ok() commit 200/ok() handoff 200/ok()
+    # Subtest: P0 x mixed
+    not ok 3 - P0 x mixed
+      ---
+      duration_ms: 67.757474
+      location: '/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:3:9617'
+      failureType: 'testCodeFailure'
+      error: |-
+        P0 x mixed: claim says neutral WRONG_SCOPE on every driver, got {"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"<uuid>","studentId":"<uuid>","state":"active","authorizationRevision":1,"consumed":false,"visitId":"<uuid>","sessionId":"<uuid>"} writes=[visit_party,audit_event,idempotency_record]
+        + actual - expected
+        
+        + '{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"2dcb36d4-e561-40fe-a12e-4eedcd92a26a","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"afc1e549-a31c-438a-b844-97594cf24b0d","sessionId":"bbbb2222-2222-4222-8222-222222222201"}'
+        - '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      actual: '{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"2dcb36d4-e561-40fe-a12e-4eedcd92a26a","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"afc1e549-a31c-438a-b844-97594cf24b0d","sessionId":"bbbb2222-2222-4222-8222-222222222201"}'
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:180:49)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+# PROBE[pg] i x lower: 200 WRONG_SCOPE valid=false neutral=false domainSql=4 writes=[idempotency_record] idem=1 visit_party(stored)=none | downstream reserve(lower) 409/VISIT_MISMATCH(Visit is not linked to the delegation student) reserve(lower) 409/VISIT_MISMATCH(Visit is not linked to the delegation student)
+    # Subtest: i x lower
+    not ok 4 - i x lower
+      ---
+      duration_ms: 36.61638
+      location: '/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:3:9617'
+      failureType: 'testCodeFailure'
+      error: |-
+        i lower: not neutral
+        + actual - expected
+        
+        + '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Pass is not for a student on this visit","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+        - '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      actual: '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Pass is not for a student on this visit","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:173:33)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+# PROBE[pg] i x upper: 200 WRONG_SCOPE valid=false neutral=false domainSql=4 writes=[idempotency_record] idem=1 visit_party(stored)=none | sameKey->lower 409/IDEMPOTENCY_KEY_REUSE | downstream reserve(upper) 409/VISIT_MISMATCH(Visit is not linked to the delegation student) reserve(lower) 409/VISIT_MISMATCH(Visit is not linked to the delegation student)
+    # Subtest: i x upper
+    not ok 5 - i x upper
+      ---
+      duration_ms: 31.612793
+      location: '/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:3:9617'
+      failureType: 'testCodeFailure'
+      error: |-
+        i x upper: claim says neutral WRONG_SCOPE on every driver, got {"valid":false,"reasonCode":"WRONG_SCOPE","message":"Pass is not for a student on this visit","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false} writes=[idempotency_record]
+        + actual - expected
+        
+        + '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Pass is not for a student on this visit","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+        - '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      actual: '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Pass is not for a student on this visit","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:180:49)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+# PROBE[pg] i x mixed: 200 WRONG_SCOPE valid=false neutral=false domainSql=4 writes=[idempotency_record] idem=1 visit_party(stored)=none | sameKey->lower 409/IDEMPOTENCY_KEY_REUSE | downstream reserve(mixed) 409/VISIT_MISMATCH(Visit is not linked to the delegation student) reserve(lower) 409/VISIT_MISMATCH(Visit is not linked to the delegation student)
+    # Subtest: i x mixed
+    not ok 6 - i x mixed
+      ---
+      duration_ms: 32.266936
+      location: '/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:3:9617'
+      failureType: 'testCodeFailure'
+      error: |-
+        i x mixed: claim says neutral WRONG_SCOPE on every driver, got {"valid":false,"reasonCode":"WRONG_SCOPE","message":"Pass is not for a student on this visit","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false} writes=[idempotency_record]
+        + actual - expected
+        
+        + '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Pass is not for a student on this visit","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+        - '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      actual: '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Pass is not for a student on this visit","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:180:49)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+# PROBE[pg] ii-a x lower: 200 valid valid=true neutral=false domainSql=8 writes=[visit_party,audit_event,idempotency_record] idem=1 visit_party(stored)=lower | downstream reserve(lower) 409/VISIT_MISMATCH(Student dismissal is associated with a different visit) reserve(lower) 409/VISIT_MISMATCH(Student dismissal is associated with a different visit) handoff(lower) 409/NOT_ASSOCIATED(Student is not associated with the active visit)
+    # Subtest: ii-a x lower
+    not ok 7 - ii-a x lower
+      ---
+      duration_ms: 28.604461
+      location: '/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:3:9617'
+      failureType: 'testCodeFailure'
+      error: |-
+        ii-a lower: not neutral
+        + actual - expected
+        
+        + '{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"c45db0f4-d065-44fd-b69d-ff804efed708","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"b1c52790-414d-42fa-86ad-55c47dbdfae9","sessionId":"bbbb2222-2222-4222-8222-222222222201"}'
+        - '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      actual: '{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"c45db0f4-d065-44fd-b69d-ff804efed708","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"b1c52790-414d-42fa-86ad-55c47dbdfae9","sessionId":"bbbb2222-2222-4222-8222-222222222201"}'
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:173:33)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+# PROBE[pg] ii-a x upper: 200 valid valid=true neutral=false domainSql=8 writes=[visit_party,audit_event,idempotency_record] idem=1 visit_party(stored)=lower | sameKey->lower 409/IDEMPOTENCY_KEY_REUSE | downstream reserve(upper) 409/VISIT_MISMATCH(Student dismissal is associated with a different visit) reserve(lower) 409/VISIT_MISMATCH(Student dismissal is associated with a different visit) handoff(upper) 409/NOT_ASSOCIATED(Student is not associated with the active visit)
+    # Subtest: ii-a x upper
+    not ok 8 - ii-a x upper
+      ---
+      duration_ms: 31.840959
+      location: '/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:3:9617'
+      failureType: 'testCodeFailure'
+      error: |-
+        ii-a x upper: claim says neutral WRONG_SCOPE on every driver, got {"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"<uuid>","studentId":"<uuid>","state":"active","authorizationRevision":1,"consumed":false,"visitId":"<uuid>","sessionId":"<uuid>"} writes=[visit_party,audit_event,idempotency_record]
+        + actual - expected
+        
+        + '{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"07857d8d-dbda-4374-ace1-da644b06fdda","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"30fbbefe-fe87-4979-b16a-7b6ce9392f9b","sessionId":"bbbb2222-2222-4222-8222-222222222201"}'
+        - '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      actual: '{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"07857d8d-dbda-4374-ace1-da644b06fdda","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"30fbbefe-fe87-4979-b16a-7b6ce9392f9b","sessionId":"bbbb2222-2222-4222-8222-222222222201"}'
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:180:49)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+# PROBE[pg] ii-a x mixed: 200 valid valid=true neutral=false domainSql=8 writes=[visit_party,audit_event,idempotency_record] idem=1 visit_party(stored)=lower | sameKey->lower 409/IDEMPOTENCY_KEY_REUSE | downstream reserve(mixed) 409/VISIT_MISMATCH(Student dismissal is associated with a different visit) reserve(lower) 409/VISIT_MISMATCH(Student dismissal is associated with a different visit) handoff(mixed) 409/NOT_ASSOCIATED(Student is not associated with the active visit)
+    # Subtest: ii-a x mixed
+    not ok 9 - ii-a x mixed
+      ---
+      duration_ms: 35.488122
+      location: '/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:3:9617'
+      failureType: 'testCodeFailure'
+      error: |-
+        ii-a x mixed: claim says neutral WRONG_SCOPE on every driver, got {"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"<uuid>","studentId":"<uuid>","state":"active","authorizationRevision":1,"consumed":false,"visitId":"<uuid>","sessionId":"<uuid>"} writes=[visit_party,audit_event,idempotency_record]
+        + actual - expected
+        
+        + '{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"dc2eb082-ffab-4f2e-b566-f6c47ccf875c","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"f057eb0d-b585-4652-b8a8-c7b353d88a55","sessionId":"bbbb2222-2222-4222-8222-222222222201"}'
+        - '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      actual: '{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"dc2eb082-ffab-4f2e-b566-f6c47ccf875c","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"f057eb0d-b585-4652-b8a8-c7b353d88a55","sessionId":"bbbb2222-2222-4222-8222-222222222201"}'
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:180:49)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+# PROBE[pg] ii-c x lower: 200 ALREADY_CONSUMED valid=false neutral=false domainSql=3 writes=[idempotency_record] idem=1 visit_party(stored)=none | downstream reserve(lower) 409/VISIT_MISMATCH(Student dismissal is associated with a different visit) reserve(lower) 409/VISIT_MISMATCH(Student dismissal is associated with a different visit) handoff(lower) 409/NOT_ASSOCIATED(Student is not associated with the active visit)
+    # Subtest: ii-c x lower
+    not ok 10 - ii-c x lower
+      ---
+      duration_ms: 45.420537
+      location: '/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:3:9617'
+      failureType: 'testCodeFailure'
+      error: |-
+        ii-c lower: not neutral
+        + actual - expected
+        
+        + '{"valid":false,"reasonCode":"ALREADY_CONSUMED","message":"Grant already consumed","delegationId":"0f986cbb-4cb0-4879-9f83-a0a5889d2474","studentId":"44444444-4444-4444-8444-444444444404","state":"consumed","authorizationRevision":1,"consumed":true}'
+        - '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      actual: '{"valid":false,"reasonCode":"ALREADY_CONSUMED","message":"Grant already consumed","delegationId":"0f986cbb-4cb0-4879-9f83-a0a5889d2474","studentId":"44444444-4444-4444-8444-444444444404","state":"consumed","authorizationRevision":1,"consumed":true}'
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:173:33)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+# PROBE[pg] ii-c x upper: 200 ALREADY_CONSUMED valid=false neutral=false domainSql=3 writes=[idempotency_record] idem=1 visit_party(stored)=none | sameKey->lower 409/IDEMPOTENCY_KEY_REUSE | downstream reserve(upper) 409/VISIT_MISMATCH(Student dismissal is associated with a different visit) reserve(lower) 409/VISIT_MISMATCH(Student dismissal is associated with a different visit) handoff(upper) 409/NOT_ASSOCIATED(Student is not associated with the active visit)
+    # Subtest: ii-c x upper
+    not ok 11 - ii-c x upper
+      ---
+      duration_ms: 41.045238
+      location: '/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:3:9617'
+      failureType: 'testCodeFailure'
+      error: |-
+        ii-c x upper: claim says neutral WRONG_SCOPE on every driver, got {"valid":false,"reasonCode":"ALREADY_CONSUMED","message":"Grant already consumed","delegationId":"<uuid>","studentId":"<uuid>","state":"consumed","authorizationRevision":1,"consumed":true} writes=[idempotency_record]
+        + actual - expected
+        
+        + '{"valid":false,"reasonCode":"ALREADY_CONSUMED","message":"Grant already consumed","delegationId":"f7ee0765-2b70-4c51-aa70-f405393c5338","studentId":"44444444-4444-4444-8444-444444444404","state":"consumed","authorizationRevision":1,"consumed":true}'
+        - '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      actual: '{"valid":false,"reasonCode":"ALREADY_CONSUMED","message":"Grant already consumed","delegationId":"f7ee0765-2b70-4c51-aa70-f405393c5338","studentId":"44444444-4444-4444-8444-444444444404","state":"consumed","authorizationRevision":1,"consumed":true}'
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:180:49)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+# PROBE[pg] ii-c x mixed: 200 ALREADY_CONSUMED valid=false neutral=false domainSql=3 writes=[idempotency_record] idem=1 visit_party(stored)=none | sameKey->lower 409/IDEMPOTENCY_KEY_REUSE | downstream reserve(mixed) 409/VISIT_MISMATCH(Student dismissal is associated with a different visit) reserve(lower) 409/VISIT_MISMATCH(Student dismissal is associated with a different visit) handoff(mixed) 409/NOT_ASSOCIATED(Student is not associated with the active visit)
+    # Subtest: ii-c x mixed
+    not ok 12 - ii-c x mixed
+      ---
+      duration_ms: 43.967473
+      location: '/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:3:9617'
+      failureType: 'testCodeFailure'
+      error: |-
+        ii-c x mixed: claim says neutral WRONG_SCOPE on every driver, got {"valid":false,"reasonCode":"ALREADY_CONSUMED","message":"Grant already consumed","delegationId":"<uuid>","studentId":"<uuid>","state":"consumed","authorizationRevision":1,"consumed":true} writes=[idempotency_record]
+        + actual - expected
+        
+        + '{"valid":false,"reasonCode":"ALREADY_CONSUMED","message":"Grant already consumed","delegationId":"d57643ce-0061-49a6-add2-cef5321fc003","studentId":"44444444-4444-4444-8444-444444444404","state":"consumed","authorizationRevision":1,"consumed":true}'
+        - '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      actual: '{"valid":false,"reasonCode":"ALREADY_CONSUMED","message":"Grant already consumed","delegationId":"d57643ce-0061-49a6-add2-cef5321fc003","studentId":"44444444-4444-4444-8444-444444444404","state":"consumed","authorizationRevision":1,"consumed":true}'
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:180:49)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+# PROBE[pg] iii x lower: 200 WRONG_SCOPE valid=false neutral=false domainSql=4 writes=[idempotency_record] idem=1 visit_party(stored)=none | downstream reserve(lower) 409/VISIT_MISMATCH(Visit is not linked to the delegation student) reserve(lower) 409/VISIT_MISMATCH(Visit is not linked to the delegation student) handoff(lower) 409/NOT_ASSOCIATED(Student is not associated with the active visit)
+    # Subtest: iii x lower
+    not ok 13 - iii x lower
+      ---
+      duration_ms: 26.383146
+      location: '/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:3:9617'
+      failureType: 'testCodeFailure'
+      error: |-
+        iii lower: not neutral
+        + actual - expected
+        
+        + '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Pass is not for a student on this visit","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+        - '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      actual: '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Pass is not for a student on this visit","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:173:33)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+# PROBE[pg] iii x upper: 200 WRONG_SCOPE valid=false neutral=false domainSql=4 writes=[idempotency_record] idem=1 visit_party(stored)=none | sameKey->lower 409/IDEMPOTENCY_KEY_REUSE | downstream reserve(upper) 409/VISIT_MISMATCH(Visit is not linked to the delegation student) reserve(lower) 409/VISIT_MISMATCH(Visit is not linked to the delegation student) handoff(upper) 409/NOT_ASSOCIATED(Student is not associated with the active visit)
+    # Subtest: iii x upper
+    not ok 14 - iii x upper
+      ---
+      duration_ms: 104.739491
+      location: '/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:3:9617'
+      failureType: 'testCodeFailure'
+      error: |-
+        iii x upper: claim says neutral WRONG_SCOPE on every driver, got {"valid":false,"reasonCode":"WRONG_SCOPE","message":"Pass is not for a student on this visit","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false} writes=[idempotency_record]
+        + actual - expected
+        
+        + '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Pass is not for a student on this visit","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+        - '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      actual: '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Pass is not for a student on this visit","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:180:49)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+# PROBE[pg] iii x mixed: 200 WRONG_SCOPE valid=false neutral=false domainSql=4 writes=[idempotency_record] idem=1 visit_party(stored)=none | sameKey->lower 409/IDEMPOTENCY_KEY_REUSE | downstream reserve(mixed) 409/VISIT_MISMATCH(Visit is not linked to the delegation student) reserve(lower) 409/VISIT_MISMATCH(Visit is not linked to the delegation student) handoff(mixed) 409/NOT_ASSOCIATED(Student is not associated with the active visit)
+    # Subtest: iii x mixed
+    not ok 15 - iii x mixed
+      ---
+      duration_ms: 40.037425
+      location: '/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:3:9617'
+      failureType: 'testCodeFailure'
+      error: |-
+        iii x mixed: claim says neutral WRONG_SCOPE on every driver, got {"valid":false,"reasonCode":"WRONG_SCOPE","message":"Pass is not for a student on this visit","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false} writes=[idempotency_record]
+        + actual - expected
+        
+        + '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Pass is not for a student on this visit","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+        - '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      actual: '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Pass is not for a student on this visit","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:180:49)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+# PROBE[pg] v x lower: 200 valid valid=true neutral=false domainSql=8 writes=[visit_party,audit_event,idempotency_record] idem=1 visit_party(stored)=lower | downstream reserve(lower) 409/VISIT_DISASSOCIATED(Visit <id> has a recorded disassociation; it cannot be handed off, reserved, or committed) reserve(lower) 409/VISIT_DISASSOCIATED(Visit <id> has a recorded disassociation; it cannot be handed off, reserved, or committed) handoff(lower) 409/VISIT_DISASSOCIATED(Visit <id> has a recorded disassociation; it cannot be handed off, reserved, or committed)
+    # Subtest: v x lower
+    not ok 16 - v x lower
+      ---
+      duration_ms: 29.310088
+      location: '/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:3:9617'
+      failureType: 'testCodeFailure'
+      error: |-
+        v lower: not neutral
+        + actual - expected
+        
+        + '{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"43f8e9c7-0b38-47d9-a439-c1fd7d4e66a1","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"4682fd5d-5e18-48b0-9586-c31621824a42","sessionId":"bbbb2222-2222-4222-8222-222222222201"}'
+        - '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      actual: '{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"43f8e9c7-0b38-47d9-a439-c1fd7d4e66a1","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"4682fd5d-5e18-48b0-9586-c31621824a42","sessionId":"bbbb2222-2222-4222-8222-222222222201"}'
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:173:33)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+# PROBE[pg] v x upper: 200 valid valid=true neutral=false domainSql=8 writes=[visit_party,audit_event,idempotency_record] idem=1 visit_party(stored)=lower | sameKey->lower 409/IDEMPOTENCY_KEY_REUSE | downstream reserve(upper) 409/VISIT_DISASSOCIATED(Visit <UUID> has a recorded disassociation; it cannot be handed off, reserved, or committed) reserve(lower) 409/VISIT_DISASSOCIATED(Visit <id> has a recorded disassociation; it cannot be handed off, reserved, or committed) handoff(upper) 409/NOT_ASSOCIATED(Student is not associated with the active visit)
+    # Subtest: v x upper
+    not ok 17 - v x upper
+      ---
+      duration_ms: 41.824797
+      location: '/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:3:9617'
+      failureType: 'testCodeFailure'
+      error: |-
+        v x upper: claim says neutral WRONG_SCOPE on every driver, got {"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"<uuid>","studentId":"<uuid>","state":"active","authorizationRevision":1,"consumed":false,"visitId":"<uuid>","sessionId":"<uuid>"} writes=[visit_party,audit_event,idempotency_record]
+        + actual - expected
+        
+        + '{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"ed22b878-a1c0-482a-99ba-d64eac568860","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"1f6d8e68-0b4f-4821-85ca-b65f39d4e3f2","sessionId":"bbbb2222-2222-4222-8222-222222222201"}'
+        - '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      actual: '{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"ed22b878-a1c0-482a-99ba-d64eac568860","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"1f6d8e68-0b4f-4821-85ca-b65f39d4e3f2","sessionId":"bbbb2222-2222-4222-8222-222222222201"}'
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:180:49)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+# PROBE[pg] v x mixed: 200 valid valid=true neutral=false domainSql=8 writes=[visit_party,audit_event,idempotency_record] idem=1 visit_party(stored)=lower | sameKey->lower 409/IDEMPOTENCY_KEY_REUSE | downstream reserve(mixed) 409/VISIT_DISASSOCIATED(Visit <MiXeD> has a recorded disassociation; it cannot be handed off, reserved, or committed) reserve(lower) 409/VISIT_DISASSOCIATED(Visit <id> has a recorded disassociation; it cannot be handed off, reserved, or committed) handoff(mixed) 409/NOT_ASSOCIATED(Student is not associated with the active visit)
+    # Subtest: v x mixed
+    not ok 18 - v x mixed
+      ---
+      duration_ms: 38.684896
+      location: '/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:3:9617'
+      failureType: 'testCodeFailure'
+      error: |-
+        v x mixed: claim says neutral WRONG_SCOPE on every driver, got {"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"<uuid>","studentId":"<uuid>","state":"active","authorizationRevision":1,"consumed":false,"visitId":"<uuid>","sessionId":"<uuid>"} writes=[visit_party,audit_event,idempotency_record]
+        + actual - expected
+        
+        + '{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"9f4448b4-2d85-4867-b125-7db314fbc8d1","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"5bdf4e2a-6314-4cce-a5ec-d961a63a9ad4","sessionId":"bbbb2222-2222-4222-8222-222222222201"}'
+        - '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      actual: '{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"9f4448b4-2d85-4867-b125-7db314fbc8d1","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"5bdf4e2a-6314-4cce-a5ec-d961a63a9ad4","sessionId":"bbbb2222-2222-4222-8222-222222222201"}'
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:180:49)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+# PROBE[pg] vi x lower: 200 valid valid=true neutral=false domainSql=8 writes=[visit_party,audit_event,idempotency_record] idem=1 visit_party(stored)=lower | downstream reserve(lower) 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-10-30 does not match session school_date 2027-04-01) reserve(lower) 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-10-30 does not match session school_date 2027-04-01) handoff(lower) 403/DRIVER_VERIFICATION_REQUIRED(Enhanced Security requires driver verification)
+    # Subtest: vi x lower
+    not ok 19 - vi x lower
+      ---
+      duration_ms: 30.683386
+      location: '/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:3:9617'
+      failureType: 'testCodeFailure'
+      error: |-
+        vi lower: not neutral
+        + actual - expected
+        
+        + '{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"6e90fe40-2a8d-49f6-a6ca-48af6f214647","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"e5b05300-bf30-4309-a3cb-21fc6d1345a8","sessionId":"d7a0be05-206b-4f39-94f2-9843cf79157b"}'
+        - '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      actual: '{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"6e90fe40-2a8d-49f6-a6ca-48af6f214647","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"e5b05300-bf30-4309-a3cb-21fc6d1345a8","sessionId":"d7a0be05-206b-4f39-94f2-9843cf79157b"}'
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:173:33)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+# PROBE[pg] vi x upper: 200 valid valid=true neutral=false domainSql=8 writes=[visit_party,audit_event,idempotency_record] idem=1 visit_party(stored)=lower | sameKey->lower 409/IDEMPOTENCY_KEY_REUSE | downstream reserve(upper) 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-10-30 does not match session school_date 2027-04-01) reserve(lower) 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-10-30 does not match session school_date 2027-04-01) handoff(upper) 409/NOT_ASSOCIATED(Student is not associated with the active visit)
+    # Subtest: vi x upper
+    not ok 20 - vi x upper
+      ---
+      duration_ms: 31.381658
+      location: '/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:3:9617'
+      failureType: 'testCodeFailure'
+      error: |-
+        vi x upper: claim says neutral WRONG_SCOPE on every driver, got {"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"<uuid>","studentId":"<uuid>","state":"active","authorizationRevision":1,"consumed":false,"visitId":"<uuid>","sessionId":"<uuid>"} writes=[visit_party,audit_event,idempotency_record]
+        + actual - expected
+        
+        + '{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"eaa46420-dc45-4345-8933-f8357d35d273","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"8cdc7fe7-71cb-4551-bd9b-5ac8fe404b18","sessionId":"fa1ca2ab-cb98-4e06-9204-71a415f29782"}'
+        - '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      actual: '{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"eaa46420-dc45-4345-8933-f8357d35d273","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"8cdc7fe7-71cb-4551-bd9b-5ac8fe404b18","sessionId":"fa1ca2ab-cb98-4e06-9204-71a415f29782"}'
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:180:49)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+# PROBE[pg] vi x mixed: 200 valid valid=true neutral=false domainSql=8 writes=[visit_party,audit_event,idempotency_record] idem=1 visit_party(stored)=lower | sameKey->lower 409/IDEMPOTENCY_KEY_REUSE | downstream reserve(mixed) 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-10-30 does not match session school_date 2027-04-01) reserve(lower) 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-10-30 does not match session school_date 2027-04-01) handoff(mixed) 409/NOT_ASSOCIATED(Student is not associated with the active visit)
+    # Subtest: vi x mixed
+    not ok 21 - vi x mixed
+      ---
+      duration_ms: 36.038086
+      location: '/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:3:9617'
+      failureType: 'testCodeFailure'
+      error: |-
+        vi x mixed: claim says neutral WRONG_SCOPE on every driver, got {"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"<uuid>","studentId":"<uuid>","state":"active","authorizationRevision":1,"consumed":false,"visitId":"<uuid>","sessionId":"<uuid>"} writes=[visit_party,audit_event,idempotency_record]
+        + actual - expected
+        
+        + '{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"c5d25596-0ce1-4959-963a-c322112e937c","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"ddb9c02b-3a1a-42f6-a687-942891d4eb83","sessionId":"3323401e-eb19-4c8e-822e-2fce5291adba"}'
+        - '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      actual: '{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"c5d25596-0ce1-4959-963a-c322112e937c","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"ddb9c02b-3a1a-42f6-a687-942891d4eb83","sessionId":"3323401e-eb19-4c8e-822e-2fce5291adba"}'
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:180:49)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+# PROBE[pg] vi-b x lower: 200 valid valid=true neutral=false domainSql=8 writes=[visit_party,audit_event,idempotency_record] idem=1 visit_party(stored)=lower | downstream reserve(lower) 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-10-30 does not match session school_date 2027-04-02) reserve(lower) 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-10-30 does not match session school_date 2027-04-02) handoff(lower) 409/NOT_ASSOCIATED(Student is not associated with the active visit)
+    # Subtest: vi-b x lower
+    not ok 22 - vi-b x lower
+      ---
+      duration_ms: 26.394346
+      location: '/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:3:9617'
+      failureType: 'testCodeFailure'
+      error: |-
+        vi-b lower: not neutral
+        + actual - expected
+        
+        + '{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"bae4dd71-be0c-4fcc-9f79-b58528273ff2","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"37ac5a9e-cb53-4b7f-a729-4654fe6e6975","sessionId":"f92183b1-42bb-4ac9-91eb-26a9a1da30a0"}'
+        - '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      actual: '{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"bae4dd71-be0c-4fcc-9f79-b58528273ff2","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"37ac5a9e-cb53-4b7f-a729-4654fe6e6975","sessionId":"f92183b1-42bb-4ac9-91eb-26a9a1da30a0"}'
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:173:33)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+# PROBE[pg] vi-b x upper: 200 valid valid=true neutral=false domainSql=8 writes=[visit_party,audit_event,idempotency_record] idem=1 visit_party(stored)=lower | sameKey->lower 409/IDEMPOTENCY_KEY_REUSE | downstream reserve(upper) 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-10-30 does not match session school_date 2027-04-02) reserve(lower) 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-10-30 does not match session school_date 2027-04-02) handoff(upper) 409/NOT_ASSOCIATED(Student is not associated with the active visit)
+    # Subtest: vi-b x upper
+    not ok 23 - vi-b x upper
+      ---
+      duration_ms: 31.064957
+      location: '/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:3:9617'
+      failureType: 'testCodeFailure'
+      error: |-
+        vi-b x upper: claim says neutral WRONG_SCOPE on every driver, got {"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"<uuid>","studentId":"<uuid>","state":"active","authorizationRevision":1,"consumed":false,"visitId":"<uuid>","sessionId":"<uuid>"} writes=[visit_party,audit_event,idempotency_record]
+        + actual - expected
+        
+        + '{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"45861f0c-807a-4f13-8d51-364eca215ebe","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"147653bc-db88-4f0f-94c6-c4a09192e501","sessionId":"e094cce5-710b-4098-a0ab-f8d5996c88bb"}'
+        - '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      actual: '{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"45861f0c-807a-4f13-8d51-364eca215ebe","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"147653bc-db88-4f0f-94c6-c4a09192e501","sessionId":"e094cce5-710b-4098-a0ab-f8d5996c88bb"}'
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:180:49)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+# PROBE[pg] vi-b x mixed: 200 valid valid=true neutral=false domainSql=8 writes=[visit_party,audit_event,idempotency_record] idem=1 visit_party(stored)=lower | sameKey->lower 409/IDEMPOTENCY_KEY_REUSE | downstream reserve(mixed) 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-10-30 does not match session school_date 2027-04-02) reserve(lower) 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-10-30 does not match session school_date 2027-04-02) handoff(mixed) 409/NOT_ASSOCIATED(Student is not associated with the active visit)
+    # Subtest: vi-b x mixed
+    not ok 24 - vi-b x mixed
+      ---
+      duration_ms: 45.177916
+      location: '/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:3:9617'
+      failureType: 'testCodeFailure'
+      error: |-
+        vi-b x mixed: claim says neutral WRONG_SCOPE on every driver, got {"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"<uuid>","studentId":"<uuid>","state":"active","authorizationRevision":1,"consumed":false,"visitId":"<uuid>","sessionId":"<uuid>"} writes=[visit_party,audit_event,idempotency_record]
+        + actual - expected
+        
+        + '{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"2a1d309f-e430-4a60-8f7a-a40b92a36e5e","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"4e4648b9-fe46-43ed-a6dc-0298efd49eed","sessionId":"ed6d1c56-f0e4-4e60-a019-3556ada8f9b7"}'
+        - '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      actual: '{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"2a1d309f-e430-4a60-8f7a-a40b92a36e5e","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"4e4648b9-fe46-43ed-a6dc-0298efd49eed","sessionId":"ed6d1c56-f0e4-4e60-a019-3556ada8f9b7"}'
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:180:49)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+# PROBE[pg] v+vi x lower: 200 valid valid=true neutral=false domainSql=8 writes=[visit_party,audit_event,idempotency_record] idem=1 visit_party(stored)=lower | downstream reserve(lower) 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-10-30 does not match session school_date 2027-04-03) reserve(lower) 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-10-30 does not match session school_date 2027-04-03) handoff(lower) 409/VISIT_DISASSOCIATED(Visit <id> has a recorded disassociation; it cannot be handed off, reserved, or committed)
+    # Subtest: v+vi x lower
+    not ok 25 - v+vi x lower
+      ---
+      duration_ms: 34.109941
+      location: '/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:3:9617'
+      failureType: 'testCodeFailure'
+      error: |-
+        v+vi lower: not neutral
+        + actual - expected
+        
+        + '{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"5ec42184-f184-4156-9db7-eb140dbed95c","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"efe9beba-80c0-4795-92db-d44ad5d02227","sessionId":"74d08381-658d-416f-9c20-b3dd9ff337eb"}'
+        - '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      actual: '{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"5ec42184-f184-4156-9db7-eb140dbed95c","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"efe9beba-80c0-4795-92db-d44ad5d02227","sessionId":"74d08381-658d-416f-9c20-b3dd9ff337eb"}'
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:173:33)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+# PROBE[pg] v+vi x upper: 200 valid valid=true neutral=false domainSql=8 writes=[visit_party,audit_event,idempotency_record] idem=1 visit_party(stored)=lower | sameKey->lower 409/IDEMPOTENCY_KEY_REUSE | downstream reserve(upper) 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-10-30 does not match session school_date 2027-04-03) reserve(lower) 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-10-30 does not match session school_date 2027-04-03) handoff(upper) 409/NOT_ASSOCIATED(Student is not associated with the active visit)
+    # Subtest: v+vi x upper
+    not ok 26 - v+vi x upper
+      ---
+      duration_ms: 45.849268
+      location: '/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:3:9617'
+      failureType: 'testCodeFailure'
+      error: |-
+        v+vi x upper: claim says neutral WRONG_SCOPE on every driver, got {"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"<uuid>","studentId":"<uuid>","state":"active","authorizationRevision":1,"consumed":false,"visitId":"<uuid>","sessionId":"<uuid>"} writes=[visit_party,audit_event,idempotency_record]
+        + actual - expected
+        
+        + '{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"b7c65b4d-31f2-4b19-9965-d29633ea8c9a","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"c5682b89-9567-45a5-b3e8-cc9a402e47fa","sessionId":"5b2fbde8-bd1c-482a-bc54-1264e155a57b"}'
+        - '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      actual: '{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"b7c65b4d-31f2-4b19-9965-d29633ea8c9a","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"c5682b89-9567-45a5-b3e8-cc9a402e47fa","sessionId":"5b2fbde8-bd1c-482a-bc54-1264e155a57b"}'
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:180:49)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+# PROBE[pg] v+vi x mixed: 200 valid valid=true neutral=false domainSql=8 writes=[visit_party,audit_event,idempotency_record] idem=1 visit_party(stored)=lower | sameKey->lower 409/IDEMPOTENCY_KEY_REUSE | downstream reserve(mixed) 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-10-30 does not match session school_date 2027-04-03) reserve(lower) 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-10-30 does not match session school_date 2027-04-03) handoff(mixed) 409/NOT_ASSOCIATED(Student is not associated with the active visit)
+    # Subtest: v+vi x mixed
+    not ok 27 - v+vi x mixed
+      ---
+      duration_ms: 27.336134
+      location: '/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:3:9617'
+      failureType: 'testCodeFailure'
+      error: |-
+        v+vi x mixed: claim says neutral WRONG_SCOPE on every driver, got {"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"<uuid>","studentId":"<uuid>","state":"active","authorizationRevision":1,"consumed":false,"visitId":"<uuid>","sessionId":"<uuid>"} writes=[visit_party,audit_event,idempotency_record]
+        + actual - expected
+        
+        + '{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"ec34921d-708d-48f5-8274-37d5941f2f1e","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"df9d2a09-3fa3-4df6-bcc5-87d189d5b64b","sessionId":"46ae7d06-3462-4eb5-a121-ddd8a83a8d75"}'
+        - '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      actual: '{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"ec34921d-708d-48f5-8274-37d5941f2f1e","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"df9d2a09-3fa3-4df6-bcc5-87d189d5b64b","sessionId":"46ae7d06-3462-4eb5-a121-ddd8a83a8d75"}'
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:180:49)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+# PROBE[pg] X1 x lower: 200 WRONG_SCOPE valid=false neutral=true domainSql=1 writes=[idempotency_record] idem=1 visit_party(stored)=none | downstream reserve(lower) 404/NOT_FOUND(Visit not found) reserve(lower) 404/NOT_FOUND(Visit not found)
+    # Subtest: X1 x lower
+    ok 28 - X1 x lower
+      ---
+      duration_ms: 27.323845
+      ...
+# PROBE[pg] X1 x upper: 200 WRONG_SCOPE valid=false neutral=true domainSql=1 writes=[idempotency_record] idem=1 visit_party(stored)=none | sameKey->lower 409/IDEMPOTENCY_KEY_REUSE | downstream reserve(upper) 404/NOT_FOUND(Visit not found) reserve(lower) 404/NOT_FOUND(Visit not found)
+    # Subtest: X1 x upper
+    ok 29 - X1 x upper
+      ---
+      duration_ms: 30.978582
+      ...
+# PROBE[pg] X1 x mixed: 200 WRONG_SCOPE valid=false neutral=true domainSql=1 writes=[idempotency_record] idem=1 visit_party(stored)=none | sameKey->lower 409/IDEMPOTENCY_KEY_REUSE | downstream reserve(mixed) 404/NOT_FOUND(Visit not found) reserve(lower) 404/NOT_FOUND(Visit not found)
+    # Subtest: X1 x mixed
+    ok 30 - X1 x mixed
+      ---
+      duration_ms: 42.488247
+      ...
+# PROBE[pg] OTHER-IDS reserve path delegationId UPPER 409/VISIT_MISMATCH(Delegation is not the recorded arriving party for this visit and student) | reserve studentId UPPER n/a (seeded Jordan id 44444444-...-444444444404 has no a-f letters; code path authorizationProtocolService.ts:732 is a JS !== compare -> fails closed with STUDENT_MISMATCH) | reserve sessionId UPPER 409/VISIT_SESSION_MISMATCH(Visit does not belong to session) | reserve visitId UPPER 409/VISIT_MISMATCH(Student dismissal is associated with a different visit) | reservation used: lower | commit path delegationId UPPER 409/DELEGATION_MISMATCH(Reservation does not belong to delegation) | commit reservationId UPPER 200/ok() | commit final 200/ok() | handoff path dismissalId UPPER 200/ok() | handoff final 200/ok() | release_reservation stored student_id=lower visit_id=lower | dismissal final state=release_authorized release_commit_id=set | visit_party rows for P0 visit=1 stored=lower | ii-a downstream case combos: 409/VISIT_MISMATCH(Student dismissal is associated with a different visit), 409/VISIT_MISMATCH(Student dismissal is associated with a different visit), 409/VISIT_SESSION_MISMATCH(Visit does not belong to session), 409/NOT_ASSOCIATED(Student is not associated with the active visit), 409/NOT_ASSOCIATED(Student is not associated with the active visit)
+# PROBE[pg] SUMMARY P0/lower=200/valid/party:lower ; P0/upper=200/valid/party:lower ; P0/mixed=200/valid/party:lower ; i/lower=200/WRONG_SCOPE ; i/upper=200/WRONG_SCOPE ; i/mixed=200/WRONG_SCOPE ; ii-a/lower=200/valid/party:lower ; ii-a/upper=200/valid/party:lower ; ii-a/mixed=200/valid/party:lower ; ii-c/lower=200/ALREADY_CONSUMED ; ii-c/upper=200/ALREADY_CONSUMED ; ii-c/mixed=200/ALREADY_CONSUMED ; iii/lower=200/WRONG_SCOPE ; iii/upper=200/WRONG_SCOPE ; iii/mixed=200/WRONG_SCOPE ; v/lower=200/valid/party:lower ; v/upper=200/valid/party:lower ; v/mixed=200/valid/party:lower ; vi/lower=200/valid/party:lower ; vi/upper=200/valid/party:lower ; vi/mixed=200/valid/party:lower ; vi-b/lower=200/valid/party:lower ; vi-b/upper=200/valid/party:lower ; vi-b/mixed=200/valid/party:lower ; v+vi/lower=200/valid/party:lower ; v+vi/upper=200/valid/party:lower ; v+vi/mixed=200/valid/party:lower ; X1/lower=200/WRONG_SCOPE ; X1/upper=200/WRONG_SCOPE ; X1/mixed=200/WRONG_SCOPE
+    # Subtest: other ids in case variants on reserve/commit/handoff (delegation path, studentId, sessionId, reservationId path/body, dismissal path, visitId): never 5xx, never a release on a refused case, P0 recorded
+    ok 31 - other ids in case variants on reserve/commit/handoff (delegation path, studentId, sessionId, reservationId path/body, dismissal path, visitId): never 5xx, never a release on a refused case, P0 recorded
+      ---
+      duration_ms: 45.053456
+      ...
+    1..31
+not ok 1 - P2-112s case-variant matrix (pg, expect=claim)
+  ---
+  duration_ms: 1632.419798
+  type: 'suite'
+  location: '/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:3:8780'
+  failureType: 'subtestsFailed'
+  error: '26 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..1
+# tests 31
+# suites 1
+# pass 5
+# fail 26
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2018.70018

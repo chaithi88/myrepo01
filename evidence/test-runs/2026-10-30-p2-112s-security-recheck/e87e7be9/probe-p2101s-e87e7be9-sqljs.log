@@ -1,0 +1,111 @@
+# product=e87e7be9 (worktree HEAD=e87e7be9439b89222704980325a25f9153f1e855, non-evidence diff vs e87e7be9: 0 files) tree=/workspace/rideguard-wt-security-p2112s-e87 driver=sqljs mode=post probe=probe-p2101s.test.mts PROBE_CASE_EXPECT=claim
+TAP version 13
+# Subtest: P2-101s NF-9 recheck (sqljs) N2=4 N3=2
+    # Subtest: T0 guard: pg probe is on a throwaway port
+    ok 1 - T0 guard: pg probe is on a throwaway port
+      ---
+      duration_ms: 0.918586
+      ...
+# PROBE[sqljs] B1 QR on pending guardian row -> 409/VISIT_PARTY_CONFLICT body={"s":409,"code":"VISIT_PARTY_CONFLICT","msg":"A different party is already recorded for this student on this visit","keys":["code","message","requestId"]} writes=[] rowUnchanged=true reservationUnchanged=true leaksGuardian=false
+# PROBE[sqljs] B1 guardian commit -> 200/ok; fresh verify -> 201/ok; handoff -> 200/ok sameCommit=true; mixed=0
+# PROBE[sqljs] B1 confirm -> 200/ok state=handed_over
+    # Subtest: B1 guardian reservation PENDING, then delegate QR -> 409, nothing written; guardian commit + fresh verify + handoff 200
+    ok 2 - B1 guardian reservation PENDING, then delegate QR -> 409, nothing written; guardian commit + fresh verify + handoff 200
+      ---
+      duration_ms: 51.151538
+      ...
+# PROBE[sqljs] B2 QR on committed guardian row -> 409/VISIT_PARTY_CONFLICT writes=[] rowUnchanged=true reservationsUnchanged=true; delegate reserve -> 409/VISIT_MISMATCH; verify 201/ok; handoff -> 200/ok guardianCommit=true; delegation=active; attribution=pickup_staff/checkpoint_confirm
+    # Subtest: B2 guardian reservation COMMITTED, then delegate QR -> 409, nothing written; guardian handoff 200; delegation untouched
+    ok 3 - B2 guardian reservation COMMITTED, then delegate QR -> 409, nothing written; guardian handoff 200; delegation untouched
+      ---
+      duration_ms: 23.413469
+      ...
+# PROBE[sqljs] B3 A pending, B QR -> 409/VISIT_PARTY_CONFLICT writes=[] rowUnchanged=true; A commit 200/ok; handoff 200/ok usesA=true
+# PROBE[sqljs] B3 A committed, B QR -> 409/VISIT_PARTY_CONFLICT writes=[] rowUnchanged=true; A commit 200/ok; handoff 200/ok usesA=true
+    # Subtest: B3 delegate A reservation PENDING / COMMITTED, then delegate B QR -> 409 nothing written; A completes
+    ok 4 - B3 delegate A reservation PENDING / COMMITTED, then delegate B QR -> 409 nothing written; A completes
+      ---
+      duration_ms: 43.928441
+      ...
+# PROBE[sqljs] B4 own-delegation re-validate -> 200/ok valid=true changedTables=[idempotency_record] rowUnchanged=true vpAudits 1->1
+    # Subtest: B4 same delegation re-validates its own bound row -> 200 valid, no visit_party/audit write
+    ok 5 - B4 same delegation re-validates its own bound row -> 200 valid, no visit_party/audit write
+      ---
+      duration_ms: 13.945898
+      ...
+# PROBE[sqljs] C1 QR by verifier -> 200/ok row role=enhanced_verifier source=qr_validate actor=…3305 audits=[["visit_party.qr_validate_record","actor_role=enhanced_verifier",null,"d:2fa32343-d44b-4a18-8523-4ed9ad96cd64","enhanced_verifier","qr_validate"]]
+# PROBE[sqljs] C1 QR by pickup_staff -> 200/ok row role=pickup_staff source=qr_validate actor=…fa75 audits=[["visit_party.qr_validate_record","actor_role=pickup_staff",null,"d:2a52830d-8acb-497e-94ef-6524c9c68ed6","pickup_staff","qr_validate"]]
+# PROBE[sqljs] C1 QR by both -> 200/ok row role=pickup_staff source=qr_validate actor=…7294 audits=[["visit_party.qr_validate_record","actor_role=pickup_staff",null,"d:324f54d1-46ac-4edf-9d82-6f38bb710e51","pickup_staff","qr_validate"]]
+# PROBE[sqljs] C1 guardian arrival row role=pickup_staff source=checkpoint_confirm audits=[["guardian_arrival_confirm",null,"g:6921472a-c3f2-4803-bfa2-56640aad59a8","pickup_staff","checkpoint_confirm"]] attribution=ok
+    # Subtest: C1 first recording attribution: QR by verifier / pickup_staff / both roles; guardian arrival
+    ok 6 - C1 first recording attribution: QR by verifier / pickup_staff / both roles; guardian arrival
+      ---
+      duration_ms: 15.416337
+      ...
+# PROBE[sqljs] Q3-i QR after bare arrival -> 200/ok valid=true sameRowId=true rows=1 row=d:de3c79ed-a520-415b-83ff-655e52627a9c role=enhanced_verifier source=qr_validate recordedAt 2026-10-30T20:44:04.620Z -> 2026-10-30T20:44:04.624Z
+# PROBE[sqljs] Q3-i audits=["guardian_arrival_confirm","visit_party.qr_validate_replace"] replace.before={"visitId":"6d65a93f-fdea-4a6d-9e64-968cc3ec7ef3","studentId":"44444444-4444-4444-8444-444444444404","guardianUserId":"0ecc966f-c208-4c16-8fa4-63abce49b815","delegationId":null,"actorId":"33333333-3333-4333-8333-333333333301","actorRole":"pickup_staff","source":"checkpoint_confirm"} replace.after={"visitId":"6d65a93f-fdea-4a6d-9e64-968cc3ec7ef3","studentId":"44444444-4444-4444-8444-444444444404","guardianUserId":null,"delegationId":"de3c79ed-a520-415b-83ff-655e52627a9c","actorId":"33333333-3333-4333-8333-333333333305","actorRole":"enhanced_verifier","source":"qr_validate"} chain=ok attribution=ok
+# PROBE[sqljs] Q3-i guardian re-arrival after overwrite -> 409/VISIT_PARTY_CONFLICT (reverse direction unchanged)
+    # Subtest: Q3-i DEFERRED bare guardian arrival then QR: overwrite in place, attributed + audited with before/after
+    ok 7 - Q3-i DEFERRED bare guardian arrival then QR: overwrite in place, attributed + audited with before/after
+      ---
+      duration_ms: 9.455605
+      ...
+# PROBE[sqljs] Q3-ii QR after expired guardian reservation -> 200/ok valid=true row g:814efbef-9bc7-434f-9d29-9a7a54d6cfe8 -> d:74797eea-31e7-48b3-8b68-03f6d18a3489 audits=["guardian_arrival_confirm","visit_party.qr_validate_replace"] chain=ok attribution=ok; expired reservation visit_party_id==row=true (stale link) mixed=1
+# PROBE[sqljs] Q3-ii stale guardian reservation: neutral commit -> 409/RESERVATION_EXPIRED retry -> 409/RESERVATION_EXPIRED; delegation-route commit with that reservationId -> 409/DELEGATION_MISMATCH; writes by these refusals=[idempotency_record]; handoff (verified, no live commit) -> 403/AUTHORIZATION_INVALID writes=[]
+# PROBE[sqljs] Q3-ii delegate reserve -> 200/ok commit -> 200/ok verify 201/ok handoff -> 200/ok usesDelegateCommit=true; guardianReservationCommitted=false
+    # Subtest: Q3-ii DEFERRED expired uncommitted guardian reservation then QR: overwrite audited; expired reservation cannot be committed; stale link cannot release
+    ok 8 - Q3-ii DEFERRED expired uncommitted guardian reservation then QR: overwrite audited; expired reservation cannot be committed; stale link cannot release
+      ---
+      duration_ms: 34.944327
+      ...
+# PROBE[sqljs] Q3-iii QR B over unbound A -> 200/ok valid=true d:5b4ef7da-2316-4ecb-84d8-f8feb7ef4d01 -> d:f7623464-1eb3-45f7-92e4-7f5f67922d97 audits=["visit_party.qr_validate_record","visit_party.qr_validate_replace"] chain=ok attribution=ok
+    # Subtest: Q3-iii OBS delegate A recorded (no reservation), then delegate B QR: unbound delegate row replaced, audited
+    ok 9 - Q3-iii OBS delegate A recorded (no reservation), then delegate B QR: unbound delegate row replaced, audited
+      ---
+      duration_ms: 6.342356
+      ...
+# PROBE[sqljs] A1 arrival-vs-qr rounds=4 x2 [arrive,qr] histogram={"200/ok":8} 5xx=0 finalParty={"delegate":4} bad=0 
+    # Subtest: A1 NF-9a fresh visit: guardian arrival vs delegate QR x2
+    ok 10 - A1 NF-9a fresh visit: guardian arrival vs delegate QR x2
+      ---
+      duration_ms: 19.75948
+      ...
+# PROBE[sqljs] A2 qr-vs-qr rounds=4 x2 [qr,qr] histogram={"200/ok":8} 5xx=0 finalParty={"delegate":4} bad=0 
+    # Subtest: A2 NF-9a fresh visit: QR vs QR x2
+    ok 11 - A2 NF-9a fresh visit: QR vs QR x2
+      ---
+      duration_ms: 25.093207
+      ...
+# PROBE[sqljs] A3 arrival-vs-qr-vs-qr rounds=2 x3 [arrive,qr,qr] histogram={"200/ok":6} 5xx=0 finalParty={"delegate":2} bad=0 
+    # Subtest: A3 NF-9a fresh visit: arrival vs QR vs QR x3
+    ok 12 - A3 NF-9a fresh visit: arrival vs QR vs QR x3
+      ---
+      duration_ms: 18.715965
+      ...
+# PROBE[sqljs] A4 qr-vs-qr-vs-qr rounds=2 x3 [qr,qr,qr] histogram={"200/ok":6} 5xx=0 finalParty={"delegate":2} bad=0 
+    # Subtest: A4 NF-9a fresh visit: QR x3
+    ok 13 - A4 NF-9a fresh visit: QR x3
+      ---
+      duration_ms: 22.606403
+      ...
+# PROBE[sqljs] A5 reserve-vs-qr rounds=4 x2 histogram={"200/ok":4,"409/VISIT_PARTY_CONFLICT":4} 5xx=0 qrRefused(bound)=4 qrReplaced(unbound, Q3)=0 bad=0 
+    # Subtest: A5 NF-9b race: guardian reserve vs delegate QR on an arrived visit x2 (no mixed binding, QR 409 iff bound)
+    ok 14 - A5 NF-9b race: guardian reserve vs delegate QR on an arrived visit x2 (no mixed binding, QR 409 iff bound)
+      ---
+      duration_ms: 24.000255
+      ...
+    1..14
+ok 1 - P2-101s NF-9 recheck (sqljs) N2=4 N3=2
+  ---
+  duration_ms: 513.506142
+  type: 'suite'
+  ...
+1..1
+# tests 14
+# suites 1
+# pass 14
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 20931.92863
