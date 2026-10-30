@@ -1,0 +1,80 @@
+start 2026-10-30 18:01:29 CDT rcc_root=/tmp/rg-qa-p2108i-rcc-d30e6713 (git d30e6713) api_root=/workspace/rideguard-wt-qa-p2108q (25eea934)
+[10/30/26, 6:01:31 PM CT] browser 156.0.8078.47 DISPLAY=:12
+PASSED  P0-http-409 HTTP: S2 Riley handoff -> 409 ALREADY_CONSUMED, nothing written (NF-18 state real)
+[10/30/26, 6:01:32 PM CT] P0 D1=2026-11-29 S1=4a81c8f7-5083-447d-81b4-84b86a053a29 S2=08d9f498-0d67-48c6-bdc9-dfbb62e83300 rows R=c186d92a-b152-467a-baf3-e27f2e8e76ac A=6ad48e84-91a1-4da6-971b-5e376d30ffc9 J=3390943c-2bf8-4ec5-8b3b-e2f53e935961
+[10/30/26, 6:01:32 PM CT] vite admin-school_admin up on 5185 actor=33333333-3333-4333-8333-333333333304 root=/tmp/rg-qa-p2108i-rcc-d30e6713
+[10/30/26, 6:01:39 PM CT] screenshot base-d30e6713-roles-admin-school_admin-live.png (UUID/JWT-like text masked)
+[10/30/26, 6:01:43 PM CT] screenshot base-d30e6713-roles-admin-school_admin-exceptions.png (UUID/JWT-like text masked)
+[10/30/26, 6:01:46 PM CT] screenshot base-d30e6713-roles-admin-school_admin-admin.png (UUID/JWT-like text masked)
+[10/30/26, 6:01:46 PM CT] roles admin-school_admin: live buttons=18 disabled=3
+[10/30/26, 6:01:47 PM CT] vite teacher-classroom_staff up on 5185 actor=33333333-3333-4333-8333-333333333302 root=/tmp/rg-qa-p2108i-rcc-d30e6713
+[10/30/26, 6:01:54 PM CT] screenshot base-d30e6713-roles-teacher-classroom_staff-live.png (UUID/JWT-like text masked)
+[10/30/26, 6:01:58 PM CT] screenshot base-d30e6713-roles-teacher-classroom_staff-exceptions.png (UUID/JWT-like text masked)
+[10/30/26, 6:02:01 PM CT] screenshot base-d30e6713-roles-teacher-classroom_staff-admin.png (UUID/JWT-like text masked)
+[10/30/26, 6:02:01 PM CT] roles teacher-classroom_staff: live buttons=18 disabled=3
+[10/30/26, 6:02:02 PM CT] vite pickup-pickup_staff_only up on 5185 actor=33333333-3333-4333-8333-3333333333a6 root=/tmp/rg-qa-p2108i-rcc-d30e6713
+[10/30/26, 6:02:09 PM CT] screenshot base-d30e6713-roles-pickup-pickup_staff_only-live.png (UUID/JWT-like text masked)
+[10/30/26, 6:02:12 PM CT] screenshot base-d30e6713-roles-pickup-pickup_staff_only-exceptions.png (UUID/JWT-like text masked)
+[10/30/26, 6:02:16 PM CT] screenshot base-d30e6713-roles-pickup-pickup_staff_only-admin.png (UUID/JWT-like text masked)
+[10/30/26, 6:02:16 PM CT] roles pickup-pickup_staff_only: live buttons=18 disabled=3
+PASSED  ROLES-no-mutation role dumps caused no POST
+[10/30/26, 6:02:16 PM CT] vite rcc-rcc_operator up on 5185 actor=33333333-3333-4333-8333-333333333301 root=/tmp/rg-qa-p2108i-rcc-d30e6713
+[10/30/26, 6:02:21 PM CT] screenshot base-d30e6713-roles-rcc-rcc_operator-live.png (UUID/JWT-like text masked)
+[10/30/26, 6:02:24 PM CT] screenshot base-d30e6713-roles-rcc-rcc_operator-exceptions.png (UUID/JWT-like text masked)
+[10/30/26, 6:02:28 PM CT] screenshot base-d30e6713-roles-rcc-rcc_operator-admin.png (UUID/JWT-like text masked)
+PASSED  P1-pre before click: three ready rows; Advance + Hold enabled; no block text
+[10/30/26, 6:02:28 PM CT] screenshot base-d30e6713-P1-0-before.png (UUID/JWT-like text masked)
+PASSED  P1-one-post Advance on Riley sends exactly one POST /handoff -> 409 ALREADY_CONSUMED; no confirm; no auto-retry
+PASSED  P1-no-write RCC click wrote nothing (tables + idempotency unchanged)
+FAILED  P1-row-copy affected row shows exact refusal copy | expected="ALREADY_CONSUMED: Already released today. This student already has a release on this school date. (This student already has a release on this school date)" actual=null
+FAILED  P1-banner-error Live banner = error (refusal) with same copy; not stale/conflict/denied | expected={"state":"error","includes":"ALREADY_CONSUMED: Already released today. This student already has a release on this school date. (This student already has a release on this school date)","refreshBeforeRetrying":false} actual={"state":"error","text":"Error A command failed. Retry uses a fresh idempotency key; last known committed data stays visible. Conflict ALREADY_CONSUMED: This student already has a release on this school date. Refresh before retrying. Refresh","lastAction":"Last action: version conflict → failed (This student already has a release on this school date)","refreshBeforeRetrying":true,"deniedTitle":false}
+FAILED  P1-last-action Last action shows ALREADY_CONSUMED -> failed | expected="Last action: ALREADY_CONSUMED → failed (…)" actual="Last action: version conflict → failed (This student already has a release on this school date)"
+FAILED  P1-adv-disabled affected row Advance disabled | expected=true actual={"exists":true,"disabled":false,"title":"Ack → ready → handoff → physical (same school actor for M1 demo)","text":"Advance handoff (sim)"}
+PASSED  P1-hold-enabled affected row Hold enabled
+FAILED  P1-disabled-explains disabled Advance has an adjacent explanation (role=status text) [spec07 disabled controls explain] | expected="block text present while disabled" actual={"blocked":null,"title":"Ack → ready → handoff → physical (same school actor for M1 demo)"}
+PASSED  P1-unaffected unaffected rows on same date: Advance + Hold enabled, no block text
+[10/30/26, 6:02:30 PM CT] screenshot base-d30e6713-P1-1-riley-refused.png (UUID/JWT-like text masked)
+FAILED  I-P1-adv-tooltip F3: disabled Advance tooltip on the handoff-refused row gives the refusal reason | expected="ALREADY_CONSUMED: Already released today. This student already has a release on this school date. (This student already has a release on this school date)" actual="Ack → ready → handoff → physical (same school actor for M1 demo)"
+FAILED  I-P1-riley-label F4: Riley row shows a display name (not the id prefix) | expected="Riley Synthetic · v…" actual="44444444 · v4"
+FAILED  I-P1-disabled-no-post click on the handoff-refused row Advance sends no further POST | expected=0 actual={"mode":"enabled (clicked)","posts":[{"method":"POST","url":"/v1/dismissals/c186d92a-b152-467a-baf3-e27f2e8e76ac/handoff","phase":"P1","status":409,"body":"{\"code\":\"ALREADY_CONSUMED\",\"message\":\"This student already has a release on this school date\",\"requestId\":\"req_mvvkuyar_u230v0\"}"}]}
+PASSED  P1-hold-works Hold on the affected row: POST 2xx, row held via API
+PASSED  P1-unaffected-works unaffected Jordan Advance -> committed (release_authorized/handed_over)
+FAILED  P1-alice-refused second affected row (Alice) refused with same copy; Advance disabled; Hold enabled | expected="ALREADY_CONSUMED: Already released today. This student already has a release on this school date. (This student already has a release on this school date)" actual={"clicked":true,"posts":[{"method":"POST","url":"/v1/dismissals/6ad48e84-91a1-4da6-971b-5e376d30ffc9/handoff","phase":"P1","status":409,"body":"{\"code\":\"ALREADY_CONSUMED\",\"message\":\"This student already has a release on this school date\",\"requestId\":\"req_mvvkv3tc_gindlc\"}"}],"row":{"present":true,"outcomeText":"Alice Synthetic · v4\nready_for_pickup\nReady for pickup\nPickup in progress\nAdvance handoff (sim)\nHold student\nRetain (not collected)","advance":{"exists":true,"disabled":false,"title":"Ack → ready → handoff → physical (same school actor for M1 demo)","text":"Advance handoff (sim)"},"hold":{"exists":true,"disabled":false,"title":"POST /v1/dismissals/:id/hold","text":"Hold student"},"blocked":null}}
+[10/30/26, 6:02:39 PM CT] screenshot base-d30e6713-P1-2-alice-refused-jordan-done-riley-held.png (UUID/JWT-like text masked)
+PASSED  P2-reload-no-post reload sends no POST (no mutation repeated)
+PASSED  P2-reload-cleared after reload, Alice row: no block text, Advance + Hold enabled
+PASSED  P2-reload-banner after reload no error/stale banner
+[10/30/26, 6:02:41 PM CT] screenshot base-d30e6713-P2-after-reload.png (UUID/JWT-like text masked)
+FAILED  P2-retry-same-409 retry after reload: one POST, same 409 + same copy | expected="ALREADY_CONSUMED: Already released today. This student already has a release on this school date. (This student already has a release on this school date)" actual={"posts":[{"method":"POST","url":"/v1/dismissals/6ad48e84-91a1-4da6-971b-5e376d30ffc9/handoff","phase":"P2-reload","status":409,"body":"{\"code\":\"ALREADY_CONSUMED\",\"message\":\"This student already has a release on this school date\",\"requestId\":\"req_mvvkv78z_lq0joa\"}"}],"blocked":null}
+PASSED  P3-switch-no-post in-app Refresh/date switch sends no POST
+PASSED  P3-switch-shows-D2 RCC now shows the D2 session rows (old D1 row gone)
+PASSED  P3-other-date-enabled same students on another date: no block text, Advance + Hold enabled
+[10/30/26, 6:02:46 PM CT] screenshot base-d30e6713-P3-date-switch.png (UUID/JWT-like text masked)
+PASSED  P3-other-date-works Alice Advance on D2 -> committed (different date not blocked)
+PASSED  P4-http-409 HTTP: S5 Riley confirm-physical -> 409 ALREADY_CONSUMED, nothing written
+[10/30/26, 6:02:52 PM CT] P4 pre row {"present":true,"outcomeText":"44444444 · v5\nrelease_authorized\nRelease authorized\nPickup in progress\nAdvance handoff (sim)\nHold student\nRetain (not collected)","advance":{"exists":true,"disabled":false,"title":"Ack → ready → handoff → physical (same school actor for M1 demo)","text":"Advance handoff (sim)"},"hold":{"exists":true,"disabled":false,"title":"POST /v1/dismissals/:id/hold","text":"Hold student"},"blocked":null}
+PASSED  P4-one-post Advance on release_authorized row -> exactly one POST confirm-physical -> 409 ALREADY_CONSUMED
+PASSED  P4-no-write confirm refusal wrote nothing
+FAILED  P4-row-copy-consistent confirm-physical row copy == handoff copy (exact) | expected="ALREADY_CONSUMED: Already released today. This student already has a release on this school date. (This student already has a release on this school date)" actual=null
+FAILED  P4-banner-error banner error with same copy; not stale/conflict/denied | expected="error" actual={"state":"error","text":"Error A command failed. Retry uses a fresh idempotency key; last known committed data stays visible. Conflict ALREADY_CONSUMED: This student already has a release on this school date. Refresh before retrying. Refresh","lastAction":"Last action: version conflict → failed (This student already has a release on this school date)","refreshBeforeRetrying":true,"deniedTitle":false}
+FAILED  P4-adv-disabled affected (confirm) row Advance disabled | expected=true actual={"exists":true,"disabled":false,"title":"Ack → ready → handoff → physical (same school actor for M1 demo)","text":"Advance handoff (sim)"}
+PASSED  P4-hold-state affected (confirm) row Hold state recorded (Hold not changed by P2-118r)
+PASSED  P4-unaffected unaffected Jordan row on D3: enabled, no block
+[10/30/26, 6:02:53 PM CT] screenshot base-d30e6713-P4-confirm-refused.png (UUID/JWT-like text masked)
+FAILED  P4-no-further-post click on the confirm-refused row Advance sends no further POST; nothing written | expected={"posts":0,"changed":[]} actual={"mode":"enabled (clicked)","posts":[{"method":"POST","url":"/v1/dismissals/9a0ffc78-3ab2-444f-b877-c877a84e6730/confirm-physical-handoff","phase":"P4-confirm","status":409,"body":"{\"code\":\"ALREADY_CONSUMED\",\"message\":\"This student already has a release on this school date\",\"requestId\":\"req_mvvkvgau_we3g3p\"}"}],"changed":[]}
+FAILED  I-P4-adv-tooltip F3: disabled Advance tooltip on the confirm-refused row gives the refusal reason | expected="ALREADY_CONSUMED: Already released today. This student already has a release on this school date. (This student already has a release on this school date)" actual="Ack → ready → handoff → physical (same school actor for M1 demo)"
+PASSED  I-P4-hold-works Hold on the confirm-refused release_authorized row: one POST 2xx, row held
+[10/30/26, 6:02:57 PM CT] screenshot base-d30e6713-P4-after-hold.png (UUID/JWT-like text masked)
+PASSED  P5-DVR-real REAL 403 DRIVER_VERIFICATION_REQUIRED: refusal copy recorded; no ALREADY_CONSUMED copy; not denied
+[10/30/26, 6:03:01 PM CT] screenshot base-d30e6713-P5-dvr-real.png (UUID/JWT-like text masked)
+PASSED  P5-VD-mock [MOCKED 409 VISIT_DISASSOCIATED] existing disassociated copy; no ALREADY_CONSUMED copy
+[10/30/26, 6:03:03 PM CT] screenshot base-d30e6713-P5-vd-mock.png (UUID/JWT-like text masked)
+PASSED  P5-500-mock [MOCKED 500] generic error copy; no ALREADY_CONSUMED copy; no row block
+[10/30/26, 6:03:05 PM CT] screenshot base-d30e6713-P5-500-mock.png (UUID/JWT-like text masked)
+PASSED  P5-abort-mock [MOCKED network abort] offline/network copy; no ALREADY_CONSUMED copy
+[10/30/26, 6:03:07 PM CT] screenshot base-d30e6713-P5-abort-mock.png (UUID/JWT-like text masked)
+FAILED  I-F2-handoff-abort F2: after a network abort on handoff, Last action ends failed (not pending) | expected="Last action: … → failed (Network error…)" actual="Last action: student handoff path → pending"
+FAILED  I-F2-confirm-abort F2: after a network abort on confirm-physical, Last action ends failed (not pending) | expected="Last action: … → failed" actual={"pre":{"present":true,"outcomeText":"Jordan Synthetic · v5\nrelease_authorized\nRelease authorized\nPickup in progress\nAdvance handoff (sim)\nHold student\nRetain (not collected)","advance":{"exists":true,"disabled":false,"title":"Ack → ready → handoff → physical (same school actor for M1 demo)","text":"Advance handoff (sim)"},"hold":{"exists":true,"disabled":false,"title":"POST /v1/dismissals/:id/hold","text":"Hold student"},"blocked":null},"clicked":true,"banner":{"state":"offline","text":"Offline Connectivity lost. Do not queue release/signal for automatic replay after reconnect. Refresh","lastAction":"Last action: student handoff path → pending","refreshBeforeRetrying":false,"deniedTitle":false},"posts":[{"method":"POST","url":"/v1/dismissals/16468349-28ec-4156-a3a8-63def0764555/confirm-physical-handoff","phase":"P6-confirm-abort"}]}
+[10/30/26, 6:03:12 PM CT] screenshot base-d30e6713-P6-confirm-abort.png (UUID/JWT-like text masked)
+TALLY base-d30e6713 {"passed":26,"failed":17,"skipped":0,"not-run":0}
+rc=1 end 2026-10-30 18:03:16 CDT

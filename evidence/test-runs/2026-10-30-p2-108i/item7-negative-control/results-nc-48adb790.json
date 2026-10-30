@@ -1,0 +1,1061 @@
+{
+  "build": "nc-48adb790",
+  "db": "rg_qa_p2108_h_b_77160030d7",
+  "tally": {
+    "passed": 36,
+    "failed": 7,
+    "skipped": 0,
+    "not-run": 0
+  },
+  "expectCopy": "ALREADY_CONSUMED: Already released today. This student already has a release on this school date. (This student already has a release on this school date)",
+  "results": [
+    {
+      "id": "P0-http-409",
+      "phase": "P0",
+      "desc": "HTTP: S2 Riley handoff -> 409 ALREADY_CONSUMED, nothing written (NF-18 state real)",
+      "oracle": "contract 51ceca76; spec13 INV-01",
+      "status": "passed",
+      "expected": {
+        "status": 409,
+        "code": "ALREADY_CONSUMED",
+        "message": "This student already has a release on this school date",
+        "changed": []
+      },
+      "actual": {
+        "status": 409,
+        "code": "ALREADY_CONSUMED",
+        "message": "This student already has a release on this school date",
+        "changed": []
+      },
+      "at": "10/30/26, 5:59:44 PM CT"
+    },
+    {
+      "id": "ROLES-no-mutation",
+      "phase": "ROLES",
+      "desc": "role dumps caused no POST",
+      "oracle": "spec07 refresh reconstructs, never mutates",
+      "status": "passed",
+      "expected": 0,
+      "actual": 0,
+      "at": "10/30/26, 6:00:29 PM CT"
+    },
+    {
+      "id": "P1-pre",
+      "phase": "P1",
+      "desc": "before click: three ready rows; Advance + Hold enabled; no block text",
+      "oracle": "handoff P2-118r (no pre-block)",
+      "status": "passed",
+      "expected": "all enabled",
+      "actual": {
+        "R": {
+          "present": true,
+          "outcomeText": "44444444 · v4\nready_for_pickup\nReady for pickup\nPickup in progress\nAdvance handoff (sim)\nHold student\nRetain (not collected)",
+          "advance": {
+            "exists": true,
+            "disabled": false,
+            "title": "Ack → ready → handoff → physical (same school actor for M1 demo)",
+            "text": "Advance handoff (sim)"
+          },
+          "hold": {
+            "exists": true,
+            "disabled": false,
+            "title": "POST /v1/dismissals/:id/hold",
+            "text": "Hold student"
+          },
+          "blocked": null
+        },
+        "A": {
+          "present": true,
+          "outcomeText": "Alice Synthetic · v4\nready_for_pickup\nReady for pickup\nPickup in progress\nAdvance handoff (sim)\nHold student\nRetain (not collected)",
+          "advance": {
+            "exists": true,
+            "disabled": false,
+            "title": "Ack → ready → handoff → physical (same school actor for M1 demo)",
+            "text": "Advance handoff (sim)"
+          },
+          "hold": {
+            "exists": true,
+            "disabled": false,
+            "title": "POST /v1/dismissals/:id/hold",
+            "text": "Hold student"
+          },
+          "blocked": null
+        },
+        "J": {
+          "present": true,
+          "outcomeText": "Jordan Synthetic · v4\nready_for_pickup\nReady for pickup\nPickup in progress\nAdvance handoff (sim)\nHold student\nRetain (not collected)",
+          "advance": {
+            "exists": true,
+            "disabled": false,
+            "title": "Ack → ready → handoff → physical (same school actor for M1 demo)",
+            "text": "Advance handoff (sim)"
+          },
+          "hold": {
+            "exists": true,
+            "disabled": false,
+            "title": "POST /v1/dismissals/:id/hold",
+            "text": "Hold student"
+          },
+          "blocked": null
+        }
+      },
+      "at": "10/30/26, 6:00:40 PM CT"
+    },
+    {
+      "id": "P1-one-post",
+      "phase": "P1",
+      "desc": "Advance on Riley sends exactly one POST /handoff -> 409 ALREADY_CONSUMED; no confirm; no auto-retry",
+      "oracle": "contract (retry=same 409); spec07; handoff \"one POST\"",
+      "status": "passed",
+      "expected": 1,
+      "actual": [
+        {
+          "method": "POST",
+          "url": "/v1/dismissals/0b772bf9-e645-4caf-8b66-7983be443cad/handoff",
+          "phase": "P1",
+          "status": 409,
+          "body": "{\"code\":\"ALREADY_CONSUMED\",\"message\":\"This student already has a release on this school date\",\"requestId\":\"req_mvvkslw4_sx2z4y\"}"
+        }
+      ],
+      "at": "10/30/26, 6:00:42 PM CT"
+    },
+    {
+      "id": "P1-no-write",
+      "phase": "P1",
+      "desc": "RCC click wrote nothing (tables + idempotency unchanged)",
+      "oracle": "contract 51ceca76 nothing written",
+      "status": "passed",
+      "expected": [],
+      "actual": [],
+      "at": "10/30/26, 6:00:42 PM CT"
+    },
+    {
+      "id": "P1-row-copy",
+      "phase": "P1",
+      "desc": "affected row shows exact refusal copy",
+      "oracle": "handoff P2-118r copy",
+      "status": "passed",
+      "expected": "ALREADY_CONSUMED: Already released today. This student already has a release on this school date. (This student already has a release on this school date)",
+      "actual": "ALREADY_CONSUMED: Already released today. This student already has a release on this school date. (This student already has a release on this school date)",
+      "at": "10/30/26, 6:00:42 PM CT"
+    },
+    {
+      "id": "P1-banner-error",
+      "phase": "P1",
+      "desc": "Live banner = error (refusal) with same copy; not stale/conflict/denied",
+      "oracle": "handoff P2-118r; spec07 retryable-error vs conflict",
+      "status": "passed",
+      "expected": {
+        "state": "error",
+        "includes": "ALREADY_CONSUMED: Already released today. This student already has a release on this school date. (This student already has a release on this school date)",
+        "refreshBeforeRetrying": false
+      },
+      "actual": {
+        "state": "error",
+        "text": "Error A command failed. Retry uses a fresh idempotency key; last known committed data stays visible. ALREADY_CONSUMED: Already released today. This student already has a release on this school date. (This student already has a release on this school date) Refresh",
+        "lastAction": "Last action: ALREADY_CONSUMED → failed (ALREADY_CONSUMED: Already released today. This student already has a release on this school date.)",
+        "refreshBeforeRetrying": false,
+        "deniedTitle": false
+      },
+      "at": "10/30/26, 6:00:42 PM CT"
+    },
+    {
+      "id": "P1-last-action",
+      "phase": "P1",
+      "desc": "Last action shows ALREADY_CONSUMED -> failed",
+      "oracle": "spec07 pending/committed/failed",
+      "status": "passed",
+      "expected": "Last action: ALREADY_CONSUMED → failed (…)",
+      "actual": "Last action: ALREADY_CONSUMED → failed (ALREADY_CONSUMED: Already released today. This student already has a release on this school date.)",
+      "at": "10/30/26, 6:00:42 PM CT"
+    },
+    {
+      "id": "P1-adv-disabled",
+      "phase": "P1",
+      "desc": "affected row Advance disabled",
+      "oracle": "brief + handoff P2-118r",
+      "status": "passed",
+      "expected": true,
+      "actual": {
+        "exists": true,
+        "disabled": true,
+        "title": "Ack → ready → handoff → physical (same school actor for M1 demo)",
+        "text": "Advance handoff (sim)"
+      },
+      "at": "10/30/26, 6:00:42 PM CT"
+    },
+    {
+      "id": "P1-hold-enabled",
+      "phase": "P1",
+      "desc": "affected row Hold enabled",
+      "oracle": "brief + handoff (Hold unchanged)",
+      "status": "passed",
+      "expected": false,
+      "actual": {
+        "exists": true,
+        "disabled": false,
+        "title": "POST /v1/dismissals/:id/hold",
+        "text": "Hold student"
+      },
+      "at": "10/30/26, 6:00:42 PM CT"
+    },
+    {
+      "id": "P1-disabled-explains",
+      "phase": "P1",
+      "desc": "disabled Advance has an adjacent explanation (role=status text) [spec07 disabled controls explain]",
+      "oracle": "spec07",
+      "status": "passed",
+      "expected": "block text present while disabled",
+      "actual": {
+        "blocked": "ALREADY_CONSUMED: Already released today. This student already has a release on this school date. (This student already has a release on this school date)",
+        "title": "Ack → ready → handoff → physical (same school actor for M1 demo)"
+      },
+      "at": "10/30/26, 6:00:42 PM CT"
+    },
+    {
+      "id": "P1-unaffected",
+      "phase": "P1",
+      "desc": "unaffected rows on same date: Advance + Hold enabled, no block text",
+      "oracle": "brief item 2",
+      "status": "passed",
+      "expected": "enabled",
+      "actual": {
+        "A": {
+          "present": true,
+          "outcomeText": "Alice Synthetic · v4\nready_for_pickup\nReady for pickup\nPickup in progress\nAdvance handoff (sim)\nHold student\nRetain (not collected)",
+          "advance": {
+            "exists": true,
+            "disabled": false,
+            "title": "Ack → ready → handoff → physical (same school actor for M1 demo)",
+            "text": "Advance handoff (sim)"
+          },
+          "hold": {
+            "exists": true,
+            "disabled": false,
+            "title": "POST /v1/dismissals/:id/hold",
+            "text": "Hold student"
+          },
+          "blocked": null
+        },
+        "J": {
+          "present": true,
+          "outcomeText": "Jordan Synthetic · v4\nready_for_pickup\nReady for pickup\nPickup in progress\nAdvance handoff (sim)\nHold student\nRetain (not collected)",
+          "advance": {
+            "exists": true,
+            "disabled": false,
+            "title": "Ack → ready → handoff → physical (same school actor for M1 demo)",
+            "text": "Advance handoff (sim)"
+          },
+          "hold": {
+            "exists": true,
+            "disabled": false,
+            "title": "POST /v1/dismissals/:id/hold",
+            "text": "Hold student"
+          },
+          "blocked": null
+        }
+      },
+      "at": "10/30/26, 6:00:42 PM CT"
+    },
+    {
+      "id": "I-P1-adv-tooltip",
+      "phase": "P1",
+      "desc": "F3: disabled Advance tooltip on the handoff-refused row gives the refusal reason",
+      "oracle": "RCC P2-118r2 claims F3 fixed; spec07",
+      "status": "failed",
+      "expected": "ALREADY_CONSUMED: Already released today. This student already has a release on this school date. (This student already has a release on this school date)",
+      "actual": "Ack → ready → handoff → physical (same school actor for M1 demo)",
+      "at": "10/30/26, 6:00:42 PM CT"
+    },
+    {
+      "id": "I-P1-riley-label",
+      "phase": "P1",
+      "desc": "F4: Riley row shows a display name (not the id prefix)",
+      "oracle": "RCC P2-118r2 claims F4 fixed",
+      "status": "failed",
+      "expected": "Riley Synthetic · v…",
+      "actual": "44444444 · v4",
+      "at": "10/30/26, 6:00:42 PM CT"
+    },
+    {
+      "id": "I-P1-disabled-no-post",
+      "phase": "P1",
+      "desc": "click on the handoff-refused row Advance sends no further POST",
+      "oracle": "handoff P2-118r; ruling F1",
+      "status": "passed",
+      "expected": 0,
+      "actual": {
+        "mode": "disabled (forced click)",
+        "posts": []
+      },
+      "at": "10/30/26, 6:00:44 PM CT"
+    },
+    {
+      "id": "P1-hold-works",
+      "phase": "P1",
+      "desc": "Hold on the affected row: POST 2xx, row held via API",
+      "oracle": "brief item 2; Hold unchanged",
+      "status": "passed",
+      "expected": "held",
+      "actual": {
+        "posts": [
+          {
+            "method": "POST",
+            "url": "/v1/dismissals/0b772bf9-e645-4caf-8b66-7983be443cad/hold",
+            "phase": "P1",
+            "status": 200,
+            "body": "{\"dismissalId\":\"0b772bf9-e645-4caf-8b66-7983be443cad\",\"sessionId\":\"9f391eda-b86f-44b9-835f-b35097f57c24\",\"schoolId\":\"22222222-2222-4222-8222-222222222201\",\"studentId\":\"44444444-4444-4444-8444-444444444405\",\"visitId\":\"ca83944a-2527-4e3d-b89b-2d6b7d5b384d\",\"state\":\"held\",\"releaseCommitId\":null,\"version\":5,\"classroomId\":\"room-101\",\"disposition\":\"held\",\"reason\":\"RCC operator hold\",\"responsibleStaffId\""
+          }
+        ],
+        "state": "held",
+        "hold": null
+      },
+      "at": "10/30/26, 6:00:46 PM CT"
+    },
+    {
+      "id": "P1-unaffected-works",
+      "phase": "P1",
+      "desc": "unaffected Jordan Advance -> committed (release_authorized/handed_over)",
+      "oracle": "spec13 INV-01 (first release of the day)",
+      "status": "passed",
+      "expected": "release_authorized|handed_over",
+      "actual": {
+        "clicked": true,
+        "posts": [
+          {
+            "method": "POST",
+            "url": "/v1/dismissals/c2639b32-7b5b-481b-b969-fa520b7a9a06/handoff",
+            "phase": "P1",
+            "status": 200,
+            "body": "{\"dismissalId\":\"c2639b32-7b5b-481b-b969-fa520b7a9a06\",\"sessionId\":\"9f391eda-b86f-44b9-835f-b35097f57c24\",\"schoolId\":\"22222222-2222-4222-8222-222222222201\",\"studentId\":\"44444444-4444-4444-8444-444444444404\",\"visitId\":\"89389d06-acc3-4766-ba14-23855b72b170\",\"state\":\"release_authorized\",\"releaseCommitId\":\"cca71b72-c280-4bc5-856f-c3131bea7579\",\"version\":5,\"classroomId\":\"room-101\"}"
+          },
+          {
+            "method": "POST",
+            "url": "/v1/dismissals/c2639b32-7b5b-481b-b969-fa520b7a9a06/confirm-physical-handoff",
+            "phase": "P1",
+            "status": 200,
+            "body": "{\"dismissalId\":\"c2639b32-7b5b-481b-b969-fa520b7a9a06\",\"sessionId\":\"9f391eda-b86f-44b9-835f-b35097f57c24\",\"schoolId\":\"22222222-2222-4222-8222-222222222201\",\"studentId\":\"44444444-4444-4444-8444-444444444404\",\"visitId\":\"89389d06-acc3-4766-ba14-23855b72b170\",\"state\":\"handed_over\",\"releaseCommitId\":\"cca71b72-c280-4bc5-856f-c3131bea7579\",\"version\":6,\"classroomId\":\"room-101\"}"
+          }
+        ],
+        "state": "handed_over"
+      },
+      "at": "10/30/26, 6:00:49 PM CT"
+    },
+    {
+      "id": "P1-alice-refused",
+      "phase": "P1",
+      "desc": "second affected row (Alice) refused with same copy; Advance disabled; Hold enabled",
+      "oracle": "handoff P2-118r",
+      "status": "passed",
+      "expected": "ALREADY_CONSUMED: Already released today. This student already has a release on this school date. (This student already has a release on this school date)",
+      "actual": {
+        "clicked": true,
+        "posts": [
+          {
+            "method": "POST",
+            "url": "/v1/dismissals/574f38a1-8f30-442e-982b-58798ad09726/handoff",
+            "phase": "P1",
+            "status": 409,
+            "body": "{\"code\":\"ALREADY_CONSUMED\",\"message\":\"This student already has a release on this school date\",\"requestId\":\"req_mvvkssqb_z4a72e\"}"
+          }
+        ],
+        "row": {
+          "present": true,
+          "outcomeText": "Alice Synthetic · v4\nready_for_pickup\nReady for pickup\nPickup in progress\nAdvance handoff (sim)\nALREADY_CONSUMED: Already released today. This student already has a release on this school date. (This student already has a release on this school date)\nHold student\nRetain (not collected)",
+          "advance": {
+            "exists": true,
+            "disabled": true,
+            "title": "Ack → ready → handoff → physical (same school actor for M1 demo)",
+            "text": "Advance handoff (sim)"
+          },
+          "hold": {
+            "exists": true,
+            "disabled": false,
+            "title": "POST /v1/dismissals/:id/hold",
+            "text": "Hold student"
+          },
+          "blocked": "ALREADY_CONSUMED: Already released today. This student already has a release on this school date. (This student already has a release on this school date)"
+        }
+      },
+      "at": "10/30/26, 6:00:51 PM CT"
+    },
+    {
+      "id": "P2-reload-no-post",
+      "phase": "P2-reload",
+      "desc": "reload sends no POST (no mutation repeated)",
+      "oracle": "spec07 refresh reconstructs",
+      "status": "passed",
+      "expected": 0,
+      "actual": [],
+      "at": "10/30/26, 6:00:54 PM CT"
+    },
+    {
+      "id": "P2-reload-cleared",
+      "phase": "P2-reload",
+      "desc": "after reload, Alice row: no block text, Advance + Hold enabled",
+      "oracle": "brief item 2; handoff (in-memory)",
+      "status": "passed",
+      "expected": "enabled, no block",
+      "actual": {
+        "present": true,
+        "outcomeText": "Alice Synthetic · v4\nready_for_pickup\nReady for pickup\nPickup in progress\nAdvance handoff (sim)\nHold student\nRetain (not collected)",
+        "advance": {
+          "exists": true,
+          "disabled": false,
+          "title": "Ack → ready → handoff → physical (same school actor for M1 demo)",
+          "text": "Advance handoff (sim)"
+        },
+        "hold": {
+          "exists": true,
+          "disabled": false,
+          "title": "POST /v1/dismissals/:id/hold",
+          "text": "Hold student"
+        },
+        "blocked": null
+      },
+      "at": "10/30/26, 6:00:54 PM CT"
+    },
+    {
+      "id": "P2-reload-banner",
+      "phase": "P2-reload",
+      "desc": "after reload no error/stale banner",
+      "oracle": "spec07",
+      "status": "passed",
+      "expected": null,
+      "actual": {
+        "state": null,
+        "text": null,
+        "lastAction": null,
+        "refreshBeforeRetrying": false,
+        "deniedTitle": false
+      },
+      "at": "10/30/26, 6:00:54 PM CT"
+    },
+    {
+      "id": "P2-retry-same-409",
+      "phase": "P2-reload",
+      "desc": "retry after reload: one POST, same 409 + same copy",
+      "oracle": "contract: retry gets same 409",
+      "status": "passed",
+      "expected": "ALREADY_CONSUMED: Already released today. This student already has a release on this school date. (This student already has a release on this school date)",
+      "actual": {
+        "posts": [
+          {
+            "method": "POST",
+            "url": "/v1/dismissals/574f38a1-8f30-442e-982b-58798ad09726/handoff",
+            "phase": "P2-reload",
+            "status": 409,
+            "body": "{\"code\":\"ALREADY_CONSUMED\",\"message\":\"This student already has a release on this school date\",\"requestId\":\"req_mvvksw5x_kwilqk\"}"
+          }
+        ],
+        "blocked": "ALREADY_CONSUMED: Already released today. This student already has a release on this school date. (This student already has a release on this school date)"
+      },
+      "at": "10/30/26, 6:00:55 PM CT"
+    },
+    {
+      "id": "P3-switch-no-post",
+      "phase": "P3-date-switch",
+      "desc": "in-app Refresh/date switch sends no POST",
+      "oracle": "spec07",
+      "status": "passed",
+      "expected": 0,
+      "actual": [],
+      "at": "10/30/26, 6:00:58 PM CT"
+    },
+    {
+      "id": "P3-switch-shows-D2",
+      "phase": "P3-date-switch",
+      "desc": "RCC now shows the D2 session rows (old D1 row gone)",
+      "oracle": "fixture sanity",
+      "status": "passed",
+      "expected": true,
+      "actual": {
+        "swA": true,
+        "oldA": false
+      },
+      "at": "10/30/26, 6:00:58 PM CT"
+    },
+    {
+      "id": "P3-other-date-enabled",
+      "phase": "P3-date-switch",
+      "desc": "same students on another date: no block text, Advance + Hold enabled",
+      "oracle": "brief item 2; spec13 per school date",
+      "status": "passed",
+      "expected": "enabled",
+      "actual": {
+        "A": {
+          "present": true,
+          "outcomeText": "Alice Synthetic · v4\nready_for_pickup\nReady for pickup\nPickup in progress\nAdvance handoff (sim)\nHold student\nRetain (not collected)",
+          "advance": {
+            "exists": true,
+            "disabled": false,
+            "title": "Ack → ready → handoff → physical (same school actor for M1 demo)",
+            "text": "Advance handoff (sim)"
+          },
+          "hold": {
+            "exists": true,
+            "disabled": false,
+            "title": "POST /v1/dismissals/:id/hold",
+            "text": "Hold student"
+          },
+          "blocked": null
+        },
+        "R": {
+          "present": true,
+          "outcomeText": "44444444 · v4\nready_for_pickup\nReady for pickup\nPickup in progress\nAdvance handoff (sim)\nHold student\nRetain (not collected)",
+          "advance": {
+            "exists": true,
+            "disabled": false,
+            "title": "Ack → ready → handoff → physical (same school actor for M1 demo)",
+            "text": "Advance handoff (sim)"
+          },
+          "hold": {
+            "exists": true,
+            "disabled": false,
+            "title": "POST /v1/dismissals/:id/hold",
+            "text": "Hold student"
+          },
+          "blocked": null
+        }
+      },
+      "at": "10/30/26, 6:00:58 PM CT"
+    },
+    {
+      "id": "P3-other-date-works",
+      "phase": "P3-date-switch",
+      "desc": "Alice Advance on D2 -> committed (different date not blocked)",
+      "oracle": "spec13 INV-01 per date",
+      "status": "passed",
+      "expected": "committed",
+      "actual": {
+        "posts": [
+          {
+            "method": "POST",
+            "url": "/v1/dismissals/0b89532c-a429-4383-8fb4-fba555cd2378/handoff",
+            "phase": "P3-date-switch",
+            "status": 200,
+            "body": "{\"dismissalId\":\"0b89532c-a429-4383-8fb4-fba555cd2378\",\"sessionId\":\"27d1cb03-cb97-4a84-8ff7-4da5cb11cc9c\",\"schoolId\":\"22222222-2222-4222-8222-222222222201\",\"studentId\":\"44444444-4444-4444-8444-444444444401\",\"visitId\":\"20b25a7e-96cb-4dfa-89c4-14e6be3fe16a\",\"state\":\"release_authorized\",\"releaseCommitId\":\"c01c5a53-f83e-48fd-ae72-b4cc6f7bc944\",\"version\":5,\"classroomId\":\"room-101\"}"
+          },
+          {
+            "method": "POST",
+            "url": "/v1/dismissals/0b89532c-a429-4383-8fb4-fba555cd2378/confirm-physical-handoff",
+            "phase": "P3-date-switch",
+            "status": 200,
+            "body": "{\"dismissalId\":\"0b89532c-a429-4383-8fb4-fba555cd2378\",\"sessionId\":\"27d1cb03-cb97-4a84-8ff7-4da5cb11cc9c\",\"schoolId\":\"22222222-2222-4222-8222-222222222201\",\"studentId\":\"44444444-4444-4444-8444-444444444401\",\"visitId\":\"20b25a7e-96cb-4dfa-89c4-14e6be3fe16a\",\"state\":\"handed_over\",\"releaseCommitId\":\"c01c5a53-f83e-48fd-ae72-b4cc6f7bc944\",\"version\":6,\"classroomId\":\"room-101\"}"
+          }
+        ],
+        "state": "handed_over"
+      },
+      "at": "10/30/26, 6:01:01 PM CT"
+    },
+    {
+      "id": "P4-http-409",
+      "phase": "P4-confirm",
+      "desc": "HTTP: S5 Riley confirm-physical -> 409 ALREADY_CONSUMED, nothing written",
+      "oracle": "contract 51ceca76",
+      "status": "passed",
+      "expected": 409,
+      "actual": {
+        "status": 409,
+        "code": "ALREADY_CONSUMED",
+        "message": "This student already has a release on this school date",
+        "changed": []
+      },
+      "at": "10/30/26, 6:01:01 PM CT"
+    },
+    {
+      "id": "P4-one-post",
+      "phase": "P4-confirm",
+      "desc": "Advance on release_authorized row -> exactly one POST confirm-physical -> 409 ALREADY_CONSUMED",
+      "oracle": "contract; handoff",
+      "status": "passed",
+      "expected": 1,
+      "actual": [
+        {
+          "method": "POST",
+          "url": "/v1/dismissals/c97b1457-5259-4f3c-af5f-1b3f358aea43/confirm-physical-handoff",
+          "phase": "P4-confirm",
+          "status": 409,
+          "body": "{\"code\":\"ALREADY_CONSUMED\",\"message\":\"This student already has a release on this school date\",\"requestId\":\"req_mvvkt3xg_dgoegu\"}"
+        }
+      ],
+      "at": "10/30/26, 6:01:05 PM CT"
+    },
+    {
+      "id": "P4-no-write",
+      "phase": "P4-confirm",
+      "desc": "confirm refusal wrote nothing",
+      "oracle": "contract",
+      "status": "passed",
+      "expected": [],
+      "actual": [],
+      "at": "10/30/26, 6:01:05 PM CT"
+    },
+    {
+      "id": "P4-row-copy-consistent",
+      "phase": "P4-confirm",
+      "desc": "confirm-physical row copy == handoff copy (exact)",
+      "oracle": "handoff P2-118r (both actions)",
+      "status": "passed",
+      "expected": "ALREADY_CONSUMED: Already released today. This student already has a release on this school date. (This student already has a release on this school date)",
+      "actual": "ALREADY_CONSUMED: Already released today. This student already has a release on this school date. (This student already has a release on this school date)",
+      "at": "10/30/26, 6:01:05 PM CT"
+    },
+    {
+      "id": "P4-banner-error",
+      "phase": "P4-confirm",
+      "desc": "banner error with same copy; not stale/conflict/denied",
+      "oracle": "handoff P2-118r",
+      "status": "passed",
+      "expected": "error",
+      "actual": {
+        "state": "error",
+        "text": "Error A command failed. Retry uses a fresh idempotency key; last known committed data stays visible. ALREADY_CONSUMED: Already released today. This student already has a release on this school date. (This student already has a release on this school date) Refresh",
+        "lastAction": "Last action: ALREADY_CONSUMED → failed (ALREADY_CONSUMED: Already released today. This student already has a release on this school date.)",
+        "refreshBeforeRetrying": false,
+        "deniedTitle": false
+      },
+      "at": "10/30/26, 6:01:05 PM CT"
+    },
+    {
+      "id": "P4-adv-disabled",
+      "phase": "P4-confirm",
+      "desc": "affected (confirm) row Advance disabled",
+      "oracle": "Coordinator ruling (P2-108h F1 = DEFECT): disabled on the release_authorized row",
+      "status": "failed",
+      "expected": true,
+      "actual": {
+        "exists": true,
+        "disabled": false,
+        "title": "Ack → ready → handoff → physical (same school actor for M1 demo)",
+        "text": "Advance handoff (sim)"
+      },
+      "at": "10/30/26, 6:01:05 PM CT"
+    },
+    {
+      "id": "P4-hold-state",
+      "phase": "P4-confirm",
+      "desc": "affected (confirm) row Hold state recorded (Hold not changed by P2-118r)",
+      "oracle": "brief item 2",
+      "status": "passed",
+      "expected": "same as before click",
+      "actual": {
+        "before": {
+          "exists": true,
+          "disabled": false,
+          "title": "POST /v1/dismissals/:id/hold",
+          "text": "Hold student"
+        },
+        "after": {
+          "exists": true,
+          "disabled": false,
+          "title": "POST /v1/dismissals/:id/hold",
+          "text": "Hold student"
+        }
+      },
+      "at": "10/30/26, 6:01:05 PM CT"
+    },
+    {
+      "id": "P4-unaffected",
+      "phase": "P4-confirm",
+      "desc": "unaffected Jordan row on D3: enabled, no block",
+      "oracle": "brief item 2",
+      "status": "passed",
+      "expected": "enabled",
+      "actual": {
+        "present": true,
+        "outcomeText": "Jordan Synthetic · v4\nready_for_pickup\nReady for pickup\nPickup in progress\nAdvance handoff (sim)\nHold student\nRetain (not collected)",
+        "advance": {
+          "exists": true,
+          "disabled": false,
+          "title": "Ack → ready → handoff → physical (same school actor for M1 demo)",
+          "text": "Advance handoff (sim)"
+        },
+        "hold": {
+          "exists": true,
+          "disabled": false,
+          "title": "POST /v1/dismissals/:id/hold",
+          "text": "Hold student"
+        },
+        "blocked": null
+      },
+      "at": "10/30/26, 6:01:05 PM CT"
+    },
+    {
+      "id": "P4-no-further-post",
+      "phase": "P4-confirm",
+      "desc": "click on the confirm-refused row Advance sends no further POST; nothing written",
+      "oracle": "Coordinator ruling F1; contract retry = same 409",
+      "status": "failed",
+      "expected": {
+        "posts": 0,
+        "changed": []
+      },
+      "actual": {
+        "mode": "enabled (clicked)",
+        "posts": [
+          {
+            "method": "POST",
+            "url": "/v1/dismissals/c97b1457-5259-4f3c-af5f-1b3f358aea43/confirm-physical-handoff",
+            "phase": "P4-confirm",
+            "status": 409,
+            "body": "{\"code\":\"ALREADY_CONSUMED\",\"message\":\"This student already has a release on this school date\",\"requestId\":\"req_mvvkt587_o7g7qw\"}"
+          }
+        ],
+        "changed": []
+      },
+      "at": "10/30/26, 6:01:08 PM CT"
+    },
+    {
+      "id": "I-P4-adv-tooltip",
+      "phase": "P4-confirm",
+      "desc": "F3: disabled Advance tooltip on the confirm-refused row gives the refusal reason",
+      "oracle": "RCC P2-118r2 claims F3 fixed; spec07 disabled controls explain",
+      "status": "failed",
+      "expected": "ALREADY_CONSUMED: Already released today. This student already has a release on this school date. (This student already has a release on this school date)",
+      "actual": "Ack → ready → handoff → physical (same school actor for M1 demo)",
+      "at": "10/30/26, 6:01:08 PM CT"
+    },
+    {
+      "id": "I-P4-hold-works",
+      "phase": "P4-confirm",
+      "desc": "Hold on the confirm-refused release_authorized row: one POST 2xx, row held",
+      "oracle": "brief item 1 (Hold enabled and working)",
+      "status": "passed",
+      "expected": "held",
+      "actual": {
+        "clicked": true,
+        "posts": [
+          {
+            "method": "POST",
+            "url": "/v1/dismissals/c97b1457-5259-4f3c-af5f-1b3f358aea43/hold",
+            "phase": "P4-confirm",
+            "status": 200,
+            "body": "{\"dismissalId\":\"c97b1457-5259-4f3c-af5f-1b3f358aea43\",\"sessionId\":\"a1d1b178-60fa-4089-a9b2-7e7e4d283fc1\",\"schoolId\":\"22222222-2222-4222-8222-222222222201\",\"studentId\":\"44444444-4444-4444-8444-444444444405\",\"visitId\":\"fde0833c-0cc1-4fc3-aa75-c322d8debeb1\",\"state\":\"held\",\"releaseCommitId\":\"ba8cde34-eec5-4d3f-bbf5-fc2e79e5fd31\",\"version\":6,\"classroomId\":\"room-101\",\"disposition\":\"held\",\"reason\":\"RCC o"
+          }
+        ],
+        "state": "held"
+      },
+      "at": "10/30/26, 6:01:09 PM CT"
+    },
+    {
+      "id": "P5-DVR-real",
+      "phase": "P5-other-codes",
+      "desc": "REAL 403 DRIVER_VERIFICATION_REQUIRED: refusal copy recorded; no ALREADY_CONSUMED copy; not denied",
+      "oracle": "brief item 1 (unchanged codes)",
+      "status": "passed",
+      "expected": "existing DVR copy",
+      "actual": {
+        "posts": [
+          {
+            "method": "POST",
+            "url": "/v1/dismissals/192874af-516a-43c4-b8e2-acf67c92faf6/handoff",
+            "phase": "P5-other-codes",
+            "status": 403,
+            "body": "{\"code\":\"DRIVER_VERIFICATION_REQUIRED\",\"message\":\"Enhanced Security requires driver verification\",\"requestId\":\"req_mvvkta5l_6nm2bk\"}"
+          }
+        ],
+        "banner": {
+          "state": "error",
+          "text": "Error A command failed. Retry uses a fresh idempotency key; last known committed data stays visible. DRIVER_VERIFICATION_REQUIRED: Handoff refused: Enhanced Security needs a driver verification recorded on this visit first. This is not a role problem. Nothing changed. (Enhanced Security requires driver verification) Refresh",
+          "lastAction": "Last action: DRIVER_VERIFICATION_REQUIRED → failed (DRIVER_VERIFICATION_REQUIRED: Handoff refused: Enhanced Security needs a driver verification recorded on this visit first. This is not a role problem. Nothing changed.)",
+          "refreshBeforeRetrying": false,
+          "deniedTitle": false
+        },
+        "row": {
+          "present": true,
+          "outcomeText": "Jordan Synthetic · v4\nready_for_pickup\nReady for pickup\nPickup in progress\nAdvance handoff (sim)\nHold student\nRetain (not collected)",
+          "advance": {
+            "exists": true,
+            "disabled": false,
+            "title": "Ack → ready → handoff → physical (same school actor for M1 demo)",
+            "text": "Advance handoff (sim)"
+          },
+          "hold": {
+            "exists": true,
+            "disabled": false,
+            "title": "POST /v1/dismissals/:id/hold",
+            "text": "Hold student"
+          },
+          "blocked": null
+        }
+      },
+      "at": "10/30/26, 6:01:14 PM CT"
+    },
+    {
+      "id": "P5-VD-mock",
+      "phase": "P5-other-codes",
+      "desc": "[MOCKED 409 VISIT_DISASSOCIATED] existing disassociated copy; no ALREADY_CONSUMED copy",
+      "oracle": "brief item 1",
+      "status": "passed",
+      "expected": "existing VD copy",
+      "actual": {
+        "banner": {
+          "state": "error",
+          "text": "Error A command failed. Retry uses a fresh idempotency key; last known committed data stays visible. VISIT_DISASSOCIATED: Handoff refused: the visit observation for this student was disassociated. That is a visit-observation disassociation, not an exception resolution, and any exception stays as it is. Handoff and authorization state are unchanged. There is no re-link workflow, so this visit stays blocked for handoff. (Visit students were disassociated; handoff refused) Refresh",
+          "lastAction": "Last action: VISIT_DISASSOCIATED (handoff) → failed (VISIT_DISASSOCIATED: Handoff refused: the visit observation for this student was disassociated. That is a visit-observation disassociation, not an exception resolution, and any exception stays as it is. Handoff and authorization state are unchanged. There is no re-link workflow, so this visit stays blocked for handoff. (Visit students were disassociated; handoff refused))",
+          "refreshBeforeRetrying": false,
+          "deniedTitle": false
+        },
+        "row": {
+          "present": true,
+          "outcomeText": "44444444 · v4\nready_for_pickup\nReady for pickup\nPickup in progress\nAdvance handoff (sim)\nVISIT_DISASSOCIATED: Handoff refused: the visit observation for this student was disassociated. That is a visit-observation disassociation, not an exception resolution, and any exception stays as it is. Handoff and authorization state are unchanged. There is no re-link workflow, so this visit stays blocked for handoff. (Visit students were disassociated; handoff refused)\nHold student\nRetain (not collected)",
+          "advance": {
+            "exists": true,
+            "disabled": true,
+            "title": "Ack → ready → handoff → physical (same school actor for M1 demo)",
+            "text": "Advance handoff (sim)"
+          },
+          "hold": {
+            "exists": true,
+            "disabled": false,
+            "title": "POST /v1/dismissals/:id/hold",
+            "text": "Hold student"
+          },
+          "blocked": "VISIT_DISASSOCIATED: Handoff refused: the visit observation for this student was disassociated. That is a visit-observation disassociation, not an exception resolution, and any exception stays as it is. Handoff and authorization state are unchanged. There is no re-link workflow, so this visit stays blocked for handoff. (Visit students were disassociated; handoff refused)"
+        }
+      },
+      "at": "10/30/26, 6:01:15 PM CT"
+    },
+    {
+      "id": "P5-500-mock",
+      "phase": "P5-other-codes",
+      "desc": "[MOCKED 500] generic error copy; no ALREADY_CONSUMED copy; no row block",
+      "oracle": "brief item 1",
+      "status": "passed",
+      "expected": "generic copy",
+      "actual": {
+        "banner": {
+          "state": "error",
+          "text": "Error A command failed. Retry uses a fresh idempotency key; last known committed data stays visible. INTERNAL_ERROR: QA mocked server error (retryable) Refresh",
+          "lastAction": "Last action: INTERNAL_ERROR → failed (QA mocked server error)",
+          "refreshBeforeRetrying": false,
+          "deniedTitle": false
+        },
+        "row": {
+          "present": true,
+          "outcomeText": "Alice Synthetic · v4\nready_for_pickup\nReady for pickup\nPickup in progress\nAdvance handoff (sim)\nHold student\nRetain (not collected)",
+          "advance": {
+            "exists": true,
+            "disabled": false,
+            "title": "Ack → ready → handoff → physical (same school actor for M1 demo)",
+            "text": "Advance handoff (sim)"
+          },
+          "hold": {
+            "exists": true,
+            "disabled": false,
+            "title": "POST /v1/dismissals/:id/hold",
+            "text": "Hold student"
+          },
+          "blocked": null
+        }
+      },
+      "at": "10/30/26, 6:01:17 PM CT"
+    },
+    {
+      "id": "P5-abort-mock",
+      "phase": "P5-other-codes",
+      "desc": "[MOCKED network abort] offline/network copy; no ALREADY_CONSUMED copy",
+      "oracle": "brief item 1",
+      "status": "passed",
+      "expected": "existing offline copy",
+      "actual": {
+        "banner": {
+          "state": "offline",
+          "text": "Offline Connectivity lost. Do not queue release/signal for automatic replay after reconnect. Refresh",
+          "lastAction": "Last action: student handoff path → pending",
+          "refreshBeforeRetrying": false,
+          "deniedTitle": false
+        },
+        "row": {
+          "present": true,
+          "outcomeText": "Jordan Synthetic · v4\nready_for_pickup\nReady for pickup\nPickup in progress\nAdvance handoff (sim)\nHold student\nRetain (not collected)",
+          "advance": {
+            "exists": true,
+            "disabled": true,
+            "title": "Ack → ready → handoff → physical (same school actor for M1 demo)",
+            "text": "Advance handoff (sim)"
+          },
+          "hold": {
+            "exists": true,
+            "disabled": true,
+            "title": "POST /v1/dismissals/:id/hold",
+            "text": "Hold student"
+          },
+          "blocked": null
+        },
+        "posts": [
+          {
+            "method": "POST",
+            "url": "/v1/dismissals/192874af-516a-43c4-b8e2-acf67c92faf6/handoff",
+            "phase": "P5-other-codes"
+          }
+        ]
+      },
+      "at": "10/30/26, 6:01:20 PM CT"
+    },
+    {
+      "id": "I-F2-handoff-abort",
+      "phase": "P5-other-codes",
+      "desc": "F2: after a network abort on handoff, Last action ends failed (not pending)",
+      "oracle": "RCC P2-118r2 claims F2 fixed; spec07 pending/committed/failed",
+      "status": "failed",
+      "expected": "Last action: … → failed (Network error…)",
+      "actual": "Last action: student handoff path → pending",
+      "at": "10/30/26, 6:01:20 PM CT"
+    },
+    {
+      "id": "I-F2-confirm-abort",
+      "phase": "P6-confirm-abort",
+      "desc": "F2: after a network abort on confirm-physical, Last action ends failed (not pending)",
+      "oracle": "RCC P2-118r2 claims F2 fixed; spec07",
+      "status": "failed",
+      "expected": "Last action: … → failed",
+      "actual": {
+        "pre": {
+          "present": true,
+          "outcomeText": "Jordan Synthetic · v5\nrelease_authorized\nRelease authorized\nPickup in progress\nAdvance handoff (sim)\nHold student\nRetain (not collected)",
+          "advance": {
+            "exists": true,
+            "disabled": false,
+            "title": "Ack → ready → handoff → physical (same school actor for M1 demo)",
+            "text": "Advance handoff (sim)"
+          },
+          "hold": {
+            "exists": true,
+            "disabled": false,
+            "title": "POST /v1/dismissals/:id/hold",
+            "text": "Hold student"
+          },
+          "blocked": null
+        },
+        "clicked": true,
+        "banner": {
+          "state": "offline",
+          "text": "Offline Connectivity lost. Do not queue release/signal for automatic replay after reconnect. Refresh",
+          "lastAction": "Last action: student handoff path → pending",
+          "refreshBeforeRetrying": false,
+          "deniedTitle": false
+        },
+        "posts": [
+          {
+            "method": "POST",
+            "url": "/v1/dismissals/366421d0-acc9-4412-98ce-9de1d358d96a/confirm-physical-handoff",
+            "phase": "P6-confirm-abort"
+          }
+        ]
+      },
+      "at": "10/30/26, 6:01:24 PM CT"
+    }
+  ],
+  "net": [
+    {
+      "method": "POST",
+      "url": "/v1/dismissals/0b772bf9-e645-4caf-8b66-7983be443cad/handoff",
+      "phase": "P1",
+      "status": 409,
+      "body": "{\"code\":\"ALREADY_CONSUMED\",\"message\":\"This student already has a release on this school date\",\"requestId\":\"req_mvvkslw4_sx2z4y\"}"
+    },
+    {
+      "method": "POST",
+      "url": "/v1/dismissals/0b772bf9-e645-4caf-8b66-7983be443cad/hold",
+      "phase": "P1",
+      "status": 200,
+      "body": "{\"dismissalId\":\"0b772bf9-e645-4caf-8b66-7983be443cad\",\"sessionId\":\"9f391eda-b86f-44b9-835f-b35097f57c24\",\"schoolId\":\"22222222-2222-4222-8222-222222222201\",\"studentId\":\"44444444-4444-4444-8444-444444444405\",\"visitId\":\"ca83944a-2527-4e3d-b89b-2d6b7d5b384d\",\"state\":\"held\",\"releaseCommitId\":null,\"version\":5,\"classroomId\":\"room-101\",\"disposition\":\"held\",\"reason\":\"RCC operator hold\",\"responsibleStaffId\""
+    },
+    {
+      "method": "POST",
+      "url": "/v1/dismissals/c2639b32-7b5b-481b-b969-fa520b7a9a06/handoff",
+      "phase": "P1",
+      "status": 200,
+      "body": "{\"dismissalId\":\"c2639b32-7b5b-481b-b969-fa520b7a9a06\",\"sessionId\":\"9f391eda-b86f-44b9-835f-b35097f57c24\",\"schoolId\":\"22222222-2222-4222-8222-222222222201\",\"studentId\":\"44444444-4444-4444-8444-444444444404\",\"visitId\":\"89389d06-acc3-4766-ba14-23855b72b170\",\"state\":\"release_authorized\",\"releaseCommitId\":\"cca71b72-c280-4bc5-856f-c3131bea7579\",\"version\":5,\"classroomId\":\"room-101\"}"
+    },
+    {
+      "method": "POST",
+      "url": "/v1/dismissals/c2639b32-7b5b-481b-b969-fa520b7a9a06/confirm-physical-handoff",
+      "phase": "P1",
+      "status": 200,
+      "body": "{\"dismissalId\":\"c2639b32-7b5b-481b-b969-fa520b7a9a06\",\"sessionId\":\"9f391eda-b86f-44b9-835f-b35097f57c24\",\"schoolId\":\"22222222-2222-4222-8222-222222222201\",\"studentId\":\"44444444-4444-4444-8444-444444444404\",\"visitId\":\"89389d06-acc3-4766-ba14-23855b72b170\",\"state\":\"handed_over\",\"releaseCommitId\":\"cca71b72-c280-4bc5-856f-c3131bea7579\",\"version\":6,\"classroomId\":\"room-101\"}"
+    },
+    {
+      "method": "POST",
+      "url": "/v1/dismissals/574f38a1-8f30-442e-982b-58798ad09726/handoff",
+      "phase": "P1",
+      "status": 409,
+      "body": "{\"code\":\"ALREADY_CONSUMED\",\"message\":\"This student already has a release on this school date\",\"requestId\":\"req_mvvkssqb_z4a72e\"}"
+    },
+    {
+      "method": "POST",
+      "url": "/v1/dismissals/574f38a1-8f30-442e-982b-58798ad09726/handoff",
+      "phase": "P2-reload",
+      "status": 409,
+      "body": "{\"code\":\"ALREADY_CONSUMED\",\"message\":\"This student already has a release on this school date\",\"requestId\":\"req_mvvksw5x_kwilqk\"}"
+    },
+    {
+      "method": "POST",
+      "url": "/v1/dismissals/0b89532c-a429-4383-8fb4-fba555cd2378/handoff",
+      "phase": "P3-date-switch",
+      "status": 200,
+      "body": "{\"dismissalId\":\"0b89532c-a429-4383-8fb4-fba555cd2378\",\"sessionId\":\"27d1cb03-cb97-4a84-8ff7-4da5cb11cc9c\",\"schoolId\":\"22222222-2222-4222-8222-222222222201\",\"studentId\":\"44444444-4444-4444-8444-444444444401\",\"visitId\":\"20b25a7e-96cb-4dfa-89c4-14e6be3fe16a\",\"state\":\"release_authorized\",\"releaseCommitId\":\"c01c5a53-f83e-48fd-ae72-b4cc6f7bc944\",\"version\":5,\"classroomId\":\"room-101\"}"
+    },
+    {
+      "method": "POST",
+      "url": "/v1/dismissals/0b89532c-a429-4383-8fb4-fba555cd2378/confirm-physical-handoff",
+      "phase": "P3-date-switch",
+      "status": 200,
+      "body": "{\"dismissalId\":\"0b89532c-a429-4383-8fb4-fba555cd2378\",\"sessionId\":\"27d1cb03-cb97-4a84-8ff7-4da5cb11cc9c\",\"schoolId\":\"22222222-2222-4222-8222-222222222201\",\"studentId\":\"44444444-4444-4444-8444-444444444401\",\"visitId\":\"20b25a7e-96cb-4dfa-89c4-14e6be3fe16a\",\"state\":\"handed_over\",\"releaseCommitId\":\"c01c5a53-f83e-48fd-ae72-b4cc6f7bc944\",\"version\":6,\"classroomId\":\"room-101\"}"
+    },
+    {
+      "method": "POST",
+      "url": "/v1/dismissals/c97b1457-5259-4f3c-af5f-1b3f358aea43/confirm-physical-handoff",
+      "phase": "P4-confirm",
+      "status": 409,
+      "body": "{\"code\":\"ALREADY_CONSUMED\",\"message\":\"This student already has a release on this school date\",\"requestId\":\"req_mvvkt3xg_dgoegu\"}"
+    },
+    {
+      "method": "POST",
+      "url": "/v1/dismissals/c97b1457-5259-4f3c-af5f-1b3f358aea43/confirm-physical-handoff",
+      "phase": "P4-confirm",
+      "status": 409,
+      "body": "{\"code\":\"ALREADY_CONSUMED\",\"message\":\"This student already has a release on this school date\",\"requestId\":\"req_mvvkt587_o7g7qw\"}"
+    },
+    {
+      "method": "POST",
+      "url": "/v1/dismissals/c97b1457-5259-4f3c-af5f-1b3f358aea43/hold",
+      "phase": "P4-confirm",
+      "status": 200,
+      "body": "{\"dismissalId\":\"c97b1457-5259-4f3c-af5f-1b3f358aea43\",\"sessionId\":\"a1d1b178-60fa-4089-a9b2-7e7e4d283fc1\",\"schoolId\":\"22222222-2222-4222-8222-222222222201\",\"studentId\":\"44444444-4444-4444-8444-444444444405\",\"visitId\":\"fde0833c-0cc1-4fc3-aa75-c322d8debeb1\",\"state\":\"held\",\"releaseCommitId\":\"ba8cde34-eec5-4d3f-bbf5-fc2e79e5fd31\",\"version\":6,\"classroomId\":\"room-101\",\"disposition\":\"held\",\"reason\":\"RCC o"
+    },
+    {
+      "method": "POST",
+      "url": "/v1/dismissals/192874af-516a-43c4-b8e2-acf67c92faf6/handoff",
+      "phase": "P5-other-codes",
+      "status": 403,
+      "body": "{\"code\":\"DRIVER_VERIFICATION_REQUIRED\",\"message\":\"Enhanced Security requires driver verification\",\"requestId\":\"req_mvvkta5l_6nm2bk\"}"
+    },
+    {
+      "method": "POST",
+      "url": "/v1/dismissals/b8981f60-a7a4-4408-ade5-9c6c4dc5193c/handoff",
+      "phase": "P5-other-codes",
+      "status": 409,
+      "body": "{\"code\":\"VISIT_DISASSOCIATED\",\"message\":\"Visit students were disassociated; handoff refused\",\"requestId\":\"qa-mock\"}"
+    },
+    {
+      "method": "POST",
+      "url": "/v1/dismissals/00e2ef1e-5408-4c29-8f66-78009649ef5d/handoff",
+      "phase": "P5-other-codes",
+      "status": 500,
+      "body": "{\"code\":\"INTERNAL_ERROR\",\"message\":\"QA mocked server error\",\"requestId\":\"qa-mock\"}"
+    },
+    {
+      "method": "POST",
+      "url": "/v1/dismissals/192874af-516a-43c4-b8e2-acf67c92faf6/handoff",
+      "phase": "P5-other-codes"
+    },
+    {
+      "method": "POST",
+      "url": "/v1/dismissals/366421d0-acc9-4412-98ce-9de1d358d96a/confirm-physical-handoff",
+      "phase": "P6-confirm-abort"
+    }
+  ]
+}
