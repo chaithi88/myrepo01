@@ -1,0 +1,47 @@
+dateDisplay after P2-095c (6e95e91) — checked 2026-10-30 13:59:20 CDT on 1db6e61
+diff parent-web vs delegate-web dateDisplay.ts:
+0a1
+> /* Copy of apps/parent-web/src/lib/dateDisplay.ts; keep in sync. */
+bd3d1960f2e50dda0321a0f625a90e87a0f3e9a5905214b778b4b17431a609f1  apps/parent-web/src/lib/dateDisplay.ts
+81c17de04be1ccff5f29f96ddd2c24e64db243c047390b2050d689f7a0597610  apps/delegate-web/src/lib/dateDisplay.ts
+
+multiDayWindow / dateDisplay test lines (pass):
+ok 8 - never emits raw Date.toString / ISO dumps
+ok 12 - P2-095: no device-time fallback — missing/invalid tz renders explicit unavailable state
+ok 13 - P2-095: invalid instant still wins over tz state (em dash)
+ok 14 - P2-095: window formats in school tz, independent of process TZ
+ok 15 - P2-095: null / empty / malformed school day and instants never yield Invalid Date
+ok 27 - multi-day window shows the end day and both zone abbreviations (Chicago, across DST end)
+ok 28 - multi-day window follows a non-Chicago school zone (Pacific/Kiritimati)
+ok 29 - window that crosses school-zone midnight is multi-day even if < 24h
+ok 31 - same-day window unchanged: "3:00 PM – 3:30 PM CDT"
+ok 40 - schoolDateInTimeZone (fixed clock 2026-10-25T04:30Z)
+ok 41 - resolveSchoolDate
+ok 42 - loadTodayForSchoolDate
+ok 43 - no fixed default date in Parent-owned code
+ok 44 - P2-095: /v1/me without a timezone → null (no hard-coded America/Chicago)
+ok 45 - P2-095: /v1/me server timezone is used when present; invalid → null
+ok 46 - P2-095: non-Chicago school (America/Los_Angeles, America/New_York) formats in that zone
+ok 47 - P2-095: both dateDisplay copies have no device-time fallback and stay in sync
+ok 48 - P2-095: /v1/me binds the SELECTED membership timezone (New York formats in NY; tz-less membership → unavailable)
+ok 49 - P2-095: cloudClient /v1/me source has no hard-coded America/Chicago
+ok 3 - contract with-timezone → school-zone window + day; server windowLabel not displayed
+ok 7 - contract invalid-token null-dates → nothing formatted, outcome invalid
+ok 10 - never emits raw Date.toString / ISO dumps
+ok 14 - P2-095: no device-time fallback — missing/invalid tz renders explicit unavailable state
+ok 15 - P2-095: invalid instant still wins over tz state (em dash)
+ok 16 - P2-095: window formats in school tz, independent of process TZ
+ok 17 - P2-095: null / empty / malformed school day and instants never yield Invalid Date
+ok 20 - multi-day window shows the end day and both zone abbreviations (Chicago, across DST end)
+ok 21 - multi-day window follows a non-Chicago school zone (Pacific/Kiritimati)
+ok 22 - window that crosses school-zone midnight is multi-day even if < 24h
+ok 24 - same-day window unchanged: "3:00 PM – 3:30 PM CDT"
+ok 25 - passTimes on the seed-shaped snapshot: day + multi-day window, null tz still unavailable
+ok 28 - P2-095: pass window + expiry render in the school timezone when provided
+ok 29 - P2-095: a non-Chicago school gets its own wall clock
+ok 30 - P2-095: no pass timezone → explicit unavailable state, never device time
+ok 31 - P2-095: no presentation → em dash expiry
+ok 32 - P2-095: cloud DTO without timezone (current contract) maps to null → unavailable
+ok 33 - P2-095: cloud DTO timezone (P2-097 field) is consumed as-is
+ok 34 - P2-095: invalid-token snapshot with null schoolDate/windowStart/windowEnd renders cleanly
+=> body identical apart from the delegate-web 'Copy of … keep in sync' header line (in sync after P2-095c)
