@@ -1,0 +1,50 @@
+== 1) scan of UNREDACTED fixtures (must FAIL, exit 1)
+secret scan of fx at 2026-10-30 14:11:10 CDT (binary files included via grep -a)
+  accept-or-claim-token-value: 4 hit(s)   pattern: "?(acceptToken|claimToken)"?[[:space:]]*[:=][[:space:]]*"?[A-Za-z0-9_-]{12,}
+      in: fx/http-bodies.jsonl
+      in: fx/dev-server.txt
+  bearer: 0 hit(s)   pattern: Bearer [A-Za-z0-9._~+/-]{12,}
+  claim-or-opaque-token-value: 1 hit(s)   pattern: "(claimToken|opaqueToken|token)"[[:space:]]*:[[:space:]]*"[^"…]{13,}"
+      in: fx/http-bodies.jsonl
+  claims-url-token: 2 hit(s)   pattern: /v1/claims/[A-Za-z0-9_%-]{12,}
+      in: fx/api-log.txt
+  conn-with-password: 0 hit(s)   pattern: [a-z][a-z0-9+]*://[^:/@[:space:]"]+:[^*@[:space:]"/]+@
+  delegate-pass-url-token: 1 hit(s)   pattern: /d/claim_[A-Za-z0-9_-]{6,}
+      in: fx/api-log.txt
+  jwt: 0 hit(s)   pattern: eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}
+  password-assign: 0 hit(s)   pattern: (password|passwd|pwd)["']?[[:space:]]*[=:][[:space:]]*["']?[^*[:space:]"',}]{3,}
+  presentation-token: 0 hit(s)   pattern: pres_[A-Za-z0-9_-]{12,}
+  raw-claim-or-invite-token: 8 hit(s)   pattern: (^|[^A-Za-z0-9])(claim|inv)_[A-Za-z0-9_-]{16,}
+      in: fx/http-bodies.jsonl
+      in: fx/api-log.txt
+      in: fx/dev-server.txt
+      in: fx/raw.txt
+  *.log files (root .gitignore drops them): 0
+secret-scan result: HITS=16
+exit=1
+== 2) redact-evidence.ts on the fixtures
+redact-evidence: 4 file(s) rewritten in /tmp/p2108d-evcheck-npoA/fx
+redacted shapes (value positions only):
+      1 "acceptToken":"<redacted>
+      1 "claimToken":"<redacted>
+      1 /d/<redacted>
+      2 /v1/claims/<redacted>
+      1 acceptToken=<redacted>
+      1 claimToken: <redacted>
+      1 inv_<redacted>
+== 3) scan of REDACTED fixtures (must PASS, exit 0)
+secret scan of fx at 2026-10-30 14:11:11 CDT (binary files included via grep -a)
+  accept-or-claim-token-value: 0 hit(s)   pattern: "?(acceptToken|claimToken)"?[[:space:]]*[:=][[:space:]]*"?[A-Za-z0-9_-]{12,}
+  bearer: 0 hit(s)   pattern: Bearer [A-Za-z0-9._~+/-]{12,}
+  claim-or-opaque-token-value: 0 hit(s)   pattern: "(claimToken|opaqueToken|token)"[[:space:]]*:[[:space:]]*"[^"…]{13,}"
+  claims-url-token: 0 hit(s)   pattern: /v1/claims/[A-Za-z0-9_%-]{12,}
+  conn-with-password: 0 hit(s)   pattern: [a-z][a-z0-9+]*://[^:/@[:space:]"]+:[^*@[:space:]"/]+@
+  delegate-pass-url-token: 0 hit(s)   pattern: /d/claim_[A-Za-z0-9_-]{6,}
+  jwt: 0 hit(s)   pattern: eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}
+  password-assign: 0 hit(s)   pattern: (password|passwd|pwd)["']?[[:space:]]*[=:][[:space:]]*["']?[^*[:space:]"',}]{3,}
+  presentation-token: 0 hit(s)   pattern: pres_[A-Za-z0-9_-]{12,}
+  raw-claim-or-invite-token: 0 hit(s)   pattern: (^|[^A-Za-z0-9])(claim|inv)_[A-Za-z0-9_-]{16,}
+  *.log files (root .gitignore drops them): 0
+secret-scan result: CLEAN
+exit=0
+SELFTEST PASSED (unredacted fails, redacted passes)

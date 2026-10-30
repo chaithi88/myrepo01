@@ -4,6 +4,7 @@
  * Fail loud: refuses demo ports, refuses an occupied port, throws if the process exits or /health does not
  * report persistence "pg" within the timeout. Never falls back to sql.js or PGlite.
  */
+import { redactPathInPlace } from './redact.ts';
 import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
@@ -76,5 +77,6 @@ export async function startApi(opts: { repoRoot: string; databaseUrl: string; lo
     await kill();
     throw new Error(`P2-091 SETUP FAILED: /health persistence=${String(health.persistence)} (want ${want}); refusing to run. body=${JSON.stringify(health)}`);
   }
-  return { child, logFile: opts.logFile, health, stop: kill };
+  // P2-108d: the captured API log goes into evidence; redact token-bearing URLs/fields on capture.
+  return { child, logFile: opts.logFile, health, stop: async () => { await kill(); redactPathInPlace(opts.logFile); } };
 }

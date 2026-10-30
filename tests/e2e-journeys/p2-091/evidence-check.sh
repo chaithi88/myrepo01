@@ -6,6 +6,7 @@
 # Patterns: JWT (eyJ..), Bearer tokens, connection strings with an unredacted password, password=/password:,
 # the throwaway PG password (from $RG_QA_PG_ROOT/pw if present), SYNTHETIC_AUTH_HMAC_SECRET value if set,
 # raw presentation tokens (pres_...), claim/opaque token values (unredacted, >12 chars), *.log files (gitignored).
+# P2-108d: also /v1/claims/<token> and /d/claim_<token> URLs, acceptToken/claimToken values in any syntax, raw claim_/inv_ tokens.
 set -uo pipefail
 mode=${1:?scan|git}; dir=${2:?dir}; cd "$(git -C "$dir" rev-parse --show-toplevel)" || exit 2
 rel=$(realpath --relative-to=. "$dir")
@@ -18,6 +19,11 @@ scan)
     [password-assign]='(password|passwd|pwd)["'"'"']?[[:space:]]*[=:][[:space:]]*["'"'"']?[^*[:space:]"'"'"',}]{3,}'
     [presentation-token]='pres_[A-Za-z0-9_-]{12,}'
     [claim-or-opaque-token-value]='"(claimToken|opaqueToken|token)"[[:space:]]*:[[:space:]]*"[^"…]{13,}"'
+    # P2-108d: token-bearing URLs and accept/claim token values in any form (JSON, key=value, key: value, log lines)
+    [claims-url-token]='/v1/claims/[A-Za-z0-9_%-]{12,}'
+    [delegate-pass-url-token]='/d/claim_[A-Za-z0-9_-]{6,}'
+    [accept-or-claim-token-value]='"?(acceptToken|claimToken)"?[[:space:]]*[:=][[:space:]]*"?[A-Za-z0-9_-]{12,}'
+    [raw-claim-or-invite-token]='(^|[^A-Za-z0-9])(claim|inv)_[A-Za-z0-9_-]{16,}'
   )
   PW=${RG_QA_PG_ROOT:-/tmp/rg-qa-p2091-pg}/pw; [ -s "$PW" ] && P[throwaway-pg-password]=$(sed 's/[][\.*^$+?(){}|/]/\\&/g' "$PW" | head -1)
   [ -n "${SYNTHETIC_AUTH_HMAC_SECRET:-}" ] && P[hmac-secret]=$SYNTHETIC_AUTH_HMAC_SECRET

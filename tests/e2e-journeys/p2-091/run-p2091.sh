@@ -29,6 +29,8 @@ demo_pids() { for p in $DEMO_PORTS; do printf '%s ' "$p"; ss -ltnpH "sport = :$p
 PG_STARTED=0
 cleanup() {
   local rc=$?
+  # P2-108d: redact token-bearing URLs/fields (/v1/claims/<token>, /d/<token>, acceptToken/claimToken values) in everything captured into evidence
+  (cd "$QA_TREE" && node --import tsx tests/e2e-journeys/p2-091/redact-evidence.ts "$EVID") >>"$RUNLOG" 2>&1 || { log "REDACTION FAILED"; [ $rc = 0 ] && rc=4; }
   for port in 4185 3185; do for pid in $(ss -ltnpH "sport = :$port" 2>/dev/null | grep -o 'pid=[0-9]*' | cut -d= -f2 | sort -u); do
     if [ -d "/proc/$pid" ] && readlink "/proc/$pid/cwd" | grep -q "^$WT"; then kill "$pid" 2>/dev/null && log "killed leftover pid $pid on :$port"; fi; done; done
   [ "$PG_STARTED" = 1 ] && bash "$QA_TREE/tests/acceptance/p2-085/throwaway-pg.sh" stop >>"$RUNLOG" 2>&1 && log "throwaway PG stopped + removed ($RG_QA_PG_ROOT)"

@@ -50,8 +50,10 @@ case "${1:-}" in
     killport 4185; sleep 2
     [ "$drv" = pglite ] && rm -f $W/infra/pglite/data
     [ -n "$DBNAME" ] && (cd $W && node --import tsx tests/e2e-journeys/p2-091/p2035/drop-pg-db.ts $DBNAME 2>>$L/api-$label.txt)
+    (cd $W && node --import tsx tests/e2e-journeys/p2-091/redact-evidence.ts $E) >> $L/redact.txt 2>&1 || { echo "REDACTION FAILED"; rc=4; }  # P2-108d: redact captured logs
     rm -rf $T; git -C $W checkout -- evidence/test-runs/2026-10-09-p2-045 2>/dev/null; git -C $W clean -fdq evidence/test-runs/2026-10-09-p2-045 2>/dev/null
     grep -E "✓|✘|passed|failed|flaky|skipped" $L/E-$label.txt | tail -8; exit $rc;;
-  apps-down) for p in $MINE; do killport $p; done; sleep 2; pkill -f "next dev -H localhost -p 318[567]"; pkill -f "vite --port 5185"; true;;
+  apps-down) for p in $MINE; do killport $p; done; sleep 2; pkill -f "next dev -H localhost -p 318[567]"; pkill -f "vite --port 5185"
+    [ -n "${2:-}" ] && (cd $W && node --import tsx tests/e2e-journeys/p2-091/redact-evidence.ts $2); true;;  # P2-108d: redact dev-server logs captured under <evid>
   *) echo "usage: run-p2035.sh apps-up|run|apps-down"; exit 1;;
 esac
