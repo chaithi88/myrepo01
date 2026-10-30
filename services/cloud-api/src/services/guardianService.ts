@@ -575,6 +575,37 @@ export async function acceptInvitation(
   return updated;
 }
 
+/** P2-107: unique-constraint violation on any driver (pg/PGlite SQLSTATE 23505, sqlite UNIQUE). */
+function isUniqueViolation(err: unknown): boolean {
+  const e = err as { code?: unknown; message?: unknown } | null;
+  if (!e) return false;
+  if (String(e.code ?? '') === '23505') return true;
+  return /UNIQUE constraint failed|duplicate key value violates unique constraint/i.test(String(e.message ?? ''));
+}
+
+/**
+ * P2-107: a guarded invitation transition matched 0 rows. Re-read the committed row and throw the frozen 409 the
+ * up-front checks use, in the same order: INVITATION_EXPIRED, INVITATION_NOT_OPEN, VERSION_CONFLICT.
+ */
+async function throwLostInvitationTransition(
+  db: DbClient,
+  invitationId: string,
+  expectedVersion: number,
+  nowIso: string,
+): Promise<never> {
+  const cur = await db.get<{ state: string; expires_at: string | null; version: number }>(
+    `SELECT state, expires_at, version FROM guardian_invitation WHERE id = ?`,
+    [invitationId],
+  );
+  if (!cur) throw new ApiError(404, 'INVITATION_NOT_FOUND', 'Invitation not found in school scope');
+  const open = ['proposed', 'pending_guardian_approval', 'pending_school_approval'].includes(String(cur.state));
+  if (String(cur.state) === 'expired' || (open && cur.expires_at && isAtOrPast(cur.expires_at, Date.parse(nowIso)))) {
+    throw new ApiError(409, 'INVITATION_EXPIRED', 'Invitation expired');
+  }
+  if (!open) throw new ApiError(409, 'INVITATION_NOT_OPEN', `Invitation state is ${cur.state}`);
+  throw new ApiError(409, 'VERSION_CONFLICT', `expected version ${expectedVersion} but invitation is at ${cur.version}`);
+}
+
 export async function decideInvitation(
   db: DbClient,
   actor: ActorContext,
@@ -639,35 +670,64 @@ export async function decideInvitation(
   const nextState = decision === 'approve' ? 'active' : 'denied';
   const nextVersion = Number(invite.version) + 1;
 
-  await db.transaction(async () => {
-    await db.run(
-      `UPDATE guardian_invitation
-       SET state = ?, decided_at = ?, decided_by_user_id = ?, version = ?
-       WHERE id = ? AND version = ?`,
-      [nextState, now, actor.actorId, nextVersion, invitationId, body.expectedVersion],
-    );
-
-    if (decision === 'approve') {
-      const relId = randomUUID();
-      const col = permsCol(db);
-      const perms = parseStringArray(invite.permissions_json);
-      await db.run(
-        `INSERT INTO guardian_student_relationship
-          (id, tenant_id, school_id, guardian_user_id, student_id, source, ${col}, effective_from)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          relId,
-          actor.tenantId,
-          actor.schoolId,
-          invite.guardian_user_id,
-          invite.student_id,
-          'school_invitation',
-          permVal(db, perms),
-          now,
-        ],
+  // P2-107 (NF-16): the checks above are a fast path only. The transition itself is ONE conditional UPDATE
+  // (still open, not expired at `now`, still at expectedVersion), gated on its row count, and the relationship
+  // insert runs in the same transaction only for the winner. A concurrent lazy expire, deny or approve that
+  // landed after the checks makes this UPDATE match 0 rows; the loser then gets the same frozen 409 the checks
+  // would have given (INVITATION_EXPIRED / INVITATION_NOT_OPEN / VERSION_CONFLICT) and nothing is written.
+  try {
+    await db.transaction(async () => {
+      const won = await db.run(
+        `UPDATE guardian_invitation
+         SET state = ?, decided_at = ?, decided_by_user_id = ?, version = ?
+         WHERE id = ? AND school_id = ? AND version = ?
+           AND state IN ('proposed','pending_guardian_approval','pending_school_approval')
+           AND (expires_at IS NULL OR expires_at > ?)`,
+        [nextState, now, actor.actorId, nextVersion, invitationId, actor.schoolId, body.expectedVersion, now],
       );
+      if (Number(won.changes) !== 1) {
+        await throwLostInvitationTransition(db, invitationId, body.expectedVersion, now);
+      }
+
+      if (decision === 'approve') {
+        // Conflict-safe: only the transition winner reaches this point, and it adds a relationship only if
+        // the pair has no current one, so a duplicate or orphan relationship cannot be created here.
+        const current = await db.get<{ id: string }>(
+          `SELECT id FROM guardian_student_relationship
+           WHERE school_id = ? AND guardian_user_id = ? AND student_id = ?
+             AND (effective_to IS NULL OR effective_to > ?)`,
+          [actor.schoolId, invite.guardian_user_id, invite.student_id, now],
+        );
+        if (!current) {
+          const relId = randomUUID();
+          const col = permsCol(db);
+          const perms = parseStringArray(invite.permissions_json);
+          await db.run(
+            `INSERT INTO guardian_student_relationship
+              (id, tenant_id, school_id, guardian_user_id, student_id, source, ${col}, effective_from)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+            [
+              relId,
+              actor.tenantId,
+              actor.schoolId,
+              invite.guardian_user_id,
+              invite.student_id,
+              'school_invitation',
+              permVal(db, perms),
+              now,
+            ],
+          );
+        }
+      }
+    });
+  } catch (err) {
+    // Backstop: a unique violation from a concurrent writer is a lost race, never a 5xx. The transaction
+    // rolled back (no invitation change, no relationship); classify against the committed state.
+    if (isUniqueViolation(err)) {
+      await throwLostInvitationTransition(db, invitationId, body.expectedVersion, new Date().toISOString());
     }
-  });
+    throw err;
+  }
 
   const rows = await listInvitationsForSchool(db, actor.schoolId, [
     'proposed',
