@@ -1335,63 +1335,102 @@ paths:
           via `visitPartyConflict` :287-289), `auditVisitParty` :416-446
           (Backend tip `25e89fa`).
 
-        **P2-097p (Backend P2-111 NF-17, as built; contract decision by the
-        contract owner).** A valid, active pass whose delegation's student
-        has no `visit_student` row for the target `visitId` is refused with
-        **200 `valid: false`, `reasonCode` `WRONG_SCOPE`**, message "Pass is
-        not for a student on this visit". Nothing is written: no
-        `visit_party` row, no audit, no outbox, and the pass is not
-        consumed. No student or delegation identifiers are echoed
-        (`delegationId`, `studentId`, `state`, `authorizationRevision` are
-        null; `consumed` is false). As for every 200 on this route, the
-        `Idempotency-Key` record is stored, so a same-key, same-body replay
-        returns the same refusal.
+        **P2-097p (Backend P2-111 NF-17; contract decision by the contract
+        owner).** A valid pass whose delegation's student is not on the
+        target visit is refused with **200 `valid: false`, `reasonCode`
+        `WRONG_SCOPE`**. Nothing is written: no `visit_party` row, no
+        audit, no outbox, and the pass is not consumed. No student or
+        delegation identifiers are echoed (`delegationId`, `studentId`,
+        `state`, `authorizationRevision` are null; `consumed` is false). As
+        for every 200 on this route, the `Idempotency-Key` record is
+        stored, so a same-key, same-body replay returns the same refusal.
+        (The P2-097p message "Pass is not for a student on this visit" is
+        superseded by P2-097q below.)
         - **Not `VISIT_MISMATCH`.** Validate refusals are 200 reason codes,
           not error bodies. `VISIT_MISMATCH` stays the 409 `ErrorBody` code
           on reserve and commit, which still enforce the same
           visit-student link (`assertVisitStudentLink`). No new reason code
           is added: teacher-web maps `WRONG_SCOPE` to blocked but an
           unknown code to pending, so a new code would fail open.
-        - **Two `WRONG_SCOPE` causes share one code.** "Visit not found in
-          school scope" (check 2 below) and "Pass is not for a student on
-          this visit" (check 10) differ only in `message`. A grant missing
-          or in another school (check 5) is also `WRONG_SCOPE`. Clients must
-          not parse `message`; treat every `WRONG_SCOPE` as blocked,
-          nothing recorded.
-        - **Check order, as built** (server
-          `authorizationProtocolService.ts` `validateQrPresentation`
-          :457-661 and route `register.ts` :1349-1378, main `efce4fd`):
+        - Q3 (QR overwrite of an unbound guardian `visit_party` row) is
+          unchanged and still OPEN for Chandra; every refusal happens before
+          any party write.
+
+        **P2-097q (Backend P2-112b NF-17 / OBS-7 / OBS-8, as built at main
+        `b2e01c1f`; Backend tip `4e7ba52` is merged there, `src` identical).**
+        - **One neutral `WRONG_SCOPE`.** Every `WRONG_SCOPE` refusal is the
+          same body: message "Visit not found in school scope", all
+          identifiers null, `consumed` false (`validateWrongScope`
+          :461-472). A verifier cannot tell which scope or binding rule
+          failed. Clients must not parse `message`; treat every
+          `WRONG_SCOPE` as blocked, nothing recorded.
+        - **Binding parity with reserve.** Validate now applies reserve's
+          visit binding as a read-only predicate
+          (`validateVisitBindingOk` :482-504), calling the reserve helpers
+          unchanged. `WRONG_SCOPE` causes:
+          (a) visit not in the caller's school, or unknown;
+          (b) grant missing or in another school;
+          (c) student has no `visit_student` row for the visit
+          (`assertVisitStudentLink` :129-135);
+          (d) the student's dismissal in the visit's session is bound to
+          another visit (:136-148);
+          (e) the visit has a recorded disassociation
+          (`assertVisitNotDisassociated`, `visitService.ts:781-797`);
+          (f) the visit's session is missing (:493-497, fail closed);
+          (g) `delegation.school_date` differs from the session's
+          `school_date` (`assertDelegationDate` :152-161, called at :498).
+          Only `VISIT_MISMATCH`, `VISIT_DISASSOCIATED` and
+          `DELEGATION_DATE_MISMATCH` are mapped to the refusal (:475,
+          :500-503); any other error propagates.
+        - **Documented difference, not a change:** on reserve/commit the
+          same conditions stay 409 `VISIT_MISMATCH`, `VISIT_DISASSOCIATED`
+          and `DELEGATION_DATE_MISMATCH` `ErrorBody` codes
+          (`assertEnhancedVisitBinding` :252-269). Validate reports all of
+          them as the neutral 200 `WRONG_SCOPE`.
+        - **Binding before expiry and grant state.** A pass presented at
+          the wrong visit returns neutral `WRONG_SCOPE` even if the
+          presentation is expired or the grant is revoked, expired or
+          consumed, with nothing echoed. On the correct visit,
+          `QR_EXPIRED` and the grant-state codes are unchanged. Lazy expiry
+          runs only after the binding check.
+        - **`visitId` format.** A non-UUID `visitId` is 422 `VALIDATION`
+          "visitId must be a uuid" before any DB read (:518-520; was a
+          500 on Postgres/PGlite and a 200 `WRONG_SCOPE` on sql.js). The
+          check is case-insensitive (`UUID_RE` :1015, `/i`), so an
+          upper-case UUID is **not** a 422; what happens next differs by
+          driver (Architect probe at `b2e01c1f`, seeded visit: sql.js 200
+          `WRONG_SCOPE`; PGlite 200 `valid: true`, party recorded under the
+          canonical id). Clients must send the canonical lower-case form.
+        - **Check order, as built** (`authorizationProtocolService.ts`
+          `validateQrPresentation` :507-682 and route `register.ts`
+          :1349-1378, main `b2e01c1f`):
           1. Route: 401; 403 `ROLE_DENIED` (`enhanced_verifier` or
              `pickup_staff`); 400 `BAY_FORBIDDEN`; 400
              `IDEMPOTENCY_KEY_MISSING`; idempotency replay or 409
-             `IDEMPOTENCY_KEY_REUSE`. Then 422 `VALIDATION` when
-             `opaqueToken` or `visitId` is missing (:462-464).
-          2. Visit not in the caller's school (or unknown):
-             `WRONG_SCOPE`, "Visit not found in school scope" (:466-481).
-          3. Unknown token: `QR_UNKNOWN` (:492-503).
-          4. Presentation expired: `QR_EXPIRED`; echoes `delegationId`
-             only (:505-516).
-          5. Grant missing or in another school: `WRONG_SCOPE`, "Grant
-             school/session mismatch"; nothing echoed (:518-533).
-          6. Grant (after lazy expiry, :535-538) revoked:
-             `GRANT_REVOKED` (:540-551).
-          7. Grant expired: `GRANT_EXPIRED` (:552-563).
-          8. Grant consumed: `ALREADY_CONSUMED`, `consumed: true`
-             (:564-575).
-          9. Any other non-active state: `GRANT_NOT_ACTIVE` (:576-587);
-             then creator no longer eligible (P2-086 R-3,
-             `guardianEligibility`): `GRANT_NOT_ACTIVE`, "Grant is not
-             currently valid" (:589-610).
-          10. **P2-111:** student not on the visit: `WRONG_SCOPE`, "Pass is
-              not for a student on this visit"; nothing echoed (:612-631).
-          11. Party write (`recordDelegateVisitParty` :640-647): 409
-              `VISIT_PARTY_CONFLICT` (P2-097h above), else 200
-              `valid: true` (:649-660).
-          Checks 6-9 echo `delegationId`, `studentId`, `state` and
+             `IDEMPOTENCY_KEY_REUSE`. Then 422 `VALIDATION`
+             "opaqueToken and visitId required" (:512-514), then 422
+             `VALIDATION` "visitId must be a uuid" (:518-520).
+          2. Visit not in the caller's school: `WRONG_SCOPE` (a)
+             (:522-526).
+          3. Unknown token: `QR_UNKNOWN` (:528-548). It comes after the
+             visit check and before any grant or binding check, so an
+             unknown token on a visit in scope is `QR_UNKNOWN`.
+          4. Grant missing or other school: `WRONG_SCOPE` (b) (:550-555).
+          5. Binding: `WRONG_SCOPE` (c)-(g) (:557-562).
+          6. Presentation expired: `QR_EXPIRED`; echoes `delegationId`
+             only (:564-575).
+          7. Lazy expiry (:577-580), then `GRANT_REVOKED` (:582-593),
+             `GRANT_EXPIRED` (:594-605), `ALREADY_CONSUMED` with
+             `consumed: true` (:606-617), `GRANT_NOT_ACTIVE` for any other
+             state (:618-629).
+          8. Creator no longer eligible (P2-086 R-3):
+             `GRANT_NOT_ACTIVE`, "Grant is not currently valid"
+             (:631-652).
+          9. Party write (`recordDelegateVisitParty` :661-668): 409
+             `VISIT_PARTY_CONFLICT` (P2-097h above), else 200
+             `valid: true` (:670-681).
+          Steps 7-8 echo `delegationId`, `studentId`, `state` and
           `authorizationRevision`.
-        - Q3 (QR overwrite of an unbound guardian `visit_party` row) is
-          unchanged and still OPEN for Chandra; this refusal happens before
-          any party write.
       tags: [Enhanced]
       parameters:
         - $ref: '#/components/parameters/SchoolIdHeader'
@@ -1426,11 +1465,11 @@ paths:
                     consumed: false
                     visitId: 00000000-0000-4000-8000-0000000097c1
                     sessionId: 00000000-0000-4000-8000-0000000097d1
-                studentNotOnVisit:
+                wrongScope:
                   value:
                     valid: false
                     reasonCode: WRONG_SCOPE
-                    message: Pass is not for a student on this visit
+                    message: Visit not found in school scope
                     delegationId: null
                     studentId: null
                     state: null
@@ -1457,17 +1496,29 @@ paths:
           $ref: '#/components/responses/PayloadTooLarge'
         '422':
           description: |
-            `VALIDATION` when `opaqueToken` or `visitId` is missing
-            (`authorizationProtocolService.ts:462-464`). No idempotency
-            record is stored.
+            `VALIDATION`, before any DB read: "opaqueToken and visitId
+            required" when either is missing or empty
+            (`authorizationProtocolService.ts:512-514`), or "visitId must
+            be a uuid" when `visitId` is not a UUID (:518-520, P2-097q /
+            Backend P2-112b). The UUID check is case-insensitive: an
+            upper-case UUID is not a 422 (send lower-case; see the
+            description). The input is not echoed. No idempotency record is
+            stored.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorBody'
-              example:
-                code: VALIDATION
-                message: opaqueToken and visitId required
-                requestId: req-synthetic-p2097p-qr
+              examples:
+                missing:
+                  value:
+                    code: VALIDATION
+                    message: opaqueToken and visitId required
+                    requestId: req-synthetic-p2097p-qr
+                visitIdNotUuid:
+                  value:
+                    code: VALIDATION
+                    message: visitId must be a uuid
+                    requestId: req-synthetic-p2097q-qr
   /visits/{visitId}/guardian-arrival:
     post:
       operationId: confirmGuardianArrival
@@ -4908,8 +4959,8 @@ components:
       additionalProperties: false
       description: |
         P2-097p. The 200 body of `validateQrPresentation`, mirroring the
-        server's return (`authorizationProtocolService.ts` :457-661, main
-        `efce4fd`). Closed, like the other Enhanced protocol results.
+        server's return (`authorizationProtocolService.ts` :507-682, main
+        `b2e01c1f`). Closed, like the other Enhanced protocol results.
         `reasonCode` is an open string: the as-built codes are
         `WRONG_SCOPE`, `QR_UNKNOWN`, `QR_EXPIRED`, `GRANT_REVOKED`,
         `GRANT_EXPIRED`, `ALREADY_CONSUMED` and `GRANT_NOT_ACTIVE` (order
@@ -4920,9 +4971,10 @@ components:
           `state` and `authorizationRevision` set; `visitId` and
           `sessionId` present.
         - `valid: false`: no `visitId` or `sessionId`.
-        - `WRONG_SCOPE` (all three causes): no identifiers echoed
+        - `WRONG_SCOPE` (every cause, P2-097q): no identifiers echoed
           (`delegationId`, `studentId`, `state`, `authorizationRevision`
-          null) and `consumed` false.
+          null), `consumed` false, and the single neutral message "Visit
+          not found in school scope".
       required: [valid, reasonCode, message, delegationId, studentId, state, authorizationRevision, consumed]
       properties:
         valid: { type: boolean }
@@ -4965,6 +5017,7 @@ components:
               state: { type: 'null' }
               authorizationRevision: { type: 'null' }
               consumed: { const: false }
+              message: { const: Visit not found in school scope }
 
     PickupPlan:
       type: object
