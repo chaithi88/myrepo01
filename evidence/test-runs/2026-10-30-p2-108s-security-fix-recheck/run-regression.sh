@@ -1,5 +1,5 @@
 #!/bin/bash
-# P2-101s sequential regression (after pg teardown): cloud-api tsc + npm test (sql.js, then PGlite, each alone), web + contracts.
+# P2-108s sequential (product 1db6e61) regression (after pg teardown): cloud-api tsc + npm test (sql.js, then PGlite, each alone), web + contracts.
 W=/workspace/rideguard-wt-security-p2108s; E=$W/evidence/test-runs/2026-10-30-p2-108s-security-fix-recheck; H=$(git -C $W rev-parse HEAD)
 unset RG_QA_PG_ADMIN_URL CLOUD_DATABASE_URL
 cd $W/services/cloud-api
