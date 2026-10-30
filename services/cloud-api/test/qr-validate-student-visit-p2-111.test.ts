@@ -71,6 +71,10 @@ for (const driver of TEST_DRIVERS) {
       for (const s of students) await db.run(`INSERT INTO visit_student (visit_id, student_id) VALUES (?, ?)`, [id, s]);
       return id;
     }
+    /** P2-112b: bind Jordan's seeded Enhanced-session dismissal to visitId (reserve's assertVisitStudentLink rule). */
+    async function bindJordan(visitId: string) {
+      await db.run(`UPDATE student_dismissal SET visit_id = ? WHERE session_id = ? AND student_id = ?`, [visitId, IDS.sessionOakEnhanced, IDS.studentJordan]);
+    }
     /** Fresh active Jordan delegation by Avery (eligible guardian) + one unexpired opaque pass. */
     async function newPass() {
       const del = randomUUID();
@@ -143,7 +147,11 @@ for (const driver of TEST_DRIVERS) {
     }
 
     it('C control: the pass on a visit carrying its student -> 200 valid, one party row + one audit, not consumed', async () => {
-      const { rec } = await run('C', await newVisit([IDS.studentJordan]));
+      // P2-112b: validate now also applies reserve's dismissal binding, so the control binds Jordan's session dismissal
+      // to this visit (as reserve requires). Assertions unchanged.
+      const cv = await newVisit([IDS.studentJordan]);
+      await bindJordan(cv);
+      const { rec } = await run('C', cv);
       const s = JSON.stringify(rec);
       assert.equal(rec.status, 200, s);
       assert.equal(rec.valid, true, s);
@@ -171,6 +179,7 @@ for (const driver of TEST_DRIVERS) {
 
     it("V3 multi-student visit, pass covers only some (Jordan + Bob) -> 200 valid for Jordan only; nothing recorded for Bob", async () => {
       const visit = await newVisit([IDS.studentJordan, IDS.studentBob]);
+      await bindJordan(visit); // P2-112b: dismissal binding, as reserve requires; assertions unchanged
       const { rec, del } = await run('V3', visit);
       const s = JSON.stringify(rec);
       assert.equal(rec.status, 200, s);

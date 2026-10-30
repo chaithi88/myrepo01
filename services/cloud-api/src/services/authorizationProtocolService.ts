@@ -453,6 +453,56 @@ async function activeEdgeEpoch(db: DbClient, schoolId: string): Promise<number> 
   return row ? Number(row.epoch) : 1;
 }
 
+/**
+ * P2-112b (OBS-7): every validate WRONG_SCOPE refusal carries one neutral message (the existing
+ * "Visit not found in school scope") so a verifier cannot tell which scope or binding rule failed;
+ * no delegation, student or visit identifiers are echoed.
+ */
+function validateWrongScope() {
+  return {
+    valid: false,
+    reasonCode: 'WRONG_SCOPE',
+    message: 'Visit not found in school scope',
+    delegationId: null,
+    studentId: null,
+    state: null,
+    authorizationRevision: null,
+    consumed: false,
+  };
+}
+
+/** Refusal codes of the reserve-side binding asserts that validate turns into a neutral WRONG_SCOPE. */
+const VALIDATE_BINDING_CODES = new Set(['VISIT_MISMATCH', 'VISIT_DISASSOCIATED', 'DELEGATION_DATE_MISMATCH']);
+
+/**
+ * P2-112b: the reserve/commit visit binding, as a read-only predicate for validate. Calls the same
+ * asserts reserve uses (unchanged): visit_student + session dismissal bound to this visit, no recorded
+ * disassociation, delegation.school_date == session.school_date. A missing session fails closed.
+ */
+async function validateVisitBindingOk(
+  db: DbClient,
+  schoolId: string,
+  visit: { id: string; session_id: string },
+  grant: DelegationRow,
+): Promise<boolean> {
+  const visitId = String(visit.id);
+  const sessionId = String(visit.session_id);
+  try {
+    await assertVisitStudentLink(db, schoolId, sessionId, visitId, String(grant.student_id));
+    await assertVisitNotDisassociated(db, schoolId, visitId);
+    const session = await db.get<{ school_date: unknown }>(
+      `SELECT school_date FROM dismissal_session WHERE id = ? AND school_id = ?`,
+      [sessionId, schoolId],
+    );
+    if (!session) return false;
+    assertDelegationDate(grant.school_date, schoolDateOnly(session.school_date));
+    return true;
+  } catch (e) {
+    if (e instanceof ApiError && VALIDATE_BINDING_CODES.has(e.code)) return false;
+    throw e;
+  }
+}
+
 /** Staff scan: validate opaque QR. Does NOT consume. */
 export async function validateQrPresentation(
   db: DbClient,
@@ -462,23 +512,18 @@ export async function validateQrPresentation(
   if (!body.opaqueToken || !body.visitId) {
     throw new ApiError(422, 'VALIDATION', 'opaqueToken and visitId required');
   }
+  // P2-112b: ValidateQrRequest.visitId is `format: uuid`. Reject anything else here, before any DB read, with
+  // the contracted 422 VALIDATION ErrorBody (no idempotency record: the route stores only 200s). On Postgres a
+  // non-UUID literal against the uuid column was a SQL error (500). Same isUuid as reserve/commit; input not echoed.
+  if (!isUuid(body.visitId)) {
+    throw new ApiError(422, 'VALIDATION', 'visitId must be a uuid');
+  }
 
   const visit = await db.get<{ id: string; school_id: string; session_id: string }>(
     `SELECT id, school_id, session_id FROM vehicle_visit WHERE id = ? AND school_id = ?`,
     [body.visitId, actor.schoolId],
   );
-  if (!visit) {
-    return {
-      valid: false,
-      reasonCode: 'WRONG_SCOPE',
-      message: 'Visit not found in school scope',
-      delegationId: null,
-      studentId: null,
-      state: null,
-      authorizationRevision: null,
-      consumed: false,
-    };
-  }
+  if (!visit) return validateWrongScope();
 
   const tokenHash = sha256(body.opaqueToken);
   const presentation = await db.get<{
@@ -502,29 +547,26 @@ export async function validateQrPresentation(
     };
   }
 
+  const grantRaw = await db.get<DelegationRow>(
+    `SELECT * FROM delegation WHERE id = ?`,
+    [presentation.delegation_id],
+  );
+  // Grant missing or in another school (check 5): neutral WRONG_SCOPE, nothing echoed.
+  if (!grantRaw || String(grantRaw.school_id) !== actor.schoolId) return validateWrongScope();
+
+  // P2-111 + P2-112b (Security P2-111s NF-17, OBS-8): the pass must be bound to THIS visit by the same
+  // rules reserve/commit apply (assertVisitStudentLink incl. the session dismissal binding,
+  // assertVisitNotDisassociated, assertDelegationDate). Read-only, before the expiry and grant-state
+  // refusals and before lazy expiry, so a pass on the wrong visit writes nothing, is never consumed and
+  // never echoes delegationId/studentId. Refusal: neutral WRONG_SCOPE (OBS-7).
+  if (!(await validateVisitBindingOk(db, actor.schoolId, visit, grantRaw))) return validateWrongScope();
+
   if (new Date(String(presentation.expires_at)).getTime() < Date.now()) {
     return {
       valid: false,
       reasonCode: 'QR_EXPIRED',
       message: 'Presentation expired',
       delegationId: String(presentation.delegation_id),
-      studentId: null,
-      state: null,
-      authorizationRevision: null,
-      consumed: false,
-    };
-  }
-
-  const grantRaw = await db.get<DelegationRow>(
-    `SELECT * FROM delegation WHERE id = ?`,
-    [presentation.delegation_id],
-  );
-  if (!grantRaw || String(grantRaw.school_id) !== actor.schoolId) {
-    return {
-      valid: false,
-      reasonCode: 'WRONG_SCOPE',
-      message: 'Grant school/session mismatch',
-      delegationId: null,
       studentId: null,
       state: null,
       authorizationRevision: null,
@@ -605,27 +647,6 @@ export async function validateQrPresentation(
       studentId: String(grant.student_id),
       state: String(grant.state),
       authorizationRevision: Number(grant.authorization_revision),
-      consumed: false,
-    };
-  }
-
-  // P2-111: the pass's student must be on this visit (visit_student row), the same link reserve/commit
-  // require (assertVisitStudentLink). Fail closed before any write: no visit_party row, no audit, no
-  // consume. Reuses the validate route's existing scope refusal (200 valid:false WRONG_SCOPE, as for a visit
-  // outside the school); no student or delegation identifiers echoed.
-  const onVisit = await db.get<{ visit_id: string }>(
-    `SELECT visit_id FROM visit_student WHERE visit_id = ? AND student_id = ?`,
-    [String(visit.id), String(grant.student_id)],
-  );
-  if (!onVisit) {
-    return {
-      valid: false,
-      reasonCode: 'WRONG_SCOPE',
-      message: 'Pass is not for a student on this visit',
-      delegationId: null,
-      studentId: null,
-      state: null,
-      authorizationRevision: null,
       consumed: false,
     };
   }

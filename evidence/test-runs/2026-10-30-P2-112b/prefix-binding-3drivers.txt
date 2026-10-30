@@ -1,0 +1,973 @@
+P2-112b SCOPE-ADDITION PRE-FIX: binding test + updated visitid/P2-111 tests, sqljs+pglite+TCP pg 127.0.0.1:55312 | src=8fa757b (base d144108; format fix in, binding fix not) | 2026-10-30 15:05:35 CDT
+cmd: cd services/cloud-api && RG_TEST_TCP_PG=1 RG_QA_PG_ADMIN_URL=postgresql://rgqa:***@127.0.0.1:55312/postgres node --import tsx --test --test-concurrency=2 test/qr-validate-visit-binding-p2-112b.test.ts test/qr-validate-visitid-format-p2-112b.test.ts test/qr-validate-student-visit-p2-111.test.ts
+TAP version 13
+# Subtest: P2-111 QR validate binds the pass's student to the visit (sqljs)
+    # Subtest: C control: the pass on a visit carrying its student -> 200 valid, one party row + one audit, not consumed
+    ok 1 - C control: the pass on a visit carrying its student -> 200 valid, one party row + one audit, not consumed
+      ---
+      duration_ms: 26.345766
+      ...
+    # Subtest: V1 same school: A's pass (Jordan) on B's visit (Bob only) -> refused, nothing written, not consumed
+    ok 2 - V1 same school: A's pass (Jordan) on B's visit (Bob only) -> refused, nothing written, not consumed
+      ---
+      duration_ms: 6.656418
+      ...
+    # Subtest: V2 same school: pass on a visit with no shared students (Alice + Bob) -> refused, nothing written
+    ok 3 - V2 same school: pass on a visit with no shared students (Alice + Bob) -> refused, nothing written
+      ---
+      duration_ms: 5.613722
+      ...
+    # Subtest: V2b same school: pass on a visit with no students at all -> refused, nothing written
+    ok 4 - V2b same school: pass on a visit with no students at all -> refused, nothing written
+      ---
+      duration_ms: 6.631451
+      ...
+    # Subtest: V3 multi-student visit, pass covers only some (Jordan + Bob) -> 200 valid for Jordan only; nothing recorded for Bob
+    ok 5 - V3 multi-student visit, pass covers only some (Jordan + Bob) -> 200 valid for Jordan only; nothing recorded for Bob
+      ---
+      duration_ms: 6.018144
+      ...
+    # Subtest: V3b sibling-only visit (Riley, same guardians) with Jordan's pass -> refused, nothing written
+    ok 6 - V3b sibling-only visit (Riley, same guardians) with Jordan's pass -> refused, nothing written
+      ---
+      duration_ms: 6.056212
+      ...
+    # Subtest: X1 cross-school: Oak verifier, Oak pass, Pine visit -> refused, nothing written
+    ok 7 - X1 cross-school: Oak verifier, Oak pass, Pine visit -> refused, nothing written
+      ---
+      duration_ms: 3.607648
+      ...
+# P2-111[sqljs] STATS {"C":{"status":200,"valid":true,"code":null,"consumedField":false,"visitPartyWritten":1,"partyRowsForPass":1,"reservationWritten":0,"auditWritten":1,"partyAuditWritten":1,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V1":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V2":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V2b":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V3":{"status":200,"valid":true,"code":null,"consumedField":false,"visitPartyWritten":1,"partyRowsForPass":1,"reservationWritten":0,"auditWritten":1,"partyAuditWritten":1,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V3b":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"X1":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"X2":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"}}
+    # Subtest: X2 cross-school: Pine staff on a Pine visit with an Oak pass -> refused, nothing written
+    ok 8 - X2 cross-school: Pine staff on a Pine visit with an Oak pass -> refused, nothing written
+      ---
+      duration_ms: 3.892979
+      ...
+    1..8
+ok 1 - P2-111 QR validate binds the pass's student to the visit (sqljs)
+  ---
+  duration_ms: 234.138232
+  type: 'suite'
+  ...
+# Subtest: P2-111 QR validate binds the pass's student to the visit (pglite)
+    # Subtest: C control: the pass on a visit carrying its student -> 200 valid, one party row + one audit, not consumed
+    ok 1 - C control: the pass on a visit carrying its student -> 200 valid, one party row + one audit, not consumed
+      ---
+      duration_ms: 41.455332
+      ...
+    # Subtest: V1 same school: A's pass (Jordan) on B's visit (Bob only) -> refused, nothing written, not consumed
+    ok 2 - V1 same school: A's pass (Jordan) on B's visit (Bob only) -> refused, nothing written, not consumed
+      ---
+      duration_ms: 21.959096
+      ...
+    # Subtest: V2 same school: pass on a visit with no shared students (Alice + Bob) -> refused, nothing written
+    ok 3 - V2 same school: pass on a visit with no shared students (Alice + Bob) -> refused, nothing written
+      ---
+      duration_ms: 17.149896
+      ...
+    # Subtest: V2b same school: pass on a visit with no students at all -> refused, nothing written
+    ok 4 - V2b same school: pass on a visit with no students at all -> refused, nothing written
+      ---
+      duration_ms: 20.644653
+      ...
+    # Subtest: V3 multi-student visit, pass covers only some (Jordan + Bob) -> 200 valid for Jordan only; nothing recorded for Bob
+    ok 5 - V3 multi-student visit, pass covers only some (Jordan + Bob) -> 200 valid for Jordan only; nothing recorded for Bob
+      ---
+      duration_ms: 24.399704
+      ...
+    # Subtest: V3b sibling-only visit (Riley, same guardians) with Jordan's pass -> refused, nothing written
+    ok 6 - V3b sibling-only visit (Riley, same guardians) with Jordan's pass -> refused, nothing written
+      ---
+      duration_ms: 16.395124
+      ...
+    # Subtest: X1 cross-school: Oak verifier, Oak pass, Pine visit -> refused, nothing written
+    ok 7 - X1 cross-school: Oak verifier, Oak pass, Pine visit -> refused, nothing written
+      ---
+      duration_ms: 18.903769
+      ...
+# P2-111[pglite] STATS {"C":{"status":200,"valid":true,"code":null,"consumedField":false,"visitPartyWritten":1,"partyRowsForPass":1,"reservationWritten":0,"auditWritten":1,"partyAuditWritten":1,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V1":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V2":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V2b":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V3":{"status":200,"valid":true,"code":null,"consumedField":false,"visitPartyWritten":1,"partyRowsForPass":1,"reservationWritten":0,"auditWritten":1,"partyAuditWritten":1,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V3b":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"X1":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"X2":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"}}
+    # Subtest: X2 cross-school: Pine staff on a Pine visit with an Oak pass -> refused, nothing written
+    ok 8 - X2 cross-school: Pine staff on a Pine visit with an Oak pass -> refused, nothing written
+      ---
+      duration_ms: 17.311042
+      ...
+    1..8
+ok 2 - P2-111 QR validate binds the pass's student to the visit (pglite)
+  ---
+  duration_ms: 2588.248438
+  type: 'suite'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-049","file":"/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-student-visit-p2-111.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55312,"urlHost":"127.0.0.1","urlPort":55312,"url":"postgresql://rgqa:***@127.0.0.1:55312/rg_p2111_b4e61ede419b4884","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55312,"current_database":"rg_p2111_b4e61ede419b4884","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-30T20:05:39.496Z"}
+# Subtest: P2-111 QR validate binds the pass's student to the visit (pg)
+    # Subtest: C control: the pass on a visit carrying its student -> 200 valid, one party row + one audit, not consumed
+    ok 1 - C control: the pass on a visit carrying its student -> 200 valid, one party row + one audit, not consumed
+      ---
+      duration_ms: 20.03523
+      ...
+    # Subtest: V1 same school: A's pass (Jordan) on B's visit (Bob only) -> refused, nothing written, not consumed
+    ok 2 - V1 same school: A's pass (Jordan) on B's visit (Bob only) -> refused, nothing written, not consumed
+      ---
+      duration_ms: 9.614537
+      ...
+    # Subtest: V2 same school: pass on a visit with no shared students (Alice + Bob) -> refused, nothing written
+    ok 3 - V2 same school: pass on a visit with no shared students (Alice + Bob) -> refused, nothing written
+      ---
+      duration_ms: 10.948593
+      ...
+    # Subtest: V2b same school: pass on a visit with no students at all -> refused, nothing written
+    ok 4 - V2b same school: pass on a visit with no students at all -> refused, nothing written
+      ---
+      duration_ms: 6.552033
+      ...
+    # Subtest: V3 multi-student visit, pass covers only some (Jordan + Bob) -> 200 valid for Jordan only; nothing recorded for Bob
+    ok 5 - V3 multi-student visit, pass covers only some (Jordan + Bob) -> 200 valid for Jordan only; nothing recorded for Bob
+      ---
+      duration_ms: 10.192422
+      ...
+    # Subtest: V3b sibling-only visit (Riley, same guardians) with Jordan's pass -> refused, nothing written
+    ok 6 - V3b sibling-only visit (Riley, same guardians) with Jordan's pass -> refused, nothing written
+      ---
+      duration_ms: 9.110521
+      ...
+    # Subtest: X1 cross-school: Oak verifier, Oak pass, Pine visit -> refused, nothing written
+    ok 7 - X1 cross-school: Oak verifier, Oak pass, Pine visit -> refused, nothing written
+      ---
+      duration_ms: 8.132354
+      ...
+# P2-111[pg] STATS {"C":{"status":200,"valid":true,"code":null,"consumedField":false,"visitPartyWritten":1,"partyRowsForPass":1,"reservationWritten":0,"auditWritten":1,"partyAuditWritten":1,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V1":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V2":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V2b":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V3":{"status":200,"valid":true,"code":null,"consumedField":false,"visitPartyWritten":1,"partyRowsForPass":1,"reservationWritten":0,"auditWritten":1,"partyAuditWritten":1,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V3b":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"X1":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"X2":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"}}
+    # Subtest: X2 cross-school: Pine staff on a Pine visit with an Oak pass -> refused, nothing written
+    ok 8 - X2 cross-school: Pine staff on a Pine visit with an Oak pass -> refused, nothing written
+      ---
+      duration_ms: 10.678735
+      ...
+    1..8
+ok 3 - P2-111 QR validate binds the pass's student to the visit (pg)
+  ---
+  duration_ms: 401.143884
+  type: 'suite'
+  ...
+# Subtest: P2-112b QR validate visit binding parity with reserve (sqljs)
+    # Subtest: control: the visit the dismissal is bound to -> 200 valid, not consumed
+    ok 1 - control: the visit the dismissal is bound to -> 200 valid, not consumed
+      ---
+      duration_ms: 26.027157
+      ...
+    # Subtest: (a) ii-a: dismissal bound to another visit, student still in visit_student -> WRONG_SCOPE, nothing written
+    not ok 2 - (a) ii-a: dismissal bound to another visit, student still in visit_student -> WRONG_SCOPE, nothing written
+      ---
+      duration_ms: 12.750259
+      location: '/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:2:2670'
+      failureType: 'testCodeFailure'
+      error: |-
+        a-ii-a: validated: {"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"e3740419-9b04-481a-8467-f76a3f8cf3cc","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"7730b993-90c5-4d52-9d50-c121595bbfbf","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"tablesChanged":["visit_party","audit_event"],"idem":1,"replay":"same"}
+        
+        true !== false
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: false
+      actual: true
+      operator: 'strictEqual'
+      stack: |-
+        refused (/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:132:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:158:7)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: (b) v: disassociated visit that carries the student (dismissal bound to it) -> WRONG_SCOPE, nothing written
+    not ok 3 - (b) v: disassociated visit that carries the student (dismissal bound to it) -> WRONG_SCOPE, nothing written
+      ---
+      duration_ms: 9.529058
+      location: '/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:2:2922'
+      failureType: 'testCodeFailure'
+      error: |-
+        b-v: validated: {"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"df4a81c6-38b7-4422-9a72-ccf19aa15da7","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"ed04ab17-b124-43bd-a438-05132319a7d3","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"tablesChanged":["visit_party","audit_event"],"idem":1,"replay":"same"}
+        
+        true !== false
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: false
+      actual: true
+      operator: 'strictEqual'
+      stack: |-
+        refused (/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:132:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:166:7)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: (c) vi: session date != delegation date, student on the visit, dismissal bound to it -> WRONG_SCOPE
+    not ok 4 - (c) vi: session date != delegation date, student on the visit, dismissal bound to it -> WRONG_SCOPE
+      ---
+      duration_ms: 8.43099
+      location: '/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:2:3379'
+      failureType: 'testCodeFailure'
+      error: |-
+        c-vi: validated: {"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"ec98b495-6d50-491d-93d1-2a9eca465ff7","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"c10b647e-a35e-418d-9d0d-124b7e32439d","sessionId":"3df7a37a-0e86-4d35-a266-23508bcb2595"},"tablesChanged":["visit_party","audit_event"],"idem":1,"replay":"same"}
+        
+        true !== false
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: false
+      actual: true
+      operator: 'strictEqual'
+      stack: |-
+        refused (/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:132:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:172:7)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: (c) vi-b: date mismatch and dismissal bound elsewhere -> WRONG_SCOPE
+    not ok 5 - (c) vi-b: date mismatch and dismissal bound elsewhere -> WRONG_SCOPE
+      ---
+      duration_ms: 15.608439
+      location: '/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:2:3636'
+      failureType: 'testCodeFailure'
+      error: |-
+        c-vi-b: validated: {"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"ccc3a41e-7f44-435e-9192-4c5a7ec6d1eb","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"13705f58-6f7b-4cc8-bc83-8675417c6e86","sessionId":"ef7fabcb-c4dc-4ee1-a4d1-9e18139ecf1a"},"tablesChanged":["visit_party","audit_event"],"idem":1,"replay":"same"}
+        
+        true !== false
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: false
+      actual: true
+      operator: 'strictEqual'
+      stack: |-
+        refused (/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:132:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:178:7)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: OBS-8 O1: revoked pass on a visit NOT carrying the student -> WRONG_SCOPE, no studentId/delegationId echo
+    not ok 6 - OBS-8 O1: revoked pass on a visit NOT carrying the student -> WRONG_SCOPE, no studentId/delegationId echo
+      ---
+      duration_ms: 8.076388
+      location: '/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:2:3894'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"status":200,"body":{"valid":false,"reasonCode":"GRANT_REVOKED","message":"Grant revoked","delegationId":"542e7e02-abeb-4154-93f4-e3282fc41499","studentId":"44444444-4444-4444-8444-444444444404","state":"revoked","authorizationRevision":1,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"}
+        + actual - expected
+        
+        + 'GRANT_REVOKED'
+        - 'WRONG_SCOPE'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 'WRONG_SCOPE'
+      actual: 'GRANT_REVOKED'
+      operator: 'strictEqual'
+      stack: |-
+        refused (/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:133:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:184:7)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: OBS-8 O2: expired presentation on a visit NOT carrying the student -> WRONG_SCOPE, no delegationId echo
+    not ok 7 - OBS-8 O2: expired presentation on a visit NOT carrying the student -> WRONG_SCOPE, no delegationId echo
+      ---
+      duration_ms: 7.442351
+      location: '/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:2:4129'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"status":200,"body":{"valid":false,"reasonCode":"QR_EXPIRED","message":"Presentation expired","delegationId":"68c9803b-4d05-4efb-97be-e838108e16fb","studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"}
+        + actual - expected
+        
+        + 'QR_EXPIRED'
+        - 'WRONG_SCOPE'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 'WRONG_SCOPE'
+      actual: 'QR_EXPIRED'
+      operator: 'strictEqual'
+      stack: |-
+        refused (/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:133:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:190:7)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: OBS-7: P2-111 student-not-on-visit refusal uses the same neutral message
+    not ok 8 - OBS-7: P2-111 student-not-on-visit refusal uses the same neutral message
+      ---
+      duration_ms: 6.866333
+      location: '/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:2:4388'
+      failureType: 'testCodeFailure'
+      error: |-
+        obs7-not-on-visit: non-neutral message: {"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Pass is not for a student on this visit","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"}
+        + actual - expected
+        
+        + 'Pass is not for a student on this visit'
+        - 'Visit not found in school scope'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 'Visit not found in school scope'
+      actual: 'Pass is not for a student on this visit'
+      operator: 'strictEqual'
+      stack: |-
+        refused (/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:134:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:196:7)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: control: revoked pass on the bound visit -> GRANT_REVOKED as before (grant-state echo unchanged)
+    ok 9 - control: revoked pass on the bound visit -> GRANT_REVOKED as before (grant-state echo unchanged)
+      ---
+      duration_ms: 6.27334
+      ...
+# P2-112b-binding[sqljs] STATS {"control":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"621c312f-ae92-4dea-857f-f82eca230650","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"777b9cfe-e780-483a-956b-8f798aeda694","sessionId":"bbbb2222-2222-4222-8222-222222222201"}},"a-ii-a":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"e3740419-9b04-481a-8467-f76a3f8cf3cc","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"7730b993-90c5-4d52-9d50-c121595bbfbf","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"tablesChanged":["visit_party","audit_event"],"idem":1,"replay":"same"},"b-v":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"df4a81c6-38b7-4422-9a72-ccf19aa15da7","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"ed04ab17-b124-43bd-a438-05132319a7d3","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"tablesChanged":["visit_party","audit_event"],"idem":1,"replay":"same"},"c-vi":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"ec98b495-6d50-491d-93d1-2a9eca465ff7","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"c10b647e-a35e-418d-9d0d-124b7e32439d","sessionId":"3df7a37a-0e86-4d35-a266-23508bcb2595"},"tablesChanged":["visit_party","audit_event"],"idem":1,"replay":"same"},"c-vi-b":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"ccc3a41e-7f44-435e-9192-4c5a7ec6d1eb","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"13705f58-6f7b-4cc8-bc83-8675417c6e86","sessionId":"ef7fabcb-c4dc-4ee1-a4d1-9e18139ecf1a"},"tablesChanged":["visit_party","audit_event"],"idem":1,"replay":"same"},"O1-revoked-wrong-visit":{"status":200,"body":{"valid":false,"reasonCode":"GRANT_REVOKED","message":"Grant revoked","delegationId":"542e7e02-abeb-4154-93f4-e3282fc41499","studentId":"44444444-4444-4444-8444-444444444404","state":"revoked","authorizationRevision":1,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"},"O2-expired-wrong-visit":{"status":200,"body":{"valid":false,"reasonCode":"QR_EXPIRED","message":"Presentation expired","delegationId":"68c9803b-4d05-4efb-97be-e838108e16fb","studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"},"obs7-not-on-visit":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Pass is not for a student on this visit","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"},"revokedCorrectVisit":{"status":200,"reasonCode":"GRANT_REVOKED"},"expiredCorrectVisit":{"status":200,"reasonCode":"QR_EXPIRED"}}
+    # Subtest: control: expired presentation on the bound visit -> QR_EXPIRED as before
+    ok 10 - control: expired presentation on the bound visit -> QR_EXPIRED as before
+      ---
+      duration_ms: 3.535392
+      ...
+    1..10
+not ok 4 - P2-112b QR validate visit binding parity with reserve (sqljs)
+  ---
+  duration_ms: 275.097027
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:1:1232'
+  failureType: 'subtestsFailed'
+  error: '7 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: P2-112b QR validate visit binding parity with reserve (pglite)
+    # Subtest: control: the visit the dismissal is bound to -> 200 valid, not consumed
+    ok 1 - control: the visit the dismissal is bound to -> 200 valid, not consumed
+      ---
+      duration_ms: 25.45441
+      ...
+    # Subtest: (a) ii-a: dismissal bound to another visit, student still in visit_student -> WRONG_SCOPE, nothing written
+    not ok 2 - (a) ii-a: dismissal bound to another visit, student still in visit_student -> WRONG_SCOPE, nothing written
+      ---
+      duration_ms: 44.507742
+      location: '/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:2:2670'
+      failureType: 'testCodeFailure'
+      error: |-
+        a-ii-a: validated: {"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"6053170b-f5f1-465e-a690-4f6d67ed2772","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"d8a13118-d739-412b-aedb-1a823652cb1c","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"tablesChanged":["visit_party","audit_event"],"idem":1,"replay":"same"}
+        
+        true !== false
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: false
+      actual: true
+      operator: 'strictEqual'
+      stack: |-
+        refused (/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:132:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:158:7)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: (b) v: disassociated visit that carries the student (dismissal bound to it) -> WRONG_SCOPE, nothing written
+    not ok 3 - (b) v: disassociated visit that carries the student (dismissal bound to it) -> WRONG_SCOPE, nothing written
+      ---
+      duration_ms: 36.464151
+      location: '/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:2:2922'
+      failureType: 'testCodeFailure'
+      error: |-
+        b-v: validated: {"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"88fc1042-fce0-422e-8c70-abf9d7dbe03c","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"2d081604-bbbe-458f-9c2c-7b81726c83c0","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"tablesChanged":["visit_party","audit_event"],"idem":1,"replay":"same"}
+        
+        true !== false
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: false
+      actual: true
+      operator: 'strictEqual'
+      stack: |-
+        refused (/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:132:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:166:7)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: (c) vi: session date != delegation date, student on the visit, dismissal bound to it -> WRONG_SCOPE
+    not ok 4 - (c) vi: session date != delegation date, student on the visit, dismissal bound to it -> WRONG_SCOPE
+      ---
+      duration_ms: 30.367454
+      location: '/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:2:3379'
+      failureType: 'testCodeFailure'
+      error: |-
+        c-vi: validated: {"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"68778579-d0bf-4040-b70b-cde978e981aa","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"2e06b2d8-6e75-47aa-bbef-9a7fd540533a","sessionId":"a7600d01-cb9b-45dc-8586-6e955586dae1"},"tablesChanged":["visit_party","audit_event"],"idem":1,"replay":"same"}
+        
+        true !== false
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: false
+      actual: true
+      operator: 'strictEqual'
+      stack: |-
+        refused (/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:132:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:172:7)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: (c) vi-b: date mismatch and dismissal bound elsewhere -> WRONG_SCOPE
+    not ok 5 - (c) vi-b: date mismatch and dismissal bound elsewhere -> WRONG_SCOPE
+      ---
+      duration_ms: 37.326289
+      location: '/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:2:3636'
+      failureType: 'testCodeFailure'
+      error: |-
+        c-vi-b: validated: {"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"f59c880a-f7eb-4a55-9a2b-dbb7b23bb46c","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"55109578-3d9e-408d-8109-3d01e173929c","sessionId":"41b808cf-1bee-4aad-9712-072873772aa9"},"tablesChanged":["visit_party","audit_event"],"idem":1,"replay":"same"}
+        
+        true !== false
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: false
+      actual: true
+      operator: 'strictEqual'
+      stack: |-
+        refused (/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:132:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:178:7)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: OBS-8 O1: revoked pass on a visit NOT carrying the student -> WRONG_SCOPE, no studentId/delegationId echo
+    not ok 6 - OBS-8 O1: revoked pass on a visit NOT carrying the student -> WRONG_SCOPE, no studentId/delegationId echo
+      ---
+      duration_ms: 26.277928
+      location: '/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:2:3894'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"status":200,"body":{"valid":false,"reasonCode":"GRANT_REVOKED","message":"Grant revoked","delegationId":"1e1621bc-cb8c-4604-ae1e-72d972675f7d","studentId":"44444444-4444-4444-8444-444444444404","state":"revoked","authorizationRevision":1,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"}
+        + actual - expected
+        
+        + 'GRANT_REVOKED'
+        - 'WRONG_SCOPE'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 'WRONG_SCOPE'
+      actual: 'GRANT_REVOKED'
+      operator: 'strictEqual'
+      stack: |-
+        refused (/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:133:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:184:7)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: OBS-8 O2: expired presentation on a visit NOT carrying the student -> WRONG_SCOPE, no delegationId echo
+    not ok 7 - OBS-8 O2: expired presentation on a visit NOT carrying the student -> WRONG_SCOPE, no delegationId echo
+      ---
+      duration_ms: 26.955684
+      location: '/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:2:4129'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"status":200,"body":{"valid":false,"reasonCode":"QR_EXPIRED","message":"Presentation expired","delegationId":"f7e2fa80-7260-43cb-964c-7482c3cb69f9","studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"}
+        + actual - expected
+        
+        + 'QR_EXPIRED'
+        - 'WRONG_SCOPE'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 'WRONG_SCOPE'
+      actual: 'QR_EXPIRED'
+      operator: 'strictEqual'
+      stack: |-
+        refused (/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:133:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:190:7)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: OBS-7: P2-111 student-not-on-visit refusal uses the same neutral message
+    not ok 8 - OBS-7: P2-111 student-not-on-visit refusal uses the same neutral message
+      ---
+      duration_ms: 30.662074
+      location: '/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:2:4388'
+      failureType: 'testCodeFailure'
+      error: |-
+        obs7-not-on-visit: non-neutral message: {"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Pass is not for a student on this visit","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"}
+        + actual - expected
+        
+        + 'Pass is not for a student on this visit'
+        - 'Visit not found in school scope'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 'Visit not found in school scope'
+      actual: 'Pass is not for a student on this visit'
+      operator: 'strictEqual'
+      stack: |-
+        refused (/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:134:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:196:7)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: control: revoked pass on the bound visit -> GRANT_REVOKED as before (grant-state echo unchanged)
+    ok 9 - control: revoked pass on the bound visit -> GRANT_REVOKED as before (grant-state echo unchanged)
+      ---
+      duration_ms: 8.039236
+      ...
+# P2-112b-binding[pglite] STATS {"control":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"883428ef-646f-431a-ab54-71369118651e","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"9b2723d6-df7b-4ec6-99b0-a9513535da9d","sessionId":"bbbb2222-2222-4222-8222-222222222201"}},"a-ii-a":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"6053170b-f5f1-465e-a690-4f6d67ed2772","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"d8a13118-d739-412b-aedb-1a823652cb1c","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"tablesChanged":["visit_party","audit_event"],"idem":1,"replay":"same"},"b-v":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"88fc1042-fce0-422e-8c70-abf9d7dbe03c","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"2d081604-bbbe-458f-9c2c-7b81726c83c0","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"tablesChanged":["visit_party","audit_event"],"idem":1,"replay":"same"},"c-vi":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"68778579-d0bf-4040-b70b-cde978e981aa","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"2e06b2d8-6e75-47aa-bbef-9a7fd540533a","sessionId":"a7600d01-cb9b-45dc-8586-6e955586dae1"},"tablesChanged":["visit_party","audit_event"],"idem":1,"replay":"same"},"c-vi-b":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"f59c880a-f7eb-4a55-9a2b-dbb7b23bb46c","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"55109578-3d9e-408d-8109-3d01e173929c","sessionId":"41b808cf-1bee-4aad-9712-072873772aa9"},"tablesChanged":["visit_party","audit_event"],"idem":1,"replay":"same"},"O1-revoked-wrong-visit":{"status":200,"body":{"valid":false,"reasonCode":"GRANT_REVOKED","message":"Grant revoked","delegationId":"1e1621bc-cb8c-4604-ae1e-72d972675f7d","studentId":"44444444-4444-4444-8444-444444444404","state":"revoked","authorizationRevision":1,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"},"O2-expired-wrong-visit":{"status":200,"body":{"valid":false,"reasonCode":"QR_EXPIRED","message":"Presentation expired","delegationId":"f7e2fa80-7260-43cb-964c-7482c3cb69f9","studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"},"obs7-not-on-visit":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Pass is not for a student on this visit","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"},"revokedCorrectVisit":{"status":200,"reasonCode":"GRANT_REVOKED"},"expiredCorrectVisit":{"status":200,"reasonCode":"QR_EXPIRED"}}
+    # Subtest: control: expired presentation on the bound visit -> QR_EXPIRED as before
+    ok 10 - control: expired presentation on the bound visit -> QR_EXPIRED as before
+      ---
+      duration_ms: 6.870643
+      ...
+    1..10
+not ok 5 - P2-112b QR validate visit binding parity with reserve (pglite)
+  ---
+  duration_ms: 2739.111044
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:1:1232'
+  failureType: 'subtestsFailed'
+  error: '7 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-049","file":"/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55312,"urlHost":"127.0.0.1","urlPort":55312,"url":"postgresql://rgqa:***@127.0.0.1:55312/rg_p2111_6d7a0cbe85234866","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55312,"current_database":"rg_p2111_6d7a0cbe85234866","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-30T20:05:39.636Z"}
+# Subtest: P2-112b QR validate visit binding parity with reserve (pg)
+    # Subtest: control: the visit the dismissal is bound to -> 200 valid, not consumed
+    ok 1 - control: the visit the dismissal is bound to -> 200 valid, not consumed
+      ---
+      duration_ms: 13.003014
+      ...
+    # Subtest: (a) ii-a: dismissal bound to another visit, student still in visit_student -> WRONG_SCOPE, nothing written
+    not ok 2 - (a) ii-a: dismissal bound to another visit, student still in visit_student -> WRONG_SCOPE, nothing written
+      ---
+      duration_ms: 18.544583
+      location: '/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:2:2670'
+      failureType: 'testCodeFailure'
+      error: |-
+        a-ii-a: validated: {"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"cae1c79e-2824-4372-8cdb-a0b52c595133","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"2a205483-9d89-47af-92c5-def061f60a2b","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"tablesChanged":["visit_party","audit_event"],"idem":1,"replay":"same"}
+        
+        true !== false
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: false
+      actual: true
+      operator: 'strictEqual'
+      stack: |-
+        refused (/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:132:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:158:7)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: (b) v: disassociated visit that carries the student (dismissal bound to it) -> WRONG_SCOPE, nothing written
+    not ok 3 - (b) v: disassociated visit that carries the student (dismissal bound to it) -> WRONG_SCOPE, nothing written
+      ---
+      duration_ms: 18.095857
+      location: '/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:2:2922'
+      failureType: 'testCodeFailure'
+      error: |-
+        b-v: validated: {"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"8b8c4a6e-0600-441a-9147-eb79e8f81d9c","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"fba077bb-6354-497e-82d2-0377f287c674","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"tablesChanged":["visit_party","audit_event"],"idem":1,"replay":"same"}
+        
+        true !== false
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: false
+      actual: true
+      operator: 'strictEqual'
+      stack: |-
+        refused (/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:132:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:166:7)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: (c) vi: session date != delegation date, student on the visit, dismissal bound to it -> WRONG_SCOPE
+    not ok 4 - (c) vi: session date != delegation date, student on the visit, dismissal bound to it -> WRONG_SCOPE
+      ---
+      duration_ms: 16.853857
+      location: '/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:2:3379'
+      failureType: 'testCodeFailure'
+      error: |-
+        c-vi: validated: {"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"b5c8bf64-7c03-4021-a83c-4a1687951d38","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"1a4722b4-0873-47a3-bf23-9bc52f1e9a5d","sessionId":"31692ad9-0718-4220-85d0-9541bf0067ac"},"tablesChanged":["visit_party","audit_event"],"idem":1,"replay":"same"}
+        
+        true !== false
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: false
+      actual: true
+      operator: 'strictEqual'
+      stack: |-
+        refused (/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:132:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:172:7)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: (c) vi-b: date mismatch and dismissal bound elsewhere -> WRONG_SCOPE
+    not ok 5 - (c) vi-b: date mismatch and dismissal bound elsewhere -> WRONG_SCOPE
+      ---
+      duration_ms: 14.215068
+      location: '/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:2:3636'
+      failureType: 'testCodeFailure'
+      error: |-
+        c-vi-b: validated: {"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"c233d4f9-5a29-4f9e-af0d-e7510aba0407","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"cd95241b-308f-4ac3-bc25-e35f568e4d8f","sessionId":"9a851f18-96b9-4dfa-b1f9-292f57c9c1e5"},"tablesChanged":["visit_party","audit_event"],"idem":1,"replay":"same"}
+        
+        true !== false
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: false
+      actual: true
+      operator: 'strictEqual'
+      stack: |-
+        refused (/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:132:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:178:7)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: OBS-8 O1: revoked pass on a visit NOT carrying the student -> WRONG_SCOPE, no studentId/delegationId echo
+    not ok 6 - OBS-8 O1: revoked pass on a visit NOT carrying the student -> WRONG_SCOPE, no studentId/delegationId echo
+      ---
+      duration_ms: 11.581081
+      location: '/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:2:3894'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"status":200,"body":{"valid":false,"reasonCode":"GRANT_REVOKED","message":"Grant revoked","delegationId":"720573aa-fc4a-4056-848d-baf9c3964f38","studentId":"44444444-4444-4444-8444-444444444404","state":"revoked","authorizationRevision":1,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"}
+        + actual - expected
+        
+        + 'GRANT_REVOKED'
+        - 'WRONG_SCOPE'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 'WRONG_SCOPE'
+      actual: 'GRANT_REVOKED'
+      operator: 'strictEqual'
+      stack: |-
+        refused (/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:133:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:184:7)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: OBS-8 O2: expired presentation on a visit NOT carrying the student -> WRONG_SCOPE, no delegationId echo
+    not ok 7 - OBS-8 O2: expired presentation on a visit NOT carrying the student -> WRONG_SCOPE, no delegationId echo
+      ---
+      duration_ms: 11.551974
+      location: '/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:2:4129'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"status":200,"body":{"valid":false,"reasonCode":"QR_EXPIRED","message":"Presentation expired","delegationId":"9e5ba574-034b-4c11-b265-ac869c5e6cc6","studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"}
+        + actual - expected
+        
+        + 'QR_EXPIRED'
+        - 'WRONG_SCOPE'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 'WRONG_SCOPE'
+      actual: 'QR_EXPIRED'
+      operator: 'strictEqual'
+      stack: |-
+        refused (/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:133:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:190:7)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: OBS-7: P2-111 student-not-on-visit refusal uses the same neutral message
+    not ok 8 - OBS-7: P2-111 student-not-on-visit refusal uses the same neutral message
+      ---
+      duration_ms: 35.937038
+      location: '/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:2:4388'
+      failureType: 'testCodeFailure'
+      error: |-
+        obs7-not-on-visit: non-neutral message: {"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Pass is not for a student on this visit","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"}
+        + actual - expected
+        
+        + 'Pass is not for a student on this visit'
+        - 'Visit not found in school scope'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 'Visit not found in school scope'
+      actual: 'Pass is not for a student on this visit'
+      operator: 'strictEqual'
+      stack: |-
+        refused (/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:134:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:196:7)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: control: revoked pass on the bound visit -> GRANT_REVOKED as before (grant-state echo unchanged)
+    ok 9 - control: revoked pass on the bound visit -> GRANT_REVOKED as before (grant-state echo unchanged)
+      ---
+      duration_ms: 5.080781
+      ...
+# P2-112b-binding[pg] STATS {"control":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"100860cc-d7ab-4fa2-bc3b-8678d7b7a594","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"18a17c9b-13f3-4427-b75b-baf7a8030548","sessionId":"bbbb2222-2222-4222-8222-222222222201"}},"a-ii-a":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"cae1c79e-2824-4372-8cdb-a0b52c595133","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"2a205483-9d89-47af-92c5-def061f60a2b","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"tablesChanged":["visit_party","audit_event"],"idem":1,"replay":"same"},"b-v":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"8b8c4a6e-0600-441a-9147-eb79e8f81d9c","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"fba077bb-6354-497e-82d2-0377f287c674","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"tablesChanged":["visit_party","audit_event"],"idem":1,"replay":"same"},"c-vi":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"b5c8bf64-7c03-4021-a83c-4a1687951d38","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"1a4722b4-0873-47a3-bf23-9bc52f1e9a5d","sessionId":"31692ad9-0718-4220-85d0-9541bf0067ac"},"tablesChanged":["visit_party","audit_event"],"idem":1,"replay":"same"},"c-vi-b":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"c233d4f9-5a29-4f9e-af0d-e7510aba0407","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"cd95241b-308f-4ac3-bc25-e35f568e4d8f","sessionId":"9a851f18-96b9-4dfa-b1f9-292f57c9c1e5"},"tablesChanged":["visit_party","audit_event"],"idem":1,"replay":"same"},"O1-revoked-wrong-visit":{"status":200,"body":{"valid":false,"reasonCode":"GRANT_REVOKED","message":"Grant revoked","delegationId":"720573aa-fc4a-4056-848d-baf9c3964f38","studentId":"44444444-4444-4444-8444-444444444404","state":"revoked","authorizationRevision":1,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"},"O2-expired-wrong-visit":{"status":200,"body":{"valid":false,"reasonCode":"QR_EXPIRED","message":"Presentation expired","delegationId":"9e5ba574-034b-4c11-b265-ac869c5e6cc6","studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"},"obs7-not-on-visit":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Pass is not for a student on this visit","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"},"revokedCorrectVisit":{"status":200,"reasonCode":"GRANT_REVOKED"},"expiredCorrectVisit":{"status":200,"reasonCode":"QR_EXPIRED"}}
+    # Subtest: control: expired presentation on the bound visit -> QR_EXPIRED as before
+    ok 10 - control: expired presentation on the bound visit -> QR_EXPIRED as before
+      ---
+      duration_ms: 3.938368
+      ...
+    1..10
+not ok 6 - P2-112b QR validate visit binding parity with reserve (pg)
+  ---
+  duration_ms: 391.88407
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts:1:1232'
+  failureType: 'subtestsFailed'
+  error: '7 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: P2-112b QR validate visitId format (sqljs)
+    # Subtest: not-a-uuid: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+    ok 1 - not-a-uuid: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+      ---
+      duration_ms: 20.921046
+      ...
+    # Subtest: digits: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+    ok 2 - digits: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+      ---
+      duration_ms: 4.065266
+      ...
+    # Subtest: empty: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+    ok 3 - empty: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+      ---
+      duration_ms: 2.83388
+      ...
+    # Subtest: over-long: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+    ok 4 - over-long: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+      ---
+      duration_ms: 2.892491
+      ...
+    # Subtest: uuid+junk: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+    ok 5 - uuid+junk: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+      ---
+      duration_ms: 3.57253
+      ...
+    # Subtest: number: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+    ok 6 - number: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+      ---
+      duration_ms: 3.167289
+      ...
+    # Subtest: control: well-formed unknown UUID -> 200 valid:false WRONG_SCOPE "Visit not found in school scope" (unchanged)
+    ok 7 - control: well-formed unknown UUID -> 200 valid:false WRONG_SCOPE "Visit not found in school scope" (unchanged)
+      ---
+      duration_ms: 3.338633
+      ...
+    # Subtest: control: uppercase form of the real visit UUID is accepted by the format check (case-insensitive)
+    ok 8 - control: uppercase form of the real visit UUID is accepted by the format check (case-insensitive)
+      ---
+      duration_ms: 3.30861
+      ...
+    # Subtest: control: real visit carrying the student -> 200 valid, not consumed
+    ok 9 - control: real visit carrying the student -> 200 valid, not consumed
+      ---
+      duration_ms: 7.299115
+      ...
+# P2-112b[sqljs] STATS {"not-a-uuid":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvejjeh_pseaiy"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"digits":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvejjeu_26kk8r"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"empty":{"status":422,"body":{"code":"VALIDATION","message":"opaqueToken and visitId required","requestId":"req_mvvejjey_t8kagd"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"over-long":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvejjf1_4bnxpp"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"uuid+junk":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvejjf4_8qspqh"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"number":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvejjf8_ivuxhz"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"unknown-uuid":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"upper-uuid":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"valid":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"67131232-7f6d-4ce6-b857-0d5a6700dce5","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"433c530f-081b-4c49-913c-78ca666b191f","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"partyWritten":1,"reservationWritten":0,"auditWritten":1,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"check5":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Grant not found or not for this school","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"}}
+    # Subtest: (2) check 5: grant in another school -> 200 WRONG_SCOPE with the neutral message, no ids echoed
+    not ok 10 - (2) check 5: grant in another school -> 200 WRONG_SCOPE with the neutral message, no ids echoed
+      ---
+      duration_ms: 7.198209
+      location: '/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visitid-format-p2-112b.test.ts:3:3966'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Grant not found or not for this school","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"}
+        + actual - expected
+        
+        + 'Grant not found or not for this school'
+        - 'Visit not found in school scope'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 'Visit not found in school scope'
+      actual: 'Grant not found or not for this school'
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visitid-format-p2-112b.test.ts:192:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    1..10
+not ok 7 - P2-112b QR validate visitId format (sqljs)
+  ---
+  duration_ms: 193.075518
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visitid-format-p2-112b.test.ts:1:1063'
+  failureType: 'subtestsFailed'
+  error: '1 subtest failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: P2-112b QR validate visitId format (pglite)
+    # Subtest: not-a-uuid: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+    ok 1 - not-a-uuid: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+      ---
+      duration_ms: 22.64681
+      ...
+    # Subtest: digits: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+    ok 2 - digits: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+      ---
+      duration_ms: 11.318759
+      ...
+    # Subtest: empty: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+    ok 3 - empty: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+      ---
+      duration_ms: 13.908844
+      ...
+    # Subtest: over-long: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+    ok 4 - over-long: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+      ---
+      duration_ms: 11.32287
+      ...
+    # Subtest: uuid+junk: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+    ok 5 - uuid+junk: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+      ---
+      duration_ms: 9.643288
+      ...
+    # Subtest: number: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+    ok 6 - number: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+      ---
+      duration_ms: 10.031415
+      ...
+    # Subtest: control: well-formed unknown UUID -> 200 valid:false WRONG_SCOPE "Visit not found in school scope" (unchanged)
+    ok 7 - control: well-formed unknown UUID -> 200 valid:false WRONG_SCOPE "Visit not found in school scope" (unchanged)
+      ---
+      duration_ms: 24.318499
+      ...
+    # Subtest: control: uppercase form of the real visit UUID is accepted by the format check (case-insensitive)
+    ok 8 - control: uppercase form of the real visit UUID is accepted by the format check (case-insensitive)
+      ---
+      duration_ms: 20.98923
+      ...
+    # Subtest: control: real visit carrying the student -> 200 valid, not consumed
+    ok 9 - control: real visit carrying the student -> 200 valid, not consumed
+      ---
+      duration_ms: 17.199307
+      ...
+# P2-112b[pglite] STATS {"not-a-uuid":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvejl3c_2iz7z6"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"digits":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvejl3u_u6ozea"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"empty":{"status":422,"body":{"code":"VALIDATION","message":"opaqueToken and visitId required","requestId":"req_mvvejl47_pdw9cw"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"over-long":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvejl4i_1w5tiq"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"uuid+junk":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvejl4t_r6rn6q"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"number":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvejl53_uqy59x"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"unknown-uuid":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"upper-uuid":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"8f2063f5-66d4-4ad8-8968-962bfa9b5c91","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"cfd8e870-7e20-4604-b8ed-ca8365e7bf0b","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"partyWritten":1,"reservationWritten":0,"auditWritten":1,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"valid":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"d417ecf3-7f87-4a0a-88fc-2eff067e5e67","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"314ab899-8621-4790-9f91-c3e306f010ac","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"partyWritten":1,"reservationWritten":0,"auditWritten":1,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"check5":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Grant not found or not for this school","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"}}
+    # Subtest: (2) check 5: grant in another school -> 200 WRONG_SCOPE with the neutral message, no ids echoed
+    not ok 10 - (2) check 5: grant in another school -> 200 WRONG_SCOPE with the neutral message, no ids echoed
+      ---
+      duration_ms: 16.950019
+      location: '/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visitid-format-p2-112b.test.ts:3:3966'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Grant not found or not for this school","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"}
+        + actual - expected
+        
+        + 'Grant not found or not for this school'
+        - 'Visit not found in school scope'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 'Visit not found in school scope'
+      actual: 'Grant not found or not for this school'
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visitid-format-p2-112b.test.ts:192:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    1..10
+not ok 8 - P2-112b QR validate visitId format (pglite)
+  ---
+  duration_ms: 2292.838019
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visitid-format-p2-112b.test.ts:1:1063'
+  failureType: 'subtestsFailed'
+  error: '1 subtest failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-049","file":"/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visitid-format-p2-112b.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55312,"urlHost":"127.0.0.1","urlPort":55312,"url":"postgresql://rgqa:***@127.0.0.1:55312/rg_p2111_135b033c55f148ae","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55312,"current_database":"rg_p2111_135b033c55f148ae","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-30T20:05:42.795Z"}
+# Subtest: P2-112b QR validate visitId format (pg)
+    # Subtest: not-a-uuid: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+    ok 1 - not-a-uuid: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+      ---
+      duration_ms: 8.565778
+      ...
+    # Subtest: digits: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+    ok 2 - digits: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+      ---
+      duration_ms: 5.684496
+      ...
+    # Subtest: empty: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+    ok 3 - empty: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+      ---
+      duration_ms: 5.279665
+      ...
+    # Subtest: over-long: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+    ok 4 - over-long: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+      ---
+      duration_ms: 4.698585
+      ...
+    # Subtest: uuid+junk: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+    ok 5 - uuid+junk: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+      ---
+      duration_ms: 4.977288
+      ...
+    # Subtest: number: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+    ok 6 - number: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+      ---
+      duration_ms: 4.552048
+      ...
+    # Subtest: control: well-formed unknown UUID -> 200 valid:false WRONG_SCOPE "Visit not found in school scope" (unchanged)
+    ok 7 - control: well-formed unknown UUID -> 200 valid:false WRONG_SCOPE "Visit not found in school scope" (unchanged)
+      ---
+      duration_ms: 5.93429
+      ...
+    # Subtest: control: uppercase form of the real visit UUID is accepted by the format check (case-insensitive)
+    ok 8 - control: uppercase form of the real visit UUID is accepted by the format check (case-insensitive)
+      ---
+      duration_ms: 12.107969
+      ...
+    # Subtest: control: real visit carrying the student -> 200 valid, not consumed
+    ok 9 - control: real visit carrying the student -> 200 valid, not consumed
+      ---
+      duration_ms: 10.295257
+      ...
+# P2-112b[pg] STATS {"not-a-uuid":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvejlen_brs6pu"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"digits":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvejleu_x97lw2"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"empty":{"status":422,"body":{"code":"VALIDATION","message":"opaqueToken and visitId required","requestId":"req_mvvejlez_ugpfyu"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"over-long":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvejlf4_bdgbzk"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"uuid+junk":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvejlf9_ffttnd"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"number":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvejlfe_rii01g"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"unknown-uuid":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"upper-uuid":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"34d62a48-273d-4a53-bf5c-627ff8115d13","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"7069f308-de88-4007-9793-0838a7e1d65d","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"partyWritten":1,"reservationWritten":0,"auditWritten":1,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"valid":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"8a738e9c-ca8f-4831-9749-dbf410673525","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"e6ffb73f-f3b5-414d-bfbb-cd523d5773af","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"partyWritten":1,"reservationWritten":0,"auditWritten":1,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"check5":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Grant not found or not for this school","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"}}
+    # Subtest: (2) check 5: grant in another school -> 200 WRONG_SCOPE with the neutral message, no ids echoed
+    not ok 10 - (2) check 5: grant in another school -> 200 WRONG_SCOPE with the neutral message, no ids echoed
+      ---
+      duration_ms: 7.820687
+      location: '/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visitid-format-p2-112b.test.ts:3:3966'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Grant not found or not for this school","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"}
+        + actual - expected
+        
+        + 'Grant not found or not for this school'
+        - 'Visit not found in school scope'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 'Visit not found in school scope'
+      actual: 'Grant not found or not for this school'
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visitid-format-p2-112b.test.ts:192:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    1..10
+not ok 9 - P2-112b QR validate visitId format (pg)
+  ---
+  duration_ms: 336.6817
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2112b/services/cloud-api/test/qr-validate-visitid-format-p2-112b.test.ts:1:1063'
+  failureType: 'subtestsFailed'
+  error: '1 subtest failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..9
+# tests 84
+# suites 9
+# pass 60
+# fail 24
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 7024.010459
+exit=1

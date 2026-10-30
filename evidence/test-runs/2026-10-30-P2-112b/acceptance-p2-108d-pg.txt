@@ -1,0 +1,23 @@
+P2-108d delegation replay journey (real HTTP QA API 127.0.0.1:4185, TCP pg 127.0.0.1:55312 fresh migrated DB) @ 31ad8791 start 2026-10-30 15:18:01 CDT
+cmd: RG_QA_PG_ADMIN_URL=<loopback 55312> P2108D_OUT=/tmp/p2112b-108d node --import tsx --test --test-reporter=spec tests/acceptance/p2-108d/delegation-replay-journey.test.ts
+▶ P2-108d item 2: delegation journey with same-key create replay (real HTTP, TCP pg)
+  ✔ D1 Parent creates delegation (Avery -> Jordan) with Idempotency-Key -> 201 with claimToken (30.473264ms)
+  ✔ D2 same key + same body replay -> 2xx, same delegationId, NO claimToken, no new delegation/claim row (7.348128ms)
+  ✔ D3 delegate claims with the FIRST-201 token: resolve eligible, approve-access 200, presentation 200 (opaqueToken) (30.130889ms)
+  ✔ D4 Teacher-side QR validate (enhanced_verifier) -> 200 valid, not consumed (15.003549ms)
+  ✔ D5 reserve (pickup_staff) -> 200 partyType delegate with this delegationId (13.223218ms)
+  ✔ D6 commit -> 200 delegationState consumed (9.047337ms)
+  ✔ D7 Teacher verification (enhanced_verifier) -> 201 (15.69976ms)
+  ✔ D8 handoff with delegationId -> 200 release_authorized with the commit (26.328733ms)
+  ✔ D9 physical handoff -> 200 handed_over (16.378332ms)
+  ✔ D10 claim outcome consumed; QR no longer valid; delegation consumed; a further same-key replay still has no claimToken (16.105116ms)
+✔ P2-108d item 2: delegation journey with same-key create replay (real HTTP, TCP pg) (1645.98376ms)
+ℹ tests 10
+ℹ suites 1
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2196.593106
+exit=0 end 2026-10-30 15:18:04 CDT
