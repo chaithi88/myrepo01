@@ -205,3 +205,18 @@ Runnable implementation, meaningful tests with observed results, no fabricated e
 - RG-016 not met: PRD-009.1/T41 bus & walker dismissal (decision pending); no absent/visit-exit/batch-close routes.
 - Wider roadmap NOT started/complete: native apps, displays (beyond scoping test), website, integrations, analytics, deployment tooling; SEC-004 open; G1 simulated only.
 - Consistency: createBatch returns 400 `VISITS_REQUIRED` for empty `visitIds`, while stageBatch (P2-097g) uses 422 `VALIDATION` for field errors. The code is frozen; kept this wave per Coordinator, Oct 25. Revisit with a versioned change if aligning.
+
+## P2-109 refresh (2026-10-30 ~2:00 PM CT)
+
+New follow-ups — NOT in this wave (not started, not approved):
+- **Invitation decisions write no audit row** (found by Security P2-106s alongside NF-16). No audit_event for approve/deny.
+- **Proposed partial unique index** on `guardian_student_relationship (school_id, guardian_user_id, student_id) WHERE effective_to IS NULL`. Needs a duplicate-row check on existing data first; **not added** (P2-107 fixes the race without it).
+- **createBatch `VISITS_REQUIRED` (400) vs stageBatch 422 `VALIDATION`** — already listed (P2-100); kept.
+- **RCC staging: a student with no dismissal row returns 403 `CROSS_SCHOOL_DENIED`** (fails closed, misleading code). UNVERIFIED in repo evidence (reported by agents).
+
+Status updates:
+- p2-035 PGlite browser-journey flake: triaged by QA (merge `2220ad7`); P2-091 official p2-035 3×3. The PGlite cloud-api flake (media-url-sec010-p2-027) seen 2026-10-25: no triage found in repo (**UNVERIFIED**).
+- NF-6 (low, pre-0018 sql.js 500, fails closed): still open documented caveat; resolved in practice only once 0018 is applied (not applied to demo).
+- RG-016 still OPEN: PRD-009.1/T41 bus & walker dismissal and absent / visit-exit / close-batch routes not built; PRD-006.4 display not built (P2-098 BLOCKED).
+- Token cleanup script (P2-105/P2-105b) is dry-run by default and has **not** been run on any DB; running it on the demo DB is decision item 13.
+- Wider roadmap unchanged: native apps, displays, website, integrations, analytics, deployment tooling not started/complete; SEC-004 open; G1 simulated only.

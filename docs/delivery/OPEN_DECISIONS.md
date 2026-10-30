@@ -54,3 +54,28 @@ Record decisions with `docs/source-package/templates/DECISION.md`. Product-estab
 | Visit-exited / batch-close / absent routes | Add product routes so a valid session close is reachable end-to-end? | RG-016 achievability |
 
 **Deferred, not approved:** Q1–Q4, custody policy (D08), QR bypass, delegate-without-QR.
+
+## P2-109 — decisions awaiting Chandra (as of 2026-10-30 2:00 PM CT)
+
+All 13 items are **UNANSWERED** by Chandra as of Fri 2026-10-30 2:00 PM CT. "Rec" = team recommendation, not a decision.
+
+| # | ID | Question | Rec |
+|---|---|---|---|
+| 1 | Q3 / NF-9 | Direction for QR validate when an unbound guardian row exists (replace vs refuse)? | Refuse with conflict |
+| 2 | C1 | Add a server-side per-person restriction check at Standard handoff? | Yes |
+| 3 | AUD-R | Write audit rows for refused reserve/commit/handoff? | Yes |
+| 4 | RF-5 | Delegations by a since-restricted creator: void, or keep unusable? | Keep unusable, no void |
+| 5 | Walk-up guardian ID + authorized_driver / PF-2 | Keep both walk-up guardian ID and authorized_driver paths? | Keep both |
+| 6 | Standard confirm split | Split the Standard confirm step? | No |
+| 7 | parentStatus label | Change the parentStatus label? | Later contract change |
+| 8 | Edge parity 0012/0015/0016 | Apply parity migrations to the edge DB (unused by demo)? | Defer |
+| 9 | RG-016 scope | Bus/walker dismissal (PRD-009.1/T41) and absent / visit-exit / close-batch routes? | Propose for next wave |
+| 10 | rcc_operator Hold/Retain | Keep rcc_operator Hold/Retain as built? | Keep as built; document in the matrix |
+| 11 | Reopen reasons | Reopen reason list? | RCC list plus free-text "Other" |
+| 12 | NF-14 | Verified driver must equal the committed party or a linked authorized driver, with a guardian revision check? | Yes |
+| 13 | Token cleanup | Run the P2-105/P2-105b token-cleanup script on the demo DB after a backup? | Yes; otherwise dry-run only |
+
+- **NF-16 severity:** Security rated it **Medium**; Chandra may raise it.
+- **NF-13 severity:** formal rating Medium; P2-106s's table proposed Low — not adopted without a Chandra/Coordinator call.
+- **OPEN-RETAIN-HELD** (P2-100 list) is not one of items 1–13; item 10 may supersede it — confirm.
+- **Deferred, not approved:** Q1–Q4, custody policy (D08), QR bypass, delegate-without-QR.
