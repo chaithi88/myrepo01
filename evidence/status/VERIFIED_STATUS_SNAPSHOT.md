@@ -247,3 +247,28 @@ Sources: `git log --first-parent main`, `evidence/handoffs/*.md`, `evidence/test
 - **Security dispositions:** NF-12 **FIXED, closed** by independent recheck P2-106s. **NF-13, NF-15, NF-16 MEDIUM, OPEN** — fixes merged (P2-105, P2-105b, P2-107), rechecks pending (P2-108s). NF-16 found in P2-106s (approve/deny check-then-write). NF-14 MEDIUM, OPEN (policy, decision item 12). NF-9 PASS on bound rows, Q3 cases DEFERRED; NF-10 PASS on binding; NF-11 PASS; LOW-R1J PASS (P2-091s, P2-106s). RF-5 low (open/deferred). NF-6 low, open documented caveat (fails closed). OBS-1..5 open observations. **SEC-004 OPEN; G1 simulated only.**
 - **RG-016: OPEN.** PRD-009.2 met (RCC real-API, P2-096e `8cc2cb4`). PRD-009.1 / T41 not met (no bus/walker dismissal; no absent / visit-exit / close-batch routes). PRD-006.4 BLOCKED (display not built, P2-098).
 - **Awaiting Chandra:** 13 items, all UNANSWERED as of Oct 30 2:00 PM CT — see `docs/delivery/OPEN_DECISIONS.md` § P2-109.
+
+## Coordinator EOD board sync — verified 2026-10-30 ~6:00 PM CT (America/Chicago)
+
+Sources: `git log --merges --first-parent main`, `git diff --stat <merge>^1 <merge>` per merge, `evidence/handoffs/*.md`, `evidence/test-runs/2026-10-30-*/`. Read-only check of the demo listeners (`ss -ltnp`, `/proc/<pid>/cwd`); demo processes, ports and DBs not touched. Anything not provable from git/files is marked UNVERIFIED.
+
+- **main HEAD:** `48adb790` (Merge P2-108h, 5:47 PM CT). Nothing pushed; no remotes.
+- **Last fully QA- and Security-tested product commit:** `f5a52e12` (Backend P2-115b, merged 4:40 PM CT) — QA P2-108g PASS (merge `d30e6713`), Security P2-115s NF-18 CLOSED + GO (merge `98b0ff6b`).
+- **Running demo:** `f5a52e12`, served from `/workspace/rideguard-wt-devops-p2109e-serve` (detached HEAD `f5a52e12` per `git worktree list`; cwd of all six listener PIDs 376548/376735/376690/376762/376774/376761 is that worktree). Restarted 5:25 PM CT by DevOps P2-109e, code-only, no migration. Backups `/workspace/rideguard-backups/2026-10-30-p2-109e-restart/`. All listeners bind 127.0.0.1 (5432, 4000, 4100, 5173, 3002, 3003, 3004). **Deployed: nothing.**
+- **Product delta f5a52e12 → 48adb790 (runtime code):** only `apps/rcc/src/lib/serverCodes.ts` and `apps/rcc/src/hooks/useLiveWorkspace.ts` (P2-118r). Non-runtime, non-evidence differences also present: `packages/contracts` openapi/fixtures/validator (P2-097s, contract-only), `infra/DEMO_REFRESH_RUNBOOK.md` (P2-109e), `services/cloud-api/test/release-commit-race-p2-088.test.ts` (P2-117b test-only), RCC tests (P2-118r). P2-118r is QA-verified with one open finding (P2-108h F1) and is **not** Security-rechecked and **not** on the demo.
+- **Merged since the 2:00 PM CT sync (CT):**
+  - code: P2-095d `cc7100cd` (2:01, parent-web); P2-110 `66775d38` (2:10); P2-111 `efce4fda` (2:46); P2-112t `b1dd2a62` (2:54, teacher-web); P2-112b `b2e01c1f` (3:20); P2-112t2 `d56075bf` (3:23, teacher-web); P2-112c `e87e7be9` (3:40); P2-115b `f5a52e12` (4:40); P2-118r `10fd8210` (5:28, apps/rcc).
+  - contract/docs-only: P2-097m+n `3d90f9ad` (1:59); P2-097o `176b8eea` (1:59); P2-097p `b5c385d9` (2:51); P2-097q `c7910934` (3:25); P2-097r `716a3ec2` (3:43); P2-113 backlog row `44cab34b` (3:43, non-merge commit); P2-097s `51ceca76` (4:48); P2-114a analysis `a062fb96` (4:04).
+  - test-only: P2-117b `9c210d7f` (5:01).
+  - QA evidence/tests: P2-108 `d8a7a173` (2:07); P2-108d `71297618` (2:25); P2-108e `424f39ee` (2:59); P2-108f `9988b283` (3:57); P2-108g `d30e6713` (4:56); P2-108h `48adb790` (5:47).
+  - Security evidence: P2-108s `24f7fa91` (2:41); P2-111s `d1441083` (3:02); P2-112s `55d4a128` (3:57); P2-114s `62a14fdf` (4:10); P2-115s `98b0ff6b` (5:21).
+  - DevOps evidence + runbook: P2-109 cutover `522e848d` (2:49, demo 66775d3, 0018 applied); P2-109b `a752e553` (3:09, efce4fd); P2-109c `4355b66b` (4:01, e87e7be9); P2-109d `27c4e6de` (4:12, NF-18 warning); P2-109e `08afcf1a` (5:33, f5a52e12).
+- **Not merged / open work:**
+  - **P2-116b** (Backend) STOPPED for a Chandra policy decision (options O1–O4, tied to Q3, `docs/delivery/OPEN_DECISIONS.md:64`). Branch `task/P2-116b-stale-party-arrival` tip `c8ed2a98`, not on main. Its repro test fails by design unless `RG_P2116B_EXPECT=baseline`.
+  - **P2-118r2** (RCC) in progress for QA P2-108h F1/F2: branch `task/P2-118r2-rcc-already-consumed-followup` exists at `48adb790` with no commits yet; ETA UNVERIFIED.
+  - **P2-097t** (Architect) queued, low priority: no branch, commit or doc record in git (UNVERIFIED).
+  - **P2-113** backlog only (not authorized this wave).
+  - **P2-109a**: no record of this id anywhere in git (UNVERIFIED).
+- **Security dispositions:** CLOSED: NF-13, NF-15, NF-16 (P2-108s), NF-17, OBS-7, OBS-8 (P2-112s), NF-18, OBS-12, OBS-13 on the delegation-commit route (P2-115s). OPEN: OBS-11 (Low), NF-14 (Medium, policy), OBS-6, OBS-9 (P2-113), RF-5, NF-6, OBS-1..5, Q5; OBS-13 party-neutral residual (404 RESERVATION_UNKNOWN for a non-uuid path id; Low). **RG-016 OPEN; SEC-004 OPEN; G1 simulated only.**
+- **RG-016:** not closed. Matrix (`docs/architecture/RG016_ACCEPTANCE_MATRIX.md`): Met 4, Not met 2 (PRD-009.1, T41 — no bus/walker dismissal route on HEAD), Blocked 1 (PRD-006.4, display not built), Unverified 3.
+- **Environment:** box inodes 68% at 5:55 PM CT (coordinator `df -i /`), down from 96%; node_modules removed from idle worktrees (list: /workspace/rideguard-backups/inode-cleanup-20261030.txt). Pruning the worktrees themselves awaits Chandra.
