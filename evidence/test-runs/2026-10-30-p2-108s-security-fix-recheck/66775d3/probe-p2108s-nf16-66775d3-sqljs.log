@@ -1,0 +1,66 @@
+# product=66775d3804332016236a825d12a803d1216e9502 tree=/workspace/rideguard-wt-security-p2108s-66775d3 driver=sqljs mode=post probe=probe-p2108s-nf16.test.mts PROBE_N2=default PROBE_N3=default NF16=fixed NF13=fixed FIXED=1
+TAP version 13
+# Subtest: P2-108s NF-16 fix recheck (sqljs) N2=6 N3=4
+    # Subtest: T0 guard
+    ok 1 - T0 guard
+      ---
+      duration_ms: 0.799088
+      ...
+# PROBE[sqljs] A approve||deny rounds=6 histogram={"200/ok":6,"409/INVITATION_NOT_OPEN":6} 5xx=0 rounds>1x200=0 rounds0x200=0 nonActiveInviteWithActiveRel=0 activeInviteWithout1Rel=0 duplicateActiveRels=0 bad=[]
+    # Subtest: A approve || deny x2, 6 rounds
+    ok 2 - A approve || deny x2, 6 rounds
+      ---
+      duration_ms: 66.290221
+      ...
+# PROBE[sqljs] B approve x3 rounds=4 histogram={"200/ok":4,"409/INVITATION_NOT_OPEN":8} 5xx=0 rounds>1x200=0 rounds0x200=0 nonActiveInviteWithActiveRel=0 activeInviteWithout1Rel=0 duplicateActiveRels=0 bad=[]
+    # Subtest: B approve x3 distinct keys, 4 rounds
+    ok 3 - B approve x3 distinct keys, 4 rounds
+      ---
+      duration_ms: 28.677412
+      ...
+# PROBE[sqljs] E approve||deny||approve rounds=4 histogram={"200/ok":4,"409/INVITATION_NOT_OPEN":8} 5xx=0 rounds>1x200=0 rounds0x200=0 nonActiveInviteWithActiveRel=0 activeInviteWithout1Rel=0 duplicateActiveRels=0 bad=[]
+    # Subtest: E approve || deny || approve x3, 4 rounds
+    ok 4 - E approve || deny || approve x3, 4 rounds
+      ---
+      duration_ms: 24.260304
+      ...
+# PROBE[sqljs] F accept||deny rounds=6 histogram={"200/ok":6,"409/INVITATION_NOT_OPEN":3,"409/VERSION_CONFLICT":3} 5xx=0 rounds>1x200=0 rounds0x200=0 nonActiveInviteWithActiveRel=0 activeInviteWithout1Rel=0 duplicateActiveRels=0 bad=[]
+    # Subtest: F accept || deny x2, 6 rounds (X3 accept gate under real concurrency)
+    ok 5 - F accept || deny x2, 6 rounds (X3 accept gate under real concurrency)
+      ---
+      duration_ms: 32.76338
+      ...
+# PROBE[sqljs] G accept||approve rounds=6 histogram={"200/ok":6,"409/INVITATION_NOT_OPEN":3,"409/VERSION_CONFLICT":3} 5xx=0 rounds>1x200=0 rounds0x200=0 nonActiveInviteWithActiveRel=0 activeInviteWithout1Rel=0 duplicateActiveRels=0 bad=[]
+    # Subtest: G accept || approve(expectedVersion 1) x2, 6 rounds
+    ok 6 - G accept || approve(expectedVersion 1) x2, 6 rounds
+      ---
+      duration_ms: 32.841899
+      ...
+# PROBE[sqljs] H accept||accept rounds=6 histogram={"200/ok":6,"409/INVITATION_TOKEN_CONSUMED":6} 5xx=0 rounds>1x200=0 rounds0x200=0 nonActiveInviteWithActiveRel=0 activeInviteWithout1Rel=0 duplicateActiveRels=0 bad=[]
+    # Subtest: H accept || accept same token x2, 6 rounds
+    ok 7 - H accept || accept same token x2, 6 rounds
+      ---
+      duration_ms: 37.856742
+      ...
+# PROBE[sqljs] I approve||deny||expire rounds=6 histogram={"409/INVITATION_EXPIRED":7,"200/ok":5} 5xx=0 rounds>1x200=0 rounds0x200=1 nonActiveInviteWithActiveRel=0 activeInviteWithout1Rel=0 duplicateActiveRels=0 bad=[]
+# PROBE[sqljs] SUMMARY {"A approve||deny":"5xx=0 multi200=0 nonActiveRel=0 dup=0 bad=0","B approve x3":"5xx=0 multi200=0 nonActiveRel=0 dup=0 bad=0","E approve||deny||approve":"5xx=0 multi200=0 nonActiveRel=0 dup=0 bad=0","F accept||deny":"5xx=0 multi200=0 nonActiveRel=0 dup=0 bad=0","G accept||approve":"5xx=0 multi200=0 nonActiveRel=0 dup=0 bad=0","H accept||accept":"5xx=0 multi200=0 nonActiveRel=0 dup=0 bad=0","I approve||deny||expire":"5xx=0 multi200=0 nonActiveRel=0 dup=0 bad=0"}
+    # Subtest: I approve || deny || lazy-expiring read fired across the expiry instant, 6 rounds
+    ok 8 - I approve || deny || lazy-expiring read fired across the expiry instant, 6 rounds
+      ---
+      duration_ms: 298.884981
+      ...
+    1..8
+ok 1 - P2-108s NF-16 fix recheck (sqljs) N2=6 N3=4
+  ---
+  duration_ms: 708.315519
+  type: 'suite'
+  ...
+1..1
+# tests 8
+# suites 1
+# pass 8
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1108.520254
