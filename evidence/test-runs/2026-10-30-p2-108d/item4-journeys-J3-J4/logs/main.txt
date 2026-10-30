@@ -1,0 +1,38 @@
+P2-091 e2e journeys | sha=66775d3804332016236a825d12a803d1216e9502 | repo HEAD=66775d3804332016236a825d12a803d1216e9502 | api=http://127.0.0.1:4185 | out=/workspace/rideguard-wt-qa-p2108q/evidence/test-runs/2026-10-30-p2-108d/item4-journeys-J3-J4 | start 10/30/2026, 14:12:45 CDT
+PG ok: PostgreSQL 18.4 on x86_64-pc-linux-gnu on 127.0.0.1:55480
+
+== J3: Cancel a real pending plan-change request; live pickup plan unchanged (db rg_qa_p2091_j3_mvvcnho1)
+  [passed] J3.01 BEFORE reads: guardian plan detail + Parent Today pickup method + staff queue
+  [passed] J3.02 Create bus change request -> 201 pending_school_review; response plan unchanged
+  [passed] J3.03 During pending: plan detail still equals BEFORE; request listed for guardian and staff
+  [passed] J3.04 Boundaries: rcc_operator cancel 403 ROLE_DENIED; other (restricted) guardian 403 NOT_REQUEST_OWNER/RELATIONSHIP_REQUIRED/PERMISSION_DENIED or 409 PICKUP_RESTRICTED; Pine admin-school 404
+  [passed] J3.05 Stale expectedVersion -> 409 STALE_VERSION, nothing written
+  [passed] J3.06 Guardian cancels own pending request -> 200 cancelled; plan in response = BEFORE; reason kept, cancelReason stored, decidedBy = guardian
+  [passed] J3.07 Idempotency: same key + same body -> 200 replay; same key + different body -> 409 IDEMPOTENCY_CONFLICT
+  [passed] J3.08 Terminal: cancel again -> 409 ALREADY_DECIDED; admin decide(approve) after cancel -> 409 ALREADY_DECIDED, plan not applied
+  [passed] J3.09 AFTER reads: plan detail identical to BEFORE (planId, method, version, window); Parent Today method unchanged; staff history shows cancelled
+  [passed] J3.10 Change-request DTO createdAt/decidedAt are ISO date-time
+
+== J4: Session close/reopen, secondary review, exception ownership, permission boundaries (db rg_qa_p2091_j4_mvvcnii1)
+  [passed] J4.01 school_admin creates + starts a Standard session (next CT day) -> 201 draft, then started
+  [passed] J4.02 RCC opens an exception on that session (no owner) -> 201 open, secondaryReviewerRequired
+  [passed] J4.03 eligible-owners lists only school_admin/exception_operator holders (not pickup-only, not userOakRcc)
+  [passed] J4.04 Owner -> pickup_staff user -> 422 OWNER_NOT_ELIGIBLE; userOakRcc -> 422 OWNER_NOT_ELIGIBLE; case unchanged
+  [passed] J4.05 Owner route by rcc_operator -> 403 ROLE_DENIED (owner change is admin/exception_operator only)
+  [passed] J4.06 school_admin grants exception_operator to the verifier via POST /v1/memberships (throwaway DB) -> 200; eligible-owners now lists them
+  [passed] J4.07 Admin assigns owner = exception_operator -> 200 (grants nothing); same owner again -> 409 OWNER_UNCHANGED
+  [passed] J4.08 Secondary review: proposal (owner/exception_operator) 201 authorizesResolution false; self-approval 403 SELF_APPROVAL_FORBIDDEN; classroom_staff 403 ROLE_DENIED
+  [passed] J4.09 Independent approval by school_admin -> 201 valid; secondary-review approvedForCurrentRevision true, authorizesResolution false
+  [passed] J4.10 Ownership change invalidates the approval (row kept, valid false)
+  [passed] J4.11 Close refusals: rcc_operator 403 ROLE_DENIED; no expectedVersion 409 VERSION_REQUIRED; no ack 409 ACKNOWLEDGEMENT_INCOMPLETE; session unchanged
+  [passed] J4.12 Close with acknowledgement -> 200 closed; immutable report; case stays open; holds not cleared
+  [passed] J4.13 After close: owner change 409 SESSION_CLOSED; second close 409 ALREADY_CLOSED
+  [passed] J4.14 Reopen: rcc 403 ROLE_DENIED; admin 200 reopened with consts (no replay/restore/handoff change; report unchanged)
+  [passed] J4.15 Reopen again -> 409 NOT_CLOSED; second close -> 200 with a NEW closureReportId
+  [passed] J4.16 Enhanced session with a ready student cannot close -> 409 DISPOSITION_INCOMPLETE|RECONCILIATION_INCOMPLETE; unchanged
+  [passed] J4.17 Cross-school: Pine RCC with X-School-Id Oak -> 403 CROSS_SCHOOL_DENIED; with Pine header on Oak session snapshot -> 404; Oak visit reserve -> 404 NOT_FOUND
+  [passed] J4.18 Role boundaries: guardian snapshot 403; classroom_staff reserve 403 ROLE_DENIED; guardian handoff 403; pickup_staff audit-events 403
+  [skipped] J4.19 Pickup-only actor retains a HELD student — OPEN-RETAIN-HELD (awaiting Chandra)
+
+Totals: {"passed":28,"failed":0,"skipped":1,"not-run":0,"total":29}
+Results: /workspace/rideguard-wt-qa-p2108q/evidence/test-runs/2026-10-30-p2-108d/item4-journeys-J3-J4/results.json

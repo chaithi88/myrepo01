@@ -1,0 +1,57 @@
+[2026-10-30 14:12:49 CDT] P2-091 run: sha 66775d3804332016236a825d12a803d1216e9502 -> /workspace/rideguard-wt-qa-p2108q/evidence/test-runs/2026-10-30-p2-108d/item4-journeys-J2-supplementary (harness from /workspace/rideguard-wt-qa-p2108q/tests/e2e-journeys/p2-091)
+[2026-10-30 14:12:50 CDT] worktree /tmp/p2091-run-66775d3-120658 at 66775d3804332016236a825d12a803d1216e9502; harness copied
+[2026-10-30 14:13:01 CDT] embedded postgres ok: postgres (PostgreSQL) 18.4
+[2026-10-30 14:13:03 CDT] build @rideguard/domain ok
+[2026-10-30 14:13:04 CDT] build @rideguard/api-client ok
+[2026-10-30 14:13:05 CDT] build @rideguard/device-adapters ok
+[2026-10-30 14:13:06 CDT] build @rideguard/ui ok
+[2026-10-30 14:13:08 CDT] build @rideguard/edge ok
+[2026-10-30 14:13:09 CDT] build @rideguard/cloud-api ok
+[2026-10-30 14:13:09 CDT] throwaway PG up on 127.0.0.1:55480
+[2026-10-30 14:13:09 CDT] self-tests: node --import tsx tests/e2e-journeys/p2-091/selftest.ts --out $EVID/selftest
+[2026-10-30 14:13:12 CDT] self-tests exit 0
+[2026-10-30 14:13:12 CDT] journeys: node --import tsx tests/e2e-journeys/p2-091/main.ts --sha 66775d3804332016236a825d12a803d1216e9502 --out $EVID --journeys J2,J2S
+P2-091 e2e journeys | sha=66775d3804332016236a825d12a803d1216e9502 | repo HEAD=66775d3804332016236a825d12a803d1216e9502 | api=http://127.0.0.1:4185 | out=/workspace/rideguard-wt-qa-p2108q/evidence/test-runs/2026-10-30-p2-108d/item4-journeys-J2-supplementary | start 10/30/2026, 14:13:12 CDT
+PG ok: PostgreSQL 18.4 on x86_64-pc-linux-gnu on 127.0.0.1:55480
+
+== J2: Parent delegation -> delegate QR -> Teacher verification -> reserve/commit/handoff (Jordan, seeded visit) (db rg_qa_p2091_j2_mvvco2vc)
+  [passed] J2.01 Parent creates delegation (guardian Avery) -> 201 active with claim link
+  [passed] J2.02 Delegation DTO date formats match OpenAPI (schoolDate=date; windowStart/windowEnd/createdAt=date-time)
+  [passed] J2.03 Delegate claim resolves (public) -> eligible; presentation issued after approve-access
+  [passed] J2.04 Teacher-side QR validate (enhanced_verifier) -> 200 valid, NOT consumed
+  [passed] J2.05 AUTHORIZATION: reserve on visit route -> 200 partyType delegate with this delegationId
+  [passed] J2.06 COMMIT: -> 200 delegationState consumed; delegation now consumed
+  [passed] J2.06R NEGATIVE (verification for the wrong authorization context): after commit, a verification on this visit with authorizationRevision != the committed delegate reservation revision; handoff naming it -> 403 DRIVER_VERIFICATION_REQUIRED, nothing written
+  [passed] J2.07 Teacher verification AFTER the commit (enhanced_verifier, product endpoint, authorizationRevision from validate) -> 201
+  [passed] J2.08 HANDOFF (electronic) with delegationId -> 200 release_authorized
+  [passed] J2.09 PHYSICAL HANDOFF -> 200 handed_over
+  [passed] J2.10 Parent reads: delegation consumed (list) + Today handed_over
+  [passed] J2.11 Delegate surface: claim outcome consumed; consumed QR no longer validates
+  [passed] J2.12 Teacher + RCC reads agree with Parent (state, version, releaseCommitId)
+
+== J2S: Delegate journey for a sibling (Riley) staged through public RCC/Teacher APIs (db rg_qa_p2091_j2s_mvvco451)
+  [passed] J2S.00 Stage Riley: RCC visit -> batch lock/stage -> Teacher acknowledge -> ready_for_pickup
+  [passed] J2S.00b Teacher (classroom_staff) cannot record a driver verification -> 403 ROLE_DENIED
+  [passed] J2S.01 Parent creates delegation (guardian Avery) -> 201 active with claim link
+  [passed] J2S.02 Delegation DTO date formats match OpenAPI (schoolDate=date; windowStart/windowEnd/createdAt=date-time)
+  [passed] J2S.03 Delegate claim resolves (public) -> eligible; presentation issued after approve-access
+  [passed] J2S.04 Teacher-side QR validate (enhanced_verifier) -> 200 valid, NOT consumed
+  [passed] J2S.05 AUTHORIZATION: reserve on visit route -> 200 partyType delegate with this delegationId
+  [passed] J2S.06 COMMIT: -> 200 delegationState consumed; delegation now consumed
+  [passed] J2S.06R NEGATIVE (verification for the wrong authorization context): after commit, a verification on this visit with authorizationRevision != the committed delegate reservation revision; handoff naming it -> 403 DRIVER_VERIFICATION_REQUIRED, nothing written
+  [passed] J2S.07 Teacher verification AFTER the commit (enhanced_verifier, product endpoint, authorizationRevision from validate) -> 201
+  [passed] J2S.07b NEGATIVE (no active authorized_driver row for Riley): verified + committed delegate handoff -> 403 AUTHORIZATION_INVALID, nothing written
+  [passed] J2S.07c Fixture: create an ACTIVE authorized_driver row for Riley (no API writes it)
+  [passed] J2S.08 HANDOFF (electronic) with delegationId -> 200 release_authorized
+  [passed] J2S.09 PHYSICAL HANDOFF -> 200 handed_over
+  [passed] J2S.10 Parent reads: delegation consumed (list) + Today handed_over
+  [passed] J2S.11 Delegate surface: claim outcome consumed; consumed QR no longer validates
+  [passed] J2S.12 Teacher + RCC reads agree with Parent (state, version, releaseCommitId)
+
+Totals: {"passed":30,"failed":0,"skipped":0,"not-run":0,"total":30}
+Results: /workspace/rideguard-wt-qa-p2108q/evidence/test-runs/2026-10-30-p2-108d/item4-journeys-J2-supplementary/results.json
+[2026-10-30 14:13:16 CDT] journeys exit 0
+[2026-10-30 14:13:16 CDT] throwaway PG stopped + removed (/tmp/rg-qa-p2091-pg)
+[2026-10-30 14:13:18 CDT] scratch worktree removed
+[2026-10-30 14:13:18 CDT] demo PIDs unchanged
+[2026-10-30 14:13:18 CDT] exit 0
