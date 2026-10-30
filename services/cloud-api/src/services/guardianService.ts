@@ -552,12 +552,31 @@ export async function acceptInvitation(
       ? 'pending_school_approval'
       : String(invite.state);
 
-  await db.run(
+  // P2-107: one conditional transition gated on its row count (still unaccepted, open, not expired, same
+  // version). If a lazy expire or a decision landed after the checks above, report it with the same frozen
+  // codes instead of returning 200 with an untouched invitation.
+  const won = await db.run(
     `UPDATE guardian_invitation
      SET accepted_at = ?, state = ?, version = ?
-     WHERE id = ? AND version = ? AND accepted_at IS NULL`,
-    [now, nextState, nextVersion, invite.id, invite.version],
+     WHERE id = ? AND version = ? AND accepted_at IS NULL
+       AND state IN ('proposed','pending_guardian_approval','pending_school_approval')
+       AND (expires_at IS NULL OR expires_at > ?)`,
+    [now, nextState, nextVersion, invite.id, invite.version, now],
   );
+  if (Number(won.changes) !== 1) {
+    const cur = await db.get<{ state: string; expires_at: string | null; accepted_at: string | null }>(
+      `SELECT state, expires_at, accepted_at FROM guardian_invitation WHERE id = ?`,
+      [invite.id],
+    );
+    if (cur?.accepted_at) {
+      throw new ApiError(409, 'INVITATION_TOKEN_CONSUMED', 'Invitation accept token already used');
+    }
+    const open = ['proposed', 'pending_guardian_approval', 'pending_school_approval'].includes(String(cur?.state));
+    if (!cur || String(cur.state) === 'expired' || (open && cur.expires_at && isAtOrPast(cur.expires_at, Date.parse(now)))) {
+      throw new ApiError(409, 'INVITATION_EXPIRED', 'Invitation accept token expired');
+    }
+    throw new ApiError(409, 'INVITATION_NOT_OPEN', `Invitation state is ${cur.state}`);
+  }
 
   const listed = await listInvitationsForSchool(db, actor.schoolId, [
     'proposed',
