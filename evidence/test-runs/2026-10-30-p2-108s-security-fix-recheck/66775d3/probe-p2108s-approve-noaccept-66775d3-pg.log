@@ -1,0 +1,50 @@
+# product=66775d3804332016236a825d12a803d1216e9502 tree=/workspace/rideguard-wt-security-p2108s-66775d3 driver=pg mode=post probe=probe-p2108s-approve-noaccept.test.mts PROBE_N2=default PROBE_N3=default NF16=fixed NF13=fixed FIXED=1
+TAP version 13
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-108s","file":"/workspace/rideguard-wt-security-p2108s/evidence/test-runs/2026-10-30-p2-108s-security-fix-recheck/probe-p2108s-approve-noaccept.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55883,"urlHost":"127.0.0.1","urlPort":55883,"url":"postgresql://rgsec:***@127.0.0.1:55883/rg_sec_p2108s_6e83775129154735","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55883,"current_database":"rg_sec_p2108s_6e83775129154735","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-30T19:28:59.946Z"}
+# PROBE[pg] A default(pending_school_approval): created state=pending_school_approval accepted=false guardianSees=200/listsAlice=false; approve(no accept) -> 200/ok state=active accepted=false rels=1 guardianSees=200/listsAlice=true; later accept with original token -> 409/INVITATION_NOT_OPEN rels=1 state=active
+# Subtest: P2-108s approve-without-accept (pg)
+    # Subtest: A default(pending_school_approval): approve with NO accept -> record outcome; token dead afterwards; <=1 rel; no 5xx
+    ok 1 - A default(pending_school_approval): approve with NO accept -> record outcome; token dead afterwards; <=1 rel; no 5xx
+      ---
+      duration_ms: 39.327541
+      ...
+# PROBE[pg] A pending_guardian_approval: created state=pending_guardian_approval accepted=false guardianSees=200/listsAlice=false; approve(no accept) -> 200/ok state=active accepted=false rels=1 guardianSees=200/listsAlice=true; later accept with original token -> 409/INVITATION_NOT_OPEN rels=1 state=active
+    # Subtest: A pending_guardian_approval: approve with NO accept -> record outcome; token dead afterwards; <=1 rel; no 5xx
+    ok 2 - A pending_guardian_approval: approve with NO accept -> record outcome; token dead afterwards; <=1 rel; no 5xx
+      ---
+      duration_ms: 18.096471
+      ...
+# PROBE[pg] A proposed: created state=proposed accepted=false guardianSees=200/listsAlice=false; approve(no accept) -> 200/ok state=active accepted=false rels=1 guardianSees=200/listsAlice=true; later accept with original token -> 409/INVITATION_NOT_OPEN rels=1 state=active
+    # Subtest: A proposed: approve with NO accept -> record outcome; token dead afterwards; <=1 rel; no 5xx
+    ok 3 - A proposed: approve with NO accept -> record outcome; token dead afterwards; <=1 rel; no 5xx
+      ---
+      duration_ms: 19.390164
+      ...
+# PROBE[pg] B accept -> 200/ok state=pending_school_approval v=2; approve -> 200/ok state=active rels=1
+    # Subtest: B control: accept then approve -> 200, rel 1
+    ok 4 - B control: accept then approve -> 200, rel 1
+      ---
+      duration_ms: 16.835213
+      ...
+# PROBE[pg] C deny(no accept) -> 200/ok; later accept -> 409/INVITATION_NOT_OPEN state=denied rels=0
+    # Subtest: C deny with NO accept -> record; token dead afterwards
+    ok 5 - C deny with NO accept -> record; token dead afterwards
+      ---
+      duration_ms: 12.134707
+      ...
+# PROBE[pg] SUMMARY {"A-default(pending_school_approval)":"approveNoAccept=200/ok state=active accepted=false rels=1 sees=200/listsAlice=true laterAccept=409/INVITATION_NOT_OPEN","A-pending_guardian_approval":"approveNoAccept=200/ok state=active accepted=false rels=1 sees=200/listsAlice=true laterAccept=409/INVITATION_NOT_OPEN","A-proposed":"approveNoAccept=200/ok state=active accepted=false rels=1 sees=200/listsAlice=true laterAccept=409/INVITATION_NOT_OPEN","B":"accept=200/ok approve=200/ok rels=1","C":"deny=200/ok laterAccept=409/INVITATION_NOT_OPEN rels=0"}
+    1..5
+ok 1 - P2-108s approve-without-accept (pg)
+  ---
+  duration_ms: 419.153833
+  type: 'suite'
+  ...
+1..1
+# tests 5
+# suites 1
+# pass 5
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 810.898972

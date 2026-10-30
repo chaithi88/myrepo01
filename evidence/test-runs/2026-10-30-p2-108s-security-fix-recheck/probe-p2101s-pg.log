@@ -1,0 +1,113 @@
+# product=1db6e61f5b77ec9e59fb00044ec397bf0c068eea (tree HEAD=cb69bc882d935ebbcab1665368dc0345c5955aac, evidence-only commits on top) driver=pg PROBE_N2=default PROBE_N3=default NF16=fixed NF13=fixed FIXED=1
+TAP version 13
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-108s","file":"/workspace/rideguard-wt-security-p2108s/evidence/test-runs/2026-10-30-p2-108s-security-fix-recheck/probe-p2101s.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55883,"urlHost":"127.0.0.1","urlPort":55883,"url":"postgresql://rgsec:***@127.0.0.1:55883/rg_sec_p2108s_c8b9a504400648d9","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55883,"current_database":"rg_sec_p2108s_c8b9a504400648d9","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-30T19:03:54.280Z"}
+# PROBE[pg] T0 server port=55883 db=rg_sec_p2108s_c8b9a504400648d9
+# Subtest: P2-101s NF-9 recheck (pg) N2=24 N3=12
+    # Subtest: T0 guard: pg probe is on a throwaway port
+    ok 1 - T0 guard: pg probe is on a throwaway port
+      ---
+      duration_ms: 3.147226
+      ...
+# PROBE[pg] B1 QR on pending guardian row -> 409/VISIT_PARTY_CONFLICT body={"s":409,"code":"VISIT_PARTY_CONFLICT","msg":"A different party is already recorded for this student on this visit","keys":["code","message","requestId"]} writes=[] rowUnchanged=true reservationUnchanged=true leaksGuardian=false
+# PROBE[pg] B1 guardian commit -> 200/ok; fresh verify -> 201/ok; handoff -> 200/ok sameCommit=true; mixed=0
+# PROBE[pg] B1 confirm -> 200/ok state=handed_over
+    # Subtest: B1 guardian reservation PENDING, then delegate QR -> 409, nothing written; guardian commit + fresh verify + handoff 200
+    ok 2 - B1 guardian reservation PENDING, then delegate QR -> 409, nothing written; guardian commit + fresh verify + handoff 200
+      ---
+      duration_ms: 103.659427
+      ...
+# PROBE[pg] B2 QR on committed guardian row -> 409/VISIT_PARTY_CONFLICT writes=[] rowUnchanged=true reservationsUnchanged=true; delegate reserve -> 409/VISIT_MISMATCH; verify 201/ok; handoff -> 200/ok guardianCommit=true; delegation=active; attribution=pickup_staff/checkpoint_confirm
+    # Subtest: B2 guardian reservation COMMITTED, then delegate QR -> 409, nothing written; guardian handoff 200; delegation untouched
+    ok 3 - B2 guardian reservation COMMITTED, then delegate QR -> 409, nothing written; guardian handoff 200; delegation untouched
+      ---
+      duration_ms: 67.335346
+      ...
+# PROBE[pg] B3 A pending, B QR -> 409/VISIT_PARTY_CONFLICT writes=[] rowUnchanged=true; A commit 200/ok; handoff 200/ok usesA=true
+# PROBE[pg] B3 A committed, B QR -> 409/VISIT_PARTY_CONFLICT writes=[] rowUnchanged=true; A commit 200/ok; handoff 200/ok usesA=true
+    # Subtest: B3 delegate A reservation PENDING / COMMITTED, then delegate B QR -> 409 nothing written; A completes
+    ok 4 - B3 delegate A reservation PENDING / COMMITTED, then delegate B QR -> 409 nothing written; A completes
+      ---
+      duration_ms: 113.711175
+      ...
+# PROBE[pg] B4 own-delegation re-validate -> 200/ok valid=true changedTables=[idempotency_record] rowUnchanged=true vpAudits 1->1
+    # Subtest: B4 same delegation re-validates its own bound row -> 200 valid, no visit_party/audit write
+    ok 5 - B4 same delegation re-validates its own bound row -> 200 valid, no visit_party/audit write
+      ---
+      duration_ms: 31.636157
+      ...
+# PROBE[pg] C1 QR by verifier -> 200/ok row role=enhanced_verifier source=qr_validate actor=…3305 audits=[["visit_party.qr_validate_record","actor_role=enhanced_verifier",null,"d:9a71d3f6-3ef0-4154-b1b2-70be2291d7cc","enhanced_verifier","qr_validate"]]
+# PROBE[pg] C1 QR by pickup_staff -> 200/ok row role=pickup_staff source=qr_validate actor=…9225 audits=[["visit_party.qr_validate_record","actor_role=pickup_staff",null,"d:c3828a60-743d-4b90-9a58-ab590cc8d8ea","pickup_staff","qr_validate"]]
+# PROBE[pg] C1 QR by both -> 200/ok row role=pickup_staff source=qr_validate actor=…6d2b audits=[["visit_party.qr_validate_record","actor_role=pickup_staff",null,"d:1855b584-6b4c-44dd-baf9-d3b851aad1b1","pickup_staff","qr_validate"]]
+# PROBE[pg] C1 guardian arrival row role=pickup_staff source=checkpoint_confirm audits=[["guardian_arrival_confirm",null,"g:cb705e08-fa17-410a-853b-07522a31abd7","pickup_staff","checkpoint_confirm"]] attribution=ok
+    # Subtest: C1 first recording attribution: QR by verifier / pickup_staff / both roles; guardian arrival
+    ok 6 - C1 first recording attribution: QR by verifier / pickup_staff / both roles; guardian arrival
+      ---
+      duration_ms: 41.265047
+      ...
+# PROBE[pg] Q3-i QR after bare arrival -> 200/ok valid=true sameRowId=true rows=1 row=d:fbd7733c-d303-4f61-b751-1cf35049087e role=enhanced_verifier source=qr_validate recordedAt 2026-10-30T19:03:54.721Z -> 2026-10-30T19:03:54.727Z
+# PROBE[pg] Q3-i audits=["guardian_arrival_confirm","visit_party.qr_validate_replace"] replace.before={"visitId":"01874c01-6da6-4a62-af49-55db29af468e","studentId":"44444444-4444-4444-8444-444444444404","guardianUserId":"e915776a-1037-4006-b7cd-6e6e96551d7a","delegationId":null,"actorId":"33333333-3333-4333-8333-333333333301","actorRole":"pickup_staff","source":"checkpoint_confirm"} replace.after={"visitId":"01874c01-6da6-4a62-af49-55db29af468e","studentId":"44444444-4444-4444-8444-444444444404","guardianUserId":null,"delegationId":"fbd7733c-d303-4f61-b751-1cf35049087e","actorId":"33333333-3333-4333-8333-333333333305","actorRole":"enhanced_verifier","source":"qr_validate"} chain=ok attribution=ok
+# PROBE[pg] Q3-i guardian re-arrival after overwrite -> 409/VISIT_PARTY_CONFLICT (reverse direction unchanged)
+    # Subtest: Q3-i DEFERRED bare guardian arrival then QR: overwrite in place, attributed + audited with before/after
+    ok 7 - Q3-i DEFERRED bare guardian arrival then QR: overwrite in place, attributed + audited with before/after
+      ---
+      duration_ms: 14.257496
+      ...
+# PROBE[pg] Q3-ii QR after expired guardian reservation -> 200/ok valid=true row g:4a883644-9f11-4ead-99cb-7c165636b764 -> d:8ac7c8d9-db68-4c84-a9df-d4ebdc45c191 audits=["guardian_arrival_confirm","visit_party.qr_validate_replace"] chain=ok attribution=ok; expired reservation visit_party_id==row=true (stale link) mixed=1
+# PROBE[pg] Q3-ii stale guardian reservation: neutral commit -> 409/RESERVATION_EXPIRED retry -> 409/RESERVATION_EXPIRED; delegation-route commit with that reservationId -> 409/DELEGATION_MISMATCH; writes by these refusals=[idempotency_record]; handoff (verified, no live commit) -> 403/AUTHORIZATION_INVALID writes=[]
+# PROBE[pg] Q3-ii delegate reserve -> 200/ok commit -> 200/ok verify 201/ok handoff -> 200/ok usesDelegateCommit=true; guardianReservationCommitted=false
+    # Subtest: Q3-ii DEFERRED expired uncommitted guardian reservation then QR: overwrite audited; expired reservation cannot be committed; stale link cannot release
+    ok 8 - Q3-ii DEFERRED expired uncommitted guardian reservation then QR: overwrite audited; expired reservation cannot be committed; stale link cannot release
+      ---
+      duration_ms: 121.077777
+      ...
+# PROBE[pg] Q3-iii QR B over unbound A -> 200/ok valid=true d:2ccd6a57-b52c-4a42-bc89-246fca244652 -> d:7e5d60f8-1657-42cb-83cf-70886529b7a4 audits=["visit_party.qr_validate_record","visit_party.qr_validate_replace"] chain=ok attribution=ok
+    # Subtest: Q3-iii OBS delegate A recorded (no reservation), then delegate B QR: unbound delegate row replaced, audited
+    ok 9 - Q3-iii OBS delegate A recorded (no reservation), then delegate B QR: unbound delegate row replaced, audited
+      ---
+      duration_ms: 15.572478
+      ...
+# PROBE[pg] A1 arrival-vs-qr rounds=24 x2 [arrive,qr] histogram={"409/VISIT_PARTY_CONFLICT":21,"200/ok":27} 5xx=0 finalParty={"delegate":24} bad=0 
+    # Subtest: A1 NF-9a fresh visit: guardian arrival vs delegate QR x2
+    ok 10 - A1 NF-9a fresh visit: guardian arrival vs delegate QR x2
+      ---
+      duration_ms: 255.795298
+      ...
+# PROBE[pg] A2 qr-vs-qr rounds=24 x2 [qr,qr] histogram={"200/ok":48} 5xx=0 finalParty={"delegate":24} bad=0 
+    # Subtest: A2 NF-9a fresh visit: QR vs QR x2
+    ok 11 - A2 NF-9a fresh visit: QR vs QR x2
+      ---
+      duration_ms: 207.830877
+      ...
+# PROBE[pg] A3 arrival-vs-qr-vs-qr rounds=12 x3 [arrive,qr,qr] histogram={"200/ok":26,"409/VISIT_PARTY_CONFLICT":10} 5xx=0 finalParty={"delegate":12} bad=0 
+    # Subtest: A3 NF-9a fresh visit: arrival vs QR vs QR x3
+    ok 12 - A3 NF-9a fresh visit: arrival vs QR vs QR x3
+      ---
+      duration_ms: 114.688812
+      ...
+# PROBE[pg] A4 qr-vs-qr-vs-qr rounds=12 x3 [qr,qr,qr] histogram={"200/ok":36} 5xx=0 finalParty={"delegate":12} bad=0 
+    # Subtest: A4 NF-9a fresh visit: QR x3
+    ok 13 - A4 NF-9a fresh visit: QR x3
+      ---
+      duration_ms: 113.487756
+      ...
+# PROBE[pg] A5 reserve-vs-qr rounds=24 x2 histogram={"200/ok":44,"409/VISIT_PARTY_CONFLICT":4} 5xx=0 qrRefused(bound)=4 qrReplaced(unbound, Q3)=20 bad=0 
+    # Subtest: A5 NF-9b race: guardian reserve vs delegate QR on an arrived visit x2 (no mixed binding, QR 409 iff bound)
+    ok 14 - A5 NF-9b race: guardian reserve vs delegate QR on an arrived visit x2 (no mixed binding, QR 409 iff bound)
+      ---
+      duration_ms: 340.474368
+      ...
+    1..14
+ok 1 - P2-101s NF-9 recheck (pg) N2=24 N3=12
+  ---
+  duration_ms: 1884.313444
+  type: 'suite'
+  ...
+1..1
+# tests 14
+# suites 1
+# pass 14
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 22260.972419

@@ -1,0 +1,82 @@
+# product=1db6e61f5b77ec9e59fb00044ec397bf0c068eea (tree HEAD=1db6e61f5b77ec9e59fb00044ec397bf0c068eea, evidence-only commits on top) driver=sqljs PROBE_N2=default PROBE_N3=default NF16=fixed NF13=fixed FIXED=1
+TAP version 13
+# PROBE[sqljs] [restricted] plans GET /v1/pickup-plans?schoolDate=D -> 200/ok changed=[] jordan=0 leak=false body={"schoolDate":"2026-10-30","timezone":"America/Chicago","plans":[]}
+# PROBE[sqljs] [restricted] plans?sid GET /v1/pickup-plans?schoolDate=D&studentId=44444444-4444-4444-8444-444444444404 -> 403/RELATIONSHIP_REQUIRED changed=[] jordan=- leak=false body={"code":"RELATIONSHIP_REQUIRED","message":"No active guardian-student relationship","requestId":"req_mvvc5ybr_aw5ykl"}
+# PROBE[sqljs] [restricted] deleg GET /v1/delegations -> 200/ok changed=[] jordan=0 leak=false body={"delegations":[]}
+# PROBE[sqljs] [restricted] deleg?sid GET /v1/delegations?studentId=44444444-4444-4444-8444-444444444404 -> 200/ok changed=[] jordan=0 leak=false body={"delegations":[]}
+# PROBE[sqljs] [expired-only] plans GET /v1/pickup-plans?schoolDate=D -> 200/ok changed=[] jordan=0 leak=false body={"schoolDate":"2026-10-30","timezone":"America/Chicago","plans":[]}
+# PROBE[sqljs] [expired-only] plans?sid GET /v1/pickup-plans?schoolDate=D&studentId=44444444-4444-4444-8444-444444444404 -> 403/RELATIONSHIP_REQUIRED changed=[] jordan=- leak=false body={"code":"RELATIONSHIP_REQUIRED","message":"No active guardian-student relationship","requestId":"req_mvvc5ycu_ssr2iw"}
+# PROBE[sqljs] [expired-only] deleg GET /v1/delegations -> 200/ok changed=[] jordan=0 leak=false body={"delegations":[]}
+# PROBE[sqljs] [expired-only] deleg?sid GET /v1/delegations?studentId=44444444-4444-4444-8444-444444444404 -> 200/ok changed=[] jordan=0 leak=false body={"delegations":[]}
+# PROBE[sqljs] [active+restricted] plans GET /v1/pickup-plans?schoolDate=D -> 200/ok changed=[] jordan=0 leak=false body={"schoolDate":"2026-10-30","timezone":"America/Chicago","plans":[]}
+# PROBE[sqljs] [active+restricted] plans?sid GET /v1/pickup-plans?schoolDate=D&studentId=44444444-4444-4444-8444-444444444404 -> 403/RELATIONSHIP_REQUIRED changed=[] jordan=- leak=false body={"code":"RELATIONSHIP_REQUIRED","message":"No active guardian-student relationship","requestId":"req_mvvc5ydi_b8xwj0"}
+# PROBE[sqljs] [active+restricted] deleg GET /v1/delegations -> 200/ok changed=[] jordan=0 leak=false body={"delegations":[]}
+# PROBE[sqljs] [active+restricted] deleg?sid GET /v1/delegations?studentId=44444444-4444-4444-8444-444444444404 -> 200/ok changed=[] jordan=0 leak=false body={"delegations":[]}
+# PROBE[sqljs] [restricted+active] plans GET /v1/pickup-plans?schoolDate=D -> 200/ok changed=[] jordan=0 leak=false body={"schoolDate":"2026-10-30","timezone":"America/Chicago","plans":[]}
+# PROBE[sqljs] [restricted+active] plans?sid GET /v1/pickup-plans?schoolDate=D&studentId=44444444-4444-4444-8444-444444444404 -> 403/RELATIONSHIP_REQUIRED changed=[] jordan=- leak=false body={"code":"RELATIONSHIP_REQUIRED","message":"No active guardian-student relationship","requestId":"req_mvvc5ye3_5l1yj2"}
+# PROBE[sqljs] [restricted+active] deleg GET /v1/delegations -> 200/ok changed=[] jordan=0 leak=false body={"delegations":[]}
+# PROBE[sqljs] [restricted+active] deleg?sid GET /v1/delegations?studentId=44444444-4444-4444-8444-444444444404 -> 200/ok changed=[] jordan=0 leak=false body={"delegations":[]}
+# PROBE[sqljs] [expired+active] plans GET /v1/pickup-plans?schoolDate=D -> 200/ok changed=[] jordan=yes leak=false body={"schoolDate":"2026-10-30","timezone":"America/Chicago","cutoffHhmm":"13:30","cutoffClass":"cutoff-passed-school-review","plans":[{"planId":"aaaa1111-1111-4111-8111-111111111101","studentId":"44444444
+# Subtest: P2-084s RF-4 recheck (sqljs)
+# PROBE[sqljs] [expired+active] plans?sid GET /v1/pickup-plans?schoolDate=D&studentId=44444444-4444-4444-8444-444444444404 -> 200/ok changed=[] jordan=1 leak=false body={"schoolDate":"2026-10-30","timezone":"America/Chicago","cutoffHhmm":"13:30","cutoffClass":"cutoff-passed-school-review","plans":[{"planId":"aaaa1111-1111-4111-8111-111111111101","studentId":"44444444
+    # Subtest: 1 hidden: restricted / expired-only / active+restricted (both orders) -> lists omit child; ?studentId plans 403, delegations empty; no writes
+# PROBE[sqljs] [expired+active] deleg GET /v1/delegations -> 200/ok changed=[] jordan=yes leak=false body={"delegations":[{"delegationId":"e4120f69-0e7e-444f-b165-e07fbe2704dc","studentId":"44444444-4444-4444-8444-444444444404","schoolId":"22222222-2222-4222-8222-222222222201","tenantId":"11111111-1111-41
+    ok 1 - 1 hidden: restricted / expired-only / active+restricted (both orders) -> lists omit child; ?studentId plans 403, delegations empty; no writes
+      ---
+      duration_ms: 144.341697
+      ...
+# PROBE[sqljs] [expired+active] deleg?sid GET /v1/delegations?studentId=44444444-4444-4444-8444-444444444404 -> 200/ok changed=[] jordan=1 leak=false body={"delegations":[{"delegationId":"e4120f69-0e7e-444f-b165-e07fbe2704dc","studentId":"44444444-4444-4444-8444-444444444404","schoolId":"22222222-2222-4222-8222-222222222201","tenantId":"11111111-1111-41
+# PROBE[sqljs] [expired+active] plans=1 plansQ=1 deleg=1 delegQ=1
+# PROBE[sqljs] [active+expired] plans GET /v1/pickup-plans?schoolDate=D -> 200/ok changed=[] jordan=yes leak=false body={"schoolDate":"2026-10-30","timezone":"America/Chicago","cutoffHhmm":"13:30","cutoffClass":"cutoff-passed-school-review","plans":[{"planId":"aaaa1111-1111-4111-8111-111111111101","studentId":"44444444
+# PROBE[sqljs] [active+expired] plans?sid GET /v1/pickup-plans?schoolDate=D&studentId=44444444-4444-4444-8444-444444444404 -> 200/ok changed=[] jordan=1 leak=false body={"schoolDate":"2026-10-30","timezone":"America/Chicago","cutoffHhmm":"13:30","cutoffClass":"cutoff-passed-school-review","plans":[{"planId":"aaaa1111-1111-4111-8111-111111111101","studentId":"44444444
+# PROBE[sqljs] [active+expired] deleg GET /v1/delegations -> 200/ok changed=[] jordan=yes leak=false body={"delegations":[{"delegationId":"3b82e858-ae50-4ceb-91b2-d0f17a435462","studentId":"44444444-4444-4444-8444-444444444404","schoolId":"22222222-2222-4222-8222-222222222201","tenantId":"11111111-1111-41
+# PROBE[sqljs] [active+expired] deleg?sid GET /v1/delegations?studentId=44444444-4444-4444-8444-444444444404 -> 200/ok changed=[] jordan=1 leak=false body={"delegations":[{"delegationId":"3b82e858-ae50-4ceb-91b2-d0f17a435462","studentId":"44444444-4444-4444-8444-444444444404","schoolId":"22222222-2222-4222-8222-222222222201","tenantId":"11111111-1111-41
+# PROBE[sqljs] [active+expired] plans=1 plansQ=1 deleg=1 delegQ=1
+# PROBE[sqljs] shape /v1/pickup-plans?schoolDate=D same=true never=200|{"schoolDate":"2026-10-30","timezone":"America/Chicago","plans":[]}
+    # Subtest: 1 visible: expired+active and active+expired -> child shown on both lists
+# PROBE[sqljs] shape /v1/pickup-plans?schoolDate=D&studentId=44444444-4444-4444-8444-444444444404 same=true never=403|{"code":"RELATIONSHIP_REQUIRED","message":"No active guardian-student relationship","requestId":"R"}
+    ok 2 - 1 visible: expired+active and active+expired -> child shown on both lists
+      ---
+      duration_ms: 49.806112
+      ...
+# PROBE[sqljs] shape /v1/delegations same=true never=200|{"delegations":[]}
+# PROBE[sqljs] shape /v1/delegations?studentId=44444444-4444-4444-8444-444444444404 same=true never=200|{"delegations":[]}
+    # Subtest: 1 shape: restricted vs expired-only vs never-linked responses byte-identical (modulo guardian id)
+# PROBE[sqljs] 403 restricted=["code","message","requestId"]|RELATIONSHIP_REQUIRED|No active guardian-student relationship never=["code","message","requestId"]|RELATIONSHIP_REQUIRED|No active guardian-student relationship
+    ok 3 - 1 shape: restricted vs expired-only vs never-linked responses byte-identical (modulo guardian id)
+      ---
+      duration_ms: 12.289958
+      ...
+    # Subtest: 2 ?studentId restricted error body: keys/code/message identical to never-linked
+    ok 4 - 2 ?studentId restricted error body: keys/code/message identical to never-linked
+      ---
+      duration_ms: 4.827459
+      ...
+# PROBE[sqljs] eligible [1,200,1,1] restricted [0,403,0,0] lifted [1,200,1,1] delegRowsUnchanged=true
+# PROBE[sqljs] NOTE [restricted] GET /v1/delegations/:id -> 200/ok changed=[] jordan=true leak=false
+    # Subtest: 5 control: eligible sees plans+delegations; restrict hides; lift restores; delegation rows untouched throughout
+# PROBE[sqljs] NOTE [expired-only] GET /v1/delegations/:id -> 200/ok changed=[] jordan=true leak=false
+    ok 5 - 5 control: eligible sees plans+delegations; restrict hides; lift restores; delegation rows untouched throughout
+      ---
+      duration_ms: 17.859229
+      ...
+    # Subtest: NOTE 4: GET /v1/delegations/:id by restricted / expired-only creator (getDelegation creator-scoped, no eligibility)
+    ok 6 - NOTE 4: GET /v1/delegations/:id by restricted / expired-only creator (getDelegation creator-scoped, no eligibility)
+      ---
+      duration_ms: 14.112459
+      ...
+    1..6
+ok 1 - P2-084s RF-4 recheck (sqljs)
+  ---
+  duration_ms: 456.436164
+  type: 'suite'
+  ...
+1..1
+# tests 6
+# suites 1
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 888.787274

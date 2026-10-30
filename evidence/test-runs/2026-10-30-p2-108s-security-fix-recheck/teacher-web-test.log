@@ -1,0 +1,1708 @@
+# reviewed=5730b1735642d6b7840e1848bc1dc070cab4c82c
+
+> @rideguard/teacher-web@0.0.1 test
+> node --import tsx --test test/api-client.test.ts test/enhanced-verification.test.ts test/freshness.test.ts test/dismissal-outcome.test.ts test/classroom-filter.test.ts test/hold-reason.test.ts test/hold-retain-gate.test.ts test/pickup-hold-visibility.test.ts test/guardian-arrival.test.ts test/pickup-school-scope.test.ts test/live-test-guard.test.ts test/seed-guard.test.ts test/guardian-pickup.test.ts test/ready-card-split.test.ts test/qr-token-field.test.tsx test/cross-school-copy.test.ts test/guardian-panel-party.test.tsx
+
+TAP version 13
+# Subtest: teacher-web api client helpers
+    # Subtest: defaults API base to cloud-api port 4000
+    ok 1 - defaults API base to cloud-api port 4000
+      ---
+      duration_ms: 1.19846
+      ...
+    # Subtest: hold and retain APIs are available (W1-012)
+    ok 2 - hold and retain APIs are available (W1-012)
+      ---
+      duration_ms: 0.198169
+      ...
+    # Subtest: holdDismissal POSTs with idempotency and body
+    ok 3 - holdDismissal POSTs with idempotency and body
+      ---
+      duration_ms: 36.50473
+      ...
+    # Subtest: retainDismissal POSTs reason staff disposition — not collected
+    ok 4 - retainDismissal POSTs reason staff disposition — not collected
+      ---
+      duration_ms: 1.389428
+      ...
+    # Subtest: maps synthetic actors and workspaces
+    ok 5 - maps synthetic actors and workspaces
+      ---
+      duration_ms: 0.95453
+      ...
+    # Subtest: resolves synthetic student display names
+    ok 6 - resolves synthetic student display names
+      ---
+      duration_ms: 0.199132
+      ...
+    # Subtest: builds unique idempotency keys
+    ok 7 - builds unique idempotency keys
+      ---
+      duration_ms: 0.378224
+      ...
+    # Subtest: ApiClientError carries code and conflict helper
+    ok 8 - ApiClientError carries code and conflict helper
+      ---
+      duration_ms: 0.341807
+      ...
+    # Subtest: eligibility: holdable/retainable; retain never collected
+    ok 9 - eligibility: holdable/retainable; retain never collected
+      ---
+      duration_ms: 0.480787
+      ...
+    # Subtest: mintDemoToken produces three-segment HS256 JWT with syn claim
+    ok 10 - mintDemoToken produces three-segment HS256 JWT with syn claim
+      ---
+      duration_ms: 15.23401
+      ...
+    # Subtest: apiRequest never sends raw actorId as Bearer
+    ok 11 - apiRequest never sends raw actorId as Bearer
+      ---
+      duration_ms: 22.590928
+      ...
+    1..11
+ok 1 - teacher-web api client helpers
+  ---
+  duration_ms: 80.755518
+  type: 'suite'
+  ...
+# Subtest: assignments from GET /v1/me
+    # Subtest: Oak classroom staff membership is room-101 only and does not invent rooms
+    ok 1 - Oak classroom staff membership is room-101 only and does not invent rooms
+      ---
+      duration_ms: 7.185921
+      ...
+    # Subtest: ignores a missing assignment list and blank ids
+    ok 2 - ignores a missing assignment list and blank ids
+      ---
+      duration_ms: 0.166309
+      ...
+    # Subtest: single assignment with no pick auto-scopes to that room
+    ok 3 - single assignment with no pick auto-scopes to that room
+      ---
+      duration_ms: 0.156786
+      ...
+    # Subtest: two or more assignments and no query is CLASSROOM_REQUIRED
+    ok 4 - two or more assignments and no query is CLASSROOM_REQUIRED
+      ---
+      duration_ms: 0.236207
+      ...
+    # Subtest: unknown or out-of-assignment classroom is CLASSROOM_DENIED
+    ok 5 - unknown or out-of-assignment classroom is CLASSROOM_DENIED
+      ---
+      duration_ms: 0.191984
+      ...
+    # Subtest: zero assignments and no pick stays empty rather than the school roster
+    ok 6 - zero assignments and no pick stays empty rather than the school roster
+      ---
+      duration_ms: 0.085958
+      ...
+    1..6
+ok 2 - assignments from GET /v1/me
+  ---
+  duration_ms: 8.916092
+  type: 'suite'
+  ...
+# Subtest: projectClassroomBoard
+    # Subtest: auto-scopes a single assignment and hides other rooms
+    ok 1 - auto-scopes a single assignment and hides other rooms
+      ---
+      duration_ms: 0.260405
+      ...
+    # Subtest: does not fill a missing dismissal.classroomId from the student name
+    ok 2 - does not fill a missing dismissal.classroomId from the student name
+      ---
+      duration_ms: 0.130513
+      ...
+    # Subtest: multi assignment without a query returns CLASSROOM_REQUIRED and no mixed list
+    ok 3 - multi assignment without a query returns CLASSROOM_REQUIRED and no mixed list
+      ---
+      duration_ms: 0.15507
+      ...
+    # Subtest: out-of-assignment selection hides every student
+    ok 4 - out-of-assignment selection hides every student
+      ---
+      duration_ms: 0.109518
+      ...
+    # Subtest: uses dismissal.classroomId, including when the same student id is in another room
+    ok 5 - uses dismissal.classroomId, including when the same student id is in another room
+      ---
+      duration_ms: 0.167407
+      ...
+    # Subtest: switching classrooms replaces the visible set and does not union
+    ok 6 - switching classrooms replaces the visible set and does not union
+      ---
+      duration_ms: 0.219948
+      ...
+    # Subtest: reconnect replaces the board and does not resurrect the previous classroom
+    ok 7 - reconnect replaces the board and does not resurrect the previous classroom
+      ---
+      duration_ms: 0.220079
+      ...
+    # Subtest: reconnect to an empty snapshot clears the previous classroom
+    ok 8 - reconnect to an empty snapshot clears the previous classroom
+      ---
+      duration_ms: 0.10201
+      ...
+    # Subtest: reconnect without a classroom choice does not union the previous room
+    ok 9 - reconnect without a classroom choice does not union the previous room
+      ---
+      duration_ms: 0.088391
+      ...
+    1..9
+ok 3 - projectClassroomBoard
+  ---
+  duration_ms: 1.808967
+  type: 'suite'
+  ...
+# Subtest: classroom query paths
+    # Subtest: scopes dismissal, snapshot, and SSE paths and leaves pickup unscoped when omitted
+    ok 1 - scopes dismissal, snapshot, and SSE paths and leaves pickup unscoped when omitted
+      ---
+      duration_ms: 0.402483
+      ...
+    1..1
+ok 4 - classroom query paths
+  ---
+  duration_ms: 0.484667
+  type: 'suite'
+  ...
+# Subtest: P2-093c CROSS_SCHOOL_DENIED copy (N1 wording everywhere)
+    # Subtest: enhanced-verification formatEnhancedDenial uses the N1 wording
+    ok 1 - enhanced-verification formatEnhancedDenial uses the N1 wording
+      ---
+      duration_ms: 0.733738
+      ...
+    # Subtest: pickupSchoolScope CROSS_SCHOOL_DENIED_COPY uses the N1 wording
+    ok 2 - pickupSchoolScope CROSS_SCHOOL_DENIED_COPY uses the N1 wording
+      ---
+      duration_ms: 0.122816
+      ...
+    # Subtest: identical to guardianPickup (P2-093b N1)
+    ok 3 - identical to guardianPickup (P2-093b N1)
+      ---
+      duration_ms: 0.190797
+      ...
+    # Subtest: none of the copies says "another school" or echoes server detail
+    ok 4 - none of the copies says "another school" or echoes server detail
+      ---
+      duration_ms: 0.281023
+      ...
+    # Subtest: 404 copy is unchanged: "Not found or unavailable for this school."
+    ok 5 - 404 copy is unchanged: "Not found or unavailable for this school."
+      ---
+      duration_ms: 0.130322
+      ...
+    # Subtest: no teacher-web source still carries the old "belongs to another school" copy
+    ok 6 - no teacher-web source still carries the old "belongs to another school" copy
+      ---
+      duration_ms: 2.887856
+      ...
+    1..6
+ok 5 - P2-093c CROSS_SCHOOL_DENIED copy (N1 wording everywhere)
+  ---
+  duration_ms: 5.433137
+  type: 'suite'
+  ...
+# Subtest: teacher-web dismissalOutcome (P2-023 / align P2-024)
+    # Subtest: maps release_authorized → in-progress / Authorized release
+    ok 1 - maps release_authorized → in-progress / Authorized release
+      ---
+      duration_ms: 0.702553
+      ...
+    # Subtest: maps handed_over → completed / Physical handoff confirmed
+    ok 2 - maps handed_over → completed / Physical handoff confirmed
+      ---
+      duration_ms: 0.167565
+      ...
+    # Subtest: ready_for_pickup is staging-only, not handoff
+    ok 3 - ready_for_pickup is staging-only, not handoff
+      ---
+      duration_ms: 0.192163
+      ...
+    # Subtest: formatSharedDemoOutcome keeps consume ≠ physical
+    ok 4 - formatSharedDemoOutcome keeps consume ≠ physical
+      ---
+      duration_ms: 0.178005
+      ...
+    1..4
+ok 6 - teacher-web dismissalOutcome (P2-023 / align P2-024)
+  ---
+  duration_ms: 2.198993
+  type: 'suite'
+  ...
+# Subtest: enhanced verification helpers
+    # Subtest: builds chips for validate → commit → physical without optimistic done
+    ok 1 - builds chips for validate → commit → physical without optimistic done
+      ---
+      duration_ms: 0.788994
+      ...
+    # Subtest: maps roles: verifier UI vs pickup reserve/commit vs verifier driver write
+    ok 2 - maps roles: verifier UI vs pickup reserve/commit vs verifier driver write
+      ---
+      duration_ms: 0.160753
+      ...
+    # Subtest: formats denials and classroom consequence labels
+    ok 3 - formats denials and classroom consequence labels
+      ---
+      duration_ms: 0.285872
+      ...
+    1..3
+ok 7 - enhanced verification helpers
+  ---
+  duration_ms: 2.271637
+  type: 'suite'
+  ...
+# Subtest: enhanced API client methods
+    # Subtest: validateQrPresentation POSTs opaqueToken + visitId with idempotency (no consume)
+    ok 1 - validateQrPresentation POSTs opaqueToken + visitId with idempotency (no consume)
+      ---
+      duration_ms: 32.02587
+      ...
+    # Subtest: reserveRelease and commitConsumption POST expected bodies
+    ok 2 - reserveRelease and commitConsumption POST expected bodies
+      ---
+      duration_ms: 1.000747
+      ...
+    # Subtest: recordDriverVerification POSTs driver evidence fields
+    ok 3 - recordDriverVerification POSTs driver evidence fields
+      ---
+      duration_ms: 0.897202
+      ...
+    # Subtest: ApiClientError surfaces Enhanced denial codes
+    ok 4 - ApiClientError surfaces Enhanced denial codes
+      ---
+      duration_ms: 0.361321
+      ...
+    1..4
+ok 8 - enhanced API client methods
+  ---
+  duration_ms: 34.539213
+  type: 'suite'
+  ...
+# Subtest: teacher-web freshness
+    # Subtest: isSnapshotAgeStale false within recommended window
+    ok 1 - isSnapshotAgeStale false within recommended window
+      ---
+      duration_ms: 1.054622
+      ...
+    # Subtest: isSnapshotAgeStale true when age exceeds recommendedStaleAfterMs
+    ok 2 - isSnapshotAgeStale true when age exceeds recommendedStaleAfterMs
+      ---
+      duration_ms: 0.168911
+      ...
+    # Subtest: defaults recommendedStaleAfterMs to 10000
+    ok 3 - defaults recommendedStaleAfterMs to 10000
+      ---
+      duration_ms: 0.123008
+      ...
+    # Subtest: treats missing/invalid generatedAt as stale
+    ok 4 - treats missing/invalid generatedAt as stale
+      ---
+      duration_ms: 0.13883
+      ...
+    # Subtest: isHeartbeatMissed after 2× heartbeat interval
+    ok 5 - isHeartbeatMissed after 2× heartbeat interval
+      ---
+      duration_ms: 0.129703
+      ...
+    # Subtest: shouldShowStaleBanner on disconnect even if snapshot fresh
+    ok 6 - shouldShowStaleBanner on disconnect even if snapshot fresh
+      ---
+      duration_ms: 0.115322
+      ...
+    # Subtest: shouldShowStaleBanner on missed heartbeat
+    ok 7 - shouldShowStaleBanner on missed heartbeat
+      ---
+      duration_ms: 0.090174
+      ...
+    # Subtest: shouldShowStaleBanner false when live and fresh
+    ok 8 - shouldShowStaleBanner false when live and fresh
+      ---
+      duration_ms: 0.153801
+      ...
+    1..8
+ok 9 - teacher-web freshness
+  ---
+  duration_ms: 2.889428
+  type: 'suite'
+  ...
+# Subtest: guardian arrival — role gating
+    # Subtest: allows pickup_staff and enhanced_verifier only
+    ok 1 - allows pickup_staff and enhanced_verifier only
+      ---
+      duration_ms: 2.319922
+      ...
+    # Subtest: action is Enhanced-only (Standard gets nothing)
+    ok 2 - action is Enhanced-only (Standard gets nothing)
+      ---
+      duration_ms: 0.237667
+      ...
+    1..2
+ok 10 - guardian arrival — role gating
+  ---
+  duration_ms: 3.551098
+  type: 'suite'
+  ...
+# Subtest: guardian arrival — list rows (name only, confirmable, restricted)
+    # Subtest: confirm only when confirmable:true and not restricted
+    ok 1 - confirm only when confirmable:true and not restricted
+      ---
+      duration_ms: 0.33847
+      ...
+    # Subtest: drives confirmed UI from arrivalConfirmed (and local success)
+    ok 2 - drives confirmed UI from arrivalConfirmed (and local success)
+      ---
+      duration_ms: 0.179981
+      ...
+    # Subtest: does not invent a synthetic catalog — list comes from API payload only
+    ok 3 - does not invent a synthetic catalog — list comes from API payload only
+      ---
+      duration_ms: 0.195434
+      ...
+    1..3
+ok 11 - guardian arrival — list rows (name only, confirmable, restricted)
+  ---
+  duration_ms: 1.006594
+  type: 'suite'
+  ...
+# Subtest: guardian arrival — list unavailable (no synthetic fallback)
+    # Subtest: 404 / 5xx / network → honest unavailable message
+    ok 1 - 404 / 5xx / network → honest unavailable message
+      ---
+      duration_ms: 0.328743
+      ...
+    # Subtest: 403 ROLE_DENIED still surfaces as unavailable (no invented roster)
+    ok 2 - 403 ROLE_DENIED still surfaces as unavailable (no invented roster)
+      ---
+      duration_ms: 0.242536
+      ...
+    1..2
+ok 12 - guardian arrival — list unavailable (no synthetic fallback)
+  ---
+  duration_ms: 0.832752
+  type: 'suite'
+  ...
+# Subtest: guardian arrival — post-confirm copy; holds/handoff unchanged
+    # Subtest: confirmed copy requires verification still
+    ok 1 - confirmed copy requires verification still
+      ---
+      duration_ms: 0.217473
+      ...
+    # Subtest: successful response keeps authority flags false; never enables handoff or clears holds
+    ok 2 - successful response keeps authority flags false; never enables handoff or clears holds
+      ---
+      duration_ms: 0.18164
+      ...
+    # Subtest: held dismissals stay held after a conceptual arrival
+    ok 3 - held dismissals stay held after a conceptual arrival
+      ---
+      duration_ms: 0.222084
+      ...
+    # Subtest: PICKUP_RESTRICTED maps to See office with no detail (P2-093: says nothing was recorded)
+    ok 4 - PICKUP_RESTRICTED maps to See office with no detail (P2-093: says nothing was recorded)
+      ---
+      duration_ms: 0.279859
+      ...
+    1..4
+ok 13 - guardian arrival — post-confirm copy; holds/handoff unchanged
+  ---
+  duration_ms: 1.065118
+  type: 'suite'
+  ...
+# Subtest: guardian arrival — API client (mocked list + POST)
+    # Subtest: listVisitStudentGuardians GETs the P2-077b path
+    ok 1 - listVisitStudentGuardians GETs the P2-077b path
+      ---
+      duration_ms: 28.7193
+      ...
+    # Subtest: list 404 → client throws; helper maps to unavailable (no synthetic list)
+    ok 2 - list 404 → client throws; helper maps to unavailable (no synthetic list)
+      ---
+      duration_ms: 0.911185
+      ...
+    # Subtest: confirmGuardianArrival POSTs studentId+guardianUserId only
+    ok 3 - confirmGuardianArrival POSTs studentId+guardianUserId only
+      ---
+      duration_ms: 1.347267
+      ...
+    1..3
+ok 14 - guardian arrival — API client (mocked list + POST)
+  ---
+  duration_ms: 31.259258
+  type: 'suite'
+  ...
+# Subtest: P2-093e delegate party → neutral panel, no complete steps
+    # Subtest: delegate + handed_over → delegate note; no steps; no done; no recovery
+    ok 1 - delegate + handed_over → delegate note; no steps; no done; no recovery
+      ---
+      duration_ms: 1.597972
+      ...
+    # Subtest: delegate + release_authorized → same neutral display; physical not offered by this panel
+    ok 2 - delegate + release_authorized → same neutral display; physical not offered by this panel
+      ---
+      duration_ms: 0.204841
+      ...
+    # Subtest: server-returned partyType delegate on a reserve/commit result also counts as delegate
+    ok 3 - server-returned partyType delegate on a reserve/commit result also counts as delegate
+      ---
+      duration_ms: 0.146442
+      ...
+    # Subtest: note copy is neutral (no ✓, no "guardian recorded", no "Recovered")
+    ok 4 - note copy is neutral (no ✓, no "guardian recorded", no "Recovered")
+      ---
+      duration_ms: 0.21206
+      ...
+    1..4
+ok 15 - P2-093e delegate party → neutral panel, no complete steps
+  ---
+  duration_ms: 2.878819
+  type: 'suite'
+  ...
+# Subtest: P2-093e reload recovery (N2) checks the party
+    # Subtest: fresh mount, server party delegate, release_authorized → nothing recovered, nothing done
+    ok 1 - fresh mount, server party delegate, release_authorized → nothing recovered, nothing done
+      ---
+      duration_ms: 0.202066
+      ...
+    # Subtest: party unknown (GET not back yet / failed) → safest neutral: steps shown, none done, no recovered banner
+    ok 2 - party unknown (GET not back yet / failed) → safest neutral: steps shown, none done, no recovered banner
+      ---
+      duration_ms: 0.187953
+      ...
+    # Subtest: party none + past-commit dismissal (not reachable via the guardian path) → no checkmarks
+    ok 3 - party none + past-commit dismissal (not reachable via the guardian path) → no checkmarks
+      ---
+      duration_ms: 0.148871
+      ...
+    # Subtest: local commit that is not partyType guardian never recovers
+    ok 4 - local commit that is not partyType guardian never recovers
+      ---
+      duration_ms: 0.093646
+      ...
+    1..4
+ok 16 - P2-093e reload recovery (N2) checks the party
+  ---
+  duration_ms: 0.895001
+  type: 'suite'
+  ...
+# Subtest: P2-093e guardian path completion still shows
+    # Subtest: guardian + release_authorized after reload → recovered; reserve/commit/authorize done; physical next
+    ok 1 - guardian + release_authorized after reload → recovered; reserve/commit/authorize done; physical next
+      ---
+      duration_ms: 0.200142
+      ...
+    # Subtest: guardian + handed_over → all five done; nothing enabled
+    ok 2 - guardian + handed_over → all five done; nothing enabled
+      ---
+      duration_ms: 0.308309
+      ...
+    # Subtest: in-session guardian path (local reserve/commit partyType guardian, server ready) → reserve/commit done
+    ok 3 - in-session guardian path (local reserve/commit partyType guardian, server ready) → reserve/commit done
+      ---
+      duration_ms: 0.399925
+      ...
+    # Subtest: view.steps done/enabled are exactly guardianStepDone / guardianStepEnabled (no separate logic)
+    ok 4 - view.steps done/enabled are exactly guardianStepDone / guardianStepEnabled (no separate logic)
+      ---
+      duration_ms: 0.483402
+      ...
+    1..4
+ok 17 - P2-093e guardian path completion still shows
+  ---
+  duration_ms: 4.206068
+  type: 'suite'
+  ...
+# Subtest: P2-093e no request differences
+    # Subtest: display helpers make no requests
+    ok 1 - display helpers make no requests
+      ---
+      duration_ms: 0.698065
+      ...
+    # Subtest: panel source: the same five API calls, one call site each, the same mount GET (source pin vs 8a0ee9e)
+    ok 2 - panel source: the same five API calls, one call site each, the same mount GET (source pin vs 8a0ee9e)
+      ---
+      duration_ms: 0.568723
+      ...
+    1..2
+ok 18 - P2-093e no request differences
+  ---
+  duration_ms: 1.431917
+  type: 'suite'
+  ...
+# Subtest: P2-093e render (first paint = reload before the party GET resolves)
+    # Subtest: release_authorized / handed_over before the party is known → no ✓, no recovered banner, no data-done=true
+    ok 1 - release_authorized / handed_over before the party is known → no ✓, no recovered banner, no data-done=true
+      ---
+      duration_ms: 7.657226
+      ...
+    1..1
+ok 19 - P2-093e render (first paint = reload before the party GET resolves)
+  ---
+  duration_ms: 7.783932
+  type: 'suite'
+  ...
+# Subtest: P2-093 role gating (pickup_staff only, no role expansion)
+    # Subtest: pickup_staff can use; enhanced_verifier / rcc_operator / classroom_staff alone cannot
+    ok 1 - pickup_staff can use; enhanced_verifier / rcc_operator / classroom_staff alone cannot
+      ---
+      duration_ms: 0.699218
+      ...
+    # Subtest: visible only in ENHANCED_SECURITY for pickup_staff
+    ok 2 - visible only in ENHANCED_SECURITY for pickup_staff
+      ---
+      duration_ms: 0.162705
+      ...
+    # Subtest: non pickup_staff is blocked from every step
+    ok 3 - non pickup_staff is blocked from every step
+      ---
+      duration_ms: 0.900352
+      ...
+    # Subtest: role sets of other features are unchanged (Retain / hold visibility)
+    ok 4 - role sets of other features are unchanged (Retain / hold visibility)
+      ---
+      duration_ms: 0.17315
+      ...
+    1..4
+ok 20 - P2-093 role gating (pickup_staff only, no role expansion)
+  ---
+  duration_ms: 2.694554
+  type: 'suite'
+  ...
+# Subtest: P2-093 distinct steps (no auto-chaining)
+    # Subtest: nothing is enabled before arrival is recorded
+    ok 1 - nothing is enabled before arrival is recorded
+      ---
+      duration_ms: 0.319503
+      ...
+    # Subtest: arrival enables reserve only
+    ok 2 - arrival enables reserve only
+      ---
+      duration_ms: 0.190018
+      ...
+    # Subtest: reserve enables commit only (reservation ≠ consumption)
+    ok 3 - reserve enables commit only (reservation ≠ consumption)
+      ---
+      duration_ms: 0.168829
+      ...
+    # Subtest: commit enables authorize only (commit ≠ release)
+    ok 4 - commit enables authorize only (commit ≠ release)
+      ---
+      duration_ms: 0.092378
+      ...
+    # Subtest: authorized with matching commit enables physical only
+    ok 5 - authorized with matching commit enables physical only
+      ---
+      duration_ms: 0.151303
+      ...
+    # Subtest: physical is NOT enabled when the authorized commit differs from ours
+    ok 6 - physical is NOT enabled when the authorized commit differs from ours
+      ---
+      duration_ms: 0.11657
+      ...
+    # Subtest: handed_over: everything done, nothing enabled
+    ok 7 - handed_over: everything done, nothing enabled
+      ---
+      duration_ms: 0.161869
+      ...
+    # Subtest: busy disables every step (one request at a time)
+    ok 8 - busy disables every step (one request at a time)
+      ---
+      duration_ms: 0.160285
+      ...
+    # Subtest: expired reservation: commit disabled, reserve re-enabled
+    ok 9 - expired reservation: commit disabled, reserve re-enabled
+      ---
+      duration_ms: 0.163947
+      ...
+    # Subtest: component: each handler calls exactly one mutation and no step calls another
+    ok 10 - component: each handler calls exactly one mutation and no step calls another
+      ---
+      duration_ms: 0.560721
+      ...
+    # Subtest: arrival panel callback only notifies — it does not reserve/commit/handoff
+    ok 11 - arrival panel callback only notifies — it does not reserve/commit/handoff
+      ---
+      duration_ms: 1.74105
+      ...
+    1..11
+ok 21 - P2-093 distinct steps (no auto-chaining)
+  ---
+  duration_ms: 4.264398
+  type: 'suite'
+  ...
+# Subtest: P2-093 partyType only (D7)
+    # Subtest: pickReservation keeps only reservationId, partyType, expiresAt
+    ok 1 - pickReservation keeps only reservationId, partyType, expiresAt
+      ---
+      duration_ms: 0.22198
+      ...
+    # Subtest: pickCommit keeps only reservationId, releaseCommitId, partyType
+    ok 2 - pickCommit keeps only reservationId, releaseCommitId, partyType
+      ---
+      duration_ms: 0.13152
+      ...
+    # Subtest: rendered party fields are exactly { partyType }
+    ok 3 - rendered party fields are exactly { partyType }
+      ---
+      duration_ms: 0.194859
+      ...
+    # Subtest: rejects responses without a valid partyType
+    ok 4 - rejects responses without a valid partyType
+      ---
+      duration_ms: 0.225173
+      ...
+    # Subtest: panel never reads guardians[] / names from the guardians list
+    ok 5 - panel never reads guardians[] / names from the guardians list
+      ---
+      duration_ms: 0.224154
+      ...
+    1..5
+ok 22 - P2-093 partyType only (D7)
+  ---
+  duration_ms: 1.164714
+  type: 'suite'
+  ...
+# Subtest: P2-093 refusals (plain, nothing recorded)
+    # Subtest: 409 VISIT_MISMATCH says nothing was recorded
+    ok 1 - 409 VISIT_MISMATCH says nothing was recorded
+      ---
+      duration_ms: 0.243569
+      ...
+    # Subtest: 409 ALREADY_CONSUMED says nothing was recorded
+    ok 2 - 409 ALREADY_CONSUMED says nothing was recorded
+      ---
+      duration_ms: 0.132129
+      ...
+    # Subtest: 409 PICKUP_RESTRICTED says nothing was recorded
+    ok 3 - 409 PICKUP_RESTRICTED says nothing was recorded
+      ---
+      duration_ms: 0.053432
+      ...
+    # Subtest: 403 AUTHORIZATION_INVALID says nothing was recorded
+    ok 4 - 403 AUTHORIZATION_INVALID says nothing was recorded
+      ---
+      duration_ms: 0.042759
+      ...
+    # Subtest: 409 DELEGATION_MISMATCH says nothing was recorded
+    ok 5 - 409 DELEGATION_MISMATCH says nothing was recorded
+      ---
+      duration_ms: 0.037372
+      ...
+    # Subtest: 409 NOT_ASSOCIATED says nothing was recorded
+    ok 6 - 409 NOT_ASSOCIATED says nothing was recorded
+      ---
+      duration_ms: 0.037448
+      ...
+    # Subtest: 404 NOT_FOUND says nothing was recorded
+    ok 7 - 404 NOT_FOUND says nothing was recorded
+      ---
+      duration_ms: 0.038306
+      ...
+    # Subtest: specific plain copy per required refusal
+    ok 8 - specific plain copy per required refusal
+      ---
+      duration_ms: 0.207659
+      ...
+    # Subtest: any 404 (another school / unknown resource) → generic not found or unavailable, no detail
+    ok 9 - any 404 (another school / unknown resource) → generic not found or unavailable, no detail
+      ---
+      duration_ms: 0.175503
+      ...
+    # Subtest: arrival PICKUP_RESTRICTED (where the server emits it) also says nothing recorded, no detail
+    ok 10 - arrival PICKUP_RESTRICTED (where the server emits it) also says nothing recorded, no detail
+      ---
+      duration_ms: 0.148758
+      ...
+    # Subtest: unknown 4xx code still says nothing recorded
+    ok 11 - unknown 4xx code still says nothing recorded
+      ---
+      duration_ms: 0.068627
+      ...
+    # Subtest: network error / 5xx never claims nothing was recorded
+    ok 12 - network error / 5xx never claims nothing was recorded
+      ---
+      duration_ms: 0.068062
+      ...
+    # Subtest: panel keeps the step key on unknown outcome and drops it on a 4xx answer
+    ok 13 - panel keeps the step key on unknown outcome and drops it on a 4xx answer
+      ---
+      duration_ms: 2.219358
+      ...
+    1..13
+ok 23 - P2-093 refusals (plain, nothing recorded)
+  ---
+  duration_ms: 3.74053
+  type: 'suite'
+  ...
+# Subtest: P2-093 idempotent replay = same success (no double-advance, not an error)
+    # Subtest: reserve replay with the same reservation returns the identical progress object
+    ok 1 - reserve replay with the same reservation returns the identical progress object
+      ---
+      duration_ms: 0.294556
+      ...
+    # Subtest: commit replay with the same commit returns identical progress; next step stays authorize
+    ok 2 - commit replay with the same commit returns identical progress; next step stays authorize
+      ---
+      duration_ms: 0.142295
+      ...
+    # Subtest: replay is shown as a success notice, not an error
+    ok 3 - replay is shown as a success notice, not an error
+      ---
+      duration_ms: 0.325708
+      ...
+    # Subtest: a replayed response never carries a guardian id into progress
+    ok 4 - a replayed response never carries a guardian id into progress
+      ---
+      duration_ms: 0.114353
+      ...
+    1..4
+ok 24 - P2-093 idempotent replay = same success (no double-advance, not an error)
+  ---
+  duration_ms: 1.012863
+  type: 'suite'
+  ...
+# Subtest: P2-093 holds block the flow
+    # Subtest: held dismissal blocks every step even with a commit in hand
+    ok 1 - held dismissal blocks every step even with a commit in hand
+      ---
+      duration_ms: 0.171155
+      ...
+    # Subtest: held blocks even without the board-level block (state guard)
+    ok 2 - held blocks even without the board-level block (state guard)
+      ---
+      duration_ms: 0.100911
+      ...
+    # Subtest: hold check takes priority over stale
+    ok 3 - hold check takes priority over stale
+      ---
+      duration_ms: 0.068073
+      ...
+    # Subtest: no dismissal → blocked
+    ok 4 - no dismissal → blocked
+      ---
+      duration_ms: 0.07413
+      ...
+    # Subtest: stale or offline board blocks every step
+    ok 5 - stale or offline board blocks every step
+      ---
+      duration_ms: 0.121769
+      ...
+    1..5
+ok 25 - P2-093 holds block the flow
+  ---
+  duration_ms: 0.682854
+  type: 'suite'
+  ...
+# Subtest: P2-093 regression: P2-067 Hold visibility + stale banner, Retain unchanged
+    # Subtest: hold helpers unchanged
+    ok 1 - hold helpers unchanged
+      ---
+      duration_ms: 0.216937
+      ...
+    # Subtest: pickup page still renders the read-only hold list with freshness and excludes held from ready
+    ok 2 - pickup page still renders the read-only hold list with freshness and excludes held from ready
+      ---
+      duration_ms: 0.199746
+      ...
+    # Subtest: guardian panel renders only in Enhanced mode and receives board freshness
+    ok 3 - guardian panel renders only in Enhanced mode and receives board freshness
+      ---
+      duration_ms: 0.197177
+      ...
+    # Subtest: guardian panel has no Retain / hold mutation controls
+    ok 4 - guardian panel has no Retain / hold mutation controls
+      ---
+      duration_ms: 0.188387
+      ...
+    1..4
+ok 26 - P2-093 regression: P2-067 Hold visibility + stale banner, Retain unchanged
+  ---
+  duration_ms: 0.909448
+  type: 'suite'
+  ...
+# Subtest: P2-093 Idempotency-Key on every mutation
+    # Subtest: reserveVisitRelease: path, key, body has no party field
+    ok 1 - reserveVisitRelease: path, key, body has no party field
+      ---
+      duration_ms: 32.239885
+      ...
+    # Subtest: commitReservation: path, key, empty body
+    ok 2 - commitReservation: path, key, empty body
+      ---
+      duration_ms: 1.69441
+      ...
+    # Subtest: guardian arrival panel now sends an Idempotency-Key
+    ok 3 - guardian arrival panel now sends an Idempotency-Key
+      ---
+      duration_ms: 0.548476
+      ...
+    # Subtest: X-School-Id + Idempotency-Key + signed Bearer on all five mutations
+    ok 4 - X-School-Id + Idempotency-Key + signed Bearer on all five mutations
+      ---
+      duration_ms: 7.510385
+      ...
+    # Subtest: panel always supplies a key to every step (no keyless mutation path)
+    ok 5 - panel always supplies a key to every step (no keyless mutation path)
+      ---
+      duration_ms: 0.329067
+      ...
+    # Subtest: refusal surfaces as ApiClientError with status + code
+    ok 6 - refusal surfaces as ApiClientError with status + code
+      ---
+      duration_ms: 1.647589
+      ...
+    1..6
+ok 27 - P2-093 Idempotency-Key on every mutation
+  ---
+  duration_ms: 44.218868
+  type: 'suite'
+  ...
+# Subtest: P2-050 hold reason / disposition across refresh
+    # Subtest: fixture list row matches cloud-api toDto keys (no hold/retain detail)
+    ok 1 - fixture list row matches cloud-api toDto keys (no hold/retain detail)
+      ---
+      duration_ms: 1.48893
+      ...
+    # Subtest: hold action response shows the server reason immediately
+    ok 2 - hold action response shows the server reason immediately
+      ---
+      duration_ms: 0.306331
+      ...
+    # Subtest: after explicit refresh (plain replace) held stays held with honest unavailable reason
+    ok 3 - after explicit refresh (plain replace) held stays held with honest unavailable reason
+      ---
+      duration_ms: 0.119464
+      ...
+    # Subtest: live snapshot replace at same version drops action-only fields (no client cache)
+    ok 4 - live snapshot replace at same version drops action-only fields (no client cache)
+      ---
+      duration_ms: 0.151764
+      ...
+    # Subtest: late snapshot built before the hold cannot regress a held row to unheld
+    ok 5 - late snapshot built before the hold cannot regress a held row to unheld
+      ---
+      duration_ms: 0.178577
+      ...
+    # Subtest: newer server version always wins (e.g. held then retained elsewhere)
+    ok 6 - newer server version always wins (e.g. held then retained elsewhere)
+      ---
+      duration_ms: 0.098582
+      ...
+    # Subtest: snapshot replace is not a union: rows absent from incoming are dropped
+    ok 7 - snapshot replace is not a union: rows absent from incoming are dropped
+      ---
+      duration_ms: 0.102572
+      ...
+    # Subtest: reconnect (board cleared then snapshot) keeps held visible with unavailable reason
+    ok 8 - reconnect (board cleared then snapshot) keeps held visible with unavailable reason
+      ---
+      duration_ms: 0.136029
+      ...
+    # Subtest: hold without a reason is shown as unavailable, never invented
+    ok 9 - hold without a reason is shown as unavailable, never invented
+      ---
+      duration_ms: 0.129709
+      ...
+    # Subtest: server-sent detail is used if Backend later adds it to list rows
+    ok 10 - server-sent detail is used if Backend later adds it to list rows
+      ---
+      duration_ms: 0.151819
+      ...
+    1..10
+ok 28 - P2-050 hold reason / disposition across refresh
+  ---
+  duration_ms: 3.839804
+  type: 'suite'
+  ...
+# Subtest: P2-050 retained stays distinct from collected
+    # Subtest: retain response shows reason + safe disposition
+    ok 1 - retain response shows reason + safe disposition
+      ---
+      duration_ms: 0.217123
+      ...
+    # Subtest: after refresh retained row stays retained with unavailable detail
+    ok 2 - after refresh retained row stays retained with unavailable detail
+      ---
+      duration_ms: 0.220378
+      ...
+    # Subtest: retained is never collected / handed_over
+    ok 3 - retained is never collected / handed_over
+      ---
+      duration_ms: 0.295904
+      ...
+    # Subtest: handed_over has no supervision view (collected ≠ retained ≠ held)
+    ok 4 - handed_over has no supervision view (collected ≠ retained ≠ held)
+      ---
+      duration_ms: 0.131395
+      ...
+    # Subtest: unheld active rows have no supervision view
+    ok 5 - unheld active rows have no supervision view
+      ---
+      duration_ms: 0.190469
+      ...
+    # Subtest: held summary is explicit about not collected
+    ok 6 - held summary is explicit about not collected
+      ---
+      duration_ms: 0.086749
+      ...
+    1..6
+ok 29 - P2-050 retained stays distinct from collected
+  ---
+  duration_ms: 1.32846
+  type: 'suite'
+  ...
+# Subtest: hold/retain role gate (DISMISSAL_HOLD_RETAIN)
+    # Subtest: matches cloud-api role strings pickup_staff | rcc_operator
+    ok 1 - matches cloud-api role strings pickup_staff | rcc_operator
+      ---
+      duration_ms: 1.207371
+      ...
+    # Subtest: allows pickup_staff and rcc_operator from /v1/me roles
+    ok 2 - allows pickup_staff and rcc_operator from /v1/me roles
+      ---
+      duration_ms: 0.169636
+      ...
+    # Subtest: hides Hold/Retain for classroom_staff alone
+    ok 3 - hides Hold/Retain for classroom_staff alone
+      ---
+      duration_ms: 0.089396
+      ...
+    # Subtest: classroom_staff does not see Hold or Retain controls even when state allows
+    ok 4 - classroom_staff does not see Hold or Retain controls even when state allows
+      ---
+      duration_ms: 5.667511
+      ...
+    # Subtest: pickup_staff / rcc_operator see Retain on pickup when state allows
+    ok 5 - pickup_staff / rcc_operator see Retain on pickup when state allows
+      ---
+      duration_ms: 0.170287
+      ...
+    # Subtest: dual-role actor with classroom workspace sees Hold and Retain
+    ok 6 - dual-role actor with classroom workspace sees Hold and Retain
+      ---
+      duration_ms: 0.105723
+      ...
+    1..6
+ok 30 - hold/retain role gate (DISMISSAL_HOLD_RETAIN)
+  ---
+  duration_ms: 8.35721
+  type: 'suite'
+  ...
+# Subtest: session restore before workspace redirect
+    # Subtest: waits while StaffProvider.loading — does not redirect to login yet
+    ok 1 - waits while StaffProvider.loading — does not redirect to login yet
+      ---
+      duration_ms: 0.18357
+      ...
+    # Subtest: redirects home only after restore completes with no actor
+    ok 2 - redirects home only after restore completes with no actor
+      ---
+      duration_ms: 0.109335
+      ...
+    # Subtest: stays on page when restore finishes with matching actor/workspace
+    ok 3 - stays on page when restore finishes with matching actor/workspace
+      ---
+      duration_ms: 0.138693
+      ...
+    # Subtest: cross-workspace redirect only after restore (not while loading)
+    ok 4 - cross-workspace redirect only after restore (not while loading)
+      ---
+      duration_ms: 0.166594
+      ...
+    1..4
+ok 31 - session restore before workspace redirect
+  ---
+  duration_ms: 0.858585
+  type: 'suite'
+  ...
+# Subtest: P2-085u live-test guard
+    # Subtest: unset / undefined / null throw
+    ok 1 - unset / undefined / null throw
+      ---
+      duration_ms: 1.280902
+      ...
+    # Subtest: empty and whitespace throw
+    ok 2 - empty and whitespace throw
+      ---
+      duration_ms: 0.132755
+      ...
+    # Subtest: :4000 on localhost throws
+    ok 3 - :4000 on localhost throws
+      ---
+      duration_ms: 0.203946
+      ...
+    # Subtest: :3002 on localhost throws
+    ok 4 - :3002 on localhost throws
+      ---
+      duration_ms: 0.183587
+      ...
+    # Subtest: :4000 on 127.0.0.1 throws
+    ok 5 - :4000 on 127.0.0.1 throws
+      ---
+      duration_ms: 0.102956
+      ...
+    # Subtest: :3002 on 127.0.0.1 throws
+    ok 6 - :3002 on 127.0.0.1 throws
+      ---
+      duration_ms: 0.124613
+      ...
+    # Subtest: :4000 on 0.0.0.0 throws
+    ok 7 - :4000 on 0.0.0.0 throws
+      ---
+      duration_ms: 0.09339
+      ...
+    # Subtest: :3002 on 0.0.0.0 throws
+    ok 8 - :3002 on 0.0.0.0 throws
+      ---
+      duration_ms: 0.119855
+      ...
+    # Subtest: :4000 on [::1] throws
+    ok 9 - :4000 on [::1] throws
+      ---
+      duration_ms: 0.150362
+      ...
+    # Subtest: :3002 on [::1] throws
+    ok 10 - :3002 on [::1] throws
+      ---
+      duration_ms: 0.138382
+      ...
+    # Subtest: :4000 on LOCALHOST throws
+    ok 11 - :4000 on LOCALHOST throws
+      ---
+      duration_ms: 0.113068
+      ...
+    # Subtest: :3002 on LOCALHOST throws
+    ok 12 - :3002 on LOCALHOST throws
+      ---
+      duration_ms: 0.069519
+      ...
+    # Subtest: https and path variants of :4000 still throw
+    ok 13 - https and path variants of :4000 still throw
+      ---
+      duration_ms: 0.214407
+      ...
+    # Subtest: invalid URL and non-http throw
+    ok 14 - invalid URL and non-http throw
+      ---
+      duration_ms: 0.178526
+      ...
+    # Subtest: parsed, not substring: allowed temp ports with 4000/3002 in other parts pass
+    ok 15 - parsed, not substring: allowed temp ports with 4000/3002 in other parts pass
+      ---
+      duration_ms: 0.201273
+      ...
+    1..15
+ok 32 - P2-085u live-test guard
+  ---
+  duration_ms: 4.253892
+  type: 'suite'
+  ...
+# Subtest: pickup Hold visibility — role gate
+    # Subtest: shows Hold status panel for pickup_staff and rcc_operator
+    ok 1 - shows Hold status panel for pickup_staff and rcc_operator
+      ---
+      duration_ms: 0.532703
+      ...
+    # Subtest: classroom_staff alone sees nothing new on pickup (no Hold visibility)
+    ok 2 - classroom_staff alone sees nothing new on pickup (no Hold visibility)
+      ---
+      duration_ms: 0.123892
+      ...
+    # Subtest: visibility roles match hold/retain control roles (no wider client gate)
+    ok 3 - visibility roles match hold/retain control roles (no wider client gate)
+      ---
+      duration_ms: 0.14564
+      ...
+    1..3
+ok 33 - pickup Hold visibility — role gate
+  ---
+  duration_ms: 1.538889
+  type: 'suite'
+  ...
+# Subtest: pickup Hold visibility — status from DTO (no invention)
+    # Subtest: renders held status + known operational reason/staff when DTO carries them
+    ok 1 - renders held status + known operational reason/staff when DTO carries them
+      ---
+      duration_ms: 1.22488
+      ...
+    # Subtest: shows honest unavailable when reason/staff/timing missing from server DTO
+    ok 2 - shows honest unavailable when reason/staff/timing missing from server DTO
+      ---
+      duration_ms: 0.173561
+      ...
+    # Subtest: non-held rows produce no Hold visibility view
+    ok 3 - non-held rows produce no Hold visibility view
+      ---
+      duration_ms: 0.101446
+      ...
+    # Subtest: lists only held dismissals from the live board
+    ok 4 - lists only held dismissals from the live board
+      ---
+      duration_ms: 0.183712
+      ...
+    1..4
+ok 34 - pickup Hold visibility — status from DTO (no invention)
+  ---
+  duration_ms: 1.86293
+  type: 'suite'
+  ...
+# Subtest: pickup Hold visibility — no mutation controls
+    # Subtest: documents that create/clear/override/mark-held controls are not part of visibility UI
+    ok 1 - documents that create/clear/override/mark-held controls are not part of visibility UI
+      ---
+      duration_ms: 0.291751
+      ...
+    # Subtest: blocks handoff / authorize-release while held (matches server)
+    ok 2 - blocks handoff / authorize-release while held (matches server)
+      ---
+      duration_ms: 0.129806
+      ...
+    1..2
+ok 35 - pickup Hold visibility — no mutation controls
+  ---
+  duration_ms: 0.53584
+  type: 'suite'
+  ...
+# Subtest: pickup Hold visibility — stale / disconnected indicator
+    # Subtest: marks Hold status possibly out of date when board is stale or offline
+    ok 1 - marks Hold status possibly out of date when board is stale or offline
+      ---
+      duration_ms: 0.261293
+      ...
+    # Subtest: exposes a clear stale message (no custody narrative)
+    ok 2 - exposes a clear stale message (no custody narrative)
+      ---
+      duration_ms: 0.277017
+      ...
+    1..2
+ok 36 - pickup Hold visibility — stale / disconnected indicator
+  ---
+  duration_ms: 0.623143
+  type: 'suite'
+  ...
+# Subtest: pickup Hold visibility — no custody narrative fields
+    # Subtest: rendered field keys are operational only
+    ok 1 - rendered field keys are operational only
+      ---
+      duration_ms: 0.235188
+      ...
+    # Subtest: never treats custody-narrative payload keys as hold detail
+    ok 2 - never treats custody-narrative payload keys as hold detail
+      ---
+      duration_ms: 0.143514
+      ...
+    1..2
+ok 37 - pickup Hold visibility — no custody narrative fields
+  ---
+  duration_ms: 0.457205
+  type: 'suite'
+  ...
+# Subtest: P2-085t pickup school scope — Pine actor
+    # Subtest: no Oak demo defaults / QR prefill (P2-093c: no prefill API at all)
+    ok 1 - no Oak demo defaults / QR prefill (P2-093c: no prefill API at all)
+      ---
+      duration_ms: 0.717049
+      ...
+    # Subtest: empty state when only Oak visits are present (no Oak fallback)
+    ok 2 - empty state when only Oak visits are present (no Oak fallback)
+      ---
+      duration_ms: 0.821365
+      ...
+    # Subtest: picks own-school visit, never Jordan, even when Oak listed first
+    ok 3 - picks own-school visit, never Jordan, even when Oak listed first
+      ---
+      duration_ms: 0.185246
+      ...
+    # Subtest: no school → nothing
+    ok 4 - no school → nothing
+      ---
+      duration_ms: 0.170777
+      ...
+    # Subtest: CROSS_SCHOOL_DENIED copy is honest (no success wording)
+    ok 5 - CROSS_SCHOOL_DENIED copy is honest (no success wording)
+      ---
+      duration_ms: 0.297386
+      ...
+    1..5
+ok 38 - P2-085t pickup school scope — Pine actor
+  ---
+  duration_ms: 3.027582
+  type: 'suite'
+  ...
+# Subtest: P2-085t pickup school scope — Oak actor unchanged
+    # Subtest: Oak keeps Jordan demo visit preference; P2-093c: NO QR prefill (product path)
+    ok 1 - Oak keeps Jordan demo visit preference; P2-093c: NO QR prefill (product path)
+      ---
+      duration_ms: 0.222517
+      ...
+    # Subtest: Oak falls back to first Oak visit when Jordan absent; ignores Pine rows
+    ok 2 - Oak falls back to first Oak visit when Jordan absent; ignores Pine rows
+      ---
+      duration_ms: 0.07597
+      ...
+    1..2
+ok 39 - P2-085t pickup school scope — Oak actor unchanged
+  ---
+  duration_ms: 0.451381
+  type: 'suite'
+  ...
+# Subtest: P2-093c typed QR token survives board load / reload / remount
+    # Subtest: reproduces the P2-035 race: typed before the board lands, board resolves the visit → token kept
+    ok 1 - reproduces the P2-035 race: typed before the board lands, board resolves the visit → token kept
+      ---
+      duration_ms: 9.726323
+      ...
+    # Subtest: re-snapshot / reload of the same visit keeps the token (same object, no re-render loop)
+    ok 2 - re-snapshot / reload of the same visit keeps the token (same object, no re-render loop)
+      ---
+      duration_ms: 2.753498
+      ...
+    # Subtest: transient empty board (X → "" → X) keeps the token
+    ok 3 - transient empty board (X → "" → X) keeps the token
+      ---
+      duration_ms: 0.256952
+      ...
+    # Subtest: changing the visit clears the token
+    ok 4 - changing the visit clears the token
+      ---
+      duration_ms: 1.47698
+      ...
+    # Subtest: changing the school clears the token
+    ok 5 - changing the school clears the token
+      ---
+      duration_ms: 0.266682
+      ...
+    # Subtest: a fresh field is empty — never a seed token
+    ok 6 - a fresh field is empty — never a seed token
+      ---
+      duration_ms: 1.008849
+      ...
+    1..6
+ok 40 - P2-093c typed QR token survives board load / reload / remount
+  ---
+  duration_ms: 16.53981
+  type: 'suite'
+  ...
+# Subtest: P2-093c demo helpers are dev-only and explicit
+    # Subtest: off without the flag (test / production / development-without-flag)
+    ok 1 - off without the flag (test / production / development-without-flag)
+      ---
+      duration_ms: 0.383753
+      ...
+    # Subtest: off in production even with the flag
+    ok 2 - off in production even with the flag
+      ---
+      duration_ms: 0.195527
+      ...
+    # Subtest: on only with NODE_ENV=development AND NEXT_PUBLIC_RIDEGUARD_DEMO_HELPERS=1, Oak only
+    ok 3 - on only with NODE_ENV=development AND NEXT_PUBLIC_RIDEGUARD_DEMO_HELPERS=1, Oak only
+      ---
+      duration_ms: 0.154628
+      ...
+    # Subtest: no "Fill demo token" button without a demo token; visible button (not a prefill) with one
+    ok 4 - no "Fill demo token" button without a demo token; visible button (not a prefill) with one
+      ---
+      duration_ms: 2.122569
+      ...
+    # Subtest: page gates the Jordan banner and the button on the dev helpers (source)
+    ok 5 - page gates the Jordan banner and the button on the dev helpers (source)
+      ---
+      duration_ms: 0.439893
+      ...
+    # Subtest: panel owns no token state and has no prefill prop (source)
+    ok 6 - panel owns no token state and has no prefill prop (source)
+      ---
+      duration_ms: 0.259722
+      ...
+    # Subtest: seed token string appears in no teacher-web source file
+    ok 7 - seed token string appears in no teacher-web source file
+      ---
+      duration_ms: 2.446541
+      ...
+    1..7
+ok 41 - P2-093c demo helpers are dev-only and explicit
+  ---
+  duration_ms: 6.330745
+  type: 'suite'
+  ...
+# Subtest: P2-093b Enhanced ready-card: two separate actions, no chaining
+    # Subtest: Enhanced mode uses the two-step flow; Standard keeps the single confirm
+    ok 1 - Enhanced mode uses the two-step flow; Standard keeps the single confirm
+      ---
+      duration_ms: 0.924032
+      ...
+    # Subtest: Authorize release calls authorize ONLY, even though the server returns release_authorized
+    ok 2 - Authorize release calls authorize ONLY, even though the server returns release_authorized
+      ---
+      duration_ms: 1.142158
+      ...
+    # Subtest: Confirm physical handoff calls confirm-physical ONLY, with the server releaseCommitId
+    ok 3 - Confirm physical handoff calls confirm-physical ONLY, with the server releaseCommitId
+      ---
+      duration_ms: 0.333791
+      ...
+    # Subtest: physical is disabled until the server accepts authorize; then only physical is enabled
+    ok 4 - physical is disabled until the server accepts authorize; then only physical is enabled
+      ---
+      duration_ms: 0.464488
+      ...
+    # Subtest: release_authorized WITHOUT a server releaseCommitId does not enable physical
+    ok 5 - release_authorized WITHOUT a server releaseCommitId does not enable physical
+      ---
+      duration_ms: 0.187334
+      ...
+    # Subtest: physical step refuses locally (nothing sent) when the server row is not release_authorized
+    ok 6 - physical step refuses locally (nothing sent) when the server row is not release_authorized
+      ---
+      duration_ms: 0.165716
+      ...
+    # Subtest: authorize refuses locally (nothing sent) when already authorized
+    ok 7 - authorize refuses locally (nothing sent) when already authorized
+      ---
+      duration_ms: 0.109875
+      ...
+    # Subtest: a refused authorize leaves physical disabled (server state unchanged)
+    ok 8 - a refused authorize leaves physical disabled (server state unchanged)
+      ---
+      duration_ms: 0.515495
+      ...
+    # Subtest: held, stale, offline or busy disable both buttons
+    ok 9 - held, stale, offline or busy disable both buttons
+      ---
+      duration_ms: 0.420954
+      ...
+    1..9
+ok 42 - P2-093b Enhanced ready-card: two separate actions, no chaining
+  ---
+  duration_ms: 5.232654
+  type: 'suite'
+  ...
+# Subtest: P2-093b Enhanced ready-card: refusals at each step say nothing was recorded
+    # Subtest: authorize 409 RELEASE_HOLD → clear refusal + "Nothing was recorded.", no physical call, no retry key
+    ok 1 - authorize 409 RELEASE_HOLD → clear refusal + "Nothing was recorded.", no physical call, no retry key
+      ---
+      duration_ms: 0.369867
+      ...
+    # Subtest: authorize 403 AUTHORIZATION_INVALID → clear refusal + "Nothing was recorded.", no physical call, no retry key
+    ok 2 - authorize 403 AUTHORIZATION_INVALID → clear refusal + "Nothing was recorded.", no physical call, no retry key
+      ---
+      duration_ms: 0.142836
+      ...
+    # Subtest: authorize 409 DRIVER_VERIFICATION_REQUIRED → clear refusal + "Nothing was recorded.", no physical call, no retry key
+    ok 3 - authorize 409 DRIVER_VERIFICATION_REQUIRED → clear refusal + "Nothing was recorded.", no physical call, no retry key
+      ---
+      duration_ms: 0.181199
+      ...
+    # Subtest: authorize 409 VERSION_CONFLICT → clear refusal + "Nothing was recorded.", no physical call, no retry key
+    ok 4 - authorize 409 VERSION_CONFLICT → clear refusal + "Nothing was recorded.", no physical call, no retry key
+      ---
+      duration_ms: 0.16624
+      ...
+    # Subtest: authorize 403 ROLE_DENIED → clear refusal + "Nothing was recorded.", no physical call, no retry key
+    ok 5 - authorize 403 ROLE_DENIED → clear refusal + "Nothing was recorded.", no physical call, no retry key
+      ---
+      duration_ms: 0.110705
+      ...
+    # Subtest: authorize 403 CROSS_SCHOOL_DENIED → clear refusal + "Nothing was recorded.", no physical call, no retry key
+    ok 6 - authorize 403 CROSS_SCHOOL_DENIED → clear refusal + "Nothing was recorded.", no physical call, no retry key
+      ---
+      duration_ms: 0.105559
+      ...
+    # Subtest: authorize 404 NOT_FOUND → clear refusal + "Nothing was recorded.", no physical call, no retry key
+    ok 7 - authorize 404 NOT_FOUND → clear refusal + "Nothing was recorded.", no physical call, no retry key
+      ---
+      duration_ms: 0.14925
+      ...
+    # Subtest: physical 409 RELEASE_COMMIT_MISMATCH → clear refusal + "Nothing was recorded.", no authorize call
+    ok 8 - physical 409 RELEASE_COMMIT_MISMATCH → clear refusal + "Nothing was recorded.", no authorize call
+      ---
+      duration_ms: 0.221008
+      ...
+    # Subtest: physical 409 INVALID_TRANSITION → clear refusal + "Nothing was recorded.", no authorize call
+    ok 9 - physical 409 INVALID_TRANSITION → clear refusal + "Nothing was recorded.", no authorize call
+      ---
+      duration_ms: 0.194295
+      ...
+    # Subtest: physical 409 VERSION_CONFLICT → clear refusal + "Nothing was recorded.", no authorize call
+    ok 10 - physical 409 VERSION_CONFLICT → clear refusal + "Nothing was recorded.", no authorize call
+      ---
+      duration_ms: 0.118479
+      ...
+    # Subtest: physical 404 NOT_FOUND → clear refusal + "Nothing was recorded.", no authorize call
+    ok 11 - physical 404 NOT_FOUND → clear refusal + "Nothing was recorded.", no authorize call
+      ---
+      duration_ms: 0.099107
+      ...
+    # Subtest: 404 copy is the generic "not found or unavailable for this school"
+    ok 12 - 404 copy is the generic "not found or unavailable for this school"
+      ---
+      duration_ms: 0.929416
+      ...
+    # Subtest: network error is an UNKNOWN outcome (never "nothing recorded"); retry reuses the same key
+    ok 13 - network error is an UNKNOWN outcome (never "nothing recorded"); retry reuses the same key
+      ---
+      duration_ms: 0.478711
+      ...
+    1..13
+ok 43 - P2-093b Enhanced ready-card: refusals at each step say nothing was recorded
+  ---
+  duration_ms: 3.651085
+  type: 'suite'
+  ...
+# Subtest: P2-093b page wiring (source pins)
+    # Subtest: Enhanced renders EnhancedReadyCardDialog; Standard renders the unchanged HandoffConfirmDialog
+    ok 1 - Enhanced renders EnhancedReadyCardDialog; Standard renders the unchanged HandoffConfirmDialog
+      ---
+      duration_ms: 0.206795
+      ...
+    # Subtest: each Enhanced button triggers exactly one step
+    ok 2 - each Enhanced button triggers exactly one step
+      ---
+      duration_ms: 0.141594
+      ...
+    # Subtest: Enhanced step functions never call the other endpoint
+    ok 3 - Enhanced step functions never call the other endpoint
+      ---
+      duration_ms: 0.079113
+      ...
+    # Subtest: dialog: two buttons, physical disabled by server-derived gate, data-auto-chain="false"
+    ok 4 - dialog: two buttons, physical disabled by server-derived gate, data-auto-chain="false"
+      ---
+      duration_ms: 0.102391
+      ...
+    # Subtest: Enhanced dialog reads the live board row (server state), not the row captured at open
+    ok 5 - Enhanced dialog reads the live board row (server state), not the row captured at open
+      ---
+      duration_ms: 0.058386
+      ...
+    1..5
+ok 44 - P2-093b page wiring (source pins)
+  ---
+  duration_ms: 0.76499
+  type: 'suite'
+  ...
+# Subtest: P2-093b Standard mode is unchanged
+    # Subtest: HandoffConfirmDialog is byte-identical to 909bdee (sha256 pin)
+    ok 1 - HandoffConfirmDialog is byte-identical to 909bdee (sha256 pin)
+      ---
+      duration_ms: 0.270883
+      ...
+    # Subtest: one Standard confirm still runs authorize THEN physical in the same action
+    ok 2 - one Standard confirm still runs authorize THEN physical in the same action
+      ---
+      duration_ms: 0.306196
+      ...
+    # Subtest: identical trace to the 909bdee chain: ready → handed_over
+    ok 3 - identical trace to the 909bdee chain: ready → handed_over
+      ---
+      duration_ms: 0.475404
+      ...
+    # Subtest: identical trace to the 909bdee chain: already release_authorized → physical only
+    ok 4 - identical trace to the 909bdee chain: already release_authorized → physical only
+      ---
+      duration_ms: 0.211407
+      ...
+    # Subtest: identical trace to the 909bdee chain: authorize 409 refusal
+    ok 5 - identical trace to the 909bdee chain: authorize 409 refusal
+      ---
+      duration_ms: 0.161374
+      ...
+    # Subtest: identical trace to the 909bdee chain: authorize network error
+    ok 6 - identical trace to the 909bdee chain: authorize network error
+      ---
+      duration_ms: 0.140223
+      ...
+    # Subtest: identical trace to the 909bdee chain: physical 409 refusal
+    ok 7 - identical trace to the 909bdee chain: physical 409 refusal
+      ---
+      duration_ms: 0.146347
+      ...
+    # Subtest: identical trace to the 909bdee chain: physical network error
+    ok 8 - identical trace to the 909bdee chain: physical network error
+      ---
+      duration_ms: 0.194204
+      ...
+    # Subtest: identical trace to the 909bdee chain: authorize returns no releaseCommitId → stops
+    ok 9 - identical trace to the 909bdee chain: authorize returns no releaseCommitId → stops
+      ---
+      duration_ms: 0.125881
+      ...
+    # Subtest: identical trace to the 909bdee chain: other state → no calls
+    ok 10 - identical trace to the 909bdee chain: other state → no calls
+      ---
+      duration_ms: 0.065437
+      ...
+    # Subtest: Standard commitHandoff keeps its guards, error formatting and the single dialog path
+    ok 11 - Standard commitHandoff keeps its guards, error formatting and the single dialog path
+      ---
+      duration_ms: 0.21604
+      ...
+    1..11
+ok 45 - P2-093b Standard mode is unchanged
+  ---
+  duration_ms: 2.529286
+  type: 'suite'
+  ...
+# Subtest: P2-093b N1: CROSS_SCHOOL_DENIED copy
+    # Subtest: 403 CROSS_SCHOOL_DENIED says the user is not a member of the selected school (X-School-Id)
+    ok 1 - 403 CROSS_SCHOOL_DENIED says the user is not a member of the selected school (X-School-Id)
+      ---
+      duration_ms: 0.117313
+      ...
+    # Subtest: another school's records stay an opaque 404 'not found or unavailable for this school'
+    ok 2 - another school's records stay an opaque 404 'not found or unavailable for this school'
+      ---
+      duration_ms: 0.075643
+      ...
+    1..2
+ok 46 - P2-093b N1: CROSS_SCHOOL_DENIED copy
+  ---
+  duration_ms: 0.252326
+  type: 'suite'
+  ...
+# Subtest: P2-093b N2: physical-handoff step recovered from server state after reload
+    # Subtest: release_authorized + releaseCommitId on this visit → physical is next (no local commit needed)
+    ok 1 - release_authorized + releaseCommitId on this visit → physical is next (no local commit needed)
+      ---
+      duration_ms: 0.333016
+      ...
+    # Subtest: handed_over → done; nothing enabled
+    ok 2 - handed_over → done; nothing enabled
+      ---
+      duration_ms: 0.133692
+      ...
+    # Subtest: never assumes a step from local state alone
+    ok 3 - never assumes a step from local state alone
+      ---
+      duration_ms: 0.098912
+      ...
+    # Subtest: mismatches never enable physical: other visit, missing releaseCommitId, different local commit
+    ok 4 - mismatches never enable physical: other visit, missing releaseCommitId, different local commit
+      ---
+      duration_ms: 0.075724
+      ...
+    # Subtest: recovered physical step is still blocked by stale / held boards
+    ok 5 - recovered physical step is still blocked by stale / held boards
+      ---
+      duration_ms: 0.159023
+      ...
+    # Subtest: the Enhanced ready-card also recovers physical after reload (server state only)
+    ok 6 - the Enhanced ready-card also recovers physical after reload (server state only)
+      ---
+      duration_ms: 0.063443
+      ...
+    # Subtest: panel passes visitId and shows a recovered notice (source pin)
+    ok 7 - panel passes visitId and shows a recovered notice (source pin)
+      ---
+      duration_ms: 0.133389
+      ...
+    1..7
+ok 47 - P2-093b N2: physical-handoff step recovered from server state after reload
+  ---
+  duration_ms: 1.115268
+  type: 'suite'
+  ...
+# Subtest: P2-085v seed guard (logic only — never contacts the demo)
+    # Subtest: no URL fails (unset, empty, empty --base-url)
+    ok 1 - no URL fails (unset, empty, empty --base-url)
+      ---
+      duration_ms: 1.0884
+      ...
+    # Subtest: demo localhost:4000 without opt-in fails
+    ok 2 - demo localhost:4000 without opt-in fails
+      ---
+      duration_ms: 0.344429
+      ...
+    # Subtest: demo localhost:3002 without opt-in fails
+    ok 3 - demo localhost:3002 without opt-in fails
+      ---
+      duration_ms: 0.154661
+      ...
+    # Subtest: demo 127.0.0.1:4000 without opt-in fails
+    ok 4 - demo 127.0.0.1:4000 without opt-in fails
+      ---
+      duration_ms: 0.186481
+      ...
+    # Subtest: demo 127.0.0.1:3002 without opt-in fails
+    ok 5 - demo 127.0.0.1:3002 without opt-in fails
+      ---
+      duration_ms: 0.176304
+      ...
+    # Subtest: demo 0.0.0.0:4000 without opt-in fails
+    ok 6 - demo 0.0.0.0:4000 without opt-in fails
+      ---
+      duration_ms: 0.09999
+      ...
+    # Subtest: demo 0.0.0.0:3002 without opt-in fails
+    ok 7 - demo 0.0.0.0:3002 without opt-in fails
+      ---
+      duration_ms: 0.076463
+      ...
+    # Subtest: demo [::1]:4000 without opt-in fails
+    ok 8 - demo [::1]:4000 without opt-in fails
+      ---
+      duration_ms: 0.089235
+      ...
+    # Subtest: demo [::1]:3002 without opt-in fails
+    ok 9 - demo [::1]:3002 without opt-in fails
+      ---
+      duration_ms: 0.129578
+      ...
+    # Subtest: opt-in other than exactly "1" does not allow
+    ok 10 - opt-in other than exactly "1" does not allow
+      ---
+      duration_ms: 0.211897
+      ...
+    # Subtest: explicit opt-in (env=1 or --allow-demo-seed) allows the demo target (logic only)
+    ok 11 - explicit opt-in (env=1 or --allow-demo-seed) allows the demo target (logic only)
+      ---
+      duration_ms: 1.058582
+      ...
+    # Subtest: temp port passes; --base-url wins over env
+    ok 12 - temp port passes; --base-url wins over env
+      ---
+      duration_ms: 0.198019
+      ...
+    # Subtest: invalid URL fails
+    ok 13 - invalid URL fails
+      ---
+      duration_ms: 0.233943
+      ...
+    1..13
+ok 48 - P2-085v seed guard (logic only — never contacts the demo)
+  ---
+  duration_ms: 4.98377
+  type: 'suite'
+  ...
+# Subtest: P2-085v live test reachability (fail, never skip)
+    # Subtest: assertApiReachable rejects connection refused on an unused port
+    ok 1 - assertApiReachable rejects connection refused on an unused port
+      ---
+      duration_ms: 44.204838
+      ...
+    # Subtest: rejects timeout, non-2xx and ok!=true health (stub fetch)
+    ok 2 - rejects timeout, non-2xx and ok!=true health (stub fetch)
+      ---
+      duration_ms: 53.417043
+      ...
+    # Subtest: integration-live.test.ts exits non-zero (no SKIP) against an unused port
+    ok 3 - integration-live.test.ts exits non-zero (no SKIP) against an unused port
+      ---
+      duration_ms: 459.279674
+      ...
+    1..3
+ok 49 - P2-085v live test reachability (fail, never skip)
+  ---
+  duration_ms: 557.137587
+  type: 'suite'
+  ...
+1..49
+# tests 270
+# suites 49
+# pass 270
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1815.020543
