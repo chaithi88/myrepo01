@@ -52,8 +52,9 @@ describe('P2-085t pickup school scope — Pine actor', () => {
     assert.doesNotMatch(s, /success|verified|released/i);
     const w = formatEnhancedDenial('WRONG_SCOPE', 'Visit not found in school scope');
     // P2-112t: neutral WRONG_SCOPE copy (also covers pass student not on this visit, P2-111).
-    assert.match(w, /^Not valid for this visit — not verified, nothing recorded/);
-    assert.doesNotMatch(w, /^Out of school scope/);
+    // P2-112t2: exact copy, no server-message suffix.
+    assert.equal(w, 'Not valid for this visit — not verified, nothing recorded');
+    assert.doesNotMatch(w, /school scope|Out of school/i);
   });
 });
 
