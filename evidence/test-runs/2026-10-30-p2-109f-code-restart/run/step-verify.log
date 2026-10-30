@@ -1,0 +1,31 @@
+=== p2109f step verify  2026-10-30 18:19:05 CDT  W=/workspace/rideguard-wt-devops-p2109f-serve @ ff0554ab  EV @ c782d49e ===
+  :4000 pid=440128 bind=127.0.0.1:4000  cwd=/workspace/rideguard-wt-devops-p2109f-serve/services/cloud-api SIGNAL_ACTUATION_ENABLED=false demo_helpers_set=0
+  :4100 pid=440274 bind=127.0.0.1:4100  cwd=/workspace/rideguard-wt-devops-p2109f-serve/services/edge SIGNAL_ACTUATION_ENABLED=false demo_helpers_set=0
+  :5173 pid=440227 bind=127.0.0.1:5173  cwd=/workspace/rideguard-wt-devops-p2109f-serve/apps/rcc SIGNAL_ACTUATION_ENABLED=false demo_helpers_set=0
+  :3002 pid=440303 bind=127.0.0.1:3002  cwd=/workspace/rideguard-wt-devops-p2109f-serve/apps/teacher-web SIGNAL_ACTUATION_ENABLED=false demo_helpers_set=0
+  :3003 pid=440305 bind=127.0.0.1:3003  cwd=/workspace/rideguard-wt-devops-p2109f-serve/apps/parent-web SIGNAL_ACTUATION_ENABLED=false demo_helpers_set=0
+  :3004 pid=440304 bind=127.0.0.1:3004  cwd=/workspace/rideguard-wt-devops-p2109f-serve/apps/delegate-web SIGNAL_ACTUATION_ENABLED=false demo_helpers_set=0
+CLOUD_DB_DRIVER=pg
+CLOUD_DATABASE_URL=postgresql://rideguard:***@127.0.0.1:5432/rideguard_cloud
+EDGE_DATA_DIR=/workspace/rideguard-wt-devops-p2038/services/edge/data
+  200 http://127.0.0.1:4000/health
+  200 http://127.0.0.1:4100/health
+  200 http://127.0.0.1:5173/
+  200 http://127.0.0.1:3002/
+  200 http://127.0.0.1:3003/
+  200 http://127.0.0.1:3004/
+{"ok":true,"service":"cloud-api","persistence":"pg"}
+{"ok":true,"actuationEnabled":false,"signalActuationEnabled":false,"simulationMode":true,"storage":true}
+  /v1/me 200 33333333-3333-4333-8333-333333333301 Oak RCC Operator roles=rcc_operator,pickup_staff
+  /v1/me 200 33333333-3333-4333-8333-333333333302 Oak Classroom Staff roles=classroom_staff
+  /v1/me 200 33333333-3333-4333-8333-333333333304 Oak School Admin roles=school_admin
+  /v1/me 200 33333333-3333-4333-8333-333333333305 Oak Enhanced Verifier roles=enhanced_verifier
+  /v1/me 200 33333333-3333-4333-8333-333333333306 Avery Quinn (demo) roles=guardian
+  /v1/me 200 33333333-3333-4333-8333-333333333307 Casey Quinn (demo) roles=guardian
+  /v1/me 200 33333333-3333-4333-8333-3333333333a6 Oak Pickup Staff (exception cover) roles=pickup_staff
+  Jordan …221: ready_for_pickup v1 visit=bbbb2222-2222-4222-8222-222222222211
+  rideguard_cloud: 0 row deltas (49 tables)
+  rideguard_cloud: schema unchanged
+  rideguard_edge: 0 row deltas (47 tables)
+  rideguard_edge: schema unchanged
+PASS: step verify — 6/6 health 200, 127.0.0.1-only, actuation false, /v1/me 200 x7, pages 200, Jordan ready_for_pickup v1, 0 row deltas + schema unchanged (both DBs)

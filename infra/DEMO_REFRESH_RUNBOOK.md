@@ -246,6 +246,9 @@ visit `bbbb2222-…11`, lane L1, Jordan), Pinecrest `…202`.
 > `release_authorized`/`handed_over` dismissal in another session of the same school and date (closed sessions count). A second same-date session
 > can still be created and started (policy question **pending with Chandra**, P2-115s); the student still shows in it, but commit and handoff
 > return 409 ALREADY_CONSUMED (in ENHANCED_SECURITY the handoff stops first at 403 AUTHORIZATION_INVALID: no commit in that session).
+> Since P2-109f (ff0554ab) RCC names the refusal: **`ALREADY_CONSUMED: Already released today. This student already has a release on this school
+> date.`** (+ server message) beside the student and in the banner, and that row's **"Advance handoff (sim)"** is disabled (`apps/rcc/src/lib/serverCodes.ts:64`,
+> `apps/rcc/src/components/BatchCard.tsx`).
 >
 > - **Do NOT click RCC "Open / start session".** This is the exact label in `apps/rcc/src/App.tsx:53`. It calls `openAndStartSession`,
 >   which runs `POST /v1/sessions` and then `POST /v1/sessions/:sessionId/start` (`apps/rcc/src/hooks/useLiveWorkspace.ts`).
@@ -254,7 +257,7 @@ visit `bbbb2222-…11`, lane L1, Jordan), Pinecrest `…202`.
 >   **`POST /v1/sessions/:sessionId/start`** (`services/cloud-api/src/routes/register.ts:157`, `:188`). Don't reopen a closed one either
 >   (`POST /v1/sessions/:sessionId/reopen`, `:250`).
 > - Every scripted step uses the existing session bbbb…201 only. None creates or starts a session (P2-109d audit; see the
->   [P2-109e DEMO_SCRIPT](../evidence/test-runs/2026-10-30-p2-109e-code-restart/DEMO_SCRIPT.md)).
+>   [P2-109f DEMO_SCRIPT](../evidence/test-runs/2026-10-30-p2-109f-code-restart/DEMO_SCRIPT.md)).
 
 > **P2-109 live cutover (rev 4):** the live run writes no journey data (k\*, v, g–j and x are refused on :5432/:4000). Journeys are verified only by
 > `cutover.sh cv` on an identical post-0018 copy (:55432/:4910). Chandra performs the live journeys per
@@ -279,6 +282,14 @@ visit `bbbb2222-…11`, lane L1, Jordan), Pinecrest `…202`.
 > No migration/database/seed change; schema unchanged, 0 row deltas. The 2026-09-25 release inventory was empty before and after the restart.
 > Arrangement A plus a second-same-date-session probe were re-run on an identical post-restart copy, not live (:55432/:4910). The live RCC
 > does not include P2-118r's ALREADY_CONSUMED refusal mapping (merged after f5a52e12).
+>
+> **P2-109f (ff0554ab, code-only restart 2026-10-30 6:19 PM CT):** the live demo now runs ff0554ab, served from the detached worktree
+> `/workspace/rideguard-wt-devops-p2109f-serve` (p2109e-serve is stopped but kept). Follow
+> [DEMO_SCRIPT.md](../evidence/test-runs/2026-10-30-p2-109f-code-restart/DEMO_SCRIPT.md). Runtime delta from f5a52e12 is apps/rcc only (P2-118r/r2;
+> QA P2-108i PASS, Security P2-118s GO): **this supersedes the P2-109e "RCC shows a generic error" note** — RCC now shows
+> `ALREADY_CONSUMED: Already released today. …` and disables "Advance handoff (sim)" on that row. No migration/database/seed change; schema unchanged,
+> 0 row deltas; 2026-09-25 release inventory unchanged (empty). Arrangement A + the second-same-date-session probe re-run on an identical post-restart
+> copy, not live (:55432/:4910, ff0554ab API).
 
 Rule: validate ≠ consume. No **delegate** reserve-release / commit-consumption in the demo, no QR-bypass, no delegate-without-QR.
 **P2-109 demo arrangement (RG Coordinator 2:32 PM CT 2026-10-30, under Chandra's mandate to verify the principal journeys):**

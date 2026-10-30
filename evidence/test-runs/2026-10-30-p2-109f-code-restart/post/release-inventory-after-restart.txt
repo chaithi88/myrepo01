@@ -1,0 +1,25 @@
+# 2026-10-30 18:19:20 CDT read-only after restart
+## sessions (all)
+id | school_id | school_date | status | mode | version | created_at
+bbbb2222-2222-4222-8222-222222222201 | 22222222-2222-4222-8222-222222222201 | 2026-09-25 | active | ENHANCED_SECURITY | 1 | 2026-09-25 16:23:41.831739-05
+54860825-d5bf-4a22-871d-52903884630d | 22222222-2222-4222-8222-222222222201 | 2026-10-09 | closed | STANDARD | 3 | 2026-10-09 13:15:35.513582-05
+## scope sessions
+id | school_date | status
+bbbb2222-2222-4222-8222-222222222201 | 2026-09-25 | active
+54860825-d5bf-4a22-871d-52903884630d | 2026-10-09 | closed
+## A. committed release_reservation (release_commit_id set) — counts as a release for P2-115b
+student_id | display_name | session_id | school_date | visit_id | release_commit_id | delegation_id | guardian_user_id | created_at | expires_at
+## B. student_dismissal release_authorized / handed_over — counts as a release for P2-115b
+student_id | display_name | session_id | school_date | visit_id | state | version | release_commit_id
+## C. context: all student_dismissal rows in scope (any state)
+student_id | display_name | session_id | school_date | visit_id | state | version | release_commit_id
+44444444-4444-4444-8444-444444444404 | Jordan Quinn | bbbb2222-2222-4222-8222-222222222201 | 2026-09-25 | bbbb2222-2222-4222-8222-222222222211 | ready_for_pickup | 1 | 
+44444444-4444-4444-8444-444444444405 | Riley Quinn | 54860825-d5bf-4a22-871d-52903884630d | 2026-10-09 |  | held | 2 | 
+## D. context: uncommitted release_reservation rows in scope (do NOT count)
+id | student_id | session_id | visit_id | created_at | expires_at
+## E. audit_event (all; timestamps)
+action | entity_type | entity_id | session_id | outcome | recorded_at
+create_session | dismissal_session | 54860825-d5bf-4a22-871d-52903884630d |  | success | 2026-10-09 13:15:35.513582-05
+hold_dismissal | student_dismissal | dddd0460-0460-4460-8460-046000000046 |  | success | 2026-10-09 13:15:43.597359-05
+session_close | dismissal_session | 54860825-d5bf-4a22-871d-52903884630d | 54860825-d5bf-4a22-871d-52903884630d | success | 2026-10-09 13:15:52.973-05
+guardian_arrival_confirm | visit_party | 0234023d-d18b-42f0-a41d-d2689396ec13 | bbbb2222-2222-4222-8222-222222222201 | success | 2026-10-16 10:46:15.556-05
