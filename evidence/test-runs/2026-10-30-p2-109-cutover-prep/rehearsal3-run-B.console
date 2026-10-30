@@ -1,0 +1,42 @@
+B	delegate	d-create-delegation-404	POST /v1/delegations	201	active
+B	delegate	d-claim-get-404	GET /v1/claims/{claimToken}	200	eligible
+B	delegate	d-approve-access-404	POST /v1/claims/{claimToken}/approve-access	200	eligible
+B	delegate	d-present-404	POST /v1/claims/{claimToken}/presentations	200	eligible
+B	delegate	d-validate-404	POST /v1/qr-presentations/validate	200	active
+  validate valid=true reason=null rev=1
+  last validate audit: visit_party.qr_validate_replace 0234023d-d18b-42f0-a41d-d2689396ec13
+B	delegate	d-driver-verification-404	POST /v1/visits/bbbb2222-2222-4222-8222-222222222211/driver-verifications	201	
+B	delegate	d-reserve-404	POST /v1/delegations/df5f1ec5-9b0c-4293-8c7e-ec8305a5e330/reserve-release	200	
+B	delegate	d-commit-404	POST /v1/delegations/df5f1ec5-9b0c-4293-8c7e-ec8305a5e330/commit-consumption	200	
+  dismissal 44444444-4444-4444-8444-444444444404: bbbb2222-2222-4222-8222-222222222221 v1 ready_for_pickup
+B	delegate	d-handoff-404	POST /v1/dismissals/bbbb2222-2222-4222-8222-222222222221/handoff	200	release_authorized
+B	guardian	v-create-visit-44444444-4444-4444-8444-444444444405	POST /v1/visits	201	queued
+B	guardian	g-arrival-405	POST /v1/visits/8ccb4a49-c178-4b86-a744-1d552c44c6f4/guardian-arrival	200	created:true
+B	guardian	g-driver-verification-405	POST /v1/visits/8ccb4a49-c178-4b86-a744-1d552c44c6f4/driver-verifications	201	
+B	guardian	g-reserve-405	POST /v1/visits/8ccb4a49-c178-4b86-a744-1d552c44c6f4/students/44444444-4444-4444-8444-444444444405/reserve-release	200	
+B	guardian	g-commit-405	POST /v1/release-reservations/4a6889e3-b828-4c63-a36e-19602265527e/commit-consumption	200	
+  dismissal 44444444-4444-4444-8444-444444444405: 86baed96-0646-41a8-b6a4-3064bfa9bdc0 v1 expected
+B	guardian	g-handoff-405	POST /v1/dismissals/86baed96-0646-41a8-b6a4-3064bfa9bdc0/handoff	403	AUTHORIZATION_INVALID
+--- …11 party before/after
+44444444-4444-4444-8444-444444444404|0234023d-d18b-42f0-a41d-d2689396ec13|33333333-3333-4333-8333-333333333306|-|checkpoint_confirm|2026-10-16 10:46:15.556-05
+44444444-4444-4444-8444-444444444404|0234023d-d18b-42f0-a41d-d2689396ec13|-|df5f1ec5-9b0c-4293-8c7e-ec8305a5e330|qr_validate|2026-10-30 14:34:01.075-05
+…11 party row MODIFIED
+--- deltas
+audit_event +6
+delegation +1
+delegation_claim +1
+driver_verification +2
+idempotency_record +10
+qr_presentation +1
+release_reservation +2
+student_dismissal +1
+vehicle_visit +1
+visit_party +1
+visit_student +1
+--- audit
+driver_verification.recorded|2
+guardian_arrival_confirm|1
+release.commit|1
+release.reserve|1
+visit_party.qr_validate_replace|1
+leak-scan done

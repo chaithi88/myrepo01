@@ -66,3 +66,13 @@ PGPASSWORD=rideguard psql -h 127.0.0.1 -p 55432 -U rideguard -X -At -d postgres 
 git log --oneline d8a7a17..66775d3 -- services/cloud-api | cat; echo '--- POST /v1/delegations at 66775d3 (path/body/headers):'; git show 66775d3:services/cloud-api/src/routes/register.ts | sed -n '1264,1301p'; echo '--- diff of that route d8a7a17..66775d3:'; git diff d8a7a17 66775d3 -- services/cloud-api/src/routes/register.ts | cat; echo '--- other cutover routes unchanged in register.ts? (hunks above are the only changes)'; git diff --stat d8a7a17 66775d3 -- services/cloud-api | cat; echo '--- rehearsal result (cloud-api built from this worktree = 66775d3 code):'; jq -c '{label,method,path,headersSent,status,state:.body.state,rev:.body.authorizationRevision,claimToken:.body.claimToken}' evidence/test-runs/2026-10-30-p2-109-cutover-prep/rehearsal-run/probes/g-create-delegation.json
 # [6a] 2026-10-30T14:24:07-0500
 PGPASSWORD=rideguard PGOPTIONS='-c default_transaction_read_only=on' psql -h 127.0.0.1 -p 5432 -U rideguard -X -v ON_ERROR_STOP=1 -d rideguard_cloud -f evidence/test-runs/2026-10-30-p2-109-cutover-prep/scripts/second-pair.sql
+# [7a] 2026-10-30T14:31:53-0500
+scripts/restore-p2092-throwaway.sh p2109_arrA_cloud
+# [7a] 2026-10-30T14:31:57-0500
+/workspace/rideguard-wt-devops-p2109/evidence/test-runs/2026-10-30-p2-109-cutover-prep/scripts/restore-p2092-throwaway.sh p2109_arra_cloud
+# [7b] 2026-10-30T14:33:40-0500
+/workspace/rideguard-wt-devops-p2109/evidence/test-runs/2026-10-30-p2-109-cutover-prep/scripts/restore-p2092-throwaway.sh p2109_arrb_cloud
+# [7c] 2026-10-30T14:33:41-0500
+/workspace/rideguard-wt-devops-p2109/evidence/test-runs/2026-10-30-p2-109-cutover-prep/scripts/restore-p2092-throwaway.sh p2109_arrc_cloud
+# [7d] 2026-10-30T14:34:35-0500
+/workspace/rideguard-wt-devops-p2109/evidence/test-runs/2026-10-30-p2-109-cutover-prep/scripts/restore-p2092-throwaway.sh p2109_arrd_cloud
