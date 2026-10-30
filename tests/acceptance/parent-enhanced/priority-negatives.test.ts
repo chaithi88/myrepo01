@@ -106,8 +106,11 @@ describe('AB-PD / P2-007 priority: forwarded QR ≠ identity (AB-PD-10)', () => 
       opaqueToken: token,
       studentId: IDS.studentRiley,
     });
+    // P2-108e (QA fixture fix, assertions unchanged): since P2-111 (NF-17) a pass only validates on a visit that
+    // carries its student. The default seeded visit is Jordan-only, so validate this Riley pass on a Riley visit.
+    const visitId = await prepareEnhancedVisitBinding(h, { studentId: IDS.studentRiley });
 
-    const v = await validateQr(h.app, { opaqueToken: token, idem: 'abpd10-validate' });
+    const v = await validateQr(h.app, { opaqueToken: token, visitId, idem: 'abpd10-validate' });
     assert.equal(v.statusCode, 200, v.body);
     assert.equal(v.json().valid, true);
     const body = v.json() as Record<string, unknown>;

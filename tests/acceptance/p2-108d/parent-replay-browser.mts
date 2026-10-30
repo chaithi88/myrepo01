@@ -8,8 +8,8 @@
  *  B2 a same-key create replay (simulated client retry: the 2nd POST is re-sent with the 1st request's
  *     Idempotency-Key and body via page.route) shows NO claim link (no /claims/ href or text, no /d/<token>, and not the
  *     seeded Jordan link) and shows the "link shown only once" message.
- *     Brief literal 'link shown only once' is checked separately (FINDING if absent); the semantic check accepts
- *     /not shown again|shown only once|issued only once/i.
+ *     P2-108e (Coordinator ruling on P2-108d F1: the current copy is acceptable): B2.h/B2.i now assert the ACTUAL copy,
+ *     strictly (no FINDING status): the inline replay note says 'not shown again' and the banner says 'issued only once'.
  * Screenshots are taken AFTER assertions with every token rewritten to <redacted> in the DOM.
  */
 import fs from 'node:fs';
@@ -133,10 +133,9 @@ try {
   const row = page.getByTestId('deleg-list').locator('.list__item').filter({ hasText: 'P2-108d UI Delegate' });
   const rowsTxt = (await row.allInnerTexts()).join(' || ');
   rec('B2.g', 'replay: the replayed delegation row (P2-108d UI Delegate) shows no pass path / seeded link / first token', (await row.count()) >= 1 && !/\/d\//.test(rowsTxt) && !rowsTxt.includes(SEEDED), `rows=${await row.count()}`);
-  const allVisible = (await unavailable.isVisible().catch(() => false)) ? (await unavailable.innerText()) + ' | ' + statusTxt : statusTxt;
-  rec('B2.h', "replay: 'shown only once' message visible (semantic: /not shown again|shown only once|issued only once/i)", /not shown again|shown only once|issued only once/i.test(allVisible), `text=${allVisible}`);
-  const literal = /link shown only once/i.test(await panel.innerText());
-  rec('B2.i', "replay: literal brief text 'link shown only once' visible", literal, literal ? '' : `literal absent; UI says: ${allVisible}`, true);
+  const inlineTxt = (await unavailable.isVisible().catch(() => false)) ? await unavailable.innerText() : '';
+  rec('B2.h', "replay: inline note visible and says 'not shown again' (actual copy, F1 ruling)", /not shown again/i.test(inlineTxt), `inline=${inlineTxt || '<deleg-claim-unavailable not visible>'}`);
+  rec('B2.i', "replay: banner says 'issued only once' (actual copy, F1 ruling)", /issued only once/i.test(statusTxt), `banner=${statusTxt}`);
   await page.getByTestId('deleg-list').locator('.list__item').filter({ hasText: 'P2-108d UI Delegate' }).first().waitFor();
   const allRows = await page.getByTestId('deleg-list').locator('.list__item').allInnerTexts();
   const seededRows = allRows.filter((t) => t.includes(SEEDED)).map((t) => t.split('\n')[0]);

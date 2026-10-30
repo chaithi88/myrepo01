@@ -1,0 +1,8 @@
+Harness incident (QA, not product) 2026-10-30 14:50 CDT:
+run-p2091.sh was launched from a shell that still exported RG_QA_PG_ROOT=/tmp/rg-qa-p2108e-pg (my item 1/2 throwaway PG,
+port 55580). run-p2091.sh line 22 honours an inherited RG_QA_PG_ROOT (forces port 55480), so its own PG on 55480 used
+that ROOT and its teardown "stop" removed /tmp/rg-qa-p2108e-pg at 14:50:33 CDT, orphaning the 55580 postmaster (pid 175453,
+data dir deleted). Journeys themselves ran on their own 55480 PG and are unaffected (58/0/1/0).
+Fix: killed pid 175453 with SIGINT at 2026-10-30 14:50:54 CDT (QA-owned, port 55580; 55580 free afterwards); restarted a fresh
+throwaway PG with a new ROOT for items 4-7; run-p2091 runs from now on with RG_QA_PG_* unset. Items 1-2 had completed and
+their DBs were dropped before the incident. Demo untouched (runner's own PID check: unchanged).

@@ -1,0 +1,154 @@
+▶ P2-108e item 2: QR validate refuses a pass on a visit its student is not on (real HTTP, TCP pg)
+  ✔ E1 setup via API: Riley pass (create -> claim -> approve -> presentation); W2 = Bob-only visit; VR = Riley visit (69.670359ms)
+  ✖ E2 Riley pass on W1 (seeded Jordan-only visit) -> 200 valid:false WRONG_SCOPE; no visit_party / audit / reservation / outbox write; visit + delegation unchanged (43.08904ms)
+    AssertionError [ERR_ASSERTION]: E2/W1 valid must be false: 200 {"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"dea399cd-df26-4d0d-9154-6e490a70acd1","studentId":"44444444-4444-4444-8444-444444444405","state":"active","authorizationRevision":1,"consumed":false,"visitId":"bbbb2222-2222-4222-8222-222222222211","sessionI
+    
+    true !== false
+    
+        at assertRefusedNothingWritten (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108e/qr-validate-wrong-visit.test.ts:93:10)
+        at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108e/qr-validate-wrong-visit.test.ts:145:83)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: true,
+      expected: false,
+      operator: 'strictEqual'
+    }
+
+  ✖ E3 Riley pass on W2 (Bob-only visit) -> 200 valid:false WRONG_SCOPE; nothing written; visit unchanged (42.113854ms)
+    AssertionError [ERR_ASSERTION]: E3/W2 valid must be false: 200 {"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"dea399cd-df26-4d0d-9154-6e490a70acd1","studentId":"44444444-4444-4444-8444-444444444405","state":"active","authorizationRevision":1,"consumed":false,"visitId":"35317b7f-0763-4b33-8bb0-a2ca201cf284","sessionI
+    
+    true !== false
+    
+        at assertRefusedNothingWritten (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108e/qr-validate-wrong-visit.test.ts:93:10)
+        at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108e/qr-validate-wrong-visit.test.ts:148:31)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: true,
+      expected: false,
+      operator: 'strictEqual'
+    }
+
+  ✖ E4 refusal discloses no student / delegation identifiers of the pass (minimal display fields) (0.626772ms)
+    AssertionError [ERR_ASSERTION]: refusal echoes studentId(A)
+        at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108e/qr-validate-wrong-visit.test.ts:153:91)
+        at Test.runInAsyncScope (node:async_hooks:206:9)
+        at Test.run (node:internal/test_runner/test:796:25)
+        at Suite.processPendingSubtests (node:internal/test_runner/test:526:18)
+        at Test.postRun (node:internal/test_runner/test:889:19)
+        at Test.run (node:internal/test_runner/test:835:12)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: false,
+      expected: true,
+      operator: '=='
+    }
+
+  ✔ E5 same pass on the correct visit VR afterwards -> 200 valid:true, not consumed (wrong-visit attempts did not burn it); party recorded for VR (16.165928ms)
+  ✖ E6 after a successful validate, the wrong visit W1 is still refused with nothing written; VR still valid (idempotent) (21.20446ms)
+    AssertionError [ERR_ASSERTION]: E6/W1 valid must be false: 200 {"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"dea399cd-df26-4d0d-9154-6e490a70acd1","studentId":"44444444-4444-4444-8444-444444444405","state":"active","authorizationRevision":1,"consumed":false,"visitId":"bbbb2222-2222-4222-8222-222222222211","sessionI
+    
+    true !== false
+    
+        at assertRefusedNothingWritten (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108e/qr-validate-wrong-visit.test.ts:93:10)
+        at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108e/qr-validate-wrong-visit.test.ts:169:5)
+        at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async Test.run (node:internal/test_runner/test:797:9)
+        at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+      generatedMessage: false,
+      code: 'ERR_ASSERTION',
+      actual: true,
+      expected: false,
+      operator: 'strictEqual'
+    }
+
+✖ P2-108e item 2: QR validate refuses a pass on a visit its student is not on (real HTTP, TCP pg) (1663.849017ms)
+ℹ tests 6
+ℹ suites 1
+ℹ pass 2
+ℹ fail 4
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2054.247422
+
+✖ failing tests:
+
+test at tests/acceptance/p2-108e/qr-validate-wrong-visit.test.ts:2:9827
+✖ E2 Riley pass on W1 (seeded Jordan-only visit) -> 200 valid:false WRONG_SCOPE; no visit_party / audit / reservation / outbox write; visit + delegation unchanged (43.08904ms)
+  AssertionError [ERR_ASSERTION]: E2/W1 valid must be false: 200 {"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"dea399cd-df26-4d0d-9154-6e490a70acd1","studentId":"44444444-4444-4444-8444-444444444405","state":"active","authorizationRevision":1,"consumed":false,"visitId":"bbbb2222-2222-4222-8222-222222222211","sessionI
+  
+  true !== false
+  
+      at assertRefusedNothingWritten (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108e/qr-validate-wrong-visit.test.ts:93:10)
+      at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108e/qr-validate-wrong-visit.test.ts:145:83)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual'
+  }
+
+test at tests/acceptance/p2-108e/qr-validate-wrong-visit.test.ts:2:10150
+✖ E3 Riley pass on W2 (Bob-only visit) -> 200 valid:false WRONG_SCOPE; nothing written; visit unchanged (42.113854ms)
+  AssertionError [ERR_ASSERTION]: E3/W2 valid must be false: 200 {"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"dea399cd-df26-4d0d-9154-6e490a70acd1","studentId":"44444444-4444-4444-8444-444444444405","state":"active","authorizationRevision":1,"consumed":false,"visitId":"35317b7f-0763-4b33-8bb0-a2ca201cf284","sessionI
+  
+  true !== false
+  
+      at assertRefusedNothingWritten (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108e/qr-validate-wrong-visit.test.ts:93:10)
+      at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108e/qr-validate-wrong-visit.test.ts:148:31)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual'
+  }
+
+test at tests/acceptance/p2-108e/qr-validate-wrong-visit.test.ts:2:10399
+✖ E4 refusal discloses no student / delegation identifiers of the pass (minimal display fields) (0.626772ms)
+  AssertionError [ERR_ASSERTION]: refusal echoes studentId(A)
+      at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108e/qr-validate-wrong-visit.test.ts:153:91)
+      at Test.runInAsyncScope (node:async_hooks:206:9)
+      at Test.run (node:internal/test_runner/test:796:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:526:18)
+      at Test.postRun (node:internal/test_runner/test:889:19)
+      at Test.run (node:internal/test_runner/test:835:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '=='
+  }
+
+test at tests/acceptance/p2-108e/qr-validate-wrong-visit.test.ts:2:11680
+✖ E6 after a successful validate, the wrong visit W1 is still refused with nothing written; VR still valid (idempotent) (21.20446ms)
+  AssertionError [ERR_ASSERTION]: E6/W1 valid must be false: 200 {"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"dea399cd-df26-4d0d-9154-6e490a70acd1","studentId":"44444444-4444-4444-8444-444444444405","state":"active","authorizationRevision":1,"consumed":false,"visitId":"bbbb2222-2222-4222-8222-222222222211","sessionI
+  
+  true !== false
+  
+      at assertRefusedNothingWritten (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108e/qr-validate-wrong-visit.test.ts:93:10)
+      at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2108q/tests/acceptance/p2-108e/qr-validate-wrong-visit.test.ts:169:5)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async Test.run (node:internal/test_runner/test:797:9)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:526:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual'
+  }
