@@ -1,0 +1,35 @@
+closed-port proof at 2026-10-30 13:59:32 CDT; port 55499 listeners: 0
+cmd: RG_QA_PG_ADMIN_URL=postgres://rg_qa_p2108:***@127.0.0.1:55499/postgres node --import tsx tests/acceptance/p2-108/make-migrated-db.ts rg_qa_p2108_closedport
+Error: connect ECONNREFUSED 127.0.0.1:55499
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1608:16) {
+  errno: -111,
+  code: 'ECONNREFUSED',
+  syscall: 'connect',
+  address: '127.0.0.1',
+  port: 55499
+}
+exit=1
+
+cmd: RG_TEST_TCP_PG=1 RG_QA_PG_ADMIN_URL=<55499> node --import tsx --test test/invitation-token-idempotency-p2-105.test.ts (cloud-api)
+  ✔ (3)+(1) first 201 returns a working acceptToken; the stored idempotency row has no acceptToken and no token substring (29.713345ms)
+  ✔ (2) same-key replay returns the same invitation (201, no new row) without acceptToken, before and after the token is used (9.868723ms)
+  ✔ (4) same key with a different body → 409 IDEMPOTENCY_KEY_REUSE; stored request_hash and body unchanged (9.68561ms)
+✔ P2-105 invitation acceptToken not stored or replayed via idempotency (sqljs) (184.737904ms)
+  ✔ (3)+(1) first 201 returns a working acceptToken; the stored idempotency row has no acceptToken and no token substring (30.912664ms)
+  ✔ (2) same-key replay returns the same invitation (201, no new row) without acceptToken, before and after the token is used (26.394096ms)
+  ✔ (4) same key with a different body → 409 IDEMPOTENCY_KEY_REUSE; stored request_hash and body unchanged (16.981582ms)
+✔ P2-105 invitation acceptToken not stored or replayed via idempotency (pglite) (2156.37992ms)
+  ✖ (3)+(1) first 201 returns a working acceptToken; the stored idempotency row has no acceptToken and no token substring
+  ✖ (2) same-key replay returns the same invitation (201, no new row) without acceptToken, before and after the token is used
+  ✖ (4) same key with a different body → 409 IDEMPOTENCY_KEY_REUSE; stored request_hash and body unchanged
+✖ P2-105 invitation acceptToken not stored or replayed via idempotency (pg) (50.935296ms)
+  Error: connect ECONNREFUSED 127.0.0.1:55499
+    code: 'ECONNREFUSED',
+ℹ tests 9
+ℹ pass 6
+ℹ fail 0
+✖ failing tests:
+✖ (3)+(1) first 201 returns a working acceptToken; the stored idempotency row has no acceptToken and no token substring
+✖ (2) same-key replay returns the same invitation (201, no new row) without acceptToken, before and after the token is used
+exit=1
+end 2026-10-30 13:59:35 CDT
