@@ -56,3 +56,41 @@ tsc 0; npm test sql.js 1083 pass/0 fail/1 skip (1084), PGlite same; teacher-web 
 
 ## Environment and teardown
 pg 18.4 private copy /tmp/pg-p2108s on 127.0.0.1:55883, scram, pw 0600 file (never logged). 25 DBs rg_sec_p2108s_*, each dropped; 0 leftover; guard 25/25 on 55883, 0 on 5432/rideguard_cloud; cluster stopped, port free, /tmp removed, source manifest identical (5a7749a4…). Secret scans hit=0.
+
+---
+# Phase 2: local main 66775d3 (d8a7a17 + Backend P2-110), (B) ae8ac65 review, (C) QR validate binding
+Evidence: `evidence/test-runs/2026-10-30-p2-108s-security-fix-recheck/66775d3/` (README.md has the full tables). Detached product worktrees; no product code changed.
+
+| Item | Result | Evidence |
+|---|---|---|
+| Diff 1db6e61..66775d3 | Product delta = ae8ac65 (parent-web) + P2-110 (cloud-api register/delegationService/guardianService/idempotency + test) + contracts/acceptance/docs. As stated. | README §1 |
+| P2-110 same-key create race | **Fix verified.** Pre (d8a7a17) on pg: S2 12/24 rounds 201+500 and 12 duplicate delegations; S3 12x500, 6 triple-delegation rounds; F1/F2 orphans on every driver. Post (66775d3): pg 24x2 and 12x3 (two runs) exactly one tokened 201, losers tokenless replay or 409 REUSE, 5xx 0, 1 delegation + 1 claim, 0 orphans, no token in idempotency_record or loser bodies, winner token works, DB-derived bearers usable 0; F1/F2 rollback leaves 0/0/0 and the retry gives 1/1/1. sqljs/PGlite clean. | probe-p2110s-deleg-*.log |
+| P2-110(c) VERSION_CONFLICT message | Generic, no ids/PII/versions. OK. | guardianService throwLostInvitationTransition |
+| NF-13 / NF-15 / NF-16 + short regression | Stay CLOSED; all 10 probes pass on sqljs, PGlite, pg | runner-*.out |
+| (B) ae8ac65 claimToken exposure | No new exposure: create-response only, React state, text render, no console, no storage, no query string | README §4 |
+| (B) synth-claim-jordan aid | **OBS-6**: not flag-gated (only by seeded delegationId); cannot produce a real token; publicly known bearer if the synthetic seed ships. OK for the local demo; gate/strip before any non-local deployment (G1 prerequisite). | cloudClient.ts:176-185, seed.ts:436-447, index.ts:18-21 |
+| (C) QR validate student-to-visit binding | **NF-17, Low.** validate returns valid:true and writes a visit_party row + audit for a student not on the visit (Q1), after a plan change (Q4a/b) and on a wrong-day session (Q6). The wrong child is NOT released: reserve/commit/handoff refuse on all 3 drivers (VISIT_MISMATCH / STUDENT_MISMATCH / DELEGATION_DATE_MISMATCH / NOT_ASSOCIATED / AUTHORIZATION_INVALID / RELEASE_COMMIT_MISMATCH). Cross-school -> WRONG_SCOPE, no writes. **Does not block the demo refresh.** | probe-p2108s-qr-wrongchild-*.log; authorizationProtocolService.ts:457-:640 |
+| Suites on 66775d3 | tsc 0; npm sql.js 1097/0/1 skip (1098); PGlite same; teacher-web 270/270; parent-web 79/79; contracts 213/0 | regression.out |
+
+## NF-17 (new): QR validate does not bind the grant's student to the target visit
+- Where: register.ts:1351 -> authorizationProtocolService.ts:457 validateQrPresentation. Visit is checked only for school (:466); grant only for school (:522), state and creator eligibility (:592). Then recordDelegateVisitParty (:346, call :619) writes visit_party (visit, grant.student_id) and returns valid:true. There is no visit_student, dismissal-binding or session-date check.
+- Severity: Low. Wrongful child release is blocked downstream (assertEnhancedVisitBinding :252 -> assertVisitStudentLink :122/:267 and assertDelegationDate :152/:265 at reserve; re-checked at commit :1117/:1250; handoff isAssociatedWithVisit dismissalService.ts:560 and findCommittedConsumption :579/:615). Residual: misleading green badge at the wrong car or day (spec 05:15 expects the scan to verify school/session/window), plus stray visit_party/audit attribution. Not High, because the evidence shows the release is blocked downstream on all 3 drivers.
+- Fix: before recordDelegateVisitParty, require visit_student (visit, grant.student_id), the student's dismissal in the visit session unbound or bound to this visit, delegation.school_date == the session's school_date, and the visit not disassociated. Otherwise return valid:false with a neutral reasonCode (WRONG_SCOPE, or a newly contracted VISIT_MISMATCH) and write nothing. Add tests for Q1/Q4a/Q4b/Q6. Owner: Backend; contract note: Architect.
+- Blocks 66775d3 demo refresh: **NO.**
+
+## Disposition for 66775d3 (local synthetic demo only): **GO-with-notes**
+Notes: NF-17 Low (new, non-blocking), OBS-6 (demo aid), NF-14 Medium still open, Q5 for Chandra. d8a7a17 is reported only as the pre-P2-110 control in the diff. No production or G1 claim.
+
+## Open findings (after phase 2)
+| ID | Severity | Status | Owner | Note |
+|---|---|---|---|---|
+| NF-17 (new) | Low | Open | Backend (+ Architect contract) | QR validate missing student/visit/session-date binding; release blocked downstream |
+| OBS-6 (new) | obs | Open | Parent/Backend/DevOps | synth-claim-jordan aid not flag-gated; gate/strip before non-local deploy |
+| NF-14 | Medium | Open | Chandra (policy) -> Architect/Backend | person_ref not bound to party |
+| Q5 | question | Open | Chandra | approve without guardian accept (pending_guardian_approval / proposed) |
+| RF-5, NF-6, OBS-1..5, C1, AUD-R, Q1-Q4 | — | unchanged | — | as above |
+| RG-016, SEC-004 | — | Open | — | not closed by Security |
+Closed in phase 2: none new (NF-13/15/16 re-verified closed on 66775d3). P2-110 race: fix verified (it was Backend's own report, not a Security NF id).
+
+## Phase-2 environment and teardown
+pg 18.4 private copy on 127.0.0.1:55883; 15 DBs rg_sec_p2108s_*, each dropped, 0 leftover; guard 15/15 on 55883 with masked URL, 0 on 5432/rideguard_cloud; cluster stopped, port free, /tmp removed; source manifest identical (5a7749a4…, 1037). Secret scans hit=0. Product worktrees -66775d3 and -demo left in place (detached, local only).
