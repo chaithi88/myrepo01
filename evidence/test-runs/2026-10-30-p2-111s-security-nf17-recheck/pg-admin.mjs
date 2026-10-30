@@ -1,6 +1,6 @@
 // P2-106s: run one admin SQL statement on the throwaway cluster (guarded: 127.0.0.1, not 5432, not rideguard_cloud). Prints rows; never prints the URL.
 import { createRequire } from 'node:module';
-const require = createRequire('/workspace/rideguard-wt-security-p2108s/services/cloud-api/package.json');
+const require = createRequire('/workspace/rideguard-wt-security-p2111s/services/cloud-api/package.json');
 const pg = require('pg');
 const u = new URL(process.env.RG_QA_PG_ADMIN_URL);
 if (u.hostname !== '127.0.0.1' || u.port === '' || +u.port === 5432 || /rideguard_cloud/.test(u.pathname)) { console.error('REFUSE'); process.exit(2); }
