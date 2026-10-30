@@ -238,20 +238,23 @@ visit `bbbb2222-…11`, lane L1, Jordan), Pinecrest `…202`.
 
 ### 7b. Delegate journey (QR validation only)
 
-> **⚠️ STOP — NF-18 OPEN (High): do NOT open or start a dismissal session during the demo**
+> **⚠️ Do NOT open or start a second dismissal session during the demo (NF-18 fixed in f5a52e12; policy pending)**
 >
-> **Added P2-109d (Coordinator, 4:10 PM CT Oct 30).** NF-18 is open (High) from Security P2-114s, and the Backend fix **P2-115b is pending**.
-> On e87e7be9, two ACTIVE sessions on the same school date let the same student be **released twice**, including to a different party.
-> RCC's button doesn't check for an existing active session, and the API accepts any `schoolDate`. Oak RCC, Oak Admin and Pine RCC can all
-> trigger it (rcc_operator / school_admin).
+> **P2-109e (replaces the P2-109d "NF-18 OPEN" warning).** Backend P2-115b is live in f5a52e12: **one release per student per school date,
+> enforced across sessions.** Commit, handoff and confirm-physical refuse with **`409 ALREADY_CONSUMED` "This student already has a release on
+> this school date"** (`services/cloud-api/src/services/studentDateRelease.ts:24`) when the student already has a committed reservation or a
+> `release_authorized`/`handed_over` dismissal in another session of the same school and date (closed sessions count). A second same-date session
+> can still be created and started (policy question **pending with Chandra**, P2-115s); the student still shows in it, but commit and handoff
+> return 409 ALREADY_CONSUMED (in ENHANCED_SECURITY the handoff stops first at 403 AUTHORIZATION_INVALID: no commit in that session).
 >
 > - **Do NOT click RCC "Open / start session".** This is the exact label in `apps/rcc/src/App.tsx:53`. It calls `openAndStartSession`,
->   which runs `POST /v1/sessions` and then `POST /v1/sessions/:sessionId/start` (`apps/rcc/src/hooks/useLiveWorkspace.ts:455-472`).
+>   which runs `POST /v1/sessions` and then `POST /v1/sessions/:sessionId/start` (`apps/rcc/src/hooks/useLiveWorkspace.ts`).
 > - **Do NOT create or start a session through the API** while the demo session **bbbb2222-2222-4222-8222-222222222201** (Oak,
 >   ENHANCED_SECURITY, school date 2026-09-25) is active. The create route is **`POST /v1/sessions`** and the start route is
 >   **`POST /v1/sessions/:sessionId/start`** (`services/cloud-api/src/routes/register.ts:157`, `:188`). Don't reopen a closed one either
 >   (`POST /v1/sessions/:sessionId/reopen`, `:250`).
-> - Every scripted step uses the existing session bbbb…201 only. None creates or starts a session (P2-109d audit; see the [P2-109c DEMO_SCRIPT](../evidence/test-runs/2026-10-30-p2-109c-code-restart/DEMO_SCRIPT.md)).
+> - Every scripted step uses the existing session bbbb…201 only. None creates or starts a session (P2-109d audit; see the
+>   [P2-109e DEMO_SCRIPT](../evidence/test-runs/2026-10-30-p2-109e-code-restart/DEMO_SCRIPT.md)).
 
 > **P2-109 live cutover (rev 4):** the live run writes no journey data (k\*, v, g–j and x are refused on :5432/:4000). Journeys are verified only by
 > `cutover.sh cv` on an identical post-0018 copy (:55432/:4910). Chandra performs the live journeys per
@@ -268,6 +271,14 @@ visit `bbbb2222-…11`, lane L1, Jordan), Pinecrest `…202`.
 > **NF-17 is fixed, which supersedes the P2-109b "still green" note above.** A wrong-day, disassociated or bound-elsewhere scan (or a student
 > not on the visit) returns `200 valid:false WRONG_SCOPE`, and Teacher shows "Not valid for this visit — not verified, nothing recorded".
 > An upper- or mixed-case visitId returns `422 VALIDATION "visitId must be a uuid"` (P2-112c).
+>
+> **P2-109e (f5a52e12, code-only restart 2026-10-30 5:25 PM CT):** the live demo now runs f5a52e12, served from the detached worktree
+> `/workspace/rideguard-wt-devops-p2109e-serve` (p2109c-serve is stopped but kept). Follow
+> [DEMO_SCRIPT.md](../evidence/test-runs/2026-10-30-p2-109e-code-restart/DEMO_SCRIPT.md). New: P2-115b per-date release guard (409
+> ALREADY_CONSUMED, see the warning at the top of §7b) and OBS-13 (`reservationId` non-canonical → `422 VALIDATION "reservationId must be a uuid"`).
+> No migration/database/seed change; schema unchanged, 0 row deltas. The 2026-09-25 release inventory was empty before and after the restart.
+> Arrangement A plus a second-same-date-session probe were re-run on an identical post-restart copy, not live (:55432/:4910). The live RCC
+> does not include P2-118r's ALREADY_CONSUMED refusal mapping (merged after f5a52e12).
 
 Rule: validate ≠ consume. No **delegate** reserve-release / commit-consumption in the demo, no QR-bypass, no delegate-without-QR.
 **P2-109 demo arrangement (RG Coordinator 2:32 PM CT 2026-10-30, under Chandra's mandate to verify the principal journeys):**
