@@ -32,3 +32,16 @@ Evidence: `evidence/test-runs/2026-10-30-P2-115b/SUMMARY.txt`. All times are CDT
 
 ## Pending (Chandra)
 - Whether to allow more than one active session per school date at all (startSession). It is unchanged here.
+
+## Correction — 2026-10-30 ~5:00 PM CDT (Backend, under P2-116b; docs only, no code change)
+Architect P2-097s raised D1 and D2. I re-verified both on main `51ceca76` on sql.js, PGlite and TCP pg. The probe traces every SQL statement for each request: `evidence/test-runs/2026-10-30-P2-116b/probe-d1d2.test.mts`, output in `d1d2-probe-3drivers.txt`, 12/12 pass.
+
+- **D1 (corrects "before any DB read", under "Result" and in the delegation-commit contract note).** The 422 `VALIDATION` "reservationId must be a uuid" on `POST /delegations/{id}/commit-consumption` is not raised before any DB read. The route first runs `resolveActor`, which issues 2 reads (`app_user`, then `membership`). After `requireRole`, the bay-field check and the Idempotency-Key check, it runs `beginIdempotent`, which issues 1 read of `idempotency_record` for (actor, route, target = delegationId, key). Only then does `commitConsumption` raise the 422.
+  - Those 3 statements are the only SQL issued for a 422. There is no transaction and no read of reservations, delegations, grants or visits.
+  - A 422 stores no idempotency record. Re-sending the same key with the same malformed body gives 422 again; nothing is replayed.
+  - If the key already holds a stored 200 for this delegation, the same body is replayed as 200 `replay: true`. A malformed body on that key gets 409 `IDEMPOTENCY_KEY_REUSE`, which comes before the 422.
+  - Because only 200s are stored, a replay can never return a 422.
+  - Correct wording: "after actor resolution and the idempotency lookup; before every reservation, delegation and grant read; no idempotency record stored".
+  - The source comment at `authorizationProtocolService.ts` (OBS-13, "before any DB read") has the same inaccuracy. It is left unchanged, because this correction is docs only.
+- **D2 (corrects the residual note under "Contract notes").** On `POST /release-reservations/{id}/commit-consumption`, a non-uuid id gives **404** `RESERVATION_UNKNOWN` "Unknown reservation", not 409. `throwDecision` maps `RESERVATION_UNKNOWN` to 404 (`httpStatusForCode`). The SQL issued is the same 3 reads as D1, with no transaction and no record stored.
+- **Same slip in `evidence/test-runs/2026-10-30-P2-115b/SUMMARY.txt` line 27, not edited.** That line says the pre-fix delegation-commit OBS-13 result on sql.js was "409 RESERVATION_UNKNOWN". The pre-fix log `prefix-repro-v2-NF18-3drivers.txt:252-254` shows **404** `RESERVATION_UNKNOWN`. PGlite and pg returned 500 `INTERNAL`, as stated.

@@ -1,0 +1,325 @@
+# P2-116b D1/D2 probe @51ceca76 start 2026-10-30 16:51:57 CDT
+TAP version 13
+# Subtest: P2-116b D1/D2 verification (sqljs)
+    # Subtest: D1a malformed + upper-case reservationId, fresh key: 422 after actor + idempotency reads only; nothing stored
+    ok 1 - D1a malformed + upper-case reservationId, fresh key: 422 after actor + idempotency reads only; nothing stored
+      ---
+      duration_ms: 38.781922
+      ...
+    # Subtest: D1b same key re-sent with the same malformed body: 422 again (no record stored, nothing replayed)
+    ok 2 - D1b same key re-sent with the same malformed body: 422 again (no record stored, nothing replayed)
+      ---
+      duration_ms: 10.804602
+      ...
+    # Subtest: D1c key of a stored 200: same body -> 200 replay; malformed body on that key -> 409 IDEMPOTENCY_KEY_REUSE (precedes the 422)
+    ok 3 - D1c key of a stored 200: same body -> 200 replay; malformed body on that key -> 409 IDEMPOTENCY_KEY_REUSE (precedes the 422)
+      ---
+      duration_ms: 14.514251
+      ...
+# P2-116b-D1D2[sqljs] STATS {
+#  "D1a_notUuid": {
+#   "status": 422,
+#   "body": {
+#    "code": "VALIDATION",
+#    "message": "reservationId must be a uuid",
+#    "requestId": "req_mvvic8cu_2j4zx8"
+#   },
+#   "sql": [
+#    "get: SELECT id, display_name, deactivated_at FROM app_user WHERE id = ?",
+#    "get: SELECT tenant_id, school_id, roles_json, deactivated_at, version FROM membership WHERE use",
+#    "get: SELECT request_hash, response_status, response_body FROM idempotency_record WHERE actor_id"
+#   ],
+#   "idemDelta": 0,
+#   "unchanged": true
+#  },
+#  "D1a_upper": {
+#   "status": 422,
+#   "body": {
+#    "code": "VALIDATION",
+#    "message": "reservationId must be a uuid",
+#    "requestId": "req_mvvic8cx_dn2nbe"
+#   },
+#   "sql": [
+#    "get: SELECT id, display_name, deactivated_at FROM app_user WHERE id = ?",
+#    "get: SELECT tenant_id, school_id, roles_json, deactivated_at, version FROM membership WHERE use",
+#    "get: SELECT request_hash, response_status, response_body FROM idempotency_record WHERE actor_id"
+#   ],
+#   "idemDelta": 0,
+#   "unchanged": true
+#  },
+#  "D1b": {
+#   "first": "422 VALIDATION",
+#   "second": "422 VALIDATION",
+#   "idemDelta": 0
+#  },
+#  "D1c": {
+#   "replay": {
+#    "status": 200,
+#    "replayFlag": true,
+#    "sql": [
+#     "get: SELECT id, display_name, deactivated_at FROM app_user WHERE id = ?",
+#     "get: SELECT tenant_id, school_id, roles_json, deactivated_at, version FROM membership WHERE use",
+#     "get: SELECT request_hash, response_status, response_body FROM idempotency_record WHERE actor_id"
+#    ]
+#   },
+#   "malformedOnStoredKey": {
+#    "status": 409,
+#    "body": {
+#     "code": "IDEMPOTENCY_KEY_REUSE",
+#     "message": "Idempotency-Key was reused with a different request body",
+#     "requestId": "req_mvvic8dn_r68bz5"
+#    },
+#    "sql": [
+#     "get: SELECT id, display_name, deactivated_at FROM app_user WHERE id = ?",
+#     "get: SELECT tenant_id, school_id, roles_json, deactivated_at, version FROM membership WHERE use",
+#     "get: SELECT request_hash, response_status, response_body FROM idempotency_record WHERE actor_id"
+#    ],
+#    "idemDelta": 0
+#   }
+#  },
+#  "D2": {
+#   "status": 404,
+#   "body": {
+#    "code": "RESERVATION_UNKNOWN",
+#    "message": "Unknown reservation",
+#    "requestId": "req_mvvic8dp_ef2cgt"
+#   },
+#   "sql": [
+#    "get: SELECT id, display_name, deactivated_at FROM app_user WHERE id = ?",
+#    "get: SELECT tenant_id, school_id, roles_json, deactivated_at, version FROM membership WHERE use",
+#    "get: SELECT request_hash, response_status, response_body FROM idempotency_record WHERE actor_id"
+#   ],
+#   "idemDelta": 0,
+#   "unchanged": true
+#  }
+# }
+    # Subtest: D2 party-neutral commit with a non-uuid id: 404 RESERVATION_UNKNOWN (not 409); nothing stored
+    ok 4 - D2 party-neutral commit with a non-uuid id: 404 RESERVATION_UNKNOWN (not 409); nothing stored
+      ---
+      duration_ms: 3.662114
+      ...
+    1..4
+ok 1 - P2-116b D1/D2 verification (sqljs)
+  ---
+  duration_ms: 214.713109
+  type: 'suite'
+  ...
+# Subtest: P2-116b D1/D2 verification (pglite)
+    # Subtest: D1a malformed + upper-case reservationId, fresh key: 422 after actor + idempotency reads only; nothing stored
+    ok 1 - D1a malformed + upper-case reservationId, fresh key: 422 after actor + idempotency reads only; nothing stored
+      ---
+      duration_ms: 73.792201
+      ...
+    # Subtest: D1b same key re-sent with the same malformed body: 422 again (no record stored, nothing replayed)
+    ok 2 - D1b same key re-sent with the same malformed body: 422 again (no record stored, nothing replayed)
+      ---
+      duration_ms: 52.147445
+      ...
+    # Subtest: D1c key of a stored 200: same body -> 200 replay; malformed body on that key -> 409 IDEMPOTENCY_KEY_REUSE (precedes the 422)
+    ok 3 - D1c key of a stored 200: same body -> 200 replay; malformed body on that key -> 409 IDEMPOTENCY_KEY_REUSE (precedes the 422)
+      ---
+      duration_ms: 70.727536
+      ...
+# P2-116b-D1D2[pglite] STATS {
+#  "D1a_notUuid": {
+#   "status": 422,
+#   "body": {
+#    "code": "VALIDATION",
+#    "message": "reservationId must be a uuid",
+#    "requestId": "req_mvvic9x7_2yk7m3"
+#   },
+#   "sql": [
+#    "get: SELECT id, display_name, deactivated_at FROM app_user WHERE id = ?",
+#    "get: SELECT tenant_id, school_id, roles_json, deactivated_at, version FROM membership WHERE use",
+#    "get: SELECT request_hash, response_status, response_body FROM idempotency_record WHERE actor_id"
+#   ],
+#   "idemDelta": 0,
+#   "unchanged": true
+#  },
+#  "D1a_upper": {
+#   "status": 422,
+#   "body": {
+#    "code": "VALIDATION",
+#    "message": "reservationId must be a uuid",
+#    "requestId": "req_mvvic9xi_jx8dwk"
+#   },
+#   "sql": [
+#    "get: SELECT id, display_name, deactivated_at FROM app_user WHERE id = ?",
+#    "get: SELECT tenant_id, school_id, roles_json, deactivated_at, version FROM membership WHERE use",
+#    "get: SELECT request_hash, response_status, response_body FROM idempotency_record WHERE actor_id"
+#   ],
+#   "idemDelta": 0,
+#   "unchanged": true
+#  },
+#  "D1b": {
+#   "first": "422 VALIDATION",
+#   "second": "422 VALIDATION",
+#   "idemDelta": 0
+#  },
+#  "D1c": {
+#   "replay": {
+#    "status": 200,
+#    "replayFlag": true,
+#    "sql": [
+#     "get: SELECT id, display_name, deactivated_at FROM app_user WHERE id = ?",
+#     "get: SELECT tenant_id, school_id, roles_json, deactivated_at, version FROM membership WHERE use",
+#     "get: SELECT request_hash, response_status, response_body FROM idempotency_record WHERE actor_id"
+#    ]
+#   },
+#   "malformedOnStoredKey": {
+#    "status": 409,
+#    "body": {
+#     "code": "IDEMPOTENCY_KEY_REUSE",
+#     "message": "Idempotency-Key was reused with a different request body",
+#     "requestId": "req_mvvica0w_23oddi"
+#    },
+#    "sql": [
+#     "get: SELECT id, display_name, deactivated_at FROM app_user WHERE id = ?",
+#     "get: SELECT tenant_id, school_id, roles_json, deactivated_at, version FROM membership WHERE use",
+#     "get: SELECT request_hash, response_status, response_body FROM idempotency_record WHERE actor_id"
+#    ],
+#    "idemDelta": 0
+#   }
+#  },
+#  "D2": {
+#   "status": 404,
+#   "body": {
+#    "code": "RESERVATION_UNKNOWN",
+#    "message": "Unknown reservation",
+#    "requestId": "req_mvvica18_cdtvpj"
+#   },
+#   "sql": [
+#    "get: SELECT id, display_name, deactivated_at FROM app_user WHERE id = ?",
+#    "get: SELECT tenant_id, school_id, roles_json, deactivated_at, version FROM membership WHERE use",
+#    "get: SELECT request_hash, response_status, response_body FROM idempotency_record WHERE actor_id"
+#   ],
+#   "idemDelta": 0,
+#   "unchanged": true
+#  }
+# }
+    # Subtest: D2 party-neutral commit with a non-uuid id: 404 RESERVATION_UNKNOWN (not 409); nothing stored
+    ok 4 - D2 party-neutral commit with a non-uuid id: 404 RESERVATION_UNKNOWN (not 409); nothing stored
+      ---
+      duration_ms: 10.405027
+      ...
+    1..4
+ok 2 - P2-116b D1/D2 verification (pglite)
+  ---
+  duration_ms: 2149.690001
+  type: 'suite'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-116b","file":"/workspace/rideguard-wt-backend-p2116b/evidence/test-runs/2026-10-30-P2-116b/probe-d1d2.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55317,"urlHost":"127.0.0.1","urlPort":55317,"url":"postgresql://rg_p2116b:***@127.0.0.1:55317/rg_p2116b_d4ee476538fb468d","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55317,"current_database":"rg_p2116b_d4ee476538fb468d","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-30T21:52:00.188Z"}
+# Subtest: P2-116b D1/D2 verification (pg)
+    # Subtest: D1a malformed + upper-case reservationId, fresh key: 422 after actor + idempotency reads only; nothing stored
+    ok 1 - D1a malformed + upper-case reservationId, fresh key: 422 after actor + idempotency reads only; nothing stored
+      ---
+      duration_ms: 41.423586
+      ...
+    # Subtest: D1b same key re-sent with the same malformed body: 422 again (no record stored, nothing replayed)
+    ok 2 - D1b same key re-sent with the same malformed body: 422 again (no record stored, nothing replayed)
+      ---
+      duration_ms: 28.400489
+      ...
+    # Subtest: D1c key of a stored 200: same body -> 200 replay; malformed body on that key -> 409 IDEMPOTENCY_KEY_REUSE (precedes the 422)
+    ok 3 - D1c key of a stored 200: same body -> 200 replay; malformed body on that key -> 409 IDEMPOTENCY_KEY_REUSE (precedes the 422)
+      ---
+      duration_ms: 34.848093
+      ...
+# P2-116b-D1D2[pg] STATS {
+#  "D1a_notUuid": {
+#   "status": 422,
+#   "body": {
+#    "code": "VALIDATION",
+#    "message": "reservationId must be a uuid",
+#    "requestId": "req_mvvica96_ga2l9t"
+#   },
+#   "sql": [
+#    "get: SELECT id, display_name, deactivated_at FROM app_user WHERE id = ?",
+#    "get: SELECT tenant_id, school_id, roles_json, deactivated_at, version FROM membership WHERE use",
+#    "get: SELECT request_hash, response_status, response_body FROM idempotency_record WHERE actor_id"
+#   ],
+#   "idemDelta": 0,
+#   "unchanged": true
+#  },
+#  "D1a_upper": {
+#   "status": 422,
+#   "body": {
+#    "code": "VALIDATION",
+#    "message": "reservationId must be a uuid",
+#    "requestId": "req_mvvica9a_3hmdaw"
+#   },
+#   "sql": [
+#    "get: SELECT id, display_name, deactivated_at FROM app_user WHERE id = ?",
+#    "get: SELECT tenant_id, school_id, roles_json, deactivated_at, version FROM membership WHERE use",
+#    "get: SELECT request_hash, response_status, response_body FROM idempotency_record WHERE actor_id"
+#   ],
+#   "idemDelta": 0,
+#   "unchanged": true
+#  },
+#  "D1b": {
+#   "first": "422 VALIDATION",
+#   "second": "422 VALIDATION",
+#   "idemDelta": 0
+#  },
+#  "D1c": {
+#   "replay": {
+#    "status": 200,
+#    "replayFlag": true,
+#    "sql": [
+#     "get: SELECT id, display_name, deactivated_at FROM app_user WHERE id = ?",
+#     "get: SELECT tenant_id, school_id, roles_json, deactivated_at, version FROM membership WHERE use",
+#     "get: SELECT request_hash, response_status, response_body FROM idempotency_record WHERE actor_id"
+#    ]
+#   },
+#   "malformedOnStoredKey": {
+#    "status": 409,
+#    "body": {
+#     "code": "IDEMPOTENCY_KEY_REUSE",
+#     "message": "Idempotency-Key was reused with a different request body",
+#     "requestId": "req_mvvicab1_r9m05o"
+#    },
+#    "sql": [
+#     "get: SELECT id, display_name, deactivated_at FROM app_user WHERE id = ?",
+#     "get: SELECT tenant_id, school_id, roles_json, deactivated_at, version FROM membership WHERE use",
+#     "get: SELECT request_hash, response_status, response_body FROM idempotency_record WHERE actor_id"
+#    ],
+#    "idemDelta": 0
+#   }
+#  },
+#  "D2": {
+#   "status": 404,
+#   "body": {
+#    "code": "RESERVATION_UNKNOWN",
+#    "message": "Unknown reservation",
+#    "requestId": "req_mvvicab7_6cvats"
+#   },
+#   "sql": [
+#    "get: SELECT id, display_name, deactivated_at FROM app_user WHERE id = ?",
+#    "get: SELECT tenant_id, school_id, roles_json, deactivated_at, version FROM membership WHERE use",
+#    "get: SELECT request_hash, response_status, response_body FROM idempotency_record WHERE actor_id"
+#   ],
+#   "idemDelta": 0,
+#   "unchanged": true
+#  }
+# }
+    # Subtest: D2 party-neutral commit with a non-uuid id: 404 RESERVATION_UNKNOWN (not 409); nothing stored
+    ok 4 - D2 party-neutral commit with a non-uuid id: 404 RESERVATION_UNKNOWN (not 409); nothing stored
+      ---
+      duration_ms: 8.788046
+      ...
+    1..4
+ok 3 - P2-116b D1/D2 verification (pg)
+  ---
+  duration_ms: 375.617815
+  type: 'suite'
+  ...
+1..3
+# tests 12
+# suites 3
+# pass 12
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3202.983965
+# end 2026-10-30 16:52:00 CDT
