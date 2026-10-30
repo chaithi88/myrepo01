@@ -1,0 +1,2318 @@
+P2-115b focused (TEST_DRIVERS incl. TCP pg 127.0.0.1:55316; RG_P2088_DRIVERS=sqljs,pglite,pg for the race file) HEAD 85689a33+test-fixture edits | start 2026-10-30 16:28:58 CDT
+=== CHUNK: test/student-once-per-date-p2-115b.test.ts test/disassoc-owner-p2-048b.test.ts
+TAP version 13
+# Subtest: P2-048b (sqljs)
+    # Subtest: 1. VISIT_DISASSOCIATED at handoff / reserve-release / commit-consumption
+        # Subtest: handoff of a disassociated visit → 409 VISIT_DISASSOCIATED; dismissal, visit, audit, outbox, idempotency, signals unchanged
+        ok 1 - handoff of a disassociated visit → 409 VISIT_DISASSOCIATED; dismissal, visit, audit, outbox, idempotency, signals unchanged
+          ---
+          duration_ms: 39.372288
+          ...
+        # Subtest: handoff guard runs inside the write transaction (disassociation recorded between fail-fast check and write → still 409, nothing written)
+        ok 2 - handoff guard runs inside the write transaction (disassociation recorded between fail-fast check and write → still 409, nothing written)
+          ---
+          duration_ms: 10.14603
+          ...
+        # Subtest: reserve-release for a disassociated visit → 409 VISIT_DISASSOCIATED; no reservation, grant unchanged
+        ok 3 - reserve-release for a disassociated visit → 409 VISIT_DISASSOCIATED; no reservation, grant unchanged
+          ---
+          duration_ms: 11.061366
+          ...
+        # Subtest: reserve OK → disassociate → commit → 409 VISIT_DISASSOCIATED; reservation lock and grant untouched; retry with same key still 409
+        ok 4 - reserve OK → disassociate → commit → 409 VISIT_DISASSOCIATED; reservation lock and grant untouched; retry with same key still 409
+          ---
+          duration_ms: 15.369041
+          ...
+        # Subtest: commit check runs inside the commit transaction (spy: disassociation read and the consume UPDATE share one tx)
+        ok 5 - commit check runs inside the commit transaction (spy: disassociation read and the consume UPDATE share one tx)
+          ---
+          duration_ms: 9.412764
+          ...
+        # Subtest: normal (non-disassociated) visit still flows: reserve → commit, and handoff → confirm-physical-handoff
+        ok 6 - normal (non-disassociated) visit still flows: reserve → commit, and handoff → confirm-physical-handoff
+          ---
+          duration_ms: 17.380278
+          ...
+        # Subtest: a queued visit with no vehicle/family and no disassociation record is not misclassified at handoff
+        ok 7 - a queued visit with no vehicle/family and no disassociation record is not misclassified at handoff
+          ---
+          duration_ms: 5.935327
+          ...
+        # Subtest: scope: confirm-physical-handoff rejects a disassociated visit with 409 VISIT_DISASSOCIATED (P2-059a)
+        ok 8 - scope: confirm-physical-handoff rejects a disassociated visit with 409 VISIT_DISASSOCIATED (P2-059a)
+          ---
+          duration_ms: 10.237193
+          ...
+        # Subtest: no re-link workflow: a disassociated visit cannot be re-resolved, and stays blocked at handoff and reserve
+        ok 9 - no re-link workflow: a disassociated visit cannot be re-resolved, and stays blocked at handoff and reserve
+          ---
+          duration_ms: 9.25469
+          ...
+        1..9
+    ok 1 - 1. VISIT_DISASSOCIATED at handoff / reserve-release / commit-consumption
+      ---
+      duration_ms: 129.204873
+      type: 'suite'
+      ...
+    # Subtest: 2. POST /v1/exceptions/{id}/owner (assignExceptionOwner)
+        # Subtest: school_admin assigns a first owner, then exception_operator reassigns: version bump, audit, event; response and event match the P2-048a schemas
+        ok 1 - school_admin assigns a first owner, then exception_operator reassigns: version bump, audit, event; response and event match the P2-048a schemas
+          ---
+          duration_ms: 43.908416
+          ...
+        # Subtest: a case with no session emits sessionId null (never '') and validates
+        ok 2 - a case with no session emits sessionId null (never '') and validates
+          ---
+          duration_ms: 3.187164
+          ...
+        # Subtest: rcc_operator, pickup_staff, guardian → 403 ROLE_DENIED; other-school caller → 404; nothing written
+        ok 3 - rcc_operator, pickup_staff, guardian → 403 ROLE_DENIED; other-school caller → 404; nothing written
+          ---
+          duration_ms: 9.716251
+          ...
+        # Subtest: ineligible owners → 422 OWNER_NOT_ELIGIBLE: other-school staff, inactive membership, guardian-only, unknown user; nothing written
+        ok 4 - ineligible owners → 422 OWNER_NOT_ELIGIBLE: other-school staff, inactive membership, guardian-only, unknown user; nothing written
+          ---
+          duration_ms: 9.557639
+          ...
+        # Subtest: versions, reason, malformed fields: VERSION_REQUIRED, STALE_VERSION, REASON_REQUIRED, VALIDATION; nothing written
+        ok 5 - versions, reason, malformed fields: VERSION_REQUIRED, STALE_VERSION, REASON_REQUIRED, VALIDATION; nothing written
+          ---
+          duration_ms: 13.527104
+          ...
+        # Subtest: Idempotency-Key: required; replay returns the same response without a second write; different body → 409 IDEMPOTENCY_CONFLICT
+        ok 6 - Idempotency-Key: required; replay returns the same response without a second write; different body → 409 IDEMPOTENCY_CONFLICT
+          ---
+          duration_ms: 9.877179
+          ...
+        # Subtest: a forced failure inside the assignment transaction rolls back owner, version, audit, and outbox
+        ok 7 - a forced failure inside the assignment transaction rolls back owner, version, audit, and outbox
+          ---
+          duration_ms: 8.334402
+          ...
+        # Subtest: owner/approver separation holds after reassignment: new owner cannot approve (SELF_APPROVAL_FORBIDDEN)
+        ok 8 - owner/approver separation holds after reassignment: new owner cannot approve (SELF_APPROVAL_FORBIDDEN)
+          ---
+          duration_ms: 12.191895
+          ...
+        # Subtest: an approval is invalidated by ownership change (P2-059c); resolve gets SECONDARY_APPROVAL_STALE; RESOLVER_IS_APPROVER intact
+        ok 9 - an approval is invalidated by ownership change (P2-059c); resolve gets SECONDARY_APPROVAL_STALE; RESOLVER_IS_APPROVER intact
+          ---
+          duration_ms: 36.606169
+          ...
+        # Subtest: A2: an unowned unresolved case blocks close; assigning an owner through this route satisfies the owner check
+        ok 10 - A2: an unowned unresolved case blocks close; assigning an owner through this route satisfies the owner check
+          ---
+          duration_ms: 10.316633
+          ...
+        # Subtest: ownership grants no roles: classroom_staff (not eligible as owner) still cannot resolve, propose, or approve
+        ok 11 - ownership grants no roles: classroom_staff (not eligible as owner) still cannot resolve, propose, or approve
+          ---
+          duration_ms: 9.294182
+          ...
+        1..11
+    ok 2 - 2. POST /v1/exceptions/{id}/owner (assignExceptionOwner)
+      ---
+      duration_ms: 167.29041
+      type: 'suite'
+      ...
+    1..2
+ok 1 - P2-048b (sqljs)
+  ---
+  duration_ms: 404.041061
+  type: 'suite'
+  ...
+# Subtest: P2-048b (pglite)
+    # Subtest: 1. VISIT_DISASSOCIATED at handoff / reserve-release / commit-consumption
+        # Subtest: handoff of a disassociated visit → 409 VISIT_DISASSOCIATED; dismissal, visit, audit, outbox, idempotency, signals unchanged
+        ok 1 - handoff of a disassociated visit → 409 VISIT_DISASSOCIATED; dismissal, visit, audit, outbox, idempotency, signals unchanged
+          ---
+          duration_ms: 53.670212
+          ...
+        # Subtest: handoff guard runs inside the write transaction (disassociation recorded between fail-fast check and write → still 409, nothing written)
+        ok 2 - handoff guard runs inside the write transaction (disassociation recorded between fail-fast check and write → still 409, nothing written)
+          ---
+          duration_ms: 32.637169
+          ...
+        # Subtest: reserve-release for a disassociated visit → 409 VISIT_DISASSOCIATED; no reservation, grant unchanged
+        ok 3 - reserve-release for a disassociated visit → 409 VISIT_DISASSOCIATED; no reservation, grant unchanged
+          ---
+          duration_ms: 39.695091
+          ...
+        # Subtest: reserve OK → disassociate → commit → 409 VISIT_DISASSOCIATED; reservation lock and grant untouched; retry with same key still 409
+        ok 4 - reserve OK → disassociate → commit → 409 VISIT_DISASSOCIATED; reservation lock and grant untouched; retry with same key still 409
+          ---
+          duration_ms: 65.102492
+          ...
+        # Subtest: commit check runs inside the commit transaction (spy: disassociation read and the consume UPDATE share one tx)
+        ok 5 - commit check runs inside the commit transaction (spy: disassociation read and the consume UPDATE share one tx)
+          ---
+          duration_ms: 42.512537
+          ...
+        # Subtest: normal (non-disassociated) visit still flows: reserve → commit, and handoff → confirm-physical-handoff
+        ok 6 - normal (non-disassociated) visit still flows: reserve → commit, and handoff → confirm-physical-handoff
+          ---
+          duration_ms: 74.585829
+          ...
+        # Subtest: a queued visit with no vehicle/family and no disassociation record is not misclassified at handoff
+        ok 7 - a queued visit with no vehicle/family and no disassociation record is not misclassified at handoff
+          ---
+          duration_ms: 25.058807
+          ...
+        # Subtest: scope: confirm-physical-handoff rejects a disassociated visit with 409 VISIT_DISASSOCIATED (P2-059a)
+        ok 8 - scope: confirm-physical-handoff rejects a disassociated visit with 409 VISIT_DISASSOCIATED (P2-059a)
+          ---
+          duration_ms: 43.749563
+          ...
+        # Subtest: no re-link workflow: a disassociated visit cannot be re-resolved, and stays blocked at handoff and reserve
+        ok 9 - no re-link workflow: a disassociated visit cannot be re-resolved, and stays blocked at handoff and reserve
+          ---
+          duration_ms: 34.230544
+          ...
+        1..9
+    ok 1 - 1. VISIT_DISASSOCIATED at handoff / reserve-release / commit-consumption
+      ---
+      duration_ms: 411.937648
+      type: 'suite'
+      ...
+    # Subtest: 2. POST /v1/exceptions/{id}/owner (assignExceptionOwner)
+        # Subtest: school_admin assigns a first owner, then exception_operator reassigns: version bump, audit, event; response and event match the P2-048a schemas
+        ok 1 - school_admin assigns a first owner, then exception_operator reassigns: version bump, audit, event; response and event match the P2-048a schemas
+          ---
+          duration_ms: 49.015048
+          ...
+        # Subtest: a case with no session emits sessionId null (never '') and validates
+        ok 2 - a case with no session emits sessionId null (never '') and validates
+          ---
+          duration_ms: 14.871771
+          ...
+        # Subtest: rcc_operator, pickup_staff, guardian → 403 ROLE_DENIED; other-school caller → 404; nothing written
+        ok 3 - rcc_operator, pickup_staff, guardian → 403 ROLE_DENIED; other-school caller → 404; nothing written
+          ---
+          duration_ms: 32.287456
+          ...
+        # Subtest: ineligible owners → 422 OWNER_NOT_ELIGIBLE: other-school staff, inactive membership, guardian-only, unknown user; nothing written
+        ok 4 - ineligible owners → 422 OWNER_NOT_ELIGIBLE: other-school staff, inactive membership, guardian-only, unknown user; nothing written
+          ---
+          duration_ms: 38.496265
+          ...
+        # Subtest: versions, reason, malformed fields: VERSION_REQUIRED, STALE_VERSION, REASON_REQUIRED, VALIDATION; nothing written
+        ok 5 - versions, reason, malformed fields: VERSION_REQUIRED, STALE_VERSION, REASON_REQUIRED, VALIDATION; nothing written
+          ---
+          duration_ms: 46.129547
+          ...
+        # Subtest: Idempotency-Key: required; replay returns the same response without a second write; different body → 409 IDEMPOTENCY_CONFLICT
+        ok 6 - Idempotency-Key: required; replay returns the same response without a second write; different body → 409 IDEMPOTENCY_CONFLICT
+          ---
+          duration_ms: 67.632688
+          ...
+        # Subtest: a forced failure inside the assignment transaction rolls back owner, version, audit, and outbox
+        ok 7 - a forced failure inside the assignment transaction rolls back owner, version, audit, and outbox
+          ---
+          duration_ms: 40.921076
+          ...
+        # Subtest: owner/approver separation holds after reassignment: new owner cannot approve (SELF_APPROVAL_FORBIDDEN)
+        ok 8 - owner/approver separation holds after reassignment: new owner cannot approve (SELF_APPROVAL_FORBIDDEN)
+          ---
+          duration_ms: 46.542066
+          ...
+        # Subtest: an approval is invalidated by ownership change (P2-059c); resolve gets SECONDARY_APPROVAL_STALE; RESOLVER_IS_APPROVER intact
+        ok 9 - an approval is invalidated by ownership change (P2-059c); resolve gets SECONDARY_APPROVAL_STALE; RESOLVER_IS_APPROVER intact
+          ---
+          duration_ms: 165.522185
+          ...
+        # Subtest: A2: an unowned unresolved case blocks close; assigning an owner through this route satisfies the owner check
+        ok 10 - A2: an unowned unresolved case blocks close; assigning an owner through this route satisfies the owner check
+          ---
+          duration_ms: 45.007859
+          ...
+        # Subtest: ownership grants no roles: classroom_staff (not eligible as owner) still cannot resolve, propose, or approve
+        ok 11 - ownership grants no roles: classroom_staff (not eligible as owner) still cannot resolve, propose, or approve
+          ---
+          duration_ms: 37.6562
+          ...
+        1..11
+    ok 2 - 2. POST /v1/exceptions/{id}/owner (assignExceptionOwner)
+      ---
+      duration_ms: 584.852935
+      type: 'suite'
+      ...
+    1..2
+ok 2 - P2-048b (pglite)
+  ---
+  duration_ms: 3051.132178
+  type: 'suite'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-049","file":"/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/disassoc-owner-p2-048b.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55316,"urlHost":"127.0.0.1","urlPort":55316,"url":"postgresql://rg_p2115b:***@127.0.0.1:55316/rg_qa_p2049_274ff4b976064dc8","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55316,"current_database":"rg_qa_p2049_274ff4b976064dc8","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-30T21:29:02.664Z"}
+# Subtest: P2-048b (pg)
+    # Subtest: 1. VISIT_DISASSOCIATED at handoff / reserve-release / commit-consumption
+        # Subtest: handoff of a disassociated visit → 409 VISIT_DISASSOCIATED; dismissal, visit, audit, outbox, idempotency, signals unchanged
+        ok 1 - handoff of a disassociated visit → 409 VISIT_DISASSOCIATED; dismissal, visit, audit, outbox, idempotency, signals unchanged
+          ---
+          duration_ms: 23.261321
+          ...
+        # Subtest: handoff guard runs inside the write transaction (disassociation recorded between fail-fast check and write → still 409, nothing written)
+        ok 2 - handoff guard runs inside the write transaction (disassociation recorded between fail-fast check and write → still 409, nothing written)
+          ---
+          duration_ms: 12.505697
+          ...
+        # Subtest: reserve-release for a disassociated visit → 409 VISIT_DISASSOCIATED; no reservation, grant unchanged
+        ok 3 - reserve-release for a disassociated visit → 409 VISIT_DISASSOCIATED; no reservation, grant unchanged
+          ---
+          duration_ms: 15.792159
+          ...
+        # Subtest: reserve OK → disassociate → commit → 409 VISIT_DISASSOCIATED; reservation lock and grant untouched; retry with same key still 409
+        ok 4 - reserve OK → disassociate → commit → 409 VISIT_DISASSOCIATED; reservation lock and grant untouched; retry with same key still 409
+          ---
+          duration_ms: 33.687165
+          ...
+        # Subtest: commit check runs inside the commit transaction (spy: disassociation read and the consume UPDATE share one tx)
+        ok 5 - commit check runs inside the commit transaction (spy: disassociation read and the consume UPDATE share one tx)
+          ---
+          duration_ms: 26.967974
+          ...
+        # Subtest: normal (non-disassociated) visit still flows: reserve → commit, and handoff → confirm-physical-handoff
+        ok 6 - normal (non-disassociated) visit still flows: reserve → commit, and handoff → confirm-physical-handoff
+          ---
+          duration_ms: 37.536612
+          ...
+        # Subtest: a queued visit with no vehicle/family and no disassociation record is not misclassified at handoff
+        ok 7 - a queued visit with no vehicle/family and no disassociation record is not misclassified at handoff
+          ---
+          duration_ms: 15.572258
+          ...
+        # Subtest: scope: confirm-physical-handoff rejects a disassociated visit with 409 VISIT_DISASSOCIATED (P2-059a)
+        ok 8 - scope: confirm-physical-handoff rejects a disassociated visit with 409 VISIT_DISASSOCIATED (P2-059a)
+          ---
+          duration_ms: 16.658366
+          ...
+        # Subtest: no re-link workflow: a disassociated visit cannot be re-resolved, and stays blocked at handoff and reserve
+        ok 9 - no re-link workflow: a disassociated visit cannot be re-resolved, and stays blocked at handoff and reserve
+          ---
+          duration_ms: 15.248475
+          ...
+        1..9
+    ok 1 - 1. VISIT_DISASSOCIATED at handoff / reserve-release / commit-consumption
+      ---
+      duration_ms: 197.877813
+      type: 'suite'
+      ...
+    # Subtest: 2. POST /v1/exceptions/{id}/owner (assignExceptionOwner)
+        # Subtest: school_admin assigns a first owner, then exception_operator reassigns: version bump, audit, event; response and event match the P2-048a schemas
+        ok 1 - school_admin assigns a first owner, then exception_operator reassigns: version bump, audit, event; response and event match the P2-048a schemas
+          ---
+          duration_ms: 23.23105
+          ...
+        # Subtest: a case with no session emits sessionId null (never '') and validates
+        ok 2 - a case with no session emits sessionId null (never '') and validates
+          ---
+          duration_ms: 5.98747
+          ...
+        # Subtest: rcc_operator, pickup_staff, guardian → 403 ROLE_DENIED; other-school caller → 404; nothing written
+        ok 3 - rcc_operator, pickup_staff, guardian → 403 ROLE_DENIED; other-school caller → 404; nothing written
+          ---
+          duration_ms: 16.892543
+          ...
+        # Subtest: ineligible owners → 422 OWNER_NOT_ELIGIBLE: other-school staff, inactive membership, guardian-only, unknown user; nothing written
+        ok 4 - ineligible owners → 422 OWNER_NOT_ELIGIBLE: other-school staff, inactive membership, guardian-only, unknown user; nothing written
+          ---
+          duration_ms: 20.239078
+          ...
+        # Subtest: versions, reason, malformed fields: VERSION_REQUIRED, STALE_VERSION, REASON_REQUIRED, VALIDATION; nothing written
+        ok 5 - versions, reason, malformed fields: VERSION_REQUIRED, STALE_VERSION, REASON_REQUIRED, VALIDATION; nothing written
+          ---
+          duration_ms: 24.496855
+          ...
+        # Subtest: Idempotency-Key: required; replay returns the same response without a second write; different body → 409 IDEMPOTENCY_CONFLICT
+        ok 6 - Idempotency-Key: required; replay returns the same response without a second write; different body → 409 IDEMPOTENCY_CONFLICT
+          ---
+          duration_ms: 20.35835
+          ...
+        # Subtest: a forced failure inside the assignment transaction rolls back owner, version, audit, and outbox
+        ok 7 - a forced failure inside the assignment transaction rolls back owner, version, audit, and outbox
+          ---
+          duration_ms: 24.170189
+          ...
+        # Subtest: owner/approver separation holds after reassignment: new owner cannot approve (SELF_APPROVAL_FORBIDDEN)
+        ok 8 - owner/approver separation holds after reassignment: new owner cannot approve (SELF_APPROVAL_FORBIDDEN)
+          ---
+          duration_ms: 23.16228
+          ...
+        # Subtest: an approval is invalidated by ownership change (P2-059c); resolve gets SECONDARY_APPROVAL_STALE; RESOLVER_IS_APPROVER intact
+        ok 9 - an approval is invalidated by ownership change (P2-059c); resolve gets SECONDARY_APPROVAL_STALE; RESOLVER_IS_APPROVER intact
+          ---
+          duration_ms: 91.341609
+          ...
+        # Subtest: A2: an unowned unresolved case blocks close; assigning an owner through this route satisfies the owner check
+        ok 10 - A2: an unowned unresolved case blocks close; assigning an owner through this route satisfies the owner check
+          ---
+          duration_ms: 22.362979
+          ...
+        # Subtest: ownership grants no roles: classroom_staff (not eligible as owner) still cannot resolve, propose, or approve
+        ok 11 - ownership grants no roles: classroom_staff (not eligible as owner) still cannot resolve, propose, or approve
+          ---
+          duration_ms: 18.029798
+          ...
+        1..11
+    ok 2 - 2. POST /v1/exceptions/{id}/owner (assignExceptionOwner)
+      ---
+      duration_ms: 290.751424
+      type: 'suite'
+      ...
+    1..2
+ok 3 - P2-048b (pg)
+  ---
+  duration_ms: 759.36252
+  type: 'suite'
+  ...
+# Subtest: P2-115b student once per school date (sqljs)
+    # Subtest: scenario D sequential: guardian at VR (S1) and VS (S2, same date): second commit refused 409 ALREADY_CONSUMED, nothing written; handed_over once
+    ok 1 - scenario D sequential: guardian at VR (S1) and VS (S2, same date): second commit refused 409 ALREADY_CONSUMED, nothing written; handed_over once
+      ---
+      duration_ms: 62.482724
+      ...
+    # Subtest: commit guard order: VS committed first, then VR commit refused (either order)
+    ok 2 - commit guard order: VS committed first, then VR commit refused (either order)
+      ---
+      duration_ms: 17.047543
+      ...
+    # Subtest: delegate cross-session: guardian committed at VR (S1); delegate at VS (S2) validate+reserve ok, commit refused 409 ALREADY_CONSUMED; grant stays active
+    ok 3 - delegate cross-session: guardian committed at VR (S1); delegate at VS (S2) validate+reserve ok, commit refused 409 ALREADY_CONSUMED; grant stays active
+      ---
+      duration_ms: 28.620086
+      ...
+    # Subtest: delegate same delegation at VR and VS (one session): unchanged, second commit 409 ALREADY_CONSUMED "Grant already consumed"
+    ok 4 - delegate same delegation at VR and VS (one session): unchanged, second commit 409 ALREADY_CONSUMED "Grant already consumed"
+      ---
+      duration_ms: 11.209
+      ...
+    # Subtest: handoff guard: Enhanced release in S1 (handed_over), STANDARD session S2 same date: handoff refused 409 ALREADY_CONSUMED, nothing written
+    ok 5 - handoff guard: Enhanced release in S1 (handed_over), STANDARD session S2 same date: handoff refused 409 ALREADY_CONSUMED, nothing written
+      ---
+      duration_ms: 13.426744
+      ...
+    # Subtest: handoff guard: committed (not yet handed over) in S1, STANDARD S2 handoff refused
+    ok 6 - handoff guard: committed (not yet handed over) in S1, STANDARD S2 handoff refused
+      ---
+      duration_ms: 9.41454
+      ...
+    # Subtest: two STANDARD sessions same date: second handoff refused; confirm guard refuses a legacy second release_authorized
+    ok 7 - two STANDARD sessions same date: second handoff refused; confirm guard refuses a legacy second release_authorized
+      ---
+      duration_ms: 9.946173
+      ...
+    # Subtest: handoff guard (independent of the commit guard): legacy committed reservation in S1 blocks an Enhanced handoff in S2 that has its own commit
+    ok 8 - handoff guard (independent of the commit guard): legacy committed reservation in S1 blocks an Enhanced handoff in S2 that has its own commit
+      ---
+      duration_ms: 16.426076
+      ...
+    # Subtest: legit: an uncommitted (live or expired) reservation in S1 does not block S2; re-reserve the same day commits once
+    ok 9 - legit: an uncommitted (live or expired) reservation in S1 does not block S2; re-reserve the same day commits once
+      ---
+      duration_ms: 24.315943
+      ...
+    # Subtest: legit single session: guardian commit + same-key replay + handoff unaffected; hold after authorize still 200
+    ok 10 - legit single session: guardian commit + same-key replay + handoff unaffected; hold after authorize still 200
+      ---
+      duration_ms: 13.463876
+      ...
+    # Subtest: G2 different guardians: guardian \#1 full release at VR (S1); guardian \#2 at VS (S2) commit refused 409 ALREADY_CONSUMED, nothing written
+    ok 11 - G2 different guardians: guardian \#1 full release at VR (S1); guardian \#2 at VS (S2) commit refused 409 ALREADY_CONSUMED, nothing written
+      ---
+      duration_ms: 20.463407
+      ...
+    # Subtest: G3 delegate then guardian: delegate full release at VR (S1); guardian at VS (S2) commit refused 409 ALREADY_CONSUMED
+    ok 12 - G3 delegate then guardian: delegate full release at VR (S1); guardian at VS (S2) commit refused 409 ALREADY_CONSUMED
+      ---
+      duration_ms: 16.394718
+      ...
+    # Subtest: OBS-13: malformed / non-canonical reservationId on delegation commit-consumption -> 422 VALIDATION before any DB read, no writes, no idempotency record
+    ok 13 - OBS-13: malformed / non-canonical reservationId on delegation commit-consumption -> 422 VALIDATION before any DB read, no writes, no idempotency record
+      ---
+      duration_ms: 12.9384
+      ...
+    # Subtest: OBS-12 race: 24 x 2-way one delegation reserved in 2 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+    ok 14 - OBS-12 race: 24 x 2-way one delegation reserved in 2 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+      ---
+      duration_ms: 267.027971
+      ...
+    # Subtest: race G2-different-guardians: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    ok 15 - race G2-different-guardians: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 333.387103
+      ...
+    # Subtest: race G3-delegate+guardian: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    ok 16 - race G3-delegate+guardian: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 325.130031
+      ...
+    # Subtest: OBS-12 race: 12 x 3-way one delegation reserved in 3 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+    ok 17 - OBS-12 race: 12 x 3-way one delegation reserved in 3 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+      ---
+      duration_ms: 173.509913
+      ...
+    # Subtest: race G2-different-guardians: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    ok 18 - race G2-different-guardians: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 201.344884
+      ...
+    # Subtest: race G3-delegate+guardian: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    ok 19 - race G3-delegate+guardian: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 211.459466
+      ...
+    # Subtest: race: 24 x 2-way concurrent guardian commits for Jordan in 2 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+    ok 20 - race: 24 x 2-way concurrent guardian commits for Jordan in 2 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+      ---
+      duration_ms: 290.341697
+      ...
+    # Subtest: race: 24 x 2-way concurrent STANDARD handoffs for Jordan in 2 same-date sessions -> exactly one 200; confirm -> handed_over once
+    ok 21 - race: 24 x 2-way concurrent STANDARD handoffs for Jordan in 2 same-date sessions -> exactly one 200; confirm -> handed_over once
+      ---
+      duration_ms: 133.794445
+      ...
+    # Subtest: race: 12 x 3-way concurrent guardian commits for Jordan in 3 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+    ok 22 - race: 12 x 3-way concurrent guardian commits for Jordan in 3 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+      ---
+      duration_ms: 183.07849
+      ...
+# P2-115b[sqljs] STATS {"sequentialGuardian":{"steps":["arrival bbbb -> 200","arrival 3cbf -> 200","reserve VR -> 200","reserve VS -> 200","commit VR -> 200","commit VS -> 409 ALREADY_CONSUMED","handoff VR -> 200","confirm VR -> 200"],"committedToday":1,"handedOverToday":1},"reverseOrder":"commit VS 200, commit VR 409 ALREADY_CONSUMED","delegateCrossSession":{"delegationRouteCommit":"409 ALREADY_CONSUMED","partyNeutralReserve":200,"partyNeutralCommit":"409 ALREADY_CONSUMED"},"delegateSameDelegation":"409 ALREADY_CONSUMED Grant already consumed","standardAfterEnhanced":{"handoff":"409 ALREADY_CONSUMED","confirm":null,"handedOverToday":1},"standardAfterCommitOnly":"409 ALREADY_CONSUMED","twoStandard":"handoff A 200, handoff B 409 ALREADY_CONSUMED","confirmLegacy":"409 ALREADY_CONSUMED","handoffLegacyCommit":"409 ALREADY_CONSUMED","legitReReserve":{"expiredCommit":"RESERVATION_EXPIRED","handedOverToday":1},"holdAfterAuthorize":200,"g2DifferentGuardians":"409 ALREADY_CONSUMED","g3DelegateThenGuardian":"409 ALREADY_CONSUMED","obs13":["\\"not-a-uuid\\" -> 422 VALIDATION","\\"\\" -> 422 VALIDATION","\\"ABCDEF01-2345-4678-89AB-CDEF01234567\\" -> 422 VALIDATION","\\"500676E8-3B87-4F43-8A58-23E6A0177C13\\" -> 422 VALIDATION","\\"f4e6ae22-1fd8-45f6-aa11-2c740e21dd12 \\" -> 422 VALIDATION","42 -> 422 VALIDATION","null -> 422 VALIDATION","\\"x' OR '1'='1\\" -> 422 VALIDATION","unknown canonical -> 404 RESERVATION_UNKNOWN"],"obs12Delegate2way":{"iters":24,"badRounds":0,"hist":{"200,409 ALREADY_CONSUMED":24}},"race_G2-different-guardians_2way":{"iters":24,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":24,"409 ALREADY_CONSUMED":24}},"race_G3-delegate+guardian_2way":{"iters":24,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":24,"409 ALREADY_CONSUMED":24}},"obs12Delegate3way":{"iters":12,"badRounds":0,"hist":{"200,409 ALREADY_CONSUMED,409 ALREADY_CONSUMED":12}},"race_G2-different-guardians_3way":{"iters":12,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":12,"409 ALREADY_CONSUMED":24}},"race_G3-delegate+guardian_3way":{"iters":12,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":12,"409 ALREADY_CONSUMED":24}},"race2way":{"iters":24,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":24,"409 ALREADY_CONSUMED":24},"no5xx":true},"raceStandard2way":{"iters":24,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":24,"409 ALREADY_CONSUMED":24}},"race3way":{"iters":12,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":12,"409 ALREADY_CONSUMED":24},"no5xx":true},"raceStandard3way":{"iters":12,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":12,"409 ALREADY_CONSUMED":24}}}
+    # Subtest: race: 12 x 3-way concurrent STANDARD handoffs for Jordan in 3 same-date sessions -> exactly one 200; confirm -> handed_over once
+    ok 23 - race: 12 x 3-way concurrent STANDARD handoffs for Jordan in 3 same-date sessions -> exactly one 200; confirm -> handed_over once
+      ---
+      duration_ms: 75.122189
+      ...
+    1..23
+ok 4 - P2-115b student once per school date (sqljs)
+  ---
+  duration_ms: 2588.883191
+  type: 'suite'
+  ...
+# Subtest: P2-115b student once per school date (pglite)
+    # Subtest: scenario D sequential: guardian at VR (S1) and VS (S2, same date): second commit refused 409 ALREADY_CONSUMED, nothing written; handed_over once
+    ok 1 - scenario D sequential: guardian at VR (S1) and VS (S2, same date): second commit refused 409 ALREADY_CONSUMED, nothing written; handed_over once
+      ---
+      duration_ms: 158.253276
+      ...
+    # Subtest: commit guard order: VS committed first, then VR commit refused (either order)
+    ok 2 - commit guard order: VS committed first, then VR commit refused (either order)
+      ---
+      duration_ms: 78.09153
+      ...
+    # Subtest: delegate cross-session: guardian committed at VR (S1); delegate at VS (S2) validate+reserve ok, commit refused 409 ALREADY_CONSUMED; grant stays active
+    ok 3 - delegate cross-session: guardian committed at VR (S1); delegate at VS (S2) validate+reserve ok, commit refused 409 ALREADY_CONSUMED; grant stays active
+      ---
+      duration_ms: 109.715566
+      ...
+    # Subtest: delegate same delegation at VR and VS (one session): unchanged, second commit 409 ALREADY_CONSUMED "Grant already consumed"
+    ok 4 - delegate same delegation at VR and VS (one session): unchanged, second commit 409 ALREADY_CONSUMED "Grant already consumed"
+      ---
+      duration_ms: 60.937605
+      ...
+    # Subtest: handoff guard: Enhanced release in S1 (handed_over), STANDARD session S2 same date: handoff refused 409 ALREADY_CONSUMED, nothing written
+    ok 5 - handoff guard: Enhanced release in S1 (handed_over), STANDARD session S2 same date: handoff refused 409 ALREADY_CONSUMED, nothing written
+      ---
+      duration_ms: 79.490586
+      ...
+    # Subtest: handoff guard: committed (not yet handed over) in S1, STANDARD S2 handoff refused
+    ok 6 - handoff guard: committed (not yet handed over) in S1, STANDARD S2 handoff refused
+      ---
+      duration_ms: 51.998874
+      ...
+    # Subtest: two STANDARD sessions same date: second handoff refused; confirm guard refuses a legacy second release_authorized
+    ok 7 - two STANDARD sessions same date: second handoff refused; confirm guard refuses a legacy second release_authorized
+      ---
+      duration_ms: 51.041308
+      ...
+    # Subtest: handoff guard (independent of the commit guard): legacy committed reservation in S1 blocks an Enhanced handoff in S2 that has its own commit
+    ok 8 - handoff guard (independent of the commit guard): legacy committed reservation in S1 blocks an Enhanced handoff in S2 that has its own commit
+      ---
+      duration_ms: 76.775266
+      ...
+    # Subtest: legit: an uncommitted (live or expired) reservation in S1 does not block S2; re-reserve the same day commits once
+    ok 9 - legit: an uncommitted (live or expired) reservation in S1 does not block S2; re-reserve the same day commits once
+      ---
+      duration_ms: 109.996676
+      ...
+    # Subtest: legit single session: guardian commit + same-key replay + handoff unaffected; hold after authorize still 200
+    ok 10 - legit single session: guardian commit + same-key replay + handoff unaffected; hold after authorize still 200
+      ---
+      duration_ms: 61.341456
+      ...
+    # Subtest: G2 different guardians: guardian \#1 full release at VR (S1); guardian \#2 at VS (S2) commit refused 409 ALREADY_CONSUMED, nothing written
+    ok 11 - G2 different guardians: guardian \#1 full release at VR (S1); guardian \#2 at VS (S2) commit refused 409 ALREADY_CONSUMED, nothing written
+      ---
+      duration_ms: 92.094296
+      ...
+    # Subtest: G3 delegate then guardian: delegate full release at VR (S1); guardian at VS (S2) commit refused 409 ALREADY_CONSUMED
+    ok 12 - G3 delegate then guardian: delegate full release at VR (S1); guardian at VS (S2) commit refused 409 ALREADY_CONSUMED
+      ---
+      duration_ms: 103.609911
+      ...
+    # Subtest: OBS-13: malformed / non-canonical reservationId on delegation commit-consumption -> 422 VALIDATION before any DB read, no writes, no idempotency record
+    ok 13 - OBS-13: malformed / non-canonical reservationId on delegation commit-consumption -> 422 VALIDATION before any DB read, no writes, no idempotency record
+      ---
+      duration_ms: 68.179927
+      ...
+    # Subtest: OBS-12 race: 24 x 2-way one delegation reserved in 2 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+    ok 14 - OBS-12 race: 24 x 2-way one delegation reserved in 2 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+      ---
+      duration_ms: 1613.765785
+      ...
+    # Subtest: race G2-different-guardians: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    ok 15 - race G2-different-guardians: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 2077.573159
+      ...
+    # Subtest: race G3-delegate+guardian: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    ok 16 - race G3-delegate+guardian: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 2134.391537
+      ...
+    # Subtest: OBS-12 race: 12 x 3-way one delegation reserved in 3 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+    ok 17 - OBS-12 race: 12 x 3-way one delegation reserved in 3 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+      ---
+      duration_ms: 1086.512489
+      ...
+    # Subtest: race G2-different-guardians: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    ok 18 - race G2-different-guardians: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 1369.055038
+      ...
+    # Subtest: race G3-delegate+guardian: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    ok 19 - race G3-delegate+guardian: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 1405.410249
+      ...
+    # Subtest: race: 24 x 2-way concurrent guardian commits for Jordan in 2 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+    ok 20 - race: 24 x 2-way concurrent guardian commits for Jordan in 2 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+      ---
+      duration_ms: 2089.567437
+      ...
+    # Subtest: race: 24 x 2-way concurrent STANDARD handoffs for Jordan in 2 same-date sessions -> exactly one 200; confirm -> handed_over once
+    ok 21 - race: 24 x 2-way concurrent STANDARD handoffs for Jordan in 2 same-date sessions -> exactly one 200; confirm -> handed_over once
+      ---
+      duration_ms: 802.211462
+      ...
+    # Subtest: race: 12 x 3-way concurrent guardian commits for Jordan in 3 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+    ok 22 - race: 12 x 3-way concurrent guardian commits for Jordan in 3 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+      ---
+      duration_ms: 1431.165914
+      ...
+# P2-115b[pglite] STATS {"sequentialGuardian":{"steps":["arrival bbbb -> 200","arrival f887 -> 200","reserve VR -> 200","reserve VS -> 200","commit VR -> 200","commit VS -> 409 ALREADY_CONSUMED","handoff VR -> 200","confirm VR -> 200"],"committedToday":1,"handedOverToday":1},"reverseOrder":"commit VS 200, commit VR 409 ALREADY_CONSUMED","delegateCrossSession":{"delegationRouteCommit":"409 ALREADY_CONSUMED","partyNeutralReserve":200,"partyNeutralCommit":"409 ALREADY_CONSUMED"},"delegateSameDelegation":"409 ALREADY_CONSUMED Grant already consumed","standardAfterEnhanced":{"handoff":"409 ALREADY_CONSUMED","confirm":null,"handedOverToday":1},"standardAfterCommitOnly":"409 ALREADY_CONSUMED","twoStandard":"handoff A 200, handoff B 409 ALREADY_CONSUMED","confirmLegacy":"409 ALREADY_CONSUMED","handoffLegacyCommit":"409 ALREADY_CONSUMED","legitReReserve":{"expiredCommit":"RESERVATION_EXPIRED","handedOverToday":1},"holdAfterAuthorize":200,"g2DifferentGuardians":"409 ALREADY_CONSUMED","g3DelegateThenGuardian":"409 ALREADY_CONSUMED","obs13":["\\"not-a-uuid\\" -> 422 VALIDATION","\\"\\" -> 422 VALIDATION","\\"ABCDEF01-2345-4678-89AB-CDEF01234567\\" -> 422 VALIDATION","\\"24009AF6-6A65-44AF-9FD5-5941244E2FAA\\" -> 422 VALIDATION","\\"a357957e-e3c8-4f46-81e3-c9d43a95a5e9 \\" -> 422 VALIDATION","42 -> 422 VALIDATION","null -> 422 VALIDATION","\\"x' OR '1'='1\\" -> 422 VALIDATION","unknown canonical -> 404 RESERVATION_UNKNOWN"],"obs12Delegate2way":{"iters":24,"badRounds":0,"hist":{"200,409 ALREADY_CONSUMED":24}},"race_G2-different-guardians_2way":{"iters":24,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":24,"409 ALREADY_CONSUMED":24}},"race_G3-delegate+guardian_2way":{"iters":24,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":24,"409 ALREADY_CONSUMED":24}},"obs12Delegate3way":{"iters":12,"badRounds":0,"hist":{"200,409 ALREADY_CONSUMED,409 ALREADY_CONSUMED":12}},"race_G2-different-guardians_3way":{"iters":12,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":12,"409 ALREADY_CONSUMED":24}},"race_G3-delegate+guardian_3way":{"iters":12,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":12,"409 ALREADY_CONSUMED":24}},"race2way":{"iters":24,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":24,"409 ALREADY_CONSUMED":24},"no5xx":true},"raceStandard2way":{"iters":24,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":24,"409 ALREADY_CONSUMED":24}},"race3way":{"iters":12,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":12,"409 ALREADY_CONSUMED":24},"no5xx":true},"raceStandard3way":{"iters":12,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":12,"409 ALREADY_CONSUMED":24}}}
+    # Subtest: race: 12 x 3-way concurrent STANDARD handoffs for Jordan in 3 same-date sessions -> exactly one 200; confirm -> handed_over once
+    ok 23 - race: 12 x 3-way concurrent STANDARD handoffs for Jordan in 3 same-date sessions -> exactly one 200; confirm -> handed_over once
+      ---
+      duration_ms: 527.923601
+      ...
+    1..23
+ok 5 - P2-115b student once per school date (pglite)
+  ---
+  duration_ms: 17516.335543
+  type: 'suite'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-049","file":"/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/student-once-per-date-p2-115b.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55316,"urlHost":"127.0.0.1","urlPort":55316,"url":"postgresql://rg_p2115b:***@127.0.0.1:55316/rg_qa_p2049_7ad29461a5dd45a7","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55316,"current_database":"rg_qa_p2049_7ad29461a5dd45a7","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-30T21:29:19.167Z"}
+# Subtest: P2-115b student once per school date (pg)
+    # Subtest: scenario D sequential: guardian at VR (S1) and VS (S2, same date): second commit refused 409 ALREADY_CONSUMED, nothing written; handed_over once
+    ok 1 - scenario D sequential: guardian at VR (S1) and VS (S2, same date): second commit refused 409 ALREADY_CONSUMED, nothing written; handed_over once
+      ---
+      duration_ms: 64.172392
+      ...
+    # Subtest: commit guard order: VS committed first, then VR commit refused (either order)
+    ok 2 - commit guard order: VS committed first, then VR commit refused (either order)
+      ---
+      duration_ms: 29.992505
+      ...
+    # Subtest: delegate cross-session: guardian committed at VR (S1); delegate at VS (S2) validate+reserve ok, commit refused 409 ALREADY_CONSUMED; grant stays active
+    ok 3 - delegate cross-session: guardian committed at VR (S1); delegate at VS (S2) validate+reserve ok, commit refused 409 ALREADY_CONSUMED; grant stays active
+      ---
+      duration_ms: 46.464534
+      ...
+    # Subtest: delegate same delegation at VR and VS (one session): unchanged, second commit 409 ALREADY_CONSUMED "Grant already consumed"
+    ok 4 - delegate same delegation at VR and VS (one session): unchanged, second commit 409 ALREADY_CONSUMED "Grant already consumed"
+      ---
+      duration_ms: 26.865135
+      ...
+    # Subtest: handoff guard: Enhanced release in S1 (handed_over), STANDARD session S2 same date: handoff refused 409 ALREADY_CONSUMED, nothing written
+    ok 5 - handoff guard: Enhanced release in S1 (handed_over), STANDARD session S2 same date: handoff refused 409 ALREADY_CONSUMED, nothing written
+      ---
+      duration_ms: 33.756929
+      ...
+    # Subtest: handoff guard: committed (not yet handed over) in S1, STANDARD S2 handoff refused
+    ok 6 - handoff guard: committed (not yet handed over) in S1, STANDARD S2 handoff refused
+      ---
+      duration_ms: 19.933409
+      ...
+    # Subtest: two STANDARD sessions same date: second handoff refused; confirm guard refuses a legacy second release_authorized
+    ok 7 - two STANDARD sessions same date: second handoff refused; confirm guard refuses a legacy second release_authorized
+      ---
+      duration_ms: 21.365347
+      ...
+    # Subtest: handoff guard (independent of the commit guard): legacy committed reservation in S1 blocks an Enhanced handoff in S2 that has its own commit
+    ok 8 - handoff guard (independent of the commit guard): legacy committed reservation in S1 blocks an Enhanced handoff in S2 that has its own commit
+      ---
+      duration_ms: 29.679721
+      ...
+    # Subtest: legit: an uncommitted (live or expired) reservation in S1 does not block S2; re-reserve the same day commits once
+    ok 9 - legit: an uncommitted (live or expired) reservation in S1 does not block S2; re-reserve the same day commits once
+      ---
+      duration_ms: 48.371337
+      ...
+    # Subtest: legit single session: guardian commit + same-key replay + handoff unaffected; hold after authorize still 200
+    ok 10 - legit single session: guardian commit + same-key replay + handoff unaffected; hold after authorize still 200
+      ---
+      duration_ms: 29.259494
+      ...
+    # Subtest: G2 different guardians: guardian \#1 full release at VR (S1); guardian \#2 at VS (S2) commit refused 409 ALREADY_CONSUMED, nothing written
+    ok 11 - G2 different guardians: guardian \#1 full release at VR (S1); guardian \#2 at VS (S2) commit refused 409 ALREADY_CONSUMED, nothing written
+      ---
+      duration_ms: 33.270487
+      ...
+    # Subtest: G3 delegate then guardian: delegate full release at VR (S1); guardian at VS (S2) commit refused 409 ALREADY_CONSUMED
+    ok 12 - G3 delegate then guardian: delegate full release at VR (S1); guardian at VS (S2) commit refused 409 ALREADY_CONSUMED
+      ---
+      duration_ms: 35.36968
+      ...
+    # Subtest: OBS-13: malformed / non-canonical reservationId on delegation commit-consumption -> 422 VALIDATION before any DB read, no writes, no idempotency record
+    ok 13 - OBS-13: malformed / non-canonical reservationId on delegation commit-consumption -> 422 VALIDATION before any DB read, no writes, no idempotency record
+      ---
+      duration_ms: 21.939042
+      ...
+    # Subtest: OBS-12 race: 24 x 2-way one delegation reserved in 2 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+    ok 14 - OBS-12 race: 24 x 2-way one delegation reserved in 2 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+      ---
+      duration_ms: 613.369039
+      ...
+    # Subtest: race G2-different-guardians: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    ok 15 - race G2-different-guardians: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 846.317206
+      ...
+    # Subtest: race G3-delegate+guardian: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    ok 16 - race G3-delegate+guardian: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 849.088548
+      ...
+    # Subtest: OBS-12 race: 12 x 3-way one delegation reserved in 3 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+    ok 17 - OBS-12 race: 12 x 3-way one delegation reserved in 3 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+      ---
+      duration_ms: 466.739234
+      ...
+    # Subtest: race G2-different-guardians: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    ok 18 - race G2-different-guardians: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 539.567759
+      ...
+    # Subtest: race G3-delegate+guardian: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    ok 19 - race G3-delegate+guardian: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 561.84705
+      ...
+    # Subtest: race: 24 x 2-way concurrent guardian commits for Jordan in 2 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+    ok 20 - race: 24 x 2-way concurrent guardian commits for Jordan in 2 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+      ---
+      duration_ms: 823.125993
+      ...
+    # Subtest: race: 24 x 2-way concurrent STANDARD handoffs for Jordan in 2 same-date sessions -> exactly one 200; confirm -> handed_over once
+    ok 21 - race: 24 x 2-way concurrent STANDARD handoffs for Jordan in 2 same-date sessions -> exactly one 200; confirm -> handed_over once
+      ---
+      duration_ms: 317.53224
+      ...
+    # Subtest: race: 12 x 3-way concurrent guardian commits for Jordan in 3 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+    ok 22 - race: 12 x 3-way concurrent guardian commits for Jordan in 3 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+      ---
+      duration_ms: 558.318394
+      ...
+# P2-115b[pg] STATS {"sequentialGuardian":{"steps":["arrival bbbb -> 200","arrival 4cca -> 200","reserve VR -> 200","reserve VS -> 200","commit VR -> 200","commit VS -> 409 ALREADY_CONSUMED","handoff VR -> 200","confirm VR -> 200"],"committedToday":1,"handedOverToday":1},"reverseOrder":"commit VS 200, commit VR 409 ALREADY_CONSUMED","delegateCrossSession":{"delegationRouteCommit":"409 ALREADY_CONSUMED","partyNeutralReserve":200,"partyNeutralCommit":"409 ALREADY_CONSUMED"},"delegateSameDelegation":"409 ALREADY_CONSUMED Grant already consumed","standardAfterEnhanced":{"handoff":"409 ALREADY_CONSUMED","confirm":null,"handedOverToday":1},"standardAfterCommitOnly":"409 ALREADY_CONSUMED","twoStandard":"handoff A 200, handoff B 409 ALREADY_CONSUMED","confirmLegacy":"409 ALREADY_CONSUMED","handoffLegacyCommit":"409 ALREADY_CONSUMED","legitReReserve":{"expiredCommit":"RESERVATION_EXPIRED","handedOverToday":1},"holdAfterAuthorize":200,"g2DifferentGuardians":"409 ALREADY_CONSUMED","g3DelegateThenGuardian":"409 ALREADY_CONSUMED","obs13":["\\"not-a-uuid\\" -> 422 VALIDATION","\\"\\" -> 422 VALIDATION","\\"ABCDEF01-2345-4678-89AB-CDEF01234567\\" -> 422 VALIDATION","\\"E69431BA-D4EC-4307-A450-291406215301\\" -> 422 VALIDATION","\\"2422e85a-2ca2-41e3-91b2-0ce1dd709e1b \\" -> 422 VALIDATION","42 -> 422 VALIDATION","null -> 422 VALIDATION","\\"x' OR '1'='1\\" -> 422 VALIDATION","unknown canonical -> 404 RESERVATION_UNKNOWN"],"obs12Delegate2way":{"iters":24,"badRounds":0,"hist":{"200,409 ALREADY_CONSUMED":24}},"race_G2-different-guardians_2way":{"iters":24,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":24,"409 ALREADY_CONSUMED":24}},"race_G3-delegate+guardian_2way":{"iters":24,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":24,"409 ALREADY_CONSUMED":24}},"obs12Delegate3way":{"iters":12,"badRounds":0,"hist":{"200,409 ALREADY_CONSUMED,409 ALREADY_CONSUMED":12}},"race_G2-different-guardians_3way":{"iters":12,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":12,"409 ALREADY_CONSUMED":24}},"race_G3-delegate+guardian_3way":{"iters":12,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":12,"409 ALREADY_CONSUMED":24}},"race2way":{"iters":24,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":24,"409 ALREADY_CONSUMED":24},"no5xx":true},"raceStandard2way":{"iters":24,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":24,"409 ALREADY_CONSUMED":24}},"race3way":{"iters":12,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":12,"409 ALREADY_CONSUMED":24},"no5xx":true},"raceStandard3way":{"iters":12,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":12,"409 ALREADY_CONSUMED":24}}}
+    # Subtest: race: 12 x 3-way concurrent STANDARD handoffs for Jordan in 3 same-date sessions -> exactly one 200; confirm -> handed_over once
+    ok 23 - race: 12 x 3-way concurrent STANDARD handoffs for Jordan in 3 same-date sessions -> exactly one 200; confirm -> handed_over once
+      ---
+      duration_ms: 191.052682
+      ...
+    1..23
+ok 6 - P2-115b student once per school date (pg)
+  ---
+  duration_ms: 6464.085865
+  type: 'suite'
+  ...
+1..6
+# tests 129
+# suites 12
+# pass 129
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 26992.160891
+chunk exit=0 # tests 129 # pass 129 # fail 0 # skipped 0 
+=== CHUNK: test/guardian-reserve-commit-p2-088.test.ts test/release-commit-race-p2-088.test.ts test/security-fixes-p2-086.test.ts
+TAP version 13
+# Subtest: P2-088 guardian reserve/commit (sqljs)
+    # Subtest: D1/D2: guardian arrival → party-neutral reserve → commit → verified handoff 200 → confirm 200; no delegation touched
+    ok 1 - D1/D2: guardian arrival → party-neutral reserve → commit → verified handoff 200 → confirm 200; no delegation touched
+      ---
+      duration_ms: 41.425028
+      ...
+    # Subtest: D2: delegate party on the party-neutral route (QR validated) → reserve partyType delegate → commit consumes THAT delegation → handoff 200
+    ok 2 - D2: delegate party on the party-neutral route (QR validated) → reserve partyType delegate → commit consumes THAT delegation → handoff 200
+      ---
+      duration_ms: 15.498141
+      ...
+    # Subtest: D2: Idempotency-Key replay on reserve and commit returns the same ids, one row each
+    ok 3 - D2: Idempotency-Key replay on reserve and commit returns the same ids, one row each
+      ---
+      duration_ms: 11.313193
+      ...
+    # Subtest: Q-B: guardian reservation always stores authorization_revision 0, ignoring the request value
+    ok 4 - Q-B: guardian reservation always stores authorization_revision 0, ignoring the request value
+      ---
+      duration_ms: 10.270783
+      ...
+    # Subtest: Q-E: VISIT_MISMATCH precedes DELEGATION_DATE_MISMATCH; date check only for a recorded delegate party
+    ok 5 - Q-E: VISIT_MISMATCH precedes DELEGATION_DATE_MISMATCH; date check only for a recorded delegate party
+      ---
+      duration_ms: 12.745521
+      ...
+    # Subtest: D2: no recorded party → reserve 409 VISIT_MISMATCH, nothing written
+    ok 6 - D2: no recorded party → reserve 409 VISIT_MISMATCH, nothing written
+      ---
+      duration_ms: 3.047563
+      ...
+    # Subtest: D2: visit not carrying the student → 409 VISIT_MISMATCH; visit in another session → 409 VISIT_SESSION_MISMATCH; unknown/non-UUID visit → 404 NOT_FOUND
+    ok 7 - D2: visit not carrying the student → 409 VISIT_MISMATCH; visit in another session → 409 VISIT_SESSION_MISMATCH; unknown/non-UUID visit → 404 NOT_FOUND
+      ---
+      duration_ms: 10.224541
+      ...
+    # Subtest: D2: Standard session → 409 MODE_NOT_ENHANCED; stale edge epoch → 409 STALE_EPOCH; unknown field / bad sessionId → 422 VALIDATION
+    ok 8 - D2: Standard session → 409 MODE_NOT_ENHANCED; stale edge epoch → 409 STALE_EPOCH; unknown field / bad sessionId → 422 VALIDATION
+      ---
+      duration_ms: 10.218534
+      ...
+    # Subtest: D2: roles — guardian / teacher cannot reserve or commit (403), nothing written
+    ok 9 - D2: roles — guardian / teacher cannot reserve or commit (403), nothing written
+      ---
+      duration_ms: 9.772618
+      ...
+    # Subtest: D2: commit unknown / non-UUID reservation → 404 RESERVATION_UNKNOWN; body field → 422
+    ok 10 - D2: commit unknown / non-UUID reservation → 404 RESERVATION_UNKNOWN; body field → 422
+      ---
+      duration_ms: 9.341215
+      ...
+    # Subtest: D2/races: second commit (other key) → 409 ALREADY_CONSUMED; a second reservation for the same visit+student → commit 409 ALREADY_CONSUMED; reserve after commit → 409 ALREADY_CONSUMED
+    ok 11 - D2/races: second commit (other key) → 409 ALREADY_CONSUMED; a second reservation for the same visit+student → commit 409 ALREADY_CONSUMED; reserve after commit → 409 ALREADY_CONSUMED
+      ---
+      duration_ms: 14.284509
+      ...
+    # Subtest: D2: expired reservation → 409 RESERVATION_EXPIRED, nothing written
+    ok 12 - D2: expired reservation → 409 RESERVATION_EXPIRED, nothing written
+      ---
+      duration_ms: 6.874618
+      ...
+    # Subtest: D2: guardian restricted between reserve and commit → 409 VISIT_MISMATCH, nothing written
+    ok 13 - D2: guardian restricted between reserve and commit → 409 VISIT_MISMATCH, nothing written
+      ---
+      duration_ms: 8.65611
+      ...
+    # Subtest: D2 + P2-101 NF-9b: QR after a guardian reserve → 409 VISIT_PARTY_CONFLICT, nothing written; (legacy overwritten row) → commit 409 VISIT_MISMATCH; delegation not consumed
+    ok 14 - D2 + P2-101 NF-9b: QR after a guardian reserve → 409 VISIT_PARTY_CONFLICT, nothing written; (legacy overwritten row) → commit 409 VISIT_MISMATCH; delegation not consumed
+      ---
+      duration_ms: 11.206124
+      ...
+    # Subtest: D2: commit for sibling / other visit never satisfies this handoff (403 AUTHORIZATION_INVALID)
+    ok 15 - D2: commit for sibling / other visit never satisfies this handoff (403 AUTHORIZATION_INVALID)
+      ---
+      duration_ms: 11.508541
+      ...
+    # Subtest: D3/D9: guardian restricted AFTER commit → handoff 403 AUTHORIZATION_INVALID, nothing written; committed reservation kept (no auto-void)
+    ok 16 - D3/D9: guardian restricted AFTER commit → handoff 403 AUTHORIZATION_INVALID, nothing written; committed reservation kept (no auto-void)
+      ---
+      duration_ms: 11.240435
+      ...
+    # Subtest: D3/D9: delegate creator restricted AFTER commit (delegation route) → handoff 403 AUTHORIZATION_INVALID; delegation stays consumed
+    ok 17 - D3/D9: delegate creator restricted AFTER commit (delegation route) → handoff 403 AUTHORIZATION_INVALID; delegation stays consumed
+      ---
+      duration_ms: 14.219091
+      ...
+    # Subtest: D4/D5: guardian arrival + reserve on an unrelated active delegation (delegation route) → 409 VISIT_MISMATCH, nothing written; grant not consumable
+    ok 18 - D4/D5: guardian arrival + reserve on an unrelated active delegation (delegation route) → 409 VISIT_MISMATCH, nothing written; grant not consumable
+      ---
+      duration_ms: 8.962508
+      ...
+    # Subtest: D4 + P2-101 NF-9b: delegation reserved, then another delegation QR → 409 VISIT_PARTY_CONFLICT, nothing written; (legacy re-pointed row) → old delegation commit 409 VISIT_MISMATCH; not consumed
+    ok 19 - D4 + P2-101 NF-9b: delegation reserved, then another delegation QR → 409 VISIT_PARTY_CONFLICT, nothing written; (legacy re-pointed row) → old delegation commit 409 VISIT_MISMATCH; not consumed
+      ---
+      duration_ms: 9.432784
+      ...
+    # Subtest: D4 control: delegate QR → delegation-route reserve/commit 200 (reservation binds visit_party_id)
+    ok 20 - D4 control: delegate QR → delegation-route reserve/commit 200 (reservation binds visit_party_id)
+      ---
+      duration_ms: 6.303688
+      ...
+    # Subtest: D4: guardian reservation cannot be committed through a delegation route → 409 DELEGATION_MISMATCH, nothing written
+    ok 21 - D4: guardian reservation cannot be committed through a delegation route → 409 DELEGATION_MISMATCH, nothing written
+      ---
+      duration_ms: 6.623939
+      ...
+    # Subtest: D6: guardian reservation row is (delegation_id NULL, guardian_user_id, visit_party_id); XOR CHECK rejects both/neither; per-visit commit index exists
+    ok 22 - D6: guardian reservation row is (delegation_id NULL, guardian_user_id, visit_party_id); XOR CHECK rejects both/neither; per-visit commit index exists
+      ---
+      duration_ms: 5.244135
+      ...
+    # Subtest: D7/D8: responses carry partyType only (no guardianUserId); audit release.reserve + release.commit written; no outbox event
+    ok 23 - D7/D8: responses carry partyType only (no guardianUserId); audit release.reserve + release.commit written; no outbox event
+      ---
+      duration_ms: 8.144439
+      ...
+    # Subtest: P2-088a: cancel change request with a non-UUID id → 404 NOT_FOUND (guardian and school_admin), never 500
+    ok 24 - P2-088a: cancel change request with a non-UUID id → 404 NOT_FOUND (guardian and school_admin), never 500
+      ---
+      duration_ms: 4.219302
+      ...
+    1..24
+ok 1 - P2-088 guardian reserve/commit (sqljs)
+  ---
+  duration_ms: 428.304732
+  type: 'suite'
+  ...
+# Subtest: P2-088 guardian reserve/commit (pglite)
+    # Subtest: D1/D2: guardian arrival → party-neutral reserve → commit → verified handoff 200 → confirm 200; no delegation touched
+    ok 1 - D1/D2: guardian arrival → party-neutral reserve → commit → verified handoff 200 → confirm 200; no delegation touched
+      ---
+      duration_ms: 89.489908
+      ...
+    # Subtest: D2: delegate party on the party-neutral route (QR validated) → reserve partyType delegate → commit consumes THAT delegation → handoff 200
+    ok 2 - D2: delegate party on the party-neutral route (QR validated) → reserve partyType delegate → commit consumes THAT delegation → handoff 200
+      ---
+      duration_ms: 72.940279
+      ...
+    # Subtest: D2: Idempotency-Key replay on reserve and commit returns the same ids, one row each
+    ok 3 - D2: Idempotency-Key replay on reserve and commit returns the same ids, one row each
+      ---
+      duration_ms: 47.012648
+      ...
+    # Subtest: Q-B: guardian reservation always stores authorization_revision 0, ignoring the request value
+    ok 4 - Q-B: guardian reservation always stores authorization_revision 0, ignoring the request value
+      ---
+      duration_ms: 41.441445
+      ...
+    # Subtest: Q-E: VISIT_MISMATCH precedes DELEGATION_DATE_MISMATCH; date check only for a recorded delegate party
+    ok 5 - Q-E: VISIT_MISMATCH precedes DELEGATION_DATE_MISMATCH; date check only for a recorded delegate party
+      ---
+      duration_ms: 58.017978
+      ...
+    # Subtest: D2: no recorded party → reserve 409 VISIT_MISMATCH, nothing written
+    ok 6 - D2: no recorded party → reserve 409 VISIT_MISMATCH, nothing written
+      ---
+      duration_ms: 11.870728
+      ...
+    # Subtest: D2: visit not carrying the student → 409 VISIT_MISMATCH; visit in another session → 409 VISIT_SESSION_MISMATCH; unknown/non-UUID visit → 404 NOT_FOUND
+    ok 7 - D2: visit not carrying the student → 409 VISIT_MISMATCH; visit in another session → 409 VISIT_SESSION_MISMATCH; unknown/non-UUID visit → 404 NOT_FOUND
+      ---
+      duration_ms: 48.647615
+      ...
+    # Subtest: D2: Standard session → 409 MODE_NOT_ENHANCED; stale edge epoch → 409 STALE_EPOCH; unknown field / bad sessionId → 422 VALIDATION
+    ok 8 - D2: Standard session → 409 MODE_NOT_ENHANCED; stale edge epoch → 409 STALE_EPOCH; unknown field / bad sessionId → 422 VALIDATION
+      ---
+      duration_ms: 42.006859
+      ...
+    # Subtest: D2: roles — guardian / teacher cannot reserve or commit (403), nothing written
+    ok 9 - D2: roles — guardian / teacher cannot reserve or commit (403), nothing written
+      ---
+      duration_ms: 20.370247
+      ...
+    # Subtest: D2: commit unknown / non-UUID reservation → 404 RESERVATION_UNKNOWN; body field → 422
+    ok 10 - D2: commit unknown / non-UUID reservation → 404 RESERVATION_UNKNOWN; body field → 422
+      ---
+      duration_ms: 47.60025
+      ...
+    # Subtest: D2/races: second commit (other key) → 409 ALREADY_CONSUMED; a second reservation for the same visit+student → commit 409 ALREADY_CONSUMED; reserve after commit → 409 ALREADY_CONSUMED
+    ok 11 - D2/races: second commit (other key) → 409 ALREADY_CONSUMED; a second reservation for the same visit+student → commit 409 ALREADY_CONSUMED; reserve after commit → 409 ALREADY_CONSUMED
+      ---
+      duration_ms: 76.705893
+      ...
+    # Subtest: D2: expired reservation → 409 RESERVATION_EXPIRED, nothing written
+    ok 12 - D2: expired reservation → 409 RESERVATION_EXPIRED, nothing written
+      ---
+      duration_ms: 34.689542
+      ...
+    # Subtest: D2: guardian restricted between reserve and commit → 409 VISIT_MISMATCH, nothing written
+    ok 13 - D2: guardian restricted between reserve and commit → 409 VISIT_MISMATCH, nothing written
+      ---
+      duration_ms: 37.01147
+      ...
+    # Subtest: D2 + P2-101 NF-9b: QR after a guardian reserve → 409 VISIT_PARTY_CONFLICT, nothing written; (legacy overwritten row) → commit 409 VISIT_MISMATCH; delegation not consumed
+    ok 14 - D2 + P2-101 NF-9b: QR after a guardian reserve → 409 VISIT_PARTY_CONFLICT, nothing written; (legacy overwritten row) → commit 409 VISIT_MISMATCH; delegation not consumed
+      ---
+      duration_ms: 51.95629
+      ...
+    # Subtest: D2: commit for sibling / other visit never satisfies this handoff (403 AUTHORIZATION_INVALID)
+    ok 15 - D2: commit for sibling / other visit never satisfies this handoff (403 AUTHORIZATION_INVALID)
+      ---
+      duration_ms: 49.223688
+      ...
+    # Subtest: D3/D9: guardian restricted AFTER commit → handoff 403 AUTHORIZATION_INVALID, nothing written; committed reservation kept (no auto-void)
+    ok 16 - D3/D9: guardian restricted AFTER commit → handoff 403 AUTHORIZATION_INVALID, nothing written; committed reservation kept (no auto-void)
+      ---
+      duration_ms: 46.708129
+      ...
+    # Subtest: D3/D9: delegate creator restricted AFTER commit (delegation route) → handoff 403 AUTHORIZATION_INVALID; delegation stays consumed
+    ok 17 - D3/D9: delegate creator restricted AFTER commit (delegation route) → handoff 403 AUTHORIZATION_INVALID; delegation stays consumed
+      ---
+      duration_ms: 51.504736
+      ...
+    # Subtest: D4/D5: guardian arrival + reserve on an unrelated active delegation (delegation route) → 409 VISIT_MISMATCH, nothing written; grant not consumable
+    ok 18 - D4/D5: guardian arrival + reserve on an unrelated active delegation (delegation route) → 409 VISIT_MISMATCH, nothing written; grant not consumable
+      ---
+      duration_ms: 26.059187
+      ...
+    # Subtest: D4 + P2-101 NF-9b: delegation reserved, then another delegation QR → 409 VISIT_PARTY_CONFLICT, nothing written; (legacy re-pointed row) → old delegation commit 409 VISIT_MISMATCH; not consumed
+    ok 19 - D4 + P2-101 NF-9b: delegation reserved, then another delegation QR → 409 VISIT_PARTY_CONFLICT, nothing written; (legacy re-pointed row) → old delegation commit 409 VISIT_MISMATCH; not consumed
+      ---
+      duration_ms: 53.578506
+      ...
+    # Subtest: D4 control: delegate QR → delegation-route reserve/commit 200 (reservation binds visit_party_id)
+    ok 20 - D4 control: delegate QR → delegation-route reserve/commit 200 (reservation binds visit_party_id)
+      ---
+      duration_ms: 37.58943
+      ...
+    # Subtest: D4: guardian reservation cannot be committed through a delegation route → 409 DELEGATION_MISMATCH, nothing written
+    ok 21 - D4: guardian reservation cannot be committed through a delegation route → 409 DELEGATION_MISMATCH, nothing written
+      ---
+      duration_ms: 35.162936
+      ...
+    # Subtest: D6: guardian reservation row is (delegation_id NULL, guardian_user_id, visit_party_id); XOR CHECK rejects both/neither; per-visit commit index exists
+    ok 22 - D6: guardian reservation row is (delegation_id NULL, guardian_user_id, visit_party_id); XOR CHECK rejects both/neither; per-visit commit index exists
+      ---
+      duration_ms: 30.234507
+      ...
+    # Subtest: D7/D8: responses carry partyType only (no guardianUserId); audit release.reserve + release.commit written; no outbox event
+    ok 23 - D7/D8: responses carry partyType only (no guardianUserId); audit release.reserve + release.commit written; no outbox event
+      ---
+      duration_ms: 36.982073
+      ...
+    # Subtest: P2-088a: cancel change request with a non-UUID id → 404 NOT_FOUND (guardian and school_admin), never 500
+    ok 24 - P2-088a: cancel change request with a non-UUID id → 404 NOT_FOUND (guardian and school_admin), never 500
+      ---
+      duration_ms: 7.86854
+      ...
+    1..24
+ok 2 - P2-088 guardian reserve/commit (pglite)
+  ---
+  duration_ms: 3108.876853
+  type: 'suite'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-049","file":"/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55316,"urlHost":"127.0.0.1","urlPort":55316,"url":"postgresql://rg_p2115b:***@127.0.0.1:55316/rg_qa_p2049_834c908f710848f7","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55316,"current_database":"rg_qa_p2049_834c908f710848f7","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-30T21:29:29.687Z"}
+# Subtest: P2-088 guardian reserve/commit (pg)
+    # Subtest: D1/D2: guardian arrival → party-neutral reserve → commit → verified handoff 200 → confirm 200; no delegation touched
+    ok 1 - D1/D2: guardian arrival → party-neutral reserve → commit → verified handoff 200 → confirm 200; no delegation touched
+      ---
+      duration_ms: 42.469538
+      ...
+    # Subtest: D2: delegate party on the party-neutral route (QR validated) → reserve partyType delegate → commit consumes THAT delegation → handoff 200
+    ok 2 - D2: delegate party on the party-neutral route (QR validated) → reserve partyType delegate → commit consumes THAT delegation → handoff 200
+      ---
+      duration_ms: 38.650123
+      ...
+    # Subtest: D2: Idempotency-Key replay on reserve and commit returns the same ids, one row each
+    ok 3 - D2: Idempotency-Key replay on reserve and commit returns the same ids, one row each
+      ---
+      duration_ms: 26.448325
+      ...
+    # Subtest: Q-B: guardian reservation always stores authorization_revision 0, ignoring the request value
+    ok 4 - Q-B: guardian reservation always stores authorization_revision 0, ignoring the request value
+      ---
+      duration_ms: 20.300012
+      ...
+    # Subtest: Q-E: VISIT_MISMATCH precedes DELEGATION_DATE_MISMATCH; date check only for a recorded delegate party
+    ok 5 - Q-E: VISIT_MISMATCH precedes DELEGATION_DATE_MISMATCH; date check only for a recorded delegate party
+      ---
+      duration_ms: 28.92553
+      ...
+    # Subtest: D2: no recorded party → reserve 409 VISIT_MISMATCH, nothing written
+    ok 6 - D2: no recorded party → reserve 409 VISIT_MISMATCH, nothing written
+      ---
+      duration_ms: 6.418515
+      ...
+    # Subtest: D2: visit not carrying the student → 409 VISIT_MISMATCH; visit in another session → 409 VISIT_SESSION_MISMATCH; unknown/non-UUID visit → 404 NOT_FOUND
+    ok 7 - D2: visit not carrying the student → 409 VISIT_MISMATCH; visit in another session → 409 VISIT_SESSION_MISMATCH; unknown/non-UUID visit → 404 NOT_FOUND
+      ---
+      duration_ms: 24.173386
+      ...
+    # Subtest: D2: Standard session → 409 MODE_NOT_ENHANCED; stale edge epoch → 409 STALE_EPOCH; unknown field / bad sessionId → 422 VALIDATION
+    ok 8 - D2: Standard session → 409 MODE_NOT_ENHANCED; stale edge epoch → 409 STALE_EPOCH; unknown field / bad sessionId → 422 VALIDATION
+      ---
+      duration_ms: 16.12542
+      ...
+    # Subtest: D2: roles — guardian / teacher cannot reserve or commit (403), nothing written
+    ok 9 - D2: roles — guardian / teacher cannot reserve or commit (403), nothing written
+      ---
+      duration_ms: 9.585819
+      ...
+    # Subtest: D2: commit unknown / non-UUID reservation → 404 RESERVATION_UNKNOWN; body field → 422
+    ok 10 - D2: commit unknown / non-UUID reservation → 404 RESERVATION_UNKNOWN; body field → 422
+      ---
+      duration_ms: 22.31058
+      ...
+    # Subtest: D2/races: second commit (other key) → 409 ALREADY_CONSUMED; a second reservation for the same visit+student → commit 409 ALREADY_CONSUMED; reserve after commit → 409 ALREADY_CONSUMED
+    ok 11 - D2/races: second commit (other key) → 409 ALREADY_CONSUMED; a second reservation for the same visit+student → commit 409 ALREADY_CONSUMED; reserve after commit → 409 ALREADY_CONSUMED
+      ---
+      duration_ms: 29.932077
+      ...
+    # Subtest: D2: expired reservation → 409 RESERVATION_EXPIRED, nothing written
+    ok 12 - D2: expired reservation → 409 RESERVATION_EXPIRED, nothing written
+      ---
+      duration_ms: 15.210114
+      ...
+    # Subtest: D2: guardian restricted between reserve and commit → 409 VISIT_MISMATCH, nothing written
+    ok 13 - D2: guardian restricted between reserve and commit → 409 VISIT_MISMATCH, nothing written
+      ---
+      duration_ms: 16.761052
+      ...
+    # Subtest: D2 + P2-101 NF-9b: QR after a guardian reserve → 409 VISIT_PARTY_CONFLICT, nothing written; (legacy overwritten row) → commit 409 VISIT_MISMATCH; delegation not consumed
+    ok 14 - D2 + P2-101 NF-9b: QR after a guardian reserve → 409 VISIT_PARTY_CONFLICT, nothing written; (legacy overwritten row) → commit 409 VISIT_MISMATCH; delegation not consumed
+      ---
+      duration_ms: 21.773344
+      ...
+    # Subtest: D2: commit for sibling / other visit never satisfies this handoff (403 AUTHORIZATION_INVALID)
+    ok 15 - D2: commit for sibling / other visit never satisfies this handoff (403 AUTHORIZATION_INVALID)
+      ---
+      duration_ms: 20.071522
+      ...
+    # Subtest: D3/D9: guardian restricted AFTER commit → handoff 403 AUTHORIZATION_INVALID, nothing written; committed reservation kept (no auto-void)
+    ok 16 - D3/D9: guardian restricted AFTER commit → handoff 403 AUTHORIZATION_INVALID, nothing written; committed reservation kept (no auto-void)
+      ---
+      duration_ms: 16.301438
+      ...
+    # Subtest: D3/D9: delegate creator restricted AFTER commit (delegation route) → handoff 403 AUTHORIZATION_INVALID; delegation stays consumed
+    ok 17 - D3/D9: delegate creator restricted AFTER commit (delegation route) → handoff 403 AUTHORIZATION_INVALID; delegation stays consumed
+      ---
+      duration_ms: 23.628226
+      ...
+    # Subtest: D4/D5: guardian arrival + reserve on an unrelated active delegation (delegation route) → 409 VISIT_MISMATCH, nothing written; grant not consumable
+    ok 18 - D4/D5: guardian arrival + reserve on an unrelated active delegation (delegation route) → 409 VISIT_MISMATCH, nothing written; grant not consumable
+      ---
+      duration_ms: 10.596361
+      ...
+    # Subtest: D4 + P2-101 NF-9b: delegation reserved, then another delegation QR → 409 VISIT_PARTY_CONFLICT, nothing written; (legacy re-pointed row) → old delegation commit 409 VISIT_MISMATCH; not consumed
+    ok 19 - D4 + P2-101 NF-9b: delegation reserved, then another delegation QR → 409 VISIT_PARTY_CONFLICT, nothing written; (legacy re-pointed row) → old delegation commit 409 VISIT_MISMATCH; not consumed
+      ---
+      duration_ms: 23.198268
+      ...
+    # Subtest: D4 control: delegate QR → delegation-route reserve/commit 200 (reservation binds visit_party_id)
+    ok 20 - D4 control: delegate QR → delegation-route reserve/commit 200 (reservation binds visit_party_id)
+      ---
+      duration_ms: 20.817374
+      ...
+    # Subtest: D4: guardian reservation cannot be committed through a delegation route → 409 DELEGATION_MISMATCH, nothing written
+    ok 21 - D4: guardian reservation cannot be committed through a delegation route → 409 DELEGATION_MISMATCH, nothing written
+      ---
+      duration_ms: 14.543072
+      ...
+    # Subtest: D6: guardian reservation row is (delegation_id NULL, guardian_user_id, visit_party_id); XOR CHECK rejects both/neither; per-visit commit index exists
+    ok 22 - D6: guardian reservation row is (delegation_id NULL, guardian_user_id, visit_party_id); XOR CHECK rejects both/neither; per-visit commit index exists
+      ---
+      duration_ms: 28.312365
+      ...
+    # Subtest: D7/D8: responses carry partyType only (no guardianUserId); audit release.reserve + release.commit written; no outbox event
+    ok 23 - D7/D8: responses carry partyType only (no guardianUserId); audit release.reserve + release.commit written; no outbox event
+      ---
+      duration_ms: 23.160485
+      ...
+    # Subtest: P2-088a: cancel change request with a non-UUID id → 404 NOT_FOUND (guardian and school_admin), never 500
+    ok 24 - P2-088a: cancel change request with a non-UUID id → 404 NOT_FOUND (guardian and school_admin), never 500
+      ---
+      duration_ms: 4.679513
+      ...
+    1..24
+ok 3 - P2-088 guardian reserve/commit (pg)
+  ---
+  duration_ms: 752.20246
+  type: 'suite'
+  ...
+# [P2-088 NF-4 race sqljs guardian] rounds=25 exactlyOne200=25 outcomes={"200|409:ALREADY_CONSUMED":25} separateConnections=false
+# Subtest: P2-088 round 3 NF-4/5/7 (sqljs)
+    # Subtest: NF-4: 25 rounds concurrent double commit of one GUARDIAN reservation → exactly one 200 / one commit id / one audit row
+    ok 1 - NF-4: 25 rounds concurrent double commit of one GUARDIAN reservation → exactly one 200 / one commit id / one audit row
+      ---
+      duration_ms: 217.496896
+      ...
+# [P2-088 NF-4 race sqljs delegate] rounds=25 exactlyOne200=25 outcomes={"200|409:ALREADY_CONSUMED":25} separateConnections=false
+    # Subtest: NF-4: 25 rounds concurrent double commit of one DELEGATE reservation (party-neutral route) → exactly one 200, delegation consumed once
+    ok 2 - NF-4: 25 rounds concurrent double commit of one DELEGATE reservation (party-neutral route) → exactly one 200, delegation consumed once
+      ---
+      duration_ms: 202.717406
+      ...
+    # Subtest: NF-5: same Idempotency-Key from another actor, for another student, or another visit does not replay
+    ok 3 - NF-5: same Idempotency-Key from another actor, for another student, or another visit does not replay
+      ---
+      duration_ms: 12.390242
+      ...
+    # Subtest: NF-5 (delegation route): same Idempotency-Key for another visit or by another actor does not replay
+    ok 4 - NF-5 (delegation route): same Idempotency-Key for another visit or by another actor does not replay
+      ---
+      duration_ms: 11.808184
+      ...
+# [P2-088 NF-8 same-key race sqljs neutral] rounds=25 outcomes={"200:false|200:true":25,"commit:200:false|200:true":25} separateConnections=false
+    # Subtest: NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the party-neutral route → no 5xx, exactly one reservation
+    ok 5 - NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the party-neutral route → no 5xx, exactly one reservation
+      ---
+      duration_ms: 158.734717
+      ...
+# [P2-088 NF-8 same-key race sqljs delegation] rounds=25 outcomes={"200:false|200:true":25,"commit:200:false|200:true":25} separateConnections=false
+    # Subtest: NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the delegation route → no 5xx, exactly one reservation
+    ok 6 - NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the delegation route → no 5xx, exactly one reservation
+      ---
+      duration_ms: 172.533223
+      ...
+    # Subtest: NF-7: audit state_version reflects the row version after the write (reserve 1, commit 2; delegate commit records delegation version)
+    ok 7 - NF-7: audit state_version reflects the row version after the write (reserve 1, commit 2; delegate commit records delegation version)
+      ---
+      duration_ms: 11.741442
+      ...
+    1..7
+ok 4 - P2-088 round 3 NF-4/5/7 (sqljs)
+  ---
+  duration_ms: 932.9301
+  type: 'suite'
+  ...
+# [P2-088 NF-4 race pglite guardian] rounds=25 exactlyOne200=25 outcomes={"200|409:ALREADY_CONSUMED":25} separateConnections=false
+# Subtest: P2-088 round 3 NF-4/5/7 (pglite)
+    # Subtest: NF-4: 25 rounds concurrent double commit of one GUARDIAN reservation → exactly one 200 / one commit id / one audit row
+    ok 1 - NF-4: 25 rounds concurrent double commit of one GUARDIAN reservation → exactly one 200 / one commit id / one audit row
+      ---
+      duration_ms: 1006.181435
+      ...
+# [P2-088 NF-4 race pglite delegate] rounds=25 exactlyOne200=25 outcomes={"200|409:ALREADY_CONSUMED":25} separateConnections=false
+    # Subtest: NF-4: 25 rounds concurrent double commit of one DELEGATE reservation (party-neutral route) → exactly one 200, delegation consumed once
+    ok 2 - NF-4: 25 rounds concurrent double commit of one DELEGATE reservation (party-neutral route) → exactly one 200, delegation consumed once
+      ---
+      duration_ms: 1069.689683
+      ...
+    # Subtest: NF-5: same Idempotency-Key from another actor, for another student, or another visit does not replay
+    ok 3 - NF-5: same Idempotency-Key from another actor, for another student, or another visit does not replay
+      ---
+      duration_ms: 64.409321
+      ...
+    # Subtest: NF-5 (delegation route): same Idempotency-Key for another visit or by another actor does not replay
+    ok 4 - NF-5 (delegation route): same Idempotency-Key for another visit or by another actor does not replay
+      ---
+      duration_ms: 62.055608
+      ...
+# [P2-088 NF-8 same-key race pglite neutral] rounds=25 outcomes={"200:false|200:true":25,"commit:200:false|200:true":25} separateConnections=false
+    # Subtest: NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the party-neutral route → no 5xx, exactly one reservation
+    ok 5 - NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the party-neutral route → no 5xx, exactly one reservation
+      ---
+      duration_ms: 861.210631
+      ...
+# [P2-088 NF-8 same-key race pglite delegation] rounds=25 outcomes={"200:false|200:true":25,"commit:200:false|200:true":25} separateConnections=false
+    # Subtest: NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the delegation route → no 5xx, exactly one reservation
+    ok 6 - NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the delegation route → no 5xx, exactly one reservation
+      ---
+      duration_ms: 979.351891
+      ...
+    # Subtest: NF-7: audit state_version reflects the row version after the write (reserve 1, commit 2; delegate commit records delegation version)
+    ok 7 - NF-7: audit state_version reflects the row version after the write (reserve 1, commit 2; delegate commit records delegation version)
+      ---
+      duration_ms: 66.757512
+      ...
+    1..7
+ok 5 - P2-088 round 3 NF-4/5/7 (pglite)
+  ---
+  duration_ms: 6210.47328
+  type: 'suite'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-049","file":"/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/release-commit-race-p2-088.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55316,"urlHost":"127.0.0.1","urlPort":55316,"url":"postgresql://rg_p2115b:***@127.0.0.1:55316/rg_qa_p2049_e7741730ca6544eb","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55316,"current_database":"rg_qa_p2049_e7741730ca6544eb","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-30T21:29:33.286Z"}
+# Subtest: P2-088 round 3 NF-4/5/7 (pg)
+    # Subtest: NF-4: 25 rounds concurrent double commit of one GUARDIAN reservation → exactly one 200 / one commit id / one audit row
+    not ok 1 - NF-4: 25 rounds concurrent double commit of one GUARDIAN reservation → exactly one 200 / one commit id / one audit row
+      ---
+      duration_ms: 400.168515
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/release-commit-race-p2-088.test.ts:3:4433'
+      failureType: 'testCodeFailure'
+      error: 'invalid input syntax for type uuid: "33333333-3333-4333-8333-3333330881100"'
+      code: '22P02'
+      name: 'error'
+      stack: |-
+        /workspace/rideguard-wt-backend-p2115b/node_modules/pg-pool/index.js:45:11
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async PgStore.run (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/src/db/pg-store.ts:73:17)
+        async newGuardian (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/release-commit-race-p2-088.test.ts:40:7)
+        async guardianVisit (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/release-commit-race-p2-088.test.ts:56:17)
+        async raceRounds (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/release-commit-race-p2-088.test.ts:129:42)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/release-commit-race-p2-088.test.ts:158:7)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Promise.all (index 0)
+        async Suite.run (node:internal/test_runner/test:1135:7)
+      ...
+    # Subtest: NF-4: 25 rounds concurrent double commit of one DELEGATE reservation (party-neutral route) → exactly one 200, delegation consumed once
+    not ok 2 - NF-4: 25 rounds concurrent double commit of one DELEGATE reservation (party-neutral route) → exactly one 200, delegation consumed once
+      ---
+      duration_ms: 9.485424
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/release-commit-race-p2-088.test.ts:3:4610'
+      failureType: 'testCodeFailure'
+      error: 'invalid input syntax for type uuid: "33333333-3333-4333-8333-3333330881101"'
+      code: '22P02'
+      name: 'error'
+      stack: |-
+        /workspace/rideguard-wt-backend-p2115b/node_modules/pg-pool/index.js:45:11
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async PgStore.run (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/src/db/pg-store.ts:73:17)
+        async newGuardian (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/release-commit-race-p2-088.test.ts:40:7)
+        async delegateVisit (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/release-commit-race-p2-088.test.ts:63:23)
+        async raceRounds (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/release-commit-race-p2-088.test.ts:130:32)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/release-commit-race-p2-088.test.ts:161:7)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: NF-5: same Idempotency-Key from another actor, for another student, or another visit does not replay
+    not ok 3 - NF-5: same Idempotency-Key from another actor, for another student, or another visit does not replay
+      ---
+      duration_ms: 6.294973
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/release-commit-race-p2-088.test.ts:3:4803'
+      failureType: 'testCodeFailure'
+      error: 'invalid input syntax for type uuid: "33333333-3333-4333-8333-3333330881102"'
+      code: '22P02'
+      name: 'error'
+      stack: |-
+        /workspace/rideguard-wt-backend-p2115b/node_modules/pg-pool/index.js:45:11
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async PgStore.run (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/src/db/pg-store.ts:73:17)
+        async newGuardian (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/release-commit-race-p2-088.test.ts:40:7)
+        async guardianVisit (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/release-commit-race-p2-088.test.ts:56:17)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/release-commit-race-p2-088.test.ts:166:22)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: NF-5 (delegation route): same Idempotency-Key for another visit or by another actor does not replay
+    not ok 4 - NF-5 (delegation route): same Idempotency-Key for another visit or by another actor does not replay
+      ---
+      duration_ms: 5.897789
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/release-commit-race-p2-088.test.ts:3:6191'
+      failureType: 'testCodeFailure'
+      error: 'invalid input syntax for type uuid: "33333333-3333-4333-8333-3333330881103"'
+      code: '22P02'
+      name: 'error'
+      stack: |-
+        /workspace/rideguard-wt-backend-p2115b/node_modules/pg-pool/index.js:45:11
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async PgStore.run (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/src/db/pg-store.ts:73:17)
+        async newGuardian (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/release-commit-race-p2-088.test.ts:40:7)
+        async delegateVisit (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/release-commit-race-p2-088.test.ts:63:23)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/release-commit-race-p2-088.test.ts:200:38)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the party-neutral route → no 5xx, exactly one reservation
+    not ok 5 - NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the party-neutral route → no 5xx, exactly one reservation
+      ---
+      duration_ms: 5.270842
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/release-commit-race-p2-088.test.ts:3:9189'
+      failureType: 'testCodeFailure'
+      error: 'invalid input syntax for type uuid: "33333333-3333-4333-8333-3333330881104"'
+      code: '22P02'
+      name: 'error'
+      stack: |-
+        /workspace/rideguard-wt-backend-p2115b/node_modules/pg-pool/index.js:45:11
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async PgStore.run (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/src/db/pg-store.ts:73:17)
+        async newGuardian (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/release-commit-race-p2-088.test.ts:40:7)
+        async guardianVisit (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/release-commit-race-p2-088.test.ts:56:17)
+        async sameKeyRounds (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/release-commit-race-p2-088.test.ts:222:62)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/release-commit-race-p2-088.test.ts:251:7)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the delegation route → no 5xx, exactly one reservation
+    not ok 6 - NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the delegation route → no 5xx, exactly one reservation
+      ---
+      duration_ms: 5.59283
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/release-commit-race-p2-088.test.ts:3:9375'
+      failureType: 'testCodeFailure'
+      error: 'invalid input syntax for type uuid: "33333333-3333-4333-8333-3333330881105"'
+      code: '22P02'
+      name: 'error'
+      stack: |-
+        /workspace/rideguard-wt-backend-p2115b/node_modules/pg-pool/index.js:45:11
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async PgStore.run (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/src/db/pg-store.ts:73:17)
+        async newGuardian (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/release-commit-race-p2-088.test.ts:40:7)
+        async delegateVisit (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/release-commit-race-p2-088.test.ts:63:23)
+        async sameKeyRounds (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/release-commit-race-p2-088.test.ts:222:99)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/release-commit-race-p2-088.test.ts:254:7)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: NF-7: audit state_version reflects the row version after the write (reserve 1, commit 2; delegate commit records delegation version)
+    not ok 7 - NF-7: audit state_version reflects the row version after the write (reserve 1, commit 2; delegate commit records delegation version)
+      ---
+      duration_ms: 5.647648
+      location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/release-commit-race-p2-088.test.ts:3:9561'
+      failureType: 'testCodeFailure'
+      error: 'invalid input syntax for type uuid: "33333333-3333-4333-8333-3333330881106"'
+      code: '22P02'
+      name: 'error'
+      stack: |-
+        /workspace/rideguard-wt-backend-p2115b/node_modules/pg-pool/index.js:45:11
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async PgStore.run (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/src/db/pg-store.ts:73:17)
+        async newGuardian (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/release-commit-race-p2-088.test.ts:40:7)
+        async guardianVisit (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/release-commit-race-p2-088.test.ts:56:17)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/release-commit-race-p2-088.test.ts:258:21)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    1..7
+not ok 6 - P2-088 round 3 NF-4/5/7 (pg)
+  ---
+  duration_ms: 710.361932
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/release-commit-race-p2-088.test.ts:1:835'
+  failureType: 'subtestsFailed'
+  error: '7 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: P2-086 release-path security fixes (sqljs)
+    # Subtest: E1: Enhanced handoff by a restricted guardian (F-1 case), verified, no reserve/commit → 409 AUTHORIZATION_INVALID, nothing written
+    ok 1 - E1: Enhanced handoff by a restricted guardian (F-1 case), verified, no reserve/commit → 409 AUTHORIZATION_INVALID, nothing written
+      ---
+      duration_ms: 23.582794
+      ...
+    # Subtest: E2: Enhanced handoff for a restricted creator's delegate (N-1 case), verified, no commit → 409 AUTHORIZATION_INVALID, nothing written
+    ok 2 - E2: Enhanced handoff for a restricted creator's delegate (N-1 case), verified, no commit → 409 AUTHORIZATION_INVALID, nothing written
+      ---
+      duration_ms: 13.732456
+      ...
+    # Subtest: E3: committed reservation exists but for a DIFFERENT visit → handoff on this visit 409 AUTHORIZATION_INVALID, nothing written
+    ok 3 - E3: committed reservation exists but for a DIFFERENT visit → handoff on this visit 409 AUTHORIZATION_INVALID, nothing written
+      ---
+      duration_ms: 17.423943
+      ...
+    # Subtest: control: QR validate → reserve → commit → verified handoff 200; releaseCommitId is the cloud commit id → confirm-physical-handoff 200
+    ok 4 - control: QR validate → reserve → commit → verified handoff 200; releaseCommitId is the cloud commit id → confirm-physical-handoff 200
+      ---
+      duration_ms: 18.570948
+      ...
+    # Subtest: E4: a commit for a SIBLING / other student on the SAME visit does not satisfy this dismissal → 403 AUTHORIZATION_INVALID, nothing written
+    ok 5 - E4: a commit for a SIBLING / other student on the SAME visit does not satisfy this dismissal → 403 AUTHORIZATION_INVALID, nothing written
+      ---
+      duration_ms: 5.050523
+      ...
+    # Subtest: E4b: a commit for the SAME student on ANOTHER visit (bound dismissal) → 403 AUTHORIZATION_INVALID, nothing written
+    ok 6 - E4b: a commit for the SAME student on ANOTHER visit (bound dismissal) → 403 AUTHORIZATION_INVALID, nothing written
+      ---
+      duration_ms: 7.063555
+      ...
+    # Subtest: E4c: delegationId that is not the consumed delegation → 403 AUTHORIZATION_INVALID, nothing written
+    ok 7 - E4c: delegationId that is not the consumed delegation → 403 AUTHORIZATION_INVALID, nothing written
+      ---
+      duration_ms: 4.009716
+      ...
+    # Subtest: E4d: a commit already bound to another dismissal cannot be reused → 403 AUTHORIZATION_INVALID
+    ok 8 - E4d: a commit already bound to another dismissal cannot be reused → 403 AUTHORIZATION_INVALID
+      ---
+      duration_ms: 4.799741
+      ...
+    # Subtest: OPEN-1 (P2-088): guardian arrival can no longer spend another delegation (D4/NF-1 → 409 VISIT_MISMATCH); guardian reserve → commit on the party-neutral routes → verified handoff 200
+    ok 9 - OPEN-1 (P2-088): guardian arrival can no longer spend another delegation (D4/NF-1 → 409 VISIT_MISMATCH); guardian reserve → commit on the party-neutral routes → verified handoff 200
+      ---
+      duration_ms: 15.084938
+      ...
+    # Subtest: OPEN-1: linked guardian arrival with NO delegation → no reserve path (reserve on an unknown delegation id → 404 NOT_FOUND); handoff 403 AUTHORIZATION_INVALID
+    ok 10 - OPEN-1: linked guardian arrival with NO delegation → no reserve path (reserve on an unknown delegation id → 404 NOT_FOUND); handoff 403 AUTHORIZATION_INVALID
+      ---
+      duration_ms: 5.838572
+      ...
+    # Subtest: E3b: the verification gate still has precedence — unverified Enhanced handoff → 403 DRIVER_VERIFICATION_REQUIRED
+    ok 11 - E3b: the verification gate still has precedence — unverified Enhanced handoff → 403 DRIVER_VERIFICATION_REQUIRED
+      ---
+      duration_ms: 2.940833
+      ...
+    # Subtest: S3 (Standard): visit-less dismissal + visit in session that does NOT carry the student → 403 NOT_ASSOCIATED, nothing written
+    ok 12 - S3 (Standard): visit-less dismissal + visit in session that does NOT carry the student → 403 NOT_ASSOCIATED, nothing written
+      ---
+      duration_ms: 2.90555
+      ...
+    # Subtest: S4 (Standard): visit-less dismissal + visit from ANOTHER session (carrying the student) → 403 NOT_ASSOCIATED, nothing written
+    ok 13 - S4 (Standard): visit-less dismissal + visit from ANOTHER session (carrying the student) → 403 NOT_ASSOCIATED, nothing written
+      ---
+      duration_ms: 2.841104
+      ...
+    # Subtest: E5 (Enhanced): visit-less dismissal + visit not carrying the student → 403 NOT_ASSOCIATED, nothing written
+    ok 14 - E5 (Enhanced): visit-less dismissal + visit not carrying the student → 403 NOT_ASSOCIATED, nothing written
+      ---
+      duration_ms: 5.338866
+      ...
+    # Subtest: control (Standard): visit-less dismissal + visit in its session carrying the student → 200, visit bound
+    ok 15 - control (Standard): visit-less dismissal + visit in its session carrying the student → 200, visit bound
+      ---
+      duration_ms: 3.697561
+      ...
+    # Subtest: D1: creator restricted → staff QR validate valid:false GRANT_NOT_ACTIVE (neutral), no visit_party, delegation unchanged
+    ok 16 - D1: creator restricted → staff QR validate valid:false GRANT_NOT_ACTIVE (neutral), no visit_party, delegation unchanged
+      ---
+      duration_ms: 3.466658
+      ...
+    # Subtest: D1: creator restricted → delegate pass outcome "unavailable", no presentation minted, delegation unchanged; eligible control → "eligible"
+    ok 17 - D1: creator restricted → delegate pass outcome "unavailable", no presentation minted, delegation unchanged; eligible control → "eligible"
+      ---
+      duration_ms: 10.418635
+      ...
+    1..17
+ok 7 - P2-086 release-path security fixes (sqljs)
+  ---
+  duration_ms: 284.373665
+  type: 'suite'
+  ...
+# Subtest: P2-086 release-path security fixes (pglite)
+    # Subtest: E1: Enhanced handoff by a restricted guardian (F-1 case), verified, no reserve/commit → 409 AUTHORIZATION_INVALID, nothing written
+    ok 1 - E1: Enhanced handoff by a restricted guardian (F-1 case), verified, no reserve/commit → 409 AUTHORIZATION_INVALID, nothing written
+      ---
+      duration_ms: 30.866936
+      ...
+    # Subtest: E2: Enhanced handoff for a restricted creator's delegate (N-1 case), verified, no commit → 409 AUTHORIZATION_INVALID, nothing written
+    ok 2 - E2: Enhanced handoff for a restricted creator's delegate (N-1 case), verified, no commit → 409 AUTHORIZATION_INVALID, nothing written
+      ---
+      duration_ms: 47.135558
+      ...
+    # Subtest: E3: committed reservation exists but for a DIFFERENT visit → handoff on this visit 409 AUTHORIZATION_INVALID, nothing written
+    ok 3 - E3: committed reservation exists but for a DIFFERENT visit → handoff on this visit 409 AUTHORIZATION_INVALID, nothing written
+      ---
+      duration_ms: 65.847434
+      ...
+    # Subtest: control: QR validate → reserve → commit → verified handoff 200; releaseCommitId is the cloud commit id → confirm-physical-handoff 200
+    ok 4 - control: QR validate → reserve → commit → verified handoff 200; releaseCommitId is the cloud commit id → confirm-physical-handoff 200
+      ---
+      duration_ms: 71.882835
+      ...
+    # Subtest: E4: a commit for a SIBLING / other student on the SAME visit does not satisfy this dismissal → 403 AUTHORIZATION_INVALID, nothing written
+    ok 5 - E4: a commit for a SIBLING / other student on the SAME visit does not satisfy this dismissal → 403 AUTHORIZATION_INVALID, nothing written
+      ---
+      duration_ms: 23.202397
+      ...
+    # Subtest: E4b: a commit for the SAME student on ANOTHER visit (bound dismissal) → 403 AUTHORIZATION_INVALID, nothing written
+    ok 6 - E4b: a commit for the SAME student on ANOTHER visit (bound dismissal) → 403 AUTHORIZATION_INVALID, nothing written
+      ---
+      duration_ms: 18.833451
+      ...
+    # Subtest: E4c: delegationId that is not the consumed delegation → 403 AUTHORIZATION_INVALID, nothing written
+    ok 7 - E4c: delegationId that is not the consumed delegation → 403 AUTHORIZATION_INVALID, nothing written
+      ---
+      duration_ms: 19.648569
+      ...
+    # Subtest: E4d: a commit already bound to another dismissal cannot be reused → 403 AUTHORIZATION_INVALID
+    ok 8 - E4d: a commit already bound to another dismissal cannot be reused → 403 AUTHORIZATION_INVALID
+      ---
+      duration_ms: 21.259917
+      ...
+    # Subtest: OPEN-1 (P2-088): guardian arrival can no longer spend another delegation (D4/NF-1 → 409 VISIT_MISMATCH); guardian reserve → commit on the party-neutral routes → verified handoff 200
+    ok 9 - OPEN-1 (P2-088): guardian arrival can no longer spend another delegation (D4/NF-1 → 409 VISIT_MISMATCH); guardian reserve → commit on the party-neutral routes → verified handoff 200
+      ---
+      duration_ms: 74.797147
+      ...
+    # Subtest: OPEN-1: linked guardian arrival with NO delegation → no reserve path (reserve on an unknown delegation id → 404 NOT_FOUND); handoff 403 AUTHORIZATION_INVALID
+    ok 10 - OPEN-1: linked guardian arrival with NO delegation → no reserve path (reserve on an unknown delegation id → 404 NOT_FOUND); handoff 403 AUTHORIZATION_INVALID
+      ---
+      duration_ms: 28.220855
+      ...
+    # Subtest: E3b: the verification gate still has precedence — unverified Enhanced handoff → 403 DRIVER_VERIFICATION_REQUIRED
+    ok 11 - E3b: the verification gate still has precedence — unverified Enhanced handoff → 403 DRIVER_VERIFICATION_REQUIRED
+      ---
+      duration_ms: 16.798209
+      ...
+    # Subtest: S3 (Standard): visit-less dismissal + visit in session that does NOT carry the student → 403 NOT_ASSOCIATED, nothing written
+    ok 12 - S3 (Standard): visit-less dismissal + visit in session that does NOT carry the student → 403 NOT_ASSOCIATED, nothing written
+      ---
+      duration_ms: 11.836027
+      ...
+    # Subtest: S4 (Standard): visit-less dismissal + visit from ANOTHER session (carrying the student) → 403 NOT_ASSOCIATED, nothing written
+    ok 13 - S4 (Standard): visit-less dismissal + visit from ANOTHER session (carrying the student) → 403 NOT_ASSOCIATED, nothing written
+      ---
+      duration_ms: 11.884489
+      ...
+    # Subtest: E5 (Enhanced): visit-less dismissal + visit not carrying the student → 403 NOT_ASSOCIATED, nothing written
+    ok 14 - E5 (Enhanced): visit-less dismissal + visit not carrying the student → 403 NOT_ASSOCIATED, nothing written
+      ---
+      duration_ms: 15.153287
+      ...
+    # Subtest: control (Standard): visit-less dismissal + visit in its session carrying the student → 200, visit bound
+    ok 15 - control (Standard): visit-less dismissal + visit in its session carrying the student → 200, visit bound
+      ---
+      duration_ms: 14.691975
+      ...
+    # Subtest: D1: creator restricted → staff QR validate valid:false GRANT_NOT_ACTIVE (neutral), no visit_party, delegation unchanged
+    ok 16 - D1: creator restricted → staff QR validate valid:false GRANT_NOT_ACTIVE (neutral), no visit_party, delegation unchanged
+      ---
+      duration_ms: 16.002157
+      ...
+    # Subtest: D1: creator restricted → delegate pass outcome "unavailable", no presentation minted, delegation unchanged; eligible control → "eligible"
+    ok 17 - D1: creator restricted → delegate pass outcome "unavailable", no presentation minted, delegation unchanged; eligible control → "eligible"
+      ---
+      duration_ms: 25.709531
+      ...
+    1..17
+ok 8 - P2-086 release-path security fixes (pglite)
+  ---
+  duration_ms: 2383.094394
+  type: 'suite'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-049","file":"/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/security-fixes-p2-086.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55316,"urlHost":"127.0.0.1","urlPort":55316,"url":"postgresql://rg_p2115b:***@127.0.0.1:55316/rg_qa_p2049_a5ebdbf0e0974673","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55316,"current_database":"rg_qa_p2049_a5ebdbf0e0974673","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-30T21:29:33.498Z"}
+# Subtest: P2-086 release-path security fixes (pg)
+    # Subtest: E1: Enhanced handoff by a restricted guardian (F-1 case), verified, no reserve/commit → 409 AUTHORIZATION_INVALID, nothing written
+    ok 1 - E1: Enhanced handoff by a restricted guardian (F-1 case), verified, no reserve/commit → 409 AUTHORIZATION_INVALID, nothing written
+      ---
+      duration_ms: 16.653143
+      ...
+    # Subtest: E2: Enhanced handoff for a restricted creator's delegate (N-1 case), verified, no commit → 409 AUTHORIZATION_INVALID, nothing written
+    ok 2 - E2: Enhanced handoff for a restricted creator's delegate (N-1 case), verified, no commit → 409 AUTHORIZATION_INVALID, nothing written
+      ---
+      duration_ms: 18.49777
+      ...
+    # Subtest: E3: committed reservation exists but for a DIFFERENT visit → handoff on this visit 409 AUTHORIZATION_INVALID, nothing written
+    ok 3 - E3: committed reservation exists but for a DIFFERENT visit → handoff on this visit 409 AUTHORIZATION_INVALID, nothing written
+      ---
+      duration_ms: 25.544421
+      ...
+    # Subtest: control: QR validate → reserve → commit → verified handoff 200; releaseCommitId is the cloud commit id → confirm-physical-handoff 200
+    ok 4 - control: QR validate → reserve → commit → verified handoff 200; releaseCommitId is the cloud commit id → confirm-physical-handoff 200
+      ---
+      duration_ms: 32.082087
+      ...
+    # Subtest: E4: a commit for a SIBLING / other student on the SAME visit does not satisfy this dismissal → 403 AUTHORIZATION_INVALID, nothing written
+    ok 5 - E4: a commit for a SIBLING / other student on the SAME visit does not satisfy this dismissal → 403 AUTHORIZATION_INVALID, nothing written
+      ---
+      duration_ms: 9.25373
+      ...
+    # Subtest: E4b: a commit for the SAME student on ANOTHER visit (bound dismissal) → 403 AUTHORIZATION_INVALID, nothing written
+    ok 6 - E4b: a commit for the SAME student on ANOTHER visit (bound dismissal) → 403 AUTHORIZATION_INVALID, nothing written
+      ---
+      duration_ms: 9.931372
+      ...
+    # Subtest: E4c: delegationId that is not the consumed delegation → 403 AUTHORIZATION_INVALID, nothing written
+    ok 7 - E4c: delegationId that is not the consumed delegation → 403 AUTHORIZATION_INVALID, nothing written
+      ---
+      duration_ms: 8.238791
+      ...
+    # Subtest: E4d: a commit already bound to another dismissal cannot be reused → 403 AUTHORIZATION_INVALID
+    ok 8 - E4d: a commit already bound to another dismissal cannot be reused → 403 AUTHORIZATION_INVALID
+      ---
+      duration_ms: 8.530646
+      ...
+    # Subtest: OPEN-1 (P2-088): guardian arrival can no longer spend another delegation (D4/NF-1 → 409 VISIT_MISMATCH); guardian reserve → commit on the party-neutral routes → verified handoff 200
+    ok 9 - OPEN-1 (P2-088): guardian arrival can no longer spend another delegation (D4/NF-1 → 409 VISIT_MISMATCH); guardian reserve → commit on the party-neutral routes → verified handoff 200
+      ---
+      duration_ms: 33.632595
+      ...
+    # Subtest: OPEN-1: linked guardian arrival with NO delegation → no reserve path (reserve on an unknown delegation id → 404 NOT_FOUND); handoff 403 AUTHORIZATION_INVALID
+    ok 10 - OPEN-1: linked guardian arrival with NO delegation → no reserve path (reserve on an unknown delegation id → 404 NOT_FOUND); handoff 403 AUTHORIZATION_INVALID
+      ---
+      duration_ms: 12.421227
+      ...
+    # Subtest: E3b: the verification gate still has precedence — unverified Enhanced handoff → 403 DRIVER_VERIFICATION_REQUIRED
+    ok 11 - E3b: the verification gate still has precedence — unverified Enhanced handoff → 403 DRIVER_VERIFICATION_REQUIRED
+      ---
+      duration_ms: 6.160865
+      ...
+    # Subtest: S3 (Standard): visit-less dismissal + visit in session that does NOT carry the student → 403 NOT_ASSOCIATED, nothing written
+    ok 12 - S3 (Standard): visit-less dismissal + visit in session that does NOT carry the student → 403 NOT_ASSOCIATED, nothing written
+      ---
+      duration_ms: 4.487359
+      ...
+    # Subtest: S4 (Standard): visit-less dismissal + visit from ANOTHER session (carrying the student) → 403 NOT_ASSOCIATED, nothing written
+    ok 13 - S4 (Standard): visit-less dismissal + visit from ANOTHER session (carrying the student) → 403 NOT_ASSOCIATED, nothing written
+      ---
+      duration_ms: 11.023491
+      ...
+    # Subtest: E5 (Enhanced): visit-less dismissal + visit not carrying the student → 403 NOT_ASSOCIATED, nothing written
+    ok 14 - E5 (Enhanced): visit-less dismissal + visit not carrying the student → 403 NOT_ASSOCIATED, nothing written
+      ---
+      duration_ms: 7.274098
+      ...
+    # Subtest: control (Standard): visit-less dismissal + visit in its session carrying the student → 200, visit bound
+    ok 15 - control (Standard): visit-less dismissal + visit in its session carrying the student → 200, visit bound
+      ---
+      duration_ms: 10.696588
+      ...
+    # Subtest: D1: creator restricted → staff QR validate valid:false GRANT_NOT_ACTIVE (neutral), no visit_party, delegation unchanged
+    ok 16 - D1: creator restricted → staff QR validate valid:false GRANT_NOT_ACTIVE (neutral), no visit_party, delegation unchanged
+      ---
+      duration_ms: 6.525109
+      ...
+    # Subtest: D1: creator restricted → delegate pass outcome "unavailable", no presentation minted, delegation unchanged; eligible control → "eligible"
+    ok 17 - D1: creator restricted → delegate pass outcome "unavailable", no presentation minted, delegation unchanged; eligible control → "eligible"
+      ---
+      duration_ms: 13.410515
+      ...
+    1..17
+ok 9 - P2-086 release-path security fixes (pg)
+  ---
+  duration_ms: 479.821401
+  type: 'suite'
+  ...
+1..9
+# tests 144
+# suites 9
+# pass 137
+# fail 7
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 8283.531987
+chunk exit=1 # tests 144 # pass 137 # fail 7 # skipped 0 
+=== CHUNK: test/qr-validate-visit-binding-p2-112b.test.ts test/qr-validate-visitid-case-p2-112c.test.ts test/uuid-case-route-audit-p2-112c.test.ts
+TAP version 13
+# Subtest: P2-112b QR validate visit binding parity with reserve (sqljs)
+    # Subtest: control: the visit the dismissal is bound to -> 200 valid, not consumed
+    ok 1 - control: the visit the dismissal is bound to -> 200 valid, not consumed
+      ---
+      duration_ms: 26.418107
+      ...
+    # Subtest: (a) ii-a: dismissal bound to another visit, student still in visit_student -> WRONG_SCOPE, nothing written
+    ok 2 - (a) ii-a: dismissal bound to another visit, student still in visit_student -> WRONG_SCOPE, nothing written
+      ---
+      duration_ms: 10.173007
+      ...
+    # Subtest: (b) v: disassociated visit that carries the student (dismissal bound to it) -> WRONG_SCOPE, nothing written
+    ok 3 - (b) v: disassociated visit that carries the student (dismissal bound to it) -> WRONG_SCOPE, nothing written
+      ---
+      duration_ms: 8.160644
+      ...
+    # Subtest: (c) vi: session date != delegation date, student on the visit, dismissal bound to it -> WRONG_SCOPE
+    ok 4 - (c) vi: session date != delegation date, student on the visit, dismissal bound to it -> WRONG_SCOPE
+      ---
+      duration_ms: 7.052748
+      ...
+    # Subtest: (c) vi-b: date mismatch and dismissal bound elsewhere -> WRONG_SCOPE
+    ok 5 - (c) vi-b: date mismatch and dismissal bound elsewhere -> WRONG_SCOPE
+      ---
+      duration_ms: 7.219607
+      ...
+    # Subtest: OBS-8 O1: revoked pass on a visit NOT carrying the student -> WRONG_SCOPE, no studentId/delegationId echo
+    ok 6 - OBS-8 O1: revoked pass on a visit NOT carrying the student -> WRONG_SCOPE, no studentId/delegationId echo
+      ---
+      duration_ms: 6.483086
+      ...
+    # Subtest: OBS-8 O2: expired presentation on a visit NOT carrying the student -> WRONG_SCOPE, no delegationId echo
+    ok 7 - OBS-8 O2: expired presentation on a visit NOT carrying the student -> WRONG_SCOPE, no delegationId echo
+      ---
+      duration_ms: 7.706841
+      ...
+    # Subtest: OBS-7: P2-111 student-not-on-visit refusal uses the same neutral message
+    ok 8 - OBS-7: P2-111 student-not-on-visit refusal uses the same neutral message
+      ---
+      duration_ms: 6.401552
+      ...
+    # Subtest: control: revoked pass on the bound visit -> GRANT_REVOKED as before (grant-state echo unchanged)
+    ok 9 - control: revoked pass on the bound visit -> GRANT_REVOKED as before (grant-state echo unchanged)
+      ---
+      duration_ms: 3.117143
+      ...
+# P2-112b-binding[sqljs] STATS {"control":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"72917e37-519d-4259-8294-ec94bfb7625c","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"e388fd5c-d2ad-4639-a580-1e3e5a7d2b0f","sessionId":"bbbb2222-2222-4222-8222-222222222201"}},"a-ii-a":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"},"b-v":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"},"c-vi":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"},"c-vi-b":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"},"O1-revoked-wrong-visit":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"},"O2-expired-wrong-visit":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"},"obs7-not-on-visit":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"},"revokedCorrectVisit":{"status":200,"reasonCode":"GRANT_REVOKED"},"expiredCorrectVisit":{"status":200,"reasonCode":"QR_EXPIRED"}}
+    # Subtest: control: expired presentation on the bound visit -> QR_EXPIRED as before
+    ok 10 - control: expired presentation on the bound visit -> QR_EXPIRED as before
+      ---
+      duration_ms: 3.282746
+      ...
+    1..10
+ok 1 - P2-112b QR validate visit binding parity with reserve (sqljs)
+  ---
+  duration_ms: 223.004723
+  type: 'suite'
+  ...
+# Subtest: P2-112b QR validate visit binding parity with reserve (pglite)
+    # Subtest: control: the visit the dismissal is bound to -> 200 valid, not consumed
+    ok 1 - control: the visit the dismissal is bound to -> 200 valid, not consumed
+      ---
+      duration_ms: 27.023786
+      ...
+    # Subtest: (a) ii-a: dismissal bound to another visit, student still in visit_student -> WRONG_SCOPE, nothing written
+    ok 2 - (a) ii-a: dismissal bound to another visit, student still in visit_student -> WRONG_SCOPE, nothing written
+      ---
+      duration_ms: 36.629613
+      ...
+    # Subtest: (b) v: disassociated visit that carries the student (dismissal bound to it) -> WRONG_SCOPE, nothing written
+    ok 3 - (b) v: disassociated visit that carries the student (dismissal bound to it) -> WRONG_SCOPE, nothing written
+      ---
+      duration_ms: 33.450487
+      ...
+    # Subtest: (c) vi: session date != delegation date, student on the visit, dismissal bound to it -> WRONG_SCOPE
+    ok 4 - (c) vi: session date != delegation date, student on the visit, dismissal bound to it -> WRONG_SCOPE
+      ---
+      duration_ms: 30.767746
+      ...
+    # Subtest: (c) vi-b: date mismatch and dismissal bound elsewhere -> WRONG_SCOPE
+    ok 5 - (c) vi-b: date mismatch and dismissal bound elsewhere -> WRONG_SCOPE
+      ---
+      duration_ms: 33.728972
+      ...
+    # Subtest: OBS-8 O1: revoked pass on a visit NOT carrying the student -> WRONG_SCOPE, no studentId/delegationId echo
+    ok 6 - OBS-8 O1: revoked pass on a visit NOT carrying the student -> WRONG_SCOPE, no studentId/delegationId echo
+      ---
+      duration_ms: 27.320622
+      ...
+    # Subtest: OBS-8 O2: expired presentation on a visit NOT carrying the student -> WRONG_SCOPE, no delegationId echo
+    ok 7 - OBS-8 O2: expired presentation on a visit NOT carrying the student -> WRONG_SCOPE, no delegationId echo
+      ---
+      duration_ms: 28.206021
+      ...
+    # Subtest: OBS-7: P2-111 student-not-on-visit refusal uses the same neutral message
+    ok 8 - OBS-7: P2-111 student-not-on-visit refusal uses the same neutral message
+      ---
+      duration_ms: 23.13672
+      ...
+    # Subtest: control: revoked pass on the bound visit -> GRANT_REVOKED as before (grant-state echo unchanged)
+    ok 9 - control: revoked pass on the bound visit -> GRANT_REVOKED as before (grant-state echo unchanged)
+      ---
+      duration_ms: 13.738912
+      ...
+# P2-112b-binding[pglite] STATS {"control":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"27a42d2d-38d8-4ab3-9637-f8cd5b39660b","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"a1a515f5-2736-4ceb-8dc4-894fa3df1b34","sessionId":"bbbb2222-2222-4222-8222-222222222201"}},"a-ii-a":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"},"b-v":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"},"c-vi":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"},"c-vi-b":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"},"O1-revoked-wrong-visit":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"},"O2-expired-wrong-visit":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"},"obs7-not-on-visit":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"},"revokedCorrectVisit":{"status":200,"reasonCode":"GRANT_REVOKED"},"expiredCorrectVisit":{"status":200,"reasonCode":"QR_EXPIRED"}}
+    # Subtest: control: expired presentation on the bound visit -> QR_EXPIRED as before
+    ok 10 - control: expired presentation on the bound visit -> QR_EXPIRED as before
+      ---
+      duration_ms: 9.201206
+      ...
+    1..10
+ok 2 - P2-112b QR validate visit binding parity with reserve (pglite)
+  ---
+  duration_ms: 2526.656592
+  type: 'suite'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-049","file":"/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/qr-validate-visit-binding-p2-112b.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55316,"urlHost":"127.0.0.1","urlPort":55316,"url":"postgresql://rg_p2115b:***@127.0.0.1:55316/rg_qa_p2049_e3f70d53bfaf4d4a","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55316,"current_database":"rg_qa_p2049_e3f70d53bfaf4d4a","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-30T21:29:37.255Z"}
+# Subtest: P2-112b QR validate visit binding parity with reserve (pg)
+    # Subtest: control: the visit the dismissal is bound to -> 200 valid, not consumed
+    ok 1 - control: the visit the dismissal is bound to -> 200 valid, not consumed
+      ---
+      duration_ms: 14.516653
+      ...
+    # Subtest: (a) ii-a: dismissal bound to another visit, student still in visit_student -> WRONG_SCOPE, nothing written
+    ok 2 - (a) ii-a: dismissal bound to another visit, student still in visit_student -> WRONG_SCOPE, nothing written
+      ---
+      duration_ms: 15.602439
+      ...
+    # Subtest: (b) v: disassociated visit that carries the student (dismissal bound to it) -> WRONG_SCOPE, nothing written
+    ok 3 - (b) v: disassociated visit that carries the student (dismissal bound to it) -> WRONG_SCOPE, nothing written
+      ---
+      duration_ms: 24.070671
+      ...
+    # Subtest: (c) vi: session date != delegation date, student on the visit, dismissal bound to it -> WRONG_SCOPE
+    ok 4 - (c) vi: session date != delegation date, student on the visit, dismissal bound to it -> WRONG_SCOPE
+      ---
+      duration_ms: 12.181191
+      ...
+    # Subtest: (c) vi-b: date mismatch and dismissal bound elsewhere -> WRONG_SCOPE
+    ok 5 - (c) vi-b: date mismatch and dismissal bound elsewhere -> WRONG_SCOPE
+      ---
+      duration_ms: 12.326834
+      ...
+    # Subtest: OBS-8 O1: revoked pass on a visit NOT carrying the student -> WRONG_SCOPE, no studentId/delegationId echo
+    ok 6 - OBS-8 O1: revoked pass on a visit NOT carrying the student -> WRONG_SCOPE, no studentId/delegationId echo
+      ---
+      duration_ms: 11.118447
+      ...
+    # Subtest: OBS-8 O2: expired presentation on a visit NOT carrying the student -> WRONG_SCOPE, no delegationId echo
+    ok 7 - OBS-8 O2: expired presentation on a visit NOT carrying the student -> WRONG_SCOPE, no delegationId echo
+      ---
+      duration_ms: 11.018323
+      ...
+    # Subtest: OBS-7: P2-111 student-not-on-visit refusal uses the same neutral message
+    ok 8 - OBS-7: P2-111 student-not-on-visit refusal uses the same neutral message
+      ---
+      duration_ms: 11.163663
+      ...
+    # Subtest: control: revoked pass on the bound visit -> GRANT_REVOKED as before (grant-state echo unchanged)
+    ok 9 - control: revoked pass on the bound visit -> GRANT_REVOKED as before (grant-state echo unchanged)
+      ---
+      duration_ms: 5.522335
+      ...
+# P2-112b-binding[pg] STATS {"control":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"29ae83e6-6b64-4091-b118-4b9a58ea6ce3","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"7240b3de-85aa-43a2-9fce-bc08dd5017ac","sessionId":"bbbb2222-2222-4222-8222-222222222201"}},"a-ii-a":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"},"b-v":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"},"c-vi":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"},"c-vi-b":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"},"O1-revoked-wrong-visit":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"},"O2-expired-wrong-visit":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"},"obs7-not-on-visit":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"},"revokedCorrectVisit":{"status":200,"reasonCode":"GRANT_REVOKED"},"expiredCorrectVisit":{"status":200,"reasonCode":"QR_EXPIRED"}}
+    # Subtest: control: expired presentation on the bound visit -> QR_EXPIRED as before
+    ok 10 - control: expired presentation on the bound visit -> QR_EXPIRED as before
+      ---
+      duration_ms: 6.433191
+      ...
+    1..10
+ok 3 - P2-112b QR validate visit binding parity with reserve (pg)
+  ---
+  duration_ms: 383.995946
+  type: 'suite'
+  ...
+# Subtest: P2-112c QR validate visitId case (sqljs)
+    # Subtest: correct-bound lower: control -> 200 valid
+    ok 1 - correct-bound lower: control -> 200 valid
+      ---
+      duration_ms: 30.544656
+      ...
+    # Subtest: correct-bound UPPER: 422 VALIDATION exact, zero deltas
+    ok 2 - correct-bound UPPER: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 4.564181
+      ...
+    # Subtest: correct-bound Mixed: 422 VALIDATION exact, zero deltas
+    ok 3 - correct-bound Mixed: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 3.436678
+      ...
+    # Subtest: correct-unbound lower: control -> 200 valid
+    ok 4 - correct-unbound lower: control -> 200 valid
+      ---
+      duration_ms: 6.109432
+      ...
+    # Subtest: correct-unbound UPPER: 422 VALIDATION exact, zero deltas
+    ok 5 - correct-unbound UPPER: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 3.261748
+      ...
+    # Subtest: correct-unbound Mixed: 422 VALIDATION exact, zero deltas
+    ok 6 - correct-unbound Mixed: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 3.524675
+      ...
+    # Subtest: not-on-visit lower: control -> 200 WRONG_SCOPE
+    ok 7 - not-on-visit lower: control -> 200 WRONG_SCOPE
+      ---
+      duration_ms: 3.658877
+      ...
+    # Subtest: not-on-visit UPPER: 422 VALIDATION exact, zero deltas
+    ok 8 - not-on-visit UPPER: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 2.770137
+      ...
+    # Subtest: not-on-visit Mixed: 422 VALIDATION exact, zero deltas
+    ok 9 - not-on-visit Mixed: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 3.648076
+      ...
+    # Subtest: a-bound-else lower: control -> 200 WRONG_SCOPE
+    ok 10 - a-bound-else lower: control -> 200 WRONG_SCOPE
+      ---
+      duration_ms: 4.154112
+      ...
+    # Subtest: a-bound-else UPPER: 422 VALIDATION exact, zero deltas
+    ok 11 - a-bound-else UPPER: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 3.883386
+      ...
+    # Subtest: a-bound-else Mixed: 422 VALIDATION exact, zero deltas
+    ok 12 - a-bound-else Mixed: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 3.724385
+      ...
+    # Subtest: b-disassoc lower: control -> 200 WRONG_SCOPE
+    ok 13 - b-disassoc lower: control -> 200 WRONG_SCOPE
+      ---
+      duration_ms: 4.216721
+      ...
+    # Subtest: b-disassoc UPPER: 422 VALIDATION exact, zero deltas
+    ok 14 - b-disassoc UPPER: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 3.714263
+      ...
+    # Subtest: b-disassoc Mixed: 422 VALIDATION exact, zero deltas
+    ok 15 - b-disassoc Mixed: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 3.175117
+      ...
+    # Subtest: c-wrong-date lower: control -> 200 WRONG_SCOPE
+    ok 16 - c-wrong-date lower: control -> 200 WRONG_SCOPE
+      ---
+      duration_ms: 3.554432
+      ...
+    # Subtest: c-wrong-date UPPER: 422 VALIDATION exact, zero deltas
+    ok 17 - c-wrong-date UPPER: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 5.801244
+      ...
+    # Subtest: c-wrong-date Mixed: 422 VALIDATION exact, zero deltas
+    ok 18 - c-wrong-date Mixed: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 3.518415
+      ...
+    # Subtest: seeded visitOakEnhanced UPPER: 422 VALIDATION exact, zero deltas
+    ok 19 - seeded visitOakEnhanced UPPER: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 3.200707
+      ...
+    # Subtest: seeded visitOakEnhanced Mixed: 422 VALIDATION exact, zero deltas
+    ok 20 - seeded visitOakEnhanced Mixed: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 2.699318
+      ...
+    # Subtest: seeded visitOakEnhanced lower: 200 valid
+    ok 21 - seeded visitOakEnhanced lower: 200 valid
+      ---
+      duration_ms: 3.350214
+      ...
+    # Subtest: same key: lower first (200 stored), then UPPER with the same key -> 409 key reuse, nothing written
+    ok 22 - same key: lower first (200 stored), then UPPER with the same key -> 409 key reuse, nothing written
+      ---
+      duration_ms: 5.266406
+      ...
+# P2-112c[sqljs] STATS {"correct-bound/lower":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"4d48a8c0-4f80-4ea2-9013-035881df9174","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"ac7657a7-b05a-48a1-bc9f-03a6cc39d084","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"deltas":{"visit_party":1,"audit_event":1,"idempotency_record":1},"delegation":"active/v1/unconsumed"},"correct-bound/UPPER":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvhjfur_8dehfs"},"deltas":{},"delegation":"active/v1/unconsumed"},"correct-bound/Mixed":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvhjfuw_ecv3wt"},"deltas":{},"delegation":"active/v1/unconsumed"},"correct-unbound/lower":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"e13b79a2-5143-4fa1-948b-92265340ffbc","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"eec0eeac-2438-415d-a4b8-ed105897a0ac","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"deltas":{"visit_party":1,"audit_event":1,"idempotency_record":1},"delegation":"active/v1/unconsumed"},"correct-unbound/UPPER":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvhjfv5_n0fndl"},"deltas":{},"delegation":"active/v1/unconsumed"},"correct-unbound/Mixed":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvhjfv9_doagtj"},"deltas":{},"delegation":"active/v1/unconsumed"},"not-on-visit/lower":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"deltas":{"idempotency_record":1},"delegation":"active/v1/unconsumed"},"not-on-visit/UPPER":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvhjfvg_fjnxdh"},"deltas":{},"delegation":"active/v1/unconsumed"},"not-on-visit/Mixed":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvhjfvj_79bvfh"},"deltas":{},"delegation":"active/v1/unconsumed"},"a-bound-else/lower":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"deltas":{"idempotency_record":1},"delegation":"active/v1/unconsumed"},"a-bound-else/UPPER":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvhjfvr_0dvgva"},"deltas":{},"delegation":"active/v1/unconsumed"},"a-bound-else/Mixed":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvhjfvv_5xzbyp"},"deltas":{},"delegation":"active/v1/unconsumed"},"b-disassoc/lower":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"deltas":{"idempotency_record":1},"delegation":"active/v1/unconsumed"},"b-disassoc/UPPER":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvhjfw3_h1gb3v"},"deltas":{},"delegation":"active/v1/unconsumed"},"b-disassoc/Mixed":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvhjfw6_ei43ui"},"deltas":{},"delegation":"active/v1/unconsumed"},"c-wrong-date/lower":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"deltas":{"idempotency_record":1},"delegation":"active/v1/unconsumed"},"c-wrong-date/UPPER":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvhjfwf_l3yk6s"},"deltas":{},"delegation":"active/v1/unconsumed"},"c-wrong-date/Mixed":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvhjfwj_4qrsen"},"deltas":{},"delegation":"active/v1/unconsumed"},"seeded/UPPER":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvhjfwn_4fjty9"},"deltas":{},"delegation":"active/v1/unconsumed"},"seeded/Mixed":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvhjfwq_xw8p82"},"deltas":{},"delegation":"active/v1/unconsumed"},"seeded/lower":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"ba3b99d7-6e3f-4b6d-8cee-aefd9c06f9c1","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"bbbb2222-2222-4222-8222-222222222211","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"deltas":{"visit_party":1,"audit_event":1,"idempotency_record":1},"delegation":"active/v1/unconsumed"},"sameKey-lowerThenUpper/lower":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"3c632a29-6429-4295-bf00-897ff7bfcd0d","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"bfbe6a30-481d-44a3-bd03-ab53aacf9413","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"deltas":{"visit_party":1,"audit_event":1,"idempotency_record":1},"delegation":"active/v1/unconsumed"},"sameKey-lowerThenUpper/UPPER":{"status":409,"body":{"code":"IDEMPOTENCY_KEY_REUSE","message":"Idempotency-Key was reused with a different request body","requestId":"req_mvvhjfwz_epo0s8"},"deltas":{},"delegation":"active/v1/unconsumed"},"sameKey-upperThenLower/UPPER":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvhjfx1_gogqq5"},"deltas":{},"delegation":"active/v1/unconsumed"},"sameKey-upperThenLower/lower":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"0470859c-0f7e-4b92-9e5e-8633a6295725","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"f5e7fe12-8cc6-409d-86b3-e2b78eb3c6d2","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"deltas":{"visit_party":1,"audit_event":1,"idempotency_record":1},"delegation":"active/v1/unconsumed"}}
+    # Subtest: same key: UPPER first (422, nothing stored), then lower with the same key -> processed fresh, 200 valid
+    ok 23 - same key: UPPER first (422, nothing stored), then lower with the same key -> processed fresh, 200 valid
+      ---
+      duration_ms: 5.33386
+      ...
+    1..23
+ok 4 - P2-112c QR validate visitId case (sqljs)
+  ---
+  duration_ms: 254.849076
+  type: 'suite'
+  ...
+# Subtest: P2-112c QR validate visitId case (pglite)
+    # Subtest: correct-bound lower: control -> 200 valid
+    ok 1 - correct-bound lower: control -> 200 valid
+      ---
+      duration_ms: 38.616842
+      ...
+    # Subtest: correct-bound UPPER: 422 VALIDATION exact, zero deltas
+    ok 2 - correct-bound UPPER: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 16.379613
+      ...
+    # Subtest: correct-bound Mixed: 422 VALIDATION exact, zero deltas
+    ok 3 - correct-bound Mixed: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 14.748641
+      ...
+    # Subtest: correct-unbound lower: control -> 200 valid
+    ok 4 - correct-unbound lower: control -> 200 valid
+      ---
+      duration_ms: 25.537079
+      ...
+    # Subtest: correct-unbound UPPER: 422 VALIDATION exact, zero deltas
+    ok 5 - correct-unbound UPPER: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 14.290232
+      ...
+    # Subtest: correct-unbound Mixed: 422 VALIDATION exact, zero deltas
+    ok 6 - correct-unbound Mixed: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 16.236434
+      ...
+    # Subtest: not-on-visit lower: control -> 200 WRONG_SCOPE
+    ok 7 - not-on-visit lower: control -> 200 WRONG_SCOPE
+      ---
+      duration_ms: 16.649076
+      ...
+    # Subtest: not-on-visit UPPER: 422 VALIDATION exact, zero deltas
+    ok 8 - not-on-visit UPPER: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 14.357082
+      ...
+    # Subtest: not-on-visit Mixed: 422 VALIDATION exact, zero deltas
+    ok 9 - not-on-visit Mixed: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 18.613881
+      ...
+    # Subtest: a-bound-else lower: control -> 200 WRONG_SCOPE
+    ok 10 - a-bound-else lower: control -> 200 WRONG_SCOPE
+      ---
+      duration_ms: 17.329542
+      ...
+    # Subtest: a-bound-else UPPER: 422 VALIDATION exact, zero deltas
+    ok 11 - a-bound-else UPPER: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 14.744104
+      ...
+    # Subtest: a-bound-else Mixed: 422 VALIDATION exact, zero deltas
+    ok 12 - a-bound-else Mixed: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 18.304752
+      ...
+    # Subtest: b-disassoc lower: control -> 200 WRONG_SCOPE
+    ok 13 - b-disassoc lower: control -> 200 WRONG_SCOPE
+      ---
+      duration_ms: 17.195048
+      ...
+    # Subtest: b-disassoc UPPER: 422 VALIDATION exact, zero deltas
+    ok 14 - b-disassoc UPPER: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 16.395485
+      ...
+    # Subtest: b-disassoc Mixed: 422 VALIDATION exact, zero deltas
+    ok 15 - b-disassoc Mixed: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 15.303908
+      ...
+    # Subtest: c-wrong-date lower: control -> 200 WRONG_SCOPE
+    ok 16 - c-wrong-date lower: control -> 200 WRONG_SCOPE
+      ---
+      duration_ms: 17.955002
+      ...
+    # Subtest: c-wrong-date UPPER: 422 VALIDATION exact, zero deltas
+    ok 17 - c-wrong-date UPPER: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 17.838559
+      ...
+    # Subtest: c-wrong-date Mixed: 422 VALIDATION exact, zero deltas
+    ok 18 - c-wrong-date Mixed: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 13.685905
+      ...
+    # Subtest: seeded visitOakEnhanced UPPER: 422 VALIDATION exact, zero deltas
+    ok 19 - seeded visitOakEnhanced UPPER: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 13.998478
+      ...
+    # Subtest: seeded visitOakEnhanced Mixed: 422 VALIDATION exact, zero deltas
+    ok 20 - seeded visitOakEnhanced Mixed: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 12.340849
+      ...
+    # Subtest: seeded visitOakEnhanced lower: 200 valid
+    ok 21 - seeded visitOakEnhanced lower: 200 valid
+      ---
+      duration_ms: 19.049802
+      ...
+    # Subtest: same key: lower first (200 stored), then UPPER with the same key -> 409 key reuse, nothing written
+    ok 22 - same key: lower first (200 stored), then UPPER with the same key -> 409 key reuse, nothing written
+      ---
+      duration_ms: 32.635639
+      ...
+# P2-112c[pglite] STATS {"correct-bound/lower":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"c5062159-dae9-4d23-b71f-91742b0b1f0f","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"f9c1eaa3-6e04-42eb-8219-0004fda6d457","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"deltas":{"visit_party":1,"audit_event":1,"idempotency_record":1},"delegation":"active/v1/unconsumed"},"correct-bound/UPPER":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvhjhov_5i7u3w"},"deltas":{},"delegation":"active/v1/unconsumed"},"correct-bound/Mixed":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvhjhpb_7nr3ua"},"deltas":{},"delegation":"active/v1/unconsumed"},"correct-unbound/lower":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"5b79ec72-409c-4f67-b188-3e850ba05145","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"540c4571-5ff9-4b85-a4da-bc7dfa1aa908","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"deltas":{"visit_party":1,"audit_event":1,"idempotency_record":1},"delegation":"active/v1/unconsumed"},"correct-unbound/UPPER":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvhjhqf_etxb1d"},"deltas":{},"delegation":"active/v1/unconsumed"},"correct-unbound/Mixed":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvhjhqt_8oytur"},"deltas":{},"delegation":"active/v1/unconsumed"},"not-on-visit/lower":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"deltas":{"idempotency_record":1},"delegation":"active/v1/unconsumed"},"not-on-visit/UPPER":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvhjhrp_3em1ag"},"deltas":{},"delegation":"active/v1/unconsumed"},"not-on-visit/Mixed":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvhjhs3_i4w0bz"},"deltas":{},"delegation":"active/v1/unconsumed"},"a-bound-else/lower":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"deltas":{"idempotency_record":1},"delegation":"active/v1/unconsumed"},"a-bound-else/UPPER":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvhjht5_n20eq1"},"deltas":{},"delegation":"active/v1/unconsumed"},"a-bound-else/Mixed":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvhjhtm_p5575t"},"deltas":{},"delegation":"active/v1/unconsumed"},"b-disassoc/lower":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"deltas":{"idempotency_record":1},"delegation":"active/v1/unconsumed"},"b-disassoc/UPPER":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvhjhuj_uz2k8f"},"deltas":{},"delegation":"active/v1/unconsumed"},"b-disassoc/Mixed":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvhjhv1_n80ui9"},"deltas":{},"delegation":"active/v1/unconsumed"},"c-wrong-date/lower":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"deltas":{"idempotency_record":1},"delegation":"active/v1/unconsumed"},"c-wrong-date/UPPER":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvhjhw0_nrk0en"},"deltas":{},"delegation":"active/v1/unconsumed"},"c-wrong-date/Mixed":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvhjhwf_pb5anh"},"deltas":{},"delegation":"active/v1/unconsumed"},"seeded/UPPER":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvhjhwq_beg2th"},"deltas":{},"delegation":"active/v1/unconsumed"},"seeded/Mixed":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvhjhx5_byqsrw"},"deltas":{},"delegation":"active/v1/unconsumed"},"seeded/lower":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"c235cb66-14d4-4e15-9999-36366276ff10","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"bbbb2222-2222-4222-8222-222222222211","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"deltas":{"visit_party":1,"audit_event":1,"idempotency_record":1},"delegation":"active/v1/unconsumed"},"sameKey-lowerThenUpper/lower":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"a027e243-a2fc-4097-956e-0f4895dbb4bc","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"91a2c73d-c3b4-477a-bb91-4aad979cfd44","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"deltas":{"visit_party":1,"audit_event":1,"idempotency_record":1},"delegation":"active/v1/unconsumed"},"sameKey-lowerThenUpper/UPPER":{"status":409,"body":{"code":"IDEMPOTENCY_KEY_REUSE","message":"Idempotency-Key was reused with a different request body","requestId":"req_mvvhjhyl_hi9yn0"},"deltas":{},"delegation":"active/v1/unconsumed"},"sameKey-upperThenLower/UPPER":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvhjhyy_uq8sy5"},"deltas":{},"delegation":"active/v1/unconsumed"},"sameKey-upperThenLower/lower":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"59a02bd6-e17a-45b7-911a-7de1723a80fd","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"498b8c3e-a15a-494f-923c-32fa244ba587","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"deltas":{"visit_party":1,"audit_event":1,"idempotency_record":1},"delegation":"active/v1/unconsumed"}}
+    # Subtest: same key: UPPER first (422, nothing stored), then lower with the same key -> processed fresh, 200 valid
+    ok 23 - same key: UPPER first (422, nothing stored), then lower with the same key -> processed fresh, 200 valid
+      ---
+      duration_ms: 32.18157
+      ...
+    1..23
+ok 5 - P2-112c QR validate visitId case (pglite)
+  ---
+  duration_ms: 2684.506809
+  type: 'suite'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-049","file":"/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/qr-validate-visitid-case-p2-112c.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55316,"urlHost":"127.0.0.1","urlPort":55316,"url":"postgresql://rg_p2115b:***@127.0.0.1:55316/rg_qa_p2049_f6410269b2374155","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55316,"current_database":"rg_qa_p2049_f6410269b2374155","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-30T21:29:37.436Z"}
+# Subtest: P2-112c QR validate visitId case (pg)
+    # Subtest: correct-bound lower: control -> 200 valid
+    ok 1 - correct-bound lower: control -> 200 valid
+      ---
+      duration_ms: 16.34021
+      ...
+    # Subtest: correct-bound UPPER: 422 VALIDATION exact, zero deltas
+    ok 2 - correct-bound UPPER: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 6.718419
+      ...
+    # Subtest: correct-bound Mixed: 422 VALIDATION exact, zero deltas
+    ok 3 - correct-bound Mixed: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 8.056897
+      ...
+    # Subtest: correct-unbound lower: control -> 200 valid
+    ok 4 - correct-unbound lower: control -> 200 valid
+      ---
+      duration_ms: 9.546213
+      ...
+    # Subtest: correct-unbound UPPER: 422 VALIDATION exact, zero deltas
+    ok 5 - correct-unbound UPPER: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 6.562237
+      ...
+    # Subtest: correct-unbound Mixed: 422 VALIDATION exact, zero deltas
+    ok 6 - correct-unbound Mixed: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 12.173036
+      ...
+    # Subtest: not-on-visit lower: control -> 200 WRONG_SCOPE
+    ok 7 - not-on-visit lower: control -> 200 WRONG_SCOPE
+      ---
+      duration_ms: 8.467216
+      ...
+    # Subtest: not-on-visit UPPER: 422 VALIDATION exact, zero deltas
+    ok 8 - not-on-visit UPPER: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 6.150002
+      ...
+    # Subtest: not-on-visit Mixed: 422 VALIDATION exact, zero deltas
+    ok 9 - not-on-visit Mixed: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 5.324321
+      ...
+    # Subtest: a-bound-else lower: control -> 200 WRONG_SCOPE
+    ok 10 - a-bound-else lower: control -> 200 WRONG_SCOPE
+      ---
+      duration_ms: 12.317239
+      ...
+    # Subtest: a-bound-else UPPER: 422 VALIDATION exact, zero deltas
+    ok 11 - a-bound-else UPPER: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 6.691805
+      ...
+    # Subtest: a-bound-else Mixed: 422 VALIDATION exact, zero deltas
+    ok 12 - a-bound-else Mixed: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 6.750464
+      ...
+    # Subtest: b-disassoc lower: control -> 200 WRONG_SCOPE
+    ok 13 - b-disassoc lower: control -> 200 WRONG_SCOPE
+      ---
+      duration_ms: 7.338335
+      ...
+    # Subtest: b-disassoc UPPER: 422 VALIDATION exact, zero deltas
+    ok 14 - b-disassoc UPPER: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 5.531374
+      ...
+    # Subtest: b-disassoc Mixed: 422 VALIDATION exact, zero deltas
+    ok 15 - b-disassoc Mixed: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 7.260217
+      ...
+    # Subtest: c-wrong-date lower: control -> 200 WRONG_SCOPE
+    ok 16 - c-wrong-date lower: control -> 200 WRONG_SCOPE
+      ---
+      duration_ms: 9.539056
+      ...
+    # Subtest: c-wrong-date UPPER: 422 VALIDATION exact, zero deltas
+    ok 17 - c-wrong-date UPPER: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 6.153529
+      ...
+    # Subtest: c-wrong-date Mixed: 422 VALIDATION exact, zero deltas
+    ok 18 - c-wrong-date Mixed: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 6.974393
+      ...
+    # Subtest: seeded visitOakEnhanced UPPER: 422 VALIDATION exact, zero deltas
+    ok 19 - seeded visitOakEnhanced UPPER: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 5.789268
+      ...
+    # Subtest: seeded visitOakEnhanced Mixed: 422 VALIDATION exact, zero deltas
+    ok 20 - seeded visitOakEnhanced Mixed: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 11.715807
+      ...
+    # Subtest: seeded visitOakEnhanced lower: 200 valid
+    ok 21 - seeded visitOakEnhanced lower: 200 valid
+      ---
+      duration_ms: 11.428254
+      ...
+    # Subtest: same key: lower first (200 stored), then UPPER with the same key -> 409 key reuse, nothing written
+    ok 22 - same key: lower first (200 stored), then UPPER with the same key -> 409 key reuse, nothing written
+      ---
+      duration_ms: 11.282185
+      ...
+# P2-112c[pg] STATS {"correct-bound/lower":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"0400aa99-728a-4ef4-841d-75ab2e0e8a0f","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"ba5de6b0-c26f-4fd7-9b79-4e56ffc436f7","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"deltas":{"visit_party":1,"audit_event":1,"idempotency_record":1},"delegation":"active/v1/unconsumed"},"correct-bound/UPPER":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvhji63_zh4b0f"},"deltas":{},"delegation":"active/v1/unconsumed"},"correct-bound/Mixed":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvhji6b_7agm0k"},"deltas":{},"delegation":"active/v1/unconsumed"},"correct-unbound/lower":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"aa618906-353f-4ef3-839b-ffd7d144c53b","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"1ed0eed3-f194-4a93-a679-7934064e053d","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"deltas":{"visit_party":1,"audit_event":1,"idempotency_record":1},"delegation":"active/v1/unconsumed"},"correct-unbound/UPPER":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvhji6s_nqbjit"},"deltas":{},"delegation":"active/v1/unconsumed"},"correct-unbound/Mixed":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvhji70_3csx3i"},"deltas":{},"delegation":"active/v1/unconsumed"},"not-on-visit/lower":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"deltas":{"idempotency_record":1},"delegation":"active/v1/unconsumed"},"not-on-visit/UPPER":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvhji7j_gtuppq"},"deltas":{},"delegation":"active/v1/unconsumed"},"not-on-visit/Mixed":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvhji7p_otehn9"},"deltas":{},"delegation":"active/v1/unconsumed"},"a-bound-else/lower":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"deltas":{"idempotency_record":1},"delegation":"active/v1/unconsumed"},"a-bound-else/UPPER":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvhji88_bvjk1i"},"deltas":{},"delegation":"active/v1/unconsumed"},"a-bound-else/Mixed":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvhji8f_swkqng"},"deltas":{},"delegation":"active/v1/unconsumed"},"b-disassoc/lower":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"deltas":{"idempotency_record":1},"delegation":"active/v1/unconsumed"},"b-disassoc/UPPER":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvhji8r_5pfv5l"},"deltas":{},"delegation":"active/v1/unconsumed"},"b-disassoc/Mixed":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvhji8z_jwp3f8"},"deltas":{},"delegation":"active/v1/unconsumed"},"c-wrong-date/lower":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"deltas":{"idempotency_record":1},"delegation":"active/v1/unconsumed"},"c-wrong-date/UPPER":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvhji9f_maop59"},"deltas":{},"delegation":"active/v1/unconsumed"},"c-wrong-date/Mixed":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvhji9m_k1hwgu"},"deltas":{},"delegation":"active/v1/unconsumed"},"seeded/UPPER":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvhji9s_a7wq1v"},"deltas":{},"delegation":"active/v1/unconsumed"},"seeded/Mixed":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvhjia3_mheyey"},"deltas":{},"delegation":"active/v1/unconsumed"},"seeded/lower":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"319728d0-1bd7-480c-ad79-f1f7cd540757","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"bbbb2222-2222-4222-8222-222222222211","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"deltas":{"visit_party":1,"audit_event":1,"idempotency_record":1},"delegation":"active/v1/unconsumed"},"sameKey-lowerThenUpper/lower":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"9fd37663-474a-4bd5-b533-3eb4a9a4cc14","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"e1b17184-9db3-409b-99de-00f41cedfd05","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"deltas":{"visit_party":1,"audit_event":1,"idempotency_record":1},"delegation":"active/v1/unconsumed"},"sameKey-lowerThenUpper/UPPER":{"status":409,"body":{"code":"IDEMPOTENCY_KEY_REUSE","message":"Idempotency-Key was reused with a different request body","requestId":"req_mvvhjiaq_uc2sft"},"deltas":{},"delegation":"active/v1/unconsumed"},"sameKey-upperThenLower/UPPER":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mvvhjiaw_3n6ild"},"deltas":{},"delegation":"active/v1/unconsumed"},"sameKey-upperThenLower/lower":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"60414c27-552f-40ac-8b3f-6f67dbd934df","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"b8249aae-4771-48f3-82e4-a820b84f7b3f","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"deltas":{"visit_party":1,"audit_event":1,"idempotency_record":1},"delegation":"active/v1/unconsumed"}}
+    # Subtest: same key: UPPER first (422, nothing stored), then lower with the same key -> processed fresh, 200 valid
+    ok 23 - same key: UPPER first (422, nothing stored), then lower with the same key -> processed fresh, 200 valid
+      ---
+      duration_ms: 11.999028
+      ...
+    1..23
+ok 6 - P2-112c QR validate visitId case (pg)
+  ---
+  duration_ms: 426.939703
+  type: 'suite'
+  ...
+# Subtest: P2-112c uuid-case route audit (sqljs)
+    # Subtest: validate (lower) -> valid
+    ok 1 - validate (lower) -> valid
+      ---
+      duration_ms: 18.921432
+      ...
+    # Subtest: reserve UPPER variants recorded; then lower reserve succeeds
+    ok 2 - reserve UPPER variants recorded; then lower reserve succeeds
+      ---
+      duration_ms: 17.11914
+      ...
+    # Subtest: commit UPPER reservationId recorded; then lower commit
+    ok 3 - commit UPPER reservationId recorded; then lower commit
+      ---
+      duration_ms: 7.678059
+      ...
+    # Subtest: verification (lower); handoff UPPER variants recorded; then lower handoff
+    ok 4 - verification (lower); handoff UPPER variants recorded; then lower handoff
+      ---
+      duration_ms: 18.371813
+      ...
+# P2-112c-audit[sqljs] STATS {"validate/lower":{"status":200,"body":{"code":null,"message":"Presentation valid; not consumed","valid":true,"state":"active"},"deltas":{"visit_party":1,"audit_event":1,"idempotency_record":1}},"reserve/UPPER-path-visitId":{"status":404,"body":{"code":"NOT_FOUND","message":"Visit not found"},"deltas":{}},"reserve/UPPER-body-sessionId":{"status":404,"body":{"code":"NOT_FOUND","message":"Session not found"},"deltas":{}},"reserveDel/UPPER-path-delegationId":{"status":404,"body":{"code":"NOT_FOUND","message":"Delegation not found"},"deltas":{}},"reserveDel/UPPER-body-visitId":{"status":404,"body":{"code":"NOT_FOUND","message":"Visit not found"},"deltas":{}},"reserve/lower":{"status":200,"body":{"code":null,"message":null,"partyType":"delegate"},"deltas":{"release_reservation":1,"audit_event":1,"idempotency_record":1},"note":"upper 2xx: none"},"commit/UPPER-path-reservationId":{"status":404,"body":{"code":"RESERVATION_UNKNOWN","message":"Unknown reservation"},"deltas":{}},"commit/lower":{"status":200,"body":{"code":null,"message":null,"partyType":"delegate","delegationState":"consumed"},"deltas":{"audit_event":1,"idempotency_record":1,"delegation":"active/v1->consumed/v2"}},"verify/lower":{"status":201,"body":{"code":null,"message":null},"deltas":{"audit_event":1,"driver_verification":1,"idempotency_record":1}},"handoff/UPPER-body-visitId":{"status":404,"body":{"code":"VISIT_NOT_FOUND","message":"Visit not found in school scope"},"deltas":{}},"handoff/UPPER-body-delegationId":{"status":403,"body":{"code":"AUTHORIZATION_INVALID","message":"No committed release authorization for this dismissal and visit"},"deltas":{}},"handoff/UPPER-body-verificationId":{"status":403,"body":{"code":"DRIVER_VERIFICATION_REQUIRED","message":"Enhanced Security requires driver verification"},"deltas":{}},"handoff/UPPER-path-dismissalId":{"status":404,"body":{"code":"DISMISSAL_NOT_FOUND","message":"Dismissal not found in school scope"},"deltas":{}},"handoff/lower":{"status":200,"body":{"code":null,"message":null,"state":"release_authorized"},"deltas":{"idempotency_record":1,"dismissal":"ready_for_pickup/v1->release_authorized/v2"}},"physical/UPPER-body-releaseCommitId":{"status":409,"body":{"code":"RELEASE_COMMIT_MISMATCH","message":"releaseCommitId does not match authorized release"},"deltas":{}},"physical/UPPER-path-dismissalId":{"status":404,"body":{"code":"DISMISSAL_NOT_FOUND","message":"Dismissal not found in school scope"},"deltas":{}},"physical/lower":{"status":200,"body":{"code":null,"message":null,"state":"handed_over"},"deltas":{"idempotency_record":1,"dismissal":"release_authorized/v2->handed_over/v3"}}}
+    # Subtest: physical UPPER releaseCommitId recorded; then lower
+    ok 5 - physical UPPER releaseCommitId recorded; then lower
+      ---
+      duration_ms: 9.264064
+      ...
+    1..5
+ok 7 - P2-112c uuid-case route audit (sqljs)
+  ---
+  duration_ms: 211.876492
+  type: 'suite'
+  ...
+# Subtest: P2-112c uuid-case route audit (pglite)
+    # Subtest: validate (lower) -> valid
+    ok 1 - validate (lower) -> valid
+      ---
+      duration_ms: 29.568635
+      ...
+    # Subtest: reserve UPPER variants recorded; then lower reserve succeeds
+    ok 2 - reserve UPPER variants recorded; then lower reserve succeeds
+      ---
+      duration_ms: 86.960493
+      ...
+    # Subtest: commit UPPER reservationId recorded; then lower commit
+    ok 3 - commit UPPER reservationId recorded; then lower commit
+      ---
+      duration_ms: 37.094201
+      ...
+    # Subtest: verification (lower); handoff UPPER variants recorded; then lower handoff
+    ok 4 - verification (lower); handoff UPPER variants recorded; then lower handoff
+      ---
+      duration_ms: 99.447428
+      ...
+# P2-112c-audit[pglite] STATS {"validate/lower":{"status":200,"body":{"code":null,"message":"Presentation valid; not consumed","valid":true,"state":"active"},"deltas":{"visit_party":1,"audit_event":1,"idempotency_record":1}},"reserve/UPPER-path-visitId":{"status":409,"body":{"code":"VISIT_MISMATCH","message":"Student dismissal is associated with a different visit"},"deltas":{}},"reserve/UPPER-body-sessionId":{"status":409,"body":{"code":"VISIT_SESSION_MISMATCH","message":"Visit does not belong to session"},"deltas":{}},"reserveDel/UPPER-path-delegationId":{"status":409,"body":{"code":"VISIT_MISMATCH","message":"Delegation is not the recorded arriving party for this visit and student"},"deltas":{}},"reserveDel/UPPER-body-visitId":{"status":409,"body":{"code":"VISIT_MISMATCH","message":"Student dismissal is associated with a different visit"},"deltas":{}},"reserve/lower":{"status":200,"body":{"code":null,"message":null,"partyType":"delegate"},"deltas":{"release_reservation":1,"audit_event":1,"idempotency_record":1},"note":"upper 2xx: none"},"commit/UPPER-path-reservationId":{"status":200,"body":{"code":null,"message":null,"partyType":"delegate","delegationState":"consumed"},"deltas":{"audit_event":1,"idempotency_record":1,"delegation":"active/v1->consumed/v2"}},"commit/lower":{"status":409,"body":{"code":"ALREADY_CONSUMED","message":"Reservation already committed"},"deltas":{}},"verify/lower":{"status":201,"body":{"code":null,"message":null},"deltas":{"audit_event":1,"driver_verification":1,"idempotency_record":1}},"handoff/UPPER-body-visitId":{"status":409,"body":{"code":"NOT_ASSOCIATED","message":"Student is not associated with the active visit"},"deltas":{}},"handoff/UPPER-body-delegationId":{"status":403,"body":{"code":"AUTHORIZATION_INVALID","message":"No committed release authorization for this dismissal and visit"},"deltas":{}},"handoff/UPPER-body-verificationId":{"status":200,"body":{"code":null,"message":null,"state":"release_authorized"},"deltas":{"idempotency_record":1,"dismissal":"ready_for_pickup/v1->release_authorized/v2"}},"handoff/UPPER-path-dismissalId":{"status":403,"body":{"code":"NOT_READY","message":"Student must be ready_for_pickup before release authorization"},"deltas":{}},"handoff/lower":{"status":403,"body":{"code":"NOT_READY","message":"Student must be ready_for_pickup before release authorization"},"deltas":{}},"physical/UPPER-body-releaseCommitId":{"status":409,"body":{"code":"RELEASE_COMMIT_MISMATCH","message":"releaseCommitId does not match authorized release"},"deltas":{}},"physical/UPPER-path-dismissalId":{"status":200,"body":{"code":null,"message":null,"state":"handed_over"},"deltas":{"idempotency_record":1,"dismissal":"release_authorized/v2->handed_over/v3"}},"physical/lower":{"status":403,"body":{"code":"NOT_AUTHORIZED","message":"Physical handoff requires prior release_authorized state (INV-06)"},"deltas":{}}}
+    # Subtest: physical UPPER releaseCommitId recorded; then lower
+    ok 5 - physical UPPER releaseCommitId recorded; then lower
+      ---
+      duration_ms: 38.827431
+      ...
+    1..5
+ok 8 - P2-112c uuid-case route audit (pglite)
+  ---
+  duration_ms: 2213.386099
+  type: 'suite'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-049","file":"/workspace/rideguard-wt-backend-p2115b/services/cloud-api/test/uuid-case-route-audit-p2-112c.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55316,"urlHost":"127.0.0.1","urlPort":55316,"url":"postgresql://rg_p2115b:***@127.0.0.1:55316/rg_qa_p2049_4a17c492f6f04a4c","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55316,"current_database":"rg_qa_p2049_4a17c492f6f04a4c","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-30T21:29:40.524Z"}
+# Subtest: P2-112c uuid-case route audit (pg)
+    # Subtest: validate (lower) -> valid
+    ok 1 - validate (lower) -> valid
+      ---
+      duration_ms: 14.857733
+      ...
+    # Subtest: reserve UPPER variants recorded; then lower reserve succeeds
+    ok 2 - reserve UPPER variants recorded; then lower reserve succeeds
+      ---
+      duration_ms: 33.327159
+      ...
+    # Subtest: commit UPPER reservationId recorded; then lower commit
+    ok 3 - commit UPPER reservationId recorded; then lower commit
+      ---
+      duration_ms: 12.749564
+      ...
+    # Subtest: verification (lower); handoff UPPER variants recorded; then lower handoff
+    ok 4 - verification (lower); handoff UPPER variants recorded; then lower handoff
+      ---
+      duration_ms: 41.317788
+      ...
+# P2-112c-audit[pg] STATS {"validate/lower":{"status":200,"body":{"code":null,"message":"Presentation valid; not consumed","valid":true,"state":"active"},"deltas":{"visit_party":1,"audit_event":1,"idempotency_record":1}},"reserve/UPPER-path-visitId":{"status":409,"body":{"code":"VISIT_MISMATCH","message":"Student dismissal is associated with a different visit"},"deltas":{}},"reserve/UPPER-body-sessionId":{"status":409,"body":{"code":"VISIT_SESSION_MISMATCH","message":"Visit does not belong to session"},"deltas":{}},"reserveDel/UPPER-path-delegationId":{"status":409,"body":{"code":"VISIT_MISMATCH","message":"Delegation is not the recorded arriving party for this visit and student"},"deltas":{}},"reserveDel/UPPER-body-visitId":{"status":409,"body":{"code":"VISIT_MISMATCH","message":"Student dismissal is associated with a different visit"},"deltas":{}},"reserve/lower":{"status":200,"body":{"code":null,"message":null,"partyType":"delegate"},"deltas":{"release_reservation":1,"audit_event":1,"idempotency_record":1},"note":"upper 2xx: none"},"commit/UPPER-path-reservationId":{"status":200,"body":{"code":null,"message":null,"partyType":"delegate","delegationState":"consumed"},"deltas":{"audit_event":1,"idempotency_record":1,"delegation":"active/v1->consumed/v2"}},"commit/lower":{"status":409,"body":{"code":"ALREADY_CONSUMED","message":"Reservation already committed"},"deltas":{}},"verify/lower":{"status":201,"body":{"code":null,"message":null},"deltas":{"audit_event":1,"driver_verification":1,"idempotency_record":1}},"handoff/UPPER-body-visitId":{"status":409,"body":{"code":"NOT_ASSOCIATED","message":"Student is not associated with the active visit"},"deltas":{}},"handoff/UPPER-body-delegationId":{"status":403,"body":{"code":"AUTHORIZATION_INVALID","message":"No committed release authorization for this dismissal and visit"},"deltas":{}},"handoff/UPPER-body-verificationId":{"status":200,"body":{"code":null,"message":null,"state":"release_authorized"},"deltas":{"idempotency_record":1,"dismissal":"ready_for_pickup/v1->release_authorized/v2"}},"handoff/UPPER-path-dismissalId":{"status":403,"body":{"code":"NOT_READY","message":"Student must be ready_for_pickup before release authorization"},"deltas":{}},"handoff/lower":{"status":403,"body":{"code":"NOT_READY","message":"Student must be ready_for_pickup before release authorization"},"deltas":{}},"physical/UPPER-body-releaseCommitId":{"status":409,"body":{"code":"RELEASE_COMMIT_MISMATCH","message":"releaseCommitId does not match authorized release"},"deltas":{}},"physical/UPPER-path-dismissalId":{"status":200,"body":{"code":null,"message":null,"state":"handed_over"},"deltas":{"idempotency_record":1,"dismissal":"release_authorized/v2->handed_over/v3"}},"physical/lower":{"status":403,"body":{"code":"NOT_AUTHORIZED","message":"Physical handoff requires prior release_authorized state (INV-06)"},"deltas":{}}}
+    # Subtest: physical UPPER releaseCommitId recorded; then lower
+    ok 5 - physical UPPER releaseCommitId recorded; then lower
+      ---
+      duration_ms: 22.92711
+      ...
+    1..5
+ok 9 - P2-112c uuid-case route audit (pg)
+  ---
+  duration_ms: 408.957516
+  type: 'suite'
+  ...
+1..9
+# tests 114
+# suites 9
+# pass 114
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 6846.941662
+chunk exit=0 # tests 114 # pass 114 # fail 0 # skipped 0 
+end 2026-10-30 16:29:40 CDT
