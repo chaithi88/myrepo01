@@ -160,12 +160,20 @@ for (const driver of TEST_DRIVERS) {
       assert.equal(rec.delegation, 'active/v1/unconsumed', s);
     });
 
-    it('control: uppercase form of the real visit UUID is accepted by the format check (case-insensitive)', async () => {
+    // P2-112c (option b): the old 'not 422 and < 500' control was too weak (it passed while PGlite/pg validated an
+    // upper-case visitId). A non-canonical (upper-case) UUID is now the same exact 422 as every other bad format,
+    // on a visit the pass IS bound to, with zero writes and no idempotency record.
+    it('upper-case form of a bound visit UUID -> exact 422 VALIDATION, nothing written (P2-112c)', async () => {
       const visit = await newVisit([IDS.studentJordan]);
+      await db.run(`UPDATE student_dismissal SET visit_id = ? WHERE session_id = ? AND student_id = ?`, [visit, IDS.sessionOakEnhanced, IDS.studentJordan]);
       const rec = await run('upper-uuid', visit.toUpperCase());
       const s = JSON.stringify(rec);
-      assert.notEqual(rec.status, 422, s);
-      assert.ok(rec.status < 500, s);
+      assert.equal(rec.status, 422, s);
+      assert.deepEqual(Object.keys(rec.body).sort(), ['code', 'message', 'requestId'], s);
+      assert.equal(rec.body.code, 'VALIDATION', s);
+      assert.equal(rec.body.message, 'visitId must be a uuid', s);
+      assert.equal(rec.partyWritten + rec.auditWritten + rec.reservationWritten + rec.outboxWritten + rec.idemWritten, 0, s);
+      assert.equal(rec.delegation, 'active/v1/unconsumed', s);
     });
 
     it('control: real visit carrying the student -> 200 valid, not consumed', async () => {

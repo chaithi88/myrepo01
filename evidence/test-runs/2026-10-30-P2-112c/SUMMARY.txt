@@ -1,0 +1,119 @@
+P2-112c: QR validate visitId case (option b, FINAL: Coordinator + Architect). Worktree rideguard-wt-backend-p2112c, branch
+task/P2-112c-visitid-case, base main c7910934 (contains every P2-112b commit plus efce4fd and b2e01c1f; cloud-api src
+@ b2e01c1f == c7910934). All times are America/Chicago (CDT). Local only: nothing pushed or merged.
+
+COMMITS
+  80849d0f 15:30:05  failing-first: case test, P2-112b weak upper-uuid assertion replaced by an exact one, pre-fix evidence
+  a0e83ba3 15:30:34  fix: canonical lower-case visitId only; anything else gets 422 VALIDATION 'visitId must be a uuid'
+  fb1977b5 15:30:56  negative controls: src @ b2e01c1f and src @ efce4fd
+  edf138e4 15:34:07  route audit probe (report only) + evidence
+  (+ evidence/handoff commit and teardown commit, see TASK-P2-112c.md)
+
+ROOT CAUSE
+  database/schema.sql (pg/PGlite) has vehicle_visit.id UUID. Postgres case-folds uuid input and returns the canonical
+  lower-case form. database/sqlite/schema.sqlite.sql has id TEXT, which compares bytes. validate's UUID_RE
+  (authorizationProtocolService.ts) is /i, so upper or mixed case passed the format check:
+    - sql.js: the visit lookup misses, giving 200 WRONG_SCOPE neutral (+1 idempotency_record).
+    - pg/PGlite: the lookup hits. The binding checks then use String(visit.id) from the DB (canonical), so upper or mixed
+      case acted EXACTLY like lower case (valid where lower is valid and wrote visit_party + audit_event under the
+      canonical id; refused where lower is refused).
+  So there was no binding bypass (NF-17 a/b/c and not-on-visit stayed refused on every driver). The defect was a
+  driver divergence plus a non-canonical id being accepted as valid.
+
+CORRECTION OF THE EARLIER P2-112b CLAIM
+  The P2-112b claim "upper-case visitId -> WRONG_SCOPE on all 3 drivers" was an overgeneralisation. That test used a
+  new visit with no binding to Jordan's dismissal, so the binding check refused it, not the case. On a bound or seeded
+  visit, pre-fix PGlite and pg returned 200 valid:true and wrote visit_party + audit_event (sql.js: WRONG_SCOPE). The
+  P2-112b test now binds the dismissal and asserts the exact 422 with zero writes.
+
+FIX (a0e83ba3), authorizationProtocolService.ts validate only
+  if (!isCanonicalLowerUuid(body.visitId)) throw new ApiError(422, 'VALIDATION', 'visitId must be a uuid');
+  CANONICAL_LOWER_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/ (no /i)
+  The check runs in the service's 422 stage, before any DB read. Nothing is written and no idempotency record is
+  stored (only 200s are stored). The shared /i isUuid is unchanged for every other id and route. No contract,
+  migration, role, auth or reserve/commit/handoff change.
+
+BEFORE / AFTER per driver (validate, enhanced_verifier; deltas = visit_party / audit_event / idempotency_record)
+  Variant         lower (before = after)        UPPER/Mixed BEFORE: sqljs | PGlite | pg                         AFTER, all 3
+  correct-bound   200 valid, +1/+1/+1           200 WRONG_SCOPE +0/0/1 | 200 valid +1/+1/+1 | same as PGlite      422 exact, 0 deltas
+  correct-unbound 200 valid, +1/+1/+1           200 WRONG_SCOPE +0/0/1 | 200 valid +1/+1/+1 | same as PGlite      422 exact, 0 deltas
+  not-on-visit    200 WRONG_SCOPE, +0/0/1       WRONG_SCOPE +0/0/1 on all 3                                       422 exact, 0 deltas
+  NF-17 a/b/c     200 WRONG_SCOPE, +0/0/1       WRONG_SCOPE +0/0/1 on all 3                                       422 exact, 0 deltas
+  seeded visit    200 valid                     sqljs WRONG_SCOPE; PGlite/pg UPPER valid +1/+1/+1, Mixed valid +0/+1/+1 (party existed)  422 exact, 0 deltas
+  P2-112b upper (bound)                         sqljs WRONG_SCOPE +idem; PGlite/pg valid +party +audit                     422 exact, 0 deltas
+  422 body exact: keys {code,message,requestId}, code VALIDATION, message 'visitId must be a uuid'. Delegation stays
+  active / v1 / unconsumed.
+  Tables: prefix-case-table.txt (15:29:42), postfix-case-table.txt (15:30:25).
+  Pre-fix 99 tests: 49 pass / 50 fail. Post-fix (case + P2-112b visitId + binding) 129 / 129 pass.
+
+SAME-KEY CROSS-CASE IDEMPOTENCY (documented; the hash is over the raw body, not normalised)
+  - Lower case first (200 stored), then UPPER with the same key: 409 IDEMPOTENCY_KEY_REUSE, 0 deltas. This was true
+    before and after the fix on all drivers, because beginIdempotent runs before the service.
+  - UPPER first (now 422, nothing stored), then lower with the same key: processed fresh, 200 valid, +1/+1/+1.
+    Pre-fix on PGlite/pg, the UPPER call itself was 200 valid and wrote.
+
+NEGATIVE CONTROLS (tip tests, src checked out from the old commit, 3 drivers)
+  src @ b2e01c1f: 99 tests, 49 pass, 50 fail (pg 17, sqljs 16, PGlite 17). Same behaviour as pre-fix.
+  src @ efce4fd:  99 tests, 19 pass, 80 fail (27/26/27). This includes lower-case NF-17 failures, because the visit
+                  binding was not enforced yet.
+  Files: negative-control-{b2e01c1f,efce4fd}-3drivers.txt and -table.txt. The src was restored to the tip afterwards.
+
+ROUTE AUDIT (report only; nothing changed). test/uuid-case-route-audit-p2-112c.test.ts, audit-routes-table.txt
+  Delegate journey on the seeded enhanced visit. Before each lower-case step, the same step is tried with one id
+  upper-cased. All 3 drivers, 15/15 pass, no 5xx.
+    reserve, path visitId          sqljs 404 NOT_FOUND          | PGlite/pg 409 VISIT_MISMATCH          0 deltas
+    reserve, body sessionId        sqljs 404 NOT_FOUND          | PGlite/pg 409 VISIT_SESSION_MISMATCH  0 deltas
+    reserveDel, path delegationId  sqljs 404 NOT_FOUND          | PGlite/pg 409 VISIT_MISMATCH          0 deltas
+    reserveDel, body visitId       sqljs 404 NOT_FOUND          | PGlite/pg 409 VISIT_MISMATCH          0 deltas
+    commit, path reservationId     sqljs 404 RESERVATION_UNKNOWN | PGlite/pg 200 consumed (same row; lower then 409 ALREADY_CONSUMED)
+    handoff, body visitId          sqljs 404 VISIT_NOT_FOUND    | PGlite/pg 409 NOT_ASSOCIATED          0 deltas
+    handoff, body delegationId     403 AUTHORIZATION_INVALID on all 3                                   0 deltas
+    handoff, body verificationId   sqljs 403 DRIVER_VERIFICATION_REQUIRED | PGlite/pg 200 release_authorized (lookup is
+                                   driver_verification WHERE id=? AND visit_id=?, so the same visit-bound row)
+    handoff, path dismissalId      sqljs 404 | PGlite/pg: dismissal already authorized by the previous step, NOT_READY
+    physical, body releaseCommitId 409 RELEASE_COMMIT_MISMATCH on all 3                                 0 deltas
+    physical, path dismissalId     sqljs 404 | PGlite/pg 200 handed_over (same row)
+  Finding: NO FAIL-OPEN reproduced. Every upper-case id falls into one of two cases:
+    (a) Postgres resolves it as uuid to the SAME canonical row, so the result equals the lower-case result
+        (commit, handoff verificationId/dismissalId, physical dismissalId);
+    (b) it is compared as text against a canonical DB value, so it fails CLOSED (VISIT_MISMATCH,
+        VISIT_SESSION_MISMATCH, NOT_ASSOCIATED, AUTHORIZATION_INVALID, RELEASE_COMMIT_MISMATCH).
+  No upper-case id gained anything lower case would be refused. sql.js always refuses or returns 404, so it is the
+  same driver divergence as validate, now confined to these routes. Per instruction, reserve/commit/handoff are NOT
+  changed.
+  Hazards noted, not fixed:
+    - The idempotency target or hash uses the raw path or body. On pg, UPPER then lower with the same key on commit is
+      not a replay: the second call gets 409 ALREADY_CONSUMED instead of the stored body. Not a security issue.
+    - studentId was not probed live: the seeded Jordan id 44444444-...-444444444404 has no hex letters, so UPPER is
+      the same string. By code, reserve compares String(grant.student_id) !== body.studentId, so an upper-case studentId
+      fails closed.
+    - Other /i UUID regexes are left unchanged: authorizationProtocolService isUuid (reservationId, sessionId, reserve
+      visitId/studentId), exceptionsService:72, sessionService:170, batchService:290.
+    - Text compares of DB values against raw input (fail-closed by construction): authorizationProtocolService
+      :145 :242 :735 :850 :888 :976 :1347; dismissalService :402 :453 :531 :634; batchService :179.
+  Recommendation for the Architect: decide whether canonical-lower-only should extend to the other id inputs, which
+  would remove the remaining driver divergence.
+
+CONTRACT FLAG (Architect owns; NOT edited)
+  The P2-097q text in openapi.yaml (~1396-1403 and ~1498-1506) says visitId is "case-insensitive ... an upper-case UUID
+  is not a 422". That is now stale: upper/mixed case is a 422. validate-schemas.mjs:2422 asserts those strings, so the
+  contracts suite still passes on text. It needs an Architect edit.
+
+VERIFICATION (tip src a0e83ba3; tests at edf138e4)
+  tsc --noEmit (cloud-api): exit 0                                                 tsc.txt
+  contracts (npm test -w packages/contracts): passed=225 failed=0                  contracts.txt
+  Full sql.js, 3 files per chunk, concurrency 2: tests 1200 pass 1199 fail 0 skipped 1 (15:30:56-15:33:02)   full-sqljs-after.txt
+  Full PGlite, same chunking: tests 1210 pass 1209 fail 0 skipped 1 (15:33:02-15:35:44)                      full-pglite-after.txt
+    (79 files: the listing ran before the audit probe file existed, so the probe ran separately; the counts include
+     the new case test. The P2-112b after-runs on identical non-P2-112c src were the baseline.)
+  Focused 3-driver incl. TCP pg (guard OK per file), 2 files per batch (15:37:08-15:37:24)                    focused-pg.txt
+    case + P2-112b visitId 99/99 | P2-112b binding + P2-111 54/54 | P2-110 + P2-086 72/72 | route audit 15/15
+    authorization-protocol-p2-004 has no driver matrix (single driver via CLOUD_DB_DRIVER). It passed in the full
+    sql.js and PGlite runs. A raw pg run needs the infra migrate harness, so pg journey coverage comes from the route
+    audit plus P2-108d.
+  P2-108d journey on TCP pg (API 127.0.0.1:4185, fresh migrated db, persistence=pg): 10/10, 15:37:46   acceptance-p2-108d-pg.txt, -stack.json
+
+ENV / SAFETY
+  Throwaway pg 18.4 on 127.0.0.1:55313, root /tmp/pg-p2112c (credentials only there, masked in all evidence).
+  Demo ports 4000/4100/3002/3003/5173/5432 and rideguard_cloud were not touched. No seed --force/--reset, no role,
+  auth, contract or migration change. Synthetic data only. rideguard-wt-security-final was not touched.

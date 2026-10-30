@@ -1,0 +1,51 @@
+sqljs   validate/lower                       200 None "Presentation valid; not consumed" | {'visit_party': 1, 'audit_event': 1, 'idempotency_record': 1}
+sqljs   reserve/UPPER-path-visitId           404 NOT_FOUND "Visit not found" | {}
+sqljs   reserve/UPPER-body-sessionId         404 NOT_FOUND "Session not found" | {}
+sqljs   reserveDel/UPPER-path-delegationId   404 NOT_FOUND "Delegation not found" | {}
+sqljs   reserveDel/UPPER-body-visitId        404 NOT_FOUND "Visit not found" | {}
+sqljs   reserve/lower                        200 None null | {'release_reservation': 1, 'audit_event': 1, 'idempotency_record': 1}
+sqljs   commit/UPPER-path-reservationId      404 RESERVATION_UNKNOWN "Unknown reservation" | {}
+sqljs   commit/lower                         200 None null | {'audit_event': 1, 'idempotency_record': 1, 'delegation': 'active/v1->consumed/v2'}
+sqljs   verify/lower                         201 None null | {'audit_event': 1, 'driver_verification': 1, 'idempotency_record': 1}
+sqljs   handoff/UPPER-body-visitId           404 VISIT_NOT_FOUND "Visit not found in school scope" | {}
+sqljs   handoff/UPPER-body-delegationId      403 AUTHORIZATION_INVALID "No committed release authorization for this dismissal and visit" | {}
+sqljs   handoff/UPPER-body-verificationId    403 DRIVER_VERIFICATION_REQUIRED "Enhanced Security requires driver verification" | {}
+sqljs   handoff/UPPER-path-dismissalId       404 DISMISSAL_NOT_FOUND "Dismissal not found in school scope" | {}
+sqljs   handoff/lower                        200 None null | {'idempotency_record': 1, 'dismissal': 'ready_for_pickup/v1->release_authorized/v2'}
+sqljs   physical/UPPER-body-releaseCommitId  409 RELEASE_COMMIT_MISMATCH "releaseCommitId does not match authorized release" | {}
+sqljs   physical/UPPER-path-dismissalId      404 DISMISSAL_NOT_FOUND "Dismissal not found in school scope" | {}
+sqljs   physical/lower                       200 None null | {'idempotency_record': 1, 'dismissal': 'release_authorized/v2->handed_over/v3'}
+pglite  validate/lower                       200 None "Presentation valid; not consumed" | {'visit_party': 1, 'audit_event': 1, 'idempotency_record': 1}
+pglite  reserve/UPPER-path-visitId           409 VISIT_MISMATCH "Student dismissal is associated with a different visit" | {}
+pglite  reserve/UPPER-body-sessionId         409 VISIT_SESSION_MISMATCH "Visit does not belong to session" | {}
+pglite  reserveDel/UPPER-path-delegationId   409 VISIT_MISMATCH "Delegation is not the recorded arriving party for this visit and student" | {}
+pglite  reserveDel/UPPER-body-visitId        409 VISIT_MISMATCH "Student dismissal is associated with a different visit" | {}
+pglite  reserve/lower                        200 None null | {'release_reservation': 1, 'audit_event': 1, 'idempotency_record': 1}
+pglite  commit/UPPER-path-reservationId      200 None null | {'audit_event': 1, 'idempotency_record': 1, 'delegation': 'active/v1->consumed/v2'}
+pglite  commit/lower                         409 ALREADY_CONSUMED "Reservation already committed" | {}
+pglite  verify/lower                         201 None null | {'audit_event': 1, 'driver_verification': 1, 'idempotency_record': 1}
+pglite  handoff/UPPER-body-visitId           409 NOT_ASSOCIATED "Student is not associated with the active visit" | {}
+pglite  handoff/UPPER-body-delegationId      403 AUTHORIZATION_INVALID "No committed release authorization for this dismissal and visit" | {}
+pglite  handoff/UPPER-body-verificationId    200 None null | {'idempotency_record': 1, 'dismissal': 'ready_for_pickup/v1->release_authorized/v2'}
+pglite  handoff/UPPER-path-dismissalId       403 NOT_READY "Student must be ready_for_pickup before release authorization" | {}
+pglite  handoff/lower                        403 NOT_READY "Student must be ready_for_pickup before release authorization" | {}
+pglite  physical/UPPER-body-releaseCommitId  409 RELEASE_COMMIT_MISMATCH "releaseCommitId does not match authorized release" | {}
+pglite  physical/UPPER-path-dismissalId      200 None null | {'idempotency_record': 1, 'dismissal': 'release_authorized/v2->handed_over/v3'}
+pglite  physical/lower                       403 NOT_AUTHORIZED "Physical handoff requires prior release_authorized state (INV-06)" | {}
+pg      validate/lower                       200 None "Presentation valid; not consumed" | {'visit_party': 1, 'audit_event': 1, 'idempotency_record': 1}
+pg      reserve/UPPER-path-visitId           409 VISIT_MISMATCH "Student dismissal is associated with a different visit" | {}
+pg      reserve/UPPER-body-sessionId         409 VISIT_SESSION_MISMATCH "Visit does not belong to session" | {}
+pg      reserveDel/UPPER-path-delegationId   409 VISIT_MISMATCH "Delegation is not the recorded arriving party for this visit and student" | {}
+pg      reserveDel/UPPER-body-visitId        409 VISIT_MISMATCH "Student dismissal is associated with a different visit" | {}
+pg      reserve/lower                        200 None null | {'release_reservation': 1, 'audit_event': 1, 'idempotency_record': 1}
+pg      commit/UPPER-path-reservationId      200 None null | {'audit_event': 1, 'idempotency_record': 1, 'delegation': 'active/v1->consumed/v2'}
+pg      commit/lower                         409 ALREADY_CONSUMED "Reservation already committed" | {}
+pg      verify/lower                         201 None null | {'audit_event': 1, 'driver_verification': 1, 'idempotency_record': 1}
+pg      handoff/UPPER-body-visitId           409 NOT_ASSOCIATED "Student is not associated with the active visit" | {}
+pg      handoff/UPPER-body-delegationId      403 AUTHORIZATION_INVALID "No committed release authorization for this dismissal and visit" | {}
+pg      handoff/UPPER-body-verificationId    200 None null | {'idempotency_record': 1, 'dismissal': 'ready_for_pickup/v1->release_authorized/v2'}
+pg      handoff/UPPER-path-dismissalId       403 NOT_READY "Student must be ready_for_pickup before release authorization" | {}
+pg      handoff/lower                        403 NOT_READY "Student must be ready_for_pickup before release authorization" | {}
+pg      physical/UPPER-body-releaseCommitId  409 RELEASE_COMMIT_MISMATCH "releaseCommitId does not match authorized release" | {}
+pg      physical/UPPER-path-dismissalId      200 None null | {'idempotency_record': 1, 'dismissal': 'release_authorized/v2->handed_over/v3'}
+pg      physical/lower                       403 NOT_AUTHORIZED "Physical handoff requires prior release_authorized state (INV-06)" | {}
