@@ -8,3 +8,22 @@ ls -l /usr/bin/pg_dump /usr/bin/pg_restore /usr/bin/psql 2>&1; /usr/bin/pg_dump 
 sudo install -d /usr/share/postgresql-common/pgdg && sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt trixie-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list && sudo apt-get update -q 2>&1 | tail -5 && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q postgresql-client-18 2>&1 | tail -15
 # [1] 2026-10-30T13:34:23-0500
 ls -l /usr/bin/pg_dump /usr/bin/pg_restore /usr/bin/psql; for t in pg_dump pg_restore psql; do echo -n "/usr/bin/$t: "; /usr/bin/$t --version; echo -n "/usr/lib/postgresql/18/bin/$t: "; /usr/lib/postgresql/18/bin/$t --version; done; dpkg -l postgresql-client-18 libpq5 postgresql-client-common | tail -3
+# [2] 2026-10-30T13:34:33-0500
+cd infra/tcp-postgres && npm ci --no-audit --no-fund && node node_modules/@embedded-postgres/linux-x64/scripts/hydrate-symlinks.js && ls -l node_modules/@embedded-postgres/linux-x64/native/bin && node_modules/@embedded-postgres/linux-x64/native/bin/postgres --version
+# [5] 2026-10-30T13:34:33-0500
+cd /workspace/rideguard-wt-devops-p2092f && npm ci --no-audit --no-fund
+# [2] 2026-10-30T13:34:51-0500
+. evidence/test-runs/2026-10-30-p2-092f-refresh-rehearsal/scripts/throwaway-env.sh
+set -e
+test "$TD" != /workspace/rideguard-wt-devops/infra/tcp-postgres/data/cluster
+test ! -e "$TD/PG_VERSION" || { echo "refusing: $TD already initialised"; exit 3; }
+mkdir -p /workspace/rideguard-rehearsal "$TSOCK"
+PW=$(mktemp); chmod 600 $PW; echo rideguard > $PW
+$TB/initdb --pgdata=$TD --auth=scram-sha-256 --username=rideguard --pwfile=$PW --lc-messages=C --encoding=UTF8 | tail -4
+rm -f $PW
+$TB/pg_ctl -D $TD -l $TLOG -o "-p $TPORT -h 127.0.0.1 -k $TSOCK" -w start
+head -1 $TD/postmaster.pid; cat $TD/PG_VERSION
+ss -ltnp | grep -E ":$TPORT\b"
+PGPASSWORD=rideguard psql -h 127.0.0.1 -p $TPORT -U rideguard -X -d postgres -Atc "select version(); select inet_server_port(), current_setting($$data_directory$$), current_setting($$listen_addresses$$); select rolname, rolsuper from pg_roles where rolname=$$rideguard$$;"
+# [2] 2026-10-30T13:35:00-0500
+evidence/test-runs/2026-10-30-p2-092f-refresh-rehearsal/scripts/tpsql.sh -d postgres -A -f evidence/test-runs/2026-10-30-p2-092f-refresh-rehearsal/scripts/server-info.sql
