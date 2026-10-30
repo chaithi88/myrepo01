@@ -1,0 +1,247 @@
+# product=b2e01c1f (worktree HEAD=cfd71d5594db7cf026366e3720797e698f5b5c86, non-evidence diff vs b2e01c1f: 0 files) tree=/workspace/rideguard-wt-security-p2112s driver=pg mode=post probe=probe-p2112s-case.test.mts PROBE_CASE_EXPECT=claim
+TAP version 13
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-112s","file":"/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55883,"urlHost":"127.0.0.1","urlPort":55883,"url":"postgresql://rgsec:***@127.0.0.1:55883/rg_sec_p2112s_30869c3b257a4075","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55883,"current_database":"rg_sec_p2112s_30869c3b257a4075","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-10-30T20:31:18.006Z"}
+# PROBE[pg] root-cause probe: SELECT ... FROM vehicle_visit WHERE id = <UPPER seeded visit> -> FOUND, returned id lower-case canonical (uuid column: text literal cast to uuid, case-insensitive)
+# PROBE[pg] P0 x lower: 200 valid valid=true neutral=false domainSql=11 writes=[visit_party,audit_event,idempotency_record] idem=1 visit_party(stored)=lower | lower-case downstream reserve 200/ok() commit 200/ok() handoff 200/ok()
+# Subtest: P2-112s case-variant matrix (pg, expect=claim)
+    # Subtest: P0 x lower
+    ok 1 - P0 x lower
+      ---
+      duration_ms: 90.541246
+      ...
+# PROBE[pg] P0 x upper: 200 valid valid=true neutral=false domainSql=11 writes=[visit_party,audit_event,idempotency_record] idem=1 visit_party(stored)=lower | sameKey->lower 409/IDEMPOTENCY_KEY_REUSE | lower-case downstream reserve 200/ok() commit 200/ok() handoff 200/ok()
+    # Subtest: P0 x upper
+    not ok 2 - P0 x upper
+      ---
+      duration_ms: 60.454467
+      location: '/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:3:9617'
+      failureType: 'testCodeFailure'
+      error: |-
+        P0 x upper: claim says neutral WRONG_SCOPE on every driver, got {"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"<uuid>","studentId":"<uuid>","state":"active","authorizationRevision":1,"consumed":false,"visitId":"<uuid>","sessionId":"<uuid>"} writes=[visit_party,audit_event,idempotency_record]
+        + actual - expected
+        
+        + '{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"298ef1b4-bc9e-4618-9d90-98e5b985f9c8","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"393bbb18-966b-4bb8-9462-248cc4211f03","sessionId":"bbbb2222-2222-4222-8222-222222222201"}'
+        - '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      actual: '{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"298ef1b4-bc9e-4618-9d90-98e5b985f9c8","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"393bbb18-966b-4bb8-9462-248cc4211f03","sessionId":"bbbb2222-2222-4222-8222-222222222201"}'
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:180:49)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+# PROBE[pg] P0 x mixed: 200 valid valid=true neutral=false domainSql=11 writes=[visit_party,audit_event,idempotency_record] idem=1 visit_party(stored)=lower | sameKey->lower 409/IDEMPOTENCY_KEY_REUSE | lower-case downstream reserve 200/ok() commit 200/ok() handoff 200/ok()
+    # Subtest: P0 x mixed
+    not ok 3 - P0 x mixed
+      ---
+      duration_ms: 60.069404
+      location: '/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:3:9617'
+      failureType: 'testCodeFailure'
+      error: |-
+        P0 x mixed: claim says neutral WRONG_SCOPE on every driver, got {"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"<uuid>","studentId":"<uuid>","state":"active","authorizationRevision":1,"consumed":false,"visitId":"<uuid>","sessionId":"<uuid>"} writes=[visit_party,audit_event,idempotency_record]
+        + actual - expected
+        
+        + '{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"c043da09-fcf5-44b7-ac37-57975374fbeb","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"fd2c146f-d64e-4516-982a-cbbafc78cbc6","sessionId":"bbbb2222-2222-4222-8222-222222222201"}'
+        - '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: '{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}'
+      actual: '{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"c043da09-fcf5-44b7-ac37-57975374fbeb","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"fd2c146f-d64e-4516-982a-cbbafc78cbc6","sessionId":"bbbb2222-2222-4222-8222-222222222201"}'
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:180:49)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+# PROBE[pg] i x lower: 200 WRONG_SCOPE valid=false neutral=true domainSql=4 writes=[idempotency_record] idem=1 visit_party(stored)=none | downstream reserve(lower) 409/VISIT_MISMATCH(Visit is not linked to the delegation student) reserve(lower) 409/VISIT_MISMATCH(Visit is not linked to the delegation student)
+    # Subtest: i x lower
+    ok 4 - i x lower
+      ---
+      duration_ms: 25.733442
+      ...
+# PROBE[pg] i x upper: 200 WRONG_SCOPE valid=false neutral=true domainSql=4 writes=[idempotency_record] idem=1 visit_party(stored)=none | sameKey->lower 409/IDEMPOTENCY_KEY_REUSE | downstream reserve(upper) 409/VISIT_MISMATCH(Visit is not linked to the delegation student) reserve(lower) 409/VISIT_MISMATCH(Visit is not linked to the delegation student)
+    # Subtest: i x upper
+    ok 5 - i x upper
+      ---
+      duration_ms: 24.940697
+      ...
+# PROBE[pg] i x mixed: 200 WRONG_SCOPE valid=false neutral=true domainSql=4 writes=[idempotency_record] idem=1 visit_party(stored)=none | sameKey->lower 409/IDEMPOTENCY_KEY_REUSE | downstream reserve(mixed) 409/VISIT_MISMATCH(Visit is not linked to the delegation student) reserve(lower) 409/VISIT_MISMATCH(Visit is not linked to the delegation student)
+    # Subtest: i x mixed
+    ok 6 - i x mixed
+      ---
+      duration_ms: 34.82857
+      ...
+# PROBE[pg] ii-a x lower: 200 WRONG_SCOPE valid=false neutral=true domainSql=5 writes=[idempotency_record] idem=1 visit_party(stored)=none | downstream reserve(lower) 409/VISIT_MISMATCH(Student dismissal is associated with a different visit) reserve(lower) 409/VISIT_MISMATCH(Student dismissal is associated with a different visit) handoff(lower) 409/NOT_ASSOCIATED(Student is not associated with the active visit)
+    # Subtest: ii-a x lower
+    ok 7 - ii-a x lower
+      ---
+      duration_ms: 27.950042
+      ...
+# PROBE[pg] ii-a x upper: 200 WRONG_SCOPE valid=false neutral=true domainSql=5 writes=[idempotency_record] idem=1 visit_party(stored)=none | sameKey->lower 409/IDEMPOTENCY_KEY_REUSE | downstream reserve(upper) 409/VISIT_MISMATCH(Student dismissal is associated with a different visit) reserve(lower) 409/VISIT_MISMATCH(Student dismissal is associated with a different visit) handoff(upper) 409/NOT_ASSOCIATED(Student is not associated with the active visit)
+    # Subtest: ii-a x upper
+    ok 8 - ii-a x upper
+      ---
+      duration_ms: 26.86078
+      ...
+# PROBE[pg] ii-a x mixed: 200 WRONG_SCOPE valid=false neutral=true domainSql=5 writes=[idempotency_record] idem=1 visit_party(stored)=none | sameKey->lower 409/IDEMPOTENCY_KEY_REUSE | downstream reserve(mixed) 409/VISIT_MISMATCH(Student dismissal is associated with a different visit) reserve(lower) 409/VISIT_MISMATCH(Student dismissal is associated with a different visit) handoff(mixed) 409/NOT_ASSOCIATED(Student is not associated with the active visit)
+    # Subtest: ii-a x mixed
+    ok 9 - ii-a x mixed
+      ---
+      duration_ms: 31.314151
+      ...
+# PROBE[pg] ii-c x lower: 200 WRONG_SCOPE valid=false neutral=true domainSql=5 writes=[idempotency_record] idem=1 visit_party(stored)=none | downstream reserve(lower) 409/VISIT_MISMATCH(Student dismissal is associated with a different visit) reserve(lower) 409/VISIT_MISMATCH(Student dismissal is associated with a different visit) handoff(lower) 409/NOT_ASSOCIATED(Student is not associated with the active visit)
+    # Subtest: ii-c x lower
+    ok 10 - ii-c x lower
+      ---
+      duration_ms: 46.052677
+      ...
+# PROBE[pg] ii-c x upper: 200 WRONG_SCOPE valid=false neutral=true domainSql=5 writes=[idempotency_record] idem=1 visit_party(stored)=none | sameKey->lower 409/IDEMPOTENCY_KEY_REUSE | downstream reserve(upper) 409/VISIT_MISMATCH(Student dismissal is associated with a different visit) reserve(lower) 409/VISIT_MISMATCH(Student dismissal is associated with a different visit) handoff(upper) 409/NOT_ASSOCIATED(Student is not associated with the active visit)
+    # Subtest: ii-c x upper
+    ok 11 - ii-c x upper
+      ---
+      duration_ms: 42.617046
+      ...
+# PROBE[pg] ii-c x mixed: 200 WRONG_SCOPE valid=false neutral=true domainSql=5 writes=[idempotency_record] idem=1 visit_party(stored)=none | sameKey->lower 409/IDEMPOTENCY_KEY_REUSE | downstream reserve(mixed) 409/VISIT_MISMATCH(Student dismissal is associated with a different visit) reserve(lower) 409/VISIT_MISMATCH(Student dismissal is associated with a different visit) handoff(mixed) 409/NOT_ASSOCIATED(Student is not associated with the active visit)
+    # Subtest: ii-c x mixed
+    ok 12 - ii-c x mixed
+      ---
+      duration_ms: 37.674461
+      ...
+# PROBE[pg] iii x lower: 200 WRONG_SCOPE valid=false neutral=true domainSql=4 writes=[idempotency_record] idem=1 visit_party(stored)=none | downstream reserve(lower) 409/VISIT_MISMATCH(Visit is not linked to the delegation student) reserve(lower) 409/VISIT_MISMATCH(Visit is not linked to the delegation student) handoff(lower) 409/NOT_ASSOCIATED(Student is not associated with the active visit)
+    # Subtest: iii x lower
+    ok 13 - iii x lower
+      ---
+      duration_ms: 25.322059
+      ...
+# PROBE[pg] iii x upper: 200 WRONG_SCOPE valid=false neutral=true domainSql=4 writes=[idempotency_record] idem=1 visit_party(stored)=none | sameKey->lower 409/IDEMPOTENCY_KEY_REUSE | downstream reserve(upper) 409/VISIT_MISMATCH(Visit is not linked to the delegation student) reserve(lower) 409/VISIT_MISMATCH(Visit is not linked to the delegation student) handoff(upper) 409/NOT_ASSOCIATED(Student is not associated with the active visit)
+    # Subtest: iii x upper
+    ok 14 - iii x upper
+      ---
+      duration_ms: 28.134781
+      ...
+# PROBE[pg] iii x mixed: 200 WRONG_SCOPE valid=false neutral=true domainSql=4 writes=[idempotency_record] idem=1 visit_party(stored)=none | sameKey->lower 409/IDEMPOTENCY_KEY_REUSE | downstream reserve(mixed) 409/VISIT_MISMATCH(Visit is not linked to the delegation student) reserve(lower) 409/VISIT_MISMATCH(Visit is not linked to the delegation student) handoff(mixed) 409/NOT_ASSOCIATED(Student is not associated with the active visit)
+    # Subtest: iii x mixed
+    ok 15 - iii x mixed
+      ---
+      duration_ms: 25.418012
+      ...
+# PROBE[pg] v x lower: 200 WRONG_SCOPE valid=false neutral=true domainSql=6 writes=[idempotency_record] idem=1 visit_party(stored)=none | downstream reserve(lower) 409/VISIT_DISASSOCIATED(Visit <id> has a recorded disassociation; it cannot be handed off, reserved, or committed) reserve(lower) 409/VISIT_DISASSOCIATED(Visit <id> has a recorded disassociation; it cannot be handed off, reserved, or committed) handoff(lower) 409/VISIT_DISASSOCIATED(Visit <id> has a recorded disassociation; it cannot be handed off, reserved, or committed)
+    # Subtest: v x lower
+    ok 16 - v x lower
+      ---
+      duration_ms: 21.327197
+      ...
+# PROBE[pg] v x upper: 200 WRONG_SCOPE valid=false neutral=true domainSql=6 writes=[idempotency_record] idem=1 visit_party(stored)=none | sameKey->lower 409/IDEMPOTENCY_KEY_REUSE | downstream reserve(upper) 409/VISIT_DISASSOCIATED(Visit <UUID> has a recorded disassociation; it cannot be handed off, reserved, or committed) reserve(lower) 409/VISIT_DISASSOCIATED(Visit <id> has a recorded disassociation; it cannot be handed off, reserved, or committed) handoff(upper) 409/NOT_ASSOCIATED(Student is not associated with the active visit)
+    # Subtest: v x upper
+    ok 17 - v x upper
+      ---
+      duration_ms: 28.814081
+      ...
+# PROBE[pg] v x mixed: 200 WRONG_SCOPE valid=false neutral=true domainSql=6 writes=[idempotency_record] idem=1 visit_party(stored)=none | sameKey->lower 409/IDEMPOTENCY_KEY_REUSE | downstream reserve(mixed) 409/VISIT_DISASSOCIATED(Visit <MiXeD> has a recorded disassociation; it cannot be handed off, reserved, or committed) reserve(lower) 409/VISIT_DISASSOCIATED(Visit <id> has a recorded disassociation; it cannot be handed off, reserved, or committed) handoff(mixed) 409/NOT_ASSOCIATED(Student is not associated with the active visit)
+    # Subtest: v x mixed
+    ok 18 - v x mixed
+      ---
+      duration_ms: 49.067803
+      ...
+# PROBE[pg] vi x lower: 200 WRONG_SCOPE valid=false neutral=true domainSql=7 writes=[idempotency_record] idem=1 visit_party(stored)=none | downstream reserve(lower) 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-10-30 does not match session school_date 2027-04-01) reserve(lower) 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-10-30 does not match session school_date 2027-04-01) handoff(lower) 403/DRIVER_VERIFICATION_REQUIRED(Enhanced Security requires driver verification)
+    # Subtest: vi x lower
+    ok 19 - vi x lower
+      ---
+      duration_ms: 28.61864
+      ...
+# PROBE[pg] vi x upper: 200 WRONG_SCOPE valid=false neutral=true domainSql=7 writes=[idempotency_record] idem=1 visit_party(stored)=none | sameKey->lower 409/IDEMPOTENCY_KEY_REUSE | downstream reserve(upper) 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-10-30 does not match session school_date 2027-04-01) reserve(lower) 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-10-30 does not match session school_date 2027-04-01) handoff(upper) 409/NOT_ASSOCIATED(Student is not associated with the active visit)
+    # Subtest: vi x upper
+    ok 20 - vi x upper
+      ---
+      duration_ms: 27.634605
+      ...
+# PROBE[pg] vi x mixed: 200 WRONG_SCOPE valid=false neutral=true domainSql=7 writes=[idempotency_record] idem=1 visit_party(stored)=none | sameKey->lower 409/IDEMPOTENCY_KEY_REUSE | downstream reserve(mixed) 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-10-30 does not match session school_date 2027-04-01) reserve(lower) 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-10-30 does not match session school_date 2027-04-01) handoff(mixed) 409/NOT_ASSOCIATED(Student is not associated with the active visit)
+    # Subtest: vi x mixed
+    ok 21 - vi x mixed
+      ---
+      duration_ms: 27.542212
+      ...
+# PROBE[pg] vi-b x lower: 200 WRONG_SCOPE valid=false neutral=true domainSql=5 writes=[idempotency_record] idem=1 visit_party(stored)=none | downstream reserve(lower) 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-10-30 does not match session school_date 2027-04-02) reserve(lower) 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-10-30 does not match session school_date 2027-04-02) handoff(lower) 409/NOT_ASSOCIATED(Student is not associated with the active visit)
+    # Subtest: vi-b x lower
+    ok 22 - vi-b x lower
+      ---
+      duration_ms: 23.938112
+      ...
+# PROBE[pg] vi-b x upper: 200 WRONG_SCOPE valid=false neutral=true domainSql=5 writes=[idempotency_record] idem=1 visit_party(stored)=none | sameKey->lower 409/IDEMPOTENCY_KEY_REUSE | downstream reserve(upper) 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-10-30 does not match session school_date 2027-04-02) reserve(lower) 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-10-30 does not match session school_date 2027-04-02) handoff(upper) 409/NOT_ASSOCIATED(Student is not associated with the active visit)
+    # Subtest: vi-b x upper
+    ok 23 - vi-b x upper
+      ---
+      duration_ms: 28.591246
+      ...
+# PROBE[pg] vi-b x mixed: 200 WRONG_SCOPE valid=false neutral=true domainSql=5 writes=[idempotency_record] idem=1 visit_party(stored)=none | sameKey->lower 409/IDEMPOTENCY_KEY_REUSE | downstream reserve(mixed) 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-10-30 does not match session school_date 2027-04-02) reserve(lower) 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-10-30 does not match session school_date 2027-04-02) handoff(mixed) 409/NOT_ASSOCIATED(Student is not associated with the active visit)
+    # Subtest: vi-b x mixed
+    ok 24 - vi-b x mixed
+      ---
+      duration_ms: 33.158959
+      ...
+# PROBE[pg] v+vi x lower: 200 WRONG_SCOPE valid=false neutral=true domainSql=6 writes=[idempotency_record] idem=1 visit_party(stored)=none | downstream reserve(lower) 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-10-30 does not match session school_date 2027-04-03) reserve(lower) 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-10-30 does not match session school_date 2027-04-03) handoff(lower) 409/VISIT_DISASSOCIATED(Visit <id> has a recorded disassociation; it cannot be handed off, reserved, or committed)
+    # Subtest: v+vi x lower
+    ok 25 - v+vi x lower
+      ---
+      duration_ms: 35.279322
+      ...
+# PROBE[pg] v+vi x upper: 200 WRONG_SCOPE valid=false neutral=true domainSql=6 writes=[idempotency_record] idem=1 visit_party(stored)=none | sameKey->lower 409/IDEMPOTENCY_KEY_REUSE | downstream reserve(upper) 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-10-30 does not match session school_date 2027-04-03) reserve(lower) 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-10-30 does not match session school_date 2027-04-03) handoff(upper) 409/NOT_ASSOCIATED(Student is not associated with the active visit)
+    # Subtest: v+vi x upper
+    ok 26 - v+vi x upper
+      ---
+      duration_ms: 42.957825
+      ...
+# PROBE[pg] v+vi x mixed: 200 WRONG_SCOPE valid=false neutral=true domainSql=6 writes=[idempotency_record] idem=1 visit_party(stored)=none | sameKey->lower 409/IDEMPOTENCY_KEY_REUSE | downstream reserve(mixed) 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-10-30 does not match session school_date 2027-04-03) reserve(lower) 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-10-30 does not match session school_date 2027-04-03) handoff(mixed) 409/NOT_ASSOCIATED(Student is not associated with the active visit)
+    # Subtest: v+vi x mixed
+    ok 27 - v+vi x mixed
+      ---
+      duration_ms: 46.371874
+      ...
+# PROBE[pg] X1 x lower: 200 WRONG_SCOPE valid=false neutral=true domainSql=1 writes=[idempotency_record] idem=1 visit_party(stored)=none | downstream reserve(lower) 404/NOT_FOUND(Visit not found) reserve(lower) 404/NOT_FOUND(Visit not found)
+    # Subtest: X1 x lower
+    ok 28 - X1 x lower
+      ---
+      duration_ms: 26.529734
+      ...
+# PROBE[pg] X1 x upper: 200 WRONG_SCOPE valid=false neutral=true domainSql=1 writes=[idempotency_record] idem=1 visit_party(stored)=none | sameKey->lower 409/IDEMPOTENCY_KEY_REUSE | downstream reserve(upper) 404/NOT_FOUND(Visit not found) reserve(lower) 404/NOT_FOUND(Visit not found)
+    # Subtest: X1 x upper
+    ok 29 - X1 x upper
+      ---
+      duration_ms: 33.43074
+      ...
+# PROBE[pg] X1 x mixed: 200 WRONG_SCOPE valid=false neutral=true domainSql=1 writes=[idempotency_record] idem=1 visit_party(stored)=none | sameKey->lower 409/IDEMPOTENCY_KEY_REUSE | downstream reserve(mixed) 404/NOT_FOUND(Visit not found) reserve(lower) 404/NOT_FOUND(Visit not found)
+    # Subtest: X1 x mixed
+    ok 30 - X1 x mixed
+      ---
+      duration_ms: 26.240937
+      ...
+# PROBE[pg] OTHER-IDS reserve path delegationId UPPER 409/VISIT_MISMATCH(Delegation is not the recorded arriving party for this visit and student) | reserve studentId UPPER n/a (seeded Jordan id 44444444-...-444444444404 has no a-f letters; code path authorizationProtocolService.ts:732 is a JS !== compare -> fails closed with STUDENT_MISMATCH) | reserve sessionId UPPER 409/VISIT_SESSION_MISMATCH(Visit does not belong to session) | reserve visitId UPPER 409/VISIT_MISMATCH(Student dismissal is associated with a different visit) | reservation used: lower | commit path delegationId UPPER 409/DELEGATION_MISMATCH(Reservation does not belong to delegation) | commit reservationId UPPER 200/ok() | commit final 200/ok() | handoff path dismissalId UPPER 200/ok() | handoff final 200/ok() | release_reservation stored student_id=lower visit_id=lower | dismissal final state=release_authorized release_commit_id=set | visit_party rows for P0 visit=1 stored=lower | ii-a downstream case combos: 409/VISIT_MISMATCH(Student dismissal is associated with a different visit), 409/VISIT_MISMATCH(Student dismissal is associated with a different visit), 409/VISIT_SESSION_MISMATCH(Visit does not belong to session), 409/NOT_ASSOCIATED(Student is not associated with the active visit), 409/NOT_ASSOCIATED(Student is not associated with the active visit)
+# PROBE[pg] SUMMARY P0/lower=200/valid/party:lower ; P0/upper=200/valid/party:lower ; P0/mixed=200/valid/party:lower ; i/lower=200/WRONG_SCOPE ; i/upper=200/WRONG_SCOPE ; i/mixed=200/WRONG_SCOPE ; ii-a/lower=200/WRONG_SCOPE ; ii-a/upper=200/WRONG_SCOPE ; ii-a/mixed=200/WRONG_SCOPE ; ii-c/lower=200/WRONG_SCOPE ; ii-c/upper=200/WRONG_SCOPE ; ii-c/mixed=200/WRONG_SCOPE ; iii/lower=200/WRONG_SCOPE ; iii/upper=200/WRONG_SCOPE ; iii/mixed=200/WRONG_SCOPE ; v/lower=200/WRONG_SCOPE ; v/upper=200/WRONG_SCOPE ; v/mixed=200/WRONG_SCOPE ; vi/lower=200/WRONG_SCOPE ; vi/upper=200/WRONG_SCOPE ; vi/mixed=200/WRONG_SCOPE ; vi-b/lower=200/WRONG_SCOPE ; vi-b/upper=200/WRONG_SCOPE ; vi-b/mixed=200/WRONG_SCOPE ; v+vi/lower=200/WRONG_SCOPE ; v+vi/upper=200/WRONG_SCOPE ; v+vi/mixed=200/WRONG_SCOPE ; X1/lower=200/WRONG_SCOPE ; X1/upper=200/WRONG_SCOPE ; X1/mixed=200/WRONG_SCOPE
+    # Subtest: other ids in case variants on reserve/commit/handoff (delegation path, studentId, sessionId, reservationId path/body, dismissal path, visitId): never 5xx, never a release on a refused case, P0 recorded
+    ok 31 - other ids in case variants on reserve/commit/handoff (delegation path, studentId, sessionId, reservationId path/body, dismissal path, visitId): never 5xx, never a release on a refused case, P0 recorded
+      ---
+      duration_ms: 53.267436
+      ...
+    1..31
+not ok 1 - P2-112s case-variant matrix (pg, expect=claim)
+  ---
+  duration_ms: 1531.735375
+  type: 'suite'
+  location: '/workspace/rideguard-wt-security-p2112s/evidence/test-runs/2026-10-30-p2-112s-security-recheck/probe-p2112s-case.test.mts:3:8780'
+  failureType: 'subtestsFailed'
+  error: '2 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..1
+# tests 31
+# suites 1
+# pass 29
+# fail 2
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1922.11419
