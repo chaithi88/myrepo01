@@ -2412,14 +2412,15 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     if (!res(e) || !e.delegationId || e.studentId !== null) throw new Error('QR_EXPIRED');
     if (!res(c) || c.consumed !== true || !c.studentId) throw new Error('ALREADY_CONSUMED');
   });
-  run('422 visitId-not-uuid: ErrorBody fixture, example present, case-insensitive check documented (upper-case is not a 422)', () => {
+  run('422 visitId-not-uuid: ErrorBody fixture, example present, canonical lower-case rule documented (P2-097r)', () => {
     const r = op.responses['422'];
     const fx = loadJson(join(dir, 'qr-validate.visitid-not-uuid.error.json'));
     if (!errBody(fx) || fx.code !== 'VALIDATION' || fx.message !== 'visitId must be a uuid') throw new Error('fixture');
     const ex = r.content['application/json'].examples?.visitIdNotUuid?.value;
     if (!ex || ex.message !== fx.message || !errBody(ex)) throw new Error('example');
     const d = flat(r.description);
-    for (const k of ['"visitId must be a uuid"', 'before any DB read', 'case-insensitive', 'upper-case UUID is not a 422']) if (!d.includes(k)) throw new Error(`422 desc: ${k}`);
+    for (const k of ['"visitId must be a uuid"', 'before any DB read', 'canonical lower-case UUID', 'Clients must send lower-case', 'no idempotency record is stored']) if (!d.includes(k)) throw new Error(`422 desc: ${k}`);
+    for (const k of ['case-insensitive', 'is not a 422']) if (d.includes(k)) throw new Error(`stale 422 desc: ${k}`);
     if (doc.components.schemas.ValidateQrRequest.properties.visitId.format !== 'uuid') throw new Error('visitId format uuid');
   });
   run('200 examples validate; wrongScope example is the neutral body; no stale P2-111 message anywhere in the spec', () => {
@@ -2431,15 +2432,60 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     const n = (all.match(/Pass is not for a student on this visit/g) ?? []).length;
     if (n !== 1 || !flat(op.description).includes('"Pass is not for a student on this visit" is superseded by P2-097q')) throw new Error('P2-111 message only as superseded history');
   });
-  run('check order at b2e01c1f: 422s, visit, QR_UNKNOWN, grant, binding, QR_EXPIRED, lazy expiry + grant states, eligibility, party', () => {
+  run('check order re-verified at e87e7be9: 422s, visit, QR_UNKNOWN, grant, binding, QR_EXPIRED, lazy expiry + grant states, eligibility, party', () => {
     const d = flat(op.description);
-    for (const k of ['P2-097q (Backend P2-112b', '`b2e01c1f`', 'Documented difference, not a change', '`DELEGATION_DATE_MISMATCH`', 'Clients must send the canonical lower-case form', 'even if the presentation is expired or the grant is revoked']) if (!d.includes(k)) throw new Error(`missing: ${k}`);
-    for (const k of ['provisional', 'merge with or after', ':612-631', '`efce4fd`):']) if (d.includes(k)) throw new Error(`stale: ${k}`);
+    for (const k of ['P2-097q (Backend P2-112b', '`e87e7be9`', 'Documented difference, not a change', '`DELEGATION_DATE_MISMATCH`', 'Clients must send the canonical lower-case form', 'even if the presentation is expired or the grant is revoked']) if (!d.includes(k)) throw new Error(`missing: ${k}`);
+    for (const k of ['provisional', 'merge with or after', ':612-631', '`efce4fd`):', 'case-insensitive (`UUID_RE`', 'is **not** a 422', 'differs by driver']) if (d.includes(k)) throw new Error(`stale: ${k}`);
     const sub = d.slice(d.indexOf('**Check order, as built** (`authorizationProtocolService.ts`'));
-    const order = ['(:512-514)', '(:518-520)', '`WRONG_SCOPE` (a) (:522-526)', '`QR_UNKNOWN` (:528-548)', '`WRONG_SCOPE` (b) (:550-555)', '`WRONG_SCOPE` (c)-(g) (:557-562)', '`QR_EXPIRED`', 'Lazy expiry (:577-580)', '`GRANT_REVOKED` (:582-593)', '`GRANT_EXPIRED` (:594-605)', '`ALREADY_CONSUMED`', '`GRANT_NOT_ACTIVE` for any other state (:618-629)', '(:631-652)', '`VISIT_PARTY_CONFLICT`', '(:670-681)'];
+    const order = ['(:512-514)', '(:521-523;', '`WRONG_SCOPE` (a) (:525-529)', '`QR_UNKNOWN` (:531-551)', '`WRONG_SCOPE` (b) (:553-558)', '`WRONG_SCOPE` (c)-(g) (:560-565)', '`QR_EXPIRED`', 'Lazy expiry (:580-583)', '`GRANT_REVOKED` (:585-596)', '`GRANT_EXPIRED` (:597-608)', '`ALREADY_CONSUMED`', '`GRANT_NOT_ACTIVE` for any other state (:621-632)', '(:634-655)', '`VISIT_PARTY_CONFLICT`', '(:673-684)'];
     let at = -1;
     for (const k of order) { const i = sub.indexOf(k, at + 1); if (i <= at) throw new Error(`order: ${k}`); at = i; }
     return `${order.length} steps in order`;
+  });
+}
+
+// P2-097r: QR validate visitId is canonical lower-case only (Backend P2-112c, as built at main e87e7be9).
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const dir = join(root, 'fixtures', 'responses');
+  const run = (name, fn) => { try { const r = fn(); console.log(`PASS P2-097r ${name}${r ? `: ${r}` : ''}`); passed += 1; } catch (err) { console.error(`FAIL P2-097r ${name}: ${err.message}`); failed += 1; } };
+  const flat = (x) => (x ?? '').replace(/\s+/g, ' ');
+  const op = Object.values(doc.paths['/qr-presentations/validate'] ?? {}).find((o) => o?.operationId === 'validateQrPresentation');
+  const req = ajv.getSchema('rideguard-openapi#/components/schemas/ValidateQrRequest');
+  const errBody = ajv.getSchema('rideguard-openapi#/components/schemas/ErrorBody');
+  // Same regex as the server's CANONICAL_LOWER_UUID_RE (authorizationProtocolService.ts:1020 at e87e7be9).
+  const SERVER_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+  run('ValidateQrRequest.visitId accepts lower-case and rejects upper/mixed case (request fixtures; pattern equals the server regex)', () => {
+    const vi = doc.components.schemas.ValidateQrRequest.properties.visitId;
+    if (vi.format !== 'uuid' || new RegExp(vi.pattern).source !== SERVER_RE.source) throw new Error('visitId pattern must equal CANONICAL_LOWER_UUID_RE');
+    const ok = loadJson(join(dir, 'validate-qr-request.lower.valid.json'));
+    if (!req(ok) || !SERVER_RE.test(ok.visitId)) throw new Error(`lower: ${JSON.stringify(req.errors)}`);
+    for (const f of ['validate-qr-request.upper-case.invalid.json', 'validate-qr-request.mixed-case.invalid.json']) {
+      const fx = loadJson(join(dir, f));
+      if (req(fx)) throw new Error(`${f} must fail the schema`);
+      if (SERVER_RE.test(fx.visitId)) throw new Error(`${f} must fail the server regex`);
+      if (fx.visitId.toLowerCase() !== ok.visitId) throw new Error(`${f} must be a case variant of the valid id`);
+    }
+    return '3 request fixtures';
+  });
+  run('upper- and mixed-case 422 fixtures exist, are ErrorBody VALIDATION "visitId must be a uuid", and match the 422 examples', () => {
+    const ex = op.responses['422'].content['application/json'].examples;
+    for (const [f, k] of [['qr-validate.visitid-upper-case.error.json', 'visitIdUpperCase'], ['qr-validate.visitid-mixed-case.error.json', 'visitIdMixedCase']]) {
+      const fx = loadJson(join(dir, f));
+      if (!errBody(fx) || fx.code !== 'VALIDATION' || fx.message !== 'visitId must be a uuid') throw new Error(f);
+      if (JSON.stringify(ex?.[k]?.value) !== JSON.stringify(fx)) throw new Error(`example ${k} must equal ${f}`);
+      if (/[0-9a-f]{8}-/i.test(fx.message)) throw new Error('input must not be echoed');
+    }
+    return '2 fixtures';
+  });
+  run('case rule documented on validate (canonical lower-case, before any DB read, no idempotency record) and scoped to validate only', () => {
+    const d = flat(op.description);
+    for (const k of ['canonical lower-case UUID only (P2-097r', '`e87e7be9`', 'before any DB read', 'no idempotency record is stored', 'Clients must send the canonical lower-case form']) if (!d.includes(k)) throw new Error(`missing: ${k}`);
+    const all = readFileSync(openapiPath, 'utf8');
+    if (doc.info?.description && /canonical lower-case/i.test(doc.info.description)) throw new Error('no contract-wide rule in info (backlog only)');
+    const n = (all.match(/\^\[0-9a-f\]\{8\}-\[0-9a-f\]\{4\}/g) ?? []).length;
+    if (n !== 1) throw new Error(`lower-case uuid pattern must appear only on ValidateQrRequest.visitId (found ${n})`);
   });
 }
 
