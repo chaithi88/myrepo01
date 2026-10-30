@@ -1,0 +1,56 @@
+counts before == after-run1 (49 tables, identical)
+counts before == after-run2 (49 tables, identical)
+objects run1 == run2
+Files schema-cloud-after-run1.sql and schema-cloud-after-run2.sql differ
+--- schema diff before -> after run1 (additivity: expect only + lines and the DROP NOT NULL change):
+5c5
+< \restrict dcMcXEtF1FCDnZkvO50aQwFsHuEv3ByE8PjxksJkSBAn2x61PMWH27lgHkib8q2
+---
+> \restrict SDBSKdlR28FuD7doW8LThwExgaFasgndTWmc0ZBxNsydWNgxHus3d3nge2fJuXA
+688c688
+<     delegation_id uuid NOT NULL,
+---
+>     delegation_id uuid,
+696c696,699
+<     created_at timestamp with time zone DEFAULT now() NOT NULL
+---
+>     created_at timestamp with time zone DEFAULT now() NOT NULL,
+>     guardian_user_id uuid,
+>     visit_party_id uuid,
+>     CONSTRAINT release_reservation_exactly_one_party CHECK ((((delegation_id IS NOT NULL) AND (guardian_user_id IS NULL)) OR ((delegation_id IS NULL) AND (guardian_user_id IS NOT NULL))))
+1570a1574,1580
+> -- Name: release_reservation_one_commit_per_visit_student; Type: INDEX; Schema: public; Owner: rideguard
+> --
+> 
+> CREATE UNIQUE INDEX release_reservation_one_commit_per_visit_student ON public.release_reservation USING btree (session_id, student_id, visit_id) WHERE (release_commit_id IS NOT NULL);
+> 
+> 
+> --
+2205a2216,2223
+> -- Name: release_reservation release_reservation_guardian_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: rideguard
+> --
+> 
+> ALTER TABLE ONLY public.release_reservation
+>     ADD CONSTRAINT release_reservation_guardian_user_id_fkey FOREIGN KEY (guardian_user_id) REFERENCES public.app_user(id);
+> 
+> 
+> --
+2245a2264,2271
+> -- Name: release_reservation release_reservation_visit_party_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: rideguard
+> --
+> 
+> ALTER TABLE ONLY public.release_reservation
+>     ADD CONSTRAINT release_reservation_visit_party_id_fkey FOREIGN KEY (visit_party_id) REFERENCES public.visit_party(id);
+> 
+> 
+> --
+2593c2619
+< \unrestrict dcMcXEtF1FCDnZkvO50aQwFsHuEv3ByE8PjxksJkSBAn2x61PMWH27lgHkib8q2
+---
+> \unrestrict SDBSKdlR28FuD7doW8LThwExgaFasgndTWmc0ZBxNsydWNgxHus3d3nge2fJuXA
+--- removed lines (-) count:
+4
+< \restrict dcMcXEtF1FCDnZkvO50aQwFsHuEv3ByE8PjxksJkSBAn2x61PMWH27lgHkib8q2
+<     delegation_id uuid NOT NULL,
+<     created_at timestamp with time zone DEFAULT now() NOT NULL
+< \unrestrict dcMcXEtF1FCDnZkvO50aQwFsHuEv3ByE8PjxksJkSBAn2x61PMWH27lgHkib8q2

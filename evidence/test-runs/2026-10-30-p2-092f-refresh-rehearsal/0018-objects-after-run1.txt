@@ -1,0 +1,29 @@
+                conname                | contype | convalidated |                                                                  def                                                                   
+---------------------------------------+---------+--------------+----------------------------------------------------------------------------------------------------------------------------------------
+ release_reservation_exactly_one_party | c       | t            | CHECK ((((delegation_id IS NOT NULL) AND (guardian_user_id IS NULL)) OR ((delegation_id IS NULL) AND (guardian_user_id IS NOT NULL))))
+
+                    indexname                     |                                                                                        indexdef                                                                                         
+--------------------------------------------------+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ release_reservation_one_commit_per_visit_student | CREATE UNIQUE INDEX release_reservation_one_commit_per_visit_student ON public.release_reservation USING btree (session_id, student_id, visit_id) WHERE (release_commit_id IS NOT NULL)
+
+                  conname                  |                            def                            | convalidated 
+-------------------------------------------+-----------------------------------------------------------+--------------
+ release_reservation_delegation_id_fkey    | FOREIGN KEY (delegation_id) REFERENCES delegation(id)     | t
+ release_reservation_guardian_user_id_fkey | FOREIGN KEY (guardian_user_id) REFERENCES app_user(id)    | t
+ release_reservation_school_id_fkey        | FOREIGN KEY (school_id) REFERENCES school(id)             | t
+ release_reservation_session_id_fkey       | FOREIGN KEY (session_id) REFERENCES dismissal_session(id) | t
+ release_reservation_student_id_fkey       | FOREIGN KEY (student_id) REFERENCES student(id)           | t
+ release_reservation_tenant_id_fkey        | FOREIGN KEY (tenant_id) REFERENCES tenant(id)             | t
+ release_reservation_visit_id_fkey         | FOREIGN KEY (visit_id) REFERENCES vehicle_visit(id)       | t
+ release_reservation_visit_party_id_fkey   | FOREIGN KEY (visit_party_id) REFERENCES visit_party(id)   | t
+
+   column_name    | data_type | is_nullable 
+------------------+-----------+-------------
+ delegation_id    | uuid      | YES
+ guardian_user_id | uuid      | YES
+ visit_party_id   | uuid      | YES
+
+ release_reservation_rows | with_delegation_id 
+--------------------------+--------------------
+                        0 |                  0
+
