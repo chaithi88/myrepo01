@@ -515,7 +515,10 @@ export async function validateQrPresentation(
   // P2-112b: ValidateQrRequest.visitId is `format: uuid`. Reject anything else here, before any DB read, with
   // the contracted 422 VALIDATION ErrorBody (no idempotency record: the route stores only 200s). On Postgres a
   // non-UUID literal against the uuid column was a SQL error (500). Same isUuid as reserve/commit; input not echoed.
-  if (!isUuid(body.visitId)) {
+  // P2-112c (option b): only the canonical lower-case form is accepted. vehicle_visit.id is `uuid` on pg/PGlite
+  // (input case-folded) but TEXT on sql.js (byte compare), so an upper/mixed-case visitId answered differently per
+  // driver. Refuse it here, same 422 as any other bad format; the shared /i isUuid is unchanged for other ids.
+  if (!isCanonicalLowerUuid(body.visitId)) {
     throw new ApiError(422, 'VALIDATION', 'visitId must be a uuid');
   }
 
@@ -1013,6 +1016,11 @@ export async function commitConsumption(
 // ----------------------------------------------------------------------------------------------
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** P2-112c: canonical lower-case UUID only (validate's visitId). */
+const CANONICAL_LOWER_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+function isCanonicalLowerUuid(v: unknown): v is string {
+  return typeof v === 'string' && CANONICAL_LOWER_UUID_RE.test(v);
+}
 function isUuid(v: unknown): v is string {
   return typeof v === 'string' && UUID_RE.test(v);
 }
