@@ -220,3 +220,9 @@ Status updates:
 - RG-016 still OPEN: PRD-009.1/T41 bus & walker dismissal and absent / visit-exit / close-batch routes not built; PRD-006.4 display not built (P2-098 BLOCKED).
 - Token cleanup script (P2-105/P2-105b) is dry-run by default and has **not** been run on any DB; running it on the demo DB is decision item 13.
 - Wider roadmap unchanged: native apps, displays, website, integrations, analytics, deployment tooling not started/complete; SEC-004 open; G1 simulated only.
+
+## Backlog added 2026-10-30 (Coordinator)
+
+| ID | Item | Owner | Status | Notes |
+|---|---|---|---|---|
+| P2-113 | Canonical lower-case UUIDs contract-wide (remaining driver split) | Backend + Architect | Backlog (Architect recommendation; not authorized for this wave) | Only QR validate visitId is lower-case-only today (P2-112c, main e87e7be9; contract P2-097r 3158d0d3). Remaining /i regexes: exceptionsService:72, :2181; sessionService:170; batchService:290; pickupPlanService:679; dismissalService:85; guardianArrivalService:24; shared UUID_RE/isUuid authorizationProtocolService:1018-1019. Text compares: authorizationProtocolService :145 :242 :735 :850 :888 :976 :1347; dismissalService :402 :453 :531 :634; batchService:179. Commit idempotency keyed on raw id (UPPER then lower, same key, gives 409 ALREADY_CONSUMED, not replay). Not a security bypass per Backend/Architect; Security P2-112s verifying. Recommend: canonical lower-case UUIDs contract-wide, same 422 VALIDATION before any DB read on every route; key idempotency on the canonical id; then add uuid patterns to schemas. Refs: TASK-P2-112c, TASK-P2-097 Part 20, ARCHITECTURE_STATUS Future ADR items. |
