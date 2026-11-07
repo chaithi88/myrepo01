@@ -1,0 +1,181 @@
+
+> @rideguard/domain@0.0.1 test
+> node --import tsx --test ../../tests/state-machine/*.test.ts
+
+TAP version 13
+# Subtest: Authorization / delegation state machine
+    # Subtest: consumes active grant once (INV-02)
+    ok 1 - consumes active grant once (INV-02)
+      ---
+      duration_ms: 0.665741
+      ...
+    # Subtest: cannot consume revoked grant
+    ok 2 - cannot consume revoked grant
+      ---
+      duration_ms: 0.112334
+      ...
+    1..2
+ok 1 - Authorization / delegation state machine
+  ---
+  duration_ms: 1.373111
+  type: 'suite'
+  ...
+# Subtest: Batch state machine
+    # Subtest: blocks authorize_exit when dispositions unresolved (INV-07)
+    ok 1 - blocks authorize_exit when dispositions unresolved (INV-07)
+      ---
+      duration_ms: 0.75939
+      ...
+    # Subtest: allows authorize_exit when dispositions resolved
+    ok 2 - allows authorize_exit when dispositions resolved
+      ---
+      duration_ms: 0.154102
+      ...
+    # Subtest: close requires physical exit confirmation
+    ok 3 - close requires physical exit confirmation
+      ---
+      duration_ms: 0.171098
+      ...
+    # Subtest: hold moves batch to held from locked
+    ok 4 - hold moves batch to held from locked
+      ---
+      duration_ms: 0.193059
+      ...
+    1..4
+ok 2 - Batch state machine
+  ---
+  duration_ms: 1.982297
+  type: 'suite'
+  ...
+# Subtest: releaseCommit protocol decisions (ADR-008)
+    # Subtest: allows Enhanced reserve with matching revision/epoch
+    ok 1 - allows Enhanced reserve with matching revision/epoch
+      ---
+      duration_ms: 0.629671
+      ...
+    # Subtest: denies Standard-mode reserve
+    ok 2 - denies Standard-mode reserve
+      ---
+      duration_ms: 0.159463
+      ...
+    # Subtest: commit idempotent replay vs revoke-before-commit
+    ok 3 - commit idempotent replay vs revoke-before-commit
+      ---
+      duration_ms: 0.201714
+      ...
+    # Subtest: revoke after consume returns already_committed + staff alert
+    ok 4 - revoke after consume returns already_committed + staff alert
+      ---
+      duration_ms: 0.184036
+      ...
+    1..4
+ok 3 - releaseCommit protocol decisions (ADR-008)
+  ---
+  duration_ms: 2.097696
+  type: 'suite'
+  ...
+# Subtest: SignalCommand state machine
+    # Subtest: rejects stale controller epoch (INV-09)
+    ok 1 - rejects stale controller epoch (INV-09)
+      ---
+      duration_ms: 0.67248
+      ...
+    # Subtest: rejects expired command dispatch (INV-10)
+    ok 2 - rejects expired command dispatch (INV-10)
+      ---
+      duration_ms: 0.121263
+      ...
+    # Subtest: dispatches when epoch matches and not expired
+    ok 3 - dispatches when epoch matches and not expired
+      ---
+      duration_ms: 0.196439
+      ...
+    1..3
+ok 4 - SignalCommand state machine
+  ---
+  duration_ms: 1.644995
+  type: 'suite'
+  ...
+# Subtest: StudentDismissal state machine
+    # Subtest: P2-123d: electronic release can return to class; physical handoff stays terminal
+    ok 1 - P2-123d: electronic release can return to class; physical handoff stays terminal
+      ---
+      duration_ms: 0.844588
+      ...
+    # Subtest: Standard path: expected → staging → ready → authorize → handoff (INV-05, INV-06)
+    ok 2 - Standard path: expected → staging → ready → authorize → handoff (INV-05, INV-06)
+      ---
+      duration_ms: 0.208773
+      ...
+    # Subtest: Enhanced blocks authorize_release without driver verification (INV-04)
+    ok 3 - Enhanced blocks authorize_release without driver verification (INV-04)
+      ---
+      duration_ms: 0.159422
+      ...
+    # Subtest: Enhanced blocks authorize_release without per-student authorization (INV-04)
+    ok 4 - Enhanced blocks authorize_release without per-student authorization (INV-04)
+      ---
+      duration_ms: 0.166802
+      ...
+    # Subtest: Enhanced allows authorize when verification and authorization are valid
+    ok 5 - Enhanced allows authorize when verification and authorization are valid
+      ---
+      duration_ms: 0.098615
+      ...
+    # Subtest: cannot confirm handoff from ready_for_pickup (INV-06 staging ≠ handoff)
+    ok 6 - cannot confirm handoff from ready_for_pickup (INV-06 staging ≠ handoff)
+      ---
+      duration_ms: 0.091137
+      ...
+    # Subtest: rejects version conflict
+    ok 7 - rejects version conflict
+      ---
+      duration_ms: 0.086496
+      ...
+    # Subtest: blocks release when student has a hold
+    ok 8 - blocks release when student has a hold
+      ---
+      duration_ms: 0.092397
+      ...
+    # Subtest: hold moves student to held from staging_requested
+    ok 9 - hold moves student to held from staging_requested
+      ---
+      duration_ms: 0.107841
+      ...
+    # Subtest: retain (dismiss_other) from ready_for_pickup → dismissed_other_method
+    ok 10 - retain (dismiss_other) from ready_for_pickup → dismissed_other_method
+      ---
+      duration_ms: 0.125545
+      ...
+    1..10
+ok 5 - StudentDismissal state machine
+  ---
+  duration_ms: 3.030696
+  type: 'suite'
+  ...
+# Subtest: VehicleVisit state machine
+    # Subtest: happy path detected → queued → assigned → loading → pickup_resolved → exited
+    ok 1 - happy path detected → queued → assigned → loading → pickup_resolved → exited
+      ---
+      duration_ms: 4.722322
+      ...
+    # Subtest: forbids pickup-bay fields (PRD-004)
+    ok 2 - forbids pickup-bay fields (PRD-004)
+      ---
+      duration_ms: 1.759525
+      ...
+    1..2
+ok 6 - VehicleVisit state machine
+  ---
+  duration_ms: 7.147693
+  type: 'suite'
+  ...
+1..6
+# tests 25
+# suites 6
+# pass 25
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 514.827898

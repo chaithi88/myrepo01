@@ -1,0 +1,8 @@
+# Batched questions for parent (no peer messages sent)
+
+1. Architect/Backend: in O2-expired, may a refused old reserve lazily mutate the old delegation active→expired, version1→2, or must this be business-read-only? Existing lazy-expiry semantics conflict with the plan no-business-write invariant. Keep failed pending ruling or fix; do not weaken silently. Old reserve correctly returns409 VISIT_MISMATCH; no permission revival observed.
+2. Architect: what approved person-specific authorized_driver mapping/write contract and guardian-on-foot PF2 policy supersede P2-120a item11 any-active-student-row behavior? Missing-row refusal is tested, not final approval.
+3. Architect/Backend: what is the supported fresh-delegate/new-grant binding after return-to-class on an existing party? Old consumed delegate permissions correctly remain unusable; fresh guardian flow passes.
+4. Security: provide P2-125s final NF14 evidence/gate; only prep exists in available handoffs. QA cannot close it.
+5. Coordinator/RCC: assign the seven failing historical RCC real-API fixtures (exact names in supplemental-case-matrix.json) and legacy QR/guardian/handoff fixtures to their owners; update legitimate party/validated-person/current session setup without weakening refusal oracles. Is a sanctioned desktop task needed for visual checks?
+6. Architect/Coordinator: confirm which 177 unexecuted RF5 terminal-state cross-product cells are applicable acceptance requirements; supply isolated school-clock hook for midnight/DST and approved absent/dismissed-other/revoke HTTP workflows if required. No RG016 expansion or policy invention.
