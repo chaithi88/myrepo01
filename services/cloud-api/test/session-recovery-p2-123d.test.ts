@@ -192,5 +192,10 @@ for (const driver of TEST_DRIVERS) {
  const cases=[await post(url,IDS.userOakGuardianAvery,body),await app.inject({method:'POST',url,headers:authHeaders(IDS.userPineRcc,IDS.schoolPine,randomUUID()),payload:body}),await post(url,IDS.userOakRcc,{...body,responsibleStaffId:IDS.userOakGuardianAvery}),await post(url,IDS.userOakRcc,{...body,expectedVersion:999})];
  assert.deepEqual(cases.map(r=>r.statusCode),[403,404,422,409],cases.map(r=>r.body).join('\n'));assert.equal(cases[0].json().code,'ROLE_DENIED');assert.equal(cases[1].json().code,'DISMISSAL_NOT_FOUND');assert.equal(cases[2].json().code,'RESPONSIBLE_STAFF_INVALID');assert.equal(await snapshot(),before);
  });
+ it('return-to-class rejects old verification even with exactly tied clock timestamps',async()=>{
+ const v=await releaseGuardian();assert.equal((await rtc(v)).statusCode,200);const party=await db.get<{recorded_at:unknown}>(`SELECT recorded_at FROM visit_party WHERE visit_id = ? AND student_id = ?`,[v.visit,J]);
+ // Deterministic synthetic clock tie: old evidence must not become fresh just because millisecond dates tie.
+ await db.run(`UPDATE driver_verification SET recorded_at = ? WHERE visit_id = ?`,[party!.recorded_at as string,v.visit]);await db.run(`UPDATE student_dismissal SET state = 'ready_for_pickup' WHERE id = ?`,[v.dis]);const r=await vReserve(v);assert.equal(r.statusCode,200,r.body);assert.equal((await rCommit(r.json().reservationId)).statusCode,200);const h=await post(`/v1/dismissals/${v.dis}/handoff`,IDS.userOakRcc,{expectedVersion:3,visitId:v.visit});assert.equal(h.statusCode,403,h.body);await verify(v.visit);assert.equal((await post(`/v1/dismissals/${v.dis}/handoff`,IDS.userOakRcc,{expectedVersion:3,visitId:v.visit})).statusCode,200);
+ });
  });
 }
