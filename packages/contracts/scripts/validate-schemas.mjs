@@ -2660,16 +2660,41 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
   run('item 11: reopen reason enum + Other explanation; schema', () => {
     const req = doc.components.schemas.ReopenSessionRequest;
     if (!req.properties.reason.enum || !req.properties.reason.enum.includes('Other')) throw new Error('enum');
-    if (!req.properties.reasonExplanation || req.properties.reasonExplanation.minLength !== 3) throw new Error('explanation');
+    const ex = req.properties.reasonExplanation;
+    if (!ex || ex.minLength !== 10) throw new Error('explanation minLength 10');
+    if (String(ex.pattern) !== '^\\s*\\S(.*\\S)?\\s*$' && String(ex.pattern) !== '^\s*\S(.*\S)?\s*$') {
+      throw new Error(`pattern ${JSON.stringify(ex.pattern)}`);
+    }
     const d = flat(doc.paths['/sessions/{sessionId}/reopen'].post.description);
-    for (const k of ['REASON_EXPLANATION_REQUIRED', 'P2-120a item 11', 'Other']) if (!d.includes(k)) throw new Error(k);
-    const good = loadJson(join(dir, 'reopen-session-request.other.valid.json'));
-    const bad = loadJson(join(dir, 'reopen-session-request.other-blank.invalid.json'));
+    for (const k of ['REASON_EXPLANATION_REQUIRED', 'P2-120a item 11', 'P2-120b', 'Other', 'trim']) if (!d.includes(k)) throw new Error(k);
     const schema = ajv.getSchema('rideguard-openapi#/components/schemas/ReopenSessionRequest');
     if (!schema) throw new Error('schema not registered — openapi compile order');
-    // Schema alone may not enforce Other→explanation dependency; fixture shape checks:
-    if (good.reason !== 'Other' || good.reasonExplanation.length < 3) throw new Error('good fixture');
-    if (bad.reasonExplanation.length >= 3) throw new Error('bad fixture should be < minLength 3');
+    const good = loadJson(join(dir, 'reopen-session-request.other.valid.json'));
+    const exact = loadJson(join(dir, 'reopen-session-request.other-exact-10.valid.json'));
+    if (good.reason !== 'Other' || good.reasonExplanation.trim().length < 10) throw new Error('good fixture');
+    if (exact.reasonExplanation !== '1234567890' || exact.reasonExplanation.length !== 10) throw new Error('exact-10');
+    if (!schema(good)) throw new Error(`good schema ${JSON.stringify(schema.errors)}`);
+    if (!schema(exact)) throw new Error(`exact schema ${JSON.stringify(schema.errors)}`);
+  });
+
+  run('P2-120b: Other explanation negatives (9 chars, whitespace-only, padded short); server-auth note', () => {
+    const schema = ajv.getSchema('rideguard-openapi#/components/schemas/ReopenSessionRequest');
+    const nine = loadJson(join(dir, 'reopen-session-request.other-9chars.invalid.json'));
+    const ws = loadJson(join(dir, 'reopen-session-request.other-whitespace.invalid.json'));
+    const padded = loadJson(join(dir, 'reopen-session-request.other-padded-short.invalid.json'));
+    const blank = loadJson(join(dir, 'reopen-session-request.other-blank.invalid.json'));
+    if (schema(nine)) throw new Error('9 chars must fail schema minLength');
+    if (schema(ws)) throw new Error('whitespace-only must fail pattern');
+    if (schema(blank)) throw new Error('ab must fail minLength');
+    // Padded short: schema may pass (raw length >= 10 + has non-ws); server trim is authority
+    if (!schema(padded)) throw new Error('padded short is the documented schema-pass / server-refuse case');
+    if (padded.reasonExplanation.trim().length >= 10) throw new Error('padded fixture trim must be < 10');
+    const d = flat(doc.paths['/sessions/{sessionId}/reopen'].post.description);
+    for (const k of ['server trim', 'authoritative', 'P2-123d', 'no idempotency record']) if (!d.includes(k)) throw new Error(`desc ${k}`);
+    const r422 = doc.paths['/sessions/{sessionId}/reopen'].post.responses['422'];
+    const fx = loadJson(join(dir, 'reason-explanation-required.error.json'));
+    if (!errBody(fx) || fx.code !== 'REASON_EXPLANATION_REQUIRED') throw new Error('error fixture');
+    if (JSON.stringify(r422.content['application/json'].examples.reasonExplanationRequired.value) !== JSON.stringify(fx)) throw new Error('422 example');
   });
 
   run('item 12 NF-14: driverPersonId validated; DRIVER_PERSON_MISMATCH; E16', () => {

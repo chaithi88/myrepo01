@@ -69,7 +69,7 @@ Numbered list of **(b) NEW** behaviours. Codes, statuses, check order, file:line
 
 ### 9. Reopen reasons enum + Other (Chandra decision 11)
 - **Route:** `POST /sessions/{id}/reopen`
-- **Change:** `reason` enum = RCC `REOPEN_REASONS` + `Other`. Other requires `reasonExplanation` (minLength 3) else **422 `REASON_EXPLANATION_REQUIRED`**.
+- **Change:** `reason` enum = RCC `REOPEN_REASONS` + `Other`. Other requires `reasonExplanation` else **422 `REASON_EXPLANATION_REQUIRED`**. **Superseded minimum by P2-120b:** trimmed length ≥ 10 (was OpenAPI minLength 3).
 - **Today:** `sessionService.ts:774` any non-empty string.
 
 ### 10. RF-5 use-point enforcement (Chandra decision 4; inventory E1–E18)
