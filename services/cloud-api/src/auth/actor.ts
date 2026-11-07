@@ -52,6 +52,12 @@ export async function resolveActor(
     throw new ApiError(401, 'UNAUTHENTICATED', 'Unknown or deactivated synthetic actor');
   }
 
+  // E17: malformed scope is the same opaque denial as an unknown school, not a pg uuid-cast 500.
+  // Keep actor resolution/deactivation first; no role or membership semantics are changed.
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(schoolId)){
+    throw new ApiError(403,'CROSS_SCHOOL_DENIED','Actor has no active membership for the requested school');
+  }
+
   const membership = await db.get<{
     tenant_id: string;
     school_id: string;

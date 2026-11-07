@@ -17,6 +17,9 @@ import { eligibleStudentIds, guardianEligibility, isActiveInterval, parseStringA
 import { assertSchoolDate } from '../util/schoolDate.js';
 import { isoTs, schoolDateOnly } from '../util/dbTime.js';
 
+const delegationUuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function assertDelegationId(id:string):void{if(!delegationUuid.test(id))throw new ApiError(404,'NOT_FOUND','Delegation not found');}
+
 type DelegationRow = {
   id: string;
   tenant_id: string;
@@ -243,6 +246,7 @@ export async function getDelegation(
   actor: ActorContext,
   delegationId: string,
 ) {
+  assertDelegationId(delegationId);
   const row = await db.get<DelegationRow>(
     `SELECT * FROM delegation WHERE id = ? AND school_id = ?`,
     [delegationId, actor.schoolId],
@@ -370,6 +374,7 @@ export async function revokeDelegation(
     throw new ApiError(422, 'VALIDATION', 'reason required');
   }
   assertRequestTextMaxLength(body.reason, 'reason');
+  assertDelegationId(delegationId);
 
   return await db.transaction(async () => {
     const raw = await db.get<DelegationRow>(
