@@ -1,3 +1,4 @@
+import { assertStudentAvailable } from './releaseAvailability.js';
 import { v4 as uuidv4 } from 'uuid';
 import {
   transitionStudentDismissal,
@@ -555,6 +556,7 @@ export async function authorizeRelease(
 ) {
   // Order (P2-086a): scope/role, NOT_FOUND, NOT_ASSOCIATED 409, VISIT_DISASSOCIATED 409, 403s, version.
   const row = await getDismissalScoped(db, actor, dismissalId);
+  await assertStudentAvailable(db,actor.schoolId,String(row.session_id),String(row.student_id));
   await getVisitScoped(db, actor, body.visitId);
 
   // P2-086 (R-2): replaces VISIT_MISMATCH at handoff; no forced association.
@@ -612,6 +614,7 @@ export async function authorizeRelease(
     async (inTx) => {
       // P2-115b: serialize this student's release writes before any guard read.
       await lockStudentRelease(db, actor.schoolId, String(inTx.student_id));
+      await assertStudentAvailable(db,actor.schoolId,String(inTx.session_id),String(inTx.student_id));
       if (!(await isAssociatedWithVisit(db, actor.schoolId, inTx, body.visitId))) notAssociated();
       await assertVisitNotDisassociated(db, actor.schoolId, body.visitId);
       if (mode === 'ENHANCED_SECURITY') {
@@ -636,6 +639,7 @@ export async function confirmPhysicalHandoff(
   idempotencyKey: string,
 ) {
   const row = await getDismissalScoped(db, actor, dismissalId);
+  await assertStudentAvailable(db,actor.schoolId,String(row.session_id),String(row.student_id));
   if (!row.release_commit_id || String(row.release_commit_id) !== body.releaseCommitId) {
     throw new ApiError(
       409,
@@ -664,6 +668,7 @@ export async function confirmPhysicalHandoff(
       if (vid) await assertVisitNotDisassociated(db, actor.schoolId, vid);
       // P2-115b: confirm-physical writes handed_over; refuse a second handed_over for this student and date.
       await lockStudentRelease(db, actor.schoolId, String(inTx.student_id));
+      await assertStudentAvailable(db,actor.schoolId,String(inTx.session_id),String(inTx.student_id));
       await assertNoReleaseElsewhereToday(db, 'confirm', actor.schoolId, String(inTx.session_id), String(inTx.student_id));
     },
   );
@@ -855,4 +860,35 @@ export async function retainDismissal(
     responsibleStaffId: dto.responsibleStaffId,
     safeDisposition: dto.safeDisposition,
   };
+}
+
+/** Item15: invalidate electronic permission only; physical handoff is terminal forever. */
+export async function returnToClass(db:DbClient,actor:ActorContext,dismissalId:string,raw:unknown,idempotencyKey:string){
+ requireRole(actor,['classroom_staff','pickup_staff']);
+ const b=raw as {expectedVersion?:number;reason?:string;responsibleStaffId?:string}|null;
+ if(!b || typeof b!=='object' || Array.isArray(b) || Object.keys(b).some(k=>!['expectedVersion','reason','responsibleStaffId'].includes(k))) throw new ApiError(422,'VALIDATION','Invalid return-to-class body');
+ if(!Number.isInteger(b.expectedVersion) || Number(b.expectedVersion)<1) throw new ApiError(422,'VALIDATION','expectedVersion must be a positive integer');
+ if(typeof b.reason!=='string'||!b.reason.trim()) throw new ApiError(422,'REASON_REQUIRED','reason is required');
+ assertRequestTextMaxLength(b.reason,'reason');
+ if(typeof b.responsibleStaffId!=='string'||!b.responsibleStaffId.trim()) throw new ApiError(422,'RESPONSIBLE_STAFF_REQUIRED','responsibleStaffId is required');
+ const pre=await getDismissalScoped(db,actor,dismissalId);
+ return db.transaction(async()=>{
+  await lockStudentRelease(db,actor.schoolId,String(pre.student_id));
+  const row=await getDismissalScoped(db,actor,dismissalId);
+  if(row.state==='handed_over') throw new ApiError(409,'HANDOFF_ALREADY_CONFIRMED','Physical handoff already recorded');
+  if(row.state!=='release_authorized') throw new ApiError(409,'INVALID_TRANSITION','Only electronic release authorization can be returned to class');
+  if(!actor.roles.includes('pickup_staff')) await assertAssignedClassroomForStaging(db,actor,String(row.student_id));
+  await assertResponsibleStaff(db,actor,b.responsibleStaffId!);
+  const session=await getSessionScoped(db,actor,String(row.session_id));
+  const tr=transitionStudentDismissal(row.state as StudentDismissalState,'return_to_classroom',buildCtx(actor,String(row.session_id),session.mode as OperatingMode,Number(row.version),Number(b.expectedVersion),idempotencyKey,{}));
+  if(!tr.ok) throw new ApiError(409,tr.code,tr.message);
+  const run=await db.run(`UPDATE student_dismissal SET state = ?, version = ?, release_commit_id = NULL WHERE id = ? AND school_id = ? AND version = ? AND state = 'release_authorized'`,[tr.to,tr.version,row.id,actor.schoolId,Number(b.expectedVersion)]);
+  if(run.changes!==1) throw new ApiError(409,'STALE_VERSION','Dismissal changed before return to class');
+  const now=new Date().toISOString();
+  // Keep original commit permanently in the additive history columns; never change the grant's consumed history.
+  await db.run(`UPDATE release_reservation SET invalidated_release_commit_id = release_commit_id, invalidated_at = ?, release_commit_id = NULL, expires_at = ? WHERE school_id = ? AND session_id = ? AND student_id = ? AND visit_id = ? AND invalidated_at IS NULL`,[now,now,actor.schoolId,row.session_id,row.student_id,row.visit_id]);
+  await db.run(`UPDATE visit_party SET recorded_at = ? WHERE visit_id = ? AND student_id = ?`,[now,row.visit_id,row.student_id]);
+  await db.run(`INSERT INTO audit_event (id,tenant_id,school_id,actor_id,action,entity_type,entity_id,reason,outcome,state_version,before_state,after_state,session_id,recorded_at) VALUES (?,?,?,?,'dismissal_return_to_class','student_dismissal',?,?,'success',?,?,?,?,?)`,[uuidv4(),actor.tenantId,actor.schoolId,actor.actorId,row.id,b.reason!,tr.version,JSON.stringify(row),JSON.stringify({state:tr.to,releaseCommitId:null,responsibleStaffId:b.responsibleStaffId}),row.session_id,now]);
+  return {dismissalId:String(row.id),state:tr.to,releasePermissionInvalidated:true,responsibleStaffId:b.responsibleStaffId,reason:b.reason};
+ });
 }

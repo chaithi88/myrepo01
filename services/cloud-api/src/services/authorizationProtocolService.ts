@@ -1,3 +1,4 @@
+import { assertStudentAvailable } from './releaseAvailability.js';
 /**
  * Enhanced reservation → cloud commit → consume (ADR-008 / RG-011 / SEC-002).
  * Validation does not consume. Standard paths do not use this protocol.
@@ -71,6 +72,7 @@ type ReservationRow = {
   edge_epoch: number;
   idempotency_key: string;
   expires_at: string;
+  invalidated_at?: unknown;
   release_commit_id: string | null;
 };
 
@@ -649,6 +651,7 @@ export async function reserveRelease(
   },
   idempotencyKey: string,
 ) {
+  await assertStudentAvailable(db, actor.schoolId, body.sessionId, body.studentId);
   // P2-088 round 4 (NF-5 on the delegation route): stored key scoped to (actor, student, visit), same
   // as the party-neutral route; lookup also matches delegation, student and visit.
   const scopedKey = `p2088d:${actor.actorId}:${String(body.studentId)}:${String(body.visitId ?? '')}:${idempotencyKey}`;
@@ -673,6 +676,7 @@ export async function reserveRelease(
     replay: true,
   });
   const existing = await findExisting();
+  if (existing?.invalidated_at != null) throwDecision('RESERVATION_EXPIRED','Release permission was invalidated by return to class');
   if (existing) return replayOf(existing);
 
   // P2-059a: visitId required (null or missing → 422 VISIT_REQUIRED).
@@ -721,6 +725,7 @@ export async function reserveRelease(
   await db.transaction(async () => {
     // P2-101 NF-9: serialize with QR validate / guardian arrival on this (visit, student) party.
     await lockVisitParty(db, visitId, body.studentId);
+    await assertStudentAvailable(db,actor.schoolId,body.sessionId,body.studentId);
     const party = await assertEnhancedVisitBinding(db, actor, {
       visitId,
       sessionId: body.sessionId,
@@ -834,7 +839,8 @@ export async function commitConsumption(
     // P2-115b: serialize every release write for this student (advisory lock on pg; no-op on the single-connection
     // stores) BEFORE the grant / visit / party reads. A concurrent loser (other reservation, other session) then
     // reads the winner's committed state and gets 409 ALREADY_CONSUMED, not a later party-check code (OBS-12).
-    if (reservation) await lockStudentRelease(db, actor.schoolId, String(reservation.student_id));
+    if (reservation?.invalidated_at != null) throwDecision('RESERVATION_EXPIRED','Release permission was invalidated by return to class');
+    if (reservation) { await lockStudentRelease(db, actor.schoolId, String(reservation.student_id)); await assertStudentAvailable(db,actor.schoolId,String(reservation.session_id),String(reservation.student_id)); }
 
     const grantRaw = reservation
       ? await db.get<DelegationRow>(`SELECT * FROM delegation WHERE id = ? AND school_id = ?`, [
@@ -1099,6 +1105,7 @@ export async function reserveVisitRelease(
     validationError('authorizationRevision must be an integer');
   }
   const sessionId = b.sessionId as string;
+  await assertStudentAvailable(db,actor.schoolId,sessionId,studentId);
   const edgeEpoch = Number(b.edgeEpoch);
   const requestRevision = b.authorizationRevision == null ? null : Number(b.authorizationRevision);
   if (!isUuid(visitId)) throw new ApiError(404, 'NOT_FOUND', 'Visit not found');
@@ -1114,6 +1121,7 @@ export async function reserveVisitRelease(
      WHERE school_id = ? AND idempotency_key = ? AND student_id = ? AND visit_id = ?`,
     [actor.schoolId, scopedKey, studentId, visitId],
   );
+  if (existing?.invalidated_at != null) throwDecision('RESERVATION_EXPIRED','Release permission was invalidated by return to class');
   if (existing) return visitReserveResponse(existing, true);
 
   const session = await loadSessionMode(db, actor, sessionId);
@@ -1243,8 +1251,10 @@ export async function commitReservation(
         [reservationId, actor.schoolId],
       );
       if (!r) throwDecision('RESERVATION_UNKNOWN', 'Unknown reservation');
+      if (r.invalidated_at != null) throwDecision('RESERVATION_EXPIRED','Release permission was invalidated by return to class');
       // P2-115b: per-student release lock before any further read (see commitConsumption).
       await lockStudentRelease(db, actor.schoolId, String(r.student_id));
+      await assertStudentAvailable(db,actor.schoolId,String(r.session_id),String(r.student_id));
       const session = await loadSessionMode(db, actor, String(r.session_id));
       if (session.mode !== 'ENHANCED_SECURITY') {
         throwDecision('MODE_NOT_ENHANCED', 'Reservation/commit protocol is Enhanced-only');

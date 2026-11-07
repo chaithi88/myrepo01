@@ -1,3 +1,4 @@
+import { assertCachedReleaseUsable } from '../services/releaseAvailability.js';
 import type { FastifyInstance } from 'fastify';
 import { readMembershipSchoolTimezone } from '../services/meTimezone.js';
 import type { DbClient } from '../db/client.js';
@@ -718,7 +719,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       key,
       requestBody: req.body,
     });
-    if (replay) return reply.status(replay.status).send(replay.body);
+    if (replay) { await assertCachedReleaseUsable(db,actor.schoolId,replay.body); return reply.status(replay.status).send(replay.body); }
 
     const body = await dismissals.authorizeRelease(db, actor, req.params.dismissalId, req.body, key);
     await completeIdempotent(db, {
@@ -749,7 +750,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       key,
       requestBody: req.body,
     });
-    if (replay) return reply.status(replay.status).send(replay.body);
+    if (replay) { await assertCachedReleaseUsable(db,actor.schoolId,replay.body); return reply.status(replay.status).send(replay.body); }
 
     const body = await dismissals.confirmPhysicalHandoff(
       db,
@@ -1410,6 +1411,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     });
     // P2-088 round 4: same-key replay returns the stored body with replay:true (convention, idempotency.ts:43).
     if (replay) {
+      await assertCachedReleaseUsable(db,actor.schoolId,replay.body);
       const b = replay.body && typeof replay.body === 'object' && !Array.isArray(replay.body) && replay.status === 200
         ? { ...(replay.body as Record<string, unknown>), replay: true }
         : replay.body;
@@ -1455,6 +1457,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     });
     // P2-088 round 4: same-key replay returns the stored body with replay:true (convention, idempotency.ts:43).
     if (replay) {
+      await assertCachedReleaseUsable(db,actor.schoolId,replay.body);
       const b = replay.body && typeof replay.body === 'object' && !Array.isArray(replay.body) && replay.status === 200
         ? { ...(replay.body as Record<string, unknown>), replay: true }
         : replay.body;
@@ -1500,6 +1503,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     const replay = await beginIdempotent(db, { actorId: actor.actorId, route, target, key, requestBody: req.body });
     // P2-088 (Architect Q-F): same-key replay returns the stored body with replay:true.
     if (replay) {
+      await assertCachedReleaseUsable(db,actor.schoolId,replay.body);
       const b = replay.body && typeof replay.body === 'object' && !Array.isArray(replay.body) && replay.status === 200
         ? { ...(replay.body as Record<string, unknown>), replay: true }
         : replay.body;
@@ -1531,6 +1535,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     const replay = await beginIdempotent(db, { actorId: actor.actorId, route, target, key, requestBody: req.body });
     // P2-088 (Architect Q-F): same-key replay returns the stored body with replay:true.
     if (replay) {
+      await assertCachedReleaseUsable(db,actor.schoolId,replay.body);
       const b = replay.body && typeof replay.body === 'object' && !Array.isArray(replay.body) && replay.status === 200
         ? { ...(replay.body as Record<string, unknown>), replay: true }
         : replay.body;
@@ -1540,6 +1545,11 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     const done = await completeIdempotentOrReplay(db, { actorId: actor.actorId, route, target, key, requestBody: req.body, status: 200, body });
     // P2-088 NF-8: concurrent same-key loser → stored-body replay or 409, never a 500.
     return reply.status(done.status).send(done.body);
+  });
+
+  app.post<{Params:{dismissalId:string};Body:unknown}>('/v1/dismissals/:dismissalId/return-to-class',async(req)=>{
+    const actor=await resolveActor(db,req); requireRole(actor,['classroom_staff','pickup_staff']);
+    return dismissals.returnToClass(db,actor,req.params.dismissalId,req.body,requireIdempotencyKey(req));
   });
 
   // ----- P2-017 / SEC-005: synthetic CSV roster/guardian import -----
