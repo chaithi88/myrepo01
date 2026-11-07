@@ -1,0 +1,207 @@
+TAP version 13
+# Subtest: P2-099 lockBatch disassociated-visit block (sqljs)
+    # Subtest: control: a forming batch without a disassociated visit locks (200, version +1)
+    ok 1 - control: a forming batch without a disassociated visit locks (200, version +1)
+      ---
+      duration_ms: 44.902523
+      ...
+    # Subtest: forming batch holding a disassociated visit → 409 VISIT_DISASSOCIATED, nothing written; same-key retry still refused
+    ok 2 - forming batch holding a disassociated visit → 409 VISIT_DISASSOCIATED, nothing written; same-key retry still refused
+      ---
+      duration_ms: 25.473123
+      ...
+    # Subtest: same code and order as stageBatch: disassociation is reported before a stale version or wrong state
+    ok 3 - same code and order as stageBatch: disassociation is reported before a stale version or wrong state
+      ---
+      duration_ms: 24.504365
+      ...
+    # Subtest: scope first: another school's actor gets 404 BATCH_NOT_FOUND, not the disassociation detail
+    ok 4 - scope first: another school's actor gets 404 BATCH_NOT_FOUND, not the disassociation detail
+      ---
+      duration_ms: 6.612469
+      ...
+    # Subtest: re-checked inside the write transaction: a disassociation recorded after the pre-check still refuses, nothing written
+    ok 5 - re-checked inside the write transaction: a disassociation recorded after the pre-check still refuses, nothing written
+      ---
+      duration_ms: 14.823498
+      ...
+    1..5
+ok 1 - P2-099 lockBatch disassociated-visit block (sqljs)
+  ---
+  duration_ms: 310.582462
+  type: 'suite'
+  ...
+# Subtest: P2-099 lockBatch disassociated-visit block (pglite)
+    # Subtest: control: a forming batch without a disassociated visit locks (200, version +1)
+    ok 1 - control: a forming batch without a disassociated visit locks (200, version +1)
+      ---
+      duration_ms: 39.303619
+      ...
+    # Subtest: forming batch holding a disassociated visit → 409 VISIT_DISASSOCIATED, nothing written; same-key retry still refused
+    ok 2 - forming batch holding a disassociated visit → 409 VISIT_DISASSOCIATED, nothing written; same-key retry still refused
+      ---
+      duration_ms: 46.431142
+      ...
+    # Subtest: same code and order as stageBatch: disassociation is reported before a stale version or wrong state
+    ok 3 - same code and order as stageBatch: disassociation is reported before a stale version or wrong state
+      ---
+      duration_ms: 48.53878
+      ...
+    # Subtest: scope first: another school's actor gets 404 BATCH_NOT_FOUND, not the disassociation detail
+    ok 4 - scope first: another school's actor gets 404 BATCH_NOT_FOUND, not the disassociation detail
+      ---
+      duration_ms: 27.116969
+      ...
+    # Subtest: re-checked inside the write transaction: a disassociation recorded after the pre-check still refuses, nothing written
+    ok 5 - re-checked inside the write transaction: a disassociation recorded after the pre-check still refuses, nothing written
+      ---
+      duration_ms: 26.484539
+      ...
+    1..5
+ok 2 - P2-099 lockBatch disassociated-visit block (pglite)
+  ---
+  duration_ms: 2252.924183
+  type: 'suite'
+  ...
+# Subtest: P2-094b normalizeSchoolTimezone (pure)
+    # Subtest: null/undefined/"" -> null; IANA passes through verbatim (no validation, no rewrite)
+    ok 1 - null/undefined/"" -> null; IANA passes through verbatim (no validation, no rewrite)
+      ---
+      duration_ms: 0.619905
+      ...
+    # Subtest: contract fixtures load and validate with this test's schema conversion
+    ok 2 - contract fixtures load and validate with this test's schema conversion
+      ---
+      duration_ms: 0.733605
+      ...
+    1..2
+ok 3 - P2-094b normalizeSchoolTimezone (pure)
+  ---
+  duration_ms: 2.186659
+  type: 'suite'
+  ...
+# Subtest: P2-094b GET /v1/me memberships[].timezone (sqljs)
+    # Subtest: Chicago school: Oak admin gets America/Chicago, other fields unchanged
+    ok 1 - Chicago school: Oak admin gets America/Chicago, other fields unchanged
+      ---
+      duration_ms: 15.289396
+      ...
+    # Subtest: non-Chicago school: Pine RCC gets America/Los_Angeles
+    ok 2 - non-Chicago school: Pine RCC gets America/Los_Angeles
+      ---
+      duration_ms: 1.962542
+      ...
+    # Subtest: same user in two schools: X-School-Id picks each school's own zone
+    ok 3 - same user in two schools: X-School-Id picks each school's own zone
+      ---
+      duration_ms: 5.802416
+      ...
+    # Subtest: empty school.timezone -> null (never "")
+    ok 4 - empty school.timezone -> null (never "")
+      ---
+      duration_ms: 1.435882
+      ...
+    # Subtest: NULL school.timezone -> null
+    ok 5 - NULL school.timezone -> null # SKIP sql.js schema keeps NOT NULL (no ALTER ... DROP NOT NULL); covered by normalizeSchoolTimezone(null) + empty-string case
+      ---
+      duration_ms: 0.386427
+      ...
+    # Subtest: no cross-tenant leak: other-tenant school zone never returned
+    ok 6 - no cross-tenant leak: other-tenant school zone never returned
+      ---
+      duration_ms: 4.712788
+      ...
+    # Subtest: real responses validate against MeResponse membership items + fixtures shape
+    ok 7 - real responses validate against MeResponse membership items + fixtures shape
+      ---
+      duration_ms: 4.667173
+      ...
+    1..7
+ok 4 - P2-094b GET /v1/me memberships[].timezone (sqljs)
+  ---
+  duration_ms: 168.896953
+  type: 'suite'
+  ...
+# Subtest: P2-094b GET /v1/me memberships[].timezone (pglite)
+    # Subtest: Chicago school: Oak admin gets America/Chicago, other fields unchanged
+    ok 1 - Chicago school: Oak admin gets America/Chicago, other fields unchanged
+      ---
+      duration_ms: 9.922309
+      ...
+    # Subtest: non-Chicago school: Pine RCC gets America/Los_Angeles
+    ok 2 - non-Chicago school: Pine RCC gets America/Los_Angeles
+      ---
+      duration_ms: 3.323929
+      ...
+    # Subtest: same user in two schools: X-School-Id picks each school's own zone
+    ok 3 - same user in two schools: X-School-Id picks each school's own zone
+      ---
+      duration_ms: 6.146393
+      ...
+    # Subtest: empty school.timezone -> null (never "")
+    ok 4 - empty school.timezone -> null (never "")
+      ---
+      duration_ms: 2.890905
+      ...
+    # Subtest: NULL school.timezone -> null
+    ok 5 - NULL school.timezone -> null
+      ---
+      duration_ms: 7.237136
+      ...
+    # Subtest: no cross-tenant leak: other-tenant school zone never returned
+    ok 6 - no cross-tenant leak: other-tenant school zone never returned
+      ---
+      duration_ms: 9.400938
+      ...
+    # Subtest: real responses validate against MeResponse membership items + fixtures shape
+    ok 7 - real responses validate against MeResponse membership items + fixtures shape
+      ---
+      duration_ms: 5.990039
+      ...
+    1..7
+ok 5 - P2-094b GET /v1/me memberships[].timezone (pglite)
+  ---
+  duration_ms: 2148.248396
+  type: 'suite'
+  ...
+# Subtest: TASK-P2-027 / SEC-010 media URL absence
+    # Subtest: route table has no photo/media/object fetch paths
+    ok 1 - route table has no photo/media/object fetch paths
+      ---
+      duration_ms: 5.941659
+      ...
+    # Subtest: student schema has no photo column and no media_object table
+    ok 2 - student schema has no photo column and no media_object table
+      ---
+      duration_ms: 2.370764
+      ...
+    # Subtest: guardian today, plans, and staff snapshot contain no media URLs
+    ok 3 - guardian today, plans, and staff snapshot contain no media URLs
+      ---
+      duration_ms: 45.309099
+      ...
+    # Subtest: fetchable evidencePointer is rejected and not stored
+    ok 4 - fetchable evidencePointer is rejected and not stored
+      ---
+      duration_ms: 18.776274
+      ...
+    # Subtest: opaque sim:// evidencePointer is still accepted and not echoed
+    ok 5 - opaque sim:// evidencePointer is still accepted and not echoed
+      ---
+      duration_ms: 10.377179
+      ...
+    1..5
+ok 6 - TASK-P2-027 / SEC-010 media URL absence
+  ---
+  duration_ms: 260.848094
+  type: 'suite'
+  ...
+1..6
+# tests 31
+# suites 6
+# pass 30
+# fail 0
+# cancelled 0
+# skipped 1
+# todo 0
+# duration_ms 3029.249102
