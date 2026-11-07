@@ -1,0 +1,602 @@
+TAP version 13
+# Subtest: P2-042 A2 session close and reopen
+    # Subtest: rejects close for every missing requirement, in server-evaluated order
+    ok 1 - rejects close for every missing requirement, in server-evaluated order
+      ---
+      duration_ms: 54.423816
+      ...
+    # Subtest: denies rcc_operator, exception_operator, and pickup_staff close; version rules
+    ok 2 - denies rcc_operator, exception_operator, and pickup_staff close; version rules
+      ---
+      duration_ms: 5.947976
+      ...
+    # Subtest: closes with an immutable report; acknowledgement does not clear a hold, resolve, or collect
+    ok 3 - closes with an immutable report; acknowledgement does not clear a hold, resolve, or collect
+      ---
+      duration_ms: 9.799641
+      ...
+    # Subtest: reopen is school_admin only, separately audited, and changes nothing else
+    ok 4 - reopen is school_admin only, separately audited, and changes nothing else
+      ---
+      duration_ms: 11.058011
+      ...
+    # Subtest: a second close appends a new report; closure history is never rewritten
+    ok 5 - a second close appends a new report; closure history is never rewritten
+      ---
+      duration_ms: 3.080144
+      ...
+    1..5
+ok 1 - P2-042 A2 session close and reopen
+  ---
+  duration_ms: 225.727975
+  type: 'suite'
+  ...
+# Subtest: P2-042 B1 secondary approvals
+    # Subtest: setup: custody_restriction case proposed by a separate exception_operator
+    ok 1 - setup: custody_restriction case proposed by a separate exception_operator
+      ---
+      duration_ms: 9.462773
+      ...
+    # Subtest: denies non-roles, other schools, self-approval, break-glass, evidence, and custody text
+    ok 2 - denies non-roles, other schools, self-approval, break-glass, evidence, and custody text
+      ---
+      duration_ms: 18.974426
+      ...
+    # Subtest: records an authenticated approval that does not resolve or enable the type
+    ok 3 - records an authenticated approval that does not resolve or enable the type
+      ---
+      duration_ms: 8.830534
+      ...
+    # Subtest: a changed proposal or evidence revision invalidates the prior approval
+    ok 4 - a changed proposal or evidence revision invalidates the prior approval
+      ---
+      duration_ms: 6.168605
+      ...
+    # Subtest: naming a reviewer is not approval; a reviewer who loses the role no longer counts
+    ok 5 - naming a reviewer is not approval; a reviewer who loses the role no longer counts
+      ---
+      duration_ms: 8.584428
+      ...
+    # Subtest: no other eligible reviewer: a non-conflicted caller gets 409 NO_ELIGIBLE_REVIEWER only via role loss; the proposer gets 403 first
+    ok 6 - no other eligible reviewer: a non-conflicted caller gets 409 NO_ELIGIBLE_REVIEWER only via role loss; the proposer gets 403 first
+      ---
+      duration_ms: 6.061329
+      ...
+    1..6
+ok 2 - P2-042 B1 secondary approvals
+  ---
+  duration_ms: 58.560565
+  type: 'suite'
+  ...
+# Subtest: P2-042 C3 per-type enforcement, D1, E1
+    # Subtest: every one of the 12 types gets its single C3 row and the right refusal
+    ok 1 - every one of the 12 types gets its single C3 row and the right refusal
+      ---
+      duration_ms: 50.621723
+      ...
+    # Subtest: D1: non-empty evidence refs are EVIDENCE_REGISTRY_UNAVAILABLE; empty is EVIDENCE_REQUIRED where required
+    ok 2 - D1: non-empty evidence refs are EVIDENCE_REGISTRY_UNAVAILABLE; empty is EVIDENCE_REQUIRED where required
+      ---
+      duration_ms: 4.50595
+      ...
+    # Subtest: E1: custody text is rejected on create, resolve, close, reopen, and approval
+    ok 3 - E1: custody text is rejected on create, resolve, close, reopen, and approval
+      ---
+      duration_ms: 5.711234
+      ...
+    1..3
+ok 3 - P2-042 C3 per-type enforcement, D1, E1
+  ---
+  duration_ms: 61.092033
+  type: 'suite'
+  ...
+# Subtest: P2-042 mismatched_tag_plate disassociation is not exception resolution
+    # Subtest: RCC visit resolve unknown:true persists a disassociation; the case stays open until a separate resolve
+    ok 1 - RCC visit resolve unknown:true persists a disassociation; the case stays open until a separate resolve
+      ---
+      duration_ms: 12.898438
+      ...
+    # Subtest: without a disassociation and with the visit already resolved, the workflow target is missing
+    ok 2 - without a disassociation and with the visit already resolved, the workflow target is missing
+      ---
+      duration_ms: 5.540578
+      ...
+    1..2
+ok 4 - P2-042 mismatched_tag_plate disassociation is not exception resolution
+  ---
+  duration_ms: 18.622712
+  type: 'suite'
+  ...
+# Subtest: P2-042 role boundaries
+    # Subtest: Oak RCC stays rcc_operator + pickup_staff; seeded cover user stays pickup_staff
+    ok 1 - Oak RCC stays rcc_operator + pickup_staff; seeded cover user stays pickup_staff
+      ---
+      duration_ms: 1.97316
+      ...
+    1..1
+ok 5 - P2-042 role boundaries
+  ---
+  duration_ms: 2.051064
+  type: 'suite'
+  ...
+# Subtest: P2-066 isValidSchoolDate unit
+    # Subtest: accepts real dates, rejects impossible/malformed
+    ok 1 - accepts real dates, rejects impossible/malformed
+      ---
+      duration_ms: 0.64603
+      ...
+    1..1
+ok 6 - P2-066 isValidSchoolDate unit
+  ---
+  duration_ms: 1.343848
+  type: 'suite'
+  ...
+# Subtest: P2-066 school date validation (sqljs)
+    # Subtest: POST /v1/sessions schoolDate="2026-02-30" → 422 VALIDATION, nothing written
+    ok 1 - POST /v1/sessions schoolDate="2026-02-30" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 30.938847
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2026-13-01" → 422 VALIDATION, nothing written
+    ok 2 - POST /v1/sessions schoolDate="2026-13-01" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 2.30152
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2026-00-10" → 422 VALIDATION, nothing written
+    ok 3 - POST /v1/sessions schoolDate="2026-00-10" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 1.654333
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2026-04-31" → 422 VALIDATION, nothing written
+    ok 4 - POST /v1/sessions schoolDate="2026-04-31" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 1.574572
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2027-09-32" → 422 VALIDATION, nothing written
+    ok 5 - POST /v1/sessions schoolDate="2027-09-32" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 1.751516
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2025-02-29" → 422 VALIDATION, nothing written
+    ok 6 - POST /v1/sessions schoolDate="2025-02-29" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 1.382744
+      ...
+    # Subtest: POST /v1/sessions schoolDate="not-a-date" → 422 VALIDATION, nothing written
+    ok 7 - POST /v1/sessions schoolDate="not-a-date" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 1.764654
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2026-2-3" → 422 VALIDATION, nothing written
+    ok 8 - POST /v1/sessions schoolDate="2026-2-3" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 1.649135
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2026-02-03T00:00:00Z" → 422 VALIDATION, nothing written
+    ok 9 - POST /v1/sessions schoolDate="2026-02-03T00:00:00Z" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 3.044488
+      ...
+    # Subtest: POST /v1/sessions schoolDate="" → 422 VALIDATION, nothing written
+    ok 10 - POST /v1/sessions schoolDate="" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 1.726028
+      ...
+    # Subtest: POST /v1/sessions schoolDate="20260203" → 422 VALIDATION, nothing written
+    ok 11 - POST /v1/sessions schoolDate="20260203" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 1.551524
+      ...
+    # Subtest: POST /v1/sessions non-string schoolDate 12345 → 422 VALIDATION
+    ok 12 - POST /v1/sessions non-string schoolDate 12345 → 422 VALIDATION
+      ---
+      duration_ms: 1.584353
+      ...
+    # Subtest: POST /v1/sessions non-string schoolDate null → 422 VALIDATION
+    ok 13 - POST /v1/sessions non-string schoolDate null → 422 VALIDATION
+      ---
+      duration_ms: 1.437455
+      ...
+    # Subtest: POST /v1/sessions non-string schoolDate {"d":1} → 422 VALIDATION
+    ok 14 - POST /v1/sessions non-string schoolDate {"d":1} → 422 VALIDATION
+      ---
+      duration_ms: 1.335865
+      ...
+    # Subtest: POST /v1/sessions leap day 2028-02-29 → 201 (control)
+    ok 15 - POST /v1/sessions leap day 2028-02-29 → 201 (control)
+      ---
+      duration_ms: 2.543835
+      ...
+    # Subtest: POST /v1/delegations schoolDate=2026-02-30 → 422 VALIDATION, nothing written
+    ok 16 - POST /v1/delegations schoolDate=2026-02-30 → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 2.554911
+      ...
+    # Subtest: GET /v1/delegations?schoolDate=2026-02-30 → 422 VALIDATION
+    ok 17 - GET /v1/delegations?schoolDate=2026-02-30 → 422 VALIDATION
+      ---
+      duration_ms: 1.746531
+      ...
+    # Subtest: POST /v1/delegations schoolDate=2026-13-01 → 422 VALIDATION, nothing written
+    ok 18 - POST /v1/delegations schoolDate=2026-13-01 → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 2.040701
+      ...
+    # Subtest: GET /v1/delegations?schoolDate=2026-13-01 → 422 VALIDATION
+    ok 19 - GET /v1/delegations?schoolDate=2026-13-01 → 422 VALIDATION
+      ---
+      duration_ms: 1.339797
+      ...
+    # Subtest: POST /v1/delegations schoolDate=garbage → 422 VALIDATION, nothing written
+    ok 20 - POST /v1/delegations schoolDate=garbage → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 1.84151
+      ...
+    # Subtest: GET /v1/delegations?schoolDate=garbage → 422 VALIDATION
+    ok 21 - GET /v1/delegations?schoolDate=garbage → 422 VALIDATION
+      ---
+      duration_ms: 0.982371
+      ...
+    # Subtest: GET /v1/delegations?schoolDate=<seed date> → 200 (control)
+    ok 22 - GET /v1/delegations?schoolDate=<seed date> → 200 (control)
+      ---
+      duration_ms: 1.700531
+      ...
+    # Subtest: GET /v1/pickup-plan-change-requests?schoolDate=2026-02-30 → 422 VALIDATION (was shape-only)
+    ok 23 - GET /v1/pickup-plan-change-requests?schoolDate=2026-02-30 → 422 VALIDATION (was shape-only)
+      ---
+      duration_ms: 1.054152
+      ...
+    1..23
+ok 7 - P2-066 school date validation (sqljs)
+  ---
+  duration_ms: 209.665909
+  type: 'suite'
+  ...
+# Subtest: P2-066 school date validation (pglite)
+    # Subtest: POST /v1/sessions schoolDate="2026-02-30" → 422 VALIDATION, nothing written
+    ok 1 - POST /v1/sessions schoolDate="2026-02-30" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 12.168297
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2026-13-01" → 422 VALIDATION, nothing written
+    ok 2 - POST /v1/sessions schoolDate="2026-13-01" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 3.961533
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2026-00-10" → 422 VALIDATION, nothing written
+    ok 3 - POST /v1/sessions schoolDate="2026-00-10" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 3.72421
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2026-04-31" → 422 VALIDATION, nothing written
+    ok 4 - POST /v1/sessions schoolDate="2026-04-31" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 3.8888
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2027-09-32" → 422 VALIDATION, nothing written
+    ok 5 - POST /v1/sessions schoolDate="2027-09-32" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 3.457544
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2025-02-29" → 422 VALIDATION, nothing written
+    ok 6 - POST /v1/sessions schoolDate="2025-02-29" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 3.536627
+      ...
+    # Subtest: POST /v1/sessions schoolDate="not-a-date" → 422 VALIDATION, nothing written
+    ok 7 - POST /v1/sessions schoolDate="not-a-date" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 6.722215
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2026-2-3" → 422 VALIDATION, nothing written
+    ok 8 - POST /v1/sessions schoolDate="2026-2-3" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 3.500091
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2026-02-03T00:00:00Z" → 422 VALIDATION, nothing written
+    ok 9 - POST /v1/sessions schoolDate="2026-02-03T00:00:00Z" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 3.473526
+      ...
+    # Subtest: POST /v1/sessions schoolDate="" → 422 VALIDATION, nothing written
+    ok 10 - POST /v1/sessions schoolDate="" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 3.531894
+      ...
+    # Subtest: POST /v1/sessions schoolDate="20260203" → 422 VALIDATION, nothing written
+    ok 11 - POST /v1/sessions schoolDate="20260203" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 6.510141
+      ...
+    # Subtest: POST /v1/sessions non-string schoolDate 12345 → 422 VALIDATION
+    ok 12 - POST /v1/sessions non-string schoolDate 12345 → 422 VALIDATION
+      ---
+      duration_ms: 4.234489
+      ...
+    # Subtest: POST /v1/sessions non-string schoolDate null → 422 VALIDATION
+    ok 13 - POST /v1/sessions non-string schoolDate null → 422 VALIDATION
+      ---
+      duration_ms: 2.556249
+      ...
+    # Subtest: POST /v1/sessions non-string schoolDate {"d":1} → 422 VALIDATION
+    ok 14 - POST /v1/sessions non-string schoolDate {"d":1} → 422 VALIDATION
+      ---
+      duration_ms: 2.449614
+      ...
+    # Subtest: POST /v1/sessions leap day 2028-02-29 → 201 (control)
+    ok 15 - POST /v1/sessions leap day 2028-02-29 → 201 (control)
+      ---
+      duration_ms: 7.719637
+      ...
+    # Subtest: POST /v1/delegations schoolDate=2026-02-30 → 422 VALIDATION, nothing written
+    ok 16 - POST /v1/delegations schoolDate=2026-02-30 → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 5.880318
+      ...
+    # Subtest: GET /v1/delegations?schoolDate=2026-02-30 → 422 VALIDATION
+    ok 17 - GET /v1/delegations?schoolDate=2026-02-30 → 422 VALIDATION
+      ---
+      duration_ms: 4.087311
+      ...
+    # Subtest: POST /v1/delegations schoolDate=2026-13-01 → 422 VALIDATION, nothing written
+    ok 18 - POST /v1/delegations schoolDate=2026-13-01 → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 5.231346
+      ...
+    # Subtest: GET /v1/delegations?schoolDate=2026-13-01 → 422 VALIDATION
+    ok 19 - GET /v1/delegations?schoolDate=2026-13-01 → 422 VALIDATION
+      ---
+      duration_ms: 3.386684
+      ...
+    # Subtest: POST /v1/delegations schoolDate=garbage → 422 VALIDATION, nothing written
+    ok 20 - POST /v1/delegations schoolDate=garbage → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 9.217587
+      ...
+    # Subtest: GET /v1/delegations?schoolDate=garbage → 422 VALIDATION
+    ok 21 - GET /v1/delegations?schoolDate=garbage → 422 VALIDATION
+      ---
+      duration_ms: 3.267577
+      ...
+    # Subtest: GET /v1/delegations?schoolDate=<seed date> → 200 (control)
+    ok 22 - GET /v1/delegations?schoolDate=<seed date> → 200 (control)
+      ---
+      duration_ms: 4.032277
+      ...
+    # Subtest: GET /v1/pickup-plan-change-requests?schoolDate=2026-02-30 → 422 VALIDATION (was shape-only)
+    ok 23 - GET /v1/pickup-plan-change-requests?schoolDate=2026-02-30 → 422 VALIDATION (was shape-only)
+      ---
+      duration_ms: 1.624153
+      ...
+    1..23
+ok 8 - P2-066 school date validation (pglite)
+  ---
+  duration_ms: 1871.517024
+  type: 'suite'
+  ...
+# P2-123d seed duplicate preflight sqljs: []
+# Subtest: P2-123d session/release recovery (sqljs)
+    # Subtest: seed has no duplicate active school/local-date sessions (preflight only)
+    ok 1 - seed has no duplicate active school/local-date sessions (preflight only)
+      ---
+      duration_ms: 1.748275
+      ...
+    # Subtest: one active per school/date: second start409 SESSION_DATE_ACTIVE
+    ok 2 - one active per school/date: second start409 SESSION_DATE_ACTIVE
+      ---
+      duration_ms: 25.319184
+      ...
+    # Subtest: DB constraint rejects direct duplicate active insert
+    ok 3 - DB constraint rejects direct duplicate active insert
+      ---
+      duration_ms: 1.554709
+      ...
+    # Subtest: pg race:12 rounds competing starts; exactly one200 one409, one active row
+    ok 4 - pg race:12 rounds competing starts; exactly one200 one409, one active row
+      ---
+      duration_ms: 46.204485
+      ...
+    # Subtest: reopen Other requires trim(explanation)>=10 before writes
+    ok 5 - reopen Other requires trim(explanation)>=10 before writes
+      ---
+      duration_ms: 2.431145
+      ...
+    # Subtest: absent: both reserve routes, both commits, handoff and confirm refuse STUDENT_UNAVAILABLE
+    ok 6 - absent: both reserve routes, both commits, handoff and confirm refuse STUDENT_UNAVAILABLE
+      ---
+      duration_ms: 25.637515
+      ...
+    # Subtest: dismissed_other_method: both reserve routes, both commits, handoff and confirm refuse STUDENT_UNAVAILABLE
+    ok 7 - dismissed_other_method: both reserve routes, both commits, handoff and confirm refuse STUDENT_UNAVAILABLE
+      ---
+      duration_ms: 16.549972
+      ...
+    # Subtest: return-to-class atomically invalidates old commit, preserves history, fresh guardian authorization required
+    ok 8 - return-to-class atomically invalidates old commit, preserves history, fresh guardian authorization required
+      ---
+      duration_ms: 19.233443
+      ...
+    # Subtest: physical handoff can never be returned or erased
+    ok 9 - physical handoff can never be returned or erased
+      ---
+      duration_ms: 12.870585
+      ...
+    # Subtest: pg race:12 rounds return-to-class versus physical confirm, one winner and no erased handoff
+    ok 10 - pg race:12 rounds return-to-class versus physical confirm, one winner and no erased handoff
+      ---
+      duration_ms: 132.816908
+      ...
+    # Subtest: P2-120b padded short explanation is refused before session reads and no idempotency record stored
+    ok 11 - P2-120b padded short explanation is refused before session reads and no idempotency record stored
+      ---
+      duration_ms: 2.809299
+      ...
+    # Subtest: audited Other reopen preserves original closure report; reopened session occupies operational slot
+    ok 12 - audited Other reopen preserves original closure report; reopened session occupies operational slot
+      ---
+      duration_ms: 4.107243
+      ...
+    # Subtest: pg race: two audited reopens on same date preserve both reports, exactly one operational session
+    ok 13 - pg race: two audited reopens on same date preserve both reports, exactly one operational session
+      ---
+      duration_ms: 3.535355
+      ...
+    # Subtest: return-to-class refuses cached old permission; same visit can obtain genuinely fresh guardian authorization
+    ok 14 - return-to-class refuses cached old permission; same visit can obtain genuinely fresh guardian authorization
+      ---
+      duration_ms: 18.842048
+      ...
+    # Subtest: delegated return-to-class preserves consumed grant history; old presentation/reserve/commit cannot revive it
+    ok 15 - delegated return-to-class preserves consumed grant history; old presentation/reserve/commit cannot revive it
+      ---
+      duration_ms: 11.7962
+      ...
+    # Subtest: closed dated session requires reopen, not a replacement start
+    ok 16 - closed dated session requires reopen, not a replacement start
+      ---
+      duration_ms: 1.875475
+      ...
+    # Subtest: reserve revalidates disposition after initial availability read
+    ok 17 - reserve revalidates disposition after initial availability read
+      ---
+      duration_ms: 4.036077
+      ...
+    # Subtest: return-to-class lost-ack replay is one audited effect and changed body refuses reuse
+    ok 18 - return-to-class lost-ack replay is one audited effect and changed body refuses reuse
+      ---
+      duration_ms: 11.477597
+      ...
+    # Subtest: return-to-class keeps role/school/named-staff/version checks, no side effects on refusal
+    ok 19 - return-to-class keeps role/school/named-staff/version checks, no side effects on refusal
+      ---
+      duration_ms: 12.389984
+      ...
+    # Subtest: return-to-class rejects old verification even with exactly tied clock timestamps
+    ok 20 - return-to-class rejects old verification even with exactly tied clock timestamps
+      ---
+      duration_ms: 19.94324
+      ...
+    1..20
+ok 9 - P2-123d session/release recovery (sqljs)
+  ---
+  duration_ms: 559.30209
+  type: 'suite'
+  ...
+# P2-123d seed duplicate preflight pglite: []
+# Subtest: P2-123d session/release recovery (pglite)
+    # Subtest: seed has no duplicate active school/local-date sessions (preflight only)
+    ok 1 - seed has no duplicate active school/local-date sessions (preflight only)
+      ---
+      duration_ms: 2.45354
+      ...
+    # Subtest: one active per school/date: second start409 SESSION_DATE_ACTIVE
+    ok 2 - one active per school/date: second start409 SESSION_DATE_ACTIVE
+      ---
+      duration_ms: 17.71123
+      ...
+    # Subtest: DB constraint rejects direct duplicate active insert
+    ok 3 - DB constraint rejects direct duplicate active insert
+      ---
+      duration_ms: 4.898485
+      ...
+    # Subtest: pg race:12 rounds competing starts; exactly one200 one409, one active row
+    ok 4 - pg race:12 rounds competing starts; exactly one200 one409, one active row
+      ---
+      duration_ms: 124.875488
+      ...
+    # Subtest: reopen Other requires trim(explanation)>=10 before writes
+    ok 5 - reopen Other requires trim(explanation)>=10 before writes
+      ---
+      duration_ms: 4.445821
+      ...
+    # Subtest: absent: both reserve routes, both commits, handoff and confirm refuse STUDENT_UNAVAILABLE
+    ok 6 - absent: both reserve routes, both commits, handoff and confirm refuse STUDENT_UNAVAILABLE
+      ---
+      duration_ms: 91.685516
+      ...
+    # Subtest: dismissed_other_method: both reserve routes, both commits, handoff and confirm refuse STUDENT_UNAVAILABLE
+    ok 7 - dismissed_other_method: both reserve routes, both commits, handoff and confirm refuse STUDENT_UNAVAILABLE
+      ---
+      duration_ms: 112.883569
+      ...
+    # Subtest: return-to-class atomically invalidates old commit, preserves history, fresh guardian authorization required
+    ok 8 - return-to-class atomically invalidates old commit, preserves history, fresh guardian authorization required
+      ---
+      duration_ms: 74.449336
+      ...
+    # Subtest: physical handoff can never be returned or erased
+    ok 9 - physical handoff can never be returned or erased
+      ---
+      duration_ms: 80.524839
+      ...
+    # Subtest: pg race:12 rounds return-to-class versus physical confirm, one winner and no erased handoff
+    ok 10 - pg race:12 rounds return-to-class versus physical confirm, one winner and no erased handoff
+      ---
+      duration_ms: 801.512371
+      ...
+    # Subtest: P2-120b padded short explanation is refused before session reads and no idempotency record stored
+    ok 11 - P2-120b padded short explanation is refused before session reads and no idempotency record stored
+      ---
+      duration_ms: 10.279629
+      ...
+    # Subtest: audited Other reopen preserves original closure report; reopened session occupies operational slot
+    ok 12 - audited Other reopen preserves original closure report; reopened session occupies operational slot
+      ---
+      duration_ms: 20.713154
+      ...
+    # Subtest: pg race: two audited reopens on same date preserve both reports, exactly one operational session
+    ok 13 - pg race: two audited reopens on same date preserve both reports, exactly one operational session
+      ---
+      duration_ms: 17.725038
+      ...
+    # Subtest: return-to-class refuses cached old permission; same visit can obtain genuinely fresh guardian authorization
+    ok 14 - return-to-class refuses cached old permission; same visit can obtain genuinely fresh guardian authorization
+      ---
+      duration_ms: 133.957426
+      ...
+    # Subtest: delegated return-to-class preserves consumed grant history; old presentation/reserve/commit cannot revive it
+    ok 15 - delegated return-to-class preserves consumed grant history; old presentation/reserve/commit cannot revive it
+      ---
+      duration_ms: 99.463425
+      ...
+    # Subtest: closed dated session requires reopen, not a replacement start
+    ok 16 - closed dated session requires reopen, not a replacement start
+      ---
+      duration_ms: 6.18951
+      ...
+    # Subtest: reserve revalidates disposition after initial availability read
+    ok 17 - reserve revalidates disposition after initial availability read
+      ---
+      duration_ms: 17.331891
+      ...
+    # Subtest: return-to-class lost-ack replay is one audited effect and changed body refuses reuse
+    ok 18 - return-to-class lost-ack replay is one audited effect and changed body refuses reuse
+      ---
+      duration_ms: 72.996538
+      ...
+    # Subtest: return-to-class keeps role/school/named-staff/version checks, no side effects on refusal
+    ok 19 - return-to-class keeps role/school/named-staff/version checks, no side effects on refusal
+      ---
+      duration_ms: 72.829479
+      ...
+    # Subtest: return-to-class rejects old verification even with exactly tied clock timestamps
+    ok 20 - return-to-class rejects old verification even with exactly tied clock timestamps
+      ---
+      duration_ms: 114.069145
+      ...
+    1..20
+ok 10 - P2-123d session/release recovery (pglite)
+  ---
+  duration_ms: 3641.533608
+  type: 'suite'
+  ...
+1..10
+# tests 104
+# suites 10
+# pass 104
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 4647.640266

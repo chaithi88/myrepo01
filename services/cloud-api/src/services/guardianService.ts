@@ -611,9 +611,10 @@ async function throwLostInvitationTransition(
   invitationId: string,
   expectedVersion: number,
   nowIso: string,
+  requireAccepted: boolean,
 ): Promise<never> {
-  const cur = await db.get<{ state: string; expires_at: string | null; version: number }>(
-    `SELECT state, expires_at, version FROM guardian_invitation WHERE id = ?`,
+  const cur = await db.get<{ state: string; expires_at: string | null; accepted_at: unknown; version: number }>(
+    `SELECT state, expires_at, accepted_at, version FROM guardian_invitation WHERE id = ?`,
     [invitationId],
   );
   if (!cur) throw new ApiError(404, 'INVITATION_NOT_FOUND', 'Invitation not found in school scope');
@@ -622,6 +623,7 @@ async function throwLostInvitationTransition(
     throw new ApiError(409, 'INVITATION_EXPIRED', 'Invitation expired');
   }
   if (!open) throw new ApiError(409, 'INVITATION_NOT_OPEN', `Invitation state is ${cur.state}`);
+  if (requireAccepted && cur.accepted_at == null) invitationNotAccepted();
   if (Number(cur.version) === expectedVersion) {
     // P2-110 (c): the invitation itself is unchanged; the winner's relationship insert hit a unique violation from
     // a concurrent relationship writer and the transaction rolled back. Same frozen code, honest message.
@@ -634,6 +636,10 @@ async function throwLostInvitationTransition(
   throw new ApiError(409, 'VERSION_CONFLICT', `expected version ${expectedVersion} but invitation is at ${cur.version}`);
 }
 
+function invitationNotAccepted(): never {
+  throw new ApiError(409, 'INVITATION_NOT_ACCEPTED', 'Guardian must accept the invitation before school approval');
+}
+
 export async function decideInvitation(
   db: DbClient,
   actor: ActorContext,
@@ -641,7 +647,8 @@ export async function decideInvitation(
   decision: 'approve' | 'deny',
   body: { expectedVersion: number; reason?: string },
 ): Promise<InvitationDto> {
-  await expireOpenInvitations(db, actor.schoolId);
+  // A missing-acceptance refusal must not write even unrelated lazy-expiry rows.
+  if (decision === 'deny') await expireOpenInvitations(db, actor.schoolId);
   if (body.reason != null && body.reason !== '') {
     assertRequestTextMaxLength(body.reason, 'reason');
   }
@@ -656,9 +663,10 @@ export async function decideInvitation(
     state: string;
     permissions_json: string;
     expires_at: string | null;
+    accepted_at: unknown;
     version: number;
   }>(
-    `SELECT id, tenant_id, school_id, family_id, guardian_user_id, student_id, state, permissions_json, expires_at, version
+    `SELECT id, tenant_id, school_id, family_id, guardian_user_id, student_id, state, permissions_json, expires_at, accepted_at, version
      FROM guardian_invitation WHERE id = ?`,
     [invitationId],
   );
@@ -679,6 +687,8 @@ export async function decideInvitation(
   // Prefer semantic expiry/open denials over version conflict after lazy-expire bumps version.
   // P2-104: compare instants (pg/PGlite return a Date; String(Date) <= ISO text was always false).
   if (invite.expires_at && isAtOrPast(invite.expires_at)) {
+    // Preserve established lazy expiry for an actually expired target.
+    if (decision === 'approve') await expireOpenInvitations(db, actor.schoolId);
     throw new ApiError(409, 'INVITATION_EXPIRED', 'Invitation expired');
   }
   if (
@@ -686,6 +696,7 @@ export async function decideInvitation(
   ) {
     throw new ApiError(409, 'INVITATION_NOT_OPEN', `Invitation state is ${invite.state}`);
   }
+  if (decision === 'approve' && invite.accepted_at == null) invitationNotAccepted();
   if (Number(invite.version) !== body.expectedVersion) {
     throw new ApiError(
       409,
@@ -705,16 +716,19 @@ export async function decideInvitation(
   // would have given (INVITATION_EXPIRED / INVITATION_NOT_OPEN / VERSION_CONFLICT) and nothing is written.
   try {
     await db.transaction(async () => {
+      // Roll back lazy expiry too if approval loses its conditional transition.
+      if (decision === 'approve') await expireOpenInvitations(db, actor.schoolId);
       const won = await db.run(
         `UPDATE guardian_invitation
          SET state = ?, decided_at = ?, decided_by_user_id = ?, version = ?
          WHERE id = ? AND school_id = ? AND version = ?
            AND state IN ('proposed','pending_guardian_approval','pending_school_approval')
-           AND (expires_at IS NULL OR expires_at > ?)`,
-        [nextState, now, actor.actorId, nextVersion, invitationId, actor.schoolId, body.expectedVersion, now],
+           AND (expires_at IS NULL OR expires_at > ?)
+           AND (? = 'deny' OR accepted_at IS NOT NULL)`,
+        [nextState, now, actor.actorId, nextVersion, invitationId, actor.schoolId, body.expectedVersion, now, decision],
       );
       if (Number(won.changes) !== 1) {
-        await throwLostInvitationTransition(db, invitationId, body.expectedVersion, now);
+        await throwLostInvitationTransition(db, invitationId, body.expectedVersion, now, decision === 'approve');
       }
 
       if (decision === 'approve') {
@@ -752,7 +766,7 @@ export async function decideInvitation(
     // Backstop: a unique violation from a concurrent writer is a lost race, never a 5xx. The transaction
     // rolled back (no invitation change, no relationship); classify against the committed state.
     if (isUniqueViolation(err)) {
-      await throwLostInvitationTransition(db, invitationId, body.expectedVersion, new Date().toISOString());
+      await throwLostInvitationTransition(db, invitationId, body.expectedVersion, new Date().toISOString(), decision === 'approve');
     }
     throw err;
   }

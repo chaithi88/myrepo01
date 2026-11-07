@@ -1,0 +1,346 @@
+TAP version 13
+# Subtest: P2-107 invitation approve/deny/expire are atomic conditional transitions (sqljs)
+    # Subtest: X1 approve: invite lazy-expired between approve's check and its write -> 409 INVITATION_EXPIRED, expired, no relationship
+    ok 1 - X1 approve: invite lazy-expired between approve's check and its write -> 409 INVITATION_EXPIRED, expired, no relationship
+      ---
+      duration_ms: 30.039702
+      ...
+    # Subtest: X1 deny: invite lazy-expired between deny's check and its write -> 409 INVITATION_EXPIRED, stays expired
+    ok 2 - X1 deny: invite lazy-expired between deny's check and its write -> 409 INVITATION_EXPIRED, stays expired
+      ---
+      duration_ms: 7.119167
+      ...
+    # Subtest: X2 approve vs deny: a deny lands between approve's check and its write -> approve 409 INVITATION_NOT_OPEN, denied, no relationship
+    ok 3 - X2 approve vs deny: a deny lands between approve's check and its write -> approve 409 INVITATION_NOT_OPEN, denied, no relationship
+      ---
+      duration_ms: 7.954092
+      ...
+    # Subtest: X2 deny vs approve: an approve lands between deny's check and its write -> deny 409 INVITATION_NOT_OPEN, active with one relationship
+    ok 4 - X2 deny vs approve: an approve lands between deny's check and its write -> deny 409 INVITATION_NOT_OPEN, active with one relationship
+      ---
+      duration_ms: 7.528545
+      ...
+    # Subtest: X4 approve vs approve: a second approve lands between the first approve's check and its write -> one 200, one 409, exactly one relationship
+    ok 5 - X4 approve vs approve: a second approve lands between the first approve's check and its write -> one 200, one 409, exactly one relationship
+      ---
+      duration_ms: 7.548654
+      ...
+    # Subtest: X3 accept: invite lazy-expired between accept's check and its write -> 409 INVITATION_EXPIRED, not a 200 with an expired body
+    ok 6 - X3 accept: invite lazy-expired between accept's check and its write -> 409 INVITATION_EXPIRED, not a 200 with an expired body
+      ---
+      duration_ms: 6.179163
+      ...
+    # Subtest: L1 lazy expire never flips an approved or denied invitation, even after expires_at passes
+    ok 7 - L1 lazy expire never flips an approved or denied invitation, even after expires_at passes
+      ---
+      duration_ms: 12.776015
+      ...
+    # Subtest: C1 lazy-expire race across the expiry instant: 6 rounds of approve + accept + lazy-expiring read + approve
+    ok 8 - C1 lazy-expire race across the expiry instant: 6 rounds of approve + accept + lazy-expiring read + approve
+      ---
+      duration_ms: 301.404104
+      ...
+    # Subtest: C2 approve vs deny race (two admins, same expectedVersion): 6 rounds
+    ok 9 - C2 approve vs deny race (two admins, same expectedVersion): 6 rounds
+      ---
+      duration_ms: 31.958763
+      ...
+    # Subtest: C3 triple approve race (distinct keys, two admins): 4 rounds x3
+    ok 10 - C3 triple approve race (distinct keys, two admins): 4 rounds x3
+      ---
+      duration_ms: 22.87702
+      ...
+# P2-107[sqljs] STATS {"X1":"409/INVITATION_EXPIRED state=expired rels=0","X1deny":"409/INVITATION_EXPIRED state=expired rels=0","X2":"deny=200/ok approve=409/INVITATION_NOT_OPEN state=denied rels=0","X2deny":"approve=200/ok deny=409/INVITATION_NOT_OPEN state=active rels=1","X4":"inner=200/ok outer=409/INVITATION_NOT_OPEN state=active rels=1","X3":"409/INVITATION_EXPIRED state=expired accepted=false","C1":{"rounds":6,"histogram":{"409/INVITATION_EXPIRED":9,"200/ok":7,"409/INVITATION_NOT_ACCEPTED":8},"fiveXX":0,"approvedRounds":0,"bad":[]},"C2":{"rounds":6,"histogram":{"200/ok":6,"409/INVITATION_NOT_OPEN":6},"fiveXX":0,"bad":[]},"C3":{"rounds":4,"histogram":{"200/ok":4,"409/INVITATION_NOT_OPEN":8},"fiveXX":0,"bad":[]},"C4":{"rounds":6,"histogram":{"200/ok":11,"409/INVITATION_NOT_OPEN":3,"409/INVITATION_EXPIRED":4},"fiveXX":0,"bad":[]}}
+    # Subtest: C4 approve vs deny vs expire race (expiry instant inside the window): 6 rounds
+    ok 11 - C4 approve vs deny vs expire race (expiry instant inside the window): 6 rounds
+      ---
+      duration_ms: 206.019936
+      ...
+    1..11
+ok 1 - P2-107 invitation approve/deny/expire are atomic conditional transitions (sqljs)
+  ---
+  duration_ms: 815.074674
+  type: 'suite'
+  ...
+# Subtest: P2-107 invitation approve/deny/expire are atomic conditional transitions (pglite)
+    # Subtest: X1 approve: invite lazy-expired between approve's check and its write -> 409 INVITATION_EXPIRED, expired, no relationship
+    ok 1 - X1 approve: invite lazy-expired between approve's check and its write -> 409 INVITATION_EXPIRED, expired, no relationship
+      ---
+      duration_ms: 30.450452
+      ...
+    # Subtest: X1 deny: invite lazy-expired between deny's check and its write -> 409 INVITATION_EXPIRED, stays expired
+    ok 2 - X1 deny: invite lazy-expired between deny's check and its write -> 409 INVITATION_EXPIRED, stays expired
+      ---
+      duration_ms: 20.636762
+      ...
+    # Subtest: X2 approve vs deny: a deny lands between approve's check and its write -> approve 409 INVITATION_NOT_OPEN, denied, no relationship
+    ok 3 - X2 approve vs deny: a deny lands between approve's check and its write -> approve 409 INVITATION_NOT_OPEN, denied, no relationship
+      ---
+      duration_ms: 20.802043
+      ...
+    # Subtest: X2 deny vs approve: an approve lands between deny's check and its write -> deny 409 INVITATION_NOT_OPEN, active with one relationship
+    ok 4 - X2 deny vs approve: an approve lands between deny's check and its write -> deny 409 INVITATION_NOT_OPEN, active with one relationship
+      ---
+      duration_ms: 23.497618
+      ...
+    # Subtest: X4 approve vs approve: a second approve lands between the first approve's check and its write -> one 200, one 409, exactly one relationship
+    ok 5 - X4 approve vs approve: a second approve lands between the first approve's check and its write -> one 200, one 409, exactly one relationship
+      ---
+      duration_ms: 20.250341
+      ...
+    # Subtest: X3 accept: invite lazy-expired between accept's check and its write -> 409 INVITATION_EXPIRED, not a 200 with an expired body
+    ok 6 - X3 accept: invite lazy-expired between accept's check and its write -> 409 INVITATION_EXPIRED, not a 200 with an expired body
+      ---
+      duration_ms: 18.688686
+      ...
+    # Subtest: L1 lazy expire never flips an approved or denied invitation, even after expires_at passes
+    ok 7 - L1 lazy expire never flips an approved or denied invitation, even after expires_at passes
+      ---
+      duration_ms: 34.029996
+      ...
+    # Subtest: C1 lazy-expire race across the expiry instant: 6 rounds of approve + accept + lazy-expiring read + approve
+    ok 8 - C1 lazy-expire race across the expiry instant: 6 rounds of approve + accept + lazy-expiring read + approve
+      ---
+      duration_ms: 370.357795
+      ...
+    # Subtest: C2 approve vs deny race (two admins, same expectedVersion): 6 rounds
+    ok 9 - C2 approve vs deny race (two admins, same expectedVersion): 6 rounds
+      ---
+      duration_ms: 104.43541
+      ...
+    # Subtest: C3 triple approve race (distinct keys, two admins): 4 rounds x3
+    ok 10 - C3 triple approve race (distinct keys, two admins): 4 rounds x3
+      ---
+      duration_ms: 81.585005
+      ...
+# P2-107[pglite] STATS {"X1":"409/INVITATION_EXPIRED state=expired rels=0","X1deny":"409/INVITATION_EXPIRED state=expired rels=0","X2":"deny=200/ok approve=409/INVITATION_NOT_OPEN state=denied rels=0","X2deny":"approve=200/ok deny=409/INVITATION_NOT_OPEN state=active rels=1","X4":"inner=200/ok outer=409/INVITATION_NOT_OPEN state=active rels=1","X3":"409/INVITATION_EXPIRED state=expired accepted=false","C1":{"rounds":6,"histogram":{"409/INVITATION_EXPIRED":13,"200/ok":6,"409/INVITATION_NOT_ACCEPTED":5},"fiveXX":0,"approvedRounds":0,"bad":[]},"C2":{"rounds":6,"histogram":{"200/ok":6,"409/INVITATION_NOT_OPEN":6},"fiveXX":0,"bad":[]},"C3":{"rounds":4,"histogram":{"200/ok":4,"409/INVITATION_NOT_OPEN":8},"fiveXX":0,"bad":[]},"C4":{"rounds":6,"histogram":{"200/ok":9,"409/INVITATION_EXPIRED":9},"fiveXX":0,"bad":[]}}
+    # Subtest: C4 approve vs deny vs expire race (expiry instant inside the window): 6 rounds
+    ok 11 - C4 approve vs deny vs expire race (expiry instant inside the window): 6 rounds
+      ---
+      duration_ms: 275.494338
+      ...
+    1..11
+ok 2 - P2-107 invitation approve/deny/expire are atomic conditional transitions (pglite)
+  ---
+  duration_ms: 3042.459608
+  type: 'suite'
+  ...
+# Subtest: P2-104 invitation expiry (sqljs)
+    # Subtest: accept: control (expires in 1 h) succeeds
+    ok 1 - accept: control (expires in 1 h) succeeds
+      ---
+      duration_ms: 18.102863
+      ...
+    # Subtest: accept: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes
+    ok 2 - accept: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes
+      ---
+      duration_ms: 5.849411
+      ...
+# (node:693391) ExperimentalWarning: The MockTimers API is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+    # Subtest: accept: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written
+    ok 3 - accept: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written
+      ---
+      duration_ms: 7.947773
+      ...
+    # Subtest: accept: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED
+    ok 4 - accept: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED
+      ---
+      duration_ms: 5.078985
+      ...
+    # Subtest: accept: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200
+    ok 5 - accept: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200
+      ---
+      duration_ms: 4.075179
+      ...
+    # Subtest: approve: control (expires in 1 h) succeeds
+    ok 6 - approve: control (expires in 1 h) succeeds
+      ---
+      duration_ms: 5.792149
+      ...
+    # Subtest: approve: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes
+    ok 7 - approve: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes
+      ---
+      duration_ms: 3.116036
+      ...
+    # Subtest: approve: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written
+    ok 8 - approve: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written
+      ---
+      duration_ms: 3.813096
+      ...
+    # Subtest: approve: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED
+    ok 9 - approve: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED
+      ---
+      duration_ms: 3.941006
+      ...
+    # Subtest: approve: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200
+    ok 10 - approve: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200
+      ---
+      duration_ms: 4.909933
+      ...
+    # Subtest: deny: control (expires in 1 h) succeeds
+    ok 11 - deny: control (expires in 1 h) succeeds
+      ---
+      duration_ms: 5.070292
+      ...
+    # Subtest: deny: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes
+    ok 12 - deny: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes
+      ---
+      duration_ms: 2.795245
+      ...
+    # Subtest: deny: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written
+    ok 13 - deny: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written
+      ---
+      duration_ms: 2.670684
+      ...
+    # Subtest: deny: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED
+    ok 14 - deny: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED
+      ---
+      duration_ms: 3.14428
+      ...
+    # Subtest: deny: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200
+    ok 15 - deny: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200
+      ---
+      duration_ms: 3.678466
+      ...
+    1..15
+ok 3 - P2-104 invitation expiry (sqljs)
+  ---
+  duration_ms: 248.797036
+  type: 'suite'
+  ...
+# Subtest: P2-104 invitation expiry (pglite)
+    # Subtest: accept: control (expires in 1 h) succeeds
+    ok 1 - accept: control (expires in 1 h) succeeds
+      ---
+      duration_ms: 20.148046
+      ...
+    # Subtest: accept: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes
+    ok 2 - accept: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes
+      ---
+      duration_ms: 10.567676
+      ...
+    # Subtest: accept: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written
+    ok 3 - accept: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written
+      ---
+      duration_ms: 12.235349
+      ...
+    # Subtest: accept: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED
+    ok 4 - accept: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED
+      ---
+      duration_ms: 10.927692
+      ...
+    # Subtest: accept: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200
+    ok 5 - accept: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200
+      ---
+      duration_ms: 10.953387
+      ...
+    # Subtest: approve: control (expires in 1 h) succeeds
+    ok 6 - approve: control (expires in 1 h) succeeds
+      ---
+      duration_ms: 11.122341
+      ...
+    # Subtest: approve: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes
+    ok 7 - approve: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes
+      ---
+      duration_ms: 9.717354
+      ...
+    # Subtest: approve: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written
+    ok 8 - approve: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written
+      ---
+      duration_ms: 15.829427
+      ...
+    # Subtest: approve: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED
+    ok 9 - approve: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED
+      ---
+      duration_ms: 11.655205
+      ...
+    # Subtest: approve: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200
+    ok 10 - approve: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200
+      ---
+      duration_ms: 14.559753
+      ...
+    # Subtest: deny: control (expires in 1 h) succeeds
+    ok 11 - deny: control (expires in 1 h) succeeds
+      ---
+      duration_ms: 13.396146
+      ...
+    # Subtest: deny: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes
+    ok 12 - deny: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes
+      ---
+      duration_ms: 11.868281
+      ...
+    # Subtest: deny: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written
+    ok 13 - deny: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written
+      ---
+      duration_ms: 9.521577
+      ...
+    # Subtest: deny: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED
+    ok 14 - deny: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED
+      ---
+      duration_ms: 9.573813
+      ...
+    # Subtest: deny: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200
+    ok 15 - deny: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200
+      ---
+      duration_ms: 11.18012
+      ...
+    1..15
+ok 4 - P2-104 invitation expiry (pglite)
+  ---
+  duration_ms: 2118.949784
+  type: 'suite'
+  ...
+# Subtest: P2-104 invitation + import-job ISO timestamps, session schoolDate (sqljs)
+    # Subtest: invitation: create, accept, guardian list, school list and approve carry ISO createdAt / expiresAt / acceptedAt
+    ok 1 - invitation: create, accept, guardian list, school list and approve carry ISO createdAt / expiresAt / acceptedAt
+      ---
+      duration_ms: 27.304466
+      ...
+    # Subtest: import job: create (validated), get, commit carry ISO createdAt / validatedAt / committedAt
+    ok 2 - import job: create (validated), get, commit carry ISO createdAt / validatedAt / committedAt
+      ---
+      duration_ms: 15.650146
+      ...
+    # Subtest: session schoolDate is YYYY-MM-DD on create, list and snapshot (no day shift)
+    ok 3 - session schoolDate is YYYY-MM-DD on create, list and snapshot (no day shift)
+      ---
+      duration_ms: 7.856832
+      ...
+    1..3
+ok 5 - P2-104 invitation + import-job ISO timestamps, session schoolDate (sqljs)
+  ---
+  duration_ms: 223.58537
+  type: 'suite'
+  ...
+# Subtest: P2-104 invitation + import-job ISO timestamps, session schoolDate (pglite)
+    # Subtest: invitation: create, accept, guardian list, school list and approve carry ISO createdAt / expiresAt / acceptedAt
+    ok 1 - invitation: create, accept, guardian list, school list and approve carry ISO createdAt / expiresAt / acceptedAt
+      ---
+      duration_ms: 73.786108
+      ...
+    # Subtest: import job: create (validated), get, commit carry ISO createdAt / validatedAt / committedAt
+    ok 2 - import job: create (validated), get, commit carry ISO createdAt / validatedAt / committedAt
+      ---
+      duration_ms: 39.609174
+      ...
+    # Subtest: session schoolDate is YYYY-MM-DD on create, list and snapshot (no day shift)
+    ok 3 - session schoolDate is YYYY-MM-DD on create, list and snapshot (no day shift)
+      ---
+      duration_ms: 21.573352
+      ...
+    1..3
+ok 6 - P2-104 invitation + import-job ISO timestamps, session schoolDate (pglite)
+  ---
+  duration_ms: 2033.708024
+  type: 'suite'
+  ...
+1..6
+# tests 58
+# suites 6
+# pass 58
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 4267.840585

@@ -1,0 +1,487 @@
+TAP version 13
+# Subtest: TASK-P2-021b / SEC-008 live-read role gates
+    # Subtest: guardian (Avery) denied ROLE_DENIED on snapshot — no schoolwide body
+    ok 1 - guardian (Avery) denied ROLE_DENIED on snapshot — no schoolwide body
+      ---
+      duration_ms: 26.385415
+      ...
+    # Subtest: guardian (Avery) denied ROLE_DENIED on SSE events — no stream body
+    ok 2 - guardian (Avery) denied ROLE_DENIED on SSE events — no stream body
+      ---
+      duration_ms: 6.200659
+      ...
+    # Subtest: staff (Oak RCC) snapshot 200 with aggregate
+    ok 3 - staff (Oak RCC) snapshot 200 with aggregate
+      ---
+      duration_ms: 6.725141
+      ...
+    # Subtest: staff (Oak RCC) SSE stream opens (hello + snapshot)
+    ok 4 - staff (Oak RCC) SSE stream opens (hello + snapshot)
+      ---
+      duration_ms: 257.563597
+      ...
+    # Subtest: cross-school staff still SESSION_NOT_FOUND on SSE (regression)
+    ok 5 - cross-school staff still SESSION_NOT_FOUND on SSE (regression)
+      ---
+      duration_ms: 4.685762
+      ...
+    # Subtest: cross-school staff still SESSION_NOT_FOUND on snapshot (regression)
+    ok 6 - cross-school staff still SESSION_NOT_FOUND on snapshot (regression)
+      ---
+      duration_ms: 4.175559
+      ...
+    1..6
+ok 1 - TASK-P2-021b / SEC-008 live-read role gates
+  ---
+  duration_ms: 423.197129
+  type: 'suite'
+  ...
+# Subtest: P2-103 PF-3 stageBatch studentIds validation (sqljs)
+    # Subtest: control: a valid studentIds stages the batch (200) and requests staging for that student
+    ok 1 - control: a valid studentIds stages the batch (200) and requests staging for that student
+      ---
+      duration_ms: 31.801776
+      ...
+    # Subtest: studentIds missing → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 2 - studentIds missing → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 10.616233
+      ...
+    # Subtest: studentIds null → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 3 - studentIds null → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 7.679922
+      ...
+    # Subtest: studentIds string "ab" → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 4 - studentIds string "ab" → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 7.137673
+      ...
+    # Subtest: studentIds number → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 5 - studentIds number → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 7.093322
+      ...
+    # Subtest: studentIds object → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 6 - studentIds object → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 6.306402
+      ...
+    # Subtest: studentIds empty [] → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 7 - studentIds empty [] → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 5.727163
+      ...
+    # Subtest: studentIds non-uuid element → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 8 - studentIds non-uuid element → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 5.990044
+      ...
+    # Subtest: studentIds non-string element → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 9 - studentIds non-string element → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 6.241743
+      ...
+    # Subtest: studentIds null element → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 10 - studentIds null element → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 5.694094
+      ...
+    # Subtest: studentIds valid + non-uuid element → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 11 - studentIds valid + non-uuid element → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 5.852011
+      ...
+    # Subtest: studentIds duplicates → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 12 - studentIds duplicates → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 5.795948
+      ...
+    # Subtest: studentIds duplicates differing only in case → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 13 - studentIds duplicates differing only in case → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 5.776821
+      ...
+    # Subtest: order: 401 (no bearer) comes before 422
+    ok 14 - order: 401 (no bearer) comes before 422
+      ---
+      duration_ms: 4.936865
+      ...
+    # Subtest: contract (StageBatchRequest, 11e0899): the valid body passes; every refused body except case-only duplicates fails the schema
+    ok 15 - contract (StageBatchRequest, 11e0899): the valid body passes; every refused body except case-only duplicates fails the schema
+      ---
+      duration_ms: 2.805859
+      ...
+    # Subtest: order: caller checks first: no X-School-Id 400 SCHOOL_SCOPE_REQUIRED and no membership 403 CROSS_SCHOOL_DENIED, valid or invalid body
+    ok 16 - order: caller checks first: no X-School-Id 400 SCHOOL_SCOPE_REQUIRED and no membership 403 CROSS_SCHOOL_DENIED, valid or invalid body
+      ---
+      duration_ms: 6.500001
+      ...
+    # Subtest: order: role 403 ROLE_DENIED before 422 (route-level gate unchanged), valid or invalid body
+    ok 17 - order: role 403 ROLE_DENIED before 422 (route-level gate unchanged), valid or invalid body
+      ---
+      duration_ms: 6.460186
+      ...
+    # Subtest: order: 400 IDEMPOTENCY_KEY_MISSING before 422, valid or invalid body
+    ok 18 - order: 400 IDEMPOTENCY_KEY_MISSING before 422, valid or invalid body
+      ---
+      duration_ms: 5.436283
+      ...
+    # Subtest: order: 422 before the batch lookup; a valid body then gets 404 BATCH_NOT_FOUND (another school's / unknown batch)
+    ok 19 - order: 422 before the batch lookup; a valid body then gets 404 BATCH_NOT_FOUND (another school's / unknown batch)
+      ---
+      duration_ms: 9.104504
+      ...
+    # Subtest: order: 422 before disassociation 409; a valid body (even a foreign student) gets 409 VISIT_DISASSOCIATED
+    ok 20 - order: 422 before disassociation 409; a valid body (even a foreign student) gets 409 VISIT_DISASSOCIATED
+      ---
+      duration_ms: 6.362361
+      ...
+    # Subtest: order: 422 before version/state 409s; batch version/state 409 before the per-student 403
+    ok 21 - order: 422 before version/state 409s; batch version/state 409 before the per-student 403
+      ---
+      duration_ms: 10.547913
+      ...
+    # Subtest: per-student 403 CROSS_SCHOOL_DENIED last (inside the transaction): whole request rolled back, nothing written
+    ok 22 - per-student 403 CROSS_SCHOOL_DENIED last (inside the transaction): whole request rolled back, nothing written
+      ---
+      duration_ms: 10.140424
+      ...
+    1..22
+ok 2 - P2-103 PF-3 stageBatch studentIds validation (sqljs)
+  ---
+  duration_ms: 272.272006
+  type: 'suite'
+  ...
+# Subtest: P2-103 PF-3 stageBatch studentIds validation (pglite)
+    # Subtest: control: a valid studentIds stages the batch (200) and requests staging for that student
+    ok 1 - control: a valid studentIds stages the batch (200) and requests staging for that student
+      ---
+      duration_ms: 41.861734
+      ...
+    # Subtest: studentIds missing → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 2 - studentIds missing → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 29.133491
+      ...
+    # Subtest: studentIds null → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 3 - studentIds null → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 29.151824
+      ...
+    # Subtest: studentIds string "ab" → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 4 - studentIds string "ab" → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 24.461427
+      ...
+    # Subtest: studentIds number → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 5 - studentIds number → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 26.341539
+      ...
+    # Subtest: studentIds object → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 6 - studentIds object → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 22.730518
+      ...
+    # Subtest: studentIds empty [] → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 7 - studentIds empty [] → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 25.488949
+      ...
+    # Subtest: studentIds non-uuid element → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 8 - studentIds non-uuid element → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 21.623238
+      ...
+    # Subtest: studentIds non-string element → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 9 - studentIds non-string element → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 24.790326
+      ...
+    # Subtest: studentIds null element → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 10 - studentIds null element → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 24.294068
+      ...
+    # Subtest: studentIds valid + non-uuid element → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 11 - studentIds valid + non-uuid element → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 22.017538
+      ...
+    # Subtest: studentIds duplicates → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 12 - studentIds duplicates → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 24.219687
+      ...
+    # Subtest: studentIds duplicates differing only in case → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 13 - studentIds duplicates differing only in case → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 20.88838
+      ...
+    # Subtest: order: 401 (no bearer) comes before 422
+    ok 14 - order: 401 (no bearer) comes before 422
+      ---
+      duration_ms: 19.186833
+      ...
+    # Subtest: contract (StageBatchRequest, 11e0899): the valid body passes; every refused body except case-only duplicates fails the schema
+    ok 15 - contract (StageBatchRequest, 11e0899): the valid body passes; every refused body except case-only duplicates fails the schema
+      ---
+      duration_ms: 0.576142
+      ...
+    # Subtest: order: caller checks first: no X-School-Id 400 SCHOOL_SCOPE_REQUIRED and no membership 403 CROSS_SCHOOL_DENIED, valid or invalid body
+    ok 16 - order: caller checks first: no X-School-Id 400 SCHOOL_SCOPE_REQUIRED and no membership 403 CROSS_SCHOOL_DENIED, valid or invalid body
+      ---
+      duration_ms: 19.367783
+      ...
+    # Subtest: order: role 403 ROLE_DENIED before 422 (route-level gate unchanged), valid or invalid body
+    ok 17 - order: role 403 ROLE_DENIED before 422 (route-level gate unchanged), valid or invalid body
+      ---
+      duration_ms: 23.113585
+      ...
+    # Subtest: order: 400 IDEMPOTENCY_KEY_MISSING before 422, valid or invalid body
+    ok 18 - order: 400 IDEMPOTENCY_KEY_MISSING before 422, valid or invalid body
+      ---
+      duration_ms: 18.385311
+      ...
+    # Subtest: order: 422 before the batch lookup; a valid body then gets 404 BATCH_NOT_FOUND (another school's / unknown batch)
+    ok 19 - order: 422 before the batch lookup; a valid body then gets 404 BATCH_NOT_FOUND (another school's / unknown batch)
+      ---
+      duration_ms: 33.413014
+      ...
+    # Subtest: order: 422 before disassociation 409; a valid body (even a foreign student) gets 409 VISIT_DISASSOCIATED
+    ok 20 - order: 422 before disassociation 409; a valid body (even a foreign student) gets 409 VISIT_DISASSOCIATED
+      ---
+      duration_ms: 26.736262
+      ...
+    # Subtest: order: 422 before version/state 409s; batch version/state 409 before the per-student 403
+    ok 21 - order: 422 before version/state 409s; batch version/state 409 before the per-student 403
+      ---
+      duration_ms: 23.709878
+      ...
+    # Subtest: per-student 403 CROSS_SCHOOL_DENIED last (inside the transaction): whole request rolled back, nothing written
+    ok 22 - per-student 403 CROSS_SCHOOL_DENIED last (inside the transaction): whole request rolled back, nothing written
+      ---
+      duration_ms: 58.640915
+      ...
+    1..22
+ok 3 - P2-103 PF-3 stageBatch studentIds validation (pglite)
+  ---
+  duration_ms: 2387.728645
+  type: 'suite'
+  ...
+# Subtest: P2-116b stale delegate party vs guardian arrival (sqljs, EXPECT=baseline)
+    # Subtest: A1 decision 1: validated delegate blocks ordinary guardian arrival (explicit takeover required)
+    ok 1 - A1 decision 1: validated delegate blocks ordinary guardian arrival (explicit takeover required)
+      ---
+      duration_ms: 26.486638
+      ...
+    # Subtest: A2 decision 1: expired reservation does not allow implicit guardian arrival
+    ok 2 - A2 decision 1: expired reservation does not allow implicit guardian arrival
+      ---
+      duration_ms: 11.634137
+      ...
+    # Subtest: A3 (observed) delegate reserved at VR, delegation revoked, reservation uncommitted + unexpired: guardian arrival outcome recorded
+    ok 3 - A3 (observed) delegate reserved at VR, delegation revoked, reservation uncommitted + unexpired: guardian arrival outcome recorded
+      ---
+      duration_ms: 9.894817
+      ...
+    # Subtest: C1 control: delegate with a LIVE reservation at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+    ok 4 - C1 control: delegate with a LIVE reservation at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+      ---
+      duration_ms: 11.224205
+      ...
+    # Subtest: C2 control: delegate COMMITTED at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+    ok 5 - C2 control: delegate COMMITTED at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+      ---
+      duration_ms: 14.832728
+      ...
+    # Subtest: C2b control: delegate COMMITTED and reservation now past expires_at: still 409 (a commit always binds)
+    ok 6 - C2b control: delegate COMMITTED and reservation now past expires_at: still 409 (a commit always binds)
+      ---
+      duration_ms: 10.488152
+      ...
+    # Subtest: decision 16: explicit takeover of revoked + expired reservation, audit before/after; fresh guardian reserve+commit; old permission cannot revive
+    ok 7 - decision 16: explicit takeover of revoked + expired reservation, audit before/after; fresh guardian reserve+commit; old permission cannot revive
+      ---
+      duration_ms: 27.768186
+      ...
+    # Subtest: decision 16: never-reserved delegate whose pass expired permits explicit takeover only
+    ok 8 - decision 16: never-reserved delegate whose pass expired permits explicit takeover only
+      ---
+      duration_ms: 7.272947
+      ...
+    # Subtest: decision 16: still-usable delegate pass blocks takeover even with no reservation or expired reservation
+    ok 9 - decision 16: still-usable delegate pass blocks takeover even with no reservation or expired reservation
+      ---
+      duration_ms: 14.373036
+      ...
+    # Subtest: decision 16: revoked delegate + unexpired reservation refused conservatively; no permission is stolen
+    ok 10 - decision 16: revoked delegate + unexpired reservation refused conservatively; no permission is stolen
+      ---
+      duration_ms: 7.615909
+      ...
+    # Subtest: decision 16: committed permission and actual physical handoff can never be taken over
+    ok 11 - decision 16: committed permission and actual physical handoff can never be taken over
+      ---
+      duration_ms: 17.852196
+      ...
+    # Subtest: decision 16: handoff without reservation (legacy) blocks takeover; role and guardian eligibility still enforced
+    ok 12 - decision 16: handoff without reservation (legacy) blocks takeover; role and guardian eligibility still enforced
+      ---
+      duration_ms: 11.487508
+      ...
+    # Subtest: decision 16: revoked guardian relationship cannot take over; no writes
+    ok 13 - decision 16: revoked guardian relationship cannot take over; no writes
+      ---
+      duration_ms: 7.876542
+      ...
+    # Subtest: Q3: QR validate cannot replace even an unreserved guardian party
+    ok 14 - Q3: QR validate cannot replace even an unreserved guardian party
+      ---
+      duration_ms: 5.862858
+      ...
+    # Subtest: pg race: 12 rounds explicit takeover vs delegate reserve on same visit; no stale permission revival or silent overwrite
+    ok 15 - pg race: 12 rounds explicit takeover vs delegate reserve on same visit; no stale permission revival or silent overwrite
+      ---
+      duration_ms: 95.34848
+      ...
+    # Subtest: pg race: 12 rounds two distinct guardians explicitly taking over; exactly one success and one conflict
+    ok 16 - pg race: 12 rounds two distinct guardians explicitly taking over; exactly one success and one conflict
+      ---
+      duration_ms: 88.106908
+      ...
+    # Subtest: pg race: 12 rounds active delegate reserve vs explicit takeover; reservation wins, guardian never steals it
+    ok 17 - pg race: 12 rounds active delegate reserve vs explicit takeover; reservation wins, guardian never steals it
+      ---
+      duration_ms: 63.399906
+      ...
+    # Subtest: P2-120a: same-key replay writes no second audit; body mismatch rejected; restricted guardian cannot replay
+    ok 18 - P2-120a: same-key replay writes no second audit; body mismatch rejected; restricted guardian cannot replay
+      ---
+      duration_ms: 9.881718
+      ...
+# P2-116b[sqljs] EXPECT=baseline STATS {"A1_validated_unreserved":"409 VISIT_PARTY_CONFLICT","A2_reserved_expired":"409 VISIT_PARTY_CONFLICT","A3_revoked_pending_observed":"409 VISIT_PARTY_CONFLICT","C1_live_reservation":"409 VISIT_PARTY_CONFLICT","C2_committed":"409 VISIT_PARTY_CONFLICT","C2b_committed_expired":"409 VISIT_PARTY_CONFLICT"}
+    # Subtest: P2-120a: cross-school, closed session and malformed body cannot cause takeover
+    ok 19 - P2-120a: cross-school, closed session and malformed body cannot cause takeover
+      ---
+      duration_ms: 6.593599
+      ...
+    1..19
+ok 4 - P2-116b stale delegate party vs guardian arrival (sqljs, EXPECT=baseline)
+  ---
+  duration_ms: 597.688098
+  type: 'suite'
+  ...
+# Subtest: P2-116b stale delegate party vs guardian arrival (pglite, EXPECT=baseline)
+    # Subtest: A1 decision 1: validated delegate blocks ordinary guardian arrival (explicit takeover required)
+    ok 1 - A1 decision 1: validated delegate blocks ordinary guardian arrival (explicit takeover required)
+      ---
+      duration_ms: 43.833134
+      ...
+    # Subtest: A2 decision 1: expired reservation does not allow implicit guardian arrival
+    ok 2 - A2 decision 1: expired reservation does not allow implicit guardian arrival
+      ---
+      duration_ms: 52.090684
+      ...
+    # Subtest: A3 (observed) delegate reserved at VR, delegation revoked, reservation uncommitted + unexpired: guardian arrival outcome recorded
+    ok 3 - A3 (observed) delegate reserved at VR, delegation revoked, reservation uncommitted + unexpired: guardian arrival outcome recorded
+      ---
+      duration_ms: 45.394764
+      ...
+    # Subtest: C1 control: delegate with a LIVE reservation at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+    ok 4 - C1 control: delegate with a LIVE reservation at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+      ---
+      duration_ms: 45.10209
+      ...
+    # Subtest: C2 control: delegate COMMITTED at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+    ok 5 - C2 control: delegate COMMITTED at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+      ---
+      duration_ms: 56.296413
+      ...
+    # Subtest: C2b control: delegate COMMITTED and reservation now past expires_at: still 409 (a commit always binds)
+    ok 6 - C2b control: delegate COMMITTED and reservation now past expires_at: still 409 (a commit always binds)
+      ---
+      duration_ms: 55.425801
+      ...
+    # Subtest: decision 16: explicit takeover of revoked + expired reservation, audit before/after; fresh guardian reserve+commit; old permission cannot revive
+    ok 7 - decision 16: explicit takeover of revoked + expired reservation, audit before/after; fresh guardian reserve+commit; old permission cannot revive
+      ---
+      duration_ms: 131.640274
+      ...
+    # Subtest: decision 16: never-reserved delegate whose pass expired permits explicit takeover only
+    ok 8 - decision 16: never-reserved delegate whose pass expired permits explicit takeover only
+      ---
+      duration_ms: 37.922808
+      ...
+    # Subtest: decision 16: still-usable delegate pass blocks takeover even with no reservation or expired reservation
+    ok 9 - decision 16: still-usable delegate pass blocks takeover even with no reservation or expired reservation
+      ---
+      duration_ms: 69.133188
+      ...
+    # Subtest: decision 16: revoked delegate + unexpired reservation refused conservatively; no permission is stolen
+    ok 10 - decision 16: revoked delegate + unexpired reservation refused conservatively; no permission is stolen
+      ---
+      duration_ms: 42.606695
+      ...
+    # Subtest: decision 16: committed permission and actual physical handoff can never be taken over
+    ok 11 - decision 16: committed permission and actual physical handoff can never be taken over
+      ---
+      duration_ms: 104.349332
+      ...
+    # Subtest: decision 16: handoff without reservation (legacy) blocks takeover; role and guardian eligibility still enforced
+    ok 12 - decision 16: handoff without reservation (legacy) blocks takeover; role and guardian eligibility still enforced
+      ---
+      duration_ms: 41.919804
+      ...
+    # Subtest: decision 16: revoked guardian relationship cannot take over; no writes
+    ok 13 - decision 16: revoked guardian relationship cannot take over; no writes
+      ---
+      duration_ms: 47.300656
+      ...
+    # Subtest: Q3: QR validate cannot replace even an unreserved guardian party
+    ok 14 - Q3: QR validate cannot replace even an unreserved guardian party
+      ---
+      duration_ms: 34.866759
+      ...
+    # Subtest: pg race: 12 rounds explicit takeover vs delegate reserve on same visit; no stale permission revival or silent overwrite
+    ok 15 - pg race: 12 rounds explicit takeover vs delegate reserve on same visit; no stale permission revival or silent overwrite
+      ---
+      duration_ms: 568.768716
+      ...
+    # Subtest: pg race: 12 rounds two distinct guardians explicitly taking over; exactly one success and one conflict
+    ok 16 - pg race: 12 rounds two distinct guardians explicitly taking over; exactly one success and one conflict
+      ---
+      duration_ms: 545.665478
+      ...
+    # Subtest: pg race: 12 rounds active delegate reserve vs explicit takeover; reservation wins, guardian never steals it
+    ok 17 - pg race: 12 rounds active delegate reserve vs explicit takeover; reservation wins, guardian never steals it
+      ---
+      duration_ms: 400.466536
+      ...
+    # Subtest: P2-120a: same-key replay writes no second audit; body mismatch rejected; restricted guardian cannot replay
+    ok 18 - P2-120a: same-key replay writes no second audit; body mismatch rejected; restricted guardian cannot replay
+      ---
+      duration_ms: 63.996346
+      ...
+# P2-116b[pglite] EXPECT=baseline STATS {"A1_validated_unreserved":"409 VISIT_PARTY_CONFLICT","A2_reserved_expired":"409 VISIT_PARTY_CONFLICT","A3_revoked_pending_observed":"409 VISIT_PARTY_CONFLICT","C1_live_reservation":"409 VISIT_PARTY_CONFLICT","C2_committed":"409 VISIT_PARTY_CONFLICT","C2b_committed_expired":"409 VISIT_PARTY_CONFLICT"}
+    # Subtest: P2-120a: cross-school, closed session and malformed body cannot cause takeover
+    ok 19 - P2-120a: cross-school, closed session and malformed body cannot cause takeover
+      ---
+      duration_ms: 36.427614
+      ...
+    1..19
+ok 5 - P2-116b stale delegate party vs guardian arrival (pglite, EXPECT=baseline)
+  ---
+  duration_ms: 4177.502885
+  type: 'suite'
+  ...
+1..5
+# tests 88
+# suites 5
+# pass 88
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 5217.956067

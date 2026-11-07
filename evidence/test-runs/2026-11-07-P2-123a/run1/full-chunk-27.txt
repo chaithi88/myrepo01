@@ -1,0 +1,452 @@
+TAP version 13
+# Subtest: P2-002 guardian relationships
+    # Subtest: Avery lists linked Quinn children only (active)
+    ok 1 - Avery lists linked Quinn children only (active)
+      ---
+      duration_ms: 13.967349
+      ...
+    # Subtest: Casey lists no children: Jordan restricted (hidden, P2-083), Riley not until approved
+    ok 2 - Casey lists no children: Jordan restricted (hidden, P2-083), Riley not until approved
+      ---
+      duration_ms: 2.122083
+      ...
+    # Subtest: classroom_staff denied on guardian relationships
+    ok 3 - classroom_staff denied on guardian relationships
+      ---
+      duration_ms: 1.52265
+      ...
+    1..3
+ok 1 - P2-002 guardian relationships
+  ---
+  duration_ms: 138.670092
+  type: 'suite'
+  ...
+# Subtest: P2-002 invitations
+    # Subtest: seed pending invitation visible to school_admin and Casey
+    ok 1 - seed pending invitation visible to school_admin and Casey
+      ---
+      duration_ms: 4.030052
+      ...
+    # Subtest: guardian cannot create or approve invitations
+    ok 2 - guardian cannot create or approve invitations
+      ---
+      duration_ms: 18.917534
+      ...
+    # Subtest: rcc can list pending but cannot approve
+    ok 3 - rcc can list pending but cannot approve
+      ---
+      duration_ms: 3.003822
+      ...
+    # Subtest: school_admin creates invitation and can deny a separate one
+    ok 4 - school_admin creates invitation and can deny a separate one
+      ---
+      duration_ms: 6.942921
+      ...
+    # Subtest: Casey Today shows Riley as pending-school-approval before approve
+    ok 5 - Casey Today shows Riley as pending-school-approval before approve
+      ---
+      duration_ms: 2.667574
+      ...
+    # Subtest: school_admin approves Casey→Riley; relationship appears
+    not ok 6 - school_admin approves Casey→Riley; relationship appears
+      ---
+      duration_ms: 4.072932
+      location: '/workspace/rideguard-wt-backend-P2-123a/services/cloud-api/test/guardian-apis-p2-002.test.ts:1:5391'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"INVITATION_NOT_ACCEPTED","message":"Guardian must accept the invitation before school approval","requestId":"req_mw6x58cn_8wgm59"}
+        
+        409 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 409
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123a/services/cloud-api/test/guardian-apis-p2-002.test.ts:203:12)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    1..6
+not ok 2 - P2-002 invitations
+  ---
+  duration_ms: 40.620627
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-P2-123a/services/cloud-api/test/guardian-apis-p2-002.test.ts:1:2057'
+  failureType: 'subtestsFailed'
+  error: '1 subtest failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: P2-002 parent today (family-scoped)
+    # Subtest: Avery Today shows Quinn children with broad status; not Carol/Alice queue
+    ok 1 - Avery Today shows Quinn children with broad status; not Carol/Alice queue
+      ---
+      duration_ms: 2.593077
+      ...
+    # Subtest: Casey Today shows Riley active after school approval
+    not ok 2 - Casey Today shows Riley active after school approval
+      ---
+      duration_ms: 2.300039
+      location: '/workspace/rideguard-wt-backend-P2-123a/services/cloud-api/test/guardian-apis-p2-002.test.ts:1:7048'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly equal:
+        + actual - expected
+        
+        + 'pending-school-approval'
+        - 'active'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 'active'
+      actual: 'pending-school-approval'
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123a/services/cloud-api/test/guardian-apis-p2-002.test.ts:263:12)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: cross-family: Pine guardian cannot read Oak Today / relationships
+    ok 3 - cross-family: Pine guardian cannot read Oak Today / relationships
+      ---
+      duration_ms: 2.54365
+      ...
+    # Subtest: wrong role denied on Today
+    ok 4 - wrong role denied on Today
+      ---
+      duration_ms: 0.986047
+      ...
+    1..4
+not ok 3 - P2-002 parent today (family-scoped)
+  ---
+  duration_ms: 8.642415
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-P2-123a/services/cloud-api/test/guardian-apis-p2-002.test.ts:1:6051'
+  failureType: 'subtestsFailed'
+  error: '1 subtest failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: P2-077 guardian arrival (sqljs)
+    # Subtest: pickup_staff confirms a linked guardian: 200, created, guardian row + audit, five flags false, no restriction detail
+    ok 1 - pickup_staff confirms a linked guardian: 200, created, guardian row + audit, five flags false, no restriction detail
+      ---
+      duration_ms: 22.750475
+      ...
+    # Subtest: enhanced_verifier allowed (actorRole enhanced_verifier); multi-role rcc+pickup stamps pickup_staff
+    ok 2 - enhanced_verifier allowed (actorRole enhanced_verifier); multi-role rcc+pickup stamps pickup_staff
+      ---
+      duration_ms: 7.924685
+      ...
+    # Subtest: role deny: rcc_operator → 403 ROLE_DENIED, nothing written
+    ok 3 - role deny: rcc_operator → 403 ROLE_DENIED, nothing written
+      ---
+      duration_ms: 3.667553
+      ...
+    # Subtest: role deny: school_admin → 403 ROLE_DENIED, nothing written
+    ok 4 - role deny: school_admin → 403 ROLE_DENIED, nothing written
+      ---
+      duration_ms: 2.567306
+      ...
+    # Subtest: role deny: exception_operator → 403 ROLE_DENIED, nothing written
+    ok 5 - role deny: exception_operator → 403 ROLE_DENIED, nothing written
+      ---
+      duration_ms: 2.551825
+      ...
+    # Subtest: role deny: classroom_staff → 403 ROLE_DENIED, nothing written
+    ok 6 - role deny: classroom_staff → 403 ROLE_DENIED, nothing written
+      ---
+      duration_ms: 2.826316
+      ...
+    # Subtest: role deny: guardian → 403 ROLE_DENIED, nothing written
+    ok 7 - role deny: guardian → 403 ROLE_DENIED, nothing written
+      ---
+      duration_ms: 2.85627
+      ...
+    # Subtest: role deny: device_adapter → 403 ROLE_DENIED, nothing written
+    ok 8 - role deny: device_adapter → 403 ROLE_DENIED, nothing written
+      ---
+      duration_ms: 2.726333
+      ...
+    # Subtest: role deny: seed guardian Avery → 403 ROLE_DENIED, nothing written
+    ok 9 - role deny: seed guardian Avery → 403 ROLE_DENIED, nothing written
+      ---
+      duration_ms: 2.986922
+      ...
+    # Subtest: idempotent: same guardian again → 200 created=false, same row, nothing written
+    ok 10 - idempotent: same guardian again → 200 created=false, same row, nothing written
+      ---
+      duration_ms: 8.997838
+      ...
+    # Subtest: restricted guardian (restriction_ref) → 409 PICKUP_RESTRICTED, no detail, nothing written
+    ok 11 - restricted guardian (restriction_ref) → 409 PICKUP_RESTRICTED, no detail, nothing written
+      ---
+      duration_ms: 2.831641
+      ...
+    # Subtest: conflict: another guardian already recorded → 409 VISIT_PARTY_CONFLICT, existing row kept
+    ok 12 - conflict: another guardian already recorded → 409 VISIT_PARTY_CONFLICT, existing row kept
+      ---
+      duration_ms: 4.718591
+      ...
+    # Subtest: conflict: delegate party (QR) already recorded → 409 VISIT_PARTY_CONFLICT, delegate row kept
+    ok 13 - conflict: delegate party (QR) already recorded → 409 VISIT_PARTY_CONFLICT, delegate row kept
+      ---
+      duration_ms: 3.176264
+      ...
+    # Subtest: unlinked guardian (no relationship / expired relationship / unknown user) → 409 VISIT_MISMATCH, nothing written
+    ok 14 - unlinked guardian (no relationship / expired relationship / unknown user) → 409 VISIT_MISMATCH, nothing written
+      ---
+      duration_ms: 6.510175
+      ...
+    # Subtest: student not on the visit (no visit_student) → 409 VISIT_MISMATCH; dismissal bound to another visit → VISIT_MISMATCH
+    ok 15 - student not on the visit (no visit_student) → 409 VISIT_MISMATCH; dismissal bound to another visit → VISIT_MISMATCH
+      ---
+      duration_ms: 2.580917
+      ...
+    # Subtest: cross-school: Pine visit, Pine student, Pine guardian → 403 CROSS_SCHOOL_DENIED, nothing written
+    ok 16 - cross-school: Pine visit, Pine student, Pine guardian → 403 CROSS_SCHOOL_DENIED, nothing written
+      ---
+      duration_ms: 4.740997
+      ...
+    # Subtest: wrong session / visit state: closed session → SESSION_CLOSED; terminal visit → INVALID_TRANSITION; disassociated → VISIT_DISASSOCIATED
+    ok 17 - wrong session / visit state: closed session → SESSION_CLOSED; terminal visit → INVALID_TRANSITION; disassociated → VISIT_DISASSOCIATED
+      ---
+      duration_ms: 9.639657
+      ...
+    # Subtest: validation: unknown visit/student → 404 NOT_FOUND; bad uuid / missing / extra fields → 422 VALIDATION; nothing written
+    ok 18 - validation: unknown visit/student → 404 NOT_FOUND; bad uuid / missing / extra fields → 422 VALIDATION; nothing written
+      ---
+      duration_ms: 9.715517
+      ...
+    # Subtest: arrival grants nothing: held dismissal stays held, handoff still refused; dismissal state/version unchanged
+    ok 19 - arrival grants nothing: held dismissal stays held, handoff still refused; dismissal state/version unchanged
+      ---
+      duration_ms: 7.753165
+      ...
+    # Subtest: family-match unlock: Enhanced reserve VISIT_MISMATCH before arrival, 200 after
+    ok 20 - family-match unlock: Enhanced reserve VISIT_MISMATCH before arrival, 200 after
+      ---
+      duration_ms: 9.433821
+      ...
+    # Subtest: QR overwrite unchanged (Q3 open): QR validate replaces a guardian-arrival row with the delegate
+    ok 21 - QR overwrite unchanged (Q3 open): QR validate replaces a guardian-arrival row with the delegate
+      ---
+      duration_ms: 5.856353
+      ...
+    1..21
+ok 4 - P2-077 guardian arrival (sqljs)
+  ---
+  duration_ms: 308.150556
+  type: 'suite'
+  ...
+# Subtest: P2-077 guardian arrival (pglite)
+    # Subtest: pickup_staff confirms a linked guardian: 200, created, guardian row + audit, five flags false, no restriction detail
+    ok 1 - pickup_staff confirms a linked guardian: 200, created, guardian row + audit, five flags false, no restriction detail
+      ---
+      duration_ms: 24.946356
+      ...
+    # Subtest: enhanced_verifier allowed (actorRole enhanced_verifier); multi-role rcc+pickup stamps pickup_staff
+    ok 2 - enhanced_verifier allowed (actorRole enhanced_verifier); multi-role rcc+pickup stamps pickup_staff
+      ---
+      duration_ms: 23.180778
+      ...
+    # Subtest: role deny: rcc_operator → 403 ROLE_DENIED, nothing written
+    ok 3 - role deny: rcc_operator → 403 ROLE_DENIED, nothing written
+      ---
+      duration_ms: 10.303569
+      ...
+    # Subtest: role deny: school_admin → 403 ROLE_DENIED, nothing written
+    ok 4 - role deny: school_admin → 403 ROLE_DENIED, nothing written
+      ---
+      duration_ms: 9.531965
+      ...
+    # Subtest: role deny: exception_operator → 403 ROLE_DENIED, nothing written
+    ok 5 - role deny: exception_operator → 403 ROLE_DENIED, nothing written
+      ---
+      duration_ms: 12.063932
+      ...
+    # Subtest: role deny: classroom_staff → 403 ROLE_DENIED, nothing written
+    ok 6 - role deny: classroom_staff → 403 ROLE_DENIED, nothing written
+      ---
+      duration_ms: 9.057487
+      ...
+    # Subtest: role deny: guardian → 403 ROLE_DENIED, nothing written
+    ok 7 - role deny: guardian → 403 ROLE_DENIED, nothing written
+      ---
+      duration_ms: 8.269483
+      ...
+    # Subtest: role deny: device_adapter → 403 ROLE_DENIED, nothing written
+    ok 8 - role deny: device_adapter → 403 ROLE_DENIED, nothing written
+      ---
+      duration_ms: 8.051012
+      ...
+    # Subtest: role deny: seed guardian Avery → 403 ROLE_DENIED, nothing written
+    ok 9 - role deny: seed guardian Avery → 403 ROLE_DENIED, nothing written
+      ---
+      duration_ms: 8.143145
+      ...
+    # Subtest: idempotent: same guardian again → 200 created=false, same row, nothing written
+    ok 10 - idempotent: same guardian again → 200 created=false, same row, nothing written
+      ---
+      duration_ms: 22.21698
+      ...
+    # Subtest: restricted guardian (restriction_ref) → 409 PICKUP_RESTRICTED, no detail, nothing written
+    ok 11 - restricted guardian (restriction_ref) → 409 PICKUP_RESTRICTED, no detail, nothing written
+      ---
+      duration_ms: 11.515329
+      ...
+    # Subtest: conflict: another guardian already recorded → 409 VISIT_PARTY_CONFLICT, existing row kept
+    ok 12 - conflict: another guardian already recorded → 409 VISIT_PARTY_CONFLICT, existing row kept
+      ---
+      duration_ms: 23.689564
+      ...
+    # Subtest: conflict: delegate party (QR) already recorded → 409 VISIT_PARTY_CONFLICT, delegate row kept
+    ok 13 - conflict: delegate party (QR) already recorded → 409 VISIT_PARTY_CONFLICT, delegate row kept
+      ---
+      duration_ms: 13.692627
+      ...
+    # Subtest: unlinked guardian (no relationship / expired relationship / unknown user) → 409 VISIT_MISMATCH, nothing written
+    ok 14 - unlinked guardian (no relationship / expired relationship / unknown user) → 409 VISIT_MISMATCH, nothing written
+      ---
+      duration_ms: 31.488917
+      ...
+    # Subtest: student not on the visit (no visit_student) → 409 VISIT_MISMATCH; dismissal bound to another visit → VISIT_MISMATCH
+    ok 15 - student not on the visit (no visit_student) → 409 VISIT_MISMATCH; dismissal bound to another visit → VISIT_MISMATCH
+      ---
+      duration_ms: 9.290752
+      ...
+    # Subtest: cross-school: Pine visit, Pine student, Pine guardian → 403 CROSS_SCHOOL_DENIED, nothing written
+    ok 16 - cross-school: Pine visit, Pine student, Pine guardian → 403 CROSS_SCHOOL_DENIED, nothing written
+      ---
+      duration_ms: 21.227527
+      ...
+    # Subtest: wrong session / visit state: closed session → SESSION_CLOSED; terminal visit → INVALID_TRANSITION; disassociated → VISIT_DISASSOCIATED
+    ok 17 - wrong session / visit state: closed session → SESSION_CLOSED; terminal visit → INVALID_TRANSITION; disassociated → VISIT_DISASSOCIATED
+      ---
+      duration_ms: 49.791216
+      ...
+    # Subtest: validation: unknown visit/student → 404 NOT_FOUND; bad uuid / missing / extra fields → 422 VALIDATION; nothing written
+    ok 18 - validation: unknown visit/student → 404 NOT_FOUND; bad uuid / missing / extra fields → 422 VALIDATION; nothing written
+      ---
+      duration_ms: 41.687693
+      ...
+    # Subtest: arrival grants nothing: held dismissal stays held, handoff still refused; dismissal state/version unchanged
+    ok 19 - arrival grants nothing: held dismissal stays held, handoff still refused; dismissal state/version unchanged
+      ---
+      duration_ms: 21.024773
+      ...
+    # Subtest: family-match unlock: Enhanced reserve VISIT_MISMATCH before arrival, 200 after
+    ok 20 - family-match unlock: Enhanced reserve VISIT_MISMATCH before arrival, 200 after
+      ---
+      duration_ms: 37.455439
+      ...
+    # Subtest: QR overwrite unchanged (Q3 open): QR validate replaces a guardian-arrival row with the delegate
+    ok 21 - QR overwrite unchanged (Q3 open): QR validate replaces a guardian-arrival row with the delegate
+      ---
+      duration_ms: 21.96918
+      ...
+    1..21
+ok 5 - P2-077 guardian arrival (pglite)
+  ---
+  duration_ms: 2247.031137
+  type: 'suite'
+  ...
+# Subtest: SEC-012 relationship isolation
+    # Subtest: cross-family: Avery relationships exclude Alice/Bob/Carol
+    ok 1 - cross-family: Avery relationships exclude Alice/Bob/Carol
+      ---
+      duration_ms: 14.407031
+      ...
+    # Subtest: sibling over-scope: Casey linked to Jordan only — not Riley until approved
+    ok 2 - sibling over-scope: Casey linked to Jordan only — not Riley until approved
+      ---
+      duration_ms: 5.576751
+      ...
+    # Subtest: wrong guardian: Avery cannot list Casey invitations
+    ok 3 - wrong guardian: Avery cannot list Casey invitations
+      ---
+      duration_ms: 1.51741
+      ...
+    # Subtest: cross-school: Pine guardian denied on Oak relationships/Today
+    ok 4 - cross-school: Pine guardian denied on Oak relationships/Today
+      ---
+      duration_ms: 2.591709
+      ...
+    # Subtest: cross-family mutation: Avery cannot create delegation for unlinked Alice
+    ok 5 - cross-family mutation: Avery cannot create delegation for unlinked Alice
+      ---
+      duration_ms: 15.95585
+      ...
+    # Subtest: sibling over-scope mutation: Casey cannot create delegation for pending Riley
+    ok 6 - sibling over-scope mutation: Casey cannot create delegation for pending Riley
+      ---
+      duration_ms: 2.439503
+      ...
+    1..6
+ok 6 - SEC-012 relationship isolation
+  ---
+  duration_ms: 209.525097
+  type: 'suite'
+  ...
+# Subtest: SEC-013 invitation / linking abuse
+    # Subtest: self-link without school review → LINK_REVIEW_REQUIRED
+    ok 1 - self-link without school review → LINK_REVIEW_REQUIRED
+      ---
+      duration_ms: 4.058003
+      ...
+    # Subtest: guardian cannot create/approve invitations (no self-approve via role)
+    ok 2 - guardian cannot create/approve invitations (no self-approve via role)
+      ---
+      duration_ms: 2.831914
+      ...
+    # Subtest: dual-role self-approve forbidden at service gate
+    ok 3 - dual-role self-approve forbidden at service gate
+      ---
+      duration_ms: 2.364724
+      ...
+    # Subtest: accept invite does not grant guardianship until school approve
+    ok 4 - accept invite does not grant guardianship until school approve
+      ---
+      duration_ms: 6.45278
+      ...
+    # Subtest: reuse accept token → INVITATION_TOKEN_CONSUMED
+    ok 5 - reuse accept token → INVITATION_TOKEN_CONSUMED
+      ---
+      duration_ms: 1.558625
+      ...
+    # Subtest: school_admin create returns opaque acceptToken; raw hash only in DB
+    ok 6 - school_admin create returns opaque acceptToken; raw hash only in DB
+      ---
+      duration_ms: 3.522231
+      ...
+    # Subtest: cross-school accept of Oak token from Pine scope denied
+    ok 7 - cross-school accept of Oak token from Pine scope denied
+      ---
+      duration_ms: 3.428214
+      ...
+    # Subtest: cross-tenant invite accept denied
+    ok 8 - cross-tenant invite accept denied
+      ---
+      duration_ms: 2.630716
+      ...
+    # Subtest: expired invitation cannot be accepted or approved
+    ok 9 - expired invitation cannot be accepted or approved
+      ---
+      duration_ms: 5.584746
+      ...
+    1..9
+ok 7 - SEC-013 invitation / linking abuse
+  ---
+  duration_ms: 32.998619
+  type: 'suite'
+  ...
+1..7
+# tests 70
+# suites 7
+# pass 68
+# fail 2
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2999.401266

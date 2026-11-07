@@ -99,7 +99,7 @@ for (const driver of TEST_DRIVERS) {
     const post = (url: string, actor: string, body: unknown, key = randomUUID()) =>
       app.inject({ method: 'POST', url, headers: authHeaders(actor, IDS.schoolOak, key), payload: body as object });
     const pendingList = () => app.inject({ method: 'GET', url: '/v1/relationships/pending', headers: authHeaders(RCC, IDS.schoolOak) });
-    async function create() {
+    async function create(accepted = true) {
       const g = randomUUID();
       await raw.run(`INSERT INTO app_user (id, display_name, email) VALUES (?, 'P2-107 guardian', ?)`, [g, `${g.slice(-12)}@synthetic.invalid`]);
       await raw.run(
@@ -108,6 +108,8 @@ for (const driver of TEST_DRIVERS) {
       );
       const r = await post('/v1/invitations', ADMIN, { guardianUserId: g, studentId: IDS.studentAlice, note: 'P2-107 synthetic' });
       assert.equal(r.statusCode, 201, r.body);
+      // P2-123a: decision-only race fixtures start already accepted, retaining version1 for their CAS oracle.
+      if (accepted) await raw.run(`UPDATE guardian_invitation SET accepted_at = ?, state = 'pending_school_approval' WHERE id = ?`, ['2026-01-01T00:00:00.000Z', String(r.json().invitationId)]);
       return { id: String(r.json().invitationId), token: String(r.json().acceptToken), g };
     }
     const setExp = (id: string, iso: string) => raw.run(`UPDATE guardian_invitation SET expires_at = ? WHERE id = ?`, [iso, id]);
@@ -214,7 +216,7 @@ for (const driver of TEST_DRIVERS) {
     });
 
     it('X3 accept: invite lazy-expired between accept\'s check and its write -> 409 INVITATION_EXPIRED, not a 200 with an expired body', async () => {
-      const inv = await create();
+      const inv = await create(false);
       afterInviteGetByToken = async () => {
         await setExp(inv.id, new Date(Date.now() - 1).toISOString());
         await pendingList();
@@ -247,7 +249,7 @@ for (const driver of TEST_DRIVERS) {
       const bad: string[] = [];
       let approved = 0;
       for (let i = 0; i < N2; i++) {
-        const inv = await create();
+        const inv = await create(false);
         const E = Date.now() + 40;
         await setExp(inv.id, new Date(E).toISOString());
         const at = (ms: number, f: () => Promise<any>) => sleep(Math.max(0, E + ms - Date.now())).then(f);
@@ -268,7 +270,7 @@ for (const driver of TEST_DRIVERS) {
         if (!consistent(s)) bad.push(`#${i} state=${s.state} rels=${s.rels}`);
         if (wins > 1) bad.push(`#${i} two approves returned 200`);
         if (wins === 1 && s.state !== 'active') bad.push(`#${i} approve 200 but state=${s.state}`);
-        for (const r of [rs[0], rs[3]]) if (r.statusCode !== 200 && !LOSER_CODES.has(code(r))) bad.push(`#${i} approve ${code(r)}`);
+        for (const r of [rs[0], rs[3]]) if (r.statusCode !== 200 && !LOSER_CODES.has(code(r)) && code(r) !== '409/INVITATION_NOT_ACCEPTED') bad.push(`#${i} approve ${code(r)}`);
       }
       stats.C1 = { rounds: N2, histogram: h, fiveXX: five, approvedRounds: approved, bad };
       assert.equal(five, 0, `5xx: ${JSON.stringify(h)}`);

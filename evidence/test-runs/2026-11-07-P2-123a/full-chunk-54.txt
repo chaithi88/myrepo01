@@ -1,0 +1,283 @@
+TAP version 13
+# Subtest: P2-029a cancel pending change request
+    # Subtest: guardian cancels own pending request; live plan unchanged; event emitted
+    ok 1 - guardian cancels own pending request; live plan unchanged; event emitted
+      ---
+      duration_ms: 63.896243
+      ...
+    # Subtest: school_admin cancels a pending request; rcc can read cancelled but not cancel
+    ok 2 - school_admin cancels a pending request; rcc can read cancelled but not cancel
+      ---
+      duration_ms: 11.374284
+      ...
+    # Subtest: allows cancel after cutoff and does not change the live plan
+    ok 3 - allows cancel after cutoff and does not change the live plan
+      ---
+      duration_ms: 7.427238
+      ...
+    1..3
+ok 1 - P2-029a cancel pending change request
+  ---
+  duration_ms: 201.483592
+  type: 'suite'
+  ...
+# Subtest: P2-029a scope denials
+    # Subtest: denies missing permission, other guardian, missing relationship, and cross-school
+    ok 1 - denies missing permission, other guardian, missing relationship, and cross-school
+      ---
+      duration_ms: 10.570501
+      ...
+    # Subtest: rejects bay fields
+    ok 2 - rejects bay fields
+      ---
+      duration_ms: 3.281349
+      ...
+    1..2
+ok 2 - P2-029a scope denials
+  ---
+  duration_ms: 14.109261
+  type: 'suite'
+  ...
+# Subtest: P2-029a terminal and concurrency
+    # Subtest: 409 ALREADY_DECIDED for applied, approved, rejected, and cancelled
+    ok 1 - 409 ALREADY_DECIDED for applied, approved, rejected, and cancelled
+      ---
+      duration_ms: 29.469561
+      ...
+    # Subtest: 409 STALE_VERSION while still pending; missing expectedVersion is 422
+    ok 2 - 409 STALE_VERSION while still pending; missing expectedVersion is 422
+      ---
+      duration_ms: 5.059026
+      ...
+    # Subtest: decide wins then cancel does not revert; cancel wins then decide does not apply
+    ok 3 - decide wins then cancel does not revert; cancel wins then decide does not apply
+      ---
+      duration_ms: 12.560995
+      ...
+    1..3
+ok 3 - P2-029a terminal and concurrency
+  ---
+  duration_ms: 47.449399
+  type: 'suite'
+  ...
+# Subtest: P2-111 QR validate binds the pass's student to the visit (sqljs)
+    # Subtest: C control: the pass on a visit carrying its student -> 200 valid, one party row + one audit, not consumed
+    ok 1 - C control: the pass on a visit carrying its student -> 200 valid, one party row + one audit, not consumed
+      ---
+      duration_ms: 37.335009
+      ...
+    # Subtest: V1 same school: A's pass (Jordan) on B's visit (Bob only) -> refused, nothing written, not consumed
+    ok 2 - V1 same school: A's pass (Jordan) on B's visit (Bob only) -> refused, nothing written, not consumed
+      ---
+      duration_ms: 4.920446
+      ...
+    # Subtest: V2 same school: pass on a visit with no shared students (Alice + Bob) -> refused, nothing written
+    ok 3 - V2 same school: pass on a visit with no shared students (Alice + Bob) -> refused, nothing written
+      ---
+      duration_ms: 3.828092
+      ...
+    # Subtest: V2b same school: pass on a visit with no students at all -> refused, nothing written
+    ok 4 - V2b same school: pass on a visit with no students at all -> refused, nothing written
+      ---
+      duration_ms: 3.622419
+      ...
+    # Subtest: V3 multi-student visit, pass covers only some (Jordan + Bob) -> 200 valid for Jordan only; nothing recorded for Bob
+    ok 5 - V3 multi-student visit, pass covers only some (Jordan + Bob) -> 200 valid for Jordan only; nothing recorded for Bob
+      ---
+      duration_ms: 5.4957
+      ...
+    # Subtest: V3b sibling-only visit (Riley, same guardians) with Jordan's pass -> refused, nothing written
+    ok 6 - V3b sibling-only visit (Riley, same guardians) with Jordan's pass -> refused, nothing written
+      ---
+      duration_ms: 3.687769
+      ...
+    # Subtest: X1 cross-school: Oak verifier, Oak pass, Pine visit -> refused, nothing written
+    ok 7 - X1 cross-school: Oak verifier, Oak pass, Pine visit -> refused, nothing written
+      ---
+      duration_ms: 3.278506
+      ...
+# P2-111[sqljs] STATS {"C":{"status":200,"valid":true,"code":null,"consumedField":false,"visitPartyWritten":1,"partyRowsForPass":1,"reservationWritten":0,"auditWritten":1,"partyAuditWritten":1,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V1":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V2":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V2b":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V3":{"status":200,"valid":true,"code":null,"consumedField":false,"visitPartyWritten":1,"partyRowsForPass":1,"reservationWritten":0,"auditWritten":1,"partyAuditWritten":1,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V3b":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"X1":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"X2":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"}}
+    # Subtest: X2 cross-school: Pine staff on a Pine visit with an Oak pass -> refused, nothing written
+    ok 8 - X2 cross-school: Pine staff on a Pine visit with an Oak pass -> refused, nothing written
+      ---
+      duration_ms: 3.292819
+      ...
+    1..8
+ok 4 - P2-111 QR validate binds the pass's student to the visit (sqljs)
+  ---
+  duration_ms: 197.60709
+  type: 'suite'
+  ...
+# Subtest: P2-111 QR validate binds the pass's student to the visit (pglite)
+    # Subtest: C control: the pass on a visit carrying its student -> 200 valid, one party row + one audit, not consumed
+    ok 1 - C control: the pass on a visit carrying its student -> 200 valid, one party row + one audit, not consumed
+      ---
+      duration_ms: 35.995156
+      ...
+    # Subtest: V1 same school: A's pass (Jordan) on B's visit (Bob only) -> refused, nothing written, not consumed
+    ok 2 - V1 same school: A's pass (Jordan) on B's visit (Bob only) -> refused, nothing written, not consumed
+      ---
+      duration_ms: 21.33567
+      ...
+    # Subtest: V2 same school: pass on a visit with no shared students (Alice + Bob) -> refused, nothing written
+    ok 3 - V2 same school: pass on a visit with no shared students (Alice + Bob) -> refused, nothing written
+      ---
+      duration_ms: 16.423842
+      ...
+    # Subtest: V2b same school: pass on a visit with no students at all -> refused, nothing written
+    ok 4 - V2b same school: pass on a visit with no students at all -> refused, nothing written
+      ---
+      duration_ms: 19.477053
+      ...
+    # Subtest: V3 multi-student visit, pass covers only some (Jordan + Bob) -> 200 valid for Jordan only; nothing recorded for Bob
+    ok 5 - V3 multi-student visit, pass covers only some (Jordan + Bob) -> 200 valid for Jordan only; nothing recorded for Bob
+      ---
+      duration_ms: 23.665955
+      ...
+    # Subtest: V3b sibling-only visit (Riley, same guardians) with Jordan's pass -> refused, nothing written
+    ok 6 - V3b sibling-only visit (Riley, same guardians) with Jordan's pass -> refused, nothing written
+      ---
+      duration_ms: 13.85664
+      ...
+    # Subtest: X1 cross-school: Oak verifier, Oak pass, Pine visit -> refused, nothing written
+    ok 7 - X1 cross-school: Oak verifier, Oak pass, Pine visit -> refused, nothing written
+      ---
+      duration_ms: 15.856419
+      ...
+# P2-111[pglite] STATS {"C":{"status":200,"valid":true,"code":null,"consumedField":false,"visitPartyWritten":1,"partyRowsForPass":1,"reservationWritten":0,"auditWritten":1,"partyAuditWritten":1,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V1":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V2":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V2b":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V3":{"status":200,"valid":true,"code":null,"consumedField":false,"visitPartyWritten":1,"partyRowsForPass":1,"reservationWritten":0,"auditWritten":1,"partyAuditWritten":1,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V3b":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"X1":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"X2":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"}}
+    # Subtest: X2 cross-school: Pine staff on a Pine visit with an Oak pass -> refused, nothing written
+    ok 8 - X2 cross-school: Pine staff on a Pine visit with an Oak pass -> refused, nothing written
+      ---
+      duration_ms: 13.052738
+      ...
+    1..8
+ok 5 - P2-111 QR validate binds the pass's student to the visit (pglite)
+  ---
+  duration_ms: 2057.511768
+  type: 'suite'
+  ...
+# Subtest: P2-112b QR validate visit binding parity with reserve (sqljs)
+    # Subtest: control: the visit the dismissal is bound to -> 200 valid, not consumed
+    ok 1 - control: the visit the dismissal is bound to -> 200 valid, not consumed
+      ---
+      duration_ms: 24.571108
+      ...
+    # Subtest: (a) ii-a: dismissal bound to another visit, student still in visit_student -> WRONG_SCOPE, nothing written
+    ok 2 - (a) ii-a: dismissal bound to another visit, student still in visit_student -> WRONG_SCOPE, nothing written
+      ---
+      duration_ms: 8.86792
+      ...
+    # Subtest: (b) v: disassociated visit that carries the student (dismissal bound to it) -> WRONG_SCOPE, nothing written
+    ok 3 - (b) v: disassociated visit that carries the student (dismissal bound to it) -> WRONG_SCOPE, nothing written
+      ---
+      duration_ms: 6.85051
+      ...
+    # Subtest: (c) vi: session date != delegation date, student on the visit, dismissal bound to it -> WRONG_SCOPE
+    ok 4 - (c) vi: session date != delegation date, student on the visit, dismissal bound to it -> WRONG_SCOPE
+      ---
+      duration_ms: 6.487431
+      ...
+    # Subtest: (c) vi-b: date mismatch and dismissal bound elsewhere -> WRONG_SCOPE
+    ok 5 - (c) vi-b: date mismatch and dismissal bound elsewhere -> WRONG_SCOPE
+      ---
+      duration_ms: 6.609971
+      ...
+    # Subtest: OBS-8 O1: revoked pass on a visit NOT carrying the student -> WRONG_SCOPE, no studentId/delegationId echo
+    ok 6 - OBS-8 O1: revoked pass on a visit NOT carrying the student -> WRONG_SCOPE, no studentId/delegationId echo
+      ---
+      duration_ms: 6.594759
+      ...
+    # Subtest: OBS-8 O2: expired presentation on a visit NOT carrying the student -> WRONG_SCOPE, no delegationId echo
+    ok 7 - OBS-8 O2: expired presentation on a visit NOT carrying the student -> WRONG_SCOPE, no delegationId echo
+      ---
+      duration_ms: 6.663321
+      ...
+    # Subtest: OBS-7: P2-111 student-not-on-visit refusal uses the same neutral message
+    ok 8 - OBS-7: P2-111 student-not-on-visit refusal uses the same neutral message
+      ---
+      duration_ms: 5.450194
+      ...
+    # Subtest: control: revoked pass on the bound visit -> GRANT_REVOKED as before (grant-state echo unchanged)
+    ok 9 - control: revoked pass on the bound visit -> GRANT_REVOKED as before (grant-state echo unchanged)
+      ---
+      duration_ms: 2.858603
+      ...
+# P2-112b-binding[sqljs] STATS {"control":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"cb2dea0c-2ebd-4c52-802d-058cb93200e3","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"40f1c487-d313-4c9d-a1f8-02113010b1ec","sessionId":"bbbb2222-2222-4222-8222-222222222201"}},"a-ii-a":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"},"b-v":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"},"c-vi":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"},"c-vi-b":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"},"O1-revoked-wrong-visit":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"},"O2-expired-wrong-visit":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"},"obs7-not-on-visit":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"},"revokedCorrectVisit":{"status":200,"reasonCode":"GRANT_REVOKED"},"expiredCorrectVisit":{"status":200,"reasonCode":"QR_EXPIRED"}}
+    # Subtest: control: expired presentation on the bound visit -> QR_EXPIRED as before
+    ok 10 - control: expired presentation on the bound visit -> QR_EXPIRED as before
+      ---
+      duration_ms: 2.733074
+      ...
+    1..10
+ok 6 - P2-112b QR validate visit binding parity with reserve (sqljs)
+  ---
+  duration_ms: 245.416368
+  type: 'suite'
+  ...
+# Subtest: P2-112b QR validate visit binding parity with reserve (pglite)
+    # Subtest: control: the visit the dismissal is bound to -> 200 valid, not consumed
+    ok 1 - control: the visit the dismissal is bound to -> 200 valid, not consumed
+      ---
+      duration_ms: 22.509695
+      ...
+    # Subtest: (a) ii-a: dismissal bound to another visit, student still in visit_student -> WRONG_SCOPE, nothing written
+    ok 2 - (a) ii-a: dismissal bound to another visit, student still in visit_student -> WRONG_SCOPE, nothing written
+      ---
+      duration_ms: 31.019011
+      ...
+    # Subtest: (b) v: disassociated visit that carries the student (dismissal bound to it) -> WRONG_SCOPE, nothing written
+    ok 3 - (b) v: disassociated visit that carries the student (dismissal bound to it) -> WRONG_SCOPE, nothing written
+      ---
+      duration_ms: 28.091689
+      ...
+    # Subtest: (c) vi: session date != delegation date, student on the visit, dismissal bound to it -> WRONG_SCOPE
+    ok 4 - (c) vi: session date != delegation date, student on the visit, dismissal bound to it -> WRONG_SCOPE
+      ---
+      duration_ms: 26.746997
+      ...
+    # Subtest: (c) vi-b: date mismatch and dismissal bound elsewhere -> WRONG_SCOPE
+    ok 5 - (c) vi-b: date mismatch and dismissal bound elsewhere -> WRONG_SCOPE
+      ---
+      duration_ms: 27.241834
+      ...
+    # Subtest: OBS-8 O1: revoked pass on a visit NOT carrying the student -> WRONG_SCOPE, no studentId/delegationId echo
+    ok 6 - OBS-8 O1: revoked pass on a visit NOT carrying the student -> WRONG_SCOPE, no studentId/delegationId echo
+      ---
+      duration_ms: 21.451168
+      ...
+    # Subtest: OBS-8 O2: expired presentation on a visit NOT carrying the student -> WRONG_SCOPE, no delegationId echo
+    ok 7 - OBS-8 O2: expired presentation on a visit NOT carrying the student -> WRONG_SCOPE, no delegationId echo
+      ---
+      duration_ms: 23.246864
+      ...
+    # Subtest: OBS-7: P2-111 student-not-on-visit refusal uses the same neutral message
+    ok 8 - OBS-7: P2-111 student-not-on-visit refusal uses the same neutral message
+      ---
+      duration_ms: 20.703694
+      ...
+    # Subtest: control: revoked pass on the bound visit -> GRANT_REVOKED as before (grant-state echo unchanged)
+    ok 9 - control: revoked pass on the bound visit -> GRANT_REVOKED as before (grant-state echo unchanged)
+      ---
+      duration_ms: 11.172557
+      ...
+# P2-112b-binding[pglite] STATS {"control":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"a4880f2a-fc1d-4de5-a97d-aef1c8ce864d","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"98aa4217-7113-431d-a8ea-ec78b7a624fa","sessionId":"bbbb2222-2222-4222-8222-222222222201"}},"a-ii-a":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"},"b-v":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"},"c-vi":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"},"c-vi-b":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"},"O1-revoked-wrong-visit":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"},"O2-expired-wrong-visit":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"},"obs7-not-on-visit":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"tablesChanged":[],"idem":1,"replay":"same"},"revokedCorrectVisit":{"status":200,"reasonCode":"GRANT_REVOKED"},"expiredCorrectVisit":{"status":200,"reasonCode":"QR_EXPIRED"}}
+    # Subtest: control: expired presentation on the bound visit -> QR_EXPIRED as before
+    ok 10 - control: expired presentation on the bound visit -> QR_EXPIRED as before
+      ---
+      duration_ms: 8.272697
+      ...
+    1..10
+ok 7 - P2-112b QR validate visit binding parity with reserve (pglite)
+  ---
+  duration_ms: 2019.771489
+  type: 'suite'
+  ...
+1..7
+# tests 44
+# suites 7
+# pass 44
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2688.212218
