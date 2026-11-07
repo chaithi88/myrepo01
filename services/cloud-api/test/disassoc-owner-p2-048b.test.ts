@@ -1,3 +1,4 @@
+import {standardPartyFixture} from './helpers/standardPartyFixture.js';
 /**
  * TASK-P2-048b — RG-016 rules approved by Chandra 2026-10-09 2:34 PM CT (local synthetic build only),
  * implemented to the P2-048a contract on main 488df15.
@@ -154,6 +155,7 @@ for (const driver of TEST_DRIVERS) {
           [randomUUID(), IDS.tenant, IDS.schoolOak, id, studentId, delegationId, new Date().toISOString(), IDS.userOakVerifier],
         );
       }
+      if(studentId && !delegationId)await standardPartyFixture(db,id,studentId);
       return id;
     }
     /** Record a real disassociation through POST /v1/visits/{id}/resolve (unknown:true). */

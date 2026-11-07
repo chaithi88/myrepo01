@@ -1,0 +1,162 @@
+TAP version 13
+# Subtest: P2-017 / SEC-005 synthetic CSV import
+    # Subtest: rejects malicious privilege column (role=school_admin)
+    ok 1 - rejects malicious privilege column (role=school_admin)
+      ---
+      duration_ms: 15.508127
+      ...
+    # Subtest: rejects unknown privilege column (is_admin)
+    ok 2 - rejects unknown privilege column (is_admin)
+      ---
+      duration_ms: 2.513495
+      ...
+    # Subtest: rejects permission escalation value school_admin
+    ok 3 - rejects permission escalation value school_admin
+      ---
+      duration_ms: 3.662117
+      ...
+    # Subtest: role-gates: guardian cannot create import
+    ok 4 - role-gates: guardian cannot create import
+      ---
+      duration_ms: 1.689293
+      ...
+    # Subtest: happy path: validate → preview → commit; relationship review pending; no auto guardianship
+    ok 5 - happy path: validate → preview → commit; relationship review pending; no auto guardianship
+      ---
+      duration_ms: 13.128686
+      ...
+    # Subtest: cross-school external id is conflict (not stolen)
+    ok 6 - cross-school external id is conflict (not stolen)
+      ---
+      duration_ms: 5.803922
+      ...
+    # Subtest: commit is idempotent by checksum+school
+    ok 7 - commit is idempotent by checksum+school
+      ---
+      duration_ms: 10.663506
+      ...
+    1..7
+ok 1 - P2-017 / SEC-005 synthetic CSV import
+  ---
+  duration_ms: 197.217575
+  type: 'suite'
+  ...
+# Subtest: P2-088 timestamp ISO format (sqljs)
+    # Subtest: party-neutral reserve + commit: ISO timestamps on first response, same-key replay and service-level replay
+    ok 1 - party-neutral reserve + commit: ISO timestamps on first response, same-key replay and service-level replay
+      ---
+      duration_ms: 39.969323
+      ...
+    # Subtest: delegation reserve + commit: ISO timestamps on first response and same-key replay
+    ok 2 - delegation reserve + commit: ISO timestamps on first response and same-key replay
+      ---
+      duration_ms: 16.26774
+      ...
+    # Subtest: stored idempotency bodies hold ISO timestamps
+    ok 3 - stored idempotency bodies hold ISO timestamps
+      ---
+      duration_ms: 0.617246
+      ...
+    1..3
+ok 2 - P2-088 timestamp ISO format (sqljs)
+  ---
+  duration_ms: 249.243091
+  type: 'suite'
+  ...
+# Subtest: P2-088 timestamp ISO format (pglite)
+    # Subtest: party-neutral reserve + commit: ISO timestamps on first response, same-key replay and service-level replay
+    ok 1 - party-neutral reserve + commit: ISO timestamps on first response, same-key replay and service-level replay
+      ---
+      duration_ms: 69.14219
+      ...
+    # Subtest: delegation reserve + commit: ISO timestamps on first response and same-key replay
+    ok 2 - delegation reserve + commit: ISO timestamps on first response and same-key replay
+      ---
+      duration_ms: 58.461268
+      ...
+    # Subtest: stored idempotency bodies hold ISO timestamps
+    ok 3 - stored idempotency bodies hold ISO timestamps
+      ---
+      duration_ms: 0.937722
+      ...
+    1..3
+ok 3 - P2-088 timestamp ISO format (pglite)
+  ---
+  duration_ms: 2092.66558
+  type: 'suite'
+  ...
+# Subtest: P2-112c uuid-case route audit (sqljs)
+    # Subtest: validate (lower) -> valid
+    ok 1 - validate (lower) -> valid
+      ---
+      duration_ms: 28.196891
+      ...
+    # Subtest: reserve UPPER variants recorded; then lower reserve succeeds
+    ok 2 - reserve UPPER variants recorded; then lower reserve succeeds
+      ---
+      duration_ms: 19.897664
+      ...
+    # Subtest: commit UPPER reservationId recorded; then lower commit
+    ok 3 - commit UPPER reservationId recorded; then lower commit
+      ---
+      duration_ms: 9.142735
+      ...
+    # Subtest: verification (lower); handoff UPPER variants recorded; then lower handoff
+    ok 4 - verification (lower); handoff UPPER variants recorded; then lower handoff
+      ---
+      duration_ms: 19.653612
+      ...
+# P2-112c-audit[sqljs] STATS {"validate/lower":{"status":200,"body":{"code":null,"message":"Presentation valid; not consumed","valid":true,"state":"active"},"deltas":{"visit_party":1,"audit_event":1,"idempotency_record":1}},"reserve/UPPER-path-visitId":{"status":404,"body":{"code":"NOT_FOUND","message":"Visit not found"},"deltas":{}},"reserve/UPPER-body-sessionId":{"status":404,"body":{"code":"NOT_FOUND","message":"Session not found"},"deltas":{}},"reserveDel/UPPER-path-delegationId":{"status":404,"body":{"code":"NOT_FOUND","message":"Delegation not found"},"deltas":{}},"reserveDel/UPPER-body-visitId":{"status":404,"body":{"code":"NOT_FOUND","message":"Visit not found"},"deltas":{}},"reserve/lower":{"status":200,"body":{"code":null,"message":null,"partyType":"delegate"},"deltas":{"release_reservation":1,"audit_event":1,"idempotency_record":1},"note":"upper 2xx: none"},"commit/UPPER-path-reservationId":{"status":404,"body":{"code":"RESERVATION_UNKNOWN","message":"Unknown reservation"},"deltas":{}},"commit/lower":{"status":200,"body":{"code":null,"message":null,"partyType":"delegate","delegationState":"consumed"},"deltas":{"audit_event":1,"idempotency_record":1,"delegation":"active/v1->consumed/v2"}},"verify/lower":{"status":201,"body":{"code":null,"message":null},"deltas":{"audit_event":1,"driver_verification":1,"idempotency_record":1}},"handoff/UPPER-body-visitId":{"status":404,"body":{"code":"VISIT_NOT_FOUND","message":"Visit not found in school scope"},"deltas":{}},"handoff/UPPER-body-delegationId":{"status":403,"body":{"code":"AUTHORIZATION_INVALID","message":"No committed release authorization for this dismissal and visit"},"deltas":{}},"handoff/UPPER-body-verificationId":{"status":403,"body":{"code":"DRIVER_VERIFICATION_REQUIRED","message":"Enhanced Security requires driver verification"},"deltas":{}},"handoff/UPPER-path-dismissalId":{"status":404,"body":{"code":"DISMISSAL_NOT_FOUND","message":"Dismissal not found in school scope"},"deltas":{}},"handoff/lower":{"status":200,"body":{"code":null,"message":null,"state":"release_authorized"},"deltas":{"idempotency_record":1,"dismissal":"ready_for_pickup/v1->release_authorized/v2"}},"physical/UPPER-body-releaseCommitId":{"status":409,"body":{"code":"RELEASE_COMMIT_MISMATCH","message":"releaseCommitId does not match authorized release"},"deltas":{}},"physical/UPPER-path-dismissalId":{"status":404,"body":{"code":"DISMISSAL_NOT_FOUND","message":"Dismissal not found in school scope"},"deltas":{}},"physical/lower":{"status":200,"body":{"code":null,"message":null,"state":"handed_over"},"deltas":{"idempotency_record":1,"dismissal":"release_authorized/v2->handed_over/v3"}}}
+    # Subtest: physical UPPER releaseCommitId recorded; then lower
+    ok 5 - physical UPPER releaseCommitId recorded; then lower
+      ---
+      duration_ms: 7.684316
+      ...
+    1..5
+ok 4 - P2-112c uuid-case route audit (sqljs)
+  ---
+  duration_ms: 222.435421
+  type: 'suite'
+  ...
+# Subtest: P2-112c uuid-case route audit (pglite)
+    # Subtest: validate (lower) -> valid
+    ok 1 - validate (lower) -> valid
+      ---
+      duration_ms: 28.907164
+      ...
+    # Subtest: reserve UPPER variants recorded; then lower reserve succeeds
+    ok 2 - reserve UPPER variants recorded; then lower reserve succeeds
+      ---
+      duration_ms: 102.310306
+      ...
+    # Subtest: commit UPPER reservationId recorded; then lower commit
+    ok 3 - commit UPPER reservationId recorded; then lower commit
+      ---
+      duration_ms: 38.739614
+      ...
+    # Subtest: verification (lower); handoff UPPER variants recorded; then lower handoff
+    ok 4 - verification (lower); handoff UPPER variants recorded; then lower handoff
+      ---
+      duration_ms: 114.934073
+      ...
+# P2-112c-audit[pglite] STATS {"validate/lower":{"status":200,"body":{"code":null,"message":"Presentation valid; not consumed","valid":true,"state":"active"},"deltas":{"visit_party":1,"audit_event":1,"idempotency_record":1}},"reserve/UPPER-path-visitId":{"status":409,"body":{"code":"VISIT_MISMATCH","message":"Student dismissal is associated with a different visit"},"deltas":{}},"reserve/UPPER-body-sessionId":{"status":409,"body":{"code":"VISIT_SESSION_MISMATCH","message":"Visit does not belong to session"},"deltas":{}},"reserveDel/UPPER-path-delegationId":{"status":409,"body":{"code":"VISIT_MISMATCH","message":"Delegation is not the recorded arriving party for this visit and student"},"deltas":{}},"reserveDel/UPPER-body-visitId":{"status":409,"body":{"code":"VISIT_MISMATCH","message":"Student dismissal is associated with a different visit"},"deltas":{}},"reserve/lower":{"status":200,"body":{"code":null,"message":null,"partyType":"delegate"},"deltas":{"release_reservation":1,"audit_event":1,"idempotency_record":1},"note":"upper 2xx: none"},"commit/UPPER-path-reservationId":{"status":200,"body":{"code":null,"message":null,"partyType":"delegate","delegationState":"consumed"},"deltas":{"audit_event":1,"idempotency_record":1,"delegation":"active/v1->consumed/v2"}},"commit/lower":{"status":409,"body":{"code":"ALREADY_CONSUMED","message":"Reservation already committed"},"deltas":{}},"verify/lower":{"status":201,"body":{"code":null,"message":null},"deltas":{"audit_event":1,"driver_verification":1,"idempotency_record":1}},"handoff/UPPER-body-visitId":{"status":409,"body":{"code":"NOT_ASSOCIATED","message":"Student is not associated with the active visit"},"deltas":{}},"handoff/UPPER-body-delegationId":{"status":403,"body":{"code":"AUTHORIZATION_INVALID","message":"No committed release authorization for this dismissal and visit"},"deltas":{}},"handoff/UPPER-body-verificationId":{"status":200,"body":{"code":null,"message":null,"state":"release_authorized"},"deltas":{"idempotency_record":1,"dismissal":"ready_for_pickup/v1->release_authorized/v2"}},"handoff/UPPER-path-dismissalId":{"status":403,"body":{"code":"NOT_READY","message":"Student must be ready_for_pickup before release authorization"},"deltas":{}},"handoff/lower":{"status":403,"body":{"code":"NOT_READY","message":"Student must be ready_for_pickup before release authorization"},"deltas":{}},"physical/UPPER-body-releaseCommitId":{"status":409,"body":{"code":"RELEASE_COMMIT_MISMATCH","message":"releaseCommitId does not match authorized release"},"deltas":{}},"physical/UPPER-path-dismissalId":{"status":200,"body":{"code":null,"message":null,"state":"handed_over"},"deltas":{"idempotency_record":1,"dismissal":"release_authorized/v2->handed_over/v3"}},"physical/lower":{"status":403,"body":{"code":"NOT_AUTHORIZED","message":"Physical handoff requires prior release_authorized state (INV-06)"},"deltas":{}}}
+    # Subtest: physical UPPER releaseCommitId recorded; then lower
+    ok 5 - physical UPPER releaseCommitId recorded; then lower
+      ---
+      duration_ms: 42.897541
+      ...
+    1..5
+ok 5 - P2-112c uuid-case route audit (pglite)
+  ---
+  duration_ms: 2326.843586
+  type: 'suite'
+  ...
+1..5
+# tests 23
+# suites 5
+# pass 23
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3006.750561

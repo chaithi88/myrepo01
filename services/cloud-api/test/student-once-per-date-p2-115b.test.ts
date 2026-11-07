@@ -1,3 +1,4 @@
+import {standardPartyFixture} from './helpers/standardPartyFixture.js';
 import {pickupPersonFixture} from './helpers/pickupPersonFixture.js';
 /**
  * TASK-P2-115b: a student is committed / handed over at most once per school date (fail closed), whatever the
@@ -97,6 +98,7 @@ for (const driver of TEST_DRIVERS) {
         `INSERT INTO student_dismissal (id, tenant_id, school_id, session_id, student_id, visit_id, state, version) VALUES (?, ?, ?, ?, ?, ?, 'ready_for_pickup', 1)`,
         [dis, IDS.tenant, IDS.schoolOak, session, J, visit],
       );
+      await standardPartyFixture(db,visit,J);
       return { session, visit, dis };
     }
     const verify = async (visitId: string) =>

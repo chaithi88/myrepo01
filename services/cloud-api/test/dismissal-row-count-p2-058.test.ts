@@ -1,3 +1,4 @@
+import {standardPartyFixture} from './helpers/standardPartyFixture.js';
 /**
  * TASK-P2-058 — Security P2-057s findings D-1..D-4 (defect fixes, no new policy).
  *  D-1 (MEDIUM): hold/retain (and every dismissal transition via applyTransition) and batch
@@ -96,6 +97,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
       );
       // P2-086 (R-2): handoff of a visit-less dismissal now requires the visit to carry the student.
       for (const st of studentIds) await db.run(`INSERT INTO visit_student (visit_id, student_id) VALUES (?, ?)`, [id, st]);
+      for(const student of studentIds)await standardPartyFixture(db,id,student);
       return id;
     }
     async function insertBatch(sid: string, state: string, version: number, visitIds: string[]): Promise<string> {

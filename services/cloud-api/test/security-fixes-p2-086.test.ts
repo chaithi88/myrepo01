@@ -1,3 +1,4 @@
+import {standardPartyFixture} from './helpers/standardPartyFixture.js';
 import {pickupPersonFixture} from './helpers/pickupPersonFixture.js';
 /**
  * TASK-P2-086 — Security P2-084s R-1/R-2/R-3 regressions (E1-E3, S3/S4/E5, D1).
@@ -329,6 +330,7 @@ for (const driver of TEST_DRIVERS) {
     it('control (Standard): visit-less dismissal + visit in its session carrying the student → 200, visit bound', async () => {
       const visit = await newVisit(stdSession, [IDS.studentJordan]);
       const dis = await newDismissal(stdSession, null);
+      await standardPartyFixture(db,visit,IDS.studentJordan);
       const h = await handoff(dis, visit);
       assert.equal(h.statusCode, 200, h.body);
       const row = await db.get<{ visit_id: string }>(`SELECT visit_id FROM student_dismissal WHERE id = ?`, [dis]);

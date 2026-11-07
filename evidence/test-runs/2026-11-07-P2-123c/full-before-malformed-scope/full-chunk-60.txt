@@ -1,0 +1,248 @@
+TAP version 13
+# Subtest: TASK-W1-012 RCC API gaps (hold/retain, list batches, snapshot)
+    # Subtest: GET /v1/batches?sessionId= lists school-scoped batches
+    ok 1 - GET /v1/batches?sessionId= lists school-scoped batches
+      ---
+      duration_ms: 65.336099
+      ...
+    # Subtest: POST dismissal hold → held; stale version 409; idempotent replay
+    ok 2 - POST dismissal hold → held; stale version 409; idempotent replay
+      ---
+      duration_ms: 22.532956
+      ...
+    # Subtest: POST dismissal retain → dismissed_other_method; wrong-school staff denied
+    ok 3 - POST dismissal retain → dismissed_other_method; wrong-school staff denied
+      ---
+      duration_ms: 18.272305
+      ...
+    # Subtest: POST batch hold → held; cross-school denial on foreign batch
+    ok 4 - POST batch hold → held; cross-school denial on foreign batch
+      ---
+      duration_ms: 19.111147
+      ...
+    # Subtest: GET session snapshot is poll-friendly with etag / 304
+    ok 5 - GET session snapshot is poll-friendly with etag / 304
+      ---
+      duration_ms: 54.086166
+      ...
+    1..5
+ok 1 - TASK-W1-012 RCC API gaps (hold/retain, list batches, snapshot)
+  ---
+  duration_ms: 319.793344
+  type: 'suite'
+  ...
+# [P2-088 NF-4 race sqljs guardian] rounds=25 exactlyOne200=25 outcomes={"200|409:ALREADY_CONSUMED":25} separateConnections=false
+# Subtest: P2-088 round 3 NF-4/5/7 (sqljs)
+    # Subtest: NF-4: 25 rounds concurrent double commit of one GUARDIAN reservation → exactly one 200 / one commit id / one audit row
+    ok 1 - NF-4: 25 rounds concurrent double commit of one GUARDIAN reservation → exactly one 200 / one commit id / one audit row
+      ---
+      duration_ms: 338.250695
+      ...
+# [P2-088 NF-4 race sqljs delegate] rounds=25 exactlyOne200=25 outcomes={"200|409:ALREADY_CONSUMED":25} separateConnections=false
+    # Subtest: NF-4: 25 rounds concurrent double commit of one DELEGATE reservation (party-neutral route) → exactly one 200, delegation consumed once
+    ok 2 - NF-4: 25 rounds concurrent double commit of one DELEGATE reservation (party-neutral route) → exactly one 200, delegation consumed once
+      ---
+      duration_ms: 186.037288
+      ...
+    # Subtest: NF-5: same Idempotency-Key from another actor, for another student, or another visit does not replay
+    ok 3 - NF-5: same Idempotency-Key from another actor, for another student, or another visit does not replay
+      ---
+      duration_ms: 12.451749
+      ...
+    # Subtest: NF-5 (delegation route): same Idempotency-Key for another visit or by another actor does not replay
+    ok 4 - NF-5 (delegation route): same Idempotency-Key for another visit or by another actor does not replay
+      ---
+      duration_ms: 11.410792
+      ...
+# [P2-088 NF-8 same-key race sqljs neutral] rounds=25 outcomes={"200:false|200:true":25,"commit:200:false|200:true":25} separateConnections=false
+    # Subtest: NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the party-neutral route → no 5xx, exactly one reservation
+    ok 5 - NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the party-neutral route → no 5xx, exactly one reservation
+      ---
+      duration_ms: 160.859744
+      ...
+# [P2-088 NF-8 same-key race sqljs delegation] rounds=25 outcomes={"200:false|200:true":25,"commit:200:false|200:true":25} separateConnections=false
+    # Subtest: NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the delegation route → no 5xx, exactly one reservation
+    ok 6 - NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the delegation route → no 5xx, exactly one reservation
+      ---
+      duration_ms: 180.797482
+      ...
+    # Subtest: NF-7: audit state_version reflects the row version after the write (reserve 1, commit 2; delegate commit records delegation version)
+    ok 7 - NF-7: audit state_version reflects the row version after the write (reserve 1, commit 2; delegate commit records delegation version)
+      ---
+      duration_ms: 12.599837
+      ...
+    1..7
+ok 2 - P2-088 round 3 NF-4/5/7 (sqljs)
+  ---
+  duration_ms: 1098.75319
+  type: 'suite'
+  ...
+# [P2-088 NF-4 race pglite guardian] rounds=25 exactlyOne200=25 outcomes={"200|409:ALREADY_CONSUMED":25} separateConnections=false
+# Subtest: P2-088 round 3 NF-4/5/7 (pglite)
+    # Subtest: NF-4: 25 rounds concurrent double commit of one GUARDIAN reservation → exactly one 200 / one commit id / one audit row
+    ok 1 - NF-4: 25 rounds concurrent double commit of one GUARDIAN reservation → exactly one 200 / one commit id / one audit row
+      ---
+      duration_ms: 1205.07164
+      ...
+# [P2-088 NF-4 race pglite delegate] rounds=25 exactlyOne200=25 outcomes={"200|409:ALREADY_CONSUMED":25} separateConnections=false
+    # Subtest: NF-4: 25 rounds concurrent double commit of one DELEGATE reservation (party-neutral route) → exactly one 200, delegation consumed once
+    ok 2 - NF-4: 25 rounds concurrent double commit of one DELEGATE reservation (party-neutral route) → exactly one 200, delegation consumed once
+      ---
+      duration_ms: 1369.761999
+      ...
+    # Subtest: NF-5: same Idempotency-Key from another actor, for another student, or another visit does not replay
+    ok 3 - NF-5: same Idempotency-Key from another actor, for another student, or another visit does not replay
+      ---
+      duration_ms: 74.090333
+      ...
+    # Subtest: NF-5 (delegation route): same Idempotency-Key for another visit or by another actor does not replay
+    ok 4 - NF-5 (delegation route): same Idempotency-Key for another visit or by another actor does not replay
+      ---
+      duration_ms: 67.099068
+      ...
+# [P2-088 NF-8 same-key race pglite neutral] rounds=25 outcomes={"200:false|200:true":25,"commit:200:false|200:true":25} separateConnections=false
+    # Subtest: NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the party-neutral route → no 5xx, exactly one reservation
+    ok 5 - NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the party-neutral route → no 5xx, exactly one reservation
+      ---
+      duration_ms: 1023.471379
+      ...
+# [P2-088 NF-8 same-key race pglite delegation] rounds=25 outcomes={"200:false|200:true":25,"commit:200:false|200:true":25} separateConnections=false
+    # Subtest: NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the delegation route → no 5xx, exactly one reservation
+    ok 6 - NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the delegation route → no 5xx, exactly one reservation
+      ---
+      duration_ms: 1248.217008
+      ...
+    # Subtest: NF-7: audit state_version reflects the row version after the write (reserve 1, commit 2; delegate commit records delegation version)
+    ok 7 - NF-7: audit state_version reflects the row version after the write (reserve 1, commit 2; delegate commit records delegation version)
+      ---
+      duration_ms: 76.280509
+      ...
+    1..7
+ok 3 - P2-088 round 3 NF-4/5/7 (pglite)
+  ---
+  duration_ms: 7149.856112
+  type: 'suite'
+  ...
+# Subtest: P2-082 restricted/expired/unlinked delegation creator fails family match (sqljs)
+    # Subtest: creator restricted after QR validate → reserve-release 409 VISIT_MISMATCH, nothing written, delegation unchanged
+    ok 1 - creator restricted after QR validate → reserve-release 409 VISIT_MISMATCH, nothing written, delegation unchanged
+      ---
+      duration_ms: 26.553404
+      ...
+    # Subtest: creator restricted between reserve and commit → commit-consumption 409 VISIT_MISMATCH (in-tx), lock untouched
+    ok 2 - creator restricted between reserve and commit → commit-consumption 409 VISIT_MISMATCH (in-tx), lock untouched
+      ---
+      duration_ms: 155.191307
+      ...
+    # Subtest: creator expired after QR validate → reserve-release 409 VISIT_MISMATCH, nothing written, delegation unchanged
+    ok 3 - creator expired after QR validate → reserve-release 409 VISIT_MISMATCH, nothing written, delegation unchanged
+      ---
+      duration_ms: 7.250792
+      ...
+    # Subtest: creator expired between reserve and commit → commit-consumption 409 VISIT_MISMATCH (in-tx), lock untouched
+    ok 4 - creator expired between reserve and commit → commit-consumption 409 VISIT_MISMATCH (in-tx), lock untouched
+      ---
+      duration_ms: 10.609921
+      ...
+    # Subtest: creator unlinked after QR validate → reserve-release 409 VISIT_MISMATCH, nothing written, delegation unchanged
+    ok 5 - creator unlinked after QR validate → reserve-release 409 VISIT_MISMATCH, nothing written, delegation unchanged
+      ---
+      duration_ms: 8.119523
+      ...
+    # Subtest: creator unlinked between reserve and commit → commit-consumption 409 VISIT_MISMATCH (in-tx), lock untouched
+    ok 6 - creator unlinked between reserve and commit → commit-consumption 409 VISIT_MISMATCH (in-tx), lock untouched
+      ---
+      duration_ms: 9.459843
+      ...
+    # Subtest: N-2 multi-row creator (active unrestricted + active restricted, unrestricted-first) → reserve 409 VISIT_MISMATCH
+    ok 7 - N-2 multi-row creator (active unrestricted + active restricted, unrestricted-first) → reserve 409 VISIT_MISMATCH
+      ---
+      duration_ms: 6.775741
+      ...
+    # Subtest: N-2 multi-row creator (active unrestricted + active restricted, restricted-first) → reserve 409 VISIT_MISMATCH
+    ok 8 - N-2 multi-row creator (active unrestricted + active restricted, restricted-first) → reserve 409 VISIT_MISMATCH
+      ---
+      duration_ms: 9.788592
+      ...
+    # Subtest: N-2 multi-row creator (expired restricted row + active unrestricted row) → eligible, reserve 200
+    ok 9 - N-2 multi-row creator (expired restricted row + active unrestricted row) → eligible, reserve 200
+      ---
+      duration_ms: 5.891303
+      ...
+    # Subtest: unrestricted creator control: QR validate → reserve 200 → commit 200
+    ok 10 - unrestricted creator control: QR validate → reserve 200 → commit 200
+      ---
+      duration_ms: 7.954353
+      ...
+    1..10
+ok 4 - P2-082 restricted/expired/unlinked delegation creator fails family match (sqljs)
+  ---
+  duration_ms: 447.365167
+  type: 'suite'
+  ...
+# Subtest: P2-082 restricted/expired/unlinked delegation creator fails family match (pglite)
+    # Subtest: creator restricted after QR validate → reserve-release 409 VISIT_MISMATCH, nothing written, delegation unchanged
+    ok 1 - creator restricted after QR validate → reserve-release 409 VISIT_MISMATCH, nothing written, delegation unchanged
+      ---
+      duration_ms: 45.744572
+      ...
+    # Subtest: creator restricted between reserve and commit → commit-consumption 409 VISIT_MISMATCH (in-tx), lock untouched
+    ok 2 - creator restricted between reserve and commit → commit-consumption 409 VISIT_MISMATCH (in-tx), lock untouched
+      ---
+      duration_ms: 54.184323
+      ...
+    # Subtest: creator expired after QR validate → reserve-release 409 VISIT_MISMATCH, nothing written, delegation unchanged
+    ok 3 - creator expired after QR validate → reserve-release 409 VISIT_MISMATCH, nothing written, delegation unchanged
+      ---
+      duration_ms: 29.257054
+      ...
+    # Subtest: creator expired between reserve and commit → commit-consumption 409 VISIT_MISMATCH (in-tx), lock untouched
+    ok 4 - creator expired between reserve and commit → commit-consumption 409 VISIT_MISMATCH (in-tx), lock untouched
+      ---
+      duration_ms: 50.642114
+      ...
+    # Subtest: creator unlinked after QR validate → reserve-release 409 VISIT_MISMATCH, nothing written, delegation unchanged
+    ok 5 - creator unlinked after QR validate → reserve-release 409 VISIT_MISMATCH, nothing written, delegation unchanged
+      ---
+      duration_ms: 34.422639
+      ...
+    # Subtest: creator unlinked between reserve and commit → commit-consumption 409 VISIT_MISMATCH (in-tx), lock untouched
+    ok 6 - creator unlinked between reserve and commit → commit-consumption 409 VISIT_MISMATCH (in-tx), lock untouched
+      ---
+      duration_ms: 47.520573
+      ...
+    # Subtest: N-2 multi-row creator (active unrestricted + active restricted, unrestricted-first) → reserve 409 VISIT_MISMATCH
+    ok 7 - N-2 multi-row creator (active unrestricted + active restricted, unrestricted-first) → reserve 409 VISIT_MISMATCH
+      ---
+      duration_ms: 31.368672
+      ...
+    # Subtest: N-2 multi-row creator (active unrestricted + active restricted, restricted-first) → reserve 409 VISIT_MISMATCH
+    ok 8 - N-2 multi-row creator (active unrestricted + active restricted, restricted-first) → reserve 409 VISIT_MISMATCH
+      ---
+      duration_ms: 30.636385
+      ...
+    # Subtest: N-2 multi-row creator (expired restricted row + active unrestricted row) → eligible, reserve 200
+    ok 9 - N-2 multi-row creator (expired restricted row + active unrestricted row) → eligible, reserve 200
+      ---
+      duration_ms: 27.207068
+      ...
+    # Subtest: unrestricted creator control: QR validate → reserve 200 → commit 200
+    ok 10 - unrestricted creator control: QR validate → reserve 200 → commit 200
+      ---
+      duration_ms: 43.02162
+      ...
+    1..10
+ok 5 - P2-082 restricted/expired/unlinked delegation creator fails family match (pglite)
+  ---
+  duration_ms: 2420.054855
+  type: 'suite'
+  ...
+1..5
+# tests 39
+# suites 5
+# pass 39
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 8809.597576

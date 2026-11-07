@@ -1,3 +1,4 @@
+import {assertDelegationEligible} from '../services/rf5Eligibility.js';
 import {assertDriverPersonBound} from '../services/pickupPersonBinding.js';
 import { assertCachedReleaseUsable } from '../services/releaseAvailability.js';
 import type { FastifyInstance } from 'fastify';
@@ -724,7 +725,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       key,
       requestBody: req.body,
     });
-    if (replay) { await assertCachedReleaseUsable(db,actor.schoolId,replay.body); return reply.status(replay.status).send(replay.body); }
+    if (replay) { await assertCachedReleaseUsable(db,actor.schoolId,replay.body,true); return reply.status(replay.status).send(replay.body); }
 
     const body = await dismissals.authorizeRelease(db, actor, req.params.dismissalId, req.body, key);
     await completeIdempotent(db, {
@@ -755,7 +756,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       key,
       requestBody: req.body,
     });
-    if (replay) { await assertCachedReleaseUsable(db,actor.schoolId,replay.body); return reply.status(replay.status).send(replay.body); }
+    if (replay) { await assertCachedReleaseUsable(db,actor.schoolId,replay.body,true); return reply.status(replay.status).send(replay.body); }
 
     const body = await dismissals.confirmPhysicalHandoff(
       db,
@@ -1298,14 +1299,14 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       key,
       requestBody: req.body,
     });
-    if (replay) return reply.status(replay.status).send(replay.body);
+    if(replay){await delegations.assertCreateReplayEligible(db,actor,String((replay.body as {delegationId?:string}).delegationId??target));return reply.status(replay.status).send(replay.body);}
 
     // P2-110: the delegation, its claim and the idempotency record are written in ONE transaction. A concurrent
     // same-key create that stored its record first wins; this one rolls back and gets that record's replay
     // (201, same delegation, no claimToken) or 409 IDEMPOTENCY_KEY_REUSE. Never a 5xx, never a second delegation.
     const done = await createIdempotentInTx(
       db,
-      { actorId: actor.actorId, route, target, key, requestBody: req.body, status: 201 },
+      { actorId: actor.actorId, route, target, key, requestBody: req.body, status: 201, beforeReplay: async(b)=>delegations.assertCreateReplayEligible(db,actor,String((b as {delegationId:string}).delegationId)) },
       () => delegations.createDelegation(db, actor, req.body),
       // P2-105b (NF-15): never persist the plaintext claimToken; a replay returns the delegation without it.
       (body) => delegations.delegationIdempotencyBody(body),
@@ -1339,7 +1340,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       key,
       requestBody: req.body,
     });
-    if (replay) return reply.status(replay.status).send(replay.body);
+    if(replay){await assertDelegationEligible(db,actor.schoolId,String((replay.body as {delegationId?:string}).delegationId??target));return reply.status(replay.status).send(replay.body);}
 
     const body = await delegations.revokeDelegation(
       db,
@@ -1375,7 +1376,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       key,
       requestBody: req.body,
     });
-    if (replay) return reply.status(replay.status).send(replay.body);
+    if(replay){if((replay.body as {valid?:boolean}).valid)return reply.status(200).send(await authzProtocol.validateQrPresentation(db,actor,req.body,true));return reply.status(replay.status).send(replay.body);}
 
     const body = await authzProtocol.validateQrPresentation(db, actor, req.body);
     await completeIdempotent(db, {
@@ -1438,6 +1439,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       requestBody: req.body,
       status: 200,
       body,
+      beforeReplay: (b)=>assertCachedReleaseUsable(db,actor.schoolId,b),
     });
     // P2-088 NF-8: concurrent same-key loser → stored-body replay or 409, never a 500.
     return reply.status(done.status).send(done.body);
@@ -1484,6 +1486,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       requestBody: req.body,
       status: 200,
       body,
+      beforeReplay: (b)=>assertCachedReleaseUsable(db,actor.schoolId,b),
     });
     // P2-088 NF-8: concurrent same-key loser → stored-body replay or 409, never a 500.
     return reply.status(done.status).send(done.body);
@@ -1522,7 +1525,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       req.body,
       key,
     );
-    const done = await completeIdempotentOrReplay(db, { actorId: actor.actorId, route, target, key, requestBody: req.body, status: 200, body });
+    const done = await completeIdempotentOrReplay(db, { actorId: actor.actorId, route, target, key, requestBody: req.body, status: 200, body, beforeReplay: (b)=>assertCachedReleaseUsable(db,actor.schoolId,b) });
     // P2-088 NF-8: concurrent same-key loser → stored-body replay or 409, never a 500.
     return reply.status(done.status).send(done.body);
   });
@@ -1547,7 +1550,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       return reply.status(replay.status).send(b);
     }
     const body = await authzProtocol.commitReservation(db, actor, req.params.reservationId, req.body, key);
-    const done = await completeIdempotentOrReplay(db, { actorId: actor.actorId, route, target, key, requestBody: req.body, status: 200, body });
+    const done = await completeIdempotentOrReplay(db, { actorId: actor.actorId, route, target, key, requestBody: req.body, status: 200, body, beforeReplay: (b)=>assertCachedReleaseUsable(db,actor.schoolId,b) });
     // P2-088 NF-8: concurrent same-key loser → stored-body replay or 409, never a 500.
     return reply.status(done.status).send(done.body);
   });

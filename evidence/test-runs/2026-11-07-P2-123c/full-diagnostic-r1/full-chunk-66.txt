@@ -1,0 +1,424 @@
+TAP version 13
+# Subtest: TASK-W1-023 / SEC-001 role gates
+    # Subtest: seed roles: admin / verifier / classroom / rcc+pickup distinct
+    ok 1 - seed roles: admin / verifier / classroom / rcc+pickup distinct
+      ---
+      duration_ms: 17.500902
+      ...
+    # Subtest: classroom_staff denied session create (403 ROLE_DENIED)
+    ok 2 - classroom_staff denied session create (403 ROLE_DENIED)
+      ---
+      duration_ms: 28.091758
+      ...
+    # Subtest: classroom_staff denied visit create / batch lock
+    ok 3 - classroom_staff denied visit create / batch lock
+      ---
+      duration_ms: 14.520446
+      ...
+    # Subtest: classroom_staff denied handoff and confirm-physical-handoff
+    ok 4 - classroom_staff denied handoff and confirm-physical-handoff
+      ---
+      duration_ms: 23.319975
+      ...
+    # Subtest: classroom_staff and rcc_operator denied Enhanced verification write
+    ok 5 - classroom_staff and rcc_operator denied Enhanced verification write
+      ---
+      duration_ms: 12.742643
+      ...
+    # Subtest: school_admin can create/start/close; classroom cannot close
+    ok 6 - school_admin can create/start/close; classroom cannot close
+      ---
+      duration_ms: 8.029251
+      ...
+    # Subtest: classroom can ack/ready; RCC cannot ack staging
+    ok 7 - classroom can ack/ready; RCC cannot ack staging
+      ---
+      duration_ms: 13.893562
+      ...
+    # Subtest: cross-school denial still fires before/alongside role checks
+    ok 8 - cross-school denial still fires before/alongside role checks
+      ---
+      duration_ms: 1.196299
+      ...
+    # Subtest: classroom denied dismissal hold/retain
+    ok 9 - classroom denied dismissal hold/retain
+      ---
+      duration_ms: 14.794369
+      ...
+    1..9
+ok 1 - TASK-W1-023 / SEC-001 role gates
+  ---
+  duration_ms: 257.103008
+  type: 'suite'
+  ...
+# Subtest: P2-056 Security fixes (sqljs)
+    # Subtest: NEW-3 repro: guardian and device_adapter GET /v1/dismissals → 403 ROLE_DENIED, same as snapshot and SSE
+    ok 1 - NEW-3 repro: guardian and device_adapter GET /v1/dismissals → 403 ROLE_DENIED, same as snapshot and SSE
+      ---
+      duration_ms: 16.492908
+      ...
+    # Subtest: NEW-3: every LIVE_SESSION_READ_ROLES staff role still reads list, snapshot and SSE (200) with identical rows
+    ok 2 - NEW-3: every LIVE_SESSION_READ_ROLES staff role still reads list, snapshot and SSE (200) with identical rows
+      ---
+      duration_ms: 634.868124
+      ...
+    # Subtest: 4a repro: custody keys on POST hold → 422 RESTRICTION_DETAIL_FORBIDDEN, nothing written
+    ok 3 - 4a repro: custody keys on POST hold → 422 RESTRICTION_DETAIL_FORBIDDEN, nothing written
+      ---
+      duration_ms: 14.473457
+      ...
+    # Subtest: 4a repro: custody keys on POST retain → 422 RESTRICTION_DETAIL_FORBIDDEN, nothing written
+    ok 4 - 4a repro: custody keys on POST retain → 422 RESTRICTION_DETAIL_FORBIDDEN, nothing written
+      ---
+      duration_ms: 12.878624
+      ...
+    # Subtest: NEW-2 repro (approval): owner change lands between pre-check and write → 409 STALE_VERSION, nothing written
+    ok 5 - NEW-2 repro (approval): owner change lands between pre-check and write → 409 STALE_VERSION, nothing written
+      ---
+      duration_ms: 27.874662
+      ...
+    # Subtest: NEW-2 (approval): a caller who became owner in the window still gets 403 SELF_APPROVAL_FORBIDDEN first
+    ok 6 - NEW-2 (approval): a caller who became owner in the window still gets 403 SELF_APPROVAL_FORBIDDEN first
+      ---
+      duration_ms: 12.997762
+      ...
+    # Subtest: NEW-2 repro (proposal): owner change lands between pre-check and write → 409 STALE_VERSION, nothing written
+    ok 7 - NEW-2 repro (proposal): owner change lands between pre-check and write → 409 STALE_VERSION, nothing written
+      ---
+      duration_ms: 9.397355
+      ...
+    # Subtest: NEW-2 (proposal): a superseding proposal racing an existing approval does not invalidate it at a stale version
+    ok 8 - NEW-2 (proposal): a superseding proposal racing an existing approval does not invalidate it at a stale version
+      ---
+      duration_ms: 8.579747
+      ...
+    # Subtest: body over 1 MiB → 413 PAYLOAD_TOO_LARGE (not 500), nothing written
+    ok 9 - body over 1 MiB → 413 PAYLOAD_TOO_LARGE (not 500), nothing written
+      ---
+      duration_ms: 14.627041
+      ...
+    # Subtest: malformed or empty JSON body → 400 VALIDATION (not 500), nothing written
+    ok 10 - malformed or empty JSON body → 400 VALIDATION (not 500), nothing written
+      ---
+      duration_ms: 16.84103
+      ...
+    1..10
+ok 2 - P2-056 Security fixes (sqljs)
+  ---
+  duration_ms: 962.793237
+  type: 'suite'
+  ...
+# Subtest: P2-056 Security fixes (pglite)
+    # Subtest: NEW-3 repro: guardian and device_adapter GET /v1/dismissals → 403 ROLE_DENIED, same as snapshot and SSE
+    ok 1 - NEW-3 repro: guardian and device_adapter GET /v1/dismissals → 403 ROLE_DENIED, same as snapshot and SSE
+      ---
+      duration_ms: 36.671592
+      ...
+    # Subtest: NEW-3: every LIVE_SESSION_READ_ROLES staff role still reads list, snapshot and SSE (200) with identical rows
+    ok 2 - NEW-3: every LIVE_SESSION_READ_ROLES staff role still reads list, snapshot and SSE (200) with identical rows
+      ---
+      duration_ms: 734.998957
+      ...
+    # Subtest: 4a repro: custody keys on POST hold → 422 RESTRICTION_DETAIL_FORBIDDEN, nothing written
+    ok 3 - 4a repro: custody keys on POST hold → 422 RESTRICTION_DETAIL_FORBIDDEN, nothing written
+      ---
+      duration_ms: 56.686183
+      ...
+    # Subtest: 4a repro: custody keys on POST retain → 422 RESTRICTION_DETAIL_FORBIDDEN, nothing written
+    ok 4 - 4a repro: custody keys on POST retain → 422 RESTRICTION_DETAIL_FORBIDDEN, nothing written
+      ---
+      duration_ms: 51.235145
+      ...
+    # Subtest: NEW-2 repro (approval): owner change lands between pre-check and write → 409 STALE_VERSION, nothing written
+    ok 5 - NEW-2 repro (approval): owner change lands between pre-check and write → 409 STALE_VERSION, nothing written
+      ---
+      duration_ms: 71.465956
+      ...
+    # Subtest: NEW-2 (approval): a caller who became owner in the window still gets 403 SELF_APPROVAL_FORBIDDEN first
+    ok 6 - NEW-2 (approval): a caller who became owner in the window still gets 403 SELF_APPROVAL_FORBIDDEN first
+      ---
+      duration_ms: 42.746509
+      ...
+    # Subtest: NEW-2 repro (proposal): owner change lands between pre-check and write → 409 STALE_VERSION, nothing written
+    ok 7 - NEW-2 repro (proposal): owner change lands between pre-check and write → 409 STALE_VERSION, nothing written
+      ---
+      duration_ms: 39.413871
+      ...
+    # Subtest: NEW-2 (proposal): a superseding proposal racing an existing approval does not invalidate it at a stale version
+    ok 8 - NEW-2 (proposal): a superseding proposal racing an existing approval does not invalidate it at a stale version
+      ---
+      duration_ms: 43.432702
+      ...
+    # Subtest: body over 1 MiB → 413 PAYLOAD_TOO_LARGE (not 500), nothing written
+    ok 9 - body over 1 MiB → 413 PAYLOAD_TOO_LARGE (not 500), nothing written
+      ---
+      duration_ms: 32.31155
+      ...
+    # Subtest: malformed or empty JSON body → 400 VALIDATION (not 500), nothing written
+    ok 10 - malformed or empty JSON body → 400 VALIDATION (not 500), nothing written
+      ---
+      duration_ms: 45.153354
+      ...
+    1..10
+ok 3 - P2-056 Security fixes (pglite)
+  ---
+  duration_ms: 3138.128999
+  type: 'suite'
+  ...
+# Subtest: P2-056 contract alignment (OpenAPI on main e4a0513, P2-048g)
+    # Subtest: GET /dismissals is contracted to LIVE_SESSION_READ_ROLES with guardian/device_adapter ROLE_DENIED
+    ok 1 - GET /dismissals is contracted to LIVE_SESSION_READ_ROLES with guardian/device_adapter ROLE_DENIED
+      ---
+      duration_ms: 0.192351
+      ...
+    # Subtest: 413 PayloadTooLarge (ErrorBody, 1 MiB) is referenced on hold, proposal, approval and owner routes
+    ok 2 - 413 PayloadTooLarge (ErrorBody, 1 MiB) is referenced on hold, proposal, approval and owner routes
+      ---
+      duration_ms: 0.123761
+      ...
+    # Subtest: hold contracts 422 RESTRICTION_DETAIL_FORBIDDEN for custody keys
+    ok 3 - hold contracts 422 RESTRICTION_DETAIL_FORBIDDEN for custody keys
+      ---
+      duration_ms: 0.114269
+      ...
+    1..3
+ok 4 - P2-056 contract alignment (OpenAPI on main e4a0513, P2-048g)
+  ---
+  duration_ms: 0.54152
+  type: 'suite'
+  ...
+# Subtest: P2-086 release-path security fixes (sqljs)
+    # Subtest: E1: Enhanced handoff by a restricted guardian (F-1 case), verified, no reserve/commit → 409 AUTHORIZATION_INVALID, nothing written
+    ok 1 - E1: Enhanced handoff by a restricted guardian (F-1 case), verified, no reserve/commit → 409 AUTHORIZATION_INVALID, nothing written
+      ---
+      duration_ms: 32.700158
+      ...
+    # Subtest: E2: Enhanced handoff for a restricted creator's delegate (N-1 case), verified, no commit → 409 AUTHORIZATION_INVALID, nothing written
+    ok 2 - E2: Enhanced handoff for a restricted creator's delegate (N-1 case), verified, no commit → 409 AUTHORIZATION_INVALID, nothing written
+      ---
+      duration_ms: 13.818198
+      ...
+    # Subtest: E3: committed reservation exists but for a DIFFERENT visit → handoff on this visit 409 AUTHORIZATION_INVALID, nothing written
+    ok 3 - E3: committed reservation exists but for a DIFFERENT visit → handoff on this visit 409 AUTHORIZATION_INVALID, nothing written
+      ---
+      duration_ms: 21.445711
+      ...
+    # Subtest: control: QR validate → reserve → commit → verified handoff 200; releaseCommitId is the cloud commit id → confirm-physical-handoff 200
+    ok 4 - control: QR validate → reserve → commit → verified handoff 200; releaseCommitId is the cloud commit id → confirm-physical-handoff 200
+      ---
+      duration_ms: 19.860655
+      ...
+    # Subtest: E4: a commit for a SIBLING / other student on the SAME visit does not satisfy this dismissal → 403 AUTHORIZATION_INVALID, nothing written
+    ok 5 - E4: a commit for a SIBLING / other student on the SAME visit does not satisfy this dismissal → 403 AUTHORIZATION_INVALID, nothing written
+      ---
+      duration_ms: 4.875102
+      ...
+    # Subtest: E4b: a commit for the SAME student on ANOTHER visit (bound dismissal) → 403 AUTHORIZATION_INVALID, nothing written
+    ok 6 - E4b: a commit for the SAME student on ANOTHER visit (bound dismissal) → 403 AUTHORIZATION_INVALID, nothing written
+      ---
+      duration_ms: 4.879911
+      ...
+    # Subtest: E4c: delegationId that is not the consumed delegation → 403 AUTHORIZATION_INVALID, nothing written
+    ok 7 - E4c: delegationId that is not the consumed delegation → 403 AUTHORIZATION_INVALID, nothing written
+      ---
+      duration_ms: 5.995636
+      ...
+    # Subtest: E4d: a commit already bound to another dismissal cannot be reused → 403 AUTHORIZATION_INVALID
+    ok 8 - E4d: a commit already bound to another dismissal cannot be reused → 403 AUTHORIZATION_INVALID
+      ---
+      duration_ms: 5.317235
+      ...
+    # Subtest: OPEN-1 (P2-088): guardian arrival can no longer spend another delegation (D4/NF-1 → 409 VISIT_MISMATCH); guardian reserve → commit on the party-neutral routes → verified handoff 200
+    ok 9 - OPEN-1 (P2-088): guardian arrival can no longer spend another delegation (D4/NF-1 → 409 VISIT_MISMATCH); guardian reserve → commit on the party-neutral routes → verified handoff 200
+      ---
+      duration_ms: 13.876417
+      ...
+    # Subtest: OPEN-1: linked guardian arrival with NO delegation → no reserve path (reserve on an unknown delegation id → 404 NOT_FOUND); handoff 403 AUTHORIZATION_INVALID
+    ok 10 - OPEN-1: linked guardian arrival with NO delegation → no reserve path (reserve on an unknown delegation id → 404 NOT_FOUND); handoff 403 AUTHORIZATION_INVALID
+      ---
+      duration_ms: 6.528828
+      ...
+    # Subtest: E3b: the verification gate still has precedence — unverified Enhanced handoff → 403 DRIVER_VERIFICATION_REQUIRED
+    ok 11 - E3b: the verification gate still has precedence — unverified Enhanced handoff → 403 DRIVER_VERIFICATION_REQUIRED
+      ---
+      duration_ms: 2.943011
+      ...
+    # Subtest: S3 (Standard): visit-less dismissal + visit in session that does NOT carry the student → 403 NOT_ASSOCIATED, nothing written
+    ok 12 - S3 (Standard): visit-less dismissal + visit in session that does NOT carry the student → 403 NOT_ASSOCIATED, nothing written
+      ---
+      duration_ms: 2.812223
+      ...
+    # Subtest: S4 (Standard): visit-less dismissal + visit from ANOTHER session (carrying the student) → 403 NOT_ASSOCIATED, nothing written
+    ok 13 - S4 (Standard): visit-less dismissal + visit from ANOTHER session (carrying the student) → 403 NOT_ASSOCIATED, nothing written
+      ---
+      duration_ms: 2.938986
+      ...
+    # Subtest: E5 (Enhanced): visit-less dismissal + visit not carrying the student → 403 NOT_ASSOCIATED, nothing written
+    ok 14 - E5 (Enhanced): visit-less dismissal + visit not carrying the student → 403 NOT_ASSOCIATED, nothing written
+      ---
+      duration_ms: 5.2488
+      ...
+    # Subtest: control (Standard): visit-less dismissal + visit in its session carrying the student → 200, visit bound
+    not ok 15 - control (Standard): visit-less dismissal + visit in its session carrying the student → 200, visit bound
+      ---
+      duration_ms: 5.801007
+      location: '/workspace/rideguard-wt-backend-P2-123c/services/cloud-api/test/security-fixes-p2-086.test.ts:5:6570'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"AUTHORIZATION_INVALID","message":"No committed release authorization for this dismissal and visit","requestId":"req_mw6yjwqc_jtyu7e"}
+        
+        403 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123c/services/cloud-api/test/security-fixes-p2-086.test.ts:333:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: D1: creator restricted → staff QR validate valid:false GRANT_NOT_ACTIVE (neutral), no visit_party, delegation unchanged
+    ok 16 - D1: creator restricted → staff QR validate valid:false GRANT_NOT_ACTIVE (neutral), no visit_party, delegation unchanged
+      ---
+      duration_ms: 4.243401
+      ...
+    # Subtest: D1: creator restricted → delegate pass outcome "unavailable", no presentation minted, delegation unchanged; eligible control → "eligible"
+    ok 17 - D1: creator restricted → delegate pass outcome "unavailable", no presentation minted, delegation unchanged; eligible control → "eligible"
+      ---
+      duration_ms: 10.132803
+      ...
+    1..17
+not ok 5 - P2-086 release-path security fixes (sqljs)
+  ---
+  duration_ms: 334.565376
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-P2-123c/services/cloud-api/test/security-fixes-p2-086.test.ts:1:830'
+  failureType: 'subtestsFailed'
+  error: '1 subtest failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: P2-086 release-path security fixes (pglite)
+    # Subtest: E1: Enhanced handoff by a restricted guardian (F-1 case), verified, no reserve/commit → 409 AUTHORIZATION_INVALID, nothing written
+    ok 1 - E1: Enhanced handoff by a restricted guardian (F-1 case), verified, no reserve/commit → 409 AUTHORIZATION_INVALID, nothing written
+      ---
+      duration_ms: 36.08456
+      ...
+    # Subtest: E2: Enhanced handoff for a restricted creator's delegate (N-1 case), verified, no commit → 409 AUTHORIZATION_INVALID, nothing written
+    ok 2 - E2: Enhanced handoff for a restricted creator's delegate (N-1 case), verified, no commit → 409 AUTHORIZATION_INVALID, nothing written
+      ---
+      duration_ms: 44.330243
+      ...
+    # Subtest: E3: committed reservation exists but for a DIFFERENT visit → handoff on this visit 409 AUTHORIZATION_INVALID, nothing written
+    ok 3 - E3: committed reservation exists but for a DIFFERENT visit → handoff on this visit 409 AUTHORIZATION_INVALID, nothing written
+      ---
+      duration_ms: 80.624513
+      ...
+    # Subtest: control: QR validate → reserve → commit → verified handoff 200; releaseCommitId is the cloud commit id → confirm-physical-handoff 200
+    ok 4 - control: QR validate → reserve → commit → verified handoff 200; releaseCommitId is the cloud commit id → confirm-physical-handoff 200
+      ---
+      duration_ms: 80.877191
+      ...
+    # Subtest: E4: a commit for a SIBLING / other student on the SAME visit does not satisfy this dismissal → 403 AUTHORIZATION_INVALID, nothing written
+    ok 5 - E4: a commit for a SIBLING / other student on the SAME visit does not satisfy this dismissal → 403 AUTHORIZATION_INVALID, nothing written
+      ---
+      duration_ms: 22.601155
+      ...
+    # Subtest: E4b: a commit for the SAME student on ANOTHER visit (bound dismissal) → 403 AUTHORIZATION_INVALID, nothing written
+    ok 6 - E4b: a commit for the SAME student on ANOTHER visit (bound dismissal) → 403 AUTHORIZATION_INVALID, nothing written
+      ---
+      duration_ms: 25.019046
+      ...
+    # Subtest: E4c: delegationId that is not the consumed delegation → 403 AUTHORIZATION_INVALID, nothing written
+    ok 7 - E4c: delegationId that is not the consumed delegation → 403 AUTHORIZATION_INVALID, nothing written
+      ---
+      duration_ms: 19.484493
+      ...
+    # Subtest: E4d: a commit already bound to another dismissal cannot be reused → 403 AUTHORIZATION_INVALID
+    ok 8 - E4d: a commit already bound to another dismissal cannot be reused → 403 AUTHORIZATION_INVALID
+      ---
+      duration_ms: 26.72327
+      ...
+    # Subtest: OPEN-1 (P2-088): guardian arrival can no longer spend another delegation (D4/NF-1 → 409 VISIT_MISMATCH); guardian reserve → commit on the party-neutral routes → verified handoff 200
+    ok 9 - OPEN-1 (P2-088): guardian arrival can no longer spend another delegation (D4/NF-1 → 409 VISIT_MISMATCH); guardian reserve → commit on the party-neutral routes → verified handoff 200
+      ---
+      duration_ms: 77.312765
+      ...
+    # Subtest: OPEN-1: linked guardian arrival with NO delegation → no reserve path (reserve on an unknown delegation id → 404 NOT_FOUND); handoff 403 AUTHORIZATION_INVALID
+    ok 10 - OPEN-1: linked guardian arrival with NO delegation → no reserve path (reserve on an unknown delegation id → 404 NOT_FOUND); handoff 403 AUTHORIZATION_INVALID
+      ---
+      duration_ms: 31.114283
+      ...
+    # Subtest: E3b: the verification gate still has precedence — unverified Enhanced handoff → 403 DRIVER_VERIFICATION_REQUIRED
+    ok 11 - E3b: the verification gate still has precedence — unverified Enhanced handoff → 403 DRIVER_VERIFICATION_REQUIRED
+      ---
+      duration_ms: 18.780943
+      ...
+    # Subtest: S3 (Standard): visit-less dismissal + visit in session that does NOT carry the student → 403 NOT_ASSOCIATED, nothing written
+    ok 12 - S3 (Standard): visit-less dismissal + visit in session that does NOT carry the student → 403 NOT_ASSOCIATED, nothing written
+      ---
+      duration_ms: 12.484221
+      ...
+    # Subtest: S4 (Standard): visit-less dismissal + visit from ANOTHER session (carrying the student) → 403 NOT_ASSOCIATED, nothing written
+    ok 13 - S4 (Standard): visit-less dismissal + visit from ANOTHER session (carrying the student) → 403 NOT_ASSOCIATED, nothing written
+      ---
+      duration_ms: 12.392586
+      ...
+    # Subtest: E5 (Enhanced): visit-less dismissal + visit not carrying the student → 403 NOT_ASSOCIATED, nothing written
+    ok 14 - E5 (Enhanced): visit-less dismissal + visit not carrying the student → 403 NOT_ASSOCIATED, nothing written
+      ---
+      duration_ms: 16.732668
+      ...
+    # Subtest: control (Standard): visit-less dismissal + visit in its session carrying the student → 200, visit bound
+    not ok 15 - control (Standard): visit-less dismissal + visit in its session carrying the student → 200, visit bound
+      ---
+      duration_ms: 12.742254
+      location: '/workspace/rideguard-wt-backend-P2-123c/services/cloud-api/test/security-fixes-p2-086.test.ts:5:6570'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"AUTHORIZATION_INVALID","message":"No committed release authorization for this dismissal and visit","requestId":"req_mw6yjykd_8dwl0x"}
+        
+        403 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123c/services/cloud-api/test/security-fixes-p2-086.test.ts:333:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: D1: creator restricted → staff QR validate valid:false GRANT_NOT_ACTIVE (neutral), no visit_party, delegation unchanged
+    ok 16 - D1: creator restricted → staff QR validate valid:false GRANT_NOT_ACTIVE (neutral), no visit_party, delegation unchanged
+      ---
+      duration_ms: 16.532797
+      ...
+    # Subtest: D1: creator restricted → delegate pass outcome "unavailable", no presentation minted, delegation unchanged; eligible control → "eligible"
+    ok 17 - D1: creator restricted → delegate pass outcome "unavailable", no presentation minted, delegation unchanged; eligible control → "eligible"
+      ---
+      duration_ms: 25.595327
+      ...
+    1..17
+not ok 6 - P2-086 release-path security fixes (pglite)
+  ---
+  duration_ms: 2413.506561
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-P2-123c/services/cloud-api/test/security-fixes-p2-086.test.ts:1:830'
+  failureType: 'subtestsFailed'
+  error: '1 subtest failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..6
+# tests 66
+# suites 6
+# pass 64
+# fail 2
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 4659.319644

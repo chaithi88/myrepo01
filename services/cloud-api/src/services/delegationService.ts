@@ -1,3 +1,4 @@
+import {assertDelegationEligible} from './rf5Eligibility.js';
 /**
  * Delegation CRUD + revoke (OpenAPI /delegations*).
  * Revoke serializes against Enhanced release commit (ADR-008).
@@ -15,6 +16,9 @@ import { sha256 } from '../util/hash.js';
 import { eligibleStudentIds, guardianEligibility, isActiveInterval, parseStringArray, toInstantMs } from './guardianService.js';
 import { assertSchoolDate } from '../util/schoolDate.js';
 import { isoTs, schoolDateOnly } from '../util/dbTime.js';
+
+const delegationUuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function assertDelegationId(id:string):void{if(!delegationUuid.test(id))throw new ApiError(404,'NOT_FOUND','Delegation not found');}
 
 type DelegationRow = {
   id: string;
@@ -197,6 +201,13 @@ async function requireLinkedWithCreatePerm(
   }
 }
 
+/** Q-RF5-B pending: fail closed on current ineligibility using this route's frozen issuance codes. */
+export async function assertCreateReplayEligible(db:DbClient,actor:ActorContext,delegationId:string):Promise<void>{
+ const row=await db.get<{student_id:string;creator_user_id:string}>(`SELECT student_id,creator_user_id FROM delegation WHERE id=? AND school_id=?`,[delegationId,actor.schoolId]);
+ if(!row || row.creator_user_id!==actor.actorId)throw new ApiError(403,'RELATIONSHIP_REQUIRED','No active guardian-student relationship');
+ if(await guardianEligibility(db,actor.schoolId,actor.actorId,row.student_id,new Date())!=='eligible')await requireLinkedWithCreatePerm(db,actor,row.student_id);
+}
+
 export async function listDelegations(
   db: DbClient,
   actor: ActorContext,
@@ -235,6 +246,7 @@ export async function getDelegation(
   actor: ActorContext,
   delegationId: string,
 ) {
+  assertDelegationId(delegationId);
   const row = await db.get<DelegationRow>(
     `SELECT * FROM delegation WHERE id = ? AND school_id = ?`,
     [delegationId, actor.schoolId],
@@ -246,6 +258,7 @@ export async function getDelegation(
     // Do not leak existence across guardians
     throw new ApiError(404, 'NOT_FOUND', 'Delegation not found');
   }
+  await assertDelegationEligible(db,actor.schoolId,delegationId);
   const expired = await lazyExpireDelegation(db, row);
   return toDto(expired);
 }
@@ -361,6 +374,7 @@ export async function revokeDelegation(
     throw new ApiError(422, 'VALIDATION', 'reason required');
   }
   assertRequestTextMaxLength(body.reason, 'reason');
+  assertDelegationId(delegationId);
 
   return await db.transaction(async () => {
     const raw = await db.get<DelegationRow>(
@@ -370,6 +384,7 @@ export async function revokeDelegation(
     if (!raw || String(raw.creator_user_id) !== actor.actorId) {
       throw new ApiError(404, 'NOT_FOUND', 'Delegation not found');
     }
+    await assertDelegationEligible(db,actor.schoolId,delegationId);
     const row = await lazyExpireDelegation(db, raw);
     if (Number(row.version) !== body.expectedVersion) {
       throw new ApiError(409, 'VERSION_CONFLICT', 'expectedVersion mismatch');
