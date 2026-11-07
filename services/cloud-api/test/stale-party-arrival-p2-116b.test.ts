@@ -11,8 +11,8 @@
  *   C1 control: delegate with a LIVE reservation       -> guardian must stay 409 VISIT_PARTY_CONFLICT, nothing written
  *   C2 control: delegate COMMITTED at the visit         -> guardian must stay 409 VISIT_PARTY_CONFLICT, nothing written
  *
- * RG_P2116B_EXPECT=fixed (default) asserts the liveness expectation for A1/A2 and FAILS LOUD on current code;
- * RG_P2116B_EXPECT=baseline asserts today's behaviour (409) so the repro can be re-run green.
+ * RG_P2116B_EXPECT=fixed retains the historical pre-decision oracle for A1/A2 (do not use for acceptance);
+ * The default baseline mode now asserts decision 1/16: ordinary arrival is 409, takeover must be explicit.
  * Controls are asserted identically in both modes. Drivers: sql.js + PGlite; + TCP pg with RG_TEST_TCP_PG=1.
  * Synthetic data only.
  */
@@ -213,12 +213,12 @@ for (const driver of TEST_DRIVERS) {
       await db.close();
     });
 
-    it('A1 delegate validated at VR, never reserved: a linked guardian arriving at VR is not blocked', async () => {
+    it('A1 decision 1: validated delegate blocks ordinary guardian arrival (explicit takeover required)', async () => {
       const v = await delegateAt();
       liveness('A1_validated_unreserved', await guardianArrives(v.visit));
     });
 
-    it('A2 delegate validated + reserved at VR, reservation expired: a linked guardian arriving at VR is not blocked', async () => {
+    it('A2 decision 1: expired reservation does not allow implicit guardian arrival', async () => {
       const v = await delegateAt();
       const dr = await dReserve(v);
       assert.equal(dr.statusCode, 200, dr.body);

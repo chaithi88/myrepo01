@@ -1,0 +1,250 @@
+TAP version 13
+# Subtest: P2-112b QR validate visitId format (sqljs)
+    # Subtest: not-a-uuid: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+    ok 1 - not-a-uuid: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+      ---
+      duration_ms: 54.804907
+      ...
+    # Subtest: digits: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+    ok 2 - digits: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+      ---
+      duration_ms: 3.770816
+      ...
+    # Subtest: empty: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+    ok 3 - empty: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+      ---
+      duration_ms: 2.812418
+      ...
+    # Subtest: over-long: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+    ok 4 - over-long: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+      ---
+      duration_ms: 2.691677
+      ...
+    # Subtest: uuid+junk: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+    ok 5 - uuid+junk: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+      ---
+      duration_ms: 2.916822
+      ...
+    # Subtest: number: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+    ok 6 - number: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+      ---
+      duration_ms: 3.143606
+      ...
+    # Subtest: control: well-formed unknown UUID -> 200 valid:false WRONG_SCOPE "Visit not found in school scope" (unchanged)
+    ok 7 - control: well-formed unknown UUID -> 200 valid:false WRONG_SCOPE "Visit not found in school scope" (unchanged)
+      ---
+      duration_ms: 3.180128
+      ...
+    # Subtest: upper-case form of a bound visit UUID -> exact 422 VALIDATION, nothing written (P2-112c)
+    ok 8 - upper-case form of a bound visit UUID -> exact 422 VALIDATION, nothing written (P2-112c)
+      ---
+      duration_ms: 5.286528
+      ...
+    # Subtest: control: real visit carrying the student -> 200 valid, not consumed
+    ok 9 - control: real visit carrying the student -> 200 valid, not consumed
+      ---
+      duration_ms: 9.360604
+      ...
+# P2-112b[sqljs] STATS {"not-a-uuid":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6vxluz_i6pouu"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"digits":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6vxlw9_46mkm0"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"empty":{"status":422,"body":{"code":"VALIDATION","message":"opaqueToken and visitId required","requestId":"req_mw6vxlwd_i7j9fr"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"over-long":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6vxlwf_yxotvn"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"uuid+junk":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6vxlwi_15ac1e"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"number":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6vxlwl_nrjhmz"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"unknown-uuid":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"upper-uuid":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6vxlwt_zszqag"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"valid":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"71d465bc-2bf8-44e2-8faa-ad0924d64e90","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"a86c2440-2f86-44de-a845-5d46a24e2d5c","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"partyWritten":1,"reservationWritten":0,"auditWritten":1,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"check5":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"}}
+    # Subtest: (2) check 5: grant in another school -> 200 WRONG_SCOPE with the neutral message, no ids echoed
+    ok 10 - (2) check 5: grant in another school -> 200 WRONG_SCOPE with the neutral message, no ids echoed
+      ---
+      duration_ms: 3.749357
+      ...
+    1..10
+ok 1 - P2-112b QR validate visitId format (sqljs)
+  ---
+  duration_ms: 234.736221
+  type: 'suite'
+  ...
+# Subtest: P2-112b QR validate visitId format (pglite)
+    # Subtest: not-a-uuid: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+    ok 1 - not-a-uuid: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+      ---
+      duration_ms: 20.565324
+      ...
+    # Subtest: digits: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+    ok 2 - digits: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+      ---
+      duration_ms: 11.078918
+      ...
+    # Subtest: empty: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+    ok 3 - empty: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+      ---
+      duration_ms: 15.469771
+      ...
+    # Subtest: over-long: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+    ok 4 - over-long: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+      ---
+      duration_ms: 10.082282
+      ...
+    # Subtest: uuid+junk: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+    ok 5 - uuid+junk: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+      ---
+      duration_ms: 9.482725
+      ...
+    # Subtest: number: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+    ok 6 - number: non-UUID visitId -> 422 VALIDATION ErrorBody, nothing written or consumed, no idempotency record
+      ---
+      duration_ms: 9.880065
+      ...
+    # Subtest: control: well-formed unknown UUID -> 200 valid:false WRONG_SCOPE "Visit not found in school scope" (unchanged)
+    ok 7 - control: well-formed unknown UUID -> 200 valid:false WRONG_SCOPE "Visit not found in school scope" (unchanged)
+      ---
+      duration_ms: 15.304393
+      ...
+    # Subtest: upper-case form of a bound visit UUID -> exact 422 VALIDATION, nothing written (P2-112c)
+    ok 8 - upper-case form of a bound visit UUID -> exact 422 VALIDATION, nothing written (P2-112c)
+      ---
+      duration_ms: 13.746671
+      ...
+    # Subtest: control: real visit carrying the student -> 200 valid, not consumed
+    ok 9 - control: real visit carrying the student -> 200 valid, not consumed
+      ---
+      duration_ms: 21.006842
+      ...
+# P2-112b[pglite] STATS {"not-a-uuid":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6vxnj9_1rxdwm"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"digits":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6vxnjr_92d57p"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"empty":{"status":422,"body":{"code":"VALIDATION","message":"opaqueToken and visitId required","requestId":"req_mw6vxnk6_zaandb"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"over-long":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6vxnkh_y3xkrd"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"uuid+junk":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6vxnkr_uleuxh"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"number":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6vxnl1_qb98qs"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"unknown-uuid":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"upper-uuid":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6vxnls_pn9pai"},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":0,"delegation":"active/v1/unconsumed"},"valid":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"aa894d24-e13e-4fb1-86fe-e1ec8580c0e3","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"7b339467-f512-437d-9eb4-3cebe8c697d0","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"partyWritten":1,"reservationWritten":0,"auditWritten":1,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"check5":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"partyWritten":0,"reservationWritten":0,"auditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"}}
+    # Subtest: (2) check 5: grant in another school -> 200 WRONG_SCOPE with the neutral message, no ids echoed
+    ok 10 - (2) check 5: grant in another school -> 200 WRONG_SCOPE with the neutral message, no ids echoed
+      ---
+      duration_ms: 13.020867
+      ...
+    1..10
+ok 2 - P2-112b QR validate visitId format (pglite)
+  ---
+  duration_ms: 2223.306026
+  type: 'suite'
+  ...
+# Subtest: TASK-W1-012 RCC API gaps (hold/retain, list batches, snapshot)
+    # Subtest: GET /v1/batches?sessionId= lists school-scoped batches
+    ok 1 - GET /v1/batches?sessionId= lists school-scoped batches
+      ---
+      duration_ms: 33.331561
+      ...
+    # Subtest: POST dismissal hold → held; stale version 409; idempotent replay
+    ok 2 - POST dismissal hold → held; stale version 409; idempotent replay
+      ---
+      duration_ms: 25.987231
+      ...
+    # Subtest: POST dismissal retain → dismissed_other_method; wrong-school staff denied
+    ok 3 - POST dismissal retain → dismissed_other_method; wrong-school staff denied
+      ---
+      duration_ms: 16.577611
+      ...
+    # Subtest: POST batch hold → held; cross-school denial on foreign batch
+    ok 4 - POST batch hold → held; cross-school denial on foreign batch
+      ---
+      duration_ms: 12.315768
+      ...
+    # Subtest: GET session snapshot is poll-friendly with etag / 304
+    ok 5 - GET session snapshot is poll-friendly with etag / 304
+      ---
+      duration_ms: 18.139452
+      ...
+    1..5
+ok 3 - TASK-W1-012 RCC API gaps (hold/retain, list batches, snapshot)
+  ---
+  duration_ms: 268.849716
+  type: 'suite'
+  ...
+# [P2-088 NF-4 race sqljs guardian] rounds=25 exactlyOne200=25 outcomes={"200|409:ALREADY_CONSUMED":25} separateConnections=false
+# Subtest: P2-088 round 3 NF-4/5/7 (sqljs)
+    # Subtest: NF-4: 25 rounds concurrent double commit of one GUARDIAN reservation → exactly one 200 / one commit id / one audit row
+    ok 1 - NF-4: 25 rounds concurrent double commit of one GUARDIAN reservation → exactly one 200 / one commit id / one audit row
+      ---
+      duration_ms: 249.261893
+      ...
+# [P2-088 NF-4 race sqljs delegate] rounds=25 exactlyOne200=25 outcomes={"200|409:ALREADY_CONSUMED":25} separateConnections=false
+    # Subtest: NF-4: 25 rounds concurrent double commit of one DELEGATE reservation (party-neutral route) → exactly one 200, delegation consumed once
+    ok 2 - NF-4: 25 rounds concurrent double commit of one DELEGATE reservation (party-neutral route) → exactly one 200, delegation consumed once
+      ---
+      duration_ms: 175.615131
+      ...
+    # Subtest: NF-5: same Idempotency-Key from another actor, for another student, or another visit does not replay
+    ok 3 - NF-5: same Idempotency-Key from another actor, for another student, or another visit does not replay
+      ---
+      duration_ms: 12.117396
+      ...
+    # Subtest: NF-5 (delegation route): same Idempotency-Key for another visit or by another actor does not replay
+    ok 4 - NF-5 (delegation route): same Idempotency-Key for another visit or by another actor does not replay
+      ---
+      duration_ms: 11.385324
+      ...
+# [P2-088 NF-8 same-key race sqljs neutral] rounds=25 outcomes={"200:false|200:true":25,"commit:200:false|200:true":25} separateConnections=false
+    # Subtest: NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the party-neutral route → no 5xx, exactly one reservation
+    ok 5 - NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the party-neutral route → no 5xx, exactly one reservation
+      ---
+      duration_ms: 152.608954
+      ...
+# [P2-088 NF-8 same-key race sqljs delegation] rounds=25 outcomes={"200:false|200:true":25,"commit:200:false|200:true":25} separateConnections=false
+    # Subtest: NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the delegation route → no 5xx, exactly one reservation
+    ok 6 - NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the delegation route → no 5xx, exactly one reservation
+      ---
+      duration_ms: 165.905843
+      ...
+    # Subtest: NF-7: audit state_version reflects the row version after the write (reserve 1, commit 2; delegate commit records delegation version)
+    ok 7 - NF-7: audit state_version reflects the row version after the write (reserve 1, commit 2; delegate commit records delegation version)
+      ---
+      duration_ms: 11.786489
+      ...
+    1..7
+ok 4 - P2-088 round 3 NF-4/5/7 (sqljs)
+  ---
+  duration_ms: 944.996975
+  type: 'suite'
+  ...
+# [P2-088 NF-4 race pglite guardian] rounds=25 exactlyOne200=25 outcomes={"200|409:ALREADY_CONSUMED":25} separateConnections=false
+# Subtest: P2-088 round 3 NF-4/5/7 (pglite)
+    # Subtest: NF-4: 25 rounds concurrent double commit of one GUARDIAN reservation → exactly one 200 / one commit id / one audit row
+    ok 1 - NF-4: 25 rounds concurrent double commit of one GUARDIAN reservation → exactly one 200 / one commit id / one audit row
+      ---
+      duration_ms: 1070.85285
+      ...
+# [P2-088 NF-4 race pglite delegate] rounds=25 exactlyOne200=25 outcomes={"200|409:ALREADY_CONSUMED":25} separateConnections=false
+    # Subtest: NF-4: 25 rounds concurrent double commit of one DELEGATE reservation (party-neutral route) → exactly one 200, delegation consumed once
+    ok 2 - NF-4: 25 rounds concurrent double commit of one DELEGATE reservation (party-neutral route) → exactly one 200, delegation consumed once
+      ---
+      duration_ms: 1145.383254
+      ...
+    # Subtest: NF-5: same Idempotency-Key from another actor, for another student, or another visit does not replay
+    ok 3 - NF-5: same Idempotency-Key from another actor, for another student, or another visit does not replay
+      ---
+      duration_ms: 72.146044
+      ...
+    # Subtest: NF-5 (delegation route): same Idempotency-Key for another visit or by another actor does not replay
+    ok 4 - NF-5 (delegation route): same Idempotency-Key for another visit or by another actor does not replay
+      ---
+      duration_ms: 66.919374
+      ...
+# [P2-088 NF-8 same-key race pglite neutral] rounds=25 outcomes={"200:false|200:true":25,"commit:200:false|200:true":25} separateConnections=false
+    # Subtest: NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the party-neutral route → no 5xx, exactly one reservation
+    ok 5 - NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the party-neutral route → no 5xx, exactly one reservation
+      ---
+      duration_ms: 943.667371
+      ...
+# [P2-088 NF-8 same-key race pglite delegation] rounds=25 outcomes={"200:false|200:true":25,"commit:200:false|200:true":25} separateConnections=false
+    # Subtest: NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the delegation route → no 5xx, exactly one reservation
+    ok 6 - NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the delegation route → no 5xx, exactly one reservation
+      ---
+      duration_ms: 1008.027062
+      ...
+    # Subtest: NF-7: audit state_version reflects the row version after the write (reserve 1, commit 2; delegate commit records delegation version)
+    ok 7 - NF-7: audit state_version reflects the row version after the write (reserve 1, commit 2; delegate commit records delegation version)
+      ---
+      duration_ms: 76.055043
+      ...
+    1..7
+ok 5 - P2-088 round 3 NF-4/5/7 (pglite)
+  ---
+  duration_ms: 6449.899189
+  type: 'suite'
+  ...
+1..5
+# tests 39
+# suites 5
+# pass 39
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 7846.028101

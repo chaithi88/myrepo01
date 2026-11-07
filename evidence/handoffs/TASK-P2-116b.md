@@ -1,3 +1,47 @@
+## Resumed implementation — 2026-11-07 (CST), decisions 1 and 16
+
+This section supersedes the Oct 30 policy STOP below. Chandra approved explicit O2 takeover; ordinary arrival must still refuse another party. Local only; no push/merge. Rebased the original four local commits from `51ceca76` onto `ff21cd41`: the requested `501fe3e2..ff21cd41` diff is four delivery/status docs, no services or packages. No remote exists. `npm ci` exit 0. Branch remains `task/P2-116b-stale-party-arrival`, worktree unchanged.
+
+### SHAs and design
+- Rebased historical tip: `0c79ae2e` (old `c8ed2a98`).
+- `e0d0b284`: decision-based failing-first tests and 3-driver pre-fix log (48 tests, 18 pass, 30 fail).
+- `f5c4f521`: explicit takeover and Q3 refusal; no migration.
+- `737ccb9d`: exact P2-120a alignment and idempotency/replay guard.
+- New `POST /v1/visits/:visitId/guardian-takeover`, same roles as ordinary guardian arrival (`pickup_staff`, `enhanced_verifier`), strict `{studentId, guardianUserId}` body, required Idempotency-Key.
+- Transaction takes existing `lockVisitParty` (also used by delegate reserve and QR validate), then P2-115b student advisory lock to serialize with commit/handoff. Rechecks school, visit/session, association, guardian restriction, physical handoff, pass/reservations, guardian eligibility before write. Lock order has no inversion: handoff takes student lock and does not take the party row lock; commit locks its reservation then student lock and only reads party state.
+- Pass must be revoked/expired/consumed, or its window ended. Merely having an expired reservation while the pass is still usable is NOT sufficient. Unrecognized/missing grant state fails closed.
+- Conservative outstanding-reservation gate: every reservation at this visit/student must be expired and uncommitted (including legacy NULL party refs). Even a revoked pass's not-yet-expired reservation is refused until TTL expiry. No auto-revoke, deletion, or force invalidation of history. This is a safe narrower gate, not a claim that a revoked reservation could actually commit; Coordinator/Security should review this deliberate wait-for-TTL behaviour.
+- Any committed permission on this school date, or a dismissal with release permission / physical handoff on this school date, blocks takeover (including other same-date visits and closed sessions). Physical refusal is `HANDOFF_ALREADY_CONFIRMED`; live/committed permission is `TAKEOVER_NOT_ELIGIBLE`. Different guardian/competing party remains `VISIT_PARTY_CONFLICT`.
+- Supersede the same party row in place (stable id preserves old reservation references), stamp actor/time/role/source=`guardian_takeover`, write `visit_party.guardian_takeover` audit with full before/after, and store the idempotent response in the SAME transaction. Grant/reservation/verification rows are preserved. Old reservations remain expired; old pass cannot be restored through QR because Q3 now refuses every different party.
+- New response matches Architect: `{visitId,studentId,partyType:'guardian',source:'guardian_takeover',grantRevived:false,visitPartyId}`. No authorization/handoff is granted by arrival/takeover. New guardian reserve+commit and, for Enhanced, fresh verification are required; old verification predating party change is unusable.
+- Same-key takeover replay revalidates guardian eligibility, school/session and physical-handoff gate, and requires the current guardian party still to match; no second audit/write. Different body on key -> `IDEMPOTENCY_KEY_REUSE`. This is fail-closed for the NEW endpoint. Existing route replay/by-id policies remain for P2-123c (not claimed fixed here).
+- Q3: QR revalidation of the same delegation remains idempotent. ALL different existing parties now refuse 409 `VISIT_PARTY_CONFLICT`, pending reservation or not. Ordinary guardian arrival never takes over.
+
+### P2-120a alignment / policy boundaries
+Read full Architect handoff at `7c2faf78` and OpenAPI at `1deb2405`. Did NOT cherry-pick contract commits; aligned code to them. Ran base contracts and the Architect contracts from an isolated git-archive snapshot with required docs/handoffs (252 pass, 0 fail).
+Exact endpoint codes/check order/shape/source/audit aligned to P2-120a. Physical-handoff/permission gates are conservatively same-date, not limited to this visit. No role changes, QR bypass, custody policy, Q4, authorized_driver write API, Standard changes or new migrations.
+Pending Q-RF5-A/B: latest steering says fail-closed; this supersedes earlier “keep replay unchanged” instruction for P2-123c. No final Chandra policy invented. RF5 inventory Q-RF5-E: grant row and history kept, not auto-voided. No by-id or legacy replay changes in this slice. PF-2/NF-14 remain P2-123b and require Security verification; takeover does not close them.
+
+### Tests / RF-5 E-line mapping
+`test/stale-party-arrival-p2-116b.test.ts` default is now decision-compatible (ordinary arrival conflicts, explicit dead-pass takeover succeeds). No opt-in required in full runs.
+- E12: successful revoked+expired takeover; expired-window never-reserved takeover; still-live pass refusal even with expired reservation; revoked but live TTL refusal; committed permission and physical/legacy handoff refusal; guardian ineligible/role/cross-school/closed-session/malformed-body refusals; exact response/audit before+after; old delegate and party-neutral commit fail; real old QR valid:false; new guardian reserve/commit + fresh verification + actual physical confirm succeed.
+- E13: unreserved guardian -> QR conflict, expired guardian reservation -> QR conflict; existing P2-101 pending/committed binding controls; 12-round 2-/3-way QR/arrival races on real pg.
+- E10 (new endpoint only): same-key no second audit, body mismatch, restricted guardian cannot replay. Existing cached delegate-route body handling is NOT asserted closed (P2-123c).
+- E17: cross-school, role, malformed body and closed-session cases above, existing binding tests retained.
+- E18: unchanged P2-115b 69/69 including pg; no duplicate-release guard weakened.
+- E1/E2/E3/E4/E5/E6/E7/E8/E9/E11/E14/E15/E16: no broad closure claim. E4/E7 have narrow old-pass checks under E12, not full RF5 inventory coverage. Remainder belongs to P2-123a/b/c/d and Security's independent probe.
+- New takeover race tests per driver: 12 rounds dead delegate reserve vs takeover (guardian succeeds, old delegate fails); 12 rounds two guardian takeovers (exactly one success, one conflict); 12 rounds live delegate reserve vs takeover (delegate succeeds, guardian refuses). pg uses migrated throwaway TCP, not PGlite fallback. Default tests remain full strength.
+- Existing P2-101 counter hit the same 2-digit overflow when run with 12 rounds x 3 drivers. Saved failed log, widened test-only counter to 8 digits (file prefix 1010), rerun passes 111/111 including new suite.
+- Updated old policy fixtures in P2-077/P2-101 (previously required QR overwrite). NF-10 historical-party-change test still asserts old-verification rejection via an explicit synthetic legacy row fixture. P2-020a smoke uses a fresh linked test visit and rebinds its synthetic dismissal, preserving the earlier guardian party instead of overwriting it.
+
+### Item 10 finding (no change)
+Server `DISMISSAL_HOLD_RETAIN_ROLES` = `pickup_staff`, `rcc_operator` (roles.ts:52), and both routes require it. Retain requires reason, responsible staff and safe disposition; neither means handed_over/collected. This matches Chandra's approved existing behaviour. Earlier ROLE_PERMISSIONS/access-matrix omit rcc_operator Hold/Retain (also flagged by Architect). Reported as documentation conflict only; no roles broadened or narrowed. Hold staff validation regression included in 121/121 focused run.
+
+### Evidence and teardown
+See `evidence/test-runs/2026-11-07-P2-116b/SUMMARY.txt` and `TEARDOWN.txt` for final counts, timestamps, credential checks, temp pg stop/removal and clean-tree result. Keep this worktree's node_modules until merge, per Coordinator. P2-123d has not started; resume after this handoff.
+
+---
+
 # TASK P2-116b: stale delegate visit_party row blocks a guardian arrival (liveness)
 
 Owner: Backend. Local only, synthetic data, no push or merge. Worktree `/workspace/rideguard-wt-backend-p2116b`, branch `task/P2-116b-stale-party-arrival`, base main `51ceca76`. P2-115b is merged there: `45566bac` is an ancestor, via merge `f5a52e12`, and Architect P2-097s `d1e97e8c` is in too. Evidence: `evidence/test-runs/2026-10-30-P2-116b/SUMMARY.txt`. All times are CDT.

@@ -1,0 +1,69 @@
+P2-108d @737ccb9d 2026-11-07 14:57:31 CST
+TAP version 13
+# Subtest: P2-108d item 2: delegation journey with same-key create replay (real HTTP, TCP pg)
+    # Subtest: D1 Parent creates delegation (Avery -> Jordan) with Idempotency-Key -> 201 with claimToken
+    ok 1 - D1 Parent creates delegation (Avery -> Jordan) with Idempotency-Key -> 201 with claimToken
+      ---
+      duration_ms: 28.088159
+      ...
+    # Subtest: D2 same key + same body replay -> 2xx, same delegationId, NO claimToken, no new delegation/claim row
+    ok 2 - D2 same key + same body replay -> 2xx, same delegationId, NO claimToken, no new delegation/claim row
+      ---
+      duration_ms: 8.825127
+      ...
+    # Subtest: D3 delegate claims with the FIRST-201 token: resolve eligible, approve-access 200, presentation 200 (opaqueToken)
+    ok 3 - D3 delegate claims with the FIRST-201 token: resolve eligible, approve-access 200, presentation 200 (opaqueToken)
+      ---
+      duration_ms: 29.000326
+      ...
+    # Subtest: D4 Teacher-side QR validate (enhanced_verifier) -> 200 valid, not consumed
+    ok 4 - D4 Teacher-side QR validate (enhanced_verifier) -> 200 valid, not consumed
+      ---
+      duration_ms: 16.407019
+      ...
+    # Subtest: D5 reserve (pickup_staff) -> 200 partyType delegate with this delegationId
+    ok 5 - D5 reserve (pickup_staff) -> 200 partyType delegate with this delegationId
+      ---
+      duration_ms: 20.855123
+      ...
+    # Subtest: D6 commit -> 200 delegationState consumed
+    ok 6 - D6 commit -> 200 delegationState consumed
+      ---
+      duration_ms: 12.096682
+      ...
+    # Subtest: D7 Teacher verification (enhanced_verifier) -> 201
+    ok 7 - D7 Teacher verification (enhanced_verifier) -> 201
+      ---
+      duration_ms: 16.266868
+      ...
+    # Subtest: D8 handoff with delegationId -> 200 release_authorized with the commit
+    ok 8 - D8 handoff with delegationId -> 200 release_authorized with the commit
+      ---
+      duration_ms: 28.599191
+      ...
+    # Subtest: D9 physical handoff -> 200 handed_over
+    ok 9 - D9 physical handoff -> 200 handed_over
+      ---
+      duration_ms: 24.166149
+      ...
+    # Subtest: D10 claim outcome consumed; QR no longer valid; delegation consumed; a further same-key replay still has no claimToken
+    ok 10 - D10 claim outcome consumed; QR no longer valid; delegation consumed; a further same-key replay still has no claimToken
+      ---
+      duration_ms: 16.241927
+      ...
+    1..10
+ok 1 - P2-108d item 2: delegation journey with same-key create replay (real HTTP, TCP pg)
+  ---
+  duration_ms: 1698.908413
+  type: 'suite'
+  ...
+1..1
+# tests 10
+# suites 1
+# pass 10
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2231.675201
+END 2026-11-07 14:57:34 CST

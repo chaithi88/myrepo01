@@ -343,7 +343,7 @@ class IdempotentHit extends Error {
 /** Chandra items 1/16: explicit recovery, never a side effect of ordinary arrival or QR validate.
  * Conservative fail-closed gate: dead pass AND all reservations expired and uncommitted; no release
  * authorization or physical handoff on this school date. Preserve every old row and audit before/after.
- * No new authority: guardian must obtain a new reservation/commit and a fresh driver verification.
+ * No new authority: guardian must obtain a new reservation/commit and, in Enhanced mode, a fresh driver verification.
  */
 export async function takeoverGuardianArrival(
   db: DbClient, actor: ActorContext, visitId: string, raw: unknown, idempotencyKey: string,

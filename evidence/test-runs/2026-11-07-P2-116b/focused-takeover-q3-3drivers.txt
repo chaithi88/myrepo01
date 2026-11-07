@@ -1,0 +1,707 @@
+TAP version 13
+# Subtest: P2-101 NF-9/10/11 (sqljs)
+    # Subtest: NF-9c: first QR recording stamps actor_role=enhanced_verifier, source=qr_validate and writes one visit_party audit row
+    ok 1 - NF-9c: first QR recording stamps actor_role=enhanced_verifier, source=qr_validate and writes one visit_party audit row
+      ---
+      duration_ms: 97.125184
+      ...
+    # Subtest: NF-9c: re-validating the SAME delegation on the visit is idempotent (200, row and attribution unchanged, no new audit row)
+    ok 2 - NF-9c: re-validating the SAME delegation on the visit is idempotent (200, row and attribution unchanged, no new audit row)
+      ---
+      duration_ms: 63.844477
+      ...
+    # Subtest: Q3 decision 1: unbound guardian arrival is never silently replaced by QR
+    ok 3 - Q3 decision 1: unbound guardian arrival is never silently replaced by QR
+      ---
+      duration_ms: 63.758079
+      ...
+    # Subtest: NF-9b (S3): guardian reservation PENDING → QR 409 VISIT_PARTY_CONFLICT, nothing written; guardian then commits and hands off under the guardian party
+    ok 4 - NF-9b (S3): guardian reservation PENDING → QR 409 VISIT_PARTY_CONFLICT, nothing written; guardian then commits and hands off under the guardian party
+      ---
+      duration_ms: 140.558467
+      ...
+    # Subtest: NF-9b (S4): guardian reservation COMMITTED → QR 409 VISIT_PARTY_CONFLICT, nothing written; delegate cannot reserve on the visit
+    ok 5 - NF-9b (S4): guardian reservation COMMITTED → QR 409 VISIT_PARTY_CONFLICT, nothing written; delegate cannot reserve on the visit
+      ---
+      duration_ms: 67.887201
+      ...
+    # Subtest: NF-9b: delegation A reserved (pending) → delegation B QR 409 VISIT_PARTY_CONFLICT, nothing written; A then commits 200
+    ok 6 - NF-9b: delegation A reserved (pending) → delegation B QR 409 VISIT_PARTY_CONFLICT, nothing written; A then commits 200
+      ---
+      duration_ms: 84.407668
+      ...
+    # Subtest: NF-9b: the reserved delegation itself re-validating is not a conflict (200, nothing written)
+    ok 7 - NF-9b: the reserved delegation itself re-validating is not a conflict (200, nothing written)
+      ---
+      duration_ms: 39.821124
+      ...
+    # Subtest: Q3 decision 1: expired guardian reservation does not permit QR overwrite
+    ok 8 - Q3 decision 1: expired guardian reservation does not permit QR overwrite
+      ---
+      duration_ms: 88.761221
+      ...
+# [P2-101 NF-9a race sqljs] rounds=12 {"r2":{"arrival":12,"qr":0},"r3":{"arrival":12,"qr":0},"ok":24,"conflicts":36,"fiveXX":0,"otherStatus":0,"rowCountBad":0,"attributionBad":0,"auditBad":0}
+    # Subtest: NF-9a race: fresh visit, guardian arrival vs QR (x2) and arrival vs 2 QRs (x3), 12 rounds each — no 5xx, one row, attribution matches party
+    ok 9 - NF-9a race: fresh visit, guardian arrival vs QR (x2) and arrival vs 2 QRs (x3), 12 rounds each — no 5xx, one row, attribution matches party
+      ---
+      duration_ms: 281.139324
+      ...
+# [P2-101 NF-9b race sqljs] rounds=12 {"neutralRouteCommits":12,"delegationRouteCommits":0,"qrConflict":12,"qrOverwrite":0,"mixed":0,"fiveXX":0}
+    # Subtest: NF-9b race: guardian arrived; party-neutral reserve→commit vs QR→delegation-route reserve→commit, 12 rounds — no 5xx, 0 mixed bindings, ≤1 commit
+    ok 10 - NF-9b race: guardian arrived; party-neutral reserve→commit vs QR→delegation-route reserve→commit, 12 rounds — no 5xx, 0 mixed bindings, ≤1 commit
+      ---
+      duration_ms: 138.91079
+      ...
+    # Subtest: NF-10 (A4a): verification of an unrelated authorization revision (999) → handoff 403 DRIVER_VERIFICATION_REQUIRED, nothing written (named and unnamed)
+    ok 11 - NF-10 (A4a): verification of an unrelated authorization revision (999) → handoff 403 DRIVER_VERIFICATION_REQUIRED, nothing written (named and unnamed)
+      ---
+      duration_ms: 85.638985
+      ...
+    # Subtest: NF-10 (A4c): verification recorded BEFORE the party arrived → 403 DRIVER_VERIFICATION_REQUIRED; a verification after arrival → 200
+    ok 12 - NF-10 (A4c): verification recorded BEFORE the party arrived → 403 DRIVER_VERIFICATION_REQUIRED; a verification after arrival → 200
+      ---
+      duration_ms: 57.458849
+      ...
+    # Subtest: NF-10 (A4b legacy fixture): old verification does not authorize a changed party; fresh verification required
+    ok 13 - NF-10 (A4b legacy fixture): old verification does not authorize a changed party; fresh verification required
+      ---
+      duration_ms: 66.359609
+      ...
+    # Subtest: NF-10 order kept: no verification → DRIVER_VERIFICATION_REQUIRED before AUTHORIZATION_INVALID; verified but no commit → AUTHORIZATION_INVALID
+    ok 14 - NF-10 order kept: no verification → DRIVER_VERIFICATION_REQUIRED before AUTHORIZATION_INVALID; verified but no commit → AUTHORIZATION_INVALID
+      ---
+      duration_ms: 29.931512
+      ...
+    # Subtest: NF-10: verification on another visit never counts (named → 403 DRIVER_VERIFICATION_REQUIRED)
+    ok 15 - NF-10: verification on another visit never counts (named → 403 DRIVER_VERIFICATION_REQUIRED)
+      ---
+      duration_ms: 17.241643
+      ...
+    # Subtest: NF-11 (R8): commit delegation C with delegation A's stored scoped key → 409 IDEMPOTENCY_KEY_REUSE, nothing written, A's ids not disclosed
+    ok 16 - NF-11 (R8): commit delegation C with delegation A's stored scoped key → 409 IDEMPOTENCY_KEY_REUSE, nothing written, A's ids not disclosed
+      ---
+      duration_ms: 15.831584
+      ...
+    # Subtest: NF-11 (R8 legacy raw key): a committed legacy reservation stored under a raw key never replays for another delegation → 409 IDEMPOTENCY_KEY_REUSE
+    ok 17 - NF-11 (R8 legacy raw key): a committed legacy reservation stored under a raw key never replays for another delegation → 409 IDEMPOTENCY_KEY_REUSE
+      ---
+      duration_ms: 18.151613
+      ...
+    # Subtest: NF-11 positive: same delegation, same Idempotency-Key, same body → 200 replay with the same commit
+    ok 18 - NF-11 positive: same delegation, same Idempotency-Key, same body → 200 replay with the same commit
+      ---
+      duration_ms: 26.702891
+      ...
+    1..18
+ok 1 - P2-101 NF-9/10/11 (sqljs)
+  ---
+  duration_ms: 1992.811391
+  type: 'suite'
+  ...
+# Subtest: P2-101 NF-9/10/11 (pglite)
+    # Subtest: NF-9c: first QR recording stamps actor_role=enhanced_verifier, source=qr_validate and writes one visit_party audit row
+    ok 1 - NF-9c: first QR recording stamps actor_role=enhanced_verifier, source=qr_validate and writes one visit_party audit row
+      ---
+      duration_ms: 66.215564
+      ...
+    # Subtest: NF-9c: re-validating the SAME delegation on the visit is idempotent (200, row and attribution unchanged, no new audit row)
+    ok 2 - NF-9c: re-validating the SAME delegation on the visit is idempotent (200, row and attribution unchanged, no new audit row)
+      ---
+      duration_ms: 96.473242
+      ...
+    # Subtest: Q3 decision 1: unbound guardian arrival is never silently replaced by QR
+    ok 3 - Q3 decision 1: unbound guardian arrival is never silently replaced by QR
+      ---
+      duration_ms: 90.87
+      ...
+    # Subtest: NF-9b (S3): guardian reservation PENDING → QR 409 VISIT_PARTY_CONFLICT, nothing written; guardian then commits and hands off under the guardian party
+    ok 4 - NF-9b (S3): guardian reservation PENDING → QR 409 VISIT_PARTY_CONFLICT, nothing written; guardian then commits and hands off under the guardian party
+      ---
+      duration_ms: 168.954899
+      ...
+    # Subtest: NF-9b (S4): guardian reservation COMMITTED → QR 409 VISIT_PARTY_CONFLICT, nothing written; delegate cannot reserve on the visit
+    ok 5 - NF-9b (S4): guardian reservation COMMITTED → QR 409 VISIT_PARTY_CONFLICT, nothing written; delegate cannot reserve on the visit
+      ---
+      duration_ms: 159.618179
+      ...
+    # Subtest: NF-9b: delegation A reserved (pending) → delegation B QR 409 VISIT_PARTY_CONFLICT, nothing written; A then commits 200
+    ok 6 - NF-9b: delegation A reserved (pending) → delegation B QR 409 VISIT_PARTY_CONFLICT, nothing written; A then commits 200
+      ---
+      duration_ms: 158.80608
+      ...
+    # Subtest: NF-9b: the reserved delegation itself re-validating is not a conflict (200, nothing written)
+    ok 7 - NF-9b: the reserved delegation itself re-validating is not a conflict (200, nothing written)
+      ---
+      duration_ms: 102.908908
+      ...
+    # Subtest: Q3 decision 1: expired guardian reservation does not permit QR overwrite
+    ok 8 - Q3 decision 1: expired guardian reservation does not permit QR overwrite
+      ---
+      duration_ms: 79.488854
+      ...
+# [P2-101 NF-9a race pglite] rounds=12 {"r2":{"arrival":12,"qr":0},"r3":{"arrival":12,"qr":0},"ok":24,"conflicts":36,"fiveXX":0,"otherStatus":0,"rowCountBad":0,"attributionBad":0,"auditBad":0}
+    # Subtest: NF-9a race: fresh visit, guardian arrival vs QR (x2) and arrival vs 2 QRs (x3), 12 rounds each — no 5xx, one row, attribution matches party
+    ok 9 - NF-9a race: fresh visit, guardian arrival vs QR (x2) and arrival vs 2 QRs (x3), 12 rounds each — no 5xx, one row, attribution matches party
+      ---
+      duration_ms: 809.972684
+      ...
+# [P2-101 NF-9b race pglite] rounds=12 {"neutralRouteCommits":12,"delegationRouteCommits":0,"qrConflict":12,"qrOverwrite":0,"mixed":0,"fiveXX":0}
+    # Subtest: NF-9b race: guardian arrived; party-neutral reserve→commit vs QR→delegation-route reserve→commit, 12 rounds — no 5xx, 0 mixed bindings, ≤1 commit
+    ok 10 - NF-9b race: guardian arrived; party-neutral reserve→commit vs QR→delegation-route reserve→commit, 12 rounds — no 5xx, 0 mixed bindings, ≤1 commit
+      ---
+      duration_ms: 790.50664
+      ...
+    # Subtest: NF-10 (A4a): verification of an unrelated authorization revision (999) → handoff 403 DRIVER_VERIFICATION_REQUIRED, nothing written (named and unnamed)
+    ok 11 - NF-10 (A4a): verification of an unrelated authorization revision (999) → handoff 403 DRIVER_VERIFICATION_REQUIRED, nothing written (named and unnamed)
+      ---
+      duration_ms: 104.35094
+      ...
+    # Subtest: NF-10 (A4c): verification recorded BEFORE the party arrived → 403 DRIVER_VERIFICATION_REQUIRED; a verification after arrival → 200
+    ok 12 - NF-10 (A4c): verification recorded BEFORE the party arrived → 403 DRIVER_VERIFICATION_REQUIRED; a verification after arrival → 200
+      ---
+      duration_ms: 101.962393
+      ...
+    # Subtest: NF-10 (A4b legacy fixture): old verification does not authorize a changed party; fresh verification required
+    ok 13 - NF-10 (A4b legacy fixture): old verification does not authorize a changed party; fresh verification required
+      ---
+      duration_ms: 104.456402
+      ...
+    # Subtest: NF-10 order kept: no verification → DRIVER_VERIFICATION_REQUIRED before AUTHORIZATION_INVALID; verified but no commit → AUTHORIZATION_INVALID
+    ok 14 - NF-10 order kept: no verification → DRIVER_VERIFICATION_REQUIRED before AUTHORIZATION_INVALID; verified but no commit → AUTHORIZATION_INVALID
+      ---
+      duration_ms: 42.305514
+      ...
+    # Subtest: NF-10: verification on another visit never counts (named → 403 DRIVER_VERIFICATION_REQUIRED)
+    ok 15 - NF-10: verification on another visit never counts (named → 403 DRIVER_VERIFICATION_REQUIRED)
+      ---
+      duration_ms: 69.839863
+      ...
+    # Subtest: NF-11 (R8): commit delegation C with delegation A's stored scoped key → 409 IDEMPOTENCY_KEY_REUSE, nothing written, A's ids not disclosed
+    ok 16 - NF-11 (R8): commit delegation C with delegation A's stored scoped key → 409 IDEMPOTENCY_KEY_REUSE, nothing written, A's ids not disclosed
+      ---
+      duration_ms: 115.746122
+      ...
+    # Subtest: NF-11 (R8 legacy raw key): a committed legacy reservation stored under a raw key never replays for another delegation → 409 IDEMPOTENCY_KEY_REUSE
+    ok 17 - NF-11 (R8 legacy raw key): a committed legacy reservation stored under a raw key never replays for another delegation → 409 IDEMPOTENCY_KEY_REUSE
+      ---
+      duration_ms: 101.494278
+      ...
+    # Subtest: NF-11 positive: same delegation, same Idempotency-Key, same body → 200 replay with the same commit
+    ok 18 - NF-11 positive: same delegation, same Idempotency-Key, same body → 200 replay with the same commit
+      ---
+      duration_ms: 49.837755
+      ...
+    1..18
+ok 2 - P2-101 NF-9/10/11 (pglite)
+  ---
+  duration_ms: 8492.33157
+  type: 'suite'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-116b","file":"/workspace/rideguard-wt-backend-p2116b/services/cloud-api/test/security-nf9-11-p2-101.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55326,"urlHost":"127.0.0.1","urlPort":55326,"url":"postgresql://rg_p2116bnov7:***@127.0.0.1:55326/rg_p2116bnov7_ad70c38681aa4eaf","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55326,"current_database":"rg_p2116bnov7_ad70c38681aa4eaf","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-11-07T20:52:11.124Z"}
+# Subtest: P2-101 NF-9/10/11 (pg)
+    # Subtest: NF-9c: first QR recording stamps actor_role=enhanced_verifier, source=qr_validate and writes one visit_party audit row
+    ok 1 - NF-9c: first QR recording stamps actor_role=enhanced_verifier, source=qr_validate and writes one visit_party audit row
+      ---
+      duration_ms: 30.217951
+      ...
+    # Subtest: NF-9c: re-validating the SAME delegation on the visit is idempotent (200, row and attribution unchanged, no new audit row)
+    ok 2 - NF-9c: re-validating the SAME delegation on the visit is idempotent (200, row and attribution unchanged, no new audit row)
+      ---
+      duration_ms: 62.166339
+      ...
+    # Subtest: Q3 decision 1: unbound guardian arrival is never silently replaced by QR
+    ok 3 - Q3 decision 1: unbound guardian arrival is never silently replaced by QR
+      ---
+      duration_ms: 47.184702
+      ...
+    # Subtest: NF-9b (S3): guardian reservation PENDING → QR 409 VISIT_PARTY_CONFLICT, nothing written; guardian then commits and hands off under the guardian party
+    ok 4 - NF-9b (S3): guardian reservation PENDING → QR 409 VISIT_PARTY_CONFLICT, nothing written; guardian then commits and hands off under the guardian party
+      ---
+      duration_ms: 190.89744
+      ...
+    # Subtest: NF-9b (S4): guardian reservation COMMITTED → QR 409 VISIT_PARTY_CONFLICT, nothing written; delegate cannot reserve on the visit
+    ok 5 - NF-9b (S4): guardian reservation COMMITTED → QR 409 VISIT_PARTY_CONFLICT, nothing written; delegate cannot reserve on the visit
+      ---
+      duration_ms: 130.814847
+      ...
+    # Subtest: NF-9b: delegation A reserved (pending) → delegation B QR 409 VISIT_PARTY_CONFLICT, nothing written; A then commits 200
+    ok 6 - NF-9b: delegation A reserved (pending) → delegation B QR 409 VISIT_PARTY_CONFLICT, nothing written; A then commits 200
+      ---
+      duration_ms: 105.170547
+      ...
+    # Subtest: NF-9b: the reserved delegation itself re-validating is not a conflict (200, nothing written)
+    ok 7 - NF-9b: the reserved delegation itself re-validating is not a conflict (200, nothing written)
+      ---
+      duration_ms: 121.778386
+      ...
+    # Subtest: Q3 decision 1: expired guardian reservation does not permit QR overwrite
+    ok 8 - Q3 decision 1: expired guardian reservation does not permit QR overwrite
+      ---
+      duration_ms: 87.958858
+      ...
+    # Subtest: NF-9a race: fresh visit, guardian arrival vs QR (x2) and arrival vs 2 QRs (x3), 12 rounds each — no 5xx, one row, attribution matches party
+    not ok 9 - NF-9a race: fresh visit, guardian arrival vs QR (x2) and arrival vs 2 QRs (x3), 12 rounds each — no 5xx, one row, attribution matches party
+      ---
+      duration_ms: 1039.945632
+      location: '/workspace/rideguard-wt-backend-p2116b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:6:6192'
+      failureType: 'testCodeFailure'
+      error: 'invalid input syntax for type uuid: "33333333-3333-4333-8333-3333331010100"'
+      code: '22P02'
+      name: 'error'
+      stack: |-
+        /workspace/rideguard-wt-backend-p2116b/node_modules/pg-pool/index.js:45:11
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async PgStore.run (/workspace/rideguard-wt-backend-p2116b/services/cloud-api/src/db/pg-store.ts:73:17)
+        async newGuardian (/workspace/rideguard-wt-backend-p2116b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:67:7)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2116b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:294:21)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: NF-9b race: guardian arrived; party-neutral reserve→commit vs QR→delegation-route reserve→commit, 12 rounds — no 5xx, 0 mixed bindings, ≤1 commit
+    not ok 10 - NF-9b race: guardian arrived; party-neutral reserve→commit vs QR→delegation-route reserve→commit, 12 rounds — no 5xx, 0 mixed bindings, ≤1 commit
+      ---
+      duration_ms: 14.906417
+      location: '/workspace/rideguard-wt-backend-p2116b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:6:8560'
+      failureType: 'testCodeFailure'
+      error: 'invalid input syntax for type uuid: "33333333-3333-4333-8333-3333331010101"'
+      code: '22P02'
+      name: 'error'
+      stack: |-
+        /workspace/rideguard-wt-backend-p2116b/node_modules/pg-pool/index.js:45:11
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async PgStore.run (/workspace/rideguard-wt-backend-p2116b/services/cloud-api/src/db/pg-store.ts:73:17)
+        async newGuardian (/workspace/rideguard-wt-backend-p2116b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:67:7)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2116b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:336:19)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: NF-10 (A4a): verification of an unrelated authorization revision (999) → handoff 403 DRIVER_VERIFICATION_REQUIRED, nothing written (named and unnamed)
+    not ok 11 - NF-10 (A4a): verification of an unrelated authorization revision (999) → handoff 403 DRIVER_VERIFICATION_REQUIRED, nothing written (named and unnamed)
+      ---
+      duration_ms: 7.822689
+      location: '/workspace/rideguard-wt-backend-p2116b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:6:10355'
+      failureType: 'testCodeFailure'
+      error: 'invalid input syntax for type uuid: "33333333-3333-4333-8333-3333331010102"'
+      code: '22P02'
+      name: 'error'
+      stack: |-
+        /workspace/rideguard-wt-backend-p2116b/node_modules/pg-pool/index.js:45:11
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async PgStore.run (/workspace/rideguard-wt-backend-p2116b/services/cloud-api/src/db/pg-store.ts:73:17)
+        async newGuardian (/workspace/rideguard-wt-backend-p2116b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:67:7)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2116b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:381:39)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: NF-10 (A4c): verification recorded BEFORE the party arrived → 403 DRIVER_VERIFICATION_REQUIRED; a verification after arrival → 200
+    not ok 12 - NF-10 (A4c): verification recorded BEFORE the party arrived → 403 DRIVER_VERIFICATION_REQUIRED; a verification after arrival → 200
+      ---
+      duration_ms: 11.002959
+      location: '/workspace/rideguard-wt-backend-p2116b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:6:11314'
+      failureType: 'testCodeFailure'
+      error: 'invalid input syntax for type uuid: "33333333-3333-4333-8333-3333331010103"'
+      code: '22P02'
+      name: 'error'
+      stack: |-
+        /workspace/rideguard-wt-backend-p2116b/node_modules/pg-pool/index.js:45:11
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async PgStore.run (/workspace/rideguard-wt-backend-p2116b/services/cloud-api/src/db/pg-store.ts:73:17)
+        async newGuardian (/workspace/rideguard-wt-backend-p2116b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:67:7)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2116b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:397:17)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: NF-10 (A4b legacy fixture): old verification does not authorize a changed party; fresh verification required
+    not ok 13 - NF-10 (A4b legacy fixture): old verification does not authorize a changed party; fresh verification required
+      ---
+      duration_ms: 9.373322
+      location: '/workspace/rideguard-wt-backend-p2116b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:6:12127'
+      failureType: 'testCodeFailure'
+      error: 'invalid input syntax for type uuid: "33333333-3333-4333-8333-3333331010104"'
+      code: '22P02'
+      name: 'error'
+      stack: |-
+        /workspace/rideguard-wt-backend-p2116b/node_modules/pg-pool/index.js:45:11
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async PgStore.run (/workspace/rideguard-wt-backend-p2116b/services/cloud-api/src/db/pg-store.ts:73:17)
+        async newGuardian (/workspace/rideguard-wt-backend-p2116b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:67:7)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2116b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:414:17)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: NF-10 order kept: no verification → DRIVER_VERIFICATION_REQUIRED before AUTHORIZATION_INVALID; verified but no commit → AUTHORIZATION_INVALID
+    ok 14 - NF-10 order kept: no verification → DRIVER_VERIFICATION_REQUIRED before AUTHORIZATION_INVALID; verified but no commit → AUTHORIZATION_INVALID
+      ---
+      duration_ms: 42.418702
+      ...
+    # Subtest: NF-10: verification on another visit never counts (named → 403 DRIVER_VERIFICATION_REQUIRED)
+    not ok 15 - NF-10: verification on another visit never counts (named → 403 DRIVER_VERIFICATION_REQUIRED)
+      ---
+      duration_ms: 2.730347
+      location: '/workspace/rideguard-wt-backend-p2116b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:6:13735'
+      failureType: 'testCodeFailure'
+      error: 'invalid input syntax for type uuid: "33333333-3333-4333-8333-3333331010105"'
+      code: '22P02'
+      name: 'error'
+      stack: |-
+        /workspace/rideguard-wt-backend-p2116b/node_modules/pg-pool/index.js:45:11
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async PgStore.run (/workspace/rideguard-wt-backend-p2116b/services/cloud-api/src/db/pg-store.ts:73:17)
+        async newGuardian (/workspace/rideguard-wt-backend-p2116b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:67:7)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2116b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:444:17)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: NF-11 (R8): commit delegation C with delegation A's stored scoped key → 409 IDEMPOTENCY_KEY_REUSE, nothing written, A's ids not disclosed
+    not ok 16 - NF-11 (R8): commit delegation C with delegation A's stored scoped key → 409 IDEMPOTENCY_KEY_REUSE, nothing written, A's ids not disclosed
+      ---
+      duration_ms: 10.010804
+      location: '/workspace/rideguard-wt-backend-p2116b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:6:14309'
+      failureType: 'testCodeFailure'
+      error: 'invalid input syntax for type uuid: "33333333-3333-4333-8333-3333331010106"'
+      code: '22P02'
+      name: 'error'
+      stack: |-
+        /workspace/rideguard-wt-backend-p2116b/node_modules/pg-pool/index.js:45:11
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async PgStore.run (/workspace/rideguard-wt-backend-p2116b/services/cloud-api/src/db/pg-store.ts:73:17)
+        async newGuardian (/workspace/rideguard-wt-backend-p2116b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:67:7)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2116b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:458:23)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: NF-11 (R8 legacy raw key): a committed legacy reservation stored under a raw key never replays for another delegation → 409 IDEMPOTENCY_KEY_REUSE
+    not ok 17 - NF-11 (R8 legacy raw key): a committed legacy reservation stored under a raw key never replays for another delegation → 409 IDEMPOTENCY_KEY_REUSE
+      ---
+      duration_ms: 11.268674
+      location: '/workspace/rideguard-wt-backend-p2116b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:6:15563'
+      failureType: 'testCodeFailure'
+      error: 'invalid input syntax for type uuid: "33333333-3333-4333-8333-3333331010107"'
+      code: '22P02'
+      name: 'error'
+      stack: |-
+        /workspace/rideguard-wt-backend-p2116b/node_modules/pg-pool/index.js:45:11
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async PgStore.run (/workspace/rideguard-wt-backend-p2116b/services/cloud-api/src/db/pg-store.ts:73:17)
+        async newGuardian (/workspace/rideguard-wt-backend-p2116b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:67:7)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2116b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:485:23)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: NF-11 positive: same delegation, same Idempotency-Key, same body → 200 replay with the same commit
+    not ok 18 - NF-11 positive: same delegation, same Idempotency-Key, same body → 200 replay with the same commit
+      ---
+      duration_ms: 10.663926
+      location: '/workspace/rideguard-wt-backend-p2116b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:6:16681'
+      failureType: 'testCodeFailure'
+      error: 'invalid input syntax for type uuid: "33333333-3333-4333-8333-3333331010108"'
+      code: '22P02'
+      name: 'error'
+      stack: |-
+        /workspace/rideguard-wt-backend-p2116b/node_modules/pg-pool/index.js:45:11
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async PgStore.run (/workspace/rideguard-wt-backend-p2116b/services/cloud-api/src/db/pg-store.ts:73:17)
+        async newGuardian (/workspace/rideguard-wt-backend-p2116b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:67:7)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2116b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:509:39)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    1..18
+not ok 3 - P2-101 NF-9/10/11 (pg)
+  ---
+  duration_ms: 2532.933335
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2116b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:1:920'
+  failureType: 'subtestsFailed'
+  error: '9 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: P2-116b stale delegate party vs guardian arrival (sqljs, EXPECT=baseline)
+    # Subtest: A1 delegate validated at VR, never reserved: a linked guardian arriving at VR is not blocked
+    ok 1 - A1 delegate validated at VR, never reserved: a linked guardian arriving at VR is not blocked
+      ---
+      duration_ms: 116.545902
+      ...
+    # Subtest: A2 delegate validated + reserved at VR, reservation expired: a linked guardian arriving at VR is not blocked
+    ok 2 - A2 delegate validated + reserved at VR, reservation expired: a linked guardian arriving at VR is not blocked
+      ---
+      duration_ms: 72.867654
+      ...
+    # Subtest: A3 (observed) delegate reserved at VR, delegation revoked, reservation uncommitted + unexpired: guardian arrival outcome recorded
+    ok 3 - A3 (observed) delegate reserved at VR, delegation revoked, reservation uncommitted + unexpired: guardian arrival outcome recorded
+      ---
+      duration_ms: 47.882405
+      ...
+    # Subtest: C1 control: delegate with a LIVE reservation at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+    ok 4 - C1 control: delegate with a LIVE reservation at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+      ---
+      duration_ms: 42.382887
+      ...
+    # Subtest: C2 control: delegate COMMITTED at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+    ok 5 - C2 control: delegate COMMITTED at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+      ---
+      duration_ms: 37.554831
+      ...
+    # Subtest: C2b control: delegate COMMITTED and reservation now past expires_at: still 409 (a commit always binds)
+    ok 6 - C2b control: delegate COMMITTED and reservation now past expires_at: still 409 (a commit always binds)
+      ---
+      duration_ms: 48.851715
+      ...
+    # Subtest: decision 16: explicit takeover of revoked + expired reservation, audit before/after; fresh guardian reserve+commit; old permission cannot revive
+    ok 7 - decision 16: explicit takeover of revoked + expired reservation, audit before/after; fresh guardian reserve+commit; old permission cannot revive
+      ---
+      duration_ms: 69.635302
+      ...
+    # Subtest: decision 16: never-reserved delegate whose pass expired permits explicit takeover only
+    ok 8 - decision 16: never-reserved delegate whose pass expired permits explicit takeover only
+      ---
+      duration_ms: 23.511758
+      ...
+    # Subtest: decision 16: still-usable delegate pass blocks takeover even with no reservation or expired reservation
+    ok 9 - decision 16: still-usable delegate pass blocks takeover even with no reservation or expired reservation
+      ---
+      duration_ms: 60.252858
+      ...
+    # Subtest: decision 16: revoked delegate + unexpired reservation refused conservatively; no permission is stolen
+    ok 10 - decision 16: revoked delegate + unexpired reservation refused conservatively; no permission is stolen
+      ---
+      duration_ms: 35.457327
+      ...
+    # Subtest: decision 16: committed permission and actual physical handoff can never be taken over
+    ok 11 - decision 16: committed permission and actual physical handoff can never be taken over
+      ---
+      duration_ms: 77.81197
+      ...
+    # Subtest: decision 16: handoff without reservation (legacy) blocks takeover; role and guardian eligibility still enforced
+    ok 12 - decision 16: handoff without reservation (legacy) blocks takeover; role and guardian eligibility still enforced
+      ---
+      duration_ms: 26.724229
+      ...
+    # Subtest: decision 16: revoked guardian relationship cannot take over; no writes
+    ok 13 - decision 16: revoked guardian relationship cannot take over; no writes
+      ---
+      duration_ms: 25.367592
+      ...
+    # Subtest: Q3: QR validate cannot replace even an unreserved guardian party
+    ok 14 - Q3: QR validate cannot replace even an unreserved guardian party
+      ---
+      duration_ms: 21.614452
+      ...
+    # Subtest: pg race: 12 rounds explicit takeover vs delegate reserve on same visit; no stale permission revival or silent overwrite
+    ok 15 - pg race: 12 rounds explicit takeover vs delegate reserve on same visit; no stale permission revival or silent overwrite
+      ---
+      duration_ms: 254.804191
+      ...
+    # Subtest: pg race: 12 rounds two distinct guardians explicitly taking over; exactly one success and one conflict
+    ok 16 - pg race: 12 rounds two distinct guardians explicitly taking over; exactly one success and one conflict
+      ---
+      duration_ms: 235.890043
+      ...
+# P2-116b[sqljs] EXPECT=baseline STATS {"A1_validated_unreserved":"409 VISIT_PARTY_CONFLICT","A2_reserved_expired":"409 VISIT_PARTY_CONFLICT","A3_revoked_pending_observed":"409 VISIT_PARTY_CONFLICT","C1_live_reservation":"409 VISIT_PARTY_CONFLICT","C2_committed":"409 VISIT_PARTY_CONFLICT","C2b_committed_expired":"409 VISIT_PARTY_CONFLICT"}
+    # Subtest: pg race: 12 rounds active delegate reserve vs explicit takeover; reservation wins, guardian never steals it
+    ok 17 - pg race: 12 rounds active delegate reserve vs explicit takeover; reservation wins, guardian never steals it
+      ---
+      duration_ms: 172.303069
+      ...
+    1..17
+ok 4 - P2-116b stale delegate party vs guardian arrival (sqljs, EXPECT=baseline)
+  ---
+  duration_ms: 2178.353125
+  type: 'suite'
+  ...
+# Subtest: P2-116b stale delegate party vs guardian arrival (pglite, EXPECT=baseline)
+    # Subtest: A1 delegate validated at VR, never reserved: a linked guardian arriving at VR is not blocked
+    ok 1 - A1 delegate validated at VR, never reserved: a linked guardian arriving at VR is not blocked
+      ---
+      duration_ms: 136.844192
+      ...
+    # Subtest: A2 delegate validated + reserved at VR, reservation expired: a linked guardian arriving at VR is not blocked
+    ok 2 - A2 delegate validated + reserved at VR, reservation expired: a linked guardian arriving at VR is not blocked
+      ---
+      duration_ms: 177.490697
+      ...
+    # Subtest: A3 (observed) delegate reserved at VR, delegation revoked, reservation uncommitted + unexpired: guardian arrival outcome recorded
+    ok 3 - A3 (observed) delegate reserved at VR, delegation revoked, reservation uncommitted + unexpired: guardian arrival outcome recorded
+      ---
+      duration_ms: 81.857103
+      ...
+    # Subtest: C1 control: delegate with a LIVE reservation at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+    ok 4 - C1 control: delegate with a LIVE reservation at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+      ---
+      duration_ms: 104.669999
+      ...
+    # Subtest: C2 control: delegate COMMITTED at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+    ok 5 - C2 control: delegate COMMITTED at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+      ---
+      duration_ms: 122.625372
+      ...
+    # Subtest: C2b control: delegate COMMITTED and reservation now past expires_at: still 409 (a commit always binds)
+    ok 6 - C2b control: delegate COMMITTED and reservation now past expires_at: still 409 (a commit always binds)
+      ---
+      duration_ms: 71.911515
+      ...
+    # Subtest: decision 16: explicit takeover of revoked + expired reservation, audit before/after; fresh guardian reserve+commit; old permission cannot revive
+    ok 7 - decision 16: explicit takeover of revoked + expired reservation, audit before/after; fresh guardian reserve+commit; old permission cannot revive
+      ---
+      duration_ms: 130.586181
+      ...
+    # Subtest: decision 16: never-reserved delegate whose pass expired permits explicit takeover only
+    ok 8 - decision 16: never-reserved delegate whose pass expired permits explicit takeover only
+      ---
+      duration_ms: 45.514098
+      ...
+    # Subtest: decision 16: still-usable delegate pass blocks takeover even with no reservation or expired reservation
+    ok 9 - decision 16: still-usable delegate pass blocks takeover even with no reservation or expired reservation
+      ---
+      duration_ms: 75.396693
+      ...
+    # Subtest: decision 16: revoked delegate + unexpired reservation refused conservatively; no permission is stolen
+    ok 10 - decision 16: revoked delegate + unexpired reservation refused conservatively; no permission is stolen
+      ---
+      duration_ms: 63.418632
+      ...
+    # Subtest: decision 16: committed permission and actual physical handoff can never be taken over
+    ok 11 - decision 16: committed permission and actual physical handoff can never be taken over
+      ---
+      duration_ms: 126.475229
+      ...
+    # Subtest: decision 16: handoff without reservation (legacy) blocks takeover; role and guardian eligibility still enforced
+    ok 12 - decision 16: handoff without reservation (legacy) blocks takeover; role and guardian eligibility still enforced
+      ---
+      duration_ms: 52.867723
+      ...
+    # Subtest: decision 16: revoked guardian relationship cannot take over; no writes
+    ok 13 - decision 16: revoked guardian relationship cannot take over; no writes
+      ---
+      duration_ms: 44.774244
+      ...
+    # Subtest: Q3: QR validate cannot replace even an unreserved guardian party
+    ok 14 - Q3: QR validate cannot replace even an unreserved guardian party
+      ---
+      duration_ms: 34.774451
+      ...
+    # Subtest: pg race: 12 rounds explicit takeover vs delegate reserve on same visit; no stale permission revival or silent overwrite
+    ok 15 - pg race: 12 rounds explicit takeover vs delegate reserve on same visit; no stale permission revival or silent overwrite
+      ---
+      duration_ms: 776.605667
+      ...
+    # Subtest: pg race: 12 rounds two distinct guardians explicitly taking over; exactly one success and one conflict
+    ok 16 - pg race: 12 rounds two distinct guardians explicitly taking over; exactly one success and one conflict
+      ---
+      duration_ms: 715.051661
+      ...
+# P2-116b[pglite] EXPECT=baseline STATS {"A1_validated_unreserved":"409 VISIT_PARTY_CONFLICT","A2_reserved_expired":"409 VISIT_PARTY_CONFLICT","A3_revoked_pending_observed":"409 VISIT_PARTY_CONFLICT","C1_live_reservation":"409 VISIT_PARTY_CONFLICT","C2_committed":"409 VISIT_PARTY_CONFLICT","C2b_committed_expired":"409 VISIT_PARTY_CONFLICT"}
+    # Subtest: pg race: 12 rounds active delegate reserve vs explicit takeover; reservation wins, guardian never steals it
+    ok 17 - pg race: 12 rounds active delegate reserve vs explicit takeover; reservation wins, guardian never steals it
+      ---
+      duration_ms: 557.927761
+      ...
+    1..17
+ok 5 - P2-116b stale delegate party vs guardian arrival (pglite, EXPECT=baseline)
+  ---
+  duration_ms: 8828.396021
+  type: 'suite'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-116b","file":"/workspace/rideguard-wt-backend-p2116b/services/cloud-api/test/stale-party-arrival-p2-116b.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55326,"urlHost":"127.0.0.1","urlPort":55326,"url":"postgresql://rg_p2116bnov7:***@127.0.0.1:55326/rg_p2116bnov7_059d5889dd404ba9","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55326,"current_database":"rg_p2116bnov7_059d5889dd404ba9","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-11-07T20:52:11.502Z"}
+# Subtest: P2-116b stale delegate party vs guardian arrival (pg, EXPECT=baseline)
+    # Subtest: A1 delegate validated at VR, never reserved: a linked guardian arriving at VR is not blocked
+    ok 1 - A1 delegate validated at VR, never reserved: a linked guardian arriving at VR is not blocked
+      ---
+      duration_ms: 89.436077
+      ...
+    # Subtest: A2 delegate validated + reserved at VR, reservation expired: a linked guardian arriving at VR is not blocked
+    ok 2 - A2 delegate validated + reserved at VR, reservation expired: a linked guardian arriving at VR is not blocked
+      ---
+      duration_ms: 118.062437
+      ...
+    # Subtest: A3 (observed) delegate reserved at VR, delegation revoked, reservation uncommitted + unexpired: guardian arrival outcome recorded
+    ok 3 - A3 (observed) delegate reserved at VR, delegation revoked, reservation uncommitted + unexpired: guardian arrival outcome recorded
+      ---
+      duration_ms: 103.120406
+      ...
+    # Subtest: C1 control: delegate with a LIVE reservation at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+    ok 4 - C1 control: delegate with a LIVE reservation at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+      ---
+      duration_ms: 101.662525
+      ...
+    # Subtest: C2 control: delegate COMMITTED at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+    ok 5 - C2 control: delegate COMMITTED at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+      ---
+      duration_ms: 94.580119
+      ...
+    # Subtest: C2b control: delegate COMMITTED and reservation now past expires_at: still 409 (a commit always binds)
+    ok 6 - C2b control: delegate COMMITTED and reservation now past expires_at: still 409 (a commit always binds)
+      ---
+      duration_ms: 151.453827
+      ...
+    # Subtest: decision 16: explicit takeover of revoked + expired reservation, audit before/after; fresh guardian reserve+commit; old permission cannot revive
+    ok 7 - decision 16: explicit takeover of revoked + expired reservation, audit before/after; fresh guardian reserve+commit; old permission cannot revive
+      ---
+      duration_ms: 160.16933
+      ...
+    # Subtest: decision 16: never-reserved delegate whose pass expired permits explicit takeover only
+    ok 8 - decision 16: never-reserved delegate whose pass expired permits explicit takeover only
+      ---
+      duration_ms: 66.400874
+      ...
+    # Subtest: decision 16: still-usable delegate pass blocks takeover even with no reservation or expired reservation
+    ok 9 - decision 16: still-usable delegate pass blocks takeover even with no reservation or expired reservation
+      ---
+      duration_ms: 103.088785
+      ...
+    # Subtest: decision 16: revoked delegate + unexpired reservation refused conservatively; no permission is stolen
+    ok 10 - decision 16: revoked delegate + unexpired reservation refused conservatively; no permission is stolen
+      ---
+      duration_ms: 65.243582
+      ...
+    # Subtest: decision 16: committed permission and actual physical handoff can never be taken over
+    ok 11 - decision 16: committed permission and actual physical handoff can never be taken over
+      ---
+      duration_ms: 208.359344
+      ...
+    # Subtest: decision 16: handoff without reservation (legacy) blocks takeover; role and guardian eligibility still enforced
+    ok 12 - decision 16: handoff without reservation (legacy) blocks takeover; role and guardian eligibility still enforced
+      ---
+      duration_ms: 63.681064
+      ...
+    # Subtest: decision 16: revoked guardian relationship cannot take over; no writes
+    ok 13 - decision 16: revoked guardian relationship cannot take over; no writes
+      ---
+      duration_ms: 65.629914
+      ...
+    # Subtest: Q3: QR validate cannot replace even an unreserved guardian party
+    ok 14 - Q3: QR validate cannot replace even an unreserved guardian party
+      ---
+      duration_ms: 58.567266
+      ...
+    # Subtest: pg race: 12 rounds explicit takeover vs delegate reserve on same visit; no stale permission revival or silent overwrite
+    ok 15 - pg race: 12 rounds explicit takeover vs delegate reserve on same visit; no stale permission revival or silent overwrite
+      ---
+      duration_ms: 667.673637
+      ...
+    # Subtest: pg race: 12 rounds two distinct guardians explicitly taking over; exactly one success and one conflict
+    ok 16 - pg race: 12 rounds two distinct guardians explicitly taking over; exactly one success and one conflict
+      ---
+      duration_ms: 443.800824
+      ...
+# P2-116b[pg] EXPECT=baseline STATS {"A1_validated_unreserved":"409 VISIT_PARTY_CONFLICT","A2_reserved_expired":"409 VISIT_PARTY_CONFLICT","A3_revoked_pending_observed":"409 VISIT_PARTY_CONFLICT","C1_live_reservation":"409 VISIT_PARTY_CONFLICT","C2_committed":"409 VISIT_PARTY_CONFLICT","C2b_committed_expired":"409 VISIT_PARTY_CONFLICT"}
+    # Subtest: pg race: 12 rounds active delegate reserve vs explicit takeover; reservation wins, guardian never steals it
+    ok 17 - pg race: 12 rounds active delegate reserve vs explicit takeover; reservation wins, guardian never steals it
+      ---
+      duration_ms: 544.576326
+      ...
+    1..17
+ok 6 - P2-116b stale delegate party vs guardian arrival (pg, EXPECT=baseline)
+  ---
+  duration_ms: 3719.081682
+  type: 'suite'
+  ...
+1..6
+# tests 105
+# suites 6
+# pass 96
+# fail 9
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 15706.374553
