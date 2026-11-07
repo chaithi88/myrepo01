@@ -1,3 +1,4 @@
+import {assertDelegationEligible} from './rf5Eligibility.js';
 /**
  * Delegation CRUD + revoke (OpenAPI /delegations*).
  * Revoke serializes against Enhanced release commit (ADR-008).
@@ -246,6 +247,7 @@ export async function getDelegation(
     // Do not leak existence across guardians
     throw new ApiError(404, 'NOT_FOUND', 'Delegation not found');
   }
+  await assertDelegationEligible(db,actor.schoolId,delegationId);
   const expired = await lazyExpireDelegation(db, row);
   return toDto(expired);
 }
@@ -370,6 +372,7 @@ export async function revokeDelegation(
     if (!raw || String(raw.creator_user_id) !== actor.actorId) {
       throw new ApiError(404, 'NOT_FOUND', 'Delegation not found');
     }
+    await assertDelegationEligible(db,actor.schoolId,delegationId);
     const row = await lazyExpireDelegation(db, raw);
     if (Number(row.version) !== body.expectedVersion) {
       throw new ApiError(409, 'VERSION_CONFLICT', 'expectedVersion mismatch');

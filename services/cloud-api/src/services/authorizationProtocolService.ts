@@ -1,4 +1,4 @@
-import { assertStudentAvailable } from './releaseAvailability.js';
+import { assertCachedReleaseUsable, assertStudentAvailable } from './releaseAvailability.js';
 /**
  * Enhanced reservation → cloud commit → consume (ADR-008 / RG-011 / SEC-002).
  * Validation does not consume. Standard paths do not use this protocol.
@@ -460,6 +460,7 @@ export async function validateQrPresentation(
   db: DbClient,
   actor: ActorContext,
   body: { opaqueToken: string; visitId: string },
+  readOnlyReplay = false,
 ) {
   if (!body.opaqueToken || !body.visitId) {
     throw new ApiError(422, 'VALIDATION', 'opaqueToken and visitId required');
@@ -529,10 +530,10 @@ export async function validateQrPresentation(
     };
   }
 
-  const grant = await lazyExpireDelegation(
-    db,
-    grantRaw as Parameters<typeof lazyExpireDelegation>[1],
-  );
+  // Replays revalidate every use point without lazy-expiry or party writes.
+  const grant = readOnlyReplay
+    ? {...grantRaw,state:grantRaw.state==='active' && new Date(String(grantRaw.window_end)).getTime()<Date.now()?'expired':grantRaw.state}
+    : await lazyExpireDelegation(db,grantRaw as Parameters<typeof lazyExpireDelegation>[1]);
 
   if (String(grant.state) === 'revoked') {
     return {
@@ -613,6 +614,10 @@ export async function validateQrPresentation(
   );
 
   // P2-059c: successful validate records the delegate as arriving party (c2). No consume.
+  if(readOnlyReplay){
+    const party=await db.get<{delegation_id:string|null;guardian_user_id:string|null}>(`SELECT delegation_id,guardian_user_id FROM visit_party WHERE school_id=? AND visit_id=? AND student_id=?`,[actor.schoolId,body.visitId,String(grant.student_id)]);
+    if(!party || party.guardian_user_id || String(party.delegation_id)!==String(grant.id))return validateWrongScope();
+  }else{
   await recordDelegateVisitParty(
     db,
     actor,
@@ -621,6 +626,7 @@ export async function validateQrPresentation(
     String(grant.id),
     String(visit.session_id),
   );
+  }
 
   return {
     valid: true,
@@ -677,7 +683,7 @@ export async function reserveRelease(
   });
   const existing = await findExisting();
   if (existing?.invalidated_at != null) throwDecision('RESERVATION_EXPIRED','Release permission was invalidated by return to class');
-  if (existing) return replayOf(existing);
+  if (existing) {await assertCachedReleaseUsable(db,actor.schoolId,{reservationId:existing.id});return replayOf(existing);}
 
   // P2-059a: visitId required (null or missing → 422 VISIT_REQUIRED).
   if (body.visitId == null || body.visitId === '') {
@@ -760,7 +766,7 @@ export async function reserveRelease(
     // P2-088 NF-8: concurrent same-actor/same-key reserve — the loser replays the winner's row.
     if (isUniqueViolation(err)) {
       const won = await findExisting();
-      if (won) return replayOf(won);
+      if (won) {await assertCachedReleaseUsable(db,actor.schoolId,{reservationId:won.id});return replayOf(won);}
     }
     throw err;
   }
@@ -816,6 +822,7 @@ export async function commitConsumption(
       throw new ApiError(409, 'IDEMPOTENCY_KEY_REUSE', 'Idempotency-Key was already used for a different request');
     }
     if (priorRes?.release_commit_id && priorRes.delegation_id) {
+      await assertCachedReleaseUsable(db,actor.schoolId,{reservationId:priorRes.id});
       const g = await loadDelegation(db, actor, String(priorRes.delegation_id));
       return {
         releaseCommitId: String(priorRes.release_commit_id),
@@ -1123,7 +1130,7 @@ export async function reserveVisitRelease(
     [actor.schoolId, scopedKey, studentId, visitId],
   );
   if (existing?.invalidated_at != null) throwDecision('RESERVATION_EXPIRED','Release permission was invalidated by return to class');
-  if (existing) return visitReserveResponse(existing, true);
+  if (existing) {await assertCachedReleaseUsable(db,actor.schoolId,{reservationId:existing.id});return visitReserveResponse(existing, true);}
 
   const session = await loadSessionMode(db, actor, sessionId);
   if (session.mode !== 'ENHANCED_SECURITY') {
@@ -1213,7 +1220,7 @@ export async function reserveVisitRelease(
         `SELECT * FROM release_reservation WHERE school_id = ? AND idempotency_key = ? AND student_id = ? AND visit_id = ?`,
         [actor.schoolId, scopedKey, studentId, visitId],
       );
-      if (won) return visitReserveResponse(won, true);
+      if (won) {await assertCachedReleaseUsable(db,actor.schoolId,{reservationId:won.id});return visitReserveResponse(won, true);}
     }
     throw err;
   }

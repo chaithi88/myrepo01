@@ -87,7 +87,7 @@ export async function completeIdempotent(
  */
 export async function completeIdempotentOrReplay(
   db: DbClient,
-  opts: { actorId: string; route: string; target: string; key: string; requestBody: unknown; status: number; body: unknown },
+  opts: { actorId: string; route: string; target: string; key: string; requestBody: unknown; status: number; body: unknown; beforeReplay?: (body:unknown)=>Promise<void> },
 ): Promise<{ status: number; body: unknown }> {
   const requestHash = sha256(JSON.stringify(opts.requestBody ?? null));
   const res = await db.run(
@@ -100,6 +100,7 @@ export async function completeIdempotentOrReplay(
   if (Number(res.changes) === 1) return { status: opts.status, body: opts.body };
   const stored = await beginIdempotent(db, opts); // throws IDEMPOTENCY_KEY_REUSE on a different body
   if (!stored) return { status: opts.status, body: opts.body };
+  if(opts.beforeReplay)await opts.beforeReplay(stored.body);
   const b = stored.body && typeof stored.body === 'object' && !Array.isArray(stored.body) && stored.status === 200
     ? { ...(stored.body as Record<string, unknown>), replay: true }
     : stored.body;
@@ -120,7 +121,7 @@ class IdempotencyKeyTaken extends Error {}
  */
 export async function createIdempotentInTx<T>(
   db: DbClient,
-  opts: { actorId: string; route: string; target: string; key: string; requestBody: unknown; status: number },
+  opts: { actorId: string; route: string; target: string; key: string; requestBody: unknown; status: number; beforeReplay?: (body:unknown)=>Promise<void> },
   create: () => Promise<T>,
   toStored: (created: T) => unknown,
 ): Promise<{ status: number; body: unknown; replay: boolean }> {
@@ -145,6 +146,7 @@ export async function createIdempotentInTx<T>(
     if (!prior) {
       throw new ApiError(409, 'IDEMPOTENCY_CONFLICT', 'A concurrent request with this Idempotency-Key did not complete; retry');
     }
+    if(opts.beforeReplay)await opts.beforeReplay(prior.body);
     return { status: prior.status, body: prior.body, replay: true };
   }
 }

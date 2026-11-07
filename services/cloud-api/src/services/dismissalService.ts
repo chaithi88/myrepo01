@@ -1,3 +1,4 @@
+import {recordedPickupEligible} from './rf5Eligibility.js';
 import {pickupPersonId} from './pickupPersonBinding.js';
 import { beginIdempotent, completeIdempotent } from './idempotency.js';
 import { assertStudentAvailable } from './releaseAvailability.js';
@@ -583,7 +584,7 @@ export async function authorizeRelease(
   const mode = session.mode as OperatingMode;
 
   let driverVerified = false;
-  let authorizationValid = mode === 'STANDARD';
+  let authorizationValid = mode === 'STANDARD' && await recordedPickupEligible(db,actor.schoolId,body.visitId,String(row.student_id));
   let enhancedCommitId: string | null = null;
 
   if (mode === 'ENHANCED_SECURITY') {
@@ -631,6 +632,7 @@ export async function authorizeRelease(
       await assertStudentAvailable(db,actor.schoolId,String(inTx.session_id),String(inTx.student_id));
       if (!(await isAssociatedWithVisit(db, actor.schoolId, inTx, body.visitId))) notAssociated();
       await assertVisitNotDisassociated(db, actor.schoolId, body.visitId);
+      if(mode === 'STANDARD' && !await recordedPickupEligible(db,actor.schoolId,body.visitId,String(inTx.student_id))) authorizationInvalid();
       if (mode === 'ENHANCED_SECURITY') {
         const c = await findCommittedConsumption(db, actor.schoolId, inTx, body.visitId, body.delegationId);
         // P2-101 NF-10: re-prove the bound verification in the write transaction (same order).
@@ -680,6 +682,8 @@ export async function confirmPhysicalHandoff(
     async (inTx) => {
       const vid = inTx.visit_id == null ? null : String(inTx.visit_id);
       if (vid) await assertVisitNotDisassociated(db, actor.schoolId, vid);
+      const session=await getSessionScoped(db,actor,String(inTx.session_id));
+      if(!vid || !await recordedPickupEligible(db,actor.schoolId,vid,String(inTx.student_id),session.mode==='ENHANCED_SECURITY'))authorizationInvalid();
       // P2-115b: confirm-physical writes handed_over; refuse a second handed_over for this student and date.
       await lockStudentRelease(db, actor.schoolId, String(inTx.student_id));
       await assertStudentAvailable(db,actor.schoolId,String(inTx.session_id),String(inTx.student_id));
