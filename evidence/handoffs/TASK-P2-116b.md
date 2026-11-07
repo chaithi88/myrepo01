@@ -109,3 +109,9 @@ These are written up in `evidence/handoffs/TASK-P2-115b.md` ("Correction — 202
 ## Contract notes (no contract edits made)
 - If O1, O2 or O3 is chosen: the `confirmGuardianArrival` text "a delegate written by QR validate is 409 … row kept" changes, and a new audit action is needed.
 - D1/D2 are already as contracted by P2-097s; nothing more is needed.
+
+### Coordinator TTL acceptance — 2026-11-07 15:04 CST
+Coordinator explicitly ACCEPTED the wait-for-TTL gate on revoked passes; no force-revoke.
+The default reservation TTL is **30,000 ms (30 seconds)**: `DEFAULT_RESERVATION_TTL_MS`, `services/cloud-api/src/services/authorizationProtocolService.ts:35`. The delegation reserve path uses it at line715 (can accept an explicit nonnegative `ttlMs`); the party-neutral path always uses it at line1160. The gate inspects the stored expires_at, not an assumed duration.
+An unexpired reservation cannot commit a revoked grant: `commitConsumption` passes the current grant state to `decideCommit` (`authorizationProtocolService.ts:867`); `packages/domain/src/states/releaseCommit.ts:153-157` returns `GRANT_REVOKED` when grantState is revoked, and the later CAS-race fallback also refuses it (`authorizationProtocolService.ts:943`). Existing regression `authorization-protocol-p2-004.test.ts`, “revoke-before-commit denies release”, asserts409 GRANT_REVOKED at lines408-409. No code change required.
+Requested rebase onto b0c8bcd9 completed: historical tip472289f5; re-verification evidence commit7662424e. Full rerun1294/1293/0/1, focused126/126, pg journey10/10, actual contracts252/0, tsc0. Final documentation tip is the commit containing this addendum.
