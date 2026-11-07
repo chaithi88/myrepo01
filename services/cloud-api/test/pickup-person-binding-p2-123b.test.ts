@@ -40,7 +40,7 @@ for(const driver of TEST_DRIVERS) describe(`P2-123b pickup-person binding (${dri
  type F=Awaited<ReturnType<typeof fixture>>;
  const body=(person:string)=>({driverPersonId:person,approvedMethod:'staff_visual_id_check',authorizationRevision:1,expectedVersion:1});
  const verify=(v:F,person=v.person,key=randomUUID())=>post(`/v1/visits/${v.visit}/driver-verifications`,body(person),key);
- async function commit(v:F){const r=await post(`/v1/visits/${v.visit}/reserve-release`,{studentId:J,sessionId:S,edgeEpoch:1},randomUUID(),IDS.userOakRcc);assert.equal(r.statusCode,200,r.body);const c=await post(`/v1/release-reservations/${r.json().reservationId}/commit-consumption`,{},randomUUID(),IDS.userOakRcc);assert.equal(c.statusCode,200,c.body);return c.json().releaseCommitId;}
+ async function commit(v:F){const r=await post(`/v1/visits/${v.visit}/students/${J}/reserve-release`,{sessionId:S,edgeEpoch:1},randomUUID(),IDS.userOakRcc);assert.equal(r.statusCode,200,r.body);const c=await post(`/v1/release-reservations/${r.json().reservationId}/commit-consumption`,{},randomUUID(),IDS.userOakRcc);assert.equal(c.statusCode,200,c.body);return c.json().releaseCommitId;}
  const handoff=(v:F,verificationId?:string)=>post(`/v1/dismissals/${v.dis}/handoff`,{expectedVersion:1,visitId:v.visit,...(verificationId?{verificationId}:{})},randomUUID(),IDS.userOakRcc);
  function mismatch(r:Awaited<ReturnType<typeof post>>){assert.equal(r.statusCode,422,r.body);assert.equal(r.json().code,'DRIVER_PERSON_MISMATCH');assert.equal(r.json().message,'driverPersonId must match the recorded pickup person on this visit');}
  async function rejected(v:F,person:string){const before=await snapshot();mismatch(await verify(v,person));assert.equal(await snapshot(),before);}
