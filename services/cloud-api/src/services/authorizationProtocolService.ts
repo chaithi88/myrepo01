@@ -290,46 +290,11 @@ function visitPartyConflict(): never {
   throw new ApiError(409, 'VISIT_PARTY_CONFLICT', 'A different party is already recorded for this student on this visit');
 }
 
-function partyState(row: { guardian_user_id: string | null; delegation_id: string | null; actor_id: string; actor_role: string | null; source: string | null }, visitId: string, studentId: string) {
-  return {
-    visitId,
-    studentId,
-    guardianUserId: row.guardian_user_id ? String(row.guardian_user_id) : null,
-    delegationId: row.delegation_id ? String(row.delegation_id) : null,
-    actorId: String(row.actor_id),
-    actorRole: row.actor_role == null ? null : String(row.actor_role),
-    source: row.source == null ? null : String(row.source),
-  };
-}
-
-/**
- * P2-101 NF-9: a reservation that still binds the recorded party for (visit, student): committed,
- * or uncommitted and not yet expired. Legacy rows without visit_party_id count by visit+student.
- */
-async function partyHasLiveReservation(
-  db: DbClient,
-  schoolId: string,
-  visitId: string,
-  studentId: string,
-  visitPartyId: string,
-): Promise<boolean> {
-  const rows = await db.all<{ release_commit_id: string | null; expires_at: unknown }>(
-    `SELECT release_commit_id, expires_at FROM release_reservation
-     WHERE school_id = ? AND visit_id = ? AND student_id = ?
-       AND (visit_party_id = ? OR visit_party_id IS NULL)`,
-    [schoolId, visitId, studentId, visitPartyId],
-  );
-  const now = Date.now();
-  return rows.some(
-    (r) => r.release_commit_id != null || new Date(isoTs(r.expires_at)).getTime() > now,
-  );
-}
-
 /**
  * P2-101 NF-9: serialize writers of one (visit, student) party. pg: row lock on the visit_party row
  * (no-op UPDATE, same idiom as the reservation lock); sql.js / PGlite: transactions are serialized.
  */
-async function lockVisitParty(db: DbClient, visitId: string, studentId: string): Promise<void> {
+export async function lockVisitParty(db: DbClient, visitId: string, studentId: string): Promise<void> {
   await db.run(
     `UPDATE visit_party SET recorded_at = recorded_at WHERE visit_id = ? AND student_id = ?`,
     [visitId, studentId],
@@ -338,11 +303,9 @@ async function lockVisitParty(db: DbClient, visitId: string, studentId: string):
 
 /**
  * P2-059c: persist delegate arriving party on successful QR validate (c2 only).
- * P2-101 NF-9: one transaction with a row lock + INSERT … ON CONFLICT DO NOTHING (no 5xx under races);
- * (b) a row bound to a pending/committed reservation is never re-pointed → 409 VISIT_PARTY_CONFLICT,
- *     nothing written; (c) every party write stamps actor_role / source='qr_validate' and writes one
- *     audit row; (d) Q3 unchanged: an unbound row (guardian arrived, no live reservation) is still
- *     replaced, now attributed and audited with the before state.
+ * P2-116b / decisions 1 and 16: one transaction with a row lock + INSERT ON CONFLICT.
+ * Same delegation revalidation remains idempotent. Any different party is a frozen 409 conflict,
+ * even without a live reservation. Dead delegate -> guardian recovery is explicit and audited only.
  */
 async function recordDelegateVisitParty(
   db: DbClient,
@@ -383,23 +346,9 @@ async function recordDelegateVisitParty(
       if (row.guardian_user_id == null && String(row.delegation_id) === delegationId) {
         return; // same delegation re-validated: idempotent, nothing written
       }
-      if (await partyHasLiveReservation(db, actor.schoolId, visitId, studentId, String(row.id))) {
-        visitPartyConflict();
-      }
-      // Q3 (unchanged direction): bare unbound row is replaced; now attributed + audited. Fresh clock
-      // read: on pg the INSERT above may have waited on a concurrent first writer.
-      const replacedAt = new Date().toISOString();
-      await db.run(
-        `UPDATE visit_party
-         SET delegation_id = ?, guardian_user_id = NULL, actor_id = ?, actor_role = ?, source = 'qr_validate',
-             recorded_at = ?, tenant_id = ?, school_id = ?
-         WHERE id = ?`,
-        [delegationId, actor.actorId, role, replacedAt, actor.tenantId, actor.schoolId, String(row.id)],
-      );
-      await auditVisitParty(
-        db, actor, 'visit_party.qr_validate_replace', String(row.id), role,
-        partyState(row, visitId, studentId), after, sessionId, replacedAt,
-      );
+      // Chandra decision 1 (2026-11-07): every second party is refused, even when unbound.
+      // Dead delegate -> guardian recovery is only via the explicit, audited takeover endpoint.
+      visitPartyConflict();
     });
   };
   try {

@@ -387,6 +387,13 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     },
   );
 
+  // P2-116b / decision 16: explicit guardian recovery; ordinary arrival never replaces a party.
+  app.post<{ Params: { visitId: string }; Body: unknown }>(
+    '/v1/visits/:visitId/guardian-takeover', async (req) => {
+      const actor = await resolveActor(db, req);
+      return guardianArrival.takeoverGuardianArrival(db, actor, req.params.visitId, req.body);
+    });
+
   // P2-077b (P2-076b): staff read of linked active guardians for the arrival UI. Writes nothing.
   app.get<{ Params: { visitId: string; studentId: string } }>(
     '/v1/visits/:visitId/students/:studentId/guardians',
