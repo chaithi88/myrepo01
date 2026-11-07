@@ -1,0 +1,20 @@
+
+ RUN  v4.1.11 /workspace/rideguard-wt-rcc-p2124/apps/rcc
+
+ ✓ realapi/p2048h.realapi.test.ts > P2-048h real cloud-api: GET /v1/exceptions/{id}/eligible-owners > harness: ephemeral port (not 4000/5173); userOakRcc keeps its seeded roles 21ms
+ ✓ realapi/p2048h.realapi.test.ts > P2-048h real cloud-api: GET /v1/exceptions/{id}/eligible-owners > school_admin reads the server list; the RCC choices are exactly that list (order, userId, displayName, roles) 51ms
+ ✓ realapi/p2048h.realapi.test.ts > P2-048h real cloud-api: GET /v1/exceptions/{id}/eligible-owners > exception_operator reads the server list; the RCC choices are exactly that list (order, userId, displayName, roles) 31ms
+ ✓ realapi/p2048h.realapi.test.ts > P2-048h real cloud-api: GET /v1/exceptions/{id}/eligible-owners > both callers get the same list for the same case; the read writes no audit row 23ms
+ ✓ realapi/p2048h.realapi.test.ts > P2-048h real cloud-api: GET /v1/exceptions/{id}/eligible-owners > rcc_operator: the RCC never calls the route (shouldFetchEligibleOwners false); TEST-ONLY raw GET is 403 ROLE_DENIED 19ms
+ ✓ realapi/p2048h.realapi.test.ts > P2-048h real cloud-api: GET /v1/exceptions/{id}/eligible-owners > 404 NOT_FOUND for another school's case (Pine operator, Oak case), explained as not-found and not an empty list 16ms
+ ✓ realapi/p2048h.realapi.test.ts > P2-048h real cloud-api: GET /v1/exceptions/{id}/eligible-owners > 404 NOT_FOUND for an unknown id and a malformed id 5ms
+ ✓ realapi/p2048h.realapi.test.ts > P2-048h real cloud-api: GET /v1/exceptions/{id}/eligible-owners > assigning someone from the returned list succeeds (school_admin assigns OP_B), and the re-read still matches the server 35ms
+ ✓ realapi/p2048h.realapi.test.ts > P2-048h real cloud-api: GET /v1/exceptions/{id}/eligible-owners > a user absent from the list is not offered, even when the signed-in role could act; choices never come from /v1/me 18ms
+ ✓ realapi/p2048h.realapi.test.ts > P2-048h real cloud-api: GET /v1/exceptions/{id}/eligible-owners > eligibility changes between reads: a deactivated user drops off on re-read, is no longer offered, and a TEST-ONLY raw POST gets 422 OWNER_NOT_ELIGIBLE 27ms
+ ✓ realapi/p2048h.realapi.test.ts > P2-048h real cloud-api: GET /v1/exceptions/{id}/eligible-owners > TEST-ONLY unauthenticated GET is 401 (the RCC always signs) 18ms
+
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+   Start at  15:33:17
+   Duration  1.10s (transform 398ms, setup 0ms, import 532ms, tests 400ms, environment 0ms)
+
