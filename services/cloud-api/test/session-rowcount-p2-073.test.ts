@@ -97,7 +97,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
       const idem = randomUUID();
       const reportBefore = JSON.stringify(await db.all(`SELECT id, report_json FROM session_closure_report WHERE session_id = ?`, [sid]));
       const { result, fired } = await zeroRowAt(/UPDATE dismissal_session SET status = 'reopened'/, setRow(sid, 'reopened'),
-        () => post(`/v1/sessions/${sid}/reopen`, { expectedVersion: 3, reason: 'Synthetic P2-073 reopen.' }, idem));
+        () => post(`/v1/sessions/${sid}/reopen`, { expectedVersion: 3, reason: 'Reconciliation found a late correction' }, idem));
       assert.ok(fired());
       assert.equal(result.statusCode, 409, result.body);
       assert.equal(result.json().code, 'STALE_VERSION');
@@ -121,7 +121,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
     it('controls: start → close → reopen succeed once each; one report, unique audit versions', async () => {
       const sid = await active();
       assert.equal((await post(`/v1/sessions/${sid}/close`, closeBody(2))).statusCode, 200);
-      assert.equal((await post(`/v1/sessions/${sid}/reopen`, { expectedVersion: 3, reason: 'Synthetic P2-073.' })).statusCode, 200);
+      assert.equal((await post(`/v1/sessions/${sid}/reopen`, { expectedVersion: 3, reason: 'Reconciliation found a late correction' })).statusCode, 200);
       assert.equal(await count(`SELECT COUNT(*) AS c FROM session_closure_report WHERE session_id = ?`, [sid]), 1);
       assert.equal(await count(`SELECT COUNT(*) AS c FROM (SELECT state_version FROM audit_event WHERE session_id = ? AND entity_type = 'dismissal_session' GROUP BY state_version HAVING COUNT(*) > 1) d`, [sid]), 0);
     });
@@ -131,7 +131,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
       assert.equal((await post(`/v1/sessions/${sid}/close`, closeBody(2))).statusCode, 200);
       const again = await post(`/v1/sessions/${sid}/close`, closeBody(2));
       assert.equal(again.statusCode, 409, again.body);
-      const staleReopen = await post(`/v1/sessions/${sid}/reopen`, { expectedVersion: 2, reason: 'Synthetic.' });
+      const staleReopen = await post(`/v1/sessions/${sid}/reopen`, { expectedVersion: 2, reason: 'Reconciliation found a late correction' });
       assert.equal(staleReopen.statusCode, 409, staleReopen.body);
     });
   });

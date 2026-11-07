@@ -534,6 +534,8 @@ CREATE TABLE IF NOT EXISTS release_reservation (
   idempotency_key TEXT NOT NULL,
   expires_at    TEXT NOT NULL,
   release_commit_id TEXT,
+  invalidated_release_commit_id TEXT,
+  invalidated_at TEXT,
   created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
   UNIQUE (school_id, idempotency_key),
   CONSTRAINT release_reservation_exactly_one_party CHECK (
@@ -625,3 +627,7 @@ CREATE TABLE IF NOT EXISTS pickup_plan_change_request (
 
 CREATE INDEX IF NOT EXISTS pickup_plan_change_request_student_date_idx
   ON pickup_plan_change_request (school_id, student_id, plan_date);
+
+-- P2-123d operational slot (reopened sessions remain operational).
+CREATE UNIQUE INDEX IF NOT EXISTS dismissal_session_one_operational_date
+ ON dismissal_session (school_id, school_date) WHERE status IN ('active', 'reopened');

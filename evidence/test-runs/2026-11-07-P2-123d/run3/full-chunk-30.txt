@@ -1,0 +1,454 @@
+TAP version 13
+# Subtest: P2-088 guardian reserve/commit (sqljs)
+    # Subtest: D1/D2: guardian arrival → party-neutral reserve → commit → verified handoff 200 → confirm 200; no delegation touched
+    ok 1 - D1/D2: guardian arrival → party-neutral reserve → commit → verified handoff 200 → confirm 200; no delegation touched
+      ---
+      duration_ms: 42.077125
+      ...
+    # Subtest: D2: delegate party on the party-neutral route (QR validated) → reserve partyType delegate → commit consumes THAT delegation → handoff 200
+    ok 2 - D2: delegate party on the party-neutral route (QR validated) → reserve partyType delegate → commit consumes THAT delegation → handoff 200
+      ---
+      duration_ms: 18.499872
+      ...
+    # Subtest: D2: Idempotency-Key replay on reserve and commit returns the same ids, one row each
+    ok 3 - D2: Idempotency-Key replay on reserve and commit returns the same ids, one row each
+      ---
+      duration_ms: 12.552842
+      ...
+    # Subtest: Q-B: guardian reservation always stores authorization_revision 0, ignoring the request value
+    ok 4 - Q-B: guardian reservation always stores authorization_revision 0, ignoring the request value
+      ---
+      duration_ms: 9.020762
+      ...
+    # Subtest: Q-E: VISIT_MISMATCH precedes DELEGATION_DATE_MISMATCH; date check only for a recorded delegate party
+    ok 5 - Q-E: VISIT_MISMATCH precedes DELEGATION_DATE_MISMATCH; date check only for a recorded delegate party
+      ---
+      duration_ms: 15.294134
+      ...
+    # Subtest: D2: no recorded party → reserve 409 VISIT_MISMATCH, nothing written
+    ok 6 - D2: no recorded party → reserve 409 VISIT_MISMATCH, nothing written
+      ---
+      duration_ms: 3.175719
+      ...
+    # Subtest: D2: visit not carrying the student → 409 VISIT_MISMATCH; visit in another session → 409 VISIT_SESSION_MISMATCH; unknown/non-UUID visit → 404 NOT_FOUND
+    ok 7 - D2: visit not carrying the student → 409 VISIT_MISMATCH; visit in another session → 409 VISIT_SESSION_MISMATCH; unknown/non-UUID visit → 404 NOT_FOUND
+      ---
+      duration_ms: 9.886589
+      ...
+    # Subtest: D2: Standard session → 409 MODE_NOT_ENHANCED; stale edge epoch → 409 STALE_EPOCH; unknown field / bad sessionId → 422 VALIDATION
+    ok 8 - D2: Standard session → 409 MODE_NOT_ENHANCED; stale edge epoch → 409 STALE_EPOCH; unknown field / bad sessionId → 422 VALIDATION
+      ---
+      duration_ms: 8.738049
+      ...
+    # Subtest: D2: roles — guardian / teacher cannot reserve or commit (403), nothing written
+    ok 9 - D2: roles — guardian / teacher cannot reserve or commit (403), nothing written
+      ---
+      duration_ms: 5.205388
+      ...
+    # Subtest: D2: commit unknown / non-UUID reservation → 404 RESERVATION_UNKNOWN; body field → 422
+    ok 10 - D2: commit unknown / non-UUID reservation → 404 RESERVATION_UNKNOWN; body field → 422
+      ---
+      duration_ms: 11.093668
+      ...
+    # Subtest: D2/races: second commit (other key) → 409 ALREADY_CONSUMED; a second reservation for the same visit+student → commit 409 ALREADY_CONSUMED; reserve after commit → 409 ALREADY_CONSUMED
+    ok 11 - D2/races: second commit (other key) → 409 ALREADY_CONSUMED; a second reservation for the same visit+student → commit 409 ALREADY_CONSUMED; reserve after commit → 409 ALREADY_CONSUMED
+      ---
+      duration_ms: 13.029231
+      ...
+    # Subtest: D2: expired reservation → 409 RESERVATION_EXPIRED, nothing written
+    ok 12 - D2: expired reservation → 409 RESERVATION_EXPIRED, nothing written
+      ---
+      duration_ms: 6.545229
+      ...
+    # Subtest: D2: guardian restricted between reserve and commit → 409 VISIT_MISMATCH, nothing written
+    ok 13 - D2: guardian restricted between reserve and commit → 409 VISIT_MISMATCH, nothing written
+      ---
+      duration_ms: 7.093365
+      ...
+    # Subtest: D2 + P2-101 NF-9b: QR after a guardian reserve → 409 VISIT_PARTY_CONFLICT, nothing written; (legacy overwritten row) → commit 409 VISIT_MISMATCH; delegation not consumed
+    ok 14 - D2 + P2-101 NF-9b: QR after a guardian reserve → 409 VISIT_PARTY_CONFLICT, nothing written; (legacy overwritten row) → commit 409 VISIT_MISMATCH; delegation not consumed
+      ---
+      duration_ms: 10.146141
+      ...
+    # Subtest: D2: commit for sibling / other visit never satisfies this handoff (403 AUTHORIZATION_INVALID)
+    ok 15 - D2: commit for sibling / other visit never satisfies this handoff (403 AUTHORIZATION_INVALID)
+      ---
+      duration_ms: 11.804326
+      ...
+    # Subtest: D3/D9: guardian restricted AFTER commit → handoff 403 AUTHORIZATION_INVALID, nothing written; committed reservation kept (no auto-void)
+    ok 16 - D3/D9: guardian restricted AFTER commit → handoff 403 AUTHORIZATION_INVALID, nothing written; committed reservation kept (no auto-void)
+      ---
+      duration_ms: 7.956075
+      ...
+    # Subtest: D3/D9: delegate creator restricted AFTER commit (delegation route) → handoff 403 AUTHORIZATION_INVALID; delegation stays consumed
+    ok 17 - D3/D9: delegate creator restricted AFTER commit (delegation route) → handoff 403 AUTHORIZATION_INVALID; delegation stays consumed
+      ---
+      duration_ms: 10.177679
+      ...
+    # Subtest: D4/D5: guardian arrival + reserve on an unrelated active delegation (delegation route) → 409 VISIT_MISMATCH, nothing written; grant not consumable
+    ok 18 - D4/D5: guardian arrival + reserve on an unrelated active delegation (delegation route) → 409 VISIT_MISMATCH, nothing written; grant not consumable
+      ---
+      duration_ms: 5.012156
+      ...
+    # Subtest: D4 + P2-101 NF-9b: delegation reserved, then another delegation QR → 409 VISIT_PARTY_CONFLICT, nothing written; (legacy re-pointed row) → old delegation commit 409 VISIT_MISMATCH; not consumed
+    ok 19 - D4 + P2-101 NF-9b: delegation reserved, then another delegation QR → 409 VISIT_PARTY_CONFLICT, nothing written; (legacy re-pointed row) → old delegation commit 409 VISIT_MISMATCH; not consumed
+      ---
+      duration_ms: 9.568153
+      ...
+    # Subtest: D4 control: delegate QR → delegation-route reserve/commit 200 (reservation binds visit_party_id)
+    ok 20 - D4 control: delegate QR → delegation-route reserve/commit 200 (reservation binds visit_party_id)
+      ---
+      duration_ms: 7.099323
+      ...
+    # Subtest: D4: guardian reservation cannot be committed through a delegation route → 409 DELEGATION_MISMATCH, nothing written
+    ok 21 - D4: guardian reservation cannot be committed through a delegation route → 409 DELEGATION_MISMATCH, nothing written
+      ---
+      duration_ms: 7.253529
+      ...
+    # Subtest: D6: guardian reservation row is (delegation_id NULL, guardian_user_id, visit_party_id); XOR CHECK rejects both/neither; per-visit commit index exists
+    ok 22 - D6: guardian reservation row is (delegation_id NULL, guardian_user_id, visit_party_id); XOR CHECK rejects both/neither; per-visit commit index exists
+      ---
+      duration_ms: 6.072917
+      ...
+    # Subtest: D7/D8: responses carry partyType only (no guardianUserId); audit release.reserve + release.commit written; no outbox event
+    ok 23 - D7/D8: responses carry partyType only (no guardianUserId); audit release.reserve + release.commit written; no outbox event
+      ---
+      duration_ms: 7.515724
+      ...
+    # Subtest: P2-088a: cancel change request with a non-UUID id → 404 NOT_FOUND (guardian and school_admin), never 500
+    ok 24 - P2-088a: cancel change request with a non-UUID id → 404 NOT_FOUND (guardian and school_admin), never 500
+      ---
+      duration_ms: 3.3422
+      ...
+    1..24
+ok 1 - P2-088 guardian reserve/commit (sqljs)
+  ---
+  duration_ms: 449.146082
+  type: 'suite'
+  ...
+# Subtest: P2-088 guardian reserve/commit (pglite)
+    # Subtest: D1/D2: guardian arrival → party-neutral reserve → commit → verified handoff 200 → confirm 200; no delegation touched
+    ok 1 - D1/D2: guardian arrival → party-neutral reserve → commit → verified handoff 200 → confirm 200; no delegation touched
+      ---
+      duration_ms: 91.325573
+      ...
+    # Subtest: D2: delegate party on the party-neutral route (QR validated) → reserve partyType delegate → commit consumes THAT delegation → handoff 200
+    ok 2 - D2: delegate party on the party-neutral route (QR validated) → reserve partyType delegate → commit consumes THAT delegation → handoff 200
+      ---
+      duration_ms: 72.553449
+      ...
+    # Subtest: D2: Idempotency-Key replay on reserve and commit returns the same ids, one row each
+    ok 3 - D2: Idempotency-Key replay on reserve and commit returns the same ids, one row each
+      ---
+      duration_ms: 50.709907
+      ...
+    # Subtest: Q-B: guardian reservation always stores authorization_revision 0, ignoring the request value
+    ok 4 - Q-B: guardian reservation always stores authorization_revision 0, ignoring the request value
+      ---
+      duration_ms: 42.173813
+      ...
+    # Subtest: Q-E: VISIT_MISMATCH precedes DELEGATION_DATE_MISMATCH; date check only for a recorded delegate party
+    ok 5 - Q-E: VISIT_MISMATCH precedes DELEGATION_DATE_MISMATCH; date check only for a recorded delegate party
+      ---
+      duration_ms: 57.974413
+      ...
+    # Subtest: D2: no recorded party → reserve 409 VISIT_MISMATCH, nothing written
+    ok 6 - D2: no recorded party → reserve 409 VISIT_MISMATCH, nothing written
+      ---
+      duration_ms: 12.077538
+      ...
+    # Subtest: D2: visit not carrying the student → 409 VISIT_MISMATCH; visit in another session → 409 VISIT_SESSION_MISMATCH; unknown/non-UUID visit → 404 NOT_FOUND
+    ok 7 - D2: visit not carrying the student → 409 VISIT_MISMATCH; visit in another session → 409 VISIT_SESSION_MISMATCH; unknown/non-UUID visit → 404 NOT_FOUND
+      ---
+      duration_ms: 52.093639
+      ...
+    # Subtest: D2: Standard session → 409 MODE_NOT_ENHANCED; stale edge epoch → 409 STALE_EPOCH; unknown field / bad sessionId → 422 VALIDATION
+    ok 8 - D2: Standard session → 409 MODE_NOT_ENHANCED; stale edge epoch → 409 STALE_EPOCH; unknown field / bad sessionId → 422 VALIDATION
+      ---
+      duration_ms: 44.424876
+      ...
+    # Subtest: D2: roles — guardian / teacher cannot reserve or commit (403), nothing written
+    ok 9 - D2: roles — guardian / teacher cannot reserve or commit (403), nothing written
+      ---
+      duration_ms: 19.759237
+      ...
+    # Subtest: D2: commit unknown / non-UUID reservation → 404 RESERVATION_UNKNOWN; body field → 422
+    ok 10 - D2: commit unknown / non-UUID reservation → 404 RESERVATION_UNKNOWN; body field → 422
+      ---
+      duration_ms: 47.944795
+      ...
+    # Subtest: D2/races: second commit (other key) → 409 ALREADY_CONSUMED; a second reservation for the same visit+student → commit 409 ALREADY_CONSUMED; reserve after commit → 409 ALREADY_CONSUMED
+    ok 11 - D2/races: second commit (other key) → 409 ALREADY_CONSUMED; a second reservation for the same visit+student → commit 409 ALREADY_CONSUMED; reserve after commit → 409 ALREADY_CONSUMED
+      ---
+      duration_ms: 84.782403
+      ...
+    # Subtest: D2: expired reservation → 409 RESERVATION_EXPIRED, nothing written
+    ok 12 - D2: expired reservation → 409 RESERVATION_EXPIRED, nothing written
+      ---
+      duration_ms: 37.920504
+      ...
+    # Subtest: D2: guardian restricted between reserve and commit → 409 VISIT_MISMATCH, nothing written
+    ok 13 - D2: guardian restricted between reserve and commit → 409 VISIT_MISMATCH, nothing written
+      ---
+      duration_ms: 38.048425
+      ...
+    # Subtest: D2 + P2-101 NF-9b: QR after a guardian reserve → 409 VISIT_PARTY_CONFLICT, nothing written; (legacy overwritten row) → commit 409 VISIT_MISMATCH; delegation not consumed
+    ok 14 - D2 + P2-101 NF-9b: QR after a guardian reserve → 409 VISIT_PARTY_CONFLICT, nothing written; (legacy overwritten row) → commit 409 VISIT_MISMATCH; delegation not consumed
+      ---
+      duration_ms: 55.269617
+      ...
+    # Subtest: D2: commit for sibling / other visit never satisfies this handoff (403 AUTHORIZATION_INVALID)
+    ok 15 - D2: commit for sibling / other visit never satisfies this handoff (403 AUTHORIZATION_INVALID)
+      ---
+      duration_ms: 49.034725
+      ...
+    # Subtest: D3/D9: guardian restricted AFTER commit → handoff 403 AUTHORIZATION_INVALID, nothing written; committed reservation kept (no auto-void)
+    ok 16 - D3/D9: guardian restricted AFTER commit → handoff 403 AUTHORIZATION_INVALID, nothing written; committed reservation kept (no auto-void)
+      ---
+      duration_ms: 48.28131
+      ...
+    # Subtest: D3/D9: delegate creator restricted AFTER commit (delegation route) → handoff 403 AUTHORIZATION_INVALID; delegation stays consumed
+    ok 17 - D3/D9: delegate creator restricted AFTER commit (delegation route) → handoff 403 AUTHORIZATION_INVALID; delegation stays consumed
+      ---
+      duration_ms: 51.609641
+      ...
+    # Subtest: D4/D5: guardian arrival + reserve on an unrelated active delegation (delegation route) → 409 VISIT_MISMATCH, nothing written; grant not consumable
+    ok 18 - D4/D5: guardian arrival + reserve on an unrelated active delegation (delegation route) → 409 VISIT_MISMATCH, nothing written; grant not consumable
+      ---
+      duration_ms: 25.312772
+      ...
+    # Subtest: D4 + P2-101 NF-9b: delegation reserved, then another delegation QR → 409 VISIT_PARTY_CONFLICT, nothing written; (legacy re-pointed row) → old delegation commit 409 VISIT_MISMATCH; not consumed
+    ok 19 - D4 + P2-101 NF-9b: delegation reserved, then another delegation QR → 409 VISIT_PARTY_CONFLICT, nothing written; (legacy re-pointed row) → old delegation commit 409 VISIT_MISMATCH; not consumed
+      ---
+      duration_ms: 51.151303
+      ...
+    # Subtest: D4 control: delegate QR → delegation-route reserve/commit 200 (reservation binds visit_party_id)
+    ok 20 - D4 control: delegate QR → delegation-route reserve/commit 200 (reservation binds visit_party_id)
+      ---
+      duration_ms: 37.148658
+      ...
+    # Subtest: D4: guardian reservation cannot be committed through a delegation route → 409 DELEGATION_MISMATCH, nothing written
+    ok 21 - D4: guardian reservation cannot be committed through a delegation route → 409 DELEGATION_MISMATCH, nothing written
+      ---
+      duration_ms: 34.017812
+      ...
+    # Subtest: D6: guardian reservation row is (delegation_id NULL, guardian_user_id, visit_party_id); XOR CHECK rejects both/neither; per-visit commit index exists
+    ok 22 - D6: guardian reservation row is (delegation_id NULL, guardian_user_id, visit_party_id); XOR CHECK rejects both/neither; per-visit commit index exists
+      ---
+      duration_ms: 30.631621
+      ...
+    # Subtest: D7/D8: responses carry partyType only (no guardianUserId); audit release.reserve + release.commit written; no outbox event
+    ok 23 - D7/D8: responses carry partyType only (no guardianUserId); audit release.reserve + release.commit written; no outbox event
+      ---
+      duration_ms: 36.94253
+      ...
+    # Subtest: P2-088a: cancel change request with a non-UUID id → 404 NOT_FOUND (guardian and school_admin), never 500
+    ok 24 - P2-088a: cancel change request with a non-UUID id → 404 NOT_FOUND (guardian and school_admin), never 500
+      ---
+      duration_ms: 7.565195
+      ...
+    1..24
+ok 2 - P2-088 guardian reserve/commit (pglite)
+  ---
+  duration_ms: 3392.634727
+  type: 'suite'
+  ...
+# Subtest: P2-061b hold responsibleStaffId types (sqljs)
+    # Subtest: hold responsibleStaffId number → 422 RESPONSIBLE_STAFF_INVALID, nothing written
+    ok 1 - hold responsibleStaffId number → 422 RESPONSIBLE_STAFF_INVALID, nothing written
+      ---
+      duration_ms: 4.909557
+      ...
+    # Subtest: hold responsibleStaffId object → 422 RESPONSIBLE_STAFF_INVALID, nothing written
+    ok 2 - hold responsibleStaffId object → 422 RESPONSIBLE_STAFF_INVALID, nothing written
+      ---
+      duration_ms: 3.143986
+      ...
+    # Subtest: hold responsibleStaffId array → 422 RESPONSIBLE_STAFF_INVALID, nothing written
+    ok 3 - hold responsibleStaffId array → 422 RESPONSIBLE_STAFF_INVALID, nothing written
+      ---
+      duration_ms: 3.369069
+      ...
+    # Subtest: hold responsibleStaffId boolean → 422 RESPONSIBLE_STAFF_INVALID, nothing written
+    ok 4 - hold responsibleStaffId boolean → 422 RESPONSIBLE_STAFF_INVALID, nothing written
+      ---
+      duration_ms: 2.935366
+      ...
+    # Subtest: control: hold with a valid string staff id → 200
+    ok 5 - control: hold with a valid string staff id → 200
+      ---
+      duration_ms: 5.478413
+      ...
+    1..5
+ok 3 - P2-061b hold responsibleStaffId types (sqljs)
+  ---
+  duration_ms: 221.054114
+  type: 'suite'
+  ...
+# Subtest: P2-061b hold responsibleStaffId types (pglite)
+    # Subtest: hold responsibleStaffId number → 422 RESPONSIBLE_STAFF_INVALID, nothing written
+    ok 1 - hold responsibleStaffId number → 422 RESPONSIBLE_STAFF_INVALID, nothing written
+      ---
+      duration_ms: 9.411911
+      ...
+    # Subtest: hold responsibleStaffId object → 422 RESPONSIBLE_STAFF_INVALID, nothing written
+    ok 2 - hold responsibleStaffId object → 422 RESPONSIBLE_STAFF_INVALID, nothing written
+      ---
+      duration_ms: 11.789725
+      ...
+    # Subtest: hold responsibleStaffId array → 422 RESPONSIBLE_STAFF_INVALID, nothing written
+    ok 3 - hold responsibleStaffId array → 422 RESPONSIBLE_STAFF_INVALID, nothing written
+      ---
+      duration_ms: 8.81116
+      ...
+    # Subtest: hold responsibleStaffId boolean → 422 RESPONSIBLE_STAFF_INVALID, nothing written
+    ok 4 - hold responsibleStaffId boolean → 422 RESPONSIBLE_STAFF_INVALID, nothing written
+      ---
+      duration_ms: 7.80078
+      ...
+    # Subtest: control: hold with a valid string staff id → 200
+    ok 5 - control: hold with a valid string staff id → 200
+      ---
+      duration_ms: 12.592748
+      ...
+    1..5
+ok 4 - P2-061b hold responsibleStaffId types (pglite)
+  ---
+  duration_ms: 2375.371606
+  type: 'suite'
+  ...
+# Subtest: P2-107 invitation approve/deny/expire are atomic conditional transitions (sqljs)
+    # Subtest: X1 approve: invite lazy-expired between approve's check and its write -> 409 INVITATION_EXPIRED, expired, no relationship
+    ok 1 - X1 approve: invite lazy-expired between approve's check and its write -> 409 INVITATION_EXPIRED, expired, no relationship
+      ---
+      duration_ms: 33.100872
+      ...
+    # Subtest: X1 deny: invite lazy-expired between deny's check and its write -> 409 INVITATION_EXPIRED, stays expired
+    ok 2 - X1 deny: invite lazy-expired between deny's check and its write -> 409 INVITATION_EXPIRED, stays expired
+      ---
+      duration_ms: 7.701221
+      ...
+    # Subtest: X2 approve vs deny: a deny lands between approve's check and its write -> approve 409 INVITATION_NOT_OPEN, denied, no relationship
+    ok 3 - X2 approve vs deny: a deny lands between approve's check and its write -> approve 409 INVITATION_NOT_OPEN, denied, no relationship
+      ---
+      duration_ms: 11.026972
+      ...
+    # Subtest: X2 deny vs approve: an approve lands between deny's check and its write -> deny 409 INVITATION_NOT_OPEN, active with one relationship
+    ok 4 - X2 deny vs approve: an approve lands between deny's check and its write -> deny 409 INVITATION_NOT_OPEN, active with one relationship
+      ---
+      duration_ms: 8.611164
+      ...
+    # Subtest: X4 approve vs approve: a second approve lands between the first approve's check and its write -> one 200, one 409, exactly one relationship
+    ok 5 - X4 approve vs approve: a second approve lands between the first approve's check and its write -> one 200, one 409, exactly one relationship
+      ---
+      duration_ms: 7.117337
+      ...
+    # Subtest: X3 accept: invite lazy-expired between accept's check and its write -> 409 INVITATION_EXPIRED, not a 200 with an expired body
+    ok 6 - X3 accept: invite lazy-expired between accept's check and its write -> 409 INVITATION_EXPIRED, not a 200 with an expired body
+      ---
+      duration_ms: 7.52926
+      ...
+    # Subtest: L1 lazy expire never flips an approved or denied invitation, even after expires_at passes
+    ok 7 - L1 lazy expire never flips an approved or denied invitation, even after expires_at passes
+      ---
+      duration_ms: 15.539237
+      ...
+    # Subtest: C1 lazy-expire race across the expiry instant: 6 rounds of approve + accept + lazy-expiring read + approve
+    ok 8 - C1 lazy-expire race across the expiry instant: 6 rounds of approve + accept + lazy-expiring read + approve
+      ---
+      duration_ms: 309.238888
+      ...
+    # Subtest: C2 approve vs deny race (two admins, same expectedVersion): 6 rounds
+    ok 9 - C2 approve vs deny race (two admins, same expectedVersion): 6 rounds
+      ---
+      duration_ms: 32.472444
+      ...
+    # Subtest: C3 triple approve race (distinct keys, two admins): 4 rounds x3
+    ok 10 - C3 triple approve race (distinct keys, two admins): 4 rounds x3
+      ---
+      duration_ms: 26.421509
+      ...
+# P2-107[sqljs] STATS {"X1":"409/INVITATION_EXPIRED state=expired rels=0","X1deny":"409/INVITATION_EXPIRED state=expired rels=0","X2":"deny=200/ok approve=409/INVITATION_NOT_OPEN state=denied rels=0","X2deny":"approve=200/ok deny=409/INVITATION_NOT_OPEN state=active rels=1","X4":"inner=200/ok outer=409/INVITATION_NOT_OPEN state=active rels=1","X3":"409/INVITATION_EXPIRED state=expired accepted=false","C1":{"rounds":6,"histogram":{"409/INVITATION_EXPIRED":10,"200/ok":11,"409/INVITATION_NOT_OPEN":3},"fiveXX":0,"approvedRounds":4,"bad":[]},"C2":{"rounds":6,"histogram":{"200/ok":6,"409/INVITATION_NOT_OPEN":6},"fiveXX":0,"bad":[]},"C3":{"rounds":4,"histogram":{"200/ok":4,"409/INVITATION_NOT_OPEN":8},"fiveXX":0,"bad":[]},"C4":{"rounds":6,"histogram":{"200/ok":10,"409/INVITATION_NOT_OPEN":2,"409/INVITATION_EXPIRED":6},"fiveXX":0,"bad":[]}}
+    # Subtest: C4 approve vs deny vs expire race (expiry instant inside the window): 6 rounds
+    ok 11 - C4 approve vs deny vs expire race (expiry instant inside the window): 6 rounds
+      ---
+      duration_ms: 208.440091
+      ...
+    1..11
+ok 5 - P2-107 invitation approve/deny/expire are atomic conditional transitions (sqljs)
+  ---
+  duration_ms: 860.2613
+  type: 'suite'
+  ...
+# Subtest: P2-107 invitation approve/deny/expire are atomic conditional transitions (pglite)
+    # Subtest: X1 approve: invite lazy-expired between approve's check and its write -> 409 INVITATION_EXPIRED, expired, no relationship
+    ok 1 - X1 approve: invite lazy-expired between approve's check and its write -> 409 INVITATION_EXPIRED, expired, no relationship
+      ---
+      duration_ms: 31.067662
+      ...
+    # Subtest: X1 deny: invite lazy-expired between deny's check and its write -> 409 INVITATION_EXPIRED, stays expired
+    ok 2 - X1 deny: invite lazy-expired between deny's check and its write -> 409 INVITATION_EXPIRED, stays expired
+      ---
+      duration_ms: 21.172388
+      ...
+    # Subtest: X2 approve vs deny: a deny lands between approve's check and its write -> approve 409 INVITATION_NOT_OPEN, denied, no relationship
+    ok 3 - X2 approve vs deny: a deny lands between approve's check and its write -> approve 409 INVITATION_NOT_OPEN, denied, no relationship
+      ---
+      duration_ms: 21.43184
+      ...
+    # Subtest: X2 deny vs approve: an approve lands between deny's check and its write -> deny 409 INVITATION_NOT_OPEN, active with one relationship
+    ok 4 - X2 deny vs approve: an approve lands between deny's check and its write -> deny 409 INVITATION_NOT_OPEN, active with one relationship
+      ---
+      duration_ms: 24.779463
+      ...
+    # Subtest: X4 approve vs approve: a second approve lands between the first approve's check and its write -> one 200, one 409, exactly one relationship
+    ok 5 - X4 approve vs approve: a second approve lands between the first approve's check and its write -> one 200, one 409, exactly one relationship
+      ---
+      duration_ms: 21.366344
+      ...
+    # Subtest: X3 accept: invite lazy-expired between accept's check and its write -> 409 INVITATION_EXPIRED, not a 200 with an expired body
+    ok 6 - X3 accept: invite lazy-expired between accept's check and its write -> 409 INVITATION_EXPIRED, not a 200 with an expired body
+      ---
+      duration_ms: 21.375347
+      ...
+    # Subtest: L1 lazy expire never flips an approved or denied invitation, even after expires_at passes
+    ok 7 - L1 lazy expire never flips an approved or denied invitation, even after expires_at passes
+      ---
+      duration_ms: 35.756032
+      ...
+    # Subtest: C1 lazy-expire race across the expiry instant: 6 rounds of approve + accept + lazy-expiring read + approve
+    ok 8 - C1 lazy-expire race across the expiry instant: 6 rounds of approve + accept + lazy-expiring read + approve
+      ---
+      duration_ms: 366.752436
+      ...
+    # Subtest: C2 approve vs deny race (two admins, same expectedVersion): 6 rounds
+    ok 9 - C2 approve vs deny race (two admins, same expectedVersion): 6 rounds
+      ---
+      duration_ms: 107.759928
+      ...
+    # Subtest: C3 triple approve race (distinct keys, two admins): 4 rounds x3
+    ok 10 - C3 triple approve race (distinct keys, two admins): 4 rounds x3
+      ---
+      duration_ms: 104.531679
+      ...
+# P2-107[pglite] STATS {"X1":"409/INVITATION_EXPIRED state=expired rels=0","X1deny":"409/INVITATION_EXPIRED state=expired rels=0","X2":"deny=200/ok approve=409/INVITATION_NOT_OPEN state=denied rels=0","X2deny":"approve=200/ok deny=409/INVITATION_NOT_OPEN state=active rels=1","X4":"inner=200/ok outer=409/INVITATION_NOT_OPEN state=active rels=1","X3":"409/INVITATION_EXPIRED state=expired accepted=false","C1":{"rounds":6,"histogram":{"409/INVITATION_EXPIRED":14,"200/ok":9,"409/INVITATION_NOT_OPEN":1},"fiveXX":0,"approvedRounds":3,"bad":[]},"C2":{"rounds":6,"histogram":{"200/ok":6,"409/INVITATION_NOT_OPEN":6},"fiveXX":0,"bad":[]},"C3":{"rounds":4,"histogram":{"200/ok":4,"409/INVITATION_NOT_OPEN":8},"fiveXX":0,"bad":[]},"C4":{"rounds":6,"histogram":{"200/ok":9,"409/INVITATION_EXPIRED":9},"fiveXX":0,"bad":[]}}
+    # Subtest: C4 approve vs deny vs expire race (expiry instant inside the window): 6 rounds
+    ok 11 - C4 approve vs deny vs expire race (expiry instant inside the window): 6 rounds
+      ---
+      duration_ms: 278.912766
+      ...
+    1..11
+ok 6 - P2-107 invitation approve/deny/expire are atomic conditional transitions (pglite)
+  ---
+  duration_ms: 3270.228002
+  type: 'suite'
+  ...
+1..6
+# tests 80
+# suites 6
+# pass 80
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 4592.963238

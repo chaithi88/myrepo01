@@ -80,6 +80,8 @@ export const SQLITE_ADDITIVE_COLUMNS: readonly SqliteAdditiveColumn[] = [
   // without a table rebuild, which this additive helper never does), so guardian-path reserve fails
   // closed there (constraint error, nothing written) until the file is recreated. Fresh files use
   // schema.sqlite.sql (nullable + XOR CHECK).
+  { migration: '0019', table: 'release_reservation', column: 'invalidated_release_commit_id', definition: 'TEXT' },
+  { migration: '0019', table: 'release_reservation', column: 'invalidated_at', definition: 'TEXT' },
   { migration: '0018', table: 'release_reservation', column: 'guardian_user_id', definition: 'TEXT REFERENCES app_user(id)' },
   { migration: '0018', table: 'release_reservation', column: 'visit_party_id', definition: 'TEXT REFERENCES visit_party(id)' },
 ];

@@ -273,7 +273,7 @@ for (const driver of drivers) {
       const { visit } = await guardianReady();
       const before = await snapshot();
       await rejected(await vReserve(visit, {}, IDS.studentAlice), 409, 'VISIT_MISMATCH', before, 'other student');
-      const other = await newSession('ENHANCED_SECURITY');
+      const other = await newSession('ENHANCED_SECURITY','2026-12-02');
       const ov = await newVisit(other);
       const b2 = await snapshot();
       await rejected(await vReserve(ov), 409, 'VISIT_SESSION_MISMATCH', b2, 'other session');

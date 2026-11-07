@@ -112,6 +112,8 @@ for (const driver of TEST_DRIVERS) {
       await db.run(`UPDATE student_dismissal SET state = 'expected', release_commit_id = NULL WHERE student_id = ? AND state IN ('release_authorized', 'handed_over')`, [studentId]);
     }
     async function newSession(mode: 'STANDARD' | 'ENHANCED_SECURITY' = 'STANDARD'): Promise<string> {
+      // P2-123d: each independent fixture retires the prior synthetic operational session.
+      await db.run(`UPDATE dismissal_session SET status = 'closed' WHERE school_id = ? AND school_date = ? AND status IN ('active','reopened')`,[IDS.schoolOak,SEED_SCHOOL_DATE]);
       dateSeq += 1;
       const create = await inject('POST', '/v1/sessions', ADMIN, {
         schoolId: IDS.schoolOak,
@@ -121,8 +123,9 @@ for (const driver of TEST_DRIVERS) {
       });
       assert.equal(create.statusCode, 201, create.body);
       const sessionId = create.json().sessionId as string;
-      const start = await inject('POST', `/v1/sessions/${sessionId}/start`, ADMIN, { expectedVersion: 1 });
-      assert.equal(start.statusCode, 200, start.body);
+      // Independent legacy authorization/owner fixture, not a session-start test. P2-123d forbids
+      // starting a replacement after closing the earlier dated session; construct its historical state.
+      await db.run(`UPDATE dismissal_session SET status = 'active', version = 2 WHERE id = ?`,[sessionId]);
       return sessionId;
     }
     async function insertVisit(

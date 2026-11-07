@@ -1,0 +1,696 @@
+TAP version 13
+# Subtest: P2-103 PF-3 stageBatch studentIds validation (sqljs)
+    # Subtest: control: a valid studentIds stages the batch (200) and requests staging for that student
+    ok 1 - control: a valid studentIds stages the batch (200) and requests staging for that student
+      ---
+      duration_ms: 43.467839
+      ...
+    # Subtest: studentIds missing → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 2 - studentIds missing → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 11.185566
+      ...
+    # Subtest: studentIds null → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 3 - studentIds null → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 7.906419
+      ...
+    # Subtest: studentIds string "ab" → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 4 - studentIds string "ab" → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 14.407607
+      ...
+    # Subtest: studentIds number → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 5 - studentIds number → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 7.220296
+      ...
+    # Subtest: studentIds object → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 6 - studentIds object → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 6.494314
+      ...
+    # Subtest: studentIds empty [] → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 7 - studentIds empty [] → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 6.050023
+      ...
+    # Subtest: studentIds non-uuid element → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 8 - studentIds non-uuid element → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 6.101279
+      ...
+    # Subtest: studentIds non-string element → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 9 - studentIds non-string element → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 6.584582
+      ...
+    # Subtest: studentIds null element → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 10 - studentIds null element → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 5.733621
+      ...
+    # Subtest: studentIds valid + non-uuid element → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 11 - studentIds valid + non-uuid element → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 6.345285
+      ...
+    # Subtest: studentIds duplicates → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 12 - studentIds duplicates → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 6.095073
+      ...
+    # Subtest: studentIds duplicates differing only in case → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 13 - studentIds duplicates differing only in case → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 6.023275
+      ...
+    # Subtest: order: 401 (no bearer) comes before 422
+    ok 14 - order: 401 (no bearer) comes before 422
+      ---
+      duration_ms: 5.139098
+      ...
+    # Subtest: contract (StageBatchRequest, 11e0899): the valid body passes; every refused body except case-only duplicates fails the schema
+    ok 15 - contract (StageBatchRequest, 11e0899): the valid body passes; every refused body except case-only duplicates fails the schema
+      ---
+      duration_ms: 2.935784
+      ...
+    # Subtest: order: caller checks first: no X-School-Id 400 SCHOOL_SCOPE_REQUIRED and no membership 403 CROSS_SCHOOL_DENIED, valid or invalid body
+    ok 16 - order: caller checks first: no X-School-Id 400 SCHOOL_SCOPE_REQUIRED and no membership 403 CROSS_SCHOOL_DENIED, valid or invalid body
+      ---
+      duration_ms: 6.813441
+      ...
+    # Subtest: order: role 403 ROLE_DENIED before 422 (route-level gate unchanged), valid or invalid body
+    ok 17 - order: role 403 ROLE_DENIED before 422 (route-level gate unchanged), valid or invalid body
+      ---
+      duration_ms: 6.530124
+      ...
+    # Subtest: order: 400 IDEMPOTENCY_KEY_MISSING before 422, valid or invalid body
+    ok 18 - order: 400 IDEMPOTENCY_KEY_MISSING before 422, valid or invalid body
+      ---
+      duration_ms: 6.035004
+      ...
+    # Subtest: order: 422 before the batch lookup; a valid body then gets 404 BATCH_NOT_FOUND (another school's / unknown batch)
+    ok 19 - order: 422 before the batch lookup; a valid body then gets 404 BATCH_NOT_FOUND (another school's / unknown batch)
+      ---
+      duration_ms: 9.417568
+      ...
+    # Subtest: order: 422 before disassociation 409; a valid body (even a foreign student) gets 409 VISIT_DISASSOCIATED
+    ok 20 - order: 422 before disassociation 409; a valid body (even a foreign student) gets 409 VISIT_DISASSOCIATED
+      ---
+      duration_ms: 6.502484
+      ...
+    # Subtest: order: 422 before version/state 409s; batch version/state 409 before the per-student 403
+    ok 21 - order: 422 before version/state 409s; batch version/state 409 before the per-student 403
+      ---
+      duration_ms: 10.941441
+      ...
+    # Subtest: per-student 403 CROSS_SCHOOL_DENIED last (inside the transaction): whole request rolled back, nothing written
+    ok 22 - per-student 403 CROSS_SCHOOL_DENIED last (inside the transaction): whole request rolled back, nothing written
+      ---
+      duration_ms: 10.518336
+      ...
+    1..22
+ok 1 - P2-103 PF-3 stageBatch studentIds validation (sqljs)
+  ---
+  duration_ms: 301.57441
+  type: 'suite'
+  ...
+# Subtest: P2-103 PF-3 stageBatch studentIds validation (pglite)
+    # Subtest: control: a valid studentIds stages the batch (200) and requests staging for that student
+    ok 1 - control: a valid studentIds stages the batch (200) and requests staging for that student
+      ---
+      duration_ms: 38.744185
+      ...
+    # Subtest: studentIds missing → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 2 - studentIds missing → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 26.823562
+      ...
+    # Subtest: studentIds null → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 3 - studentIds null → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 28.576597
+      ...
+    # Subtest: studentIds string "ab" → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 4 - studentIds string "ab" → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 24.209594
+      ...
+    # Subtest: studentIds number → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 5 - studentIds number → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 28.494223
+      ...
+    # Subtest: studentIds object → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 6 - studentIds object → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 22.120044
+      ...
+    # Subtest: studentIds empty [] → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 7 - studentIds empty [] → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 26.518006
+      ...
+    # Subtest: studentIds non-uuid element → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 8 - studentIds non-uuid element → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 21.631073
+      ...
+    # Subtest: studentIds non-string element → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 9 - studentIds non-string element → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 24.899151
+      ...
+    # Subtest: studentIds null element → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 10 - studentIds null element → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 25.669442
+      ...
+    # Subtest: studentIds valid + non-uuid element → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 11 - studentIds valid + non-uuid element → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 22.325128
+      ...
+    # Subtest: studentIds duplicates → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 12 - studentIds duplicates → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 24.645045
+      ...
+    # Subtest: studentIds duplicates differing only in case → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 13 - studentIds duplicates differing only in case → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 21.441643
+      ...
+    # Subtest: order: 401 (no bearer) comes before 422
+    ok 14 - order: 401 (no bearer) comes before 422
+      ---
+      duration_ms: 21.221362
+      ...
+    # Subtest: contract (StageBatchRequest, 11e0899): the valid body passes; every refused body except case-only duplicates fails the schema
+    ok 15 - contract (StageBatchRequest, 11e0899): the valid body passes; every refused body except case-only duplicates fails the schema
+      ---
+      duration_ms: 0.581779
+      ...
+    # Subtest: order: caller checks first: no X-School-Id 400 SCHOOL_SCOPE_REQUIRED and no membership 403 CROSS_SCHOOL_DENIED, valid or invalid body
+    ok 16 - order: caller checks first: no X-School-Id 400 SCHOOL_SCOPE_REQUIRED and no membership 403 CROSS_SCHOOL_DENIED, valid or invalid body
+      ---
+      duration_ms: 19.6661
+      ...
+    # Subtest: order: role 403 ROLE_DENIED before 422 (route-level gate unchanged), valid or invalid body
+    ok 17 - order: role 403 ROLE_DENIED before 422 (route-level gate unchanged), valid or invalid body
+      ---
+      duration_ms: 24.085642
+      ...
+    # Subtest: order: 400 IDEMPOTENCY_KEY_MISSING before 422, valid or invalid body
+    ok 18 - order: 400 IDEMPOTENCY_KEY_MISSING before 422, valid or invalid body
+      ---
+      duration_ms: 18.702023
+      ...
+    # Subtest: order: 422 before the batch lookup; a valid body then gets 404 BATCH_NOT_FOUND (another school's / unknown batch)
+    ok 19 - order: 422 before the batch lookup; a valid body then gets 404 BATCH_NOT_FOUND (another school's / unknown batch)
+      ---
+      duration_ms: 35.222307
+      ...
+    # Subtest: order: 422 before disassociation 409; a valid body (even a foreign student) gets 409 VISIT_DISASSOCIATED
+    ok 20 - order: 422 before disassociation 409; a valid body (even a foreign student) gets 409 VISIT_DISASSOCIATED
+      ---
+      duration_ms: 27.756144
+      ...
+    # Subtest: order: 422 before version/state 409s; batch version/state 409 before the per-student 403
+    ok 21 - order: 422 before version/state 409s; batch version/state 409 before the per-student 403
+      ---
+      duration_ms: 24.780969
+      ...
+    # Subtest: per-student 403 CROSS_SCHOOL_DENIED last (inside the transaction): whole request rolled back, nothing written
+    ok 22 - per-student 403 CROSS_SCHOOL_DENIED last (inside the transaction): whole request rolled back, nothing written
+      ---
+      duration_ms: 61.910481
+      ...
+    1..22
+ok 2 - P2-103 PF-3 stageBatch studentIds validation (pglite)
+  ---
+  duration_ms: 2630.939795
+  type: 'suite'
+  ...
+# Subtest: P2-116b stale delegate party vs guardian arrival (sqljs, EXPECT=baseline)
+    # Subtest: A1 decision 1: validated delegate blocks ordinary guardian arrival (explicit takeover required)
+    ok 1 - A1 decision 1: validated delegate blocks ordinary guardian arrival (explicit takeover required)
+      ---
+      duration_ms: 35.379669
+      ...
+    # Subtest: A2 decision 1: expired reservation does not allow implicit guardian arrival
+    ok 2 - A2 decision 1: expired reservation does not allow implicit guardian arrival
+      ---
+      duration_ms: 13.40368
+      ...
+    # Subtest: A3 (observed) delegate reserved at VR, delegation revoked, reservation uncommitted + unexpired: guardian arrival outcome recorded
+    ok 3 - A3 (observed) delegate reserved at VR, delegation revoked, reservation uncommitted + unexpired: guardian arrival outcome recorded
+      ---
+      duration_ms: 12.190035
+      ...
+    # Subtest: C1 control: delegate with a LIVE reservation at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+    ok 4 - C1 control: delegate with a LIVE reservation at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+      ---
+      duration_ms: 18.74562
+      ...
+    # Subtest: C2 control: delegate COMMITTED at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+    ok 5 - C2 control: delegate COMMITTED at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+      ---
+      duration_ms: 16.34126
+      ...
+    # Subtest: C2b control: delegate COMMITTED and reservation now past expires_at: still 409 (a commit always binds)
+    ok 6 - C2b control: delegate COMMITTED and reservation now past expires_at: still 409 (a commit always binds)
+      ---
+      duration_ms: 15.544909
+      ...
+    # Subtest: decision 16: explicit takeover of revoked + expired reservation, audit before/after; fresh guardian reserve+commit; old permission cannot revive
+    ok 7 - decision 16: explicit takeover of revoked + expired reservation, audit before/after; fresh guardian reserve+commit; old permission cannot revive
+      ---
+      duration_ms: 31.991253
+      ...
+    # Subtest: decision 16: never-reserved delegate whose pass expired permits explicit takeover only
+    ok 8 - decision 16: never-reserved delegate whose pass expired permits explicit takeover only
+      ---
+      duration_ms: 8.294282
+      ...
+    # Subtest: decision 16: still-usable delegate pass blocks takeover even with no reservation or expired reservation
+    ok 9 - decision 16: still-usable delegate pass blocks takeover even with no reservation or expired reservation
+      ---
+      duration_ms: 28.414517
+      ...
+    # Subtest: decision 16: revoked delegate + unexpired reservation refused conservatively; no permission is stolen
+    ok 10 - decision 16: revoked delegate + unexpired reservation refused conservatively; no permission is stolen
+      ---
+      duration_ms: 7.944431
+      ...
+    # Subtest: decision 16: committed permission and actual physical handoff can never be taken over
+    ok 11 - decision 16: committed permission and actual physical handoff can never be taken over
+      ---
+      duration_ms: 18.621452
+      ...
+    # Subtest: decision 16: handoff without reservation (legacy) blocks takeover; role and guardian eligibility still enforced
+    ok 12 - decision 16: handoff without reservation (legacy) blocks takeover; role and guardian eligibility still enforced
+      ---
+      duration_ms: 8.273881
+      ...
+    # Subtest: decision 16: revoked guardian relationship cannot take over; no writes
+    ok 13 - decision 16: revoked guardian relationship cannot take over; no writes
+      ---
+      duration_ms: 8.18537
+      ...
+    # Subtest: Q3: QR validate cannot replace even an unreserved guardian party
+    ok 14 - Q3: QR validate cannot replace even an unreserved guardian party
+      ---
+      duration_ms: 6.441512
+      ...
+    # Subtest: pg race: 12 rounds explicit takeover vs delegate reserve on same visit; no stale permission revival or silent overwrite
+    ok 15 - pg race: 12 rounds explicit takeover vs delegate reserve on same visit; no stale permission revival or silent overwrite
+      ---
+      duration_ms: 97.870446
+      ...
+    # Subtest: pg race: 12 rounds two distinct guardians explicitly taking over; exactly one success and one conflict
+    ok 16 - pg race: 12 rounds two distinct guardians explicitly taking over; exactly one success and one conflict
+      ---
+      duration_ms: 90.119521
+      ...
+    # Subtest: pg race: 12 rounds active delegate reserve vs explicit takeover; reservation wins, guardian never steals it
+    ok 17 - pg race: 12 rounds active delegate reserve vs explicit takeover; reservation wins, guardian never steals it
+      ---
+      duration_ms: 65.000934
+      ...
+    # Subtest: P2-120a: same-key replay writes no second audit; body mismatch rejected; restricted guardian cannot replay
+    ok 18 - P2-120a: same-key replay writes no second audit; body mismatch rejected; restricted guardian cannot replay
+      ---
+      duration_ms: 9.850168
+      ...
+# P2-116b[sqljs] EXPECT=baseline STATS {"A1_validated_unreserved":"409 VISIT_PARTY_CONFLICT","A2_reserved_expired":"409 VISIT_PARTY_CONFLICT","A3_revoked_pending_observed":"409 VISIT_PARTY_CONFLICT","C1_live_reservation":"409 VISIT_PARTY_CONFLICT","C2_committed":"409 VISIT_PARTY_CONFLICT","C2b_committed_expired":"409 VISIT_PARTY_CONFLICT"}
+    # Subtest: P2-120a: cross-school, closed session and malformed body cannot cause takeover
+    ok 19 - P2-120a: cross-school, closed session and malformed body cannot cause takeover
+      ---
+      duration_ms: 7.034432
+      ...
+    1..19
+ok 3 - P2-116b stale delegate party vs guardian arrival (sqljs, EXPECT=baseline)
+  ---
+  duration_ms: 648.715445
+  type: 'suite'
+  ...
+# Subtest: P2-116b stale delegate party vs guardian arrival (pglite, EXPECT=baseline)
+    # Subtest: A1 decision 1: validated delegate blocks ordinary guardian arrival (explicit takeover required)
+    ok 1 - A1 decision 1: validated delegate blocks ordinary guardian arrival (explicit takeover required)
+      ---
+      duration_ms: 50.464856
+      ...
+    # Subtest: A2 decision 1: expired reservation does not allow implicit guardian arrival
+    ok 2 - A2 decision 1: expired reservation does not allow implicit guardian arrival
+      ---
+      duration_ms: 52.019028
+      ...
+    # Subtest: A3 (observed) delegate reserved at VR, delegation revoked, reservation uncommitted + unexpired: guardian arrival outcome recorded
+    ok 3 - A3 (observed) delegate reserved at VR, delegation revoked, reservation uncommitted + unexpired: guardian arrival outcome recorded
+      ---
+      duration_ms: 45.301348
+      ...
+    # Subtest: C1 control: delegate with a LIVE reservation at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+    ok 4 - C1 control: delegate with a LIVE reservation at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+      ---
+      duration_ms: 48.563116
+      ...
+    # Subtest: C2 control: delegate COMMITTED at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+    ok 5 - C2 control: delegate COMMITTED at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+      ---
+      duration_ms: 58.471758
+      ...
+    # Subtest: C2b control: delegate COMMITTED and reservation now past expires_at: still 409 (a commit always binds)
+    ok 6 - C2b control: delegate COMMITTED and reservation now past expires_at: still 409 (a commit always binds)
+      ---
+      duration_ms: 58.166536
+      ...
+    # Subtest: decision 16: explicit takeover of revoked + expired reservation, audit before/after; fresh guardian reserve+commit; old permission cannot revive
+    ok 7 - decision 16: explicit takeover of revoked + expired reservation, audit before/after; fresh guardian reserve+commit; old permission cannot revive
+      ---
+      duration_ms: 143.217733
+      ...
+    # Subtest: decision 16: never-reserved delegate whose pass expired permits explicit takeover only
+    ok 8 - decision 16: never-reserved delegate whose pass expired permits explicit takeover only
+      ---
+      duration_ms: 40.01202
+      ...
+    # Subtest: decision 16: still-usable delegate pass blocks takeover even with no reservation or expired reservation
+    ok 9 - decision 16: still-usable delegate pass blocks takeover even with no reservation or expired reservation
+      ---
+      duration_ms: 71.459802
+      ...
+    # Subtest: decision 16: revoked delegate + unexpired reservation refused conservatively; no permission is stolen
+    ok 10 - decision 16: revoked delegate + unexpired reservation refused conservatively; no permission is stolen
+      ---
+      duration_ms: 44.995583
+      ...
+    # Subtest: decision 16: committed permission and actual physical handoff can never be taken over
+    ok 11 - decision 16: committed permission and actual physical handoff can never be taken over
+      ---
+      duration_ms: 106.291026
+      ...
+    # Subtest: decision 16: handoff without reservation (legacy) blocks takeover; role and guardian eligibility still enforced
+    ok 12 - decision 16: handoff without reservation (legacy) blocks takeover; role and guardian eligibility still enforced
+      ---
+      duration_ms: 42.186522
+      ...
+    # Subtest: decision 16: revoked guardian relationship cannot take over; no writes
+    ok 13 - decision 16: revoked guardian relationship cannot take over; no writes
+      ---
+      duration_ms: 43.062858
+      ...
+    # Subtest: Q3: QR validate cannot replace even an unreserved guardian party
+    ok 14 - Q3: QR validate cannot replace even an unreserved guardian party
+      ---
+      duration_ms: 28.173167
+      ...
+    # Subtest: pg race: 12 rounds explicit takeover vs delegate reserve on same visit; no stale permission revival or silent overwrite
+    ok 15 - pg race: 12 rounds explicit takeover vs delegate reserve on same visit; no stale permission revival or silent overwrite
+      ---
+      duration_ms: 551.297802
+      ...
+    # Subtest: pg race: 12 rounds two distinct guardians explicitly taking over; exactly one success and one conflict
+    ok 16 - pg race: 12 rounds two distinct guardians explicitly taking over; exactly one success and one conflict
+      ---
+      duration_ms: 543.59458
+      ...
+    # Subtest: pg race: 12 rounds active delegate reserve vs explicit takeover; reservation wins, guardian never steals it
+    ok 17 - pg race: 12 rounds active delegate reserve vs explicit takeover; reservation wins, guardian never steals it
+      ---
+      duration_ms: 397.834143
+      ...
+    # Subtest: P2-120a: same-key replay writes no second audit; body mismatch rejected; restricted guardian cannot replay
+    ok 18 - P2-120a: same-key replay writes no second audit; body mismatch rejected; restricted guardian cannot replay
+      ---
+      duration_ms: 64.68081
+      ...
+# P2-116b[pglite] EXPECT=baseline STATS {"A1_validated_unreserved":"409 VISIT_PARTY_CONFLICT","A2_reserved_expired":"409 VISIT_PARTY_CONFLICT","A3_revoked_pending_observed":"409 VISIT_PARTY_CONFLICT","C1_live_reservation":"409 VISIT_PARTY_CONFLICT","C2_committed":"409 VISIT_PARTY_CONFLICT","C2b_committed_expired":"409 VISIT_PARTY_CONFLICT"}
+    # Subtest: P2-120a: cross-school, closed session and malformed body cannot cause takeover
+    ok 19 - P2-120a: cross-school, closed session and malformed body cannot cause takeover
+      ---
+      duration_ms: 36.002645
+      ...
+    1..19
+ok 4 - P2-116b stale delegate party vs guardian arrival (pglite, EXPECT=baseline)
+  ---
+  duration_ms: 4522.490704
+  type: 'suite'
+  ...
+# Subtest: P2-115b student once per school date (sqljs)
+    # Subtest: scenario D sequential: guardian at VR (S1) and VS (S2, same date): second commit refused 409 ALREADY_CONSUMED, nothing written; handed_over once
+    ok 1 - scenario D sequential: guardian at VR (S1) and VS (S2, same date): second commit refused 409 ALREADY_CONSUMED, nothing written; handed_over once
+      ---
+      duration_ms: 100.822084
+      ...
+    # Subtest: commit guard order: VS committed first, then VR commit refused (either order)
+    ok 2 - commit guard order: VS committed first, then VR commit refused (either order)
+      ---
+      duration_ms: 15.720767
+      ...
+    # Subtest: delegate cross-session: guardian committed at VR (S1); delegate at VS (S2) validate+reserve ok, commit refused 409 ALREADY_CONSUMED; grant stays active
+    ok 3 - delegate cross-session: guardian committed at VR (S1); delegate at VS (S2) validate+reserve ok, commit refused 409 ALREADY_CONSUMED; grant stays active
+      ---
+      duration_ms: 25.150898
+      ...
+    # Subtest: delegate same delegation at VR and VS (one session): unchanged, second commit 409 ALREADY_CONSUMED "Grant already consumed"
+    ok 4 - delegate same delegation at VR and VS (one session): unchanged, second commit 409 ALREADY_CONSUMED "Grant already consumed"
+      ---
+      duration_ms: 12.06504
+      ...
+    # Subtest: handoff guard: Enhanced release in S1 (handed_over), STANDARD session S2 same date: handoff refused 409 ALREADY_CONSUMED, nothing written
+    ok 5 - handoff guard: Enhanced release in S1 (handed_over), STANDARD session S2 same date: handoff refused 409 ALREADY_CONSUMED, nothing written
+      ---
+      duration_ms: 16.819003
+      ...
+    # Subtest: handoff guard: committed (not yet handed over) in S1, STANDARD S2 handoff refused
+    ok 6 - handoff guard: committed (not yet handed over) in S1, STANDARD S2 handoff refused
+      ---
+      duration_ms: 14.073952
+      ...
+    # Subtest: two STANDARD sessions same date: second handoff refused; confirm guard refuses a legacy second release_authorized
+    ok 7 - two STANDARD sessions same date: second handoff refused; confirm guard refuses a legacy second release_authorized
+      ---
+      duration_ms: 13.468521
+      ...
+    # Subtest: handoff guard (independent of the commit guard): legacy committed reservation in S1 blocks an Enhanced handoff in S2 that has its own commit
+    ok 8 - handoff guard (independent of the commit guard): legacy committed reservation in S1 blocks an Enhanced handoff in S2 that has its own commit
+      ---
+      duration_ms: 11.414194
+      ...
+    # Subtest: legit: an uncommitted (live or expired) reservation in S1 does not block S2; re-reserve the same day commits once
+    ok 9 - legit: an uncommitted (live or expired) reservation in S1 does not block S2; re-reserve the same day commits once
+      ---
+      duration_ms: 18.43246
+      ...
+    # Subtest: legit single session: guardian commit + same-key replay + handoff unaffected; hold after authorize still 200
+    ok 10 - legit single session: guardian commit + same-key replay + handoff unaffected; hold after authorize still 200
+      ---
+      duration_ms: 11.523083
+      ...
+    # Subtest: G2 different guardians: guardian \#1 full release at VR (S1); guardian \#2 at VS (S2) commit refused 409 ALREADY_CONSUMED, nothing written
+    ok 11 - G2 different guardians: guardian \#1 full release at VR (S1); guardian \#2 at VS (S2) commit refused 409 ALREADY_CONSUMED, nothing written
+      ---
+      duration_ms: 15.535734
+      ...
+    # Subtest: G3 delegate then guardian: delegate full release at VR (S1); guardian at VS (S2) commit refused 409 ALREADY_CONSUMED
+    ok 12 - G3 delegate then guardian: delegate full release at VR (S1); guardian at VS (S2) commit refused 409 ALREADY_CONSUMED
+      ---
+      duration_ms: 16.966563
+      ...
+    # Subtest: OBS-13: malformed / non-canonical reservationId on delegation commit-consumption -> 422 VALIDATION before any DB read, no writes, no idempotency record
+    ok 13 - OBS-13: malformed / non-canonical reservationId on delegation commit-consumption -> 422 VALIDATION before any DB read, no writes, no idempotency record
+      ---
+      duration_ms: 13.663523
+      ...
+    # Subtest: OBS-12 race: 24 x 2-way one delegation reserved in 2 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+    ok 14 - OBS-12 race: 24 x 2-way one delegation reserved in 2 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+      ---
+      duration_ms: 252.161175
+      ...
+    # Subtest: race G2-different-guardians: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    ok 15 - race G2-different-guardians: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 259.930136
+      ...
+    # Subtest: race G3-delegate+guardian: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    ok 16 - race G3-delegate+guardian: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 304.497046
+      ...
+    # Subtest: OBS-12 race: 12 x 3-way one delegation reserved in 3 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+    ok 17 - OBS-12 race: 12 x 3-way one delegation reserved in 3 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+      ---
+      duration_ms: 195.255995
+      ...
+    # Subtest: race G2-different-guardians: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    ok 18 - race G2-different-guardians: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 177.006883
+      ...
+    # Subtest: race G3-delegate+guardian: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    ok 19 - race G3-delegate+guardian: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 221.410146
+      ...
+    # Subtest: race: 24 x 2-way concurrent guardian commits for Jordan in 2 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+    ok 20 - race: 24 x 2-way concurrent guardian commits for Jordan in 2 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+      ---
+      duration_ms: 267.156474
+      ...
+    # Subtest: race: 24 x 2-way concurrent STANDARD handoffs for Jordan in 2 same-date sessions -> exactly one 200; confirm -> handed_over once
+    ok 21 - race: 24 x 2-way concurrent STANDARD handoffs for Jordan in 2 same-date sessions -> exactly one 200; confirm -> handed_over once
+      ---
+      duration_ms: 111.658483
+      ...
+    # Subtest: race: 12 x 3-way concurrent guardian commits for Jordan in 3 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+    ok 22 - race: 12 x 3-way concurrent guardian commits for Jordan in 3 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+      ---
+      duration_ms: 149.543738
+      ...
+# P2-115b[sqljs] STATS {"sequentialGuardian":{"steps":["arrival bbbb -> 200","reserve VR -> 200","reserve VS -> 200","commit VR -> 200","commit VS -> 409 ALREADY_CONSUMED","handoff VR -> 200","confirm VR -> 200"],"committedToday":1,"handedOverToday":1},"reverseOrder":"commit VS 200, commit VR 409 ALREADY_CONSUMED","delegateCrossSession":{"delegationRouteCommit":"409 ALREADY_CONSUMED","partyNeutralReserve":200,"partyNeutralCommit":"409 ALREADY_CONSUMED"},"delegateSameDelegation":"409 ALREADY_CONSUMED Grant already consumed","standardAfterEnhanced":{"handoff":"409 ALREADY_CONSUMED","confirm":null,"handedOverToday":1},"standardAfterCommitOnly":"409 ALREADY_CONSUMED","twoStandard":"handoff A 200, handoff B 409 ALREADY_CONSUMED","confirmLegacy":"409 ALREADY_CONSUMED","handoffLegacyCommit":"409 ALREADY_CONSUMED","legitReReserve":{"expiredCommit":"RESERVATION_EXPIRED","handedOverToday":1},"holdAfterAuthorize":200,"g2DifferentGuardians":"409 ALREADY_CONSUMED","g3DelegateThenGuardian":"409 ALREADY_CONSUMED","obs13":["\\"not-a-uuid\\" -> 422 VALIDATION","\\"\\" -> 422 VALIDATION","\\"ABCDEF01-2345-4678-89AB-CDEF01234567\\" -> 422 VALIDATION","\\"FCA30264-60D0-4C15-856C-C943C84E65CA\\" -> 422 VALIDATION","\\"a1b691d1-496c-47f1-9044-6c4e8d2ecf82 \\" -> 422 VALIDATION","42 -> 422 VALIDATION","null -> 422 VALIDATION","\\"x' OR '1'='1\\" -> 422 VALIDATION","unknown canonical -> 404 RESERVATION_UNKNOWN"],"obs12Delegate2way":{"iters":24,"badRounds":0,"hist":{"200,409 ALREADY_CONSUMED":24}},"race_G2-different-guardians_2way":{"iters":24,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":24,"409 ALREADY_CONSUMED":24}},"race_G3-delegate+guardian_2way":{"iters":24,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":24,"409 ALREADY_CONSUMED":24}},"obs12Delegate3way":{"iters":12,"badRounds":0,"hist":{"200,409 ALREADY_CONSUMED,409 ALREADY_CONSUMED":12}},"race_G2-different-guardians_3way":{"iters":12,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":12,"409 ALREADY_CONSUMED":24}},"race_G3-delegate+guardian_3way":{"iters":12,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":12,"409 ALREADY_CONSUMED":24}},"race2way":{"iters":24,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":24,"409 ALREADY_CONSUMED":24},"no5xx":true},"raceStandard2way":{"iters":24,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":24,"409 ALREADY_CONSUMED":24}},"race3way":{"iters":12,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":12,"409 ALREADY_CONSUMED":24},"no5xx":true},"raceStandard3way":{"iters":12,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":12,"409 ALREADY_CONSUMED":24}}}
+    # Subtest: race: 12 x 3-way concurrent STANDARD handoffs for Jordan in 3 same-date sessions -> exactly one 200; confirm -> handed_over once
+    ok 23 - race: 12 x 3-way concurrent STANDARD handoffs for Jordan in 3 same-date sessions -> exactly one 200; confirm -> handed_over once
+      ---
+      duration_ms: 69.061185
+      ...
+    1..23
+ok 5 - P2-115b student once per school date (sqljs)
+  ---
+  duration_ms: 2428.607948
+  type: 'suite'
+  ...
+# Subtest: P2-115b student once per school date (pglite)
+    # Subtest: scenario D sequential: guardian at VR (S1) and VS (S2, same date): second commit refused 409 ALREADY_CONSUMED, nothing written; handed_over once
+    ok 1 - scenario D sequential: guardian at VR (S1) and VS (S2, same date): second commit refused 409 ALREADY_CONSUMED, nothing written; handed_over once
+      ---
+      duration_ms: 164.670921
+      ...
+    # Subtest: commit guard order: VS committed first, then VR commit refused (either order)
+    ok 2 - commit guard order: VS committed first, then VR commit refused (either order)
+      ---
+      duration_ms: 77.437476
+      ...
+    # Subtest: delegate cross-session: guardian committed at VR (S1); delegate at VS (S2) validate+reserve ok, commit refused 409 ALREADY_CONSUMED; grant stays active
+    ok 3 - delegate cross-session: guardian committed at VR (S1); delegate at VS (S2) validate+reserve ok, commit refused 409 ALREADY_CONSUMED; grant stays active
+      ---
+      duration_ms: 114.241958
+      ...
+    # Subtest: delegate same delegation at VR and VS (one session): unchanged, second commit 409 ALREADY_CONSUMED "Grant already consumed"
+    ok 4 - delegate same delegation at VR and VS (one session): unchanged, second commit 409 ALREADY_CONSUMED "Grant already consumed"
+      ---
+      duration_ms: 66.729637
+      ...
+    # Subtest: handoff guard: Enhanced release in S1 (handed_over), STANDARD session S2 same date: handoff refused 409 ALREADY_CONSUMED, nothing written
+    ok 5 - handoff guard: Enhanced release in S1 (handed_over), STANDARD session S2 same date: handoff refused 409 ALREADY_CONSUMED, nothing written
+      ---
+      duration_ms: 85.458255
+      ...
+    # Subtest: handoff guard: committed (not yet handed over) in S1, STANDARD S2 handoff refused
+    ok 6 - handoff guard: committed (not yet handed over) in S1, STANDARD S2 handoff refused
+      ---
+      duration_ms: 57.270339
+      ...
+    # Subtest: two STANDARD sessions same date: second handoff refused; confirm guard refuses a legacy second release_authorized
+    ok 7 - two STANDARD sessions same date: second handoff refused; confirm guard refuses a legacy second release_authorized
+      ---
+      duration_ms: 56.977741
+      ...
+    # Subtest: handoff guard (independent of the commit guard): legacy committed reservation in S1 blocks an Enhanced handoff in S2 that has its own commit
+    ok 8 - handoff guard (independent of the commit guard): legacy committed reservation in S1 blocks an Enhanced handoff in S2 that has its own commit
+      ---
+      duration_ms: 75.75042
+      ...
+    # Subtest: legit: an uncommitted (live or expired) reservation in S1 does not block S2; re-reserve the same day commits once
+    ok 9 - legit: an uncommitted (live or expired) reservation in S1 does not block S2; re-reserve the same day commits once
+      ---
+      duration_ms: 113.270893
+      ...
+    # Subtest: legit single session: guardian commit + same-key replay + handoff unaffected; hold after authorize still 200
+    ok 10 - legit single session: guardian commit + same-key replay + handoff unaffected; hold after authorize still 200
+      ---
+      duration_ms: 63.00803
+      ...
+    # Subtest: G2 different guardians: guardian \#1 full release at VR (S1); guardian \#2 at VS (S2) commit refused 409 ALREADY_CONSUMED, nothing written
+    ok 11 - G2 different guardians: guardian \#1 full release at VR (S1); guardian \#2 at VS (S2) commit refused 409 ALREADY_CONSUMED, nothing written
+      ---
+      duration_ms: 97.990887
+      ...
+    # Subtest: G3 delegate then guardian: delegate full release at VR (S1); guardian at VS (S2) commit refused 409 ALREADY_CONSUMED
+    ok 12 - G3 delegate then guardian: delegate full release at VR (S1); guardian at VS (S2) commit refused 409 ALREADY_CONSUMED
+      ---
+      duration_ms: 95.235383
+      ...
+    # Subtest: OBS-13: malformed / non-canonical reservationId on delegation commit-consumption -> 422 VALIDATION before any DB read, no writes, no idempotency record
+    ok 13 - OBS-13: malformed / non-canonical reservationId on delegation commit-consumption -> 422 VALIDATION before any DB read, no writes, no idempotency record
+      ---
+      duration_ms: 63.43876
+      ...
+    # Subtest: OBS-12 race: 24 x 2-way one delegation reserved in 2 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+    ok 14 - OBS-12 race: 24 x 2-way one delegation reserved in 2 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+      ---
+      duration_ms: 1612.456019
+      ...
+    # Subtest: race G2-different-guardians: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    ok 15 - race G2-different-guardians: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 1976.471686
+      ...
+    # Subtest: race G3-delegate+guardian: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    ok 16 - race G3-delegate+guardian: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 2131.695039
+      ...
+    # Subtest: OBS-12 race: 12 x 3-way one delegation reserved in 3 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+    ok 17 - OBS-12 race: 12 x 3-way one delegation reserved in 3 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+      ---
+      duration_ms: 1104.799687
+      ...
+    # Subtest: race G2-different-guardians: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    ok 18 - race G2-different-guardians: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 1285.640264
+      ...
+    # Subtest: race G3-delegate+guardian: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    ok 19 - race G3-delegate+guardian: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 1405.468048
+      ...
+    # Subtest: race: 24 x 2-way concurrent guardian commits for Jordan in 2 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+    ok 20 - race: 24 x 2-way concurrent guardian commits for Jordan in 2 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+      ---
+      duration_ms: 1986.099469
+      ...
+    # Subtest: race: 24 x 2-way concurrent STANDARD handoffs for Jordan in 2 same-date sessions -> exactly one 200; confirm -> handed_over once
+    ok 21 - race: 24 x 2-way concurrent STANDARD handoffs for Jordan in 2 same-date sessions -> exactly one 200; confirm -> handed_over once
+      ---
+      duration_ms: 918.335534
+      ...
+    # Subtest: race: 12 x 3-way concurrent guardian commits for Jordan in 3 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+    ok 22 - race: 12 x 3-way concurrent guardian commits for Jordan in 3 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+      ---
+      duration_ms: 1322.28672
+      ...
+# P2-115b[pglite] STATS {"sequentialGuardian":{"steps":["arrival bbbb -> 200","reserve VR -> 200","reserve VS -> 200","commit VR -> 200","commit VS -> 409 ALREADY_CONSUMED","handoff VR -> 200","confirm VR -> 200"],"committedToday":1,"handedOverToday":1},"reverseOrder":"commit VS 200, commit VR 409 ALREADY_CONSUMED","delegateCrossSession":{"delegationRouteCommit":"409 ALREADY_CONSUMED","partyNeutralReserve":200,"partyNeutralCommit":"409 ALREADY_CONSUMED"},"delegateSameDelegation":"409 ALREADY_CONSUMED Grant already consumed","standardAfterEnhanced":{"handoff":"409 ALREADY_CONSUMED","confirm":null,"handedOverToday":1},"standardAfterCommitOnly":"409 ALREADY_CONSUMED","twoStandard":"handoff A 200, handoff B 409 ALREADY_CONSUMED","confirmLegacy":"409 ALREADY_CONSUMED","handoffLegacyCommit":"409 ALREADY_CONSUMED","legitReReserve":{"expiredCommit":"RESERVATION_EXPIRED","handedOverToday":1},"holdAfterAuthorize":200,"g2DifferentGuardians":"409 ALREADY_CONSUMED","g3DelegateThenGuardian":"409 ALREADY_CONSUMED","obs13":["\\"not-a-uuid\\" -> 422 VALIDATION","\\"\\" -> 422 VALIDATION","\\"ABCDEF01-2345-4678-89AB-CDEF01234567\\" -> 422 VALIDATION","\\"820C5AAB-C5BE-4CDF-9A75-7B6C0C57BB79\\" -> 422 VALIDATION","\\"14317e51-ae57-4081-9373-e685a3fdd75b \\" -> 422 VALIDATION","42 -> 422 VALIDATION","null -> 422 VALIDATION","\\"x' OR '1'='1\\" -> 422 VALIDATION","unknown canonical -> 404 RESERVATION_UNKNOWN"],"obs12Delegate2way":{"iters":24,"badRounds":0,"hist":{"200,409 ALREADY_CONSUMED":24}},"race_G2-different-guardians_2way":{"iters":24,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":24,"409 ALREADY_CONSUMED":24}},"race_G3-delegate+guardian_2way":{"iters":24,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":24,"409 ALREADY_CONSUMED":24}},"obs12Delegate3way":{"iters":12,"badRounds":0,"hist":{"200,409 ALREADY_CONSUMED,409 ALREADY_CONSUMED":12}},"race_G2-different-guardians_3way":{"iters":12,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":12,"409 ALREADY_CONSUMED":24}},"race_G3-delegate+guardian_3way":{"iters":12,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":12,"409 ALREADY_CONSUMED":24}},"race2way":{"iters":24,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":24,"409 ALREADY_CONSUMED":24},"no5xx":true},"raceStandard2way":{"iters":24,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":24,"409 ALREADY_CONSUMED":24}},"race3way":{"iters":12,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":12,"409 ALREADY_CONSUMED":24},"no5xx":true},"raceStandard3way":{"iters":12,"successesPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"handedOverPerIter":[1,1,1,1,1,1,1,1,1,1,1,1],"codes":{"200":12,"409 ALREADY_CONSUMED":24}}}
+    # Subtest: race: 12 x 3-way concurrent STANDARD handoffs for Jordan in 3 same-date sessions -> exactly one 200; confirm -> handed_over once
+    ok 23 - race: 12 x 3-way concurrent STANDARD handoffs for Jordan in 3 same-date sessions -> exactly one 200; confirm -> handed_over once
+      ---
+      duration_ms: 620.747931
+      ...
+    1..23
+ok 6 - P2-115b student once per school date (pglite)
+  ---
+  duration_ms: 17344.825491
+  type: 'suite'
+  ...
+1..6
+# tests 128
+# suites 6
+# pass 128
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 20198.058129

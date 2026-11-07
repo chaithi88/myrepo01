@@ -420,7 +420,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
       it('reopen: failing audit write rolls back', async () => {
         const before = await snapshot();
         await withTrigger('raise', 'audit_event', 'BEFORE INSERT', `NEW.action = 'session_reopen'`, '', async () => {
-          const res = await inject('POST', `/v1/sessions/${sid}/reopen`, ADMIN, { expectedVersion: before.version, reason: 'synthetic' });
+          const res = await inject('POST', `/v1/sessions/${sid}/reopen`, ADMIN, { expectedVersion: before.version, reason: 'Reconciliation found a late correction' });
           assert.equal(res.statusCode, 500, res.body);
         });
         assert.deepEqual(await snapshot(), before);
@@ -435,13 +435,13 @@ for (const driver of ['sqljs', 'pglite'] as const) {
           `NEW.status = 'reopened'`,
           `UPDATE session_closure_report SET report_json = '{}' WHERE session_id = '${sid}'`,
           async () => {
-            const res = await inject('POST', `/v1/sessions/${sid}/reopen`, ADMIN, { expectedVersion: before.version, reason: 'synthetic' });
+            const res = await inject('POST', `/v1/sessions/${sid}/reopen`, ADMIN, { expectedVersion: before.version, reason: 'Reconciliation found a late correction' });
             assert.equal(res.statusCode, 500, res.body);
             assert.equal(res.json().code, 'INTERNAL');
           },
         );
         assert.deepEqual(await snapshot(), before);
-        const res = await inject('POST', `/v1/sessions/${sid}/reopen`, ADMIN, { expectedVersion: before.version, reason: 'synthetic' });
+        const res = await inject('POST', `/v1/sessions/${sid}/reopen`, ADMIN, { expectedVersion: before.version, reason: 'Reconciliation found a late correction' });
         assert.equal(res.statusCode, 200, res.body);
       });
     });
@@ -565,7 +565,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
       });
       assert.equal(close.statusCode, 409, close.body);
       assert.equal(close.json().code, 'VERSION_REQUIRED');
-      const reopen = await inject('POST', `/v1/sessions/${sid}/reopen`, ADMIN, { reason: 'synthetic' });
+      const reopen = await inject('POST', `/v1/sessions/${sid}/reopen`, ADMIN, { reason: 'Reconciliation found a late correction' });
       assert.equal(reopen.statusCode, 409, reopen.body);
       assert.equal(reopen.json().code, 'VERSION_REQUIRED');
       const caseId = await newCustodyCase(sid);

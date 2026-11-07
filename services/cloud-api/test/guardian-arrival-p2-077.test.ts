@@ -65,7 +65,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
       const id = randomUUID();
       await db.run(
         `INSERT INTO dismissal_session (id, tenant_id, school_id, school_date, mode, policy_revision, status, version) VALUES (?, ?, ?, ?, ?, 1, ?, 1)`,
-        [id, IDS.tenant, school, SEED_SCHOOL_DATE, mode, status],
+        [id, IDS.tenant, school, mode === 'STANDARD' ? '2026-12-20' : SEED_SCHOOL_DATE, mode, status],
       );
       return id;
     }

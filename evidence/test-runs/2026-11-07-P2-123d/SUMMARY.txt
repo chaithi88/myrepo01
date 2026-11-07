@@ -1,0 +1,90 @@
+P2-123d / 2026-11-07 / all human report timestamps CST (UTC-6)
+Verification recorded 2026-11-07 15:26:23 CST
+Local-only branch task/P2-123d-session-recovery; worktree rideguard-wt-backend-p2123d.
+Base: P2-116b rebased runtime tip472289f5 on merged contracts b0c8bcd9 (intentional dependency).
+No push, merge, cloud agent, demo changes, seed reset, or contract edits.
+Plain npm ci completed (npm-ci.txt); disk/inodes monitored (19% bytes,41% inodes at15:13 CST).
+
+SHAs:
+ b2ec0367 initial failing repro committed2026-11-07 15:02:47 CST
+ e8643820 initial implementation
+ e7adf465 closed-date policy / compatible synthetic legacy fixtures
+ 8220c662 failing reserve read-boundary repro -> b914d6c0 fix
+ 002e32c1 failing lost-ack repro ->7052dba2 transactional return replay
+ 10a8ad3d no-write role/school/named-staff/version controls
+ cc843cef failing tied-clock repro ->5ed98afe explicit per-dismissal old verification IDs in audit
+ Verification source tip5ed98afe; final evidence/teardown commits follow (git log).
+
+Before / after per driver:
+ sql.js: initial10 tests,2pass/8fail ->final recovery20/20pass,0fail
+ PGlite: initial10 tests,2pass/8fail ->final recovery20/20pass,0fail
+ TCP pg: initial10 tests,2pass/8fail ->final recovery20/20pass,0fail
+ Initial total30/6pass/24fail, repro committed first. Original return race accepted an old404 loser;
+ strengthened to exact[200,409] before any passing concurrency claim.
+ Supplementary failing-first per driver: P2-120b padded Other0/1 ->1/1;
+ reserve revalidation0/1 ->1/1; return lost-ack0/1 ->1/1; clock tie0/1 ->1/1.
+ Final combined recovery60 +P2-116b57 +P2-115b69 =186/186 (3 drivers;0cancelled).
+ P2-004/P2-088 extra focused after reserve fix: included109/109; final full suite rechecks both.
+
+Case outcomes:
+ - competing session start/direct duplicate/reopen: now one operational(active/reopened) per school/date,
+   losing request409 SESSION_DATE_ACTIVE; direct write fails DB constraint.
+ - Other explanation trimmed<10, including raw schema-valid '   ab      ':422 REASON_EXPLANATION_REQUIRED,
+   before session read/write, no idempotency insert; exactly10 succeeds with audit/report retained.
+ - absent/dismissed_other_method:409 STUDENT_UNAVAILABLE on both reserves,both commits,handoff,confirm.
+ - return: expected state, atomic release invalidation, audited reason/named active staff;
+   historical commit+consumed grant preserved; old QR/reserve/commit/cache/verification unusable.
+ - fresh authorization/verification succeeds, including explicit old-verification-ID exclusion on clock ties.
+ - physical handoff:409 HANDOFF_ALREADY_CONFIRMED; no erasure. Role/school/staff/version checks intact.
+ - closed dated session: replacement start409 INVALID_STATE; reopen existing session instead.
+ - lost-ack return: one audit/effect, identical200 replay; changed-body409 IDEMPOTENCY_KEY_REUSE.
+
+TCP PG evidence (migrated, real loopback55328, fail-loud/no fallback):
+ 12 competing starts +1 competing audited reopen pair +12 return-v-physical-confirm rounds,
+ every pair exactly[200,409], no physical handoff erased, reports retained.
+ Final P2-108d real HTTP/TCP pg:10 journey tests +4 contention tests =14/14,0fail/0cancelled;
+ contention covers24 rounds in each of4 cases (96 rounds). Own HTTP45328, serial file execution.
+ Two earlier shared/default-port attempts retained; no demo port used/touched.
+ 29 sanitized PG guard records, all task-owned; URLs omitted.
+
+Full default cloud-api sql.js+PGlite suites, chunks of3 files (last chunk2):
+ run1:1324 tests,1212pass/111fail/1skip (old fixture conflicts)
+ run2:1324 tests,1309pass/14fail/1skip
+ run3:1326 tests,1325pass/0fail/1skip
+ run4:1330 tests,1329pass/0fail/1skip
+ run5:1332 tests,1331pass/0fail/1skip
+ FINAL:1334 tests,1333pass/0fail/1skip,0cancelled, ended2026-11-07 15:25:46 CST.
+ Raw initial runs retained in run1..run5; final full-chunk-*.txt and full-summary.txt.
+ Fixture adaptations ONLY: valid RCC reason enum; independent dates/shared case-variant session;
+ explicitly closed historical sessions preserve existing P2-115b release/race assertions.
+ No authz/product guard weakened to make fixtures pass.
+ Domain focused14/14; cloud-api tsc0.
+ Actual merged b0c8bcd9 contracts252/0; P2-120b snapshot253/0.
+ Snapshot9f4f27f9 matches merged main e6f0e722 contracts exactly (checked15:19 CST).
+
+Migration0019 is ADDITIVE ONLY: partial unique index +two nullable release_reservation columns
+ (invalidated_release_commit_id UUID,invalidated_at TIMESTAMPTZ); SQLite equivalent/additive registration.
+ No migration DROP/UPDATE/DELETE, data repair or auto-close. Duplicate legacy synthetic preflight3/3
+ proves index refuses duplicates without altering rows. Fresh seeded fixture duplicates=[] on all3drivers.
+ ROLLOUT PREFLIGHT PENDING: LIVE DEMO duplicate count NOT VERIFIED under the standing no-touch rule.
+ No demo/rideguard_cloud connection or credentials accessed, no migration applied there.
+ Coordinator must run attached DEMO-PREFLIGHT-PENDING.sql read-only before rollout.
+
+OpenAPI: return-to-class path/request/response already present in P2-120a, matched exactly; no route/schema gap.
+ P2-120b>=10-trim rule explicit dependency, now merged e6f0e722; no contract edits/cherry-pick.
+ Q-RF5-D frozen working ruling followed: invalidate release permission, not auto-void history/presentations.
+ Broad Q-RF5-A/B ineligibility by-id/replay fail-closed remains P2-123c, pending Chandra; not claimed closed.
+ Item10: Hold/Retain still pickup_staff+rcc_operator at auth/roles.ts:52-55; no code/role change.
+ E1-E18 mapping, limitations and exact route/errors in TASK-P2-123d.md.
+
+Teardown and final credential scan: see TEARDOWN.txt (filled after stopping own resources).
+P2-116b report: final tip ea8fd822 on b0c8bcd9 (rebased history tip472289f5).
+ tsc0/contracts252/0; P2-116b57/57,P2-115b69/69,P2-108d pg10/10;
+ full1294 tests/1293pass/0fail/1skip ended2026-11-07 15:02:57 CST.
+ Rebase touched packages/contracts, not runtime services; full suites rerun accordingly.
+ Accepted revoked-pass gate waits default30,000ms(30s), DEFAULT_RESERVATION_TTL_MS,
+ authorizationProtocolService.ts:35 (delegation use715); revoked commit fails GRANT_REVOKED,
+ domain releaseCommit.ts:153-157, existing test 'revoke-before-commit denies release'.
+ P2-116b own PG55327/temp stopped/removed; its node_modules retained per instruction.
+
+Final local teardown completed 2026-11-07 15:26:55 CST; own temp PG/API stopped, no task DBs; own scratch/dependencies removed.

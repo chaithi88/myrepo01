@@ -97,6 +97,15 @@ export async function createSession(
   return toSessionDto(row);
 }
 
+function sessionDateActive(): ApiError { return new ApiError(409,'SESSION_DATE_ACTIVE','An active session already exists for this school date'); }
+function operationalDateViolation(e:unknown):boolean {
+ const x=e as {code?:string;message?:string}; return String(x.message).includes('dismissal_session_one_operational_date') || /UNIQUE constraint failed: dismissal_session.school_id, dismissal_session.school_date/.test(String(x.message));
+}
+async function assertOperationalSlot(db:DbClient,row:SessionRow):Promise<void>{
+ const other=await db.get<{id:string}>(`SELECT id FROM dismissal_session WHERE school_id = ? AND school_date = ? AND id <> ? AND status IN ('active','reopened')`,[row.school_id,row.school_date,row.id]);
+ if(other) throw sessionDateActive();
+}
+
 export async function startSession(
   db: DbClient,
   actor: ActorContext,
@@ -121,14 +130,19 @@ export async function startSession(
     throw new ApiError(409, 'INVALID_STATE', `Cannot start session from status ${row.status}`);
   }
 
+  await assertOperationalSlot(db,row);
+  const closedDated = await db.get<{id:string}>(`SELECT id FROM dismissal_session WHERE school_id = ? AND school_date = ? AND id <> ? AND status = 'closed'`,[row.school_id,row.school_date,row.id]);
+  if(closedDated) throw new ApiError(409,'INVALID_STATE','Reopen the existing dated session instead of starting a replacement');
   const nextVersion = Number(row.version) + 1;
   // P2-073: row-count guard. Single statement (no other writes), so nothing else to roll back;
   // a concurrent start that won leaves 0 rows → 409 STALE_VERSION instead of a silent 200.
-  const startRun = await db.run(
+  let startRun;
+  try { startRun = await db.run(
     `UPDATE dismissal_session SET status = 'active', version = ?
      WHERE id = ? AND school_id = ? AND version = ? AND status IN ('draft', 'ready')`,
     [nextVersion, sessionId, actor.schoolId, expectedVersion],
   );
+  } catch(e) { if(operationalDateViolation(e)) throw sessionDateActive(); throw e; }
   if (startRun.changes !== 1) {
     throw new ApiError(409, 'STALE_VERSION', 'Session version changed before start');
   }
@@ -165,7 +179,8 @@ const NON_TERMINAL_DISPOSITIONS = new Set([
 ]);
 const RECONCILED_VISIT_STATES = new Set(['exited', 'cancelled']);
 const CLOSE_KEYS = new Set(['expectedVersion', 'reconciliationReportId', 'unresolvedCaseAcknowledgements']);
-const REOPEN_KEYS = new Set(['expectedVersion', 'reason']);
+const REOPEN_KEYS = new Set(['expectedVersion', 'reason', 'reasonExplanation']);
+const REOPEN_REASONS = new Set(['Closed before all dispositions were confirmed','Reconciliation found a late correction','Unresolved case needs an audited follow-up in session','Other']);
 const ACK_KEYS = new Set(['caseId', 'reasonForRemainingOpen', 'nextFollowUp']);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const CUSTODY_TEXT_KEYS = new Set([
@@ -757,7 +772,7 @@ export async function reopenSession(
   raw: unknown,
 ) {
   // P2-042d (A2 atomicity): checks, writes, integrity checks, and outbox in one transaction.
-  return db.transaction(() => reopenSessionInTransaction(db, actor, sessionId, raw));
+  try { return await db.transaction(() => reopenSessionInTransaction(db, actor, sessionId, raw)); } catch(e) { if(operationalDateViolation(e)) throw sessionDateActive(); throw e; }
 }
 
 async function reopenSessionInTransaction(
@@ -775,6 +790,10 @@ async function reopenSessionInTransaction(
   }
   assertRequestTextMaxLength(body.reason, 'reason');
   const reason = body.reason;
+  if(!REOPEN_REASONS.has(reason)) throw new ApiError(422,'VALIDATION','reason must be an RCC reopen reason or Other');
+  if(reason === 'Other' && (typeof body.reasonExplanation !== 'string' || body.reasonExplanation.trim().length < 10)) throw new ApiError(422,'REASON_EXPLANATION_REQUIRED','Other requires a meaningful explanation');
+  if(body.reasonExplanation != null) { if(typeof body.reasonExplanation !== 'string') throw new ApiError(422,'VALIDATION','reasonExplanation must be a string'); assertRequestTextMaxLength(body.reasonExplanation,'reasonExplanation'); }
+  const auditReason = reason === 'Other' ? `Other: ${String(body.reasonExplanation).trim()}` : reason;
 
   const row = await db.get<SessionRow>(
     `SELECT * FROM dismissal_session WHERE id = ? AND school_id = ? AND tenant_id = ?`,
@@ -794,6 +813,7 @@ async function reopenSessionInTransaction(
     throw new ApiError(409, 'NOT_CLOSED', `Cannot reopen session from status ${row.status}`);
   }
 
+  await assertOperationalSlot(db,row);
   const reportsBefore = await db.get<{ c: number; id: string; report_json: string }>(
     `SELECT COUNT(*) AS c FROM session_closure_report WHERE session_id = ? AND school_id = ?`,
     [sessionId, actor.schoolId],
@@ -840,7 +860,7 @@ async function reopenSessionInTransaction(
         actor.schoolId,
         actor.actorId,
         sessionId,
-        reason,
+        auditReason,
         nextVersion,
         sessionId,
         reopenedAt,

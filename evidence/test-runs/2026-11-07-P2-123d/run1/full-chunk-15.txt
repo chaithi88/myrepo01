@@ -1,0 +1,1362 @@
+TAP version 13
+# Subtest: P2-048b (sqljs)
+    # Subtest: 1. VISIT_DISASSOCIATED at handoff / reserve-release / commit-consumption
+        # Subtest: handoff of a disassociated visit → 409 VISIT_DISASSOCIATED; dismissal, visit, audit, outbox, idempotency, signals unchanged
+        not ok 1 - handoff of a disassociated visit → 409 VISIT_DISASSOCIATED; dismissal, visit, audit, outbox, idempotency, signals unchanged
+          ---
+          duration_ms: 28.022021
+          location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:10:321'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"code":"SESSION_DATE_ACTIVE","message":"An active session already exists for this school date","requestId":"req_mw6w8f3p_u8hr9o"}
+            
+            409 !== 200
+            
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: 200
+          actual: 409
+          operator: 'strictEqual'
+          stack: |-
+            newSession (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:125:14)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:280:21)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Promise.all (index 0)
+            async Suite.run (node:internal/test_runner/test:1135:7)
+            async Promise.all (index 0)
+            async Suite.run (node:internal/test_runner/test:1135:7)
+            async Test.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: handoff guard runs inside the write transaction (disassociation recorded between fail-fast check and write → still 409, nothing written)
+        not ok 2 - handoff guard runs inside the write transaction (disassociation recorded between fail-fast check and write → still 409, nothing written)
+          ---
+          duration_ms: 5.750557
+          location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:10:1069'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"code":"SESSION_DATE_ACTIVE","message":"An active session already exists for this school date","requestId":"req_mw6w8f41_kfvluv"}
+            
+            409 !== 200
+            
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: 200
+          actual: 409
+          operator: 'strictEqual'
+          stack: |-
+            newSession (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:125:14)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:296:21)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: reserve-release for a disassociated visit → 409 VISIT_DISASSOCIATED; no reservation, grant unchanged
+        not ok 3 - reserve-release for a disassociated visit → 409 VISIT_DISASSOCIATED; no reservation, grant unchanged
+          ---
+          duration_ms: 8.472596
+          location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:11:635'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"code":"SESSION_DATE_ACTIVE","message":"An active session already exists for this school date","requestId":"req_mw6w8f46_nzbqex"}
+            
+            409 !== 200
+            
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: 200
+          actual: 409
+          operator: 'strictEqual'
+          stack: |-
+            newSession (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:125:14)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:331:21)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: reserve OK → disassociate → commit → 409 VISIT_DISASSOCIATED; reservation lock and grant untouched; retry with same key still 409
+        not ok 4 - reserve OK → disassociate → commit → 409 VISIT_DISASSOCIATED; reservation lock and grant untouched; retry with same key still 409
+          ---
+          duration_ms: 3.98802
+          location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:11:1290'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"code":"SESSION_DATE_ACTIVE","message":"An active session already exists for this school date","requestId":"req_mw6w8f4e_zbgg2v"}
+            
+            409 !== 200
+            
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: 200
+          actual: 409
+          operator: 'strictEqual'
+          stack: |-
+            newSession (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:125:14)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:346:21)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: commit check runs inside the commit transaction (spy: disassociation read and the consume UPDATE share one tx)
+        not ok 5 - commit check runs inside the commit transaction (spy: disassociation read and the consume UPDATE share one tx)
+          ---
+          duration_ms: 4.710961
+          location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:11:2773'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"code":"SESSION_DATE_ACTIVE","message":"An active session already exists for this school date","requestId":"req_mw6w8f4i_3o0ptf"}
+            
+            409 !== 200
+            
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: 200
+          actual: 409
+          operator: 'strictEqual'
+          stack: |-
+            newSession (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:125:14)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:373:21)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: normal (non-disassociated) visit still flows: reserve → commit, and handoff → confirm-physical-handoff
+        not ok 6 - normal (non-disassociated) visit still flows: reserve → commit, and handoff → confirm-physical-handoff
+          ---
+          duration_ms: 5.108336
+          location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:11:4576'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"code":"SESSION_DATE_ACTIVE","message":"An active session already exists for this school date","requestId":"req_mw6w8f4o_qqptzv"}
+            
+            409 !== 200
+            
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: 200
+          actual: 409
+          operator: 'strictEqual'
+          stack: |-
+            newSession (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:125:14)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:415:22)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: a queued visit with no vehicle/family and no disassociation record is not misclassified at handoff
+        not ok 7 - a queued visit with no vehicle/family and no disassociation record is not misclassified at handoff
+          ---
+          duration_ms: 4.268168
+          location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:11:5976'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"code":"SESSION_DATE_ACTIVE","message":"An active session already exists for this school date","requestId":"req_mw6w8f4s_lishlt"}
+            
+            409 !== 200
+            
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: 200
+          actual: 409
+          operator: 'strictEqual'
+          stack: |-
+            newSession (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:125:14)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:442:21)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: scope: confirm-physical-handoff rejects a disassociated visit with 409 VISIT_DISASSOCIATED (P2-059a)
+        not ok 8 - scope: confirm-physical-handoff rejects a disassociated visit with 409 VISIT_DISASSOCIATED (P2-059a)
+          ---
+          duration_ms: 4.443527
+          location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:11:6393'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"code":"SESSION_DATE_ACTIVE","message":"An active session already exists for this school date","requestId":"req_mw6w8f4w_ql25pc"}
+            
+            409 !== 200
+            
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: 200
+          actual: 409
+          operator: 'strictEqual'
+          stack: |-
+            newSession (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:125:14)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:451:21)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: no re-link workflow: a disassociated visit cannot be re-resolved, and stays blocked at handoff and reserve
+        not ok 9 - no re-link workflow: a disassociated visit cannot be re-resolved, and stays blocked at handoff and reserve
+          ---
+          duration_ms: 4.149716
+          location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:12:459'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"code":"SESSION_DATE_ACTIVE","message":"An active session already exists for this school date","requestId":"req_mw6w8f51_fiusnn"}
+            
+            409 !== 200
+            
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: 200
+          actual: 409
+          operator: 'strictEqual'
+          stack: |-
+            newSession (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:125:14)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:474:21)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        1..9
+    not ok 1 - 1. VISIT_DISASSOCIATED at handoff / reserve-release / commit-consumption
+      ---
+      duration_ms: 70.488676
+      type: 'suite'
+      location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:10:216'
+      failureType: 'subtestsFailed'
+      error: '9 subtests failed'
+      code: 'ERR_TEST_FAILURE'
+      stack: |-
+        async Promise.all (index 0)
+      ...
+    # Subtest: 2. POST /v1/exceptions/{id}/owner (assignExceptionOwner)
+        # Subtest: school_admin assigns a first owner, then exception_operator reassigns: version bump, audit, event; response and event match the P2-048a schemas
+        not ok 1 - school_admin assigns a first owner, then exception_operator reassigns: version bump, audit, event; response and event match the P2-048a schemas
+          ---
+          duration_ms: 6.105081
+          location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:12:2549'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"code":"SESSION_DATE_ACTIVE","message":"An active session already exists for this school date","requestId":"req_mw6w8f57_tlfvxm"}
+            
+            409 !== 200
+            
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: 200
+          actual: 409
+          operator: 'strictEqual'
+          stack: |-
+            newSession (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:125:14)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:528:21)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Promise.all (index 0)
+            async Suite.run (node:internal/test_runner/test:1135:7)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: a case with no session emits sessionId null (never '') and validates
+        ok 2 - a case with no session emits sessionId null (never '') and validates
+          ---
+          duration_ms: 34.970996
+          ...
+        # Subtest: rcc_operator, pickup_staff, guardian → 403 ROLE_DENIED; other-school caller → 404; nothing written
+        not ok 3 - rcc_operator, pickup_staff, guardian → 403 ROLE_DENIED; other-school caller → 404; nothing written
+          ---
+          duration_ms: 3.771879
+          location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:14:618'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"code":"SESSION_DATE_ACTIVE","message":"An active session already exists for this school date","requestId":"req_mw6w8f6a_kbq0k2"}
+            
+            409 !== 200
+            
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: 200
+          actual: 409
+          operator: 'strictEqual'
+          stack: |-
+            newSession (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:125:14)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:621:21)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: ineligible owners → 422 OWNER_NOT_ELIGIBLE: other-school staff, inactive membership, guardian-only, unknown user; nothing written
+        not ok 4 - ineligible owners → 422 OWNER_NOT_ELIGIBLE: other-school staff, inactive membership, guardian-only, unknown user; nothing written
+          ---
+          duration_ms: 3.15123
+          location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:14:1541'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"code":"SESSION_DATE_ACTIVE","message":"An active session already exists for this school date","requestId":"req_mw6w8f6e_26s6q9"}
+            
+            409 !== 200
+            
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: 200
+          actual: 409
+          operator: 'strictEqual'
+          stack: |-
+            newSession (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:125:14)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:639:21)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: versions, reason, malformed fields: VERSION_REQUIRED, STALE_VERSION, REASON_REQUIRED, VALIDATION; nothing written
+        not ok 5 - versions, reason, malformed fields: VERSION_REQUIRED, STALE_VERSION, REASON_REQUIRED, VALIDATION; nothing written
+          ---
+          duration_ms: 3.346511
+          location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:14:2113'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"code":"SESSION_DATE_ACTIVE","message":"An active session already exists for this school date","requestId":"req_mw6w8f6h_9kin86"}
+            
+            409 !== 200
+            
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: 200
+          actual: 409
+          operator: 'strictEqual'
+          stack: |-
+            newSession (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:125:14)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:651:21)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: Idempotency-Key: required; replay returns the same response without a second write; different body → 409 IDEMPOTENCY_CONFLICT
+        not ok 6 - Idempotency-Key: required; replay returns the same response without a second write; different body → 409 IDEMPOTENCY_CONFLICT
+          ---
+          duration_ms: 3.627295
+          location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:14:3415'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"code":"SESSION_DATE_ACTIVE","message":"An active session already exists for this school date","requestId":"req_mw6w8f6l_4u9fu3"}
+            
+            409 !== 200
+            
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: 200
+          actual: 409
+          operator: 'strictEqual'
+          stack: |-
+            newSession (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:125:14)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:676:21)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: a forced failure inside the assignment transaction rolls back owner, version, audit, and outbox
+        not ok 7 - a forced failure inside the assignment transaction rolls back owner, version, audit, and outbox
+          ---
+          duration_ms: 3.423656
+          location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:14:4525'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"code":"SESSION_DATE_ACTIVE","message":"An active session already exists for this school date","requestId":"req_mw6w8f6p_w09e26"}
+            
+            409 !== 200
+            
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: 200
+          actual: 409
+          operator: 'strictEqual'
+          stack: |-
+            newSession (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:125:14)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:696:21)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: owner/approver separation holds after reassignment: new owner cannot approve (SELF_APPROVAL_FORBIDDEN)
+        not ok 8 - owner/approver separation holds after reassignment: new owner cannot approve (SELF_APPROVAL_FORBIDDEN)
+          ---
+          duration_ms: 3.111573
+          location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:14:5641'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"code":"SESSION_DATE_ACTIVE","message":"An active session already exists for this school date","requestId":"req_mw6w8f6s_qi2olg"}
+            
+            409 !== 200
+            
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: 200
+          actual: 409
+          operator: 'strictEqual'
+          stack: |-
+            newSession (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:125:14)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:716:21)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: an approval is invalidated by ownership change (P2-059c); resolve gets SECONDARY_APPROVAL_STALE; RESOLVER_IS_APPROVER intact
+        not ok 9 - an approval is invalidated by ownership change (P2-059c); resolve gets SECONDARY_APPROVAL_STALE; RESOLVER_IS_APPROVER intact
+          ---
+          duration_ms: 3.157166
+          location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:14:6538'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"code":"SESSION_DATE_ACTIVE","message":"An active session already exists for this school date","requestId":"req_mw6w8f6v_ih5vni"}
+            
+            409 !== 200
+            
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: 200
+          actual: 409
+          operator: 'strictEqual'
+          stack: |-
+            newSession (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:125:14)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:735:21)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: A2: an unowned unresolved case blocks close; assigning an owner through this route satisfies the owner check
+        not ok 10 - A2: an unowned unresolved case blocks close; assigning an owner through this route satisfies the owner check
+          ---
+          duration_ms: 3.096421
+          location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:14:9724'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"code":"SESSION_DATE_ACTIVE","message":"An active session already exists for this school date","requestId":"req_mw6w8f6y_htvr8t"}
+            
+            409 !== 200
+            
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: 200
+          actual: 409
+          operator: 'strictEqual'
+          stack: |-
+            newSession (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:125:14)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:798:21)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: ownership grants no roles: classroom_staff (not eligible as owner) still cannot resolve, propose, or approve
+        not ok 11 - ownership grants no roles: classroom_staff (not eligible as owner) still cannot resolve, propose, or approve
+          ---
+          duration_ms: 3.603899
+          location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:14:10784'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"code":"SESSION_DATE_ACTIVE","message":"An active session already exists for this school date","requestId":"req_mw6w8f72_ho4773"}
+            
+            409 !== 200
+            
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: 200
+          actual: 409
+          operator: 'strictEqual'
+          stack: |-
+            newSession (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:125:14)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:820:21)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        1..11
+    not ok 2 - 2. POST /v1/exceptions/{id}/owner (assignExceptionOwner)
+      ---
+      duration_ms: 72.423594
+      type: 'suite'
+      location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:12:1124'
+      failureType: 'subtestsFailed'
+      error: '10 subtests failed'
+      code: 'ERR_TEST_FAILURE'
+      ...
+    1..2
+not ok 1 - P2-048b (sqljs)
+  ---
+  duration_ms: 292.155335
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:1:2812'
+  failureType: 'subtestsFailed'
+  error: '2 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: P2-048b (pglite)
+    # Subtest: 1. VISIT_DISASSOCIATED at handoff / reserve-release / commit-consumption
+        # Subtest: handoff of a disassociated visit → 409 VISIT_DISASSOCIATED; dismissal, visit, audit, outbox, idempotency, signals unchanged
+        not ok 1 - handoff of a disassociated visit → 409 VISIT_DISASSOCIATED; dismissal, visit, audit, outbox, idempotency, signals unchanged
+          ---
+          duration_ms: 56.22196
+          location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:10:321'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"code":"SESSION_DATE_ACTIVE","message":"An active session already exists for this school date","requestId":"req_mw6w8gva_w1sgae"}
+            
+            409 !== 200
+            
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: 200
+          actual: 409
+          operator: 'strictEqual'
+          stack: |-
+            newSession (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:125:14)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:280:21)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Promise.all (index 0)
+            async Suite.run (node:internal/test_runner/test:1135:7)
+            async Promise.all (index 0)
+            async Suite.run (node:internal/test_runner/test:1135:7)
+            async Test.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: handoff guard runs inside the write transaction (disassociation recorded between fail-fast check and write → still 409, nothing written)
+        not ok 2 - handoff guard runs inside the write transaction (disassociation recorded between fail-fast check and write → still 409, nothing written)
+          ---
+          duration_ms: 16.169996
+          location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:10:1069'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"code":"SESSION_DATE_ACTIVE","message":"An active session already exists for this school date","requestId":"req_mw6w8gvz_nzsxkh"}
+            
+            409 !== 200
+            
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: 200
+          actual: 409
+          operator: 'strictEqual'
+          stack: |-
+            newSession (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:125:14)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:296:21)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: reserve-release for a disassociated visit → 409 VISIT_DISASSOCIATED; no reservation, grant unchanged
+        not ok 3 - reserve-release for a disassociated visit → 409 VISIT_DISASSOCIATED; no reservation, grant unchanged
+          ---
+          duration_ms: 26.576206
+          location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:11:635'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"code":"SESSION_DATE_ACTIVE","message":"An active session already exists for this school date","requestId":"req_mw6w8gwl_s9z38w"}
+            
+            409 !== 200
+            
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: 200
+          actual: 409
+          operator: 'strictEqual'
+          stack: |-
+            newSession (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:125:14)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:331:21)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: reserve OK → disassociate → commit → 409 VISIT_DISASSOCIATED; reservation lock and grant untouched; retry with same key still 409
+        not ok 4 - reserve OK → disassociate → commit → 409 VISIT_DISASSOCIATED; reservation lock and grant untouched; retry with same key still 409
+          ---
+          duration_ms: 26.588022
+          location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:11:1290'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"code":"SESSION_DATE_ACTIVE","message":"An active session already exists for this school date","requestId":"req_mw6w8gx5_np90ft"}
+            
+            409 !== 200
+            
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: 200
+          actual: 409
+          operator: 'strictEqual'
+          stack: |-
+            newSession (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:125:14)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:346:21)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: commit check runs inside the commit transaction (spy: disassociation read and the consume UPDATE share one tx)
+        not ok 5 - commit check runs inside the commit transaction (spy: disassociation read and the consume UPDATE share one tx)
+          ---
+          duration_ms: 23.519998
+          location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:11:2773'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"code":"SESSION_DATE_ACTIVE","message":"An active session already exists for this school date","requestId":"req_mw6w8gxs_p4qhcy"}
+            
+            409 !== 200
+            
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: 200
+          actual: 409
+          operator: 'strictEqual'
+          stack: |-
+            newSession (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:125:14)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:373:21)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: normal (non-disassociated) visit still flows: reserve → commit, and handoff → confirm-physical-handoff
+        not ok 6 - normal (non-disassociated) visit still flows: reserve → commit, and handoff → confirm-physical-handoff
+          ---
+          duration_ms: 35.132736
+          location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:11:4576'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"code":"SESSION_DATE_ACTIVE","message":"An active session already exists for this school date","requestId":"req_mw6w8gyx_qawk21"}
+            
+            409 !== 200
+            
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: 200
+          actual: 409
+          operator: 'strictEqual'
+          stack: |-
+            newSession (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:125:14)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:415:22)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: a queued visit with no vehicle/family and no disassociation record is not misclassified at handoff
+        not ok 7 - a queued visit with no vehicle/family and no disassociation record is not misclassified at handoff
+          ---
+          duration_ms: 9.47307
+          location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:11:5976'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"code":"SESSION_DATE_ACTIVE","message":"An active session already exists for this school date","requestId":"req_mw6w8gzd_n7i5zp"}
+            
+            409 !== 200
+            
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: 200
+          actual: 409
+          operator: 'strictEqual'
+          stack: |-
+            newSession (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:125:14)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:442:21)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: scope: confirm-physical-handoff rejects a disassociated visit with 409 VISIT_DISASSOCIATED (P2-059a)
+        not ok 8 - scope: confirm-physical-handoff rejects a disassociated visit with 409 VISIT_DISASSOCIATED (P2-059a)
+          ---
+          duration_ms: 18.891889
+          location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:11:6393'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"code":"SESSION_DATE_ACTIVE","message":"An active session already exists for this school date","requestId":"req_mw6w8gzr_6yvmca"}
+            
+            409 !== 200
+            
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: 200
+          actual: 409
+          operator: 'strictEqual'
+          stack: |-
+            newSession (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:125:14)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:451:21)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: no re-link workflow: a disassociated visit cannot be re-resolved, and stays blocked at handoff and reserve
+        not ok 9 - no re-link workflow: a disassociated visit cannot be re-resolved, and stays blocked at handoff and reserve
+          ---
+          duration_ms: 19.783828
+          location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:12:459'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"code":"SESSION_DATE_ACTIVE","message":"An active session already exists for this school date","requestId":"req_mw6w8h0f_8pcfbb"}
+            
+            409 !== 200
+            
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: 200
+          actual: 409
+          operator: 'strictEqual'
+          stack: |-
+            newSession (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:125:14)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:474:21)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        1..9
+    not ok 1 - 1. VISIT_DISASSOCIATED at handoff / reserve-release / commit-consumption
+      ---
+      duration_ms: 233.096563
+      type: 'suite'
+      location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:10:216'
+      failureType: 'subtestsFailed'
+      error: '9 subtests failed'
+      code: 'ERR_TEST_FAILURE'
+      stack: |-
+        async Promise.all (index 0)
+      ...
+    # Subtest: 2. POST /v1/exceptions/{id}/owner (assignExceptionOwner)
+        # Subtest: school_admin assigns a first owner, then exception_operator reassigns: version bump, audit, event; response and event match the P2-048a schemas
+        not ok 1 - school_admin assigns a first owner, then exception_operator reassigns: version bump, audit, event; response and event match the P2-048a schemas
+          ---
+          duration_ms: 15.019565
+          location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:12:2549'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"code":"SESSION_DATE_ACTIVE","message":"An active session already exists for this school date","requestId":"req_mw6w8h0t_y3ogdr"}
+            
+            409 !== 200
+            
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: 200
+          actual: 409
+          operator: 'strictEqual'
+          stack: |-
+            newSession (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:125:14)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:528:21)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Promise.all (index 0)
+            async Suite.run (node:internal/test_runner/test:1135:7)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: a case with no session emits sessionId null (never '') and validates
+        ok 2 - a case with no session emits sessionId null (never '') and validates
+          ---
+          duration_ms: 20.504776
+          ...
+        # Subtest: rcc_operator, pickup_staff, guardian → 403 ROLE_DENIED; other-school caller → 404; nothing written
+        not ok 3 - rcc_operator, pickup_staff, guardian → 403 ROLE_DENIED; other-school caller → 404; nothing written
+          ---
+          duration_ms: 11.263279
+          location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:14:618'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"code":"SESSION_DATE_ACTIVE","message":"An active session already exists for this school date","requestId":"req_mw6w8h1o_c10mmz"}
+            
+            409 !== 200
+            
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: 200
+          actual: 409
+          operator: 'strictEqual'
+          stack: |-
+            newSession (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:125:14)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:621:21)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: ineligible owners → 422 OWNER_NOT_ELIGIBLE: other-school staff, inactive membership, guardian-only, unknown user; nothing written
+        not ok 4 - ineligible owners → 422 OWNER_NOT_ELIGIBLE: other-school staff, inactive membership, guardian-only, unknown user; nothing written
+          ---
+          duration_ms: 10.550215
+          location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:14:1541'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"code":"SESSION_DATE_ACTIVE","message":"An active session already exists for this school date","requestId":"req_mw6w8h21_egs0zs"}
+            
+            409 !== 200
+            
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: 200
+          actual: 409
+          operator: 'strictEqual'
+          stack: |-
+            newSession (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:125:14)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:639:21)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: versions, reason, malformed fields: VERSION_REQUIRED, STALE_VERSION, REASON_REQUIRED, VALIDATION; nothing written
+        not ok 5 - versions, reason, malformed fields: VERSION_REQUIRED, STALE_VERSION, REASON_REQUIRED, VALIDATION; nothing written
+          ---
+          duration_ms: 13.162752
+          location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:14:2113'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"code":"SESSION_DATE_ACTIVE","message":"An active session already exists for this school date","requestId":"req_mw6w8h2b_3mjlpt"}
+            
+            409 !== 200
+            
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: 200
+          actual: 409
+          operator: 'strictEqual'
+          stack: |-
+            newSession (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:125:14)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:651:21)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: Idempotency-Key: required; replay returns the same response without a second write; different body → 409 IDEMPOTENCY_CONFLICT
+        not ok 6 - Idempotency-Key: required; replay returns the same response without a second write; different body → 409 IDEMPOTENCY_CONFLICT
+          ---
+          duration_ms: 8.581949
+          location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:14:3415'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"code":"SESSION_DATE_ACTIVE","message":"An active session already exists for this school date","requestId":"req_mw6w8h2n_e2181f"}
+            
+            409 !== 200
+            
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: 200
+          actual: 409
+          operator: 'strictEqual'
+          stack: |-
+            newSession (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:125:14)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:676:21)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: a forced failure inside the assignment transaction rolls back owner, version, audit, and outbox
+        not ok 7 - a forced failure inside the assignment transaction rolls back owner, version, audit, and outbox
+          ---
+          duration_ms: 8.764821
+          location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:14:4525'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"code":"SESSION_DATE_ACTIVE","message":"An active session already exists for this school date","requestId":"req_mw6w8h2w_cobwtp"}
+            
+            409 !== 200
+            
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: 200
+          actual: 409
+          operator: 'strictEqual'
+          stack: |-
+            newSession (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:125:14)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:696:21)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: owner/approver separation holds after reassignment: new owner cannot approve (SELF_APPROVAL_FORBIDDEN)
+        not ok 8 - owner/approver separation holds after reassignment: new owner cannot approve (SELF_APPROVAL_FORBIDDEN)
+          ---
+          duration_ms: 8.919365
+          location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:14:5641'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"code":"SESSION_DATE_ACTIVE","message":"An active session already exists for this school date","requestId":"req_mw6w8h35_91wvps"}
+            
+            409 !== 200
+            
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: 200
+          actual: 409
+          operator: 'strictEqual'
+          stack: |-
+            newSession (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:125:14)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:716:21)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: an approval is invalidated by ownership change (P2-059c); resolve gets SECONDARY_APPROVAL_STALE; RESOLVER_IS_APPROVER intact
+        not ok 9 - an approval is invalidated by ownership change (P2-059c); resolve gets SECONDARY_APPROVAL_STALE; RESOLVER_IS_APPROVER intact
+          ---
+          duration_ms: 8.484115
+          location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:14:6538'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"code":"SESSION_DATE_ACTIVE","message":"An active session already exists for this school date","requestId":"req_mw6w8h3d_w4l6f5"}
+            
+            409 !== 200
+            
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: 200
+          actual: 409
+          operator: 'strictEqual'
+          stack: |-
+            newSession (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:125:14)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:735:21)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: A2: an unowned unresolved case blocks close; assigning an owner through this route satisfies the owner check
+        not ok 10 - A2: an unowned unresolved case blocks close; assigning an owner through this route satisfies the owner check
+          ---
+          duration_ms: 11.410228
+          location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:14:9724'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"code":"SESSION_DATE_ACTIVE","message":"An active session already exists for this school date","requestId":"req_mw6w8h3p_5z0yd3"}
+            
+            409 !== 200
+            
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: 200
+          actual: 409
+          operator: 'strictEqual'
+          stack: |-
+            newSession (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:125:14)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:798:21)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        # Subtest: ownership grants no roles: classroom_staff (not eligible as owner) still cannot resolve, propose, or approve
+        not ok 11 - ownership grants no roles: classroom_staff (not eligible as owner) still cannot resolve, propose, or approve
+          ---
+          duration_ms: 8.517144
+          location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:14:10784'
+          failureType: 'testCodeFailure'
+          error: |-
+            {"code":"SESSION_DATE_ACTIVE","message":"An active session already exists for this school date","requestId":"req_mw6w8h3y_8srzj3"}
+            
+            409 !== 200
+            
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: 200
+          actual: 409
+          operator: 'strictEqual'
+          stack: |-
+            newSession (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:125:14)
+            process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+            async TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:820:21)
+            async Test.run (node:internal/test_runner/test:797:9)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+          ...
+        1..11
+    not ok 2 - 2. POST /v1/exceptions/{id}/owner (assignExceptionOwner)
+      ---
+      duration_ms: 125.910915
+      type: 'suite'
+      location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:12:1124'
+      failureType: 'subtestsFailed'
+      error: '10 subtests failed'
+      code: 'ERR_TEST_FAILURE'
+      ...
+    1..2
+not ok 2 - P2-048b (pglite)
+  ---
+  duration_ms: 2484.22439
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/disassoc-owner-p2-048b.test.ts:1:2812'
+  failureType: 'subtestsFailed'
+  error: '2 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: P2-050b dismissal hold/retain detail (sqljs)
+    # Subtest: hold persists disposition/reason/responsibleStaffId in the state change and serves them on list, snapshot and SSE
+    ok 1 - hold persists disposition/reason/responsibleStaffId in the state change and serves them on list, snapshot and SSE
+      ---
+      duration_ms: 161.21953
+      ...
+    # Subtest: hold without reason or staff serves disposition held with null reason and responsibleStaffId
+    ok 2 - hold without reason or staff serves disposition held with null reason and responsibleStaffId
+      ---
+      duration_ms: 112.883482
+      ...
+    # Subtest: retain persists reason/safeDisposition/responsibleStaffId in the state change and serves them on all three surfaces
+    ok 3 - retain persists reason/safeDisposition/responsibleStaffId in the state change and serves them on all three surfaces
+      ---
+      duration_ms: 115.470919
+      ...
+    # Subtest: hold then retain serves the retain detail; held staff column is kept
+    ok 4 - hold then retain serves the retain detail; held staff column is kept
+      ---
+      duration_ms: 121.561851
+      ...
+    # Subtest: old held/retained rows without stored detail serve the fields absent and are not backfilled from audit text
+    ok 5 - old held/retained rows without stored detail serve the fields absent and are not backfilled from audit text
+      ---
+      duration_ms: 221.063134
+      ...
+    # Subtest: non-held rows carry none of the four fields
+    ok 6 - non-held rows carry none of the four fields
+      ---
+      duration_ms: 341.100695
+      ...
+    # Subtest: retain with an active non-staff member → 422 RESPONSIBLE_STAFF_INVALID and writes nothing
+    ok 7 - retain with an active non-staff member → 422 RESPONSIBLE_STAFF_INVALID and writes nothing
+      ---
+      duration_ms: 7.517987
+      ...
+    # Subtest: retain with an inactive or other-school member → 422 RESPONSIBLE_STAFF_INVALID and writes nothing
+    ok 8 - retain with an inactive or other-school member → 422 RESPONSIBLE_STAFF_INVALID and writes nothing
+      ---
+      duration_ms: 7.70051
+      ...
+    # Subtest: reason validation unchanged: retain still requires reason/safeDisposition/staff; hold reason stays optional
+    ok 9 - reason validation unchanged: retain still requires reason/safeDisposition/staff; hold reason stays optional
+      ---
+      duration_ms: 11.797873
+      ...
+    # Subtest: a rejected hold (stale version) writes no detail
+    ok 10 - a rejected hold (stale version) writes no detail
+      ---
+      duration_ms: 4.712588
+      ...
+    1..10
+ok 3 - P2-050b dismissal hold/retain detail (sqljs)
+  ---
+  duration_ms: 1235.258796
+  type: 'suite'
+  ...
+# Subtest: P2-050b dismissal hold/retain detail (pglite)
+    # Subtest: hold persists disposition/reason/responsibleStaffId in the state change and serves them on list, snapshot and SSE
+    ok 1 - hold persists disposition/reason/responsibleStaffId in the state change and serves them on list, snapshot and SSE
+      ---
+      duration_ms: 159.782186
+      ...
+    # Subtest: hold without reason or staff serves disposition held with null reason and responsibleStaffId
+    ok 2 - hold without reason or staff serves disposition held with null reason and responsibleStaffId
+      ---
+      duration_ms: 141.301912
+      ...
+    # Subtest: retain persists reason/safeDisposition/responsibleStaffId in the state change and serves them on all three surfaces
+    ok 3 - retain persists reason/safeDisposition/responsibleStaffId in the state change and serves them on all three surfaces
+      ---
+      duration_ms: 147.233984
+      ...
+    # Subtest: hold then retain serves the retain detail; held staff column is kept
+    ok 4 - hold then retain serves the retain detail; held staff column is kept
+      ---
+      duration_ms: 150.068913
+      ...
+    # Subtest: old held/retained rows without stored detail serve the fields absent and are not backfilled from audit text
+    ok 5 - old held/retained rows without stored detail serve the fields absent and are not backfilled from audit text
+      ---
+      duration_ms: 254.294972
+      ...
+    # Subtest: non-held rows carry none of the four fields
+    ok 6 - non-held rows carry none of the four fields
+      ---
+      duration_ms: 366.067366
+      ...
+    # Subtest: retain with an active non-staff member → 422 RESPONSIBLE_STAFF_INVALID and writes nothing
+    ok 7 - retain with an active non-staff member → 422 RESPONSIBLE_STAFF_INVALID and writes nothing
+      ---
+      duration_ms: 23.422734
+      ...
+    # Subtest: retain with an inactive or other-school member → 422 RESPONSIBLE_STAFF_INVALID and writes nothing
+    ok 8 - retain with an inactive or other-school member → 422 RESPONSIBLE_STAFF_INVALID and writes nothing
+      ---
+      duration_ms: 22.329125
+      ...
+    # Subtest: reason validation unchanged: retain still requires reason/safeDisposition/staff; hold reason stays optional
+    ok 9 - reason validation unchanged: retain still requires reason/safeDisposition/staff; hold reason stays optional
+      ---
+      duration_ms: 28.445636
+      ...
+    # Subtest: a rejected hold (stale version) writes no detail
+    ok 10 - a rejected hold (stale version) writes no detail
+      ---
+      duration_ms: 18.138374
+      ...
+    1..10
+ok 4 - P2-050b dismissal hold/retain detail (pglite)
+  ---
+  duration_ms: 3476.905007
+  type: 'suite'
+  ...
+# Subtest: P2-050b migration 0015 is additive
+    # Subtest: has only nullable ADD COLUMN IF NOT EXISTS on student_dismissal; no drops, rewrites or NOT NULL
+    ok 1 - has only nullable ADD COLUMN IF NOT EXISTS on student_dismissal; no drops, rewrites or NOT NULL
+      ---
+      duration_ms: 0.589411
+      ...
+    # Subtest: PGlite: applies twice onto a pre-0015 database; rows unchanged, new columns NULL
+    ok 2 - PGlite: applies twice onto a pre-0015 database; rows unchanged, new columns NULL
+      ---
+      duration_ms: 1419.668464
+      ...
+    # Subtest: sql.js: a pre-0015 SQLite file gains the columns via the additive-columns path, twice, rows unchanged
+    ok 3 - sql.js: a pre-0015 SQLite file gains the columns via the additive-columns path, twice, rows unchanged
+      ---
+      duration_ms: 28.041395
+      ...
+    1..3
+ok 5 - P2-050b migration 0015 is additive
+  ---
+  duration_ms: 1448.617503
+  type: 'suite'
+  ...
+# Subtest: P2-058 dismissal/batch row-count + responsible staff (sqljs)
+    # Subtest: D-1 hold/retain guarded update
+        # Subtest: 5d repro: handoff commits between hold pre-check and its tx → hold 409, state stays release_authorized, nothing written
+        ok 1 - 5d repro: handoff commits between hold pre-check and its tx → hold 409, state stays release_authorized, nothing written
+          ---
+          duration_ms: 40.717659
+          ...
+        # Subtest: 5d reverse: hold commits between handoff pre-check and its tx → handoff 409, no release commit/visit written
+        ok 2 - 5d reverse: hold commits between handoff pre-check and its tx → handoff 409, no release commit/visit written
+          ---
+          duration_ms: 17.021812
+          ...
+        # Subtest: 5c hold vs hold: winner kept, loser 409/INVALID_TRANSITION, one audit, no duplicate state_version, no overwrite
+        ok 3 - 5c hold vs hold: winner kept, loser 409/INVALID_TRANSITION, one audit, no duplicate state_version, no overwrite
+          ---
+          duration_ms: 15.741228
+          ...
+        # Subtest: 5c retain vs hold: winner kept, loser 409/STALE_VERSION, one audit, no duplicate state_version, no overwrite
+        ok 4 - 5c retain vs hold: winner kept, loser 409/STALE_VERSION, one audit, no duplicate state_version, no overwrite
+          ---
+          duration_ms: 14.043561
+          ...
+        # Subtest: 5c hold vs retain: winner kept, loser 409/INVALID_TRANSITION, one audit, no duplicate state_version, no overwrite
+        ok 5 - 5c hold vs retain: winner kept, loser 409/INVALID_TRANSITION, one audit, no duplicate state_version, no overwrite
+          ---
+          duration_ms: 12.261097
+          ...
+        # Subtest: retain vs retain: winner kept, loser 409/INVALID_TRANSITION, one audit, no duplicate state_version, no overwrite
+        ok 6 - retain vs retain: winner kept, loser 409/INVALID_TRANSITION, one audit, no duplicate state_version, no overwrite
+          ---
+          duration_ms: 17.715423
+          ...
+        # Subtest: parallel holds/retains on one row: exactly one 200, others 409, one audit
+        ok 7 - parallel holds/retains on one row: exactly one 200, others 409, one audit
+          ---
+          duration_ms: 56.359469
+          ...
+        # Subtest: success response is the row as written (matches the list)
+        ok 8 - success response is the row as written (matches the list)
+          ---
+          duration_ms: 8.570251
+          ...
+        1..8
+    ok 1 - D-1 hold/retain guarded update
+      ---
+      duration_ms: 183.590175
+      type: 'suite'
+      ...
+    # Subtest: D-1 batch lock/stage/exit guarded update
+        # Subtest: lock: competing lock commits first → 409 INVALID_TRANSITION, one version bump, no idempotency success
+        ok 1 - lock: competing lock commits first → 409 INVALID_TRANSITION, one version bump, no idempotency success
+          ---
+          duration_ms: 8.17462
+          ...
+        # Subtest: lock: version moved, same state → 409 STALE_VERSION, state unchanged
+        ok 2 - lock: version moved, same state → 409 STALE_VERSION, state unchanged
+          ---
+          duration_ms: 5.9935
+          ...
+        # Subtest: stage: competing stage commits first → 409, student staged once, no signal command
+        ok 3 - stage: competing stage commits first → 409, student staged once, no signal command
+          ---
+          duration_ms: 8.608959
+          ...
+        # Subtest: stage: version moved → 409 STALE_VERSION, no student staged (rollback)
+        ok 4 - stage: version moved → 409 STALE_VERSION, no student staged (rollback)
+          ---
+          duration_ms: 5.513114
+          ...
+        # Subtest: authorize-exit: control succeeds with one signal command; version moved in window → 409, no signal command, visit unchanged
+        ok 5 - authorize-exit: control succeeds with one signal command; version moved in window → 409, no signal command, visit unchanged
+          ---
+          duration_ms: 8.997142
+          ...
+        # Subtest: parallel locks: exactly one 200
+        ok 6 - parallel locks: exactly one 200
+          ---
+          duration_ms: 44.007864
+          ...
+        1..6
+    ok 2 - D-1 batch lock/stage/exit guarded update
+      ---
+      duration_ms: 81.739985
+      type: 'suite'
+      ...
+    # Subtest: D-2 listDismissals service-level role gate
+        # Subtest: guardian / device_adapter / no-role actor called directly → 403 ROLE_DENIED; staff ok; snapshot still works
+        ok 1 - guardian / device_adapter / no-role actor called directly → 403 ROLE_DENIED; staff ok; snapshot still works
+          ---
+          duration_ms: 7.17215
+          ...
+        1..1
+    ok 3 - D-2 listDismissals service-level role gate
+      ---
+      duration_ms: 7.299622
+      type: 'suite'
+      ...
+    # Subtest: D-3/D-4 responsible staff
+        # Subtest: deactivated app_user (membership active) → 422 on hold and retain, nothing written
+        ok 1 - deactivated app_user (membership active) → 422 on hold and retain, nothing written
+          ---
+          duration_ms: 5.062955
+          ...
+        # Subtest: responsible staff deactivated between pre-check and tx → 422, nothing written (in-tx re-check)
+        ok 2 - responsible staff deactivated between pre-check and tx → 422, nothing written (in-tx re-check)
+          ---
+          duration_ms: 8.90777
+          ...
+        # Subtest: non-uuid responsibleStaffId → 422 RESPONSIBLE_STAFF_INVALID (not 500) on hold and retain, nothing written
+        ok 3 - non-uuid responsibleStaffId → 422 RESPONSIBLE_STAFF_INVALID (not 500) on hold and retain, nothing written
+          ---
+          duration_ms: 13.452841
+          ...
+        1..3
+    ok 4 - D-3/D-4 responsible staff
+      ---
+      duration_ms: 27.6445
+      type: 'suite'
+      ...
+    1..4
+ok 6 - P2-058 dismissal/batch row-count + responsible staff (sqljs)
+  ---
+  duration_ms: 444.631019
+  type: 'suite'
+  ...
+# Subtest: P2-058 dismissal/batch row-count + responsible staff (pglite)
+    # Subtest: D-1 hold/retain guarded update
+        # Subtest: 5d repro: handoff commits between hold pre-check and its tx → hold 409, state stays release_authorized, nothing written
+        ok 1 - 5d repro: handoff commits between hold pre-check and its tx → hold 409, state stays release_authorized, nothing written
+          ---
+          duration_ms: 60.875632
+          ...
+        # Subtest: 5d reverse: hold commits between handoff pre-check and its tx → handoff 409, no release commit/visit written
+        ok 2 - 5d reverse: hold commits between handoff pre-check and its tx → handoff 409, no release commit/visit written
+          ---
+          duration_ms: 44.971604
+          ...
+        # Subtest: 5c hold vs hold: winner kept, loser 409/INVALID_TRANSITION, one audit, no duplicate state_version, no overwrite
+        ok 3 - 5c hold vs hold: winner kept, loser 409/INVALID_TRANSITION, one audit, no duplicate state_version, no overwrite
+          ---
+          duration_ms: 34.901002
+          ...
+        # Subtest: 5c retain vs hold: winner kept, loser 409/STALE_VERSION, one audit, no duplicate state_version, no overwrite
+        ok 4 - 5c retain vs hold: winner kept, loser 409/STALE_VERSION, one audit, no duplicate state_version, no overwrite
+          ---
+          duration_ms: 33.681786
+          ...
+        # Subtest: 5c hold vs retain: winner kept, loser 409/INVALID_TRANSITION, one audit, no duplicate state_version, no overwrite
+        ok 5 - 5c hold vs retain: winner kept, loser 409/INVALID_TRANSITION, one audit, no duplicate state_version, no overwrite
+          ---
+          duration_ms: 35.318618
+          ...
+        # Subtest: retain vs retain: winner kept, loser 409/INVALID_TRANSITION, one audit, no duplicate state_version, no overwrite
+        ok 6 - retain vs retain: winner kept, loser 409/INVALID_TRANSITION, one audit, no duplicate state_version, no overwrite
+          ---
+          duration_ms: 38.165812
+          ...
+        # Subtest: parallel holds/retains on one row: exactly one 200, others 409, one audit
+        ok 7 - parallel holds/retains on one row: exactly one 200, others 409, one audit
+          ---
+          duration_ms: 235.712407
+          ...
+        # Subtest: success response is the row as written (matches the list)
+        ok 8 - success response is the row as written (matches the list)
+          ---
+          duration_ms: 34.220781
+          ...
+        1..8
+    ok 1 - D-1 hold/retain guarded update
+      ---
+      duration_ms: 518.405859
+      type: 'suite'
+      ...
+    # Subtest: D-1 batch lock/stage/exit guarded update
+        # Subtest: lock: competing lock commits first → 409 INVALID_TRANSITION, one version bump, no idempotency success
+        ok 1 - lock: competing lock commits first → 409 INVALID_TRANSITION, one version bump, no idempotency success
+          ---
+          duration_ms: 29.488704
+          ...
+        # Subtest: lock: version moved, same state → 409 STALE_VERSION, state unchanged
+        ok 2 - lock: version moved, same state → 409 STALE_VERSION, state unchanged
+          ---
+          duration_ms: 18.080357
+          ...
+        # Subtest: stage: competing stage commits first → 409, student staged once, no signal command
+        ok 3 - stage: competing stage commits first → 409, student staged once, no signal command
+          ---
+          duration_ms: 33.205069
+          ...
+        # Subtest: stage: version moved → 409 STALE_VERSION, no student staged (rollback)
+        ok 4 - stage: version moved → 409 STALE_VERSION, no student staged (rollback)
+          ---
+          duration_ms: 22.140183
+          ...
+        # Subtest: authorize-exit: control succeeds with one signal command; version moved in window → 409, no signal command, visit unchanged
+        ok 5 - authorize-exit: control succeeds with one signal command; version moved in window → 409, no signal command, visit unchanged
+          ---
+          duration_ms: 36.495546
+          ...
+        # Subtest: parallel locks: exactly one 200
+        ok 6 - parallel locks: exactly one 200
+          ---
+          duration_ms: 167.327344
+          ...
+        1..6
+    ok 2 - D-1 batch lock/stage/exit guarded update
+      ---
+      duration_ms: 307.149428
+      type: 'suite'
+      ...
+    # Subtest: D-2 listDismissals service-level role gate
+        # Subtest: guardian / device_adapter / no-role actor called directly → 403 ROLE_DENIED; staff ok; snapshot still works
+        ok 1 - guardian / device_adapter / no-role actor called directly → 403 ROLE_DENIED; staff ok; snapshot still works
+          ---
+          duration_ms: 29.235017
+          ...
+        1..1
+    ok 3 - D-2 listDismissals service-level role gate
+      ---
+      duration_ms: 29.370014
+      type: 'suite'
+      ...
+    # Subtest: D-3/D-4 responsible staff
+        # Subtest: deactivated app_user (membership active) → 422 on hold and retain, nothing written
+        ok 1 - deactivated app_user (membership active) → 422 on hold and retain, nothing written
+          ---
+          duration_ms: 19.136011
+          ...
+        # Subtest: responsible staff deactivated between pre-check and tx → 422, nothing written (in-tx re-check)
+        ok 2 - responsible staff deactivated between pre-check and tx → 422, nothing written (in-tx re-check)
+          ---
+          duration_ms: 36.853168
+          ...
+        # Subtest: non-uuid responsibleStaffId → 422 RESPONSIBLE_STAFF_INVALID (not 500) on hold and retain, nothing written
+        ok 3 - non-uuid responsibleStaffId → 422 RESPONSIBLE_STAFF_INVALID (not 500) on hold and retain, nothing written
+          ---
+          duration_ms: 41.406283
+          ...
+        1..3
+    ok 4 - D-3/D-4 responsible staff
+      ---
+      duration_ms: 97.627663
+      type: 'suite'
+      ...
+    1..4
+ok 7 - P2-058 dismissal/batch row-count + responsible staff (pglite)
+  ---
+  duration_ms: 2930.395128
+  type: 'suite'
+  ...
+1..7
+# tests 99
+# suites 19
+# pass 61
+# fail 38
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 6817.132333

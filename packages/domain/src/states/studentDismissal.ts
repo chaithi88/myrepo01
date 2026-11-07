@@ -44,6 +44,7 @@ const BASE: Record<StudentDismissalState, Partial<Record<Cmd, StudentDismissalSt
     dismiss_other: 'dismissed_other_method',
   },
   release_authorized: {
+    return_to_classroom: 'expected',
     confirm_handoff: 'handed_over',
     hold: 'held',
     dismiss_other: 'dismissed_other_method',

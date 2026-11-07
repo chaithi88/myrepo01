@@ -1,0 +1,1264 @@
+TAP version 13
+# Subtest: P2-103 PF-3 stageBatch studentIds validation (sqljs)
+    # Subtest: control: a valid studentIds stages the batch (200) and requests staging for that student
+    ok 1 - control: a valid studentIds stages the batch (200) and requests staging for that student
+      ---
+      duration_ms: 26.571993
+      ...
+    # Subtest: studentIds missing → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 2 - studentIds missing → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 11.585152
+      ...
+    # Subtest: studentIds null → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 3 - studentIds null → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 8.01636
+      ...
+    # Subtest: studentIds string "ab" → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 4 - studentIds string "ab" → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 7.562866
+      ...
+    # Subtest: studentIds number → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 5 - studentIds number → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 7.487388
+      ...
+    # Subtest: studentIds object → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 6 - studentIds object → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 7.377384
+      ...
+    # Subtest: studentIds empty [] → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 7 - studentIds empty [] → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 7.51006
+      ...
+    # Subtest: studentIds non-uuid element → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 8 - studentIds non-uuid element → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 8.196393
+      ...
+    # Subtest: studentIds non-string element → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 9 - studentIds non-string element → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 7.571849
+      ...
+    # Subtest: studentIds null element → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 10 - studentIds null element → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 7.271822
+      ...
+    # Subtest: studentIds valid + non-uuid element → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 11 - studentIds valid + non-uuid element → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 6.912586
+      ...
+    # Subtest: studentIds duplicates → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 12 - studentIds duplicates → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 7.021774
+      ...
+    # Subtest: studentIds duplicates differing only in case → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 13 - studentIds duplicates differing only in case → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 6.941891
+      ...
+    # Subtest: order: 401 (no bearer) comes before 422
+    ok 14 - order: 401 (no bearer) comes before 422
+      ---
+      duration_ms: 6.10856
+      ...
+    # Subtest: contract (StageBatchRequest, 11e0899): the valid body passes; every refused body except case-only duplicates fails the schema
+    ok 15 - contract (StageBatchRequest, 11e0899): the valid body passes; every refused body except case-only duplicates fails the schema
+      ---
+      duration_ms: 2.777892
+      ...
+    # Subtest: order: caller checks first: no X-School-Id 400 SCHOOL_SCOPE_REQUIRED and no membership 403 CROSS_SCHOOL_DENIED, valid or invalid body
+    ok 16 - order: caller checks first: no X-School-Id 400 SCHOOL_SCOPE_REQUIRED and no membership 403 CROSS_SCHOOL_DENIED, valid or invalid body
+      ---
+      duration_ms: 10.073725
+      ...
+    # Subtest: order: role 403 ROLE_DENIED before 422 (route-level gate unchanged), valid or invalid body
+    ok 17 - order: role 403 ROLE_DENIED before 422 (route-level gate unchanged), valid or invalid body
+      ---
+      duration_ms: 5.684578
+      ...
+    # Subtest: order: 400 IDEMPOTENCY_KEY_MISSING before 422, valid or invalid body
+    ok 18 - order: 400 IDEMPOTENCY_KEY_MISSING before 422, valid or invalid body
+      ---
+      duration_ms: 4.852471
+      ...
+    # Subtest: order: 422 before the batch lookup; a valid body then gets 404 BATCH_NOT_FOUND (another school's / unknown batch)
+    ok 19 - order: 422 before the batch lookup; a valid body then gets 404 BATCH_NOT_FOUND (another school's / unknown batch)
+      ---
+      duration_ms: 8.621339
+      ...
+    # Subtest: order: 422 before disassociation 409; a valid body (even a foreign student) gets 409 VISIT_DISASSOCIATED
+    ok 20 - order: 422 before disassociation 409; a valid body (even a foreign student) gets 409 VISIT_DISASSOCIATED
+      ---
+      duration_ms: 5.655429
+      ...
+    # Subtest: order: 422 before version/state 409s; batch version/state 409 before the per-student 403
+    ok 21 - order: 422 before version/state 409s; batch version/state 409 before the per-student 403
+      ---
+      duration_ms: 5.950038
+      ...
+    # Subtest: per-student 403 CROSS_SCHOOL_DENIED last (inside the transaction): whole request rolled back, nothing written
+    ok 22 - per-student 403 CROSS_SCHOOL_DENIED last (inside the transaction): whole request rolled back, nothing written
+      ---
+      duration_ms: 10.475807
+      ...
+    1..22
+ok 1 - P2-103 PF-3 stageBatch studentIds validation (sqljs)
+  ---
+  duration_ms: 309.175722
+  type: 'suite'
+  ...
+# Subtest: P2-103 PF-3 stageBatch studentIds validation (pglite)
+    # Subtest: control: a valid studentIds stages the batch (200) and requests staging for that student
+    ok 1 - control: a valid studentIds stages the batch (200) and requests staging for that student
+      ---
+      duration_ms: 39.368541
+      ...
+    # Subtest: studentIds missing → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 2 - studentIds missing → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 26.284314
+      ...
+    # Subtest: studentIds null → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 3 - studentIds null → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 31.189318
+      ...
+    # Subtest: studentIds string "ab" → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 4 - studentIds string "ab" → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 23.79573
+      ...
+    # Subtest: studentIds number → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 5 - studentIds number → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 26.076118
+      ...
+    # Subtest: studentIds object → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 6 - studentIds object → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 22.305486
+      ...
+    # Subtest: studentIds empty [] → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 7 - studentIds empty [] → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 24.038579
+      ...
+    # Subtest: studentIds non-uuid element → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 8 - studentIds non-uuid element → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 21.523505
+      ...
+    # Subtest: studentIds non-string element → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 9 - studentIds non-string element → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 24.094782
+      ...
+    # Subtest: studentIds null element → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 10 - studentIds null element → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 24.035162
+      ...
+    # Subtest: studentIds valid + non-uuid element → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 11 - studentIds valid + non-uuid element → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 21.284971
+      ...
+    # Subtest: studentIds duplicates → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 12 - studentIds duplicates → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 24.482629
+      ...
+    # Subtest: studentIds duplicates differing only in case → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 13 - studentIds duplicates differing only in case → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 33.051662
+      ...
+    # Subtest: order: 401 (no bearer) comes before 422
+    ok 14 - order: 401 (no bearer) comes before 422
+      ---
+      duration_ms: 18.913264
+      ...
+    # Subtest: contract (StageBatchRequest, 11e0899): the valid body passes; every refused body except case-only duplicates fails the schema
+    ok 15 - contract (StageBatchRequest, 11e0899): the valid body passes; every refused body except case-only duplicates fails the schema
+      ---
+      duration_ms: 0.559048
+      ...
+    # Subtest: order: caller checks first: no X-School-Id 400 SCHOOL_SCOPE_REQUIRED and no membership 403 CROSS_SCHOOL_DENIED, valid or invalid body
+    ok 16 - order: caller checks first: no X-School-Id 400 SCHOOL_SCOPE_REQUIRED and no membership 403 CROSS_SCHOOL_DENIED, valid or invalid body
+      ---
+      duration_ms: 19.101917
+      ...
+    # Subtest: order: role 403 ROLE_DENIED before 422 (route-level gate unchanged), valid or invalid body
+    ok 17 - order: role 403 ROLE_DENIED before 422 (route-level gate unchanged), valid or invalid body
+      ---
+      duration_ms: 22.640308
+      ...
+    # Subtest: order: 400 IDEMPOTENCY_KEY_MISSING before 422, valid or invalid body
+    ok 18 - order: 400 IDEMPOTENCY_KEY_MISSING before 422, valid or invalid body
+      ---
+      duration_ms: 17.915744
+      ...
+    # Subtest: order: 422 before the batch lookup; a valid body then gets 404 BATCH_NOT_FOUND (another school's / unknown batch)
+    ok 19 - order: 422 before the batch lookup; a valid body then gets 404 BATCH_NOT_FOUND (another school's / unknown batch)
+      ---
+      duration_ms: 32.228068
+      ...
+    # Subtest: order: 422 before disassociation 409; a valid body (even a foreign student) gets 409 VISIT_DISASSOCIATED
+    ok 20 - order: 422 before disassociation 409; a valid body (even a foreign student) gets 409 VISIT_DISASSOCIATED
+      ---
+      duration_ms: 27.370071
+      ...
+    # Subtest: order: 422 before version/state 409s; batch version/state 409 before the per-student 403
+    ok 21 - order: 422 before version/state 409s; batch version/state 409 before the per-student 403
+      ---
+      duration_ms: 23.807915
+      ...
+    # Subtest: per-student 403 CROSS_SCHOOL_DENIED last (inside the transaction): whole request rolled back, nothing written
+    ok 22 - per-student 403 CROSS_SCHOOL_DENIED last (inside the transaction): whole request rolled back, nothing written
+      ---
+      duration_ms: 58.754151
+      ...
+    1..22
+ok 2 - P2-103 PF-3 stageBatch studentIds validation (pglite)
+  ---
+  duration_ms: 2723.142532
+  type: 'suite'
+  ...
+# Subtest: P2-116b stale delegate party vs guardian arrival (sqljs, EXPECT=baseline)
+    # Subtest: A1 decision 1: validated delegate blocks ordinary guardian arrival (explicit takeover required)
+    ok 1 - A1 decision 1: validated delegate blocks ordinary guardian arrival (explicit takeover required)
+      ---
+      duration_ms: 30.931943
+      ...
+    # Subtest: A2 decision 1: expired reservation does not allow implicit guardian arrival
+    ok 2 - A2 decision 1: expired reservation does not allow implicit guardian arrival
+      ---
+      duration_ms: 22.638213
+      ...
+    # Subtest: A3 (observed) delegate reserved at VR, delegation revoked, reservation uncommitted + unexpired: guardian arrival outcome recorded
+    ok 3 - A3 (observed) delegate reserved at VR, delegation revoked, reservation uncommitted + unexpired: guardian arrival outcome recorded
+      ---
+      duration_ms: 15.794432
+      ...
+    # Subtest: C1 control: delegate with a LIVE reservation at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+    ok 4 - C1 control: delegate with a LIVE reservation at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+      ---
+      duration_ms: 12.126419
+      ...
+    # Subtest: C2 control: delegate COMMITTED at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+    ok 5 - C2 control: delegate COMMITTED at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+      ---
+      duration_ms: 12.778042
+      ...
+    # Subtest: C2b control: delegate COMMITTED and reservation now past expires_at: still 409 (a commit always binds)
+    ok 6 - C2b control: delegate COMMITTED and reservation now past expires_at: still 409 (a commit always binds)
+      ---
+      duration_ms: 11.024611
+      ...
+    # Subtest: decision 16: explicit takeover of revoked + expired reservation, audit before/after; fresh guardian reserve+commit; old permission cannot revive
+    ok 7 - decision 16: explicit takeover of revoked + expired reservation, audit before/after; fresh guardian reserve+commit; old permission cannot revive
+      ---
+      duration_ms: 30.588313
+      ...
+    # Subtest: decision 16: never-reserved delegate whose pass expired permits explicit takeover only
+    ok 8 - decision 16: never-reserved delegate whose pass expired permits explicit takeover only
+      ---
+      duration_ms: 7.046537
+      ...
+    # Subtest: decision 16: still-usable delegate pass blocks takeover even with no reservation or expired reservation
+    ok 9 - decision 16: still-usable delegate pass blocks takeover even with no reservation or expired reservation
+      ---
+      duration_ms: 12.430729
+      ...
+    # Subtest: decision 16: revoked delegate + unexpired reservation refused conservatively; no permission is stolen
+    ok 10 - decision 16: revoked delegate + unexpired reservation refused conservatively; no permission is stolen
+      ---
+      duration_ms: 7.527554
+      ...
+    # Subtest: decision 16: committed permission and actual physical handoff can never be taken over
+    ok 11 - decision 16: committed permission and actual physical handoff can never be taken over
+      ---
+      duration_ms: 20.733425
+      ...
+    # Subtest: decision 16: handoff without reservation (legacy) blocks takeover; role and guardian eligibility still enforced
+    ok 12 - decision 16: handoff without reservation (legacy) blocks takeover; role and guardian eligibility still enforced
+      ---
+      duration_ms: 8.384537
+      ...
+    # Subtest: decision 16: revoked guardian relationship cannot take over; no writes
+    ok 13 - decision 16: revoked guardian relationship cannot take over; no writes
+      ---
+      duration_ms: 7.77636
+      ...
+    # Subtest: Q3: QR validate cannot replace even an unreserved guardian party
+    ok 14 - Q3: QR validate cannot replace even an unreserved guardian party
+      ---
+      duration_ms: 6.217887
+      ...
+    # Subtest: pg race: 12 rounds explicit takeover vs delegate reserve on same visit; no stale permission revival or silent overwrite
+    ok 15 - pg race: 12 rounds explicit takeover vs delegate reserve on same visit; no stale permission revival or silent overwrite
+      ---
+      duration_ms: 95.468834
+      ...
+    # Subtest: pg race: 12 rounds two distinct guardians explicitly taking over; exactly one success and one conflict
+    ok 16 - pg race: 12 rounds two distinct guardians explicitly taking over; exactly one success and one conflict
+      ---
+      duration_ms: 100.505889
+      ...
+    # Subtest: pg race: 12 rounds active delegate reserve vs explicit takeover; reservation wins, guardian never steals it
+    ok 17 - pg race: 12 rounds active delegate reserve vs explicit takeover; reservation wins, guardian never steals it
+      ---
+      duration_ms: 65.844311
+      ...
+    # Subtest: P2-120a: same-key replay writes no second audit; body mismatch rejected; restricted guardian cannot replay
+    ok 18 - P2-120a: same-key replay writes no second audit; body mismatch rejected; restricted guardian cannot replay
+      ---
+      duration_ms: 9.87931
+      ...
+# P2-116b[sqljs] EXPECT=baseline STATS {"A1_validated_unreserved":"409 VISIT_PARTY_CONFLICT","A2_reserved_expired":"409 VISIT_PARTY_CONFLICT","A3_revoked_pending_observed":"409 VISIT_PARTY_CONFLICT","C1_live_reservation":"409 VISIT_PARTY_CONFLICT","C2_committed":"409 VISIT_PARTY_CONFLICT","C2b_committed_expired":"409 VISIT_PARTY_CONFLICT"}
+    # Subtest: P2-120a: cross-school, closed session and malformed body cannot cause takeover
+    ok 19 - P2-120a: cross-school, closed session and malformed body cannot cause takeover
+      ---
+      duration_ms: 6.518807
+      ...
+    1..19
+ok 3 - P2-116b stale delegate party vs guardian arrival (sqljs, EXPECT=baseline)
+  ---
+  duration_ms: 659.409856
+  type: 'suite'
+  ...
+# Subtest: P2-116b stale delegate party vs guardian arrival (pglite, EXPECT=baseline)
+    # Subtest: A1 decision 1: validated delegate blocks ordinary guardian arrival (explicit takeover required)
+    ok 1 - A1 decision 1: validated delegate blocks ordinary guardian arrival (explicit takeover required)
+      ---
+      duration_ms: 44.796902
+      ...
+    # Subtest: A2 decision 1: expired reservation does not allow implicit guardian arrival
+    ok 2 - A2 decision 1: expired reservation does not allow implicit guardian arrival
+      ---
+      duration_ms: 53.68055
+      ...
+    # Subtest: A3 (observed) delegate reserved at VR, delegation revoked, reservation uncommitted + unexpired: guardian arrival outcome recorded
+    ok 3 - A3 (observed) delegate reserved at VR, delegation revoked, reservation uncommitted + unexpired: guardian arrival outcome recorded
+      ---
+      duration_ms: 46.398317
+      ...
+    # Subtest: C1 control: delegate with a LIVE reservation at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+    ok 4 - C1 control: delegate with a LIVE reservation at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+      ---
+      duration_ms: 46.600909
+      ...
+    # Subtest: C2 control: delegate COMMITTED at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+    ok 5 - C2 control: delegate COMMITTED at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+      ---
+      duration_ms: 65.305158
+      ...
+    # Subtest: C2b control: delegate COMMITTED and reservation now past expires_at: still 409 (a commit always binds)
+    ok 6 - C2b control: delegate COMMITTED and reservation now past expires_at: still 409 (a commit always binds)
+      ---
+      duration_ms: 58.175414
+      ...
+    # Subtest: decision 16: explicit takeover of revoked + expired reservation, audit before/after; fresh guardian reserve+commit; old permission cannot revive
+    ok 7 - decision 16: explicit takeover of revoked + expired reservation, audit before/after; fresh guardian reserve+commit; old permission cannot revive
+      ---
+      duration_ms: 132.666185
+      ...
+    # Subtest: decision 16: never-reserved delegate whose pass expired permits explicit takeover only
+    ok 8 - decision 16: never-reserved delegate whose pass expired permits explicit takeover only
+      ---
+      duration_ms: 38.357736
+      ...
+    # Subtest: decision 16: still-usable delegate pass blocks takeover even with no reservation or expired reservation
+    ok 9 - decision 16: still-usable delegate pass blocks takeover even with no reservation or expired reservation
+      ---
+      duration_ms: 70.546146
+      ...
+    # Subtest: decision 16: revoked delegate + unexpired reservation refused conservatively; no permission is stolen
+    ok 10 - decision 16: revoked delegate + unexpired reservation refused conservatively; no permission is stolen
+      ---
+      duration_ms: 43.35379
+      ...
+    # Subtest: decision 16: committed permission and actual physical handoff can never be taken over
+    ok 11 - decision 16: committed permission and actual physical handoff can never be taken over
+      ---
+      duration_ms: 106.87386
+      ...
+    # Subtest: decision 16: handoff without reservation (legacy) blocks takeover; role and guardian eligibility still enforced
+    ok 12 - decision 16: handoff without reservation (legacy) blocks takeover; role and guardian eligibility still enforced
+      ---
+      duration_ms: 42.887515
+      ...
+    # Subtest: decision 16: revoked guardian relationship cannot take over; no writes
+    ok 13 - decision 16: revoked guardian relationship cannot take over; no writes
+      ---
+      duration_ms: 44.067283
+      ...
+    # Subtest: Q3: QR validate cannot replace even an unreserved guardian party
+    ok 14 - Q3: QR validate cannot replace even an unreserved guardian party
+      ---
+      duration_ms: 29.028877
+      ...
+    # Subtest: pg race: 12 rounds explicit takeover vs delegate reserve on same visit; no stale permission revival or silent overwrite
+    ok 15 - pg race: 12 rounds explicit takeover vs delegate reserve on same visit; no stale permission revival or silent overwrite
+      ---
+      duration_ms: 554.163067
+      ...
+    # Subtest: pg race: 12 rounds two distinct guardians explicitly taking over; exactly one success and one conflict
+    ok 16 - pg race: 12 rounds two distinct guardians explicitly taking over; exactly one success and one conflict
+      ---
+      duration_ms: 558.346834
+      ...
+    # Subtest: pg race: 12 rounds active delegate reserve vs explicit takeover; reservation wins, guardian never steals it
+    ok 17 - pg race: 12 rounds active delegate reserve vs explicit takeover; reservation wins, guardian never steals it
+      ---
+      duration_ms: 406.100564
+      ...
+    # Subtest: P2-120a: same-key replay writes no second audit; body mismatch rejected; restricted guardian cannot replay
+    ok 18 - P2-120a: same-key replay writes no second audit; body mismatch rejected; restricted guardian cannot replay
+      ---
+      duration_ms: 65.235873
+      ...
+# P2-116b[pglite] EXPECT=baseline STATS {"A1_validated_unreserved":"409 VISIT_PARTY_CONFLICT","A2_reserved_expired":"409 VISIT_PARTY_CONFLICT","A3_revoked_pending_observed":"409 VISIT_PARTY_CONFLICT","C1_live_reservation":"409 VISIT_PARTY_CONFLICT","C2_committed":"409 VISIT_PARTY_CONFLICT","C2b_committed_expired":"409 VISIT_PARTY_CONFLICT"}
+    # Subtest: P2-120a: cross-school, closed session and malformed body cannot cause takeover
+    ok 19 - P2-120a: cross-school, closed session and malformed body cannot cause takeover
+      ---
+      duration_ms: 35.650511
+      ...
+    1..19
+ok 4 - P2-116b stale delegate party vs guardian arrival (pglite, EXPECT=baseline)
+  ---
+  duration_ms: 4485.797567
+  type: 'suite'
+  ...
+# Subtest: P2-115b student once per school date (sqljs)
+    # Subtest: scenario D sequential: guardian at VR (S1) and VS (S2, same date): second commit refused 409 ALREADY_CONSUMED, nothing written; handed_over once
+    not ok 1 - scenario D sequential: guardian at VR (S1) and VS (S2, same date): second commit refused 409 ALREADY_CONSUMED, nothing written; handed_over once
+      ---
+      duration_ms: 4.899219
+      location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:1834'
+      failureType: 'testCodeFailure'
+      error: 'UNIQUE constraint failed: dismissal_session.school_id, dismissal_session.school_date'
+      code: 'ERR_TEST_FAILURE'
+      stack: |-
+        e.handleError (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:90:226)
+        c.step (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:80:405)
+        e.run (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:87:223)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/client.ts:90:15)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/client.ts:78:45)
+        TxScope.exclusive (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/txScope.ts:53:20)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      ...
+    # Subtest: commit guard order: VS committed first, then VR commit refused (either order)
+    not ok 2 - commit guard order: VS committed first, then VR commit refused (either order)
+      ---
+      duration_ms: 0.795112
+      location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:3536'
+      failureType: 'testCodeFailure'
+      error: 'UNIQUE constraint failed: dismissal_session.school_id, dismissal_session.school_date'
+      code: 'ERR_TEST_FAILURE'
+      stack: |-
+        e.handleError (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:90:226)
+        c.step (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:80:405)
+        e.run (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:87:223)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/client.ts:90:15)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/client.ts:78:45)
+        TxScope.exclusive (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/txScope.ts:53:20)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      ...
+    # Subtest: delegate cross-session: guardian committed at VR (S1); delegate at VS (S2) validate+reserve ok, commit refused 409 ALREADY_CONSUMED; grant stays active
+    not ok 3 - delegate cross-session: guardian committed at VR (S1); delegate at VS (S2) validate+reserve ok, commit refused 409 ALREADY_CONSUMED; grant stays active
+      ---
+      duration_ms: 0.933219
+      location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:4166'
+      failureType: 'testCodeFailure'
+      error: 'UNIQUE constraint failed: dismissal_session.school_id, dismissal_session.school_date'
+      code: 'ERR_TEST_FAILURE'
+      stack: |-
+        e.handleError (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:90:226)
+        c.step (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:80:405)
+        e.run (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:87:223)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/client.ts:90:15)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/client.ts:78:45)
+        TxScope.exclusive (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/txScope.ts:53:20)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      ...
+    # Subtest: delegate same delegation at VR and VS (one session): unchanged, second commit 409 ALREADY_CONSUMED "Grant already consumed"
+    ok 4 - delegate same delegation at VR and VS (one session): unchanged, second commit 409 ALREADY_CONSUMED "Grant already consumed"
+      ---
+      duration_ms: 51.105222
+      ...
+    # Subtest: handoff guard: Enhanced release in S1 (handed_over), STANDARD session S2 same date: handoff refused 409 ALREADY_CONSUMED, nothing written
+    not ok 5 - handoff guard: Enhanced release in S1 (handed_over), STANDARD session S2 same date: handoff refused 409 ALREADY_CONSUMED, nothing written
+      ---
+      duration_ms: 26.086405
+      location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:7341'
+      failureType: 'testCodeFailure'
+      error: 'UNIQUE constraint failed: dismissal_session.school_id, dismissal_session.school_date'
+      code: 'ERR_TEST_FAILURE'
+      stack: |-
+        e.handleError (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:90:226)
+        c.step (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:80:405)
+        e.run (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:87:223)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/client.ts:90:15)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/client.ts:78:45)
+        TxScope.exclusive (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/txScope.ts:53:20)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      ...
+    # Subtest: handoff guard: committed (not yet handed over) in S1, STANDARD S2 handoff refused
+    not ok 6 - handoff guard: committed (not yet handed over) in S1, STANDARD S2 handoff refused
+      ---
+      duration_ms: 12.588535
+      location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:8257'
+      failureType: 'testCodeFailure'
+      error: 'UNIQUE constraint failed: dismissal_session.school_id, dismissal_session.school_date'
+      code: 'ERR_TEST_FAILURE'
+      stack: |-
+        e.handleError (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:90:226)
+        c.step (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:80:405)
+        e.run (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:87:223)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/client.ts:90:15)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/client.ts:78:45)
+        TxScope.exclusive (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/txScope.ts:53:20)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      ...
+    # Subtest: two STANDARD sessions same date: second handoff refused; confirm guard refuses a legacy second release_authorized
+    not ok 7 - two STANDARD sessions same date: second handoff refused; confirm guard refuses a legacy second release_authorized
+      ---
+      duration_ms: 2.406031
+      location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:8780'
+      failureType: 'testCodeFailure'
+      error: 'UNIQUE constraint failed: dismissal_session.school_id, dismissal_session.school_date'
+      code: 'ERR_TEST_FAILURE'
+      stack: |-
+        e.handleError (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:90:226)
+        c.step (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:80:405)
+        e.run (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:87:223)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/client.ts:90:15)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/client.ts:78:45)
+        TxScope.exclusive (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/txScope.ts:53:20)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      ...
+    # Subtest: handoff guard (independent of the commit guard): legacy committed reservation in S1 blocks an Enhanced handoff in S2 that has its own commit
+    not ok 8 - handoff guard (independent of the commit guard): legacy committed reservation in S1 blocks an Enhanced handoff in S2 that has its own commit
+      ---
+      duration_ms: 0.59836
+      location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:9826'
+      failureType: 'testCodeFailure'
+      error: 'UNIQUE constraint failed: dismissal_session.school_id, dismissal_session.school_date'
+      code: 'ERR_TEST_FAILURE'
+      stack: |-
+        e.handleError (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:90:226)
+        c.step (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:80:405)
+        e.run (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:87:223)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/client.ts:90:15)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/client.ts:78:45)
+        TxScope.exclusive (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/txScope.ts:53:20)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      ...
+    # Subtest: legit: an uncommitted (live or expired) reservation in S1 does not block S2; re-reserve the same day commits once
+    not ok 9 - legit: an uncommitted (live or expired) reservation in S1 does not block S2; re-reserve the same day commits once
+      ---
+      duration_ms: 0.715945
+      location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:10620'
+      failureType: 'testCodeFailure'
+      error: 'UNIQUE constraint failed: dismissal_session.school_id, dismissal_session.school_date'
+      code: 'ERR_TEST_FAILURE'
+      stack: |-
+        e.handleError (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:90:226)
+        c.step (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:80:405)
+        e.run (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:87:223)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/client.ts:90:15)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/client.ts:78:45)
+        TxScope.exclusive (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/txScope.ts:53:20)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      ...
+    # Subtest: legit single session: guardian commit + same-key replay + handoff unaffected; hold after authorize still 200
+    ok 10 - legit single session: guardian commit + same-key replay + handoff unaffected; hold after authorize still 200
+      ---
+      duration_ms: 17.191045
+      ...
+    # Subtest: G2 different guardians: guardian \#1 full release at VR (S1); guardian \#2 at VS (S2) commit refused 409 ALREADY_CONSUMED, nothing written
+    not ok 11 - G2 different guardians: guardian \#1 full release at VR (S1); guardian \#2 at VS (S2) commit refused 409 ALREADY_CONSUMED, nothing written
+      ---
+      duration_ms: 1.080774
+      location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:12862'
+      failureType: 'testCodeFailure'
+      error: 'UNIQUE constraint failed: dismissal_session.school_id, dismissal_session.school_date'
+      code: 'ERR_TEST_FAILURE'
+      stack: |-
+        e.handleError (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:90:226)
+        c.step (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:80:405)
+        e.run (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:87:223)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/client.ts:90:15)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/client.ts:78:45)
+        TxScope.exclusive (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/txScope.ts:53:20)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      ...
+    # Subtest: G3 delegate then guardian: delegate full release at VR (S1); guardian at VS (S2) commit refused 409 ALREADY_CONSUMED
+    not ok 12 - G3 delegate then guardian: delegate full release at VR (S1); guardian at VS (S2) commit refused 409 ALREADY_CONSUMED
+      ---
+      duration_ms: 0.749016
+      location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:13699'
+      failureType: 'testCodeFailure'
+      error: 'UNIQUE constraint failed: dismissal_session.school_id, dismissal_session.school_date'
+      code: 'ERR_TEST_FAILURE'
+      stack: |-
+        e.handleError (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:90:226)
+        c.step (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:80:405)
+        e.run (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:87:223)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/client.ts:90:15)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/client.ts:78:45)
+        TxScope.exclusive (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/txScope.ts:53:20)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      ...
+# P2-115b[sqljs] STATS {"delegateSameDelegation":"409 ALREADY_CONSUMED Grant already consumed","holdAfterAuthorize":200,"obs13":["\\"not-a-uuid\\" -> 422 VALIDATION","\\"\\" -> 422 VALIDATION","\\"ABCDEF01-2345-4678-89AB-CDEF01234567\\" -> 422 VALIDATION","\\"5ADCF7F9-C65D-4BA5-9509-A0F6E0FA7960\\" -> 422 VALIDATION","\\"0cdc6936-f05f-4877-a823-2f170d2fadef \\" -> 422 VALIDATION","42 -> 422 VALIDATION","null -> 422 VALIDATION","\\"x' OR '1'='1\\" -> 422 VALIDATION","unknown canonical -> 404 RESERVATION_UNKNOWN"]}
+    # Subtest: OBS-13: malformed / non-canonical reservationId on delegation commit-consumption -> 422 VALIDATION before any DB read, no writes, no idempotency record
+    ok 13 - OBS-13: malformed / non-canonical reservationId on delegation commit-consumption -> 422 VALIDATION before any DB read, no writes, no idempotency record
+      ---
+      duration_ms: 17.875115
+      ...
+    # Subtest: OBS-12 race: 24 x 2-way one delegation reserved in 2 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+    not ok 14 - OBS-12 race: 24 x 2-way one delegation reserved in 2 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+      ---
+      duration_ms: 1.318396
+      location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:16230'
+      failureType: 'testCodeFailure'
+      error: 'UNIQUE constraint failed: dismissal_session.school_id, dismissal_session.school_date'
+      code: 'ERR_TEST_FAILURE'
+      stack: |-
+        e.handleError (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:90:226)
+        c.step (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:80:405)
+        e.run (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:87:223)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/client.ts:90:15)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/client.ts:78:45)
+        TxScope.exclusive (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/txScope.ts:53:20)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      ...
+    # Subtest: race G2-different-guardians: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    not ok 15 - race G2-different-guardians: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 0.714673
+      location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:17478'
+      failureType: 'testCodeFailure'
+      error: 'UNIQUE constraint failed: dismissal_session.school_id, dismissal_session.school_date'
+      code: 'ERR_TEST_FAILURE'
+      stack: |-
+        e.handleError (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:90:226)
+        c.step (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:80:405)
+        e.run (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:87:223)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/client.ts:90:15)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/client.ts:78:45)
+        TxScope.exclusive (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/txScope.ts:53:20)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      ...
+    # Subtest: race G3-delegate+guardian: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    not ok 16 - race G3-delegate+guardian: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 0.437596
+      location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:17478'
+      failureType: 'testCodeFailure'
+      error: 'UNIQUE constraint failed: dismissal_session.school_id, dismissal_session.school_date'
+      code: 'ERR_TEST_FAILURE'
+      stack: |-
+        e.handleError (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:90:226)
+        c.step (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:80:405)
+        e.run (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:87:223)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/client.ts:90:15)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/client.ts:78:45)
+        TxScope.exclusive (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/txScope.ts:53:20)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      ...
+    # Subtest: OBS-12 race: 12 x 3-way one delegation reserved in 3 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+    not ok 17 - OBS-12 race: 12 x 3-way one delegation reserved in 3 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+      ---
+      duration_ms: 0.745094
+      location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:16230'
+      failureType: 'testCodeFailure'
+      error: 'UNIQUE constraint failed: dismissal_session.school_id, dismissal_session.school_date'
+      code: 'ERR_TEST_FAILURE'
+      stack: |-
+        e.handleError (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:90:226)
+        c.step (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:80:405)
+        e.run (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:87:223)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/client.ts:90:15)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/client.ts:78:45)
+        TxScope.exclusive (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/txScope.ts:53:20)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      ...
+    # Subtest: race G2-different-guardians: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    not ok 18 - race G2-different-guardians: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 0.386857
+      location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:17478'
+      failureType: 'testCodeFailure'
+      error: 'UNIQUE constraint failed: dismissal_session.school_id, dismissal_session.school_date'
+      code: 'ERR_TEST_FAILURE'
+      stack: |-
+        e.handleError (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:90:226)
+        c.step (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:80:405)
+        e.run (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:87:223)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/client.ts:90:15)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/client.ts:78:45)
+        TxScope.exclusive (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/txScope.ts:53:20)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      ...
+    # Subtest: race G3-delegate+guardian: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    not ok 19 - race G3-delegate+guardian: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 0.372008
+      location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:17478'
+      failureType: 'testCodeFailure'
+      error: 'UNIQUE constraint failed: dismissal_session.school_id, dismissal_session.school_date'
+      code: 'ERR_TEST_FAILURE'
+      stack: |-
+        e.handleError (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:90:226)
+        c.step (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:80:405)
+        e.run (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:87:223)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/client.ts:90:15)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/client.ts:78:45)
+        TxScope.exclusive (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/txScope.ts:53:20)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      ...
+    # Subtest: race: 24 x 2-way concurrent guardian commits for Jordan in 2 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+    not ok 20 - race: 24 x 2-way concurrent guardian commits for Jordan in 2 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+      ---
+      duration_ms: 0.968547
+      location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:19546'
+      failureType: 'testCodeFailure'
+      error: 'UNIQUE constraint failed: dismissal_session.school_id, dismissal_session.school_date'
+      code: 'ERR_TEST_FAILURE'
+      stack: |-
+        e.handleError (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:90:226)
+        c.step (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:80:405)
+        e.run (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:87:223)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/client.ts:90:15)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/client.ts:78:45)
+        TxScope.exclusive (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/txScope.ts:53:20)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      ...
+    # Subtest: race: 24 x 2-way concurrent STANDARD handoffs for Jordan in 2 same-date sessions -> exactly one 200; confirm -> handed_over once
+    not ok 21 - race: 24 x 2-way concurrent STANDARD handoffs for Jordan in 2 same-date sessions -> exactly one 200; confirm -> handed_over once
+      ---
+      duration_ms: 0.605934
+      location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:20949'
+      failureType: 'testCodeFailure'
+      error: 'UNIQUE constraint failed: dismissal_session.school_id, dismissal_session.school_date'
+      code: 'ERR_TEST_FAILURE'
+      stack: |-
+        e.handleError (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:90:226)
+        c.step (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:80:405)
+        e.run (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:87:223)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/client.ts:90:15)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/client.ts:78:45)
+        TxScope.exclusive (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/txScope.ts:53:20)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      ...
+    # Subtest: race: 12 x 3-way concurrent guardian commits for Jordan in 3 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+    not ok 22 - race: 12 x 3-way concurrent guardian commits for Jordan in 3 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+      ---
+      duration_ms: 0.637735
+      location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:19546'
+      failureType: 'testCodeFailure'
+      error: 'UNIQUE constraint failed: dismissal_session.school_id, dismissal_session.school_date'
+      code: 'ERR_TEST_FAILURE'
+      stack: |-
+        e.handleError (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:90:226)
+        c.step (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:80:405)
+        e.run (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:87:223)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/client.ts:90:15)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/client.ts:78:45)
+        TxScope.exclusive (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/txScope.ts:53:20)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      ...
+    # Subtest: race: 12 x 3-way concurrent STANDARD handoffs for Jordan in 3 same-date sessions -> exactly one 200; confirm -> handed_over once
+    not ok 23 - race: 12 x 3-way concurrent STANDARD handoffs for Jordan in 3 same-date sessions -> exactly one 200; confirm -> handed_over once
+      ---
+      duration_ms: 0.360685
+      location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:20949'
+      failureType: 'testCodeFailure'
+      error: 'UNIQUE constraint failed: dismissal_session.school_id, dismissal_session.school_date'
+      code: 'ERR_TEST_FAILURE'
+      stack: |-
+        e.handleError (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:90:226)
+        c.step (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:80:405)
+        e.run (/workspace/rideguard-wt-backend-p2123d/node_modules/sql.js/dist/sql-wasm.js:87:223)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/client.ts:90:15)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/client.ts:78:45)
+        TxScope.exclusive (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/src/db/txScope.ts:53:20)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      ...
+    1..23
+not ok 5 - P2-115b student once per school date (sqljs)
+  ---
+  duration_ms: 304.798303
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:1:846'
+  failureType: 'subtestsFailed'
+  error: '20 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: P2-115b student once per school date (pglite)
+    # Subtest: scenario D sequential: guardian at VR (S1) and VS (S2, same date): second commit refused 409 ALREADY_CONSUMED, nothing written; handed_over once
+    not ok 1 - scenario D sequential: guardian at VR (S1) and VS (S2, same date): second commit refused 409 ALREADY_CONSUMED, nothing written; handed_over once
+      ---
+      duration_ms: 5.535041
+      location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:1834'
+      failureType: 'testCodeFailure'
+      error: 'duplicate key value violates unique constraint "dismissal_session_one_operational_date"'
+      code: '23505'
+      name: 'error'
+      stack: |-
+        pe.Ue (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        pe.tt (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        pe.parse (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        N.qe (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d
+      ...
+    # Subtest: commit guard order: VS committed first, then VR commit refused (either order)
+    not ok 2 - commit guard order: VS committed first, then VR commit refused (either order)
+      ---
+      duration_ms: 2.662437
+      location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:3536'
+      failureType: 'testCodeFailure'
+      error: 'duplicate key value violates unique constraint "dismissal_session_one_operational_date"'
+      code: '23505'
+      name: 'error'
+      stack: |-
+        pe.Ue (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        pe.tt (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        pe.parse (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        N.qe (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d
+      ...
+    # Subtest: delegate cross-session: guardian committed at VR (S1); delegate at VS (S2) validate+reserve ok, commit refused 409 ALREADY_CONSUMED; grant stays active
+    not ok 3 - delegate cross-session: guardian committed at VR (S1); delegate at VS (S2) validate+reserve ok, commit refused 409 ALREADY_CONSUMED; grant stays active
+      ---
+      duration_ms: 2.549542
+      location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:4166'
+      failureType: 'testCodeFailure'
+      error: 'duplicate key value violates unique constraint "dismissal_session_one_operational_date"'
+      code: '23505'
+      name: 'error'
+      stack: |-
+        pe.Ue (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        pe.tt (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        pe.parse (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        N.qe (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d
+      ...
+    # Subtest: delegate same delegation at VR and VS (one session): unchanged, second commit 409 ALREADY_CONSUMED "Grant already consumed"
+    ok 4 - delegate same delegation at VR and VS (one session): unchanged, second commit 409 ALREADY_CONSUMED "Grant already consumed"
+      ---
+      duration_ms: 149.99252
+      ...
+    # Subtest: handoff guard: Enhanced release in S1 (handed_over), STANDARD session S2 same date: handoff refused 409 ALREADY_CONSUMED, nothing written
+    not ok 5 - handoff guard: Enhanced release in S1 (handed_over), STANDARD session S2 same date: handoff refused 409 ALREADY_CONSUMED, nothing written
+      ---
+      duration_ms: 78.145725
+      location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:7341'
+      failureType: 'testCodeFailure'
+      error: 'duplicate key value violates unique constraint "dismissal_session_one_operational_date"'
+      code: '23505'
+      name: 'error'
+      stack: |-
+        pe.Ue (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        pe.tt (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        pe.parse (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        N.qe (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d
+      ...
+    # Subtest: handoff guard: committed (not yet handed over) in S1, STANDARD S2 handoff refused
+    not ok 6 - handoff guard: committed (not yet handed over) in S1, STANDARD S2 handoff refused
+      ---
+      duration_ms: 43.208485
+      location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:8257'
+      failureType: 'testCodeFailure'
+      error: 'duplicate key value violates unique constraint "dismissal_session_one_operational_date"'
+      code: '23505'
+      name: 'error'
+      stack: |-
+        pe.Ue (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        pe.tt (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        pe.parse (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        N.qe (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d
+      ...
+    # Subtest: two STANDARD sessions same date: second handoff refused; confirm guard refuses a legacy second release_authorized
+    not ok 7 - two STANDARD sessions same date: second handoff refused; confirm guard refuses a legacy second release_authorized
+      ---
+      duration_ms: 3.662379
+      location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:8780'
+      failureType: 'testCodeFailure'
+      error: 'duplicate key value violates unique constraint "dismissal_session_one_operational_date"'
+      code: '23505'
+      name: 'error'
+      stack: |-
+        pe.Ue (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        pe.tt (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        pe.parse (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        N.qe (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d
+      ...
+    # Subtest: handoff guard (independent of the commit guard): legacy committed reservation in S1 blocks an Enhanced handoff in S2 that has its own commit
+    not ok 8 - handoff guard (independent of the commit guard): legacy committed reservation in S1 blocks an Enhanced handoff in S2 that has its own commit
+      ---
+      duration_ms: 2.831659
+      location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:9826'
+      failureType: 'testCodeFailure'
+      error: 'duplicate key value violates unique constraint "dismissal_session_one_operational_date"'
+      code: '23505'
+      name: 'error'
+      stack: |-
+        pe.Ue (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        pe.tt (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        pe.parse (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        N.qe (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d
+      ...
+    # Subtest: legit: an uncommitted (live or expired) reservation in S1 does not block S2; re-reserve the same day commits once
+    not ok 9 - legit: an uncommitted (live or expired) reservation in S1 does not block S2; re-reserve the same day commits once
+      ---
+      duration_ms: 2.14105
+      location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:10620'
+      failureType: 'testCodeFailure'
+      error: 'duplicate key value violates unique constraint "dismissal_session_one_operational_date"'
+      code: '23505'
+      name: 'error'
+      stack: |-
+        pe.Ue (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        pe.tt (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        pe.parse (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        N.qe (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d
+      ...
+    # Subtest: legit single session: guardian commit + same-key replay + handoff unaffected; hold after authorize still 200
+    ok 10 - legit single session: guardian commit + same-key replay + handoff unaffected; hold after authorize still 200
+      ---
+      duration_ms: 68.148925
+      ...
+    # Subtest: G2 different guardians: guardian \#1 full release at VR (S1); guardian \#2 at VS (S2) commit refused 409 ALREADY_CONSUMED, nothing written
+    not ok 11 - G2 different guardians: guardian \#1 full release at VR (S1); guardian \#2 at VS (S2) commit refused 409 ALREADY_CONSUMED, nothing written
+      ---
+      duration_ms: 2.270567
+      location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:12862'
+      failureType: 'testCodeFailure'
+      error: 'duplicate key value violates unique constraint "dismissal_session_one_operational_date"'
+      code: '23505'
+      name: 'error'
+      stack: |-
+        pe.Ue (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        pe.tt (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        pe.parse (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        N.qe (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d
+      ...
+    # Subtest: G3 delegate then guardian: delegate full release at VR (S1); guardian at VS (S2) commit refused 409 ALREADY_CONSUMED
+    not ok 12 - G3 delegate then guardian: delegate full release at VR (S1); guardian at VS (S2) commit refused 409 ALREADY_CONSUMED
+      ---
+      duration_ms: 3.987219
+      location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:13699'
+      failureType: 'testCodeFailure'
+      error: 'duplicate key value violates unique constraint "dismissal_session_one_operational_date"'
+      code: '23505'
+      name: 'error'
+      stack: |-
+        pe.Ue (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        pe.tt (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        pe.parse (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        N.qe (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d
+      ...
+# P2-115b[pglite] STATS {"delegateSameDelegation":"409 ALREADY_CONSUMED Grant already consumed","holdAfterAuthorize":200,"obs13":["\\"not-a-uuid\\" -> 422 VALIDATION","\\"\\" -> 422 VALIDATION","\\"ABCDEF01-2345-4678-89AB-CDEF01234567\\" -> 422 VALIDATION","\\"5BE54821-0BDE-4F07-A905-A7D51176B533\\" -> 422 VALIDATION","\\"c094f5a7-df67-45e0-a285-0f61bd947802 \\" -> 422 VALIDATION","42 -> 422 VALIDATION","null -> 422 VALIDATION","\\"x' OR '1'='1\\" -> 422 VALIDATION","unknown canonical -> 404 RESERVATION_UNKNOWN"]}
+    # Subtest: OBS-13: malformed / non-canonical reservationId on delegation commit-consumption -> 422 VALIDATION before any DB read, no writes, no idempotency record
+    ok 13 - OBS-13: malformed / non-canonical reservationId on delegation commit-consumption -> 422 VALIDATION before any DB read, no writes, no idempotency record
+      ---
+      duration_ms: 69.184997
+      ...
+    # Subtest: OBS-12 race: 24 x 2-way one delegation reserved in 2 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+    not ok 14 - OBS-12 race: 24 x 2-way one delegation reserved in 2 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+      ---
+      duration_ms: 3.703931
+      location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:16230'
+      failureType: 'testCodeFailure'
+      error: 'duplicate key value violates unique constraint "dismissal_session_one_operational_date"'
+      code: '23505'
+      name: 'error'
+      stack: |-
+        pe.Ue (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        pe.tt (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        pe.parse (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        N.qe (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d
+      ...
+    # Subtest: race G2-different-guardians: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    not ok 15 - race G2-different-guardians: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 2.301858
+      location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:17478'
+      failureType: 'testCodeFailure'
+      error: 'duplicate key value violates unique constraint "dismissal_session_one_operational_date"'
+      code: '23505'
+      name: 'error'
+      stack: |-
+        pe.Ue (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        pe.tt (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        pe.parse (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        N.qe (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d
+      ...
+    # Subtest: race G3-delegate+guardian: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    not ok 16 - race G3-delegate+guardian: 24 x 2-way concurrent commits in 2 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 2.315937
+      location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:17478'
+      failureType: 'testCodeFailure'
+      error: 'duplicate key value violates unique constraint "dismissal_session_one_operational_date"'
+      code: '23505'
+      name: 'error'
+      stack: |-
+        pe.Ue (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        pe.tt (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        pe.parse (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        N.qe (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d
+      ...
+    # Subtest: OBS-12 race: 12 x 3-way one delegation reserved in 3 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+    not ok 17 - OBS-12 race: 12 x 3-way one delegation reserved in 3 same-date sessions, concurrent commits -> exactly one 200, every loser 409 ALREADY_CONSUMED
+      ---
+      duration_ms: 6.187312
+      location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:16230'
+      failureType: 'testCodeFailure'
+      error: 'duplicate key value violates unique constraint "dismissal_session_one_operational_date"'
+      code: '23505'
+      name: 'error'
+      stack: |-
+        pe.Ue (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        pe.tt (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        pe.parse (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        N.qe (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d
+      ...
+    # Subtest: race G2-different-guardians: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    not ok 18 - race G2-different-guardians: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 2.541432
+      location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:17478'
+      failureType: 'testCodeFailure'
+      error: 'duplicate key value violates unique constraint "dismissal_session_one_operational_date"'
+      code: '23505'
+      name: 'error'
+      stack: |-
+        pe.Ue (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        pe.tt (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        pe.parse (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        N.qe (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d
+      ...
+    # Subtest: race G3-delegate+guardian: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+    not ok 19 - race G3-delegate+guardian: 12 x 3-way concurrent commits in 3 same-date Enhanced sessions -> exactly one 200 (rest 409 ALREADY_CONSUMED); then handoff+confirm -> handed_over once
+      ---
+      duration_ms: 2.170226
+      location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:17478'
+      failureType: 'testCodeFailure'
+      error: 'duplicate key value violates unique constraint "dismissal_session_one_operational_date"'
+      code: '23505'
+      name: 'error'
+      stack: |-
+        pe.Ue (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        pe.tt (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        pe.parse (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        N.qe (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d
+      ...
+    # Subtest: race: 24 x 2-way concurrent guardian commits for Jordan in 2 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+    not ok 20 - race: 24 x 2-way concurrent guardian commits for Jordan in 2 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+      ---
+      duration_ms: 2.86885
+      location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:19546'
+      failureType: 'testCodeFailure'
+      error: 'duplicate key value violates unique constraint "dismissal_session_one_operational_date"'
+      code: '23505'
+      name: 'error'
+      stack: |-
+        pe.Ue (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        pe.tt (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        pe.parse (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        N.qe (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d
+      ...
+    # Subtest: race: 24 x 2-way concurrent STANDARD handoffs for Jordan in 2 same-date sessions -> exactly one 200; confirm -> handed_over once
+    not ok 21 - race: 24 x 2-way concurrent STANDARD handoffs for Jordan in 2 same-date sessions -> exactly one 200; confirm -> handed_over once
+      ---
+      duration_ms: 2.147642
+      location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:20949'
+      failureType: 'testCodeFailure'
+      error: 'duplicate key value violates unique constraint "dismissal_session_one_operational_date"'
+      code: '23505'
+      name: 'error'
+      stack: |-
+        pe.Ue (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        pe.tt (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        pe.parse (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        N.qe (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d
+      ...
+    # Subtest: race: 12 x 3-way concurrent guardian commits for Jordan in 3 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+    not ok 22 - race: 12 x 3-way concurrent guardian commits for Jordan in 3 same-date Enhanced sessions -> exactly one 200 per iteration; then handoff+confirm each -> handed_over once
+      ---
+      duration_ms: 2.978957
+      location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:19546'
+      failureType: 'testCodeFailure'
+      error: 'duplicate key value violates unique constraint "dismissal_session_one_operational_date"'
+      code: '23505'
+      name: 'error'
+      stack: |-
+        pe.Ue (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        pe.tt (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        pe.parse (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        N.qe (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d
+      ...
+    # Subtest: race: 12 x 3-way concurrent STANDARD handoffs for Jordan in 3 same-date sessions -> exactly one 200; confirm -> handed_over once
+    not ok 23 - race: 12 x 3-way concurrent STANDARD handoffs for Jordan in 3 same-date sessions -> exactly one 200; confirm -> handed_over once
+      ---
+      duration_ms: 2.123046
+      location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:5:20949'
+      failureType: 'testCodeFailure'
+      error: 'duplicate key value violates unique constraint "dismissal_session_one_operational_date"'
+      code: '23505'
+      name: 'error'
+      stack: |-
+        pe.Ue (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+        pe.tt (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+        pe.parse (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+        N.qe (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+        <anonymous> (/workspace/rideguard-wt-backend-p2123d/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+        wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+        wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+        wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+        wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+        wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d
+      ...
+    1..23
+not ok 6 - P2-115b student once per school date (pglite)
+  ---
+  duration_ms: 2583.029197
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/student-once-per-date-p2-115b.test.ts:1:846'
+  failureType: 'subtestsFailed'
+  error: '20 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..6
+# tests 128
+# suites 6
+# pass 88
+# fail 40
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 5658.404654

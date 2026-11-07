@@ -65,6 +65,9 @@ for (const driver of TEST_DRIVERS) {
     });
 
     async function session(date: string) {
+      // P2-123d: case variants share one dated fixture, not duplicate operational sessions.
+      const existing=await db.get<{id:string}>(`SELECT id FROM dismissal_session WHERE school_id = ? AND school_date = ? AND status = 'active'`,[IDS.schoolOak,date]);
+      if(existing) return String(existing.id);
       const id = randomUUID();
       await db.run(
         `INSERT INTO dismissal_session (id, tenant_id, school_id, school_date, mode, policy_revision, status, version) VALUES (?, ?, ?, ?, 'ENHANCED_SECURITY', 1, 'active', 1)`,

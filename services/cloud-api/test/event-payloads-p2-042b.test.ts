@@ -262,7 +262,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
     it('session.reopened via POST /v1/sessions/{id}/reopen (school_admin)', async () => {
       const reopen = await inject('POST', `/v1/sessions/${sessionId}/reopen`, ADMIN, {
         expectedVersion: sessionVersion,
-        reason: 'Synthetic P2-042b reopen',
+        reason: 'Reconciliation found a late correction',
       });
       assert.equal(reopen.statusCode, 200, reopen.body);
       sessionVersion += 1;
@@ -271,7 +271,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
       assertContract('session.reopened', rows[0]!);
       const p = rows[0]!.payload as Record<string, unknown>;
       assert.equal(p.actorId, ADMIN);
-      assert.equal(p.reason, 'Synthetic P2-042b reopen');
+      assert.equal(p.reason, 'Reconciliation found a late correction');
       // P2-041c: the reopened Session response passes the frozen Session schema (status 'reopened').
       assert.equal(reopen.json().session.status, 'reopened');
       assert.equal(validateComponent('Session', reopen.json().session), null);
