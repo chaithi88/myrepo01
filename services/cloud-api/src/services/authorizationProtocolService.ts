@@ -725,6 +725,7 @@ export async function reserveRelease(
   await db.transaction(async () => {
     // P2-101 NF-9: serialize with QR validate / guardian arrival on this (visit, student) party.
     await lockVisitParty(db, visitId, body.studentId);
+    await lockStudentRelease(db, actor.schoolId, body.studentId);
     await assertStudentAvailable(db,actor.schoolId,body.sessionId,body.studentId);
     const party = await assertEnhancedVisitBinding(db, actor, {
       visitId,
@@ -1133,6 +1134,7 @@ export async function reserveVisitRelease(
 
   /** Full check; returns the party and (delegate) grant revision to store. */
   const check = async (): Promise<{ party: RecordedParty; revision: number }> => {
+    await assertStudentAvailable(db,actor.schoolId,sessionId,studentId);
     await assertVisitScope(db, actor, { visitId, sessionId, studentId });
     await assertVisitNotDisassociated(db, actor.schoolId, visitId);
     await assertVisitStudentLink(db, actor.schoolId, sessionId, visitId, studentId);
@@ -1173,6 +1175,7 @@ export async function reserveVisitRelease(
   await db.transaction(async () => {
     // P2-101 NF-9: serialize with QR validate / guardian arrival on this (visit, student) party.
     await lockVisitParty(db, visitId, studentId);
+    await lockStudentRelease(db, actor.schoolId, studentId);
     const { party, revision } = await check();
     await db.run(
       `INSERT INTO release_reservation
