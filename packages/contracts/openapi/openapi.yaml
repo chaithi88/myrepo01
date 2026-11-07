@@ -19,6 +19,7 @@ info:
     P2-059a (Chandra-approved 3:27 PM and 3:28 PM CT 2026-10-09, local synthetic build only): exception owner eligibility is school_admin or exception_operator only (active, same school, account not deactivated) on POST /exceptions/{id}/owner, GET /exceptions/{id}/eligible-owners and owner-at-create; POST /owner is refused with 409 ALREADY_RESOLVED, SESSION_CLOSED or OWNER_UNCHANGED, sends no notifications, and a reassignment invalidates pending secondary approvals (resolve then gets 409 SECONDARY_APPROVAL_STALE); Enhanced reserve-release requires visitId (422 VISIT_REQUIRED) that must match the delegation's student (409 VISIT_MISMATCH), and commit-consumption refuses a reservation with no visit (409 RESERVATION_VISIT_MISSING) and re-checks VISIT_DISASSOCIATED and VISIT_MISMATCH; confirm-physical-handoff rejects a disassociated visit with 409 VISIT_DISASSOCIATED.
     P2-059c (Chandra-approved, local synthetic build only): Enhanced reserve-release and commit-consumption add a family match (the student's guardians with an active guardian_student_relationship plus their active delegates; no vehicle; fails closed with 409 VISIT_MISMATCH until Backend persists an arriving-party link) and 409 DELEGATION_DATE_MISMATCH when the delegation's school_date is not the session date; GET /exceptions/{id}/eligible-owners returns an empty list on a resolved or session-closed case; any ownership change, including the first assignment, invalidates pending secondary approvals; every request `reason` and retain `safeDisposition` is capped at 500 characters (422 VALIDATION over the cap); past owners may approve; VERSION_CONFLICT / STALE_VERSION / INVALID_TRANSITION documented on dismissal and batch transitions.
     P2-076 (ADR-012, Chandra approved guardian arrival Option A ~9:30 PM CT 2026-10-15, local synthetic build only): POST /visits/{visitId}/guardian-arrival lets pickup_staff or enhanced_verifier at the visit's school confirm a linked guardian is present for a student on a visit; the server writes a guardian visit_party row that satisfies only the Enhanced family-match (c1) input and grants no pickup authority, handoff, hold clearance, exit or collection. New codes 409 PICKUP_RESTRICTED and 409 VISIT_PARTY_CONFLICT. Parent self-report never writes visit_party; delegates stay QR-validate only. Implemented in cloud-api by P2-077 (merged to main at fececc5); not in the running demo.
+    P2-120c (2026-11-07): docs/contract prose only — revoke 404; as-built AUTHORIZATION_INVALID on verification/confirm; NF-14 driverPersonId binding (P2-123b); approve lazy-sweep in-tx (P2-123a); ungated by-id / verbatim-replay superseded by P2-120a fail-closed; invitation-revoke HTTP OPEN gap; C1/RF-5 E1–E18 prose. No behaviour change.
     P2-120a (Chandra decision batch 1–17, 2026-11-07 2:45 PM CT, as recorded by Coordinator; ADR-013; local synthetic only): contract/ADR deltas for items 1, 2, 4, 5, 6, 10, 11, 12, 14, 15, 16 and P2-097t. Each delta is marked (a) documenting as-built or (b) NEW required behavior ahead of Backend. Codes: 409 VISIT_PARTY_CONFLICT on QR validate for any different party (Q3); 409 INVITATION_NOT_ACCEPTED before school approve (Q5); 409 SESSION_DATE_ACTIVE on competing session start; POST /dismissals/{id}/return-to-class; POST /visits/{visitId}/guardian-takeover (O2); 409 STUDENT_UNAVAILABLE for absent/dismissed_other_method on car-pickup routes; C1 Standard per-person checks; RF-5 unusable-pass use points; PF-2 identity binding; Standard confirm split resolved (no split); rcc_operator Hold/Retain documented with conflicts flagged; reopen reasons enum + Other; NF-14 validated driverPersonId; 404 RESERVATION_UNKNOWN/GRANT_UNKNOWN on delegation commit. Still UNAPPROVED: Q1, Q2, Q4, custody, QR bypass, delegate-without-QR.
     P2-076b (additive read for ADR-012): GET /visits/{visitId}/students/{studentId}/guardians lists linked active guardians (names only) for pickup_staff / enhanced_verifier; restricted guardians carry an opaque restricted flag and "See office", never restrictionDetail. No new error codes. Implemented in cloud-api by P2-077b (merged to main at fececc5); not in the running demo.
 servers:
@@ -1235,6 +1236,13 @@ paths:
           `NOT_FOUND` (visit/dismissal not in school); 409 `NOT_ASSOCIATED`;
           409 `VISIT_DISASSOCIATED`; then the transition guards (403
           codes below, including `AUTHORIZATION_INVALID`); then version checks.
+        - **P2-120c `AUTHORIZATION_INVALID` on handoff (as built):** Enhanced
+          with no committed consumption for (student, visit), committed party
+          no longer eligible (D3/NF-2), or Standard with no eligible recorded
+          per-child party / failed `recordedPickupEligible` (P2-123c C1).
+          Message: "No committed release authorization for this dismissal and
+          visit" (neutral). Holds still surface as transition/`RELEASE_HOLD`
+          / `NOT_READY` rather than this code when that is the failing guard.
         - **P2-120a item 2 / C1 (Chandra decision 2, 2026-11-07, as recorded
           by Coordinator; ADR-013; (b) NEW required behavior).** Standard
           mode must check the **recorded pickup party's** current
@@ -1246,13 +1254,12 @@ paths:
           `RELEASE_HOLD` as today for holds; restricted/ineligible → 403
           `AUTHORIZATION_INVALID` (neutral; no restriction detail). Check
           order unchanged except the Standard branch no longer short-
-          circuits to `authorizationValid = true`. Today
-          (`dismissalService.ts:570` at `501fe3e2`) sets
-          `authorizationValid = mode === 'STANDARD'` with no per-person
-          check — Backend must implement. Does **not** imply mandatory
-          identity verification (Chandra: bring back a proposal first if it
-          would). Maps to RF-5 inventory **E9**
-          (`docs/security/RF-5-inventory.md` @ `ac6fc9a5`).
+          circuits to `authorizationValid = true`. **P2-120c:** as built by
+          Backend P2-123c — Standard uses `recordedPickupEligible` (per-child
+          recorded party; no ID/QR). Does **not** imply mandatory identity
+          verification. Maps to RF-5 inventory **E9**
+          (`docs/security/RF-5-inventory.md` @ `ac6fc9a5`; E1–E18 server
+          mapping also in `evidence/handoffs/TASK-P2-123c.md`).
 
         **P2-097b (documentation of as-built behaviour only; no behaviour
         change; Architect review of Teacher P2-093):**
@@ -1293,12 +1300,16 @@ paths:
         - **404 codes as built:** `DISMISSAL_NOT_FOUND` (dismissal not in
           `X-School-Id`) and `VISIT_NOT_FOUND` (visit not in `X-School-Id`).
           Both are opaque. Clients treat any 404 the same.
-        - **Idempotency as built:** same `Idempotency-Key` + same body replays
-          the original status and body verbatim. There is **no** `replay`
-          flag on this route (the `replay` field exists only on
-          `reserveVisitRelease` / `commitReservation` and the delegation
-          protocol routes). Same key + different body is 409
-          `IDEMPOTENCY_KEY_REUSE`.
+        - **Idempotency as built:** same `Idempotency-Key` + same body returns
+          the stored status/body. There is **no** `replay` flag on this route
+          (the `replay` field exists only on `reserveVisitRelease` /
+          `commitReservation` and the delegation protocol routes). Same key +
+          different body is 409 `IDEMPOTENCY_KEY_REUSE`.
+          **P2-120c / P2-123c (Q-RF5-B fail-closed working rule, pending
+          Chandra):** before a cached success is returned, current authority
+          is rechecked via `assertCachedReleaseUsable` (no mint / re-record).
+          Older "verbatim replay without current-authority recheck" prose is
+          **superseded**. Eligible historical acknowledgments are unchanged.
 
         **P2-097h (Backend P2-101 NF-10, as built; documentation only).**
         Replaces "any verification on that visit" from P2-097b. Applies to
@@ -1330,9 +1341,12 @@ paths:
           `DRIVER_VERIFICATION_REQUIRED`, `AUTHORIZATION_INVALID`. The binding
           is proved again inside the write transaction. Nothing is written on
           a refusal.
-        - The verification's person reference (`driverPersonId`, stored as
-          free-text `person_ref`) is **not** compared to the party; see the
-          OPEN item on `recordDriverVerification`.
+        - **P2-120c / P2-123b:** the verification's `person_ref` **is**
+          compared to the target child's recorded pickup person (guardian
+          user id or actual delegation id). A legacy free-text or wrong-
+          person verification does not count → 403
+          `DRIVER_VERIFICATION_REQUIRED` (order unchanged). Older "free-text
+          / not compared" prose is superseded.
         - Server: `dismissalService.ts` `boundDriverVerification` :502-541,
           `authorizeRelease` :582-587 and in-tx :616-619 (Backend tip
           `25e89fa`).
@@ -1494,9 +1508,12 @@ paths:
         stays without this check.
 
         **P2-097b (documentation of as-built behaviour only):** same
-        `Idempotency-Key` + same body replays the original status and body
-        verbatim, with **no** `replay` flag; same key + different body is 409
-        `IDEMPOTENCY_KEY_REUSE`. This is a separate staff action from
+        `Idempotency-Key` + same body returns the stored status/body, with
+        **no** `replay` flag; same key + different body is 409
+        `IDEMPOTENCY_KEY_REUSE`. **P2-120c / P2-123c:** cached success is
+        gated by `assertCachedReleaseUsable` (Q-RF5-B fail-closed working
+        rule, pending Chandra). Older ungated verbatim-replay prose is
+        **superseded**. This is a separate staff action from
         `authorizeHandoff` (specs/05 :24, ADR-008: staff confirm physical
         handoff separately; both may share one guided screen).
 
@@ -1511,8 +1528,18 @@ paths:
         Check order as built: 409 `RELEASE_COMMIT_MISMATCH`; 409
         `VISIT_DISASSOCIATED`; transition guards and 409 `VERSION_CONFLICT`;
         then in the transaction `VISIT_DISASSOCIATED`, lock, **409
-        `ALREADY_CONSUMED` (per date)**, compare-and-swap. Server:
-        `dismissalService.ts` `confirmPhysicalHandoff` :631, :666-667.
+        `ALREADY_CONSUMED` (per date)**, compare-and-swap.
+
+        **P2-120c (as built; documentation only).** Confirm also returns
+        **403 `AUTHORIZATION_INVALID`** ("No committed release authorization
+        for this dismissal and visit") inside the write transaction when
+        there is no visit on the dismissal, or when
+        `recordedPickupEligible` fails for the target child on that visit
+        (Standard: eligibility/restrictions/holds on the recorded party;
+        Enhanced: same helper with committed-grant allowance). Nothing is
+        written. Verified against `dismissalService.confirmPhysicalHandoff`
+        guardInTx and `rf5Eligibility.recordedPickupEligible` (P2-123c).
+        Server line refs move with the tip; behaviour is as described.
       tags: [Students]
       parameters:
         - $ref: '#/components/parameters/SchoolIdHeader'
@@ -1569,23 +1596,30 @@ paths:
         only when it is bound to the committed party (see `authorizeHandoff`
         P2-097h). Server: `verificationService.ts:60-74`, Backend tip `25e89fa`.
 
-        **P2-120a item 12 / NF-14 (Chandra decision 12, 2026-11-07, as
-        recorded by Coordinator; ADR-013; (b) NEW required behavior).**
-        `driverPersonId` is a **validated pickup-person identity** bound to
-        the visit's recorded party plus this verification — never an
-        arbitrary client string. Server must resolve it to the recorded
-        guardian user id or the recorded delegate identity (delegation id /
-        delegate person ref as contracted), matching the party on the visit.
-        Mismatch → 422 `DRIVER_PERSON_MISMATCH` ("driverPersonId must match
-        the recorded pickup person on this visit") before insert; nothing
-        written. Handoff must also refuse a verification whose bound person
-        does not match the committed party (403 `DRIVER_VERIFICATION_REQUIRED`
-        or 403 `AUTHORIZATION_INVALID` — prefer keeping
-        `DRIVER_VERIFICATION_REQUIRED` so check order stays stable). Today
-        (`verificationService.ts:36-74`, `dismissalService.ts:500-501` at
-        `501fe3e2`) stores free-text `person_ref` with no party link —
-        Backend must implement. **Security must verify before NF-14 closes**
-        (RF-5 inventory **E16**). Maps to pass type **P8**.
+        **P2-120a item 12 / NF-14; P2-120c as built Backend P2-123b (tip
+        `1d64954e`).** `driverPersonId` is a **server-resolved** pickup-person
+        identity bound to a recorded party on this visit: **guardian user
+        id** or **actual delegation id**. Never an arbitrary client string or
+        the creator guardian in place of a delegate. Mismatch → 422
+        `DRIVER_PERSON_MISMATCH` ("driverPersonId must match the recorded
+        pickup person on this visit") before insert; nothing written. Stored
+        `person_ref` is the resolved id.
+
+        **P2-120c `AUTHORIZATION_INVALID` on verification (as built):** when
+        `driverPersonId` matches a recorded party's resolved id but that
+        party fails `recordedPickupEligible` (restricted / ineligible /
+        inactive grant — and sibling order does not let an ineligible child
+        authorize itself), the route returns **403 `AUTHORIZATION_INVALID`**
+        ("No committed release authorization for this dismissal and visit")
+        before insert; nothing written. Verified against
+        `pickupPersonBinding.assertDriverPersonBound` +
+        `rf5Eligibility.rf5AuthorizationInvalid` (P2-123b/c). Handoff still
+        compares `person_ref` to the target child (403
+        `DRIVER_VERIFICATION_REQUIRED` when no bound verification counts —
+        order unchanged). No `authorized_driver` write API (PF-2
+        guardian-on-foot pending Chandra; currently fail-closed / seed-only).
+        **Security must verify before NF-14 closes** (RF-5 **E16** / **P8**).
+        Server: `pickupPersonBinding.ts`, `verificationService.ts`.
       tags: [Enhanced]
       parameters:
         - $ref: '#/components/parameters/SchoolIdHeader'
@@ -1669,11 +1703,13 @@ paths:
         (P3 presentation + P1 grant): creator ineligible → `valid:false`
         neutral `GRANT_NOT_ACTIVE`, no party write (as built P2-086 R-3).
         **Q-RF5-A** (by-id read/revoke E1/E2) and **Q-RF5-B** (idempotency
-        replay after ineligibility E10) are **OPEN pending Chandra** —
-        contract fail-closed; do not invent final policy. Alternate routes
-        that must also refuse: reserve/commit (E5–E7), party-neutral
-        reserve/commit, handoff (E8/E9), claim resolve/approve/mint/renew
-        (E3), presentations.
+        replay after ineligibility E10) remain **OPEN pending Chandra** —
+        currently **fail-closed** as built by Backend P2-123c (opaque 404 on
+        ineligible by-id; cached-success paths recheck current authority).
+        Do not invent final policy. Alternate routes that also refuse:
+        reserve/commit (E5–E7), party-neutral reserve/commit, handoff
+        (E8/E9), claim resolve/approve/mint/renew (E3), presentations.
+        E1–E18 server mapping: `evidence/handoffs/TASK-P2-123c.md`.
 
         **P2-097p (Backend P2-111 NF-17; contract decision by the contract
         owner).** A valid pass whose delegation's student is not on the
@@ -2523,45 +2559,47 @@ paths:
             - `IDEMPOTENCY_KEY_REUSE` (`idempotency.ts:34-40`): same `Idempotency-Key`
               with a different body. A same-key, same-body replay returns the stored
               response before any check below.
-            Then, after the lazy sweep (:635), 404 `INVITATION_NOT_FOUND` (:656-658),
-            403 `CROSS_TENANT_DENIED` (:659-661) and 403 `SELF_APPROVE_FORBIDDEN` (:663-669),
-            in this order:
-            - `INVITATION_EXPIRED` (:672-674): `expiresAt` is at or before the server's
-              current instant (`isAtOrPast`, `util/dbTime.ts:28-31`; the boundary
-              `expiresAt == now` counts as expired). Same on every driver since P2-104
-              (TASK-P2-104.md:24; TASK-P2-014.md:70).
-            - `INVITATION_NOT_OPEN` (:675-679): state is not `proposed` /
+            Then 404 `INVITATION_NOT_FOUND`, 403 `CROSS_TENANT_DENIED` and
+            403 `SELF_APPROVE_FORBIDDEN`, in this order:
+            - `INVITATION_EXPIRED`: `expiresAt` is at or before the server's
+              current instant (`isAtOrPast`; the boundary `expiresAt == now`
+              counts as expired). Same on every driver since P2-104.
+            - `INVITATION_NOT_OPEN`: state is not `proposed` /
               `pending_guardian_approval` / `pending_school_approval` (e.g. `active`,
               `denied`, `revoked`).
-            - **`INVITATION_NOT_ACCEPTED`** (**P2-120a** item 14 / Q5, Chandra
-              decision 14, 2026-11-07, as recorded by Coordinator; ADR-013;
-              **(b) NEW required behavior**): `accepted_at` is null. Guardian
+            - **`INVITATION_NOT_ACCEPTED`** (**P2-120a** item 14 / Q5; **as
+              built Backend P2-123a**): `accepted_at` is null. Guardian
               acceptance is required before school-admin approval. Message:
               "Guardian must accept the invitation before school approval".
               Position: after `INVITATION_NOT_OPEN`, before `VERSION_CONFLICT`.
-              Today (`decideInvitation` :637-718 at base `501fe3e2`) does **not**
-              read `accepted_at` on approve — Backend must add the check to the
-              fast path and to the conditional UPDATE / loser re-read
-              (`throwLostInvitationTransition`), so denial, revocation and
+              Fast path and conditional UPDATE / loser re-read
+              (`throwLostInvitationTransition`) both require
+              `accepted_at IS NOT NULL` on approve, so denial, revocation and
               concurrent changes cannot be overridden. Transitions stay atomic.
-            - `VERSION_CONFLICT` (:680-686): `expectedVersion` is not the current version.
-              Expiry, not-open and not-accepted are reported first because the lazy
-              expiry sweep bumps the version.
+            - `VERSION_CONFLICT`: `expectedVersion` is not the current version.
+              Expiry, not-open and not-accepted are reported first (an expired
+              target's lazy expiry still bumps version before the EXPIRED throw).
             The same 409s (`INVITATION_EXPIRED`, `INVITATION_NOT_OPEN`,
             `INVITATION_NOT_ACCEPTED`, `VERSION_CONFLICT`) are
             returned when a concurrent request changes the invitation after the checks; exactly
-            one transition succeeds; never 5xx. As built (P2-107, NF-16): the approve transition is one
-            conditional UPDATE (still open, not expired at `now`, still at `expectedVersion`,
-            **and under P2-120a also `accepted_at IS NOT NULL`**)
-            gated on its row count, in one transaction with the relationship insert
-            (:697-741). The loser re-reads the committed row and gets the code above, in the same
-            order (`throwLostInvitationTransition`, :609-626). A unique violation from a
-            concurrent writer is classified the same way (:742-748). A lost race writes nothing.
-            If the row is gone on re-read, the answer is 404 `INVITATION_NOT_FOUND` (:619).
+            one transition succeeds; never 5xx. As built (P2-107, NF-16 + P2-123a):
+            the approve transition is one conditional UPDATE (still open, not
+            expired at `now`, still at `expectedVersion`, **and
+            `accepted_at IS NOT NULL`**) gated on its row count, in one
+            transaction with the relationship insert. The loser re-reads the
+            committed row and gets the code above, in the same order
+            (`throwLostInvitationTransition`). A unique violation from a
+            concurrent writer is classified the same way. A lost race writes nothing.
+            If the row is gone on re-read, the answer is 404 `INVITATION_NOT_FOUND`.
             A 409 from these checks leaves the invitation undecided and creates no relationship.
-            The lazy sweep (`expireOpenInvitations`, :348-359) runs before these checks, marks
-            every overdue open invitation in the school `expired` (version +1), and is not
-            rolled back on a 409.
+            **P2-120c / as built Backend P2-123a:** on **approve**, the school-wide
+            lazy sweep (`expireOpenInvitations`) runs **inside the write
+            transaction** after prechecks (and also just before an
+            `INVITATION_EXPIRED` throw so an actually expired target retains
+            established lazy expiry). An `INVITATION_NOT_ACCEPTED` refusal
+            therefore writes **nothing** — including no mutation of unrelated
+            overdue invitations. Deny keeps the older pre-check sweep. Line
+            refs move with the tip; behaviour is as described.
           content:
             application/json:
               schema:
@@ -3236,8 +3274,10 @@ paths:
         Delegations for restricted or expired-only children are **omitted**
         (visibility only — nothing voided or changed). `?studentId` for such a
         child returns an empty list, not 403 (current behavior). A restricted
-        guardian's own delegations are therefore hidden here but still reachable
-        by id (getDelegation / revokeDelegation unchanged; OPEN, Q2/Q3).
+        guardian's own delegations are therefore hidden here. By-id
+        get/revoke for an ineligible creator are opaque 404 as built
+        (P2-123c); older "still reachable / ungated" prose is **superseded**
+        by the P2-120a fail-closed rule (Q-RF5-A pending Chandra).
       tags: [Parent, Planning]
       parameters:
         - $ref: '#/components/parameters/SchoolIdHeader'
@@ -3335,9 +3375,12 @@ paths:
       operationId: getDelegation
       summary: Get a single delegation (guardian-scoped)
       description: |
-        **Contract ahead of implementation** — not in Backend P2-002 provisional routes.
-        **P2-084a:** creator-scoped; not gated by restriction. A restricted creator
-        can still read their own delegation by id. Unchanged; OPEN (Q2/Q3).
+        Creator-scoped; school/owner checks preserved.
+        **P2-120c / as built Backend P2-123c (RF-5 E1):** an ineligible creator
+        gets opaque **404 `NOT_FOUND`**. **P2-084a ungated by-id prose is
+        superseded** by the P2-120a fail-closed working rule (Q-RF5-A pending
+        Chandra; currently fail-closed). Server:
+        `getDelegation` + `assertDelegationEligible`.
       tags: [Parent, Planning]
       parameters:
         - $ref: '#/components/parameters/SchoolIdHeader'
@@ -3365,11 +3408,18 @@ paths:
       operationId: revokeDelegation
       summary: Revoke delegation; serialize against release commit
       description: |
-        **Contract ahead of implementation** — not in Backend P2-002 provisional routes.
         Returns confirmed revocation, already_committed, or pending_unknown.
         Serializes against release commit (already_committed + staffAlertRecommended when commit won).
-        **P2-084a:** creator-scoped; not gated by restriction (revoke only reduces
-        authority). Unchanged; OPEN (Q2/Q3). Release stays refused (P2-082).
+        Creator-scoped; school/owner checks preserved. Release stays refused (P2-082).
+
+        **P2-120c / as built Backend P2-123c (RF-5 E2):** an ineligible creator
+        (restricted, unlinked, or expired-only — `guardianEligibility !==
+        'eligible'`) gets opaque **404 `NOT_FOUND`** ("Delegation not found");
+        nothing written. Malformed UUID → same 404 before any pg cast.
+        **P2-084a ungated by-id prose is superseded** by the P2-120a
+        fail-closed working rule (Q-RF5-A pending Chandra; currently
+        fail-closed). Server: `delegationService.revokeDelegation` +
+        `rf5Eligibility.assertDelegationEligible`.
       tags: [Parent, Planning]
       parameters:
         - $ref: '#/components/parameters/SchoolIdHeader'
@@ -3395,6 +3445,18 @@ paths:
           $ref: '#/components/responses/MalformedJsonBody'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          description: |
+            **P2-120c (as built P2-123c):** opaque `NOT_FOUND` — unknown id,
+            other guardian's delegation, malformed UUID, or **ineligible
+            creator** (RF-5 E2). Neutral; no existence leak.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              examples:
+                notFound:
+                  value: { code: NOT_FOUND, message: Delegation not found, requestId: req_synthetic_p2_120c_revoke_not_found }
         '409':
           $ref: '#/components/responses/Conflict'
         '413':
@@ -5539,7 +5601,16 @@ components:
           properties:
             driverPersonId:
               type: string
-              description: Free-text person reference, stored as `person_ref`. Not linked to the visit party by contract; OPEN for Architect + Chandra (P2-097h).
+              description: |
+                **P2-120c / as built Backend P2-123b (tip `1d64954e`, NF-14):**
+                server-resolved pickup-person identity for a recorded party on
+                this visit — the **guardian user id** or the **actual
+                delegation id**. Never an arbitrary client label, creator
+                guardian substituted for a delegate, or other UUID. Mismatch →
+                422 `DRIVER_PERSON_MISMATCH`. Stored as `person_ref` = the
+                server-resolved id. No `authorized_driver` API (PF-2
+                guardian-on-foot write path pending Chandra; fail-closed /
+                seed-only gate unchanged).
             approvedMethod: { type: string }
             evidenceReference: { type: string }
             authorizationRevision: { type: integer }
