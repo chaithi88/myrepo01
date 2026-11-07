@@ -107,7 +107,7 @@ cd $W && npm ci && npm run build -w @rideguard/domain -w @rideguard/api-client -
 | RCC | http://127.0.0.1:5173/ | `npm run dev -w @rideguard/rcc -- --host 127.0.0.1 --port 5173 --strictPort` |
 | TeacherView | http://127.0.0.1:3002/ (pickup: `/pickup`, classroom: `/classroom`) | `npm run dev -w @rideguard/teacher-web -- --hostname 127.0.0.1 --port 3002` |
 | Parent | http://127.0.0.1:3003/ | `npm run dev -w @rideguard/parent-web -- --hostname 127.0.0.1` |
-| delegate-web | http://127.0.0.1:3004/d/{claimToken} | **not part of the running demo**; starting it needs approval (§7) |
+| delegate-web | http://127.0.0.1:3004/d/{claimToken} | **running since P2-109**, confirmed P2-127 on Nov 7; existing ff0554ab process, loopback only (§7b) |
 
 The UIs are only reachable on the box (open them in the box browser). Nothing is tunneled.
 
@@ -238,6 +238,48 @@ visit `bbbb2222-…11`, lane L1, Jordan), Pinecrest `…202`.
 
 ### 7b. Delegate journey (QR validation only)
 
+#### P2-127 / P2-127b operational addendum — Nov 7, 2026, 2:50 PM CST (America/Chicago)
+
+- **Live unchanged:** ff0554ab in `/workspace/rideguard-wt-devops-p2109f-serve`; six apps on loopback
+  :4000/:4100/:5173/:3002/:3003/:3004; PG pid 38233 on :5432. No restart, migration, journey or cleanup write.
+  PG still uses p2089's node_modules: **never remove/clean/touch that install or the live data directory**.
+- **Item 13, REVIEW ONLY:** scope is `rideguard_cloud.public.idempotency_record.response_body`:
+  remove only JSON `acceptToken` on route `POST /v1/invitations`, and only `claimToken` on
+  `POST /v1/delegations` (P2-105/P2-105b cleanup contracts). Exact matching row sets: **empty**, 0 + 0.
+  Read-only edge cross-check: also 0 + 0; edge is not an apply target. No other fields, hashes, expiries,
+  status or history are cleanup targets. No purge. No apply performed; no apply needed for this snapshot.
+- **Backup:** `/workspace/rideguard-backups/2026-11-07-p2-127-144831/`, both DBs custom dumps;
+  `sha256sum -c SHA256SUMS` and `pg_restore --list` passed. `umask 077`, directory **700**, all files **600**.
+  Directory 600 would prevent traversal and is deliberately not used. Dumps contain old secret-bearing data;
+  private, outside Git; no claim that Unix permissions isolate other same-user agents or encrypt backups.
+  Verification is checksum + archive listing only, not a restore rehearsal. Each DB has its own consistent
+  dump snapshot; no cross-DB atomicity claim.
+- **Dedicated throwaway PG 18.4:** `/workspace/rideguard-tools/embedded-pg-18.4/` outside every worktree.
+  Installed via copied pinned infra package + lockfile and `npm ci --ignore-scripts --no-audit --no-fund`
+  (npm registry integrity-locked `embedded-postgres@18.4.0-beta.17` / linux-x64). Reviewed package helper,
+  then from `node_modules/@embedded-postgres/linux-x64` ran `node scripts/hydrate-symlinks.js`.
+  `native/bin/postgres --version` and `native/bin/pg_ctl --version` both report **18.4**.
+  No cluster initialized and no disposable service started. Future isolated copies must use this binary,
+  a new non-demo data directory and loopback-only unused ports, with scoped authorization and stop afterward.
+  Do not switch or restart live PG to use it. Dedicated path is retained, not tied to app worktree cleanup.
+- **Item 8 remains DEFERRED:** 0012 (`idempotency_record.response_status`), 0015 (four hold/retain detail
+  columns), 0016 (`visit_party` table/indexes) are cloud-schema parity concerns, not required by the NDJSON
+  Edge runtime (P2-072). Nov 7 read-only metadata confirms edge lacks these columns/table; cloud has them.
+  Edge has 47 public tables and all are empty; cloud has 49. No parity migration run. Never use bare migrate.
+- **Future approved apply verification (NOT RUN):** obtain reviewed fresh inventory/row guards and backup;
+  no widening to newly appearing rows without review. On an isolated restored post-backup copy first,
+  check first invitation/delegation 201 returns its secret once, identical replay returns the same entity
+  without secret (claimExpiresAt preserved); original invitation accept succeeds then replay is refused;
+  original claim resolve -> approve-access -> presentation/renew follows current prerequisites; denied,
+  revoked, expired and cross-scope flows remain blocked. Verify stored responses lack only intended keys,
+  hash-backed claim/invitation records and audit/history unchanged; repeat dry-run must match zero.
+  Do not run these workflow probes on live. Any future live verification needs explicit scoped permission.
+- Evidence, exact empty row sets and text-only guarded SQL:
+  `evidence/test-runs/2026-11-07-p2-127-token-dry-run/`; handoff `evidence/handoffs/TASK-P2-127.md`.
+  SQL proposal is deliberately `WHERE FALSE` because reviewed row set is empty. Never execute it as part
+  of this task. Full-table token scan not done; finding is limited to the two contract-defined fields/routes.
+
+
 > **⚠️ Do NOT open or start a second dismissal session during the demo (NF-18 fixed in f5a52e12; policy pending)**
 >
 > **P2-109e (replaces the P2-109d "NF-18 OPEN" warning).** Backend P2-115b is live in f5a52e12: **one release per student per school date,
@@ -310,9 +352,8 @@ Rule: validate ≠ consume. No **delegate** reserve-release / commit-consumption
    are past their window (ended 2026-10-02): validating them returns `GRANT_EXPIRED` and flips the grant to
    `expired` (a write). Don't use them for the demo.
 2. **Delegate opens the pass**: `GET /v1/claims/{claimToken}` → `POST …/approve-access` → `POST …/presentations`
-   (returns the short-TTL `opaqueToken` for the QR). The UI for this is delegate-web on :3004, which is **not running**;
-   either get approval to start it (`npm run dev -w @rideguard/delegate-web`, loopback) or drive those three public
-   endpoints by API.
+   (returns the short-TTL `opaqueToken` for the QR). The UI for this is delegate-web on :3004, **running since P2-109**, confirmed P2-127 Nov 7.
+   Do not restart it or exercise live claim flows as a health probe. Journeys remain copy-only for agents.
 3. **Staff validates**: Teacher `/pickup` as **Oak Enhanced Verifier** (or pickup staff) → Enhanced verifier panel →
    the operator copies or types the opaque token shown on the **fresh delegate pass** (delegate-web :3004) into the
    verifier for the delegate journey's visit — **not** k's guardian visit `bbbb2222-…11` (P2-109 Coordinator decision:
