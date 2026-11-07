@@ -244,3 +244,9 @@ Chandra's t461u (2026-11-07 2:45 PM CT) decisions 1–17 are recorded unchanged 
 - Running demo: ff0554ab; P2-109f restart evidence merged 501fe3e2. This task does not restart or mutate the demo. HEAD differs from demo by subsequent evidence/decision documents, not newly verified product behavior.
 - Next gates: Backend/RCC implementation, independent Security P2-125s and TCP-PG QA P2-126; only then backup-first local demo refresh P2-129. Token cleanup P2-127 stays behind verified protected backup and reviewed dry run.
 - No tests run for this docs-only change; CSV structure, decision-source byte equality and allowed-path checks are performed before merge. Local synthetic only; SEC-004 and simulated G1 scope unchanged.
+
+### 2026-11-07 ~4:55 PM CT update
+- Merged locally (not pushed): P2-123b at fdfb54fc (NF-14 fix; NF-14 stays OPEN pending Security), P2-123c at a2227ecb (C1 Standard checks + RF-5 E1–E18 fail-closed), P2-120c at 880c6f1d (docs/contracts only).
+- Integrated code SHA under test: a2227ecb. QA P2-126 started. Security P2-125s started (agent ETA ~10:00 PM CT, UNVERIFIED).
+- Q-RF5-A/B and PF-2 guardian-on-foot stay fail-closed pending Chandra. P2-130p (invitation revoke route) is a proposal only.
+- Demo unchanged at ff0554ab; P2-129 waits on both gates.
