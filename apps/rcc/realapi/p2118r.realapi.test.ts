@@ -88,6 +88,29 @@ async function insertDismissal(sessionId: string, studentId: string, visitId: st
   return id;
 }
 
+/** C1 (CHANDRA_DECISIONS_2026-11-07 item 2): Standard handoff needs a recorded eligible pickup party.
+ * Test-local insert only (no guardian-arrival). Ensures an Oak relationship when the seed lacks one
+ * (Alice/Bob/Carol), then records visit_party for Avery (or the seeded Avery→Jordan/Riley rows). */
+async function recordEligibleGuardianParty(visitId: string, studentId: string): Promise<void> {
+  const guardianId = IDS.userOakGuardianAvery;
+  const hit = await db.get<{ id: string }>(
+    `SELECT id FROM guardian_student_relationship WHERE school_id = ? AND guardian_user_id = ? AND student_id = ?`,
+    [IDS.schoolOak, guardianId, studentId],
+  );
+  if (!hit) {
+    await db.run(
+      `INSERT INTO guardian_student_relationship (id, tenant_id, school_id, guardian_user_id, student_id, source, permissions_json, effective_from)
+       VALUES (?, ?, ?, ?, ?, 'school_roster', ?, '2026-09-01T00:00:00.000Z')`,
+      [randomUUID(), IDS.tenant, IDS.schoolOak, guardianId, studentId, JSON.stringify(['view_today', 'create_delegation'])],
+    );
+  }
+  await db.run(
+    `INSERT INTO visit_party (id, tenant_id, school_id, visit_id, student_id, guardian_user_id, delegation_id, actor_id, actor_role, source)
+     VALUES (?, ?, ?, ?, ?, ?, NULL, ?, 'pickup_staff', 'checkpoint_confirm')`,
+    [randomUUID(), IDS.tenant, IDS.schoolOak, visitId, studentId, guardianId, IDS.userOakRcc],
+  );
+}
+
 async function serverDismissal(sessionId: string, dismissalId: string): Promise<DismissalDto> {
   const snap = (await rcc().getSessionSnapshot(sessionId, null)) as SessionSnapshotDto;
   const d = snap.dismissals.find((x) => x.dismissalId === dismissalId);
@@ -100,6 +123,7 @@ async function releasedInSessionA(date: string, studentId: string): Promise<{ se
   const sessionId = await standardSession(date);
   const visitId = await insertVisit(sessionId, [studentId]);
   const dismissalId = await insertDismissal(sessionId, studentId, visitId, 'ready_for_pickup');
+  await recordEligibleGuardianParty(visitId, studentId);
   const d0 = await serverDismissal(sessionId, dismissalId);
   const d1 = await handoffOrBlock(rcc(), d0, visitId);
   expect(d1.state).toBe('release_authorized');
@@ -159,6 +183,7 @@ describe('P2-118r real cloud-api: second release of the same student on the same
     const sessionB = await closedSessionFixture(date);
     const visitB = await insertVisit(sessionB, [IDS.studentAlice]);
     const dB = await insertDismissal(sessionB, IDS.studentAlice, visitB, 'ready_for_pickup');
+    await recordEligibleGuardianParty(visitB, IDS.studentAlice); // C1: reach ALREADY_CONSUMED, not AUTHORIZATION_INVALID
     const before = await serverDismissal(sessionB, dB);
     const handoffCallsBefore = calls.filter((c) => c.method === 'POST' && c.url.endsWith(`/v1/dismissals/${dB}/handoff`)).length;
 
@@ -217,6 +242,7 @@ describe('P2-118r real cloud-api: second release of the same student on the same
     const sessionB = await standardSession('2027-05-13');
     const visitB = await insertVisit(sessionB, [IDS.studentCarol]);
     const dB = await insertDismissal(sessionB, IDS.studentCarol, visitB, 'ready_for_pickup');
+    await recordEligibleGuardianParty(visitB, IDS.studentCarol);
     const d = await handoffOrBlock(rcc(), await serverDismissal(sessionB, dB), visitB);
     expect(d.state).toBe('release_authorized');
   });

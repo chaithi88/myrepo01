@@ -213,9 +213,11 @@ describe('P2-096 area 1: guardian Enhanced pickup, no delegation (partyType only
        VALUES (?, ?, ?, ?, ?, ?, NULL, ?, 'pickup_staff', 'checkpoint_confirm')`,
       [randomUUID(), IDS.tenant, IDS.schoolOak, visitId, IDS.studentJordan, GUARDIAN, IDS.userOakRcc],
     );
+    // NF-14 / PF-2 (CHANDRA_DECISIONS_2026-11-07 items 12 and 5): person_ref must be the
+    // validated pickup-person identity on the visit (guardian user id), never a placeholder.
     await db.run(
-      `INSERT INTO driver_verification (id, visit_id, verifier_user_id, method, person_ref, authorization_revision) VALUES (?, ?, ?, 'staff_visual_id', 'driver-p2096', 1)`,
-      [randomUUID(), visitId, IDS.userOakVerifier],
+      `INSERT INTO driver_verification (id, visit_id, verifier_user_id, method, person_ref, authorization_revision) VALUES (?, ?, ?, 'staff_visual_id', ?, 1)`,
+      [randomUUID(), visitId, IDS.userOakVerifier, GUARDIAN],
     );
     const delegationsBefore = JSON.stringify(await db.all(`SELECT id, state, version FROM delegation ORDER BY id`));
 
