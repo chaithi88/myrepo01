@@ -4,7 +4,7 @@
  * - list: non-eligible students silently omitted; ?studentId for one → existing opaque 403
  *   RELATIONSHIP_REQUIRED (restricted indistinguishable from no link).
  * - delegations list: rows for non-eligible students omitted (visibility only; nothing voided/changed).
- *   GET-by-id and revoke stay creator-scoped (unchanged).
+ *   GET-by-id and revoke now fail closed per P2-123c (Q-RF5-A pending).
  * Local synthetic only. RG-016 / SEC-004 stay open.
  */
 import { describe, it, before, after } from 'node:test';
@@ -123,7 +123,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
       assert.equal((await plans(gm, IDS.studentJordan)).statusCode, 200);
     });
 
-    it('delegations list: restricted child omitted, other child kept; nothing voided/changed; GET-by-id and revoke stay creator-scoped', async () => {
+    it('delegations list: restricted child omitted, other child kept; nothing voided/changed; GET-by-id and revoke now fail closed per P2-123c', async () => {
       const g = await guardian([{}, { student: IDS.studentRiley }]);
       const dJ = await delegationFor(g, IDS.studentJordan);
       const dR = await delegationFor(g, IDS.studentRiley);
@@ -135,10 +135,13 @@ for (const driver of ['sqljs', 'pglite'] as const) {
       const row = await db.get<{ state: string; version: number }>(`SELECT state, version FROM delegation WHERE id = ?`, [dJ]);
       assert.equal(String(row!.state), 'active');
       assert.equal(Number(row!.version), 1);
-      // unchanged: creator can still read and revoke their own delegation by id
-      assert.equal((await inject('GET', `/v1/delegations/${dJ}`, g)).statusCode, 200);
+      // Q-RF5-A pending: fail closed, without changing history.
+      assert.equal((await inject('GET', `/v1/delegations/${dJ}`, g)).statusCode, 404);
       const rv = await inject('POST', `/v1/delegations/${dJ}/revoke`, g, { expectedVersion: 1, reason: 'P2-084 synthetic' });
-      assert.equal(rv.statusCode, 200, rv.body);
+      assert.equal(rv.statusCode, 404, rv.body);
+      assert.equal(rv.json().code,'NOT_FOUND');
+      assert.equal(await snapshot(),before);
+      assert.equal((await inject('GET',`/v1/delegations/${dR}`,g)).statusCode,200);
     });
 
     it('delegations list: expired-only → empty; expired + active → visible', async () => {

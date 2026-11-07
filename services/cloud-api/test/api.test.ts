@@ -1,3 +1,4 @@
+import {standardPartyFixture} from './helpers/standardPartyFixture.js';
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { openCloudDb, type DbClient } from '../src/db/client.js';
@@ -168,6 +169,7 @@ describe('cloud-api M1 persistence slice', () => {
     assert.equal(ready.statusCode, 200, ready.body);
     assert.equal(ready.json().state, 'ready_for_pickup');
 
+    await standardPartyFixture(db,visit.visitId,IDS.studentAlice);
     const handoff = await inject('POST', `/v1/dismissals/${dismissalId}/handoff`, {
       actorId: IDS.userOakRcc,
       schoolId: IDS.schoolOak,
