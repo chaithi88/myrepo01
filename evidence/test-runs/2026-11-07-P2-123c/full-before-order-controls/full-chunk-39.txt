@@ -1,0 +1,202 @@
+TAP version 13
+# Subtest: TASK-W1-017 live freshness (snapshot fields + SSE)
+    # Subtest: GET snapshot includes freshness contract fields
+    ok 1 - GET snapshot includes freshness contract fields
+      ---
+      duration_ms: 32.570622
+      ...
+    # Subtest: SSE: open → hello + initial snapshot → ping heartbeat, then close
+    ok 2 - SSE: open → hello + initial snapshot → ping heartbeat, then close
+      ---
+      duration_ms: 361.638931
+      ...
+    # Subtest: SSE: emits another snapshot when etag changes after mutation
+    ok 3 - SSE: emits another snapshot when etag changes after mutation
+      ---
+      duration_ms: 707.611871
+      ...
+    # Subtest: SSE denies cross-school session
+    ok 4 - SSE denies cross-school session
+      ---
+      duration_ms: 11.697563
+      ...
+    1..4
+ok 1 - TASK-W1-017 live freshness (snapshot fields + SSE)
+  ---
+  duration_ms: 1329.979891
+  type: 'suite'
+  ...
+# Subtest: P2-099 lockBatch disassociated-visit block (sqljs)
+    # Subtest: control: a forming batch without a disassociated visit locks (200, version +1)
+    ok 1 - control: a forming batch without a disassociated visit locks (200, version +1)
+      ---
+      duration_ms: 37.584734
+      ...
+    # Subtest: forming batch holding a disassociated visit → 409 VISIT_DISASSOCIATED, nothing written; same-key retry still refused
+    ok 2 - forming batch holding a disassociated visit → 409 VISIT_DISASSOCIATED, nothing written; same-key retry still refused
+      ---
+      duration_ms: 17.167652
+      ...
+    # Subtest: same code and order as stageBatch: disassociation is reported before a stale version or wrong state
+    ok 3 - same code and order as stageBatch: disassociation is reported before a stale version or wrong state
+      ---
+      duration_ms: 12.322896
+      ...
+    # Subtest: scope first: another school's actor gets 404 BATCH_NOT_FOUND, not the disassociation detail
+    ok 4 - scope first: another school's actor gets 404 BATCH_NOT_FOUND, not the disassociation detail
+      ---
+      duration_ms: 6.315866
+      ...
+    # Subtest: re-checked inside the write transaction: a disassociation recorded after the pre-check still refuses, nothing written
+    ok 5 - re-checked inside the write transaction: a disassociation recorded after the pre-check still refuses, nothing written
+      ---
+      duration_ms: 7.007269
+      ...
+    1..5
+ok 2 - P2-099 lockBatch disassociated-visit block (sqljs)
+  ---
+  duration_ms: 343.9327
+  type: 'suite'
+  ...
+# Subtest: P2-099 lockBatch disassociated-visit block (pglite)
+    # Subtest: control: a forming batch without a disassociated visit locks (200, version +1)
+    ok 1 - control: a forming batch without a disassociated visit locks (200, version +1)
+      ---
+      duration_ms: 36.139534
+      ...
+    # Subtest: forming batch holding a disassociated visit → 409 VISIT_DISASSOCIATED, nothing written; same-key retry still refused
+    ok 2 - forming batch holding a disassociated visit → 409 VISIT_DISASSOCIATED, nothing written; same-key retry still refused
+      ---
+      duration_ms: 38.966177
+      ...
+    # Subtest: same code and order as stageBatch: disassociation is reported before a stale version or wrong state
+    ok 3 - same code and order as stageBatch: disassociation is reported before a stale version or wrong state
+      ---
+      duration_ms: 41.498407
+      ...
+    # Subtest: scope first: another school's actor gets 404 BATCH_NOT_FOUND, not the disassociation detail
+    ok 4 - scope first: another school's actor gets 404 BATCH_NOT_FOUND, not the disassociation detail
+      ---
+      duration_ms: 24.618363
+      ...
+    # Subtest: re-checked inside the write transaction: a disassociation recorded after the pre-check still refuses, nothing written
+    ok 5 - re-checked inside the write transaction: a disassociation recorded after the pre-check still refuses, nothing written
+      ---
+      duration_ms: 24.457599
+      ...
+    1..5
+ok 3 - P2-099 lockBatch disassociated-visit block (pglite)
+  ---
+  duration_ms: 2179.574964
+  type: 'suite'
+  ...
+# Subtest: P2-094b normalizeSchoolTimezone (pure)
+    # Subtest: null/undefined/"" -> null; IANA passes through verbatim (no validation, no rewrite)
+    ok 1 - null/undefined/"" -> null; IANA passes through verbatim (no validation, no rewrite)
+      ---
+      duration_ms: 0.666159
+      ...
+    # Subtest: contract fixtures load and validate with this test's schema conversion
+    ok 2 - contract fixtures load and validate with this test's schema conversion
+      ---
+      duration_ms: 0.696278
+      ...
+    1..2
+ok 4 - P2-094b normalizeSchoolTimezone (pure)
+  ---
+  duration_ms: 2.150885
+  type: 'suite'
+  ...
+# Subtest: P2-094b GET /v1/me memberships[].timezone (sqljs)
+    # Subtest: Chicago school: Oak admin gets America/Chicago, other fields unchanged
+    ok 1 - Chicago school: Oak admin gets America/Chicago, other fields unchanged
+      ---
+      duration_ms: 12.218242
+      ...
+    # Subtest: non-Chicago school: Pine RCC gets America/Los_Angeles
+    ok 2 - non-Chicago school: Pine RCC gets America/Los_Angeles
+      ---
+      duration_ms: 1.440226
+      ...
+    # Subtest: same user in two schools: X-School-Id picks each school's own zone
+    ok 3 - same user in two schools: X-School-Id picks each school's own zone
+      ---
+      duration_ms: 2.465301
+      ...
+    # Subtest: empty school.timezone -> null (never "")
+    ok 4 - empty school.timezone -> null (never "")
+      ---
+      duration_ms: 1.411352
+      ...
+    # Subtest: NULL school.timezone -> null
+    ok 5 - NULL school.timezone -> null # SKIP sql.js schema keeps NOT NULL (no ALTER ... DROP NOT NULL); covered by normalizeSchoolTimezone(null) + empty-string case
+      ---
+      duration_ms: 0.333072
+      ...
+    # Subtest: no cross-tenant leak: other-tenant school zone never returned
+    ok 6 - no cross-tenant leak: other-tenant school zone never returned
+      ---
+      duration_ms: 3.204188
+      ...
+    # Subtest: real responses validate against MeResponse membership items + fixtures shape
+    ok 7 - real responses validate against MeResponse membership items + fixtures shape
+      ---
+      duration_ms: 2.838758
+      ...
+    1..7
+ok 5 - P2-094b GET /v1/me memberships[].timezone (sqljs)
+  ---
+  duration_ms: 155.832066
+  type: 'suite'
+  ...
+# Subtest: P2-094b GET /v1/me memberships[].timezone (pglite)
+    # Subtest: Chicago school: Oak admin gets America/Chicago, other fields unchanged
+    ok 1 - Chicago school: Oak admin gets America/Chicago, other fields unchanged
+      ---
+      duration_ms: 8.890709
+      ...
+    # Subtest: non-Chicago school: Pine RCC gets America/Los_Angeles
+    ok 2 - non-Chicago school: Pine RCC gets America/Los_Angeles
+      ---
+      duration_ms: 3.20229
+      ...
+    # Subtest: same user in two schools: X-School-Id picks each school's own zone
+    ok 3 - same user in two schools: X-School-Id picks each school's own zone
+      ---
+      duration_ms: 5.880473
+      ...
+    # Subtest: empty school.timezone -> null (never "")
+    ok 4 - empty school.timezone -> null (never "")
+      ---
+      duration_ms: 2.650156
+      ...
+    # Subtest: NULL school.timezone -> null
+    ok 5 - NULL school.timezone -> null
+      ---
+      duration_ms: 6.735997
+      ...
+    # Subtest: no cross-tenant leak: other-tenant school zone never returned
+    ok 6 - no cross-tenant leak: other-tenant school zone never returned
+      ---
+      duration_ms: 8.788345
+      ...
+    # Subtest: real responses validate against MeResponse membership items + fixtures shape
+    ok 7 - real responses validate against MeResponse membership items + fixtures shape
+      ---
+      duration_ms: 5.524547
+      ...
+    1..7
+ok 6 - P2-094b GET /v1/me memberships[].timezone (pglite)
+  ---
+  duration_ms: 2033.793634
+  type: 'suite'
+  ...
+1..6
+# tests 30
+# suites 6
+# pass 29
+# fail 0
+# cancelled 0
+# skipped 1
+# todo 0
+# duration_ms 2980.757704

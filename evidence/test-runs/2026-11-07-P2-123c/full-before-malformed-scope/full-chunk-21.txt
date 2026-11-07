@@ -1,0 +1,205 @@
+TAP version 13
+# Subtest: P2-048f eligible owners (sqljs)
+    # Subtest: contract on this base: GET path, operationId, schemas present
+    ok 1 - contract on this base: GET path, operationId, schemas present
+      ---
+      duration_ms: 1.414662
+      ...
+    # Subtest: school_admin and exception_operator get the list; 200 validates EligibleExceptionOwnersResponse; read-only
+    ok 2 - school_admin and exception_operator get the list; 200 validates EligibleExceptionOwnersResponse; read-only
+      ---
+      duration_ms: 37.548676
+      ...
+    # Subtest: rcc_operator, pickup_staff, classroom_staff, enhanced_verifier, guardian → 403 ROLE_DENIED (ErrorBody); unauthenticated → 401
+    ok 3 - rcc_operator, pickup_staff, classroom_staff, enhanced_verifier, guardian → 403 ROLE_DENIED (ErrorBody); unauthenticated → 401
+      ---
+      duration_ms: 13.704756
+      ...
+    # Subtest: unknown, malformed, and other-school exception → 404 NOT_FOUND
+    ok 4 - unknown, malformed, and other-school exception → 404 NOT_FOUND
+      ---
+      duration_ms: 8.190044
+      ...
+    # Subtest: list is exactly the eligible owners (school_admin/exception_operator) at this school: excludes inactive membership, other-school, guardian-only, no-role, deactivated app_user
+    ok 5 - list is exactly the eligible owners (school_admin/exception_operator) at this school: excludes inactive membership, other-school, guardian-only, no-role, deactivated app_user
+      ---
+      duration_ms: 7.426154
+      ...
+    # Subtest: no contact fields: each item has exactly userId, displayName, roles; no email or phone anywhere in the body
+    ok 6 - no contact fields: each item has exactly userId, displayName, roles; no email or phone anywhere in the body
+      ---
+      duration_ms: 7.414633
+      ...
+    # Subtest: parity: every listed user is accepted by POST .../owner; every unlisted Oak member and sampled outsiders get 422 OWNER_NOT_ELIGIBLE
+    ok 7 - parity: every listed user is accepted by POST .../owner; every unlisted Oak member and sampled outsiders get 422 OWNER_NOT_ELIGIBLE
+      ---
+      duration_ms: 47.718526
+      ...
+    # Subtest: deactivated app_user (active staff membership) → POST .../owner 422 OWNER_NOT_ELIGIBLE; deactivating a listed user removes them from both routes
+    ok 8 - deactivated app_user (active staff membership) → POST .../owner 422 OWNER_NOT_ELIGIBLE; deactivating a listed user removes them from both routes
+      ---
+      duration_ms: 14.540866
+      ...
+    # Subtest: current owner is listed iff eligible; listing grants nothing (membership roles unchanged)
+    ok 9 - current owner is listed iff eligible; listing grants nothing (membership roles unchanged)
+      ---
+      duration_ms: 9.515121
+      ...
+    1..9
+ok 1 - P2-048f eligible owners (sqljs)
+  ---
+  duration_ms: 270.666691
+  type: 'suite'
+  ...
+# Subtest: P2-048f eligible owners (pglite)
+    # Subtest: contract on this base: GET path, operationId, schemas present
+    ok 1 - contract on this base: GET path, operationId, schemas present
+      ---
+      duration_ms: 0.903677
+      ...
+    # Subtest: school_admin and exception_operator get the list; 200 validates EligibleExceptionOwnersResponse; read-only
+    ok 2 - school_admin and exception_operator get the list; 200 validates EligibleExceptionOwnersResponse; read-only
+      ---
+      duration_ms: 50.370391
+      ...
+    # Subtest: rcc_operator, pickup_staff, classroom_staff, enhanced_verifier, guardian → 403 ROLE_DENIED (ErrorBody); unauthenticated → 401
+    ok 3 - rcc_operator, pickup_staff, classroom_staff, enhanced_verifier, guardian → 403 ROLE_DENIED (ErrorBody); unauthenticated → 401
+      ---
+      duration_ms: 32.155623
+      ...
+    # Subtest: unknown, malformed, and other-school exception → 404 NOT_FOUND
+    ok 4 - unknown, malformed, and other-school exception → 404 NOT_FOUND
+      ---
+      duration_ms: 24.385409
+      ...
+    # Subtest: list is exactly the eligible owners (school_admin/exception_operator) at this school: excludes inactive membership, other-school, guardian-only, no-role, deactivated app_user
+    ok 5 - list is exactly the eligible owners (school_admin/exception_operator) at this school: excludes inactive membership, other-school, guardian-only, no-role, deactivated app_user
+      ---
+      duration_ms: 26.218086
+      ...
+    # Subtest: no contact fields: each item has exactly userId, displayName, roles; no email or phone anywhere in the body
+    ok 6 - no contact fields: each item has exactly userId, displayName, roles; no email or phone anywhere in the body
+      ---
+      duration_ms: 20.829322
+      ...
+    # Subtest: parity: every listed user is accepted by POST .../owner; every unlisted Oak member and sampled outsiders get 422 OWNER_NOT_ELIGIBLE
+    ok 7 - parity: every listed user is accepted by POST .../owner; every unlisted Oak member and sampled outsiders get 422 OWNER_NOT_ELIGIBLE
+      ---
+      duration_ms: 221.050802
+      ...
+    # Subtest: deactivated app_user (active staff membership) → POST .../owner 422 OWNER_NOT_ELIGIBLE; deactivating a listed user removes them from both routes
+    ok 8 - deactivated app_user (active staff membership) → POST .../owner 422 OWNER_NOT_ELIGIBLE; deactivating a listed user removes them from both routes
+      ---
+      duration_ms: 32.698226
+      ...
+    # Subtest: current owner is listed iff eligible; listing grants nothing (membership roles unchanged)
+    ok 9 - current owner is listed iff eligible; listing grants nothing (membership roles unchanged)
+      ---
+      duration_ms: 38.390749
+      ...
+    1..9
+ok 2 - P2-048f eligible owners (pglite)
+  ---
+  duration_ms: 2392.76961
+  type: 'suite'
+  ...
+# Subtest: P2-015 Enhanced seed post-consume / pre-physical readiness
+    # Subtest: seed has Jordan ready_for_pickup on Enhanced visit with authz + verification
+    ok 1 - seed has Jordan ready_for_pickup on Enhanced visit with authz + verification
+      ---
+      duration_ms: 19.192605
+      ...
+    # Subtest: reserve→commit then handoff → confirm-physical reaches handed_over
+    ok 2 - reserve→commit then handoff → confirm-physical reaches handed_over
+      ---
+      duration_ms: 58.883887
+      ...
+    1..2
+ok 3 - P2-015 Enhanced seed post-consume / pre-physical readiness
+  ---
+  duration_ms: 197.168448
+  type: 'suite'
+  ...
+# Subtest: P2-042b emitted event payloads match P2-041 contracts (sqljs)
+    # Subtest: contract schemas exist for all three P2-041 event types and fixtures validate
+    ok 1 - contract schemas exist for all three P2-041 event types and fixtures validate
+      ---
+      duration_ms: 2.998554
+      ...
+    # Subtest: session.closed via POST /v1/sessions/{id}/close (school_admin)
+    ok 2 - session.closed via POST /v1/sessions/{id}/close (school_admin)
+      ---
+      duration_ms: 24.195322
+      ...
+    # Subtest: session.reopened via POST /v1/sessions/{id}/reopen (school_admin)
+    ok 3 - session.reopened via POST /v1/sessions/{id}/reopen (school_admin)
+      ---
+      duration_ms: 7.657529
+      ...
+    # Subtest: exception.secondary_approved via POST /v1/exceptions/{id}/secondary-approvals (distinct reviewer)
+    ok 4 - exception.secondary_approved via POST /v1/exceptions/{id}/secondary-approvals (distinct reviewer)
+      ---
+      duration_ms: 13.628621
+      ...
+    # Subtest: session-less exception: sessionId is null (never '') in GET detail/list, approval event, and outbox row
+    ok 5 - session-less exception: sessionId is null (never '') in GET detail/list, approval event, and outbox row
+      ---
+      duration_ms: 32.029545
+      ...
+    # Subtest: validator is strict: a drifted payload (extra, missing, wrong const) is rejected
+    ok 6 - validator is strict: a drifted payload (extra, missing, wrong const) is rejected
+      ---
+      duration_ms: 0.677242
+      ...
+    1..6
+ok 4 - P2-042b emitted event payloads match P2-041 contracts (sqljs)
+  ---
+  duration_ms: 206.140883
+  type: 'suite'
+  ...
+# Subtest: P2-042b emitted event payloads match P2-041 contracts (pglite)
+    # Subtest: contract schemas exist for all three P2-041 event types and fixtures validate
+    ok 1 - contract schemas exist for all three P2-041 event types and fixtures validate
+      ---
+      duration_ms: 2.40125
+      ...
+    # Subtest: session.closed via POST /v1/sessions/{id}/close (school_admin)
+    ok 2 - session.closed via POST /v1/sessions/{id}/close (school_admin)
+      ---
+      duration_ms: 39.731607
+      ...
+    # Subtest: session.reopened via POST /v1/sessions/{id}/reopen (school_admin)
+    ok 3 - session.reopened via POST /v1/sessions/{id}/reopen (school_admin)
+      ---
+      duration_ms: 16.667543
+      ...
+    # Subtest: exception.secondary_approved via POST /v1/exceptions/{id}/secondary-approvals (distinct reviewer)
+    ok 4 - exception.secondary_approved via POST /v1/exceptions/{id}/secondary-approvals (distinct reviewer)
+      ---
+      duration_ms: 44.741401
+      ...
+    # Subtest: session-less exception: sessionId is null (never '') in GET detail/list, approval event, and outbox row
+    ok 5 - session-less exception: sessionId is null (never '') in GET detail/list, approval event, and outbox row
+      ---
+      duration_ms: 43.3848
+      ...
+    # Subtest: validator is strict: a drifted payload (extra, missing, wrong const) is rejected
+    ok 6 - validator is strict: a drifted payload (extra, missing, wrong const) is rejected
+      ---
+      duration_ms: 1.530599
+      ...
+    1..6
+ok 5 - P2-042b emitted event payloads match P2-041 contracts (pglite)
+  ---
+  duration_ms: 2036.149821
+  type: 'suite'
+  ...
+1..5
+# tests 32
+# suites 5
+# pass 32
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3246.977093

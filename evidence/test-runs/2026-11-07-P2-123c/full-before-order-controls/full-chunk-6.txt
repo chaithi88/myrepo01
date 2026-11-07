@@ -1,0 +1,222 @@
+TAP version 13
+# Subtest: P2-065 close acknowledgement 500 cap (sqljs)
+    # Subtest: reasonForRemainingOpen 501 code points (ascii) → 422 VALIDATION, nothing written
+    ok 1 - reasonForRemainingOpen 501 code points (ascii) → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 49.934222
+      ...
+    # Subtest: reasonForRemainingOpen 501 code points (emoji) → 422 VALIDATION, nothing written
+    ok 2 - reasonForRemainingOpen 501 code points (emoji) → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 14.055008
+      ...
+    # Subtest: nextFollowUp 501 code points (ascii) → 422 VALIDATION, nothing written
+    ok 3 - nextFollowUp 501 code points (ascii) → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 8.274412
+      ...
+    # Subtest: nextFollowUp 501 code points (emoji) → 422 VALIDATION, nothing written
+    ok 4 - nextFollowUp 501 code points (emoji) → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 11.412874
+      ...
+    # Subtest: exactly 500 code points in both fields (emoji = 1000 UTF-16 units) → 200, stored untruncated
+    ok 5 - exactly 500 code points in both fields (emoji = 1000 UTF-16 units) → 200, stored untruncated
+      ---
+      duration_ms: 11.250618
+      ...
+    # Subtest: required-field rules unchanged: blank / missing / non-string → 422 VALIDATION
+    ok 6 - required-field rules unchanged: blank / missing / non-string → 422 VALIDATION
+      ---
+      duration_ms: 11.296229
+      ...
+    # Subtest: a stored pre-cap row with 2000-char acknowledgement fields still reads back (reopen) unchanged
+    ok 7 - a stored pre-cap row with 2000-char acknowledgement fields still reads back (reopen) unchanged
+      ---
+      duration_ms: 8.600301
+      ...
+    1..7
+ok 1 - P2-065 close acknowledgement 500 cap (sqljs)
+  ---
+  duration_ms: 281.853691
+  type: 'suite'
+  ...
+# Subtest: P2-065 close acknowledgement 500 cap (pglite)
+    # Subtest: reasonForRemainingOpen 501 code points (ascii) → 422 VALIDATION, nothing written
+    ok 1 - reasonForRemainingOpen 501 code points (ascii) → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 45.170703
+      ...
+    # Subtest: reasonForRemainingOpen 501 code points (emoji) → 422 VALIDATION, nothing written
+    ok 2 - reasonForRemainingOpen 501 code points (emoji) → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 27.196239
+      ...
+    # Subtest: nextFollowUp 501 code points (ascii) → 422 VALIDATION, nothing written
+    ok 3 - nextFollowUp 501 code points (ascii) → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 38.22922
+      ...
+    # Subtest: nextFollowUp 501 code points (emoji) → 422 VALIDATION, nothing written
+    ok 4 - nextFollowUp 501 code points (emoji) → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 27.619161
+      ...
+    # Subtest: exactly 500 code points in both fields (emoji = 1000 UTF-16 units) → 200, stored untruncated
+    ok 5 - exactly 500 code points in both fields (emoji = 1000 UTF-16 units) → 200, stored untruncated
+      ---
+      duration_ms: 35.21602
+      ...
+    # Subtest: required-field rules unchanged: blank / missing / non-string → 422 VALIDATION
+    ok 6 - required-field rules unchanged: blank / missing / non-string → 422 VALIDATION
+      ---
+      duration_ms: 30.737321
+      ...
+    # Subtest: a stored pre-cap row with 2000-char acknowledgement fields still reads back (reopen) unchanged
+    ok 7 - a stored pre-cap row with 2000-char acknowledgement fields still reads back (reopen) unchanged
+      ---
+      duration_ms: 32.730734
+      ...
+    1..7
+ok 2 - P2-065 close acknowledgement 500 cap (pglite)
+  ---
+  duration_ms: 2452.261459
+  type: 'suite'
+  ...
+# Subtest: P2-050e deactivated owner-at-create and secondary reviewer (sqljs)
+    # Subtest: create with a deactivated owner -> 422 OWNER_NOT_STAFF, nothing written
+    ok 1 - create with a deactivated owner -> 422 OWNER_NOT_STAFF, nothing written
+      ---
+      duration_ms: 5.987224
+      ...
+    # Subtest: create with an active owner is unchanged (201, in_progress, owner set); omitted owner stays open/null
+    ok 2 - create with an active owner is unchanged (201, in_progress, owner set); omitted owner stays open/null
+      ---
+      duration_ms: 6.04886
+      ...
+    # Subtest: create with a deactivated secondaryReviewerUserId -> 422 REVIEWER_NOT_QUALIFIED, nothing written
+    ok 3 - create with a deactivated secondaryReviewerUserId -> 422 REVIEWER_NOT_QUALIFIED, nothing written
+      ---
+      duration_ms: 4.645845
+      ...
+    # Subtest: owner deactivated after a successful create: a new create naming them is refused (eligibility is live)
+    ok 4 - owner deactivated after a successful create: a new create naming them is refused (eligibility is live)
+      ---
+      duration_ms: 5.135087
+      ...
+    # Subtest: deactivated reviewer: auth rejects over HTTP (401); at the data layer approval -> 403 ROLE_DENIED, nothing written
+    ok 5 - deactivated reviewer: auth rejects over HTTP (401); at the data layer approval -> 403 ROLE_DENIED, nothing written
+      ---
+      duration_ms: 16.86414
+      ...
+    # Subtest: approve, then deactivate the reviewer, then resolve -> SECONDARY_APPROVAL_INVALID; read shows not eligible
+    ok 6 - approve, then deactivate the reviewer, then resolve -> SECONDARY_APPROVAL_INVALID; read shows not eligible
+      ---
+      duration_ms: 17.469567
+      ...
+    # Subtest: reactivating the user restores eligibility (computed live, nothing persisted by the read)
+    ok 7 - reactivating the user restores eligibility (computed live, nothing persisted by the read)
+      ---
+      duration_ms: 9.809253
+      ...
+    # Subtest: existing separation still holds: proposer -> 403 SELF_APPROVAL_FORBIDDEN
+    ok 8 - existing separation still holds: proposer -> 403 SELF_APPROVAL_FORBIDDEN
+      ---
+      duration_ms: 6.349383
+      ...
+    1..8
+ok 3 - P2-050e deactivated owner-at-create and secondary reviewer (sqljs)
+  ---
+  duration_ms: 234.300245
+  type: 'suite'
+  ...
+# Subtest: P2-050e deactivated owner-at-create and secondary reviewer (pglite)
+    # Subtest: create with a deactivated owner -> 422 OWNER_NOT_STAFF, nothing written
+    ok 1 - create with a deactivated owner -> 422 OWNER_NOT_STAFF, nothing written
+      ---
+      duration_ms: 20.618419
+      ...
+    # Subtest: create with an active owner is unchanged (201, in_progress, owner set); omitted owner stays open/null
+    ok 2 - create with an active owner is unchanged (201, in_progress, owner set); omitted owner stays open/null
+      ---
+      duration_ms: 17.043267
+      ...
+    # Subtest: create with a deactivated secondaryReviewerUserId -> 422 REVIEWER_NOT_QUALIFIED, nothing written
+    ok 3 - create with a deactivated secondaryReviewerUserId -> 422 REVIEWER_NOT_QUALIFIED, nothing written
+      ---
+      duration_ms: 18.018184
+      ...
+    # Subtest: owner deactivated after a successful create: a new create naming them is refused (eligibility is live)
+    ok 4 - owner deactivated after a successful create: a new create naming them is refused (eligibility is live)
+      ---
+      duration_ms: 21.824967
+      ...
+    # Subtest: deactivated reviewer: auth rejects over HTTP (401); at the data layer approval -> 403 ROLE_DENIED, nothing written
+    ok 5 - deactivated reviewer: auth rejects over HTTP (401); at the data layer approval -> 403 ROLE_DENIED, nothing written
+      ---
+      duration_ms: 68.144211
+      ...
+    # Subtest: approve, then deactivate the reviewer, then resolve -> SECONDARY_APPROVAL_INVALID; read shows not eligible
+    ok 6 - approve, then deactivate the reviewer, then resolve -> SECONDARY_APPROVAL_INVALID; read shows not eligible
+      ---
+      duration_ms: 83.359444
+      ...
+    # Subtest: reactivating the user restores eligibility (computed live, nothing persisted by the read)
+    ok 7 - reactivating the user restores eligibility (computed live, nothing persisted by the read)
+      ---
+      duration_ms: 49.623748
+      ...
+    # Subtest: existing separation still holds: proposer -> 403 SELF_APPROVAL_FORBIDDEN
+    ok 8 - existing separation still holds: proposer -> 403 SELF_APPROVAL_FORBIDDEN
+      ---
+      duration_ms: 23.973942
+      ...
+    1..8
+ok 4 - P2-050e deactivated owner-at-create and secondary reviewer (pglite)
+  ---
+  duration_ms: 2545.20174
+  type: 'suite'
+  ...
+# Subtest: P2-094 invalid/denied delegate-pass null fields (sqljs)
+    # Subtest: invalid-token snapshots (unknown and empty token): schoolDate, windowStart, windowEnd and timezone are null, never ""
+    ok 1 - invalid-token snapshots (unknown and empty token): schoolDate, windowStart, windowEnd and timezone are null, never ""
+      ---
+      duration_ms: 27.810947
+      ...
+    # Subtest: denied snapshot (claim school != grant school): null schoolDate/windows/timezone, no other school leaked
+    ok 2 - denied snapshot (claim school != grant school): null schoolDate/windows/timezone, no other school leaked
+      ---
+      duration_ms: 3.575413
+      ...
+    1..2
+ok 5 - P2-094 invalid/denied delegate-pass null fields (sqljs)
+  ---
+  duration_ms: 141.493451
+  type: 'suite'
+  ...
+# Subtest: P2-094 invalid/denied delegate-pass null fields (pglite)
+    # Subtest: invalid-token snapshots (unknown and empty token): schoolDate, windowStart, windowEnd and timezone are null, never ""
+    ok 1 - invalid-token snapshots (unknown and empty token): schoolDate, windowStart, windowEnd and timezone are null, never ""
+      ---
+      duration_ms: 15.083987
+      ...
+    # Subtest: denied snapshot (claim school != grant school): null schoolDate/windows/timezone, no other school leaked
+    ok 2 - denied snapshot (claim school != grant school): null schoolDate/windows/timezone, no other school leaked
+      ---
+      duration_ms: 7.72283
+      ...
+    1..2
+ok 6 - P2-094 invalid/denied delegate-pass null fields (pglite)
+  ---
+  duration_ms: 2346.75523
+  type: 'suite'
+  ...
+1..6
+# tests 34
+# suites 6
+# pass 34
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3210.878449

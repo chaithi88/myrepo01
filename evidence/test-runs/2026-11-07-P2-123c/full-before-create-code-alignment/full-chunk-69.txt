@@ -1,0 +1,584 @@
+TAP version 13
+# Subtest: P2-101 NF-9/10/11 (sqljs)
+    # Subtest: NF-9c: first QR recording stamps actor_role=enhanced_verifier, source=qr_validate and writes one visit_party audit row
+    ok 1 - NF-9c: first QR recording stamps actor_role=enhanced_verifier, source=qr_validate and writes one visit_party audit row
+      ---
+      duration_ms: 26.255345
+      ...
+    # Subtest: NF-9c: re-validating the SAME delegation on the visit is idempotent (200, row and attribution unchanged, no new audit row)
+    ok 2 - NF-9c: re-validating the SAME delegation on the visit is idempotent (200, row and attribution unchanged, no new audit row)
+      ---
+      duration_ms: 8.34019
+      ...
+    # Subtest: Q3 decision 1: unbound guardian arrival is never silently replaced by QR
+    ok 3 - Q3 decision 1: unbound guardian arrival is never silently replaced by QR
+      ---
+      duration_ms: 14.471288
+      ...
+    # Subtest: NF-9b (S3): guardian reservation PENDING → QR 409 VISIT_PARTY_CONFLICT, nothing written; guardian then commits and hands off under the guardian party
+    ok 4 - NF-9b (S3): guardian reservation PENDING → QR 409 VISIT_PARTY_CONFLICT, nothing written; guardian then commits and hands off under the guardian party
+      ---
+      duration_ms: 23.91283
+      ...
+    # Subtest: NF-9b (S4): guardian reservation COMMITTED → QR 409 VISIT_PARTY_CONFLICT, nothing written; delegate cannot reserve on the visit
+    ok 5 - NF-9b (S4): guardian reservation COMMITTED → QR 409 VISIT_PARTY_CONFLICT, nothing written; delegate cannot reserve on the visit
+      ---
+      duration_ms: 14.429997
+      ...
+    # Subtest: NF-9b: delegation A reserved (pending) → delegation B QR 409 VISIT_PARTY_CONFLICT, nothing written; A then commits 200
+    ok 6 - NF-9b: delegation A reserved (pending) → delegation B QR 409 VISIT_PARTY_CONFLICT, nothing written; A then commits 200
+      ---
+      duration_ms: 12.922758
+      ...
+    # Subtest: NF-9b: the reserved delegation itself re-validating is not a conflict (200, nothing written)
+    ok 7 - NF-9b: the reserved delegation itself re-validating is not a conflict (200, nothing written)
+      ---
+      duration_ms: 8.869742
+      ...
+    # Subtest: Q3 decision 1: expired guardian reservation does not permit QR overwrite
+    ok 8 - Q3 decision 1: expired guardian reservation does not permit QR overwrite
+      ---
+      duration_ms: 8.633737
+      ...
+# [P2-101 NF-9a race sqljs] rounds=4 {"r2":{"arrival":4,"qr":0},"r3":{"arrival":4,"qr":0},"ok":8,"conflicts":12,"fiveXX":0,"otherStatus":0,"rowCountBad":0,"attributionBad":0,"auditBad":0}
+    # Subtest: NF-9a race: fresh visit, guardian arrival vs QR (x2) and arrival vs 2 QRs (x3), 4 rounds each — no 5xx, one row, attribution matches party
+    ok 9 - NF-9a race: fresh visit, guardian arrival vs QR (x2) and arrival vs 2 QRs (x3), 4 rounds each — no 5xx, one row, attribution matches party
+      ---
+      duration_ms: 43.41085
+      ...
+# [P2-101 NF-9b race sqljs] rounds=4 {"neutralRouteCommits":4,"delegationRouteCommits":0,"qrConflict":4,"qrOverwrite":0,"mixed":0,"fiveXX":0}
+    # Subtest: NF-9b race: guardian arrived; party-neutral reserve→commit vs QR→delegation-route reserve→commit, 4 rounds — no 5xx, 0 mixed bindings, ≤1 commit
+    ok 10 - NF-9b race: guardian arrived; party-neutral reserve→commit vs QR→delegation-route reserve→commit, 4 rounds — no 5xx, 0 mixed bindings, ≤1 commit
+      ---
+      duration_ms: 42.492477
+      ...
+    # Subtest: NF-10 (A4a): verification of an unrelated authorization revision (999) → handoff 403 DRIVER_VERIFICATION_REQUIRED, nothing written (named and unnamed)
+    ok 11 - NF-10 (A4a): verification of an unrelated authorization revision (999) → handoff 403 DRIVER_VERIFICATION_REQUIRED, nothing written (named and unnamed)
+      ---
+      duration_ms: 21.748504
+      ...
+    # Subtest: NF-10 (A4c): verification recorded BEFORE the party arrived → 403 DRIVER_VERIFICATION_REQUIRED; a verification after arrival → 200
+    ok 12 - NF-10 (A4c): verification recorded BEFORE the party arrived → 403 DRIVER_VERIFICATION_REQUIRED; a verification after arrival → 200
+      ---
+      duration_ms: 14.143428
+      ...
+    # Subtest: NF-10 (A4b legacy fixture): old verification does not authorize a changed party; fresh verification required
+    ok 13 - NF-10 (A4b legacy fixture): old verification does not authorize a changed party; fresh verification required
+      ---
+      duration_ms: 14.756844
+      ...
+    # Subtest: NF-10 order kept: no verification → DRIVER_VERIFICATION_REQUIRED before AUTHORIZATION_INVALID; verified but no commit → AUTHORIZATION_INVALID
+    ok 14 - NF-10 order kept: no verification → DRIVER_VERIFICATION_REQUIRED before AUTHORIZATION_INVALID; verified but no commit → AUTHORIZATION_INVALID
+      ---
+      duration_ms: 8.748623
+      ...
+    # Subtest: NF-10: verification on another visit never counts (named → 403 DRIVER_VERIFICATION_REQUIRED)
+    ok 15 - NF-10: verification on another visit never counts (named → 403 DRIVER_VERIFICATION_REQUIRED)
+      ---
+      duration_ms: 9.689171
+      ...
+    # Subtest: NF-11 (R8): commit delegation C with delegation A's stored scoped key → 409 IDEMPOTENCY_KEY_REUSE, nothing written, A's ids not disclosed
+    ok 16 - NF-11 (R8): commit delegation C with delegation A's stored scoped key → 409 IDEMPOTENCY_KEY_REUSE, nothing written, A's ids not disclosed
+      ---
+      duration_ms: 18.123748
+      ...
+    # Subtest: NF-11 (R8 legacy raw key): a committed legacy reservation stored under a raw key never replays for another delegation → 409 IDEMPOTENCY_KEY_REUSE
+    ok 17 - NF-11 (R8 legacy raw key): a committed legacy reservation stored under a raw key never replays for another delegation → 409 IDEMPOTENCY_KEY_REUSE
+      ---
+      duration_ms: 14.203104
+      ...
+    # Subtest: NF-11 positive: same delegation, same Idempotency-Key, same body → 200 replay with the same commit
+    ok 18 - NF-11 positive: same delegation, same Idempotency-Key, same body → 200 replay with the same commit
+      ---
+      duration_ms: 7.420251
+      ...
+    1..18
+ok 1 - P2-101 NF-9/10/11 (sqljs)
+  ---
+  duration_ms: 478.158209
+  type: 'suite'
+  ...
+# Subtest: P2-101 NF-9/10/11 (pglite)
+    # Subtest: NF-9c: first QR recording stamps actor_role=enhanced_verifier, source=qr_validate and writes one visit_party audit row
+    ok 1 - NF-9c: first QR recording stamps actor_role=enhanced_verifier, source=qr_validate and writes one visit_party audit row
+      ---
+      duration_ms: 25.200945
+      ...
+    # Subtest: NF-9c: re-validating the SAME delegation on the visit is idempotent (200, row and attribution unchanged, no new audit row)
+    ok 2 - NF-9c: re-validating the SAME delegation on the visit is idempotent (200, row and attribution unchanged, no new audit row)
+      ---
+      duration_ms: 35.387743
+      ...
+    # Subtest: Q3 decision 1: unbound guardian arrival is never silently replaced by QR
+    ok 3 - Q3 decision 1: unbound guardian arrival is never silently replaced by QR
+      ---
+      duration_ms: 35.853371
+      ...
+    # Subtest: NF-9b (S3): guardian reservation PENDING → QR 409 VISIT_PARTY_CONFLICT, nothing written; guardian then commits and hands off under the guardian party
+    ok 4 - NF-9b (S3): guardian reservation PENDING → QR 409 VISIT_PARTY_CONFLICT, nothing written; guardian then commits and hands off under the guardian party
+      ---
+      duration_ms: 88.436356
+      ...
+    # Subtest: NF-9b (S4): guardian reservation COMMITTED → QR 409 VISIT_PARTY_CONFLICT, nothing written; delegate cannot reserve on the visit
+    ok 5 - NF-9b (S4): guardian reservation COMMITTED → QR 409 VISIT_PARTY_CONFLICT, nothing written; delegate cannot reserve on the visit
+      ---
+      duration_ms: 65.001525
+      ...
+    # Subtest: NF-9b: delegation A reserved (pending) → delegation B QR 409 VISIT_PARTY_CONFLICT, nothing written; A then commits 200
+    ok 6 - NF-9b: delegation A reserved (pending) → delegation B QR 409 VISIT_PARTY_CONFLICT, nothing written; A then commits 200
+      ---
+      duration_ms: 65.211925
+      ...
+    # Subtest: NF-9b: the reserved delegation itself re-validating is not a conflict (200, nothing written)
+    ok 7 - NF-9b: the reserved delegation itself re-validating is not a conflict (200, nothing written)
+      ---
+      duration_ms: 40.496768
+      ...
+    # Subtest: Q3 decision 1: expired guardian reservation does not permit QR overwrite
+    ok 8 - Q3 decision 1: expired guardian reservation does not permit QR overwrite
+      ---
+      duration_ms: 42.181485
+      ...
+# [P2-101 NF-9a race pglite] rounds=4 {"r2":{"arrival":4,"qr":0},"r3":{"arrival":4,"qr":0},"ok":8,"conflicts":12,"fiveXX":0,"otherStatus":0,"rowCountBad":0,"attributionBad":0,"auditBad":0}
+    # Subtest: NF-9a race: fresh visit, guardian arrival vs QR (x2) and arrival vs 2 QRs (x3), 4 rounds each — no 5xx, one row, attribution matches party
+    ok 9 - NF-9a race: fresh visit, guardian arrival vs QR (x2) and arrival vs 2 QRs (x3), 4 rounds each — no 5xx, one row, attribution matches party
+      ---
+      duration_ms: 221.90223
+      ...
+# [P2-101 NF-9b race pglite] rounds=4 {"neutralRouteCommits":4,"delegationRouteCommits":0,"qrConflict":4,"qrOverwrite":0,"mixed":0,"fiveXX":0}
+    # Subtest: NF-9b race: guardian arrived; party-neutral reserve→commit vs QR→delegation-route reserve→commit, 4 rounds — no 5xx, 0 mixed bindings, ≤1 commit
+    ok 10 - NF-9b race: guardian arrived; party-neutral reserve→commit vs QR→delegation-route reserve→commit, 4 rounds — no 5xx, 0 mixed bindings, ≤1 commit
+      ---
+      duration_ms: 191.600068
+      ...
+    # Subtest: NF-10 (A4a): verification of an unrelated authorization revision (999) → handoff 403 DRIVER_VERIFICATION_REQUIRED, nothing written (named and unnamed)
+    ok 11 - NF-10 (A4a): verification of an unrelated authorization revision (999) → handoff 403 DRIVER_VERIFICATION_REQUIRED, nothing written (named and unnamed)
+      ---
+      duration_ms: 84.718939
+      ...
+    # Subtest: NF-10 (A4c): verification recorded BEFORE the party arrived → 403 DRIVER_VERIFICATION_REQUIRED; a verification after arrival → 200
+    ok 12 - NF-10 (A4c): verification recorded BEFORE the party arrived → 403 DRIVER_VERIFICATION_REQUIRED; a verification after arrival → 200
+      ---
+      duration_ms: 81.502253
+      ...
+    # Subtest: NF-10 (A4b legacy fixture): old verification does not authorize a changed party; fresh verification required
+    ok 13 - NF-10 (A4b legacy fixture): old verification does not authorize a changed party; fresh verification required
+      ---
+      duration_ms: 86.588639
+      ...
+    # Subtest: NF-10 order kept: no verification → DRIVER_VERIFICATION_REQUIRED before AUTHORIZATION_INVALID; verified but no commit → AUTHORIZATION_INVALID
+    ok 14 - NF-10 order kept: no verification → DRIVER_VERIFICATION_REQUIRED before AUTHORIZATION_INVALID; verified but no commit → AUTHORIZATION_INVALID
+      ---
+      duration_ms: 38.512731
+      ...
+    # Subtest: NF-10: verification on another visit never counts (named → 403 DRIVER_VERIFICATION_REQUIRED)
+    ok 15 - NF-10: verification on another visit never counts (named → 403 DRIVER_VERIFICATION_REQUIRED)
+      ---
+      duration_ms: 52.773951
+      ...
+    # Subtest: NF-11 (R8): commit delegation C with delegation A's stored scoped key → 409 IDEMPOTENCY_KEY_REUSE, nothing written, A's ids not disclosed
+    ok 16 - NF-11 (R8): commit delegation C with delegation A's stored scoped key → 409 IDEMPOTENCY_KEY_REUSE, nothing written, A's ids not disclosed
+      ---
+      duration_ms: 82.8401
+      ...
+    # Subtest: NF-11 (R8 legacy raw key): a committed legacy reservation stored under a raw key never replays for another delegation → 409 IDEMPOTENCY_KEY_REUSE
+    ok 17 - NF-11 (R8 legacy raw key): a committed legacy reservation stored under a raw key never replays for another delegation → 409 IDEMPOTENCY_KEY_REUSE
+      ---
+      duration_ms: 76.501598
+      ...
+    # Subtest: NF-11 positive: same delegation, same Idempotency-Key, same body → 200 replay with the same commit
+    ok 18 - NF-11 positive: same delegation, same Idempotency-Key, same body → 200 replay with the same commit
+      ---
+      duration_ms: 41.246247
+      ...
+    1..18
+ok 2 - P2-101 NF-9/10/11 (pglite)
+  ---
+  duration_ms: 3373.349407
+  type: 'suite'
+  ...
+# Subtest: P2-042 A2 session close and reopen
+    # Subtest: rejects close for every missing requirement, in server-evaluated order
+    ok 1 - rejects close for every missing requirement, in server-evaluated order
+      ---
+      duration_ms: 73.038564
+      ...
+    # Subtest: denies rcc_operator, exception_operator, and pickup_staff close; version rules
+    ok 2 - denies rcc_operator, exception_operator, and pickup_staff close; version rules
+      ---
+      duration_ms: 6.489272
+      ...
+    # Subtest: closes with an immutable report; acknowledgement does not clear a hold, resolve, or collect
+    ok 3 - closes with an immutable report; acknowledgement does not clear a hold, resolve, or collect
+      ---
+      duration_ms: 10.575219
+      ...
+    # Subtest: reopen is school_admin only, separately audited, and changes nothing else
+    ok 4 - reopen is school_admin only, separately audited, and changes nothing else
+      ---
+      duration_ms: 11.533659
+      ...
+    # Subtest: a second close appends a new report; closure history is never rewritten
+    ok 5 - a second close appends a new report; closure history is never rewritten
+      ---
+      duration_ms: 3.106978
+      ...
+    1..5
+ok 3 - P2-042 A2 session close and reopen
+  ---
+  duration_ms: 288.45286
+  type: 'suite'
+  ...
+# Subtest: P2-042 B1 secondary approvals
+    # Subtest: setup: custody_restriction case proposed by a separate exception_operator
+    ok 1 - setup: custody_restriction case proposed by a separate exception_operator
+      ---
+      duration_ms: 9.724675
+      ...
+    # Subtest: denies non-roles, other schools, self-approval, break-glass, evidence, and custody text
+    ok 2 - denies non-roles, other schools, self-approval, break-glass, evidence, and custody text
+      ---
+      duration_ms: 20.280647
+      ...
+    # Subtest: records an authenticated approval that does not resolve or enable the type
+    ok 3 - records an authenticated approval that does not resolve or enable the type
+      ---
+      duration_ms: 9.171869
+      ...
+    # Subtest: a changed proposal or evidence revision invalidates the prior approval
+    ok 4 - a changed proposal or evidence revision invalidates the prior approval
+      ---
+      duration_ms: 6.384357
+      ...
+    # Subtest: naming a reviewer is not approval; a reviewer who loses the role no longer counts
+    ok 5 - naming a reviewer is not approval; a reviewer who loses the role no longer counts
+      ---
+      duration_ms: 8.916065
+      ...
+    # Subtest: no other eligible reviewer: a non-conflicted caller gets 409 NO_ELIGIBLE_REVIEWER only via role loss; the proposer gets 403 first
+    ok 6 - no other eligible reviewer: a non-conflicted caller gets 409 NO_ELIGIBLE_REVIEWER only via role loss; the proposer gets 403 first
+      ---
+      duration_ms: 6.204732
+      ...
+    1..6
+ok 4 - P2-042 B1 secondary approvals
+  ---
+  duration_ms: 61.196717
+  type: 'suite'
+  ...
+# Subtest: P2-042 C3 per-type enforcement, D1, E1
+    # Subtest: every one of the 12 types gets its single C3 row and the right refusal
+    ok 1 - every one of the 12 types gets its single C3 row and the right refusal
+      ---
+      duration_ms: 48.393353
+      ...
+    # Subtest: D1: non-empty evidence refs are EVIDENCE_REGISTRY_UNAVAILABLE; empty is EVIDENCE_REQUIRED where required
+    ok 2 - D1: non-empty evidence refs are EVIDENCE_REGISTRY_UNAVAILABLE; empty is EVIDENCE_REQUIRED where required
+      ---
+      duration_ms: 5.183219
+      ...
+    # Subtest: E1: custody text is rejected on create, resolve, close, reopen, and approval
+    ok 3 - E1: custody text is rejected on create, resolve, close, reopen, and approval
+      ---
+      duration_ms: 6.191141
+      ...
+    1..3
+ok 5 - P2-042 C3 per-type enforcement, D1, E1
+  ---
+  duration_ms: 60.005801
+  type: 'suite'
+  ...
+# Subtest: P2-042 mismatched_tag_plate disassociation is not exception resolution
+    # Subtest: RCC visit resolve unknown:true persists a disassociation; the case stays open until a separate resolve
+    ok 1 - RCC visit resolve unknown:true persists a disassociation; the case stays open until a separate resolve
+      ---
+      duration_ms: 13.159594
+      ...
+    # Subtest: without a disassociation and with the visit already resolved, the workflow target is missing
+    ok 2 - without a disassociation and with the visit already resolved, the workflow target is missing
+      ---
+      duration_ms: 6.333501
+      ...
+    1..2
+ok 6 - P2-042 mismatched_tag_plate disassociation is not exception resolution
+  ---
+  duration_ms: 19.689068
+  type: 'suite'
+  ...
+# Subtest: P2-042 role boundaries
+    # Subtest: Oak RCC stays rcc_operator + pickup_staff; seeded cover user stays pickup_staff
+    ok 1 - Oak RCC stays rcc_operator + pickup_staff; seeded cover user stays pickup_staff
+      ---
+      duration_ms: 2.085946
+      ...
+    1..1
+ok 7 - P2-042 role boundaries
+  ---
+  duration_ms: 2.175518
+  type: 'suite'
+  ...
+# Subtest: P2-066 isValidSchoolDate unit
+    # Subtest: accepts real dates, rejects impossible/malformed
+    ok 1 - accepts real dates, rejects impossible/malformed
+      ---
+      duration_ms: 0.719093
+      ...
+    1..1
+ok 8 - P2-066 isValidSchoolDate unit
+  ---
+  duration_ms: 1.537309
+  type: 'suite'
+  ...
+# Subtest: P2-066 school date validation (sqljs)
+    # Subtest: POST /v1/sessions schoolDate="2026-02-30" → 422 VALIDATION, nothing written
+    ok 1 - POST /v1/sessions schoolDate="2026-02-30" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 20.860865
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2026-13-01" → 422 VALIDATION, nothing written
+    ok 2 - POST /v1/sessions schoolDate="2026-13-01" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 2.278833
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2026-00-10" → 422 VALIDATION, nothing written
+    ok 3 - POST /v1/sessions schoolDate="2026-00-10" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 1.668195
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2026-04-31" → 422 VALIDATION, nothing written
+    ok 4 - POST /v1/sessions schoolDate="2026-04-31" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 1.553911
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2027-09-32" → 422 VALIDATION, nothing written
+    ok 5 - POST /v1/sessions schoolDate="2027-09-32" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 1.912394
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2025-02-29" → 422 VALIDATION, nothing written
+    ok 6 - POST /v1/sessions schoolDate="2025-02-29" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 1.593796
+      ...
+    # Subtest: POST /v1/sessions schoolDate="not-a-date" → 422 VALIDATION, nothing written
+    ok 7 - POST /v1/sessions schoolDate="not-a-date" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 2.98475
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2026-2-3" → 422 VALIDATION, nothing written
+    ok 8 - POST /v1/sessions schoolDate="2026-2-3" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 2.045124
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2026-02-03T00:00:00Z" → 422 VALIDATION, nothing written
+    ok 9 - POST /v1/sessions schoolDate="2026-02-03T00:00:00Z" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 2.028414
+      ...
+    # Subtest: POST /v1/sessions schoolDate="" → 422 VALIDATION, nothing written
+    ok 10 - POST /v1/sessions schoolDate="" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 2.022753
+      ...
+    # Subtest: POST /v1/sessions schoolDate="20260203" → 422 VALIDATION, nothing written
+    ok 11 - POST /v1/sessions schoolDate="20260203" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 1.683718
+      ...
+    # Subtest: POST /v1/sessions non-string schoolDate 12345 → 422 VALIDATION
+    ok 12 - POST /v1/sessions non-string schoolDate 12345 → 422 VALIDATION
+      ---
+      duration_ms: 1.610261
+      ...
+    # Subtest: POST /v1/sessions non-string schoolDate null → 422 VALIDATION
+    ok 13 - POST /v1/sessions non-string schoolDate null → 422 VALIDATION
+      ---
+      duration_ms: 1.611741
+      ...
+    # Subtest: POST /v1/sessions non-string schoolDate {"d":1} → 422 VALIDATION
+    ok 14 - POST /v1/sessions non-string schoolDate {"d":1} → 422 VALIDATION
+      ---
+      duration_ms: 1.357363
+      ...
+    # Subtest: POST /v1/sessions leap day 2028-02-29 → 201 (control)
+    ok 15 - POST /v1/sessions leap day 2028-02-29 → 201 (control)
+      ---
+      duration_ms: 2.836603
+      ...
+    # Subtest: POST /v1/delegations schoolDate=2026-02-30 → 422 VALIDATION, nothing written
+    ok 16 - POST /v1/delegations schoolDate=2026-02-30 → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 2.840038
+      ...
+    # Subtest: GET /v1/delegations?schoolDate=2026-02-30 → 422 VALIDATION
+    ok 17 - GET /v1/delegations?schoolDate=2026-02-30 → 422 VALIDATION
+      ---
+      duration_ms: 1.834391
+      ...
+    # Subtest: POST /v1/delegations schoolDate=2026-13-01 → 422 VALIDATION, nothing written
+    ok 18 - POST /v1/delegations schoolDate=2026-13-01 → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 2.291259
+      ...
+    # Subtest: GET /v1/delegations?schoolDate=2026-13-01 → 422 VALIDATION
+    ok 19 - GET /v1/delegations?schoolDate=2026-13-01 → 422 VALIDATION
+      ---
+      duration_ms: 1.451968
+      ...
+    # Subtest: POST /v1/delegations schoolDate=garbage → 422 VALIDATION, nothing written
+    ok 20 - POST /v1/delegations schoolDate=garbage → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 1.978504
+      ...
+    # Subtest: GET /v1/delegations?schoolDate=garbage → 422 VALIDATION
+    ok 21 - GET /v1/delegations?schoolDate=garbage → 422 VALIDATION
+      ---
+      duration_ms: 1.072024
+      ...
+    # Subtest: GET /v1/delegations?schoolDate=<seed date> → 200 (control)
+    ok 22 - GET /v1/delegations?schoolDate=<seed date> → 200 (control)
+      ---
+      duration_ms: 1.828998
+      ...
+    # Subtest: GET /v1/pickup-plan-change-requests?schoolDate=2026-02-30 → 422 VALIDATION (was shape-only)
+    ok 23 - GET /v1/pickup-plan-change-requests?schoolDate=2026-02-30 → 422 VALIDATION (was shape-only)
+      ---
+      duration_ms: 1.073574
+      ...
+    1..23
+ok 9 - P2-066 school date validation (sqljs)
+  ---
+  duration_ms: 270.145545
+  type: 'suite'
+  ...
+# Subtest: P2-066 school date validation (pglite)
+    # Subtest: POST /v1/sessions schoolDate="2026-02-30" → 422 VALIDATION, nothing written
+    ok 1 - POST /v1/sessions schoolDate="2026-02-30" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 11.795072
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2026-13-01" → 422 VALIDATION, nothing written
+    ok 2 - POST /v1/sessions schoolDate="2026-13-01" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 4.260033
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2026-00-10" → 422 VALIDATION, nothing written
+    ok 3 - POST /v1/sessions schoolDate="2026-00-10" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 3.854206
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2026-04-31" → 422 VALIDATION, nothing written
+    ok 4 - POST /v1/sessions schoolDate="2026-04-31" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 4.131999
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2027-09-32" → 422 VALIDATION, nothing written
+    ok 5 - POST /v1/sessions schoolDate="2027-09-32" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 3.828418
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2025-02-29" → 422 VALIDATION, nothing written
+    ok 6 - POST /v1/sessions schoolDate="2025-02-29" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 3.806994
+      ...
+    # Subtest: POST /v1/sessions schoolDate="not-a-date" → 422 VALIDATION, nothing written
+    ok 7 - POST /v1/sessions schoolDate="not-a-date" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 8.033911
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2026-2-3" → 422 VALIDATION, nothing written
+    ok 8 - POST /v1/sessions schoolDate="2026-2-3" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 3.618578
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2026-02-03T00:00:00Z" → 422 VALIDATION, nothing written
+    ok 9 - POST /v1/sessions schoolDate="2026-02-03T00:00:00Z" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 3.586188
+      ...
+    # Subtest: POST /v1/sessions schoolDate="" → 422 VALIDATION, nothing written
+    ok 10 - POST /v1/sessions schoolDate="" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 3.622373
+      ...
+    # Subtest: POST /v1/sessions schoolDate="20260203" → 422 VALIDATION, nothing written
+    ok 11 - POST /v1/sessions schoolDate="20260203" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 3.659325
+      ...
+    # Subtest: POST /v1/sessions non-string schoolDate 12345 → 422 VALIDATION
+    ok 12 - POST /v1/sessions non-string schoolDate 12345 → 422 VALIDATION
+      ---
+      duration_ms: 2.479208
+      ...
+    # Subtest: POST /v1/sessions non-string schoolDate null → 422 VALIDATION
+    ok 13 - POST /v1/sessions non-string schoolDate null → 422 VALIDATION
+      ---
+      duration_ms: 2.628657
+      ...
+    # Subtest: POST /v1/sessions non-string schoolDate {"d":1} → 422 VALIDATION
+    ok 14 - POST /v1/sessions non-string schoolDate {"d":1} → 422 VALIDATION
+      ---
+      duration_ms: 2.531057
+      ...
+    # Subtest: POST /v1/sessions leap day 2028-02-29 → 201 (control)
+    ok 15 - POST /v1/sessions leap day 2028-02-29 → 201 (control)
+      ---
+      duration_ms: 7.624183
+      ...
+    # Subtest: POST /v1/delegations schoolDate=2026-02-30 → 422 VALIDATION, nothing written
+    ok 16 - POST /v1/delegations schoolDate=2026-02-30 → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 6.261616
+      ...
+    # Subtest: GET /v1/delegations?schoolDate=2026-02-30 → 422 VALIDATION
+    ok 17 - GET /v1/delegations?schoolDate=2026-02-30 → 422 VALIDATION
+      ---
+      duration_ms: 4.253178
+      ...
+    # Subtest: POST /v1/delegations schoolDate=2026-13-01 → 422 VALIDATION, nothing written
+    ok 18 - POST /v1/delegations schoolDate=2026-13-01 → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 5.357492
+      ...
+    # Subtest: GET /v1/delegations?schoolDate=2026-13-01 → 422 VALIDATION
+    ok 19 - GET /v1/delegations?schoolDate=2026-13-01 → 422 VALIDATION
+      ---
+      duration_ms: 3.425686
+      ...
+    # Subtest: POST /v1/delegations schoolDate=garbage → 422 VALIDATION, nothing written
+    ok 20 - POST /v1/delegations schoolDate=garbage → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 9.394806
+      ...
+    # Subtest: GET /v1/delegations?schoolDate=garbage → 422 VALIDATION
+    ok 21 - GET /v1/delegations?schoolDate=garbage → 422 VALIDATION
+      ---
+      duration_ms: 3.542654
+      ...
+    # Subtest: GET /v1/delegations?schoolDate=<seed date> → 200 (control)
+    ok 22 - GET /v1/delegations?schoolDate=<seed date> → 200 (control)
+      ---
+      duration_ms: 4.283771
+      ...
+    # Subtest: GET /v1/pickup-plan-change-requests?schoolDate=2026-02-30 → 422 VALIDATION (was shape-only)
+    ok 23 - GET /v1/pickup-plan-change-requests?schoolDate=2026-02-30 → 422 VALIDATION (was shape-only)
+      ---
+      duration_ms: 1.775944
+      ...
+    1..23
+ok 10 - P2-066 school date validation (pglite)
+  ---
+  duration_ms: 2159.261218
+  type: 'suite'
+  ...
+1..10
+# tests 100
+# suites 10
+# pass 100
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 4382.530133

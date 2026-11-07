@@ -1,0 +1,715 @@
+TAP version 13
+# Subtest: P2-107 invitation approve/deny/expire are atomic conditional transitions (sqljs)
+    # Subtest: X1 approve: invite lazy-expired between approve's check and its write -> 409 INVITATION_EXPIRED, expired, no relationship
+    ok 1 - X1 approve: invite lazy-expired between approve's check and its write -> 409 INVITATION_EXPIRED, expired, no relationship
+      ---
+      duration_ms: 34.460884
+      ...
+    # Subtest: X1 deny: invite lazy-expired between deny's check and its write -> 409 INVITATION_EXPIRED, stays expired
+    ok 2 - X1 deny: invite lazy-expired between deny's check and its write -> 409 INVITATION_EXPIRED, stays expired
+      ---
+      duration_ms: 8.83828
+      ...
+    # Subtest: X2 approve vs deny: a deny lands between approve's check and its write -> approve 409 INVITATION_NOT_OPEN, denied, no relationship
+    ok 3 - X2 approve vs deny: a deny lands between approve's check and its write -> approve 409 INVITATION_NOT_OPEN, denied, no relationship
+      ---
+      duration_ms: 10.443673
+      ...
+    # Subtest: X2 deny vs approve: an approve lands between deny's check and its write -> deny 409 INVITATION_NOT_OPEN, active with one relationship
+    ok 4 - X2 deny vs approve: an approve lands between deny's check and its write -> deny 409 INVITATION_NOT_OPEN, active with one relationship
+      ---
+      duration_ms: 8.219947
+      ...
+    # Subtest: X4 approve vs approve: a second approve lands between the first approve's check and its write -> one 200, one 409, exactly one relationship
+    ok 5 - X4 approve vs approve: a second approve lands between the first approve's check and its write -> one 200, one 409, exactly one relationship
+      ---
+      duration_ms: 7.831121
+      ...
+    # Subtest: X3 accept: invite lazy-expired between accept's check and its write -> 409 INVITATION_EXPIRED, not a 200 with an expired body
+    ok 6 - X3 accept: invite lazy-expired between accept's check and its write -> 409 INVITATION_EXPIRED, not a 200 with an expired body
+      ---
+      duration_ms: 6.702662
+      ...
+    # Subtest: L1 lazy expire never flips an approved or denied invitation, even after expires_at passes
+    ok 7 - L1 lazy expire never flips an approved or denied invitation, even after expires_at passes
+      ---
+      duration_ms: 13.295114
+      ...
+    # Subtest: C1 lazy-expire race across the expiry instant: 6 rounds of approve + accept + lazy-expiring read + approve
+    ok 8 - C1 lazy-expire race across the expiry instant: 6 rounds of approve + accept + lazy-expiring read + approve
+      ---
+      duration_ms: 309.833629
+      ...
+    # Subtest: C2 approve vs deny race (two admins, same expectedVersion): 6 rounds
+    ok 9 - C2 approve vs deny race (two admins, same expectedVersion): 6 rounds
+      ---
+      duration_ms: 36.737646
+      ...
+    # Subtest: C3 triple approve race (distinct keys, two admins): 4 rounds x3
+    ok 10 - C3 triple approve race (distinct keys, two admins): 4 rounds x3
+      ---
+      duration_ms: 23.789401
+      ...
+# P2-107[sqljs] STATS {"X1":"409/INVITATION_EXPIRED state=expired rels=0","X1deny":"409/INVITATION_EXPIRED state=expired rels=0","X2":"deny=200/ok approve=409/INVITATION_NOT_OPEN state=denied rels=0","X2deny":"approve=200/ok deny=409/INVITATION_NOT_OPEN state=active rels=1","X4":"inner=200/ok outer=409/INVITATION_NOT_OPEN state=active rels=1","X3":"409/INVITATION_EXPIRED state=expired accepted=false","C1":{"rounds":6,"histogram":{"409/INVITATION_EXPIRED":9,"200/ok":7,"409/INVITATION_NOT_ACCEPTED":8},"fiveXX":0,"approvedRounds":0,"bad":[]},"C2":{"rounds":6,"histogram":{"200/ok":6,"409/INVITATION_NOT_OPEN":6},"fiveXX":0,"bad":[]},"C3":{"rounds":4,"histogram":{"200/ok":4,"409/INVITATION_NOT_OPEN":8},"fiveXX":0,"bad":[]},"C4":{"rounds":6,"histogram":{"200/ok":10,"409/INVITATION_NOT_OPEN":3,"409/INVITATION_EXPIRED":5},"fiveXX":0,"bad":[]}}
+    # Subtest: C4 approve vs deny vs expire race (expiry instant inside the window): 6 rounds
+    ok 11 - C4 approve vs deny vs expire race (expiry instant inside the window): 6 rounds
+      ---
+      duration_ms: 207.019908
+      ...
+    1..11
+ok 1 - P2-107 invitation approve/deny/expire are atomic conditional transitions (sqljs)
+  ---
+  duration_ms: 853.58983
+  type: 'suite'
+  ...
+# Subtest: P2-107 invitation approve/deny/expire are atomic conditional transitions (pglite)
+    # Subtest: X1 approve: invite lazy-expired between approve's check and its write -> 409 INVITATION_EXPIRED, expired, no relationship
+    ok 1 - X1 approve: invite lazy-expired between approve's check and its write -> 409 INVITATION_EXPIRED, expired, no relationship
+      ---
+      duration_ms: 31.83443
+      ...
+    # Subtest: X1 deny: invite lazy-expired between deny's check and its write -> 409 INVITATION_EXPIRED, stays expired
+    ok 2 - X1 deny: invite lazy-expired between deny's check and its write -> 409 INVITATION_EXPIRED, stays expired
+      ---
+      duration_ms: 21.336315
+      ...
+    # Subtest: X2 approve vs deny: a deny lands between approve's check and its write -> approve 409 INVITATION_NOT_OPEN, denied, no relationship
+    ok 3 - X2 approve vs deny: a deny lands between approve's check and its write -> approve 409 INVITATION_NOT_OPEN, denied, no relationship
+      ---
+      duration_ms: 21.167146
+      ...
+    # Subtest: X2 deny vs approve: an approve lands between deny's check and its write -> deny 409 INVITATION_NOT_OPEN, active with one relationship
+    ok 4 - X2 deny vs approve: an approve lands between deny's check and its write -> deny 409 INVITATION_NOT_OPEN, active with one relationship
+      ---
+      duration_ms: 24.55853
+      ...
+    # Subtest: X4 approve vs approve: a second approve lands between the first approve's check and its write -> one 200, one 409, exactly one relationship
+    ok 5 - X4 approve vs approve: a second approve lands between the first approve's check and its write -> one 200, one 409, exactly one relationship
+      ---
+      duration_ms: 20.46468
+      ...
+    # Subtest: X3 accept: invite lazy-expired between accept's check and its write -> 409 INVITATION_EXPIRED, not a 200 with an expired body
+    ok 6 - X3 accept: invite lazy-expired between accept's check and its write -> 409 INVITATION_EXPIRED, not a 200 with an expired body
+      ---
+      duration_ms: 20.665017
+      ...
+    # Subtest: L1 lazy expire never flips an approved or denied invitation, even after expires_at passes
+    ok 7 - L1 lazy expire never flips an approved or denied invitation, even after expires_at passes
+      ---
+      duration_ms: 34.912113
+      ...
+    # Subtest: C1 lazy-expire race across the expiry instant: 6 rounds of approve + accept + lazy-expiring read + approve
+    ok 8 - C1 lazy-expire race across the expiry instant: 6 rounds of approve + accept + lazy-expiring read + approve
+      ---
+      duration_ms: 361.752288
+      ...
+    # Subtest: C2 approve vs deny race (two admins, same expectedVersion): 6 rounds
+    ok 9 - C2 approve vs deny race (two admins, same expectedVersion): 6 rounds
+      ---
+      duration_ms: 109.646373
+      ...
+    # Subtest: C3 triple approve race (distinct keys, two admins): 4 rounds x3
+    ok 10 - C3 triple approve race (distinct keys, two admins): 4 rounds x3
+      ---
+      duration_ms: 87.044145
+      ...
+# P2-107[pglite] STATS {"X1":"409/INVITATION_EXPIRED state=expired rels=0","X1deny":"409/INVITATION_EXPIRED state=expired rels=0","X2":"deny=200/ok approve=409/INVITATION_NOT_OPEN state=denied rels=0","X2deny":"approve=200/ok deny=409/INVITATION_NOT_OPEN state=active rels=1","X4":"inner=200/ok outer=409/INVITATION_NOT_OPEN state=active rels=1","X3":"409/INVITATION_EXPIRED state=expired accepted=false","C1":{"rounds":6,"histogram":{"409/INVITATION_EXPIRED":12,"200/ok":6,"409/INVITATION_NOT_ACCEPTED":6},"fiveXX":0,"approvedRounds":0,"bad":[]},"C2":{"rounds":6,"histogram":{"200/ok":6,"409/INVITATION_NOT_OPEN":6},"fiveXX":0,"bad":[]},"C3":{"rounds":4,"histogram":{"200/ok":4,"409/INVITATION_NOT_OPEN":8},"fiveXX":0,"bad":[]},"C4":{"rounds":6,"histogram":{"200/ok":9,"409/INVITATION_EXPIRED":9},"fiveXX":0,"bad":[]}}
+    # Subtest: C4 approve vs deny vs expire race (expiry instant inside the window): 6 rounds
+    ok 11 - C4 approve vs deny vs expire race (expiry instant inside the window): 6 rounds
+      ---
+      duration_ms: 285.039323
+      ...
+    1..11
+ok 2 - P2-107 invitation approve/deny/expire are atomic conditional transitions (pglite)
+  ---
+  duration_ms: 3224.713694
+  type: 'suite'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-123c","file":"/workspace/rideguard-wt-backend-P2-123c/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55331,"urlHost":"127.0.0.1","urlPort":55331,"url":"postgresql://rg_p2123c:***@127.0.0.1:55331/rg_p2123c_6434ec9ff8674113","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55331,"current_database":"rg_p2123c_6434ec9ff8674113","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-07T22:43:53.888Z"}
+# Subtest: P2-107 invitation approve/deny/expire are atomic conditional transitions (pg)
+    # Subtest: X1 approve: invite lazy-expired between approve's check and its write -> 409 INVITATION_EXPIRED, expired, no relationship
+    ok 1 - X1 approve: invite lazy-expired between approve's check and its write -> 409 INVITATION_EXPIRED, expired, no relationship
+      ---
+      duration_ms: 15.108545
+      ...
+    # Subtest: X1 deny: invite lazy-expired between deny's check and its write -> 409 INVITATION_EXPIRED, stays expired
+    ok 2 - X1 deny: invite lazy-expired between deny's check and its write -> 409 INVITATION_EXPIRED, stays expired
+      ---
+      duration_ms: 11.196965
+      ...
+    # Subtest: X2 approve vs deny: a deny lands between approve's check and its write -> approve 409 INVITATION_NOT_OPEN, denied, no relationship
+    ok 3 - X2 approve vs deny: a deny lands between approve's check and its write -> approve 409 INVITATION_NOT_OPEN, denied, no relationship
+      ---
+      duration_ms: 13.371871
+      ...
+    # Subtest: X2 deny vs approve: an approve lands between deny's check and its write -> deny 409 INVITATION_NOT_OPEN, active with one relationship
+    ok 4 - X2 deny vs approve: an approve lands between deny's check and its write -> deny 409 INVITATION_NOT_OPEN, active with one relationship
+      ---
+      duration_ms: 10.487955
+      ...
+    # Subtest: X4 approve vs approve: a second approve lands between the first approve's check and its write -> one 200, one 409, exactly one relationship
+    ok 5 - X4 approve vs approve: a second approve lands between the first approve's check and its write -> one 200, one 409, exactly one relationship
+      ---
+      duration_ms: 10.332512
+      ...
+    # Subtest: X3 accept: invite lazy-expired between accept's check and its write -> 409 INVITATION_EXPIRED, not a 200 with an expired body
+    ok 6 - X3 accept: invite lazy-expired between accept's check and its write -> 409 INVITATION_EXPIRED, not a 200 with an expired body
+      ---
+      duration_ms: 8.667821
+      ...
+    # Subtest: L1 lazy expire never flips an approved or denied invitation, even after expires_at passes
+    ok 7 - L1 lazy expire never flips an approved or denied invitation, even after expires_at passes
+      ---
+      duration_ms: 18.952996
+      ...
+    # Subtest: C1 lazy-expire race across the expiry instant: 24 rounds of approve + accept + lazy-expiring read + approve
+    ok 8 - C1 lazy-expire race across the expiry instant: 24 rounds of approve + accept + lazy-expiring read + approve
+      ---
+      duration_ms: 1476.876044
+      ...
+    # Subtest: C2 approve vs deny race (two admins, same expectedVersion): 24 rounds
+    ok 9 - C2 approve vs deny race (two admins, same expectedVersion): 24 rounds
+      ---
+      duration_ms: 243.122399
+      ...
+    # Subtest: C3 triple approve race (distinct keys, two admins): 12 rounds x3
+    ok 10 - C3 triple approve race (distinct keys, two admins): 12 rounds x3
+      ---
+      duration_ms: 117.3159
+      ...
+# P2-107[pg] STATS {"X1":"409/INVITATION_EXPIRED state=expired rels=0","X1deny":"409/INVITATION_EXPIRED state=expired rels=0","X2":"deny=200/ok approve=409/INVITATION_NOT_OPEN state=denied rels=0","X2deny":"approve=200/ok deny=409/INVITATION_NOT_OPEN state=active rels=1","X4":"inner=200/ok outer=409/INVITATION_NOT_OPEN state=active rels=1","X3":"409/INVITATION_EXPIRED state=expired accepted=false","C1":{"rounds":24,"histogram":{"409/INVITATION_EXPIRED":38,"200/ok":24,"409/INVITATION_NOT_ACCEPTED":34},"fiveXX":0,"approvedRounds":0,"bad":[]},"C2":{"rounds":24,"histogram":{"200/ok":24,"409/INVITATION_NOT_OPEN":24},"fiveXX":0,"bad":[]},"C3":{"rounds":12,"histogram":{"200/ok":12,"409/INVITATION_NOT_OPEN":24},"fiveXX":0,"bad":[]},"C4":{"rounds":24,"histogram":{"200/ok":33,"409/INVITATION_NOT_OPEN":9,"409/INVITATION_EXPIRED":30},"fiveXX":0,"bad":[]}}
+    # Subtest: C4 approve vs deny vs expire race (expiry instant inside the window): 24 rounds
+    ok 11 - C4 approve vs deny vs expire race (expiry instant inside the window): 24 rounds
+      ---
+      duration_ms: 8925.552477
+      ...
+    1..11
+ok 3 - P2-107 invitation approve/deny/expire are atomic conditional transitions (pg)
+  ---
+  duration_ms: 11380.695502
+  type: 'suite'
+  ...
+# Subtest: P2-111 QR validate binds the pass's student to the visit (sqljs)
+    # Subtest: C control: the pass on a visit carrying its student -> 200 valid, one party row + one audit, not consumed
+    ok 1 - C control: the pass on a visit carrying its student -> 200 valid, one party row + one audit, not consumed
+      ---
+      duration_ms: 27.050649
+      ...
+    # Subtest: V1 same school: A's pass (Jordan) on B's visit (Bob only) -> refused, nothing written, not consumed
+    ok 2 - V1 same school: A's pass (Jordan) on B's visit (Bob only) -> refused, nothing written, not consumed
+      ---
+      duration_ms: 4.807459
+      ...
+    # Subtest: V2 same school: pass on a visit with no shared students (Alice + Bob) -> refused, nothing written
+    ok 3 - V2 same school: pass on a visit with no shared students (Alice + Bob) -> refused, nothing written
+      ---
+      duration_ms: 5.608936
+      ...
+    # Subtest: V2b same school: pass on a visit with no students at all -> refused, nothing written
+    ok 4 - V2b same school: pass on a visit with no students at all -> refused, nothing written
+      ---
+      duration_ms: 4.253284
+      ...
+    # Subtest: V3 multi-student visit, pass covers only some (Jordan + Bob) -> 200 valid for Jordan only; nothing recorded for Bob
+    ok 5 - V3 multi-student visit, pass covers only some (Jordan + Bob) -> 200 valid for Jordan only; nothing recorded for Bob
+      ---
+      duration_ms: 5.183616
+      ...
+    # Subtest: V3b sibling-only visit (Riley, same guardians) with Jordan's pass -> refused, nothing written
+    ok 6 - V3b sibling-only visit (Riley, same guardians) with Jordan's pass -> refused, nothing written
+      ---
+      duration_ms: 3.429592
+      ...
+    # Subtest: X1 cross-school: Oak verifier, Oak pass, Pine visit -> refused, nothing written
+    ok 7 - X1 cross-school: Oak verifier, Oak pass, Pine visit -> refused, nothing written
+      ---
+      duration_ms: 5.138501
+      ...
+# P2-111[sqljs] STATS {"C":{"status":200,"valid":true,"code":null,"consumedField":false,"visitPartyWritten":1,"partyRowsForPass":1,"reservationWritten":0,"auditWritten":1,"partyAuditWritten":1,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V1":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V2":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V2b":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V3":{"status":200,"valid":true,"code":null,"consumedField":false,"visitPartyWritten":1,"partyRowsForPass":1,"reservationWritten":0,"auditWritten":1,"partyAuditWritten":1,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V3b":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"X1":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"X2":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"}}
+    # Subtest: X2 cross-school: Pine staff on a Pine visit with an Oak pass -> refused, nothing written
+    ok 8 - X2 cross-school: Pine staff on a Pine visit with an Oak pass -> refused, nothing written
+      ---
+      duration_ms: 4.630905
+      ...
+    1..8
+ok 4 - P2-111 QR validate binds the pass's student to the visit (sqljs)
+  ---
+  duration_ms: 243.492553
+  type: 'suite'
+  ...
+# Subtest: P2-111 QR validate binds the pass's student to the visit (pglite)
+    # Subtest: C control: the pass on a visit carrying its student -> 200 valid, one party row + one audit, not consumed
+    ok 1 - C control: the pass on a visit carrying its student -> 200 valid, one party row + one audit, not consumed
+      ---
+      duration_ms: 42.844381
+      ...
+    # Subtest: V1 same school: A's pass (Jordan) on B's visit (Bob only) -> refused, nothing written, not consumed
+    ok 2 - V1 same school: A's pass (Jordan) on B's visit (Bob only) -> refused, nothing written, not consumed
+      ---
+      duration_ms: 20.496768
+      ...
+    # Subtest: V2 same school: pass on a visit with no shared students (Alice + Bob) -> refused, nothing written
+    ok 3 - V2 same school: pass on a visit with no shared students (Alice + Bob) -> refused, nothing written
+      ---
+      duration_ms: 16.206612
+      ...
+    # Subtest: V2b same school: pass on a visit with no students at all -> refused, nothing written
+    ok 4 - V2b same school: pass on a visit with no students at all -> refused, nothing written
+      ---
+      duration_ms: 18.895135
+      ...
+    # Subtest: V3 multi-student visit, pass covers only some (Jordan + Bob) -> 200 valid for Jordan only; nothing recorded for Bob
+    ok 5 - V3 multi-student visit, pass covers only some (Jordan + Bob) -> 200 valid for Jordan only; nothing recorded for Bob
+      ---
+      duration_ms: 24.060223
+      ...
+    # Subtest: V3b sibling-only visit (Riley, same guardians) with Jordan's pass -> refused, nothing written
+    ok 6 - V3b sibling-only visit (Riley, same guardians) with Jordan's pass -> refused, nothing written
+      ---
+      duration_ms: 15.45344
+      ...
+    # Subtest: X1 cross-school: Oak verifier, Oak pass, Pine visit -> refused, nothing written
+    ok 7 - X1 cross-school: Oak verifier, Oak pass, Pine visit -> refused, nothing written
+      ---
+      duration_ms: 21.090823
+      ...
+# P2-111[pglite] STATS {"C":{"status":200,"valid":true,"code":null,"consumedField":false,"visitPartyWritten":1,"partyRowsForPass":1,"reservationWritten":0,"auditWritten":1,"partyAuditWritten":1,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V1":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V2":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V2b":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V3":{"status":200,"valid":true,"code":null,"consumedField":false,"visitPartyWritten":1,"partyRowsForPass":1,"reservationWritten":0,"auditWritten":1,"partyAuditWritten":1,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V3b":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"X1":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"X2":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"}}
+    # Subtest: X2 cross-school: Pine staff on a Pine visit with an Oak pass -> refused, nothing written
+    ok 8 - X2 cross-school: Pine staff on a Pine visit with an Oak pass -> refused, nothing written
+      ---
+      duration_ms: 14.104601
+      ...
+    1..8
+ok 5 - P2-111 QR validate binds the pass's student to the visit (pglite)
+  ---
+  duration_ms: 2358.541521
+  type: 'suite'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-123c","file":"/workspace/rideguard-wt-backend-P2-123c/services/cloud-api/test/qr-validate-student-visit-p2-111.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55331,"urlHost":"127.0.0.1","urlPort":55331,"url":"postgresql://rg_p2123c:***@127.0.0.1:55331/rg_p2123c_c37f663a76764aeb","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55331,"current_database":"rg_p2123c_c37f663a76764aeb","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-07T22:43:52.426Z"}
+# Subtest: P2-111 QR validate binds the pass's student to the visit (pg)
+    # Subtest: C control: the pass on a visit carrying its student -> 200 valid, one party row + one audit, not consumed
+    ok 1 - C control: the pass on a visit carrying its student -> 200 valid, one party row + one audit, not consumed
+      ---
+      duration_ms: 20.794369
+      ...
+    # Subtest: V1 same school: A's pass (Jordan) on B's visit (Bob only) -> refused, nothing written, not consumed
+    ok 2 - V1 same school: A's pass (Jordan) on B's visit (Bob only) -> refused, nothing written, not consumed
+      ---
+      duration_ms: 13.236197
+      ...
+    # Subtest: V2 same school: pass on a visit with no shared students (Alice + Bob) -> refused, nothing written
+    ok 3 - V2 same school: pass on a visit with no shared students (Alice + Bob) -> refused, nothing written
+      ---
+      duration_ms: 13.664226
+      ...
+    # Subtest: V2b same school: pass on a visit with no students at all -> refused, nothing written
+    ok 4 - V2b same school: pass on a visit with no students at all -> refused, nothing written
+      ---
+      duration_ms: 9.187782
+      ...
+    # Subtest: V3 multi-student visit, pass covers only some (Jordan + Bob) -> 200 valid for Jordan only; nothing recorded for Bob
+    ok 5 - V3 multi-student visit, pass covers only some (Jordan + Bob) -> 200 valid for Jordan only; nothing recorded for Bob
+      ---
+      duration_ms: 20.555049
+      ...
+    # Subtest: V3b sibling-only visit (Riley, same guardians) with Jordan's pass -> refused, nothing written
+    ok 6 - V3b sibling-only visit (Riley, same guardians) with Jordan's pass -> refused, nothing written
+      ---
+      duration_ms: 10.39218
+      ...
+    # Subtest: X1 cross-school: Oak verifier, Oak pass, Pine visit -> refused, nothing written
+    ok 7 - X1 cross-school: Oak verifier, Oak pass, Pine visit -> refused, nothing written
+      ---
+      duration_ms: 10.673762
+      ...
+# P2-111[pg] STATS {"C":{"status":200,"valid":true,"code":null,"consumedField":false,"visitPartyWritten":1,"partyRowsForPass":1,"reservationWritten":0,"auditWritten":1,"partyAuditWritten":1,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V1":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V2":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V2b":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V3":{"status":200,"valid":true,"code":null,"consumedField":false,"visitPartyWritten":1,"partyRowsForPass":1,"reservationWritten":0,"auditWritten":1,"partyAuditWritten":1,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V3b":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"X1":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"X2":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"}}
+    # Subtest: X2 cross-school: Pine staff on a Pine visit with an Oak pass -> refused, nothing written
+    ok 8 - X2 cross-school: Pine staff on a Pine visit with an Oak pass -> refused, nothing written
+      ---
+      duration_ms: 13.66552
+      ...
+    1..8
+ok 6 - P2-111 QR validate binds the pass's student to the visit (pg)
+  ---
+  duration_ms: 355.216953
+  type: 'suite'
+  ...
+# Subtest: P2-112c QR validate visitId case (sqljs)
+    # Subtest: correct-bound lower: control -> 200 valid
+    ok 1 - correct-bound lower: control -> 200 valid
+      ---
+      duration_ms: 33.535816
+      ...
+    # Subtest: correct-bound UPPER: 422 VALIDATION exact, zero deltas
+    ok 2 - correct-bound UPPER: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 5.566014
+      ...
+    # Subtest: correct-bound Mixed: 422 VALIDATION exact, zero deltas
+    ok 3 - correct-bound Mixed: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 3.661264
+      ...
+    # Subtest: correct-unbound lower: control -> 200 valid
+    ok 4 - correct-unbound lower: control -> 200 valid
+      ---
+      duration_ms: 4.390101
+      ...
+    # Subtest: correct-unbound UPPER: 422 VALIDATION exact, zero deltas
+    ok 5 - correct-unbound UPPER: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 3.402243
+      ...
+    # Subtest: correct-unbound Mixed: 422 VALIDATION exact, zero deltas
+    ok 6 - correct-unbound Mixed: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 3.187163
+      ...
+    # Subtest: not-on-visit lower: control -> 200 WRONG_SCOPE
+    ok 7 - not-on-visit lower: control -> 200 WRONG_SCOPE
+      ---
+      duration_ms: 4.670519
+      ...
+    # Subtest: not-on-visit UPPER: 422 VALIDATION exact, zero deltas
+    ok 8 - not-on-visit UPPER: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 3.61046
+      ...
+    # Subtest: not-on-visit Mixed: 422 VALIDATION exact, zero deltas
+    ok 9 - not-on-visit Mixed: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 3.194998
+      ...
+    # Subtest: a-bound-else lower: control -> 200 WRONG_SCOPE
+    ok 10 - a-bound-else lower: control -> 200 WRONG_SCOPE
+      ---
+      duration_ms: 3.978605
+      ...
+    # Subtest: a-bound-else UPPER: 422 VALIDATION exact, zero deltas
+    ok 11 - a-bound-else UPPER: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 4.313413
+      ...
+    # Subtest: a-bound-else Mixed: 422 VALIDATION exact, zero deltas
+    ok 12 - a-bound-else Mixed: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 3.355216
+      ...
+    # Subtest: b-disassoc lower: control -> 200 WRONG_SCOPE
+    ok 13 - b-disassoc lower: control -> 200 WRONG_SCOPE
+      ---
+      duration_ms: 3.675315
+      ...
+    # Subtest: b-disassoc UPPER: 422 VALIDATION exact, zero deltas
+    ok 14 - b-disassoc UPPER: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 3.078042
+      ...
+    # Subtest: b-disassoc Mixed: 422 VALIDATION exact, zero deltas
+    ok 15 - b-disassoc Mixed: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 2.941794
+      ...
+    # Subtest: c-wrong-date lower: control -> 200 WRONG_SCOPE
+    ok 16 - c-wrong-date lower: control -> 200 WRONG_SCOPE
+      ---
+      duration_ms: 3.56955
+      ...
+    # Subtest: c-wrong-date UPPER: 422 VALIDATION exact, zero deltas
+    ok 17 - c-wrong-date UPPER: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 4.885653
+      ...
+    # Subtest: c-wrong-date Mixed: 422 VALIDATION exact, zero deltas
+    ok 18 - c-wrong-date Mixed: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 2.738852
+      ...
+    # Subtest: seeded visitOakEnhanced UPPER: 422 VALIDATION exact, zero deltas
+    ok 19 - seeded visitOakEnhanced UPPER: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 3.3401
+      ...
+    # Subtest: seeded visitOakEnhanced Mixed: 422 VALIDATION exact, zero deltas
+    ok 20 - seeded visitOakEnhanced Mixed: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 2.461363
+      ...
+    # Subtest: seeded visitOakEnhanced lower: 200 valid
+    ok 21 - seeded visitOakEnhanced lower: 200 valid
+      ---
+      duration_ms: 2.998472
+      ...
+    # Subtest: same key: lower first (200 stored), then UPPER with the same key -> 409 key reuse, nothing written
+    ok 22 - same key: lower first (200 stored), then UPPER with the same key -> 409 key reuse, nothing written
+      ---
+      duration_ms: 4.727145
+      ...
+# P2-112c[sqljs] STATS {"correct-bound/lower":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"189e6601-e031-44f5-85b2-ce654b9be999","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"9bb6c8b8-294b-4554-b7b4-fbc7fe8acc10","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"deltas":{"visit_party":1,"audit_event":1,"idempotency_record":1},"delegation":"active/v1/unconsumed"},"correct-bound/UPPER":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6zpqy9_t4508h"},"deltas":{},"delegation":"active/v1/unconsumed"},"correct-bound/Mixed":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6zpqyf_tm8k9k"},"deltas":{},"delegation":"active/v1/unconsumed"},"correct-unbound/lower":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"51c7f553-3a0c-41db-8b2b-4cd56d0ecbc7","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"8e997bdd-fb54-49e5-9b3f-243ddbb76117","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"deltas":{"visit_party":1,"audit_event":1,"idempotency_record":1},"delegation":"active/v1/unconsumed"},"correct-unbound/UPPER":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6zpqyn_by7mgr"},"deltas":{},"delegation":"active/v1/unconsumed"},"correct-unbound/Mixed":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6zpqyq_uxoobq"},"deltas":{},"delegation":"active/v1/unconsumed"},"not-on-visit/lower":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"deltas":{"idempotency_record":1},"delegation":"active/v1/unconsumed"},"not-on-visit/UPPER":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6zpqyz_a4j4fc"},"deltas":{},"delegation":"active/v1/unconsumed"},"not-on-visit/Mixed":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6zpqz2_42p5nr"},"deltas":{},"delegation":"active/v1/unconsumed"},"a-bound-else/lower":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"deltas":{"idempotency_record":1},"delegation":"active/v1/unconsumed"},"a-bound-else/UPPER":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6zpqza_w6feps"},"deltas":{},"delegation":"active/v1/unconsumed"},"a-bound-else/Mixed":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6zpqze_akir39"},"deltas":{},"delegation":"active/v1/unconsumed"},"b-disassoc/lower":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"deltas":{"idempotency_record":1},"delegation":"active/v1/unconsumed"},"b-disassoc/UPPER":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6zpqzl_j6l70h"},"deltas":{},"delegation":"active/v1/unconsumed"},"b-disassoc/Mixed":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6zpqzo_h19omq"},"deltas":{},"delegation":"active/v1/unconsumed"},"c-wrong-date/lower":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"deltas":{"idempotency_record":1},"delegation":"active/v1/unconsumed"},"c-wrong-date/UPPER":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6zpqzw_6viwd8"},"deltas":{},"delegation":"active/v1/unconsumed"},"c-wrong-date/Mixed":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6zpqzz_69bsoj"},"deltas":{},"delegation":"active/v1/unconsumed"},"seeded/UPPER":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6zpr02_iq9roz"},"deltas":{},"delegation":"active/v1/unconsumed"},"seeded/Mixed":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6zpr05_d05kuw"},"deltas":{},"delegation":"active/v1/unconsumed"},"seeded/lower":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"c10e7c08-96bc-48a5-9b47-61367ca4e3e5","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"bbbb2222-2222-4222-8222-222222222211","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"deltas":{"visit_party":1,"audit_event":1,"idempotency_record":1},"delegation":"active/v1/unconsumed"},"sameKey-lowerThenUpper/lower":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"8d3bc026-3a13-4ce7-b770-ab2d7a0f5116","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"177feb36-31f4-4bdf-8f0f-46841b3a5163","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"deltas":{"visit_party":1,"audit_event":1,"idempotency_record":1},"delegation":"active/v1/unconsumed"},"sameKey-lowerThenUpper/UPPER":{"status":409,"body":{"code":"IDEMPOTENCY_KEY_REUSE","message":"Idempotency-Key was reused with a different request body","requestId":"req_mw6zpr0d_88ooun"},"deltas":{},"delegation":"active/v1/unconsumed"},"sameKey-upperThenLower/UPPER":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6zpr0g_6nxzah"},"deltas":{},"delegation":"active/v1/unconsumed"},"sameKey-upperThenLower/lower":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"5ac68901-df7b-423a-bad2-a7d8ec3508c8","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"c3250bbe-b141-4e05-b7e8-aa6372c268ac","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"deltas":{"visit_party":1,"audit_event":1,"idempotency_record":1},"delegation":"active/v1/unconsumed"}}
+    # Subtest: same key: UPPER first (422, nothing stored), then lower with the same key -> processed fresh, 200 valid
+    ok 23 - same key: UPPER first (422, nothing stored), then lower with the same key -> processed fresh, 200 valid
+      ---
+      duration_ms: 5.364835
+      ...
+    1..23
+ok 7 - P2-112c QR validate visitId case (sqljs)
+  ---
+  duration_ms: 261.557324
+  type: 'suite'
+  ...
+# Subtest: P2-112c QR validate visitId case (pglite)
+    # Subtest: correct-bound lower: control -> 200 valid
+    ok 1 - correct-bound lower: control -> 200 valid
+      ---
+      duration_ms: 35.104739
+      ...
+    # Subtest: correct-bound UPPER: 422 VALIDATION exact, zero deltas
+    ok 2 - correct-bound UPPER: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 15.760426
+      ...
+    # Subtest: correct-bound Mixed: 422 VALIDATION exact, zero deltas
+    ok 3 - correct-bound Mixed: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 14.909216
+      ...
+    # Subtest: correct-unbound lower: control -> 200 valid
+    ok 4 - correct-unbound lower: control -> 200 valid
+      ---
+      duration_ms: 31.932274
+      ...
+    # Subtest: correct-unbound UPPER: 422 VALIDATION exact, zero deltas
+    ok 5 - correct-unbound UPPER: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 16.684106
+      ...
+    # Subtest: correct-unbound Mixed: 422 VALIDATION exact, zero deltas
+    ok 6 - correct-unbound Mixed: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 16.470697
+      ...
+    # Subtest: not-on-visit lower: control -> 200 WRONG_SCOPE
+    ok 7 - not-on-visit lower: control -> 200 WRONG_SCOPE
+      ---
+      duration_ms: 18.251087
+      ...
+    # Subtest: not-on-visit UPPER: 422 VALIDATION exact, zero deltas
+    ok 8 - not-on-visit UPPER: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 12.581097
+      ...
+    # Subtest: not-on-visit Mixed: 422 VALIDATION exact, zero deltas
+    ok 9 - not-on-visit Mixed: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 16.206722
+      ...
+    # Subtest: a-bound-else lower: control -> 200 WRONG_SCOPE
+    ok 10 - a-bound-else lower: control -> 200 WRONG_SCOPE
+      ---
+      duration_ms: 16.997589
+      ...
+    # Subtest: a-bound-else UPPER: 422 VALIDATION exact, zero deltas
+    ok 11 - a-bound-else UPPER: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 14.158879
+      ...
+    # Subtest: a-bound-else Mixed: 422 VALIDATION exact, zero deltas
+    ok 12 - a-bound-else Mixed: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 17.7694
+      ...
+    # Subtest: b-disassoc lower: control -> 200 WRONG_SCOPE
+    ok 13 - b-disassoc lower: control -> 200 WRONG_SCOPE
+      ---
+      duration_ms: 16.463423
+      ...
+    # Subtest: b-disassoc UPPER: 422 VALIDATION exact, zero deltas
+    ok 14 - b-disassoc UPPER: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 16.586033
+      ...
+    # Subtest: b-disassoc Mixed: 422 VALIDATION exact, zero deltas
+    ok 15 - b-disassoc Mixed: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 12.539908
+      ...
+    # Subtest: c-wrong-date lower: control -> 200 WRONG_SCOPE
+    ok 16 - c-wrong-date lower: control -> 200 WRONG_SCOPE
+      ---
+      duration_ms: 17.828066
+      ...
+    # Subtest: c-wrong-date UPPER: 422 VALIDATION exact, zero deltas
+    ok 17 - c-wrong-date UPPER: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 16.500286
+      ...
+    # Subtest: c-wrong-date Mixed: 422 VALIDATION exact, zero deltas
+    ok 18 - c-wrong-date Mixed: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 12.830972
+      ...
+    # Subtest: seeded visitOakEnhanced UPPER: 422 VALIDATION exact, zero deltas
+    ok 19 - seeded visitOakEnhanced UPPER: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 13.885686
+      ...
+    # Subtest: seeded visitOakEnhanced Mixed: 422 VALIDATION exact, zero deltas
+    ok 20 - seeded visitOakEnhanced Mixed: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 11.161264
+      ...
+    # Subtest: seeded visitOakEnhanced lower: 200 valid
+    ok 21 - seeded visitOakEnhanced lower: 200 valid
+      ---
+      duration_ms: 18.025664
+      ...
+    # Subtest: same key: lower first (200 stored), then UPPER with the same key -> 409 key reuse, nothing written
+    ok 22 - same key: lower first (200 stored), then UPPER with the same key -> 409 key reuse, nothing written
+      ---
+      duration_ms: 31.463015
+      ...
+# P2-112c[pglite] STATS {"correct-bound/lower":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"26fd2cd8-5a40-4c9d-8595-c81209281c38","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"9d01c4b8-2311-49cd-967b-671a9425c5ac","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"deltas":{"visit_party":1,"audit_event":1,"idempotency_record":1},"delegation":"active/v1/unconsumed"},"correct-bound/UPPER":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6zpss9_5o7pxr"},"deltas":{},"delegation":"active/v1/unconsumed"},"correct-bound/Mixed":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6zpssp_2idhbv"},"deltas":{},"delegation":"active/v1/unconsumed"},"correct-unbound/lower":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"ff5ede8b-8e47-4de8-adf7-8aabb8efba2a","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"a4da3995-58d6-448d-a2d4-2f6b5c50b404","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"deltas":{"visit_party":1,"audit_event":1,"idempotency_record":1},"delegation":"active/v1/unconsumed"},"correct-unbound/UPPER":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6zpsu2_tqgqwi"},"deltas":{},"delegation":"active/v1/unconsumed"},"correct-unbound/Mixed":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6zpsug_d1nxmx"},"deltas":{},"delegation":"active/v1/unconsumed"},"not-on-visit/lower":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"deltas":{"idempotency_record":1},"delegation":"active/v1/unconsumed"},"not-on-visit/UPPER":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6zpsve_fpjhlr"},"deltas":{},"delegation":"active/v1/unconsumed"},"not-on-visit/Mixed":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6zpsvq_0ki81x"},"deltas":{},"delegation":"active/v1/unconsumed"},"a-bound-else/lower":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"deltas":{"idempotency_record":1},"delegation":"active/v1/unconsumed"},"a-bound-else/UPPER":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6zpswq_lu4gdb"},"deltas":{},"delegation":"active/v1/unconsumed"},"a-bound-else/Mixed":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6zpsx6_0sqsvy"},"deltas":{},"delegation":"active/v1/unconsumed"},"b-disassoc/lower":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"deltas":{"idempotency_record":1},"delegation":"active/v1/unconsumed"},"b-disassoc/UPPER":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6zpsy2_5pvnkz"},"deltas":{},"delegation":"active/v1/unconsumed"},"b-disassoc/Mixed":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6zpsyi_4rtj63"},"deltas":{},"delegation":"active/v1/unconsumed"},"c-wrong-date/lower":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"deltas":{"idempotency_record":1},"delegation":"active/v1/unconsumed"},"c-wrong-date/UPPER":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6zpszf_cgsouy"},"deltas":{},"delegation":"active/v1/unconsumed"},"c-wrong-date/Mixed":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6zpszt_selhbw"},"deltas":{},"delegation":"active/v1/unconsumed"},"seeded/UPPER":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6zpt04_hzymxi"},"deltas":{},"delegation":"active/v1/unconsumed"},"seeded/Mixed":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6zpt0i_ly4pe0"},"deltas":{},"delegation":"active/v1/unconsumed"},"seeded/lower":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"165b6d23-4da8-4e6f-885a-832822289a3b","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"bbbb2222-2222-4222-8222-222222222211","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"deltas":{"visit_party":1,"audit_event":1,"idempotency_record":1},"delegation":"active/v1/unconsumed"},"sameKey-lowerThenUpper/lower":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"d45b0daf-ca89-46a4-994d-607008d00a4b","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"9ceac4fb-75b8-44c2-b720-8430d3f646c2","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"deltas":{"visit_party":1,"audit_event":1,"idempotency_record":1},"delegation":"active/v1/unconsumed"},"sameKey-lowerThenUpper/UPPER":{"status":409,"body":{"code":"IDEMPOTENCY_KEY_REUSE","message":"Idempotency-Key was reused with a different request body","requestId":"req_mw6zpt1w_pn9z5e"},"deltas":{},"delegation":"active/v1/unconsumed"},"sameKey-upperThenLower/UPPER":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6zpt28_6n5u6s"},"deltas":{},"delegation":"active/v1/unconsumed"},"sameKey-upperThenLower/lower":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"1bd3242c-ebde-46b4-bc20-fe7a4e0903f6","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"43c2686c-4e34-495e-ac7c-a830b15be20c","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"deltas":{"visit_party":1,"audit_event":1,"idempotency_record":1},"delegation":"active/v1/unconsumed"}}
+    # Subtest: same key: UPPER first (422, nothing stored), then lower with the same key -> processed fresh, 200 valid
+    ok 23 - same key: UPPER first (422, nothing stored), then lower with the same key -> processed fresh, 200 valid
+      ---
+      duration_ms: 30.428658
+      ...
+    1..23
+ok 8 - P2-112c QR validate visitId case (pglite)
+  ---
+  duration_ms: 2679.074696
+  type: 'suite'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-123c","file":"/workspace/rideguard-wt-backend-P2-123c/services/cloud-api/test/qr-validate-visitid-case-p2-112c.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55331,"urlHost":"127.0.0.1","urlPort":55331,"url":"postgresql://rg_p2123c:***@127.0.0.1:55331/rg_p2123c_6eeafd1bb9b344ec","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55331,"current_database":"rg_p2123c_6eeafd1bb9b344ec","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-07T22:43:52.769Z"}
+# Subtest: P2-112c QR validate visitId case (pg)
+    # Subtest: correct-bound lower: control -> 200 valid
+    ok 1 - correct-bound lower: control -> 200 valid
+      ---
+      duration_ms: 17.210104
+      ...
+    # Subtest: correct-bound UPPER: 422 VALIDATION exact, zero deltas
+    ok 2 - correct-bound UPPER: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 6.818393
+      ...
+    # Subtest: correct-bound Mixed: 422 VALIDATION exact, zero deltas
+    ok 3 - correct-bound Mixed: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 6.829833
+      ...
+    # Subtest: correct-unbound lower: control -> 200 valid
+    ok 4 - correct-unbound lower: control -> 200 valid
+      ---
+      duration_ms: 10.393605
+      ...
+    # Subtest: correct-unbound UPPER: 422 VALIDATION exact, zero deltas
+    ok 5 - correct-unbound UPPER: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 5.955597
+      ...
+    # Subtest: correct-unbound Mixed: 422 VALIDATION exact, zero deltas
+    ok 6 - correct-unbound Mixed: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 7.48007
+      ...
+    # Subtest: not-on-visit lower: control -> 200 WRONG_SCOPE
+    ok 7 - not-on-visit lower: control -> 200 WRONG_SCOPE
+      ---
+      duration_ms: 8.160168
+      ...
+    # Subtest: not-on-visit UPPER: 422 VALIDATION exact, zero deltas
+    ok 8 - not-on-visit UPPER: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 4.709652
+      ...
+    # Subtest: not-on-visit Mixed: 422 VALIDATION exact, zero deltas
+    ok 9 - not-on-visit Mixed: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 5.215312
+      ...
+    # Subtest: a-bound-else lower: control -> 200 WRONG_SCOPE
+    ok 10 - a-bound-else lower: control -> 200 WRONG_SCOPE
+      ---
+      duration_ms: 6.817707
+      ...
+    # Subtest: a-bound-else UPPER: 422 VALIDATION exact, zero deltas
+    ok 11 - a-bound-else UPPER: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 5.220249
+      ...
+    # Subtest: a-bound-else Mixed: 422 VALIDATION exact, zero deltas
+    ok 12 - a-bound-else Mixed: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 4.719515
+      ...
+    # Subtest: b-disassoc lower: control -> 200 WRONG_SCOPE
+    ok 13 - b-disassoc lower: control -> 200 WRONG_SCOPE
+      ---
+      duration_ms: 6.985152
+      ...
+    # Subtest: b-disassoc UPPER: 422 VALIDATION exact, zero deltas
+    ok 14 - b-disassoc UPPER: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 5.621221
+      ...
+    # Subtest: b-disassoc Mixed: 422 VALIDATION exact, zero deltas
+    ok 15 - b-disassoc Mixed: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 4.489702
+      ...
+    # Subtest: c-wrong-date lower: control -> 200 WRONG_SCOPE
+    ok 16 - c-wrong-date lower: control -> 200 WRONG_SCOPE
+      ---
+      duration_ms: 8.658507
+      ...
+    # Subtest: c-wrong-date UPPER: 422 VALIDATION exact, zero deltas
+    ok 17 - c-wrong-date UPPER: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 5.501844
+      ...
+    # Subtest: c-wrong-date Mixed: 422 VALIDATION exact, zero deltas
+    ok 18 - c-wrong-date Mixed: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 9.492428
+      ...
+    # Subtest: seeded visitOakEnhanced UPPER: 422 VALIDATION exact, zero deltas
+    ok 19 - seeded visitOakEnhanced UPPER: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 4.543602
+      ...
+    # Subtest: seeded visitOakEnhanced Mixed: 422 VALIDATION exact, zero deltas
+    ok 20 - seeded visitOakEnhanced Mixed: 422 VALIDATION exact, zero deltas
+      ---
+      duration_ms: 4.07401
+      ...
+    # Subtest: seeded visitOakEnhanced lower: 200 valid
+    ok 21 - seeded visitOakEnhanced lower: 200 valid
+      ---
+      duration_ms: 8.391346
+      ...
+    # Subtest: same key: lower first (200 stored), then UPPER with the same key -> 409 key reuse, nothing written
+    ok 22 - same key: lower first (200 stored), then UPPER with the same key -> 409 key reuse, nothing written
+      ---
+      duration_ms: 10.71263
+      ...
+# P2-112c[pg] STATS {"correct-bound/lower":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"1080788c-0428-4d9e-af31-c6c6b6f9a641","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"630b59c7-2bc8-44d9-a78c-b5196e4ca43b","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"deltas":{"visit_party":1,"audit_event":1,"idempotency_record":1},"delegation":"active/v1/unconsumed"},"correct-bound/UPPER":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6zpt9d_4l21xw"},"deltas":{},"delegation":"active/v1/unconsumed"},"correct-bound/Mixed":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6zpt9k_fy664n"},"deltas":{},"delegation":"active/v1/unconsumed"},"correct-unbound/lower":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"ea9d65bc-a4a4-4e23-98e6-2195ce7a9793","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"af32edfa-d6af-4921-a9ce-cdc0f9f82d46","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"deltas":{"visit_party":1,"audit_event":1,"idempotency_record":1},"delegation":"active/v1/unconsumed"},"correct-unbound/UPPER":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6zpta0_g1ggpo"},"deltas":{},"delegation":"active/v1/unconsumed"},"correct-unbound/Mixed":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6zpta8_9fazzh"},"deltas":{},"delegation":"active/v1/unconsumed"},"not-on-visit/lower":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"deltas":{"idempotency_record":1},"delegation":"active/v1/unconsumed"},"not-on-visit/UPPER":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6zptam_j9cm4d"},"deltas":{},"delegation":"active/v1/unconsumed"},"not-on-visit/Mixed":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6zptar_ipq66w"},"deltas":{},"delegation":"active/v1/unconsumed"},"a-bound-else/lower":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"deltas":{"idempotency_record":1},"delegation":"active/v1/unconsumed"},"a-bound-else/UPPER":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6zptb3_7l05g9"},"deltas":{},"delegation":"active/v1/unconsumed"},"a-bound-else/Mixed":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6zptb8_glnr0p"},"deltas":{},"delegation":"active/v1/unconsumed"},"b-disassoc/lower":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"deltas":{"idempotency_record":1},"delegation":"active/v1/unconsumed"},"b-disassoc/UPPER":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6zptbk_txozpx"},"deltas":{},"delegation":"active/v1/unconsumed"},"b-disassoc/Mixed":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6zptbp_kd11vu"},"deltas":{},"delegation":"active/v1/unconsumed"},"c-wrong-date/lower":{"status":200,"body":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false},"deltas":{"idempotency_record":1},"delegation":"active/v1/unconsumed"},"c-wrong-date/UPPER":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6zptc3_ctsk9l"},"deltas":{},"delegation":"active/v1/unconsumed"},"c-wrong-date/Mixed":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6zptc9_rjhki1"},"deltas":{},"delegation":"active/v1/unconsumed"},"seeded/UPPER":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6zptch_bl9vas"},"deltas":{},"delegation":"active/v1/unconsumed"},"seeded/Mixed":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6zptcl_a3kjep"},"deltas":{},"delegation":"active/v1/unconsumed"},"seeded/lower":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"4d9eb64c-88d7-41c3-8db0-a8c76b079436","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"bbbb2222-2222-4222-8222-222222222211","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"deltas":{"visit_party":1,"audit_event":1,"idempotency_record":1},"delegation":"active/v1/unconsumed"},"sameKey-lowerThenUpper/lower":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"41d840c6-66ef-4915-8c72-0468f5156d69","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"978a692e-d2a1-4723-99a6-9e113364deb1","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"deltas":{"visit_party":1,"audit_event":1,"idempotency_record":1},"delegation":"active/v1/unconsumed"},"sameKey-lowerThenUpper/UPPER":{"status":409,"body":{"code":"IDEMPOTENCY_KEY_REUSE","message":"Idempotency-Key was reused with a different request body","requestId":"req_mw6zptd5_2b1o9i"},"deltas":{},"delegation":"active/v1/unconsumed"},"sameKey-upperThenLower/UPPER":{"status":422,"body":{"code":"VALIDATION","message":"visitId must be a uuid","requestId":"req_mw6zptda_zh0xak"},"deltas":{},"delegation":"active/v1/unconsumed"},"sameKey-upperThenLower/lower":{"status":200,"body":{"valid":true,"reasonCode":null,"message":"Presentation valid; not consumed","delegationId":"3e6521b1-9aee-4b34-9be6-d4c5369b4a51","studentId":"44444444-4444-4444-8444-444444444404","state":"active","authorizationRevision":1,"consumed":false,"visitId":"ea527fcd-5324-4c93-b48d-472b07b5b9a0","sessionId":"bbbb2222-2222-4222-8222-222222222201"},"deltas":{"visit_party":1,"audit_event":1,"idempotency_record":1},"delegation":"active/v1/unconsumed"}}
+    # Subtest: same key: UPPER first (422, nothing stored), then lower with the same key -> processed fresh, 200 valid
+    ok 23 - same key: UPPER first (422, nothing stored), then lower with the same key -> processed fresh, 200 valid
+      ---
+      duration_ms: 11.721457
+      ...
+    1..23
+ok 9 - P2-112c QR validate visitId case (pg)
+  ---
+  duration_ms: 397.13543
+  type: 'suite'
+  ...
+1..9
+# tests 126
+# suites 9
+# pass 126
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 16535.65058

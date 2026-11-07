@@ -1,0 +1,325 @@
+TAP version 13
+# Subtest: P2-042f (sqljs)
+    # Subtest: 1. rejected visit resolve changes nothing (Security P2-045s obs e)
+        # Subtest: P2-045s "rebind bypass": queued disassociated visit, correct version + selectedVehicleId → 409 INVALID_TRANSITION, nothing changes, batching stays blocked, no signal
+        ok 1 - P2-045s "rebind bypass": queued disassociated visit, correct version + selectedVehicleId → 409 INVALID_TRANSITION, nothing changes, batching stays blocked, no signal
+          ---
+          duration_ms: 34.091766
+          ...
+        # Subtest: P2-045s "re-bind attempt": stale expectedVersion + selectedVehicleId → 409 VERSION_CONFLICT, nothing changes
+        ok 2 - P2-045s "re-bind attempt": stale expectedVersion + selectedVehicleId → 409 VERSION_CONFLICT, nothing changes
+          ---
+          duration_ms: 9.861376
+          ...
+        # Subtest: stale version on a needs_resolution visit with selectedVehicleId leaves vehicle/family unset
+        ok 3 - stale version on a needs_resolution visit with selectedVehicleId leaves vehicle/family unset
+          ---
+          duration_ms: 6.065442
+          ...
+        # Subtest: a forced failure inside the resolve transaction rolls back the vehicle re-link and version bump
+        ok 4 - a forced failure inside the resolve transaction rolls back the vehicle re-link and version bump
+          ---
+          duration_ms: 8.005588
+          ...
+        # Subtest: a valid resolve with selectedVehicleId still links vehicle/family and bumps the version once
+        ok 5 - a valid resolve with selectedVehicleId still links vehicle/family and bumps the version once
+          ---
+          duration_ms: 5.692368
+          ...
+        1..5
+    ok 1 - 1. rejected visit resolve changes nothing (Security P2-045s obs e)
+      ---
+      duration_ms: 64.37759
+      type: 'suite'
+      ...
+    # Subtest: 2. VISIT_DISASSOCIATED keyed on the disassociation record
+        # Subtest: a disassociated visit stays blocked even if vehicle/family are repopulated
+        ok 1 - a disassociated visit stays blocked even if vehicle/family are repopulated
+          ---
+          duration_ms: 11.477
+          ...
+        # Subtest: a queued visit with no vehicle/family and no disassociation record is not misclassified
+        ok 2 - a queued visit with no vehicle/family and no disassociation record is not misclassified
+          ---
+          duration_ms: 6.4742
+          ...
+        1..2
+    ok 2 - 2. VISIT_DISASSOCIATED keyed on the disassociation record
+      ---
+      duration_ms: 18.215085
+      type: 'suite'
+      ...
+    # Subtest: 3. B1 gate inside the resolve write transaction
+        # Subtest: the gate reads and the resolve writes run inside one transaction
+        ok 1 - the gate reads and the resolve writes run inside one transaction
+          ---
+          duration_ms: 17.67064
+          ...
+        # Subtest: an approval invalidation racing the resolve cannot land between gate check and write
+        ok 2 - an approval invalidation racing the resolve cannot land between gate check and write
+          ---
+          duration_ms: 12.790546
+          ...
+        # Subtest: after invalidation, resolve is rejected with SECONDARY_APPROVAL_STALE and nothing changes
+        ok 3 - after invalidation, resolve is rejected with SECONDARY_APPROVAL_STALE and nothing changes
+          ---
+          duration_ms: 11.825509
+          ...
+        # Subtest: a forced failure after the gate passes rolls back the gate-protected resolve entirely
+        ok 4 - a forced failure after the gate passes rolls back the gate-protected resolve entirely
+          ---
+          duration_ms: 18.813537
+          ...
+        1..4
+    ok 3 - 3. B1 gate inside the resolve write transaction
+      ---
+      duration_ms: 61.43804
+      type: 'suite'
+      ...
+    # Subtest: 4. visit already in a batch → 409 VISIT_ALREADY_BATCHED
+        # Subtest: second batch for the same visit, Security sequence (visit placed in a batch while queued), and duplicate ids
+        ok 1 - second batch for the same visit, Security sequence (visit placed in a batch while queued), and duplicate ids
+          ---
+          duration_ms: 8.778365
+          ...
+        1..1
+    ok 4 - 4. visit already in a batch → 409 VISIT_ALREADY_BATCHED
+      ---
+      duration_ms: 8.910466
+      type: 'suite'
+      ...
+    # Subtest: 5. shared connection: other call chains do not see, join, or roll back with an open tx
+        # Subtest: outside reads/writes/transactions wait for the open transaction and are independent of its rollback
+        ok 1 - outside reads/writes/transactions wait for the open transaction and are independent of its rollback
+          ---
+          duration_ms: 2.550005
+          ...
+        # Subtest: concurrent API requests during an open transaction complete correctly afterwards
+        ok 2 - concurrent API requests during an open transaction complete correctly afterwards
+          ---
+          duration_ms: 5.234235
+          ...
+        1..2
+    ok 5 - 5. shared connection: other call chains do not see, join, or roll back with an open tx
+      ---
+      duration_ms: 7.977183
+      type: 'suite'
+      ...
+    1..5
+ok 1 - P2-042f (sqljs)
+  ---
+  duration_ms: 303.383504
+  type: 'suite'
+  ...
+# Subtest: P2-042f (pglite)
+    # Subtest: 1. rejected visit resolve changes nothing (Security P2-045s obs e)
+        # Subtest: P2-045s "rebind bypass": queued disassociated visit, correct version + selectedVehicleId → 409 INVALID_TRANSITION, nothing changes, batching stays blocked, no signal
+        ok 1 - P2-045s "rebind bypass": queued disassociated visit, correct version + selectedVehicleId → 409 INVALID_TRANSITION, nothing changes, batching stays blocked, no signal
+          ---
+          duration_ms: 72.29713
+          ...
+        # Subtest: P2-045s "re-bind attempt": stale expectedVersion + selectedVehicleId → 409 VERSION_CONFLICT, nothing changes
+        ok 2 - P2-045s "re-bind attempt": stale expectedVersion + selectedVehicleId → 409 VERSION_CONFLICT, nothing changes
+          ---
+          duration_ms: 44.16552
+          ...
+        # Subtest: stale version on a needs_resolution visit with selectedVehicleId leaves vehicle/family unset
+        ok 3 - stale version on a needs_resolution visit with selectedVehicleId leaves vehicle/family unset
+          ---
+          duration_ms: 26.944055
+          ...
+        # Subtest: a forced failure inside the resolve transaction rolls back the vehicle re-link and version bump
+        ok 4 - a forced failure inside the resolve transaction rolls back the vehicle re-link and version bump
+          ---
+          duration_ms: 29.231113
+          ...
+        # Subtest: a valid resolve with selectedVehicleId still links vehicle/family and bumps the version once
+        ok 5 - a valid resolve with selectedVehicleId still links vehicle/family and bumps the version once
+          ---
+          duration_ms: 23.271675
+          ...
+        1..5
+    ok 1 - 1. rejected visit resolve changes nothing (Security P2-045s obs e)
+      ---
+      duration_ms: 196.495665
+      type: 'suite'
+      ...
+    # Subtest: 2. VISIT_DISASSOCIATED keyed on the disassociation record
+        # Subtest: a disassociated visit stays blocked even if vehicle/family are repopulated
+        ok 1 - a disassociated visit stays blocked even if vehicle/family are repopulated
+          ---
+          duration_ms: 40.329254
+          ...
+        # Subtest: a queued visit with no vehicle/family and no disassociation record is not misclassified
+        ok 2 - a queued visit with no vehicle/family and no disassociation record is not misclassified
+          ---
+          duration_ms: 26.36013
+          ...
+        1..2
+    ok 2 - 2. VISIT_DISASSOCIATED keyed on the disassociation record
+      ---
+      duration_ms: 66.869248
+      type: 'suite'
+      ...
+    # Subtest: 3. B1 gate inside the resolve write transaction
+        # Subtest: the gate reads and the resolve writes run inside one transaction
+        ok 1 - the gate reads and the resolve writes run inside one transaction
+          ---
+          duration_ms: 71.680765
+          ...
+        # Subtest: an approval invalidation racing the resolve cannot land between gate check and write
+        ok 2 - an approval invalidation racing the resolve cannot land between gate check and write
+          ---
+          duration_ms: 65.599997
+          ...
+        # Subtest: after invalidation, resolve is rejected with SECONDARY_APPROVAL_STALE and nothing changes
+        ok 3 - after invalidation, resolve is rejected with SECONDARY_APPROVAL_STALE and nothing changes
+          ---
+          duration_ms: 55.698983
+          ...
+        # Subtest: a forced failure after the gate passes rolls back the gate-protected resolve entirely
+        ok 4 - a forced failure after the gate passes rolls back the gate-protected resolve entirely
+          ---
+          duration_ms: 94.849232
+          ...
+        1..4
+    ok 3 - 3. B1 gate inside the resolve write transaction
+      ---
+      duration_ms: 288.13359
+      type: 'suite'
+      ...
+    # Subtest: 4. visit already in a batch → 409 VISIT_ALREADY_BATCHED
+        # Subtest: second batch for the same visit, Security sequence (visit placed in a batch while queued), and duplicate ids
+        ok 1 - second batch for the same visit, Security sequence (visit placed in a batch while queued), and duplicate ids
+          ---
+          duration_ms: 39.950028
+          ...
+        1..1
+    ok 4 - 4. visit already in a batch → 409 VISIT_ALREADY_BATCHED
+      ---
+      duration_ms: 40.102417
+      type: 'suite'
+      ...
+    # Subtest: 5. shared connection: other call chains do not see, join, or roll back with an open tx
+        # Subtest: outside reads/writes/transactions wait for the open transaction and are independent of its rollback
+        ok 1 - outside reads/writes/transactions wait for the open transaction and are independent of its rollback
+          ---
+          duration_ms: 8.473962
+          ...
+        # Subtest: concurrent API requests during an open transaction complete correctly afterwards
+        ok 2 - concurrent API requests during an open transaction complete correctly afterwards
+          ---
+          duration_ms: 22.621596
+          ...
+        1..2
+    ok 5 - 5. shared connection: other call chains do not see, join, or roll back with an open tx
+      ---
+      duration_ms: 31.390128
+      type: 'suite'
+      ...
+    1..5
+ok 2 - P2-042f (pglite)
+  ---
+  duration_ms: 2511.791242
+  type: 'suite'
+  ...
+# Subtest: P2-042f item 5 (pg adapter, fake pool)
+    # Subtest: outside queries use the pool, concurrent transactions get their own client, nested joins
+    ok 1 - outside queries use the pool, concurrent transactions get their own client, nested joins
+      ---
+      duration_ms: 0.719774
+      ...
+    # Subtest: error type sanity
+    ok 2 - error type sanity
+      ---
+      duration_ms: 0.105421
+      ...
+    1..2
+ok 3 - P2-042f item 5 (pg adapter, fake pool)
+  ---
+  duration_ms: 0.927752
+  type: 'suite'
+  ...
+# Subtest: P2-077b list visit-student guardians (sqljs)
+    # Subtest: lists linked active guardians (names only); unlinked/expired/future excluded; restricted is opaque "See office"
+    ok 1 - lists linked active guardians (names only); unlinked/expired/future excluded; restricted is opaque "See office"
+      ---
+      duration_ms: 16.092624
+      ...
+    # Subtest: enhanced_verifier allowed; other roles → 403 ROLE_DENIED; nothing written
+    ok 2 - enhanced_verifier allowed; other roles → 403 ROLE_DENIED; nothing written
+      ---
+      duration_ms: 8.994006
+      ...
+    # Subtest: arrivalConfirmed / partyRecorded before and after a POST; delegate party → partyRecorded delegate
+    ok 3 - arrivalConfirmed / partyRecorded before and after a POST; delegate party → partyRecorded delegate
+      ---
+      duration_ms: 23.84566
+      ...
+    # Subtest: confirmable agrees with the real POST outcome for every guardian state (none / guardian party / delegate party)
+    ok 4 - confirmable agrees with the real POST outcome for every guardian state (none / guardian party / delegate party)
+      ---
+      duration_ms: 55.845458
+      ...
+    # Subtest: cross-school / wrong visit or student / state errors use the contract codes; nothing written
+    ok 5 - cross-school / wrong visit or student / state errors use the contract codes; nothing written
+      ---
+      duration_ms: 9.35716
+      ...
+    # Subtest: GET writes nothing (repeated calls, all states)
+    ok 6 - GET writes nothing (repeated calls, all states)
+      ---
+      duration_ms: 4.771232
+      ...
+    1..6
+ok 4 - P2-077b list visit-student guardians (sqljs)
+  ---
+  duration_ms: 242.573136
+  type: 'suite'
+  ...
+# Subtest: P2-077b list visit-student guardians (pglite)
+    # Subtest: lists linked active guardians (names only); unlinked/expired/future excluded; restricted is opaque "See office"
+    ok 1 - lists linked active guardians (names only); unlinked/expired/future excluded; restricted is opaque "See office"
+      ---
+      duration_ms: 16.890017
+      ...
+    # Subtest: enhanced_verifier allowed; other roles → 403 ROLE_DENIED; nothing written
+    ok 2 - enhanced_verifier allowed; other roles → 403 ROLE_DENIED; nothing written
+      ---
+      duration_ms: 26.564571
+      ...
+    # Subtest: arrivalConfirmed / partyRecorded before and after a POST; delegate party → partyRecorded delegate
+    ok 3 - arrivalConfirmed / partyRecorded before and after a POST; delegate party → partyRecorded delegate
+      ---
+      duration_ms: 46.44253
+      ...
+    # Subtest: confirmable agrees with the real POST outcome for every guardian state (none / guardian party / delegate party)
+    ok 4 - confirmable agrees with the real POST outcome for every guardian state (none / guardian party / delegate party)
+      ---
+      duration_ms: 265.455923
+      ...
+    # Subtest: cross-school / wrong visit or student / state errors use the contract codes; nothing written
+    ok 5 - cross-school / wrong visit or student / state errors use the contract codes; nothing written
+      ---
+      duration_ms: 37.686736
+      ...
+    # Subtest: GET writes nothing (repeated calls, all states)
+    ok 6 - GET writes nothing (repeated calls, all states)
+      ---
+      duration_ms: 27.601944
+      ...
+    1..6
+ok 5 - P2-077b list visit-student guardians (pglite)
+  ---
+  duration_ms: 2279.280171
+  type: 'suite'
+  ...
+1..5
+# tests 42
+# suites 15
+# pass 42
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3250.121487

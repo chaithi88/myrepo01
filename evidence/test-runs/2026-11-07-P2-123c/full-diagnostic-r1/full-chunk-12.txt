@@ -1,0 +1,184 @@
+TAP version 13
+# Subtest: P2-110 createDelegation same-key atomicity + P2-107 follow-ups (sqljs)
+    # Subtest: X1 same key, same body: a second create runs between the first create's idempotency check and its write -> one delegation + claim, replay or clean 409, never 5xx
+    ok 1 - X1 same key, same body: a second create runs between the first create's idempotency check and its write -> one delegation + claim, replay or clean 409, never 5xx
+      ---
+      duration_ms: 38.306392
+      ...
+    # Subtest: X2 same key, different body: a second create with another body runs inside the first create's window -> exactly one delegation, other 409 IDEMPOTENCY_KEY_REUSE
+    ok 2 - X2 same key, different body: a second create with another body runs inside the first create's window -> exactly one delegation, other 409 IDEMPOTENCY_KEY_REUSE
+      ---
+      duration_ms: 8.611535
+      ...
+    # Subtest: C1 real concurrency: 12 rounds of two same-key, same-body creates
+    ok 3 - C1 real concurrency: 12 rounds of two same-key, same-body creates
+      ---
+      duration_ms: 77.403626
+      ...
+    # Subtest: C2 real concurrency: 6 rounds of three same-key creates (two same body, one different)
+    ok 4 - C2 real concurrency: 6 rounds of three same-key creates (two same body, one different)
+      ---
+      duration_ms: 31.811876
+      ...
+    # Subtest: B1 injected failure between the delegation insert and the claim insert -> no orphan delegation, no idempotency record; a same-key retry then creates exactly one
+    ok 5 - B1 injected failure between the delegation insert and the claim insert -> no orphan delegation, no idempotency record; a same-key retry then creates exactly one
+      ---
+      duration_ms: 4.4572
+      ...
+    # Subtest: P-C (P2-107 follow-up) a unique violation on the approve winner's own relationship insert -> clean 409, not 5xx and not "expected N ... at N"
+    ok 6 - P-C (P2-107 follow-up) a unique violation on the approve winner's own relationship insert -> clean 409, not 5xx and not "expected N ... at N"
+      ---
+      duration_ms: 9.385099
+      ...
+# P2-110[sqljs] STATS {"X1":{"inner":"201/ok","innerToken":true,"outer":"201/ok","outerToken":false,"outerBody":"{\\"delegationId\\":\\"199f2546-32fa-4729-b381-582fd0e327c0\\",\\"studentId\\":\\"44444444-4444-4444-8444-444444444404\\",\\"schoolId\\":\\"22222222-2222-4222-8222-222222222201\\",\\"ten","delegations":1,"claims":1,"orphans":0,"idem":1,"bad":[]},"X2":{"inner":"201/ok","outer":"409/IDEMPOTENCY_KEY_REUSE","outerBody":"{\\"code\\":\\"IDEMPOTENCY_KEY_REUSE\\",\\"message\\":\\"Idempotency-Key was reused with a different request body\\",\\"requestId\\":\\"req_mw6yi9yq_pk2t63\\"}","d1":0,"d2":1,"claims":1,"idem":1},"C1":{"rounds":12,"histogram":{"201/ok":24},"fiveXX":0,"multiDelegationRounds":0,"orphanRows":0,"roundsWithTwoTokens":0,"bad":[],"badRounds":0},"C2":{"rounds":6,"histogram":{"201/ok":12,"409/IDEMPOTENCY_KEY_REUSE":6},"bad":[],"badRounds":0},"B1":{"first":"500/INTERNAL","afterFail":{"delegations":0,"claims":0,"orphans":0,"idem":0},"retry":"201/ok","retryToken":true,"afterRetry":{"delegations":1,"claims":1,"orphans":0,"idem":1}},"PC":{"injected":"inside the request transaction","result":"409/VERSION_CONFLICT","message":"A relationship for this guardian and student was written concurrently; re-read the invitation and retry","state":"pending_school_approval","version":1,"rels":0},"PD":{"result":"409/INVITATION_TOKEN_CONSUMED","message":"Invitation accept token already used","state":"pending_school_approval","version":2,"accepted":true}}
+    # Subtest: P-D (INFO, report only) accept after a version-only bump (roster import refresh) between its check and its write
+    ok 7 - P-D (INFO, report only) accept after a version-only bump (roster import refresh) between its check and its write
+      ---
+      duration_ms: 5.799807
+      ...
+    1..7
+ok 1 - P2-110 createDelegation same-key atomicity + P2-107 follow-ups (sqljs)
+  ---
+  duration_ms: 406.459508
+  type: 'suite'
+  ...
+# Subtest: P2-110 createDelegation same-key atomicity + P2-107 follow-ups (pglite)
+    # Subtest: X1 same key, same body: a second create runs between the first create's idempotency check and its write -> one delegation + claim, replay or clean 409, never 5xx
+    ok 1 - X1 same key, same body: a second create runs between the first create's idempotency check and its write -> one delegation + claim, replay or clean 409, never 5xx
+      ---
+      duration_ms: 46.888495
+      ...
+    # Subtest: X2 same key, different body: a second create with another body runs inside the first create's window -> exactly one delegation, other 409 IDEMPOTENCY_KEY_REUSE
+    ok 2 - X2 same key, different body: a second create with another body runs inside the first create's window -> exactly one delegation, other 409 IDEMPOTENCY_KEY_REUSE
+      ---
+      duration_ms: 28.738447
+      ...
+    # Subtest: C1 real concurrency: 12 rounds of two same-key, same-body creates
+    ok 3 - C1 real concurrency: 12 rounds of two same-key, same-body creates
+      ---
+      duration_ms: 327.170286
+      ...
+    # Subtest: C2 real concurrency: 6 rounds of three same-key creates (two same body, one different)
+    ok 4 - C2 real concurrency: 6 rounds of three same-key creates (two same body, one different)
+      ---
+      duration_ms: 119.648845
+      ...
+    # Subtest: B1 injected failure between the delegation insert and the claim insert -> no orphan delegation, no idempotency record; a same-key retry then creates exactly one
+    ok 5 - B1 injected failure between the delegation insert and the claim insert -> no orphan delegation, no idempotency record; a same-key retry then creates exactly one
+      ---
+      duration_ms: 22.342842
+      ...
+    # Subtest: P-C (P2-107 follow-up) a unique violation on the approve winner's own relationship insert -> clean 409, not 5xx and not "expected N ... at N"
+    ok 6 - P-C (P2-107 follow-up) a unique violation on the approve winner's own relationship insert -> clean 409, not 5xx and not "expected N ... at N"
+      ---
+      duration_ms: 24.961294
+      ...
+# P2-110[pglite] STATS {"X1":{"inner":"201/ok","innerToken":true,"outer":"201/ok","outerToken":false,"outerBody":"{\\"state\\":\\"active\\",\\"version\\":1,\\"schoolId\\":\\"22222222-2222-4222-8222-222222222201\\",\\"tenantId\\":\\"11111111-1111-4111-8111-111111111111\\",\\"createdAt\\":\\"2026-11-07T22:10:","delegations":1,"claims":1,"orphans":0,"idem":1,"bad":[]},"X2":{"inner":"201/ok","outer":"409/IDEMPOTENCY_KEY_REUSE","outerBody":"{\\"code\\":\\"IDEMPOTENCY_KEY_REUSE\\",\\"message\\":\\"Idempotency-Key was reused with a different request body\\",\\"requestId\\":\\"req_mw6yicaf_a62qzg\\"}","d1":0,"d2":1,"claims":1,"idem":1},"C1":{"rounds":12,"histogram":{"201/ok":24},"fiveXX":0,"multiDelegationRounds":0,"orphanRows":0,"roundsWithTwoTokens":0,"bad":[],"badRounds":0},"C2":{"rounds":6,"histogram":{"201/ok":12,"409/IDEMPOTENCY_KEY_REUSE":6},"bad":[],"badRounds":0},"B1":{"first":"500/INTERNAL","afterFail":{"delegations":0,"claims":0,"orphans":0,"idem":0},"retry":"201/ok","retryToken":true,"afterRetry":{"delegations":1,"claims":1,"orphans":0,"idem":1}},"PC":{"injected":"inside the request transaction","result":"409/VERSION_CONFLICT","message":"A relationship for this guardian and student was written concurrently; re-read the invitation and retry","state":"pending_school_approval","version":1,"rels":0},"PD":{"result":"409/INVITATION_TOKEN_CONSUMED","message":"Invitation accept token already used","state":"pending_school_approval","version":2,"accepted":true}}
+    # Subtest: P-D (INFO, report only) accept after a version-only bump (roster import refresh) between its check and its write
+    ok 7 - P-D (INFO, report only) accept after a version-only bump (roster import refresh) between its check and its write
+      ---
+      duration_ms: 21.527221
+      ...
+    1..7
+ok 2 - P2-110 createDelegation same-key atomicity + P2-107 follow-ups (pglite)
+  ---
+  duration_ms: 3422.05731
+  type: 'suite'
+  ...
+# Subtest: P2-094 delegation DTO times (sqljs)
+    # Subtest: create, list and by-id read return schoolDate YYYY-MM-DD (same day as sent) and ISO windowStart/windowEnd/createdAt
+    ok 1 - create, list and by-id read return schoolDate YYYY-MM-DD (same day as sent) and ISO windowStart/windowEnd/createdAt
+      ---
+      duration_ms: 37.3291
+      ...
+    # Subtest: seeded delegations list: every time field is ISO / YYYY-MM-DD
+    ok 2 - seeded delegations list: every time field is ISO / YYYY-MM-DD
+      ---
+      duration_ms: 3.837315
+      ...
+    1..2
+ok 3 - P2-094 delegation DTO times (sqljs)
+  ---
+  duration_ms: 304.672173
+  type: 'suite'
+  ...
+# Subtest: P2-094 delegation DTO times (pglite)
+    # Subtest: create, list and by-id read return schoolDate YYYY-MM-DD (same day as sent) and ISO windowStart/windowEnd/createdAt
+    ok 1 - create, list and by-id read return schoolDate YYYY-MM-DD (same day as sent) and ISO windowStart/windowEnd/createdAt
+      ---
+      duration_ms: 33.708493
+      ...
+    # Subtest: seeded delegations list: every time field is ISO / YYYY-MM-DD
+    ok 2 - seeded delegations list: every time field is ISO / YYYY-MM-DD
+      ---
+      duration_ms: 5.357252
+      ...
+    1..2
+ok 4 - P2-094 delegation DTO times (pglite)
+  ---
+  duration_ms: 2900.422538
+  type: 'suite'
+  ...
+# Subtest: P2-094 delegation parentStatus vs guardian pickup (sqljs)
+    # Subtest: contract text: Delegation.parentStatus enum has no "active" and maps "active / consumed → completed" (P2-020a)
+    ok 1 - contract text: Delegation.parentStatus enum has no "active" and maps "active / consumed → completed" (P2-020a)
+      ---
+      duration_ms: 5.481182
+      ...
+    # Subtest: guardian Enhanced pickup with no delegation: active grant still reads state active (parentStatus unchanged = contract value for active); grant row unchanged (D9)
+    ok 2 - guardian Enhanced pickup with no delegation: active grant still reads state active (parentStatus unchanged = contract value for active); grant row unchanged (D9)
+      ---
+      duration_ms: 64.0564
+      ...
+    # Subtest: the delegate's own consumed grant reads state consumed, parentStatus completed, with its release commit id
+    ok 3 - the delegate's own consumed grant reads state consumed, parentStatus completed, with its release commit id
+      ---
+      duration_ms: 19.768536
+      ...
+    # Subtest: every listed grant: parentStatus is a function of its own state only
+    ok 4 - every listed grant: parentStatus is a function of its own state only
+      ---
+      duration_ms: 2.425164
+      ...
+    1..4
+ok 5 - P2-094 delegation parentStatus vs guardian pickup (sqljs)
+  ---
+  duration_ms: 286.960456
+  type: 'suite'
+  ...
+# Subtest: P2-094 delegation parentStatus vs guardian pickup (pglite)
+    # Subtest: contract text: Delegation.parentStatus enum has no "active" and maps "active / consumed → completed" (P2-020a)
+    ok 1 - contract text: Delegation.parentStatus enum has no "active" and maps "active / consumed → completed" (P2-020a)
+      ---
+      duration_ms: 2.419636
+      ...
+    # Subtest: guardian Enhanced pickup with no delegation: active grant still reads state active (parentStatus unchanged = contract value for active); grant row unchanged (D9)
+    ok 2 - guardian Enhanced pickup with no delegation: active grant still reads state active (parentStatus unchanged = contract value for active); grant row unchanged (D9)
+      ---
+      duration_ms: 130.494685
+      ...
+    # Subtest: the delegate's own consumed grant reads state consumed, parentStatus completed, with its release commit id
+    ok 3 - the delegate's own consumed grant reads state consumed, parentStatus completed, with its release commit id
+      ---
+      duration_ms: 129.776431
+      ...
+    # Subtest: every listed grant: parentStatus is a function of its own state only
+    ok 4 - every listed grant: parentStatus is a function of its own state only
+      ---
+      duration_ms: 4.451738
+      ...
+    1..4
+ok 6 - P2-094 delegation parentStatus vs guardian pickup (pglite)
+  ---
+  duration_ms: 3129.996629
+  type: 'suite'
+  ...
+1..6
+# tests 26
+# suites 6
+# pass 26
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 4412.672774
