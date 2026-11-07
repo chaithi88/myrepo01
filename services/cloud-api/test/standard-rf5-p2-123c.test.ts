@@ -82,4 +82,6 @@ for(const driver of TEST_DRIVERS) describe(`P2-123c Standard C1 and RF-5 (${driv
 
  it('E4/E10 eligible unchanged QR success replay is read-only and still valid',async()=>{await resetMode();const v=await fixture('delegate'),key=randomUUID(),run=()=>post('/v1/qr-presentations/validate',{opaqueToken:v.token,visitId:v.visit},key);assert.equal((await run()).json().valid,true);const r=await noWrite(run,200);assert.equal(r.json().valid,true,r.body);});
  it('E4/E10 old QR replay never re-records a removed party',async()=>{await resetMode();const v=await fixture('delegate'),key=randomUUID(),run=()=>post('/v1/qr-presentations/validate',{opaqueToken:v.token,visitId:v.visit},key);assert.equal((await run()).json().valid,true);await db.run(`DELETE FROM visit_party WHERE visit_id=?`,[v.visit]);const r=await noWrite(run,200);assert.equal(r.json().valid,false);assert.equal(r.json().reasonCode,'WRONG_SCOPE');});
+
+ it('E9 eligibility is rechecked inside write transaction after a committed restriction interleaves',async()=>{await resetMode();const v=await fixture();await standard(v);const original=db.transaction.bind(db);let once=true;db.transaction=async(fn)=>{if(once){once=false;await ineligible(v);}return original(fn);};try{await noWrite(()=>handoff(v),403,'AUTHORIZATION_INVALID');}finally{db.transaction=original;}});
 });
