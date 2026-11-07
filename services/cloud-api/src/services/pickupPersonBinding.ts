@@ -19,6 +19,17 @@ export async function assertDriverPersonBound(db:DbClient,actor:ActorContext,vis
    LEFT JOIN delegation d ON d.id = p.delegation_id AND d.school_id = p.school_id AND d.tenant_id = p.tenant_id AND d.student_id = p.student_id
    WHERE p.visit_id = ? AND p.school_id = ? AND p.tenant_id = ?
      AND (p.delegation_id IS NULL OR d.id IS NOT NULL)`,[visitId,actor.schoolId,actor.tenantId]);
- for(const party of parties){const resolved=pickupPersonId(party);if(typeof claimed==='string' && resolved!=null && claimed===resolved){if(!await recordedPickupEligible(db,actor.schoolId,visitId,party.student_id,true))rf5AuthorizationInvalid();return resolved;}}
+ // A guardian can be recorded for several children: an ineligible child must neither
+ // authorize itself nor mask an eligible sibling. Verification is observation only;
+ // handoff separately checks authorization for its target child.
+ let matched = false;
+ for(const party of parties){
+  const resolved=pickupPersonId(party);
+  if(typeof claimed==='string' && resolved!=null && claimed===resolved){
+   matched=true;
+   if(await recordedPickupEligible(db,actor.schoolId,visitId,party.student_id,true))return resolved;
+  }
+ }
+ if(matched)rf5AuthorizationInvalid();
  throw new ApiError(422,'DRIVER_PERSON_MISMATCH','driverPersonId must match the recorded pickup person on this visit');
 }
