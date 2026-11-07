@@ -16,7 +16,7 @@
  *  - specs/18 §validate: matching school/session window; validation does not consume; WRONG_SCOPE / ALREADY_CONSUMED.
  *  - specs/05 step 5: backend verifies school/session/window ... scanning alone does not consume.
  * FIXTURE: through the public API (POST /v1/sessions + /start, POST /v1/visits, POST /v1/visits/:id/resolve unknown:true,
- * delegation -> claim approve-access -> presentation, reserve-release -> commit-consumption). ONE exception, documented:
+ * delegation -> claim approve-access -> presentation, reserve-release -> commit-consumption). QA observer fixture writes (P2-126b): same-session alternate visits and scoped dismissal binding; historical exception:
  * case c1 (student on visit X in visit_student while the student's dismissal is bound to visit Y in the same session) is not
  * reachable through the API (POST /v1/visits refuses a second visit for a student: 409 DISMISSAL_EXISTS, INV-01), so the
  * fixture adds one visit_student row with the observer client. All other DB access is read-only.
@@ -188,6 +188,23 @@ async function newVisit(sessionId: string, lane: string, studentIds: string[], l
 }
 const plusDays = (d: string, k: number) => new Date(Date.parse(`${d}T12:00:00Z`) + k * 86400000).toISOString().slice(0, 10);
 
+// QA-only alternate-visit topology, not a product reassignment workflow. Recorded decision15
+// forbids the former concurrent same-date sessions; public API forbids duplicate student visits.
+async function alternateVisit(label:string,disassociated=false) {
+ const id=randomUUID();
+ await obs.query(`INSERT INTO vehicle_visit(id,tenant_id,school_id,session_id,lane_id,state,version) VALUES ($1,$2,$3,$4,$5,$6,1)`,[id,IDS.tenant,OAK,S,LANE,disassociated?'needs_resolution':'queued']);
+ await obs.query('INSERT INTO visit_student(visit_id,student_id) VALUES($1,$2)',[id,A]);
+ if(disassociated){const r=await post(`/v1/visits/${id}/resolve`,ACT.rcc,{expectedVersion:1,unknown:true,reason:'P2-126b synthetic false observation'},{label});assert.equal(r.status,200,show(r));}
+ return id;
+}
+async function withRileyBinding<T>(visitId:string,fn:()=>Promise<T>):Promise<T> {
+ const before=(await q('SELECT visit_id FROM student_dismissal WHERE session_id=$1 AND student_id=$2',[S,A]))[0].visit_id;
+ await obs.query('UPDATE student_dismissal SET visit_id=$1 WHERE session_id=$2 AND student_id=$3',[visitId,S,A]);
+ try {
+  assert.equal(await n('SELECT count(*)::int n FROM student_dismissal WHERE session_id=$1 AND student_id=$2 AND visit_id=$3',[S,A,visitId]),1);
+  return await fn();
+ }finally{await obs.query('UPDATE student_dismissal SET visit_id=$1 WHERE session_id=$2 AND student_id=$3',[before,S,A]);}
+}
 before(async () => {
   fs.mkdirSync(OUT, { recursive: true });
   loadContract();
@@ -216,7 +233,7 @@ after(async () => {
 });
 
 describe('P2-108f: QR validate journey cases (real HTTP, TCP pg; contract oracle)', { concurrency: 1 }, () => {
-  it('F1 setup via API: pass P (Riley); VR = Riley visit in the seeded session; S_day = session for another date with a Riley visit; S_same = second same-date session with a Riley visit VS; S_dis = same-date session with a Riley visit, then disassociated (resolve unknown:true); VB = Bob-only visit', async () => {
+  it('F1 current setup: API pass and primary visit; other-date control; observer alternate same-session visits; public disassociation; exactly one operational school/date session', async () => {
     setCtx('P2108F', 'F1');
     const ss = await get('/v1/sessions', ACT.admin, OAK, 'list sessions');
     assert.equal(ss.status, 200, show(ss));
@@ -229,19 +246,12 @@ describe('P2-108f: QR validate journey cases (real HTTP, TCP pg; contract oracle
     st.VB = (await newVisit(S, LANE, [IDS.studentBob], 'VB (Bob only)')).id;
     st.Sday = await newSession(plusDays(st.date, 1), 'S_day (+1 day)');
     st.Vday = (await newVisit(st.Sday.id, st.Sday.lane, [A], 'V_day (Riley, other date)')).id;
-    st.Ssame = await newSession(st.date, 'S_same (same date)');
-    st.VS = (await newVisit(st.Ssame.id, st.Ssame.lane, [A], 'VS (Riley, same date)')).id;
-    st.Sdis = await newSession(st.date, 'S_dis (same date)');
-    const vd = await newVisit(st.Sdis.id, st.Sdis.lane, [A], 'V_dis (Riley, needs_resolution)', false);
-    const res = await post(`/v1/visits/${vd.id}/resolve`, ACT.rcc, { expectedVersion: vd.version, unknown: true, reason: 'P2-108f synthetic false observation' }, { label: 'resolve unknown:true (disassociate)' });
-    assert.equal(res.status, 200, show(res));
-    st.Vdis = vd.id;
-    // Read-only preconditions.
-    assert.equal(await n(`SELECT count(*)::int n FROM visit_disassociation WHERE visit_id=$1`, [st.Vdis]), 1, 'V_dis has a recorded disassociation');
-    for (const [v, sid] of [[st.VR, S], [st.Vday, st.Sday.id], [st.VS, st.Ssame.id], [st.Vdis, st.Sdis.id]]) {
-      assert.equal(await n(`SELECT count(*)::int n FROM visit_student WHERE visit_id=$1 AND student_id=$2`, [v, A]), 1, `Riley on ${v}`);
-      assert.equal(await n(`SELECT count(*)::int n FROM student_dismissal WHERE session_id=$1 AND student_id=$2 AND visit_id=$3`, [sid, A, v]), 1, `Riley dismissal bound to ${v}`);
-    }
+    // P2-126b: one operational dated session; alternate visit fixtures are isolated from requests under test.
+    st.Ssame = {id:S,lane:LANE}; st.VS=await alternateVisit('VS same-session fixture');
+    st.Sdis = {id:S,lane:LANE}; st.Vdis=await alternateVisit('Vdis public disassociation',true);
+    assert.equal(await n(`SELECT count(*)::int n FROM visit_disassociation WHERE visit_id=$1`,[st.Vdis]),1);
+    for(const v of [st.VR,st.VS,st.Vdis])assert.equal(await n(`SELECT count(*)::int n FROM visit_student WHERE visit_id=$1 AND student_id=$2`,[v,A]),1);
+    assert.equal(await n(`SELECT count(*)::int n FROM dismissal_session WHERE school_id=$1 AND school_date=$2 AND status IN ('active','reopened')`,[OAK,st.date]),1);
     assert.equal(await n(`SELECT count(*)::int n FROM visit_party WHERE student_id=$1`, [A]), 0);
     note(`F1 date=${st.date} P.delegation=${st.P.delegationId} VR=${st.VR} VB=${st.VB} Sday=${st.Sday.id}/${st.Vday} Ssame=${st.Ssame.id}/${st.VS} Sdis=${st.Sdis.id}/${st.Vdis}`);
   });
@@ -251,7 +261,7 @@ describe('P2-108f: QR validate journey cases (real HTTP, TCP pg; contract oracle
   });
 
   it('F3 (b) disassociated visit that carries Riley (dismissal bound to it) -> 200 WRONG_SCOPE (neutral), nothing written', async () => {
-    setCtx('P2108F', 'F3'); await expectWrongScope('b-disassociated', st.P.token, st.Vdis, st.Sdis.id);
+    setCtx('P2108F', 'F3'); await withRileyBinding(st.Vdis,()=>expectWrongScope('b-disassociated', st.P.token, st.Vdis, st.Sdis.id));
   });
 
   it('F4 (c1) bound elsewhere: Riley added to VB (visit_student, fixture write) while her dismissal stays bound to VR -> 200 WRONG_SCOPE, nothing written', async () => {
@@ -294,14 +304,23 @@ describe('P2-108f: QR validate journey cases (real HTTP, TCP pg; contract oracle
     assert.equal(await n(`SELECT count(*)::int n FROM visit_party WHERE student_id=$1 AND visit_id<>$2`, [A, st.VR]), 0, 'no party on any refused visit');
   });
 
-  it('F9 positive control for the binding cases: the same pass on VS (same-date second session, Riley on it, dismissal bound to it, not disassociated) -> 200 valid:true', async () => {
+  it('F9 positive control for the binding cases: the same pass on VS (same-date second session, Riley on it, dismissal bound to it, not disassociated) -> 200 valid:true', {skip:'SUPERSEDED topology: recorded Nov7 decision15 / P2-120a§4, use existing dated session; current same-session alternate-visit oracle follows'}, async () => {
     setCtx('P2108F', 'F9');
     const r = await validate(st.P.token, st.VS, 'F9 validate VS');
     results['control-VS'] = { status: r.status, body: r.body };
     assert.equal(r.status, 200, show(r)); assert.equal(r.body?.valid, true, show(r)); assert.equal(r.body?.consumed, false);
   });
 
-  it('F10 (c2) committed elsewhere: reserve+commit the pass on VR, then present it at VS (passes binding) -> 200 valid:false ALREADY_CONSUMED consumed:true, nothing written; and still refused on the WRONG_SCOPE visits with the neutral body', async () => {
+  it('F9-current positive control: same pass on distinct same-session VS, valid current binding (observer fixture), not disassociated -> 200 valid:true', async () => {
+    setCtx('P2108F', 'F9-current');
+    await withRileyBinding(st.VS,async()=>{
+    const r = await validate(st.P.token, st.VS, 'F9 validate VS');
+    results['control-VS'] = { status: r.status, body: r.body };
+    assert.equal(r.status, 200, show(r)); assert.equal(r.body?.valid, true, show(r)); assert.equal(r.body?.consumed, false);
+    });
+  });
+
+  it('F10 (c2) committed elsewhere: reserve+commit the pass on VR, then present it at VS (passes binding) -> 200 valid:false ALREADY_CONSUMED consumed:true, nothing written; and still refused on the WRONG_SCOPE visits with the neutral body', {skip:'SUPERSEDED topology only: recorded Nov7 decision15 / P2-120a§4 forbids concurrent same-date sessions; current committed-elsewhere oracle follows'}, async () => {
     setCtx('P2108F', 'F10');
     const rs = await post(`/v1/visits/${st.VR}/students/${A}/reserve-release`, ACT.pickup, { sessionId: S, edgeEpoch: 1 }, { label: 'reserve on VR (delegate)' });
     results['c2-reserve'] = { status: rs.status, partyType: rs.body?.partyType, code: rs.body?.code };
@@ -329,5 +348,37 @@ describe('P2-108f: QR validate journey cases (real HTTP, TCP pg; contract oracle
     // After consumption, wrong-scope visits still get the neutral WRONG_SCOPE (binding before grant state, P2-097q).
     await expectWrongScope('c2-after-consume-wrong-day', st.P.token, st.Vday, st.Sday.id);
     await expectWrongScope('c2-after-consume-disassociated', st.P.token, st.Vdis, st.Sdis.id);
+  });  it('F10-current (c2) committed at VR, distinct same-session bound VS: reserve+commit the pass on VR, then present it at VS (passes binding) -> 200 valid:false ALREADY_CONSUMED consumed:true, nothing written; and still refused on the WRONG_SCOPE visits with the neutral body', async () => {
+    setCtx('P2108F', 'F10');
+    const rs = await post(`/v1/visits/${st.VR}/students/${A}/reserve-release`, ACT.pickup, { sessionId: S, edgeEpoch: 1 }, { label: 'reserve on VR (delegate)' });
+    results['c2-reserve'] = { status: rs.status, partyType: rs.body?.partyType, code: rs.body?.code };
+    assert.equal(rs.status, 200, show(rs)); assert.equal(rs.body?.delegationId, st.P.delegationId);
+    // Report-only: reserved but uncommitted, presented at another visit carrying Riley (contract does not pin a state for this).
+    await withRileyBinding(st.VS,async()=>{
+    const s0 = await snap(st.VS, st.Ssame.id);
+    const ro = await validate(st.P.token, st.VS, 'c3 reserved-uncommitted at VS (report-only)');
+    const s1 = await snap(st.VS, st.Ssame.id);
+    results['c3-reserved-elsewhere-report-only'] = { status: ro.status, body: ro.body, tablesChanged: changedTables(s0, s1) };
+    note(`c3 report-only ${JSON.stringify(results['c3-reserved-elsewhere-report-only'])}`);
+    assert.ok(ro.status < 500, `c3 5xx ${show(ro)}`);
+    });
+    const cm = await post(`/v1/release-reservations/${rs.body.reservationId}/commit-consumption`, ACT.pickup, {}, { label: 'commit on VR' });
+    results['c2-commit'] = { status: cm.status, delegationState: cm.body?.delegationState };
+    assert.equal(cm.status, 200, show(cm)); assert.equal(cm.body?.delegationState, 'consumed');
+    await withRileyBinding(st.VS,async()=>{
+    const key = randomUUID();
+    const b = await snap(st.VS, st.Ssame.id);
+    const r = await validate(st.P.token, st.VS, 'c2 committed-on-VR presented at VS', key);
+    const a = await snap(st.VS, st.Ssame.id);
+    results['c2-committed-elsewhere'] = { status: r.status, body: r.body, tablesChanged: changedTables(b, a), idemDelta: a.idem - b.idem, apiVisit: [b.apiVisit, a.apiVisit] };
+    note(`c2 ${JSON.stringify(results['c2-committed-elsewhere'])}`);
+    assert.equal(r.status, 200, show(r)); assert.equal(r.body?.valid, false, show(r));
+    assert.equal(r.body?.reasonCode, 'ALREADY_CONSUMED', show(r)); assert.equal(r.body?.consumed, true);
+    assert.ok(vResult(r.body), `ALREADY_CONSUMED body violates ValidateQrResult: ${schemaErr(vResult)}`);
+    assert.deepEqual(changedTables(b, a), [], 'c2 wrote rows'); assert.equal(a.apiVisit, b.apiVisit);
+    });
+    // After consumption, wrong-scope visits still get the neutral WRONG_SCOPE (binding before grant state, P2-097q).
+    await expectWrongScope('c2-after-consume-wrong-day', st.P.token, st.Vday, st.Sday.id);
+    await withRileyBinding(st.Vdis,()=>expectWrongScope('c2-after-consume-disassociated', st.P.token, st.Vdis, st.Sdis.id));
   });
 });
