@@ -1,0 +1,132 @@
+TAP version 13
+# Subtest: P2-108f: QR validate journey cases (real HTTP, TCP pg; contract oracle)
+    # Subtest: F1 setup via API: pass P (Riley); VR = Riley visit in the seeded session; S_day = session for another date with a Riley visit; S_same = second same-date session with a Riley visit VS; S_dis = same-date session with a Riley visit, then disassociated (resolve unknown:true); VB = Bob-only visit
+    not ok 1 - F1 setup via API: pass P (Riley); VR = Riley visit in the seeded session; S_day = session for another date with a Riley visit; S_same = second same-date session with a Riley visit VS; S_dis = same-date session with a Riley visit, then disassociated (resolve unknown:true); VB = Bob-only visit
+      ---
+      duration_ms: 95.321
+      location: '/workspace/rideguard-wt-qa-p2126/tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts:2:13955'
+      failureType: 'testCodeFailure'
+      error: |-
+        409 {"code":"SESSION_DATE_ACTIVE","message":"An active session already exists for this school date","requestId":"req_mw70jimo_3dx06x"}
+        
+        409 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 409
+      operator: 'strictEqual'
+      stack: |-
+        newSession (/workspace/rideguard-wt-qa-p2126/tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts:178:10)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2126/tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts:232:16)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Promise.all (index 0)
+        async Suite.run (node:internal/test_runner/test:1135:7)
+        async Test.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: F2 (a) wrong day: pass for today on a Riley visit in a session for another date -> 200 WRONG_SCOPE (neutral), nothing written
+    ok 2 - F2 (a) wrong day: pass for today on a Riley visit in a session for another date -> 200 WRONG_SCOPE (neutral), nothing written
+      ---
+      duration_ms: 36.162486
+      ...
+    # Subtest: F3 (b) disassociated visit that carries Riley (dismissal bound to it) -> 200 WRONG_SCOPE (neutral), nothing written
+    not ok 3 - F3 (b) disassociated visit that carries Riley (dismissal bound to it) -> 200 WRONG_SCOPE (neutral), nothing written
+      ---
+      duration_ms: 0.227945
+      location: '/workspace/rideguard-wt-qa-p2126/tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts:2:16901'
+      failureType: 'testCodeFailure'
+      error: "Cannot read properties of undefined (reading 'id')"
+      code: 'ERR_TEST_FAILURE'
+      name: 'TypeError'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2126/tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts:254:100)
+        Test.runInAsyncScope (node:async_hooks:206:9)
+        Test.run (node:internal/test_runner/test:796:25)
+        Suite.processPendingSubtests (node:internal/test_runner/test:526:18)
+        Test.postRun (node:internal/test_runner/test:889:19)
+        Test.run (node:internal/test_runner/test:835:12)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: F4 (c1) bound elsewhere: Riley added to VB (visit_student, fixture write) while her dismissal stays bound to VR -> 200 WRONG_SCOPE, nothing written
+    ok 4 - F4 (c1) bound elsewhere: Riley added to VB (visit_student, fixture write) while her dismissal stays bound to VR -> 200 WRONG_SCOPE, nothing written
+      ---
+      duration_ms: 36.930336
+      ...
+    # Subtest: F5 (d) UPPER-case visitId of the correct visit VR -> 422 VALIDATION "visitId must be a uuid", nothing written, no idempotency record
+    ok 5 - F5 (d) UPPER-case visitId of the correct visit VR -> 422 VALIDATION "visitId must be a uuid", nothing written, no idempotency record
+      ---
+      duration_ms: 24.716044
+      ...
+    # Subtest: F6 (d) Mixed-case visitId of VR -> 422 VALIDATION, nothing written, no idempotency record
+    ok 6 - F6 (d) Mixed-case visitId of VR -> 422 VALIDATION, nothing written, no idempotency record
+      ---
+      duration_ms: 22.247431
+      ...
+    # Subtest: F7 (d) UPPER-case visitId of a wrong-scope visit (V_day) -> 422 VALIDATION (format check precedes scope), nothing written
+    ok 7 - F7 (d) UPPER-case visitId of a wrong-scope visit (V_day) -> 422 VALIDATION (format check precedes scope), nothing written
+      ---
+      duration_ms: 16.206809
+      ...
+    # Subtest: F8 lower-case control: the same pass on its correct visit VR -> 200 valid:true, not consumed, schema-valid; one party row (VR, Riley); refusals did not burn the pass
+    ok 8 - F8 lower-case control: the same pass on its correct visit VR -> 200 valid:true, not consumed, schema-valid; one party row (VR, Riley); refusals did not burn the pass
+      ---
+      duration_ms: 8.162016
+      ...
+    # Subtest: F9 positive control for the binding cases: the same pass on VS (same-date second session, Riley on it, dismissal bound to it, not disassociated) -> 200 valid:true
+    not ok 9 - F9 positive control for the binding cases: the same pass on VS (same-date second session, Riley on it, dismissal bound to it, not disassociated) -> 200 valid:true
+      ---
+      duration_ms: 2.409997
+      location: '/workspace/rideguard-wt-qa-p2126/tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts:2:20270'
+      failureType: 'testCodeFailure'
+      error: |-
+        422 {"code":"VALIDATION","message":"opaqueToken and visitId required","requestId":"req_mw70jiqx_ozlkw8"}
+        
+        422 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 422
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2126/tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts:301:12)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: F10 (c2) committed elsewhere: reserve+commit the pass on VR, then present it at VS (passes binding) -> 200 valid:false ALREADY_CONSUMED consumed:true, nothing written; and still refused on the WRONG_SCOPE visits with the neutral body
+    not ok 10 - F10 (c2) committed elsewhere: reserve+commit the pass on VR, then present it at VS (passes binding) -> 200 valid:false ALREADY_CONSUMED consumed:true, nothing written; and still refused on the WRONG_SCOPE visits with the neutral body
+      ---
+      duration_ms: 14.307768
+      location: '/workspace/rideguard-wt-qa-p2126/tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts:2:20777'
+      failureType: 'testCodeFailure'
+      error: "Cannot read properties of undefined (reading 'id')"
+      code: 'ERR_TEST_FAILURE'
+      name: 'TypeError'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2126/tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts:310:43)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    1..10
+not ok 1 - P2-108f: QR validate journey cases (real HTTP, TCP pg; contract oracle)
+  ---
+  duration_ms: 1083.354878
+  type: 'suite'
+  location: '/workspace/rideguard-wt-qa-p2126/tests/acceptance/p2-108f/qr-validate-journey-cases.test.ts:2:13836'
+  failureType: 'subtestsFailed'
+  error: '4 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..1
+# tests 10
+# suites 1
+# pass 6
+# fail 4
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1541.386845

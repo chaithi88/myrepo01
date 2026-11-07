@@ -1,0 +1,102 @@
+TAP version 13
+# [migrate] Backend-owned schema → TCP Postgres (additive; no drop/reset)
+#   target: postgresql://rg_qa_p2126b:***@127.0.0.1:55626/rg_qa_p2126b_dcc16712458d417a
+# [migrate:rg_qa_p2126b_dcc16712458d417a] tables=48
+# [migrate:rg_qa_p2126b_dcc16712458d417a] applied: database/schema.sql, 0002_w1_006_observation_metadata.sql, 0003_p2_002_guardian_invitations.sql, 0004_p2_004_release_reservation.sql, 0005_p2_010_delegation_claim.sql, 0006_p2_014_invitation_accept_token.sql, 0007_p2_017_import_jobs.sql, 0008_p2_020a_pickup_plan_change.sql, 0009_p2_029a_pickup_plan_cancel_reason.sql, 0010_p2_030a_staff_classroom_assignment.sql, 0011_p2_031b_exceptions_api.sql, 0012_p2_039_idempotency_response_status.sql, 0013_p2_042_session_close.sql, 0014_p2_042d_b1_resolution_proposal.sql, 0015_p2_050b_dismissal_hold_detail.sql, 0016_p2_059c_visit_party.sql, 0017_p2_077_visit_party_source.sql, 0018_p2_088_release_reservation_party.sql, 0019_p2_123d_session_release_recovery.sql
+# [migrate:rg_qa_p2126b_dcc16712458d417a] tenant_rows_before_seed: 0
+# [migrate] done
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-126b","file":"/workspace/rideguard-wt-qa-p2126/tests/acceptance/p2-088q/guardian-reserve-commit.test.ts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55626,"urlHost":"127.0.0.1","urlPort":55626,"url":"postgresql://rg_qa_p2126b:***@127.0.0.1:55626/rg_qa_p2126b_dcc16712458d417a","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55626,"current_database":"rg_qa_p2126b_dcc16712458d417a","seededTenants":1,"schemaApplied":["actual infra/tcp-postgres/migrate.mjs CLI","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-07T23:07:55.870Z"}
+# [pg] Q1 arrival -> 200 {"visitParty":{"id":"88f718b7-319b-4dc0-a7e0-5a0e698a1983","visitId":"79b905f6-5b58-43ee-9fd9-48644f4689e5","studentId":"44444444-4444-4444-8444-444444444404","guardianUserId":"33333333-3333-4333-8333-333333333306","delegationId":null,"recordedAt":"2026-11-07T23:07:55.961Z","actorId":"33333333-3333-4333-8333-3333333333a6","actorRole":"pickup_staff","source":"checkpoint_confirm"},"created":true,"grantsPickupAuthority":false,"confirmsHandoff":false,"clearsHolds":false,"authorizesExit":false,"marksCollected":false}
+# [pg] Q1 reserve -> 200 {"reservationId":"de9f3da3-62a6-42be-9213-5d07d08d1301","partyType":"guardian","delegationId":null,"studentId":"44444444-4444-4444-8444-444444444404","visitId":"79b905f6-5b58-43ee-9fd9-48644f4689e5","sessionId":"bbbb2222-2222-4222-8222-222222222201","edgeEpoch":1,"expiresAt":"2026-11-07T23:08:25.975Z","releaseCommitId":null,"replay":false}
+# [pg] Q1 commit -> 200 {"releaseCommitId":"87e56519-9418-4a4b-bd15-e7c396e9a576","reservationId":"de9f3da3-62a6-42be-9213-5d07d08d1301","partyType":"guardian","delegationId":null,"studentId":"44444444-4444-4444-8444-444444444404","visitId":"79b905f6-5b58-43ee-9fd9-48644f4689e5","delegationState":null,"replay":false,"staffAlertRecommended":false}
+# [pg] Q1 handoff -> 200 {"dismissalId":"bbbb2222-2222-4222-8222-222222222221","sessionId":"bbbb2222-2222-4222-8222-222222222201","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444404","visitId":"79b905f6-5b58-43ee-9fd9-48644f4689e5","state":"release_authorized","releaseCommitId":"87e56519-9418-4a4b-bd15-e7c396e9a576","version":2,"classroomId":"room-101"}
+# Subtest: P2-088q guardian reserve/commit (pg)
+    # Subtest: Q1 happy path [D1a,D2a,§5,D7a,D8a]: arrival -> visit reserve -> commit -> handoff 200; no delegation consumed
+    ok 1 - Q1 happy path [D1a,D2a,§5,D7a,D8a]: arrival -> visit reserve -> commit -> handoff 200; no delegation consumed
+      ---
+      duration_ms: 488.438919
+      ...
+    # Subtest: Q2 idempotency / double commit [§7, invariant 3]: replay same key; new key 409; second reservation commit 409; reserve after commit 409
+    ok 2 - Q2 idempotency / double commit [§7, invariant 3]: replay same key; new key 409; second reservation commit 409; reserve after commit 409 # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.157427
+      ...
+    # Subtest: Q3 delegation-route denial [§9 NF-1, D4a, D5a]: guardian arrival cannot spend an unrelated delegate grant
+    ok 3 - Q3 delegation-route denial [§9 NF-1, D4a, D5a]: guardian arrival cannot spend an unrelated delegate grant # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.059433
+      ...
+    # Subtest: Q4 delegate party on the party-neutral route [§3 R-A, §9]: QR-recorded delegate reserves + commits; grant consumed
+    ok 4 - Q4 delegate party on the party-neutral route [§3 R-A, §9]: QR-recorded delegate reserves + commits; grant consumed # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.045605
+      ...
+# [migrate] Backend-owned schema → TCP Postgres (additive; no drop/reset)
+#   target: postgresql://rg_qa_p2126b:***@127.0.0.1:55626/rg_qa_p2126b_25ca21c3aaf746e4
+# [migrate:rg_qa_p2126b_25ca21c3aaf746e4] tables=48
+# [migrate:rg_qa_p2126b_25ca21c3aaf746e4] applied: database/schema.sql, 0002_w1_006_observation_metadata.sql, 0003_p2_002_guardian_invitations.sql, 0004_p2_004_release_reservation.sql, 0005_p2_010_delegation_claim.sql, 0006_p2_014_invitation_accept_token.sql, 0007_p2_017_import_jobs.sql, 0008_p2_020a_pickup_plan_change.sql, 0009_p2_029a_pickup_plan_cancel_reason.sql, 0010_p2_030a_staff_classroom_assignment.sql, 0011_p2_031b_exceptions_api.sql, 0012_p2_039_idempotency_response_status.sql, 0013_p2_042_session_close.sql, 0014_p2_042d_b1_resolution_proposal.sql, 0015_p2_050b_dismissal_hold_detail.sql, 0016_p2_059c_visit_party.sql, 0017_p2_077_visit_party_source.sql, 0018_p2_088_release_reservation_party.sql, 0019_p2_123d_session_release_recovery.sql
+# [migrate:rg_qa_p2126b_25ca21c3aaf746e4] tenant_rows_before_seed: 0
+# [migrate] done
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-126b","file":"/workspace/rideguard-wt-qa-p2126/tests/acceptance/p2-088q/guardian-reserve-commit.test.ts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55626,"urlHost":"127.0.0.1","urlPort":55626,"url":"postgresql://rg_qa_p2126b:***@127.0.0.1:55626/rg_qa_p2126b_25ca21c3aaf746e4","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55626,"current_database":"rg_qa_p2126b_25ca21c3aaf746e4","seededTenants":1,"schemaApplied":["actual infra/tcp-postgres/migrate.mjs CLI","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-07T23:07:56.312Z"}
+# [pg] Q5 Pine actor reserve Oak visit -> 404 {"code":"NOT_FOUND","message":"Session not found","requestId":"req_mw70kr3i_gf0lrn"}
+# [pg] Q5 Oak actor under Pine scope -> 403 {"code":"CROSS_SCHOOL_DENIED","message":"Actor has no active membership for the requested school","requestId":"req_mw70kr3n_2gsita"}
+# [pg] Q5 visit in another session -> 409 {"code":"VISIT_SESSION_MISMATCH","message":"Visit does not belong to session","requestId":"req_mw70kr3s_m29v0a"}
+# [pg] Q5 Pine actor commit Oak reservation -> 404 {"code":"RESERVATION_UNKNOWN","message":"Unknown reservation","requestId":"req_mw70kr45_8max6s"}
+    # Subtest: Q5 cross-school / other session [§6]
+    ok 5 - Q5 cross-school / other session [§6]
+      ---
+      duration_ms: 347.481568
+      ...
+    # Subtest: Q6 ineligible actors and parties [§3 roles, §6, §5 additionalProperties:false]
+    ok 6 - Q6 ineligible actors and parties [§3 roles, §6, §5 additionalProperties:false] # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.185702
+      ...
+    # Subtest: Q7 restricted guardian [§6, §7 restriction mid-flow, D3a, D9a]
+    ok 7 - Q7 restricted guardian [§6, §7 restriction mid-flow, D3a, D9a] # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.057126
+      ...
+# [migrate] Backend-owned schema → TCP Postgres (additive; no drop/reset)
+#   target: postgresql://rg_qa_p2126b:***@127.0.0.1:55626/rg_qa_p2126b_d66079b193d943c2
+# [migrate:rg_qa_p2126b_d66079b193d943c2] tables=48
+# [migrate:rg_qa_p2126b_d66079b193d943c2] applied: database/schema.sql, 0002_w1_006_observation_metadata.sql, 0003_p2_002_guardian_invitations.sql, 0004_p2_004_release_reservation.sql, 0005_p2_010_delegation_claim.sql, 0006_p2_014_invitation_accept_token.sql, 0007_p2_017_import_jobs.sql, 0008_p2_020a_pickup_plan_change.sql, 0009_p2_029a_pickup_plan_cancel_reason.sql, 0010_p2_030a_staff_classroom_assignment.sql, 0011_p2_031b_exceptions_api.sql, 0012_p2_039_idempotency_response_status.sql, 0013_p2_042_session_close.sql, 0014_p2_042d_b1_resolution_proposal.sql, 0015_p2_050b_dismissal_hold_detail.sql, 0016_p2_059c_visit_party.sql, 0017_p2_077_visit_party_source.sql, 0018_p2_088_release_reservation_party.sql, 0019_p2_123d_session_release_recovery.sql
+# [migrate:rg_qa_p2126b_d66079b193d943c2] tenant_rows_before_seed: 0
+# [migrate] done
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-126b","file":"/workspace/rideguard-wt-qa-p2126/tests/acceptance/p2-088q/guardian-reserve-commit.test.ts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55626,"urlHost":"127.0.0.1","urlPort":55626,"url":"postgresql://rg_qa_p2126b:***@127.0.0.1:55626/rg_qa_p2126b_d66079b193d943c2","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55626,"current_database":"rg_qa_p2126b_d66079b193d943c2","seededTenants":1,"schemaApplied":["actual infra/tcp-postgres/migrate.mjs CLI","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-07T23:07:56.647Z"}
+# [pg] Q8 handoff after restriction -> 403 {"code":"AUTHORIZATION_INVALID","message":"No committed release authorization for this dismissal and visit","requestId":"req_mw70krd8_hv5r35"}
+    # Subtest: Q8 restricted after commit [D3a, D9a]: handoff 403 AUTHORIZATION_INVALID; committed reservation kept
+    ok 8 - Q8 restricted after commit [D3a, D9a]: handoff 403 AUTHORIZATION_INVALID; committed reservation kept
+      ---
+      duration_ms: 326.33956
+      ...
+    # Subtest: Q9-guardian concurrent commit race: exactly one 200, loser 409 ALREADY_CONSUMED [§7, NF-4]
+    ok 9 - Q9-guardian concurrent commit race: exactly one 200, loser 409 ALREADY_CONSUMED [§7, NF-4] # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.165819
+      ...
+    # Subtest: Q9-delegate concurrent commit race: exactly one 200, loser 409 ALREADY_CONSUMED [§7, NF-4]
+    ok 10 - Q9-delegate concurrent commit race: exactly one 200, loser 409 ALREADY_CONSUMED [§7, NF-4] # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.102382
+      ...
+    # Subtest: Q10 delegation route same-key replays: reserve + commit return replay:true with the original ids
+    ok 11 - Q10 delegation route same-key replays: reserve + commit return replay:true with the original ids # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.04672
+      ...
+    1..11
+ok 1 - P2-088q guardian reserve/commit (pg)
+  ---
+  duration_ms: 1164.019472
+  type: 'suite'
+  ...
+1..1
+# tests 11
+# suites 1
+# pass 3
+# fail 0
+# cancelled 0
+# skipped 8
+# todo 0
+# duration_ms 1630.309507
