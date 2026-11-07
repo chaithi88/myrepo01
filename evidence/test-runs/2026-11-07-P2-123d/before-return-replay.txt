@@ -1,0 +1,365 @@
+TAP version 13
+# Subtest: P2-123d session/release recovery (sqljs)
+    # Subtest: seed has no duplicate active school/local-date sessions (preflight only)
+    ok 1 - seed has no duplicate active school/local-date sessions (preflight only) # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.672136
+      ...
+    # Subtest: one active per school/date: second start409 SESSION_DATE_ACTIVE
+    ok 2 - one active per school/date: second start409 SESSION_DATE_ACTIVE # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.102397
+      ...
+    # Subtest: DB constraint rejects direct duplicate active insert
+    ok 3 - DB constraint rejects direct duplicate active insert # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.063997
+      ...
+    # Subtest: pg race:12 rounds competing starts; exactly one200 one409, one active row
+    ok 4 - pg race:12 rounds competing starts; exactly one200 one409, one active row # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.057274
+      ...
+    # Subtest: reopen Other requires trim(explanation)>=10 before writes
+    ok 5 - reopen Other requires trim(explanation)>=10 before writes # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.050318
+      ...
+    # Subtest: absent: both reserve routes, both commits, handoff and confirm refuse STUDENT_UNAVAILABLE
+    ok 6 - absent: both reserve routes, both commits, handoff and confirm refuse STUDENT_UNAVAILABLE # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.077315
+      ...
+    # Subtest: dismissed_other_method: both reserve routes, both commits, handoff and confirm refuse STUDENT_UNAVAILABLE
+    ok 7 - dismissed_other_method: both reserve routes, both commits, handoff and confirm refuse STUDENT_UNAVAILABLE # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.083371
+      ...
+    # Subtest: return-to-class atomically invalidates old commit, preserves history, fresh guardian authorization required
+    ok 8 - return-to-class atomically invalidates old commit, preserves history, fresh guardian authorization required # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.059662
+      ...
+    # Subtest: physical handoff can never be returned or erased
+    ok 9 - physical handoff can never be returned or erased # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.111641
+      ...
+    # Subtest: pg race:12 rounds return-to-class versus physical confirm, one winner and no erased handoff
+    ok 10 - pg race:12 rounds return-to-class versus physical confirm, one winner and no erased handoff # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.077882
+      ...
+    # Subtest: P2-120b padded short explanation is refused before session reads and no idempotency record stored
+    ok 11 - P2-120b padded short explanation is refused before session reads and no idempotency record stored # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.071858
+      ...
+    # Subtest: audited Other reopen preserves original closure report; reopened session occupies operational slot
+    ok 12 - audited Other reopen preserves original closure report; reopened session occupies operational slot # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.110944
+      ...
+    # Subtest: pg race: two audited reopens on same date preserve both reports, exactly one operational session
+    ok 13 - pg race: two audited reopens on same date preserve both reports, exactly one operational session # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.108473
+      ...
+    # Subtest: return-to-class refuses cached old permission; same visit can obtain genuinely fresh guardian authorization
+    ok 14 - return-to-class refuses cached old permission; same visit can obtain genuinely fresh guardian authorization # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.060303
+      ...
+    # Subtest: delegated return-to-class preserves consumed grant history; old presentation/reserve/commit cannot revive it
+    ok 15 - delegated return-to-class preserves consumed grant history; old presentation/reserve/commit cannot revive it # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.194832
+      ...
+    # Subtest: closed dated session requires reopen, not a replacement start
+    ok 16 - closed dated session requires reopen, not a replacement start # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.075148
+      ...
+    # Subtest: reserve revalidates disposition after initial availability read
+    ok 17 - reserve revalidates disposition after initial availability read # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.073742
+      ...
+    # Subtest: return-to-class lost-ack replay is one audited effect and changed body refuses reuse
+    not ok 18 - return-to-class lost-ack replay is one audited effect and changed body refuses reuse
+      ---
+      duration_ms: 50.076047
+      location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/session-recovery-p2-123d.test.ts:5:14472'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"INVALID_TRANSITION","message":"Only electronic release authorization can be returned to class","requestId":"req_mw6wiv32_fpr28a"}
+        
+        409 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 409
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/session-recovery-p2-123d.test.ts:188:160)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    1..18
+not ok 1 - P2-123d session/release recovery (sqljs)
+  ---
+  duration_ms: 192.020864
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/session-recovery-p2-123d.test.ts:1:740'
+  failureType: 'subtestsFailed'
+  error: '1 subtest failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: P2-123d session/release recovery (pglite)
+    # Subtest: seed has no duplicate active school/local-date sessions (preflight only)
+    ok 1 - seed has no duplicate active school/local-date sessions (preflight only) # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.4069
+      ...
+    # Subtest: one active per school/date: second start409 SESSION_DATE_ACTIVE
+    ok 2 - one active per school/date: second start409 SESSION_DATE_ACTIVE # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.081903
+      ...
+    # Subtest: DB constraint rejects direct duplicate active insert
+    ok 3 - DB constraint rejects direct duplicate active insert # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.042654
+      ...
+    # Subtest: pg race:12 rounds competing starts; exactly one200 one409, one active row
+    ok 4 - pg race:12 rounds competing starts; exactly one200 one409, one active row # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.036012
+      ...
+    # Subtest: reopen Other requires trim(explanation)>=10 before writes
+    ok 5 - reopen Other requires trim(explanation)>=10 before writes # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.030357
+      ...
+    # Subtest: absent: both reserve routes, both commits, handoff and confirm refuse STUDENT_UNAVAILABLE
+    ok 6 - absent: both reserve routes, both commits, handoff and confirm refuse STUDENT_UNAVAILABLE # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.030204
+      ...
+    # Subtest: dismissed_other_method: both reserve routes, both commits, handoff and confirm refuse STUDENT_UNAVAILABLE
+    ok 7 - dismissed_other_method: both reserve routes, both commits, handoff and confirm refuse STUDENT_UNAVAILABLE # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.027782
+      ...
+    # Subtest: return-to-class atomically invalidates old commit, preserves history, fresh guardian authorization required
+    ok 8 - return-to-class atomically invalidates old commit, preserves history, fresh guardian authorization required # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.02767
+      ...
+    # Subtest: physical handoff can never be returned or erased
+    ok 9 - physical handoff can never be returned or erased # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.028368
+      ...
+    # Subtest: pg race:12 rounds return-to-class versus physical confirm, one winner and no erased handoff
+    ok 10 - pg race:12 rounds return-to-class versus physical confirm, one winner and no erased handoff # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.028755
+      ...
+    # Subtest: P2-120b padded short explanation is refused before session reads and no idempotency record stored
+    ok 11 - P2-120b padded short explanation is refused before session reads and no idempotency record stored # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.027773
+      ...
+    # Subtest: audited Other reopen preserves original closure report; reopened session occupies operational slot
+    ok 12 - audited Other reopen preserves original closure report; reopened session occupies operational slot # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.02837
+      ...
+    # Subtest: pg race: two audited reopens on same date preserve both reports, exactly one operational session
+    ok 13 - pg race: two audited reopens on same date preserve both reports, exactly one operational session # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.028972
+      ...
+    # Subtest: return-to-class refuses cached old permission; same visit can obtain genuinely fresh guardian authorization
+    ok 14 - return-to-class refuses cached old permission; same visit can obtain genuinely fresh guardian authorization # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.027726
+      ...
+    # Subtest: delegated return-to-class preserves consumed grant history; old presentation/reserve/commit cannot revive it
+    ok 15 - delegated return-to-class preserves consumed grant history; old presentation/reserve/commit cannot revive it # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.027439
+      ...
+    # Subtest: closed dated session requires reopen, not a replacement start
+    ok 16 - closed dated session requires reopen, not a replacement start # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.028944
+      ...
+    # Subtest: reserve revalidates disposition after initial availability read
+    ok 17 - reserve revalidates disposition after initial availability read # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.026
+      ...
+    # Subtest: return-to-class lost-ack replay is one audited effect and changed body refuses reuse
+    not ok 18 - return-to-class lost-ack replay is one audited effect and changed body refuses reuse
+      ---
+      duration_ms: 105.066003
+      location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/session-recovery-p2-123d.test.ts:5:14472'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"INVALID_TRANSITION","message":"Only electronic release authorization can be returned to class","requestId":"req_mw6wiwlf_zw57fc"}
+        
+        409 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 409
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/session-recovery-p2-123d.test.ts:188:160)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    1..18
+not ok 2 - P2-123d session/release recovery (pglite)
+  ---
+  duration_ms: 1958.437419
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/session-recovery-p2-123d.test.ts:1:740'
+  failureType: 'subtestsFailed'
+  error: '1 subtest failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-123d","file":"/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/session-recovery-p2-123d.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55328,"urlHost":"127.0.0.1","urlPort":55328,"url":"postgresql://rg_p2123d:***@127.0.0.1:55328/rg_p2123d_9e2d94685e6e464d","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55328,"current_database":"rg_p2123d_9e2d94685e6e464d","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-07T21:14:31.913Z"}
+# Subtest: P2-123d session/release recovery (pg)
+    # Subtest: seed has no duplicate active school/local-date sessions (preflight only)
+    ok 1 - seed has no duplicate active school/local-date sessions (preflight only) # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.210274
+      ...
+    # Subtest: one active per school/date: second start409 SESSION_DATE_ACTIVE
+    ok 2 - one active per school/date: second start409 SESSION_DATE_ACTIVE # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.040859
+      ...
+    # Subtest: DB constraint rejects direct duplicate active insert
+    ok 3 - DB constraint rejects direct duplicate active insert # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.03237
+      ...
+    # Subtest: pg race:12 rounds competing starts; exactly one200 one409, one active row
+    ok 4 - pg race:12 rounds competing starts; exactly one200 one409, one active row # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.029721
+      ...
+    # Subtest: reopen Other requires trim(explanation)>=10 before writes
+    ok 5 - reopen Other requires trim(explanation)>=10 before writes # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.028245
+      ...
+    # Subtest: absent: both reserve routes, both commits, handoff and confirm refuse STUDENT_UNAVAILABLE
+    ok 6 - absent: both reserve routes, both commits, handoff and confirm refuse STUDENT_UNAVAILABLE # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.038441
+      ...
+    # Subtest: dismissed_other_method: both reserve routes, both commits, handoff and confirm refuse STUDENT_UNAVAILABLE
+    ok 7 - dismissed_other_method: both reserve routes, both commits, handoff and confirm refuse STUDENT_UNAVAILABLE # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.029176
+      ...
+    # Subtest: return-to-class atomically invalidates old commit, preserves history, fresh guardian authorization required
+    ok 8 - return-to-class atomically invalidates old commit, preserves history, fresh guardian authorization required # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.036855
+      ...
+    # Subtest: physical handoff can never be returned or erased
+    ok 9 - physical handoff can never be returned or erased # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.02704
+      ...
+    # Subtest: pg race:12 rounds return-to-class versus physical confirm, one winner and no erased handoff
+    ok 10 - pg race:12 rounds return-to-class versus physical confirm, one winner and no erased handoff # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.026759
+      ...
+    # Subtest: P2-120b padded short explanation is refused before session reads and no idempotency record stored
+    ok 11 - P2-120b padded short explanation is refused before session reads and no idempotency record stored # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.024972
+      ...
+    # Subtest: audited Other reopen preserves original closure report; reopened session occupies operational slot
+    ok 12 - audited Other reopen preserves original closure report; reopened session occupies operational slot # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.124512
+      ...
+    # Subtest: pg race: two audited reopens on same date preserve both reports, exactly one operational session
+    ok 13 - pg race: two audited reopens on same date preserve both reports, exactly one operational session # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.035368
+      ...
+    # Subtest: return-to-class refuses cached old permission; same visit can obtain genuinely fresh guardian authorization
+    ok 14 - return-to-class refuses cached old permission; same visit can obtain genuinely fresh guardian authorization # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.03455
+      ...
+    # Subtest: delegated return-to-class preserves consumed grant history; old presentation/reserve/commit cannot revive it
+    ok 15 - delegated return-to-class preserves consumed grant history; old presentation/reserve/commit cannot revive it # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.03289
+      ...
+    # Subtest: closed dated session requires reopen, not a replacement start
+    ok 16 - closed dated session requires reopen, not a replacement start # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.026463
+      ...
+    # Subtest: reserve revalidates disposition after initial availability read
+    ok 17 - reserve revalidates disposition after initial availability read # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.025323
+      ...
+    # Subtest: return-to-class lost-ack replay is one audited effect and changed body refuses reuse
+    not ok 18 - return-to-class lost-ack replay is one audited effect and changed body refuses reuse
+      ---
+      duration_ms: 50.504638
+      location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/session-recovery-p2-123d.test.ts:5:14472'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"INVALID_TRANSITION","message":"Only electronic release authorization can be returned to class","requestId":"req_mw6wiwth_e4za63"}
+        
+        409 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 409
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/session-recovery-p2-123d.test.ts:188:160)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    1..18
+not ok 3 - P2-123d session/release recovery (pg)
+  ---
+  duration_ms: 304.480584
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/session-recovery-p2-123d.test.ts:1:740'
+  failureType: 'subtestsFailed'
+  error: '1 subtest failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..3
+# tests 54
+# suites 3
+# pass 0
+# fail 3
+# cancelled 0
+# skipped 51
+# todo 0
+# duration_ms 2937.504978

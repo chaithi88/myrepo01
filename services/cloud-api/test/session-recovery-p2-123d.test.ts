@@ -183,5 +183,9 @@ for (const driver of TEST_DRIVERS) {
   db.get=(async(sql:string,params?:unknown[])=>{const row=await original(sql,params as never);if(armed&&sql.includes('JOIN dismissal_session current_session')){armed=false;await db.run(`UPDATE student_dismissal SET state = 'absent' WHERE id = ?`,[v.dis]);}return row;}) as DbClient['get'];
   try{await unavailable(await vReserve(v));assert.equal(await count(`SELECT COUNT(*) AS c FROM release_reservation WHERE student_id = ?`,[J]),0);}finally{db.get=original;}
  });
+ it('return-to-class lost-ack replay is one audited effect and changed body refuses reuse',async()=>{
+ const v=await releaseGuardian(),key=randomUUID(),url=`/v1/dismissals/${v.dis}/return-to-class`,body={expectedVersion:2,reason:'Synthetic return to classroom',responsibleStaffId:IDS.userOakTeacher};
+ const first=await post(url,IDS.userOakRcc,body,key);assert.equal(first.statusCode,200,first.body);const replay=await post(url,IDS.userOakRcc,body,key);assert.equal(replay.statusCode,200,replay.body);assert.deepEqual(replay.json(),first.json());assert.equal(await count(`SELECT COUNT(*) AS c FROM audit_event WHERE action = 'dismissal_return_to_class' AND entity_id = ?`,[v.dis]),1);const changed=await post(url,IDS.userOakRcc,{...body,reason:'Different return reason'},key);assert.equal(changed.statusCode,409,changed.body);assert.equal(changed.json().code,'IDEMPOTENCY_KEY_REUSE');
+ });
  });
 }
