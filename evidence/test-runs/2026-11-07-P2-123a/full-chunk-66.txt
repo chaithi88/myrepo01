@@ -1,0 +1,528 @@
+TAP version 13
+# Subtest: P2-056 Security fixes (sqljs)
+    # Subtest: NEW-3 repro: guardian and device_adapter GET /v1/dismissals → 403 ROLE_DENIED, same as snapshot and SSE
+    ok 1 - NEW-3 repro: guardian and device_adapter GET /v1/dismissals → 403 ROLE_DENIED, same as snapshot and SSE
+      ---
+      duration_ms: 16.460689
+      ...
+    # Subtest: NEW-3: every LIVE_SESSION_READ_ROLES staff role still reads list, snapshot and SSE (200) with identical rows
+    ok 2 - NEW-3: every LIVE_SESSION_READ_ROLES staff role still reads list, snapshot and SSE (200) with identical rows
+      ---
+      duration_ms: 641.713182
+      ...
+    # Subtest: 4a repro: custody keys on POST hold → 422 RESTRICTION_DETAIL_FORBIDDEN, nothing written
+    ok 3 - 4a repro: custody keys on POST hold → 422 RESTRICTION_DETAIL_FORBIDDEN, nothing written
+      ---
+      duration_ms: 12.434243
+      ...
+    # Subtest: 4a repro: custody keys on POST retain → 422 RESTRICTION_DETAIL_FORBIDDEN, nothing written
+    ok 4 - 4a repro: custody keys on POST retain → 422 RESTRICTION_DETAIL_FORBIDDEN, nothing written
+      ---
+      duration_ms: 14.732796
+      ...
+    # Subtest: NEW-2 repro (approval): owner change lands between pre-check and write → 409 STALE_VERSION, nothing written
+    ok 5 - NEW-2 repro (approval): owner change lands between pre-check and write → 409 STALE_VERSION, nothing written
+      ---
+      duration_ms: 25.838171
+      ...
+    # Subtest: NEW-2 (approval): a caller who became owner in the window still gets 403 SELF_APPROVAL_FORBIDDEN first
+    ok 6 - NEW-2 (approval): a caller who became owner in the window still gets 403 SELF_APPROVAL_FORBIDDEN first
+      ---
+      duration_ms: 9.98325
+      ...
+    # Subtest: NEW-2 repro (proposal): owner change lands between pre-check and write → 409 STALE_VERSION, nothing written
+    ok 7 - NEW-2 repro (proposal): owner change lands between pre-check and write → 409 STALE_VERSION, nothing written
+      ---
+      duration_ms: 9.146087
+      ...
+    # Subtest: NEW-2 (proposal): a superseding proposal racing an existing approval does not invalidate it at a stale version
+    ok 8 - NEW-2 (proposal): a superseding proposal racing an existing approval does not invalidate it at a stale version
+      ---
+      duration_ms: 9.129418
+      ...
+    # Subtest: body over 1 MiB → 413 PAYLOAD_TOO_LARGE (not 500), nothing written
+    ok 9 - body over 1 MiB → 413 PAYLOAD_TOO_LARGE (not 500), nothing written
+      ---
+      duration_ms: 19.909413
+      ...
+    # Subtest: malformed or empty JSON body → 400 VALIDATION (not 500), nothing written
+    ok 10 - malformed or empty JSON body → 400 VALIDATION (not 500), nothing written
+      ---
+      duration_ms: 16.634278
+      ...
+    1..10
+ok 1 - P2-056 Security fixes (sqljs)
+  ---
+  duration_ms: 953.062144
+  type: 'suite'
+  ...
+# Subtest: P2-056 Security fixes (pglite)
+    # Subtest: NEW-3 repro: guardian and device_adapter GET /v1/dismissals → 403 ROLE_DENIED, same as snapshot and SSE
+    ok 1 - NEW-3 repro: guardian and device_adapter GET /v1/dismissals → 403 ROLE_DENIED, same as snapshot and SSE
+      ---
+      duration_ms: 32.405105
+      ...
+    # Subtest: NEW-3: every LIVE_SESSION_READ_ROLES staff role still reads list, snapshot and SSE (200) with identical rows
+    ok 2 - NEW-3: every LIVE_SESSION_READ_ROLES staff role still reads list, snapshot and SSE (200) with identical rows
+      ---
+      duration_ms: 722.032165
+      ...
+    # Subtest: 4a repro: custody keys on POST hold → 422 RESTRICTION_DETAIL_FORBIDDEN, nothing written
+    ok 3 - 4a repro: custody keys on POST hold → 422 RESTRICTION_DETAIL_FORBIDDEN, nothing written
+      ---
+      duration_ms: 50.536534
+      ...
+    # Subtest: 4a repro: custody keys on POST retain → 422 RESTRICTION_DETAIL_FORBIDDEN, nothing written
+    ok 4 - 4a repro: custody keys on POST retain → 422 RESTRICTION_DETAIL_FORBIDDEN, nothing written
+      ---
+      duration_ms: 45.889262
+      ...
+    # Subtest: NEW-2 repro (approval): owner change lands between pre-check and write → 409 STALE_VERSION, nothing written
+    ok 5 - NEW-2 repro (approval): owner change lands between pre-check and write → 409 STALE_VERSION, nothing written
+      ---
+      duration_ms: 65.528272
+      ...
+    # Subtest: NEW-2 (approval): a caller who became owner in the window still gets 403 SELF_APPROVAL_FORBIDDEN first
+    ok 6 - NEW-2 (approval): a caller who became owner in the window still gets 403 SELF_APPROVAL_FORBIDDEN first
+      ---
+      duration_ms: 37.560826
+      ...
+    # Subtest: NEW-2 repro (proposal): owner change lands between pre-check and write → 409 STALE_VERSION, nothing written
+    ok 7 - NEW-2 repro (proposal): owner change lands between pre-check and write → 409 STALE_VERSION, nothing written
+      ---
+      duration_ms: 36.620492
+      ...
+    # Subtest: NEW-2 (proposal): a superseding proposal racing an existing approval does not invalidate it at a stale version
+    ok 8 - NEW-2 (proposal): a superseding proposal racing an existing approval does not invalidate it at a stale version
+      ---
+      duration_ms: 39.746511
+      ...
+    # Subtest: body over 1 MiB → 413 PAYLOAD_TOO_LARGE (not 500), nothing written
+    ok 9 - body over 1 MiB → 413 PAYLOAD_TOO_LARGE (not 500), nothing written
+      ---
+      duration_ms: 29.422629
+      ...
+    # Subtest: malformed or empty JSON body → 400 VALIDATION (not 500), nothing written
+    ok 10 - malformed or empty JSON body → 400 VALIDATION (not 500), nothing written
+      ---
+      duration_ms: 41.794556
+      ...
+    1..10
+ok 2 - P2-056 Security fixes (pglite)
+  ---
+  duration_ms: 3320.983293
+  type: 'suite'
+  ...
+# Subtest: P2-056 contract alignment (OpenAPI on main e4a0513, P2-048g)
+    # Subtest: GET /dismissals is contracted to LIVE_SESSION_READ_ROLES with guardian/device_adapter ROLE_DENIED
+    ok 1 - GET /dismissals is contracted to LIVE_SESSION_READ_ROLES with guardian/device_adapter ROLE_DENIED
+      ---
+      duration_ms: 0.179178
+      ...
+    # Subtest: 413 PayloadTooLarge (ErrorBody, 1 MiB) is referenced on hold, proposal, approval and owner routes
+    ok 2 - 413 PayloadTooLarge (ErrorBody, 1 MiB) is referenced on hold, proposal, approval and owner routes
+      ---
+      duration_ms: 0.107827
+      ...
+    # Subtest: hold contracts 422 RESTRICTION_DETAIL_FORBIDDEN for custody keys
+    ok 3 - hold contracts 422 RESTRICTION_DETAIL_FORBIDDEN for custody keys
+      ---
+      duration_ms: 0.105089
+      ...
+    1..3
+ok 3 - P2-056 contract alignment (OpenAPI on main e4a0513, P2-048g)
+  ---
+  duration_ms: 0.493972
+  type: 'suite'
+  ...
+# Subtest: P2-086 release-path security fixes (sqljs)
+    # Subtest: E1: Enhanced handoff by a restricted guardian (F-1 case), verified, no reserve/commit → 409 AUTHORIZATION_INVALID, nothing written
+    ok 1 - E1: Enhanced handoff by a restricted guardian (F-1 case), verified, no reserve/commit → 409 AUTHORIZATION_INVALID, nothing written
+      ---
+      duration_ms: 29.178428
+      ...
+    # Subtest: E2: Enhanced handoff for a restricted creator's delegate (N-1 case), verified, no commit → 409 AUTHORIZATION_INVALID, nothing written
+    ok 2 - E2: Enhanced handoff for a restricted creator's delegate (N-1 case), verified, no commit → 409 AUTHORIZATION_INVALID, nothing written
+      ---
+      duration_ms: 12.703044
+      ...
+    # Subtest: E3: committed reservation exists but for a DIFFERENT visit → handoff on this visit 409 AUTHORIZATION_INVALID, nothing written
+    ok 3 - E3: committed reservation exists but for a DIFFERENT visit → handoff on this visit 409 AUTHORIZATION_INVALID, nothing written
+      ---
+      duration_ms: 15.037514
+      ...
+    # Subtest: control: QR validate → reserve → commit → verified handoff 200; releaseCommitId is the cloud commit id → confirm-physical-handoff 200
+    ok 4 - control: QR validate → reserve → commit → verified handoff 200; releaseCommitId is the cloud commit id → confirm-physical-handoff 200
+      ---
+      duration_ms: 15.908596
+      ...
+    # Subtest: E4: a commit for a SIBLING / other student on the SAME visit does not satisfy this dismissal → 403 AUTHORIZATION_INVALID, nothing written
+    ok 5 - E4: a commit for a SIBLING / other student on the SAME visit does not satisfy this dismissal → 403 AUTHORIZATION_INVALID, nothing written
+      ---
+      duration_ms: 4.27551
+      ...
+    # Subtest: E4b: a commit for the SAME student on ANOTHER visit (bound dismissal) → 403 AUTHORIZATION_INVALID, nothing written
+    ok 6 - E4b: a commit for the SAME student on ANOTHER visit (bound dismissal) → 403 AUTHORIZATION_INVALID, nothing written
+      ---
+      duration_ms: 4.319804
+      ...
+    # Subtest: E4c: delegationId that is not the consumed delegation → 403 AUTHORIZATION_INVALID, nothing written
+    ok 7 - E4c: delegationId that is not the consumed delegation → 403 AUTHORIZATION_INVALID, nothing written
+      ---
+      duration_ms: 4.015512
+      ...
+    # Subtest: E4d: a commit already bound to another dismissal cannot be reused → 403 AUTHORIZATION_INVALID
+    ok 8 - E4d: a commit already bound to another dismissal cannot be reused → 403 AUTHORIZATION_INVALID
+      ---
+      duration_ms: 5.971142
+      ...
+    # Subtest: OPEN-1 (P2-088): guardian arrival can no longer spend another delegation (D4/NF-1 → 409 VISIT_MISMATCH); guardian reserve → commit on the party-neutral routes → verified handoff 200
+    ok 9 - OPEN-1 (P2-088): guardian arrival can no longer spend another delegation (D4/NF-1 → 409 VISIT_MISMATCH); guardian reserve → commit on the party-neutral routes → verified handoff 200
+      ---
+      duration_ms: 15.038097
+      ...
+    # Subtest: OPEN-1: linked guardian arrival with NO delegation → no reserve path (reserve on an unknown delegation id → 404 NOT_FOUND); handoff 403 AUTHORIZATION_INVALID
+    ok 10 - OPEN-1: linked guardian arrival with NO delegation → no reserve path (reserve on an unknown delegation id → 404 NOT_FOUND); handoff 403 AUTHORIZATION_INVALID
+      ---
+      duration_ms: 5.511353
+      ...
+    # Subtest: E3b: the verification gate still has precedence — unverified Enhanced handoff → 403 DRIVER_VERIFICATION_REQUIRED
+    ok 11 - E3b: the verification gate still has precedence — unverified Enhanced handoff → 403 DRIVER_VERIFICATION_REQUIRED
+      ---
+      duration_ms: 2.686631
+      ...
+    # Subtest: S3 (Standard): visit-less dismissal + visit in session that does NOT carry the student → 403 NOT_ASSOCIATED, nothing written
+    ok 12 - S3 (Standard): visit-less dismissal + visit in session that does NOT carry the student → 403 NOT_ASSOCIATED, nothing written
+      ---
+      duration_ms: 2.690732
+      ...
+    # Subtest: S4 (Standard): visit-less dismissal + visit from ANOTHER session (carrying the student) → 403 NOT_ASSOCIATED, nothing written
+    ok 13 - S4 (Standard): visit-less dismissal + visit from ANOTHER session (carrying the student) → 403 NOT_ASSOCIATED, nothing written
+      ---
+      duration_ms: 2.560301
+      ...
+    # Subtest: E5 (Enhanced): visit-less dismissal + visit not carrying the student → 403 NOT_ASSOCIATED, nothing written
+    ok 14 - E5 (Enhanced): visit-less dismissal + visit not carrying the student → 403 NOT_ASSOCIATED, nothing written
+      ---
+      duration_ms: 2.791408
+      ...
+    # Subtest: control (Standard): visit-less dismissal + visit in its session carrying the student → 200, visit bound
+    ok 15 - control (Standard): visit-less dismissal + visit in its session carrying the student → 200, visit bound
+      ---
+      duration_ms: 2.985377
+      ...
+    # Subtest: D1: creator restricted → staff QR validate valid:false GRANT_NOT_ACTIVE (neutral), no visit_party, delegation unchanged
+    ok 16 - D1: creator restricted → staff QR validate valid:false GRANT_NOT_ACTIVE (neutral), no visit_party, delegation unchanged
+      ---
+      duration_ms: 5.371057
+      ...
+    # Subtest: D1: creator restricted → delegate pass outcome "unavailable", no presentation minted, delegation unchanged; eligible control → "eligible"
+    ok 17 - D1: creator restricted → delegate pass outcome "unavailable", no presentation minted, delegation unchanged; eligible control → "eligible"
+      ---
+      duration_ms: 9.740876
+      ...
+    1..17
+ok 4 - P2-086 release-path security fixes (sqljs)
+  ---
+  duration_ms: 311.290003
+  type: 'suite'
+  ...
+# Subtest: P2-086 release-path security fixes (pglite)
+    # Subtest: E1: Enhanced handoff by a restricted guardian (F-1 case), verified, no reserve/commit → 409 AUTHORIZATION_INVALID, nothing written
+    ok 1 - E1: Enhanced handoff by a restricted guardian (F-1 case), verified, no reserve/commit → 409 AUTHORIZATION_INVALID, nothing written
+      ---
+      duration_ms: 34.51407
+      ...
+    # Subtest: E2: Enhanced handoff for a restricted creator's delegate (N-1 case), verified, no commit → 409 AUTHORIZATION_INVALID, nothing written
+    ok 2 - E2: Enhanced handoff for a restricted creator's delegate (N-1 case), verified, no commit → 409 AUTHORIZATION_INVALID, nothing written
+      ---
+      duration_ms: 49.195948
+      ...
+    # Subtest: E3: committed reservation exists but for a DIFFERENT visit → handoff on this visit 409 AUTHORIZATION_INVALID, nothing written
+    ok 3 - E3: committed reservation exists but for a DIFFERENT visit → handoff on this visit 409 AUTHORIZATION_INVALID, nothing written
+      ---
+      duration_ms: 69.215579
+      ...
+    # Subtest: control: QR validate → reserve → commit → verified handoff 200; releaseCommitId is the cloud commit id → confirm-physical-handoff 200
+    ok 4 - control: QR validate → reserve → commit → verified handoff 200; releaseCommitId is the cloud commit id → confirm-physical-handoff 200
+      ---
+      duration_ms: 84.727004
+      ...
+    # Subtest: E4: a commit for a SIBLING / other student on the SAME visit does not satisfy this dismissal → 403 AUTHORIZATION_INVALID, nothing written
+    ok 5 - E4: a commit for a SIBLING / other student on the SAME visit does not satisfy this dismissal → 403 AUTHORIZATION_INVALID, nothing written
+      ---
+      duration_ms: 23.040104
+      ...
+    # Subtest: E4b: a commit for the SAME student on ANOTHER visit (bound dismissal) → 403 AUTHORIZATION_INVALID, nothing written
+    ok 6 - E4b: a commit for the SAME student on ANOTHER visit (bound dismissal) → 403 AUTHORIZATION_INVALID, nothing written
+      ---
+      duration_ms: 18.573612
+      ...
+    # Subtest: E4c: delegationId that is not the consumed delegation → 403 AUTHORIZATION_INVALID, nothing written
+    ok 7 - E4c: delegationId that is not the consumed delegation → 403 AUTHORIZATION_INVALID, nothing written
+      ---
+      duration_ms: 20.365685
+      ...
+    # Subtest: E4d: a commit already bound to another dismissal cannot be reused → 403 AUTHORIZATION_INVALID
+    ok 8 - E4d: a commit already bound to another dismissal cannot be reused → 403 AUTHORIZATION_INVALID
+      ---
+      duration_ms: 20.722373
+      ...
+    # Subtest: OPEN-1 (P2-088): guardian arrival can no longer spend another delegation (D4/NF-1 → 409 VISIT_MISMATCH); guardian reserve → commit on the party-neutral routes → verified handoff 200
+    ok 9 - OPEN-1 (P2-088): guardian arrival can no longer spend another delegation (D4/NF-1 → 409 VISIT_MISMATCH); guardian reserve → commit on the party-neutral routes → verified handoff 200
+      ---
+      duration_ms: 80.458841
+      ...
+    # Subtest: OPEN-1: linked guardian arrival with NO delegation → no reserve path (reserve on an unknown delegation id → 404 NOT_FOUND); handoff 403 AUTHORIZATION_INVALID
+    ok 10 - OPEN-1: linked guardian arrival with NO delegation → no reserve path (reserve on an unknown delegation id → 404 NOT_FOUND); handoff 403 AUTHORIZATION_INVALID
+      ---
+      duration_ms: 30.809016
+      ...
+    # Subtest: E3b: the verification gate still has precedence — unverified Enhanced handoff → 403 DRIVER_VERIFICATION_REQUIRED
+    ok 11 - E3b: the verification gate still has precedence — unverified Enhanced handoff → 403 DRIVER_VERIFICATION_REQUIRED
+      ---
+      duration_ms: 20.579034
+      ...
+    # Subtest: S3 (Standard): visit-less dismissal + visit in session that does NOT carry the student → 403 NOT_ASSOCIATED, nothing written
+    ok 12 - S3 (Standard): visit-less dismissal + visit in session that does NOT carry the student → 403 NOT_ASSOCIATED, nothing written
+      ---
+      duration_ms: 13.497721
+      ...
+    # Subtest: S4 (Standard): visit-less dismissal + visit from ANOTHER session (carrying the student) → 403 NOT_ASSOCIATED, nothing written
+    ok 13 - S4 (Standard): visit-less dismissal + visit from ANOTHER session (carrying the student) → 403 NOT_ASSOCIATED, nothing written
+      ---
+      duration_ms: 14.240467
+      ...
+    # Subtest: E5 (Enhanced): visit-less dismissal + visit not carrying the student → 403 NOT_ASSOCIATED, nothing written
+    ok 14 - E5 (Enhanced): visit-less dismissal + visit not carrying the student → 403 NOT_ASSOCIATED, nothing written
+      ---
+      duration_ms: 21.059083
+      ...
+    # Subtest: control (Standard): visit-less dismissal + visit in its session carrying the student → 200, visit bound
+    ok 15 - control (Standard): visit-less dismissal + visit in its session carrying the student → 200, visit bound
+      ---
+      duration_ms: 17.65623
+      ...
+    # Subtest: D1: creator restricted → staff QR validate valid:false GRANT_NOT_ACTIVE (neutral), no visit_party, delegation unchanged
+    ok 16 - D1: creator restricted → staff QR validate valid:false GRANT_NOT_ACTIVE (neutral), no visit_party, delegation unchanged
+      ---
+      duration_ms: 18.599857
+      ...
+    # Subtest: D1: creator restricted → delegate pass outcome "unavailable", no presentation minted, delegation unchanged; eligible control → "eligible"
+    ok 17 - D1: creator restricted → delegate pass outcome "unavailable", no presentation minted, delegation unchanged; eligible control → "eligible"
+      ---
+      duration_ms: 27.127422
+      ...
+    1..17
+ok 5 - P2-086 release-path security fixes (pglite)
+  ---
+  duration_ms: 2560.721087
+  type: 'suite'
+  ...
+# Subtest: P2-101 NF-9/10/11 (sqljs)
+    # Subtest: NF-9c: first QR recording stamps actor_role=enhanced_verifier, source=qr_validate and writes one visit_party audit row
+    ok 1 - NF-9c: first QR recording stamps actor_role=enhanced_verifier, source=qr_validate and writes one visit_party audit row
+      ---
+      duration_ms: 38.416512
+      ...
+    # Subtest: NF-9c: re-validating the SAME delegation on the visit is idempotent (200, row and attribution unchanged, no new audit row)
+    ok 2 - NF-9c: re-validating the SAME delegation on the visit is idempotent (200, row and attribution unchanged, no new audit row)
+      ---
+      duration_ms: 8.743105
+      ...
+    # Subtest: NF-9d/Q3 unchanged + c: guardian arrived with NO reservation → QR still replaces the row (200), now with QR attribution and a replace audit row (before = guardian)
+    ok 3 - NF-9d/Q3 unchanged + c: guardian arrived with NO reservation → QR still replaces the row (200), now with QR attribution and a replace audit row (before = guardian)
+      ---
+      duration_ms: 13.345253
+      ...
+    # Subtest: NF-9b (S3): guardian reservation PENDING → QR 409 VISIT_PARTY_CONFLICT, nothing written; guardian then commits and hands off under the guardian party
+    ok 4 - NF-9b (S3): guardian reservation PENDING → QR 409 VISIT_PARTY_CONFLICT, nothing written; guardian then commits and hands off under the guardian party
+      ---
+      duration_ms: 22.659107
+      ...
+    # Subtest: NF-9b (S4): guardian reservation COMMITTED → QR 409 VISIT_PARTY_CONFLICT, nothing written; delegate cannot reserve on the visit
+    ok 5 - NF-9b (S4): guardian reservation COMMITTED → QR 409 VISIT_PARTY_CONFLICT, nothing written; delegate cannot reserve on the visit
+      ---
+      duration_ms: 13.09241
+      ...
+    # Subtest: NF-9b: delegation A reserved (pending) → delegation B QR 409 VISIT_PARTY_CONFLICT, nothing written; A then commits 200
+    ok 6 - NF-9b: delegation A reserved (pending) → delegation B QR 409 VISIT_PARTY_CONFLICT, nothing written; A then commits 200
+      ---
+      duration_ms: 12.357176
+      ...
+    # Subtest: NF-9b: the reserved delegation itself re-validating is not a conflict (200, nothing written)
+    ok 7 - NF-9b: the reserved delegation itself re-validating is not a conflict (200, nothing written)
+      ---
+      duration_ms: 13.218931
+      ...
+    # Subtest: NF-9b/Q3 boundary: an EXPIRED, uncommitted guardian reservation is not pending → bare Q3 direction applies (QR replaces, audited)
+    ok 8 - NF-9b/Q3 boundary: an EXPIRED, uncommitted guardian reservation is not pending → bare Q3 direction applies (QR replaces, audited)
+      ---
+      duration_ms: 8.033464
+      ...
+# [P2-101 NF-9a race sqljs] rounds=4 {"r2":{"arrival":0,"qr":4},"r3":{"arrival":0,"qr":4},"ok":20,"conflicts":0,"fiveXX":0,"otherStatus":0,"rowCountBad":0,"attributionBad":0,"auditBad":0}
+    # Subtest: NF-9a race: fresh visit, guardian arrival vs QR (x2) and arrival vs 2 QRs (x3), 4 rounds each — no 5xx, one row, attribution matches party
+    ok 9 - NF-9a race: fresh visit, guardian arrival vs QR (x2) and arrival vs 2 QRs (x3), 4 rounds each — no 5xx, one row, attribution matches party
+      ---
+      duration_ms: 44.714344
+      ...
+# [P2-101 NF-9b race sqljs] rounds=4 {"neutralRouteCommits":4,"delegationRouteCommits":0,"qrConflict":4,"qrOverwrite":0,"mixed":0,"fiveXX":0}
+    # Subtest: NF-9b race: guardian arrived; party-neutral reserve→commit vs QR→delegation-route reserve→commit, 4 rounds — no 5xx, 0 mixed bindings, ≤1 commit
+    ok 10 - NF-9b race: guardian arrived; party-neutral reserve→commit vs QR→delegation-route reserve→commit, 4 rounds — no 5xx, 0 mixed bindings, ≤1 commit
+      ---
+      duration_ms: 34.051211
+      ...
+    # Subtest: NF-10 (A4a): verification of an unrelated authorization revision (999) → handoff 403 DRIVER_VERIFICATION_REQUIRED, nothing written (named and unnamed)
+    ok 11 - NF-10 (A4a): verification of an unrelated authorization revision (999) → handoff 403 DRIVER_VERIFICATION_REQUIRED, nothing written (named and unnamed)
+      ---
+      duration_ms: 13.176884
+      ...
+    # Subtest: NF-10 (A4c): verification recorded BEFORE the party arrived → 403 DRIVER_VERIFICATION_REQUIRED; a verification after arrival → 200
+    ok 12 - NF-10 (A4c): verification recorded BEFORE the party arrived → 403 DRIVER_VERIFICATION_REQUIRED; a verification after arrival → 200
+      ---
+      duration_ms: 12.305872
+      ...
+    # Subtest: NF-10 (A4b): verification taken while the guardian was the party does not authorize the delegate after a (bare Q3) QR replace → 403; fresh verification → 200
+    ok 13 - NF-10 (A4b): verification taken while the guardian was the party does not authorize the delegate after a (bare Q3) QR replace → 403; fresh verification → 200
+      ---
+      duration_ms: 17.139273
+      ...
+    # Subtest: NF-10 order kept: no verification → DRIVER_VERIFICATION_REQUIRED before AUTHORIZATION_INVALID; verified but no commit → AUTHORIZATION_INVALID
+    ok 14 - NF-10 order kept: no verification → DRIVER_VERIFICATION_REQUIRED before AUTHORIZATION_INVALID; verified but no commit → AUTHORIZATION_INVALID
+      ---
+      duration_ms: 6.823359
+      ...
+    # Subtest: NF-10: verification on another visit never counts (named → 403 DRIVER_VERIFICATION_REQUIRED)
+    ok 15 - NF-10: verification on another visit never counts (named → 403 DRIVER_VERIFICATION_REQUIRED)
+      ---
+      duration_ms: 11.815187
+      ...
+    # Subtest: NF-11 (R8): commit delegation C with delegation A's stored scoped key → 409 IDEMPOTENCY_KEY_REUSE, nothing written, A's ids not disclosed
+    ok 16 - NF-11 (R8): commit delegation C with delegation A's stored scoped key → 409 IDEMPOTENCY_KEY_REUSE, nothing written, A's ids not disclosed
+      ---
+      duration_ms: 13.451947
+      ...
+    # Subtest: NF-11 (R8 legacy raw key): a committed legacy reservation stored under a raw key never replays for another delegation → 409 IDEMPOTENCY_KEY_REUSE
+    ok 17 - NF-11 (R8 legacy raw key): a committed legacy reservation stored under a raw key never replays for another delegation → 409 IDEMPOTENCY_KEY_REUSE
+      ---
+      duration_ms: 12.614721
+      ...
+    # Subtest: NF-11 positive: same delegation, same Idempotency-Key, same body → 200 replay with the same commit
+    ok 18 - NF-11 positive: same delegation, same Idempotency-Key, same body → 200 replay with the same commit
+      ---
+      duration_ms: 7.023876
+      ...
+    1..18
+ok 6 - P2-101 NF-9/10/11 (sqljs)
+  ---
+  duration_ms: 437.30061
+  type: 'suite'
+  ...
+# Subtest: P2-101 NF-9/10/11 (pglite)
+    # Subtest: NF-9c: first QR recording stamps actor_role=enhanced_verifier, source=qr_validate and writes one visit_party audit row
+    ok 1 - NF-9c: first QR recording stamps actor_role=enhanced_verifier, source=qr_validate and writes one visit_party audit row
+      ---
+      duration_ms: 24.422304
+      ...
+    # Subtest: NF-9c: re-validating the SAME delegation on the visit is idempotent (200, row and attribution unchanged, no new audit row)
+    ok 2 - NF-9c: re-validating the SAME delegation on the visit is idempotent (200, row and attribution unchanged, no new audit row)
+      ---
+      duration_ms: 35.463746
+      ...
+    # Subtest: NF-9d/Q3 unchanged + c: guardian arrived with NO reservation → QR still replaces the row (200), now with QR attribution and a replace audit row (before = guardian)
+    ok 3 - NF-9d/Q3 unchanged + c: guardian arrived with NO reservation → QR still replaces the row (200), now with QR attribution and a replace audit row (before = guardian)
+      ---
+      duration_ms: 44.410501
+      ...
+    # Subtest: NF-9b (S3): guardian reservation PENDING → QR 409 VISIT_PARTY_CONFLICT, nothing written; guardian then commits and hands off under the guardian party
+    ok 4 - NF-9b (S3): guardian reservation PENDING → QR 409 VISIT_PARTY_CONFLICT, nothing written; guardian then commits and hands off under the guardian party
+      ---
+      duration_ms: 82.202027
+      ...
+    # Subtest: NF-9b (S4): guardian reservation COMMITTED → QR 409 VISIT_PARTY_CONFLICT, nothing written; delegate cannot reserve on the visit
+    ok 5 - NF-9b (S4): guardian reservation COMMITTED → QR 409 VISIT_PARTY_CONFLICT, nothing written; delegate cannot reserve on the visit
+      ---
+      duration_ms: 75.884382
+      ...
+    # Subtest: NF-9b: delegation A reserved (pending) → delegation B QR 409 VISIT_PARTY_CONFLICT, nothing written; A then commits 200
+    ok 6 - NF-9b: delegation A reserved (pending) → delegation B QR 409 VISIT_PARTY_CONFLICT, nothing written; A then commits 200
+      ---
+      duration_ms: 70.603239
+      ...
+    # Subtest: NF-9b: the reserved delegation itself re-validating is not a conflict (200, nothing written)
+    ok 7 - NF-9b: the reserved delegation itself re-validating is not a conflict (200, nothing written)
+      ---
+      duration_ms: 50.720766
+      ...
+    # Subtest: NF-9b/Q3 boundary: an EXPIRED, uncommitted guardian reservation is not pending → bare Q3 direction applies (QR replaces, audited)
+    ok 8 - NF-9b/Q3 boundary: an EXPIRED, uncommitted guardian reservation is not pending → bare Q3 direction applies (QR replaces, audited)
+      ---
+      duration_ms: 44.657566
+      ...
+# [P2-101 NF-9a race pglite] rounds=4 {"r2":{"arrival":0,"qr":4},"r3":{"arrival":0,"qr":4},"ok":20,"conflicts":0,"fiveXX":0,"otherStatus":0,"rowCountBad":0,"attributionBad":0,"auditBad":0}
+    # Subtest: NF-9a race: fresh visit, guardian arrival vs QR (x2) and arrival vs 2 QRs (x3), 4 rounds each — no 5xx, one row, attribution matches party
+    ok 9 - NF-9a race: fresh visit, guardian arrival vs QR (x2) and arrival vs 2 QRs (x3), 4 rounds each — no 5xx, one row, attribution matches party
+      ---
+      duration_ms: 264.228843
+      ...
+# [P2-101 NF-9b race pglite] rounds=4 {"neutralRouteCommits":4,"delegationRouteCommits":0,"qrConflict":4,"qrOverwrite":0,"mixed":0,"fiveXX":0}
+    # Subtest: NF-9b race: guardian arrived; party-neutral reserve→commit vs QR→delegation-route reserve→commit, 4 rounds — no 5xx, 0 mixed bindings, ≤1 commit
+    ok 10 - NF-9b race: guardian arrived; party-neutral reserve→commit vs QR→delegation-route reserve→commit, 4 rounds — no 5xx, 0 mixed bindings, ≤1 commit
+      ---
+      duration_ms: 181.057566
+      ...
+    # Subtest: NF-10 (A4a): verification of an unrelated authorization revision (999) → handoff 403 DRIVER_VERIFICATION_REQUIRED, nothing written (named and unnamed)
+    ok 11 - NF-10 (A4a): verification of an unrelated authorization revision (999) → handoff 403 DRIVER_VERIFICATION_REQUIRED, nothing written (named and unnamed)
+      ---
+      duration_ms: 79.030003
+      ...
+    # Subtest: NF-10 (A4c): verification recorded BEFORE the party arrived → 403 DRIVER_VERIFICATION_REQUIRED; a verification after arrival → 200
+    ok 12 - NF-10 (A4c): verification recorded BEFORE the party arrived → 403 DRIVER_VERIFICATION_REQUIRED; a verification after arrival → 200
+      ---
+      duration_ms: 80.311373
+      ...
+    # Subtest: NF-10 (A4b): verification taken while the guardian was the party does not authorize the delegate after a (bare Q3) QR replace → 403; fresh verification → 200
+    ok 13 - NF-10 (A4b): verification taken while the guardian was the party does not authorize the delegate after a (bare Q3) QR replace → 403; fresh verification → 200
+      ---
+      duration_ms: 91.528904
+      ...
+    # Subtest: NF-10 order kept: no verification → DRIVER_VERIFICATION_REQUIRED before AUTHORIZATION_INVALID; verified but no commit → AUTHORIZATION_INVALID
+    ok 14 - NF-10 order kept: no verification → DRIVER_VERIFICATION_REQUIRED before AUTHORIZATION_INVALID; verified but no commit → AUTHORIZATION_INVALID
+      ---
+      duration_ms: 28.168294
+      ...
+    # Subtest: NF-10: verification on another visit never counts (named → 403 DRIVER_VERIFICATION_REQUIRED)
+    ok 15 - NF-10: verification on another visit never counts (named → 403 DRIVER_VERIFICATION_REQUIRED)
+      ---
+      duration_ms: 45.982279
+      ...
+    # Subtest: NF-11 (R8): commit delegation C with delegation A's stored scoped key → 409 IDEMPOTENCY_KEY_REUSE, nothing written, A's ids not disclosed
+    ok 16 - NF-11 (R8): commit delegation C with delegation A's stored scoped key → 409 IDEMPOTENCY_KEY_REUSE, nothing written, A's ids not disclosed
+      ---
+      duration_ms: 85.378483
+      ...
+    # Subtest: NF-11 (R8 legacy raw key): a committed legacy reservation stored under a raw key never replays for another delegation → 409 IDEMPOTENCY_KEY_REUSE
+    ok 17 - NF-11 (R8 legacy raw key): a committed legacy reservation stored under a raw key never replays for another delegation → 409 IDEMPOTENCY_KEY_REUSE
+      ---
+      duration_ms: 73.962936
+      ...
+    # Subtest: NF-11 positive: same delegation, same Idempotency-Key, same body → 200 replay with the same commit
+    ok 18 - NF-11 positive: same delegation, same Idempotency-Key, same body → 200 replay with the same commit
+      ---
+      duration_ms: 37.715996
+      ...
+    1..18
+ok 7 - P2-101 NF-9/10/11 (pglite)
+  ---
+  duration_ms: 3413.004344
+  type: 'suite'
+  ...
+1..7
+# tests 93
+# suites 7
+# pass 93
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 4764.046439
