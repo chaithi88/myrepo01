@@ -270,17 +270,18 @@ for (const driver of TEST_DRIVERS) {
       if (expireReservation) await db.run(`UPDATE release_reservation SET expires_at = '2000-01-01T00:00:00.000Z' WHERE id = ?`, [dr.json().reservationId]);
       return { ...v, rid: dr.json().reservationId as string };
     }
-    async function conflict(r: Awaited<ReturnType<typeof post>>, before: string) {
-      assert.equal(r.statusCode, 409, r.body); assert.equal(r.json().code, 'VISIT_PARTY_CONFLICT', r.body);
+    async function conflict(r: Awaited<ReturnType<typeof post>>, before: string, code = 'VISIT_PARTY_CONFLICT') {
+      assert.equal(r.statusCode, 409, r.body); assert.equal(r.json().code, code, r.body);
       assert.equal(await snapshot(), before, 'refusal must write nothing');
     }
     it('decision 16: explicit takeover of revoked + expired reservation, audit before/after; fresh guardian reserve+commit; old permission cannot revive', async () => {
       const v = await deadDelegate(); const g = await newGuardian();
       const old = await partyRow(v.visit);
       const a = await takeover(v.visit, g); assert.equal(a.statusCode, 200, a.body);
-      assert.equal(a.json().visitParty.guardianUserId, g);
-      for (const flag of ['grantsPickupAuthority','confirmsHandoff','clearsHolds','authorizesExit','marksCollected']) assert.equal(a.json()[flag], false);
-      const audits = await db.all<{before_state: unknown; after_state: unknown}>(`SELECT before_state, after_state FROM audit_event WHERE action = 'guardian_arrival_takeover' AND entity_id = ?`, [String(old?.id)]);
+      assert.equal(a.json().partyType, 'guardian'); assert.equal(a.json().grantRevived,false);
+      assert.equal((await partyRow(v.visit))?.guardian_user_id,g);
+      assert.deepEqual(Object.keys(a.json()).sort(),['grantRevived','partyType','source','studentId','visitId','visitPartyId']);
+      const audits = await db.all<{before_state: unknown; after_state: unknown}>(`SELECT before_state, after_state FROM audit_event WHERE action = 'visit_party.guardian_takeover' AND entity_id = ?`, [String(old?.id)]);
       assert.equal(audits.length, 1); assert.ok(JSON.stringify(audits[0]).includes(v.del)); assert.ok(JSON.stringify(audits[0]).includes(g));
       const oldCommit = await post(`/v1/delegations/${v.del}/commit-consumption`, IDS.userOakRcc, { reservationId: v.rid });
       assert.equal(oldCommit.statusCode, 409, oldCommit.body);
@@ -308,11 +309,11 @@ for (const driver of TEST_DRIVERS) {
       for (const reserved of [false,true]) {
         const v = await delegateAt(); const g = await newGuardian();
         if (reserved) { const dr=await dReserve(v); assert.equal(dr.statusCode,200,dr.body); await db.run(`UPDATE release_reservation SET expires_at = '2000-01-01T00:00:00.000Z' WHERE id = ?`,[dr.json().reservationId]); }
-        const before=await snapshot(); await conflict(await takeover(v.visit,g),before);
+        const before=await snapshot(); await conflict(await takeover(v.visit,g),before,'TAKEOVER_NOT_ELIGIBLE');
       }
     });
     it('decision 16: revoked delegate + unexpired reservation refused conservatively; no permission is stolen', async () => {
-      const v=await deadDelegate(false); const g=await newGuardian(); const before=await snapshot(); await conflict(await takeover(v.visit,g),before);
+      const v=await deadDelegate(false); const g=await newGuardian(); const before=await snapshot(); await conflict(await takeover(v.visit,g),before,'TAKEOVER_NOT_ELIGIBLE');
     });
     it('decision 16: committed permission and actual physical handoff can never be taken over', async () => {
       for (const physical of [false,true]) {
@@ -320,13 +321,13 @@ for (const driver of TEST_DRIVERS) {
         const c=await post(`/v1/delegations/${v.del}/commit-consumption`,IDS.userOakRcc,{reservationId:dr.json().reservationId}); assert.equal(c.statusCode,200,c.body);
         if (physical) await db.run(`UPDATE student_dismissal SET state = 'handed_over', release_commit_id = ? WHERE id = ?`,[c.json().releaseCommitId,v.dis]);
         await db.run(`UPDATE release_reservation SET expires_at = '2000-01-01T00:00:00.000Z' WHERE id = ?`,[dr.json().reservationId]);
-        const g=await newGuardian(); const before=await snapshot(); await conflict(await takeover(v.visit,g),before);
+        const g=await newGuardian(); const before=await snapshot(); await conflict(await takeover(v.visit,g),before,physical?'HANDOFF_ALREADY_CONFIRMED':'TAKEOVER_NOT_ELIGIBLE');
       }
     });
     it('decision 16: handoff without reservation (legacy) blocks takeover; role and guardian eligibility still enforced', async () => {
       const v=await deadDelegate(); const g=await newGuardian();
       await db.run(`UPDATE student_dismissal SET state = 'handed_over' WHERE id = ?`,[v.dis]);
-      const before=await snapshot(); await conflict(await takeover(v.visit,g),before);
+      const before=await snapshot(); await conflict(await takeover(v.visit,g),before,'HANDOFF_ALREADY_CONFIRMED');
       const denied=await takeover(v.visit,g,IDS.userOakTeacher); assert.equal(denied.statusCode,403,denied.body);
     });
     it('decision 16: revoked guardian relationship cannot take over; no writes',async()=>{
@@ -360,9 +361,27 @@ for (const driver of TEST_DRIVERS) {
       for(let i=0;i<12;i++) {
         const v=await delegateAt(); const g=await newGuardian();
         const [a,r]=await Promise.all([takeover(v.visit,g),dReserve(v)]);
-        assert.equal(a.statusCode,409,a.body); assert.equal(a.json().code,'VISIT_PARTY_CONFLICT'); assert.equal(r.statusCode,200,r.body);
+        assert.equal(a.statusCode,409,a.body); assert.equal(a.json().code,'TAKEOVER_NOT_ELIGIBLE'); assert.equal(r.statusCode,200,r.body);
         assert.equal((await partyRow(v.visit))?.delegation_id,v.del);
       }
+    });
+
+    it('P2-120a: same-key replay writes no second audit; body mismatch rejected; restricted guardian cannot replay',async()=>{
+      const v=await deadDelegate();const g=await newGuardian();const key=randomUUID();
+      const send=(guardianUserId:string)=>post(`/v1/visits/${v.visit}/guardian-takeover`,IDS.userOakRcc,{studentId:J,guardianUserId},key);
+      const first=await send(g);assert.equal(first.statusCode,200,first.body);const before=await snapshot();
+      const replay=await send(g);assert.equal(replay.statusCode,200,replay.body);assert.deepEqual(replay.json(),first.json());assert.equal(await snapshot(),before);
+      const other=await newGuardian();const mismatch=await send(other);assert.equal(mismatch.statusCode,409,mismatch.body);assert.equal(mismatch.json().code,'IDEMPOTENCY_KEY_REUSE');
+      await db.run(`UPDATE guardian_student_relationship SET restriction_ref = 'synthetic-restriction' WHERE guardian_user_id = ?`,[g]);
+      const restricted=await send(g);assert.equal(restricted.statusCode,409,restricted.body);assert.equal(restricted.json().code,'PICKUP_RESTRICTED');
+    });
+    it('P2-120a: cross-school, closed session and malformed body cannot cause takeover',async()=>{
+      const v=await deadDelegate();const g=await newGuardian();
+      const malformed=await post(`/v1/visits/${v.visit}/guardian-takeover`,IDS.userOakRcc,{studentId:J,guardianUserId:g,force:true});assert.equal(malformed.statusCode,422,malformed.body);
+      const cross=await post(`/v1/visits/${v.visit}/guardian-takeover`,IDS.userPineRcc,{studentId:J,guardianUserId:g});assert.equal(cross.statusCode,403,cross.body);
+      await db.run(`UPDATE dismissal_session SET status = 'closed' WHERE id = ?`,[v.session]);
+      const closed=await takeover(v.visit,g);assert.equal(closed.statusCode,409,closed.body);assert.equal(closed.json().code,'SESSION_CLOSED');
+      await db.run(`UPDATE dismissal_session SET status = 'active' WHERE id = ?`,[v.session]);
     });
   });
 }
