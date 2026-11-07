@@ -135,7 +135,7 @@ Versions were selected at bootstrap against currently installed Node v20; NestJS
 | Effect | The row satisfies **only** the family-match (c1) input. Enhanced reserve/commit and physical-handoff preconditions are otherwise unchanged. |
 | Non-goals | Arrival grants no pickup authority, confirms no handoff, clears/bypasses no hold, authorizes no exit, marks nobody collected, grants no role. No parent write (parent self-report never writes `visit_party`). No QR bypass for delegates (deferred). No GPS, geofence, hardware, bay or per-student auth expansion. Standard/Enhanced only; Standard unchanged. Synthetic data only. |
 | Security | No new trust boundary: same in-person staff roles as QR validate. School scope and synthetic bearer (SEC-003) unchanged. |
-| Open | Q1 in-person ID check practice; Q2 restriction values; Q3 QR validate overwriting a guardian row (today it overwrites; unchanged); Q4 who corrects a mistaken confirmation. Event `visit.party_recorded` deferred. Optional additive columns `source`, `actor_role` recommended to Backend. |
+| Open | Q1 in-person ID check practice; Q2 restriction values; Q3 **closed by Chandra decision 1 / P2-120a** (refuse 409 VISIT_PARTY_CONFLICT; no overwrite); Q4 who corrects a mistaken confirmation. Event `visit.party_recorded` deferred. Optional additive columns `source`, `actor_role` recommended to Backend. |
 | Evidence | `packages/contracts/openapi/openapi.yaml` (`/visits/{visitId}/guardian-arrival`, `GuardianArrivalRequest`, `GuardianArrivalResponse`); `evidence/handoffs/TASK-P2-076.md`. |
 
 ## ADR-013 — Chandra decision batch 1–17 architecture deltas (local synthetic)
@@ -156,7 +156,7 @@ Versions were selected at bootstrap against currently installed Node v20; NestJS
 |---|-------|------|---------------------|
 | 1 | Q3 second party on bound visit | **(b)** NEW | QR validate must **refuse** with 409 `VISIT_PARTY_CONFLICT` when any different party row exists for (visit, student), including an unbound guardian row. No silent overwrite. Takeover only via item 16. Supersedes ADR-012 Open "Q3 … today it overwrites". |
 | 2 | C1 Standard per-person checks | **(b)** NEW | Standard handoff/commit must check the recorded pickup party's current eligibility, per-child authorization, restrictions and holds. **Not** mandatory driver-ID verification and **not** QR (INV-05 unchanged). Does not imply mandatory identity verification. |
-| 4 | RF-5 unusable passes | **(a)** + verify | Passes whose creator is no longer eligible (restricted or expired-only) stay unusable; no auto-void of history. Server-side rejection at every use point (validate, reserve, commit, party-neutral commit, handoff, presentations, renew, claim). By-id read/revoke is not a use point (management only; still as built until Q2 says otherwise). |
+| 4 | RF-5 unusable passes | **(a)** + verify + **(b)** gaps | Pass types **P1–P8** and use points **E1–E18** per `docs/security/RF-5-inventory.md` @ `ac6fc9a5`. Affected when `guardianEligibility !== 'eligible'` (**Coordinator working ruling Q-RF5-C**). No auto-void of history. Server-side rejection at every use point. **Q-RF5-A** (by-id read/revoke) and **Q-RF5-B** (idempotency replay after ineligibility) are OPEN pending Chandra — contract fail-closed, do not invent policy. |
 | 5 | PF-2 Enhanced identity binding | **(b)** required shape | Enhanced prerequisites: valid recorded pickup-person identity **plus** the applicable `authorized_driver` record. Guardian pickup bound to the guardian. Delegated pickup bound to the actual delegate + valid delegation. Guardian need not be present for a legitimate delegate pickup; never use guardian identity as delegate identity. `authorized_driver` write path remains seed-only today — product write path is **missing** and stays OPEN for Backend (not broadened here). |
 | 6 | Standard confirm split | **(a)** resolved | **No** new Standard confirm split. Preserve existing authorize-release + distinct `confirm-physical-handoff`, including hold checks. |
 | 10 | rcc_operator Hold/Retain | **(a)** document | Keep server-enforced `DISMISSAL_HOLD_RETAIN_ROLES` = `pickup_staff`, `rcc_operator`. Retain requires reason + responsible staff + safe disposition. Neither Hold nor Retain = collected. **Conflicts flagged** (do not resolve by changing behavior): `docs/security/ROLE_PERMISSIONS.md` names retain under Pickup staff only and omits Hold/Retain for `rcc_operator`; access-matrix.csv has no Hold/Retain rows for `rcc_operator`. |
@@ -165,6 +165,27 @@ Versions were selected at bootstrap against currently installed Node v20; NestJS
 | 14 | Q5 invitation acceptance | **(b)** NEW | Guardian acceptance (`accepted_at`) required before school-admin approve; else 409 `INVITATION_NOT_ACCEPTED`. Atomic transitions; denial/revocation/concurrent changes cannot be overridden. |
 | 15 | Sessions & release accounting | **(b)** + **(a)** | At most one **active** session per school + school-local date; competing start → 409 `SESSION_DATE_ACTIVE`, nothing written. This slice: audited reopen of the existing dated session, never a replacement. Return-to-class for committed-but-not-handed-over with reason + named staff; invalidates outstanding release permission; fresh checks; never erases physical handoff. Closed-session releases still count (**(a)** P2-115b). `absent` / `dismissed_other_method` do not count as vehicle releases but block car pickup (`STUDENT_UNAVAILABLE`). Document authorization commit vs physical handoff. Formally reword invariant 3 / INV-01 (annotated history). c3 clarification: reservations are not exclusive; first commit consumes; others 409 `ALREADY_CONSUMED`; validate then `ALREADY_CONSUMED`; another visit's handoff 403 `AUTHORIZATION_INVALID`. |
 | 16 | O2 guardian takeover | **(b)** NEW | Explicit audited guardian takeover only after the delegate's pass and any reservation/release can no longer complete; verify no physical handoff; atomic; revalidate guardian eligibility; fresh guardian authorization. No auto-takeover, silent overwrite, or revival of the delegate's old permission. |
+
+### Coordinator working rulings (integrator, 2026-11-07)
+
+Cite as **Coordinator working ruling (integrator), 2026-11-07** — not as Chandra decisions:
+
+| ID | Ruling |
+|----|--------|
+| Q-RF5-C | RF-5 enforcement keys on `guardianEligibility !== 'eligible'`. |
+| Q-RF5-D | Return-to-class invalidates the release permission; every later attempt re-runs the full checks. |
+| Q-RF5-E | O2 takeover records a superseding party, keeps the grant row and its history, and never revives the delegate's permission. |
+
+Pending Chandra (contract as **fail-closed**, labelled OPEN / pending Chandra decision — do not invent final policy):
+
+| ID | Topic |
+|----|--------|
+| Q-RF5-A | By-id read or revoke after restriction (E1/E2). |
+| Q-RF5-B | Idempotency replay after ineligibility (E10). |
+
+### RF-5 inventory (Security-owned, read-only)
+
+Pass types **P1–P8** and enforcement points **E1–E18** are inventoried in `docs/security/RF-5-inventory.md` at main merge `ac6fc9a5` (P2-125s-prep). Architect contracts cite that path + SHA; this branch is based on `501fe3e2` and does not rebase onto the inventory commit.
 
 ### Non-goals / still open
 
