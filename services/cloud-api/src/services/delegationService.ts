@@ -198,6 +198,13 @@ async function requireLinkedWithCreatePerm(
   }
 }
 
+/** Q-RF5-B pending: fail closed on current ineligibility using this route's frozen issuance codes. */
+export async function assertCreateReplayEligible(db:DbClient,actor:ActorContext,delegationId:string):Promise<void>{
+ const row=await db.get<{student_id:string;creator_user_id:string}>(`SELECT student_id,creator_user_id FROM delegation WHERE id=? AND school_id=?`,[delegationId,actor.schoolId]);
+ if(!row || row.creator_user_id!==actor.actorId)throw new ApiError(403,'RELATIONSHIP_REQUIRED','No active guardian-student relationship');
+ if(await guardianEligibility(db,actor.schoolId,actor.actorId,row.student_id,new Date())!=='eligible')await requireLinkedWithCreatePerm(db,actor,row.student_id);
+}
+
 export async function listDelegations(
   db: DbClient,
   actor: ActorContext,
