@@ -118,3 +118,8 @@ Batch remaining clarification questions from items 2, 3, 5; continue unaffected 
 - PF-2 guardian-on-foot authorized_driver requirement (item 5): OPEN pending Chandra.
 - P2-121a (Q-BW1–3, Q-AB1–2, Q-VX1, Q-ID1–2) and P2-122a (Q-R1–6): proposal questions, OPEN.
 - Item 10 doc conflict (P2-120a): server roles.ts grants rcc_operator Hold/Retain; ROLE_PERMISSIONS/access matrix understate it. Documented only; behavior unchanged.
+
+### Added 2026-11-07 ~5:15 PM CT (not yet sent to Chandra)
+- Q-RTC1 (P2-120d ruling 2): after return-to-class, may a *different* new delegate be bound while the earlier visit_party row remains? Today: 409 VISIT_PARTY_CONFLICT (Q3), no clear-party route. Supported now: same party re-authorizes, or O2 guardian takeover. Recommended: keep refusing for now (consistent with Q3); a different delegate goes via guardian takeover first. Blocks: nothing in this wave.
+- NEW-STRAND-HOLD (Security P2-125s interim, Medium): committed-then-held student cannot return-to-class (409 INVALID_TRANSITION); Retain still works. Awaiting Security confirmation whether Retain fully recovers before raising.
+- Coordinator reading (not a Chandra question): clock-driven lazy expiry writes on a refused request are permitted bookkeeping per P2-120d ruling 1 (no revival, history kept).
