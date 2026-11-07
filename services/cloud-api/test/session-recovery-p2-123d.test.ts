@@ -187,5 +187,10 @@ for (const driver of TEST_DRIVERS) {
  const v=await releaseGuardian(),key=randomUUID(),url=`/v1/dismissals/${v.dis}/return-to-class`,body={expectedVersion:2,reason:'Synthetic return to classroom',responsibleStaffId:IDS.userOakTeacher};
  const first=await post(url,IDS.userOakRcc,body,key);assert.equal(first.statusCode,200,first.body);const replay=await post(url,IDS.userOakRcc,body,key);assert.equal(replay.statusCode,200,replay.body);assert.deepEqual(replay.json(),first.json());assert.equal(await count(`SELECT COUNT(*) AS c FROM audit_event WHERE action = 'dismissal_return_to_class' AND entity_id = ?`,[v.dis]),1);const changed=await post(url,IDS.userOakRcc,{...body,reason:'Different return reason'},key);assert.equal(changed.statusCode,409,changed.body);assert.equal(changed.json().code,'IDEMPOTENCY_KEY_REUSE');
  });
+ it('return-to-class keeps role/school/named-staff/version checks, no side effects on refusal',async()=>{
+ const v=await releaseGuardian(),url=`/v1/dismissals/${v.dis}/return-to-class`,body={expectedVersion:2,reason:'Synthetic security control',responsibleStaffId:IDS.userOakTeacher},before=await snapshot();
+ const cases=[await post(url,IDS.userOakGuardianAvery,body),await app.inject({method:'POST',url,headers:authHeaders(IDS.userPineRcc,IDS.schoolPine,randomUUID()),payload:body}),await post(url,IDS.userOakRcc,{...body,responsibleStaffId:IDS.userOakGuardianAvery}),await post(url,IDS.userOakRcc,{...body,expectedVersion:999})];
+ assert.deepEqual(cases.map(r=>r.statusCode),[403,404,422,409],cases.map(r=>r.body).join('\n'));assert.equal(cases[0].json().code,'ROLE_DENIED');assert.equal(cases[1].json().code,'DISMISSAL_NOT_FOUND');assert.equal(cases[2].json().code,'RESPONSIBLE_STAFF_INVALID');assert.equal(await snapshot(),before);
+ });
  });
 }
