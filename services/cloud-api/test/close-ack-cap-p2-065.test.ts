@@ -119,7 +119,7 @@ for (const driver of TEST_DRIVERS) {
          VALUES (?, ?, ?, ?, ?, 3, ?, ?)`,
         [reportId, IDS.tenant, IDS.schoolOak, sessionId, IDS.userOakAdmin, reportJson, new Date().toISOString()],
       );
-      const r = await inject(`/v1/sessions/${sessionId}/reopen`, { expectedVersion: 3, reason: 'Synthetic P2-065 reopen.' });
+      const r = await inject(`/v1/sessions/${sessionId}/reopen`, { expectedVersion: 3, reason: 'Reconciliation found a late correction' });
       assert.equal(r.statusCode, 200, r.body);
       const after = await db.get<{ report_json: string }>(`SELECT report_json FROM session_closure_report WHERE id = ?`, [reportId]);
       assert.equal(String(after!.report_json), reportJson);

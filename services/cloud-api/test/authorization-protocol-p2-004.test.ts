@@ -437,6 +437,8 @@ describe('P2-004 revoke vs commit races', () => {
     // P2-088 (invariant 3): one committed consumption per (session, student, visit) — an earlier test
     // in this file already committed Jordan on the seeded visit, so use a fresh visit here.
     // Fresh Enhanced session (same school_date as the delegation) so no dismissal is bound to a visit yet.
+    // P2-123d: retire the earlier synthetic session before this independent commit/revoke fixture.
+    await db.run(`UPDATE dismissal_session SET status = 'closed' WHERE school_id = ? AND school_date = ? AND status IN ('active','reopened')`,[IDS.schoolOak,relativeWindow().schoolDate]);
     const freshSession = randomUUID();
     await db.run(
       `INSERT INTO dismissal_session (id, tenant_id, school_id, school_date, mode, policy_revision, status, version)
@@ -674,7 +676,7 @@ describe('P2-004 stale revision/epoch and role/school denial', () => {
       `INSERT INTO dismissal_session
         (id, tenant_id, school_id, school_date, mode, policy_revision, status, version)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [stdSession, IDS.tenant, IDS.schoolOak, relativeWindow().schoolDate, 'STANDARD', 1, 'active', 1],
+      [stdSession, IDS.tenant, IDS.schoolOak, '2026-12-03', 'STANDARD', 1, 'active', 1],
     );
     const delId = 'cccc3333-3333-4333-8333-333333333310';
     await db.run(

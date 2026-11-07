@@ -131,6 +131,8 @@ export async function startSession(
   }
 
   await assertOperationalSlot(db,row);
+  const closedDated = await db.get<{id:string}>(`SELECT id FROM dismissal_session WHERE school_id = ? AND school_date = ? AND id <> ? AND status = 'closed'`,[row.school_id,row.school_date,row.id]);
+  if(closedDated) throw new ApiError(409,'INVALID_STATE','Reopen the existing dated session instead of starting a replacement');
   const nextVersion = Number(row.version) + 1;
   // P2-073: row-count guard. Single statement (no other writes), so nothing else to roll back;
   // a concurrent start that won leaves 0 rows → 409 STALE_VERSION instead of a silent 200.

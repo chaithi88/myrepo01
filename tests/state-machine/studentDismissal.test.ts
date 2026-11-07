@@ -7,6 +7,13 @@ import {
 import { baseCtx } from './helpers.ts';
 
 describe('StudentDismissal state machine', () => {
+  it('P2-123d: electronic release can return to class; physical handoff stays terminal',()=>{
+    const returned=transitionStudentDismissal('release_authorized','return_to_classroom',baseCtx());
+    assert.equal(returned.ok,true);if(returned.ok)assert.equal(returned.to,'expected');
+    const physical=transitionStudentDismissal('handed_over','return_to_classroom',baseCtx());
+    assert.equal(physical.ok,false);if(!physical.ok)assert.equal(physical.code,'INVALID_TRANSITION');
+  });
+
   it('Standard path: expected → staging → ready → authorize → handoff (INV-05, INV-06)', () => {
     let state = 'expected' as const;
     const steps = [

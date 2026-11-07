@@ -384,7 +384,7 @@ describe('P2-042 A2 session close and reopen', { concurrency: 1 }, () => {
     for (const actorId of [IDS.userOakRcc, OP_PROPOSER]) {
       const denied = await inject('POST', `/v1/sessions/${sessionId}/reopen`, {
         actorId,
-        body: { expectedVersion: version, reason: 'late correction' },
+        body: { expectedVersion: version, reason: 'Reconciliation found a late correction' },
       });
       assert.equal(denied.statusCode, 403, denied.body);
       assert.equal(denied.json().code, 'ROLE_DENIED');
@@ -396,7 +396,7 @@ describe('P2-042 A2 session close and reopen', { concurrency: 1 }, () => {
     assert.equal(noReason.statusCode, 422, noReason.body);
     const stale = await inject('POST', `/v1/sessions/${sessionId}/reopen`, {
       actorId: IDS.userOakAdmin,
-      body: { expectedVersion: version - 1, reason: 'late correction' },
+      body: { expectedVersion: version - 1, reason: 'Reconciliation found a late correction' },
     });
     assert.equal(stale.statusCode, 409, stale.body);
     assert.equal(stale.json().code, 'STALE_VERSION');
@@ -419,7 +419,7 @@ describe('P2-042 A2 session close and reopen', { concurrency: 1 }, () => {
     const before = await snapshot();
     const res = await inject('POST', `/v1/sessions/${sessionId}/reopen`, {
       actorId: IDS.userOakAdmin,
-      body: { expectedVersion: version, reason: 'late correction' },
+      body: { expectedVersion: version, reason: 'Reconciliation found a late correction' },
     });
     assert.equal(res.statusCode, 200, res.body);
     const out = res.json();
@@ -429,7 +429,7 @@ describe('P2-042 A2 session close and reopen', { concurrency: 1 }, () => {
     assert.equal(out.restoresConsumedAuthorizations, false);
     assert.equal(out.changesHandoffStatus, false);
     assert.equal(out.audit.action, 'session_reopen');
-    assert.equal(out.audit.reason, 'late correction');
+    assert.equal(out.audit.reason, 'Reconciliation found a late correction');
     assert.equal(out.session.status, 'reopened');
     version += 1;
     assert.equal(await snapshot(), before);
@@ -444,7 +444,7 @@ describe('P2-042 A2 session close and reopen', { concurrency: 1 }, () => {
 
     const notClosed = await inject('POST', `/v1/sessions/${sessionId}/reopen`, {
       actorId: IDS.userOakAdmin,
-      body: { expectedVersion: version, reason: 'again' },
+      body: { expectedVersion: version, reason: 'Reconciliation found a late correction' },
     });
     assert.equal(notClosed.statusCode, 409, notClosed.body);
     assert.equal(notClosed.json().code, 'NOT_CLOSED');

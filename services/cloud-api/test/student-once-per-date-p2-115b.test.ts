@@ -77,9 +77,10 @@ for (const driver of TEST_DRIVERS) {
       return id;
     }
     async function newSession(mode: 'STANDARD' | 'ENHANCED_SECURITY') {
+      // P2-123d: legacy same-date secondary sessions are closed fixtures; the release guard must still count their records.
       const id = randomUUID();
       await db.run(
-        `INSERT INTO dismissal_session (id, tenant_id, school_id, school_date, mode, policy_revision, status, version) VALUES (?, ?, ?, ?, ?, 1, 'active', 1)`,
+        `INSERT INTO dismissal_session (id, tenant_id, school_id, school_date, mode, policy_revision, status, version) VALUES (?, ?, ?, ?, ?, 1, 'closed', 1)`,
         [id, IDS.tenant, IDS.schoolOak, SEED_SCHOOL_DATE, mode],
       );
       return id;
@@ -137,9 +138,16 @@ for (const driver of TEST_DRIVERS) {
     async function guardianAt(session: string, g?: string) {
       const guardian = g ?? (await newGuardian());
       const v = await visitWithDismissal(session);
-      const a = await arrive(v.visit, guardian);
-      rec(`arrival ${session.slice(0, 4)}`, a);
-      assert.ok(a.statusCode === 200 || a.statusCode === 201, a.body);
+      const status = await db.get<{status:string}>(`SELECT status FROM dismissal_session WHERE id = ?`,[session]);
+      if(status?.status === 'closed') {
+        // P2-123d: construct historical party data for the closed-session accounting/legacy-race fixture.
+        // Ordinary guardian arrival correctly refuses closed sessions; no production guard is bypassed.
+        await db.run(`INSERT INTO visit_party (id,tenant_id,school_id,visit_id,student_id,guardian_user_id,delegation_id,recorded_at,actor_id,actor_role,source) VALUES (?,?,?,?,?,?,NULL,?,?,'pickup_staff','checkpoint_confirm')`,[randomUUID(),IDS.tenant,IDS.schoolOak,v.visit,J,guardian,new Date().toISOString(),IDS.userOakRcc]);
+      } else {
+        const a = await arrive(v.visit, guardian);
+        rec(`arrival ${session.slice(0, 4)}`, a);
+        assert.ok(a.statusCode === 200 || a.statusCode === 201, a.body);
+      }
       await verify(v.visit);
       return { ...v, g: guardian };
     }

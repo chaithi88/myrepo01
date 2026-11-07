@@ -74,6 +74,8 @@ describe(`P2-059b/c owner-reserve-rules (${DRIVER})`, { concurrency: 1 }, () => 
   });
 
   async function newSession(status: 'active' | 'closed' | 'reopened' = 'active') {
+    // P2-123d: fixtures are sequential operational sessions, not simultaneous same-date sessions.
+    if(status !== 'closed') await db.run(`UPDATE dismissal_session SET status = 'closed' WHERE school_id = ? AND school_date = ? AND status IN ('active','reopened')`,[IDS.schoolOak,SEED_SCHOOL_DATE]);
     const id = randomUUID();
     await db.run(
       `INSERT INTO dismissal_session
