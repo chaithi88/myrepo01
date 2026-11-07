@@ -241,13 +241,39 @@ export class CloudApiClient {
    * POST /v1/sessions/{sessionId}/reopen (P2-042). school_admin only; reason required.
    * Does not replay commands, restore authorizations, or change handoff status.
    */
+  /**
+   * POST /v1/sessions/{sessionId}/reopen (P2-042 / P2-120a). school_admin only.
+   * P2-120a: reason is the enum (RCC list + Other); when Other, body also carries
+   * reasonExplanation (P2-120b: trimmed length >= 10, maxLength 500). Does not replay commands or change handoffs.
+   */
   reopenSession(
     sessionId: string,
-    body: { expectedVersion: number; reason: string },
+    body: { expectedVersion: number; reason: string; reasonExplanation?: string },
   ): Promise<ReopenSessionResponse> {
     return this.request('POST', `/v1/sessions/${encodeURIComponent(sessionId)}/reopen`, {
       body,
       idempotencyKey: newIdempotencyKey('session-reopen'),
+    });
+  }
+
+  /**
+   * POST /v1/dismissals/{dismissalId}/return-to-class (P2-120a item 15, ADR-013).
+   * Roles: classroom_staff | pickup_staff. Body: expectedVersion, reason, responsibleStaffId.
+   * Idempotency-Key required. Backend P2-123d implements; until then the server may 404.
+   */
+  returnToClass(
+    dismissalId: string,
+    body: { expectedVersion: number; reason: string; responsibleStaffId: string },
+  ): Promise<{
+    dismissalId: string;
+    state: string;
+    releasePermissionInvalidated: true;
+    responsibleStaffId: string;
+    reason: string;
+  }> {
+    return this.request('POST', `/v1/dismissals/${encodeURIComponent(dismissalId)}/return-to-class`, {
+      body,
+      idempotencyKey: newIdempotencyKey('return-to-class'),
     });
   }
 

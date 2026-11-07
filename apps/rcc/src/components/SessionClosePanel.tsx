@@ -9,10 +9,12 @@ import {
   CLOSE_DOES_NOT,
   RECONCILIATION_REFERENCE_COPY,
   REOPEN_DOES_NOT,
+  REOPEN_OTHER_HELP,
+  REOPEN_REASON_CHOICES,
+  REOPEN_REASON_OTHER,
   ackTextLength,
   ackTextOverLimit,
   ackTooLongMessage,
-  REOPEN_REASONS,
   planSessionClose,
   planSessionReopen,
   type SessionCloseAck,
@@ -29,7 +31,7 @@ export interface SessionCloseRequest {
 
 export interface SessionReopenRequest {
   sessionId: string;
-  body: { expectedVersion: number; reason: string };
+  body: { expectedVersion: number; reason: string; reasonExplanation?: string };
 }
 
 /** Unresolved server cases that need an acknowledgement at close. */
@@ -38,8 +40,9 @@ export function unresolvedServerCases(cases: readonly ExceptionCaseView[]): Exce
 }
 
 /**
- * POST /v1/sessions/{id}/close and /reopen. school_admin only. Reopen reasons are fixed choices;
- * close acknowledgements are free text per the contract, capped at 500 by the RCC (P2-070).
+ * POST /v1/sessions/{id}/close and /reopen. school_admin only. Reopen reasons are the fixed list
+ * plus Other (P2-124); Other requires a meaningful explanation. Close acknowledgements are free
+ * text per the contract, capped at 500 by the RCC (P2-070).
  * No maxLength attribute: the user sees the overflow and a message instead of typing silently stopping.
  * expectedVersion comes from the server session row; nothing is sent without it.
  */
@@ -60,6 +63,7 @@ export function SessionClosePanel(props: {
   const [recon, setRecon] = useState('');
   const [acks, setAcks] = useState<Record<string, { reason: string; followUp: string }>>({});
   const [reopenReason, setReopenReason] = useState('');
+  const [reopenOther, setReopenOther] = useState('');
   const isAdmin = props.roles.includes('school_admin');
 
   const closePlan = planSessionClose({
@@ -82,6 +86,7 @@ export function SessionClosePanel(props: {
     sessionStatus: session?.status ?? null,
     serverVersion: session?.version ?? null,
     reason: reopenReason,
+    otherExplanation: reopenOther,
     offline: props.offline,
   });
   const canClose = closePlan.send && !props.disabled;
@@ -165,21 +170,38 @@ export function SessionClosePanel(props: {
         Close session
       </button>
       {isAdmin ? (
-        <label>
-          Reopen reason{' '}
-          <select
-            data-testid="reopen-reason"
-            value={reopenReason}
-            onChange={(event) => setReopenReason(event.target.value)}
-          >
-            <option value="">Choose…</option>
-            {REOPEN_REASONS.map((value) => (
-              <option key={value} value={value}>
-                {value}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div data-testid="session-reopen-form">
+          <label>
+            Reopen reason{' '}
+            <select
+              data-testid="reopen-reason"
+              value={reopenReason}
+              onChange={(event) => setReopenReason(event.target.value)}
+            >
+              <option value="">Choose…</option>
+              {REOPEN_REASON_CHOICES.map((value) => (
+                <option key={value} value={value}>
+                  {value}
+                </option>
+              ))}
+            </select>
+          </label>
+          {reopenReason === REOPEN_REASON_OTHER ? (
+            <label>
+              Other explanation{' '}
+              <input
+                type="text"
+                data-testid="reopen-other-explanation"
+                value={reopenOther}
+                aria-describedby="reopen-other-help"
+                onChange={(event) => setReopenOther(event.target.value)}
+              />
+              <span className="hint" id="reopen-other-help" data-testid="reopen-other-help">
+                {REOPEN_OTHER_HELP} {ackTextLength(reopenOther)} / {ACK_TEXT_MAX_LENGTH}
+              </span>
+            </label>
+          ) : null}
+        </div>
       ) : null}
       <p className="hint">{REOPEN_DOES_NOT}</p>
       {!reopenPlan.send ? <p data-testid="session-reopen-block">{reopenPlan.message}</p> : null}

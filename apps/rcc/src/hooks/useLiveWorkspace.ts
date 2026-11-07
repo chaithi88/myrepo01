@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { buildDismissalHoldBody } from '../lib/holdBody.js';
+import { buildRetainDismissalBody } from '../lib/retainBody.js';
+import { explainCompetingSessionRefusal, isSessionStartRefusal } from '../lib/sessionStartRefusal.js';
+import { planReturnToClass } from '../lib/returnToClass.js';
 import { explainAlreadyConsumed, explainNetworkFailure, explainServerCode, isAlreadyConsumed } from '../lib/serverCodes.js';
 import { classifyLiveError } from '../lib/liveErrorClass.js';
 import { resolveSchoolDate, schoolTimezoneFromServer } from '../lib/schoolDate.js';
@@ -475,23 +478,38 @@ export function useLiveWorkspace() {
       return;
     }
     await runAction('open session', async () => {
-      const created = await client.createSession({
-        // Same school as the X-School-Id whose membership timezone produced schoolDate.
-        schoolId: client.schoolId,
-        schoolDate: today.schoolDate,
-        mode: modeChoice,
-        policyRevision: 1,
-      });
-      const started = await client.startSession(created.sessionId, created.version);
-      setSession(started);
-      setBatches([]);
-      setVisits([]);
-      setDismissals([]);
-      setSnapshotEtag(null);
-      etagRef.current = null;
-      setGeneratedAt(null);
-      generatedAtRef.current = null;
-      await refresh();
+      try {
+        const created = await client.createSession({
+          // Same school as the X-School-Id whose membership timezone produced schoolDate.
+          schoolId: client.schoolId,
+          schoolDate: today.schoolDate,
+          mode: modeChoice,
+          policyRevision: 1,
+        });
+        const started = await client.startSession(created.sessionId, created.version);
+        setSession(started);
+        setBatches([]);
+        setVisits([]);
+        setDismissals([]);
+        setSnapshotEtag(null);
+        etagRef.current = null;
+        setGeneratedAt(null);
+        generatedAtRef.current = null;
+        await refresh();
+      } catch (err) {
+        // P2-124: competing same-date session start refused (Backend P2-123d). Show refusal in
+        // plain words and point to audited reopen — never offer a replacement session.
+        if (
+          err instanceof CloudApiError &&
+          isSessionStartRefusal(err.status, err.code)
+        ) {
+          const text = explainCompetingSessionRefusal(err.code, err.serverMessage);
+          setError(text);
+          setAction({ phase: 'failed', label: err.code, detail: text });
+          return;
+        }
+        throw err;
+      }
     });
   }, [client, me, modeChoice, refresh, runAction, session]);
 
@@ -592,19 +610,65 @@ export function useLiveWorkspace() {
   );
 
   const retainDismissal = useCallback(
-    async (dismissal: DismissalDto) => {
+    async (request: {
+      dismissal: DismissalDto;
+      reason: string;
+      responsibleStaffId: string;
+      safeDisposition: string;
+    }) => {
       if (!session || highImpactDisabled) return;
+      const built = buildRetainDismissalBody({
+        expectedVersion: request.dismissal.version,
+        reason: request.reason,
+        responsibleStaffId: request.responsibleStaffId,
+        safeDisposition: request.safeDisposition,
+      });
+      if (!built.ok) {
+        setError(built.message);
+        setAction({ phase: 'failed', label: 'retain student', detail: built.message });
+        return;
+      }
       await runAction('retain student', async () => {
-        await client.retainDismissal(dismissal.dismissalId, {
-          expectedVersion: dismissal.version,
-          reason: 'RCC retain — not collected via lane',
-          responsibleStaffId: OAKRIDGE.actorRcc,
-          safeDisposition: 'office_supervised',
-        });
+        await client.retainDismissal(request.dismissal.dismissalId, built.body);
         await reloadSessionLists(session.sessionId);
       });
     },
     [client, highImpactDisabled, reloadSessionLists, runAction, session],
+  );
+
+  const returnToClass = useCallback(
+    async (request: {
+      dismissal: DismissalDto;
+      reason: string;
+      responsibleStaffId: string;
+    }) => {
+      if (!session || highImpactDisabled) return;
+      const meRoles =
+        me?.memberships.find((m) => m.schoolId === client.schoolId)?.roles ?? [];
+      const plan = planReturnToClass({
+        dismissal: request.dismissal,
+        reason: request.reason,
+        responsibleStaffId: request.responsibleStaffId,
+        roles: meRoles,
+      });
+      if (!plan.send) {
+        setError(plan.message);
+        setAction({ phase: 'failed', label: 'return to class', detail: plan.message });
+        return;
+      }
+      await runAction('return to class', async () => {
+        const res = await client.returnToClass(request.dismissal.dismissalId, plan.body);
+        // After success: prior release permission is invalid (contract).
+        setError(null);
+        setAction({
+          phase: 'committed',
+          label: 'return to class',
+          detail: `releasePermissionInvalidated=${res.releasePermissionInvalidated}; state=${res.state}`,
+        });
+        await reloadSessionLists(session.sessionId);
+      });
+    },
+    [client, highImpactDisabled, me, reloadSessionLists, runAction, session],
   );
 
   const advanceDismissalToHandover = useCallback(
@@ -742,6 +806,7 @@ export function useLiveWorkspace() {
     holdBatch,
     holdDismissal,
     retainDismissal,
+    returnToClass,
     advanceDismissalToHandover,
     authorizeExit,
     demoStaleConflict,

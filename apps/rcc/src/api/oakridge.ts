@@ -41,3 +41,17 @@ export const STUDENT_LABELS: Record<string, string> = {
   // P2-118r2 F4 (QA P2-108h): seed IDS.studentRiley (synthetic; seed name 'Riley Quinn').
   '44444444-4444-4444-8444-444444444405': 'Riley Synthetic',
 };
+
+/**
+ * P2-124: synthetic same-school active staff choices for Retain / return-to-class pickers.
+ * Server still validates the id is active staff at the school. No staff-list route in OpenAPI
+ * on this base — these are the seeded Oak staff ids only (local synthetic). Never elevates
+ * userOakRcc roles.
+ */
+export const SAME_SCHOOL_STAFF_OPTIONS: ReadonlyArray<{ id: string; label: string }> = [
+  { id: OAKRIDGE.actorRcc, label: 'Oak RCC operator (synthetic)' },
+  { id: OAKRIDGE.actorAdmin, label: 'Oak school admin (synthetic)' },
+  { id: OAKRIDGE.actorTeacher, label: 'Oak teacher (synthetic)' },
+  { id: OAKRIDGE.actorSyntheticExceptionCover, label: 'Oak exception cover (synthetic)' },
+  { id: OAKRIDGE.actorVerifier, label: 'Oak verifier (synthetic)' },
+];
