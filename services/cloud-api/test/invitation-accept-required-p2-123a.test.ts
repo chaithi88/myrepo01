@@ -57,7 +57,7 @@ for (const driver of TEST_DRIVERS) {
     relationships: await db.all(`SELECT * FROM guardian_student_relationship ORDER BY id`),
     audit: await db.all(`SELECT * FROM audit_event ORDER BY id`),
     outbox: await db.all(`SELECT * FROM outbox_event ORDER BY id`),
-    idem: await db.all(`SELECT * FROM idempotency_record ORDER BY id`)});
+    idem: await db.all(`SELECT * FROM idempotency_record ORDER BY actor_id,route,target,key`)});
   }
   function refused(r: Awaited<ReturnType<typeof post>>, code: string) {
    assert.equal(r.statusCode, 409, r.body); assert.equal(r.json().code, code, r.body);
