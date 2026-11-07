@@ -54,3 +54,7 @@ Primary matrix counts case variants; 12-round races are one variant with round r
 DEPENDENCIES.md and QUESTIONS.md are authoritative outstanding gaps; no peer messages sent. RF5-CROSSPRODUCT-GAPS.json is additional explicit unexecuted inventory, not inferred pass. No final Q-RF5-A/B/Q2/guardian-on-foot approval asserted. No audit purge, auto-retention, RG016 scope expansion, production/hardware/messages/push or browser automation.
 
 Secret scan positive controls, actual-password scan, disk/index evidence manifest and cleanup/demo PID comparison are supplied separately. No push/merge/history rewrite. Local evidence commits may follow product commit; product SHA remains unchanged.
+
+## P2-126b canonical reporting correction
+
+QA-owned reporting defect: original matrix mixed initial115pass/6fail with complete rerun121pass/0fail without explicit attempt authority.121/0 refers ONLY to canonical-pg-rerun, exit0,16:54:20–16:54:33CT; all121 leaf results audited against raw output. Initial failures remain intact. Canonical provenance and fixture diff: ../2026-11-07-P2-126b/CANONICAL-RECONCILIATION.md. Runtime QA working-tree hash was not captured originally; committed follow-up rerun supplies stronger provenance.
