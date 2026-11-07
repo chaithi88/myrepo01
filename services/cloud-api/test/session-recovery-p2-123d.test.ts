@@ -178,5 +178,10 @@ for (const driver of TEST_DRIVERS) {
  });
 
  it('closed dated session requires reopen, not a replacement start',async()=>{const old=await closedWithReport('2026-12-06');const replacement=await draft('2026-12-06');const r=await start(replacement);assert.equal(r.statusCode,409,r.body);assert.equal(r.json().code,'INVALID_STATE');assert.equal((await db.get<{status:string}>(`SELECT status FROM dismissal_session WHERE id = ?`,[old.id]))?.status,'closed');});
+ it('reserve revalidates disposition after initial availability read',async()=>{
+  await resetJordan();const v=await guardianAt(IDS.sessionOakEnhanced);const original=db.get.bind(db);let armed=true;
+  db.get=(async(sql:string,params?:unknown[])=>{const row=await original(sql,params as never);if(armed&&sql.includes('JOIN dismissal_session current_session')){armed=false;await db.run(`UPDATE student_dismissal SET state = 'absent' WHERE id = ?`,[v.dis]);}return row;}) as DbClient['get'];
+  try{await unavailable(await vReserve(v));assert.equal(await count(`SELECT COUNT(*) AS c FROM release_reservation WHERE student_id = ?`,[J]),0);}finally{db.get=original;}
+ });
  });
 }
