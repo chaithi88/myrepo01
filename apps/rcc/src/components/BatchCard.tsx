@@ -284,7 +284,7 @@ export function BatchCard(props: {
                     title={
                       d.state === 'handed_over'
                         ? 'Never offered for a handed-over student'
-                        : 'POST /v1/dismissals/:id/return-to-class (P2-120a); Backend P2-123d'
+                        : 'POST /v1/dismissals/:id/return-to-class (P2-120a / P2-123d)'
                     }
                     onClick={() => {
                       if (d.state === 'handed_over') return;

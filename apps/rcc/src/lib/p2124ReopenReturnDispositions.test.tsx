@@ -369,7 +369,7 @@ describe('P2-124 competing same-date session start refusal', () => {
   });
 });
 
-describe('P2-124 return-to-class scaffolding (route not in contract)', () => {
+describe('P2-124 return-to-class (P2-123d wired)', () => {
   it('marks release_authorized as candidate; never handed_over', () => {
     expect(isReturnToClassCandidate(dismissal('release_authorized'))).toBe(true);
     expect(isReturnToClassCandidate(dismissal('handed_over'))).toBe(false);

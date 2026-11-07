@@ -8,6 +8,8 @@
  * Sessions are created/started by the seeded school_admin. Visits and the starting dismissal rows
  * are inserted test-locally (synthetic), as in the other RCC real-API files. No guardian-only
  * route, no exception resolve, no reserve/commit route.
+ *
+ * P2-123d: a second same-date session is a closed fixture (one operational active/reopened slot).
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
@@ -50,6 +52,17 @@ async function standardSession(schoolDate: string): Promise<string> {
   const created = await admin.createSession({ schoolId: IDS.schoolOak, schoolDate, mode: 'STANDARD', policyRevision: 1 });
   await admin.startSession(created.sessionId, created.version);
   return created.sessionId;
+}
+
+/** P2-123d: secondary same-date session as a closed fixture (one operational slot). Release guard still counts its rows. */
+async function closedSessionFixture(schoolDate: string): Promise<string> {
+  const id = randomUUID();
+  await db.run(
+    `INSERT INTO dismissal_session (id, tenant_id, school_id, school_date, mode, policy_revision, status, version)
+     VALUES (?, ?, ?, ?, 'STANDARD', 1, 'closed', 1)`,
+    [id, IDS.tenant, IDS.schoolOak, schoolDate],
+  );
+  return id;
 }
 
 async function insertVisit(sessionId: string, students: string[]): Promise<string> {
@@ -142,7 +155,7 @@ describe('P2-118r2 F1 real cloud-api: Advance disabled on any ALREADY_CONSUMED r
   it('confirm-physical (release_authorized row): one POST → 409, nothing changes, Advance disabled with the reason; no further call', async () => {
     const date = '2027-06-14';
     await releasedInSessionA(date, IDS.studentRiley);
-    const sessionB = await standardSession(date);
+    const sessionB = await closedSessionFixture(date);
     const visitB = await insertVisit(sessionB, [IDS.studentRiley]);
     const commitB = randomUUID();
     // Legacy / pre-fix row (as QA P2-108h P4 and P2-118r): real routes refuse the handoff first.
@@ -170,7 +183,7 @@ describe('P2-118r2 F1 real cloud-api: Advance disabled on any ALREADY_CONSUMED r
   it('handoff (ready_for_pickup row): one POST → 409, Advance disabled with the reason', async () => {
     const date = '2027-06-15';
     await releasedInSessionA(date, IDS.studentJordan);
-    const sessionB = await standardSession(date);
+    const sessionB = await closedSessionFixture(date);
     const visitB = await insertVisit(sessionB, [IDS.studentJordan]);
     const dB = await insertDismissal(sessionB, IDS.studentJordan, visitB, 'ready_for_pickup');
     const before = await serverDismissal(sessionB, dB);

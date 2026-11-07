@@ -1,13 +1,12 @@
 // @vitest-environment node
 /**
- * TASK-P2-124 pending real-API tests for Backend P2-123d against P2-120a contracts (ADR-013).
- * Capability probes, never silent skip (P2-096 pending pattern):
- *
- *  (A) 409 SESSION_DATE_ACTIVE on competing same-date startSession. Force: RCC_EXPECT_P2123D_SESSION=1
- *  (B) POST /v1/dismissals/{id}/return-to-class. Force: RCC_EXPECT_P2123D_RETURN=1
- *  (C) reopen Other with reasonExplanation / 422 REASON_EXPLANATION_REQUIRED. Force: RCC_EXPECT_P2123D_REOPEN=1
+ * TASK-P2-124 hard real-API assertions for Backend P2-123d (merged on 585d3e16):
+ *  (A) 409 SESSION_DATE_ACTIVE on competing same-date start; plain-words UI path
+ *  (B) POST /v1/dismissals/{id}/return-to-class success + handed_over / STALE_VERSION refusals
+ *  (C) reopen Other + reasonExplanation (≥10 trim accepted; shorter → 422 REASON_EXPLANATION_REQUIRED)
  *
  * In-process cloud-api, OS-assigned port. userOakRcc roles untouched. No server edits.
+ * Filename retained for continuity with the former pending-probe suite.
  */
 import { afterAll, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
@@ -46,7 +45,7 @@ afterAll(async () => {
   await db.close();
 });
 
-async function createAndStart(schoolDate: string) {
+async function createAndStart(schoolDate: string): Promise<string> {
   const admin = as(IDS.userOakAdmin);
   const created = await admin.createSession({
     schoolId: IDS.schoolOak,
@@ -54,159 +53,85 @@ async function createAndStart(schoolDate: string) {
     mode: 'STANDARD',
     policyRevision: 1,
   });
-  return admin.startSession(created.sessionId, created.version);
+  await admin.startSession(created.sessionId, created.version);
+  return created.sessionId;
 }
 
-async function insertDismissal(sessionId: string, studentId: string, state: string): Promise<string> {
+async function insertDismissal(
+  sessionId: string,
+  studentId: string,
+  state: string,
+  extras?: { releaseCommitId?: string; version?: number },
+): Promise<string> {
   const id = randomUUID();
   await db.run(
     `INSERT INTO student_dismissal (id, tenant_id, school_id, session_id, student_id, state, version)
      VALUES (?, ?, ?, ?, ?, ?, 1)`,
     [id, IDS.tenant, IDS.schoolOak, sessionId, studentId, state],
   );
+  if (extras) {
+    if (extras.releaseCommitId != null && extras.version != null) {
+      await db.run(
+        `UPDATE student_dismissal SET release_commit_id = ?, version = ? WHERE id = ?`,
+        [extras.releaseCommitId, extras.version, id],
+      );
+    } else if (extras.releaseCommitId != null) {
+      await db.run(`UPDATE student_dismissal SET release_commit_id = ? WHERE id = ?`, [
+        extras.releaseCommitId,
+        id,
+      ]);
+    } else if (extras.version != null) {
+      await db.run(`UPDATE student_dismissal SET version = ? WHERE id = ?`, [extras.version, id]);
+    }
+  }
   return id;
 }
 
-// ---- probes ----
-const PROBE_DATE = '2027-11-07';
-let HAS_SESSION = false;
-let sessionCode: string | null = null;
-try {
-  await createAndStart(PROBE_DATE);
-  try {
-    await createAndStart(PROBE_DATE);
-  } catch (err) {
-    if (err instanceof CloudApiError && err.status === 409 && err.code === 'SESSION_DATE_ACTIVE') {
-      HAS_SESSION = true;
-      sessionCode = err.code;
-    } else if (err instanceof CloudApiError) {
-      sessionCode = err.code;
-    } else throw err;
-  }
-} catch (err) {
-  if (err instanceof CloudApiError) sessionCode = err.code;
+async function apiError(p: Promise<unknown>): Promise<CloudApiError> {
+  const err = await p.then(
+    () => null,
+    (e: unknown) => e,
+  );
+  expect(err).toBeInstanceOf(CloudApiError);
+  return err as CloudApiError;
 }
 
-let HAS_RETURN = false;
-let returnProbe: string | null = null;
-try {
-  const sid = await createAndStart('2027-11-08');
-  const did = await insertDismissal(sid, IDS.studentAlice, 'release_authorized');
-  await db.run(`UPDATE student_dismissal SET release_commit_id = ? WHERE id = ?`, ['rc-probe', did]);
-  const rcc = as(IDS.userOakRcc);
-  try {
-    await rcc.returnToClass(did, {
-      expectedVersion: 1,
-      reason: 'Probe return to class',
-      responsibleStaffId: IDS.userOakTeacher,
-    });
-    HAS_RETURN = true;
-    returnProbe = '200';
-  } catch (err) {
-    if (err instanceof CloudApiError) {
-      returnProbe = `${err.status} ${err.code}`;
-      // Implemented but precondition/version issues still count as "route present"
-      if (err.status !== 404 && err.code !== 'NOT_FOUND') {
-        HAS_RETURN = true;
-      }
-    } else throw err;
-  }
-} catch (err) {
-  if (err instanceof CloudApiError) returnProbe = `${err.status} ${err.code}`;
-}
-
-let HAS_REOPEN_OTHER = false;
-let reopenProbe: string | null = null;
-try {
-  const admin = as(IDS.userOakAdmin);
-  const sid = await createAndStart('2027-11-09');
-  await insertDismissal(sid, IDS.studentBob, 'absent');
-  const listed = await admin.listSessions();
-  const s = listed.sessions.find((x) => x.sessionId === sid)!;
-  await admin.closeSession(sid, {
-    expectedVersion: s.version,
-    reconciliationReportId: '0f0f0f0f-0000-4000-8000-000000001299',
-    unresolvedCaseAcknowledgements: [],
+describe('P2-124 harness', () => {
+  it('ephemeral port; userOakRcc roles unchanged; return-to-class contracted', async () => {
+    expect(port).toBeGreaterThan(0);
+    expect([4000, 5173]).not.toContain(port);
+    const me = await as(IDS.userOakRcc).me();
+    const membership = me.memberships.find((m) => m.schoolId === IDS.schoolOak);
+    expect(membership!.roles.slice().sort()).toEqual(['pickup_staff', 'rcc_operator']);
+    expect(RETURN_TO_CLASS_ROUTE_IN_CONTRACT).toBe(true);
+    expect(isSessionStartRefusal(409, 'SESSION_DATE_ACTIVE')).toBe(true);
+    console.log(`[p2124pending] hard assertions port=${port} driver=${process.env.CLOUD_DB_DRIVER ?? 'sqljs'}`);
   });
-  const s2 = (await admin.listSessions()).sessions.find((x) => x.sessionId === sid)!;
-  // P2-120b: 9-char (or missing) reasonExplanation → 422 REASON_EXPLANATION_REQUIRED when Backend lands.
-  try {
-    await admin.reopenSession(sid, {
-      expectedVersion: s2.version,
-      reason: REOPEN_REASON_OTHER,
-      reasonExplanation: '123456789',
-    });
-    reopenProbe = '200-with-9-char-explanation';
-  } catch (err) {
-    if (err instanceof CloudApiError) {
-      reopenProbe = `${err.status} ${err.code}`;
-      if (err.status === 422 && err.code === 'REASON_EXPLANATION_REQUIRED') {
-        HAS_REOPEN_OTHER = true;
-      }
-    } else throw err;
-  }
-} catch (err) {
-  if (err instanceof CloudApiError) reopenProbe = `${err.status} ${err.code}`;
-}
+});
 
-const FORCE_SESSION = process.env.RCC_EXPECT_P2123D_SESSION === '1';
-const FORCE_RETURN = process.env.RCC_EXPECT_P2123D_RETURN === '1';
-const FORCE_REOPEN = process.env.RCC_EXPECT_P2123D_REOPEN === '1';
-const RUN_A = HAS_SESSION || FORCE_SESSION;
-const RUN_B = HAS_RETURN || FORCE_RETURN;
-const RUN_C = HAS_REOPEN_OTHER || FORCE_REOPEN;
-
-const PENDING_A =
-  'PENDING Backend P2-123d: 409 SESSION_DATE_ACTIVE on competing same-date start not enforced; set RCC_EXPECT_P2123D_SESSION=1 to force';
-const PENDING_B =
-  'PENDING Backend P2-123d: POST /dismissals/{id}/return-to-class not implemented on this server; set RCC_EXPECT_P2123D_RETURN=1 to force';
-const PENDING_C =
-  'PENDING Backend P2-123d: reopen Other + reasonExplanation / 422 REASON_EXPLANATION_REQUIRED not enforced; set RCC_EXPECT_P2123D_REOPEN=1 to force';
-
-console.log(
-  `[p2124pending] probe port=${port} SESSION_DATE_ACTIVE=${HAS_SESSION ? 'present' : 'absent'}${FORCE_SESSION ? ' FORCED' : ''} code=${sessionCode ?? 'none'} ` +
-    `return-to-class=${HAS_RETURN ? 'present' : 'absent'}${FORCE_RETURN ? ' FORCED' : ''} (${returnProbe ?? 'n/a'}) ` +
-    `reopen-Other=${HAS_REOPEN_OTHER ? 'present' : 'absent'}${FORCE_REOPEN ? ' FORCED' : ''} (${reopenProbe ?? 'n/a'}) ` +
-    `contract.returnToClass=${RETURN_TO_CLASS_ROUTE_IN_CONTRACT}`,
-);
-if (!RUN_A) console.log(`[p2124pending] ${PENDING_A}`);
-if (!RUN_B) console.log(`[p2124pending] ${PENDING_B}`);
-if (!RUN_C) console.log(`[p2124pending] ${PENDING_C}`);
-
-if (!RUN_A) describe('P2-124 pending (A) SESSION_DATE_ACTIVE', () => { it.todo(PENDING_A); });
-if (!RUN_B) describe('P2-124 pending (B) return-to-class', () => { it.todo(PENDING_B); });
-if (!RUN_C) describe('P2-124 pending (C) reopen Other reasonExplanation', () => { it.todo(PENDING_C); });
-
-describe.runIf(RUN_A)('P2-124 (A) SESSION_DATE_ACTIVE — Backend P2-123d', () => {
-  it('second start on the same school date is 409 SESSION_DATE_ACTIVE; RCC points to audited reopen', async () => {
+describe('P2-124 (A) SESSION_DATE_ACTIVE', () => {
+  it('second start on the same school date is 409 SESSION_DATE_ACTIVE; plain-words UI path points to audited reopen', async () => {
     const date = '2027-12-21';
     await createAndStart(date);
-    let err: CloudApiError | null = null;
-    try {
-      await createAndStart(date);
-    } catch (e) {
-      if (e instanceof CloudApiError) err = e;
-      else throw e;
-    }
-    expect(err).toBeTruthy();
-    expect(err!.status).toBe(409);
-    expect(err!.code).toBe('SESSION_DATE_ACTIVE');
-    expect(isSessionStartRefusal(err!.status, err!.code)).toBe(true);
-    const text = explainCompetingSessionRefusal(err!.code, err!.serverMessage);
+    const err = await apiError(createAndStart(date));
+    expect(err.status).toBe(409);
+    expect(err.code).toBe('SESSION_DATE_ACTIVE');
+    expect(isSessionStartRefusal(err.status, err.code)).toBe(true);
+    const text = explainCompetingSessionRefusal(err.code, err.serverMessage);
     expect(text.startsWith('SESSION_DATE_ACTIVE:')).toBe(true);
+    expect(text).toMatch(/An active session already exists for this school date/);
     expect(text).toContain(COMPETING_SESSION_REOPEN_POINTER);
   });
 });
 
-describe.runIf(RUN_B)('P2-124 (B) return-to-class — Backend P2-123d', () => {
-  it('rcc (pickup_staff) returns release_authorized student; release permission invalidated', async () => {
+describe('P2-124 (B) return-to-class', () => {
+  it('pickup_staff returns release_authorized student; release permission invalidated', async () => {
     expect(RETURN_TO_CLASS_ROUTE_IN_CONTRACT).toBe(true);
     const sid = await createAndStart('2027-12-22');
-    const did = await insertDismissal(sid, IDS.studentAlice, 'release_authorized');
-    await db.run(`UPDATE student_dismissal SET release_commit_id = ?, version = 2 WHERE id = ?`, [
-      'rc-live',
-      did,
-    ]);
+    const did = await insertDismissal(sid, IDS.studentAlice, 'release_authorized', {
+      releaseCommitId: 'aaaaaaaa-bbbb-4ccc-8ddd-000000000001',
+      version: 2,
+    });
     const plan = planReturnToClass({
       dismissal: { dismissalId: did, state: 'release_authorized', version: 2 },
       reason: 'False match — return to class',
@@ -215,14 +140,88 @@ describe.runIf(RUN_B)('P2-124 (B) return-to-class — Backend P2-123d', () => {
     });
     expect(plan.send).toBe(true);
     if (!plan.send) throw new Error(plan.message);
+    expect(plan.body).toEqual({
+      expectedVersion: 2,
+      reason: 'False match — return to class',
+      responsibleStaffId: IDS.userOakTeacher,
+    });
     const res = await as(IDS.userOakRcc).returnToClass(did, plan.body);
     expect(res.releasePermissionInvalidated).toBe(true);
-    expect(res.state).not.toBe('handed_over');
+    expect(res.dismissalId).toBe(did);
+    expect(res.state).toBe('expected');
+    expect(res.reason).toBe('False match — return to class');
+    expect(res.responsibleStaffId).toBe(IDS.userOakTeacher);
+    const row = await db.get<{ state: string; release_commit_id: string | null; version: number }>(
+      `SELECT state, release_commit_id, version FROM student_dismissal WHERE id = ?`,
+      [did],
+    );
+    expect(row!.state).toBe('expected');
+    expect(row!.release_commit_id).toBeNull();
+    expect(Number(row!.version)).toBe(3);
+  });
+
+  it('handed_over student is refused with 409 HANDOFF_ALREADY_CONFIRMED; nothing written', async () => {
+    const sid = await createAndStart('2027-12-24');
+    const did = await insertDismissal(sid, IDS.studentBob, 'handed_over', {
+      releaseCommitId: 'aaaaaaaa-bbbb-4ccc-8ddd-000000000002',
+      version: 1,
+    });
+    const plan = planReturnToClass({
+      dismissal: { dismissalId: did, state: 'handed_over', version: 1 },
+      reason: 'Should never send for handed over',
+      responsibleStaffId: IDS.userOakTeacher,
+      roles: ['pickup_staff'],
+    });
+    expect(plan.send).toBe(false);
+    if (!plan.send) expect(plan.code).toBe('HANDED_OVER');
+    const err = await apiError(
+      as(IDS.userOakRcc).returnToClass(did, {
+        expectedVersion: 1,
+        reason: 'Should never send for handed over',
+        responsibleStaffId: IDS.userOakTeacher,
+      }),
+    );
+    expect(err.status).toBe(409);
+    expect(err.code).toBe('HANDOFF_ALREADY_CONFIRMED');
+    expect(err.serverMessage).toMatch(/Physical handoff already recorded/i);
+    const row = await db.get<{ state: string; release_commit_id: string | null; version: number }>(
+      `SELECT state, release_commit_id, version FROM student_dismissal WHERE id = ?`,
+      [did],
+    );
+    expect(row!.state).toBe('handed_over');
+    expect(row!.release_commit_id).toBe('aaaaaaaa-bbbb-4ccc-8ddd-000000000002');
+    expect(Number(row!.version)).toBe(1);
+  });
+
+  it('mismatched expectedVersion is 409 VERSION_CONFLICT (feasible path); nothing written', async () => {
+    // OpenAPI lists VERSION_CONFLICT and STALE_VERSION. A wrong client expectedVersion hits
+    // domain VERSION_CONFLICT before the row-count STALE_VERSION race path (not forced here).
+    const sid = await createAndStart('2027-12-25');
+    const did = await insertDismissal(sid, IDS.studentCarol, 'release_authorized', {
+      releaseCommitId: 'aaaaaaaa-bbbb-4ccc-8ddd-000000000003',
+      version: 4,
+    });
+    const err = await apiError(
+      as(IDS.userOakRcc).returnToClass(did, {
+        expectedVersion: 1,
+        reason: 'Stale version probe',
+        responsibleStaffId: IDS.userOakTeacher,
+      }),
+    );
+    expect(err.status).toBe(409);
+    expect(err.code).toBe('VERSION_CONFLICT');
+    const row = await db.get<{ state: string; release_commit_id: string | null; version: number }>(
+      `SELECT state, release_commit_id, version FROM student_dismissal WHERE id = ?`,
+      [did],
+    );
+    expect(row!.state).toBe('release_authorized');
+    expect(row!.release_commit_id).toBe('aaaaaaaa-bbbb-4ccc-8ddd-000000000003');
+    expect(Number(row!.version)).toBe(4);
   });
 });
 
-describe.runIf(RUN_C)('P2-124 (C) reopen Other / REASON_EXPLANATION_REQUIRED — Backend P2-123d', () => {
-  it('Other without explanation is 422 REASON_EXPLANATION_REQUIRED; with explanation reopens', async () => {
+describe('P2-124 (C) reopen Other / REASON_EXPLANATION_REQUIRED', () => {
+  it('Other with trim>=10 reasonExplanation reopens; shorter is 422 REASON_EXPLANATION_REQUIRED', async () => {
     const admin = as(IDS.userOakAdmin);
     const sid = await createAndStart('2027-12-23');
     await insertDismissal(sid, IDS.studentAlice, 'absent');
@@ -233,6 +232,7 @@ describe.runIf(RUN_C)('P2-124 (C) reopen Other / REASON_EXPLANATION_REQUIRED —
       unresolvedCaseAcknowledgements: [],
     });
     s = (await admin.listSessions()).sessions.find((x) => x.sessionId === sid)!;
+
     const blank = planSessionReopen({
       roles: ['school_admin'],
       sessionId: sid,
@@ -243,50 +243,52 @@ describe.runIf(RUN_C)('P2-124 (C) reopen Other / REASON_EXPLANATION_REQUIRED —
     });
     expect(blank.send).toBe(false);
     if (!blank.send) expect(blank.code).toBe('REASON_EXPLANATION_REQUIRED');
-    // Server refuses missing and too-short (9 after trim) reasonExplanation
-    try {
-      await admin.reopenSession(sid, { expectedVersion: s.version, reason: REOPEN_REASON_OTHER });
-      expect.fail('expected 422');
-    } catch (e) {
-      expect(e).toBeInstanceOf(CloudApiError);
-      expect((e as CloudApiError).status).toBe(422);
-      expect((e as CloudApiError).code).toBe('REASON_EXPLANATION_REQUIRED');
-    }
-    try {
-      await admin.reopenSession(sid, {
+
+    const shortNine = await apiError(
+      admin.reopenSession(sid, {
         expectedVersion: s.version,
         reason: REOPEN_REASON_OTHER,
         reasonExplanation: '123456789',
-      });
-      expect.fail('expected 422 for 9-char reasonExplanation');
-    } catch (e) {
-      expect(e).toBeInstanceOf(CloudApiError);
-      expect((e as CloudApiError).status).toBe(422);
-      expect((e as CloudApiError).code).toBe('REASON_EXPLANATION_REQUIRED');
-    }
+      }),
+    );
+    expect(shortNine.status).toBe(422);
+    expect(shortNine.code).toBe('REASON_EXPLANATION_REQUIRED');
+
+    const paddedShort = await apiError(
+      admin.reopenSession(sid, {
+        expectedVersion: s.version,
+        reason: REOPEN_REASON_OTHER,
+        reasonExplanation: '   123456789   ',
+      }),
+    );
+    expect(paddedShort.status).toBe(422);
+    expect(paddedShort.code).toBe('REASON_EXPLANATION_REQUIRED');
+
+    const missing = await apiError(
+      admin.reopenSession(sid, { expectedVersion: s.version, reason: REOPEN_REASON_OTHER }),
+    );
+    expect(missing.status).toBe(422);
+    expect(missing.code).toBe('REASON_EXPLANATION_REQUIRED');
+
     const good = planSessionReopen({
       roles: ['school_admin'],
       sessionId: sid,
       sessionStatus: s.status,
       serverVersion: s.version,
       reason: REOPEN_REASON_OTHER,
-      otherExplanation: 'Late bus wave needed audited reopen',
+      otherExplanation: '  Late bus wave needed audited reopen  ',
     });
     expect(good.send).toBe(true);
     if (!good.send) throw new Error(good.message);
+    expect(good.body).toEqual({
+      expectedVersion: s.version,
+      reason: REOPEN_REASON_OTHER,
+      reasonExplanation: 'Late bus wave needed audited reopen',
+    });
     const reopened = await admin.reopenSession(sid, good.body);
     expect(reopened.session.status).toBe('reopened');
-    // Fixed list still works on a fresh closed session
+    expect(reopened.closureReportUnchanged).toBe(true);
+    expect(reopened.replaysCommands).toBe(false);
     expect(REOPEN_REASONS.length).toBe(3);
-  });
-});
-
-describe('P2-124 pending harness (always)', () => {
-  it('userOakRcc roles unchanged; contract maps SESSION_DATE_ACTIVE and return-to-class path', async () => {
-    const me = await as(IDS.userOakRcc).me();
-    const membership = me.memberships.find((m) => m.schoolId === IDS.schoolOak);
-    expect(membership!.roles.slice().sort()).toEqual(['pickup_staff', 'rcc_operator']);
-    expect(RETURN_TO_CLASS_ROUTE_IN_CONTRACT).toBe(true);
-    expect(isSessionStartRefusal(409, 'SESSION_DATE_ACTIVE')).toBe(true);
   });
 });

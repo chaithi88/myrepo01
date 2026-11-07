@@ -1,16 +1,15 @@
 /**
- * P2-124 / P2-120a ADR-013 item 15: return a committed-but-not-handed-over student to class.
+ * P2-124 / P2-120a ADR-013 item 15 / Backend P2-123d: return a committed-but-not-handed-over
+ * student to class.
  *
- * Contract (openapi on b0c8bcd9): POST /dismissals/{dismissalId}/return-to-class
+ * Contract: POST /dismissals/{dismissalId}/return-to-class
  *   Body: { expectedVersion, reason, responsibleStaffId } (ReturnToClassRequest)
  *   Headers: X-School-Id, Idempotency-Key
  *   Roles: classroom_staff | pickup_staff (school-scoped). Others 403 ROLE_DENIED.
  *   Precondition: state release_authorized; handed_over → 409 HANDOFF_ALREADY_CONFIRMED.
  *   Effect: invalidate outstanding release permission; fresh auth required afterward.
  *
- * Backend P2-123d implements the route. Until the live server answers 200, real-API tests
- * report PENDING (capability probe). The RCC wires the exact contract path and body — no
- * invented fields. Never call guardian-only routes. RG-016 stays open.
+ * Exact contract path and body — no invented fields. Never call guardian-only routes. RG-016 stays open.
  */
 import type { DismissalDto } from '../api/types.js';
 
@@ -28,7 +27,7 @@ export const RETURN_TO_CLASS_HANDED_OVER_BLOCK =
   'HANDOFF_ALREADY_CONFIRMED: Physical handoff already recorded. Return to class is never offered for a handed-over student. Nothing will be sent.';
 
 export const RETURN_TO_CLASS_PENDING_NOTE =
-  'Return to class is contracted (P2-120a) but Backend P2-123d has not implemented it on this server yet. The control stays available to plan; the live call reports PENDING until the server answers.';
+  'Return to class is available (P2-123d). Prior release permission is invalidated after a successful return.';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 

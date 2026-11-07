@@ -1,7 +1,7 @@
 // @vitest-environment node
 /**
- * TASK-P2-124 real-API tests for features available on main 501fe3e2 (sql.js / TCP pg).
- * Competing same-date start refuse and return-to-class stay in p2124pending.realapi.test.ts.
+ * TASK-P2-124 real-API tests (sql.js / TCP pg) on base with Backend P2-123d.
+ * SESSION_DATE_ACTIVE / return-to-class / reopen Other hard cases: p2124pending.realapi.test.ts.
  *
  * In-process cloud-api on OS-assigned port. userOakRcc roles untouched. Synthetic only.
  */
@@ -105,8 +105,8 @@ describe('P2-124 real cloud-api: harness', () => {
   });
 });
 
-describe('P2-124 real cloud-api: reopen planner (P2-120b) + fixed-list live reopen', () => {
-  it('planner emits Other+reasonExplanation; live 422 REASON_EXPLANATION_REQUIRED when enforced, else field still rejected', async () => {
+describe('P2-124 real cloud-api: reopen Other (P2-123d) + fixed-list', () => {
+  it('Other+reasonExplanation (trim>=10) reopens; 9-char is 422 REASON_EXPLANATION_REQUIRED; fixed list still works', async () => {
     const sessionId = await newSession('2027-07-11');
     const admin = as(IDS.userOakAdmin);
     const d1 = await insertDismissal(sessionId, IDS.studentAlice, 'absent');
@@ -124,7 +124,6 @@ describe('P2-124 real cloud-api: reopen planner (P2-120b) + fixed-list live reop
     expect(closed.session.status).toBe('closed');
 
     s = await serverSession(admin, sessionId);
-    // P2-120b contracted body (planner): reason=Other + reasonExplanation (trim >= 10).
     const otherPlan = planSessionReopen({
       roles: ['school_admin'],
       sessionId,
@@ -141,8 +140,6 @@ describe('P2-124 real cloud-api: reopen planner (P2-120b) + fixed-list live reop
       reasonExplanation: 'Audited reopen after late disposition correction',
     });
 
-    // Live probe: 9-char reasonExplanation should be 422 REASON_EXPLANATION_REQUIRED when
-    // Backend P2-123d enforces P2-120b; on this tip the field is still unexpected (VALIDATION).
     const shortNine = await apiError(
       admin.reopenSession(sessionId, {
         expectedVersion: s.version,
@@ -151,48 +148,18 @@ describe('P2-124 real cloud-api: reopen planner (P2-120b) + fixed-list live reop
       }),
     );
     expect(shortNine.status).toBe(422);
-    if (shortNine.code === 'REASON_EXPLANATION_REQUIRED') {
-      expect(shortNine.code).toBe('REASON_EXPLANATION_REQUIRED');
-      // Good 10-char explanation should reopen when enforcement is live.
-      const good = await admin.reopenSession(sessionId, {
-        expectedVersion: s.version,
-        reason: REOPEN_REASON_OTHER,
-        reasonExplanation: '1234567890',
-      });
-      expect(good.session.status).toBe('reopened');
-      // Re-close for the fixed-list check below.
-      const listed = await admin.listSessions();
-      const after = listed.sessions.find((x) => x.sessionId === sessionId)!;
-      await admin.closeSession(sessionId, {
-        expectedVersion: after.version,
-        reconciliationReportId: '0f0f0f0f-0000-4000-8000-000000001226',
-        unresolvedCaseAcknowledgements: [],
-      });
-      s = await serverSession(admin, sessionId);
-    } else {
-      expect(shortNine.code).toBe('VALIDATION');
-      expect(shortNine.serverMessage).toMatch(/reasonExplanation/i);
-      const otherErr = await apiError(admin.reopenSession(sessionId, otherPlan.body));
-      expect(otherErr.status).toBe(422);
-      expect(otherErr.code).toBe('VALIDATION');
-    }
+    expect(shortNine.code).toBe('REASON_EXPLANATION_REQUIRED');
 
-    // Fixed list still accepted on this closed session (as-built).
-    const fixed = planSessionReopen({
-      roles: ['school_admin'],
-      sessionId,
-      sessionStatus: s.status,
-      serverVersion: s.version,
-      reason: REOPEN_REASONS[1],
+    const good = await admin.reopenSession(sessionId, {
+      expectedVersion: s.version,
+      reason: REOPEN_REASON_OTHER,
+      reasonExplanation: '1234567890',
     });
-    if (!fixed.send) throw new Error(fixed.message);
-    const reopened = await admin.reopenSession(sessionId, fixed.body);
-    expect(reopened.session.status).toBe('reopened');
-    expect(reopened.closureReportUnchanged).toBe(true);
-    expect(reopened.replaysCommands).toBe(false);
-    expect(reopened.restoresConsumedAuthorizations).toBe(false);
-    expect(reopened.changesHandoffStatus).toBe(false);
+    expect(good.session.status).toBe('reopened');
+    expect(good.closureReportUnchanged).toBe(true);
+    expect(good.replaysCommands).toBe(false);
 
+    // Fixed list on a fresh closed session.
     const sessionId2 = await newSession('2027-07-12');
     await insertDismissal(sessionId2, IDS.studentBob, 'handed_over');
     expect(countsAsVehiclePickupRelease('handed_over')).toBe(true);
@@ -241,15 +208,14 @@ describe('P2-124 real cloud-api: Retain collects reason + staff + safe dispositi
   });
 });
 
-describe('P2-124 real cloud-api: competing session start still allowed on this base (gap)', () => {
-  it('documents that a second same-date start is not yet refused (Backend P2-123d pending)', async () => {
+describe('P2-124 real cloud-api: competing same-date start refused (P2-123d)', () => {
+  it('second start on the same school date is 409 SESSION_DATE_ACTIVE; plain-words refusal ready', async () => {
     const date = '2027-07-14';
     await newSession(date);
-    // On main 501fe3e2 create+start of a second session for the same date still succeeds.
-    const second = await newSession(date);
-    expect(second).toBeTruthy();
-    // The refusal helper is ready for when P2-123d lands.
-    expect(isSessionStartRefusal(409, 'SESSION_DATE_ACTIVE')).toBe(true);
-    expect(explainCompetingSessionRefusal('SESSION_DATE_ACTIVE', 'detail')).toMatch(/audited reopen/i);
+    const err = await apiError(newSession(date));
+    expect(err.status).toBe(409);
+    expect(err.code).toBe('SESSION_DATE_ACTIVE');
+    expect(isSessionStartRefusal(err.status, err.code)).toBe(true);
+    expect(explainCompetingSessionRefusal(err.code, err.serverMessage)).toMatch(/audited reopen/i);
   });
 });
