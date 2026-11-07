@@ -22,6 +22,8 @@
 1. Arrival alone never grants authority; a committed consumption is still required for Enhanced handoff.
 2. The consumed party must be the **recorded visit_party party** (NF-1): guardian path binds to `visit_party.guardian_user_id`; delegate path binds to `visit_party.delegation_id` = the delegation being consumed.
 3. One committed consumption per (session, student, visit) and per dismissal; no double commit.
+
+> **Amendment note (P2-120a, Chandra decision 15, 2026-11-07, as recorded by Coordinator; annotated, original invariant 3 kept).** Enforcement is stricter as built (P2-115b) and now decided: at most one release per student per school date, across sessions; at most one active session per school+date. Original sentence retained for history.
 4. No GPS, geofence or hardware signal; no QR bypass (delegates still need QR validate); Standard unchanged.
 5. Fail closed; generic messages; no restriction detail.
 

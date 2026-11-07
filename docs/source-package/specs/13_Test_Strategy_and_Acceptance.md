@@ -18,6 +18,9 @@ INV-01: At most one handoff commit for a student in a session.
 >
 > This rule holds under either answer to the open same-date-sessions question (whether two active sessions may exist on one school date). Any further reword of the session policy waits on Chandra. Contract: `packages/contracts/openapi/openapi.yaml` (P2-097s notes on handoff, confirm-physical-handoff and both commit routes); status note in `docs/architecture/ARCHITECTURE_STATUS.md`.
 
+> **INV-01 formal reword (P2-120a, Architect, 2026-11-07; Chandra decision 15, 2026-11-07, as recorded by Coordinator; annotated history kept).**
+> At most one handoff commit **per student per school date, across sessions**. At most one **active** dismissal session per (school, school-local date); competing start is refused with 409 `SESSION_DATE_ACTIVE`. Closed-session releases still count (P2-115b). `absent` and `dismissed_other_method` are not vehicle releases but block car pickup (`STUDENT_UNAVAILABLE`). Authorization commit (electronic `releaseCommitId`) is distinct from physical handoff (`confirm-physical-handoff`). c3 (TASK-P2-114a): reservations are not exclusive; the first commit consumes; others get 409 `ALREADY_CONSUMED`; validate then returns `ALREADY_CONSUMED`; another visit's handoff gets 403 `AUTHORIZATION_INVALID`.
+
 INV-02: At most one consumption of a delegation.
 INV-03: No tenant or school leakage through APIs, events, media, exports, or jobs.
 INV-04: Enhanced handoff cannot succeed without current required verification and authorization.

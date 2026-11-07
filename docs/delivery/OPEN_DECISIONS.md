@@ -79,3 +79,13 @@ All 13 items are **UNANSWERED** by Chandra as of Fri 2026-10-30 2:00 PM CT. "Rec
 - **NF-13 severity:** formal rating Medium; P2-106s's table proposed Low — not adopted without a Chandra/Coordinator call.
 - **OPEN-RETAIN-HELD** (P2-100 list) is not one of items 1–13; item 10 may supersede it — confirm.
 - **Deferred, not approved:** Q1–Q4, custody policy (D08), QR bypass, delegate-without-QR.
+
+
+## P2-120a — Chandra batch 1–17 answers recorded (2026-11-07)
+
+Source: `/workspace/rideguard-coord/CHANDRA_DECISIONS_2026-11-07.md` (Coordinator). Cite as Chandra decision N, 2026-11-07, as recorded by Coordinator. ADR-013 + contracts in TASK-P2-120a.
+
+Answered for contract work: 1 (Q3 refuse), 2 (C1), 4 (RF-5), 5 (PF-2), 6 (no Standard split), 10 (rcc Hold/Retain as built), 11 (reopen reasons), 12 (NF-14), 14 (Q5), 15 (sessions), 16 (O2). Proposal tracks: 3 (AUD-R → P2-122a), 9 (RG-016 → P2-121a). Deferred: 7, 8. Ops: 13, 17.
+
+Still UNAPPROVED: Q1, Q2, Q4, custody policy, QR bypass, delegate-without-QR.
+Pending Chandra (RF-5): Q-RF5-A (by-id read/revoke), Q-RF5-B (idempotency replay after ineligibility). Coordinator working rulings 2026-11-07: Q-RF5-C/D/E.
