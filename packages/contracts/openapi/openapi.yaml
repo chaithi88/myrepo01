@@ -292,14 +292,25 @@ paths:
         - `Unresolved case needs an audited follow-up in session`
         - `Other`
         When `reason` is `Other`, `reasonExplanation` is required
-        (string, trimmed minLength 3, maxLength 500 — technical minimum
-        chosen by Architect). Missing or blank explanation → 422
+        (**P2-120b** technical tightening of item 11): after trim, length
+        must be **at least 10** and must not be whitespace-only; maxLength
+        500. Missing, whitespace-only, or trimmed length &lt; 10 → 422
         `REASON_EXPLANATION_REQUIRED` ("Other requires a meaningful
-        explanation"). Audit records actor, time and reason (+ explanation
-        when Other). Preserve the original closure report; no command
-        replay; completed handoffs stay unchanged (response consts
-        unchanged). Today the server accepts any non-empty reason string
-        (`sessionService.ts:774`) — Backend must constrain to the enum.
+        explanation"). OpenAPI expresses this as `minLength: 10` plus
+        pattern `^\s*\S(.*\S)?\s*$` (rejects whitespace-only); the
+        **server trim ≥ 10 check is authoritative** (JSON Schema
+        `minLength` counts raw characters, so e.g. spaces around a short
+        token can still pass the schema — Backend must still refuse).
+        Check order (Backend P2-123d): after role / school scope and any
+        stored idempotent 200 replay; after `reason` presence/enum; when
+        `Other`, enforce trim before any session read/write; nothing
+        written; no idempotency record on this 422. RCC should align
+        client validation. Audit records actor, time and reason (+
+        explanation when Other). Preserve the original closure report; no
+        command replay; completed handoffs stay unchanged. Today the
+        server accepts any non-empty reason string
+        (`sessionService.ts:774`) — Backend must constrain to the enum and
+        the P2-120b explanation rule.
 
         `closureReportId` in the response is the most recent closure report
         (the one produced by the close being reopened).
@@ -342,11 +353,19 @@ paths:
           $ref: '#/components/responses/Conflict'
           description: '`VERSION_REQUIRED` (expectedVersion omitted), `NOT_CLOSED`, `STALE_VERSION`, or `IDEMPOTENCY_CONFLICT`.'
         '422':
-          description: Missing reason or rejected custody-narrative field
+          description: |
+            Missing reason, rejected custody-narrative field, or
+            **`REASON_EXPLANATION_REQUIRED`** (**P2-120b**): `reason` is
+            `Other` and `reasonExplanation` is missing, whitespace-only, or
+            shorter than 10 characters after trim. Nothing written; no
+            idempotency record.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorBody'
+              examples:
+                reasonExplanationRequired:
+                  value: { code: REASON_EXPLANATION_REQUIRED, message: Other requires a meaningful explanation, requestId: req_synthetic_p2_120a_reason_explanation_required }
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
   /sessions/{sessionId}/snapshot:
@@ -7291,8 +7310,9 @@ components:
       description: |
         No field can set replay, authorization restore, or handoff change.
         Those effects are forbidden and are response constants, not inputs.
-        **P2-120a item 11:** `reason` enum = RCC list + Other; Other requires
-        `reasonExplanation` (minLength 3).
+        **P2-120a item 11 / P2-120b:** `reason` enum = RCC list + Other;
+        Other requires `reasonExplanation` with trimmed length ≥ 10
+        (server authoritative; see property description).
       required: [expectedVersion, reason]
       properties:
         expectedVersion: { type: integer, minimum: 1 }
@@ -7309,11 +7329,17 @@ components:
             - Other
         reasonExplanation:
           type: string
-          minLength: 3
+          minLength: 10
           maxLength: 500
+          pattern: '^\s*\S(.*\S)?\s*$'
           description: |
-            Required when reason is Other (P2-120a). Meaningful explanation;
-            technical minLength 3. Not custody text.
+            Required when reason is Other (P2-120a / P2-120b). Meaningful
+            explanation; not custody text. Schema: minLength 10 (raw) and
+            pattern `^\s*\S(.*\S)?\s*$` (at least one non-whitespace;
+            rejects whitespace-only). **Server is authoritative:** after
+            trim, length must be ≥ 10; e.g. `"   a      "` (or short text
+            padded with spaces to raw length ≥ 10) may satisfy minLength +
+            pattern but must still get 422 `REASON_EXPLANATION_REQUIRED`.
     ReturnToClassRequest:
       type: object
       additionalProperties: false
