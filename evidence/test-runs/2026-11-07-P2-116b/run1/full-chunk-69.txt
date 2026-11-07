@@ -1,0 +1,372 @@
+TAP version 13
+# Subtest: P2-066 isValidSchoolDate unit
+    # Subtest: accepts real dates, rejects impossible/malformed
+    ok 1 - accepts real dates, rejects impossible/malformed
+      ---
+      duration_ms: 0.690672
+      ...
+    1..1
+ok 1 - P2-066 isValidSchoolDate unit
+  ---
+  duration_ms: 1.38968
+  type: 'suite'
+  ...
+# Subtest: P2-066 school date validation (sqljs)
+    # Subtest: POST /v1/sessions schoolDate="2026-02-30" → 422 VALIDATION, nothing written
+    ok 1 - POST /v1/sessions schoolDate="2026-02-30" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 26.011669
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2026-13-01" → 422 VALIDATION, nothing written
+    ok 2 - POST /v1/sessions schoolDate="2026-13-01" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 2.611598
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2026-00-10" → 422 VALIDATION, nothing written
+    ok 3 - POST /v1/sessions schoolDate="2026-00-10" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 1.67092
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2026-04-31" → 422 VALIDATION, nothing written
+    ok 4 - POST /v1/sessions schoolDate="2026-04-31" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 1.626046
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2027-09-32" → 422 VALIDATION, nothing written
+    ok 5 - POST /v1/sessions schoolDate="2027-09-32" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 1.802895
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2025-02-29" → 422 VALIDATION, nothing written
+    ok 6 - POST /v1/sessions schoolDate="2025-02-29" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 1.488737
+      ...
+    # Subtest: POST /v1/sessions schoolDate="not-a-date" → 422 VALIDATION, nothing written
+    ok 7 - POST /v1/sessions schoolDate="not-a-date" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 1.878132
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2026-2-3" → 422 VALIDATION, nothing written
+    ok 8 - POST /v1/sessions schoolDate="2026-2-3" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 1.755639
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2026-02-03T00:00:00Z" → 422 VALIDATION, nothing written
+    ok 9 - POST /v1/sessions schoolDate="2026-02-03T00:00:00Z" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 2.032341
+      ...
+    # Subtest: POST /v1/sessions schoolDate="" → 422 VALIDATION, nothing written
+    ok 10 - POST /v1/sessions schoolDate="" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 1.913015
+      ...
+    # Subtest: POST /v1/sessions schoolDate="20260203" → 422 VALIDATION, nothing written
+    ok 11 - POST /v1/sessions schoolDate="20260203" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 1.560326
+      ...
+    # Subtest: POST /v1/sessions non-string schoolDate 12345 → 422 VALIDATION
+    ok 12 - POST /v1/sessions non-string schoolDate 12345 → 422 VALIDATION
+      ---
+      duration_ms: 1.593405
+      ...
+    # Subtest: POST /v1/sessions non-string schoolDate null → 422 VALIDATION
+    ok 13 - POST /v1/sessions non-string schoolDate null → 422 VALIDATION
+      ---
+      duration_ms: 1.630598
+      ...
+    # Subtest: POST /v1/sessions non-string schoolDate {"d":1} → 422 VALIDATION
+    ok 14 - POST /v1/sessions non-string schoolDate {"d":1} → 422 VALIDATION
+      ---
+      duration_ms: 1.321643
+      ...
+    # Subtest: POST /v1/sessions leap day 2028-02-29 → 201 (control)
+    ok 15 - POST /v1/sessions leap day 2028-02-29 → 201 (control)
+      ---
+      duration_ms: 2.839343
+      ...
+    # Subtest: POST /v1/delegations schoolDate=2026-02-30 → 422 VALIDATION, nothing written
+    ok 16 - POST /v1/delegations schoolDate=2026-02-30 → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 2.690333
+      ...
+    # Subtest: GET /v1/delegations?schoolDate=2026-02-30 → 422 VALIDATION
+    ok 17 - GET /v1/delegations?schoolDate=2026-02-30 → 422 VALIDATION
+      ---
+      duration_ms: 1.810164
+      ...
+    # Subtest: POST /v1/delegations schoolDate=2026-13-01 → 422 VALIDATION, nothing written
+    ok 18 - POST /v1/delegations schoolDate=2026-13-01 → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 2.187372
+      ...
+    # Subtest: GET /v1/delegations?schoolDate=2026-13-01 → 422 VALIDATION
+    ok 19 - GET /v1/delegations?schoolDate=2026-13-01 → 422 VALIDATION
+      ---
+      duration_ms: 1.410879
+      ...
+    # Subtest: POST /v1/delegations schoolDate=garbage → 422 VALIDATION, nothing written
+    ok 20 - POST /v1/delegations schoolDate=garbage → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 1.854243
+      ...
+    # Subtest: GET /v1/delegations?schoolDate=garbage → 422 VALIDATION
+    ok 21 - GET /v1/delegations?schoolDate=garbage → 422 VALIDATION
+      ---
+      duration_ms: 1.043713
+      ...
+    # Subtest: GET /v1/delegations?schoolDate=<seed date> → 200 (control)
+    ok 22 - GET /v1/delegations?schoolDate=<seed date> → 200 (control)
+      ---
+      duration_ms: 1.76614
+      ...
+    # Subtest: GET /v1/pickup-plan-change-requests?schoolDate=2026-02-30 → 422 VALIDATION (was shape-only)
+    ok 23 - GET /v1/pickup-plan-change-requests?schoolDate=2026-02-30 → 422 VALIDATION (was shape-only)
+      ---
+      duration_ms: 1.067898
+      ...
+    1..23
+ok 2 - P2-066 school date validation (sqljs)
+  ---
+  duration_ms: 276.459247
+  type: 'suite'
+  ...
+# Subtest: P2-066 school date validation (pglite)
+    # Subtest: POST /v1/sessions schoolDate="2026-02-30" → 422 VALIDATION, nothing written
+    ok 1 - POST /v1/sessions schoolDate="2026-02-30" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 23.801278
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2026-13-01" → 422 VALIDATION, nothing written
+    ok 2 - POST /v1/sessions schoolDate="2026-13-01" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 5.023348
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2026-00-10" → 422 VALIDATION, nothing written
+    ok 3 - POST /v1/sessions schoolDate="2026-00-10" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 4.588796
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2026-04-31" → 422 VALIDATION, nothing written
+    ok 4 - POST /v1/sessions schoolDate="2026-04-31" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 4.424666
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2027-09-32" → 422 VALIDATION, nothing written
+    ok 5 - POST /v1/sessions schoolDate="2027-09-32" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 4.477406
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2025-02-29" → 422 VALIDATION, nothing written
+    ok 6 - POST /v1/sessions schoolDate="2025-02-29" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 8.717602
+      ...
+    # Subtest: POST /v1/sessions schoolDate="not-a-date" → 422 VALIDATION, nothing written
+    ok 7 - POST /v1/sessions schoolDate="not-a-date" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 10.107315
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2026-2-3" → 422 VALIDATION, nothing written
+    ok 8 - POST /v1/sessions schoolDate="2026-2-3" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 5.374199
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2026-02-03T00:00:00Z" → 422 VALIDATION, nothing written
+    ok 9 - POST /v1/sessions schoolDate="2026-02-03T00:00:00Z" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 4.454144
+      ...
+    # Subtest: POST /v1/sessions schoolDate="" → 422 VALIDATION, nothing written
+    ok 10 - POST /v1/sessions schoolDate="" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 4.077528
+      ...
+    # Subtest: POST /v1/sessions schoolDate="20260203" → 422 VALIDATION, nothing written
+    ok 11 - POST /v1/sessions schoolDate="20260203" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 6.446992
+      ...
+    # Subtest: POST /v1/sessions non-string schoolDate 12345 → 422 VALIDATION
+    ok 12 - POST /v1/sessions non-string schoolDate 12345 → 422 VALIDATION
+      ---
+      duration_ms: 2.584565
+      ...
+    # Subtest: POST /v1/sessions non-string schoolDate null → 422 VALIDATION
+    ok 13 - POST /v1/sessions non-string schoolDate null → 422 VALIDATION
+      ---
+      duration_ms: 3.16233
+      ...
+    # Subtest: POST /v1/sessions non-string schoolDate {"d":1} → 422 VALIDATION
+    ok 14 - POST /v1/sessions non-string schoolDate {"d":1} → 422 VALIDATION
+      ---
+      duration_ms: 3.611217
+      ...
+    # Subtest: POST /v1/sessions leap day 2028-02-29 → 201 (control)
+    ok 15 - POST /v1/sessions leap day 2028-02-29 → 201 (control)
+      ---
+      duration_ms: 9.274944
+      ...
+    # Subtest: POST /v1/delegations schoolDate=2026-02-30 → 422 VALIDATION, nothing written
+    ok 16 - POST /v1/delegations schoolDate=2026-02-30 → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 7.225668
+      ...
+    # Subtest: GET /v1/delegations?schoolDate=2026-02-30 → 422 VALIDATION
+    ok 17 - GET /v1/delegations?schoolDate=2026-02-30 → 422 VALIDATION
+      ---
+      duration_ms: 4.742228
+      ...
+    # Subtest: POST /v1/delegations schoolDate=2026-13-01 → 422 VALIDATION, nothing written
+    ok 18 - POST /v1/delegations schoolDate=2026-13-01 → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 9.227388
+      ...
+    # Subtest: GET /v1/delegations?schoolDate=2026-13-01 → 422 VALIDATION
+    ok 19 - GET /v1/delegations?schoolDate=2026-13-01 → 422 VALIDATION
+      ---
+      duration_ms: 3.616129
+      ...
+    # Subtest: POST /v1/delegations schoolDate=garbage → 422 VALIDATION, nothing written
+    ok 20 - POST /v1/delegations schoolDate=garbage → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 13.802598
+      ...
+    # Subtest: GET /v1/delegations?schoolDate=garbage → 422 VALIDATION
+    ok 21 - GET /v1/delegations?schoolDate=garbage → 422 VALIDATION
+      ---
+      duration_ms: 4.141857
+      ...
+    # Subtest: GET /v1/delegations?schoolDate=<seed date> → 200 (control)
+    ok 22 - GET /v1/delegations?schoolDate=<seed date> → 200 (control)
+      ---
+      duration_ms: 7.002551
+      ...
+    # Subtest: GET /v1/pickup-plan-change-requests?schoolDate=2026-02-30 → 422 VALIDATION (was shape-only)
+    ok 23 - GET /v1/pickup-plan-change-requests?schoolDate=2026-02-30 → 422 VALIDATION (was shape-only)
+      ---
+      duration_ms: 2.021924
+      ...
+    1..23
+ok 3 - P2-066 school date validation (pglite)
+  ---
+  duration_ms: 2365.897993
+  type: 'suite'
+  ...
+# Subtest: P2-073 session row-count guards (sqljs)
+    # Subtest: close: 0-row UPDATE (competing close won) → 409 STALE_VERSION, no report/audit/outbox/idempotency
+    ok 1 - close: 0-row UPDATE (competing close won) → 409 STALE_VERSION, no report/audit/outbox/idempotency
+      ---
+      duration_ms: 31.160781
+      ...
+    # Subtest: reopen: 0-row UPDATE (competing reopen won) → 409 STALE_VERSION, no audit/outbox/idempotency, report untouched
+    ok 2 - reopen: 0-row UPDATE (competing reopen won) → 409 STALE_VERSION, no audit/outbox/idempotency, report untouched
+      ---
+      duration_ms: 10.584157
+      ...
+    # Subtest: start: 0-row UPDATE (competing start won) → 409 STALE_VERSION, no idempotency success
+    ok 3 - start: 0-row UPDATE (competing start won) → 409 STALE_VERSION, no idempotency success
+      ---
+      duration_ms: 4.960866
+      ...
+    # Subtest: controls: start → close → reopen succeed once each; one report, unique audit versions
+    ok 4 - controls: start → close → reopen succeed once each; one report, unique audit versions
+      ---
+      duration_ms: 9.49512
+      ...
+    # Subtest: sequential stale close / reopen still 409 from the pre-check (unchanged)
+    ok 5 - sequential stale close / reopen still 409 from the pre-check (unchanged)
+      ---
+      duration_ms: 8.376085
+      ...
+    1..5
+ok 4 - P2-073 session row-count guards (sqljs)
+  ---
+  duration_ms: 283.160144
+  type: 'suite'
+  ...
+# Subtest: P2-073 session row-count guards (pglite)
+    # Subtest: close: 0-row UPDATE (competing close won) → 409 STALE_VERSION, no report/audit/outbox/idempotency
+    ok 1 - close: 0-row UPDATE (competing close won) → 409 STALE_VERSION, no report/audit/outbox/idempotency
+      ---
+      duration_ms: 43.233201
+      ...
+    # Subtest: reopen: 0-row UPDATE (competing reopen won) → 409 STALE_VERSION, no audit/outbox/idempotency, report untouched
+    ok 2 - reopen: 0-row UPDATE (competing reopen won) → 409 STALE_VERSION, no audit/outbox/idempotency, report untouched
+      ---
+      duration_ms: 66.194548
+      ...
+    # Subtest: start: 0-row UPDATE (competing start won) → 409 STALE_VERSION, no idempotency success
+    ok 3 - start: 0-row UPDATE (competing start won) → 409 STALE_VERSION, no idempotency success
+      ---
+      duration_ms: 20.274974
+      ...
+    # Subtest: controls: start → close → reopen succeed once each; one report, unique audit versions
+    ok 4 - controls: start → close → reopen succeed once each; one report, unique audit versions
+      ---
+      duration_ms: 37.893411
+      ...
+    # Subtest: sequential stale close / reopen still 409 from the pre-check (unchanged)
+    ok 5 - sequential stale close / reopen still 409 from the pre-check (unchanged)
+      ---
+      duration_ms: 37.350179
+      ...
+    1..5
+ok 5 - P2-073 session row-count guards (pglite)
+  ---
+  duration_ms: 2213.620099
+  type: 'suite'
+  ...
+# Subtest: P2-018 signed synthetic auth (SEC-003 local)
+    # Subtest: rejects raw user-id Bearer with UNSIGNED_TOKEN_REJECTED
+    ok 1 - rejects raw user-id Bearer with UNSIGNED_TOKEN_REJECTED
+      ---
+      duration_ms: 18.447556
+      ...
+    # Subtest: accepts valid signed synthetic token
+    ok 2 - accepts valid signed synthetic token
+      ---
+      duration_ms: 5.558091
+      ...
+    # Subtest: rejects expired signed token
+    ok 3 - rejects expired signed token
+      ---
+      duration_ms: 1.894894
+      ...
+    # Subtest: rejects wrong audience
+    ok 4 - rejects wrong audience
+      ---
+      duration_ms: 3.031677
+      ...
+    # Subtest: rejects tampered signature
+    ok 5 - rejects tampered signature
+      ---
+      duration_ms: 1.287616
+      ...
+    # Subtest: rejects token signed with wrong secret
+    ok 6 - rejects token signed with wrong secret
+      ---
+      duration_ms: 1.416697
+      ...
+    # Subtest: legacy-user-id mode accepts raw id when explicitly opted in
+    ok 7 - legacy-user-id mode accepts raw id when explicitly opted in
+      ---
+      duration_ms: 1.567766
+      ...
+    1..7
+ok 6 - P2-018 signed synthetic auth (SEC-003 local)
+  ---
+  duration_ms: 183.883165
+  type: 'suite'
+  ...
+1..6
+# tests 64
+# suites 6
+# pass 64
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3122.181533

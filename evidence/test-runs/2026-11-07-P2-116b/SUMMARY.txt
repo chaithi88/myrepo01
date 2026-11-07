@@ -1,0 +1,49 @@
+P2-116b resumed — Chandra items 1/16 — all times CST (UTC-6), 2026-11-07
+Scope: LOCAL synthetic only. Worktree /workspace/rideguard-wt-backend-p2116b; branch task/P2-116b-stale-party-arrival. No remote, no push/merge.
+Read full /workspace/rideguard-coord/CHANDRA_DECISIONS_2026-11-07.md first. Requested base501fe3e2 -> ff21cd41 diff only delivery/status docs (4 files; no services/packages), so rebase used ff21cd41. Old branch c8ed2a98 -> rebased historical tip0c79ae2e. npm ci exit0; domain build exit0. Inodes75% after install; p2116b node_modules retained until merge as instructed.
+
+SHAs:
+ e0d0b284: decision-based repro-first (before code changes).
+ f5c4f521: takeover + Q3 implementation.
+ 737ccb9d: exact Architect P2-120a response/error/check-order/source/audit alignment + transactional idempotency.
+
+BEFORE (14:50-14:51 CST): before-3drivers.txt
+ sqljs: 16 tests,6 pass,10 fail. PGlite:16,6,10. TCP pg:16,6,10. Total48/18/30.
+ Existing6 controls per driver stay pass. Explicit takeover endpoint absent ->404; Q3 different unbound party overwritten ->200, not required409.
+ Original Oct30 repro now defaults to decision-compatible ordinary-arrival409 (not implicit takeover). Historical opt-in EXPECT=fixed is NOT the acceptance oracle.
+AFTER: final-takeover-3drivers.txt / final-q3-takeover-3drivers.txt
+ New suite19/19 per driver (sqljs,PGlite,TCP pg), total57/57. Before had16 cases;3 additional active-reserve/replay/scope controls added later.
+ Cases: revoked+expired explicit takeover200; expired-window never-reserved takeover200; live pass(no reserve or expired reserve)409 TAKEOVER_NOT_ELIGIBLE; revoked pass but live reservation TTL409 TAKEOVER_NOT_ELIGIBLE (conservative wait); committed permission409 TAKEOVER_NOT_ELIGIBLE; physical/legacy handoff409 HANDOFF_ALREADY_CONFIRMED; missing relationship409 VISIT_MISMATCH; role403; restriction409 PICKUP_RESTRICTED; closed-session409 SESSION_CLOSED; bad extra field422; competing guardian409 VISIT_PARTY_CONFLICT; Q3 different party409 VISIT_PARTY_CONFLICT.
+ Successful takeover stores guardian_takeover source, visit_party.guardian_takeover audit with before/after, exact contracted response and idempotency record atomically. No grant/reservation history removed; no auto-revoke. Old delegate commit, party-neutral commit and real QR cannot complete. Fresh guardian reserve/commit and (Enhanced) new verification then physical handoff pass.
+
+PG RACES (migrated PostgreSQL18.4 on throwaway127.0.0.1:55326; no fallback):
+ 12 dead-delegate reserve vs takeover rounds: guardian succeeds, dead delegate409.
+ 12 two-guardian takeover rounds: exactly one200 and one409 VISIT_PARTY_CONFLICT; one superseding party/audit.
+ 12 live-delegate reserve vs takeover rounds: delegate reservation200, guardian409, delegate row unchanged.
+ Same36 rounds run on sqljs and PGlite (serialized adapters). Existing Q3 P2-101 12-round2/3-way arrival/QR races and12-round reserve/commit-vs-QR races also pass real pg.
+ New suite + P2-101 final focused run111/111 (57+54) across3drivers.
+ Earlier focused12-round matrix exposed existing P2-101 two-digit id counter overflow (9 failures in pg); saved log focused-takeover-q3-3drivers.txt. Widened test counter only; rerun105/105 then final111/111. No race counts reduced.
+
+REGRESSIONS:
+ focused-regression-3drivers.txt:121/121 (P2-115b69/69 incl pg, guardian-arrival, hold staff checks).
+ acceptance-p2-108d-pg.txt:10/10 over real TCP pg and local non-demo API4185 (exited).
+ tsc.txt:0 errors.
+ contracts.txt:base contracts237/0. Did NOT cherry-pick Architect commits; aligned with7c2faf78 (OpenAPI1deb2405).
+ architect-contracts-complete-snapshot.txt:252/0 using isolated git-archive snapshot of Architect contracts+docs+handoffs. Initial contracts-only snapshot had6 ENOENT failures due omitted docs, NOT product/schema failures; retained architect-contracts.txt for traceability.
+ Full-suite runner: node --import tsx --test, chunks of3 files, all test/*.test.ts, sqljs+PGlite default matrix, pg env unset. full-runner.sh committed.
+ Run1: old P2-020a smoke expected silent overwrite ->1fail. Run2: fresh smoke visit lacked its synthetic dismissal binding ->1fail. Fixed fixture binding (not product authz); both logs retained under run1/run2. Final run below.
+
+CONTRACT/POLICY:
+ Read full Architect handoff7c2faf78 and relevant OpenAPI1deb2405. Errors/check order/response/source/audit now aligned. No contracts edited. Superseding party updates same row id, audit preserves before/after; new guardian authority required. Q3 silent overwrite disabled in both directions (ordinary guardian-arrival already conflicted).
+ Conservative gate refuses a revoked delegate's unexpired reservation untilTTL. Does not steal, expire, erase, or revive old permission. Review this narrower wait-for-TTL recovery with Coordinator/Security; no broader pass-kill policy invented.
+ New endpoint replay fails closed if guardian ineligible/restricted, session closed, current party changed, or physical handoff occurred. General existing by-id/replay RF5 changes reserved forP2-123c; latest steering says FAIL-CLOSED pending Chandra, superseding earlier preserve-replay note.
+ No migrations; additive/non-destructive requirement N/A. No roles/auth scope expanded. No Standard ID/QR changes. NF14/PF2 remain later work.
+ Item10: server Hold/Retain roles pickup_staff+rcc_operator match approved existing behaviour. Older role docs/access-matrix omit rcc_operator (Architect also flags). No behaviour change. Retain reason/responsible staff/safe disposition checks preserved; neither means collected.
+ E-line map in handoff: E12 takeovers/pass-dead/fresh-authz/races; E13 Q3; E17 scope/format; E18 P2-115b regressions; E10 NEW endpoint only. No full RF5 closure claim for other E-lines.
+
+FINAL FULL SUITE @737ccb9d (later edits comments/test labels only): tests1294 pass1293 fail0 skip1, end2026-11-07 14:58:54 CST. Full sqljs+PGlite default runs, chunks of3. Final tsc exit0. Credential scan (own generated temp password + unmasked postgres URL patterns) CLEAN.
+
+REBASE REQUEST (2026-11-07 15:00-15:03 CST): onto merged contracts main b0c8bcd9, code/history unchanged beyond requested rebase.
+ Rebasing f6b73bac ->472289f5 (new historical tip). Diff ff21cd41..b0c8bcd9 has no services/runtime code, but DOES touch packages/contracts, so full suites re-run per the literal packages condition.
+ Actual merged contracts252/0, tsc0; requested P2-116b57/57 + P2-115b69/69 on sqljs/PGlite/TCP pg (combined126/126); P2-108d pg10/10.
+ Full suites1294 tests,1293pass,0fail,1skip; end2026-11-07 15:02:57 CST. Evidence under rebase-b0c8bcd9/.

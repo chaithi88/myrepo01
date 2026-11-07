@@ -8,7 +8,7 @@
  * transaction. The row is ONLY the Enhanced family-match (c1) input. It grants no pickup authority,
  * reserves/commits nothing, confirms no handoff, clears or bypasses no hold, authorizes no exit,
  * marks nobody collected. No GPS/geofence/hardware. No QR bypass (delegates stay QR-validate only).
- * The QR-validate overwrite of a guardian row (recordDelegateVisitParty) is NOT changed (Q3 open).
+ * P2-116b / decision 1: QR validate also refuses a different existing party. Recovery is explicit only.
  *
  * Contract check order: role → school → visit/session → student link → disassociation →
  * guardian link → restriction → existing row. Nothing is written on any error.
@@ -18,7 +18,9 @@ import type { ActorContext } from '../auth/actor.js';
 import type { DbClient } from '../db/types.js';
 import { ApiError } from '../util/errors.js';
 import { activeRelationships, guardianEligibility } from './guardianService.js';
-import { assertVisitStudentLink } from './authorizationProtocolService.js';
+import { beginIdempotent, completeIdempotent } from './idempotency.js';
+import { lockStudentRelease } from './studentDateRelease.js';
+import { lockVisitParty, assertVisitStudentLink } from './authorizationProtocolService.js';
 import { assertVisitNotDisassociated } from './visitService.js';
 
 const UUID_TEXT_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -336,4 +338,87 @@ class IdempotentHit extends Error {
   constructor(readonly row: PartyRow) {
     super('idempotent');
   }
+}
+
+/** Chandra items 1/16: explicit recovery, never a side effect of ordinary arrival or QR validate.
+ * Conservative fail-closed gate: dead pass AND all reservations expired and uncommitted; no release
+ * authorization or physical handoff on this school date. Preserve every old row and audit before/after.
+ * No new authority: guardian must obtain a new reservation/commit and, in Enhanced mode, a fresh driver verification.
+ */
+export async function takeoverGuardianArrival(
+  db: DbClient, actor: ActorContext, visitId: string, raw: unknown, idempotencyKey: string,
+): Promise<{visitId:string; studentId:string; partyType:'guardian'; source:'guardian_takeover'; grantRevived:false; visitPartyId:string}> {
+  const role = arrivalRole(actor);
+  const { studentId, guardianUserId } = parseBody(raw);
+  let result: {visitId:string; studentId:string; partyType:'guardian'; source:'guardian_takeover'; grantRevived:false; visitPartyId:string} | undefined;
+  const idem = {actorId:actor.actorId, route:'POST /v1/visits/:visitId/guardian-takeover',target:visitId,key:idempotencyKey,requestBody:raw};
+  const notEligible = (): never => { throw new ApiError(409,'TAKEOVER_NOT_ELIGIBLE','Delegate pass or release can still complete'); };
+  await db.transaction(async () => {
+    await lockVisitParty(db, visitId, studentId);
+    await lockStudentRelease(db, actor.schoolId, studentId);
+    const visit = await assertArrivalContext(db, actor, visitId, studentId, async () => {
+      const schools = await db.all<{school_id:string}>(
+        `SELECT DISTINCT school_id FROM guardian_student_relationship WHERE guardian_user_id = ?`, [guardianUserId]);
+      if (schools.length && !schools.some(s => String(s.school_id) === actor.schoolId)) crossSchool();
+    });
+    const eligibility = await guardianEligibility(db, actor.schoolId, guardianUserId, studentId, new Date());
+    if (eligibility === 'restricted') pickupRestricted();
+    const physical = await db.get<{id:string}>(
+      `SELECT d.id FROM student_dismissal d JOIN dismissal_session s ON s.id = d.session_id
+       JOIN dismissal_session current_session ON current_session.id = ?
+       WHERE d.school_id = ? AND d.student_id = ? AND s.school_date = current_session.school_date AND d.state = 'handed_over'`,
+      [visit.session_id,actor.schoolId,studentId]);
+    if (physical) throw new ApiError(409,'HANDOFF_ALREADY_CONFIRMED','Physical handoff already confirmed');
+    const row = await loadParty(db, visitId, studentId);
+    const replay = await beginIdempotent(db,idem);
+    if (replay) {
+      if (eligibility !== 'eligible') throw new ApiError(409,'VISIT_MISMATCH','Guardian has no active relationship to the student');
+      if (!row || row.guardian_user_id !== guardianUserId || row.delegation_id) partyConflict();
+      result = replay.body as NonNullable<typeof result>; return;
+    }
+    // No implicit arrival or takeover of a different guardian.
+    if (!row || !row.delegation_id || row.guardian_user_id) partyConflict();
+    const grant = await db.get<{state:string;window_end:unknown}>(
+      `SELECT state, window_end FROM delegation WHERE id = ? AND school_id = ? AND student_id = ?`,
+      [String(row.delegation_id),actor.schoolId,studentId]);
+    if (!grant) return notEligible(); // unknown legacy state is not proof the pass is dead
+    const now = Date.now();
+    const end = new Date(iso(grant.window_end)).getTime();
+    const dead = ['revoked','expired','consumed'].includes(String(grant.state)) ||
+      (String(grant.state) === 'active' && Number.isFinite(end) && end < now);
+    if (!dead) notEligible();
+    // Scope by visit+student, not just party id: legacy NULL references must also count.
+    const reservations = await db.all<{release_commit_id:string|null;expires_at:unknown}>(
+      `SELECT release_commit_id, expires_at FROM release_reservation WHERE school_id = ? AND visit_id = ? AND student_id = ?`,
+      [actor.schoolId,visitId,studentId]);
+    if (reservations.some(r => r.release_commit_id != null || !(new Date(iso(r.expires_at)).getTime() <= now))) notEligible();
+    // A different same-date visit may already hold a committed permission even before handoff.
+    const otherCommit = await db.get<{id:string}>(
+      `SELECT r.id FROM release_reservation r JOIN dismissal_session s ON s.id = r.session_id
+       JOIN dismissal_session current_session ON current_session.id = ?
+       WHERE r.school_id = ? AND r.student_id = ? AND s.school_date = current_session.school_date
+         AND r.release_commit_id IS NOT NULL`,[visit.session_id,actor.schoolId,studentId]);
+    if (otherCommit) notEligible();
+    const released = await db.get<{id:string}>(
+      `SELECT d.id FROM student_dismissal d JOIN dismissal_session s ON s.id = d.session_id
+       JOIN dismissal_session current_session ON current_session.id = ?
+       WHERE d.school_id = ? AND d.student_id = ? AND s.school_date = current_session.school_date
+         AND (d.state IN ('release_authorized','handed_over') OR d.release_commit_id IS NOT NULL)`,
+      [visit.session_id,actor.schoolId,studentId]);
+    if (released) notEligible();
+    if (eligibility !== 'eligible') throw new ApiError(409,'VISIT_MISMATCH','Guardian has no active relationship to the student');
+    const recordedAt = new Date().toISOString();
+    await db.run(`UPDATE visit_party SET guardian_user_id = ?, delegation_id = NULL, recorded_at = ?, actor_id = ?, actor_role = ?, source = 'guardian_takeover' WHERE id = ?`,
+      [guardianUserId,recordedAt,actor.actorId,role,String(row.id)]);
+    const written = (await loadParty(db, visitId, studentId))!;
+    await db.run(`INSERT INTO audit_event
+      (id,tenant_id,school_id,actor_id,action,entity_type,entity_id,reason,outcome,state_version,before_state,after_state,session_id,recorded_at)
+      VALUES (?,?,?,?,'visit_party.guardian_takeover','visit_party',?,?,'success',1,?,?,?,?)`,
+      [randomUUID(),actor.tenantId,actor.schoolId,actor.actorId,String(row.id),
+       'explicit guardian takeover; delegate pass dead; reservations expired; no release permission or physical handoff',
+       JSON.stringify(row),JSON.stringify(written),visit.session_id,recordedAt]);
+    result = {visitId,studentId,partyType:'guardian',source:'guardian_takeover',grantRevived:false,visitPartyId:String(row.id)};
+    await completeIdempotent(db,{...idem,status:200,body:result});
+  });
+  return result!;
 }

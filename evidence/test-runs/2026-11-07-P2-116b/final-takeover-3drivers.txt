@@ -1,0 +1,320 @@
+TAP version 13
+# Subtest: P2-116b stale delegate party vs guardian arrival (sqljs, EXPECT=baseline)
+    # Subtest: A1 delegate validated at VR, never reserved: a linked guardian arriving at VR is not blocked
+    ok 1 - A1 delegate validated at VR, never reserved: a linked guardian arriving at VR is not blocked
+      ---
+      duration_ms: 32.908606
+      ...
+    # Subtest: A2 delegate validated + reserved at VR, reservation expired: a linked guardian arriving at VR is not blocked
+    ok 2 - A2 delegate validated + reserved at VR, reservation expired: a linked guardian arriving at VR is not blocked
+      ---
+      duration_ms: 11.949102
+      ...
+    # Subtest: A3 (observed) delegate reserved at VR, delegation revoked, reservation uncommitted + unexpired: guardian arrival outcome recorded
+    ok 3 - A3 (observed) delegate reserved at VR, delegation revoked, reservation uncommitted + unexpired: guardian arrival outcome recorded
+      ---
+      duration_ms: 10.23001
+      ...
+    # Subtest: C1 control: delegate with a LIVE reservation at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+    ok 4 - C1 control: delegate with a LIVE reservation at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+      ---
+      duration_ms: 10.840429
+      ...
+    # Subtest: C2 control: delegate COMMITTED at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+    ok 5 - C2 control: delegate COMMITTED at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+      ---
+      duration_ms: 13.513312
+      ...
+    # Subtest: C2b control: delegate COMMITTED and reservation now past expires_at: still 409 (a commit always binds)
+    ok 6 - C2b control: delegate COMMITTED and reservation now past expires_at: still 409 (a commit always binds)
+      ---
+      duration_ms: 12.808408
+      ...
+    # Subtest: decision 16: explicit takeover of revoked + expired reservation, audit before/after; fresh guardian reserve+commit; old permission cannot revive
+    ok 7 - decision 16: explicit takeover of revoked + expired reservation, audit before/after; fresh guardian reserve+commit; old permission cannot revive
+      ---
+      duration_ms: 28.402552
+      ...
+    # Subtest: decision 16: never-reserved delegate whose pass expired permits explicit takeover only
+    ok 8 - decision 16: never-reserved delegate whose pass expired permits explicit takeover only
+      ---
+      duration_ms: 7.393259
+      ...
+    # Subtest: decision 16: still-usable delegate pass blocks takeover even with no reservation or expired reservation
+    ok 9 - decision 16: still-usable delegate pass blocks takeover even with no reservation or expired reservation
+      ---
+      duration_ms: 12.727125
+      ...
+    # Subtest: decision 16: revoked delegate + unexpired reservation refused conservatively; no permission is stolen
+    ok 10 - decision 16: revoked delegate + unexpired reservation refused conservatively; no permission is stolen
+      ---
+      duration_ms: 10.857996
+      ...
+    # Subtest: decision 16: committed permission and actual physical handoff can never be taken over
+    ok 11 - decision 16: committed permission and actual physical handoff can never be taken over
+      ---
+      duration_ms: 17.777949
+      ...
+    # Subtest: decision 16: handoff without reservation (legacy) blocks takeover; role and guardian eligibility still enforced
+    ok 12 - decision 16: handoff without reservation (legacy) blocks takeover; role and guardian eligibility still enforced
+      ---
+      duration_ms: 8.561704
+      ...
+    # Subtest: decision 16: revoked guardian relationship cannot take over; no writes
+    ok 13 - decision 16: revoked guardian relationship cannot take over; no writes
+      ---
+      duration_ms: 8.040753
+      ...
+    # Subtest: Q3: QR validate cannot replace even an unreserved guardian party
+    ok 14 - Q3: QR validate cannot replace even an unreserved guardian party
+      ---
+      duration_ms: 5.969323
+      ...
+    # Subtest: pg race: 12 rounds explicit takeover vs delegate reserve on same visit; no stale permission revival or silent overwrite
+    ok 15 - pg race: 12 rounds explicit takeover vs delegate reserve on same visit; no stale permission revival or silent overwrite
+      ---
+      duration_ms: 95.998158
+      ...
+    # Subtest: pg race: 12 rounds two distinct guardians explicitly taking over; exactly one success and one conflict
+    ok 16 - pg race: 12 rounds two distinct guardians explicitly taking over; exactly one success and one conflict
+      ---
+      duration_ms: 89.294861
+      ...
+    # Subtest: pg race: 12 rounds active delegate reserve vs explicit takeover; reservation wins, guardian never steals it
+    ok 17 - pg race: 12 rounds active delegate reserve vs explicit takeover; reservation wins, guardian never steals it
+      ---
+      duration_ms: 64.626762
+      ...
+    # Subtest: P2-120a: same-key replay writes no second audit; body mismatch rejected; restricted guardian cannot replay
+    ok 18 - P2-120a: same-key replay writes no second audit; body mismatch rejected; restricted guardian cannot replay
+      ---
+      duration_ms: 10.013175
+      ...
+# P2-116b[sqljs] EXPECT=baseline STATS {"A1_validated_unreserved":"409 VISIT_PARTY_CONFLICT","A2_reserved_expired":"409 VISIT_PARTY_CONFLICT","A3_revoked_pending_observed":"409 VISIT_PARTY_CONFLICT","C1_live_reservation":"409 VISIT_PARTY_CONFLICT","C2_committed":"409 VISIT_PARTY_CONFLICT","C2b_committed_expired":"409 VISIT_PARTY_CONFLICT"}
+    # Subtest: P2-120a: cross-school, closed session and malformed body cannot cause takeover
+    ok 19 - P2-120a: cross-school, closed session and malformed body cannot cause takeover
+      ---
+      duration_ms: 6.627389
+      ...
+    1..19
+ok 1 - P2-116b stale delegate party vs guardian arrival (sqljs, EXPECT=baseline)
+  ---
+  duration_ms: 584.448238
+  type: 'suite'
+  ...
+# Subtest: P2-116b stale delegate party vs guardian arrival (pglite, EXPECT=baseline)
+    # Subtest: A1 delegate validated at VR, never reserved: a linked guardian arriving at VR is not blocked
+    ok 1 - A1 delegate validated at VR, never reserved: a linked guardian arriving at VR is not blocked
+      ---
+      duration_ms: 134.253114
+      ...
+    # Subtest: A2 delegate validated + reserved at VR, reservation expired: a linked guardian arriving at VR is not blocked
+    ok 2 - A2 delegate validated + reserved at VR, reservation expired: a linked guardian arriving at VR is not blocked
+      ---
+      duration_ms: 269.393259
+      ...
+    # Subtest: A3 (observed) delegate reserved at VR, delegation revoked, reservation uncommitted + unexpired: guardian arrival outcome recorded
+    ok 3 - A3 (observed) delegate reserved at VR, delegation revoked, reservation uncommitted + unexpired: guardian arrival outcome recorded
+      ---
+      duration_ms: 244.259459
+      ...
+    # Subtest: C1 control: delegate with a LIVE reservation at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+    ok 4 - C1 control: delegate with a LIVE reservation at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+      ---
+      duration_ms: 181.790103
+      ...
+    # Subtest: C2 control: delegate COMMITTED at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+    ok 5 - C2 control: delegate COMMITTED at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+      ---
+      duration_ms: 218.285821
+      ...
+    # Subtest: C2b control: delegate COMMITTED and reservation now past expires_at: still 409 (a commit always binds)
+    ok 6 - C2b control: delegate COMMITTED and reservation now past expires_at: still 409 (a commit always binds)
+      ---
+      duration_ms: 398.791245
+      ...
+    # Subtest: decision 16: explicit takeover of revoked + expired reservation, audit before/after; fresh guardian reserve+commit; old permission cannot revive
+    ok 7 - decision 16: explicit takeover of revoked + expired reservation, audit before/after; fresh guardian reserve+commit; old permission cannot revive
+      ---
+      duration_ms: 816.563687
+      ...
+    # Subtest: decision 16: never-reserved delegate whose pass expired permits explicit takeover only
+    ok 8 - decision 16: never-reserved delegate whose pass expired permits explicit takeover only
+      ---
+      duration_ms: 231.221137
+      ...
+    # Subtest: decision 16: still-usable delegate pass blocks takeover even with no reservation or expired reservation
+    ok 9 - decision 16: still-usable delegate pass blocks takeover even with no reservation or expired reservation
+      ---
+      duration_ms: 484.32953
+      ...
+    # Subtest: decision 16: revoked delegate + unexpired reservation refused conservatively; no permission is stolen
+    ok 10 - decision 16: revoked delegate + unexpired reservation refused conservatively; no permission is stolen
+      ---
+      duration_ms: 189.320513
+      ...
+    # Subtest: decision 16: committed permission and actual physical handoff can never be taken over
+    ok 11 - decision 16: committed permission and actual physical handoff can never be taken over
+      ---
+      duration_ms: 518.117014
+      ...
+    # Subtest: decision 16: handoff without reservation (legacy) blocks takeover; role and guardian eligibility still enforced
+    ok 12 - decision 16: handoff without reservation (legacy) blocks takeover; role and guardian eligibility still enforced
+      ---
+      duration_ms: 163.60207
+      ...
+    # Subtest: decision 16: revoked guardian relationship cannot take over; no writes
+    ok 13 - decision 16: revoked guardian relationship cannot take over; no writes
+      ---
+      duration_ms: 136.366497
+      ...
+    # Subtest: Q3: QR validate cannot replace even an unreserved guardian party
+    ok 14 - Q3: QR validate cannot replace even an unreserved guardian party
+      ---
+      duration_ms: 97.780135
+      ...
+    # Subtest: pg race: 12 rounds explicit takeover vs delegate reserve on same visit; no stale permission revival or silent overwrite
+    ok 15 - pg race: 12 rounds explicit takeover vs delegate reserve on same visit; no stale permission revival or silent overwrite
+      ---
+      duration_ms: 1878.396201
+      ...
+    # Subtest: pg race: 12 rounds two distinct guardians explicitly taking over; exactly one success and one conflict
+    ok 16 - pg race: 12 rounds two distinct guardians explicitly taking over; exactly one success and one conflict
+      ---
+      duration_ms: 793.494272
+      ...
+    # Subtest: pg race: 12 rounds active delegate reserve vs explicit takeover; reservation wins, guardian never steals it
+    ok 17 - pg race: 12 rounds active delegate reserve vs explicit takeover; reservation wins, guardian never steals it
+      ---
+      duration_ms: 696.982536
+      ...
+    # Subtest: P2-120a: same-key replay writes no second audit; body mismatch rejected; restricted guardian cannot replay
+    ok 18 - P2-120a: same-key replay writes no second audit; body mismatch rejected; restricted guardian cannot replay
+      ---
+      duration_ms: 199.640046
+      ...
+# P2-116b[pglite] EXPECT=baseline STATS {"A1_validated_unreserved":"409 VISIT_PARTY_CONFLICT","A2_reserved_expired":"409 VISIT_PARTY_CONFLICT","A3_revoked_pending_observed":"409 VISIT_PARTY_CONFLICT","C1_live_reservation":"409 VISIT_PARTY_CONFLICT","C2_committed":"409 VISIT_PARTY_CONFLICT","C2b_committed_expired":"409 VISIT_PARTY_CONFLICT"}
+    # Subtest: P2-120a: cross-school, closed session and malformed body cannot cause takeover
+    ok 19 - P2-120a: cross-school, closed session and malformed body cannot cause takeover
+      ---
+      duration_ms: 109.681805
+      ...
+    1..19
+ok 2 - P2-116b stale delegate party vs guardian arrival (pglite, EXPECT=baseline)
+  ---
+  duration_ms: 11883.490314
+  type: 'suite'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-116b","file":"/workspace/rideguard-wt-backend-p2116b/services/cloud-api/test/stale-party-arrival-p2-116b.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55326,"urlHost":"127.0.0.1","urlPort":55326,"url":"postgresql://rg_p2116bnov7:***@127.0.0.1:55326/rg_p2116bnov7_9cf1687f973b41ef","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55326,"current_database":"rg_p2116bnov7_9cf1687f973b41ef","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-11-07T20:56:24.035Z"}
+# Subtest: P2-116b stale delegate party vs guardian arrival (pg, EXPECT=baseline)
+    # Subtest: A1 delegate validated at VR, never reserved: a linked guardian arriving at VR is not blocked
+    ok 1 - A1 delegate validated at VR, never reserved: a linked guardian arriving at VR is not blocked
+      ---
+      duration_ms: 154.037964
+      ...
+    # Subtest: A2 delegate validated + reserved at VR, reservation expired: a linked guardian arriving at VR is not blocked
+    ok 2 - A2 delegate validated + reserved at VR, reservation expired: a linked guardian arriving at VR is not blocked
+      ---
+      duration_ms: 133.011464
+      ...
+    # Subtest: A3 (observed) delegate reserved at VR, delegation revoked, reservation uncommitted + unexpired: guardian arrival outcome recorded
+    ok 3 - A3 (observed) delegate reserved at VR, delegation revoked, reservation uncommitted + unexpired: guardian arrival outcome recorded
+      ---
+      duration_ms: 65.253697
+      ...
+    # Subtest: C1 control: delegate with a LIVE reservation at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+    ok 4 - C1 control: delegate with a LIVE reservation at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+      ---
+      duration_ms: 85.100254
+      ...
+    # Subtest: C2 control: delegate COMMITTED at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+    ok 5 - C2 control: delegate COMMITTED at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+      ---
+      duration_ms: 103.525766
+      ...
+    # Subtest: C2b control: delegate COMMITTED and reservation now past expires_at: still 409 (a commit always binds)
+    ok 6 - C2b control: delegate COMMITTED and reservation now past expires_at: still 409 (a commit always binds)
+      ---
+      duration_ms: 125.28796
+      ...
+    # Subtest: decision 16: explicit takeover of revoked + expired reservation, audit before/after; fresh guardian reserve+commit; old permission cannot revive
+    ok 7 - decision 16: explicit takeover of revoked + expired reservation, audit before/after; fresh guardian reserve+commit; old permission cannot revive
+      ---
+      duration_ms: 329.113184
+      ...
+    # Subtest: decision 16: never-reserved delegate whose pass expired permits explicit takeover only
+    ok 8 - decision 16: never-reserved delegate whose pass expired permits explicit takeover only
+      ---
+      duration_ms: 101.366589
+      ...
+    # Subtest: decision 16: still-usable delegate pass blocks takeover even with no reservation or expired reservation
+    ok 9 - decision 16: still-usable delegate pass blocks takeover even with no reservation or expired reservation
+      ---
+      duration_ms: 193.616471
+      ...
+    # Subtest: decision 16: revoked delegate + unexpired reservation refused conservatively; no permission is stolen
+    ok 10 - decision 16: revoked delegate + unexpired reservation refused conservatively; no permission is stolen
+      ---
+      duration_ms: 100.193099
+      ...
+    # Subtest: decision 16: committed permission and actual physical handoff can never be taken over
+    ok 11 - decision 16: committed permission and actual physical handoff can never be taken over
+      ---
+      duration_ms: 334.749191
+      ...
+    # Subtest: decision 16: handoff without reservation (legacy) blocks takeover; role and guardian eligibility still enforced
+    ok 12 - decision 16: handoff without reservation (legacy) blocks takeover; role and guardian eligibility still enforced
+      ---
+      duration_ms: 123.045375
+      ...
+    # Subtest: decision 16: revoked guardian relationship cannot take over; no writes
+    ok 13 - decision 16: revoked guardian relationship cannot take over; no writes
+      ---
+      duration_ms: 104.281778
+      ...
+    # Subtest: Q3: QR validate cannot replace even an unreserved guardian party
+    ok 14 - Q3: QR validate cannot replace even an unreserved guardian party
+      ---
+      duration_ms: 94.509634
+      ...
+    # Subtest: pg race: 12 rounds explicit takeover vs delegate reserve on same visit; no stale permission revival or silent overwrite
+    ok 15 - pg race: 12 rounds explicit takeover vs delegate reserve on same visit; no stale permission revival or silent overwrite
+      ---
+      duration_ms: 1299.695972
+      ...
+    # Subtest: pg race: 12 rounds two distinct guardians explicitly taking over; exactly one success and one conflict
+    ok 16 - pg race: 12 rounds two distinct guardians explicitly taking over; exactly one success and one conflict
+      ---
+      duration_ms: 1234.438206
+      ...
+    # Subtest: pg race: 12 rounds active delegate reserve vs explicit takeover; reservation wins, guardian never steals it
+    ok 17 - pg race: 12 rounds active delegate reserve vs explicit takeover; reservation wins, guardian never steals it
+      ---
+      duration_ms: 916.014638
+      ...
+    # Subtest: P2-120a: same-key replay writes no second audit; body mismatch rejected; restricted guardian cannot replay
+    ok 18 - P2-120a: same-key replay writes no second audit; body mismatch rejected; restricted guardian cannot replay
+      ---
+      duration_ms: 106.816219
+      ...
+# P2-116b[pg] EXPECT=baseline STATS {"A1_validated_unreserved":"409 VISIT_PARTY_CONFLICT","A2_reserved_expired":"409 VISIT_PARTY_CONFLICT","A3_revoked_pending_observed":"409 VISIT_PARTY_CONFLICT","C1_live_reservation":"409 VISIT_PARTY_CONFLICT","C2_committed":"409 VISIT_PARTY_CONFLICT","C2b_committed_expired":"409 VISIT_PARTY_CONFLICT"}
+    # Subtest: P2-120a: cross-school, closed session and malformed body cannot cause takeover
+    ok 19 - P2-120a: cross-school, closed session and malformed body cannot cause takeover
+      ---
+      duration_ms: 54.838289
+      ...
+    1..19
+ok 3 - P2-116b stale delegate party vs guardian arrival (pg, EXPECT=baseline)
+  ---
+  duration_ms: 6705.587772
+  type: 'suite'
+  ...
+1..3
+# tests 57
+# suites 3
+# pass 57
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 19704.799696

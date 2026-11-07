@@ -1,0 +1,155 @@
+TAP version 13
+# Subtest: P2-105 invitation acceptToken not stored or replayed via idempotency (sqljs)
+    # Subtest: (3)+(1) first 201 returns a working acceptToken; the stored idempotency row has no acceptToken and no token substring
+    ok 1 - (3)+(1) first 201 returns a working acceptToken; the stored idempotency row has no acceptToken and no token substring
+      ---
+      duration_ms: 31.804585
+      ...
+    # Subtest: (2) same-key replay returns the same invitation (201, no new row) without acceptToken, before and after the token is used
+    ok 2 - (2) same-key replay returns the same invitation (201, no new row) without acceptToken, before and after the token is used
+      ---
+      duration_ms: 8.695942
+      ...
+    # Subtest: (4) same key with a different body → 409 IDEMPOTENCY_KEY_REUSE; stored request_hash and body unchanged
+    ok 3 - (4) same key with a different body → 409 IDEMPOTENCY_KEY_REUSE; stored request_hash and body unchanged
+      ---
+      duration_ms: 7.515898
+      ...
+    1..3
+ok 1 - P2-105 invitation acceptToken not stored or replayed via idempotency (sqljs)
+  ---
+  duration_ms: 241.554004
+  type: 'suite'
+  ...
+# Subtest: P2-105 invitation acceptToken not stored or replayed via idempotency (pglite)
+    # Subtest: (3)+(1) first 201 returns a working acceptToken; the stored idempotency row has no acceptToken and no token substring
+    ok 1 - (3)+(1) first 201 returns a working acceptToken; the stored idempotency row has no acceptToken and no token substring
+      ---
+      duration_ms: 32.138708
+      ...
+    # Subtest: (2) same-key replay returns the same invitation (201, no new row) without acceptToken, before and after the token is used
+    ok 2 - (2) same-key replay returns the same invitation (201, no new row) without acceptToken, before and after the token is used
+      ---
+      duration_ms: 26.487572
+      ...
+    # Subtest: (4) same key with a different body → 409 IDEMPOTENCY_KEY_REUSE; stored request_hash and body unchanged
+    ok 3 - (4) same key with a different body → 409 IDEMPOTENCY_KEY_REUSE; stored request_hash and body unchanged
+      ---
+      duration_ms: 17.524854
+      ...
+    1..3
+ok 2 - P2-105 invitation acceptToken not stored or replayed via idempotency (pglite)
+  ---
+  duration_ms: 2078.317417
+  type: 'suite'
+  ...
+# Subtest: P2-084 list reads scoped by eligibility (sqljs)
+    # Subtest: unrestricted control: both children listed; ?studentId 200
+    ok 1 - unrestricted control: both children listed; ?studentId 200
+      ---
+      duration_ms: 20.561914
+      ...
+    # Subtest: multi-student: restricted Jordan hidden, Riley still listed; ?studentId=Jordan → 403 opaque; nothing written
+    ok 2 - multi-student: restricted Jordan hidden, Riley still listed; ?studentId=Jordan → 403 opaque; nothing written
+      ---
+      duration_ms: 7.917927
+      ...
+    # Subtest: restricted via a second active row (active unrestricted + active restricted) → hidden
+    ok 3 - restricted via a second active row (active unrestricted + active restricted) → hidden
+      ---
+      duration_ms: 3.313169
+      ...
+    # Subtest: expired-only → no plans; ?studentId → 403; expired + active → listed
+    ok 4 - expired-only → no plans; ?studentId → 403; expired + active → listed
+      ---
+      duration_ms: 8.245826
+      ...
+    # Subtest: delegations list: restricted child omitted, other child kept; nothing voided/changed; GET-by-id and revoke stay creator-scoped
+    ok 5 - delegations list: restricted child omitted, other child kept; nothing voided/changed; GET-by-id and revoke stay creator-scoped
+      ---
+      duration_ms: 25.882239
+      ...
+    # Subtest: delegations list: expired-only → empty; expired + active → visible
+    ok 6 - delegations list: expired-only → empty; expired + active → visible
+      ---
+      duration_ms: 4.148923
+      ...
+    1..6
+ok 3 - P2-084 list reads scoped by eligibility (sqljs)
+  ---
+  duration_ms: 230.593826
+  type: 'suite'
+  ...
+# Subtest: P2-084 list reads scoped by eligibility (pglite)
+    # Subtest: unrestricted control: both children listed; ?studentId 200
+    ok 1 - unrestricted control: both children listed; ?studentId 200
+      ---
+      duration_ms: 21.698623
+      ...
+    # Subtest: multi-student: restricted Jordan hidden, Riley still listed; ?studentId=Jordan → 403 opaque; nothing written
+    ok 2 - multi-student: restricted Jordan hidden, Riley still listed; ?studentId=Jordan → 403 opaque; nothing written
+      ---
+      duration_ms: 28.955666
+      ...
+    # Subtest: restricted via a second active row (active unrestricted + active restricted) → hidden
+    ok 3 - restricted via a second active row (active unrestricted + active restricted) → hidden
+      ---
+      duration_ms: 9.473092
+      ...
+    # Subtest: expired-only → no plans; ?studentId → 403; expired + active → listed
+    ok 4 - expired-only → no plans; ?studentId → 403; expired + active → listed
+      ---
+      duration_ms: 19.754554
+      ...
+    # Subtest: delegations list: restricted child omitted, other child kept; nothing voided/changed; GET-by-id and revoke stay creator-scoped
+    ok 5 - delegations list: restricted child omitted, other child kept; nothing voided/changed; GET-by-id and revoke stay creator-scoped
+      ---
+      duration_ms: 38.678729
+      ...
+    # Subtest: delegations list: expired-only → empty; expired + active → visible
+    ok 6 - delegations list: expired-only → empty; expired + active → visible
+      ---
+      duration_ms: 13.401759
+      ...
+    1..6
+ok 4 - P2-084 list reads scoped by eligibility (pglite)
+  ---
+  duration_ms: 2258.288375
+  type: 'suite'
+  ...
+# Subtest: TASK-W1-017 live freshness (snapshot fields + SSE)
+    # Subtest: GET snapshot includes freshness contract fields
+    ok 1 - GET snapshot includes freshness contract fields
+      ---
+      duration_ms: 24.693295
+      ...
+    # Subtest: SSE: open → hello + initial snapshot → ping heartbeat, then close
+    ok 2 - SSE: open → hello + initial snapshot → ping heartbeat, then close
+      ---
+      duration_ms: 360.666341
+      ...
+    # Subtest: SSE: emits another snapshot when etag changes after mutation
+    ok 3 - SSE: emits another snapshot when etag changes after mutation
+      ---
+      duration_ms: 724.234702
+      ...
+    # Subtest: SSE denies cross-school session
+    ok 4 - SSE denies cross-school session
+      ---
+      duration_ms: 16.606847
+      ...
+    1..4
+ok 5 - TASK-W1-017 live freshness (snapshot fields + SSE)
+  ---
+  duration_ms: 1275.785953
+  type: 'suite'
+  ...
+1..5
+# tests 22
+# suites 5
+# pass 22
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2966.541952

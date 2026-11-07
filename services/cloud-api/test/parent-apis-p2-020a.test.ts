@@ -443,14 +443,21 @@ describe('P2-020a integrated path smoke (seed Avery→Jordan)', () => {
     assert.equal(claim.statusCode, 200, claim.body);
     assert.equal(claim.json().outcome, 'eligible');
 
+    // Decision 1: the earlier test's guardian row must not be overwritten. Use a fresh synthetic
+    // visit for this delegate journey, leaving that prior confirmation and its history intact.
+    const smokeVisit = randomUUID();
+    await db.run(`INSERT INTO vehicle_visit (id, tenant_id, school_id, session_id, lane_id, vehicle_id, family_id, state, version)
+      VALUES (?, ?, ?, ?, 'L1', NULL, NULL, 'queued', 1)`,[smokeVisit,IDS.tenant,IDS.schoolOak,IDS.sessionOakEnhanced]);
+    await db.run(`INSERT INTO visit_student (visit_id, student_id) VALUES (?, ?)`,[smokeVisit,IDS.studentJordan]);
+    await db.run(`UPDATE student_dismissal SET visit_id = ? WHERE session_id = ? AND student_id = ?`,[smokeVisit,IDS.sessionOakEnhanced,IDS.studentJordan]);
     const validate = await inject('POST', '/v1/qr-presentations/validate', {
       actorId: IDS.userOakVerifier,
       schoolId: IDS.schoolOak,
       idem: 'p2-020a-validate-seed',
-      body: { opaqueToken: IDS.qrOpaqueTokenJordan, visitId: IDS.visitOakEnhanced },
+      body: { opaqueToken: IDS.qrOpaqueTokenJordan, visitId: smokeVisit },
     });
     assert.equal(validate.statusCode, 200, validate.body);
-    assert.equal(validate.json().valid, true);
+    assert.equal(validate.json().valid, true, validate.body);
     assert.equal(validate.json().delegationId, IDS.delegationJordanActive);
   });
 });

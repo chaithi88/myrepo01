@@ -318,7 +318,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
       assert.equal(g.json().delegationId, null);
     });
 
-    it('QR overwrite unchanged (Q3 open): QR validate replaces a guardian-arrival row with the delegate', async () => {
+    it('Q3 decision 1: QR validate refuses a different guardian party even without a reservation', async () => {
       const del = await insertDelegation(IDS.studentJordan);
       const visit = await newVisit(IDS.sessionOakEnhanced, IDS.studentJordan);
       const a = await arrive(visit, jordan());
@@ -328,11 +328,12 @@ for (const driver of ['sqljs', 'pglite'] as const) {
         randomUUID(), del, createHash('sha256').update(token).digest('hex'),
       ]);
       const v = await inject('POST', '/v1/qr-presentations/validate', IDS.userOakVerifier, { opaqueToken: token, visitId: visit });
-      assert.equal(v.statusCode, 200, v.body);
+      assert.equal(v.statusCode, 409, v.body);
+      assert.equal(v.json().code, 'VISIT_PARTY_CONFLICT');
       const rows = await db.all<{ guardian_user_id: string | null; delegation_id: string | null }>(`SELECT guardian_user_id, delegation_id FROM visit_party WHERE visit_id = ? AND student_id = ?`, [visit, IDS.studentJordan]);
       assert.equal(rows.length, 1);
-      assert.equal(rows[0].guardian_user_id, null);
-      assert.equal(String(rows[0].delegation_id), del);
+      assert.equal(rows[0].guardian_user_id, jordan().guardianUserId);
+      assert.equal(rows[0].delegation_id, null);
     });
   });
 }

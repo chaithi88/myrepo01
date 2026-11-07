@@ -34,7 +34,7 @@ const drivers: Driver[] = (process.env.RG_P2101_DRIVERS ?? 'sqljs,pglite')
 const ROUNDS = Math.max(1, Number(process.env.RG_P2101_RACE_ROUNDS ?? 4));
 
 let gSeq = 0x10;
-const newUserId = () => `33333333-3333-4333-8333-3333331010${(gSeq++).toString(16).padStart(2, '0')}`;
+const newUserId = () => `33333333-3333-4333-8333-1010${(gSeq++).toString(16).padStart(8, '0')}`;
 const hash = (t: string) => createHash('sha256').update(t).digest('hex');
 
 for (const driver of drivers) {
@@ -203,35 +203,11 @@ for (const driver of drivers) {
     });
 
     // ================================================================== NF-9 (d) Q3 direction unchanged, but attributed + audited
-    it('NF-9d/Q3 unchanged + c: guardian arrived with NO reservation → QR still replaces the row (200), now with QR attribution and a replace audit row (before = guardian)', async () => {
-      const g = await newGuardian();
-      const visit = await newVisit();
-      await arriveOk(visit, g);
-      const arrived = await partyRow(visit);
-      assert.equal(arrived?.source, 'checkpoint_confirm');
-      const del = await newDelegation(await newGuardian());
-      await qrOk(del, visit);
-      const row = await partyRow(visit);
-      assert.equal(String(row?.id), String(arrived?.id), 'same row (Q3 overwrite direction unchanged)');
-      assert.equal(row?.guardian_user_id, null);
-      assert.equal(String(row?.delegation_id), del);
-      assert.equal(String(row?.actor_id), IDS.userOakVerifier);
-      assert.equal(row?.actor_role, 'enhanced_verifier', 'actor_role must describe the QR recording, not the arrival');
-      assert.equal(row?.source, 'qr_validate', 'source must describe the QR recording, not the arrival');
-      const audits = await partyAudits(String(row!.id));
-      const actions = audits.map((a) => a.action);
-      assert.deepEqual(actions.sort(), ['guardian_arrival_confirm', 'visit_party.qr_validate_replace']);
-      const rep = audits.find((a) => a.action === 'visit_party.qr_validate_replace')!;
-      const b = JSON.parse(String(rep.before_state));
-      const a = JSON.parse(String(rep.after_state));
-      assert.equal(b.guardianUserId, g);
-      assert.equal(b.source, 'checkpoint_confirm');
-      assert.equal(a.delegationId, del);
-      assert.equal(a.source, 'qr_validate');
-      // Reverse direction unchanged: guardian re-arrival → 409 VISIT_PARTY_CONFLICT.
-      const re = await arrive(visit, g);
-      assert.equal(re.statusCode, 409, re.body);
-      assert.equal(re.json().code, 'VISIT_PARTY_CONFLICT');
+    it('Q3 decision 1: unbound guardian arrival is never silently replaced by QR', async () => {
+      const g = await newGuardian(); const visit = await newVisit(); await arriveOk(visit,g);
+      const del=await newDelegation(await newGuardian()); const tok=await token(del); const before=await snapshot();
+      await rejected(await post('/v1/qr-presentations/validate',IDS.userOakVerifier,{opaqueToken:tok,visitId:visit}),409,'VISIT_PARTY_CONFLICT',before,'second party');
+      assert.equal((await partyRow(visit))?.guardian_user_id,g);
     });
 
     // ================================================================== NF-9 (b) referenced rows are never re-pointed
@@ -302,17 +278,11 @@ for (const driver of drivers) {
       assert.equal(await snapshot(), before);
     });
 
-    it('NF-9b/Q3 boundary: an EXPIRED, uncommitted guardian reservation is not pending → bare Q3 direction applies (QR replaces, audited)', async () => {
-      const g = await newGuardian();
-      const visit = await newVisit();
-      await arriveOk(visit, g);
-      const r = await vReserve(visit);
-      await db.run(`UPDATE release_reservation SET expires_at = ? WHERE id = ?`, ['2000-01-01T00:00:00.000Z', String(r.json().reservationId)]);
-      const del = await newDelegation(await newGuardian());
-      await qrOk(del, visit);
-      const row = await partyRow(visit);
-      assert.equal(String(row?.delegation_id), del);
-      assert.equal(row?.source, 'qr_validate');
+    it('Q3 decision 1: expired guardian reservation does not permit QR overwrite',async()=>{
+      const g=await newGuardian(); const visit=await newVisit(); await arriveOk(visit,g); const r=await vReserve(visit);
+      await db.run(`UPDATE release_reservation SET expires_at = ? WHERE id = ?`,['2000-01-01T00:00:00.000Z',String(r.json().reservationId)]);
+      const del=await newDelegation(await newGuardian()); const tok=await token(del); const before=await snapshot();
+      await rejected(await post('/v1/qr-presentations/validate',IDS.userOakVerifier,{opaqueToken:tok,visitId:visit}),409,'VISIT_PARTY_CONFLICT',before,'expired reservation second party');
     });
 
     // ================================================================== NF-9 (a)/(b) races
@@ -440,14 +410,15 @@ for (const driver of drivers) {
       assert.equal(h.statusCode, 200, h.body);
     });
 
-    it('NF-10 (A4b): verification taken while the guardian was the party does not authorize the delegate after a (bare Q3) QR replace → 403; fresh verification → 200', async () => {
+    it('NF-10 (A4b legacy fixture): old verification does not authorize a changed party; fresh verification required', async () => {
       const g = await newGuardian();
       const visit = await newVisit();
       const dis = disOf.get(visit)!;
       await arriveOk(visit, g);
       const guardianVer = await verify(visit, 1, new Date(Date.now() - 1_000).toISOString());
       const del = await newDelegation(await newGuardian());
-      await qrOk(del, visit); // Q3: bare overwrite still allowed (no reservation yet)
+      // Historical pre-decision-1 row replacement fixture; production QR now refuses this transition.
+      await db.run(`UPDATE visit_party SET delegation_id = ?, guardian_user_id = NULL, recorded_at = ? WHERE visit_id = ?`,[del,new Date().toISOString(),visit]);
       const r = await dReserve(del, visit);
       const c = await dCommit(del, String(r.json().reservationId));
       assert.equal(c.statusCode, 200, c.body);
