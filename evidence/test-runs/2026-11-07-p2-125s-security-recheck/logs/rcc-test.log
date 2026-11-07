@@ -1,0 +1,139 @@
+
+> @rideguard/rcc@0.1.0 test
+> vitest run
+
+
+ RUN  v4.1.11 /workspace/rideguard-wt-security-p2125s/apps/rcc
+
+ ❯ realapi/p2048c.realapi.test.ts (10 tests | 1 failed) 702ms
+     × a normal visit still hands off through the same helper 14ms
+ ❯ realapi/p2096.realapi.test.ts (10 tests | 1 failed) 570ms
+     × live, outcome and handoff surfaces agree; nothing assumes a delegation id; Standard/Enhanced labels only 35ms
+ ❯ realapi/p2118r.realapi.test.ts (5 tests | 3 failed) 321ms
+     × handoff (RCC call site 1): 409 ALREADY_CONSUMED, nothing changes, the RCC message shows 47ms
+     × confirm-physical-handoff (RCC call site 2): 409 ALREADY_CONSUMED, nothing changes, the RCC message shows 16ms
+     × control: a different school date is not blocked (the guard is per date) 21ms
+ ❯ realapi/p2118r2.realapi.test.ts (4 tests | 2 failed) 386ms
+     × confirm-physical (release_authorized row): one POST → 409, nothing changes, Advance disabled with the reason; no further call 65ms
+     × handoff (ready_for_pickup row): one POST → 409, Advance disabled with the reason 27ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  realapi/p2048c.realapi.test.ts > P2-048c real cloud-api: VISIT_DISASSOCIATED on the RCC handoff call > a normal visit still hands off through the same helper
+CloudApiError: No committed release authorization for this dismissal and visit
+ ❯ CloudApiClient.request src/api/client.ts:200:13
+    198|
+    199|     if (!res.ok) {
+    200|       throw new CloudApiError(res.status, (json as ApiErrorBody) ?? {}…
+       |             ^
+    201|     }
+    202|     return json as T;
+ ❯ handoffOrBlock src/lib/handoffBlock.ts:57:12
+ ❯ realapi/p2048c.realapi.test.ts:471:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯
+
+ FAIL  realapi/p2096.realapi.test.ts > P2-096 area 1: guardian Enhanced pickup, no delegation (partyType only) > live, outcome and handoff surfaces agree; nothing assumes a delegation id; Standard/Enhanced labels only
+AssertionError: expected 'DRIVER_VERIFICATION_REQUIRED' to be 'AUTHORIZATION_INVALID' // Object.is equality
+
+Expected: "AUTHORIZATION_INVALID"
+Received: "DRIVER_VERIFICATION_REQUIRED"
+
+ ❯ realapi/p2096.realapi.test.ts:225:26
+    223|     const refused = await apiError(handoffOrBlock(rcc, { dismissalId, …
+    224|     expect(refused.status).toBe(403);
+    225|     expect(refused.code).toBe('AUTHORIZATION_INVALID');
+       |                          ^
+    226|     expect(classifyLiveError(refused)).toBe('refusal');
+    227|     expect(explainServerCode(refused.code)).toMatch(/guardian or deleg…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯
+
+ FAIL  realapi/p2118r.realapi.test.ts > P2-118r real cloud-api: second release of the same student on the same school date > handoff (RCC call site 1): 409 ALREADY_CONSUMED, nothing changes, the RCC message shows
+CloudApiError: No committed release authorization for this dismissal and visit
+ ❯ CloudApiClient.request src/api/client.ts:200:13
+    198|
+    199|     if (!res.ok) {
+    200|       throw new CloudApiError(res.status, (json as ApiErrorBody) ?? {}…
+       |             ^
+    201|     }
+    202|     return json as T;
+ ❯ handoffOrBlock src/lib/handoffBlock.ts:57:12
+ ❯ releasedInSessionA realapi/p2118r.realapi.test.ts:104:14
+ ❯ realapi/p2118r.realapi.test.ts:157:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯
+
+ FAIL  realapi/p2118r.realapi.test.ts > P2-118r real cloud-api: second release of the same student on the same school date > confirm-physical-handoff (RCC call site 2): 409 ALREADY_CONSUMED, nothing changes, the RCC message shows
+CloudApiError: No committed release authorization for this dismissal and visit
+ ❯ CloudApiClient.request src/api/client.ts:200:13
+    198|
+    199|     if (!res.ok) {
+    200|       throw new CloudApiError(res.status, (json as ApiErrorBody) ?? {}…
+       |             ^
+    201|     }
+    202|     return json as T;
+ ❯ handoffOrBlock src/lib/handoffBlock.ts:57:12
+ ❯ releasedInSessionA realapi/p2118r.realapi.test.ts:104:14
+ ❯ realapi/p2118r.realapi.test.ts:193:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/7]⎯
+
+ FAIL  realapi/p2118r.realapi.test.ts > P2-118r real cloud-api: second release of the same student on the same school date > control: a different school date is not blocked (the guard is per date)
+CloudApiError: No committed release authorization for this dismissal and visit
+ ❯ CloudApiClient.request src/api/client.ts:200:13
+    198|
+    199|     if (!res.ok) {
+    200|       throw new CloudApiError(res.status, (json as ApiErrorBody) ?? {}…
+       |             ^
+    201|     }
+    202|     return json as T;
+ ❯ handoffOrBlock src/lib/handoffBlock.ts:57:12
+ ❯ releasedInSessionA realapi/p2118r.realapi.test.ts:104:14
+ ❯ realapi/p2118r.realapi.test.ts:216:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/7]⎯
+
+ FAIL  realapi/p2118r2.realapi.test.ts > P2-118r2 F1 real cloud-api: Advance disabled on any ALREADY_CONSUMED row > confirm-physical (release_authorized row): one POST → 409, nothing changes, Advance disabled with the reason; no further call
+CloudApiError: No committed release authorization for this dismissal and visit
+ ❯ CloudApiClient.request src/api/client.ts:200:13
+    198|
+    199|     if (!res.ok) {
+    200|       throw new CloudApiError(res.status, (json as ApiErrorBody) ?? {}…
+       |             ^
+    201|     }
+    202|     return json as T;
+ ❯ handoffOrBlock src/lib/handoffBlock.ts:57:12
+ ❯ releasedInSessionA realapi/p2118r2.realapi.test.ts:103:14
+ ❯ realapi/p2118r2.realapi.test.ts:157:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/7]⎯
+
+ FAIL  realapi/p2118r2.realapi.test.ts > P2-118r2 F1 real cloud-api: Advance disabled on any ALREADY_CONSUMED row > handoff (ready_for_pickup row): one POST → 409, Advance disabled with the reason
+CloudApiError: No committed release authorization for this dismissal and visit
+ ❯ CloudApiClient.request src/api/client.ts:200:13
+    198|
+    199|     if (!res.ok) {
+    200|       throw new CloudApiError(res.status, (json as ApiErrorBody) ?? {}…
+       |             ^
+    201|     }
+    202|     return json as T;
+ ❯ handoffOrBlock src/lib/handoffBlock.ts:57:12
+ ❯ releasedInSessionA realapi/p2118r2.realapi.test.ts:103:14
+ ❯ realapi/p2118r2.realapi.test.ts:185:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/7]⎯
+
+
+ Test Files  4 failed | 33 passed (37)
+      Tests  7 failed | 331 passed (338)
+   Start at  16:58:46
+   Duration  5.19s (transform 3.79s, setup 0ms, import 9.46s, tests 8.77s, environment 8.85s)
+
+npm error Lifecycle script `test` failed with error:
+npm error code 1
+npm error path /workspace/rideguard-wt-security-p2125s/apps/rcc
+npm error workspace @rideguard/rcc@0.1.0
+npm error location /workspace/rideguard-wt-security-p2125s/apps/rcc
+npm error command failed
+npm error command sh -c vitest run
