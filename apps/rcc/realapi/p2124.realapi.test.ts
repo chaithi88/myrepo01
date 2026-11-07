@@ -105,8 +105,8 @@ describe('P2-124 real cloud-api: harness', () => {
   });
 });
 
-describe('P2-124 real cloud-api: reopen planner (P2-120a) + fixed-list live reopen', () => {
-  it('planner emits Other+reasonExplanation; live fixed-list reopen works; Other body still 422 on this server', async () => {
+describe('P2-124 real cloud-api: reopen planner (P2-120b) + fixed-list live reopen', () => {
+  it('planner emits Other+reasonExplanation; live 422 REASON_EXPLANATION_REQUIRED when enforced, else field still rejected', async () => {
     const sessionId = await newSession('2027-07-11');
     const admin = as(IDS.userOakAdmin);
     const d1 = await insertDismissal(sessionId, IDS.studentAlice, 'absent');
@@ -124,8 +124,7 @@ describe('P2-124 real cloud-api: reopen planner (P2-120a) + fixed-list live reop
     expect(closed.session.status).toBe('closed');
 
     s = await serverSession(admin, sessionId);
-    // P2-120a contracted body (planner). Live Other+reasonExplanation is PENDING Backend P2-123d
-    // (this server 422 VALIDATION "Unexpected field reasonExplanation").
+    // P2-120b contracted body (planner): reason=Other + reasonExplanation (trim >= 10).
     const otherPlan = planSessionReopen({
       roles: ['school_admin'],
       sessionId,
@@ -141,10 +140,42 @@ describe('P2-124 real cloud-api: reopen planner (P2-120a) + fixed-list live reop
       reason: REOPEN_REASON_OTHER,
       reasonExplanation: 'Audited reopen after late disposition correction',
     });
-    const otherErr = await apiError(admin.reopenSession(sessionId, otherPlan.body));
-    expect(otherErr.status).toBe(422);
-    expect(otherErr.code).toBe('VALIDATION');
-    expect(otherErr.serverMessage).toMatch(/reasonExplanation/i);
+
+    // Live probe: 9-char reasonExplanation should be 422 REASON_EXPLANATION_REQUIRED when
+    // Backend P2-123d enforces P2-120b; on this tip the field is still unexpected (VALIDATION).
+    const shortNine = await apiError(
+      admin.reopenSession(sessionId, {
+        expectedVersion: s.version,
+        reason: REOPEN_REASON_OTHER,
+        reasonExplanation: '123456789',
+      }),
+    );
+    expect(shortNine.status).toBe(422);
+    if (shortNine.code === 'REASON_EXPLANATION_REQUIRED') {
+      expect(shortNine.code).toBe('REASON_EXPLANATION_REQUIRED');
+      // Good 10-char explanation should reopen when enforcement is live.
+      const good = await admin.reopenSession(sessionId, {
+        expectedVersion: s.version,
+        reason: REOPEN_REASON_OTHER,
+        reasonExplanation: '1234567890',
+      });
+      expect(good.session.status).toBe('reopened');
+      // Re-close for the fixed-list check below.
+      const listed = await admin.listSessions();
+      const after = listed.sessions.find((x) => x.sessionId === sessionId)!;
+      await admin.closeSession(sessionId, {
+        expectedVersion: after.version,
+        reconciliationReportId: '0f0f0f0f-0000-4000-8000-000000001226',
+        unresolvedCaseAcknowledgements: [],
+      });
+      s = await serverSession(admin, sessionId);
+    } else {
+      expect(shortNine.code).toBe('VALIDATION');
+      expect(shortNine.serverMessage).toMatch(/reasonExplanation/i);
+      const otherErr = await apiError(admin.reopenSession(sessionId, otherPlan.body));
+      expect(otherErr.status).toBe(422);
+      expect(otherErr.code).toBe('VALIDATION');
+    }
 
     // Fixed list still accepted on this closed session (as-built).
     const fixed = planSessionReopen({

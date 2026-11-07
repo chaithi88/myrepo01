@@ -129,14 +129,14 @@ try {
     unresolvedCaseAcknowledgements: [],
   });
   const s2 = (await admin.listSessions()).sessions.find((x) => x.sessionId === sid)!;
-  // Blank Other explanation should be 422 REASON_EXPLANATION_REQUIRED when Backend lands.
+  // P2-120b: 9-char (or missing) reasonExplanation → 422 REASON_EXPLANATION_REQUIRED when Backend lands.
   try {
     await admin.reopenSession(sid, {
       expectedVersion: s2.version,
       reason: REOPEN_REASON_OTHER,
-      // omit reasonExplanation
+      reasonExplanation: '123456789',
     });
-    reopenProbe = '200-without-explanation';
+    reopenProbe = '200-with-9-char-explanation';
   } catch (err) {
     if (err instanceof CloudApiError) {
       reopenProbe = `${err.status} ${err.code}`;
@@ -243,10 +243,22 @@ describe.runIf(RUN_C)('P2-124 (C) reopen Other / REASON_EXPLANATION_REQUIRED —
     });
     expect(blank.send).toBe(false);
     if (!blank.send) expect(blank.code).toBe('REASON_EXPLANATION_REQUIRED');
-    // Server also refuses a raw Other without explanation
+    // Server refuses missing and too-short (9 after trim) reasonExplanation
     try {
       await admin.reopenSession(sid, { expectedVersion: s.version, reason: REOPEN_REASON_OTHER });
       expect.fail('expected 422');
+    } catch (e) {
+      expect(e).toBeInstanceOf(CloudApiError);
+      expect((e as CloudApiError).status).toBe(422);
+      expect((e as CloudApiError).code).toBe('REASON_EXPLANATION_REQUIRED');
+    }
+    try {
+      await admin.reopenSession(sid, {
+        expectedVersion: s.version,
+        reason: REOPEN_REASON_OTHER,
+        reasonExplanation: '123456789',
+      });
+      expect.fail('expected 422 for 9-char reasonExplanation');
     } catch (e) {
       expect(e).toBeInstanceOf(CloudApiError);
       expect((e as CloudApiError).status).toBe(422);

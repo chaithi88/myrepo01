@@ -26,10 +26,10 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-
 
 /**
  * Fixed reopen reasons (P2-044) plus P2-124 "Other".
- * Chandra 2026-11-07 item 11: existing RCC list + "Other"; "Other" requires a meaningful
- * explanation (non-empty, not whitespace, minimum length). The explanation is the audit
- * `reason` sent to POST /reopen (contract: string minLength 1 maxLength 500). Fixed choices
- * are sent as-is. Never replay commands; completed handoffs are unchanged (REOPEN_DOES_NOT).
+ * Chandra 2026-11-07 item 11 / P2-120b: existing RCC list + "Other"; "Other" requires
+ * `reasonExplanation` (exact contract field name). Client: trimmed length >= 10, input <= 500,
+ * not whitespace-only. Server authoritative (trim >= 10 -> 422 REASON_EXPLANATION_REQUIRED).
+ * Fixed choices are sent as-is. Never replay commands; completed handoffs unchanged (REOPEN_DOES_NOT).
  */
 export const REOPEN_REASONS = [
   'Closed before all dispositions were confirmed',
@@ -43,11 +43,11 @@ export const REOPEN_REASON_OTHER = 'Other' as const;
 /** All selectable reopen choices (fixed list + Other). */
 export const REOPEN_REASON_CHOICES = [...REOPEN_REASONS, REOPEN_REASON_OTHER] as const;
 
-/** Meaningful explanation minimum (Unicode code points). Whitespace-only fails earlier. */
-export const REOPEN_OTHER_MIN_LENGTH = 3;
+/** Meaningful explanation minimum after trim (Unicode code points). P2-120b / OpenAPI. */
+export const REOPEN_OTHER_MIN_LENGTH = 10;
 
 export const REOPEN_OTHER_HELP =
-  'Other requires a meaningful explanation (reasonExplanation, at least 3 characters, not only spaces). Sent with reason=Other.';
+  'Other requires reasonExplanation: at least 10 characters after trimming, at most 500, not only spaces.';
 
 /**
  * P2-044 example acknowledgement lines. Since P2-070 the fields are free text (contract shape);
@@ -270,27 +270,30 @@ export function resolveReopenReason(choice: string, otherExplanation: string = '
     return { ok: true, reason: choice };
   }
   if (choice === REOPEN_REASON_OTHER) {
-    const expl = otherExplanation.trim();
+    const raw = otherExplanation ?? '';
+    const rawLen = Array.from(raw).length;
+    if (rawLen > ACK_TEXT_MAX_LENGTH) {
+      return {
+        ok: false,
+        code: 'REASON_EXPLANATION_REQUIRED',
+        message: `REASON_EXPLANATION_REQUIRED: reasonExplanation is ${rawLen} characters; the limit is ${ACK_TEXT_MAX_LENGTH}. No request will be sent.`,
+      };
+    }
+    const expl = raw.trim();
     if (!expl) {
       return {
         ok: false,
         code: 'REASON_EXPLANATION_REQUIRED',
         message:
-          'REASON_EXPLANATION_REQUIRED: Other requires a meaningful explanation. No request will be sent.',
+          'REASON_EXPLANATION_REQUIRED: Other requires a meaningful explanation in reasonExplanation (empty or only spaces is not accepted). No request will be sent.',
       };
     }
-    if (Array.from(expl).length < REOPEN_OTHER_MIN_LENGTH) {
+    const trimmedLen = Array.from(expl).length;
+    if (trimmedLen < REOPEN_OTHER_MIN_LENGTH) {
       return {
         ok: false,
         code: 'REASON_EXPLANATION_REQUIRED',
-        message: `REASON_EXPLANATION_REQUIRED: explanation is ${Array.from(expl).length} characters; need at least ${REOPEN_OTHER_MIN_LENGTH}. No request will be sent.`,
-      };
-    }
-    if (Array.from(expl).length > ACK_TEXT_MAX_LENGTH) {
-      return {
-        ok: false,
-        code: 'REASON_EXPLANATION_REQUIRED',
-        message: `REASON_EXPLANATION_REQUIRED: explanation is ${Array.from(expl).length} characters; the limit is ${ACK_TEXT_MAX_LENGTH}. No request will be sent.`,
+        message: `REASON_EXPLANATION_REQUIRED: reasonExplanation is ${trimmedLen} characters after trimming; need at least ${REOPEN_OTHER_MIN_LENGTH}. No request will be sent.`,
       };
     }
     return { ok: true, reason: REOPEN_REASON_OTHER, reasonExplanation: expl };

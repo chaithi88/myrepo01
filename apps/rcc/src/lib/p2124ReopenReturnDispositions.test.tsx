@@ -11,6 +11,7 @@ import { BatchCard, type RetainDismissalRequest } from '../components/BatchCard.
 import {
   REOPEN_REASON_OTHER,
   REOPEN_REASONS,
+  ACK_TEXT_MAX_LENGTH,
   REOPEN_OTHER_MIN_LENGTH,
   planSessionReopen,
   resolveReopenReason,
@@ -144,8 +145,8 @@ describe('P2-124 reopen: fixed list + Other with meaningful explanation', () => 
     }
   });
 
-  it('blocks Other with empty / whitespace / too-short explanation (P2-120a minLength 3)', () => {
-    for (const expl of ['', '   ', 'ab']) {
+  it('blocks Other with empty or whitespace-only reasonExplanation (P2-120b)', () => {
+    for (const expl of ['', '   ', '\t\n  ']) {
       const plan = planSessionReopen({
         roles: ['school_admin'],
         sessionId: 's1',
@@ -155,12 +156,125 @@ describe('P2-124 reopen: fixed list + Other with meaningful explanation', () => 
         otherExplanation: expl,
       });
       expect(plan.send).toBe(false);
-      if (!plan.send) expect(plan.code).toBe('REASON_EXPLANATION_REQUIRED');
+      if (!plan.send) {
+        expect(plan.code).toBe('REASON_EXPLANATION_REQUIRED');
+        expect(plan.message).toMatch(/empty or only spaces|meaningful explanation/i);
+      }
     }
-    expect(Array.from('ab').length).toBe(REOPEN_OTHER_MIN_LENGTH - 1);
   });
 
-  it('sends reason=Other with reasonExplanation (P2-120a); never substitutes explanation for enum', () => {
+  it('blocks 9 characters after trim; accepts exactly 10 (P2-120b)', () => {
+    const nine = '123456789';
+    const ten = '1234567890';
+    expect(Array.from(nine.trim()).length).toBe(REOPEN_OTHER_MIN_LENGTH - 1);
+    expect(Array.from(ten.trim()).length).toBe(REOPEN_OTHER_MIN_LENGTH);
+
+    const blockNine = planSessionReopen({
+      roles: ['school_admin'],
+      sessionId: 's1',
+      sessionStatus: 'closed',
+      serverVersion: 4,
+      reason: REOPEN_REASON_OTHER,
+      otherExplanation: nine,
+    });
+    expect(blockNine.send).toBe(false);
+    if (!blockNine.send) {
+      expect(blockNine.code).toBe('REASON_EXPLANATION_REQUIRED');
+      expect(blockNine.message).toMatch(/9 characters after trimming/);
+    }
+
+    const okTen = planSessionReopen({
+      roles: ['school_admin'],
+      sessionId: 's1',
+      sessionStatus: 'closed',
+      serverVersion: 4,
+      reason: REOPEN_REASON_OTHER,
+      otherExplanation: ten,
+    });
+    expect(okTen.send).toBe(true);
+    if (okTen.send) {
+      expect(okTen.body).toEqual({
+        expectedVersion: 4,
+        reason: REOPEN_REASON_OTHER,
+        reasonExplanation: ten,
+      });
+    }
+  });
+
+  it('whitespace padding: trim decides length (padded 9 blocked; padded 10 accepted)', () => {
+    const paddedNine = '   123456789   ';
+    const paddedTen = '   1234567890   ';
+    expect(Array.from(paddedNine.trim()).length).toBe(9);
+    expect(Array.from(paddedTen.trim()).length).toBe(10);
+
+    const block = planSessionReopen({
+      roles: ['school_admin'],
+      sessionId: 's1',
+      sessionStatus: 'closed',
+      serverVersion: 4,
+      reason: REOPEN_REASON_OTHER,
+      otherExplanation: paddedNine,
+    });
+    expect(block.send).toBe(false);
+    if (!block.send) expect(block.code).toBe('REASON_EXPLANATION_REQUIRED');
+
+    const ok = planSessionReopen({
+      roles: ['school_admin'],
+      sessionId: 's1',
+      sessionStatus: 'closed',
+      serverVersion: 4,
+      reason: REOPEN_REASON_OTHER,
+      otherExplanation: paddedTen,
+    });
+    expect(ok.send).toBe(true);
+    if (ok.send) {
+      expect(ok.body).toEqual({
+        expectedVersion: 4,
+        reason: REOPEN_REASON_OTHER,
+        reasonExplanation: '1234567890',
+      });
+    }
+  });
+
+  it('blocks 501-character input; accepts exactly 500 (P2-120b maxLength)', () => {
+    const exact500 = 'x'.repeat(ACK_TEXT_MAX_LENGTH);
+    const over501 = 'x'.repeat(ACK_TEXT_MAX_LENGTH + 1);
+    expect(Array.from(exact500).length).toBe(500);
+    expect(Array.from(over501).length).toBe(501);
+
+    const ok = planSessionReopen({
+      roles: ['school_admin'],
+      sessionId: 's1',
+      sessionStatus: 'closed',
+      serverVersion: 4,
+      reason: REOPEN_REASON_OTHER,
+      otherExplanation: exact500,
+    });
+    expect(ok.send).toBe(true);
+    if (ok.send) {
+      expect(ok.body).toEqual({
+        expectedVersion: 4,
+        reason: REOPEN_REASON_OTHER,
+        reasonExplanation: exact500,
+      });
+    }
+
+    const block = planSessionReopen({
+      roles: ['school_admin'],
+      sessionId: 's1',
+      sessionStatus: 'closed',
+      serverVersion: 4,
+      reason: REOPEN_REASON_OTHER,
+      otherExplanation: over501,
+    });
+    expect(block.send).toBe(false);
+    if (!block.send) {
+      expect(block.code).toBe('REASON_EXPLANATION_REQUIRED');
+      expect(block.message).toMatch(/501 characters; the limit is 500/);
+    }
+  });
+
+  it('sends reason=Other with reasonExplanation field (P2-120b); never substitutes explanation for enum', () => {
     const expl = 'Late bus reconciliation needs an audited reopen today';
     const resolved = resolveReopenReason(REOPEN_REASON_OTHER, expl);
     expect(resolved.ok).toBe(true);

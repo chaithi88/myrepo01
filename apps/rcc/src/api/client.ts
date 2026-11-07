@@ -244,7 +244,7 @@ export class CloudApiClient {
   /**
    * POST /v1/sessions/{sessionId}/reopen (P2-042 / P2-120a). school_admin only.
    * P2-120a: reason is the enum (RCC list + Other); when Other, body also carries
-   * reasonExplanation (minLength 3). Does not replay commands or change handoffs.
+   * reasonExplanation (P2-120b: trimmed length >= 10, maxLength 500). Does not replay commands or change handoffs.
    */
   reopenSession(
     sessionId: string,
