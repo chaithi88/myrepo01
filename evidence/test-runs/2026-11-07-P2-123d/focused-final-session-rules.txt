@@ -1,0 +1,413 @@
+TAP version 13
+# Subtest: P2-042b emitted event payloads match P2-041 contracts (sqljs)
+    # Subtest: contract schemas exist for all three P2-041 event types and fixtures validate
+    ok 1 - contract schemas exist for all three P2-041 event types and fixtures validate
+      ---
+      duration_ms: 3.043735
+      ...
+    # Subtest: session.closed via POST /v1/sessions/{id}/close (school_admin)
+    ok 2 - session.closed via POST /v1/sessions/{id}/close (school_admin)
+      ---
+      duration_ms: 24.5338
+      ...
+    # Subtest: session.reopened via POST /v1/sessions/{id}/reopen (school_admin)
+    ok 3 - session.reopened via POST /v1/sessions/{id}/reopen (school_admin)
+      ---
+      duration_ms: 7.256647
+      ...
+    # Subtest: exception.secondary_approved via POST /v1/exceptions/{id}/secondary-approvals (distinct reviewer)
+    ok 4 - exception.secondary_approved via POST /v1/exceptions/{id}/secondary-approvals (distinct reviewer)
+      ---
+      duration_ms: 15.459757
+      ...
+    # Subtest: session-less exception: sessionId is null (never '') in GET detail/list, approval event, and outbox row
+    ok 5 - session-less exception: sessionId is null (never '') in GET detail/list, approval event, and outbox row
+      ---
+      duration_ms: 30.159431
+      ...
+    # Subtest: validator is strict: a drifted payload (extra, missing, wrong const) is rejected
+    ok 6 - validator is strict: a drifted payload (extra, missing, wrong const) is rejected
+      ---
+      duration_ms: 0.714944
+      ...
+    1..6
+ok 1 - P2-042b emitted event payloads match P2-041 contracts (sqljs)
+  ---
+  duration_ms: 200.676248
+  type: 'suite'
+  ...
+# Subtest: P2-042b emitted event payloads match P2-041 contracts (pglite)
+    # Subtest: contract schemas exist for all three P2-041 event types and fixtures validate
+    ok 1 - contract schemas exist for all three P2-041 event types and fixtures validate
+      ---
+      duration_ms: 2.398146
+      ...
+    # Subtest: session.closed via POST /v1/sessions/{id}/close (school_admin)
+    ok 2 - session.closed via POST /v1/sessions/{id}/close (school_admin)
+      ---
+      duration_ms: 39.644668
+      ...
+    # Subtest: session.reopened via POST /v1/sessions/{id}/reopen (school_admin)
+    ok 3 - session.reopened via POST /v1/sessions/{id}/reopen (school_admin)
+      ---
+      duration_ms: 16.873262
+      ...
+    # Subtest: exception.secondary_approved via POST /v1/exceptions/{id}/secondary-approvals (distinct reviewer)
+    ok 4 - exception.secondary_approved via POST /v1/exceptions/{id}/secondary-approvals (distinct reviewer)
+      ---
+      duration_ms: 44.399134
+      ...
+    # Subtest: session-less exception: sessionId is null (never '') in GET detail/list, approval event, and outbox row
+    ok 5 - session-less exception: sessionId is null (never '') in GET detail/list, approval event, and outbox row
+      ---
+      duration_ms: 43.556278
+      ...
+    # Subtest: validator is strict: a drifted payload (extra, missing, wrong const) is rejected
+    ok 6 - validator is strict: a drifted payload (extra, missing, wrong const) is rejected
+      ---
+      duration_ms: 1.51601
+      ...
+    1..6
+ok 2 - P2-042b emitted event payloads match P2-041 contracts (pglite)
+  ---
+  duration_ms: 2371.774177
+  type: 'suite'
+  ...
+# P2-123d seed duplicate preflight sqljs: []
+# Subtest: P2-123d session/release recovery (sqljs)
+    # Subtest: seed has no duplicate active school/local-date sessions (preflight only)
+    ok 1 - seed has no duplicate active school/local-date sessions (preflight only)
+      ---
+      duration_ms: 2.075011
+      ...
+    # Subtest: one active per school/date: second start409 SESSION_DATE_ACTIVE
+    ok 2 - one active per school/date: second start409 SESSION_DATE_ACTIVE
+      ---
+      duration_ms: 27.176138
+      ...
+    # Subtest: DB constraint rejects direct duplicate active insert
+    ok 3 - DB constraint rejects direct duplicate active insert
+      ---
+      duration_ms: 1.747749
+      ...
+    # Subtest: pg race:12 rounds competing starts; exactly one200 one409, one active row
+    ok 4 - pg race:12 rounds competing starts; exactly one200 one409, one active row
+      ---
+      duration_ms: 44.305963
+      ...
+    # Subtest: reopen Other requires trim(explanation)>=10 before writes
+    ok 5 - reopen Other requires trim(explanation)>=10 before writes
+      ---
+      duration_ms: 2.645225
+      ...
+    # Subtest: absent: both reserve routes, both commits, handoff and confirm refuse STUDENT_UNAVAILABLE
+    ok 6 - absent: both reserve routes, both commits, handoff and confirm refuse STUDENT_UNAVAILABLE
+      ---
+      duration_ms: 26.860725
+      ...
+    # Subtest: dismissed_other_method: both reserve routes, both commits, handoff and confirm refuse STUDENT_UNAVAILABLE
+    ok 7 - dismissed_other_method: both reserve routes, both commits, handoff and confirm refuse STUDENT_UNAVAILABLE
+      ---
+      duration_ms: 18.751414
+      ...
+    # Subtest: return-to-class atomically invalidates old commit, preserves history, fresh guardian authorization required
+    ok 8 - return-to-class atomically invalidates old commit, preserves history, fresh guardian authorization required
+      ---
+      duration_ms: 16.214508
+      ...
+    # Subtest: physical handoff can never be returned or erased
+    ok 9 - physical handoff can never be returned or erased
+      ---
+      duration_ms: 13.230524
+      ...
+    # Subtest: pg race:12 rounds return-to-class versus physical confirm, one winner and no erased handoff
+    ok 10 - pg race:12 rounds return-to-class versus physical confirm, one winner and no erased handoff
+      ---
+      duration_ms: 137.743187
+      ...
+    # Subtest: P2-120b padded short explanation is refused before session reads and no idempotency record stored
+    ok 11 - P2-120b padded short explanation is refused before session reads and no idempotency record stored
+      ---
+      duration_ms: 3.07082
+      ...
+    # Subtest: audited Other reopen preserves original closure report; reopened session occupies operational slot
+    ok 12 - audited Other reopen preserves original closure report; reopened session occupies operational slot
+      ---
+      duration_ms: 4.424268
+      ...
+    # Subtest: pg race: two audited reopens on same date preserve both reports, exactly one operational session
+    ok 13 - pg race: two audited reopens on same date preserve both reports, exactly one operational session
+      ---
+      duration_ms: 3.768966
+      ...
+    # Subtest: return-to-class refuses cached old permission; same visit can obtain genuinely fresh guardian authorization
+    ok 14 - return-to-class refuses cached old permission; same visit can obtain genuinely fresh guardian authorization
+      ---
+      duration_ms: 18.900024
+      ...
+    # Subtest: delegated return-to-class preserves consumed grant history; old presentation/reserve/commit cannot revive it
+    ok 15 - delegated return-to-class preserves consumed grant history; old presentation/reserve/commit cannot revive it
+      ---
+      duration_ms: 14.151296
+      ...
+    # Subtest: closed dated session requires reopen, not a replacement start
+    ok 16 - closed dated session requires reopen, not a replacement start
+      ---
+      duration_ms: 2.078232
+      ...
+    1..16
+ok 3 - P2-123d session/release recovery (sqljs)
+  ---
+  duration_ms: 494.376096
+  type: 'suite'
+  ...
+# P2-123d seed duplicate preflight pglite: []
+# Subtest: P2-123d session/release recovery (pglite)
+    # Subtest: seed has no duplicate active school/local-date sessions (preflight only)
+    ok 1 - seed has no duplicate active school/local-date sessions (preflight only)
+      ---
+      duration_ms: 2.396562
+      ...
+    # Subtest: one active per school/date: second start409 SESSION_DATE_ACTIVE
+    ok 2 - one active per school/date: second start409 SESSION_DATE_ACTIVE
+      ---
+      duration_ms: 17.174229
+      ...
+    # Subtest: DB constraint rejects direct duplicate active insert
+    ok 3 - DB constraint rejects direct duplicate active insert
+      ---
+      duration_ms: 4.671257
+      ...
+    # Subtest: pg race:12 rounds competing starts; exactly one200 one409, one active row
+    ok 4 - pg race:12 rounds competing starts; exactly one200 one409, one active row
+      ---
+      duration_ms: 122.587918
+      ...
+    # Subtest: reopen Other requires trim(explanation)>=10 before writes
+    ok 5 - reopen Other requires trim(explanation)>=10 before writes
+      ---
+      duration_ms: 4.517499
+      ...
+    # Subtest: absent: both reserve routes, both commits, handoff and confirm refuse STUDENT_UNAVAILABLE
+    ok 6 - absent: both reserve routes, both commits, handoff and confirm refuse STUDENT_UNAVAILABLE
+      ---
+      duration_ms: 99.637789
+      ...
+    # Subtest: dismissed_other_method: both reserve routes, both commits, handoff and confirm refuse STUDENT_UNAVAILABLE
+    ok 7 - dismissed_other_method: both reserve routes, both commits, handoff and confirm refuse STUDENT_UNAVAILABLE
+      ---
+      duration_ms: 90.795772
+      ...
+    # Subtest: return-to-class atomically invalidates old commit, preserves history, fresh guardian authorization required
+    ok 8 - return-to-class atomically invalidates old commit, preserves history, fresh guardian authorization required
+      ---
+      duration_ms: 77.497794
+      ...
+    # Subtest: physical handoff can never be returned or erased
+    ok 9 - physical handoff can never be returned or erased
+      ---
+      duration_ms: 83.354799
+      ...
+    # Subtest: pg race:12 rounds return-to-class versus physical confirm, one winner and no erased handoff
+    ok 10 - pg race:12 rounds return-to-class versus physical confirm, one winner and no erased handoff
+      ---
+      duration_ms: 781.829002
+      ...
+    # Subtest: P2-120b padded short explanation is refused before session reads and no idempotency record stored
+    ok 11 - P2-120b padded short explanation is refused before session reads and no idempotency record stored
+      ---
+      duration_ms: 13.189043
+      ...
+    # Subtest: audited Other reopen preserves original closure report; reopened session occupies operational slot
+    ok 12 - audited Other reopen preserves original closure report; reopened session occupies operational slot
+      ---
+      duration_ms: 17.893947
+      ...
+    # Subtest: pg race: two audited reopens on same date preserve both reports, exactly one operational session
+    ok 13 - pg race: two audited reopens on same date preserve both reports, exactly one operational session
+      ---
+      duration_ms: 19.190422
+      ...
+    # Subtest: return-to-class refuses cached old permission; same visit can obtain genuinely fresh guardian authorization
+    ok 14 - return-to-class refuses cached old permission; same visit can obtain genuinely fresh guardian authorization
+      ---
+      duration_ms: 124.913556
+      ...
+    # Subtest: delegated return-to-class preserves consumed grant history; old presentation/reserve/commit cannot revive it
+    ok 15 - delegated return-to-class preserves consumed grant history; old presentation/reserve/commit cannot revive it
+      ---
+      duration_ms: 72.646091
+      ...
+    # Subtest: closed dated session requires reopen, not a replacement start
+    ok 16 - closed dated session requires reopen, not a replacement start
+      ---
+      duration_ms: 5.921132
+      ...
+    1..16
+ok 4 - P2-123d session/release recovery (pglite)
+  ---
+  duration_ms: 3732.258899
+  type: 'suite'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-123d","file":"/workspace/rideguard-wt-backend-p2123d/services/cloud-api/test/session-recovery-p2-123d.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55328,"urlHost":"127.0.0.1","urlPort":55328,"url":"postgresql://rg_p2123d:***@127.0.0.1:55328/rg_p2123d_83593b8d72d54eae","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55328,"current_database":"rg_p2123d_83593b8d72d54eae","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-07T21:11:32.924Z"}
+# P2-123d seed duplicate preflight pg: []
+# Subtest: P2-123d session/release recovery (pg)
+    # Subtest: seed has no duplicate active school/local-date sessions (preflight only)
+    ok 1 - seed has no duplicate active school/local-date sessions (preflight only)
+      ---
+      duration_ms: 4.308367
+      ...
+    # Subtest: one active per school/date: second start409 SESSION_DATE_ACTIVE
+    ok 2 - one active per school/date: second start409 SESSION_DATE_ACTIVE
+      ---
+      duration_ms: 11.563398
+      ...
+    # Subtest: DB constraint rejects direct duplicate active insert
+    ok 3 - DB constraint rejects direct duplicate active insert
+      ---
+      duration_ms: 9.689851
+      ...
+    # Subtest: pg race:12 rounds competing starts; exactly one200 one409, one active row
+    ok 4 - pg race:12 rounds competing starts; exactly one200 one409, one active row
+      ---
+      duration_ms: 79.744854
+      ...
+    # Subtest: reopen Other requires trim(explanation)>=10 before writes
+    ok 5 - reopen Other requires trim(explanation)>=10 before writes
+      ---
+      duration_ms: 2.279226
+      ...
+    # Subtest: absent: both reserve routes, both commits, handoff and confirm refuse STUDENT_UNAVAILABLE
+    ok 6 - absent: both reserve routes, both commits, handoff and confirm refuse STUDENT_UNAVAILABLE
+      ---
+      duration_ms: 42.883574
+      ...
+    # Subtest: dismissed_other_method: both reserve routes, both commits, handoff and confirm refuse STUDENT_UNAVAILABLE
+    ok 7 - dismissed_other_method: both reserve routes, both commits, handoff and confirm refuse STUDENT_UNAVAILABLE
+      ---
+      duration_ms: 38.896274
+      ...
+    # Subtest: return-to-class atomically invalidates old commit, preserves history, fresh guardian authorization required
+    ok 8 - return-to-class atomically invalidates old commit, preserves history, fresh guardian authorization required
+      ---
+      duration_ms: 35.551592
+      ...
+    # Subtest: physical handoff can never be returned or erased
+    ok 9 - physical handoff can never be returned or erased
+      ---
+      duration_ms: 40.493407
+      ...
+    # Subtest: pg race:12 rounds return-to-class versus physical confirm, one winner and no erased handoff
+    ok 10 - pg race:12 rounds return-to-class versus physical confirm, one winner and no erased handoff
+      ---
+      duration_ms: 385.622013
+      ...
+    # Subtest: P2-120b padded short explanation is refused before session reads and no idempotency record stored
+    ok 11 - P2-120b padded short explanation is refused before session reads and no idempotency record stored
+      ---
+      duration_ms: 4.828535
+      ...
+    # Subtest: audited Other reopen preserves original closure report; reopened session occupies operational slot
+    ok 12 - audited Other reopen preserves original closure report; reopened session occupies operational slot
+      ---
+      duration_ms: 10.470579
+      ...
+    # Subtest: pg race: two audited reopens on same date preserve both reports, exactly one operational session
+    ok 13 - pg race: two audited reopens on same date preserve both reports, exactly one operational session
+      ---
+      duration_ms: 7.433833
+      ...
+    # Subtest: return-to-class refuses cached old permission; same visit can obtain genuinely fresh guardian authorization
+    ok 14 - return-to-class refuses cached old permission; same visit can obtain genuinely fresh guardian authorization
+      ---
+      duration_ms: 56.456841
+      ...
+    # Subtest: delegated return-to-class preserves consumed grant history; old presentation/reserve/commit cannot revive it
+    ok 15 - delegated return-to-class preserves consumed grant history; old presentation/reserve/commit cannot revive it
+      ---
+      duration_ms: 28.274572
+      ...
+    # Subtest: closed dated session requires reopen, not a replacement start
+    ok 16 - closed dated session requires reopen, not a replacement start
+      ---
+      duration_ms: 3.155399
+      ...
+    1..16
+ok 5 - P2-123d session/release recovery (pg)
+  ---
+  duration_ms: 1019.324102
+  type: 'suite'
+  ...
+# Subtest: P2-073 session row-count guards (sqljs)
+    # Subtest: close: 0-row UPDATE (competing close won) → 409 STALE_VERSION, no report/audit/outbox/idempotency
+    ok 1 - close: 0-row UPDATE (competing close won) → 409 STALE_VERSION, no report/audit/outbox/idempotency
+      ---
+      duration_ms: 30.533735
+      ...
+    # Subtest: reopen: 0-row UPDATE (competing reopen won) → 409 STALE_VERSION, no audit/outbox/idempotency, report untouched
+    ok 2 - reopen: 0-row UPDATE (competing reopen won) → 409 STALE_VERSION, no audit/outbox/idempotency, report untouched
+      ---
+      duration_ms: 11.129677
+      ...
+    # Subtest: start: 0-row UPDATE (competing start won) → 409 STALE_VERSION, no idempotency success
+    ok 3 - start: 0-row UPDATE (competing start won) → 409 STALE_VERSION, no idempotency success
+      ---
+      duration_ms: 4.825976
+      ...
+    # Subtest: controls: start → close → reopen succeed once each; one report, unique audit versions
+    ok 4 - controls: start → close → reopen succeed once each; one report, unique audit versions
+      ---
+      duration_ms: 23.018819
+      ...
+    # Subtest: sequential stale close / reopen still 409 from the pre-check (unchanged)
+    ok 5 - sequential stale close / reopen still 409 from the pre-check (unchanged)
+      ---
+      duration_ms: 11.873453
+      ...
+    1..5
+ok 6 - P2-073 session row-count guards (sqljs)
+  ---
+  duration_ms: 257.227838
+  type: 'suite'
+  ...
+# Subtest: P2-073 session row-count guards (pglite)
+    # Subtest: close: 0-row UPDATE (competing close won) → 409 STALE_VERSION, no report/audit/outbox/idempotency
+    ok 1 - close: 0-row UPDATE (competing close won) → 409 STALE_VERSION, no report/audit/outbox/idempotency
+      ---
+      duration_ms: 38.987935
+      ...
+    # Subtest: reopen: 0-row UPDATE (competing reopen won) → 409 STALE_VERSION, no audit/outbox/idempotency, report untouched
+    ok 2 - reopen: 0-row UPDATE (competing reopen won) → 409 STALE_VERSION, no audit/outbox/idempotency, report untouched
+      ---
+      duration_ms: 39.968867
+      ...
+    # Subtest: start: 0-row UPDATE (competing start won) → 409 STALE_VERSION, no idempotency success
+    ok 3 - start: 0-row UPDATE (competing start won) → 409 STALE_VERSION, no idempotency success
+      ---
+      duration_ms: 17.521954
+      ...
+    # Subtest: controls: start → close → reopen succeed once each; one report, unique audit versions
+    ok 4 - controls: start → close → reopen succeed once each; one report, unique audit versions
+      ---
+      duration_ms: 41.391519
+      ...
+    # Subtest: sequential stale close / reopen still 409 from the pre-check (unchanged)
+    ok 5 - sequential stale close / reopen still 409 from the pre-check (unchanged)
+      ---
+      duration_ms: 30.569027
+      ...
+    1..5
+ok 7 - P2-073 session row-count guards (pglite)
+  ---
+  duration_ms: 2349.740995
+  type: 'suite'
+  ...
+1..7
+# tests 70
+# suites 7
+# pass 70
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 5732.414102

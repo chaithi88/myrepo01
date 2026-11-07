@@ -1,0 +1,192 @@
+TAP version 13
+# Subtest: P2-059b/c owner-reserve-rules (sqljs)
+    # Subtest: owner route refusals and eligibility
+        # Subtest: ALREADY_RESOLVED / SESSION_CLOSED / OWNER_UNCHANGED / OWNER_NOT_ELIGIBLE; refusals write nothing
+        ok 1 - ALREADY_RESOLVED / SESSION_CLOSED / OWNER_UNCHANGED / OWNER_NOT_ELIGIBLE; refusals write nothing
+          ---
+          duration_ms: 34.05931
+          ...
+        # Subtest: owner-at-create uses OWNER_NOT_STAFF for pickup_staff
+        ok 2 - owner-at-create uses OWNER_NOT_STAFF for pickup_staff
+          ---
+          duration_ms: 3.220397
+          ...
+        1..2
+    ok 1 - owner route refusals and eligibility
+      ---
+      duration_ms: 37.833788
+      type: 'suite'
+      ...
+    # Subtest: eligible-owners empty on resolved/closed
+        # Subtest: returns [] on resolved and closed; lists eligible on reopened
+        ok 1 - returns [] on resolved and closed; lists eligible on reopened
+          ---
+          duration_ms: 7.306734
+          ...
+        1..1
+    ok 2 - eligible-owners empty on resolved/closed
+      ---
+      duration_ms: 7.408482
+      type: 'suite'
+      ...
+    # Subtest: ownership invalidates approvals (including first assign)
+        # Subtest: first assignment and reassignment set valid=false; resolve → SECONDARY_APPROVAL_STALE
+        ok 1 - first assignment and reassignment set valid=false; resolve → SECONDARY_APPROVAL_STALE
+          ---
+          duration_ms: 8.108751
+          ...
+        1..1
+    ok 3 - ownership invalidates approvals (including first assign)
+      ---
+      duration_ms: 8.318361
+      type: 'suite'
+      ...
+    # Subtest: Enhanced reserve/commit visit binding
+        # Subtest: VISIT_REQUIRED when visitId missing/null
+        ok 1 - VISIT_REQUIRED when visitId missing/null
+          ---
+          duration_ms: 4.645017
+          ...
+        # Subtest: VISIT_MISMATCH without visit_student or without visit_party (fail-closed family)
+        ok 2 - VISIT_MISMATCH without visit_student or without visit_party (fail-closed family)
+          ---
+          duration_ms: 5.700244
+          ...
+        # Subtest: family match: active delegate party OK; inactive/expired/unrelated refused
+        ok 3 - family match: active delegate party OK; inactive/expired/unrelated refused
+          ---
+          duration_ms: 13.184502
+          ...
+        # Subtest: DELEGATION_DATE_MISMATCH when delegation school_date ≠ session date
+        ok 4 - DELEGATION_DATE_MISMATCH when delegation school_date ≠ session date
+          ---
+          duration_ms: 2.919379
+          ...
+        # Subtest: QR validate writes visit_party (c2); reserve then succeeds
+        ok 5 - QR validate writes visit_party (c2); reserve then succeeds
+          ---
+          duration_ms: 7.649351
+          ...
+        # Subtest: RESERVATION_VISIT_MISSING on commit when reservation has no visit
+        ok 6 - RESERVATION_VISIT_MISSING on commit when reservation has no visit
+          ---
+          duration_ms: 6.048223
+          ...
+        1..6
+    ok 4 - Enhanced reserve/commit visit binding
+      ---
+      duration_ms: 40.56514
+      type: 'suite'
+      ...
+    # Subtest: confirm-physical-handoff VISIT_DISASSOCIATED
+        # Subtest: rejects disassociated visit and writes nothing
+        ok 1 - rejects disassociated visit and writes nothing
+          ---
+          duration_ms: 3.000512
+          ...
+        1..1
+    ok 5 - confirm-physical-handoff VISIT_DISASSOCIATED
+      ---
+      duration_ms: 3.171758
+      type: 'suite'
+      ...
+    # Subtest: 500-character reason / safeDisposition caps (Unicode code points)
+        # Subtest: codePointLength treats emoji as one
+        ok 1 - codePointLength treats emoji as one
+          ---
+          duration_ms: 0.229827
+          ...
+        # Subtest: owner assign: 500 accepted, 501 → 422 VALIDATION, nothing written
+        ok 2 - owner assign: 500 accepted, 501 → 422 VALIDATION, nothing written
+          ---
+          duration_ms: 13.585935
+          ...
+        # Subtest: hold reason and retain reason/safeDisposition caps
+        ok 3 - hold reason and retain reason/safeDisposition caps
+          ---
+          duration_ms: 5.990046
+          ...
+        1..3
+    ok 6 - 500-character reason / safeDisposition caps (Unicode code points)
+      ---
+      duration_ms: 20.00186
+      type: 'suite'
+      ...
+    1..6
+ok 1 - P2-059b/c owner-reserve-rules (sqljs)
+  ---
+  duration_ms: 242.813212
+  type: 'suite'
+  ...
+# Subtest: P2-039 postgres cancel column and staff backfill
+    # Subtest: schema.sql and migration 0012 add response_status without dropping rows
+    ok 1 - schema.sql and migration 0012 add response_status without dropping rows
+      ---
+      duration_ms: 7.681113
+      ...
+    # Subtest: backfill inserts the missing pickup_staff user only, and is idempotent
+    ok 2 - backfill inserts the missing pickup_staff user only, and is idempotent
+      ---
+      duration_ms: 12.102805
+      ...
+    1..2
+ok 2 - P2-039 postgres cancel column and staff backfill
+  ---
+  duration_ms: 1883.921712
+  type: 'suite'
+  ...
+# Subtest: P2-042 isActiveInterval compares instants
+    # Subtest: treats pg Date objects and ISO strings the same way
+    ok 1 - treats pg Date objects and ISO strings the same way
+      ---
+      duration_ms: 0.76877
+      ...
+    1..1
+ok 3 - P2-042 isActiveInterval compares instants
+  ---
+  duration_ms: 2047.916932
+  type: 'suite'
+  ...
+# Subtest: P2-042 guardian cancel on Postgres (PGlite)
+    # Subtest: relationship effective_from comes back as a Date, like node-postgres
+    ok 1 - relationship effective_from comes back as a Date, like node-postgres
+      ---
+      duration_ms: 1.581379
+      ...
+    # Subtest: guardian cancels own pending request (was 403 RELATIONSHIP_REQUIRED); others still cannot
+    ok 2 - guardian cancels own pending request (was 403 RELATIONSHIP_REQUIRED); others still cannot
+      ---
+      duration_ms: 51.435083
+      ...
+    1..2
+ok 4 - P2-042 guardian cancel on Postgres (PGlite)
+  ---
+  duration_ms: 53.23142
+  type: 'suite'
+  ...
+# Subtest: P2-042 migration 0013 is additive on Postgres
+    # Subtest: has no drops, rewrites, or NOT NULL columns added to existing tables
+    ok 1 - has no drops, rewrites, or NOT NULL columns added to existing tables
+      ---
+      duration_ms: 0.459821
+      ...
+    # Subtest: applies twice onto a pre-0013 database without touching existing rows
+    ok 2 - applies twice onto a pre-0013 database without touching existing rows
+      ---
+      duration_ms: 29.868378
+      ...
+    1..2
+ok 5 - P2-042 migration 0013 is additive on Postgres
+  ---
+  duration_ms: 30.543787
+  type: 'suite'
+  ...
+1..5
+# tests 21
+# suites 11
+# pass 21
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2558.5631
