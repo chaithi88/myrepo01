@@ -21,7 +21,7 @@ import {
   isSessionStartRefusal,
 } from './sessionStartRefusal.js';
 import {
-  RETURN_TO_CLASS_NOT_AVAILABLE,
+  RETURN_TO_CLASS_PENDING_NOTE,
   RETURN_TO_CLASS_ROUTE_IN_CONTRACT,
   isReturnToClassCandidate,
   planReturnToClass,
@@ -144,8 +144,8 @@ describe('P2-124 reopen: fixed list + Other with meaningful explanation', () => 
     }
   });
 
-  it('blocks Other with empty / whitespace / too-short explanation', () => {
-    for (const expl of ['', '   ', 'short', '123456789']) {
+  it('blocks Other with empty / whitespace / too-short explanation (P2-120a minLength 3)', () => {
+    for (const expl of ['', '   ', 'ab']) {
       const plan = planSessionReopen({
         roles: ['school_admin'],
         sessionId: 's1',
@@ -155,16 +155,19 @@ describe('P2-124 reopen: fixed list + Other with meaningful explanation', () => 
         otherExplanation: expl,
       });
       expect(plan.send).toBe(false);
-      if (!plan.send) expect(plan.code).toBe('OTHER_EXPLANATION_REQUIRED');
+      if (!plan.send) expect(plan.code).toBe('REASON_EXPLANATION_REQUIRED');
     }
-    expect(Array.from('123456789').length).toBe(REOPEN_OTHER_MIN_LENGTH - 1);
+    expect(Array.from('ab').length).toBe(REOPEN_OTHER_MIN_LENGTH - 1);
   });
 
-  it('sends the Other explanation as the audited reason (not the word Other)', () => {
+  it('sends reason=Other with reasonExplanation (P2-120a); never substitutes explanation for enum', () => {
     const expl = 'Late bus reconciliation needs an audited reopen today';
     const resolved = resolveReopenReason(REOPEN_REASON_OTHER, expl);
     expect(resolved.ok).toBe(true);
-    if (resolved.ok) expect(resolved.reason).toBe(expl);
+    if (resolved.ok) {
+      expect(resolved.reason).toBe(REOPEN_REASON_OTHER);
+      expect(resolved.reasonExplanation).toBe(expl);
+    }
     const plan = planSessionReopen({
       roles: ['school_admin'],
       sessionId: 's1',
@@ -175,9 +178,11 @@ describe('P2-124 reopen: fixed list + Other with meaningful explanation', () => 
     });
     expect(plan.send).toBe(true);
     if (plan.send) {
-      expect(plan.body.reason).toBe(expl);
-      expect(plan.body.reason).not.toBe(REOPEN_REASON_OTHER);
-      expect(plan.body.expectedVersion).toBe(7);
+      expect(plan.body).toEqual({
+        expectedVersion: 7,
+        reason: REOPEN_REASON_OTHER,
+        reasonExplanation: expl,
+      });
     }
   });
 
@@ -194,7 +199,7 @@ describe('P2-124 reopen: fixed list + Other with meaningful explanation', () => 
     choose(ui.q('reopen-reason'), REOPEN_REASON_OTHER);
     expect(ui.q('reopen-other-explanation')).toBeTruthy();
     expect((ui.q('reopen-session') as HTMLButtonElement).disabled).toBe(true);
-    expect(ui.q('session-reopen-block')?.textContent).toMatch(/OTHER_EXPLANATION_REQUIRED/);
+    expect(ui.q('session-reopen-block')?.textContent).toMatch(/REASON_EXPLANATION_REQUIRED/);
     type(ui.q('reopen-other-explanation'), 'Needs audited follow-up after late reconciliation');
     expect((ui.q('reopen-session') as HTMLButtonElement).disabled).toBe(false);
     act(() => (ui.q('reopen-session') as HTMLButtonElement).click());
@@ -202,7 +207,8 @@ describe('P2-124 reopen: fixed list + Other with meaningful explanation', () => 
       sessionId: 'bbbb2222-2222-4222-8222-222222222299',
       body: {
         expectedVersion: 5,
-        reason: 'Needs audited follow-up after late reconciliation',
+        reason: REOPEN_REASON_OTHER,
+        reasonExplanation: 'Needs audited follow-up after late reconciliation',
       },
     });
     ui.unmount();
@@ -257,18 +263,22 @@ describe('P2-124 return-to-class scaffolding (route not in contract)', () => {
     expect(isReturnToClassCandidate(dismissal('held'))).toBe(false);
   });
 
-  it('contract gap: plan never sends while route is not in OpenAPI', () => {
-    expect(RETURN_TO_CLASS_ROUTE_IN_CONTRACT).toBe(false);
+  it('P2-120a contract: plan sends exact body when fields valid (route in OpenAPI)', () => {
+    expect(RETURN_TO_CLASS_ROUTE_IN_CONTRACT).toBe(true);
     const plan = planReturnToClass({
       dismissal: dismissal('release_authorized'),
       reason: 'Student returned to classroom after false match',
       responsibleStaffId: OAKRIDGE.actorTeacher,
-      routeAvailable: true, // even if probe says yes, const gate stays false
+      roles: ['pickup_staff', 'rcc_operator'],
     });
-    expect(plan.send).toBe(false);
-    if (!plan.send) {
-      expect(plan.code).toBe('NOT_AVAILABLE');
-      expect(plan.message).toBe(RETURN_TO_CLASS_NOT_AVAILABLE);
+    expect(plan.send).toBe(true);
+    if (plan.send) {
+      expect(plan.body).toEqual({
+        expectedVersion: 3,
+        reason: 'Student returned to classroom after false match',
+        responsibleStaffId: OAKRIDGE.actorTeacher,
+      });
+      expect(plan.path).toContain('/return-to-class');
     }
   });
 
@@ -282,7 +292,8 @@ describe('P2-124 return-to-class scaffolding (route not in contract)', () => {
     if (!plan.send) expect(plan.code).toBe('HANDED_OVER');
   });
 
-  it('BatchCard shows disabled Return to class on release_authorized with gap note; never on handed_over as enabled', () => {
+  it('BatchCard offers Return to class on release_authorized (form+submit); never enables on handed_over', () => {
+    const onReturn = vi.fn();
     const d = dismissal('release_authorized');
     const ui = mount(
       createElement(BatchCard, {
@@ -296,6 +307,7 @@ describe('P2-124 return-to-class scaffolding (route not in contract)', () => {
         onHoldBatch: () => undefined,
         onHoldDismissal: () => undefined,
         onRetainDismissal: () => undefined,
+        onReturnToClass: onReturn,
         onAdvanceDismissal: () => undefined,
         onDemoStale: () => undefined,
       }),
@@ -303,9 +315,21 @@ describe('P2-124 return-to-class scaffolding (route not in contract)', () => {
     const btnWrap = ui.q(`return-to-class-${d.dismissalId}`);
     expect(btnWrap).toBeTruthy();
     const btn = btnWrap!.querySelector('button') as HTMLButtonElement;
-    expect(btn.disabled).toBe(true);
-    expect(btn.title).toMatch(/not yet available/i);
+    expect(btn.disabled).toBe(false);
     expect(ui.q(`return-to-class-gap-${d.dismissalId}`)?.textContent).toMatch(/P2-123d/);
+    act(() => btn.click());
+    type(ui.q(`return-reason-${d.dismissalId}`), 'False vehicle match — return to class');
+    choose(ui.q(`return-staff-${d.dismissalId}`), OAKRIDGE.actorTeacher);
+    const submit = Array.from(ui.host.querySelectorAll('button.chip')).find((b) =>
+      b.textContent?.includes('Submit return to class'),
+    ) as HTMLButtonElement;
+    expect(submit.disabled).toBe(false);
+    act(() => submit.click());
+    expect(onReturn).toHaveBeenCalledWith({
+      dismissal: expect.objectContaining({ dismissalId: d.dismissalId, state: 'release_authorized' }),
+      reason: 'False vehicle match — return to class',
+      responsibleStaffId: OAKRIDGE.actorTeacher,
+    });
     ui.unmount();
 
     const handed = dismissal('handed_over');
@@ -478,7 +502,29 @@ describe('P2-124 Hold/Retain: Retain collects fields; neither reads as collected
 describe('P2-124 Security N-1 unchanged', () => {
   it('explainServerCode still appends the raw server message in parentheses', () => {
     expect(explainServerCode('SESSION_DATE_ACTIVE', 'raw server detail here')).toBe(
-      'SESSION_DATE_ACTIVE: An active dismissal session already exists for this school date. A second start was refused. (raw server detail here)',
+      'SESSION_DATE_ACTIVE: An active session already exists for this school date. (raw server detail here)',
+    );
+    expect(explainServerCode('REASON_EXPLANATION_REQUIRED')).toMatch(/^REASON_EXPLANATION_REQUIRED: Other requires/);
+    expect(explainServerCode('STUDENT_UNAVAILABLE')).toMatch(/not available for car pickup/i);
+    expect(explainServerCode('HANDOFF_ALREADY_CONFIRMED')).toMatch(/Physical handoff already recorded/);
+    expect(explainServerCode('TAKEOVER_NOT_ELIGIBLE')).toMatch(/can still complete/i);
+  });
+});
+
+describe('P2-120a / ADR-013 code mapping (plain words)', () => {
+  it('maps the five new codes via explainServerCode (Security N-1 append)', () => {
+    expect(explainServerCode('SESSION_DATE_ACTIVE', 'detail')).toBe(
+      'SESSION_DATE_ACTIVE: An active session already exists for this school date. (detail)',
+    );
+    expect(explainServerCode('REASON_EXPLANATION_REQUIRED', 'detail')).toBe(
+      'REASON_EXPLANATION_REQUIRED: Other requires a meaningful explanation. (detail)',
+    );
+    expect(explainServerCode('STUDENT_UNAVAILABLE', 'detail')).toMatch(/^STUDENT_UNAVAILABLE: .* \(detail\)$/);
+    expect(explainServerCode('HANDOFF_ALREADY_CONFIRMED', 'detail')).toBe(
+      'HANDOFF_ALREADY_CONFIRMED: Physical handoff already recorded. (detail)',
+    );
+    expect(explainServerCode('TAKEOVER_NOT_ELIGIBLE', 'detail')).toBe(
+      'TAKEOVER_NOT_ELIGIBLE: Delegate pass or release can still complete. (detail)',
     );
   });
 });

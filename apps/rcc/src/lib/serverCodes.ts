@@ -44,9 +44,9 @@ export const SERVER_CODE_COPY: Record<string, string> = {
   INVALID_STATE: 'The session is not in a state that allows this action.',
   // P2-124 / P2-114a preferred name for competing same-date session start (Backend P2-123d).
   SESSION_DATE_ACTIVE:
-    'An active dismissal session already exists for this school date. A second start was refused.',
+    'An active session already exists for this school date.',
   ALREADY_ACTIVE:
-    'An active dismissal session already exists for this school date. A second start was refused.',
+    'An active session already exists for this school date.',
   IDEMPOTENCY_CONFLICT: 'This idempotency key was already used with a different body.',
   REASON_REQUIRED: 'A reason is required. A blank or spaces-only reason is not accepted.',
   CLOSE_EFFECT_FORBIDDEN: 'Close and reopen do not clear holds, resolve cases, or mark collected.',
@@ -84,6 +84,12 @@ export const SERVER_CODE_COPY: Record<string, string> = {
   RESOLUTION_ACTION_BLOCKED: 'The mapped action is blocked because its workflow is missing.',
   EVIDENCE_REQUIRED: 'Approved evidence is required and no evidence registry exists.',
   RESPONSIBLE_STAFF_INVALID: 'Responsible staff must be active staff at this school.',
+  // P2-120a / ADR-013 (Chandra 2026-11-07)
+  REASON_EXPLANATION_REQUIRED: 'Other requires a meaningful explanation.',
+  STUDENT_UNAVAILABLE:
+    'Student is not available for car pickup (absent or dismissed another way).',
+  HANDOFF_ALREADY_CONFIRMED: 'Physical handoff already recorded.',
+  TAKEOVER_NOT_ELIGIBLE: 'Delegate pass or release can still complete.',
 };
 
 export function explainServerCode(code: string, message?: string, fallback = 'The server refused the request.'): string {
@@ -107,13 +113,15 @@ export const NON_CONFLICT_409 = new Set([
   'PROPOSAL_SUPERSEDED',
   'SECONDARY_APPROVAL_STALE',
   'NO_ELIGIBLE_REVIEWER',
-  // P2-124: competing same-date session start (Backend P2-123d / P2-114a).
+  // P2-124 / P2-120a: competing same-date session start (Backend P2-123d).
   'SESSION_DATE_ACTIVE',
   'ALREADY_ACTIVE',
-  // INVALID_STATE on create/start is handled as a refusal in openAndStartSession via
-  // isSessionStartRefusal; listed here so classifyLiveError also treats it as refusal when
-  // surfaced through the shared path.
+  // INVALID_STATE: classed as refusal (not stale conflict) so QA/Security can check (P2-124).
   'INVALID_STATE',
+  // P2-120a ADR-013
+  'STUDENT_UNAVAILABLE',
+  'HANDOFF_ALREADY_CONFIRMED',
+  'TAKEOVER_NOT_ELIGIBLE',
 ]);
 
 export function isRefusalNotConflict(status: number, code: string): boolean {

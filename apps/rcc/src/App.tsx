@@ -165,6 +165,7 @@ function LiveWorkspace() {
                 onHoldBatch={() => void live.holdBatch(b)}
                 onHoldDismissal={(d) => void live.holdDismissal(d)}
                 onRetainDismissal={(request) => void live.retainDismissal(request)}
+                onReturnToClass={(request) => void live.returnToClass(request)}
                 onAdvanceDismissal={(d, visitId) =>
                   void live.advanceDismissalToHandover(d, visitId)
                 }

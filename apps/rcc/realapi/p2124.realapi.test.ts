@@ -92,12 +92,12 @@ afterAll(async () => {
 });
 
 describe('P2-124 real cloud-api: harness', () => {
-  it('uses an ephemeral port (not 4000/5173); userOakRcc keeps seeded roles; return-to-class not in contract', async () => {
+  it('uses an ephemeral port (not 4000/5173); userOakRcc keeps seeded roles; return-to-class is in contract', async () => {
     expect(port).toBeGreaterThan(0);
     expect([4000, 5173]).not.toContain(port);
     const roles = await rolesOf(as(IDS.userOakRcc));
     expect(roles.slice().sort()).toEqual(['pickup_staff', 'rcc_operator']);
-    expect(RETURN_TO_CLASS_ROUTE_IN_CONTRACT).toBe(false);
+    expect(RETURN_TO_CLASS_ROUTE_IN_CONTRACT).toBe(true);
     // Driver marker for TCP pg proof (CLOUD_DB_DRIVER).
     const driver = process.env.CLOUD_DB_DRIVER ?? 'sqljs';
     expect(['sqljs', 'pg', 'pglite', undefined].includes(driver) || typeof driver === 'string').toBe(true);
@@ -105,8 +105,8 @@ describe('P2-124 real cloud-api: harness', () => {
   });
 });
 
-describe('P2-124 real cloud-api: reopen with Other explanation', () => {
-  it('school_admin reopens with Other explanation as the audited reason; fixed list still works', async () => {
+describe('P2-124 real cloud-api: reopen planner (P2-120a) + fixed-list live reopen', () => {
+  it('planner emits Other+reasonExplanation; live fixed-list reopen works; Other body still 422 on this server', async () => {
     const sessionId = await newSession('2027-07-11');
     const admin = as(IDS.userOakAdmin);
     const d1 = await insertDismissal(sessionId, IDS.studentAlice, 'absent');
@@ -124,6 +124,8 @@ describe('P2-124 real cloud-api: reopen with Other explanation', () => {
     expect(closed.session.status).toBe('closed');
 
     s = await serverSession(admin, sessionId);
+    // P2-120a contracted body (planner). Live Other+reasonExplanation is PENDING Backend P2-123d
+    // (this server 422 VALIDATION "Unexpected field reasonExplanation").
     const otherPlan = planSessionReopen({
       roles: ['school_admin'],
       sessionId,
@@ -134,17 +136,32 @@ describe('P2-124 real cloud-api: reopen with Other explanation', () => {
     });
     expect(otherPlan.send).toBe(true);
     if (!otherPlan.send) throw new Error(otherPlan.message);
-    expect(otherPlan.body.reason).toBe('Audited reopen after late disposition correction');
-    expect(otherPlan.body.reason).not.toBe(REOPEN_REASON_OTHER);
+    expect(otherPlan.body).toEqual({
+      expectedVersion: s.version,
+      reason: REOPEN_REASON_OTHER,
+      reasonExplanation: 'Audited reopen after late disposition correction',
+    });
+    const otherErr = await apiError(admin.reopenSession(sessionId, otherPlan.body));
+    expect(otherErr.status).toBe(422);
+    expect(otherErr.code).toBe('VALIDATION');
+    expect(otherErr.serverMessage).toMatch(/reasonExplanation/i);
 
-    const reopened = await admin.reopenSession(sessionId, otherPlan.body);
+    // Fixed list still accepted on this closed session (as-built).
+    const fixed = planSessionReopen({
+      roles: ['school_admin'],
+      sessionId,
+      sessionStatus: s.status,
+      serverVersion: s.version,
+      reason: REOPEN_REASONS[1],
+    });
+    if (!fixed.send) throw new Error(fixed.message);
+    const reopened = await admin.reopenSession(sessionId, fixed.body);
     expect(reopened.session.status).toBe('reopened');
     expect(reopened.closureReportUnchanged).toBe(true);
     expect(reopened.replaysCommands).toBe(false);
     expect(reopened.restoresConsumedAuthorizations).toBe(false);
     expect(reopened.changesHandoffStatus).toBe(false);
 
-    // Fixed list still accepted on a fresh closed session.
     const sessionId2 = await newSession('2027-07-12');
     await insertDismissal(sessionId2, IDS.studentBob, 'handed_over');
     expect(countsAsVehiclePickupRelease('handed_over')).toBe(true);
@@ -155,15 +172,15 @@ describe('P2-124 real cloud-api: reopen with Other explanation', () => {
       unresolvedCaseAcknowledgements: [],
     });
     s2 = await serverSession(admin, sessionId2);
-    const fixed = planSessionReopen({
+    const fixed2 = planSessionReopen({
       roles: ['school_admin'],
       sessionId: sessionId2,
       sessionStatus: s2.status,
       serverVersion: s2.version,
-      reason: REOPEN_REASONS[1],
+      reason: REOPEN_REASONS[0],
     });
-    if (!fixed.send) throw new Error(fixed.message);
-    const r2 = await admin.reopenSession(sessionId2, fixed.body);
+    if (!fixed2.send) throw new Error(fixed2.message);
+    const r2 = await admin.reopenSession(sessionId2, fixed2.body);
     expect(r2.session.status).toBe('reopened');
   });
 });

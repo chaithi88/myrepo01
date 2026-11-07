@@ -31,7 +31,7 @@ export interface SessionCloseRequest {
 
 export interface SessionReopenRequest {
   sessionId: string;
-  body: { expectedVersion: number; reason: string };
+  body: { expectedVersion: number; reason: string; reasonExplanation?: string };
 }
 
 /** Unresolved server cases that need an acknowledgement at close. */

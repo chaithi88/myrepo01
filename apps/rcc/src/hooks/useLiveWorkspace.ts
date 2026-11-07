@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { buildDismissalHoldBody } from '../lib/holdBody.js';
 import { buildRetainDismissalBody } from '../lib/retainBody.js';
 import { explainCompetingSessionRefusal, isSessionStartRefusal } from '../lib/sessionStartRefusal.js';
+import { planReturnToClass } from '../lib/returnToClass.js';
 import { explainAlreadyConsumed, explainNetworkFailure, explainServerCode, isAlreadyConsumed } from '../lib/serverCodes.js';
 import { classifyLiveError } from '../lib/liveErrorClass.js';
 import { resolveSchoolDate, schoolTimezoneFromServer } from '../lib/schoolDate.js';
@@ -635,6 +636,41 @@ export function useLiveWorkspace() {
     [client, highImpactDisabled, reloadSessionLists, runAction, session],
   );
 
+  const returnToClass = useCallback(
+    async (request: {
+      dismissal: DismissalDto;
+      reason: string;
+      responsibleStaffId: string;
+    }) => {
+      if (!session || highImpactDisabled) return;
+      const meRoles =
+        me?.memberships.find((m) => m.schoolId === client.schoolId)?.roles ?? [];
+      const plan = planReturnToClass({
+        dismissal: request.dismissal,
+        reason: request.reason,
+        responsibleStaffId: request.responsibleStaffId,
+        roles: meRoles,
+      });
+      if (!plan.send) {
+        setError(plan.message);
+        setAction({ phase: 'failed', label: 'return to class', detail: plan.message });
+        return;
+      }
+      await runAction('return to class', async () => {
+        const res = await client.returnToClass(request.dismissal.dismissalId, plan.body);
+        // After success: prior release permission is invalid (contract).
+        setError(null);
+        setAction({
+          phase: 'committed',
+          label: 'return to class',
+          detail: `releasePermissionInvalidated=${res.releasePermissionInvalidated}; state=${res.state}`,
+        });
+        await reloadSessionLists(session.sessionId);
+      });
+    },
+    [client, highImpactDisabled, me, reloadSessionLists, runAction, session],
+  );
+
   const advanceDismissalToHandover = useCallback(
     async (dismissal: DismissalDto, visitId: string) => {
       if (highImpactDisabled) return;
@@ -770,6 +806,7 @@ export function useLiveWorkspace() {
     holdBatch,
     holdDismissal,
     retainDismissal,
+    returnToClass,
     advanceDismissalToHandover,
     authorizeExit,
     demoStaleConflict,

@@ -44,10 +44,10 @@ export const REOPEN_REASON_OTHER = 'Other' as const;
 export const REOPEN_REASON_CHOICES = [...REOPEN_REASONS, REOPEN_REASON_OTHER] as const;
 
 /** Meaningful explanation minimum (Unicode code points). Whitespace-only fails earlier. */
-export const REOPEN_OTHER_MIN_LENGTH = 10;
+export const REOPEN_OTHER_MIN_LENGTH = 3;
 
 export const REOPEN_OTHER_HELP =
-  'Other requires a meaningful explanation (at least 10 characters, not only spaces). That text is the audited reopen reason.';
+  'Other requires a meaningful explanation (reasonExplanation, at least 3 characters, not only spaces). Sent with reason=Other.';
 
 /**
  * P2-044 example acknowledgement lines. Since P2-070 the fields are free text (contract shape);
@@ -238,7 +238,7 @@ export type SessionReopenPlan =
       code: 'OK';
       message: string;
       path: string;
-      body: { expectedVersion: number; reason: string };
+      body: ReopenSessionBody;
     }
   | {
       send: false;
@@ -247,18 +247,23 @@ export type SessionReopenPlan =
         | 'VERSION_REQUIRED'
         | 'NOT_CLOSED'
         | 'REASON_REQUIRED'
-        | 'OTHER_EXPLANATION_REQUIRED'
+        | 'REASON_EXPLANATION_REQUIRED'
         | 'OFFLINE';
       message: string;
     };
 
 /** Resolve the audit reason string from a fixed choice or Other + explanation. */
+export type ReopenSessionBody =
+  | { expectedVersion: number; reason: (typeof REOPEN_REASONS)[number] }
+  | { expectedVersion: number; reason: typeof REOPEN_REASON_OTHER; reasonExplanation: string };
+
 export function resolveReopenReason(choice: string, otherExplanation: string = ''): {
   ok: true;
   reason: string;
+  reasonExplanation?: string;
 } | {
   ok: false;
-  code: 'REASON_REQUIRED' | 'OTHER_EXPLANATION_REQUIRED';
+  code: 'REASON_REQUIRED' | 'REASON_EXPLANATION_REQUIRED';
   message: string;
 } {
   if (isChoice(choice, REOPEN_REASONS)) {
@@ -269,26 +274,26 @@ export function resolveReopenReason(choice: string, otherExplanation: string = '
     if (!expl) {
       return {
         ok: false,
-        code: 'OTHER_EXPLANATION_REQUIRED',
+        code: 'REASON_EXPLANATION_REQUIRED',
         message:
-          'OTHER_EXPLANATION_REQUIRED: Other needs a meaningful explanation (not empty or only spaces). No request will be sent.',
+          'REASON_EXPLANATION_REQUIRED: Other requires a meaningful explanation. No request will be sent.',
       };
     }
     if (Array.from(expl).length < REOPEN_OTHER_MIN_LENGTH) {
       return {
         ok: false,
-        code: 'OTHER_EXPLANATION_REQUIRED',
-        message: `OTHER_EXPLANATION_REQUIRED: explanation is ${Array.from(expl).length} characters; need at least ${REOPEN_OTHER_MIN_LENGTH}. No request will be sent.`,
+        code: 'REASON_EXPLANATION_REQUIRED',
+        message: `REASON_EXPLANATION_REQUIRED: explanation is ${Array.from(expl).length} characters; need at least ${REOPEN_OTHER_MIN_LENGTH}. No request will be sent.`,
       };
     }
     if (Array.from(expl).length > ACK_TEXT_MAX_LENGTH) {
       return {
         ok: false,
-        code: 'OTHER_EXPLANATION_REQUIRED',
-        message: `OTHER_EXPLANATION_REQUIRED: explanation is ${Array.from(expl).length} characters; the limit is ${ACK_TEXT_MAX_LENGTH}. No request will be sent.`,
+        code: 'REASON_EXPLANATION_REQUIRED',
+        message: `REASON_EXPLANATION_REQUIRED: explanation is ${Array.from(expl).length} characters; the limit is ${ACK_TEXT_MAX_LENGTH}. No request will be sent.`,
       };
     }
-    return { ok: true, reason: expl };
+    return { ok: true, reason: REOPEN_REASON_OTHER, reasonExplanation: expl };
   }
   return {
     ok: false,
@@ -337,11 +342,22 @@ export function planSessionReopen(input: {
   if (!resolved.ok) {
     return { send: false, code: resolved.code, message: resolved.message };
   }
+  const body: ReopenSessionBody =
+    resolved.reason === REOPEN_REASON_OTHER && resolved.reasonExplanation
+      ? {
+          expectedVersion: input.serverVersion,
+          reason: REOPEN_REASON_OTHER,
+          reasonExplanation: resolved.reasonExplanation,
+        }
+      : {
+          expectedVersion: input.serverVersion,
+          reason: resolved.reason as (typeof REOPEN_REASONS)[number],
+        };
   return {
     send: true,
     code: 'OK',
     message: `POST /v1/sessions/{sessionId}/reopen as school_admin with server version ${input.serverVersion}. ${REOPEN_DOES_NOT}`,
     path: `/v1/sessions/${encodeURIComponent(input.sessionId)}/reopen`,
-    body: { expectedVersion: input.serverVersion, reason: resolved.reason },
+    body,
   };
 }

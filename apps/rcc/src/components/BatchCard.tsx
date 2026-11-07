@@ -21,7 +21,7 @@ import {
 } from '../lib/retainBody.js';
 import {
   RETURN_TO_CLASS_AFTER_NOTE,
-  RETURN_TO_CLASS_NOT_AVAILABLE,
+  RETURN_TO_CLASS_PENDING_NOTE,
   isReturnToClassCandidate,
   planReturnToClass,
 } from '../lib/returnToClass.js';
@@ -64,6 +64,12 @@ export function BatchCard(props: {
   onHoldDismissal: (d: DismissalDto) => void;
   /** P2-124: Retain collects reason + staff + safe disposition (not hardcoded). */
   onRetainDismissal: (request: RetainDismissalRequest) => void;
+  /** P2-124 / P2-120a: return-to-class (contracted; Backend P2-123d implements). */
+  onReturnToClass?: (request: {
+    dismissal: DismissalDto;
+    reason: string;
+    responsibleStaffId: string;
+  }) => void;
   onAdvanceDismissal: (d: DismissalDto, visitId: string) => void;
   onDemoStale: () => void;
   /** dismissalId → server 409 VISIT_DISASSOCIATED handoff refusal text. */
@@ -206,6 +212,7 @@ export function BatchCard(props: {
             reason: returnFor === d.dismissalId ? returnReason : '',
             responsibleStaffId: returnFor === d.dismissalId ? returnStaff : '',
           });
+          // roles omitted here: BatchCard is Live (rcc_operator+pickup_staff); Live hook enforces.
           const retainOpen = retainFor === d.dismissalId;
           const retainPlan = retainOpen
             ? buildRetainDismissalBody({
@@ -273,13 +280,14 @@ export function BatchCard(props: {
                 <span data-testid={`return-to-class-${d.dismissalId}`}>
                   <ActionChip
                     label="Return to class"
-                    disabled
+                    disabled={d.state === 'handed_over' || props.highImpactDisabled}
                     title={
                       d.state === 'handed_over'
                         ? 'Never offered for a handed-over student'
-                        : RETURN_TO_CLASS_NOT_AVAILABLE
+                        : 'POST /v1/dismissals/:id/return-to-class (P2-120a); Backend P2-123d'
                     }
                     onClick={() => {
+                      if (d.state === 'handed_over') return;
                       setReturnFor(d.dismissalId);
                       setReturnReason('');
                       setReturnStaff('');
@@ -290,7 +298,7 @@ export function BatchCard(props: {
               ) : null}
               {returnCandidate ? (
                 <span className="hint" data-testid={`return-to-class-gap-${d.dismissalId}`}>
-                  {RETURN_TO_CLASS_NOT_AVAILABLE} {RETURN_TO_CLASS_AFTER_NOTE}
+                  {RETURN_TO_CLASS_PENDING_NOTE} {RETURN_TO_CLASS_AFTER_NOTE}
                 </span>
               ) : null}
               {retainOpen ? (
@@ -379,11 +387,26 @@ export function BatchCard(props: {
                       ))}
                     </select>
                   </label>
+                  {!returnPlan.send ? (
+                    <p data-testid={`return-block-${d.dismissalId}`}>{returnPlan.message}</p>
+                  ) : null}
                   <ActionChip
                     label="Submit return to class"
-                    disabled
-                    title={RETURN_TO_CLASS_NOT_AVAILABLE}
-                    onClick={() => undefined}
+                    disabled={props.highImpactDisabled || !returnPlan.send || !props.onReturnToClass}
+                    title={
+                      returnPlan.send
+                        ? 'POST /v1/dismissals/:id/return-to-class'
+                        : returnPlan.message
+                    }
+                    onClick={() => {
+                      if (!returnPlan.send || !props.onReturnToClass) return;
+                      props.onReturnToClass({
+                        dismissal: d,
+                        reason: returnPlan.body.reason,
+                        responsibleStaffId: returnPlan.body.responsibleStaffId,
+                      });
+                      setReturnFor(null);
+                    }}
                   />
                   <ActionChip label="Cancel" onClick={() => setReturnFor(null)} />
                 </div>
