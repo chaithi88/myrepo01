@@ -1,0 +1,39 @@
+
+ RUN  v4.1.11 /workspace/rideguard-wt-rcc-p2124b/apps/rcc
+
+ ✓ realapi/p2096.realapi.test.ts > P2-096 real cloud-api: harness > ephemeral port (not 4000/5173); userOakRcc keeps its seeded roles and is not an exception_operator 23ms
+ × realapi/p2096.realapi.test.ts > P2-096 area 1: guardian Enhanced pickup, no delegation (partyType only) > live, outcome and handoff surfaces agree; nothing assumes a delegation id; Standard/Enhanced labels only 31ms
+   → expected 'DRIVER_VERIFICATION_REQUIRED' to be 'AUTHORIZATION_INVALID' // Object.is equality
+ ✓ realapi/p2096.realapi.test.ts > P2-096 area 2: session close and reopen (school_admin only) > VERSION_REQUIRED (planner + server), STALE_VERSION on close, reopen needs a reason (planner + server 422 REASON_REQUIRED) 82ms
+ ✓ realapi/p2096.realapi.test.ts > P2-096 area 2: session close and reopen (school_admin only) > PRD-009.2: 409 DISPOSITION_INCOMPLETE — generic message when details are absent (1fe6030); the list when Backend P2-094 sends them 24ms
+ ✓ realapi/p2096.realapi.test.ts > P2-096 area 3: secondary review — a named reviewer is never shown as approval > named reviewer, proposal, self-approval refused, approval by a different eligible person; rendered from the real review 115ms
+ ✓ realapi/p2096.realapi.test.ts > P2-096 area 5: rcc_operator sees Hold read-only > the held row shows the server reason and responsible staff, has no clear/override control, and rendering sends nothing 29ms
+ ✓ realapi/p2096.realapi.test.ts > P2-096 area 6: stale and disconnected handling > snapshot age: fresh from the server, stale after recommendedStaleAfterMs, stale when the stream is disconnected 13ms
+ ✓ realapi/p2096.realapi.test.ts > P2-096 area 6: stale and disconnected handling > lost connection: OFFLINE, offline screen, every high-impact action disabled 17ms
+ ✓ realapi/p2096.realapi.test.ts > P2-096 area 6: stale and disconnected handling > stale data: a write on an old version is a conflict, the view goes stale, nothing changes, and every mutate control is disabled 33ms
+ ✓ realapi/p2096.realapi.test.ts > P2-096 guardrails across this file > no exception resolve, no guardian-only or guardian-arrival route, never ports 4000/5173 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  realapi/p2096.realapi.test.ts > P2-096 area 1: guardian Enhanced pickup, no delegation (partyType only) > live, outcome and handoff surfaces agree; nothing assumes a delegation id; Standard/Enhanced labels only
+AssertionError: expected 'DRIVER_VERIFICATION_REQUIRED' to be 'AUTHORIZATION_INVALID' // Object.is equality
+
+Expected: "AUTHORIZATION_INVALID"
+Received: "DRIVER_VERIFICATION_REQUIRED"
+
+ ❯ realapi/p2096.realapi.test.ts:225:26
+    223|     const refused = await apiError(handoffOrBlock(rcc, { dismissalId, …
+    224|     expect(refused.status).toBe(403);
+    225|     expect(refused.code).toBe('AUTHORIZATION_INVALID');
+       |                          ^
+    226|     expect(classifyLiveError(refused)).toBe('refusal');
+    227|     expect(explainServerCode(refused.code)).toMatch(/guardian or deleg…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 9 passed (10)
+   Start at  17:07:08
+   Duration  1.41s (transform 554ms, setup 0ms, import 749ms, tests 504ms, environment 0ms)
+

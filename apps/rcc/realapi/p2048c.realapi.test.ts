@@ -453,6 +453,8 @@ describe('P2-048c real cloud-api: VISIT_DISASSOCIATED on the RCC handoff call', 
   });
 
   it('a normal visit still hands off through the same helper', async () => {
+    // C1 (CHANDRA_DECISIONS_2026-11-07 item 2): Standard handoff requires a recorded eligible
+    // pickup party (visit_party + active guardian relationship). Use Oak Jordan + Avery (seeded).
     const sessionId = await newSession();
     const rcc = as(IDS.userOakRcc);
     const visitId = randomUUID();
@@ -465,9 +467,14 @@ describe('P2-048c real cloud-api: VISIT_DISASSOCIATED on the RCC handoff call', 
     await db.run(
       `INSERT INTO student_dismissal (id, tenant_id, school_id, session_id, student_id, visit_id, state, version)
        VALUES (?, ?, ?, ?, ?, NULL, 'ready_for_pickup', 1)`,
-      [dismissalId, IDS.tenant, IDS.schoolOak, sessionId, IDS.studentCarol],
+      [dismissalId, IDS.tenant, IDS.schoolOak, sessionId, IDS.studentJordan],
     );
-    await db.run(`INSERT INTO visit_student (visit_id, student_id) VALUES (?, ?)`, [visitId, IDS.studentCarol]);
+    await db.run(`INSERT INTO visit_student (visit_id, student_id) VALUES (?, ?)`, [visitId, IDS.studentJordan]);
+    await db.run(
+      `INSERT INTO visit_party (id, tenant_id, school_id, visit_id, student_id, guardian_user_id, delegation_id, actor_id, actor_role, source)
+       VALUES (?, ?, ?, ?, ?, ?, NULL, ?, 'pickup_staff', 'checkpoint_confirm')`,
+      [randomUUID(), IDS.tenant, IDS.schoolOak, visitId, IDS.studentJordan, IDS.userOakGuardianAvery, IDS.userOakRcc],
+    );
     const d = await handoffOrBlock(rcc, { dismissalId, version: 1 }, visitId);
     expect(d.state).toBe('release_authorized');
   });
