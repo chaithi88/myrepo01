@@ -1,0 +1,94 @@
+TAP version 13
+# Subtest: P2-108d item 7: same-key concurrent createDelegation (real HTTP, TCP pg)
+    # Subtest: CC-2 same key + same body, 2 simultaneous: 24 rounds, every round passes, zero 5xx
+    ok 1 - CC-2 same key + same body, 2 simultaneous: 24 rounds, every round passes, zero 5xx
+      ---
+      duration_ms: 596.563113
+      ...
+    # Subtest: CC-3 same key + same body, 3 simultaneous: 24 rounds, every round passes, zero 5xx
+    ok 2 - CC-3 same key + same body, 3 simultaneous: 24 rounds, every round passes, zero 5xx
+      ---
+      duration_ms: 61565.301154
+      ...
+    # Subtest: CC-M2 same key + DIFFERENT bodies, 2 simultaneous: 24 rounds, every round passes, zero 5xx
+    ok 3 - CC-M2 same key + DIFFERENT bodies, 2 simultaneous: 24 rounds, every round passes, zero 5xx
+      ---
+      duration_ms: 189.944126
+      ...
+    # Subtest: CC-M3 same key + DIFFERENT bodies, 3 simultaneous: 24 rounds, every round passes, zero 5xx
+    ok 4 - CC-M3 same key + DIFFERENT bodies, 3 simultaneous: 24 rounds, every round passes, zero 5xx
+      ---
+      duration_ms: 193.95978
+      ...
+    1..4
+ok 1 - P2-108d item 7: same-key concurrent createDelegation (real HTTP, TCP pg)
+  ---
+  duration_ms: 63423.218231
+  type: 'suite'
+  ...
+# Subtest: P2-108d item 2: delegation journey with same-key create replay (real HTTP, TCP pg)
+    # Subtest: D1 Parent creates delegation (Avery -> Jordan) with Idempotency-Key -> 201 with claimToken
+    ok 1 - D1 Parent creates delegation (Avery -> Jordan) with Idempotency-Key -> 201 with claimToken
+      ---
+      duration_ms: 25.946273
+      ...
+    # Subtest: D2 same key + same body replay -> 2xx, same delegationId, NO claimToken, no new delegation/claim row
+    ok 2 - D2 same key + same body replay -> 2xx, same delegationId, NO claimToken, no new delegation/claim row
+      ---
+      duration_ms: 6.260131
+      ...
+    # Subtest: D3 delegate claims with the FIRST-201 token: resolve eligible, approve-access 200, presentation 200 (opaqueToken)
+    ok 3 - D3 delegate claims with the FIRST-201 token: resolve eligible, approve-access 200, presentation 200 (opaqueToken)
+      ---
+      duration_ms: 34.877231
+      ...
+    # Subtest: D4 Teacher-side QR validate (enhanced_verifier) -> 200 valid, not consumed
+    ok 4 - D4 Teacher-side QR validate (enhanced_verifier) -> 200 valid, not consumed
+      ---
+      duration_ms: 11.433305
+      ...
+    # Subtest: D5 reserve (pickup_staff) -> 200 partyType delegate with this delegationId
+    ok 5 - D5 reserve (pickup_staff) -> 200 partyType delegate with this delegationId
+      ---
+      duration_ms: 16.201742
+      ...
+    # Subtest: D6 commit -> 200 delegationState consumed
+    ok 6 - D6 commit -> 200 delegationState consumed
+      ---
+      duration_ms: 11.240156
+      ...
+    # Subtest: D7 Teacher verification (enhanced_verifier) -> 201
+    ok 7 - D7 Teacher verification (enhanced_verifier) -> 201
+      ---
+      duration_ms: 12.492006
+      ...
+    # Subtest: D8 handoff with delegationId -> 200 release_authorized with the commit
+    ok 8 - D8 handoff with delegationId -> 200 release_authorized with the commit
+      ---
+      duration_ms: 18.221812
+      ...
+    # Subtest: D9 physical handoff -> 200 handed_over
+    ok 9 - D9 physical handoff -> 200 handed_over
+      ---
+      duration_ms: 13.903404
+      ...
+    # Subtest: D10 claim outcome consumed; QR no longer valid; delegation consumed; a further same-key replay still has no claimToken
+    ok 10 - D10 claim outcome consumed; QR no longer valid; delegation consumed; a further same-key replay still has no claimToken
+      ---
+      duration_ms: 13.835763
+      ...
+    1..10
+ok 2 - P2-108d item 2: delegation journey with same-key create replay (real HTTP, TCP pg)
+  ---
+  duration_ms: 1008.827683
+  type: 'suite'
+  ...
+1..2
+# tests 14
+# suites 2
+# pass 14
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 65269.518426

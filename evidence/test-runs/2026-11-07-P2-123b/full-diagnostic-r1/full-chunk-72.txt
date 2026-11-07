@@ -1,0 +1,626 @@
+TAP version 13
+# P2-123d seed duplicate preflight sqljs: []
+# Subtest: P2-123d session/release recovery (sqljs)
+    # Subtest: seed has no duplicate active school/local-date sessions (preflight only)
+    ok 1 - seed has no duplicate active school/local-date sessions (preflight only)
+      ---
+      duration_ms: 1.905346
+      ...
+    # Subtest: one active per school/date: second start409 SESSION_DATE_ACTIVE
+    ok 2 - one active per school/date: second start409 SESSION_DATE_ACTIVE
+      ---
+      duration_ms: 19.356942
+      ...
+    # Subtest: DB constraint rejects direct duplicate active insert
+    ok 3 - DB constraint rejects direct duplicate active insert
+      ---
+      duration_ms: 1.635397
+      ...
+    # Subtest: pg race:12 rounds competing starts; exactly one200 one409, one active row
+    ok 4 - pg race:12 rounds competing starts; exactly one200 one409, one active row
+      ---
+      duration_ms: 41.95845
+      ...
+    # Subtest: reopen Other requires trim(explanation)>=10 before writes
+    ok 5 - reopen Other requires trim(explanation)>=10 before writes
+      ---
+      duration_ms: 2.453817
+      ...
+    # Subtest: absent: both reserve routes, both commits, handoff and confirm refuse STUDENT_UNAVAILABLE
+    ok 6 - absent: both reserve routes, both commits, handoff and confirm refuse STUDENT_UNAVAILABLE
+      ---
+      duration_ms: 25.60415
+      ...
+    # Subtest: dismissed_other_method: both reserve routes, both commits, handoff and confirm refuse STUDENT_UNAVAILABLE
+    ok 7 - dismissed_other_method: both reserve routes, both commits, handoff and confirm refuse STUDENT_UNAVAILABLE
+      ---
+      duration_ms: 15.831097
+      ...
+    # Subtest: return-to-class atomically invalidates old commit, preserves history, fresh guardian authorization required
+    not ok 8 - return-to-class atomically invalidates old commit, preserves history, fresh guardian authorization required
+      ---
+      duration_ms: 14.005081
+      location: '/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/session-recovery-p2-123d.test.ts:5:6362'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"DRIVER_VERIFICATION_REQUIRED","message":"Enhanced Security requires driver verification","requestId":"req_mw6xteex_uutlsz"}
+        
+        403 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        releaseGuardian (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/session-recovery-p2-123d.test.ts:141:508)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/session-recovery-p2-123d.test.ts:159:133)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: physical handoff can never be returned or erased
+    not ok 9 - physical handoff can never be returned or erased
+      ---
+      duration_ms: 11.924094
+      location: '/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/session-recovery-p2-123d.test.ts:5:7115'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"DRIVER_VERIFICATION_REQUIRED","message":"Enhanced Security requires driver verification","requestId":"req_mw6xtefe_xgwdp7"}
+        
+        403 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        releaseGuardian (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/session-recovery-p2-123d.test.ts:141:508)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/session-recovery-p2-123d.test.ts:160:74)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: pg race:12 rounds return-to-class versus physical confirm, one winner and no erased handoff
+    not ok 10 - pg race:12 rounds return-to-class versus physical confirm, one winner and no erased handoff
+      ---
+      duration_ms: 9.144469
+      location: '/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/session-recovery-p2-123d.test.ts:5:7472'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"DRIVER_VERIFICATION_REQUIRED","message":"Enhanced Security requires driver verification","requestId":"req_mw6xtefn_w6xg5k"}
+        
+        403 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        releaseGuardian (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/session-recovery-p2-123d.test.ts:141:508)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/session-recovery-p2-123d.test.ts:161:139)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: P2-120b padded short explanation is refused before session reads and no idempotency record stored
+    ok 11 - P2-120b padded short explanation is refused before session reads and no idempotency record stored
+      ---
+      duration_ms: 3.383591
+      ...
+    # Subtest: audited Other reopen preserves original closure report; reopened session occupies operational slot
+    ok 12 - audited Other reopen preserves original closure report; reopened session occupies operational slot
+      ---
+      duration_ms: 4.427802
+      ...
+    # Subtest: pg race: two audited reopens on same date preserve both reports, exactly one operational session
+    ok 13 - pg race: two audited reopens on same date preserve both reports, exactly one operational session
+      ---
+      duration_ms: 3.705834
+      ...
+    # Subtest: return-to-class refuses cached old permission; same visit can obtain genuinely fresh guardian authorization
+    not ok 14 - return-to-class refuses cached old permission; same visit can obtain genuinely fresh guardian authorization
+      ---
+      duration_ms: 8.075105
+      location: '/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/session-recovery-p2-123d.test.ts:5:10540'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"DRIVER_VERIFICATION_REQUIRED","message":"Enhanced Security requires driver verification","requestId":"req_mw6xteg7_k84l20"}
+        
+        403 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        releaseGuardian (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/session-recovery-p2-123d.test.ts:141:508)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/session-recovery-p2-123d.test.ts:172:133)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: delegated return-to-class preserves consumed grant history; old presentation/reserve/commit cannot revive it
+    not ok 15 - delegated return-to-class preserves consumed grant history; old presentation/reserve/commit cannot revive it
+      ---
+      duration_ms: 12.539122
+      location: '/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/session-recovery-p2-123d.test.ts:5:11954'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"DRIVER_VERIFICATION_REQUIRED","message":"Enhanced Security requires driver verification","requestId":"req_mw6xtegg_us5s4s"}
+        
+        403 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/session-recovery-p2-123d.test.ts:176:698)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: closed dated session requires reopen, not a replacement start
+    ok 16 - closed dated session requires reopen, not a replacement start
+      ---
+      duration_ms: 2.196487
+      ...
+    # Subtest: reserve revalidates disposition after initial availability read
+    ok 17 - reserve revalidates disposition after initial availability read
+      ---
+      duration_ms: 4.779481
+      ...
+    # Subtest: return-to-class lost-ack replay is one audited effect and changed body refuses reuse
+    not ok 18 - return-to-class lost-ack replay is one audited effect and changed body refuses reuse
+      ---
+      duration_ms: 7.88026
+      location: '/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/session-recovery-p2-123d.test.ts:5:14472'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"DRIVER_VERIFICATION_REQUIRED","message":"Enhanced Security requires driver verification","requestId":"req_mw6xtegy_mrgges"}
+        
+        403 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        releaseGuardian (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/session-recovery-p2-123d.test.ts:141:508)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/session-recovery-p2-123d.test.ts:187:10)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: return-to-class keeps role/school/named-staff/version checks, no side effects on refusal
+    not ok 19 - return-to-class keeps role/school/named-staff/version checks, no side effects on refusal
+      ---
+      duration_ms: 8.355609
+      location: '/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/session-recovery-p2-123d.test.ts:5:15353'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"DRIVER_VERIFICATION_REQUIRED","message":"Enhanced Security requires driver verification","requestId":"req_mw6xteh7_2or4yl"}
+        
+        403 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        releaseGuardian (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/session-recovery-p2-123d.test.ts:141:508)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/session-recovery-p2-123d.test.ts:191:10)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: return-to-class rejects old verification even with exactly tied clock timestamps
+    not ok 20 - return-to-class rejects old verification even with exactly tied clock timestamps
+      ---
+      duration_ms: 8.452567
+      location: '/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/session-recovery-p2-123d.test.ts:5:16286'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"DRIVER_VERIFICATION_REQUIRED","message":"Enhanced Security requires driver verification","requestId":"req_mw6xtehf_ggry1l"}
+        
+        403 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        releaseGuardian (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/session-recovery-p2-123d.test.ts:141:508)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/session-recovery-p2-123d.test.ts:196:10)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    1..20
+not ok 1 - P2-123d session/release recovery (sqljs)
+  ---
+  duration_ms: 375.841251
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/session-recovery-p2-123d.test.ts:1:740'
+  failureType: 'subtestsFailed'
+  error: '8 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# P2-123d seed duplicate preflight pglite: []
+# Subtest: P2-123d session/release recovery (pglite)
+    # Subtest: seed has no duplicate active school/local-date sessions (preflight only)
+    ok 1 - seed has no duplicate active school/local-date sessions (preflight only)
+      ---
+      duration_ms: 2.422014
+      ...
+    # Subtest: one active per school/date: second start409 SESSION_DATE_ACTIVE
+    ok 2 - one active per school/date: second start409 SESSION_DATE_ACTIVE
+      ---
+      duration_ms: 16.743891
+      ...
+    # Subtest: DB constraint rejects direct duplicate active insert
+    ok 3 - DB constraint rejects direct duplicate active insert
+      ---
+      duration_ms: 5.089177
+      ...
+    # Subtest: pg race:12 rounds competing starts; exactly one200 one409, one active row
+    ok 4 - pg race:12 rounds competing starts; exactly one200 one409, one active row
+      ---
+      duration_ms: 127.136371
+      ...
+    # Subtest: reopen Other requires trim(explanation)>=10 before writes
+    ok 5 - reopen Other requires trim(explanation)>=10 before writes
+      ---
+      duration_ms: 4.378276
+      ...
+    # Subtest: absent: both reserve routes, both commits, handoff and confirm refuse STUDENT_UNAVAILABLE
+    ok 6 - absent: both reserve routes, both commits, handoff and confirm refuse STUDENT_UNAVAILABLE
+      ---
+      duration_ms: 104.883572
+      ...
+    # Subtest: dismissed_other_method: both reserve routes, both commits, handoff and confirm refuse STUDENT_UNAVAILABLE
+    ok 7 - dismissed_other_method: both reserve routes, both commits, handoff and confirm refuse STUDENT_UNAVAILABLE
+      ---
+      duration_ms: 81.016341
+      ...
+    # Subtest: return-to-class atomically invalidates old commit, preserves history, fresh guardian authorization required
+    not ok 8 - return-to-class atomically invalidates old commit, preserves history, fresh guardian authorization required
+      ---
+      duration_ms: 50.216369
+      location: '/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/session-recovery-p2-123d.test.ts:5:6362'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"DRIVER_VERIFICATION_REQUIRED","message":"Enhanced Security requires driver verification","requestId":"req_mw6xtg9b_szidqr"}
+        
+        403 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        releaseGuardian (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/session-recovery-p2-123d.test.ts:141:508)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/session-recovery-p2-123d.test.ts:159:133)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: physical handoff can never be returned or erased
+    not ok 9 - physical handoff can never be returned or erased
+      ---
+      duration_ms: 47.758845
+      location: '/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/session-recovery-p2-123d.test.ts:5:7115'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"DRIVER_VERIFICATION_REQUIRED","message":"Enhanced Security requires driver verification","requestId":"req_mw6xtgap_cyeir4"}
+        
+        403 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        releaseGuardian (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/session-recovery-p2-123d.test.ts:141:508)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/session-recovery-p2-123d.test.ts:160:74)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: pg race:12 rounds return-to-class versus physical confirm, one winner and no erased handoff
+    not ok 10 - pg race:12 rounds return-to-class versus physical confirm, one winner and no erased handoff
+      ---
+      duration_ms: 49.079048
+      location: '/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/session-recovery-p2-123d.test.ts:5:7472'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"DRIVER_VERIFICATION_REQUIRED","message":"Enhanced Security requires driver verification","requestId":"req_mw6xtgc2_r8wnid"}
+        
+        403 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        releaseGuardian (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/session-recovery-p2-123d.test.ts:141:508)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/session-recovery-p2-123d.test.ts:161:139)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: P2-120b padded short explanation is refused before session reads and no idempotency record stored
+    ok 11 - P2-120b padded short explanation is refused before session reads and no idempotency record stored
+      ---
+      duration_ms: 10.17961
+      ...
+    # Subtest: audited Other reopen preserves original closure report; reopened session occupies operational slot
+    ok 12 - audited Other reopen preserves original closure report; reopened session occupies operational slot
+      ---
+      duration_ms: 22.008793
+      ...
+    # Subtest: pg race: two audited reopens on same date preserve both reports, exactly one operational session
+    ok 13 - pg race: two audited reopens on same date preserve both reports, exactly one operational session
+      ---
+      duration_ms: 18.132622
+      ...
+    # Subtest: return-to-class refuses cached old permission; same visit can obtain genuinely fresh guardian authorization
+    not ok 14 - return-to-class refuses cached old permission; same visit can obtain genuinely fresh guardian authorization
+      ---
+      duration_ms: 59.590326
+      location: '/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/session-recovery-p2-123d.test.ts:5:10540'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"DRIVER_VERIFICATION_REQUIRED","message":"Enhanced Security requires driver verification","requestId":"req_mw6xtgf5_rnfgb2"}
+        
+        403 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        releaseGuardian (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/session-recovery-p2-123d.test.ts:141:508)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/session-recovery-p2-123d.test.ts:172:133)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: delegated return-to-class preserves consumed grant history; old presentation/reserve/commit cannot revive it
+    not ok 15 - delegated return-to-class preserves consumed grant history; old presentation/reserve/commit cannot revive it
+      ---
+      duration_ms: 53.086956
+      location: '/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/session-recovery-p2-123d.test.ts:5:11954'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"DRIVER_VERIFICATION_REQUIRED","message":"Enhanced Security requires driver verification","requestId":"req_mw6xtggj_64p69b"}
+        
+        403 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/session-recovery-p2-123d.test.ts:176:698)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: closed dated session requires reopen, not a replacement start
+    ok 16 - closed dated session requires reopen, not a replacement start
+      ---
+      duration_ms: 7.383337
+      ...
+    # Subtest: reserve revalidates disposition after initial availability read
+    ok 17 - reserve revalidates disposition after initial availability read
+      ---
+      duration_ms: 17.711798
+      ...
+    # Subtest: return-to-class lost-ack replay is one audited effect and changed body refuses reuse
+    not ok 18 - return-to-class lost-ack replay is one audited effect and changed body refuses reuse
+      ---
+      duration_ms: 46.792395
+      location: '/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/session-recovery-p2-123d.test.ts:5:14472'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"DRIVER_VERIFICATION_REQUIRED","message":"Enhanced Security requires driver verification","requestId":"req_mw6xtgim_8jgn6l"}
+        
+        403 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        releaseGuardian (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/session-recovery-p2-123d.test.ts:141:508)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/session-recovery-p2-123d.test.ts:187:10)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: return-to-class keeps role/school/named-staff/version checks, no side effects on refusal
+    not ok 19 - return-to-class keeps role/school/named-staff/version checks, no side effects on refusal
+      ---
+      duration_ms: 45.630173
+      location: '/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/session-recovery-p2-123d.test.ts:5:15353'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"DRIVER_VERIFICATION_REQUIRED","message":"Enhanced Security requires driver verification","requestId":"req_mw6xtgjw_zxcw61"}
+        
+        403 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        releaseGuardian (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/session-recovery-p2-123d.test.ts:141:508)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/session-recovery-p2-123d.test.ts:191:10)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: return-to-class rejects old verification even with exactly tied clock timestamps
+    not ok 20 - return-to-class rejects old verification even with exactly tied clock timestamps
+      ---
+      duration_ms: 49.243594
+      location: '/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/session-recovery-p2-123d.test.ts:5:16286'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"DRIVER_VERIFICATION_REQUIRED","message":"Enhanced Security requires driver verification","requestId":"req_mw6xtgl6_faz85o"}
+        
+        403 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        releaseGuardian (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/session-recovery-p2-123d.test.ts:141:508)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/session-recovery-p2-123d.test.ts:196:10)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    1..20
+not ok 2 - P2-123d session/release recovery (pglite)
+  ---
+  duration_ms: 2738.549877
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/session-recovery-p2-123d.test.ts:1:740'
+  failureType: 'subtestsFailed'
+  error: '8 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: P2-073 session row-count guards (sqljs)
+    # Subtest: close: 0-row UPDATE (competing close won) → 409 STALE_VERSION, no report/audit/outbox/idempotency
+    ok 1 - close: 0-row UPDATE (competing close won) → 409 STALE_VERSION, no report/audit/outbox/idempotency
+      ---
+      duration_ms: 35.880049
+      ...
+    # Subtest: reopen: 0-row UPDATE (competing reopen won) → 409 STALE_VERSION, no audit/outbox/idempotency, report untouched
+    ok 2 - reopen: 0-row UPDATE (competing reopen won) → 409 STALE_VERSION, no audit/outbox/idempotency, report untouched
+      ---
+      duration_ms: 10.242394
+      ...
+    # Subtest: start: 0-row UPDATE (competing start won) → 409 STALE_VERSION, no idempotency success
+    ok 3 - start: 0-row UPDATE (competing start won) → 409 STALE_VERSION, no idempotency success
+      ---
+      duration_ms: 4.724238
+      ...
+    # Subtest: controls: start → close → reopen succeed once each; one report, unique audit versions
+    ok 4 - controls: start → close → reopen succeed once each; one report, unique audit versions
+      ---
+      duration_ms: 10.50563
+      ...
+    # Subtest: sequential stale close / reopen still 409 from the pre-check (unchanged)
+    ok 5 - sequential stale close / reopen still 409 from the pre-check (unchanged)
+      ---
+      duration_ms: 7.621226
+      ...
+    1..5
+ok 3 - P2-073 session row-count guards (sqljs)
+  ---
+  duration_ms: 207.800582
+  type: 'suite'
+  ...
+# Subtest: P2-073 session row-count guards (pglite)
+    # Subtest: close: 0-row UPDATE (competing close won) → 409 STALE_VERSION, no report/audit/outbox/idempotency
+    ok 1 - close: 0-row UPDATE (competing close won) → 409 STALE_VERSION, no report/audit/outbox/idempotency
+      ---
+      duration_ms: 35.250486
+      ...
+    # Subtest: reopen: 0-row UPDATE (competing reopen won) → 409 STALE_VERSION, no audit/outbox/idempotency, report untouched
+    ok 2 - reopen: 0-row UPDATE (competing reopen won) → 409 STALE_VERSION, no audit/outbox/idempotency, report untouched
+      ---
+      duration_ms: 38.457242
+      ...
+    # Subtest: start: 0-row UPDATE (competing start won) → 409 STALE_VERSION, no idempotency success
+    ok 3 - start: 0-row UPDATE (competing start won) → 409 STALE_VERSION, no idempotency success
+      ---
+      duration_ms: 17.655194
+      ...
+    # Subtest: controls: start → close → reopen succeed once each; one report, unique audit versions
+    ok 4 - controls: start → close → reopen succeed once each; one report, unique audit versions
+      ---
+      duration_ms: 33.158619
+      ...
+    # Subtest: sequential stale close / reopen still 409 from the pre-check (unchanged)
+    ok 5 - sequential stale close / reopen still 409 from the pre-check (unchanged)
+      ---
+      duration_ms: 29.50326
+      ...
+    1..5
+ok 4 - P2-073 session row-count guards (pglite)
+  ---
+  duration_ms: 2032.022715
+  type: 'suite'
+  ...
+# Subtest: P2-018 signed synthetic auth (SEC-003 local)
+    # Subtest: rejects raw user-id Bearer with UNSIGNED_TOKEN_REJECTED
+    ok 1 - rejects raw user-id Bearer with UNSIGNED_TOKEN_REJECTED
+      ---
+      duration_ms: 10.932897
+      ...
+    # Subtest: accepts valid signed synthetic token
+    ok 2 - accepts valid signed synthetic token
+      ---
+      duration_ms: 2.703968
+      ...
+    # Subtest: rejects expired signed token
+    ok 3 - rejects expired signed token
+      ---
+      duration_ms: 1.430221
+      ...
+    # Subtest: rejects wrong audience
+    ok 4 - rejects wrong audience
+      ---
+      duration_ms: 1.244587
+      ...
+    # Subtest: rejects tampered signature
+    ok 5 - rejects tampered signature
+      ---
+      duration_ms: 1.202656
+      ...
+    # Subtest: rejects token signed with wrong secret
+    ok 6 - rejects token signed with wrong secret
+      ---
+      duration_ms: 1.130706
+      ...
+    # Subtest: legacy-user-id mode accepts raw id when explicitly opted in
+    ok 7 - legacy-user-id mode accepts raw id when explicitly opted in
+      ---
+      duration_ms: 1.437067
+      ...
+    1..7
+ok 5 - P2-018 signed synthetic auth (SEC-003 local)
+  ---
+  duration_ms: 202.422984
+  type: 'suite'
+  ...
+1..5
+# tests 57
+# suites 5
+# pass 41
+# fail 16
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3544.968328
