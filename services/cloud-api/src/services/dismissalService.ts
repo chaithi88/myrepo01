@@ -585,6 +585,8 @@ export async function authorizeRelease(
 
   let driverVerified = false;
   let authorizationValid = mode === 'STANDARD' && await recordedPickupEligible(db,actor.schoolId,body.visitId,String(row.student_id));
+  // C1: ready-party authorization guards precede version, as in Enhanced; held/not-ready keeps its transition refusal.
+  if(mode === 'STANDARD' && row.state === 'ready_for_pickup' && !authorizationValid)authorizationInvalid();
   let enhancedCommitId: string | null = null;
 
   if (mode === 'ENHANCED_SECURITY') {
@@ -682,12 +684,12 @@ export async function confirmPhysicalHandoff(
     async (inTx) => {
       const vid = inTx.visit_id == null ? null : String(inTx.visit_id);
       if (vid) await assertVisitNotDisassociated(db, actor.schoolId, vid);
-      const session=await getSessionScoped(db,actor,String(inTx.session_id));
-      if(!vid || !await recordedPickupEligible(db,actor.schoolId,vid,String(inTx.student_id),session.mode==='ENHANCED_SECURITY'))authorizationInvalid();
       // P2-115b: confirm-physical writes handed_over; refuse a second handed_over for this student and date.
       await lockStudentRelease(db, actor.schoolId, String(inTx.student_id));
       await assertStudentAvailable(db,actor.schoolId,String(inTx.session_id),String(inTx.student_id));
       await assertNoReleaseElsewhereToday(db, 'confirm', actor.schoolId, String(inTx.session_id), String(inTx.student_id));
+      const session=await getSessionScoped(db,actor,String(inTx.session_id));
+      if(!vid || !await recordedPickupEligible(db,actor.schoolId,vid,String(inTx.student_id),session.mode==='ENHANCED_SECURITY'))authorizationInvalid();
     },
   );
 }
