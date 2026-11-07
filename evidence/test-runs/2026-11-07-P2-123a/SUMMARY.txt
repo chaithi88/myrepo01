@@ -1,61 +1,67 @@
-P2-123a / 2026-11-07 / human timestamps CST (UTC-6)
-Local-only task/P2-123a-invitation-accept, /workspace/rideguard-wt-backend-P2-123a.
-Base e6f0e722: latest local main when work began15:27 CST (includes b0c8bcd9/P2-120a and merged P2-120b).
-No push,merge,cloud,contract edits,role expansion,delegate-without-QR,seed or demo changes.
-Plain npm ci in own worktree completed (npm-ci.txt); domain build0; disk/inodes20%/42% at15:34 CST.
+P2-123a / 2026-11-07 / CST (UTC-6)
+Local-only task/P2-123a-invitation-accept, worktree /workspace/rideguard-wt-backend-P2-123a.
+Initial base e6f0e722 (latest main at15:27 CST). Coordinator merged newer main during work;
+rebased unpublished branch cleanly onto1852428b at15:37 CST, repeated plain npm ci/domain build and verification.
+Final base1852428b includes P2-116b,P2-123d,RCC/P2-124 and P2-120a/P2-120b contracts.
+No push/merge,contract edits,role expansion,delegate-without-QR,seed or demo changes by this task.
+No P2-123a migration. Inherited additive0019 from main exercised by fresh migrated test DBs only.
 
-SHAs:
-13acebf5 initial repro;75a9f6ba explicit fail-loud pg environment correction;
-09c11666 corrected snapshot fixture and clean pre-fix reproduction;
-2ac5f08d minimal product fix (guardianService.ts only);
-cbc891df final verification source (recovery tests and compatible accepted-only legacy fixtures).
-Evidence/teardown commits follow; branch log gives final tip.
-09c11666 2026-11-07 15:30:46 CST
-2ac5f08d 2026-11-07 15:30:50 CST
-cbc891df 2026-11-07 15:33:28 CST
+SHAs (old -> rebased):
+13acebf5 -> decae84e initial repro
+75a9f6ba -> 61f9f70e explicit TCP pg env correction (initial refused setup retained)
+09c11666 -> f20bd9e6 clean valid failing-first repro; snapshot uses actual idempotency compound key
+2ac5f08d -> 468254a4 minimal runtime fix (guardianService.ts only)
+cbc891df -> 98914f99 recovery tests/accepted-only legacy fixtures
+pre-rebase checkpoint ->6a3956fd
+Exact unchanged-patch mapping:rebase-range-diff.txt. Only unpublished rebase rewrote history.
+Final verification source6a3956fd; evidence/teardown commits follow, final tip in branch log.
 
 Before/after per driver:
-sql.js:13 original cases,7pass/6fail ->final15/15pass,0fail.
-PGlite:13 original cases,7pass/6fail ->final15/15pass,0fail.
-TCP pg55329 (migrated,fail-loud):13 original cases,7pass/6fail ->final15/15pass,0fail.
-Valid committed pre-fix total39/21pass/18fail/0cancelled; final new file45/45.
-Earlier failed setup/snapshot diagnostics retained but not counted as the valid repro.
-Two added positive recovery controls: refused key reusable after real accept; CAS-loss rolls back unrelated expiry too.
+sql.js:13 original cases,7pass/6fail ->final15/15pass,0fail
+PGlite:13 original cases,7pass/6fail ->final15/15pass,0fail
+TCP pg55329 (migrated,fail-loud):13 original cases,7pass/6fail ->final15/15pass,0fail
+Valid committed pre-fix39 tests/21pass/18fail/0cancelled; final new file45/45.
+Earlier setup/snapshot diagnostics retained but not counted as a valid repro.
+Two added positive recovery controls: refused key reusable after actual guardian accept;
+post-read acceptance-loss CAS rolls back unrelated lazy expiry as well as relationship/idem.
 
-Fix:
-Read accepted_at; missing acceptance ->409 INVITATION_NOT_ACCEPTED,
+Fix/order:
+Read accepted_at; approve refuses null with409 INVITATION_NOT_ACCEPTED,
 message 'Guardian must accept the invitation before school approval'.
-Order after EXPIRED and NOT_OPEN,before VERSION_CONFLICT, including lost-transition classification.
-CAS approval UPDATE includes accepted_at IS NOT NULL; relationship creation stays in same transaction.
-No migration or new lock needed. Existing row CAS serializes decisions; deny does not require accept.
-Missing-acceptance refusal: zero invitation/relationship/audit/outbox/idempotency writes, including unrelated
-lazy expiry. Approval's sweep delayed into its transaction and rolls back on lost transition.
-Established actually-expired-target lazy sweep remains unchanged. Full same-key success replay remains
-as explicitly frozen by OpenAPI2522-2525; it does not perform another approval/relationship creation.
+Order after EXPIRED and NOT_OPEN,before VERSION_CONFLICT, including lost-transition helper.
+CAS approval UPDATE requires accepted_at IS NOT NULL; relationship creation in same transaction.
+Existing role,scope,self-approval,open,expiry,version checks kept. Deny needs no acceptance.
+INVITATION_NOT_ACCEPTED refusal writes zero invitation/relationship/audit/outbox/idempotency rows.
+Delayed approval lazy sweep is transactional, including rollback on lost acceptance; an actually
+expired target retains established intentional EXPIRED lazy-sweep behavior. No new lock/migration.
+Stored successful same-key replay remains as frozen by OpenAPI2522-2525; no repeated approval/relationship.
+Broader RF-5 ineligibility/replay work remains P2-123c; no extra policy invented here.
 
-Real-pg races:24 accepted approve-v-deny +24 unaccepted approve-v-deny +24 revoke-state CAS =72 rounds;
-forced post-read denied/revoked/accepted_at-clear cases also pass, no orphan/duplicate relationship or loser idem.
-No invitation revoke HTTP route exists on base; revoked race uses conditional DB writer to existing terminal
-state, not a new API. P2-107 pg84 stress rounds retained (24 expiry/accept,24 deny,12 triple approve,24 deny/expiry).
+Latest-main verification:
+New+P2-107+P2-104 three-driver matrix123/123,0cancelled.
+Guardian/delegation-create/security regression57/57,0cancelled.
+New TCP pg races:24 accepted approve/deny +24 unaccepted approve/deny +24 revoke-state CAS =72 rounds;
+forced post-read denied/revoked/accepted_at-clear interleavings too, no orphan/duplicate relationship or loser idem.
+No invitation revoke HTTP operation on base; conditional DB writer tests existing revoked terminal state.
+P2-107 pg84 stress rounds retained:24 expiry/accept/approve,24 approve/deny,12 triple-approve,24 deny/expiry.
+Final full sql.js+PGlite default suites:1364 tests,1363pass,0fail,1skip,0cancelled,status0.
+28 chunks of3 files, completed2026-11-07 15:40:34 CST (full-summary.txt/raw logs).
+tsc0; actual merged contracts253/0; domain build0; own plain npm ci repeated after rebase.
+Original e6f0e722 full:1286 tests/1285pass/0fail/1skip at15:35:57 CST, preserved in pre-latest-main-e6f0e722.
+Initial full1282/1251pass/30fail/1skip from old unaccepted fixtures and cascading assertions, preserved run1.
 
-Focused 3-driver new+P2-107+P2-104:123/123pass,0cancelled.
-Legacy guardian/delegation-create/security:57/57pass,0cancelled.
-Final full default sql.js+PGlite suites:1286 tests,1285pass,0fail,1skip,0cancelled,status0.
-Ended2026-11-07 15:35:57 CST. First26 chunks3 files each, final2 chunks2 files each.
-Original last3+1 tail retained in run2-tail-before-rechunk; tail rerun2+2 to honor chunk constraint;
-unchanged first26 chunks retained, final counts recomputed across all28 final logs.
-Initial full run1282/1251pass/30fail/1skip: incompatible old unaccepted approval fixtures/cascades.
-Test-only adaptations keep full original CAS/expiry/unique-race assertions; P2-002 now uses real guardian
-accept/version2; other decision-only fixtures explicitly accepted with version1 unchanged.
-Accept-specific fixtures remain unaccepted. No seed function or authz guard weakened.
-tsc0 (tsc.txt); merged contracts253/0 (contracts.txt); domain build0.
+Test-only fixture adaptations preserve original CAS/expiry/uniqueness/security assertions:
+P2-002 actual Casey accept API then approval/version2, no seed change.
+P2-104 approve-only expiry fixtures accepted; P2-107 decision-only fixtures accepted with version1
+rollback oracle retained; accept-specific races remain unaccepted and admit correct new gate refusal.
+P2-110 collision fixture accepted, version1 rollback/clean409 assertion unchanged. No authz guard weakened.
 
-Contract check: exact Q5 message/order/accepted_at predicate and lost-transition semantics matched P2-120a.
-No request/response/schema gap. Architect prose 'after lazy sweep' should be refreshed to reflect delayed
-transactional sweep needed for zero-write missing-acceptance refusal; no contract edit made here.
-Item10 Hold/Retain roles unchanged. RF-5 E15/Q5 covered; E14/E17 regression mapping in handoff.
-Broader RF-5 replay/by-id policy remains P2-123c; no extra policy invented.
-Sanitized pg guard records:11 (URLs omitted,report timestamps converted CST).
+Contract alignment:Q5 exact code/message/order/CAS; no route/schema gap or contract edits.
+Architect documentation note:refresh old 'after lazy sweep' placement prose to reflect delayed
+transactional sweep needed for zero-write missing-acceptance refusal. Error precedence unchanged.
+Item10 Hold/Retain untouched. RF-5 E15/Q5,E14/E17 regression mapping/limitations in handoff.
+Disk/inodes monitored20%/42% at15:34 CST; own dependencies removed after final verification.
+Sanitized pg guard records:15, URLs omitted, timestamps CST, base labeled.
 
-Handoff:evidence/handoffs/TASK-P2-123a.md.
-Final scan/teardown:see CREDENTIAL-SCAN.txt,TEARDOWN.txt. Stop after P2-123a.
+Evidence/handoff:evidence/handoffs/TASK-P2-123a.md and this directory.
+Credential scan and teardown:see CREDENTIAL-SCAN.txt/TEARDOWN.txt. Stop after P2-123a.

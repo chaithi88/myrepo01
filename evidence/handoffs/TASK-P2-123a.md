@@ -4,22 +4,24 @@
 
 ## Base / history
 
-Used **e6f0e722**, latest local main when work began at approximately 15:27 CST (P2-120b merged); includes required P2-120a contracts from b0c8bcd9. No dependency on P2-116b/P2-123d runtime branches. Repository has no remotes; established local-only code-changes exception applies.
+Initially used **e6f0e722**, latest local main at15:27 CST (P2-120b merged). While testing, Coordinator merged P2-116b, P2-123d, preflight and RCC; rebased the unpublished branch cleanly onto **1852428b** and repeated plain npm ci/domain build plus final verification. Current base includes required b0c8bcd9/P2-120a contracts and the merged Backend/RCC work, with no dependency on an unmerged branch. Repository has no remotes; established local-only code-changes exception applies.
+
+Pre-rebase SHAs below are retained for audit; exact old/new mapping is in `rebase-range-diff.txt`.
 
 - **13acebf5** initial repro-first test commit.
 - **75a9f6ba** corrected explicit TCP pg harness environment, retained refused initial setup log.
 - **09c11666** clean failing-first repro: corrected snapshot ordering to actual idempotency compound key, **39 tests /21 pass /18 fail /0 cancelled**. Runtime restored to unmodified base for this run; committed before runtime fix. Earlier diagnostics retained, not counted as valid repro.
 - **2ac5f08d** minimal product fix in guardianService.ts only.
 - **cbc891df** recovery/rollback controls plus compatible accepted-only legacy fixtures. Final verification source tip.
-- Evidence/teardown commits follow; see branch log. No history rewritten.
+Rebased SHAs: initial repro **decae84e**, pg setup **61f9f70e**, clean failing repro **f20bd9e6**, product fix **468254a4**, final tests **98914f99**, pre-integration evidence checkpoint **6a3956fd**. No rewrite beyond this local unpublished rebase. Evidence/teardown commits follow.
 
-Plain `npm ci` run in this worktree (npm-ci.txt), domain build successful; bytes/inodes watched (20%/42% at15:34 CST).
+Plain `npm ci` run in this worktree and repeated after rebase (npm-ci.txt / npm-ci-latest-main.txt), domain build successful; bytes/inodes watched (20%/42% at15:34 CST).
 
 ## Fix and exact ordering
 
 `POST /v1/invitations/{invitationId}/approve` now reads `accepted_at` and refuses missing acceptance with **409 INVITATION_NOT_ACCEPTED**, message **Guardian must accept the invitation before school approval**. Exact position: after INVITATION_EXPIRED and INVITATION_NOT_OPEN, before VERSION_CONFLICT. Existing school-admin role, tenant/school scope and self-approval checks retained. Deny remains permitted without acceptance.
 
-The existing conditional invitation UPDATE now also requires `accepted_at IS NOT NULL` for approve. Open-state, expiry, expectedVersion CAS and relationship insert remain in the same transaction. `throwLostInvitationTransition` rereads accepted_at and applies the identical error order to a lost conditional transition / unique-violation rollback. No new advisory lock or migration: the existing DB row CAS is sufficient.
+The existing conditional invitation UPDATE now also requires `accepted_at IS NOT NULL` for approve. Open-state, expiry, expectedVersion CAS and relationship insert remain in the same transaction. `throwLostInvitationTransition` rereads accepted_at and applies the identical error order to a lost conditional transition / unique-violation rollback. No new advisory lock or P2-123a migration (0019 is inherited from main): the existing DB row CAS is sufficient.
 
 A missing-acceptance refusal writes **nothing**: full snapshots of invitation, relationship, audit, outbox and idempotency tables unchanged. Approval's school-wide lazy expiry is delayed into its write transaction, so an unrelated expired invitation is not mutated by a missing-acceptance refusal, including a post-read acceptance-loss race. Deny behavior and established expired-target lazy-expiry behavior remain unchanged. Thus the no-write promise here specifically concerns INVITATION_NOT_ACCEPTED, not the pre-existing intentional EXPIRED lazy sweep.
 
@@ -47,7 +49,7 @@ Cases: all three open states; missing acceptance before stale-version error; unr
 
 Real-pg new races: **24 accepted approve/deny +24 unaccepted approve/deny +24 revoke-state CAS** rounds, zero orphan/duplicate relationships or losing-success idempotency records. Existing P2-107 pg stress also retained:24 lazy-expire/accept/approve rounds +24 approve/deny +12 triple-approve +24 approve/deny/expire, with its strict winner/relationship invariants. New acceptance-specific error is admitted only in the genuinely unaccepted accept-v-approve case.
 
-Focused new+P2-107+P2-104 matrix **123/123** (45 new+33 atomic+45 expiry), zero cancelled. Legacy guardian/delegation-create/security files **57/57**. tsc0. Full default sql.js/PGlite suites chunked3 files (last chunk2): see SUMMARY and raw logs for final totals/timestamps; initial full run1282/1251 pass/30 fail/1 skip, all outdated accepted-prerequisite fixtures or their cascading assertions. No product guard weakened.
+Focused new+P2-107+P2-104 matrix **123/123** (45 new+33 atomic+45 expiry), zero cancelled. Legacy guardian/delegation-create/security files **57/57**. tsc0. Final latest-main full sql.js/PGlite: **1364 tests /1363 pass /0 fail /1 skip /0 cancelled**,28 chunks of3, completed **2026-11-07 15:40:34 CST** (SUMMARY/raw logs); initial full run1282/1251 pass/30 fail/1 skip, all outdated accepted-prerequisite fixtures or their cascading assertions. No product guard weakened. Initial-base full green1286/1285 pass/0 fail/1 skip is retained in pre-latest-main-e6f0e722; latest-main full rerun covers the integrated P2-116b/P2-123d code too.
 
 Fixture updates are test-only: P2-002 now calls real Casey accept API before approval/version2; P2-104 approve-only expiry probes start with accepted fixtures; P2-107 decision-only races and P2-110 relationship-insert collision probe start accepted while retaining their version1 rollback oracles. P2-107 accept/expiry race fixtures remain unaccepted. Seed function/data and roles untouched.
 

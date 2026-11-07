@@ -1,0 +1,61 @@
+P2-123a / 2026-11-07 / human timestamps CST (UTC-6)
+Local-only task/P2-123a-invitation-accept, /workspace/rideguard-wt-backend-P2-123a.
+Base e6f0e722: latest local main when work began15:27 CST (includes b0c8bcd9/P2-120a and merged P2-120b).
+No push,merge,cloud,contract edits,role expansion,delegate-without-QR,seed or demo changes.
+Plain npm ci in own worktree completed (npm-ci.txt); domain build0; disk/inodes20%/42% at15:34 CST.
+
+SHAs:
+13acebf5 initial repro;75a9f6ba explicit fail-loud pg environment correction;
+09c11666 corrected snapshot fixture and clean pre-fix reproduction;
+2ac5f08d minimal product fix (guardianService.ts only);
+cbc891df final verification source (recovery tests and compatible accepted-only legacy fixtures).
+Evidence/teardown commits follow; branch log gives final tip.
+09c11666 2026-11-07 15:30:46 CST
+2ac5f08d 2026-11-07 15:30:50 CST
+cbc891df 2026-11-07 15:33:28 CST
+
+Before/after per driver:
+sql.js:13 original cases,7pass/6fail ->final15/15pass,0fail.
+PGlite:13 original cases,7pass/6fail ->final15/15pass,0fail.
+TCP pg55329 (migrated,fail-loud):13 original cases,7pass/6fail ->final15/15pass,0fail.
+Valid committed pre-fix total39/21pass/18fail/0cancelled; final new file45/45.
+Earlier failed setup/snapshot diagnostics retained but not counted as the valid repro.
+Two added positive recovery controls: refused key reusable after real accept; CAS-loss rolls back unrelated expiry too.
+
+Fix:
+Read accepted_at; missing acceptance ->409 INVITATION_NOT_ACCEPTED,
+message 'Guardian must accept the invitation before school approval'.
+Order after EXPIRED and NOT_OPEN,before VERSION_CONFLICT, including lost-transition classification.
+CAS approval UPDATE includes accepted_at IS NOT NULL; relationship creation stays in same transaction.
+No migration or new lock needed. Existing row CAS serializes decisions; deny does not require accept.
+Missing-acceptance refusal: zero invitation/relationship/audit/outbox/idempotency writes, including unrelated
+lazy expiry. Approval's sweep delayed into its transaction and rolls back on lost transition.
+Established actually-expired-target lazy sweep remains unchanged. Full same-key success replay remains
+as explicitly frozen by OpenAPI2522-2525; it does not perform another approval/relationship creation.
+
+Real-pg races:24 accepted approve-v-deny +24 unaccepted approve-v-deny +24 revoke-state CAS =72 rounds;
+forced post-read denied/revoked/accepted_at-clear cases also pass, no orphan/duplicate relationship or loser idem.
+No invitation revoke HTTP route exists on base; revoked race uses conditional DB writer to existing terminal
+state, not a new API. P2-107 pg84 stress rounds retained (24 expiry/accept,24 deny,12 triple approve,24 deny/expiry).
+
+Focused 3-driver new+P2-107+P2-104:123/123pass,0cancelled.
+Legacy guardian/delegation-create/security:57/57pass,0cancelled.
+Final full default sql.js+PGlite suites:1286 tests,1285pass,0fail,1skip,0cancelled,status0.
+Ended2026-11-07 15:35:57 CST. First26 chunks3 files each, final2 chunks2 files each.
+Original last3+1 tail retained in run2-tail-before-rechunk; tail rerun2+2 to honor chunk constraint;
+unchanged first26 chunks retained, final counts recomputed across all28 final logs.
+Initial full run1282/1251pass/30fail/1skip: incompatible old unaccepted approval fixtures/cascades.
+Test-only adaptations keep full original CAS/expiry/unique-race assertions; P2-002 now uses real guardian
+accept/version2; other decision-only fixtures explicitly accepted with version1 unchanged.
+Accept-specific fixtures remain unaccepted. No seed function or authz guard weakened.
+tsc0 (tsc.txt); merged contracts253/0 (contracts.txt); domain build0.
+
+Contract check: exact Q5 message/order/accepted_at predicate and lost-transition semantics matched P2-120a.
+No request/response/schema gap. Architect prose 'after lazy sweep' should be refreshed to reflect delayed
+transactional sweep needed for zero-write missing-acceptance refusal; no contract edit made here.
+Item10 Hold/Retain roles unchanged. RF-5 E15/Q5 covered; E14/E17 regression mapping in handoff.
+Broader RF-5 replay/by-id policy remains P2-123c; no extra policy invented.
+Sanitized pg guard records:11 (URLs omitted,report timestamps converted CST).
+
+Handoff:evidence/handoffs/TASK-P2-123a.md.
+Final scan/teardown:see CREDENTIAL-SCAN.txt,TEARDOWN.txt. Stop after P2-123a.
