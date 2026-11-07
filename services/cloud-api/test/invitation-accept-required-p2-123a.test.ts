@@ -89,6 +89,20 @@ for (const driver of TEST_DRIVERS) {
    const replay = await approve(i, 2, key); assert.equal(replay.statusCode, 200, replay.body);
    assert.deepEqual(replay.json(), r.json()); assert.equal(await rels(i), 1); assert.equal(await idem(key), 1);
   });
+  it('refused key remains reusable after real guardian acceptance with fresh version', async () => {
+   const i = await create(), key = randomUUID(); refused(await approve(i, 1, key), 'INVITATION_NOT_ACCEPTED');
+   assert.equal(await idem(key), 0);
+   const a = await post('/v1/invitations/accept', i.guardian, {token:i.token}); assert.equal(a.statusCode, 200, a.body);
+   const r = await approve(i, 2, key); assert.equal(r.statusCode, 200, r.body); assert.equal(await idem(key), 1); assert.equal(await rels(i), 1);
+  });
+  it('lost-acceptance CAS rolls back unrelated lazy expiry as well as relationship/idem', async () => {
+   const i = await create(true), expired = await create();
+   await db.run(`UPDATE guardian_invitation SET expires_at = ? WHERE id = ?`, ['2000-01-01T00:00:00.000Z', expired.id]);
+   const key = randomUUID(); let afterExternalChange = '';
+   afterGet = async () => { await db.run(`UPDATE guardian_invitation SET accepted_at = NULL WHERE id = ?`, [i.id]); afterExternalChange = await snapshot(); };
+   refused(await approve(i, 2, key), 'INVITATION_NOT_ACCEPTED');
+   assert.equal(await snapshot(), afterExternalChange); assert.equal(await idem(key), 0); assert.equal(await rels(i), 0);
+  });
   it('deny does not require acceptance', async () => {
    const i = await create(); const r = await deny(i); assert.equal(r.statusCode, 200, r.body); assert.equal((await row(i))?.state, 'denied'); assert.equal(await rels(i), 0);
   });

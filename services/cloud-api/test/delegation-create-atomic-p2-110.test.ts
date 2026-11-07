@@ -283,6 +283,8 @@ for (const driver of TEST_DRIVERS) {
       const inv = await app.inject({ method: 'POST', url: '/v1/invitations', headers: authHeaders(ADMIN, IDS.schoolOak, randomUUID()), payload: { guardianUserId: g, studentId: IDS.studentAlice, note: 'P2-110 synthetic' } });
       assert.equal(inv.statusCode, 201, inv.body);
       const invId = String(inv.json().invitationId);
+      // P2-123a: accepted decision-only fixture, preserving this regression's version1 rollback oracle.
+      await raw.run(`UPDATE guardian_invitation SET accepted_at = ? WHERE id = ?`, ['2026-01-01T00:00:00.000Z', invId]);
       let injected = 'none';
       beforeRelInsert = async (sql, params) => {
         // Same statement and values as the winner's insert (same school, guardian, student, effective_from),
@@ -333,6 +335,8 @@ for (const driver of TEST_DRIVERS) {
       const inv = await app.inject({ method: 'POST', url: '/v1/invitations', headers: authHeaders(ADMIN, IDS.schoolOak, randomUUID()), payload: { guardianUserId: g, studentId: IDS.studentAlice, note: 'P2-110 synthetic' } });
       assert.equal(inv.statusCode, 201, inv.body);
       const invId = String(inv.json().invitationId);
+      // P2-123a: accepted decision-only fixture, preserving this regression's version1 rollback oracle.
+      await raw.run(`UPDATE guardian_invitation SET accepted_at = ? WHERE id = ?`, ['2026-01-01T00:00:00.000Z', invId]);
       afterInviteGetByToken = async () => {
         // Same statement shape as importService.ts:608-611 (open invitation refreshed: perms/note, version + 1).
         await raw.run(`UPDATE guardian_invitation SET note = ?, version = version + 1 WHERE id = ?`, ['P2-110 import refresh', invId]);

@@ -75,7 +75,7 @@ for (const driver of TEST_DRIVERS) {
       Number((await db.get<{ c: number }>(sql, params as never[]))?.c ?? 0);
 
     /** Fresh guardian (open-invite uniqueness is per guardian/student) + an open invitation row. */
-    async function invite(expiresAt: string) {
+    async function invite(expiresAt: string, accepted = false) {
       const guardian = randomUUID();
       await db.run(`INSERT INTO app_user (id, display_name, email) VALUES (?, 'P2-104 guardian', ?)`, [guardian, `${guardian.slice(-12)}@synthetic.invalid`]);
       await db.run(`INSERT INTO membership (id, tenant_id, school_id, user_id, roles_json, version) VALUES (?, ?, ?, ?, ?, 1)`, [randomUUID(), IDS.tenant, IDS.schoolOak, guardian, JSON.stringify(['guardian'])]);
@@ -87,6 +87,8 @@ for (const driver of TEST_DRIVERS) {
          VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?, 'P2-104 synthetic', ?, ?)`,
         [id, IDS.tenant, IDS.schoolOak, guardian, IDS.studentAlice, IDS.userOakAdmin, OPEN, permVal(['view_today']), sha256(token), expiresAt],
       );
+      // P2-123a: approve expiry probes need an accepted fixture; acceptance/version races have their own suite.
+      if (accepted) await db.run(`UPDATE guardian_invitation SET accepted_at = ? WHERE id = ?`, ['2026-01-01T00:00:00.000Z', id]);
       return { id, token, guardian };
     }
     async function row(id: string) {
@@ -115,24 +117,24 @@ for (const driver of TEST_DRIVERS) {
 
     for (const path of ['accept', 'approve', 'deny'] as Path[]) {
       it(`${path}: control (expires in 1 h) succeeds`, async () => {
-        const inv = await invite(new Date(Date.now() + HOUR).toISOString());
+        const inv = await invite(new Date(Date.now() + HOUR).toISOString(), path === 'approve');
         const r = await call(path, inv);
         assert.equal(r.statusCode, 200, r.body);
         assert.equal((await row(inv.id)).state, successState[path]);
       });
 
       it(`${path}: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes`, async () => {
-        const inv = await invite(new Date(Date.now() - HOUR).toISOString());
+        const inv = await invite(new Date(Date.now() - HOUR).toISOString(), path === 'approve');
         const w0 = await writes(inv.guardian);
         const r = await call(path, inv);
         assert.equal(r.statusCode, 409, r.body);
         assert.equal(r.json().code, 'INVITATION_EXPIRED', r.body);
-        assert.deepEqual(await row(inv.id), { state: 'expired', version: 2, acceptedAt: null, decidedAt: null, decidedBy: null }, 'SEC-013 lazy expire only');
+        assert.deepEqual(await row(inv.id), { state: 'expired', version: 2, acceptedAt: path === 'approve' ? 'set' : null, decidedAt: null, decidedBy: null }, 'SEC-013 lazy expire only');
         assert.deepEqual(await writes(inv.guardian), w0, 'refusal wrote a relationship / idempotency / audit row');
       });
 
       it(`${path}: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written`, async () => {
-        const inv = await invite(new Date(Date.now() + HOUR).toISOString());
+        const inv = await invite(new Date(Date.now() + HOUR).toISOString(), path === 'approve');
         const row0 = await row(inv.id);
         const w0 = await writes(inv.guardian);
         afterLazyExpire = async () => {
@@ -149,7 +151,7 @@ for (const driver of TEST_DRIVERS) {
       for (const [name, delta] of [['boundary-equal', 0], ['boundary-plus-1ms', 1]] as Array<[Case, number]>) {
         it(`${path}: ${name} (clock frozen at T, expires_at = T + ${delta} ms) → ${delta === 0 ? '409 INVITATION_EXPIRED' : '200'}`, async () => {
           const T = Date.now() + 10 * HOUR;
-          const inv = await invite(new Date(T + HOUR).toISOString());
+          const inv = await invite(new Date(T + HOUR).toISOString(), path === 'approve');
           const row0 = await row(inv.id);
           const w0 = await writes(inv.guardian);
           afterLazyExpire = async () => {

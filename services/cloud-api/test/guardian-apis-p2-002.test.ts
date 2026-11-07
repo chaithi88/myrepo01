@@ -194,11 +194,17 @@ describe('P2-002 invitations', () => {
   });
 
   it('school_admin approves Casey→Riley; relationship appears', async () => {
+    // P2-123a: real guardian acceptance is a prerequisite; do not change the seed.
+    const accepted = await inject('POST', '/v1/invitations/accept', {
+      actorId: IDS.userOakGuardianCasey, schoolId: IDS.schoolOak,
+      idem: 'p2-002-casey-accept-riley', body: { token: IDS.inviteAcceptTokenCaseyRiley },
+    });
+    assert.equal(accepted.statusCode, 200, accepted.body);
     const approve = await inject('POST', `/v1/invitations/${IDS.inviteCaseyRileyPending}/approve`, {
       actorId: IDS.userOakAdmin,
       schoolId: IDS.schoolOak,
       idem: 'p2-002-admin-approve-riley',
-      body: { expectedVersion: 1 },
+      body: { expectedVersion: 2 },
     });
     assert.equal(approve.statusCode, 200, approve.body);
     assert.equal(approve.json().state, 'active');
