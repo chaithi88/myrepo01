@@ -41,7 +41,12 @@ export const SERVER_CODE_COPY: Record<string, string> = {
   ACKNOWLEDGEMENT_INCOMPLETE: 'Each unresolved case needs a named owner and exactly one acknowledgement.',
   ALREADY_CLOSED: 'The session is already closed.',
   NOT_CLOSED: 'Only a closed session can be reopened.',
-  INVALID_STATE: 'The session is not in a state that can be closed.',
+  INVALID_STATE: 'The session is not in a state that allows this action.',
+  // P2-124 / P2-114a preferred name for competing same-date session start (Backend P2-123d).
+  SESSION_DATE_ACTIVE:
+    'An active dismissal session already exists for this school date. A second start was refused.',
+  ALREADY_ACTIVE:
+    'An active dismissal session already exists for this school date. A second start was refused.',
   IDEMPOTENCY_CONFLICT: 'This idempotency key was already used with a different body.',
   REASON_REQUIRED: 'A reason is required. A blank or spaces-only reason is not accepted.',
   CLOSE_EFFECT_FORBIDDEN: 'Close and reopen do not clear holds, resolve cases, or mark collected.',
@@ -102,6 +107,13 @@ export const NON_CONFLICT_409 = new Set([
   'PROPOSAL_SUPERSEDED',
   'SECONDARY_APPROVAL_STALE',
   'NO_ELIGIBLE_REVIEWER',
+  // P2-124: competing same-date session start (Backend P2-123d / P2-114a).
+  'SESSION_DATE_ACTIVE',
+  'ALREADY_ACTIVE',
+  // INVALID_STATE on create/start is handled as a refusal in openAndStartSession via
+  // isSessionStartRefusal; listed here so classifyLiveError also treats it as refusal when
+  // surfaced through the shared path.
+  'INVALID_STATE',
 ]);
 
 export function isRefusalNotConflict(status: number, code: string): boolean {

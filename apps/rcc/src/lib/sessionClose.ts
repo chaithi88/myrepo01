@@ -24,12 +24,30 @@ export const SESSION_CLOSE_ROLE = 'school_admin';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-/** Fixed reopen reasons. Not free text. */
+/**
+ * Fixed reopen reasons (P2-044) plus P2-124 "Other".
+ * Chandra 2026-11-07 item 11: existing RCC list + "Other"; "Other" requires a meaningful
+ * explanation (non-empty, not whitespace, minimum length). The explanation is the audit
+ * `reason` sent to POST /reopen (contract: string minLength 1 maxLength 500). Fixed choices
+ * are sent as-is. Never replay commands; completed handoffs are unchanged (REOPEN_DOES_NOT).
+ */
 export const REOPEN_REASONS = [
   'Closed before all dispositions were confirmed',
   'Reconciliation found a late correction',
   'Unresolved case needs an audited follow-up in session',
 ] as const;
+
+/** Select value for free-text reopen; never sent as the reason body by itself. */
+export const REOPEN_REASON_OTHER = 'Other' as const;
+
+/** All selectable reopen choices (fixed list + Other). */
+export const REOPEN_REASON_CHOICES = [...REOPEN_REASONS, REOPEN_REASON_OTHER] as const;
+
+/** Meaningful explanation minimum (Unicode code points). Whitespace-only fails earlier. */
+export const REOPEN_OTHER_MIN_LENGTH = 10;
+
+export const REOPEN_OTHER_HELP =
+  'Other requires a meaningful explanation (at least 10 characters, not only spaces). That text is the audited reopen reason.';
 
 /**
  * P2-044 example acknowledgement lines. Since P2-070 the fields are free text (contract shape);
@@ -224,16 +242,70 @@ export type SessionReopenPlan =
     }
   | {
       send: false;
-      code: 'ROLE_DENIED' | 'VERSION_REQUIRED' | 'NOT_CLOSED' | 'REASON_REQUIRED' | 'OFFLINE';
+      code:
+        | 'ROLE_DENIED'
+        | 'VERSION_REQUIRED'
+        | 'NOT_CLOSED'
+        | 'REASON_REQUIRED'
+        | 'OTHER_EXPLANATION_REQUIRED'
+        | 'OFFLINE';
       message: string;
     };
+
+/** Resolve the audit reason string from a fixed choice or Other + explanation. */
+export function resolveReopenReason(choice: string, otherExplanation: string = ''): {
+  ok: true;
+  reason: string;
+} | {
+  ok: false;
+  code: 'REASON_REQUIRED' | 'OTHER_EXPLANATION_REQUIRED';
+  message: string;
+} {
+  if (isChoice(choice, REOPEN_REASONS)) {
+    return { ok: true, reason: choice };
+  }
+  if (choice === REOPEN_REASON_OTHER) {
+    const expl = otherExplanation.trim();
+    if (!expl) {
+      return {
+        ok: false,
+        code: 'OTHER_EXPLANATION_REQUIRED',
+        message:
+          'OTHER_EXPLANATION_REQUIRED: Other needs a meaningful explanation (not empty or only spaces). No request will be sent.',
+      };
+    }
+    if (Array.from(expl).length < REOPEN_OTHER_MIN_LENGTH) {
+      return {
+        ok: false,
+        code: 'OTHER_EXPLANATION_REQUIRED',
+        message: `OTHER_EXPLANATION_REQUIRED: explanation is ${Array.from(expl).length} characters; need at least ${REOPEN_OTHER_MIN_LENGTH}. No request will be sent.`,
+      };
+    }
+    if (Array.from(expl).length > ACK_TEXT_MAX_LENGTH) {
+      return {
+        ok: false,
+        code: 'OTHER_EXPLANATION_REQUIRED',
+        message: `OTHER_EXPLANATION_REQUIRED: explanation is ${Array.from(expl).length} characters; the limit is ${ACK_TEXT_MAX_LENGTH}. No request will be sent.`,
+      };
+    }
+    return { ok: true, reason: expl };
+  }
+  return {
+    ok: false,
+    code: 'REASON_REQUIRED',
+    message: 'REASON_REQUIRED: choose a reopen reason (or Other with an explanation). No request will be sent.',
+  };
+}
 
 export function planSessionReopen(input: {
   roles: readonly string[];
   sessionId: string | null;
   sessionStatus: string | null;
   serverVersion: number | null | undefined;
+  /** Fixed reopen reason, or REOPEN_REASON_OTHER. */
   reason: string;
+  /** Required when reason is Other; ignored for fixed choices. */
+  otherExplanation?: string;
   offline?: boolean;
 }): SessionReopenPlan {
   if (!input.roles.includes(SESSION_CLOSE_ROLE)) {
@@ -261,18 +333,15 @@ export function planSessionReopen(input: {
       message: `NOT_CLOSED: ${SESSION_ERROR_COPY.NOT_CLOSED} No request will be sent.`,
     };
   }
-  if (!isChoice(input.reason, REOPEN_REASONS)) {
-    return {
-      send: false,
-      code: 'REASON_REQUIRED',
-      message: 'REASON_REQUIRED: choose a reopen reason. No request will be sent.',
-    };
+  const resolved = resolveReopenReason(input.reason, input.otherExplanation ?? '');
+  if (!resolved.ok) {
+    return { send: false, code: resolved.code, message: resolved.message };
   }
   return {
     send: true,
     code: 'OK',
     message: `POST /v1/sessions/{sessionId}/reopen as school_admin with server version ${input.serverVersion}. ${REOPEN_DOES_NOT}`,
     path: `/v1/sessions/${encodeURIComponent(input.sessionId)}/reopen`,
-    body: { expectedVersion: input.serverVersion, reason: input.reason },
+    body: { expectedVersion: input.serverVersion, reason: resolved.reason },
   };
 }

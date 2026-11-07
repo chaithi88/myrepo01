@@ -91,3 +91,14 @@ describe('dismissalOutcomeView / formatOutcomeSummary', () => {
     expect(v.tone).toBe('done');
   });
 });
+
+describe('P2-124 dispositions are not releases', () => {
+  it('labels absent and dismissed_other_method as dispositions, not vehicle pickup releases', () => {
+    expect(domainOutcomeLabel('absent')).toMatch(/disposition/i);
+    expect(domainOutcomeLabel('absent')).toMatch(/not a vehicle pickup release/i);
+    expect(domainOutcomeLabel('dismissed_other_method')).toMatch(/disposition/i);
+    expect(domainOutcomeLabel('dismissed_other_method')).toMatch(/not collected/i);
+    expect(domainOutcomeLabel('held')).toMatch(/not collected/i);
+    expect(broadStatusLabel('other')).toMatch(/not a release/i);
+  });
+});

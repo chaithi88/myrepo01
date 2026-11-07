@@ -53,7 +53,8 @@ export function broadStatusLabel(broad: BroadPickupStatus | null | undefined): s
     case 'held':
       return 'Held';
     case 'other':
-      return 'Other method';
+      // P2-124: absent / dismissed_other_method are dispositions, not releases.
+      return 'Disposition (not a release)';
     default:
       return '—';
   }
@@ -79,11 +80,11 @@ export function domainOutcomeLabel(state: string | null | undefined): string {
     case 'handed_over':
       return 'Handed over';
     case 'held':
-      return 'Held';
+      return 'Held (not collected; not released)';
     case 'absent':
-      return 'Absent';
+      return 'Absent (disposition; not a vehicle pickup release)';
     case 'dismissed_other_method':
-      return 'Retained / other method (not collected)';
+      return 'Dismissed another way (disposition; not a vehicle pickup release; not collected)';
     default:
       return state ? String(state) : '—';
   }
