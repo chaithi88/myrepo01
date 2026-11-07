@@ -19,6 +19,7 @@ info:
     P2-059a (Chandra-approved 3:27 PM and 3:28 PM CT 2026-10-09, local synthetic build only): exception owner eligibility is school_admin or exception_operator only (active, same school, account not deactivated) on POST /exceptions/{id}/owner, GET /exceptions/{id}/eligible-owners and owner-at-create; POST /owner is refused with 409 ALREADY_RESOLVED, SESSION_CLOSED or OWNER_UNCHANGED, sends no notifications, and a reassignment invalidates pending secondary approvals (resolve then gets 409 SECONDARY_APPROVAL_STALE); Enhanced reserve-release requires visitId (422 VISIT_REQUIRED) that must match the delegation's student (409 VISIT_MISMATCH), and commit-consumption refuses a reservation with no visit (409 RESERVATION_VISIT_MISSING) and re-checks VISIT_DISASSOCIATED and VISIT_MISMATCH; confirm-physical-handoff rejects a disassociated visit with 409 VISIT_DISASSOCIATED.
     P2-059c (Chandra-approved, local synthetic build only): Enhanced reserve-release and commit-consumption add a family match (the student's guardians with an active guardian_student_relationship plus their active delegates; no vehicle; fails closed with 409 VISIT_MISMATCH until Backend persists an arriving-party link) and 409 DELEGATION_DATE_MISMATCH when the delegation's school_date is not the session date; GET /exceptions/{id}/eligible-owners returns an empty list on a resolved or session-closed case; any ownership change, including the first assignment, invalidates pending secondary approvals; every request `reason` and retain `safeDisposition` is capped at 500 characters (422 VALIDATION over the cap); past owners may approve; VERSION_CONFLICT / STALE_VERSION / INVALID_TRANSITION documented on dismissal and batch transitions.
     P2-076 (ADR-012, Chandra approved guardian arrival Option A ~9:30 PM CT 2026-10-15, local synthetic build only): POST /visits/{visitId}/guardian-arrival lets pickup_staff or enhanced_verifier at the visit's school confirm a linked guardian is present for a student on a visit; the server writes a guardian visit_party row that satisfies only the Enhanced family-match (c1) input and grants no pickup authority, handoff, hold clearance, exit or collection. New codes 409 PICKUP_RESTRICTED and 409 VISIT_PARTY_CONFLICT. Parent self-report never writes visit_party; delegates stay QR-validate only. Implemented in cloud-api by P2-077 (merged to main at fececc5); not in the running demo.
+    P2-120a (Chandra decision batch 1–17, 2026-11-07 2:45 PM CT, as recorded by Coordinator; ADR-013; local synthetic only): contract/ADR deltas for items 1, 2, 4, 5, 6, 10, 11, 12, 14, 15, 16 and P2-097t. Each delta is marked (a) documenting as-built or (b) NEW required behavior ahead of Backend. Codes: 409 VISIT_PARTY_CONFLICT on QR validate for any different party (Q3); 409 INVITATION_NOT_ACCEPTED before school approve (Q5); 409 SESSION_DATE_ACTIVE on competing session start; POST /dismissals/{id}/return-to-class; POST /visits/{visitId}/guardian-takeover (O2); 409 STUDENT_UNAVAILABLE for absent/dismissed_other_method on car-pickup routes; C1 Standard per-person checks; RF-5 unusable-pass use points; PF-2 identity binding; Standard confirm split resolved (no split); rcc_operator Hold/Retain documented with conflicts flagged; reopen reasons enum + Other; NF-14 validated driverPersonId; 404 RESERVATION_UNKNOWN/GRANT_UNKNOWN on delegation commit. Still UNAPPROVED: Q1, Q2, Q4, custody, QR bypass, delegate-without-QR.
     P2-076b (additive read for ADR-012): GET /visits/{visitId}/students/{studentId}/guardians lists linked active guardians (names only) for pickup_staff / enhanced_verifier; restricted guardians carry an opaque restricted flag and "See office", never restrictionDetail. No new error codes. Implemented in cloud-api by P2-077b (merged to main at fececc5); not in the running demo.
 servers:
   - url: http://localhost:4100/v1
@@ -76,6 +77,24 @@ paths:
     post:
       operationId: startSession
       summary: Start intake after preflight checks
+      description: |
+        **P2-120a item 15 (Chandra decision 15, 2026-11-07, as recorded by
+        Coordinator; ADR-013; (b) NEW required behavior).** At most one
+        **active** dismissal session per (school, school-local date). A
+        competing `start` is refused atomically with 409 `SESSION_DATE_ACTIVE`
+        ("An active session already exists for this school date") and writes
+        nothing (no status change, no audit, no idempotency record beyond a
+        prior stored 200 replay). Check order: 403 `CROSS_SCHOOL_DENIED` /
+        `ROLE_DENIED`; 404 `SESSION_NOT_FOUND`; 409 `VERSION_CONFLICT` /
+        `INVALID_STATE` (not `draft`/`ready`); **409 `SESSION_DATE_ACTIVE`**
+        (another session of this school with the same `school_date` is
+        `active`); then the compare-and-swap to `active` (409
+        `STALE_VERSION` on lost race). Today (`sessionService.ts`
+        `startSession` :100-138 at base `501fe3e2`) there is **no**
+        same-date active guard — Backend must add it. Reopen of a closed
+        dated session is the approved path for continuing the day (item 15);
+        never create a replacement session for the same date while one is
+        active or while a closed one should be reopened.
       tags: [Sessions]
       parameters:
         - $ref: '#/components/parameters/SchoolIdHeader'
@@ -96,6 +115,27 @@ paths:
                 $ref: '#/components/schemas/Session'
         '400':
           $ref: '#/components/responses/MalformedJsonBody'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: '`SESSION_NOT_FOUND` in school scope.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '409':
+          description: |
+            `VERSION_CONFLICT`, `INVALID_STATE`, `STALE_VERSION`, or
+            **`SESSION_DATE_ACTIVE`** (**P2-120a** item 15, (b) NEW): another
+            session of this school with the same `school_date` is already
+            `active`. Nothing is written.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              examples:
+                sessionDateActive:
+                  value: { code: SESSION_DATE_ACTIVE, message: An active session already exists for this school date, requestId: req_synthetic_p2_120a_session_date_active }
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
   /sessions/{sessionId}/close:
@@ -242,6 +282,24 @@ paths:
         `VERSION_REQUIRED` (same pattern as `POST /memberships`); stale is 409
         `STALE_VERSION`. `reason` is required and is the audit reason, not a
         custody narrative and not a client custody field.
+
+        **P2-120a item 11 (Chandra decision 11, 2026-11-07, as recorded by
+        Coordinator; ADR-013; (b) NEW).** `reason` is an enum:
+        the existing RCC list (`apps/rcc/src/lib/sessionClose.ts`
+        `REOPEN_REASONS`) plus `Other`. Values:
+        - `Closed before all dispositions were confirmed`
+        - `Reconciliation found a late correction`
+        - `Unresolved case needs an audited follow-up in session`
+        - `Other`
+        When `reason` is `Other`, `reasonExplanation` is required
+        (string, trimmed minLength 3, maxLength 500 — technical minimum
+        chosen by Architect). Missing or blank explanation → 422
+        `REASON_EXPLANATION_REQUIRED` ("Other requires a meaningful
+        explanation"). Audit records actor, time and reason (+ explanation
+        when Other). Preserve the original closure report; no command
+        replay; completed handoffs stay unchanged (response consts
+        unchanged). Today the server accepts any non-empty reason string
+        (`sessionService.ts:774`) — Backend must constrain to the enum.
 
         `closureReportId` in the response is the most recent closure report
         (the one produced by the close being reopened).
@@ -760,6 +818,16 @@ paths:
         `/dismissals/{id}/hold`; cloud-api since W1-012). Roles are as built
         and **unchanged** by this contract: `pickup_staff`, `rcc_operator`.
 
+        **P2-120a item 10 (Chandra decision 10, 2026-11-07, as recorded by
+        Coordinator; ADR-013; (a) document — do not broaden).** Server:
+        `DISMISSAL_HOLD_RETAIN_ROLES` = `pickup_staff`, `rcc_operator`
+        (`auth/roles.ts:52-55`). Neither Hold nor Retain = collected.
+        **CONFLICT FLAGGED:** `docs/security/ROLE_PERMISSIONS.md` lists
+        retain under Pickup staff only and omits Hold/Retain for
+        `rcc_operator`; `access-matrix.csv` has no Hold/Retain rows for
+        `rcc_operator`. Server grants more than those docs. Keep as built;
+        do not change behaviour to "fix" the docs without a new decision.
+
         **A2:** optional `responsibleStaffId` names the responsible staff for
         the held student. It must be a user with an active staff membership at
         `X-School-Id` (else 422 `RESPONSIBLE_STAFF_INVALID`; a blank string is
@@ -843,6 +911,11 @@ paths:
         `auth/roles.ts`, the same set as hold: `pickup_staff`, `rcc_operator`.
         Every other role is 403 `ROLE_DENIED`, including `exception_operator`
         and `school_admin`. `exception_operator` gets **no** retain access.
+
+        **P2-120a item 10:** Retain requires reason + responsible staff +
+        safe disposition (as built). Neither Hold nor Retain = collected.
+        Same **CONFLICT FLAGGED** as hold vs ROLE_PERMISSIONS / access-matrix
+        (`auth/roles.ts:52-55`).
 
         **Not an exception resolution.** Contracting this route does **not**
         unblock the C3 action `retain_missing_student`: it stays blocked
@@ -948,6 +1021,98 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorBody'
+  /dismissals/{dismissalId}/return-to-class:
+    post:
+      operationId: returnToClass
+      summary: Return a committed-but-not-handed-over student to class
+      description: |
+        **P2-120a item 15 (Chandra decision 15, 2026-11-07, as recorded by
+        Coordinator; ADR-013; (b) NEW required behavior).** Return a student
+        who is committed (release authorized) but **not** physically handed
+        over, back to class, with a recorded reason and named responsible
+        staff.
+
+        **Roles:** `classroom_staff`, `pickup_staff` (proposed set; school-
+        scoped). Others 403 `ROLE_DENIED`.
+
+        **Preconditions:** dismissal is `release_authorized` (committed
+        electronic release); not `handed_over`. Physical handoff already
+        confirmed → 409 `HANDOFF_ALREADY_CONFIRMED` ("Physical handoff already
+        recorded"); nothing written; never erase a physical handoff.
+
+        **Effects (atomic):**
+        - Record reason + `responsibleStaffId` (active staff at school; else
+          422 `RESPONSIBLE_STAFF_INVALID`).
+        - **Invalidate outstanding release permission** (clear
+          `release_commit_id` / revert electronic authorization so the prior
+          commit cannot complete handoff). **Coordinator working ruling
+          Q-RF5-D (integrator), 2026-11-07:** invalidate the release
+          permission; every later attempt re-runs the full checks.
+        - Outstanding reservation for this (session, student, visit) becomes
+          unusable for commit/handoff (fail closed).
+        - Does **not** auto-void grant history (RF-5); does not void
+          presentations by itself beyond release-permission invalidation
+          (Q-RF5-D scope).
+        - New pickup needs fresh authorization checks (arrival/QR, reserve,
+          commit, handoff as applicable).
+        - Audit: actor, time, reason, responsible staff, before/after state.
+
+        **Absent / dismissed_other_method:** not this route; those
+        dispositions block car pickup with 409 `STUDENT_UNAVAILABLE` on
+        reserve/commit/handoff/confirm (item 15).
+
+        Maps to RF-5 inventory **E11** (`docs/security/RF-5-inventory.md` @
+        `ac6fc9a5`).
+      tags: [Students]
+      parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
+        - $ref: '#/components/parameters/DismissalId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReturnToClassRequest'
+      responses:
+        '200':
+          description: Student returned to class; release permission invalidated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReturnToClassResponse'
+        '400':
+          $ref: '#/components/responses/MalformedJsonBody'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: '`DISMISSAL_NOT_FOUND` in school scope.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '409':
+          description: |
+            `HANDOFF_ALREADY_CONFIRMED`, `INVALID_TRANSITION`,
+            `VERSION_CONFLICT`, `STALE_VERSION`, or `IDEMPOTENCY_KEY_REUSE`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              examples:
+                handoffAlreadyConfirmed:
+                  value: { code: HANDOFF_ALREADY_CONFIRMED, message: Physical handoff already recorded, requestId: req_synthetic_p2_120a_handoff_confirmed }
+        '422':
+          description: |
+            `REASON_REQUIRED`, `RESPONSIBLE_STAFF_REQUIRED`,
+            `RESPONSIBLE_STAFF_INVALID`, or `VALIDATION`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+
   /dismissals/{dismissalId}/acknowledge-staging:
     post:
       operationId: acknowledgeStaging
@@ -1051,8 +1216,24 @@ paths:
           `NOT_FOUND` (visit/dismissal not in school); 409 `NOT_ASSOCIATED`;
           409 `VISIT_DISASSOCIATED`; then the transition guards (403
           codes below, including `AUTHORIZATION_INVALID`); then version checks.
-        - Standard mode: association only. C1 (per-person eligibility at
-          Standard handoff) is OPEN for Chandra and not changed here.
+        - **P2-120a item 2 / C1 (Chandra decision 2, 2026-11-07, as recorded
+          by Coordinator; ADR-013; (b) NEW required behavior).** Standard
+          mode must check the **recorded pickup party's** current
+          eligibility (`guardianEligibility === 'eligible'` for a guardian
+          party; for a delegate party the grant must be active and the
+          creator eligible), per-child authorization, restrictions and
+          holds. **Not** mandatory driver-ID verification and **not** QR
+          (INV-05). Failure: 403 `AUTHORIZATION_INVALID` or 409
+          `RELEASE_HOLD` as today for holds; restricted/ineligible → 403
+          `AUTHORIZATION_INVALID` (neutral; no restriction detail). Check
+          order unchanged except the Standard branch no longer short-
+          circuits to `authorizationValid = true`. Today
+          (`dismissalService.ts:570` at `501fe3e2`) sets
+          `authorizationValid = mode === 'STANDARD'` with no per-person
+          check — Backend must implement. Does **not** imply mandatory
+          identity verification (Chandra: bring back a proposal first if it
+          would). Maps to RF-5 inventory **E9**
+          (`docs/security/RF-5-inventory.md` @ `ac6fc9a5`).
 
         **P2-097b (documentation of as-built behaviour only; no behaviour
         change; Architect review of Teacher P2-093):**
@@ -1064,26 +1245,32 @@ paths:
           one (`recordDriverVerification`), so a `pickup_staff`-only
           checkpoint needs an `enhanced_verifier` step first. This applies to
           the guardian path too (specs/03 Enhanced handoff requires driver
-          verification). Whether a walk-up guardian needs a driver
-          verification is OPEN for Chandra.
-        - **Authorized-driver row (Enhanced, as built).** The handoff also
-          requires an active `authorized_driver` row for the dismissal's
-          student at this school. The row is not matched to the committed
-          party, and no API writes it (seed only). Missing → 403
-          `AUTHORIZATION_INVALID`. Whether this gate applies to a guardian
-          party (beyond the D3 `guardianEligibility` recheck) is OPEN for
-          Chandra; until decided it is contracted as built.
-          **P2-097p:** the write path is seed-only, re-verified at main
-          `efce4fd`: no `services/cloud-api` route, service or migration
-          (`database/`) inserts or updates `authorized_driver`; the only
-          product-code writer is the synthetic seed
-          (`services/cloud-api/src/db/seed.ts:312-319`, two `active` rows).
-          The e2e harness toggles rows directly in the DB as a test fixture
-          (`tests/e2e-journeys/p2-091/lib/common.ts:113,123`), not through
-          an API. Recorded as PF-2, decision 5 (as reported by
-          Coordinator). This records the as-built write path only: whether
-          the gate applies to a guardian party, and whether a walk-up
-          guardian needs a driver verification, stay OPEN for Chandra.
+          verification).
+          **P2-120a item 5 / PF-2 (Chandra decision 5, 2026-11-07, as
+          recorded by Coordinator; ADR-013).** Enhanced prerequisites are a
+          **valid recorded pickup-person identity** plus the **applicable
+          `authorized_driver` record**. Guardian pickup is bound to the
+          guardian. Delegated pickup is bound to the actual delegate plus a
+          valid delegation. Guardian need **not** be present for a
+          legitimate delegate pickup; never use guardian identity as
+          delegate identity. "Walk-up guardian ID" means the guardian on
+          the recorded `visit_party` (staff-confirmed arrival) together
+          with the Enhanced driver verification bound to that party
+          (NF-14). Driver verification remains required in Enhanced for
+          both party types (as built).
+        - **Authorized-driver row (Enhanced).** The handoff requires an
+          active `authorized_driver` row for the dismissal's student at this
+          school (as built). Chandra requires the applicable authorized-
+          driver record as a prerequisite; it must eventually bind to the
+          recorded pickup person (with NF-14). Missing → 403
+          `AUTHORIZATION_INVALID`.
+          **P2-097p / P2-120a:** the write path is still seed-only at
+          `501fe3e2` (`services/cloud-api/src/db/seed.ts:312-319`). No
+          cloud-api route inserts or updates `authorized_driver`. **Missing
+          product write path — flagged, not invented here.** Until Backend
+          adds one, the gate remains "any active row for the student" and
+          does not yet match person identity. E2e harness toggles rows in
+          DB only (`tests/e2e-journeys/p2-091/lib/common.ts:113,123`).
         - **404 codes as built:** `DISMISSAL_NOT_FOUND` (dismissal not in
           `X-School-Id`) and `VISIT_NOT_FOUND` (visit not in `X-School-Id`).
           Both are opaque. Clients treat any 404 the same.
@@ -1146,6 +1333,30 @@ paths:
         commit followed by a hold still blocks other sessions. Uncommitted
         (live or expired) reservations never count. Nothing is written and
         no idempotency record is stored (only 200s are recorded).
+
+        **P2-120a item 15 — c3 clarification (Chandra decision 15; was on
+        hold in TASK-P2-114a).** Reservations are **not** exclusive across
+        visits. A pass reserved (not committed) on visit VR may still
+        validate and reserve on visit VS. The **first commit** consumes;
+        other commits get 409 `ALREADY_CONSUMED`; validate then returns
+        200 `valid:false` `ALREADY_CONSUMED`; handoff on a visit without a
+        commit for that visit gets 403 `AUTHORIZATION_INVALID`.
+
+        **P2-120a item 15 — dispositions.** `absent` and
+        `dismissed_other_method` do **not** count as vehicle releases
+        (P2-115b unchanged) but **must block car pickup**. Car-pickup
+        routes (reserve, both commits, handoff, confirm-physical) return
+        409 `STUDENT_UNAVAILABLE` ("Student is not available for car
+        pickup") when the student's dismissal on this session (or the
+        same-date disposition that blocks pickup) is `absent` or
+        `dismissed_other_method`. ((b) NEW — not implemented at
+        `501fe3e2`.)
+
+        **Authorization commit vs physical handoff.** Electronic commit
+        mints/binds `releaseCommitId` (permission to hand over). Physical
+        handoff is `confirm-physical-handoff` only. Return-to-class may
+        invalidate the electronic permission; it never erases a recorded
+        physical handoff.
         - Check order as built: 403 `CROSS_SCHOOL_DENIED` / `ROLE_DENIED`;
           404; 409 `NOT_ASSOCIATED`; 409 `VISIT_DISASSOCIATED`; Enhanced: 403
           `DRIVER_VERIFICATION_REQUIRED`, 403 `AUTHORIZATION_INVALID`; then
@@ -1241,6 +1452,13 @@ paths:
     post:
       operationId: confirmPhysicalHandoff
       description: |
+        **P2-120a item 6 (Chandra decision 6, 2026-11-07, as recorded by
+        Coordinator; ADR-013; (a) resolved).** **No** new Standard confirm
+        split. Preserve the existing workflow: electronic authorize-release
+        then distinct confirm-physical-handoff, including hold checks and a
+        distinct record of physical handoff. The earlier "Standard
+        ready-card split OPEN" is **closed: no split**.
+
         Records physical handoff after an authorized release
         (`releaseCommitId` must match, else 409 `RELEASE_COMMIT_MISMATCH`).
         Roles as built: `pickup_staff`.
@@ -1332,13 +1550,23 @@ paths:
         only when it is bound to the committed party (see `authorizeHandoff`
         P2-097h). Server: `verificationService.ts:60-74`, Backend tip `25e89fa`.
 
-        **OPEN (Architect + Chandra): person binding.** `driverPersonId` is
-        stored as free text (`driver_verification.person_ref`). The contract
-        has no link from it to the committed party (`authorized_driver`
-        references and verification references differ), so the handoff
-        cannot check that the verified person is the actual guardian or
-        delegate. The handoff binds by party, time and revision only. Not
-        designed here.
+        **P2-120a item 12 / NF-14 (Chandra decision 12, 2026-11-07, as
+        recorded by Coordinator; ADR-013; (b) NEW required behavior).**
+        `driverPersonId` is a **validated pickup-person identity** bound to
+        the visit's recorded party plus this verification — never an
+        arbitrary client string. Server must resolve it to the recorded
+        guardian user id or the recorded delegate identity (delegation id /
+        delegate person ref as contracted), matching the party on the visit.
+        Mismatch → 422 `DRIVER_PERSON_MISMATCH` ("driverPersonId must match
+        the recorded pickup person on this visit") before insert; nothing
+        written. Handoff must also refuse a verification whose bound person
+        does not match the committed party (403 `DRIVER_VERIFICATION_REQUIRED`
+        or 403 `AUTHORIZATION_INVALID` — prefer keeping
+        `DRIVER_VERIFICATION_REQUIRED` so check order stays stable). Today
+        (`verificationService.ts:36-74`, `dismissalService.ts:500-501` at
+        `501fe3e2`) stores free-text `person_ref` with no party link —
+        Backend must implement. **Security must verify before NF-14 closes**
+        (RF-5 inventory **E16**). Maps to pass type **P8**.
       tags: [Enhanced]
       parameters:
         - $ref: '#/components/parameters/SchoolIdHeader'
@@ -1378,29 +1606,55 @@ paths:
           change, no audit, no outbox, no idempotency record. No party
           identifiers are echoed.
         - The same delegation re-validating its own row is 200 with no write.
-        - **Q3 unchanged and still OPEN for Chandra.** Apart from this 409,
-          QR overwrite of a guardian `visit_party` row is unchanged: a
-          guardian row with no live reservation (never reserved, or its
-          reservation expired uncommitted) is still replaced in place by the
-          delegate. This 409 protects only rows bound to a reservation. It
-          does not decide Q3. Guardian arrival over a delegate row is still
-          409, as before.
-        - **Attribution and audit.** Every QR party write stamps `actor_id`,
-          `actor_role` (`pickup_staff` if held, else `enhanced_verifier`) and
+        - **P2-120a item 1 / Q3 (Chandra decision 1, 2026-11-07, as recorded
+          by Coordinator; ADR-013; (b) NEW required behavior).** A second
+          party on a visit that already has a recorded party is **refused**
+          with 409 `VISIT_PARTY_CONFLICT` (reuse the existing frozen code and
+          message). This covers **any** different party row for (visit,
+          student), including an **unbound** guardian row (no live
+          reservation). There is **no silent overwrite**. Check position:
+          after same-delegation idempotent 200; after the live-reservation
+          conflict path (already 409); **before** any
+          `visit_party.qr_validate_replace` write. Nothing is written: no
+          row change, no audit, no outbox. Takeover of a stuck delegate
+          party is **only** via item 16
+          (`POST /visits/{visitId}/guardian-takeover`), never via QR
+          validate. Today (`authorizationProtocolService.ts`
+          `recordDelegateVisitParty` :389-402 at base `501fe3e2`) an unbound
+          guardian row is still replaced (`visit_party.qr_validate_replace`)
+          — Backend must stop that path and return 409 instead. Guardian
+          arrival over a different party remains 409 as built.
+        - **Attribution and audit (as built for inserts; replace retired).**
+          Every QR party **insert** stamps `actor_id`, `actor_role`
+          (`pickup_staff` if held, else `enhanced_verifier`) and
           `source = qr_validate`, and writes one `audit_event` with
-          `entity_type = visit_party`, `outcome = success`, `reason =
-          actor_role=<role>`:
+          `entity_type = visit_party`, `outcome = success`:
           - `visit_party.qr_validate_record`: a new row; `before_state` null.
-          - `visit_party.qr_validate_replace`: an existing unbound row
-            replaced (the Q3 direction); `before_state` = the replaced party
-            (visit, student, guardian or delegation, actor, `actor_role`,
-            `source`), `after_state` = the delegate party.
+          - `visit_party.qr_validate_replace` is **retired** under Q3 refuse
+            (no longer a success path for a different party).
         - Concurrency: one transaction with a `visit_party` row lock and
           insert-on-conflict; races resolve to 200 or 409, never 5xx.
         - Server: `authorizationProtocolService.ts` `partyHasLiveReservation`
           :308-325, `recordDelegateVisitParty` :346-414 (409 at :385-386,
           via `visitPartyConflict` :287-289), `auditVisitParty` :416-446
           (Backend tip `25e89fa`).
+
+        **P2-120a item 4 / RF-5 (Chandra decision 4, 2026-11-07, as recorded
+        by Coordinator; ADR-013).** Keep affected passes unusable; no auto-
+        void of history. Pass types **P1–P8** and enforcement points
+        **E1–E18** are inventoried in `docs/security/RF-5-inventory.md` at
+        main `ac6fc9a5` (Security-owned, read-only; this branch cites that
+        SHA). **Coordinator working ruling Q-RF5-C (integrator),
+        2026-11-07:** enforcement keys on
+        `guardianEligibility !== 'eligible'`. This validate route is **E4**
+        (P3 presentation + P1 grant): creator ineligible → `valid:false`
+        neutral `GRANT_NOT_ACTIVE`, no party write (as built P2-086 R-3).
+        **Q-RF5-A** (by-id read/revoke E1/E2) and **Q-RF5-B** (idempotency
+        replay after ineligibility E10) are **OPEN pending Chandra** —
+        contract fail-closed; do not invent final policy. Alternate routes
+        that must also refuse: reserve/commit (E5–E7), party-neutral
+        reserve/commit, handoff (E8/E9), claim resolve/approve/mint/renew
+        (E3), presentations.
 
         **P2-097p (Backend P2-111 NF-17; contract decision by the contract
         owner).** A valid pass whose delegation's student is not on the
@@ -1419,9 +1673,9 @@ paths:
           visit-student link (`assertVisitStudentLink`). No new reason code
           is added: teacher-web maps `WRONG_SCOPE` to blocked but an
           unknown code to pending, so a new code would fail open.
-        - Q3 (QR overwrite of an unbound guardian `visit_party` row) is
-          unchanged and still OPEN for Chandra; every refusal happens before
-          any party write.
+        - Q3 is **closed** by P2-120a item 1 (refuse with
+          `VISIT_PARTY_CONFLICT`); every WRONG_SCOPE refusal still happens
+          before any party write.
 
         **P2-097q (Backend P2-112b NF-17 / OBS-7 / OBS-8, as built at main
         `b2e01c1f`; Backend tip `4e7ba52` is merged there, `src` identical).**
@@ -1553,8 +1807,10 @@ paths:
             `VISIT_PARTY_CONFLICT` (P2-097h / Backend P2-101 NF-9): the
             (visit, student) `visit_party` row names a different party and is
             bound to a pending (uncommitted, unexpired) or committed
-            reservation. Nothing is written. An unbound guardian row is still
-            replaced (Q3 OPEN for Chandra).
+            reservation. Nothing is written. **P2-120a item 1 / Q3 closed:** an
+            unbound guardian (or any different party) row is also 409
+            `VISIT_PARTY_CONFLICT` — no silent overwrite ((b) NEW; Backend
+            must stop `qr_validate_replace` for a different party).
           content:
             application/json:
               schema:
@@ -1843,6 +2099,96 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorBody'
+  /visits/{visitId}/guardian-takeover:
+    post:
+      operationId: guardianTakeover
+      summary: Explicit audited guardian takeover of a stuck delegate visit
+      description: |
+        **P2-120a item 16 / O2 (Chandra decision 16, 2026-11-07, as recorded
+        by Coordinator; ADR-013; (b) NEW required behavior).** Explicit
+        audited guardian takeover when a delegate party is stuck and can no
+        longer complete pickup. **No** silent overwrite, auto-takeover, or
+        revival of the delegate's old permission.
+
+        **Roles:** `pickup_staff`, `enhanced_verifier` (same as guardian
+        arrival / QR validate).
+
+        **Preconditions (check order):**
+        1. 403 `CROSS_SCHOOL_DENIED` / `ROLE_DENIED`
+        2. 404 visit / student not in school
+        3. 409 `VISIT_DISASSOCIATED` / `SESSION_CLOSED` as on arrival
+        4. 409 `PICKUP_RESTRICTED` if the guardian is restricted (neutral)
+        5. 409 `HANDOFF_ALREADY_CONFIRMED` if a physical handoff for this
+           student on this visit already occurred — verify no physical
+           handoff; never erase one
+        6. 409 `TAKEOVER_NOT_ELIGIBLE` ("Delegate pass or release can still
+           complete") when the delegate's pass **or** any outstanding
+           reservation/release permission can still complete pickup
+        7. Revalidate guardian eligibility (`guardianEligibility ===
+           'eligible'`); fail closed
+        8. Atomic write: superseding guardian `visit_party` row (source
+           `guardian_takeover`); audit `visit_party.guardian_takeover`
+
+        **Coordinator working ruling Q-RF5-E (integrator), 2026-11-07:**
+        record a superseding party; keep the grant row and its history;
+        never revive the delegate's permission. Grant is not auto-voided
+        (RF-5); it remains unusable because the recorded party is no longer
+        that delegate and revival is forbidden.
+
+        Fresh guardian authorization is required after takeover (new
+        reserve/commit as applicable). Maps to RF-5 inventory **E12** /
+        **E13** interaction with Q3
+        (`docs/security/RF-5-inventory.md` @ `ac6fc9a5`).
+      tags: [Visits]
+      parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
+        - $ref: '#/components/parameters/VisitId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GuardianTakeoverRequest'
+      responses:
+        '200':
+          description: Guardian party supersedes delegate; audited
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuardianTakeoverResponse'
+        '400':
+          $ref: '#/components/responses/MalformedJsonBody'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Visit or student not in school scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '409':
+          description: |
+            `TAKEOVER_NOT_ELIGIBLE`, `HANDOFF_ALREADY_CONFIRMED`,
+            `PICKUP_RESTRICTED`, `VISIT_PARTY_CONFLICT` (unexpected competing
+            write), `VISIT_DISASSOCIATED`, `SESSION_CLOSED`, or
+            `IDEMPOTENCY_KEY_REUSE`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              examples:
+                takeoverNotEligible:
+                  value: { code: TAKEOVER_NOT_ELIGIBLE, message: Delegate pass or release can still complete, requestId: req_synthetic_p2_120a_takeover_not_eligible }
+        '422':
+          description: '`VALIDATION`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+
   /claims/{claimToken}:
     get:
       operationId: resolveClaim
@@ -2121,6 +2467,11 @@ paths:
         On approve, Backend creates guardian_student_relationship and sets invitation active.
         Replaces earlier Architect draft `accept` (guardian-centric) to match P2-002 provisional.
         Aligned with Backend provisional POST /v1/invitations/:id/approve.
+
+        **P2-120a item 14 / Q5 (Chandra decision 14, 2026-11-07, as recorded by
+        Coordinator; ADR-013; (b) NEW):** guardian acceptance (`accepted_at`
+        set) is required before school-admin approval. Otherwise 409
+        `INVITATION_NOT_ACCEPTED`. Deny is unchanged (no acceptance required).
       tags: [Parent]
       parameters:
         - $ref: '#/components/parameters/SchoolIdHeader'
@@ -2163,13 +2514,26 @@ paths:
             - `INVITATION_NOT_OPEN` (:675-679): state is not `proposed` /
               `pending_guardian_approval` / `pending_school_approval` (e.g. `active`,
               `denied`, `revoked`).
+            - **`INVITATION_NOT_ACCEPTED`** (**P2-120a** item 14 / Q5, Chandra
+              decision 14, 2026-11-07, as recorded by Coordinator; ADR-013;
+              **(b) NEW required behavior**): `accepted_at` is null. Guardian
+              acceptance is required before school-admin approval. Message:
+              "Guardian must accept the invitation before school approval".
+              Position: after `INVITATION_NOT_OPEN`, before `VERSION_CONFLICT`.
+              Today (`decideInvitation` :637-718 at base `501fe3e2`) does **not**
+              read `accepted_at` on approve — Backend must add the check to the
+              fast path and to the conditional UPDATE / loser re-read
+              (`throwLostInvitationTransition`), so denial, revocation and
+              concurrent changes cannot be overridden. Transitions stay atomic.
             - `VERSION_CONFLICT` (:680-686): `expectedVersion` is not the current version.
-              Expiry and not-open are reported first because the lazy expiry sweep bumps
-              the version.
-            The same 409s (`INVITATION_EXPIRED`, `INVITATION_NOT_OPEN`, `VERSION_CONFLICT`) are
+              Expiry, not-open and not-accepted are reported first because the lazy
+              expiry sweep bumps the version.
+            The same 409s (`INVITATION_EXPIRED`, `INVITATION_NOT_OPEN`,
+            `INVITATION_NOT_ACCEPTED`, `VERSION_CONFLICT`) are
             returned when a concurrent request changes the invitation after the checks; exactly
             one transition succeeds; never 5xx. As built (P2-107, NF-16): the approve transition is one
-            conditional UPDATE (still open, not expired at `now`, still at `expectedVersion`)
+            conditional UPDATE (still open, not expired at `now`, still at `expectedVersion`,
+            **and under P2-120a also `accepted_at IS NOT NULL`**)
             gated on its row count, in one transaction with the relationship insert
             (:697-741). The loser re-reads the committed row and gets the code above, in the same
             order (`throwLostInvitationTransition`, :609-626). A unique violation from a
@@ -2186,6 +2550,8 @@ paths:
               examples:
                 expired:
                   value: { code: INVITATION_EXPIRED, message: Invitation expired, requestId: req-synthetic-p2097k-approve }
+                notAccepted:
+                  value: { code: INVITATION_NOT_ACCEPTED, message: Guardian must accept the invitation before school approval, requestId: req_synthetic_p2_120a_invitation_not_accepted }
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
   /invitations/{invitationId}/deny:
@@ -3254,6 +3620,24 @@ paths:
           $ref: '#/components/responses/MalformedJsonBody'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          description: |
+            **P2-097t / P2-120a (as built; documentation only).** 
+            `RESERVATION_UNKNOWN` or `GRANT_UNKNOWN` via `decideCommit` /
+            `throwDecision` (`authorizationProtocolService.ts:79` maps both
+            to 404). Verified at base `501fe3e2`: unknown reservation → 404
+            `RESERVATION_UNKNOWN`; missing grant on a found reservation →
+            404 `GRANT_UNKNOWN` from domain `decideCommit` before the
+            service fallback. Opaque; nothing written.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              examples:
+                reservationUnknown:
+                  value: { code: RESERVATION_UNKNOWN, message: Unknown reservation, requestId: req_synthetic_p2_097t_reservation_unknown }
+                grantUnknown:
+                  value: { code: GRANT_UNKNOWN, message: Unknown grant, requestId: req_synthetic_p2_097t_grant_unknown }
         '409':
           $ref: '#/components/responses/Conflict'
           description: |
@@ -6907,14 +7291,81 @@ components:
       description: |
         No field can set replay, authorization restore, or handoff change.
         Those effects are forbidden and are response constants, not inputs.
+        **P2-120a item 11:** `reason` enum = RCC list + Other; Other requires
+        `reasonExplanation` (minLength 3).
       required: [expectedVersion, reason]
       properties:
         expectedVersion: { type: integer, minimum: 1 }
         reason:
           type: string
           maxLength: 500
+          description: |
+            Audit reason for session_reopen. Not custody text.
+            Enum (P2-120a): RCC `REOPEN_REASONS` plus `Other`.
+          enum:
+            - Closed before all dispositions were confirmed
+            - Reconciliation found a late correction
+            - Unresolved case needs an audited follow-up in session
+            - Other
+        reasonExplanation:
+          type: string
+          minLength: 3
+          maxLength: 500
+          description: |
+            Required when reason is Other (P2-120a). Meaningful explanation;
+            technical minLength 3. Not custody text.
+    ReturnToClassRequest:
+      type: object
+      additionalProperties: false
+      description: P2-120a item 15. Reason + named responsible staff.
+      required: [expectedVersion, reason, responsibleStaffId]
+      properties:
+        expectedVersion: { type: integer, minimum: 1 }
+        reason:
+          type: string
           minLength: 1
-          description: Audit reason for session_reopen. Not custody text.
+          maxLength: 500
+          description: Operational reason. Not custody text.
+        responsibleStaffId:
+          type: string
+          format: uuid
+          description: Active staff at X-School-Id.
+    ReturnToClassResponse:
+      type: object
+      additionalProperties: false
+      required: [dismissalId, state, releasePermissionInvalidated, responsibleStaffId, reason]
+      properties:
+        dismissalId: { type: string, format: uuid }
+        state:
+          type: string
+          description: Post-return non-handed-over state (e.g. ready_for_pickup or expected).
+        releasePermissionInvalidated:
+          type: boolean
+          enum: [true]
+        responsibleStaffId: { type: string, format: uuid }
+        reason: { type: string }
+    GuardianTakeoverRequest:
+      type: object
+      additionalProperties: false
+      description: P2-120a item 16 O2. Explicit guardian takeover.
+      required: [studentId, guardianUserId]
+      properties:
+        studentId: { type: string, format: uuid }
+        guardianUserId: { type: string, format: uuid }
+    GuardianTakeoverResponse:
+      type: object
+      additionalProperties: false
+      required: [visitId, studentId, partyType, source, grantRevived]
+      properties:
+        visitId: { type: string, format: uuid }
+        studentId: { type: string, format: uuid }
+        partyType: { type: string, enum: [guardian] }
+        source: { type: string, enum: [guardian_takeover] }
+        grantRevived:
+          type: boolean
+          enum: [false]
+          description: Always false (Q-RF5-E; never revive delegate permission).
+        visitPartyId: { type: string, format: uuid }
     ReopenSessionResponse:
       type: object
       additionalProperties: false

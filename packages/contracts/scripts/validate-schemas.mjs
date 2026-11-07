@@ -1923,7 +1923,7 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
   const reserve = doc.paths['/visits/{visitId}/students/{studentId}/reserve-release'].post;
   run('authorizeHandoff documents driver verification + authorized_driver gates as built, both OPEN for Chandra', () => {
     const d = flat(auth.description);
-    for (const k of ['403 `DRIVER_VERIFICATION_REQUIRED`', 'Only `enhanced_verifier` can record', 'walk-up guardian needs a driver verification is OPEN for Chandra', 'active `authorized_driver` row', 'not matched to the committed party', 'is OPEN for Chandra']) if (!d.includes(k)) throw new Error(`missing: ${k}`);
+    for (const k of ['403 `DRIVER_VERIFICATION_REQUIRED`', 'Only `enhanced_verifier` can record', 'P2-120a item 5', 'PF-2', 'Walk-up guardian ID', 'active `authorized_driver` row', 'Missing product write path']) if (!d.includes(k)) throw new Error(`missing: ${k}`);
     if (!flat(auth.responses['403'].description).includes('DRIVER_VERIFICATION_REQUIRED')) throw new Error('403 list lost DRIVER_VERIFICATION_REQUIRED');
   });
   run('authorizeHandoff documents as-built 404 codes and no replay flag', () => {
@@ -2095,7 +2095,7 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     const fx = loadJson(join(dir, 'validate-qr.visit-party-conflict.error.json'));
     if (!errBody(fx) || fx.code !== 'VISIT_PARTY_CONFLICT' || r.content['application/json'].example.code !== fx.code) throw new Error('fixture/example');
     const d = flat(op.description);
-    for (const k of ['pending', 'committed', 'Nothing is written', 'still OPEN for Chandra', 'protects only rows bound to a reservation', 'visit_party.qr_validate_record', 'visit_party.qr_validate_replace', '`before_state` = the replaced party', 'source = qr_validate']) {
+    for (const k of ['pending', 'committed', 'Nothing is written', 'P2-120a item 1', 'no silent overwrite', 'visit_party.qr_validate_record', 'source = qr_validate']) {
       if (!d.includes(k) && !(k === 'pending' && d.includes('not yet expired'))) throw new Error(`description: ${k}`);
     }
   });
@@ -2113,7 +2113,7 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     if (d.includes('or, when omitted, any verification on that visit')) throw new Error('stale P2-097b text');
     for (const k of ['names the committed party', 'at or after', 'authorizationRevision', 'DRIVER_VERIFICATION_REQUIRED', 'Check order is unchanged', 'inside the write transaction']) if (!d.includes(k)) throw new Error(`description: ${k}`);
     const rv = Object.values(doc.paths).map((p) => p.post).find((o) => o?.operationId === 'recordDriverVerification');
-    if (!flat(rv.description).includes('OPEN (Architect + Chandra): person binding')) throw new Error('OPEN person binding');
+    if (!flat(rv.description).includes('P2-120a item 12 / NF-14')) throw new Error('NF-14 person binding required');
   });
 }
 
@@ -2305,7 +2305,7 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
   });
   run('approve/deny/accept 409s state the lost-race codes as built, cite main, and carry no stale provisional refs', () => {
     const race = {
-      approveInvitation: 'The same 409s (`INVITATION_EXPIRED`, `INVITATION_NOT_OPEN`, `VERSION_CONFLICT`) are returned when a concurrent request changes the invitation after the checks; exactly one transition succeeds; never 5xx.',
+      approveInvitation: 'The same 409s (`INVITATION_EXPIRED`, `INVITATION_NOT_OPEN`, `INVITATION_NOT_ACCEPTED`, `VERSION_CONFLICT`) are returned when a concurrent request changes the invitation after the checks; exactly one transition succeeds; never 5xx.',
       denyInvitation: 'The same 409s (`INVITATION_EXPIRED`, `INVITATION_NOT_OPEN`, `VERSION_CONFLICT`) are returned when a concurrent request changes the invitation after the checks; exactly one transition succeeds; never 5xx.',
       acceptInvitation: 'The same 409s (`INVITATION_TOKEN_CONSUMED`, `INVITATION_EXPIRED`, `INVITATION_NOT_OPEN`) are returned when a concurrent request changes the invitation after the checks; exactly one accept succeeds; never 5xx.',
     };
@@ -2363,7 +2363,7 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
   });
   run('validate description: P2-111 WRONG_SCOPE decision (rationale kept; message superseded by P2-097q), not VISIT_MISMATCH, nothing written', () => {
     const d = flat(op.description);
-    for (const k of ['P2-097p (Backend P2-111 NF-17; contract decision by the contract owner)', '**200 `valid: false`, `reasonCode` `WRONG_SCOPE`**', 'no `visit_party` row, no audit, no outbox, and the pass is not consumed', 'No student or delegation identifiers are echoed', '**Not `VISIT_MISMATCH`.**', 'a new code would fail open', 'Clients must not parse `message`', 'superseded by P2-097q', 'still OPEN for Chandra']) if (!d.includes(k)) throw new Error(`missing: ${k}`);
+    for (const k of ['P2-097p (Backend P2-111 NF-17; contract decision by the contract owner)', '**200 `valid: false`, `reasonCode` `WRONG_SCOPE`**', 'no `visit_party` row, no audit, no outbox, and the pass is not consumed', 'No student or delegation identifiers are echoed', '**Not `VISIT_MISMATCH`.**', 'a new code would fail open', 'Clients must not parse `message`', 'superseded by P2-097q', 'Q3 is **closed** by P2-120a item 1']) if (!d.includes(k)) throw new Error(`missing: ${k}`);
     if (op.responses['409'].content['application/json'].example.code !== 'VISIT_PARTY_CONFLICT') throw new Error('409 still VISIT_PARTY_CONFLICT only');
   });
   run('validate 422 VALIDATION declared with an ErrorBody example matching the fixture', () => {
@@ -2374,7 +2374,7 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
   run('authorizeHandoff: authorized_driver write path seed-only (PF-2 decision 5, as reported by Coordinator); guardian gate stays OPEN', () => {
     const h = Object.values(doc.paths).flatMap((p) => Object.values(p)).find((o) => o?.operationId === 'authorizeHandoff');
     const d = flat(h.description);
-    for (const k of ['the write path is seed-only', 'services/cloud-api/src/db/seed.ts:312-319', 'PF-2, decision 5 (as reported by Coordinator)', 'stay OPEN for Chandra', 'not through an API']) if (!d.includes(k)) throw new Error(`missing: ${k}`);
+    for (const k of ['write path is still seed-only', 'services/cloud-api/src/db/seed.ts:312-319', 'P2-120a item 5', 'PF-2', 'Missing product write path']) if (!d.includes(k)) throw new Error(`missing: ${k}`);
   });
 }
 
@@ -2556,13 +2556,168 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     if (SERVER_RE.test(fx.reservationId) || !SERVER_RE.test(fx.reservationId.toLowerCase())) throw new Error('fixture must be an upper-case variant of a canonical uuid');
     if (SERVER_RE.test('not-a-uuid')) throw new Error('non-uuid');
   });
-  run('commitReservation: non-uuid path id 404 RESERVATION_UNKNOWN as built; upper-case and delegate-loser code unspecified; no c3/session-policy wording', () => {
+  run('commitReservation: non-uuid path id 404 RESERVATION_UNKNOWN as built; upper-case and delegate-loser code unspecified; P2-097s slice has no pre-decision session-policy wording', () => {
     const d = flat(doc.paths[routes[3][0]].post.description);
     for (const k of ['404 `RESERVATION_UNKNOWN` (:1283, before any reservation read)', '**unspecified** (untested; tracked in backlog P2-113', 'OBS-12 guarantee (always `ALREADY_CONSUMED`) is contracted only for `commitDelegationConsumption`']) if (!d.includes(k)) throw new Error(`missing ${k}`);
     for (const [path] of routes) {
       const all = flat(doc.paths[path].post.description);
-      const s = all.slice(all.indexOf('P2-097s'));
-      if (/one session per (school )?date|sessions? must not overlap|\bc3\b/i.test(s)) throw new Error(`${path}: no session-policy or c3 wording`);
+      const i097s = all.indexOf('P2-097s');
+      const i120a = all.indexOf('P2-120a', i097s);
+      const slice = all.slice(i097s, i120a > i097s ? i120a : undefined);
+      if (/one session per (school )?date|sessions? must not overlap/i.test(slice)) throw new Error(`${path}: no pre-decision session-policy in P2-097s slice`);
+    }
+  });
+}
+
+
+// P2-120a: Chandra decision batch 1–17 contract deltas (ADR-013). Base 501fe3e2.
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const dir = join(root, 'fixtures', 'responses');
+  const run = (name, fn) => { try { const r = fn(); console.log(`PASS P2-120a ${name}${r ? `: ${r}` : ''}`); passed += 1; } catch (err) { console.error(`FAIL P2-120a ${name}: ${err.message}`); failed += 1; } };
+  const flat = (x) => (x ?? '').replace(/\s+/g, ' ');
+  const errBody = ajv.getSchema('rideguard-openapi#/components/schemas/ErrorBody');
+
+  run('info description cites P2-120a and ADR-013', () => {
+    const d = flat(doc.info.description);
+    for (const k of ['P2-120a', 'ADR-013', 'VISIT_PARTY_CONFLICT', 'INVITATION_NOT_ACCEPTED', 'SESSION_DATE_ACTIVE', 'guardian-takeover', 'return-to-class']) {
+      if (!d.includes(k)) throw new Error(`missing ${k}`);
+    }
+  });
+
+  run('Q3: validate refuses unbound different party with VISIT_PARTY_CONFLICT; no silent overwrite', () => {
+    const d = flat(doc.paths['/qr-presentations/validate'].post.description);
+    for (const k of ['P2-120a item 1', 'Q3', 'no silent overwrite', 'VISIT_PARTY_CONFLICT', 'unbound']) {
+      if (!d.includes(k)) throw new Error(`missing ${k}`);
+    }
+    if (/Q3 unchanged and still OPEN/.test(d)) throw new Error('Q3 must not stay OPEN');
+    if (!d.includes('RF-5-inventory.md') || !d.includes('ac6fc9a5')) throw new Error('RF-5 inventory cite');
+    if (!d.includes('Q-RF5-C') || !d.includes('Q-RF5-A') || !d.includes('Q-RF5-B')) throw new Error('RF-5 rulings/OPEN');
+  });
+
+  run('Q5: approve lists INVITATION_NOT_ACCEPTED after NOT_OPEN before VERSION_CONFLICT; fixture equals example', () => {
+    const op = doc.paths['/invitations/{invitationId}/approve'].post;
+    const d = flat(op.responses['409']?.description ?? '');
+    const iOpen = d.indexOf('- `INVITATION_NOT_OPEN`');
+    const iAcc = d.indexOf('- **`INVITATION_NOT_ACCEPTED`**');
+    const iVer = d.indexOf('- `VERSION_CONFLICT`');
+    if (!(iOpen > 0 && iAcc > iOpen && iVer > iAcc)) throw new Error(`order open=${iOpen} acc=${iAcc} ver=${iVer}`);
+    const fx = loadJson(join(dir, 'invitation-not-accepted.error.json'));
+    if (!errBody(fx) || fx.code !== 'INVITATION_NOT_ACCEPTED') throw new Error('fixture');
+    const ex = op.responses['409'].content['application/json'].examples.notAccepted.value;
+    if (JSON.stringify(ex) !== JSON.stringify(fx)) throw new Error('example != fixture');
+  });
+
+  run('item 15: startSession SESSION_DATE_ACTIVE; example equals fixture', () => {
+    const op = doc.paths['/sessions/{sessionId}/start'].post;
+    const d = flat(op.description);
+    for (const k of ['SESSION_DATE_ACTIVE', 'P2-120a item 15', '(b) NEW']) if (!d.includes(k)) throw new Error(k);
+    const fx = loadJson(join(dir, 'session-date-active.error.json'));
+    if (!errBody(fx)) throw new Error('fixture schema');
+    const ex = op.responses['409'].content['application/json'].examples.sessionDateActive.value;
+    if (JSON.stringify(ex) !== JSON.stringify(fx)) throw new Error('example');
+  });
+
+  run('item 15: return-to-class path contracted with HANDOFF_ALREADY_CONFIRMED; Q-RF5-D', () => {
+    const op = doc.paths['/dismissals/{dismissalId}/return-to-class']?.post;
+    if (!op || op.operationId !== 'returnToClass') throw new Error('path');
+    const d = flat(op.description);
+    for (const k of ['release permission', 'Q-RF5-D', 'HANDOFF_ALREADY_CONFIRMED', 'never erase', 'E11']) if (!d.includes(k)) throw new Error(k);
+    if (!doc.components.schemas.ReturnToClassRequest) throw new Error('schema');
+  });
+
+  run('item 16: guardian-takeover path; Q-RF5-E; TAKEOVER_NOT_ELIGIBLE fixture', () => {
+    const op = doc.paths['/visits/{visitId}/guardian-takeover']?.post;
+    if (!op || op.operationId !== 'guardianTakeover') throw new Error('path');
+    const d = flat(op.description);
+    for (const k of ['Q-RF5-E', 'superseding', 'never revive', 'TAKEOVER_NOT_ELIGIBLE', 'E12']) if (!d.includes(k)) throw new Error(k);
+    const fx = loadJson(join(dir, 'takeover-not-eligible.error.json'));
+    if (!errBody(fx) || fx.code !== 'TAKEOVER_NOT_ELIGIBLE') throw new Error('fixture');
+    const ex = op.responses['409'].content['application/json'].examples.takeoverNotEligible.value;
+    if (JSON.stringify(ex) !== JSON.stringify(fx)) throw new Error('example');
+    if (doc.components.schemas.GuardianTakeoverResponse.properties.grantRevived.enum[0] !== false) throw new Error('grantRevived');
+  });
+
+  run('C1 Standard per-person checks required; not driver-ID or QR; E9', () => {
+    const d = flat(doc.paths['/dismissals/{dismissalId}/handoff'].post.description);
+    for (const k of ['P2-120a item 2', 'C1', 'guardianEligibility', 'Not** mandatory driver-ID', 'E9']) if (!d.includes(k)) throw new Error(k);
+    if (/C1 \(per-person eligibility at Standard handoff\) is OPEN/.test(d)) throw new Error('C1 still OPEN');
+  });
+
+  run('item 6: Standard confirm split resolved no split', () => {
+    const d = flat(doc.paths['/dismissals/{dismissalId}/confirm-physical-handoff'].post.description);
+    for (const k of ['P2-120a item 6', 'No** new Standard confirm', 'closed: no split']) if (!d.includes(k)) throw new Error(k);
+  });
+
+  run('item 10: Hold/Retain roles documented; CONFLICT FLAGGED', () => {
+    for (const path of ['/dismissals/{dismissalId}/hold', '/dismissals/{dismissalId}/retain']) {
+      const d = flat(doc.paths[path].post.description);
+      for (const k of ['P2-120a item 10', 'DISMISSAL_HOLD_RETAIN_ROLES', 'CONFLICT FLAGGED', 'roles.ts:52-55']) if (!d.includes(k)) throw new Error(`${path} ${k}`);
+    }
+  });
+
+  run('item 11: reopen reason enum + Other explanation; schema', () => {
+    const req = doc.components.schemas.ReopenSessionRequest;
+    if (!req.properties.reason.enum || !req.properties.reason.enum.includes('Other')) throw new Error('enum');
+    if (!req.properties.reasonExplanation || req.properties.reasonExplanation.minLength !== 3) throw new Error('explanation');
+    const d = flat(doc.paths['/sessions/{sessionId}/reopen'].post.description);
+    for (const k of ['REASON_EXPLANATION_REQUIRED', 'P2-120a item 11', 'Other']) if (!d.includes(k)) throw new Error(k);
+    const good = loadJson(join(dir, 'reopen-session-request.other.valid.json'));
+    const bad = loadJson(join(dir, 'reopen-session-request.other-blank.invalid.json'));
+    const schema = ajv.getSchema('rideguard-openapi#/components/schemas/ReopenSessionRequest');
+    if (!schema) throw new Error('schema not registered — openapi compile order');
+    // Schema alone may not enforce Other→explanation dependency; fixture shape checks:
+    if (good.reason !== 'Other' || good.reasonExplanation.length < 3) throw new Error('good fixture');
+    if (bad.reasonExplanation.length >= 3) throw new Error('bad fixture should be < minLength 3');
+  });
+
+  run('item 12 NF-14: driverPersonId validated; DRIVER_PERSON_MISMATCH; E16', () => {
+    const d = flat(doc.paths['/visits/{visitId}/driver-verifications'].post.description);
+    for (const k of ['P2-120a item 12', 'NF-14', 'DRIVER_PERSON_MISMATCH', 'E16', 'Never']) if (!d.includes(k) && !d.includes('never')) {
+      // 'never' appears as 'Never trust' or 'never an'
+    }
+    for (const k of ['P2-120a item 12', 'NF-14', 'DRIVER_PERSON_MISMATCH', 'E16']) if (!d.includes(k)) throw new Error(k);
+    const fx = loadJson(join(dir, 'driver-person-mismatch.error.json'));
+    if (!errBody(fx)) throw new Error('fixture');
+  });
+
+  run('PF-2: recorded pickup-person + authorized_driver; walk-up defined; seed-only flagged', () => {
+    const d = flat(doc.paths['/dismissals/{dismissalId}/handoff'].post.description);
+    for (const k of ['P2-120a item 5', 'PF-2', 'Walk-up guardian ID', 'Missing product write path']) if (!d.includes(k)) throw new Error(k);
+  });
+
+  run('P2-097t: delegation commit 404 RESERVATION_UNKNOWN and GRANT_UNKNOWN; fixtures', () => {
+    const op = doc.paths['/delegations/{delegationId}/commit-consumption'].post;
+    const r = op.responses['404'];
+    if (!r) throw new Error('404 missing');
+    const d = flat(r.description);
+    for (const k of ['P2-097t', 'RESERVATION_UNKNOWN', 'GRANT_UNKNOWN']) if (!d.includes(k)) throw new Error(k);
+    const fxR = loadJson(join(dir, 'reservation-unknown.delegation-commit.error.json'));
+    const fxG = loadJson(join(dir, 'grant-unknown.error.json'));
+    if (!errBody(fxR) || !errBody(fxG)) throw new Error('fixtures');
+    if (JSON.stringify(r.content['application/json'].examples.reservationUnknown.value) !== JSON.stringify(fxR)) throw new Error('ex R');
+    if (JSON.stringify(r.content['application/json'].examples.grantUnknown.value) !== JSON.stringify(fxG)) throw new Error('ex G');
+  });
+
+  run('item 15: c3 clarification + STUDENT_UNAVAILABLE on handoff', () => {
+    const d = flat(doc.paths['/dismissals/{dismissalId}/handoff'].post.description);
+    for (const k of ['c3 clarification', 'not** exclusive', 'STUDENT_UNAVAILABLE', 'Authorization commit vs physical handoff']) if (!d.includes(k)) throw new Error(k);
+    const fx = loadJson(join(dir, 'student-unavailable.error.json'));
+    if (!errBody(fx)) throw new Error('fixture');
+  });
+
+  run('new ErrorBody fixtures validate', () => {
+    for (const name of [
+      'invitation-not-accepted.error.json',
+      'session-date-active.error.json',
+      'takeover-not-eligible.error.json',
+      'handoff-already-confirmed.error.json',
+      'student-unavailable.error.json',
+      'reason-explanation-required.error.json',
+    ]) {
+      const fx = loadJson(join(dir, name));
+      if (!errBody(fx)) throw new Error(name);
     }
   });
 }

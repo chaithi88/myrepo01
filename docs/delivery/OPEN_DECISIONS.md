@@ -110,3 +110,11 @@ Authority: Chandra message **t461u**; [unchanged decision record](decisions/2026
 **UNAPPROVED:** Q1, Q2, Q4, custody policy, QR bypass, delegate-without-QR. Items 7 and 8 are **DEFERRED**, not implementation authority. AUD-R approves preservation only: retention/deletion policy requires a proposal and approval; no purge. Item 9 authorizes a proposal only; RG-016 remains open. C1 adds no mandatory Standard ID/QR.
 
 Batch remaining clarification questions from items 2, 3, 5; continue unaffected work. Independent QA and Security must verify the integrated result before demo refresh with backup/data preservation. No real data, real messaging, public deployment, live hardware or G1 expansion. See tasks.csv for owners and ETAs; no approval is requested again.
+
+## Pending clarifications (Chandra batch, 2026-11-07)
+
+- Q-RF5-A (by-id read/revoke after restriction) and Q-RF5-B (idempotency replay after ineligibility): contracted fail-closed (ADR-013), OPEN pending Chandra.
+- Q-RF5-C/D/E: Coordinator working rulings 2026-11-07 (reading of decisions 4, 15, 16), shown to Chandra; not new policy.
+- PF-2 guardian-on-foot authorized_driver requirement (item 5): OPEN pending Chandra.
+- P2-121a (Q-BW1–3, Q-AB1–2, Q-VX1, Q-ID1–2) and P2-122a (Q-R1–6): proposal questions, OPEN.
+- Item 10 doc conflict (P2-120a): server roles.ts grants rcc_operator Hold/Retain; ROLE_PERMISSIONS/access matrix understate it. Documented only; behavior unchanged.
