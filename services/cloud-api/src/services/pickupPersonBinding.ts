@@ -1,0 +1,23 @@
+import type {DbClient} from '../db/client.js';
+import type {ActorContext} from '../auth/actor.js';
+import {ApiError} from '../util/errors.js';
+import {getVisitScoped} from './visitService.js';
+
+/** Canonical existing identity: guardian user, or THIS delegate grant; never its creator guardian. */
+export function pickupPersonId(p: {guardian_user_id: unknown; delegation_id: unknown} | null): string | null {
+ if(!p) return null;
+ if(p.guardian_user_id != null && p.delegation_id == null) return String(p.guardian_user_id);
+ if(p.delegation_id != null && p.guardian_user_id == null) return String(p.delegation_id);
+ return null;
+}
+export async function assertDriverPersonBound(db:DbClient,actor:ActorContext,visitId:string,claimed:unknown):Promise<string>{
+ await getVisitScoped(db,actor,visitId);
+ const parties=await db.all<{guardian_user_id:unknown;delegation_id:unknown}>(
+  `SELECT p.guardian_user_id,p.delegation_id FROM visit_party p
+   JOIN visit_student vs ON vs.visit_id = p.visit_id AND vs.student_id = p.student_id
+   LEFT JOIN delegation d ON d.id = p.delegation_id AND d.school_id = p.school_id AND d.tenant_id = p.tenant_id AND d.student_id = p.student_id
+   WHERE p.visit_id = ? AND p.school_id = ? AND p.tenant_id = ?
+     AND (p.delegation_id IS NULL OR d.id IS NOT NULL)`,[visitId,actor.schoolId,actor.tenantId]);
+ for(const party of parties){const resolved=pickupPersonId(party);if(typeof claimed==='string' && resolved!=null && claimed===resolved) return resolved;}
+ throw new ApiError(422,'DRIVER_PERSON_MISMATCH','driverPersonId must match the recorded pickup person on this visit');
+}

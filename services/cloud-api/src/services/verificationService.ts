@@ -1,3 +1,5 @@
+import {assertDriverPersonBound} from './pickupPersonBinding.js';
+import {lockVisitParty} from './authorizationProtocolService.js';
 import { v4 as uuidv4 } from 'uuid';
 import type { DbClient } from '../db/client.js';
 import type { ActorContext } from '../auth/actor.js';
@@ -56,6 +58,11 @@ export async function recordDriverVerification(
     );
   }
 
+  return db.transaction(async () => {
+  // Same row locks as QR/arrival/takeover; re-resolve canonical identity after acquiring them.
+  const students=await db.all<{student_id:string}>(`SELECT student_id FROM visit_student WHERE visit_id = ? ORDER BY student_id`,[visitId]);
+  for(const student of students) await lockVisitParty(db,visitId,String(student.student_id));
+  const personId=await assertDriverPersonBound(db,actor,visitId,body.driverPersonId);
   const id = uuidv4();
   // P2-101 NF-10: recorded_at from the same app clock as visit_party.recorded_at (handoff binds a
   // verification to the committed party by "recorded at/after the party was recorded").
@@ -68,7 +75,7 @@ export async function recordDriverVerification(
       visitId,
       actor.actorId,
       body.approvedMethod,
-      body.driverPersonId,
+      personId,
       Number(body.authorizationRevision),
       new Date().toISOString(),
     ],
@@ -95,7 +102,7 @@ export async function recordDriverVerification(
   return {
     verificationId: id,
     visitId,
-    driverPersonId: body.driverPersonId,
+    driverPersonId: personId,
     approvedMethod: body.approvedMethod,
     authorizationRevision: Number(body.authorizationRevision),
     evidenceReference: body.evidenceReference ?? null,
@@ -103,6 +110,7 @@ export async function recordDriverVerification(
     // Explicit: this record is staff/verifier write — not inferred from plate/RFID
     inferredFromObservation: false,
   };
+  });
 }
 
 export async function listVerificationsForVisit(
