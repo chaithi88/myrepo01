@@ -27,7 +27,7 @@ import { buildApp } from '../src/app.js';
 import { authHeaders } from './helpers/authHeaders.js';
 import { TEST_DRIVERS, openTestDb } from './helpers/testDrivers.js';
 
-const EXPECT = process.env.RG_P2116B_EXPECT === 'baseline' ? 'baseline' : 'fixed';
+const EXPECT = process.env.RG_P2116B_EXPECT === 'fixed' ? 'fixed' : 'baseline';
 const J = IDS.studentJordan;
 let gSeq = 0x10;
 const newUserId = () => `33333333-3333-4333-8333-33333316${(gSeq++).toString(16).padStart(4, '0')}`;
@@ -259,6 +259,94 @@ for (const driver of TEST_DRIVERS) {
       assert.equal(dc.statusCode, 200, dc.body);
       await db.run(`UPDATE release_reservation SET expires_at = ? WHERE id = ?`, ['2000-01-01T00:00:00.000Z', dr.json().reservationId]);
       await control('C2b_committed_expired', await guardianArrives(v.visit));
+    });
+
+    const takeover = (v: string, g: string, actor = IDS.userOakRcc) =>
+      post(`/v1/visits/${v}/guardian-takeover`, actor, { studentId: J, guardianUserId: g });
+    async function deadDelegate(expireReservation = true) {
+      const v = await delegateAt();
+      const dr = await dReserve(v); assert.equal(dr.statusCode, 200, dr.body);
+      await db.run(`UPDATE delegation SET state = 'revoked', version = version + 1 WHERE id = ?`, [v.del]);
+      if (expireReservation) await db.run(`UPDATE release_reservation SET expires_at = '2000-01-01T00:00:00.000Z' WHERE id = ?`, [dr.json().reservationId]);
+      return { ...v, rid: dr.json().reservationId as string };
+    }
+    async function conflict(r: Awaited<ReturnType<typeof post>>, before: string) {
+      assert.equal(r.statusCode, 409, r.body); assert.equal(r.json().code, 'VISIT_PARTY_CONFLICT', r.body);
+      assert.equal(await snapshot(), before, 'refusal must write nothing');
+    }
+    it('decision 16: explicit takeover of revoked + expired reservation, audit before/after; fresh guardian reserve+commit; old permission cannot revive', async () => {
+      const v = await deadDelegate(); const g = await newGuardian();
+      const old = await partyRow(v.visit);
+      const a = await takeover(v.visit, g); assert.equal(a.statusCode, 200, a.body);
+      assert.equal(a.json().visitParty.guardianUserId, g);
+      for (const flag of ['grantsPickupAuthority','confirmsHandoff','clearsHolds','authorizesExit','marksCollected']) assert.equal(a.json()[flag], false);
+      const audits = await db.all<{before_state: unknown; after_state: unknown}>(`SELECT before_state, after_state FROM audit_event WHERE action = 'guardian_arrival_takeover' AND entity_id = ?`, [String(old?.id)]);
+      assert.equal(audits.length, 1); assert.ok(JSON.stringify(audits[0]).includes(v.del)); assert.ok(JSON.stringify(audits[0]).includes(g));
+      const oldCommit = await post(`/v1/delegations/${v.del}/commit-consumption`, IDS.userOakRcc, { reservationId: v.rid });
+      assert.equal(oldCommit.statusCode, 409, oldCommit.body);
+      const h = await handoff(v); assert.equal(h.statusCode, 403, h.body);
+      const qr = await post('/v1/qr-presentations/validate', IDS.userOakVerifier, {opaqueToken: 'unknown-token', visitId: v.visit});
+      assert.notEqual(qr.statusCode, 500);
+      const nr = await vReserve(v); assert.equal(nr.statusCode, 200, nr.body);
+      const nc = await rCommit(nr.json().reservationId); assert.equal(nc.statusCode, 200, nc.body);
+      assert.equal((await db.get<{guardian_user_id:string}>(`SELECT guardian_user_id FROM release_reservation WHERE id = ?`, [nr.json().reservationId]))?.guardian_user_id,g);
+    });
+    it('decision 16: never-reserved delegate whose pass expired permits explicit takeover only', async () => {
+      const v = await delegateAt(); const g = await newGuardian();
+      await db.run(`UPDATE delegation SET window_end = '2000-01-01T00:00:00.000Z' WHERE id = ?`, [v.del]);
+      const before = await snapshot(); await conflict(await arrive(v.visit,g),before);
+      const a = await takeover(v.visit,g); assert.equal(a.statusCode,200,a.body);
+    });
+    it('decision 16: still-usable delegate pass blocks takeover even with no reservation or expired reservation', async () => {
+      for (const reserved of [false,true]) {
+        const v = await delegateAt(); const g = await newGuardian();
+        if (reserved) { const dr=await dReserve(v); assert.equal(dr.statusCode,200,dr.body); await db.run(`UPDATE release_reservation SET expires_at = '2000-01-01T00:00:00.000Z' WHERE id = ?`,[dr.json().reservationId]); }
+        const before=await snapshot(); await conflict(await takeover(v.visit,g),before);
+      }
+    });
+    it('decision 16: revoked delegate + unexpired reservation refused conservatively; no permission is stolen', async () => {
+      const v=await deadDelegate(false); const g=await newGuardian(); const before=await snapshot(); await conflict(await takeover(v.visit,g),before);
+    });
+    it('decision 16: committed permission and actual physical handoff can never be taken over', async () => {
+      for (const physical of [false,true]) {
+        const v=await delegateAt(); const dr=await dReserve(v); assert.equal(dr.statusCode,200,dr.body);
+        const c=await post(`/v1/delegations/${v.del}/commit-consumption`,IDS.userOakRcc,{reservationId:dr.json().reservationId}); assert.equal(c.statusCode,200,c.body);
+        if (physical) await db.run(`UPDATE student_dismissal SET state = 'handed_over', release_commit_id = ? WHERE id = ?`,[c.json().releaseCommitId,v.dis]);
+        await db.run(`UPDATE release_reservation SET expires_at = '2000-01-01T00:00:00.000Z' WHERE id = ?`,[dr.json().reservationId]);
+        const g=await newGuardian(); const before=await snapshot(); await conflict(await takeover(v.visit,g),before);
+      }
+    });
+    it('decision 16: handoff without reservation (legacy) blocks takeover; role and guardian eligibility still enforced', async () => {
+      const v=await deadDelegate(); const g=await newGuardian();
+      await db.run(`UPDATE student_dismissal SET state = 'handed_over' WHERE id = ?`,[v.dis]);
+      const before=await snapshot(); await conflict(await takeover(v.visit,g),before);
+      const denied=await takeover(v.visit,g,IDS.userOakTeacher); assert.equal(denied.statusCode,403,denied.body);
+    });
+    it('decision 16: revoked guardian relationship cannot take over; no writes',async()=>{
+      const v=await deadDelegate(); const g=await newGuardian();
+      await db.run(`UPDATE guardian_student_relationship SET effective_to = '2000-01-01T00:00:00.000Z' WHERE guardian_user_id = ?`,[g]);
+      const before=await snapshot(); const r=await takeover(v.visit,g); assert.equal(r.statusCode,409,r.body); assert.equal(r.json().code,'VISIT_MISMATCH'); assert.equal(await snapshot(),before);
+    });
+    it('Q3: QR validate cannot replace even an unreserved guardian party',async()=>{
+      await resetJordan(); const v=await guardianAt(IDS.sessionOakEnhanced); const del=await newDelegation();
+      const token=`tok-${randomUUID()}`; await db.run(`INSERT INTO qr_presentation (id,delegation_id,nonce_hash,expires_at,key_version) VALUES (?,?,?,'2099-01-01T00:00:00.000Z',1)`,[randomUUID(),del,hash(token)]);
+      const before=await snapshot(); const r=await post('/v1/qr-presentations/validate',IDS.userOakVerifier,{opaqueToken:token,visitId:v.visit}); await conflict(r,before);
+    });
+    it('pg race: 12 rounds explicit takeover vs delegate reserve on same visit; no stale permission revival or silent overwrite',async()=>{
+      for(let i=0;i<12;i++) {
+        const v=await deadDelegate(); const g=await newGuardian();
+        const [a,r]=await Promise.all([takeover(v.visit,g),dReserve(v)]);
+        assert.equal(a.statusCode,200,a.body); assert.equal(r.statusCode,409,r.body);
+        const row=await partyRow(v.visit); assert.equal(row?.guardian_user_id,g);
+      }
+    });
+    it('pg race: 12 rounds two distinct guardians explicitly taking over; exactly one success and one conflict',async()=>{
+      for(let i=0;i<12;i++) {
+        const v=await deadDelegate(); const g1=await newGuardian(),g2=await newGuardian();
+        const rs=await Promise.all([takeover(v.visit,g1),takeover(v.visit,g2)]);
+        assert.deepEqual(rs.map(r=>r.statusCode).sort(),[200,409]);
+        assert.equal(rs.find(r=>r.statusCode===409)?.json().code,'VISIT_PARTY_CONFLICT');
+      }
     });
   });
 }
