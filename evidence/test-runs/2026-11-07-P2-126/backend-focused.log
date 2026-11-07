@@ -1,0 +1,592 @@
+TAP version 13
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-126","file":"/workspace/rideguard-wt-qa-p2126/services/cloud-api/test/invitation-accept-required-p2-123a.test.ts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55480,"urlHost":"127.0.0.1","urlPort":55480,"url":"postgresql://rg_qa_p2126:***@127.0.0.1:55480/rg_qa_p2126_bcc29469790a4feb","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55480,"current_database":"rg_qa_p2126_bcc29469790a4feb","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-07T22:50:28.206Z"}
+# Subtest: P2-123a accepted-before-approve (pg)
+    # Subtest: proposed: accepted_at null refuses before version conflict, with zero writes/idem
+    ok 1 - proposed: accepted_at null refuses before version conflict, with zero writes/idem
+      ---
+      duration_ms: 41.340598
+      ...
+    # Subtest: pending_guardian_approval: accepted_at null refuses before version conflict, with zero writes/idem
+    ok 2 - pending_guardian_approval: accepted_at null refuses before version conflict, with zero writes/idem
+      ---
+      duration_ms: 12.019616
+      ...
+    # Subtest: pending_school_approval: accepted_at null refuses before version conflict, with zero writes/idem
+    ok 3 - pending_school_approval: accepted_at null refuses before version conflict, with zero writes/idem
+      ---
+      duration_ms: 11.284676
+      ...
+    # Subtest: unaccepted refusal does not lazy-expire an unrelated invitation
+    ok 4 - unaccepted refusal does not lazy-expire an unrelated invitation
+      ---
+      duration_ms: 16.507342
+      ...
+    # Subtest: NOT_OPEN and EXPIRED retain precedence over missing acceptance and version
+    ok 5 - NOT_OPEN and EXPIRED retain precedence over missing acceptance and version
+      ---
+      duration_ms: 26.294459
+      ...
+    # Subtest: accepted guardian allows approve and same-key lost-ack replay; stale version still conflicts
+    ok 6 - accepted guardian allows approve and same-key lost-ack replay; stale version still conflicts
+      ---
+      duration_ms: 18.907566
+      ...
+    # Subtest: refused key remains reusable after real guardian acceptance with fresh version
+    ok 7 - refused key remains reusable after real guardian acceptance with fresh version
+      ---
+      duration_ms: 16.766744
+      ...
+    # Subtest: lost-acceptance CAS rolls back unrelated lazy expiry as well as relationship/idem
+    ok 8 - lost-acceptance CAS rolls back unrelated lazy expiry as well as relationship/idem
+      ---
+      duration_ms: 23.507754
+      ...
+    # Subtest: deny does not require acceptance
+    ok 9 - deny does not require acceptance
+      ---
+      duration_ms: 10.993691
+      ...
+    # Subtest: CAS rechecks accepted_at; loss classified before VERSION_CONFLICT and stores nothing
+    ok 10 - CAS rechecks accepted_at; loss classified before VERSION_CONFLICT and stores nothing
+      ---
+      duration_ms: 14.424361
+      ...
+    # Subtest: post-read concurrent denied wins: no orphan relationship or success idem
+    ok 11 - post-read concurrent denied wins: no orphan relationship or success idem
+      ---
+      duration_ms: 12.669491
+      ...
+    # Subtest: post-read concurrent revoked wins: no orphan relationship or success idem
+    ok 12 - post-read concurrent revoked wins: no orphan relationship or success idem
+      ---
+      duration_ms: 11.757776
+      ...
+    # Subtest: real concurrent accepted approve/deny: one winner, relationship iff active
+    ok 13 - real concurrent accepted approve/deny: one winner, relationship iff active
+      ---
+      duration_ms: 339.69732
+      ...
+    # Subtest: real concurrent unaccepted approve/deny: no relationship under any ordering
+    ok 14 - real concurrent unaccepted approve/deny: no relationship under any ordering
+      ---
+      duration_ms: 218.070044
+      ...
+    # Subtest: real pg revoke-state CAS versus approve preserves one terminal winner
+    ok 15 - real pg revoke-state CAS versus approve preserves one terminal winner
+      ---
+      duration_ms: 240.737247
+      ...
+    1..15
+ok 1 - P2-123a accepted-before-approve (pg)
+  ---
+  duration_ms: 1457.406411
+  type: 'suite'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-126","file":"/workspace/rideguard-wt-qa-p2126/services/cloud-api/test/pickup-person-binding-p2-123b.test.ts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55480,"urlHost":"127.0.0.1","urlPort":55480,"url":"postgresql://rg_qa_p2126:***@127.0.0.1:55480/rg_qa_p2126_1c590f1d0e9b439b","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55480,"current_database":"rg_qa_p2126_1c590f1d0e9b439b","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-07T22:50:29.948Z"}
+# Subtest: P2-123b pickup-person binding (pg)
+    # Subtest: no recorded party: arbitrary client identity refused before insert/audit/idempotency
+    ok 1 - no recorded party: arbitrary client identity refused before insert/audit/idempotency
+      ---
+      duration_ms: 32.516535
+      ...
+    # Subtest: guardian: server-recorded guardian accepted; another valid user, unknown uuid and placeholder refused
+    ok 2 - guardian: server-recorded guardian accepted; another valid user, unknown uuid and placeholder refused
+      ---
+      duration_ms: 31.122689
+      ...
+    # Subtest: delegate: actual recorded grant identity accepted, creator guardian is never delegate identity
+    ok 3 - delegate: actual recorded grant identity accepted, creator guardian is never delegate identity
+      ---
+      duration_ms: 39.797876
+      ...
+    # Subtest: guardian: legacy unrelated person_ref cannot satisfy named or unnamed handoff
+    ok 4 - guardian: legacy unrelated person_ref cannot satisfy named or unnamed handoff
+      ---
+      duration_ms: 55.047378
+      ...
+    # Subtest: delegate: legacy unrelated person_ref cannot satisfy named or unnamed handoff
+    ok 5 - delegate: legacy unrelated person_ref cannot satisfy named or unnamed handoff
+      ---
+      duration_ms: 49.969568
+      ...
+    # Subtest: identity for a different child on the same visit cannot satisfy this child
+    ok 6 - identity for a different child on the same visit cannot satisfy this child
+      ---
+      duration_ms: 46.743398
+      ...
+    # Subtest: old successful verification replay cannot relabel a replacement party
+    ok 7 - old successful verification replay cannot relabel a replacement party
+      ---
+      duration_ms: 23.951461
+      ...
+    # Subtest: valid verification replay is one audited record; refused key can be corrected
+    ok 8 - valid verification replay is one audited record; refused key can be corrected
+      ---
+      duration_ms: 21.336204
+      ...
+    # Subtest: real pg verification-versus-takeover race: old verification never authorizes new guardian
+    ok 9 - real pg verification-versus-takeover race: old verification never authorizes new guardian
+      ---
+      duration_ms: 503.215549
+      ...
+    1..9
+ok 2 - P2-123b pickup-person binding (pg)
+  ---
+  duration_ms: 1092.581842
+  type: 'suite'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-126","file":"/workspace/rideguard-wt-qa-p2126/services/cloud-api/test/session-recovery-p2-123d.test.ts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55480,"urlHost":"127.0.0.1","urlPort":55480,"url":"postgresql://rg_qa_p2126:***@127.0.0.1:55480/rg_qa_p2126_4c5b3f95ea6e4210","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55480,"current_database":"rg_qa_p2126_4c5b3f95ea6e4210","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-07T22:50:31.420Z"}
+# P2-123d seed duplicate preflight pg: []
+# Subtest: P2-123d session/release recovery (pg)
+    # Subtest: seed has no duplicate active school/local-date sessions (preflight only)
+    ok 1 - seed has no duplicate active school/local-date sessions (preflight only)
+      ---
+      duration_ms: 2.982321
+      ...
+    # Subtest: one active per school/date: second start409 SESSION_DATE_ACTIVE
+    ok 2 - one active per school/date: second start409 SESSION_DATE_ACTIVE
+      ---
+      duration_ms: 23.369488
+      ...
+    # Subtest: DB constraint rejects direct duplicate active insert
+    ok 3 - DB constraint rejects direct duplicate active insert
+      ---
+      duration_ms: 10.125673
+      ...
+    # Subtest: pg race:12 rounds competing starts; exactly one200 one409, one active row
+    ok 4 - pg race:12 rounds competing starts; exactly one200 one409, one active row
+      ---
+      duration_ms: 99.763209
+      ...
+    # Subtest: reopen Other requires trim(explanation)>=10 before writes
+    ok 5 - reopen Other requires trim(explanation)>=10 before writes
+      ---
+      duration_ms: 4.143597
+      ...
+    # Subtest: absent: both reserve routes, both commits, handoff and confirm refuse STUDENT_UNAVAILABLE
+    ok 6 - absent: both reserve routes, both commits, handoff and confirm refuse STUDENT_UNAVAILABLE
+      ---
+      duration_ms: 61.51744
+      ...
+    # Subtest: dismissed_other_method: both reserve routes, both commits, handoff and confirm refuse STUDENT_UNAVAILABLE
+    ok 7 - dismissed_other_method: both reserve routes, both commits, handoff and confirm refuse STUDENT_UNAVAILABLE
+      ---
+      duration_ms: 38.947573
+      ...
+    # Subtest: return-to-class atomically invalidates old commit, preserves history, fresh guardian authorization required
+    ok 8 - return-to-class atomically invalidates old commit, preserves history, fresh guardian authorization required
+      ---
+      duration_ms: 45.094985
+      ...
+    # Subtest: physical handoff can never be returned or erased
+    ok 9 - physical handoff can never be returned or erased
+      ---
+      duration_ms: 36.496834
+      ...
+    # Subtest: pg race:12 rounds return-to-class versus physical confirm, one winner and no erased handoff
+    ok 10 - pg race:12 rounds return-to-class versus physical confirm, one winner and no erased handoff
+      ---
+      duration_ms: 386.112894
+      ...
+    # Subtest: P2-120b padded short explanation is refused before session reads and no idempotency record stored
+    ok 11 - P2-120b padded short explanation is refused before session reads and no idempotency record stored
+      ---
+      duration_ms: 4.699109
+      ...
+    # Subtest: audited Other reopen preserves original closure report; reopened session occupies operational slot
+    ok 12 - audited Other reopen preserves original closure report; reopened session occupies operational slot
+      ---
+      duration_ms: 8.130222
+      ...
+    # Subtest: pg race: two audited reopens on same date preserve both reports, exactly one operational session
+    ok 13 - pg race: two audited reopens on same date preserve both reports, exactly one operational session
+      ---
+      duration_ms: 7.42486
+      ...
+    # Subtest: return-to-class refuses cached old permission; same visit can obtain genuinely fresh guardian authorization
+    ok 14 - return-to-class refuses cached old permission; same visit can obtain genuinely fresh guardian authorization
+      ---
+      duration_ms: 52.205835
+      ...
+    # Subtest: delegated return-to-class preserves consumed grant history; old presentation/reserve/commit cannot revive it
+    ok 15 - delegated return-to-class preserves consumed grant history; old presentation/reserve/commit cannot revive it
+      ---
+      duration_ms: 29.764534
+      ...
+    # Subtest: closed dated session requires reopen, not a replacement start
+    ok 16 - closed dated session requires reopen, not a replacement start
+      ---
+      duration_ms: 3.327024
+      ...
+    # Subtest: reserve revalidates disposition after initial availability read
+    ok 17 - reserve revalidates disposition after initial availability read
+      ---
+      duration_ms: 10.610343
+      ...
+    # Subtest: return-to-class lost-ack replay is one audited effect and changed body refuses reuse
+    ok 18 - return-to-class lost-ack replay is one audited effect and changed body refuses reuse
+      ---
+      duration_ms: 32.09821
+      ...
+    # Subtest: return-to-class keeps role/school/named-staff/version checks, no side effects on refusal
+    ok 19 - return-to-class keeps role/school/named-staff/version checks, no side effects on refusal
+      ---
+      duration_ms: 26.250269
+      ...
+    # Subtest: return-to-class rejects old verification even with exactly tied clock timestamps
+    ok 20 - return-to-class rejects old verification even with exactly tied clock timestamps
+      ---
+      duration_ms: 42.532717
+      ...
+    1..20
+ok 3 - P2-123d session/release recovery (pg)
+  ---
+  duration_ms: 1217.723012
+  type: 'suite'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-126","file":"/workspace/rideguard-wt-qa-p2126/services/cloud-api/test/stale-party-arrival-p2-116b.test.ts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55480,"urlHost":"127.0.0.1","urlPort":55480,"url":"postgresql://rg_qa_p2126:***@127.0.0.1:55480/rg_qa_p2126_31b0282d562549d6","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55480,"current_database":"rg_qa_p2126_31b0282d562549d6","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-07T22:50:33.081Z"}
+# Subtest: P2-116b stale delegate party vs guardian arrival (pg, EXPECT=baseline)
+    # Subtest: A1 decision 1: validated delegate blocks ordinary guardian arrival (explicit takeover required)
+    ok 1 - A1 decision 1: validated delegate blocks ordinary guardian arrival (explicit takeover required)
+      ---
+      duration_ms: 42.677261
+      ...
+    # Subtest: A2 decision 1: expired reservation does not allow implicit guardian arrival
+    ok 2 - A2 decision 1: expired reservation does not allow implicit guardian arrival
+      ---
+      duration_ms: 27.930745
+      ...
+    # Subtest: A3 (observed) delegate reserved at VR, delegation revoked, reservation uncommitted + unexpired: guardian arrival outcome recorded
+    ok 3 - A3 (observed) delegate reserved at VR, delegation revoked, reservation uncommitted + unexpired: guardian arrival outcome recorded
+      ---
+      duration_ms: 26.160218
+      ...
+    # Subtest: C1 control: delegate with a LIVE reservation at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+    ok 4 - C1 control: delegate with a LIVE reservation at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+      ---
+      duration_ms: 28.129741
+      ...
+    # Subtest: C2 control: delegate COMMITTED at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+    ok 5 - C2 control: delegate COMMITTED at VR: guardian arrival stays 409 VISIT_PARTY_CONFLICT, nothing written, row kept
+      ---
+      duration_ms: 32.026506
+      ...
+    # Subtest: C2b control: delegate COMMITTED and reservation now past expires_at: still 409 (a commit always binds)
+    ok 6 - C2b control: delegate COMMITTED and reservation now past expires_at: still 409 (a commit always binds)
+      ---
+      duration_ms: 27.579874
+      ...
+    # Subtest: decision 16: explicit takeover of revoked + expired reservation, audit before/after; fresh guardian reserve+commit; old permission cannot revive
+    ok 7 - decision 16: explicit takeover of revoked + expired reservation, audit before/after; fresh guardian reserve+commit; old permission cannot revive
+      ---
+      duration_ms: 72.123901
+      ...
+    # Subtest: decision 16: never-reserved delegate whose pass expired permits explicit takeover only
+    ok 8 - decision 16: never-reserved delegate whose pass expired permits explicit takeover only
+      ---
+      duration_ms: 19.977737
+      ...
+    # Subtest: decision 16: still-usable delegate pass blocks takeover even with no reservation or expired reservation
+    ok 9 - decision 16: still-usable delegate pass blocks takeover even with no reservation or expired reservation
+      ---
+      duration_ms: 37.540536
+      ...
+    # Subtest: decision 16: revoked delegate + unexpired reservation refused conservatively; no permission is stolen
+    ok 10 - decision 16: revoked delegate + unexpired reservation refused conservatively; no permission is stolen
+      ---
+      duration_ms: 20.949391
+      ...
+    # Subtest: decision 16: committed permission and actual physical handoff can never be taken over
+    ok 11 - decision 16: committed permission and actual physical handoff can never be taken over
+      ---
+      duration_ms: 85.274563
+      ...
+    # Subtest: decision 16: handoff without reservation (legacy) blocks takeover; role and guardian eligibility still enforced
+    ok 12 - decision 16: handoff without reservation (legacy) blocks takeover; role and guardian eligibility still enforced
+      ---
+      duration_ms: 23.509652
+      ...
+    # Subtest: decision 16: revoked guardian relationship cannot take over; no writes
+    ok 13 - decision 16: revoked guardian relationship cannot take over; no writes
+      ---
+      duration_ms: 24.349117
+      ...
+    # Subtest: Q3: QR validate cannot replace even an unreserved guardian party
+    ok 14 - Q3: QR validate cannot replace even an unreserved guardian party
+      ---
+      duration_ms: 13.338053
+      ...
+    # Subtest: pg race: 12 rounds explicit takeover vs delegate reserve on same visit; no stale permission revival or silent overwrite
+    ok 15 - pg race: 12 rounds explicit takeover vs delegate reserve on same visit; no stale permission revival or silent overwrite
+      ---
+      duration_ms: 231.754999
+      ...
+    # Subtest: pg race: 12 rounds two distinct guardians explicitly taking over; exactly one success and one conflict
+    ok 16 - pg race: 12 rounds two distinct guardians explicitly taking over; exactly one success and one conflict
+      ---
+      duration_ms: 272.067951
+      ...
+    # Subtest: pg race: 12 rounds active delegate reserve vs explicit takeover; reservation wins, guardian never steals it
+    ok 17 - pg race: 12 rounds active delegate reserve vs explicit takeover; reservation wins, guardian never steals it
+      ---
+      duration_ms: 190.930841
+      ...
+    # Subtest: P2-120a: same-key replay writes no second audit; body mismatch rejected; restricted guardian cannot replay
+    ok 18 - P2-120a: same-key replay writes no second audit; body mismatch rejected; restricted guardian cannot replay
+      ---
+      duration_ms: 28.639494
+      ...
+# P2-116b[pg] EXPECT=baseline STATS {"A1_validated_unreserved":"409 VISIT_PARTY_CONFLICT","A2_reserved_expired":"409 VISIT_PARTY_CONFLICT","A3_revoked_pending_observed":"409 VISIT_PARTY_CONFLICT","C1_live_reservation":"409 VISIT_PARTY_CONFLICT","C2_committed":"409 VISIT_PARTY_CONFLICT","C2b_committed_expired":"409 VISIT_PARTY_CONFLICT"}
+    # Subtest: P2-120a: cross-school, closed session and malformed body cannot cause takeover
+    ok 19 - P2-120a: cross-school, closed session and malformed body cannot cause takeover
+      ---
+      duration_ms: 16.029473
+      ...
+    1..19
+ok 4 - P2-116b stale delegate party vs guardian arrival (pg, EXPECT=baseline)
+  ---
+  duration_ms: 1563.096238
+  type: 'suite'
+  ...
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-126","file":"/workspace/rideguard-wt-qa-p2126/services/cloud-api/test/standard-rf5-p2-123c.test.ts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55480,"urlHost":"127.0.0.1","urlPort":55480,"url":"postgresql://rg_qa_p2126:***@127.0.0.1:55480/rg_qa_p2126_6bec9ba5f6c54f29","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55480,"current_database":"rg_qa_p2126_6bec9ba5f6c54f29","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-07T22:50:35.010Z"}
+# Subtest: P2-123c Standard C1 and RF-5 (pg)
+    # Subtest: E9 Standard restricted recorded guardian refused, no writes
+    ok 1 - E9 Standard restricted recorded guardian refused, no writes
+      ---
+      duration_ms: 43.270243
+      ...
+    # Subtest: E9 Standard unlinked recorded guardian refused, no writes
+    ok 2 - E9 Standard unlinked recorded guardian refused, no writes
+      ---
+      duration_ms: 18.55342
+      ...
+    # Subtest: E9 Standard no recorded party refused
+    ok 3 - E9 Standard no recorded party refused
+      ---
+      duration_ms: 13.613607
+      ...
+    # Subtest: E9 Standard eligible guardian needs neither ID nor QR
+    ok 4 - E9 Standard eligible guardian needs neither ID nor QR
+      ---
+      duration_ms: 16.653469
+      ...
+    # Subtest: E1/E2 restricted: restricted by-id read and revoke fail closed, history untouched
+    ok 5 - E1/E2 restricted: restricted by-id read and revoke fail closed, history untouched
+      ---
+      duration_ms: 22.965156
+      ...
+    # Subtest: E1/E2 unlinked: restricted by-id read and revoke fail closed, history untouched
+    ok 6 - E1/E2 unlinked: restricted by-id read and revoke fail closed, history untouched
+      ---
+      duration_ms: 19.929184
+      ...
+    # Subtest: E5/E6/E10 neutral reserve replay after ineligibility refused
+    ok 7 - E5/E6/E10 neutral reserve replay after ineligibility refused
+      ---
+      duration_ms: 23.930498
+      ...
+    # Subtest: E5/E6/E10 delegation reserve replay after ineligibility refused
+    ok 8 - E5/E6/E10 delegation reserve replay after ineligibility refused
+      ---
+      duration_ms: 22.465116
+      ...
+    # Subtest: E7/E10 neutral commit replay after ineligibility refused, commit history preserved
+    ok 9 - E7/E10 neutral commit replay after ineligibility refused, commit history preserved
+      ---
+      duration_ms: 30.599569
+      ...
+    # Subtest: E7/E10 delegation commit replay after ineligibility refused, commit history preserved
+    ok 10 - E7/E10 delegation commit replay after ineligibility refused, commit history preserved
+      ---
+      duration_ms: 28.354966
+      ...
+    # Subtest: E4/E10 QR successful replay after restriction returns neutral invalid, no party write
+    ok 11 - E4/E10 QR successful replay after restriction returns neutral invalid, no party write
+      ---
+      duration_ms: 18.610081
+      ...
+    # Subtest: E16 verification fresh and replay after restriction fail closed
+    ok 12 - E16 verification fresh and replay after restriction fail closed
+      ---
+      duration_ms: 34.350601
+      ...
+    # Subtest: E8/E10 Enhanced handoff replay cannot bypass current eligibility
+    ok 13 - E8/E10 Enhanced handoff replay cannot bypass current eligibility
+      ---
+      duration_ms: 38.832586
+      ...
+    # Subtest: E9/E10 Standard physical confirm after restriction refused without erasing authorized history
+    ok 14 - E9/E10 Standard physical confirm after restriction refused without erasing authorized history
+      ---
+      duration_ms: 21.351916
+      ...
+    # Subtest: E9 Standard active actual delegate can handoff without a driver verification
+    ok 15 - E9 Standard active actual delegate can handoff without a driver verification
+      ---
+      duration_ms: 13.424898
+      ...
+    # Subtest: E9 Standard revoked delegate cannot handoff and is not auto-voided again
+    ok 16 - E9 Standard revoked delegate cannot handoff and is not auto-voided again
+      ---
+      duration_ms: 13.065845
+      ...
+    # Subtest: E9 per-child relationship: authority for another child does not authorize this child
+    ok 17 - E9 per-child relationship: authority for another child does not authorize this child
+      ---
+      duration_ms: 11.426332
+      ...
+    # Subtest: E9 holds preserve existing transition refusal, not authorization or collected
+    ok 18 - E9 holds preserve existing transition refusal, not authorization or collected
+      ---
+      duration_ms: 16.67139
+      ...
+    # Subtest: E3 all claim use points after restriction are unavailable, no mint or history changes
+    ok 19 - E3 all claim use points after restriction are unavailable, no mint or history changes
+      ---
+      duration_ms: 41.580914
+      ...
+    # Subtest: E17 by-id another guardian never sees or revokes this grant
+    ok 20 - E17 by-id another guardian never sees or revokes this grant
+      ---
+      duration_ms: 18.807237
+      ...
+    # Subtest: E9 pg race: Standard handoff versus Hold has one CAS winner, no bypass or physical handoff
+    ok 21 - E9 pg race: Standard handoff versus Hold has one CAS winner, no bypass or physical handoff
+      ---
+      duration_ms: 141.783105
+      ...
+    # Subtest: E10 create success replay after restriction fails closed, no new claim or grant
+    ok 22 - E10 create success replay after restriction fails closed, no new claim or grant
+      ---
+      duration_ms: 19.597036
+      ...
+    # Subtest: E2/E10 revoke success replay after restriction fails closed, revoked history retained
+    ok 23 - E2/E10 revoke success replay after restriction fails closed, revoked history retained
+      ---
+      duration_ms: 14.544939
+      ...
+    # Subtest: E5/E6 fresh neutral reserve after restriction refuses without writes
+    ok 24 - E5/E6 fresh neutral reserve after restriction refuses without writes
+      ---
+      duration_ms: 14.810295
+      ...
+    # Subtest: E5/E6 fresh delegation reserve after restriction refuses without writes
+    ok 25 - E5/E6 fresh delegation reserve after restriction refuses without writes
+      ---
+      duration_ms: 14.700991
+      ...
+    # Subtest: E7 fresh neutral commit after restriction refuses without consumption or writes
+    ok 26 - E7 fresh neutral commit after restriction refuses without consumption or writes
+      ---
+      duration_ms: 22.831407
+      ...
+    # Subtest: E7 fresh delegation commit after restriction refuses without consumption or writes
+    ok 27 - E7 fresh delegation commit after restriction refuses without consumption or writes
+      ---
+      duration_ms: 23.387167
+      ...
+    # Subtest: E8 Enhanced fresh handoff after restriction refuses without erasing commit
+    ok 28 - E8 Enhanced fresh handoff after restriction refuses without erasing commit
+      ---
+      duration_ms: 26.107438
+      ...
+    # Subtest: E8 Enhanced physical confirm after restriction refuses without erasing authorization
+    ok 29 - E8 Enhanced physical confirm after restriction refuses without erasing authorization
+      ---
+      duration_ms: 33.132929
+      ...
+    # Subtest: E2 fresh revoke restricted creator refuses independently of GET
+    ok 30 - E2 fresh revoke restricted creator refuses independently of GET
+      ---
+      duration_ms: 12.031448
+      ...
+    # Subtest: E2 fresh revoke unlinked creator refuses independently of GET
+    ok 31 - E2 fresh revoke unlinked creator refuses independently of GET
+      ---
+      duration_ms: 12.233135
+      ...
+    # Subtest: E4/E10 QR cached validation after revoked is read-only invalid, never revived
+    ok 32 - E4/E10 QR cached validation after revoked is read-only invalid, never revived
+      ---
+      duration_ms: 18.986545
+      ...
+    # Subtest: E4/E10 QR cached validation after expired is read-only invalid, never revived
+    ok 33 - E4/E10 QR cached validation after expired is read-only invalid, never revived
+      ---
+      duration_ms: 16.490887
+      ...
+    # Subtest: E4/E10 QR cached validation after rotated is read-only invalid, never revived
+    ok 34 - E4/E10 QR cached validation after rotated is read-only invalid, never revived
+      ---
+      duration_ms: 17.449501
+      ...
+    # Subtest: E4/E10 eligible unchanged QR success replay is read-only and still valid
+    ok 35 - E4/E10 eligible unchanged QR success replay is read-only and still valid
+      ---
+      duration_ms: 18.930569
+      ...
+    # Subtest: E4/E10 old QR replay never re-records a removed party
+    ok 36 - E4/E10 old QR replay never re-records a removed party
+      ---
+      duration_ms: 19.48237
+      ...
+    # Subtest: E9 eligibility is rechecked inside write transaction after a committed restriction interleaves
+    ok 37 - E9 eligibility is rechecked inside write transaction after a committed restriction interleaves
+      ---
+      duration_ms: 16.954922
+      ...
+    # Subtest: C1 check order: ready ineligible party refuses AUTHORIZATION_INVALID before VERSION_CONFLICT
+    ok 38 - C1 check order: ready ineligible party refuses AUTHORIZATION_INVALID before VERSION_CONFLICT
+      ---
+      duration_ms: 13.487839
+      ...
+    # Subtest: C1 eligible ready party keeps existing VERSION_CONFLICT
+    ok 39 - C1 eligible ready party keeps existing VERSION_CONFLICT
+      ---
+      duration_ms: 15.533235
+      ...
+    # Subtest: C1 held and restricted party retains existing NOT_READY transition refusal
+    ok 40 - C1 held and restricted party retains existing NOT_READY transition refusal
+      ---
+      duration_ms: 17.51176
+      ...
+    # Subtest: E16 per-child eligibility: one restricted child does not mask the same recorded guardian for an eligible sibling
+    ok 41 - E16 per-child eligibility: one restricted child does not mask the same recorded guardian for an eligible sibling
+      ---
+      duration_ms: 36.514328
+      ...
+    # Subtest: E10 create replay after unlink keeps the existing RELATIONSHIP_REQUIRED route code
+    ok 42 - E10 create replay after unlink keeps the existing RELATIONSHIP_REQUIRED route code
+      ---
+      duration_ms: 16.401037
+      ...
+    # Subtest: E17 malformed delegation id GET is opaque NOT_FOUND, never pg uuid-cast 500
+    ok 43 - E17 malformed delegation id GET is opaque NOT_FOUND, never pg uuid-cast 500
+      ---
+      duration_ms: 18.82842
+      ...
+    # Subtest: E17 malformed delegation id POST is opaque NOT_FOUND, never pg uuid-cast 500
+    ok 44 - E17 malformed delegation id POST is opaque NOT_FOUND, never pg uuid-cast 500
+      ---
+      duration_ms: 18.845297
+      ...
+    # Subtest: E17 malformed school scope is CROSS_SCHOOL_DENIED, never pg uuid-cast 500
+    ok 45 - E17 malformed school scope is CROSS_SCHOOL_DENIED, never pg uuid-cast 500
+      ---
+      duration_ms: 11.871804
+      ...
+    1..45
+ok 5 - P2-123c Standard C1 and RF-5 (pg)
+  ---
+  duration_ms: 1346.843893
+  type: 'suite'
+  ...
+1..5
+# tests 108
+# suites 5
+# pass 108
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 8740.883722

@@ -1,3 +1,4 @@
+import {linkedGuardianFixture} from './p2-126/positive-fixture.ts';
 /**
  * T08-adjacent — Partial pickup / per-student disposition visibility (SIMULATED).
  * Sibling/carpool-style: Alice + Bob on one Oakridge visit; Alice handed over,
@@ -75,6 +76,10 @@ describe('T08 partial pickup disposition visibility (SIMULATED)', () => {
     });
     assert.equal(ready.statusCode, 200, ready.body);
 
+    // P2-126: positive C1 fixture, independently linked guardian; no driver verification/QR.
+    const guardian=await linkedGuardianFixture(h.db,IDS.studentAlice);
+    const arrival=await inject(h.app,'POST',`/v1/visits/${locked.visitId}/guardian-arrival`,{actorId:IDS.userOakRcc,schoolId:IDS.schoolOak,body:{studentId:IDS.studentAlice,guardianUserId:guardian}});
+    assert.equal(arrival.statusCode,200,arrival.body);
     // pickup_staff (RCC) for handoff / physical — teacher is classroom_staff only
     const handoff = await inject(h.app, 'POST', `/v1/dismissals/${alice!.dismissalId}/handoff`, {
       actorId: IDS.userOakRcc,

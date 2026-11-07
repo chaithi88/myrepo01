@@ -1,3 +1,4 @@
+import {linkedGuardianFixture} from './p2-126/positive-fixture.ts';
 /**
  * T01 — Standard single-child happy path (SIMULATED, Oakridge synthetic seeds).
  * Oracles: INV-05 (no mandatory driver verification), INV-06 (staging ≠ handoff),
@@ -124,6 +125,10 @@ describe('T01 Standard single child happy path (SIMULATED)', () => {
     assert.equal(ready.statusCode, 200, ready.body);
     assert.equal(ready.json().state, 'ready_for_pickup');
 
+    // P2-126: positive C1 fixture, independently linked guardian; no driver verification/QR.
+    const guardian=await linkedGuardianFixture(h.db,IDS.studentAlice);
+    const arrival=await inject(h.app,'POST',`/v1/visits/${visit.visitId}/guardian-arrival`,{actorId:IDS.userOakRcc,schoolId:IDS.schoolOak,body:{studentId:IDS.studentAlice,guardianUserId:guardian}});
+    assert.equal(arrival.statusCode,200,arrival.body);
     // INV-05: Standard handoff without driver verification payload
     // HANDOFF_ROLES = pickup_staff (seed: userOakRcc); classroom_staff cannot handoff
     const handoff = await inject(h.app, 'POST', `/v1/dismissals/${dismissalId}/handoff`, {

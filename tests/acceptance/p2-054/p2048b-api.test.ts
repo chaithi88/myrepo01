@@ -1,3 +1,4 @@
+import {linkedGuardianFixture} from '../p2-126/positive-fixture.ts';
 /**
  * TASK-P2-054 — QA API verification of Backend P2-048b on product commit a505fec (main).
  * TASK-P2-057 (f19e4a7): extended at the end of this file with cases a–f (eligible-owners parity, NEW-1,
@@ -303,6 +304,8 @@ describe('A VISIT_DISASSOCIATED at handoff / reserve-release / commit-consumptio
     assert.equal(res.status, 200, JSON.stringify(res.body));
     const dis = await h.db.get<{ id: string }>(`SELECT id FROM student_dismissal WHERE session_id = ? AND student_id = ?`, [sessionId, IDS.studentBob]);
     await h.db.run(`UPDATE student_dismissal SET state = 'ready_for_pickup' WHERE id = ?`, [String(dis!.id)]);
+    const guardian=await linkedGuardianFixture(h.db,IDS.studentBob);
+    const arrival=await call('POST',`/v1/visits/${v.visitId}/guardian-arrival`,U.pickupOnly,{studentId:IDS.studentBob,guardianUserId:guardian});assert.equal(arrival.status,200,JSON.stringify(arrival.body));
     const d0 = await dismissalRow(String(dis!.id));
     const r = await call('POST', `/v1/dismissals/${dis!.id}/handoff`, U.pickupOnly, { expectedVersion: d0.version, visitId: v.visitId });
     expectCode(r, 200, null, 'A1-control', 'handoff on non-disassociated visit (same fixture technique)');
