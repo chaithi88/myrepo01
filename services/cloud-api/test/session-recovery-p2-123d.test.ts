@@ -1,3 +1,4 @@
+import {pickupPersonFixture} from './helpers/pickupPersonFixture.js';
 /** P2-123d repro-first: sessions/reopen, dispositions and return-to-class. */
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -85,8 +86,8 @@ for (const driver of TEST_DRIVERS) {
       );
       return { session, visit, dis };
     }
-    const verify = (visitId: string) =>
-      db.run(`INSERT INTO driver_verification (id, visit_id, verifier_user_id, method, person_ref, authorization_revision) VALUES (?, ?, ?, 'staff_visual_id', 'driver-p2116b', 1)`, [randomUUID(), visitId, IDS.userOakVerifier]);
+    const verify = async (visitId: string) =>
+      db.run(`INSERT INTO driver_verification (id, visit_id, verifier_user_id, method, person_ref, authorization_revision) VALUES (?, ?, ?, 'staff_visual_id', ?, 1)`, [randomUUID(), visitId, IDS.userOakVerifier, await pickupPersonFixture(db,visitId)]);
     const arrive = (visit: string, g: string) =>
       post(`/v1/visits/${visit}/guardian-arrival`, IDS.userOakRcc, { studentId: J, guardianUserId: g });
     const vReserve = (v: { visit: string; session: string }, extra: Record<string, unknown> = {}) =>

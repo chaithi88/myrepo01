@@ -105,7 +105,7 @@ for (const driver of TEST_DRIVERS) {
       st.releaseCommitId = r.body.releaseCommitId ?? u.body.releaseCommitId;
     });
     it('verification (lower); handoff UPPER variants recorded; then lower handoff', async () => {
-      const v = await call('verify/lower', `/v1/visits/${VISIT}/driver-verifications`, VERIFIER, { expectedVersion: await visitVersion(), driverPersonId: 'p2112c-synthetic', approvedMethod: 'staff_visual_id_check', authorizationRevision: 1 });
+      const v = await call('verify/lower', `/v1/visits/${VISIT}/driver-verifications`, VERIFIER, { expectedVersion: await visitVersion(), driverPersonId: String(st.del), approvedMethod: 'staff_visual_id_check', authorizationRevision: 1 });
       st.verificationId = v.body.verificationId ?? v.body.id;
       const base = async () => ({ expectedVersion: await disVersion(), visitId: VISIT, verificationId: st.verificationId, delegationId: st.del });
       // Body variants first (dismissal still ready_for_pickup), then the path variant, then lower-case.

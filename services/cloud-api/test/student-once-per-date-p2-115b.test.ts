@@ -1,3 +1,4 @@
+import {pickupPersonFixture} from './helpers/pickupPersonFixture.js';
 /**
  * TASK-P2-115b: a student is committed / handed over at most once per school date (fail closed), whatever the
  * session policy. P2-114a scenario D: two active sessions on the same school date let a guardian pickup go
@@ -98,8 +99,8 @@ for (const driver of TEST_DRIVERS) {
       );
       return { session, visit, dis };
     }
-    const verify = (visitId: string) =>
-      db.run(`INSERT INTO driver_verification (id, visit_id, verifier_user_id, method, person_ref, authorization_revision) VALUES (?, ?, ?, 'staff_visual_id', 'driver-p2115b', 1)`, [randomUUID(), visitId, IDS.userOakVerifier]);
+    const verify = async (visitId: string) =>
+      db.run(`INSERT INTO driver_verification (id, visit_id, verifier_user_id, method, person_ref, authorization_revision) VALUES (?, ?, ?, 'staff_visual_id', ?, 1)`, [randomUUID(), visitId, IDS.userOakVerifier, await pickupPersonFixture(db,visitId)]);
     const arrive = (visit: string, g: string) =>
       post(`/v1/visits/${visit}/guardian-arrival`, IDS.userOakRcc, { studentId: J, guardianUserId: g });
     const vReserve = (v: { visit: string; session: string }, extra: Record<string, unknown> = {}) =>

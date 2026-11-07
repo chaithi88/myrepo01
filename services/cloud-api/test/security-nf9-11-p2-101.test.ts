@@ -1,3 +1,4 @@
+import {pickupPersonFixture} from './helpers/pickupPersonFixture.js';
 /**
  * TASK-P2-101 — Security P2-091s NF-9 (Q3-independent parts), NF-10, NF-11.
  *
@@ -91,12 +92,13 @@ for (const driver of drivers) {
       return id;
     }
     /** Driver verification row; `at` overrides recorded_at (ISO). Returns its id. */
-    async function verify(visitId: string, revision = 1, at?: string) {
+    async function verify(visitId: string, revision = 1, at?: string, person?:string) {
+      const personRef=person ?? await pickupPersonFixture(db,visitId);
       const id = randomUUID();
       if (at) {
-        await db.run(`INSERT INTO driver_verification (id, visit_id, verifier_user_id, method, person_ref, authorization_revision, recorded_at) VALUES (?, ?, ?, 'staff_visual_id', 'driver-p2101', ?, ?)`, [id, visitId, IDS.userOakVerifier, revision, at]);
+        await db.run(`INSERT INTO driver_verification (id, visit_id, verifier_user_id, method, person_ref, authorization_revision, recorded_at) VALUES (?, ?, ?, 'staff_visual_id', ?, ?, ?)`, [id, visitId, IDS.userOakVerifier, personRef, revision, at]);
       } else {
-        await db.run(`INSERT INTO driver_verification (id, visit_id, verifier_user_id, method, person_ref, authorization_revision) VALUES (?, ?, ?, 'staff_visual_id', 'driver-p2101', ?)`, [id, visitId, IDS.userOakVerifier, revision]);
+        await db.run(`INSERT INTO driver_verification (id, visit_id, verifier_user_id, method, person_ref, authorization_revision) VALUES (?, ?, ?, 'staff_visual_id', ?, ?)`, [id, visitId, IDS.userOakVerifier, personRef, revision]);
       }
       return id;
     }
@@ -397,7 +399,7 @@ for (const driver of drivers) {
       const g = await newGuardian();
       const visit = await newVisit();
       const dis = disOf.get(visit)!;
-      const early = await verify(visit, 1, new Date(Date.now() - 120_000).toISOString());
+      const early = await verify(visit, 1, new Date(Date.now() - 120_000).toISOString(),g);
       await arriveOk(visit, g);
       const r = await vReserve(visit);
       const c = await rCommit(String(r.json().reservationId));
@@ -435,6 +437,7 @@ for (const driver of drivers) {
       const dis = disOf.get(visit)!;
       const before = await snapshot();
       await rejected(await handoff(dis, visit), 403, 'DRIVER_VERIFICATION_REQUIRED', before, 'no verification, no commit');
+      await arriveOk(visit,await newGuardian());
       await verify(visit);
       const b2 = await snapshot();
       await rejected(await handoff(dis, visit), 403, 'AUTHORIZATION_INVALID', b2, 'verification, no commit');
@@ -448,7 +451,7 @@ for (const driver of drivers) {
       const r = await vReserve(visit);
       assert.equal((await rCommit(String(r.json().reservationId))).statusCode, 200);
       const other = await newVisit([IDS.studentJordan], false);
-      const otherVer = await verify(other);
+      const otherVer = await verify(other,1,undefined,g);
       const before = await snapshot();
       await rejected(await handoff(dis, visit, { verificationId: otherVer }), 403, 'DRIVER_VERIFICATION_REQUIRED', before, 'other visit');
     });

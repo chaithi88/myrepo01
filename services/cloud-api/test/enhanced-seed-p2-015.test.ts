@@ -185,7 +185,7 @@ describe('P2-015 Enhanced seed post-consume / pre-physical readiness', () => {
       actorId: IDS.userOakVerifier,
       schoolId: IDS.schoolOak,
       idem: 'p2-015-verify-after-party',
-      body: { driverPersonId: 'delegate-pat-synthetic', approvedMethod: 'staff_visual_id', authorizationRevision: 1 },
+      body: { driverPersonId: IDS.delegationJordanActive, approvedMethod: 'staff_visual_id', authorizationRevision: 1 },
     });
     assert.equal(ver.statusCode, 201, ver.body);
 
