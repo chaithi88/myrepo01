@@ -41,7 +41,7 @@ Record decisions with `docs/source-package/templates/DECISION.md`. Product-estab
 | Evidence | `docs/architecture/DECISIONS.md` ADR-010; TASK-P2-000; Chandra confirmation 2026-09-17 |
 | ID history | **D08 previously also labeled this stack decision** (section title collided with table row D08 Guardian/carpool custody). History preserved; **accepted stack decision ID is now D16**; **custody authority remains D08** (unresolved, M3). |
 
-## P2-100 — decisions awaiting Chandra (as of 2026-10-25 2:26 PM CT)
+## P2-100 — historical questions (2026-10-25 2:26 PM CT; superseded where addressed by t461u below)
 
 | ID | Question | Blocks |
 |---|---|---|
@@ -53,11 +53,11 @@ Record decisions with `docs/source-package/templates/DECISION.md`. Product-estab
 | Bus/walker dismissal | Build bus/walker dismissal flows (RG-016 PRD-009.1, T41 not met)? | RG-016 closure |
 | Visit-exited / batch-close / absent routes | Add product routes so a valid session close is reachable end-to-end? | RG-016 achievability |
 
-**Deferred, not approved:** Q1–Q4, custody policy (D08), QR bypass, delegate-without-QR.
+**UNAPPROVED:** Q1, Q2, Q4, custody policy (D08), QR bypass, delegate-without-QR. Q3 is decided by t461u below.
 
-## P2-109 — decisions awaiting Chandra (as of 2026-10-30 2:00 PM CT)
+## P2-109 — historical questions (2026-10-30 2:00 PM CT; superseded by t461u below)
 
-All 13 items are **UNANSWERED** by Chandra as of Fri 2026-10-30 2:00 PM CT. "Rec" = team recommendation, not a decision.
+Historical snapshot: these 13 items were unanswered on Fri 2026-10-30 2:00 PM CT. They are now decided below by t461u; historical recommendations are not independent approvals.
 
 | # | ID | Question | Rec |
 |---|---|---|---|
@@ -77,5 +77,36 @@ All 13 items are **UNANSWERED** by Chandra as of Fri 2026-10-30 2:00 PM CT. "Rec
 
 - **NF-16 severity:** Security rated it **Medium**; Chandra may raise it.
 - **NF-13 severity:** formal rating Medium; P2-106s's table proposed Low — not adopted without a Chandra/Coordinator call.
-- **OPEN-RETAIN-HELD** (P2-100 list) is not one of items 1–13; item 10 may supersede it — confirm.
-- **Deferred, not approved:** Q1–Q4, custody policy (D08), QR bypass, delegate-without-QR.
+- **OPEN-RETAIN-HELD** (P2-100 list) is not one of items 1–13; item 10 now governs preservation of existing approved permissions, not a permission expansion. Identify conflicts before changing behavior.
+- **UNAPPROVED:** Q1, Q2, Q4, custody policy (D08), QR bypass, delegate-without-QR. Q3 is decided by t461u below.
+
+## P2-119 — decisions recorded 2026-11-07 2:45 PM CT
+
+Authority: Chandra message **t461u**; [unchanged decision record](decisions/2026-11-07-batch-1-17.md). Applies to local synthetic build only. Each disposition below is decided, not necessarily implemented or verified.
+
+1. Q3 second party on bound visit: REFUSE with conflict (409). No silent overwrite. Takeover only via item 16.
+2. C1 Standard per-person checks: APPROVED = check recorded pickup party's current eligibility, per-child authorization, restrictions, holds. NOT mandatory driver-ID verification, NOT QR in Standard. If C1 implies mandatory identity verification -> bring back a proposal first.
+3. AUD-R: preserving audit history APPROVED. NO retention/auto-deletion until a proposal (duration, access rules, delete/archive behavior, scope) is approved. Do NOT purge existing audit records.
+4. RF-5: keep affected passes unusable, no auto-void of history. Server-side rejection at every use point. Document exactly which passes; verify no replay/alternate route can make them usable.
+5. PF-2 Enhanced prerequisites: valid recorded pickup-person identity + applicable authorized-driver record. Guardian pickup -> bound to guardian. Delegated pickup -> bound to actual delegate + valid delegation. Guardian need NOT be present for legit delegate pickup; never use guardian identity as delegate identity. If "walk-up guardian ID" means something else -> clarify contract first.
+6. Standard confirm split: NO new split. Preserve existing approved Standard confirm workflow incl. hold checks and distinct record of physical handoff.
+7. parentStatus label: DEFER to later contract change. Keep current meanings consistent; document known ambiguity.
+8. Edge parity 0012/0015/0016: DEFER. Record applicability/current state; don't apply just to match numbers.
+9. RG-016 remaining scope: PROPOSAL ONLY for bus/walker dismissal, absent disposition, visit exit, batch closure, indoor displays — permissions, workflow rules, acceptance criteria, dependencies, estimates. No implementation of unresolved policy. RG-016 stays OPEN.
+10. rcc_operator Hold/Retain: keep existing approved behavior; document exact server-enforced permissions; do not broaden. Retain requires reason + responsible staff + safe disposition. Neither Hold nor Retain = collected. Flag any conflict with earlier approvals before changing behavior.
+11. Reopen reasons: existing RCC list + "Other"; "Other" requires meaningful explanation. Audit actor/time/reason; preserve original closure report; no command replay; don't change completed handoffs.
+12. NF-14 driver person ID: fix APPROVED. Replace placeholders with validated pickup-person identity bound to visit + verification. Never trust arbitrary client IDs. Security must verify before NF-14 closes.
+13. Demo token cleanup: APPROVED after verified backup + REVIEWED dry-run output. Only intended token fields/records; preserve history and unrelated data; verify claim/invitation workflows after. Protect the backup (contains old plaintext tokens).
+14. Q5 invitation acceptance: guardian acceptance required before school-admin approval; 409 if missing. Atomic transitions; denial/revocation/concurrent changes cannot be overridden.
+15. Sessions & release accounting:
+  - At most one active dismissal session per school + school-local date; competing start refused atomically.
+  - This slice: use audited reopen of the existing dated session, not a replacement session.
+  - APPROVED: return committed-but-not-handed-over student to class with recorded reason + named responsible staff. Before another pickup attempt: safely invalidate outstanding release permission; require fresh authorization checks. Never reset/erase an actual physical handoff.
+  - Actual releases in closed sessions still count. Absent and dismissed-another-way do NOT count as vehicle pickup releases but remain explicit dispositions and must NOT leave the student available for car pickup.
+  - Document authorization commit vs physical handoff. Test recovery and concurrent attempts without weakening duplicate-release protection.
+16. Stuck guardian arrival / O2 takeover: APPROVED explicit audited guardian takeover only after delegate's pass and any outstanding reservation/release permission can no longer complete pickup; verify no physical handoff occurred; atomic; revalidate guardian eligibility; fresh guardian authorization. No silent overwrite, auto takeover, or revival of delegate's old permission.
+17. Old working copies: cleanup of merged, idle worktrees APPROVED after confirming no uncommitted/untracked work, unique commits, needed evidence, DBs, backups, or files used by running services. Preserve serving demo and active tasks. Use `git worktree remove`; report what was removed.
+
+**UNAPPROVED:** Q1, Q2, Q4, custody policy, QR bypass, delegate-without-QR. Items 7 and 8 are **DEFERRED**, not implementation authority. AUD-R approves preservation only: retention/deletion policy requires a proposal and approval; no purge. Item 9 authorizes a proposal only; RG-016 remains open. C1 adds no mandatory Standard ID/QR.
+
+Batch remaining clarification questions from items 2, 3, 5; continue unaffected work. Independent QA and Security must verify the integrated result before demo refresh with backup/data preservation. No real data, real messaging, public deployment, live hardware or G1 expansion. See tasks.csv for owners and ETAs; no approval is requested again.

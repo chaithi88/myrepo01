@@ -233,3 +233,14 @@ Sources: `git log --merges --first-parent main`, `git diff --stat <merge>^1 <mer
 - **Security dispositions:** CLOSED: NF-13, NF-15, NF-16 (P2-108s), NF-17, OBS-7, OBS-8 (P2-112s), NF-18, OBS-12, OBS-13 on the delegation-commit route (P2-115s). OPEN: OBS-11 (Low), NF-14 (Medium, policy), OBS-6, OBS-9 (P2-113), RF-5, NF-6, OBS-1..5, Q5; OBS-13 party-neutral residual (404 RESERVATION_UNKNOWN for a non-uuid path id; Low). **RG-016 OPEN; SEC-004 OPEN; G1 simulated only.**
 - **RG-016:** not closed. Matrix (`docs/architecture/RG016_ACCEPTANCE_MATRIX.md`): Met 4, Not met 2 (PRD-009.1, T41 — no bus/walker dismissal route on HEAD), Blocked 1 (PRD-006.4, display not built), Unverified 3.
 - **Environment:** box inodes 68% at 5:55 PM CT (coordinator `df -i /`), down from 96%; node_modules removed from idle worktrees (list: /workspace/rideguard-backups/inode-cleanup-20261030.txt). Pruning the worktrees themselves awaits Chandra.
+
+
+## 2026-11-07 — P2-119 decision record and assignments
+
+Chandra's t461u (2026-11-07 2:45 PM CT) decisions 1–17 are recorded unchanged in `docs/delivery/decisions/2026-11-07-batch-1-17.md`; OPEN_DECISIONS and tasks.csv now reflect conditions, owners and ETAs. P2-120a through P2-129 (including resumed P2-116b) are assigned; implementation and independent verification remain pending, not implied by this docs-only merge. P2-097t closure is assigned to Architect, not claimed complete. RG-016 remains open; items 7/8 deferred; Q1/Q2/Q4, custody, QR bypass and delegate-without-QR remain unapproved.
+
+- HEAD: the local `Merge P2-119: record Chandra decisions 1-17 and assign work` merge commit containing this entry (resolve with `git log --all --grep='^Merge P2-119:' -1 --format=%H`; a commit cannot embed its own hash). Base HEAD 501fe3e2. Changes are delivery/status docs only.
+- Tested product: QA P2-108i ff0554ab, 43 passed / 0 failed; Security P2-118s GO ace070f4. RCC P2-118r2 merged 25eea934. Prior gate results are not new-wave acceptance.
+- Running demo: ff0554ab; P2-109f restart evidence merged 501fe3e2. This task does not restart or mutate the demo. HEAD differs from demo by subsequent evidence/decision documents, not newly verified product behavior.
+- Next gates: Backend/RCC implementation, independent Security P2-125s and TCP-PG QA P2-126; only then backup-first local demo refresh P2-129. Token cleanup P2-127 stays behind verified protected backup and reviewed dry run.
+- No tests run for this docs-only change; CSV structure, decision-source byte equality and allowed-path checks are performed before merge. Local synthetic only; SEC-004 and simulated G1 scope unchanged.
