@@ -504,7 +504,7 @@ function tsMs(value: unknown): number {
  */
 async function boundDriverVerification(
   db: DbClient,
-  row: { student_id: unknown },
+  row: { id: unknown; student_id: unknown },
   visitId: string,
   verificationId: string | null | undefined,
   commit: CommittedConsumption | null,
@@ -518,7 +518,17 @@ async function boundDriverVerification(
         `SELECT id, authorization_revision, recorded_at FROM driver_verification WHERE visit_id = ?`,
         [visitId],
       );
-  if (vers.length === 0) return false;
+  // Explicit per-dismissal invalidation avoids millisecond timestamp ties reviving old evidence.
+  // Audit history is immutable and written atomically with the return; other children are not invalidated.
+  const returns=await db.all<{after_state:unknown}>(`SELECT after_state FROM audit_event WHERE entity_type = 'student_dismissal' AND entity_id = ? AND action = 'dismissal_return_to_class'`,[String(row.id)]);
+  const invalidated=new Set<string>();
+  for(const audit of returns){
+    try { const state=(typeof audit.after_state==='string'?JSON.parse(audit.after_state):audit.after_state) as {invalidatedVerificationIds?:unknown}|null;
+      if(Array.isArray(state?.invalidatedVerificationIds)) for(const id of state.invalidatedVerificationIds) invalidated.add(String(id));
+    } catch { return false; }
+  }
+  const usable=vers.filter(v=>!invalidated.has(String(v.id)));
+  if (usable.length === 0) return false;
   if (!commit) return true;
 
   const party = await db.get<{ id: string; guardian_user_id: string | null; delegation_id: string | null; recorded_at: unknown }>(
@@ -536,7 +546,7 @@ async function boundDriverVerification(
   } else if (commit.guardianUserId || commit.visitPartyId) {
     return false; // guardian commits and bound commits always have their recorded party
   }
-  return vers.some((v) => {
+  return usable.some((v) => {
     if (partySince != null && !(tsMs(v.recorded_at) >= partySince)) return false;
     if (commit.delegationId && Number(v.authorization_revision) !== commit.authorizationRevision) return false;
     return true;
@@ -892,7 +902,8 @@ export async function returnToClass(db:DbClient,actor:ActorContext,dismissalId:s
   // Keep original commit permanently in the additive history columns; never change the grant's consumed history.
   await db.run(`UPDATE release_reservation SET invalidated_release_commit_id = release_commit_id, invalidated_at = ?, release_commit_id = NULL, expires_at = ? WHERE school_id = ? AND session_id = ? AND student_id = ? AND visit_id = ? AND invalidated_at IS NULL`,[now,now,actor.schoolId,row.session_id,row.student_id,row.visit_id]);
   await db.run(`UPDATE visit_party SET recorded_at = ? WHERE visit_id = ? AND student_id = ?`,[now,row.visit_id,row.student_id]);
-  await db.run(`INSERT INTO audit_event (id,tenant_id,school_id,actor_id,action,entity_type,entity_id,reason,outcome,state_version,before_state,after_state,session_id,recorded_at) VALUES (?,?,?,?,'dismissal_return_to_class','student_dismissal',?,?,'success',?,?,?,?,?)`,[uuidv4(),actor.tenantId,actor.schoolId,actor.actorId,row.id,b.reason!,tr.version,JSON.stringify(row),JSON.stringify({state:tr.to,releaseCommitId:null,responsibleStaffId:b.responsibleStaffId}),row.session_id,now]);
+  const invalidatedVerificationIds=(await db.all<{id:string}>(`SELECT id FROM driver_verification WHERE visit_id = ?`,[row.visit_id])).map(v=>String(v.id));
+  await db.run(`INSERT INTO audit_event (id,tenant_id,school_id,actor_id,action,entity_type,entity_id,reason,outcome,state_version,before_state,after_state,session_id,recorded_at) VALUES (?,?,?,?,'dismissal_return_to_class','student_dismissal',?,?,'success',?,?,?,?,?)`,[uuidv4(),actor.tenantId,actor.schoolId,actor.actorId,row.id,b.reason!,tr.version,JSON.stringify(row),JSON.stringify({state:tr.to,releaseCommitId:null,responsibleStaffId:b.responsibleStaffId,invalidatedVerificationIds}),row.session_id,now]);
   const result={dismissalId:String(row.id),state:tr.to,releasePermissionInvalidated:true,responsibleStaffId:b.responsibleStaffId,reason:b.reason};
   await completeIdempotent(db,{...idem,status:200,body:result});
   return result;
