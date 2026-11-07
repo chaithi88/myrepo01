@@ -1,0 +1,308 @@
+TAP version 13
+# Subtest: P2-042e SQLite additive columns on an existing file
+    # Subtest: lists every ADD COLUMN from database/migrations
+    ok 1 - lists every ADD COLUMN from database/migrations
+      ---
+      duration_ms: 2.094625
+      ...
+    # Subtest: every listed column exists in schema.sqlite.sql with matching NOT NULL / default
+    ok 2 - every listed column exists in schema.sqlite.sql with matching NOT NULL / default
+      ---
+      duration_ms: 56.717063
+      ...
+    # Subtest: pre-0013 file: open twice adds 0013/0014 (and 0011/0012) columns, rows unchanged
+    ok 3 - pre-0013 file: open twice adds 0013/0014 (and 0011/0012) columns, rows unchanged
+      ---
+      duration_ms: 53.572312
+      ...
+    # Subtest: committed pre-0011 demo file (copied to temp) upgrades and stays readable
+    ok 4 - committed pre-0011 demo file (copied to temp) upgrades and stays readable
+      ---
+      duration_ms: 40.86504
+      ...
+    1..4
+ok 1 - P2-042e SQLite additive columns on an existing file
+  ---
+  duration_ms: 154.088865
+  type: 'suite'
+  ...
+# Subtest: TASK-P2-021b / SEC-008 live-read role gates
+    # Subtest: guardian (Avery) denied ROLE_DENIED on snapshot — no schoolwide body
+    ok 1 - guardian (Avery) denied ROLE_DENIED on snapshot — no schoolwide body
+      ---
+      duration_ms: 19.012556
+      ...
+    # Subtest: guardian (Avery) denied ROLE_DENIED on SSE events — no stream body
+    ok 2 - guardian (Avery) denied ROLE_DENIED on SSE events — no stream body
+      ---
+      duration_ms: 5.269301
+      ...
+    # Subtest: staff (Oak RCC) snapshot 200 with aggregate
+    ok 3 - staff (Oak RCC) snapshot 200 with aggregate
+      ---
+      duration_ms: 6.933229
+      ...
+    # Subtest: staff (Oak RCC) SSE stream opens (hello + snapshot)
+    ok 4 - staff (Oak RCC) SSE stream opens (hello + snapshot)
+      ---
+      duration_ms: 258.14037
+      ...
+    # Subtest: cross-school staff still SESSION_NOT_FOUND on SSE (regression)
+    ok 5 - cross-school staff still SESSION_NOT_FOUND on SSE (regression)
+      ---
+      duration_ms: 4.926942
+      ...
+    # Subtest: cross-school staff still SESSION_NOT_FOUND on snapshot (regression)
+    ok 6 - cross-school staff still SESSION_NOT_FOUND on snapshot (regression)
+      ---
+      duration_ms: 4.475777
+      ...
+    1..6
+ok 2 - TASK-P2-021b / SEC-008 live-read role gates
+  ---
+  duration_ms: 431.339709
+  type: 'suite'
+  ...
+# Subtest: P2-103 PF-3 stageBatch studentIds validation (sqljs)
+    # Subtest: control: a valid studentIds stages the batch (200) and requests staging for that student
+    ok 1 - control: a valid studentIds stages the batch (200) and requests staging for that student
+      ---
+      duration_ms: 30.919078
+      ...
+    # Subtest: studentIds missing → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 2 - studentIds missing → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 14.383097
+      ...
+    # Subtest: studentIds null → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 3 - studentIds null → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 10.063218
+      ...
+    # Subtest: studentIds string "ab" → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 4 - studentIds string "ab" → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 9.484667
+      ...
+    # Subtest: studentIds number → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 5 - studentIds number → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 9.62928
+      ...
+    # Subtest: studentIds object → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 6 - studentIds object → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 8.939544
+      ...
+    # Subtest: studentIds empty [] → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 7 - studentIds empty [] → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 8.652843
+      ...
+    # Subtest: studentIds non-uuid element → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 8 - studentIds non-uuid element → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 7.978398
+      ...
+    # Subtest: studentIds non-string element → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 9 - studentIds non-string element → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 7.970818
+      ...
+    # Subtest: studentIds null element → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 10 - studentIds null element → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 7.794541
+      ...
+    # Subtest: studentIds valid + non-uuid element → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 11 - studentIds valid + non-uuid element → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 7.869315
+      ...
+    # Subtest: studentIds duplicates → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 12 - studentIds duplicates → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 6.991749
+      ...
+    # Subtest: studentIds duplicates differing only in case → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 13 - studentIds duplicates differing only in case → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 7.904721
+      ...
+    # Subtest: order: 401 (no bearer) comes before 422
+    ok 14 - order: 401 (no bearer) comes before 422
+      ---
+      duration_ms: 6.690952
+      ...
+    # Subtest: contract (StageBatchRequest, 11e0899): the valid body passes; every refused body except case-only duplicates fails the schema
+    ok 15 - contract (StageBatchRequest, 11e0899): the valid body passes; every refused body except case-only duplicates fails the schema
+      ---
+      duration_ms: 2.954479
+      ...
+    # Subtest: order: caller checks first: no X-School-Id 400 SCHOOL_SCOPE_REQUIRED and no membership 403 CROSS_SCHOOL_DENIED, valid or invalid body
+    ok 16 - order: caller checks first: no X-School-Id 400 SCHOOL_SCOPE_REQUIRED and no membership 403 CROSS_SCHOOL_DENIED, valid or invalid body
+      ---
+      duration_ms: 9.462679
+      ...
+    # Subtest: order: role 403 ROLE_DENIED before 422 (route-level gate unchanged), valid or invalid body
+    ok 17 - order: role 403 ROLE_DENIED before 422 (route-level gate unchanged), valid or invalid body
+      ---
+      duration_ms: 5.773355
+      ...
+    # Subtest: order: 400 IDEMPOTENCY_KEY_MISSING before 422, valid or invalid body
+    ok 18 - order: 400 IDEMPOTENCY_KEY_MISSING before 422, valid or invalid body
+      ---
+      duration_ms: 5.021711
+      ...
+    # Subtest: order: 422 before the batch lookup; a valid body then gets 404 BATCH_NOT_FOUND (another school's / unknown batch)
+    ok 19 - order: 422 before the batch lookup; a valid body then gets 404 BATCH_NOT_FOUND (another school's / unknown batch)
+      ---
+      duration_ms: 8.328152
+      ...
+    # Subtest: order: 422 before disassociation 409; a valid body (even a foreign student) gets 409 VISIT_DISASSOCIATED
+    ok 20 - order: 422 before disassociation 409; a valid body (even a foreign student) gets 409 VISIT_DISASSOCIATED
+      ---
+      duration_ms: 5.72321
+      ...
+    # Subtest: order: 422 before version/state 409s; batch version/state 409 before the per-student 403
+    ok 21 - order: 422 before version/state 409s; batch version/state 409 before the per-student 403
+      ---
+      duration_ms: 6.023084
+      ...
+    # Subtest: per-student 403 CROSS_SCHOOL_DENIED last (inside the transaction): whole request rolled back, nothing written
+    ok 22 - per-student 403 CROSS_SCHOOL_DENIED last (inside the transaction): whole request rolled back, nothing written
+      ---
+      duration_ms: 10.72214
+      ...
+    1..22
+ok 3 - P2-103 PF-3 stageBatch studentIds validation (sqljs)
+  ---
+  duration_ms: 323.009431
+  type: 'suite'
+  ...
+# Subtest: P2-103 PF-3 stageBatch studentIds validation (pglite)
+    # Subtest: control: a valid studentIds stages the batch (200) and requests staging for that student
+    ok 1 - control: a valid studentIds stages the batch (200) and requests staging for that student
+      ---
+      duration_ms: 37.512323
+      ...
+    # Subtest: studentIds missing → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 2 - studentIds missing → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 26.706455
+      ...
+    # Subtest: studentIds null → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 3 - studentIds null → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 29.669672
+      ...
+    # Subtest: studentIds string "ab" → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 4 - studentIds string "ab" → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 24.382789
+      ...
+    # Subtest: studentIds number → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 5 - studentIds number → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 26.2466
+      ...
+    # Subtest: studentIds object → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 6 - studentIds object → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 22.803633
+      ...
+    # Subtest: studentIds empty [] → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 7 - studentIds empty [] → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 25.140899
+      ...
+    # Subtest: studentIds non-uuid element → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 8 - studentIds non-uuid element → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 21.988729
+      ...
+    # Subtest: studentIds non-string element → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 9 - studentIds non-string element → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 25.129829
+      ...
+    # Subtest: studentIds null element → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 10 - studentIds null element → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 24.288879
+      ...
+    # Subtest: studentIds valid + non-uuid element → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 11 - studentIds valid + non-uuid element → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 22.387232
+      ...
+    # Subtest: studentIds duplicates → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 12 - studentIds duplicates → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 24.301456
+      ...
+    # Subtest: studentIds duplicates differing only in case → 422 VALIDATION, nothing written; same-key retry also 422
+    ok 13 - studentIds duplicates differing only in case → 422 VALIDATION, nothing written; same-key retry also 422
+      ---
+      duration_ms: 21.220723
+      ...
+    # Subtest: order: 401 (no bearer) comes before 422
+    ok 14 - order: 401 (no bearer) comes before 422
+      ---
+      duration_ms: 19.376534
+      ...
+    # Subtest: contract (StageBatchRequest, 11e0899): the valid body passes; every refused body except case-only duplicates fails the schema
+    ok 15 - contract (StageBatchRequest, 11e0899): the valid body passes; every refused body except case-only duplicates fails the schema
+      ---
+      duration_ms: 0.562195
+      ...
+    # Subtest: order: caller checks first: no X-School-Id 400 SCHOOL_SCOPE_REQUIRED and no membership 403 CROSS_SCHOOL_DENIED, valid or invalid body
+    ok 16 - order: caller checks first: no X-School-Id 400 SCHOOL_SCOPE_REQUIRED and no membership 403 CROSS_SCHOOL_DENIED, valid or invalid body
+      ---
+      duration_ms: 19.59599
+      ...
+    # Subtest: order: role 403 ROLE_DENIED before 422 (route-level gate unchanged), valid or invalid body
+    ok 17 - order: role 403 ROLE_DENIED before 422 (route-level gate unchanged), valid or invalid body
+      ---
+      duration_ms: 23.017359
+      ...
+    # Subtest: order: 400 IDEMPOTENCY_KEY_MISSING before 422, valid or invalid body
+    ok 18 - order: 400 IDEMPOTENCY_KEY_MISSING before 422, valid or invalid body
+      ---
+      duration_ms: 19.002751
+      ...
+    # Subtest: order: 422 before the batch lookup; a valid body then gets 404 BATCH_NOT_FOUND (another school's / unknown batch)
+    ok 19 - order: 422 before the batch lookup; a valid body then gets 404 BATCH_NOT_FOUND (another school's / unknown batch)
+      ---
+      duration_ms: 33.285357
+      ...
+    # Subtest: order: 422 before disassociation 409; a valid body (even a foreign student) gets 409 VISIT_DISASSOCIATED
+    ok 20 - order: 422 before disassociation 409; a valid body (even a foreign student) gets 409 VISIT_DISASSOCIATED
+      ---
+      duration_ms: 26.843233
+      ...
+    # Subtest: order: 422 before version/state 409s; batch version/state 409 before the per-student 403
+    ok 21 - order: 422 before version/state 409s; batch version/state 409 before the per-student 403
+      ---
+      duration_ms: 23.715608
+      ...
+    # Subtest: per-student 403 CROSS_SCHOOL_DENIED last (inside the transaction): whole request rolled back, nothing written
+    ok 22 - per-student 403 CROSS_SCHOOL_DENIED last (inside the transaction): whole request rolled back, nothing written
+      ---
+      duration_ms: 58.377181
+      ...
+    1..22
+ok 4 - P2-103 PF-3 stageBatch studentIds validation (pglite)
+  ---
+  duration_ms: 2332.59297
+  type: 'suite'
+  ...
+1..4
+# tests 54
+# suites 4
+# pass 54
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3199.912461

@@ -1,3 +1,4 @@
+import {pickupPersonFixture} from './helpers/pickupPersonFixture.js';
 /**
  * TASK-P2-094 (item from Parent P2-095 @ 8839dac, guardian-pickup-live.json) — Delegation.parentStatus
  * after a guardian Enhanced pickup that used no delegation.
@@ -47,8 +48,8 @@ for (const driver of drivers) {
       await db.run(`INSERT INTO student_dismissal (id, tenant_id, school_id, session_id, student_id, visit_id, state, version) VALUES (?, ?, ?, ?, ?, ?, 'ready_for_pickup', 1)`, [id, IDS.tenant, IDS.schoolOak, IDS.sessionOakEnhanced, IDS.studentJordan, visitId]);
       return id;
     }
-    const verify = (visitId: string) =>
-      db.run(`INSERT INTO driver_verification (id, visit_id, verifier_user_id, method, person_ref, authorization_revision) VALUES (?, ?, ?, 'staff_visual_id', 'driver-p2094', 1)`, [randomUUID(), visitId, IDS.userOakVerifier]);
+    const verify = async (visitId: string) =>
+      db.run(`INSERT INTO driver_verification (id, visit_id, verifier_user_id, method, person_ref, authorization_revision) VALUES (?, ?, ?, 'staff_visual_id', ?, 1)`, [randomUUID(), visitId, IDS.userOakVerifier, await pickupPersonFixture(db,visitId)]);
     async function newGrant() {
       const id = randomUUID();
       const now = Date.now();

@@ -1,3 +1,4 @@
+import {pickupPersonFixture} from './helpers/pickupPersonFixture.js';
 /**
  * TASK-P2-086 — Security P2-084s R-1/R-2/R-3 regressions (E1-E3, S3/S4/E5, D1).
  * R-1: Enhanced /handoff requires a committed reservation for THIS visit + student → else
@@ -83,8 +84,8 @@ for (const driver of TEST_DRIVERS) {
       );
       return id;
     }
-    const verify = (visitId: string) =>
-      db.run(`INSERT INTO driver_verification (id, visit_id, verifier_user_id, method, person_ref, authorization_revision) VALUES (?, ?, ?, 'staff_visual_id', 'driver-jordan-delegate-pat', 1)`, [randomUUID(), visitId, IDS.userOakVerifier]);
+    const verify = async (visitId: string) =>
+      db.run(`INSERT INTO driver_verification (id, visit_id, verifier_user_id, method, person_ref, authorization_revision) VALUES (?, ?, ?, 'staff_visual_id', ?, 1)`, [randomUUID(), visitId, IDS.userOakVerifier, await pickupPersonFixture(db,visitId)]);
     async function newDelegation(creator: string) {
       const id = randomUUID();
       const now = Date.now();
@@ -177,6 +178,8 @@ for (const driver of TEST_DRIVERS) {
       const c = await commit(del, String(r.json().reservationId));
       assert.equal(c.statusCode, 200, c.body);
       const visitB = await newVisit(IDS.sessionOakEnhanced);
+      // NF-14: a genuinely recorded/verified guardian on B, but still no commit for B.
+      assert.equal((await post(`/v1/visits/${visitB}/guardian-arrival`, IDS.userOakVerifier, {studentId:IDS.studentJordan,guardianUserId:creator})).statusCode,200);
       await verify(visitB);
       const before = await snapshot();
       await rejected(await handoff(dis, visitB), 403, 'AUTHORIZATION_INVALID', before, 'E3');
@@ -214,12 +217,15 @@ for (const driver of TEST_DRIVERS) {
          VALUES (?, ?, ?, ?, ?, ?, ?, 1, 1, ?, '2099-01-01T00:00:00.000Z', ?)`,
         [randomUUID(), IDS.tenant, IDS.schoolOak, IDS.sessionOakEnhanced, del, student, visit, `p2086-${randomUUID()}`, commitId],
       );
+      // NF-14: historical invalid-commit fixtures still need a real party/identity input.
+      await db.run(`INSERT INTO visit_party(id,tenant_id,school_id,visit_id,student_id,delegation_id,actor_id) VALUES (?,?,?,?,?,?,?)`,[randomUUID(),IDS.tenant,IDS.schoolOak,visit,student,del,IDS.userOakVerifier]);
       return { del, commitId };
     }
 
     it('E4: a commit for a SIBLING / other student on the SAME visit does not satisfy this dismissal → 403 AUTHORIZATION_INVALID, nothing written', async () => {
       const visit = await newVisit(IDS.sessionOakEnhanced, [IDS.studentJordan, IDS.studentAlice]);
       await committedFixture(IDS.studentAlice, visit);
+      await db.run(`INSERT INTO visit_party(id,tenant_id,school_id,visit_id,student_id,guardian_user_id,actor_id) VALUES (?,?,?,?,?,?,?)`,[randomUUID(),IDS.tenant,IDS.schoolOak,visit,IDS.studentJordan,await newCreator(),IDS.userOakVerifier]);
       await verify(visit);
       const dis = await newDismissal(IDS.sessionOakEnhanced, visit);
       const before = await snapshot();
@@ -230,6 +236,7 @@ for (const driver of TEST_DRIVERS) {
       const visitA = await newVisit(IDS.sessionOakEnhanced);
       const visitB = await newVisit(IDS.sessionOakEnhanced);
       await committedFixture(IDS.studentJordan, visitA);
+      await db.run(`INSERT INTO visit_party(id,tenant_id,school_id,visit_id,student_id,guardian_user_id,actor_id) VALUES (?,?,?,?,?,?,?)`,[randomUUID(),IDS.tenant,IDS.schoolOak,visitB,IDS.studentJordan,await newCreator(),IDS.userOakVerifier]);
       await verify(visitB);
       const dis = await newDismissal(IDS.sessionOakEnhanced, visitB);
       const before = await snapshot();

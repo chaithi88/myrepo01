@@ -1,3 +1,4 @@
+import {randomUUID} from 'node:crypto';
 /**
  * TASK-W1-006: Edge-shaped observation ingest + Enhanced verification write.
  * SIMULATED only. Does not expand RG-011.
@@ -338,12 +339,17 @@ describe('W1-006 observation ingest + Enhanced verification (SIMULATED)', () => 
     assert.equal(visitRes.statusCode, 201, visitRes.body);
     const visitId = visitRes.json().visitId as string;
 
+    // NF-14: the positive observation/verification probe needs a real recorded pickup person.
+    const pc=db.driver==='sqljs'?'permissions_json':'permissions';
+    await db.run(`INSERT INTO guardian_student_relationship(id,tenant_id,school_id,guardian_user_id,student_id,source,${pc},effective_from) VALUES (?,?,?,?,?,'school_roster',?,'2026-01-01T00:00:00.000Z')`,[randomUUID(),IDS.tenant,IDS.schoolOak,IDS.userOakGuardianAvery,IDS.studentAlice,db.driver==='sqljs'?JSON.stringify(['view_today','create_delegation']):['view_today','create_delegation']]);
+    const arrival=await inject('POST',`/v1/visits/${visitId}/guardian-arrival`,{actorId:IDS.userOakVerifier,schoolId:IDS.schoolOak,idem:'w106-record-person',body:{studentId:IDS.studentAlice,guardianUserId:IDS.userOakGuardianAvery}});
+    assert.equal(arrival.statusCode,200,arrival.body);
     const ver = await inject('POST', `/v1/visits/${visitId}/driver-verifications`, {
       actorId: IDS.userOakVerifier,
       schoolId: IDS.schoolOak,
       idem: 'w106-ver-enh-write',
       body: {
-        driverPersonId: 'driver-alice-parent',
+        driverPersonId: IDS.userOakGuardianAvery,
         approvedMethod: 'staff_visual_id',
         authorizationRevision: 1,
         evidenceReference: 'sim://verifier/note-1',

@@ -1,0 +1,214 @@
+TAP version 13
+# Subtest: W1-006 observation ingest + Enhanced verification (SIMULATED)
+    # Subtest: Edge-shaped LPR observation matches seeded plate → persisted + visit detected
+    ok 1 - Edge-shaped LPR observation matches seeded plate → persisted + visit detected
+      ---
+      duration_ms: 27.629224
+      ...
+    # Subtest: RFID credential match creates/links visit (not driver authorization)
+    ok 2 - RFID credential match creates/links visit (not driver authorization)
+      ---
+      duration_ms: 6.684633
+      ...
+    # Subtest: duplicate deviceId+deviceSequence returns duplicate:true same receipt
+    ok 3 - duplicate deviceId+deviceSequence returns duplicate:true same receipt
+      ---
+      duration_ms: 8.250784
+      ...
+    # Subtest: cross-school denial on observation ingest
+    ok 4 - cross-school denial on observation ingest
+      ---
+      duration_ms: 5.867179
+      ...
+    # Subtest: replays Edge duplicate-reads fixture through batch ingest (SIMULATED)
+    ok 5 - replays Edge duplicate-reads fixture through batch ingest (SIMULATED)
+      ---
+      duration_ms: 8.406471
+      ...
+    # Subtest: identification-conflict fixture: mismatch flagged, never auto-authorizes release
+    ok 6 - identification-conflict fixture: mismatch flagged, never auto-authorizes release
+      ---
+      duration_ms: 7.130947
+      ...
+    # Subtest: Enhanced verification write passes the verification gate (handoff then needs a commit, P2-086); Standard rejects verification write
+    not ok 7 - Enhanced verification write passes the verification gate (handoff then needs a commit, P2-086); Standard rejects verification write
+      ---
+      duration_ms: 17.593939
+      location: '/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/observations-w1-006.test.ts:2:440'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"DRIVER_PERSON_MISMATCH","message":"driverPersonId must match the recorded pickup person on this visit","requestId":"req_mw6xsmn5_13q4xy"}
+        
+        422 !== 201
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 201
+      actual: 422
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/observations-w1-006.test.ts:352:12)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: sessionId required when neither body nor X-Session-Id present
+    ok 8 - sessionId required when neither body nor X-Session-Id present
+      ---
+      duration_ms: 1.899658
+      ...
+    1..8
+not ok 1 - W1-006 observation ingest + Enhanced verification (SIMULATED)
+  ---
+  duration_ms: 201.306801
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/observations-w1-006.test.ts:1:1667'
+  failureType: 'subtestsFailed'
+  error: '1 subtest failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: P2-059b/c owner-reserve-rules (sqljs)
+    # Subtest: owner route refusals and eligibility
+        # Subtest: ALREADY_RESOLVED / SESSION_CLOSED / OWNER_UNCHANGED / OWNER_NOT_ELIGIBLE; refusals write nothing
+        ok 1 - ALREADY_RESOLVED / SESSION_CLOSED / OWNER_UNCHANGED / OWNER_NOT_ELIGIBLE; refusals write nothing
+          ---
+          duration_ms: 40.741352
+          ...
+        # Subtest: owner-at-create uses OWNER_NOT_STAFF for pickup_staff
+        ok 2 - owner-at-create uses OWNER_NOT_STAFF for pickup_staff
+          ---
+          duration_ms: 3.18241
+          ...
+        1..2
+    ok 1 - owner route refusals and eligibility
+      ---
+      duration_ms: 44.44292
+      type: 'suite'
+      ...
+    # Subtest: eligible-owners empty on resolved/closed
+        # Subtest: returns [] on resolved and closed; lists eligible on reopened
+        ok 1 - returns [] on resolved and closed; lists eligible on reopened
+          ---
+          duration_ms: 10.006514
+          ...
+        1..1
+    ok 2 - eligible-owners empty on resolved/closed
+      ---
+      duration_ms: 10.118911
+      type: 'suite'
+      ...
+    # Subtest: ownership invalidates approvals (including first assign)
+        # Subtest: first assignment and reassignment set valid=false; resolve → SECONDARY_APPROVAL_STALE
+        ok 1 - first assignment and reassignment set valid=false; resolve → SECONDARY_APPROVAL_STALE
+          ---
+          duration_ms: 8.605164
+          ...
+        1..1
+    ok 3 - ownership invalidates approvals (including first assign)
+      ---
+      duration_ms: 8.860114
+      type: 'suite'
+      ...
+    # Subtest: Enhanced reserve/commit visit binding
+        # Subtest: VISIT_REQUIRED when visitId missing/null
+        ok 1 - VISIT_REQUIRED when visitId missing/null
+          ---
+          duration_ms: 5.084931
+          ...
+        # Subtest: VISIT_MISMATCH without visit_student or without visit_party (fail-closed family)
+        ok 2 - VISIT_MISMATCH without visit_student or without visit_party (fail-closed family)
+          ---
+          duration_ms: 6.072835
+          ...
+        # Subtest: family match: active delegate party OK; inactive/expired/unrelated refused
+        ok 3 - family match: active delegate party OK; inactive/expired/unrelated refused
+          ---
+          duration_ms: 14.396585
+          ...
+        # Subtest: DELEGATION_DATE_MISMATCH when delegation school_date ≠ session date
+        ok 4 - DELEGATION_DATE_MISMATCH when delegation school_date ≠ session date
+          ---
+          duration_ms: 3.044672
+          ...
+        # Subtest: QR validate writes visit_party (c2); reserve then succeeds
+        ok 5 - QR validate writes visit_party (c2); reserve then succeeds
+          ---
+          duration_ms: 8.048932
+          ...
+        # Subtest: RESERVATION_VISIT_MISSING on commit when reservation has no visit
+        ok 6 - RESERVATION_VISIT_MISSING on commit when reservation has no visit
+          ---
+          duration_ms: 6.549777
+          ...
+        1..6
+    ok 4 - Enhanced reserve/commit visit binding
+      ---
+      duration_ms: 43.672597
+      type: 'suite'
+      ...
+    # Subtest: confirm-physical-handoff VISIT_DISASSOCIATED
+        # Subtest: rejects disassociated visit and writes nothing
+        ok 1 - rejects disassociated visit and writes nothing
+          ---
+          duration_ms: 3.103593
+          ...
+        1..1
+    ok 5 - confirm-physical-handoff VISIT_DISASSOCIATED
+      ---
+      duration_ms: 3.252192
+      type: 'suite'
+      ...
+    # Subtest: 500-character reason / safeDisposition caps (Unicode code points)
+        # Subtest: codePointLength treats emoji as one
+        ok 1 - codePointLength treats emoji as one
+          ---
+          duration_ms: 0.255227
+          ...
+        # Subtest: owner assign: 500 accepted, 501 → 422 VALIDATION, nothing written
+        ok 2 - owner assign: 500 accepted, 501 → 422 VALIDATION, nothing written
+          ---
+          duration_ms: 16.099909
+          ...
+        # Subtest: hold reason and retain reason/safeDisposition caps
+        ok 3 - hold reason and retain reason/safeDisposition caps
+          ---
+          duration_ms: 6.420566
+          ...
+        1..3
+    ok 6 - 500-character reason / safeDisposition caps (Unicode code points)
+      ---
+      duration_ms: 23.006249
+      type: 'suite'
+      ...
+    1..6
+ok 2 - P2-059b/c owner-reserve-rules (sqljs)
+  ---
+  duration_ms: 277.412394
+  type: 'suite'
+  ...
+# Subtest: P2-039 postgres cancel column and staff backfill
+    # Subtest: schema.sql and migration 0012 add response_status without dropping rows
+    ok 1 - schema.sql and migration 0012 add response_status without dropping rows
+      ---
+      duration_ms: 7.982017
+      ...
+    # Subtest: backfill inserts the missing pickup_staff user only, and is idempotent
+    ok 2 - backfill inserts the missing pickup_staff user only, and is idempotent
+      ---
+      duration_ms: 12.18113
+      ...
+    1..2
+ok 3 - P2-039 postgres cancel column and staff backfill
+  ---
+  duration_ms: 1838.502658
+  type: 'suite'
+  ...
+1..3
+# tests 24
+# suites 9
+# pass 23
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2176.959653

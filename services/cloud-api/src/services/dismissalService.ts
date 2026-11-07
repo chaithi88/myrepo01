@@ -1,3 +1,4 @@
+import {pickupPersonId} from './pickupPersonBinding.js';
 import { beginIdempotent, completeIdempotent } from './idempotency.js';
 import { assertStudentAvailable } from './releaseAvailability.js';
 import { v4 as uuidv4 } from 'uuid';
@@ -499,8 +500,8 @@ function tsMs(value: unknown): number {
  * current visit_party row must name the committed party), and for a delegate party under the committed
  * reservation's authorization revision (guardian path: no grant revision, Q-B). Without a committed
  * consumption the visit-level check is unchanged (the handoff then fails AUTHORIZATION_INVALID in the
- * same order as before). person_ref is free text with no contracted mapping to the party, so person
- * identity is not compared (open contract item).
+ * same order as before). P2-123b/NF-14 also matches person_ref to the server-recorded guardian
+ * or actual delegate grant; a creator guardian can never stand in for a delegate.
  */
 async function boundDriverVerification(
   db: DbClient,
@@ -510,12 +511,12 @@ async function boundDriverVerification(
   commit: CommittedConsumption | null,
 ): Promise<boolean> {
   const vers = verificationId
-    ? await db.all<{ id: string; authorization_revision: number; recorded_at: unknown }>(
-        `SELECT id, authorization_revision, recorded_at FROM driver_verification WHERE id = ? AND visit_id = ?`,
+    ? await db.all<{ id: string; person_ref:string; authorization_revision: number; recorded_at: unknown }>(
+        `SELECT id, person_ref, authorization_revision, recorded_at FROM driver_verification WHERE id = ? AND visit_id = ?`,
         [verificationId, visitId],
       )
-    : await db.all<{ id: string; authorization_revision: number; recorded_at: unknown }>(
-        `SELECT id, authorization_revision, recorded_at FROM driver_verification WHERE visit_id = ?`,
+    : await db.all<{ id: string; person_ref:string; authorization_revision: number; recorded_at: unknown }>(
+        `SELECT id, person_ref, authorization_revision, recorded_at FROM driver_verification WHERE visit_id = ?`,
         [visitId],
       );
   // Explicit per-dismissal invalidation avoids millisecond timestamp ties reviving old evidence.
@@ -529,26 +530,28 @@ async function boundDriverVerification(
   }
   const usable=vers.filter(v=>!invalidated.has(String(v.id)));
   if (usable.length === 0) return false;
-  if (!commit) return true;
 
   const party = await db.get<{ id: string; guardian_user_id: string | null; delegation_id: string | null; recorded_at: unknown }>(
     `SELECT id, guardian_user_id, delegation_id, recorded_at FROM visit_party WHERE visit_id = ? AND student_id = ?`,
     [visitId, String(row.student_id)],
   );
+  const personId=pickupPersonId(party ?? null);
+  if(personId==null) return false;
   let partySince: number | null = null;
   if (party) {
-    const names = commit.guardianUserId
+    const names = !commit ? true : commit.guardianUserId
       ? String(party.guardian_user_id ?? '') === commit.guardianUserId
       : String(party.delegation_id ?? '') === String(commit.delegationId ?? '');
     if (!names) return false;
-    if (commit.visitPartyId && String(party.id) !== commit.visitPartyId) return false;
+    if (commit?.visitPartyId && String(party.id) !== commit.visitPartyId) return false;
     partySince = tsMs(party.recorded_at);
-  } else if (commit.guardianUserId || commit.visitPartyId) {
+  } else if (commit?.guardianUserId || commit?.visitPartyId) {
     return false; // guardian commits and bound commits always have their recorded party
   }
   return usable.some((v) => {
+    if (String(v.person_ref) !== personId) return false;
     if (partySince != null && !(tsMs(v.recorded_at) >= partySince)) return false;
-    if (commit.delegationId && Number(v.authorization_revision) !== commit.authorizationRevision) return false;
+    if (commit?.delegationId && Number(v.authorization_revision) !== commit.authorizationRevision) return false;
     return true;
   });
 }

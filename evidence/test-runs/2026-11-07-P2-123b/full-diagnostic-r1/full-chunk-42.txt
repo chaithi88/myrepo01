@@ -1,0 +1,139 @@
+TAP version 13
+# Subtest: TASK-P2-027 / SEC-010 media URL absence
+    # Subtest: route table has no photo/media/object fetch paths
+    ok 1 - route table has no photo/media/object fetch paths
+      ---
+      duration_ms: 5.307662
+      ...
+    # Subtest: student schema has no photo column and no media_object table
+    ok 2 - student schema has no photo column and no media_object table
+      ---
+      duration_ms: 1.82325
+      ...
+    # Subtest: guardian today, plans, and staff snapshot contain no media URLs
+    ok 3 - guardian today, plans, and staff snapshot contain no media URLs
+      ---
+      duration_ms: 37.335994
+      ...
+    # Subtest: fetchable evidencePointer is rejected and not stored
+    ok 4 - fetchable evidencePointer is rejected and not stored
+      ---
+      duration_ms: 10.365028
+      ...
+    # Subtest: opaque sim:// evidencePointer is still accepted and not echoed
+    ok 5 - opaque sim:// evidencePointer is still accepted and not echoed
+      ---
+      duration_ms: 6.196142
+      ...
+    1..5
+ok 1 - TASK-P2-027 / SEC-010 media URL absence
+  ---
+  duration_ms: 182.225842
+  type: 'suite'
+  ...
+# Subtest: P2-099 0018 source shape
+    # Subtest: ADD CONSTRAINT only inside a pg_constraint-guarded DO block; index IF NOT EXISTS; no destructive DDL
+    ok 1 - ADD CONSTRAINT only inside a pg_constraint-guarded DO block; index IF NOT EXISTS; no destructive DDL
+      ---
+      duration_ms: 1.024114
+      ...
+    # Subtest: no migration 0002+ has a bare ADD CONSTRAINT / CREATE TABLE / CREATE INDEX without a guard
+    ok 2 - no migration 0002+ has a bare ADD CONSTRAINT / CREATE TABLE / CREATE INDEX without a guard
+      ---
+      duration_ms: 1.198721
+      ...
+    1..2
+ok 2 - P2-099 0018 source shape
+  ---
+  duration_ms: 2.952304
+  type: 'suite'
+  ...
+# Subtest: P2-099 sqljs parity: schema.sqlite.sql carries the 0018 shape
+    # Subtest: XOR party CHECK enforced and partial unique index present
+    ok 1 - XOR party CHECK enforced and partial unique index present
+      ---
+      duration_ms: 50.816929
+      ...
+    1..1
+ok 3 - P2-099 sqljs parity: schema.sqlite.sql carries the 0018 shape
+  ---
+  duration_ms: 50.999955
+  type: 'suite'
+  ...
+# Subtest: P2-099 migration 0018 re-run safety (pglite)
+    # Subtest: fresh schema.sql DB: every migration 0002+ applies without error, twice (no "already exists")
+    ok 1 - fresh schema.sql DB: every migration 0002+ applies without error, twice (no "already exists")
+      ---
+      duration_ms: 29.238441
+      ...
+    # Subtest: pre-0018 shaped table with a legacy delegation reservation: 0018 applies twice, rows preserved, constraint validated
+    ok 2 - pre-0018 shaped table with a legacy delegation reservation: 0018 applies twice, rows preserved, constraint validated
+      ---
+      duration_ms: 78.01385
+      ...
+    1..2
+ok 4 - P2-099 migration 0018 re-run safety (pglite)
+  ---
+  duration_ms: 1928.787753
+  type: 'suite'
+  ...
+# Subtest: P2-094 migration discovery (driver-independent)
+    # Subtest: PGlite MIGRATION_FILES lists exactly database/migrations 0002+ in order (incl. 0018)
+    ok 1 - PGlite MIGRATION_FILES lists exactly database/migrations 0002+ in order (incl. 0018)
+      ---
+      duration_ms: 1.377744
+      ...
+    # Subtest: infra/tcp-postgres listAdditiveMigrations() (product + QA harness runner) == database/migrations 0002+
+    ok 2 - infra/tcp-postgres listAdditiveMigrations() (product + QA harness runner) == database/migrations 0002+
+      ---
+      duration_ms: 16.713286
+      ...
+    # Subtest: every ALTER TABLE … ADD COLUMN in 0002+ is in SQLITE_ADDITIVE_COLUMNS (old sql.js files)
+    ok 3 - every ALTER TABLE … ADD COLUMN in 0002+ is in SQLITE_ADDITIVE_COLUMNS (old sql.js files)
+      ---
+      duration_ms: 1.282868
+      ...
+    1..3
+ok 5 - P2-094 migration discovery (driver-independent)
+  ---
+  duration_ms: 20.133239
+  type: 'suite'
+  ...
+# Subtest: P2-094 migrations execute (sqljs)
+    # Subtest: fresh open: 0018 columns exist (PG: delegation_id nullable, XOR CHECK validated, partial unique index)
+    ok 1 - fresh open: 0018 columns exist (PG: delegation_id nullable, XOR CHECK validated, partial unique index)
+      ---
+      duration_ms: 49.845719
+      ...
+    1..1
+ok 6 - P2-094 migrations execute (sqljs)
+  ---
+  duration_ms: 50.015607
+  type: 'suite'
+  ...
+# Subtest: P2-094 migrations execute (pglite)
+    # Subtest: fresh open: 0018 columns exist (PG: delegation_id nullable, XOR CHECK validated, partial unique index)
+    ok 1 - fresh open: 0018 columns exist (PG: delegation_id nullable, XOR CHECK validated, partial unique index)
+      ---
+      duration_ms: 1913.064875
+      ...
+    # Subtest: on-disk PGlite store downgraded to pre-0018 → reopen applies 0018; seeded rows kept
+    ok 2 - on-disk PGlite store downgraded to pre-0018 → reopen applies 0018; seeded rows kept
+      ---
+      duration_ms: 1745.553916
+      ...
+    1..2
+ok 7 - P2-094 migrations execute (pglite)
+  ---
+  duration_ms: 3659.190109
+  type: 'suite'
+  ...
+1..7
+# tests 16
+# suites 7
+# pass 16
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 4102.136453

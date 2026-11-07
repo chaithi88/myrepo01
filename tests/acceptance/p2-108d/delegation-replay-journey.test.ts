@@ -119,7 +119,7 @@ describe('P2-108d item 2: delegation journey with same-key create replay (real H
   });
   it('D7 Teacher verification (enhanced_verifier) -> 201', async () => {
     setCtx('P2108D-J', 'D7');
-    const r = await verify(VISIT, S, 'p2108d-synthetic-delegate', st.authRev ?? 1);
+    const r = await verify(VISIT, S, st.delegationId, st.authRev ?? 1);
     assert.equal(r.status, 201, show(r)); st.verificationId = r.body.verificationId ?? r.body.id;
   });
   it('D8 handoff with delegationId -> 200 release_authorized with the commit', async () => {

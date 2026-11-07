@@ -1,0 +1,686 @@
+TAP version 13
+# Subtest: P2-088 guardian reserve/commit (sqljs)
+    # Subtest: D1/D2: guardian arrival → party-neutral reserve → commit → verified handoff 200 → confirm 200; no delegation touched
+    not ok 1 - D1/D2: guardian arrival → party-neutral reserve → commit → verified handoff 200 → confirm 200; no delegation touched
+      ---
+      duration_ms: 48.212598
+      location: '/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:3:3078'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"DRIVER_VERIFICATION_REQUIRED","message":"Enhanced Security requires driver verification","requestId":"req_mw6xs8gn_prcaot"}
+        
+        403 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:180:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Promise.all (index 0)
+        async Suite.run (node:internal/test_runner/test:1135:7)
+        async Test.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: D2: delegate party on the party-neutral route (QR validated) → reserve partyType delegate → commit consumes THAT delegation → handoff 200
+    not ok 2 - D2: delegate party on the party-neutral route (QR validated) → reserve partyType delegate → commit consumes THAT delegation → handoff 200
+      ---
+      duration_ms: 15.145899
+      location: '/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:3:4331'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"DRIVER_VERIFICATION_REQUIRED","message":"Enhanced Security requires driver verification","requestId":"req_mw6xs8h8_7zrvvr"}
+        
+        403 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:206:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: D2: Idempotency-Key replay on reserve and commit returns the same ids, one row each
+    ok 3 - D2: Idempotency-Key replay on reserve and commit returns the same ids, one row each
+      ---
+      duration_ms: 14.249397
+      ...
+    # Subtest: Q-B: guardian reservation always stores authorization_revision 0, ignoring the request value
+    ok 4 - Q-B: guardian reservation always stores authorization_revision 0, ignoring the request value
+      ---
+      duration_ms: 8.040128
+      ...
+    # Subtest: Q-E: VISIT_MISMATCH precedes DELEGATION_DATE_MISMATCH; date check only for a recorded delegate party
+    ok 5 - Q-E: VISIT_MISMATCH precedes DELEGATION_DATE_MISMATCH; date check only for a recorded delegate party
+      ---
+      duration_ms: 14.007815
+      ...
+    # Subtest: D2: no recorded party → reserve 409 VISIT_MISMATCH, nothing written
+    ok 6 - D2: no recorded party → reserve 409 VISIT_MISMATCH, nothing written
+      ---
+      duration_ms: 3.96647
+      ...
+    # Subtest: D2: visit not carrying the student → 409 VISIT_MISMATCH; visit in another session → 409 VISIT_SESSION_MISMATCH; unknown/non-UUID visit → 404 NOT_FOUND
+    ok 7 - D2: visit not carrying the student → 409 VISIT_MISMATCH; visit in another session → 409 VISIT_SESSION_MISMATCH; unknown/non-UUID visit → 404 NOT_FOUND
+      ---
+      duration_ms: 13.073318
+      ...
+    # Subtest: D2: Standard session → 409 MODE_NOT_ENHANCED; stale edge epoch → 409 STALE_EPOCH; unknown field / bad sessionId → 422 VALIDATION
+    ok 8 - D2: Standard session → 409 MODE_NOT_ENHANCED; stale edge epoch → 409 STALE_EPOCH; unknown field / bad sessionId → 422 VALIDATION
+      ---
+      duration_ms: 8.704332
+      ...
+    # Subtest: D2: roles — guardian / teacher cannot reserve or commit (403), nothing written
+    ok 9 - D2: roles — guardian / teacher cannot reserve or commit (403), nothing written
+      ---
+      duration_ms: 5.273261
+      ...
+    # Subtest: D2: commit unknown / non-UUID reservation → 404 RESERVATION_UNKNOWN; body field → 422
+    ok 10 - D2: commit unknown / non-UUID reservation → 404 RESERVATION_UNKNOWN; body field → 422
+      ---
+      duration_ms: 8.860676
+      ...
+    # Subtest: D2/races: second commit (other key) → 409 ALREADY_CONSUMED; a second reservation for the same visit+student → commit 409 ALREADY_CONSUMED; reserve after commit → 409 ALREADY_CONSUMED
+    ok 11 - D2/races: second commit (other key) → 409 ALREADY_CONSUMED; a second reservation for the same visit+student → commit 409 ALREADY_CONSUMED; reserve after commit → 409 ALREADY_CONSUMED
+      ---
+      duration_ms: 16.896654
+      ...
+    # Subtest: D2: expired reservation → 409 RESERVATION_EXPIRED, nothing written
+    ok 12 - D2: expired reservation → 409 RESERVATION_EXPIRED, nothing written
+      ---
+      duration_ms: 6.4493
+      ...
+    # Subtest: D2: guardian restricted between reserve and commit → 409 VISIT_MISMATCH, nothing written
+    ok 13 - D2: guardian restricted between reserve and commit → 409 VISIT_MISMATCH, nothing written
+      ---
+      duration_ms: 7.02324
+      ...
+    # Subtest: D2 + P2-101 NF-9b: QR after a guardian reserve → 409 VISIT_PARTY_CONFLICT, nothing written; (legacy overwritten row) → commit 409 VISIT_MISMATCH; delegation not consumed
+    ok 14 - D2 + P2-101 NF-9b: QR after a guardian reserve → 409 VISIT_PARTY_CONFLICT, nothing written; (legacy overwritten row) → commit 409 VISIT_MISMATCH; delegation not consumed
+      ---
+      duration_ms: 9.50145
+      ...
+    # Subtest: D2: commit for sibling / other visit never satisfies this handoff (403 AUTHORIZATION_INVALID)
+    not ok 15 - D2: commit for sibling / other visit never satisfies this handoff (403 AUTHORIZATION_INVALID)
+      ---
+      duration_ms: 9.193892
+      location: '/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:3:13504'
+      failureType: 'testCodeFailure'
+      error: |-
+        other visit
+        + actual - expected
+        
+        + 'DRIVER_VERIFICATION_REQUIRED'
+        - 'AUTHORIZATION_INVALID'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 'AUTHORIZATION_INVALID'
+      actual: 'DRIVER_VERIFICATION_REQUIRED'
+      operator: 'strictEqual'
+      stack: |-
+        rejected (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:52:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:361:13)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: D3/D9: guardian restricted AFTER commit → handoff 403 AUTHORIZATION_INVALID, nothing written; committed reservation kept (no auto-void)
+    not ok 16 - D3/D9: guardian restricted AFTER commit → handoff 403 AUTHORIZATION_INVALID, nothing written; committed reservation kept (no auto-void)
+      ---
+      duration_ms: 8.643841
+      location: '/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:3:13999'
+      failureType: 'testCodeFailure'
+      error: |-
+        NF-2 guardian
+        + actual - expected
+        
+        + 'DRIVER_VERIFICATION_REQUIRED'
+        - 'AUTHORIZATION_INVALID'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 'AUTHORIZATION_INVALID'
+      actual: 'DRIVER_VERIFICATION_REQUIRED'
+      operator: 'strictEqual'
+      stack: |-
+        rejected (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:52:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:372:13)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: D3/D9: delegate creator restricted AFTER commit (delegation route) → handoff 403 AUTHORIZATION_INVALID; delegation stays consumed
+    not ok 17 - D3/D9: delegate creator restricted AFTER commit (delegation route) → handoff 403 AUTHORIZATION_INVALID; delegation stays consumed
+      ---
+      duration_ms: 11.216597
+      location: '/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:3:14656'
+      failureType: 'testCodeFailure'
+      error: |-
+        NF-2 creator
+        + actual - expected
+        
+        + 'DRIVER_VERIFICATION_REQUIRED'
+        - 'AUTHORIZATION_INVALID'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 'AUTHORIZATION_INVALID'
+      actual: 'DRIVER_VERIFICATION_REQUIRED'
+      operator: 'strictEqual'
+      stack: |-
+        rejected (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:52:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:389:13)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: D4/D5: guardian arrival + reserve on an unrelated active delegation (delegation route) → 409 VISIT_MISMATCH, nothing written; grant not consumable
+    ok 18 - D4/D5: guardian arrival + reserve on an unrelated active delegation (delegation route) → 409 VISIT_MISMATCH, nothing written; grant not consumable
+      ---
+      duration_ms: 6.124664
+      ...
+    # Subtest: D4 + P2-101 NF-9b: delegation reserved, then another delegation QR → 409 VISIT_PARTY_CONFLICT, nothing written; (legacy re-pointed row) → old delegation commit 409 VISIT_MISMATCH; not consumed
+    ok 19 - D4 + P2-101 NF-9b: delegation reserved, then another delegation QR → 409 VISIT_PARTY_CONFLICT, nothing written; (legacy re-pointed row) → old delegation commit 409 VISIT_MISMATCH; not consumed
+      ---
+      duration_ms: 10.421134
+      ...
+    # Subtest: D4 control: delegate QR → delegation-route reserve/commit 200 (reservation binds visit_party_id)
+    ok 20 - D4 control: delegate QR → delegation-route reserve/commit 200 (reservation binds visit_party_id)
+      ---
+      duration_ms: 10.464725
+      ...
+    # Subtest: D4: guardian reservation cannot be committed through a delegation route → 409 DELEGATION_MISMATCH, nothing written
+    ok 21 - D4: guardian reservation cannot be committed through a delegation route → 409 DELEGATION_MISMATCH, nothing written
+      ---
+      duration_ms: 6.383147
+      ...
+    # Subtest: D6: guardian reservation row is (delegation_id NULL, guardian_user_id, visit_party_id); XOR CHECK rejects both/neither; per-visit commit index exists
+    ok 22 - D6: guardian reservation row is (delegation_id NULL, guardian_user_id, visit_party_id); XOR CHECK rejects both/neither; per-visit commit index exists
+      ---
+      duration_ms: 5.411655
+      ...
+    # Subtest: D7/D8: responses carry partyType only (no guardianUserId); audit release.reserve + release.commit written; no outbox event
+    ok 23 - D7/D8: responses carry partyType only (no guardianUserId); audit release.reserve + release.commit written; no outbox event
+      ---
+      duration_ms: 7.050891
+      ...
+    # Subtest: P2-088a: cancel change request with a non-UUID id → 404 NOT_FOUND (guardian and school_admin), never 500
+    ok 24 - P2-088a: cancel change request with a non-UUID id → 404 NOT_FOUND (guardian and school_admin), never 500
+      ---
+      duration_ms: 3.089706
+      ...
+    1..24
+not ok 1 - P2-088 guardian reserve/commit (sqljs)
+  ---
+  duration_ms: 395.905881
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:1:899'
+  failureType: 'subtestsFailed'
+  error: '5 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: P2-088 guardian reserve/commit (pglite)
+    # Subtest: D1/D2: guardian arrival → party-neutral reserve → commit → verified handoff 200 → confirm 200; no delegation touched
+    not ok 1 - D1/D2: guardian arrival → party-neutral reserve → commit → verified handoff 200 → confirm 200; no delegation touched
+      ---
+      duration_ms: 65.433523
+      location: '/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:3:3078'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"DRIVER_VERIFICATION_REQUIRED","message":"Enhanced Security requires driver verification","requestId":"req_mw6xsaae_ht5vi6"}
+        
+        403 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:180:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Promise.all (index 0)
+        async Suite.run (node:internal/test_runner/test:1135:7)
+        async Test.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: D2: delegate party on the party-neutral route (QR validated) → reserve partyType delegate → commit consumes THAT delegation → handoff 200
+    not ok 2 - D2: delegate party on the party-neutral route (QR validated) → reserve partyType delegate → commit consumes THAT delegation → handoff 200
+      ---
+      duration_ms: 61.214826
+      location: '/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:3:4331'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"DRIVER_VERIFICATION_REQUIRED","message":"Enhanced Security requires driver verification","requestId":"req_mw6xsac6_7im3uk"}
+        
+        403 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:206:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: D2: Idempotency-Key replay on reserve and commit returns the same ids, one row each
+    ok 3 - D2: Idempotency-Key replay on reserve and commit returns the same ids, one row each
+      ---
+      duration_ms: 46.531941
+      ...
+    # Subtest: Q-B: guardian reservation always stores authorization_revision 0, ignoring the request value
+    ok 4 - Q-B: guardian reservation always stores authorization_revision 0, ignoring the request value
+      ---
+      duration_ms: 38.581304
+      ...
+    # Subtest: Q-E: VISIT_MISMATCH precedes DELEGATION_DATE_MISMATCH; date check only for a recorded delegate party
+    ok 5 - Q-E: VISIT_MISMATCH precedes DELEGATION_DATE_MISMATCH; date check only for a recorded delegate party
+      ---
+      duration_ms: 57.822606
+      ...
+    # Subtest: D2: no recorded party → reserve 409 VISIT_MISMATCH, nothing written
+    ok 6 - D2: no recorded party → reserve 409 VISIT_MISMATCH, nothing written
+      ---
+      duration_ms: 12.404745
+      ...
+    # Subtest: D2: visit not carrying the student → 409 VISIT_MISMATCH; visit in another session → 409 VISIT_SESSION_MISMATCH; unknown/non-UUID visit → 404 NOT_FOUND
+    ok 7 - D2: visit not carrying the student → 409 VISIT_MISMATCH; visit in another session → 409 VISIT_SESSION_MISMATCH; unknown/non-UUID visit → 404 NOT_FOUND
+      ---
+      duration_ms: 45.791596
+      ...
+    # Subtest: D2: Standard session → 409 MODE_NOT_ENHANCED; stale edge epoch → 409 STALE_EPOCH; unknown field / bad sessionId → 422 VALIDATION
+    ok 8 - D2: Standard session → 409 MODE_NOT_ENHANCED; stale edge epoch → 409 STALE_EPOCH; unknown field / bad sessionId → 422 VALIDATION
+      ---
+      duration_ms: 39.850348
+      ...
+    # Subtest: D2: roles — guardian / teacher cannot reserve or commit (403), nothing written
+    ok 9 - D2: roles — guardian / teacher cannot reserve or commit (403), nothing written
+      ---
+      duration_ms: 21.532333
+      ...
+    # Subtest: D2: commit unknown / non-UUID reservation → 404 RESERVATION_UNKNOWN; body field → 422
+    ok 10 - D2: commit unknown / non-UUID reservation → 404 RESERVATION_UNKNOWN; body field → 422
+      ---
+      duration_ms: 44.805325
+      ...
+    # Subtest: D2/races: second commit (other key) → 409 ALREADY_CONSUMED; a second reservation for the same visit+student → commit 409 ALREADY_CONSUMED; reserve after commit → 409 ALREADY_CONSUMED
+    ok 11 - D2/races: second commit (other key) → 409 ALREADY_CONSUMED; a second reservation for the same visit+student → commit 409 ALREADY_CONSUMED; reserve after commit → 409 ALREADY_CONSUMED
+      ---
+      duration_ms: 77.606622
+      ...
+    # Subtest: D2: expired reservation → 409 RESERVATION_EXPIRED, nothing written
+    ok 12 - D2: expired reservation → 409 RESERVATION_EXPIRED, nothing written
+      ---
+      duration_ms: 34.674008
+      ...
+    # Subtest: D2: guardian restricted between reserve and commit → 409 VISIT_MISMATCH, nothing written
+    ok 13 - D2: guardian restricted between reserve and commit → 409 VISIT_MISMATCH, nothing written
+      ---
+      duration_ms: 36.683332
+      ...
+    # Subtest: D2 + P2-101 NF-9b: QR after a guardian reserve → 409 VISIT_PARTY_CONFLICT, nothing written; (legacy overwritten row) → commit 409 VISIT_MISMATCH; delegation not consumed
+    ok 14 - D2 + P2-101 NF-9b: QR after a guardian reserve → 409 VISIT_PARTY_CONFLICT, nothing written; (legacy overwritten row) → commit 409 VISIT_MISMATCH; delegation not consumed
+      ---
+      duration_ms: 51.700706
+      ...
+    # Subtest: D2: commit for sibling / other visit never satisfies this handoff (403 AUTHORIZATION_INVALID)
+    not ok 15 - D2: commit for sibling / other visit never satisfies this handoff (403 AUTHORIZATION_INVALID)
+      ---
+      duration_ms: 46.59623
+      location: '/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:3:13504'
+      failureType: 'testCodeFailure'
+      error: |-
+        other visit
+        + actual - expected
+        
+        + 'DRIVER_VERIFICATION_REQUIRED'
+        - 'AUTHORIZATION_INVALID'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 'AUTHORIZATION_INVALID'
+      actual: 'DRIVER_VERIFICATION_REQUIRED'
+      operator: 'strictEqual'
+      stack: |-
+        rejected (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:52:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:361:13)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: D3/D9: guardian restricted AFTER commit → handoff 403 AUTHORIZATION_INVALID, nothing written; committed reservation kept (no auto-void)
+    not ok 16 - D3/D9: guardian restricted AFTER commit → handoff 403 AUTHORIZATION_INVALID, nothing written; committed reservation kept (no auto-void)
+      ---
+      duration_ms: 47.065408
+      location: '/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:3:13999'
+      failureType: 'testCodeFailure'
+      error: |-
+        NF-2 guardian
+        + actual - expected
+        
+        + 'DRIVER_VERIFICATION_REQUIRED'
+        - 'AUTHORIZATION_INVALID'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 'AUTHORIZATION_INVALID'
+      actual: 'DRIVER_VERIFICATION_REQUIRED'
+      operator: 'strictEqual'
+      stack: |-
+        rejected (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:52:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:372:13)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: D3/D9: delegate creator restricted AFTER commit (delegation route) → handoff 403 AUTHORIZATION_INVALID; delegation stays consumed
+    not ok 17 - D3/D9: delegate creator restricted AFTER commit (delegation route) → handoff 403 AUTHORIZATION_INVALID; delegation stays consumed
+      ---
+      duration_ms: 48.546094
+      location: '/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:3:14656'
+      failureType: 'testCodeFailure'
+      error: |-
+        NF-2 creator
+        + actual - expected
+        
+        + 'DRIVER_VERIFICATION_REQUIRED'
+        - 'AUTHORIZATION_INVALID'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 'AUTHORIZATION_INVALID'
+      actual: 'DRIVER_VERIFICATION_REQUIRED'
+      operator: 'strictEqual'
+      stack: |-
+        rejected (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:52:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:389:13)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: D4/D5: guardian arrival + reserve on an unrelated active delegation (delegation route) → 409 VISIT_MISMATCH, nothing written; grant not consumable
+    ok 18 - D4/D5: guardian arrival + reserve on an unrelated active delegation (delegation route) → 409 VISIT_MISMATCH, nothing written; grant not consumable
+      ---
+      duration_ms: 22.128642
+      ...
+    # Subtest: D4 + P2-101 NF-9b: delegation reserved, then another delegation QR → 409 VISIT_PARTY_CONFLICT, nothing written; (legacy re-pointed row) → old delegation commit 409 VISIT_MISMATCH; not consumed
+    ok 19 - D4 + P2-101 NF-9b: delegation reserved, then another delegation QR → 409 VISIT_PARTY_CONFLICT, nothing written; (legacy re-pointed row) → old delegation commit 409 VISIT_MISMATCH; not consumed
+      ---
+      duration_ms: 53.496697
+      ...
+    # Subtest: D4 control: delegate QR → delegation-route reserve/commit 200 (reservation binds visit_party_id)
+    ok 20 - D4 control: delegate QR → delegation-route reserve/commit 200 (reservation binds visit_party_id)
+      ---
+      duration_ms: 36.116682
+      ...
+    # Subtest: D4: guardian reservation cannot be committed through a delegation route → 409 DELEGATION_MISMATCH, nothing written
+    ok 21 - D4: guardian reservation cannot be committed through a delegation route → 409 DELEGATION_MISMATCH, nothing written
+      ---
+      duration_ms: 34.934172
+      ...
+    # Subtest: D6: guardian reservation row is (delegation_id NULL, guardian_user_id, visit_party_id); XOR CHECK rejects both/neither; per-visit commit index exists
+    ok 22 - D6: guardian reservation row is (delegation_id NULL, guardian_user_id, visit_party_id); XOR CHECK rejects both/neither; per-visit commit index exists
+      ---
+      duration_ms: 27.590503
+      ...
+    # Subtest: D7/D8: responses carry partyType only (no guardianUserId); audit release.reserve + release.commit written; no outbox event
+    ok 23 - D7/D8: responses carry partyType only (no guardianUserId); audit release.reserve + release.commit written; no outbox event
+      ---
+      duration_ms: 37.814932
+      ...
+    # Subtest: P2-088a: cancel change request with a non-UUID id → 404 NOT_FOUND (guardian and school_admin), never 500
+    ok 24 - P2-088a: cancel change request with a non-UUID id → 404 NOT_FOUND (guardian and school_admin), never 500
+      ---
+      duration_ms: 10.030823
+      ...
+    1..24
+not ok 2 - P2-088 guardian reserve/commit (pglite)
+  ---
+  duration_ms: 3096.287738
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/guardian-reserve-commit-p2-088.test.ts:1:899'
+  failureType: 'subtestsFailed'
+  error: '5 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: P2-061b hold responsibleStaffId types (sqljs)
+    # Subtest: hold responsibleStaffId number → 422 RESPONSIBLE_STAFF_INVALID, nothing written
+    ok 1 - hold responsibleStaffId number → 422 RESPONSIBLE_STAFF_INVALID, nothing written
+      ---
+      duration_ms: 4.313251
+      ...
+    # Subtest: hold responsibleStaffId object → 422 RESPONSIBLE_STAFF_INVALID, nothing written
+    ok 2 - hold responsibleStaffId object → 422 RESPONSIBLE_STAFF_INVALID, nothing written
+      ---
+      duration_ms: 2.719428
+      ...
+    # Subtest: hold responsibleStaffId array → 422 RESPONSIBLE_STAFF_INVALID, nothing written
+    ok 3 - hold responsibleStaffId array → 422 RESPONSIBLE_STAFF_INVALID, nothing written
+      ---
+      duration_ms: 2.508802
+      ...
+    # Subtest: hold responsibleStaffId boolean → 422 RESPONSIBLE_STAFF_INVALID, nothing written
+    ok 4 - hold responsibleStaffId boolean → 422 RESPONSIBLE_STAFF_INVALID, nothing written
+      ---
+      duration_ms: 2.28616
+      ...
+    # Subtest: control: hold with a valid string staff id → 200
+    ok 5 - control: hold with a valid string staff id → 200
+      ---
+      duration_ms: 8.679389
+      ...
+    1..5
+ok 3 - P2-061b hold responsibleStaffId types (sqljs)
+  ---
+  duration_ms: 211.741423
+  type: 'suite'
+  ...
+# Subtest: P2-061b hold responsibleStaffId types (pglite)
+    # Subtest: hold responsibleStaffId number → 422 RESPONSIBLE_STAFF_INVALID, nothing written
+    ok 1 - hold responsibleStaffId number → 422 RESPONSIBLE_STAFF_INVALID, nothing written
+      ---
+      duration_ms: 9.082002
+      ...
+    # Subtest: hold responsibleStaffId object → 422 RESPONSIBLE_STAFF_INVALID, nothing written
+    ok 2 - hold responsibleStaffId object → 422 RESPONSIBLE_STAFF_INVALID, nothing written
+      ---
+      duration_ms: 10.70525
+      ...
+    # Subtest: hold responsibleStaffId array → 422 RESPONSIBLE_STAFF_INVALID, nothing written
+    ok 3 - hold responsibleStaffId array → 422 RESPONSIBLE_STAFF_INVALID, nothing written
+      ---
+      duration_ms: 6.996903
+      ...
+    # Subtest: hold responsibleStaffId boolean → 422 RESPONSIBLE_STAFF_INVALID, nothing written
+    ok 4 - hold responsibleStaffId boolean → 422 RESPONSIBLE_STAFF_INVALID, nothing written
+      ---
+      duration_ms: 7.04634
+      ...
+    # Subtest: control: hold with a valid string staff id → 200
+    ok 5 - control: hold with a valid string staff id → 200
+      ---
+      duration_ms: 11.312826
+      ...
+    1..5
+ok 4 - P2-061b hold responsibleStaffId types (pglite)
+  ---
+  duration_ms: 2027.88898
+  type: 'suite'
+  ...
+# Subtest: P2-123a accepted-before-approve (sqljs)
+    # Subtest: proposed: accepted_at null refuses before version conflict, with zero writes/idem
+    ok 1 - proposed: accepted_at null refuses before version conflict, with zero writes/idem
+      ---
+      duration_ms: 39.066344
+      ...
+    # Subtest: pending_guardian_approval: accepted_at null refuses before version conflict, with zero writes/idem
+    ok 2 - pending_guardian_approval: accepted_at null refuses before version conflict, with zero writes/idem
+      ---
+      duration_ms: 6.871156
+      ...
+    # Subtest: pending_school_approval: accepted_at null refuses before version conflict, with zero writes/idem
+    ok 3 - pending_school_approval: accepted_at null refuses before version conflict, with zero writes/idem
+      ---
+      duration_ms: 7.759543
+      ...
+    # Subtest: unaccepted refusal does not lazy-expire an unrelated invitation
+    ok 4 - unaccepted refusal does not lazy-expire an unrelated invitation
+      ---
+      duration_ms: 12.303372
+      ...
+    # Subtest: NOT_OPEN and EXPIRED retain precedence over missing acceptance and version
+    ok 5 - NOT_OPEN and EXPIRED retain precedence over missing acceptance and version
+      ---
+      duration_ms: 17.080112
+      ...
+    # Subtest: accepted guardian allows approve and same-key lost-ack replay; stale version still conflicts
+    ok 6 - accepted guardian allows approve and same-key lost-ack replay; stale version still conflicts
+      ---
+      duration_ms: 16.491359
+      ...
+    # Subtest: refused key remains reusable after real guardian acceptance with fresh version
+    ok 7 - refused key remains reusable after real guardian acceptance with fresh version
+      ---
+      duration_ms: 10.715901
+      ...
+    # Subtest: lost-acceptance CAS rolls back unrelated lazy expiry as well as relationship/idem
+    ok 8 - lost-acceptance CAS rolls back unrelated lazy expiry as well as relationship/idem
+      ---
+      duration_ms: 11.302041
+      ...
+    # Subtest: deny does not require acceptance
+    ok 9 - deny does not require acceptance
+      ---
+      duration_ms: 5.189178
+      ...
+    # Subtest: CAS rechecks accepted_at; loss classified before VERSION_CONFLICT and stores nothing
+    ok 10 - CAS rechecks accepted_at; loss classified before VERSION_CONFLICT and stores nothing
+      ---
+      duration_ms: 8.696252
+      ...
+    # Subtest: post-read concurrent denied wins: no orphan relationship or success idem
+    ok 11 - post-read concurrent denied wins: no orphan relationship or success idem
+      ---
+      duration_ms: 5.989609
+      ...
+    # Subtest: post-read concurrent revoked wins: no orphan relationship or success idem
+    ok 12 - post-read concurrent revoked wins: no orphan relationship or success idem
+      ---
+      duration_ms: 10.496798
+      ...
+    # Subtest: real concurrent accepted approve/deny: one winner, relationship iff active
+    ok 13 - real concurrent accepted approve/deny: one winner, relationship iff active
+      ---
+      duration_ms: 40.102752
+      ...
+    # Subtest: real concurrent unaccepted approve/deny: no relationship under any ordering
+    ok 14 - real concurrent unaccepted approve/deny: no relationship under any ordering
+      ---
+      duration_ms: 36.151771
+      ...
+    # Subtest: real pg revoke-state CAS versus approve preserves one terminal winner
+    ok 15 - real pg revoke-state CAS versus approve preserves one terminal winner
+      ---
+      duration_ms: 47.607789
+      ...
+    1..15
+ok 5 - P2-123a accepted-before-approve (sqljs)
+  ---
+  duration_ms: 463.64543
+  type: 'suite'
+  ...
+# Subtest: P2-123a accepted-before-approve (pglite)
+    # Subtest: proposed: accepted_at null refuses before version conflict, with zero writes/idem
+    ok 1 - proposed: accepted_at null refuses before version conflict, with zero writes/idem
+      ---
+      duration_ms: 28.806349
+      ...
+    # Subtest: pending_guardian_approval: accepted_at null refuses before version conflict, with zero writes/idem
+    ok 2 - pending_guardian_approval: accepted_at null refuses before version conflict, with zero writes/idem
+      ---
+      duration_ms: 21.032278
+      ...
+    # Subtest: pending_school_approval: accepted_at null refuses before version conflict, with zero writes/idem
+    ok 3 - pending_school_approval: accepted_at null refuses before version conflict, with zero writes/idem
+      ---
+      duration_ms: 16.794168
+      ...
+    # Subtest: unaccepted refusal does not lazy-expire an unrelated invitation
+    ok 4 - unaccepted refusal does not lazy-expire an unrelated invitation
+      ---
+      duration_ms: 27.97627
+      ...
+    # Subtest: NOT_OPEN and EXPIRED retain precedence over missing acceptance and version
+    ok 5 - NOT_OPEN and EXPIRED retain precedence over missing acceptance and version
+      ---
+      duration_ms: 31.589204
+      ...
+    # Subtest: accepted guardian allows approve and same-key lost-ack replay; stale version still conflicts
+    ok 6 - accepted guardian allows approve and same-key lost-ack replay; stale version still conflicts
+      ---
+      duration_ms: 28.105142
+      ...
+    # Subtest: refused key remains reusable after real guardian acceptance with fresh version
+    ok 7 - refused key remains reusable after real guardian acceptance with fresh version
+      ---
+      duration_ms: 22.561167
+      ...
+    # Subtest: lost-acceptance CAS rolls back unrelated lazy expiry as well as relationship/idem
+    ok 8 - lost-acceptance CAS rolls back unrelated lazy expiry as well as relationship/idem
+      ---
+      duration_ms: 34.73398
+      ...
+    # Subtest: deny does not require acceptance
+    ok 9 - deny does not require acceptance
+      ---
+      duration_ms: 13.906043
+      ...
+    # Subtest: CAS rechecks accepted_at; loss classified before VERSION_CONFLICT and stores nothing
+    ok 10 - CAS rechecks accepted_at; loss classified before VERSION_CONFLICT and stores nothing
+      ---
+      duration_ms: 21.532003
+      ...
+    # Subtest: post-read concurrent denied wins: no orphan relationship or success idem
+    ok 11 - post-read concurrent denied wins: no orphan relationship or success idem
+      ---
+      duration_ms: 18.409669
+      ...
+    # Subtest: post-read concurrent revoked wins: no orphan relationship or success idem
+    ok 12 - post-read concurrent revoked wins: no orphan relationship or success idem
+      ---
+      duration_ms: 21.160396
+      ...
+    # Subtest: real concurrent accepted approve/deny: one winner, relationship iff active
+    ok 13 - real concurrent accepted approve/deny: one winner, relationship iff active
+      ---
+      duration_ms: 139.630747
+      ...
+    # Subtest: real concurrent unaccepted approve/deny: no relationship under any ordering
+    ok 14 - real concurrent unaccepted approve/deny: no relationship under any ordering
+      ---
+      duration_ms: 101.84209
+      ...
+    # Subtest: real pg revoke-state CAS versus approve preserves one terminal winner
+    ok 15 - real pg revoke-state CAS versus approve preserves one terminal winner
+      ---
+      duration_ms: 104.777914
+      ...
+    1..15
+ok 6 - P2-123a accepted-before-approve (pglite)
+  ---
+  duration_ms: 2725.689578
+  type: 'suite'
+  ...
+1..6
+# tests 88
+# suites 6
+# pass 78
+# fail 10
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3956.733886

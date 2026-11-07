@@ -1,3 +1,4 @@
+import {assertDriverPersonBound} from '../services/pickupPersonBinding.js';
 import { assertCachedReleaseUsable } from '../services/releaseAvailability.js';
 import type { FastifyInstance } from 'fastify';
 import { readMembershipSchoolTimezone } from '../services/meTimezone.js';
@@ -427,7 +428,11 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       key,
       requestBody: req.body,
     });
-    if (replay) return reply.status(replay.status).send(replay.body);
+    if (replay) {
+      // Cached observation never relabels a different current pickup person.
+      await assertDriverPersonBound(db,actor,req.params.visitId,req.body.driverPersonId);
+      return reply.status(replay.status).send(replay.body);
+    }
 
     const body = await verifications.recordDriverVerification(db, actor, req.params.visitId, req.body);
     await completeIdempotent(db, {

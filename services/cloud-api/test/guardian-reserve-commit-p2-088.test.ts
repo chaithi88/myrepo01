@@ -1,3 +1,4 @@
+import {pickupPersonFixture} from './helpers/pickupPersonFixture.js';
 /**
  * TASK-P2-088 — Enhanced guardian reserve/commit path (P2-087 D1-D9 as recommended) + P2-088a.
  * D1 guardian-only Enhanced path; D2 party-neutral routes (R-A); D3 handoff eligibility recheck (NF-2);
@@ -89,8 +90,8 @@ for (const driver of drivers) {
       );
       return id;
     }
-    const verify = (visitId: string) =>
-      db.run(`INSERT INTO driver_verification (id, visit_id, verifier_user_id, method, person_ref, authorization_revision) VALUES (?, ?, ?, 'staff_visual_id', 'driver-p2088', 1)`, [randomUUID(), visitId, IDS.userOakVerifier]);
+    const verify = async (visitId: string) =>
+      db.run(`INSERT INTO driver_verification (id, visit_id, verifier_user_id, method, person_ref, authorization_revision) VALUES (?, ?, ?, 'staff_visual_id', ?, 1)`, [randomUUID(), visitId, IDS.userOakVerifier, await pickupPersonFixture(db,visitId)]);
     async function newDelegation(creator: string) {
       const id = randomUUID();
       const now = Date.now();
@@ -351,10 +352,11 @@ for (const driver of drivers) {
       await rejected(await rCommit(String(r.json().reservationId)), 409, 'VISIT_MISMATCH', before, 'party changed');
     });
     it('D2: commit for sibling / other visit never satisfies this handoff (403 AUTHORIZATION_INVALID)', async () => {
-      const { visit: visitA } = await guardianReady();
+      const { visit: visitA, g } = await guardianReady();
       const r = await vReserve(visitA);
       assert.equal((await rCommit(String(r.json().reservationId))).statusCode, 200);
       const visitB = await newVisit();
+      await db.run(`INSERT INTO visit_party(id,tenant_id,school_id,visit_id,student_id,guardian_user_id,actor_id) VALUES (?,?,?,?,?,?,?)`,[randomUUID(),IDS.tenant,IDS.schoolOak,visitB,IDS.studentJordan,g,IDS.userOakVerifier]);
       await verify(visitB);
       const dis = await newDismissal(IDS.sessionOakEnhanced, visitB);
       const before = await snapshot();

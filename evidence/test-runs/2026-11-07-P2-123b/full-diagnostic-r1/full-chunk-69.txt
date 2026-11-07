@@ -1,0 +1,766 @@
+TAP version 13
+# Subtest: P2-101 NF-9/10/11 (sqljs)
+    # Subtest: NF-9c: first QR recording stamps actor_role=enhanced_verifier, source=qr_validate and writes one visit_party audit row
+    ok 1 - NF-9c: first QR recording stamps actor_role=enhanced_verifier, source=qr_validate and writes one visit_party audit row
+      ---
+      duration_ms: 36.924182
+      ...
+    # Subtest: NF-9c: re-validating the SAME delegation on the visit is idempotent (200, row and attribution unchanged, no new audit row)
+    ok 2 - NF-9c: re-validating the SAME delegation on the visit is idempotent (200, row and attribution unchanged, no new audit row)
+      ---
+      duration_ms: 8.991094
+      ...
+    # Subtest: Q3 decision 1: unbound guardian arrival is never silently replaced by QR
+    ok 3 - Q3 decision 1: unbound guardian arrival is never silently replaced by QR
+      ---
+      duration_ms: 10.272188
+      ...
+    # Subtest: NF-9b (S3): guardian reservation PENDING → QR 409 VISIT_PARTY_CONFLICT, nothing written; guardian then commits and hands off under the guardian party
+    not ok 4 - NF-9b (S3): guardian reservation PENDING → QR 409 VISIT_PARTY_CONFLICT, nothing written; guardian then commits and hands off under the guardian party
+      ---
+      duration_ms: 22.587584
+      location: '/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:6:2688'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"DRIVER_VERIFICATION_REQUIRED","message":"Enhanced Security requires driver verification","requestId":"req_mw6xtb8h_g6olls"}
+        
+        403 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:231:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: NF-9b (S4): guardian reservation COMMITTED → QR 409 VISIT_PARTY_CONFLICT, nothing written; delegate cannot reserve on the visit
+    ok 5 - NF-9b (S4): guardian reservation COMMITTED → QR 409 VISIT_PARTY_CONFLICT, nothing written; delegate cannot reserve on the visit
+      ---
+      duration_ms: 15.281994
+      ...
+    # Subtest: NF-9b: delegation A reserved (pending) → delegation B QR 409 VISIT_PARTY_CONFLICT, nothing written; A then commits 200
+    ok 6 - NF-9b: delegation A reserved (pending) → delegation B QR 409 VISIT_PARTY_CONFLICT, nothing written; A then commits 200
+      ---
+      duration_ms: 14.069218
+      ...
+    # Subtest: NF-9b: the reserved delegation itself re-validating is not a conflict (200, nothing written)
+    ok 7 - NF-9b: the reserved delegation itself re-validating is not a conflict (200, nothing written)
+      ---
+      duration_ms: 8.078169
+      ...
+    # Subtest: Q3 decision 1: expired guardian reservation does not permit QR overwrite
+    ok 8 - Q3 decision 1: expired guardian reservation does not permit QR overwrite
+      ---
+      duration_ms: 7.769553
+      ...
+# [P2-101 NF-9a race sqljs] rounds=4 {"r2":{"arrival":4,"qr":0},"r3":{"arrival":4,"qr":0},"ok":8,"conflicts":12,"fiveXX":0,"otherStatus":0,"rowCountBad":0,"attributionBad":0,"auditBad":0}
+    # Subtest: NF-9a race: fresh visit, guardian arrival vs QR (x2) and arrival vs 2 QRs (x3), 4 rounds each — no 5xx, one row, attribution matches party
+    ok 9 - NF-9a race: fresh visit, guardian arrival vs QR (x2) and arrival vs 2 QRs (x3), 4 rounds each — no 5xx, one row, attribution matches party
+      ---
+      duration_ms: 41.633219
+      ...
+# [P2-101 NF-9b race sqljs] rounds=4 {"neutralRouteCommits":4,"delegationRouteCommits":0,"qrConflict":4,"qrOverwrite":0,"mixed":0,"fiveXX":0}
+    # Subtest: NF-9b race: guardian arrived; party-neutral reserve→commit vs QR→delegation-route reserve→commit, 4 rounds — no 5xx, 0 mixed bindings, ≤1 commit
+    ok 10 - NF-9b race: guardian arrived; party-neutral reserve→commit vs QR→delegation-route reserve→commit, 4 rounds — no 5xx, 0 mixed bindings, ≤1 commit
+      ---
+      duration_ms: 30.384843
+      ...
+    # Subtest: NF-10 (A4a): verification of an unrelated authorization revision (999) → handoff 403 DRIVER_VERIFICATION_REQUIRED, nothing written (named and unnamed)
+    not ok 11 - NF-10 (A4a): verification of an unrelated authorization revision (999) → handoff 403 DRIVER_VERIFICATION_REQUIRED, nothing written (named and unnamed)
+      ---
+      duration_ms: 13.64202
+      location: '/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:6:10355'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"DRIVER_VERIFICATION_REQUIRED","message":"Enhanced Security requires driver verification","requestId":"req_mw6xtbca_cmut9y"}
+        
+        403 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:392:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: NF-10 (A4c): verification recorded BEFORE the party arrived → 403 DRIVER_VERIFICATION_REQUIRED; a verification after arrival → 200
+    not ok 12 - NF-10 (A4c): verification recorded BEFORE the party arrived → 403 DRIVER_VERIFICATION_REQUIRED; a verification after arrival → 200
+      ---
+      duration_ms: 13.625657
+      location: '/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:6:11314'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"DRIVER_VERIFICATION_REQUIRED","message":"Enhanced Security requires driver verification","requestId":"req_mw6xtbcn_wzdjwt"}
+        
+        403 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:410:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: NF-10 (A4b legacy fixture): old verification does not authorize a changed party; fresh verification required
+    not ok 13 - NF-10 (A4b legacy fixture): old verification does not authorize a changed party; fresh verification required
+      ---
+      duration_ms: 17.877083
+      location: '/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:6:12127'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"DRIVER_VERIFICATION_REQUIRED","message":"Enhanced Security requires driver verification","requestId":"req_mw6xtbd5_7ar4eu"}
+        
+        403 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:430:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: NF-10 order kept: no verification → DRIVER_VERIFICATION_REQUIRED before AUTHORIZATION_INVALID; verified but no commit → AUTHORIZATION_INVALID
+    not ok 14 - NF-10 order kept: no verification → DRIVER_VERIFICATION_REQUIRED before AUTHORIZATION_INVALID; verified but no commit → AUTHORIZATION_INVALID
+      ---
+      duration_ms: 6.070982
+      location: '/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:6:13222'
+      failureType: 'testCodeFailure'
+      error: |-
+        verification, no commit
+        + actual - expected
+        
+        + 'DRIVER_VERIFICATION_REQUIRED'
+        - 'AUTHORIZATION_INVALID'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 'AUTHORIZATION_INVALID'
+      actual: 'DRIVER_VERIFICATION_REQUIRED'
+      operator: 'strictEqual'
+      stack: |-
+        rejected (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:61:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:440:13)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: NF-10: verification on another visit never counts (named → 403 DRIVER_VERIFICATION_REQUIRED)
+    ok 15 - NF-10: verification on another visit never counts (named → 403 DRIVER_VERIFICATION_REQUIRED)
+      ---
+      duration_ms: 8.998933
+      ...
+    # Subtest: NF-11 (R8): commit delegation C with delegation A's stored scoped key → 409 IDEMPOTENCY_KEY_REUSE, nothing written, A's ids not disclosed
+    ok 16 - NF-11 (R8): commit delegation C with delegation A's stored scoped key → 409 IDEMPOTENCY_KEY_REUSE, nothing written, A's ids not disclosed
+      ---
+      duration_ms: 14.312573
+      ...
+    # Subtest: NF-11 (R8 legacy raw key): a committed legacy reservation stored under a raw key never replays for another delegation → 409 IDEMPOTENCY_KEY_REUSE
+    ok 17 - NF-11 (R8 legacy raw key): a committed legacy reservation stored under a raw key never replays for another delegation → 409 IDEMPOTENCY_KEY_REUSE
+      ---
+      duration_ms: 17.007558
+      ...
+    # Subtest: NF-11 positive: same delegation, same Idempotency-Key, same body → 200 replay with the same commit
+    ok 18 - NF-11 positive: same delegation, same Idempotency-Key, same body → 200 replay with the same commit
+      ---
+      duration_ms: 6.867025
+      ...
+    1..18
+not ok 1 - P2-101 NF-9/10/11 (sqljs)
+  ---
+  duration_ms: 454.900941
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:1:914'
+  failureType: 'subtestsFailed'
+  error: '5 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: P2-101 NF-9/10/11 (pglite)
+    # Subtest: NF-9c: first QR recording stamps actor_role=enhanced_verifier, source=qr_validate and writes one visit_party audit row
+    ok 1 - NF-9c: first QR recording stamps actor_role=enhanced_verifier, source=qr_validate and writes one visit_party audit row
+      ---
+      duration_ms: 24.12053
+      ...
+    # Subtest: NF-9c: re-validating the SAME delegation on the visit is idempotent (200, row and attribution unchanged, no new audit row)
+    ok 2 - NF-9c: re-validating the SAME delegation on the visit is idempotent (200, row and attribution unchanged, no new audit row)
+      ---
+      duration_ms: 33.734635
+      ...
+    # Subtest: Q3 decision 1: unbound guardian arrival is never silently replaced by QR
+    ok 3 - Q3 decision 1: unbound guardian arrival is never silently replaced by QR
+      ---
+      duration_ms: 35.389743
+      ...
+    # Subtest: NF-9b (S3): guardian reservation PENDING → QR 409 VISIT_PARTY_CONFLICT, nothing written; guardian then commits and hands off under the guardian party
+    not ok 4 - NF-9b (S3): guardian reservation PENDING → QR 409 VISIT_PARTY_CONFLICT, nothing written; guardian then commits and hands off under the guardian party
+      ---
+      duration_ms: 69.786485
+      location: '/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:6:2688'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"DRIVER_VERIFICATION_REQUIRED","message":"Enhanced Security requires driver verification","requestId":"req_mw6xtcx9_phh23j"}
+        
+        403 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:231:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: NF-9b (S4): guardian reservation COMMITTED → QR 409 VISIT_PARTY_CONFLICT, nothing written; delegate cannot reserve on the visit
+    ok 5 - NF-9b (S4): guardian reservation COMMITTED → QR 409 VISIT_PARTY_CONFLICT, nothing written; delegate cannot reserve on the visit
+      ---
+      duration_ms: 65.589242
+      ...
+    # Subtest: NF-9b: delegation A reserved (pending) → delegation B QR 409 VISIT_PARTY_CONFLICT, nothing written; A then commits 200
+    ok 6 - NF-9b: delegation A reserved (pending) → delegation B QR 409 VISIT_PARTY_CONFLICT, nothing written; A then commits 200
+      ---
+      duration_ms: 55.119072
+      ...
+    # Subtest: NF-9b: the reserved delegation itself re-validating is not a conflict (200, nothing written)
+    ok 7 - NF-9b: the reserved delegation itself re-validating is not a conflict (200, nothing written)
+      ---
+      duration_ms: 40.145519
+      ...
+    # Subtest: Q3 decision 1: expired guardian reservation does not permit QR overwrite
+    ok 8 - Q3 decision 1: expired guardian reservation does not permit QR overwrite
+      ---
+      duration_ms: 41.268126
+      ...
+# [P2-101 NF-9a race pglite] rounds=4 {"r2":{"arrival":4,"qr":0},"r3":{"arrival":4,"qr":0},"ok":8,"conflicts":12,"fiveXX":0,"otherStatus":0,"rowCountBad":0,"attributionBad":0,"auditBad":0}
+    # Subtest: NF-9a race: fresh visit, guardian arrival vs QR (x2) and arrival vs 2 QRs (x3), 4 rounds each — no 5xx, one row, attribution matches party
+    ok 9 - NF-9a race: fresh visit, guardian arrival vs QR (x2) and arrival vs 2 QRs (x3), 4 rounds each — no 5xx, one row, attribution matches party
+      ---
+      duration_ms: 209.381279
+      ...
+# [P2-101 NF-9b race pglite] rounds=4 {"neutralRouteCommits":4,"delegationRouteCommits":0,"qrConflict":4,"qrOverwrite":0,"mixed":0,"fiveXX":0}
+    # Subtest: NF-9b race: guardian arrived; party-neutral reserve→commit vs QR→delegation-route reserve→commit, 4 rounds — no 5xx, 0 mixed bindings, ≤1 commit
+    ok 10 - NF-9b race: guardian arrived; party-neutral reserve→commit vs QR→delegation-route reserve→commit, 4 rounds — no 5xx, 0 mixed bindings, ≤1 commit
+      ---
+      duration_ms: 185.624539
+      ...
+    # Subtest: NF-10 (A4a): verification of an unrelated authorization revision (999) → handoff 403 DRIVER_VERIFICATION_REQUIRED, nothing written (named and unnamed)
+    not ok 11 - NF-10 (A4a): verification of an unrelated authorization revision (999) → handoff 403 DRIVER_VERIFICATION_REQUIRED, nothing written (named and unnamed)
+      ---
+      duration_ms: 70.752638
+      location: '/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:6:10355'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"DRIVER_VERIFICATION_REQUIRED","message":"Enhanced Security requires driver verification","requestId":"req_mw6xtdfw_zxt3r1"}
+        
+        403 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:392:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: NF-10 (A4c): verification recorded BEFORE the party arrived → 403 DRIVER_VERIFICATION_REQUIRED; a verification after arrival → 200
+    not ok 12 - NF-10 (A4c): verification recorded BEFORE the party arrived → 403 DRIVER_VERIFICATION_REQUIRED; a verification after arrival → 200
+      ---
+      duration_ms: 69.70846
+      location: '/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:6:11314'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"DRIVER_VERIFICATION_REQUIRED","message":"Enhanced Security requires driver verification","requestId":"req_mw6xtdht_uxjj6g"}
+        
+        403 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:410:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: NF-10 (A4b legacy fixture): old verification does not authorize a changed party; fresh verification required
+    not ok 13 - NF-10 (A4b legacy fixture): old verification does not authorize a changed party; fresh verification required
+      ---
+      duration_ms: 73.151099
+      location: '/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:6:12127'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"DRIVER_VERIFICATION_REQUIRED","message":"Enhanced Security requires driver verification","requestId":"req_mw6xtdjv_zazioq"}
+        
+        403 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:430:14)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: NF-10 order kept: no verification → DRIVER_VERIFICATION_REQUIRED before AUTHORIZATION_INVALID; verified but no commit → AUTHORIZATION_INVALID
+    not ok 14 - NF-10 order kept: no verification → DRIVER_VERIFICATION_REQUIRED before AUTHORIZATION_INVALID; verified but no commit → AUTHORIZATION_INVALID
+      ---
+      duration_ms: 27.086146
+      location: '/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:6:13222'
+      failureType: 'testCodeFailure'
+      error: |-
+        verification, no commit
+        + actual - expected
+        
+        + 'DRIVER_VERIFICATION_REQUIRED'
+        - 'AUTHORIZATION_INVALID'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 'AUTHORIZATION_INVALID'
+      actual: 'DRIVER_VERIFICATION_REQUIRED'
+      operator: 'strictEqual'
+      stack: |-
+        rejected (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:61:14)
+        TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:440:13)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    # Subtest: NF-10: verification on another visit never counts (named → 403 DRIVER_VERIFICATION_REQUIRED)
+    ok 15 - NF-10: verification on another visit never counts (named → 403 DRIVER_VERIFICATION_REQUIRED)
+      ---
+      duration_ms: 48.252498
+      ...
+    # Subtest: NF-11 (R8): commit delegation C with delegation A's stored scoped key → 409 IDEMPOTENCY_KEY_REUSE, nothing written, A's ids not disclosed
+    ok 16 - NF-11 (R8): commit delegation C with delegation A's stored scoped key → 409 IDEMPOTENCY_KEY_REUSE, nothing written, A's ids not disclosed
+      ---
+      duration_ms: 79.787255
+      ...
+    # Subtest: NF-11 (R8 legacy raw key): a committed legacy reservation stored under a raw key never replays for another delegation → 409 IDEMPOTENCY_KEY_REUSE
+    ok 17 - NF-11 (R8 legacy raw key): a committed legacy reservation stored under a raw key never replays for another delegation → 409 IDEMPOTENCY_KEY_REUSE
+      ---
+      duration_ms: 71.303129
+      ...
+    # Subtest: NF-11 positive: same delegation, same Idempotency-Key, same body → 200 replay with the same commit
+    ok 18 - NF-11 positive: same delegation, same Idempotency-Key, same body → 200 replay with the same commit
+      ---
+      duration_ms: 39.089846
+      ...
+    1..18
+not ok 2 - P2-101 NF-9/10/11 (pglite)
+  ---
+  duration_ms: 3053.887529
+  type: 'suite'
+  location: '/workspace/rideguard-wt-backend-P2-123b/services/cloud-api/test/security-nf9-11-p2-101.test.ts:1:914'
+  failureType: 'subtestsFailed'
+  error: '5 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: P2-042 A2 session close and reopen
+    # Subtest: rejects close for every missing requirement, in server-evaluated order
+    ok 1 - rejects close for every missing requirement, in server-evaluated order
+      ---
+      duration_ms: 71.679409
+      ...
+    # Subtest: denies rcc_operator, exception_operator, and pickup_staff close; version rules
+    ok 2 - denies rcc_operator, exception_operator, and pickup_staff close; version rules
+      ---
+      duration_ms: 6.36239
+      ...
+    # Subtest: closes with an immutable report; acknowledgement does not clear a hold, resolve, or collect
+    ok 3 - closes with an immutable report; acknowledgement does not clear a hold, resolve, or collect
+      ---
+      duration_ms: 9.747274
+      ...
+    # Subtest: reopen is school_admin only, separately audited, and changes nothing else
+    ok 4 - reopen is school_admin only, separately audited, and changes nothing else
+      ---
+      duration_ms: 11.590484
+      ...
+    # Subtest: a second close appends a new report; closure history is never rewritten
+    ok 5 - a second close appends a new report; closure history is never rewritten
+      ---
+      duration_ms: 3.213262
+      ...
+    1..5
+ok 3 - P2-042 A2 session close and reopen
+  ---
+  duration_ms: 239.585582
+  type: 'suite'
+  ...
+# Subtest: P2-042 B1 secondary approvals
+    # Subtest: setup: custody_restriction case proposed by a separate exception_operator
+    ok 1 - setup: custody_restriction case proposed by a separate exception_operator
+      ---
+      duration_ms: 9.798258
+      ...
+    # Subtest: denies non-roles, other schools, self-approval, break-glass, evidence, and custody text
+    ok 2 - denies non-roles, other schools, self-approval, break-glass, evidence, and custody text
+      ---
+      duration_ms: 20.000744
+      ...
+    # Subtest: records an authenticated approval that does not resolve or enable the type
+    ok 3 - records an authenticated approval that does not resolve or enable the type
+      ---
+      duration_ms: 9.582701
+      ...
+    # Subtest: a changed proposal or evidence revision invalidates the prior approval
+    ok 4 - a changed proposal or evidence revision invalidates the prior approval
+      ---
+      duration_ms: 6.803187
+      ...
+    # Subtest: naming a reviewer is not approval; a reviewer who loses the role no longer counts
+    ok 5 - naming a reviewer is not approval; a reviewer who loses the role no longer counts
+      ---
+      duration_ms: 8.912346
+      ...
+    # Subtest: no other eligible reviewer: a non-conflicted caller gets 409 NO_ELIGIBLE_REVIEWER only via role loss; the proposer gets 403 first
+    ok 6 - no other eligible reviewer: a non-conflicted caller gets 409 NO_ELIGIBLE_REVIEWER only via role loss; the proposer gets 403 first
+      ---
+      duration_ms: 6.84125
+      ...
+    1..6
+ok 4 - P2-042 B1 secondary approvals
+  ---
+  duration_ms: 62.430794
+  type: 'suite'
+  ...
+# Subtest: P2-042 C3 per-type enforcement, D1, E1
+    # Subtest: every one of the 12 types gets its single C3 row and the right refusal
+    ok 1 - every one of the 12 types gets its single C3 row and the right refusal
+      ---
+      duration_ms: 52.413375
+      ...
+    # Subtest: D1: non-empty evidence refs are EVIDENCE_REGISTRY_UNAVAILABLE; empty is EVIDENCE_REQUIRED where required
+    ok 2 - D1: non-empty evidence refs are EVIDENCE_REGISTRY_UNAVAILABLE; empty is EVIDENCE_REQUIRED where required
+      ---
+      duration_ms: 4.801578
+      ...
+    # Subtest: E1: custody text is rejected on create, resolve, close, reopen, and approval
+    ok 3 - E1: custody text is rejected on create, resolve, close, reopen, and approval
+      ---
+      duration_ms: 5.746208
+      ...
+    1..3
+ok 5 - P2-042 C3 per-type enforcement, D1, E1
+  ---
+  duration_ms: 63.198024
+  type: 'suite'
+  ...
+# Subtest: P2-042 mismatched_tag_plate disassociation is not exception resolution
+    # Subtest: RCC visit resolve unknown:true persists a disassociation; the case stays open until a separate resolve
+    ok 1 - RCC visit resolve unknown:true persists a disassociation; the case stays open until a separate resolve
+      ---
+      duration_ms: 12.386855
+      ...
+    # Subtest: without a disassociation and with the visit already resolved, the workflow target is missing
+    ok 2 - without a disassociation and with the visit already resolved, the workflow target is missing
+      ---
+      duration_ms: 5.546935
+      ...
+    1..2
+ok 6 - P2-042 mismatched_tag_plate disassociation is not exception resolution
+  ---
+  duration_ms: 18.136426
+  type: 'suite'
+  ...
+# Subtest: P2-042 role boundaries
+    # Subtest: Oak RCC stays rcc_operator + pickup_staff; seeded cover user stays pickup_staff
+    ok 1 - Oak RCC stays rcc_operator + pickup_staff; seeded cover user stays pickup_staff
+      ---
+      duration_ms: 1.916337
+      ...
+    1..1
+ok 7 - P2-042 role boundaries
+  ---
+  duration_ms: 2.000134
+  type: 'suite'
+  ...
+# Subtest: P2-066 isValidSchoolDate unit
+    # Subtest: accepts real dates, rejects impossible/malformed
+    ok 1 - accepts real dates, rejects impossible/malformed
+      ---
+      duration_ms: 0.607824
+      ...
+    1..1
+ok 8 - P2-066 isValidSchoolDate unit
+  ---
+  duration_ms: 1.272886
+  type: 'suite'
+  ...
+# Subtest: P2-066 school date validation (sqljs)
+    # Subtest: POST /v1/sessions schoolDate="2026-02-30" → 422 VALIDATION, nothing written
+    ok 1 - POST /v1/sessions schoolDate="2026-02-30" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 20.481818
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2026-13-01" → 422 VALIDATION, nothing written
+    ok 2 - POST /v1/sessions schoolDate="2026-13-01" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 2.312128
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2026-00-10" → 422 VALIDATION, nothing written
+    ok 3 - POST /v1/sessions schoolDate="2026-00-10" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 1.612226
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2026-04-31" → 422 VALIDATION, nothing written
+    ok 4 - POST /v1/sessions schoolDate="2026-04-31" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 1.633882
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2027-09-32" → 422 VALIDATION, nothing written
+    ok 5 - POST /v1/sessions schoolDate="2027-09-32" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 1.76091
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2025-02-29" → 422 VALIDATION, nothing written
+    ok 6 - POST /v1/sessions schoolDate="2025-02-29" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 1.420073
+      ...
+    # Subtest: POST /v1/sessions schoolDate="not-a-date" → 422 VALIDATION, nothing written
+    ok 7 - POST /v1/sessions schoolDate="not-a-date" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 1.744412
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2026-2-3" → 422 VALIDATION, nothing written
+    ok 8 - POST /v1/sessions schoolDate="2026-2-3" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 1.629654
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2026-02-03T00:00:00Z" → 422 VALIDATION, nothing written
+    ok 9 - POST /v1/sessions schoolDate="2026-02-03T00:00:00Z" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 1.868026
+      ...
+    # Subtest: POST /v1/sessions schoolDate="" → 422 VALIDATION, nothing written
+    ok 10 - POST /v1/sessions schoolDate="" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 1.734307
+      ...
+    # Subtest: POST /v1/sessions schoolDate="20260203" → 422 VALIDATION, nothing written
+    ok 11 - POST /v1/sessions schoolDate="20260203" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 1.556515
+      ...
+    # Subtest: POST /v1/sessions non-string schoolDate 12345 → 422 VALIDATION
+    ok 12 - POST /v1/sessions non-string schoolDate 12345 → 422 VALIDATION
+      ---
+      duration_ms: 1.538001
+      ...
+    # Subtest: POST /v1/sessions non-string schoolDate null → 422 VALIDATION
+    ok 13 - POST /v1/sessions non-string schoolDate null → 422 VALIDATION
+      ---
+      duration_ms: 1.490661
+      ...
+    # Subtest: POST /v1/sessions non-string schoolDate {"d":1} → 422 VALIDATION
+    ok 14 - POST /v1/sessions non-string schoolDate {"d":1} → 422 VALIDATION
+      ---
+      duration_ms: 1.312952
+      ...
+    # Subtest: POST /v1/sessions leap day 2028-02-29 → 201 (control)
+    ok 15 - POST /v1/sessions leap day 2028-02-29 → 201 (control)
+      ---
+      duration_ms: 2.556236
+      ...
+    # Subtest: POST /v1/delegations schoolDate=2026-02-30 → 422 VALIDATION, nothing written
+    ok 16 - POST /v1/delegations schoolDate=2026-02-30 → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 2.569633
+      ...
+    # Subtest: GET /v1/delegations?schoolDate=2026-02-30 → 422 VALIDATION
+    ok 17 - GET /v1/delegations?schoolDate=2026-02-30 → 422 VALIDATION
+      ---
+      duration_ms: 1.704008
+      ...
+    # Subtest: POST /v1/delegations schoolDate=2026-13-01 → 422 VALIDATION, nothing written
+    ok 18 - POST /v1/delegations schoolDate=2026-13-01 → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 2.145618
+      ...
+    # Subtest: GET /v1/delegations?schoolDate=2026-13-01 → 422 VALIDATION
+    ok 19 - GET /v1/delegations?schoolDate=2026-13-01 → 422 VALIDATION
+      ---
+      duration_ms: 1.390443
+      ...
+    # Subtest: POST /v1/delegations schoolDate=garbage → 422 VALIDATION, nothing written
+    ok 20 - POST /v1/delegations schoolDate=garbage → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 1.76226
+      ...
+    # Subtest: GET /v1/delegations?schoolDate=garbage → 422 VALIDATION
+    ok 21 - GET /v1/delegations?schoolDate=garbage → 422 VALIDATION
+      ---
+      duration_ms: 1.078227
+      ...
+    # Subtest: GET /v1/delegations?schoolDate=<seed date> → 200 (control)
+    ok 22 - GET /v1/delegations?schoolDate=<seed date> → 200 (control)
+      ---
+      duration_ms: 2.066794
+      ...
+    # Subtest: GET /v1/pickup-plan-change-requests?schoolDate=2026-02-30 → 422 VALIDATION (was shape-only)
+    ok 23 - GET /v1/pickup-plan-change-requests?schoolDate=2026-02-30 → 422 VALIDATION (was shape-only)
+      ---
+      duration_ms: 1.027217
+      ...
+    1..23
+ok 9 - P2-066 school date validation (sqljs)
+  ---
+  duration_ms: 202.54865
+  type: 'suite'
+  ...
+# Subtest: P2-066 school date validation (pglite)
+    # Subtest: POST /v1/sessions schoolDate="2026-02-30" → 422 VALIDATION, nothing written
+    ok 1 - POST /v1/sessions schoolDate="2026-02-30" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 11.53549
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2026-13-01" → 422 VALIDATION, nothing written
+    ok 2 - POST /v1/sessions schoolDate="2026-13-01" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 3.833711
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2026-00-10" → 422 VALIDATION, nothing written
+    ok 3 - POST /v1/sessions schoolDate="2026-00-10" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 3.553125
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2026-04-31" → 422 VALIDATION, nothing written
+    ok 4 - POST /v1/sessions schoolDate="2026-04-31" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 3.770465
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2027-09-32" → 422 VALIDATION, nothing written
+    ok 5 - POST /v1/sessions schoolDate="2027-09-32" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 3.361117
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2025-02-29" → 422 VALIDATION, nothing written
+    ok 6 - POST /v1/sessions schoolDate="2025-02-29" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 3.428297
+      ...
+    # Subtest: POST /v1/sessions schoolDate="not-a-date" → 422 VALIDATION, nothing written
+    ok 7 - POST /v1/sessions schoolDate="not-a-date" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 7.305967
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2026-2-3" → 422 VALIDATION, nothing written
+    ok 8 - POST /v1/sessions schoolDate="2026-2-3" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 3.332883
+      ...
+    # Subtest: POST /v1/sessions schoolDate="2026-02-03T00:00:00Z" → 422 VALIDATION, nothing written
+    ok 9 - POST /v1/sessions schoolDate="2026-02-03T00:00:00Z" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 3.320019
+      ...
+    # Subtest: POST /v1/sessions schoolDate="" → 422 VALIDATION, nothing written
+    ok 10 - POST /v1/sessions schoolDate="" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 3.29799
+      ...
+    # Subtest: POST /v1/sessions schoolDate="20260203" → 422 VALIDATION, nothing written
+    ok 11 - POST /v1/sessions schoolDate="20260203" → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 3.30221
+      ...
+    # Subtest: POST /v1/sessions non-string schoolDate 12345 → 422 VALIDATION
+    ok 12 - POST /v1/sessions non-string schoolDate 12345 → 422 VALIDATION
+      ---
+      duration_ms: 2.248601
+      ...
+    # Subtest: POST /v1/sessions non-string schoolDate null → 422 VALIDATION
+    ok 13 - POST /v1/sessions non-string schoolDate null → 422 VALIDATION
+      ---
+      duration_ms: 2.365079
+      ...
+    # Subtest: POST /v1/sessions non-string schoolDate {"d":1} → 422 VALIDATION
+    ok 14 - POST /v1/sessions non-string schoolDate {"d":1} → 422 VALIDATION
+      ---
+      duration_ms: 2.374318
+      ...
+    # Subtest: POST /v1/sessions leap day 2028-02-29 → 201 (control)
+    ok 15 - POST /v1/sessions leap day 2028-02-29 → 201 (control)
+      ---
+      duration_ms: 7.09864
+      ...
+    # Subtest: POST /v1/delegations schoolDate=2026-02-30 → 422 VALIDATION, nothing written
+    ok 16 - POST /v1/delegations schoolDate=2026-02-30 → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 5.499172
+      ...
+    # Subtest: GET /v1/delegations?schoolDate=2026-02-30 → 422 VALIDATION
+    ok 17 - GET /v1/delegations?schoolDate=2026-02-30 → 422 VALIDATION
+      ---
+      duration_ms: 3.836459
+      ...
+    # Subtest: POST /v1/delegations schoolDate=2026-13-01 → 422 VALIDATION, nothing written
+    ok 18 - POST /v1/delegations schoolDate=2026-13-01 → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 4.931297
+      ...
+    # Subtest: GET /v1/delegations?schoolDate=2026-13-01 → 422 VALIDATION
+    ok 19 - GET /v1/delegations?schoolDate=2026-13-01 → 422 VALIDATION
+      ---
+      duration_ms: 2.940082
+      ...
+    # Subtest: POST /v1/delegations schoolDate=garbage → 422 VALIDATION, nothing written
+    ok 20 - POST /v1/delegations schoolDate=garbage → 422 VALIDATION, nothing written
+      ---
+      duration_ms: 9.042654
+      ...
+    # Subtest: GET /v1/delegations?schoolDate=garbage → 422 VALIDATION
+    ok 21 - GET /v1/delegations?schoolDate=garbage → 422 VALIDATION
+      ---
+      duration_ms: 3.105532
+      ...
+    # Subtest: GET /v1/delegations?schoolDate=<seed date> → 200 (control)
+    ok 22 - GET /v1/delegations?schoolDate=<seed date> → 200 (control)
+      ---
+      duration_ms: 3.996988
+      ...
+    # Subtest: GET /v1/pickup-plan-change-requests?schoolDate=2026-02-30 → 422 VALIDATION (was shape-only)
+    ok 23 - GET /v1/pickup-plan-change-requests?schoolDate=2026-02-30 → 422 VALIDATION (was shape-only)
+      ---
+      duration_ms: 1.61059
+      ...
+    1..23
+ok 10 - P2-066 school date validation (pglite)
+  ---
+  duration_ms: 1929.666378
+  type: 'suite'
+  ...
+1..10
+# tests 100
+# suites 10
+# pass 90
+# fail 10
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 4024.597074

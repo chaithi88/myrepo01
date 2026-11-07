@@ -1,3 +1,4 @@
+import {randomUUID} from 'node:crypto';
 /**
  * TASK-W1-023 / SEC-001 — Negative API role gates.
  * Proves classroom_staff cannot handoff/verify; RCC cannot verify;
@@ -281,11 +282,15 @@ describe('TASK-W1-023 / SEC-001 role gates', () => {
     assert.equal(rccDenied.statusCode, 403);
     assert.equal(rccDenied.json().code, 'ROLE_DENIED');
 
+    // Valid observation identity for the positive control; denied-role probes above stay unchanged.
+    const pc=db.driver==='sqljs'?'permissions_json':'permissions';
+    await db.run(`INSERT INTO guardian_student_relationship(id,tenant_id,school_id,guardian_user_id,student_id,source,${pc},effective_from) VALUES (?,?,?,?,?,'school_roster',?,'2026-01-01T00:00:00.000Z')`,[randomUUID(),IDS.tenant,IDS.schoolOak,IDS.userOakGuardianAvery,IDS.studentBob,db.driver==='sqljs'?JSON.stringify(['view_today','create_delegation']):['view_today','create_delegation']]);
+    await db.run(`INSERT INTO visit_party(id,tenant_id,school_id,visit_id,student_id,guardian_user_id,actor_id) VALUES (?,?,?,?,?,?,?)`,[randomUUID(),IDS.tenant,IDS.schoolOak,visitId,IDS.studentBob,IDS.userOakGuardianAvery,IDS.userOakVerifier]);
     const ok = await inject('POST', `/v1/visits/${visitId}/driver-verifications`, {
       actorId: IDS.userOakVerifier,
       schoolId: IDS.schoolOak,
       idem: 'w023-ver-ok',
-      body,
+      body: {...body,driverPersonId:IDS.userOakGuardianAvery},
     });
     assert.equal(ok.statusCode, 201, ok.body);
   });
