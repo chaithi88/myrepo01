@@ -250,3 +250,8 @@ Chandra's t461u (2026-11-07 2:45 PM CT) decisions 1–17 are recorded unchanged 
 - Integrated code SHA under test: a2227ecb. QA P2-126 started. Security P2-125s started (agent ETA ~10:00 PM CT, UNVERIFIED).
 - Q-RF5-A/B and PF-2 guardian-on-foot stay fail-closed pending Chandra. P2-130p (invitation revoke route) is a proposal only.
 - Demo unchanged at ff0554ab; P2-129 waits on both gates.
+
+### 2026-11-07 ~5:10 PM CT update
+- QA P2-126 (branch tip c48ed373, on a2227ecb): PARTIAL. Primary 191 passed / 1 failed (O2-expired lazy-expiry write) / 1 skipped / 11 not-run; 177 RF-5 cross-product cells unexecuted. Legacy fixture failures (RCC real-API 7, QR 4, guardian-reserve 3, handoff-r1r2 5) classified fixture incompatibility, not proven defects → P2-124b (RCC), P2-126b (QA). Ruling → P2-120d (Architect).
+- Security P2-125s interim (tip 94b7e13f): single-request probes 12/12 on 3 drivers; races, controls, E-line fresh+replay still pending; final ~9:30 PM CT (UNVERIFIED). New residual NEW-STRAND-HOLD (Medium) under investigation.
+- Demo NOT refreshed; P2-129 blocked on both gates.
