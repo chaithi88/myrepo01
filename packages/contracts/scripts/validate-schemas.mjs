@@ -1561,10 +1561,15 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     const reg = readFileSync(join(root, '..', '..', 'docs', 'architecture', 'GUARDIAN_RELATIONSHIP_ERROR_CODES.md'), 'utf8');
     if (!reg.includes('RELATIONSHIP_REQUIRED') || !/deprecated alias/i.test(reg)) throw new Error('registry doc');
   });
-  run('list omission documented (restricted + expired-only); delegations by-id unchanged/OPEN', () => {
+  run('list omission documented (restricted + expired-only); by-id fail-closed supersedes ungated OPEN', () => {
     for (const id of ['listPickupPlans', 'listDelegations']) { const d = flat(ops[id].description); if (!d.includes('restricted') || !d.includes('expired-only') || !d.includes('omitted')) throw new Error(id); }
     if (!flat(ops.listDelegations.description).includes('empty list, not 403')) throw new Error('listDelegations ?studentId');
-    for (const id of ['getDelegation', 'revokeDelegation']) { const d = flat(ops[id].description); if (!d.includes('not gated by restriction') || !d.includes('OPEN (Q2/Q3)')) throw new Error(id); }
+    for (const id of ['getDelegation', 'revokeDelegation']) {
+      const d = flat(ops[id].description);
+      if (!d.includes('404') || !d.includes('NOT_FOUND')) throw new Error(`${id} opaque 404`);
+      if (!d.includes('superseded') || !d.includes('fail-closed')) throw new Error(`${id} fail-closed supersession`);
+      if (d.includes('not gated by restriction') && d.includes('OPEN (Q2/Q3)') && !d.includes('superseded')) throw new Error(`${id} stale ungated OPEN`);
+    }
   });
   run('fixtures', () => {
     const cases = [
@@ -1586,7 +1591,15 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
   run('handoff + status', () => {
     const h = readFileSync(join(root, '..', '..', 'evidence', 'handoffs', 'TASK-P2-084a.md'), 'utf8');
     for (const t of ['RELATIONSHIP_REQUIRED', 'Backend delta', 'OPEN', 'listDelegations', 'Q2', 'Q3', 'RG-016', 'SEC-004']) if (!h.includes(t)) throw new Error(`handoff ${t}`);
-    if (!readFileSync(join(root, '..', '..', 'docs', 'architecture', 'ARCHITECTURE_STATUS.md'), 'utf8').includes('P2-084a')) throw new Error('status');
+    const st = readFileSync(join(root, '..', '..', 'docs', 'architecture', 'ARCHITECTURE_STATUS.md'), 'utf8');
+    if (!st.includes('P2-084a')) throw new Error('status');
+    // P2-120c: by-id fail-closed + invitation-revoke OPEN gap recorded
+    if (!st.includes('P2-120c')) throw new Error('status P2-120c');
+    if (!st.includes('invitation revoke') && !st.includes('invitation-revoke')) throw new Error('status invitation-revoke OPEN');
+    const h120c = readFileSync(join(root, '..', '..', 'evidence', 'handoffs', 'TASK-P2-120c.md'), 'utf8');
+    for (const t of ['P2-120c', 'invitation-revoke', 'OPEN', 'AUTHORIZATION_INVALID', 'DRIVER_PERSON_MISMATCH', 'lazy-sweep', '253']) if (!h120c.includes(t)) throw new Error(`P2-120c handoff ${t}`);
+    const revoke404 = ops.revokeDelegation.responses['404'];
+    if (!revoke404 || !flat(revoke404.description).includes('NOT_FOUND')) throw new Error('revoke 404');
   });
 }
 
@@ -1928,7 +1941,7 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
   });
   run('authorizeHandoff documents as-built 404 codes and no replay flag', () => {
     const d = flat(auth.description);
-    for (const k of ['`DISMISSAL_NOT_FOUND`', '`VISIT_NOT_FOUND`', 'replays the original status and body verbatim', 'There is **no** `replay` flag', '`IDEMPOTENCY_KEY_REUSE`']) if (!d.includes(k)) throw new Error(`missing: ${k}`);
+    for (const k of ['`DISMISSAL_NOT_FOUND`', '`VISIT_NOT_FOUND`', 'There is **no** `replay` flag', '`IDEMPOTENCY_KEY_REUSE`', 'assertCachedReleaseUsable', 'superseded']) if (!d.includes(k)) throw new Error(`missing: ${k}`);
     if (auth.responses['200'].content) throw new Error('200 schema must stay unchanged (no schema added)');
   });
   run('confirmPhysicalHandoff documents replay as built and a separate staff action', () => {
@@ -2594,6 +2607,7 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     if (/Q3 unchanged and still OPEN/.test(d)) throw new Error('Q3 must not stay OPEN');
     if (!d.includes('RF-5-inventory.md') || !d.includes('ac6fc9a5')) throw new Error('RF-5 inventory cite');
     if (!d.includes('Q-RF5-C') || !d.includes('Q-RF5-A') || !d.includes('Q-RF5-B')) throw new Error('RF-5 rulings/OPEN');
+    for (const k of ['fail-closed', 'P2-123c', 'TASK-P2-123c.md']) if (!d.includes(k)) throw new Error(`P2-120c RF-5 ${k}`);
   });
 
   run('Q5: approve lists INVITATION_NOT_ACCEPTED after NOT_OPEN before VERSION_CONFLICT; fixture equals example', () => {
@@ -2607,6 +2621,9 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     if (!errBody(fx) || fx.code !== 'INVITATION_NOT_ACCEPTED') throw new Error('fixture');
     const ex = op.responses['409'].content['application/json'].examples.notAccepted.value;
     if (JSON.stringify(ex) !== JSON.stringify(fx)) throw new Error('example != fixture');
+    // P2-120c / P2-123a: approve sweep inside write tx; NOT_ACCEPTED writes nothing
+    for (const k of ['P2-120c', 'P2-123a', 'inside the write transaction', 'writes **nothing**']) if (!d.includes(k)) throw new Error(`lazy-sweep ${k}`);
+    if (/runs before these checks, marks/.test(d)) throw new Error('stale pre-check sweep on approve');
   });
 
   run('item 15: startSession SESSION_DATE_ACTIVE; example equals fixture', () => {
@@ -2643,11 +2660,13 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     const d = flat(doc.paths['/dismissals/{dismissalId}/handoff'].post.description);
     for (const k of ['P2-120a item 2', 'C1', 'guardianEligibility', 'Not** mandatory driver-ID', 'E9']) if (!d.includes(k)) throw new Error(k);
     if (/C1 \(per-person eligibility at Standard handoff\) is OPEN/.test(d)) throw new Error('C1 still OPEN');
+    for (const k of ['recordedPickupEligible', 'P2-123c', 'TASK-P2-123c.md']) if (!d.includes(k)) throw new Error(`as-built ${k}`);
   });
 
   run('item 6: Standard confirm split resolved no split', () => {
     const d = flat(doc.paths['/dismissals/{dismissalId}/confirm-physical-handoff'].post.description);
     for (const k of ['P2-120a item 6', 'No** new Standard confirm', 'closed: no split']) if (!d.includes(k)) throw new Error(k);
+    for (const k of ['P2-120c', 'AUTHORIZATION_INVALID', 'recordedPickupEligible', 'superseded']) if (!d.includes(k)) throw new Error(`confirm ${k}`);
   });
 
   run('item 10: Hold/Retain roles documented; CONFLICT FLAGGED', () => {
@@ -2699,10 +2718,14 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
 
   run('item 12 NF-14: driverPersonId validated; DRIVER_PERSON_MISMATCH; E16', () => {
     const d = flat(doc.paths['/visits/{visitId}/driver-verifications'].post.description);
-    for (const k of ['P2-120a item 12', 'NF-14', 'DRIVER_PERSON_MISMATCH', 'E16', 'Never']) if (!d.includes(k) && !d.includes('never')) {
-      // 'never' appears as 'Never trust' or 'never an'
-    }
     for (const k of ['P2-120a item 12', 'NF-14', 'DRIVER_PERSON_MISMATCH', 'E16']) if (!d.includes(k)) throw new Error(k);
+    for (const k of ['P2-120c', '1d64954e', 'guardian user', 'delegation id', 'AUTHORIZATION_INVALID']) if (!d.includes(k)) throw new Error(`as-built ${k}`);
+    const drv = (doc.components.schemas.DriverVerificationRequest.allOf || []).map((x) => x.properties?.driverPersonId).find(Boolean)
+      || doc.components.schemas.DriverVerificationRequest.properties?.driverPersonId;
+    if (!drv) throw new Error('driverPersonId schema missing');
+    const schemaD = flat(drv.description);
+    for (const k of ['P2-120c', 'DRIVER_PERSON_MISMATCH', 'guardian user id', 'delegation id']) if (!schemaD.includes(k)) throw new Error(`schema ${k}`);
+    if (/free-text person reference/i.test(schemaD)) throw new Error('stale free-text schema desc');
     const fx = loadJson(join(dir, 'driver-person-mismatch.error.json'));
     if (!errBody(fx)) throw new Error('fixture');
   });
@@ -2748,4 +2771,6 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
 }
 
 console.log(`---\npassed=${passed} failed=${failed}`);
+
+
 process.exit(failed === 0 ? 0 : 1);
