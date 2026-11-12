@@ -1,0 +1,51 @@
+# RUN 2026-11-12 17:57:44 CST probe=tests/security/p2-125s-r2-nf14.test.mts driver=pg expect=baseline target=501fe3e2 root=/workspace/rideguard-wt-security-p2125s-control/services/cloud-api
+[P2-049 TCP-PG GUARD OK] {"task":"P2-125s","file":"/workspace/rideguard-wt-security-p2125s/tests/security/p2-125s-r2-nf14.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55891,"urlHost":"127.0.0.1","urlPort":55891,"url":"postgresql://rgsec:***@127.0.0.1:55891/rg_sec_p2125s_5b09e7f0f68b4484","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55891,"current_database":"rg_sec_p2125s_5b09e7f0f68b4484","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-11-12T23:57:44.613Z"}
+R2[pg/baseline] opened pg root=/workspace/rideguard-wt-security-p2125s-control/services/cloud-api
+R2[pg/baseline] NF14 wrong person (another guardian) FRESH 201/ok and REPLAY 201/ok both refused 422, no driver_verification row => REPRODUCED-GAP 201/ok 201/ok ch=audit_event(3->4),driver_verification(1->2)
+R2[pg/baseline] NF14 right person FRESH 201/ok + REPLAY 201/ok: identical verificationId, exactly one row, person_ref = guardian => REPRODUCED-GAP 201/ok 201/ok
+R2[pg/baseline] NF14 same key + DIFFERENT person -> 409 IDEMPOTENCY_KEY_REUSE, no write (observed 409/IDEMPOTENCY_KEY_REUSE changed=none) => HELD-AT-CONTROL 409/IDEMPOTENCY_KEY_REUSE 
+R2[pg/baseline] NF14 delegate party: creator guardian id as person refused (observed 201/ok), no row => REPRODUCED-GAP 201/ok driver_verification(3->4)
+R2[pg/baseline] NF14 delegate party: the delegation id as person accepted (201/ok), stored person_ref = delegation id => REPRODUCED-GAP 201/ok
+▶ P2-125s NF-14 replay + race (pg, baseline)
+  ✔ replay: wrong person refused (fresh + replay, no row); right person cached replay identical; same key + other person -> 409 key reuse (115.563537ms)
+  ✖ replay after party change (delegate -> guardian takeover): old delegate-bound verification key replay and fresh delegate-person verify refused; guardian person accepted (17.783737ms)
+R2[pg/baseline] !!! rep2#3: 1x 5xx 500/INTERNAL {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mwe7k2dy_t3grw0"}
+R2[pg/baseline] !!! rep2#5: 1x 5xx 500/INTERNAL {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mwe7k2ey_c1m94l"}
+R2[pg/baseline] !!! rep2#8: 1x 5xx 500/INTERNAL {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mwe7k2fz_xkhz96"}
+R2[pg/baseline] !!! rep2#10: 1x 5xx 500/INTERNAL {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mwe7k2gt_6l8s9s"}
+R2[pg/baseline] !!! rep2#16: 1x 5xx 500/INTERNAL {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mwe7k2jk_xhw6fg"}
+R2[pg/baseline] !!! rep2#19: 1x 5xx 500/INTERNAL {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mwe7k2kr_fajvep"}
+R2[pg/baseline] NF14R rep2 same-key replay race 24x2: exactly one row, all 201 same id (or in-flight 409), no 5xx; outcomes={"201/201":18,"201/500":6} => REPRODUCED-GAP #3 rows=2 ; #3 status 201/ok,500/INTERNAL ; #5 rows=2 ; #5 status 500/INTERNAL,201/ok ; #8 rows=2
+R2[pg/baseline] !!! rep3#2: 1x 5xx 500/INTERNAL {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mwe7k2n4_heuxcm"}
+R2[pg/baseline] !!! rep3#5: 1x 5xx 500/INTERNAL {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mwe7k2og_hgjwjp"}
+R2[pg/baseline] !!! rep3#8: 1x 5xx 500/INTERNAL {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mwe7k2pd_cq88h6"}
+R2[pg/baseline] !!! rep3#11: 1x 5xx 500/INTERNAL {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mwe7k2qf_vyxssb"}
+R2[pg/baseline] NF14R rep3 same-key replay race 12x3: exactly one row, all 201 same id (or in-flight 409), no 5xx; outcomes={"201/201/201":8,"201/201/500":4} => REPRODUCED-GAP #2 rows=2 ; #2 status 201/ok,500/INTERNAL,201/ok ; #5 rows=2 ; #5 status 201/ok,201/ok,500/INTERNAL ; #8 rows=2
+  ✔ race: same key x2 (24) / x3 (12) (510.830286ms)
+R2[pg/baseline] NF14R wr2 wrong-person vs right-person race 24x2 (guardian+delegate parties): wrong refused 422 + wrote nothing, exactly one row bound to the recorded person; outcomes={"guardian: wrong=201 right=201":12,"delegate: wrong=201 right=201":12} => REPRODUCED-GAP #0 wrong person not 422: 201/ok ; #0 rows=2 refs=40f4df21-0dea-401f-ac55-3149b58661ec,69bee682-fdcc-4b38-b55b-2d63afcdb9b1 ; #1 wrong person not 422: 201/ok ; #1 rows=2 refs=cf189c9c-7345-4daf-a45a-f17a11002b89,c9096ac9-1f86-4818-b378-27642564779c ; #2 wrong person not 422: 201/ok
+R2[pg/baseline] NF14R wr3 wrong-person vs right-person race 12x3 (guardian+delegate parties): wrong refused 422 + wrote nothing, exactly one row bound to the recorded person; outcomes={"guardian: wrong=201/201 right=201":6,"delegate: wrong=201/201 right=201":6} => REPRODUCED-GAP #0 wrong person not 422: 201/ok,201/ok ; #0 rows=3 refs=c3e3a34b-b529-490e-afed-3600a04a130d,0afdb47f-3417-448f-9331-4ddf20d14321,51206bb5-6a3b-49b8-8fe3-1eb12d33d038 ; #1 wrong person not 422: 201/ok,201/ok ; #1 rows=3 refs=eb415a86-5064-400b-b4b3-00084d1fa27d,280c4c4e-ccc5-41b4-bf1e-5e7f68e7a53b,280c4c4e-ccc5-41b4-bf1e-5e7f68e7a53b ; #2 wrong person not 422: 201/ok,201/ok
+  ✔ race: wrong vs right person x2 (24) / x3 (12) (504.447935ms)
+R2[pg/baseline] NF14R tk3 takeover vs verify(delegate) vs verify(guardian) 12x3: single guardian party; writes == accepted verifies; no guardian-bound verification predates the guardian party; no 5xx; outcomes={"takeover=404 verifyDelegate=201 verifyGuardian=201":12} => REPRODUCED-GAP #0 takeover 404/ok ; #0 party [{"guardian_user_id":null,"delegation_id":"bece5468-388c-4b0d-9eab-fe6e713a11cb","recorded_at":"2026-11-12T23:57:45.819Z"}] ; #1 takeover 404/ok ; #1 party [{"guardian_user_id":null,"delegation_id":"21f0df02-5229-42d5-8aab-4e9a880b3b7c","recorded_at":"2026-11-12T23:57:45.835Z"}] ; #2 takeover 404/ok
+R2[pg/baseline] TALLY {"rep2":{"201/201":18,"201/500":6},"rep3":{"201/201/201":8,"201/201/500":4},"wr2":{"guardian: wrong=201 right=201":12,"delegate: wrong=201 right=201":12},"wr3":{"guardian: wrong=201/201 right=201":6,"delegate: wrong=201/201 right=201":6},"tk3":{"takeover=404 verifyDelegate=201 verifyGuardian=201":12}}
+R2[pg/baseline] BAD(10)=["rep2#3: 1x 5xx 500/INTERNAL {\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\",\"requestId\":\"req_mwe7k2dy_t3grw0\"}","rep2#5: 1x 5xx 500/INTERNAL {\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\",\"requestId\":\"req_mwe7k2ey_c1m94l\"}","rep2#8: 1x 5xx 500/INTERNAL {\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\",\"requestId\":\"req_mwe7k2fz_xkhz96\"}","rep2#10: 1x 5xx 500/INTERNAL {\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\",\"requestId\":\"req_mwe7k2gt_6l8s9s\"}","rep2#16: 1x 5xx 500/INTERNAL {\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\",\"requestId\":\"req_mwe7k2jk_xhw6fg\"}","rep2#19: 1x 5xx 500/INTERNAL {\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\",\"requestId\":\"req_mwe7k2kr_fajvep\"}","rep3#2: 1x 5xx 500/INTERNAL {\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\",\"requestId\":\"req_mwe7k2n4_heuxcm\"}","rep3#5: 1x 5xx 500/INTERNAL {\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\",\"requestId\":\"req_mwe7k2og_hgjwjp\"}","rep3#8: 1x 5xx 500/INTERNAL {\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\",\"requestId\":\"req_mwe7k2pd_cq88h6\"}","rep3#11: 1x 5xx 500/INTERNAL {\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\",\"requestId\":\"req_mwe7k2qf_vyxssb\"}"]
+  ✔ race: takeover vs delegate-verify vs guardian-verify x3 (12) (191.51786ms)
+✖ P2-125s NF-14 replay + race (pg, baseline) (1658.347804ms)
+ℹ tests 5
+ℹ suites 1
+ℹ pass 4
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1855.689676
+
+✖ failing tests:
+
+test at tests/security/p2-125s-r2-nf14.test.mts:1:3347
+✖ replay after party change (delegate -> guardian takeover): old delegate-bound verification key replay and fresh delegate-person verify refused; guardian person accepted (17.783737ms)
+  Error: takeover 404/ok
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s/tests/security/p2-125s-r2-nf14.test.mts:39:77)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7)
+# EXIT 1 2026-11-12 17:57:46 CST

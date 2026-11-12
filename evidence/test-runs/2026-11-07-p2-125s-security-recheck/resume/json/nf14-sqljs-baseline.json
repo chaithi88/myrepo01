@@ -1,0 +1,75 @@
+{
+ "driver": "sqljs",
+ "expect": "baseline",
+ "root": "/workspace/rideguard-wt-security-p2125s-control/services/cloud-api",
+ "bad": [],
+ "rec": {
+  "NF14": {
+   "steps": [
+    {
+     "step": "wrong person (another guardian) FRESH 201/ok and REPLAY 201/ok both refused 422, no driver_verification row",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "201/ok 201/ok ch=audit_event(3->4),driver_verification(1->2)",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "right person FRESH 201/ok + REPLAY 201/ok: identical verificationId, exactly one row, person_ref = guardian",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "201/ok 201/ok",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "same key + DIFFERENT person -> 409 IDEMPOTENCY_KEY_REUSE, no write (observed 409/IDEMPOTENCY_KEY_REUSE changed=none)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "409/IDEMPOTENCY_KEY_REUSE ",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "delegate party: creator guardian id as person refused (observed 201/ok), no row",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "201/ok driver_verification(3->4)",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "delegate party: the delegation id as person accepted (201/ok), stored person_ref = delegation id",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "201/ok",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "NF14R": {
+   "steps": [
+    {
+     "step": "rep2 same-key replay race 24x2: exactly one row, all 201 same id (or in-flight 409), no 5xx; outcomes={\"201/201\":24}",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "rep3 same-key replay race 12x3: exactly one row, all 201 same id (or in-flight 409), no 5xx; outcomes={\"201/201/201\":12}",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "wr2 wrong-person vs right-person race 24x2 (guardian+delegate parties): wrong refused 422 + wrote nothing, exactly one row bound to the recorded person; outcomes={\"guardian: wrong=201 right=201\":12,\"delegate: wrong=201 right=201\":12}",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "#0 wrong person not 422: 201/ok ; #0 rows=2 refs=ca8af07a-fea8-4a79-8241-0028c9df6e59,83c3b5d4-6faf-4d10-af51-fa86ecfb2484 ; #1 wrong person not 422: 201/ok ; #1 rows=2 refs=acd909f2-525e-4f43-8642-2423d56922ce,256fafbb-7116-45aa-ba12-036027364f97 ; #2 wrong person not 422: 201/ok",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "wr3 wrong-person vs right-person race 12x3 (guardian+delegate parties): wrong refused 422 + wrote nothing, exactly one row bound to the recorded person; outcomes={\"guardian: wrong=201/201 right=201\":6,\"delegate: wrong=201/201 right=201\":6}",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "#0 wrong person not 422: 201/ok,201/ok ; #0 rows=3 refs=b943c1f3-52c4-4b21-ad8c-b4baba726004,7feef21f-8ee4-43af-9e43-961010074915,043aca14-955f-4219-8893-3a4254a30953 ; #1 wrong person not 422: 201/ok,201/ok ; #1 rows=3 refs=3bea4a8b-0451-48fa-8766-b0e0a1a2be25,4209757c-2480-4e37-8534-0df3c5882e55,3bea4a8b-0451-48fa-8766-b0e0a1a2be25 ; #2 wrong person not 422: 201/ok,201/ok",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "tk3 takeover vs verify(delegate) vs verify(guardian) 12x3: single guardian party; writes == accepted verifies; no guardian-bound verification predates the guardian party; no 5xx; outcomes={\"takeover=404 verifyDelegate=201 verifyGuardian=201\":12}",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "#0 takeover 404/ok ; #0 party [{\"guardian_user_id\":null,\"delegation_id\":\"46f0f432-00fb-4a2b-b887-78d13377dfaf\",\"recorded_at\":\"2026-11-12T23:57:39.636Z\"}] ; #1 takeover 404/ok ; #1 party [{\"guardian_user_id\":null,\"delegation_id\":\"cc0e9785-79d9-4f8f-b63d-d4b2f6b1a93c\",\"recorded_at\":\"2026-11-12T23:57:39.646Z\"}] ; #2 takeover 404/ok"
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,111 @@
+{
+ "driver": "pg",
+ "expect": "fixed",
+ "root": "/workspace/rideguard-wt-security-p2125s-final/services/cloud-api",
+ "bad": [
+  "rep2#3: 1x 5xx 500/INTERNAL {\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\",\"requestId\":\"req_mwe7jw3u_6lxl24\"}",
+  "rep2#5: 1x 5xx 500/INTERNAL {\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\",\"requestId\":\"req_mwe7jw4s_jzwnzt\"}",
+  "rep2#8: 1x 5xx 500/INTERNAL {\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\",\"requestId\":\"req_mwe7jw62_478oy9\"}",
+  "rep2#11: 1x 5xx 500/INTERNAL {\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\",\"requestId\":\"req_mwe7jw7f_r8xbr7\"}",
+  "rep2#16: 1x 5xx 500/INTERNAL {\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\",\"requestId\":\"req_mwe7jw9f_30ahwz\"}",
+  "rep2#18: 1x 5xx 500/INTERNAL {\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\",\"requestId\":\"req_mwe7jwac_i7cblc\"}",
+  "rep2#20: 1x 5xx 500/INTERNAL {\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\",\"requestId\":\"req_mwe7jwb4_fo2ikw\"}",
+  "rep2#22: 1x 5xx 500/INTERNAL {\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\",\"requestId\":\"req_mwe7jwc2_i3ycku\"}",
+  "NF14R rep2 same-key replay race 24x2: exactly one row, all 201 same id (or in-flight 409), no 5xx; outcomes={\"201/201\":16,\"201/500\":8}: #3 rows=2 ; #3 status 201/ok,500/INTERNAL ; #5 rows=2 ; #5 status 500/INTERNAL,201/ok ; #8 rows=2",
+  "rep3#1: 2x 5xx 500/INTERNAL,500/INTERNAL {\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\",\"requestId\":\"req_mwe7jwdn_yzjts6\"}",
+  "rep3#3: 1x 5xx 500/INTERNAL {\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\",\"requestId\":\"req_mwe7jwem_o4h19o\"}",
+  "rep3#6: 1x 5xx 500/INTERNAL {\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\",\"requestId\":\"req_mwe7jwfv_1fzlwe\"}",
+  "rep3#7: 1x 5xx 500/INTERNAL {\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\",\"requestId\":\"req_mwe7jwgg_98vujo\"}",
+  "rep3#8: 1x 5xx 500/INTERNAL {\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\",\"requestId\":\"req_mwe7jwh0_u9uamj\"}",
+  "rep3#10: 1x 5xx 500/INTERNAL {\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\",\"requestId\":\"req_mwe7jwi4_ymwhq3\"}",
+  "rep3#11: 1x 5xx 500/INTERNAL {\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\",\"requestId\":\"req_mwe7jwig_arszte\"}",
+  "NF14R rep3 same-key replay race 12x3: exactly one row, all 201 same id (or in-flight 409), no 5xx; outcomes={\"201/201/201\":5,\"201/500/500\":1,\"201/201/500\":6}: #1 rows=3 ; #1 status 201/ok,500/INTERNAL,500/INTERNAL ; #3 rows=2 ; #3 status 500/INTERNAL,201/ok,201/ok ; #6 rows=2"
+ ],
+ "rec": {
+  "NF14": {
+   "steps": [
+    {
+     "step": "wrong person (another guardian) FRESH 422/DRIVER_PERSON_MISMATCH and REPLAY 422/DRIVER_PERSON_MISMATCH both refused 422, no driver_verification row",
+     "verdict": "PASS",
+     "detail": "422/DRIVER_PERSON_MISMATCH 422/DRIVER_PERSON_MISMATCH ch=",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "right person FRESH 201/ok + REPLAY 201/ok: identical verificationId, exactly one row, person_ref = guardian",
+     "verdict": "PASS",
+     "detail": "201/ok 201/ok",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "same key + DIFFERENT person -> 409 IDEMPOTENCY_KEY_REUSE, no write (observed 409/IDEMPOTENCY_KEY_REUSE changed=none)",
+     "verdict": "PASS",
+     "detail": "409/IDEMPOTENCY_KEY_REUSE ",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "delegate party: creator guardian id as person refused (observed 422/DRIVER_PERSON_MISMATCH), no row",
+     "verdict": "PASS",
+     "detail": "422/DRIVER_PERSON_MISMATCH ",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "delegate party: the delegation id as person accepted (201/ok), stored person_ref = delegation id",
+     "verdict": "PASS",
+     "detail": "201/ok",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "after takeover: REPLAY of old delegate verification key 422/DRIVER_PERSON_MISMATCH and FRESH delegate-person verify 422/DRIVER_PERSON_MISMATCH are refused 4xx; no new verification/party write",
+     "verdict": "PASS",
+     "detail": "422/DRIVER_PERSON_MISMATCH 422/DRIVER_PERSON_MISMATCH ch=",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "after takeover the GUARDIAN person is accepted (201/ok) and stored as the guardian",
+     "verdict": "PASS",
+     "detail": "201/ok",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "party is the guardian only (never relabelled back to the delegate by the replay)",
+     "verdict": "PASS",
+     "detail": "[{\"guardian_user_id\":\"487b8f53-790e-43d7-af7e-e51aa631002b\",\"delegation_id\":null}]",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "NF14R": {
+   "steps": [
+    {
+     "step": "rep2 same-key replay race 24x2: exactly one row, all 201 same id (or in-flight 409), no 5xx; outcomes={\"201/201\":16,\"201/500\":8}",
+     "verdict": "FAIL",
+     "detail": "#3 rows=2 ; #3 status 201/ok,500/INTERNAL ; #5 rows=2 ; #5 status 500/INTERNAL,201/ok ; #8 rows=2",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "rep3 same-key replay race 12x3: exactly one row, all 201 same id (or in-flight 409), no 5xx; outcomes={\"201/201/201\":5,\"201/500/500\":1,\"201/201/500\":6}",
+     "verdict": "FAIL",
+     "detail": "#1 rows=3 ; #1 status 201/ok,500/INTERNAL,500/INTERNAL ; #3 rows=2 ; #3 status 500/INTERNAL,201/ok,201/ok ; #6 rows=2",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "wr2 wrong-person vs right-person race 24x2 (guardian+delegate parties): wrong refused 422 + wrote nothing, exactly one row bound to the recorded person; outcomes={\"guardian: wrong=422 right=201\":12,\"delegate: wrong=422 right=201\":12}",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "wr3 wrong-person vs right-person race 12x3 (guardian+delegate parties): wrong refused 422 + wrote nothing, exactly one row bound to the recorded person; outcomes={\"guardian: wrong=422/422 right=201\":6,\"delegate: wrong=422/422 right=201\":6}",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "tk3 takeover vs verify(delegate) vs verify(guardian) 12x3: single guardian party; writes == accepted verifies; no guardian-bound verification predates the guardian party; no 5xx; outcomes={\"takeover=200 verifyDelegate=422 verifyGuardian=201\":7,\"takeover=200 verifyDelegate=403 verifyGuardian=422\":4,\"takeover=200 verifyDelegate=403 verifyGuardian=201\":1}",
+     "verdict": "PASS",
+     "detail": ""
+    }
+   ]
+  }
+ }
+}
