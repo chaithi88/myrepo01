@@ -32,6 +32,63 @@ let call: ReturnType<typeof makeCaller>;
 const rec = (check: string, expected: string, actual: unknown) =>
   record(LOG, { suite: 'pg-path-cases', driver: h?.driver, check, expected, actual });
 
+/** UTC date-only add so DST cannot skip or duplicate a calendar day. */
+function addUtcDays(isoDate: string, days: number): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate);
+  assert.ok(m, `not a YYYY-MM-DD date: ${isoDate}`);
+  return new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + days)).toISOString().slice(0, 10);
+}
+
+function asIsoDate(value: unknown): string {
+  if (value instanceof Date) {
+    // DATE values are calendar dates; pg typically yields UTC midnight.
+    return value.toISOString().slice(0, 10);
+  }
+  const m = /^(\d{4}-\d{2}-\d{2})/.exec(String(value));
+  assert.ok(m, `seed date is not a calendar date: ${String(value)}`);
+  return m[1];
+}
+
+/**
+ * Read the already-applied seed's own school-day data (fixture rows, not product
+ * date-selection helpers such as computeSeedSchoolDate / SEED_SCHOOL_DATE).
+ * Return `count` unused YYYY-MM-DD values derived as the latest seeded date + 1, +2, …
+ */
+async function schoolDatesFromSeed(count: number): Promise<string[]> {
+  const used = new Set<string>();
+  const sessionRows = await h.db.all<{ school_date: unknown }>(
+    `SELECT school_date FROM dismissal_session WHERE school_id = ?`,
+    [IDS.schoolOak],
+  );
+  for (const r of sessionRows ?? []) used.add(asIsoDate(r.school_date));
+  const planRows = await h.db.all<{ plan_date: unknown }>(
+    `SELECT plan_date FROM pickup_plan WHERE school_id = ?`,
+    [IDS.schoolOak],
+  );
+  for (const r of planRows ?? []) used.add(asIsoDate(r.plan_date));
+  const delegationRows = await h.db.all<{ school_date: unknown }>(
+    `SELECT school_date FROM delegation WHERE school_id = ?`,
+    [IDS.schoolOak],
+  );
+  for (const r of delegationRows ?? []) used.add(asIsoDate(r.school_date));
+  assert.ok(used.size > 0, 'seed must expose at least one school-day date');
+  const anchor = [...used].sort().at(-1)!;
+  const derived: string[] = [];
+  for (let days = 1; derived.length < count; days += 1) {
+    const cand = addUtcDays(anchor, days);
+    if (!used.has(cand)) derived.push(cand);
+  }
+  rec('derived school dates from seed', `${count} unused dates after latest seed school-day`, {
+    anchor,
+    used: [...used].sort(),
+    derived,
+  });
+  return derived;
+}
+
+let sessionDateNamed = '';
+let sessionDateUnnamed = '';
+
 async function newSession(date: string) {
   const c = await call('POST', '/v1/sessions', QA.adminA, { schoolId: IDS.schoolOak, schoolDate: date, mode: 'STANDARD', policyRevision: 1 });
   assert.equal(c.status, 201, JSON.stringify(c.body));
@@ -49,6 +106,7 @@ async function visitWithStudent(sessionId: string, studentId: string) {
 before(async () => {
   h = await startHarness({ port: PORT, dbPath: path.join(EVID, 'db', 'qa-pg-path.sqlite') });
   call = makeCaller(h.baseUrl);
+  [sessionDateNamed, sessionDateUnnamed] = await schoolDatesFromSeed(2);
 });
 after(async () => {
   await h?.close();
@@ -61,7 +119,7 @@ describe('P2-045 Postgres-path cases (hold with named staff; close with named he
   let visitId = '';
 
   it('hold with responsibleStaffId (valid named staff) succeeds, echoes it, and persists', async () => {
-    ({ sessionId, version } = await newSession('2027-02-01'));
+    ({ sessionId, version } = await newSession(sessionDateNamed));
     const v = await visitWithStudent(sessionId, IDS.studentAlice);
     dismissalId = v.dismissalId;
     visitId = v.visitId;
@@ -110,7 +168,7 @@ describe('P2-045 Postgres-path cases (hold with named staff; close with named he
   });
 
   it('control: close with an unnamed held student is 409 HELD_STAFF_REQUIRED (not 5xx)', async () => {
-    const { sessionId: s2, version: v2 } = await newSession('2027-02-02');
+    const { sessionId: s2, version: v2 } = await newSession(sessionDateUnnamed);
     const v = await visitWithStudent(s2, IDS.studentBob);
     const hold = await call('POST', `/v1/dismissals/${v.dismissalId}/hold`, QA.pickupOnly, { expectedVersion: v.version, reason: 'unnamed' });
     assert.equal(hold.status, 200, JSON.stringify(hold.body));
