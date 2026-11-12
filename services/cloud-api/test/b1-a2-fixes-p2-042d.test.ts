@@ -18,7 +18,7 @@ import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import type { FastifyInstance } from 'fastify';
 import { openCloudDb, type DbClient } from '../src/db/client.js';
-import { seedSyntheticFixture } from '../src/db/seed.js';
+import { seedSyntheticFixture, SEED_SCHOOL_DATE } from '../src/db/seed.js';
 import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import { authHeaders } from './helpers/authHeaders.js';
@@ -40,6 +40,20 @@ const REVIEWER = '33333333-3333-4333-8333-33333334d204'; // exception_operator, 
 const RESOLVER = '33333333-3333-4333-8333-33333334d205'; // exception_operator, independent resolver
 const ADMIN = '33333333-3333-4333-8333-33333334d206'; // school_admin, session close/reopen
 const RECON_ID = '0f0f0f0f-0000-4000-8000-00000004d201';
+
+/** Days after the seeded school-local date. UTC date-only math so DST cannot skip or duplicate a day. */
+function schoolDateOffset(days: number): string {
+  const [y, m, d] = SEED_SCHOOL_DATE.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
+// Consecutive six-day span after the seed date, never equal to the seeded active session.
+const DATE_1 = schoolDateOffset(1);
+const DATE_2 = schoolDateOffset(2);
+const DATE_3 = schoolDateOffset(3);
+const DATE_4 = schoolDateOffset(4);
+const DATE_5 = schoolDateOffset(5);
+const DATE_6 = schoolDateOffset(6);
 
 function ctx(actorId: string, roles = ['exception_operator']): ActorContext {
   return { actorId, tenantId: IDS.tenant, schoolId: IDS.schoolOak, roles, displayName: 'synthetic', membershipVersion: 1 };
@@ -123,7 +137,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
       await insertUser(ADMIN, ['school_admin']);
       app = await buildApp(db);
       await app.ready();
-      sessionId = await newSession('2026-11-23');
+      sessionId = await newSession(DATE_1);
     });
 
     after(async () => {
@@ -361,7 +375,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
       });
 
       it('setup', async () => {
-        sid = await newSession('2026-11-24');
+        sid = await newSession(DATE_2);
         const created = await inject('POST', '/v1/exceptions', CREATOR, {
           sessionId: sid,
           type: 'unknown_tag',
@@ -462,7 +476,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
       }
 
       it('a disassociated queued visit without vehicle/family is rejected from a new batch', async () => {
-        sid = await newSession('2026-11-25');
+        sid = await newSession(DATE_3);
         disVisit = await insertVisit('needs_resolution', true);
         const resolved = await inject('POST', `/v1/visits/${disVisit}/resolve`, IDS.userOakRcc, { expectedVersion: 1, unknown: true });
         assert.equal(resolved.statusCode, 200, resolved.body);
@@ -558,7 +572,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
 
     // ---- P2-041c: VERSION_REQUIRED on close, reopen, secondary approvals ----
     it('VERSION_REQUIRED (409) when expectedVersion is omitted on close, reopen, and secondary approvals', async () => {
-      const sid = await newSession('2026-11-26');
+      const sid = await newSession(DATE_4);
       const close = await inject('POST', `/v1/sessions/${sid}/close`, ADMIN, {
         reconciliationReportId: RECON_ID,
         unresolvedCaseAcknowledgements: [],
@@ -578,7 +592,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
     // ---- item 7: reconciliation computed at close on authoritative rows ----
     describe('A2 reconciliation is computed at close; a client-typed reconciliationReportId cannot bypass it (item 7)', { concurrency: 1 }, () => {
       it('unreconciled visit blocks close regardless of the client id; nothing changes', async () => {
-        const sid = await newSession('2026-11-27');
+        const sid = await newSession(DATE_5);
         const visitId = randomUUID();
         await db.run(
           `INSERT INTO vehicle_visit (id, tenant_id, school_id, session_id, lane_id, vehicle_id, family_id, state, version)
@@ -608,7 +622,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
       });
 
       it('an open batch blocks close regardless of the client id', async () => {
-        const sid = await newSession('2026-11-28');
+        const sid = await newSession(DATE_6);
         await db.run(
           `INSERT INTO batch (id, tenant_id, school_id, session_id, lane_id, state, version) VALUES (?, ?, ?, ?, 'lane-1', 'forming', 1)`,
           [randomUUID(), IDS.tenant, IDS.schoolOak, sid],
