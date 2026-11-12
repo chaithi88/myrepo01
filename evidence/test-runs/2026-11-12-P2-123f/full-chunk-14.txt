@@ -1,0 +1,48 @@
+▶ P2-094b normalizeSchoolTimezone (pure)
+  ✔ null/undefined/"" -> null; IANA passes through verbatim (no validation, no rewrite) (0.445953ms)
+  ✔ contract fixtures load and validate with this test's schema conversion (0.52835ms)
+✔ P2-094b normalizeSchoolTimezone (pure) (1.664285ms)
+▶ P2-094b GET /v1/me memberships[].timezone (sqljs)
+  ✔ Chicago school: Oak admin gets America/Chicago, other fields unchanged (9.747542ms)
+  ✔ non-Chicago school: Pine RCC gets America/Los_Angeles (1.39519ms)
+  ✔ same user in two schools: X-School-Id picks each school's own zone (1.806506ms)
+  ✔ empty school.timezone -> null (never "") (0.971741ms)
+  ﹣ NULL school.timezone -> null (0.19585ms) # sql.js schema keeps NOT NULL (no ALTER ... DROP NOT NULL); covered by normalizeSchoolTimezone(null) + empty-string case
+  ✔ no cross-tenant leak: other-tenant school zone never returned (2.58614ms)
+  ✔ real responses validate against MeResponse membership items + fixtures shape (1.968855ms)
+✔ P2-094b GET /v1/me memberships[].timezone (sqljs) (102.731441ms)
+▶ P2-094b GET /v1/me memberships[].timezone (pglite)
+  ✔ Chicago school: Oak admin gets America/Chicago, other fields unchanged (5.335654ms)
+  ✔ non-Chicago school: Pine RCC gets America/Los_Angeles (2.643562ms)
+  ✔ same user in two schools: X-School-Id picks each school's own zone (5.093405ms)
+  ✔ empty school.timezone -> null (never "") (2.210695ms)
+  ✔ NULL school.timezone -> null (5.836376ms)
+  ✔ no cross-tenant leak: other-tenant school zone never returned (8.540688ms)
+  ✔ real responses validate against MeResponse membership items + fixtures shape (4.338855ms)
+✔ P2-094b GET /v1/me memberships[].timezone (pglite) (1695.39627ms)
+▶ TASK-P2-027 / SEC-010 media URL absence
+  ✔ route table has no photo/media/object fetch paths (4.518845ms)
+  ✔ student schema has no photo column and no media_object table (1.537635ms)
+  ✔ guardian today, plans, and staff snapshot contain no media URLs (23.999106ms)
+  ✔ fetchable evidencePointer is rejected and not stored (15.098642ms)
+  ✔ opaque sim:// evidencePointer is still accepted and not echoed (5.517238ms)
+✔ TASK-P2-027 / SEC-010 media URL absence (151.092379ms)
+▶ P2-099 0018 source shape
+  ✔ ADD CONSTRAINT only inside a pg_constraint-guarded DO block; index IF NOT EXISTS; no destructive DDL (0.93889ms)
+  ✔ no migration 0002+ has a bare ADD CONSTRAINT / CREATE TABLE / CREATE INDEX without a guard (0.937774ms)
+✔ P2-099 0018 source shape (2.642434ms)
+▶ P2-099 sqljs parity: schema.sqlite.sql carries the 0018 shape
+  ✔ XOR party CHECK enforced and partial unique index present (63.039534ms)
+✔ P2-099 sqljs parity: schema.sqlite.sql carries the 0018 shape (63.467082ms)
+▶ P2-099 migration 0018 re-run safety (pglite)
+  ✔ fresh schema.sql DB: every migration 0002+ applies without error, twice (no "already exists") (27.314ms)
+  ✔ pre-0018 shaped table with a legacy delegation reservation: 0018 applies twice, rows preserved, constraint validated (65.87204ms)
+✔ P2-099 migration 0018 re-run safety (pglite) (1803.700817ms)
+ℹ tests 26
+ℹ suites 7
+ℹ pass 25
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 1
+ℹ todo 0
+ℹ duration_ms 2167.597256
