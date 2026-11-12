@@ -1,0 +1,209 @@
+{
+ "driver": "pglite",
+ "expect": "baseline",
+ "root": "/workspace/rideguard-wt-security-p2125s-control/services/cloud-api",
+ "bad": [],
+ "rec": {
+  "q5x2": {
+   "tally": {
+    "accept=200 approve=409/VERSION_CONFLICT": 13,
+    "accept=409 approve=200/ok": 11
+   },
+   "badRounds": 33
+  },
+  "Q5": {
+   "steps": [
+    {
+     "step": "q5x2: 33 round(s) violated: #6 accept not 200 409/INVITATION_NOT_OPEN ; #6 approve 200 while approve carried expectedVersion=1 (pre-accept) 200/ok ; #6 relationship without accepted_at ; #8 accept not 200 409/INVITATION_NOT_OPEN  outcomes={\"accept=200 approve=409/VERSION_CONFLICT\":13,\"accept=409 approve=200/ok\":11}",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "#6 accept not 200 409/INVITATION_NOT_OPEN ; #6 approve 200 while approve carried expectedVersion=1 (pre-accept) 200/ok ; #6 relationship without accepted_at ; #8 accept not 200 409/INVITATION_NOT_OPEN ; #8 approve 200 while approve carried expectedVersion=1 (pre-accept) 200/ok ; #8 relationship without accepted_at",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "q5x2b: all rounds hold  outcomes={\"accept=200 approve=200/ok\":12,\"accept=200 approve=409/VERSION_CONFLICT\":12}",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "q5x3: all rounds hold  outcomes={\"accept=200 approveWins=1\":7,\"accept=200 approveWins=0\":5}",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "q5x3d: all rounds hold  outcomes={\"approve-wins\":9,\"deny-wins\":3}",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": true
+    }
+   ]
+  },
+  "q5x2b": {
+   "tally": {
+    "accept=200 approve=200/ok": 12,
+    "accept=200 approve=409/VERSION_CONFLICT": 12
+   },
+   "badRounds": 0
+  },
+  "q5x3": {
+   "tally": {
+    "accept=200 approveWins=1": 7,
+    "accept=200 approveWins=0": 5
+   },
+   "badRounds": 0
+  },
+  "q5x3d": {
+   "tally": {
+    "approve-wins": 9,
+    "deny-wins": 3
+   },
+   "badRounds": 0
+  },
+  "Q3O2": {
+   "steps": [
+    {
+     "step": "takeover",
+     "verdict": "N/A",
+     "detail": "route absent at this target"
+    },
+    {
+     "step": "tkx3: 48 round(s) violated: #0 takeover winners=0 404/ok,404/ok,409/RESERVATION_EXPIRED ; #0 takeover loser code 404/ok ; #0 takeover loser code 404/ok ; #0 takeover audit rows != 1  outcomes={\"takeoverWins=0 loser=404/ok|404/ok\":12}",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "#0 takeover winners=0 404/ok,404/ok,409/RESERVATION_EXPIRED ; #0 takeover loser code 404/ok ; #0 takeover loser code 404/ok ; #0 takeover audit rows != 1 ; #1 takeover winners=0 404/ok,404/ok,409/RESERVATION_EXPIRED ; #1 takeover loser code 404/ok",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "tkh: 12 round(s) violated: #0 takeover 404/ok ; #1 takeover 404/ok ; #2 takeover 404/ok ; #3 takeover 404/ok  outcomes={\"takeover=404 commit=409 handoff=403/AUTHORIZATION_INVALID\":12}",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "#0 takeover 404/ok ; #1 takeover 404/ok ; #2 takeover 404/ok ; #3 takeover 404/ok ; #4 takeover 404/ok ; #5 takeover 404/ok",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "ttl2",
+     "verdict": "N/A",
+     "detail": "takeover route absent"
+    },
+    {
+     "step": "ttl3",
+     "verdict": "N/A",
+     "detail": "takeover route absent"
+    }
+   ]
+  },
+  "tkx3": {
+   "tally": {
+    "takeoverWins=0 loser=404/ok|404/ok": 12
+   },
+   "badRounds": 48
+  },
+  "tkh": {
+   "tally": {
+    "takeover=404 commit=409 handoff=403/AUTHORIZATION_INVALID": 12
+   },
+   "badRounds": 12
+  },
+  "sess2": {
+   "tally": {
+    "wins=2 losers=-": 24
+   },
+   "badRounds": 48
+  },
+  "SESS": {
+   "steps": [
+    {
+     "step": "sess2: 48 round(s) violated: #0 wins=2 200/ok,200/ok ; #0 active sessions=2 ; #1 wins=2 200/ok,200/ok ; #1 active sessions=2  outcomes={\"wins=2 losers=-\":24}",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "#0 wins=2 200/ok,200/ok ; #0 active sessions=2 ; #1 wins=2 200/ok,200/ok ; #1 active sessions=2 ; #2 wins=2 200/ok,200/ok ; #2 active sessions=2",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "sess3: 24 round(s) violated: #0 wins=3 200/ok,200/ok,200/ok ; #0 active sessions=3 ; #1 wins=3 200/ok,200/ok,200/ok ; #1 active sessions=3  outcomes={\"wins=3 losers=-\":12}",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "#0 wins=3 200/ok,200/ok,200/ok ; #0 active sessions=3 ; #1 wins=3 200/ok,200/ok,200/ok ; #1 active sessions=3 ; #2 wins=3 200/ok,200/ok,200/ok ; #2 active sessions=3",
+     "expectGapAtControl": true
+    }
+   ]
+  },
+  "sess3": {
+   "tally": {
+    "wins=3 losers=-": 12
+   },
+   "badRounds": 24
+  },
+  "RTC": {
+   "steps": [
+    {
+     "step": "rtc2",
+     "verdict": "N/A",
+     "detail": "return-to-class route absent at this target"
+    },
+    {
+     "step": "rtc3",
+     "verdict": "N/A",
+     "detail": "return-to-class route absent at this target"
+    }
+   ]
+  },
+  "RTCDLK": {
+   "steps": [
+    {
+     "step": "dlk2",
+     "verdict": "N/A",
+     "detail": "return-to-class (invalidated_release_commit_id) absent at this target"
+    },
+    {
+     "step": "dlk2: all rounds hold (state invariants only; 5xx = FINDING NF-20) outcomes={}",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "dlk3",
+     "verdict": "N/A",
+     "detail": "return-to-class (invalidated_release_commit_id) absent at this target"
+    },
+    {
+     "step": "dlk3: all rounds hold (state invariants only; 5xx = FINDING NF-20) outcomes={}",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": true
+    }
+   ]
+  },
+  "dlk2": {
+   "tally": {},
+   "badRounds": 0
+  },
+  "dlk3": {
+   "tally": {},
+   "badRounds": 0
+  },
+  "stress": {
+   "rounds": 160,
+   "hangs": 0,
+   "violations": 106,
+   "fiveXxRounds": 0,
+   "fiveXxByKind": {}
+  },
+  "NF20": {
+   "steps": [
+    {
+     "step": "stress 160 rounds: no 5xx / 40P01 deadlock (5xxRounds=0; first=)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": ""
+    }
+   ]
+  },
+  "STRESS": {
+   "steps": [
+    {
+     "step": "mixed crossed-order lock stress rounds=160 (>=150) hangs=0: no hang, exclusive winners, single commit, single active session (invariants) VIOLATIONS #1(k1) second session started on an active date ; #2(k2) second session started ; #4(k1) second session started on an active date ; #5(k2) second session started",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "#1(k1) second session started on an active date ; #2(k2) second session started ; #4(k1) second session started on an active date ; #5(k2) second session started ; #7(k1) second session started on an active date ; #8(k2) second session started ; #10(k1) second session started on an active date ; #11(k2) second session started",
+     "expectGapAtControl": false
+    }
+   ]
+  }
+ }
+}

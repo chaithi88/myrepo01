@@ -326,6 +326,7 @@ describe(`P2-125s r2 races (${DRIVER}, ${FIXED ? 'fixed' : 'baseline'}) N2=${N2}
   // ================= (c2) return-to-class vs commit replay: lock-order (NF-20) =================
   async function rtcVsCommitRace(label: string, ways: 2 | 3, rounds: number) {
     const acc: string[] = [], dls: string[] = []; let fives = 0;
+    try { await db().get(`SELECT invalidated_release_commit_id FROM release_reservation LIMIT 1`); } catch { na('RTCDLK', label, 'return-to-class (invalidated_release_commit_id) absent at this target'); return []; }
     for (let n = 0; n < rounds; n++) {
       const f = await authorizedRound(); const ver = await dver(f.dis);
       const fns = [() => post(`/v1/dismissals/${f.dis}/return-to-class`, RCC, { expectedVersion: ver, reason: 'race rtc vs commit replay', responsibleStaffId: IDS.userOakTeacher }, keyOf()),
