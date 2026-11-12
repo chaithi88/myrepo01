@@ -1,5 +1,11 @@
 # TASK-P2-125s — Security independent recheck @ a2227ecb
 
+> ## CORRECTION (dated Thu 2026-11-12, CT) — read first
+> Commit `1e85391b` ("Security recheck PASS @ a2227ecb ... NF-14 closed") and everything below this section up to the resumed-run results was **INTERIM**, not final. On Sat 2026-11-07 ~4:59 PM CT Security told Coordinator it was interim and not to close anything. That commit was missing its **race legs on throwaway pg (Q5, takeover vs commit/handoff, concurrent session start, lock stress), the 501fe3e2 control legs on PGlite and pg, the independent re-run of the earlier Security probes (incl. NF-18), and a per-line fresh+replay test for every E-line E1-E18**. The "PASS", "CLOSED" and "Final suite counts" statements below are therefore **SUPERSEDED**. No history was rewritten.
+> **Dispositions are final only in the resumed run (sections "RESUMED RUN" added below the original text, Thu 2026-11-12 CT).** Until those sections state a final disposition for an item, treat that item as OPEN/interim. RG-016 and SEC-004 stay OPEN.
+> Box reboot Thu 2026-11-12 ~2:50 PM CT killed the earlier run's remaining work; recovered files were committed as `229c7705` ("partial, recovered after reboot", UNVERIFIED draft).
+
+
 **Recorded:** 2026-11-07 ~5:00 PM CT (America/Chicago)  
 **Branch tip:** see `git log -1` on `task/P2-125s-security-recheck`  
 **Target:** local main `a2227ecb`  
@@ -7,7 +13,7 @@
 **Evidence:** `evidence/test-runs/2026-11-07-p2-125s-security-recheck/`  
 **Local synthetic only. No push. Demo/5432/rideguard_cloud untouched. RG-016 + SEC-004 stay OPEN.**
 
-## Dispositions
+## Dispositions — INTERIM (2026-11-07), SUPERSEDED by the resumed run
 
 | Item | Disposition |
 |------|-------------|
