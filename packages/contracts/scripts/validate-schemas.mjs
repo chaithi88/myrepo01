@@ -2720,6 +2720,7 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     const d = flat(doc.paths['/visits/{visitId}/driver-verifications'].post.description);
     for (const k of ['P2-120a item 12', 'NF-14', 'DRIVER_PERSON_MISMATCH', 'E16']) if (!d.includes(k)) throw new Error(k);
     for (const k of ['P2-120c', '1d64954e', 'guardian user', 'delegation id', 'AUTHORIZATION_INVALID']) if (!d.includes(k)) throw new Error(`as-built ${k}`);
+    for (const k of ['P2-120e', 'live committed release', 'invalidated_at', 'AUTHORIZATION_INVALID', 'OPEN for Chandra']) if (!d.includes(k)) throw new Error(`P2-120e ${k}`);
     const drv = (doc.components.schemas.DriverVerificationRequest.allOf || []).map((x) => x.properties?.driverPersonId).find(Boolean)
       || doc.components.schemas.DriverVerificationRequest.properties?.driverPersonId;
     if (!drv) throw new Error('driverPersonId schema missing');
