@@ -1,0 +1,35 @@
+# RUN 2026-11-12 17:16:06 CST probe=tests/security/p2-125s-r2-p2120e.test.mts driver=pg expect=baseline target=1925e13c root=/workspace/rideguard-wt-security-p2125s/services/cloud-api
+[P2-049 TCP-PG GUARD OK] {"task":"P2-125s","file":"/workspace/rideguard-wt-security-p2125s/tests/security/p2-125s-r2-p2120e.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55891,"urlHost":"127.0.0.1","urlPort":55891,"url":"postgresql://rgsec:***@127.0.0.1:55891/rg_sec_p2125s_032cd413e7594e45","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55891,"current_database":"rg_sec_p2125s_032cd413e7594e45","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-12T23:16:06.548Z"}
+P2120e[pg/baseline] opened pg root=/workspace/rideguard-wt-security-p2125s/services/cloud-api
+P2120e[pg/baseline] P2120e setup: grant is consumed after return-to-class (history kept) => HELD-AT-CONTROL {"state":"consumed","c":"a64497a2-3314-4ac8-9c14-0dd728e6eabb","version":2}
+P2120e[pg/baseline] P2120e FRESH verification on consumed grant -> 4xx refusal, no driver_verification/visit_party/idempotency row written (observed 201/ok; tables changed: audit_event(3->4),driver_verification(2->3),idempotency_record(6->7)) => REPRODUCED-GAP 201/ok changed=audit_event(3->4),driver_verification(2->3),idempotency_record(6->7)
+P2120e[pg/baseline] WRITE-INVENTORY status=201 new_driver_verification_rows=1 tables_changed=audit_event(3->4),driver_verification(2->3),idempotency_record(6->7)
+P2120e[pg/baseline] P2120e REPLAY same key -> still 4xx (or in baseline the cached 201 replay) and no further write (observed 201/ok, diff none) => REPRODUCED-GAP 201/ok diff=
+P2120e[pg/baseline] P2120e FRESH second key -> 4xx, no write (observed 201/ok, diff audit_event(4->5),driver_verification(3->4),idempotency_record(7->8)) => REPRODUCED-GAP 201/ok diff=audit_event(4->5),driver_verification(3->4),idempotency_record(7->8)
+P2120e[pg/baseline] LEVERAGE new verification row: person_ref=db7fc7aa-1ba9-4c05-b8b6-77812b6f063f visit_id=747fc8f1-a560-449f-ac8c-b8292a311cd1 bound_to_grant_consumed=true (columns=id,visit_id,verifier_user_id,method,person_ref,authorization_revision,recorded_at)
+P2120e[pg/baseline] P2120e LEVERAGE-1 grant unchanged by the accepted verification (still consumed, same commit) => HELD-AT-CONTROL {"state":"consumed","c":"a64497a2-3314-4ac8-9c14-0dd728e6eabb","version":2}
+P2120e[pg/baseline] P2120e LEVERAGE-1b visit_party unchanged (still the delegate; no relabel) => HELD-AT-CONTROL [{"guardian_user_id":null,"delegation_id":"db7fc7aa-1ba9-4c05-b8b6-77812b6f063f","source":"qr_validate"}]
+P2120e[pg/baseline] P2120e LEVERAGE-2 handoff using the accepted verification is refused with no write (observed 403/AUTHORIZATION_INVALID) => HELD-AT-CONTROL 403/AUTHORIZATION_INVALID diff=
+P2120e[pg/baseline] P2120e LEVERAGE-3 delegate reserve on consumed grant refused (observed 409/VISIT_MISMATCH) => HELD-AT-CONTROL 409/VISIT_MISMATCH
+P2120e[pg/baseline] LEVERAGE-4 takeover after return 200/ok
+P2120e[pg/baseline] LEVERAGE-4 guardian reserve 200/ok commit 200/ok
+P2120e[pg/baseline] P2120e LEVERAGE-4 guardian handoff with stale delegate-bound accepted-consumed-grant verification is refused (no relabel/reuse), no write (observed 403/DRIVER_VERIFICATION_REQUIRED) => HELD-AT-CONTROL 403/DRIVER_VERIFICATION_REQUIRED diff=
+P2120e[pg/baseline] P2120e LEVERAGE-4 guardian handoff with stale delegate-bound original pre-return verification is refused (no relabel/reuse), no write (observed 403/DRIVER_VERIFICATION_REQUIRED) => HELD-AT-CONTROL 403/DRIVER_VERIFICATION_REQUIRED diff=
+P2120e[pg/baseline] P2120e LEVERAGE-4 student not handed_over through a stale verification => HELD-AT-CONTROL ready_for_pickup
+▶ P2-125s P2-120e consumed-grant verification (pg, baseline)
+  ✔ verification on CONSUMED grant after return-to-class: refuse with no write (fresh + replay) / baseline records the 201 and what it writes (220.53796ms)
+P2120e[pg/baseline] P2120e variant revoked grant: verification refused, no write (observed 403/AUTHORIZATION_INVALID, diff none) => HELD-AT-CONTROL 403/AUTHORIZATION_INVALID diff=
+P2120e[pg/baseline] P2120e variant ended window: verification refused, no write (observed 403/AUTHORIZATION_INVALID, diff none) => HELD-AT-CONTROL 403/AUTHORIZATION_INVALID diff=
+P2120e[pg/baseline] P2120e variant consumed grant before handoff (normal Enhanced flow): verification accepted => HELD-AT-CONTROL 201/ok
+P2120e[pg/baseline] BAD(0)=[]
+  ✔ class variants: revoked grant / ended window verification (observation: same defect class?) (72.128067ms)
+✔ P2-125s P2-120e consumed-grant verification (pg, baseline) (617.03418ms)
+ℹ tests 2
+ℹ suites 1
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 823.297403
+# EXIT 0 2026-11-12 17:16:06 CST
