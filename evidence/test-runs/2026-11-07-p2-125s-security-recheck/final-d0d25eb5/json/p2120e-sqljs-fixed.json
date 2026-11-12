@@ -1,0 +1,67 @@
+{
+ "driver": "sqljs",
+ "expect": "fixed",
+ "root": "/workspace/rideguard-wt-security-p2125s-final/services/cloud-api",
+ "bad": [],
+ "rec": {
+  "P2120e": {
+   "steps": [
+    {
+     "step": "setup: grant is consumed after return-to-class (history kept)",
+     "verdict": "PASS",
+     "detail": "{\"state\":\"consumed\",\"c\":\"82204ec8-5201-4c58-9fe2-3a50e4dac2df\",\"version\":2}",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "FRESH verification on consumed grant -> 4xx refusal, no driver_verification/visit_party/idempotency row written (observed 403/AUTHORIZATION_INVALID; tables changed: none)",
+     "verdict": "PASS",
+     "detail": "403/AUTHORIZATION_INVALID changed=",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "REPLAY same key -> still 4xx (or in baseline the cached 201 replay) and no further write (observed 403/AUTHORIZATION_INVALID, diff none)",
+     "verdict": "PASS",
+     "detail": "403/AUTHORIZATION_INVALID diff=",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "FRESH second key -> 4xx, no write (observed 403/AUTHORIZATION_INVALID, diff none)",
+     "verdict": "PASS",
+     "detail": "403/AUTHORIZATION_INVALID diff=",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "leverage analysis",
+     "verdict": "N/A",
+     "detail": "defect not present (verification refused); nothing written"
+    },
+    {
+     "step": "variant revoked grant: verification refused, no write (observed 403/AUTHORIZATION_INVALID, diff none)",
+     "verdict": "PASS",
+     "detail": "403/AUTHORIZATION_INVALID diff="
+    },
+    {
+     "step": "variant ended window: verification refused, no write (observed 403/AUTHORIZATION_INVALID, diff none)",
+     "verdict": "PASS",
+     "detail": "403/AUTHORIZATION_INVALID diff="
+    },
+    {
+     "step": "variant consumed grant before handoff (normal Enhanced flow): verification accepted",
+     "verdict": "PASS",
+     "detail": "201/ok",
+     "expectGapAtControl": false
+    }
+   ],
+   "inventory": {
+    "status": 403,
+    "changed": [],
+    "newVerificationRows": 0,
+    "bodyKeys": [
+     "code",
+     "message",
+     "requestId"
+    ]
+   }
+  }
+ }
+}

@@ -1,0 +1,95 @@
+{
+ "driver": "pglite",
+ "expect": "baseline",
+ "root": "/workspace/rideguard-wt-security-p2125s/services/cloud-api",
+ "bad": [],
+ "rec": {
+  "rtcfirst2": {
+   "tally": {
+    "rtc=200 verify201=1 verify403=0 other=0": 24
+   },
+   "barrier": {
+    "releasedWhileRtcResponseOutstanding=no": 24
+   },
+   "badRounds": 72
+  },
+  "P2123eRace": {
+   "steps": [
+    {
+     "step": "rtcfirst2 (RTC FIRST, 24x2): no 2xx after RTC, all 403, no 5xx/40P01/hang, losers write nothing: 72 round(s) violated: #0 1x verify ACCEPTED (2xx) after return-to-class committed: 201/ok ; #0 verify not 403: 201/ok ; #0 WROTE after refusal/acceptance: ver 1->2 party same idem=1 audit 1->2 ; #1 1x verify ACCEPTED (2xx) after return-to-class committed: 201/ok outcomes={\"rtc=200 verify201=1 verify403=0 other=0\":24} barrier={\"releasedWhileRtcResponseOutstanding=no\":24}",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "#0 1x verify ACCEPTED (2xx) after return-to-class committed: 201/ok ; #0 verify not 403: 201/ok ; #0 WROTE after refusal/acceptance: ver 1->2 party same idem=1 audit 1->2 ; #1 1x verify ACCEPTED (2xx) after return-to-class committed: 201/ok ; #1 verify not 403: 201/ok ; #1 WROTE after refusal/acceptance: ver 1->2 party same idem=1 audit 3->4",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "rtcfirst3 (RTC FIRST, 12x3): no 2xx after RTC, all 403, no 5xx/40P01/hang, losers write nothing: 36 round(s) violated: #0 2x verify ACCEPTED (2xx) after return-to-class committed: 201/ok,201/ok ; #0 verify not 403: 201/ok,201/ok ; #0 WROTE after refusal/acceptance: ver 1->3 party same idem=2 audit 49->51 ; #1 2x verify ACCEPTED (2xx) after return-to-class committed: 201/ok,201/ok outcomes={\"rtc=200 verify201=2 verify403=0 other=0\":12} barrier={\"releasedWhileRtcResponseOutstanding=no\":12}",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "#0 2x verify ACCEPTED (2xx) after return-to-class committed: 201/ok,201/ok ; #0 verify not 403: 201/ok,201/ok ; #0 WROTE after refusal/acceptance: ver 1->3 party same idem=2 audit 49->51 ; #1 2x verify ACCEPTED (2xx) after return-to-class committed: 201/ok,201/ok ; #1 verify not 403: 201/ok,201/ok ; #1 WROTE after refusal/acceptance: ver 1->3 party same idem=2 audit 52->54",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "mixed2 (unforced, 24x2): no 5xx/40P01/hang, writes == accepted verifies, end state returned: all rounds hold outcomes={\"rtc=200 verify201=1 verify403=0 other=0\":24} ",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "mixed3 (unforced, 12x3): no 5xx/40P01/hang, writes == accepted verifies, end state returned: all rounds hold outcomes={\"rtc=200 verify201=2 verify403=0 other=0\":12} ",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "rtcfirst3": {
+   "tally": {
+    "rtc=200 verify201=2 verify403=0 other=0": 12
+   },
+   "barrier": {
+    "releasedWhileRtcResponseOutstanding=no": 12
+   },
+   "badRounds": 36
+  },
+  "mixed2": {
+   "tally": {
+    "rtc=200 verify201=1 verify403=0 other=0": 24
+   },
+   "barrier": {},
+   "badRounds": 0
+  },
+  "mixed3": {
+   "tally": {
+    "rtc=200 verify201=2 verify403=0 other=0": 12
+   },
+   "barrier": {},
+   "badRounds": 0
+  },
+  "P2123eReplay": {
+   "steps": [
+    {
+     "step": "replay of ORIGINAL verification key after return-to-class -> 4xx (not a cached 201 success), no write (observed 201/ok; tables changed: none)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "201/ok changed=",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "original key with a DIFFERENT person -> 4xx, no write (observed 409/IDEMPOTENCY_KEY_REUSE; changed: none)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "409/IDEMPOTENCY_KEY_REUSE",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "replay of the ORIGINAL handoff key after return-to-class is not a cached success (observed 409/RESERVATION_EXPIRED; changed: none)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "409/RESERVATION_EXPIRED"
+    },
+    {
+     "step": "nothing revived or relabeled by the replays: grant consumed, no live commit, dismissal expected, party still the delegate",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "{\"grant\":{\"state\":\"consumed\"},\"res\":{\"c\":null,\"i\":\"ece03826-0afb-4954-af50-d9bd6aa2fe09\"},\"st\":\"expected\",\"party\":[{\"guardian_user_id\":null,\"delegation_id\":\"854e2542-fab3-43bc-b947-f95c91d1d405\"}]}",
+     "expectGapAtControl": false
+    }
+   ]
+  }
+ }
+}
