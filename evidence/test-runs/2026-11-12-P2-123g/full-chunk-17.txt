@@ -1,0 +1,58 @@
+▶ P2-048d past-owner approval separation (sqljs)
+  ✔ Security NEW-1 repro: owner reassigns the case away, then approves → 403 SELF_APPROVAL_FORBIDDEN, nothing written (23.027052ms)
+  ✔ owner at proposal time who reassigned before approving (owner taken from audit history) → 403 (12.848322ms)
+  ✔ legacy: create-time owner with no assignment audit before the proposal counts as owner from case creation → 403 (10.282355ms)
+  ✔ approve, then become owner, then ownership moves away → resolve gate SECONDARY_APPROVAL_STALE (P2-059c invalidation) (16.412139ms)
+  ✔ an owner only BEFORE the current proposal was created (never after) may approve (15.476926ms)
+  ✔ a new proposal resets the window: a past owner is forbidden for the old proposal but may approve the new one (11.647604ms)
+  ✔ legacy rows without state_version fall back to timestamps and still forbid a post-proposal owner (7.713611ms)
+  ✔ proposer / creator separation and role gates are unchanged (9.712644ms)
+✔ P2-048d past-owner approval separation (sqljs) (229.28967ms)
+▶ P2-048d past-owner approval separation (pglite)
+  ✔ Security NEW-1 repro: owner reassigns the case away, then approves → 403 SELF_APPROVAL_FORBIDDEN, nothing written (62.809097ms)
+  ✔ owner at proposal time who reassigned before approving (owner taken from audit history) → 403 (56.358301ms)
+  ✔ legacy: create-time owner with no assignment audit before the proposal counts as owner from case creation → 403 (29.528997ms)
+  ✔ approve, then become owner, then ownership moves away → resolve gate SECONDARY_APPROVAL_STALE (P2-059c invalidation) (73.297454ms)
+  ✔ an owner only BEFORE the current proposal was created (never after) may approve (90.258628ms)
+  ✔ a new proposal resets the window: a past owner is forbidden for the old proposal but may approve the new one (67.897169ms)
+  ✔ legacy rows without state_version fall back to timestamps and still forbid a post-proposal owner (28.022265ms)
+  ✔ proposer / creator separation and role gates are unchanged (52.38612ms)
+✔ P2-048d past-owner approval separation (pglite) (2242.215281ms)
+▶ P2-103 PF-1 ISO-8601 date/time on delegation + pickup-plan DTOs (sqljs)
+  ✔ delegations: create, list, by-id and revoke (25.36651ms)
+  ✔ pickup plans: list and detail carry ISO windowStart/windowEnd and YYYY-MM-DD planDate (9.268279ms)
+  ✔ change requests: create (pending + applied), guardian list, school list, decide and cancel (17.316564ms)
+  ✔ every recorded body (all routes above) is ISO-8601 throughout (0.297717ms)
+✔ P2-103 PF-1 ISO-8601 date/time on delegation + pickup-plan DTOs (sqljs) (140.258436ms)
+▶ P2-103 PF-1 ISO-8601 date/time on delegation + pickup-plan DTOs (pglite)
+  ✔ delegations: create, list, by-id and revoke (29.004309ms)
+  ✔ pickup plans: list and detail carry ISO windowStart/windowEnd and YYYY-MM-DD planDate (9.952972ms)
+  ✔ change requests: create (pending + applied), guardian list, school list, decide and cancel (40.642938ms)
+  ✔ every recorded body (all routes above) is ISO-8601 throughout (0.229565ms)
+✔ P2-103 PF-1 ISO-8601 date/time on delegation + pickup-plan DTOs (pglite) (1899.660578ms)
+▶ P2-042g sql-prep SELECT alias rewrite (driver-independent unit)
+  ✔ rewrites: SELECT m.roles_json AS roles_json FROM membership m (0.784358ms)
+  ✔ rewrites: SELECT id, permissions AS permissions_json FROM r (0.152144ms)
+  ✔ rewrites: SELECT tenant_id, roles_json, version FROM membership (0.078482ms)
+  ✔ rewrites: SELECT r.permissions_json, r.note FROM r (0.065996ms)
+  ✔ rewrites: SELECT m.roles_json AS r FROM membership m (0.089377ms)
+  ✔ non-SELECT still maps to the PG column names (0.124191ms)
+✔ P2-042g sql-prep SELECT alias rewrite (driver-independent unit) (2.14332ms)
+▶ P2-042g PG-path regressions [sqljs]
+  ✔ GET /health reports this driver (8.055934ms)
+  ✔ hold with named staff, then school_admin close with that held student, succeeds (no 500) (16.823166ms)
+  ✔ CSV import validate + commit creates an active student (no 500) (8.932282ms)
+✔ P2-042g PG-path regressions [sqljs] (146.797898ms)
+▶ P2-042g PG-path regressions [pglite]
+  ✔ GET /health reports this driver (2.005176ms)
+  ✔ hold with named staff, then school_admin close with that held student, succeeds (no 500) (44.629861ms)
+  ✔ CSV import validate + commit creates an active student (no 500) (28.245989ms)
+✔ P2-042g PG-path regressions [pglite] (1862.405269ms)
+ℹ tests 36
+ℹ suites 7
+ℹ pass 36
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2748.270944
