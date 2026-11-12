@@ -9,7 +9,7 @@ import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { openCloudDb, type DbClient } from '../src/db/client.js';
-import { seedSyntheticFixture } from '../src/db/seed.js';
+import { seedSyntheticFixture, SEED_SCHOOL_DATE } from '../src/db/seed.js';
 import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import type { FastifyInstance } from 'fastify';
@@ -29,6 +29,19 @@ const PINE_OPERATOR = '33333333-3333-4333-8333-333333334204'; // exception_opera
 const HELD_STAFF = '33333333-3333-4333-8333-333333334205'; // pickup_staff named for a held student
 
 const RECON_ID = '0f0f0f0f-0000-4000-8000-000000004201';
+
+/** Days after the seeded school-local date. UTC date-only math so DST cannot skip or duplicate a day. */
+function schoolDateOffset(days: number): string {
+  const [y, m, d] = SEED_SCHOOL_DATE.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
+// Consecutive five-day span after the seed date, never equal to the seeded active session.
+const DATE_1 = schoolDateOffset(1);
+const DATE_2 = schoolDateOffset(2);
+const DATE_3 = schoolDateOffset(3);
+const DATE_4 = schoolDateOffset(4);
+const DATE_5 = schoolDateOffset(5);
 
 let db: DbClient;
 let app: FastifyInstance;
@@ -163,7 +176,7 @@ describe('P2-042 A2 session close and reopen', { concurrency: 1 }, () => {
   let firstReportJson = '';
 
   it('rejects close for every missing requirement, in server-evaluated order', async () => {
-    ({ sessionId, version } = await newSession('2026-11-02'));
+    ({ sessionId, version } = await newSession(DATE_1));
     const close = (body: Record<string, unknown>, actorId = IDS.userOakAdmin) =>
       inject('POST', `/v1/sessions/${sessionId}/close`, { actorId, body });
     const base = () => ({
@@ -489,7 +502,7 @@ describe('P2-042 B1 secondary approvals', { concurrency: 1 }, () => {
   }
 
   it('setup: custody_restriction case proposed by a separate exception_operator', async () => {
-    ({ sessionId } = await newSession('2026-11-03'));
+    ({ sessionId } = await newSession(DATE_2));
     const created = await createCase(OP_PROPOSER, {
       sessionId,
       type: 'custody_restriction',
@@ -756,7 +769,7 @@ describe('P2-042 C3 per-type enforcement, D1, E1', { concurrency: 1 }, () => {
   };
 
   it('every one of the 12 types gets its single C3 row and the right refusal', async () => {
-    ({ sessionId } = await newSession('2026-11-04'));
+    ({ sessionId } = await newSession(DATE_3));
     assert.equal(Object.keys(MAP).length, 12);
     const delegationBefore = await db.get<{ state: string; version: number }>(
       `SELECT state, version FROM delegation WHERE id = ?`,
@@ -850,7 +863,7 @@ describe('P2-042 C3 per-type enforcement, D1, E1', { concurrency: 1 }, () => {
 
 describe('P2-042 mismatched_tag_plate disassociation is not exception resolution', { concurrency: 1 }, () => {
   it('RCC visit resolve unknown:true persists a disassociation; the case stays open until a separate resolve', async () => {
-    const { sessionId } = await newSession('2026-11-05');
+    const { sessionId } = await newSession(DATE_4);
     const visitId = await insertVisit(sessionId, 'needs_resolution', true);
     const created = await createCase(IDS.userOakRcc, { sessionId, type: 'mismatched_tag_plate', visitId });
     assert.equal(created.statusCode, 201, created.body);
@@ -915,7 +928,7 @@ describe('P2-042 mismatched_tag_plate disassociation is not exception resolution
   });
 
   it('without a disassociation and with the visit already resolved, the workflow target is missing', async () => {
-    const { sessionId } = await newSession('2026-11-06');
+    const { sessionId } = await newSession(DATE_5);
     const visitId = await insertVisit(sessionId, 'queued', true);
     const created = await createCase(OP_PROPOSER, { sessionId, type: 'mismatched_tag_plate', visitId });
     const res = await inject('POST', `/v1/exceptions/${created.json().exceptionId}/resolve`, {
