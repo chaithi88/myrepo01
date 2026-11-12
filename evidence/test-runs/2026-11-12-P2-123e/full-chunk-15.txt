@@ -1,0 +1,58 @@
+▶ P2-094 migration discovery (driver-independent)
+  ✔ PGlite MIGRATION_FILES lists exactly database/migrations 0002+ in order (incl. 0018) (1.117856ms)
+  ✔ infra/tcp-postgres listAdditiveMigrations() (product + QA harness runner) == database/migrations 0002+ (1.685051ms)
+  ✔ every ALTER TABLE … ADD COLUMN in 0002+ is in SQLITE_ADDITIVE_COLUMNS (old sql.js files) (1.103524ms)
+✔ P2-094 migration discovery (driver-independent) (4.770329ms)
+▶ P2-094 migrations execute (sqljs)
+  ✔ fresh open: 0018 columns exist (PG: delegation_id nullable, XOR CHECK validated, partial unique index) (67.112538ms)
+✔ P2-094 migrations execute (sqljs) (67.407822ms)
+▶ P2-094 migrations execute (pglite)
+  ✔ fresh open: 0018 columns exist (PG: delegation_id nullable, XOR CHECK validated, partial unique index) (1846.548566ms)
+  ✔ on-disk PGlite store downgraded to pre-0018 → reopen applies 0018; seeded rows kept (1684.492613ms)
+✔ P2-094 migrations execute (pglite) (3531.822243ms)
+▶ W1-006 observation ingest + Enhanced verification (SIMULATED)
+  ✔ Edge-shaped LPR observation matches seeded plate → persisted + visit detected (21.588824ms)
+  ✔ RFID credential match creates/links visit (not driver authorization) (6.454735ms)
+  ✔ duplicate deviceId+deviceSequence returns duplicate:true same receipt (11.819554ms)
+  ✔ cross-school denial on observation ingest (5.775318ms)
+  ✔ replays Edge duplicate-reads fixture through batch ingest (SIMULATED) (6.857121ms)
+  ✔ identification-conflict fixture: mismatch flagged, never auto-authorizes release (5.878225ms)
+  ✔ Enhanced verification write passes the verification gate (handoff then needs a commit, P2-086); Standard rejects verification write (26.328379ms)
+  ✔ sessionId required when neither body nor X-Session-Id present (1.062899ms)
+✔ W1-006 observation ingest + Enhanced verification (SIMULATED) (210.915221ms)
+▶ P2-059b/c owner-reserve-rules (sqljs)
+  ▶ owner route refusals and eligibility
+    ✔ ALREADY_RESOLVED / SESSION_CLOSED / OWNER_UNCHANGED / OWNER_NOT_ELIGIBLE; refusals write nothing (29.4935ms)
+    ✔ owner-at-create uses OWNER_NOT_STAFF for pickup_staff (3.206516ms)
+  ✔ owner route refusals and eligibility (33.368586ms)
+  ▶ eligible-owners empty on resolved/closed
+    ✔ returns [] on resolved and closed; lists eligible on reopened (5.743252ms)
+  ✔ eligible-owners empty on resolved/closed (5.892375ms)
+  ▶ ownership invalidates approvals (including first assign)
+    ✔ first assignment and reassignment set valid=false; resolve → SECONDARY_APPROVAL_STALE (7.013794ms)
+  ✔ ownership invalidates approvals (including first assign) (7.193635ms)
+  ▶ Enhanced reserve/commit visit binding
+    ✔ VISIT_REQUIRED when visitId missing/null (3.755271ms)
+    ✔ VISIT_MISMATCH without visit_student or without visit_party (fail-closed family) (4.98636ms)
+    ✔ family match: active delegate party OK; inactive/expired/unrelated refused (13.739901ms)
+    ✔ DELEGATION_DATE_MISMATCH when delegation school_date ≠ session date (2.58634ms)
+    ✔ QR validate writes visit_party (c2); reserve then succeeds (5.643046ms)
+    ✔ RESERVATION_VISIT_MISSING on commit when reservation has no visit (5.53829ms)
+  ✔ Enhanced reserve/commit visit binding (36.813727ms)
+  ▶ confirm-physical-handoff VISIT_DISASSOCIATED
+    ✔ rejects disassociated visit and writes nothing (2.592134ms)
+  ✔ confirm-physical-handoff VISIT_DISASSOCIATED (2.73686ms)
+  ▶ 500-character reason / safeDisposition caps (Unicode code points)
+    ✔ codePointLength treats emoji as one (0.144176ms)
+    ✔ owner assign: 500 accepted, 501 → 422 VALIDATION, nothing written (9.006647ms)
+    ✔ hold reason and retain reason/safeDisposition caps (4.853485ms)
+  ✔ 500-character reason / safeDisposition caps (Unicode code points) (14.21427ms)
+✔ P2-059b/c owner-reserve-rules (sqljs) (225.258167ms)
+ℹ tests 28
+ℹ suites 11
+ℹ pass 28
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3825.141294

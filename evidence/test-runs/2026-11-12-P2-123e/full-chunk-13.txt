@@ -1,0 +1,44 @@
+▶ P2-084 list reads scoped by eligibility (sqljs)
+  ✔ unrestricted control: both children listed; ?studentId 200 (32.489988ms)
+  ✔ multi-student: restricted Jordan hidden, Riley still listed; ?studentId=Jordan → 403 opaque; nothing written (11.914139ms)
+  ✔ restricted via a second active row (active unrestricted + active restricted) → hidden (5.02219ms)
+  ✔ expired-only → no plans; ?studentId → 403; expired + active → listed (7.630208ms)
+  ✔ delegations list: restricted child omitted, other child kept; nothing voided/changed; GET-by-id and revoke now fail closed per P2-123c (13.54888ms)
+  ✔ delegations list: expired-only → empty; expired + active → visible (3.805273ms)
+✔ P2-084 list reads scoped by eligibility (sqljs) (203.52862ms)
+▶ P2-084 list reads scoped by eligibility (pglite)
+  ✔ unrestricted control: both children listed; ?studentId 200 (16.57312ms)
+  ✔ multi-student: restricted Jordan hidden, Riley still listed; ?studentId=Jordan → 403 opaque; nothing written (24.435918ms)
+  ✔ restricted via a second active row (active unrestricted + active restricted) → hidden (7.512978ms)
+  ✔ expired-only → no plans; ?studentId → 403; expired + active → listed (15.651736ms)
+  ✔ delegations list: restricted child omitted, other child kept; nothing voided/changed; GET-by-id and revoke now fail closed per P2-123c (34.136942ms)
+  ✔ delegations list: expired-only → empty; expired + active → visible (10.154189ms)
+✔ P2-084 list reads scoped by eligibility (pglite) (2846.508693ms)
+▶ TASK-W1-017 live freshness (snapshot fields + SSE)
+  ✔ GET snapshot includes freshness contract fields (20.936806ms)
+  ✔ SSE: open → hello + initial snapshot → ping heartbeat, then close (357.764987ms)
+  ✔ SSE: emits another snapshot when etag changes after mutation (710.537584ms)
+  ✔ SSE denies cross-school session (8.753181ms)
+✔ TASK-W1-017 live freshness (snapshot fields + SSE) (1232.594865ms)
+▶ P2-099 lockBatch disassociated-visit block (sqljs)
+  ✔ control: a forming batch without a disassociated visit locks (200, version +1) (27.437101ms)
+  ✔ forming batch holding a disassociated visit → 409 VISIT_DISASSOCIATED, nothing written; same-key retry still refused (9.783399ms)
+  ✔ same code and order as stageBatch: disassociation is reported before a stale version or wrong state (10.644088ms)
+  ✔ scope first: another school's actor gets 404 BATCH_NOT_FOUND, not the disassociation detail (4.556296ms)
+  ✔ re-checked inside the write transaction: a disassociation recorded after the pre-check still refuses, nothing written (4.777216ms)
+✔ P2-099 lockBatch disassociated-visit block (sqljs) (187.934487ms)
+▶ P2-099 lockBatch disassociated-visit block (pglite)
+  ✔ control: a forming batch without a disassociated visit locks (200, version +1) (38.510653ms)
+  ✔ forming batch holding a disassociated visit → 409 VISIT_DISASSOCIATED, nothing written; same-key retry still refused (32.96584ms)
+  ✔ same code and order as stageBatch: disassociation is reported before a stale version or wrong state (42.025808ms)
+  ✔ scope first: another school's actor gets 404 BATCH_NOT_FOUND, not the disassociation detail (27.745514ms)
+  ✔ re-checked inside the write transaction: a disassociation recorded after the pre-check still refuses, nothing written (21.776356ms)
+✔ P2-099 lockBatch disassociated-visit block (pglite) (2769.080868ms)
+ℹ tests 26
+ℹ suites 5
+ℹ pass 26
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3357.511445
