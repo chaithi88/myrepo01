@@ -201,3 +201,9 @@ Do **not** add those five into the 177 arithmetic; they are a separate applicabi
 - Specs cited from `/workspace/RideGuard_AI_Agent_Build_Package/specs/` (not vendored as `specs/` inside this worktree tip).
 - Exact QA matrix row diffs for O2-expired beyond SUMMARY/QUESTIONS (attempts-matrix not fully re-parsed).
 - Security P2-125s NF-14 closure — QA question 4; out of Architect scope.
+
+---
+
+## Amendment — P2-120e (2026-11-12)
+
+Ruling 3's **required** cell `RF5-crossproduct-consumed-verification-fresh` stands (**not** over-strict). QA P2-126b found the as-built mismatch (201 after return-to-class on a consumed grant; no release bypass). Verdict and Backend scope: `docs/architecture/P2-120e_CONSUMED_VERIFICATION_RULING.md`. Class counts (21 / 106 / 50 / 0 = 177) are unchanged.

@@ -1620,6 +1620,27 @@ paths:
         guardian-on-foot pending Chandra; currently fail-closed / seed-only).
         **Security must verify before NF-14 closes** (RF-5 **E16** / **P8**).
         Server: `pickupPersonBinding.ts`, `verificationService.ts`.
+
+        **P2-120e (Architect ruling; (b) NEW required behavior ahead of
+        Backend; narrows the P2-120c wording above).** As built at `a2227ecb`
+        a delegate party whose grant is `consumed` still passes the
+        eligibility check (`recordedPickupEligible(..., committed = true)`),
+        so a verification recorded **after return-to-class** on a consumed
+        grant returns 201. QA P2-126b: no release bypass, downstream refused.
+        Required: for a matched **delegate** party whose grant is `consumed`,
+        the verification is accepted only while a **live committed release**
+        exists for that (delegation, visit, student) — a `release_reservation`
+        with non-null `release_commit_id` and `invalidated_at` null (commit
+        then verify stays valid). After return-to-class (permission
+        invalidated) it is refused with the existing **403
+        `AUTHORIZATION_INVALID`**, same check position as the other matched-
+        but-ineligible refusals (after the 422 `DRIVER_PERSON_MISMATCH` match,
+        before insert); nothing written, no audit row. No new code. Guardian
+        party and same-party guardian re-authorisation after return-to-class
+        are unchanged. Whether verification may be recorded **after physical
+        handoff** or on any other non-live grant is a wider policy question
+        — OPEN for Chandra, not decided here. Ruling:
+        `docs/architecture/P2-120e_CONSUMED_VERIFICATION_RULING.md`.
       tags: [Enhanced]
       parameters:
         - $ref: '#/components/parameters/SchoolIdHeader'
