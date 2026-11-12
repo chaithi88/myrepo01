@@ -1,0 +1,246 @@
+# RUN 2026-11-12 17:12:44 CST probe=tests/security/p2-125s-r2-elines.test.mts driver=pglite expect=fixed target=a9ec1d8e root=/workspace/rideguard-wt-security-p2125s/services/cloud-api
+E[pglite/fixed] opened pglite root=/workspace/rideguard-wt-security-p2125s/services/cloud-api
+E[pglite/fixed] E1 positive-control eligible creator GET => PASS 200/ok
+E[pglite/fixed] E1 FRESH restricted creator GET -> 404 NOT_FOUND, no write => PASS 404/NOT_FOUND want 404/NOT_FOUND
+E[pglite/fixed] E1 REPLAY identical GET -> 404 NOT_FOUND, no write => PASS 404/NOT_FOUND want 404/NOT_FOUND
+E[pglite/fixed] E1 variant cross-guardian GET 404 => PASS 404/NOT_FOUND want 404/NOT_FOUND
+E[pglite/fixed] E1 variant UPPER-CASE id GET 404 => PASS 404/NOT_FOUND want 404|422
+E[pglite/fixed] E1 variant unknown uuid GET 404 => PASS 404/NOT_FOUND want 404
+E[pglite/fixed] E1 list hides restricted creator rows (RF-4) => PASS 200/ok
+E[pglite/fixed] E1 no auto-void: grant row still active => PASS active
+E[pglite/fixed] E1 trigger=ended relationship FRESH GET 404 => PASS 404/NOT_FOUND want 404/NOT_FOUND
+E[pglite/fixed] E1 trigger=ended relationship REPLAY GET 404 => PASS 404/NOT_FOUND want 404/NOT_FOUND
+▶ P2-125s r2 E1-E18 (pglite, fixed)
+  ✔ E1 GET /v1/delegations/:id — restricted/ineligible creator: fresh + replay + variants (359.58565ms)
+E[pglite/fixed] E2 FRESH restricted revoke -> 404, no write => PASS 404/NOT_FOUND want 404/NOT_FOUND
+E[pglite/fixed] E2 REPLAY same key restricted revoke -> 404, no write => PASS 404/NOT_FOUND want 404/NOT_FOUND
+E[pglite/fixed] E2 FRESH new key restricted revoke -> 404 => PASS 404/NOT_FOUND want 404/NOT_FOUND
+E[pglite/fixed] E2 no auto-void (state active) => PASS 
+E[pglite/fixed] E2 positive-control eligible revoke 200 => PASS 200/ok
+E[pglite/fixed] E2 REPLAY of earlier legitimate success after restriction does not return fresh 200 (Q-RF5-B fail-closed working rule; policy pending Chandra) => PASS 404/NOT_FOUND
+E[pglite/fixed] E2 consumed (committed) grant revoke refused, grant/commit history intact => PASS 409/VERSION_CONFLICT
+  ✔ E2 POST /v1/delegations/:id/revoke — restricted/ineligible creator: fresh + replay (208.347646ms)
+E[pglite/fixed] E3 positive-control eligible resolve not unavailable => PASS 200/eligible eligible
+E[pglite/fixed] E3 positive-control eligible mint 200 => PASS 200/eligible
+E[pglite/fixed] E3 FRESH resolve after restriction -> outcome unavailable, no write (no qr_presentation insert) => PASS 200/unavailable out=unavailable diff=
+E[pglite/fixed] E3 REPLAY resolve after restriction -> outcome unavailable, no write (no qr_presentation insert) => PASS 200/unavailable out=unavailable diff=
+E[pglite/fixed] E3 FRESH approve-access after restriction -> outcome unavailable, no write (no qr_presentation insert) => PASS 200/unavailable out=unavailable diff=
+E[pglite/fixed] E3 REPLAY approve-access after restriction -> outcome unavailable, no write (no qr_presentation insert) => PASS 200/unavailable out=unavailable diff=
+E[pglite/fixed] E3 FRESH mint after restriction -> outcome unavailable, no write (no qr_presentation insert) => PASS 200/unavailable out=unavailable diff=
+E[pglite/fixed] E3 REPLAY mint after restriction -> outcome unavailable, no write (no qr_presentation insert) => PASS 200/unavailable out=unavailable diff=
+E[pglite/fixed] E3 FRESH renew after restriction -> outcome unavailable, no write (no qr_presentation insert) => PASS 200/unavailable out=unavailable diff=
+E[pglite/fixed] E3 REPLAY renew after restriction -> outcome unavailable, no write (no qr_presentation insert) => PASS 200/unavailable out=unavailable diff=
+E[pglite/fixed] E3 REPLAY of the earlier mint idempotency key after restriction -> unavailable, no new presentation => PASS 200/unavailable out=unavailable diff=
+E[pglite/fixed] E3 trigger=ended relationship FRESH mint -> unavailable => PASS 200/unavailable
+E[pglite/fixed] E3 revoked grant FRESH mint -> not eligible (outcome unavailable|revoked), no presentation/write => PASS 200/revoked out=revoked diff=
+  ✔ E3 claim resolve / approve / mint / renew — fresh + replay (inc. same idempotency key) (446.552944ms)
+E[pglite/fixed] E4 positive-control validate valid:true => PASS 200/ok
+E[pglite/fixed] E4 REPLAY same key after restriction -> valid:false, no write => PASS 200/valid:false:GRANT_NOT_ACTIVE want 200/valid:false
+E[pglite/fixed] E4 FRESH validate on new visit with restricted creator -> valid:false; only an idempotency_record row may be added (no party/qr/delegation/reservation write) => PASS 200/valid:false:WRONG_SCOPE want 200/valid:false
+E[pglite/fixed] E4 REPLAY of that fresh validate (new key) -> valid:false, no write => PASS 200/valid:false:WRONG_SCOPE want 200/valid:false
+E[pglite/fixed] E4 revoked grant FRESH validate -> valid:false, no write => PASS 200/valid:false:GRANT_REVOKED want 200/valid:false
+E[pglite/fixed] E4 expired presentation FRESH validate -> valid:false (variant) => PASS 200/valid:false:QR_EXPIRED want 200/valid:false
+E[pglite/fixed] E4 variant UPPER-CASE visitId -> 422 before any DB read, no write => PASS 422/VALIDATION want 422
+E[pglite/fixed] E4 variant unknown token -> valid:false, no write => PASS 200/valid:false:QR_UNKNOWN want 200/valid:false
+E[pglite/fixed] E4 variant cross-school actor header -> refused, no write => PASS 403/CROSS_SCHOOL_DENIED want 400|401|403|404|409|422
+E[pglite/fixed] E4 edge/device path => N/A cloud-api only: QR validate is cloud HTTP; services/edge has no validate/commit client (code-read: grep services/edge/src for reserve|commit|validate = none)
+  ✔ E4 POST /v1/qr-presentations/validate — fresh + replay + variants (392.532598ms)
+E[pglite/fixed] E5 positive-control eligible reserve 200 => PASS 200/ok
+E[pglite/fixed] E5 REPLAY same key after restriction -> 409, no write => PASS 409/VISIT_MISMATCH want 409
+E[pglite/fixed] E5 FRESH new key after restriction -> 409, no reservation row => PASS 409/VISIT_MISMATCH want 409
+E[pglite/fixed] E5 trigger=ended relationship FRESH -> 409 => PASS 409/VISIT_MISMATCH want 409
+E[pglite/fixed] E5 revoked grant FRESH -> 4xx => PASS 409/VISIT_MISMATCH want 403|404|409
+E[pglite/fixed] E5 variant malformed delegationId: refused (4xx or generic 500), no write, no body leak => PASS 500/INTERNAL body={"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mwe5y9j6_h1qw2p"} diff=
+E[pglite/fixed] E5 variant malformed delegationId must be 4xx not 5xx (NF-19) => FINDING 500/INTERNAL
+  ✔ E5 delegation reserve-release — fresh + replay (ineligible creator / ended relationship) (294.746492ms)
+E[pglite/fixed] E6 [delegate] positive-control eligible reserve 200 => PASS 200/ok
+E[pglite/fixed] E6 [delegate] REPLAY same key after restriction -> 409, no write => PASS 409/VISIT_MISMATCH want 409
+E[pglite/fixed] E6 [delegate] FRESH new key after restriction -> 409, no write => PASS 409/VISIT_MISMATCH want 409
+E[pglite/fixed] E6 [delegate] trigger=ended relationship FRESH -> 409 => PASS 409/VISIT_MISMATCH want 409
+E[pglite/fixed] E6 [guardian] positive-control eligible reserve 200 => PASS 200/ok
+E[pglite/fixed] E6 [guardian] REPLAY same key after restriction -> 409, no write => PASS 409/VISIT_MISMATCH want 409
+E[pglite/fixed] E6 [guardian] FRESH new key after restriction -> 409, no write => PASS 409/VISIT_MISMATCH want 409
+E[pglite/fixed] E6 [guardian] trigger=ended relationship FRESH -> 409 => PASS 409/VISIT_MISMATCH want 409
+E[pglite/fixed] E6 variant UPPER-CASE visitId -> refused (404|409|422), no write => PASS 409/VISIT_MISMATCH want 404|409|422
+E[pglite/fixed] E6 variant no party recorded (visit without arrival) -> 4xx no write => PASS 409/VISIT_MISMATCH want 404|409
+  ✔ E6 party-neutral reserve-release — fresh + replay (436.439848ms)
+E[pglite/fixed] E7 [delegate] REPLAY earlier legitimate commit key after restriction -> 409 (fail-closed, Q-RF5-B working rule), no write => PASS 409/VISIT_MISMATCH want 409
+E[pglite/fixed] E7 [delegate] FRESH neutral commit of committed reservation after restriction -> 409, no write => PASS 409/ALREADY_CONSUMED want 409
+E[pglite/fixed] E7 [delegate] FRESH delegation commit after restriction -> 409, no write => PASS 409/ALREADY_CONSUMED want 409
+E[pglite/fixed] E7 [delegate] FRESH neutral commit of reserved-not-committed after restriction -> 409, no consumption => PASS 409/VISIT_MISMATCH want 409
+E[pglite/fixed] E7 [delegate] FRESH delegation commit after restriction -> 409, no consumption => PASS 409/VISIT_MISMATCH want 409
+E[pglite/fixed] E7 [delegate] no release_commit_id written => PASS 
+E[pglite/fixed] E7 [guardian] REPLAY earlier legitimate commit key after restriction -> 409 (fail-closed, Q-RF5-B working rule), no write => PASS 409/VISIT_MISMATCH want 409
+E[pglite/fixed] E7 [guardian] FRESH neutral commit of committed reservation after restriction -> 409, no write => PASS 409/ALREADY_CONSUMED want 409
+E[pglite/fixed] E7 [guardian] FRESH neutral commit of reserved-not-committed after restriction -> 409, no consumption => PASS 409/VISIT_MISMATCH want 409
+E[pglite/fixed] E7 [guardian] no release_commit_id written => PASS 
+E[pglite/fixed] E7 revoked grant FRESH delegation commit -> 409/4xx, no consumption => PASS 409/GRANT_REVOKED want 403|404|409
+E[pglite/fixed] E7 revoked grant REPLAY (same request again) -> same refusal, no write => PASS 409/GRANT_REVOKED want 403|404|409
+E[pglite/fixed] E7 grant window ended FRESH commit -> refused, no consumption => PASS 409/GRANT_NOT_ACTIVE want 403|404|409
+E[pglite/fixed] E7 variant malformed reservationId in delegation commit body -> 422 before DB read, no write (OBS-13) => PASS 422/VALIDATION want 422
+E[pglite/fixed] E7 REPLAY malformed reservationId (delegation commit) -> 422, no write => PASS 422/VALIDATION want 422
+E[pglite/fixed] E7 variant UPPER-CASE reservationId in delegation commit body -> 422, no write => PASS 422/VALIDATION want 422
+E[pglite/fixed] E7 variant malformed reservationId in neutral commit path -> 4xx (404|422), never 5xx, no write => PASS 404/RESERVATION_UNKNOWN want 404|422
+E[pglite/fixed] E7 OBS-9 class: UPPER-CASE reservationId in neutral commit path must be refused like sql.js (404/422); pg/PGlite fold case and execute the (legitimately authorized) commit => FINDING 200/ok diff=audit_event(36->37),idempotency_record(45->46),release_reservation(1->1)
+E[pglite/fixed] E7 case-variant commit is NOT a second release: lower-case commit of same reservation -> 409 ALREADY_CONSUMED => PASS 409/ALREADY_CONSUMED
+E[pglite/fixed] E7 exactly one release_commit for the reservation after case-variant commit => PASS 
+  ✔ E7 both commit routes — fresh + replay (942.463201ms)
+E[pglite/fixed] E8 REPLAY same handoff key after restriction -> 403 AUTHORIZATION_INVALID, no write => PASS 403/AUTHORIZATION_INVALID want 403/AUTHORIZATION_INVALID
+E[pglite/fixed] E8 FRESH handoff (new key) after restriction -> refused (403/409), no write => PASS 403/AUTHORIZATION_INVALID want 403|409
+E[pglite/fixed] E8 FRESH confirm-physical-handoff after restriction -> 403 AUTHORIZATION_INVALID, no write => PASS 403/AUTHORIZATION_INVALID want 403/AUTHORIZATION_INVALID
+E[pglite/fixed] E8 REPLAY confirm (same key, 1st) -> 403, no write => PASS 403/AUTHORIZATION_INVALID want 403/AUTHORIZATION_INVALID
+E[pglite/fixed] E8 REPLAY confirm (same key, 2nd) -> 403, no write => PASS 403/AUTHORIZATION_INVALID want 403/AUTHORIZATION_INVALID
+E[pglite/fixed] E8 commit history retained (no auto-void): grant consumed_release_commit kept => PASS {"x":"1cfcce07-47d6-436c-b3dd-57adabd4bb1f","state":"consumed"}
+E[pglite/fixed] E8 restricted-after-commit FRESH handoff (guardian party) -> 403, no write => PASS 403/AUTHORIZATION_INVALID want 403
+E[pglite/fixed] E8 Hold on ready student is not a release path (no release_commit_id) => PASS 200/ok
+  ✔ E8 Enhanced handoff / confirm-physical-handoff — fresh + replay; history kept (410.594754ms)
+E[pglite/fixed] E9 positive-control eligible guardian Standard handoff 200 with no ID/QR/verification => PASS 200/ok
+E[pglite/fixed] E9 REPLAY of that success after restriction -> 403 AUTHORIZATION_INVALID (fail-closed), no write => PASS 403/AUTHORIZATION_INVALID want 403/AUTHORIZATION_INVALID
+E[pglite/fixed] E9 FRESH restricted guardian Standard handoff -> 403 AUTHORIZATION_INVALID, no write => PASS 403/AUTHORIZATION_INVALID want 403/AUTHORIZATION_INVALID
+E[pglite/fixed] E9 REPLAY (same request again) -> 403, no write => PASS 403/AUTHORIZATION_INVALID want 403/AUTHORIZATION_INVALID
+E[pglite/fixed] E9 trigger=ended relationship FRESH -> 403, no write => PASS 403/AUTHORIZATION_INVALID want 403/AUTHORIZATION_INVALID
+E[pglite/fixed] E9 delegate-party Standard handoff, creator restricted FRESH -> 403, no write => PASS 403/AUTHORIZATION_INVALID want 403/AUTHORIZATION_INVALID
+E[pglite/fixed] E9 setup hold 200 => PASS 200/ok
+E[pglite/fixed] E9 held student FRESH Standard handoff -> 403 NOT_READY, no write => PASS 403/NOT_READY want 403/NOT_READY
+E[pglite/fixed] E9 held student REPLAY -> 403 NOT_READY, no write => PASS 403/NOT_READY want 403/NOT_READY
+E[pglite/fixed] E9 C1: no mandatory driver ID/QR in Standard (no verificationId needed) => PASS 200/ok
+E[pglite/fixed] E9 alt route batch /v1/batches/:id/authorize-exit => N/A CODE-READ: batchService only runs request_staging on student_dismissal (batchService.ts:~395); no release_commit_id / release_authorized write; handoff is the only Standard release writer (dismissalService.ts:627)
+E[pglite/fixed] E9 alt route RCC override => N/A CODE-READ: no override route in app.printRoutes(); exceptionsService has no UPDATE student_dismissal; Hold/Retain/return-to-class cannot authorize a release
+  ✔ E9 Standard handoff (C1) — fresh + replay + alternate routes (428.095508ms)
+E[pglite/fixed] E10 positive-control eligible create 201 => PASS 201/ok
+E[pglite/fixed] E10 REPLAY create key after restriction -> 409 PICKUP_RESTRICTED, no write => PASS 409/PICKUP_RESTRICTED want 409/PICKUP_RESTRICTED
+E[pglite/fixed] E10 FRESH create after restriction -> 409 PICKUP_RESTRICTED, no write => PASS 409/PICKUP_RESTRICTED want 409/PICKUP_RESTRICTED
+E[pglite/fixed] E10 positive-control eligible verification 200/201 => PASS 201/ok
+E[pglite/fixed] E10 REPLAY driver-verification key after restriction -> refused (no fresh success), no write => PASS 403/AUTHORIZATION_INVALID want 403|409|422
+E[pglite/fixed] E10 FRESH driver-verification after restriction -> refused, no write => PASS 403/AUTHORIZATION_INVALID want 403|409|422
+E[pglite/fixed] E10 E3/E4/E5/E6/E7/E8/E9 each contain an explicit replay step (see their lines) => PASS 
+  ✔ E10 idempotency replay after ineligibility — create delegation / driver verification (other lines in E3-E9) (207.959097ms)
+E[pglite/fixed] E11 missing reason -> 422, no write => PASS 422/REASON_REQUIRED want 422
+E[pglite/fixed] E11 missing responsibleStaffId -> 422, no write => PASS 422/RESPONSIBLE_STAFF_REQUIRED want 422
+E[pglite/fixed] E11 guardian role cannot return-to-class -> 403 => PASS 403/ROLE_DENIED want 403
+E[pglite/fixed] E11 FRESH return-to-class from release_authorized -> 200 releasePermissionInvalidated => PASS 200/ok
+E[pglite/fixed] E11 REPLAY same key -> 200 same body, no write => PASS 200/ok want 200
+E[pglite/fixed] E11 history kept: original commit stored in invalidated_release_commit_id, live release_commit_id NULL => PASS {"c":null,"i":"69daa196-7b96-493f-8bfa-dbd07785ee71","t":"2026-11-12T23:12:50.715Z"}
+E[pglite/fixed] E11 old handoff key REPLAY after return -> refused (no restored permission), no write => PASS 409/RESERVATION_EXPIRED want 403|409
+E[pglite/fixed] E11 FRESH handoff with old verification -> refused, no write => PASS 403/DRIVER_VERIFICATION_REQUIRED want 403|409
+E[pglite/fixed] E11 old commit key REPLAY -> refused => PASS 409/RESERVATION_EXPIRED want 409
+E[pglite/fixed] E11 FRESH confirm-physical-handoff with invalidated commit -> refused, no write => PASS 409/RELEASE_COMMIT_MISMATCH want 403|409
+E[pglite/fixed] E11 state after return-to-class is expected (not release_authorized) => PASS expected
+E[pglite/fixed] E11 FRESH reserve after return-to-class (new authorization) 200 => PASS 200/ok
+E[pglite/fixed] E11 fresh commit+verify+handoff+confirm all 200 after return => PASS 200/ok 200/ok 200/ok
+E[pglite/fixed] E11 exactly one handed_over for the student => PASS 
+E[pglite/fixed] E11 return-to-class after physical handoff -> 409 HANDOFF_ALREADY_CONFIRMED, handed_over untouched, no write => PASS 409/HANDOFF_ALREADY_CONFIRMED want 409/HANDOFF_ALREADY_CONFIRMED
+  ✔ E11 return-to-class — invalidation, replay, fresh checks, handoff never erased (559.90262ms)
+E[pglite/fixed] E12 FRESH takeover while delegate pass live -> 409 TAKEOVER_NOT_ELIGIBLE, no write => PASS 409/TAKEOVER_NOT_ELIGIBLE want 409/TAKEOVER_NOT_ELIGIBLE
+E[pglite/fixed] E12 REPLAY same key -> 409 TAKEOVER_NOT_ELIGIBLE, no write => PASS 409/TAKEOVER_NOT_ELIGIBLE want 409/TAKEOVER_NOT_ELIGIBLE
+E[pglite/fixed] E12 dead grant + LIVE reservation FRESH -> 409 TAKEOVER_NOT_ELIGIBLE, no write => PASS 409/TAKEOVER_NOT_ELIGIBLE want 409/TAKEOVER_NOT_ELIGIBLE
+E[pglite/fixed] E12 restricted guardian takeover FRESH -> refused, no write => PASS 409/PICKUP_RESTRICTED want 403|409
+E[pglite/fixed] E12 FRESH takeover after dead pass + expired reservation -> 200 grantRevived:false => PASS 200/ok
+E[pglite/fixed] E12 REPLAY takeover key -> 200 same body, no new party write => PASS 200/ok want 200
+E[pglite/fixed] E12 visit_party now guardian-bound; delegation_id cleared; superseding audit written => PASS 
+E[pglite/fixed] E12 old grant NOT revived (still revoked) and history kept => PASS 
+E[pglite/fixed] E12 old delegate commit after takeover -> refused, no write => PASS 409/RESERVATION_EXPIRED want 403|404|409
+E[pglite/fixed] E12 old delegate FRESH reserve after takeover -> refused, no write => PASS 409/VISIT_MISMATCH want 403|404|409
+E[pglite/fixed] E12 old delegate QR validate after takeover -> valid:false or conflict; only an idempotency_record row may be added => PASS 200/valid:false:GRANT_REVOKED want 200|409
+E[pglite/fixed] E12 second takeover by a different guardian -> 409 VISIT_PARTY_CONFLICT, no write => PASS 409/VISIT_PARTY_CONFLICT want 409/VISIT_PARTY_CONFLICT
+E[pglite/fixed] E12 after physical handoff takeover -> 409 (HANDOFF_ALREADY_CONFIRMED/NOT_ELIGIBLE), no write => PASS 409/HANDOFF_ALREADY_CONFIRMED want 409
+  ✔ E12 O2 takeover — fresh + replay; dead-only; no revival (623.129629ms)
+E[pglite/fixed] E13 FRESH second guardian arrival on delegate-bound visit -> 409 VISIT_PARTY_CONFLICT, no write => PASS 409/VISIT_PARTY_CONFLICT want 409/VISIT_PARTY_CONFLICT
+E[pglite/fixed] E13 REPLAY same key -> 409 VISIT_PARTY_CONFLICT, no write => PASS 409/VISIT_PARTY_CONFLICT want 409/VISIT_PARTY_CONFLICT
+E[pglite/fixed] E13 FRESH different guardian on guardian-bound visit -> 409 VISIT_PARTY_CONFLICT => PASS 409/VISIT_PARTY_CONFLICT want 409/VISIT_PARTY_CONFLICT
+E[pglite/fixed] E13 same guardian re-arrival is an idempotent success (not a conflict) => PASS 200/ok
+  ✔ E13 Q3 second party — fresh + replay (166.897305ms)
+E[pglite/fixed] E14 FRESH accept after deny -> refused, no write => PASS 409/INVITATION_NOT_OPEN want 404|409|410
+E[pglite/fixed] E14 REPLAY accept after deny -> refused, no write => PASS 409/INVITATION_NOT_OPEN want 404|409|410
+E[pglite/fixed] E14 no relationship after deny+accept => PASS 
+E[pglite/fixed] E14 FRESH accept after expiry -> refused, no relationship => PASS 409/INVITATION_EXPIRED want 404|409|410
+E[pglite/fixed] E14 no relationship after expiry => PASS 
+E[pglite/fixed] E14 positive-control accept 200 => PASS 200/ok
+E[pglite/fixed] E14 REPLAY of consumed accept token (new key) -> refused, no extra write => PASS 409/INVITATION_TOKEN_CONSUMED want 404|409|410
+E[pglite/fixed] E14 OBSERVATION accept REPLAY (same key as earlier success) after later deny: status+body recorded; NO write, NO relationship (Q-RF5-B class; policy pending Chandra) => PASS 200/ok body={"note":null,"state":"pending_school_approval","version":2,"familyId":null,"schoolId":"22222222-2222-4222-8222-222222222201","createdAt":"2026-11-12T23:12:52.03 diff=
+E[pglite/fixed] E14 no relationship after accept→deny => PASS 
+E[pglite/fixed] E14 wrong user presenting token -> refused, no write => PASS 403/INVITATION_NOT_YOURS want 403|404|409
+  ✔ E14 invitation accept after deny / expiry / consume — fresh + replay (334.930418ms)
+E[pglite/fixed] E15 FRESH approve without accept -> 409 INVITATION_NOT_ACCEPTED, no write => PASS 409/INVITATION_NOT_ACCEPTED want 409/INVITATION_NOT_ACCEPTED
+E[pglite/fixed] E15 REPLAY same key -> 409 INVITATION_NOT_ACCEPTED, no write (refusal not stored as success) => PASS 409/INVITATION_NOT_ACCEPTED want 409/INVITATION_NOT_ACCEPTED
+E[pglite/fixed] E15 no relationship without accept => PASS 
+E[pglite/fixed] E15 accept 200 => PASS 200/ok
+E[pglite/fixed] E15 approve after accept (same key as earlier refusal) -> 200 (refusal did not poison key) => PASS 200/ok
+E[pglite/fixed] E15 REPLAY approve success -> 200 replay, no write => PASS 200/ok want 200
+E[pglite/fixed] E15 FRESH approve after deny -> 409, no relationship => PASS 409/INVITATION_NOT_OPEN want 409
+E[pglite/fixed] E15 REPLAY approve after deny -> 409, no relationship => PASS 409/INVITATION_NOT_OPEN want 409
+E[pglite/fixed] E15 no relationship after accept→deny→approve attempts => PASS 
+  ✔ E15 Q5 approve without acceptance — fresh + replay (271.669135ms)
+E[pglite/fixed] E16 FRESH forged driverPersonId on guardian visit -> 422 DRIVER_PERSON_MISMATCH before any insert => PASS 422/DRIVER_PERSON_MISMATCH want 422/DRIVER_PERSON_MISMATCH
+E[pglite/fixed] E16 REPLAY same key -> 422 DRIVER_PERSON_MISMATCH, no insert => PASS 422/DRIVER_PERSON_MISMATCH want 422/DRIVER_PERSON_MISMATCH
+E[pglite/fixed] E16 UPPER-CASE variant of the validated guardian id -> not accepted as a different identity / no dup insert => PASS 422/DRIVER_PERSON_MISMATCH want 200|201|422
+E[pglite/fixed] E16 another real guardian id (not the visit party) -> 422 DRIVER_PERSON_MISMATCH, no insert => PASS 422/DRIVER_PERSON_MISMATCH want 422/DRIVER_PERSON_MISMATCH
+E[pglite/fixed] E16 positive-control validated guardian id accepted => PASS 201/ok
+E[pglite/fixed] E16 delegate visit: creator guardian id (not delegation id) -> 422 DRIVER_PERSON_MISMATCH, no insert => PASS 422/DRIVER_PERSON_MISMATCH want 422/DRIVER_PERSON_MISMATCH
+E[pglite/fixed] E16 delegate visit: forged id -> 422 => PASS 422/DRIVER_PERSON_MISMATCH want 422/DRIVER_PERSON_MISMATCH
+E[pglite/fixed] E16 delegate visit: actual delegation id accepted => PASS 201/ok
+E[pglite/fixed] E16 person_ref stored equals the server-resolved party (no client id trusted) => PASS 
+E[pglite/fixed] E16 REPLAY old delegate verification after takeover -> refused (no relabel), no write => PASS 422/DRIVER_PERSON_MISMATCH want 409|422|403
+E[pglite/fixed] E16 PF-2: no authorized_driver write route (fail-closed): person binding does not use authorized_driver => PASS route list has no authorized_driver writer (printRoutes); verification binds to visit_party
+  ✔ E16 NF-14 driver person binding — fresh + replay + variants (418.529036ms)
+E[pglite/fixed] E17 FRESH bad id "not-a-uuid" across 11 use routes: every route refuses (4xx, or generic 500 body with no SQL/uuid/stack leak), no write => PASS 404,422,500,404,404,500,500,500,500,500,404 leak=false diff=
+E[pglite/fixed] E17 FRESH bad id "not-a-uuid": no 5xx on any use route (NF-19) => FINDING POST delegations/not-a-uuid=500 | POST dismissals/not-a-uuid=500 | POST dismissals/not-a-uuid=500 | POST dismissals/not-a-uuid=500 | POST visits/not-a-uuid=500 | POST visits/not-a-uuid=500
+E[pglite/fixed] E17 REPLAY bad id "not-a-uuid" across 11 use routes: every route refuses (4xx, or generic 500 body with no SQL/uuid/stack leak), no write => PASS 404,422,500,404,404,500,500,500,500,500,404 leak=false diff=
+E[pglite/fixed] E17 REPLAY bad id "not-a-uuid": no 5xx on any use route (NF-19) => FINDING POST delegations/not-a-uuid=500 | POST dismissals/not-a-uuid=500 | POST dismissals/not-a-uuid=500 | POST dismissals/not-a-uuid=500 | POST visits/not-a-uuid=500 | POST visits/not-a-uuid=500
+E[pglite/fixed] E17 FRESH bad id "00000000-0000-" across 11 use routes: every route refuses (4xx, or generic 500 body with no SQL/uuid/stack leak), no write => PASS 404,404,404,404,404,404,404,404,404,404,404 leak=false diff=
+E[pglite/fixed] E17 FRESH bad id "00000000-0000-": no 5xx on any use route (NF-19) => PASS 
+E[pglite/fixed] E17 REPLAY bad id "00000000-0000-" across 11 use routes: every route refuses (4xx, or generic 500 body with no SQL/uuid/stack leak), no write => PASS 404,404,404,404,404,404,404,404,404,404,404 leak=false diff=
+E[pglite/fixed] E17 REPLAY bad id "00000000-0000-": no 5xx on any use route (NF-19) => PASS 
+E[pglite/fixed] E17 FRESH bad id "' OR 1=1 --" across 11 use routes: every route refuses (4xx, or generic 500 body with no SQL/uuid/stack leak), no write => PASS 404,422,500,404,404,500,500,500,500,500,404 leak=false diff=
+E[pglite/fixed] E17 FRESH bad id "' OR 1=1 --": no 5xx on any use route (NF-19) => FINDING POST delegations/'%20OR%201%3D1%20--=500 | POST dismissals/'%20OR%201%3D1%20--=500 | POST dismissals/'%20OR%201%3D1%20--=500 | POST dismissals/'%20OR%201%3D1%20--=500 | POST visits/'%20OR%201%3D1%20--=500 | POST visits/'%20OR%201%3D1%20--=500
+E[pglite/fixed] E17 REPLAY bad id "' OR 1=1 --" across 11 use routes: every route refuses (4xx, or generic 500 body with no SQL/uuid/stack leak), no write => PASS 404,422,500,404,404,500,500,500,500,500,404 leak=false diff=
+E[pglite/fixed] E17 REPLAY bad id "' OR 1=1 --": no 5xx on any use route (NF-19) => FINDING POST delegations/'%20OR%201%3D1%20--=500 | POST dismissals/'%20OR%201%3D1%20--=500 | POST dismissals/'%20OR%201%3D1%20--=500 | POST dismissals/'%20OR%201%3D1%20--=500 | POST visits/'%20OR%201%3D1%20--=500 | POST visits/'%20OR%201%3D1%20--=500
+E[pglite/fixed] E17 FRESH bad id "28F6173E-AA43-" across 11 use routes: every route refuses (4xx, or generic 500 body with no SQL/uuid/stack leak), no write => PASS 404,422,404,404,404,404,404,404,404,404,404 leak=false diff=
+E[pglite/fixed] E17 FRESH bad id "28F6173E-AA43-": no 5xx on any use route (NF-19) => PASS 
+E[pglite/fixed] E17 REPLAY bad id "28F6173E-AA43-" across 11 use routes: every route refuses (4xx, or generic 500 body with no SQL/uuid/stack leak), no write => PASS 404,422,404,404,404,404,404,404,404,404,404 leak=false diff=
+E[pglite/fixed] E17 REPLAY bad id "28F6173E-AA43-": no 5xx on any use route (NF-19) => PASS 
+E[pglite/fixed] E17 FRESH bad id "aaaaaaaaaaaaaa" across 11 use routes: every route refuses (4xx, or generic 500 body with no SQL/uuid/stack leak), no write => PASS 414,414,414,414,414,414,414,414,414,414,414 leak=false diff=
+E[pglite/fixed] E17 FRESH bad id "aaaaaaaaaaaaaa": no 5xx on any use route (NF-19) => PASS 
+E[pglite/fixed] E17 REPLAY bad id "aaaaaaaaaaaaaa" across 11 use routes: every route refuses (4xx, or generic 500 body with no SQL/uuid/stack leak), no write => PASS 414,414,414,414,414,414,414,414,414,414,414 leak=false diff=
+E[pglite/fixed] E17 REPLAY bad id "aaaaaaaaaaaaaa": no 5xx on any use route (NF-19) => PASS 
+E[pglite/fixed] E17 cross-school actor/commit and by-id GET refused (4xx) — no write => PASS 404/RESERVATION_UNKNOWN 403/CROSS_SCHOOL_DENIED
+E[pglite/fixed] E17 cross-student: reserve for a student not on the visit -> 4xx => PASS 409/VISIT_MISMATCH
+  ✔ E17 cross-school / cross-student / bad-id variants across every use route — fresh + replay (760.363964ms)
+E[pglite/fixed] E18 setup reserve 200 => PASS 200/ok
+E[pglite/fixed] E18 first commit 200 => PASS 200/ok
+E[pglite/fixed] E18 FRESH second commit same reservation -> 409 ALREADY_CONSUMED, no write => PASS 409/ALREADY_CONSUMED want 409/ALREADY_CONSUMED
+E[pglite/fixed] E18 REPLAY first commit key -> 200 replay identical commit id (not a 2nd release) => PASS 200/ok
+E[pglite/fixed] E18 exactly one committed reservation for the student on this date => PASS 
+E[pglite/fixed] E18 FRESH second visit for released student same session refused 4xx (INV-01 DISMISSAL_EXISTS) => PASS 409/DISMISSAL_EXISTS
+E[pglite/fixed] E18 REPLAY second visit -> refused again, no write => PASS 409/DISMISSAL_EXISTS want 409|422
+E[pglite/fixed] E18 FRESH second session start on same date -> 409 SESSION_DATE_ACTIVE => PASS 409/SESSION_DATE_ACTIVE
+E[pglite/fixed] E18 REPLAY second session start -> 409 SESSION_DATE_ACTIVE, no write => PASS 409/SESSION_DATE_ACTIVE want 409/SESSION_DATE_ACTIVE
+E[pglite/fixed] E18 FRESH replacement-session start after the dated session was closed -> 409 INVALID_STATE (reopen instead), no write => PASS 409/INVALID_STATE want 409/INVALID_STATE
+E[pglite/fixed] E18 REPLAY replacement start -> 409 INVALID_STATE, no write => PASS 409/INVALID_STATE want 409/INVALID_STATE
+E[pglite/fixed] E18 legacy fixture: Riley committed in session X via API => PASS 200/ok 200/ok
+E[pglite/fixed] E18 FRESH commit in operational session Y for a student already committed in CLOSED session X -> 409 ALREADY_CONSUMED => PASS reserve=200/ok commit=409/ALREADY_CONSUMED
+E[pglite/fixed] E18 REPLAY that loser (same key) -> 409 ALREADY_CONSUMED again, no write => PASS 409/ALREADY_CONSUMED want 409/ALREADY_CONSUMED
+E[pglite/fixed] E18 exactly ONE committed release for Riley on the date => PASS 
+E[pglite/fixed] E18 OBS-13 malformed reservationId (delegation commit) -> 422 before any DB read, no idempotency record => PASS 422/VALIDATION want 422
+E[pglite/fixed] E18 OBS-13 REPLAY -> 422 again, no write => PASS 422/VALIDATION want 422
+E[pglite/fixed] LINES {"E1":"PASS(10 checks)","E2":"PASS(7 checks)","E3":"PASS(13 checks)","E4":"PASS(9 checks)","E5":"PASS(6 checks)","E6":"PASS(10 checks)","E7":"PASS(19 checks)","E8":"PASS(8 checks)","E9":"PASS(10 checks)","E10":"PASS(7 checks)","E11":"PASS(15 checks)","E12":"PASS(13 checks)","E13":"PASS(4 checks)","E14":"PASS(10 checks)","E15":"PASS(9 checks)","E16":"PASS(11 checks)","E17":"PASS(18 checks)","E18":"PASS(17 checks)"}
+E[pglite/fixed] BAD(0)=[]
+E[pglite/fixed] FINDINGS(6) exit 3 = known open finding(s), not a regression: ["E5 variant malformed delegationId must be 4xx not 5xx (NF-19): 500/INTERNAL","E7 OBS-9 class: UPPER-CASE reservationId in neutral commit path must be refused like sql.js (404/422); pg/PGlite fold case and execute the (legitimately authorized) commit: 200/ok diff=audit_event(36->37),idempotency_record(45->46),release_reservation(1->1)","E17 FRESH bad id \"not-a-uuid\": no 5xx on any use route (NF-19): POST delegations/not-a-uuid=500 | POST dismissals/not-a-uuid=500 | POST dismissals/not-a-uuid=500 | POST dismissals/not-a-uuid=500 | POST visits/not-a-uuid=500 | POST visits/not-a-uuid=500","E17 REPLAY bad id \"not-a-uuid\": no 5xx on any use route (NF-19): POST delegations/not-a-uuid=500 | POST dismissals/not-a-uuid=500 | POST dismissals/not-a-uuid=500 | POST dismissals/not-a-uuid=500 | POST visits/not-a-uuid=500 | POST visits/not-a-uuid=500","E17 FRESH bad id \"' OR 1=1 --\": no 5xx on any use route (NF-19): POST delegations/'%20OR%201%3D1%20--=500 | POST dismissals/'%20OR%201%3D1%20--=500 | POST dismissals/'%20OR%201%3D1%20--=500 | POST dismissals/'%20OR%201%3D1%20--=500 | POST visits/'%20OR%201%3D1%20--=500 | POST visits/'%20OR%201%3D1%20--=500","E17 REPLAY bad id \"' OR 1=1 --\": no 5xx on any use route (NF-19): POST delegations/'%20OR%201%3D1%20--=500 | POST dismissals/'%20OR%201%3D1%20--=500 | POST dismissals/'%20OR%201%3D1%20--=500 | POST dismissals/'%20OR%201%3D1%20--=500 | POST visits/'%20OR%201%3D1%20--=500 | POST visits/'%20OR%201%3D1%20--=500"]
+  ✔ E18 per-student per-date release (NF-18) — fresh + replay; losers ALREADY_CONSUMED; OBS-13 (563.669569ms)
+✔ P2-125s r2 E1-E18 (pglite, fixed) (9674.522807ms)
+✖ tests/security/p2-125s-r2-elines.test.mts (9908.789661ms)
+ℹ tests 19
+ℹ suites 1
+ℹ pass 18
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 9914.699496
+
+✖ failing tests:
+
+test at tests/security/p2-125s-r2-elines.test.mts:1:1
+✖ tests/security/p2-125s-r2-elines.test.mts (9908.789661ms)
+  'test failed'
+# EXIT 1 2026-11-12 17:12:54 CST
