@@ -1,0 +1,35 @@
+{
+  "at_CT": "2026-11-12T17:28:53.329965-06:00",
+  "productCommit": "d0d25eb5484a4c008ad4c602c97b30c107790f42",
+  "qaHead": "d0d25eb5484a4c008ad4c602c97b30c107790f42",
+  "branch": "task/P2-126-qa",
+  "commands": [
+    "git merge --ff-only d0d25eb5",
+    "npm ci",
+    "for p in domain api-client device-adapters ui; do npm run build -w @rideguard/$p; done; npm run build -w @rideguard/cloud-api",
+    "CLOUD_DB_DRIVER=pg CLOUD_DATABASE_URL=postgresql://rg_qa_p2126c:<closed-port-dummy>@127.0.0.1:55741/rg_closed_port_control node infra/tcp-postgres/migrate.mjs",
+    "RG_QA_PG_PORT=55740 RG_QA_PG_ROOT=/tmp/rg-qa-p2126c-pg RG_QA_PG_USER=rg_qa_p2126c RG_QA_PG_NATIVE=.../embedded-pg-18.4/.../native bash tests/acceptance/p2-085/throwaway-pg.sh start"
+  ],
+  "exitCodes": [
+    0,
+    0,
+    0,
+    1,
+    0
+  ],
+  "closedPortControl": {
+    "port": 55741,
+    "exit": 1,
+    "result": "ECONNREFUSED",
+    "fallbackKeywords": "none",
+    "log": "closed-port-migrate.txt"
+  },
+  "database": "PostgreSQL 18.4 TCP 127.0.0.1:55740",
+  "apiPorts": [
+    45740,
+    45741
+  ],
+  "auth": "signed-synthetic",
+  "clock": "host runtime; America/Chicago; not frozen",
+  "oracle": "tests/acceptance/p2-126b/rulings.mts consumed-verification-fresh left unmodified"
+}
