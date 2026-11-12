@@ -197,7 +197,7 @@ describe('1 A2 server enforcement', { concurrency: 1 }, () => {
     effectsBefore = await effectsSnapshot();
     const auditBefore = await count(h.db, `SELECT COUNT(*) AS c FROM audit_event WHERE action = 'session_reopen' AND entity_id = ?`, [S.sessionId]);
     expectCode(await call('POST', `/v1/sessions/${S.sessionId}/reopen`, QA.adminA, { expectedVersion: S.version }), 422, null, '1', 'reopen without reason');
-    const r = await call('POST', `/v1/sessions/${S.sessionId}/reopen`, QA.adminA, { expectedVersion: S.version, reason: 'late_reconciliation_fix' });
+    const r = await call('POST', `/v1/sessions/${S.sessionId}/reopen`, QA.adminA, { expectedVersion: S.version, reason: 'Reconciliation found a late correction' });
     rec('1', 'reopen', '200 reopened; consts; same report id', { status: r.status, body: r.body && { ...r.body, session: r.body.session?.status } });
     assert.equal(r.status, 200, JSON.stringify(r.body));
     assert.equal(r.body.session.status, 'reopened');
@@ -216,7 +216,7 @@ describe('1 A2 server enforcement', { concurrency: 1 }, () => {
     const row = await h.db.get(`SELECT * FROM session_closure_report WHERE id = ?`, [S.report1]);
     assert.equal(JSON.stringify(row), S.report1Row);
     S.version = Number(r.body.session.version);
-    expectCode(await call('POST', `/v1/sessions/${S.sessionId}/reopen`, QA.adminA, { expectedVersion: S.version, reason: 'again' }), 409, 'NOT_CLOSED', '1', 'reopen a reopened session');
+    expectCode(await call('POST', `/v1/sessions/${S.sessionId}/reopen`, QA.adminA, { expectedVersion: S.version, reason: 'Reconciliation found a late correction' }), 409, 'NOT_CLOSED', '1', 'reopen a reopened session');
   });
 
   it('1f re-close creates a NEW report; the first report is byte-identical (RG016:48)', async () => {
@@ -259,7 +259,7 @@ describe('1 A2 server enforcement', { concurrency: 1 }, () => {
       expectCode(r, 403, label === 'guardian' ? null : 'ROLE_DENIED', '2', `reopen as ${label}`);
     }
     expectCode(await call('POST', `/v1/sessions/${sessionId}/reopen`, QA.adminA, { reason: 'x' }), 409, 'VERSION_REQUIRED', '3', 'reopen without expectedVersion');
-    expectCode(await call('POST', `/v1/sessions/${sessionId}/reopen`, QA.adminA, { expectedVersion: v2 - 1, reason: 'x' }), 409, 'STALE_VERSION', '3', 'reopen with stale expectedVersion');
+    expectCode(await call('POST', `/v1/sessions/${sessionId}/reopen`, QA.adminA, { expectedVersion: v2 - 1, reason: 'Reconciliation found a late correction' }), 409, 'STALE_VERSION', '3', 'reopen with stale expectedVersion');
     assert.equal((await sessionRow(sessionId))?.status, 'closed');
   });
 });

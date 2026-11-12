@@ -68,10 +68,19 @@ async function verification(db: DbClient, visit: string) {
     VALUES (?, ?, ?, 'staff_visual_id_check', 'p2085-synthetic-person', 1)`, [id, visit, IDS.userOakVerifier]);
   return id;
 }
+async function verifiedSeedDelegate(c:Ctx) {
+ const qr=await c.app.inject({method:'POST',url:'/v1/qr-presentations/validate',headers:headers(IDS.userOakVerifier,IDS.schoolOak,randomUUID()),payload:{opaqueToken:IDS.qrOpaqueTokenJordan,visitId:IDS.visitOakEnhanced}});
+ assert.equal(qr.statusCode,200,qr.body);assert.equal(qr.json().valid,true,qr.body);
+ const v=await c.app.inject({method:'POST',url:`/v1/visits/${IDS.visitOakEnhanced}/driver-verifications`,headers:headers(IDS.userOakVerifier,IDS.schoolOak,randomUUID()),payload:{expectedVersion:1,driverPersonId:IDS.delegationJordanActive,approvedMethod:'staff_visual_id_check',authorizationRevision:1}});
+ assert.equal(v.statusCode,201,v.body);
+ assert.equal(Number((await c.db.get<{n:number}>('SELECT count(*) AS n FROM release_reservation'))?.n),0,'R1 setup must not reserve/commit');
+ assert.equal((await c.db.get<{person_ref:string}>('SELECT person_ref FROM driver_verification WHERE id=?',[v.json().verificationId]))?.person_ref,IDS.delegationJordanActive);
+ return v.json().verificationId as string;
+}
 async function standardSession(db: DbClient) {
   const id = randomUUID();
   await db.run(`INSERT INTO dismissal_session (id, tenant_id, school_id, school_date, mode, policy_revision, status, version)
-    VALUES (?, ?, ?, ?, 'STANDARD', 1, 'active', 1)`, [id, IDS.tenant, IDS.schoolOak, SEED_SCHOOL_DATE]);
+    VALUES (?, ?, ?, ?, 'STANDARD', 1, 'active', 1)`, [id, IDS.tenant, IDS.schoolOak, new Date(Date.parse(SEED_SCHOOL_DATE+'T12:00:00Z')+86400000).toISOString().slice(0,10)]);
   return id;
 }
 async function dismissal(db: DbClient, session: string, visit: string | null) {
@@ -94,15 +103,17 @@ function refused(res: { statusCode: number }, what: string) {
 describe(`P2-085 G-R1 Enhanced handoff requires committed consumption (${DRIVER})`, { concurrency: 1 }, () => {
   it('R1-a seeded Enhanced dismissal + valid verification, NO reserve/commit -> 4xx, nothing changes (code TBD)', async () => {
     const c = await open();
+    const verificationId=await verifiedSeedDelegate(c);
     const before = await snapshot(c.db, IDS.dismissalJordanEnhanced);
-    const res = await handoff(c, IDS.dismissalJordanEnhanced, { visitId: IDS.visitOakEnhanced, verificationId: IDS.verificationJordanEnhanced });
+    const res = await handoff(c, IDS.dismissalJordanEnhanced, { visitId: IDS.visitOakEnhanced, verificationId });
     assert.equal(res.statusCode, 403, res.body); assert.equal(res.json().code, 'AUTHORIZATION_INVALID');
     assert.equal(await snapshot(c.db, IDS.dismissalJordanEnhanced), before, 'R-1: no state change');
   });
   it('R1-b same, naming the active (unconsumed) delegation without reserve/commit -> 4xx, delegation not consumed', async () => {
     const c = await open();
+    const verificationId=await verifiedSeedDelegate(c);
     const before = await snapshot(c.db, IDS.dismissalJordanEnhanced);
-    const res = await handoff(c, IDS.dismissalJordanEnhanced, { visitId: IDS.visitOakEnhanced, verificationId: IDS.verificationJordanEnhanced, delegationId: IDS.delegationJordanActive });
+    const res = await handoff(c, IDS.dismissalJordanEnhanced, { visitId: IDS.visitOakEnhanced, verificationId, delegationId: IDS.delegationJordanActive });
     assert.equal(res.statusCode, 403, res.body); assert.equal(res.json().code, 'AUTHORIZATION_INVALID');
     assert.equal(await snapshot(c.db, IDS.dismissalJordanEnhanced), before, 'R-1: no state change');
   });

@@ -1,0 +1,11 @@
+# Dependencies and boundaries
+
+Recorded decisions are input, not independently obtained approval. Q-RF5-A/B, guardian-on-foot PF2 and Q2 values remain UNAPPROVED. Working fail-closed behavior was tested, not approved as policy. Q1/Q2/Q4, custody, bypass, delegate-without-QR, unresolved RG016 remain outside scope. No audit purge or automatic retention was introduced/tested.
+
+Eleven explicit not-run variants and exact blockers are in case-matrix.json: school-local midnight and DST clock controls; final guardian-on-foot policy; person-specific authorized_driver mapping; Security NF14 closure; fresh delegate after return and concurrent fresh-delegate/stale permission; absent and dismissed-other public transition races; HTTP invitation-revoke race (DB-controlled race ran); visual browser regression. Canonical p2-080 additionally not-run: embedded-only harness does not support required TCP; no fallback used.
+
+RF5-CROSSPRODUCT-GAPS.json enumerates 177 additional unexecuted candidate terminal-state × consumer × replay cells, applicability UNCONFIRMED. These are a separate expansion ledger, not passed or silently inferred from the 77 RF5 variants. All 14 current consumers have fresh/replay restriction and expired-link probes; terminal QR, claim and takeover/return controls are narrower. E1–E18 contract themes are represented, but exhaustive Cartesian acceptance is NOT established. P1–P8 exact retained artifact IDs/rows and engine/0019 proof: artifact-inventory/ plus each HTTP run artifact-inventory.json. Historical Security prep inventory is policy input, not execution proof.
+
+Barrier races use 12 rounds and legal outcome assertions. This is dispatch synchronization, not proof of every possible database scheduler interleaving. Sequential refusals check business tables/outbox/signals separately from permitted audit/idempotency additions; no exhaustive per-event race cardinality claim where no contract supplied. Generic command records name TCP DB for all commands: unit and schema suites are NOT DB claims.
+
+Planning ETA was recorded in PROGRESS.md; no future run or calendar schedule was created. Synthetic-only; no production, hardware, real messages/push, demo seed/reset, remote publishing, or cloud execution.

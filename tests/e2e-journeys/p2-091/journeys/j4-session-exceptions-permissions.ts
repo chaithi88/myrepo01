@@ -82,13 +82,13 @@ export const J4: JourneyModule = {
       { id: 'J4.14', title: 'Reopen: rcc 403 ROLE_DENIED; admin 200 reopened with consts (no replay/restore/handoff change; report unchanged)', oracle: 'OpenAPI reopenSession consts',
         fn: async (c) => { const s = await sesVersion();
           const r1 = c.note('rcc reopen', await post(`/v1/sessions/${st.sessionId}/reopen`, ACT.rcc, { expectedVersion: s.version, reason: 'P2-091' })); expectStatus(r1, 403, 'ROLE_DENIED');
-          const r = c.note('reopen', await post(`/v1/sessions/${st.sessionId}/reopen`, ACT.admin, { expectedVersion: s.version, reason: 'P2-091 synthetic reopen' })); expectStatus(r, 200);
+          const r = c.note('reopen', await post(`/v1/sessions/${st.sessionId}/reopen`, ACT.admin, { expectedVersion: s.version, reason: 'Reconciliation found a late correction' })); expectStatus(r, 200);
           const b = r.body; const flat = { ...b, ...(b.session ?? {}) };
           check(b.replaysCommands === false && b.restoresConsumedAuthorizations === false && b.changesHandoffStatus === false && b.closureReportUnchanged === true, `consts ${JSON.stringify(b).slice(0, 300)}`);
           check((b.session?.status ?? flat.status) === 'reopened', 'status reopened'); check((b.closureReportId ?? b.session?.closureReportId) === st.report1, 'closureReportId should be the report being reopened'); } },
       { id: 'J4.15', title: 'Reopen again -> 409 NOT_CLOSED; second close -> 200 with a NEW closureReportId', oracle: 'OpenAPI reopen NOT_CLOSED; close of reopened session inserts another report',
         fn: async (c) => { let s = await sesVersion();
-          const r1 = c.note('reopen again', await post(`/v1/sessions/${st.sessionId}/reopen`, ACT.admin, { expectedVersion: s.version, reason: 'P2-091' })); expectStatus(r1, 409, 'NOT_CLOSED');
+          const r1 = c.note('reopen again', await post(`/v1/sessions/${st.sessionId}/reopen`, ACT.admin, { expectedVersion: s.version, reason: 'Reconciliation found a late correction' })); expectStatus(r1, 409, 'NOT_CLOSED');
           s = await sesVersion(); const r = c.note('close 2', await post(`/v1/sessions/${st.sessionId}/close`, ACT.admin, { expectedVersion: s.version, reconciliationReportId: st.rep, unresolvedCaseAcknowledgements: ack() }));
           expectStatus(r, 200); check(r.body.closureReport.closureReportId !== st.report1, 'second close reused closureReportId'); } },
       { id: 'J4.16', title: 'Enhanced session with a ready student cannot close -> 409 DISPOSITION_INCOMPLETE|RECONCILIATION_INCOMPLETE; unchanged', oracle: 'OpenAPI closeSession preconditions', independent: true,

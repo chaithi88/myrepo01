@@ -1,0 +1,99 @@
+TAP version 13
+# [migrate] Backend-owned schema → TCP Postgres (additive; no drop/reset)
+#   target: postgresql://rg_qa_p2126b:***@127.0.0.1:55626/rg_qa_p2126b_d203fa17c249403f
+# [migrate:rg_qa_p2126b_d203fa17c249403f] tables=48
+# [migrate:rg_qa_p2126b_d203fa17c249403f] applied: database/schema.sql, 0002_w1_006_observation_metadata.sql, 0003_p2_002_guardian_invitations.sql, 0004_p2_004_release_reservation.sql, 0005_p2_010_delegation_claim.sql, 0006_p2_014_invitation_accept_token.sql, 0007_p2_017_import_jobs.sql, 0008_p2_020a_pickup_plan_change.sql, 0009_p2_029a_pickup_plan_cancel_reason.sql, 0010_p2_030a_staff_classroom_assignment.sql, 0011_p2_031b_exceptions_api.sql, 0012_p2_039_idempotency_response_status.sql, 0013_p2_042_session_close.sql, 0014_p2_042d_b1_resolution_proposal.sql, 0015_p2_050b_dismissal_hold_detail.sql, 0016_p2_059c_visit_party.sql, 0017_p2_077_visit_party_source.sql, 0018_p2_088_release_reservation_party.sql, 0019_p2_123d_session_release_recovery.sql
+# [migrate:rg_qa_p2126b_d203fa17c249403f] tenant_rows_before_seed: 0
+# [migrate] done
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-126b","file":"/workspace/rideguard-wt-qa-p2126/tests/acceptance/p2-085/handoff-r1-r2.test.ts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55626,"urlHost":"127.0.0.1","urlPort":55626,"url":"postgresql://rg_qa_p2126b:***@127.0.0.1:55626/rg_qa_p2126b_d203fa17c249403f","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55626,"current_database":"rg_qa_p2126b_d203fa17c249403f","seededTenants":1,"schemaApplied":["actual infra/tcp-postgres/migrate.mjs CLI","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-07T23:07:57.548Z"}
+# [pg] handoff -> 403 {"code":"AUTHORIZATION_INVALID","message":"No committed release authorization for this dismissal and visit","requestId":"req_mw70ks3w_jvbpnr"}
+# Subtest: P2-085 G-R1 Enhanced handoff requires committed consumption (pg)
+    # Subtest: R1-a seeded Enhanced dismissal + valid verification, NO reserve/commit -> 4xx, nothing changes (code TBD)
+    ok 1 - R1-a seeded Enhanced dismissal + valid verification, NO reserve/commit -> 4xx, nothing changes (code TBD)
+      ---
+      duration_ms: 437.803612
+      ...
+# [migrate] Backend-owned schema → TCP Postgres (additive; no drop/reset)
+#   target: postgresql://rg_qa_p2126b:***@127.0.0.1:55626/rg_qa_p2126b_768734c9e45f4f1d
+# [migrate:rg_qa_p2126b_768734c9e45f4f1d] tables=48
+# [migrate:rg_qa_p2126b_768734c9e45f4f1d] applied: database/schema.sql, 0002_w1_006_observation_metadata.sql, 0003_p2_002_guardian_invitations.sql, 0004_p2_004_release_reservation.sql, 0005_p2_010_delegation_claim.sql, 0006_p2_014_invitation_accept_token.sql, 0007_p2_017_import_jobs.sql, 0008_p2_020a_pickup_plan_change.sql, 0009_p2_029a_pickup_plan_cancel_reason.sql, 0010_p2_030a_staff_classroom_assignment.sql, 0011_p2_031b_exceptions_api.sql, 0012_p2_039_idempotency_response_status.sql, 0013_p2_042_session_close.sql, 0014_p2_042d_b1_resolution_proposal.sql, 0015_p2_050b_dismissal_hold_detail.sql, 0016_p2_059c_visit_party.sql, 0017_p2_077_visit_party_source.sql, 0018_p2_088_release_reservation_party.sql, 0019_p2_123d_session_release_recovery.sql
+# [migrate:rg_qa_p2126b_768734c9e45f4f1d] tenant_rows_before_seed: 0
+# [migrate] done
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-126b","file":"/workspace/rideguard-wt-qa-p2126/tests/acceptance/p2-085/handoff-r1-r2.test.ts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55626,"urlHost":"127.0.0.1","urlPort":55626,"url":"postgresql://rg_qa_p2126b:***@127.0.0.1:55626/rg_qa_p2126b_768734c9e45f4f1d","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55626,"current_database":"rg_qa_p2126b_768734c9e45f4f1d","seededTenants":1,"schemaApplied":["actual infra/tcp-postgres/migrate.mjs CLI","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-07T23:07:57.941Z"}
+# [pg] handoff -> 403 {"code":"AUTHORIZATION_INVALID","message":"No committed release authorization for this dismissal and visit","requestId":"req_mw70kscy_cb6acp"}
+    # Subtest: R1-b same, naming the active (unconsumed) delegation without reserve/commit -> 4xx, delegation not consumed
+    ok 2 - R1-b same, naming the active (unconsumed) delegation without reserve/commit -> 4xx, delegation not consumed
+      ---
+      duration_ms: 320.605408
+      ...
+    1..2
+ok 1 - P2-085 G-R1 Enhanced handoff requires committed consumption (pg)
+  ---
+  duration_ms: 759.295809
+  type: 'suite'
+  ...
+# Subtest: P2-085 G-R2 handoff on a visit not associated with the dismissal -> NOT_ASSOCIATED (pg)
+    # Subtest: R2-a Enhanced: dismissal bound to visit A, handoff under visit B (same session, verified, not carrying student)
+    ok 1 - R2-a Enhanced: dismissal bound to visit A, handoff under visit B (same session, verified, not carrying student) # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.096539
+      ...
+    # Subtest: R2-b Enhanced: dismissal with no visit yet, handoff under visit B not carrying student (Security E5)
+    ok 2 - R2-b Enhanced: dismissal with no visit yet, handoff under visit B not carrying student (Security E5) # SKIP test name does not match pattern
+      ---
+      duration_ms: 0.043993
+      ...
+# [migrate] Backend-owned schema → TCP Postgres (additive; no drop/reset)
+#   target: postgresql://rg_qa_p2126b:***@127.0.0.1:55626/rg_qa_p2126b_bc3a6fb2eb5e4a42
+# [migrate:rg_qa_p2126b_bc3a6fb2eb5e4a42] tables=48
+# [migrate:rg_qa_p2126b_bc3a6fb2eb5e4a42] applied: database/schema.sql, 0002_w1_006_observation_metadata.sql, 0003_p2_002_guardian_invitations.sql, 0004_p2_004_release_reservation.sql, 0005_p2_010_delegation_claim.sql, 0006_p2_014_invitation_accept_token.sql, 0007_p2_017_import_jobs.sql, 0008_p2_020a_pickup_plan_change.sql, 0009_p2_029a_pickup_plan_cancel_reason.sql, 0010_p2_030a_staff_classroom_assignment.sql, 0011_p2_031b_exceptions_api.sql, 0012_p2_039_idempotency_response_status.sql, 0013_p2_042_session_close.sql, 0014_p2_042d_b1_resolution_proposal.sql, 0015_p2_050b_dismissal_hold_detail.sql, 0016_p2_059c_visit_party.sql, 0017_p2_077_visit_party_source.sql, 0018_p2_088_release_reservation_party.sql, 0019_p2_123d_session_release_recovery.sql
+# [migrate:rg_qa_p2126b_bc3a6fb2eb5e4a42] tenant_rows_before_seed: 0
+# [migrate] done
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-126b","file":"/workspace/rideguard-wt-qa-p2126/tests/acceptance/p2-085/handoff-r1-r2.test.ts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55626,"urlHost":"127.0.0.1","urlPort":55626,"url":"postgresql://rg_qa_p2126b:***@127.0.0.1:55626/rg_qa_p2126b_bc3a6fb2eb5e4a42","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55626,"current_database":"rg_qa_p2126b_bc3a6fb2eb5e4a42","seededTenants":1,"schemaApplied":["actual infra/tcp-postgres/migrate.mjs CLI","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-07T23:07:58.261Z"}
+# [pg] handoff -> 409 {"code":"NOT_ASSOCIATED","message":"Student is not associated with the active visit","requestId":"req_mw70kslf_tabgo8"}
+    # Subtest: R2-c Standard: dismissal bound to visit A, handoff under visit B
+    ok 3 - R2-c Standard: dismissal bound to visit A, handoff under visit B
+      ---
+      duration_ms: 306.974211
+      ...
+# [migrate] Backend-owned schema → TCP Postgres (additive; no drop/reset)
+#   target: postgresql://rg_qa_p2126b:***@127.0.0.1:55626/rg_qa_p2126b_c4c9cd1fb1a546ec
+# [migrate:rg_qa_p2126b_c4c9cd1fb1a546ec] tables=48
+# [migrate:rg_qa_p2126b_c4c9cd1fb1a546ec] applied: database/schema.sql, 0002_w1_006_observation_metadata.sql, 0003_p2_002_guardian_invitations.sql, 0004_p2_004_release_reservation.sql, 0005_p2_010_delegation_claim.sql, 0006_p2_014_invitation_accept_token.sql, 0007_p2_017_import_jobs.sql, 0008_p2_020a_pickup_plan_change.sql, 0009_p2_029a_pickup_plan_cancel_reason.sql, 0010_p2_030a_staff_classroom_assignment.sql, 0011_p2_031b_exceptions_api.sql, 0012_p2_039_idempotency_response_status.sql, 0013_p2_042_session_close.sql, 0014_p2_042d_b1_resolution_proposal.sql, 0015_p2_050b_dismissal_hold_detail.sql, 0016_p2_059c_visit_party.sql, 0017_p2_077_visit_party_source.sql, 0018_p2_088_release_reservation_party.sql, 0019_p2_123d_session_release_recovery.sql
+# [migrate:rg_qa_p2126b_c4c9cd1fb1a546ec] tenant_rows_before_seed: 0
+# [migrate] done
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-126b","file":"/workspace/rideguard-wt-qa-p2126/tests/acceptance/p2-085/handoff-r1-r2.test.ts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55626,"urlHost":"127.0.0.1","urlPort":55626,"url":"postgresql://rg_qa_p2126b:***@127.0.0.1:55626/rg_qa_p2126b_c4c9cd1fb1a546ec","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55626,"current_database":"rg_qa_p2126b_c4c9cd1fb1a546ec","seededTenants":1,"schemaApplied":["actual infra/tcp-postgres/migrate.mjs CLI","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-07T23:07:58.583Z"}
+# [pg] handoff -> 409 {"code":"NOT_ASSOCIATED","message":"Student is not associated with the active visit","requestId":"req_mw70ksua_wyjd80"}
+    # Subtest: R2-d Standard: dismissal with no visit, handoff under visit B not carrying student (Security S3)
+    ok 4 - R2-d Standard: dismissal with no visit, handoff under visit B not carrying student (Security S3)
+      ---
+      duration_ms: 314.736772
+      ...
+# [migrate] Backend-owned schema → TCP Postgres (additive; no drop/reset)
+#   target: postgresql://rg_qa_p2126b:***@127.0.0.1:55626/rg_qa_p2126b_214ee395d9e84658
+# [migrate:rg_qa_p2126b_214ee395d9e84658] tables=48
+# [migrate:rg_qa_p2126b_214ee395d9e84658] applied: database/schema.sql, 0002_w1_006_observation_metadata.sql, 0003_p2_002_guardian_invitations.sql, 0004_p2_004_release_reservation.sql, 0005_p2_010_delegation_claim.sql, 0006_p2_014_invitation_accept_token.sql, 0007_p2_017_import_jobs.sql, 0008_p2_020a_pickup_plan_change.sql, 0009_p2_029a_pickup_plan_cancel_reason.sql, 0010_p2_030a_staff_classroom_assignment.sql, 0011_p2_031b_exceptions_api.sql, 0012_p2_039_idempotency_response_status.sql, 0013_p2_042_session_close.sql, 0014_p2_042d_b1_resolution_proposal.sql, 0015_p2_050b_dismissal_hold_detail.sql, 0016_p2_059c_visit_party.sql, 0017_p2_077_visit_party_source.sql, 0018_p2_088_release_reservation_party.sql, 0019_p2_123d_session_release_recovery.sql
+# [migrate:rg_qa_p2126b_214ee395d9e84658] tenant_rows_before_seed: 0
+# [migrate] done
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-126b","file":"/workspace/rideguard-wt-qa-p2126/tests/acceptance/p2-085/handoff-r1-r2.test.ts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55626,"urlHost":"127.0.0.1","urlPort":55626,"url":"postgresql://rg_qa_p2126b:***@127.0.0.1:55626/rg_qa_p2126b_214ee395d9e84658","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55626,"current_database":"rg_qa_p2126b_214ee395d9e84658","seededTenants":1,"schemaApplied":["actual infra/tcp-postgres/migrate.mjs CLI","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-07T23:07:58.881Z"}
+# [pg] handoff -> 409 {"code":"NOT_ASSOCIATED","message":"Student is not associated with the active visit","requestId":"req_mw70kt2k_w9478g"}
+    # Subtest: R2-e Standard: dismissal with no visit, handoff under a visit from ANOTHER session (Security S4)
+    ok 5 - R2-e Standard: dismissal with no visit, handoff under a visit from ANOTHER session (Security S4)
+      ---
+      duration_ms: 299.95405
+      ...
+    1..5
+ok 2 - P2-085 G-R2 handoff on a visit not associated with the dismissal -> NOT_ASSOCIATED (pg)
+  ---
+  duration_ms: 922.238155
+  type: 'suite'
+  ...
+1..2
+# tests 7
+# suites 2
+# pass 5
+# fail 0
+# cancelled 0
+# skipped 2
+# todo 0
+# duration_ms 2106.559331

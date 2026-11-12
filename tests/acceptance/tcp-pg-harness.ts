@@ -23,6 +23,7 @@
  * Synthetic data only. Stage: simulated. G1 not claimed.
  */
 import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
@@ -100,6 +101,18 @@ function redact(u: URL): string {
 }
 
 export async function applyProductSchema(dbUrl: string): Promise<string[]> {
+  // P2-126b opt-in: execute the actual DevOps CLI, never embedded fallback.
+  if (process.env.RG_QA_PG_MIGRATE_CLI === '1') {
+    guardAdminUrl(dbUrl);
+    const env = { ...process.env, CLOUD_DATABASE_URL: dbUrl };
+    delete env.EDGE_DATABASE_URL;
+    const r = spawnSync(process.execPath, [path.resolve('infra/tcp-postgres/migrate.mjs')], { env, encoding: 'utf8' });
+    const out = ((r.stdout ?? '') + (r.stderr ?? '')).replace(/(postgres(?:ql)?:\/\/[^:/@]+:)[^@]*@/gi, '$1***@');
+    console.log(out);
+    if (r.status !== 0) throw new Error(`migrate.mjs exit ${r.status ?? r.signal}: ${out}`);
+    if (!out.includes('0019_p2_123d_session_release_recovery.sql')) throw new Error('0019 missing from migrate output');
+    return ['actual infra/tcp-postgres/migrate.mjs CLI', '0019_p2_123d_session_release_recovery.sql'];
+  }
   const client = new pg.Client({ connectionString: dbUrl, connectionTimeoutMillis: 5000 });
   await client.connect();
   const applied: string[] = [];

@@ -1,5 +1,5 @@
 /**
- * J6 — Standard Mode regression: staging through public RCC/Teacher APIs, association-only handoff,
+ * J6 — Standard Mode regression: staging through public RCC/Teacher APIs, recorded-party eligibility handoff,
  * physical handoff, consistent Parent/Teacher/RCC reads.
  * Oracles: specs/03 (Standard dismissal states), specs/08 TeacherView Standard mode, OpenAPI authorizeHandoff
  * ("Standard mode: association only"; 409 NOT_ASSOCIATED), confirmPhysicalHandoff, specs/09 ParentView.
@@ -24,8 +24,8 @@ export const J6: JourneyModule = {
         fn: async (c) => { const d = await rccDismissalRow(st.S, st.j.dismissalId);
           const r = c.note('wrong visit', await post(`/v1/dismissals/${st.j.dismissalId}/handoff`, ACT.pickup, { expectedVersion: Number(d.version), visitId: st.r.visitId })); expectStatus(r, 409, 'NOT_ASSOCIATED');
           const d2 = await rccDismissalRow(st.S, st.j.dismissalId); check(d2.version === d.version && d2.state === d.state, 'dismissal changed'); } },
-      { id: 'J6.05', title: 'HANDOFF (Standard, association only, no verification/reservation) -> 200 release_authorized', oracle: 'OpenAPI authorizeHandoff (Standard association only); specs/03',
-        fn: async (c) => { const d = await rccDismissalRow(st.S, st.j.dismissalId);
+      { id: 'J6.05', title: 'HANDOFF (Standard, eligible recorded guardian, no verification/reservation) -> 200 release_authorized', oracle: 'OpenAPI authorizeHandoff (Standard current recorded-party checks, no mandatory ID/QR); specs/03',
+        fn: async (c) => { const arrival=await post(`/v1/visits/${st.j.visitId}/guardian-arrival`,ACT.pickup,{studentId:IDS.studentJordan,guardianUserId:ACT.avery});expectStatus(arrival,200); const d = await rccDismissalRow(st.S, st.j.dismissalId);
           const r = c.note('handoff', await post(`/v1/dismissals/${st.j.dismissalId}/handoff`, ACT.pickup, { expectedVersion: Number(d.version), visitId: st.j.visitId })); expectStatus(r, 200);
           const b = r.body.dismissal ?? r.body; check(b.state === 'release_authorized', `state ${b.state}`); st.releaseCommitId = b.releaseCommitId ?? null; } },
       { id: 'J6.06', title: 'PHYSICAL HANDOFF -> 200 handed_over', oracle: 'OpenAPI confirmPhysicalHandoff',

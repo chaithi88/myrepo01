@@ -103,15 +103,17 @@ async function restrictAvery() { // fixture: give Avery->Jordan the same restric
     [typeof casey!.p === 'string' || DRIVER === 'sqljs' ? casey!.p : JSON.stringify(casey!.p), casey!.r, IDS.relAveryJordan]);
 }
 async function verification(visitId: string) {
-  const id = randomUUID();
-  await c!.db.run(`INSERT INTO driver_verification (id, visit_id, verifier_user_id, method, person_ref, authorization_revision)
-    VALUES (?, ?, ?, 'staff_visual_id_check', 'p2088q-synthetic-person', 1)`, [id, visitId, IDS.userOakVerifier]);
-  return id;
+  // Recorded decisions5/12, P2-120a§8: valid guardian-bound server verification, not free text.
+  const r=await call('POST',`/v1/visits/${visitId}/driver-verifications`,IDS.userOakVerifier,
+    {expectedVersion:1,driverPersonId:IDS.userOakGuardianAvery,approvedMethod:'staff_visual_id_check',authorizationRevision:1});
+  assert.equal(r.statusCode,201,r.body);
+  assert.equal((await c!.db.get<{person_ref:string}>('SELECT person_ref FROM driver_verification WHERE id=?',[r.json().verificationId]))?.person_ref,IDS.userOakGuardianAvery);
+  return r.json().verificationId as string;
 }
-async function handoff(visitId: string, extra: object = {}) {
+async function handoff(visitId: string, extra: {verificationId?:string} = {}) {
   const d = await c!.db.get<{ version: number }>('SELECT version FROM student_dismissal WHERE id = ?', [IDS.dismissalJordanEnhanced]);
   return call('POST', `/v1/dismissals/${IDS.dismissalJordanEnhanced}/handoff`, PICKUP,
-    { expectedVersion: Number(d!.version), visitId, verificationId: await verification(visitId), ...extra });
+    { expectedVersion: Number(d!.version), visitId, verificationId: extra.verificationId ?? await verification(visitId), ...extra });
 }
 
 describe(`P2-088q guardian reserve/commit (${DRIVER})`, { concurrency: 1 }, () => {
@@ -211,7 +213,7 @@ describe(`P2-088q guardian reserve/commit (${DRIVER})`, { concurrency: 1 }, () =
     await refused(await reserveV(v, { actor: PICKUP, school: IDS.schoolPine }), 403, ['CROSS_SCHOOL_DENIED'], before, 'Q5 Oak actor under Pine scope');
     const other = randomUUID();
     await c!.db.run(`INSERT INTO dismissal_session (id, tenant_id, school_id, school_date, mode, policy_revision, status, version)
-      VALUES (?, ?, ?, ?, 'ENHANCED_SECURITY', 1, 'active', 1)`, [other, IDS.tenant, IDS.schoolOak, SEED_SCHOOL_DATE]);
+      VALUES (?, ?, ?, ?, 'ENHANCED_SECURITY', 1, 'active', 1)`, [other, IDS.tenant, IDS.schoolOak, new Date(Date.parse(SEED_SCHOOL_DATE+'T12:00:00Z')+86400000).toISOString().slice(0,10)]);
     before = await snap();
     await refused(await reserveV(v, { session: other }), 409, ['VISIT_SESSION_MISMATCH'], before, 'Q5 visit in another session');
     const r = (await reserveV(v)).json(); before = await snap();
@@ -260,9 +262,10 @@ describe(`P2-088q guardian reserve/commit (${DRIVER})`, { concurrency: 1 }, () =
   it('Q8 restricted after commit [D3a, D9a]: handoff 403 AUTHORIZATION_INVALID; committed reservation kept', async () => {
     await open(); const v = await visit(); await arrive(v);
     const r = (await reserveV(v)).json(); const cm = (await commitR(r.reservationId)).json();
+    const verificationId=await verification(v); // legitimate pre-restriction proof; eligibility must still be checked at handoff
     await restrictAvery();
     const before = await snap();
-    const h = await rec('Q8 handoff after restriction', await handoff(v));
+    const h = await rec('Q8 handoff after restriction', await handoff(v,{verificationId}));
     assert.equal(h.statusCode, 403, h.body); assert.equal(h.json().code, 'AUTHORIZATION_INVALID');
     const after = JSON.parse(await snap()); const b = JSON.parse(before);
     assert.deepEqual(after.dismissals, b.dismissals, 'dismissal unchanged');

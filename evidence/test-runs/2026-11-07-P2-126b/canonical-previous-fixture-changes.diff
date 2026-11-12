@@ -1,0 +1,111 @@
+commit 8b9363ee4e4882c8c7c9fe883b3400c02bcccb1b
+Author: RG Coordinator <rg-coordinator@localhost>
+Date:   Sat Nov 7 16:54:38 2026 -0600
+
+    P2-126: independent HTTP matrix and preserved initial regression evidence
+
+diff --git a/tests/acceptance/p2-045/closure-matrix.test.ts b/tests/acceptance/p2-045/closure-matrix.test.ts
+index 256caefe..2a178283 100644
+--- a/tests/acceptance/p2-045/closure-matrix.test.ts
++++ b/tests/acceptance/p2-045/closure-matrix.test.ts
+@@ -197,7 +197,7 @@ describe('1 A2 server enforcement', { concurrency: 1 }, () => {
+     effectsBefore = await effectsSnapshot();
+     const auditBefore = await count(h.db, `SELECT COUNT(*) AS c FROM audit_event WHERE action = 'session_reopen' AND entity_id = ?`, [S.sessionId]);
+     expectCode(await call('POST', `/v1/sessions/${S.sessionId}/reopen`, QA.adminA, { expectedVersion: S.version }), 422, null, '1', 'reopen without reason');
+-    const r = await call('POST', `/v1/sessions/${S.sessionId}/reopen`, QA.adminA, { expectedVersion: S.version, reason: 'late_reconciliation_fix' });
++    const r = await call('POST', `/v1/sessions/${S.sessionId}/reopen`, QA.adminA, { expectedVersion: S.version, reason: 'Reconciliation found a late correction' });
+     rec('1', 'reopen', '200 reopened; consts; same report id', { status: r.status, body: r.body && { ...r.body, session: r.body.session?.status } });
+     assert.equal(r.status, 200, JSON.stringify(r.body));
+     assert.equal(r.body.session.status, 'reopened');
+@@ -216,7 +216,7 @@ describe('1 A2 server enforcement', { concurrency: 1 }, () => {
+     const row = await h.db.get(`SELECT * FROM session_closure_report WHERE id = ?`, [S.report1]);
+     assert.equal(JSON.stringify(row), S.report1Row);
+     S.version = Number(r.body.session.version);
+-    expectCode(await call('POST', `/v1/sessions/${S.sessionId}/reopen`, QA.adminA, { expectedVersion: S.version, reason: 'again' }), 409, 'NOT_CLOSED', '1', 'reopen a reopened session');
++    expectCode(await call('POST', `/v1/sessions/${S.sessionId}/reopen`, QA.adminA, { expectedVersion: S.version, reason: 'Reconciliation found a late correction' }), 409, 'NOT_CLOSED', '1', 'reopen a reopened session');
+   });
+ 
+   it('1f re-close creates a NEW report; the first report is byte-identical (RG016:48)', async () => {
+@@ -259,7 +259,7 @@ describe('1 A2 server enforcement', { concurrency: 1 }, () => {
+       expectCode(r, 403, label === 'guardian' ? null : 'ROLE_DENIED', '2', `reopen as ${label}`);
+     }
+     expectCode(await call('POST', `/v1/sessions/${sessionId}/reopen`, QA.adminA, { reason: 'x' }), 409, 'VERSION_REQUIRED', '3', 'reopen without expectedVersion');
+-    expectCode(await call('POST', `/v1/sessions/${sessionId}/reopen`, QA.adminA, { expectedVersion: v2 - 1, reason: 'x' }), 409, 'STALE_VERSION', '3', 'reopen with stale expectedVersion');
++    expectCode(await call('POST', `/v1/sessions/${sessionId}/reopen`, QA.adminA, { expectedVersion: v2 - 1, reason: 'Reconciliation found a late correction' }), 409, 'STALE_VERSION', '3', 'reopen with stale expectedVersion');
+     assert.equal((await sessionRow(sessionId))?.status, 'closed');
+   });
+ });
+diff --git a/tests/acceptance/p2-054/p2048b-api.test.ts b/tests/acceptance/p2-054/p2048b-api.test.ts
+index fae667b2..2922cf5d 100644
+--- a/tests/acceptance/p2-054/p2048b-api.test.ts
++++ b/tests/acceptance/p2-054/p2048b-api.test.ts
+@@ -1,3 +1,4 @@
++import {linkedGuardianFixture} from '../p2-126/positive-fixture.ts';
+ /**
+  * TASK-P2-054 — QA API verification of Backend P2-048b on product commit a505fec (main).
+  * TASK-P2-057 (f19e4a7): extended at the end of this file with cases a–f (eligible-owners parity, NEW-1,
+@@ -303,6 +304,8 @@ describe('A VISIT_DISASSOCIATED at handoff / reserve-release / commit-consumptio
+     assert.equal(res.status, 200, JSON.stringify(res.body));
+     const dis = await h.db.get<{ id: string }>(`SELECT id FROM student_dismissal WHERE session_id = ? AND student_id = ?`, [sessionId, IDS.studentBob]);
+     await h.db.run(`UPDATE student_dismissal SET state = 'ready_for_pickup' WHERE id = ?`, [String(dis!.id)]);
++    const guardian=await linkedGuardianFixture(h.db,IDS.studentBob);
++    const arrival=await call('POST',`/v1/visits/${v.visitId}/guardian-arrival`,U.pickupOnly,{studentId:IDS.studentBob,guardianUserId:guardian});assert.equal(arrival.status,200,JSON.stringify(arrival.body));
+     const d0 = await dismissalRow(String(dis!.id));
+     const r = await call('POST', `/v1/dismissals/${dis!.id}/handoff`, U.pickupOnly, { expectedVersion: d0.version, visitId: v.visitId });
+     expectCode(r, 200, null, 'A1-control', 'handoff on non-disassociated visit (same fixture technique)');
+diff --git a/tests/acceptance/p2-126/positive-fixture.ts b/tests/acceptance/p2-126/positive-fixture.ts
+new file mode 100644
+index 00000000..553d6e38
+--- /dev/null
++++ b/tests/acceptance/p2-126/positive-fixture.ts
+@@ -0,0 +1,10 @@
++/** QA-only synthetic roster precondition for C1 positive regressions; does not authorize via family/vehicle. */
++import {randomUUID} from 'node:crypto';
++import {IDS} from '../../../services/cloud-api/src/db/ids.ts';
++import type {DbClient} from '../../../services/cloud-api/src/db/client.ts';
++export async function linkedGuardianFixture(db:DbClient,child:string){
++ const g=IDS.userOakGuardianAvery;
++ const exists=await db.get('SELECT id FROM guardian_student_relationship WHERE guardian_user_id=? AND student_id=?',[g,child]);
++ if(!exists)await db.run(`INSERT INTO guardian_student_relationship(id,tenant_id,school_id,guardian_user_id,student_id,source,${db.driver==='sqljs'?'permissions_json':'permissions'},effective_from) VALUES (?,?,?,?,?,'school_roster',?,'2026-01-01T00:00:00.000Z')`,[randomUUID(),IDS.tenant,IDS.schoolOak,g,child,db.driver==='sqljs'?JSON.stringify(['view_today','create_delegation']):['view_today','create_delegation']]);
++ return g;
++}
+diff --git a/tests/acceptance/t01-standard-single-child.test.ts b/tests/acceptance/t01-standard-single-child.test.ts
+index 8f0a5e9d..862c7bd9 100644
+--- a/tests/acceptance/t01-standard-single-child.test.ts
++++ b/tests/acceptance/t01-standard-single-child.test.ts
+@@ -1,3 +1,4 @@
++import {linkedGuardianFixture} from './p2-126/positive-fixture.ts';
+ /**
+  * T01 — Standard single-child happy path (SIMULATED, Oakridge synthetic seeds).
+  * Oracles: INV-05 (no mandatory driver verification), INV-06 (staging ≠ handoff),
+@@ -124,6 +125,10 @@ describe('T01 Standard single child happy path (SIMULATED)', () => {
+     assert.equal(ready.statusCode, 200, ready.body);
+     assert.equal(ready.json().state, 'ready_for_pickup');
+ 
++    // P2-126: positive C1 fixture, independently linked guardian; no driver verification/QR.
++    const guardian=await linkedGuardianFixture(h.db,IDS.studentAlice);
++    const arrival=await inject(h.app,'POST',`/v1/visits/${visit.visitId}/guardian-arrival`,{actorId:IDS.userOakRcc,schoolId:IDS.schoolOak,body:{studentId:IDS.studentAlice,guardianUserId:guardian}});
++    assert.equal(arrival.statusCode,200,arrival.body);
+     // INV-05: Standard handoff without driver verification payload
+     // HANDOFF_ROLES = pickup_staff (seed: userOakRcc); classroom_staff cannot handoff
+     const handoff = await inject(h.app, 'POST', `/v1/dismissals/${dismissalId}/handoff`, {
+diff --git a/tests/acceptance/t08-partial-pickup.test.ts b/tests/acceptance/t08-partial-pickup.test.ts
+index 3fbf0878..746fd171 100644
+--- a/tests/acceptance/t08-partial-pickup.test.ts
++++ b/tests/acceptance/t08-partial-pickup.test.ts
+@@ -1,3 +1,4 @@
++import {linkedGuardianFixture} from './p2-126/positive-fixture.ts';
+ /**
+  * T08-adjacent — Partial pickup / per-student disposition visibility (SIMULATED).
+  * Sibling/carpool-style: Alice + Bob on one Oakridge visit; Alice handed over,
+@@ -75,6 +76,10 @@ describe('T08 partial pickup disposition visibility (SIMULATED)', () => {
+     });
+     assert.equal(ready.statusCode, 200, ready.body);
+ 
++    // P2-126: positive C1 fixture, independently linked guardian; no driver verification/QR.
++    const guardian=await linkedGuardianFixture(h.db,IDS.studentAlice);
++    const arrival=await inject(h.app,'POST',`/v1/visits/${locked.visitId}/guardian-arrival`,{actorId:IDS.userOakRcc,schoolId:IDS.schoolOak,body:{studentId:IDS.studentAlice,guardianUserId:guardian}});
++    assert.equal(arrival.statusCode,200,arrival.body);
+     // pickup_staff (RCC) for handoff / physical — teacher is classroom_staff only
+     const handoff = await inject(h.app, 'POST', `/v1/dismissals/${alice!.dismissalId}/handoff`, {
+       actorId: IDS.userOakRcc,
