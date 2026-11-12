@@ -13,6 +13,7 @@ import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { DbClient } from '../src/db/client.js';
 import { IDS } from '../src/db/ids.js';
+import { SEED_SCHOOL_DATE } from '../src/db/seed.js';
 import { buildApp } from '../src/app.js';
 import { authHeaders } from './helpers/authHeaders.js';
 import { openTestDb, type TestDriver } from './helpers/testDrivers.js';
@@ -26,6 +27,17 @@ const STUDENTS = {
   waiting: '0000e0e2-0000-4000-8000-000000009442',
   done: '0000e0e3-0000-4000-8000-000000009443',
 };
+
+/** Days after the seeded school-local date. UTC date-only math so DST cannot skip or duplicate a day. */
+function schoolDateOffset(days: number): string {
+  const [y, m, d] = SEED_SCHOOL_DATE.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+// Derived from SEED_SCHOOL_DATE, not wall-clock literals: always distinct from the seeded
+// active session date, on any day (including when today equals an old hardcoded value).
+const DATE_NONTERMINAL = schoolDateOffset(1);
+const DATE_TERMINAL_OTHERS = schoolDateOffset(2);
+const DATE_CONTROL = schoolDateOffset(3);
 
 for (const driver of drivers) {
   describe(`P2-094 R4 unknown dismissal state on close (${driver})`, { concurrency: 1 }, () => {
@@ -78,7 +90,7 @@ for (const driver of drivers) {
     });
 
     it('unknown state next to a non-terminal one: 500 (not 409 DISPOSITION_INCOMPLETE), error surfaced, nothing written, row not relabelled', async () => {
-      const sid = await newSession('2026-11-11');
+      const sid = await newSession(DATE_NONTERMINAL);
       await addDismissal(sid, STUDENTS.odd, UNKNOWN);
       await addDismissal(sid, STUDENTS.waiting, 'expected');
       await addDismissal(sid, STUDENTS.done, 'handed_over');
@@ -98,7 +110,7 @@ for (const driver of drivers) {
     });
 
     it('unknown state with every other row terminal: 500, session NOT closed (not filtered out)', async () => {
-      const sid = await newSession('2026-11-12');
+      const sid = await newSession(DATE_TERMINAL_OTHERS);
       await addDismissal(sid, STUDENTS.odd, UNKNOWN);
       await addDismissal(sid, STUDENTS.done, 'handed_over');
       const before = await state(sid);
@@ -109,7 +121,7 @@ for (const driver of drivers) {
     });
 
     it('control: the same session closes once the row has a known terminal state', async () => {
-      const sid = await newSession('2026-11-13');
+      const sid = await newSession(DATE_CONTROL);
       await addDismissal(sid, STUDENTS.done, 'handed_over');
       const res = await close(sid);
       assert.equal(res.statusCode, 200, res.body);
