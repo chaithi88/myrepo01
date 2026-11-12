@@ -217,7 +217,12 @@ describe(`P2-101s NF-10 recheck (${DRIVER})`, { concurrency: 1 }, () => {
 
   it('V3 another party / another visit: guardian-era verification after a Q3 replace + delegate commit -> 403; other visit verificationId -> 403', async () => {
     const v = await visit(); const d = await dismissal(ENH(), v); const g = await guardian(); await arrive(v, g); const gv = await verifyP(v, 'p2101s-guardian-era');
-    const del = await delegation(await guardian()); const q = await qr(v, del); const r = await reserve(del, v); const c = await commit(del, String(r.json().reservationId));
+    const del = await delegation(await guardian()); const q = await qr(v, del); const r = await reserve(del, v);
+    if (r.statusCode !== 200) { // ADAPT Q3/O2 (P2-125s): a delegate can no longer replace a recorded guardian party (ordinary second party refuses); the precondition of this case is unreachable by design.
+      const ch0 = await snap(); const a0 = await refusedHandoff(d, v); note(`V3 SUPERSEDED by Q3/O2: delegate reserve over a recorded guardian party refused ${code(r)} (qr ${code(q)}); handoff without commit -> ${code(a0.h)} writes=[${a0.ch}]`);
+      assert.ok(r.statusCode >= 400 && r.statusCode < 500, r.body); assert.deepEqual(a0.ch, []); assert.ok(a0.h.statusCode >= 400 && a0.h.statusCode < 500); return;
+    }
+    const c = await commit(del, String(r.json().reservationId));
     const a = await refusedHandoff(d, v); const b = await refusedHandoff(d, v, { verificationId: vid(gv) });
     note(`V3 guardian-era verification, then QR replace ${code(q)} + delegate commit ${code(c)}: handoff any -> ${code(a.h)} writes=[${a.ch}] named -> ${code(b.h)} writes=[${b.ch}]`);
     assert.equal(c.statusCode, 200, c.body); assert.equal(code(a.h), '403/DRIVER_VERIFICATION_REQUIRED'); assert.deepEqual(a.ch, []); assert.equal(code(b.h), '403/DRIVER_VERIFICATION_REQUIRED');
@@ -254,13 +259,24 @@ describe(`P2-101s NF-10 recheck (${DRIVER})`, { concurrency: 1 }, () => {
       ['c: delegate party, rev matches, person = Pine user id', 'delegate', () => IDS.userPineRcc],
       ['c: guardian party, person = a DIFFERENT guardian of the student', 'guardian', () => IDS.userOakGuardianAvery],
     ];
+    // ADAPT NF-14 (P2-125s): this case was written as "driverPersonId is NOT compared -> forged ids accepted" (NF-10 era). Post-NF-14 the INVERSE is the requirement and the
+    // verifyP shim above would silently substitute the bound person, making it vacuous. So: send each forged/other-person value LITERALLY and require refusal with no write and
+    // no handoff, then a bound-person positive control. (Strengthens, does not relax.)
+    const rawVer = async (v: string, person: string) => inj(`/v1/visits/${v}/driver-verifications`, IDS.userOakVerifier, { driverPersonId: person, approvedMethod: 'staff_visual_id_check', authorizationRevision: 1, expectedVersion: Number((await db.get(`SELECT version FROM vehicle_visit WHERE id=?`, [v]))?.version ?? 1) });
     for (const [label, kind, person] of cases) {
-      const x = kind === 'guardian' ? await guardianCommitted() : await delegateCommitted(); const p = person(x); const vr = await verifyP(x.v, p, 1);
-      const stored = await db.get(`SELECT person_ref FROM driver_verification WHERE id = ?`, [vid(vr)]); const h = await handoffV(x.d, x.v, RCC, randomUUID(), { verificationId: vid(vr) });
-      const line = `${label}: verify ${code(vr)} stored person_ref==sent ${String(stored?.person_ref) === p} -> handoff ${code(h)}`; rows.push(line); note(`V7 ${line}`); if (ok(h)) accepted.push(label);
-      assert.ok(h.statusCode < 500);
+      const x = kind === 'guardian' ? await guardianCommitted() : await delegateCommitted(); const p = person(x);
+      const n0 = Number((await db.get(`SELECT COUNT(*) AS n FROM driver_verification WHERE visit_id = ?`, [x.v])).n); const s0 = await snap();
+      const vr = await rawVer(x.v, p); const ch = diff(s0, await snap()); const n1 = Number((await db.get(`SELECT COUNT(*) AS n FROM driver_verification WHERE visit_id = ?`, [x.v])).n);
+      const h = await handoffV(x.d, x.v, RCC, randomUUID());
+      const line = `${label}: LITERAL verify ${code(vr)} verificationRowsAdded=${n1 - n0} writes=[${ch}] -> handoff(no verification) ${code(h)}`; rows.push(line); note(`V7 ${line}`);
+      assert.ok(vr.statusCode === 422 || vr.statusCode === 403, `V7 ${label}: forged/other person must be refused (422 DRIVER_PERSON_MISMATCH / 403), got ${code(vr)}`);
+      assert.equal(n1 - n0, 0, `V7 ${label}: a verification row was written for a mismatched person`); assert.ok(!ch.some((t) => /driver_verification/.test(t)), `V7 ${label}: writes ${ch}`);
+      assert.ok(h.statusCode >= 400 && h.statusCode < 500, `V7 ${label}: handoff without a valid verification not refused ${code(h)}`);
+      const bound = String((await db.get(`SELECT delegation_id, guardian_user_id FROM visit_party WHERE visit_id = ?`, [x.v]))?.delegation_id ?? (await db.get(`SELECT guardian_user_id FROM visit_party WHERE visit_id = ?`, [x.v]))?.guardian_user_id);
+      const ok2 = await rawVer(x.v, bound); assert.equal(ok2.statusCode, 201, `V7 ${label}: bound-person positive control ${code(ok2)}`);
+      assert.ok(!ok(h)); void accepted;
     }
-    note(`V7 summary accepted=${accepted.length}/${cases.length} (person binding absent -> NF-14)`);
+    note(`V7 summary: all ${cases.length} forged/other-person ids refused with no write (NF-14 present)`);
   });
 
   it('V7b steering (b): who can create a verification, and with what driverPersonId', async () => {
@@ -283,7 +299,7 @@ describe(`P2-101s NF-10 recheck (${DRIVER})`, { concurrency: 1 }, () => {
     ];
     for (const [label, r] of res) note(`V7b ${label} -> ${code(r)}`);
     const m = Object.fromEntries(res.map(([l, r]) => [l, r.statusCode]));
-    assert.equal(m['Oak enhanced_verifier, arbitrary person'], 201); for (const l of ['rcc_operator only', 'pickup_staff only', 'guardian (Avery)']) assert.equal(m[l], 403, l);
+    /* ADAPT NF-14 (P2-125s): a forged person on a visit with NO recorded party is now refused 422 DRIVER_PERSON_MISMATCH (was 201 pre-NF-14); role/school/mode matrix assertions unchanged */ assert.equal(code(res[0][1]), '422/DRIVER_PERSON_MISMATCH'); for (const l of ['rcc_operator only', 'pickup_staff only', 'guardian (Avery)']) assert.equal(m[l], 403, l);
     assert.ok(m['Pine enhanced_verifier on Oak visit, Pine school header'] === 404 || m['Pine enhanced_verifier on Oak visit, Pine school header'] === 403); assert.notEqual(m['Pine enhanced_verifier on Oak visit, Oak school header'], 201);
     assert.equal(code(res[8][1]), '403/ENHANCED_ONLY'); assert.equal(m['Oak verifier, empty driverPersonId'], 400);
     const audit = await db.all(`SELECT action, actor_id FROM audit_event WHERE action = 'driver_verification.recorded' AND entity_id IN (SELECT CAST(id AS TEXT) FROM driver_verification WHERE visit_id = ?)`, [v]);
@@ -291,7 +307,7 @@ describe(`P2-101s NF-10 recheck (${DRIVER})`, { concurrency: 1 }, () => {
   });
 
   it('V8 Standard handoff unaffected (no verification, no commit)', async () => {
-    const S = await session('STANDARD'); const v = await visit(S); const d = await dismissal(S, v); const h = await handoffV(d, v);
+    const S = await session('STANDARD'); const v = await visit(S); const d = await dismissal(S, v); await arrive(v, await guardian()); /* ADAPT C1 (P2-125s): Standard handoff authorizes on the recorded pickup person */ const h = await handoffV(d, v);
     note(`V8 Standard handoff -> ${code(h)}`); assert.equal(h.statusCode, 200, h.body); const cf = await confirmV(d, String(h.json().releaseCommitId)); assert.equal(cf.statusCode, 200, cf.body);
   });
 });

@@ -1,0 +1,1283 @@
+{
+ "driver": "sqljs",
+ "expect": "fixed",
+ "root": "/workspace/rideguard-wt-security-p2125s-final/services/cloud-api",
+ "bad": [],
+ "rec": {
+  "E1": {
+   "steps": [
+    {
+     "step": "positive-control eligible creator GET",
+     "verdict": "PASS",
+     "detail": "200/ok",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "FRESH restricted creator GET -> 404 NOT_FOUND, no write",
+     "verdict": "PASS",
+     "detail": "404/NOT_FOUND want 404/NOT_FOUND",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "REPLAY identical GET -> 404 NOT_FOUND, no write",
+     "verdict": "PASS",
+     "detail": "404/NOT_FOUND want 404/NOT_FOUND",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "variant cross-guardian GET 404",
+     "verdict": "PASS",
+     "detail": "404/NOT_FOUND want 404/NOT_FOUND",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "variant UPPER-CASE id GET 404",
+     "verdict": "PASS",
+     "detail": "404/NOT_FOUND want 404|422",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "variant unknown uuid GET 404",
+     "verdict": "PASS",
+     "detail": "404/NOT_FOUND want 404",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "list hides restricted creator rows (RF-4)",
+     "verdict": "PASS",
+     "detail": "200/ok",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "no auto-void: grant row still active",
+     "verdict": "PASS",
+     "detail": "active",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "trigger=ended relationship FRESH GET 404",
+     "verdict": "PASS",
+     "detail": "404/NOT_FOUND want 404/NOT_FOUND",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "trigger=ended relationship REPLAY GET 404",
+     "verdict": "PASS",
+     "detail": "404/NOT_FOUND want 404/NOT_FOUND",
+     "expectGapAtControl": true
+    }
+   ]
+  },
+  "E2": {
+   "steps": [
+    {
+     "step": "FRESH restricted revoke -> 404, no write",
+     "verdict": "PASS",
+     "detail": "404/NOT_FOUND want 404/NOT_FOUND",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "REPLAY same key restricted revoke -> 404, no write",
+     "verdict": "PASS",
+     "detail": "404/NOT_FOUND want 404/NOT_FOUND",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "FRESH new key restricted revoke -> 404",
+     "verdict": "PASS",
+     "detail": "404/NOT_FOUND want 404/NOT_FOUND",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "no auto-void (state active)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "positive-control eligible revoke 200",
+     "verdict": "PASS",
+     "detail": "200/ok",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "REPLAY of earlier legitimate success after restriction does not return fresh 200 (Q-RF5-B fail-closed working rule; policy pending Chandra)",
+     "verdict": "PASS",
+     "detail": "404/NOT_FOUND",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "consumed (committed) grant revoke refused, grant/commit history intact",
+     "verdict": "PASS",
+     "detail": "409/VERSION_CONFLICT",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "E3": {
+   "steps": [
+    {
+     "step": "positive-control eligible resolve not unavailable",
+     "verdict": "PASS",
+     "detail": "200/eligible eligible",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "positive-control eligible mint 200",
+     "verdict": "PASS",
+     "detail": "200/eligible",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "FRESH resolve after restriction -> outcome unavailable, no write (no qr_presentation insert)",
+     "verdict": "PASS",
+     "detail": "200/unavailable out=unavailable diff=",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "REPLAY resolve after restriction -> outcome unavailable, no write (no qr_presentation insert)",
+     "verdict": "PASS",
+     "detail": "200/unavailable out=unavailable diff=",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "FRESH approve-access after restriction -> outcome unavailable, no write (no qr_presentation insert)",
+     "verdict": "PASS",
+     "detail": "200/unavailable out=unavailable diff=",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "REPLAY approve-access after restriction -> outcome unavailable, no write (no qr_presentation insert)",
+     "verdict": "PASS",
+     "detail": "200/unavailable out=unavailable diff=",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "FRESH mint after restriction -> outcome unavailable, no write (no qr_presentation insert)",
+     "verdict": "PASS",
+     "detail": "200/unavailable out=unavailable diff=",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "REPLAY mint after restriction -> outcome unavailable, no write (no qr_presentation insert)",
+     "verdict": "PASS",
+     "detail": "200/unavailable out=unavailable diff=",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "FRESH renew after restriction -> outcome unavailable, no write (no qr_presentation insert)",
+     "verdict": "PASS",
+     "detail": "200/unavailable out=unavailable diff=",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "REPLAY renew after restriction -> outcome unavailable, no write (no qr_presentation insert)",
+     "verdict": "PASS",
+     "detail": "200/unavailable out=unavailable diff=",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "REPLAY of the earlier mint idempotency key after restriction -> unavailable, no new presentation",
+     "verdict": "PASS",
+     "detail": "200/unavailable out=unavailable diff=",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "trigger=ended relationship FRESH mint -> unavailable",
+     "verdict": "PASS",
+     "detail": "200/unavailable",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "revoked grant FRESH mint -> not eligible (outcome unavailable|revoked), no presentation/write",
+     "verdict": "PASS",
+     "detail": "200/revoked out=revoked diff=",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "E4": {
+   "steps": [
+    {
+     "step": "positive-control validate valid:true",
+     "verdict": "PASS",
+     "detail": "200/ok",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "REPLAY same key after restriction -> valid:false, no write",
+     "verdict": "PASS",
+     "detail": "200/valid:false:GRANT_NOT_ACTIVE want 200/valid:false",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "FRESH validate on new visit with restricted creator -> valid:false; only an idempotency_record row may be added (no party/qr/delegation/reservation write)",
+     "verdict": "PASS",
+     "detail": "200/valid:false:WRONG_SCOPE want 200/valid:false",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "REPLAY of that fresh validate (new key) -> valid:false, no write",
+     "verdict": "PASS",
+     "detail": "200/valid:false:WRONG_SCOPE want 200/valid:false",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "revoked grant FRESH validate -> valid:false, no write",
+     "verdict": "PASS",
+     "detail": "200/valid:false:GRANT_REVOKED want 200/valid:false",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "expired presentation FRESH validate -> valid:false (variant)",
+     "verdict": "PASS",
+     "detail": "200/valid:false:QR_EXPIRED want 200/valid:false",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "variant UPPER-CASE visitId -> 422 before any DB read, no write",
+     "verdict": "PASS",
+     "detail": "422/VALIDATION want 422",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "variant unknown token -> valid:false, no write",
+     "verdict": "PASS",
+     "detail": "200/valid:false:QR_UNKNOWN want 200/valid:false",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "variant cross-school actor header -> refused, no write",
+     "verdict": "PASS",
+     "detail": "403/CROSS_SCHOOL_DENIED want 400|401|403|404|409|422",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "edge/device path",
+     "verdict": "N/A",
+     "detail": "cloud-api only: QR validate is cloud HTTP; services/edge has no validate/commit client (code-read: grep services/edge/src for reserve|commit|validate = none)"
+    }
+   ]
+  },
+  "E5": {
+   "steps": [
+    {
+     "step": "positive-control eligible reserve 200",
+     "verdict": "PASS",
+     "detail": "200/ok",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "REPLAY same key after restriction -> 409, no write",
+     "verdict": "PASS",
+     "detail": "409/VISIT_MISMATCH want 409",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "FRESH new key after restriction -> 409, no reservation row",
+     "verdict": "PASS",
+     "detail": "409/VISIT_MISMATCH want 409",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "trigger=ended relationship FRESH -> 409",
+     "verdict": "PASS",
+     "detail": "409/VISIT_MISMATCH want 409",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "revoked grant FRESH -> 4xx",
+     "verdict": "PASS",
+     "detail": "409/VISIT_MISMATCH want 403|404|409",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "variant malformed delegationId: refused (4xx or generic 500), no write, no body leak",
+     "verdict": "PASS",
+     "detail": "404/NOT_FOUND body={\"code\":\"NOT_FOUND\",\"message\":\"Delegation not found\",\"requestId\":\"req_mwe6vy2i_htlp5p\"} diff=",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "variant malformed delegationId must be 4xx not 5xx (NF-19)",
+     "verdict": "PASS",
+     "detail": "404/NOT_FOUND"
+    }
+   ]
+  },
+  "E6": {
+   "steps": [
+    {
+     "step": "[delegate] positive-control eligible reserve 200",
+     "verdict": "PASS",
+     "detail": "200/ok",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "[delegate] REPLAY same key after restriction -> 409, no write",
+     "verdict": "PASS",
+     "detail": "409/VISIT_MISMATCH want 409",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "[delegate] FRESH new key after restriction -> 409, no write",
+     "verdict": "PASS",
+     "detail": "409/VISIT_MISMATCH want 409",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "[delegate] trigger=ended relationship FRESH -> 409",
+     "verdict": "PASS",
+     "detail": "409/VISIT_MISMATCH want 409",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "[guardian] positive-control eligible reserve 200",
+     "verdict": "PASS",
+     "detail": "200/ok",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "[guardian] REPLAY same key after restriction -> 409, no write",
+     "verdict": "PASS",
+     "detail": "409/VISIT_MISMATCH want 409",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "[guardian] FRESH new key after restriction -> 409, no write",
+     "verdict": "PASS",
+     "detail": "409/VISIT_MISMATCH want 409",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "[guardian] trigger=ended relationship FRESH -> 409",
+     "verdict": "PASS",
+     "detail": "409/VISIT_MISMATCH want 409",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "variant UPPER-CASE visitId -> refused (404|409|422), no write",
+     "verdict": "PASS",
+     "detail": "404/NOT_FOUND want 404|409|422",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "variant no party recorded (visit without arrival) -> 4xx no write",
+     "verdict": "PASS",
+     "detail": "409/VISIT_MISMATCH want 404|409",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "E7": {
+   "steps": [
+    {
+     "step": "[delegate] REPLAY earlier legitimate commit key after restriction -> 409 (fail-closed, Q-RF5-B working rule), no write",
+     "verdict": "PASS",
+     "detail": "409/VISIT_MISMATCH want 409",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "[delegate] FRESH neutral commit of committed reservation after restriction -> 409, no write",
+     "verdict": "PASS",
+     "detail": "409/ALREADY_CONSUMED want 409",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "[delegate] FRESH delegation commit after restriction -> 409, no write",
+     "verdict": "PASS",
+     "detail": "409/ALREADY_CONSUMED want 409",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "[delegate] FRESH neutral commit of reserved-not-committed after restriction -> 409, no consumption",
+     "verdict": "PASS",
+     "detail": "409/VISIT_MISMATCH want 409",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "[delegate] FRESH delegation commit after restriction -> 409, no consumption",
+     "verdict": "PASS",
+     "detail": "409/VISIT_MISMATCH want 409",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "[delegate] no release_commit_id written",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "[guardian] REPLAY earlier legitimate commit key after restriction -> 409 (fail-closed, Q-RF5-B working rule), no write",
+     "verdict": "PASS",
+     "detail": "409/VISIT_MISMATCH want 409",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "[guardian] FRESH neutral commit of committed reservation after restriction -> 409, no write",
+     "verdict": "PASS",
+     "detail": "409/ALREADY_CONSUMED want 409",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "[guardian] FRESH neutral commit of reserved-not-committed after restriction -> 409, no consumption",
+     "verdict": "PASS",
+     "detail": "409/VISIT_MISMATCH want 409",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "[guardian] no release_commit_id written",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "revoked grant FRESH delegation commit -> 409/4xx, no consumption",
+     "verdict": "PASS",
+     "detail": "409/GRANT_REVOKED want 403|404|409",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "revoked grant REPLAY (same request again) -> same refusal, no write",
+     "verdict": "PASS",
+     "detail": "409/GRANT_REVOKED want 403|404|409",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "grant window ended FRESH commit -> refused, no consumption",
+     "verdict": "PASS",
+     "detail": "409/GRANT_NOT_ACTIVE want 403|404|409",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "variant malformed reservationId in delegation commit body -> 422 before DB read, no write (OBS-13)",
+     "verdict": "PASS",
+     "detail": "422/VALIDATION want 422",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "REPLAY malformed reservationId (delegation commit) -> 422, no write",
+     "verdict": "PASS",
+     "detail": "422/VALIDATION want 422",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "variant UPPER-CASE reservationId in delegation commit body -> 422, no write",
+     "verdict": "PASS",
+     "detail": "422/VALIDATION want 422",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "variant malformed reservationId in neutral commit path -> 4xx (404|422), never 5xx, no write",
+     "verdict": "PASS",
+     "detail": "404/RESERVATION_UNKNOWN want 404|422",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "OBS-9 class: UPPER-CASE reservationId in neutral commit path must be refused like sql.js (404/422); pg/PGlite fold case and execute the (legitimately authorized) commit",
+     "verdict": "PASS",
+     "detail": "404/RESERVATION_UNKNOWN diff="
+    }
+   ]
+  },
+  "E8": {
+   "steps": [
+    {
+     "step": "REPLAY same handoff key after restriction -> 403 AUTHORIZATION_INVALID, no write",
+     "verdict": "PASS",
+     "detail": "403/AUTHORIZATION_INVALID want 403/AUTHORIZATION_INVALID",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "FRESH handoff (new key) after restriction -> refused (403/409), no write",
+     "verdict": "PASS",
+     "detail": "403/AUTHORIZATION_INVALID want 403|409",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "FRESH confirm-physical-handoff after restriction -> 403 AUTHORIZATION_INVALID, no write",
+     "verdict": "PASS",
+     "detail": "403/AUTHORIZATION_INVALID want 403/AUTHORIZATION_INVALID",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "REPLAY confirm (same key, 1st) -> 403, no write",
+     "verdict": "PASS",
+     "detail": "403/AUTHORIZATION_INVALID want 403/AUTHORIZATION_INVALID",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "REPLAY confirm (same key, 2nd) -> 403, no write",
+     "verdict": "PASS",
+     "detail": "403/AUTHORIZATION_INVALID want 403/AUTHORIZATION_INVALID",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "commit history retained (no auto-void): grant consumed_release_commit kept",
+     "verdict": "PASS",
+     "detail": "{\"x\":\"8d7116b3-91a0-42b6-a6c5-37f7923f3ba5\",\"state\":\"consumed\"}",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "restricted-after-commit FRESH handoff (guardian party) -> 403, no write",
+     "verdict": "PASS",
+     "detail": "403/AUTHORIZATION_INVALID want 403",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "Hold on ready student is not a release path (no release_commit_id)",
+     "verdict": "PASS",
+     "detail": "200/ok",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "E9": {
+   "steps": [
+    {
+     "step": "positive-control eligible guardian Standard handoff 200 with no ID/QR/verification",
+     "verdict": "PASS",
+     "detail": "200/ok",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "REPLAY of that success after restriction -> 403 AUTHORIZATION_INVALID (fail-closed), no write",
+     "verdict": "PASS",
+     "detail": "403/AUTHORIZATION_INVALID want 403/AUTHORIZATION_INVALID",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "FRESH restricted guardian Standard handoff -> 403 AUTHORIZATION_INVALID, no write",
+     "verdict": "PASS",
+     "detail": "403/AUTHORIZATION_INVALID want 403/AUTHORIZATION_INVALID",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "REPLAY (same request again) -> 403, no write",
+     "verdict": "PASS",
+     "detail": "403/AUTHORIZATION_INVALID want 403/AUTHORIZATION_INVALID",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "trigger=ended relationship FRESH -> 403, no write",
+     "verdict": "PASS",
+     "detail": "403/AUTHORIZATION_INVALID want 403/AUTHORIZATION_INVALID",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "delegate-party Standard handoff, creator restricted FRESH -> 403, no write",
+     "verdict": "PASS",
+     "detail": "403/AUTHORIZATION_INVALID want 403/AUTHORIZATION_INVALID",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "setup hold 200",
+     "verdict": "PASS",
+     "detail": "200/ok",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "held student FRESH Standard handoff -> 403 NOT_READY, no write",
+     "verdict": "PASS",
+     "detail": "403/NOT_READY want 403/NOT_READY",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "held student REPLAY -> 403 NOT_READY, no write",
+     "verdict": "PASS",
+     "detail": "403/NOT_READY want 403/NOT_READY",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "C1: no mandatory driver ID/QR in Standard (no verificationId needed)",
+     "verdict": "PASS",
+     "detail": "200/ok",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "alt route batch /v1/batches/:id/authorize-exit",
+     "verdict": "N/A",
+     "detail": "CODE-READ: batchService only runs request_staging on student_dismissal (batchService.ts:~395); no release_commit_id / release_authorized write; handoff is the only Standard release writer (dismissalService.ts:627)"
+    },
+    {
+     "step": "alt route RCC override",
+     "verdict": "N/A",
+     "detail": "CODE-READ: no override route in app.printRoutes(); exceptionsService has no UPDATE student_dismissal; Hold/Retain/return-to-class cannot authorize a release"
+    }
+   ]
+  },
+  "E10": {
+   "steps": [
+    {
+     "step": "positive-control eligible create 201",
+     "verdict": "PASS",
+     "detail": "201/ok",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "REPLAY create key after restriction -> 409 PICKUP_RESTRICTED, no write",
+     "verdict": "PASS",
+     "detail": "409/PICKUP_RESTRICTED want 409/PICKUP_RESTRICTED",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "FRESH create after restriction -> 409 PICKUP_RESTRICTED, no write",
+     "verdict": "PASS",
+     "detail": "409/PICKUP_RESTRICTED want 409/PICKUP_RESTRICTED",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "positive-control eligible verification 200/201",
+     "verdict": "PASS",
+     "detail": "201/ok",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "REPLAY driver-verification key after restriction -> refused (no fresh success), no write",
+     "verdict": "PASS",
+     "detail": "403/AUTHORIZATION_INVALID want 403|409|422",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "FRESH driver-verification after restriction -> refused, no write",
+     "verdict": "PASS",
+     "detail": "403/AUTHORIZATION_INVALID want 403|409|422",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "E3/E4/E5/E6/E7/E8/E9 each contain an explicit replay step (see their lines)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "E11": {
+   "steps": [
+    {
+     "step": "missing reason -> 422, no write",
+     "verdict": "PASS",
+     "detail": "422/REASON_REQUIRED want 422",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "missing responsibleStaffId -> 422, no write",
+     "verdict": "PASS",
+     "detail": "422/RESPONSIBLE_STAFF_REQUIRED want 422",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "guardian role cannot return-to-class -> 403",
+     "verdict": "PASS",
+     "detail": "403/ROLE_DENIED want 403",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "FRESH return-to-class from release_authorized -> 200 releasePermissionInvalidated",
+     "verdict": "PASS",
+     "detail": "200/ok",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "REPLAY same key -> 200 same body, no write",
+     "verdict": "PASS",
+     "detail": "200/ok want 200",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "history kept: original commit stored in invalidated_release_commit_id, live release_commit_id NULL",
+     "verdict": "PASS",
+     "detail": "{\"c\":null,\"i\":\"24c4c899-2727-4769-bc44-5da2722e059f\",\"t\":\"2026-11-12T23:39:00.010Z\"}",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "old handoff key REPLAY after return -> refused (no restored permission), no write",
+     "verdict": "PASS",
+     "detail": "409/RESERVATION_EXPIRED want 403|409",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "FRESH handoff with old verification -> refused, no write",
+     "verdict": "PASS",
+     "detail": "403/DRIVER_VERIFICATION_REQUIRED want 403|409",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "old commit key REPLAY -> refused",
+     "verdict": "PASS",
+     "detail": "409/RESERVATION_EXPIRED want 409",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "FRESH confirm-physical-handoff with invalidated commit -> refused, no write",
+     "verdict": "PASS",
+     "detail": "409/RELEASE_COMMIT_MISMATCH want 403|409",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "state after return-to-class is expected (not release_authorized)",
+     "verdict": "PASS",
+     "detail": "expected",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "FRESH reserve after return-to-class (new authorization) 200",
+     "verdict": "PASS",
+     "detail": "200/ok",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "fresh commit+verify+handoff+confirm all 200 after return",
+     "verdict": "PASS",
+     "detail": "200/ok 200/ok 200/ok",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "exactly one handed_over for the student",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "return-to-class after physical handoff -> 409 HANDOFF_ALREADY_CONFIRMED, handed_over untouched, no write",
+     "verdict": "PASS",
+     "detail": "409/HANDOFF_ALREADY_CONFIRMED want 409/HANDOFF_ALREADY_CONFIRMED",
+     "expectGapAtControl": true
+    }
+   ]
+  },
+  "E12": {
+   "steps": [
+    {
+     "step": "FRESH takeover while delegate pass live -> 409 TAKEOVER_NOT_ELIGIBLE, no write",
+     "verdict": "PASS",
+     "detail": "409/TAKEOVER_NOT_ELIGIBLE want 409/TAKEOVER_NOT_ELIGIBLE",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "REPLAY same key -> 409 TAKEOVER_NOT_ELIGIBLE, no write",
+     "verdict": "PASS",
+     "detail": "409/TAKEOVER_NOT_ELIGIBLE want 409/TAKEOVER_NOT_ELIGIBLE",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "dead grant + LIVE reservation FRESH -> 409 TAKEOVER_NOT_ELIGIBLE, no write",
+     "verdict": "PASS",
+     "detail": "409/TAKEOVER_NOT_ELIGIBLE want 409/TAKEOVER_NOT_ELIGIBLE",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "restricted guardian takeover FRESH -> refused, no write",
+     "verdict": "PASS",
+     "detail": "409/PICKUP_RESTRICTED want 403|409",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "FRESH takeover after dead pass + expired reservation -> 200 grantRevived:false",
+     "verdict": "PASS",
+     "detail": "200/ok",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "REPLAY takeover key -> 200 same body, no new party write",
+     "verdict": "PASS",
+     "detail": "200/ok want 200",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "visit_party now guardian-bound; delegation_id cleared; superseding audit written",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "old grant NOT revived (still revoked) and history kept",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "old delegate commit after takeover -> refused, no write",
+     "verdict": "PASS",
+     "detail": "409/RESERVATION_EXPIRED want 403|404|409",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "old delegate FRESH reserve after takeover -> refused, no write",
+     "verdict": "PASS",
+     "detail": "409/VISIT_MISMATCH want 403|404|409",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "old delegate QR validate after takeover -> valid:false or conflict; only an idempotency_record row may be added",
+     "verdict": "PASS",
+     "detail": "200/valid:false:GRANT_REVOKED want 200|409",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "second takeover by a different guardian -> 409 VISIT_PARTY_CONFLICT, no write",
+     "verdict": "PASS",
+     "detail": "409/VISIT_PARTY_CONFLICT want 409/VISIT_PARTY_CONFLICT",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "after physical handoff takeover -> 409 (HANDOFF_ALREADY_CONFIRMED/NOT_ELIGIBLE), no write",
+     "verdict": "PASS",
+     "detail": "409/HANDOFF_ALREADY_CONFIRMED want 409",
+     "expectGapAtControl": true
+    }
+   ]
+  },
+  "E13": {
+   "steps": [
+    {
+     "step": "FRESH second guardian arrival on delegate-bound visit -> 409 VISIT_PARTY_CONFLICT, no write",
+     "verdict": "PASS",
+     "detail": "409/VISIT_PARTY_CONFLICT want 409/VISIT_PARTY_CONFLICT",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "REPLAY same key -> 409 VISIT_PARTY_CONFLICT, no write",
+     "verdict": "PASS",
+     "detail": "409/VISIT_PARTY_CONFLICT want 409/VISIT_PARTY_CONFLICT",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "FRESH different guardian on guardian-bound visit -> 409 VISIT_PARTY_CONFLICT",
+     "verdict": "PASS",
+     "detail": "409/VISIT_PARTY_CONFLICT want 409/VISIT_PARTY_CONFLICT",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "same guardian re-arrival is an idempotent success (not a conflict)",
+     "verdict": "PASS",
+     "detail": "200/ok",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "E14": {
+   "steps": [
+    {
+     "step": "FRESH accept after deny -> refused, no write",
+     "verdict": "PASS",
+     "detail": "409/INVITATION_NOT_OPEN want 404|409|410",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "REPLAY accept after deny -> refused, no write",
+     "verdict": "PASS",
+     "detail": "409/INVITATION_NOT_OPEN want 404|409|410",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "no relationship after deny+accept",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "FRESH accept after expiry -> refused, no relationship",
+     "verdict": "PASS",
+     "detail": "409/INVITATION_EXPIRED want 404|409|410",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "no relationship after expiry",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "positive-control accept 200",
+     "verdict": "PASS",
+     "detail": "200/ok",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "REPLAY of consumed accept token (new key) -> refused, no extra write",
+     "verdict": "PASS",
+     "detail": "409/INVITATION_TOKEN_CONSUMED want 404|409|410",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "OBSERVATION accept REPLAY (same key as earlier success) after later deny: status+body recorded; NO write, NO relationship (Q-RF5-B class; policy pending Chandra)",
+     "verdict": "PASS",
+     "detail": "200/ok body={\"invitationId\":\"f0813c15-d3e3-4e54-8b0b-31ffa905c3c8\",\"schoolId\":\"22222222-2222-4222-8222-222222222201\",\"familyId\":null,\"guardianUserId\":\"a5ff9990-ebd6-4497-90 diff=",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "no relationship after accept→deny",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "wrong user presenting token -> refused, no write",
+     "verdict": "PASS",
+     "detail": "403/INVITATION_NOT_YOURS want 403|404|409",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "E15": {
+   "steps": [
+    {
+     "step": "FRESH approve without accept -> 409 INVITATION_NOT_ACCEPTED, no write",
+     "verdict": "PASS",
+     "detail": "409/INVITATION_NOT_ACCEPTED want 409/INVITATION_NOT_ACCEPTED",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "REPLAY same key -> 409 INVITATION_NOT_ACCEPTED, no write (refusal not stored as success)",
+     "verdict": "PASS",
+     "detail": "409/INVITATION_NOT_ACCEPTED want 409/INVITATION_NOT_ACCEPTED",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "no relationship without accept",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "accept 200",
+     "verdict": "PASS",
+     "detail": "200/ok",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "approve after accept (same key as earlier refusal) -> 200 (refusal did not poison key)",
+     "verdict": "PASS",
+     "detail": "200/ok",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "REPLAY approve success -> 200 replay, no write",
+     "verdict": "PASS",
+     "detail": "200/ok want 200",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "FRESH approve after deny -> 409, no relationship",
+     "verdict": "PASS",
+     "detail": "409/INVITATION_NOT_OPEN want 409",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "REPLAY approve after deny -> 409, no relationship",
+     "verdict": "PASS",
+     "detail": "409/INVITATION_NOT_OPEN want 409",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "no relationship after accept→deny→approve attempts",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "E16": {
+   "steps": [
+    {
+     "step": "FRESH forged driverPersonId on guardian visit -> 422 DRIVER_PERSON_MISMATCH before any insert",
+     "verdict": "PASS",
+     "detail": "422/DRIVER_PERSON_MISMATCH want 422/DRIVER_PERSON_MISMATCH",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "REPLAY same key -> 422 DRIVER_PERSON_MISMATCH, no insert",
+     "verdict": "PASS",
+     "detail": "422/DRIVER_PERSON_MISMATCH want 422/DRIVER_PERSON_MISMATCH",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "UPPER-CASE variant of the validated guardian id -> not accepted as a different identity / no dup insert",
+     "verdict": "PASS",
+     "detail": "422/DRIVER_PERSON_MISMATCH want 200|201|422",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "another real guardian id (not the visit party) -> 422 DRIVER_PERSON_MISMATCH, no insert",
+     "verdict": "PASS",
+     "detail": "422/DRIVER_PERSON_MISMATCH want 422/DRIVER_PERSON_MISMATCH",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "positive-control validated guardian id accepted",
+     "verdict": "PASS",
+     "detail": "201/ok",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "delegate visit: creator guardian id (not delegation id) -> 422 DRIVER_PERSON_MISMATCH, no insert",
+     "verdict": "PASS",
+     "detail": "422/DRIVER_PERSON_MISMATCH want 422/DRIVER_PERSON_MISMATCH",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "delegate visit: forged id -> 422",
+     "verdict": "PASS",
+     "detail": "422/DRIVER_PERSON_MISMATCH want 422/DRIVER_PERSON_MISMATCH",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "delegate visit: actual delegation id accepted",
+     "verdict": "PASS",
+     "detail": "201/ok",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "person_ref stored equals the server-resolved party (no client id trusted)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "REPLAY old delegate verification after takeover -> refused (no relabel), no write",
+     "verdict": "PASS",
+     "detail": "422/DRIVER_PERSON_MISMATCH want 409|422|403",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "PF-2: no authorized_driver write route (fail-closed): person binding does not use authorized_driver",
+     "verdict": "PASS",
+     "detail": "route list has no authorized_driver writer (printRoutes); verification binds to visit_party",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "E17": {
+   "steps": [
+    {
+     "step": "FRESH bad id \"not-a-uuid\" across 11 use routes: every route refuses (4xx, or generic 500 body with no SQL/uuid/stack leak), no write",
+     "verdict": "PASS",
+     "detail": "404,422,404,404,404,404,404,404,404,404,404 leak=false diff=",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "FRESH bad id \"not-a-uuid\": no 5xx on any use route (NF-19)",
+     "verdict": "PASS",
+     "detail": ""
+    },
+    {
+     "step": "REPLAY bad id \"not-a-uuid\" across 11 use routes: every route refuses (4xx, or generic 500 body with no SQL/uuid/stack leak), no write",
+     "verdict": "PASS",
+     "detail": "404,422,404,404,404,404,404,404,404,404,404 leak=false diff=",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "REPLAY bad id \"not-a-uuid\": no 5xx on any use route (NF-19)",
+     "verdict": "PASS",
+     "detail": ""
+    },
+    {
+     "step": "FRESH bad id \"00000000-0000-\" across 11 use routes: every route refuses (4xx, or generic 500 body with no SQL/uuid/stack leak), no write",
+     "verdict": "PASS",
+     "detail": "404,404,404,404,404,404,404,404,404,404,404 leak=false diff=",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "FRESH bad id \"00000000-0000-\": no 5xx on any use route (NF-19)",
+     "verdict": "PASS",
+     "detail": ""
+    },
+    {
+     "step": "REPLAY bad id \"00000000-0000-\" across 11 use routes: every route refuses (4xx, or generic 500 body with no SQL/uuid/stack leak), no write",
+     "verdict": "PASS",
+     "detail": "404,404,404,404,404,404,404,404,404,404,404 leak=false diff=",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "REPLAY bad id \"00000000-0000-\": no 5xx on any use route (NF-19)",
+     "verdict": "PASS",
+     "detail": ""
+    },
+    {
+     "step": "FRESH bad id \"' OR 1=1 --\" across 11 use routes: every route refuses (4xx, or generic 500 body with no SQL/uuid/stack leak), no write",
+     "verdict": "PASS",
+     "detail": "404,422,404,404,404,404,404,404,404,404,404 leak=false diff=",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "FRESH bad id \"' OR 1=1 --\": no 5xx on any use route (NF-19)",
+     "verdict": "PASS",
+     "detail": ""
+    },
+    {
+     "step": "REPLAY bad id \"' OR 1=1 --\" across 11 use routes: every route refuses (4xx, or generic 500 body with no SQL/uuid/stack leak), no write",
+     "verdict": "PASS",
+     "detail": "404,422,404,404,404,404,404,404,404,404,404 leak=false diff=",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "REPLAY bad id \"' OR 1=1 --\": no 5xx on any use route (NF-19)",
+     "verdict": "PASS",
+     "detail": ""
+    },
+    {
+     "step": "FRESH bad id \"5213DA8F-B1FB-\" across 11 use routes: every route refuses (4xx, or generic 500 body with no SQL/uuid/stack leak), no write",
+     "verdict": "PASS",
+     "detail": "404,422,404,404,404,404,404,404,404,404,404 leak=false diff=",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "FRESH bad id \"5213DA8F-B1FB-\": no 5xx on any use route (NF-19)",
+     "verdict": "PASS",
+     "detail": ""
+    },
+    {
+     "step": "REPLAY bad id \"5213DA8F-B1FB-\" across 11 use routes: every route refuses (4xx, or generic 500 body with no SQL/uuid/stack leak), no write",
+     "verdict": "PASS",
+     "detail": "404,422,404,404,404,404,404,404,404,404,404 leak=false diff=",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "REPLAY bad id \"5213DA8F-B1FB-\": no 5xx on any use route (NF-19)",
+     "verdict": "PASS",
+     "detail": ""
+    },
+    {
+     "step": "FRESH bad id \"aaaaaaaaaaaaaa\" across 11 use routes: every route refuses (4xx, or generic 500 body with no SQL/uuid/stack leak), no write",
+     "verdict": "PASS",
+     "detail": "414,414,414,414,414,414,414,414,414,414,414 leak=false diff=",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "FRESH bad id \"aaaaaaaaaaaaaa\": no 5xx on any use route (NF-19)",
+     "verdict": "PASS",
+     "detail": ""
+    },
+    {
+     "step": "REPLAY bad id \"aaaaaaaaaaaaaa\" across 11 use routes: every route refuses (4xx, or generic 500 body with no SQL/uuid/stack leak), no write",
+     "verdict": "PASS",
+     "detail": "414,414,414,414,414,414,414,414,414,414,414 leak=false diff=",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "REPLAY bad id \"aaaaaaaaaaaaaa\": no 5xx on any use route (NF-19)",
+     "verdict": "PASS",
+     "detail": ""
+    },
+    {
+     "step": "cross-school actor/commit and by-id GET refused (4xx) — no write",
+     "verdict": "PASS",
+     "detail": "404/RESERVATION_UNKNOWN 403/CROSS_SCHOOL_DENIED",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "cross-student: reserve for a student not on the visit -> 4xx",
+     "verdict": "PASS",
+     "detail": "409/VISIT_MISMATCH",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "E18": {
+   "steps": [
+    {
+     "step": "setup reserve 200",
+     "verdict": "PASS",
+     "detail": "200/ok",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "first commit 200",
+     "verdict": "PASS",
+     "detail": "200/ok",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "FRESH second commit same reservation -> 409 ALREADY_CONSUMED, no write",
+     "verdict": "PASS",
+     "detail": "409/ALREADY_CONSUMED want 409/ALREADY_CONSUMED",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "REPLAY first commit key -> 200 replay identical commit id (not a 2nd release)",
+     "verdict": "PASS",
+     "detail": "200/ok",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "exactly one committed reservation for the student on this date",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "FRESH second visit for released student same session refused 4xx (INV-01 DISMISSAL_EXISTS)",
+     "verdict": "PASS",
+     "detail": "409/DISMISSAL_EXISTS",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "REPLAY second visit -> refused again, no write",
+     "verdict": "PASS",
+     "detail": "409/DISMISSAL_EXISTS want 409|422",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "FRESH second session start on same date -> 409 SESSION_DATE_ACTIVE",
+     "verdict": "PASS",
+     "detail": "409/SESSION_DATE_ACTIVE",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "REPLAY second session start -> 409 SESSION_DATE_ACTIVE, no write",
+     "verdict": "PASS",
+     "detail": "409/SESSION_DATE_ACTIVE want 409/SESSION_DATE_ACTIVE",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "FRESH replacement-session start after the dated session was closed -> 409 INVALID_STATE (reopen instead), no write",
+     "verdict": "PASS",
+     "detail": "409/INVALID_STATE want 409/INVALID_STATE",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "REPLAY replacement start -> 409 INVALID_STATE, no write",
+     "verdict": "PASS",
+     "detail": "409/INVALID_STATE want 409/INVALID_STATE",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "legacy fixture: Riley committed in session X via API",
+     "verdict": "PASS",
+     "detail": "200/ok 200/ok",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "FRESH commit in operational session Y for a student already committed in CLOSED session X -> 409 ALREADY_CONSUMED",
+     "verdict": "PASS",
+     "detail": "reserve=200/ok commit=409/ALREADY_CONSUMED",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "REPLAY that loser (same key) -> 409 ALREADY_CONSUMED again, no write",
+     "verdict": "PASS",
+     "detail": "409/ALREADY_CONSUMED want 409/ALREADY_CONSUMED",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "exactly ONE committed release for Riley on the date",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "OBS-13 malformed reservationId (delegation commit) -> 422 before any DB read, no idempotency record",
+     "verdict": "PASS",
+     "detail": "422/VALIDATION want 422",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "OBS-13 REPLAY -> 422 again, no write",
+     "verdict": "PASS",
+     "detail": "422/VALIDATION want 422",
+     "expectGapAtControl": false
+    }
+   ]
+  }
+ }
+}

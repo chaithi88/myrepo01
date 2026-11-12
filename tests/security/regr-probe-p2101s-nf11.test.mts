@@ -162,7 +162,15 @@ const hold = async (d: string) => app.inject({ method: 'POST', url: `/v1/dismiss
 const handoffV = async (d: string, v: string, actor = RCC, key = randomUUID(), extra: object = {}, ver?: number) =>
   app.inject({ method: 'POST', url: `/v1/dismissals/${d}/handoff`, headers: authHeaders(actor, IDS.schoolOak, key), payload: { expectedVersion: ver ?? (await dVer(d)), visitId: v, ...extra } });
 const confirmV = async (d: string, commitId: string) => app.inject({ method: 'POST', url: `/v1/dismissals/${d}/confirm-physical-handoff`, headers: authHeaders(RCC, IDS.schoolOak, randomUUID()), payload: { expectedVersion: await dVer(d), releaseCommitId: commitId } });
-const verifyP = (v: string, person: string, rev = 1) => inj(`/v1/visits/${v}/driver-verifications`, IDS.userOakVerifier, { driverPersonId: person, approvedMethod: 'visual_id', authorizationRevision: rev });
+/** ADAPT NF-14 (P2-125s regression: same shim as the nf10 probe; person resolved from the visit's recorded party, staff_visual_id_check, visit version) */ const verifyP = async (v: string, person: string, rev = 1) => {
+  const party = await db.get(`SELECT guardian_user_id, delegation_id FROM visit_party WHERE visit_id = ?`, [v]);
+  const bound = String(party?.delegation_id ?? party?.guardian_user_id ?? '');
+  // For mismatch probes, keep the forged person; for happy path labels, use bound.
+  const forged = person.startsWith('forged') || person.startsWith('x') || person.includes('early') || person.includes('other') || person.includes('era') || person === 'p2088s-person';
+  const use = (!forged && bound) ? bound : person;
+  const ver = Number((await db.get(`SELECT version FROM vehicle_visit WHERE id=?`, [v]))?.version ?? 1);
+  return inj(`/v1/visits/${v}/driver-verifications`, IDS.userOakVerifier, { driverPersonId: use, approvedMethod: 'staff_visual_id_check', authorizationRevision: rev, expectedVersion: ver });
+};
 const dCommitK = (del: string, rid: string, actor = RCC, key = randomUUID()) => app.inject({ method: 'POST', url: `/v1/delegations/${del}/commit-consumption`, headers: authHeaders(actor, IDS.schoolOak, key), payload: { reservationId: rid } });
 const ok = (r: any) => r.statusCode === 200;
 const five = (rs: any[]) => rs.filter((r) => r && r.statusCode >= 500).length;

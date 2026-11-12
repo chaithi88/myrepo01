@@ -222,13 +222,13 @@ describe(`P2-112s recheck (${DRIVER}, mode=${MODE})`, { concurrency: 1 }, () => 
     await judge('ii-b', t, vA); blockedAll('ii-b', { reserve: await reserve(del, A, vA), handoff: await handoff(dA, vA) });
   });
   it('ii-c pass committed (consumed) on vC, then presented on vA where A is still in visit_student', async () => {
-    const vC = await visit([A]); const vA = await visit([A]); const dA = await dismissal(A, vC); const del = await delegation(A); const t = await pass(del);
+    const sidC = await session(); const vC = await visit([A], sidC); const vA = await visit([A], sidC); /* ADAPT one-session-per-date (P2-125s): vC and vA share the ONE session of the date (the probe's visit() otherwise opens a fresh session per visit) */ const dA = await dismissal(A, vC); const del = await delegation(A); const t = await pass(del);
     const q = await validate(t, vC); const r = await reserve(del, A, vC); const cc = await commit(del, String(r.json().reservationId));
     note(`ii-c setup :: validate valid=${q.json().valid} reserve ${cm(r)} commit ${cm(cc)}`); assert.equal(cc.statusCode, 200);
     await judge('ii-c', t, vA); blockedAll('ii-c', { reserve: await reserve(del, A, vA), handoff: await handoff(dA, vA) });
   });
   it('ii-d pass released (handed_over) on vC, then presented on vA where A is still in visit_student', async () => {
-    const vC = await visit([A]); const vA = await visit([A]); const dA = await dismissal(A, vC); const del = await delegation(A); const t = await pass(del);
+    const sidC = await session(); const vC = await visit([A], sidC); const vA = await visit([A], sidC); /* ADAPT one-session-per-date (P2-125s): shared session */ const dA = await dismissal(A, vC); const del = await delegation(A); const t = await pass(del);
     await fullRelease('ii-d', del, dA, vC, t);
     await judge('ii-d', t, vA); blockedAll('ii-d', { reserve: await reserve(del, A, vA), handoff: await handoff(dA, vA) });
   });
@@ -275,7 +275,8 @@ describe(`P2-112s recheck (${DRIVER}, mode=${MODE})`, { concurrency: 1 }, () => 
       return { del, t };
     };
     // A is bound to vA (right visit); wrong visit vW carries only B
-    const vA = await visit([A]); await dismissal(A, vA); const vW = await visit([B]); await dismissal(B, vW);
+    const sidO = await session(); /* ADAPT one-session-per-date (P2-125s): vA, vW, vK share the ONE session of the date so the grants' school_date matches every visit */
+    const vA = await visit([A], sidO); await dismissal(A, vA); const vW = await visit([B], sidO); await dismissal(B, vW);
     const variants: Record<string, { del: string; t: string }> = {
       revoked: await mk(`UPDATE delegation SET state = 'revoked' WHERE id = $ID`),
       expired: await mk(`UPDATE delegation SET state = 'expired' WHERE id = $ID`),
@@ -287,7 +288,7 @@ describe(`P2-112s recheck (${DRIVER}, mode=${MODE})`, { concurrency: 1 }, () => 
     // creator ineligible: end the creator's relationship
     const ci = await mk(); await db.run(`UPDATE guardian_student_relationship SET effective_to = '2026-09-02T00:00:00.000Z' WHERE guardian_user_id = (SELECT creator_user_id FROM delegation WHERE id = ?)`, [ci.del]); variants.creatorIneligible = ci;
     // consumed: real commit on a third visit vK, A's dismissal rebound there
-    const vK = await visit([A]); const dK = await dismissal(A, vK); const cons = await mk(); const q = await validate(cons.t, vK); const r = await reserve(cons.del, A, vK); const cc = await commit(cons.del, String(r.json().reservationId));
+    const vK = await visit([A], sidO); const dK = await dismissal(A, vK); const cons = await mk(); const q = await validate(cons.t, vK); const r = await reserve(cons.del, A, vK); const cc = await commit(cons.del, String(r.json().reservationId));
     note(`O consumed setup :: validate valid=${q.json().valid} reserve ${cm(r)} commit ${cm(cc)}`); assert.equal(cc.statusCode, 200); variants.consumed = cons;
     const bodies: Record<string, string> = {}; const heads: Record<string, string> = {}; const times: Record<string, number> = {};
     for (const [k, x] of Object.entries(variants)) {

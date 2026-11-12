@@ -1,0 +1,54 @@
+# RUN 2026-11-12 17:56:12 CST probe=tests/security/regr-probe-p2101s-nf10.test.mts driver=pglite expect=fixed target=d0d25eb5 root=/workspace/rideguard-wt-security-p2125s-final/services/cloud-api
+ADAPT-LEGACY dropped dismissal_session_one_operational_date in private throwaway db
+PROBE[pglite] V5 seeded delegation QR 200/ok valid=true reserve 200/ok commit 200/ok
+PROBE[pglite] V5 handoff with only the seeded verification: any -> 403/DRIVER_VERIFICATION_REQUIRED writes=[]; named seeded id -> 403/DRIVER_VERIFICATION_REQUIRED writes=[]
+PROBE[pglite] V5 fresh verification 201/ok -> handoff 200/ok usesCommit=true
+▶ P2-101s NF-10 recheck (pglite)
+  ✔ V5 seeded Oak Enhanced visit: seeded verification predates the party -> refused; fresh verification -> 200 (runs first: helpers clear seeded dismissals) (155.737382ms)
+PROBE[pglite] V1 guardian commit, then verify 201/ok -> handoff 200/ok sameCommit=true
+PROBE[pglite] V2 verification recorded BEFORE arrival: handoff any -> 403/DRIVER_VERIFICATION_REQUIRED writes=[] named -> 403/DRIVER_VERIFICATION_REQUIRED writes=[]
+  ✔ V1/V2 guardian party: verification after the party -> 200; verification before the party -> 403 (any and named), no writes (158.43521ms)
+PROBE[pglite] V3 SUPERSEDED by Q3/O2: delegate reserve over a recorded guardian party refused 409/VISIT_MISMATCH (qr 409/VISIT_PARTY_CONFLICT); handoff without commit -> 403/DRIVER_VERIFICATION_REQUIRED writes=[]
+  ✔ V3 another party / another visit: guardian-era verification after a Q3 replace + delegate commit -> 403; other visit verificationId -> 403 (56.886043ms)
+PROBE[pglite] V4 delegate commit rev1, verification rev2 201/ok: handoff any -> 403/DRIVER_VERIFICATION_REQUIRED writes=[] named -> 403/DRIVER_VERIFICATION_REQUIRED
+PROBE[pglite] V4 rev1 -> handoff 200/ok
+PROBE[pglite] V4 OBS guardian party, verification authorizationRevision=999 201/ok -> handoff 200/ok (no revision compared for guardian parties)
+  ✔ V4 delegate party revision binding: verification rev 2 vs commit rev 1 -> 403; rev 1 -> 200. Guardian party revision OBS (190.425363ms)
+PROBE[pglite] V6 6-year-old verification (after a 6-year-old party) -> handoff 200/ok (no freshness/expiry window in code or spec 03:41)
+  ✔ V6 freshness: no window - party and verification both backdated to 2020 (order kept) -> handoff still accepted (77.555983ms)
+PROBE[pglite] V7 a random string: LITERAL verify 422/DRIVER_PERSON_MISMATCH verificationRowsAdded=0 writes=[] -> handoff(no verification) 403/DRIVER_VERIFICATION_REQUIRED
+PROBE[pglite] V7 another student's authorized driver person_ref (driver-alice-parent): LITERAL verify 422/DRIVER_PERSON_MISMATCH verificationRowsAdded=0 writes=[] -> handoff(no verification) 403/DRIVER_VERIFICATION_REQUIRED
+PROBE[pglite] V7 another Oak guardian user id (Avery): LITERAL verify 422/DRIVER_PERSON_MISMATCH verificationRowsAdded=0 writes=[] -> handoff(no verification) 403/DRIVER_VERIFICATION_REQUIRED
+PROBE[pglite] V7 a Pine-school user id: LITERAL verify 422/DRIVER_PERSON_MISMATCH verificationRowsAdded=0 writes=[] -> handoff(no verification) 403/DRIVER_VERIFICATION_REQUIRED
+PROBE[pglite] V7 c: delegate party, rev matches, person = the delegation CREATOR (not the delegate): LITERAL verify 422/DRIVER_PERSON_MISMATCH verificationRowsAdded=0 writes=[] -> handoff(no verification) 403/DRIVER_VERIFICATION_REQUIRED
+PROBE[pglite] V7 c: delegate party, rev matches, person = a random string: LITERAL verify 422/DRIVER_PERSON_MISMATCH verificationRowsAdded=0 writes=[] -> handoff(no verification) 403/DRIVER_VERIFICATION_REQUIRED
+PROBE[pglite] V7 c: delegate party, rev matches, person = Pine user id: LITERAL verify 422/DRIVER_PERSON_MISMATCH verificationRowsAdded=0 writes=[] -> handoff(no verification) 403/DRIVER_VERIFICATION_REQUIRED
+PROBE[pglite] V7 c: guardian party, person = a DIFFERENT guardian of the student: LITERAL verify 422/DRIVER_PERSON_MISMATCH verificationRowsAdded=0 writes=[] -> handoff(no verification) 403/DRIVER_VERIFICATION_REQUIRED
+PROBE[pglite] V7 summary: all 8 forged/other-person ids refused with no write (NF-14 present)
+  ✔ V7 steering (a)/(c): driverPersonId is not compared - forged/arbitrary/other-person/other-school ids accepted (585.046347ms)
+PROBE[pglite] V7b Oak enhanced_verifier, arbitrary person -> 422/DRIVER_PERSON_MISMATCH
+PROBE[pglite] V7b Oak seeded RCC (userOakRcc) -> 403/ROLE_DENIED
+PROBE[pglite] V7b rcc_operator only -> 403/ROLE_DENIED
+PROBE[pglite] V7b pickup_staff only -> 403/ROLE_DENIED
+PROBE[pglite] V7b school_admin only -> 403/ROLE_DENIED
+PROBE[pglite] V7b guardian (Avery) -> 403/ROLE_DENIED
+PROBE[pglite] V7b Pine enhanced_verifier on Oak visit, Pine school header -> 404/VISIT_NOT_FOUND
+PROBE[pglite] V7b Pine enhanced_verifier on Oak visit, Oak school header -> 403/CROSS_SCHOOL_DENIED
+PROBE[pglite] V7b Oak verifier on a STANDARD visit -> 403/ENHANCED_ONLY
+PROBE[pglite] V7b Oak verifier, empty driverPersonId -> 400/INVALID_VERIFICATION
+PROBE[pglite] V7b Oak verifier, authorizationRevision 999 -> 422/DRIVER_PERSON_MISMATCH
+PROBE[pglite] V7b Oak verifier, person = 2KB string -> 422/DRIVER_PERSON_MISMATCH
+PROBE[pglite] V7b driver_verification.recorded audits on visit=0 verifications=0
+  ✔ V7b steering (b): who can create a verification, and with what driverPersonId (42.849232ms)
+PROBE[pglite] V8 Standard handoff -> 200/ok
+  ✔ V8 Standard handoff unaffected (no verification, no commit) (32.674523ms)
+✔ P2-101s NF-10 recheck (pglite) (3991.422436ms)
+ℹ tests 8
+ℹ suites 1
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4284.088156
+# EXIT 0 2026-11-12 17:56:16 CST
