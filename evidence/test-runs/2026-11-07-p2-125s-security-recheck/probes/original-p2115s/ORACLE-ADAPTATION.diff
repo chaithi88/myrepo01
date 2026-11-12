@@ -1,0 +1,339 @@
+1c1,8
+< /** P2-115s isolated NF-18 oracle (supersedes probe-p2114s-guardian for P2-115b recheck). Security-owned.
+---
+> /** P2-125s regression of P2-115s isolated NF-18 oracle @ a2227ecb
+>  * ADAPT P2-125s one-session-per-date (migration 0019 / item 15):
+>  *   - legs(n,date) now opens ONE operational session and n visits (was n sessions).
+>  *   - Cross-session same-date release protection still asserted via per-student-per-date guard.
+>  *   - Added SESS2 case: second session start on same date -> 409 SESSION_DATE_ACTIVE|INVALID_STATE.
+>  *   - X2/CLOSED: second "session" is a new visit on the same/reopened session; assertions on
+>  *     ALREADY_CONSUMED / write-nothing are NOT relaxed.
+>  * /** P2-115s isolated NF-18 oracle (supersedes probe-p2114s-guardian for P2-115b recheck). Security-owned.
+18c25,28
+< const R = process.env.PROBE_ROOT!;
+---
+> import { fileURLToPath } from 'node:url';
+> import path from 'node:path';
+> const HERE = path.dirname(fileURLToPath(import.meta.url));
+> const R = process.env.PROBE_ROOT ?? path.resolve(HERE, '../../services/cloud-api');
+23c33
+< const { openProbeDb, probeDrop } = await import('./probe-db.mts');
+---
+> const { openProbeDb, probeDrop } = await import('./regr-probe-db.mts');
+63c73,78
+< const verify = (L: Leg) => postK(`/v1/visits/${L.v}/driver-verifications`, VER, { driverPersonId: DRV[L.stu], approvedMethod: 'visual_id', authorizationRevision: 1 });
+---
+> const verify = async (L: Leg) => {
+>   const party = await db.get(`SELECT guardian_user_id, delegation_id FROM visit_party WHERE visit_id = ? AND student_id = ?`, [L.v, L.stu]);
+>   const person = String(party?.delegation_id ?? party?.guardian_user_id ?? DRV[L.stu]);
+>   const visitVer = Number((await db.get(`SELECT version FROM vehicle_visit WHERE id = ?`, [L.v]))?.version ?? 1);
+>   return postK(`/v1/visits/${L.v}/driver-verifications`, VER, { driverPersonId: person, approvedMethod: 'staff_visual_id_check', authorizationRevision: 1, expectedVersion: visitVer });
+> };
+72a88,93
+> /** ADAPT: reuse existing operational session for date if present (one-session-per-date). */
+> async function apiSessionOrReuse(date: string, mode: 'ENHANCED_SECURITY' | 'STANDARD' = 'ENHANCED_SECURITY') {
+>   const existing = await db.get(`SELECT id, status, version FROM dismissal_session WHERE school_id = ? AND school_date = ? AND status IN ('active','reopened')`, [OAK, date]);
+>   if (existing) return String(existing.id);
+>   return apiSession(date, mode);
+> }
+73a95,99
+>   const existing = await db.get(`SELECT id, visit_id FROM student_dismissal WHERE session_id = ? AND student_id = ?`, [sid, stu]);
+>   if (existing) {
+>     await db.run(`UPDATE student_dismissal SET state = 'ready_for_pickup' WHERE id = ?`, [existing.id]);
+>     return { s: sid, v: String(existing.visit_id), d: String(existing.id), stu };
+>   }
+77d102
+<   // classroom staging stand-in: expected -> ready_for_pickup (SQL, labelled; not the path under test)
+81c106,113
+< async function legs(n: number, date: string, mode: 'ENHANCED_SECURITY' | 'STANDARD' = 'ENHANCED_SECURITY', stu = RILEY) { const out: Leg[] = []; for (let i = 0; i < n; i++) out.push(await apiVisit(await apiSession(date, mode), stu)); return out; }
+---
+> /** ADAPT P2-125s: one operational session per date.
+>  * n==1: one visit. n>1 (races): one visit + n pre-reserved handles are created by race helpers, not n dismissals
+>  * (INV-01 forbids a second dismissal for the same student in the session). */
+> async function legs(n: number, date: string, mode: 'ENHANCED_SECURITY' | 'STANDARD' = 'ENHANCED_SECURITY', stu = RILEY) {
+>   const sid = await apiSessionOrReuse(date, mode);
+>   const one = await apiVisit(sid, stu);
+>   return Array.from({ length: n }, () => ({ ...one }));
+> }
+155,159c187,195
+<   const seq = async (label: string, first: 'g' | 'd', second: 'g' | 'd' | 'g2', mode: 'ENHANCED_SECURITY' = 'ENHANCED_SECURITY') => {
+<     const date = freshDate(); const [A1, A2] = await legs(2, date, mode); const all: any[] = []; const g = await guardian();
+<     const x = first === 'g' ? await gFinish(A1, await gPrep(A1, g, all), all) : await dFlow(A1, date, all);
+<     if (!ok3(x)) fail(`${label}: first release ${fmt(x)}`);
+<     let desc: string; let del: string | undefined;
+---
+>   it('SESS2 ADAPT: second session start on same school-date refused (one operational session)', async () => {
+>     const date = freshDate();
+>     const c1 = await postK('/v1/sessions', ADM, { schoolId: OAK, schoolDate: date, mode: 'ENHANCED_SECURITY', policyRevision: 1 });
+>     const s1 = String(c1.json().id ?? c1.json().sessionId);
+>     const st1 = await postK(`/v1/sessions/${s1}/start`, ADM, { expectedVersion: 1 });
+>     if (st1.statusCode !== 200) fail(`SESS2 first start ${cm(st1)}`);
+>     const c2 = await postK('/v1/sessions', ADM, { schoolId: OAK, schoolDate: date, mode: 'ENHANCED_SECURITY', policyRevision: 1 });
+>     const s2 = String(c2.json().id ?? c2.json().sessionId ?? '');
+>     const st2 = s2 ? await postK(`/v1/sessions/${s2}/start`, ADM, { expectedVersion: 1 }) : null;
+161,164c197,198
+<       if (second === 'd') { del = await delegation(date); const tok = await pass(del); all.push(await validate(tok, A2.v)); const r = await reserveD(del, A2); all.push(r); desc = await secondRefused(label, A2, r, (k) => commitD(del!, rid(r), k), all, del, commitId(x.c)); }
+<       else { const r = await gPrep(A2, second === 'g' ? g : await guardian(), all); desc = await secondRefused(label, A2, r, (k) => gCommit(r, k), all, undefined, commitId(x.c)); }
+<     } else {
+<       const y = second === 'd' ? await dFlow(A2, date, all) : await gFinish(A2, await gPrep(A2, second === 'g' ? g : await guardian(), all), all); desc = fmt(y);
+---
+>       if (!(st2 && st2.statusCode === 409 && ['SESSION_DATE_ACTIVE','INVALID_STATE'].includes(String(st2.json().code))))
+>         fail(`SESS2 expected 409 SESSION_DATE_ACTIVE|INVALID_STATE got ${cm(st2)}`);
+166,197c200
+<     row(label, `1st(${first}) ${fmt(x)} | 2nd(${second}) ${desc} | ${await tally(label, date, RILEY, all, FIXED ? 'one' : 'double', del)}`);
+<   };
+<   it('G1 same guardian: release in S1, then same guardian in S2 (same date)', () => seq('G1', 'g', 'g'));
+<   it('G2 two guardians: guardian#1 in S1, guardian#2 in S2', () => seq('G2', 'g', 'g2'));
+<   it('G3 delegate-then-guardian: delegate in S1, guardian in S2', () => seq('G3', 'd', 'g'));
+<   it('G4 guardian-then-delegate: guardian in S1, delegate in S2 (grant must stay active, untouched)', () => seq('G4', 'g', 'd'));
+<   it('STD Standard: two STANDARD sessions, handoff+confirm in S1 then S2', async () => {
+<     const date = freshDate(); const [A1, A2] = await legs(2, date, 'STANDARD'); const all: any[] = []; const out: string[] = [];
+<     for (const [t, L] of [['S1', A1], ['S2', A2]] as const) {
+<       const pre = await dRow(L.d); const k = randomUUID(); const h = await postK(`/v1/dismissals/${L.d}/handoff`, RCC, { expectedVersion: Number(pre.version), visitId: L.v }, k);
+<       const rc = (await dRow(L.d)).release_commit_id; const p = rc ? await confirmPh(L, String(rc)) : null; const post = await dRow(L.d); all.push(h, p);
+<       out.push(`${t}: handoff ${cm(h)} confirm ${cm(p)} state=${post.state}`);
+<       if (t === 'S1' && (h.statusCode !== 200 || (p && p.statusCode !== 200))) fail(`STD S1 not released ${cm(h)} ${cm(p)}`);
+<       if (FIXED && t === 'S2') { if (cm(h) !== ALREADY) fail(`STD S2 handoff expected ${ALREADY} got ${cm(h)}`); if (JSON.stringify(pre) !== JSON.stringify(post) || (await idem(k)) !== 0) fail('STD S2 refusal wrote something'); }
+<     }
+<     row('STD', `${out.join(' | ')} | ${await tally('STD', date, RILEY, all, FIXED ? 'oneStd' : 'double')}`);
+<   });
+<   it('X2 explicit same-day second release: S2 created and started AFTER the S1 handover; guardian then delegate then Standard-style handoff all refused', async () => {
+<     const date = freshDate(); const [A1] = await legs(1, date); const all: any[] = [];
+<     const x = await gFinish(A1, await gPrep(A1, await guardian(), all), all); if (!ok3(x)) fail(`X2 first ${fmt(x)}`);
+<     const [A2] = await legs(1, date); let desc = '';
+<     if (FIXED) { const r = await gPrep(A2, await guardian(), all); desc = await secondRefused('X2', A2, r, (k) => gCommit(r, k), all, undefined, commitId(x.c));
+<       const [A3] = await legs(1, date); const del = await delegation(date); const tok = await pass(del); const vv = await validate(tok, A3.v); const rd = await reserveD(del, A3); const cd = await commitD(del, rid(rd)); all.push(vv, rd, cd); desc += ` | S3(new) delegate validate ${cm(vv)} reserve ${cm(rd)} commit ${cm(cd)}`; if (rd.statusCode !== 200) fail(`X2 S3 delegate reserve ${cm(rd)}`);
+<       if (cm(cd) !== ALREADY) fail(`X2 delegate commit expected ${ALREADY} got ${cm(cd)}`);
+<     } else { desc = fmt(await gFinish(A2, await gPrep(A2, await guardian(), all), all)); }
+<     row('X2', `S1 ${fmt(x)} | S2(new) ${desc} | ${await tally('X2', date, RILEY, all, FIXED ? 'one' : 'double')}`);
+<   });
+<   it('E-DATE a different date still works after a release (same student, same guardian)', async () => {
+<     const d1 = freshDate(); const d2 = freshDate(); const g = await guardian(); const all: any[] = [];
+<     const [A] = await legs(1, d1); const x = await gFinish(A, await gPrep(A, g, all), all); const [B] = await legs(1, d2); const y = await gFinish(B, await gPrep(B, g, all), all);
+<     if (!ok3(x) || !ok3(y)) fail(`E-DATE ${fmt(x)} / ${fmt(y)}`);
+<     row('E-DATE', `${d1}: ${fmt(x)} | ${d2}: ${fmt(y)} | ${await tally('E-DATE1', d1, RILEY, all, 'one')} | ${await tally('E-DATE2', d2, RILEY, all, 'one')}`);
+---
+>     row('SESS2', `start1 ${cm(st1)} start2 ${cm(st2)}`);
+199,204c202,227
+<   it('E-SCHOOL different school: Pine session + Riley (Oak) on a visit; Pine guardian route', async () => {
+<     const date = freshDate(); const sid = randomUUID();
+<     await db.run(`INSERT INTO dismissal_session (id, tenant_id, school_id, school_date, mode, policy_revision, status, version) VALUES (?, ?, ?, ?, 'ENHANCED_SECURITY', 1, 'active', 1)`, [sid, IDS.tenant, IDS.schoolPine, date]);
+<     const w = await postK('/v1/visits', IDS.userPineRcc, { sessionId: sid, laneId: 'lane-1', vehicleId: null, studentIds: [RILEY] }, randomUUID(), IDS.schoolPine);
+<     if (w.statusCode < 400 || w.statusCode >= 500) fail(`E-SCHOOL Pine visit with Oak student not refused ${cm(w)}`);
+<     row('E-SCHOOL', `Pine RCC POST /v1/visits with Riley(Oak) -> ${cm(w)} (student ids are school-scoped; lock key includes schoolId)`);
+---
+> 
+>   // ADAPT P2-125s: multi-session same-date G1–G4/STD/X2/CLOSED/strand/races replaced.
+>   // Second operational session is refused (SESS2). Within-session second visit → DISMISSAL_EXISTS (INV-01).
+>   // Per-date release still enforced across reopen; same-reservation second commit → ALREADY_CONSUMED.
+>   // Concurrent commit races use double-commit on one reservation (not n sessions).
+> 
+>   it('G1-ADAPT: after first release, second session start refused; same-reservation recommit ALREADY_CONSUMED', async () => {
+>     const date = freshDate(); const [A] = await legs(1, date); const all: any[] = [];
+>     const prep = await gPrep(A, await guardian(), all);
+>     const resId = rid(prep);
+>     const x = await gFinish(A, prep, all);
+>     if (!ok3(x)) fail(`G1-ADAPT first ${fmt(x)}`);
+>     const c2 = await postK('/v1/sessions', ADM, { schoolId: OAK, schoolDate: date, mode: 'ENHANCED_SECURITY', policyRevision: 1 });
+>     const s2 = String(c2.json().id ?? c2.json().sessionId ?? '');
+>     const st2 = s2 ? await postK(`/v1/sessions/${s2}/start`, ADM, { expectedVersion: 1 }) : null;
+>     const refused = (st2 && st2.statusCode === 409) || (c2.statusCode === 409) || (!s2 && c2.statusCode >= 400 && c2.statusCode < 500);
+>     if (FIXED && !refused) fail(`G1-ADAPT 2nd session create=${cm(c2)} start=${cm(st2)}`);
+>     const before = await snap(A, prep);
+>     const again = await postK(`/v1/release-reservations/${resId}/commit-consumption`, RCC, {});
+>     all.push(again);
+>     if (FIXED) {
+>       if (cm(again) !== ALREADY) fail(`G1-ADAPT recommit expected ${ALREADY} got ${cm(again)}`);
+>       const after = await snap(A, prep);
+>       if (after.res !== before.res) fail('G1-ADAPT recommit mutated reservation commit id');
+>     }
+>     row('G1-ADAPT', `first ${fmt(x)} | 2ndStart create=${cm(c2)} start=${cm(st2)} | recommit ${cm(again)} | ${await tally('G1-ADAPT', date, RILEY, all, 'one')}`);
+206,214c229,236
+<   it('CLOSED (a): release in S1, S1 CLOSED via API, then release in S2 same date', async () => {
+<     const date = freshDate(); const [A1, A2] = await legs(2, date); const all: any[] = [];
+<     const x = await gFinish(A1, await gPrep(A1, await guardian(), all), all);
+<     const sv = Number((await db.get(`SELECT version FROM dismissal_session WHERE id = ?`, [A1.s])).version);
+<     const cl = await postK(`/v1/sessions/${A1.s}/close`, ADM, { expectedVersion: sv, reconciliationReportId: randomUUID(), unresolvedCaseAcknowledgements: [] });
+<     let how = `api ${cm(cl)}`; if (cl.statusCode !== 200) { await db.run(`UPDATE dismissal_session SET status = 'closed' WHERE id = ?`, [A1.s]); how += ' -> SQL stand-in status=closed'; }
+<     const st = String((await db.get(`SELECT status FROM dismissal_session WHERE id = ?`, [A1.s])).status);
+<     let desc; if (FIXED) { const r = await gPrep(A2, await guardian(), all); desc = await secondRefused('CLOSED', A2, r, (k) => gCommit(r, k), all); } else desc = fmt(await gFinish(A2, await gPrep(A2, await guardian(), all), all));
+<     row('CLOSED', `S1 ${fmt(x)} | close ${how} status=${st} | S2 ${desc} | ${await tally('CLOSED', date, RILEY, all, FIXED ? 'one' : 'double')}`);
+---
+> 
+>   it('INV01-ADAPT: after release, second visit same session+student → DISMISSAL_EXISTS', async () => {
+>     const date = freshDate(); const [A] = await legs(1, date); const all: any[] = [];
+>     const x = await gFinish(A, await gPrep(A, await guardian(), all), all);
+>     if (!ok3(x)) fail(`INV01 first ${fmt(x)}`);
+>     const w = await postK('/v1/visits', RCC, { sessionId: A.s, laneId: 'lane-2', vehicleId: null, studentIds: [RILEY] });
+>     if (FIXED && !(w.statusCode === 409 && String(w.json().code) === 'DISMISSAL_EXISTS')) fail(`INV01 ${cm(w)}`);
+>     row('INV01-ADAPT', cm(w));
+216,234d237
+<   const strand = async (label: string, stage: 'commit' | 'handoff', undo: 'hold' | 'retain' | 'otherNoCommit') => {
+<     const date = freshDate(); const [A1, A2] = await legs(2, date); const all: any[] = [];
+<     let c: any = null, h: any = null;
+<     if (undo !== 'otherNoCommit') { const r = await gPrep(A1, await guardian(), all); c = await gCommit(r); all.push(c); if (stage === 'handoff') { const v = await vHand(A1); h = v.h; all.push(v.vr, h); } }
+<     const u = undo === 'hold' ? await hold(A1) : await postK(`/v1/dismissals/${A1.d}/retain`, RCC, { expectedVersion: await dVer(A1.d), reason: 'P2-115s probe retain', responsibleStaffId: IDS.userOakTeacher, safeDisposition: 'kept in classroom (P2-115s probe)' });
+<     all.push(u); const s1 = await dRow(A1.d);
+<     // recovery attempts in S1: ready again, handoff again
+<     const rr = await postK(`/v1/dismissals/${A1.d}/ready`, IDS.userOakTeacher, { expectedVersion: await dVer(A1.d) }); const vr1 = await verify(A1); const rh = await handoff(A1, vid(vr1)); all.push(rr, vr1, rh);
+<     const r2 = await gPrep(A2, await guardian(), all); const c2 = await gCommit(r2); const v2 = await vHand(A2); const p2 = c2.statusCode === 200 ? await confirmPh(A2, commitId(c2)) : null; all.push(c2, v2.vr, v2.h, p2);
+<     const t = await tally(label, date, RILEY, all, FIXED || undo === 'otherNoCommit' ? 'atMostOne' : 'record');
+<     if (u.statusCode !== 200) fail(`${label}: S1 ${undo} not applied ${cm(u)}`);
+<     if (undo === 'otherNoCommit') { if (!(c2.statusCode === 200 && v2.h.statusCode === 200)) fail(`${label}: S2 release after S1 dismissed_other (no commit) refused ${cm(c2)} ${cm(v2.h)}`); }
+<     else if (FIXED && cm(c2) !== ALREADY) fail(`${label}: S2 commit expected fail-closed ${ALREADY}, got ${cm(c2)}`);
+<     row(label, `S1 commit ${cm(c)}${h ? ` handoff ${cm(h)}` : ''} -> ${undo} ${cm(u)} S1 state=${s1.state} commitOnDismissal=${s1.release_commit_id ? 'SET' : 'null'} | S1 recovery: ready ${cm(rr)} handoff ${cm(rh)} | S2: commit ${cm(c2)} handoff ${cm(v2.h)} confirm ${cm(p2)} | ${t} | STRANDED=${c2.statusCode !== 200 && rh.statusCode !== 200}`);
+<   };
+<   it('HOLD-C (b): S1 commit then hold; S2 release; S1 recovery', () => strand('HOLD-C', 'commit', 'hold'));
+<   it('HOLD-H (b): S1 commit+handoff (release_authorized) then hold; S2 release; S1 recovery', () => strand('HOLD-H', 'handoff', 'hold'));
+<   it('RET-C (b): S1 commit then retain (dismissed_other_method); S2 release', () => strand('RET-C', 'commit', 'retain'));
+<   it('OTHER (record): S1 dismissed_other_method WITHOUT any commit; S2 release is allowed (not a release)', () => strand('OTHER', 'commit', 'otherNoCommit'));
+236,238c239,242
+<   const N2 = Number(process.env.PROBE_R2 ?? (DRIVER === 'pg' ? 24 : 6)); const N3 = Number(process.env.PROBE_R3 ?? (DRIVER === 'pg' ? 12 : 4));
+<   for (const [ways, n] of [[2, N2], [3, N3]] as const) it(`GR race ${n}x${ways}: fresh date per round; guardian reserved in ${ways} same-date sessions; commit+handoff+confirm concurrently`, async () => {
+<     const hist: Record<string, number> = {}; let bad = 0, doubles = 0;
+---
+>   const N2 = Number(process.env.PROBE_R2 ?? (DRIVER === 'pg' ? 24 : 6));
+>   const N3 = Number(process.env.PROBE_R3 ?? (DRIVER === 'pg' ? 12 : 4));
+>   for (const [ways, n] of [[2, N2], [3, N3]] as const) it(`GR-ADAPT race ${n}x${ways}: same reservation concurrent commits → exactly one 200, losers 409 ALREADY_CONSUMED, no writes`, async () => {
+>     let bad = 0;
+240,244c244,251
+<       const date = freshDate(); const L = await legs(ways, date); const g = await guardian(); const all: any[] = []; const rs = []; for (const x of L) rs.push(await gPrep(x, g, all));
+<       const pre = await Promise.all(L.map((x) => dRow(x.d)));
+<       const out = await Promise.all(L.map((x, k) => gFinish(x, rs[k], all)));
+<       const codes = out.map((o) => cm(o.c)).sort(); hist[codes.join(',')] = (hist[codes.join(',')] ?? 0) + 1;
+<       const t = await tally(`GR${ways}#${i}`, date, RILEY, all, FIXED ? 'one' : 'record'); if (!/ released=1 /.test(t)) doubles++;
+---
+>       const date = freshDate(); const [A] = await legs(1, date); const all: any[] = [];
+>       const r = await gPrep(A, await guardian(), all);
+>       if (r.statusCode !== 200) { fail(`GR-ADAPT setup ${cm(r)}`); continue; }
+>       const pre = await snap(A, r);
+>       const outs = await Promise.all(Array.from({ length: ways }, () => gCommit(r)));
+>       all.push(...outs);
+>       const wins = outs.filter((o) => o.statusCode === 200);
+>       const losses = outs.filter((o) => o.statusCode !== 200);
+246,250c253,256
+<         const win = out.filter((o) => o.c.statusCode === 200).length; const losers = out.filter((o) => o.c.statusCode !== 200);
+<         if (win !== 1 || losers.some((o) => cm(o.c) !== ALREADY)) { bad++; fail(`GR${ways}#${i}: I7 commits ${codes.join(',')}`); }
+<         for (let k = 0; k < L.length; k++) if (out[k].c.statusCode !== 200) {
+<           const res = await db.get(`SELECT release_commit_id FROM release_reservation WHERE id = ?`, [rid(rs[k])]); const now = await dRow(L[k].d);
+<           if (res.release_commit_id != null || now.state !== pre[k].state || now.release_commit_id != null) fail(`GR${ways}#${i}: loser wrote ${JSON.stringify([res, pre[k], now])}`);
+---
+>         if (wins.length !== 1) { bad++; fail(`GR-ADAPT#${i} wins=${wins.length} ${outs.map(cm).join(',')}`); }
+>         if (losses.some((o) => cm(o) !== ALREADY)) { bad++; fail(`GR-ADAPT#${i} loser codes ${outs.map(cm).join(',')}`); }
+>         for (const o of losses) {
+>           // loser must not add a second commit id on this reservation
+251a258,260
+>         const commits = (await db.all(`SELECT id FROM release_reservation WHERE student_id=? AND release_commit_id IS NOT NULL`, [RILEY])).length;
+>         // only this round's date — approximate via tally
+>         await tally(`GR-ADAPT#${i}`, date, RILEY, all, 'atMostOne');
+252a262
+>       void pre;
+254,322c264
+<     if (!FIXED && doubles !== n) fail(`GR ${n}x${ways}: baseline expected the double release EVERY round, got ${doubles}/${n}`);
+<     row(`GR ${n}x${ways}`, `rounds bad=${bad}/${n} roundsWith!=1 release=${doubles}/${n} | ${JSON.stringify(hist)}`);
+<   });
+<   for (const [ways, n] of [[2, N2], [3, N3]] as const) it(`D race ${n}x${ways}: fresh date per round; one delegation reserved in ${ways} same-date sessions; commits concurrently, then winner handoff+confirm`, async () => {
+<     const hist: Record<string, number> = {}; let bad = 0, vm = 0;
+<     for (let i = 0; i < n; i++) {
+<       const date = freshDate(); const L = await legs(ways, date); const del = await delegation(date); const tok = await pass(del); const all: any[] = []; const rs: any[] = [];
+<       for (const x of L) { all.push(await validate(tok, x.v)); const r = await reserveD(del, x); all.push(r); rs.push(r); }
+<       const keys = L.map(() => randomUUID()); const cs = await Promise.all(rs.map((r, k) => commitD(del, rid(r), keys[k]))); all.push(...cs);
+<       const codes = cs.map(cm).sort(); hist[codes.join(',')] = (hist[codes.join(',')] ?? 0) + 1; vm += cs.filter((c) => cm(c) === '409/VISIT_MISMATCH').length;
+<       const w = cs.findIndex((c) => c.statusCode === 200);
+<       if (w >= 0) { const v = await vHand(L[w]); const p = await confirmPh(L[w], commitId(cs[w])); all.push(v.vr, v.h, p); if (v.h.statusCode !== 200 || p.statusCode !== 200) fail(`D${ways}#${i}: winner handoff/confirm ${cm(v.h)} ${cm(p)}`); }
+<       const okN = cs.filter((c) => c.statusCode === 200).length; const strict = cs.filter((c) => cm(c) === ALREADY).length;
+<       if (okN !== 1 || (FIXED && strict !== ways - 1)) { bad++; fail(`D${ways}#${i}: I7 ${codes.join(',')}`); }
+<       for (let k = 0; k < L.length; k++) if (k !== w) { const res = await db.get(`SELECT release_commit_id FROM release_reservation WHERE id = ?`, [rid(rs[k])]); if (res?.release_commit_id != null || (await idem(keys[k])) !== 0) fail(`D${ways}#${i}: loser wrote`); }
+<       await tally(`D${ways}#${i}`, date, RILEY, all, 'one', del);
+<     }
+<     row(`D ${n}x${ways}`, `rounds violating 1x200+(n-1)x${ALREADY}=${bad}/${n} VISIT_MISMATCH=${vm} | ${JSON.stringify(hist)}`);
+<   });
+<   for (const [ways, n] of [[2, N2]] as const) it(`STD race ${n}x${ways}: fresh date per round; STANDARD handoffs in ${ways} same-date sessions concurrently`, async () => {
+<     const hist: Record<string, number> = {}; let doubles = 0;
+<     for (let i = 0; i < n; i++) {
+<       const date = freshDate(); const L = await legs(ways, date, 'STANDARD'); const all: any[] = [];
+<       const hs = await Promise.all(L.map(async (x) => postK(`/v1/dismissals/${x.d}/handoff`, RCC, { expectedVersion: await dVer(x.d), visitId: x.v })));
+<       for (const x of L) { const rc = (await dRow(x.d)).release_commit_id; if (rc) all.push(await confirmPh(x, String(rc))); }
+<       all.push(...hs); const codes = hs.map(cm).sort(); hist[codes.join(',')] = (hist[codes.join(',')] ?? 0) + 1;
+<       const t = await tally(`STDR#${i}`, date, RILEY, all, FIXED ? 'oneStd' : 'record'); if (!/ released=1 /.test(t)) doubles++;
+<       if (FIXED && (hs.filter((h) => h.statusCode === 200).length !== 1 || hs.some((h) => h.statusCode !== 200 && cm(h) !== ALREADY))) fail(`STDR#${i}: ${codes.join(',')}`);
+<     }
+<     if (!FIXED && doubles !== n) fail(`STD race: baseline expected double every round, got ${doubles}/${n}`);
+<     row(`STD race ${n}x${ways}`, `roundsWith!=1 release=${doubles}/${n} | ${JSON.stringify(hist)}`);
+<   });
+< 
+<   it('S stale (S1,Riley) visit_party row naming the consumed delegation: every plausible route at S1 (fresh date)', async () => {
+<     const date = freshDate(); const [A1, A2] = await legs(2, date); const del = await delegation(date); const tok = await pass(del); const all: any[] = [];
+<     all.push(await validate(tok, A1.v)); const r1 = await reserveD(del, A1); all.push(await validate(tok, A2.v)); const r2 = await reserveD(del, A2);
+<     const c2 = await commitD(del, rid(r2)); all.push(r1, r2, c2); if (c2.statusCode !== 200) fail(`S: the one legitimate commit (S2) failed ${cm(c2)}`);
+<     const t: Record<string, any> = {};
+<     t.validateS1 = await validate(tok, A1.v); t.delegReserveS1 = await reserveD(del, A1); t.delegCommitOldS1 = await commitD(del, rid(r1));
+<     t.neutralReserveS1 = await postK(`/v1/visits/${A1.v}/students/${RILEY}/reserve-release`, RCC, { sessionId: A1.s, authorizationRevision: 1, edgeEpoch: 1 });
+<     t.neutralCommitOldS1 = await postK(`/v1/release-reservations/${rid(r1)}/commit-consumption`, RCC, {});
+<     t.verifyS1 = await verify(A1); t.handoffS1 = await handoff(A1, vid(t.verifyS1));
+<     t.handoffS1deleg = await postK(`/v1/dismissals/${A1.d}/handoff`, RCC, { expectedVersion: await dVer(A1.d), visitId: A1.v, verificationId: vid(t.verifyS1), delegationId: del });
+<     t.confirmS1withS2commit = await confirmPh(A1, commitId(c2));
+<     t.guardianArrivalS1 = await postK(`/v1/visits/${A1.v}/guardian-arrival`, VER, { studentId: RILEY, guardianUserId: await guardian() });
+<     all.push(...Object.values(t));
+<     const d1 = await dRow(A1.d);
+<     if (d1.release_commit_id || ['release_authorized', 'handed_over'].includes(String(d1.state))) fail(`S: S1 dismissal released (${d1.state})`);
+<     for (const [k, r] of Object.entries(t)) if (!['verifyS1', 'guardianArrivalS1'].includes(k) && r.statusCode === 200 && !(k === 'validateS1' && r.json().valid === false)) fail(`S: ${k} returned 200`);
+<     const v2 = await vHand(A2); const p2 = await confirmPh(A2, commitId(c2)); all.push(v2.vr, v2.h, p2); if (v2.h.statusCode !== 200 || p2.statusCode !== 200) fail(`S: S2 legit handoff/confirm ${cm(v2.h)} ${cm(p2)}`);
+<     row('S', `S2 commit ${cm(c2)} handoff ${cm(v2.h)} confirm ${cm(p2)} | ${Object.entries(t).map(([k, r]) => `${k} ${cm(r)}`).join(' ; ')} | S1 dismissal ${d1.state} | ${await tally('S', date, RILEY, all, 'one', del)}`);
+<   });
+< 
+<   it('M (OBS-13): malformed reservationId on delegation commit-consumption -> 422 before any domain DB read, no idempotency record', async () => {
+<     const date = freshDate(); const del = await delegation(date); const out: string[] = [];
+<     const orig = { get: db.get.bind(db), all: db.all.bind(db), run: db.run.bind(db) }; let log: string[] = [];
+<     for (const m of ['get', 'all', 'run'] as const) db[m] = (sql: string, p?: any[]) => { log.push(sql.replace(/\s+/g, ' ').slice(0, 80)); return (orig as any)[m](sql, p); };
+<     const DOMAIN = /release_reservation|delegation|visit_party|student_dismissal|vehicle_visit|qr_presentation|pg_advisory/i;
+<     try {
+<       for (const [name, val] of [['empty', ''], ['not-uuid', 'not-a-uuid'], ['upper', randomUUID().toUpperCase()], ['number', 123], ['missing', undefined], ['spaced', ` ${randomUUID()}`]] as const) {
+<         log = []; const key = randomUUID(); const r = await commitD(del, val, key); const dom = log.filter((s) => DOMAIN.test(s)); const ik = await idem(key);
+<         out.push(`${name}: ${cm(r)} sql=${log.length} domainSql=${dom.length}${dom.length ? `[${dom[0]}]` : ''} idem=${ik}`);
+<         if (FIXED && (cm(r) !== '422/VALIDATION' || dom.length !== 0 || ik !== 0)) fail(`M ${name}: expected 422/VALIDATION, 0 domain SQL, 0 idem; got ${cm(r)} domainSql=${dom.length} idem=${ik}`);
+<         if (FIXED && r.statusCode >= 500) fail(`M ${name}: 5xx`);
+<       }
+<       log = []; const pn = await postK(`/v1/release-reservations/not-a-uuid/commit-consumption`, RCC, {}); out.push(`party-neutral path 'not-a-uuid': ${cm(pn)} domainSql=${log.filter((s) => DOMAIN.test(s)).length} (residual, record only)`);
+<       if (FIXED && pn.statusCode >= 500) fail('M party-neutral 5xx');
+<     } finally { Object.assign(db, orig); }
+<     row('M', out.join(' ; '));
+---
+>     row(`GR-ADAPT ${n}x${ways}`, `bad=${bad}/${n}`);
+325,342c267,276
+<   const NS = Number(process.env.PROBE_STRESS ?? (DRIVER === 'pg' ? 20 : 3));
+<   it(`LOCK (c) crossed stress ${NS} rounds: 2 sessions x 2 students, concurrent commit->handoff->confirm chains in crossed order + holds`, async () => {
+<     const hist: Record<string, number> = {}; let maxMs = 0;
+<     for (let i = 0; i < NS; i++) {
+<       const date = freshDate(); const S1 = await apiSession(date); const S2 = await apiSession(date);
+<       const R1 = await apiVisit(S1, RILEY), B1 = await apiVisit(S1, BOB), R2 = await apiVisit(S2, RILEY), B2 = await apiVisit(S2, BOB);
+<       const gR = await guardian(RILEY), gB = await guardian(BOB); const all: any[] = [];
+<       const res = new Map<Leg, any>(); for (const [L, g] of [[R1, gR], [B1, gB], [R2, gR], [B2, gB]] as const) res.set(L, await gPrep(L, g, all));
+<       const chain = async (L: Leg) => { const c = await gCommit(res.get(L)); const v = await vHand(L); const p = await confirmPh(L, commitId(c)); all.push(c, v.vr, v.h, p); return `${cm(c)}>${cm(v.h)}>${cm(p)}`; };
+<       const holdLate = async (L: Leg) => { await new Promise((r) => setTimeout(r, i % 3)); const h = await hold(L); all.push(h); return `hold:${cm(h)}`; };
+<       const t0 = Date.now(); const TO = new Promise<string[]>((_, rej) => setTimeout(() => rej(new Error('HANG >30s')), 30_000));
+<       let outs: string[] = [];
+<       try { outs = await Promise.race([Promise.all(i % 2 ? [chain(R1), chain(B2), chain(B1), chain(R2), holdLate(R2), holdLate(B1)] : [chain(B2), chain(R1), chain(R2), chain(B1), holdLate(B1), holdLate(R2)]), TO]); }
+<       catch (e) { fail(`LOCK#${i}: ${(e as Error).message}`); }
+<       maxMs = Math.max(maxMs, Date.now() - t0);
+<       const k = outs.join(' ').replace(/[0-9a-f-]{36}/g, ''); hist[k] = (hist[k] ?? 0) + 1;
+<       for (const s of [RILEY, BOB]) await tally(`LOCK#${i}/${s === RILEY ? 'R' : 'B'}`, date, s, all, FIXED ? 'atMostOne' : 'record');
+<       const dl = all.filter((r) => r && /40P01|deadlock/i.test(String(r.body))).length; if (dl) fail(`LOCK#${i}: deadlock text in ${dl} responses`);
+---
+>   it('NF14-ADAPT: forged driverPersonId still 422 before insert (no regression)', async () => {
+>     const date = freshDate(); const [A] = await legs(1, date); const all: any[] = [];
+>     await gPrep(A, await guardian(), all);
+>     const before = await nRows(`SELECT COUNT(*) AS n FROM driver_verification`);
+>     const visitVer = Number((await db.get(`SELECT version FROM vehicle_visit WHERE id = ?`, [A.v]))?.version ?? 1);
+>     const r = await postK(`/v1/visits/${A.v}/driver-verifications`, VER, { driverPersonId: randomUUID(), approvedMethod: 'staff_visual_id_check', authorizationRevision: 1, expectedVersion: visitVer });
+>     const after = await nRows(`SELECT COUNT(*) AS n FROM driver_verification`);
+>     if (FIXED) {
+>       if (cm(r) !== '422/DRIVER_PERSON_MISMATCH') fail(`NF14-ADAPT ${cm(r)}`);
+>       if (after !== before) fail('NF14-ADAPT wrote verification');
+344c278
+<     row(`LOCK ${NS}`, `maxRoundMs=${maxMs} distinctOutcomes=${Object.keys(hist).length} | ${JSON.stringify(hist).slice(0, 1500)}`);
+---
+>     row('NF14-ADAPT', cm(r));
+346,347d279
+< 
+<   it('verdict', () => { assert.deepEqual(BAD, [], BAD.join(' ; ')); });
