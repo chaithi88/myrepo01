@@ -1,0 +1,106 @@
+TAP version 13
+# PROBE[sqljs/baseline] opened driver=sqljs
+# PROBE[sqljs/baseline] CONTROL: NF14 gap reproduced (201 on forged id)
+# Subtest: P2-125s Security recheck (sqljs, expect=baseline)
+    # Subtest: NF-14: mismatched driverPersonId -> 422 DRIVER_PERSON_MISMATCH before any insert (guardian)
+    ok 1 - NF-14: mismatched driverPersonId -> 422 DRIVER_PERSON_MISMATCH before any insert (guardian)
+      ---
+      duration_ms: 26.027073
+      ...
+# PROBE[sqljs/baseline] NF14 creator-as-delegate: control observed 201/ok wrote=true
+    # Subtest: NF-14: delegate binds to actual delegation id, never creator guardian
+    ok 2 - NF-14: delegate binds to actual delegation id, never creator guardian
+      ---
+      duration_ms: 10.156166
+      ...
+# PROBE[sqljs/baseline] CONTROL takeover/replay observed first=201/ok takeover=404/ok
+    # Subtest: NF-14: replay of old verification cannot relabel after takeover
+    ok 3 - NF-14: replay of old verification cannot relabel after takeover
+      ---
+      duration_ms: 7.565505
+      ...
+# PROBE[sqljs/baseline] E1 restricted GET: control observed 200/ok wrote=false
+# PROBE[sqljs/baseline] E2 restricted revoke: control observed 200/ok wrote=true
+# PROBE[sqljs/baseline] CONTROL: E1 gap reproduced (GET 200 while restricted)
+    # Subtest: E1/E2 RF-5: restricted creator by-id get/revoke fail-closed; history not auto-voided
+    ok 4 - E1/E2 RF-5: restricted creator by-id get/revoke fail-closed; history not auto-voided
+      ---
+      duration_ms: 18.173045
+      ...
+# PROBE[sqljs/baseline] E17 other guardian GET: control observed 404/NOT_FOUND wrote=false
+# PROBE[sqljs/baseline] E17 cross-school GET: control observed 403/CROSS_SCHOOL_DENIED wrote=false
+# PROBE[sqljs/baseline] E17 malformed GET: control observed 404/NOT_FOUND wrote=false
+    # Subtest: E17 RF-5: cross-guardian and cross-school by-id opaque
+    ok 5 - E17 RF-5: cross-guardian and cross-school by-id opaque
+      ---
+      duration_ms: 12.115073
+      ...
+# PROBE[sqljs/baseline] E3 resolve: control observed 200/ok wrote=false
+# PROBE[sqljs/baseline] E3 /approve-access: control observed 200/ok wrote=false
+# PROBE[sqljs/baseline] E3 /presentations: control observed 200/ok wrote=false
+# PROBE[sqljs/baseline] E6 fresh neutral reserve: control observed 409/VISIT_MISMATCH wrote=false
+# PROBE[sqljs/baseline] E5 fresh del reserve: control observed 409/VISIT_MISMATCH wrote=false
+# PROBE[sqljs/baseline] E7 fresh neutral commit: control observed 409/VISIT_MISMATCH wrote=false
+# PROBE[sqljs/baseline] E7 fresh del commit: control observed 409/VISIT_MISMATCH wrote=false
+# PROBE[sqljs/baseline] E10 reserve replay: control observed 200/ok wrote=false
+    # Subtest: E3/E4/E5/E6/E7/E8/E10: fresh+replay after restriction refuse; no writes; history kept
+    ok 6 - E3/E4/E5/E6/E7/E8/E10: fresh+replay after restriction refuse; no writes; history kept
+      ---
+      duration_ms: 51.363265
+      ...
+# PROBE[sqljs/baseline] CONTROL: C1 gap reproduced (Standard handoff while restricted)
+    # Subtest: C1/E9: Standard checks eligibility; no mandatory ID/QR; restricted sibling refuses
+    ok 7 - C1/E9: Standard checks eligibility; no mandatory ID/QR; restricted sibling refuses
+      ---
+      duration_ms: 6.465647
+      ...
+# PROBE[sqljs/baseline] CONTROL: Q5 gap reproduced (200/ok)
+    # Subtest: Q5: approve without accept -> 409 INVITATION_NOT_ACCEPTED, atomic
+    ok 8 - Q5: approve without accept -> 409 INVITATION_NOT_ACCEPTED, atomic
+      ---
+      duration_ms: 8.195866
+      ...
+# PROBE[sqljs/baseline] CONTROL Q3/O2 arrival=409/VISIT_PARTY_CONFLICT takeoverLive=404/ok takeoverRevoked=404/ok
+    # Subtest: Q3/O2: ordinary second party refuses; takeover only when delegate dead + no handoff
+    ok 9 - Q3/O2: ordinary second party refuses; takeover only when delegate dead + no handoff
+      ---
+      duration_ms: 5.974896
+      ...
+# PROBE[sqljs/baseline] CONTROL: multi-session gap reproduced
+# PROBE[sqljs/baseline] rtc missing reason: control observed 404/ok wrote=false
+# PROBE[sqljs/baseline] CONTROL return 404/ok
+    # Subtest: Sessions: one operational session per school-date; return-to-class from release_authorized; stranded hold residual
+    ok 10 - Sessions: one operational session per school-date; return-to-class from release_authorized; stranded hold residual
+      ---
+      duration_ms: 31.069992
+      ...
+# PROBE[sqljs/baseline] Q-RF5-B create replay: control observed 201/ok wrote=false
+# PROBE[sqljs/baseline] Q-RF5-A by-id: control observed 200/ok wrote=false
+    # Subtest: Q-RF5-A/B fail-closed: restricted by-id and replay refuse (working rule)
+    ok 11 - Q-RF5-A/B fail-closed: restricted by-id and replay refuse (working rule)
+      ---
+      duration_ms: 17.67453
+      ...
+# PROBE[sqljs/baseline] PF-2: no authorized_driver write route (fail-closed confirmed by 4xx)
+# PROBE[sqljs/baseline] BAD(0)=[]
+# PROBE[sqljs/baseline] CONTROL WARNING: no BAD recorded; ensure baseline cases assert gaps
+    # Subtest: PF-2 guardian-on-foot: no authorized_driver write API (fail-closed)
+    ok 12 - PF-2 guardian-on-foot: no authorized_driver write API (fail-closed)
+      ---
+      duration_ms: 2.193553
+      ...
+    1..12
+ok 1 - P2-125s Security recheck (sqljs, expect=baseline)
+  ---
+  duration_ms: 374.140764
+  type: 'suite'
+  ...
+1..1
+# tests 12
+# suites 1
+# pass 12
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 752.372444

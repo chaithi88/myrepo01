@@ -1,0 +1,274 @@
+=== REGR sqljs start 2026-11-07T17:06:58-06:00 ===
+----- tests/security/regr-probe-p2101s-nf10.test.mts -----
+TAP version 13
+# PROBE[sqljs] V5 seeded delegation QR 200/ok valid=true reserve 200/ok commit 200/ok
+# PROBE[sqljs] V5 handoff with only the seeded verification: any -> 403/DRIVER_VERIFICATION_REQUIRED writes=[]; named seeded id -> 403/DRIVER_VERIFICATION_REQUIRED writes=[]
+# PROBE[sqljs] V5 fresh verification 422/DRIVER_PERSON_MISMATCH -> handoff 403/DRIVER_VERIFICATION_REQUIRED usesCommit=false
+# Subtest: P2-101s NF-10 recheck (sqljs)
+    # Subtest: V5 seeded Oak Enhanced visit: seeded verification predates the party -> refused; fresh verification -> 200 (runs first: helpers clear seeded dismissals)
+    not ok 1 - V5 seeded Oak Enhanced visit: seeded verification predates the party -> refused; fresh verification -> 200 (runs first: helpers clear seeded dismissals)
+      ---
+      duration_ms: 44.885876
+      location: '/workspace/rideguard-wt-security-p2125s/tests/security/regr-probe-p2101s-nf10.test.mts:186:3'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"DRIVER_VERIFICATION_REQUIRED","message":"Enhanced Security requires driver verification","requestId":"req_mw70jj3l_flmzqm"}
+        
+        403 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s/tests/security/regr-probe-p2101s-nf10.test.mts:194:154)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Promise.all (index 0)
+        async Suite.run (node:internal/test_runner/test:1135:7)
+        async Test.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+# PROBE[sqljs] V1 guardian commit, then verify 422/DRIVER_PERSON_MISMATCH -> handoff 403/DRIVER_VERIFICATION_REQUIRED sameCommit=false
+    # Subtest: V1/V2 guardian party: verification after the party -> 200; verification before the party -> 403 (any and named), no writes
+    not ok 2 - V1/V2 guardian party: verification after the party -> 200; verification before the party -> 403 (any and named), no writes
+      ---
+      duration_ms: 19.136975
+      location: '/workspace/rideguard-wt-security-p2125s/tests/security/regr-probe-p2101s-nf10.test.mts:197:3'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"DRIVER_VERIFICATION_REQUIRED","message":"Enhanced Security requires driver verification","requestId":"req_mw70jj43_pvxon3"}
+        
+        403 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s/tests/security/regr-probe-p2101s-nf10.test.mts:199:148)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+# PROBE[sqljs] V3 guardian-era verification, then QR replace 409/VISIT_PARTY_CONFLICT + delegate commit 422/VALIDATION: handoff any -> 403/DRIVER_VERIFICATION_REQUIRED writes=[] named -> 403/DRIVER_VERIFICATION_REQUIRED writes=[]
+    # Subtest: V3 another party / another visit: guardian-era verification after a Q3 replace + delegate commit -> 403; other visit verificationId -> 403
+    not ok 3 - V3 another party / another visit: guardian-era verification after a Q3 replace + delegate commit -> 403; other visit verificationId -> 403
+      ---
+      duration_ms: 18.432063
+      location: '/workspace/rideguard-wt-security-p2125s/tests/security/regr-probe-p2101s-nf10.test.mts:207:3'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"VALIDATION","message":"reservationId must be a uuid","requestId":"req_mw70jj4i_1kll01"}
+        
+        422 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 422
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s/tests/security/regr-probe-p2101s-nf10.test.mts:212:12)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+# PROBE[sqljs] V4 delegate commit rev1, verification rev2 422/DRIVER_PERSON_MISMATCH: handoff any -> 403/DRIVER_VERIFICATION_REQUIRED writes=[] named -> 403/DRIVER_VERIFICATION_REQUIRED
+# PROBE[sqljs] V4 rev1 -> handoff 403/DRIVER_VERIFICATION_REQUIRED
+    # Subtest: V4 delegate party revision binding: verification rev 2 vs commit rev 1 -> 403; rev 1 -> 200. Guardian party revision OBS
+    not ok 4 - V4 delegate party revision binding: verification rev 2 vs commit rev 1 -> 403; rev 1 -> 200. Guardian party revision OBS
+      ---
+      duration_ms: 23.110854
+      location: '/workspace/rideguard-wt-security-p2125s/tests/security/regr-probe-p2101s-nf10.test.mts:218:3'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"DRIVER_VERIFICATION_REQUIRED","message":"Enhanced Security requires driver verification","requestId":"req_mw70jj5c_7gbonr"}
+        
+        403 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s/tests/security/regr-probe-p2101s-nf10.test.mts:223:188)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+# PROBE[sqljs] V6 6-year-old verification (after a 6-year-old party) -> handoff 403/DRIVER_VERIFICATION_REQUIRED (no freshness/expiry window in code or spec 03:41)
+    # Subtest: V6 freshness: no window - party and verification both backdated to 2020 (order kept) -> handoff still accepted
+    ok 5 - V6 freshness: no window - party and verification both backdated to 2020 (order kept) -> handoff still accepted
+      ---
+      duration_ms: 10.181953
+      ...
+# PROBE[sqljs] V7 a random string: verify 422/DRIVER_PERSON_MISMATCH stored person_ref==sent false -> handoff 403/DRIVER_VERIFICATION_REQUIRED
+# PROBE[sqljs] V7 another student's authorized driver person_ref (driver-alice-parent): verify 422/DRIVER_PERSON_MISMATCH stored person_ref==sent false -> handoff 403/DRIVER_VERIFICATION_REQUIRED
+# PROBE[sqljs] V7 another Oak guardian user id (Avery): verify 422/DRIVER_PERSON_MISMATCH stored person_ref==sent false -> handoff 403/DRIVER_VERIFICATION_REQUIRED
+# PROBE[sqljs] V7 a Pine-school user id: verify 422/DRIVER_PERSON_MISMATCH stored person_ref==sent false -> handoff 403/DRIVER_VERIFICATION_REQUIRED
+# PROBE[sqljs] V7 c: delegate party, rev matches, person = the delegation CREATOR (not the delegate): verify 422/DRIVER_PERSON_MISMATCH stored person_ref==sent false -> handoff 403/DRIVER_VERIFICATION_REQUIRED
+# PROBE[sqljs] V7 c: delegate party, rev matches, person = a random string: verify 422/DRIVER_PERSON_MISMATCH stored person_ref==sent false -> handoff 403/DRIVER_VERIFICATION_REQUIRED
+# PROBE[sqljs] V7 c: delegate party, rev matches, person = Pine user id: verify 422/DRIVER_PERSON_MISMATCH stored person_ref==sent false -> handoff 403/DRIVER_VERIFICATION_REQUIRED
+# PROBE[sqljs] V7 c: guardian party, person = a DIFFERENT guardian of the student: verify 422/DRIVER_PERSON_MISMATCH stored person_ref==sent false -> handoff 403/DRIVER_VERIFICATION_REQUIRED
+# PROBE[sqljs] V7 summary accepted=0/8 (person binding absent -> NF-14)
+    # Subtest: V7 steering (a)/(c): driverPersonId is not compared - forged/arbitrary/other-person/other-school ids accepted
+    ok 6 - V7 steering (a)/(c): driverPersonId is not compared - forged/arbitrary/other-person/other-school ids accepted
+      ---
+      duration_ms: 73.905701
+      ...
+# PROBE[sqljs] V7b Oak enhanced_verifier, arbitrary person -> 422/DRIVER_PERSON_MISMATCH
+# PROBE[sqljs] V7b Oak seeded RCC (userOakRcc) -> 403/ROLE_DENIED
+# PROBE[sqljs] V7b rcc_operator only -> 403/ROLE_DENIED
+# PROBE[sqljs] V7b pickup_staff only -> 403/ROLE_DENIED
+# PROBE[sqljs] V7b school_admin only -> 403/ROLE_DENIED
+# PROBE[sqljs] V7b guardian (Avery) -> 403/ROLE_DENIED
+# PROBE[sqljs] V7b Pine enhanced_verifier on Oak visit, Pine school header -> 404/VISIT_NOT_FOUND
+# PROBE[sqljs] V7b Pine enhanced_verifier on Oak visit, Oak school header -> 403/CROSS_SCHOOL_DENIED
+# PROBE[sqljs] V7b Oak verifier on a STANDARD visit -> 403/ENHANCED_ONLY
+# PROBE[sqljs] V7b Oak verifier, empty driverPersonId -> 400/INVALID_VERIFICATION
+# PROBE[sqljs] V7b Oak verifier, authorizationRevision 999 -> 422/DRIVER_PERSON_MISMATCH
+# PROBE[sqljs] V7b Oak verifier, person = 2KB string -> 422/DRIVER_PERSON_MISMATCH
+    # Subtest: V7b steering (b): who can create a verification, and with what driverPersonId
+    not ok 7 - V7b steering (b): who can create a verification, and with what driverPersonId
+      ---
+      duration_ms: 13.064307
+      location: '/workspace/rideguard-wt-security-p2125s/tests/security/regr-probe-p2101s-nf10.test.mts:255:3'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly equal:
+        
+        422 !== 201
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 201
+      actual: 422
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s/tests/security/regr-probe-p2101s-nf10.test.mts:275:12)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+# PROBE[sqljs] V8 Standard handoff -> 403/AUTHORIZATION_INVALID
+    # Subtest: V8 Standard handoff unaffected (no verification, no commit)
+    not ok 8 - V8 Standard handoff unaffected (no verification, no commit)
+      ---
+      duration_ms: 7.202816
+      location: '/workspace/rideguard-wt-security-p2125s/tests/security/regr-probe-p2101s-nf10.test.mts:282:3'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"AUTHORIZATION_INVALID","message":"No committed release authorization for this dismissal and visit","requestId":"req_mw70jj85_hpiopv"}
+        
+        403 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s/tests/security/regr-probe-p2101s-nf10.test.mts:284:55)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+    1..8
+not ok 1 - P2-101s NF-10 recheck (sqljs)
+  ---
+  duration_ms: 370.415822
+  type: 'suite'
+  location: '/workspace/rideguard-wt-security-p2125s/tests/security/regr-probe-p2101s-nf10.test.mts:182:1'
+  failureType: 'subtestsFailed'
+  error: '6 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..1
+# tests 8
+# suites 1
+# pass 2
+# fail 6
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 761.408926
+exit_partial=0
+----- tests/security/regr-probe-p2101s-nf11.test.mts -----
+TAP version 13
+# PROBE[sqljs] K1 first 200/ok replay 200/ok replay=true sameId=true
+# Subtest: P2-101s NF-11 recheck (sqljs) N2=4 N3=2
+    # Subtest: K1 genuine replay: same delegation + reservation + key -> 200 replay:true, same commit id
+    ok 1 - K1 genuine replay: same delegation + reservation + key -> 200 replay:true, same commit id
+      ---
+      duration_ms: 38.396956
+      ...
+# PROBE[sqljs] K2 C commits with A's stored key (p2088d:…) -> 409/IDEMPOTENCY_KEY_REUSE body={"s":409,"code":"IDEMPOTENCY_KEY_REUSE","msg":"Idempotency-Key was already used for a different request","keys":["code","message","requestId"]} leaks=0 writes=[] C.committed=false
+# PROBE[sqljs] K2 C fresh key -> 200/ok own=true; handoff 403/DRIVER_VERIFICATION_REQUIRED usesOwn=false; A state unchanged=true
+    # Subtest: K2 collision with another delegation's stored (scoped) key -> 409 IDEMPOTENCY_KEY_REUSE, no foreign ids, nothing written; caller completes with a fresh key
+    not ok 2 - K2 collision with another delegation's stored (scoped) key -> 409 IDEMPOTENCY_KEY_REUSE, no foreign ids, nothing written; caller completes with a fresh key
+      ---
+      duration_ms: 32.276549
+      location: '/workspace/rideguard-wt-security-p2125s/tests/security/regr-probe-p2101s-nf11.test.mts:197:3'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"code":"DRIVER_VERIFICATION_REQUIRED","message":"Enhanced Security requires driver verification","requestId":"req_mw70jk2s_10pyv5"}
+        
+        403 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s/tests/security/regr-probe-p2101s-nf11.test.mts:205:103)
+        process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+        async Test.run (node:internal/test_runner/test:797:9)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:526:7)
+      ...
+# PROBE[sqljs] K3 forged raw-key committed delegate reservation -> 409/IDEMPOTENCY_KEY_REUSE leaks=0
+# PROBE[sqljs] K4 guardian reservation's stored key on delegation route -> 409/IDEMPOTENCY_KEY_REUSE leaks=0 C.committed=false
+# PROBE[sqljs] K5 same delegation, other reservation, A's key -> 409/IDEMPOTENCY_KEY_REUSE leaksCommit=false
+    # Subtest: K3/K4/K5 forged raw key, neutral guardian key, same-delegation other reservation -> 409, no ids
+    ok 3 - K3/K4/K5 forged raw key, neutral guardian key, same-delegation other reservation -> 409, no ids
+      ---
+      duration_ms: 35.649276
+      ...
+# PROBE[sqljs] K6 A 200/ok own=true C 200/ok own=true distinct=true
+    # Subtest: K6 same staff + same raw header key on two delegations -> both 200 with their own ids
+    ok 4 - K6 same staff + same raw header key on two delegations -> both 200 with their own ids
+      ---
+      duration_ms: 13.940967
+      ...
+# PROBE[sqljs] K7a A-vs-C(A's key) rounds=4 x2 histogram={"200/ok":4,"409/IDEMPOTENCY_KEY_REUSE":4} 5xx=0 bad=0 
+# PROBE[sqljs] K7b 3 delegations, one raw key rounds=2 x3 histogram={"200/ok":6} 5xx=0 bad=0 
+    # Subtest: K7 race: A commits (fresh key) while C commits with A's stored key x2; and 3 delegations commit with one raw key x3
+    ok 5 - K7 race: A commits (fresh key) while C commits with A's stored key x2; and 3 delegations commit with one raw key x3
+      ---
+      duration_ms: 98.910656
+      ...
+    1..5
+not ok 1 - P2-101s NF-11 recheck (sqljs) N2=4 N3=2
+  ---
+  duration_ms: 375.02092
+  type: 'suite'
+  location: '/workspace/rideguard-wt-security-p2125s/tests/security/regr-probe-p2101s-nf11.test.mts:187:1'
+  failureType: 'subtestsFailed'
+  error: '1 subtest failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..1
+# tests 5
+# suites 1
+# pass 4
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 20765.747141
+exit_partial=0
+----- tests/security/regr-probe-p2108s-nf16.test.mts -----
+TAP version 13

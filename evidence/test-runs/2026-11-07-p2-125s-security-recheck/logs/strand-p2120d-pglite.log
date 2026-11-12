@@ -1,0 +1,56 @@
+TAP version 13
+# STRAND120d[pglite] (A) after commit dismissal=expected res.commit=b7069c77-2d50-42f4-875a-e39349116ae8
+# STRAND120d[pglite] (A) hold 200/ok
+# STRAND120d[pglite] (A) retain 200/ok
+# STRAND120d[pglite] (A) reservation after Retain commit_id=b7069c77-2d50-42f4-875a-e39349116ae8 inv_at=null inv_commit=null
+# STRAND120d[pglite] (A) fresh arrival 200/ok reserve 409/STUDENT_UNAVAILABLE
+# STRAND120d[pglite] (A) 2nd visit 409/DISMISSAL_EXISTS 2nd session create=201/ok start=409/SESSION_DATE_ACTIVE
+# STRAND120d[pglite] (A) VERDICT_RETAIN_FULL_RECOVERY=NO terminal_for_car_pickup_same_date=YES studentDateRelease_other_session_only=true same_session_block=409/STUDENT_UNAVAILABLE unavailable=true commits_nonzero=1 handed_over=0
+# STRAND120d[pglite] (A) consumed_grant=n/a(guardian_path) release_commit_record_kept=true
+# Subtest: P2-125s NEW-STRAND-HOLD + P2-120d (pglite)
+    # Subtest: (A) NEW-STRAND-HOLD: commit → hold → Retain → fresh release same date? YES/NO
+    ok 1 - (A) NEW-STRAND-HOLD: commit → hold → Retain → fresh release same date? YES/NO
+      ---
+      duration_ms: 141.487891
+      ...
+# STRAND120d[pglite] (A2) hold=200/ok rtc=409/INVALID_TRANSITION
+    # Subtest: (A2) commit→hold without Retain: return-to-class refused (stranded)
+    ok 2 - (A2) commit→hold without Retain: return-to-class refused (stranded)
+      ---
+      duration_ms: 68.439964
+      ...
+# STRAND120d[pglite] (B) takeover 200/ok grantRevived=false
+# STRAND120d[pglite] B-before-refuse sizes delegation=2 visit_party=3 release_reservation=2 driver_verification=1 student_dismissal=4 idempotency_record=19 audit_event=15 qr_presentation=2
+# STRAND120d[pglite] (B) del before refuse state=active ver=1
+# STRAND120d[pglite] (B) refused reserve 409/VISIT_MISMATCH
+# STRAND120d[pglite] B-after-refuse sizes delegation=2 visit_party=3 release_reservation=2 driver_verification=1 student_dismissal=4 idempotency_record=19 audit_event=15 qr_presentation=2
+# STRAND120d[pglite] (B) tables_changed=["delegation"]
+# STRAND120d[pglite] (B) VERDICT_RULING1=AGREE expiry_flip=true audit_delta=0 changed=delegation refuse=409/VISIT_MISMATCH del active/1->expired/2 committed_res=0
+    # Subtest: (B) P2-120d ruling1: refused old reserve after takeover+past window — only expiry bookkeeping writes
+    ok 3 - (B) P2-120d ruling1: refused old reserve after takeover+past window — only expiry bookkeeping writes
+      ---
+      duration_ms: 68.905745
+      ...
+# STRAND120d[pglite] (B2) different-delegate validate 409/VISIT_PARTY_CONFLICT
+# STRAND120d[pglite] (B2) FAIL_CLOSED VISIT_PARTY_CONFLICT — Q-RTC1 (different delegate after RTC) remains OPEN/pending Chandra; not decided
+# STRAND120d[pglite] BAD(0)=[]
+    # Subtest: (B2) ruling2 fail-closed: different new delegate while party is guardian → VISIT_PARTY_CONFLICT (Q-RTC1 OPEN)
+    ok 4 - (B2) ruling2 fail-closed: different new delegate while party is guardian → VISIT_PARTY_CONFLICT (Q-RTC1 OPEN)
+      ---
+      duration_ms: 38.170958
+      ...
+    1..4
+ok 1 - P2-125s NEW-STRAND-HOLD + P2-120d (pglite)
+  ---
+  duration_ms: 2122.765941
+  type: 'suite'
+  ...
+1..1
+# tests 4
+# suites 1
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2502.01809

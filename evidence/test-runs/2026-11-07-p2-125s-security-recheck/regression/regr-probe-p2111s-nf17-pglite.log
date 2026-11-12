@@ -1,0 +1,96 @@
+TAP version 13
+# PROBE[pglite] P0-control PASS :: validate 200/ok valid=true reason=null studentId=A visitEcho=yes partyRows=1 replay=same revalidate 200/ok valid=true reason=null studentId=A visitEcho=yes partyRows=1 qrAuditDelta=0 reserve 200/ok commit 200/ok handoff 200/ok
+# Subtest: P2-111s NF-17 recheck (pglite, mode=post)
+    # Subtest: P0 positive control: right student + visit -> valid:true, exactly one visit_party row; re-validate (new key) no new row; same-key replay identical; full release 200
+    ok 1 - P0 positive control: right student + visit -> valid:true, exactly one visit_party row; re-validate (new key) no new row; same-key replay identical; full release 200
+      ---
+      duration_ms: 137.12332
+      ...
+# PROBE[pglite] i-other-student PASS :: 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same(json-keyorder) replayAddedWrites=[] idemRows=1 idemLeak=false; reserve 409/VISIT_MISMATCH gReserve(B) 409/VISIT_MISMATCH handoff(dB) 403/DRIVER_VERIFICATION_REQUIRED
+    # Subtest: i pass A vs visit carrying only B (same school)
+    ok 2 - i pass A vs visit carrying only B (same school)
+      ---
+      duration_ms: 61.986049
+      ...
+# PROBE[pglite] i-b-sibling PASS :: pass A on A+B visit 200/ok valid=true reason=null studentId=A visitEcho=yes (expected valid); pass B on A-only visit: 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same(json-keyorder) replayAddedWrites=[] idemRows=1 idemLeak=false
+    # Subtest: i-b shared car: pass A vs visit carrying B and C? (siblings A+B, control: A on it -> valid) and B-only sibling visit
+    ok 3 - i-b shared car: pass A vs visit carrying B and C? (siblings A+B, control: A on it -> valid) and B-only sibling visit
+      ---
+      duration_ms: 42.243374
+      ...
+# PROBE[pglite] ii-a-dismissal-elsewhere-still-on-visit PASS :: 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same(json-keyorder) replayAddedWrites=[] idemRows=1 idemLeak=false; reserve 409/VISIT_SESSION_MISMATCH handoff 409/NOT_ASSOCIATED
+    # Subtest: ii-a A dismissal re-bound to vC while A STILL in visit_student of vA
+    ok 4 - ii-a A dismissal re-bound to vC while A STILL in visit_student of vA
+      ---
+      duration_ms: 41.065867
+      ...
+# PROBE[pglite] ii-b-dismissal-elsewhere-and-removed PASS :: 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same(json-keyorder) replayAddedWrites=[] idemRows=1 idemLeak=false; reserve 409/VISIT_SESSION_MISMATCH handoff 409/NOT_ASSOCIATED
+    # Subtest: ii-b A dismissal re-bound to vC AND A removed from vA
+    ok 5 - ii-b A dismissal re-bound to vC AND A removed from vA
+      ---
+      duration_ms: 37.255843
+      ...
+# PROBE[pglite] iii-removed-from-visit PASS :: 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same(json-keyorder) replayAddedWrites=[] idemRows=1 idemLeak=false; reserve 409/VISIT_MISMATCH handoff 409/NOT_ASSOCIATED
+    # Subtest: iii A removed from vA (dismissal unbound)
+    ok 6 - iii A removed from vA (dismissal unbound)
+      ---
+      duration_ms: 33.392753
+      ...
+# PROBE[pglite] iv-other-date-not-on-visit PASS :: 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same(json-keyorder) replayAddedWrites=[] idemRows=1 idemLeak=false
+    # Subtest: iv other-date session, visit does NOT carry A
+    ok 7 - iv other-date session, visit does NOT carry A
+      ---
+      duration_ms: 25.498209
+      ...
+# PROBE[pglite] v-disassociated-visit PASS :: 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same(json-keyorder) replayAddedWrites=[] idemRows=1 idemLeak=false; reserve 409/VISIT_DISASSOCIATED handoff 409/VISIT_DISASSOCIATED
+    # Subtest: v disassociated visit that carries A
+    ok 8 - v disassociated visit that carries A
+      ---
+      duration_ms: 44.160522
+      ...
+# PROBE[pglite] vi-date-only PASS :: 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same(json-keyorder) replayAddedWrites=[] idemRows=1 idemLeak=false; reserve 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-09-17 does not match session school_date 2027-03-04) handoff 403/DRIVER_VERIFICATION_REQUIRED
+    # Subtest: vi session-date mismatch with A STILL in visit_student (date-only)
+    ok 9 - vi session-date mismatch with A STILL in visit_student (date-only)
+      ---
+      duration_ms: 46.057144
+      ...
+# PROBE[pglite] vi-b-date-and-dismissal-elsewhere PASS :: 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same(json-keyorder) replayAddedWrites=[] idemRows=1 idemLeak=false; reserve 409/DELEGATION_DATE_MISMATCH
+    # Subtest: vi-b date mismatch + dismissal bound elsewhere, A still in visit_student
+    ok 10 - vi-b date mismatch + dismissal bound elsewhere, A still in visit_student
+      ---
+      duration_ms: 32.157597
+      ...
+# PROBE[pglite] X-cross-school PASS :: X1 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same(json-keyorder) replayAddedWrites=[] idemRows=1 idemLeak=false | X2 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same(json-keyorder) replayAddedWrites=[] idemRows=1 idemLeak=false | X3 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same(json-keyorder) replayAddedWrites=[] idemRows=1 idemLeak=false
+    # Subtest: X cross-school: Oak pass vs Pine visit (Oak and Pine verifier); Pine pass vs Oak visit
+    ok 11 - X cross-school: Oak pass vs Pine visit (Oak and Pine verifier); Pine pass vs Oak visit
+      ---
+      duration_ms: 63.251732
+      ...
+# PROBE[pglite] O-revoked-wrong-visit-echo PASS :: 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same(json-keyorder) replayAddedWrites=[] idemRows=1 idemLeak=false
+# PROBE[pglite] VERDICT mode=post fails=[]
+# PROBE[pglite] SUMMARY P0-control=PASS i-other-student=PASS i-b-sibling=PASS ii-a-dismissal-elsewhere-still-on-visit=PASS ii-b-dismissal-elsewhere-and-removed=PASS iii-removed-from-visit=PASS iv-other-date-not-on-visit=PASS v-disassociated-visit=PASS vi-date-only=PASS vi-b-date-and-dismissal-elsewhere=PASS X-cross-school=PASS O-revoked-wrong-visit-echo=PASS
+    # Subtest: O ordering: revoked pass for A on a visit NOT carrying A -> what is echoed?
+    ok 12 - O ordering: revoked pass for A on a visit NOT carrying A -> what is echoed?
+      ---
+      duration_ms: 24.868698
+      ...
+    # Subtest: VERDICT
+    ok 13 - VERDICT
+      ---
+      duration_ms: 1.057539
+      ...
+    1..13
+ok 1 - P2-111s NF-17 recheck (pglite, mode=post)
+  ---
+  duration_ms: 2450.894907
+  type: 'suite'
+  ...
+1..1
+# tests 13
+# suites 1
+# pass 13
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2833.639181

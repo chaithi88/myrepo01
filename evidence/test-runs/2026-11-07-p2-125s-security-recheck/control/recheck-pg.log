@@ -1,0 +1,107 @@
+TAP version 13
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-125s","file":"/workspace/rideguard-wt-security-p2125s-control/tests/security/p2-125s-recheck.test.mts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55891,"urlHost":"127.0.0.1","urlPort":55891,"url":"postgresql://rgsec:***@127.0.0.1:55891/rg_sec_p2125s_ctl_31dac0906e92406a","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55891,"current_database":"rg_sec_p2125s_ctl_31dac0906e92406a","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-11-07T23:02:56.278Z"}
+# PROBE[pg/baseline] opened driver=pg
+# PROBE[pg/baseline] CONTROL: NF14 gap reproduced (201 on forged id)
+# Subtest: P2-125s Security recheck (pg, expect=baseline)
+    # Subtest: NF-14: mismatched driverPersonId -> 422 DRIVER_PERSON_MISMATCH before any insert (guardian)
+    ok 1 - NF-14: mismatched driverPersonId -> 422 DRIVER_PERSON_MISMATCH before any insert (guardian)
+      ---
+      duration_ms: 39.165177
+      ...
+# PROBE[pg/baseline] NF14 creator-as-delegate: control observed 201/ok wrote=true
+    # Subtest: NF-14: delegate binds to actual delegation id, never creator guardian
+    ok 2 - NF-14: delegate binds to actual delegation id, never creator guardian
+      ---
+      duration_ms: 18.672941
+      ...
+# PROBE[pg/baseline] CONTROL takeover/replay observed first=201/ok takeover=404/ok
+    # Subtest: NF-14: replay of old verification cannot relabel after takeover
+    ok 3 - NF-14: replay of old verification cannot relabel after takeover
+      ---
+      duration_ms: 17.347943
+      ...
+# PROBE[pg/baseline] E1 restricted GET: control observed 200/ok wrote=false
+# PROBE[pg/baseline] E2 restricted revoke: control observed 200/ok wrote=true
+# PROBE[pg/baseline] CONTROL: E1 gap reproduced (GET 200 while restricted)
+    # Subtest: E1/E2 RF-5: restricted creator by-id get/revoke fail-closed; history not auto-voided
+    ok 4 - E1/E2 RF-5: restricted creator by-id get/revoke fail-closed; history not auto-voided
+      ---
+      duration_ms: 32.740076
+      ...
+# PROBE[pg/baseline] E17 other guardian GET: control observed 404/NOT_FOUND wrote=false
+# PROBE[pg/baseline] E17 cross-school GET: control observed 500/INTERNAL wrote=false
+# PROBE[pg/baseline] E17 malformed GET: control observed 500/INTERNAL wrote=false
+    # Subtest: E17 RF-5: cross-guardian and cross-school by-id opaque
+    ok 5 - E17 RF-5: cross-guardian and cross-school by-id opaque
+      ---
+      duration_ms: 55.232173
+      ...
+# PROBE[pg/baseline] E3 resolve: control observed 200/ok wrote=false
+# PROBE[pg/baseline] E3 /approve-access: control observed 200/ok wrote=false
+# PROBE[pg/baseline] E3 /presentations: control observed 200/ok wrote=false
+# PROBE[pg/baseline] E6 fresh neutral reserve: control observed 409/VISIT_MISMATCH wrote=false
+# PROBE[pg/baseline] E5 fresh del reserve: control observed 409/VISIT_MISMATCH wrote=false
+# PROBE[pg/baseline] E7 fresh neutral commit: control observed 409/VISIT_MISMATCH wrote=false
+# PROBE[pg/baseline] E7 fresh del commit: control observed 409/VISIT_MISMATCH wrote=false
+# PROBE[pg/baseline] E10 reserve replay: control observed 200/ok wrote=false
+    # Subtest: E3/E4/E5/E6/E7/E8/E10: fresh+replay after restriction refuse; no writes; history kept
+    ok 6 - E3/E4/E5/E6/E7/E8/E10: fresh+replay after restriction refuse; no writes; history kept
+      ---
+      duration_ms: 119.80732
+      ...
+# PROBE[pg/baseline] CONTROL: C1 gap reproduced (Standard handoff while restricted)
+    # Subtest: C1/E9: Standard checks eligibility; no mandatory ID/QR; restricted sibling refuses
+    ok 7 - C1/E9: Standard checks eligibility; no mandatory ID/QR; restricted sibling refuses
+      ---
+      duration_ms: 15.811192
+      ...
+# PROBE[pg/baseline] CONTROL: Q5 gap reproduced (200/ok)
+    # Subtest: Q5: approve without accept -> 409 INVITATION_NOT_ACCEPTED, atomic
+    ok 8 - Q5: approve without accept -> 409 INVITATION_NOT_ACCEPTED, atomic
+      ---
+      duration_ms: 16.961779
+      ...
+# PROBE[pg/baseline] CONTROL Q3/O2 arrival=409/VISIT_PARTY_CONFLICT takeoverLive=404/ok takeoverRevoked=404/ok
+    # Subtest: Q3/O2: ordinary second party refuses; takeover only when delegate dead + no handoff
+    ok 9 - Q3/O2: ordinary second party refuses; takeover only when delegate dead + no handoff
+      ---
+      duration_ms: 14.079532
+      ...
+# PROBE[pg/baseline] CONTROL: multi-session gap reproduced
+# PROBE[pg/baseline] rtc missing reason: control observed 404/ok wrote=false
+# PROBE[pg/baseline] CONTROL return 404/ok
+    # Subtest: Sessions: one operational session per school-date; return-to-class from release_authorized; stranded hold residual
+    ok 10 - Sessions: one operational session per school-date; return-to-class from release_authorized; stranded hold residual
+      ---
+      duration_ms: 72.901615
+      ...
+# PROBE[pg/baseline] Q-RF5-B create replay: control observed 201/ok wrote=false
+# PROBE[pg/baseline] Q-RF5-A by-id: control observed 200/ok wrote=false
+    # Subtest: Q-RF5-A/B fail-closed: restricted by-id and replay refuse (working rule)
+    ok 11 - Q-RF5-A/B fail-closed: restricted by-id and replay refuse (working rule)
+      ---
+      duration_ms: 26.649149
+      ...
+# PROBE[pg/baseline] PF-2: no authorized_driver write route (fail-closed confirmed by 4xx)
+# PROBE[pg/baseline] BAD(0)=[]
+# PROBE[pg/baseline] CONTROL WARNING: no BAD recorded; ensure baseline cases assert gaps
+    # Subtest: PF-2 guardian-on-foot: no authorized_driver write API (fail-closed)
+    ok 12 - PF-2 guardian-on-foot: no authorized_driver write API (fail-closed)
+      ---
+      duration_ms: 2.2589
+      ...
+    1..12
+ok 1 - P2-125s Security recheck (pg, expect=baseline)
+  ---
+  duration_ms: 822.329589
+  type: 'suite'
+  ...
+1..1
+# tests 12
+# suites 1
+# pass 12
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1180.940355
