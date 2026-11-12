@@ -27,7 +27,16 @@ export async function assertDriverPersonBound(db:DbClient,actor:ActorContext,vis
   const resolved=pickupPersonId(party);
   if(typeof claimed==='string' && resolved!=null && claimed===resolved){
    matched=true;
-   if(await recordedPickupEligible(db,actor.schoolId,visitId,party.student_id,true))return resolved;
+   if(await recordedPickupEligible(db,actor.schoolId,visitId,party.student_id,true)){
+    if(party.delegation_id!=null){
+     const grant=await db.get<{state:string}>(`SELECT state FROM delegation WHERE id = ? AND school_id = ? AND tenant_id = ? AND student_id = ?`,[String(party.delegation_id),actor.schoolId,actor.tenantId,party.student_id]);
+     if(grant?.state==='consumed'){
+      const live=await db.get<{id:string}>(`SELECT id FROM release_reservation WHERE school_id = ? AND tenant_id = ? AND visit_id = ? AND student_id = ? AND delegation_id = ? AND release_commit_id IS NOT NULL AND invalidated_at IS NULL`,[actor.schoolId,actor.tenantId,visitId,party.student_id,String(party.delegation_id)]);
+      if(!live)continue;
+     }
+    }
+    return resolved;
+   }
   }
  }
  if(matched)rf5AuthorizationInvalid();

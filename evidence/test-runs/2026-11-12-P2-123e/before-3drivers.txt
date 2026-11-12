@@ -1,0 +1,109 @@
+▶ P2-123e consumed-grant verification (sqljs)
+  ✔ delegate commit then verify is accepted (201) (32.157411ms)
+  ✖ return-to-class then verify is 403 AUTHORIZATION_INVALID with zero writes (26.669567ms)
+  ✔ return-to-class then O2 takeover: delegation-id claim is 422 DRIVER_PERSON_MISMATCH (23.421111ms)
+  ✔ guardian return-to-class then same-party re-authorization verify is 201 (13.643547ms)
+  ✔ revoked grant verification remains 403 AUTHORIZATION_INVALID with zero writes (7.198599ms)
+  ✔ expired grant verification remains 403 AUTHORIZATION_INVALID with zero writes (6.483316ms)
+P2-123e race outcomes (sqljs): [{"round":0,"verify":201,"rtc":200,"listed":true},{"round":1,"verify":201,"rtc":200,"listed":true},{"round":2,"verify":201,"rtc":200,"listed":true},{"round":3,"verify":201,"rtc":200,"listed":true}]
+  ✔ real pg race: return-to-class versus verify has only legal outcomes (56.808614ms)
+✖ P2-123e consumed-grant verification (sqljs) (285.612002ms)
+▶ P2-123e consumed-grant verification (pglite)
+  ✔ delegate commit then verify is accepted (201) (63.107927ms)
+  ✖ return-to-class then verify is 403 AUTHORIZATION_INVALID with zero writes (95.783052ms)
+  ✔ return-to-class then O2 takeover: delegation-id claim is 422 DRIVER_PERSON_MISMATCH (97.515378ms)
+  ✔ guardian return-to-class then same-party re-authorization verify is 201 (73.01522ms)
+  ✔ revoked grant verification remains 403 AUTHORIZATION_INVALID with zero writes (32.105033ms)
+  ✔ expired grant verification remains 403 AUTHORIZATION_INVALID with zero writes (23.567223ms)
+P2-123e race outcomes (pglite): [{"round":0,"verify":201,"rtc":200,"listed":true},{"round":1,"verify":201,"rtc":200,"listed":true},{"round":2,"verify":201,"rtc":200,"listed":true},{"round":3,"verify":201,"rtc":200,"listed":true}]
+  ✔ real pg race: return-to-class versus verify has only legal outcomes (319.488082ms)
+✖ P2-123e consumed-grant verification (pglite) (2460.065692ms)
+[P2-049 TCP-PG GUARD OK] {"task":"P2-123e","file":"/workspace/rideguard-wt-backend-P2-123e/services/cloud-api/test/consumed-verification-p2-123e.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55340,"urlHost":"127.0.0.1","urlPort":55340,"url":"postgresql://rg_p2123e:***@127.0.0.1:55340/rg_p2123e_b7ec54966d564f80","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55340,"current_database":"rg_p2123e_b7ec54966d564f80","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-12T23:18:33.854Z"}
+▶ P2-123e consumed-grant verification (pg)
+  ✔ delegate commit then verify is accepted (201) (34.684036ms)
+  ✖ return-to-class then verify is 403 AUTHORIZATION_INVALID with zero writes (43.05848ms)
+  ✔ return-to-class then O2 takeover: delegation-id claim is 422 DRIVER_PERSON_MISMATCH (44.096677ms)
+  ✔ guardian return-to-class then same-party re-authorization verify is 201 (30.465271ms)
+  ✔ revoked grant verification remains 403 AUTHORIZATION_INVALID with zero writes (14.222813ms)
+  ✔ expired grant verification remains 403 AUTHORIZATION_INVALID with zero writes (9.449484ms)
+  ✖ real pg race: return-to-class versus verify has only legal outcomes (369.964786ms)
+✖ P2-123e consumed-grant verification (pg) (830.000511ms)
+ℹ tests 21
+ℹ suites 3
+ℹ pass 17
+ℹ fail 4
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4028.02799
+
+✖ failing tests:
+
+test at test/consumed-verification-p2-123e.test.ts:1:6468
+✖ return-to-class then verify is 403 AUTHORIZATION_INVALID with zero writes (26.669567ms)
+  AssertionError [ERR_ASSERTION]: {"verificationId":"fedfc4cb-e94b-4fa1-a174-6bbc0a4ca95b","visitId":"65fb203f-9b5a-4c80-b94e-ccdfe0dbc516","driverPersonId":"17314b58-6089-4e79-b118-7616f76073d2","approvedMethod":"staff_visual_id_check","authorizationRevision":1,"evidenceReference":null,"sessionMode":"ENHANCED_SECURITY","inferredFromObservation":false}
+  
+  201 !== 403
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123e/services/cloud-api/test/consumed-verification-p2-123e.test.ts:139:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 201,
+    expected: 403,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/consumed-verification-p2-123e.test.ts:1:6468
+✖ return-to-class then verify is 403 AUTHORIZATION_INVALID with zero writes (95.783052ms)
+  AssertionError [ERR_ASSERTION]: {"verificationId":"c7a77263-23c8-4343-88b2-348b22e436d9","visitId":"9494a3fc-bc54-4a24-99dc-d31786c90235","driverPersonId":"90111438-6ce3-45d6-88c8-cf7d951b7db6","approvedMethod":"staff_visual_id_check","authorizationRevision":1,"evidenceReference":null,"sessionMode":"ENHANCED_SECURITY","inferredFromObservation":false}
+  
+  201 !== 403
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123e/services/cloud-api/test/consumed-verification-p2-123e.test.ts:139:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 201,
+    expected: 403,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/consumed-verification-p2-123e.test.ts:1:6468
+✖ return-to-class then verify is 403 AUTHORIZATION_INVALID with zero writes (43.05848ms)
+  AssertionError [ERR_ASSERTION]: {"verificationId":"7d7f2104-e898-440a-8f98-f3a9ce988c0f","visitId":"bc7050a7-6fc0-4418-8ac8-eb184b6a8334","driverPersonId":"b743255e-3639-4f26-aeb2-6a85ba8ec312","approvedMethod":"staff_visual_id_check","authorizationRevision":1,"evidenceReference":null,"sessionMode":"ENHANCED_SECURITY","inferredFromObservation":false}
+  
+  201 !== 403
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123e/services/cloud-api/test/consumed-verification-p2-123e.test.ts:139:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 201,
+    expected: 403,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/consumed-verification-p2-123e.test.ts:1:8797
+✖ real pg race: return-to-class versus verify has only legal outcomes (369.964786ms)
+  AssertionError [ERR_ASSERTION]: verified-before-RTC must be listed: 772aa667-4672-434a-8f0d-6a0adf591a60
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123e/services/cloud-api/test/consumed-verification-p2-123e.test.ts:208:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
