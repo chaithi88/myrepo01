@@ -49,10 +49,20 @@ index 4cf35daa..e2c04cf6 100644
  
    app.post<{
 diff --git a/services/cloud-api/src/services/authorizationProtocolService.ts b/services/cloud-api/src/services/authorizationProtocolService.ts
-index 8d6fcd35..4638f9ac 100644
+index 8d6fcd35..e7c780f8 100644
 --- a/services/cloud-api/src/services/authorizationProtocolService.ts
 +++ b/services/cloud-api/src/services/authorizationProtocolService.ts
-@@ -1249,9 +1249,12 @@ export async function commitReservation(
+@@ -838,6 +838,9 @@ export async function commitConsumption(
+ 
+     // P2-088 NF-4: lock the reservation row before reading it (same as the party-neutral commit).
+     if (isUuid(body.reservationId)) {
++      // CANDIDATE FIX (Security scratch, NF-20): advisory student lock BEFORE the reservation row lock (same order as return-to-class).
++      const preD = await db.get<{ student_id: string }>(`SELECT student_id FROM release_reservation WHERE id = ? AND school_id = ?`, [body.reservationId, actor.schoolId]);
++      if (preD) await lockStudentRelease(db, actor.schoolId, String(preD.student_id));
+       await db.run(`UPDATE release_reservation SET expires_at = expires_at WHERE id = ? AND school_id = ?`, [body.reservationId, actor.schoolId]);
+     }
+     const reservation = await db.get<ReservationRow>(
+@@ -1249,9 +1252,12 @@ export async function commitReservation(
    for (const k of Object.keys(b)) validationError(`Unknown field: ${k}`);
    if (!isUuid(reservationId)) throwDecision('RESERVATION_UNKNOWN', 'Unknown reservation');
    void idempotencyKey;
