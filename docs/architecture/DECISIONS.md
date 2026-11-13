@@ -166,6 +166,23 @@ Versions were selected at bootstrap against currently installed Node v20; NestJS
 | 15 | Sessions & release accounting | **(b)** + **(a)** | At most one **active** session per school + school-local date; competing start → 409 `SESSION_DATE_ACTIVE`, nothing written. This slice: audited reopen of the existing dated session, never a replacement. Return-to-class for committed-but-not-handed-over with reason + named staff; invalidates outstanding release permission; fresh checks; never erases physical handoff. Closed-session releases still count (**(a)** P2-115b). `absent` / `dismissed_other_method` do not count as vehicle releases but block car pickup (`STUDENT_UNAVAILABLE`). Document authorization commit vs physical handoff. Formally reword invariant 3 / INV-01 (annotated history). c3 clarification: reservations are not exclusive; first commit consumes; others 409 `ALREADY_CONSUMED`; validate then `ALREADY_CONSUMED`; another visit's handoff 403 `AUTHORIZATION_INVALID`. |
 | 16 | O2 guardian takeover | **(b)** NEW | Explicit audited guardian takeover only after the delegate's pass and any reservation/release can no longer complete; verify no physical handoff; atomic; revalidate guardian eligibility; fresh guardian authorization. No auto-takeover, silent overwrite, or revival of the delegate's old permission. |
 
+### Error codes in this ADR's contracts (list maintained here)
+
+| Code | Status | Where | Kind |
+|------|--------|-------|------|
+| `VISIT_PARTY_CONFLICT` | 409 | item 1 / 16 (QR validate second party; takeover only via item 16) | (b) NEW (built P2-123) |
+| `AUTHORIZATION_INVALID` | 403 | item 4 / 12 (RF-5 use points; verification and handoff on an ineligible matched party; P2-120e consumed without a live commit) | (a) as built |
+| `DRIVER_PERSON_MISMATCH` | 422 | item 12 (NF-14 `driverPersonId` not a recorded party) | (b) NEW (built P2-123b) |
+| `ALREADY_CONSUMED` | 409 | item 15 (commit / per-date guard) | (a) |
+| `STUDENT_UNAVAILABLE` | 409 | item 15 (absent / dismissed other method blocks car pickup) | (a) |
+| `SESSION_DATE_ACTIVE` | 409 | item 15 (second active session for the school date) | (b) NEW |
+| `INVITATION_NOT_ACCEPTED` | 409 | item 14 (Q5) | (b) NEW |
+| `REASON_EXPLANATION_REQUIRED` | 422 | item 11 (reopen "Other") | (b) NEW |
+| `STALE_AUTHORIZATION` | 409 | **P2-120f (follow-on from Security P2-125s2 AR-1/2/3).** (a) as built on delegation-route and party-route **reserve** and both **commits** (`releaseCommit.ts` `decideReserve` / `decideCommit`: sent or reserved `authorizationRevision` is not the grant's current `authorization_revision`). (b) NEW on `recordDriverVerification`: a sent revision that is not the matched delegate grant's current `authorization_revision`; nothing written; checked last, after `AUTHORIZATION_INVALID`. | (a) + (b) NEW |
+| `VALIDATION` | 422 | **P2-120f:** present `authorizationRevision` on `recordDriverVerification` that is not an integer in `1..2147483647` (replaces as-built 400 `INVALID_VERIFICATION` for a missing / NaN revision) | (b) NEW |
+
+Follow-on (P2-120f, 2026-11-12): server-derived `authorizationRevision` and additive `audit_event` coverage for delegation create / revoke / lazy expiry, delegation-route reserve / commit and invitation lazy expiry. See `docs/architecture/P2-120f_AUTHZ_REVISION_AND_AUDIT_COVERAGE.md`. No retention, deletion or purge (Chandra decision 3, 2026-11-07, as recorded by Coordinator).
+
 ### Coordinator working rulings (integrator, 2026-11-07)
 
 Cite as **Coordinator working ruling (integrator), 2026-11-07** — not as Chandra decisions:

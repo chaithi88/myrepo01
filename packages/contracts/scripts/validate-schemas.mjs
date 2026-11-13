@@ -2731,6 +2731,62 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     if (!errBody(fx)) throw new Error('fixture');
   });
 
+  run('P2-120f AR-1/2/3: authorizationRevision server-derived, optional, int32; 409 STALE_AUTHORIZATION; 422 VALIDATION', () => {
+    const op = doc.paths['/visits/{visitId}/driver-verifications'].post;
+    const d = flat(op.description);
+    for (const k of ['P2-120f', 'delegation.authorization_revision', 'Not** `delegation.version`', '1..2147483647', '422 `VALIDATION`', '409 `STALE_AUTHORIZATION`', 'stored and echoed', 'ignored', 'stored and echoed as **0**', 'writes nothing', 'no** idempotency record', 'delegation_id', 'consumed-without-live-commit', 'last refusal']) if (!d.includes(k)) throw new Error(`description: ${k}`);
+    if (d.includes('(b) NEW required behavior ahead of Backend; narrows')) throw new Error('P2-120e block must be relabelled as built');
+    if (!d.includes('(a) as built since Backend P2-123e') || !d.includes('617f41cd')) throw new Error('P2-120e as-built label');
+    const sch = doc.components.schemas.DriverVerificationRequest;
+    const own = sch.allOf.find((x) => x.properties?.authorizationRevision);
+    if (own.required.includes('authorizationRevision')) throw new Error('authorizationRevision must be optional');
+    const ar = own.properties.authorizationRevision;
+    if (ar.type !== 'integer' || ar.minimum !== 1 || ar.maximum !== 2147483647) throw new Error('int32 bounds');
+    const validate = ajv.getSchema('rideguard-openapi#/components/schemas/DriverVerificationRequest');
+    for (const f of ['revision-omitted', 'revision-sent']) if (!validate(loadJson(join(dir, `driver-verification-request.${f}.json`)))) throw new Error(`valid fixture ${f}`);
+    for (const f of ['zero', 'negative', 'float', 'over-int32', 'string', 'null', 'bool', 'array']) if (validate(loadJson(join(dir, `driver-verification-request.revision-${f}.invalid.json`)))) throw new Error(`invalid fixture accepted: ${f}`);
+    const stale = loadJson(join(dir, 'stale-authorization.error.json'));
+    const val = loadJson(join(dir, 'validation-authorization-revision.error.json'));
+    if (!errBody(stale) || stale.code !== 'STALE_AUTHORIZATION' || !errBody(val) || val.code !== 'VALIDATION') throw new Error('error fixtures');
+    if (JSON.stringify(op.responses['409'].content['application/json'].examples.staleAuthorization.value) !== JSON.stringify(stale)) throw new Error('409 example');
+    if (JSON.stringify(op.responses['422'].content['application/json'].examples.validationRevision.value) !== JSON.stringify(val)) throw new Error('422 example');
+    const ord = d.slice(d.indexOf('**Check order (route, as built + new).**'));
+    if (ord.length === d.length) throw new Error('check order paragraph missing');
+    const pos = (k) => ord.indexOf(k.trim());
+    if (!(pos('`ENHANCED_ONLY`') < pos('`INVALID_VERIFICATION`') && pos('`INVALID_VERIFICATION`') < pos('**422 `VALIDATION` (revision, new)**') && pos('**422 `VALIDATION` (revision, new)**') < pos('409 `VERSION_CONFLICT`') && pos('409 `VERSION_CONFLICT`') < pos('`lockVisitParty`') && pos('`lockVisitParty`') < pos('422 `DRIVER_PERSON_MISMATCH`') && pos('422 `DRIVER_PERSON_MISMATCH`') < pos('403 `AUTHORIZATION_INVALID`') && pos('403 `AUTHORIZATION_INVALID`') < pos('**409 `STALE_AUTHORIZATION` (new, last refusal)**'))) throw new Error('check order text');
+    for (const id of ['reserveVisitRelease']) {
+      const o = Object.values(doc.paths).map((x) => x.post).find((x) => x?.operationId === id);
+      if (!flat(o.description).includes('STALE_AUTHORIZATION')) throw new Error(`${id} STALE_AUTHORIZATION (a) note`);
+    }
+    for (const id of ['reserveDelegationRelease', 'commitDelegationConsumption']) {
+      const o = Object.values(doc.paths).map((x) => x.post).find((x) => x?.operationId === id);
+      if (!flat(o.description).includes('STALE_AUTHORIZATION') || !flat(o.description).includes('release.')) throw new Error(`${id} P2-120f notes`);
+    }
+    const adr = readFileSync(join(root, '..', '..', 'docs', 'architecture', 'DECISIONS.md'), 'utf8');
+    if (!/\| `STALE_AUTHORIZATION` \|/.test(adr) || !adr.includes('P2-120f')) throw new Error('ADR-013 error-code list STALE_AUTHORIZATION');
+  });
+
+  run('P2-120f AU-1/AU-2: additive audit_event catalog (no secrets, no retention, same tx, refusals OPEN)', () => {
+    const cat = loadJson(join(root, 'audit', 'audit-events.p2-120f.json'));
+    const want = ['delegation.created', 'delegation.revoked', 'delegation.expired', 'release.reserve', 'release.commit', 'guardian_invitation.expired'];
+    if (JSON.stringify(cat.events.map((e) => e.action)) !== JSON.stringify(want)) throw new Error('event list');
+    if (cat.table !== 'audit_event' || cat.outcome !== 'success' || cat.sameTransactionAsStateChange !== true || cat.refusalsAudited !== false) throw new Error('catalog flags');
+    const bad = new Set(cat.forbiddenPayloadKeys);
+    for (const k of ['claimToken', 'acceptToken', 'opaqueToken', 'tokenHash', 'delegateName', 'delegateContact', 'guardianUserId', 'note', 'permissions']) if (!bad.has(k)) throw new Error(`forbidden key list missing ${k}`);
+    for (const e of cat.events) {
+      for (const k of [...(e.afterStateKeys || []), ...(e.beforeStateKeys || [])]) if (bad.has(k)) throw new Error(`${e.action} leaks ${k}`);
+      if (!e.actor?.actorId || !e.writtenWhen || !e.entityType) throw new Error(`${e.action} incomplete`);
+    }
+    for (const e of cat.events.filter((x) => x.action.endsWith('.expired'))) if (e.actor.actorId !== 'system-lazy-expire' || e.actor.kind !== 'system') throw new Error('system actor');
+    const rv = cat.events.find((x) => x.action === 'delegation.revoked');
+    if (!/NF22/.test(rv.writtenWhen) || !/OPEN/.test(rv.readAccess)) throw new Error('revoke event conditions');
+    if (/delete|purge|retention.?job|DELETE FROM/i.test(JSON.stringify(cat.events))) throw new Error('retention/deletion text in events');
+    const docTxt = readFileSync(join(root, '..', '..', 'docs', 'architecture', 'P2-120f_AUTHZ_REVISION_AND_AUDIT_COVERAGE.md'), 'utf8');
+    for (const k of ['Q-C', 'OPEN', 'Chandra decision 3, 2026-11-07, as recorded by Coordinator', 'delegation.created', 'delegation.revoked', 'delegation.expired', 'guardian_invitation.expired', 'system-lazy-expire', 'no `audit_event` is written', 'NF22', 'GET /audit-events']) if (!docTxt.includes(k)) throw new Error(`doc missing: ${k}`);
+    const d120d = readFileSync(join(root, '..', '..', 'docs', 'architecture', 'P2-120d_QA_P2-126_RULINGS.md'), 'utf8');
+    if (!d120d.includes('P2-120f') || !/no `audit_event`/.test(d120d)) throw new Error('P2-120d wording correction');
+  });
+
   run('PF-2: recorded pickup-person + authorized_driver; walk-up defined; seed-only flagged', () => {
     const d = flat(doc.paths['/dismissals/{dismissalId}/handoff'].post.description);
     for (const k of ['P2-120a item 5', 'PF-2', 'Walk-up guardian ID', 'Missing product write path']) if (!d.includes(k)) throw new Error(k);

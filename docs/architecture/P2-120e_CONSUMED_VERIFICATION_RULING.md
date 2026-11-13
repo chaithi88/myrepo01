@@ -66,3 +66,7 @@ Whether a driver verification may be recorded at all on a dead or finished pass 
 ## Could not verify
 
 Backend/QA suites not re-run (read-only inspection of `a2227ecb` and QA artifacts on `ce754743`); QA's own worktree not needed. The race outcome in test (6) is reasoned from `lockVisitParty` plus RTC's `UPDATE visit_party`, not executed. Authorization-revision (client-supplied, not validated against the grant) is pre-existing and out of scope.
+
+## Update (P2-120f, 2026-11-12)
+
+Backend implemented the Backend fix scope above as P2-123e (fix commit `617f41cd`; `pickupPersonBinding.ts`). The `recordDriverVerification` contract block is now labelled **(a) as built**. The wider verification-after-handoff question is tracked as **Q-VH1** in `docs/delivery/OPEN_DECISIONS.md`. No sentence in this ruling says lazy expiry is audited (it does not mention it); lazy-expiry audit wording is corrected in `P2-120d_QA_P2-126_RULINGS.md` and designed in `P2-120f_AUTHZ_REVISION_AND_AUDIT_COVERAGE.md`.
