@@ -1,0 +1,23 @@
+# RUN 2026-11-12 18:50:53 CST probe=tests/security/p2-125s-r2-nf20-delegate.test.mts driver=pg expect=baseline target=6d6d7da1 root=/workspace/rideguard-wt-security-p2125s3-control/services/cloud-api
+[P2-049 TCP-PG GUARD OK] {"task":"P2-125s","file":"/workspace/rideguard-wt-security-p2125s3/tests/security/p2-125s-r2-nf20-delegate.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55893,"urlHost":"127.0.0.1","urlPort":55893,"url":"postgresql://rgsec:***@127.0.0.1:55893/rg_sec_p2125s_0440dd69b36b48ff","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55893,"current_database":"rg_sec_p2125s_0440dd69b36b48ff","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-13T00:50:53.652Z"}
+NF20D[pg/baseline] opened pg root=/workspace/rideguard-wt-security-p2125s3-control/services/cloud-api
+NF20D[pg/baseline] NF20D w2 tally {"200/409 final=expected":19,"200/500 final=expected":3,"500/409 final=release_authorized":2}
+NF20D[pg/baseline] NF20D w2: state invariants hold (no half write) over 24 rounds => HELD-AT-CONTROL 
+NF20D[pg/baseline] NF20 delegate commit vs return-to-class 24x2: no 5xx/deadlock (rounds with 5xx=5) outcomes={"200/409 final=expected":19,"200/500 final=expected":3,"500/409 final=release_authorized":2} => REPRODUCED-GAP #1 500/INTERNAL ; #8 500/INTERNAL ; #10 500/INTERNAL
+▶ P2-125s NF-20 delegate commit vs return-to-class (pg, baseline)
+  ✔ return-to-class vs delegate commit replay x2: 24 rounds (5930.79732ms)
+NF20D[pg/baseline] NF20D w3 tally {"200/409/409 final=expected":6,"500/409/500 final=release_authorized":1,"500/409/409 final=release_authorized":1,"200/409/500 final=expected":2,"200/500/500 final=expected":1,"200/500/409 final=expected":1}
+NF20D[pg/baseline] NF20D w3: state invariants hold (no half write) over 12 rounds => HELD-AT-CONTROL 
+NF20D[pg/baseline] NF20 delegate commit vs return-to-class 12x3: no 5xx/deadlock (rounds with 5xx=6) outcomes={"200/409/409 final=expected":6,"500/409/500 final=release_authorized":1,"500/409/409 final=release_authorized":1,"200/409/500 final=expected":2,"200/500/500 final=expected":1,"200/500/409 final=expected":1} => REPRODUCED-GAP #2 500/INTERNAL,500/INTERNAL ; #4 500/INTERNAL ; #5 500/INTERNAL
+NF20D[pg/baseline] BAD(0)=[]
+  ✔ return-to-class vs delegate commit replay x3: 12 rounds (7527.582482ms)
+✔ P2-125s NF-20 delegate commit vs return-to-class (pg, baseline) (13778.430711ms)
+ℹ tests 2
+ℹ suites 1
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 14040.570998
+# EXIT 0 2026-11-12 18:51:07 CST
