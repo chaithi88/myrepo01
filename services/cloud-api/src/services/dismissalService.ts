@@ -211,6 +211,10 @@ export async function getDismissalScoped(
   actor: ActorContext,
   dismissalId: string,
 ): Promise<DismissalRow>  {
+  // NF-19: existing 404 DISMISSAL_NOT_FOUND, before the uuid column read (pg/PGlite 500).
+  if (!UUID_TEXT_RE.test(dismissalId)) {
+    throw new ApiError(404, 'DISMISSAL_NOT_FOUND', 'Dismissal not found in school scope');
+  }
   const row = await db.get<DismissalRow>(
     `SELECT * FROM student_dismissal WHERE id = ? AND school_id = ? AND tenant_id = ?`,
     [dismissalId, actor.schoolId, actor.tenantId],

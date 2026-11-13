@@ -435,17 +435,26 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       return reply.status(replay.status).send(replay.body);
     }
 
-    const body = await verifications.recordDriverVerification(db, actor, req.params.visitId, req.body);
-    await completeIdempotent(db, {
-      actorId: actor.actorId,
-      route,
-      target,
-      key,
-      requestBody: req.body,
-      status: 201,
-      body,
-    });
-    return reply.status(201).send(body);
+    // NF-21: write the verification row and the idempotency record in one transaction.
+    // A concurrent same-key retry rolls back if it loses the insert and replays the stored 201
+    // (createIdempotentInTx + beforeReplay re-checks NF-14 binding).
+    const done = await createIdempotentInTx(
+      db,
+      {
+        actorId: actor.actorId,
+        route,
+        target,
+        key,
+        requestBody: req.body,
+        status: 201,
+        beforeReplay: async () => {
+          await assertDriverPersonBound(db, actor, req.params.visitId, req.body.driverPersonId);
+        },
+      },
+      () => verifications.recordDriverVerification(db, actor, req.params.visitId, req.body),
+      (b) => b,
+    );
+    return reply.status(done.status).send(done.body);
   });
 
   app.post<{
@@ -1379,7 +1388,8 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     if(replay){if((replay.body as {valid?:boolean}).valid)return reply.status(200).send(await authzProtocol.validateQrPresentation(db,actor,req.body,true));return reply.status(replay.status).send(replay.body);}
 
     const body = await authzProtocol.validateQrPresentation(db, actor, req.body);
-    await completeIdempotent(db, {
+    // NF-21: ON CONFLICT DO NOTHING so a concurrent same-key retry replays instead of 500.
+    const done = await completeIdempotentOrReplay(db, {
       actorId: actor.actorId,
       route,
       target,
@@ -1388,7 +1398,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       status: 200,
       body,
     });
-    return body;
+    return reply.status(done.status).send(done.body);
   });
 
   app.post<{

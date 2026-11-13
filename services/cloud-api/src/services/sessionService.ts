@@ -151,8 +151,14 @@ export async function startSession(
   return toSessionDto(updated);
 }
 
+const SESSION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function getSessionScoped(
   db: DbClient, actor: ActorContext, sessionId: string): Promise<SessionRow>  {
+  // NF-19: existing 404 SESSION_NOT_FOUND, before the uuid column read (pg/PGlite 500).
+  if (!SESSION_ID_RE.test(sessionId)) {
+    throw new ApiError(404, 'SESSION_NOT_FOUND', 'Session not found in school scope');
+  }
   const row = await db.get<SessionRow>(
     `SELECT * FROM dismissal_session WHERE id = ? AND school_id = ? AND tenant_id = ?`,
     [sessionId, actor.schoolId, actor.tenantId],

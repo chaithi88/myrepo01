@@ -797,8 +797,14 @@ export async function assertVisitNotDisassociated(
   }
 }
 
+const VISIT_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function getVisitScoped(
   db: DbClient, actor: ActorContext, visitId: string): Promise<VisitRow>  {
+  // NF-19: existing 404 VISIT_NOT_FOUND, before the uuid column read (pg/PGlite 500).
+  if (!VISIT_UUID_RE.test(visitId)) {
+    throw new ApiError(404, 'VISIT_NOT_FOUND', 'Visit not found in school scope');
+  }
   const row = await db.get<VisitRow>(
     `SELECT * FROM vehicle_visit WHERE id = ? AND school_id = ? AND tenant_id = ?`,
     [visitId, actor.schoolId, actor.tenantId],

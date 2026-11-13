@@ -353,9 +353,11 @@ export async function takeoverGuardianArrival(
   let result: {visitId:string; studentId:string; partyType:'guardian'; source:'guardian_takeover'; grantRevived:false; visitPartyId:string} | undefined;
   const idem = {actorId:actor.actorId, route:'POST /v1/visits/:visitId/guardian-takeover',target:visitId,key:idempotencyKey,requestBody:raw};
   const notEligible = (): never => { throw new ApiError(409,'TAKEOVER_NOT_ELIGIBLE','Delegate pass or release can still complete'); };
+  if (!UUID_TEXT_RE.test(visitId)) throw new ApiError(404, 'NOT_FOUND', 'Visit not found');
   await db.transaction(async () => {
-    await lockVisitParty(db, visitId, studentId);
+    // NF-20: advisory student lock first, then the visit-party row lock (same global order as return-to-class).
     await lockStudentRelease(db, actor.schoolId, studentId);
+    await lockVisitParty(db, visitId, studentId);
     const visit = await assertArrivalContext(db, actor, visitId, studentId, async () => {
       const schools = await db.all<{school_id:string}>(
         `SELECT DISTINCT school_id FROM guardian_student_relationship WHERE guardian_user_id = ?`, [guardianUserId]);
