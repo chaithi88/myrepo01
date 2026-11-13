@@ -20,6 +20,7 @@ info:
     P2-059c (Chandra-approved, local synthetic build only): Enhanced reserve-release and commit-consumption add a family match (the student's guardians with an active guardian_student_relationship plus their active delegates; no vehicle; fails closed with 409 VISIT_MISMATCH until Backend persists an arriving-party link) and 409 DELEGATION_DATE_MISMATCH when the delegation's school_date is not the session date; GET /exceptions/{id}/eligible-owners returns an empty list on a resolved or session-closed case; any ownership change, including the first assignment, invalidates pending secondary approvals; every request `reason` and retain `safeDisposition` is capped at 500 characters (422 VALIDATION over the cap); past owners may approve; VERSION_CONFLICT / STALE_VERSION / INVALID_TRANSITION documented on dismissal and batch transitions.
     P2-076 (ADR-012, Chandra approved guardian arrival Option A ~9:30 PM CT 2026-10-15, local synthetic build only): POST /visits/{visitId}/guardian-arrival lets pickup_staff or enhanced_verifier at the visit's school confirm a linked guardian is present for a student on a visit; the server writes a guardian visit_party row that satisfies only the Enhanced family-match (c1) input and grants no pickup authority, handoff, hold clearance, exit or collection. New codes 409 PICKUP_RESTRICTED and 409 VISIT_PARTY_CONFLICT. Parent self-report never writes visit_party; delegates stay QR-validate only. Implemented in cloud-api by P2-077 (merged to main at fececc5); not in the running demo.
     P2-120c (2026-11-07): docs/contract prose only — revoke 404; as-built AUTHORIZATION_INVALID on verification/confirm; NF-14 driverPersonId binding (P2-123b); approve lazy-sweep in-tx (P2-123a); ungated by-id / verbatim-replay superseded by P2-120a fail-closed; invitation-revoke HTTP OPEN gap; C1/RF-5 E1–E18 prose. No behaviour change.
+    P2-120f (2026-11-12, base `89383f39`): (b) NEW ahead of Backend — server-derived `authorizationRevision` on recordDriverVerification (optional; delegate compare against `delegation.authorization_revision` → 409 STALE_AUTHORIZATION; non-integer / out of int32 range → 422 VALIDATION; guardian stores 0); additive `audit_event` coverage design (delegation.created / revoked / expired, delegation-route release.reserve / commit, guardian_invitation.expired); P2-120e block relabelled as built (Backend P2-123e `617f41cd`). No retention or purge change. Additive; no role change.
     P2-120a (Chandra decision batch 1–17, 2026-11-07 2:45 PM CT, as recorded by Coordinator; ADR-013; local synthetic only): contract/ADR deltas for items 1, 2, 4, 5, 6, 10, 11, 12, 14, 15, 16 and P2-097t. Each delta is marked (a) documenting as-built or (b) NEW required behavior ahead of Backend. Codes: 409 VISIT_PARTY_CONFLICT on QR validate for any different party (Q3); 409 INVITATION_NOT_ACCEPTED before school approve (Q5); 409 SESSION_DATE_ACTIVE on competing session start; POST /dismissals/{id}/return-to-class; POST /visits/{visitId}/guardian-takeover (O2); 409 STUDENT_UNAVAILABLE for absent/dismissed_other_method on car-pickup routes; C1 Standard per-person checks; RF-5 unusable-pass use points; PF-2 identity binding; Standard confirm split resolved (no split); rcc_operator Hold/Retain documented with conflicts flagged; reopen reasons enum + Other; NF-14 validated driverPersonId; 404 RESERVATION_UNKNOWN/GRANT_UNKNOWN on delegation commit. Still UNAPPROVED: Q1, Q2, Q4, custody, QR bypass, delegate-without-QR.
     P2-076b (additive read for ADR-012): GET /visits/{visitId}/students/{studentId}/guardians lists linked active guardians (names only) for pickup_staff / enhanced_verifier; restricted guardians carry an opaque restricted flag and "See office", never restrictionDetail. No new error codes. Implemented in cloud-api by P2-077b (merged to main at fececc5); not in the running demo.
 servers:
@@ -1621,13 +1622,14 @@ paths:
         **Security must verify before NF-14 closes** (RF-5 **E16** / **P8**).
         Server: `pickupPersonBinding.ts`, `verificationService.ts`.
 
-        **P2-120e (Architect ruling; (b) NEW required behavior ahead of
-        Backend; narrows the P2-120c wording above).** As built at `a2227ecb`
-        a delegate party whose grant is `consumed` still passes the
-        eligibility check (`recordedPickupEligible(..., committed = true)`),
-        so a verification recorded **after return-to-class** on a consumed
-        grant returns 201. QA P2-126b: no release bypass, downstream refused.
-        Required: for a matched **delegate** party whose grant is `consumed`,
+        **P2-120e (Architect ruling; (a) as built since Backend P2-123e,
+        fix commit `617f41cd`; narrows the P2-120c wording above).** Before
+        that fix (at `a2227ecb`) a delegate party whose grant is `consumed`
+        passed the eligibility check
+        (`recordedPickupEligible(..., committed = true)`), so a verification
+        recorded **after return-to-class** on a consumed grant returned 201.
+        QA P2-126b: no release bypass, downstream refused. Now: for a matched
+        **delegate** party whose grant is `consumed`,
         the verification is accepted only while a **live committed release**
         exists for that (delegation, visit, student) — a `release_reservation`
         with non-null `release_commit_id` and `invalidated_at` null (commit
@@ -1639,8 +1641,66 @@ paths:
         party and same-party guardian re-authorisation after return-to-class
         are unchanged. Whether verification may be recorded **after physical
         handoff** or on any other non-live grant is a wider policy question
-        — OPEN for Chandra, not decided here. Ruling:
+        — OPEN for Chandra (Q-VH1), not decided here. Ruling:
         `docs/architecture/P2-120e_CONSUMED_VERIFICATION_RULING.md`.
+
+        **P2-120f (Architect; Security P2-125s2 AR-1/AR-2/AR-3; (b) NEW
+        required behavior ahead of Backend).** `authorizationRevision` is
+        **server-derived**; a client value is only a stale-check. Today
+        (`verificationService.ts`, tip `89383f39`) the client value is stored
+        unvalidated (forged 99 / 0 / -5 → 201; 1.5, 2^31, `"Infinity"` → 500
+        on pg; `""`, `true`, `[7]` coerced). Required:
+        1. **Field.** The compared field is the grant's
+           `delegation.authorization_revision` (the same field reserve and
+           commit already compare, `releaseCommit.ts` `STALE_AUTHORIZATION`,
+           and the handoff compares against the committed reservation's
+           revision). **Not** `delegation.version` (that is the optimistic
+           lock; it also bumps on lazy expiry and consume).
+        2. **Optional input.** `authorizationRevision` is optional. When
+           sent it must be an integer in `1..2147483647`. Not an integer
+           (string, `""`, boolean, array, object, `null`, 1.5, `Infinity`),
+           or outside that range (0, negative, over int32) →
+           **422 `VALIDATION`** (the existing field-validation code; same
+           family as `VISIT_REQUIRED` / `VALIDATION` on reserve), nothing
+           written, no idempotency record. This **replaces** the as-built
+           400 `INVALID_VERIFICATION` for a missing / NaN revision. It is
+           checked for every party type, before any DB lookup of parties.
+        3. **Delegate party** (matched `driverPersonId` is a delegation id):
+           the server reads that grant's `authorization_revision` inside the
+           write transaction after the `lockVisitParty` locks. Sent and not
+           equal → **409 `STALE_AUTHORIZATION`** ("Authorization revision
+           mismatch", the reserve/commit message; the current revision is not
+           echoed), nothing written. Omitted → no comparison. The stored
+           `driver_verification.authorization_revision` and the 201
+           `authorizationRevision` are always the **grant's** value.
+        4. **Guardian party** (matched `driverPersonId` is a guardian user
+           id): there is no grant and no natural revision. The sent value is
+           validated (item 2) and **ignored**; stored and echoed as **0**,
+           exactly as the party-neutral reserve already stores 0 for a
+           guardian. Handoff does not compare revision for a guardian.
+        5. **Check order (route, as built + new).** 403
+           `CROSS_SCHOOL_DENIED` / `ROLE_DENIED`; 400
+           `IDEMPOTENCY_KEY_MISSING`; 409 `IDEMPOTENCY_KEY_REUSE` (same key,
+           different body; an exact replay re-runs only the party binding
+           below, then returns the stored 201); 404 visit / session; 403
+           `ENHANCED_ONLY`; 400 `INVALID_VERIFICATION`
+           (`driverPersonId` / `approvedMethod` missing); **422 `VALIDATION`
+           (revision, new)**; 409 `VERSION_CONFLICT` (`expectedVersion`);
+           then in the transaction: `lockVisitParty` per visit child (sorted);
+           422 `DRIVER_PERSON_MISMATCH` (no party matches); 403
+           `AUTHORIZATION_INVALID` (matched party ineligible, **including the
+           P2-120e consumed-without-live-commit case**); **409
+           `STALE_AUTHORIZATION` (new, last refusal)**; insert
+           `driver_verification` + `audit_event`. Every refusal writes
+           nothing and stores **no** idempotency record
+           (`completeIdempotent` runs only after a 201). A grant that has
+           been revoked (the only transition that changes the revision) is
+           refused earlier with 403 `AUTHORIZATION_INVALID`, so a stale
+           revision never masks that refusal and a cached replay of a
+           pre-revoke 201 is refused by the replay's party-binding check.
+        Server: `pickupPersonBinding.ts` must return the matched party's
+        `delegation_id` with the person id; `verificationService.ts`.
+        Ruling: `docs/architecture/P2-120f_AUTHZ_REVISION_AND_AUDIT_COVERAGE.md`.
       tags: [Enhanced]
       parameters:
         - $ref: '#/components/parameters/SchoolIdHeader'
@@ -1659,8 +1719,34 @@ paths:
           $ref: '#/components/responses/MalformedJsonBody'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '409':
+          description: |
+            `VERSION_CONFLICT` (`expectedVersion` is not the visit version),
+            `IDEMPOTENCY_KEY_REUSE` (same key, different body) — both as
+            built. **P2-120f (b) NEW:** `STALE_AUTHORIZATION` when a sent
+            `authorizationRevision` is not the delegate grant's current
+            `authorization_revision`; nothing written.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              examples:
+                staleAuthorization:
+                  value: { code: STALE_AUTHORIZATION, message: Authorization revision mismatch, requestId: req_synthetic_p2_120f_stale_authorization }
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          description: |
+            `DRIVER_PERSON_MISMATCH` (as built, P2-123b). **P2-120f (b)
+            NEW:** `VALIDATION` when a present `authorizationRevision` is not
+            an integer in `1..2147483647`; nothing written.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              examples:
+                validationRevision:
+                  value: { code: VALIDATION, message: authorizationRevision must be an integer from 1 to 2147483647, requestId: req_synthetic_p2_120f_validation_revision }
   /qr-presentations/validate:
     post:
       operationId: validateQrPresentation
@@ -3325,6 +3411,13 @@ paths:
       operationId: createDelegation
       summary: Create one-student delegation (guardian)
       description: |
+        **P2-120f (b) NEW (Security AU-2; additive).** Writes one `audit_event`
+        `delegation.created` in the **same transaction** as the delegation and
+        claim inserts (actor = the creating guardian; payload ids, dates and
+        state only — never `delegateName`, `delegateContact`, the claim token
+        or its hash). An idempotent replay writes no second row. Refusals are
+        not audited (Q-C OPEN). See `docs/architecture/P2-120f_AUTHZ_REVISION_AND_AUDIT_COVERAGE.md`.
+
         **Contract ahead of implementation** — not in Backend P2-002 provisional routes.
         Returns pending or active grant per school policy — never a full unrestricted family token.
         Does not mint QR presentation or consume authorization (RG-011/SEC-002 open).
@@ -3429,6 +3522,14 @@ paths:
       operationId: revokeDelegation
       summary: Revoke delegation; serialize against release commit
       description: |
+        **P2-120f (b) NEW (Security AU-2; additive).** The required `reason`
+        (already contracted: `minLength: 1`, `maxLength: 500`) is stored in
+        `audit_event.reason` on a `delegation.revoked` row written in the
+        **same transaction** as the revoke, **only when the revoking UPDATE
+        changed exactly one row** (depends on the NF22 fix: `AND
+        state = 'active'` and a row-count check). The 200 `already_committed`
+        answer and every refusal write no revoke row (Q-C OPEN). See `docs/architecture/P2-120f_AUTHZ_REVISION_AND_AUDIT_COVERAGE.md`.
+
         Returns confirmed revocation, already_committed, or pending_unknown.
         Serializes against release commit (already_committed + staffAlertRecommended when commit won).
         Creator-scoped; school/owner checks preserved. Release stays refused (P2-082).
@@ -3487,6 +3588,14 @@ paths:
       operationId: reserveDelegationRelease
       summary: Obtain short-lived Enhanced release reservation (not consumption)
       description: |
+        **P2-120f (b) NEW (Security AU-2; additive).** Writes one `audit_event`
+        `release.reserve` in the reservation's write transaction, the same
+        action, entity (`release_reservation`) and convention as the
+        party-neutral reserve, with `route: delegation` and `delegationId` in
+        the payload. A replay writes none. **(a) as built:** a reserve whose
+        `authorizationRevision` is not the grant's current revision is 409
+        `STALE_AUTHORIZATION` (`releaseCommit.ts` `decideReserve`). See `docs/architecture/P2-120f_AUTHZ_REVISION_AND_AUDIT_COVERAGE.md`.
+
         ADR-008 / RG-011. Reservation ≠ consumption; may expire safely.
         Enhanced-only. Idempotent on Idempotency-Key.
         Additive Backend path (Architect contract-ahead; specs/04).
@@ -3630,6 +3739,14 @@ paths:
       operationId: commitDelegationConsumption
       summary: Cloud commit linearization — consume grant; mint releaseCommitId
       description: |
+        **P2-120f (b) NEW (Security AU-2; additive).** Writes one `audit_event`
+        `release.commit` inside the commit transaction after the guarded
+        reservation UPDATE (same action and payload shape as the party-neutral
+        commit, plus `route: delegation`). A replay or a lost race writes
+        none (the transaction rolls back). **(a) as built:** 409
+        `STALE_AUTHORIZATION` when the reservation's revision is not the
+        grant's current revision (`releaseCommit.ts` `decideCommit`). See `docs/architecture/P2-120f_AUTHZ_REVISION_AND_AUDIT_COVERAGE.md`.
+
         ADR-008 / RG-011. Serializes consumption against revocation.
         Lost-ack: same Idempotency-Key returns one releaseCommitId.
         Does not confirm physical handoff. Enhanced-only.
@@ -3802,6 +3919,12 @@ paths:
       operationId: reserveVisitRelease
       summary: Enhanced reserve-release for the recorded visit party (guardian or delegate)
       description: |
+        **P2-120f (a) as built (documentation only).** 409
+        `STALE_AUTHORIZATION` when a sent `authorizationRevision` is not the
+        delegate grant's current revision (nothing written). Same code on the
+        delegation-route reserve and both commits (`decideReserve` /
+        `decideCommit`). Added to ADR-013's error-code list.
+
         **P2-088c (P2-087 D1/D2 R-A, Chandra-approved D1-D9 as reported by
         Coordinator, 2026-10-16 9:37 AM CT; local synthetic build only).**
         Role: `pickup_staff` only. Enhanced only. Reservation is not
@@ -5618,7 +5741,7 @@ components:
       allOf:
         - $ref: '#/components/schemas/VersionedRequest'
         - type: object
-          required: [driverPersonId, approvedMethod, authorizationRevision]
+          required: [driverPersonId, approvedMethod]
           properties:
             driverPersonId:
               type: string
@@ -5634,7 +5757,19 @@ components:
                 seed-only gate unchanged).
             approvedMethod: { type: string }
             evidenceReference: { type: string }
-            authorizationRevision: { type: integer }
+            authorizationRevision:
+              type: integer
+              minimum: 1
+              maximum: 2147483647
+              description: |
+                **P2-120f (b) NEW (Security AR-1/2/3).** Optional. A
+                stale-check only: for a delegate party it must equal the
+                grant's current `authorization_revision` (else 409
+                `STALE_AUTHORIZATION`); omitted means no comparison. The
+                stored and echoed value is always server-derived (the grant's
+                revision for a delegate, 0 for a guardian). Present but not an
+                integer in range → 422 `VALIDATION`. Previously required and
+                stored as sent.
     ValidateQrRequest:
       type: object
       required: [opaqueToken, visitId]

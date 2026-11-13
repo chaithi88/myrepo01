@@ -1,0 +1,91 @@
+{
+  "$comment": "P2-120f (Architect, 2026-11-12). (b) NEW additive audit_event coverage design for Backend. Machine-readable catalog of event shapes; NOT an outbox schema (P2-088 D8: audit only, no outbox). Writes into the existing audit_event table (database/schema.sql L601-618): no new column, no retention/deletion/purge (Chandra decision 3, 2026-11-07, as recorded by Coordinator). Refused requests are NOT audited (Q-C OPEN). Payloads carry ids, states, versions and dates only: never claim/accept tokens or hashes, delegate name/contact, guardian_user_id, invitation note/permissions.",
+  "version": 1,
+  "table": "audit_event",
+  "outcome": "success",
+  "sameTransactionAsStateChange": true,
+  "refusalsAudited": false,
+  "forbiddenPayloadKeys": [
+    "claimToken", "acceptToken", "opaqueToken", "tokenHash", "token_hash", "accept_token_hash",
+    "delegateName", "delegate_name", "delegateContact", "delegate_contact",
+    "guardianUserId", "guardian_user_id", "note", "permissions", "plate", "custodyDetail"
+  ],
+  "events": [
+    {
+      "action": "delegation.created",
+      "gap": "AU-2",
+      "entityType": "delegation",
+      "entityId": "delegation.id",
+      "actor": { "actorId": "creating guardian (actor.actorId)", "kind": "user" },
+      "reason": null,
+      "stateVersion": 1,
+      "beforeState": null,
+      "afterStateKeys": ["state", "version", "authorizationRevision", "studentId", "schoolDate", "windowStart", "windowEnd", "actorRole"],
+      "writtenWhen": "delegation + claim inserted, same transaction (createDelegation tx; replay writes nothing)"
+    },
+    {
+      "action": "delegation.revoked",
+      "gap": "AU-2",
+      "entityType": "delegation",
+      "entityId": "delegation.id",
+      "actor": { "actorId": "revoking guardian (actor.actorId)", "kind": "user" },
+      "reason": "request.reason (required, trimmed, 1..500 chars; free text)",
+      "stateVersion": "new delegation.version",
+      "beforeStateKeys": ["state", "version", "authorizationRevision"],
+      "afterStateKeys": ["state", "version", "authorizationRevision", "actorRole"],
+      "writtenWhen": "revoking UPDATE changed exactly 1 row (NF22 fix: AND state = 'active'), same transaction; not for 200 already_committed; not for refusals",
+      "readAccess": "OPEN (Q-AUD-READ, AUD-R access). Default: GET /audit-events unchanged. Optional, only if Coordinator or Chandra confirms: reason redacted to null for non-school_admin"
+    },
+    {
+      "action": "delegation.expired",
+      "gap": "AU-1",
+      "entityType": "delegation",
+      "entityId": "delegation.id",
+      "actor": { "actorId": "system-lazy-expire", "kind": "system" },
+      "reason": "window_end_passed",
+      "stateVersion": "new delegation.version",
+      "beforeStateKeys": ["state", "version"],
+      "afterStateKeys": ["state", "version", "windowEnd", "detectedAt"],
+      "recordedAtMeaning": "first touch after window_end (detection time), not window_end",
+      "writtenWhen": "lazyExpireDelegation CAS changed exactly 1 row; UPDATE + audit INSERT in db.transaction (joins caller tx; rolls back with it)"
+    },
+    {
+      "action": "release.reserve",
+      "gap": "AU-2",
+      "entityType": "release_reservation",
+      "entityId": "release_reservation.id",
+      "actor": { "actorId": "staff actor.actorId", "kind": "user" },
+      "reason": "actor_role=<roles> (existing convention)",
+      "stateVersion": 1,
+      "beforeState": null,
+      "afterStateKeys": ["reservationId", "partyType", "visitPartyId", "studentId", "visitId", "delegationId", "route"],
+      "routeValue": "delegation",
+      "writtenWhen": "delegation-route reserve write transaction, after the reservation INSERT; replay / lost idempotency race writes nothing"
+    },
+    {
+      "action": "release.commit",
+      "gap": "AU-2",
+      "entityType": "release_reservation",
+      "entityId": "release_reservation.id",
+      "actor": { "actorId": "staff actor.actorId", "kind": "user" },
+      "reason": "actor_role=<roles> (existing convention)",
+      "stateVersion": 2,
+      "beforeState": null,
+      "afterStateKeys": ["reservationId", "releaseCommitId", "partyType", "visitPartyId", "studentId", "visitId", "delegationId", "delegationVersion", "route"],
+      "routeValue": "delegation",
+      "writtenWhen": "delegation-route commit transaction, after the guarded reservation UPDATE; replay / lost race writes nothing"
+    },
+    {
+      "action": "guardian_invitation.expired",
+      "gap": "AU-1",
+      "entityType": "guardian_invitation",
+      "entityId": "guardian_invitation.id",
+      "actor": { "actorId": "system-lazy-expire", "kind": "system" },
+      "reason": "expires_at_passed",
+      "stateVersion": "new invitation.version",
+      "beforeStateKeys": ["state", "version"],
+      "afterStateKeys": ["state", "version", "expiresAt", "detectedAt"],
+      "writtenWhen": "expireOpenInvitations: SELECT overdue ids, then per-row CAS UPDATE (WHERE id = ? AND version = ? AND state open) changed exactly 1 row; all in one db.transaction (joins caller tx). One row per invitation, ever (expired is terminal)"
+    }
+  ]
+}

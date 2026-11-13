@@ -15,12 +15,12 @@ Still UNAPPROVED / fail-closed only: Q1, Q2, Q4, custody, QR bypass, delegate-wi
 
 **Permitted time-based bookkeeping** (consistent with established lazy-expire-on-read). **Not** a forbidden business write of the refused reserve outcome. **No Backend fix required** for P2-126 O2-expired.
 
-The 409 `VISIT_MISMATCH` on the old delegate reserve after item-16 takeover is correct and is the business refusal. The concurrent `active → expired` / `version 1 → 2` flip is the existing clock-driven grant transition when `window_end` is already past, run by `lazyExpireDelegation` while loading the grant. Item 16 is satisfied: history is preserved; the delegate permission is not revived (`grantRevived: false`).
+The 409 `VISIT_MISMATCH` on the old delegate reserve after item-16 takeover is correct and is the business refusal. The concurrent `active → expired` / `version 1 → 2` flip is the existing clock-driven grant transition when `window_end` is already past, run by `lazyExpireDelegation` while loading the grant. Item 16 is satisfied: the grant row and its prior state are kept (not deleted or rewritten) and the delegate permission is not revived (`grantRevived: false`). **P2-120f correction:** "history preserved" here means the row is kept, **not** that the expiry flip is audited; no `audit_event` is written for it as built.
 
 ### Facts (QA + code)
 
 - QA O2-expired: takeover 200; old reserve 409 `VISIT_MISMATCH`; refused request also flips old delegation `active→expired` and bumps version; no permission revival (`SUMMARY.md`, `QUESTIONS.md` §1).
-- Backend `a2227ecb` `delegationService.ts` `lazyExpireDelegation` (~L112–170): if `state === 'active'` and server clock is past `window_end`, conditional UPDATE to `expired` and `version + 1` (actor `system-lazy-expire`). Comment: “Lazy-expire: if grant is still `active` but backend clock is past window_end, transition to `expired`.”
+- Backend `a2227ecb` `delegationService.ts` `lazyExpireDelegation` (~L112–170): if `state === 'active'` and server clock is past `window_end`, conditional UPDATE to `expired` and `version + 1`. **Correction (P2-120f, 2026-11-12):** `system-lazy-expire` is only the `actorId` passed to the state-machine decision (`transitionAuthorization`); as built **no `audit_event` is written** for the expiry, and there is no `expired_at` / `updated_at` column. The state change and version bump are recorded **on the delegation row only** (Security P2-125s FINAL: "no audit row is written for the expiry"; P2-125s2 A1/A4). Proposed future coverage: `delegation.expired` / `guardian_invitation.expired` in `docs/architecture/P2-120f_AUTHZ_REVISION_AND_AUDIT_COVERAGE.md` (not built). Comment: “Lazy-expire: if grant is still `active` but backend clock is past window_end, transition to `expired`.”
 
 ### Paths that call `lazyExpireDelegation` at `a2227ecb` (not reserve-only)
 
@@ -207,3 +207,9 @@ Do **not** add those five into the 177 arithmetic; they are a separate applicabi
 ## Amendment — P2-120e (2026-11-12)
 
 Ruling 3's **required** cell `RF5-crossproduct-consumed-verification-fresh` stands (**not** over-strict). QA P2-126b found the as-built mismatch (201 after return-to-class on a consumed grant; no release bypass). Verdict and Backend scope: `docs/architecture/P2-120e_CONSUMED_VERIFICATION_RULING.md`. Class counts (21 / 106 / 50 / 0 = 177) are unchanged.
+
+---
+
+## Amendment — P2-120f (2026-11-12): lazy-expiry audit wording
+
+Ruling 1 stands (permitted bookkeeping; no revival). Wording corrected above: **as built the lazy-expiry state change and version bump are recorded on the `delegation` row only; no `audit_event` is written** (delegation or invitation). Security P2-125s FINAL (`TASK-P2-125s-security-recheck.md` L27) agrees with ruling 1 and flags exactly this; P2-125s2 §3 (AU-1 Low, AU-2 Medium) conditions its acceptance on auditing. Proposed (not built) coverage: `docs/architecture/P2-120f_AUTHZ_REVISION_AND_AUDIT_COVERAGE.md` §B.
