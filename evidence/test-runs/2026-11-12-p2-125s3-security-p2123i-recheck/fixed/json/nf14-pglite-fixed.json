@@ -1,0 +1,93 @@
+{
+ "driver": "pglite",
+ "expect": "fixed",
+ "root": "/workspace/rideguard-wt-security-p2125s3/services/cloud-api",
+ "bad": [],
+ "rec": {
+  "NF14": {
+   "steps": [
+    {
+     "step": "wrong person (another guardian) FRESH 422/DRIVER_PERSON_MISMATCH and REPLAY 422/DRIVER_PERSON_MISMATCH both refused 422, no driver_verification row",
+     "verdict": "PASS",
+     "detail": "422/DRIVER_PERSON_MISMATCH 422/DRIVER_PERSON_MISMATCH ch=",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "right person FRESH 201/ok + REPLAY 201/ok: identical verificationId, exactly one row, person_ref = guardian",
+     "verdict": "PASS",
+     "detail": "201/ok 201/ok",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "same key + DIFFERENT person -> 409 IDEMPOTENCY_KEY_REUSE, no write (observed 409/IDEMPOTENCY_KEY_REUSE changed=none)",
+     "verdict": "PASS",
+     "detail": "409/IDEMPOTENCY_KEY_REUSE ",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "delegate party: creator guardian id as person refused (observed 422/DRIVER_PERSON_MISMATCH), no row",
+     "verdict": "PASS",
+     "detail": "422/DRIVER_PERSON_MISMATCH ",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "delegate party: the delegation id as person accepted (201/ok), stored person_ref = delegation id",
+     "verdict": "PASS",
+     "detail": "201/ok",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "after takeover: REPLAY of old delegate verification key 422/DRIVER_PERSON_MISMATCH and FRESH delegate-person verify 422/DRIVER_PERSON_MISMATCH are refused 4xx; no new verification/party write",
+     "verdict": "PASS",
+     "detail": "422/DRIVER_PERSON_MISMATCH 422/DRIVER_PERSON_MISMATCH ch=",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "after takeover the GUARDIAN person is accepted (201/ok) and stored as the guardian",
+     "verdict": "PASS",
+     "detail": "201/ok",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "party is the guardian only (never relabelled back to the delegate by the replay)",
+     "verdict": "PASS",
+     "detail": "[{\"guardian_user_id\":\"8624e529-4f77-4b5c-846a-eab08a49131e\",\"delegation_id\":null}]",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "NF14R": {
+   "steps": [
+    {
+     "step": "rep2 same-key replay race 24x2: exactly one row, all 201 same id (or in-flight 409), no 5xx; outcomes={\"201/201\":24}",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "rep3 same-key replay race 12x3: exactly one row, all 201 same id (or in-flight 409), no 5xx; outcomes={\"201/201/201\":12}",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "wr2 wrong-person vs right-person race 24x2 (guardian+delegate parties): wrong refused 422 + wrote nothing, exactly one row bound to the recorded person; outcomes={\"guardian: wrong=422 right=201\":12,\"delegate: wrong=422 right=201\":12}",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "wr3 wrong-person vs right-person race 12x3 (guardian+delegate parties): wrong refused 422 + wrote nothing, exactly one row bound to the recorded person; outcomes={\"guardian: wrong=422/422 right=201\":6,\"delegate: wrong=422/422 right=201\":6}",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "tk3 takeover vs verify(delegate) vs verify(guardian) 12x3: single guardian party; writes == accepted verifies; no guardian-bound verification predates the guardian party; no 5xx; outcomes={\"takeover=200 verifyDelegate=403 verifyGuardian=422\":5,\"takeover=200 verifyDelegate=422 verifyGuardian=201\":3,\"takeover=200 verifyDelegate=422 verifyGuardian=422\":2,\"takeover=200 verifyDelegate=403 verifyGuardian=201\":2}",
+     "verdict": "PASS",
+     "detail": ""
+    }
+   ]
+  }
+ }
+}
