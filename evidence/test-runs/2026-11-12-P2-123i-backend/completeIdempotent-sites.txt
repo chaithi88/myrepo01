@@ -1,0 +1,75 @@
+Bare completeIdempotent call sites remaining after the NF-21 fix of driver-verifications and QR validate. Not swept.
+1. register.ts:172  POST /v1/sessions
+   Creates a session then inserts the idempotency row after the write. Concurrent same-key retry on pg can 500 (unique) after a session row exists. Lower traffic than verifications; not swept.
+2. register.ts:203  POST /v1/sessions/:sessionId/start
+   Same class: domain write then bare INSERT. pg same-key overlap can 500 after start is committed. Not swept.
+3. register.ts:234  POST /v1/sessions/:sessionId/close
+   Same class on close. Not swept.
+4. register.ts:265  POST /v1/sessions/:sessionId/reopen
+   Same class on reopen. Not swept.
+5. register.ts:331  POST /v1/visits
+   Visit create then bare complete. pg overlap can 500 + leftover visit. Not swept.
+6. register.ts:370  POST /v1/visits/:visitId/resolve
+   Resolve write then bare complete. Not swept.
+7. register.ts:479  POST /v1/batches
+   Batch create then bare complete. Not swept.
+8. register.ts:518  POST /v1/batches/:batchId/lock
+   Lock write then bare complete. Not swept.
+9. register.ts:553  POST /v1/batches/:batchId/stage
+   Stage write then bare complete. Not swept.
+10. register.ts:584  POST /v1/batches/:batchId/authorize-exit
+   Authorize-exit write then bare complete. Not swept.
+11. register.ts:617  POST /v1/batches/:batchId/hold
+   Batch hold then bare complete. Not swept.
+12. register.ts:672  POST /v1/dismissals/:dismissalId/acknowledge-staging
+   Transition write then bare complete. If the write is outside the idempotency insert, pg overlap can 500. Not swept.
+13. register.ts:709  POST /v1/dismissals/:dismissalId/ready
+   Same class. Not swept.
+14. register.ts:740  POST /v1/dismissals/:dismissalId/handoff
+   Same class; staff double-submit possible. Security same-key matrix did not include this exact route. Not swept.
+15. register.ts:777  POST /v1/dismissals/:dismissalId/confirm-physical-handoff
+   Same class. Not swept.
+16. register.ts:815  POST /v1/dismissals/:dismissalId/hold
+   samekey matrix already 0 5xx on hold (200/409 or 200/200). Bare complete remains; residual risk if a write commits before the insert. Not swept.
+17. register.ts:859  POST /v1/dismissals/:dismissalId/retain
+   Same class as hold. Not swept.
+18. register.ts:970  POST /v1/invitations
+   Create then bare complete. Not swept.
+19. register.ts:1009  POST /v1/invitations/:invitationId/approve
+   Approve then bare complete. Not swept.
+20. register.ts:1047  POST /v1/invitations/:invitationId/deny
+   Deny then bare complete. Not swept.
+21. register.ts:1078  POST /v1/invitations/accept
+   Accept then bare complete. Not swept.
+22. register.ts:1171  POST /v1/pickup-plans/:studentId/change-requests
+   Create then bare complete. Not swept.
+23. register.ts:1208  POST /v1/pickup-plan-change-requests/:changeRequestId/decide
+   Decide then bare complete. Not swept.
+24. register.ts:1257  POST /v1/pickup-plan-change-requests/:changeRequestId/cancel
+   Cancel then bare complete. Not swept.
+25. register.ts:1360  POST /v1/delegations/:delegationId/revoke
+   Revoke then bare complete. Not swept.
+26. register.ts:1599  POST /v1/imports
+   Import create then bare complete. Low concurrency expected. Not swept.
+27. register.ts:1641  POST /v1/imports/:importId/commit
+   Import commit then bare complete. Not swept.
+28. register.ts:1679  POST /v1/exceptions
+   Exception create then bare complete. Not swept.
+29. register.ts:1724  POST /v1/exceptions/:exceptionId/resolution-proposals
+   Proposal then bare complete. Not swept.
+30. register.ts:1755  POST /v1/exceptions/:exceptionId/secondary-approvals
+   Approval then bare complete. Not swept.
+31. register.ts:1795  POST /v1/exceptions/:exceptionId/owner
+   Owner assign then bare complete. Not swept.
+32. register.ts:1826  POST /v1/exceptions/:exceptionId/resolve
+   Resolve then bare complete. Not swept.
+33. register.ts:1861  POST /v1/memberships
+   Membership write then bare complete. Not swept.
+34. services/dismissalService.ts:921  returnToClass
+   completeIdempotent runs inside the same return-to-class transaction as the domain writes. A unique violation would roll back the RTC write (500 possible, no leftover row). Not swept.
+35. services/guardianArrivalService.ts:423  takeoverGuardianArrival
+   completeIdempotent runs inside the takeover transaction. Unique violation rolls back the takeover write. Not swept.
+
+Total remaining bare sites: 35
+Already safe (not listed): createIdempotentInTx at POST /v1/delegations and POST /v1/visits/:visitId/driver-verifications;
+completeIdempotentOrReplay at reserve/commit routes, QR validate, and the other routes already converted in P2-088/P2-110.
