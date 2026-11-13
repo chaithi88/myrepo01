@@ -1,0 +1,28 @@
+# RUN 2026-11-12 17:49:39 CST probe=tests/security/regr-probe-p2101s-nf11.test.mts driver=pg expect=fixed target=d0d25eb5 root=/workspace/rideguard-wt-security-p2125s-final/services/cloud-api
+[P2-049 TCP-PG GUARD OK] {"task":"P2-125s-regr","file":"/workspace/rideguard-wt-security-p2125s/tests/security/regr-probe-p2101s-nf11.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55891,"urlHost":"127.0.0.1","urlPort":55891,"url":"postgresql://rgsec:***@127.0.0.1:55891/rg_sec_p2125s_regr_bc6453f3d2e049b7","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55891,"current_database":"rg_sec_p2125s_regr_bc6453f3d2e049b7","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-12T23:49:39.600Z"}
+ADAPT-LEGACY dropped dismissal_session_one_operational_date in private throwaway db
+PROBE[pg] K1 first 200/ok replay 200/ok replay=true sameId=true
+▶ P2-101s NF-11 recheck (pg) N2=24 N3=12
+  ✔ K1 genuine replay: same delegation + reservation + key -> 200 replay:true, same commit id (44.711588ms)
+PROBE[pg] K2 C commits with A's stored key (p2088d:…) -> 409/IDEMPOTENCY_KEY_REUSE body={"s":409,"code":"IDEMPOTENCY_KEY_REUSE","msg":"Idempotency-Key was already used for a different request","keys":["code","message","requestId"]} leaks=0 writes=[] C.committed=false
+PROBE[pg] K2 C fresh key -> 200/ok own=true; handoff 200/ok usesOwn=true; A state unchanged=true
+  ✔ K2 collision with another delegation's stored (scoped) key -> 409 IDEMPOTENCY_KEY_REUSE, no foreign ids, nothing written; caller completes with a fresh key (62.072476ms)
+PROBE[pg] K3 forged raw-key committed delegate reservation -> 409/IDEMPOTENCY_KEY_REUSE leaks=0
+PROBE[pg] K4 guardian reservation's stored key on delegation route -> 409/IDEMPOTENCY_KEY_REUSE leaks=0 C.committed=false
+PROBE[pg] K5 same delegation, other reservation, A's key -> 409/IDEMPOTENCY_KEY_REUSE leaksCommit=false
+  ✔ K3/K4/K5 forged raw key, neutral guardian key, same-delegation other reservation -> 409, no ids (73.392916ms)
+PROBE[pg] K6 A 200/ok own=true C 200/ok own=true distinct=true
+  ✔ K6 same staff + same raw header key on two delegations -> both 200 with their own ids (31.279072ms)
+PROBE[pg] K7a A-vs-C(A's key) rounds=24 x2 histogram={"200/ok":47,"409/IDEMPOTENCY_KEY_REUSE":1} 5xx=0 bad=0 
+PROBE[pg] K7b 3 delegations, one raw key rounds=12 x3 histogram={"200/ok":36} 5xx=0 bad=0 
+  ✔ K7 race: A commits (fresh key) while C commits with A's stored key x2; and 3 delegations commit with one raw key x3 (1270.003993ms)
+✔ P2-101s NF-11 recheck (pg) N2=24 N3=12 (1762.959911ms)
+ℹ tests 5
+ℹ suites 1
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 21952.010297
+# EXIT 0 2026-11-12 17:50:01 CST

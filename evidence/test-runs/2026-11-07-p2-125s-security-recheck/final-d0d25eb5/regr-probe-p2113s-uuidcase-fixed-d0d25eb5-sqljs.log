@@ -1,0 +1,56 @@
+# RUN 2026-11-12 17:48:51 CST probe=tests/security/regr-probe-p2113s-uuidcase.test.mts driver=sqljs expect=fixed target=d0d25eb5 root=/workspace/rideguard-wt-security-p2125s-final/services/cloud-api
+ADAPT-LEGACY dropped dismissal_session_one_operational_date in private throwaway db
+PROBE[sqljs] guardian-arrival G1 unbound dismissal: lower=200/created w[visit_party,audit_event] stored=lower audit lower | visitUP=404/NOT_FOUND w[] stored=none  | studentUP=404/NOT_FOUND w[] stored=none  | guardianUP=409/VISIT_MISMATCH w[] stored=none  | allUP=404/NOT_FOUND w[] stored=none  | allMixed=404/NOT_FOUND w[] stored=none 
+▶ P2-113 /i UUID regex audit (sqljs)
+  ✔ guardian-arrival G1 unbound dismissal (36.310199ms)
+PROBE[sqljs] guardian-arrival G2 dismissal bound to this visit: lower=200/created w[visit_party,audit_event] stored=lower | visitUP=404/NOT_FOUND w[] stored=none | studentUP=404/NOT_FOUND w[] stored=none | guardianUP=409/VISIT_MISMATCH w[] stored=none | allUP=404/NOT_FOUND w[] stored=none | allMixed=404/NOT_FOUND w[] stored=none
+  ✔ guardian-arrival G2 dismissal bound to this visit (18.673396ms)
+PROBE[sqljs] guardian-arrival G3 dismissal bound elsewhere: lower=200/created w[visit_party,audit_event] stored=lower | visitUP=404/NOT_FOUND w[] stored=none | studentUP=404/NOT_FOUND w[] stored=none | guardianUP=409/VISIT_MISMATCH w[] stored=none | allUP=404/NOT_FOUND w[] stored=none | allMixed=404/NOT_FOUND w[] stored=none
+  ✔ guardian-arrival G3 dismissal bound elsewhere (19.338155ms)
+PROBE[sqljs] guardian-arrival G4 disassociated visit: lower=409/VISIT_DISASSOCIATED w[] stored=none | visitUP=404/NOT_FOUND w[] stored=none | studentUP=404/NOT_FOUND w[] stored=none | guardianUP=409/VISIT_DISASSOCIATED w[] stored=none | allUP=404/NOT_FOUND w[] stored=none | allMixed=404/NOT_FOUND w[] stored=none
+  ✔ guardian-arrival G4 disassociated visit (18.231799ms)
+PROBE[sqljs] guardian-arrival G5 restricted guardian: lower=409/PICKUP_RESTRICTED w[] stored=none | visitUP=404/NOT_FOUND w[] stored=none | studentUP=404/NOT_FOUND w[] stored=none | guardianUP=409/VISIT_MISMATCH w[] stored=none | allUP=404/NOT_FOUND w[] stored=none | allMixed=404/NOT_FOUND w[] stored=none
+  ✔ guardian-arrival G5 restricted guardian (16.843716ms)
+PROBE[sqljs] guardian-arrival G6 guardian not linked: lower=409/VISIT_MISMATCH w[] stored=none | visitUP=404/NOT_FOUND w[] stored=none | studentUP=404/NOT_FOUND w[] stored=none | guardianUP=409/VISIT_MISMATCH w[] stored=none | allUP=404/NOT_FOUND w[] stored=none | allMixed=404/NOT_FOUND w[] stored=none
+  ✔ guardian-arrival G6 guardian not linked (18.713885ms)
+PROBE[sqljs] guardian-arrival G7 student not on visit: lower=409/VISIT_MISMATCH w[] stored=none | visitUP=404/NOT_FOUND w[] stored=none | studentUP=404/NOT_FOUND w[] stored=none | guardianUP=409/VISIT_MISMATCH w[] stored=none | allUP=404/NOT_FOUND w[] stored=none | allMixed=404/NOT_FOUND w[] stored=none
+  ✔ guardian-arrival G7 student not on visit (21.211931ms)
+PROBE[sqljs] guardian-arrival G8 existing row, same guardian (2nd call is the variant): lower=200/existing w[] stored=lower | visitUP=404/NOT_FOUND w[] stored=lower | studentUP=404/NOT_FOUND w[] stored=lower | guardianUP=409/VISIT_MISMATCH w[] stored=lower | allUP=404/NOT_FOUND w[] stored=lower | allMixed=404/NOT_FOUND w[] stored=lower
+  ✔ guardian-arrival G8 existing row, same guardian (2nd call is the variant) (31.584934ms)
+PROBE[sqljs] guardian-arrival G9 existing row, other guardian (variant is the 2nd guardian): lower=409/VISIT_PARTY_CONFLICT w[] stored=lower | visitUP=404/NOT_FOUND w[] stored=lower | studentUP=404/NOT_FOUND w[] stored=lower | guardianUP=409/VISIT_MISMATCH w[] stored=lower | allUP=404/NOT_FOUND w[] stored=lower | allMixed=404/NOT_FOUND w[] stored=lower
+  ✔ guardian-arrival G9 existing row, other guardian (variant is the 2nd guardian) (37.901418ms)
+PROBE[sqljs] guardian-arrival G10 cross-school guardian: lower=403/CROSS_SCHOOL_DENIED w[] stored=none | visitUP=404/NOT_FOUND w[] stored=none | studentUP=404/NOT_FOUND w[] stored=none | guardianUP=409/VISIT_MISMATCH w[] stored=none | allUP=404/NOT_FOUND w[] stored=none | allMixed=404/NOT_FOUND w[] stored=none
+  ✔ guardian-arrival G10 cross-school guardian (29.44768ms)
+PROBE[sqljs] GET guardians: lower=200/ok w[] partyRecorded=guardian arrivalConfirmed=true | visitUP=404/NOT_FOUND w[] partyRecorded=undefined arrivalConfirmed= | studentUP=404/NOT_FOUND w[] partyRecorded=undefined arrivalConfirmed= | allUP=404/NOT_FOUND w[] partyRecorded=undefined arrivalConfirmed=
+  ✔ GET guardians list: lower vs UPPER path ids (read-only) (15.50646ms)
+PROBE[sqljs] hold responsibleStaffId active staff: lower=200/ok w[audit_event,student_dismissal,idempotency_record] stored=lower hold=held | UPPER=422/RESPONSIBLE_STAFF_INVALID w[] stored=null hold=null | mixed=422/RESPONSIBLE_STAFF_INVALID w[] stored=null hold=null
+  ✔ hold responsibleStaffId: active staff (14.241087ms)
+PROBE[sqljs] hold responsibleStaffId deactivated staff: lower=422/RESPONSIBLE_STAFF_INVALID w[] stored=null hold=null | UPPER=422/RESPONSIBLE_STAFF_INVALID w[] stored=null hold=null | mixed=422/RESPONSIBLE_STAFF_INVALID w[] stored=null hold=null
+  ✔ hold responsibleStaffId: deactivated staff (14.523933ms)
+PROBE[sqljs] hold responsibleStaffId other-school staff: lower=422/RESPONSIBLE_STAFF_INVALID w[] stored=null hold=null | UPPER=422/RESPONSIBLE_STAFF_INVALID w[] stored=null hold=null | mixed=422/RESPONSIBLE_STAFF_INVALID w[] stored=null hold=null
+  ✔ hold responsibleStaffId: other-school staff (12.724632ms)
+PROBE[sqljs] hold responsibleStaffId non-staff (guardian role): lower=422/RESPONSIBLE_STAFF_INVALID w[] stored=null hold=null | UPPER=422/RESPONSIBLE_STAFF_INVALID w[] stored=null hold=null | mixed=422/RESPONSIBLE_STAFF_INVALID w[] stored=null hold=null
+  ✔ hold responsibleStaffId: non-staff (guardian role) (13.010883ms)
+PROBE[sqljs] hold responsibleStaffId unknown id: lower=422/RESPONSIBLE_STAFF_INVALID w[] stored=null hold=null | UPPER=422/RESPONSIBLE_STAFF_INVALID w[] stored=null hold=null | mixed=422/RESPONSIBLE_STAFF_INVALID w[] stored=null hold=null
+  ✔ hold responsibleStaffId: unknown id (12.363991ms)
+PROBE[sqljs] hold dismissalId path: lower=200/ok w[audit_event,student_dismissal,idempotency_record] | UPPER=404/DISMISSAL_NOT_FOUND w[]
+PROBE[sqljs] hold same key lower then UPPER path: 200/ok then 404/DISMISSAL_NOT_FOUND idemRecords=1 holdAudits=1
+  ✔ hold: dismissalId path UPPER + same Idempotency-Key cross-case (12.422909ms)
+PROBE[sqljs] cancel own request: lower=200/ok w[pickup_plan_change_request,outbox_event,idempotency_record] disp=cancelled | UPPER=404/NOT_FOUND w[] disp=pending_school_review | mixed=404/NOT_FOUND w[] disp=pending_school_review
+PROBE[sqljs] cancel OTHER guardian request: lower=403/NOT_REQUEST_OWNER w[] disp=pending_school_review | UPPER=404/NOT_FOUND w[] disp=pending_school_review | mixed=404/NOT_FOUND w[] disp=pending_school_review
+PROBE[sqljs] cancel request of unrelated student: lower=403/RELATIONSHIP_REQUIRED w[] disp=pending_school_review | UPPER=404/NOT_FOUND w[] disp=pending_school_review | mixed=404/NOT_FOUND w[] disp=pending_school_review
+PROBE[sqljs] cancel by admin: lower=200/ok w[pickup_plan_change_request,outbox_event,idempotency_record] disp=cancelled | UPPER=404/NOT_FOUND w[] disp=pending_school_review | mixed=404/NOT_FOUND w[] disp=pending_school_review
+PROBE[sqljs] cancel same key lower then UPPER path: 200/ok then 404/NOT_FOUND idemRecords=1 outboxForRequest=1 disp=cancelled
+PROBE[sqljs] BAD=[]
+  ✔ pickup-plan cancel: own request / other guardian request / restricted guardian / admin, lower vs UPPER/mixed path (58.344002ms)
+  ✔ verdict: no variant more permissive than its lower twin, no 5xx (0.644561ms)
+✔ P2-113 /i UUID regex audit (sqljs) (515.638254ms)
+ℹ tests 19
+ℹ suites 1
+ℹ pass 19
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 732.228562
+# EXIT 0 2026-11-12 17:48:52 CST

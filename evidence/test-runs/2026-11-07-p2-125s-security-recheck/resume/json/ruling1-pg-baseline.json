@@ -1,0 +1,217 @@
+{
+ "driver": "pg",
+ "expect": "baseline",
+ "root": "/workspace/rideguard-wt-security-p2125s-control/services/cloud-api",
+ "bad": [],
+ "rec": {
+  "RULING1": {
+   "steps": [
+    {
+     "step": "reserve-release (delegate) after takeover + window past",
+     "verdict": "N/A",
+     "detail": "guardian-takeover route absent at this target (404/ok)"
+    },
+    {
+     "step": "reserve-release (delegate), window past, no takeover: refusal status ok (409/VISIT_MISMATCH)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "409/VISIT_MISMATCH",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "reserve-release (delegate), window past, no takeover: tables written by the refused request = [delegation(3->3)]; delegation cols=[state,version] (active/v1->expired/v2); nothing beyond delegation (+audit_event)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "BEYOND: "
+    },
+    {
+     "step": "reserve-release (delegate), window past, no takeover: identical second refusal writes NOTHING (none)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "commit-consumption (delegate) after takeover + window past (uncommitted reservation existed)",
+     "verdict": "N/A",
+     "detail": "guardian-takeover route absent at this target (404/ok)"
+    },
+    {
+     "step": "commit-consumption (delegate), window past, no takeover: refusal status ok (409/GRANT_NOT_ACTIVE)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "409/GRANT_NOT_ACTIVE",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "commit-consumption (delegate), window past, no takeover: tables written by the refused request = [none]; delegation cols=[none] (active/v1->active/v1); nothing beyond delegation (+audit_event)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "BEYOND: "
+    },
+    {
+     "step": "commit-consumption (delegate), window past, no takeover: identical second refusal writes NOTHING (none)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "driver-verifications for the delegate, window past: refusal status ok (201/ok)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "201/ok",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "driver-verifications for the delegate, window past: tables written by the refused request = [audit_event(5->6),driver_verification(1->2),idempotency_record(7->8)]; delegation cols=[none] (active/v1->active/v1); nothing beyond delegation (+audit_event)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "BEYOND: audit_event(5->6),driver_verification(1->2),idempotency_record(7->8)"
+    },
+    {
+     "step": "driver-verifications for the delegate, window past: identical second refusal writes NOTHING (audit_event(6->7),driver_verification(2->3),idempotency_record(8->9))",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "audit_event(6->7),driver_verification(2->3),idempotency_record(8->9)",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "QR validate (fresh), window past: refusal status ok (200/valid:false:GRANT_EXPIRED)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "200/valid:false:GRANT_EXPIRED",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "QR validate (fresh), window past: tables written by the refused request = [delegation(7->7),idempotency_record(10->11)]; delegation cols=[state,version] (active/v1->expired/v2); nothing beyond delegation (+audit_event)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "BEYOND: "
+    },
+    {
+     "step": "QR validate (fresh), window past: identical second refusal writes NOTHING except one more idempotency_record (a fresh key each call; QR validate stores its valid:false 200 by design) (idempotency_record(11->12))",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "idempotency_record(11->12)",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "claim presentation mint (unauthenticated token route), window past: refusal status ok (200/expired)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "200/expired",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "claim presentation mint (unauthenticated token route), window past: tables written by the refused request = [delegation(8->8)]; delegation cols=[state,version] (active/v1->expired/v2); nothing beyond delegation (+audit_event)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "BEYOND: "
+    },
+    {
+     "step": "claim presentation mint (unauthenticated token route), window past: identical second refusal writes NOTHING (none)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "GET /v1/delegations/:id (creator guardian), window past: refusal status ok (200/ok)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "200/ok",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "GET /v1/delegations/:id (creator guardian), window past: tables written by the refused request = [delegation(9->9)]; delegation cols=[state,version] (active/v1->expired/v2); nothing beyond delegation (+audit_event)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "BEYOND: "
+    },
+    {
+     "step": "GET /v1/delegations/:id (creator guardian), window past: identical second refusal writes NOTHING (none)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "inventory": [
+   {
+    "case": "reserve-release (delegate), window past, no takeover",
+    "status": 409,
+    "code": "VISIT_MISMATCH",
+    "tablesChanged": [
+     "delegation(3->3)"
+    ],
+    "delegationColsChanged": [
+     "state",
+     "version"
+    ],
+    "delegation": "active/v1->expired/v2",
+    "secondRequestStatus": 409,
+    "secondRequestWrites": []
+   },
+   {
+    "case": "commit-consumption (delegate), window past, no takeover",
+    "status": 409,
+    "code": "GRANT_NOT_ACTIVE",
+    "tablesChanged": [],
+    "delegationColsChanged": [],
+    "delegation": "active/v1->active/v1",
+    "secondRequestStatus": 409,
+    "secondRequestWrites": []
+   },
+   {
+    "case": "driver-verifications for the delegate, window past",
+    "status": 201,
+    "code": null,
+    "tablesChanged": [
+     "audit_event(5->6)",
+     "driver_verification(1->2)",
+     "idempotency_record(7->8)"
+    ],
+    "delegationColsChanged": [],
+    "delegation": "active/v1->active/v1",
+    "secondRequestStatus": 201,
+    "secondRequestWrites": [
+     "audit_event(6->7)",
+     "driver_verification(2->3)",
+     "idempotency_record(8->9)"
+    ]
+   },
+   {
+    "case": "QR validate (fresh), window past",
+    "status": 200,
+    "code": "GRANT_EXPIRED",
+    "tablesChanged": [
+     "delegation(7->7)",
+     "idempotency_record(10->11)"
+    ],
+    "delegationColsChanged": [
+     "state",
+     "version"
+    ],
+    "delegation": "active/v1->expired/v2",
+    "secondRequestStatus": 200,
+    "secondRequestWrites": [
+     "idempotency_record(11->12)"
+    ]
+   },
+   {
+    "case": "claim presentation mint (unauthenticated token route), window past",
+    "status": 200,
+    "code": null,
+    "tablesChanged": [
+     "delegation(8->8)"
+    ],
+    "delegationColsChanged": [
+     "state",
+     "version"
+    ],
+    "delegation": "active/v1->expired/v2",
+    "secondRequestStatus": 200,
+    "secondRequestWrites": []
+   },
+   {
+    "case": "GET /v1/delegations/:id (creator guardian), window past",
+    "status": 200,
+    "code": null,
+    "tablesChanged": [
+     "delegation(9->9)"
+    ],
+    "delegationColsChanged": [
+     "state",
+     "version"
+    ],
+    "delegation": "active/v1->expired/v2",
+    "secondRequestStatus": 200,
+    "secondRequestWrites": []
+   }
+  ]
+ }
+}

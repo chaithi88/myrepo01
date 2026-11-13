@@ -1,0 +1,109 @@
+TAP version 13
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-125s","file":"/workspace/rideguard-wt-security-p2125s/tests/security/p2-125s-e18-matrix.test.mts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55891,"urlHost":"127.0.0.1","urlPort":55891,"url":"postgresql://rgsec:***@127.0.0.1:55891/rg_sec_p2125s_e18b_3858c9a73e4e439f","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55891,"current_database":"rg_sec_p2125s_e18b_3858c9a73e4e439f","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-07T23:05:36.353Z"}
+# E18[pg/fixed] E1 PASS restricted/cross/case GET 404 no write no void
+# E18[pg/fixed] E2 PASS restricted revoke 404 no write no void
+# Subtest: P2-125s E1-E18 matrix (pg, fixed)
+    # Subtest: E1/E2 fresh+replay: by-id get/revoke after restriction; no auto-void; cross-guardian
+    ok 1 - E1/E2 fresh+replay: by-id get/revoke after restriction; no auto-void; cross-guardian
+      ---
+      duration_ms: 50.997725
+      ...
+# E18[pg/fixed] E3 PASS fresh+replay claim paths unavailable
+    # Subtest: E3 fresh+replay: claim resolve/approve/mint/renew after restriction
+    ok 2 - E3 fresh+replay: claim resolve/approve/mint/renew after restriction
+      ---
+      duration_ms: 46.17994
+      ...
+# E18[pg/fixed] E4 PASS QR fresh+replay invalid after restriction/revoke
+    # Subtest: E4 fresh+replay: QR validate after restriction / revoke / case visitId
+    ok 3 - E4 fresh+replay: QR validate after restriction / revoke / case visitId
+      ---
+      duration_ms: 30.418361
+      ...
+# E18[pg/fixed] E5 PASS del reserve fresh+replay
+# E18[pg/fixed] E6 PASS neutral reserve fresh+replay
+# E18[pg/fixed] E7 PASS commit routes fresh+replay
+    # Subtest: E5/E6/E7 fresh+replay: both reserve/commit routes after ineligibility
+    ok 4 - E5/E6/E7 fresh+replay: both reserve/commit routes after ineligibility
+      ---
+      duration_ms: 95.860699
+      ...
+# E18[pg/fixed] E8 PASS handoff/confirm after restriction; Hold not consume path
+    # Subtest: E8 fresh+replay: Enhanced handoff/confirm after restriction; history kept
+    ok 5 - E8 fresh+replay: Enhanced handoff/confirm after restriction; history kept
+      ---
+      duration_ms: 60.091057
+      ...
+# E18[pg/fixed] E9 PASS Standard C1 fresh eligible/restricted/hold
+    # Subtest: E9 C1 Standard fresh: eligible no ID/QR; restricted refused; sibling; Hold NOT_READY
+    ok 6 - E9 C1 Standard fresh: eligible no ID/QR; restricted refused; sibling; Hold NOT_READY
+      ---
+      duration_ms: 33.335471
+      ...
+# E18[pg/fixed] E10 PASS create replay fail-closed after restriction
+    # Subtest: E10 fail-closed: create/reserve/verify/handoff replay after ineligibility
+    ok 7 - E10 fail-closed: create/reserve/verify/handoff replay after ineligibility
+      ---
+      duration_ms: 10.06241
+      ...
+# E18[pg/fixed] E11 PASS return invalidates; old confirm refused
+    # Subtest: E11 return-to-class: invalidate permission; old paths fail; handoff never erased
+    ok 8 - E11 return-to-class: invalidate permission; old paths fail; handoff never erased
+      ---
+      duration_ms: 34.486119
+      ...
+# E18[pg/fixed] E12 PASS takeover dead-only no revival
+# E18[pg/fixed] E13 PASS Q3 VISIT_PARTY_CONFLICT
+    # Subtest: E12/E13 takeover + Q3: dead-only takeover; second party 409; no revival
+    ok 9 - E12/E13 takeover + Q3: dead-only takeover; second party 409; no revival
+      ---
+      duration_ms: 23.407946
+      ...
+# E18[pg/fixed] E14 PASS accept after deny refused
+# E18[pg/fixed] E15 PASS approve without accept 409
+    # Subtest: E14/E15 invitation accept/approve Q5 fresh+replay
+    ok 10 - E14/E15 invitation accept/approve Q5 fresh+replay
+      ---
+      duration_ms: 19.571237
+      ...
+# E18[pg/fixed] E16 PASS NF-14 mismatch+binding+stale replay
+    # Subtest: E16 NF-14 fresh+replay: mismatch before insert; delegate binding; takeover stale replay
+    ok 11 - E16 NF-14 fresh+replay: mismatch before insert; delegate binding; takeover stale replay
+      ---
+      duration_ms: 29.993565
+      ...
+# E18[pg/fixed] E17 PASS malformed/cross-school opaque no 5xx
+    # Subtest: E17 cross-school/malformed/case variants; no 5xx
+    ok 12 - E17 cross-school/malformed/case variants; no 5xx
+      ---
+      duration_ms: 17.404004
+      ...
+# E18[pg/fixed] E18 PASS ALREADY_CONSUMED + INV-01 + session-refused create=201/ok start=409/SESSION_DATE_ACTIVE
+    # Subtest: E18 per-date + one-session: second commit ALREADY_CONSUMED; 2nd session start refused; INV-01 blocks 2nd visit
+    ok 13 - E18 per-date + one-session: second commit ALREADY_CONSUMED; 2nd session start refused; INV-01 blocks 2nd visit
+      ---
+      duration_ms: 26.646161
+      ...
+# E18[pg/fixed] EDGE PASS no offline/edge commit bypass route (HTTP probe + inventory code-read)
+# E18[pg/fixed] LINES {"E1":"PASS restricted/cross/case GET 404 no write no void","E2":"PASS restricted revoke 404 no write no void","E3":"PASS fresh+replay claim paths unavailable","E4":"PASS QR fresh+replay invalid after restriction/revoke","E5":"PASS del reserve fresh+replay","E6":"PASS neutral reserve fresh+replay","E7":"PASS commit routes fresh+replay","E8":"PASS handoff/confirm after restriction; Hold not consume path","E9":"PASS Standard C1 fresh eligible/restricted/hold","E10":"PASS create replay fail-closed after restriction","E11":"PASS return invalidates; old confirm refused","E12":"PASS takeover dead-only no revival","E13":"PASS Q3 VISIT_PARTY_CONFLICT","E14":"PASS accept after deny refused","E15":"PASS approve without accept 409","E16":"PASS NF-14 mismatch+binding+stale replay","E17":"PASS malformed/cross-school opaque no 5xx","E18":"PASS ALREADY_CONSUMED + INV-01 + session-refused create=201/ok start=409/SESSION_DATE_ACTIVE","EDGE":"PASS no offline/edge commit bypass route (HTTP probe + inventory code-read)"}
+# E18[pg/fixed] BAD(0)=[]
+    # Subtest: Edge/device note: no offline Enhanced commit HTTP route (code-read)
+    ok 14 - Edge/device note: no offline Enhanced commit HTTP route (code-read)
+      ---
+      duration_ms: 1.470529
+      ...
+    1..14
+ok 1 - P2-125s E1-E18 matrix (pg, fixed)
+  ---
+  duration_ms: 774.889095
+  type: 'suite'
+  ...
+1..1
+# tests 14
+# suites 1
+# pass 14
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1136.790563

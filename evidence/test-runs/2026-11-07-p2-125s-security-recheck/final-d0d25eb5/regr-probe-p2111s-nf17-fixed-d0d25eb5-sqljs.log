@@ -1,0 +1,40 @@
+# RUN 2026-11-12 17:48:49 CST probe=tests/security/regr-probe-p2111s-nf17.test.mts driver=sqljs expect=fixed target=d0d25eb5 root=/workspace/rideguard-wt-security-p2125s-final/services/cloud-api
+ADAPT-LEGACY dropped dismissal_session_one_operational_date in private throwaway db
+PROBE[sqljs] P0-control PASS :: validate 200/ok valid=true reason=null studentId=A visitEcho=yes partyRows=1 replay=same revalidate 200/ok valid=true reason=null studentId=A visitEcho=yes partyRows=1 qrAuditDelta=0 reserve 200/ok commit 200/ok handoff 200/ok
+▶ P2-111s NF-17 recheck (sqljs, mode=post)
+  ✔ P0 positive control: right student + visit -> valid:true, exactly one visit_party row; re-validate (new key) no new row; same-key replay identical; full release 200 (39.206924ms)
+PROBE[sqljs] i-other-student PASS :: 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same replayAddedWrites=[] idemRows=1 idemLeak=false; reserve 409/VISIT_MISMATCH gReserve(B) 409/VISIT_MISMATCH handoff(dB) 403/DRIVER_VERIFICATION_REQUIRED
+  ✔ i pass A vs visit carrying only B (same school) (14.943088ms)
+PROBE[sqljs] i-b-sibling PASS :: pass A on A+B visit 200/ok valid=true reason=null studentId=A visitEcho=yes (expected valid); pass B on A-only visit: 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same replayAddedWrites=[] idemRows=1 idemLeak=false
+  ✔ i-b shared car: pass A vs visit carrying B and C? (siblings A+B, control: A on it -> valid) and B-only sibling visit (8.177888ms)
+PROBE[sqljs] ii-a-dismissal-elsewhere-still-on-visit PASS :: 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same replayAddedWrites=[] idemRows=1 idemLeak=false; reserve 409/VISIT_SESSION_MISMATCH handoff 409/NOT_ASSOCIATED
+  ✔ ii-a A dismissal re-bound to vC while A STILL in visit_student of vA (9.551499ms)
+PROBE[sqljs] ii-b-dismissal-elsewhere-and-removed PASS :: 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same replayAddedWrites=[] idemRows=1 idemLeak=false; reserve 409/VISIT_SESSION_MISMATCH handoff 409/NOT_ASSOCIATED
+  ✔ ii-b A dismissal re-bound to vC AND A removed from vA (7.426756ms)
+PROBE[sqljs] iii-removed-from-visit PASS :: 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same replayAddedWrites=[] idemRows=1 idemLeak=false; reserve 409/VISIT_MISMATCH handoff 409/NOT_ASSOCIATED
+  ✔ iii A removed from vA (dismissal unbound) (6.980001ms)
+PROBE[sqljs] iv-other-date-not-on-visit PASS :: 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same replayAddedWrites=[] idemRows=1 idemLeak=false
+  ✔ iv other-date session, visit does NOT carry A (5.873965ms)
+PROBE[sqljs] v-disassociated-visit PASS :: 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same replayAddedWrites=[] idemRows=1 idemLeak=false; reserve 409/VISIT_DISASSOCIATED handoff 409/VISIT_DISASSOCIATED
+  ✔ v disassociated visit that carries A (8.091456ms)
+PROBE[sqljs] vi-date-only PASS :: 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same replayAddedWrites=[] idemRows=1 idemLeak=false; reserve 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-09-17 does not match session school_date 2027-03-04) handoff 403/DRIVER_VERIFICATION_REQUIRED
+  ✔ vi session-date mismatch with A STILL in visit_student (date-only) (9.703713ms)
+PROBE[sqljs] vi-b-date-and-dismissal-elsewhere PASS :: 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same replayAddedWrites=[] idemRows=1 idemLeak=false; reserve 409/DELEGATION_DATE_MISMATCH
+  ✔ vi-b date mismatch + dismissal bound elsewhere, A still in visit_student (5.995039ms)
+PROBE[sqljs] X-cross-school PASS :: X1 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same replayAddedWrites=[] idemRows=1 idemLeak=false | X2 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same replayAddedWrites=[] idemRows=1 idemLeak=false | X3 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same replayAddedWrites=[] idemRows=1 idemLeak=false
+  ✔ X cross-school: Oak pass vs Pine visit (Oak and Pine verifier); Pine pass vs Oak visit (14.834817ms)
+PROBE[sqljs] O-revoked-wrong-visit-echo PASS :: 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same replayAddedWrites=[] idemRows=1 idemLeak=false
+PROBE[sqljs] VERDICT mode=post fails=[]
+PROBE[sqljs] SUMMARY P0-control=PASS i-other-student=PASS i-b-sibling=PASS ii-a-dismissal-elsewhere-still-on-visit=PASS ii-b-dismissal-elsewhere-and-removed=PASS iii-removed-from-visit=PASS iv-other-date-not-on-visit=PASS v-disassociated-visit=PASS vi-date-only=PASS vi-b-date-and-dismissal-elsewhere=PASS X-cross-school=PASS O-revoked-wrong-visit-echo=PASS
+  ✔ O ordering: revoked pass for A on a visit NOT carrying A -> what is echoed? (5.768186ms)
+  ✔ VERDICT (0.776613ms)
+✔ P2-111s NF-17 recheck (sqljs, mode=post) (257.942391ms)
+ℹ tests 13
+ℹ suites 1
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 462.894894
+# EXIT 0 2026-11-12 17:48:49 CST

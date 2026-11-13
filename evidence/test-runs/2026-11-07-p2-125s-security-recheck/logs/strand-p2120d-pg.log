@@ -1,0 +1,57 @@
+TAP version 13
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-125s","file":"/workspace/rideguard-wt-security-p2125s/tests/security/p2-125s-strand-p2120d.test.mts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55891,"urlHost":"127.0.0.1","urlPort":55891,"url":"postgresql://rgsec:***@127.0.0.1:55891/rg_sec_p2125s_ba22b3fcbef24074","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55891,"current_database":"rg_sec_p2125s_ba22b3fcbef24074","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-07T23:09:08.590Z"}
+# STRAND120d[pg] (A) after commit dismissal=expected res.commit=c7b9b0e9-dcbe-4196-aef5-1c48d6112dba
+# STRAND120d[pg] (A) hold 200/ok
+# STRAND120d[pg] (A) retain 200/ok
+# STRAND120d[pg] (A) reservation after Retain commit_id=c7b9b0e9-dcbe-4196-aef5-1c48d6112dba inv_at=null inv_commit=null
+# STRAND120d[pg] (A) fresh arrival 200/ok reserve 409/STUDENT_UNAVAILABLE
+# STRAND120d[pg] (A) 2nd visit 409/DISMISSAL_EXISTS 2nd session create=201/ok start=409/SESSION_DATE_ACTIVE
+# STRAND120d[pg] (A) VERDICT_RETAIN_FULL_RECOVERY=NO terminal_for_car_pickup_same_date=YES studentDateRelease_other_session_only=true same_session_block=409/STUDENT_UNAVAILABLE unavailable=true commits_nonzero=1 handed_over=0
+# STRAND120d[pg] (A) consumed_grant=n/a(guardian_path) release_commit_record_kept=true
+# Subtest: P2-125s NEW-STRAND-HOLD + P2-120d (pg)
+    # Subtest: (A) NEW-STRAND-HOLD: commit → hold → Retain → fresh release same date? YES/NO
+    ok 1 - (A) NEW-STRAND-HOLD: commit → hold → Retain → fresh release same date? YES/NO
+      ---
+      duration_ms: 90.218182
+      ...
+# STRAND120d[pg] (A2) hold=200/ok rtc=409/INVALID_TRANSITION
+    # Subtest: (A2) commit→hold without Retain: return-to-class refused (stranded)
+    ok 2 - (A2) commit→hold without Retain: return-to-class refused (stranded)
+      ---
+      duration_ms: 39.703689
+      ...
+# STRAND120d[pg] (B) takeover 200/ok grantRevived=false
+# STRAND120d[pg] B-before-refuse sizes delegation=2 visit_party=3 release_reservation=2 driver_verification=1 student_dismissal=4 idempotency_record=19 audit_event=15 qr_presentation=2
+# STRAND120d[pg] (B) del before refuse state=active ver=1
+# STRAND120d[pg] (B) refused reserve 409/VISIT_MISMATCH
+# STRAND120d[pg] B-after-refuse sizes delegation=2 visit_party=3 release_reservation=2 driver_verification=1 student_dismissal=4 idempotency_record=19 audit_event=15 qr_presentation=2
+# STRAND120d[pg] (B) tables_changed=["delegation"]
+# STRAND120d[pg] (B) VERDICT_RULING1=AGREE expiry_flip=true audit_delta=0 changed=delegation refuse=409/VISIT_MISMATCH del active/1->expired/2 committed_res=0
+    # Subtest: (B) P2-120d ruling1: refused old reserve after takeover+past window — only expiry bookkeeping writes
+    ok 3 - (B) P2-120d ruling1: refused old reserve after takeover+past window — only expiry bookkeeping writes
+      ---
+      duration_ms: 37.262799
+      ...
+# STRAND120d[pg] (B2) different-delegate validate 409/VISIT_PARTY_CONFLICT
+# STRAND120d[pg] (B2) FAIL_CLOSED VISIT_PARTY_CONFLICT — Q-RTC1 (different delegate after RTC) remains OPEN/pending Chandra; not decided
+# STRAND120d[pg] BAD(0)=[]
+    # Subtest: (B2) ruling2 fail-closed: different new delegate while party is guardian → VISIT_PARTY_CONFLICT (Q-RTC1 OPEN)
+    ok 4 - (B2) ruling2 fail-closed: different new delegate while party is guardian → VISIT_PARTY_CONFLICT (Q-RTC1 OPEN)
+      ---
+      duration_ms: 23.526924
+      ...
+    1..4
+ok 1 - P2-125s NEW-STRAND-HOLD + P2-120d (pg)
+  ---
+  duration_ms: 498.821698
+  type: 'suite'
+  ...
+1..1
+# tests 4
+# suites 1
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 861.056438

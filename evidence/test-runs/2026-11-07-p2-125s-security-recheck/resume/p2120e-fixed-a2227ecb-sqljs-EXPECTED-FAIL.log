@@ -1,0 +1,44 @@
+# RUN 2026-11-12 17:16:06 CST probe=tests/security/p2-125s-r2-p2120e.test.mts driver=sqljs expect=fixed target=1925e13c root=/workspace/rideguard-wt-security-p2125s/services/cloud-api
+P2120e[sqljs/fixed] opened sqljs root=/workspace/rideguard-wt-security-p2125s/services/cloud-api
+P2120e[sqljs/fixed] P2120e setup: grant is consumed after return-to-class (history kept) => PASS {"state":"consumed","c":"978cd60e-7975-4aad-9179-521835b0861e","version":2}
+P2120e[sqljs/fixed] !!! P2120e FRESH verification on consumed grant -> 4xx refusal, no driver_verification/visit_party/idempotency row written (observed 201/ok; tables changed: audit_event(3->4),driver_verification(2->3),idempotency_record(6->7)): 201/ok changed=audit_event(3->4),driver_verification(2->3),idempotency_record(6->7)
+P2120e[sqljs/fixed] P2120e FRESH verification on consumed grant -> 4xx refusal, no driver_verification/visit_party/idempotency row written (observed 201/ok; tables changed: audit_event(3->4),driver_verification(2->3),idempotency_record(6->7)) => FAIL 201/ok changed=audit_event(3->4),driver_verification(2->3),idempotency_record(6->7)
+P2120e[sqljs/fixed] WRITE-INVENTORY status=201 new_driver_verification_rows=1 tables_changed=audit_event(3->4),driver_verification(2->3),idempotency_record(6->7)
+P2120e[sqljs/fixed] !!! P2120e REPLAY same key -> still 4xx (or in baseline the cached 201 replay) and no further write (observed 201/ok, diff none): 201/ok diff=
+P2120e[sqljs/fixed] P2120e REPLAY same key -> still 4xx (or in baseline the cached 201 replay) and no further write (observed 201/ok, diff none) => FAIL 201/ok diff=
+P2120e[sqljs/fixed] !!! P2120e FRESH second key -> 4xx, no write (observed 201/ok, diff audit_event(4->5),driver_verification(3->4),idempotency_record(7->8)): 201/ok diff=audit_event(4->5),driver_verification(3->4),idempotency_record(7->8)
+P2120e[sqljs/fixed] P2120e FRESH second key -> 4xx, no write (observed 201/ok, diff audit_event(4->5),driver_verification(3->4),idempotency_record(7->8)) => FAIL 201/ok diff=audit_event(4->5),driver_verification(3->4),idempotency_record(7->8)
+P2120e[sqljs/fixed] LEVERAGE new verification row: person_ref=692d9d1d-d614-4345-b74c-b3ad9d0f40be visit_id=102cc049-3207-410e-98b7-bf8468f6615e bound_to_grant_consumed=true (columns=id,visit_id,verifier_user_id,method,person_ref,authorization_revision,recorded_at)
+P2120e[sqljs/fixed] P2120e LEVERAGE-1 grant unchanged by the accepted verification (still consumed, same commit) => PASS {"state":"consumed","c":"978cd60e-7975-4aad-9179-521835b0861e","version":2}
+P2120e[sqljs/fixed] P2120e LEVERAGE-1b visit_party unchanged (still the delegate; no relabel) => PASS [{"guardian_user_id":null,"delegation_id":"692d9d1d-d614-4345-b74c-b3ad9d0f40be","source":"qr_validate"}]
+P2120e[sqljs/fixed] P2120e LEVERAGE-2 handoff using the accepted verification is refused with no write (observed 403/AUTHORIZATION_INVALID) => PASS 403/AUTHORIZATION_INVALID diff=
+P2120e[sqljs/fixed] P2120e LEVERAGE-3 delegate reserve on consumed grant refused (observed 409/VISIT_MISMATCH) => PASS 409/VISIT_MISMATCH
+P2120e[sqljs/fixed] LEVERAGE-4 takeover after return 200/ok
+P2120e[sqljs/fixed] LEVERAGE-4 guardian reserve 200/ok commit 200/ok
+P2120e[sqljs/fixed] P2120e LEVERAGE-4 guardian handoff with stale delegate-bound accepted-consumed-grant verification is refused (no relabel/reuse), no write (observed 403/DRIVER_VERIFICATION_REQUIRED) => PASS 403/DRIVER_VERIFICATION_REQUIRED diff=
+P2120e[sqljs/fixed] P2120e LEVERAGE-4 guardian handoff with stale delegate-bound original pre-return verification is refused (no relabel/reuse), no write (observed 403/DRIVER_VERIFICATION_REQUIRED) => PASS 403/DRIVER_VERIFICATION_REQUIRED diff=
+P2120e[sqljs/fixed] P2120e LEVERAGE-4 student not handed_over through a stale verification => PASS ready_for_pickup
+▶ P2-125s P2-120e consumed-grant verification (sqljs, fixed)
+  ✔ verification on CONSUMED grant after return-to-class: refuse with no write (fresh + replay) / baseline records the 201 and what it writes (88.003569ms)
+P2120e[sqljs/fixed] P2120e variant revoked grant: verification refused, no write (observed 403/AUTHORIZATION_INVALID, diff none) => PASS 403/AUTHORIZATION_INVALID diff=
+P2120e[sqljs/fixed] P2120e variant ended window: verification refused, no write (observed 403/AUTHORIZATION_INVALID, diff none) => PASS 403/AUTHORIZATION_INVALID diff=
+P2120e[sqljs/fixed] P2120e variant consumed grant before handoff (normal Enhanced flow): verification accepted => PASS 201/ok
+P2120e[sqljs/fixed] BAD(3)=["P2120e FRESH verification on consumed grant -> 4xx refusal, no driver_verification/visit_party/idempotency row written (observed 201/ok; tables changed: audit_event(3->4),driver_verification(2->3),idempotency_record(6->7)): 201/ok changed=audit_event(3->4),driver_verification(2->3),idempotency_record(6->7)","P2120e REPLAY same key -> still 4xx (or in baseline the cached 201 replay) and no further write (observed 201/ok, diff none): 201/ok diff=","P2120e FRESH second key -> 4xx, no write (observed 201/ok, diff audit_event(4->5),driver_verification(3->4),idempotency_record(7->8)): 201/ok diff=audit_event(4->5),driver_verification(3->4),idempotency_record(7->8)"]
+  ✔ class variants: revoked grant / ended window verification (observation: same defect class?) (26.766702ms)
+✔ P2-125s P2-120e consumed-grant verification (sqljs, fixed) (235.214894ms)
+✖ tests/security/p2-125s-r2-p2120e.test.mts (429.307635ms)
+ℹ tests 3
+ℹ suites 1
+ℹ pass 2
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 435.462396
+
+✖ failing tests:
+
+test at tests/security/p2-125s-r2-p2120e.test.mts:1:1
+✖ tests/security/p2-125s-r2-p2120e.test.mts (429.307635ms)
+  'test failed'
+# EXIT 1 2026-11-12 17:16:07 CST

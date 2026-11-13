@@ -1,0 +1,29 @@
+# RUN 2026-11-12 17:48:48 CST probe=tests/security/regr-probe-p2108s-nf16.test.mts driver=sqljs expect=fixed target=d0d25eb5 root=/workspace/rideguard-wt-security-p2125s-final/services/cloud-api
+ADAPT-LEGACY dropped dismissal_session_one_operational_date in private throwaway db
+▶ P2-108s NF-16 fix recheck (sqljs) N2=6 N3=4
+  ✔ T0 guard (0.600899ms)
+PROBE[sqljs] A approve||deny rounds=6 histogram={"200/ok":6,"409/INVITATION_NOT_OPEN":3,"409/INVITATION_NOT_ACCEPTED":3} 5xx=0 rounds>1x200=0 rounds0x200=0 nonActiveInviteWithActiveRel=0 activeInviteWithout1Rel=0 duplicateActiveRels=0 bad=[]
+  ✔ A approve || deny x2, 6 rounds (46.092869ms)
+PROBE[sqljs] B approve x3 rounds=4 histogram={"409/INVITATION_NOT_ACCEPTED":12} 5xx=0 rounds>1x200=0 rounds0x200=4 nonActiveInviteWithActiveRel=0 activeInviteWithout1Rel=0 duplicateActiveRels=0 bad=[]
+  ✔ B approve x3 distinct keys, 4 rounds (15.177072ms)
+PROBE[sqljs] E approve||deny||approve rounds=4 histogram={"409/INVITATION_NOT_ACCEPTED":4,"200/ok":4,"409/INVITATION_NOT_OPEN":4} 5xx=0 rounds>1x200=0 rounds0x200=0 nonActiveInviteWithActiveRel=0 activeInviteWithout1Rel=0 duplicateActiveRels=0 bad=[]
+  ✔ E approve || deny || approve x3, 4 rounds (21.213938ms)
+PROBE[sqljs] F accept||deny rounds=6 histogram={"200/ok":6,"409/INVITATION_NOT_OPEN":3,"409/VERSION_CONFLICT":3} 5xx=0 rounds>1x200=0 rounds0x200=0 nonActiveInviteWithActiveRel=0 activeInviteWithout1Rel=0 duplicateActiveRels=0 bad=[]
+  ✔ F accept || deny x2, 6 rounds (X3 accept gate under real concurrency) (27.004541ms)
+PROBE[sqljs] G accept||approve rounds=6 histogram={"409/INVITATION_NOT_ACCEPTED":3,"200/ok":6,"409/VERSION_CONFLICT":3} 5xx=0 rounds>1x200=0 rounds0x200=0 nonActiveInviteWithActiveRel=0 activeInviteWithout1Rel=0 duplicateActiveRels=0 bad=[]
+  ✔ G accept || approve(expectedVersion 1) x2, 6 rounds (29.704292ms)
+PROBE[sqljs] H accept||accept rounds=6 histogram={"200/ok":6,"409/INVITATION_TOKEN_CONSUMED":6} 5xx=0 rounds>1x200=0 rounds0x200=0 nonActiveInviteWithActiveRel=0 activeInviteWithout1Rel=0 duplicateActiveRels=0 bad=[]
+  ✔ H accept || accept same token x2, 6 rounds (30.627925ms)
+PROBE[sqljs] I approve||deny||expire rounds=6 histogram={"409/INVITATION_EXPIRED":7,"200/ok":1,"409/INVITATION_NOT_ACCEPTED":4} 5xx=0 rounds>1x200=0 rounds0x200=5 nonActiveInviteWithActiveRel=0 activeInviteWithout1Rel=0 duplicateActiveRels=0 bad=[]
+PROBE[sqljs] SUMMARY {"A approve||deny":"5xx=0 multi200=0 nonActiveRel=0 dup=0 bad=0","B approve x3":"5xx=0 multi200=0 nonActiveRel=0 dup=0 bad=0","E approve||deny||approve":"5xx=0 multi200=0 nonActiveRel=0 dup=0 bad=0","F accept||deny":"5xx=0 multi200=0 nonActiveRel=0 dup=0 bad=0","G accept||approve":"5xx=0 multi200=0 nonActiveRel=0 dup=0 bad=0","H accept||accept":"5xx=0 multi200=0 nonActiveRel=0 dup=0 bad=0","I approve||deny||expire":"5xx=0 multi200=0 nonActiveRel=0 dup=0 bad=0"}
+  ✔ I approve || deny || lazy-expiring read fired across the expiry instant, 6 rounds (294.971304ms)
+✔ P2-108s NF-16 fix recheck (sqljs) N2=6 N3=4 (582.821828ms)
+ℹ tests 8
+ℹ suites 1
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 785.000241
+# EXIT 0 2026-11-12 17:48:49 CST

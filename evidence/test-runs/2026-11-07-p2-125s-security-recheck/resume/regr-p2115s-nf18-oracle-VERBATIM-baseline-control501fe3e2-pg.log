@@ -1,0 +1,106 @@
+# RUN 2026-11-12 17:38:00 CST probe=tests/security/regr-p2115s-nf18-oracle-VERBATIM.test.mts driver=pg expect=baseline target=501fe3e2 root=/workspace/rideguard-wt-security-p2125s-control/services/cloud-api
+[P2-049 TCP-PG GUARD OK] {"task":"P2-125s-regr","file":"/workspace/rideguard-wt-security-p2125s/tests/security/regr-p2115s-nf18-oracle-VERBATIM.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55891,"urlHost":"127.0.0.1","urlPort":55891,"url":"postgresql://rgsec:***@127.0.0.1:55891/rg_sec_p2125s_regr_584c8dfd759a4969","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55891,"current_database":"rg_sec_p2125s_regr_584c8dfd759a4969","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-11-12T23:38:01.278Z"}
+PROBE[pg] J1 :: commit 200/ok handoff 200/ok confirm 200/ok | date=2031-01-06 sessions=1 commits=1 released=1 handed_over=1 5xx=0
+▶ P2-115s isolated NF-18 oracle (pg, expect=baseline)
+  ✔ J1 single-session guardian journey (reserve, commit, verify, handoff, confirm) on a fresh date (69.259719ms)
+PROBE[pg] J2 :: commit 200/ok handoff 200/ok confirm 200/ok | date=2031-01-07 sessions=1 commits=1 released=1 handed_over=1 grantCommits=1 5xx=0
+  ✔ J2 single-session delegate journey (validate, reserve, commit, verify, handoff, confirm) on a fresh date (82.21322ms)
+PROBE[pg] ADAPT-3 dropped dismissal_session_one_operational_date in the PRIVATE throwaway db (pre-0019 legacy simulation)
+PROBE[pg] !!! G1: baseline expected double release, got released=1 handed=1
+PROBE[pg] G1 :: 1st(g) commit 200/ok handoff 200/ok confirm 200/ok | 2nd(g) commit 409/ALREADY_CONSUMED handoff 403/AUTHORIZATION_INVALID confirm 409/RELEASE_COMMIT_MISMATCH | date=2031-01-08 sessions=2 commits=1 released=1 handed_over=1 5xx=0
+  ✔ G1 same guardian: release in S1, then same guardian in S2 (same date) (55.142611ms)
+PROBE[pg] !!! G2: baseline expected double release, got released=1 handed=1
+PROBE[pg] G2 :: 1st(g) commit 200/ok handoff 200/ok confirm 200/ok | 2nd(g2) commit 409/ALREADY_CONSUMED handoff 403/AUTHORIZATION_INVALID confirm 409/RELEASE_COMMIT_MISMATCH | date=2031-01-09 sessions=2 commits=1 released=1 handed_over=1 5xx=0
+  ✔ G2 two guardians: guardian#1 in S1, guardian#2 in S2 (50.418795ms)
+PROBE[pg] !!! G3: baseline expected double release, got released=1 handed=1
+PROBE[pg] G3 :: 1st(d) commit 200/ok handoff 200/ok confirm 200/ok | 2nd(g) commit 409/ALREADY_CONSUMED handoff 403/AUTHORIZATION_INVALID confirm 409/RELEASE_COMMIT_MISMATCH | date=2031-01-10 sessions=2 commits=1 released=1 handed_over=1 5xx=0
+  ✔ G3 delegate-then-guardian: delegate in S1, guardian in S2 (49.411346ms)
+PROBE[pg] !!! G4: baseline expected double release, got released=1 handed=1
+PROBE[pg] G4 :: 1st(g) commit 200/ok handoff 200/ok confirm 200/ok | 2nd(d) commit 409/ALREADY_CONSUMED handoff 403/AUTHORIZATION_INVALID confirm 409/RELEASE_COMMIT_MISMATCH | date=2031-01-11 sessions=2 commits=1 released=1 handed_over=1 5xx=0
+  ✔ G4 guardian-then-delegate: guardian in S1, delegate in S2 (grant must stay active, untouched) (47.030832ms)
+PROBE[pg] !!! STD: baseline expected double release, got released=1 handed=1
+PROBE[pg] STD :: S1: handoff 200/ok confirm 200/ok state=handed_over | S2: handoff 409/ALREADY_CONSUMED confirm n/a state=ready_for_pickup | date=2031-01-12 sessions=2 commits=0 released=1 handed_over=1 5xx=0
+  ✔ STD Standard: two STANDARD sessions, handoff+confirm in S1 then S2 (25.752895ms)
+PROBE[pg] !!! X2: baseline expected double release, got released=1 handed=1
+PROBE[pg] X2 :: S1 commit 200/ok handoff 200/ok confirm 200/ok | S2(new) commit 409/ALREADY_CONSUMED handoff 403/AUTHORIZATION_INVALID confirm 409/RELEASE_COMMIT_MISMATCH | date=2031-01-13 sessions=2 commits=1 released=1 handed_over=1 5xx=0
+  ✔ X2 explicit same-day second release: S2 created and started AFTER the S1 handover; guardian then delegate then Standard-style handoff all refused (54.2513ms)
+PROBE[pg] E-DATE :: 2031-01-14: commit 200/ok handoff 200/ok confirm 200/ok | 2031-01-15: commit 200/ok handoff 200/ok confirm 200/ok | date=2031-01-14 sessions=1 commits=1 released=1 handed_over=1 5xx=0 | date=2031-01-15 sessions=1 commits=1 released=1 handed_over=1 5xx=0
+  ✔ E-DATE a different date still works after a release (same student, same guardian) (67.25171ms)
+PROBE[pg] E-SCHOOL :: Pine RCC POST /v1/visits with Riley(Oak) -> 403/CROSS_SCHOOL_DENIED (student ids are school-scoped; lock key includes schoolId)
+  ✔ E-SCHOOL different school: Pine session + Riley (Oak) on a visit; Pine guardian route (1.896302ms)
+PROBE[pg] !!! CLOSED: baseline expected double release, got released=1 handed=1
+PROBE[pg] CLOSED :: S1 commit 200/ok handoff 200/ok confirm 200/ok | close api 409/RECONCILIATION_INCOMPLETE -> SQL stand-in status=closed status=closed | S2 commit 409/ALREADY_CONSUMED handoff 403/AUTHORIZATION_INVALID confirm 409/RELEASE_COMMIT_MISMATCH | date=2031-01-17 sessions=2 commits=1 released=1 handed_over=1 5xx=0
+  ✔ CLOSED (a): release in S1, S1 CLOSED via API, then release in S2 same date (50.430379ms)
+PROBE[pg] HOLD-C :: S1 commit 200/ok -> hold 200/ok S1 state=held commitOnDismissal=null | S1 recovery: ready 409/INVALID_TRANSITION handoff 403/NOT_READY | S2: commit 409/ALREADY_CONSUMED handoff 403/AUTHORIZATION_INVALID confirm n/a | date=2031-01-18 sessions=2 commits=1 released=0 handed_over=0 5xx=0 | STRANDED=true
+  ✔ HOLD-C (b): S1 commit then hold; S2 release; S1 recovery (50.926967ms)
+PROBE[pg] HOLD-H :: S1 commit 200/ok handoff 200/ok -> hold 200/ok S1 state=held commitOnDismissal=SET | S1 recovery: ready 409/INVALID_TRANSITION handoff 403/NOT_READY | S2: commit 409/ALREADY_CONSUMED handoff 403/AUTHORIZATION_INVALID confirm n/a | date=2031-01-19 sessions=2 commits=1 released=1 handed_over=0 5xx=0 | STRANDED=true
+  ✔ HOLD-H (b): S1 commit+handoff (release_authorized) then hold; S2 release; S1 recovery (51.66348ms)
+PROBE[pg] RET-C :: S1 commit 200/ok -> retain 200/ok S1 state=dismissed_other_method commitOnDismissal=null | S1 recovery: ready 409/INVALID_TRANSITION handoff 403/NOT_READY | S2: commit 409/ALREADY_CONSUMED handoff 403/AUTHORIZATION_INVALID confirm n/a | date=2031-01-20 sessions=2 commits=1 released=0 handed_over=0 5xx=0 | STRANDED=true
+  ✔ RET-C (b): S1 commit then retain (dismissed_other_method); S2 release (39.124732ms)
+PROBE[pg] OTHER :: S1 commit n/a -> otherNoCommit 200/ok S1 state=dismissed_other_method commitOnDismissal=null | S1 recovery: ready 409/INVALID_TRANSITION handoff 403/AUTHORIZATION_INVALID | S2: commit 200/ok handoff 200/ok confirm 200/ok | date=2031-01-21 sessions=2 commits=1 released=1 handed_over=1 5xx=0 | STRANDED=false
+  ✔ OTHER (record): S1 dismissed_other_method WITHOUT any commit; S2 release is allowed (not a release) (40.22597ms)
+PROBE[pg] !!! GR 24x2: baseline expected the double release EVERY round, got 0/24
+PROBE[pg] GR 24x2 :: rounds bad=0/24 roundsWith!=1 release=0/24 | {"200/ok,409/ALREADY_CONSUMED":24}
+  ✔ GR race 24x2: fresh date per round; guardian reserved in 2 same-date sessions; commit+handoff+confirm concurrently (954.532158ms)
+PROBE[pg] !!! GR 12x3: baseline expected the double release EVERY round, got 0/12
+PROBE[pg] GR 12x3 :: rounds bad=0/12 roundsWith!=1 release=0/12 | {"200/ok,409/ALREADY_CONSUMED,409/ALREADY_CONSUMED":12}
+  ✔ GR race 12x3: fresh date per round; guardian reserved in 3 same-date sessions; commit+handoff+confirm concurrently (630.912797ms)
+PROBE[pg] D 24x2 :: rounds violating 1x200+(n-1)x409/ALREADY_CONSUMED=0/24 VISIT_MISMATCH=0 | {"200/ok,409/ALREADY_CONSUMED":24}
+  ✔ D race 24x2: fresh date per round; one delegation reserved in 2 same-date sessions; commits concurrently, then winner handoff+confirm (908.368144ms)
+PROBE[pg] D 12x3 :: rounds violating 1x200+(n-1)x409/ALREADY_CONSUMED=0/12 VISIT_MISMATCH=0 | {"200/ok,409/ALREADY_CONSUMED,409/ALREADY_CONSUMED":12}
+  ✔ D race 12x3: fresh date per round; one delegation reserved in 3 same-date sessions; commits concurrently, then winner handoff+confirm (580.293107ms)
+PROBE[pg] !!! STD race: baseline expected double every round, got 0/24
+PROBE[pg] STD race 24x2 :: roundsWith!=1 release=0/24 | {"200/ok,409/ALREADY_CONSUMED":24}
+  ✔ STD race 24x2: fresh date per round; STANDARD handoffs in 2 same-date sessions concurrently (592.379308ms)
+PROBE[pg] S :: S2 commit 200/ok handoff 200/ok confirm 200/ok | validateS1 200/ALREADY_CONSUMED ; delegReserveS1 409/VISIT_MISMATCH ; delegCommitOldS1 409/ALREADY_CONSUMED ; neutralReserveS1 409/VISIT_MISMATCH ; neutralCommitOldS1 409/VISIT_MISMATCH ; verifyS1 201/ok ; handoffS1 403/AUTHORIZATION_INVALID ; handoffS1deleg 403/AUTHORIZATION_INVALID ; confirmS1withS2commit 409/RELEASE_COMMIT_MISMATCH ; guardianArrivalS1 409/VISIT_PARTY_CONFLICT | S1 dismissal ready_for_pickup | date=2031-04-28 sessions=2 commits=1 released=1 handed_over=1 grantCommits=1 5xx=0
+  ✔ S stale (S1,Riley) visit_party row naming the consumed delegation: every plausible route at S1 (fresh date) (58.77002ms)
+PROBE[pg] M :: empty: 422/VALIDATION sql=4 domainSql=0 idem=0 ; not-uuid: 422/VALIDATION sql=4 domainSql=0 idem=0 ; upper: 422/VALIDATION sql=4 domainSql=0 idem=0 ; number: 422/VALIDATION sql=4 domainSql=0 idem=0 ; missing: 422/VALIDATION sql=4 domainSql=0 idem=0 ; spaced: 422/VALIDATION sql=4 domainSql=0 idem=0 ; party-neutral path 'not-a-uuid': 404/RESERVATION_UNKNOWN domainSql=0 (residual, record only)
+  ✔ M (OBS-13): malformed reservationId on delegation commit-consumption -> 422 before any domain DB read, no idempotency record (11.797149ms)
+PROBE[pg] LOCK 20 :: maxRoundMs=37 distinctOutcomes=4 | {"200/ok>200/ok>200/ok 200/ok>200/ok>200/ok 409/ALREADY_CONSUMED>403/AUTHORIZATION_INVALID>409/RELEASE_COMMIT_MISMATCH 409/ALREADY_CONSUMED>403/AUTHORIZATION_INVALID>409/RELEASE_COMMIT_MISMATCH hold:200/ok hold:200/ok":10,"200/ok>200/ok>200/ok 409/ALREADY_CONSUMED>403/AUTHORIZATION_INVALID>409/RELEASE_COMMIT_MISMATCH 200/ok>403/NOT_READY>409/RELEASE_COMMIT_MISMATCH 409/ALREADY_CONSUMED>403/AUTHORIZATION_INVALID>409/RELEASE_COMMIT_MISMATCH hold:200/ok hold:200/ok":7,"409/ALREADY_CONSUMED>403/AUTHORIZATION_INVALID>409/RELEASE_COMMIT_MISMATCH 200/ok>200/ok>200/ok 409/ALREADY_CONSUMED>403/AUTHORIZATION_INVALID>409/RELEASE_COMMIT_MISMATCH 200/ok>403/NOT_READY>409/RELEASE_COMMIT_MISMATCH hold:200/ok hold:200/ok":1,"409/ALREADY_CONSUMED>403/AUTHORIZATION_INVALID>409/RELEASE_COMMIT_MISMATCH 409/ALREADY_CONSUMED>403/AUTHORIZATION_INVALID>409/RELEASE_COMMIT_MISMATCH 200/ok>403/NOT_READY>409/RELEASE_COMMIT_MISMATCH 200/ok>403/NOT_READY>409/RELEASE_COMMIT_MISMATCH hold:200/ok hold:200/ok":2}
+PROBE[pg] BAD(10)=["G1: baseline expected double release, got released=1 handed=1","G2: baseline expected double release, got released=1 handed=1","G3: baseline expected double release, got released=1 handed=1","G4: baseline expected double release, got released=1 handed=1","STD: baseline expected double release, got released=1 handed=1","X2: baseline expected double release, got released=1 handed=1","CLOSED: baseline expected double release, got released=1 handed=1","GR 24x2: baseline expected the double release EVERY round, got 0/24","GR 12x3: baseline expected the double release EVERY round, got 0/12","STD race: baseline expected double every round, got 0/24"]
+  ✔ LOCK (c) crossed stress 20 rounds: 2 sessions x 2 students, concurrent commit->handoff->confirm chains in crossed order + holds (1213.369451ms)
+  ✖ verdict (4.025384ms)
+✖ P2-115s isolated NF-18 oracle (pg, expect=baseline) (6033.733152ms)
+ℹ tests 24
+ℹ suites 1
+ℹ pass 23
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 36376.801265
+
+✖ failing tests:
+
+test at tests/security/regr-p2115s-nf18-oracle-VERBATIM.test.mts:3:29899
+✖ verdict (4.025384ms)
+  AssertionError [ERR_ASSERTION]: G1: baseline expected double release, got released=1 handed=1 ; G2: baseline expected double release, got released=1 handed=1 ; G3: baseline expected double release, got released=1 handed=1 ; G4: baseline expected double release, got released=1 handed=1 ; STD: baseline expected double release, got released=1 handed=1 ; X2: baseline expected double release, got released=1 handed=1 ; CLOSED: baseline expected double release, got released=1 handed=1 ; GR 24x2: baseline expected the double release EVERY round, got 0/24 ; GR 12x3: baseline expected the double release EVERY round, got 0/12 ; STD race: baseline expected double every round, got 0/24
+  + actual - expected
+  
+  + [
+  +   'G1: baseline expected double release, got released=1 handed=1',
+  +   'G2: baseline expected double release, got released=1 handed=1',
+  +   'G3: baseline expected double release, got released=1 handed=1',
+  +   'G4: baseline expected double release, got released=1 handed=1',
+  +   'STD: baseline expected double release, got released=1 handed=1',
+  +   'X2: baseline expected double release, got released=1 handed=1',
+  +   'CLOSED: baseline expected double release, got released=1 handed=1',
+  +   'GR 24x2: baseline expected the double release EVERY round, got 0/24',
+  +   'GR 12x3: baseline expected the double release EVERY round, got 0/12',
+  +   'STD race: baseline expected double every round, got 0/24'
+  + ]
+  - []
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s/tests/security/regr-p2115s-nf18-oracle-VERBATIM.test.mts:394:32)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 'G1: baseline expected double release, got released=1 handed=1', 'G2: baseline expected double release, got released=1 handed=1', 'G3: baseline expected double release, got released=1 handed=1', 'G4: baseline expected double release, got released=1 handed=1', 'STD: baseline expected double release, got released=1 handed=1', 'X2: baseline expected double release, got released=1 handed=1', 'CLOSED: baseline expected double release, got released=1 handed=1', 'GR 24x2: baseline expected the double release EVERY round, got 0/24', 'GR 12x3: baseline expected the double release EVERY round, got 0/12', 'STD race: baseline expected double every round, got 0/24' ],
+    expected: [],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+# EXIT 1 2026-11-12 17:38:37 CST

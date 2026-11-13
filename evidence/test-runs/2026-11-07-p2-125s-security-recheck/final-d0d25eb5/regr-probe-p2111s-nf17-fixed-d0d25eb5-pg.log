@@ -1,0 +1,41 @@
+# RUN 2026-11-12 17:50:04 CST probe=tests/security/regr-probe-p2111s-nf17.test.mts driver=pg expect=fixed target=d0d25eb5 root=/workspace/rideguard-wt-security-p2125s-final/services/cloud-api
+[P2-049 TCP-PG GUARD OK] {"task":"P2-125s-regr","file":"/workspace/rideguard-wt-security-p2125s/tests/security/regr-probe-p2111s-nf17.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55891,"urlHost":"127.0.0.1","urlPort":55891,"url":"postgresql://rgsec:***@127.0.0.1:55891/rg_sec_p2125s_regr_983f7d0e56094e56","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55891,"current_database":"rg_sec_p2125s_regr_983f7d0e56094e56","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-12T23:50:04.588Z"}
+ADAPT-LEGACY dropped dismissal_session_one_operational_date in private throwaway db
+PROBE[pg] P0-control PASS :: validate 200/ok valid=true reason=null studentId=A visitEcho=yes partyRows=1 replay=same revalidate 200/ok valid=true reason=null studentId=A visitEcho=yes partyRows=1 qrAuditDelta=0 reserve 200/ok commit 200/ok handoff 200/ok
+▶ P2-111s NF-17 recheck (pg, mode=post)
+  ✔ P0 positive control: right student + visit -> valid:true, exactly one visit_party row; re-validate (new key) no new row; same-key replay identical; full release 200 (77.180666ms)
+PROBE[pg] i-other-student PASS :: 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same(json-keyorder) replayAddedWrites=[] idemRows=1 idemLeak=false; reserve 409/VISIT_MISMATCH gReserve(B) 409/VISIT_MISMATCH handoff(dB) 403/DRIVER_VERIFICATION_REQUIRED
+  ✔ i pass A vs visit carrying only B (same school) (26.490464ms)
+PROBE[pg] i-b-sibling PASS :: pass A on A+B visit 200/ok valid=true reason=null studentId=A visitEcho=yes (expected valid); pass B on A-only visit: 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same(json-keyorder) replayAddedWrites=[] idemRows=1 idemLeak=false
+  ✔ i-b shared car: pass A vs visit carrying B and C? (siblings A+B, control: A on it -> valid) and B-only sibling visit (18.193875ms)
+PROBE[pg] ii-a-dismissal-elsewhere-still-on-visit PASS :: 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same(json-keyorder) replayAddedWrites=[] idemRows=1 idemLeak=false; reserve 409/VISIT_SESSION_MISMATCH handoff 409/NOT_ASSOCIATED
+  ✔ ii-a A dismissal re-bound to vC while A STILL in visit_student of vA (16.065339ms)
+PROBE[pg] ii-b-dismissal-elsewhere-and-removed PASS :: 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same(json-keyorder) replayAddedWrites=[] idemRows=1 idemLeak=false; reserve 409/VISIT_SESSION_MISMATCH handoff 409/NOT_ASSOCIATED
+  ✔ ii-b A dismissal re-bound to vC AND A removed from vA (15.79441ms)
+PROBE[pg] iii-removed-from-visit PASS :: 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same(json-keyorder) replayAddedWrites=[] idemRows=1 idemLeak=false; reserve 409/VISIT_MISMATCH handoff 409/NOT_ASSOCIATED
+  ✔ iii A removed from vA (dismissal unbound) (18.281336ms)
+PROBE[pg] iv-other-date-not-on-visit PASS :: 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same(json-keyorder) replayAddedWrites=[] idemRows=1 idemLeak=false
+  ✔ iv other-date session, visit does NOT carry A (16.890519ms)
+PROBE[pg] v-disassociated-visit PASS :: 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same(json-keyorder) replayAddedWrites=[] idemRows=1 idemLeak=false; reserve 409/VISIT_DISASSOCIATED handoff 409/VISIT_DISASSOCIATED
+  ✔ v disassociated visit that carries A (19.385867ms)
+PROBE[pg] vi-date-only PASS :: 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same(json-keyorder) replayAddedWrites=[] idemRows=1 idemLeak=false; reserve 409/DELEGATION_DATE_MISMATCH(Delegation school_date 2026-09-17 does not match session school_date 2027-03-04) handoff 403/DRIVER_VERIFICATION_REQUIRED
+  ✔ vi session-date mismatch with A STILL in visit_student (date-only) (16.739664ms)
+PROBE[pg] vi-b-date-and-dismissal-elsewhere PASS :: 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same(json-keyorder) replayAddedWrites=[] idemRows=1 idemLeak=false; reserve 409/DELEGATION_DATE_MISMATCH
+  ✔ vi-b date mismatch + dismissal bound elsewhere, A still in visit_student (12.031711ms)
+PROBE[pg] X-cross-school PASS :: X1 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same(json-keyorder) replayAddedWrites=[] idemRows=1 idemLeak=false | X2 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same(json-keyorder) replayAddedWrites=[] idemRows=1 idemLeak=false | X3 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same(json-keyorder) replayAddedWrites=[] idemRows=1 idemLeak=false
+  ✔ X cross-school: Oak pass vs Pine visit (Oak and Pine verifier); Pine pass vs Oak visit (23.305183ms)
+PROBE[pg] O-revoked-wrong-visit-echo PASS :: 200/ok valid=false reason=WRONG_SCOPE msg="Visit not found in school scope" echo=[0] leakBody=false writes=[] replay=same(json-keyorder) replayAddedWrites=[] idemRows=1 idemLeak=false
+PROBE[pg] VERDICT mode=post fails=[]
+PROBE[pg] SUMMARY P0-control=PASS i-other-student=PASS i-b-sibling=PASS ii-a-dismissal-elsewhere-still-on-visit=PASS ii-b-dismissal-elsewhere-and-removed=PASS iii-removed-from-visit=PASS iv-other-date-not-on-visit=PASS v-disassociated-visit=PASS vi-date-only=PASS vi-b-date-and-dismissal-elsewhere=PASS X-cross-school=PASS O-revoked-wrong-visit-echo=PASS
+  ✔ O ordering: revoked pass for A on a visit NOT carrying A -> what is echoed? (8.923683ms)
+  ✔ VERDICT (0.811486ms)
+✔ P2-111s NF-17 recheck (pg, mode=post) (594.744996ms)
+ℹ tests 13
+ℹ suites 1
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 786.356164
+# EXIT 0 2026-11-12 17:50:04 CST

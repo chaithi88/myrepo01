@@ -1,0 +1,34 @@
+# RUN 2026-11-12 17:15:57 CST probe=tests/security/p2-125s-r2-p2120e.test.mts driver=sqljs expect=baseline target=1925e13c root=/workspace/rideguard-wt-security-p2125s/services/cloud-api
+P2120e[sqljs/baseline] opened sqljs root=/workspace/rideguard-wt-security-p2125s/services/cloud-api
+P2120e[sqljs/baseline] P2120e setup: grant is consumed after return-to-class (history kept) => HELD-AT-CONTROL {"state":"consumed","c":"92928be2-eca5-4d30-bedd-efa6b86870f7","version":2}
+P2120e[sqljs/baseline] P2120e FRESH verification on consumed grant -> 4xx refusal, no driver_verification/visit_party/idempotency row written (observed 201/ok; tables changed: audit_event(3->4),driver_verification(2->3),idempotency_record(6->7)) => REPRODUCED-GAP 201/ok changed=audit_event(3->4),driver_verification(2->3),idempotency_record(6->7)
+P2120e[sqljs/baseline] WRITE-INVENTORY status=201 new_driver_verification_rows=1 tables_changed=audit_event(3->4),driver_verification(2->3),idempotency_record(6->7)
+P2120e[sqljs/baseline] P2120e REPLAY same key -> still 4xx (or in baseline the cached 201 replay) and no further write (observed 201/ok, diff none) => REPRODUCED-GAP 201/ok diff=
+P2120e[sqljs/baseline] P2120e FRESH second key -> 4xx, no write (observed 201/ok, diff audit_event(4->5),driver_verification(3->4),idempotency_record(7->8)) => REPRODUCED-GAP 201/ok diff=audit_event(4->5),driver_verification(3->4),idempotency_record(7->8)
+P2120e[sqljs/baseline] LEVERAGE new verification row: person_ref=7262e6b4-14b2-4cd9-afb9-7aad293670fb visit_id=11acb1aa-614a-44a2-87a9-b8632893a50c bound_to_grant_consumed=true (columns=id,visit_id,verifier_user_id,method,person_ref,authorization_revision,recorded_at)
+P2120e[sqljs/baseline] P2120e LEVERAGE-1 grant unchanged by the accepted verification (still consumed, same commit) => HELD-AT-CONTROL {"state":"consumed","c":"92928be2-eca5-4d30-bedd-efa6b86870f7","version":2}
+P2120e[sqljs/baseline] P2120e LEVERAGE-1b visit_party unchanged (still the delegate; no relabel) => HELD-AT-CONTROL [{"guardian_user_id":null,"delegation_id":"7262e6b4-14b2-4cd9-afb9-7aad293670fb","source":"qr_validate"}]
+P2120e[sqljs/baseline] P2120e LEVERAGE-2 handoff using the accepted verification is refused with no write (observed 403/AUTHORIZATION_INVALID) => HELD-AT-CONTROL 403/AUTHORIZATION_INVALID diff=
+P2120e[sqljs/baseline] P2120e LEVERAGE-3 delegate reserve on consumed grant refused (observed 409/VISIT_MISMATCH) => HELD-AT-CONTROL 409/VISIT_MISMATCH
+P2120e[sqljs/baseline] LEVERAGE-4 takeover after return 200/ok
+P2120e[sqljs/baseline] LEVERAGE-4 guardian reserve 200/ok commit 200/ok
+P2120e[sqljs/baseline] P2120e LEVERAGE-4 guardian handoff with stale delegate-bound accepted-consumed-grant verification is refused (no relabel/reuse), no write (observed 403/DRIVER_VERIFICATION_REQUIRED) => HELD-AT-CONTROL 403/DRIVER_VERIFICATION_REQUIRED diff=
+P2120e[sqljs/baseline] P2120e LEVERAGE-4 guardian handoff with stale delegate-bound original pre-return verification is refused (no relabel/reuse), no write (observed 403/DRIVER_VERIFICATION_REQUIRED) => HELD-AT-CONTROL 403/DRIVER_VERIFICATION_REQUIRED diff=
+P2120e[sqljs/baseline] P2120e LEVERAGE-4 student not handed_over through a stale verification => HELD-AT-CONTROL ready_for_pickup
+▶ P2-125s P2-120e consumed-grant verification (sqljs, baseline)
+  ✔ verification on CONSUMED grant after return-to-class: refuse with no write (fresh + replay) / baseline records the 201 and what it writes (86.400902ms)
+P2120e[sqljs/baseline] P2120e variant revoked grant: verification refused, no write (observed 403/AUTHORIZATION_INVALID, diff none) => HELD-AT-CONTROL 403/AUTHORIZATION_INVALID diff=
+P2120e[sqljs/baseline] P2120e variant ended window: verification refused, no write (observed 403/AUTHORIZATION_INVALID, diff none) => HELD-AT-CONTROL 403/AUTHORIZATION_INVALID diff=
+P2120e[sqljs/baseline] P2120e variant consumed grant before handoff (normal Enhanced flow): verification accepted => HELD-AT-CONTROL 201/ok
+P2120e[sqljs/baseline] BAD(0)=[]
+  ✔ class variants: revoked grant / ended window verification (observation: same defect class?) (26.603398ms)
+✔ P2-125s P2-120e consumed-grant verification (sqljs, baseline) (235.337567ms)
+ℹ tests 2
+ℹ suites 1
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 507.897262
+# EXIT 0 2026-11-12 17:15:57 CST

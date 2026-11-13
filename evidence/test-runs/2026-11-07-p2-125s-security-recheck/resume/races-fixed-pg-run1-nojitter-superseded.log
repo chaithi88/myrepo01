@@ -1,0 +1,53 @@
+# RUN 2026-11-12 17:20:45 CST probe=tests/security/p2-125s-r2-races.test.mts driver=pg expect=fixed target=fb6ec349 root=/workspace/rideguard-wt-security-p2125s/services/cloud-api
+[P2-049 TCP-PG GUARD OK] {"task":"P2-125s","file":"/workspace/rideguard-wt-security-p2125s/tests/security/p2-125s-r2-races.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55891,"urlHost":"127.0.0.1","urlPort":55891,"url":"postgresql://rgsec:***@127.0.0.1:55891/rg_sec_p2125s_96be22e661e24bdb","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55891,"current_database":"rg_sec_p2125s_96be22e661e24bdb","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-12T23:20:46.204Z"}
+RACE[pg/fixed] opened pg root=/workspace/rideguard-wt-security-p2125s/services/cloud-api
+RACE[pg/fixed] Q5 q5x2: all rounds hold  outcomes={"accept=200 approve=409/INVITATION_NOT_ACCEPTED":24} => PASS 
+▶ P2-125s r2 races (pg, fixed) N2=24 N3=12 STRESS=160
+  ✔ (a) Q5 24x2: approve (never accepted yet) vs accept — no relationship without accept (271.889674ms)
+RACE[pg/fixed] Q5 q5x2b: all rounds hold  outcomes={"accept=200 approve=409/INVITATION_NOT_ACCEPTED":24} => PASS 
+  ✔ (a) Q5 24x2: approve (expectedVersion = post-accept) vs accept (181.682774ms)
+RACE[pg/fixed] Q5 q5x3: all rounds hold  outcomes={"accept=200 approveWins=0":12} => PASS 
+  ✔ (a) Q5 12x3: approve vs approve vs accept (never-accepted invitation) (109.920351ms)
+RACE[pg/fixed] Q5 q5x3d: all rounds hold  outcomes={"approve-wins":12} => PASS 
+  ✔ (a) Q5 12x3: approve vs approve vs deny on an accepted invitation — exactly one winner, deny cannot be overridden (136.564187ms)
+RACE[pg/fixed] Q3O2 tkx2: all rounds hold  outcomes={"takeover=200/ok commit=409/RESERVATION_EXPIRED":24} => PASS 
+  ✔ (b) takeover 24x2: takeover vs delegate commit (revoked grant, expired reservation, deterministic) (410.91789ms)
+RACE[pg/fixed] Q3O2 tkx3: all rounds hold  outcomes={"takeoverWins=1 loser=409/VISIT_PARTY_CONFLICT":12} => PASS 
+  ✔ (b) takeover 12x3: takeover vs takeover vs delegate commit — exactly one takeover wins (284.862601ms)
+RACE[pg/fixed] Q3O2 tkh: all rounds hold  outcomes={"takeover=200 commit=409 handoff=403/DRIVER_VERIFICATION_REQUIRED":12} => PASS 
+  ✔ (b) takeover 12x3: takeover vs commit vs handoff — expired-reservation deterministic (233.730948ms)
+RACE[pg/fixed] Q3O2 ttl2: all rounds hold T=350ms outcomes={"takeover=200 commit=409":19,"takeover=409 commit=409":5} => PASS 
+  ✔ (b) takeover vs delegate commit around the reservation TTL boundary 24x2 (ttlMs=350, aligned at expires_at +/-20ms) (9351.675662ms)
+RACE[pg/fixed] Q3O2 ttl3: all rounds hold T=350ms outcomes={"takeover=200 commit=409 handoff=403":11,"takeover=409 commit=409 handoff=403":1} => PASS 
+  ✔ (b) takeover vs commit vs handoff around the TTL boundary 12x3 (4726.254797ms)
+RACE[pg/fixed] SESS sess2: all rounds hold  outcomes={"wins=1 losers=409/SESSION_DATE_ACTIVE":24} => PASS 
+  ✔ (c) concurrent session starts on one school-date 24x2 — exactly 1 active, loser 409 SESSION_DATE_ACTIVE, loser writes nothing (636.15925ms)
+RACE[pg/fixed] SESS sess3: all rounds hold  outcomes={"wins=1 losers=409/SESSION_DATE_ACTIVE|409/SESSION_DATE_ACTIVE":12} => PASS 
+  ✔ (c) concurrent session starts 12x3 — exactly 1 active (299.995615ms)
+RACE[pg/fixed] RTC rtc2: all rounds hold  outcomes={"rtcWins=1 confirm=false final=expected":24} => PASS 
+  ✔ (c) return-to-class vs confirm-physical-handoff on the same student 24x2 (971.51931ms)
+RACE[pg/fixed] RTC rtc3: all rounds hold  outcomes={"rtcWins=1 confirm=false final=expected":12} => PASS 
+  ✔ (c) return-to-class vs confirm vs duplicate return-to-class 12x3 (416.067715ms)
+RACE[pg/fixed] STRESS rounds=160 (target 160) hangs=0 violations=16
+RACE[pg/fixed] !!! STRESS mixed crossed-order lock stress rounds=160 (>=150) hangs=0: no 5xx, no 40P01, no hang, exclusive winners, single commit, single active session VIOLATIONS #10(k1) 5xx/deadlock 500/INTERNAL ops=confirm>hold>rtc>commitReplay>session2start ; #16(k1) 5xx/deadlock 500/INTERNAL ops=confirm>session2start>rtc>hold>commitReplay ; #22(k1) 5xx/deadlock 500/INTERNAL ops=confirm>hold>rtc>session2start>commitReplay ; #37(k1) 5xx/deadlock 500/INTERNAL ops=confirm>session2start>commitReplay>rtc>hold: #10(k1) 5xx/deadlock 500/INTERNAL ops=confirm>hold>rtc>commitReplay>session2start ; #16(k1) 5xx/deadlock 500/INTERNAL ops=confirm>session2start>rtc>hold>commitReplay ; #22(k1) 5xx/deadlock 500/INTERNAL ops=confirm>hold>rtc>session2start>commitReplay ; #37(k1) 5xx/deadlock 500/INTERNAL ops=confirm>session2start>commitReplay>rtc>hold ; #40(k1) 5xx/deadlock 500/INTERNAL ops=hold>rtc>session2start>confirm>commitReplay ; #43(k1) 5xx/deadlock 500/INTERNAL ops=commitReplay>confirm>rtc>session2start>hold ; #46(k1) 5xx/deadlock 500/INTERNAL ops=session2start>rtc>confirm>hold>commitReplay ; #55(k1) 5xx/deadlock 500/INTERNAL ops=rtc>confirm>session2start>commitReplay>hold
+RACE[pg/fixed] STRESS mixed crossed-order lock stress rounds=160 (>=150) hangs=0: no 5xx, no 40P01, no hang, exclusive winners, single commit, single active session VIOLATIONS #10(k1) 5xx/deadlock 500/INTERNAL ops=confirm>hold>rtc>commitReplay>session2start ; #16(k1) 5xx/deadlock 500/INTERNAL ops=confirm>session2start>rtc>hold>commitReplay ; #22(k1) 5xx/deadlock 500/INTERNAL ops=confirm>hold>rtc>session2start>commitReplay ; #37(k1) 5xx/deadlock 500/INTERNAL ops=confirm>session2start>commitReplay>rtc>hold => FAIL #10(k1) 5xx/deadlock 500/INTERNAL ops=confirm>hold>rtc>commitReplay>session2start ; #16(k1) 5xx/deadlock 500/INTERNAL ops=confirm>session2start>rtc>hold>commitReplay ; #22(k1) 5xx/deadlock 500/INTERNAL ops=confirm>hold>rtc>session2start>commitReplay ; #37(k1) 5xx/deadlock 500/INTERNAL ops=confirm>session2start>commitReplay>rtc>hold ; #40(k1) 5xx/deadlock 500/INTERNAL ops=hold>rtc>session2start>confirm>commitReplay ; #43(k1) 5xx/deadlock 500/INTERNAL ops=commitReplay>confirm>rtc>session2start>hold ; #46(k1) 5xx/deadlock 500/INTERNAL ops=session2start>rtc>confirm>hold>commitReplay ; #55(k1) 5xx/deadlock 500/INTERNAL ops=rtc>confirm>session2start>commitReplay>hold
+RACE[pg/fixed] TALLY {"q5x2":{"accept=200 approve=409/INVITATION_NOT_ACCEPTED":24},"q5x2b":{"accept=200 approve=409/INVITATION_NOT_ACCEPTED":24},"q5x3":{"accept=200 approveWins=0":12},"q5x3d":{"approve-wins":12},"tkx2":{"takeover=200/ok commit=409/RESERVATION_EXPIRED":24},"tkx3":{"takeoverWins=1 loser=409/VISIT_PARTY_CONFLICT":12},"tkh":{"takeover=200 commit=409 handoff=403/DRIVER_VERIFICATION_REQUIRED":12},"ttl2":{"takeover=200 commit=409":19,"takeover=409 commit=409":5},"ttl3":{"takeover=200 commit=409 handoff=403":11,"takeover=409 commit=409 handoff=403":1},"sess2":{"wins=1 losers=409/SESSION_DATE_ACTIVE":24},"sess3":{"wins=1 losers=409/SESSION_DATE_ACTIVE|409/SESSION_DATE_ACTIVE":12},"rtc2":{"rtcWins=1 confirm=false final=expected":24},"rtc3":{"rtcWins=1 confirm=false final=expected":12}}
+RACE[pg/fixed] BAD(1)=["STRESS mixed crossed-order lock stress rounds=160 (>=150) hangs=0: no 5xx, no 40P01, no hang, exclusive winners, single commit, single active session VIOLATIONS #10(k1) 5xx/deadlock 500/INTERNAL ops=confirm>hold>rtc>commitReplay>session2start ; #16(k1) 5xx/deadlock 500/INTERNAL ops=confirm>session2start>rtc>hold>commitReplay ; #22(k1) 5xx/deadlock 500/INTERNAL ops=confirm>hold>rtc>session2start>commitReplay ; #37(k1) 5xx/deadlock 500/INTERNAL ops=confirm>session2start>commitReplay>rtc>hold: #10(k1) 5xx/deadlock 500/INTERNAL ops=confirm>hold>rtc>commitReplay>session2start ; #16(k1) 5xx/deadlock 500/INTERNAL ops=confirm>session2start>rtc>hold>commitReplay ; #22(k1) 5xx/deadlock 500/INTERNAL ops=confirm>hold>rtc>session2start>commitReplay ; #37(k1) 5xx/deadlock 500/INTERNAL ops=confirm>session2start>commitReplay>rtc>hold ; #40(k1) 5xx/deadlock 500/INTERNAL ops=hold>rtc>session2start>confirm>commitReplay ; #43(k1) 5xx/deadlock 500/INTERNAL ops=commitReplay>confirm>rtc>session2start>hold ; #46(k1) 5xx/deadlock 500/INTERNAL ops=session2start>rtc>confirm>hold>commitReplay ; #55(k1) 5xx/deadlock 500/INTERNAL ops=rtc>confirm>session2start>commitReplay>hold"]
+  ✔ (d) mixed lock stress >= 160 rounds: commit/handoff/hold/return-to-class/takeover/session-start in crossed random order (21222.909836ms)
+✔ P2-125s r2 races (pg, fixed) N2=24 N3=12 STRESS=160 (39556.056553ms)
+✖ tests/security/p2-125s-r2-races.test.mts (39779.501175ms)
+ℹ tests 15
+ℹ suites 1
+ℹ pass 14
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 39785.273253
+
+✖ failing tests:
+
+test at tests/security/p2-125s-r2-races.test.mts:1:1
+✖ tests/security/p2-125s-r2-races.test.mts (39779.501175ms)
+  'test failed'
+# EXIT 1 2026-11-12 17:21:25 CST

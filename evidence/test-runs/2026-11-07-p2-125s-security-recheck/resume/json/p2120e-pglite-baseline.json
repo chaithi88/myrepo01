@@ -1,0 +1,107 @@
+{
+ "driver": "pglite",
+ "expect": "baseline",
+ "root": "/workspace/rideguard-wt-security-p2125s/services/cloud-api",
+ "bad": [],
+ "rec": {
+  "P2120e": {
+   "steps": [
+    {
+     "step": "setup: grant is consumed after return-to-class (history kept)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "{\"state\":\"consumed\",\"c\":\"8ec1e091-b924-485f-8982-74fa117a9475\",\"version\":2}",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "FRESH verification on consumed grant -> 4xx refusal, no driver_verification/visit_party/idempotency row written (observed 201/ok; tables changed: audit_event(3->4),driver_verification(2->3),idempotency_record(6->7))",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "201/ok changed=audit_event(3->4),driver_verification(2->3),idempotency_record(6->7)",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "REPLAY same key -> still 4xx (or in baseline the cached 201 replay) and no further write (observed 201/ok, diff none)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "201/ok diff=",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "FRESH second key -> 4xx, no write (observed 201/ok, diff audit_event(4->5),driver_verification(3->4),idempotency_record(7->8))",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "201/ok diff=audit_event(4->5),driver_verification(3->4),idempotency_record(7->8)",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "LEVERAGE-1 grant unchanged by the accepted verification (still consumed, same commit)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "{\"state\":\"consumed\",\"c\":\"8ec1e091-b924-485f-8982-74fa117a9475\",\"version\":2}"
+    },
+    {
+     "step": "LEVERAGE-1b visit_party unchanged (still the delegate; no relabel)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "[{\"guardian_user_id\":null,\"delegation_id\":\"cf42aa08-5449-4683-b45b-9c19a274dd1b\",\"source\":\"qr_validate\"}]"
+    },
+    {
+     "step": "LEVERAGE-2 handoff using the accepted verification is refused with no write (observed 403/AUTHORIZATION_INVALID)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "403/AUTHORIZATION_INVALID diff="
+    },
+    {
+     "step": "LEVERAGE-3 delegate reserve on consumed grant refused (observed 409/VISIT_MISMATCH)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "409/VISIT_MISMATCH"
+    },
+    {
+     "step": "LEVERAGE-4 guardian handoff with stale delegate-bound accepted-consumed-grant verification is refused (no relabel/reuse), no write (observed 403/DRIVER_VERIFICATION_REQUIRED)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "403/DRIVER_VERIFICATION_REQUIRED diff="
+    },
+    {
+     "step": "LEVERAGE-4 guardian handoff with stale delegate-bound original pre-return verification is refused (no relabel/reuse), no write (observed 403/DRIVER_VERIFICATION_REQUIRED)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "403/DRIVER_VERIFICATION_REQUIRED diff="
+    },
+    {
+     "step": "LEVERAGE-4 student not handed_over through a stale verification",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "ready_for_pickup",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "variant revoked grant: verification refused, no write (observed 403/AUTHORIZATION_INVALID, diff none)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "403/AUTHORIZATION_INVALID diff="
+    },
+    {
+     "step": "variant ended window: verification refused, no write (observed 403/AUTHORIZATION_INVALID, diff none)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "403/AUTHORIZATION_INVALID diff="
+    },
+    {
+     "step": "variant consumed grant before handoff (normal Enhanced flow): verification accepted",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "201/ok",
+     "expectGapAtControl": false
+    }
+   ],
+   "inventory": {
+    "status": 201,
+    "changed": [
+     "audit_event(3->4)",
+     "driver_verification(2->3)",
+     "idempotency_record(6->7)"
+    ],
+    "newVerificationRows": 1,
+    "bodyKeys": [
+     "verificationId",
+     "visitId",
+     "driverPersonId",
+     "approvedMethod",
+     "authorizationRevision",
+     "evidenceReference",
+     "sessionMode",
+     "inferredFromObservation"
+    ]
+   }
+  }
+ }
+}

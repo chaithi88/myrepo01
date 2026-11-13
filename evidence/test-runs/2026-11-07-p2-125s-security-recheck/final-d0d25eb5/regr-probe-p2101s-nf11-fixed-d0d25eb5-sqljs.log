@@ -1,0 +1,27 @@
+# RUN 2026-11-12 17:48:28 CST probe=tests/security/regr-probe-p2101s-nf11.test.mts driver=sqljs expect=fixed target=d0d25eb5 root=/workspace/rideguard-wt-security-p2125s-final/services/cloud-api
+ADAPT-LEGACY dropped dismissal_session_one_operational_date in private throwaway db
+PROBE[sqljs] K1 first 200/ok replay 200/ok replay=true sameId=true
+▶ P2-101s NF-11 recheck (sqljs) N2=4 N3=2
+  ✔ K1 genuine replay: same delegation + reservation + key -> 200 replay:true, same commit id (26.295827ms)
+PROBE[sqljs] K2 C commits with A's stored key (p2088d:…) -> 409/IDEMPOTENCY_KEY_REUSE body={"s":409,"code":"IDEMPOTENCY_KEY_REUSE","msg":"Idempotency-Key was already used for a different request","keys":["code","message","requestId"]} leaks=0 writes=[] C.committed=false
+PROBE[sqljs] K2 C fresh key -> 200/ok own=true; handoff 200/ok usesOwn=true; A state unchanged=true
+  ✔ K2 collision with another delegation's stored (scoped) key -> 409 IDEMPOTENCY_KEY_REUSE, no foreign ids, nothing written; caller completes with a fresh key (29.979156ms)
+PROBE[sqljs] K3 forged raw-key committed delegate reservation -> 409/IDEMPOTENCY_KEY_REUSE leaks=0
+PROBE[sqljs] K4 guardian reservation's stored key on delegation route -> 409/IDEMPOTENCY_KEY_REUSE leaks=0 C.committed=false
+PROBE[sqljs] K5 same delegation, other reservation, A's key -> 409/IDEMPOTENCY_KEY_REUSE leaksCommit=false
+  ✔ K3/K4/K5 forged raw key, neutral guardian key, same-delegation other reservation -> 409, no ids (27.806546ms)
+PROBE[sqljs] K6 A 200/ok own=true C 200/ok own=true distinct=true
+  ✔ K6 same staff + same raw header key on two delegations -> both 200 with their own ids (11.83232ms)
+PROBE[sqljs] K7a A-vs-C(A's key) rounds=4 x2 histogram={"200/ok":4,"409/IDEMPOTENCY_KEY_REUSE":4} 5xx=0 bad=0 
+PROBE[sqljs] K7b 3 delegations, one raw key rounds=2 x3 histogram={"200/ok":6} 5xx=0 bad=0 
+  ✔ K7 race: A commits (fresh key) while C commits with A's stored key x2; and 3 delegations commit with one raw key x3 (78.75925ms)
+✔ P2-101s NF-11 recheck (sqljs) N2=4 N3=2 (290.608381ms)
+ℹ tests 5
+ℹ suites 1
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 20486.266744
+# EXIT 0 2026-11-12 17:48:48 CST

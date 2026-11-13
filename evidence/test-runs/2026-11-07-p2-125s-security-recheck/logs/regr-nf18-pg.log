@@ -1,0 +1,67 @@
+TAP version 13
+# [P2-049 TCP-PG GUARD OK] {"task":"P2-125s-regr","file":"/workspace/rideguard-wt-security-p2125s/tests/security/regr-p2115s-nf18-oracle.test.mts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55891,"urlHost":"127.0.0.1","urlPort":55891,"url":"postgresql://rgsec:***@127.0.0.1:55891/rg_sec_p2125s_regr_7d63605b23d44d42","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55891,"current_database":"rg_sec_p2125s_regr_7d63605b23d44d42","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-07T23:06:31.410Z"}
+# PROBE[pg] J1 :: commit 200/ok handoff 200/ok confirm 200/ok | date=2031-01-06 sessions=1 commits=1 released=1 handed_over=1 5xx=0
+# Subtest: P2-115s isolated NF-18 oracle (pg, expect=fixed)
+    # Subtest: J1 single-session guardian journey (reserve, commit, verify, handoff, confirm) on a fresh date
+    ok 1 - J1 single-session guardian journey (reserve, commit, verify, handoff, confirm) on a fresh date
+      ---
+      duration_ms: 85.153892
+      ...
+# PROBE[pg] J2 :: commit 200/ok handoff 200/ok confirm 200/ok | date=2031-01-07 sessions=1 commits=1 released=1 handed_over=1 grantCommits=1 5xx=0
+    # Subtest: J2 single-session delegate journey (validate, reserve, commit, verify, handoff, confirm) on a fresh date
+    ok 2 - J2 single-session delegate journey (validate, reserve, commit, verify, handoff, confirm) on a fresh date
+      ---
+      duration_ms: 69.899101
+      ...
+# PROBE[pg] SESS2 :: start1 200/ok start2 409/SESSION_DATE_ACTIVE
+    # Subtest: SESS2 ADAPT: second session start on same school-date refused (one operational session)
+    ok 3 - SESS2 ADAPT: second session start on same school-date refused (one operational session)
+      ---
+      duration_ms: 11.136682
+      ...
+# PROBE[pg] G1-ADAPT :: first commit 200/ok handoff 200/ok confirm 200/ok | 2ndStart create=201/ok start=409/SESSION_DATE_ACTIVE | recommit 409/ALREADY_CONSUMED | date=2031-01-09 sessions=2 commits=1 released=1 handed_over=1 5xx=0
+    # Subtest: G1-ADAPT: after first release, second session start refused; same-reservation recommit ALREADY_CONSUMED
+    ok 4 - G1-ADAPT: after first release, second session start refused; same-reservation recommit ALREADY_CONSUMED
+      ---
+      duration_ms: 49.750294
+      ...
+# PROBE[pg] INV01-ADAPT :: 409/DISMISSAL_EXISTS
+    # Subtest: INV01-ADAPT: after release, second visit same session+student → DISMISSAL_EXISTS
+    ok 5 - INV01-ADAPT: after release, second visit same session+student → DISMISSAL_EXISTS
+      ---
+      duration_ms: 43.397954
+      ...
+# PROBE[pg] GR-ADAPT 24x2 :: bad=0/24
+    # Subtest: GR-ADAPT race 24x2: same reservation concurrent commits → exactly one 200, losers 409 ALREADY_CONSUMED, no writes
+    ok 6 - GR-ADAPT race 24x2: same reservation concurrent commits → exactly one 200, losers 409 ALREADY_CONSUMED, no writes
+      ---
+      duration_ms: 612.676861
+      ...
+# PROBE[pg] GR-ADAPT 12x3 :: bad=0/12
+    # Subtest: GR-ADAPT race 12x3: same reservation concurrent commits → exactly one 200, losers 409 ALREADY_CONSUMED, no writes
+    ok 7 - GR-ADAPT race 12x3: same reservation concurrent commits → exactly one 200, losers 409 ALREADY_CONSUMED, no writes
+      ---
+      duration_ms: 282.548839
+      ...
+# PROBE[pg] NF14-ADAPT :: 422/DRIVER_PERSON_MISMATCH
+# PROBE[pg] BAD(0)=[]
+    # Subtest: NF14-ADAPT: forged driverPersonId still 422 before insert (no regression)
+    ok 8 - NF14-ADAPT: forged driverPersonId still 422 before insert (no regression)
+      ---
+      duration_ms: 17.964552
+      ...
+    1..8
+ok 1 - P2-115s isolated NF-18 oracle (pg, expect=fixed)
+  ---
+  duration_ms: 1508.692868
+  type: 'suite'
+  ...
+1..1
+# tests 8
+# suites 1
+# pass 8
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1884.554981
