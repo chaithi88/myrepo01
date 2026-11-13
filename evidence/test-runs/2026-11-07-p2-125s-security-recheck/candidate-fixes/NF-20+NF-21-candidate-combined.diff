@@ -1,0 +1,67 @@
+diff --git a/services/cloud-api/src/routes/register.ts b/services/cloud-api/src/routes/register.ts
+index 4cf35daa..e2c04cf6 100644
+--- a/services/cloud-api/src/routes/register.ts
++++ b/services/cloud-api/src/routes/register.ts
+@@ -435,17 +435,14 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
+       return reply.status(replay.status).send(replay.body);
+     }
+ 
+-    const body = await verifications.recordDriverVerification(db, actor, req.params.visitId, req.body);
+-    await completeIdempotent(db, {
+-      actorId: actor.actorId,
+-      route,
+-      target,
+-      key,
+-      requestBody: req.body,
+-      status: 201,
+-      body,
+-    });
+-    return reply.status(201).send(body);
++    // CANDIDATE FIX (Security scratch, NF-21): verification row + idempotency record in ONE transaction; a concurrent same-key request that stored its record first wins, this one rolls back and replays it.
++    const done = await createIdempotentInTx(
++      db,
++      { actorId: actor.actorId, route, target, key, requestBody: req.body, status: 201, beforeReplay: async () => { await assertDriverPersonBound(db,actor,req.params.visitId,req.body.driverPersonId); } },
++      () => verifications.recordDriverVerification(db, actor, req.params.visitId, req.body),
++      (b) => b,
++    );
++    return reply.status(done.status).send(done.body);
+   });
+ 
+   app.post<{
+@@ -1379,16 +1376,9 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
+     if(replay){if((replay.body as {valid?:boolean}).valid)return reply.status(200).send(await authzProtocol.validateQrPresentation(db,actor,req.body,true));return reply.status(replay.status).send(replay.body);}
+ 
+     const body = await authzProtocol.validateQrPresentation(db, actor, req.body);
+-    await completeIdempotent(db, {
+-      actorId: actor.actorId,
+-      route,
+-      target,
+-      key,
+-      requestBody: req.body,
+-      status: 200,
+-      body,
+-    });
+-    return body;
++    // CANDIDATE FIX (Security scratch, NF-21): ON CONFLICT DO NOTHING; a concurrent same-key request gets the stored body instead of a 500.
++    const done = await completeIdempotentOrReplay(db, { actorId: actor.actorId, route, target, key, requestBody: req.body, status: 200, body });
++    return reply.status(done.status).send(done.body);
+   });
+ 
+   app.post<{
+diff --git a/services/cloud-api/src/services/authorizationProtocolService.ts b/services/cloud-api/src/services/authorizationProtocolService.ts
+index 8d6fcd35..4638f9ac 100644
+--- a/services/cloud-api/src/services/authorizationProtocolService.ts
++++ b/services/cloud-api/src/services/authorizationProtocolService.ts
+@@ -1249,9 +1249,12 @@ export async function commitReservation(
+   for (const k of Object.keys(b)) validationError(`Unknown field: ${k}`);
+   if (!isUuid(reservationId)) throwDecision('RESERVATION_UNKNOWN', 'Unknown reservation');
+   void idempotencyKey;
++  // CANDIDATE FIX (Security scratch, NF-20): lock order = per-student advisory lock FIRST (same as return-to-class), then the reservation row lock.
++  const preLock = await db.get<{ student_id: string }>(`SELECT student_id FROM release_reservation WHERE id = ? AND school_id = ?`, [reservationId, actor.schoolId]);
+ 
+   try {
+     return await db.transaction(async () => {
++      if (preLock) await lockStudentRelease(db, actor.schoolId, String(preLock.student_id));
+       // P2-088 NF-4: take the reservation row lock first (portable no-op UPDATE; pg row lock, sql.js /
+       // PGlite are single-writer). A concurrent loser waits here, then reads the winner's commit and
+       // fails with 409 ALREADY_CONSUMED instead of a later party-check code.
