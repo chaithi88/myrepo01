@@ -1,11 +1,52 @@
-# TASK-P2-125s — Security independent recheck @ a2227ecb
+# TASK-P2-125s — Security independent recheck @ d0d25eb5 (FINAL; interim @ a2227ecb superseded)
 
 > ## CORRECTION (dated Thu 2026-11-12, CT) — read first
-> Commit `1e85391b` ("Security recheck PASS @ a2227ecb ... NF-14 closed") and everything below this section up to the resumed-run results was **INTERIM**, not final. On Sat 2026-11-07 ~4:59 PM CT Security told Coordinator it was interim and not to close anything. That commit was missing its **race legs on throwaway pg (Q5, takeover vs commit/handoff, concurrent session start, lock stress), the 501fe3e2 control legs on PGlite and pg, the independent re-run of the earlier Security probes (incl. NF-18), and a per-line fresh+replay test for every E-line E1-E18**. The "PASS", "CLOSED" and "Final suite counts" statements below are therefore **SUPERSEDED**. No history was rewritten.
-> **Dispositions are final only in the resumed run (sections "RESUMED RUN" added below the original text, Thu 2026-11-12 CT).** Until those sections state a final disposition for an item, treat that item as OPEN/interim. RG-016 and SEC-004 stay OPEN.
+> Commit `1e85391b` ("Security recheck PASS @ d0d25eb5 (FINAL; interim @ a2227ecb superseded) ... NF-14 closed") and everything below this section up to the resumed-run results was **INTERIM**, not final. On Sat 2026-11-07 ~4:59 PM CT Security told Coordinator it was interim and not to close anything. That commit was missing its **race legs on throwaway pg (Q5, takeover vs commit/handoff, concurrent session start, lock stress), the 501fe3e2 control legs on PGlite and pg, the independent re-run of the earlier Security probes (incl. NF-18), and a per-line fresh+replay test for every E-line E1-E18**. The "PASS", "CLOSED" and "Final suite counts" statements below are therefore **SUPERSEDED**. No history was rewritten.
+> **Dispositions are final only in the resumed run (section "FINAL — RESUMED RUN on d0d25eb5" immediately below this block, Thu 2026-11-12 CT; the code SHA was retargeted from a2227ecb to d0d25eb5 on Nov 12 ~5:25 PM CT).** Until those sections state a final disposition for an item, treat that item as OPEN/interim. RG-016 and SEC-004 stay OPEN.
 > Box reboot Thu 2026-11-12 ~2:50 PM CT killed the earlier run's remaining work; recovered files were committed as `229c7705` ("partial, recovered after reboot", UNVERIFIED draft).
 
 
+**Recorded:** Thu 2026-11-12 ~6:35 PM CT (America/Chicago); the interim was 2026-11-07 ~5:00 PM CT.
+**Branch:** `task/P2-125s-security-recheck` (local, unpushed; see `git log -1`)
+**Target (final):** `d0d25eb5` = `a2227ecb` + P2-123e. **Control:** `501fe3e2`. **P2-123e baseline:** `a2227ecb`. Main ref `5e4537d1`.
+**Evidence:** `evidence/test-runs/2026-11-07-p2-125s-security-recheck/` (README has the full final section; `E1-E18-table.md`, `NEW-STRAND-HOLD.md`, `FINDINGS-NF19-NF20-NF21.md`, `diff-review-d0d25eb5.md`, `migration/0019-analysis.md`).
+**Local synthetic only. No push. Demo/5432/rideguard_cloud untouched. RG-016 and SEC-004 stay OPEN.**
+
+## Final dispositions @ `d0d25eb5`
+| Item | Disposition |
+|---|---|
+| NF-14 | **PASS** (closable): fresh, replay, races, 3 drivers; control reproduces forged 201 |
+| RF-5 E1–E18 | **PASS**, fresh + replay on every line x3 drivers; CODE-READ (not PASS): E4 edge path, E9 two alt-route reads; NF-19/OBS-9 ride on E5/E7/E17 |
+| C1 | **PASS** |
+| Q5 | **PASS** (races incl. jitter, 3 drivers) |
+| Q3/O2 | **PASS** |
+| Sessions / return-to-class | **PASS on invariants**; **NF-20 OPEN (pg deadlock, Medium proposed)** |
+| RCC INVALID_STATE | **PASS** (RCC 338/338) |
+| P2-120e / P2-123e | **Fixed at d0d25eb5, PASS x3 drivers** (baseline a2227ecb reproduces the 201; fixed = 403, nothing written; RTC-first races 24x2/12x3 0 accepted; old-key replay refused). **Not closed without the process.** |
+| NEW-STRAND-HOLD | **Retain does NOT fully recover (NO).** Policy residual for Chandra item 15, OPEN |
+| P2-120d ruling 1 | **AGREE**: only `delegation.state/version` written on refusal; flags: no audit row is written for the expiry; QR validate refusal stores an idempotency record; GET delegation and claim mint write on read |
+| Q-RTC1 (ruling 2) | fail-closed only |
+| P2-124b / p2096 area 1 | test-only **YES**; genuine guardian-bound **YES** |
+| Migration 0019 | additive, atomic, reversible; **fails loudly on duplicate operational sessions**; not code-only; read-only pre-apply query in `migration/0019-analysis.md` |
+| NF-18 | **Still PASS** (oracle 24/24 x3 + 150-round lock stress) |
+| Q-RF5-A/B, PF-2 | fail-closed verified only (unapproved) |
+| NF-20 | **OPEN, Medium (proposed)**: pg lock-order inversion, both commit routes vs return-to-class; persists after P2-123e; fix = advisory student lock before reservation row lock (candidate verified in scratch, 0 5xx) |
+| NF-21 | **OPEN, Low (proposed)**: pg same-key concurrent retry on driver-verifications / QR validate → 500 (+ duplicate verification row); **no relabel, no NF-14 bypass (measured)**; pre-existing; fix = `createIdempotentInTx` / `completeIdempotentOrReplay` (already in the codebase); ~38 other bare `completeIdempotent` sites not swept |
+| NF-19 / OBS-9 | **OPEN, Low / Info**: malformed UUID 500 on PGlite/pg; uppercase reservationId parity |
+| RG-016, SEC-004 | **OPEN** |
+
+## Counts (d0d25eb5)
+- Races (24x2, 12x3, 160-round stress): sql.js 16/16, PGlite 16/16, pg 16/17 (1 = NF-20); P2-123e races 5/5 x3; NF-14 5/5, 5/5, 5/6 (6th = NF-21); oracle 24/24 x3; strand/ruling1/p2096 all pass x3.
+- Suites: tsc 0; cloud-api 1486 = 1483 pass / 2 fail / 1 skip (**both the date-fragile `disposition-unknown-state-r4-p2-094` test, hard-coded 2026-11-12 = today's seed date; control 6/6, date-shifted 6/6; not a product regression**); RCC 338/338; teacher-web 285/285 (TAP); parent-web 79/79; contracts 253/0.
+
+## Demo restart: GO / NO-GO
+**Conditional GO** for a local synthetic demo restart on d0d25eb5 — **not code-only because of migration 0019**: (1) operator runs the read-only pre-apply query on the demo DB (expect 0 rows; Security did not touch the demo DB), (2) apply 0019 with the API stopped, (3) accept NF-19/20/21 (pg-only, non-authorization) and NEW-STRAND-HOLD (policy). **NO-GO** for production claims; RG-016/SEC-004 open.
+
+## Tip for Coordinator
+Integrate `task/P2-125s-security-recheck` (evidence + `tests/security` only; no product changes). Candidate fix diffs for NF-20/NF-21 are in `candidate-fixes/` for Backend to take or discard.
+
+---
+# (Below: INTERIM 2026-11-07 text, SUPERSEDED)
 **Recorded:** 2026-11-07 ~5:00 PM CT (America/Chicago)  
 **Branch tip:** see `git log -1` on `task/P2-125s-security-recheck`  
 **Target:** local main `a2227ecb`  
