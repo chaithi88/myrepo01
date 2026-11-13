@@ -1,0 +1,87 @@
+# RUN 2026-11-12 18:32:17 CST probe=tests/security/p2-125s2/p2-125s2-authz-revision.test.mts driver=pg expect=baseline target=501fe3e2 root=/workspace/rideguard-wt-security-p2125s-control/services/cloud-api
+[P2-049 TCP-PG GUARD OK] {"task":"P2-125s2","file":"/workspace/rideguard-wt-security-p2125s2/tests/security/p2-125s2/p2-125s2-authz-revision.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55892,"urlHost":"127.0.0.1","urlPort":55892,"url":"postgresql://rgsec:***@127.0.0.1:55892/rg_sec_p2125s2_5c4d4c22472d462b","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55892,"current_database":"rg_sec_p2125s2_5c4d4c22472d462b","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-11-13T00:32:18.389Z"}
+R2[pg/baseline] opened pg root=/workspace/rideguard-wt-security-p2125s-control/services/cloud-api
+R2[pg/baseline] T1 reserve rev=0 vs grant rev 1 => HELD-AT-CONTROL 409/STALE_AUTHORIZATION want 409/STALE_AUTHORIZATION
+R2[pg/baseline] T1 reserve rev=2 vs grant rev 1 => HELD-AT-CONTROL 409/STALE_AUTHORIZATION want 409/STALE_AUTHORIZATION
+R2[pg/baseline] T1 reserve rev=99 vs grant rev 1 => HELD-AT-CONTROL 409/STALE_AUTHORIZATION want 409/STALE_AUTHORIZATION
+R2[pg/baseline] T1 reserve rev=-1 vs grant rev 1 => HELD-AT-CONTROL 409/STALE_AUTHORIZATION want 409/STALE_AUTHORIZATION
+R2[pg/baseline] T1 non-integer 1.5 -> not 5xx (409/STALE_AUTHORIZATION) => HELD-AT-CONTROL 409/STALE_AUTHORIZATION
+R2[pg/baseline] T1 reserve rev=1 -> 200 (200/ok) => HELD-AT-CONTROL 200/ok
+R2[pg/baseline] T1 stored reservation revision == grant revision (server value equal at check time) => HELD-AT-CONTROL 
+▶ P2-125s2 authorization_revision [pg/baseline]
+  ✔ T1 reserve (delegation route): stale/forged revision refused 409 STALE_AUTHORIZATION, nothing written; correct revision accepted (96.202723ms)
+R2[pg/baseline] T2 delegate party reserve rev=2 refused => HELD-AT-CONTROL 409/STALE_AUTHORIZATION want 409/STALE_AUTHORIZATION
+R2[pg/baseline] T2 delegate reserve omitted rev -> 200 (200/ok) => HELD-AT-CONTROL 200/ok
+R2[pg/baseline] T2 omitted -> stored = grant revision (1) => HELD-AT-CONTROL 
+R2[pg/baseline] T2 guardian party reserve with rev=99 -> 200, value ignored (200/ok) => HELD-AT-CONTROL 200/ok
+R2[pg/baseline] T2 guardian reservation stores 0 (client value never persisted) => HELD-AT-CONTROL 
+  ✔ T2 reserve (party-neutral route): delegate stale revision refused; omitted defaults to grant revision; guardian party ignores client value (stores 0) (35.142244ms)
+R2[pg/baseline] T3 delegation: commit after grant revision moved 1->2 refused => HELD-AT-CONTROL 409/STALE_AUTHORIZATION want 409/STALE_AUTHORIZATION,VERSION_CONFLICT,STALE_REVISION
+R2[pg/baseline] T3 delegation: grant not consumed => HELD-AT-CONTROL {"state":"active","version":1,"rev":2,"c":null}
+R2[pg/baseline] T3 party: commit after grant revision moved 1->2 refused => HELD-AT-CONTROL 409/STALE_AUTHORIZATION want 409/STALE_AUTHORIZATION,VERSION_CONFLICT,STALE_REVISION
+R2[pg/baseline] T3 party: grant not consumed => HELD-AT-CONTROL {"state":"active","version":1,"rev":2,"c":null}
+  ✔ T3 commit compares reservation revision to the CURRENT grant revision (live code, both routes); a mismatch consumes nothing (50.357752ms)
+R2[pg/baseline] T4 delegation: creator revoke -> 200 (200/ok) => HELD-AT-CONTROL 200/ok
+R2[pg/baseline] T4 delegation: revoke bumped revision to 2 => HELD-AT-CONTROL 
+R2[pg/baseline] T4 delegation: commit of the pre-revoke reservation refused => HELD-AT-CONTROL 409/GRANT_REVOKED want 409/GRANT_REVOKED,GRANT_NOT_ACTIVE,STALE_AUTHORIZATION,VISIT_MISMATCH
+R2[pg/baseline] T4 delegation: grant still revoked, never consumed => HELD-AT-CONTROL {"state":"revoked","version":2,"rev":2,"c":null}
+R2[pg/baseline] T4 delegation: new reserve with the OLD revision 1 refused => HELD-AT-CONTROL 409/VISIT_MISMATCH want 409/STALE_AUTHORIZATION,GRANT_NOT_ACTIVE,GRANT_REVOKED,VISIT_MISMATCH
+R2[pg/baseline] T4 delegation: new reserve with the CURRENT revision 2 refused (state, not revision, blocks) => HELD-AT-CONTROL 409/VISIT_MISMATCH want 409/GRANT_NOT_ACTIVE,GRANT_REVOKED,VISIT_MISMATCH
+R2[pg/baseline] T4 party: creator revoke -> 200 (200/ok) => HELD-AT-CONTROL 200/ok
+R2[pg/baseline] T4 party: revoke bumped revision to 2 => HELD-AT-CONTROL 
+R2[pg/baseline] T4 party: commit of the pre-revoke reservation refused => HELD-AT-CONTROL 409/VISIT_MISMATCH want 409/GRANT_REVOKED,GRANT_NOT_ACTIVE,STALE_AUTHORIZATION,VISIT_MISMATCH
+R2[pg/baseline] T4 party: grant still revoked, never consumed => HELD-AT-CONTROL {"state":"revoked","version":2,"rev":2,"c":null}
+R2[pg/baseline] T4 party: new reserve with the OLD revision 1 refused => HELD-AT-CONTROL 409/VISIT_MISMATCH want 409/STALE_AUTHORIZATION,GRANT_NOT_ACTIVE,GRANT_REVOKED,VISIT_MISMATCH
+R2[pg/baseline] T4 party: new reserve with the CURRENT revision 2 refused (state, not revision, blocks) => HELD-AT-CONTROL 409/VISIT_MISMATCH want 409/GRANT_NOT_ACTIVE,GRANT_REVOKED,VISIT_MISMATCH
+R2[pg/baseline] verification on revoked delegation rev=1 -> 201/ok
+R2[pg/baseline] T4 handoff after revoke (verification 201/ok) refused 403, dismissal unchanged => HELD-AT-CONTROL 403/AUTHORIZATION_INVALID
+  ✔ T4 revoke: a reservation made before revoke cannot commit; stale/new revision cannot reserve a revoked grant; verification+handoff cannot rescue (109.851196ms)
+R2[pg/baseline] T5 commit after creator restricted refused => HELD-AT-CONTROL 409/VISIT_MISMATCH want 403|409
+R2[pg/baseline] T5 reserve with the correct revision after creator restricted refused => HELD-AT-CONTROL 409/VISIT_MISMATCH want 403|409
+  ✔ T5 restriction after reserve / before reserve: current-state eligibility recomputed regardless of revision (38.530681ms)
+R2[pg/baseline] T6 verification with forged revision 99 (grant rev 1) is refused => REPRODUCED-GAP 201/ok
+R2[pg/baseline] T6 verification with forged revision 0 (grant rev 1) is refused => REPRODUCED-GAP 201/ok
+R2[pg/baseline] T6 verification with forged revision -5 (grant rev 1) is refused => REPRODUCED-GAP 201/ok
+R2[pg/baseline] T6 person_ref is server-resolved (== delegation id) regardless of the forged revision (no relabel) => HELD-AT-CONTROL {"person_ref":"a1d4e7b9-010d-430b-97f0-7231e2337c96","rev":99}
+R2[pg/baseline] T6 stored revision equals the forged client value 99 (documents the gap) => HELD-AT-CONTROL {"person_ref":"a1d4e7b9-010d-430b-97f0-7231e2337c96","rev":99}
+R2[pg/baseline] T6 verification list echo => N/A listVerificationsForVisit (verificationService.ts:116) has no route in register.ts: the stored revision is never returned except in the POST response itself
+R2[pg/baseline] T6 handoff with a verification whose revision != committed revision -> 403 DRIVER_VERIFICATION_REQUIRED => HELD-AT-CONTROL 403/DRIVER_VERIFICATION_REQUIRED
+R2[pg/baseline] T6 control: honest revision 1 -> verification 201/ok + handoff 200/ok => HELD-AT-CONTROL 201/ok 200/ok
+  ✔ T6 verification: client revision is stored unvalidated (the gap); handoff compare protects delegate path only against honest staleness (48.577473ms)
+R2[pg/baseline] T7 guardian-party verification with revision 12345 stores a server value (0/null) or is refused (observed 201/ok) => REPRODUCED-GAP 201/ok
+R2[pg/baseline] T7 guardian handoff succeeds irrespective of revision (not compared, per OpenAPI) (200/ok) => HELD-AT-CONTROL 200/ok
+  ✔ T7 guardian party: client revision is irrelevant to decisions but persisted as evidence (20.33276ms)
+R2[pg/baseline] T8 verification authorizationRevision=1.5 is a 4xx (integer required by OpenAPI), never 5xx and never stored (observed 500/INTERNAL stored=-) => REPRODUCED-GAP 500/INTERNAL
+R2[pg/baseline] T8 verification authorizationRevision=2^31 is a 4xx (integer required by OpenAPI), never 5xx and never stored (observed 500/INTERNAL stored=-) => REPRODUCED-GAP 500/INTERNAL
+R2[pg/baseline] T8 verification authorizationRevision=2^53 is a 4xx (integer required by OpenAPI), never 5xx and never stored (observed 500/INTERNAL stored=-) => REPRODUCED-GAP 500/INTERNAL
+R2[pg/baseline] T8 verification authorizationRevision="Infinity" is a 4xx (integer required by OpenAPI), never 5xx and never stored (observed 500/INTERNAL stored=-) => REPRODUCED-GAP 500/INTERNAL
+R2[pg/baseline] T8 verification authorizationRevision="1e400" is a 4xx (integer required by OpenAPI), never 5xx and never stored (observed 500/INTERNAL stored=-) => REPRODUCED-GAP 500/INTERNAL
+R2[pg/baseline] T8 verification authorizationRevision="" is a 4xx (integer required by OpenAPI), never 5xx and never stored (observed 201/ok stored=0) => REPRODUCED-GAP 201/ok
+R2[pg/baseline] T8 verification authorizationRevision=true is a 4xx (integer required by OpenAPI), never 5xx and never stored (observed 201/ok stored=1) => REPRODUCED-GAP 201/ok
+R2[pg/baseline] T8 verification authorizationRevision=[7] is a 4xx (integer required by OpenAPI), never 5xx and never stored (observed 201/ok stored=7) => REPRODUCED-GAP 201/ok
+R2[pg/baseline] T8 verification authorizationRevision="7" is a 4xx (integer required by OpenAPI), never 5xx and never stored (observed 201/ok stored=7) => REPRODUCED-GAP 201/ok
+R2[pg/baseline] T8 verification authorizationRevision=null is a 4xx (integer required by OpenAPI), never 5xx and never stored (observed 400/INVALID_VERIFICATION stored=-) => HELD-AT-CONTROL 400/INVALID_VERIFICATION
+R2[pg/baseline] T8 verification authorizationRevision="abc" is a 4xx (integer required by OpenAPI), never 5xx and never stored (observed 400/INVALID_VERIFICATION stored=-) => HELD-AT-CONTROL 400/INVALID_VERIFICATION
+R2[pg/baseline] T8 matrix: 1.5=>500/INTERNAL stored=- | 2^31=>500/INTERNAL stored=- | 2^53=>500/INTERNAL stored=- | "Infinity"=>500/INTERNAL stored=- | "1e400"=>500/INTERNAL stored=- | ""=>201/ok stored=0 | true=>201/ok stored=1 | [7]=>201/ok stored=7 | "7"=>201/ok stored=7 | null=>400/INVALID_VERIFICATION stored=- | "abc"=>400/INVALID_VERIFICATION stored=-
+  ✔ T8 malformed revision values on driver-verification (robustness / input validation) (63.937036ms)
+R2[pg/baseline] T9 first verification 201/ok => HELD-AT-CONTROL 201/ok
+R2[pg/baseline] T9 replay of key with revision 99 -> 409 IDEMPOTENCY_KEY_REUSE, no write (observed 409/IDEMPOTENCY_KEY_REUSE; changed none) => HELD-AT-CONTROL 409/IDEMPOTENCY_KEY_REUSE
+R2[pg/baseline] T9 exact replay returns the original verification (201/ok) => HELD-AT-CONTROL 201/ok
+R2[pg/baseline] T9 audit row exists for the verification and carries no authorization revision field => HELD-AT-CONTROL {"before_state":null,"after_state":null,"reason":null}
+R2[pg/baseline] T9 reserve same key different revision -> 409 IDEMPOTENCY_KEY_REUSE (409/IDEMPOTENCY_KEY_REUSE) => HELD-AT-CONTROL 200/ok 409/IDEMPOTENCY_KEY_REUSE
+  ✔ T9 idempotency/audit poisoning: same key with a different revision is rejected; audit row carries no client revision (46.062613ms)
+R2[pg/baseline] T10 tally {"revoke-vs-reserveD: revoke=200/confirmed op=409/VISIT_MISMATCH end=revoked":21,"revoke-vs-reserveP: revoke=200/confirmed op=409/VISIT_MISMATCH end=revoked":22,"revoke-vs-commitD: revoke=200/confirmed op=409/GRANT_REVOKED end=revoked":22,"revoke-vs-commitP: revoke=200/confirmed op=409/VISIT_MISMATCH end=revoked":15,"revoke-vs-reserveD: revoke=200/confirmed op=200/ok end=revoked":9,"revoke-vs-reserveD: reservation-on-revoked-grant-exists -> commit 409/GRANT_REVOKED":9,"revoke-vs-reserveP: revoke=200/confirmed op=200/ok end=revoked":6,"revoke-vs-reserveP: reservation-on-revoked-grant-exists -> commit 409/VISIT_MISMATCH":6,"revoke-vs-commitP: revoke=200/confirmed op=409/GRANT_REVOKED end=revoked":11,"revoke-vs-reserveP: revoke=200/confirmed op=409/STALE_AUTHORIZATION end=revoked":2,"revoke-vs-commitD: revoke=200/confirmed op=200/ok end=consumed":2,"revoke-vs-commitD: revoke=200/confirmed op=409/VISIT_MISMATCH end=revoked":3,"revoke-vs-commitD: revoke=409/VERSION_CONFLICT op=200/ok end=consumed":3,"revoke-vs-commitP: revoke=409/VERSION_CONFLICT op=200/ok end=consumed":2,"revoke-vs-commitP: revoke=200/already_committed op=200/ok end=consumed":1,"revoke-vs-commitP: revoke=200/confirmed op=200/ok end=consumed":1}
+R2[pg/baseline] T10 120 racing pairs: no 5xx, no commit on a revoked grant (0 violations) => HELD-AT-CONTROL 
+R2[pg/baseline] NF22 120 racing pairs: a revoke that answers 200/confirmed implies the grant is revoked (spec 05:26: if commit wins the parent must see already_committed) - 3 lost-update responses => REPRODUCED-GAP revoke-vs-commitD#5 revoke=200 revocationStatus=confirmed parentStatus=revoked but grant ended consumed (commit 200/ok, rev=1, link=set); revoke-vs-commitD#17 revoke=200 revocationStatus=confirmed parentStatus=revoked but grant ended consumed (commit 200/ok, rev=1, link=set); revoke-vs-commitP#27 revoke=200 revocationStatus=confirmed parentStatus=revoked but grant ended consumed (commit 200/ok, rev=1, link=set)
+R2[pg/baseline] BAD(0)=[]
+  ✔ T10 TOCTOU races: revoke vs reserve (both routes), revoke vs commit - a release never lands on a revoked grant (1399.683311ms)
+✔ P2-125s2 authorization_revision [pg/baseline] (2251.398567ms)
+ℹ tests 10
+ℹ suites 1
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2463.406589
+# EXIT 0 2026-11-12 18:32:20 CST
