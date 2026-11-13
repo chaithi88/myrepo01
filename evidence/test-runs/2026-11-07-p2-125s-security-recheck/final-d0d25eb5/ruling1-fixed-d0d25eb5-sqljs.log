@@ -1,0 +1,55 @@
+# RUN 2026-11-12 18:04:44 CST probe=tests/security/p2-125s-r2-ruling1.test.mts driver=sqljs expect=fixed target=d0d25eb5 root=/workspace/rideguard-wt-security-p2125s-final/services/cloud-api
+RULING1[sqljs/fixed] opened sqljs root=/workspace/rideguard-wt-security-p2125s-final/services/cloud-api
+RULING1[sqljs/fixed] INVENTORY {"case":"reserve-release (delegate) after takeover + window past","status":409,"code":"VISIT_MISMATCH","tablesChanged":["delegation(2->2)"],"delegationColsChanged":["state","version"],"delegation":"active/v1->expired/v2","secondRequestStatus":409,"secondRequestWrites":[]}
+RULING1[sqljs/fixed] RULING1 reserve-release (delegate) after takeover + window past: refusal status ok (409/VISIT_MISMATCH) => PASS 409/VISIT_MISMATCH
+RULING1[sqljs/fixed] RULING1 reserve-release (delegate) after takeover + window past: tables written by the refused request = [delegation(2->2)]; delegation cols=[state,version] (active/v1->expired/v2); nothing beyond delegation (+audit_event) => PASS BEYOND: 
+RULING1[sqljs/fixed] RULING1 reserve-release (delegate) after takeover + window past: identical second refusal writes NOTHING (none) => PASS 
+▶ P2-125s ruling 1 write inventory (sqljs, fixed)
+  ✔ reserve-release (delegate) after takeover + window past (39.233093ms)
+RULING1[sqljs/fixed] INVENTORY {"case":"reserve-release (delegate), window past, no takeover","status":409,"code":"VISIT_MISMATCH","tablesChanged":["delegation(3->3)"],"delegationColsChanged":["state","version"],"delegation":"active/v1->expired/v2","secondRequestStatus":409,"secondRequestWrites":[]}
+RULING1[sqljs/fixed] RULING1 reserve-release (delegate), window past, no takeover: refusal status ok (409/VISIT_MISMATCH) => PASS 409/VISIT_MISMATCH
+RULING1[sqljs/fixed] RULING1 reserve-release (delegate), window past, no takeover: tables written by the refused request = [delegation(3->3)]; delegation cols=[state,version] (active/v1->expired/v2); nothing beyond delegation (+audit_event) => PASS BEYOND: 
+RULING1[sqljs/fixed] RULING1 reserve-release (delegate), window past, no takeover: identical second refusal writes NOTHING (none) => PASS 
+  ✔ reserve-release (delegate), window past, no takeover (15.687023ms)
+RULING1[sqljs/fixed] INVENTORY {"case":"commit-consumption (delegate) after takeover + window past (uncommitted reservation existed)","status":409,"code":"RESERVATION_EXPIRED","tablesChanged":[],"delegationColsChanged":[],"delegation":"active/v1->active/v1","secondRequestStatus":409,"secondRequestWrites":[]}
+RULING1[sqljs/fixed] RULING1 commit-consumption (delegate) after takeover + window past (uncommitted reservation existed): refusal status ok (409/RESERVATION_EXPIRED) => PASS 409/RESERVATION_EXPIRED
+RULING1[sqljs/fixed] RULING1 commit-consumption (delegate) after takeover + window past (uncommitted reservation existed): tables written by the refused request = [none]; delegation cols=[none] (active/v1->active/v1); nothing beyond delegation (+audit_event) => PASS BEYOND: 
+RULING1[sqljs/fixed] RULING1 commit-consumption (delegate) after takeover + window past (uncommitted reservation existed): identical second refusal writes NOTHING (none) => PASS 
+  ✔ commit-consumption (delegate) after takeover + window past (uncommitted reservation existed) (19.697959ms)
+RULING1[sqljs/fixed] INVENTORY {"case":"commit-consumption (delegate), window past, no takeover","status":409,"code":"GRANT_NOT_ACTIVE","tablesChanged":[],"delegationColsChanged":[],"delegation":"active/v1->active/v1","secondRequestStatus":409,"secondRequestWrites":[]}
+RULING1[sqljs/fixed] RULING1 commit-consumption (delegate), window past, no takeover: refusal status ok (409/GRANT_NOT_ACTIVE) => PASS 409/GRANT_NOT_ACTIVE
+RULING1[sqljs/fixed] RULING1 commit-consumption (delegate), window past, no takeover: tables written by the refused request = [none]; delegation cols=[none] (active/v1->active/v1); nothing beyond delegation (+audit_event) => PASS BEYOND: 
+RULING1[sqljs/fixed] RULING1 commit-consumption (delegate), window past, no takeover: identical second refusal writes NOTHING (none) => PASS 
+  ✔ commit-consumption (delegate), window past, no takeover (17.317999ms)
+RULING1[sqljs/fixed] INVENTORY {"case":"driver-verifications for the delegate, window past","status":403,"code":"AUTHORIZATION_INVALID","tablesChanged":[],"delegationColsChanged":[],"delegation":"active/v1->active/v1","secondRequestStatus":403,"secondRequestWrites":[]}
+RULING1[sqljs/fixed] RULING1 driver-verifications for the delegate, window past: refusal status ok (403/AUTHORIZATION_INVALID) => PASS 403/AUTHORIZATION_INVALID
+RULING1[sqljs/fixed] RULING1 driver-verifications for the delegate, window past: tables written by the refused request = [none]; delegation cols=[none] (active/v1->active/v1); nothing beyond delegation (+audit_event) => PASS BEYOND: 
+RULING1[sqljs/fixed] RULING1 driver-verifications for the delegate, window past: identical second refusal writes NOTHING (none) => PASS 
+  ✔ driver-verifications for the delegate, window past (14.692289ms)
+RULING1[sqljs/fixed] INVENTORY {"case":"QR validate (fresh), window past","status":200,"code":"GRANT_EXPIRED","tablesChanged":["delegation(7->7)","idempotency_record(10->11)"],"delegationColsChanged":["state","version"],"delegation":"active/v1->expired/v2","secondRequestStatus":200,"secondRequestWrites":["idempotency_record(11->12)"]}
+RULING1[sqljs/fixed] RULING1 QR validate (fresh), window past: refusal status ok (200/valid:false:GRANT_EXPIRED) => PASS 200/valid:false:GRANT_EXPIRED
+RULING1[sqljs/fixed] RULING1 NOTE QR validate refusal is a 200 valid:false and stores an idempotency_record (same for any 2xx); not a 4xx
+RULING1[sqljs/fixed] RULING1 QR validate (fresh), window past: tables written by the refused request = [delegation(7->7),idempotency_record(10->11)]; delegation cols=[state,version] (active/v1->expired/v2); nothing beyond delegation (+audit_event) => PASS BEYOND: 
+RULING1[sqljs/fixed] RULING1 QR validate (fresh), window past: identical second refusal writes NOTHING except one more idempotency_record (a fresh key each call; QR validate stores its valid:false 200 by design) (idempotency_record(11->12)) => PASS idempotency_record(11->12)
+  ✔ QR validate (fresh), window past (14.956903ms)
+RULING1[sqljs/fixed] INVENTORY {"case":"claim presentation mint (unauthenticated token route), window past","status":200,"code":null,"tablesChanged":["delegation(8->8)"],"delegationColsChanged":["state","version"],"delegation":"active/v1->expired/v2","secondRequestStatus":200,"secondRequestWrites":[]}
+RULING1[sqljs/fixed] RULING1 claim presentation mint (unauthenticated token route), window past: refusal status ok (200/expired) => PASS 200/expired
+RULING1[sqljs/fixed] RULING1 claim presentation mint (unauthenticated token route), window past: tables written by the refused request = [delegation(8->8)]; delegation cols=[state,version] (active/v1->expired/v2); nothing beyond delegation (+audit_event) => PASS BEYOND: 
+RULING1[sqljs/fixed] RULING1 claim presentation mint (unauthenticated token route), window past: identical second refusal writes NOTHING (none) => PASS 
+  ✔ claim presentation mint (unauthenticated token route), window past (18.030659ms)
+RULING1[sqljs/fixed] INVENTORY {"case":"GET /v1/delegations/:id (creator guardian), window past","status":200,"code":null,"tablesChanged":["delegation(9->9)"],"delegationColsChanged":["state","version"],"delegation":"active/v1->expired/v2","secondRequestStatus":200,"secondRequestWrites":[]}
+RULING1[sqljs/fixed] RULING1 GET /v1/delegations/:id (creator guardian), window past: refusal status ok (200/ok) => PASS 200/ok
+RULING1[sqljs/fixed] RULING1 GET /v1/delegations/:id (creator guardian), window past: tables written by the refused request = [delegation(9->9)]; delegation cols=[state,version] (active/v1->expired/v2); nothing beyond delegation (+audit_event) => PASS BEYOND: 
+RULING1[sqljs/fixed] RULING1 GET /v1/delegations/:id (creator guardian), window past: identical second refusal writes NOTHING (none) => PASS 
+RULING1[sqljs/fixed] BAD(0)=[]
+  ✔ GET /v1/delegations/:id (creator guardian), window past (13.799152ms)
+✔ P2-125s ruling 1 write inventory (sqljs, fixed) (266.310408ms)
+ℹ tests 8
+ℹ suites 1
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 462.71109
+# EXIT 0 2026-11-12 18:04:45 CST

@@ -1,0 +1,50 @@
+# RUN 2026-11-12 18:03:03 CST probe=tests/security/p2-125s-r2-ruling1.test.mts driver=pg expect=baseline target=501fe3e2 root=/workspace/rideguard-wt-security-p2125s-control/services/cloud-api
+[P2-049 TCP-PG GUARD OK] {"task":"P2-125s","file":"/workspace/rideguard-wt-security-p2125s/tests/security/p2-125s-r2-ruling1.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55891,"urlHost":"127.0.0.1","urlPort":55891,"url":"postgresql://rgsec:***@127.0.0.1:55891/rg_sec_p2125s_6ac89b121b0f49a9","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55891,"current_database":"rg_sec_p2125s_6ac89b121b0f49a9","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql"],"at":"2026-11-13T00:03:03.667Z"}
+RULING1[pg/baseline] opened pg root=/workspace/rideguard-wt-security-p2125s-control/services/cloud-api
+RULING1[pg/baseline] RULING1 reserve-release (delegate) after takeover + window past => N/A guardian-takeover route absent at this target (404/ok)
+▶ P2-125s ruling 1 write inventory (pg, baseline)
+  ✔ reserve-release (delegate) after takeover + window past (27.782159ms)
+RULING1[pg/baseline] INVENTORY {"case":"reserve-release (delegate), window past, no takeover","status":409,"code":"VISIT_MISMATCH","tablesChanged":["delegation(3->3)"],"delegationColsChanged":["state","version"],"delegation":"active/v1->expired/v2","secondRequestStatus":409,"secondRequestWrites":[]}
+RULING1[pg/baseline] RULING1 reserve-release (delegate), window past, no takeover: refusal status ok (409/VISIT_MISMATCH) => HELD-AT-CONTROL 409/VISIT_MISMATCH
+RULING1[pg/baseline] RULING1 reserve-release (delegate), window past, no takeover: tables written by the refused request = [delegation(3->3)]; delegation cols=[state,version] (active/v1->expired/v2); nothing beyond delegation (+audit_event) => HELD-AT-CONTROL BEYOND: 
+RULING1[pg/baseline] RULING1 reserve-release (delegate), window past, no takeover: identical second refusal writes NOTHING (none) => HELD-AT-CONTROL 
+  ✔ reserve-release (delegate), window past, no takeover (52.670677ms)
+RULING1[pg/baseline] RULING1 commit-consumption (delegate) after takeover + window past (uncommitted reservation existed) => N/A guardian-takeover route absent at this target (404/ok)
+  ✔ commit-consumption (delegate) after takeover + window past (uncommitted reservation existed) (15.673596ms)
+RULING1[pg/baseline] INVENTORY {"case":"commit-consumption (delegate), window past, no takeover","status":409,"code":"GRANT_NOT_ACTIVE","tablesChanged":[],"delegationColsChanged":[],"delegation":"active/v1->active/v1","secondRequestStatus":409,"secondRequestWrites":[]}
+RULING1[pg/baseline] RULING1 commit-consumption (delegate), window past, no takeover: refusal status ok (409/GRANT_NOT_ACTIVE) => HELD-AT-CONTROL 409/GRANT_NOT_ACTIVE
+RULING1[pg/baseline] RULING1 commit-consumption (delegate), window past, no takeover: tables written by the refused request = [none]; delegation cols=[none] (active/v1->active/v1); nothing beyond delegation (+audit_event) => HELD-AT-CONTROL BEYOND: 
+RULING1[pg/baseline] RULING1 commit-consumption (delegate), window past, no takeover: identical second refusal writes NOTHING (none) => HELD-AT-CONTROL 
+  ✔ commit-consumption (delegate), window past, no takeover (41.458677ms)
+RULING1[pg/baseline] INVENTORY {"case":"driver-verifications for the delegate, window past","status":201,"code":null,"tablesChanged":["audit_event(5->6)","driver_verification(1->2)","idempotency_record(7->8)"],"delegationColsChanged":[],"delegation":"active/v1->active/v1","secondRequestStatus":201,"secondRequestWrites":["audit_event(6->7)","driver_verification(2->3)","idempotency_record(8->9)"]}
+RULING1[pg/baseline] RULING1 driver-verifications for the delegate, window past: refusal status ok (201/ok) => REPRODUCED-GAP 201/ok
+RULING1[pg/baseline] RULING1 driver-verifications for the delegate, window past: tables written by the refused request = [audit_event(5->6),driver_verification(1->2),idempotency_record(7->8)]; delegation cols=[none] (active/v1->active/v1); nothing beyond delegation (+audit_event) => REPRODUCED-GAP BEYOND: audit_event(5->6),driver_verification(1->2),idempotency_record(7->8)
+RULING1[pg/baseline] RULING1 driver-verifications for the delegate, window past: identical second refusal writes NOTHING (audit_event(6->7),driver_verification(2->3),idempotency_record(8->9)) => REPRODUCED-GAP audit_event(6->7),driver_verification(2->3),idempotency_record(8->9)
+  ✔ driver-verifications for the delegate, window past (30.120044ms)
+RULING1[pg/baseline] INVENTORY {"case":"QR validate (fresh), window past","status":200,"code":"GRANT_EXPIRED","tablesChanged":["delegation(7->7)","idempotency_record(10->11)"],"delegationColsChanged":["state","version"],"delegation":"active/v1->expired/v2","secondRequestStatus":200,"secondRequestWrites":["idempotency_record(11->12)"]}
+RULING1[pg/baseline] RULING1 QR validate (fresh), window past: refusal status ok (200/valid:false:GRANT_EXPIRED) => HELD-AT-CONTROL 200/valid:false:GRANT_EXPIRED
+RULING1[pg/baseline] RULING1 NOTE QR validate refusal is a 200 valid:false and stores an idempotency_record (same for any 2xx); not a 4xx
+RULING1[pg/baseline] RULING1 QR validate (fresh), window past: tables written by the refused request = [delegation(7->7),idempotency_record(10->11)]; delegation cols=[state,version] (active/v1->expired/v2); nothing beyond delegation (+audit_event) => HELD-AT-CONTROL BEYOND: 
+RULING1[pg/baseline] RULING1 QR validate (fresh), window past: identical second refusal writes NOTHING except one more idempotency_record (a fresh key each call; QR validate stores its valid:false 200 by design) (idempotency_record(11->12)) => HELD-AT-CONTROL idempotency_record(11->12)
+  ✔ QR validate (fresh), window past (31.735797ms)
+RULING1[pg/baseline] INVENTORY {"case":"claim presentation mint (unauthenticated token route), window past","status":200,"code":null,"tablesChanged":["delegation(8->8)"],"delegationColsChanged":["state","version"],"delegation":"active/v1->expired/v2","secondRequestStatus":200,"secondRequestWrites":[]}
+RULING1[pg/baseline] RULING1 claim presentation mint (unauthenticated token route), window past: refusal status ok (200/expired) => HELD-AT-CONTROL 200/expired
+RULING1[pg/baseline] RULING1 claim presentation mint (unauthenticated token route), window past: tables written by the refused request = [delegation(8->8)]; delegation cols=[state,version] (active/v1->expired/v2); nothing beyond delegation (+audit_event) => HELD-AT-CONTROL BEYOND: 
+RULING1[pg/baseline] RULING1 claim presentation mint (unauthenticated token route), window past: identical second refusal writes NOTHING (none) => HELD-AT-CONTROL 
+  ✔ claim presentation mint (unauthenticated token route), window past (37.945443ms)
+RULING1[pg/baseline] INVENTORY {"case":"GET /v1/delegations/:id (creator guardian), window past","status":200,"code":null,"tablesChanged":["delegation(9->9)"],"delegationColsChanged":["state","version"],"delegation":"active/v1->expired/v2","secondRequestStatus":200,"secondRequestWrites":[]}
+RULING1[pg/baseline] RULING1 GET /v1/delegations/:id (creator guardian), window past: refusal status ok (200/ok) => HELD-AT-CONTROL 200/ok
+RULING1[pg/baseline] RULING1 GET /v1/delegations/:id (creator guardian), window past: tables written by the refused request = [delegation(9->9)]; delegation cols=[state,version] (active/v1->expired/v2); nothing beyond delegation (+audit_event) => HELD-AT-CONTROL BEYOND: 
+RULING1[pg/baseline] RULING1 GET /v1/delegations/:id (creator guardian), window past: identical second refusal writes NOTHING (none) => HELD-AT-CONTROL 
+RULING1[pg/baseline] BAD(0)=[]
+  ✔ GET /v1/delegations/:id (creator guardian), window past (30.678558ms)
+✔ P2-125s ruling 1 write inventory (pg, baseline) (551.188064ms)
+ℹ tests 8
+ℹ suites 1
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 762.277868
+# EXIT 0 2026-11-12 18:03:04 CST
