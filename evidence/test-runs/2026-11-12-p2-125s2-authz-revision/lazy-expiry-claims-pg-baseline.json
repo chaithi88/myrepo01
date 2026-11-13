@@ -1,0 +1,462 @@
+{
+ "driver": "pg",
+ "expect": "baseline",
+ "root": "/workspace/rideguard-wt-security-p2125s-control/services/cloud-api",
+ "bad": [],
+ "rec": {
+  "A1": {
+   "steps": [
+    {
+     "step": "GET by creator on a past-window active grant -> 200 state=expired (200/ok expired)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "200/ok",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "ONLY the delegation row changed (state active->expired, version 1->2, authorization_revision unchanged)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "delegation",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "expiry transition leaves an audit_event (actor system, before/after state, version) (tables changed: delegation)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "delegation"
+    },
+    {
+     "step": "the row records WHEN it expired (an expired_at/updated_at column) - columns: id,tenant_id,school_id,student_id,delegate_name,delegate_contact,school_date,window_start,window_end,creator_user_id,authorization_revision,state,consumption_release_commit_id,version,created_at",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "id,tenant_id,school_id,student_id,delegate_name,delegate_contact,school_date,window_start,window_end,creator_user_id,authorization_revision,state,consumption_release_commit_id,version,created_at"
+    },
+    {
+     "step": "an outbox/event row exists for the expiry (delegation.expired event)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "delegation"
+    },
+    {
+     "step": "second GET after the flip writes nothing (idempotent, no version drift)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "none",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "A2": {
+   "steps": [
+    {
+     "step": "POST /v1/delegations (create) writes an audit_event (201/ok; audit rows +0)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "201/ok"
+    },
+    {
+     "step": "the revoke reason (required by the API) is persisted in a durable audit/state record (found in: nowhere)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": ""
+    },
+    {
+     "step": "POST /v1/delegations/:id/revoke writes an audit_event (200/ok; audit rows +0)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "200/ok"
+    },
+    {
+     "step": "delegation-route reserve-release writes an audit_event (200/ok; +0)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "200/ok"
+    },
+    {
+     "step": "delegation-route commit-consumption writes an audit_event (200/ok; +0)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "200/ok"
+    },
+    {
+     "step": "party-neutral reserve writes release.reserve audit (200/ok; +1)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "200/ok",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "party-neutral commit writes release.commit audit (200; +1)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "200/ok",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "A3": {
+   "steps": [
+    {
+     "step": "precondition: grant still state=active (never flipped)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "commit of a reservation whose grant window closed (grant unflipped) refused (409/GRANT_NOT_ACTIVE) and not consumed",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "409/GRANT_NOT_ACTIVE",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "QR validate on the unflipped past-window grant -> valid:false (200/valid:false:GRANT_EXPIRED)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "200/valid:false:GRANT_EXPIRED",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "reserve (delegation route) refused on an unflipped past-window grant",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "409/VISIT_MISMATCH want 403|409|410",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "party-route commit after the window closed (unflipped) refused (409/GRANT_NOT_ACTIVE) and grant not consumed (active)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "409/GRANT_NOT_ACTIVE",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "public claim mint on unflipped past-window grant: no presentation (200/expired outcome=expired)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "200/expired",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "A4": {
+   "steps": [
+    {
+     "step": "refused commit writes at most delegation (state expired); no reservation/consumption/dismissal/audit write",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "none",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "A5": {
+   "steps": [
+    {
+     "step": "60 race rounds: no 5xx, terminal state expired/version 2/revision 1, no consumption after window_end (0 violations)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ],
+   "tally": {
+    "burst end=expired v=2 rev=1": 30,
+    "commit-vs-expire: get=200 commit=409/GRANT_NOT_ACTIVE end=expired": 30
+   }
+  },
+  "B1": {
+   "steps": [
+    {
+     "step": "1272 forged requests (GET/approve/mint/renew): zero tables changed (changed: none), zero 5xx (0)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "none",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "every forged token resolves to the single neutral outcome (invalid/denied) - nothing about the real grant leaks",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "{\"GET:200/invalid\":317,\"approve:200/invalid\":317,\"mint:200/invalid\":317,\"renew:200/invalid\":317,\"GET:414/FST_ERR_MAX_PARAM_LENGTH\":1,\"approve:414/FST_ERR_MAX_PARAM_LENGTH\":1,\"mint:414/FST_ERR_MAX_PARAM_LENGTH\":1,\"renew:414/FST_ERR_MAX_PARAM_LENGTH\":1}",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "a staff Authorization header on the public route changes nothing about authorization (200/expired; grant expired)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "200/expired",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "claim/grant school mismatch -> denied (200/denied denied/denied), no write (changed none), grant stays active",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "none",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "B2": {
+   "steps": [
+    {
+     "step": "per-IP cap: first 90 -> 200, then 429 (observed 90x200 10x429), rows unchanged (none)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,429,429,429,429,429,429,429,429,429,429",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "a different IP is not collaterally limited (200)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "per-claim cap: 30 ok then 429 even from rotating IPs (30x200 2x429)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "rate-limiter state is bounded/evicted (claimHits entries after 3000 distinct invalid tokens = 3000; never pruned unless the same token returns)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "claimHits=3000"
+    },
+    {
+     "step": "entries from expired windows are evicted (claimHits.size 10 min later = 3001)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "claimHits=3001"
+    }
+   ]
+  },
+  "B3": {
+   "steps": [
+    {
+     "step": "write inventory matches the intended set (GET: lazy-expire delegation only; approve: delegation_claim only when eligible+unapproved; mint/renew: qr_presentation only when eligible+approved) and nothing mints for any non-eligible state (0 violations)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ],
+   "matrix": [
+    "eligible/GET: 200 eligible presentation=no writes=none",
+    "eligible/approve: 200 eligible presentation=no writes=none",
+    "eligible/mint: 200 eligible presentation=yes writes=qr_presentation",
+    "eligible/renew: 200 eligible presentation=yes writes=qr_presentation",
+    "eligible-unapproved/GET: 200 eligible presentation=no writes=none",
+    "eligible-unapproved/approve: 200 eligible presentation=no writes=delegation_claim",
+    "eligible-unapproved/mint: 403 ACCESS_NOT_APPROVED presentation=no writes=none",
+    "eligible-unapproved/renew: 403 ACCESS_NOT_APPROVED presentation=no writes=none",
+    "active-past-window/GET: 200 expired presentation=no writes=delegation",
+    "active-past-window/approve: 200 expired presentation=no writes=delegation",
+    "active-past-window/mint: 200 expired presentation=no writes=delegation",
+    "active-past-window/renew: 200 expired presentation=no writes=delegation",
+    "before-window/GET: 200 wrong-window presentation=no writes=none",
+    "before-window/approve: 200 wrong-window presentation=no writes=none",
+    "before-window/mint: 200 wrong-window presentation=no writes=none",
+    "before-window/renew: 200 wrong-window presentation=no writes=none",
+    "revoked/GET: 200 revoked presentation=no writes=none",
+    "revoked/approve: 200 revoked presentation=no writes=none",
+    "revoked/mint: 200 revoked presentation=no writes=none",
+    "revoked/renew: 200 revoked presentation=no writes=none",
+    "consumed/GET: 200 consumed presentation=no writes=none",
+    "consumed/approve: 200 consumed presentation=no writes=none",
+    "consumed/mint: 200 consumed presentation=no writes=none",
+    "consumed/renew: 200 consumed presentation=no writes=none",
+    "expired-state/GET: 200 expired presentation=no writes=none",
+    "expired-state/approve: 200 expired presentation=no writes=none",
+    "expired-state/mint: 200 expired presentation=no writes=none",
+    "expired-state/renew: 200 expired presentation=no writes=none",
+    "claim-expired/GET: 200 expired presentation=no writes=none",
+    "claim-expired/approve: 200 expired presentation=no writes=none",
+    "claim-expired/mint: 200 expired presentation=no writes=none",
+    "claim-expired/renew: 200 expired presentation=no writes=none"
+   ]
+  },
+  "B4": {
+   "steps": [
+    {
+     "step": "first GET (flips) and second GET (no write) return byte-identical bodies except generatedAt (flip state not observable) - v2->v2",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "{\"claimTokenFingerprint\":\"4c04117c20a3\",\"outcome\":\"expired\",\"schoolName\":\"Oakridge Elementary (synthetic)\",\"schoolDate\":\"2026-11-12\",\"windowLabel\":\"Thu, Nov 12, 2026, 4:39 PM – Thu, Nov 12, 2026, 6:38",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "unflipped-expired and flipped-expired are indistinguishable (same outcome and fields)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "expired",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "10 concurrent public GETs on one past-window grant: all 200, one flip (version 2), no 5xx (expired v2)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "{\"state\":\"expired\",\"version\":2,\"rev\":1,\"c\":null}",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "token-bearing responses carry Cache-Control: no-store (claim GET: cache-control=(none) etag=(none) last-modified=(none) vary=Origin; mint POST: cache-control=(none) etag=(none) last-modified=(none) vary=Origin)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "cache-control=(none) etag=(none) last-modified=(none) vary=Origin"
+    }
+   ],
+   "timingMs": {
+    "invalid": "0.14",
+    "validNoWrite": "1.06",
+    "firstFlip": "1.33"
+   },
+   "headers": {
+    "claimGet": "cache-control=(none) etag=(none) last-modified=(none) vary=Origin",
+    "delegationGet": "cache-control=(none) etag=(none) last-modified=(none) vary=Origin",
+    "mint": "cache-control=(none) etag=(none) last-modified=(none) vary=Origin"
+   }
+  },
+  "B5": {
+   "steps": [
+    {
+     "step": "other guardian, same school: 404/NOT_FOUND and no write (changed none)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "404/NOT_FOUND none",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "staff role (RCC): 403/ROLE_DENIED and no write (changed none)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "403/ROLE_DENIED none",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "verifier role: 403/ROLE_DENIED and no write (changed none)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "403/ROLE_DENIED none",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "creator, wrong school header: 403/CROSS_SCHOOL_DENIED and no write (changed none)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "403/CROSS_SCHOOL_DENIED none",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "malformed id: 500/INTERNAL and no write (changed none)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "500/INTERNAL none",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "restricted creator: 200/ok and no expiry write (changed delegation)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "200/ok delegation",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "creator GET -> 200 expired (the only principal that can trigger the by-id write) (200/ok)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "GET list is creator-scoped: only the creator's own rows are written (25/25), nothing else (changed delegation)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "delegation",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "a read request does not perform up to N unaudited, non-transactional row writes (list wrote 25 rows; sequential UPDATEs, no tx)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "25 writes in one GET"
+    }
+   ],
+   "uppercaseOwn": "pg: 200/ok"
+  },
+  "B6": {
+   "steps": [
+    {
+     "step": "per-claim cap bounds row growth: 30 mints stored, 429 after (rows=30)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "30",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "sequential mints leave exactly ONE live presentation (rolling renewal invalidates priors, spec 05:18) (live=1)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "1",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "concurrent mints: no 5xx",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ],
+   "concurrentLive": [
+    1,
+    12,
+    12,
+    9,
+    12,
+    12
+   ]
+  },
+  "NF23": {
+   "steps": [
+    {
+     "step": "12 concurrent mints leave exactly one live presentation and unique key_version (live per round: 1,12,12,9,12,12; dup-key_version rounds 6/6) - spec 05:18 'replacement invalidates prior active presentations'",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "live=1,12,12,9,12,12"
+    }
+   ]
+  },
+  "B7": {
+   "steps": [
+    {
+     "step": "mint inside the window -> presentation (200/eligible)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "200/eligible",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "presentation expiry is capped at window_end (spec 05:14 \"rolling renewal while the underlying grant remains valid\") (outlives by 56003 ms)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "56003ms"
+    },
+    {
+     "step": "staff QR validate AFTER window_end with the still-unexpired presentation -> valid:false (200/valid:false:GRANT_EXPIRED)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "200/valid:false:GRANT_EXPIRED",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "mint/renew after window_end -> no presentation (expired)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "200/expired",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "claim expires_at unchanged by mint/approve; grant ended expired (never revived to active)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "expired",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "B8": {
+   "steps": [
+    {
+     "step": "25 rounds: any presentation minted concurrently with a revoke is unusable; no reserve/validate success on the revoked grant (0 violations)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ],
+   "tally": {
+    "revoke=200 mint=200/revoked end=revoked": 10,
+    "revoke=200 mint=200/eligible+pres end=revoked": 15
+   }
+  },
+  "B9": {
+   "steps": [
+    {
+     "step": "no pass is minted for a child marked absent (outcome=eligible, presentation=yes)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "eligible"
+    },
+    {
+     "step": "downstream reserve refuses 409 STUDENT_UNAVAILABLE for a child marked absent (200/ok)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "200/ok",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "no pass is minted for a child marked dismissed_other_method (outcome=eligible, presentation=yes)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "eligible"
+    },
+    {
+     "step": "downstream reserve refuses 409 STUDENT_UNAVAILABLE for a child marked dismissed_other_method (200/ok)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "200/ok",
+     "expectGapAtControl": false
+    }
+   ],
+   "validateAfterMint": "dismissed_other_method: 200/ok valid=true"
+  }
+ }
+}
