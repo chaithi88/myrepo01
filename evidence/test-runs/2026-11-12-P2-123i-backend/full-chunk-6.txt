@@ -1,0 +1,89 @@
+# CHUNK 6 exit=0 2026-11-12 18:41:52 CST
+▶ P2-058 dismissal/batch row-count + responsible staff (sqljs)
+  ▶ D-1 hold/retain guarded update
+    ✔ 5d repro: handoff commits between hold pre-check and its tx → hold 409, state stays release_authorized, nothing written (32.107771ms)
+    ✔ 5d reverse: hold commits between handoff pre-check and its tx → handoff 409, no release commit/visit written (7.922163ms)
+    ✔ 5c hold vs hold: winner kept, loser 409/INVALID_TRANSITION, one audit, no duplicate state_version, no overwrite (7.180473ms)
+    ✔ 5c retain vs hold: winner kept, loser 409/STALE_VERSION, one audit, no duplicate state_version, no overwrite (6.958536ms)
+    ✔ 5c hold vs retain: winner kept, loser 409/INVALID_TRANSITION, one audit, no duplicate state_version, no overwrite (11.795333ms)
+    ✔ retain vs retain: winner kept, loser 409/INVALID_TRANSITION, one audit, no duplicate state_version, no overwrite (6.132215ms)
+    ✔ parallel holds/retains on one row: exactly one 200, others 409, one audit (36.492936ms)
+    ✔ success response is the row as written (matches the list) (7.881735ms)
+  ✔ D-1 hold/retain guarded update (117.522565ms)
+  ▶ D-1 batch lock/stage/exit guarded update
+    ✔ lock: competing lock commits first → 409 INVALID_TRANSITION, one version bump, no idempotency success (7.477672ms)
+    ✔ lock: version moved, same state → 409 STALE_VERSION, state unchanged (4.279872ms)
+    ✔ stage: competing stage commits first → 409, student staged once, no signal command (9.837313ms)
+    ✔ stage: version moved → 409 STALE_VERSION, no student staged (rollback) (3.956223ms)
+    ✔ authorize-exit: control succeeds with one signal command; version moved in window → 409, no signal command, visit unchanged (6.590402ms)
+    ✔ parallel locks: exactly one 200 (29.955093ms)
+  ✔ D-1 batch lock/stage/exit guarded update (62.547604ms)
+  ▶ D-2 listDismissals service-level role gate
+    ✔ guardian / device_adapter / no-role actor called directly → 403 ROLE_DENIED; staff ok; snapshot still works (6.451683ms)
+  ✔ D-2 listDismissals service-level role gate (6.613704ms)
+  ▶ D-3/D-4 responsible staff
+    ✔ deactivated app_user (membership active) → 422 on hold and retain, nothing written (4.701081ms)
+    ✔ responsible staff deactivated between pre-check and tx → 422, nothing written (in-tx re-check) (8.057607ms)
+    ✔ non-uuid responsibleStaffId → 422 RESPONSIBLE_STAFF_INVALID (not 500) on hold and retain, nothing written (14.21555ms)
+  ✔ D-3/D-4 responsible staff (27.231346ms)
+✔ P2-058 dismissal/batch row-count + responsible staff (sqljs) (330.911585ms)
+▶ P2-058 dismissal/batch row-count + responsible staff (pglite)
+  ▶ D-1 hold/retain guarded update
+    ✔ 5d repro: handoff commits between hold pre-check and its tx → hold 409, state stays release_authorized, nothing written (48.585058ms)
+    ✔ 5d reverse: hold commits between handoff pre-check and its tx → handoff 409, no release commit/visit written (35.491325ms)
+    ✔ 5c hold vs hold: winner kept, loser 409/INVALID_TRANSITION, one audit, no duplicate state_version, no overwrite (27.166254ms)
+    ✔ 5c retain vs hold: winner kept, loser 409/STALE_VERSION, one audit, no duplicate state_version, no overwrite (22.046229ms)
+    ✔ 5c hold vs retain: winner kept, loser 409/INVALID_TRANSITION, one audit, no duplicate state_version, no overwrite (22.125496ms)
+    ✔ retain vs retain: winner kept, loser 409/INVALID_TRANSITION, one audit, no duplicate state_version, no overwrite (26.665116ms)
+    ✔ parallel holds/retains on one row: exactly one 200, others 409, one audit (156.896191ms)
+    ✔ success response is the row as written (matches the list) (29.700666ms)
+  ✔ D-1 hold/retain guarded update (369.310818ms)
+  ▶ D-1 batch lock/stage/exit guarded update
+    ✔ lock: competing lock commits first → 409 INVALID_TRANSITION, one version bump, no idempotency success (27.097672ms)
+    ✔ lock: version moved, same state → 409 STALE_VERSION, state unchanged (15.529435ms)
+    ✔ stage: competing stage commits first → 409, student staged once, no signal command (26.636342ms)
+    ✔ stage: version moved → 409 STALE_VERSION, no student staged (rollback) (21.042735ms)
+    ✔ authorize-exit: control succeeds with one signal command; version moved in window → 409, no signal command, visit unchanged (30.732328ms)
+    ✔ parallel locks: exactly one 200 (160.436384ms)
+  ✔ D-1 batch lock/stage/exit guarded update (281.918992ms)
+  ▶ D-2 listDismissals service-level role gate
+    ✔ guardian / device_adapter / no-role actor called directly → 403 ROLE_DENIED; staff ok; snapshot still works (24.867036ms)
+  ✔ D-2 listDismissals service-level role gate (25.00246ms)
+  ▶ D-3/D-4 responsible staff
+    ✔ deactivated app_user (membership active) → 422 on hold and retain, nothing written (17.099335ms)
+    ✔ responsible staff deactivated between pre-check and tx → 422, nothing written (in-tx re-check) (34.540403ms)
+    ✔ non-uuid responsibleStaffId → 422 RESPONSIBLE_STAFF_INVALID (not 500) on hold and retain, nothing written (41.786613ms)
+  ✔ D-3/D-4 responsible staff (93.675617ms)
+✔ P2-058 dismissal/batch row-count + responsible staff (pglite) (2513.937565ms)
+▶ P2-094 RG-016 PRD-009.2 DISPOSITION_INCOMPLETE details (sqljs)
+  ✔ contract fixtures behave as Architect froze them (sanity for this validator copy) (1.487158ms)
+  ✔ school_admin close: 409 body validates against DispositionIncompleteError + ErrorBody and the contract rules (4.280828ms)
+  ✔ complete list, count, order (case tie → studentId), stored state, generic message (2.09638ms)
+  ✔ no other-school student and no PII beyond the name (keys closed; no guardian/contact/external id) (2.864277ms)
+  ✔ refusal writes nothing: session version/status, audit_event and idempotency_record unchanged (3.64161ms)
+  ✔ non-close role keeps 403 ROLE_DENIED with no details; other school admin gets 404 with no details (4.052837ms)
+  ✔ HELD_STAFF_REQUIRED only after completeness passes (and carries no details) (4.55918ms)
+✔ P2-094 RG-016 PRD-009.2 DISPOSITION_INCOMPLETE details (sqljs) (124.158383ms)
+▶ P2-094 RG-016 PRD-009.2 DISPOSITION_INCOMPLETE details (pglite)
+  ✔ contract fixtures behave as Architect froze them (sanity for this validator copy) (0.819618ms)
+  ✔ school_admin close: 409 body validates against DispositionIncompleteError + ErrorBody and the contract rules (6.81039ms)
+  ✔ complete list, count, order (case tie → studentId), stored state, generic message (5.847837ms)
+  ✔ no other-school student and no PII beyond the name (keys closed; no guardian/contact/external id) (6.210061ms)
+  ✔ refusal writes nothing: session version/status, audit_event and idempotency_record unchanged (12.477781ms)
+  ✔ non-close role keeps 403 ROLE_DENIED with no details; other school admin gets 404 with no details (7.664563ms)
+  ✔ HELD_STAFF_REQUIRED only after completeness passes (and carries no details) (13.817354ms)
+✔ P2-094 RG-016 PRD-009.2 DISPOSITION_INCOMPLETE details (pglite) (1867.910824ms)
+▶ P2-094 R2 remainingStudents order by UTF-16 code units (sqljs)
+  ✔ 409 list is in code-unit order of lower-cased names, then studentId; differs from localeCompare order (5.249429ms)
+✔ P2-094 R2 remainingStudents order by UTF-16 code units (sqljs) (147.243944ms)
+▶ P2-094 R2 remainingStudents order by UTF-16 code units (pglite)
+  ✔ 409 list is in code-unit order of lower-cased names, then studentId; differs from localeCompare order (8.792284ms)
+✔ P2-094 R2 remainingStudents order by UTF-16 code units (pglite) (1870.977918ms)
+ℹ tests 52
+ℹ suites 14
+ℹ pass 52
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3124.43936

@@ -92,6 +92,10 @@ async function loadDelegation(
   actor: ActorContext,
   delegationId: string,
 ): Promise<DelegationRow> {
+  // NF-19: refuse a non-UUID path id with the existing 404 before the uuid column read (pg/PGlite 500).
+  if (typeof delegationId !== 'string' || !UUID_RE.test(delegationId)) {
+    throw new ApiError(404, 'NOT_FOUND', 'Delegation not found');
+  }
   const row = await db.get<DelegationRow>(
     `SELECT * FROM delegation WHERE id = ? AND school_id = ?`,
     [delegationId, actor.schoolId],
@@ -105,6 +109,9 @@ async function loadSessionMode(
   actor: ActorContext,
   sessionId: string,
 ): Promise<{ mode: string; school_id: string; school_date: string }> {
+  if (typeof sessionId !== 'string' || !UUID_RE.test(sessionId)) {
+    throw new ApiError(404, 'NOT_FOUND', 'Session not found');
+  }
   const session = await db.get<{ mode: string; school_id: string; status: string; school_date: unknown }>(
     `SELECT mode, school_id, status, school_date FROM dismissal_session WHERE id = ? AND school_id = ?`,
     [sessionId, actor.schoolId],
@@ -657,6 +664,10 @@ export async function reserveRelease(
   },
   idempotencyKey: string,
 ) {
+  // NF-19: existing 404 NOT_FOUND, before any uuid-column read of delegation_id (pg/PGlite 500).
+  if (typeof delegationId !== 'string' || !UUID_RE.test(delegationId)) {
+    throw new ApiError(404, 'NOT_FOUND', 'Delegation not found');
+  }
   await assertStudentAvailable(db, actor.schoolId, body.sessionId, body.studentId);
   // P2-088 round 4 (NF-5 on the delegation route): stored key scoped to (actor, student, visit), same
   // as the party-neutral route; lookup also matches delegation, student and visit.
@@ -729,9 +740,9 @@ export async function reserveRelease(
   // P2-059a/c: re-check visit binding inside the write transaction; rejection writes nothing.
   try {
   await db.transaction(async () => {
-    // P2-101 NF-9: serialize with QR validate / guardian arrival on this (visit, student) party.
-    await lockVisitParty(db, visitId, body.studentId);
+    // NF-20: advisory student lock first, then the visit-party row lock (same global order as return-to-class).
     await lockStudentRelease(db, actor.schoolId, body.studentId);
+    await lockVisitParty(db, visitId, body.studentId);
     await assertStudentAvailable(db,actor.schoolId,body.sessionId,body.studentId);
     const party = await assertEnhancedVisitBinding(db, actor, {
       visitId,
@@ -803,6 +814,9 @@ export async function commitConsumption(
   if (!isCanonicalLowerUuid((body as { reservationId?: unknown } | null | undefined)?.reservationId)) {
     throw new ApiError(422, 'VALIDATION', 'reservationId must be a uuid');
   }
+  if (typeof delegationId !== 'string' || !UUID_RE.test(delegationId)) {
+    throw new ApiError(404, 'NOT_FOUND', 'Delegation not found');
+  }
   return await db.transaction(async () => {
     // Protocol-level idempotency: prior commit for this key
     const priorRes = await db.get<ReservationRow>(
@@ -836,8 +850,15 @@ export async function commitConsumption(
       };
     }
 
-    // P2-088 NF-4: lock the reservation row before reading it (same as the party-neutral commit).
+    // P2-088 NF-4 / NF-20: advisory per-student lock FIRST (same order as return-to-class), then the
+    // reservation row lock (portable no-op UPDATE). A pre-read of student_id is unlocked; the row
+    // lock still serializes commit vs commit, and the advisory lock serializes with return-to-class.
     if (isUuid(body.reservationId)) {
+      const preD = await db.get<{ student_id: string }>(
+        `SELECT student_id FROM release_reservation WHERE id = ? AND school_id = ?`,
+        [body.reservationId, actor.schoolId],
+      );
+      if (preD) await lockStudentRelease(db, actor.schoolId, String(preD.student_id));
       await db.run(`UPDATE release_reservation SET expires_at = expires_at WHERE id = ? AND school_id = ?`, [body.reservationId, actor.schoolId]);
     }
     const reservation = await db.get<ReservationRow>(
@@ -1180,9 +1201,9 @@ export async function reserveVisitRelease(
 
   try {
   await db.transaction(async () => {
-    // P2-101 NF-9: serialize with QR validate / guardian arrival on this (visit, student) party.
-    await lockVisitParty(db, visitId, studentId);
+    // NF-20: advisory student lock first, then the visit-party row lock (same global order as return-to-class).
     await lockStudentRelease(db, actor.schoolId, studentId);
+    await lockVisitParty(db, visitId, studentId);
     const { party, revision } = await check();
     await db.run(
       `INSERT INTO release_reservation
@@ -1252,9 +1273,14 @@ export async function commitReservation(
 
   try {
     return await db.transaction(async () => {
-      // P2-088 NF-4: take the reservation row lock first (portable no-op UPDATE; pg row lock, sql.js /
-      // PGlite are single-writer). A concurrent loser waits here, then reads the winner's commit and
-      // fails with 409 ALREADY_CONSUMED instead of a later party-check code.
+      // P2-088 NF-4 / NF-20: advisory per-student lock FIRST (same order as return-to-class), then the
+      // reservation row lock. A concurrent loser waits, then reads the winner's commit and fails with
+      // 409 ALREADY_CONSUMED instead of a later party-check code.
+      const preLock = await db.get<{ student_id: string }>(
+        `SELECT student_id FROM release_reservation WHERE id = ? AND school_id = ?`,
+        [reservationId, actor.schoolId],
+      );
+      if (preLock) await lockStudentRelease(db, actor.schoolId, String(preLock.student_id));
       await db.run(`UPDATE release_reservation SET expires_at = expires_at WHERE id = ? AND school_id = ?`, [reservationId, actor.schoolId]);
       const r = await db.get<PartyReservationRow>(
         `SELECT * FROM release_reservation WHERE id = ? AND school_id = ?`,
