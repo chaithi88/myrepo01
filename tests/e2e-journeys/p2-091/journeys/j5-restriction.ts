@@ -23,7 +23,7 @@ function setup(prefix: string, st: Record<string, any>): StepDef[] {
       fn: async (c) => { const r = c.note('commit', await post(`/v1/release-reservations/${st.reservationId}/commit-consumption`, ACT.pickup, {})); expectStatus(r, 200); st.releaseCommitId = r.body.releaseCommitId;
         st.d0 = await rccDismissalRow(S, D); } },
     { id: `${prefix}.04`, title: 'Driver verification AFTER the commit (product endpoint) -> 201', oracle: 'specs/05; TASK-P2-101 NF-10 order (commit party, then verify, then handoff)',
-      fn: async (c) => { const r = c.note('verify', await verify(V, S)); expectStatus(r, 201); st.verificationId = r.body.verificationId ?? r.body.id; } },
+      fn: async (c) => { const r = c.note('verify', await verify(V, S, ACT.avery)); expectStatus(r, 201); st.verificationId = r.body.verificationId ?? r.body.id; } },
   ];
 }
 

@@ -123,7 +123,7 @@ export const J1B: JourneyModule = {
         fn: async () => { st.err1 = await refusedAuthorize('no driver verification'); await shot('07-refused-no-verification');
           const http = await lastHandoff(); check(http?.status === 403 && http?.code === 'DRIVER_VERIFICATION_REQUIRED', `server response ${JSON.stringify(http)}`); } },
       { id: 'J1B.08', title: 'UI NEGATIVE: driver verification recorded (API) but authorized_driver row INACTIVE -> Authorize refused; Physical STAYS disabled; dismissal unchanged (403 AUTHORIZATION_INVALID); row restored', oracle: 'OpenAPI authorizeHandoff P2-097b "Authorized-driver row (Enhanced, as built)"; recordDriverVerification',
-        fn: async (c) => { const v = c.note('verify', await verify(V, S, 'p2091-j1b-driver')); expectStatus(v, 201, undefined, 'driver-verifications');
+        fn: async (c) => { const v = c.note('verify', await verify(V, S, ACT.avery)); expectStatus(v, 201, undefined, 'driver-verifications');
           await setAuthorizedDriverStatus(ctx.db, ST, 'inactive');
           try { check(await activeAuthorizedDrivers(ctx.db, ST) === 0, 'authorized_driver still active');
             st.err2 = await refusedAuthorize('no active authorized_driver'); await shot('08-refused-no-authorized-driver');

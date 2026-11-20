@@ -72,7 +72,7 @@ export const J1: JourneyModule = {
           expectStatus(r, 403, 'DRIVER_VERIFICATION_REQUIRED', 'handoff naming the pre-party (seeded) verification');
           const d = await rccDismissalRow(S, D); check(d.state === 'ready_for_pickup' && d.version === st.d0.version && !d.releaseCommitId, `dismissal changed: ${d.state} v${d.version}`); } },
       { id: 'J1.06', title: 'Staff driver verification on the visit AFTER the commit (enhanced_verifier, product endpoint) -> 201', oracle: 'specs/05 Enhanced staff verification; OpenAPI recordDriverVerification ("Only enhanced_verifier can record one", P2-097b)',
-        fn: async (c) => { const r = c.note('verify', await verify(V, S)); expectStatus(r, 201, undefined, 'driver-verifications'); st.verificationId = r.body.verificationId ?? r.body.id; check(st.verificationId, 'verificationId'); } },
+        fn: async (c) => { const r = c.note('verify', await verify(V, S, ACT.avery)); expectStatus(r, 201, undefined, 'driver-verifications'); st.verificationId = r.body.verificationId ?? r.body.id; check(st.verificationId, 'verificationId'); } },
       { id: 'J1.07', title: 'NEGATIVE (no active authorized_driver row): fixture sets Jordan\'s rows inactive; verified+committed handoff -> 403 AUTHORIZATION_INVALID, nothing written; row restored', oracle: 'OpenAPI authorizeHandoff P2-097b "Authorized-driver row (Enhanced, as built)": "requires an active authorized_driver row for the dismissal\'s student at this school ... Missing -> 403 AUTHORIZATION_INVALID"',
         fn: async (c) => { await setAuthorizedDriverStatus(ctx.db, ST, 'inactive');
           try { check(await activeAuthorizedDrivers(ctx.db, ST) === 0, 'fixture failed to deactivate authorized_driver');
