@@ -74,6 +74,7 @@ type ReservationRow = {
   expires_at: string;
   invalidated_at?: unknown;
   release_commit_id: string | null;
+  visit_party_id?: string | null;
 };
 
 function httpStatusForCode(code: string): number {
@@ -772,6 +773,17 @@ export async function reserveRelease(
         expiresAt,
       ],
     );
+    // P2-123j / P2-120f AU-2: delegation-route release.reserve, same helper as the
+    // party-neutral route, with route:'delegation'. Replays (existing/unique race) write nothing.
+    await auditRelease(db, actor, 'release.reserve', reservationId, body.sessionId, {
+      reservationId,
+      partyType: 'delegate',
+      visitPartyId: party.visitPartyId,
+      studentId: body.studentId,
+      visitId,
+      delegationId,
+      route: 'delegation',
+    }, 1);
   });
   } catch (err) {
     // P2-088 NF-8: concurrent same-actor/same-key reserve — the loser replays the winner's row.
@@ -995,6 +1007,20 @@ export async function commitConsumption(
       if (isUniqueViolation(err)) throwDecision('ALREADY_CONSUMED', 'A release is already committed for this visit and student');
       throw err;
     }
+
+    // P2-123j / P2-120f AU-2: delegation-route release.commit after the guarded
+    // reservation UPDATE. Replays and lost races write nothing (already returned or threw).
+    await auditRelease(db, actor, 'release.commit', String(reservation.id), commitSessionId, {
+      reservationId: String(reservation.id),
+      releaseCommitId,
+      partyType: 'delegate',
+      visitPartyId: reservation.visit_party_id ? String(reservation.visit_party_id) : null,
+      studentId: commitStudentId,
+      visitId: commitVisitId,
+      delegationId,
+      delegationVersion: Number(after.version),
+      route: 'delegation',
+    }, 2);
 
     return {
       releaseCommitId,

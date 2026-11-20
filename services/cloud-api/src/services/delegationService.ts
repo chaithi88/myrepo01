@@ -16,6 +16,7 @@ import { sha256 } from '../util/hash.js';
 import { eligibleStudentIds, guardianEligibility, isActiveInterval, parseStringArray, toInstantMs } from './guardianService.js';
 import { assertSchoolDate } from '../util/schoolDate.js';
 import { isoTs, schoolDateOnly } from '../util/dbTime.js';
+import { insertSuccessAuditEvent } from '../util/auditEvent.js';
 
 const delegationUuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function assertDelegationId(id:string):void{if(!delegationUuid.test(id))throw new ApiError(404,'NOT_FOUND','Delegation not found');}
@@ -162,12 +163,38 @@ export async function lazyExpireDelegation(
   if (!sm.ok) {
     return load();
   }
-  await db.run(
-    `UPDATE delegation SET state = 'expired', version = ?
-     WHERE id = ? AND state = 'active' AND version = ?`,
-    [sm.version, grant.id, grant.version],
-  );
-  return load();
+  // P2-123j / P2-120f AU-1: CAS + audit in one transaction (joins the caller tx).
+  // INSERT only when the UPDATE changed exactly one row. A refused caller (e.g.
+  // revoke 409) rolls the flip and the audit row back together.
+  const detectedAt = now.toISOString();
+  return await db.transaction(async () => {
+    const upd = await db.run(
+      `UPDATE delegation SET state = 'expired', version = ?
+       WHERE id = ? AND state = 'active' AND version = ?`,
+      [sm.version, grant.id, grant.version],
+    );
+    if (upd.changes === 1) {
+      await insertSuccessAuditEvent(db, {
+        tenantId: String(grant.tenant_id),
+        schoolId: String(grant.school_id),
+        actorId: 'system-lazy-expire',
+        action: 'delegation.expired',
+        entityType: 'delegation',
+        entityId: String(grant.id),
+        reason: 'window_end_passed',
+        stateVersion: sm.version,
+        beforeState: { state: 'active', version: Number(grant.version) },
+        afterState: {
+          state: 'expired',
+          version: sm.version,
+          windowEnd: isoTs(grant.window_end),
+          detectedAt,
+        },
+        recordedAt: detectedAt,
+      });
+    }
+    return load();
+  });
 }
 
 async function requireLinkedWithCreatePerm(
@@ -359,6 +386,31 @@ export async function createDelegation(
 
     const row = await db.get<DelegationRow>(`SELECT * FROM delegation WHERE id = ?`, [id]);
     if (!row) throw new ApiError(500, 'INTERNAL', 'Delegation insert failed');
+    // P2-123j / P2-120f AU-2: delegation.created in the same transaction, after the
+    // claim insert. Never include delegate_name, delegate_contact, the claim token,
+    // its hash, or the claim id. Idempotent replay in register.ts never re-enters here.
+    await insertSuccessAuditEvent(db, {
+      tenantId: actor.tenantId,
+      schoolId: actor.schoolId,
+      actorId: actor.actorId,
+      action: 'delegation.created',
+      entityType: 'delegation',
+      entityId: String(row.id),
+      reason: null,
+      stateVersion: 1,
+      beforeState: null,
+      afterState: {
+        state: 'active',
+        version: 1,
+        authorizationRevision: 1,
+        studentId: String(row.student_id),
+        schoolDate: schoolDateOnly(row.school_date),
+        windowStart: isoTs(row.window_start),
+        windowEnd: isoTs(row.window_end),
+        actorRole: 'guardian',
+      },
+      recordedAt: now,
+    });
     // P2-103 (PF-1): same normalization as windowEnd (the request value echoed in its own form before).
     return toDto(row, { claimToken, claimExpiresAt: isoTs(body.windowEnd) });
   });
@@ -466,6 +518,30 @@ export async function revokeDelegation(
       }
       throw new ApiError(409, 'VERSION_CONFLICT', 'expectedVersion mismatch');
     }
+
+    // P2-123j / P2-120f AU-2: delegation.revoked only after the CAS changed exactly
+    // one row. already_committed and refusals write no audit row (Q-C OPEN).
+    await insertSuccessAuditEvent(db, {
+      tenantId: actor.tenantId,
+      schoolId: actor.schoolId,
+      actorId: actor.actorId,
+      action: 'delegation.revoked',
+      entityType: 'delegation',
+      entityId: String(row.id),
+      reason: body.reason.trim(),
+      stateVersion: sm.version,
+      beforeState: {
+        state: 'active',
+        version: Number(row.version),
+        authorizationRevision: Number(row.authorization_revision),
+      },
+      afterState: {
+        state: 'revoked',
+        version: sm.version,
+        authorizationRevision: Number(row.authorization_revision) + 1,
+        actorRole: 'guardian',
+      },
+    });
 
     return {
       delegationId: String(row.id),
