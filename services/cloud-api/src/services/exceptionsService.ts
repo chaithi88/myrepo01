@@ -570,6 +570,10 @@ async function loadCase(
   schoolId: string,
   exceptionId: string,
 ): Promise<CaseRow | undefined> {
+  // NF-19: existing 404 NOT_FOUND at callers, before the uuid column read (pg/PGlite 500).
+  if (typeof exceptionId !== 'string' || !isUuid(exceptionId)) {
+    return undefined;
+  }
   return db.get<CaseRow>(
     `${CASE_SELECT} WHERE c.id = ? AND c.school_id = ?`,
     [exceptionId, schoolId],

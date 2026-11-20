@@ -516,11 +516,15 @@ async function boundDriverVerification(
   verificationId: string | null | undefined,
   commit: CommittedConsumption | null,
 ): Promise<boolean> {
+  // NF-19: a malformed verificationId is treated as no bound verification (existing
+  // 403 DRIVER_VERIFICATION_REQUIRED), not a uuid-column 500 on pg/PGlite.
   const vers = verificationId
-    ? await db.all<{ id: string; person_ref:string; authorization_revision: number; recorded_at: unknown }>(
-        `SELECT id, person_ref, authorization_revision, recorded_at FROM driver_verification WHERE id = ? AND visit_id = ?`,
-        [verificationId, visitId],
-      )
+    ? (typeof verificationId === 'string' && UUID_TEXT_RE.test(verificationId)
+        ? await db.all<{ id: string; person_ref:string; authorization_revision: number; recorded_at: unknown }>(
+            `SELECT id, person_ref, authorization_revision, recorded_at FROM driver_verification WHERE id = ? AND visit_id = ?`,
+            [verificationId, visitId],
+          )
+        : [])
     : await db.all<{ id: string; person_ref:string; authorization_revision: number; recorded_at: unknown }>(
         `SELECT id, person_ref, authorization_revision, recorded_at FROM driver_verification WHERE visit_id = ?`,
         [visitId],

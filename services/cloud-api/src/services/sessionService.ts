@@ -107,19 +107,15 @@ async function assertOperationalSlot(db:DbClient,row:SessionRow):Promise<void>{
  if(other) throw sessionDateActive();
 }
 
+const SESSION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function startSession(
   db: DbClient,
   actor: ActorContext,
   sessionId: string,
   expectedVersion: number,
 ) {
-  const row = await db.get<SessionRow>(
-    `SELECT * FROM dismissal_session WHERE id = ? AND school_id = ? AND tenant_id = ?`,
-    [sessionId, actor.schoolId, actor.tenantId],
-  );
-  if (!row) {
-    throw new ApiError(404, 'SESSION_NOT_FOUND', 'Session not found in school scope');
-  }
+  const row = await getSessionScoped(db, actor, sessionId);
   if (Number(row.version) !== expectedVersion) {
     throw new ApiError(
       409,
@@ -174,8 +170,6 @@ export async function startSession(
     return toSessionDto(updated);
   });
 }
-
-const SESSION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function getSessionScoped(
   db: DbClient, actor: ActorContext, sessionId: string): Promise<SessionRow>  {

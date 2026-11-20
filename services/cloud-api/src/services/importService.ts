@@ -519,6 +519,10 @@ async function loadJob(
   actor: ActorContext,
   importId: string,
 ): Promise<Record<string, unknown>> {
+  // NF-19: existing 404 IMPORT_NOT_FOUND, before the uuid column read (pg/PGlite 500).
+  if (typeof importId !== 'string' || !UUID_TEXT_RE.test(importId)) {
+    throw new ApiError(404, 'IMPORT_NOT_FOUND', 'Import job not found in school scope');
+  }
   const row = await db.get<Record<string, unknown>>(
     `SELECT id, tenant_id, school_id, created_by_user_id, source_filename, checksum_sha256,
             importer_version, status, csv_text, preview_json, commit_result_json,
@@ -699,6 +703,8 @@ async function createPendingInvitation(
   });
   return id;
 }
+
+const UUID_TEXT_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function createImport(
   db: DbClient,

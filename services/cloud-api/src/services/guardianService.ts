@@ -156,12 +156,18 @@ function latestFirst(a: RelRowDb, b: RelRowDb): number {
  * Returns the most recent active row; permissions = union over the active (all unrestricted) rows.
  * Does not expand household / siblings.
  */
+const UUID_TEXT_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function requireActiveRelationship(
   db: DbClient,
   actor: ActorContext,
   studentId: string,
   opts: { onRestricted?: 'pickup_restricted' | 'denied'; requirePermission?: string } = {},
 ): Promise<RelationshipRow> {
+  // NF-19: existing 403 RELATIONSHIP_REQUIRED, before the uuid column read (pg/PGlite 500).
+  if (typeof studentId !== 'string' || !UUID_TEXT_RE.test(studentId)) {
+    throw new ApiError(403, 'RELATIONSHIP_REQUIRED', 'No active guardian-student relationship');
+  }
   const now = new Date();
   const eligibility = await guardianEligibility(db, actor.schoolId, actor.actorId, studentId, now);
   const rows = eligibility !== 'ineligible'
@@ -745,6 +751,11 @@ export async function decideInvitation(
   if (decision === 'deny') await expireOpenInvitations(db, actor.schoolId);
   if (body.reason != null && body.reason !== '') {
     assertRequestTextMaxLength(body.reason, 'reason');
+  }
+
+  // NF-19: existing 404 INVITATION_NOT_FOUND, before the uuid column read (pg/PGlite 500).
+  if (typeof invitationId !== 'string' || !UUID_TEXT_RE.test(invitationId)) {
+    throw new ApiError(404, 'INVITATION_NOT_FOUND', 'Invitation not found in school scope');
   }
 
   const invite = await db.get<{
