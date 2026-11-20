@@ -62,6 +62,10 @@ describe('AB-PD-12 CSRF / session on delegation mutate (SIMULATED)', () => {
       payload: {
         studentId: IDS.studentJordan,
         delegateName: 'CSRF Probe',
+        // Deliberate far-future date, kept on purpose: this unauthenticated CSRF
+        // probe must stay off the seeded / "today" school calendar so it cannot
+        // collide with SESSION_DATE_ACTIVE or seed rows. The assertion is 401
+        // (no Authorization); it is not wall-clock-sensitive.
         schoolDate: '2099-01-01',
         windowStart: '2099-01-01T15:00:00.000Z',
         windowEnd: '2099-01-01T16:00:00.000Z',

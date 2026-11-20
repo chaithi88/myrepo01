@@ -22,6 +22,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { startHarness, makeCaller, count, record, IDS, QA, type Harness } from './harness.ts';
+import { schoolDatesFromSeed } from '../school-dates-from-seed.ts';
 
 const EVID = process.env.P2045_EVIDENCE_DIR ?? path.resolve('evidence/test-runs/2026-10-09-p2-045');
 const PORT = Number(process.env.P2045_BYPASS_PORT ?? 4073);
@@ -41,8 +42,9 @@ function rec(step: string, expected: string, actual: unknown) {
 before(async () => {
   h = await startHarness({ port: PORT, dbPath: path.join(EVID, 'db', 'qa-bypass.sqlite') });
   call = makeCaller(h.baseUrl);
+  const schoolDate = (await schoolDatesFromSeed(h.db, IDS.schoolOak, 1)).derived[0];
   const s = await call('POST', '/v1/sessions', QA.adminA, {
-    schoolId: IDS.schoolOak, schoolDate: '2026-12-20', mode: 'STANDARD', policyRevision: 1,
+    schoolId: IDS.schoolOak, schoolDate, mode: 'STANDARD', policyRevision: 1,
   });
   assert.equal(s.status, 201, JSON.stringify(s.body));
   sessionId = s.body.sessionId;
