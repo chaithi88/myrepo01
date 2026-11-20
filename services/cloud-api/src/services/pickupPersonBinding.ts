@@ -11,7 +11,9 @@ export function pickupPersonId(p: {guardian_user_id: unknown; delegation_id: unk
  if(p.delegation_id != null && p.guardian_user_id == null) return String(p.delegation_id);
  return null;
 }
-export async function assertDriverPersonBound(db:DbClient,actor:ActorContext,visitId:string,claimed:unknown):Promise<string>{
+export type BoundDriverPerson = { personId: string; delegationId: string | null; studentId: string };
+
+export async function assertDriverPersonBound(db:DbClient,actor:ActorContext,visitId:string,claimed:unknown):Promise<BoundDriverPerson>{
  await getVisitScoped(db,actor,visitId);
  const parties=await db.all<{student_id:string;guardian_user_id:unknown;delegation_id:unknown}>(
   `SELECT p.student_id,p.guardian_user_id,p.delegation_id FROM visit_party p
@@ -35,7 +37,7 @@ export async function assertDriverPersonBound(db:DbClient,actor:ActorContext,vis
       if(!live)continue;
      }
     }
-    return resolved;
+    return { personId: resolved, delegationId: party.delegation_id != null ? String(party.delegation_id) : null, studentId: String(party.student_id) };
    }
   }
  }

@@ -1,0 +1,103 @@
+# RUN 2026-11-20 03:37:47 CST domain + device-adapters (after build)
+===== domain =====
+
+> @rideguard/domain@0.0.1 test
+> node --import tsx --test ../../tests/state-machine/*.test.ts
+
+▶ Authorization / delegation state machine
+  ✔ consumes active grant once (INV-02) (0.613064ms)
+  ✔ cannot consume revoked grant (0.121689ms)
+✔ Authorization / delegation state machine (1.504766ms)
+▶ Batch state machine
+  ✔ blocks authorize_exit when dispositions unresolved (INV-07) (0.567733ms)
+  ✔ allows authorize_exit when dispositions resolved (0.108359ms)
+  ✔ close requires physical exit confirmation (0.088339ms)
+  ✔ hold moves batch to held from locked (0.073869ms)
+✔ Batch state machine (1.660355ms)
+▶ releaseCommit protocol decisions (ADR-008)
+  ✔ allows Enhanced reserve with matching revision/epoch (0.548735ms)
+  ✔ denies Standard-mode reserve (0.099635ms)
+  ✔ commit idempotent replay vs revoke-before-commit (0.129299ms)
+  ✔ revoke after consume returns already_committed + staff alert (0.211195ms)
+✔ releaseCommit protocol decisions (ADR-008) (1.808613ms)
+▶ SignalCommand state machine
+  ✔ rejects stale controller epoch (INV-09) (0.780814ms)
+  ✔ rejects expired command dispatch (INV-10) (0.120907ms)
+  ✔ dispatches when epoch matches and not expired (0.091387ms)
+✔ SignalCommand state machine (1.824707ms)
+▶ StudentDismissal state machine
+  ✔ P2-123d: electronic release can return to class; physical handoff stays terminal (1.721665ms)
+  ✔ Standard path: expected → staging → ready → authorize → handoff (INV-05, INV-06) (1.244511ms)
+  ✔ Enhanced blocks authorize_release without driver verification (INV-04) (0.105992ms)
+  ✔ Enhanced blocks authorize_release without per-student authorization (INV-04) (0.108312ms)
+  ✔ Enhanced allows authorize when verification and authorization are valid (0.088863ms)
+  ✔ cannot confirm handoff from ready_for_pickup (INV-06 staging ≠ handoff) (0.077027ms)
+  ✔ rejects version conflict (0.078938ms)
+  ✔ blocks release when student has a hold (0.09018ms)
+  ✔ hold moves student to held from staging_requested (0.102768ms)
+  ✔ retain (dismiss_other) from ready_for_pickup → dismissed_other_method (0.122727ms)
+✔ StudentDismissal state machine (5.616265ms)
+▶ VehicleVisit state machine
+  ✔ happy path detected → queued → assigned → loading → pickup_resolved → exited (0.608619ms)
+  ✔ forbids pickup-bay fields (PRD-004) (0.319091ms)
+✔ VehicleVisit state machine (1.720173ms)
+ℹ tests 25
+ℹ suites 6
+ℹ pass 25
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 212.801152
+DOMAIN_EXIT 0
+===== device-adapters build =====
+
+> @rideguard/device-adapters@0.0.1 build
+> tsc -p tsconfig.json
+
+===== device-adapters test =====
+
+> @rideguard/device-adapters@0.0.1 test
+> node --import tsx --test ../../tests/device-fixtures/*.test.ts
+
+▶ SIMULATED adapters — normalized observations
+  ✔ RFID adapter emits schema-aligned observation with simulationMode (1.230124ms)
+  ✔ LPR adapter normalizes plate and labels SIMULATED (0.319724ms)
+  ✔ Loop adapter emits occupancy with simulationMode (0.178671ms)
+✔ SIMULATED adapters — normalized observations (2.527156ms)
+▶ SIMULATED dedupe
+  ✔ dedupes identical credential rapid re-reads and sequence keys (0.229914ms)
+✔ SIMULATED dedupe (0.365544ms)
+▶ SIMULATED association conflict
+  ✔ flags RFID vs LPR disagreement for human — no auto-authorize (0.314317ms)
+  ✔ does not conflict when synthetic PAIR:plate matches (0.100416ms)
+✔ SIMULATED association conflict (0.557019ms)
+▶ SIMULATED signal controller fencing
+  ✔ rejects stale controller epoch (INV-09) (0.40588ms)
+  ✔ rejects expired command — timeouts never auto-green (INV-10) (0.163101ms)
+  ✔ missed feedback → unverified then failed (not silent success) (0.346536ms)
+  ✔ acknowledged is not observed until feedback — never infer light from write (0.307818ms)
+✔ SIMULATED signal controller fencing (1.45989ms)
+▶ SIMULATED signal phases — requested before ack (W1-014)
+  ✔ emits requested phase before acknowledged (0.749254ms)
+  ✔ conflicting feedback → FEEDBACK_MISMATCH / failed (0.173613ms)
+  ✔ hydrateFromJournal does not claim live actuation (0.21744ms)
+✔ SIMULATED signal phases — requested before ack (W1-014) (1.275534ms)
+▶ SIMULATED scenario fixtures
+  ✔ two-lane arrival/exit accepts paired observations and observes exit feedback (2.57098ms)
+  ✔ duplicate reads are duplicate-safe (0.462904ms)
+  ✔ identification conflict flags human resolution — no auto-authorize (0.36599ms)
+  ✔ missed exit feedback ends in failed/unverified path (not silent success) (0.48374ms)
+  ✔ stale epoch and expired commands are rejected (0.380634ms)
+  ✔ conflicting feedback → FEEDBACK_MISMATCH failed (not silent success) (0.350114ms)
+✔ SIMULATED scenario fixtures (5.498019ms)
+ℹ tests 19
+ℹ suites 6
+ℹ pass 19
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 218.806796
+DEVICE_EXIT 0
+# END 2026-11-20 03:37:48 CST

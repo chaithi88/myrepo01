@@ -15,9 +15,16 @@ import { ApiError } from '../util/errors.js';
  * (released at COMMIT/ROLLBACK; a hash collision only over-serializes). sql.js / PGlite: a no-op, because the
  * store already runs each transaction alone on its single connection (P2-042f), so check-then-write is atomic.
  */
+/** Advisory key for the per-student release lock. studentId is lower-cased so a case-variant
+ * client id takes the same lock (OBS-10). Callers must still take this lock first, then the
+ * visit-party row lock (NF-20 order). */
+export function studentReleaseLockKey(schoolId: string, studentId: string): string {
+  return `rg:p2-115b:student-release:${schoolId}:${studentId.toLowerCase()}`;
+}
+
 export async function lockStudentRelease(db: DbClient, schoolId: string, studentId: string): Promise<void> {
   if (db.driver !== 'pg') return;
-  await db.get(`SELECT pg_advisory_xact_lock(hashtext(?)::bigint) AS locked`, [`rg:p2-115b:student-release:${schoolId}:${studentId}`]);
+  await db.get(`SELECT pg_advisory_xact_lock(hashtext(?)::bigint) AS locked`, [studentReleaseLockKey(schoolId, studentId)]);
 }
 
 function alreadyReleased(): never {

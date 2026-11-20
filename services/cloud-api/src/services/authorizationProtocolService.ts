@@ -779,7 +779,7 @@ export async function reserveRelease(
       reservationId,
       partyType: 'delegate',
       visitPartyId: party.visitPartyId,
-      studentId: body.studentId,
+      studentId: String(grant.student_id),
       visitId,
       delegationId,
       route: 'delegation',

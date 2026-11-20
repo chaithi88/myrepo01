@@ -1,0 +1,30 @@
+# RUN 2026-11-20 03:39:42 CST probe=tests/security/p2-125s-r2-p2123e-races.test.mts driver=pg expect=fixed target=a80666f1 prefix=rg_sec_p2125s
+[P2-049 TCP-PG GUARD OK] {"task":"P2-125s","file":"/workspace/rideguard-wt-backend-P2-123k/tests/security/p2-125s-r2-p2123e-races.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55420,"urlHost":"127.0.0.1","urlPort":55420,"url":"postgresql://rg_p2123k:***@127.0.0.1:55420/postgres","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55420,"current_database":"rg_sec_p2125s_69cb89435a254aed","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-20T09:39:43.394Z"}
+R2[pg/fixed] opened pg root=/workspace/rideguard-wt-backend-P2-123k/services/cloud-api
+R2[pg/fixed] P2123eRace rtcfirst2 (RTC FIRST, 24x2): no 2xx after RTC, all 403, no 5xx/40P01/hang, losers write nothing: all rounds hold outcomes={"rtc=200 verify201=0 verify403=1 other=0":24} barrier={"releasedWhileRtcResponseOutstanding=no":24} => PASS 
+▶ P2-125s P2-123e return-to-class-first races (pg, fixed) N2=24 N3=12
+  ✔ forced RTC-first 24x2 (862.891321ms)
+R2[pg/fixed] P2123eRace rtcfirst3 (RTC FIRST, 12x3): no 2xx after RTC, all 403, no 5xx/40P01/hang, losers write nothing: all rounds hold outcomes={"rtc=200 verify201=0 verify403=2 other=0":12} barrier={"releasedWhileRtcResponseOutstanding=no":12} => PASS 
+  ✔ forced RTC-first 12x3 (435.939144ms)
+R2[pg/fixed] P2123eRace mixed2 (unforced, 24x2): no 5xx/40P01/hang, writes == accepted verifies, end state returned: all rounds hold outcomes={"rtc=200 verify201=0 verify403=1 other=0":12,"rtc=200 verify201=1 verify403=0 other=0":12}  => PASS 
+  ✔ unforced mixed 24x2 (856.437269ms)
+R2[pg/fixed] P2123eRace mixed3 (unforced, 12x3): no 5xx/40P01/hang, writes == accepted verifies, end state returned: all rounds hold outcomes={"rtc=200 verify201=0 verify403=2 other=0":3,"rtc=200 verify201=1 verify403=1 other=0":4,"rtc=200 verify201=2 verify403=0 other=0":5}  => PASS 
+  ✔ unforced mixed 12x3 (462.564492ms)
+R2[pg/fixed] P2123eReplay replay of ORIGINAL verification key after return-to-class -> 4xx (not a cached 201 success), no write (observed 403/AUTHORIZATION_INVALID; tables changed: none) => PASS 403/AUTHORIZATION_INVALID changed=
+R2[pg/fixed] P2123eReplay original key with a DIFFERENT person -> 4xx, no write (observed 409/IDEMPOTENCY_KEY_REUSE; changed: none) => PASS 409/IDEMPOTENCY_KEY_REUSE
+R2[pg/fixed] P2123eReplay replay of the ORIGINAL handoff key after return-to-class is not a cached success (observed 409/RESERVATION_EXPIRED; changed: none) => PASS 409/RESERVATION_EXPIRED
+R2[pg/fixed] P2123eReplay nothing revived or relabeled by the replays: grant consumed, no live commit, dismissal expected, party still the delegate => PASS {"grant":{"state":"consumed"},"res":{"c":null,"i":"dea710b3-c4b5-46cc-80dd-383b283cfb6b"},"st":"expected","party":[{"guardian_user_id":null,"delegation_id":"bf6601aa-2d36-4742-b4b1-2cd653ab7c52"}]}
+R2[pg/fixed] TALLY {"rtcfirst2":{"rtc=200 verify201=0 verify403=1 other=0":24},"rtcfirst2:barrier":{"releasedWhileRtcResponseOutstanding=no":24},"rtcfirst3":{"rtc=200 verify201=0 verify403=2 other=0":12},"rtcfirst3:barrier":{"releasedWhileRtcResponseOutstanding=no":12},"mixed2":{"rtc=200 verify201=0 verify403=1 other=0":12,"rtc=200 verify201=1 verify403=0 other=0":12},"mixed3":{"rtc=200 verify201=0 verify403=2 other=0":3,"rtc=200 verify201=1 verify403=1 other=0":4,"rtc=200 verify201=2 verify403=0 other=0":5}}
+R2[pg/fixed] BAD(0)=[]
+  ✔ replay of the ORIGINAL pre-return verification idempotency key (and handoff key) after return-to-class: no cached success that relabels/revives (124.746079ms)
+✔ P2-125s P2-123e return-to-class-first races (pg, fixed) N2=24 N3=12 (3035.599834ms)
+ℹ tests 5
+ℹ suites 1
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3265.962109
+EXIT 0
+# END 2026-11-20 03:39:46 CST

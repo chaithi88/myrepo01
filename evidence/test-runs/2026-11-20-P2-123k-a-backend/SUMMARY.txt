@@ -1,0 +1,50 @@
+P2-123k-a Backend — AR-1/2/3, C1/C3/C5/C8/C11/C13, OBS-10
+Times are America/Chicago (UTC-6), labeled CST.
+
+Worktree: /workspace/rideguard-wt-backend-P2-123k
+Branch:   task/P2-123k-ar-au-nf24
+Base:     04c5054c7e4b91dc2048f8add5bf120617db4335 (contains 7142e4f3067cabb560f61cfe05339b0439685117)
+Failing tests: a80666f1a0f9a7548a9ae28eb163676238563ede  2026-11-20 03:31:15 CST
+Product:       b7b12b3ee2c02dc52d73c802a99d112de60e74e2  2026-11-20 03:42:59 CST
+Fixtures:      c11dc2acda5674249a4b8c55ce52076e16367ae2  2026-11-20 03:42:59 CST
+Evidence:      972fdcda668d5206825d51b447646d133cf67b6c
+SHA appendix:  24b4ec223f218d2a088cd80a3f0b175fcce8c1b1
+
+Throwaway pg: 127.0.0.1:55420  PostgreSQL 18.4  started 03:33:12 CST  (password not in this file)
+
+Official before (sql.js+PGlite, 04c5054c unfixed) 03:31:09–03:31:11 CST: 20/2/18 EXIT 1 (C3 both drivers passed)
+Official after  sql.js+PGlite 03:32:53–03:32:55 CST: 20/20/0 EXIT 0
+Official after  3-driver      03:33:28–03:33:32 CST: 30/30/0 EXIT 0
+AU + P2-123e 3-driver         03:34:18–03:34:29 CST: 48/48/0 EXIT 0
+
+Owned tsc 03:33:42–03:33:44 CST EXIT 0 (domain, device-adapters, cloud-api)
+Contracts 03:33:42–03:33:43 CST passed=258 failed=0 (no contract edits)
+
+Full cloud-api sql.js+PGlite 03:34:15–03:35:28 CST: 1524/1515/8 skip=1 WRAP_EXIT 1
+  8 fails = pre-existing SESSION_DATE_ACTIVE in 042b (6) and 042g (2); fixed on unmerged P2-123h-partial 9bceb267; not edited here.
+Supplementary cloud-api excluding 042b/042g 03:41:13–03:42:17 CST: 1500/1499/0 skip=1 WRAP_EXIT 0
+Domain 25/25/0 + device-adapters 19/19/0  03:37:47–03:37:48 CST
+Envelope including date files: 1568/1559/8 skip=1
+Envelope excluding date files: 1544/1543/0 skip=1
+
+Security PROBE_EXPECT=fixed, all three drivers unless noted:
+  T6/T7/T8 + T1–T5,T9,T10 + NF22  10/10/0 EXIT 0  sqljs 03:34:43–03:34:46  pglite 03:34:46–03:34:57  pg 03:34:57–03:35:06
+    T6 99→409 STALE_AUTHORIZATION; 0/-5→422 VALIDATION; honest 1→201 + handoff 200; no 500 on pg
+    T7 guardian 12345→201 (stored 0 asserted in the C1 product test)
+    T8 1.5, 2^31, 2^53, "Infinity", "1e400", "", true, [7], "7", null, "abc" all 422, never stored
+    NF22 48/48/120 pairs, 0 lost-update, 0 5xx
+  NF-14  5/5/0 EXIT 0  03:35:18–03:35:26 CST
+  NF-18  24/24/0 EXIT 0  03:35:26–03:37:13 CST
+  NF-20 delegate 2/2/0 EXIT 0  03:37:47–03:37:58 CST
+  NF-21 repro 1/1/0 EXIT 0  03:37:58–03:38:04 CST
+  NF-20 races 16/16/0 EXIT 0  03:38:11–03:39:32 CST; pg dlk2 0/24 5xx, dlk3 0/12 5xx, stress 0/160 5xx, 0 hangs
+  P2-123e races 5/5/0 EXIT 0  03:39:32–03:39:46 CST
+  NF-21 consistency 8/8/0 EXIT 0  03:40:01–03:40:15 CST
+  Lazy-expiry / NF-23  03:40:15–03:40:45 CST  NF23 PASS all 3 drivers; file 15/14/1 EXIT 1 = known-open A1/A2/B2/B4/B5/B7/B9 (same as P2-123j), out of scope
+
+C9 authorizationRevision kept OPTIONAL; policy held for Chandra.
+C10 already in Architect contracts; not edited.
+P2-120f item 6 (optional after_state) not done.
+AU-3, NF-24, NF-19 not started.
+P2-123h-partial not rebased (stays on 23f16cb2, tip 9bceb267).
+Credential scan of this evidence tree: no throwaway pg password; URLs redacted.

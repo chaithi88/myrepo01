@@ -19,7 +19,7 @@ export async function recordDriverVerification(
   body: {
     driverPersonId: string;
     approvedMethod: string;
-    authorizationRevision: number;
+    authorizationRevision?: unknown;
     evidenceReference?: string | null;
     expectedVersion?: number;
   },
@@ -42,12 +42,16 @@ export async function recordDriverVerification(
       'driverPersonId and approvedMethod are required',
     );
   }
-  if (
-    body.authorizationRevision === undefined ||
-    body.authorizationRevision === null ||
-    Number.isNaN(Number(body.authorizationRevision))
-  ) {
-    throw new ApiError(400, 'INVALID_VERIFICATION', 'authorizationRevision is required');
+  // C5: validate the RAW body value (never Number(v) first). Omitted is valid (C9 optional,
+  // held for Chandra). null / non-integer / out of range → 422 VALIDATION, fixed message, no echo.
+  // Checked after 404 (getVisitScoped) and 403 ENHANCED_ONLY, before VERSION_CONFLICT.
+  const REVISION_MSG = 'authorizationRevision must be an integer from 1 to 2147483647';
+  const revisionSent = Object.prototype.hasOwnProperty.call(body, 'authorizationRevision');
+  if (revisionSent) {
+    const raw = body.authorizationRevision;
+    if (!(typeof raw === 'number' && Number.isInteger(raw) && raw >= 1 && raw <= 2147483647)) {
+      throw new ApiError(422, 'VALIDATION', REVISION_MSG);
+    }
   }
 
   if (body.expectedVersion !== undefined && Number(body.expectedVersion) !== Number(visit.version)) {
@@ -62,7 +66,25 @@ export async function recordDriverVerification(
   // Same row locks as QR/arrival/takeover; re-resolve canonical identity after acquiring them.
   const students=await db.all<{student_id:string}>(`SELECT student_id FROM visit_student WHERE visit_id = ? ORDER BY student_id`,[visitId]);
   for(const student of students) await lockVisitParty(db,visitId,String(student.student_id));
-  const personId=await assertDriverPersonBound(db,actor,visitId,body.driverPersonId);
+  const bound=await assertDriverPersonBound(db,actor,visitId,body.driverPersonId);
+  const personId=bound.personId;
+  // C1: compare a sent revision for a delegate party AFTER the 403 binding check; store/echo
+  // the grant's value, never the client's. Guardian always stores 0 (sent value ignored).
+  let storedRevision = 0;
+  if (bound.delegationId) {
+    const grant = await db.get<{ authorization_revision: number }>(
+      `SELECT authorization_revision FROM delegation WHERE id = ? AND school_id = ? AND tenant_id = ? AND student_id = ?`,
+      [bound.delegationId, actor.schoolId, actor.tenantId, bound.studentId],
+    );
+    if (!grant) {
+      throw new ApiError(403, 'AUTHORIZATION_INVALID', 'Authorization is not valid for this visit');
+    }
+    const grantRevision = Number(grant.authorization_revision);
+    if (revisionSent && body.authorizationRevision !== grantRevision) {
+      throw new ApiError(409, 'STALE_AUTHORIZATION', 'Authorization revision mismatch');
+    }
+    storedRevision = grantRevision;
+  }
   const id = uuidv4();
   // P2-101 NF-10: recorded_at from the same app clock as visit_party.recorded_at (handoff binds a
   // verification to the committed party by "recorded at/after the party was recorded").
@@ -76,7 +98,7 @@ export async function recordDriverVerification(
       actor.actorId,
       body.approvedMethod,
       personId,
-      Number(body.authorizationRevision),
+      storedRevision,
       new Date().toISOString(),
     ],
   );
@@ -104,7 +126,7 @@ export async function recordDriverVerification(
     visitId,
     driverPersonId: personId,
     approvedMethod: body.approvedMethod,
-    authorizationRevision: Number(body.authorizationRevision),
+    authorizationRevision: storedRevision,
     evidenceReference: body.evidenceReference ?? null,
     sessionMode: session.mode,
     // Explicit: this record is staff/verifier write — not inferred from plate/RFID

@@ -1,0 +1,79 @@
+# RUN 2026-11-20 03:34:18 CST 3-driver consumed-verification-p2-123e + audit-coverage-p2-123j throwaway 127.0.0.1:55420
+▶ P2-123j AU-1/AU-2 audit coverage (sqljs)
+  ✔ create writes one delegation.created with the contracted keys; replay writes none (71.629271ms)
+  ✔ refused create writes no audit row (16.598469ms)
+  ✔ confirmed revoke writes one delegation.revoked with the request reason; already_committed and refusals write none (21.366079ms)
+  ✔ lazyExpire: first read writes one delegation.expired; second write none; refused revoke rolls flip+audit back (45.237926ms)
+  ✔ 10 concurrent first-touch readers write exactly one delegation.expired (17.251346ms)
+  ✔ delegation-route reserve and commit write one release audit each; replay and refusal write none (76.525909ms)
+  ✔ invitation sweep writes one guardian_invitation.expired per overdue row and none on a second sweep; concurrent CAS writes one (17.827874ms)
+  ✔ concurrent expire vs accept/approve: exactly one expiry audit, never a successful accept/approve after expiry (72.680908ms)
+revoke-vs-commit tally (sqljs): {"revoke=200/confirmed commit=409 state=revoked revokedAudits=1 commitAudits=0":6}
+  ✔ concurrent revoke vs commit: exactly one winning event (revoked or commit), never both audits (93.910508ms)
+✔ P2-123j AU-1/AU-2 audit coverage (sqljs) (716.784061ms)
+▶ P2-123j AU-1/AU-2 audit coverage (pglite)
+  ✔ create writes one delegation.created with the contracted keys; replay writes none (112.555723ms)
+  ✔ refused create writes no audit row (7.41115ms)
+  ✔ confirmed revoke writes one delegation.revoked with the request reason; already_committed and refusals write none (65.331807ms)
+  ✔ lazyExpire: first read writes one delegation.expired; second write none; refused revoke rolls flip+audit back (54.651326ms)
+  ✔ 10 concurrent first-touch readers write exactly one delegation.expired (91.821542ms)
+  ✔ delegation-route reserve and commit write one release audit each; replay and refusal write none (155.109695ms)
+  ✔ invitation sweep writes one guardian_invitation.expired per overdue row and none on a second sweep; concurrent CAS writes one (35.302113ms)
+  ✔ concurrent expire vs accept/approve: exactly one expiry audit, never a successful accept/approve after expiry (177.072254ms)
+revoke-vs-commit tally (pglite): {"revoke=200/confirmed commit=409 state=revoked revokedAudits=1 commitAudits=0":6}
+  ✔ concurrent revoke vs commit: exactly one winning event (revoked or commit), never both audits (525.474135ms)
+✔ P2-123j AU-1/AU-2 audit coverage (pglite) (6242.15308ms)
+[P2-049 TCP-PG GUARD OK] {"task":"P2-123k","file":"/workspace/rideguard-wt-backend-P2-123k/services/cloud-api/test/audit-coverage-p2-123j.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55420,"urlHost":"127.0.0.1","urlPort":55420,"url":"postgresql://rg_p2123k:***@127.0.0.1:55420/postgres","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55420,"current_database":"rg_p2123k_cdb9f8eb79fa47d3","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-20T09:34:26.725Z"}
+▶ P2-123j AU-1/AU-2 audit coverage (pg)
+  ✔ create writes one delegation.created with the contracted keys; replay writes none (32.795139ms)
+  ✔ refused create writes no audit row (2.134636ms)
+  ✔ confirmed revoke writes one delegation.revoked with the request reason; already_committed and refusals write none (38.882318ms)
+  ✔ lazyExpire: first read writes one delegation.expired; second write none; refused revoke rolls flip+audit back (32.44063ms)
+  ✔ 10 concurrent first-touch readers write exactly one delegation.expired (94.159709ms)
+  ✔ delegation-route reserve and commit write one release audit each; replay and refusal write none (124.354292ms)
+  ✔ invitation sweep writes one guardian_invitation.expired per overdue row and none on a second sweep; concurrent CAS writes one (50.406008ms)
+  ✔ concurrent expire vs accept/approve: exactly one expiry audit, never a successful accept/approve after expiry (304.720215ms)
+revoke-vs-commit tally (pg): {"revoke=200/confirmed commit=409 state=revoked revokedAudits=1 commitAudits=0":20}
+  ✔ concurrent revoke vs commit: exactly one winning event (revoked or commit), never both audits (1003.608982ms)
+✔ P2-123j AU-1/AU-2 audit coverage (pg) (2542.081194ms)
+▶ P2-123e consumed-grant verification (sqljs)
+  ✔ delegate commit then verify is accepted (201) (81.500062ms)
+  ✔ return-to-class then verify is 403 AUTHORIZATION_INVALID with zero writes (70.366658ms)
+  ✔ return-to-class then O2 takeover: delegation-id claim is 422 DRIVER_PERSON_MISMATCH (48.120259ms)
+  ✔ guardian return-to-class then same-party re-authorization verify is 201 (33.919807ms)
+  ✔ revoked grant verification remains 403 AUTHORIZATION_INVALID with zero writes (33.064818ms)
+  ✔ expired grant verification remains 403 AUTHORIZATION_INVALID with zero writes (27.751714ms)
+P2-123e race outcomes (sqljs): [{"round":0,"verify":201,"rtc":200,"listed":true},{"round":1,"verify":201,"rtc":200,"listed":true},{"round":2,"verify":201,"rtc":200,"listed":true},{"round":3,"verify":201,"rtc":200,"listed":true}]
+  ✔ real pg race: return-to-class versus verify has only legal outcomes (211.5553ms)
+✔ P2-123e consumed-grant verification (sqljs) (896.292854ms)
+▶ P2-123e consumed-grant verification (pglite)
+  ✔ delegate commit then verify is accepted (201) (142.845941ms)
+  ✔ return-to-class then verify is 403 AUTHORIZATION_INVALID with zero writes (190.965101ms)
+  ✔ return-to-class then O2 takeover: delegation-id claim is 422 DRIVER_PERSON_MISMATCH (283.116855ms)
+  ✔ guardian return-to-class then same-party re-authorization verify is 201 (212.00923ms)
+  ✔ revoked grant verification remains 403 AUTHORIZATION_INVALID with zero writes (100.298237ms)
+  ✔ expired grant verification remains 403 AUTHORIZATION_INVALID with zero writes (79.399032ms)
+P2-123e race outcomes (pglite): [{"round":0,"verify":201,"rtc":200,"listed":true},{"round":1,"verify":201,"rtc":200,"listed":true},{"round":2,"verify":201,"rtc":200,"listed":true},{"round":3,"verify":201,"rtc":200,"listed":true}]
+  ✔ real pg race: return-to-class versus verify has only legal outcomes (587.77029ms)
+✔ P2-123e consumed-grant verification (pglite) (6046.940356ms)
+[P2-049 TCP-PG GUARD OK] {"task":"P2-123k","file":"/workspace/rideguard-wt-backend-P2-123k/services/cloud-api/test/consumed-verification-p2-123e.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55420,"urlHost":"127.0.0.1","urlPort":55420,"url":"postgresql://rg_p2123k:***@127.0.0.1:55420/postgres","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55420,"current_database":"rg_p2123k_b20151f34ef34458","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-20T09:34:26.891Z"}
+▶ P2-123e consumed-grant verification (pg)
+  ✔ delegate commit then verify is accepted (201) (161.4073ms)
+  ✔ return-to-class then verify is 403 AUTHORIZATION_INVALID with zero writes (174.423929ms)
+  ✔ return-to-class then O2 takeover: delegation-id claim is 422 DRIVER_PERSON_MISMATCH (120.992138ms)
+  ✔ guardian return-to-class then same-party re-authorization verify is 201 (96.228827ms)
+  ✔ revoked grant verification remains 403 AUTHORIZATION_INVALID with zero writes (58.101397ms)
+  ✔ expired grant verification remains 403 AUTHORIZATION_INVALID with zero writes (32.061812ms)
+P2-123e race outcomes (pg): [{"round":0,"verify":201,"rtc":200,"listed":true},{"round":1,"verify":201,"rtc":200,"listed":true},{"round":2,"verify":201,"rtc":200,"listed":true},{"round":3,"verify":201,"rtc":200,"listed":true},{"round":4,"verify":201,"rtc":200,"listed":true},{"round":5,"verify":403,"rtc":200,"listed":false},{"round":6,"verify":201,"rtc":200,"listed":true},{"round":7,"verify":201,"rtc":200,"listed":true},{"round":8,"verify":201,"rtc":200,"listed":true},{"round":9,"verify":201,"rtc":200,"listed":true},{"round":10,"verify":201,"rtc":200,"listed":true},{"round":11,"verify":201,"rtc":200,"listed":true}]
+  ✔ real pg race: return-to-class versus verify has only legal outcomes (1445.82184ms)
+✔ P2-123e consumed-grant verification (pg) (2705.969746ms)
+ℹ tests 48
+ℹ suites 6
+ℹ pass 48
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 10548.605938
+EXIT 0
+# END 2026-11-20 03:34:29 CST

@@ -1,0 +1,599 @@
+# RUN 2026-11-20 03:31:09 CST BEFORE ar-au-obs-p2-123k.test.ts sqljs+pglite HEAD=04c5054c product=unfixed official
+▶ P2-123k-a AR/AU/OBS (sqljs)
+  ✖ C5: present-but-invalid authorizationRevision is 422 VALIDATION (fixed message, no echo), nothing written (26.791482ms)
+  ✖ C5: JSON 1.0 is accepted; omitted derives the grant revision; stored/echoed value is the grant's, never the client's (5.638288ms)
+  ✖ C1: sent matching revision is 201 and stores the grant value; sent mismatch is 409 STALE_AUTHORIZATION after binding, nothing written (12.393551ms)
+  ✖ C1: guardian stores 0 and ignores a sent valid revision; person_ref is the guardian (6.757922ms)
+  ✖ C1: 404 / ENHANCED_ONLY / binding 403 precede 422 and 409; revoked grant is 403 not STALE_AUTHORIZATION (5.152946ms)
+  ✔ C3 / INV-AR-TERMINAL: every production UPDATE of delegation.authorization_revision also sets a terminal state; revoke is the sole bump (22.137017ms)
+  ✖ C8: 422/409 verification refusals and already_committed revoke write no audit, no idempotency, no verification row (5.447702ms)
+  ✖ C11: delegation-route release.reserve audit studentId is the grant row value, not a client alias (7.186111ms)
+  ✖ C13: expireOpenInvitations SELECT is ordered by id; two sweeps write one expiry audit and do not deadlock (0.765402ms)
+  ✖ OBS-10: lockStudentRelease advisory key lower-cases studentId (stable across case variants; NF-20 order unchanged) (0.503566ms)
+✖ P2-123k-a AR/AU/OBS (sqljs) (210.254788ms)
+▶ P2-123k-a AR/AU/OBS (pglite)
+  ✖ C5: present-but-invalid authorizationRevision is 422 VALIDATION (fixed message, no echo), nothing written (30.67517ms)
+  ✖ C5: JSON 1.0 is accepted; omitted derives the grant revision; stored/echoed value is the grant's, never the client's (16.681167ms)
+  ✖ C1: sent matching revision is 201 and stores the grant value; sent mismatch is 409 STALE_AUTHORIZATION after binding, nothing written (51.113594ms)
+  ✖ C1: guardian stores 0 and ignores a sent valid revision; person_ref is the guardian (18.851955ms)
+  ✖ C1: 404 / ENHANCED_ONLY / binding 403 precede 422 and 409; revoked grant is 403 not STALE_AUTHORIZATION (14.520915ms)
+  ✔ C3 / INV-AR-TERMINAL: every production UPDATE of delegation.authorization_revision also sets a terminal state; revoke is the sole bump (43.169625ms)
+  ✖ C8: 422/409 verification refusals and already_committed revoke write no audit, no idempotency, no verification row (19.765041ms)
+  ✖ C11: delegation-route release.reserve audit studentId is the grant row value, not a client alias (26.18278ms)
+  ✖ C13: expireOpenInvitations SELECT is ordered by id; two sweeps write one expiry audit and do not deadlock (0.666331ms)
+  ✖ OBS-10: lockStudentRelease advisory key lower-cases studentId (stable across case variants; NF-20 order unchanged) (0.287787ms)
+✖ P2-123k-a AR/AU/OBS (pglite) (1905.927416ms)
+ℹ tests 20
+ℹ suites 2
+ℹ pass 2
+ℹ fail 18
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2409.283911
+
+✖ failing tests:
+
+test at test/ar-au-obs-p2-123k.test.ts:1:5259
+✖ C5: present-but-invalid authorizationRevision is 422 VALIDATION (fixed message, no echo), nothing written (26.791482ms)
+  AssertionError [ERR_ASSERTION]: null: {"code":"INVALID_VERIFICATION","message":"authorizationRevision is required","requestId":"req_mwos4g72_fxg36w"}
+  
+  400 !== 422
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123k/services/cloud-api/test/ar-au-obs-p2-123k.test.ts:152:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Promise.all (index 0)
+      at async Suite.run (node:internal/test_runner/test:1905:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 400,
+    expected: 422,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/ar-au-obs-p2-123k.test.ts:1:7604
+✖ C5: JSON 1.0 is accepted; omitted derives the grant revision; stored/echoed value is the grant's, never the client's (5.638288ms)
+  AssertionError [ERR_ASSERTION]: {"code":"INVALID_VERIFICATION","message":"authorizationRevision is required","requestId":"req_mwos4g7c_20d4jb"}
+  
+  400 !== 201
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123k/services/cloud-api/test/ar-au-obs-p2-123k.test.ts:178:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 400,
+    expected: 201,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/ar-au-obs-p2-123k.test.ts:1:8459
+✖ C1: sent matching revision is 201 and stores the grant value; sent mismatch is 409 STALE_AUTHORIZATION after binding, nothing written (12.393551ms)
+  AssertionError [ERR_ASSERTION]: 99: {"verificationId":"53d2a6ad-9fb6-4772-a4ce-ce28ee988e57","visitId":"38c46b67-49ce-420e-b5bb-459eb7ba1493","driverPersonId":"9d120c0b-4ab6-4e95-8e1f-a8281805d9f3","approvedMethod":"staff_visual_id_check","authorizationRevision":99,"evidenceReference":null,"sessionMode":"ENHANCED_SECURITY","inferredFromObservation":false}
+  
+  201 !== 409
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123k/services/cloud-api/test/ar-au-obs-p2-123k.test.ts:202:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 201,
+    expected: 409,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/ar-au-obs-p2-123k.test.ts:1:9516
+✖ C1: guardian stores 0 and ignores a sent valid revision; person_ref is the guardian (6.757922ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  7 !== 0
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123k/services/cloud-api/test/ar-au-obs-p2-123k.test.ts:215:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 7,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/ar-au-obs-p2-123k.test.ts:1:10095
+✖ C1: 404 / ENHANCED_ONLY / binding 403 precede 422 and 409; revoked grant is 403 not STALE_AUTHORIZATION (5.152946ms)
+  AssertionError [ERR_ASSERTION]: seed standard session
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123k/services/cloud-api/test/ar-au-obs-p2-123k.test.ts:228:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/ar-au-obs-p2-123k.test.ts:1:13591
+✖ C8: 422/409 verification refusals and already_committed revoke write no audit, no idempotency, no verification row (5.447702ms)
+  AssertionError [ERR_ASSERTION]: {"verificationId":"ed51dc3d-09f5-4599-a0f2-4ca43d110ef5","visitId":"9603c645-f0c5-4ace-b3c7-7ce533a8558c","driverPersonId":"d8649cbb-3c1c-4cbb-a0ce-d5d13a676293","approvedMethod":"staff_visual_id_check","authorizationRevision":99,"evidenceReference":null,"sessionMode":"ENHANCED_SECURITY","inferredFromObservation":false}
+  
+  201 !== 409
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123k/services/cloud-api/test/ar-au-obs-p2-123k.test.ts:287:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 201,
+    expected: 409,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/ar-au-obs-p2-123k.test.ts:1:15173
+✖ C11: delegation-route release.reserve audit studentId is the grant row value, not a client alias (7.186111ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /studentId:\s*String\(grant\.student_id\)/. Input:
+  
+  "await auditRelease(db, actor, 'release.reserve', reservationId, body.sessionId, {\n" +
+    '      reservationId,\n' +
+    "      partyType: 'delegate',\n" +
+    '      visitPartyId: party.visitPartyId,\n' +
+    '      studentId: body.studentId,\n' +
+    '      visitId,\n' +
+    '      delegationId,\n' +
+    "      route: 'delegation',\n" +
+    '    }, 1);\n' +
+    '  });\n' +
+    '  } catch (err) {\n' +
+    "    // P2-088 NF-8: concurrent same-actor/same-key reserve — the loser replays the winner's row.\n" +
+    '    if (isUniqueViolation(err)) {\n' +
+    '      const won ='
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123k/services/cloud-api/test/ar-au-obs-p2-123k.test.ts:329:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: "await auditRelease(db, actor, 'release.reserve', reservationId, body.sessionId, {\n      reservationId,\n      partyType: 'delegate',\n      visitPartyId: party.visitPartyId,\n      studentId: body.studentId,\n      visitId,\n      delegationId,\n      route: 'delegation',\n    }, 1);\n  });\n  } catch (err) {\n    // P2-088 NF-8: concurrent same-actor/same-key reserve — the loser replays the winner's row.\n    if (isUniqueViolation(err)) {\n      const won =",
+    expected: /studentId:\s*String\(grant\.student_id\)/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/ar-au-obs-p2-123k.test.ts:1:16451
+✖ C13: expireOpenInvitations SELECT is ordered by id; two sweeps write one expiry audit and do not deadlock (0.765402ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /ORDER BY id/. Input:
+  
+  'export async function expireOpenInvitations(db: DbClient, schoolId: string): Promise<void> {\n' +
+    '  const now = new Date().toISOString();\n' +
+    '  // P2-123j / P2-120f AU-1: per-row SELECT + CAS (no bulk UPDATE). Audit only when\n' +
+    '  // changes === 1. Never include note, permissions, accept_token_hash, or guardian_user_id.\n' +
+    '  // Sweep placement is unchanged (approve in-tx; deny / accept pre-check).\n' +
+    '  await db.transaction(async () => {\n' +
+    '    const rows = await db.all<{\n' +
+    '      id: string;\n' +
+    '      tenant_id: string;\n' +
+    '      school_id: string;\n' +
+    '      version: number;\n' +
+    '      state: string;\n' +
+    '      expires_at: string;\n' +
+    '    }>(\n' +
+    '      `SELECT id, tenant_id, school_id, version, state, expires_at\n' +
+    '       FROM guardian_invitation\n' +
+    '       WHERE school_id = ?\n' +
+    "         AND state IN ('proposed','pending_guardian_approval','pending_school_approval')\n" +
+    '         AND expires_at IS NOT NULL\n' +
+    '         AND expires_at <= ?`,\n' +
+    '      [schoolId, now],\n' +
+    '    );\n' +
+    '    for (const row of rows) {\n' +
+    '      const upd = await db.run(\n' +
+    '        `UPDATE guardian_invitation\n' +
+    "         SET state = 'expired', version = version + 1\n" +
+    '         WHERE id = ? AND version = ?\n' +
+    "           AND state IN ('proposed','pending_guardian_approval','pending_school_approval')`,\n" +
+    '        [row.id, row.version],\n' +
+    '      );\n' +
+    '      if (upd.changes !== 1) continue;\n' +
+    '      await insertSuccessAuditEvent(db, {\n' +
+    '        tenantId: String(row.tenant_id),\n' +
+    '        schoolId: String(row.school_id),\n' +
+    "        actorId: 'system-lazy-expire',\n" +
+    "        action: 'guardian_invitation.expired',\n" +
+    "        entityType: 'guardian_invitation',\n" +
+    '        entityId: String(row.id),\n' +
+    "        reason: 'expires_at_passed',\n" +
+    '        stateVersion: Number(row.version) + 1,\n' +
+    '        beforeState: { state: String(row.state), version: Number(row.version) },\n' +
+    '        afterState: {\n' +
+    "          state: 'expired',\n" +
+    '          version: Numb'
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123k/services/cloud-api/test/ar-au-obs-p2-123k.test.ts:337:14)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: "export async function expireOpenInvitations(db: DbClient, schoolId: string): Promise<void> {\n  const now = new Date().toISOString();\n  // P2-123j / P2-120f AU-1: per-row SELECT + CAS (no bulk UPDATE). Audit only when\n  // changes === 1. Never include note, permissions, accept_token_hash, or guardian_user_id.\n  // Sweep placement is unchanged (approve in-tx; deny / accept pre-check).\n  await db.transaction(async () => {\n    const rows = await db.all<{\n      id: string;\n      tenant_id: string;\n      school_id: string;\n      version: number;\n      state: string;\n      expires_at: string;\n    }>(\n      `SELECT id, tenant_id, school_id, version, state, expires_at\n       FROM guardian_invitation\n       WHERE school_id = ?\n         AND state IN ('proposed','pending_guardian_approval','pending_school_approval')\n         AND expires_at IS NOT NULL\n         AND expires_at <= ?`,\n      [schoolId, now],\n    );\n    for (const row of rows) {\n      const upd = await db.run(\n        `UPDATE guardian_invitation\n         SET state = 'expired', version = version + 1\n         WHERE id = ? AND version = ?\n           AND state IN ('proposed','pending_guardian_approval','pending_school_approval')`,\n        [row.id, row.version],\n      );\n      if (upd.changes !== 1) continue;\n      await insertSuccessAuditEvent(db, {\n        tenantId: String(row.tenant_id),\n        schoolId: String(row.school_id),\n        actorId: 'system-lazy-expire',\n        action: 'guardian_invitation.expired',\n        entityType: 'guardian_invitation',\n        entityId: String(row.id),\n        reason: 'expires_at_passed',\n        stateVersion: Number(row.version) + 1,\n        beforeState: { state: String(row.state), version: Number(row.version) },\n        afterState: {\n          state: 'expired',\n          version: Numb",
+    expected: /ORDER BY id/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/ar-au-obs-p2-123k.test.ts:2:686
+✖ OBS-10: lockStudentRelease advisory key lower-cases studentId (stable across case variants; NF-20 order unchanged) (0.503566ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /studentId\.toLowerCase\(\)/. Input:
+  
+  '/**\n' +
+    ' * P2-115b (P2-114a scenario D): a student is committed / handed over at most once per school date, whatever the\n' +
+    ' * session policy (several active sessions on one date are possible; startSession is unchanged pending Chandra).\n' +
+    ' * Inside a release transaction: take the per-student lock, then refuse with 409 ALREADY_CONSUMED if the student\n' +
+    ' * already has a release on the same school date in ANOTHER session of the same school. Within one session the\n' +
+    ' * existing per-(session, student, visit) commit rule and the single (session, student) dismissal row already\n' +
+    ' * allow only one handover. The throw rolls back the transaction, so a refusal writes nothing (same as the\n' +
+    ' * existing ALREADY_CONSUMED paths; routes store only 200s as idempotency records).\n' +
+    ' */\n' +
+    "import type { DbClient } from '../db/client.js';\n" +
+    "import { ApiError } from '../util/errors.js';\n" +
+    '\n' +
+    '/**\n' +
+    ' * Serialize release writes for one student. pg: transaction-scoped advisory lock keyed on school + student\n' +
+    ' * (released at COMMIT/ROLLBACK; a hash collision only over-serializes). sql.js / PGlite: a no-op, because the\n' +
+    ' * store already runs each transaction alone on its single connection (P2-042f), so check-then-write is atomic.\n' +
+    ' */\n' +
+    'export async function lockStudentRelease(db: DbClient, schoolId: string, studentId: string): Promise<void> {\n' +
+    "  if (db.driver !== 'pg') return;\n" +
+    '  await db.get(`SELECT pg_advisory_xact_lock(hashtext(?)::bigint) AS locked`, [`rg:p2-115b:student-release:${schoolId}:${studentId}`]);\n' +
+    '}\n' +
+    '\n' +
+    'function alreadyReleased(): never {\n' +
+    "  throw new ApiError(409, 'ALREADY_CONSUMED', 'This student already has a release on this school date');\n" +
+    '}\n' +
+    '\n' +
+    '/**\n' +
+    ' * What counts as a release elsewhere (another session, same school, same school_date):\n' +
+    " * - 'commit' / 'handoff': a committed release_reservation (release_commit_id set), or a dismissal that is\n" +
+    ' *   release_authorized or handed_over.\n' +
+    " * - 'confirm': a dismissal that is handed_over (the physical handover write). A row already release_authorized\n" +
+    ' *   here passed the handoff guard; this only stops a second handed_over for legacy / pre-fix rows.\n' +
+    ' * Uncommitted (live, expired or abandoned) reservations never count.\n' +
+    ' */\n' +
+    'export async function assertNoReleaseElsewhereToday(\n' +
+    '  db: DbClient,\n' +
+    "  stage: 'commit' | 'handoff' | 'confirm',\n" +
+    '  schoolId: string,\n' +
+    '  sessionId: string,\n' +
+    '  studentId: string,\n' +
+    '): Promise<void> {\n' +
+    "  if (stage !== 'confirm') {\n" +
+    '    const committed = await db.get<{ id: string }>(\n' +
+    '      `SELECT r.id FROM release_reservation r\n' +
+    '       JOIN dismissal_session s ON s.id = r.session_id\n' +
+    '       JOIN dismissal_session cur ON cur.id = ? AND cur.school_id = s.school_id AND cur.school_date = s.school_date\n' +
+    '       WHERE r.school_id = ? AND r.student_id = ? AND r.session_id <> ? AND r.release_commit_id IS NOT NULL\n' +
+    '       LIMIT 1`,\n' +
+    '      [sessionId, schoolId, studentId, sessionId],\n' +
+    '    );\n' +
+    '    if (committed) alreadyReleased();\n' +
+    '  }\n' +
+    "  const states = stage === 'confirm' ? `('handed_over')` : `('release_authorized', 'handed_over')`;\n" +
+    '  const released = await db.get<{ id: string }>(\n' +
+    '    `SELECT d.id FROM student_dismissal d\n' +
+    '     JOIN dismissal_session s ON s.id = d.session_id\n' +
+    '     JOIN dismissal_session cur ON cur.id = ? AND cur.school_id = s.school_id AND cur.school_date = s.school_date\n' +
+    '     WHERE d.school_id = ? AND d.student_id = ? AND d.session_id <> ? AND d.state IN ${states}\n' +
+    '     LIMIT 1`,\n' +
+    '    [sessionId, schoolId, studentId, sessionId],\n' +
+    '  );\n' +
+    '  if (released) alreadyReleased();\n' +
+    '}\n'
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123k/services/cloud-api/test/ar-au-obs-p2-123k.test.ts:365:14)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: "/**\n * P2-115b (P2-114a scenario D): a student is committed / handed over at most once per school date, whatever the\n * session policy (several active sessions on one date are possible; startSession is unchanged pending Chandra).\n * Inside a release transaction: take the per-student lock, then refuse with 409 ALREADY_CONSUMED if the student\n * already has a release on the same school date in ANOTHER session of the same school. Within one session the\n * existing per-(session, student, visit) commit rule and the single (session, student) dismissal row already\n * allow only one handover. The throw rolls back the transaction, so a refusal writes nothing (same as the\n * existing ALREADY_CONSUMED paths; routes store only 200s as idempotency records).\n */\nimport type { DbClient } from '../db/client.js';\nimport { ApiError } from '../util/errors.js';\n\n/**\n * Serialize release writes for one student. pg: transaction-scoped advisory lock keyed on school + student\n * (released at COMMIT/ROLLBACK; a hash collision only over-serializes). sql.js / PGlite: a no-op, because the\n * store already runs each transaction alone on its single connection (P2-042f), so check-then-write is atomic.\n */\nexport async function lockStudentRelease(db: DbClient, schoolId: string, studentId: string): Promise<void> {\n  if (db.driver !== 'pg') return;\n  await db.get(`SELECT pg_advisory_xact_lock(hashtext(?)::bigint) AS locked`, [`rg:p2-115b:student-release:${schoolId}:${studentId}`]);\n}\n\nfunction alreadyReleased(): never {\n  throw new ApiError(409, 'ALREADY_CONSUMED', 'This student already has a release on this school date');\n}\n\n/**\n * What counts as a release elsewhere (another session, same school, same school_date):\n * - 'commit' / 'handoff': a committed release_reservation (release_commit_id set), or a dismissal that is\n *   release_authorized or handed_over.\n * - 'confirm': a dismissal that is handed_over (the physical handover write). A row already release_authorized\n *   here passed the handoff guard; this only stops a second handed_over for legacy / pre-fix rows.\n * Uncommitted (live, expired or abandoned) reservations never count.\n */\nexport async function assertNoReleaseElsewhereToday(\n  db: DbClient,\n  stage: 'commit' | 'handoff' | 'confirm',\n  schoolId: string,\n  sessionId: string,\n  studentId: string,\n): Promise<void> {\n  if (stage !== 'confirm') {\n    const committed = await db.get<{ id: string }>(\n      `SELECT r.id FROM release_reservation r\n       JOIN dismissal_session s ON s.id = r.session_id\n       JOIN dismissal_session cur ON cur.id = ? AND cur.school_id = s.school_id AND cur.school_date = s.school_date\n       WHERE r.school_id = ? AND r.student_id = ? AND r.session_id <> ? AND r.release_commit_id IS NOT NULL\n       LIMIT 1`,\n      [sessionId, schoolId, studentId, sessionId],\n    );\n    if (committed) alreadyReleased();\n  }\n  const states = stage === 'confirm' ? `('handed_over')` : `('release_authorized', 'handed_over')`;\n  const released = await db.get<{ id: string }>(\n    `SELECT d.id FROM student_dismissal d\n     JOIN dismissal_session s ON s.id = d.session_id\n     JOIN dismissal_session cur ON cur.id = ? AND cur.school_id = s.school_id AND cur.school_date = s.school_date\n     WHERE d.school_id = ? AND d.student_id = ? AND d.session_id <> ? AND d.state IN ${states}\n     LIMIT 1`,\n    [sessionId, schoolId, studentId, sessionId],\n  );\n  if (released) alreadyReleased();\n}\n",
+    expected: /studentId\.toLowerCase\(\)/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/ar-au-obs-p2-123k.test.ts:1:5259
+✖ C5: present-but-invalid authorizationRevision is 422 VALIDATION (fixed message, no echo), nothing written (30.67517ms)
+  AssertionError [ERR_ASSERTION]: null: {"code":"INVALID_VERIFICATION","message":"authorizationRevision is required","requestId":"req_mwos4hki_homy65"}
+  
+  400 !== 422
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123k/services/cloud-api/test/ar-au-obs-p2-123k.test.ts:152:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Promise.all (index 0)
+      at async Suite.run (node:internal/test_runner/test:1905:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 400,
+    expected: 422,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/ar-au-obs-p2-123k.test.ts:1:7604
+✖ C5: JSON 1.0 is accepted; omitted derives the grant revision; stored/echoed value is the grant's, never the client's (16.681167ms)
+  AssertionError [ERR_ASSERTION]: {"code":"INVALID_VERIFICATION","message":"authorizationRevision is required","requestId":"req_mwos4hl0_emd7ci"}
+  
+  400 !== 201
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123k/services/cloud-api/test/ar-au-obs-p2-123k.test.ts:178:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 400,
+    expected: 201,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/ar-au-obs-p2-123k.test.ts:1:8459
+✖ C1: sent matching revision is 201 and stores the grant value; sent mismatch is 409 STALE_AUTHORIZATION after binding, nothing written (51.113594ms)
+  AssertionError [ERR_ASSERTION]: 99: {"verificationId":"04478761-27bd-40ab-a11d-ce5e8f39a5c5","visitId":"d300fc50-4e1f-4694-a572-11342fce1813","driverPersonId":"5fca6ed7-f2fc-4f0a-9142-fc74484d2d67","approvedMethod":"staff_visual_id_check","authorizationRevision":99,"evidenceReference":null,"sessionMode":"ENHANCED_SECURITY","inferredFromObservation":false}
+  
+  201 !== 409
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123k/services/cloud-api/test/ar-au-obs-p2-123k.test.ts:202:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 201,
+    expected: 409,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/ar-au-obs-p2-123k.test.ts:1:9516
+✖ C1: guardian stores 0 and ignores a sent valid revision; person_ref is the guardian (18.851955ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  7 !== 0
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123k/services/cloud-api/test/ar-au-obs-p2-123k.test.ts:215:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 7,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/ar-au-obs-p2-123k.test.ts:1:10095
+✖ C1: 404 / ENHANCED_ONLY / binding 403 precede 422 and 409; revoked grant is 403 not STALE_AUTHORIZATION (14.520915ms)
+  AssertionError [ERR_ASSERTION]: seed standard session
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123k/services/cloud-api/test/ar-au-obs-p2-123k.test.ts:228:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/ar-au-obs-p2-123k.test.ts:1:13591
+✖ C8: 422/409 verification refusals and already_committed revoke write no audit, no idempotency, no verification row (19.765041ms)
+  AssertionError [ERR_ASSERTION]: {"verificationId":"bad366b2-c35f-4e7f-8197-238f1e90e5cf","visitId":"a1991845-f33a-4300-973c-be28d7370079","driverPersonId":"c2e40fe7-76b3-407f-b460-a1940a348585","approvedMethod":"staff_visual_id_check","authorizationRevision":99,"evidenceReference":null,"sessionMode":"ENHANCED_SECURITY","inferredFromObservation":false}
+  
+  201 !== 409
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123k/services/cloud-api/test/ar-au-obs-p2-123k.test.ts:287:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 201,
+    expected: 409,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/ar-au-obs-p2-123k.test.ts:1:15173
+✖ C11: delegation-route release.reserve audit studentId is the grant row value, not a client alias (26.18278ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /studentId:\s*String\(grant\.student_id\)/. Input:
+  
+  "await auditRelease(db, actor, 'release.reserve', reservationId, body.sessionId, {\n" +
+    '      reservationId,\n' +
+    "      partyType: 'delegate',\n" +
+    '      visitPartyId: party.visitPartyId,\n' +
+    '      studentId: body.studentId,\n' +
+    '      visitId,\n' +
+    '      delegationId,\n' +
+    "      route: 'delegation',\n" +
+    '    }, 1);\n' +
+    '  });\n' +
+    '  } catch (err) {\n' +
+    "    // P2-088 NF-8: concurrent same-actor/same-key reserve — the loser replays the winner's row.\n" +
+    '    if (isUniqueViolation(err)) {\n' +
+    '      const won ='
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123k/services/cloud-api/test/ar-au-obs-p2-123k.test.ts:329:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: "await auditRelease(db, actor, 'release.reserve', reservationId, body.sessionId, {\n      reservationId,\n      partyType: 'delegate',\n      visitPartyId: party.visitPartyId,\n      studentId: body.studentId,\n      visitId,\n      delegationId,\n      route: 'delegation',\n    }, 1);\n  });\n  } catch (err) {\n    // P2-088 NF-8: concurrent same-actor/same-key reserve — the loser replays the winner's row.\n    if (isUniqueViolation(err)) {\n      const won =",
+    expected: /studentId:\s*String\(grant\.student_id\)/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/ar-au-obs-p2-123k.test.ts:1:16451
+✖ C13: expireOpenInvitations SELECT is ordered by id; two sweeps write one expiry audit and do not deadlock (0.666331ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /ORDER BY id/. Input:
+  
+  'export async function expireOpenInvitations(db: DbClient, schoolId: string): Promise<void> {\n' +
+    '  const now = new Date().toISOString();\n' +
+    '  // P2-123j / P2-120f AU-1: per-row SELECT + CAS (no bulk UPDATE). Audit only when\n' +
+    '  // changes === 1. Never include note, permissions, accept_token_hash, or guardian_user_id.\n' +
+    '  // Sweep placement is unchanged (approve in-tx; deny / accept pre-check).\n' +
+    '  await db.transaction(async () => {\n' +
+    '    const rows = await db.all<{\n' +
+    '      id: string;\n' +
+    '      tenant_id: string;\n' +
+    '      school_id: string;\n' +
+    '      version: number;\n' +
+    '      state: string;\n' +
+    '      expires_at: string;\n' +
+    '    }>(\n' +
+    '      `SELECT id, tenant_id, school_id, version, state, expires_at\n' +
+    '       FROM guardian_invitation\n' +
+    '       WHERE school_id = ?\n' +
+    "         AND state IN ('proposed','pending_guardian_approval','pending_school_approval')\n" +
+    '         AND expires_at IS NOT NULL\n' +
+    '         AND expires_at <= ?`,\n' +
+    '      [schoolId, now],\n' +
+    '    );\n' +
+    '    for (const row of rows) {\n' +
+    '      const upd = await db.run(\n' +
+    '        `UPDATE guardian_invitation\n' +
+    "         SET state = 'expired', version = version + 1\n" +
+    '         WHERE id = ? AND version = ?\n' +
+    "           AND state IN ('proposed','pending_guardian_approval','pending_school_approval')`,\n" +
+    '        [row.id, row.version],\n' +
+    '      );\n' +
+    '      if (upd.changes !== 1) continue;\n' +
+    '      await insertSuccessAuditEvent(db, {\n' +
+    '        tenantId: String(row.tenant_id),\n' +
+    '        schoolId: String(row.school_id),\n' +
+    "        actorId: 'system-lazy-expire',\n" +
+    "        action: 'guardian_invitation.expired',\n" +
+    "        entityType: 'guardian_invitation',\n" +
+    '        entityId: String(row.id),\n' +
+    "        reason: 'expires_at_passed',\n" +
+    '        stateVersion: Number(row.version) + 1,\n' +
+    '        beforeState: { state: String(row.state), version: Number(row.version) },\n' +
+    '        afterState: {\n' +
+    "          state: 'expired',\n" +
+    '          version: Numb'
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123k/services/cloud-api/test/ar-au-obs-p2-123k.test.ts:337:14)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: "export async function expireOpenInvitations(db: DbClient, schoolId: string): Promise<void> {\n  const now = new Date().toISOString();\n  // P2-123j / P2-120f AU-1: per-row SELECT + CAS (no bulk UPDATE). Audit only when\n  // changes === 1. Never include note, permissions, accept_token_hash, or guardian_user_id.\n  // Sweep placement is unchanged (approve in-tx; deny / accept pre-check).\n  await db.transaction(async () => {\n    const rows = await db.all<{\n      id: string;\n      tenant_id: string;\n      school_id: string;\n      version: number;\n      state: string;\n      expires_at: string;\n    }>(\n      `SELECT id, tenant_id, school_id, version, state, expires_at\n       FROM guardian_invitation\n       WHERE school_id = ?\n         AND state IN ('proposed','pending_guardian_approval','pending_school_approval')\n         AND expires_at IS NOT NULL\n         AND expires_at <= ?`,\n      [schoolId, now],\n    );\n    for (const row of rows) {\n      const upd = await db.run(\n        `UPDATE guardian_invitation\n         SET state = 'expired', version = version + 1\n         WHERE id = ? AND version = ?\n           AND state IN ('proposed','pending_guardian_approval','pending_school_approval')`,\n        [row.id, row.version],\n      );\n      if (upd.changes !== 1) continue;\n      await insertSuccessAuditEvent(db, {\n        tenantId: String(row.tenant_id),\n        schoolId: String(row.school_id),\n        actorId: 'system-lazy-expire',\n        action: 'guardian_invitation.expired',\n        entityType: 'guardian_invitation',\n        entityId: String(row.id),\n        reason: 'expires_at_passed',\n        stateVersion: Number(row.version) + 1,\n        beforeState: { state: String(row.state), version: Number(row.version) },\n        afterState: {\n          state: 'expired',\n          version: Numb",
+    expected: /ORDER BY id/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/ar-au-obs-p2-123k.test.ts:2:686
+✖ OBS-10: lockStudentRelease advisory key lower-cases studentId (stable across case variants; NF-20 order unchanged) (0.287787ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /studentId\.toLowerCase\(\)/. Input:
+  
+  '/**\n' +
+    ' * P2-115b (P2-114a scenario D): a student is committed / handed over at most once per school date, whatever the\n' +
+    ' * session policy (several active sessions on one date are possible; startSession is unchanged pending Chandra).\n' +
+    ' * Inside a release transaction: take the per-student lock, then refuse with 409 ALREADY_CONSUMED if the student\n' +
+    ' * already has a release on the same school date in ANOTHER session of the same school. Within one session the\n' +
+    ' * existing per-(session, student, visit) commit rule and the single (session, student) dismissal row already\n' +
+    ' * allow only one handover. The throw rolls back the transaction, so a refusal writes nothing (same as the\n' +
+    ' * existing ALREADY_CONSUMED paths; routes store only 200s as idempotency records).\n' +
+    ' */\n' +
+    "import type { DbClient } from '../db/client.js';\n" +
+    "import { ApiError } from '../util/errors.js';\n" +
+    '\n' +
+    '/**\n' +
+    ' * Serialize release writes for one student. pg: transaction-scoped advisory lock keyed on school + student\n' +
+    ' * (released at COMMIT/ROLLBACK; a hash collision only over-serializes). sql.js / PGlite: a no-op, because the\n' +
+    ' * store already runs each transaction alone on its single connection (P2-042f), so check-then-write is atomic.\n' +
+    ' */\n' +
+    'export async function lockStudentRelease(db: DbClient, schoolId: string, studentId: string): Promise<void> {\n' +
+    "  if (db.driver !== 'pg') return;\n" +
+    '  await db.get(`SELECT pg_advisory_xact_lock(hashtext(?)::bigint) AS locked`, [`rg:p2-115b:student-release:${schoolId}:${studentId}`]);\n' +
+    '}\n' +
+    '\n' +
+    'function alreadyReleased(): never {\n' +
+    "  throw new ApiError(409, 'ALREADY_CONSUMED', 'This student already has a release on this school date');\n" +
+    '}\n' +
+    '\n' +
+    '/**\n' +
+    ' * What counts as a release elsewhere (another session, same school, same school_date):\n' +
+    " * - 'commit' / 'handoff': a committed release_reservation (release_commit_id set), or a dismissal that is\n" +
+    ' *   release_authorized or handed_over.\n' +
+    " * - 'confirm': a dismissal that is handed_over (the physical handover write). A row already release_authorized\n" +
+    ' *   here passed the handoff guard; this only stops a second handed_over for legacy / pre-fix rows.\n' +
+    ' * Uncommitted (live, expired or abandoned) reservations never count.\n' +
+    ' */\n' +
+    'export async function assertNoReleaseElsewhereToday(\n' +
+    '  db: DbClient,\n' +
+    "  stage: 'commit' | 'handoff' | 'confirm',\n" +
+    '  schoolId: string,\n' +
+    '  sessionId: string,\n' +
+    '  studentId: string,\n' +
+    '): Promise<void> {\n' +
+    "  if (stage !== 'confirm') {\n" +
+    '    const committed = await db.get<{ id: string }>(\n' +
+    '      `SELECT r.id FROM release_reservation r\n' +
+    '       JOIN dismissal_session s ON s.id = r.session_id\n' +
+    '       JOIN dismissal_session cur ON cur.id = ? AND cur.school_id = s.school_id AND cur.school_date = s.school_date\n' +
+    '       WHERE r.school_id = ? AND r.student_id = ? AND r.session_id <> ? AND r.release_commit_id IS NOT NULL\n' +
+    '       LIMIT 1`,\n' +
+    '      [sessionId, schoolId, studentId, sessionId],\n' +
+    '    );\n' +
+    '    if (committed) alreadyReleased();\n' +
+    '  }\n' +
+    "  const states = stage === 'confirm' ? `('handed_over')` : `('release_authorized', 'handed_over')`;\n" +
+    '  const released = await db.get<{ id: string }>(\n' +
+    '    `SELECT d.id FROM student_dismissal d\n' +
+    '     JOIN dismissal_session s ON s.id = d.session_id\n' +
+    '     JOIN dismissal_session cur ON cur.id = ? AND cur.school_id = s.school_id AND cur.school_date = s.school_date\n' +
+    '     WHERE d.school_id = ? AND d.student_id = ? AND d.session_id <> ? AND d.state IN ${states}\n' +
+    '     LIMIT 1`,\n' +
+    '    [sessionId, schoolId, studentId, sessionId],\n' +
+    '  );\n' +
+    '  if (released) alreadyReleased();\n' +
+    '}\n'
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123k/services/cloud-api/test/ar-au-obs-p2-123k.test.ts:365:14)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: "/**\n * P2-115b (P2-114a scenario D): a student is committed / handed over at most once per school date, whatever the\n * session policy (several active sessions on one date are possible; startSession is unchanged pending Chandra).\n * Inside a release transaction: take the per-student lock, then refuse with 409 ALREADY_CONSUMED if the student\n * already has a release on the same school date in ANOTHER session of the same school. Within one session the\n * existing per-(session, student, visit) commit rule and the single (session, student) dismissal row already\n * allow only one handover. The throw rolls back the transaction, so a refusal writes nothing (same as the\n * existing ALREADY_CONSUMED paths; routes store only 200s as idempotency records).\n */\nimport type { DbClient } from '../db/client.js';\nimport { ApiError } from '../util/errors.js';\n\n/**\n * Serialize release writes for one student. pg: transaction-scoped advisory lock keyed on school + student\n * (released at COMMIT/ROLLBACK; a hash collision only over-serializes). sql.js / PGlite: a no-op, because the\n * store already runs each transaction alone on its single connection (P2-042f), so check-then-write is atomic.\n */\nexport async function lockStudentRelease(db: DbClient, schoolId: string, studentId: string): Promise<void> {\n  if (db.driver !== 'pg') return;\n  await db.get(`SELECT pg_advisory_xact_lock(hashtext(?)::bigint) AS locked`, [`rg:p2-115b:student-release:${schoolId}:${studentId}`]);\n}\n\nfunction alreadyReleased(): never {\n  throw new ApiError(409, 'ALREADY_CONSUMED', 'This student already has a release on this school date');\n}\n\n/**\n * What counts as a release elsewhere (another session, same school, same school_date):\n * - 'commit' / 'handoff': a committed release_reservation (release_commit_id set), or a dismissal that is\n *   release_authorized or handed_over.\n * - 'confirm': a dismissal that is handed_over (the physical handover write). A row already release_authorized\n *   here passed the handoff guard; this only stops a second handed_over for legacy / pre-fix rows.\n * Uncommitted (live, expired or abandoned) reservations never count.\n */\nexport async function assertNoReleaseElsewhereToday(\n  db: DbClient,\n  stage: 'commit' | 'handoff' | 'confirm',\n  schoolId: string,\n  sessionId: string,\n  studentId: string,\n): Promise<void> {\n  if (stage !== 'confirm') {\n    const committed = await db.get<{ id: string }>(\n      `SELECT r.id FROM release_reservation r\n       JOIN dismissal_session s ON s.id = r.session_id\n       JOIN dismissal_session cur ON cur.id = ? AND cur.school_id = s.school_id AND cur.school_date = s.school_date\n       WHERE r.school_id = ? AND r.student_id = ? AND r.session_id <> ? AND r.release_commit_id IS NOT NULL\n       LIMIT 1`,\n      [sessionId, schoolId, studentId, sessionId],\n    );\n    if (committed) alreadyReleased();\n  }\n  const states = stage === 'confirm' ? `('handed_over')` : `('release_authorized', 'handed_over')`;\n  const released = await db.get<{ id: string }>(\n    `SELECT d.id FROM student_dismissal d\n     JOIN dismissal_session s ON s.id = d.session_id\n     JOIN dismissal_session cur ON cur.id = ? AND cur.school_id = s.school_id AND cur.school_date = s.school_date\n     WHERE d.school_id = ? AND d.student_id = ? AND d.session_id <> ? AND d.state IN ${states}\n     LIMIT 1`,\n    [sessionId, schoolId, studentId, sessionId],\n  );\n  if (released) alreadyReleased();\n}\n",
+    expected: /studentId\.toLowerCase\(\)/,
+    operator: 'match',
+    diff: 'simple'
+  }
+EXIT 1
+# END 2026-11-20 03:31:11 CST
