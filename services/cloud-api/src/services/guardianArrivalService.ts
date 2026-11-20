@@ -18,7 +18,7 @@ import type { ActorContext } from '../auth/actor.js';
 import type { DbClient } from '../db/types.js';
 import { ApiError } from '../util/errors.js';
 import { activeRelationships, guardianEligibility } from './guardianService.js';
-import { beginIdempotent, completeIdempotent } from './idempotency.js';
+import { beginIdempotent, createIdempotentInTx } from './idempotency.js';
 import { lockStudentRelease } from './studentDateRelease.js';
 import { lockVisitParty, assertVisitStudentLink } from './authorizationProtocolService.js';
 import { assertVisitNotDisassociated } from './visitService.js';
@@ -350,11 +350,11 @@ export async function takeoverGuardianArrival(
 ): Promise<{visitId:string; studentId:string; partyType:'guardian'; source:'guardian_takeover'; grantRevived:false; visitPartyId:string}> {
   const role = arrivalRole(actor);
   const { studentId, guardianUserId } = parseBody(raw);
-  let result: {visitId:string; studentId:string; partyType:'guardian'; source:'guardian_takeover'; grantRevived:false; visitPartyId:string} | undefined;
   const idem = {actorId:actor.actorId, route:'POST /v1/visits/:visitId/guardian-takeover',target:visitId,key:idempotencyKey,requestBody:raw};
   const notEligible = (): never => { throw new ApiError(409,'TAKEOVER_NOT_ELIGIBLE','Delegate pass or release can still complete'); };
   if (!UUID_TEXT_RE.test(visitId)) throw new ApiError(404, 'NOT_FOUND', 'Visit not found');
-  await db.transaction(async () => {
+
+  const lockedChecks = async () => {
     // NF-20: advisory student lock first, then the visit-party row lock (same global order as return-to-class).
     await lockStudentRelease(db, actor.schoolId, studentId);
     await lockVisitParty(db, visitId, studentId);
@@ -372,12 +372,21 @@ export async function takeoverGuardianArrival(
       [visit.session_id,actor.schoolId,studentId]);
     if (physical) throw new ApiError(409,'HANDOFF_ALREADY_CONFIRMED','Physical handoff already confirmed');
     const row = await loadParty(db, visitId, studentId);
-    const replay = await beginIdempotent(db,idem);
-    if (replay) {
+    return { visit, eligibility, row };
+  };
+
+  const early = await beginIdempotent(db,idem);
+  if (early) {
+    await db.transaction(async () => {
+      const { eligibility, row } = await lockedChecks();
       if (eligibility !== 'eligible') throw new ApiError(409,'VISIT_MISMATCH','Guardian has no active relationship to the student');
       if (!row || row.guardian_user_id !== guardianUserId || row.delegation_id) partyConflict();
-      result = replay.body as NonNullable<typeof result>; return;
-    }
+    });
+    return early.body as {visitId:string; studentId:string; partyType:'guardian'; source:'guardian_takeover'; grantRevived:false; visitPartyId:string};
+  }
+
+  const done = await createIdempotentInTx(db,{...idem,status:200},async () => {
+    const { visit, eligibility, row } = await lockedChecks();
     // No implicit arrival or takeover of a different guardian.
     if (!row || !row.delegation_id || row.guardian_user_id) partyConflict();
     const grant = await db.get<{state:string;window_end:unknown}>(
@@ -419,8 +428,7 @@ export async function takeoverGuardianArrival(
       [randomUUID(),actor.tenantId,actor.schoolId,actor.actorId,String(row.id),
        'explicit guardian takeover; delegate pass dead; reservations expired; no release permission or physical handoff',
        JSON.stringify(row),JSON.stringify(written),visit.session_id,recordedAt]);
-    result = {visitId,studentId,partyType:'guardian',source:'guardian_takeover',grantRevived:false,visitPartyId:String(row.id)};
-    await completeIdempotent(db,{...idem,status:200,body:result});
-  });
-  return result!;
+    return {visitId,studentId,partyType:'guardian' as const,source:'guardian_takeover' as const,grantRevived:false as const,visitPartyId:String(row.id)};
+  },(created)=>created);
+  return done.body as {visitId:string; studentId:string; partyType:'guardian'; source:'guardian_takeover'; grantRevived:false; visitPartyId:string};
 }

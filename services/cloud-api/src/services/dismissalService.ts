@@ -1,6 +1,6 @@
 import {recordedPickupEligible} from './rf5Eligibility.js';
 import {pickupPersonId} from './pickupPersonBinding.js';
-import { beginIdempotent, completeIdempotent } from './idempotency.js';
+import { beginIdempotent, createIdempotentInTx } from './idempotency.js';
 import { assertStudentAvailable } from './releaseAvailability.js';
 import { v4 as uuidv4 } from 'uuid';
 import {
@@ -948,15 +948,24 @@ export async function returnToClass(db:DbClient,actor:ActorContext,dismissalId:s
  assertRequestTextMaxLength(b.reason,'reason');
  if(typeof b.responsibleStaffId!=='string'||!b.responsibleStaffId.trim()) throw new ApiError(422,'RESPONSIBLE_STAFF_REQUIRED','responsibleStaffId is required');
  const pre=await getDismissalScoped(db,actor,dismissalId);
- return db.transaction(async()=>{
+ const idem={actorId:actor.actorId,route:'POST /v1/dismissals/:dismissalId/return-to-class',target:dismissalId,key:idempotencyKey,requestBody:raw};
+ const preflight=async()=>{
   await lockStudentRelease(db,actor.schoolId,String(pre.student_id));
   const row=await getDismissalScoped(db,actor,dismissalId);
   if(row.state==='handed_over') throw new ApiError(409,'HANDOFF_ALREADY_CONFIRMED','Physical handoff already recorded');
   if(!actor.roles.includes('pickup_staff')) await assertAssignedClassroomForStaging(db,actor,String(row.student_id));
   await assertResponsibleStaff(db,actor,b.responsibleStaffId!);
-  const idem={actorId:actor.actorId,route:'POST /v1/dismissals/:dismissalId/return-to-class',target:dismissalId,key:idempotencyKey,requestBody:raw};
-  const replay=await beginIdempotent(db,idem);
-  if(replay) return replay.body;
+  return row;
+ };
+ const early=await beginIdempotent(db,idem);
+ if(early){
+  return db.transaction(async()=>{
+   await preflight();
+   return early.body;
+  });
+ }
+ const done=await createIdempotentInTx(db,{...idem,status:200},async()=>{
+  const row=await preflight();
   if(row.state!=='release_authorized') throw new ApiError(409,'INVALID_TRANSITION','Only electronic release authorization can be returned to class');
   const session=await getSessionScoped(db,actor,String(row.session_id));
   const tr=transitionStudentDismissal(row.state as StudentDismissalState,'return_to_classroom',buildCtx(actor,String(row.session_id),session.mode as OperatingMode,Number(row.version),Number(b.expectedVersion),idempotencyKey,{}));
@@ -969,8 +978,7 @@ export async function returnToClass(db:DbClient,actor:ActorContext,dismissalId:s
   await db.run(`UPDATE visit_party SET recorded_at = ? WHERE visit_id = ? AND student_id = ?`,[now,row.visit_id,row.student_id]);
   const invalidatedVerificationIds=(await db.all<{id:string}>(`SELECT id FROM driver_verification WHERE visit_id = ?`,[row.visit_id])).map(v=>String(v.id));
   await db.run(`INSERT INTO audit_event (id,tenant_id,school_id,actor_id,action,entity_type,entity_id,reason,outcome,state_version,before_state,after_state,session_id,recorded_at) VALUES (?,?,?,?,'dismissal_return_to_class','student_dismissal',?,?,'success',?,?,?,?,?)`,[uuidv4(),actor.tenantId,actor.schoolId,actor.actorId,row.id,b.reason!,tr.version,JSON.stringify(row),JSON.stringify({state:tr.to,releaseCommitId:null,responsibleStaffId:b.responsibleStaffId,invalidatedVerificationIds}),row.session_id,now]);
-  const result={dismissalId:String(row.id),state:tr.to,releasePermissionInvalidated:true,responsibleStaffId:b.responsibleStaffId,reason:b.reason};
-  await completeIdempotent(db,{...idem,status:200,body:result});
-  return result;
- });
+  return {dismissalId:String(row.id),state:tr.to,releasePermissionInvalidated:true,responsibleStaffId:b.responsibleStaffId,reason:b.reason};
+ },(created)=>created);
+ return done.body;
 }
