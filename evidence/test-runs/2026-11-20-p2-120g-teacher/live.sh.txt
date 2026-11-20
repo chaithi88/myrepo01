@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# usage: live.sh <label>   -> runs both teacher-web live suites on fresh DBs (TCP PG 55495, APIs 4521/4522)
+set -u
+WT=/workspace/rideguard-wt-teacher-p2120g; E=/tmp/p2120g; L=$1
+cd $WT
+export RG_QA_PG_PORT=55495 RG_QA_PG_ROOT=/tmp/p2120g-pg RG_QA_PG_USER=rg_p2120g RG_QA_PG_NATIVE=$WT/infra/tcp-postgres/node_modules/@embedded-postgres/linux-x64/native
+for p in 5432 4000 3002 3003 5173; do printf '%s ' $p; ss -ltnpH "sport = :$p" | grep -o 'pid=[0-9]*' | sort -u | tr '\n' ' '; echo; done > $E/$L-ports-before.txt
+bash tests/acceptance/p2-085/throwaway-pg.sh start > $E/$L-pg.txt 2>&1 || { echo "PG start failed"; exit 2; }
+PW=$(cat $RG_QA_PG_ROOT/pw)
+PIDS=()
+for pair in "4521 ${L//-/_}_live" "4522 ${L//-/_}_guardian"; do set -- $pair; db=$2
+  URL="postgresql://rg_p2120g:$PW@127.0.0.1:55495/$db"
+  node -e "const {Client}=require('pg');const c=new Client({connectionString:process.argv[1]});c.connect().then(()=>c.query('CREATE DATABASE '+process.argv[2])).then(()=>c.end())" "postgresql://rg_p2120g:$PW@127.0.0.1:55495/postgres" $db
+  (cd infra/tcp-postgres && CLOUD_DATABASE_URL="$URL" node migrate.mjs > $E/$L-migrate-$db.txt 2>&1)
+  CLOUD_DB_DRIVER=pg CLOUD_DATABASE_URL="$URL" npm run seed -w @rideguard/cloud-api 2>&1 | perl -pe 's/eyJ[A-Za-z0-9_.-]{10,}(…|\.\.\.)?/<redacted-jwt>/g' > $E/$L-seed-$db.txt
+  (PORT=$1 HOST=127.0.0.1 AUTH_MODE=signed-synthetic SIGNAL_ACTUATION_ENABLED=false CLOUD_DB_DRIVER=pg CLOUD_DATABASE_URL="$URL" nohup npm start -w @rideguard/cloud-api > $E/$L-api-$1.txt 2>&1 &)
+done
+for i in $(seq 1 30); do curl -sf 127.0.0.1:4521/health >/dev/null && curl -sf 127.0.0.1:4522/health >/dev/null && break; sleep 1; done
+cd apps/teacher-web
+( date '+START %F %T %Z'; git log --oneline -1; NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:4521 npm run test:integration 2>&1; echo "exit $?"; date '+END %F %T %Z' ) > $E/$L-live.txt
+( date '+START %F %T %Z'; git log --oneline -1; NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:4522 npm run test:integration:guardian 2>&1; echo "exit $?"; date '+END %F %T %Z' ) > $E/$L-guardian.txt
+cd $WT
+for port in 4521 4522; do for pid in $(ss -ltnpH "sport = :$port" | grep -o 'pid=[0-9]*' | cut -d= -f2 | sort -u); do readlink /proc/$pid/cwd | grep -q "^$WT" && kill $pid; done; done
+sleep 1; bash tests/acceptance/p2-085/throwaway-pg.sh stop >> $E/$L-pg.txt 2>&1
+for p in 5432 4000 3002 3003 5173; do printf '%s ' $p; ss -ltnpH "sport = :$p" | grep -o 'pid=[0-9]*' | sort -u | tr '\n' ' '; echo; done > $E/$L-ports-after.txt
+for f in live guardian; do echo "== $f"; grep -E "^ℹ (tests|pass|fail|skipped|cancelled)|^exit" $E/$L-$f.txt | tr '\n' ' '; echo; grep -oP "^✖ (?!teacher|failing)[^(]*" $E/$L-$f.txt | sort -u; done
