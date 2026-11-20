@@ -1,0 +1,470 @@
+▶ P2-104 invitation expiry (sqljs)
+  ✔ accept: control (expires in 1 h) succeeds (16.627819ms)
+  ✖ accept: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (6.893761ms)
+  ✖ accept: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (4.616763ms)
+  ✖ accept: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (4.912776ms)
+  ✔ accept: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200 (4.503809ms)
+  ✔ approve: control (expires in 1 h) succeeds (5.586096ms)
+  ✖ approve: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (2.854455ms)
+  ✔ approve: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (3.458787ms)
+  ✔ approve: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (3.53605ms)
+  ✔ approve: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200 (4.105691ms)
+  ✔ deny: control (expires in 1 h) succeeds (2.670967ms)
+  ✖ deny: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (3.267658ms)
+  ✖ deny: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (3.249004ms)
+  ✖ deny: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (3.00397ms)
+  ✔ deny: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200 (4.086634ms)
+✖ P2-104 invitation expiry (sqljs) (184.896591ms)
+▶ P2-104 invitation expiry (pglite)
+  ✖ accept: control (expires in 1 h) succeeds (10.957067ms)
+  ✖ accept: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (14.004885ms)
+  ✖ accept: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (9.490724ms)
+  ✖ accept: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (11.884064ms)
+  ✖ accept: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200 (10.823224ms)
+  ✖ approve: control (expires in 1 h) succeeds (7.370479ms)
+  ✖ approve: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (9.91751ms)
+  ✖ approve: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (10.673987ms)
+  ✖ approve: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (14.119253ms)
+  ✖ approve: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200 (19.809912ms)
+  ✖ deny: control (expires in 1 h) succeeds (6.933435ms)
+  ✖ deny: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (9.271682ms)
+  ✖ deny: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (9.996578ms)
+  ✖ deny: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (16.584635ms)
+  ✖ deny: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200 (15.219306ms)
+✖ P2-104 invitation expiry (pglite) (1887.095226ms)
+ℹ tests 30
+ℹ suites 2
+ℹ pass 8
+ℹ fail 22
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2322.302012
+
+✖ failing tests:
+
+test at test/invitation-expiry-p2-104.test.ts:3:2031
+✖ accept: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (6.893761ms)
+  AssertionError [ERR_ASSERTION]: refusal wrote a non-expiry audit row
+  
+  2 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-expiry-p2-104.test.ts:153:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-expiry-p2-104.test.ts:3:2902
+✖ accept: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (4.616763ms)
+  AssertionError [ERR_ASSERTION]: refusal wrote a relationship / idempotency / audit row
+  + actual - expected
+  
+    {
+  +   auditOther: 3,
+  -   auditOther: 2,
+      idem: 1,
+      inviteExpired: 0,
+      rel: 0
+    }
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-expiry-p2-104.test.ts:170:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: { rel: 0, idem: 1, auditOther: 3, inviteExpired: 0 },
+    expected: { rel: 0, idem: 1, auditOther: 2, inviteExpired: 0 },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-expiry-p2-104.test.ts:3:3857
+✖ accept: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (4.912776ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    {
+  +   auditOther: 4,
+  -   auditOther: 3,
+      idem: 1,
+      inviteExpired: 0,
+      rel: 0
+    }
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-expiry-p2-104.test.ts:194:20)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { rel: 0, idem: 1, auditOther: 4, inviteExpired: 0 },
+    expected: { rel: 0, idem: 1, auditOther: 3, inviteExpired: 0 },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-expiry-p2-104.test.ts:3:2031
+✖ approve: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (2.854455ms)
+  AssertionError [ERR_ASSERTION]: refusal wrote a non-expiry audit row
+  
+  7 !== 6
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-expiry-p2-104.test.ts:153:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 7,
+    expected: 6,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-expiry-p2-104.test.ts:3:2031
+✖ deny: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (3.267658ms)
+  AssertionError [ERR_ASSERTION]: refusal wrote a non-expiry audit row
+  
+  10 !== 9
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-expiry-p2-104.test.ts:153:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 10,
+    expected: 9,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-expiry-p2-104.test.ts:3:2902
+✖ deny: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (3.249004ms)
+  AssertionError [ERR_ASSERTION]: refusal wrote a relationship / idempotency / audit row
+  + actual - expected
+  
+    {
+  +   auditOther: 11,
+  -   auditOther: 10,
+      idem: 5,
+      inviteExpired: 0,
+      rel: 0
+    }
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-expiry-p2-104.test.ts:170:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: { rel: 0, idem: 5, auditOther: 11, inviteExpired: 0 },
+    expected: { rel: 0, idem: 5, auditOther: 10, inviteExpired: 0 },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-expiry-p2-104.test.ts:3:3857
+✖ deny: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (3.00397ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    {
+  +   auditOther: 12,
+  -   auditOther: 11,
+      idem: 5,
+      inviteExpired: 0,
+      rel: 0
+    }
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-expiry-p2-104.test.ts:194:20)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { rel: 0, idem: 5, auditOther: 12, inviteExpired: 0 },
+    expected: { rel: 0, idem: 5, auditOther: 11, inviteExpired: 0 },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-expiry-p2-104.test.ts:3:1764
+✖ accept: control (expires in 1 h) succeeds (10.957067ms)
+  AssertionError [ERR_ASSERTION]: {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mwos1iyd_0z6tjh"}
+  
+  500 !== 200
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-expiry-p2-104.test.ts:139:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Promise.all (index 0)
+      at async Suite.run (node:internal/test_runner/test:1905:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 500,
+    expected: 200,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-expiry-p2-104.test.ts:3:2031
+✖ accept: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (14.004885ms)
+  AssertionError [ERR_ASSERTION]: {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mwos1iyp_3uo818"}
+  
+  500 !== 409
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-expiry-p2-104.test.ts:147:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 500,
+    expected: 409,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-expiry-p2-104.test.ts:3:2902
+✖ accept: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (9.490724ms)
+  AssertionError [ERR_ASSERTION]: EXPIRED TOKEN NOT REFUSED (accept): 500 {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mwos1iz3_o6cfy9"}
+  
+  500 !== 409
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-expiry-p2-104.test.ts:167:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 500,
+    expected: 409,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-expiry-p2-104.test.ts:3:3857
+✖ accept: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (11.884064ms)
+  AssertionError [ERR_ASSERTION]: EXPIRED TOKEN NOT REFUSED at boundary (accept): 500 {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mwpdh4r8_rau5j4"}
+  
+  500 !== 409
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-expiry-p2-104.test.ts:191:20)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 500,
+    expected: 409,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-expiry-p2-104.test.ts:3:3857
+✖ accept: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200 (10.823224ms)
+  AssertionError [ERR_ASSERTION]: {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mwpdh4rk_6ts24r"}
+  
+  500 !== 200
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-expiry-p2-104.test.ts:196:20)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 500,
+    expected: 200,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-expiry-p2-104.test.ts:3:1764
+✖ approve: control (expires in 1 h) succeeds (7.370479ms)
+  AssertionError [ERR_ASSERTION]: {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mwos1izx_vwhezf"}
+  
+  500 !== 200
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-expiry-p2-104.test.ts:139:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 500,
+    expected: 200,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-expiry-p2-104.test.ts:3:2031
+✖ approve: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (9.91751ms)
+  AssertionError [ERR_ASSERTION]: {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mwos1j06_ihd31l"}
+  
+  500 !== 409
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-expiry-p2-104.test.ts:147:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 500,
+    expected: 409,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-expiry-p2-104.test.ts:3:2902
+✖ approve: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (10.673987ms)
+  AssertionError [ERR_ASSERTION]: EXPIRED TOKEN NOT REFUSED (approve): 500 {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mwos1j0h_qlw4r1"}
+  
+  500 !== 409
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-expiry-p2-104.test.ts:167:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 500,
+    expected: 409,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-expiry-p2-104.test.ts:3:3857
+✖ approve: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (14.119253ms)
+  AssertionError [ERR_ASSERTION]: EXPIRED TOKEN NOT REFUSED at boundary (approve): 500 {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mwpdh4sn_l9jbqm"}
+  
+  500 !== 409
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-expiry-p2-104.test.ts:191:20)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 500,
+    expected: 409,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-expiry-p2-104.test.ts:3:3857
+✖ approve: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200 (19.809912ms)
+  AssertionError [ERR_ASSERTION]: {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mwpdh4t1_6kfutc"}
+  
+  500 !== 200
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-expiry-p2-104.test.ts:196:20)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 500,
+    expected: 200,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-expiry-p2-104.test.ts:3:1764
+✖ deny: control (expires in 1 h) succeeds (6.933435ms)
+  AssertionError [ERR_ASSERTION]: {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mwos1j1n_spcmyx"}
+  
+  500 !== 200
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-expiry-p2-104.test.ts:139:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 500,
+    expected: 200,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-expiry-p2-104.test.ts:3:2031
+✖ deny: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (9.271682ms)
+  AssertionError [ERR_ASSERTION]: {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mwos1j1v_qzmb47"}
+  
+  500 !== 409
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-expiry-p2-104.test.ts:147:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 500,
+    expected: 409,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-expiry-p2-104.test.ts:3:2902
+✖ deny: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (9.996578ms)
+  AssertionError [ERR_ASSERTION]: EXPIRED TOKEN NOT REFUSED (deny): 500 {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mwos1j25_85bdem"}
+  
+  500 !== 409
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-expiry-p2-104.test.ts:167:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 500,
+    expected: 409,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-expiry-p2-104.test.ts:3:3857
+✖ deny: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (16.584635ms)
+  AssertionError [ERR_ASSERTION]: EXPIRED TOKEN NOT REFUSED at boundary (deny): 500 {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mwpdh4uc_8pjxvl"}
+  
+  500 !== 409
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-expiry-p2-104.test.ts:191:20)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 500,
+    expected: 409,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-expiry-p2-104.test.ts:3:3857
+✖ deny: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200 (15.219306ms)
+  AssertionError [ERR_ASSERTION]: {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mwpdh4us_1tt97g"}
+  
+  500 !== 200
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-expiry-p2-104.test.ts:196:20)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 500,
+    expected: 200,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

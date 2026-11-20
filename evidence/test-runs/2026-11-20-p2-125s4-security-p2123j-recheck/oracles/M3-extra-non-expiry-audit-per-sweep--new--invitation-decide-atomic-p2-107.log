@@ -1,0 +1,268 @@
+▶ P2-107 invitation approve/deny/expire are atomic conditional transitions (sqljs)
+  ✖ X1 approve: invite lazy-expired between approve's check and its write -> 409 INVITATION_EXPIRED, expired, no relationship (25.167819ms)
+  ✔ X1 deny: invite lazy-expired between deny's check and its write -> 409 INVITATION_EXPIRED, stays expired (9.078696ms)
+  ✔ X2 approve vs deny: a deny lands between approve's check and its write -> approve 409 INVITATION_NOT_OPEN, denied, no relationship (7.187654ms)
+  ✔ X2 deny vs approve: an approve lands between deny's check and its write -> deny 409 INVITATION_NOT_OPEN, active with one relationship (6.882805ms)
+  ✔ X4 approve vs approve: a second approve lands between the first approve's check and its write -> one 200, one 409, exactly one relationship (5.967725ms)
+  ✔ X3 accept: invite lazy-expired between accept's check and its write -> 409 INVITATION_EXPIRED, not a 200 with an expired body (5.64091ms)
+  ✔ L1 lazy expire never flips an approved or denied invitation, even after expires_at passes (13.361967ms)
+  ✔ C1 lazy-expire race across the expiry instant: 6 rounds of approve + accept + lazy-expiring read + approve (298.044148ms)
+  ✔ C2 approve vs deny race (two admins, same expectedVersion): 6 rounds (28.856736ms)
+  ✔ C3 triple approve race (distinct keys, two admins): 4 rounds x3 (21.434123ms)
+P2-107[sqljs] STATS {"X1":"409/INVITATION_EXPIRED state=expired rels=0","X1deny":"409/INVITATION_EXPIRED state=expired rels=0","X2":"deny=200/ok approve=409/INVITATION_NOT_OPEN state=denied rels=0","X2deny":"approve=200/ok deny=409/INVITATION_NOT_OPEN state=active rels=1","X4":"inner=200/ok outer=409/INVITATION_NOT_OPEN state=active rels=1","X3":"409/INVITATION_EXPIRED state=expired accepted=false","C1":{"rounds":6,"histogram":{"409/INVITATION_EXPIRED":9,"200/ok":7,"409/INVITATION_NOT_ACCEPTED":8},"fiveXX":0,"approvedRounds":0,"bad":[]},"C2":{"rounds":6,"histogram":{"200/ok":6,"409/INVITATION_NOT_OPEN":6},"fiveXX":0,"bad":[]},"C3":{"rounds":4,"histogram":{"200/ok":4,"409/INVITATION_NOT_OPEN":8},"fiveXX":0,"bad":[]},"C4":{"rounds":6,"histogram":{"200/ok":11,"409/INVITATION_NOT_OPEN":4,"409/INVITATION_EXPIRED":3},"fiveXX":0,"bad":[]}}
+  ✔ C4 approve vs deny vs expire race (expiry instant inside the window): 6 rounds (201.685679ms)
+✖ P2-107 invitation approve/deny/expire are atomic conditional transitions (sqljs) (735.271297ms)
+▶ P2-107 invitation approve/deny/expire are atomic conditional transitions (pglite)
+  ✖ X1 approve: invite lazy-expired between approve's check and its write -> 409 INVITATION_EXPIRED, expired, no relationship (31.912939ms)
+  ✖ X1 deny: invite lazy-expired between deny's check and its write -> 409 INVITATION_EXPIRED, stays expired (14.310974ms)
+  ✖ X2 approve vs deny: a deny lands between approve's check and its write -> approve 409 INVITATION_NOT_OPEN, denied, no relationship (18.832896ms)
+  ✖ X2 deny vs approve: an approve lands between deny's check and its write -> deny 409 INVITATION_NOT_OPEN, active with one relationship (13.9539ms)
+  ✖ X4 approve vs approve: a second approve lands between the first approve's check and its write -> one 200, one 409, exactly one relationship (20.273765ms)
+  ✖ X3 accept: invite lazy-expired between accept's check and its write -> 409 INVITATION_EXPIRED, not a 200 with an expired body (18.910497ms)
+  ✖ L1 lazy expire never flips an approved or denied invitation, even after expires_at passes (19.559894ms)
+  ✖ C1 lazy-expire race across the expiry instant: 6 rounds of approve + accept + lazy-expiring read + approve (406.500765ms)
+  ✖ C2 approve vs deny race (two admins, same expectedVersion): 6 rounds (163.257663ms)
+  ✖ C3 triple approve race (distinct keys, two admins): 4 rounds x3 (153.987867ms)
+P2-107[pglite] STATS {"X1":"500/INTERNAL state=pending_school_approval rels=0","X1deny":"500/INTERNAL state=pending_school_approval rels=0","X2":"deny=500/INTERNAL approve=500/INTERNAL state=pending_school_approval rels=0","X2deny":"approve= deny=500/INTERNAL state=pending_school_approval rels=0","X4":"inner=500/INTERNAL outer=500/INTERNAL state=pending_school_approval rels=0","X3":"500/INTERNAL state=pending_school_approval accepted=false","C1":{"rounds":6,"histogram":{"500/INTERNAL":18,"409/INVITATION_NOT_ACCEPTED":6},"fiveXX":18,"approvedRounds":0,"bad":["#0 approve 500/INTERNAL","#0 approve 500/INTERNAL","#1 approve 500/INTERNAL","#1 approve 500/INTERNAL","#2 approve 500/INTERNAL","#4 approve 500/INTERNAL"]},"C2":{"rounds":6,"histogram":{"500/INTERNAL":12},"fiveXX":12,"bad":["#0 0 x 200 (500/INTERNAL,500/INTERNAL)","#0 500/INTERNAL","#0 500/INTERNAL","#1 0 x 200 (500/INTERNAL,500/INTERNAL)","#1 500/INTERNAL","#1 500/INTERNAL","#2 0 x 200 (500/INTERNAL,500/INTERNAL)","#2 500/INTERNAL","#2 500/INTERNAL","#3 0 x 200 (500/INTERNAL,500/INTERNAL)","#3 500/INTERNAL","#3 500/INTERNAL","#4 0 x 200 (500/INTERNAL,500/INTERNAL)","#4 500/INTERNAL","#4 500/INTERNAL","#5 0 x 200 (500/INTERNAL,500/INTERNAL)","#5 500/INTERNAL","#5 500/INTERNAL"]},"C3":{"rounds":4,"histogram":{"500/INTERNAL":12},"fiveXX":12,"bad":["#0 0 x 200","#0 state=pending_school_approval rels=0","#0 500/INTERNAL","#0 500/INTERNAL","#0 500/INTERNAL","#1 0 x 200","#1 state=pending_school_approval rels=0","#1 500/INTERNAL","#1 500/INTERNAL","#1 500/INTERNAL","#2 0 x 200","#2 state=pending_school_approval rels=0","#2 500/INTERNAL","#2 500/INTERNAL","#2 500/INTERNAL","#3 0 x 200","#3 state=pending_school_approval rels=0","#3 500/INTERNAL","#3 500/INTERNAL","#3 500/INTERNAL"]},"C4":{"rounds":6,"histogram":{"500/INTERNAL":18},"fiveXX":18,"bad":["#0 500/INTERNAL","#0 500/INTERNAL","#1 500/INTERNAL","#1 500/INTERNAL","#2 500/INTERNAL","#2 500/INTERNAL","#3 500/INTERNAL","#3 500/INTERNAL","#4 500/INTERNAL","#4 500/INTERNAL","#5 500/INTERNAL","#5 500/INTERNAL"]}}
+  ✖ C4 approve vs deny vs expire race (expiry instant inside the window): 6 rounds (446.438986ms)
+✖ P2-107 invitation approve/deny/expire are atomic conditional transitions (pglite) (2995.686257ms)
+ℹ tests 22
+ℹ suites 2
+ℹ pass 10
+ℹ fail 12
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4021.327426
+
+✖ failing tests:
+
+test at test/invitation-decide-atomic-p2-107.test.ts:1:4898
+✖ X1 approve: invite lazy-expired between approve's check and its write -> 409 INVITATION_EXPIRED, expired, no relationship (25.167819ms)
+  AssertionError [ERR_ASSERTION]: refused approve wrote a non-expiry audit row
+  
+  1 !== 0
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:164:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Promise.all (index 0)
+      at async Suite.run (node:internal/test_runner/test:1905:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-decide-atomic-p2-107.test.ts:1:4898
+✖ X1 approve: invite lazy-expired between approve's check and its write -> 409 INVITATION_EXPIRED, expired, no relationship (31.912939ms)
+  AssertionError [ERR_ASSERTION]: lazy expire won
+  + actual - expected
+  
+  + 'pending_school_approval'
+  - 'expired'
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:149:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Promise.all (index 0)
+      at async Suite.run (node:internal/test_runner/test:1905:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'pending_school_approval',
+    expected: 'expired',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-decide-atomic-p2-107.test.ts:1:6079
+✖ X1 deny: invite lazy-expired between deny's check and its write -> 409 INVITATION_EXPIRED, stays expired (14.310974ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'pending_school_approval'
+  - 'expired'
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:176:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'pending_school_approval',
+    expected: 'expired',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-decide-atomic-p2-107.test.ts:1:6580
+✖ X2 approve vs deny: a deny lands between approve's check and its write -> approve 409 INVITATION_NOT_OPEN, denied, no relationship (18.832896ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + '500/INTERNAL'
+  - '200/ok'
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:191:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '500/INTERNAL',
+    expected: '200/ok',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-decide-atomic-p2-107.test.ts:1:7323
+✖ X2 deny vs approve: an approve lands between deny's check and its write -> deny 409 INVITATION_NOT_OPEN, active with one relationship (13.9539ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  '' !== '200/ok'
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:207:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '',
+    expected: '200/ok',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-decide-atomic-p2-107.test.ts:1:7971
+✖ X4 approve vs approve: a second approve lands between the first approve's check and its write -> one 200, one 409, exactly one relationship (20.273765ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + '500/INTERNAL'
+  - '200/ok'
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:222:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '500/INTERNAL',
+    expected: '200/ok',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-decide-atomic-p2-107.test.ts:1:8628
+✖ X3 accept: invite lazy-expired between accept's check and its write -> 409 INVITATION_EXPIRED, not a 200 with an expired body (18.910497ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'pending_school_approval'
+  - 'expired'
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:238:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'pending_school_approval',
+    expected: 'expired',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-decide-atomic-p2-107.test.ts:1:9283
+✖ L1 lazy expire never flips an approved or denied invitation, even after expires_at passes (19.559894ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  500 !== 200
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:246:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 500,
+    expected: 200,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-decide-atomic-p2-107.test.ts:1:9840
+✖ C1 lazy-expire race across the expiry instant: 6 rounds of approve + accept + lazy-expiring read + approve (406.500765ms)
+  AssertionError [ERR_ASSERTION]: 5xx: {"500/INTERNAL":18,"409/INVITATION_NOT_ACCEPTED":6}
+  
+  18 !== 0
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:286:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 18,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-decide-atomic-p2-107.test.ts:1:11071
+✖ C2 approve vs deny race (two admins, same expectedVersion): 6 rounds (163.257663ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  12 !== 0
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:311:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 12,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-decide-atomic-p2-107.test.ts:1:11975
+✖ C3 triple approve race (distinct keys, two admins): 4 rounds x3 (153.987867ms)
+  AssertionError [ERR_ASSERTION]: 5xx: {"500/INTERNAL":12}
+  
+  12 !== 0
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:333:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 12,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-decide-atomic-p2-107.test.ts:1:12738
+✖ C4 approve vs deny vs expire race (expiry instant inside the window): 6 rounds (446.438986ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  18 !== 0
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:365:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 18,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

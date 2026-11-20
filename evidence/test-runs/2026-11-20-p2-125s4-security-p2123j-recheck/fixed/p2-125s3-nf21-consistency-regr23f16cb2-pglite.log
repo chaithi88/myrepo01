@@ -1,0 +1,31 @@
+# RUN 2026-11-20 03:34:46 CST probe=tests/security/p2-125s3/p2-125s3-nf21-consistency.test.mts driver=pglite expect=fixed target=d4c57244 root=/workspace/rideguard-wt-security-p2125s4/services/cloud-api
+R2[pglite/fixed] opened pglite root=/workspace/rideguard-wt-security-p2125s4/services/cloud-api
+R2[pglite/fixed] NF21c dv_x2: all rounds hold  outcomes={"guardian 201/201 rows=1 bodies=1":12,"delegate 201/201 rows=1 bodies=1":12} => PASS 
+▶ P2-125s3 NF-21 same-key consistency (pglite, fixed)
+  ✔ driver-verifications same-key x2: identical bodies, 1 row/1 idem/1 audit, 0 5xx (24 rounds) (1868.836671ms)
+R2[pglite/fixed] NF21c dv_x4: all rounds hold  outcomes={"guardian 201/201/201/201 rows=1 bodies=1":6,"delegate 201/201/201/201 rows=1 bodies=1":6} => PASS 
+  ✔ driver-verifications same-key x4: identical bodies, 1 row/1 idem/1 audit, 0 5xx (12 rounds) (962.90422ms)
+R2[pglite/fixed] NF21c dv_diffbody: all rounds hold  outcomes={"201/ok + 409/IDEMPOTENCY_KEY_REUSE":24} => PASS 
+  ✔ driver-verifications same key, DIFFERENT body concurrent (evidenceReference A vs B): exactly one 201, other 409, 1 row (24 rounds) (1572.989585ms)
+R2[pglite/fixed] NF21c dv_diffperson: all rounds hold  outcomes={"conc 201/ok+422/DRIVER_PERSON_MISMATCH":8,"conc 201/ok+409/IDEMPOTENCY_KEY_REUSE":16} => PASS 
+  ✔ driver-verifications same key, DIFFERENT PERSON: never a second 2xx / relabel / row for the other person (sequential + concurrent, 24 rounds) (1362.33184ms)
+R2[pglite/fixed] NF21c qr_x2: all rounds hold  outcomes={"200/200 bodies=1 parties=1":24} => PASS 
+  ✔ QR validate same-key x2 (unvalidated pass): identical bodies, 1 visit_party, 1 audit, 1 idem, 0 5xx (24 rounds) (1323.649829ms)
+R2[pglite/fixed] NF21c qr_x4: all rounds hold  outcomes={"200/200/200/200 bodies=1 parties=1":12} => PASS 
+  ✔ QR validate same-key x4 (unvalidated pass): identical bodies, 1 visit_party, 1 audit, 1 idem, 0 5xx (12 rounds) (1019.393699ms)
+R2[pglite/fixed] NF21c qr_diffbody: all rounds hold  outcomes={"200/valid:false:WRONG_SCOPE + 409/IDEMPOTENCY_KEY_REUSE":19,"200/ok + 409/IDEMPOTENCY_KEY_REUSE":5} => PASS 
+  ✔ QR validate same key, DIFFERENT body (other token / other visit): never a second valid:true effect; 409 on concurrent loser (24 rounds) (932.083917ms)
+R2[pglite/fixed] NF21c dv_replay_after_rtc: all rounds hold  outcomes={"403/403/403/403":24} => PASS 
+R2[pglite/fixed] TALLY {"dv_x2":{"guardian 201/201 rows=1 bodies=1":12,"delegate 201/201 rows=1 bodies=1":12},"dv_x4":{"guardian 201/201/201/201 rows=1 bodies=1":6,"delegate 201/201/201/201 rows=1 bodies=1":6},"dv_diffbody":{"201/ok + 409/IDEMPOTENCY_KEY_REUSE":24},"dv_diffperson":{"conc 201/ok+422/DRIVER_PERSON_MISMATCH":8,"conc 201/ok+409/IDEMPOTENCY_KEY_REUSE":16},"qr_x2":{"200/200 bodies=1 parties=1":24},"qr_x4":{"200/200/200/200 bodies=1 parties=1":12},"qr_diffbody":{"200/valid:false:WRONG_SCOPE + 409/IDEMPOTENCY_KEY_REUSE":19,"200/ok + 409/IDEMPOTENCY_KEY_REUSE":5},"dv_replay_after_rtc":{"403/403/403/403":24}}
+R2[pglite/fixed] BAD(0)=[]
+  ✔ after return-to-class: concurrent replays of the ORIGINAL verification key x2 and fresh keys are refused (403), nothing written (24 rounds) (4511.244471ms)
+✔ P2-125s3 NF-21 same-key consistency (pglite, fixed) (17829.480781ms)
+ℹ tests 8
+ℹ suites 1
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 18340.033689
+# EXIT 0 2026-11-20 03:35:04 CST

@@ -1,0 +1,104 @@
+▶ P2-123j AU-1/AU-2 audit coverage (sqljs)
+  ✔ create writes one delegation.created with the contracted keys; replay writes none (17.186721ms)
+  ✔ refused create writes no audit row (2.104956ms)
+  ✔ confirmed revoke writes one delegation.revoked with the request reason; already_committed and refusals write none (6.0245ms)
+  ✔ lazyExpire: first read writes one delegation.expired; second write none; refused revoke rolls flip+audit back (6.385187ms)
+  ✔ 10 concurrent first-touch readers write exactly one delegation.expired (7.821352ms)
+  ✔ delegation-route reserve and commit write one release audit each; replay and refusal write none (15.833643ms)
+  ✔ invitation sweep writes one guardian_invitation.expired per overdue row and none on a second sweep; concurrent CAS writes one (4.898941ms)
+  ✔ concurrent expire vs accept/approve: exactly one expiry audit, never a successful accept/approve after expiry (17.921706ms)
+revoke-vs-commit tally (sqljs): {"revoke=200/confirmed commit=409 state=revoked revokedAudits=1 commitAudits=0":6}
+  ✔ concurrent revoke vs commit: exactly one winning event (revoked or commit), never both audits (54.298722ms)
+✔ P2-123j AU-1/AU-2 audit coverage (sqljs) (245.436934ms)
+▶ P2-123j AU-1/AU-2 audit coverage (pglite)
+  ✔ create writes one delegation.created with the contracted keys; replay writes none (20.997182ms)
+  ✔ refused create writes no audit row (4.098774ms)
+  ✔ confirmed revoke writes one delegation.revoked with the request reason; already_committed and refusals write none (23.630571ms)
+  ✔ lazyExpire: first read writes one delegation.expired; second write none; refused revoke rolls flip+audit back (21.648562ms)
+  ✔ 10 concurrent first-touch readers write exactly one delegation.expired (46.823908ms)
+  ✔ delegation-route reserve and commit write one release audit each; replay and refusal write none (59.574799ms)
+  ✖ invitation sweep writes one guardian_invitation.expired per overdue row and none on a second sweep; concurrent CAS writes one (9.035494ms)
+  ✖ concurrent expire vs accept/approve: exactly one expiry audit, never a successful accept/approve after expiry (6.483449ms)
+revoke-vs-commit tally (pglite): {"revoke=200/confirmed commit=409 state=revoked revokedAudits=1 commitAudits=0":6}
+  ✔ concurrent revoke vs commit: exactly one winning event (revoked or commit), never both audits (281.751082ms)
+✖ P2-123j AU-1/AU-2 audit coverage (pglite) (2143.32415ms)
+ℹ tests 18
+ℹ suites 2
+ℹ pass 16
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2624.43892
+
+✖ failing tests:
+
+test at test/audit-coverage-p2-123j.test.ts:12:8312
+✖ invitation sweep writes one guardian_invitation.expired per overdue row and none on a second sweep; concurrent CAS writes one (9.035494ms)
+  error: invalid input syntax for type uuid: "m3"
+      at pe.Ue (/workspace/rideguard-wt-security-p2125s4-mutant/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+      at pe.tt (/workspace/rideguard-wt-security-p2125s4-mutant/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+      at pe.parse (/workspace/rideguard-wt-security-p2125s4-mutant/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+      at N.qe (/workspace/rideguard-wt-security-p2125s4-mutant/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+      at <anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+      at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+      at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+      at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+      at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+      at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+    length: 134,
+    severity: 'ERROR',
+    code: '22P02',
+    detail: undefined,
+    hint: undefined,
+    position: undefined,
+    internalPosition: undefined,
+    internalQuery: undefined,
+    where: "unnamed portal parameter $2 = '...'",
+    schema: undefined,
+    table: undefined,
+    column: undefined,
+    dataType: undefined,
+    constraint: undefined,
+    file: 'uuid.c',
+    line: '177',
+    routine: 'string_to_uuid',
+    query: "INSERT INTO audit_event\n      (id, tenant_id, school_id, actor_id, action, entity_type, entity_id, reason, outcome, state_version,\n       before_state, after_state, session_id, recorded_at)\n     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'success', $9, $10, $11, $12, $13)",
+    params: [ '0afb3eb7-5875-4e7b-97c1-4de955c3255b', 'm3', '22222222-2222-4222-8222-222222222201', 'm3', 'guardian_invitation.mutant_swept', 'school', '22222222-2222-4222-8222-222222222201', null, 0, null, null, null, '2026-11-20T09:28:56.106Z' ],
+    queryOptions: undefined
+  }
+
+test at test/audit-coverage-p2-123j.test.ts:14:1818
+✖ concurrent expire vs accept/approve: exactly one expiry audit, never a successful accept/approve after expiry (6.483449ms)
+  error: invalid input syntax for type uuid: "m3"
+      at pe.Ue (/workspace/rideguard-wt-security-p2125s4-mutant/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+      at pe.tt (/workspace/rideguard-wt-security-p2125s4-mutant/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+      at pe.parse (/workspace/rideguard-wt-security-p2125s4-mutant/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+      at N.qe (/workspace/rideguard-wt-security-p2125s4-mutant/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+      at <anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+      at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+      at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+      at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+      at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+      at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+    length: 134,
+    severity: 'ERROR',
+    code: '22P02',
+    detail: undefined,
+    hint: undefined,
+    position: undefined,
+    internalPosition: undefined,
+    internalQuery: undefined,
+    where: "unnamed portal parameter $2 = '...'",
+    schema: undefined,
+    table: undefined,
+    column: undefined,
+    dataType: undefined,
+    constraint: undefined,
+    file: 'uuid.c',
+    line: '177',
+    routine: 'string_to_uuid',
+    query: "INSERT INTO audit_event\n      (id, tenant_id, school_id, actor_id, action, entity_type, entity_id, reason, outcome, state_version,\n       before_state, after_state, session_id, recorded_at)\n     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'success', $9, $10, $11, $12, $13)",
+    params: [ '2ffdb1b2-5568-494e-bcc4-9b6639c71689', 'm3', '22222222-2222-4222-8222-222222222201', 'm3', 'guardian_invitation.mutant_swept', 'school', '22222222-2222-4222-8222-222222222201', null, 0, null, null, null, '2026-11-20T09:28:56.113Z' ],
+    queryOptions: undefined
+  }

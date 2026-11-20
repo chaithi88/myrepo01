@@ -1,0 +1,152 @@
+▶ P2-104 invitation expiry (sqljs)
+  ✔ accept: control (expires in 1 h) succeeds (16.407664ms)
+  ✖ accept: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (6.574245ms)
+  ✔ accept: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (3.834263ms)
+  ✔ accept: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (4.123864ms)
+  ✔ accept: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200 (3.986568ms)
+  ✔ approve: control (expires in 1 h) succeeds (5.584508ms)
+  ✖ approve: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (2.824024ms)
+  ✔ approve: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (3.379863ms)
+  ✔ approve: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (3.367886ms)
+  ✔ approve: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200 (3.805119ms)
+  ✔ deny: control (expires in 1 h) succeeds (2.657812ms)
+  ✖ deny: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (2.50503ms)
+  ✔ deny: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (2.422489ms)
+  ✔ deny: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (2.690897ms)
+  ✔ deny: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200 (2.952051ms)
+✖ P2-104 invitation expiry (sqljs) (174.207444ms)
+▶ P2-104 invitation expiry (pglite)
+  ✔ accept: control (expires in 1 h) succeeds (15.113908ms)
+  ✖ accept: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (16.737377ms)
+  ✔ accept: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (10.984912ms)
+  ✔ accept: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (15.497551ms)
+  ✔ accept: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200 (15.441428ms)
+  ✔ approve: control (expires in 1 h) succeeds (14.142379ms)
+  ✖ approve: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (12.904175ms)
+  ✔ approve: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (12.560751ms)
+  ✔ approve: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (18.389527ms)
+  ✔ approve: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200 (13.703576ms)
+  ✔ deny: control (expires in 1 h) succeeds (8.378158ms)
+  ✖ deny: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (8.82555ms)
+  ✔ deny: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (9.524886ms)
+  ✔ deny: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (10.367254ms)
+  ✔ deny: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200 (11.202718ms)
+✖ P2-104 invitation expiry (pglite) (1855.474279ms)
+ℹ tests 30
+ℹ suites 2
+ℹ pass 24
+ℹ fail 6
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2273.731528
+
+✖ failing tests:
+
+test at test/invitation-expiry-p2-104.test.ts:3:2031
+✖ accept: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (6.574245ms)
+  AssertionError [ERR_ASSERTION]: lazy expire should write exactly one expiry audit row
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-expiry-p2-104.test.ts:155:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-expiry-p2-104.test.ts:3:2031
+✖ approve: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (2.824024ms)
+  AssertionError [ERR_ASSERTION]: lazy expire should write exactly one expiry audit row
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-expiry-p2-104.test.ts:155:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-expiry-p2-104.test.ts:3:2031
+✖ deny: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (2.50503ms)
+  AssertionError [ERR_ASSERTION]: lazy expire should write exactly one expiry audit row
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-expiry-p2-104.test.ts:155:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-expiry-p2-104.test.ts:3:2031
+✖ accept: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (16.737377ms)
+  AssertionError [ERR_ASSERTION]: lazy expire should write exactly one expiry audit row
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-expiry-p2-104.test.ts:155:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-expiry-p2-104.test.ts:3:2031
+✖ approve: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (12.904175ms)
+  AssertionError [ERR_ASSERTION]: lazy expire should write exactly one expiry audit row
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-expiry-p2-104.test.ts:155:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-expiry-p2-104.test.ts:3:2031
+✖ deny: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (8.82555ms)
+  AssertionError [ERR_ASSERTION]: lazy expire should write exactly one expiry audit row
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-expiry-p2-104.test.ts:155:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

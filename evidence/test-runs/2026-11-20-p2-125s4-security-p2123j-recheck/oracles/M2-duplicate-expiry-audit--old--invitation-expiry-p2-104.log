@@ -1,0 +1,426 @@
+▶ P2-104 invitation expiry (sqljs)
+  ✔ accept: control (expires in 1 h) succeeds (16.093376ms)
+  ✖ accept: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (7.024938ms)
+  ✖ accept: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (4.369119ms)
+  ✖ accept: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (4.790928ms)
+  ✔ accept: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200 (4.09204ms)
+  ✔ approve: control (expires in 1 h) succeeds (5.691433ms)
+  ✖ approve: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (2.762155ms)
+  ✖ approve: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (3.365172ms)
+  ✔ approve: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (3.867663ms)
+  ✔ approve: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200 (3.860053ms)
+  ✔ deny: control (expires in 1 h) succeeds (2.826395ms)
+  ✖ deny: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (3.251117ms)
+  ✖ deny: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (2.879398ms)
+  ✖ deny: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (3.23378ms)
+  ✖ deny: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200 (3.25129ms)
+✖ P2-104 invitation expiry (sqljs) (179.992489ms)
+▶ P2-104 invitation expiry (pglite)
+  ✔ accept: control (expires in 1 h) succeeds (14.464409ms)
+  ✖ accept: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (15.389891ms)
+  ✖ accept: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (10.261704ms)
+  ✖ accept: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (13.27119ms)
+  ✔ accept: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200 (11.78009ms)
+  ✔ approve: control (expires in 1 h) succeeds (9.69252ms)
+  ✖ approve: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (10.740161ms)
+  ✖ approve: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (11.855614ms)
+  ✔ approve: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (18.480052ms)
+  ✔ approve: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200 (12.624148ms)
+  ✔ deny: control (expires in 1 h) succeeds (8.295854ms)
+  ✖ deny: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (9.034459ms)
+  ✖ deny: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (9.629846ms)
+  ✖ deny: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (9.781162ms)
+  ✖ deny: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200 (9.547787ms)
+✖ P2-104 invitation expiry (pglite) (1887.371879ms)
+ℹ tests 30
+ℹ suites 2
+ℹ pass 12
+ℹ fail 18
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2306.465775
+
+✖ failing tests:
+
+test at test/invitation-expiry-p2-104.test.ts:3:1822
+✖ accept: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (7.024938ms)
+  AssertionError [ERR_ASSERTION]: refusal wrote a relationship / idempotency / audit row
+  + actual - expected
+  
+    {
+  +   audit: 2,
+  -   audit: 0,
+      idem: 1,
+      rel: 0
+    }
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-expiry-p2-104.test.ts:133:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: { rel: 0, idem: 1, audit: 2 },
+    expected: { rel: 0, idem: 1, audit: 0 },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-expiry-p2-104.test.ts:3:2437
+✖ accept: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (4.369119ms)
+  AssertionError [ERR_ASSERTION]: hook ran
+  + actual - expected
+  
+  + [AsyncFunction: afterLazyExpire]
+  - null
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-expiry-p2-104.test.ts:144:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    expected: null,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-expiry-p2-104.test.ts:3:3378
+✖ accept: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (4.790928ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    {
+  +   audit: 6,
+  -   audit: 2,
+      idem: 2,
+      rel: 0
+    }
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-expiry-p2-104.test.ts:172:20)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { rel: 0, idem: 2, audit: 6 },
+    expected: { rel: 0, idem: 2, audit: 2 },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-expiry-p2-104.test.ts:3:1822
+✖ approve: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (2.762155ms)
+  AssertionError [ERR_ASSERTION]: refusal wrote a relationship / idempotency / audit row
+  + actual - expected
+  
+    {
+  +   audit: 10,
+  -   audit: 8,
+      idem: 4,
+      rel: 0
+    }
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-expiry-p2-104.test.ts:133:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: { rel: 0, idem: 4, audit: 10 },
+    expected: { rel: 0, idem: 4, audit: 8 },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-expiry-p2-104.test.ts:3:2437
+✖ approve: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (3.365172ms)
+  AssertionError [ERR_ASSERTION]: hook ran
+  + actual - expected
+  
+  + [AsyncFunction: afterLazyExpire]
+  - null
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-expiry-p2-104.test.ts:144:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    expected: null,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-expiry-p2-104.test.ts:3:1822
+✖ deny: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (3.251117ms)
+  AssertionError [ERR_ASSERTION]: refusal wrote a relationship / idempotency / audit row
+  + actual - expected
+  
+    {
+  +   audit: 14,
+  -   audit: 12,
+      idem: 7,
+      rel: 0
+    }
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-expiry-p2-104.test.ts:133:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: { rel: 0, idem: 7, audit: 14 },
+    expected: { rel: 0, idem: 7, audit: 12 },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-expiry-p2-104.test.ts:3:2437
+✖ deny: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (2.879398ms)
+  AssertionError [ERR_ASSERTION]: hook ran
+  + actual - expected
+  
+  + [AsyncFunction: afterLazyExpire]
+  - null
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-expiry-p2-104.test.ts:144:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    expected: null,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-expiry-p2-104.test.ts:3:3378
+✖ deny: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (3.23378ms)
+  AssertionError [ERR_ASSERTION]: hook ran
+  + actual - expected
+  
+  + [AsyncFunction: afterLazyExpire]
+  - null
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-expiry-p2-104.test.ts:167:18)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    expected: null,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-expiry-p2-104.test.ts:3:3378
+✖ deny: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200 (3.25129ms)
+  AssertionError [ERR_ASSERTION]: hook ran
+  + actual - expected
+  
+  + [AsyncFunction: afterLazyExpire]
+  - null
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-expiry-p2-104.test.ts:167:18)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    expected: null,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-expiry-p2-104.test.ts:3:1822
+✖ accept: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (15.389891ms)
+  AssertionError [ERR_ASSERTION]: refusal wrote a relationship / idempotency / audit row
+  + actual - expected
+  
+    {
+  +   audit: 2,
+  -   audit: 0,
+      idem: 1,
+      rel: 0
+    }
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-expiry-p2-104.test.ts:133:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: { rel: 0, idem: 1, audit: 2 },
+    expected: { rel: 0, idem: 1, audit: 0 },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-expiry-p2-104.test.ts:3:2437
+✖ accept: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (10.261704ms)
+  AssertionError [ERR_ASSERTION]: hook ran
+  + actual - expected
+  
+  + [AsyncFunction: afterLazyExpire]
+  - null
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-expiry-p2-104.test.ts:144:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    expected: null,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-expiry-p2-104.test.ts:3:3378
+✖ accept: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (13.27119ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    {
+  +   audit: 6,
+  -   audit: 2,
+      idem: 2,
+      rel: 0
+    }
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-expiry-p2-104.test.ts:172:20)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { rel: 0, idem: 2, audit: 6 },
+    expected: { rel: 0, idem: 2, audit: 2 },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-expiry-p2-104.test.ts:3:1822
+✖ approve: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (10.740161ms)
+  AssertionError [ERR_ASSERTION]: refusal wrote a relationship / idempotency / audit row
+  + actual - expected
+  
+    {
+  +   audit: 10,
+  -   audit: 8,
+      idem: 4,
+      rel: 0
+    }
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-expiry-p2-104.test.ts:133:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: { rel: 0, idem: 4, audit: 10 },
+    expected: { rel: 0, idem: 4, audit: 8 },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-expiry-p2-104.test.ts:3:2437
+✖ approve: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (11.855614ms)
+  AssertionError [ERR_ASSERTION]: hook ran
+  + actual - expected
+  
+  + [AsyncFunction: afterLazyExpire]
+  - null
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-expiry-p2-104.test.ts:144:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    expected: null,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-expiry-p2-104.test.ts:3:1822
+✖ deny: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (9.034459ms)
+  AssertionError [ERR_ASSERTION]: refusal wrote a relationship / idempotency / audit row
+  + actual - expected
+  
+    {
+  +   audit: 14,
+  -   audit: 12,
+      idem: 7,
+      rel: 0
+    }
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-expiry-p2-104.test.ts:133:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: { rel: 0, idem: 7, audit: 14 },
+    expected: { rel: 0, idem: 7, audit: 12 },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-expiry-p2-104.test.ts:3:2437
+✖ deny: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (9.629846ms)
+  AssertionError [ERR_ASSERTION]: hook ran
+  + actual - expected
+  
+  + [AsyncFunction: afterLazyExpire]
+  - null
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-expiry-p2-104.test.ts:144:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    expected: null,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-expiry-p2-104.test.ts:3:3378
+✖ deny: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (9.781162ms)
+  AssertionError [ERR_ASSERTION]: hook ran
+  + actual - expected
+  
+  + [AsyncFunction: afterLazyExpire]
+  - null
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-expiry-p2-104.test.ts:167:18)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    expected: null,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/invitation-expiry-p2-104.test.ts:3:3378
+✖ deny: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200 (9.547787ms)
+  AssertionError [ERR_ASSERTION]: hook ran
+  + actual - expected
+  
+  + [AsyncFunction: afterLazyExpire]
+  - null
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-expiry-p2-104.test.ts:167:18)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    expected: null,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
