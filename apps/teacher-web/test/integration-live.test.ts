@@ -46,7 +46,7 @@ import {
 } from '../src/lib/guardianArrival';
 import { newIdempotencyKey } from '../src/lib/idempotency';
 import { formatEnhancedDenial } from '../src/lib/enhanced-verification';
-import { buildDriverVerificationRequest } from '../src/lib/driverVerification';
+import { buildDriverVerificationRequest, knownAuthorizationRevision } from '../src/lib/driverVerification';
 import { pickEnhancedVisitId, visitsForSchool } from '../src/lib/pickupSchoolScope';
 import { devDemoQrToken } from '../src/lib/demoHelpers';
 import { SEED_QR_OPAQUE_TOKEN_JORDAN } from './fixtures/seedQr';
@@ -484,13 +484,16 @@ describe('teacher-web live Enhanced path (requires cloud-api + P2-004 seed)', ()
     assert.equal(v2.valid, true, 'second validate must still succeed (validate ≠ consume)');
     assert.equal(v2.consumed, false);
 
+    // P2-120g C4: send the revision the server reported, never a guessed `?? 1`.
+    const observedRevision = knownAuthorizationRevision(v1);
+    assert.equal(typeof observedRevision, 'number', `valid validate must carry a revision: ${JSON.stringify(v1)}`);
     const reserved = await reserveRelease(
       pickup,
       delegationId,
       {
         studentId: SYNTHETIC_IDS.studentJordan,
         sessionId: enhancedSessionId,
-        authorizationRevision: v1.authorizationRevision ?? 1,
+        authorizationRevision: observedRevision!,
         edgeEpoch: 1,
         visitId: enhancedVisitId,
       },
