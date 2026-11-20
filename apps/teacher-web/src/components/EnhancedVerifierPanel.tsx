@@ -20,6 +20,11 @@ import {
   formatEnhancedDenial,
 } from '@/lib/enhanced-verification';
 import { newIdempotencyKey } from '@/lib/idempotency';
+import {
+  RESERVE_REVISION_UNKNOWN_COPY,
+  knownAuthorizationRevision,
+  runDriverVerificationStep,
+} from '@/lib/driverVerification';
 import { GuardianArrivalPanel } from '@/components/GuardianArrivalPanel';
 import type { ActorSession, ConnectionStatus, OperatingMode } from '@/lib/types';
 
@@ -124,30 +129,13 @@ export function EnhancedVerifierPanel({
 
   async function runRecordDriverVerification() {
     if (!online || !canVerifyDriver || !validateResult?.valid) return;
-    setBusy('driver');
-    setError(null);
-    try {
-      await recordDriverVerification(
-        auth,
-        visitId,
-        {
-          driverPersonId: 'delegate-pat-synthetic',
-          approvedMethod: 'staff_visual_id_check',
-          authorizationRevision: validateResult.authorizationRevision ?? 1,
-          evidenceReference: 'synth-enhanced-verifier-panel',
-        },
-        newIdempotencyKey('driver-ver'),
-      );
-      setDriverVerified(true);
-    } catch (e) {
-      setError(
-        e instanceof ApiClientError
-          ? formatEnhancedDenial(e.code, e.message)
-          : 'Driver verification failed',
-      );
-    } finally {
-      setBusy(null);
-    }
+    // P2-127t: driverPersonId = the recorded delegate grant (validateResult.delegationId),
+    // never a placeholder; missing id fails closed; 422/403 show an error and clear busy.
+    await runDriverVerificationStep(
+      validateResult,
+      (body) => recordDriverVerification(auth, visitId, body, newIdempotencyKey('driver-ver')),
+      { setBusy, setError, setDriverVerified },
+    );
   }
 
   async function runReserve() {
@@ -161,6 +149,13 @@ export function EnhancedVerifierPanel({
       );
       return;
     }
+    // P2-127t / P2-120f: never default the revision. Reserve requires it (ReserveReleaseRequest),
+    // so an unknown revision fails closed instead of sending a guessed 1.
+    const authorizationRevision = knownAuthorizationRevision(validateResult);
+    if (authorizationRevision === undefined) {
+      setError(RESERVE_REVISION_UNKNOWN_COPY);
+      return;
+    }
     setBusy('reserve');
     setError(null);
     setReleasePending(true);
@@ -171,7 +166,7 @@ export function EnhancedVerifierPanel({
         {
           studentId: validateResult.studentId!,
           sessionId,
-          authorizationRevision: validateResult.authorizationRevision ?? 1,
+          authorizationRevision,
           edgeEpoch: 1,
           visitId,
         },

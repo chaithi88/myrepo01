@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# usage: run-j2b.sh <sha> <journeys> <label>
+cd /workspace/rideguard-wt-teacher-p2127t
+E=/tmp/p2127t
+unset $(env | grep -o '^RG_QA_PG_[A-Z_]*')
+export RG_QA_PG_NATIVE=$PWD/infra/tcp-postgres/node_modules/@embedded-postgres/linux-x64/native RG_QA_PG_ROOT=/tmp/rg-p2127t-j2b-$3
+{ date '+START %F %T %Z'; echo "bash tests/e2e-journeys/p2-091/run-p2091.sh $1 $2 \$E/j2b-$3"; } > $E/j2b-$3-cmd.txt
+bash tests/e2e-journeys/p2-091/run-p2091.sh "$1" "$2" "$E/j2b-$3" > "$E/j2b-$3-console.txt" 2>&1; rc=$?
+{ echo "exit $rc"; date '+END %F %T %Z'; } >> $E/j2b-$3-cmd.txt

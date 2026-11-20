@@ -182,13 +182,13 @@ describe('enhanced API client methods', () => {
     mock.method(globalThis, 'fetch', async (url: string | URL | Request, init?: RequestInit) => {
       assert.ok(String(url).includes('/driver-verifications'));
       const body = JSON.parse(String(init?.body));
-      assert.equal(body.driverPersonId, 'delegate-pat');
+      assert.equal(body.driverPersonId, SYNTHETIC_IDS.delegationJordanActive);
       assert.equal(body.approvedMethod, 'staff_visual_id_check');
       return new Response(
         JSON.stringify({
           verificationId: 'ver-1',
           visitId: SYNTHETIC_IDS.visitOakEnhanced,
-          driverPersonId: 'delegate-pat',
+          driverPersonId: SYNTHETIC_IDS.delegationJordanActive,
           approvedMethod: 'staff_visual_id_check',
           authorizationRevision: 1,
           evidenceReference: null,
@@ -203,7 +203,7 @@ describe('enhanced API client methods', () => {
       auth,
       SYNTHETIC_IDS.visitOakEnhanced,
       {
-        driverPersonId: 'delegate-pat',
+        driverPersonId: SYNTHETIC_IDS.delegationJordanActive,
         approvedMethod: 'staff_visual_id_check',
         authorizationRevision: 1,
       },

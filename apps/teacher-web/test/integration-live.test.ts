@@ -46,6 +46,7 @@ import {
 } from '../src/lib/guardianArrival';
 import { newIdempotencyKey } from '../src/lib/idempotency';
 import { formatEnhancedDenial } from '../src/lib/enhanced-verification';
+import { buildDriverVerificationRequest } from '../src/lib/driverVerification';
 import { pickEnhancedVisitId, visitsForSchool } from '../src/lib/pickupSchoolScope';
 import { devDemoQrToken } from '../src/lib/demoHelpers';
 import { SEED_QR_OPAQUE_TOKEN_JORDAN } from './fixtures/seedQr';
@@ -492,20 +493,30 @@ describe('teacher-web live Enhanced path (requires cloud-api + P2-004 seed)', ()
         (d.state === 'ready_for_pickup' || d.state === 'release_authorized'),
     );
     if (jordanReady?.visitId) {
-      try {
-        await recordDriverVerification(
+      // P2-127t: the driver step sends the recorded delegate grant (validate delegationId),
+      // built by the same helper the panel uses. A refusal is a test failure, not a note.
+      const req = buildDriverVerificationRequest(v1);
+      assert.ok(req.ok, 'driver verification request must build from a valid validate result');
+      assert.equal(req.body.driverPersonId, delegationId);
+      // Negative: a person who is not the recorded party is refused (422), nothing recorded.
+      await assert.rejects(
+        recordDriverVerification(
           verifier,
           jordanReady.visitId,
-          {
-            driverPersonId: 'delegate-pat-synthetic',
-            approvedMethod: 'staff_visual_id_check',
-            authorizationRevision: v1.authorizationRevision ?? 1,
-          },
-          newIdempotencyKey('enh-driver-ver'),
-        );
-      } catch (e) {
-        console.log('driver verification note', e instanceof ApiClientError ? e.code : e);
-      }
+          { ...req.body, driverPersonId: SYNTHETIC_IDS.userOakVerifier },
+          newIdempotencyKey('enh-driver-ver-wrong'),
+        ),
+        (e: unknown) =>
+          e instanceof ApiClientError && e.status === 422 && e.code === 'DRIVER_PERSON_MISMATCH',
+      );
+      const ver = await recordDriverVerification(
+        verifier,
+        jordanReady.visitId,
+        req.body,
+        newIdempotencyKey('enh-driver-ver'),
+      );
+      assert.ok(ver.verificationId);
+      assert.equal(ver.driverPersonId, delegationId);
       let d = jordanReady;
       if (d.state === 'ready_for_pickup') {
         d = await authorizeHandoff(

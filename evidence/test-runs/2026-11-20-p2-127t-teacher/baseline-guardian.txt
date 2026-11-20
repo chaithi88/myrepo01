@@ -1,0 +1,148 @@
+START 2026-11-20 03:17:14 CST
+baseline: guardian test unchanged by P2-127t, fresh DB
+
+> @rideguard/teacher-web@0.0.1 test:integration:guardian
+> node --import tsx --test test/integration-guardian-pickup.test.ts
+
+▶ P2-093 live Enhanced guardian pickup (pickup_staff only, no delegation)
+  ✔ actor is pickup_staff ONLY; Enhanced visit + ready Jordan dismissal present (22.579036ms)
+  ✔ role gate: enhanced_verifier and classroom_staff cannot reserve (403 ROLE_DENIED) (10.263121ms)
+  ✔ 409 VISIT_MISMATCH: reserve before any party is recorded — nothing recorded (20.486854ms)
+  ✔ 409 PICKUP_RESTRICTED: restricted guardian arrival — nothing recorded (10.651888ms)
+  ✔ step 1 arrival (eligible guardian) — records party only; dismissal unchanged (14.803451ms)
+  ✖ 403 AUTHORIZATION_INVALID: authorize release before commit — nothing recorded (11.729276ms)
+  ✔ 409 NOT_ASSOCIATED: authorize Jordan against a visit that does not carry Jordan — nothing recorded (26.269163ms)
+  ✔ 404 cross-school: Pine actor on Oak visit / dismissal → not found or unavailable, no detail (14.536115ms)
+  ✔ step 2 reserve — partyType guardian only; not consumed; dismissal unchanged (20.171091ms)
+  ✔ reserve replay with the same Idempotency-Key returns replay:true, same reservation (4.855513ms)
+  ✔ 409 DELEGATION_MISMATCH: guardian reservation sent to the delegation commit route — nothing recorded (5.486183ms)
+  ✔ step 3 commit — partyType guardian; release NOT authorized by commit (13.297318ms)
+  ✔ commit replay with the same Idempotency-Key returns replay:true, same commit, no double-advance (5.147ms)
+  ✔ 409 ALREADY_CONSUMED: second commit (new key) and second reserve (new key) — nothing recorded (10.965545ms)
+  ✔ P2-093b ready-card: physical is disabled before authorize; pressing it sends nothing (5.273213ms)
+  ✔ P2-093b ready-card: server refuses physical before authorize (raw call) — nothing recorded (8.79548ms)
+  ✖ step 4 (ready-card "Authorize release") — ONE call; release_authorized bound to our commit; NOT handed over (10.196707ms)
+  ✖ N1 live: Pine user with X-School-Id Oak → 403 CROSS_SCHOOL_DENIED → "not a member of the selected school" (8.848298ms)
+  ✖ N2 live: simulated reload during release_authorized recovers the physical step from server state only (10.554742ms)
+P2093_LIVE_LOG [{"step":"precondition","roles":["pickup_staff"],"dismissalState":"ready_for_pickup","version":1},{"step":"reserve as enhanced_verifier","status":403,"code":"ROLE_DENIED","ui":"Role denied — guardian pickup requires pickup_staff. Nothing was recorded."},{"step":"reserve as classroom_staff","status":403,"code":"ROLE_DENIED","ui":"Role denied — guardian pickup requires pickup_staff. Nothing was recorded."},{"step":"reserve (no party)","status":409,"code":"VISIT_MISMATCH","ui":"Visit mismatch — no eligible guardian is recorded on this visit for this student, or the recorded party changed. Nothing was recorded."},{"step":"arrival (restricted guardian)","status":409,"code":"PICKUP_RESTRICTED","ui":"See office — pickup restricted for this guardian. Nothing was recorded.","panelUi":"Pickup restricted — see the school office. Nothing was recorded."},{"step":"arrival","ok":true,"partyRecorded":"guardian","dismissalState":"ready_for_pickup"},{"step":"authorize (visit without Jordan)","status":409,"code":"NOT_ASSOCIATED","ui":"Student is not associated with this visit. Nothing was recorded."},{"step":"reserve as Pine on Oak visit","status":404,"code":"NOT_FOUND","ui":"Not found or unavailable for this school. Nothing was recorded."},{"step":"authorize as Pine on Oak dismissal","status":404,"code":"DISMISSAL_NOT_FOUND","ui":"Not found or unavailable for this school. Nothing was recorded."},{"step":"reserve","ok":true,"responseKeys":["delegationId","edgeEpoch","expiresAt","partyType","releaseCommitId","replay","reservationId","sessionId","studentId","visitId"],"shown":{"partyType":"guardian"}},{"step":"reserve replay (same key)","replay":true,"progressUnchanged":true},{"step":"delegation commit with guardian reservation","status":409,"code":"DELEGATION_MISMATCH","ui":"Delegation mismatch — this reservation does not belong to a delegation (a guardian reservation is committed only on the guardian commit step). Nothing was recorded."},{"step":"commit","ok":true,"responseKeys":["delegationId","delegationState","partyType","releaseCommitId","replay","reservationId","staffAlertRecommended","studentId","visitId"],"shown":{"partyType":"guardian"}},{"step":"commit replay (same key)","replay":true,"progressUnchanged":true},{"step":"commit again (new key)","status":409,"code":"ALREADY_CONSUMED","ui":"Already consumed — a release is already committed for this student on this visit. Nothing was recorded."},{"step":"reserve again (new key)","status":409,"code":"ALREADY_CONSUMED","ui":"Already consumed — a release is already committed for this student on this visit. Nothing was recorded."},{"step":"ready-card physical before authorize","sent":0,"ui":"Physical handoff needs a server-confirmed authorized release — authorize first. Nothing was sent."},{"step":"server physical before authorize","status":409,"code":"RELEASE_COMMIT_MISMATCH","ui":"Release commit does not match the authorized release — refresh. Nothing was recorded."},{"step":"N1 physical as Pine with Oak X-School-Id","status":403,"code":"CROSS_SCHOOL_DENIED","ui":"Not a member of this school — you are not a member of the selected school (X-School-Id). Switch to a school you belong to. Nothing was recorded."}]
+  ✖ step 5 (ready-card "Confirm physical handoff", after reload) — ONE call using the SERVER releaseCommitId → handed_over (4.198897ms)
+  ✔ prints the step/refusal log (0.303572ms)
+✖ P2-093 live Enhanced guardian pickup (pickup_staff only, no delegation) (256.511221ms)
+ℹ tests 21
+ℹ suites 1
+ℹ pass 16
+ℹ fail 5
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 390.062806
+
+✖ failing tests:
+
+test at test/integration-guardian-pickup.test.ts:2:7045
+✖ 403 AUTHORIZATION_INVALID: authorize release before commit — nothing recorded (11.729276ms)
+  AssertionError [ERR_ASSERTION]: authorize (before commit): DRIVER_VERIFICATION_REQUIRED Enhanced Security requires driver verification
+  + actual - expected
+  
+  + 'DRIVER_VERIFICATION_REQUIRED'
+  - 'AUTHORIZATION_INVALID'
+  
+      at refusal (/workspace/rideguard-wt-teacher-p2127t/apps/teacher-web/test/integration-guardian-pickup.test.ts:95:22)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-teacher-p2127t/apps/teacher-web/test/integration-guardian-pickup.test.ts:190:16)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'DRIVER_VERIFICATION_REQUIRED',
+    expected: 'AUTHORIZATION_INVALID',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/integration-guardian-pickup.test.ts:2:16900
+✖ step 4 (ready-card "Authorize release") — ONE call; release_authorized bound to our commit; NOT handed over (10.196707ms)
+  AssertionError [ERR_ASSERTION]: Driver verification required — an enhanced_verifier must record a verification on this visit first. Nothing was recorded.
+  
+  false !== true
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-teacher-p2127t/apps/teacher-web/test/integration-guardian-pickup.test.ts:389:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/integration-guardian-pickup.test.ts:2:17863
+✖ N1 live: Pine user with X-School-Id Oak → 403 CROSS_SCHOOL_DENIED → "not a member of the selected school" (8.848298ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'ready_for_pickup'
+  - 'release_authorized'
+       ^
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-teacher-p2127t/apps/teacher-web/test/integration-guardian-pickup.test.ts:410:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'ready_for_pickup',
+    expected: 'release_authorized',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/integration-guardian-pickup.test.ts:2:18614
+✖ N2 live: simulated reload during release_authorized recovers the physical step from server state only (10.554742ms)
+  AssertionError [ERR_ASSERTION]: list
+  + actual - expected
+  
+  + 'ready_for_pickup'
+  - 'release_authorized'
+       ^
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-teacher-p2127t/apps/teacher-web/test/integration-guardian-pickup.test.ts:425:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'ready_for_pickup',
+    expected: 'release_authorized',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/integration-guardian-pickup.test.ts:2:20578
+✖ step 5 (ready-card "Confirm physical handoff", after reload) — ONE call using the SERVER releaseCommitId → handed_over (4.198897ms)
+  AssertionError [ERR_ASSERTION]: Physical handoff needs a server-confirmed authorized release — authorize first. Nothing was sent.
+  
+  false !== true
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-teacher-p2127t/apps/teacher-web/test/integration-guardian-pickup.test.ts:447:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+npm error Lifecycle script `test:integration:guardian` failed with error:
+npm error code 1
+npm error path /workspace/rideguard-wt-teacher-p2127t/apps/teacher-web
+npm error workspace @rideguard/teacher-web@0.0.1
+npm error location /workspace/rideguard-wt-teacher-p2127t/apps/teacher-web
+npm error command failed
+npm error command sh -c node --import tsx --test test/integration-guardian-pickup.test.ts
+exit 1
+END 2026-11-20 03:17:14 CST
