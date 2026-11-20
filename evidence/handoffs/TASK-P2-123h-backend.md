@@ -5,7 +5,9 @@ Worktree: /workspace/rideguard-wt-backend-P2-123h
 Branch: task/P2-123h-date-independence-sweep
 Base / recorded local main tip: `23f16cb219083d3c7b4b0973dde07f507a738051`
   Recreated/reset onto this tip 2026-11-20 03:13:04–03:13:05 CST (branch had no unique commits; PAUSED.txt deleted).
-Test-only commit and evidence commit SHAs: see the evidence commit and `git log -2`.
+Test-only commit: `3637b2a350693980bb6b53c898fa294714f4035a` (2026-11-20 03:25:17 CST)
+Evidence commit: `06225af92043b5968f024bba6a63e30165edda21` (2026-11-20 03:25:17 CST)
+SHA appendix: this commit fills the recorded SHAs in the handoff and SUMMARY.
 
 This is a **partial** handoff. Coordinator narrowed the live task to the two files that fail today because 2026-11-20 equals `SEED_SCHOOL_DATE`. The rest of the Backend-owned inventory from TASK-P2-123f.md and TASK-P2-123g-qa.md, plus inventory-missed schoolDate/session date literals, is **deferred** (uncommitted sweep edits were reverted and are not in this tip).
 
