@@ -1,0 +1,33 @@
+# RUN 2026-11-20 04:17:24 CST probe=tests/security/p2-125s3/p2-125s3-nf21-consistency.test.mts driver=pg expect=fixed target=09d16982 prefix=rg_sec_p2125s
+[P2-049 TCP-PG GUARD OK] {"task":"P2-125s","file":"/workspace/rideguard-wt-backend-P2-123k/tests/security/p2-125s3/p2-125s3-nf21-consistency.test.mts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55421,"urlHost":"127.0.0.1","urlPort":55421,"url":"postgresql://rg_p2123kb:***@127.0.0.1:55421/postgres","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55421,"current_database":"rg_sec_p2125s_029d19ca30fa401c","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-20T10:17:24.739Z"}
+R2[pg/fixed] opened pg root=/workspace/rideguard-wt-backend-P2-123k/services/cloud-api
+R2[pg/fixed] NF21c dv_x2: all rounds hold  outcomes={"guardian 201/201 rows=1 bodies=1":12,"delegate 201/201 rows=1 bodies=1":12} => PASS 
+▶ P2-125s3 NF-21 same-key consistency (pg, fixed)
+  ✔ driver-verifications same-key x2: identical bodies, 1 row/1 idem/1 audit, 0 5xx (24 rounds) (433.260817ms)
+R2[pg/fixed] NF21c dv_x4: all rounds hold  outcomes={"guardian 201/201/201/201 rows=1 bodies=1":6,"delegate 201/201/201/201 rows=1 bodies=1":6} => PASS 
+  ✔ driver-verifications same-key x4: identical bodies, 1 row/1 idem/1 audit, 0 5xx (12 rounds) (214.907912ms)
+R2[pg/fixed] NF21c dv_diffbody: all rounds hold  outcomes={"201/ok + 409/IDEMPOTENCY_KEY_REUSE":24} => PASS 
+  ✔ driver-verifications same key, DIFFERENT body concurrent (evidenceReference A vs B): exactly one 201, other 409, 1 row (24 rounds) (281.76404ms)
+R2[pg/fixed] NF21c dv_diffperson: all rounds hold  outcomes={"conc 201/ok+422/DRIVER_PERSON_MISMATCH":23,"conc 201/ok+409/IDEMPOTENCY_KEY_REUSE":1} => PASS 
+  ✔ driver-verifications same key, DIFFERENT PERSON: never a second 2xx / relabel / row for the other person (sequential + concurrent, 24 rounds) (357.011725ms)
+R2[pg/fixed] NF21c qr_x2: all rounds hold  outcomes={"200/200 bodies=1 parties=1":24} => PASS 
+  ✔ QR validate same-key x2 (unvalidated pass): identical bodies, 1 visit_party, 1 audit, 1 idem, 0 5xx (24 rounds) (272.140732ms)
+R2[pg/fixed] NF21c qr_x4: all rounds hold  outcomes={"200/200/200/200 bodies=1 parties=1":12} => PASS 
+  ✔ QR validate same-key x4 (unvalidated pass): identical bodies, 1 visit_party, 1 audit, 1 idem, 0 5xx (12 rounds) (160.465909ms)
+R2[pg/fixed] NF21c qr_diffbody: all rounds hold  outcomes={"200/valid:false:WRONG_SCOPE + 409/IDEMPOTENCY_KEY_REUSE":17,"200/ok + 409/IDEMPOTENCY_KEY_REUSE":7} => PASS 
+  ✔ QR validate same key, DIFFERENT body (other token / other visit): never a second valid:true effect; 409 on concurrent loser (24 rounds) (254.634999ms)
+R2[pg/fixed] NF21c dv_replay_after_rtc: all rounds hold  outcomes={"403/403/403/403":24} => PASS 
+R2[pg/fixed] TALLY {"dv_x2":{"guardian 201/201 rows=1 bodies=1":12,"delegate 201/201 rows=1 bodies=1":12},"dv_x4":{"guardian 201/201/201/201 rows=1 bodies=1":6,"delegate 201/201/201/201 rows=1 bodies=1":6},"dv_diffbody":{"201/ok + 409/IDEMPOTENCY_KEY_REUSE":24},"dv_diffperson":{"conc 201/ok+422/DRIVER_PERSON_MISMATCH":23,"conc 201/ok+409/IDEMPOTENCY_KEY_REUSE":1},"qr_x2":{"200/200 bodies=1 parties=1":24},"qr_x4":{"200/200/200/200 bodies=1 parties=1":12},"qr_diffbody":{"200/valid:false:WRONG_SCOPE + 409/IDEMPOTENCY_KEY_REUSE":17,"200/ok + 409/IDEMPOTENCY_KEY_REUSE":7},"dv_replay_after_rtc":{"403/403/403/403":24}}
+R2[pg/fixed] BAD(0)=[]
+  ✔ after return-to-class: concurrent replays of the ORIGINAL verification key x2 and fresh keys are refused (403), nothing written (24 rounds) (915.940162ms)
+✔ P2-125s3 NF-21 same-key consistency (pg, fixed) (3165.276553ms)
+ℹ tests 8
+ℹ suites 1
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3372.715879
+EXIT 0
+# END 2026-11-20 04:17:27 CST

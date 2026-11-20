@@ -1,0 +1,66 @@
+P2-123k-b Backend — 2026-11-20 America/Chicago (UTC-6)
+Worktree /workspace/rideguard-wt-backend-P2-123k  branch task/P2-123k-ar-au-nf24
+Tip 09d16982dd88d7d1b4992e760d9265ffa973b41a
+Rebased onto current main a23c0004230e1c260b323739acf01a53548ae018 (Merge P2-125s4 Security) at 04:05:50 CST (clean, 8 commits replayed; plus later OrReplay CAS fix).
+
+Recorded 123k-b start base (after Coordinator merged 123h-partial + 123k-a): 6de3764927c70b23417e147965e8c0ceade03429. npm ci 03:47:06 CST, lockfile unchanged.
+
+Commits (after rebase; author dates 04:05:50 CST except the last):
+  664a2bbd  failing tests for AU-3 eight success audit events
+  b4c3f3da  AU-3 same-transaction success audits for eight events
+  afa9ef16  failing tests for NF-24 same-key races on three create routes
+  c5bc8a30  failing tests for C10 runtime forbiddenPayloadKeys
+  c39be74d  C10 runtime forbiddenPayloadKeys in insertSuccessAuditEvent
+  4585c196  NF-24 convert remaining bare completeIdempotent sites
+  a1d408d1  failing tests for NF-19 residual malformed path and body ids
+  fd8a2698  NF-19 residual malformed ids return the existing 4xx
+  09d16982  use OrReplay after CAS writes, keep InTx for creates  (04:11:41 CST)
+
+C10 (required first)
+  Official 3-driver before 03:58:47–03:58:49 CST  6 tests, 3 pass, 3 fail, EXIT 1 (sql.js legal payload passed; rejection tests failed on all 3).
+  Official 3-driver after  03:59:06–03:59:08 CST  6/6/0 EXIT 0.
+  AU-3 re-run with widened denylist 03:59:16–03:59:20 CST  33/33/0 EXIT 0.
+
+AU-3
+  Official 3-driver before (product stashed) 03:53:32–03:53:36 CST  33/0/33 EXIT 1.
+  Official 3-driver after  03:53:43–03:53:47 CST  33/33/0 EXIT 0.
+
+NF-24
+  Official 3-driver before 03:56:11–03:56:14 CST  9 tests, 6 pass, 3 fail, EXIT 1 (pg session/change-request/exception same-key 500 and/or duplicate rows; sql.js+PGlite already serialized).
+  Official 3-driver after (InTx creates + RTC/takeover InTx) 04:01:23–04:01:26 CST  9/9/0 EXIT 0.
+  Official 3-driver after OrReplay CAS adjustment 04:11:31–04:11:34 CST  9/9/0 EXIT 0.
+  Related RTC/takeover suites unofficial 04:01:30–04:01:37 CST  117/117/0 EXIT 0.
+
+NF-19
+  Official 3-driver before 04:04:02–04:04:05 CST  6 tests, 2 pass, 4 fail, EXIT 1 (sql.js already 4xx; PGlite+pg 500).
+  Official 3-driver after  04:05:36–04:05:39 CST  6/6/0 EXIT 0.
+
+After rebase onto a23c0004: official 3-driver C10+AU-3+NF-24+NF-19 04:06:51–04:06:56 CST  54/54/0 EXIT 0. Tip then fd8a2698; later 09d16982.
+
+Owned tsc 04:06:40–04:06:42 CST EXIT 0 (domain, device-adapters, cloud-api).
+packages/contracts npm test 04:06:42–04:06:43 CST passed=258 failed=0. No contract edits.
+
+Domain 04:06:50–04:06:51 CST 25/25/0 EXIT 0.
+device-adapters (after npm run build): 19/19/0 EXIT 0.
+
+Official full default sql.js+PGlite cloud-api test/*.test.ts 04:11:45–04:12:54 CST
+  1560 tests, 1559 pass, 0 fail, 1 skip, SUITE_EXIT 0.
+  042b/042g date files pass on this base (123h-partial is in a23c0004).
+Envelope with domain+device-adapters: 1604 tests, 1603 pass, 0 fail, 1 skip.
+
+Security regressions PROBE_EXPECT=fixed, this worktree as PROBE_ROOT, throwaway 127.0.0.1:55421 (password redacted):
+  authz-revision T1–T10+NF22 prefix rg_sec_p2125s2  10/10/0 EXIT 0  sqljs 04:13:20–04:13:21  pglite 04:13:21–04:13:27  pg 04:13:27–04:13:30
+  NF-14 prefix rg_sec_p2125s  5/5/0 EXIT 0  04:13:12–04:13:20
+  NF-18 VERBATIM  24/24/0 EXIT 0  sqljs 04:13:49–04:14:20  pglite 04:14:20–04:14:59  pg 04:14:59–04:15:36
+  NF-20 delegate  2/2/0 EXIT 0  04:13:35–04:13:43
+  NF-21 repro  1/1/0 EXIT 0  04:13:30–04:13:35
+  NF-20 races  16/16/0 EXIT 0  sqljs 04:15:36–04:15:54  pglite 04:15:55–04:16:35  pg 04:16:36–04:17:00
+  P2-123e races  5/5/0 EXIT 0  04:17:00–04:17:13
+  NF-21 consistency  8/8/0 EXIT 0  04:17:13–04:17:27
+  P2-125s4 NF-22  2/2/0 EXIT 0  sqljs 04:18:06–04:18:07  pglite 04:18:07–04:18:11  pg 04:19:10–04:19:16 (pg rerun with default rg_sec_p2125s2 prefix)
+  P2-125s4 NF-23  1/1/0 EXIT 0  sqljs 04:18:22  pglite 04:18:22–04:18:25  pg 04:19:16–04:19:18
+  s4-audit  6 tests, 5 pass, 1 fail, EXIT 1 each driver (C9 FINDING only; C10 payload PASS; Security-side exit 3). sqljs 04:18:36  pglite 04:18:36–04:18:40  pg 04:19:18–04:19:19
+  lazy-expiry p2-125s2  15 tests, 14 pass, 1 fail, EXIT 1 each driver 04:17:35–04:18:06 — same known-open A1/A2/B2/B4/B5/B7/B9 findings as P2-123j; NF23 concurrent-mint line PASS (live=1,1,1,1,1,1). Security tests not edited.
+
+CLOUD_DB_DRIVER unset after every pg leg.
+Throwaway TCP pg 127.0.0.1:55421, user rg_p2123kb, cluster /tmp/p2123k-b-pg, started 03:53:23 CST, torn down after this handoff. Did not touch 5432 or 55480.

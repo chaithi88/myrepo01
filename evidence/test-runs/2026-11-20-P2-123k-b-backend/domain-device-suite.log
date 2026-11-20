@@ -1,0 +1,96 @@
+# RUN 2026-11-20 04:06:50 CST domain + device-adapters suites
+
+> @rideguard/domain@0.0.1 test
+> node --import tsx --test ../../tests/state-machine/*.test.ts
+
+▶ Authorization / delegation state machine
+  ✔ consumes active grant once (INV-02) (0.550974ms)
+  ✔ cannot consume revoked grant (0.105412ms)
+✔ Authorization / delegation state machine (1.353583ms)
+▶ Batch state machine
+  ✔ blocks authorize_exit when dispositions unresolved (INV-07) (0.59923ms)
+  ✔ allows authorize_exit when dispositions resolved (0.122774ms)
+  ✔ close requires physical exit confirmation (0.101124ms)
+  ✔ hold moves batch to held from locked (1.122665ms)
+✔ Batch state machine (2.836726ms)
+▶ releaseCommit protocol decisions (ADR-008)
+  ✔ allows Enhanced reserve with matching revision/epoch (0.511097ms)
+  ✔ denies Standard-mode reserve (0.105896ms)
+  ✔ commit idempotent replay vs revoke-before-commit (0.131542ms)
+  ✔ revoke after consume returns already_committed + staff alert (0.105017ms)
+✔ releaseCommit protocol decisions (ADR-008) (1.707898ms)
+▶ SignalCommand state machine
+  ✔ rejects stale controller epoch (INV-09) (0.687914ms)
+  ✔ rejects expired command dispatch (INV-10) (0.132547ms)
+  ✔ dispatches when epoch matches and not expired (0.100785ms)
+✔ SignalCommand state machine (1.697599ms)
+▶ StudentDismissal state machine
+  ✔ P2-123d: electronic release can return to class; physical handoff stays terminal (1.460253ms)
+  ✔ Standard path: expected → staging → ready → authorize → handoff (INV-05, INV-06) (0.176481ms)
+  ✔ Enhanced blocks authorize_release without driver verification (INV-04) (0.090779ms)
+  ✔ Enhanced blocks authorize_release without per-student authorization (INV-04) (0.085481ms)
+  ✔ Enhanced allows authorize when verification and authorization are valid (0.085311ms)
+  ✔ cannot confirm handoff from ready_for_pickup (INV-06 staging ≠ handoff) (0.078072ms)
+  ✔ rejects version conflict (0.07817ms)
+  ✔ blocks release when student has a hold (0.083445ms)
+  ✔ hold moves student to held from staging_requested (0.112506ms)
+  ✔ retain (dismiss_other) from ready_for_pickup → dismissed_other_method (0.120307ms)
+✔ StudentDismissal state machine (3.336288ms)
+▶ VehicleVisit state machine
+  ✔ happy path detected → queued → assigned → loading → pickup_resolved → exited (2.152837ms)
+  ✔ forbids pickup-bay fields (PRD-004) (0.325267ms)
+✔ VehicleVisit state machine (3.229775ms)
+ℹ tests 25
+ℹ suites 6
+ℹ pass 25
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 116.512441
+DOMAIN_EXIT 0
+
+> @rideguard/device-adapters@0.0.1 test
+> node --import tsx --test ../../tests/device-fixtures/*.test.ts
+
+▶ SIMULATED adapters — normalized observations
+  ✔ RFID adapter emits schema-aligned observation with simulationMode (0.970943ms)
+  ✔ LPR adapter normalizes plate and labels SIMULATED (0.257968ms)
+  ✔ Loop adapter emits occupancy with simulationMode (0.184573ms)
+✔ SIMULATED adapters — normalized observations (2.165745ms)
+▶ SIMULATED dedupe
+  ✔ dedupes identical credential rapid re-reads and sequence keys (0.232641ms)
+✔ SIMULATED dedupe (0.348554ms)
+▶ SIMULATED association conflict
+  ✔ flags RFID vs LPR disagreement for human — no auto-authorize (0.375069ms)
+  ✔ does not conflict when synthetic PAIR:plate matches (0.120514ms)
+✔ SIMULATED association conflict (0.644728ms)
+▶ SIMULATED signal controller fencing
+  ✔ rejects stale controller epoch (INV-09) (0.36994ms)
+  ✔ rejects expired command — timeouts never auto-green (INV-10) (0.139407ms)
+  ✔ missed feedback → unverified then failed (not silent success) (0.285808ms)
+  ✔ acknowledged is not observed until feedback — never infer light from write (0.260747ms)
+✔ SIMULATED signal controller fencing (1.254569ms)
+▶ SIMULATED signal phases — requested before ack (W1-014)
+  ✔ emits requested phase before acknowledged (0.681605ms)
+  ✔ conflicting feedback → FEEDBACK_MISMATCH / failed (0.176986ms)
+  ✔ hydrateFromJournal does not claim live actuation (0.20948ms)
+✔ SIMULATED signal phases — requested before ack (W1-014) (1.178221ms)
+▶ SIMULATED scenario fixtures
+  ✔ two-lane arrival/exit accepts paired observations and observes exit feedback (2.492472ms)
+  ✔ duplicate reads are duplicate-safe (0.469119ms)
+  ✔ identification conflict flags human resolution — no auto-authorize (0.368125ms)
+  ✔ missed exit feedback ends in failed/unverified path (not silent success) (0.451744ms)
+  ✔ stale epoch and expired commands are rejected (0.36539ms)
+  ✔ conflicting feedback → FEEDBACK_MISMATCH failed (not silent success) (0.354605ms)
+✔ SIMULATED scenario fixtures (5.384459ms)
+ℹ tests 19
+ℹ suites 6
+ℹ pass 19
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 116.008019
+DEVICE_EXIT 0
+# END 2026-11-20 04:06:51 CST

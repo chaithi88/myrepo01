@@ -1,0 +1,381 @@
+# RUN 2026-11-20 03:51:45 CST BEFORE au3-audit-p2-123k.test.ts sqljs+pglite HEAD=6de37649 product=unfixed official
+▶ P2-123k-b AU-3 audit coverage (sqljs)
+  ✖ session.started: success writes one event with catalog keys, real actor, session_id; create_session is not duplicated (19.956418ms)
+  ✖ session.started: refusals and replay write no event; losing start keeps draft (6.7313ms)
+  ✖ session.started: injected audit failure rolls back the start (4.223146ms)
+  ✖ session.started race: concurrent starts leave exactly one event and one active session (7.623985ms)
+  ✖ dismissal.release_authorized + physical_handoff_confirmed: Standard path, catalog keys, stored releaseCommitId, no refusal audit (12.883927ms)
+  ✖ dismissal.release_authorized: audit ids come from the stored row, not a client alias (8.913565ms)
+  ✖ double confirm and confirm-vs-hold races: exactly one winning confirm event (15.225048ms)
+  ✖ guardian_invitation.created / accepted / approved / denied: catalog keys, real actors, no secrets, refusals silent (3.621655ms)
+  ✖ guardian_invitation.approved: existing relationship branch sets relationshipCreated false with canonical id (4.121084ms)
+  ✖ accept vs deny and approve vs deny races: exactly one winning invitation decision event (5.544686ms)
+  ✖ guardian_invitation.created / updated on import commit: real importing actor, no CSV/note/permissions leakage (6.270402ms)
+✖ P2-123k-b AU-3 audit coverage (sqljs) (213.14309ms)
+▶ P2-123k-b AU-3 audit coverage (pglite)
+  ✖ session.started: success writes one event with catalog keys, real actor, session_id; create_session is not duplicated (22.519349ms)
+  ✖ session.started: refusals and replay write no event; losing start keeps draft (15.313133ms)
+  ✖ session.started: injected audit failure rolls back the start (10.437998ms)
+  ✖ session.started race: concurrent starts leave exactly one event and one active session (13.281368ms)
+  ✖ dismissal.release_authorized + physical_handoff_confirmed: Standard path, catalog keys, stored releaseCommitId, no refusal audit (51.965151ms)
+  ✖ dismissal.release_authorized: audit ids come from the stored row, not a client alias (38.9903ms)
+  ✖ double confirm and confirm-vs-hold races: exactly one winning confirm event (52.939135ms)
+  ✖ guardian_invitation.created / accepted / approved / denied: catalog keys, real actors, no secrets, refusals silent (8.550204ms)
+  ✖ guardian_invitation.approved: existing relationship branch sets relationshipCreated false with canonical id (9.733704ms)
+  ✖ accept vs deny and approve vs deny races: exactly one winning invitation decision event (17.404084ms)
+  ✖ guardian_invitation.created / updated on import commit: real importing actor, no CSV/note/permissions leakage (20.243733ms)
+✖ P2-123k-b AU-3 audit coverage (pglite) (2309.378542ms)
+ℹ tests 22
+ℹ suites 2
+ℹ pass 0
+ℹ fail 22
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2857.693478
+
+✖ failing tests:
+
+test at test/au3-audit-p2-123k.test.ts:4:350
+✖ session.started: success writes one event with catalog keys, real actor, session_id; create_session is not duplicated (19.956418ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123k/services/cloud-api/test/au3-audit-p2-123k.test.ts:175:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Promise.all (index 0)
+      at async Suite.run (node:internal/test_runner/test:1905:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/au3-audit-p2-123k.test.ts:4:2017
+✖ session.started: refusals and replay write no event; losing start keeps draft (6.7313ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123k/services/cloud-api/test/au3-audit-p2-123k.test.ts:208:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/au3-audit-p2-123k.test.ts:4:3143
+✖ session.started: injected audit failure rolls back the start (4.223146ms)
+  AssertionError [ERR_ASSERTION]: {"sessionId":"2870265a-48ee-469e-ace8-da82bca67634","schoolId":"22222222-2222-4222-8222-222222222201","schoolDate":"2028-07-04","mode":"STANDARD","status":"active","version":2,"policyRevision":1}
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123k/services/cloud-api/test/au3-audit-p2-123k.test.ts:228:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/au3-audit-p2-123k.test.ts:4:3909
+✖ session.started race: concurrent starts leave exactly one event and one active session (7.623985ms)
+  AssertionError [ERR_ASSERTION]: round 0 audits=0 codes=200/409
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123k/services/cloud-api/test/au3-audit-p2-123k.test.ts:251:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/au3-audit-p2-123k.test.ts:4:4866
+✖ dismissal.release_authorized + physical_handoff_confirmed: Standard path, catalog keys, stored releaseCommitId, no refusal audit (12.883927ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123k/services/cloud-api/test/au3-audit-p2-123k.test.ts:269:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/au3-audit-p2-123k.test.ts:4:7802
+✖ dismissal.release_authorized: audit ids come from the stored row, not a client alias (8.913565ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'after_state')
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123k/services/cloud-api/test/au3-audit-p2-123k.test.ts:328:36)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/au3-audit-p2-123k.test.ts:4:8795
+✖ double confirm and confirm-vs-hold races: exactly one winning confirm event (15.225048ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123k/services/cloud-api/test/au3-audit-p2-123k.test.ts:354:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/au3-audit-p2-123k.test.ts:4:10942
+✖ guardian_invitation.created / accepted / approved / denied: catalog keys, real actors, no secrets, refusals silent (3.621655ms)
+  AssertionError [ERR_ASSERTION]: created audit missing
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123k/services/cloud-api/test/au3-audit-p2-123k.test.ts:396:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/au3-audit-p2-123k.test.ts:4:15069
+✖ guardian_invitation.approved: existing relationship branch sets relationshipCreated false with canonical id (4.121084ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'after_state')
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123k/services/cloud-api/test/au3-audit-p2-123k.test.ts:493:36)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/au3-audit-p2-123k.test.ts:6:713
+✖ accept vs deny and approve vs deny races: exactly one winning invitation decision event (5.544686ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123k/services/cloud-api/test/au3-audit-p2-123k.test.ts:519:18)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/au3-audit-p2-123k.test.ts:6:2665
+✖ guardian_invitation.created / updated on import commit: real importing actor, no CSV/note/permissions leakage (6.270402ms)
+  AssertionError [ERR_ASSERTION]: import create audit
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123k/services/cloud-api/test/au3-audit-p2-123k.test.ts:578:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/au3-audit-p2-123k.test.ts:4:350
+✖ session.started: success writes one event with catalog keys, real actor, session_id; create_session is not duplicated (22.519349ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123k/services/cloud-api/test/au3-audit-p2-123k.test.ts:175:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Promise.all (index 0)
+      at async Suite.run (node:internal/test_runner/test:1905:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/au3-audit-p2-123k.test.ts:4:2017
+✖ session.started: refusals and replay write no event; losing start keeps draft (15.313133ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123k/services/cloud-api/test/au3-audit-p2-123k.test.ts:208:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/au3-audit-p2-123k.test.ts:4:3143
+✖ session.started: injected audit failure rolls back the start (10.437998ms)
+  AssertionError [ERR_ASSERTION]: {"sessionId":"81ece7f4-80e3-4b86-8ef9-67d7b71e0591","schoolId":"22222222-2222-4222-8222-222222222201","schoolDate":"2028-07-04","mode":"STANDARD","status":"active","version":2,"policyRevision":1}
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123k/services/cloud-api/test/au3-audit-p2-123k.test.ts:228:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/au3-audit-p2-123k.test.ts:4:3909
+✖ session.started race: concurrent starts leave exactly one event and one active session (13.281368ms)
+  AssertionError [ERR_ASSERTION]: round 0 audits=0 codes=200/409
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123k/services/cloud-api/test/au3-audit-p2-123k.test.ts:251:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/au3-audit-p2-123k.test.ts:4:4866
+✖ dismissal.release_authorized + physical_handoff_confirmed: Standard path, catalog keys, stored releaseCommitId, no refusal audit (51.965151ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123k/services/cloud-api/test/au3-audit-p2-123k.test.ts:269:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/au3-audit-p2-123k.test.ts:4:7802
+✖ dismissal.release_authorized: audit ids come from the stored row, not a client alias (38.9903ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'after_state')
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123k/services/cloud-api/test/au3-audit-p2-123k.test.ts:328:36)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/au3-audit-p2-123k.test.ts:4:8795
+✖ double confirm and confirm-vs-hold races: exactly one winning confirm event (52.939135ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123k/services/cloud-api/test/au3-audit-p2-123k.test.ts:354:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/au3-audit-p2-123k.test.ts:4:10942
+✖ guardian_invitation.created / accepted / approved / denied: catalog keys, real actors, no secrets, refusals silent (8.550204ms)
+  AssertionError [ERR_ASSERTION]: created audit missing
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123k/services/cloud-api/test/au3-audit-p2-123k.test.ts:396:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/au3-audit-p2-123k.test.ts:4:15069
+✖ guardian_invitation.approved: existing relationship branch sets relationshipCreated false with canonical id (9.733704ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'after_state')
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123k/services/cloud-api/test/au3-audit-p2-123k.test.ts:493:36)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/au3-audit-p2-123k.test.ts:6:713
+✖ accept vs deny and approve vs deny races: exactly one winning invitation decision event (17.404084ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123k/services/cloud-api/test/au3-audit-p2-123k.test.ts:519:18)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/au3-audit-p2-123k.test.ts:6:2665
+✖ guardian_invitation.created / updated on import commit: real importing actor, no CSV/note/permissions leakage (20.243733ms)
+  AssertionError [ERR_ASSERTION]: import create audit
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123k/services/cloud-api/test/au3-audit-p2-123k.test.ts:578:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+EXIT 1
+# END 2026-11-20 03:51:48 CST
