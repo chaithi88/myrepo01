@@ -77,6 +77,7 @@ type DelegationRow = {
   state: string;
   authorization_revision: number;
   creator_user_id: string;
+  version: number;
 };
 
 function presentationTtlMs(): number {
