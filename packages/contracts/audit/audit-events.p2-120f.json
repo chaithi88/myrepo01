@@ -8,7 +8,9 @@
   "forbiddenPayloadKeys": [
     "claimToken", "acceptToken", "opaqueToken", "tokenHash", "token_hash", "accept_token_hash",
     "delegateName", "delegate_name", "delegateContact", "delegate_contact",
-    "guardianUserId", "guardian_user_id", "note", "permissions", "plate", "custodyDetail"
+    "guardianUserId", "guardian_user_id", "note", "permissions", "plate", "custodyDetail",
+    "email", "phone", "address", "nonceHash", "nonce_hash", "qrPayload",
+    "claimId", "claim_id", "acceptTokenHash", "delegateDisplayName"
   ],
   "events": [
     {
@@ -85,7 +87,7 @@
       "stateVersion": "new invitation.version",
       "beforeStateKeys": ["state", "version"],
       "afterStateKeys": ["state", "version", "expiresAt", "detectedAt"],
-      "writtenWhen": "expireOpenInvitations: SELECT overdue ids, then per-row CAS UPDATE (WHERE id = ? AND version = ? AND state open) changed exactly 1 row; all in one db.transaction (joins caller tx). One row per invitation, ever (expired is terminal)"
+      "writtenWhen": "expireOpenInvitations: SELECT overdue ids ORDER BY id (Security C13 required follow-up), then per-row CAS UPDATE (WHERE id = ? AND version = ? AND state open) changed exactly 1 row; all in one db.transaction (joins caller tx). One row per invitation, ever (expired is terminal)"
     }
   ]
 }

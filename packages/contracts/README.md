@@ -78,3 +78,25 @@ See `docs/architecture/RG016_SESSION_CLOSE_AND_RESOLUTIONS.md`. RG-016 is not cl
 - `GET /v1/exceptions/{exceptionId}/secondary-review` (P2-041d) — read-only proposal and approval state.
 - Resolve stays `exception_operator` only. Five C3 actions are blocked (`correct_misread_plate`, `reconcile_duplicate_visit`, `retain_missing_student`, `reject_invalid_delegation`, `reschedule_pickup_method`); only `disassociate_false_observation` is executable.
 - Events: `session.closed`, `session.reopened`, `exception.secondary_approved`. Exception event `sessionId` is uuid or null (P2-041d). Known gap: the outbox does not store the full envelope.
+
+## Driver verification client guidance (P2-120g; Security C4/C6)
+
+For `POST /v1/visits/{visitId}/driver-verifications`, clients should **omit
+`authorizationRevision`** rather than send `null` or a guessed default (`?? 1`,
+0, etc.). If deliberately sending a revision, send the actual observed integer
+from the authorization context; a mismatch retains 409 `STALE_AUTHORIZATION`.
+Explicit `null` is **422 `VALIDATION`**, not omission, under the P2-120f contract.
+No coercion: strings, booleans, arrays, non-integers and out-of-int32 values also
+remain 422. Do not substitute an invented revision for a missing QR result.
+
+**Rollout:** the optional-field contract is ahead of the server at `7142e4f3`:
+omission still returns 400 `INVALID_VERIFICATION` until Backend implements AR-1/2/3.
+Deploy the server before switching clients to omit; current genuine observed
+revision input remains supported. Changing requiredness is **OPEN for Chandra**.
+This guidance is not approval to change Teacher code in the Architect task.
+See ADR-013 **INV-AR-TERMINAL**, and
+`docs/architecture/P2-120g_REVISION_INVARIANT_AU3.md` for the Security conditions.
+
+AU-3 audit_event design (not outbox events): `audit/audit-events.p2-120g.json`.
+These eight events are ahead of Backend; the six P2-120f
+AU-1/AU-2 events (including invitation expiry) must not be emitted a second time.
