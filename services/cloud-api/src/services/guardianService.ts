@@ -365,7 +365,8 @@ export async function expireOpenInvitations(db: DbClient, schoolId: string): Pro
        WHERE school_id = ?
          AND state IN ('proposed','pending_guardian_approval','pending_school_approval')
          AND expires_at IS NOT NULL
-         AND expires_at <= ?`,
+         AND expires_at <= ?
+       ORDER BY id`,
       [schoolId, now],
     );
     for (const row of rows) {
