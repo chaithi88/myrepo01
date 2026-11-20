@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# P2-125s4 suites on this worktree (product code == 86c7b76f). Sequential. No pg env (unset), PGlite in-memory via test helpers.
-set -u; W=/workspace/rideguard-wt-security-p2125s4; S=$W/evidence/test-runs/2026-11-20-p2-125s4-security-p2123j-recheck/suites; cd $W
+# P2-125s4 suites. Args: [worktree] [suites-dir] [cloud-only]. Default worktree = s4 (product 23f16cb2); control = ...-control (86c7b76f). Sequential. No pg env (unset), PGlite in-memory via test helpers.
+set -u; W=${1:-/workspace/rideguard-wt-security-p2125s4}; S=${2:-/workspace/rideguard-wt-security-p2125s4/evidence/test-runs/2026-11-20-p2-125s4-security-p2123j-recheck/suites}; ONLY=${3:-}; mkdir -p $S; cd $W
+echo "[$(date '+%F %T %Z')] worktree=$W head=$(git rev-parse --short HEAD)" >> $S/SUITES-LOG.txt
 unset RG_QA_PG_ADMIN_URL CLOUD_DATABASE_URL RG_TEST_TCP_PG CLOUD_DB_DRIVER
 L=$S/SUITES-LOG.txt; ts(){ date '+%F %T %Z'; }
 run(){ n=$1; shift; echo "[$(ts)] START $n :: $*" >> $L; "$@" > $S/$n.log 2>&1; rc=$?; echo "[$(ts)] END $n exit=$rc" >> $L; }
@@ -9,6 +10,7 @@ run build-ui-api-client bash -c 'npm run build -w @rideguard/ui && npm run build
 run tsc-cloud-api npm run typecheck -w @rideguard/cloud-api
 run cloud-api-tests-sqljs-default bash -c 'cd services/cloud-api && node --import tsx --test --test-concurrency=3 test/*.test.ts'
 run cloud-api-tests-pglite bash -c 'cd services/cloud-api && CLOUD_DB_DRIVER=pglite node --import tsx --test --test-concurrency=3 test/*.test.ts'
+[ "$ONLY" = cloud-only ] && { echo ALLDONE >> $L; exit 0; }
 run rcc-typecheck npm run typecheck -w @rideguard/rcc
 run rcc-tests npm run test -w @rideguard/rcc
 run teacher-web-typecheck npm run typecheck -w @rideguard/teacher-web
