@@ -20,7 +20,11 @@ import {
   formatEnhancedDenial,
 } from '@/lib/enhanced-verification';
 import { newIdempotencyKey } from '@/lib/idempotency';
-import { runDriverVerificationStep } from '@/lib/driverVerification';
+import {
+  RESERVE_REVISION_UNKNOWN_COPY,
+  knownAuthorizationRevision,
+  runDriverVerificationStep,
+} from '@/lib/driverVerification';
 import { GuardianArrivalPanel } from '@/components/GuardianArrivalPanel';
 import type { ActorSession, ConnectionStatus, OperatingMode } from '@/lib/types';
 
@@ -145,6 +149,13 @@ export function EnhancedVerifierPanel({
       );
       return;
     }
+    // P2-127t / P2-120f: never default the revision. Reserve requires it (ReserveReleaseRequest),
+    // so an unknown revision fails closed instead of sending a guessed 1.
+    const authorizationRevision = knownAuthorizationRevision(validateResult);
+    if (authorizationRevision === undefined) {
+      setError(RESERVE_REVISION_UNKNOWN_COPY);
+      return;
+    }
     setBusy('reserve');
     setError(null);
     setReleasePending(true);
@@ -155,7 +166,7 @@ export function EnhancedVerifierPanel({
         {
           studentId: validateResult.studentId!,
           sessionId,
-          authorizationRevision: validateResult.authorizationRevision ?? 1,
+          authorizationRevision,
           edgeEpoch: 1,
           visitId,
         },

@@ -37,6 +37,23 @@ export type DriverVerificationRequestResult =
 const INT32_MAX = 2147483647;
 
 /**
+ * P2-127t / Security P2-120f: the authorization revision the server gave us, or undefined.
+ * Never defaulted (no `?? 1`), never null: only a contract-valid integer 1..2147483647.
+ */
+export function knownAuthorizationRevision(
+  validateResult: Pick<QrValidateResponse, 'authorizationRevision'> | null | undefined,
+): number | undefined {
+  const rev = validateResult?.authorizationRevision;
+  return typeof rev === 'number' && Number.isInteger(rev) && rev >= 1 && rev <= INT32_MAX
+    ? rev
+    : undefined;
+}
+
+/** Reserve requires authorizationRevision (ReserveReleaseRequest); unknown → fail closed. */
+export const RESERVE_REVISION_UNKNOWN_COPY =
+  'Cannot reserve — the pass did not report an authorization revision. Validate the QR again. Nothing recorded.';
+
+/**
  * Build the recordDriverVerification body from a QR validate result. Fail closed: only a
  * valid result with a non-empty delegationId yields a request. authorizationRevision is
  * optional in the contract (server defaults to the grant's); it is sent only when the
@@ -55,10 +72,8 @@ export function buildDriverVerificationRequest(
     approvedMethod: DRIVER_APPROVED_METHOD,
     evidenceReference: DRIVER_EVIDENCE_REFERENCE,
   };
-  const rev = validateResult!.authorizationRevision;
-  if (typeof rev === 'number' && Number.isInteger(rev) && rev >= 1 && rev <= INT32_MAX) {
-    body.authorizationRevision = rev;
-  }
+  const rev = knownAuthorizationRevision(validateResult);
+  if (rev !== undefined) body.authorizationRevision = rev;
   return { ok: true, body };
 }
 

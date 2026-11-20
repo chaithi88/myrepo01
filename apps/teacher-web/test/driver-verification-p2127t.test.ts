@@ -15,7 +15,9 @@ import { join } from 'node:path';
 import { ApiClientError, recordDriverVerification, type QrValidateResponse } from '../src/lib/api';
 import {
   DRIVER_PERSON_MISSING_COPY,
+  RESERVE_REVISION_UNKNOWN_COPY,
   buildDriverVerificationRequest,
+  knownAuthorizationRevision,
   runDriverVerificationStep,
   type DriverVerificationBody,
 } from '../src/lib/driverVerification';
@@ -68,12 +70,32 @@ describe('P2-127t buildDriverVerificationRequest (delegate party = recorded gran
     assert.equal(r.body.authorizationRevision, 3, 'revision comes from the validate result');
   });
 
-  it('omits authorizationRevision when validate carried none (never invents 1)', () => {
-    for (const rev of [null, 0, -1, 1.5, Number.NaN, 2147483648]) {
-      const r = buildDriverVerificationRequest(validResult({ authorizationRevision: rev as number | null }));
+  it('P2-120f: authorizationRevision ABSENT when unknown — not null, not 1, not in JSON', () => {
+    for (const rev of [null, undefined, 0, -1, 1.5, Number.NaN, 2147483648, '2']) {
+      const r = buildDriverVerificationRequest(validResult({ authorizationRevision: rev as unknown as number | null }));
       assert.ok(r.ok);
-      assert.equal('authorizationRevision' in r.body, false, `rev ${rev}`);
+      assert.equal(Object.prototype.hasOwnProperty.call(r.body, 'authorizationRevision'), false, `rev ${String(rev)}`);
+      assert.notEqual(r.body.authorizationRevision, 1);
+      assert.notEqual(r.body.authorizationRevision as unknown, null);
+      assert.doesNotMatch(JSON.stringify(r.body), /authorizationRevision/);
     }
+  });
+
+  it('P2-120f: authorizationRevision sent as-is when known (incl. 1 and int32 max)', () => {
+    for (const rev of [1, 2, 7, 2147483647]) {
+      const r = buildDriverVerificationRequest(validResult({ authorizationRevision: rev }));
+      assert.ok(r.ok);
+      assert.equal(r.body.authorizationRevision, rev);
+      assert.equal(JSON.parse(JSON.stringify(r.body)).authorizationRevision, rev);
+    }
+  });
+
+  it('knownAuthorizationRevision: value or undefined, never a default', () => {
+    assert.equal(knownAuthorizationRevision(validResult({ authorizationRevision: 4 })), 4);
+    assert.equal(knownAuthorizationRevision(validResult({ authorizationRevision: null })), undefined);
+    assert.equal(knownAuthorizationRevision(null), undefined);
+    assert.equal(knownAuthorizationRevision(undefined), undefined);
+    assert.match(RESERVE_REVISION_UNKNOWN_COPY, /Nothing recorded/);
   });
 
   it('fails closed (no request) when the recorded id is missing or the pass is invalid', () => {
@@ -179,5 +201,12 @@ describe('P2-127t product source has no placeholder', () => {
     assert.ok(!panel.includes(PLACEHOLDER));
     assert.match(panel, /runDriverVerificationStep\(/);
     assert.doesNotMatch(panel, /driverPersonId:\s*['"]/);
+  });
+  it('P2-120f: no defaulted authorizationRevision anywhere in the panel (no `?? 1`, no null)', () => {
+    const panel = readFileSync(join(SRC, 'components', 'EnhancedVerifierPanel.tsx'), 'utf8');
+    // display line `{validateResult.authorizationRevision ?? '—'}` is UI text, not a request value
+    assert.doesNotMatch(panel, /authorizationRevision\s*\?\?\s*(\d|null)/);
+    assert.doesNotMatch(panel, /authorizationRevision:\s*(null|1\b)/);
+    assert.match(panel, /knownAuthorizationRevision\(validateResult\)/);
   });
 });
