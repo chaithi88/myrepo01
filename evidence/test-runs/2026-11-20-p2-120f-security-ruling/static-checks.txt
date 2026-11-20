@@ -1,0 +1,32 @@
+# 2026-11-20 03:16:43 CST static checks at main 23f16cb2
+## runtime references to openapi/contracts/ajv/yaml in services/cloud-api/src (expect none)
+NONE
+## cloud-api dependencies
+{"@electric-sql/pglite":"^0.5.8","@fastify/cors":"^11.3.0","@rideguard/domain":"*","fastify":"^5.12.5","pg":"^8.16.3","sql.js":"^1.14.2","uuid":"^14.0.2"}
+## fastify route schema: usage (expect none)
+NONE
+## P2-120f diff stat 86c7b76f..ecca0663
+ 21 files changed, 574 insertions(+), 12 deletions(-)
+only docs/contracts/evidence
+## writers of delegation.authorization_revision
+services/cloud-api/src/services/delegationService.ts:507:      `UPDATE delegation SET state = 'revoked', version = ?, authorization_revision = authorization_revision + 1
+## as-built verification revision check (contract ahead of runtime)
+  }
+  if (
+    body.authorizationRevision === undefined ||
+    body.authorizationRevision === null ||
+    Number.isNaN(Number(body.authorizationRevision))
+  ) {
+    throw new ApiError(400, 'INVALID_VERIFICATION', 'authorizationRevision is required');
+  }
+## handoff compare
+    if (commit?.delegationId && Number(v.authorization_revision) !== commit.authorizationRevision) return false;
+## adapter changes semantics
+services/cloud-api/src/db/pg-store.ts:74:    return { changes: Number(res.rowCount ?? 0) };
+services/cloud-api/src/db/pglite-store.ts:142:      return { changes: Number(res.affectedRows ?? 0) };
+services/cloud-api/src/db/types.ts:14:  changes: number;
+## teacher-web sends observed revision
+apps/teacher-web/src/components/EnhancedVerifierPanel.tsx:136:          authorizationRevision: validateResult.authorizationRevision ?? 1,
+apps/teacher-web/src/components/EnhancedVerifierPanel.tsx:174:          authorizationRevision: validateResult.authorizationRevision ?? 1,
+## rcc driver-verification usage (expect none)
+NONE
