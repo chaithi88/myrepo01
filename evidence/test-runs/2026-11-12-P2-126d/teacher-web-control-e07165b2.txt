@@ -1,0 +1,552 @@
+# teacher-web-control-e07165b2 start 2026-11-12T19:01:12-06:00 exit 1 end 2026-11-12T19:01:13-06:00
+
+> @rideguard/teacher-web@0.0.1 test
+> node --import tsx --test test/api-client.test.ts test/enhanced-verification.test.ts test/freshness.test.ts test/dismissal-outcome.test.ts test/classroom-filter.test.ts test/hold-reason.test.ts test/hold-retain-gate.test.ts test/pickup-hold-visibility.test.ts test/guardian-arrival.test.ts test/pickup-school-scope.test.ts test/live-test-guard.test.ts test/seed-guard.test.ts test/guardian-pickup.test.ts test/ready-card-split.test.ts test/qr-token-field.test.tsx test/cross-school-copy.test.ts test/guardian-panel-party.test.tsx test/validate-reason-p2112t.test.ts
+
+▶ teacher-web api client helpers
+  ✔ defaults API base to cloud-api port 4000 (3.968517ms)
+  ✔ hold and retain APIs are available (W1-012) (0.168197ms)
+  ✔ holdDismissal POSTs with idempotency and body (18.729636ms)
+  ✔ retainDismissal POSTs reason staff disposition — not collected (0.781814ms)
+  ✔ maps synthetic actors and workspaces (0.962257ms)
+  ✔ resolves synthetic student display names (0.725418ms)
+  ✔ builds unique idempotency keys (0.678051ms)
+  ✔ ApiClientError carries code and conflict helper (0.693766ms)
+  ✔ eligibility: holdable/retainable; retain never collected (0.498059ms)
+  ✔ mintDemoToken produces three-segment HS256 JWT with syn claim (11.813028ms)
+  ✔ apiRequest never sends raw actorId as Bearer (11.605498ms)
+✔ teacher-web api client helpers (53.019427ms)
+▶ assignments from GET /v1/me
+  ✔ Oak classroom staff membership is room-101 only and does not invent rooms (1.543351ms)
+  ✔ ignores a missing assignment list and blank ids (0.156012ms)
+  ✔ single assignment with no pick auto-scopes to that room (0.177301ms)
+  ✔ two or more assignments and no query is CLASSROOM_REQUIRED (0.109536ms)
+  ✔ unknown or out-of-assignment classroom is CLASSROOM_DENIED (0.21035ms)
+  ✔ zero assignments and no pick stays empty rather than the school roster (0.083647ms)
+✔ assignments from GET /v1/me (3.45119ms)
+▶ projectClassroomBoard
+  ✔ auto-scopes a single assignment and hides other rooms (0.343611ms)
+  ✔ does not fill a missing dismissal.classroomId from the student name (0.253499ms)
+  ✔ multi assignment without a query returns CLASSROOM_REQUIRED and no mixed list (0.696874ms)
+  ✔ out-of-assignment selection hides every student (0.29967ms)
+  ✔ uses dismissal.classroomId, including when the same student id is in another room (0.116367ms)
+  ✔ switching classrooms replaces the visible set and does not union (0.347172ms)
+  ✔ reconnect replaces the board and does not resurrect the previous classroom (0.247377ms)
+  ✔ reconnect to an empty snapshot clears the previous classroom (0.482663ms)
+  ✔ reconnect without a classroom choice does not union the previous room (0.183503ms)
+✔ projectClassroomBoard (3.553443ms)
+▶ classroom query paths
+  ✔ scopes dismissal, snapshot, and SSE paths and leaves pickup unscoped when omitted (0.468888ms)
+✔ classroom query paths (0.564826ms)
+▶ P2-093c CROSS_SCHOOL_DENIED copy (N1 wording everywhere)
+  ✔ enhanced-verification formatEnhancedDenial uses the N1 wording (0.770747ms)
+  ✔ pickupSchoolScope CROSS_SCHOOL_DENIED_COPY uses the N1 wording (0.124696ms)
+  ✔ identical to guardianPickup (P2-093b N1) (0.177275ms)
+  ✔ none of the copies says "another school" or echoes server detail (0.312683ms)
+  ✔ 404 copy is unchanged: "Not found or unavailable for this school." (0.118028ms)
+  ✔ no teacher-web source still carries the old "belongs to another school" copy (2.228831ms)
+✔ P2-093c CROSS_SCHOOL_DENIED copy (N1 wording everywhere) (4.795249ms)
+▶ teacher-web dismissalOutcome (P2-023 / align P2-024)
+  ✔ maps release_authorized → in-progress / Authorized release (0.592675ms)
+  ✔ maps handed_over → completed / Physical handoff confirmed (0.118098ms)
+  ✔ ready_for_pickup is staging-only, not handoff (0.140487ms)
+  ✔ formatSharedDemoOutcome keeps consume ≠ physical (0.149089ms)
+✔ teacher-web dismissalOutcome (P2-023 / align P2-024) (1.855177ms)
+▶ enhanced verification helpers
+  ✔ builds chips for validate → commit → physical without optimistic done (0.616387ms)
+  ✔ maps roles: verifier UI vs pickup reserve/commit vs verifier driver write (0.216807ms)
+  ✔ formats denials and classroom consequence labels (0.261802ms)
+✔ enhanced verification helpers (2.189903ms)
+▶ enhanced API client methods
+  ✔ validateQrPresentation POSTs opaqueToken + visitId with idempotency (no consume) (23.495774ms)
+  ✔ reserveRelease and commitConsumption POST expected bodies (4.368252ms)
+  ✔ recordDriverVerification POSTs driver evidence fields (1.121982ms)
+  ✔ ApiClientError surfaces Enhanced denial codes (0.328654ms)
+✔ enhanced API client methods (30.917082ms)
+▶ teacher-web freshness
+  ✔ isSnapshotAgeStale false within recommended window (1.154871ms)
+  ✔ isSnapshotAgeStale true when age exceeds recommendedStaleAfterMs (0.143651ms)
+  ✔ defaults recommendedStaleAfterMs to 10000 (0.101436ms)
+  ✔ treats missing/invalid generatedAt as stale (0.078922ms)
+  ✔ isHeartbeatMissed after 2× heartbeat interval (0.134811ms)
+  ✔ shouldShowStaleBanner on disconnect even if snapshot fresh (0.146127ms)
+  ✔ shouldShowStaleBanner on missed heartbeat (0.177761ms)
+  ✔ shouldShowStaleBanner false when live and fresh (0.13682ms)
+✔ teacher-web freshness (3.399945ms)
+▶ guardian arrival — role gating
+  ✔ allows pickup_staff and enhanced_verifier only (0.606664ms)
+  ✔ action is Enhanced-only (Standard gets nothing) (0.206763ms)
+✔ guardian arrival — role gating (1.570365ms)
+▶ guardian arrival — list rows (name only, confirmable, restricted)
+  ✔ confirm only when confirmable:true and not restricted (0.24678ms)
+  ✔ drives confirmed UI from arrivalConfirmed (and local success) (0.128902ms)
+  ✔ does not invent a synthetic catalog — list comes from API payload only (0.273066ms)
+✔ guardian arrival — list rows (name only, confirmable, restricted) (0.93497ms)
+▶ guardian arrival — list unavailable (no synthetic fallback)
+  ✔ 404 / 5xx / network → honest unavailable message (0.323261ms)
+  ✔ 403 ROLE_DENIED still surfaces as unavailable (no invented roster) (0.276834ms)
+✔ guardian arrival — list unavailable (no synthetic fallback) (0.882184ms)
+▶ guardian arrival — post-confirm copy; holds/handoff unchanged
+  ✔ confirmed copy requires verification still (0.679245ms)
+  ✔ successful response keeps authority flags false; never enables handoff or clears holds (0.338586ms)
+  ✔ held dismissals stay held after a conceptual arrival (0.443421ms)
+  ✔ PICKUP_RESTRICTED maps to See office with no detail (P2-093: says nothing was recorded) (0.231282ms)
+✔ guardian arrival — post-confirm copy; holds/handoff unchanged (2.257638ms)
+▶ guardian arrival — API client (mocked list + POST)
+  ✔ listVisitStudentGuardians GETs the P2-077b path (19.634404ms)
+  ✔ list 404 → client throws; helper maps to unavailable (no synthetic list) (1.008603ms)
+  ✔ confirmGuardianArrival POSTs studentId+guardianUserId only (1.225501ms)
+✔ guardian arrival — API client (mocked list + POST) (22.043992ms)
+▶ P2-093e delegate party → neutral panel, no complete steps
+  ✔ delegate + handed_over → delegate note; no steps; no done; no recovery (2.334772ms)
+  ✔ delegate + release_authorized → same neutral display; physical not offered by this panel (0.208362ms)
+  ✔ server-returned partyType delegate on a reserve/commit result also counts as delegate (0.134394ms)
+  ✔ note copy is neutral (no ✓, no "guardian recorded", no "Recovered") (0.193192ms)
+✔ P2-093e delegate party → neutral panel, no complete steps (3.763637ms)
+▶ P2-093e reload recovery (N2) checks the party
+  ✔ fresh mount, server party delegate, release_authorized → nothing recovered, nothing done (0.169224ms)
+  ✔ party unknown (GET not back yet / failed) → safest neutral: steps shown, none done, no recovered banner (0.182488ms)
+  ✔ party none + past-commit dismissal (not reachable via the guardian path) → no checkmarks (0.12011ms)
+  ✔ local commit that is not partyType guardian never recovers (0.091048ms)
+✔ P2-093e reload recovery (N2) checks the party (0.79861ms)
+▶ P2-093e guardian path completion still shows
+  ✔ guardian + release_authorized after reload → recovered; reserve/commit/authorize done; physical next (0.207718ms)
+  ✔ guardian + handed_over → all five done; nothing enabled (0.1695ms)
+  ✔ in-session guardian path (local reserve/commit partyType guardian, server ready) → reserve/commit done (0.160023ms)
+  ✔ view.steps done/enabled are exactly guardianStepDone / guardianStepEnabled (no separate logic) (0.305009ms)
+✔ P2-093e guardian path completion still shows (1.022168ms)
+▶ P2-093e no request differences
+  ✔ display helpers make no requests (0.651288ms)
+  ✔ panel source: the same five API calls, one call site each, the same mount GET (source pin vs 8a0ee9e) (0.558565ms)
+✔ P2-093e no request differences (1.3296ms)
+▶ P2-093e render (first paint = reload before the party GET resolves)
+  ✔ release_authorized / handed_over before the party is known → no ✓, no recovered banner, no data-done=true (8.818793ms)
+✔ P2-093e render (first paint = reload before the party GET resolves) (8.912079ms)
+▶ P2-093 role gating (pickup_staff only, no role expansion)
+  ✔ pickup_staff can use; enhanced_verifier / rcc_operator / classroom_staff alone cannot (1.778105ms)
+  ✔ visible only in ENHANCED_SECURITY for pickup_staff (0.186814ms)
+  ✔ non pickup_staff is blocked from every step (0.664233ms)
+  ✔ role sets of other features are unchanged (Retain / hold visibility) (0.155087ms)
+✔ P2-093 role gating (pickup_staff only, no role expansion) (6.948411ms)
+▶ P2-093 distinct steps (no auto-chaining)
+  ✔ nothing is enabled before arrival is recorded (0.277481ms)
+  ✔ arrival enables reserve only (0.249811ms)
+  ✔ reserve enables commit only (reservation ≠ consumption) (1.379551ms)
+  ✔ commit enables authorize only (commit ≠ release) (2.678379ms)
+  ✔ authorized with matching commit enables physical only (0.186613ms)
+  ✔ physical is NOT enabled when the authorized commit differs from ours (1.945929ms)
+  ✔ handed_over: everything done, nothing enabled (0.211707ms)
+  ✔ busy disables every step (one request at a time) (0.091046ms)
+  ✔ expired reservation: commit disabled, reserve re-enabled (0.108299ms)
+  ✔ component: each handler calls exactly one mutation and no step calls another (0.529018ms)
+  ✔ arrival panel callback only notifies — it does not reserve/commit/handoff (0.316692ms)
+✔ P2-093 distinct steps (no auto-chaining) (9.715004ms)
+▶ P2-093 partyType only (D7)
+  ✔ pickReservation keeps only reservationId, partyType, expiresAt (0.161211ms)
+  ✔ pickCommit keeps only reservationId, releaseCommitId, partyType (0.111378ms)
+  ✔ rendered party fields are exactly { partyType } (0.118867ms)
+  ✔ rejects responses without a valid partyType (0.189136ms)
+  ✔ panel never reads guardians[] / names from the guardians list (0.276118ms)
+✔ P2-093 partyType only (D7) (1.012924ms)
+▶ P2-093 refusals (plain, nothing recorded)
+  ✔ 409 VISIT_MISMATCH says nothing was recorded (0.251418ms)
+  ✔ 409 ALREADY_CONSUMED says nothing was recorded (0.046685ms)
+  ✔ 409 PICKUP_RESTRICTED says nothing was recorded (0.034995ms)
+  ✔ 403 AUTHORIZATION_INVALID says nothing was recorded (0.034133ms)
+  ✔ 409 DELEGATION_MISMATCH says nothing was recorded (0.033831ms)
+  ✔ 409 NOT_ASSOCIATED says nothing was recorded (0.034431ms)
+  ✔ 404 NOT_FOUND says nothing was recorded (0.028654ms)
+  ✔ specific plain copy per required refusal (0.15302ms)
+  ✔ any 404 (another school / unknown resource) → generic not found or unavailable, no detail (0.155734ms)
+  ✔ arrival PICKUP_RESTRICTED (where the server emits it) also says nothing recorded, no detail (0.154985ms)
+  ✔ unknown 4xx code still says nothing recorded (0.05708ms)
+  ✔ network error / 5xx never claims nothing was recorded (0.051213ms)
+  ✔ panel keeps the step key on unknown outcome and drops it on a 4xx answer (0.153745ms)
+✔ P2-093 refusals (plain, nothing recorded) (1.48866ms)
+▶ P2-093 idempotent replay = same success (no double-advance, not an error)
+  ✔ reserve replay with the same reservation returns the identical progress object (0.197585ms)
+  ✔ commit replay with the same commit returns identical progress; next step stays authorize (0.107681ms)
+  ✔ replay is shown as a success notice, not an error (1.342817ms)
+  ✔ a replayed response never carries a guardian id into progress (0.158845ms)
+✔ P2-093 idempotent replay = same success (no double-advance, not an error) (1.966284ms)
+▶ P2-093 holds block the flow
+  ✔ held dismissal blocks every step even with a commit in hand (0.161769ms)
+  ✔ held blocks even without the board-level block (state guard) (0.061259ms)
+  ✔ hold check takes priority over stale (0.050913ms)
+  ✔ no dismissal → blocked (0.897907ms)
+  ✔ stale or offline board blocks every step (0.461368ms)
+✔ P2-093 holds block the flow (2.273502ms)
+▶ P2-093 regression: P2-067 Hold visibility + stale banner, Retain unchanged
+  ✔ hold helpers unchanged (0.293569ms)
+  ✔ pickup page still renders the read-only hold list with freshness and excludes held from ready (0.363491ms)
+  ✔ guardian panel renders only in Enhanced mode and receives board freshness (0.259937ms)
+  ✔ guardian panel has no Retain / hold mutation controls (0.205021ms)
+✔ P2-093 regression: P2-067 Hold visibility + stale banner, Retain unchanged (1.28266ms)
+▶ P2-093 Idempotency-Key on every mutation
+  ✔ reserveVisitRelease: path, key, body has no party field (28.614151ms)
+  ✔ commitReservation: path, key, empty body (0.528345ms)
+  ✔ guardian arrival panel now sends an Idempotency-Key (0.635441ms)
+  ✔ X-School-Id + Idempotency-Key + signed Bearer on all five mutations (1.680619ms)
+  ✔ panel always supplies a key to every step (no keyless mutation path) (0.348789ms)
+  ✔ refusal surfaces as ApiClientError with status + code (0.76234ms)
+✔ P2-093 Idempotency-Key on every mutation (32.825607ms)
+▶ P2-050 hold reason / disposition across refresh
+  ✔ fixture list row matches cloud-api toDto keys (no hold/retain detail) (1.173126ms)
+  ✔ hold action response shows the server reason immediately (0.254691ms)
+  ✔ after explicit refresh (plain replace) held stays held with honest unavailable reason (0.113881ms)
+  ✔ live snapshot replace at same version drops action-only fields (no client cache) (0.139579ms)
+  ✔ late snapshot built before the hold cannot regress a held row to unheld (0.116789ms)
+  ✔ newer server version always wins (e.g. held then retained elsewhere) (0.093669ms)
+  ✔ snapshot replace is not a union: rows absent from incoming are dropped (0.338874ms)
+  ✔ reconnect (board cleared then snapshot) keeps held visible with unavailable reason (0.272535ms)
+  ✔ hold without a reason is shown as unavailable, never invented (0.170919ms)
+  ✔ server-sent detail is used if Backend later adds it to list rows (0.188528ms)
+✔ P2-050 hold reason / disposition across refresh (4.045993ms)
+▶ P2-050 retained stays distinct from collected
+  ✔ retain response shows reason + safe disposition (0.788456ms)
+  ✔ after refresh retained row stays retained with unavailable detail (0.191803ms)
+  ✔ retained is never collected / handed_over (0.280678ms)
+  ✔ handed_over has no supervision view (collected ≠ retained ≠ held) (0.423691ms)
+  ✔ unheld active rows have no supervision view (0.109122ms)
+  ✔ held summary is explicit about not collected (0.062163ms)
+✔ P2-050 retained stays distinct from collected (2.069724ms)
+▶ hold/retain role gate (DISMISSAL_HOLD_RETAIN)
+  ✔ matches cloud-api role strings pickup_staff | rcc_operator (1.125399ms)
+  ✔ allows pickup_staff and rcc_operator from /v1/me roles (0.230378ms)
+  ✔ hides Hold/Retain for classroom_staff alone (0.094018ms)
+  ✔ classroom_staff does not see Hold or Retain controls even when state allows (0.22767ms)
+  ✔ pickup_staff / rcc_operator see Retain on pickup when state allows (0.119326ms)
+  ✔ dual-role actor with classroom workspace sees Hold and Retain (0.083966ms)
+✔ hold/retain role gate (DISMISSAL_HOLD_RETAIN) (2.906194ms)
+▶ session restore before workspace redirect
+  ✔ waits while StaffProvider.loading — does not redirect to login yet (0.426957ms)
+  ✔ redirects home only after restore completes with no actor (0.251707ms)
+  ✔ stays on page when restore finishes with matching actor/workspace (0.244541ms)
+  ✔ cross-workspace redirect only after restore (not while loading) (0.303966ms)
+✔ session restore before workspace redirect (1.567566ms)
+▶ P2-085u live-test guard
+  ✔ unset / undefined / null throw (0.942136ms)
+  ✔ empty and whitespace throw (0.147931ms)
+  ✔ :4000 on localhost throws (0.157455ms)
+  ✔ :3002 on localhost throws (0.117293ms)
+  ✔ :4000 on 127.0.0.1 throws (0.092207ms)
+  ✔ :3002 on 127.0.0.1 throws (0.146468ms)
+  ✔ :4000 on 0.0.0.0 throws (0.237823ms)
+  ✔ :3002 on 0.0.0.0 throws (0.082045ms)
+  ✔ :4000 on [::1] throws (0.11175ms)
+  ✔ :3002 on [::1] throws (0.121982ms)
+  ✔ :4000 on LOCALHOST throws (0.65067ms)
+  ✔ :3002 on LOCALHOST throws (0.101701ms)
+  ✔ https and path variants of :4000 still throw (0.079543ms)
+  ✔ invalid URL and non-http throw (0.148986ms)
+  ✔ parsed, not substring: allowed temp ports with 4000/3002 in other parts pass (0.210538ms)
+✔ P2-085u live-test guard (4.716139ms)
+▶ pickup Hold visibility — role gate
+  ✔ shows Hold status panel for pickup_staff and rcc_operator (0.50844ms)
+  ✔ classroom_staff alone sees nothing new on pickup (no Hold visibility) (0.126821ms)
+  ✔ visibility roles match hold/retain control roles (no wider client gate) (0.127698ms)
+✔ pickup Hold visibility — role gate (1.519667ms)
+▶ pickup Hold visibility — status from DTO (no invention)
+  ✔ renders held status + known operational reason/staff when DTO carries them (0.710619ms)
+  ✔ shows honest unavailable when reason/staff/timing missing from server DTO (0.438388ms)
+  ✔ non-held rows produce no Hold visibility view (0.174432ms)
+  ✔ lists only held dismissals from the live board (0.22109ms)
+✔ pickup Hold visibility — status from DTO (no invention) (1.923643ms)
+▶ pickup Hold visibility — no mutation controls
+  ✔ documents that create/clear/override/mark-held controls are not part of visibility UI (0.702941ms)
+  ✔ blocks handoff / authorize-release while held (matches server) (0.288728ms)
+✔ pickup Hold visibility — no mutation controls (1.262479ms)
+▶ pickup Hold visibility — stale / disconnected indicator
+  ✔ marks Hold status possibly out of date when board is stale or offline (0.355661ms)
+  ✔ exposes a clear stale message (no custody narrative) (0.229459ms)
+✔ pickup Hold visibility — stale / disconnected indicator (1.090837ms)
+▶ pickup Hold visibility — no custody narrative fields
+  ✔ rendered field keys are operational only (0.262469ms)
+  ✔ never treats custody-narrative payload keys as hold detail (0.272324ms)
+✔ pickup Hold visibility — no custody narrative fields (0.638554ms)
+▶ P2-085t pickup school scope — Pine actor
+  ✔ no Oak demo defaults / QR prefill (P2-093c: no prefill API at all) (0.70048ms)
+  ✔ empty state when only Oak visits are present (no Oak fallback) (0.941637ms)
+  ✔ picks own-school visit, never Jordan, even when Oak listed first (0.190908ms)
+  ✔ no school → nothing (0.082675ms)
+  ✔ CROSS_SCHOOL_DENIED copy is honest (no success wording) (0.255032ms)
+✔ P2-085t pickup school scope — Pine actor (3.138766ms)
+▶ P2-085t pickup school scope — Oak actor unchanged
+  ✔ Oak keeps Jordan demo visit preference; P2-093c: NO QR prefill (product path) (0.142278ms)
+  ✔ Oak falls back to first Oak visit when Jordan absent; ignores Pine rows (0.337743ms)
+✔ P2-085t pickup school scope — Oak actor unchanged (0.748143ms)
+▶ P2-093c typed QR token survives board load / reload / remount
+  ✔ reproduces the P2-035 race: typed before the board lands, board resolves the visit → token kept (8.990799ms)
+  ✔ re-snapshot / reload of the same visit keeps the token (same object, no re-render loop) (2.626731ms)
+  ✔ transient empty board (X → "" → X) keeps the token (0.197233ms)
+  ✔ changing the visit clears the token (1.004625ms)
+  ✔ changing the school clears the token (0.195215ms)
+  ✔ a fresh field is empty — never a seed token (1.144737ms)
+✔ P2-093c typed QR token survives board load / reload / remount (15.151622ms)
+▶ P2-093c demo helpers are dev-only and explicit
+  ✔ off without the flag (test / production / development-without-flag) (0.327227ms)
+  ✔ off in production even with the flag (0.124186ms)
+  ✔ on only with NODE_ENV=development AND NEXT_PUBLIC_RIDEGUARD_DEMO_HELPERS=1, Oak only (0.135653ms)
+  ✔ no "Fill demo token" button without a demo token; visible button (not a prefill) with one (2.002407ms)
+  ✔ page gates the Jordan banner and the button on the dev helpers (source) (0.338145ms)
+  ✔ panel owns no token state and has no prefill prop (source) (0.191692ms)
+  ✔ seed token string appears in no teacher-web source file (2.602999ms)
+✔ P2-093c demo helpers are dev-only and explicit (6.075164ms)
+▶ P2-093b Enhanced ready-card: two separate actions, no chaining
+  ✔ Enhanced mode uses the two-step flow; Standard keeps the single confirm (0.67581ms)
+  ✔ Authorize release calls authorize ONLY, even though the server returns release_authorized (0.932331ms)
+  ✔ Confirm physical handoff calls confirm-physical ONLY, with the server releaseCommitId (0.254552ms)
+  ✔ physical is disabled until the server accepts authorize; then only physical is enabled (0.370654ms)
+  ✔ release_authorized WITHOUT a server releaseCommitId does not enable physical (0.105469ms)
+  ✔ physical step refuses locally (nothing sent) when the server row is not release_authorized (0.128841ms)
+  ✔ authorize refuses locally (nothing sent) when already authorized (0.100627ms)
+  ✔ a refused authorize leaves physical disabled (server state unchanged) (0.58926ms)
+  ✔ held, stale, offline or busy disable both buttons (0.326319ms)
+✔ P2-093b Enhanced ready-card: two separate actions, no chaining (4.643753ms)
+▶ P2-093b Enhanced ready-card: refusals at each step say nothing was recorded
+  ✔ authorize 409 RELEASE_HOLD → clear refusal + "Nothing was recorded.", no physical call, no retry key (0.853438ms)
+  ✔ authorize 403 AUTHORIZATION_INVALID → clear refusal + "Nothing was recorded.", no physical call, no retry key (0.151612ms)
+  ✔ authorize 409 DRIVER_VERIFICATION_REQUIRED → clear refusal + "Nothing was recorded.", no physical call, no retry key (0.097778ms)
+  ✔ authorize 409 VERSION_CONFLICT → clear refusal + "Nothing was recorded.", no physical call, no retry key (0.105058ms)
+  ✔ authorize 403 ROLE_DENIED → clear refusal + "Nothing was recorded.", no physical call, no retry key (0.177579ms)
+  ✔ authorize 403 CROSS_SCHOOL_DENIED → clear refusal + "Nothing was recorded.", no physical call, no retry key (0.145277ms)
+  ✔ authorize 404 NOT_FOUND → clear refusal + "Nothing was recorded.", no physical call, no retry key (0.089295ms)
+  ✔ physical 409 RELEASE_COMMIT_MISMATCH → clear refusal + "Nothing was recorded.", no authorize call (0.232364ms)
+  ✔ physical 409 INVALID_TRANSITION → clear refusal + "Nothing was recorded.", no authorize call (0.101405ms)
+  ✔ physical 409 VERSION_CONFLICT → clear refusal + "Nothing was recorded.", no authorize call (0.076141ms)
+  ✔ physical 404 NOT_FOUND → clear refusal + "Nothing was recorded.", no authorize call (0.063532ms)
+  ✔ 404 copy is the generic "not found or unavailable for this school" (0.151457ms)
+  ✔ network error is an UNKNOWN outcome (never "nothing recorded"); retry reuses the same key (0.284141ms)
+✔ P2-093b Enhanced ready-card: refusals at each step say nothing was recorded (2.909268ms)
+▶ P2-093b page wiring (source pins)
+  ✔ Enhanced renders EnhancedReadyCardDialog; Standard renders the unchanged HandoffConfirmDialog (0.183757ms)
+  ✔ each Enhanced button triggers exactly one step (0.124681ms)
+  ✔ Enhanced step functions never call the other endpoint (0.068672ms)
+  ✔ dialog: two buttons, physical disabled by server-derived gate, data-auto-chain="false" (0.095978ms)
+  ✔ Enhanced dialog reads the live board row (server state), not the row captured at open (0.052905ms)
+✔ P2-093b page wiring (source pins) (0.826493ms)
+▶ P2-093b Standard mode is unchanged
+  ✔ HandoffConfirmDialog is byte-identical to 909bdee (sha256 pin) (0.26348ms)
+  ✔ one Standard confirm still runs authorize THEN physical in the same action (0.228431ms)
+  ✔ identical trace to the 909bdee chain: ready → handed_over (0.274417ms)
+  ✔ identical trace to the 909bdee chain: already release_authorized → physical only (0.233818ms)
+  ✔ identical trace to the 909bdee chain: authorize 409 refusal (0.161442ms)
+  ✔ identical trace to the 909bdee chain: authorize network error (0.248761ms)
+  ✔ identical trace to the 909bdee chain: physical 409 refusal (0.68442ms)
+  ✔ identical trace to the 909bdee chain: physical network error (0.150447ms)
+  ✔ identical trace to the 909bdee chain: authorize returns no releaseCommitId → stops (0.100409ms)
+  ✔ identical trace to the 909bdee chain: other state → no calls (0.527759ms)
+  ✔ Standard commitHandoff keeps its guards, error formatting and the single dialog path (0.217818ms)
+✔ P2-093b Standard mode is unchanged (3.40905ms)
+▶ P2-093b N1: CROSS_SCHOOL_DENIED copy
+  ✔ 403 CROSS_SCHOOL_DENIED says the user is not a member of the selected school (X-School-Id) (0.102839ms)
+  ✔ another school's records stay an opaque 404 'not found or unavailable for this school' (0.058397ms)
+✔ P2-093b N1: CROSS_SCHOOL_DENIED copy (1.286627ms)
+▶ P2-093b N2: physical-handoff step recovered from server state after reload
+  ✔ release_authorized + releaseCommitId on this visit → physical is next (no local commit needed) (0.360806ms)
+  ✔ handed_over → done; nothing enabled (0.093831ms)
+  ✔ never assumes a step from local state alone (0.153031ms)
+  ✔ mismatches never enable physical: other visit, missing releaseCommitId, different local commit (0.064361ms)
+  ✔ recovered physical step is still blocked by stale / held boards (0.225244ms)
+  ✔ the Enhanced ready-card also recovers physical after reload (server state only) (0.051695ms)
+  ✔ panel passes visitId and shows a recovered notice (source pin) (0.122642ms)
+✔ P2-093b N2: physical-handoff step recovered from server state after reload (1.232018ms)
+▶ P2-085v seed guard (logic only — never contacts the demo)
+  ✔ no URL fails (unset, empty, empty --base-url) (0.986192ms)
+  ✔ demo localhost:4000 without opt-in fails (0.298149ms)
+  ✔ demo localhost:3002 without opt-in fails (0.261707ms)
+  ✔ demo 127.0.0.1:4000 without opt-in fails (0.248382ms)
+  ✔ demo 127.0.0.1:3002 without opt-in fails (0.116024ms)
+  ✔ demo 0.0.0.0:4000 without opt-in fails (0.098819ms)
+  ✔ demo 0.0.0.0:3002 without opt-in fails (0.091111ms)
+  ✔ demo [::1]:4000 without opt-in fails (0.113806ms)
+  ✔ demo [::1]:3002 without opt-in fails (0.102747ms)
+  ✔ opt-in other than exactly "1" does not allow (0.179211ms)
+  ✔ explicit opt-in (env=1 or --allow-demo-seed) allows the demo target (logic only) (0.828761ms)
+  ✔ temp port passes; --base-url wins over env (0.146219ms)
+  ✔ invalid URL fails (0.159104ms)
+✔ P2-085v seed guard (logic only — never contacts the demo) (4.869241ms)
+▶ P2-085v live test reachability (fail, never skip)
+  ✔ assertApiReachable rejects connection refused on an unused port (32.783015ms)
+  ✔ rejects timeout, non-2xx and ok!=true health (stub fetch) (53.892918ms)
+  ✖ integration-live.test.ts exits non-zero (no SKIP) against an unused port (263.170609ms)
+✖ P2-085v live test reachability (fail, never skip) (350.155953ms)
+▶ P2-112t / P2-112t2 WRONG_SCOPE neutral copy (no server message)
+  ✔ WRONG_SCOPE_COPY is the exact neutral copy (0.508139ms)
+  ✔ WRONG_SCOPE → exact copy for any server message (P2-112b neutral message included) (0.450243ms)
+  ✔ contract examples (studentNotOnVisit, P2-112b neutral) render the exact copy (0.096153ms)
+  ✔ other codes keep appending the server message (unchanged) (0.18227ms)
+✔ P2-112t / P2-112t2 WRONG_SCOPE neutral copy (no server message) (2.095626ms)
+▶ P2-112t validate reason → consequence (fail closed)
+  ✔ documented WRONG_SCOPE → blocked (unchanged) (0.263851ms)
+  ✔ documented QR_UNKNOWN → blocked (unchanged) (0.187986ms)
+  ✔ documented QR_EXPIRED → expired (unchanged) (0.116838ms)
+  ✔ documented GRANT_REVOKED → revoked (unchanged) (0.06672ms)
+  ✔ documented GRANT_EXPIRED → expired (unchanged) (0.063578ms)
+  ✔ documented ALREADY_CONSUMED → consumed (unchanged) (0.254262ms)
+  ✔ documented GRANT_NOT_ACTIVE → blocked (unchanged) (0.054868ms)
+  ✔ unknown/novel code SOME_FUTURE_CODE → blocked, not pending (0.127092ms)
+  ✔ invalid with null/undefined/empty/lowercase code → blocked (0.083061ms)
+  ✔ valid and consumed precedence unchanged (0.054901ms)
+  ✔ unknown code denial copy is not success wording (0.111112ms)
+✔ P2-112t validate reason → consequence (fail closed) (2.210158ms)
+ℹ tests 285
+ℹ suites 51
+ℹ pass 284
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1132.853868
+
+✖ failing tests:
+
+test at test/seed-guard.test.ts:2:5980
+✖ integration-live.test.ts exits non-zero (no SKIP) against an unused port (263.170609ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /# pass 0/. Input:
+  
+  '▶ teacher-web live Standard path (requires cloud-api)\n' +
+    '  ✖ API is reachable (P2-085v: unreachable fails, never skips)\n' +
+    '  ✖ GET /v1/me for teacher + pickup actors\n' +
+    '  ✖ raw Bearer app_user.id is rejected (UNSIGNED_TOKEN_REJECTED)\n' +
+    '  ✖ acknowledge → ready → handoff → physical for Standard session\n' +
+    '  ✖ P2-093b: Standard ready-card one confirm still runs authorize + physical in one action (unchanged)\n' +
+    '  ✖ hold then retain against real cloud-api (never collected)\n' +
+    '✖ teacher-web live Standard path (requires cloud-api) (27.71807ms)\n' +
+    '▶ teacher-web live Enhanced path (requires cloud-api + P2-004 seed)\n' +
+    '  ✖ denial MODE_NOT_ENHANCED on Standard session; validate×2 active; reserve→commit; physical if ready\n' +
+    '  ✖ P2-093e: after the delegate handoff, the guardian panel view from SERVER data is the neutral delegate note\n' +
+    '✖ teacher-web live Enhanced path (requires cloud-api + P2-004 seed) (0.363743ms)\n' +
+    '▶ teacher-web live guardian arrival (P2-077 / P2-077b)\n' +
+    '  ✖ lists guardians on seeded Enhanced visit (names only; Casey See office)\n' +
+    '  ✖ fresh visit: list → confirm Avery → arrivalConfirmed; flags stay false\n' +
+    '  ✖ classroom_staff cannot list guardians (403 ROLE_DENIED)\n' +
+    '✖ teacher-web live guardian arrival (P2-077 / P2-077b) (0.040675ms)\n' +
+    '▶ teacher-web live pickup school scope (P2-085t, Pine actor vs Oak data)\n' +
+    '  ✖ Pine /v1/me is Pine; Pine sessions/visits never include Oak; helper yields no prefill\n' +
+    '  ✖ Pine reading Oak Enhanced session visits is denied (no Oak rows)\n' +
+    '  ✖ Pine validating the Oak Jordan QR (X-School-Id Pine) -> valid:false WRONG_SCOPE; honest copy\n' +
+    '  ✖ Pine token claiming X-School-Id Oak -> 403 CROSS_SCHOOL_DENIED; honest copy\n' +
+    '✖ teacher-web live pickup school scope (P2-085t, Pine actor vs Oak data) (0.038491ms)\n' +
+    'ℹ tests 15\n' +
+    'ℹ suites 4\n' +
+    'ℹ pass 0\n' +
+    'ℹ fail 0\n' +
+    'ℹ cancelled 15\n' +
+    'ℹ skipped 0\n' +
+    'ℹ todo 0\n' +
+    'ℹ duration_ms 226.990979\n' +
+    '\n' +
+    '✖ failing tests:\n' +
+    '\n' +
+    'test at test/integration-live.test.ts:2:3275\n' +
+    '✖ API is reachable (P2-085v: unreachable fails, never skips)\n' +
+    "  'test did not finish before its parent and was cancelled'\n" +
+    '\n' +
+    'test at test/integration-live.test.ts:2:3412\n' +
+    '✖ GET /v1/me for teacher + pickup actors\n' +
+    "  'test did not finish before its parent and was cancelled'\n" +
+    '\n' +
+    'test at test/integration-live.test.ts:2:3834\n' +
+    '✖ raw Bearer app_user.id is rejected (UNSIGNED_TOKEN_REJECTED)\n' +
+    "  'test did not finish before its parent and was cancelled'\n" +
+    '\n' +
+    'test at test/integration-live.test.ts:2:4256\n' +
+    '✖ acknowledge → ready → handoff → physical for Standard session\n' +
+    "  'test did not finish before its parent and was cancelled'\n" +
+    '\n' +
+    'test at test/integration-live.test.ts:2:6864\n' +
+    '✖ P2-093b: Standard ready-card one confirm still runs authorize + physical in one action (unchanged)\n' +
+    "  'test did not finish before its parent and was cancelled'\n" +
+    '\n' +
+    'test at test/integration-live.test.ts:2:9715\n' +
+    '✖ hold then retain against real cloud-api (never collected)\n' +
+    "  'test did not finish before its parent and was cancelled'\n" +
+    '\n' +
+    'test at test/integration-live.test.ts:2:3192\n' +
+    '✖ teacher-web live Standard path (requires cloud-api) (27.71807ms)\n' +
+    '  Error [ApiUnreachableError]: [P2-085v live-test guard] http://127.0.0.1:44465/health unreachable (ECONNREFUSED). Start the temp cloud-api first; not skipping.\n' +
+    '      at assertApiReachable (/tmp/rg-p2126d-control-e07165b2/apps/teacher-web/src/lib/apiTargetGuard.ts:126:11)\n' +
+    '      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n' +
+    '      at async TestContext.<anonymous> (/tmp/rg-p2126d-control-e07165b2/apps/teacher-web/test/integration-live.test.ts:110:3)\n' +
+    '      at async TestHook.run (node:internal/test_runner/test:1409:7)\n' +
+    '\n' +
+    'test at test/integration-live.test.ts:2:12919\n' +
+    '✖ denial MODE_NOT_ENHANCED on Standard session; validate×2 active; reserve→commit; physical if ready\n' +
+    "  'test did not finish before its parent and was cancelled'\n" +
+    '\n' +
+    'test at test/integration-live.test.ts:2:16798\n' +
+    '✖ P2-093e: after the delegate handoff, the guardian panel view from SERVER data is the neutral delegate note\n' +
+    "  'test did not finish before its parent and was cancelled'\n" +
+    '\n' +
+    'test at test/integration-live.test.ts:2:12541\n' +
+    '✖ teacher-web live Enhanced path (requires cloud-api + P2-004 seed) (0.363743ms)\n' +
+    '  Error [ApiUnreachableError]: [P2-085v live-test guard] http://127.0.0.1:44465/health unreachable (ECONNREFUSED). Start the temp cloud-api first; not skipping.\n' +
+    '      at assertApiReachable (/tmp/rg-p2126d-control-e07165b2/apps/teacher-web/src/lib/apiTargetGuard.ts:126:11)\n' +
+    '      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n' +
+    '      at async TestContext.<anonymous> (/tmp/rg-p2126d-control-e07165b2/apps/teacher-web/test/integration-live.test.ts:110:3)\n' +
+    '      at async TestHook.run (node:internal/test_runner/test:1409:7)\n' +
+    '\n' +
+    'test at test/integration-live.test.ts:2:18860\n' +
+    '✖ lists guardians on seeded Enhanced visit (names only; Casey See office)\n' +
+    "  'test did not finish before its parent and was cancelled'\n" +
+    '\n' +
+    'test at test/integration-live.test.ts:2:20106\n' +
+    '✖ fresh visit: list → confirm Avery → arrivalConfirmed; flags stay false\n' +
+    "  'test did not finish before its parent and was cancelled'\n" +
+    '\n' +
+    'test at test/integration-live.test.ts:2:24034\n' +
+    '✖ classroom_staff cannot list guardians (403 ROLE_DENIED)\n' +
+    "  'test did not finish before its parent and was cancelled'\n" +
+    '\n' +
+    'test at test/integration-live.test.ts:2:18776\n' +
+    '✖ teacher-web live guardian arrival (P2-077 / P2-077b) (0.040675ms)\n' +
+    '  Error [ApiUnreachableError]: [P2-085v live-test guard] http://127.0.0.1:44465/health unreachable (ECONNREFUSED). Start the temp cloud-api first; not skipping.\n' +
+    '      at assertApiReachable (/tmp/rg-p2126d-control-e07165b2/apps/teacher-web/src/lib/apiTargetGuard.ts:126:11)\n' +
+    '      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n' +
+    '      at async TestContext.<anonymous> (/tmp/rg-p2126d-control-e07165b2/apps/teacher-web/test/integration-live.test.ts:110:3)\n' +
+    '      at async TestHook.run (node:internal/test_runner/test:1409:7)\n' +
+    '\n' +
+    'test at test/integration-live.test.ts:2:25049\n' +
+    '✖ Pine /v1/me is Pine; Pine sessions/visits never include Oak; helper yields no prefill\n' +
+    "  'test did not finish before its parent and was cancelled'\n" +
+    '\n' +
+    'test at test/integration-live.test.ts:2:26241\n' +
+    '✖ Pine reading Oak Enhanced session visits is denied (no Oak rows)\n' +
+    "  'test did not finish before its parent and was cancelled'\n" +
+    '\n' +
+    'test at test/integration-live.test.ts:2:26873\n' +
+    '✖ Pine validating the Oak Jordan QR (X-School-Id Pine) -> valid:false WRONG_SCOPE; honest copy\n' +
+    "  'test did not finish before its parent and was cancelled'\n" +
+    '\n' +
+    'test at test/integration-live.test.ts:2:27788\n' +
+    '✖ Pine token claiming X-School-Id Oak -> 403 CROSS_SCHOOL_DENIED; honest copy\n' +
+    "  'test did not finish before its parent and was cancelled'\n" +
+    '\n' +
+    'test at test/integration-live.test.ts:2:24517\n' +
+    '✖ teacher-web live pickup school scope (P2-085t, Pine actor vs Oak data) (0.038491ms)\n' +
+    '  Error [ApiUnreachableError]: [P2-085v live-test guard] http://127.0.0.1:44465/health unreachable (ECONNREFUSED). Start the temp cloud-api first; not skipping.\n' +
+    '      at assertApiReachable (/tmp/rg-p2126d-control-e07165b2/apps/teacher-web/src/lib/apiTargetGuard.ts:126:11)\n' +
+    '      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n' +
+    '      at async TestContext.<anonymous> (/tmp/rg-p2126d-control-e07165b2/apps/teacher-web/test/integration-live.test.ts:110:3)\n' +
+    '      at async TestHook.run (node:internal/test_runner/test:1409:7)\n' +
+    '\n'
+  
+      at TestContext.<anonymous> (/tmp/rg-p2126d-control-e07165b2/apps/teacher-web/test/seed-guard.test.ts:106:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: "▶ teacher-web live Standard path (requires cloud-api)\n  ✖ API is reachable (P2-085v: unreachable fails, never skips)\n  ✖ GET /v1/me for teacher + pickup actors\n  ✖ raw Bearer app_user.id is rejected (UNSIGNED_TOKEN_REJECTED)\n  ✖ acknowledge → ready → handoff → physical for Standard session\n  ✖ P2-093b: Standard ready-card one confirm still runs authorize + physical in one action (unchanged)\n  ✖ hold then retain against real cloud-api (never collected)\n✖ teacher-web live Standard path (requires cloud-api) (27.71807ms)\n▶ teacher-web live Enhanced path (requires cloud-api + P2-004 seed)\n  ✖ denial MODE_NOT_ENHANCED on Standard session; validate×2 active; reserve→commit; physical if ready\n  ✖ P2-093e: after the delegate handoff, the guardian panel view from SERVER data is the neutral delegate note\n✖ teacher-web live Enhanced path (requires cloud-api + P2-004 seed) (0.363743ms)\n▶ teacher-web live guardian arrival (P2-077 / P2-077b)\n  ✖ lists guardians on seeded Enhanced visit (names only; Casey See office)\n  ✖ fresh visit: list → confirm Avery → arrivalConfirmed; flags stay false\n  ✖ classroom_staff cannot list guardians (403 ROLE_DENIED)\n✖ teacher-web live guardian arrival (P2-077 / P2-077b) (0.040675ms)\n▶ teacher-web live pickup school scope (P2-085t, Pine actor vs Oak data)\n  ✖ Pine /v1/me is Pine; Pine sessions/visits never include Oak; helper yields no prefill\n  ✖ Pine reading Oak Enhanced session visits is denied (no Oak rows)\n  ✖ Pine validating the Oak Jordan QR (X-School-Id Pine) -> valid:false WRONG_SCOPE; honest copy\n  ✖ Pine token claiming X-School-Id Oak -> 403 CROSS_SCHOOL_DENIED; honest copy\n✖ teacher-web live pickup school scope (P2-085t, Pine actor vs Oak data) (0.038491ms)\nℹ tests 15\nℹ suites 4\nℹ pass 0\nℹ fail 0\nℹ cancelled 15\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 226.990979\n\n✖ failing tests:\n\ntest at test/integration-live.test.ts:2:3275\n✖ API is reachable (P2-085v: unreachable fails, never skips)\n  'test did not finish before its parent and was cancelled'\n\ntest at test/integration-live.test.ts:2:3412\n✖ GET /v1/me for teacher + pickup actors\n  'test did not finish before its parent and was cancelled'\n\ntest at test/integration-live.test.ts:2:3834\n✖ raw Bearer app_user.id is rejected (UNSIGNED_TOKEN_REJECTED)\n  'test did not finish before its parent and was cancelled'\n\ntest at test/integration-live.test.ts:2:4256\n✖ acknowledge → ready → handoff → physical for Standard session\n  'test did not finish before its parent and was cancelled'\n\ntest at test/integration-live.test.ts:2:6864\n✖ P2-093b: Standard ready-card one confirm still runs authorize + physical in one action (unchanged)\n  'test did not finish before its parent and was cancelled'\n\ntest at test/integration-live.test.ts:2:9715\n✖ hold then retain against real cloud-api (never collected)\n  'test did not finish before its parent and was cancelled'\n\ntest at test/integration-live.test.ts:2:3192\n✖ teacher-web live Standard path (requires cloud-api) (27.71807ms)\n  Error [ApiUnreachableError]: [P2-085v live-test guard] http://127.0.0.1:44465/health unreachable (ECONNREFUSED). Start the temp cloud-api first; not skipping.\n      at assertApiReachable (/tmp/rg-p2126d-control-e07165b2/apps/teacher-web/src/lib/apiTargetGuard.ts:126:11)\n      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n      at async TestContext.<anonymous> (/tmp/rg-p2126d-control-e07165b2/apps/teacher-web/test/integration-live.test.ts:110:3)\n      at async TestHook.run (node:internal/test_runner/test:1409:7)\n\ntest at test/integration-live.test.ts:2:12919\n✖ denial MODE_NOT_ENHANCED on Standard session; validate×2 active; reserve→commit; physical if ready\n  'test did not finish before its parent and was cancelled'\n\ntest at test/integration-live.test.ts:2:16798\n✖ P2-093e: after the delegate handoff, the guardian panel view from SERVER data is the neutral delegate note\n  'test did not finish before its parent and was cancelled'\n\ntest at test/integration-live.test.ts:2:12541\n✖ teacher-web live Enhanced path (requires cloud-api + P2-004 seed) (0.363743ms)\n  Error [ApiUnreachableError]: [P2-085v live-test guard] http://127.0.0.1:44465/health unreachable (ECONNREFUSED). Start the temp cloud-api first; not skipping.\n      at assertApiReachable (/tmp/rg-p2126d-control-e07165b2/apps/teacher-web/src/lib/apiTargetGuard.ts:126:11)\n      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n      at async TestContext.<anonymous> (/tmp/rg-p2126d-control-e07165b2/apps/teacher-web/test/integration-live.test.ts:110:3)\n      at async TestHook.run (node:internal/test_runner/test:1409:7)\n\ntest at test/integration-live.test.ts:2:18860\n✖ lists guardians on seeded Enhanced visit (names only; Casey See office)\n  'test did not finish before its parent and was cancelled'\n\ntest at test/integration-live.test.ts:2:20106\n✖ fresh visit: list → confirm Avery → arrivalConfirmed; flags stay false\n  'test did not finish before its parent and was cancelled'\n\ntest at test/integration-live.test.ts:2:24034\n✖ classroom_staff cannot list guardians (403 ROLE_DENIED)\n  'test did not finish before its parent and was cancelled'\n\ntest at test/integration-live.test.ts:2:18776\n✖ teacher-web live guardian arrival (P2-077 / P2-077b) (0.040675ms)\n  Error [ApiUnreachableError]: [P2-085v live-test guard] http://127.0.0.1:44465/health unreachable (ECONNREFUSED). Start the temp cloud-api first; not skipping.\n      at assertApiReachable (/tmp/rg-p2126d-control-e07165b2/apps/teacher-web/src/lib/apiTargetGuard.ts:126:11)\n      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n      at async TestContext.<anonymous> (/tmp/rg-p2126d-control-e07165b2/apps/teacher-web/test/integration-live.test.ts:110:3)\n      at async TestHook.run (node:internal/test_runner/test:1409:7)\n\ntest at test/integration-live.test.ts:2:25049\n✖ Pine /v1/me is Pine; Pine sessions/visits never include Oak; helper yields no prefill\n  'test did not finish before its parent and was cancelled'\n\ntest at test/integration-live.test.ts:2:26241\n✖ Pine reading Oak Enhanced session visits is denied (no Oak rows)\n  'test did not finish before its parent and was cancelled'\n\ntest at test/integration-live.test.ts:2:26873\n✖ Pine validating the Oak Jordan QR (X-School-Id Pine) -> valid:false WRONG_SCOPE; honest copy\n  'test did not finish before its parent and was cancelled'\n\ntest at test/integration-live.test.ts:2:27788\n✖ Pine token claiming X-School-Id Oak -> 403 CROSS_SCHOOL_DENIED; honest copy\n  'test did not finish before its parent and was cancelled'\n\ntest at test/integration-live.test.ts:2:24517\n✖ teacher-web live pickup school scope (P2-085t, Pine actor vs Oak data) (0.038491ms)\n  Error [ApiUnreachableError]: [P2-085v live-test guard] http://127.0.0.1:44465/health unreachable (ECONNREFUSED). Start the temp cloud-api first; not skipping.\n      at assertApiReachable (/tmp/rg-p2126d-control-e07165b2/apps/teacher-web/src/lib/apiTargetGuard.ts:126:11)\n      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n      at async TestContext.<anonymous> (/tmp/rg-p2126d-control-e07165b2/apps/teacher-web/test/integration-live.test.ts:110:3)\n      at async TestHook.run (node:internal/test_runner/test:1409:7)\n\n",
+    expected: /# pass 0/,
+    operator: 'match',
+    diff: 'simple'
+  }
+npm error Lifecycle script `test` failed with error:
+npm error code 1
+npm error path /tmp/rg-p2126d-control-e07165b2/apps/teacher-web
+npm error workspace @rideguard/teacher-web@0.0.1
+npm error location /tmp/rg-p2126d-control-e07165b2/apps/teacher-web
+npm error command failed
+npm error command sh -c node --import tsx --test test/api-client.test.ts test/enhanced-verification.test.ts test/freshness.test.ts test/dismissal-outcome.test.ts test/classroom-filter.test.ts test/hold-reason.test.ts test/hold-retain-gate.test.ts test/pickup-hold-visibility.test.ts test/guardian-arrival.test.ts test/pickup-school-scope.test.ts test/live-test-guard.test.ts test/seed-guard.test.ts test/guardian-pickup.test.ts test/ready-card-split.test.ts test/qr-token-field.test.tsx test/cross-school-copy.test.ts test/guardian-panel-party.test.tsx test/validate-reason-p2112t.test.ts

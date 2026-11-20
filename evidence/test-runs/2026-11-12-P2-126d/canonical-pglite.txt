@@ -1,0 +1,748 @@
+# canonical-pglite
+# start 2026-11-12T18:54:29.811959-06:00
+# command node --import tsx --test --test-concurrency=1 tests/acceptance/hold-retain-snapshot.test.ts tests/acceptance/p2-045/closure-matrix.test.ts tests/acceptance/p2-045/disassociation-bypass.test.ts tests/acceptance/p2-045/pg-path-cases.test.ts tests/acceptance/p2-054/p2048b-api.test.ts tests/acceptance/parent-enhanced/priority-negatives.test.ts tests/acceptance/parent-enhanced/t17-t23-protocol.test.ts tests/acceptance/parent-enhanced/t24-t29-resilience.test.ts tests/acceptance/priority-failures.test.ts tests/acceptance/t01-standard-single-child.test.ts tests/acceptance/t08-partial-pickup.test.ts
+# pg False
+
+▶ W1-016 hold / retain / list / snapshot (SIMULATED HTTP)
+  ✖ GET /v1/batches?sessionId= lists school-scoped batches; cross-school 404
+  ✖ POST dismissal hold → held; Idempotency-Key replay; VERSION_CONFLICT on stale
+  ✖ POST dismissal retain → dismissed_other_method; foreign staff 422 RESPONSIBLE_STAFF_INVALID (P2-050d/P2-059c)
+  ✖ POST batch hold → held; cross-school BATCH_NOT_FOUND
+  ✖ GET session snapshot + If-None-Match 304; cross-school 404
+✖ W1-016 hold / retain / list / snapshot (SIMULATED HTTP) (0.191136ms)
+▶ 0 identities
+  ✔ QA identities hold the intended roles; userOakRcc unchanged (rcc_operator+pickup_staff) (42.534106ms)
+✔ 0 identities (1690.636107ms)
+▶ 1 A2 server enforcement
+  ✔ 1a DISPOSITION_INCOMPLETE then HELD_STAFF_REQUIRED (RG016:31-32) (52.096136ms)
+  ✔ 1b RECONCILIATION_INCOMPLETE with a queued visit; any client recon id cannot bypass (RG016:33) (48.703984ms)
+  ✔ 1c unresolved case: no ack, and no owner even with ack -> ACKNOWLEDGEMENT_INCOMPLETE (RG016:34) (44.542326ms)
+  ✔ 1d valid close by school_admin; acknowledgement does not clear hold, resolve, or mark collected (RG016:36, 40) (58.690235ms)
+  ✔ 1e reopen is audited, no replay, no handoff change, report unchanged (RG016:40, 48) (28.458986ms)
+  ✔ 1f re-close creates a NEW report; the first report is byte-identical (RG016:48) (15.504614ms)
+  ✔ 2/3 close & reopen: rcc_operator, userOakRcc, exception_operator, pickup_staff, guardian denied; VERSION_REQUIRED; STALE_VERSION (53.751501ms)
+✔ 1 A2 server enforcement (302.43114ms)
+▶ 2/3/4 B1 proposals and approvals
+  ✔ 2 propose: only exception_operator (RG016:66); others ROLE_DENIED (41.32827ms)
+  ✔ 2 approve: proposer/creator/owner SELF_APPROVAL_FORBIDDEN; non-review roles ROLE_DENIED (RG016:70) (24.450933ms)
+  ✔ 3 approve: VERSION_REQUIRED and STALE_VERSION; 4 client-sent proposal fields rejected (20.263733ms)
+  ✔ 2 approve by a different eligible exception_operator succeeds; does not authorize resolution (27.047908ms)
+  ✔ 2 a different eligible school_admin may also approve (22.116925ms)
+  ✔ 4 B1: a new proposal invalidates approvals; approving the old proposal is PROPOSAL_SUPERSEDED (RG016:66, 135) (22.065681ms)
+  ✔ B1 applicability: non-B1 type is SECONDARY_REVIEW_NOT_APPLICABLE (RG016:56) (10.109434ms)
+✔ 2/3/4 B1 proposals and approvals (185.24354ms)
+▶ 5 C3 per-type enforcement
+  ✔ 5 blocked unreadable_plate: allowedResolutions [] ; correct_misread_plate -> EVIDENCE_REQUIRED; case stays open (11.757168ms)
+  ✔ 5 blocked duplicate_active_visit: allowedResolutions [] ; reconcile_duplicate_visit -> RESOLUTION_ACTION_BLOCKED; case stays open (12.101006ms)
+  ✔ 5 blocked missing_student: allowedResolutions [] ; retain_missing_student -> RESOLUTION_ACTION_BLOCKED; case stays open (11.989779ms)
+  ✔ 5 blocked invalid_qr: allowedResolutions [] ; reject_invalid_delegation -> RESOLUTION_ACTION_BLOCKED; case stays open (17.557472ms)
+  ✔ 5 blocked late_parent: allowedResolutions [] ; reschedule_pickup_method -> RESOLUTION_ACTION_BLOCKED; case stays open (12.022745ms)
+  ✔ 5 unsupported unknown_tag: allowedResolutions []; every non-evidence resolution -> RESOLUTION_NOT_ALLOWED (27.846499ms)
+  ✔ 5 unsupported changed_driver: allowedResolutions []; every non-evidence resolution -> RESOLUTION_NOT_ALLOWED (27.953149ms)
+  ✔ 5 unsupported custody_restriction: allowedResolutions []; every non-evidence resolution -> RESOLUTION_NOT_ALLOWED (30.94803ms)
+  ✔ 5 unsupported stalled_vehicle: allowedResolutions []; every non-evidence resolution -> RESOLUTION_NOT_ALLOWED (28.907037ms)
+  ✔ 5 unsupported overtaking: allowedResolutions []; every non-evidence resolution -> RESOLUTION_NOT_ALLOWED (26.651ms)
+  ✔ 5 unsupported staff_disagreement: allowedResolutions []; every non-evidence resolution -> RESOLUTION_NOT_ALLOWED (27.589129ms)
+  ✔ 5 mismatched_tag_plate: disassociation executes, case stays open with visitDisassociation; VISIT_DISASSOCIATED blocks batching; separate resolve executes (51.269728ms)
+  ✔ 5 resolve: forbidden resolution value -> RESOLUTION_FORBIDDEN; missing reason -> REASON_REQUIRED; missing version -> 422 VALIDATION (RG016:124-128, 50) (12.876591ms)
+✔ 5 C3 per-type enforcement (310.20549ms)
+▶ 6 D1 evidence and E1 custody text
+  ✔ D1 non-empty evidence refs -> EVIDENCE_REGISTRY_UNAVAILABLE on create, resolve, proposal, approval (RG016:149) (31.092855ms)
+  ✔ D1 evidence-required: correct_misread_plate with omitted or empty refs -> EVIDENCE_REQUIRED (RG016:150) (10.367902ms)
+  ✔ E1 custody text rejected (422) on create, resolve, close, reopen, proposal, approval (RG016:157) (76.343378ms)
+✔ 6 D1 evidence and E1 custody text (134.430151ms)
+▶ P2-045 Security bypass: rejected 409 resolve must not re-link a disassociated visit
+  ✔ (1) mismatched_tag_plate visit is disassociated; case stays open with visitDisassociation (35.479038ms)
+  ✔ (1b control) before any 409, POST /batches with the disassociated visit is VISIT_DISASSOCIATED (7.198021ms)
+  ✔ (2) visit resolve (re-associate) and exception resolve are rejected with 409 and change nothing (12.003899ms)
+  ✔ (3a) POST /batches with the disassociated visit is still VISIT_DISASSOCIATED (6.271663ms)
+  ✔ (3b) POST /batches/{id}/stage is still VISIT_DISASSOCIATED (6.449592ms)
+  ✔ (3b-422) POST /batches/{id}/stage with studentIds [] is 422 VALIDATION and writes nothing (contract 11e0899, P2-097g) (3.575737ms)
+  ✔ (3c) POST /batches/{id}/authorize-exit is still VISIT_DISASSOCIATED (4.9112ms)
+  ✔ (4) no signal command was emitted for the session (1.608906ms)
+✔ P2-045 Security bypass: rejected 409 resolve must not re-link a disassociated visit (1746.216627ms)
+▶ P2-045 Postgres-path cases (hold with named staff; close with named held staff)
+  ✔ hold with responsibleStaffId (valid named staff) succeeds, echoes it, and persists (76.838437ms)
+  ✔ close with a named held student succeeds (valid close), report records the held disposition, staff persists (15.38374ms)
+  ✔ control: close with an unnamed held student is 409 HELD_STAFF_REQUIRED (not 5xx) (42.265086ms)
+✔ P2-045 Postgres-path cases (hold with named staff; close with named held staff) (1833.092979ms)
+▶ 0 identities
+  ✔ QA identities resolve with intended roles; userOakRcc unchanged (rcc_operator+pickup_staff) (43.476944ms)
+✔ 0 identities (1737.331419ms)
+▶ A VISIT_DISASSOCIATED at handoff / reserve-release / commit-consumption (RG016 P2-048a §1)
+  ✔ A1 handoff: disassociated visit -> 409 VISIT_DISASSOCIATED; everything unchanged; retry same key still 409 (91.079943ms)
+  ✔ A1-control handoff on a re-resolved (never disassociated) visit with the same fixture -> 200 release_authorized (60.368864ms)
+  ✔ A2 reserve-release on a disassociated visit -> 409; no reservation; grant/audit/outbox unchanged (73.077378ms)
+  ✔ A3 reserve -> disassociate -> commit-consumption -> 409; reservation, grant, version, audit, outbox unchanged (137.163742ms)
+  ✔ A3-control reserve -> commit on a clean visit -> 200 consumed (proves the 409s are the disassociation rule) (63.530314ms)
+  ✔ A4 observation: reserve with visitId null for a student whose visit is disassociated (contract keys on the visit) (37.768617ms)
+  ✔ A5 no re-link: every disassociated visit keeps vehicle/family null; a rejected re-associate resolve changes nothing (23.317085ms)
+  ✔ A6 no signal command for any session used by the rejection cases (1.665439ms)
+✔ A VISIT_DISASSOCIATED at handoff / reserve-release / commit-consumption (RG016 P2-048a §1) (488.680826ms)
+▶ B POST /exceptions/{id}/owner (RG016 P2-048a §2; OpenAPI assignExceptionOwner)
+  ✔ B1 roles: rcc_operator, pickup_staff, guardian, userOakRcc (rcc+pickup), Pine-only operator via Oak header -> 403 ROLE_DENIED; no write (16.195035ms)
+  ✔ B2 cross-school / unknown case -> 404 NOT_FOUND (13.684626ms)
+  ✔ B3 ineligible owner -> 422 OWNER_NOT_ELIGIBLE (guardian, deactivated, other-school, no membership, unknown user) (32.230581ms)
+  ✔ B4 version: omitted/null -> 409 VERSION_REQUIRED; mismatch -> 409 STALE_VERSION; non-integer/0 -> 422 VALIDATION (16.864382ms)
+  ✔ B5 reason: missing / empty / blank / non-string -> 422 REASON_REQUIRED; malformed fields -> 422 VALIDATION; bay -> 400; no key -> 400 (40.884591ms)
+  ✔ B6 school_admin assigns first owner: 200; response/audit/event per contract; version bumped; status unchanged (35.736949ms)
+  ✔ B7 idempotency: same key + same body -> same response, no second audit/event/version; same key + different body -> 409 IDEMPOTENCY_CONFLICT (13.532277ms)
+  ✔ B8 exception_operator reassigns A -> B: 200; previous=A; audit before=A after=B; event actorRole exception_operator (16.383969ms)
+  ✔ B9 owner eligibility beyond exception_operator: school_admin accepted, pickup_staff 422 (P2-059a); ownership grants no roles (54.66496ms)
+✔ B POST /exceptions/{id}/owner (RG016 P2-048a §2; OpenAPI assignExceptionOwner) (264.27782ms)
+▶ B-close ownerless case: assign owner, then A2 close succeeds (RG016 A2 "named owner" + P2-048a)
+  ✔ unowned open case blocks close (ACKNOWLEDGEMENT_INCOMPLETE); after assignment close -> 200; case stays open and owned (50.904494ms)
+✔ B-close ownerless case: assign owner, then A2 close succeeds (RG016 A2 "named owner" + P2-048a) (51.081144ms)
+▶ C ownership grants no self-approval (RG016 B1 separation + P2-048a §2)
+  ✔ C1 current owner (assigned via the new route) approving -> 403 SELF_APPROVAL_FORBIDDEN; no approval row (8.363363ms)
+  ✔ C2 owner + proposer: reassign owner to the proposer -> proposer approving -> 403 SELF_APPROVAL_FORBIDDEN (23.159073ms)
+  ✔ C3 owner who proposes a new proposal then approves it -> 403 SELF_APPROVAL_FORBIDDEN (41.135807ms)
+  ✔ C4 approver later becomes owner -> reviewerStillEligible false (approval stops counting) (34.284794ms)
+  ✔ C5 pickup_staff cannot become owner (P2-059a) and gains no review/propose role -> 403 on approve and propose (16.151368ms)
+✔ C ownership grants no self-approval (RG016 B1 separation + P2-048a §2) (178.510775ms)
+▶ P2-057 setup
+  ✔ insert P2-057 identities (8.130382ms)
+✔ P2-057 setup (8.233132ms)
+▶ P2-057 a: GET eligible-owners <-> POST owner parity (both directions)
+  ✔ a0 read is school_admin/exception_operator only; cross-school 404; writes nothing (35.38689ms)
+  ✔ a1 every listed user is assignable (200), and the list matches the schema and the expected population (221.633814ms)
+  ✔ a2 every non-listed candidate is refused 422 OWNER_NOT_ELIGIBLE, and anyone the route accepts is listed (108.357467ms)
+  ✔ a3 list follows a membership change (deactivate) and the route agrees (14.472421ms)
+✔ P2-057 a: GET eligible-owners <-> POST owner parity (both directions) (398.790087ms)
+▶ P2-057 b: past owner cannot approve (Security NEW-1)
+  ✔ b1 Security repro: owner X self-reassigns to Y after the proposal, then X approves -> 403 SELF_APPROVAL_FORBIDDEN; nothing written (30.191576ms)
+  ✔ b2 X handed ownership and got it back then away again: still refused; review read shows no valid approval (31.57461ms)
+  ✔ b3 approver becomes owner later and ownership moves away: approval no longer counts (reviewerStillEligible false) (40.427768ms)
+  ✔ b4 control (P2-048d rule): owner only BEFORE the current proposal may approve -> 201 (13.848327ms)
+✔ P2-057 b: past owner cannot approve (Security NEW-1) (172.886222ms)
+▶ P2-057 c: GET /v1/dismissals gated to LIVE_SESSION_READ_ROLES
+  ✔ c1 guardian, device_adapter (and seeded guardian Avery) -> 403 ROLE_DENIED, no rows; staff -> 200 (60.927737ms)
+✔ P2-057 c: GET /v1/dismissals gated to LIVE_SESSION_READ_ROLES (61.067547ms)
+▶ P2-057 d: hold/retain with custody-text keys -> 422 RESTRICTION_DETAIL_FORBIDDEN, nothing changes
+  ✔ d1 hold: each of the five keys refused; row, audit, outbox, idempotency unchanged (50.916179ms)
+  ✔ d2 retain: each of the five keys refused; nothing changes (43.119222ms)
+✔ P2-057 d: hold/retain with custody-text keys -> 422 RESTRICTION_DETAIL_FORBIDDEN, nothing changes (94.259659ms)
+▶ P2-057 e: hold/retain detail on GET /dismissals, snapshot and live SSE (DismissalRow)
+  ✔ e1 held + retained rows carry the action detail on all three surfaces; SSE event observed live; other rows carry none (3076.208008ms)
+  ✔ e2 classroom-scoped read (classroom_staff) still sees detail only for rows in scope; no extra fields (22.606791ms)
+✔ P2-057 e: hold/retain detail on GET /dismissals, snapshot and live SSE (DismissalRow) (3099.062435ms)
+▶ P2-057 f: retain (and hold) with invalid responsible staff -> 422 RESPONSIBLE_STAFF_INVALID, nothing changes
+  ✔ f1 retain: unknown, guardian, deactivated membership, deactivated app_user, other-school, no-membership, device_adapter (93.304172ms)
+  ✔ f2 observation: responsible staff whose app_user is deactivated (membership still active) (27.160542ms)
+✔ P2-057 f: retain (and hold) with invalid responsible staff -> 422 RESPONSIBLE_STAFF_INVALID, nothing changes (120.694577ms)
+▶ AB-PD / P2-007 priority: cross-family (AB-PD-01)
+  ✖ Pine guardian cannot read Oak Parent Today (CROSS_SCHOOL_DENIED)
+  ✖ Avery relationships exclude unlinked Alice / Carol (sibling + cross-family isolation)
+✖ AB-PD / P2-007 priority: cross-family (AB-PD-01) (0.199913ms)
+▶ AB-PD / P2-007 priority: revoked grant (AB-PD-07)
+  ✖ revoked grant → validate GRANT_REVOKED; no presentation mint
+✖ AB-PD / P2-007 priority: revoked grant (AB-PD-07) (0.027105ms)
+▶ AB-PD / P2-007 priority: wrong-school (AB-PD-03 / T17)
+  ✖ Oak opaque under Pine header → WRONG_SCOPE
+✖ AB-PD / P2-007 priority: wrong-school (AB-PD-03 / T17) (0.023494ms)
+▶ AB-PD / P2-007 priority: forwarded QR ≠ identity (AB-PD-10)
+  ✖ validate success payload has no driver identity fields (QR ≠ identity)
+✖ AB-PD / P2-007 priority: forwarded QR ≠ identity (AB-PD-10) (0.022955ms)
+▶ AB-PD / P2-007 priority: screenshot-after-expiry / rotate (AB-PD-06 / T19–T20)
+  ✖ expired presentation fails; renew rotates prior opaque
+✖ AB-PD / P2-007 priority: screenshot-after-expiry / rotate (AB-PD-06 / T19–T20) (0.0243ms)
+▶ Happy path: validate → reserve → commit + approve-before-mint (P2-004/010/012/013)
+  ✖ pickup_staff validate leaves grant active; reserve→commit yields durable releaseCommitId
+  ✖ mint without approve-access → ACCESS_NOT_APPROVED (P2-012/013)
+✖ Happy path: validate → reserve → commit + approve-before-mint (P2-004/010/012/013) (0.02691ms)
+▶ T17 wrong-school QR (SIMULATED)
+  ✖ Oak grant validated under Pine school scope → WRONG_SCOPE; not consumed
+✖ T17 wrong-school QR (SIMULATED) (0.234007ms)
+▶ T18 wrong date/window (SIMULATED — claim mint oracle)
+  ✖ wrong-window grant cannot mint presentation (claim path)
+✖ T18 wrong date/window (SIMULATED — claim mint oracle) (0.063632ms)
+▶ T19 expired rotating presentation (SIMULATED)
+  ✖ expired presentation → QR_EXPIRED; grant not consumed
+✖ T19 expired rotating presentation (SIMULATED) (0.041818ms)
+▶ T20 screenshot reuse after rotate (SIMULATED)
+  ✖ renew invalidates prior opaque; old screenshot token fails validate
+✖ T20 screenshot reuse after rotate (SIMULATED) (0.03551ms)
+▶ T21 concurrent / second consume denied (INV-02)
+  ✖ second commit on same grant denied after first consumption
+✖ T21 concurrent / second consume denied (INV-02) (0.046514ms)
+▶ T22 revoke-before-commit (INV-11)
+  ✖ revoke wins before commit → GRANT_REVOKED; no releaseCommitId
+✖ T22 revoke-before-commit (INV-11) (0.044871ms)
+▶ T23 commit-before-revoke (INV-11)
+  ✖ revoke after commit → already_committed + staffAlertRecommended
+✖ T23 commit-before-revoke (INV-11) (0.033244ms)
+▶ T24 Timeout after commit (SIMULATED)
+  ✖ durable releaseCommit survives post-commit signal timeout; revoke cannot cancel
+  ✖ SimulatedSignalController expired command after conceptual commit does not forge cancel
+✖ T24 Timeout after commit (SIMULATED) (0.184882ms)
+▶ T25 Edge restart during reservation (SIMULATED)
+  ✖ protocol: epoch bump mid-reservation → stale denied; no dual consume
+  ✖ API inject: bump edge_controller_epoch → reserve with old epoch STALE_EPOCH
+✖ T25 Edge restart during reservation (SIMULATED) (0.025884ms)
+▶ T26 WAN failure (SIMULATED fail-closed)
+  ✖ offline SimulatedSignalController rejects dispatch — no forged success
+✖ T26 WAN failure (SIMULATED fail-closed) (0.023221ms)
+▶ T27 LAN failure (SIMULATED fail-closed)
+  ✖ disconnect/reconnect with epoch bump does not replay stale LAN-queued command
+✖ T27 LAN failure (SIMULATED fail-closed) (0.028799ms)
+▶ T28 Cloud authorization unavailable (SIMULATED)
+  ✖ Enhanced authorize_release denied when authorizationValid=false
+  ✖ API validate without Authorization → 401 (auth unavailable / missing)
+✖ T28 Cloud authorization unavailable (SIMULATED) (0.037417ms)
+▶ T29 Staff token expiry (signed-synthetic JWT TTL)
+  ✖ expired staff JWT cannot validate / reserve / commit
+✖ T29 Staff token expiry (signed-synthetic JWT TTL) (0.023329ms)
+▶ INV-08 duplicate arrival / observation (SIMULATED)
+  ✖ duplicate deviceId+deviceSequence returns duplicate:true and does not create a second visit
+✖ INV-08 duplicate arrival / observation (SIMULATED) (0.188009ms)
+▶ INV-03 wrong school / tenant scope (SIMULATED)
+  ✖ Oak actor with Pine school header is denied
+  ✖ Pine actor cannot ingest into Oak session
+  ✖ cannot attach Pine student to Oak visit
+✖ INV-03 wrong school / tenant scope (SIMULATED) (0.043421ms)
+▶ Stale version / optimistic concurrency (SIMULATED)
+  ✖ stale expectedVersion is denied with VERSION_CONFLICT and no state regress
+✖ Stale version / optimistic concurrency (SIMULATED) (0.037644ms)
+▶ Blocked / held denial (SIMULATED)
+  ✖ domain RELEASE_HOLD blocks authorize_release and confirm_handoff (no regress)
+  ✖ bay fields are rejected (PRD-004) — prohibited side effect none
+✖ Blocked / held denial (SIMULATED) (0.0528ms)
+▶ T01 Standard single child happy path (SIMULATED)
+  ✖ session → visit → batch stage → handoff → authorize-exit without driver verification
+✖ T01 Standard single child happy path (SIMULATED) (0.184186ms)
+▶ T08 partial pickup disposition visibility (SIMULATED)
+  ✖ one sibling handed over + one retained — both visible in snapshot with distinct states
+  ✖ held sibling remains visible while other progresses — per-student independence
+✖ T08 partial pickup disposition visibility (SIMULATED) (0.189642ms)
+ℹ tests 121
+ℹ suites 45
+ℹ pass 82
+ℹ fail 0
+ℹ cancelled 39
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 16143.222438
+
+✖ failing tests:
+
+test at tests/acceptance/hold-retain-snapshot.test.ts:2:1172
+✖ GET /v1/batches?sessionId= lists school-scoped batches; cross-school 404
+  'test did not finish before its parent and was cancelled'
+
+test at tests/acceptance/hold-retain-snapshot.test.ts:2:2155
+✖ POST dismissal hold → held; Idempotency-Key replay; VERSION_CONFLICT on stale
+  'test did not finish before its parent and was cancelled'
+
+test at tests/acceptance/hold-retain-snapshot.test.ts:2:4318
+✖ POST dismissal retain → dismissed_other_method; foreign staff 422 RESPONSIBLE_STAFF_INVALID (P2-050d/P2-059c)
+  'test did not finish before its parent and was cancelled'
+
+test at tests/acceptance/hold-retain-snapshot.test.ts:2:6372
+✖ POST batch hold → held; cross-school BATCH_NOT_FOUND
+  'test did not finish before its parent and was cancelled'
+
+test at tests/acceptance/hold-retain-snapshot.test.ts:2:7447
+✖ GET session snapshot + If-None-Match 304; cross-school 404
+  'test did not finish before its parent and was cancelled'
+
+test at tests/acceptance/hold-retain-snapshot.test.ts:2:1085
+✖ W1-016 hold / retain / list / snapshot (SIMULATED HTTP) (0.191136ms)
+  Error: P2-049 harness: CLOUD_DB_DRIVER=pglite refused. Supported: unset|sqljs (default) or pg (TCP Postgres). PGlite is not accepted by this harness (it is in-process, not TCP).
+      at requestedHarnessDriver (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/tcp-pg-harness.ts:50:9)
+      at openHarness (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/helpers.ts:38:18)
+      at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/hold-retain-snapshot.test.ts:21:13)
+      at TestHook.runInAsyncScope (node:async_hooks:227:14)
+      at TestHook.run (node:internal/test_runner/test:1402:25)
+      at TestHook.run (node:internal/test_runner/test:1757:18)
+      at TestHook.run (node:internal/util:581:20)
+      at Test.createHook (node:internal/test_runner/test:1117:33)
+      at node:internal/test_runner/harness:426:12
+      at <anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/hold-retain-snapshot.test.ts:20:1)
+
+test at tests/acceptance/parent-enhanced/priority-negatives.test.ts:2:1165
+✖ Pine guardian cannot read Oak Parent Today (CROSS_SCHOOL_DENIED)
+  'test did not finish before its parent and was cancelled'
+
+test at tests/acceptance/parent-enhanced/priority-negatives.test.ts:2:1592
+✖ Avery relationships exclude unlinked Alice / Carol (sibling + cross-family isolation)
+  'test did not finish before its parent and was cancelled'
+
+test at tests/acceptance/parent-enhanced/priority-negatives.test.ts:2:1085
+✖ AB-PD / P2-007 priority: cross-family (AB-PD-01) (0.199913ms)
+  Error: P2-049 harness: CLOUD_DB_DRIVER=pglite refused. Supported: unset|sqljs (default) or pg (TCP Postgres). PGlite is not accepted by this harness (it is in-process, not TCP).
+      at requestedHarnessDriver (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/tcp-pg-harness.ts:50:9)
+      at openHarness (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/helpers.ts:38:18)
+      at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/parent-enhanced/priority-negatives.test.ts:26:13)
+      at TestHook.runInAsyncScope (node:async_hooks:227:14)
+      at TestHook.run (node:internal/test_runner/test:1402:25)
+      at TestHook.run (node:internal/test_runner/test:1757:18)
+      at TestHook.run (node:internal/util:581:20)
+      at Test.createHook (node:internal/test_runner/test:1117:33)
+      at node:internal/test_runner/harness:426:12
+      at <anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/parent-enhanced/priority-negatives.test.ts:25:1)
+
+test at tests/acceptance/parent-enhanced/priority-negatives.test.ts:2:2370
+✖ revoked grant → validate GRANT_REVOKED; no presentation mint
+  'test did not finish before its parent and was cancelled'
+
+test at tests/acceptance/parent-enhanced/priority-negatives.test.ts:2:2289
+✖ AB-PD / P2-007 priority: revoked grant (AB-PD-07) (0.027105ms)
+  Error: P2-049 harness: CLOUD_DB_DRIVER=pglite refused. Supported: unset|sqljs (default) or pg (TCP Postgres). PGlite is not accepted by this harness (it is in-process, not TCP).
+      at requestedHarnessDriver (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/tcp-pg-harness.ts:50:9)
+      at openHarness (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/helpers.ts:38:18)
+      at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/parent-enhanced/priority-negatives.test.ts:26:13)
+      at TestHook.runInAsyncScope (node:async_hooks:227:14)
+      at TestHook.run (node:internal/test_runner/test:1402:25)
+      at TestHook.run (node:internal/test_runner/test:1757:18)
+      at TestHook.run (node:internal/util:581:20)
+      at Test.createHook (node:internal/test_runner/test:1117:33)
+      at node:internal/test_runner/harness:426:12
+      at <anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/parent-enhanced/priority-negatives.test.ts:25:1)
+
+test at tests/acceptance/parent-enhanced/priority-negatives.test.ts:2:3250
+✖ Oak opaque under Pine header → WRONG_SCOPE
+  'test did not finish before its parent and was cancelled'
+
+test at tests/acceptance/parent-enhanced/priority-negatives.test.ts:2:3164
+✖ AB-PD / P2-007 priority: wrong-school (AB-PD-03 / T17) (0.023494ms)
+  Error: P2-049 harness: CLOUD_DB_DRIVER=pglite refused. Supported: unset|sqljs (default) or pg (TCP Postgres). PGlite is not accepted by this harness (it is in-process, not TCP).
+      at requestedHarnessDriver (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/tcp-pg-harness.ts:50:9)
+      at openHarness (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/helpers.ts:38:18)
+      at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/parent-enhanced/priority-negatives.test.ts:26:13)
+      at TestHook.runInAsyncScope (node:async_hooks:227:14)
+      at TestHook.run (node:internal/test_runner/test:1402:25)
+      at TestHook.run (node:internal/test_runner/test:1757:18)
+      at TestHook.run (node:internal/util:581:20)
+      at Test.createHook (node:internal/test_runner/test:1117:33)
+      at node:internal/test_runner/harness:426:12
+      at <anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/parent-enhanced/priority-negatives.test.ts:25:1)
+
+test at tests/acceptance/parent-enhanced/priority-negatives.test.ts:2:4066
+✖ validate success payload has no driver identity fields (QR ≠ identity)
+  'test did not finish before its parent and was cancelled'
+
+test at tests/acceptance/parent-enhanced/priority-negatives.test.ts:2:3970
+✖ AB-PD / P2-007 priority: forwarded QR ≠ identity (AB-PD-10) (0.022955ms)
+  Error: P2-049 harness: CLOUD_DB_DRIVER=pglite refused. Supported: unset|sqljs (default) or pg (TCP Postgres). PGlite is not accepted by this harness (it is in-process, not TCP).
+      at requestedHarnessDriver (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/tcp-pg-harness.ts:50:9)
+      at openHarness (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/helpers.ts:38:18)
+      at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/parent-enhanced/priority-negatives.test.ts:26:13)
+      at TestHook.runInAsyncScope (node:async_hooks:227:14)
+      at TestHook.run (node:internal/test_runner/test:1402:25)
+      at TestHook.run (node:internal/test_runner/test:1757:18)
+      at TestHook.run (node:internal/util:581:20)
+      at Test.createHook (node:internal/test_runner/test:1117:33)
+      at node:internal/test_runner/harness:426:12
+      at <anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/parent-enhanced/priority-negatives.test.ts:25:1)
+
+test at tests/acceptance/parent-enhanced/priority-negatives.test.ts:2:5282
+✖ expired presentation fails; renew rotates prior opaque
+  'test did not finish before its parent and was cancelled'
+
+test at tests/acceptance/parent-enhanced/priority-negatives.test.ts:2:5167
+✖ AB-PD / P2-007 priority: screenshot-after-expiry / rotate (AB-PD-06 / T19–T20) (0.0243ms)
+  Error: P2-049 harness: CLOUD_DB_DRIVER=pglite refused. Supported: unset|sqljs (default) or pg (TCP Postgres). PGlite is not accepted by this harness (it is in-process, not TCP).
+      at requestedHarnessDriver (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/tcp-pg-harness.ts:50:9)
+      at openHarness (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/helpers.ts:38:18)
+      at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/parent-enhanced/priority-negatives.test.ts:26:13)
+      at TestHook.runInAsyncScope (node:async_hooks:227:14)
+      at TestHook.run (node:internal/test_runner/test:1402:25)
+      at TestHook.run (node:internal/test_runner/test:1757:18)
+      at TestHook.run (node:internal/util:581:20)
+      at Test.createHook (node:internal/test_runner/test:1117:33)
+      at node:internal/test_runner/harness:426:12
+      at <anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/parent-enhanced/priority-negatives.test.ts:25:1)
+
+test at tests/acceptance/parent-enhanced/priority-negatives.test.ts:2:7081
+✖ pickup_staff validate leaves grant active; reserve→commit yields durable releaseCommitId
+  'test did not finish before its parent and was cancelled'
+
+test at tests/acceptance/parent-enhanced/priority-negatives.test.ts:2:8872
+✖ mint without approve-access → ACCESS_NOT_APPROVED (P2-012/013)
+  'test did not finish before its parent and was cancelled'
+
+test at tests/acceptance/parent-enhanced/priority-negatives.test.ts:2:6957
+✖ Happy path: validate → reserve → commit + approve-before-mint (P2-004/010/012/013) (0.02691ms)
+  Error: P2-049 harness: CLOUD_DB_DRIVER=pglite refused. Supported: unset|sqljs (default) or pg (TCP Postgres). PGlite is not accepted by this harness (it is in-process, not TCP).
+      at requestedHarnessDriver (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/tcp-pg-harness.ts:50:9)
+      at openHarness (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/helpers.ts:38:18)
+      at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/parent-enhanced/priority-negatives.test.ts:26:13)
+      at TestHook.runInAsyncScope (node:async_hooks:227:14)
+      at TestHook.run (node:internal/test_runner/test:1402:25)
+      at TestHook.run (node:internal/test_runner/test:1757:18)
+      at TestHook.run (node:internal/util:581:20)
+      at Test.createHook (node:internal/test_runner/test:1117:33)
+      at node:internal/test_runner/harness:426:12
+      at <anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/parent-enhanced/priority-negatives.test.ts:25:1)
+
+test at tests/acceptance/parent-enhanced/t17-t23-protocol.test.ts:2:1148
+✖ Oak grant validated under Pine school scope → WRONG_SCOPE; not consumed
+  'test did not finish before its parent and was cancelled'
+
+test at tests/acceptance/parent-enhanced/t17-t23-protocol.test.ts:2:1085
+✖ T17 wrong-school QR (SIMULATED) (0.234007ms)
+  Error: P2-049 harness: CLOUD_DB_DRIVER=pglite refused. Supported: unset|sqljs (default) or pg (TCP Postgres). PGlite is not accepted by this harness (it is in-process, not TCP).
+      at requestedHarnessDriver (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/tcp-pg-harness.ts:50:9)
+      at openHarness (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/helpers.ts:38:18)
+      at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/parent-enhanced/t17-t23-protocol.test.ts:26:13)
+      at TestHook.runInAsyncScope (node:async_hooks:227:14)
+      at TestHook.run (node:internal/test_runner/test:1402:25)
+      at TestHook.run (node:internal/test_runner/test:1757:18)
+      at TestHook.run (node:internal/util:581:20)
+      at Test.createHook (node:internal/test_runner/test:1117:33)
+      at node:internal/test_runner/harness:426:12
+      at <anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/parent-enhanced/t17-t23-protocol.test.ts:25:1)
+
+test at tests/acceptance/parent-enhanced/t17-t23-protocol.test.ts:2:2328
+✖ wrong-window grant cannot mint presentation (claim path)
+  'test did not finish before its parent and was cancelled'
+
+test at tests/acceptance/parent-enhanced/t17-t23-protocol.test.ts:2:2238
+✖ T18 wrong date/window (SIMULATED — claim mint oracle) (0.063632ms)
+  Error: P2-049 harness: CLOUD_DB_DRIVER=pglite refused. Supported: unset|sqljs (default) or pg (TCP Postgres). PGlite is not accepted by this harness (it is in-process, not TCP).
+      at requestedHarnessDriver (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/tcp-pg-harness.ts:50:9)
+      at openHarness (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/helpers.ts:38:18)
+      at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/parent-enhanced/t17-t23-protocol.test.ts:26:13)
+      at TestHook.runInAsyncScope (node:async_hooks:227:14)
+      at TestHook.run (node:internal/test_runner/test:1402:25)
+      at TestHook.run (node:internal/test_runner/test:1757:18)
+      at TestHook.run (node:internal/util:581:20)
+      at Test.createHook (node:internal/test_runner/test:1117:33)
+      at node:internal/test_runner/harness:426:12
+      at <anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/parent-enhanced/t17-t23-protocol.test.ts:25:1)
+
+test at tests/acceptance/parent-enhanced/t17-t23-protocol.test.ts:3:1117
+✖ expired presentation → QR_EXPIRED; grant not consumed
+  'test did not finish before its parent and was cancelled'
+
+test at tests/acceptance/parent-enhanced/t17-t23-protocol.test.ts:3:1040
+✖ T19 expired rotating presentation (SIMULATED) (0.041818ms)
+  Error: P2-049 harness: CLOUD_DB_DRIVER=pglite refused. Supported: unset|sqljs (default) or pg (TCP Postgres). PGlite is not accepted by this harness (it is in-process, not TCP).
+      at requestedHarnessDriver (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/tcp-pg-harness.ts:50:9)
+      at openHarness (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/helpers.ts:38:18)
+      at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/parent-enhanced/t17-t23-protocol.test.ts:26:13)
+      at TestHook.runInAsyncScope (node:async_hooks:227:14)
+      at TestHook.run (node:internal/test_runner/test:1402:25)
+      at TestHook.run (node:internal/test_runner/test:1757:18)
+      at TestHook.run (node:internal/util:581:20)
+      at Test.createHook (node:internal/test_runner/test:1117:33)
+      at node:internal/test_runner/harness:426:12
+      at <anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/parent-enhanced/t17-t23-protocol.test.ts:25:1)
+
+test at tests/acceptance/parent-enhanced/t17-t23-protocol.test.ts:3:2045
+✖ renew invalidates prior opaque; old screenshot token fails validate
+  'test did not finish before its parent and was cancelled'
+
+test at tests/acceptance/parent-enhanced/t17-t23-protocol.test.ts:3:1968
+✖ T20 screenshot reuse after rotate (SIMULATED) (0.03551ms)
+  Error: P2-049 harness: CLOUD_DB_DRIVER=pglite refused. Supported: unset|sqljs (default) or pg (TCP Postgres). PGlite is not accepted by this harness (it is in-process, not TCP).
+      at requestedHarnessDriver (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/tcp-pg-harness.ts:50:9)
+      at openHarness (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/helpers.ts:38:18)
+      at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/parent-enhanced/t17-t23-protocol.test.ts:26:13)
+      at TestHook.runInAsyncScope (node:async_hooks:227:14)
+      at TestHook.run (node:internal/test_runner/test:1402:25)
+      at TestHook.run (node:internal/test_runner/test:1757:18)
+      at TestHook.run (node:internal/util:581:20)
+      at Test.createHook (node:internal/test_runner/test:1117:33)
+      at node:internal/test_runner/harness:426:12
+      at <anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/parent-enhanced/t17-t23-protocol.test.ts:25:1)
+
+test at tests/acceptance/parent-enhanced/t17-t23-protocol.test.ts:3:3796
+✖ second commit on same grant denied after first consumption
+  'test did not finish before its parent and was cancelled'
+
+test at tests/acceptance/parent-enhanced/t17-t23-protocol.test.ts:3:3717
+✖ T21 concurrent / second consume denied (INV-02) (0.046514ms)
+  Error: P2-049 harness: CLOUD_DB_DRIVER=pglite refused. Supported: unset|sqljs (default) or pg (TCP Postgres). PGlite is not accepted by this harness (it is in-process, not TCP).
+      at requestedHarnessDriver (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/tcp-pg-harness.ts:50:9)
+      at openHarness (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/helpers.ts:38:18)
+      at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/parent-enhanced/t17-t23-protocol.test.ts:26:13)
+      at TestHook.runInAsyncScope (node:async_hooks:227:14)
+      at TestHook.run (node:internal/test_runner/test:1402:25)
+      at TestHook.run (node:internal/test_runner/test:1757:18)
+      at TestHook.run (node:internal/util:581:20)
+      at Test.createHook (node:internal/test_runner/test:1117:33)
+      at node:internal/test_runner/harness:426:12
+      at <anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/parent-enhanced/t17-t23-protocol.test.ts:25:1)
+
+test at tests/acceptance/parent-enhanced/t17-t23-protocol.test.ts:3:5547
+✖ revoke wins before commit → GRANT_REVOKED; no releaseCommitId
+  'test did not finish before its parent and was cancelled'
+
+test at tests/acceptance/parent-enhanced/t17-t23-protocol.test.ts:3:5482
+✖ T22 revoke-before-commit (INV-11) (0.044871ms)
+  Error: P2-049 harness: CLOUD_DB_DRIVER=pglite refused. Supported: unset|sqljs (default) or pg (TCP Postgres). PGlite is not accepted by this harness (it is in-process, not TCP).
+      at requestedHarnessDriver (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/tcp-pg-harness.ts:50:9)
+      at openHarness (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/helpers.ts:38:18)
+      at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/parent-enhanced/t17-t23-protocol.test.ts:26:13)
+      at TestHook.runInAsyncScope (node:async_hooks:227:14)
+      at TestHook.run (node:internal/test_runner/test:1402:25)
+      at TestHook.run (node:internal/test_runner/test:1757:18)
+      at TestHook.run (node:internal/util:581:20)
+      at Test.createHook (node:internal/test_runner/test:1117:33)
+      at node:internal/test_runner/harness:426:12
+      at <anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/parent-enhanced/t17-t23-protocol.test.ts:25:1)
+
+test at tests/acceptance/parent-enhanced/t17-t23-protocol.test.ts:3:6709
+✖ revoke after commit → already_committed + staffAlertRecommended
+  'test did not finish before its parent and was cancelled'
+
+test at tests/acceptance/parent-enhanced/t17-t23-protocol.test.ts:3:6644
+✖ T23 commit-before-revoke (INV-11) (0.033244ms)
+  Error: P2-049 harness: CLOUD_DB_DRIVER=pglite refused. Supported: unset|sqljs (default) or pg (TCP Postgres). PGlite is not accepted by this harness (it is in-process, not TCP).
+      at requestedHarnessDriver (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/tcp-pg-harness.ts:50:9)
+      at openHarness (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/helpers.ts:38:18)
+      at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/parent-enhanced/t17-t23-protocol.test.ts:26:13)
+      at TestHook.runInAsyncScope (node:async_hooks:227:14)
+      at TestHook.run (node:internal/test_runner/test:1402:25)
+      at TestHook.run (node:internal/test_runner/test:1757:18)
+      at TestHook.run (node:internal/util:581:20)
+      at Test.createHook (node:internal/test_runner/test:1117:33)
+      at node:internal/test_runner/harness:426:12
+      at <anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/parent-enhanced/t17-t23-protocol.test.ts:25:1)
+
+test at tests/acceptance/parent-enhanced/t24-t29-resilience.test.ts:2:2516
+✖ durable releaseCommit survives post-commit signal timeout; revoke cannot cancel
+  'test did not finish before its parent and was cancelled'
+
+test at tests/acceptance/parent-enhanced/t24-t29-resilience.test.ts:2:4299
+✖ SimulatedSignalController expired command after conceptual commit does not forge cancel
+  'test did not finish before its parent and was cancelled'
+
+test at tests/acceptance/parent-enhanced/t24-t29-resilience.test.ts:2:2448
+✖ T24 Timeout after commit (SIMULATED) (0.184882ms)
+  Error: P2-049 harness: CLOUD_DB_DRIVER=pglite refused. Supported: unset|sqljs (default) or pg (TCP Postgres). PGlite is not accepted by this harness (it is in-process, not TCP).
+      at requestedHarnessDriver (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/tcp-pg-harness.ts:50:9)
+      at openHarness (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/helpers.ts:38:18)
+      at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/parent-enhanced/t24-t29-resilience.test.ts:83:13)
+      at TestHook.runInAsyncScope (node:async_hooks:227:14)
+      at TestHook.run (node:internal/test_runner/test:1402:25)
+      at TestHook.run (node:internal/test_runner/test:1757:18)
+      at TestHook.run (node:internal/util:581:20)
+      at Test.createHook (node:internal/test_runner/test:1117:33)
+      at node:internal/test_runner/harness:426:12
+      at <anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/parent-enhanced/t24-t29-resilience.test.ts:81:1)
+
+test at tests/acceptance/parent-enhanced/t24-t29-resilience.test.ts:2:5120
+✖ protocol: epoch bump mid-reservation → stale denied; no dual consume
+  'test did not finish before its parent and was cancelled'
+
+test at tests/acceptance/parent-enhanced/t24-t29-resilience.test.ts:2:6569
+✖ API inject: bump edge_controller_epoch → reserve with old epoch STALE_EPOCH
+  'test did not finish before its parent and was cancelled'
+
+test at tests/acceptance/parent-enhanced/t24-t29-resilience.test.ts:2:5041
+✖ T25 Edge restart during reservation (SIMULATED) (0.025884ms)
+  Error: P2-049 harness: CLOUD_DB_DRIVER=pglite refused. Supported: unset|sqljs (default) or pg (TCP Postgres). PGlite is not accepted by this harness (it is in-process, not TCP).
+      at requestedHarnessDriver (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/tcp-pg-harness.ts:50:9)
+      at openHarness (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/helpers.ts:38:18)
+      at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/parent-enhanced/t24-t29-resilience.test.ts:83:13)
+      at TestHook.runInAsyncScope (node:async_hooks:227:14)
+      at TestHook.run (node:internal/test_runner/test:1402:25)
+      at TestHook.run (node:internal/test_runner/test:1757:18)
+      at TestHook.run (node:internal/util:581:20)
+      at Test.createHook (node:internal/test_runner/test:1117:33)
+      at node:internal/test_runner/harness:426:12
+      at <anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/parent-enhanced/t24-t29-resilience.test.ts:81:1)
+
+test at tests/acceptance/parent-enhanced/t24-t29-resilience.test.ts:2:7731
+✖ offline SimulatedSignalController rejects dispatch — no forged success
+  'test did not finish before its parent and was cancelled'
+
+test at tests/acceptance/parent-enhanced/t24-t29-resilience.test.ts:2:7660
+✖ T26 WAN failure (SIMULATED fail-closed) (0.023221ms)
+  Error: P2-049 harness: CLOUD_DB_DRIVER=pglite refused. Supported: unset|sqljs (default) or pg (TCP Postgres). PGlite is not accepted by this harness (it is in-process, not TCP).
+      at requestedHarnessDriver (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/tcp-pg-harness.ts:50:9)
+      at openHarness (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/helpers.ts:38:18)
+      at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/parent-enhanced/t24-t29-resilience.test.ts:83:13)
+      at TestHook.runInAsyncScope (node:async_hooks:227:14)
+      at TestHook.run (node:internal/test_runner/test:1402:25)
+      at TestHook.run (node:internal/test_runner/test:1757:18)
+      at TestHook.run (node:internal/util:581:20)
+      at Test.createHook (node:internal/test_runner/test:1117:33)
+      at node:internal/test_runner/harness:426:12
+      at <anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/parent-enhanced/t24-t29-resilience.test.ts:81:1)
+
+test at tests/acceptance/parent-enhanced/t24-t29-resilience.test.ts:2:8321
+✖ disconnect/reconnect with epoch bump does not replay stale LAN-queued command
+  'test did not finish before its parent and was cancelled'
+
+test at tests/acceptance/parent-enhanced/t24-t29-resilience.test.ts:2:8250
+✖ T27 LAN failure (SIMULATED fail-closed) (0.028799ms)
+  Error: P2-049 harness: CLOUD_DB_DRIVER=pglite refused. Supported: unset|sqljs (default) or pg (TCP Postgres). PGlite is not accepted by this harness (it is in-process, not TCP).
+      at requestedHarnessDriver (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/tcp-pg-harness.ts:50:9)
+      at openHarness (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/helpers.ts:38:18)
+      at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/parent-enhanced/t24-t29-resilience.test.ts:83:13)
+      at TestHook.runInAsyncScope (node:async_hooks:227:14)
+      at TestHook.run (node:internal/test_runner/test:1402:25)
+      at TestHook.run (node:internal/test_runner/test:1757:18)
+      at TestHook.run (node:internal/util:581:20)
+      at Test.createHook (node:internal/test_runner/test:1117:33)
+      at node:internal/test_runner/harness:426:12
+      at <anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/parent-enhanced/t24-t29-resilience.test.ts:81:1)
+
+test at tests/acceptance/parent-enhanced/t24-t29-resilience.test.ts:2:9057
+✖ Enhanced authorize_release denied when authorizationValid=false
+  'test did not finish before its parent and was cancelled'
+
+test at tests/acceptance/parent-enhanced/t24-t29-resilience.test.ts:2:9770
+✖ API validate without Authorization → 401 (auth unavailable / missing)
+  'test did not finish before its parent and was cancelled'
+
+test at tests/acceptance/parent-enhanced/t24-t29-resilience.test.ts:2:8978
+✖ T28 Cloud authorization unavailable (SIMULATED) (0.037417ms)
+  Error: P2-049 harness: CLOUD_DB_DRIVER=pglite refused. Supported: unset|sqljs (default) or pg (TCP Postgres). PGlite is not accepted by this harness (it is in-process, not TCP).
+      at requestedHarnessDriver (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/tcp-pg-harness.ts:50:9)
+      at openHarness (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/helpers.ts:38:18)
+      at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/parent-enhanced/t24-t29-resilience.test.ts:83:13)
+      at TestHook.runInAsyncScope (node:async_hooks:227:14)
+      at TestHook.run (node:internal/test_runner/test:1402:25)
+      at TestHook.run (node:internal/test_runner/test:1757:18)
+      at TestHook.run (node:internal/util:581:20)
+      at Test.createHook (node:internal/test_runner/test:1117:33)
+      at node:internal/test_runner/harness:426:12
+      at <anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/parent-enhanced/t24-t29-resilience.test.ts:81:1)
+
+test at tests/acceptance/parent-enhanced/t24-t29-resilience.test.ts:2:10300
+✖ expired staff JWT cannot validate / reserve / commit
+  'test did not finish before its parent and was cancelled'
+
+test at tests/acceptance/parent-enhanced/t24-t29-resilience.test.ts:2:10219
+✖ T29 Staff token expiry (signed-synthetic JWT TTL) (0.023329ms)
+  Error: P2-049 harness: CLOUD_DB_DRIVER=pglite refused. Supported: unset|sqljs (default) or pg (TCP Postgres). PGlite is not accepted by this harness (it is in-process, not TCP).
+      at requestedHarnessDriver (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/tcp-pg-harness.ts:50:9)
+      at openHarness (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/helpers.ts:38:18)
+      at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/parent-enhanced/t24-t29-resilience.test.ts:83:13)
+      at TestHook.runInAsyncScope (node:async_hooks:227:14)
+      at TestHook.run (node:internal/test_runner/test:1402:25)
+      at TestHook.run (node:internal/test_runner/test:1757:18)
+      at TestHook.run (node:internal/util:581:20)
+      at Test.createHook (node:internal/test_runner/test:1117:33)
+      at node:internal/test_runner/harness:426:12
+      at <anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/parent-enhanced/t24-t29-resilience.test.ts:81:1)
+
+test at tests/acceptance/priority-failures.test.ts:2:1320
+✖ duplicate deviceId+deviceSequence returns duplicate:true and does not create a second visit
+  'test did not finish before its parent and was cancelled'
+
+test at tests/acceptance/priority-failures.test.ts:2:1238
+✖ INV-08 duplicate arrival / observation (SIMULATED) (0.188009ms)
+  Error: P2-049 harness: CLOUD_DB_DRIVER=pglite refused. Supported: unset|sqljs (default) or pg (TCP Postgres). PGlite is not accepted by this harness (it is in-process, not TCP).
+      at requestedHarnessDriver (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/tcp-pg-harness.ts:50:9)
+      at openHarness (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/helpers.ts:38:18)
+      at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/priority-failures.test.ts:24:13)
+      at TestHook.runInAsyncScope (node:async_hooks:227:14)
+      at TestHook.run (node:internal/test_runner/test:1402:25)
+      at TestHook.run (node:internal/test_runner/test:1757:18)
+      at TestHook.run (node:internal/util:581:20)
+      at Test.createHook (node:internal/test_runner/test:1117:33)
+      at node:internal/test_runner/harness:426:12
+      at <anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/priority-failures.test.ts:23:1)
+
+test at tests/acceptance/priority-failures.test.ts:2:3208
+✖ Oak actor with Pine school header is denied
+  'test did not finish before its parent and was cancelled'
+
+test at tests/acceptance/priority-failures.test.ts:2:3550
+✖ Pine actor cannot ingest into Oak session
+  'test did not finish before its parent and was cancelled'
+
+test at tests/acceptance/priority-failures.test.ts:2:4201
+✖ cannot attach Pine student to Oak visit
+  'test did not finish before its parent and was cancelled'
+
+test at tests/acceptance/priority-failures.test.ts:2:3130
+✖ INV-03 wrong school / tenant scope (SIMULATED) (0.043421ms)
+  Error: P2-049 harness: CLOUD_DB_DRIVER=pglite refused. Supported: unset|sqljs (default) or pg (TCP Postgres). PGlite is not accepted by this harness (it is in-process, not TCP).
+      at requestedHarnessDriver (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/tcp-pg-harness.ts:50:9)
+      at openHarness (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/helpers.ts:38:18)
+      at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/priority-failures.test.ts:24:13)
+      at TestHook.runInAsyncScope (node:async_hooks:227:14)
+      at TestHook.run (node:internal/test_runner/test:1402:25)
+      at TestHook.run (node:internal/test_runner/test:1757:18)
+      at TestHook.run (node:internal/util:581:20)
+      at Test.createHook (node:internal/test_runner/test:1117:33)
+      at node:internal/test_runner/harness:426:12
+      at <anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/priority-failures.test.ts:23:1)
+
+test at tests/acceptance/priority-failures.test.ts:2:4886
+✖ stale expectedVersion is denied with VERSION_CONFLICT and no state regress
+  'test did not finish before its parent and was cancelled'
+
+test at tests/acceptance/priority-failures.test.ts:2:4804
+✖ Stale version / optimistic concurrency (SIMULATED) (0.037644ms)
+  Error: P2-049 harness: CLOUD_DB_DRIVER=pglite refused. Supported: unset|sqljs (default) or pg (TCP Postgres). PGlite is not accepted by this harness (it is in-process, not TCP).
+      at requestedHarnessDriver (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/tcp-pg-harness.ts:50:9)
+      at openHarness (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/helpers.ts:38:18)
+      at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/priority-failures.test.ts:24:13)
+      at TestHook.runInAsyncScope (node:async_hooks:227:14)
+      at TestHook.run (node:internal/test_runner/test:1402:25)
+      at TestHook.run (node:internal/test_runner/test:1757:18)
+      at TestHook.run (node:internal/util:581:20)
+      at Test.createHook (node:internal/test_runner/test:1117:33)
+      at node:internal/test_runner/harness:426:12
+      at <anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/priority-failures.test.ts:23:1)
+
+test at tests/acceptance/priority-failures.test.ts:2:6370
+✖ domain RELEASE_HOLD blocks authorize_release and confirm_handoff (no regress)
+  'test did not finish before its parent and was cancelled'
+
+test at tests/acceptance/priority-failures.test.ts:2:7125
+✖ bay fields are rejected (PRD-004) — prohibited side effect none
+  'test did not finish before its parent and was cancelled'
+
+test at tests/acceptance/priority-failures.test.ts:2:6305
+✖ Blocked / held denial (SIMULATED) (0.0528ms)
+  Error: P2-049 harness: CLOUD_DB_DRIVER=pglite refused. Supported: unset|sqljs (default) or pg (TCP Postgres). PGlite is not accepted by this harness (it is in-process, not TCP).
+      at requestedHarnessDriver (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/tcp-pg-harness.ts:50:9)
+      at openHarness (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/helpers.ts:38:18)
+      at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/priority-failures.test.ts:24:13)
+      at TestHook.runInAsyncScope (node:async_hooks:227:14)
+      at TestHook.run (node:internal/test_runner/test:1402:25)
+      at TestHook.run (node:internal/test_runner/test:1757:18)
+      at TestHook.run (node:internal/util:581:20)
+      at Test.createHook (node:internal/test_runner/test:1117:33)
+      at node:internal/test_runner/harness:426:12
+      at <anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/priority-failures.test.ts:23:1)
+
+test at tests/acceptance/t01-standard-single-child.test.ts:2:1233
+✖ session → visit → batch stage → handoff → authorize-exit without driver verification
+  'test did not finish before its parent and was cancelled'
+
+test at tests/acceptance/t01-standard-single-child.test.ts:2:1153
+✖ T01 Standard single child happy path (SIMULATED) (0.184186ms)
+  Error: P2-049 harness: CLOUD_DB_DRIVER=pglite refused. Supported: unset|sqljs (default) or pg (TCP Postgres). PGlite is not accepted by this harness (it is in-process, not TCP).
+      at requestedHarnessDriver (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/tcp-pg-harness.ts:50:9)
+      at openHarness (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/helpers.ts:38:18)
+      at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/t01-standard-single-child.test.ts:14:13)
+      at TestHook.runInAsyncScope (node:async_hooks:227:14)
+      at TestHook.run (node:internal/test_runner/test:1402:25)
+      at TestHook.run (node:internal/test_runner/test:1757:18)
+      at TestHook.run (node:internal/util:581:20)
+      at Test.createHook (node:internal/test_runner/test:1117:33)
+      at node:internal/test_runner/harness:426:12
+      at <anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/t01-standard-single-child.test.ts:13:1)
+
+test at tests/acceptance/t08-partial-pickup.test.ts:2:1238
+✖ one sibling handed over + one retained — both visible in snapshot with distinct states
+  'test did not finish before its parent and was cancelled'
+
+test at tests/acceptance/t08-partial-pickup.test.ts:2:5881
+✖ held sibling remains visible while other progresses — per-student independence
+  'test did not finish before its parent and was cancelled'
+
+test at tests/acceptance/t08-partial-pickup.test.ts:2:1153
+✖ T08 partial pickup disposition visibility (SIMULATED) (0.189642ms)
+  Error: P2-049 harness: CLOUD_DB_DRIVER=pglite refused. Supported: unset|sqljs (default) or pg (TCP Postgres). PGlite is not accepted by this harness (it is in-process, not TCP).
+      at requestedHarnessDriver (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/tcp-pg-harness.ts:50:9)
+      at openHarness (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/helpers.ts:38:18)
+      at TestContext.<anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/t08-partial-pickup.test.ts:24:13)
+      at TestHook.runInAsyncScope (node:async_hooks:227:14)
+      at TestHook.run (node:internal/test_runner/test:1402:25)
+      at TestHook.run (node:internal/test_runner/test:1757:18)
+      at TestHook.run (node:internal/util:581:20)
+      at Test.createHook (node:internal/test_runner/test:1117:33)
+      at node:internal/test_runner/harness:426:12
+      at <anonymous> (/workspace/rideguard-wt-qa-p2126d/tests/acceptance/t08-partial-pickup.test.ts:23:1)
+
+# end 2026-11-12T18:54:45.992364-06:00 exit 1

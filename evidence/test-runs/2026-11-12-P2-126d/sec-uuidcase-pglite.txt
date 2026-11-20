@@ -1,0 +1,60 @@
+# sec-uuidcase-pglite
+# start 2026-11-12T18:59:23.363713-06:00
+# command node --import tsx --test --test-concurrency=1 tests/security/regr-probe-p2113s-uuidcase.test.mts
+# pg False
+
+PROBE[pglite] guardian-arrival G1 unbound dismissal: lower=200/created w[visit_party,audit_event] stored=lower audit lower | visitUP=200/created w[visit_party,audit_event] stored=lower audit.after_state has NON-lower ids | studentUP=200/created w[visit_party,audit_event] stored=lower audit.after_state has NON-lower ids | guardianUP=200/created w[visit_party,audit_event] stored=lower audit.after_state has NON-lower ids | allUP=200/created w[visit_party,audit_event] stored=lower audit.after_state has NON-lower ids | allMixed=200/created w[visit_party,audit_event] stored=lower audit.after_state has NON-lower ids
+▶ P2-113 /i UUID regex audit (pglite)
+  ✔ guardian-arrival G1 unbound dismissal (141.005085ms)
+PROBE[pglite] guardian-arrival G2 dismissal bound to this visit: lower=200/created w[visit_party,audit_event] stored=lower | visitUP=409/VISIT_MISMATCH w[] stored=none | studentUP=200/created w[visit_party,audit_event] stored=lower | guardianUP=200/created w[visit_party,audit_event] stored=lower | allUP=409/VISIT_MISMATCH w[] stored=none | allMixed=409/VISIT_MISMATCH w[] stored=none
+  ✔ guardian-arrival G2 dismissal bound to this visit (102.671983ms)
+PROBE[pglite] guardian-arrival G3 dismissal bound elsewhere: lower=200/created w[visit_party,audit_event] stored=lower | visitUP=200/created w[visit_party,audit_event] stored=lower | studentUP=200/created w[visit_party,audit_event] stored=lower | guardianUP=200/created w[visit_party,audit_event] stored=lower | allUP=200/created w[visit_party,audit_event] stored=lower | allMixed=200/created w[visit_party,audit_event] stored=lower
+  ✔ guardian-arrival G3 dismissal bound elsewhere (112.611914ms)
+PROBE[pglite] guardian-arrival G4 disassociated visit: lower=409/VISIT_DISASSOCIATED w[] stored=none | visitUP=409/VISIT_MISMATCH w[] stored=none | studentUP=409/VISIT_DISASSOCIATED w[] stored=none | guardianUP=409/VISIT_DISASSOCIATED w[] stored=none | allUP=409/VISIT_MISMATCH w[] stored=none | allMixed=409/VISIT_MISMATCH w[] stored=none
+  ✔ guardian-arrival G4 disassociated visit (96.47639ms)
+PROBE[pglite] guardian-arrival G5 restricted guardian: lower=409/PICKUP_RESTRICTED w[] stored=none | visitUP=409/PICKUP_RESTRICTED w[] stored=none | studentUP=409/PICKUP_RESTRICTED w[] stored=none | guardianUP=409/PICKUP_RESTRICTED w[] stored=none | allUP=409/PICKUP_RESTRICTED w[] stored=none | allMixed=409/PICKUP_RESTRICTED w[] stored=none
+  ✔ guardian-arrival G5 restricted guardian (89.227736ms)
+PROBE[pglite] guardian-arrival G6 guardian not linked: lower=409/VISIT_MISMATCH w[] stored=none | visitUP=409/VISIT_MISMATCH w[] stored=none | studentUP=409/VISIT_MISMATCH w[] stored=none | guardianUP=409/VISIT_MISMATCH w[] stored=none | allUP=409/VISIT_MISMATCH w[] stored=none | allMixed=409/VISIT_MISMATCH w[] stored=none
+  ✔ guardian-arrival G6 guardian not linked (95.958758ms)
+PROBE[pglite] guardian-arrival G7 student not on visit: lower=409/VISIT_MISMATCH w[] stored=none | visitUP=409/VISIT_MISMATCH w[] stored=none | studentUP=409/VISIT_MISMATCH w[] stored=none | guardianUP=409/VISIT_MISMATCH w[] stored=none | allUP=409/VISIT_MISMATCH w[] stored=none | allMixed=409/VISIT_MISMATCH w[] stored=none
+  ✔ guardian-arrival G7 student not on visit (83.679904ms)
+PROBE[pglite] guardian-arrival G8 existing row, same guardian (2nd call is the variant): lower=200/existing w[] stored=lower | visitUP=200/existing w[] stored=lower | studentUP=200/existing w[] stored=lower | guardianUP=409/VISIT_PARTY_CONFLICT w[] stored=lower | allUP=409/VISIT_PARTY_CONFLICT w[] stored=lower | allMixed=409/VISIT_PARTY_CONFLICT w[] stored=lower
+  ✔ guardian-arrival G8 existing row, same guardian (2nd call is the variant) (136.048608ms)
+PROBE[pglite] guardian-arrival G9 existing row, other guardian (variant is the 2nd guardian): lower=409/VISIT_PARTY_CONFLICT w[] stored=lower | visitUP=409/VISIT_PARTY_CONFLICT w[] stored=lower | studentUP=409/VISIT_PARTY_CONFLICT w[] stored=lower | guardianUP=409/VISIT_PARTY_CONFLICT w[] stored=lower | allUP=409/VISIT_PARTY_CONFLICT w[] stored=lower | allMixed=409/VISIT_PARTY_CONFLICT w[] stored=lower
+  ✔ guardian-arrival G9 existing row, other guardian (variant is the 2nd guardian) (144.523461ms)
+PROBE[pglite] guardian-arrival G10 cross-school guardian: lower=403/CROSS_SCHOOL_DENIED w[] stored=none | visitUP=403/CROSS_SCHOOL_DENIED w[] stored=none | studentUP=403/CROSS_SCHOOL_DENIED w[] stored=none | guardianUP=403/CROSS_SCHOOL_DENIED w[] stored=none | allUP=403/CROSS_SCHOOL_DENIED w[] stored=none | allMixed=403/CROSS_SCHOOL_DENIED w[] stored=none
+  ✔ guardian-arrival G10 cross-school guardian (86.469313ms)
+PROBE[pglite] GET guardians: lower=200/ok w[] partyRecorded=guardian arrivalConfirmed=true | visitUP=200/ok w[] partyRecorded=guardian arrivalConfirmed=true | studentUP=200/ok w[] partyRecorded=guardian arrivalConfirmed=true | allUP=200/ok w[] partyRecorded=guardian arrivalConfirmed=true
+  ✔ GET guardians list: lower vs UPPER path ids (read-only) (64.434047ms)
+PROBE[pglite] hold responsibleStaffId active staff: lower=200/ok w[audit_event,student_dismissal,idempotency_record] stored=lower hold=held | UPPER=200/ok w[audit_event,student_dismissal,idempotency_record] stored=lower hold=held | mixed=200/ok w[audit_event,student_dismissal,idempotency_record] stored=lower hold=held
+  ✔ hold responsibleStaffId: active staff (70.729432ms)
+PROBE[pglite] hold responsibleStaffId deactivated staff: lower=422/RESPONSIBLE_STAFF_INVALID w[] stored=null hold=null | UPPER=422/RESPONSIBLE_STAFF_INVALID w[] stored=null hold=null | mixed=422/RESPONSIBLE_STAFF_INVALID w[] stored=null hold=null
+  ✔ hold responsibleStaffId: deactivated staff (45.681165ms)
+PROBE[pglite] hold responsibleStaffId other-school staff: lower=422/RESPONSIBLE_STAFF_INVALID w[] stored=null hold=null | UPPER=422/RESPONSIBLE_STAFF_INVALID w[] stored=null hold=null | mixed=422/RESPONSIBLE_STAFF_INVALID w[] stored=null hold=null
+  ✔ hold responsibleStaffId: other-school staff (63.123587ms)
+PROBE[pglite] hold responsibleStaffId non-staff (guardian role): lower=422/RESPONSIBLE_STAFF_INVALID w[] stored=null hold=null | UPPER=422/RESPONSIBLE_STAFF_INVALID w[] stored=null hold=null | mixed=422/RESPONSIBLE_STAFF_INVALID w[] stored=null hold=null
+  ✔ hold responsibleStaffId: non-staff (guardian role) (42.364869ms)
+PROBE[pglite] hold responsibleStaffId unknown id: lower=422/RESPONSIBLE_STAFF_INVALID w[] stored=null hold=null | UPPER=422/RESPONSIBLE_STAFF_INVALID w[] stored=null hold=null | mixed=422/RESPONSIBLE_STAFF_INVALID w[] stored=null hold=null
+  ✔ hold responsibleStaffId: unknown id (43.772456ms)
+PROBE[pglite] hold dismissalId path: lower=200/ok w[audit_event,student_dismissal,idempotency_record] | UPPER=200/ok w[audit_event,student_dismissal,idempotency_record]
+PROBE[pglite] hold same key lower then UPPER path: 200/ok then 409/VERSION_CONFLICT idemRecords=1 holdAudits=1
+  ✔ hold: dismissalId path UPPER + same Idempotency-Key cross-case (70.349356ms)
+PROBE[pglite] cancel own request: lower=200/ok w[pickup_plan_change_request,outbox_event,idempotency_record] disp=cancelled | UPPER=200/ok w[pickup_plan_change_request,outbox_event,idempotency_record] disp=cancelled | mixed=200/ok w[pickup_plan_change_request,outbox_event,idempotency_record] disp=cancelled
+PROBE[pglite] cancel OTHER guardian request: lower=403/NOT_REQUEST_OWNER w[] disp=pending_school_review | UPPER=403/NOT_REQUEST_OWNER w[] disp=pending_school_review | mixed=403/NOT_REQUEST_OWNER w[] disp=pending_school_review
+PROBE[pglite] cancel request of unrelated student: lower=403/RELATIONSHIP_REQUIRED w[] disp=pending_school_review | UPPER=403/RELATIONSHIP_REQUIRED w[] disp=pending_school_review | mixed=403/RELATIONSHIP_REQUIRED w[] disp=pending_school_review
+PROBE[pglite] cancel by admin: lower=200/ok w[pickup_plan_change_request,outbox_event,idempotency_record] disp=cancelled | UPPER=200/ok w[pickup_plan_change_request,outbox_event,idempotency_record] disp=cancelled | mixed=200/ok w[pickup_plan_change_request,outbox_event,idempotency_record] disp=cancelled
+PROBE[pglite] cancel same key lower then UPPER path: 200/ok then 409/ALREADY_DECIDED idemRecords=1 outboxForRequest=1 disp=cancelled
+PROBE[pglite] BAD=[]
+  ✔ pickup-plan cancel: own request / other guardian request / restricted guardian / admin, lower vs UPPER/mixed path (214.947074ms)
+  ✔ verdict: no variant more permissive than its lower twin, no 5xx (0.641196ms)
+✔ P2-113 /i UUID regex audit (pglite) (3637.991485ms)
+ℹ tests 19
+ℹ suites 1
+ℹ pass 19
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3878.62155
+
+# end 2026-11-12T18:59:27.275826-06:00 exit 0

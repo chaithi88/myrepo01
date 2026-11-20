@@ -1,0 +1,86 @@
+# delegate-web
+# start 2026-11-12T18:51:06.184064-06:00
+# command npm run test -w @rideguard/delegate-web
+# pg False
+
+
+> @rideguard/delegate-web@0.1.0 test
+> node --import tsx --test test/*.test.ts
+
+▶ mapCloudSnapshot
+  ✔ maps expired/revoked/consumed without inventing presentation (0.708267ms)
+  ✔ passes through wrong-window and already-in-progress (0.194889ms)
+  ✔ falls back unknown outcome to unavailable (0.086437ms)
+✔ mapCloudSnapshot (2.009899ms)
+▶ CloudClaimClient HTTP mapping (P2-012 approve-before-mint)
+  ✔ resolveClaim GETs only — does not mint when eligible (16.588622ms)
+  ✔ resolveClaim does not mint for expired/revoked/consumed (1.596763ms)
+  ✔ approveAccessStep POSTs approve-access then presentations (mint) (1.803048ms)
+  ✔ resolve after approve restores cached presentation without reminting (1.229435ms)
+  ✔ renewPresentation posts renew; maps ACCESS_NOT_APPROVED (1.203271ms)
+  ✔ mintPresentationRaw without approve maps ACCESS_NOT_APPROVED (0.449805ms)
+  ✔ maps RATE_LIMITED 429 with clear message (SEC-015) (0.479243ms)
+  ✔ health returns false on network failure (0.225532ms)
+✔ CloudClaimClient HTTP mapping (P2-012 approve-before-mint) (24.180031ms)
+✔ contract with-timezone → school-zone window + day; server windowLabel not displayed (13.971579ms)
+✔ contract delegate-pass-snapshot.school-unknown.null-timezone.response.json → Time zone unavailable (0.401187ms)
+✔ contract delegate-pass-snapshot.legacy-no-timezone.response.json → Time zone unavailable (0.261034ms)
+✔ contract delegate-pass-snapshot.empty-timezone.invalid.json → Time zone unavailable (0.381804ms)
+✔ contract invalid-token null-dates → nothing formatted, outcome invalid (0.182388ms)
+✔ formats UTC instant in school timezone (America/Chicago, CDT) (20.541019ms)
+✔ different school tz gives different wall clock (not browser guess) (0.460848ms)
+✔ never emits raw Date.toString / ISO dumps (0.35597ms)
+✔ invalid/missing instants render an em dash (0.085215ms)
+✔ school day is calendar-only, no tz shift (0.408577ms)
+✔ resolveSchoolTimeZone prefers first valid API tz, flags unavailable (6.197052ms)
+✔ P2-095: no device-time fallback — missing/invalid tz renders explicit unavailable state (0.422358ms)
+✔ P2-095: invalid instant still wins over tz state (em dash) (0.102026ms)
+✔ P2-095: window formats in school tz, independent of process TZ (4.179815ms)
+✔ P2-095: null / empty / malformed school day and instants never yield Invalid Date (0.34063ms)
+▶ MockClaimClient states (P2-012 order)
+  ✔ renders terminal outcomes without presentation (2.113555ms)
+  ✔ maps invalid claim to denied and minimizes child label (0.180672ms)
+  ✔ resolve eligible does not mint; approve mints; renew rotates (SEC-014) (0.998701ms)
+  ✔ jordan live claim uses seed opaque on first mint after approve (0.230382ms)
+  ✔ renew without approve throws ACCESS_NOT_APPROVED (0.632346ms)
+✔ MockClaimClient states (P2-012 order) (5.013876ms)
+▶ SEC-015 sanitize
+  ✔ redacts claim and opaque tokens from error text (0.213773ms)
+✔ SEC-015 sanitize (0.303479ms)
+✔ multi-day window shows the end day and both zone abbreviations (Chicago, across DST end) (23.758075ms)
+✔ multi-day window follows a non-Chicago school zone (Pacific/Kiritimati) (0.72889ms)
+✔ window that crosses school-zone midnight is multi-day even if < 24h (0.599014ms)
+✔ same-day DST transition shows both abbreviations (1.552521ms)
+✔ same-day window unchanged: "3:00 PM – 3:30 PM CDT" (0.620071ms)
+✔ passTimes on the seed-shaped snapshot: day + multi-day window, null tz still unavailable (0.975673ms)
+▶ no service worker on token routes
+  ✔ forbids SW registration constantly (0.535051ms)
+  ✔ ensureNoServiceWorker never registers and is safe without navigator (0.246464ms)
+✔ no service worker on token routes (1.649173ms)
+▶ delegate grant outcomes
+  ✔ includes exact spec-09 vocabulary keys (0.548485ms)
+  ✔ eligible shows QR; terminals do not (0.103075ms)
+  ✔ uses required copy fragments (0.222903ms)
+✔ delegate grant outcomes (1.644417ms)
+✔ P2-095: pass window + expiry render in the school timezone when provided (12.609633ms)
+✔ P2-095: a non-Chicago school gets its own wall clock (0.946077ms)
+✔ P2-095: no pass timezone → explicit unavailable state, never device time (0.856724ms)
+✔ P2-095: no presentation → em dash expiry (0.724385ms)
+✔ P2-095: cloud DTO without timezone (current contract) maps to null → unavailable (0.333165ms)
+✔ P2-095: cloud DTO timezone (P2-097 field) is consumed as-is (0.118639ms)
+✔ P2-095: invalid-token snapshot with null schoolDate/windowStart/windowEnd renders cleanly (0.788409ms)
+▶ resolveScreenState
+  ✔ orders loading > offline > denied > error > stale > normal (0.493325ms)
+  ✔ maps invalid to denied family (0.086904ms)
+  ✔ stale banner mentions refresh (0.354363ms)
+✔ resolveScreenState (1.65417ms)
+ℹ tests 53
+ℹ suites 7
+ℹ pass 53
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 423.347968
+
+# end 2026-11-12T18:51:06.730789-06:00 exit 0

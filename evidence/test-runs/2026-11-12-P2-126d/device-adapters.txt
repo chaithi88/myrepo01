@@ -1,0 +1,50 @@
+# device-adapters
+# start 2026-11-12T18:51:03.648012-06:00
+# command npm run test -w @rideguard/device-adapters
+# pg False
+
+
+> @rideguard/device-adapters@0.0.1 test
+> node --import tsx --test ../../tests/device-fixtures/*.test.ts
+
+▶ SIMULATED adapters — normalized observations
+  ✔ RFID adapter emits schema-aligned observation with simulationMode (0.975588ms)
+  ✔ LPR adapter normalizes plate and labels SIMULATED (0.283757ms)
+  ✔ Loop adapter emits occupancy with simulationMode (0.171994ms)
+✔ SIMULATED adapters — normalized observations (2.144903ms)
+▶ SIMULATED dedupe
+  ✔ dedupes identical credential rapid re-reads and sequence keys (0.218322ms)
+✔ SIMULATED dedupe (0.32724ms)
+▶ SIMULATED association conflict
+  ✔ flags RFID vs LPR disagreement for human — no auto-authorize (0.264769ms)
+  ✔ does not conflict when synthetic PAIR:plate matches (0.083603ms)
+✔ SIMULATED association conflict (0.47703ms)
+▶ SIMULATED signal controller fencing
+  ✔ rejects stale controller epoch (INV-09) (0.344767ms)
+  ✔ rejects expired command — timeouts never auto-green (INV-10) (0.12856ms)
+  ✔ missed feedback → unverified then failed (not silent success) (0.203905ms)
+  ✔ acknowledged is not observed until feedback — never infer light from write (0.24304ms)
+✔ SIMULATED signal controller fencing (1.121339ms)
+▶ SIMULATED signal phases — requested before ack (W1-014)
+  ✔ emits requested phase before acknowledged (0.727479ms)
+  ✔ conflicting feedback → FEEDBACK_MISMATCH / failed (0.165164ms)
+  ✔ hydrateFromJournal does not claim live actuation (0.21498ms)
+✔ SIMULATED signal phases — requested before ack (W1-014) (1.220077ms)
+▶ SIMULATED scenario fixtures
+  ✔ two-lane arrival/exit accepts paired observations and observes exit feedback (2.533919ms)
+  ✔ duplicate reads are duplicate-safe (0.470207ms)
+  ✔ identification conflict flags human resolution — no auto-authorize (0.371517ms)
+  ✔ missed exit feedback ends in failed/unverified path (not silent success) (0.472324ms)
+  ✔ stale epoch and expired commands are rejected (0.416442ms)
+  ✔ conflicting feedback → FEEDBACK_MISMATCH failed (not silent success) (0.366518ms)
+✔ SIMULATED scenario fixtures (5.539882ms)
+ℹ tests 19
+ℹ suites 6
+ℹ pass 19
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 203.350253
+
+# end 2026-11-12T18:51:03.983553-06:00 exit 0

@@ -1,0 +1,56 @@
+# edge-unit
+# start 2026-11-12T18:51:11.681573-06:00
+# command npm run test:unit -w @rideguard/edge
+# pg False
+
+
+> @rideguard/edge@0.0.1 test:unit
+> node --import tsx --test test/*.test.ts
+
+▶ loadEdgeConfig / resolveEdgeBearer (P2-019d)
+  ✔ looksLikeCompactJwt accepts 3-segment JWT and rejects UUID (1.324825ms)
+  ✔ mints JWT when EDGE_BEARER_TOKEN unset (0.544939ms)
+  ✔ mints when EDGE_BEARER_TOKEN is raw UUID (0.337086ms)
+  ✔ uses pre-minted EDGE_BEARER_TOKEN JWT as-is (0.488143ms)
+  ✔ respects EDGE_ACTOR_ID for mint subject (1.100743ms)
+  ✔ resolveEdgeBearer never returns raw UUID (0.288105ms)
+✔ loadEdgeConfig / resolveEdgeBearer (P2-019d) (5.013366ms)
+▶ DurableEventLog — restart + inhibit (SIMULATED)
+  ✔ persists and reloads journal; duplicates remain duplicate-safe (8.473918ms)
+  ✔ inhibits critical accepts when journal over max bytes (2.261606ms)
+  ✔ inhibits when pending forward queue over limit (3.888283ms)
+  ✔ markForwardResult acked clears pending and survives reload (1.526144ms)
+✔ DurableEventLog — restart + inhibit (SIMULATED) (17.102685ms)
+▶ Edge Fastify HTTP (SIMULATED)
+  ✔ GET /health includes storage/inhibit and simulationMode (59.862401ms)
+  ✔ POST /v1/local/observations persists then forwards with mocked fetch (29.47455ms)
+  ✔ POST returns 503 when storage inhibits critical accepts (5.620935ms)
+✔ Edge Fastify HTTP (SIMULATED) (95.970518ms)
+▶ Edge → cloud-api in-process inject (SIMULATED / P2-019d)
+  ✔ forwards observation to real cloud-api buildApp when available (264.625189ms)
+✔ Edge → cloud-api in-process inject (SIMULATED / P2-019d) (264.850845ms)
+▶ ObservationForwarder (SIMULATED)
+  ✔ maps NormalizedObservation → ObservationRequest and succeeds on 202 (16.988154ms)
+  ✔ treats 202 duplicate receipt as success (idempotent) (0.397992ms)
+  ✔ forwardBatch POSTs /v1/observations/batch with X-Session-Id and auth (0.648784ms)
+  ✔ retries network errors then fails without clearing pending (no false cloud ack) (5.75571ms)
+✔ ObservationForwarder (SIMULATED) (24.941768ms)
+▶ Signal durable journal (SIMULATED W1-014)
+  ✔ journals requested then acknowledged; persist survives reload; no auto-replay (6.211764ms)
+  ✔ missing feedback → unverified then FEEDBACK_TIMEOUT failed (never silent success) (4.276646ms)
+  ✔ conflicting feedback → FEEDBACK_MISMATCH / failed (2.809999ms)
+  ✔ expired command → COMMAND_EXPIRED reject (INV-10); never auto-green (1.5372ms)
+  ✔ stale controller epoch → STALE_EPOCH reject (INV-09) (1.760958ms)
+  ✔ restart does not auto-replay expired or stale commands to actuators (2.357624ms)
+  ✔ EdgeHost health reports actuationEnabled:false; HTTP signal routes journal phases (69.033551ms)
+✔ Signal durable journal (SIMULATED W1-014) (89.127763ms)
+ℹ tests 25
+ℹ suites 6
+ℹ pass 25
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 619.818587
+
+# end 2026-11-12T18:51:12.430937-06:00 exit 0

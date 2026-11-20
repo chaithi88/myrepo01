@@ -1,0 +1,43 @@
+# sec-races-pg
+# start 2026-11-12T18:58:49.312453-06:00
+# command node --import tsx --test --test-concurrency=1 tests/security/p2-125s-races.test.mts
+# pg True
+
+[migrate] Backend-owned schema → TCP Postgres (additive; no drop/reset)
+  target: postgresql://rg_qa_p2126d:***@127.0.0.1:55780/rg_sec_p2125s_fcf86b6bdaf4401c
+[migrate:rg_sec_p2125s_fcf86b6bdaf4401c] tables=48
+[migrate:rg_sec_p2125s_fcf86b6bdaf4401c] applied: database/schema.sql, 0002_w1_006_observation_metadata.sql, 0003_p2_002_guardian_invitations.sql, 0004_p2_004_release_reservation.sql, 0005_p2_010_delegation_claim.sql, 0006_p2_014_invitation_accept_token.sql, 0007_p2_017_import_jobs.sql, 0008_p2_020a_pickup_plan_change.sql, 0009_p2_029a_pickup_plan_cancel_reason.sql, 0010_p2_030a_staff_classroom_assignment.sql, 0011_p2_031b_exceptions_api.sql, 0012_p2_039_idempotency_response_status.sql, 0013_p2_042_session_close.sql, 0014_p2_042d_b1_resolution_proposal.sql, 0015_p2_050b_dismissal_hold_detail.sql, 0016_p2_059c_visit_party.sql, 0017_p2_077_visit_party_source.sql, 0018_p2_088_release_reservation_party.sql, 0019_p2_123d_session_release_recovery.sql
+[migrate:rg_sec_p2125s_fcf86b6bdaf4401c] tenant_rows_before_seed: 0
+[migrate] done
+
+[P2-049 TCP-PG GUARD OK] {"task":"P2-125s","file":"/workspace/rideguard-wt-qa-p2126d/tests/security/p2-125s-races.test.mts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55780,"urlHost":"127.0.0.1","urlPort":55780,"url":"postgresql://rg_qa_p2126d:***@127.0.0.1:55780/rg_sec_p2125s_fcf86b6bdaf4401c","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55780,"current_database":"rg_sec_p2125s_fcf86b6bdaf4401c","seededTenants":1,"schemaApplied":["actual infra/tcp-postgres/migrate.mjs CLI","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-13T00:58:49.795Z"}
+RACE[pg] opened pg N2=24 N3=12 STRESS=48
+RACE[pg] Q5 24x2 done bad=0
+▶ P2-125s races (pg)
+  ✔ Q5 race 24x2: concurrent approve-without-accept vs accept (235.064622ms)
+RACE[pg] Q5 12x3 done bad=0
+  ✔ Q5 race 12x3: concurrent approve vs approve vs accept (111.547945ms)
+RACE[pg] O2 commit race 24x2 bad=0
+  ✔ O2 race 24x2: takeover vs delegate commit (live short-TTL reservation → takeover not eligible OR one winner) (694.935894ms)
+RACE[pg] O2 handoff race 12x3 bad=0
+  ✔ O2 race 12x3: takeover vs commit vs handoff around expired TTL (472.004238ms)
+RACE[pg] SESS 24x2 bad=0
+  ✔ Sessions race 24x2: concurrent starts same school-date → exactly 1 active (238.038607ms)
+RACE[pg] SESS 12x3 bad=0
+  ✔ Sessions race 12x3: three concurrent starts → exactly 1 active (152.542723ms)
+RACE[pg] RTC 24x2 bad=0
+  ✔ Return vs commit/handoff race 24x2 on same student (832.863143ms)
+RACE[pg] STRESS rounds=48 bad=0 hangs=0
+RACE[pg] BAD(0)=[]
+  ✔ Lock stress 48 rounds: crossed commit/handoff/hold/return/session-start (1035.293874ms)
+✔ P2-125s races (pg) (4094.336925ms)
+ℹ tests 8
+ℹ suites 1
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4333.502815
+
+# end 2026-11-12T18:58:53.676485-06:00 exit 0

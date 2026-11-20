@@ -1,0 +1,34 @@
+# sec-nf18-sqljs
+# start 2026-11-12T18:56:25.841942-06:00
+# command node --import tsx --test --test-concurrency=1 tests/security/regr-p2115s-nf18-oracle.test.mts
+# pg False
+
+PROBE[sqljs] J1 :: commit 200/ok handoff 200/ok confirm 200/ok | date=2031-01-06 sessions=1 commits=1 released=1 handed_over=1 5xx=0
+▶ P2-115s isolated NF-18 oracle (sqljs, expect=fixed)
+  ✔ J1 single-session guardian journey (reserve, commit, verify, handoff, confirm) on a fresh date (43.473193ms)
+PROBE[sqljs] J2 :: commit 200/ok handoff 200/ok confirm 200/ok | date=2031-01-07 sessions=1 commits=1 released=1 handed_over=1 grantCommits=1 5xx=0
+  ✔ J2 single-session delegate journey (validate, reserve, commit, verify, handoff, confirm) on a fresh date (21.38886ms)
+PROBE[sqljs] SESS2 :: start1 200/ok start2 409/SESSION_DATE_ACTIVE
+  ✔ SESS2 ADAPT: second session start on same school-date refused (one operational session) (7.602906ms)
+PROBE[sqljs] G1-ADAPT :: first commit 200/ok handoff 200/ok confirm 200/ok | 2ndStart create=201/ok start=409/SESSION_DATE_ACTIVE | recommit 409/ALREADY_CONSUMED | date=2031-01-09 sessions=2 commits=1 released=1 handed_over=1 5xx=0
+  ✔ G1-ADAPT: after first release, second session start refused; same-reservation recommit ALREADY_CONSUMED (20.054547ms)
+PROBE[sqljs] INV01-ADAPT :: 409/DISMISSAL_EXISTS
+  ✔ INV01-ADAPT: after release, second visit same session+student → DISMISSAL_EXISTS (18.048891ms)
+PROBE[sqljs] GR-ADAPT 6x2 :: bad=0/6
+  ✔ GR-ADAPT race 6x2: same reservation concurrent commits → exactly one 200, losers 409 ALREADY_CONSUMED, no writes (59.130222ms)
+PROBE[sqljs] GR-ADAPT 4x3 :: bad=0/4
+  ✔ GR-ADAPT race 4x3: same reservation concurrent commits → exactly one 200, losers 409 ALREADY_CONSUMED, no writes (42.58932ms)
+PROBE[sqljs] NF14-ADAPT :: 422/DRIVER_PERSON_MISMATCH
+PROBE[sqljs] BAD(0)=[]
+  ✔ NF14-ADAPT: forged driverPersonId still 422 before insert (no regression) (7.905816ms)
+✔ P2-115s isolated NF-18 oracle (sqljs, expect=fixed) (335.826126ms)
+ℹ tests 8
+ℹ suites 1
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 595.679008
+
+# end 2026-11-12T18:56:26.472129-06:00 exit 0
