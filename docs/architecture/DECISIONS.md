@@ -183,6 +183,30 @@ Versions were selected at bootstrap against currently installed Node v20; NestJS
 
 Follow-on (P2-120f, 2026-11-12): server-derived `authorizationRevision` and additive `audit_event` coverage for delegation create / revoke / lazy expiry, delegation-route reserve / commit and invitation lazy expiry. See `docs/architecture/P2-120f_AUTHZ_REVISION_AND_AUDIT_COVERAGE.md`. No retention, deletion or purge (Chandra decision 3, 2026-11-07, as recorded by Coordinator).
 
+### P2-120g — authorization revision invariant (Security P2-120f C2)
+
+**INV-AR-TERMINAL (as built at `7142e4f3`; architectural constraint):** after initialization,
+`delegation.authorization_revision` may change **only by increasing it in the same atomic write that
+ends the grant in a terminal state** (`revoked`, `expired`, or `consumed`). A terminal grant never
+returns to a usable state. This is a necessary constraint, not a requirement to bump on every terminal
+transition: today **only revoke** increments it; consume and expiry leave it unchanged. Initialization
+at 1 on create/seed/default is not a revision change. `delegation.version` is a separate CAS counter.
+
+Any feature that bumps `authorization_revision` on a still-usable grant (window edit, changing the
+delegate, re-approval, etc.) **reopens the P2-120f ruling and requires Security re-review before landing**.
+Security C2 says such a design must then require a client-observed revision for delegate verification
+(or compare the handoff against a client-observed value); do not silently keep omission semantics.
+Whether the request field is required is **OPEN for Chandra**; P2-120f optional is the provisional
+contract, not a Chandra decision. Null remains 422 `VALIDATION`, not omission.
+
+Verification at `7142e4f3`: runtime grant INSERT `delegationService.ts:353–379` initializes 1;
+`seed.ts:399–419` initializes 1; PostgreSQL/SQLite schema defaults initialize 1. Sole runtime
+revision UPDATE `delegationService.ts:507–510` increments with `state='revoked'` and an active/version
+CAS. No live-grant revision writer or terminal-to-live production transition found. **Violations: none
+found in supported production paths.** No DB trigger enforces this; Backend must add C3 regression
+coverage for all revision UPDATEs. Test fixture/direct SQL mutations are not product transitions.
+Full writer inventory and AU-3 design: `P2-120g_REVISION_INVARIANT_AU3.md`.
+
 ### Coordinator working rulings (integrator, 2026-11-07)
 
 Cite as **Coordinator working ruling (integrator), 2026-11-07** — not as Chandra decisions:

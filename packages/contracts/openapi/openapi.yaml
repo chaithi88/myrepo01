@@ -1698,6 +1698,19 @@ paths:
            refused earlier with 403 `AUTHORIZATION_INVALID`, so a stale
            revision never masks that refusal and a cached replay of a
            pre-revoke 201 is refused by the replay's party-binding check.
+        **P2-120g client guidance (Security C4/C6; error semantics unchanged).**
+        Clients should **omit `authorizationRevision`** rather than send `null`
+        or invent a default (`?? 1`, `0`, or another guessed number). A client
+        deliberately sending a revision must use the actual observed value;
+        the existing comparison still applies. Explicit `null` is **422
+        `VALIDATION`**, not omission. The optional-field contract remains ahead
+        of runtime at `7142e4f3`: omission still returns 400
+        `INVALID_VERIFICATION` until Backend ships AR-1/2/3; do not deploy an
+        omitting client ahead of that implementation. Whether the field is
+        required is **OPEN for Chandra**. This omission ruling relies on
+        **INV-AR-TERMINAL** in ADR-013: revisions change only as the grant ends;
+        a future live-grant revision bump requires Security re-review.
+
         Server: `pickupPersonBinding.ts` must return the matched party's
         `delegation_id` with the person id; `verificationService.ts`.
         Ruling: `docs/architecture/P2-120f_AUTHZ_REVISION_AND_AUDIT_COVERAGE.md`.
@@ -5769,7 +5782,9 @@ components:
                 stored and echoed value is always server-derived (the grant's
                 revision for a delegate, 0 for a guardian). Present but not an
                 integer in range → 422 `VALIDATION`. Previously required and
-                stored as sent.
+                stored as sent. **P2-120g:** clients should omit the key,
+                not send null or a guessed default. Null is 422 `VALIDATION`.
+                Requiredness remains OPEN for Chandra; see INV-AR-TERMINAL.
     ValidateQrRequest:
       type: object
       required: [opaqueToken, visitId]

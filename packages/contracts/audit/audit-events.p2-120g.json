@@ -1,0 +1,263 @@
+{
+  "$comment": "P2-120g AU-3: (b) NEW additive audit_event design ahead of Backend at 7142e4f3. No outbox, no retention/deletion/purge, no role changes. See docs/architecture/P2-120g_REVISION_INVARIANT_AU3.md. No event for invitation revoke: no production transition exists; test-only SQL does not establish a real actor or route.",
+  "version": 1,
+  "table": "audit_event",
+  "outcome": "success",
+  "sameTransactionAsStateChange": true,
+  "refusalsAudited": false,
+  "replaysAudited": false,
+  "canonicalIdsOnly": true,
+  "forbiddenPayloadKeys": [
+    "claimToken",
+    "acceptToken",
+    "opaqueToken",
+    "tokenHash",
+    "token_hash",
+    "accept_token_hash",
+    "delegateName",
+    "delegate_name",
+    "delegateContact",
+    "delegate_contact",
+    "guardianUserId",
+    "guardian_user_id",
+    "note",
+    "permissions",
+    "plate",
+    "custodyDetail",
+    "email",
+    "phone",
+    "address",
+    "nonceHash",
+    "nonce_hash",
+    "qrPayload",
+    "claimId",
+    "claim_id",
+    "acceptTokenHash",
+    "delegateDisplayName"
+  ],
+  "events": [
+    {
+      "action": "dismissal.release_authorized",
+      "gap": "AU-3",
+      "entityType": "student_dismissal",
+      "entityId": "student_dismissal.id",
+      "actor": {
+        "actorId": "authenticated actor.actorId",
+        "kind": "user"
+      },
+      "reason": "handoff_authorized",
+      "stateVersion": "post-change aggregate.version",
+      "sameTransactionAsStateChange": true,
+      "changedRowsRequired": 1,
+      "beforeStateKeys": [
+        "state",
+        "version"
+      ],
+      "afterStateKeys": [
+        "state",
+        "version",
+        "studentId",
+        "visitId",
+        "releaseCommitId",
+        "mode",
+        "actorRole"
+      ],
+      "writtenWhen": "authorizeRelease: after applyTransition CAS changes === 1 AND visit/release detail UPDATE changes === 1, in the same transaction"
+    },
+    {
+      "action": "dismissal.physical_handoff_confirmed",
+      "gap": "AU-3",
+      "entityType": "student_dismissal",
+      "entityId": "student_dismissal.id",
+      "actor": {
+        "actorId": "authenticated actor.actorId",
+        "kind": "user"
+      },
+      "reason": "physical_handoff_confirmed",
+      "stateVersion": "post-change aggregate.version",
+      "sameTransactionAsStateChange": true,
+      "changedRowsRequired": 1,
+      "beforeStateKeys": [
+        "state",
+        "version"
+      ],
+      "afterStateKeys": [
+        "state",
+        "version",
+        "studentId",
+        "visitId",
+        "releaseCommitId",
+        "mode",
+        "actorRole"
+      ],
+      "writtenWhen": "confirmPhysicalHandoff: after applyTransition CAS changes === 1, in the same transaction"
+    },
+    {
+      "action": "session.started",
+      "gap": "AU-3",
+      "entityType": "dismissal_session",
+      "entityId": "dismissal_session.id",
+      "actor": {
+        "actorId": "authenticated actor.actorId",
+        "kind": "user"
+      },
+      "reason": "session_started",
+      "stateVersion": "post-change aggregate.version",
+      "sameTransactionAsStateChange": true,
+      "changedRowsRequired": 1,
+      "beforeStateKeys": [
+        "status",
+        "version"
+      ],
+      "afterStateKeys": [
+        "status",
+        "version",
+        "schoolDate",
+        "mode",
+        "policyRevision",
+        "actorRole"
+      ],
+      "writtenWhen": "startSession: existing guarded UPDATE changes === 1; wrap UPDATE plus audit INSERT in db.transaction"
+    },
+    {
+      "action": "guardian_invitation.created",
+      "gap": "AU-3",
+      "entityType": "guardian_invitation",
+      "entityId": "guardian_invitation.id",
+      "actor": {
+        "actorId": "authenticated actor.actorId",
+        "kind": "user"
+      },
+      "reason": "invitation_created",
+      "stateVersion": "post-change aggregate.version",
+      "sameTransactionAsStateChange": true,
+      "changedRowsRequired": 1,
+      "beforeStateKeys": [],
+      "afterStateKeys": [
+        "state",
+        "version",
+        "expiresAt",
+        "actorRole"
+      ],
+      "writtenWhen": "createInvitation: INSERT changes === 1; wrap INSERT plus audit INSERT in db.transaction; also importService.createPendingInvitation INSERT branch (reuse this event, real importing actor, same applyImport transaction)",
+      "beforeState": null
+    },
+    {
+      "action": "guardian_invitation.accepted",
+      "gap": "AU-3",
+      "entityType": "guardian_invitation",
+      "entityId": "guardian_invitation.id",
+      "actor": {
+        "actorId": "authenticated actor.actorId",
+        "kind": "user"
+      },
+      "reason": "invitation_accepted",
+      "stateVersion": "post-change aggregate.version",
+      "sameTransactionAsStateChange": true,
+      "changedRowsRequired": 1,
+      "beforeStateKeys": [
+        "state",
+        "version",
+        "accepted"
+      ],
+      "afterStateKeys": [
+        "state",
+        "version",
+        "accepted",
+        "actorRole"
+      ],
+      "writtenWhen": "acceptInvitation: conditional UPDATE changes === 1, even if state stays pending_school_approval; wrap UPDATE plus audit INSERT in db.transaction"
+    },
+    {
+      "action": "guardian_invitation.approved",
+      "gap": "AU-3",
+      "entityType": "guardian_invitation",
+      "entityId": "guardian_invitation.id",
+      "actor": {
+        "actorId": "authenticated actor.actorId",
+        "kind": "user"
+      },
+      "reason": "invitation_approved",
+      "stateVersion": "post-change aggregate.version",
+      "sameTransactionAsStateChange": true,
+      "changedRowsRequired": 1,
+      "beforeStateKeys": [
+        "state",
+        "version"
+      ],
+      "afterStateKeys": [
+        "state",
+        "version",
+        "relationshipId",
+        "relationshipCreated",
+        "actorRole"
+      ],
+      "writtenWhen": "decideInvitation approve: invitation UPDATE changes === 1 and relationship resolved; if relationship inserted require changes === 1; audit once in same transaction AFTER relation insert or existing-row resolution"
+    },
+    {
+      "action": "guardian_invitation.denied",
+      "gap": "AU-3",
+      "entityType": "guardian_invitation",
+      "entityId": "guardian_invitation.id",
+      "actor": {
+        "actorId": "authenticated actor.actorId",
+        "kind": "user"
+      },
+      "reason": "invitation_denied",
+      "stateVersion": "post-change aggregate.version",
+      "sameTransactionAsStateChange": true,
+      "changedRowsRequired": 1,
+      "beforeStateKeys": [
+        "state",
+        "version"
+      ],
+      "afterStateKeys": [
+        "state",
+        "version",
+        "actorRole"
+      ],
+      "writtenWhen": "decideInvitation deny: conditional UPDATE changes === 1, same transaction"
+    },
+    {
+      "action": "guardian_invitation.updated",
+      "gap": "AU-3",
+      "entityType": "guardian_invitation",
+      "entityId": "guardian_invitation.id",
+      "actor": {
+        "actorId": "authenticated importing actor.actorId",
+        "kind": "user"
+      },
+      "reason": "invitation_updated",
+      "stateVersion": "post-change invitation.version",
+      "sameTransactionAsStateChange": true,
+      "changedRowsRequired": 1,
+      "beforeStateKeys": [
+        "state",
+        "version"
+      ],
+      "afterStateKeys": [
+        "state",
+        "version",
+        "actorRole"
+      ],
+      "writtenWhen": "importService.createPendingInvitation existing-open branch: UPDATE changes === 1 inside applyImport transaction; lock/re-read canonical row for before/after, no note or permissions in audit"
+    }
+  ],
+  "alreadyAudited": [
+    "guardian_invitation.expired",
+    "delegation.created",
+    "delegation.revoked",
+    "delegation.expired",
+    "release.reserve",
+    "release.commit",
+    "create_session",
+    "session_close",
+    "session_reopen",
+    "dismissal_return_to_class",
+    "hold_dismissal",
+    "retain_dismissal"
+  ],
+  "notImplemented": [
+    "guardian_invitation.revoked"
+  ]
+}

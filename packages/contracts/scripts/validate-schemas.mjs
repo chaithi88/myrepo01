@@ -2787,6 +2787,71 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     if (!d120d.includes('P2-120f') || !/no `audit_event`/.test(d120d)) throw new Error('P2-120d wording correction');
   });
 
+  run('P2-120g C2: INV-AR-TERMINAL and Security re-review, not a requiredness decision', () => {
+    const adr = flat(readFileSync(join(root, '..', '..', 'docs', 'architecture', 'DECISIONS.md'), 'utf8'));
+    for (const k of ['INV-AR-TERMINAL', 'delegation.authorization_revision', 'same atomic write', 'terminal state', 'initialization', 'reopens the P2-120f ruling', 'Security re-review before landing', 'OPEN for Chandra', 'Violations: none']) if (!adr.includes(k)) throw new Error(`ADR missing ${k}`);
+    const design = readFileSync(join(root, '..', '..', 'docs', 'architecture', 'P2-120g_REVISION_INVARIANT_AU3.md'), 'utf8');
+    for (let i = 1; i <= 14; i++) if (!new RegExp(`\\bC${i}\\b`).test(design)) throw new Error(`C${i} disposition missing`);
+    for (const k of ['7142e4f3', 'delegationService.ts:507', 'authorizationProtocolService.ts:972', 'Q-AUD-READ', 'Q-C', 'OPEN', 'Chandra decision 3', 'No supported-path violations found']) if (!design.includes(k)) throw new Error(`design missing ${k}`);
+  });
+
+  run('P2-120g C4/C6: omit, not null/default; rollout warning and existing 422 unchanged', () => {
+    const op = doc.paths['/visits/{visitId}/driver-verifications'].post;
+    const d = flat(op.description);
+    for (const k of ['P2-120g client guidance', 'omit `authorizationRevision`', 'rather than send `null`', '?? 1', '422 `VALIDATION`', 'OPEN for Chandra', '400 `INVALID_VERIFICATION` until Backend', 'INV-AR-TERMINAL']) if (!d.includes(k)) throw new Error(`operation missing ${k}`);
+    const guide = flat(readFileSync(join(root, 'README.md'), 'utf8'));
+    for (const k of ['Driver verification client guidance', 'omit `authorizationRevision`', 'null', '422 `VALIDATION`', '?? 1', 'Deploy the server before', 'OPEN for Chandra']) if (!guide.includes(k)) throw new Error(`client guidance missing ${k}`);
+    const own = doc.components.schemas.DriverVerificationRequest.allOf.find((x) => x.properties?.authorizationRevision);
+    if (own.required.includes('authorizationRevision')) throw new Error('no requiredness change permitted');
+    if (own.properties.authorizationRevision.nullable) throw new Error('null must not become omitted/valid');
+    const validate = ajv.getSchema('rideguard-openapi#/components/schemas/DriverVerificationRequest');
+    const valid = loadJson(join(dir, 'driver-verification-request.revision-omitted.json'));
+    if (!validate(valid)) throw new Error('omitted fixture must remain schema-valid (runtime ahead warning separate)');
+    if (validate({ ...valid, authorizationRevision: null })) throw new Error('explicit null must remain invalid');
+  });
+
+  run('P2-120g C10/C12: AU-3 eight real-actor events, one-row tx gates, shared secret denylist', () => {
+    const old = loadJson(join(root, 'audit', 'audit-events.p2-120f.json'));
+    const cat = loadJson(join(root, 'audit', 'audit-events.p2-120g.json'));
+    const wanted = ['dismissal.release_authorized', 'dismissal.physical_handoff_confirmed', 'session.started', 'guardian_invitation.created', 'guardian_invitation.accepted', 'guardian_invitation.approved', 'guardian_invitation.denied', 'guardian_invitation.updated'];
+    if (JSON.stringify(cat.events.map((e) => e.action)) !== JSON.stringify(wanted)) throw new Error('AU-3 event list');
+    if (cat.table !== 'audit_event' || cat.outcome !== 'success' || !cat.sameTransactionAsStateChange || cat.refusalsAudited || cat.replaysAudited || !cat.canonicalIdsOnly) throw new Error('AU-3 conventions');
+    const added = ['email', 'phone', 'address', 'nonceHash', 'nonce_hash', 'qrPayload', 'claimId', 'claim_id', 'acceptTokenHash', 'delegateDisplayName'];
+    const normalize = (k) => k.replace(/[^a-z0-9]/gi, '').toLowerCase();
+    const canonicalKeys = [...old.forbiddenPayloadKeys].sort();
+    if (JSON.stringify([...cat.forbiddenPayloadKeys].sort()) !== JSON.stringify(canonicalKeys)) throw new Error('catalog denylists differ');
+    for (const c of [old, cat]) for (const k of added) if (!c.forbiddenPayloadKeys.includes(k)) throw new Error(`C10 missing ${k}`);
+    const deny = new Set(old.forbiddenPayloadKeys.map(normalize));
+    const assertPayload = (value) => {
+      if (!value || typeof value !== 'object') return;
+      for (const [k, v] of Object.entries(value)) {
+        if (deny.has(normalize(k))) throw new Error(`forbidden payload key: ${k}`);
+        assertPayload(v);
+      }
+    };
+    for (const c of [old, cat]) for (const e of c.events) {
+      for (const k of [...(e.beforeStateKeys || []), ...(e.afterStateKeys || [])]) assertPayload({ [k]: null });
+    }
+    for (const k of old.forbiddenPayloadKeys) {
+      for (const form of [k, k.toUpperCase(), k.replace(/([a-z])([A-Z])/g, '$1_$2').toLowerCase()]) {
+        let rejected = false;
+        try { assertPayload({ safe: [{ [form]: 'synthetic' }] }); } catch { rejected = true; }
+        if (!rejected) throw new Error(`nested/case secret key escaped: ${form}`);
+      }
+    }
+    const existing = new Set([...old.events.map((e) => e.action), ...cat.alreadyAudited]);
+    for (const e of cat.events) {
+      if (existing.has(e.action)) throw new Error(`duplicate existing event ${e.action}`);
+      if (e.actor?.kind !== 'user' || e.actor.actorId !== 'authenticated actor.actorId' && e.actor.actorId !== 'authenticated importing actor.actorId') throw new Error(`real actor required ${e.action}`);
+      if (e.sameTransactionAsStateChange !== true || e.changedRowsRequired !== 1 || !e.writtenWhen.includes('changes === 1')) throw new Error(`one-row transaction gate ${e.action}`);
+      if (!/^[a-z_]+$/.test(e.reason)) throw new Error('new reasons must be constant, not free text');
+    }
+    const approval = cat.events.find((e) => e.action === 'guardian_invitation.approved');
+    for (const k of ['relationshipId', 'relationshipCreated']) if (!approval.afterStateKeys.includes(k)) throw new Error(`approval missing ${k}`);
+    if (!cat.notImplemented.includes('guardian_invitation.revoked')) throw new Error('no invented invitation revoke');
+    if (!cat.alreadyAudited.includes('guardian_invitation.expired') || !cat.alreadyAudited.includes('create_session') || !cat.alreadyAudited.includes('session_close') || !cat.alreadyAudited.includes('session_reopen')) throw new Error('audit inventory must use actual audit action names');
+  });
+
   run('PF-2: recorded pickup-person + authorized_driver; walk-up defined; seed-only flagged', () => {
     const d = flat(doc.paths['/dismissals/{dismissalId}/handoff'].post.description);
     for (const k of ['P2-120a item 5', 'PF-2', 'Walk-up guardian ID', 'Missing product write path']) if (!d.includes(k)) throw new Error(k);
