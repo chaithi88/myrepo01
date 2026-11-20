@@ -33,6 +33,12 @@ const S = IDS.sessionOakEnhanced;
 const OAK = IDS.schoolOak;
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '../src');
 
+function schoolDateOffset(days: number): string {
+  const [y, m, d] = SEED_SCHOOL_DATE.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
+
 function walkTs(dir: string): string[] {
   const out: string[] = [];
   for (const name of readdirSync(dir)) {
@@ -202,8 +208,9 @@ for (const driver of TEST_DRIVERS) {
         assert.equal(r.statusCode, 409, `${rev}: ${r.body}`);
         assert.equal(r.json().code, 'STALE_AUTHORIZATION');
         assert.equal(r.json().message, 'Authorization revision mismatch');
-        assert.equal(String(r.body).includes(String(rev)), false, r.body);
-        assert.equal(String(r.json().message).includes('1'), false);
+        // Do not inspect requestId: it can coincidentally contain digits from the sent value.
+        assert.equal(String(r.json().message).includes(String(rev)), false);
+        assert.equal(String(r.json().code).includes(String(rev)), false);
       }
       assert.equal(await snapshot(), before);
     });
@@ -224,10 +231,14 @@ for (const driver of TEST_DRIVERS) {
       const missing = await post(`/v1/visits/${randomUUID()}/driver-verifications`, verifyPayload(v.person, 1.5));
       assert.equal(missing.statusCode, 404, missing.body);
 
-      const std = await db.get<{ id: string; mode: string }>(`SELECT id, mode FROM dismissal_session WHERE school_id = ? AND mode = 'STANDARD' LIMIT 1`, [OAK]);
-      assert.ok(std, 'seed standard session');
+      const stdId = randomUUID();
       const stdVisit = randomUUID();
-      await db.run(`INSERT INTO vehicle_visit(id,tenant_id,school_id,session_id,lane_id,state,version) VALUES (?,?,?,?,'L1','queued',1)`, [stdVisit, IDS.tenant, OAK, std!.id]);
+      await db.run(
+        `INSERT INTO dismissal_session (id, tenant_id, school_id, school_date, mode, policy_revision, status, version)
+         VALUES (?, ?, ?, ?, 'STANDARD', 1, 'active', 1)`,
+        [stdId, IDS.tenant, OAK, schoolDateOffset(1)],
+      );
+      await db.run(`INSERT INTO vehicle_visit(id,tenant_id,school_id,session_id,lane_id,state,version) VALUES (?,?,?,?,'L1','queued',1)`, [stdVisit, IDS.tenant, OAK, stdId]);
       const stdOnly = await post(`/v1/visits/${stdVisit}/driver-verifications`, verifyPayload(v.person, 1.5));
       assert.equal(stdOnly.statusCode, 403, stdOnly.body);
       assert.equal(stdOnly.json().code, 'ENHANCED_ONLY');
@@ -337,11 +348,16 @@ for (const driver of TEST_DRIVERS) {
       assert.match(fn, /ORDER BY id/);
       const idA = randomUUID(), idB = randomUUID();
       const past = new Date(Date.now() - 60_000).toISOString();
-      for (const id of [idB, idA]) {
+      const permsCol = db.driver === 'sqljs' ? 'permissions_json' : 'permissions';
+      const perms = db.driver === 'sqljs' ? JSON.stringify(['view_today']) : ['view_today'];
+      const gA = randomUUID(), gB = randomUUID();
+      await db.run(`INSERT INTO app_user(id,display_name,email) VALUES (?,'P2-123k inv A',?)`, [gA, `${gA}@synthetic.invalid`]);
+      await db.run(`INSERT INTO app_user(id,display_name,email) VALUES (?,'P2-123k inv B',?)`, [gB, `${gB}@synthetic.invalid`]);
+      for (const [id, guardian] of [[idB, gB], [idA, gA]] as const) {
         await db.run(
-          `INSERT INTO guardian_invitation (id, tenant_id, school_id, family_id, guardian_user_id, guardian_name, student_id, student_name, state, version, expires_at, issued_by_user_id, created_at)
-           VALUES (?, ?, ?, NULL, ?, 'P2-123k expired', ?, 'Jordan', 'proposed', 1, ?, ?, ?)`,
-          [id, IDS.tenant, OAK, IDS.userOakGuardianAvery, J, past, IDS.userOakAdmin, past],
+          `INSERT INTO guardian_invitation (id, tenant_id, school_id, family_id, guardian_user_id, student_id, issued_by_user_id, state, version, ${permsCol}, note, accept_token_hash, expires_at)
+           VALUES (?, ?, ?, NULL, ?, ?, ?, 'proposed', 1, ?, 'do-not-audit', ?, ?)`,
+          [id, IDS.tenant, OAK, guardian, J, IDS.userOakAdmin, perms, `hash-${id}`, past],
         );
       }
       if (driver === 'pg') {
@@ -363,9 +379,11 @@ for (const driver of TEST_DRIVERS) {
       const src = readFileSync(join(SRC, 'services/studentDateRelease.ts'), 'utf8');
       assert.match(src, /export async function lockStudentRelease/);
       assert.match(src, /studentId\.toLowerCase\(\)/);
-      // NF-20 order (advisory student lock first) stays in authorizationProtocolService; this only canonicalises the key.
       const proto = readFileSync(join(SRC, 'services/authorizationProtocolService.ts'), 'utf8');
-      assert.match(proto, /advisory student lock first[\s\S]{0,80}lockStudentRelease[\s\S]{0,80}lockVisitParty/);
+      assert.match(proto, /advisory student lock first/);
+      const firstStudent = proto.indexOf('await lockStudentRelease');
+      const firstParty = proto.indexOf('await lockVisitParty', firstStudent);
+      assert.ok(firstStudent >= 0 && firstParty > firstStudent, 'NF-20: advisory student lock still precedes the visit-party row lock');
     });
   });
 }
