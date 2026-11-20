@@ -1,0 +1,24 @@
+# RUN 2026-11-20 04:08:43 CST probe=tests/security/p2-125s5/p2-125s5-inv-ar-terminal.test.mts driver=pglite expect=baseline target=23f16cb2 root=/workspace/rideguard-wt-security-p2125s5-control/services/cloud-api
+R2[pglite/baseline] opened pglite root=/workspace/rideguard-wt-security-p2125s5-control/services/cloud-api
+R2[pglite/baseline] STATIC writers(1): services/cloud-api/src/services/delegationService.ts: UPDATE delegation SET state = 'revoked', version = ?, authorization_revision = authorization_revision + 1 
+R2[pglite/baseline] S every revision write sets state='revoked' in the same SET (bad=0) => HELD-AT-CONTROL 
+R2[pglite/baseline] S exactly one revision writer (revoke) (found 1) => HELD-AT-CONTROL services/cloud-api/src/services/delegationService.ts: UPDATE delegation SET state = 'revoked', version = ?, authorization_revision = authorization_revision + 1 
+R2[pglite/baseline] S no trigger / upsert writes authorization_revision (0) => HELD-AT-CONTROL 
+▶ P2-125s5 INV-AR-TERMINAL [pglite] root=/workspace/rideguard-wt-security-p2125s5-control/services/cloud-api
+  ✔ STATIC broad scan: every SET-clause write of authorization_revision also sets state=revoked; exactly one writer; no trigger/upsert writer (7.084468ms)
+R2[pglite/baseline] B live grant: 14 route calls, revision unchanged (drift=0) state=active => HELD-AT-CONTROL detail=200/ok:active/1 list=200/ok:active/1 claimResolve=200/eligible:active/1 approveAccess=200/eligible:active/1 mint0=200/eligible:active/1 mint1=200/eligible:active/1 mint2=200/eligible:active/1 renew0=200/eligible:active/1 renew1=200/eligible:active/1 renew2=200/eligible:active/1 validate=200/valid:false:QR_EXPIRED:active/1 reserveD=200/ok:active/1 verifyOmitted=400/INVALID_VERIFICATION:active/1 verifySent1=201/ok:active/1
+R2[pglite/baseline] B commit (200/ok) consumes without bump: consumed/1 => HELD-AT-CONTROL 
+R2[pglite/baseline] B revoke (200/ok) -> revoked/2 (got revoked/2) => HELD-AT-CONTROL 
+R2[pglite/baseline] B lazy expiry (200/ok) -> expired, revision 1 (got expired/1) => HELD-AT-CONTROL 
+R2[pglite/baseline] BAD(0)=[]
+  ✔ BEHAVIOUR: every delegation-touching route on a LIVE grant leaves authorization_revision unchanged; revoke +1 with revoked; consume/expiry never bump (216.436167ms)
+✔ P2-125s5 INV-AR-TERMINAL [pglite] root=/workspace/rideguard-wt-security-p2125s5-control/services/cloud-api (2008.511971ms)
+ℹ tests 2
+ℹ suites 1
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2232.191101
+# EXIT 0 2026-11-20 04:08:45 CST

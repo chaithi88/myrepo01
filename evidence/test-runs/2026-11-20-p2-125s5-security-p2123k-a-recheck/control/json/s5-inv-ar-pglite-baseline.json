@@ -1,0 +1,58 @@
+{
+ "driver": "pglite",
+ "expect": "baseline",
+ "root": "/workspace/rideguard-wt-security-p2125s5-control/services/cloud-api",
+ "bad": [],
+ "rec": {
+  "S": {
+   "steps": [
+    {
+     "step": "every revision write sets state='revoked' in the same SET (bad=0)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "exactly one revision writer (revoke) (found 1)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "services/cloud-api/src/services/delegationService.ts: UPDATE delegation SET state = 'revoked', version = ?, authorization_revision = authorization_revision + 1 ",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "no trigger / upsert writes authorization_revision (0)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "B": {
+   "steps": [
+    {
+     "step": "live grant: 14 route calls, revision unchanged (drift=0) state=active",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "detail=200/ok:active/1 list=200/ok:active/1 claimResolve=200/eligible:active/1 approveAccess=200/eligible:active/1 mint0=200/eligible:active/1 mint1=200/eligible:active/1 mint2=200/eligible:active/1 renew0=200/eligible:active/1 renew1=200/eligible:active/1 renew2=200/eligible:active/1 validate=200/valid:false:QR_EXPIRED:active/1 reserveD=200/ok:active/1 verifyOmitted=400/INVALID_VERIFICATION:active/1 verifySent1=201/ok:active/1",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "commit (200/ok) consumes without bump: consumed/1",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "revoke (200/ok) -> revoked/2 (got revoked/2)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "lazy expiry (200/ok) -> expired, revision 1 (got expired/1)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  }
+ }
+}

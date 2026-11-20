@@ -1,0 +1,24 @@
+# RUN 2026-11-20 04:08:33 CST probe=tests/security/p2-125s5/p2-125s5-inv-ar-terminal.test.mts driver=sqljs expect=fixed target=67e6e44e root=/workspace/rideguard-wt-security-p2125s5/services/cloud-api
+R2[sqljs/fixed] opened sqljs root=/workspace/rideguard-wt-security-p2125s5/services/cloud-api
+R2[sqljs/fixed] STATIC writers(1): services/cloud-api/src/services/delegationService.ts: UPDATE delegation SET state = 'revoked', version = ?, authorization_revision = authorization_revision + 1 
+R2[sqljs/fixed] S every revision write sets state='revoked' in the same SET (bad=0) => PASS 
+R2[sqljs/fixed] S exactly one revision writer (revoke) (found 1) => PASS services/cloud-api/src/services/delegationService.ts: UPDATE delegation SET state = 'revoked', version = ?, authorization_revision = authorization_revision + 1 
+R2[sqljs/fixed] S no trigger / upsert writes authorization_revision (0) => PASS 
+▶ P2-125s5 INV-AR-TERMINAL [sqljs] root=/workspace/rideguard-wt-security-p2125s5/services/cloud-api
+  ✔ STATIC broad scan: every SET-clause write of authorization_revision also sets state=revoked; exactly one writer; no trigger/upsert writer (6.533279ms)
+R2[sqljs/fixed] B live grant: 14 route calls, revision unchanged (drift=0) state=active => PASS detail=200/ok:active/1 list=200/ok:active/1 claimResolve=200/eligible:active/1 approveAccess=200/eligible:active/1 mint0=200/eligible:active/1 mint1=200/eligible:active/1 mint2=200/eligible:active/1 renew0=200/eligible:active/1 renew1=200/eligible:active/1 renew2=200/eligible:active/1 validate=200/valid:false:QR_EXPIRED:active/1 reserveD=200/ok:active/1 verifyOmitted=201/ok:active/1 verifySent1=201/ok:active/1
+R2[sqljs/fixed] B commit (200/ok) consumes without bump: consumed/1 => PASS 
+R2[sqljs/fixed] B revoke (200/ok) -> revoked/2 (got revoked/2) => PASS 
+R2[sqljs/fixed] B lazy expiry (200/ok) -> expired, revision 1 (got expired/1) => PASS 
+R2[sqljs/fixed] BAD(0)=[]
+  ✔ BEHAVIOUR: every delegation-touching route on a LIVE grant leaves authorization_revision unchanged; revoke +1 with revoked; consume/expiry never bump (67.014569ms)
+✔ P2-125s5 INV-AR-TERMINAL [sqljs] root=/workspace/rideguard-wt-security-p2125s5/services/cloud-api (198.92872ms)
+ℹ tests 2
+ℹ suites 1
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 408.487597
+# EXIT 0 2026-11-20 04:08:33 CST
