@@ -11,3 +11,5 @@
 - **Observation for Architect (AU):** handoff, confirm-physical-handoff, session start and every invitation transition (incl. approve → guardian_student_relationship) write no `audit_event` on any driver (cisites gAud=0); only hold/retain/RTC/takeover/memberships/session create/exception approvals do.
 - **Migration 0019 PASS** (unchanged, additive, atomic fail-loud, reversible, 0-row pre-check).
 - **GO-with-conditions** for the local demo refresh to 86c7b76f + 0019 (pre-apply 0-row query by operator; API stopped; NF-19/NF-24/OBS non-blocking). **NO-GO for production claims; RG-016 and SEC-004 OPEN.**
+
+**Addendum 2026-11-20 03:20 CST:** main moved to `23f16cb2` at 03:11 CST (P2-123j merged: runtime changes in delegationService, guardianService, claimPresentationService, authorizationProtocolService, util/auditEvent — NF22/NF23 + AU audit writes; new delegation row lock in revoke). This GO covers **86c7b76f + 0019 only**. A demo refresh to 23f16cb2 or later is **not covered** until Security rechecks P2-123j (lock order, NF22/NF23, audit rows) on 3 drivers + throwaway pg.
